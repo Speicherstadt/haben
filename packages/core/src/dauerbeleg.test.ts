@@ -134,6 +134,16 @@ describe("Dauerbelege: Umstellung auf Positionen (#1975)", () => {
     expect(dauerbelegProbleme({ nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: true, kleinbetrag: false, amounts })).toEqual([]);
   });
 
+  it("rundet die Entnahme einer umgestellten Vorlage vom Brutto, ihre Steuer als Anteil an der Steuer (#1975, B2)", () => {
+    // 10,02 € + 1,90 € zu 25 %: 2,98 € privat, davon 0,48 € Steuer (47,5 aufgerundet) und 2,50 € netto. Netto und Steuer
+    // je für sich gerundet wären es 2,51 € + 0,48 € = 2,99 €; die Vorsteuer bleibt bei beiden 1,42 €
+    const zeilen = dauerbelegAlsPositionen({ category: "telefon", privateShare: 25, amounts: [{ taxRate: 1900, net: 1_002, tax: 190 }] }, schluessel())!;
+    expect(zeilen.map((z) => [z.category, z.net, z.tax])).toEqual([
+      ["telefon", 752, 142],
+      ["privatentnahme", 250, 48],
+    ]);
+  });
+
   it("eine Vorlage mit Positionen bleibt, wie sie ist; category null gilt als Zeile ohne Kategorie", () => {
     expect(
       dauerbelegAlsPositionen({ category: "telefon", privateShare: 25, amounts: [{ taxRate: 1900, net: 100, tax: 19, category: "telefon" }] }, schluessel()),

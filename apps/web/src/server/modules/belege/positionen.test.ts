@@ -166,9 +166,27 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
         ["privatentnahme", 250, 48],
       ]);
       const geladen = (await documents.getDocument(id))!;
-      expect(eingabe.formularansicht(geladen.document, geladen.positionen).document.privateShare).toBe(25);
+      expect(eingabe.formularansicht(geladen.document, geladen.positionen)).toMatchObject({ document: { privateShare: 25 }, jeFuerSich: false });
       await documents.bookDocument(actor, id);
       expect(await salden(id)).toEqual({ [k.telefon]: 752, [k.vorsteuer]: 142, [k.entnahme]: 298, [k.verbindlichkeiten]: -1_192 });
+    });
+
+    it(`${kontenrahmen}, ${versteuerung}: ein Beleg wie aus Migration 0352 bucht je für sich gerundet, und die Ansicht sagt es`, async () => {
+      await reset(kontenrahmen, versteuerung);
+      const k = KONTEN[kontenrahmen];
+      // So hat 0352 überführt: 25 % von 10,02 € + 1,90 €, Netto und Steuer je für sich: 2,51 € + 0,48 €
+      const id = await beleg({
+        amounts: [{ taxRate: 1900, net: 1_002, tax: 190 }],
+        positions: [
+          { category: "telefon", taxRate: 1900, net: 751, description: "" },
+          { category: "privatentnahme", taxRate: 1900, net: 251, tax: 48, description: "" },
+        ],
+      });
+      const geladen = (await documents.getDocument(id))!;
+      // Die Vorschau der Vorsteuer rechnet dann wie gebucht: 7,51 € Aufwand (VorsteuerAnteil, jeFuerSich)
+      expect(eingabe.formularansicht(geladen.document, geladen.positionen)).toMatchObject({ document: { privateShare: 25 }, jeFuerSich: true });
+      await documents.bookDocument(actor, id);
+      expect(await salden(id)).toEqual({ [k.telefon]: 751, [k.vorsteuer]: 142, [k.entnahme]: 299, [k.verbindlichkeiten]: -1_192 });
     });
   }
 

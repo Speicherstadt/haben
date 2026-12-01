@@ -27,6 +27,13 @@ describe("Aufteilung im Belegformular (#1975)", () => {
     expect(parseSplitRows([telefon, { ...entnahme, category: "telefon" }], satz)?.[1]?.tax).toBeNull();
   });
 
+  it("dasselbe Netto in anderer Schreibweise behält die Steuer der Entnahme (#1975)", () => {
+    const entnahme = splitRow("privatentnahme", 1900, "2,50", "", "", 48, 190);
+    const satz = [{ taxRate: 1900, tax: 190 }];
+    expect(parseSplitRows([splitRow("telefon", 1900, "7,52"), { ...entnahme, net: "2,5" }], satz)?.[1]?.tax).toBe(48);
+    expect(parseSplitRows([splitRow("telefon", 1900, "7,52"), { ...entnahme, net: " 2,50 " }], satz)?.[1]?.tax).toBe(48);
+  });
+
   it("die Steuer der Entnahme folgt einer korrigierten Steuer des Satzes (#1975)", () => {
     // Telefon 29,40 € + 5,59 €, 40 % privat: Entnahme 11,76 € mit 2,24 €. Wird die Steuer des Satzes auf 6,00 €
     // korrigiert, darf die Entnahme nicht bei 2,24 € bleiben; sonst landete der ganze Unterschied in der Vorsteuer

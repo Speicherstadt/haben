@@ -30,7 +30,7 @@ export interface SplitRowState {
    * Netto und Steuer des Satzes von damals. Bleibt das alles und die Kategorie, geht sie beim Speichern mit; sonst verteilt
    * Haben nach Netto, etwa nach einer korrigierten Steuer laut Rechnung.
    */
-  gespeichert?: { taxRate: Rate; net: string; tax: Cents; satzSteuer: Cents };
+  gespeichert?: { taxRate: Rate; net: Cents | null; tax: Cents; satzSteuer: Cents };
 }
 
 let nextSplitKey = 1;
@@ -45,14 +45,16 @@ export function splitRow(
   /** Steuer des Satzes am Beleg beim Laden; ohne sie geht die Steuer der Entnahme nicht mit */
   satzSteuer: Cents | null = null,
 ): SplitRowState {
-  const gespeichert = category === PRIVATENTNAHME && tax !== null && satzSteuer !== null ? { gespeichert: { taxRate, net, tax, satzSteuer } } : {};
+  const gespeichert =
+    category === PRIVATENTNAHME && tax !== null && satzSteuer !== null ? { gespeichert: { taxRate, net: parseEuro(net || "0"), tax, satzSteuer } } : {};
   return { key: nextSplitKey++, category, taxRate, net, ownAccountId, description, ...gespeichert };
 }
 
 /** Die gespeicherte Steuer einer Entnahme, solange Kategorie, Satz, Netto und Steuer des Satzes unverändert sind; sonst null */
 function gespeicherteSteuer(row: SplitRowState, saetze: readonly { taxRate: number; tax: number | null }[]): Cents | null {
   const g = row.gespeichert;
-  if (!g || row.category !== PRIVATENTNAHME || row.taxRate !== g.taxRate || row.net !== g.net) return null;
+  // Verglichen wird der Betrag, nicht die Schreibweise: „2,5“ ist dasselbe Netto wie „2,50“
+  if (!g || g.net === null || row.category !== PRIVATENTNAHME || row.taxRate !== g.taxRate || parseEuro(row.net || "0") !== g.net) return null;
   return saetze.find((satz) => satz.taxRate === g.taxRate)?.tax === g.satzSteuer ? g.tax : null;
 }
 

@@ -2,6 +2,7 @@ import {
   allocateSplitTax,
   betraegeAusPositionen,
   distribute,
+  jeFuerSichGerundet,
   privatanteilDerPositionen,
   type BasisPoints,
   type Cents,
@@ -174,16 +175,19 @@ export function positionenZumKurs(positionen: readonly Belegposition[], euro: re
  * Der Beleg, wie ihn das bisherige Formular erwartet (Übergang bis zum Formular mit Positionen, #1975): Kategorie, eigenes
  * Konto und Privatanteil am Beleg aus den Positionen, wenn sie sich so darstellen lassen (bisherigeForm), sonst die
  * Positionen als Aufteilung. Festgeschriebener Altbestand trägt die Angaben noch selbst und bleibt, wie er ist.
+ * `jeFuerSich`: Der Privatanteil ist mit Netto und Steuer je für sich gerundet gespeichert, am Beleg selbst oder in
+ * Positionen wie aus der Migration 0352 (jeFuerSichGerundet). So bucht der Beleg, und so rechnet die Vorschau der
+ * Vorsteuer; sonst vom Brutto (#1975, docs/adr/privatanteil-rundung.md).
  */
 export function formularansicht<D extends { category: string | null; ownAccountId: string | null; privateShare: Prozent; currency: string }>(
   doc: D,
   positionen: readonly Belegposition[],
   vorgabe: (category: string | null) => Prozent | undefined = () => undefined,
-): { document: D; splits: Belegposition[] } {
+): { document: D; splits: Belegposition[]; jeFuerSich: boolean } {
   // Ein offener Entwurf mit Aufteilung und Privatanteil am Beleg (von 0352 nicht berührt) behält seine Aufteilung
-  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: doc, splits: [...positionen] };
-  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: doc, splits: [] };
+  if (doc.privateShare !== 0 && doc.category === null && doc.ownAccountId === null) return { document: doc, splits: [...positionen], jeFuerSich: true };
+  if (doc.category !== null || doc.ownAccountId !== null || doc.privateShare !== 0) return { document: doc, splits: [], jeFuerSich: doc.privateShare !== 0 };
   const form = bisherigeForm(positionen, fremd(doc), vorgabe);
-  if (form) return { document: { ...doc, ...form }, splits: [] };
-  return { document: doc, splits: [...positionen] };
+  if (form) return { document: { ...doc, ...form }, splits: [], jeFuerSich: jeFuerSichGerundet(positionen, form.privateShare) };
+  return { document: doc, splits: [...positionen], jeFuerSich: false };
 }

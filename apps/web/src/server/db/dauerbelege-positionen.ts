@@ -7,7 +7,7 @@ import type postgres from "postgres";
  * Privatanteil als Prozentwert (`recurring_documents.private_share`) und Zeilen ohne eigene Kategorie. Der Lauf teilte
  * daraus je Termin eine Entnahme ab. Diese Teilung steht nur in TypeScript (positionenAusSaetzen in @haben/core), deshalb
  * läuft die Umstellung hier und nicht in SQL: Jede Zeile bekommt die Kategorie der Vorlage, die Entnahmen kommen als
- * eigene Zeilen dazu, genau so, wie der Lauf sie bisher anlegte (dauerbelegAlsPositionen), und verweisen über den Schlüssel
+ * eigene Zeilen dazu, wie der Lauf sie anlegt (dauerbelegAlsPositionen, gerundet nach docs/adr/privatanteil-rundung.md), und verweisen über den Schlüssel
  * der Zeile (`parentKey`) auf die Zeile, aus der sie abgeteilt sind; danach ist der Prozentwert 0.
  *
  * Läuft bei jedem Start und findet nach der ersten Umstellung nichts mehr. Neue Vorlagen tragen den Privatanteil als

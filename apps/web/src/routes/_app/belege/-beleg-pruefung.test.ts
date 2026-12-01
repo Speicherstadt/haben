@@ -43,7 +43,7 @@ describe("documentFigures: Steuer einer gespeicherten Entnahme (#1975)", () => {
   const felder = {
     ...{ reverseCharge: null, exchangeRate: "", currency: "EUR", category: "", privateShare: "", vorsteuerAnteil: "", supplierUstId: "" },
   } as unknown as DocumentFields;
-  const data = { document: { vorsteuerAbzug: true }, privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
+  const data = { document: { vorsteuerAbzug: true }, privatanteilJeFuerSich: false, kleinunternehmer: false, ohneVorsteuerabzug: false } as unknown as Detail;
   const zeilen = [splitRow("telefon", 1900, "7,52", "", "", 142, 190), splitRow("privatentnahme", 1900, "2,50", "", "", 48, 190)];
   const betraege = (steuer: string) => [{ ...betragszeileGespeichert(1, 1900, 1_002, 190, false), tax: steuer, vorsteuerAnteil: "" }];
 

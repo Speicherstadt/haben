@@ -117,6 +117,45 @@ export function privatanteilDerPositionen(
   zeilen: readonly { category: string | null; taxRate: BasisPoints; net: Cents; tax: Cents }[],
   vorschlag: readonly Prozent[] = [],
 ): Prozent | null {
+  const je = saetzeDerPositionen(zeilen);
+  if (je === null) return null;
+  if (je.every((satz) => satz.entnahme === null)) return 0;
+  const passt = (prozent: Prozent) =>
+    je.every(({ ganz, entnahme }) => {
+      const privat = entnahme ?? { net: 0, tax: 0 };
+      return [bruttoAnteile(ganz, prozent).private, frueherePrivat(ganz, prozent)].some((teil) => gleich(teil, privat));
+    });
+  return [...vorschlag, ...PROZENTE].find(passt) ?? null;
+}
+
+/**
+ * Ob die Positionen mit der früheren Rundung (Netto und Steuer je für sich, wie die Migration 0352) gespeichert sind und
+ * nicht mit der Regel vom Brutto: dann bucht der Beleg so, und die Vorschau muss es auch so rechnen. Ergeben beide
+ * Rundungen dasselbe, ist es nicht die frühere.
+ */
+export function jeFuerSichGerundet(zeilen: readonly { category: string | null; taxRate: BasisPoints; net: Cents; tax: Cents }[], prozent: Prozent): boolean {
+  const je = saetzeDerPositionen(zeilen);
+  if (je === null || prozent === 0) return false;
+  return je.some(
+    ({ ganz, entnahme }) => entnahme !== null && gleich(frueherePrivat(ganz, prozent), entnahme) && !gleich(bruttoAnteile(ganz, prozent).private, entnahme),
+  );
+}
+
+const gleich = (a: { net: Cents; tax: Cents }, b: { net: Cents; tax: Cents }) => a.net === b.net && a.tax === b.tax;
+
+/** Der private Teil mit der früheren Rundung: Netto und Steuer je für sich (belegAnteile) */
+const frueherePrivat = (ganz: { net: Cents; tax: Cents }, prozent: Prozent) => ({
+  net: belegAnteile(ganz.net, prozent).private,
+  tax: belegAnteile(ganz.tax, prozent).private,
+});
+
+/**
+ * Je Satz das Ganze (betriebliche Position plus Entnahme) und die Entnahme; null, wenn ein Satz nicht genau eine
+ * betriebliche Position und höchstens eine Entnahme hat
+ */
+function saetzeDerPositionen(
+  zeilen: readonly { category: string | null; taxRate: BasisPoints; net: Cents; tax: Cents }[],
+): { ganz: { net: Cents; tax: Cents }; entnahme: { net: Cents; tax: Cents } | null }[] | null {
   const saetze = new Map<BasisPoints, { betrieb: { net: Cents; tax: Cents }[]; entnahme: { net: Cents; tax: Cents }[] }>();
   for (const zeile of zeilen) {
     const satz = saetze.get(zeile.taxRate) ?? { betrieb: [], entnahme: [] };
@@ -125,16 +164,10 @@ export function privatanteilDerPositionen(
   }
   const je = [...saetze.values()];
   if (je.some((satz) => satz.betrieb.length !== 1 || satz.entnahme.length > 1)) return null;
-  if (je.every((satz) => satz.entnahme.length === 0)) return 0;
-  const passt = (prozent: Prozent) =>
-    je.every(({ betrieb: [b], entnahme: [e] }) => {
-      const privat = e ?? { net: 0, tax: 0 };
-      const ganz = { net: b!.net + privat.net, tax: b!.tax + privat.tax };
-      const brutto = bruttoAnteile(ganz, prozent).private;
-      const frueher = { net: belegAnteile(ganz.net, prozent).private, tax: belegAnteile(ganz.tax, prozent).private };
-      return [brutto, frueher].some((teil) => teil.net === privat.net && teil.tax === privat.tax);
-    });
-  return [...vorschlag, ...PROZENTE].find(passt) ?? null;
+  return je.map(({ betrieb: [b], entnahme: [e] }) => ({
+    ganz: { net: b!.net + (e?.net ?? 0), tax: b!.tax + (e?.tax ?? 0) },
+    entnahme: e ? { net: e.net, tax: e.tax } : null,
+  }));
 }
 
 /**

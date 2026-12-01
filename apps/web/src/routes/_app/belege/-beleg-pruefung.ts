@@ -39,7 +39,7 @@ export function documentFigures(f: DocumentFields, rows: AmountState[], splitRow
     company: data,
     booked: locked,
     storedDeduction: data.document.vorsteuerAbzug,
-    prozentAmBeleg: data.privatanteilAmBeleg,
+    jeFuerSich: data.privatanteilJeFuerSich,
   };
   const currencyCode = f.currency.trim().toUpperCase();
   const foreign = currencyCode !== "EUR";

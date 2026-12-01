@@ -72,10 +72,10 @@ interface Props {
   booked: boolean;
   storedDeduction: boolean;
   /**
-   * Der Prozentsatz steht am Beleg selbst (Altbestand aus der Zeit vor den Positionen, #1975), nicht abgeleitet aus seinen
-   * Positionen; gebucht ist er dann mit Netto und Steuer je für sich gerundet
+   * Der Privatanteil ist mit Netto und Steuer je für sich gerundet gespeichert (#1975): am Beleg selbst (Altbestand) oder in
+   * Positionen aus der Migration 0352 (jeFuerSichGerundet). Ein festgeschriebener Beleg bucht dann so
    */
-  prozentAmBeleg?: boolean;
+  jeFuerSich?: boolean;
   /** Privatanteil in ganzen Prozent; null, wenn die Eingabe ungültig ist, dann ohne Vorschau */
   privateShare: Prozent | null;
   asset: boolean;
@@ -108,7 +108,7 @@ function AnteilField({
 }
 
 export function VorsteuerAnteil(props: Props) {
-  const { value, rows, company, booked, privateShare, asset, onChange, onRateChange, importVat = false, prozentAmBeleg = false } = props;
+  const { value, rows, company, booked, privateShare, asset, onChange, onRateChange, importVat = false, jeFuerSich = false } = props;
   const blocked = !booked && company.kleinunternehmer;
   const defaultShare = zeilenAnteil(props, "");
   const valid = [value, ...rows.map((row) => row.vorsteuerAnteil)].every((text) => text.trim() === "" || parseVorsteuerAnteil(text) !== null);
@@ -125,10 +125,10 @@ export function VorsteuerAnteil(props: Props) {
     ? { deductible: rows.reduce((sum, row) => sum + (row.net ?? 0) + (row.tax ?? 0), 0), excluded: 0, cost: 0 }
     : rows.reduce(
         (sum, row) => {
-          // Neu gebucht wird der Privatanteil vom Brutto (bruttoAnteile, #1975); ein festgeschriebener Beleg mit Prozentsatz am
-          // Beleg ist mit Netto und Steuer je für sich gerundet gebucht. Die Steuer ist bei beiden dieselbe
+          // Neu gebucht wird der Privatanteil vom Brutto (bruttoAnteile, #1975); ein festgeschriebener Beleg, dessen Privatanteil
+          // mit Netto und Steuer je für sich gerundet gespeichert ist, ist so gebucht. Die Steuer ist bei beiden dieselbe
           const betrieb =
-            booked && prozentAmBeleg && privat !== 0
+            booked && jeFuerSich && privat !== 0
               ? { net: betrieblicherAnteil(row.net ?? 0, privat), tax: betrieblicherAnteil(row.tax ?? 0, privat) }
               : bruttoAnteile({ net: row.net ?? 0, tax: row.tax ?? 0 }, privat).business;
           const tax = betrieb.tax;
