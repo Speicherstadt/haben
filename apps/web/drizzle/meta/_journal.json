@@ -2836,6 +2836,13 @@
       "when": 1796208851085,
       "tag": "0404_mahngebuehr_verzugszins_gezahlt",
       "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1796215486787,
+      "tag": "0405_steuerfreie_bankzuordnungen",
+      "breakpoints": true
     }
   ]
 }

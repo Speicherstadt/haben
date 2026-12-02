@@ -15,6 +15,7 @@ interface Props {
  */
 export function BuchungsVorschlag({ wahl, amount, kontenrahmen, jahr }: Props) {
   if (amount === null || amount === 0) return null;
+  if (wahl.kategorie === "steuerfrei" && !wahl.serviceDate) return null;
   // Eine Angabe, die der Server ablehnen würde (etwa 0 % ohne Kleinunternehmer), zeigt keine Zeilen; das Feld nennt den Fehler
   if (kategorieFehler(wahl, wahl.kategorie === "erloese" && wahl.steuersatz === 0)) return null;
   const zeilen = kategorieVorschlag(wahl, amount, kontenrahmen, jahr);

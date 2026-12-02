@@ -185,6 +185,10 @@ function Auswahl({ z }: { z: Zuordnung }) {
           options={optionen.kategorieOptionen}
           value={wahl.kategorie}
           amount={wahl.signedAmount}
+          buchungstag={tx.bookingDate}
+          befreiungFehler={error("befreiung")}
+          leistungsdatumFehler={error("leistungstag")}
+          hilfsumsatzFehler={error("hilfsumsatz")}
           onChange={wahl.setKategorie}
         />
       )}

@@ -1,4 +1,4 @@
-import { lastMonthOfPeriod, periodRange, type Cents, type TaxTreatment, type VatPeriod } from "@haben/core";
+import { lastMonthOfPeriod, periodRange, type Cents, type Section4Provision, type TaxTreatment, type VatPeriod } from "@haben/core";
 import { kleinunternehmerForMonth } from "../stammdaten/index.ts";
 import { entnahmeQuellen } from "./entnahme-quellen.ts";
 import { vorsteuerAusBelegen } from "./vorsteuer-belege.ts";
@@ -32,6 +32,8 @@ export interface RevenueSource {
   treatment: TaxTreatment;
   /** Befreiungsgrund der Rechnung, bei „steuerfrei“ die Quelle der Nummer in § 4 UStG für die Zeilen 46/47 der Erklärung */
   exemptionReason?: string;
+  /** Strukturierte Vorschrift bei direkt gebuchten steuerfreien Erlösen */
+  exemptionProvision?: Section4Provision;
   rate: number;
   base: Cents;
   tax: Cents;

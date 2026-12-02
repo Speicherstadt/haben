@@ -1,4 +1,13 @@
-import { amountError, formatDecimal, isKapitalgesellschaft, parseEuro, startwertFuerBuchungsart, type ZahlungMitKorrektur } from "@haben/core";
+import {
+  amountError,
+  formatDecimal,
+  isKapitalgesellschaft,
+  kategorieFehler,
+  parseEuro,
+  section4NeedsAncillary,
+  startwertFuerBuchungsart,
+  type ZahlungMitKorrektur,
+} from "@haben/core";
 import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { isDialogOpen } from "../../components/ConfirmDialog.tsx";
@@ -101,8 +110,10 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
 
 type Wahl = ReturnType<typeof useWahl>;
 
-function fehler(wahl: Wahl, candidates: Detail["candidates"]) {
-  const { parsedAmount, mode, selectedCandidate, directKind, steuer } = wahl;
+function fehler(wahl: Wahl, candidates: Detail["candidates"], buchungstag: string) {
+  const { parsedAmount, mode, selectedCandidate, directKind, steuer, kategorie } = wahl;
+  const steuerfrei = mode === "direct" && directKind === "kategorie" && kategorie.kategorie === "steuerfrei";
+  const hilfsumsatzFehlt = steuerfrei && kategorie.ancillary == null && section4NeedsAncillary(kategorie.exemption);
   return {
     amount: parsedAmount === null ? amountError("den Betrag", 12_050) : parsedAmount === 0 ? "Der Betrag darf nicht 0 sein." : null,
     candidate:
@@ -112,6 +123,15 @@ function fehler(wahl: Wahl, candidates: Detail["candidates"]) {
           ? "Wähle eine Rechnung, einen Beleg oder eine Voranmeldung."
           : "Hier gibt es nichts zuzuordnen; buche den Umsatz direkt oder teile ihn auf.",
     jahr: mode === "direct" && directKind === "steuer" && !steuerangabe(steuer) ? BEZUGSJAHR_FEHLER : null,
+    befreiung: steuerfrei && !hilfsumsatzFehlt ? kategorieFehler(kategorie, false) : null,
+    leistungstag: !steuerfrei
+      ? null
+      : !kategorie.serviceDate
+        ? "Gib das Leistungsdatum an."
+        : kategorie.serviceDate > buchungstag
+          ? "Die Leistung muss bei Zahlung bereits erbracht sein."
+          : null,
+    hilfsumsatz: hilfsumsatzFehlt ? "Gib an, ob ein Hilfsumsatz vorliegt." : null,
   };
 }
 
@@ -265,7 +285,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     error,
     check,
   } = useSubmitCheck({
-    ...fehler(wahl, detail.candidates),
+    ...fehler(wahl, detail.candidates, tx.bookingDate),
     reassignment: reassignmentError(detail.reassignment, signedAmount, reassignment),
   });
   const reassignsId = signedAmount === null ? undefined : reassignmentId(reassignment, detail.reassignment, signedAmount);

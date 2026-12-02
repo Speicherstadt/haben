@@ -147,6 +147,8 @@ async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSe
     loanPart: allocation.loanPart,
     category: allocation.category,
     taxRate: allocation.taxRate,
+    serviceDate: allocation.serviceDate,
+    taxExemption: allocation.taxExemption,
     directDebitItemId: allocation.directDebitItemId,
     amount: -allocation.amount,
     splitId: allocation.splitId,

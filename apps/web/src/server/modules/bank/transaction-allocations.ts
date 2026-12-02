@@ -1,5 +1,6 @@
 import { darlehenText, kategorieAnzeige, steuerzahlungText } from "@haben/core";
 import { asc, desc, eq } from "drizzle-orm";
+import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { buchungenZu } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -32,6 +33,8 @@ export async function transactionAllocations(id: string) {
       loanPart: schema.allocations.loanPart,
       category: schema.allocations.category,
       taxRate: schema.allocations.taxRate,
+      taxExemption: schema.allocations.taxExemption,
+      serviceDate: schema.allocations.serviceDate,
     })
     .from(schema.allocations)
     .leftJoin(schema.invoices, eq(schema.invoices.id, schema.allocations.invoiceId))
@@ -50,13 +53,17 @@ export async function transactionAllocations(id: string) {
   );
   return allocationRows
     .filter((a) => !a.reversesId)
-    .map((a) => ({
+    .map(({ taxExemption, serviceDate, ...a }) => ({
       ...a,
       reversed: reversed.has(a.id),
       buchungen: [a, ...allocationRows.filter((r) => r.reversesId === a.id)].flatMap((r) => buchungen.get(r.id) ?? []),
       vatReturnLabel: a.vatReturnId ? (vatLabels.get(a.vatReturnId) ?? null) : null,
       steuerLabel: a.taxType && a.taxYear !== null && a.taxItem ? steuerzahlungText({ art: a.taxType, jahr: a.taxYear, posten: a.taxItem }, a.amount) : null,
       darlehenLabel: a.loanName && a.loanPart ? darlehenText(a.loanName, a.loanPart) : null,
-      kategorieLabel: a.category && a.taxRate !== null ? kategorieAnzeige({ kategorie: a.category, steuersatz: a.taxRate }, kontenrahmen) : null,
+      kategorieLabel:
+        a.category && a.taxRate !== null
+          ? kategorieAnzeige({ kategorie: a.category, steuersatz: a.taxRate, exemption: taxExemption?.provision }, kontenrahmen) +
+            (serviceDate ? ` · Leistung am ${formatDate(serviceDate)}` : "")
+          : null,
     }));
 }

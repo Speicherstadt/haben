@@ -26,7 +26,7 @@ import {
 
 import type { Buyer, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
-import type { LetterheadDesign, OutgoingTaxDetails } from "@haben/core";
+import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@haben/core";
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
@@ -3427,6 +3427,10 @@ export const allocations = pgTable(
      */
     category: text("category").$type<DirektKategorie>(),
     taxRate: integer("tax_rate").$type<BasisPoints>(),
+    /** Bei steuerfreien Direkteinnahmen zählt die ausgeführte Leistung für Kz 48. */
+    serviceDate: date("service_date", { mode: "string" }),
+    /** Strukturierte Befreiung und Einordnung des Hilfsumsatzes für den Gesamtumsatz nach § 19 Abs. 2 UStG. */
+    taxExemption: jsonb("tax_exemption").$type<{ provision: Section4Provision; ancillary: boolean | null }>(),
     /**
      * Rücklastschrift (#445): die zurückgegebene Lastschrift. Die Zuordnung auf die Rechnung ist dann negativ und öffnet
      * sie wieder; die Gegenzeile beim Aufheben trägt denselben Bezug. Nur an Zuordnungen auf eine Rechnung.
@@ -3450,12 +3454,21 @@ export const allocations = pgTable(
       sql`case when ${t.kind}::text in ('kategorie', 'aufladung') then ${t.category} is not null and ${t.taxRate} is not null else ${t.category} is null and ${t.taxRate} is null end`,
     ),
     check(
+      "allocations_tax_exemption",
+      sql`case when ${t.kind}::text = 'kategorie' and ${t.category} = 'steuerfrei' then
+        ${t.taxRate} is not distinct from 0 and ${t.serviceDate} is not null
+        and jsonb_typeof(${t.taxExemption}->'provision'->'number') is not distinct from 'string'
+        and coalesce(jsonb_typeof(${t.taxExemption}->'ancillary') in ('boolean', 'null'), false)
+      else ${t.serviceDate} is null and ${t.taxExemption} is null end`,
+    ),
+    check(
       "allocations_loan",
       sql`case when ${t.kind}::text = 'darlehen' then ${t.loanId} is not null and ${t.loanPart} is not null else ${t.loanId} is null and ${t.loanPart} is null end`,
     ),
     index("allocations_loan").on(t.loanId),
     index("allocations_vat_return").on(t.vatReturnId),
     index("allocations_transaction").on(t.transactionId),
+    index("allocations_service_date").on(t.serviceDate).where(sql`${t.serviceDate} is not null and ${t.reversesId} is null`),
     index("allocations_invoice").on(t.invoiceId),
     index("allocations_document").on(t.documentId),
     index("allocations_split").on(t.splitId),

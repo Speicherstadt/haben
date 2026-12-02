@@ -28,6 +28,7 @@ const erloese19: KategorieAngabe = { kategorie: "erloese", steuersatz: 1900 };
  * Schadenersatzleistungen“ (DATEV-Kontenrahmen 2026), ohne Steuerschlüssel.
  */
 const nichtSteuerbar: KategorieAngabe = { kategorie: "nichtSteuerbar", steuersatz: 0 };
+const steuerfrei: KategorieAngabe = { kategorie: "steuerfrei", steuersatz: 0, exemption: { number: "14", letter: "a" } };
 
 describe("kategorieFehler", () => {
   it("Einnahme mit 19 % oder 7 % ist buchbar, mit anderem Satz nicht", () => {
@@ -52,6 +53,18 @@ describe("kategorieFehler", () => {
     expect(kategorieFehler(nichtSteuerbar, false)).toBeNull();
     expect(kategorieFehler({ kategorie: "nichtSteuerbar", steuersatz: 1900 }, false)).toMatch(/keine Umsatzsteuer/);
     expect(kategorieFehler(nichtSteuerbar, true)).toMatch(/Kleinunternehmer/);
+  });
+
+  it("Steuerfreie Einnahme braucht die einschlägige Vorschrift und hat keine Umsatzsteuer (#1216)", () => {
+    expect(kategorieFehler(steuerfrei, false)).toBeNull();
+    expect(kategorieFehler(steuerfrei, true)).toBeNull();
+    expect(kategorieFehler({ ...steuerfrei, exemption: undefined }, false)).toMatch(/Befreiungsvorschrift/);
+    expect(kategorieFehler({ ...steuerfrei, exemption: { number: "1", letter: "a" } }, false)).toMatch(/Befreiungsvorschrift/);
+    expect(kategorieFehler({ ...steuerfrei, steuersatz: 1900 }, false)).toMatch(/keine Umsatzsteuer/);
+    expect(kategorieFehler({ ...steuerfrei, exemption: { number: "8", letter: "a" } }, false)).toMatch(/Hilfsumsatz/);
+    expect(kategorieFehler({ ...steuerfrei, exemption: { number: "8", letter: "a" }, ancillary: false }, false)).toBeNull();
+    expect(kategorieFehler({ ...steuerfrei, exemption: { number: "13", letter: "i" } }, false)).toMatch(/Befreiungsvorschrift/);
+    expect(kategorieFehler({ ...steuerfrei, exemption: { number: "16", letter: "n" } }, false)).toBeNull();
   });
 
   it("lehnt Kategorien ab, die einen Beleg oder ein Verzeichnis brauchen, und unbekannte", () => {
@@ -125,6 +138,16 @@ describe("kategoriePosting", () => {
       { account: "8192", debit: 0, credit: 50_00, taxCode: "KU" },
     ]);
     expect(kategoriePosting({ kategorie: "erloese", steuersatz: 0 }, 50_00, "SKR04").map((l) => l.account)).toEqual(["1800", "4184"]);
+  });
+
+  it.each([
+    ["SKR03", "1200", "8100"],
+    ["SKR04", "1800", "4100"],
+  ] as const)("%s: §-4-Umsatz auf Bank und steuerfreie Erlöse ohne Steuerzeile buchen", (rahmen, bank, erloese) => {
+    expect(kategoriePosting(steuerfrei, 150_00, rahmen)).toEqual([
+      { account: bank, debit: 150_00, credit: 0, taxCode: null },
+      { account: erloese, debit: 0, credit: 150_00, taxCode: "Steuerfrei" },
+    ]);
   });
 
   it("Ausgabe auf eine Kategorie: Aufwand brutto an Bank, ohne Vorsteuer", () => {

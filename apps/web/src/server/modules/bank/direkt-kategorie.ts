@@ -10,6 +10,7 @@ import {
   type KategorieAngabe,
   type Kontenrahmen,
   type PostingLine,
+  type Section4Provision,
   inBasisPoints,
 } from "@haben/core";
 import { z } from "zod";
@@ -28,12 +29,28 @@ export class KategorieError extends UserError {}
 export const kategorieAngabeSchema = z.object({
   kategorie: z.string().min(1).max(40),
   steuersatz: inBasisPoints(z.number().int().min(0).max(10_000)),
+  exemption: z
+    .object({
+      number: z.string().regex(/^(?:[89]|1[0-9]|2[0-9])(?:[abc])?$/),
+      letter: z
+        .string()
+        .regex(/^[a-n]$/)
+        .nullish(),
+    })
+    .nullish(),
+  ancillary: z.boolean().nullish(),
+  serviceDate: z.iso.date().nullish(),
 });
 
 export interface Kategoriebuchung {
   lines: PostingLine[];
   description: string;
-  target: { category: DirektKategorie; taxRate: number };
+  target: {
+    category: DirektKategorie;
+    taxRate: number;
+    serviceDate?: string;
+    taxExemption?: { provision: Section4Provision; ancillary: boolean | null };
+  };
 }
 
 /** Buchung eines Teils eines Umsatzes auf eine Kategorie; lehnt ab, was ohne Beleg nicht richtig zu buchen ist */
@@ -49,10 +66,21 @@ export async function kategoriebuchung(
   const kleinunternehmer = await kleinunternehmerForMonth(Number(bank.bookingDate.slice(0, 4)), Number(bank.bookingDate.slice(5, 7)), tx);
   const fehler = kategorieFehler(angabe, kleinunternehmer);
   if (fehler) throw new KategorieError(fehler);
+  const target: Kategoriebuchung["target"] = { category: angabe.kategorie, taxRate: angabe.steuersatz };
+  if (angabe.kategorie === "steuerfrei") {
+    // Bank/EÜR am Zahlungstag; steuerfreie Umsätze für Kz 48 am Leistungstag (USt 1 E 2026, Zeile 23).
+    // https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7#page=10
+    if (!eingabe.serviceDate || !eingabe.exemption) throw new KategorieError("Bitte Leistungsdatum und Befreiungsvorschrift angeben.");
+    if (eingabe.serviceDate > bank.bookingDate) throw new KategorieError("Die Leistung muss bei Zahlung bereits erbracht sein.");
+    target.serviceDate = eingabe.serviceDate;
+    target.taxExemption = { provision: eingabe.exemption, ancillary: eingabe.ancillary ?? null };
+  } else if (eingabe.serviceDate) {
+    throw new KategorieError("Ein Leistungsdatum ist hier nur für steuerfreie Erlöse vorgesehen.");
+  }
   return {
     lines: kategoriePosting(angabe, amount, kontenrahmen),
     description: `${bank.counterpartyName || "Bankumsatz"} · ${kategorieText(angabe)}`,
-    target: { category: angabe.kategorie, taxRate: angabe.steuersatz },
+    target,
   };
 }
 

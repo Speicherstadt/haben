@@ -1,13 +1,13 @@
-import { AUFLADUNG, formatEuro, kategorieAnteil, kategorieArt, type DirektKategorie } from "@haben/core";
+import { AUFLADUNG, formatEuro, kategorieAnteil, kategorieArt, section4NeedsAncillary, type DirektKategorie, type KategorieAngabe } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Field } from "./Field.tsx";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { gruppeVon, kategorieRang } from "./KategorieGruppen.ts";
+import { Select } from "./Select.tsx";
 
-/** Kategorie und Steuersatz eines direkt gebuchten Bankumsatzes (packages/core/src/direkt-kategorie.ts) */
-export interface KategorieWahl {
-  kategorie: DirektKategorie;
-  steuersatz: number;
+/** Steuerangaben eines direkt gebuchten Bankumsatzes, bei § 4 mit Leistungstag */
+export interface KategorieWahl extends KategorieAngabe {
+  serviceDate?: string | null;
 }
 
 export interface KategorieOptionen {
@@ -43,21 +43,30 @@ export function KategorieFelder({
   options,
   value,
   amount,
+  buchungstag,
+  befreiungFehler,
+  leistungsdatumFehler,
+  hilfsumsatzFehler,
   onChange,
 }: {
   options: KategorieOptionen;
   value: KategorieWahl;
   /** Betrag mit Vorzeichen wie auf dem Konto, für die Aufteilung in Netto und Steuer; null ohne gültigen Betrag */
   amount: number | null;
+  buchungstag?: string;
+  befreiungFehler?: string;
+  leistungsdatumFehler?: string;
+  hilfsumsatzFehler?: string;
   onChange: (wahl: KategorieWahl) => void;
 }) {
   const einnahme = options.kategorien.find((k) => k.value === value.kategorie)?.art === "einnahme";
   const nichtSteuerbar = value.kategorie === "nichtSteuerbar";
+  const steuerfrei = value.kategorie === "steuerfrei";
   const anteil = amount !== null && einnahme && value.steuersatz !== 0 ? kategorieAnteil(value, amount) : null;
   // Auswahl und Hinweis nach dem gewählten Satz, nicht nach dem Stand von heute: Ein gelernter Vorschlag (#295) kann aus
   // einem Monat mit anderem Kleinunternehmer-Stand stammen; gebucht wird, was hier steht (Stand am Tag der Zahlung prüft der Server)
-  const ohneSteuer = einnahme && !nichtSteuerbar && value.steuersatz === 0;
-  const mitAuswahl = einnahme && !nichtSteuerbar && !(options.kleinunternehmer && ohneSteuer);
+  const ohneSteuer = value.kategorie === "erloese" && value.steuersatz === 0;
+  const mitAuswahl = value.kategorie === "erloese" && !(options.kleinunternehmer && ohneSteuer);
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="form-row cols-2">
@@ -91,6 +100,7 @@ export function KategorieFelder({
           </Field>
         )}
       </div>
+      {steuerfrei && <SteuerfreieEinnahmeFelder {...{ value, buchungstag, befreiungFehler, leistungsdatumFehler, hilfsumsatzFehler, onChange }} />}
       <span className="small muted">
         {!einnahme ? (
           <>
@@ -98,6 +108,8 @@ export function KategorieFelder({
           </>
         ) : nichtSteuerbar ? (
           "Gebucht als Einnahme ohne Umsatzsteuer, nicht in der Voranmeldung. Ob echter Schadenersatz vorliegt, entscheidest du bzw. deine Steuerberatung."
+        ) : steuerfrei ? (
+          "Bankbuchung und EÜR folgen der Zahlung. Für Kennzahl 48 zählt der Tag der Leistung."
         ) : ohneSteuer ? (
           "Als Kleinunternehmer ohne Umsatzsteuer (§ 19 UStG)."
         ) : (
@@ -107,6 +119,77 @@ export function KategorieFelder({
         )}
       </span>
     </div>
+  );
+}
+
+function SteuerfreieEinnahmeFelder({
+  value,
+  buchungstag,
+  befreiungFehler,
+  leistungsdatumFehler,
+  hilfsumsatzFehler,
+  onChange,
+}: Pick<Parameters<typeof KategorieFelder>[0], "value" | "buchungstag" | "befreiungFehler" | "leistungsdatumFehler" | "hilfsumsatzFehler" | "onChange">) {
+  const provision = value.exemption ?? { number: "", letter: null };
+  const brauchtHilfsumsatz = section4NeedsAncillary(provision);
+  return (
+    <>
+      <div className="form-row cols-2">
+        <Field label="Befreiungsvorschrift (§ 4 Nr.)" error={befreiungFehler} hint="Zum Beispiel Nummer 14, Buchstabe a für Heilbehandlung.">
+          {(control) => (
+            <input
+              {...control}
+              value={provision.number}
+              maxLength={3}
+              required
+              onChange={(event) => onChange({ ...value, exemption: { ...provision, number: event.target.value.trim().toLowerCase() }, ancillary: null })}
+            />
+          )}
+        </Field>
+        <Field label="Buchstabe (falls vorhanden)">
+          {(control) => (
+            <input
+              {...control}
+              value={provision.letter ?? ""}
+              maxLength={1}
+              onChange={(event) =>
+                onChange({ ...value, exemption: { ...provision, letter: event.target.value.trim().toLowerCase() || null }, ancillary: null })
+              }
+            />
+          )}
+        </Field>
+      </div>
+      <div className="form-row cols-2">
+        <Field label="Leistungsdatum" error={leistungsdatumFehler}>
+          {(control) => (
+            <input
+              {...control}
+              type="date"
+              max={buchungstag}
+              value={value.serviceDate ?? ""}
+              required
+              onChange={(event) => onChange({ ...value, serviceDate: event.target.value || null })}
+            />
+          )}
+        </Field>
+        {brauchtHilfsumsatz && (
+          <Field label="Hilfsumsatz (§ 19 Abs. 2 UStG)" error={hilfsumsatzFehler}>
+            {(control) => (
+              <Select
+                {...control}
+                value={value.ancillary == null ? null : value.ancillary ? "ja" : "nein"}
+                required
+                onChange={(angabe) => onChange({ ...value, ancillary: angabe === "ja" })}
+                options={[
+                  { value: "nein", label: "Nein" },
+                  { value: "ja", label: "Ja" },
+                ]}
+              />
+            )}
+          </Field>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -155,15 +238,6 @@ export function AufladungFelder({
  * Felder einer Direktbuchung auf eine Kategorie (#1356): dieselben Felder für „Kategorie“ und „Aufladung“, nur die
  * Aufladung ohne Steuersatz. Eine Stelle, damit Dialog und Buchung dieselbe Wahl lesen.
  */
-export function DirektKategorieFelder({
-  kind,
-  ...felder
-}: {
-  kind: "kategorie" | "aufladung";
-  options: KategorieOptionen;
-  value: KategorieWahl;
-  amount: number | null;
-  onChange: (wahl: KategorieWahl) => void;
-}) {
+export function DirektKategorieFelder({ kind, ...felder }: Parameters<typeof KategorieFelder>[0] & { kind: "kategorie" | "aufladung" }) {
   return kind === "aufladung" ? <AufladungFelder {...felder} /> : <KategorieFelder {...felder} />;
 }
