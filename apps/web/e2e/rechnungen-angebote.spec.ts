@@ -111,9 +111,14 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   // Am Angebot stehen die festgeschriebenen Bestätigungen; eine weitere ist erlaubt (später Teilmengen), der Dialog warnt
   await page.goto(angebotUrl);
   await page.waitForLoadState("networkidle");
+  // Der Eintrag führt auf die Seite der Bestätigung (#2479), dort liegt das gespeicherte PDF
   const bestaetigungen = page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" });
-  const pdf = await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).getAttribute("href");
+  await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Auftragsbestätigung AB-\d{4}-001$/ })).toBeVisible();
+  const pdf = await page.getByRole("link", { name: "PDF herunterladen" }).getAttribute("href");
   expect((await page.request.get(pdf!)).headers()["content-type"]).toBe("application/pdf");
+  await page.goto(angebotUrl);
+  await page.waitForLoadState("networkidle");
   await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await expect(page.getByRole("dialog")).toContainText(
