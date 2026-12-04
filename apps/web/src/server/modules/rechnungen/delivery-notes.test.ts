@@ -93,6 +93,8 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     } as never);
     const quote = await quotes.finalizeQuote(actor, draft.id);
     await quotes.setQuoteDecision(actor, quote.id, "angenommen");
+    // Die Bestätigung liegt frühestens am Tag der Annahme (#2499)
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
     const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, "2026-10-02", { id: crypto.randomUUID() });
     return { quote, confirmation };
   }
