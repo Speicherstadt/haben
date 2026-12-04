@@ -121,6 +121,8 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) als Schätzung mit Horizont und Schalter für überfällige Forderungen wie auf der Seite: Start, Tiefpunkt, Ende, Warnung vor dem Mindestbestand, Hinweise, Zeiträume, Kontostände je Konto ohne IBAN und die Posten mit Sicherheit |
 | `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
+| `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde oder Auftragsbestätigung |
+| `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
 | `belege` | Belege zu prüfen, gebucht oder alle |
 | `bankumsaetze_ohne_zuordnung` | Bankumsätze ohne Zuordnung je Konto |
 | `umsatzsteuer_voranmeldung` | Kennzahlen eines Monats oder Quartals aus den Buchungen, gespeicherter Stand, Vorprüfung und Abgleich mit dem Journal; fällige Umbuchungen vom Zwischenkonto bucht es nicht, sondern nennt sie in der Vorprüfung, wie `ustva_ausfuellliste` |
@@ -137,7 +139,7 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `lexoffice_konten` | Soll, Haben und Saldo je Konto aus dem archivierten DATEV-Buchungsstapel für ein Jahr oder einen Monat, mit Summen der Erträge und Aufwendungen |
 | `lexoffice_buchungen` | einzelne DATEV-Buchungen eines Jahres oder Monats, filterbar nach Konto oder nach Buchungen ohne passenden Beleg |
 
-Listen kommen in Seiten: `offene_posten`, `liquiditaet` (die Posten), `rechnungen`, `belege`, `bankumsaetze_ohne_zuordnung`, `archiv_auftragsdokumente`, `lexoffice_belege` und `lexoffice_buchungen` nehmen `limit` (Standard 50, höchstens 200) und `offset` wie die [REST-API](api.md) und nennen mit `total` die Zahl aller Treffer, damit der Assistent weiterblättern kann. Bei `offene_posten` und `bankumsaetze_ohne_zuordnung` gilt der `offset` für jede Teilliste (Forderungen und Verbindlichkeiten, jedes Konto), `total` steht je Teilliste.
+Listen kommen in Seiten: `offene_posten`, `liquiditaet` (die Posten), `rechnungen`, `lieferscheine`, `belege`, `bankumsaetze_ohne_zuordnung`, `archiv_auftragsdokumente`, `lexoffice_belege` und `lexoffice_buchungen` nehmen `limit` (Standard 50, höchstens 200) und `offset` wie die [REST-API](api.md) und nennen mit `total` die Zahl aller Treffer, damit der Assistent weiterblättern kann. Bei `offene_posten` und `bankumsaetze_ohne_zuordnung` gilt der `offset` für jede Teilliste (Forderungen und Verbindlichkeiten, jedes Konto), `total` steht je Teilliste.
 
 ### Voranmeldungen aus Lexware Office vergleichen
 

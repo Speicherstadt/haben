@@ -162,7 +162,15 @@ test("Unbekannter Datensatz oder kaputte Adresse: 404 mit deutscher Seite im Lay
     "/lohn/mitarbeiter",
     "/seiten",
   ];
-  for (const path of [...detailseiten.flatMap((seite) => [`${seite}/${UNBEKANNT}`, `${seite}/kaputt`]), "/rechnungen/mahnwesen/kaputt", "/abschluss/1999"]) {
+  const weitere = [
+    `/auftragsbestaetigungen/${UNBEKANNT}`,
+    "/auftragsbestaetigungen/kaputt",
+    `/lieferscheine/${UNBEKANNT}`,
+    "/lieferscheine/kaputt",
+    "/rechnungen/mahnwesen/kaputt",
+    "/abschluss/1999",
+  ];
+  for (const path of [...detailseiten.flatMap((seite) => [`${seite}/${UNBEKANNT}`, `${seite}/kaputt`]), ...weitere]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Seite nicht gefunden" }), path).toBeVisible();

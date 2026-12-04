@@ -26,3 +26,5 @@ apps/web/e2e/barrierefreiheit.spec.ts /kontakte/$id open
 apps/web/e2e/barrierefreiheit.spec.ts /rechnungen/$id open
 apps/web/e2e/barrierefreiheit.spec.ts /rechnungen/mahnwesen/$id open
 apps/web/e2e/barrierefreiheit.spec.ts /rechnungen/wiederkehrend/$id open
+apps/web/e2e/barrierefreiheit.spec.ts /auftragsbestaetigungen/$id axe prüft rechnungen-angebote.spec.ts an der Auftragsbestätigung mit Lieferschein
+apps/web/e2e/barrierefreiheit.spec.ts /lieferscheine/$id axe prüft rechnungen-angebote.spec.ts am Entwurf und am festgeschriebenen Lieferschein

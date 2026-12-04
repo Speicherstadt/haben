@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
   beforeEach(async () => {
     await leeren(
       sql,
-    )`truncate mail_log, quote_lines, quotes, quote_number_counters, document_amounts, documents, journal_lines, journal_entries, invoice_lines, invoices,
+    )`truncate delivery_notes, order_confirmations, mail_log, quote_lines, quotes, quote_number_counters, document_amounts, documents, journal_lines, journal_entries, invoice_lines, invoices,
       invoice_number_counters, contact_versions, contacts, allocations, bank_transactions, bank_imports, bank_accounts, loans, vat_returns, zm_submissions, pauschalen, cash_entries, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
@@ -449,6 +449,25 @@ describe.skipIf(!testDatabaseUrl)("Befehlspalette-Suche nach Rolle (Postgres)", 
     await sql`update bank_accounts set excluded_at = now() where id = ${aus!.id}`;
     const treffer = await search.runCommandPaletteSearch("Hinweisbank", "inhaber");
     expect(Object.fromEntries(treffer.bankTransactions.hits.map((t) => [t.purpose, t.hint]))).toEqual({ "Ausgabe 1": "belegFehlt", "Eingang 1": "offen" });
+  });
+
+  it("findet festgeschriebene Lieferscheine nach Nummer, Kunde, Auftragsbestätigung und Datum, nicht für die Steuerberatung (#2479)", async () => {
+    const lieferschein = JSON.stringify({ buyer: { name: "Müller Maschinenbau" }, reference: { number: "AB-2026-007" } });
+    await sql.begin(async (t) => {
+      await t`set local session_replication_role = replica`;
+      const [ab] = await t`insert into order_confirmations (number, number_year, number_counter, issue_date, document, pdf)
+        values ('AB-2026-007', 2026, 7, '2026-10-01', '{}', ${Buffer.from("%PDF")}) returning id`;
+      await t`insert into delivery_notes (number, number_year, number_counter, issue_date, order_confirmation_id, document, pdf)
+        values ('LS-2026-004', 2026, 4, '2026-10-06', ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF")})`;
+    });
+    for (const query of ["LS-2026-004", "Muller", "AB-2026-007", "06.10.2026"]) {
+      const found = await search.runCommandPaletteSearch(query, "inhaber");
+      expect(found.deliveryNotes.hits, query).toEqual([
+        expect.objectContaining({ number: "LS-2026-004", customer: "Müller Maschinenbau", confirmationNumber: "AB-2026-007", issueDate: "2026-10-06" }),
+      ]);
+    }
+    expect((await search.runCommandPaletteSearch("Muller", "steuerberatung")).deliveryNotes.hits).toEqual([]);
+    expect((await search.runCommandPaletteSearch("LS-2027", "inhaber")).deliveryNotes.hits).toEqual([]);
   });
 
   it("zeigt Voranmeldung und ZM je Zeitraum einmal, mit dem maßgeblichen Stand", async () => {

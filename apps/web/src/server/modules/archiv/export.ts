@@ -14,6 +14,7 @@ import { legacyFiles, orderFiles } from "./export-legacy.ts";
 import { sevdeskHistoryFiles } from "./export-legacy-verlauf.ts";
 import { masterDataFiles } from "./export-master-data.ts";
 import { orderConfirmationFiles } from "./export-order-confirmations.ts";
+import { deliveryNoteFiles } from "./export-delivery-notes.ts";
 import { HABEN_VERSION, readme } from "./export-readme.ts";
 import { vatFiles } from "./export-vat.ts";
 import { type ArchiveFile, zipArchive } from "./export-zip.ts";
@@ -62,6 +63,7 @@ export async function exportYears(now = new Date()): Promise<number[]> {
   const rows = await db.execute<{ y: number }>(sql`
     select extract(year from issue_date)::int as y from invoices where status = 'final'
     union select number_year::int from order_confirmations
+    union select number_year::int from delivery_notes
     union select extract(year from coalesce(document_date, (uploaded_at at time zone 'Europe/Berlin')::date))::int from documents
     union select extract(year from date)::int from journal_entries
     union select extract(year from booking_date)::int from bank_transactions where bank_account_id not in (select id from bank_accounts where excluded_at is not null)
@@ -91,6 +93,7 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   const invoiceNumbers = yield* invoiceFiles(year, problems);
   yield* quoteFiles(year, problems);
   yield* orderConfirmationFiles(year);
+  yield* deliveryNoteFiles(year, problems);
   const documentPaths = yield* documentFiles(year, company, problems, invoiceNumbers);
   yield* bookingFiles(year);
   const accounts = yield* bankFiles(year, invoiceNumbers, documentPaths);

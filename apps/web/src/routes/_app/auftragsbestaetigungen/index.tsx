@@ -76,7 +76,9 @@ function OrderConfirmationsPage() {
               {data.map((row) => (
                 <tr key={row.id}>
                   <th scope="row" className="mono">
-                    {row.number}
+                    <Link to="/auftragsbestaetigungen/$id" params={{ id: row.id }}>
+                      {row.number}
+                    </Link>
                   </th>
                   <td>{row.customer}</td>
                   <td>{formatDate(row.issueDate)}</td>

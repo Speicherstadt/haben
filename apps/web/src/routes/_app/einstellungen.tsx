@@ -254,6 +254,7 @@ function SettingsPage() {
                 quoteRunning={company.quoteCounterRunning}
                 invoicePerCustomer={company.invoiceCounterPerCustomer}
                 quotePerCustomer={company.quoteCounterPerCustomer}
+                deliveryNote={company.deliveryNoteNumberFormat}
                 date={numbering.invoice.date}
               />
               <UnitsCard units={units} />

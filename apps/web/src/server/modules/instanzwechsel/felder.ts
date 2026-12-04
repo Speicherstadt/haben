@@ -77,6 +77,7 @@ export const FELDER = {
       "paymentPlanTemplates",
       "invoiceNumberFormat",
       "quoteNumberFormat",
+      "deliveryNoteNumberFormat",
       "invoiceCounterRunning",
       "quoteCounterRunning",
       "customerNumberFormat",

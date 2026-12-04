@@ -8,9 +8,11 @@ import { fundstelleFeld, volltextMuster } from "../../db/volltext.ts";
 import { today } from "../../today.ts";
 import { dunningsFor } from "./dunning.ts";
 import { invoiceListFields, invoiceListQuery, withListStatus } from "./invoices.ts";
+import { deliveryNotesPart } from "./search-delivery-notes.ts";
 import { recurringInvoicesPart } from "./search-recurring.ts";
 import { invoiceFundstelle, invoiceTextIds, quoteFundstelle, quoteTextIds } from "./search-volltext.ts";
 
+export type { DeliveryNoteHit } from "./search-delivery-notes.ts";
 export type { RecurringInvoiceHit } from "./search-recurring.ts";
 
 type Lookup = string | { id: string };
@@ -168,10 +170,11 @@ export function rechnungenSearchParts(query: string, groups: readonly string[], 
     invoices: () => invoicesPart(query, options, limit),
     quotes: () => quotesPart(query, limit),
     recurringInvoices: () => recurringInvoicesPart(query, limit),
+    deliveryNotes: () => deliveryNotesPart(query, limit),
   });
 }
 
-/** Rechnungen, Angebote und wiederkehrende Rechnungen für die Befehlspalette in einer Abfrage; Entwürfe nur mit `includeDrafts` */
+/** Rechnungen, Angebote, wiederkehrende Rechnungen und Lieferscheine für die Befehlspalette in einer Abfrage; Entwürfe nur mit `includeDrafts` */
 export function searchRechnungen(query: string, groups: readonly string[], options: { includeDrafts: boolean }, limit = 5) {
   return runSearchParts(rechnungenSearchParts(query, groups, options, limit));
 }
