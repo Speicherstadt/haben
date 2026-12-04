@@ -89,6 +89,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     expect(zweiter.headers.get("Location")).toMatch(/^\/api\/v1\/lieferscheine\/[0-9a-f-]{36}$/);
     const [a, b] = [await erster.json(), await zweiter.json()];
     expect(b).toMatchObject({
+      url: `http://localhost:3000/lieferscheine/${b.id}`,
       status: "draft",
       number: null,
       orderConfirmationNumber: "AB-2026-001",
@@ -101,8 +102,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     });
 
     expect((await stand(ab.id)).lines).toEqual([
-      { position: 1, description: "Bausatz Alpha", unit: "Stk.", confirmed: 20_000, delivered: 0, inDrafts: 20_000, open: 20_000 },
-      { position: 2, description: "Handbuch", unit: "Stk.", confirmed: 1_000, delivered: 0, inDrafts: 0, open: 1_000 },
+      { position: 1, description: "Bausatz Alpha", itemNumber: "", unit: "Stk.", net: 50_000, confirmed: 20_000, delivered: 0, inDrafts: 20_000, open: 20_000 },
+      { position: 2, description: "Handbuch", itemNumber: "", unit: "Stk.", net: 500, confirmed: 1_000, delivered: 0, inDrafts: 0, open: 1_000 },
     ]);
     await rechnungen.finalizeDeliveryNote(actor, a.id);
     await rechnungen.finalizeDeliveryNote(actor, b.id);

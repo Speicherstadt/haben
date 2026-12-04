@@ -38,6 +38,7 @@ const confirmationSchema = z
     gross: inCents(z.number().int()).describe(CENTS),
     createdAt: timestamp,
     pdfUrl: z.url().describe("Gespeichertes PDF, Abruf mit API-Token"),
+    url: z.url().describe("Seite der Bestätigung in Haben"),
   })
   .register(responseSchemas, { id: "OrderConfirmation" });
 page(confirmationSchema).register(responseSchemas, { id: "OrderConfirmationList" });
@@ -45,12 +46,19 @@ page(confirmationSchema).register(responseSchemas, { id: "OrderConfirmationList"
 /** Einzelabruf mit Lieferstand und Bezügen (#2433); die Felder der Liste bleiben, wie sie sind */
 const confirmationDetailSchema = confirmationSchema
   .extend({
+    intro: z.string().describe("Einleitung"),
+    note: z.string().describe("Schlusstext"),
+    buyerOrderReference: z.string().describe("Bestellnummer des Kunden (BT-13); leer = keine"),
+    serviceFrom: isoDate.nullable().describe("Beginn des Leistungszeitraums"),
+    serviceTo: isoDate.nullable().describe("Ende des Leistungszeitraums"),
     lines: z
       .array(
         z.object({
           position: z.number().int().describe("Nummer der Position; Lieferscheine beziehen sich darauf"),
           description: z.string(),
+          itemNumber: z.string().describe("Artikelnummer (BT-155); leer = keine"),
           unit: z.string(),
+          net: inCents(z.number().int()).describe(`Zeilennetto nach Positionsrabatt; ${CENTS}`),
           confirmed: inMillis(z.number().int()).describe("Bestätigte Menge in Tausendsteln"),
           delivered: inMillis(z.number().int()).describe("Auf festgeschriebenen Lieferscheinen geliefert"),
           inDrafts: inMillis(z.number().int()).describe("In Lieferschein-Entwürfen, zählt noch nicht als geliefert"),
@@ -89,7 +97,12 @@ const querySchema = z
 
 type Confirmation = NonNullable<Awaited<ReturnType<typeof getOrderConfirmation>>>;
 function responseBody(row: Confirmation, baseUrl: string) {
-  return { ...row, createdAt: row.createdAt.toISOString(), pdfUrl: `${baseUrl}/api/v1${path}/${row.id}/pdf` } satisfies z.output<typeof confirmationSchema>;
+  return {
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    pdfUrl: `${baseUrl}/api/v1${path}/${row.id}/pdf`,
+    url: `${baseUrl}${path}/${row.id}`,
+  } satisfies z.output<typeof confirmationSchema>;
 }
 
 async function create(request: ApiRequest): Promise<ApiResult> {
@@ -113,8 +126,8 @@ async function list(request: ApiRequest): Promise<ApiResult> {
 async function get(request: ApiRequest): Promise<ApiResult> {
   const [row, state] = await Promise.all([getOrderConfirmation(request.params.id!), confirmationDeliveryState(request.params.id!)]);
   if (!row || !state) return notFound("Auftragsbestätigung nicht gefunden.");
-  const { lines, ...references } = state;
-  return ok({ ...responseBody(row, request.baseUrl), lines, references } satisfies z.output<typeof confirmationDetailSchema>);
+  const { texts, lines, ...references } = state;
+  return ok({ ...responseBody(row, request.baseUrl), ...texts, lines, references } satisfies z.output<typeof confirmationDetailSchema>);
 }
 
 async function download(request: ApiRequest): Promise<ApiResult> {

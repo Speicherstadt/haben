@@ -171,13 +171,30 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
 
   it("liest eine Auftragsbestätigung über ihre ID und meldet 404 für unbekannte IDs", async () => {
     const external = { externalSource: "testshop", externalId: "TEST-GET-ID" };
-    const created = await (await call("POST", path, { ...external, contactId, issueDate: "2028-03-14", lines })).json();
+    const input = {
+      ...external,
+      contactId,
+      issueDate: "2028-03-14",
+      intro: "Kommission Testhalle",
+      buyerOrderReference: "B-77",
+      serviceTo: "2028-03-20",
+      lines: [{ ...lines[0], itemNumber: "ART-1" }],
+    };
+    const created = await (await call("POST", path, input)).json();
+    expect(created.url).toBe(`http://localhost:3000/auftragsbestaetigungen/${created.id}`);
     const fetched = await call("GET", `${path}/${created.id}`, undefined, reader);
     expect(fetched.status).toBe(200);
-    // Der Einzelabruf nennt dazu Lieferstand und Bezüge (#2433)
+    // Der Einzelabruf nennt dazu Texte, Lieferstand und Bezüge (#2433)
     expect(await fetched.json()).toEqual({
       ...created,
-      lines: [{ position: 1, description: "Bausatz Alpha", unit: "Stk.", confirmed: 2000, delivered: 0, inDrafts: 0, open: 2000 }],
+      intro: "Kommission Testhalle",
+      note: expect.any(String),
+      buyerOrderReference: "B-77",
+      serviceFrom: null,
+      serviceTo: "2028-03-20",
+      lines: [
+        { position: 1, description: "Bausatz Alpha", itemNumber: "ART-1", unit: "Stk.", net: 5000, confirmed: 2000, delivered: 0, inDrafts: 0, open: 2000 },
+      ],
       references: { quote: null, invoices: [], deliveryNotes: [] },
     });
     const missing = crypto.randomUUID();

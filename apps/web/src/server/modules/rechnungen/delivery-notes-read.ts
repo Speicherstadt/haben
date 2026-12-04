@@ -214,7 +214,7 @@ export async function listFinalDeliveryNotes(filter: { year?: number; search?: s
 export async function confirmationDeliveryState(confirmationId: string) {
   const [exists] = await db.select({ id: confirmations.id, quoteId: confirmations.quoteId }).from(confirmations).where(eq(confirmations.id, confirmationId));
   if (!exists) return null;
-  const [{ order }, draftRows, notes] = await Promise.all([
+  const [{ confirmation, order }, draftRows, notes] = await Promise.all([
     orderState(db, confirmationId),
     db.select({ lines: drafts.lines }).from(drafts).where(eq(drafts.orderConfirmationId, confirmationId)),
     listDeliveryNotes({ confirmationId }),
@@ -239,11 +239,22 @@ export async function confirmationDeliveryState(confirmationId: string) {
           .orderBy(inv.issueDate, inv.createdAt),
       ])
     : [[], []];
+  const doc = confirmation.document;
   return {
+    // Texte und Leistungszeitraum für eine Auftragsverwaltung, die daraus Kommission und Liefertermin liest
+    texts: {
+      intro: doc.intro ?? "",
+      note: doc.note ?? "",
+      buyerOrderReference: doc.references?.buyerOrder ?? "",
+      serviceFrom: doc.serviceFrom ?? null,
+      serviceTo: doc.serviceTo ?? null,
+    },
     lines: order.map((line) => ({
       position: line.position,
       description: line.description,
+      itemNumber: line.itemNumber ?? "",
       unit: line.unit,
+      net: line.net,
       confirmed: line.quantity,
       delivered: line.delivered,
       inDrafts: inDrafts.get(line.position) ?? 0,

@@ -112,6 +112,7 @@ const deliveryNoteSchema = z
     ),
     warnings: z.array(warningSchema).describe("Nur im Entwurf: Positionen mit mehr als der offenen Menge"),
     pdfUrl: z.url().describe("PDF; im Entwurf mit „ENTWURF“ frisch gesetzt, festgeschrieben das gespeicherte"),
+    url: z.url().describe("Seite des Lieferscheins in Haben"),
   })
   .register(responseSchemas, { id: "DeliveryNote" });
 page(deliveryNoteSchema).register(responseSchemas, { id: "DeliveryNoteList" });
@@ -160,6 +161,7 @@ function body(note: Note, baseUrl: string): z.output<typeof deliveryNoteSchema> 
       message: `Position ${w.position}: mehr als offen (offen ${formatQuantity(w.remainder)} ${unitOf.get(w.position)}); festschreiben geht trotzdem.`,
     })),
     pdfUrl: `${baseUrl}/api/v1${path}/${note.id}/pdf`,
+    url: `${baseUrl}${path}/${note.id}`,
   };
 }
 
