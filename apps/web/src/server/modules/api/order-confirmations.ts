@@ -1,7 +1,8 @@
-import { inCents } from "@haben/core";
+import { inCents, inMillis } from "@haben/core";
 import { z } from "zod";
 import { fileResponse } from "../../file-response.ts";
 import {
+  confirmationDeliveryState,
   confirmationFromQuoteSchema,
   createOrderConfirmation,
   directConfirmationSchema,
@@ -41,6 +42,40 @@ const confirmationSchema = z
   .register(responseSchemas, { id: "OrderConfirmation" });
 page(confirmationSchema).register(responseSchemas, { id: "OrderConfirmationList" });
 
+/** Einzelabruf mit Lieferstand und Bezügen (#2433); die Felder der Liste bleiben, wie sie sind */
+const confirmationDetailSchema = confirmationSchema
+  .extend({
+    lines: z
+      .array(
+        z.object({
+          position: z.number().int().describe("Nummer der Position; Lieferscheine beziehen sich darauf"),
+          description: z.string(),
+          unit: z.string(),
+          confirmed: inMillis(z.number().int()).describe("Bestätigte Menge in Tausendsteln"),
+          delivered: inMillis(z.number().int()).describe("Auf festgeschriebenen Lieferscheinen geliefert"),
+          inDrafts: inMillis(z.number().int()).describe("In Lieferschein-Entwürfen, zählt noch nicht als geliefert"),
+          open: inMillis(z.number().int()).describe("Noch offen: bestätigt minus geliefert, nie unter 0"),
+        }),
+      )
+      .describe("Lieferstand je Position"),
+    references: z.object({
+      quote: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
+      invoices: z
+        .array(
+          z.object({
+            id: z.uuid(),
+            number: z.string().nullable().describe("Rechnungsnummer, erst ab dem Festschreiben"),
+            status: z.enum(["draft", "final"]),
+            kind: z.enum(["rechnung", "storno", "korrektur"]),
+            variant: z.enum(["abschlag", "schluss"]).nullable().describe("abschlag = Abschlagsrechnung, schluss = Schlussrechnung"),
+          }),
+        )
+        .describe("Rechnungen zum Angebot, auch Abschläge und Entwürfe, ohne stornierte"),
+      deliveryNotes: z.array(z.object({ id: z.uuid(), number: z.string().nullable(), status: z.enum(["draft", "final"]) })),
+    }),
+  })
+  .register(responseSchemas, { id: "OrderConfirmationDetail" });
+
 const querySchema = z
   .strictObject({
     externalSource: externalSource.optional().describe("Quellsystem; nur zusammen mit externalId"),
@@ -76,8 +111,10 @@ async function list(request: ApiRequest): Promise<ApiResult> {
 }
 
 async function get(request: ApiRequest): Promise<ApiResult> {
-  const row = await getOrderConfirmation(request.params.id!);
-  return row ? ok(responseBody(row, request.baseUrl)) : notFound("Auftragsbestätigung nicht gefunden.");
+  const [row, state] = await Promise.all([getOrderConfirmation(request.params.id!), confirmationDeliveryState(request.params.id!)]);
+  if (!row || !state) return notFound("Auftragsbestätigung nicht gefunden.");
+  const { lines, ...references } = state;
+  return ok({ ...responseBody(row, request.baseUrl), lines, references } satisfies z.output<typeof confirmationDetailSchema>);
 }
 
 async function download(request: ApiRequest): Promise<ApiResult> {
@@ -118,7 +155,8 @@ export const ORDER_CONFIRMATION_ROUTES: ApiRoute[] = [
     tag,
     scope: scopes.read,
     summary: "Auftragsbestätigung lesen",
-    responses: { 200: { schema: "OrderConfirmation", description: "Die Auftragsbestätigung" } },
+    description: "Mit dem Lieferstand je Position (nur festgeschriebene Lieferscheine zählen als geliefert, Entwürfe stehen getrennt) und den Bezügen.",
+    responses: { 200: { schema: "OrderConfirmationDetail", description: "Die Auftragsbestätigung" } },
     handler: get,
   },
   {

@@ -169,6 +169,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     expect(await created.json()).toMatchObject({ net: 4000, gross: 4760 });
   });
 
+  it("liest eine Auftragsbestätigung über ihre ID und meldet 404 für unbekannte IDs", async () => {
+    const external = { externalSource: "testshop", externalId: "TEST-GET-ID" };
+    const created = await (await call("POST", path, { ...external, contactId, issueDate: "2028-03-14", lines })).json();
+    const fetched = await call("GET", `${path}/${created.id}`, undefined, reader);
+    expect(fetched.status).toBe(200);
+    // Der Einzelabruf nennt dazu Lieferstand und Bezüge (#2433)
+    expect(await fetched.json()).toEqual({
+      ...created,
+      lines: [{ position: 1, description: "Bausatz Alpha", unit: "Stk.", confirmed: 2000, delivered: 0, inDrafts: 0, open: 2000 }],
+      references: { quote: null, invoices: [], deliveryNotes: [] },
+    });
+    const missing = crypto.randomUUID();
+    expect((await call("GET", `${path}/${missing}`, undefined, reader)).status).toBe(404);
+    expect((await call("GET", `${path}/${missing}/pdf`, undefined, reader)).status).toBe(404);
+  });
+
   it("übernimmt Lieferanschrift (#913) und gegliederte Nummern (#2259) des Angebots", async () => {
     const lager = { name: "Belegtest Lager", strasse: "Prüfweg 3", plz: "00003", ort: "Testort", land: "DE" };
     const draft = await rechnungen.createQuoteDraft(actor, {

@@ -8,8 +8,10 @@ import {
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
   getDeliveryNote,
+  getOrderConfirmation,
   updateDeliveryNoteDraft,
 } from "../modules/rechnungen/index.ts";
+import { getContact } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -21,7 +23,10 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const note = await getDeliveryNote(data);
     if (!note) throw notFound();
-    return note;
+    // Im Entwurf stehen die gespeicherten Lieferanschriften des Kunden zur Wahl (#913)
+    const contactId = note.status === "draft" ? (await getOrderConfirmation(note.confirmation.id))?.contactId : null;
+    const contact = contactId ? await getContact(contactId) : null;
+    return { ...note, lieferanschriften: contact?.contact.lieferanschriften ?? [] };
   });
 
 export const newDeliveryNote = createServerFn({ method: "POST" })

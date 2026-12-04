@@ -2033,13 +2033,19 @@ export const orderConfirmations = pgTable(
 export interface DeliveryNoteLineRef {
   position: number;
   quantity: Millis;
+  /** Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern (#2433); fehlt = keiner */
+  detail?: string;
 }
 
 /**
  * Inhalt des festgeschriebenen Lieferscheins wie gesetzt, ohne Briefpapier. `position` jeder Zeile ist die Position der
  * Auftragsbestätigung; über (Bestätigung, Position) zählt die Lieferung.
  */
-export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead> & { number: string };
+export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "lines"> & {
+  number: string;
+  /** addedDetail: angehängter Text (REST-API, #2433), steht auch schon in `detail` */
+  lines: (DeliveryNoteDocument["lines"][number] & { addedDetail?: string })[];
+};
 
 /**
  * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
@@ -2056,10 +2062,19 @@ export const deliveryNoteDrafts = pgTable(
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
     note: text("note").notNull().default(""),
     lines: jsonb("lines").$type<DeliveryNoteLineRef[]>().notNull(),
+    /** Lieferanschrift dieses Lieferscheins (#2433), beim Anlegen die der Bestätigung; null = die des Kunden */
+    deliveryAddress: jsonb("delivery_address").$type<DeliveryAddress>(),
+    /** Vorgang im Quellsystem der REST-API (#2433), nur zusammen; geht beim Festschreiben an `delivery_notes` über */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId)],
+  (t) => [
+    index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+  ],
 );
 
 /**
@@ -2080,10 +2095,15 @@ export const deliveryNotes = pgTable(
       .references(() => orderConfirmations.id),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
+    /** Vorgang im Quellsystem der REST-API (#2433), vom Entwurf übernommen */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("delivery_notes_number_counter").on(t.numberYear, t.numberCounter),
+    uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
     // Schnellsuche (#2479): Nummer und Kunde als Teilstring
     index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
