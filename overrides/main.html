@@ -2,7 +2,8 @@
     Titel und Beschreibung kommen aus dem Front Matter jeder Seite (`title:`, `description:`),
     sonst aus site_name und site_description; `<title>` und `<meta name="description">` setzt das
     Theme selbst aus denselben Werten. Das Bild ist social-preview.png (1280 × 640), eine Seite
-    kann mit `image:` ein eigenes angeben. -#}
+    kann mit `image:` ein eigenes angeben. Eine Seite mit `weiterleitung:` führt sofort auf diese Adresse
+    und gehört nicht in den Index (alte Adressen, deren Inhalt umgezogen ist). -#}
 {% extends "base.html" %}
 
 {% block extrahead %}
@@ -12,8 +13,14 @@
   {%- set seo_url = page.canonical_url if page and page.canonical_url else config.site_url -%}
   {#- Zensical kennt page.is_homepage und page.file nicht, nur url und canonical_url -#}
   {%- set is_home = page and page.url == "index.html" -%}
-  {%- if not page or not page.canonical_url %}
-    {#- Die 404-Seite (ohne canonical_url) gehört nicht in den Index -#}
+  {%- set weiterleitung = page.meta.weiterleitung if page and page.meta and page.meta.weiterleitung else none -%}
+  {%- if weiterleitung %}
+    <meta http-equiv="refresh" content="0; url={{ weiterleitung }}">
+    {#- Mit JavaScript nimmt die Weiterleitung den Abschnitt des alten Links mit (#…) -#}
+    <script>location.replace({{ weiterleitung | tojson }} + location.hash)</script>
+  {%- endif %}
+  {%- if not page or not page.canonical_url or weiterleitung %}
+    {#- Die 404-Seite (ohne canonical_url) und Weiterleitungen gehören nicht in den Index -#}
     <meta name="robots" content="noindex">
   {%- endif %}
   <meta property="og:type" content="{{ 'website' if is_home else 'article' }}">

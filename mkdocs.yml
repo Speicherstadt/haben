@@ -28,18 +28,18 @@ docs_dir: docs
 use_directory_urls: false
 exclude_docs: |
   banner.svg
-# Hintergrund zu umgesetzten Entscheidungen; erreichbar über die Links in architektur.md und aus Code-Kommentaren
+# Hintergrund zu umgesetzten Entscheidungen; erreichbar über die Links in architektur.md und aus Code-Kommentaren.
+# Die alten Adressen der AGB und der Auftragsverarbeitung leiten nur noch auf haben.cloud weiter.
 not_in_nav: |
   adr/*.md
+  gehostet-agb.md
+  gehostet-avv.md
 
 nav:
   - Start: index.md
   - Übersicht: ueberblick.md
   - Suchen: suche.md
-  - Gehostet:
-      - Gehostet oder mit Partner: gehostet.md
-      - AGB für Haben gehostet: gehostet-agb.md
-      - Auftragsverarbeitung für Haben gehostet: gehostet-avv.md
+  - Haben Cloud oder Partner: gehostet.md
   - Betrieb:
       - Installation: installation.md
       - Compose-Generator: compose-generator.md

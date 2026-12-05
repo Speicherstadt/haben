@@ -254,9 +254,14 @@ Unter jeder Kennzahl die Belege dahinter, das Journal
 <p class="showcase-nachsatz" markdown>Code, Roadmap und jedes Review sind öffentlich: [Mitmachen](mitwirken.md) kannst du auch ohne zu
 programmieren. Gebaut wird mit Agenten, gemergt von einem Menschen: [Agentic Engineering bei Haben](agentic-engineering.md).</p>
 
+<a id="was-du-brauchst"></a>
+
 <div class="showcase-center" markdown>
 
-## Was du brauchst
+## Selbst betreiben oder betreiben lassen
+
+<p class="showcase-claim">Die Software ist dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich um Server,
+Updates und Backups kümmert.</p>
 
 </div>
 
@@ -280,10 +285,10 @@ Wer nicht selbst installieren will, gibt Claude Code oder einem anderen Agenten 
 und die [Installationsanleitung](installation.md).
 </div>
 <div markdown>
-**☁️ Oder gehostet**
+**☁️ Oder Haben Cloud**
 
-Kein eigener Server: Wir betreiben deine Instanz, mit Updates, Backups und ELSTER.
-[Haben gehostet](gehostet.md#haben-gehostet)
+Das Hosting der Maintainer: deine Instanz auf Servern in Deutschland, mit Updates, Backups, Hersteller-ID für ELSTER
+und Registrierung für FinTS. [haben.cloud](https://haben.cloud/)
 </div>
 </div>
 

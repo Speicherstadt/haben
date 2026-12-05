@@ -128,7 +128,7 @@ tägliches Backup mit restic.
 Du brauchst einen Linux-Server mit Docker oder Podman und eine Domain, die auf ihn zeigt (Ports 80 und 443),
 denn Passkeys funktionieren nur über HTTPS.
 
-Keinen eigenen Server oder keine eigene IT? Haben gibt es [gehostet zum Buchen](https://haben.app/gehostet.html) oder über einen IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/).
+Keinen eigenen Server oder keine eigene IT? Dann betreibt es [Haben Cloud](https://haben.cloud/), das Hosting der Maintainer, für dich, oder ein IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/) richtet es dir ein.
 
 Such dir den Weg aus, der zu deinem Server passt:
 

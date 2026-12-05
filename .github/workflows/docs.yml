@@ -101,11 +101,14 @@ jobs:
       - run: "! grep -rlE '<p>\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\\]' site --include='*.html'"
       # Suchmaschinen: jede Seite mit eigener Beschreibung im Front Matter (sonst stünde überall
       # site_description), Open Graph auf jeder Seite, strukturierte Daten auf der Startseite,
-      # noindex nur auf der 404-Seite (overrides/main.html) und robots.txt mit der Sitemap
+      # noindex nur auf der 404-Seite und den Weiterleitungen (overrides/main.html) und robots.txt mit der Sitemap
       - run: test -z "$(grep -L '^description:' docs/*.md)"
       - run: test -z "$(grep -L 'property="og:image"' site/*.html)"
       - run: grep -q 'application/ld+json' site/index.html
-      - run: test "$(grep -l 'name="robots" content="noindex"' site/*.html)" = site/404.html
+      - run: test "$(grep -l 'name="robots" content="noindex"' site/*.html | sort | tr '\n' ' ')" = "site/404.html site/gehostet-agb.html site/gehostet-avv.html "
+      # Alte Adressen der AGB und der Auftragsverarbeitung führen auf haben.cloud (docs/gehostet-agb.md, gehostet-avv.md)
+      - run: grep -qF 'content="0; url=https://haben.cloud/agb/"' site/gehostet-agb.html
+      - run: grep -qF 'content="0; url=https://haben.cloud/avv/"' site/gehostet-avv.html
       - run: "grep -qxF \"Sitemap: ${DOKU_URL}sitemap.xml\" site/robots.txt"
       # Datenschutz: Schriften kommen von haben.app selbst (privacy-Plugin), nicht von Google Fonts;
       # Impressum und Datenschutzerklärung stehen im Fuß jeder Seite (copyright in mkdocs.yml)
