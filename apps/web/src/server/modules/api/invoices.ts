@@ -72,6 +72,7 @@ function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], baseUr
     intro: invoice.intro,
     note: invoice.note,
     propertyRetention: invoice.propertyRetention,
+    attachmentsInEInvoice: invoice.attachmentsInEInvoice,
     buyerOrderReference: invoice.buyerOrderReference,
     sellerOrderReference: invoice.sellerOrderReference,
     despatchAdviceReference: invoice.despatchAdviceReference,

@@ -26,7 +26,7 @@ const KINDS = {
     examples: "Etwa Stundenzettel oder Leistungsnachweise",
     locked: "Mit der Rechnung festgeschrieben.",
     lockHint:
-      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das PDF der Rechnung bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter den Rechnungsdaten.",
+      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das Rechnungsbild bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter den Rechnungsdaten.",
   },
   angebot: {
     heading: "Anhänge",

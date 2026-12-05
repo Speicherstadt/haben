@@ -128,6 +128,17 @@ describe.skipIf(!testDatabaseUrl)("Anhänge in die E-Rechnung (Postgres, #1279)"
     expect(row).toMatchObject({ status: "draft", number: null, xml: null });
   });
 
+  it("Anhänge knapp unter der Vorabgrenze, das fertige XML aber über 10 MB: das Festschreiben lehnt ab", async () => {
+    const { id } = await draft("xrechnung-cii", true);
+    // 7_497_000 Bytes sind als Base64 9_996_000, unter MAX_E_RECHNUNG_BYTES; mit dem Rest der Rechnung ist das XML darüber
+    const knapp = new Uint8Array(7_497_000);
+    knapp.set(pdf("knapp"));
+    await attachments.addInvoiceAttachment(actor, id, { bytes: knapp, filename: "knapp.pdf" });
+    await expect(invoices.finalizeInvoice(actor, id, kleinunternehmerStand)).rejects.toThrow(/^Die E-Rechnung wäre mit den Anhängen 10 MB groß/);
+    const [row] = await sql`select status, xml from invoices where id = ${id}`;
+    expect(row).toMatchObject({ status: "draft", xml: null });
+  });
+
   it("der Schalter lässt sich am Entwurf ändern und kommt mit in die Rechnungskorrektur", async () => {
     const { id } = await draft("zugferd", false);
     const input = { contactId, issueDate: "2026-09-01", serviceFrom: null, serviceTo: null, paymentTermDays: 14, format: "zugferd" as const, note: "" };

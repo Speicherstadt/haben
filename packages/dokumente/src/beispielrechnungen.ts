@@ -42,7 +42,8 @@ const unterlagen: InvoiceDocument["supportingDocuments"] = [
 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
-  // Anhänge in der E-Rechnung (#1279): bei CII mit den Warnungen CII-SR-475/476 des KoSIT-Validators, angenommen
+  // Anhänge in der E-Rechnung (#1279): angenommen; ab zwei Unterlagen bei ZUGFeRD mit den Warnungen CII-SR-475/476,
+  // bei XRechnung CII nur als Information (CEN-Regel 1.3.16 zählt über alle Unterlagen, eInvoicing-EN16931#508)
   ...Object.fromEntries(
     (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).map((format) => [
       `unterlagen-${format}`,
