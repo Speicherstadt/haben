@@ -615,7 +615,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     const wartung = { id: "w1", name: "Wartung", kind: "rechnung", language: "de", subject: "Wartung {nummer}", body: "Nächster Termin im Mai" };
     const webdesign = { id: "w2", name: "Webdesign", kind: "angebot", language: "en", subject: "Website quote {nummer}", body: "" };
 
-    it("übernimmt die benannten Vorlagen aus einer Datei der Version 17", async () => {
+    it("übernimmt die benannten Vorlagen aus einer Datei der aktuellen Version", async () => {
       await testinstanz();
       await sql`update mail_settings set named_templates = ${JSON.stringify([wartung, webdesign])}::jsonb`;
       const zip = await exportierenUndNeu();
