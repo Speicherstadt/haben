@@ -86,6 +86,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, contact_id, document, pdf) values
       ('AB-2026-001', 2026, 1, '2026-09-05', ${contact.id}, ${confirmation}::jsonb, ${Buffer.from("%PDF-Archivtest")}),
       ('AB-2022-001', 2022, 1, '2022-09-05', ${contact.id}, ${confirmation}::jsonb, ${Buffer.from("%PDF-Anderes Jahr")})`;
+    // Lieferschein zur Bestätigung (#2479); einer aus 2027 gehört nicht ins Archiv 2026
+    const [ab] = await sql`select id from order_confirmations where number = 'AB-2026-001'`;
+    const lieferschein = JSON.stringify({ buyer: { name: "Nordwerk Software GmbH" }, reference: { number: "AB-2026-001" }, deliveryDate: "2026-09-10" });
+    await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, contact_id, order_confirmation_id, document, pdf) values
+      ('LS-2026-001', 2026, 1, '2026-09-10', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Lieferschein")}),
+      ('LS-2027-001', 2027, 1, '2027-01-04', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Folgejahr")})`;
 
     const upload = async (bytes: Uint8Array, supplierName: string, documentDate: string) => {
       const { id } = await documents.uploadDocument(actor, { bytes, filename: "quittung foto.jpg" });
@@ -207,6 +213,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     );
   });
 
+  it("nimmt die festgeschriebenen Lieferscheine des gewählten Jahres auf (#2479)", () => {
+    const pdf = files["lieferscheine/LS-2026-001.pdf"];
+    expect(text(pdf)).toBe("%PDF-Lieferschein");
+    expect(files["lieferscheine/LS-2027-001.pdf"]).toBeUndefined();
+    expect(text(files["lieferscheine/lieferscheine.csv"])).toContain(
+      `LS-2026-001;2026-09-10;2026-09-10;Nordwerk Software GmbH;AB-2026-001;${sha256(pdf!)};LS-2026-001.pdf;`,
+    );
+  });
+
   it("enthält die erwartete Dateistruktur", () => {
     const names = Object.keys(files).sort();
     expect(names).toEqual(
@@ -215,6 +230,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
         "index.xml",
         "auftragsbestaetigungen/AB-2026-001.pdf",
         "auftragsbestaetigungen/auftragsbestaetigungen.csv",
+        "lieferscheine/LS-2026-001.pdf",
+        "lieferscheine/lieferscheine.csv",
         `rechnungen/${invoice.number}.pdf`,
         `rechnungen/${invoice.number}.xml`,
         "rechnungen/rechnungen.csv",
@@ -450,7 +467,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
   });
 
   it("listet Jahre mit Daten", async () => {
-    expect(await exporter.exportYears(new Date("2026-10-02T10:00:00Z"))).toEqual([2026, 2025, 2022]);
+    expect(await exporter.exportYears(new Date("2026-10-02T10:00:00Z"))).toEqual([2027, 2026, 2025, 2022]);
     expect(exporter.exportFilename(2025, new Date("2026-10-02T10:00:00Z"))).toBe("Haben-2025-2026-10-02.zip");
   });
 });

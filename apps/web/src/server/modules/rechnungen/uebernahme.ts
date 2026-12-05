@@ -19,6 +19,8 @@ const formateSchema = z.object({
   quoteNumberFormat: z.string().max(100),
   invoiceCounterRunning: z.boolean(),
   quoteCounterRunning: z.boolean(),
+  // Ab Version 18 (#2479); eine ältere Datei hat keines, dann bleibt das gespeicherte
+  deliveryNoteNumberFormat: z.string().max(100).optional(),
 });
 
 export async function nummernformateUebernehmen(tx: Tx, company: unknown): Promise<void> {
@@ -42,6 +44,7 @@ export async function nummernformateUebernehmen(tx: Tx, company: unknown): Promi
       quote: formate.quoteNumberFormat,
       invoiceRunning: formate.invoiceCounterRunning,
       quoteRunning: formate.quoteCounterRunning,
+      deliveryNote: formate.deliveryNoteNumberFormat,
     },
     current ?? {
       invoiceNumberFormat: "",

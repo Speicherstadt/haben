@@ -4,6 +4,7 @@ import { z } from "zod";
 import { editorContext } from "../modules/stammdaten/index.ts";
 import {
   abschlagFromPlan,
+  listDeliveryNotes,
   listQuoteAttachments,
   mailsForQuote,
   orderConfirmationsForQuote,
@@ -63,6 +64,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       mails: draft ? [] : await mailsForQuote(data),
       plan: draft ? null : await quotePlanOverview(data, today()),
       orderConfirmations: draft ? [] : await orderConfirmationsForQuote(data),
+      deliveryNotes: draft ? [] : await listDeliveryNotes({ quoteId: data }),
       attachments: (await listQuoteAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
       ...(await editorContext("angebot")),
     };

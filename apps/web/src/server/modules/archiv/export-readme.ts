@@ -41,6 +41,9 @@ angebote/                Nur wenn vorhanden: festgeschriebene Angebote des Jahre
 auftragsbestaetigungen/  Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als
                          gespeichertes PDF; auftragsbestaetigungen.csv mit Beträgen,
                          der Angebotsnummer, sofern vorhanden, und SHA-256.
+lieferscheine/           Nur wenn vorhanden: festgeschriebene Lieferscheine als
+                         gespeichertes PDF; lieferscheine.csv mit Datum, Lieferdatum,
+                         Kunde, Auftragsbestätigung und SHA-256.
 belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und

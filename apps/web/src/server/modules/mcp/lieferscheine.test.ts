@@ -1,0 +1,93 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/** Werkzeuge lieferscheine und lieferschein (#2479) */
+describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
+  let werkzeuge: typeof import("./lieferscheine.ts");
+  let rechnungen: typeof import("../rechnungen/index.ts");
+  let contacts: typeof import("../stammdaten/index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const link = (path: string) => `https://haben.example${path}`;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    werkzeuge = await import("./lieferscheine.ts");
+    rechnungen = await import("../rechnungen/index.ts");
+    contacts = await import("../stammdaten/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate delivery_notes, delivery_note_drafts, order_confirmations, contact_versions, contacts, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban)
+      values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'DE89370400440532013000')`;
+  });
+
+  it("listet festgeschriebene Lieferscheine und zeigt einen Entwurf mit offener Menge", async () => {
+    const contact = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "Nordwerk Software GmbH",
+      strasse: "Hafenstraße 5",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const input = rechnungen.directConfirmationSchema.parse({
+      contactId: contact.id,
+      issueDate: "2026-10-02",
+      lines: [{ description: "Steuergerät SG-200", quantity: 10_000, unit: "Stk.", unitPrice: 25_000, taxRate: 1900 }],
+    });
+    const { confirmation } = await rechnungen.createOrderConfirmation(actor, input, "2026-10-02", { id: crypto.randomUUID() });
+    const erster = await rechnungen.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await rechnungen.updateDeliveryNoteDraft(actor, erster.id, {
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 6_000 }],
+    });
+    await rechnungen.finalizeDeliveryNote(actor, erster.id);
+    const entwurf = await rechnungen.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-06");
+    await rechnungen.updateDeliveryNoteDraft(actor, entwurf.id, {
+      issueDate: "2026-10-06",
+      deliveryDate: "2026-10-06",
+      note: "",
+      lines: [{ position: 1, quantity: 5_000 }],
+    });
+
+    // Entwürfe stehen nicht in der Liste
+    expect(await werkzeuge.lieferscheine({ suche: "nordwerk", limit: 20, offset: 0 }, link)).toEqual({
+      anzahl: 1,
+      total: 1,
+      limit: 20,
+      offset: 0,
+      lieferscheine: [
+        {
+          nummer: "LS-2026-001",
+          datum: "2026-10-05",
+          lieferdatum: "2026-10-05",
+          kunde: "Nordwerk Software GmbH",
+          auftragsbestaetigung: "AB-2026-001",
+          link: `https://haben.example/lieferscheine/${erster.id}`,
+        },
+      ],
+    });
+    expect((await werkzeuge.lieferscheine({ jahr: 2025, limit: 20, offset: 0 }, link)).anzahl).toBe(0);
+    expect(await werkzeuge.lieferschein({ id: entwurf.id }, link)).toMatchObject({
+      status: "entwurf",
+      auftragsbestaetigung: "AB-2026-001",
+      positionen: [{ position: 1, bezeichnung: "Steuergerät SG-200", menge: "5 Stk.", bestellt: "10", geliefert: "6" }],
+      mehrAlsOffen: [{ position: 1, menge: "5", offen: "4" }],
+    });
+    await expect(werkzeuge.lieferschein({ id: crypto.randomUUID() }, link)).rejects.toThrow(/nicht gefunden/);
+  });
+});

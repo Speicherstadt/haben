@@ -35,6 +35,7 @@ export interface InstanzStand {
     kleinunternehmer: boolean;
     invoiceNumberFormat: string;
     quoteNumberFormat: string;
+    deliveryNoteNumberFormat: string;
     invoiceCounterRunning: boolean;
     quoteCounterRunning: boolean;
     invoiceCounterPerCustomer: boolean;
@@ -79,6 +80,7 @@ async function company(): Promise<InstanzStand["company"]> {
       kleinunternehmer: c.kleinunternehmer,
       invoiceNumberFormat: c.invoiceNumberFormat,
       quoteNumberFormat: c.quoteNumberFormat,
+      deliveryNoteNumberFormat: c.deliveryNoteNumberFormat,
       invoiceCounterRunning: c.invoiceCounterRunning,
       quoteCounterRunning: c.quoteCounterRunning,
       invoiceCounterPerCustomer: c.invoiceCounterPerCustomer,

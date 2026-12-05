@@ -1,6 +1,17 @@
 import { texts, type Language } from "./i18n.ts";
 import { deliveryAddressData, recipientLines, senderLine } from "./anschrift.ts";
-import { belegText, footerData, itemNumberColumn, renderQuotePdfData, showsCustomerNumber, showsGrossPrices, templateLabels } from "./pdf.ts";
+import {
+  asDraft,
+  belegText,
+  type DraftPdf,
+  draftFilename,
+  footerData,
+  itemNumberColumn,
+  renderQuotePdfData,
+  showsCustomerNumber,
+  showsGrossPrices,
+  templateLabels,
+} from "./pdf.ts";
 import { headingField, lineNumbers } from "./positionen.ts";
 import { pricedOrderPdfData, quoteDetails, type PricedOrderDocument, type QuoteDocument } from "./quote.ts";
 import { type MetaZeile, referenceMeta } from "./format.ts";
@@ -52,8 +63,10 @@ export function buildNumberedConfirmationPdf(doc: NumberedConfirmationDocument):
 }
 
 export interface DeliveryNoteDocument extends Letterhead {
-  /** Angebot oder Rechnung, auf die sich der Lieferschein bezieht */
-  reference: { kind: "angebot" | "rechnung"; number: string; issueDate: string };
+  /** Eigene Nummer des Lieferscheins (#2479); fehlt beim Lieferschein zur Rechnung, der auf Abruf entsteht */
+  number?: string;
+  /** Auftragsbestätigung (#2479), Angebot oder Rechnung, auf die sich der Lieferschein bezieht */
+  reference: { kind: "auftragsbestaetigung" | "angebot" | "rechnung"; number: string; issueDate: string };
   /** ISO-Datum der Lieferung bzw. Leistung */
   deliveryDate: string;
   /** ISO-Datum des Beginns, wenn die Leistung über mehrere Tage geht (das Ende ist `deliveryDate`) */
@@ -79,20 +92,22 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
   const { seller, buyer } = doc;
   const t = texts(doc.language);
   const numbers = lineNumbers(doc.lines, doc.groupedNumbering);
+  const refLabel = { auftragsbestaetigung: t.confirmationRef, angebot: t.quoteRef, rechnung: t.invoiceRef }[doc.reference.kind];
   const meta: MetaZeile[] = [
+    ...(doc.number ? [{ label: t.deliveryNoteNumber, value: doc.number }] : []),
     { label: t.date_, value: t.date(doc.date) },
     // Wie auf Rechnung und Angebot: bei mehreren Tagen der Zeitraum, sonst der eine Tag
     doc.serviceFrom && doc.serviceFrom < doc.deliveryDate
       ? { label: t.servicePeriod, value: t.period(doc.serviceFrom, doc.deliveryDate) }
       : { label: t.deliveryDate, value: t.date(doc.deliveryDate) },
-    { label: doc.reference.kind === "angebot" ? t.quoteRef : t.invoiceRef, value: `${doc.reference.number} (${t.date(doc.reference.issueDate)})` },
+    { label: refLabel, value: `${doc.reference.number} (${t.date(doc.reference.issueDate)})` },
   ];
   if (showsCustomerNumber(doc)) meta.push({ label: t.customerNumber, value: buyer.kundennummer! });
   meta.push(...referenceMeta(doc.references, t));
   const delivery = deliveryAddressData(doc.deliveryAddress, t);
   meta.push(...delivery.meta);
   return {
-    docTitle: `${t.deliveryNote} ${doc.reference.number}`,
+    docTitle: `${t.deliveryNote} ${doc.number ?? doc.reference.number}`,
     author: seller.name,
     title: t.deliveryNote,
     labels: templateLabels(t),
@@ -127,4 +142,11 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
 
 export function buildDeliveryNotePdf(doc: DeliveryNoteDocument): Uint8Array {
   return renderQuotePdfData(deliveryNotePdfData(doc), doc.date, doc);
+}
+
+/** Lieferschein im Entwurf (#2479): „ENTWURF“ über jeder Seite und statt der Nummer */
+export function buildDeliveryNoteDraftPdf(doc: Omit<DeliveryNoteDocument, "number">): DraftPdf {
+  const t = texts(doc.language);
+  const data = deliveryNotePdfData({ ...doc, number: t.draft.mark });
+  return { pdf: renderQuotePdfData(asDraft(data, t), doc.date, doc), filename: draftFilename(data.title, doc.date, t) };
 }

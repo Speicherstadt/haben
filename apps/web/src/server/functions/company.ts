@@ -57,7 +57,7 @@ export const saveNavMarkSetting = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Nummernformate für Rechnungen und Angebote; die Regeln prüft saveNumberFormats */
+/** Nummernformate für Rechnungen, Angebote und Lieferscheine; die Regeln prüft saveNumberFormats */
 export const saveNumberFormatSettings = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
@@ -68,6 +68,7 @@ export const saveNumberFormatSettings = createServerFn({ method: "POST" })
       quoteRunning: z.boolean().optional(),
       invoicePerCustomer: z.boolean().optional(),
       quotePerCustomer: z.boolean().optional(),
+      deliveryNote: z.string().max(100).optional(),
     }),
   )
   .handler(async ({ data, context }) => {

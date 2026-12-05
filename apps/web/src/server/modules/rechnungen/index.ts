@@ -106,6 +106,18 @@ export { finalizeExternalDraft, type ExternalFinalizeResult, type Versand } from
 export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.ts";
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";
 export { confirmationPdf, deliveryNotePdf, OrderDocumentError } from "./order-documents.ts";
+export {
+  createDeliveryNoteDraft,
+  deleteDeliveryNoteDraft,
+  DeliveryNoteError,
+  deliveryNoteDraftSchema,
+  deliveryNoteFile,
+  finalizeDeliveryNote,
+  getDeliveryNote,
+  listDeliveryNotes,
+  listFinalDeliveryNotes,
+  updateDeliveryNoteDraft,
+} from "./delivery-notes.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
@@ -131,7 +143,7 @@ export {
   type QuoteListStatus,
 } from "./quotes.ts";
 export { LineDetailError } from "./quote-line-details.ts";
-export { searchInvoices, searchQuotes, searchRechnungen, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
+export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
 export {
   createRecurring,

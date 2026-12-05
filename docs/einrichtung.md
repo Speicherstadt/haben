@@ -173,7 +173,7 @@ Unter **Einstellungen › Firma**, eingeklappt unter der Anschrift, trägst du e
 
 Sie steht in Absenderzeile und Fußzeile der Belege und in der E-Rechnung, der Zusatz dort als zweite Zeile der Anschrift (BT-36). Straße, PLZ und Ort gehen nur zusammen; bleiben sie leer, steht die Anschrift oben auf den Belegen, ein Zusatz trotzdem. ELSTER, Lohn und Bescheinigungen nehmen immer die Anschrift oben.
 
-Festgeschriebene Rechnungen und [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) behalten die Anschrift vom Festschreiben; Mahnung, Lieferschein und die Auftragsbestätigung auf Abruf am Angebot nehmen die aktuelle ([Festgeschriebene Rechnungen bleiben, wie sie sind](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)).
+Festgeschriebene Rechnungen, [Auftragsbestätigungen](angebote.md#auftragsbestätigung-und-lieferschein) und [Lieferscheine](angebote.md#lieferscheine) behalten die Anschrift vom Festschreiben; Mahnung, Lieferschein zur Rechnung und die Auftragsbestätigung auf Abruf am Angebot nehmen die aktuelle ([Festgeschriebene Rechnungen bleiben, wie sie sind](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)).
 
 ### Zeichen in der Navigation
 
@@ -380,7 +380,7 @@ Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächs
 
 ### Nummernformat
 
-Unter **Einstellungen › Rechnungen › Nummernformat** legst du fest, wie Rechnungs- und Angebotsnummern aufgebaut sind, etwa mit eigenem Präfix. Ab Werk sind es `{JJJJ}-{NNN}` (`2026-034`) und `AN-{JJJJ}-{NNN}` (`AN-2026-007`).
+Unter **Einstellungen › Rechnungen › Nummernformat** legst du fest, wie Rechnungs-, Angebots- und Lieferscheinnummern aufgebaut sind, etwa mit eigenem Präfix. Ab Werk sind es `{JJJJ}-{NNN}` (`2026-034`), `AN-{JJJJ}-{NNN}` (`AN-2026-007`) und `LS-{JJJJ}-{NNN}` (`LS-2026-003`). Bei [Lieferscheinen](angebote.md#lieferscheine) beginnt der Zähler jedes Jahr neu, das Jahr gehört deshalb immer ins Format.
 
 | Platzhalter | Wird zu |
 | --- | --- |

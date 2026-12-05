@@ -18,6 +18,7 @@ export * from "./korrektur-steuer.ts";
 export * from "./rabatt.ts";
 export * from "./arbeitskosten.ts";
 export * from "./angebotspositionen.ts";
+export * from "./lieferung.ts";
 export * from "./gliederung.ts";
 export * from "./positionsgruppen.ts";
 export * from "./reihenfolge.ts";

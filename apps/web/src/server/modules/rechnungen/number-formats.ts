@@ -19,6 +19,8 @@ export interface NumberFormats {
   /** Jeder Kunde bekommt einen eigenen Nummernkreis (#1426); fehlt = unverändert */
   invoicePerCustomer?: boolean;
   quotePerCustomer?: boolean;
+  /** Lieferscheine (#2479), Zähler je Jahr; fehlt = unverändert */
+  deliveryNote?: string;
 }
 
 export async function saveNumberFormats(actor: string, formats: NumberFormats): Promise<void> {
@@ -43,6 +45,7 @@ export async function putNumberFormats(
 ): Promise<void> {
   const invoice = formats.invoice.trim();
   const quote = formats.quote.trim();
+  const deliveryNote = formats.deliveryNote?.trim();
   const invoiceRunning = formats.invoiceRunning ?? current.invoiceCounterRunning;
   const quoteRunning = formats.quoteRunning ?? current.quoteCounterRunning;
   const invoicePerCustomer = formats.invoicePerCustomer ?? current.invoiceCounterPerCustomer;
@@ -57,6 +60,9 @@ export async function putNumberFormats(
     const problem = numberFormatError(format, { requireYear: !running, allowCustomer: true, requireCustomer: perCustomer });
     if (problem) throw new NumberFormatError(`Nummernformat für ${label}: ${problem}`);
   }
+  // Der Zähler der Lieferscheine beginnt jedes Jahr neu (delivery-note-number.ts), das Jahr macht die Nummer eindeutig
+  const deliveryProblem = deliveryNote === undefined ? null : numberFormatError(deliveryNote, { allowCustomer: true });
+  if (deliveryProblem) throw new NumberFormatError(`Nummernformat für Lieferscheine: ${deliveryProblem}`);
   // Wird der Zähler je Kunde neu eingeschaltet und trug das bisherige Format schon {KUNDENNR}, beginnt jeder Kunde
   // hinter seiner höchsten Nummer des gemeinsamen Kreises — sonst ergäbe die erste Nummer eine schon vergebene
   // (#1426). Vor startCircles, damit ein neu durchlaufender Kundenkreis den Stand gleich mitbekommt.
@@ -87,6 +93,7 @@ export async function putNumberFormats(
       quoteCounterRunning: quoteRunning,
       invoiceCounterPerCustomer: invoicePerCustomer,
       quoteCounterPerCustomer: quotePerCustomer,
+      ...(deliveryNote === undefined ? {} : { deliveryNoteNumberFormat: deliveryNote }),
       updatedAt: new Date(),
     })
     .where(eq(schema.company.id, 1));

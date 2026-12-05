@@ -80,6 +80,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     bookings: { hits: [], more: false },
     accounts: { hits: [], more: false },
     recurringInvoices: { hits: [], more: false },
+    deliveryNotes: { hits: [], more: false },
     recurringDocuments: { hits: [], more: false },
     articles: { hits: [], more: false },
     textBlocks: { hits: [], more: false },
@@ -227,6 +228,21 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
     const sections = buildRemoteSections({ ...sampleResult, bankTransactions: { hits: [umsatz], more: false } }, true);
     const item = sections.find((s) => s.id === "bank")?.items[0];
     expect(item).toMatchObject({ to: "/bank", search: { konto: umsatz.bankAccountId, umsatz: umsatz.id, filter: "alle" } });
+  });
+
+  it("zeigt Lieferscheine mit Kunde, Datum und Auftragsbestätigung und öffnet ihre Seite, nur für den Inhaber (#2479)", () => {
+    const hit = { id: "d1", number: "LS-2026-004", issueDate: "2026-10-06", customer: "Nordwerk Software GmbH", confirmationNumber: "AB-2026-002" };
+    const result = { ...sampleResult, deliveryNotes: { hits: [hit], more: false } };
+    const item = buildRemoteSections(result, true)
+      .find((s) => s.label === "Lieferscheine")
+      ?.items.at(0);
+    expect(item).toMatchObject({
+      title: "Lieferschein LS-2026-004",
+      meta: "Nordwerk Software GmbH · 06.10.2026 · zu AB-2026-002",
+      to: "/lieferscheine/$id",
+      params: { id: "d1" },
+    });
+    expect(buildRemoteSections(result, false).map((s) => s.label)).not.toContain("Lieferscheine");
   });
 
   it("zeigt Art, Geber und Übermittlung mit ihren Bezeichnungen statt der gespeicherten Schlüssel", () => {

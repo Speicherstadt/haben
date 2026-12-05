@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
     gegliedert(final.pdf);
     // BT-126 ist ein Text: die Nummer der Position steht gegliedert in der E-Rechnung
     expect(final.xml).toContain(">2.1<");
-    const lieferschein = (await orderDocuments.deliveryNotePdf("rechnung", final.id)).pdf;
+    const lieferschein = (await orderDocuments.deliveryNotePdf(final.id)).pdf;
     gegliedert(lieferschein);
     // Ohne Preise keine Zwischensumme auf dem Lieferschein, sie schließt nur die Gruppe
     expect(pdfText(lieferschein) ?? "").not.toContain("Zwischensumme");
@@ -145,7 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
     expect(await quotes.copyQuote(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });
     await quotes.setQuoteDecision(actor, final.id, "angenommen");
     gegliedert((await orderDocuments.confirmationPdf(final.id)).pdf);
-    gegliedert((await orderDocuments.deliveryNotePdf("angebot", final.id)).pdf);
+    gegliedert((await lieferscheinZumAngebot(final.id)).pdf);
     expect(await quotes.quoteToInvoice(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });
   }, 60_000);
 

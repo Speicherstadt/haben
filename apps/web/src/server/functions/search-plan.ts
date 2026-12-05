@@ -12,6 +12,7 @@ export const PALETTE_GROUPS = [
   "bookings",
   "accounts",
   "recurringInvoices",
+  "deliveryNotes",
   "recurringDocuments",
   "articles",
   "textBlocks",
@@ -39,6 +40,7 @@ const MIT_BETRAG: readonly PaletteGroup[] = ["invoices", "quotes", "documents", 
 const MIT_DATUM: readonly PaletteGroup[] = [
   "invoices",
   "quotes",
+  "deliveryNotes",
   "documents",
   "bankTransactions",
   "bookings",
@@ -65,7 +67,7 @@ export function paletteGroups(rawQuery: string, role: Rolle): PaletteGroup[] {
 /** Gruppen je Modul; ein Modul sucht seine Gruppen in einer Abfrage (#617, Entscheidung zu #1038) */
 const PALETTE_MODULES = {
   stammdaten: ["contacts", "articles", "textBlocks"],
-  rechnungen: ["invoices", "quotes", "recurringInvoices"],
+  rechnungen: ["invoices", "quotes", "recurringInvoices", "deliveryNotes"],
   belege: ["documents", "recurringDocuments"],
   bank: ["bankTransactions", "loans", "cashEntries"],
   buchhaltung: ["bookings", "accounts", "assets", "pauschalen"],
