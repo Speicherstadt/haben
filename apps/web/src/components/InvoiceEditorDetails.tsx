@@ -15,6 +15,7 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel }) {
   const {
     advanceType,
+    attachmentsInEInvoice,
     contact,
     contacts,
     currencyCode,
@@ -30,6 +31,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
     serviceTo,
     setFormat,
     setLanguage,
+    setAttachmentsInEInvoice,
     setDelivery,
     setReferences,
     setServiceFrom,
@@ -94,6 +96,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
             )}
           </Field>
         )}
+        {!quote && <AttachmentsInEInvoiceField checked={attachmentsInEInvoice} onChange={touch(setAttachmentsInEInvoice)} />}
         <InvoiceTaxFields editor={editor} territoryDescription={territoryDescription} />
       </div>
       {!contacts.length && (
@@ -102,6 +105,26 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * Anhänge in die E-Rechnung (#1279): Anhänge und Stundennachweis als rechnungsbegründende Unterlagen (BG-24) ins XML, etwa für
+ * Portale, die nur die XRechnung annehmen. Die Grenze nennt MAX_E_RECHNUNG_BYTES (e-rechnung-groesse.ts).
+ */
+function AttachmentsInEInvoiceField({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  const hintId = useId();
+  return (
+    <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
+      <label className="checkbox">
+        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} aria-describedby={hintId} />
+        Anhänge in die E-Rechnung
+      </label>
+      <span id={hintId} className="field-hint">
+        Beim Festschreiben kommen die Anhänge und der Stundennachweis als rechnungsbegründende Unterlagen ins XML, etwa für Portale, die nur die E-Rechnung
+        annehmen. Das XML darf damit höchstens 10 MB groß werden, die Anhänge zusammen also etwa 7 MB.
+      </span>
+    </div>
   );
 }
 

@@ -123,6 +123,8 @@ Am Kontakt steht `lieferanschriften`: die gespeicherten [Lieferanschriften](kont
 
 `propertyRetention: true` ergänzt den festen [Aufbewahrungshinweis für private Grundstücksleistungen](rechnungen.md#aufbewahrungshinweis-bei-grundstücksleistungen) im PDF und in BT-22 der E-Rechnung. Beim Anlegen ist die Vorgabe `false`; ein `PATCH` ohne Feld behält die Auswahl, `false` schaltet sie aus. Die Antwort liefert den gespeicherten Wahrheitswert. Festgeschriebene Rechnungen bleiben unveränderlich.
 
+`attachmentsInEInvoice: true` legt beim Festschreiben die [Anhänge](#anhänge-an-rechnungsentwürfen) samt Stundennachweis als rechnungsbegründende Unterlagen ins XML ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)). Vorgabe `false`, ein `PATCH` ohne Feld behält die Auswahl. Wird das XML größer als 10 MB, antwortet das Festschreiben mit `422` und der Meldung.
+
 ## Umsatzsteuer und Gesamtumsatz
 
 `taxTreatment` bestimmt die [Umsatzsteuer-Behandlung](rechnungen.md#umsatzsteuer-auf-der-rechnung). `taxDetails` hält die ausdrücklich geprüfte Zuordnung für den ganzen Beleg fest. Beispiel für Unterricht nach § 4 Nr. 21 UStG:
