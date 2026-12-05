@@ -2969,6 +2969,20 @@
       "when": 1796457115634,
       "tag": "0423_lieferscheine_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 424,
+      "version": "7",
+      "when": 1796457264958,
+      "tag": "0424_lieferscheine_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 425,
+      "version": "7",
+      "when": 1796457266859,
+      "tag": "0425_lieferscheine_lieferanschrift",
+      "breakpoints": true
     }
   ]
 }

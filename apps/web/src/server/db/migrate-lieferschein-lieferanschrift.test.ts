@@ -9,10 +9,10 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Migration 0422 (#2433): Lieferschein-Entwürfe aus der Zeit vor der eigenen Lieferanschrift (0421) bekommen die der
+ * Migration 0425 (#2433): Lieferschein-Entwürfe aus der Zeit vor der eigenen Lieferanschrift (0424) bekommen die der
  * Auftragsbestätigung, wie sie beim Festschreiben bisher galt; ohne Lieferanschrift an der Bestätigung bleibt es bei null.
  */
-describe.skipIf(!testDatabaseUrl)("Migration 0422: Lieferanschrift bestehender Lieferschein-Entwürfe (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0425: Lieferanschrift bestehender Lieferschein-Entwürfe (Postgres)", () => {
   let sql: postgres.Sql;
   let migrateAll: () => Promise<void>;
 
@@ -25,7 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0422: Lieferanschrift bestehender L
     const previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     cpSync(MIGRATIONS, previous, { recursive: true });
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0422_lieferscheine_lieferanschrift");
+    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0425_lieferscheine_lieferanschrift");
     writeFileSync(join(previous, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");
