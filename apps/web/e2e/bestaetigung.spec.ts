@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { enterFreeText, kundeWaehlen } from "./einrichtung.ts";
+import { editorAbschnittOeffnen, enterFreeText, kundeWaehlen } from "./einrichtung.ts";
 import { ziehen } from "./kopfzeile.ts";
 
 /**
@@ -49,6 +49,7 @@ test("Festschreiben nennt Nummer, Kunde und Betrag über den Folgen", async ({ p
 
 test("Eine Rechnung in Fremdwährung nennt den Betrag in dieser Währung, nicht in Euro", async ({ page }) => {
   const ausloeser = await neuerEntwurf(page);
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Währung").fill("USD");
   await page.getByLabel(/^Kurs: 1 EUR/).fill("1,1");
   await ausloeser.click();

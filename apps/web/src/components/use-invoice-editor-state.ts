@@ -12,6 +12,7 @@ import { orderReferenceValues } from "./OrderReferenceFields.tsx";
 import { toPlanRows } from "./PaymentPlanFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
+import { useEditorAbschnitte } from "./use-invoice-editor-abschnitte.ts";
 
 // Eingabestand des Editors: Props mit Vorgaben, Felder, Dialoge und die Markierung „geändert“
 
@@ -41,7 +42,12 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const showError = (key: number) => attempted || touched.has(key);
   const markTouched = (key: number) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   const ownAction = useAction();
-  const { busy, notice, setNotice, run } = sharedAction ?? ownAction;
+  const { busy, notice, setNotice, run: runAction } = sharedAction ?? ownAction;
+  // „Leistung von“ ist Pflicht (wie in editorFieldErrors): Dann steht „Weitere Angaben“ offen
+  const leistungPflicht = kind === "rechnung" && steuer.variant === "abschlag" && steuer.advanceType === "teilleistung";
+  const { abschnitt, aufklappen, mitFeldfehlern } = useEditorAbschnitte({ initial, leistungPflicht, busy });
+  /** Eine Aktion; meldet der Server einen Fehler an einem Feld in einem zugeklappten Abschnitt, klappt dieser auf */
+  const run = (work: () => Promise<unknown>, success?: string) => runAction(() => mitFeldfehlern(work), success);
   // Die Felder sind gesperrt, solange `busy` gilt (InvoiceEditor); nach einem Fehler steht der Fokus wieder im Feld
   useFokusNachSperre(busy);
   const [confirming, setConfirming] = useState(false);
@@ -114,6 +120,8 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setArbeitskostenAusweisen,
     groupedNumbering,
     setGroupedNumbering,
+    abschnitt,
+    aufklappen,
   };
 }
 
@@ -144,7 +152,7 @@ function editorProps({
   tageskurs = false,
   rateInfo = null,
   companySkonto = [],
-  attachments = null,
+  attachments,
   planTemplates = [],
   mandates = [],
   contactPersons = [],

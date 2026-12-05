@@ -891,12 +891,21 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-section-zu > details[open] > summary::before { transform: rotate(90deg); }
 .form-section-zu > details > summary > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
 .form-section-kurz { font-size: 13px; color: var(--ink); }
-/* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
+/* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253) oder in einer Karte des Rechnungs- und Angebotseditors (`.card-editor`: Weitere Angaben, Gesamtrabatt, #2457): bündig mit den Karten, ohne Einzug des Formulars */
 .main > .form-section-zu > details > summary, .main > .form-section-zu .form-section-inhalt,
-.stack > .form-section-zu > details > summary, .stack > .form-section-zu .form-section-inhalt { padding-left: 0; padding-right: 0; }
-.stack > .form-section-zu { border-top: 0; }
-/* In der schmalen Spalte steht die Auskunft unter der Überschrift, bündig mit ihr (12px Pfeil plus 12px Abstand) */
-.stack > .form-section-zu > details > summary > .form-section-kurz { flex-basis: 100%; padding-left: 24px; }
+.stack > .form-section-zu > details > summary, .stack > .form-section-zu .form-section-inhalt,
+.card-editor > .form-section-zu > details > summary, .card-editor > .form-section-zu .form-section-inhalt { padding-left: 0; padding-right: 0; }
+.stack > .form-section-zu, .card-editor > .form-section-zu { border-top: 0; }
+/* Im Rechnungs- und Angebotseditor steht der Inhalt 12px unter der Zeile zum Aufklappen, nicht an ihr (4-px-Raster); Zahlungsplan und Anhänge sind `.card.form-card.form-card-editor`; andere `.card` und `.form-card` bleiben, wie sie sind */
+.card-editor > .form-section-zu .form-section-inhalt { padding-top: 12px; padding-bottom: 4px; }
+.form-card-editor > .form-section-zu .form-section-inhalt { padding-top: 12px; }
+/* Zahlungsplan und Anhänge füllen ihre Karte ganz: seitlich das Polster der übrigen Editor-Karten (20px, auch am Handy), damit Pfeil und Felder bündig mit „Positionen“ stehen; der Fokusring der Zeile bleibt in der Karte */
+.form-card-editor > .form-section-zu > details > summary, .form-card-editor > .form-section-zu .form-section-inhalt { padding-left: 20px; padding-right: 20px; }
+.form-card-editor > .form-section-zu > details > summary { outline-offset: -2px; }
+/* In der schmalen Spalte und in den Karten des Editors steht die Auskunft unter der Überschrift, bündig mit ihr (12px Pfeil plus 12px Abstand) */
+.stack > .form-section-zu > details > summary > .form-section-kurz,
+.card-editor > .form-section-zu > details > summary > .form-section-kurz,
+.form-card-editor > .form-section-zu > details > summary > .form-section-kurz { flex-basis: 100%; padding-left: 24px; }
 /* Senden über ERiC, solange es nicht eingerichtet ist (ElsterSubmit, #2114): eine Zeile statt der Sendekarte, der Satz
    darunter bündig mit der Auskunft des Abschnitts bzw., ohne Pfeil, mit der Überschrift. Der Link „ERiC einrichten“ steht
    allein in seiner Zeile und ist deshalb mindestens 24px hoch (WCAG 2.5.8), direkt unter der Zeile zum Aufklappen */

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { currentDay, currentYear } from "./daten.ts";
-import { axeVerstoesse, bestaetigen, faktenZeigen, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, editorAbschnittOeffnen, faktenZeigen, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 
 const CUSTOMER = { name: "Klintwerk Digital GmbH", street: "Werkstraße 8", zip: "24103", city: "Kiel" };
 type Invoice = { number: string; path: string };
@@ -53,6 +53,7 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
   const deduction = page.getByRole("checkbox", { name: `Abschlagsrechnung ${advance.number}` });
   await expect(deduction).toBeChecked();
   await page.getByLabel("Rechnungsdatum", { exact: true }).fill(currentDay());
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Leistung von", { exact: true }).fill(currentDay());
   await page.getByLabel("Beschreibung Position 1").fill("Projekt Klintwerk vollständig erbracht");
   await page.getByLabel("Menge Position 1").fill("1");

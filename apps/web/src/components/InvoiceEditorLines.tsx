@@ -5,6 +5,7 @@ import { unitOptions } from "../lib/units.ts";
 import { ArbeitskostenField, LineArbeitskosten } from "./ArbeitskostenField.tsx";
 import { ArticleCombobox, CatalogCombobox } from "./ArticleCombobox.tsx";
 import { Field } from "./Field.tsx";
+import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { Icon } from "./Icon.tsx";
 import { LineAmount, LineCell } from "./LineCell.tsx";
@@ -20,6 +21,7 @@ import {
   positionNumbers,
   removeLine,
 } from "./AngebotsPositionen.tsx";
+import { ABSCHNITT_ID, gesamtrabattKurz } from "./invoice-editor-abschnitte.ts";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { NullHinweis, nullHinweisId, PositionsMeldungen, zellenAttribute } from "./PositionsFehler.tsx";
 import { PositionsZeilen } from "./PositionsZeilen.tsx";
@@ -32,6 +34,7 @@ import { BELEG_PLATZHALTER } from "@haben/core";
 
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
   const {
+    abschnitt,
     amountLabel,
     arbeitskostenAusweisen,
     articles,
@@ -58,7 +61,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     touch,
   } = editor;
   return (
-    <section className="card" aria-labelledby="lines-heading">
+    <section className="card card-editor" aria-labelledby="lines-heading">
       <h2 id="lines-heading">Positionen</h2>
       <TextBlockField
         label="Einleitung über den Positionen (optional)"
@@ -89,17 +92,27 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         {articles.length > 0 && <CatalogCombobox articles={articles} onPick={insertArticle} />}
       </div>
       <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
-      <Field
-        label="Gesamtrabatt (optional)"
-        error={discountIssue}
-        hint={
-          discountIssue
-            ? undefined
-            : `Auf die Summe der Positionen nach ihren Rabatten, je Steuersatz anteilig; ein Betrag gilt ${grossPrices ? "brutto" : "netto"}. Skonto bleibt davon getrennt.`
-        }
-      >
-        {(control) => <input {...control} value={discountText} placeholder="z. B. 5 % oder 100,00" onChange={(e) => touch(setDiscountText)(e.target.value)} />}
-      </Field>
+      <EinklappAbschnitt id={ABSCHNITT_ID.rabatt} titel="Gesamtrabatt" kurz={gesamtrabattKurz(discountText)} {...abschnitt("rabatt")}>
+        <Field
+          label="Gesamtrabatt (optional)"
+          error={discountIssue}
+          hint={
+            discountIssue
+              ? undefined
+              : `Auf die Summe der Positionen nach ihren Rabatten, je Steuersatz anteilig; ein Betrag gilt ${grossPrices ? "brutto" : "netto"}. Skonto bleibt davon getrennt.`
+          }
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="discount"
+              value={discountText}
+              placeholder="z. B. 5 % oder 100,00"
+              onChange={(e) => touch(setDiscountText)(e.target.value)}
+            />
+          )}
+        </Field>
+      </EinklappAbschnitt>
       <TextBlockField
         label={quote ? "Hinweis auf dem Angebot (optional)" : "Hinweis auf der Rechnung (optional)"}
         kind="fuss"

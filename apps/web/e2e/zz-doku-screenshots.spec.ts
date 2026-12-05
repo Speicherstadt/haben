@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
+import { bestaetigen, dkb, editorAbschnittOeffnen, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 
 /**
@@ -290,6 +290,7 @@ test("Rechnung schreiben mit Vorschau", async () => {
   await page.getByLabel("Beschreibung Position 2").fill("Hosting");
   await page.getByLabel("Menge Position 2").fill("1");
   await page.getByLabel(/Einzelpreis Position 2/).fill("49,00");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Leistung von").fill(`${day(-30).slice(0, 8)}01`);
   await page.getByLabel("Leistung bis").fill(day(-1));
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2.329,00");

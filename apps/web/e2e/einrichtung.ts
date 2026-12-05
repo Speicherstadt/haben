@@ -212,6 +212,20 @@ export async function weitereAngabenOeffnen(page: Page): Promise<void> {
   await expect(bereich).toHaveJSProperty("open", true);
 }
 
+/**
+ * Klappt einen eingeklappten Abschnitt des Rechnungs- und Angebotseditors auf, wenn er zu ist („Weitere Angaben“,
+ * „Zahlungsplan“, „Anhänge“, „Gesamtrabatt“, #2457), und gibt den Bereich zurück
+ */
+export async function editorAbschnittOeffnen(page: Page, name: string): Promise<Locator> {
+  const bereich = page.getByRole("region", { name, exact: true });
+  const details = bereich.locator(":scope > details");
+  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+    await details.locator(":scope > summary").click();
+    await expect(details).toHaveJSProperty("open", true);
+  }
+  return bereich;
+}
+
 /** Klappt „Fristen und Zeitraum ändern“ auf der Voranmeldung (Voranmeldungszeitraum, Dauerfristverlängerung) auf, wenn sie zu sind */
 export async function fristenOeffnen(page: Page): Promise<void> {
   // Erst nach der Hydration klicken, sonst klappt React den Bereich danach wieder zu

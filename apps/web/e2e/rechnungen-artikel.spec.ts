@@ -5,6 +5,7 @@ import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { HANDY } from "./kopfzeile.ts";
 import {
+  editorAbschnittOeffnen,
   artikelEinfuegen,
   artikelInPosition,
   axeVerstoesse,
@@ -231,6 +232,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   // Sprache danach wechseln: die unveränderte Position wechselt mit, eine geänderte bleibt
   await artikelEinfuegen(page, "Schulung");
   await page.getByLabel("Text zu Position 2 (optional)").fill("Zwei Tage vor Ort");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
   await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("One day on site");
@@ -240,6 +242,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
 
   // Englische Rechnung: die englischen Texte, über den Katalog wie über die Suche in der Position
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
@@ -254,6 +257,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await expect(page.getByLabel("Beschreibung Position 3")).toHaveValue("Beratung Softwarearchitektur");
 
   await go("/angebote/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
