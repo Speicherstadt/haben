@@ -1,3 +1,4 @@
+import type { EuerAusJournal } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -6,7 +7,8 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
  * Der Sammler der BWA in euerAusJournal (#1380) ist rein additiv: Mit und ohne Sammler rechnet die EÜR gleich, und er meldet je
- * Buchung deren eigene ID mit der Rechnung bzw. dem Beleg, den sie ausgleicht, auch bei Ausbuchung und Kasse. Alle Daten erfunden.
+ * Buchung deren eigene ID mit der Rechnung bzw. dem Beleg, den sie ausgleicht, auch bei Ausbuchung und Kasse; die Konten je Betrag
+ * (#1635) ergeben je Buchung genau ihre Beträge. Alle Daten erfunden.
  */
 
 function dkbCsv(rows: string[][]) {
@@ -55,13 +57,13 @@ describe.skipIf(!testDatabaseUrl)("Sammler der BWA in euerAusJournal (Postgres, 
     await sql?.end();
   });
 
-  async function reset(kontenrahmen: "SKR03" | "SKR04") {
+  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll" = "ist") {
     await leeren(sql)`truncate document_settlements, asset_depreciations, assets, pauschalen, allocations, bank_transactions, bank_imports, bank_accounts,
       cash_entries, write_offs, journal_lines, journal_entries, document_splits, document_amounts, documents, invoice_lines, invoices, invoice_number_counters,
       contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
-              'DE123456789', 'BY', 'DE89370400440532013000', 'ist', ${kontenrahmen})`;
+              'DE123456789', 'BY', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen})`;
     contactId = (
       await contacts.createContact(actor, {
         kundennummer: "",
@@ -154,6 +156,93 @@ describe.skipIf(!testDatabaseUrl)("Sammler der BWA in euerAusJournal (Postgres, 
       const ausbuchung = gemeldet.find((b) => b.sourceType === "ausbuchung");
       expect(ausbuchung?.invoiceId).toBe(ausgefallen.id);
       expect(gemeldet.find((b) => b.sourceType === "kasse")?.invoiceId).toBe(bar.id);
+    }, 60_000);
+  }
+
+  /** Gebuchter Beleg per Bank mit Teilabzug der Vorsteuer bzw. Privatanteil */
+  async function belegMit(
+    date: string,
+    category: "edv" | "software" | "bewirtung",
+    net: number,
+    taxRate: 1900 | 700,
+    mehr: { vorsteuerAnteil?: number; privateShare?: number } = {},
+  ) {
+    docSeq++;
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, 6]), filename: `n${docSeq}.jpg` });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Rechenzentrum Süd",
+      supplierUstId: "",
+      invoiceNumber: `N${docSeq}`,
+      documentDate: date,
+      dueDate: null,
+      category,
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate, net, tax: Math.round((net * taxRate) / 10_000) }],
+      ...(mehr.vorsteuerAnteil ? { vorsteuerAnteil: mehr.vorsteuerAnteil } : {}),
+      privateShare: mehr.privateShare ?? 0,
+      reverseCharge: null,
+    });
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  // Die Konten je Betrag für die BWA (#1635) entstehen auch über das Nebenbuch (Teilabzug, Privatanteil, Verrechnung) und für
+  // die nicht abziehbaren Teile (Bewirtung, Gewerbesteuer): Die EÜR rechnet dabei gleich, und je Buchung ergeben die Konten
+  // genau ihre Beträge
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const) {
+    it(`EÜR mit und ohne Sammler gleich über das Nebenbuch und mit Gewerbesteuer, Konten je Buchung vollständig (${kontenrahmen}, ${versteuerung})`, async () => {
+      await reset(kontenrahmen, versteuerung);
+      // Teilabzug in drei Raten: kumuliert gerundet (euer-belegzahlungen.ts), nicht je Rate
+      const teilabzug = await belegMit("2026-03-02", "edv", 10_001, 1900, { vorsteuerAnteil: 5_000 });
+      const bewirtung = await belegMit("2026-03-03", "bewirtung", 10_001, 1900, { privateShare: 20 });
+      const rechnung = await belegMit("2026-03-05", "edv", 10_000, 1900);
+      const gutschrift = await belegMit("2026-03-06", "software", -3_000, 700);
+      await bank.importStatement(
+        actor,
+        {
+          bytes: dkbCsv([
+            umsatz("10.03.26", "Rate 1", "-40,01"),
+            umsatz("11.03.26", "Rate 2", "-40,01"),
+            umsatz("12.03.26", "Rate 3", "-38,99"),
+            umsatz("13.03.26", "Ratskeller 1", "-59,51"),
+            umsatz("14.03.26", "Ratskeller 2", "-59,50"),
+            umsatz("15.03.26", "Gewerbesteuer", "-300,00"),
+            umsatz("16.03.26", "Säumniszuschlag", "-3,00"),
+          ]),
+          filename: "nebenbuch.csv",
+        },
+        null,
+      );
+      const txs = await sql<{ id: string; amount: number }[]>`select id, amount from bank_transactions order by booking_date`;
+      for (const t of txs.slice(0, 3)) await bank.allocate(actor, { kind: "document", transactionId: t.id, documentId: teilabzug, amount: t.amount });
+      for (const t of txs.slice(3, 5)) await bank.allocate(actor, { kind: "document", transactionId: t.id, documentId: bewirtung, amount: t.amount });
+      await bank.allocate(actor, { kind: "steuer", transactionId: txs[5]!.id, amount: -30_000, steuer: { art: "gewst", jahr: 2025, posten: "steuer" } });
+      await bank.allocate(actor, { kind: "steuer", transactionId: txs[6]!.id, amount: -300, steuer: { art: "gewst", jahr: 2025, posten: "saeumnis" } });
+      const { settleDocuments } = await import("../bank/verrechnung.ts");
+      await settleDocuments(actor, { documentId: rechnung, counterDocumentId: gutschrift, amount: 3_210, date: "2026-03-20", note: "verrechnet" });
+
+      const ohne = await euerJournal.euerAusJournal(2026);
+      const beitraege: EuerAusJournal[] = [];
+      const mit = await euerJournal.euerAusJournal(2026, undefined, false, (_b, beitrag) => beitraege.push(beitrag));
+      expect(mit).toEqual(ohne);
+      expect(ohne.summe.gewerbesteuerNichtAbziehbar).toBe(30_300);
+      expect(ohne.summe.bewirtungNichtAbziehbar).toBeGreaterThan(0);
+
+      // Je Buchung: die Konten ergeben jede Zeile der EÜR und jeden nicht abziehbaren Teil
+      for (const b of beitraege) {
+        const soll: Record<string, number> = {
+          ...b.zeilen,
+          bewirtungNichtAbziehbar: b.bewirtungNichtAbziehbar,
+          gewerbesteuerNichtAbziehbar: b.gewerbesteuerNichtAbziehbar,
+        };
+        const ist: Record<string, number> = {};
+        for (const k of b.konten ?? []) ist[k.zeile] = (ist[k.zeile] ?? 0) + k.betrag;
+        for (const [zeile, betrag] of Object.entries(soll)) expect(ist[zeile] ?? 0, zeile).toBe(betrag);
+      }
     }, 60_000);
   }
 });

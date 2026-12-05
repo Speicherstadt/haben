@@ -41,6 +41,8 @@ export * from "./bwa-ansicht.ts";
 export * from "./bwa-kennzahlen.ts";
 export * from "./bwa-warum.ts";
 export * from "./bwa-afa.ts";
+export * from "./bwa-nachweis.ts";
+export * from "./bwa-export.ts";
 export * from "./vollstaendigkeit.ts";
 export * from "./lieferant.ts";
 export * from "./datev-eroeffnung.ts";

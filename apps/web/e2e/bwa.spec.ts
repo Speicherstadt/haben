@@ -1,6 +1,7 @@
 import { FORM43 } from "@haben/core";
 import { expect, test } from "@playwright/test";
 import { SESSION, YEAR } from "./daten.ts";
+import { readFile } from "node:fs/promises";
 
 /*
  * BWA (#1380) mit den Daten aus app.spec.ts: von den Auswertungen aus öffnen, Zeitraum und Vergleich umschalten, eine Zeile
@@ -189,3 +190,71 @@ test("BWA: Die Pfeile blättern um den gewählten Zeitraum, der Vergleich bleibt
   await expect(wahl.getByRole("link")).toHaveCount(0);
   await expect(wahl.getByLabel("Jahr", { exact: true })).toBeDisabled();
 });
+
+test("BWA: Export als CSV und PDF auf A4 oder A3, genau die gezeigte Auswahl ohne aufgeklappte Zeile (#1635)", async ({ page }) => {
+  await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1&zeile=erloese`);
+  const kopf = page.locator(".page-head");
+  const csv = kopf.getByRole("link", { name: "CSV" });
+  await expect(csv).toHaveAttribute("href", `/api/auswertungen/bwa/csv?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1`);
+  const download = page.waitForEvent("download");
+  await csv.click();
+  const datei = await download;
+  // Der Betrieb hinten (#2535); wie der Name bereinigt wird, prüft bwa-export.test.ts
+  expect(datei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.csv$`));
+  const text = await readFile((await datei.path())!, "utf8");
+  expect(text).toContain(`Zeitraum;1. Quartal ${YEAR} (01.01.${YEAR}–31.03.${YEAR})`);
+  expect(text).toContain(`Vergleich;Vorperiode: 4. Quartal ${YEAR - 1}`);
+  // „Leere Zeilen anzeigen“: jede Zeile der Form
+  // Die Überleitung ohne „+ “, sonst setzte der Formelschutz ein Hochkomma davor
+  for (const d of FORM43) expect(text).toContain(`\r\n${d.label.replace(/^\+ /, "")};`);
+  expect(text).toContain("\r\nZeile;Konto;Bezeichnung;");
+
+  // „PDF“ ist ein Menüknopf mit A4 und A3 (DESIGN.md, Menüknopf)
+  const pdf = kopf.getByRole("button", { name: "PDF" });
+  await pdf.click();
+  await expect(page.getByRole("menuitem", { name: "A4 quer" })).toHaveAttribute(
+    "href",
+    `/api/auswertungen/bwa/pdf?jahr=${YEAR}&zeitraum=q1&vergleich=vorperiode&leer=1`,
+  );
+  const a3 = page.getByRole("menuitem", { name: "A3 quer" });
+  await expect(a3).toHaveAttribute("href", /&papier=a3$/);
+  const pdfDownload = page.waitForEvent("download");
+  await a3.click();
+  const pdfDatei = await pdfDownload;
+  expect(pdfDatei.suggestedFilename()).toMatch(new RegExp(`^BWA-${YEAR}-Q1-.+\\.pdf$`));
+  expect((await readFile((await pdfDatei.path())!)).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  // Das Menü schließt nach der Wahl
+  await expect(pdf).toHaveAttribute("aria-expanded", "false");
+});
+
+for (const breite of [320, 390]) {
+  test(`BWA am Handy (${breite} px): Vergleich über die ganze Breite, CSV und PDF füllen die Zeile darunter (#1635)`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 800 });
+    await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
+    const kopf = page.locator(".page-head .actions");
+    const vergleich = kopf.getByRole("combobox", { name: "Vergleich", exact: true });
+    await expect(vergleich).toHaveValue("vorjahr");
+    const [zeile, auswahl, csv, pdf] = await Promise.all(
+      [kopf, vergleich, kopf.getByRole("link", { name: "CSV" }), kopf.getByRole("button", { name: "PDF" })].map(async (l) => (await l.boundingBox())!),
+    );
+    expect(Math.round(auswahl.width), "Auswahl so breit wie die Zeile").toBe(Math.round(zeile.width));
+    // „Vorjahreszeitraum“ ganz zu lesen: die gewählte Option ist nicht breiter als die Auswahl ohne Pfeil und Innenabstand
+    const passt = await vergleich.evaluate((el: HTMLSelectElement) => {
+      const stil = getComputedStyle(el);
+      const mass = document.createElement("span");
+      mass.style.font = stil.font;
+      mass.style.whiteSpace = "pre";
+      mass.textContent = el.selectedOptions[0]!.text;
+      document.body.append(mass);
+      const text = mass.getBoundingClientRect().width;
+      mass.remove();
+      return text <= el.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+    });
+    expect(passt, "Vorjahreszeitraum nicht abgeschnitten").toBe(true);
+    // CSV und PDF in einer eigenen Zeile unter der Auswahl, zusammen so breit wie sie
+    expect(csv.y).toBeGreaterThanOrEqual(auswahl.y + auswahl.height);
+    expect(Math.round(pdf.y)).toBe(Math.round(csv.y));
+    expect(Math.round(csv.x)).toBe(Math.round(auswahl.x));
+    expect(Math.round(pdf.x + pdf.width)).toBe(Math.round(auswahl.x + auswahl.width));
+  });
+}

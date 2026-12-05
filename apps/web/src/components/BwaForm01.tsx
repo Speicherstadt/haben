@@ -1,4 +1,4 @@
-import { formatEuro, type Zeitraum } from "@haben/core";
+import { BWA_ERKLAERUNG, formatEuro, type Zeitraum } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { siehtSeite } from "../lib/rollen.ts";
 import type { BwaForm01Anlage, BwaForm01Konto } from "../server/modules/auswertungen/index.ts";
@@ -12,12 +12,7 @@ import { ScrollBox } from "./ScrollTable.tsx";
  */
 
 export function Form01Hinweis() {
-  return (
-    <p className="small muted">
-      Eigene Auswertung von Haben nach dem Aufbau der DATEV-Form 01, keine Auswertung von DATEV. Periodengerecht nach Buchungsdatum wie die GuV, aus den Salden
-      der Konten; Abschlussbuchungen, die noch fehlen, fehlen auch hier. Eine Zeile öffnet ihre Konten.
-    </p>
-  );
+  return <p className="small muted">{BWA_ERKLAERUNG.form01} Eine Zeile öffnet ihre Konten.</p>;
 }
 
 /**

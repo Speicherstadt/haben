@@ -4,7 +4,7 @@ import { DARLEHEN_ZWECKE, darlehenPosting, type Darlehen } from "./darlehen.ts";
 import { kategoriePosting } from "./direkt-kategorie.ts";
 import { computeEuer, type EuerDepreciation, type EuerPayment, type EuerResult, type EuerWithdrawals } from "./euer.ts";
 import type { InvoiceTotals } from "./invoice.ts";
-import { euerAusZeilen, euerZuordnung, type EuerAusJournal, type EuerHerkunft } from "./journal-euer.ts";
+import { euerAusZeilen, euerZuordnung, kontenAnteilig, leereEuerAusJournal, type EuerAusJournal, type EuerHerkunft } from "./journal-euer.ts";
 import { PAUSCHALE_KONTEN, type PauschaleArt } from "./pauschalen.ts";
 import {
   ACCOUNTS,
@@ -12,6 +12,7 @@ import {
   documentPosting,
   documentWriteOffPosting,
   exchangeDifferencePosting,
+  EXPENSE_CATEGORIES,
   EXPENSE_CATEGORY_KEYS,
   invoicePosting,
   invoiceWriteOffPosting,
@@ -19,7 +20,7 @@ import {
   type PostingLine,
 } from "./posting.ts";
 import { privateUsePosting } from "./private-use.ts";
-import { STEUER_POSTEN_KEYS, STEUERART_KEYS, steuerEuerWirkung, steuerKontierung, steuerzahlungPosting } from "./steuerzahlung.ts";
+import { STEUER_KONTEN, STEUER_POSTEN_KEYS, STEUERART_KEYS, steuerEuerWirkung, steuerKontierung, steuerzahlungPosting } from "./steuerzahlung.ts";
 
 /*
  * EÜR-Zeilen aus dem Journal (#542, Schritt 5a): Für jede Buchungsart ergibt die Zuordnung der Journalzeilen dieselben
@@ -320,5 +321,71 @@ describe.each(["SKR03", "SKR04"] as const)("EÜR: § 13b Bauleistung im Inland (
     const bau = documentPosting(t, "fremdleistung", kr, "einzelunternehmen", "bank", abzug, undefined, privat, "bau");
     const drittland = documentPosting(t, "fremdleistung", kr, "einzelunternehmen", "bank", abzug, undefined, privat, "drittland");
     expect(euerAusZeilen(kr, bau)).toEqual(euerAusZeilen(kr, drittland));
+  });
+});
+
+describe.each(KONTENRAHMEN)("Konten der Beträge für den Kontennachweis der BWA (%s, #1635)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const rechnung = invoicePosting(totals({ rate: 1900, base: 100_000 }, { rate: 700, base: 20_000 }), kr, "soll");
+  const bewirtung = documentPosting(totals({ rate: 1900, base: 10_000 }), "bewirtung", kr, "einzelunternehmen", "bank");
+
+  const gewerbesteuer = [
+    { account: STEUER_KONTEN[kr].gewst, debit: 40_000, credit: 0, taxCode: null },
+    { account: a.bank, debit: 0, credit: 40_000, taxCode: null },
+  ];
+
+  it("je Konto der Buchungszeile, zusammen genau die Zeilen der EÜR und die nicht abziehbaren Teile", () => {
+    const summe = euerAusZeilen(kr, [...rechnung, ...bewirtung, ...gewerbesteuer], "sonst", leereEuerAusJournal(true));
+    const je = (key: string) => summe.konten!.filter((k) => k.zeile === key).map((k) => [k.konto, k.betrag]);
+    expect(je("einnahmenSteuerpflichtig")).toEqual([
+      [a.erloese[1900], 100_000],
+      [a.erloese[700], 20_000],
+    ]);
+    expect(je("vereinnahmteUst")).toEqual([
+      [a.ust[1900], 19_000],
+      [a.ust[700], 1_400],
+    ]);
+    expect(je("ausgabe:bewirtung")).toEqual([[EXPENSE_CATEGORIES.bewirtung[kr], 7_000]]);
+    expect(je("bewirtungNichtAbziehbar")).toEqual([[EXPENSE_CATEGORIES.bewirtung[kr], 3_000]]);
+    expect(je("gewerbesteuerNichtAbziehbar")).toEqual([[STEUER_KONTEN[kr].gewst, 40_000]]);
+    expect(je("vorsteuer")).toEqual([[a.vorsteuer[1900], 1_900]]);
+    const gesammelt: Record<string, number> = {};
+    for (const k of summe.konten!) gesammelt[k.zeile] = (gesammelt[k.zeile] ?? 0) + k.betrag;
+    expect(gesammelt).toEqual({
+      ...summe.zeilen,
+      bewirtungNichtAbziehbar: summe.bewirtungNichtAbziehbar,
+      gewerbesteuerNichtAbziehbar: summe.gewerbesteuerNichtAbziehbar,
+    });
+    expect(summe.konten!.every((k) => k.kontenrahmen === kr)).toBe(true);
+  });
+
+  it("Zahlung an das Finanzamt und Erstattung auf ihr Konto; ohne Anforderung keine Konten", () => {
+    const zahlung = [
+      { account: a.ustVorauszahlung, debit: 50_000, credit: 0, taxCode: null },
+      { account: a.bank, debit: 0, credit: 50_000, taxCode: null },
+    ];
+    const erstattung = [
+      { account: a.bank, debit: 12_000, credit: 0, taxCode: null },
+      { account: a.ustVorauszahlung, debit: 0, credit: 12_000, taxCode: null },
+    ];
+    expect(euerAusZeilen(kr, [...zahlung, ...erstattung], "sonst", leereEuerAusJournal(true)).konten).toEqual([
+      { zeile: "gezahlteUst", kontenrahmen: kr, konto: a.ustVorauszahlung, betrag: 50_000 },
+      { zeile: "erstatteteUst", kontenrahmen: kr, konto: a.ustVorauszahlung, betrag: 12_000 },
+    ]);
+    expect(euerAusZeilen(kr, zahlung)).not.toHaveProperty("konten");
+  });
+
+  it("Beträge aus dem Nebenbuch anteilig auf die Konten der Zeilen, zusammen genau der Betrag; ohne Konto nichts", () => {
+    const konten = kontenAnteilig(kr, [...rechnung, ...bewirtung], "sonst", {
+      einnahmenSteuerpflichtig: 33_333,
+      "ausgabe:edv": 500,
+      bewirtungNichtAbziehbar: 1_234,
+    });
+    // 100.000 : 20.000 → 27.777,5 und 5.555,5 gerundet 27.778 und 5.556, der Cent zu viel vom größten Konto
+    expect(konten.map((k) => [k.zeile, k.konto, k.betrag])).toEqual([
+      ["einnahmenSteuerpflichtig", a.erloese[1900], 27_777],
+      ["einnahmenSteuerpflichtig", a.erloese[700], 5_556],
+      ["bewirtungNichtAbziehbar", EXPENSE_CATEGORIES.bewirtung[kr], 1_234],
+    ]);
   });
 });

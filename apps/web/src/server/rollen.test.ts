@@ -50,6 +50,7 @@ const OEFFENTLICH = ["oauth.ts:getOAuthAvailable", "setup.ts:getAuthState", "zug
  */
 const STEUERBERATUNG_LAEDT = [
   "auswertungen/$jahr.ts",
+  "auswertungen/bwa.$format.ts",
   "beleg/$id.ts",
   "datev/$jahr.ts",
   "export/$jahr.ts",

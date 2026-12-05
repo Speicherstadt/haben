@@ -160,6 +160,7 @@ export async function euerAusJournal(year: number, q: Db | Tx = db, ohneManuelle
     anlagenverkaeufe: await anlagenverkaeufe(q, rechnungIds),
     zaehler: { ungeklaerteImporte: 0 },
     ursprung: new Map(),
+    mitKonten: beitraege !== undefined,
   };
   const summe = leereEuerAusJournal();
   const monate = Array.from({ length: 12 }, () => leereEuerAusJournal());

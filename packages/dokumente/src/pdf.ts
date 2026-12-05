@@ -265,9 +265,9 @@ export function renderUstidBestaetigungPdf(data: object, date: string): Uint8Arr
   return compilePdf(USTID_BESTAETIGUNG_TEMPLATE, data, date, "Bestätigung-PDF", {});
 }
 
-/** Entgeltabrechnung und Lohnkonto als PDF/A-3b; die Daten kommen fertig formatiert aus lohnabrechnungPdfData bzw. lohnkontoPdfData */
+/** Entgeltabrechnung, Lohnkonto und BWA als PDF/A-3b, ohne Briefkopf; die Daten kommen fertig formatiert aus lohnabrechnungPdfData, lohnkontoPdfData bzw. bwaPdfData */
 export function renderLohnPdf(
-  template: "lohnabrechnung.typ" | "lohnkonto.typ" | "lohnsteuerbescheinigung.typ",
+  template: "lohnabrechnung.typ" | "lohnkonto.typ" | "lohnsteuerbescheinigung.typ" | "bwa.typ",
   data: object,
   date: string,
   label: string,

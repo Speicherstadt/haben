@@ -1,4 +1,4 @@
-import type { AfaVerteilung, Zeitraum } from "@haben/core";
+import { AFA_VERTEILUNG_TEXT, type Zeitraum } from "@haben/core";
 import type { BwaVorgang } from "./bwa.ts";
 
 /*
@@ -8,15 +8,12 @@ import type { BwaVorgang } from "./bwa.ts";
  * Abweichung der Jahres-AfA, Restbuchwert, Entnahme, Sonder-AfA und gebuchte Beträge bleiben eigene Zeilen mit ihrem Tag.
  */
 
-/** Was ein Betrag der regelmäßigen AfA ohne eigene Buchung im Drilldown heißt */
-const VERTEILUNG: Record<AfaVerteilung, string> = { anteilig: "anteilig", voll: "voll im Anschaffungsmonat", abweichung: "Abweichung der Jahres-AfA" };
-
 type Anlage = NonNullable<BwaVorgang["anlage"]>;
 
 /** Eine Anlage im Drilldown: ihr Name, ohne Buchung dazu, wie die AfA verteilt ist oder dass der Betrag laut Plan ist */
 export function anlagenText(anlage: Anlage): string {
   if (!anlage.ausPlan) return anlage.name;
-  return `${anlage.name} · ${anlage.verteilung ? VERTEILUNG[anlage.verteilung] : "laut Anlagenverzeichnis"}`;
+  return `${anlage.name} · ${anlage.verteilung ? AFA_VERTEILUNG_TEXT[anlage.verteilung] : "laut Anlagenverzeichnis"}`;
 }
 
 /** Ein Monatsanteil oder die volle AfA im Anschaffungsmonat, ohne eigene Buchung: Diese fasst der Drilldown zusammen */

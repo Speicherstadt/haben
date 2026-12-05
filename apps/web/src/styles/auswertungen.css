@@ -243,6 +243,9 @@
 .bwa-warum table { white-space: nowrap; }
 /* Kartenkopf der BWA: Titel links, „Leere Zeilen anzeigen“ rechts, am Handy darunter (#1635) */
 .bwa-kopf { align-items: center; }
+/* Am Handy steht der Vergleich in eigener Zeile, CSV und PDF füllen die Zeile darunter; neben den Knöpfen würde
+   „Vorjahreszeitraum“ abgeschnitten (#1635) */
+@media (max-width: 720px) { .page-head .actions > .field.bwa-vergleich { flex: 1 1 100%; } }
 
 /* Liquiditätsvorschau (#1381): Zeitraum mit dem Tiefpunkt auf weicher Warnfläche, negative Stände in der Farbe für Gefahr */
 .liq-wahl { align-items: end; flex-wrap: wrap; }

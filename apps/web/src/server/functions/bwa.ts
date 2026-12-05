@@ -1,18 +1,9 @@
 import { FORM01_ZEILEN, FORM43_ZEILEN } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../lib/jahre.ts";
 import { bwaBericht, bwaForm01Anlagen, bwaForm01Konten, bwaWarum, bwaZeileDetails } from "../modules/auswertungen/index.ts";
 import { readMiddleware } from "../middleware.ts";
-
-/** Höchstens so viele Jahre rechnet ein freier Zeitraum; jedes Jahr ist eine ganze EÜR aus dem Journal */
-const HOECHSTENS_JAHRE = 3;
-
-const datum = z.iso.date().refine((d) => Number(d.slice(0, 4)) >= ERSTES_JAHR && Number(d.slice(0, 4)) <= LETZTES_JAHR, "Jahr außerhalb des Bereichs");
-const zeitraumSchema = z
-  .object({ von: datum, bis: datum })
-  .refine((z) => z.von <= z.bis, "Der Zeitraum endet vor seinem Beginn")
-  .refine((z) => Number(z.bis.slice(0, 4)) - Number(z.von.slice(0, 4)) < HOECHSTENS_JAHRE, `Höchstens ${HOECHSTENS_JAHRE} Kalenderjahre`);
+import { zeitraumSchema } from "./schemas.ts";
 
 /** BWA für die Seite „Auswertungen › BWA“ */
 export const getBwa = createServerFn({ method: "GET" })

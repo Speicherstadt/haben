@@ -1,3 +1,5 @@
+import { MONTHS } from "./period.ts";
+
 /*
  * Zeiträume der BWA (#1380): Monat, Quartal, Jahr oder frei von–bis, daneben kumuliert seit Beginn des Geschäftsjahres und
  * wahlweise ein Vergleichszeitraum. Das Geschäftsjahr ist in Haben das Kalenderjahr. Alle Daten als ISO-Datum, beide
@@ -94,4 +96,25 @@ export function jahreVon(z: Zeitraum): number[] {
   const von = Number(z.von.slice(0, 4));
   const bis = Number(z.bis.slice(0, 4));
   return Array.from({ length: bis - von + 1 }, (_, i) => von + i);
+}
+
+const kurzerMonat = (monat: number) => MONTHS[monat - 1]!.slice(0, 3);
+const datumText = (iso: string) => iso.split("-").reverse().join(".");
+
+/**
+ * Ein Zeitraum als Text, für Seite und Export (#1635). Ausgeschrieben für die Überschrift („3. Quartal 2027“, „März 2027“,
+ * „01.03.2027–15.05.2027“), kurz für die Spalten („Q3/2027“, „Mär 2027“, „01.03.–15.05.2027“, mehrere Monate „Jan–Sep 2027“).
+ * Ein ganzes Jahr ist „2027“.
+ */
+export function bwaZeitraumText({ von, bis }: Zeitraum, kurz = false): string {
+  const [vj, vm, vt] = teile(von);
+  const [bj, bm, bt] = teile(bis);
+  if (vt === 1 && bt === tageImMonat(bj, bm) && vj === bj) {
+    if (vm === 1 && bm === 12) return String(vj);
+    if (vm === bm) return kurz ? `${kurzerMonat(vm)} ${vj}` : `${MONTHS[vm - 1]} ${vj}`;
+    if ((vm - 1) % 3 === 0 && bm === vm + 2) return kurz ? `Q${(vm + 2) / 3}/${vj}` : `${(vm + 2) / 3}. Quartal ${vj}`;
+    if (kurz) return `${kurzerMonat(vm)}–${kurzerMonat(bm)} ${vj}`;
+  }
+  if (kurz && vj === bj) return `${datumText(von).slice(0, 6)}–${datumText(bis)}`;
+  return `${datumText(von)}–${datumText(bis)}`;
 }

@@ -1,6 +1,10 @@
 import {
   ASSET_ACCOUNTS,
+  FORM01,
+  FORM01_ZEILEN,
   afaZeile,
+  anlagenVermerk,
+  nachweisOrdnung,
   anlagenPosten,
   depreciationAccount,
   form01,
@@ -10,7 +14,9 @@ import {
   jahreVon,
   resolveOwnAccount,
   restbuchwertKonto,
+  type AfaVerteilung,
   type BwaAnlagenJahr,
+  type BwaNachweisZeile,
   type Cents,
   type Form01Saldo,
   type Form01Werte,
@@ -69,10 +75,11 @@ async function salden(zeitraum: Zeitraum, q: Db | Tx): Promise<KontoSaldo[]> {
     .filter((r) => r.saldo !== 0);
 }
 
-/** Ein Betrag aus dem Anlagenverzeichnis auf seinem Konto, mit Datum und Anlage */
+/** Ein Betrag aus dem Anlagenverzeichnis auf seinem Konto, mit Datum, Anlage und wie die BWA ihn verteilt */
 interface AnlagenSaldo extends KontoSaldo {
   datum: string;
   anlage: { id: string; name: string };
+  verteilung?: AfaVerteilung;
 }
 
 /**
@@ -96,7 +103,7 @@ async function anlagenSalden(anlagen: readonly BwaAnlagenJahr[], q: Db | Tx): Pr
     ).map((r) => [`${r.id}|${r.jahr}`, Number(r.saldo)]),
   );
   return anlagen.flatMap((a) =>
-    anlagenPosten(a, gebucht.get(`${a.id}|${a.jahr}`)).flatMap(({ datum, zeilen }) =>
+    anlagenPosten(a, gebucht.get(`${a.id}|${a.jahr}`)).flatMap(({ datum, zeilen, verteilung }) =>
       (Object.entries(zeilen) as [string, Cents][]).flatMap(([zeile, saldo]): AnlagenSaldo[] => {
         const konto =
           zeile === afaZeile(a.method)
@@ -104,7 +111,7 @@ async function anlagenSalden(anlagen: readonly BwaAnlagenJahr[], q: Db | Tx): Pr
             : zeile === "restbuchwert"
               ? restbuchwertKonto(kontenrahmen, null, saldo)
               : null;
-        return konto ? [{ kontenrahmen, konto, account: konto, saldo, datum, anlage: { id: a.id, name: a.name } }] : [];
+        return konto ? [{ kontenrahmen, konto, account: konto, saldo, datum, anlage: { id: a.id, name: a.name }, ...(verteilung ? { verteilung } : {}) }] : [];
       }),
     ),
   );
@@ -127,17 +134,18 @@ export interface BwaForm01Konto {
   betrag: Cents;
 }
 
+type SaldoMitAnlage = KontoSaldo & Partial<Pick<AnlagenSaldo, "anlage" | "verteilung">>;
+
 /** Salden und Beträge aus dem Anlagenverzeichnis im Zeitraum */
-async function saldenMitAnlagen(zeitraum: Zeitraum, q: Db | Tx): Promise<(KontoSaldo & { anlage?: AnlagenSaldo["anlage"] })[]> {
+async function saldenMitAnlagen(zeitraum: Zeitraum, q: Db | Tx): Promise<SaldoMitAnlage[]> {
   const anlagen = await anlagenSalden(await anlagenFuerBwa(jahreVon(zeitraum), q), q);
   return [...(await salden(zeitraum, q)), ...anlagen.filter((s) => imZeitraum(zeitraum, s.datum))];
 }
 
-/** Was in einer Zeile der Form 01 im Zeitraum steht: die Konten mit Saldo, die größten zuerst */
-export async function bwaForm01Konten(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<BwaForm01Konto[]> {
-  await refreshOwnAccountNames();
+/** Die Konten einer Zeile mit Saldo, die größten zuerst */
+function kontenDerZeile(salden: readonly SaldoMitAnlage[], zeile: Form01Zeile): BwaForm01Konto[] {
   const je = new Map<string, BwaForm01Konto>();
-  for (const s of await saldenMitAnlagen(zeitraum, q)) {
+  for (const s of salden) {
     if (form01Zeile(s.kontenrahmen, s.account) !== zeile) continue;
     const key = `${s.kontenrahmen}|${s.konto}`;
     const k = je.get(key) ?? { konto: s.konto, name: accountName(s.kontenrahmen, s.konto), kontenrahmen: s.kontenrahmen, betrag: 0 };
@@ -147,6 +155,12 @@ export async function bwaForm01Konten(zeitraum: Zeitraum, zeile: Form01Zeile, q:
   return [...je.values()].filter((k) => k.betrag !== 0).sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag) || a.konto.localeCompare(b.konto));
 }
 
+/** Was in einer Zeile der Form 01 im Zeitraum steht: die Konten mit Saldo, die größten zuerst */
+export async function bwaForm01Konten(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<BwaForm01Konto[]> {
+  await refreshOwnAccountNames();
+  return kontenDerZeile(await saldenMitAnlagen(zeitraum, q), zeile);
+}
+
 /** Eine Anlage in einer Zeile der Form 01: ihr Betrag aus dem Anlagenverzeichnis im Zeitraum (#1635) */
 export interface BwaForm01Anlage {
   id: string;
@@ -154,14 +168,41 @@ export interface BwaForm01Anlage {
   betrag: Cents;
 }
 
-/** Die Anlagen, deren Beträge aus dem Anlagenverzeichnis in einer Zeile der Form 01 stehen, die größten zuerst */
-export async function bwaForm01Anlagen(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<BwaForm01Anlage[]> {
-  const je = new Map<string, BwaForm01Anlage>();
-  for (const s of await saldenMitAnlagen(zeitraum, q)) {
+/** Die Anlagen einer Zeile, die größten zuerst; mit den Verteilungen ihrer Beträge für den Kontennachweis */
+function anlagenDerZeile(salden: readonly SaldoMitAnlage[], zeile: Form01Zeile): (BwaForm01Anlage & { verteilungen: Set<AfaVerteilung> })[] {
+  const je = new Map<string, BwaForm01Anlage & { verteilungen: Set<AfaVerteilung> }>();
+  for (const s of salden) {
     if (!s.anlage || form01Zeile(s.kontenrahmen, s.account) !== zeile) continue;
-    const a = je.get(s.anlage.id) ?? { ...s.anlage, betrag: 0 };
+    const a = je.get(s.anlage.id) ?? { ...s.anlage, betrag: 0, verteilungen: new Set<AfaVerteilung>() };
     a.betrag += form01Betrag(zeile, s.saldo);
+    if (s.verteilung) a.verteilungen.add(s.verteilung);
     je.set(a.id, a);
   }
   return [...je.values()].filter((a) => a.betrag !== 0).sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag) || a.name.localeCompare(b.name, "de"));
+}
+
+/** Die Anlagen, deren Beträge aus dem Anlagenverzeichnis in einer Zeile der Form 01 stehen, die größten zuerst */
+export async function bwaForm01Anlagen(zeitraum: Zeitraum, zeile: Form01Zeile, q: Db | Tx = db): Promise<BwaForm01Anlage[]> {
+  return anlagenDerZeile(await saldenMitAnlagen(zeitraum, q), zeile).map(({ id, name, betrag }) => ({ id, name, betrag }));
+}
+
+/**
+ * Kontennachweis der Form 01 für den Export (#1635): je Zeile mit Beträgen die Konten nach Nummer und darunter die Anlagen,
+ * deren Beträge schon in den Konten stehen, mit dem Vermerk, wie die BWA sie verteilt. Die Salden einmal für alle Zeilen.
+ */
+export async function bwaForm01Nachweis(zeitraum: Zeitraum, q: Db | Tx = db): Promise<BwaNachweisZeile[]> {
+  await refreshOwnAccountNames(q);
+  const salden = await saldenMitAnlagen(zeitraum, q);
+  return FORM01.flatMap((d) => {
+    if (!(FORM01_ZEILEN as readonly string[]).includes(d.key)) return [];
+    const zeile = d.key as Form01Zeile;
+    const posten = kontenDerZeile(salden, zeile)
+      .map((k) => ({ konto: k.konto, bezeichnung: k.name, betrag: k.betrag }))
+      .sort(nachweisOrdnung);
+    if (posten.length === 0) return [];
+    const davon = anlagenDerZeile(salden, zeile)
+      .map((a) => ({ konto: null, bezeichnung: a.name, betrag: a.betrag, vermerk: anlagenVermerk(a.verteilungen, true) }))
+      .sort(nachweisOrdnung);
+    return [{ key: d.key, label: d.label, posten, davon }];
+  });
 }
