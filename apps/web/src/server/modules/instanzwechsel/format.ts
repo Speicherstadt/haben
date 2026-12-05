@@ -33,4 +33,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (contactSchema in stammdaten/contacts.ts, die Spalte hat die Vorgabe []).
 // 17: benannte E-Mail-Vorlagen (#2501). Eine ältere Datei hat keine; die Instanz behält ihre (mailCommonSchema in
 // mail/settings.ts, das Feld ist optional).
-export const SETTINGS_EXPORT_VERSION = 17;
+// 18: Nummernformat der Lieferscheine (#2479). Eine ältere Datei hat keines; die Firma behält ihres, in einer neuen Instanz
+// also die Vorgabe (formateSchema in rechnungen/uebernahme.ts).
+export const SETTINGS_EXPORT_VERSION = 18;

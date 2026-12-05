@@ -61,6 +61,16 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     return row!.id as string;
   }
 
+  /** Festgeschriebener Lieferschein zu einer Bestätigung (#2479), nur anhängbar wie sie */
+  async function lieferschein() {
+    nr += 1;
+    const [ab] = await sql`insert into order_confirmations (number, number_year, number_counter, issue_date, document, pdf)
+      values (${`AB-2026-1${String(nr).padStart(2, "0")}`}, 2026, ${100 + nr}, '2026-01-10', '{}', ${pdf}) returning id`;
+    const [row] = await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, order_confirmation_id, document, pdf)
+      values (${`LS-2026-${String(nr).padStart(3, "0")}`}, 2026, ${nr}, '2026-01-12', ${ab!.id}, '{}', ${pdf}) returning id`;
+    return row!.id as string;
+  }
+
   async function eintrag(tabelle: string, id: string) {
     const [row] = await sql`select seq, new_value from audit_log where table_name = ${tabelle} and row_id = ${id} and action = 'INSERT'
       order by seq limit 1`;
@@ -110,6 +120,7 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     { tabelle: "vat_return_submissions", anlegen: () => uebermittlung(null), spalte: "protocol_pdf", neu: Buffer.from("%PDF-1.7 später") },
     { tabelle: "dunnings", anlegen: mahnung, spalte: "pdf", neu: Buffer.from("%PDF-1.7 andere Mahnung") },
     { tabelle: "order_confirmations", anlegen: auftragsbestaetigung, spalte: "pdf", neu: Buffer.from("%PDF-1.7 andere Bestätigung") },
+    { tabelle: "delivery_notes", anlegen: lieferschein, spalte: "pdf", neu: Buffer.from("%PDF-1.7 anderer Lieferschein") },
     { tabelle: "sepa_transfers", anlegen: ueberweisung, spalte: "xml", neu: "<Document>andere IBAN</Document>" },
   ])("meldet $tabelle, Spalte $spalte, still geändert", async ({ tabelle, anlegen, spalte, neu }) => {
     const id = await anlegen();
@@ -208,6 +219,7 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
       new Set([
         "annual_submissions",
         "brm_requests",
+        "delivery_notes",
         "dunnings",
         "elster_messages",
         "kapest_submissions",

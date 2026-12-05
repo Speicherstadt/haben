@@ -1,9 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
-import { confirmationQuotePreview, createOrderConfirmation, listOrderConfirmations, orderConfirmationInputSchema } from "../modules/rechnungen/index.ts";
+import { notFound } from "@tanstack/react-router";
+import {
+  confirmationQuotePreview,
+  createOrderConfirmation,
+  getOrderConfirmation,
+  listDeliveryNotes,
+  listOrderConfirmations,
+  orderConfirmationInputSchema,
+} from "../modules/rechnungen/index.ts";
 import { listContactChoices, listTextBlocks, listUnits, loadCompany, standardTexte } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
+import { detailId } from "./schemas.ts";
 
 const PAGE_SIZE = 50;
 
@@ -34,4 +43,14 @@ export const finalizeOrderConfirmation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { confirmation } = await createOrderConfirmation(context.user.id, data.input, today(), { id: data.requestId, selection: data.selection });
     return { id: confirmation.id, number: confirmation.number };
+  });
+
+/** Eine Bestätigung mit ihren Lieferscheinen (#2479) */
+export const getOrderConfirmationDetail = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(detailId)
+  .handler(async ({ data }) => {
+    const confirmation = await getOrderConfirmation(data);
+    if (!confirmation) throw notFound();
+    return { confirmation, deliveryNotes: await listDeliveryNotes({ confirmationId: data }) };
   });

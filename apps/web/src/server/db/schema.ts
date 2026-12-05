@@ -25,7 +25,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-import type { Buyer, DeliveryAddress, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
+import type { Buyer, DeliveryAddress, DeliveryNoteDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
 import type { LetterheadDesign, OutgoingTaxDetails } from "@haben/core";
 import {
@@ -181,6 +181,8 @@ export const company = pgTable(
     /** Nummernformate mit Platzhaltern {JJJJ}, {JJ}, {MM}, {N…} (packages/core/src/number-format.ts) */
     invoiceNumberFormat: text("invoice_number_format").notNull().default("{JJJJ}-{NNN}"),
     quoteNumberFormat: text("quote_number_format").notNull().default("AN-{JJJJ}-{NNN}"),
+    /** Lieferscheine (#2479); der Zähler beginnt jedes Jahr neu, das Format braucht deshalb das Jahr */
+    deliveryNoteNumberFormat: text("delivery_note_number_format").notNull().default("LS-{JJJJ}-{NNN}"),
     /** Zähler je Kreis: false = beginnt jedes Jahr bei 1, true = läuft über den Jahreswechsel weiter (#328) */
     invoiceCounterRunning: boolean("invoice_counter_running").notNull().default(false),
     quoteCounterRunning: boolean("quote_counter_running").notNull().default(false),
@@ -2024,6 +2026,89 @@ export const orderConfirmations = pgTable(
     uniqueIndex("order_confirmations_external_ref").on(t.externalSource, t.externalId),
     check("order_confirmations_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     check("order_confirmations_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
+  ],
+);
+
+/** Menge einer Position der Auftragsbestätigung auf einem Lieferschein; `position` wie im gespeicherten Dokument der Bestätigung (#2479) */
+export interface DeliveryNoteLineRef {
+  position: number;
+  quantity: Millis;
+  /** Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern (#2433); fehlt = keiner */
+  detail?: string;
+}
+
+/**
+ * Inhalt des festgeschriebenen Lieferscheins wie gesetzt, ohne Briefpapier. `position` jeder Zeile ist die Position der
+ * Auftragsbestätigung; über (Bestätigung, Position) zählt die Lieferung.
+ */
+export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "lines"> & {
+  number: string;
+  /** addedDetail: angehängter Text (REST-API, #2433), steht auch schon in `detail` */
+  lines: (DeliveryNoteDocument["lines"][number] & { addedDetail?: string })[];
+};
+
+/**
+ * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
+ * Festschreiben entsteht unter derselben id die Zeile in `delivery_notes`, der Entwurf fällt weg.
+ */
+export const deliveryNoteDrafts = pgTable(
+  "delivery_note_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderConfirmationId: uuid("order_confirmation_id")
+      .notNull()
+      .references(() => orderConfirmations.id),
+    issueDate: date("issue_date", { mode: "string" }).notNull(),
+    deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
+    note: text("note").notNull().default(""),
+    lines: jsonb("lines").$type<DeliveryNoteLineRef[]>().notNull(),
+    /** Lieferanschrift dieses Lieferscheins (#2433), beim Anlegen die der Bestätigung; null = die des Kunden */
+    deliveryAddress: jsonb("delivery_address").$type<DeliveryAddress>(),
+    /** Vorgang im Quellsystem der REST-API (#2433), nur zusammen; geht beim Festschreiben an `delivery_notes` über */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+  ],
+);
+
+/**
+ * Festgeschriebene Lieferscheine (#2479), nur anhängbar wie `order_confirmations`: Nummer und PDF entstehen gemeinsam,
+ * der Inhalt steht in `document`. Als geliefert zählen nur diese Zeilen (#1572).
+ */
+export const deliveryNotes = pgTable(
+  "delivery_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: text("number").notNull().unique(),
+    numberYear: smallint("number_year").notNull(),
+    numberCounter: integer("number_counter").notNull(),
+    issueDate: date("issue_date", { mode: "string" }).notNull(),
+    contactId: uuid("contact_id").references(() => contacts.id),
+    orderConfirmationId: uuid("order_confirmation_id")
+      .notNull()
+      .references(() => orderConfirmations.id),
+    document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
+    pdf: bytea("pdf").notNull(),
+    /** Vorgang im Quellsystem der REST-API (#2433), vom Entwurf übernommen */
+    externalSource: text("external_source"),
+    externalId: text("external_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("delivery_notes_number_counter").on(t.numberYear, t.numberCounter),
+    uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
+    check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
+    index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
+    // Schnellsuche (#2479): Nummer und Kunde als Teilstring
+    index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
+    index("delivery_notes_customer_trgm_idx").using("gin", sql`haben_unaccent(${t.document} #>> '{buyer,name}') gin_trgm_ops`),
+    check("delivery_notes_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
   ],
 );
 

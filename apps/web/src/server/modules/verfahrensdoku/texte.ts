@@ -91,6 +91,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
         ? [
             nummernkreis("Rechnungsnummern", c.invoiceNumberFormat, c.invoiceCounterRunning, c.invoiceCounterPerCustomer),
             nummernkreis("Angebotsnummern", c.quoteNumberFormat, c.quoteCounterRunning, c.quoteCounterPerCustomer),
+            nummernkreis("Lieferscheinnummern", c.deliveryNoteNumberFormat, false, false),
             c.customerNumberFormat ? `Kundennummern: Format „${c.customerNumberFormat}“, fortlaufend ohne Jahr` : "Kundennummern: von Hand",
           ]
         : []),

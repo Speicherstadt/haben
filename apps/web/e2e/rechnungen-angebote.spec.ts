@@ -94,14 +94,12 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await go("/angebote");
   await expect(page.getByRole("link", { name: /AN-\d{4}-001/ })).toContainText("Angenommen");
 
-  // Zum angenommenen Angebot: Auftragsbestätigung und Lieferschein als PDF
+  // Zum angenommenen Angebot: Auftragsbestätigung als PDF; Lieferscheine entstehen an der festgeschriebenen Bestätigung (#2479)
   await page.getByRole("link", { name: /AN-\d{4}-001/ }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
-  for (const name of ["Auftragsbestätigung (PDF)", "Lieferschein (PDF)"]) {
-    const response = await page.request.get((await page.getByRole("link", { name }).getAttribute("href"))!);
-    expect(response.status()).toBe(200);
-    expect(response.headers()["content-type"]).toBe("application/pdf");
-  }
+  const response = await page.request.get((await page.getByRole("link", { name: "Auftragsbestätigung (PDF)" }).getAttribute("href"))!);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
 
   await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
   await expect(page.getByText(/^Aus Angebot AN-/)).toBeVisible();
@@ -113,9 +111,14 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   // Am Angebot stehen die festgeschriebenen Bestätigungen; eine weitere ist erlaubt (später Teilmengen), der Dialog warnt
   await page.goto(angebotUrl);
   await page.waitForLoadState("networkidle");
+  // Der Eintrag führt auf die Seite der Bestätigung (#2479), dort liegt das gespeicherte PDF
   const bestaetigungen = page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" });
-  const pdf = await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).getAttribute("href");
+  await bestaetigungen.getByRole("link", { name: /^Auftragsbestätigung AB-\d{4}-001$/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Auftragsbestätigung AB-\d{4}-001$/ })).toBeVisible();
+  const pdf = await page.getByRole("link", { name: "PDF herunterladen" }).getAttribute("href");
   expect((await page.request.get(pdf!)).headers()["content-type"]).toBe("application/pdf");
+  await page.goto(angebotUrl);
+  await page.waitForLoadState("networkidle");
   await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await expect(page.getByRole("dialog")).toContainText(
@@ -142,6 +145,77 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
     expect(response.ok()).toBe(true);
     expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
   }
+});
+
+test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermenge als Hinweis (#2479)", async () => {
+  // axe an Bestätigung, Entwurf und festgeschriebenem Lieferschein, am Desktop und am Handy
+  test.slow();
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-001$/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  const bestaetigung = new URL(page.url()).pathname;
+  const karte = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(karte).toContainText("Noch kein Lieferschein");
+  await karte.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
+  // Vorgeschlagen ist die ganze offene Menge
+  const menge = page.getByLabel("Diese Lieferung Position 1");
+  await expect(menge).toHaveValue("16");
+  // Die Mengentabelle bleibt in ihrer Karte, auch neben dem PDF am Desktop
+  const tabelle = (await page.getByRole("table", { name: "Mengen je Position" }).boundingBox())!;
+  const formular = (await page.getByRole("form", { name: "Lieferscheinentwurf" }).boundingBox())!;
+  expect(tabelle.x + tabelle.width).toBeLessThanOrEqual(formular.x + formular.width);
+  await menge.fill("10");
+  // Text je Position wie über die REST-API (#2433): erst auf Klick, mehrzeilig, die Zeilen bleiben nach dem Speichern
+  await page.getByRole("button", { name: "Zusatztext zu Position 1" }).click();
+  await page.getByLabel("Zusatztext zu Position 1 (optional)").fill("S/N 1001\nS/N 1002");
+  // Abweichende Lieferanschrift; neben dem PDF bricht sie nach der Breite des Formulars um, der Ort bleibt bedienbar
+  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Baustelle Nord");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Feldweg 1");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
+  expect((await entwurf.getByLabel("Ort", { exact: true }).boundingBox())!.width).toBeGreaterThan(120);
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(page.getByLabel("Zusatztext zu Position 1 (optional)")).toHaveValue("S/N 1001\nS/N 1002");
+  await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Kiel");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  // Die Rückfrage nennt die Mengen, die danach als geliefert zählen
+  await expect(page.getByRole("dialog")).toContainText("10\u00a0");
+  await bestaetigen(page, "Festschreiben");
+  const titel = page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-001$/ });
+  await expect(titel).toBeVisible({ timeout: 30_000 });
+  await expect(titel).toBeFocused();
+  const pdf = await page.request.get((await page.getByRole("link", { name: "PDF herunterladen" }).getAttribute("href"))!);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  const festgeschrieben = new URL(page.url()).pathname;
+
+  // Mit dem festgeschriebenen Lieferschein bleibt die Annahme des Angebots
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  await page.getByRole("link", { name: "Zum Angebot" }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("region", { name: "Lieferscheine" })).toContainText(/Lieferschein LS-\d{4}-001/);
+  const antwort = page.getByRole("region", { name: /Antwort des Kunden/ });
+  await expect(antwort).toContainText(/Bleibt angenommen: Lieferschein LS-\d{4}-001 ist festgeschrieben/);
+  await expect(antwort.getByRole("button", { name: "Antwort zurücknehmen" })).toHaveCount(0);
+
+  // Der nächste schlägt den Rest vor; mehr als offen ist ein Hinweis, keine Sperre
+  await gehe(page, bestaetigung);
+  await karte.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(menge).toHaveValue("6");
+  await menge.fill("7");
+  await expect(page.getByRole("status").filter({ hasText: "Mehr als offen" })).toContainText("offen sind 6 ");
+  await ohneAxeVerstoesse(page, [bestaetigung, festgeschrieben, new URL(page.url()).pathname]);
+  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(new RegExp(`${bestaetigung}$`));
+  await expect(karte.getByRole("link")).toHaveCount(1);
 });
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {

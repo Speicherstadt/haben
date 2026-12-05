@@ -268,6 +268,8 @@ describe("aktiverNavLink", () => {
 
   it("nimmt Unterseiten zum Link darüber und ohne passenden Link keinen", () => {
     expect(aktiverNavLink("/rechnungen/abc", NAV_GROUPS)).toBe("/rechnungen");
+    // Lieferscheine gehören zu ihrer Auftragsbestätigung (#2479)
+    expect(aktiverNavLink("/lieferscheine/abc", NAV_GROUPS)).toBe("/auftragsbestaetigungen");
     expect(aktiverNavLink("/einstellungen", NAV_GROUPS)).toBeNull();
   });
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildConfirmationPdf, buildDeliveryNotePdf, confirmationPdfData, deliveryNotePdfData, numberedConfirmationPdfData } from "./order.ts";
+import {
+  buildConfirmationPdf,
+  buildDeliveryNoteDraftPdf,
+  buildDeliveryNotePdf,
+  confirmationPdfData,
+  deliveryNotePdfData,
+  numberedConfirmationPdfData,
+} from "./order.ts";
 import { mixedRateLines, sampleDocument } from "./samples.ts";
 
 const sample = sampleDocument({ lines: mixedRateLines });
@@ -75,6 +82,33 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(data.lines[1]?.detail).toBeNull();
     expect(Buffer.from(buildDeliveryNotePdf(doc).subarray(0, 5)).toString()).toBe("%PDF-");
   });
+  // Lieferschein als eigener Beleg zur Auftragsbestätigung (#2479): eigene Nummer in Kerndaten und Titel, Bezug auf die Bestätigung
+  it("Lieferschein mit eigener Nummer zur Auftragsbestätigung und als Entwurf", () => {
+    const doc = {
+      number: "LS-2026-003",
+      reference: { kind: "auftragsbestaetigung" as const, number: "AB-2026-004", issueDate: "2026-09-20" },
+      deliveryDate: "2026-09-30",
+      date: "2026-10-02",
+      seller: sample.seller,
+      buyer: sample.buyer,
+      lines: sample.lines,
+    };
+    const data = deliveryNotePdfData(doc);
+    expect(data.docTitle).toBe("Lieferschein LS-2026-003");
+    expect(data.meta.slice(0, 2)).toEqual([
+      { label: "Lieferscheinnummer", value: "LS-2026-003" },
+      { label: "Datum", value: "02.10.2026" },
+    ]);
+    expect(data.meta).toContainEqual({ label: "Zu Auftragsbestätigung", value: "AB-2026-004 (20.09.2026)" });
+    const en = deliveryNotePdfData({ ...doc, language: "en" }).meta;
+    expect(en[0]).toEqual({ label: "Delivery note number", value: "LS-2026-003" });
+    expect(en).toContainEqual({ label: "Order confirmation", value: "AB-2026-004 (20 Sept 2026)" });
+    const { number: _number, ...draft } = doc;
+    const entwurf = buildDeliveryNoteDraftPdf(draft);
+    expect(entwurf.filename).toBe("Lieferschein-Entwurf-2026-10-02.pdf");
+    expect(Buffer.from(entwurf.pdf.subarray(0, 5)).toString()).toBe("%PDF-");
+  });
+
   // Lieferschein bei Leistung über mehrere Tage: Zeitraum statt nur das Ende als Lieferdatum (#1865)
   describe("Lieferschein: Leistungszeitraum (#1865)", () => {
     const doc = {

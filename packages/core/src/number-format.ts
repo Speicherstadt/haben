@@ -14,6 +14,8 @@
 
 export const DEFAULT_INVOICE_NUMBER_FORMAT = "{JJJJ}-{NNN}";
 export const DEFAULT_QUOTE_NUMBER_FORMAT = "AN-{JJJJ}-{NNN}";
+/** Lieferscheine (#2479): Zähler je Jahr, das Jahr gehört deshalb ins Format */
+export const DEFAULT_DELIVERY_NOTE_NUMBER_FORMAT = "LS-{JJJJ}-{NNN}";
 /** Vorschlag für Kundennummern; deren Zähler läuft durch, ohne Jahr */
 export const DEFAULT_CUSTOMER_NUMBER_FORMAT = "K-{NNNN}";
 

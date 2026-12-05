@@ -272,8 +272,26 @@ function buildTaxAndArchiveSections(remote: CommandPaletteResult): PaletteSectio
   return sections;
 }
 
+/** Festgeschriebene Lieferscheine (#2479), ohne Status: Es gibt sie nur festgeschrieben */
+function buildDeliveryNoteSection(remote: CommandPaletteResult): PaletteSection[] {
+  if (remote.deliveryNotes.hits.length === 0) return [];
+  const items = remote.deliveryNotes.hits.map(
+    (n): PaletteItem => ({
+      id: `delivery-note-${n.id}`,
+      kind: "link",
+      title: `Lieferschein ${n.number}`,
+      meta: [n.customer, formatDate(n.issueDate), `zu ${n.confirmationNumber}`].join(" · "),
+      icon: "order-confirmation",
+      to: "/lieferscheine/$id",
+      params: { id: n.id },
+    }),
+  );
+  return [{ id: "lieferscheine", label: "Lieferscheine", items }];
+}
+
 export function buildStufe2Sections(remote: CommandPaletteResult, inhaber: boolean): PaletteSection[] {
   return [
+    ...(inhaber ? buildDeliveryNoteSection(remote) : []),
     ...buildBankAndLedgerSections(remote, inhaber),
     ...(inhaber ? buildRecurringAndCatalogSections(remote) : []),
     ...(inhaber ? buildAssetsAndCashSections(remote) : []),

@@ -571,15 +571,32 @@ async function lockQuote(tx: Tx, id: string): Promise<Quote> {
   return quote;
 }
 
+/** Nummer eines festgeschriebenen Lieferscheins zu einer Auftragsbestätigung des Angebots (#2479), sonst null */
+async function deliveredNote(tx: Tx, quoteId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ number: schema.deliveryNotes.number })
+    .from(schema.deliveryNotes)
+    .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, schema.deliveryNotes.orderConfirmationId))
+    .where(eq(schema.orderConfirmations.quoteId, quoteId))
+    .orderBy(asc(schema.deliveryNotes.createdAt))
+    .limit(1);
+  return row?.number ?? null;
+}
+
 /**
  * Antwort des Kunden festhalten oder zurücknehmen; nicht mehr, sobald eine Rechnung daraus entstanden ist. Mit der Annahme
- * die Auswahl optionaler und alternativer Positionen (`choices`, Positionsnummern), ohne Annahme fällt sie weg.
+ * die Auswahl optionaler und alternativer Positionen (`choices`, Positionsnummern), ohne Annahme fällt sie weg. Ist zum
+ * Auftrag schon ein Lieferschein festgeschrieben, bleibt „angenommen“ (#2479).
  */
 export async function setQuoteDecision(actor: string, id: string, decision: "angenommen" | "abgelehnt" | null, choices: number[] | null = null): Promise<void> {
   await withActor(actor, async (tx) => {
     const quote = await lockQuote(tx, id);
     const problem = quoteDecisionProblem(quote);
     if (problem) throw new QuoteError(problem);
+    if (quote.decision === "angenommen" && decision !== "angenommen") {
+      const note = await deliveredNote(tx, id);
+      if (note) throw new QuoteError(`Zum Auftrag ist Lieferschein ${note} festgeschrieben; die Antwort „angenommen“ bleibt deshalb.`);
+    }
     await tx
       .update(schema.quotes)
       .set({ decision, decidedAt: decision ? new Date() : null, updatedAt: new Date() })

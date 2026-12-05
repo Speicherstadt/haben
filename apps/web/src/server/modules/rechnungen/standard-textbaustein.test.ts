@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -204,7 +205,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     await baustein("fuss", "Ware vollständig erhalten:", "lieferschein");
     const eigene = pdfText((await docs.confirmationPdf(mitText.id)).pdf);
     const standard = pdfText((await docs.confirmationPdf(ohneText.id)).pdf);
-    const lieferschein = pdfText((await docs.deliveryNotePdf("angebot", mitText.id)).pdf);
+    const lieferschein = pdfText((await lieferscheinZumAngebot(mitText.id)).pdf);
     if (eigene === null || standard === null || lieferschein === null) return; // ohne pdftotext nur die Erzeugung geprüft
     // Entscheidung des Maintainers in #1576: Der eigene Text des Angebots geht vor
     expect(eigene).toContain("Einleitung des Angebots");

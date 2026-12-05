@@ -255,7 +255,7 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     [".kz-row input", "border", "--control-border"],
     [".zeilen-feld", "border", "--control-border"],
     [".line-row input, .line-row select", "border", "--control-border"],
-    [".line-row .line-detail", "border", "--control-border"],
+    [".line-row .line-detail, .delivery-lines .line-detail", "border", "--control-border"],
     [".chip", "border", "--control-border"],
     [".search-box", "border", "--control-border"],
     [".nav-theme-button", "border", "--nav-control-border"],

@@ -38,6 +38,7 @@ export { eingebauteLayoutDateien, eingebautesLayoutAlsDatei, startvorlage, vorla
 export { buildQuoteDraftPdf, buildQuotePdf, quotePdfData, type QuoteDocument, type QuoteDocumentLine } from "./quote.ts";
 export {
   buildConfirmationPdf,
+  buildDeliveryNoteDraftPdf,
   buildDeliveryNotePdf,
   buildNumberedConfirmationPdf,
   confirmationPdfData,
