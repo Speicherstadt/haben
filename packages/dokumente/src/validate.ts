@@ -57,5 +57,21 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
     }),
   );
 
+  problems.push(...supportingDocumentIssues(doc));
+
+  return problems;
+}
+
+/** Rechnungsbegründende Unterlagen (BG-24): Kennung (BR-52), eindeutiger Dateiname (XRechnung BR-DE-22), nicht leer */
+function supportingDocumentIssues(doc: InvoiceDocument): string[] {
+  const problems: string[] = [];
+  const filenames = new Set<string>();
+  for (const unterlage of doc.supportingDocuments ?? []) {
+    if (blank(unterlage.id)) problems.push("Kennung einer rechnungsbegründenden Unterlage fehlt (BR-52)");
+    if (blank(unterlage.filename)) problems.push("Dateiname einer rechnungsbegründenden Unterlage fehlt");
+    else if (filenames.has(unterlage.filename)) problems.push(`Dateiname „${unterlage.filename}“ steht zweimal in der E-Rechnung (BR-DE-22)`);
+    filenames.add(unterlage.filename);
+    if (unterlage.content.byteLength === 0) problems.push(`Unterlage „${unterlage.filename}“ ist leer`);
+  }
   return problems;
 }

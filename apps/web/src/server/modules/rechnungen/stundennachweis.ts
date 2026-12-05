@@ -8,8 +8,8 @@ import { attachStoredToInvoice, listInvoiceAttachments, storeAttachmentFile } fr
 /*
  * Stundennachweis als Anhang (#417, Teil 3): Eine Rechnung mit Leistungseinträgen (aus „Abrechnen“) bekommt beim
  * Festschreiben das PDF der abrechenbaren Einträge als Anhang (invoice_attachments). Damit ist er mit der Rechnung
- * gesperrt und im Jahresarchiv; ob er mitgeht, wählt man beim Versand wie bei jedem Anhang. Die E-Rechnung bleibt, wie
- * sie ist; Anhänge als rechnungsbegründende Unterlagen (BG-24) entscheidet #1279 für alle gemeinsam. Einen Schalter am
+ * gesperrt und im Jahresarchiv; ob er mitgeht, wählt man beim Versand wie bei jedem Anhang. Mit „Anhänge in die
+ * E-Rechnung“ steht er mit den übrigen Anhängen auch im XML (BG-24, e-rechnung-unterlagen.ts, #1279). Einen Schalter am
  * Kontakt gibt es nicht (Tristan in #417, 16.11.2026). Die Einträge liest das Modul selbst wie leistungen-kunde.ts, um
  * die Modulgrenze zu leistungen nicht umzukehren.
  */

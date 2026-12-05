@@ -236,6 +236,23 @@ export interface InvoiceDocument extends Letterhead {
   directDebit?: DirectDebit;
   /** Bereits vereinnahmte Zahlung, wie sie auf der Rechnung ausgewiesen wird. */
   paidPayment?: { paidVia: string; paidOn: string };
+  /**
+   * Rechnungsbegründende Unterlagen (BG-24), im XML eingebettet (#1279): die Anhänge der Rechnung samt Stundennachweis,
+   * wenn „Anhänge in die E-Rechnung“ an ist; fehlt oder leer = keine, das XML bleibt dann wie ohne. Nur für das XML.
+   */
+  supportingDocuments?: SupportingDocument[];
+}
+
+/** Rechnungsbegründende Unterlage (BG-24) mit eingebetteter Datei; Haben nimmt als Anhang nur PDF an */
+export interface SupportingDocument {
+  /** Kennung der Unterlage (BT-122), Pflicht nach BR-52 */
+  id: string;
+  /** Beschreibung (BT-123); fehlt = keine */
+  description?: string;
+  /** Dateiname (Attribut von BT-125), in der Rechnung eindeutig (XRechnung BR-DE-22) */
+  filename: string;
+  mimeCode: "application/pdf";
+  content: Uint8Array;
 }
 
 /** Angaben zum Einzug: im PDF die Vorabankündigung, im XML Zahlungsart 59 mit BT-89, BT-90 und BT-91 */

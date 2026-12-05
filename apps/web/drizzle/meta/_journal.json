@@ -2969,6 +2969,13 @@
       "when": 1796454522845,
       "tag": "0423_bank_sachkonto_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 424,
+      "version": "7",
+      "when": 1796493228240,
+      "tag": "0424_anhaenge_e_rechnung",
+      "breakpoints": true
     }
   ]
 }

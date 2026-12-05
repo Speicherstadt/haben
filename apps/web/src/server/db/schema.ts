@@ -1634,6 +1634,11 @@ export const invoices = pgTable(
     /** Positionen gegliedert nummeriert (#2259): 1, 2.1, 2.2 ab Überschriften; aus = durchgehend 1, 2, 3 */
     groupedNumbering: boolean("grouped_numbering").notNull().default(false),
     /**
+     * Anhänge in die E-Rechnung (#1279): Beim Festschreiben kommen die Anhänge samt Stundennachweis als rechnungsbegründende
+     * Unterlagen (BG-24) ins XML. Aus = das XML wie ohne Anhänge; ältere Rechnungen bleiben aus.
+     */
+    attachmentsInEInvoice: boolean("attachments_in_einvoice").notNull().default(false),
+    /**
      * Referenzen nach EN 16931 (#389), leer = keine: Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und
      * Lieferschein (BT-16). Im XML an ihrem eigenen Feld, im PDF im Kopfblock.
      */

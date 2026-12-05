@@ -31,8 +31,25 @@ const bauBuyer = { ...sampleBuyer, name: "Beispielbau GmbH", ustId: "DE123456788
 const cO = { ...sampleSeller, adresszusatz: "c/o Musterbüro#12" };
 const orderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", despatchAdvice: "LS-0815" };
 
+/** Kleinstes PDF als Inhalt einer rechnungsbegründenden Unterlage; geprüft wird im XML nur die Einbettung */
+const UNTERLAGE_PDF = new TextEncoder().encode("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
+
+/** Zwei Anhänge als rechnungsbegründende Unterlagen (BG-24, #1279): Stundennachweis und ein Anhang von Hand */
+const unterlagen: InvoiceDocument["supportingDocuments"] = [
+  { id: "Anlage 1", description: "Stundennachweis", filename: "Stundennachweis 2026-034.pdf", mimeCode: "application/pdf", content: UNTERLAGE_PDF },
+  { id: "Anlage 2", description: "Abnahmeprotokoll", filename: "Abnahmeprotokoll.pdf", mimeCode: "application/pdf", content: UNTERLAGE_PDF },
+];
+
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
+  // Anhänge in der E-Rechnung (#1279): angenommen; ab zwei Unterlagen bei ZUGFeRD mit den Warnungen CII-SR-475/476,
+  // bei XRechnung CII nur als Information (CEN-Regel 1.3.16 zählt über alle Unterlagen, eInvoicing-EN16931#508)
+  ...Object.fromEntries(
+    (["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const).map((format) => [
+      `unterlagen-${format}`,
+      { ...sampleDocument({ format }), supportingDocuments: unterlagen },
+    ]),
+  ),
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
   "rechnung-19-xr-cii": sampleDocument({ format: "xrechnung-cii" }),
   "rechnung-19-xr-ubl": sampleDocument({ format: "xrechnung-ubl" }),
