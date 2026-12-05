@@ -243,12 +243,13 @@ export function manualPostingFindings(
   const accounts = new Set(lines.map((l) => l.account));
   if (lines.length >= 2 && accounts.size === 1) findings.push({ text: "Soll und Haben auf demselben Konto ändern nichts", folge: true });
   if (
-    rechtsform === "einzelunternehmen" &&
+    // Einzelunternehmen und GbR (#639) ermitteln den Gewinn mit EÜR
+    !isKapitalgesellschaft(rechtsform) &&
     kind === "umbuchung" &&
     lines.some(({ account }) => istBankSachkonto(kontenrahmen, account) || /^900\d$/.test(account))
   ) {
     findings.push({
-      text: "Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung. Die EÜR erfasst Betriebseinnahmen und Betriebsausgaben. Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter Bank",
+      text: "Mit EÜR braucht der Bank-Anfangsbestand keine Buchung. Die EÜR erfasst Betriebseinnahmen und Betriebsausgaben. Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter Bank",
     });
   }
   return findings;

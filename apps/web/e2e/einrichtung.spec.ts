@@ -81,10 +81,10 @@ test("Ersteinrichtung fragt Rechtsform und Bereiche, „weiß ich nicht“ erinn
   await antworten(frage("Wie oft gibst du die Voranmeldung ab?"), "Vierteljährlich");
   await antworten(frage("Arbeitest du mit einer Steuerberatung?"), "Ja");
   await page.getByLabel("Kontenrahmen der Steuerberatung").selectOption("SKR04");
-  // Neu oder Umzug steht am Ende von „Dein Unternehmen“; der Hinweis zum Kontostand gilt im Einzelunternehmen
+  // Neu oder Umzug steht am Ende von „Dein Unternehmen“; der Hinweis zum Kontostand gilt mit EÜR
   await antworten(frage(/neu an/), /wechsle/);
   await expect(page.getByRole("link", { name: /Archiv unter „Umzug“/ })).toBeVisible();
-  await expect(page.getByText(/Einen Kontostand zum Start buchst du im Einzelunternehmen nicht/)).toBeVisible();
+  await expect(page.getByText(/Einen Kontostand zum Start buchst du mit EÜR nicht/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Start in Haben" })).toHaveCount(0);
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("Schritt 2 von 2")).toBeVisible();

@@ -634,7 +634,8 @@ export const MCP_TOOLS: McpTool[] = [
       const issues = (list: { tone: string; text: string; link?: string; zeitraum?: string }[]) =>
         list.map((i) => ({ art: i.tone, hinweis: i.text, ...(i.link ? { link: link(i.zeitraum ? `/umsatzsteuer/${i.zeitraum}` : i.link) } : {}) }));
       const sent = (s: { createdAt: Date } | null) => (s ? { gesendetAm: s.createdAt } : null);
-      const p = overview.est.prognose;
+      const { est } = overview;
+      const p = est?.prognose;
       return {
         jahr: year,
         versteuerung: overview.versteuerung,
@@ -652,23 +653,26 @@ export const MCP_TOOLS: McpTool[] = [
           hinweise: issues(overview.euer.issues),
           gesendet: sent(overview.euer.sent),
         },
-        einkommensteuer: {
-          gewinn: euro(overview.est.gewinn),
-          zusammenveranlagung: overview.est.zusammen,
-          anlagen: overview.est.anlagen,
-          prognose: {
-            zuVersteuerndesEinkommen: euro(p.zvE),
-            einkommensteuer: euro(p.einkommensteuer),
-            soli: euro(p.soli),
-            kirchensteuer: euro(p.kirchensteuer),
-            gesamt: euro(p.gesamt),
-            angerechneterSteuerabzug: euro(p.steuerabzug),
-            verbleibend: euro(p.verbleibend),
-            vorauszahlungJeQuartal: euro(p.jeQuartal),
-          },
-          hinweise: issues(overview.est.issues),
-          gesendet: sent(overview.est.sent),
-        },
+        einkommensteuer:
+          est && p
+            ? {
+                gewinn: euro(est.gewinn),
+                zusammenveranlagung: est.zusammen,
+                anlagen: est.anlagen,
+                prognose: {
+                  zuVersteuerndesEinkommen: euro(p.zvE),
+                  einkommensteuer: euro(p.einkommensteuer),
+                  soli: euro(p.soli),
+                  kirchensteuer: euro(p.kirchensteuer),
+                  gesamt: euro(p.gesamt),
+                  angerechneterSteuerabzug: euro(p.steuerabzug),
+                  verbleibend: euro(p.verbleibend),
+                  vorauszahlungJeQuartal: euro(p.jeQuartal),
+                },
+                hinweise: issues(est.issues),
+                gesendet: sent(est.sent),
+              }
+            : null,
         link: link(`/jahreserklaerung/${year}`),
       };
     },
@@ -685,7 +689,8 @@ export const MCP_TOOLS: McpTool[] = [
     input: { jahr: yearSchema.optional() },
     run: async ({ jahr }, { today }) => {
       const year = jahr ?? Number(today.slice(0, 4)) - 1;
-      const belege = (await listVastBelege(year)).filter((b) => !b.belegart.startsWith("VaSt_Pers"));
+      const { rechtsform } = await loadCompany();
+      const belege = rechtsform === "gbr" ? [] : (await listVastBelege(year)).filter((b) => !b.belegart.startsWith("VaSt_Pers"));
       return {
         jahr: year,
         belege: belege.map((b) => ({

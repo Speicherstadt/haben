@@ -17,7 +17,7 @@ Haben rechnet Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und Einkommenste
 | [KI-Assistent](#ki-assistent) | ✓ | ohne Ausfüllliste | ohne Ausfüllliste | ohne Ausfüllliste | Haben-MCP, ein Assistent, der deinen Browser steuert |
 | [Von Hand](#von-hand) | ✓ | ✓ | ✓ | ✓ | nichts weiter |
 
-Diese Seite behandelt die vier Formulare der Tabelle. Weitere Verfahren sendet Haben ebenfalls über ERiC; Einzelheiten stehen jeweils dort:
+Die [Anlage EÜR einer GbR](jahreserklaerung.md#feststellung-für-die-gbr) füllst du in Mein ELSTER von Hand aus. Für weitere Verfahren mit ERiC stehen die Einzelheiten in diesen Abschnitten:
 
 - [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) und [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung)
 - [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) und [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung)

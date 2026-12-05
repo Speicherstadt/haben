@@ -469,7 +469,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen** („Bankumsa
 
 | Auswahl | Gegenkonto SKR03 | Gegenkonto SKR04 |
 | --- | --- | --- |
-| Privat (Entnahme oder Einlage) | Ausgang: 1800 Privatentnahmen, Eingang: 1890 Privateinlagen | Ausgang: 2100, Eingang: 2180 |
+| Privat (Entnahme oder Einlage), bei einer GbR mit Gesellschafterauswahl | Ausgang: 1800 Privatentnahmen, Eingang: 1890 Privateinlagen | Ausgang: 2100, Eingang: 2180 |
 | Spende (privat, Sonderausgabe), nur im Einzelunternehmen | 1840 Zuwendungen, Spenden | 2250 Zuwendungen, Spenden |
 | Gesellschafter (Verrechnungskonto), statt Privat in GmbH und UG | beide Richtungen: 0730 Verbindlichkeiten gegenüber Gesellschaftern | beide Richtungen: 3510 |
 | Geldtransit (eigenes Konto) | 1360 | 1460 |
@@ -482,7 +482,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen** („Bankumsa
 | Zinserträge (Guthabenzinsen auf ein betriebliches Konto) | 2650 Sonstige Zinsen und ähnliche Erträge | 7100 |
 | Steuerzahlung oder Erstattung (Finanzamt, Gemeinde), siehe [Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen) | je nach Steuerart und Teil | je nach Steuerart und Teil |
 | Einnahme oder Ausgabe (Kategorie, Steuersatz), siehe [Auf eine Kategorie buchen](#auf-eine-kategorie-buchen) | Konto der Kategorie oder das [eigene Aufwandskonto](buchhaltung.md#eigene-konten) | ebenso |
-| Aufladung Guthaben (nur Einzelunternehmen), siehe [Aufladung eines Guthabens](#aufladung-eines-guthabens) | Konto der Kategorie | Konto der Kategorie |
+| Aufladung Guthaben (nicht in GmbH und UG), siehe [Aufladung eines Guthabens](#aufladung-eines-guthabens) | Konto der Kategorie | Konto der Kategorie |
 | Darlehen: Auszahlung, Tilgung, Zinsen oder Gebühren, siehe [Darlehen](bank-steuern-darlehen.md#darlehen) | je nach Darlehen und Teil | je nach Darlehen und Teil |
 | Kapitalertragsteuer an das Finanzamt (Ausschüttung), nur GmbH und UG | 1746 Verbindlichkeiten aus Einbehaltungen | 3760 |
 | Lohn/Gehalt an Mitarbeiter | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 |
@@ -551,7 +551,7 @@ Kategorie, Steuersatz und ein gewähltes eigenes Aufwandskonto stehen an der Zuo
 
 **Mahngebühren und Verzugszinsen an Lieferanten:** Hat ein Lieferant dir eine Mahngebühr oder Verzugszinsen berechnet und du zahlst sie zusammen mit der Rechnung, ist die Abbuchung höher als der Beleg (92,90 € Rechnung und 3,00 € Mahngebühr: 95,90 €). Teile den Umsatz mit **Aufteilen** auf: 92,90 € auf den Beleg, 3,00 € als „Mahngebühren an Lieferanten (gezahlt)“, gegebenenfalls dazu Verzugszinsen als eigenen Teil. Beides ist Aufwand ohne Vorsteuer, weil kein Entgelt für eine Leistung. Die Gebühren stehen in der EÜR als sonstiger Aufwand, die Zinsen als übrige Schuldzinsen (§ 4 Abs. 4a EStG). Eine Erstattung des Lieferanten (Eingang) mindert den Aufwand. Das ist nicht „Mahngebühren und Verzugszinsen (vom Kunden)“: Das sind Einnahmen aus deinen eigenen [Mahnungen](rechnungen-zahlung.md#mahnwesen).
 
-**Zinserträge** sind Zinsen auf das Guthaben eines betrieblichen Kontos, ohne Umsatzsteuer (§ 4 Nr. 8 Buchst. a UStG); zur Zuordnung in der EÜR siehe [Bruttomethode](auswertungen.md#bruttomethode). Hat die Bank Kapitalertragsteuer und Solidaritätszuschlag einbehalten, teilst du die Gutschrift mit **Aufteilen** auf: den Bruttozins als Zinserträge (positiv) und die einbehaltenen Steuern als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) mit der Steuerart „Kapitalertragsteuer (von der Bank einbehalten)“ bzw. „Solidaritätszuschlag zur Kapitalertragsteuer“ (negativ). Beispiel: 100,00 € Zinsen, 25,00 € Kapitalertragsteuer und 1,37 € Soli, gutgeschrieben 73,63 €:
+**Zinserträge** sind Zinsen auf das Guthaben eines betrieblichen Kontos, ohne Umsatzsteuer (§ 4 Nr. 8 Buchst. a UStG); zur Zuordnung in der EÜR siehe [Bruttomethode](auswertungen.md#bruttomethode). Hat die Bank Kapitalertragsteuer und Solidaritätszuschlag einbehalten, teilst du die Gutschrift mit **Aufteilen** auf: den Bruttozins als Zinserträge (positiv) und die einbehaltenen Steuern als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) mit der Steuerart „Kapitalertragsteuer (von der Bank einbehalten)“ bzw. „Solidaritätszuschlag zur Kapitalertragsteuer“ (negativ); in der GbR geht das noch nicht ([Feststellung](jahreserklaerung.md#feststellung-für-die-gbr)). Beispiel: 100,00 € Zinsen, 25,00 € Kapitalertragsteuer und 1,37 € Soli, gutgeschrieben 73,63 €:
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |

@@ -70,7 +70,7 @@ Nach fünf falschen Codes musst du die Anmeldung neu beginnen. Zehn falsche Code
 
 Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
 
-- **Dein Unternehmen:** freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GmbH oder UG; Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung und ob du die Voranmeldung monatlich oder vierteljährlich abgibst; nur steuerfreie Umsätze ohne Vorsteuerabzug; mit Steuerberatung deren Kontenrahmen. Am Ende steht, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug im Archiv. Haben speichert diese Antwort nicht.
+- **Dein Unternehmen:** freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GbR mit EÜR, GmbH oder UG; Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung und ob du die Voranmeldung monatlich oder vierteljährlich abgibst; nur steuerfreie Umsätze ohne Vorsteuerabzug; mit Steuerberatung deren Kontenrahmen. Am Ende steht, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug im Archiv. Haben speichert diese Antwort nicht.
 - **Bereiche:** ob du deine Rechnungen mit Haben schreibst und mahnst, Artikel, Zeiteinträge und Textbausteine nutzt, Angebote schreibst, Angestellte hast, Bargeld einnimmst, per Lastschrift einziehst und Anlagen oder Darlehen hast.
 
 Die Fragen zu Unternehmen und Bereichen haben „Weiß ich nicht“, die Frage nach dem Umzug „Später entscheiden“; „Später“ überspringt alles; dann erinnert die Übersicht daran, bis du die Fragen beantwortest oder die Firmendaten speicherst. Die Antworten schreiben die vorhandenen Angaben der [Firmendaten](#firmendaten) und den [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum) ab Januar des laufenden Jahres, mit denselben [Sperren](#wann-sich-die-einstellungen-ändern-lassen) wie dort. „Weiß ich nicht“ lässt die bisherige Angabe stehen, beim ersten Mal die Vorgabe (Einzelunternehmen, kein Kleinunternehmer). Bleiben Rechtsform oder Kleinunternehmer so offen, erinnert die Übersicht daran, bis du sie in den Fragen beantwortest oder die Firmendaten speicherst.
@@ -128,7 +128,7 @@ Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zw
 
 Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, zeigt das Formular oben „Für ELSTER fehlt noch: …“.
 
-Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift: **[Abweichende Postanschrift](#abweichende-postanschrift)** („c/o Musterbüro GmbH · Hafenweg 3 · 20457 Hamburg“), **Handelsregister und Geschäftsführung** (nur GmbH und UG, „HRB 12345 HB“), **Privatanteile** (nur Einzelunternehmen, „Telefon 20 % · Internet 50 %“) und **Mahnwesen** („Basiszinssatz 2,27 % · Gebühren 0 / 5,00 / 10,00 €“). Die Felder gehen auch zugeklappt mit, wenn du speicherst. Ein Fehler in einem Feld darin und ein Link aus dem [Mahnwesen](rechnungen-zahlung.md#mahnwesen), der Hinterlegung oder dem Hinweis auf fehlende Pflichtangaben für Geschäftsbriefe im Rechnungseditor klappen den Abschnitt auf; fehlen einer GmbH oder UG Pflichtangaben, steht das Handelsregister offen.
+Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift: **[Abweichende Postanschrift](#abweichende-postanschrift)** („c/o Musterbüro GmbH · Hafenweg 3 · 20457 Hamburg“), **Handelsregister und Geschäftsführung** (nur GmbH und UG, „HRB 12345 HB“), **Privatanteile** (Einzelunternehmen und GbR, „Telefon 20 % · Internet 50 %“) und **Mahnwesen** („Basiszinssatz 2,27 % · Gebühren 0 / 5,00 / 10,00 €“). Die Felder gehen auch zugeklappt mit, wenn du speicherst. Ein Fehler in einem Feld darin und ein Link aus dem [Mahnwesen](rechnungen-zahlung.md#mahnwesen), der Hinterlegung oder dem Hinweis auf fehlende Pflichtangaben für Geschäftsbriefe im Rechnungseditor klappen den Abschnitt auf; fehlen einer GmbH oder UG Pflichtangaben, steht das Handelsregister offen.
 
 | Feld | Wofür |
 | --- | --- |
@@ -145,8 +145,8 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift: **[Abweichend
 | Bank, IBAN, BIC | Zahlungsangaben auf der Rechnung. Die IBAN ist Pflicht zum Festschreiben; Eingabe ohne Leerzeichen, Haben entfernt sie aber auch selbst. Weitere Konten für einzelne Rechnungen oder Kunden: [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto) |
 | Kontoinhaber | Nur nötig, wenn das Konto nicht auf den Firmennamen läuft. Steht im GiroCode, in der Fußzeile und in der E-Rechnung (BT-85); leer = Firmenname. Höchstens 70 Zeichen, siehe [GiroCode](rechnungen-zahlung.md#girocode) |
 | Gläubiger-ID | Nur für [SEPA-Lastschriften](kontakte.md#sepa-lastschriftmandate) nötig. Die Bundesbank vergibt sie auf Antrag; 18 Stellen wie `DE98ZZZ09999999999`. Haben prüft die Prüfziffer nach EPC262-08 und speichert sie ohne Leerzeichen |
-| Rechtsform | Einzelunternehmen, GmbH oder UG (haftungsbeschränkt), siehe [unten](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
-| Einkunftsart | Nur im Einzelunternehmen: selbständige Arbeit oder Gewerbebetrieb, für die Anlage EÜR, siehe [Jahreserklärungen](jahreserklaerung.md) |
+| Rechtsform | Einzelunternehmen, GbR (mit EÜR), GmbH oder UG (haftungsbeschränkt), siehe [unten](#rechtsform-einzelunternehmen-gmbh-oder-ug) |
+| Einkunftsart | Im Einzelunternehmen und in der GbR: selbständige Arbeit oder Gewerbebetrieb, für die Anlage EÜR, siehe [Jahreserklärungen](jahreserklaerung.md) |
 | Sitz, Registergericht, Registernummer | Nur GmbH und UG, Abschnitt **Handelsregister und Geschäftsführung**: wie im Registerauszug, etwa „Amtsgericht Bremen“ und „HRB 12345 HB“. Sie gehören in den Jahresabschluss (§ 264 Abs. 1a HGB), stehen auf der [Bilanz zur Hinterlegung](gmbh-abschluss.md#hinterlegung-beim-unternehmensregister-gmbh-und-ug) und auf jedem Geschäftsbrief (siehe [Pflichtangaben einer GmbH oder UG](rechnungen.md#pflichtangaben-einer-gmbh-oder-ug)). Sitz laut Gesellschaftsvertrag; leer = Ort der Anschrift |
 | Geschäftsführer | Nur GmbH und UG: alle Geschäftsführer, einer je Zeile, mit Familiennamen und mindestens einem ausgeschriebenen Vornamen, etwa „Erika Mustermann“ (§ 35a Abs. 1 GmbHG). Stehen im Fuß von Rechnung, Angebot, Mahnung und Lieferschein und unter E-Mails an Kunden |
 | Vorsitz des Aufsichtsrats | Nur, wenn die Gesellschaft einen Aufsichtsrat mit Vorsitz gebildet hat; sonst leer lassen |
@@ -195,29 +195,36 @@ Das Zeichen gilt für alle Zugänge der Instanz, auch für die [Steuerberatung](
 
 Unter **Einstellungen › Persönliche Angaben** stehen die Angaben zu dir als Person, die ELSTER für manche Vorgänge braucht: Anrede, steuerliche Identifikationsnummer (Steuer-ID), Vor- und Nachname, Geburtsdatum, Religion und ausgeübter Beruf. Bei der Zusammenveranlagung kommen das Heiratsdatum und dieselben Angaben zum Ehegatten dazu.
 
-Gebraucht werden sie für [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern) und die Einkommensteuererklärung. Bei GmbH und UG fehlen Veranlagung und Ehegatte; die Angaben zur Person braucht ELSTER dort für Nachrichten, Postfach und Bankverbindung. Haben prüft die Prüfziffer der Steuer-ID. Die Religion bestimmt, ob Kirchensteuer anfällt; Haben nutzt die Religionsschlüssel von ELSTER. Im Einzelunternehmen erscheint darunter, sobald die Angaben stehen, das Kästchen „Keine Einkommensteuer-Vorauszahlungen festgesetzt“: Wer keine zahlt, schaltet damit die Quartalshinweise im [Fristenkalender](fristen.md) ab; unter Finanzamt › [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) steht dann ein Hinweis. Änderungen landen wie die Firmendaten im Audit-Log.
+Gebraucht werden sie für [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern) und die Einkommensteuererklärung. Bei GbR, GmbH und UG fehlen Veranlagung und Ehegatte; die Angaben zur Person (bei der GbR einer Ansprechperson) braucht ELSTER dort für Nachrichten, Postfach und Bankverbindung. Haben prüft die Prüfziffer der Steuer-ID. Die Religion bestimmt, ob Kirchensteuer anfällt; Haben nutzt die Religionsschlüssel von ELSTER. Im Einzelunternehmen erscheint darunter, sobald die Angaben stehen, das Kästchen „Keine Einkommensteuer-Vorauszahlungen festgesetzt“: Wer keine zahlt, schaltet damit die Quartalshinweise im [Fristenkalender](fristen.md) ab; unter Finanzamt › [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) steht dann ein Hinweis. Änderungen landen wie die Firmendaten im Audit-Log.
 
-## Rechtsform: Einzelunternehmen, GmbH oder UG
+<a id="rechtsform-einzelunternehmen-gmbh-oder-ug"></a>
+
+## Rechtsform: Einzelunternehmen, GbR, GmbH oder UG
 
 Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wird und welche Erklärungen Haben anbietet.
 
-| | Einzelunternehmen | GmbH, UG (haftungsbeschränkt) |
-| --- | --- | --- |
-| Geld vom und an den Inhaber | Privateinlage und Privatentnahme | Gesellschafter-Verrechnungskonto: SKR03 0730, SKR04 3510 „Verbindlichkeiten gegenüber Gesellschaftern“, für beide Richtungen |
-| Beleg aus eigenem Geld bezahlt | „Privat bezahlt (Privateinlage)“ | „Vom Gesellschafter ausgelegt (Verrechnungskonto)“ |
-| Bank ohne Rechnung oder Beleg | „Privat (Entnahme oder Einlage)“ | „Gesellschafter (Verrechnungskonto)“ |
-| Kasse | „Einlage“ und „Entnahme“ | „Vom Gesellschafter“ und „An den Gesellschafter“ |
-| Privatanteile, Kfz-Privatnutzung, [Pauschalen](pauschalen.md) | ja | nein |
-| Anlage EÜR, Einkommensteuer, [Belege von ELSTER](jahreserklaerung.md#belege-von-elster), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen) | ja | nein |
-| [Gesellschafter-Geschäftsführer](lohn.md#was-haben-abrechnet) im Lohn | nein | ja |
-| Voranmeldung, Umsatzsteuererklärung, DATEV-Export | ja | ja |
-| [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja |
-| [Saldenvortrag, Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) | nein, jedes Jahr beginnt bei null | ja |
-| [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug): Bilanz und GuV (Entwurf), Jahr abschließen | nein | ja |
-| [Körperschaft- und Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | ja |
-| [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | ja |
-| [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) an das Finanzamt | nein | ja |
-| [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | ja |
+| | Einzelunternehmen | GbR (mit EÜR) | GmbH, UG (haftungsbeschränkt) |
+| --- | --- | --- | --- |
+| Geld vom und an den Inhaber | Privateinlage und Privatentnahme | Privateinlage und Privatentnahme mit dem Gesellschafter | Gesellschafter-Verrechnungskonto: SKR03 0730, SKR04 3510 „Verbindlichkeiten gegenüber Gesellschaftern“, für beide Richtungen |
+| Beleg aus eigenem Geld bezahlt | „Privat bezahlt (Privateinlage)“ | „Privat bezahlt (Privateinlage)“, ohne Gesellschafter | „Vom Gesellschafter ausgelegt (Verrechnungskonto)“ |
+| Bank ohne Rechnung oder Beleg | „Privat (Entnahme oder Einlage)“ | „Privat (Entnahme oder Einlage)“ mit Gesellschafter | „Gesellschafter (Verrechnungskonto)“ |
+| Kasse | „Einlage“ und „Entnahme“ | „Einlage“ und „Entnahme“ mit Gesellschafter | „Vom Gesellschafter“ und „An den Gesellschafter“ |
+| Privatanteile, Kfz-Privatnutzung | ja | ja | nein |
+| [Pauschalen](pauschalen.md), Spende | ja | nein | nein |
+| Anlage EÜR | ja | ja, Abgabe in Mein ELSTER | nein |
+| [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr): Gewinnanteile je Gesellschafter | nein | ja | nein |
+| Einkommensteuer, [Belege von ELSTER](jahreserklaerung.md#belege-von-elster), [Herabsetzung der Einkommensteuer-Vorauszahlungen](finanzamt.md#vorauszahlungen-herabsetzen) | ja | nein | nein |
+| [Gesellschafter-Geschäftsführer](lohn.md#was-haben-abrechnet) im Lohn | nein | nein | ja |
+| Voranmeldung, Umsatzsteuererklärung, DATEV-Export | ja | ja | ja |
+| [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja | ja |
+| [Saldenvortrag, Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) | nein, jedes Jahr beginnt bei null | nein | ja |
+| [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug): Bilanz und GuV (Entwurf), Jahr abschließen | nein | nein | ja |
+| [Körperschaft- und Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
+| [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
+| [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
+| [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
+
+Eine GbR mit EÜR ermittelt Gewinn und Umsatzsteuer auf Ebene der Gesellschaft. Gesellschafter, Gewinnanteile und was Haben für die GbR nicht abbildet, stehen unter [Jahreserklärung › Feststellung](jahreserklaerung.md#feststellung-für-die-gbr).
 
 Eine Kapitalgesellschaft hat kein Privat. Was der Gesellschafter für sie auslegt oder von ihr bekommt, ist eine Verbindlichkeit bzw. Forderung ihm gegenüber; das Verrechnungskonto zeigt den Stand. Ein Privatanteil wäre bei einer GmbH Arbeitslohn oder eine verdeckte Gewinnausschüttung, die Privatnutzung eines Firmenwagens ein Sachbezug in der Lohnabrechnung. Beides bucht Haben deshalb nicht; die Pauschalen ersetzen Ausgaben eines Einzelunternehmers. Erstattet die GmbH dir Reisekosten, lädst du die Abrechnung als Beleg hoch und wählst „Vom Gesellschafter ausgelegt“.
 
@@ -306,7 +313,7 @@ Mehr unter [Rechnungen › Mahnwesen](rechnungen-zahlung.md#mahnwesen).
 
 ## Privatanteile
 
-Nur im Einzelunternehmen; bei GmbH und UG fehlt der Abschnitt. Unter **Privatanteil Telefon in %** und **Privatanteil Internet in %** legst du fest, welcher Anteil dieser Rechnungen privat ist, z. B. 20 %. Die Felder nehmen ganze Prozent von 0 bis 100, auch mit „%“; leer oder 0 heißt kein Privatanteil. Anderes melden sie am Feld, und gespeichert wird nichts. Am Beleg schlägt Haben den Wert vor; vorschlagen lassen sich 1 bis 99 %. Bei 100 % legt die Auslesung die Positionen als Privatentnahme an. Mehr unter [Belege](belege.md#privatanteil).
+Im Einzelunternehmen und in der GbR; bei GmbH und UG fehlt der Abschnitt. Unter **Privatanteil Telefon in %** und **Privatanteil Internet in %** legst du fest, welcher Anteil dieser Rechnungen privat ist, z. B. 20 %. Die Felder nehmen ganze Prozent von 0 bis 100, auch mit „%“; leer oder 0 heißt kein Privatanteil. Anderes melden sie am Feld, und gespeichert wird nichts. Am Beleg schlägt Haben den Wert vor; vorschlagen lassen sich 1 bis 99 %. Bei 100 % legt die Auslesung die Positionen als Privatentnahme an. Mehr unter [Belege](belege.md#privatanteil).
 
 ## Fremdwährung
 

@@ -7,7 +7,7 @@ description: >-
 
 # In Mein ELSTER mit der Erweiterung abgeben
 
-Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein, für alle vier Formulare:
+Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein, für die Formulare der Tabelle:
 
 | Formular in Mein ELSTER | Werte in Haben | Weitere Wege ohne Hersteller-ID |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTE
 | Anlage EÜR | **Jahreserklärung** › Jahr › Anlage EÜR | – |
 | Einkommensteuererklärung | **Jahreserklärung** › Jahr › Einkommensteuererklärung | – |
 
-Mit eigener Hersteller-ID sendet Haben alle vier direkt über ERiC; den [KI-Assistenten](elster-mit-assistent.md) gibt es für alles, was die Erweiterung nicht abdeckt. Alle Wege im Vergleich: [Abgabe an ELSTER](elster-abgabe.md).
+Mit eigener Hersteller-ID kann Haben sie direkt über ERiC senden. Ausnahme ist die [Anlage EÜR einer GbR](jahreserklaerung.md#feststellung-für-die-gbr): Ihre Werte überträgst du mit und ohne Hersteller-ID von Hand in Mein ELSTER. Die [Abgabewege im Vergleich](elster-abgabe.md) führen auch den KI-Assistenten auf.
 
 ## Wie es funktioniert
 

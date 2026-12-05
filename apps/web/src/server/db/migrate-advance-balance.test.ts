@@ -73,7 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
           await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address')::text as bytes from invoices i order by id`,
         invoiceLines: await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price')::text as bytes from invoice_lines l order by id`,
         invoiceTaxes: await sql`select to_jsonb(t)::text as bytes from invoice_taxes t order by invoice_id,rate`,
-        entries: await sql`select to_jsonb(e)::text as bytes from journal_entries e order by id`,
+        entries: await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e order by id`,
         lines: await sql`select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l order by id`,
         seals: await sql`select to_jsonb(s)::text as bytes from seals s order by id`,
         audit:
@@ -88,6 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
 
       await migrate(database, { migrationsFolder: MIGRATIONS });
+      expect(await sql`select gbr_partner_number from journal_entries where id=${entryId}`).toEqual([{ gbr_partner_number: null }]);
       expect(await sql`select founded_on from company order by id`).toEqual([{ founded_on: null }]);
       expect(await snapshot()).toEqual(old);
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines`).toEqual([{ kost1: null, kost2: null, euer_gruppierung: null }]);
@@ -149,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         old.invoiceLines,
       );
       expect(await sql`select to_jsonb(t)::text as bytes from invoice_taxes t order by invoice_id,rate`).toEqual(old.invoiceTaxes);
-      expect(await sql`select to_jsonb(e)::text as bytes from journal_entries e where id=${entryId} order by id`).toEqual(old.entries);
+      expect(await sql`select (to_jsonb(e)-'gbr_partner_number')::text as bytes from journal_entries e where id=${entryId} order by id`).toEqual(old.entries);
       expect(
         await sql`
         select (to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung')::text as bytes from journal_lines l where entry_id=${entryId} order by id

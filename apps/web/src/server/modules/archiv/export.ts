@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
+import { abgegebeneFeststellung, euerYear, gbrReport } from "../jahreserklaerung/index.ts";
 import { procedureMarkdown } from "../verfahrensdoku/index.ts";
 import { mitIndexXml } from "./beschreibung.ts";
 import { csv } from "./csv.ts";
@@ -15,6 +16,7 @@ import { sevdeskHistoryFiles } from "./export-legacy-verlauf.ts";
 import { masterDataFiles } from "./export-master-data.ts";
 import { orderConfirmationFiles } from "./export-order-confirmations.ts";
 import { HABEN_VERSION, readme } from "./export-readme.ts";
+import { gbrReportCsv } from "./gbr-csv.ts";
 import { vatFiles } from "./export-vat.ts";
 import { type ArchiveFile, zipArchive } from "./export-zip.ts";
 import { externalImportArchive } from "./external-import-archive.ts";
@@ -66,6 +68,7 @@ export async function exportYears(now = new Date()): Promise<number[]> {
     union select extract(year from date)::int from journal_entries
     union select extract(year from booking_date)::int from bank_transactions where bank_account_id not in (select id from bank_accounts where excluded_at is not null)
     union select year::int from vat_returns
+    union select year::int from gbr_shares
     union select extract(year from date)::int from lexoffice_vouchers
     union select extract(year from date)::int from legacy_order_documents
     union select extract(year from date)::int from datev_bookings
@@ -92,9 +95,15 @@ async function* yearFiles(year: number, now: Date): AsyncGenerator<ArchiveFile> 
   yield* quoteFiles(year, problems);
   yield* orderConfirmationFiles(year);
   const documentPaths = yield* documentFiles(year, company, problems, invoiceNumbers);
-  yield* bookingFiles(year);
+  yield* bookingFiles(year, company?.rechtsform === "gbr");
   const accounts = yield* bankFiles(year, invoiceNumbers, documentPaths);
   yield* vatFiles(year, problems);
+  // GbR: Gewinnanteile, Einlagen und Entnahmen je Gesellschafter für die Feststellung (#639), nach dem Vermerk der
+  // Anlage EÜR so, wie sie abgegeben wurde
+  if (company?.rechtsform === "gbr") {
+    const report = (await abgegebeneFeststellung(year))?.feststellung ?? (await gbrReport(year, (await euerYear(year)).gewinn));
+    if (report.gewichtSumme > 0) yield { path: "steuer/feststellung.csv", content: gbrReportCsv(report), compress: true };
+  }
 
   // Altbestand aus Lexoffice und sevDesk ----------------------------------------
   yield* legacyFiles(year, problems, new Date(start!.at));

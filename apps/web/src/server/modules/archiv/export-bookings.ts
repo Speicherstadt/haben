@@ -43,8 +43,8 @@ export function sourceLabel(sourceType: string): string {
 }
 
 /** Buchungen, Anlagen, Pauschalen (Eigenbelege) und Kassenbuch des Jahres */
-export async function* bookingFiles(year: number): AsyncGenerator<ArchiveFile> {
-  yield await journalFile(year);
+export async function* bookingFiles(year: number, gbr: boolean): AsyncGenerator<ArchiveFile> {
+  yield await journalFile(year, gbr);
   yield await assetsFile(year);
   const pauschalen = await pauschalenFile(year);
   if (pauschalen) yield pauschalen;
@@ -55,7 +55,7 @@ export async function* bookingFiles(year: number): AsyncGenerator<ArchiveFile> {
 }
 
 /** buchungen/journal.csv: je Zeile einer Buchung des Jahres eine Zeile */
-async function journalFile(year: number): Promise<ArchiveFile> {
+async function journalFile(year: number, gbr: boolean): Promise<ArchiveFile> {
   const entries = await db
     .select()
     .from(schema.journalEntries)
@@ -91,6 +91,7 @@ async function journalFile(year: number): Promise<ArchiveFile> {
       entry.reversesId,
       iso(entry.lockedAt),
       iso(entry.createdAt),
+      ...(gbr ? [entry.gbrPartnerNumber] : []),
     ]),
   );
   return {
@@ -112,6 +113,7 @@ async function journalFile(year: number): Promise<ArchiveFile> {
         "Gegenbuchung zu",
         "Festgeschrieben",
         "Erfasst",
+        ...(gbr ? ["Beteiligtennummer"] : []),
       ],
       journalRows,
     ),

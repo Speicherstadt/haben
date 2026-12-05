@@ -7,6 +7,7 @@ import { BuchungsVorschlag } from "../../components/BuchungsVorschlag.tsx";
 import { DarlehenFelder } from "../../components/DarlehenFelder.tsx";
 import { DauerbelegVorschlaege } from "../../components/DauerbelegVorschlaege.tsx";
 import { Field } from "../../components/Field.tsx";
+import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { KlaerungHinweis } from "../../components/ImportKonflikt.tsx";
 import { DirektKategorieFelder, kategorieAngabe } from "../../components/KategorieFelder.tsx";
 import { Kuerzel } from "../../components/Kuerzel.tsx";
@@ -104,6 +105,7 @@ function Aufteilen({ z }: { z: Zuordnung }) {
       splitCandidates={z.detail.splitCandidates}
       reassignmentDetail={z.detail}
       gesellschaft={z.gesellschaft}
+      gbrPartners={z.gbrPartners}
       {...z.optionen}
       busy={z.busy}
       onCancel={() => wahl.setMode(wahl.best ? "best" : z.detail.candidates.length ? "other" : "direct")}
@@ -174,6 +176,9 @@ function Auswahl({ z }: { z: Zuordnung }) {
           value={directKind}
           onChange={wahl.setDirectKind}
         />
+      )}
+      {mode === "direct" && directKind === "privat" && z.gbrPartners && (
+        <GbrPartnerSelect partners={z.gbrPartners} value={wahl.partnerNumber} onChange={wahl.setPartnerNumber} error={error("partnerNumber")} />
       )}
       {mode === "direct" && directKind === "steuer" && (
         <SteuerFelder options={optionen.steuerOptionen} value={wahl.steuer} onChange={wahl.setSteuer} jahrFehler={error("jahr")} />

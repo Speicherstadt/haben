@@ -57,7 +57,9 @@ export function Steuern({
             locks.rechtsform ??
             (gesellschaft
               ? "Ohne EÜR, Einkommensteuer, Pauschalen und Privatanteile; Geld vom und an den Gesellschafter geht auf das Verrechnungskonto."
-              : "Mit Privatkonten, Anlage EÜR und Einkommensteuer.")
+              : rechtsform === "gbr"
+                ? "Anlage EÜR und Umsatzsteuer für die GbR. Die Gewinnanteile stehen unter Jahreserklärung › Feststellung."
+                : "Mit Privatkonten, Anlage EÜR und Einkommensteuer.")
           }
         >
           {(control) => (

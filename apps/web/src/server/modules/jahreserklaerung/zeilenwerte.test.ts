@@ -65,7 +65,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
     expect(anzahl).toBe(4);
 
     const uebersicht = await annual.annualOverview(2025, TODAY);
-    expect(uebersicht.est.erklaert).toEqual({
+    expect(uebersicht.est!.erklaert).toEqual({
       werbungskostenArbeitsmittel: 11_300,
       werbungskostenArbeitszimmer: 119_800,
       werbungskostenUebrige: 1_900,
@@ -117,7 +117,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
         Object.entries(gewerbe).map(([field, amount]) => ({ field, amount })),
       ),
     ).toBe(5);
-    expect((await annual.annualOverview(2025, TODAY)).est.erklaert).toEqual({ einkuenfteSelbstaendig: 123_456, ...gewerbe });
+    expect((await annual.annualOverview(2025, TODAY)).est!.erklaert).toEqual({ einkuenfteSelbstaendig: 123_456, ...gewerbe });
     await expect(zeilen.speichereErklaerteZeilen(actor, "est", 2025, [{ field: "gewerbesteuerMessbetrag", amount: 0 }])).rejects.toThrow(
       "Diese Zeile ist schon gespeichert und lässt sich nicht ändern: gewerbesteuerMessbetrag",
     );
@@ -159,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: erklärte Zeilenwerte (Po
     ]);
 
     const uebersicht = await annual.annualOverview(2025, TODAY);
-    expect(uebersicht.est.erklaert.erstattung).toBe(-29_149);
+    expect(uebersicht.est!.erklaert.erstattung).toBe(-29_149);
   });
 
   it("lehnt eine Feldkennung ab, die nicht zu dieser Erklärung gehört", async () => {

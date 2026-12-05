@@ -16,7 +16,8 @@ const ustNichtGeschuldet = {
   geschuldet: false,
 };
 const fehler = { sent: null, submitted: null, issues: [{ tone: "fehler", text: "Steuernummer fehlt" }] };
-const stand = (ust: object, euer: object, est: object) => ({ ust, euer, est }) as unknown as Data;
+// Einzelunternehmen: die Seite lädt die Einkommensteuer mit; nur bei der GbR ist `est` null (#639)
+const stand = (ust: object, euer: object, est: object) => ({ ust, euer, est }) as unknown as Data & { est: NonNullable<Data["est"]> };
 
 describe("naechsterSchritt", () => {
   it("beginnt bei der Umsatzsteuer", () => {
@@ -156,6 +157,36 @@ describe("Reihenfolge der GmbH (#2115)", () => {
     expect(markup).toContain('href="#kapg-angaben"');
     expect(markup).toContain('href="#verlauf"');
     expect(markup).not.toContain('href="#vast"');
+  });
+});
+
+// Die GbR hat keine Einkommensteuer, die Seite lädt `est: null`; die Gewinnanteile stehen unter Feststellung (#639)
+describe("Reihenfolge der GbR (#639)", () => {
+  const gbr = (ust: object, euer: object) => ({ ust, euer, est: null, kapg: null, gbr: { rows: [] } }) as unknown as Data;
+  const html = (data: Data) => renderToStaticMarkup(createElement(Reihenfolge, { data }));
+
+  it("nummeriert Umsatzsteuer und Anlage EÜR, ohne Einkommensteuer, und führt zur Feststellung", () => {
+    const markup = html(gbr(gesendet, offen));
+    expect(markup.indexOf('href="#euer"')).toBeGreaterThan(markup.indexOf('href="#ust"'));
+    expect(markup).not.toContain('href="#est"');
+    expect(markup).not.toContain('href="#vast"');
+    expect(markup).toContain('href="#feststellung"');
+    // Haben sendet die Anlage EÜR der GbR nicht: abgeben in Mein ELSTER, dann vermerken
+    expect(markup).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR in Mein ELSTER abgeben und vermerken</a>');
+    expect(markup).not.toContain("prüfen und übermitteln");
+  });
+
+  it("verlangt auch in der GbR bei einem Fehler zuerst die Hinweise", () => {
+    expect(html(gbr(gesendet, fehler))).toContain('<a href="#euer">Hinweise zur Anlage EÜR klären</a>');
+  });
+
+  it("meldet beide abgegeben, ohne „drei“, und nennt die Feststellungserklärung, die Haben nicht führt", () => {
+    const fertig = html(gbr(gesendet, vermerkt(null)));
+    expect(fertig).toContain("Alle Erklärungen sind abgegeben.");
+    expect(fertig).toContain("Die Feststellungserklärung gibst du in Mein ELSTER ab; Haben führt sie nicht als Pflicht.");
+    expect(fertig).not.toContain("Nächster Schritt");
+    // Im Einzelunternehmen steht der Satz nicht
+    expect(html(stand(gesendet, gesendet, vermerkt(null)))).not.toContain("Feststellungserklärung");
   });
 });
 

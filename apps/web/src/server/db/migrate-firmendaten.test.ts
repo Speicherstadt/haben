@@ -103,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ["audit_chain", "INSERT"],
         ["audit_hash_since", "INSERT"],
       ]);
-      expect(await sql`select * from journal_entries order by id`).toEqual(before.entries);
+      expect(await sql`select * from journal_entries order by id`).toEqual(before.entries.map((entry) => ({ ...entry, gbr_partner_number: null })));
       expect(await sql`select to_jsonb(l)-'kost1'-'kost2'-'euer_gruppierung' as value from journal_lines l order by id`).toEqual(before.lines);
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines`).toEqual([{ kost1: null, kost2: null, euer_gruppierung: null }]);
 

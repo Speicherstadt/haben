@@ -112,3 +112,4 @@ export {
   type Anfangsbestand,
   type EroeffnungAusSevdesk,
 } from "./bank-anfangsbestand.ts";
+export { feststellungCsv } from "./feststellung.ts";

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { BEREICHE, type BereichId } from "../lib/bereiche.ts";
-import { type Antworten, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
+import { type Antworten, rechtsformVon, SELBSTAENDIG, type Selbstaendig, type Stand } from "../lib/einrichtung.ts";
 import type { SettingsLocks } from "../server/modules/auswertungen/index.ts";
 import { Field } from "./Field.tsx";
 
@@ -67,7 +67,6 @@ export interface UnternehmenProps {
 
 /** Schritt 1: Art des Unternehmens und Umsatzsteuer; schreibt die vorhandenen Felder der Firmendaten */
 export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberatung, setSteuerberatung }: UnternehmenProps) {
-  const rechtsformVon = (art: Selbstaendig) => (art === "gmbh" || art === "ug" ? art : "einzelunternehmen");
   // Gesperrt: nur Antworten, die die Rechtsform ändern; Freiberufler und Gewerbe ändern nur die Einkunftsart
   const arten = (Object.keys(SELBSTAENDIG) as Selbstaendig[]).map((art) => ({
     value: art,
@@ -79,7 +78,7 @@ export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberat
     <>
       <Frage
         frage="Wie bist du selbständig?"
-        hinweis={locks.rechtsform ?? "Bestimmt EÜR oder Bilanz, Einkommen- oder Körperschaftsteuer und ob Gewerbesteuer anfällt."}
+        hinweis={locks.rechtsform ?? "Bestimmt Gewinnermittlung und Jahreserklärungen. Bei einer GbR wird der Gewinn für die Gesellschafter festgestellt."}
         optionen={arten}
         wert={antworten.selbstaendig}
         onChange={(wert) => setzen("selbstaendig", wert)}
@@ -165,11 +164,12 @@ export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberat
 export function StartFrage({
   wechsel,
   setWechsel,
-  einzelunternehmen,
+  euer,
 }: {
   wechsel: boolean | null;
   setWechsel: (wert: boolean | null) => void;
-  einzelunternehmen: boolean;
+  /** Einzelunternehmen und GbR ermitteln den Gewinn mit EÜR (#639) */
+  euer: boolean;
 }) {
   return (
     <>
@@ -190,10 +190,10 @@ export function StartFrage({
             Rechnungen, Belege, Kontakte und Buchungen aus Lexware Office, sevDesk, BuchhaltungsButler, Accountable oder WISO übernimmst du im{" "}
             <Link to="/archiv">Archiv unter „Umzug“</Link>. Haben beginnt dann mit dem Tag, ab dem du hier buchst.
           </p>
-          {einzelunternehmen && (
+          {euer && (
             <p className="small muted">
-              Einen Kontostand zum Start buchst du im Einzelunternehmen nicht: Die EÜR zählt nur Einnahmen und Ausgaben (§ 4 Abs. 3 EStG). Die Bank beginnt mit
-              den Umsätzen ab dem Start.
+              Einen Kontostand zum Start buchst du mit EÜR nicht: Die EÜR zählt nur Einnahmen und Ausgaben (§ 4 Abs. 3 EStG). Die Bank beginnt mit den Umsätzen
+              ab dem Start.
             </p>
           )}
         </div>

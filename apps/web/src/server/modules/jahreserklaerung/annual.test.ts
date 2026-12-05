@@ -524,11 +524,11 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await sql`insert into annual_submission_figures (submission_id, field, amount) values (${vermerk.id}, 'festgesetzteSteuer', 2012700)`;
 
     const overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est.submitted).not.toBeNull();
-    expect(overview.est.erklaert.festgesetzteSteuer).toBe(2_012_700);
+    expect(overview.est!.submitted).not.toBeNull();
+    expect(overview.est!.erklaert.festgesetzteSteuer).toBe(2_012_700);
 
     // Habens Schätzung trifft den Vordruck nicht, und das soll auf der Seite stehen
-    const hinweis = overview.est.issues.find((i) => i.text.includes("im Vordruck stehen"));
+    const hinweis = overview.est!.issues.find((i) => i.text.includes("im Vordruck stehen"));
     expect(hinweis?.text).toContain("20.127,00");
   });
 
@@ -541,8 +541,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await sql`insert into annual_submission_figures (submission_id, field, amount) values (${vermerk.id}, 'festgesetzteSteuer', 2012700)`;
 
     const overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est.submitted?.amount).toBeNull();
-    const texte = overview.est.issues.map((i) => i.text);
+    expect(overview.est!.submitted?.amount).toBeNull();
+    const texte = overview.est!.issues.map((i) => i.text);
     expect(texte.some((t) => t.includes("im Vordruck stehen"))).toBe(true);
     // Der Vergleich steht da; ein Satz, es gebe keinen, widerspräche ihm
     expect(texte.filter((t) => t.includes("kein Vergleich"))).toEqual([]);
@@ -556,7 +556,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const person = { idnr: "86095742719", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", beruf: "Entwickler" };
     await taxpayer.saveTaxpayer(actor, { a: { ...person, religion: "02" }, veranlagung: "einzel" });
     await incomeTax.saveEstAngaben(actor, 2025, { arbeitnehmer: { a: { bescheinigungen: [{ steuerklasse: 1, brutto: 9_000_000 }] } } });
-    const { prognose } = (await annual.annualOverview(2025, TODAY)).est;
+    const { prognose } = (await annual.annualOverview(2025, TODAY)).est!;
     // Ohne Soli oder Kirchensteuer bewiese der Fall nichts: „gesamt“ ist Einkommensteuer + Soli + Kirchensteuer
     expect(prognose.gesamt).toBeGreaterThan(prognose.einkommensteuer);
 
@@ -568,7 +568,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await sql`insert into annual_submission_figures (submission_id, field, amount) values (${vermerk.id}, 'festgesetzteSteuer', ${prognose.einkommensteuer})`;
 
     const overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est.issues.filter((i) => i.text.includes("im Vordruck stehen"))).toEqual([]);
+    expect(overview.est!.issues.filter((i) => i.text.includes("im Vordruck stehen"))).toEqual([]);
   });
 
   it("Einkommensteuer: nennt angerechnete Kapitalertragsteuer nicht als Ursache einer abweichenden Einkommensteuer (#1083)", async () => {
@@ -580,7 +580,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await sql`insert into annual_submission_figures (submission_id, field, amount) values (${vermerk.id}, 'festgesetzteSteuer', 1)`;
 
     const overview = await annual.annualOverview(2025, TODAY);
-    const hinweis = overview.est.issues.find((i) => i.text.includes("im Vordruck stehen"));
+    const hinweis = overview.est!.issues.find((i) => i.text.includes("im Vordruck stehen"));
     expect(hinweis?.text).toBeDefined();
     // § 36 Abs. 2 Nr. 2 EStG rechnet die Kapitalertragsteuer in der Abrechnung an; sie erklärt keine andere Festsetzung
     expect(hinweis?.text).not.toContain("einbehaltene Kapitalertragsteuer");
@@ -817,9 +817,9 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const client = new EricGeprueftClient();
 
     let overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est.issues.some((i) => i.tone === "fehler" && i.text.includes("Persönliche Angaben"))).toBe(true);
+    expect(overview.est!.issues.some((i) => i.tone === "fehler" && i.text.includes("Persönliche Angaben"))).toBe(true);
     // Für die Einkommensteuer gibt es keinen Vermerk: ohne Versand ist „offen“ dort keine Pflicht (#869)
-    expect(overview.est.verwaltet).toBe(false);
+    expect(overview.est!.verwaltet).toBe(false);
     await expect(annual.submitAnnual(actor, "est", 2025, client, { kind: "validate", today: TODAY })).rejects.toThrow(/Persönliche Angaben/);
 
     const person = { idnr: "86095742719", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", beruf: "Entwickler" };
@@ -837,9 +837,9 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await expect(incomeTax.saveEstAngaben(actor, 2025, { kinder: [{ vorname: "", geburtsdatum: "x", familienkasse: "Familienkasse BW" }] })).rejects.toThrow();
 
     overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est.issues.filter((i) => i.tone === "fehler")).toEqual([]);
-    expect(overview.est.zusammen).toBe(true);
-    expect(overview.est.anlagen).toEqual(["ESt 1 A", "Sonderausgaben", "Kind (1)", "S", "Vorsorgeaufwand"]);
+    expect(overview.est!.issues.filter((i) => i.tone === "fehler")).toEqual([]);
+    expect(overview.est!.zusammen).toBe(true);
+    expect(overview.est!.anlagen).toEqual(["ESt 1 A", "Sonderausgaben", "Kind (1)", "S", "Vorsorgeaufwand"]);
 
     const result = await annual.submitAnnual(actor, "est", 2025, client, { kind: "validate", today: TODAY });
     expect(result.ok).toBe(true);
@@ -905,16 +905,16 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     }
 
     const overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est.anlagen).toEqual(["ESt 1 A", "S", "N (Max)", "N (Erika)", "Vorsorgeaufwand"]);
+    expect(overview.est!.anlagen).toEqual(["ESt 1 A", "S", "N (Max)", "N (Erika)", "Vorsorgeaufwand"]);
     // 2025: 200 × (20 × 0,30 € + 5 × 0,38 €) + 500 € Arbeitsmittel; bei Max der Pauschbetrag
-    const p = overview.est.prognose;
+    const p = overview.est!.prognose;
     expect(p.einkuenfteArbeit).toBe(4_200_000 - (1_580_00 + 500_00) + (200_000 - 123_000));
     expect(p.steuerabzug).toBe(612_340 + 48_987);
     expect(p.verbleibend).toBe(p.gesamt - 661_327);
     // 180 Tage in der EÜR plus 30 in Anlage N sind genau 210; ein Tag mehr gibt einen Hinweis
-    expect(overview.est.issues.some((i) => /Homeoffice/.test(i.text))).toBe(false);
+    expect(overview.est!.issues.some((i) => /Homeoffice/.test(i.text))).toBe(false);
     await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-10", tage: 1 }, TODAY);
-    expect((await annual.annualOverview(2025, TODAY)).est.issues.find((i) => /Homeoffice/.test(i.text))).toMatchObject({
+    expect((await annual.annualOverview(2025, TODAY)).est!.issues.find((i) => /Homeoffice/.test(i.text))).toMatchObject({
       tone: "hinweis",
       link: "/pauschalen",
     });
@@ -946,13 +946,13 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await incomeTax.saveEstAngaben(actor, 2025, {
       arbeitnehmer: { a: { bescheinigungen: bescheinigung, werbungskosten: { arbeitszimmer: 126_000 } } },
     });
-    expect((await annual.annualOverview(2025, TODAY)).est.issues.some((i) => /Arbeitszimmer/.test(i.text))).toBe(false);
+    expect((await annual.annualOverview(2025, TODAY)).est!.issues.some((i) => /Arbeitszimmer/.test(i.text))).toBe(false);
 
     // Arbeitszimmer und Homeoffice-Tage im selben Jahr schließen sich aus (§ 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG)
     await incomeTax.saveEstAngaben(actor, 2025, {
       arbeitnehmer: { a: { bescheinigungen: bescheinigung, werbungskosten: { arbeitszimmer: 126_000, homeofficeTage: 20 } } },
     });
-    expect((await annual.annualOverview(2025, TODAY)).est.issues.find((i) => /Arbeitszimmer/.test(i.text))).toMatchObject({
+    expect((await annual.annualOverview(2025, TODAY)).est!.issues.find((i) => /Arbeitszimmer/.test(i.text))).toMatchObject({
       tone: "hinweis",
       link: "/pauschalen",
     });
@@ -961,7 +961,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await incomeTax.saveEstAngaben(actor, 2025, {
       arbeitnehmer: { a: { bescheinigungen: bescheinigung, werbungskosten: { arbeitszimmer: 126_000, arbeitszimmerMonate: 6 } } },
     });
-    const teil = (await annual.annualOverview(2025, TODAY)).est.issues.find((i) => /Jahrespauschale/.test(i.text));
+    const teil = (await annual.annualOverview(2025, TODAY)).est!.issues.find((i) => /Jahrespauschale/.test(i.text));
     expect(teil?.text).toContain("Bei 6 von 12 Monaten");
     expect(teil?.text).toContain("630,00");
 
@@ -969,16 +969,16 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await incomeTax.saveEstAngaben(actor, 2025, {
       arbeitnehmer: { a: { bescheinigungen: bescheinigung, werbungskosten: { arbeitszimmer: 63_000, arbeitszimmerMonate: 6 } } },
     });
-    expect((await annual.annualOverview(2025, TODAY)).est.issues.some((i) => /Jahrespauschale/.test(i.text))).toBe(false);
+    expect((await annual.annualOverview(2025, TODAY)).est!.issues.some((i) => /Jahrespauschale/.test(i.text))).toBe(false);
 
     // Kein Monat als Mittelpunkt: keine Jahrespauschale (Satz 4 kürzt um zwölf Zwölftel)
     await incomeTax.saveEstAngaben(actor, 2025, {
       arbeitnehmer: { a: { bescheinigungen: bescheinigung, werbungskosten: { arbeitszimmer: 126_000, arbeitszimmerMonate: 0 } } },
     });
-    expect((await annual.annualOverview(2025, TODAY)).est.issues.find((i) => /Jahrespauschale/.test(i.text))?.text).toContain("Bei 0 von 12 Monaten");
+    expect((await annual.annualOverview(2025, TODAY)).est!.issues.find((i) => /Jahrespauschale/.test(i.text))?.text).toContain("Bei 0 von 12 Monaten");
     // Ohne einen Monat als Mittelpunkt sind auch die tatsächlichen Aufwendungen nicht abziehbar (§ 4 Abs. 5 Satz 1
     // Nr. 6b Satz 1 und 2 EStG); der Hinweis darf nicht auf sie verweisen
-    const keiner = (await annual.annualOverview(2025, TODAY)).est.issues.find((i) => /Jahrespauschale/.test(i.text))?.text;
+    const keiner = (await annual.annualOverview(2025, TODAY)).est!.issues.find((i) => /Jahrespauschale/.test(i.text))?.text;
     expect(keiner).not.toContain("tatsächlichen Aufwendungen");
     expect(keiner).toContain("nicht abziehbar");
 
@@ -987,7 +987,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
       arbeitnehmer: { a: { bescheinigungen: bescheinigung, werbungskosten: { arbeitszimmer: 126_000 } } },
     });
     await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-03", tage: 5 }, TODAY);
-    expect((await annual.annualOverview(2025, TODAY)).est.issues.some((i) => /Arbeitszimmer/.test(i.text))).toBe(true);
+    expect((await annual.annualOverview(2025, TODAY)).est!.issues.some((i) => /Arbeitszimmer/.test(i.text))).toBe(true);
   });
 
   it("Werte für Mein ELSTER: dieselben Felder wie im XML, das beim Prüfen über ERiC rausgeht", async () => {

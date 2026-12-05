@@ -40,8 +40,13 @@ const SCHRITTE: Record<Id, { label: string; woher: string }> = {
   gewst: { label: "Gewerbesteuer", woher: "aus dem Gewinn mit Hinzurechnungen; den Hebesatz trägst du beim Jahresabschluss ein" },
 };
 
-/** Die Reihenfolge der Seite: im Einzelunternehmen mit EÜR und Einkommensteuer, bei GmbH und UG mit Körperschaft- und Gewerbesteuer (#2115) */
+/**
+ * Die Reihenfolge der Seite: im Einzelunternehmen mit EÜR und Einkommensteuer, bei GmbH und UG mit Körperschaft- und
+ * Gewerbesteuer (#2115). Die GbR hat keine Einkommensteuer; die Gewinnanteile ihrer Gesellschafter stellt das Finanzamt
+ * gesondert fest (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO), das steht unter Feststellung (#639).
+ */
 const FOLGE_PERSON = ["ust", "euer", "est"] as const satisfies readonly Id[];
+const FOLGE_GBR = ["ust", "euer"] as const satisfies readonly Id[];
 const FOLGE_GESELLSCHAFT = ["ust", "kst", "gewst"] as const satisfies readonly Id[];
 
 type Teile = Partial<Record<Id, Stand>>;
@@ -50,8 +55,9 @@ const erledigt = (teil: Stand) => Boolean(teil.sent || teil.submitted);
 
 /** Die Erklärungen der Seite in ihrer Reihenfolge mit ihrem Stand, übermittelt oder außerhalb abgegeben (#2174) */
 function teileVon(data: Data): { folge: readonly Id[]; teile: Teile } {
-  if (!data.kapg) return { folge: FOLGE_PERSON, teile: data };
-  return { folge: FOLGE_GESELLSCHAFT, teile: { ust: data.ust, kst: data.kapg.kst, gewst: data.kapg.gewst } };
+  if (data.kapg) return { folge: FOLGE_GESELLSCHAFT, teile: { ust: data.ust, kst: data.kapg.kst, gewst: data.kapg.gewst } };
+  if (data.est) return { folge: FOLGE_PERSON, teile: { ust: data.ust, euer: data.euer, est: data.est } };
+  return { folge: FOLGE_GBR, teile: { ust: data.ust, euer: data.euer } };
 }
 
 /**
@@ -69,7 +75,10 @@ export function naechsterSchritt(teile: Teile, folge: readonly Id[] = FOLGE_PERS
   if (!offen) return null;
   const blockiert = teile[offen]?.issues.some((i) => i.tone === "fehler");
   const { label } = SCHRITTE[offen];
-  return { id: offen, text: blockiert ? `Hinweise zur ${label} klären` : `${label} prüfen und übermitteln` };
+  if (blockiert) return { id: offen, text: `Hinweise zur ${label} klären` };
+  // Die Anlage EÜR der GbR sendet Haben nicht; sie wird in Mein ELSTER abgegeben und hier vermerkt (#639)
+  if (folge === FOLGE_GBR && offen === "euer") return { id: offen, text: `${label} in Mein ELSTER abgeben und vermerken` };
+  return { id: offen, text: `${label} prüfen und übermitteln` };
 }
 
 /**
@@ -109,7 +118,10 @@ export function Reihenfolge({ data }: { data: Data }) {
             <strong>Nächster Schritt:</strong> <a href={`#${schritt.id}`}>{schritt.text}</a>
           </>
         ) : geschuldet.every(({ teil }) => erledigt(teil)) ? (
-          <strong>{`Alle ${geschuldet.length === liste.length ? "drei " : ""}Erklärungen sind abgegeben.`}</strong>
+          <>
+            <strong>{`Alle ${geschuldet.length === liste.length && liste.length === 3 ? "drei " : ""}Erklärungen sind abgegeben.`}</strong>
+            {data.gbr && " Die Feststellungserklärung gibst du in Mein ELSTER ab; Haben führt sie nicht als Pflicht."}
+          </>
         ) : (
           <>
             <strong>Nächster Schritt:</strong> keiner, den Haben kennt. Die Einkommensteuer gilt erst mit Übermittlung oder Vermerk als abgegeben.
@@ -120,6 +132,10 @@ export function Reihenfolge({ data }: { data: Data }) {
         {data.kapg ? (
           <>
             Weiter unten: <a href="#kapg-angaben">Angaben</a>, <a href="#verlauf">Verlauf</a>
+          </>
+        ) : data.gbr ? (
+          <>
+            Weiter unten: <a href="#feststellung">Feststellung</a>, <a href="#verlauf">Verlauf</a>
           </>
         ) : (
           <>

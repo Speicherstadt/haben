@@ -1,5 +1,5 @@
 import { darlehenText, kategorieAnzeige, steuerzahlungText } from "@haben/core";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { buchungenZu } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -31,6 +31,12 @@ export async function transactionAllocations(id: string) {
       loanName: schema.loans.name,
       loanPart: schema.allocations.loanPart,
       category: schema.allocations.category,
+      gbrPartner: sql<string | null>`(
+        select p.id || ' ' || p.name
+        from journal_entries e join gbr_partners p on p.id = e.gbr_partner_number
+        where e.source_type = 'allocation' and e.source_id = ${schema.allocations.id}
+        limit 1
+      )`,
       taxRate: schema.allocations.taxRate,
       /** Eigenes Aufwandskonto der Zuordnung (#270): Nummer und Name stehen in own_accounts, darum der Join */
       ownAccountId: schema.allocations.ownAccountId,

@@ -11,6 +11,7 @@ import {
   navLinkSichtbar,
   navMark,
   STEUERBERATUNG_NAV,
+  sichtbareNavGruppen,
   sichtbareNavSeiten,
 } from "./navigation.ts";
 
@@ -34,6 +35,25 @@ describe("navLinkSichtbar", () => {
     expect(navLinkSichtbar(pauschalen, { gesellschaft: true, hatMitarbeiter: false })).toBe(false);
     expect(navLinkSichtbar(ausschuettungen, { gesellschaft: false, hatMitarbeiter: false })).toBe(false);
     expect(navLinkSichtbar(ausschuettungen, { gesellschaft: true, hatMitarbeiter: false })).toBe(true);
+  });
+
+  it("zeigt der GbR weder Pauschalen noch Ausschüttungen (#639)", () => {
+    expect(navLinkSichtbar(pauschalen, { gesellschaft: false, gbr: true, hatMitarbeiter: false })).toBe(false);
+    expect(navLinkSichtbar(ausschuettungen, { gesellschaft: false, gbr: true, hatMitarbeiter: false })).toBe(false);
+    expect(navLinkSichtbar({ to: "/kasse" }, { gesellschaft: false, gbr: true, hatMitarbeiter: false })).toBe(true);
+  });
+});
+
+describe("sichtbareNavGruppen", () => {
+  it("lässt eine Gruppe ohne sichtbaren Menüpunkt weg und filtert die übrigen", () => {
+    const nurPauschalen = { ...NAV_GROUPS[0]!, links: NAV_GROUPS.flatMap((g) => g.links).filter((l) => l.to === "/pauschalen") };
+    expect(nurPauschalen.links).toHaveLength(1);
+    const gbr = { gesellschaft: false, gbr: true, hatMitarbeiter: false };
+    expect(sichtbareNavGruppen([nurPauschalen], gbr)).toEqual([]);
+    expect(sichtbareNavGruppen([nurPauschalen], { gesellschaft: false, hatMitarbeiter: false })).toEqual([nurPauschalen]);
+    const gruppen = sichtbareNavGruppen(NAV_GROUPS, gbr);
+    expect(gruppen.flatMap((g) => g.links).map((l) => l.to)).not.toContain("/pauschalen");
+    expect(gruppen.every((g) => g.links.length > 0)).toBe(true);
   });
 });
 

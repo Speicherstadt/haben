@@ -35,6 +35,8 @@ describe("Bestätigungsdialog vor dem Senden einer Jahreserklärung (#1253)", ()
     const fakten = senden.slice(stelle("confirmFacts={[", senden));
     expect(fakten.slice(0, fakten.indexOf("]}"))).toContain("...(ergebnis ? [ergebnis] : [])");
     // dieselbe Zahl wie die Tabelle: UstSummen zeigt anzeige.abschluss (mit Vermerk der erklärte Betrag)
-    expect(senden).toContain('jahresergebnisFakt(form, form === "ust" ? data.ust.anzeige.abschluss : form === "euer" ? data.euer.gewinn : data.est.gewinn)');
+    expect(senden).toContain(
+      'jahresergebnisFakt(form, form === "ust" ? data.ust.anzeige.abschluss : form === "euer" ? data.euer.gewinn : (data.est?.gewinn ?? 0))',
+    );
   });
 });

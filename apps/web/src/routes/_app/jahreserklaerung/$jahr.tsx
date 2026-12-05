@@ -21,6 +21,7 @@ import { Reihenfolge, SentPill } from "../../../components/jahreserklaerung/Reih
 import { Row } from "../../../components/jahreserklaerung/Row.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { SubmitPanel } from "./-jahr-senden.tsx";
+import { GbrSection } from "./-gbr.tsx";
 import { EuerSection, History, Issues, sperrgrund, UstSection } from "./-jahr-teile.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { jahrSchritt } from "../../../lib/jahre.ts";
@@ -42,6 +43,7 @@ function AnnualPage() {
   const vor = jahrSchritt(data.year, 1);
   // GmbH und UG: Körperschaftsteuer statt Einkommensteuer, Bilanz statt EÜR; hier bleibt die Umsatzsteuer
   const gesellschaft = isKapitalgesellschaft(data.rechtsform);
+  const persoenlich = data.rechtsform === "einzelunternehmen" && data.est;
 
   return (
     <>
@@ -77,15 +79,16 @@ function AnnualPage() {
 
       <div className="stack" style={{ gap: 24 }}>
         <Reihenfolge data={data} />
+        {data.gbr && <GbrSection key={data.year} report={data.gbr} vermerkt={data.euer.submitted !== null} />}
         <UstSection data={data} />
         {!gesellschaft && <EuerSection data={data} />}
-        {!gesellschaft && <EstSection data={data} />}
+        {persoenlich && <EstSection data={{ ...data, est: persoenlich }} />}
         {data.kapg && <KapgGemeinsameHinweise data={data} />}
         {data.kapg && <KstSection data={data} />}
         {data.kapg && <GewstSection data={data} />}
         {data.kapg && <KapgAngaben data={data} />}
         {/* Die vorausgefüllte Steuererklärung gibt es nur für die Einkommensteuer einer Person */}
-        {!gesellschaft && (
+        {persoenlich && (
           <div id="vast" className="jump-target">
             <VastBelege data={data} />
           </div>
@@ -113,7 +116,9 @@ function fehlerAufklappen(bereich: HTMLElement | null) {
  * Zustand und Speichern der Angaben zur Einkommensteuer: Kinder und Anlage N im Zustand, Beträge in Feldern mit `name`.
  * Für die Fehler bei jedem Rendern (useSubmitCheck) liest `formularGeaendert` das Formular nach jeder Eingabe neu (#1277).
  */
-function useEstFormular(data: Data) {
+type PersoenlicheErklaerung = Data & { est: NonNullable<Data["est"]> };
+
+function useEstFormular(data: PersoenlicheErklaerung) {
   const { est } = data;
   const a = est.angaben;
   const router = useRouter();
@@ -181,7 +186,7 @@ function useEstFormular(data: Data) {
   };
 }
 
-function EstSection({ data }: { data: Data }) {
+function EstSection({ data }: { data: PersoenlicheErklaerung }) {
   const { est } = data;
   const a = est.angaben;
   const { kinder, setKinder, anA, setAnA, anB, setAnB, gesperrt, setBearbeiten, pruefung, onSubmit, formularGeaendert, felderRef, busy, notice, setNotice } =

@@ -1,4 +1,3 @@
-import { isKapitalgesellschaft } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { loadCompany } from "../modules/stammdaten/index.ts";
@@ -10,7 +9,7 @@ import {
   listMessages,
   messageIssues,
   messageSchema,
-  prepaymentBasis,
+  prepaymentBasisFor,
   sendBankChange,
   sendMessage,
 } from "../modules/finanzamt/index.ts";
@@ -32,9 +31,9 @@ import { ownAccounts } from "../modules/bank/index.ts";
 export const getFinanzamt = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
-    const [company, basis, messages, certificate, documents, lastFetch, pendingTest, pendingLive, autoFetch, accounts] = await Promise.all([
-      loadCompany(),
-      prepaymentBasis(today()),
+    const company = await loadCompany();
+    const [basis, messages, certificate, documents, lastFetch, pendingTest, pendingLive, autoFetch, accounts] = await Promise.all([
+      prepaymentBasisFor(company.rechtsform, today()),
       listMessages(),
       loadActiveCertificate(),
       listPostfachDocuments(),
@@ -59,8 +58,7 @@ export const getFinanzamt = createServerFn({ method: "GET" })
       lastFetch,
       pendingConfirmations: { test: pendingTest.length, live: pendingLive.length },
       autoFetch,
-      // Einkommensteuer-Vorauszahlungen hat nur ein Einzelunternehmen; eine GmbH oder UG zahlt Körperschaftsteuer
-      basis: isKapitalgesellschaft(company.rechtsform) ? null : basis,
+      basis,
       // Der Haken „Keine Einkommensteuer-Vorauszahlungen festgesetzt“ steuert den Hinweis im Reiter (#1287)
       keineVorauszahlungen: company.taxpayer.keineVorauszahlungen ?? false,
       messages,

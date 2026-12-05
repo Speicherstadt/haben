@@ -1401,6 +1401,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.gbr_partners",
+      "name": "gbr_partners_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_partners_audit AFTER INSERT OR DELETE OR UPDATE ON public.gbr_partners FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_partners",
+      "name": "gbr_partners_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_partners_no_truncate BEFORE TRUNCATE ON public.gbr_partners FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.gbr_shares",
+      "name": "gbr_shares_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_shares_audit AFTER INSERT OR DELETE OR UPDATE ON public.gbr_shares FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_shares",
+      "name": "gbr_shares_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_shares_no_truncate BEFORE TRUNCATE ON public.gbr_shares FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.iab_abzuege",
       "name": "iab_abzuege_audit",
       "enabled": "O",

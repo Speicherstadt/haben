@@ -83,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresangaben in der Vorauszahlungsprognose (
     // Besonderer Steuersatz aus 68.468 € auf 53.698 €: floor(10.882 € × 53.698 / 68.468) = 8.534,52 €.
     expect(mit.prognose.einkommensteuer).toBe(853_452);
     const erklaerung = await annual.annualOverview(2026, "2027-07-02");
-    expect(erklaerung.est.prognose).toEqual(mit.prognose);
+    expect(erklaerung.est!.prognose).toEqual(mit.prognose);
     // Auch jede Person allein erhöht den Satz: der Test würde ein versehentliches Weglassen von B bemerken.
     for (const leistungen of [{ a: ersatzleistungen.a }, { b: ersatzleistungen.b }]) {
       await incomeTax.saveEstAngaben(actor, 2026, { ...angaben, ersatzleistungen: leistungen });
@@ -97,9 +97,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresangaben in der Vorauszahlungsprognose (
     await incomeTax.saveEstAngaben(actor, 2025, { ...angaben, ersatzleistungen });
     await finanzamt.prepaymentBasis("2026-07-02");
     const mit = await annual.annualOverview(2025, "2026-07-02");
-    expect(mit.est.angaben.ersatzleistungen).toEqual(ersatzleistungen);
-    expect(mit.est.prognose.zvE).toBe(ohne.est.prognose.zvE);
-    expect(mit.est.prognose.einkommensteuer).toBeGreaterThan(ohne.est.prognose.einkommensteuer);
+    expect(mit.est!.angaben.ersatzleistungen).toEqual(ersatzleistungen);
+    expect(mit.est!.prognose.zvE).toBe(ohne.est!.prognose.zvE);
+    expect(mit.est!.prognose.einkommensteuer).toBeGreaterThan(ohne.est!.prognose.einkommensteuer);
   });
 
   it("rechnet ohne Angaben und mit leeren oder fehlenden Vorjahresleistungen", async () => {

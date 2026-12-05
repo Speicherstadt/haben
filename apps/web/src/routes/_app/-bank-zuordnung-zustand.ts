@@ -70,6 +70,7 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
   // Startwert würde dort vom Server abgelehnt. Eine gelernte Kategorie steht nicht im Angebot und bleibt stehen (#295)
   const angeboteneArten = directKinds.map((k) => k.value);
   const [directKind, setDirectKind] = useState<DirectChoice>(() => startwertFuerBuchungsart(direct?.kind, angeboteneArten) as DirectChoice);
+  const [partnerNumber, setPartnerNumber] = useState<number>();
   const [steuer, setSteuer] = useState<SteuerWahl>(() => steuerWahlFuer(steuerOptionen, tx.bookingDate));
   const [darlehen, setDarlehen] = useState<DarlehenWahl>(() => darlehenWahlFuer(darlehenOptionen, tx.amount));
   // Aus früheren Direktbuchungen derselben Gegenpartei gelernt (#295), sonst nach Richtung
@@ -92,6 +93,8 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
     setCandidate,
     directKind,
     setDirectKind,
+    partnerNumber,
+    setPartnerNumber,
     steuer,
     setSteuer,
     darlehen,
@@ -131,6 +134,7 @@ function zuordnung(
   amount: number,
   { allocateFn }: Aufrufe,
   reassignsId?: string | null,
+  partnerNumber?: number,
 ): (() => Promise<unknown>) | undefined {
   const { mode, directKind, darlehen, kategorie, steuer, best, candidate } = wahl;
   const base = { transactionId: tx.id, amount, reassignsId };
@@ -141,7 +145,8 @@ function zuordnung(
     if (directKind === "kategorie" || directKind === "aufladung") {
       return () => allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), reassignsId } });
     }
-    if (directKind !== "steuer") return () => allocateFn({ data: { ...base, kind: directKind } });
+    if (directKind !== "steuer")
+      return () => allocateFn({ data: { ...base, kind: directKind, partnerNumber: directKind === "privat" ? partnerNumber : undefined } });
     const angabe = steuerangabe(steuer);
     return angabe ? () => allocateFn({ data: { ...base, kind: "steuer", steuer: angabe } }) : undefined;
   }
@@ -257,7 +262,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
   // Eine GmbH oder UG hat kein Privat; dieselbe Zuordnung geht dort auf das Gesellschafter-Verrechnungskonto
   const gesellschaft = isKapitalgesellschaft(bankRoute.useRouteContext().rechtsform);
   // Monate mit abgegebener Voranmeldung: sie entscheiden über die Vorbelegung des Aufhebungstags (#782)
-  const gemeldeteMonate = bankRoute.useLoaderData().gemeldeteMonate;
+  const { gemeldeteMonate, gbrPartners } = bankRoute.useLoaderData();
   const wahl = useWahl(detail, optionen);
   const [reassignment, setReassignment] = useState<string>();
   const [reversing, setReversing] = useState<AufzuhebendeZuordnung | null>(null);
@@ -269,6 +274,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     check,
   } = useSubmitCheck({
     ...fehler(wahl, detail.candidates),
+    partnerNumber: gbrPartners && mode === "direct" && wahl.directKind === "privat" && !wahl.partnerNumber ? "Wähle einen Gesellschafter." : null,
     reassignment: reassignmentError(detail.reassignment, signedAmount, reassignment),
   });
   const reassignsId = signedAmount === null ? undefined : reassignmentId(reassignment, detail.reassignment, signedAmount);
@@ -303,7 +309,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     }
     const paar = gebuehrWahl.mitbuchen && rest.target ? gebuehrPaar(rest.target.type, rest.target.id, signedAmount, gebuehrWahl.beleg) : null;
     if (paar) return ausfuehren.runAndAdvance(() => aufrufe.paymentFeeFn({ data: { transactionId: tx.id, ...paar } }), true);
-    const work = zuordnung(wahl, tx, signedAmount, aufrufe, reassignsId);
+    const work = zuordnung(wahl, tx, signedAmount, aufrufe, reassignsId, gbrPartners ? wahl.partnerNumber : undefined);
     if (work) return ausfuehren.runAndAdvance(work, signedAmount === tx.open);
   }
 
@@ -315,6 +321,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     ...ausfuehren,
     gesellschaft,
     gemeldeteMonate,
+    gbrPartners,
     wahl,
     reassignment,
     setReassignment,

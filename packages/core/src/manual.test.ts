@@ -87,12 +87,13 @@ describe("manuelle Buchung", () => {
   it.each([
     ["SKR03", "1200"],
     ["SKR04", "1800"],
-  ] as const)("%s: erklärt im Einzelunternehmen den Bank-Anfangsbestand", (kr, bank) => {
+  ] as const)("%s: erklärt mit EÜR den Bank-Anfangsbestand", (kr, bank) => {
     const lines = [line("9000", 100, 0), line(bank, 0, 100)];
     const bisher = [`Zeile 1: Konto 9000 ist ein Vortrags- oder statistisches Konto`, `Zeile 2: Konto ${bank} führt das Nebenbuch Bank`];
     const hinweis =
-      "Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung. Die EÜR erfasst Betriebseinnahmen und Betriebsausgaben. Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter Bank";
+      "Mit EÜR braucht der Bank-Anfangsbestand keine Buchung. Die EÜR erfasst Betriebseinnahmen und Betriebsausgaben. Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter Bank";
     expect(manualPostingIssues(lines, kr, "einzelunternehmen")).toEqual([...bisher, hinweis]);
+    expect(manualPostingIssues(lines, kr, "gbr")).toEqual([...bisher, hinweis]);
     expect(manualPostingIssues(lines, kr, "gmbh")).toEqual(bisher);
     expect(manualPostingIssues(lines, kr, "ug")).toEqual(bisher);
     expect(manualPostingIssues([line("9009", 100, 0), line("4900", 0, 100)], kr, "einzelunternehmen")).toContain(hinweis);

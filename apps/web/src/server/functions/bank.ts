@@ -10,7 +10,7 @@ import {
   steuerartenFor,
   vorauswahlUmsatz,
 } from "@haben/core";
-import { loadCompany } from "../modules/stammdaten/index.ts";
+import { listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
 import { storePayoutView } from "../modules/stores/index.ts";
 import { zuordnungAuswahl } from "./bank-zuordnung.ts";
 import { createServerFn } from "@tanstack/react-start";
@@ -82,7 +82,7 @@ export const getBankOverview = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const suche = { text: data.suche, von: data.von, bis: data.bis };
-    const accounts = await listAccounts();
+    const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
     // „Alle Konten“ erst ab zwei Konten; mit einem zeigt die Seite dieses
     const allAccounts = data.konto === "alle" && accounts.length > 1;
     const shown = allAccounts ? accounts : [accounts.find((a) => a.id === data.konto) ?? accounts[0]].filter((a) => a !== undefined);
@@ -96,6 +96,7 @@ export const getBankOverview = createServerFn({ method: "GET" })
     const excludeBlockedBy = account && !allAccounts ? await excludeBlocker(account.id) : null;
     return {
       accounts,
+      gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
       /** Monate mit abgegebener Voranmeldung: danach ist der Tag der Aufhebung vorbelegt (#782) */
       gemeldeteMonate: await gemeldeteVoranmeldungen(),
       accountId: allAccounts ? null : (account?.id ?? null),
@@ -119,19 +120,16 @@ export const getBankOverview = createServerFn({ method: "GET" })
             klaerung: await klaerungView(detail.transaction.id),
           }
         : null,
-      directKinds: await (async () => {
-        const { rechtsform } = await loadCompany();
-        // Auf einem privaten Konto entfallen vier Angebote (#873)
-        return direktBuchungenFuerKonto(rechtsform, account?.purpose ?? "geschaeft").map((value) => ({
-          value,
-          label: directBookingLabel(value, rechtsform),
-        }));
-      })(),
+      // Auf einem privaten Konto entfallen vier Angebote (#873)
+      directKinds: direktBuchungenFuerKonto(company.rechtsform, account?.purpose ?? "geschaeft").map((value) => ({
+        value,
+        label: directBookingLabel(value, company.rechtsform),
+      })),
       /** Steuerzahlung: Steuerarten der Rechtsform und Teile (Steuer, Zinsen, Zuschläge) */
-      steuerarten: steuerartenFor((await loadCompany()).rechtsform).map((value) => ({ value, label: STEUERARTEN[value] })),
+      steuerarten: steuerartenFor(company.rechtsform).map((value) => ({ value, label: STEUERARTEN[value] })),
       steuerPosten: STEUER_POSTEN_KEYS.map((value) => ({ value, label: STEUER_POSTEN[value] })),
       ...(await zuordnungAuswahl(account?.purpose ?? "geschaeft")),
-      ...(({ kleinunternehmer, kontenrahmen }) => ({ kleinunternehmer, kontenrahmen }))(await loadCompany()),
+      ...(({ kleinunternehmer, kontenrahmen }) => ({ kleinunternehmer, kontenrahmen }))(company),
       /** Darlehen mit Bestand und die Teile einer Rate */
       loans: (await listLoans()).map((l) => ({ value: l.id, label: `${l.name} · Bestand ${formatEuro(l.balance)}` })),
       loanParts: DARLEHEN_TEIL_KEYS.map((value) => ({ value, label: DARLEHEN_TEILE[value] })),

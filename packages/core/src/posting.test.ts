@@ -342,6 +342,8 @@ describe("Zahlungen", () => {
       expect(directBookingsFor(rechtsform)).not.toContain("spende");
       expect(() => directPosting("spende", -100, "SKR03", rechtsform)).toThrow("gibt es nicht in GmbH und UG");
     }
+    expect(directBookingsFor("gbr")).not.toContain("spende");
+    expect(() => directPosting("spende", -100, "SKR03", "gbr")).toThrow("gibt es nur im Einzelunternehmen");
     expect(() => directPosting("kapest", -100, "SKR03", "einzelunternehmen")).toThrow("gibt es nur in GmbH und UG");
   });
 

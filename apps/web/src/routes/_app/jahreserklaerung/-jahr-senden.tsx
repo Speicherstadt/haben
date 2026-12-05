@@ -40,12 +40,14 @@ export function SubmitPanel({
   const blocked = Boolean(sperrgrund);
   const berechnet = form === "ust" ? data.ust.abschluss : form === "euer" ? data.euer.gewinn : 0;
   // Die Zahl der Tabelle: mit Vermerk der erklärte Betrag (der Dialog fehlt dann ohnehin)
-  const ergebnis = jahresergebnisFakt(form, form === "ust" ? data.ust.anzeige.abschluss : form === "euer" ? data.euer.gewinn : data.est.gewinn);
+  const ergebnis = jahresergebnisFakt(form, form === "ust" ? data.ust.anzeige.abschluss : form === "euer" ? data.euer.gewinn : (data.est?.gewinn ?? 0));
+  // Die Anlage EÜR einer GbR gehört zu ihrer Feststellungserklärung; Haben sendet sie nicht und füllt sie nicht vor (#639)
+  const uebertragbar = form !== "euer" || data.rechtsform !== "gbr";
 
   // Ohne eigene Hersteller-ID ist Mein ELSTER der Weg, der geht: er steht zuerst, Vermerk und Senden über ERiC darunter (#2114)
   const ohneSenden = !data.herstellerIdConfigured;
   const berichtigung = form === "euer" && sent && data.euer.iabBerichtigung;
-  const senden = !submitted && (
+  const senden = uebertragbar && !submitted && (
     <ElsterSubmit
       setup={data}
       title={berichtigung ? "Anlage EÜR berichtigen" : `${FORM_LABEL[form]} übermitteln`}
@@ -71,7 +73,7 @@ export function SubmitPanel({
       }
     />
   );
-  const meinElster = ohneSenden && !sent && !submitted && (
+  const meinElster = uebertragbar && ohneSenden && !sent && !submitted && (
     <MeinElsterWerte load={() => loadWerte({ data: { form, year: data.year } })} label={`${FORM_LABEL[form]} ${data.year}`} sperrgrund={sperrgrund} />
   );
 

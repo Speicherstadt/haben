@@ -52,6 +52,7 @@ export function zuordnungText(a: Allocation, gesellschaft: boolean): string {
     a.steuerLabel ? `: ${a.steuerLabel}` : "",
     a.darlehenLabel ? `: ${a.darlehenLabel}` : "",
     a.kategorieLabel ? `: ${a.kategorieLabel}` : "",
+    a.gbrPartner ? ` · ${a.gbrPartner}` : "",
   ].join("");
 }
 

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { isKapitalgesellschaft, ownerLabels, privatZulaessig, RECHTSFORM_KEYS } from "./rechtsform.ts";
 
 describe("Rechtsform", () => {
-  it("kennt einen Privatanteil nur im Einzelunternehmen (#1975)", () => {
-    expect(RECHTSFORM_KEYS.filter(privatZulaessig)).toEqual(["einzelunternehmen"]);
+  it("kennt einen Privatanteil nur im Einzelunternehmen und in der GbR (#1975, #639)", () => {
+    expect(RECHTSFORM_KEYS.filter(privatZulaessig)).toEqual(["einzelunternehmen", "gbr"]);
   });
 
-  it("GmbH und UG sind Kapitalgesellschaften, das Einzelunternehmen nicht", () => {
+  it("GmbH und UG sind Kapitalgesellschaften, Einzelunternehmen und GbR nicht", () => {
     expect(RECHTSFORM_KEYS.filter(isKapitalgesellschaft)).toEqual(["gmbh", "ug"]);
   });
 

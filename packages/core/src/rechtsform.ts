@@ -2,9 +2,11 @@
  * Rechtsform des Unternehmens. Sie bestimmt, wohin Geld zwischen Unternehmen und Inhaber bzw. Gesellschafter gebucht wird
  * und welche Erklärungen es gibt: Ein Einzelunternehmen hat Privatkonten, EÜR und Einkommensteuer. Eine Kapitalgesellschaft
  * (GmbH, UG) hat kein Privat; was zwischen ihr und dem Gesellschafter fließt, steht auf dem Gesellschafter-Verrechnungskonto.
+ * Die GbR mit EÜR verwendet Einlagen und Entnahmen. Die Gewinnanteile werden gesondert und einheitlich festgestellt (§ 180 AO).
  */
 export const RECHTSFORMEN = {
   einzelunternehmen: "Einzelunternehmen",
+  gbr: "GbR (mit EÜR)",
   gmbh: "GmbH",
   ug: "UG (haftungsbeschränkt)",
 } as const;
@@ -14,8 +16,8 @@ export type Rechtsform = keyof typeof RECHTSFORMEN;
 export const RECHTSFORM_KEYS = Object.keys(RECHTSFORMEN) as [Rechtsform, ...Rechtsform[]];
 
 /** GmbH und UG sind Kapitalgesellschaften (§ 1 Abs. 1 Nr. 1 KStG), sie bilanzieren und haben keine Privatsphäre */
-export function isKapitalgesellschaft(rechtsform: Rechtsform): boolean {
-  return rechtsform !== "einzelunternehmen";
+export function isKapitalgesellschaft(rechtsform: Rechtsform): rechtsform is "gmbh" | "ug" {
+  return rechtsform === "gmbh" || rechtsform === "ug";
 }
 
 /** Ob es in dieser Rechtsform einen Privatanteil gibt (Prozent am Beleg oder Privatentnahme, #1975); GmbH und UG kennen kein Privat */

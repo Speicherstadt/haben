@@ -1,3 +1,4 @@
+import { gbrPartnerForPosting, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 // Zuordnung eines Umsatzes: Arten, Schemata und Buchung eines Teils, auch als Aufteilung
 import { insertAllocation } from "./settlement-store.ts";
 import { randomUUID } from "node:crypto";
@@ -98,7 +99,7 @@ async function assertLohnOffen(tx: Tx, kind: LohnZahlung, amount: Cents, kontenr
   );
 }
 
-const reassignmentSchema = z.object({ reassignsId: z.uuid().nullish() });
+const reassignmentSchema = z.object({ reassignsId: z.uuid().nullish(), partnerNumber: gbrPartnerNumberSchema.optional() });
 
 const allocationTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("invoice"), transactionId: z.uuid(), invoiceId: z.uuid(), amount: inCents(z.number().int()) }),
@@ -173,6 +174,7 @@ export async function bookPart(
   // Eine Aufladung gibt es nur im Einzelunternehmen (#1356): Eine Gesellschaft mit Bilanz weist den Betrag bis zur
   // Rechnung als Forderung aus (§ 246 Abs. 1 HGB), nicht als Aufwand; die Auswahl bietet sie dort auch nicht an
   if (!aufRechtsformAngeboten(part.kind, company.rechtsform)) throw new BankError(AUFLADUNG_NICHT_BUCHBAR);
+  const gbrPartnerNumber = await gbrPartnerForPosting(tx, company.rechtsform === "gbr" && part.kind === "privat", part.partnerNumber);
   const source = await reassignmentSource(tx, bank.id, part.amount, part.reassignsId);
   const date = source?.date ?? bank.bookingDate;
   let lines: PostingLine[];
@@ -229,6 +231,7 @@ export async function bookPart(
     description,
     sourceType: "allocation",
     sourceId: allocation!.id,
+    gbrPartnerNumber,
     lines: onLedger(lines, company.kontenrahmen, bank),
   });
   // Zahlung vor der Ausführung (#693): Die vorausdatierte Freigabe zurücknehmen, den Rest wieder festschreiben —

@@ -1,4 +1,4 @@
-import { currentYear, formatEuro, type PauschaleArt, isKapitalgesellschaft } from "@haben/core";
+import { currentYear, formatEuro, type PauschaleArt } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod/mini";
@@ -29,7 +29,7 @@ const ARTEN: { value: PauschaleArt; label: string }[] = [
 ];
 function PauschalenPage() {
   const { rechtsform } = Route.useRouteContext();
-  if (isKapitalgesellschaft(rechtsform)) return <OnlyEinzelunternehmen />;
+  if (rechtsform !== "einzelunternehmen") return <OnlyEinzelunternehmen />;
   return <PauschalenList />;
 }
 

@@ -21,6 +21,7 @@ export {
   messageIssues,
   messageSchema,
   prepaymentBasis,
+  prepaymentBasisFor,
   sendBankChange,
   sendMessage,
 } from "./finanzamt.ts";

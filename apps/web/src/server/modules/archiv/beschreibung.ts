@@ -41,6 +41,7 @@ const TYPEN: { pfad: RegExp; zahlen: string[]; daten: string[] }[] = [
     zahlen: ["Betrag bisher", "Betrag geliefert"],
     daten: ["Buchungstag bisher", "Buchungstag geliefert"],
   },
+  { pfad: /^steuer\/feststellung\.csv$/, zahlen: ["Gewinnanteil EUR", "Einlagen EUR", "Entnahmen EUR"], daten: [] },
   // Kassenbuch (cashBookCsv): Einnahme und Ausgabe sind je Zeile eine von beiden, die andere bleibt leer; der Anfangsbestand hat nur den Bestand
   { pfad: /^kasse\/kassenbuch\.csv$/, zahlen: ["Einnahme", "Ausgabe", "Bestand"], daten: ["Datum"] },
 ];

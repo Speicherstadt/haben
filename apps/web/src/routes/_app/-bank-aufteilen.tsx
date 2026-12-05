@@ -5,6 +5,7 @@ import { DarlehenFelder, darlehenWahlFuer, type DarlehenOptionen, type DarlehenW
 import { KategorieFelder, kategorieWahlFuer, type KategorieOptionen, type KategorieWahl } from "../../components/KategorieFelder.tsx";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { Field } from "../../components/Field.tsx";
+import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { DARLEHEN_OPTION, type Data, type Detail, KATEGORIE_OPTION, STEUER_OPTION, itemLabel, itemTarget } from "./-bank-daten.ts";
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
@@ -23,7 +24,7 @@ type SplitTargetPart =
   | { kind: "kategorie"; amount: number; kategorie: KategorieWahl }
   | { kind: DirectBooking; amount: number };
 
-export type SplitPart = SplitTargetPart & { reassignsId?: string | null };
+export type SplitPart = SplitTargetPart & { reassignsId?: string | null; partnerNumber?: number };
 
 export interface SplitRow {
   key: number;
@@ -31,6 +32,7 @@ export interface SplitRow {
   target: string;
   amount: string;
   reassignment?: string;
+  partnerNumber?: number;
   /** Nur bei "steuer": Steuerart, Bezugsjahr und Teil */
   steuer: SteuerWahl;
   /** Nur bei "darlehen": Darlehen und Teil der Rate */
@@ -81,6 +83,7 @@ export function teilFehler(
   rest: number,
   open: number,
   sources: Detail["reassignment"] = [],
+  gbr = false,
 ): Record<string, string | null> {
   return Object.fromEntries(
     rows.flatMap((r, i) => [
@@ -101,6 +104,7 @@ export function teilFehler(
                 : `Zusammen sind ${formatDecimal(Math.abs(rest))} € zu viel verteilt.`
               : null,
       ],
+      [`partner-${r.key}`, gbr && r.target === "privat" && !r.partnerNumber ? "Wähle einen Gesellschafter." : null],
       [`jahr-${r.key}`, r.target === "steuer" && !steuerangabe(r.steuer) ? BEZUGSJAHR_FEHLER : null],
       [`herkunft-${r.key}`, reassignmentError(sources, parsed[i] ?? null, r.reassignment)],
     ]),
@@ -114,7 +118,7 @@ function toPart(row: SplitRow, amount: number): SplitPart {
   if (row.target === "steuer" && angabe) return { kind: "steuer", amount, steuer: angabe };
   if (row.target === "darlehen") return { kind: "darlehen", amount, darlehen: row.darlehen };
   if (row.target === "kategorie") return { kind: "kategorie", amount, kategorie: row.kategorie };
-  return { kind: row.target as DirectBooking, amount };
+  return { kind: row.target as DirectBooking, amount, partnerNumber: row.target === "privat" ? row.partnerNumber : undefined };
 }
 
 function SplitTargetField({
@@ -168,20 +172,36 @@ function SplitTargetField({
   );
 }
 
-/** Weitere Angaben eines Teils je nach Ziel: Steuerart und Jahr, Darlehen oder Kategorie; über die ganze Breite der Zeile */
+/**
+ * Weitere Angaben eines Teils je nach Ziel: Steuerart und Jahr, Darlehen, Kategorie oder bei der GbR der Gesellschafter
+ * einer Einlage oder Entnahme (#639); über die ganze Breite der Zeile
+ */
 function ZielFelder({
   row,
   amount,
   optionen,
   jahrFehler,
+  partnerFehler,
   update,
 }: {
   row: SplitRow;
   amount: number | null;
-  optionen: { steuer: SteuerOptionen; darlehen: DarlehenOptionen; kategorie: KategorieOptionen };
+  optionen: { steuer: SteuerOptionen; darlehen: DarlehenOptionen; kategorie: KategorieOptionen; gbrPartners?: Data["gbrPartners"] };
   jahrFehler: string | undefined;
+  partnerFehler: string | undefined;
   update: (patch: Partial<SplitRow>) => void;
 }) {
+  if (row.target === "privat" && optionen.gbrPartners)
+    return (
+      <div style={{ gridColumn: "1 / -1" }}>
+        <GbrPartnerSelect
+          partners={optionen.gbrPartners}
+          value={row.partnerNumber}
+          onChange={(partnerNumber) => update({ partnerNumber })}
+          error={partnerFehler}
+        />
+      </div>
+    );
   if (row.target === "steuer")
     return (
       <div style={{ gridColumn: "1 / -1" }}>
@@ -211,6 +231,7 @@ export function SplitForm({
   splitCandidates,
   reassignmentDetail,
   gesellschaft,
+  gbrPartners,
   directKinds,
   steuerOptionen,
   darlehenOptionen,
@@ -226,6 +247,7 @@ export function SplitForm({
   splitCandidates: SplitTarget[];
   reassignmentDetail: Pick<Detail, "transaction" | "reassignment" | "allocations">;
   gesellschaft: boolean;
+  gbrPartners?: Data["gbrPartners"];
   directKinds: Data["directKinds"];
   steuerOptionen: SteuerOptionen;
   darlehenOptionen: DarlehenOptionen;
@@ -246,7 +268,7 @@ export function SplitForm({
   const sum = parsed.reduce<number>((s, p) => s + (p ?? 0), 0);
   const rest = tx.open - sum;
   const sources = reassignmentDetail.reassignment;
-  const { form, error, check } = useSubmitCheck(teilFehler(rows, parsed, rest, tx.open, sources));
+  const { form, error, check } = useSubmitCheck(teilFehler(rows, parsed, rest, tx.open, sources, Boolean(gbrPartners)));
 
   function update(key: number, patch: Partial<SplitRow>) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -318,8 +340,9 @@ export function SplitForm({
           <ZielFelder
             row={row}
             amount={parsed[index] ?? null}
-            optionen={{ steuer: steuerOptionen, darlehen: darlehenOptionen, kategorie: kategorieOptionen }}
+            optionen={{ steuer: steuerOptionen, darlehen: darlehenOptionen, kategorie: kategorieOptionen, gbrPartners }}
             jahrFehler={error(`jahr-${row.key}`)}
+            partnerFehler={error(`partner-${row.key}`)}
             update={(patch) => update(row.key, patch)}
           />
         </div>

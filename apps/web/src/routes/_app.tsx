@@ -12,7 +12,7 @@ import { isDialogOpen } from "../components/ConfirmDialog.tsx";
 import { ariaKuerzel } from "../lib/tastatur.ts";
 import { PALETTE_ALT_KUERZEL, PALETTE_KUERZEL } from "../lib/tastenkuerzel.ts";
 import { DESKTOP_MEDIA, useEinklappKuerzel } from "../lib/use-einklapp-kuerzel.ts";
-import { NAV_GROUPS, STEUERBERATUNG_NAV, navLinkSichtbar } from "../lib/navigation.ts";
+import { NAV_GROUPS, STEUERBERATUNG_NAV, sichtbareNavGruppen } from "../lib/navigation.ts";
 import { readNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "../lib/nav-rail.ts";
 import { NavMarkSymbol } from "../components/NavMarkSymbol.tsx";
 import { usePageHeadHeight, useScrolled } from "../lib/use-page-head.ts";
@@ -201,6 +201,7 @@ function useSsoKonto(user: AppKontext["user"]) {
 function AppLayout() {
   const { user, rechtsform, eigeneSeiten, hatMitarbeiter, ausgeblendet, firmen, firmenportal, firma, oidc, betreiber } = Route.useRouteContext();
   const gesellschaft = isKapitalgesellschaft(rechtsform);
+  const gbr = rechtsform === "gbr";
   const inhaber = user.role === "inhaber";
   const groups = inhaber ? NAV_GROUPS : STEUERBERATUNG_NAV;
   const router = useRouter();
@@ -224,9 +225,7 @@ function AppLayout() {
   const main = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstPath = useRef(resolvedPathname);
-  const sichtbareGruppen = groups
-    .map((group) => ({ ...group, links: group.links.filter((link) => navLinkSichtbar(link, { gesellschaft, hatMitarbeiter, ausgeblendet })) }))
-    .filter((group) => group.links.length > 0);
+  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet });
   usePageHeadHeight(main);
   const scrolled = useScrolled();
 
@@ -305,6 +304,7 @@ function AppLayout() {
         onNavigate={() => setMenuOpen(false)}
         inhaber={inhaber}
         gesellschaft={gesellschaft}
+        gbr={gbr}
         hatMitarbeiter={hatMitarbeiter}
         ausgeblendet={ausgeblendet}
         eigeneSeiten={eigeneSeiten}

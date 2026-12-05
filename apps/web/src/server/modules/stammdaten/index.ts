@@ -230,3 +230,13 @@ export {
   alteStandardEinleitungen,
 } from "./uebernahme.ts";
 export { gestaltungUebernehmen } from "./uebernahme-gestaltung.ts";
+export {
+  gbrPartnerForPosting,
+  gbrPartnerNumberSchema,
+  gbrPartnerSchema,
+  gbrSharesSchema,
+  gleicheTeileFestschreiben,
+  listGbrPartners,
+  saveGbrPartner,
+  saveGbrShares,
+} from "./gbr.ts";

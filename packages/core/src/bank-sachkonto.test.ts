@@ -82,7 +82,7 @@ describe("Bank-Sachkonten in den Regeln der Buchhaltung", () => {
   ] as const)("%s: Umbuchung auf %s im Einzelunternehmen nennt den Bank-Anfangsbestand wie bei der Bank", (kr, konto) => {
     // Gegenkonto ohne Saldenvortrag (9000 löste den Hinweis schon allein aus): SKR03 1590 bzw. SKR04 1370 Durchlaufende Posten
     const issues = manualPostingIssues([line(konto, 100, 0), line(kr === "SKR03" ? "1590" : "1370", 0, 100)], kr, "einzelunternehmen", "umbuchung");
-    expect(issues.join()).toContain("Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung");
+    expect(issues.join()).toContain("Mit EÜR braucht der Bank-Anfangsbestand keine Buchung");
   });
 
   it.each([

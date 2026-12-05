@@ -1,13 +1,12 @@
 import { insertCashEntry } from "./settlement-store.ts";
 import { UserError } from "../../errors.ts";
 import {
-  bareinnahmeText,
   CASH_BOOKINGS,
-  cashEntryLabel,
   cashPosting,
   formatEuro,
   invoiceCashPaymentPosting,
   recordedTaxShares,
+  reverseManualPosting,
   zeilenWieHeute,
   type CashBooking,
   type Cents,
@@ -15,12 +14,12 @@ import {
   type PostingLine,
   inCents,
 } from "@haben/core";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { openBooks, openingCash, post, reverseLinesIn } from "../buchhaltung/index.ts";
-import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { loadCompany, versteuerungForYear } from "../stammdaten/index.ts";
+import { schema, type Db, type Tx } from "../../db/index.ts";
+import { gbrPartnerForPosting, gbrPartnerNumberSchema, versteuerungForYear } from "../stammdaten/index.ts";
 import { invoiceTotalsById, lockInvoice } from "../rechnungen/index.ts";
 import { negatedShares } from "./settled-amounts.ts";
 import { reverseWriteOffRow } from "./write-offs.ts";
@@ -51,6 +50,7 @@ export const cashInputSchema = z.object({
   /** Cent, immer positiv; die Richtung folgt aus der Art */
   amount: inCents(z.number().int().min(1, "Betrag fehlt").max(100_000_000)),
   text: z.string().trim().max(300).default(""),
+  partnerNumber: gbrPartnerNumberSchema.optional(),
 });
 
 export type CashInput = z.input<typeof cashInputSchema>;
@@ -156,15 +156,25 @@ export async function reverseDocumentCashEntry(tx: Tx, input: { documentId: stri
   });
 }
 
-async function postCash(tx: Tx, input: { id: string; date: string; amount: Cents; kind: CashBooking; text: string; reversesId?: string | null }) {
+async function postCash(
+  tx: Tx,
+  input: { id: string; date: string; amount: Cents; kind: CashBooking; text: string; partnerNumber?: number; reversesId?: string | null },
+) {
   const books = await openBooks(tx);
+  const { kind } = CASH_BOOKINGS[input.kind];
+  const gbrMovement = books.rechtsform === "gbr" && kind === "privat";
+  const gbrPartnerNumber = input.reversesId ? null : await gbrPartnerForPosting(tx, gbrMovement, input.partnerNumber);
+  // Beim Storno die Seite auf demselben Einlagen- oder Entnahmekonto drehen, damit der Betrag das ursprüngliche Konto ausgleicht.
+  const gbrStorno = Boolean(input.reversesId) && gbrMovement;
+  const lines = cashPosting(kind, gbrStorno ? -input.amount : input.amount, books.kontenrahmen, books.rechtsform);
   return post(tx, books, {
     date: input.date,
     description: input.text,
     sourceType: "kasse",
     sourceId: input.id,
     reversesId: input.reversesId,
-    lines: cashPosting(CASH_BOOKINGS[input.kind].kind, input.amount, books.kontenrahmen, books.rechtsform),
+    gbrPartnerNumber,
+    lines: gbrStorno ? reverseManualPosting(lines) : lines,
   });
 }
 
@@ -179,7 +189,7 @@ export async function createCashEntry(actor: string, input: CashInput, today: st
     await tx.execute(lock);
     await assertNeverNegative(tx, parsed.date, amount);
     const id = crypto.randomUUID();
-    const journalEntryId = await postCash(tx, { id, date: parsed.date, amount, kind: parsed.kind, text });
+    const journalEntryId = await postCash(tx, { id, date: parsed.date, amount, kind: parsed.kind, text, partnerNumber: parsed.partnerNumber });
     const [row] = await insertCashEntry(tx, { id, number: await nextNumber(tx), date: parsed.date, amount, kind: parsed.kind, text, journalEntryId });
     return row!;
   });
@@ -296,82 +306,4 @@ async function reverseBookedCashEntry(tx: Tx, original: CashEntry, date: string)
   return row!;
 }
 
-/** Kassenbuch eines Jahres mit Anfangsbestand und Bestand nach jeder Zeile */
-export async function cashBook(year: number) {
-  const rows = await db
-    .select({
-      id: schema.cashEntries.id,
-      number: schema.cashEntries.number,
-      date: schema.cashEntries.date,
-      amount: schema.cashEntries.amount,
-      kind: schema.cashEntries.kind,
-      text: schema.cashEntries.text,
-      documentId: schema.cashEntries.documentId,
-      invoiceId: schema.cashEntries.invoiceId,
-      invoiceNumber: schema.invoices.number,
-      taxTreatment: schema.cashEntries.taxTreatment,
-      taxRate: schema.cashEntries.taxRate,
-      reversesId: schema.cashEntries.reversesId,
-    })
-    .from(schema.cashEntries)
-    .leftJoin(schema.invoices, eq(schema.invoices.id, schema.cashEntries.invoiceId))
-    .orderBy(asc(schema.cashEntries.date), asc(schema.cashEntries.number));
-  const start = `${year}-01-01`;
-  const end = `${year + 1}-01-01`;
-  // Eröffnungsbestand aus dem Journal (Eröffnung am 1. Januar) gehört zum Anfangsbestand seines Jahres
-  const openings = await openingCash();
-  const openingUntil = (date: string) => openings.filter((o) => o.date <= date).reduce((s, o) => s + o.amount, 0);
-  const opening = rows.filter((r) => r.date < start).reduce((s, r) => s + r.amount, 0) + openingUntil(start);
-  const reversed = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
-  let balance = opening;
-  const entries = rows
-    .filter((r) => r.date >= start && r.date < end)
-    .map((r) => {
-      balance += r.amount;
-      return { ...r, balance, reversed: reversed.has(r.id) };
-    });
-  const { rechtsform } = await loadCompany();
-  const current = rows.reduce((s, r) => s + r.amount, 0) + openingUntil("9999-12-31");
-  return { year, rechtsform, opening, closing: balance, current, entries };
-}
-
-/** Gequotetes Textfeld; beginnt es mit = + - @, wird ein ' vorangestellt, damit Excel es nicht als Formel ausführt */
-const csvText = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
-const csvAmount = (cents: Cents) => (cents / 100).toFixed(2).replace(".", ",");
-
-/** Kassenbuch als CSV (Semikolon, Dezimalkomma, UTF-8 mit BOM), wie die übrigen Exporte */
-export async function cashBookCsv(year: number): Promise<string> {
-  const book = await cashBook(year);
-  const lines = [
-    ["Nr.", "Datum", "Art", "Text", "Einnahme", "Ausgabe", "Bestand", "Beleg-ID", "Storno von", "Rechnung", "Steuer"].map(csvText).join(";"),
-    [
-      csvText(""),
-      csvText(`${year}-01-01`),
-      csvText("Anfangsbestand"),
-      csvText(""),
-      "",
-      "",
-      csvAmount(book.opening),
-      csvText(""),
-      csvText(""),
-      csvText(""),
-      csvText(""),
-    ].join(";"),
-    ...book.entries.map((e) =>
-      [
-        String(e.number),
-        csvText(e.date),
-        csvText(cashEntryLabel(e.kind, book.rechtsform)),
-        csvText(e.text),
-        e.amount > 0 ? csvAmount(e.amount) : "",
-        e.amount < 0 ? csvAmount(-e.amount) : "",
-        csvAmount(e.balance),
-        csvText(e.documentId ?? ""),
-        csvText(e.reversesId ?? ""),
-        csvText(e.invoiceNumber ?? ""),
-        csvText(e.taxTreatment && e.taxRate !== null ? bareinnahmeText({ behandlung: e.taxTreatment, steuersatz: e.taxRate }) : ""),
-      ].join(";"),
-    ),
-  ];
-  return `\uFEFF${lines.join("\r\n")}\r\n`;
-}
+export { cashBook, cashBookCsv } from "./cash-book.ts";

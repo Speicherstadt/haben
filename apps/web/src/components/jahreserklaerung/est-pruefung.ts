@@ -3,7 +3,7 @@ import { type ArbeitnehmerDraft, anlageNLesen } from "./anlage-n-pruefung.ts";
 import { betragLesen, type Fehler } from "./eingabe-pruefung.ts";
 import type { Data } from "./typen.ts";
 
-type Kind = Data["est"]["angaben"]["kinder"][number];
+type Kind = NonNullable<Data["est"]>["angaben"]["kinder"][number];
 export type KindDraft = Omit<Kind, "kinderbetreuung"> & { key: number; kinderbetreuung: string };
 
 /** Die sechs Arten, die der Vordruck für Einkommensersatzleistungen kennt (§ 32b EStG) */

@@ -32,6 +32,7 @@ export class FinanzamtError extends UserError {}
  * keine Zusammenveranlagung (docs/einrichtung.md, Rechtsform).
  */
 export function nurEinzelunternehmen(rechtsform: Rechtsform, was: string): void {
+  if (rechtsform === "gbr") throw new FinanzamtError(`${was} gibt es hier nur im Einzelunternehmen. Für die GbR gibt es die Feststellung.`);
   if (isKapitalgesellschaft(rechtsform)) throw new FinanzamtError(`${was} gibt es nur im Einzelunternehmen; eine GmbH oder UG zahlt keine Einkommensteuer.`);
 }
 
@@ -86,10 +87,20 @@ export interface PrepaymentBasis {
   priorBenefitsOmitted: boolean;
 }
 
+/**
+ * Die Zahlen für die Seite Finanzamt: Einkommensteuer-Vorauszahlungen hat nur ein Einzelunternehmen. Eine GmbH oder UG
+ * zahlt Körperschaftsteuer, der Gewinn einer GbR wird gesondert festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO).
+ */
+export async function prepaymentBasisFor(rechtsform: Rechtsform, today: string): Promise<PrepaymentBasis | null> {
+  return rechtsform === "einzelunternehmen" ? prepaymentBasis(today) : null;
+}
+
 /** Zahlen für den Antrag auf Herabsetzung der Einkommensteuer-Vorauszahlungen */
 export async function prepaymentBasis(today: string): Promise<PrepaymentBasis> {
   const year = Number(today.slice(0, 4));
-  const [current, last, company, latest] = await Promise.all([euerForYear(year), euerForYear(year - 1), loadCompany(), latestEstAngaben(year)]);
+  const company = await loadCompany();
+  if (company.rechtsform === "gbr") nurEinzelunternehmen(company.rechtsform, "Die Prognose der Einkommensteuer-Vorauszahlungen");
+  const [current, last, latest] = await Promise.all([euerForYear(year), euerForYear(year - 1), latestEstAngaben(year)]);
   const days = dayOfYear(today);
   const daysInYear = dayOfYear(`${year}-12-31`);
   const profitForecast = Math.round((current.gewinn * daysInYear) / days / 100) * 100;

@@ -8,7 +8,7 @@ import { ACTOR, dkbCsv, firma, kunde } from "./test-liquiditaet.ts";
  * Vorauszahlungen in der Liquiditätsvorschau (#1381) gegen Postgres: die letzte zugeordnete Zahlung je Steuerart
  * fortgeschrieben, Nachzahlungen für frühere Jahre und aufgehobene Zuordnungen zählen nicht; ohne Zahlung ein Viertel der
  * Prognose; ein nicht gezahlter Termin nach der letzten Zahlung bleibt überfällig stehen. Einzelunternehmen (ESt privat,
- * SKR03/Ist und SKR04/Soll) und GmbH (KSt, GewSt).
+ * SKR03/Ist und SKR04/Soll), GbR (nur GewSt) und GmbH (KSt, GewSt).
  */
 
 const PERSON = { veranlagung: "einzel", a: { vorname: "Max", name: "Muster", religion: "11" } };
@@ -115,6 +115,18 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
 
     await sql`update company set taxpayer = ${JSON.stringify({ ...PERSON, keineVorauszahlungen: true })}::jsonb`;
     expect(await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"))).toEqual([]);
+  }, 30_000);
+
+  it("GbR (SKR03, Ist): Gewerbesteuer fortgeschrieben, keine Einkommensteuer, auch nicht als Prognose (#639)", async () => {
+    // Persönliche Angaben (bei der GbR einer Ansprechperson) ändern nichts: Den Gewinn der GbR stellt das Finanzamt fest
+    await firma(sql, { rechtsform: "gbr", kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: PERSON });
+    await zahlungen([["17.08.26", 50_000, "gewst", 2026]]);
+    const posten = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
+    expect(kurz(posten)).toEqual([
+      ["2026-11-16", 50_000, "erwartet", false, "Gewerbesteuer, wie zuletzt gezahlt"],
+      ["2027-02-15", 50_000, "erwartet", false, "Gewerbesteuer, wie zuletzt gezahlt"],
+      ["2027-05-18", 50_000, "erwartet", false, "Gewerbesteuer, wie zuletzt gezahlt"],
+    ]);
   }, 30_000);
 
   it("GmbH (SKR04, Soll): Körperschaft- und Gewerbesteuer fortgeschrieben, nicht privat, ohne Prognose", async () => {

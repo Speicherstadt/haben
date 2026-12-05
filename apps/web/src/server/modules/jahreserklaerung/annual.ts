@@ -747,7 +747,7 @@ async function gesendeteEuerWerte(id: string) {
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
-  const est = await estYear(year, euer);
+  const est = company.rechtsform === "gbr" ? null : await estYear(year, euer);
   const base = [
     ...yearIssues(year, today),
     ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text: `Firmendaten: ${text}`, link: "/einstellungen", bereich: "firma" })),
@@ -772,7 +772,7 @@ export async function annualOverview(year: number, today: string) {
   // Ein Vermerk „außerhalb von Haben abgegeben“ nimmt den Meldungen zu Habens leerem Jahr den Grund (#869)
   const ustVermerk = submitted("ust");
   const euerVermerk = submitted("euer");
-  const estVermerk = submitted("est");
+  const estVermerk = est ? submitted("est") : null;
   const [ustZeilen, euerZeilen, estZeilen] = await Promise.all([
     erklaerteZeilen(ustVermerk?.id ?? null),
     erklaerteZeilen(euerVermerk?.id ?? null),
@@ -811,21 +811,23 @@ export async function annualOverview(year: number, today: string) {
     },
     // Was außerhalb von Haben an Einkommensteuer abgegeben wurde, weiß Haben ohne Vermerk nicht. Die Seite zeigt sie
     // deshalb nicht als offene Pflicht (#869).
-    est: {
-      ...est,
-      issues: [
-        ...base,
-        ...estIssues(company, euer),
-        ...ohneBetragHinweis(estVermerk, estZeilen),
-        ...estAbweichungHinweis(estZeilen, est),
-        ...(await homeofficeIssues(year, est)),
-        ...(await arbeitszimmerIssues(year, est)),
-      ],
-      sent: sent("est"),
-      submitted: estVermerk,
-      erklaert: estZeilen,
-      verwaltet: false,
-    },
+    est: est
+      ? {
+          ...est,
+          issues: [
+            ...base,
+            ...estIssues(company, euer),
+            ...ohneBetragHinweis(estVermerk, estZeilen),
+            ...estAbweichungHinweis(estZeilen, est),
+            ...(await homeofficeIssues(year, est)),
+            ...(await arbeitszimmerIssues(year, est)),
+          ],
+          sent: sent("est"),
+          submitted: estVermerk,
+          erklaert: estZeilen,
+          verwaltet: false,
+        }
+      : null,
     history,
     versteuerung: await versteuerungForYear(year),
     rechtsform: company.rechtsform,
@@ -911,6 +913,9 @@ type Checked = { company: Awaited<ReturnType<typeof loadCompany>>; data: UstYear
 /** Firmendaten und Werte des Jahres; Fehler aus den Prüfungen brechen ab */
 export async function checkAnnual(form: AnnualForm, year: number, today: string): Promise<Checked> {
   const company = await loadCompany();
+  if (form !== "ust" && company.rechtsform === "gbr") {
+    throw new AnnualError("Für die GbR stehen die Anlage EÜR und der Gewinn je Gesellschafter unter Feststellung zur Übernahme nach Mein ELSTER bereit.");
+  }
   // Eine Kapitalgesellschaft bilanziert und zahlt Körperschaftsteuer: keine Anlage EÜR, keine Einkommensteuer
   if (form !== "ust" && isKapitalgesellschaft(company.rechtsform)) {
     throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR und keine Einkommensteuererklärung ab.`);

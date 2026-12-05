@@ -82,7 +82,9 @@ export function directBookingText(kind: DirectBooking, rechtsform: Rechtsform, c
  */
 export function directBookingsFor(rechtsform: Rechtsform): DirectBooking[] {
   const gmbh = isKapitalgesellschaft(rechtsform);
-  return (Object.keys(DIRECT_BOOKINGS) as DirectBooking[]).filter((kind) => (kind === "kapest" ? gmbh : kind === "spende" ? !gmbh : true));
+  return (Object.keys(DIRECT_BOOKINGS) as DirectBooking[]).filter((kind) =>
+    kind === "kapest" ? gmbh : kind === "spende" ? rechtsform === "einzelunternehmen" : true,
+  );
 }
 
 /** Schlüssel in ACCOUNTS, hinter dem genau eine Kontonummer steht (nicht je Steuersatz oder Behandlung) */
@@ -104,6 +106,7 @@ const GEGENKONTO: Partial<Record<DirectBooking, EinKonto>> = {
 export function directPosting(kind: DirectBooking, amount: Cents, kontenrahmen: Kontenrahmen, rechtsform: Rechtsform): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
   if (!directBookingsFor(rechtsform).includes(kind)) {
+    if (kind === "spende" && rechtsform === "gbr") throw new Error("Die Buchungsart „Spende“ gibt es nur im Einzelunternehmen.");
     throw new Error(`${DIRECT_BOOKINGS[kind]} gibt es ${kind === "spende" ? "nicht in GmbH und UG" : "nur in GmbH und UG"}`);
   }
   const counter = isLohnZahlung(kind)

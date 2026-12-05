@@ -199,7 +199,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: Abgabe vermerken (Postgre
 
   it("nimmt bei der Einkommensteuererklärung keinen Betrag an, auch nicht Habens Schätzung (#1073)", async () => {
     // Das Übermittlungsprotokoll der Einkommensteuer nennt keinen Steuerbetrag; eine Schätzung gehört nicht in den Vermerk
-    const geschaetzt = (await annual.annualOverview(2025, TODAY)).est.prognose.verbleibend;
+    const geschaetzt = (await annual.annualOverview(2025, TODAY)).est!.prognose.verbleibend;
     await expect(
       jahresvermerk.vermerkeJahresabgabe(
         actor,
@@ -431,7 +431,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: Abgabe vermerken (Postgre
     expect(est.amount).toBeNull();
 
     const uebersicht = await annual.annualOverview(2025, TODAY);
-    expect(uebersicht.est.submitted).toMatchObject({ transferTicket: "EST123456789", amount: null });
+    expect(uebersicht.est!.submitted).toMatchObject({ transferTicket: "EST123456789", amount: null });
     expect(await jahresvermerk.jahresvermerke(2025)).toHaveLength(1);
   });
 

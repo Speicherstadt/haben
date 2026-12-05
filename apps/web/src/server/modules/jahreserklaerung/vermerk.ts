@@ -11,6 +11,7 @@ import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { underSendLock } from "../elster/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { AnnualError, annualOverview } from "./annual.ts";
+import { feststellungFestschreiben } from "./gbr.ts";
 import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
 
 /*
@@ -153,7 +154,10 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
     throw new AnnualError(`Der Tag der Abgabe liegt vor dem Ende des Jahres ${year}; so früh kann die Erklärung nicht abgegeben worden sein.`);
   // Kapitalgesellschaften bilanzieren (§ 6, § 238 HGB); eine EÜR nach § 4 Abs. 3 EStG gibt es für sie nicht
   // Einkommensteuer zahlt sie auch nicht, sondern Körperschaftsteuer (§ 1 KStG); wie checkAnnual beim Senden
-  const kapg = isKapitalgesellschaft((await loadCompany()).rechtsform);
+  const { rechtsform } = await loadCompany();
+  const kapg = isKapitalgesellschaft(rechtsform);
+  // Die GbR hat keine Einkommensteuer; ihr Gewinn wird gesondert und einheitlich festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO)
+  if (form === "est" && rechtsform === "gbr") throw new AnnualError("Für die GbR gehört der Gewinn in die Feststellung.");
   if ((form === "euer" || form === "est") && kapg)
     throw new AnnualError(
       `Eine Kapitalgesellschaft gibt keine ${FORM_LABEL[form]} ab; vermerken lassen sich Umsatz-, Körperschaft- und Gewerbesteuererklärung.`,
@@ -229,6 +233,9 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
     const gerechnet = mitBetrag(form) ? { gerechnet: await gerechneteZahlen(form, year) } : {};
 
     return withActor(actor, async (tx) => {
+      // GbR: Die Anlage EÜR gehört zur Feststellung; ihr Schlüssel wird festgeschrieben und sie liegt am Vermerk (#639),
+      // mit dem Gewinn laut Protokoll: Mit bestätigter Abweichung wurde nicht der in Haben gerechnete festgestellt
+      const feststellung = form === "euer" && data.amount !== undefined ? await feststellungFestschreiben(tx, year, data.amount) : {};
       const [row] = await tx
         .insert(schema.annualSubmissions)
         .values({
@@ -245,6 +252,7 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
             ...(pruefung && abweichung !== 0 ? { berechnet: pruefung.berechnet, abweichung, abweichungBestaetigt: true } : {}),
             ...zehnTage,
             ...gerechnet,
+            ...feststellung,
           },
           filedOn: data.filedOn,
           note: data.note,

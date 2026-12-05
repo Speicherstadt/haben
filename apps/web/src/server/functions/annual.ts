@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   AnnualError,
   annualOverview,
+  gbrFeststellung,
   kapgErklaerungen,
   meinElsterWerte,
   submitAnnual,
@@ -48,22 +49,24 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
   .validator(yearSchema)
   .handler(async ({ data: year }) => {
     const now = today();
-    const [overview, years, certificate, belege, lastVast, company, berechtigungLive, berechtigungTest, kapg] = await Promise.all([
+    const company = await loadCompany();
+    const gbr = company.rechtsform === "gbr";
+    const [overview, years, certificate, belege, lastVast, berechtigungLive, berechtigungTest, kapg] = await Promise.all([
       annualOverview(year, now),
       reportYears(),
       loadActiveCertificate(),
-      listVastBelege(year),
-      lastVastRequest(year),
-      loadCompany(),
-      berechtigungEhegatte(false),
-      berechtigungEhegatte(true),
+      gbr ? [] : listVastBelege(year),
+      gbr ? null : lastVastRequest(year),
+      gbr ? null : berechtigungEhegatte(false),
+      gbr ? null : berechtigungEhegatte(true),
       kapgErklaerungen(year, now),
     ]);
-    const t = company.taxpayer;
+    const t = gbr ? {} : company.taxpayer;
     const current = Number(now.slice(0, 4));
     return {
       ...overview,
       kapg,
+      gbr: gbr ? await gbrFeststellung(year, overview.euer.gewinn) : null,
       euerRows: {
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),
@@ -75,7 +78,7 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
         ],
       },
       // Abgeschlossene Jahre mit Daten, dazu das Vorjahr
-      years: [...new Set([...years.filter((y) => y < current), current - 1])].sort((a, b) => b - a),
+      years: [...new Set([...years.filter((y) => y < current), current - 1, ...(gbr ? [current] : [])])].sort((a, b) => b - a),
       certificate: certificate ? { filename: certificate.filename, validUntil: certificate.validUntil } : null,
       vast: {
         belege,

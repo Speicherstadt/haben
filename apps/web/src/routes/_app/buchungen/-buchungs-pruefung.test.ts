@@ -61,7 +61,7 @@ describe("Prüfung der manuellen Buchung je Feld", () => {
     const { fehler, buchung } = pruefen(rows, { kontenrahmen: "SKR03", rechtsform: "einzelunternehmen" });
     expect(Object.keys(fehler)).toEqual(["1.account", "2.credit"]);
     expect(buchung).toHaveLength(1);
-    expect(buchung[0]).toMatch(/^Im Einzelunternehmen braucht der Bank-Anfangsbestand keine Buchung/);
+    expect(buchung[0]).toMatch(/^Mit EÜR braucht der Bank-Anfangsbestand keine Buchung/);
   });
 
   it("nimmt bei einer Namenseingabe ohne Auswahl den Hinweis der Kontosuche statt „vier Ziffern“", () => {

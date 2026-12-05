@@ -24,6 +24,8 @@ export const DURCHLAEUFE = {
   "fastbill-import": 17,
   // Umzug aus MOCO: Formular der Verbindung und verbundener Stand, ohne die API von MOCO aufzurufen
   "moco-import": 7,
+  // GbR mit Feststellung (#639): Rechtsform vor der ersten Buchung, deshalb eigene Firma
+  gbr: 8,
   "wiso-import": 18,
   "sevdesk-export": 19,
   "sevdesk-anlagen": 21,
@@ -146,6 +148,7 @@ export const TEILE = {
     "passwort",
     "fastbill-import",
     "moco-import",
+    "gbr",
   ],
   importe: [
     "abschlusskontrollen",

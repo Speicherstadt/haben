@@ -4,6 +4,7 @@ import { desc, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { loadCompany } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
+import { UserError } from "../../errors.ts";
 import { db, schema } from "../../db/index.ts";
 
 /** Betrag in Cent, nicht negativ */
@@ -171,11 +172,12 @@ export async function prognose(year: number, gewinn: Cents, angaben: EstAngaben)
 
 export async function saveEstAngaben(actor: string, year: number, input: EstAngabenInput): Promise<EstAngaben> {
   const data = estAngabenSchema.parse(input) as EstAngaben;
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    if ((await loadCompany(tx)).rechtsform === "gbr") throw new UserError("Für die GbR gehört der Gewinn in die Feststellung.");
+    await tx
       .insert(schema.incomeTaxInputs)
       .values({ year, data: data as unknown as Record<string, unknown> })
-      .onConflictDoUpdate({ target: schema.incomeTaxInputs.year, set: { data: data as unknown as Record<string, unknown>, updatedAt: new Date() } }),
-  );
+      .onConflictDoUpdate({ target: schema.incomeTaxInputs.year, set: { data: data as unknown as Record<string, unknown>, updatedAt: new Date() } });
+  });
   return data;
 }

@@ -69,6 +69,7 @@ export function steuerGruppe(art: Steuerart, rechtsform: Rechtsform): SteuerGrup
 
 /** Steuerarten der Rechtsform: Einkommen- und Kirchensteuer hat nur der Inhaber, Körperschaftsteuer nur die GmbH oder UG */
 export function steuerartenFor(rechtsform: Rechtsform): Steuerart[] {
+  if (rechtsform === "gbr") return ["ust", "gewst"];
   const kapg = isKapitalgesellschaft(rechtsform);
   return STEUERART_KEYS.filter((art) => (art === "kst" ? kapg : art === "est" || art === "kist" ? !kapg : true));
 }

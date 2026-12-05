@@ -5,7 +5,7 @@ import { Block } from "./Block.tsx";
 import { ERST_ARTEN, HOECHSTENS_KINDER, type KindDraft, kindSchluessel } from "./est-pruefung.ts";
 import type { Data } from "./typen.ts";
 
-type Est = Data["est"];
+type Est = NonNullable<Data["est"]>;
 type Angaben = Est["angaben"];
 
 export const centsText = (cents: number | undefined) => (cents ? formatDecimal(cents) : "");

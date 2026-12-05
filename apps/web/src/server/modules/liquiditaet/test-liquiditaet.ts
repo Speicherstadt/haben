@@ -24,7 +24,7 @@ export function dkbCsv(rows: [date: string, party: string, purpose: string, amou
 }
 
 export interface Firma {
-  rechtsform?: "einzelunternehmen" | "gmbh";
+  rechtsform?: "einzelunternehmen" | "gbr" | "gmbh";
   kontenrahmen: "SKR03" | "SKR04";
   versteuerung: "ist" | "soll";
   taxpayer?: Record<string, unknown>;

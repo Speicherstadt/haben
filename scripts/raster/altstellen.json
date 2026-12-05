@@ -41,10 +41,6 @@
   "apps/web/src/components/lohn/AbrechnungKarte.tsx": {
     "gap: 10": 2
   },
-  "apps/web/src/components/MailCard.tsx": {
-    "gap: 10": 1,
-    "marginTop: 10": 1
-  },
   "apps/web/src/components/McpCard.tsx": {
     "gap: 2": 1
   },

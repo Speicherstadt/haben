@@ -21,7 +21,7 @@ Unter **Kasse** führst du das Kassenbuch für Bargeld: jede Bewegung mit fortla
 | Abhebung von der Bank | 1000 Kasse an 1360 Geldtransit (1600 an 1460) | Geld vom Geschäftskonto in die Kasse |
 | Einzahlung auf die Bank | 1360 Geldtransit an 1000 Kasse (1460 an 1600) | Geld aus der Kasse auf das Geschäftskonto |
 
-In einer GmbH oder UG heißen Einlage und Entnahme „Vom Gesellschafter“ und „An den Gesellschafter“ und buchen gegen das Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510), siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug).
+In einer GmbH oder UG heißen Einlage und Entnahme „Vom Gesellschafter“ und „An den Gesellschafter“ und buchen gegen das Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510), siehe [Rechtsform](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug). In einer GbR wählst du bei Einlage und Entnahme den Gesellschafter; die [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr) weist sie je Gesellschafter aus.
 
 Bei Abhebung und Einzahlung ordnest du den Umsatz auf dem Bankkonto im [Bankabgleich](bank.md) als **Geldtransit** zu; dann ist das Geldtransitkonto wieder ausgeglichen.
 

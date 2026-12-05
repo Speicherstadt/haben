@@ -15,16 +15,23 @@ export interface NavBedingung {
 export interface NavKontext {
   /** GmbH oder UG */
   gesellschaft: boolean;
+  /** GbR (#639): wie ein Einzelunternehmen mit EÜR, aber ohne Pauschalen */
+  gbr?: boolean;
   hatMitarbeiter: boolean;
   /** Ausgeblendete Bereiche (#266, lib/bereiche.ts); fehlt = alle sichtbar */
   ausgeblendet?: readonly string[];
 }
 
-export function navLinkSichtbar(link: NavBedingung & { to?: string }, { gesellschaft, hatMitarbeiter, ausgeblendet = [] }: NavKontext): boolean {
+export function navLinkSichtbar(link: NavBedingung & { to?: string }, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet = [] }: NavKontext): boolean {
   if (link.to && ausgeblendeteSeiten(ausgeblendet).has(link.to)) return false;
-  if (gesellschaft && link.nurEinzelunternehmen) return false;
+  if ((gesellschaft || gbr) && link.nurEinzelunternehmen) return false;
   if (!gesellschaft && link.nurKapitalgesellschaft) return false;
   return !(link.nurMitMitarbeitern && !hatMitarbeiter);
+}
+
+/** Die Gruppen mit den Menüpunkten, die navLinkSichtbar zeigt; eine Gruppe ohne sichtbaren Punkt fällt weg */
+export function sichtbareNavGruppen(groups: readonly NavGroup[], kontext: NavKontext): NavGroup[] {
+  return groups.map((group) => ({ ...group, links: group.links.filter((link) => navLinkSichtbar(link, kontext)) })).filter((group) => group.links.length > 0);
 }
 
 /** Zeichen der Firma in der Navigation (#504): Logo der Belege, „H“ in eigener Farbe oder null für das „H“ des Themes */
@@ -208,6 +215,7 @@ export interface EigeneSeiteNav {
 export function sichtbareNavSeiten({
   inhaber,
   gesellschaft,
+  gbr,
   hatMitarbeiter,
   ausgeblendet,
   eigeneSeiten,
@@ -225,7 +233,7 @@ export function sichtbareNavSeiten({
   ];
   for (const group of gruppen) {
     for (const link of group.links) {
-      if (!navLinkSichtbar(link, { gesellschaft, hatMitarbeiter, ausgeblendet })) continue;
+      if (!navLinkSichtbar(link, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet })) continue;
       seiten.push({ key: link.to, label: link.label, group: group.label, icon: link.icon, to: link.to, hinweis: group.hinweis });
     }
   }

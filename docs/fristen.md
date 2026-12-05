@@ -31,7 +31,7 @@ Unter dem Fachbegriff in der Spalte **Art** steht eine Zeile, worum es bei der F
 
 Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO). Die Liste reicht ein Jahr voraus; Offenes aus der Vergangenheit bleibt stehen, bis es erledigt ist, Erledigtes der letzten 60 Tage steht eingeklappt darunter. Ein Klick auf eine Frist führt zur Seite, auf der sie sich erledigen lässt.
 
-Die Einkommensteuererklärung und die Einkommensteuer-Vorauszahlungen erscheinen, sobald [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt sind. Mit Steuerberater gelten längere Fristen; die kennt Haben nicht.
+Beim Einzelunternehmen erscheinen Einkommensteuererklärung und Vorauszahlungen, sobald [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt sind. Die [Feststellung der GbR](jahreserklaerung.md#feststellung-für-die-gbr) führst du außerhalb des Fristenkalenders. Mit Steuerberater gelten längere Fristen; die kennt Haben nicht.
 
 ## Kalender-Abo
 
