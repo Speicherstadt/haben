@@ -70,7 +70,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await page.getByLabel("Rechnungsdatum").fill(day(-3));
   await page.getByLabel("Beschreibung Position 1").fill("Flyer gedruckt, bar bezahlt");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -217,7 +217,7 @@ test("Kasse: Barzahlung aufteilen, Rechnung voll und Trinkgeld als weitere Einna
   await page.getByLabel("Rechnungsdatum").fill(day(-1));
   await page.getByLabel("Beschreibung Position 1").fill("Fotoshooting, bar bezahlt mit Trinkgeld");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -312,7 +312,7 @@ test("Entwurf aus dem stehenden Kopf speichern: die Bestätigung erscheint im Fe
   // Knöpfe); der Fokus geht ins erste Feld mit Fehler (#1277)
   const festschreiben = page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" });
   const menge = page.getByLabel("Menge Position 1");
-  const preis = page.getByLabel(/Einzelpreis Position 1/);
+  const preis = page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/);
   await festschreiben.click();
   await expect(page.getByLabel("Beschreibung Position 1")).toBeFocused();
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveAccessibleDescription("Trag die Beschreibung ein.");
@@ -422,7 +422,7 @@ test("Rechnung per SEPA-Lastschrift: Mandat wählen, festschreiben, Vorabankünd
   await expect(page.getByRole("button", { name: "Skontostufe hinzufügen" })).toHaveCount(0);
   await page.getByLabel("Beschreibung Position 1").fill("Wartung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("250");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("250");
   await page.getByRole("button", { name: "Entwurf speichern" }).first().click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -583,7 +583,7 @@ test("Ansprechpartner: am Kontakt anlegen, in der Rechnung wählen und festschre
   await feld.selectOption({ label: "Mara Beispiel" });
   await page.getByLabel("Beschreibung Position 1").fill("Wartung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("300");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
   await page.getByRole("button", { name: "Entwurf speichern" }).first().click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -671,7 +671,7 @@ test("Rechnungsdatum vor der letzten festgeschriebenen Rechnung: Warnung beim Fe
   await page.getByLabel("Rechnungsdatum").fill("2026-10-01");
   await page.getByLabel("Beschreibung Position 1").fill("Rückdatierte Leistung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("200");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("200");
 
   await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
   const dialog = page.getByRole("dialog");

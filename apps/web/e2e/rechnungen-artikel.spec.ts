@@ -61,7 +61,7 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Beratung Softwarearchitektur");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Beratung Softwarearchitektur");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("110,00");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("110,00");
   await expect(page.getByLabel("Beschreibung Position 2")).toHaveCount(0);
   // Die Artikelnummer geht in die Position über (BT-155, #388)
   await expect(page.getByLabel("Artikelnummer Position 1 (optional)")).toHaveValue("B-01");
@@ -71,7 +71,7 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   // Auswahl aus der Trefferliste der Position: die Bezeichnung übernimmt Einheit und Preis
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await artikelInPosition(page, 2, "Beratung Softwarearchitektur");
-  await expect(page.getByLabel(/Einzelpreis Position 2/)).toHaveValue("110,00");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/)).toHaveValue("110,00");
   await expect(page.getByLabel("Artikelnummer Position 2 (optional)")).toHaveValue("B-01");
 
   // Eine neue Position als Artikel speichern; danach steht sie im Katalog. Ohne Preis nennt der Knopf den Fehler am Feld (#2110)
@@ -81,19 +81,19 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 4").fill("Anfahrt");
   await page.getByRole("button", { name: "Position 4 als Artikel speichern" }).click();
-  await expect(page.getByLabel(/Einzelpreis Position 4/)).toBeFocused();
-  await expect(page.getByLabel(/Einzelpreis Position 4/)).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 4/)).toBeFocused();
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 4/)).toHaveAttribute("aria-invalid", "true");
   // Nur die Position zählt: Die übrigen Felder des Entwurfs melden noch nichts
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).not.toHaveAttribute("aria-invalid", "true");
   // Auch eine danach angefügte Position meldet noch nichts, geprüft war nur Position 4; deren Fehler bleibt stehen
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await expect(page.getByLabel("Beschreibung Position 5")).toBeVisible();
   await expect(page.getByLabel("Beschreibung Position 5")).not.toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel(/Einzelpreis Position 5/)).not.toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel(/Einzelpreis Position 4/)).toHaveAccessibleDescription(/Einzelpreis/);
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 5/)).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 4/)).toHaveAccessibleDescription(/Einzelpreis/);
   await page.getByRole("button", { name: "Position 5 entfernen" }).click();
   await page.getByRole("button", { name: "Position 4 entfernen" }).click();
-  await page.getByLabel(/Einzelpreis Position 3/).fill("250,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 3/).fill("250,00");
   await page.getByRole("button", { name: "Position 3 als Artikel speichern" }).click();
   await expect(page.getByRole("status").filter({ hasText: "„Wartungspauschale“ ist jetzt im Artikelkatalog." })).toBeVisible();
   await expect(page.getByRole("button", { name: "Position 3 als Artikel speichern" })).toHaveCount(0);
@@ -175,17 +175,23 @@ test("Positionstext: Artikel mit Bezeichnung und Text, die Vorschau zeigt beides
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Website-Relaunch");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Website-Relaunch");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
   await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
+  // Den mitgebrachten Text leeren: das Feld bleibt samt Fokus, statt zum Knopf zu werden (#358)
+  const text1 = page.getByLabel("Beschreibung zu Position 1 (optional)");
+  await text1.fill("");
+  await expect(text1).toBeFocused();
+  await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
+  await text1.fill("Konzeption, Design und Umsetzung");
 
   // Auswahl in der Bezeichnung: ebenso, dazu Preis und Einheit
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await artikelInPosition(page, 2, "Website-Relaunch");
-  await expect(page.getByLabel(/Einzelpreis Position 2/)).toHaveValue("4.800,00");
-  await expect(page.getByLabel("Text zu Position 2 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/)).toHaveValue("4.800,00");
+  await expect(page.getByLabel("Beschreibung zu Position 2 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
 
   // Eigener Text: in der Vorschau unter der Bezeichnung, die Position ist dann nicht mehr die aus dem Katalog
-  await page.getByLabel("Text zu Position 2 (optional)").fill("Nachtrag laut Bestellung 4500123456\nAbnahme am 30.09.");
+  await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Nachtrag laut Bestellung 4500123456\nAbnahme am 30.09.");
   await expect(page.locator(".sheet").getByText("Nachtrag laut Bestellung 4500123456")).toBeVisible();
   await expect(page.getByRole("button", { name: "Position 2 als Artikel speichern" })).toBeVisible();
 });
@@ -195,20 +201,22 @@ test("Positionstext: über 500 Zeichen lässt sich die Position als Artikel spei
   const leistungsumfang = "Leistungsumfang ".repeat(40).trim();
   await go("/rechnungen/neu");
   await page.getByLabel("Beschreibung Position 1").fill("Wartungsvertrag");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("90,00");
-  await page.getByLabel("Text zu Position 1 (optional)").fill(leistungsumfang);
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("90,00");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill(leistungsumfang);
   await page.getByRole("button", { name: "Position 1 als Artikel speichern" }).click();
   await expect(page.getByRole("status").filter({ hasText: "„Wartungsvertrag“ ist jetzt im Artikelkatalog." })).toBeVisible();
   await artikelEinfuegen(page, "Wartungsvertrag");
-  await expect(page.getByLabel("Text zu Position 2 (optional)")).toHaveValue(leistungsumfang);
+  await expect(page.getByLabel("Beschreibung zu Position 2 (optional)")).toHaveValue(leistungsumfang);
 });
 
 test("Positionstext: ein einzeiliger Artikel lässt bei der Auswahl den eigenen Text der Position stehen", async () => {
   await go("/rechnungen/neu");
-  await page.getByLabel("Text zu Position 1 (optional)").fill("laut Bestellung 4500123456");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill("laut Bestellung 4500123456");
   await artikelInPosition(page, 1, "Beratung Softwarearchitektur");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("110,00");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("laut Bestellung 4500123456");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("110,00");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("laut Bestellung 4500123456");
 });
 
 test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englischen Texte, sonst die deutschen (#2150)", async () => {
@@ -227,13 +235,13 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Schulung");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("Ein Tag vor Ort");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Ein Tag vor Ort");
   // Sprache danach wechseln: die unveränderte Position wechselt mit, eine geänderte bleibt
   await artikelEinfuegen(page, "Schulung");
-  await page.getByLabel("Text zu Position 2 (optional)").fill("Zwei Tage vor Ort");
+  await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Zwei Tage vor Ort");
   await page.getByLabel("Sprache").selectOption("en");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("One day on site");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
   await expect(page.getByLabel("Beschreibung Position 2")).toHaveValue("Schulung");
   await page.getByLabel("Sprache").selectOption("de");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Schulung");
@@ -243,7 +251,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("One day on site");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
   // Steht so schon im Katalog
   await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
@@ -376,7 +384,8 @@ test("Textknöpfe: Auswahl per Knopf und Kürzel auszeichnen, Strg+Z nimmt es zu
   expect(verstoesse.violations).toEqual([]);
 
   // Per Tastatur: ein Tabstopp für die Leiste, darin die Pfeiltasten
-  const detail = page.getByLabel("Text zu Position 1 (optional)");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  const detail = page.getByLabel("Beschreibung zu Position 1 (optional)");
   await detail.fill("Wartung");
   await detail.focus();
   await detail.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(0, 7));
@@ -481,7 +490,10 @@ test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in
 
 test("Spaltenkopf steht über den Feldern der Positionen, auch mit Fläche um jede Position (#2343)", async () => {
   await go("/rechnungen/neu");
+  // Neben der angehefteten Vorschau ist die Karte zu schmal für den Kopf, die Felder tragen dort ihre Namen (#358)
+  await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
   const kopf = page.locator(".line-row.head");
+  await expect(kopf).toBeVisible();
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
   // Kopf und Position teilen dieselben Spalten: „Menge“ beginnt dort, wo das Feld Menge beginnt
   await expect
@@ -728,17 +740,17 @@ test("Bruttopreise: Artikel mit Endpreis, Umrechnung beim Einfügen, Vorschau mi
   // Netto-Rechnung: der Endpreis wird herausgerechnet
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Fotoabzug 13 × 18 cm");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("8,24");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("8,24");
 
   // Brutto-Rechnung: der Endpreis bleibt, die Steuer steht unter dem Gesamtbetrag
   await page.getByLabel(/^Preise/).selectOption("brutto");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("9,80");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("9,80");
   const preview = page.getByLabel("Vorschau der Rechnung");
   await expect(preview).toContainText("Gesamtbetrag (inkl. USt): 9,80\u00a0€");
   await expect(preview).toContainText("darin enthalten");
   await expect(preview).toContainText("Umsatzsteuer 19 %: 1,56\u00a0€");
   await artikelEinfuegen(page, "Fotoabzug 13 × 18 cm");
-  await expect(page.getByLabel(/Einzelpreis Position 2/)).toHaveValue("9,80");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/)).toHaveValue("9,80");
 });
 
 test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
@@ -884,7 +896,7 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   // Ein gültiger Entwurf, der sich speichern ließe
   await page.getByLabel("Beschreibung Position 1").fill("Pflege der Website");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("300");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
   // Während getippt wird, gilt der gewählte Kunde noch nicht: kein Stift
   await customer.fill("Rhein");
   await expect(pencil).toHaveCount(0);
@@ -1093,14 +1105,14 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
   await expect(dialog).toBeHidden();
   await expect(beschreibung).toHaveValue("Lektorat Fachtext");
   await expect(page.getByLabel("Artikelnummer Position 1 (optional)")).toHaveValue("L-07");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("45,00");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("45,00");
   await expect(page.getByLabel("Einheit Position 1")).toHaveValue("Stk.");
   await expect(page.getByLabel("Steuersatz Position 1")).toHaveValue("700");
   await expect(page.getByLabel("Menge Position 1")).toHaveValue("3");
 
   // Danach von Hand änderbar
-  await page.getByLabel(/Einzelpreis Position 1/).fill("50,00");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("50,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("50,00");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("50,00");
   await expect(page.getByLabel("Steuersatz Position 1")).toHaveValue("700");
 
   // Suche nach der Nummer mit der Tastatur; der Treffer nennt Preis und Einheit
@@ -1111,7 +1123,7 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(zweite).toHaveValue("Lektorat Fachtext");
-  await expect(page.getByLabel(/Einzelpreis Position 2/)).toHaveValue("45,00");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/)).toHaveValue("45,00");
 
   // Freier Text bleibt frei, auch wenn er wie ein Artikel heißt: Nur die Auswahl übernimmt Preis und Einheit
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
@@ -1119,7 +1131,7 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
   await dritte.fill("Lektorat Fachtext");
   await page.keyboard.press("Escape");
   await expect(dritte).toHaveValue("Lektorat Fachtext");
-  await expect(page.getByLabel(/Einzelpreis Position 3/)).toHaveValue("");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 3/)).toHaveValue("");
 });
 
 /** Testkunden direkt in die Datenbank; danach archiviert, damit die folgenden Tests mit den bisherigen Kunden rechnen */

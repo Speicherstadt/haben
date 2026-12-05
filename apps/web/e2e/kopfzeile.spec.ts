@@ -207,7 +207,7 @@ test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im F
   await kundeWaehlen(page);
   await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   await zumEnde(page);
   // Der Klick fragt nur nach, geschrieben wird nichts
   await page.locator(".main > .action-bar").getByRole("button", { name: "Festschreiben" }).click();
@@ -333,7 +333,7 @@ async function entwurfAusfuellen(page: Page): Promise<void> {
   await kundeWaehlen(page);
   await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
 }
 
 /** Der Server antwortet nicht: geschrieben wird nichts, die Aktion endet mit einer Fehlermeldung */

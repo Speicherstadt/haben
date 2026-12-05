@@ -4,6 +4,7 @@ import {
   canOfferAsOptional,
   canRemoveQuoteLine,
   followingAlternatives,
+  formatEuro,
   groupedQuoteLineNumbers,
   type QuoteLineKind,
   withoutQuoteLine,
@@ -156,5 +157,19 @@ export function PositionsNummer({ nummer }: { nummer: string }) {
     <span className="line-number" aria-hidden="true">
       {nummer}
     </span>
+  );
+}
+
+/**
+ * Unter den Positionen: die Summe dessen, was zählt, nach dem Gesamtrabatt, wie im Angebot (#358). Der Hinweis steht, sobald
+ * es optionale Positionen oder Alternativen gibt
+ */
+export function Angebotssumme({ betrag, brutto, ohne }: { betrag: number; brutto: boolean; ohne: boolean }) {
+  return (
+    <div className="angebotssumme">
+      <span className="angebotssumme-name">Angebotssumme ({brutto ? "brutto" : "netto"})</span>
+      <strong className="num">{formatEuro(betrag)}</strong>
+      {ohne && <span className="angebotssumme-hinweis small muted">Optionale Positionen und Alternativen zählen nicht mit</span>}
+    </div>
   );
 }

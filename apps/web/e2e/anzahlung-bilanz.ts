@@ -40,7 +40,7 @@ async function request(page: Page, price: string, description: string): Promise<
   await expect(page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" })).not.toBeChecked();
   await page.getByLabel("Beschreibung Position 1").fill(description);
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill(price);
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill(price);
   return finalize(page, "Abschlagsrechnung");
 }
 
@@ -56,7 +56,7 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
   await page.getByLabel("Leistung von", { exact: true }).fill(currentDay());
   await page.getByLabel("Beschreibung Position 1").fill("Projekt Klintwerk vollständig erbracht");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("1000,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1000,00");
   return finalize(page, "Schlussrechnung");
 }
 

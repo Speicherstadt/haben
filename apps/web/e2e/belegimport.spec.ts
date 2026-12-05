@@ -568,7 +568,7 @@ test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", a
   await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, "Testkunde · Regensburg");
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("2000");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("2000");
   const frage = page.getByRole("dialog", { name: /möglicher Überschreitung der Umsatzgrenze/ });
   for (const aktion of ["Abbrechen", "Trotzdem festschreiben"]) {
     await page.getByRole("button", { name: "Festschreiben", exact: true }).click();

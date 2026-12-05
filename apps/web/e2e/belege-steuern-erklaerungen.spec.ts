@@ -381,7 +381,7 @@ test("Zusammenfassende Meldung: Leistung ins EU-Ausland, Quartal prüfen und tes
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/sonstige Leistungen, § 3 Abs\. 9 UStG/);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung Cloud-Architektur");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("1.200,50");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1.200,50");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -423,7 +423,7 @@ test("Innergemeinschaftliche Lieferung: Kz 41 in der Voranmeldung und Umsatzart 
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/§ 4 Nr\. 1 Buchst\. b, § 6a UStG/);
   await page.getByLabel("Beschreibung Position 1").fill("Industrierechner");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("3.000,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("3.000,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -516,7 +516,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.getByLabel("Rechnungsdatum").fill(issueDate);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung Lagerlogistik");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("1.000,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1.000,00");
   const until = new Date(`${issueDate}T00:00:00Z`);
   until.setUTCDate(until.getUTCDate() + 7);
   const untilText = until.toISOString().slice(0, 10).split("-").reverse().join(".");

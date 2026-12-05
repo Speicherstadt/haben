@@ -178,6 +178,7 @@ export function editorPayment(
     discount,
     discountIssue,
     previewGross,
+    previewNet: previewTotals.net,
     kindIssue,
     plan,
     planAmounts,

@@ -16,7 +16,7 @@ async function neuerEntwurf(page: Page) {
   await kundeWaehlen(page);
   await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   const bereich = (page.viewportSize()?.width ?? 1280) <= 860 ? ".main > .action-bar" : ".main > .page-head";
   return page.locator(bereich).getByRole("button", { name: "Festschreiben" });
 }

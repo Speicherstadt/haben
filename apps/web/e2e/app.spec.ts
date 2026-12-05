@@ -349,7 +349,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await page.getByLabel("Beschreibung Position 1").fill("Konzept zur Prüfung");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("300");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Speichern und als PDF" }).click();

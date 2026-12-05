@@ -285,11 +285,11 @@ test("Rechnung schreiben mit Vorschau", async () => {
   await kundeWaehlen(page, "Alpenblick Media AG · München");
   await page.getByLabel("Beschreibung Position 1").fill("Konzeption und Umsetzung Kundenportal");
   await page.getByLabel("Menge Position 1").fill("24");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("95,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("95,00");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 2").fill("Hosting");
   await page.getByLabel("Menge Position 2").fill("1");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("49,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("49,00");
   await page.getByLabel("Leistung von").fill(`${day(-30).slice(0, 8)}01`);
   await page.getByLabel("Leistung bis").fill(day(-1));
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2.329,00");

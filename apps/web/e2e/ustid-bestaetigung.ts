@@ -191,7 +191,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await kundeWaehlen(page, "Bergsee GmbH · Innsbruck");
       await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
       await page.getByLabel("Beschreibung Position 1").fill("Beratung");
-      await page.getByLabel(/Einzelpreis Position 1/).fill("500,00");
+      await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500,00");
       await page.getByRole("button", { name: "Entwurf speichern" }).click();
       await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
       await page.waitForLoadState("networkidle");

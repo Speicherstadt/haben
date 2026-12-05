@@ -66,7 +66,7 @@ test("Grundstücksleistung: fester Aufbewahrungshinweis, Entwurf speichern und e
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Terrassenrenovierung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("1200");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1200");
   const haken = page.getByRole("checkbox", { name: "Leistung an einem Grundstück für einen Privatkunden (§ 14 Abs. 4 Nr. 9 UStG)" });
   const vorschau = page.getByLabel("Vorschau der Rechnung");
   await expect(haken).not.toBeChecked();
@@ -111,7 +111,7 @@ test("§ 35a EStG: Artikel mit Arbeitskosten setzt den Haken, die Vorschau nennt
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Rauchwarnmelder");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("31,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("31,00");
   const haken = page.getByRole("checkbox", { name: "Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen (§ 35a EStG)" });
   const kosten = (position: number) => page.getByLabel(`Kosten der Position ${position} für § 35a EStG`);
   const vorschau = page.getByLabel("Vorschau der Rechnung");
@@ -149,10 +149,10 @@ test("Gliederung: Überschrift, ausgeblendeter Preis und Zwischensumme über das
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Konzept");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("800,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("800,00");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 2").fill("Schulung");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("90,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("90,00");
   const menue = async (position: number, punkt: string) => {
     await page.getByRole("button", { name: `Mehr zu Position ${position}` }).click();
     await page.getByRole("menuitem", { name: punkt }).click();
@@ -624,7 +624,7 @@ test("Rechnungsentwurf: Kunden im Dialog anlegen speichert den Entwurf nicht mit
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("500");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500");
   const speichern = page.getByRole("button", { name: "Entwurf speichern", exact: true });
   await speichern.click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
@@ -796,7 +796,7 @@ test("Teilleistung ohne Leistungsdatum: Entwurf speichern nennt das Feld (Review
   await page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" }).check();
   await page.getByLabel("Beschreibung Position 1").fill("1. Abschlag");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("1000");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1000");
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   // Bisher hielt der Browser über required an; mit noValidate nennt useSubmitCheck das Feld
   await expect(page.getByLabel("Leistung von", { exact: true })).toBeFocused();
@@ -808,7 +808,7 @@ test("Festschreiben ohne Kunden nennt den Kunden am Feld statt der Rückfrage (R
   await go("/rechnungen/neu");
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
@@ -819,7 +819,7 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await go("/rechnungen/neu");
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
   await ziel.fill("200");
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
@@ -1500,7 +1500,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await expect(page.getByText("Harry-Blum-Platz 2, 50678 Köln")).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
   await page.getByLabel("Beschreibung Position 1").fill("Montage vor Ort");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("500");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500");
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("Harry-Blum-Platz 2");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);

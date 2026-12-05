@@ -507,7 +507,7 @@ test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der 
     await page.goto("/rechnungen/neu");
     await page.getByLabel("Beschreibung Position 1").fill("Wartung");
     await page.getByLabel("Menge Position 1").fill("1");
-    await page.getByLabel(/Einzelpreis Position 1/).fill("100");
+    await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
     await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle .+ bis zum \d{2}\.\d{2}\.\d{4}\./);
   } finally {
     // Die anderen Specs lesen die Firma mit der Vorgabe, auch wenn oben etwas fehlschlägt

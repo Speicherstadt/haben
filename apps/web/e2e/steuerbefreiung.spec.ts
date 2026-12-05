@@ -93,7 +93,7 @@ async function newDraft(editor: Editor) {
   }
   await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), `Testleistung ${token}`);
   await page.getByLabel("Menge Position 1", { exact: true }).fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("123,45");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("123,45");
   await expect(page.getByLabel("Umsatzsteuer", { exact: true })).toHaveText(TAX_TREATMENTS.kleinunternehmer.label);
   await expect(page.getByLabel("Umsatzsteuer", { exact: true })).toBeEnabled();
 }
@@ -776,7 +776,7 @@ test("Gesamtumsatz: bekannte Einnahme, eigene Befreiungen und unbekannter histor
     await newDraft(editors[0]);
     await page.getByLabel("Rechnungsdatum", { exact: true }).fill(day(0));
     await page.getByLabel("Beschreibung Position 1", { exact: true }).fill(`${label} ${token}`);
-    await page.getByLabel(/Einzelpreis Position 1/).fill(formatDecimal(amount));
+    await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill(formatDecimal(amount));
     await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS[provision ? "steuerfrei" : "eu_sonstige"].label);
     if (provision) await page.getByLabel("Befreiungsvorschrift", { exact: true }).selectOption(provision);
     else {

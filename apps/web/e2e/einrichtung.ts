@@ -252,7 +252,7 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
     if (i > 0) await page.getByRole("button", { name: "Position hinzufügen" }).click();
     await enterFreeText(page.getByLabel(`Beschreibung Position ${i + 1}`, { exact: true }), description);
     await page.getByLabel(`Menge Position ${i + 1}`).fill(quantity);
-    await page.getByLabel(new RegExp(`Einzelpreis Position ${i + 1}`)).fill(price);
+    await page.getByLabel(new RegExp(`Einzelpreis (?:netto |brutto )?Position ${i + 1}`)).fill(price);
   }
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);

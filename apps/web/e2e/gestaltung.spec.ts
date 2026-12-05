@@ -220,7 +220,7 @@ test("Der Schalter Artikelnummer nimmt die Spalte vom Blatt", async ({ browser }
   const page = await editor(browser, BREIT);
   await page.getByLabel("Beschreibung Position 1").fill("Dichtungssatz");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("12,50");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12,50");
   await page.getByLabel("Artikelnummer Position 1").fill("ET-1042");
   await gestaltungOeffnen(page);
   const positionen = blatt(page).locator('[data-teil="positionen"]');
@@ -234,11 +234,11 @@ test("Die Spalte USt entfällt nur bei einem einzigen Steuersatz, sonst sagt das
   const page = await editor(browser, BREIT);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("10,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 2").fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("1");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("39,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("39,00");
   await page.getByLabel("Steuersatz Position 2").selectOption("700");
   await gestaltungOeffnen(page);
   const positionen = blatt(page).locator('[data-teil="positionen"]');
@@ -1140,11 +1140,11 @@ test("Vorschau: Die Steuerzeile bricht auch in einer breiten Schrift nicht um", 
   const page = await editor(browser, BREIT);
   await page.getByLabel("Beschreibung Position 1").fill("Workshop");
   await page.getByLabel("Menge Position 1").fill("400");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("12345,67");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12345,67");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 2").fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("400");
-  await page.getByLabel(/Einzelpreis Position 2/).fill("4990,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("4990,00");
   await page.getByLabel("Steuersatz Position 2").selectOption({ index: 1 });
   await gestaltungOeffnen(page);
   await pickFont(page, "Inter");

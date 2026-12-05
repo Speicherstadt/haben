@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -41,9 +41,10 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await expect(page.getByRole("heading", { name: /^Angebot AN-\d{4}-001$/, level: 1 })).toBeVisible();
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Workshop Softwarearchitektur");
-  await page.getByLabel("Text zu Position 1 (optional)").fill("Agenda nach Abstimmung\nzwei Tage vor Ort");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill("Agenda nach Abstimmung\nzwei Tage vor Ort");
   await page.getByLabel("Menge Position 1").fill("16");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("110");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("110");
   // Bestellnummer des Kunden (BT-13) als eigenes Feld; geht in die Rechnung aus dem Angebot über (#389)
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
   // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
@@ -80,7 +81,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Workshop Softwarearchitektur");
   // Der Text zur Position geht aus dem Angebot in die Rechnung über
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue("Agenda nach Abstimmung\nzwei Tage vor Ort");
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Agenda nach Abstimmung\nzwei Tage vor Ort");
   await expect(page.getByLabel(/Hinweis auf der Rechnung/)).toHaveValue(/^Gemäß unserem Angebot AN-\d{4}-001 vom/);
   // Bestellnummer aus dem Angebot, als eigene Auftragsnummer (BT-14) dessen Nummer
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
@@ -132,7 +133,7 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
     await kundeWaehlen(page);
     await page.getByLabel("Bestellnummer (optional)").fill(`TEST-AUFTRAG-${counter}`);
     await page.getByLabel("Beschreibung Position 1").fill("Bausatz Beta");
-    await page.getByLabel(/Einzelpreis Position 1/).fill("25");
+    await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("25");
     await page.getByRole("button", { name: "Festschreiben" }).click();
     await bestaetigen(page, "Festschreiben");
     await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
@@ -154,14 +155,15 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await go("/angebote/neu");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website Relaunch");
-  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("10000");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("10000");
+  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("10 %");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website Relaunch mit Shop");
-  await page.getByLabel("Einzelpreis Position 1a in Euro", { exact: true }).fill("12000");
+  await page.getByLabel("Einzelpreis netto Position 1a in Euro", { exact: true }).fill("12000");
   await optionalePositionHinzufuegen();
   await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Schulung");
-  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("1000");
+  await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("1000");
   await page.getByLabel("Gesamtrabatt (optional)").fill("500");
   const vorschau = page.getByLabel("Vorschau des Angebots");
   // 10.000 € − 10 % = 9.000 €, Gesamtrabatt 500 € → 8.500 € netto, 10.115 € brutto; Alternative und Schulung zählen nicht
@@ -197,7 +199,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await expect(page.getByLabel("Rechnungsart")).toHaveValue("abschlag");
   // 30 % des Auftrags nach der Auswahl: 12.000 € + 1.000 € − 500 € = 12.500 € netto → 3.750 €
   await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue(/^1\. Anzahlung 30 % gemäß Angebot AN-\d{4}-002 vom/);
-  await expect(page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true })).toHaveValue("3.750,00");
+  await expect(page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true })).toHaveValue("3.750,00");
   await page.goBack();
   await page.waitForLoadState("networkidle");
   await expect(zahlungsplan).toContainText("Entwurf");
@@ -218,7 +220,8 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("10");
-  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("100");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("50");
   await page.getByLabel("Gesamtrabatt (optional)").fill("10 %");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
@@ -241,6 +244,8 @@ async function reihenfolge(): Promise<string[]> {
 
 /** Griff am Knopf fassen und mit der Maus bis unter das Ziel ziehen (dnd-kit startet erst nach 4 px Weg) */
 async function ziehen(griff: string, ziel: string): Promise<void> {
+  // Die Maus erreicht nur, was im Fenster steht; ohne das hinge das Ziehen an der Höhe der Zeilen darüber
+  await page.getByRole("button", { name: griff }).scrollIntoViewIfNeeded();
   const von = (await page.getByRole("button", { name: griff }).boundingBox())!;
   const nach = (await page.getByRole("button", { name: ziel }).boundingBox())!;
   await page.mouse.move(von.x + von.width / 2, von.y + von.height / 2);
@@ -262,14 +267,14 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
   await go("/angebote/neu");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website");
-  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("4800");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("4800");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website mit Shop");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1b", { exact: true }).fill("Website mit Blog");
   await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Hosting");
-  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("300");
+  await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("300");
   // Die zweite Alternative steht hinter der ersten, beide unter ihrer Hauptposition und mit deren Nummer
   await expect(positionen().getByText("Alternative zu Pos. 1")).toHaveCount(2);
   await expect(positionen().getByText("nicht in der Angebotssumme")).toHaveCount(2);
@@ -317,9 +322,100 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
     { width: 320, height: 720 },
   ]) {
     await page.setViewportSize(viewport);
+    // Ganz unten steht die Aktionsleiste am Handy an ihrem Platz und deckt kein Feld halb zu; sonst hinge target-size davon
+    // ab, welche Zeile beim Fokus gerade an ihrer Kante steht
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(await axeVerstoesse(page), `${viewport.width} px`).toEqual([]);
   }
   await page.setViewportSize(vorher);
+});
+
+test("Angebot: Beschreibung und Rabatt per Knopf, Einzelpreis netto/brutto im Kopf, Angebotssumme mit Hinweis (#358)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  const titel = page.getByLabel("Beschreibung Position 1", { exact: true });
+  await expect(titel).toHaveAttribute("placeholder", "Position 1");
+  // Leere Beschreibung und leerer Rabatt stehen als Knopf da; der Knopf legt den Fokus in das neue Feld
+  const beschreibung = page.getByLabel("Beschreibung zu Position 1 (optional)");
+  await expect(beschreibung).toHaveCount(0);
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await expect(beschreibung).toBeFocused();
+  await expect(beschreibung).toHaveAttribute("placeholder", "Beschreibung zu Position 1");
+  await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
+  const rabatt = page.getByLabel("Rabatt Position 1, Prozent oder Betrag");
+  await expect(rabatt).toHaveCount(0);
+  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
+  await expect(rabatt).toBeFocused();
+  await rabatt.fill("10 %");
+  await titel.fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("10");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
+
+  // Angebotssumme nach dem Rabatt; der Hinweis erst, wenn etwas nicht zählt
+  const summe = positionen().locator(".angebotssumme");
+  await expect(summe).toContainText("Angebotssumme (netto)900,00 €");
+  await expect(summe).not.toContainText("zählen nicht mit");
+  await optionalePositionHinzufuegen();
+  await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Wartung");
+  await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("500");
+  await expect(summe).toContainText("900,00 €");
+  await expect(summe).toContainText("Optionale Positionen und Alternativen zählen nicht mit");
+  // Eine Position mit Beschreibung und Rabatt zeigt beide Felder, die neue nur die Knöpfe
+  await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" })).toHaveCount(0);
+
+  const kopf = positionen().locator(".line-row.head");
+  await expect(kopf).toContainText("Einzelpreis netto");
+  await page.getByLabel("Preise", { exact: true }).selectOption("brutto");
+  await expect(kopf).toContainText("Einzelpreis brutto");
+  // Der Name für Screenreader sagt dasselbe wie der Kopf
+  await expect(positionen().locator('input[placeholder="0,00"]').first()).toHaveAccessibleName("Einzelpreis brutto Position 1 in Euro");
+  await expect(summe).toContainText("Angebotssumme (brutto)900,00 €");
+  await page.getByLabel("Preise", { exact: true }).selectOption("netto");
+  expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschriftet in zwei Reihen (#358)", async () => {
+  const vorher = page.viewportSize();
+  const oben = async (label: string) => (await page.getByLabel(label, { exact: true }).boundingBox())!.y;
+  try {
+    // Breit, Vorschau ausgeblendet: Bezeichnung und Zahlen in einer Reihe, der Kopf nennt die Position. Die Durchläufe
+    // heften die Vorschau beim Laden an (vorschauAnheften in daten.ts)
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await go("/angebote/neu");
+    await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
+    const kopf = positionen().locator(".line-row.head");
+    await expect(kopf.getByText("Position", { exact: true })).toBeVisible();
+    expect(Math.abs((await oben("Menge Position 1")) - (await oben("Beschreibung Position 1")))).toBeLessThanOrEqual(2);
+
+    // Laptop mit angehefteter Vorschau: die Karte ist schmal, die Zahlen stehen beschriftet unter der Bezeichnung,
+    // nichts ragt über die Position hinaus (#355: USt zeigte dort nur „1…“)
+    await page.setViewportSize({ width: 1470, height: 900 });
+    await go("/angebote/neu");
+    await expect(kopf).toBeHidden();
+    const zeile = positionen().locator(".line-row.with-discount:not(.head)").first();
+    await expect(zeile.locator(".line-cell-label").getByText("Menge", { exact: true })).toBeVisible();
+    expect(await oben("Menge Position 1")).toBeGreaterThan(await oben("Beschreibung Position 1"));
+    const ust = page.getByLabel("Steuersatz Position 1");
+    expect(await ust.evaluate((feld) => feld.getBoundingClientRect().width)).toBeGreaterThanOrEqual(80);
+    // Der Betrag steht rechtsbündig unter dem Einzelpreis, mit und ohne Rabatt; die Knöpfe in derselben Reihe dahinter
+    const rechts = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      return box.x + box.width;
+    };
+    const betrag = zeile.locator(".line-net-value");
+    const preis = page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true });
+    expect(Math.abs((await rechts(betrag)) - (await rechts(preis)))).toBeLessThanOrEqual(2);
+    expect(Math.abs((await oben("Mehr zu Position 1")) - (await oben("Steuersatz Position 1")))).toBeLessThanOrEqual(2);
+    await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
+    expect(Math.abs((await rechts(betrag)) - (await rechts(preis)))).toBeLessThanOrEqual(2);
+    // Artikelnummer vor der Bezeichnung wie beim Tabben, nicht darunter
+    expect(await oben("Artikelnummer Position 1 (optional)")).toBeLessThanOrEqual(await oben("Beschreibung Position 1"));
+    expect(await zeile.evaluate((z) => z.scrollWidth <= z.clientWidth)).toBe(true);
+    expect(await axeVerstoesse(page)).toEqual([]);
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
 });
 
 test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit, Reihenfolge bleibt beim Speichern (#358)", async () => {
@@ -328,13 +424,13 @@ test("Positionen verschieben: Menü am Griff und Ziehen, Alternative wandert mit
   // Eine Position allein lässt sich nicht verschieben: kein Griff
   await expect(page.getByRole("button", { name: /verschieben$/ })).toHaveCount(0);
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website-Betreuung");
-  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("85");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("85");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website-Betreuung Plus");
-  await page.getByLabel("Einzelpreis Position 1a in Euro", { exact: true }).fill("110");
+  await page.getByLabel("Einzelpreis netto Position 1a in Euro", { exact: true }).fill("110");
   await optionalePositionHinzufuegen();
   await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Monatlicher Report");
-  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("120");
+  await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("120");
   // Hauptposition und Alternative haben einen Griff zusammen
   await expect(page.getByRole("button", { name: /verschieben$/ })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Positionen 1 bis 1a verschieben" })).toBeVisible();
@@ -403,7 +499,7 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
     const n = i + 1;
     if (n > 1) await page.getByRole("button", { name: "Position hinzufügen" }).click();
     await page.getByLabel(`Beschreibung Position ${n}`).fill(text);
-    await page.getByLabel(new RegExp(`Einzelpreis Position ${n}`)).fill(preis);
+    await page.getByLabel(new RegExp(`Einzelpreis (?:netto |brutto )?Position ${n}`)).fill(preis);
     if (ueberschrift) {
       // Der Haken erscheint erst mit einer Überschrift
       if (n === 2) await expect(schalter).toHaveCount(0);
@@ -493,15 +589,15 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await go("/angebote/neu");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Website");
-  await page.getByLabel("Einzelpreis Position 1 in Euro", { exact: true }).fill("800");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("800");
   await page.getByRole("button", { name: "Mehr zu Position 1" }).click();
   await page.getByRole("menuitem", { name: "Zwischensumme danach" }).click();
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await page.getByLabel("Beschreibung Position 1a", { exact: true }).fill("Website günstig");
-  await page.getByLabel("Einzelpreis Position 1a in Euro", { exact: true }).fill("500");
+  await page.getByLabel("Einzelpreis netto Position 1a in Euro", { exact: true }).fill("500");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 2", { exact: true }).fill("Hosting");
-  await page.getByLabel("Einzelpreis Position 2 in Euro", { exact: true }).fill("300");
+  await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("300");
   expect(await reihenfolge()).toEqual(["Website", "Website günstig", "Hosting"]);
   // Wie ohne Zwischensumme: Hauptposition und Alternative haben einen Griff zusammen
   await expect(page.getByRole("button", { name: "Position 1a verschieben" })).toHaveCount(0);
@@ -616,7 +712,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await kundeWaehlen(page, "Alpenblick Media AG · München");
   await page.getByLabel("Beschreibung Position 1").fill("Beratung mit Stundennachweis");
   await page.getByLabel("Menge Position 1").fill("8");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("120,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("120,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -684,7 +780,7 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await page.getByLabel("Beschreibung Position 1").fill("Wartungsvertrag");
   await page.getByLabel("Menge Position 1").fill("12");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("150,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("150,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -749,7 +845,7 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
   await kundeWaehlen(page, "Alpenblick Media AG · München");
   await page.getByLabel("Beschreibung Position 1").fill("Konzeption Website");
   await page.getByLabel("Menge Position 1").fill("10");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("120,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("120,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -780,7 +876,7 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await page.getByLabel("Beschreibung Position 1").fill("1. Abschlag Relaunch Website");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("2000");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("2000");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
@@ -799,7 +895,7 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await expect(abzug).toBeChecked();
   await page.getByLabel("Beschreibung Position 1").fill("Relaunch Website gesamt");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("5000");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("5000");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
   await expect(vorschau).toContainText(`Abzüglich Abschlagsrechnung ${number}`);
   // 5.000 − 2.000 netto, zuzüglich 19 %
@@ -960,7 +1056,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   expect(entwurfsNachweis.headers()["content-disposition"]).toMatch(/^inline; filename\*=UTF-8''Stundennachweis-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   // Die Position nennt den Stundennachweis schon im Entwurf als Anlage (#2398)
   await expect(page.getByLabel("Beschreibung Position 1", { exact: true })).toHaveValue("Leistungen");
-  await expect(page.getByLabel("Text zu Position 1 (optional)")).toHaveValue(
+  await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue(
     "Projekt: Relaunch Shop\nEinzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)",
   );
 
@@ -1024,12 +1120,12 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   // Die Korrektur ist eine eigene Rechnung: auf ihre Adresse warten, nicht auf das Muster, das die offene schon erfüllt
   await page.waitForURL((url) => /\/rechnungen\/[0-9a-f-]{36}$/.test(url.pathname) && url.toString() !== rechnungUrl);
   const korrekturUrl = page.url();
-  await page.getByLabel("Einzelpreis Position 1").fill("-20,00");
+  await page.getByLabel("Einzelpreis netto Position 1").fill("-20,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   // Das Neuladen setzt den Editor mit den gespeicherten Werten neu auf; erst danach die Rückfrage öffnen.
   await expect(page.getByText("Entwurf gespeichert.", { exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByLabel("Einzelpreis Position 1")).toHaveValue("-20,00");
+  await expect(page.getByLabel("Einzelpreis netto Position 1")).toHaveValue("-20,00");
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -1087,7 +1183,7 @@ test("Bereits bezahlt speichert Zahlungsdienst und Datum und lässt die Rechnung
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Marktplatzbestellung");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("49,99");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("49,99");
   const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
   await zahlungsart.selectOption("bereits_bezahlt");
   await expect(page.getByLabel("Zahlungsziel in Tagen")).toHaveCount(0);
@@ -1118,7 +1214,7 @@ test("Festschreiben direkt nach „Entwurf speichern“: erst nach dem Neuladen,
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Gleich festschreiben");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   // Neu laden, damit sicher der gespeicherte Entwurf im Editor steht und nicht mehr das Formular von „/rechnungen/neu“
@@ -1136,7 +1232,7 @@ test("Festschreiben direkt nach „Entwurf speichern“: erst nach dem Neuladen,
     neuGeladen = true;
     await route.fulfill({ response: antwort });
   });
-  await page.getByLabel(/Einzelpreis Position 1/).fill("120,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("120,00");
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
   const dialog = page.getByRole("dialog");
@@ -1156,15 +1252,15 @@ test("Position zu 0,00 €: bleibt nach dem Neuladen mit 0,00 stehen, mit Hinwei
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Wartung Feuerlöscher");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("50,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("50,00");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await page.getByLabel("Beschreibung Position 2").fill("Anfahrt");
   await page.getByLabel("Menge Position 2").fill("1");
-  const preis = page.getByLabel(/Einzelpreis Position 2/);
+  const preis = page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/);
   await preis.fill("0,00");
   const hinweis = "Position zu 0,00 €: So steht sie auf dem Beleg. Fehlt der Preis, trag ihn ein.";
   await expect(preis).toHaveAccessibleDescription(hinweis);
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).not.toHaveAccessibleDescription(hinweis);
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).not.toHaveAccessibleDescription(hinweis);
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
 
@@ -1199,7 +1295,7 @@ async function eingabeNachDemSpeichern(bereich: "rechnungen" | "angebote") {
   const beschreibung = page.getByLabel("Beschreibung Position 1");
   await beschreibung.fill("Erster Stand");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
 
   // Die Adresse des Entwurfs steht vor dem Speichern noch nicht fest: alle Abfragen verzögern, nicht nur die des Entwurfs
   const abfrage = (url: URL) => url.pathname.startsWith("/_serverFn/");
@@ -1248,7 +1344,7 @@ async function kurzNacheinanderImEntwurf(bereich: "rechnungen" | "angebote") {
   const beschreibung = page.getByLabel("Beschreibung Position 1");
   await beschreibung.fill("Erster Stand");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   const speichern = page.getByRole("button", { name: "Entwurf speichern", exact: true });
   await speichern.click();
   // „Entwurf löschen“ gibt es erst im Editor des gespeicherten Entwurfs
@@ -1296,7 +1392,7 @@ async function meldungBeimWechsel(bereich: "rechnungen" | "angebote") {
       await kundeWaehlen(page, kunde);
       await page.getByLabel("Beschreibung Position 1").fill("Beratung");
       await page.getByLabel("Menge Position 1").fill("1");
-      await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+      await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
       await speichern.click();
       // „Entwurf löschen“ gibt es erst im Editor des gespeicherten Entwurfs
       await expect(loeschen).toBeVisible();
@@ -1342,7 +1438,7 @@ test("Speichern schlägt fehl: der Fokus steht danach wieder im Feld, aus dem ge
   const beschreibung = page.getByLabel("Beschreibung Position 1");
   await beschreibung.fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   // Nur die Anfrage zum Speichern scheitert, die Vorschau nicht
   const speichern = (url: URL) => url.pathname.startsWith("/_serverFn/");
   await page.route(speichern, (route) =>
@@ -1362,7 +1458,7 @@ test("Kopieren mit Fehler im Entwurf: der Fokus steht auf dem Feld mit Fehler, n
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   await expect(page.getByRole("button", { name: "Entwurf löschen", exact: true })).toBeVisible();
   const rabatt = page.getByLabel("Gesamtrabatt (optional)");
@@ -1382,7 +1478,7 @@ test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalt
   await bezeichnung.fill("Wartung Sperre");
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Wartung");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await page.waitForURL(/\/rechnungen\/wiederkehrend\/[0-9a-f-]{36}$/);
   // Das Formular der neuen Seite, nicht mehr das von „neu“
@@ -1499,7 +1595,7 @@ test("Kopieren: festgeschriebene Rechnung und daraus wieder der Entwurf als neue
   await page.getByRole("button", { name: "Kopieren", exact: true }).click();
   await page.waitForURL((url) => /\/rechnungen\/[0-9a-f-]{36}$/.test(url.pathname) && url.toString() !== originalUrl);
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Monatliche Betreuung Server");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("80,00");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("80,00");
   await expect(page.getByLabel("Rechnungsdatum")).not.toHaveValue(day(-4));
 
   // Aus dem gerade kopierten Entwurf entsteht mit „Kopieren“ wieder ein neuer Entwurf (#1465); Ungespeichertes wird vorher
@@ -1524,7 +1620,7 @@ test("Angebotsentwurf kopieren: die Kopie hat Positionen und Ungespeichertes, de
   await kundeWaehlen(page);
   await page.getByLabel("Beschreibung Position 1").fill("Wartungspaket");
   await page.getByLabel("Menge Position 1").fill("40");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("12,50");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12,50");
   // Ein noch nie gespeichertes Angebot hat nichts zum Kopieren
   await expect(page.getByRole("button", { name: "Kopieren", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
@@ -1536,7 +1632,7 @@ test("Angebotsentwurf kopieren: die Kopie hat Positionen und Ungespeichertes, de
   await page.getByRole("button", { name: "Kopieren", exact: true }).click();
   await page.waitForURL((url) => /\/angebote\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== vorlage);
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Wartungspaket für 50 Geräte");
-  await expect(page.getByLabel(/Einzelpreis Position 1/)).toHaveValue("12,50");
+  await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("12,50");
   await expect(page.getByRole("button", { name: "Festschreiben", exact: true }).first()).toBeVisible();
   await page.goto(vorlage);
   await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Wartungspaket für 50 Geräte");
@@ -1592,7 +1688,7 @@ test("Stornierte Rechnung als Ersatz erneut ausstellen, Leistungszeitraum und Be
   await page.getByLabel("Leistung bis").fill(day(-23));
   await page.getByLabel("Beschreibung Position 1").fill("Beratung zur Website");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("100,00");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.getByRole("button", { name: "Festschreiben", exact: true }).click();

@@ -33,7 +33,7 @@ async function editor(browser: Browser, viewport: { width: number; height: numbe
 async function position(p: Page, beschreibung: string): Promise<void> {
   await p.getByLabel("Beschreibung Position 1").fill(beschreibung);
   await p.getByLabel("Menge Position 1").fill("2");
-  await p.getByLabel(/Einzelpreis Position 1/).fill("10,00");
+  await p.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
 }
 
 const head = (p: Page) => p.locator(".main > .page-head");

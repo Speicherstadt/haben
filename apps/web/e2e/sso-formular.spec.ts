@@ -83,7 +83,7 @@ async function createInvoiceDraft(page: Page) {
   await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
   await page.getByLabel("Beschreibung Position 1").fill("Ausgangsentwurf");
   await page.getByLabel("Menge Position 1").fill("1");
-  await page.getByLabel(/Einzelpreis Position 1/).fill("10");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10");
   await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");

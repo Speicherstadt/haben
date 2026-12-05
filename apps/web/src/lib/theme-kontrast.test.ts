@@ -116,6 +116,19 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         expect(kontrast(token("color")!, token("background-color")!)).toBeGreaterThanOrEqual(4.5);
       });
 
+  // Platzhalter in den Positionen des Belegeditors stehen in --muted ohne Deckkraft, also gelten die 4,5 : 1 von --muted auf
+  // der Fläche der Felder; „Beschreibung ergänzen“ und „Rabatt hinzufügen“ stehen in --muted auf der getönten Position (#358)
+  it("Platzhalter in den Positionen in --muted ohne Deckkraft", () => {
+    expect(block(".positionen-karte-beleg ::placeholder")).toEqual({ color: "var(--muted)", opacity: "1" });
+    expect(block(".line-row input, .line-row select")["background-color"]).toBe("var(--surface)");
+  });
+  for (const farbe of FARBEN)
+    for (const dunkel of [false, true])
+      it(`${farbe}${dunkel ? " dunkel" : ""}: --muted auf der Fläche einer Position mindestens 4,5 : 1`, () => {
+        const t = tokens(farbe, dunkel);
+        expect(kontrast(t["--muted"]!, mischen(t["--ink"]!, t["--surface"]!, 0.06))).toBeGreaterThanOrEqual(4.5);
+      });
+
   // Wo man mit den Pfeilen steht, zeigt in Auswahllisten der Fokusring wie an jedem Bedienelement (:focus-visible), nach
   // innen versetzt und nicht nur die Tönung (WCAG 1.4.11); kein Balken an einer Seite. Er grenzt an die Tönung der Zeile
   // und an die Fläche der Liste
