@@ -1313,6 +1313,14 @@ test("Datei zum Abrufstichtag: Ausnahme gilt nur für die gewählte Datei und da
 });
 
 test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export geht ohne Rückfrage durch (#1275)", async () => {
+  let kontenListeVerzoegern = false;
+  const wartendeKontenAntworten: Array<() => void> = [];
+  await page.route("**/_serverFn/**", async (route) => {
+    if (kontenListeVerzoegern && route.request().method() === "GET") {
+      await new Promise<void>((resolve) => wartendeKontenAntworten.push(resolve));
+    }
+    await route.continue();
+  });
   // Erfundene Bank mit Kopfblock, Soll und Haben in eigenen Spalten und dem Kontostand in der letzten Zeile
   const datei = readFileSync(new URL("../../../packages/import/test-fixtures/unbekannte-bank-soll-haben.csv", import.meta.url));
   await go("/bank");
@@ -1353,10 +1361,22 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await expect(dialog.getByRole("alert")).toHaveText("Ordne den Betrag zu oder Soll und Haben.");
   await dialog.getByLabel("Soll (Ausgänge)").selectOption("15");
   await expect(dialog.getByRole("status")).toContainText("4 Umsätze");
+  kontenListeVerzoegern = true;
   await dialog.getByRole("button", { name: "4 Umsätze importieren" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("umsaetze.csv: 4 neue Umsätze für Konto ohne Format. Spaltenzuordnung für Konto ohne Format gespeichert.")).toBeVisible();
   await expect(page.getByText(/Zeile 9 nicht übernommen: Buchungstag „Kontostand“ ist kein Datum/)).toBeVisible();
+
+  // Beim Öffnen wartet die gespeicherte Zuordnung noch auf die verzögerte Antwort der Kontenliste.
+  await expect.poll(() => wartendeKontenAntworten.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Zuordnung ändern" }).click();
+  await expect(dialog.getByLabel("Konto", { exact: true })).toHaveValue(/.+/);
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toHaveCount(0);
+  kontenListeVerzoegern = false;
+  for (const antwortFreigeben of wartendeKontenAntworten) antwortFreigeben();
+  await expect(dialog.getByText("Zuordnung vom letzten Import in dieses Konto.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
 
   // Der nächste Export mit derselben Kopfzeile, über „Datei importieren“ des gewählten Kontos: ohne Dialog, ohne Dubletten.
   // Die Datei nennt keine IBAN; erst das Konto bringt die gespeicherte Zuordnung mit (#1951)
