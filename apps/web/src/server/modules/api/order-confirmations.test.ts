@@ -176,6 +176,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
       contactId,
       issueDate: "2028-03-14",
       intro: "Kommission Testhalle",
+      note: "Lieferung frei Baustelle",
       buyerOrderReference: "B-77",
       serviceTo: "2028-03-20",
       lines: [{ ...lines[0], itemNumber: "ART-1" }],
@@ -188,7 +189,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für festgeschriebene Auftragsbestä
     expect(await fetched.json()).toEqual({
       ...created,
       intro: "Kommission Testhalle",
-      note: expect.any(String),
+      note: "Lieferung frei Baustelle",
       buyerOrderReference: "B-77",
       serviceFrom: null,
       serviceTo: "2028-03-20",
