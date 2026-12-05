@@ -19,7 +19,7 @@ const formateSchema = z.object({
   quoteNumberFormat: z.string().max(100),
   invoiceCounterRunning: z.boolean(),
   quoteCounterRunning: z.boolean(),
-  // Ab Version 16 (#2479); eine ältere Datei hat keines, dann bleibt das gespeicherte
+  // Ab Version 18 (#2479); eine ältere Datei hat keines, dann bleibt das gespeicherte
   deliveryNoteNumberFormat: z.string().max(100).optional(),
 });
 
