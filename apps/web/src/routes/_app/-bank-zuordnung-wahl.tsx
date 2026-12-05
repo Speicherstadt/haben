@@ -2,7 +2,17 @@ import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
 import { AUFLADUNG_OPTION } from "../../components/KategorieFelder.tsx";
-import { DARLEHEN_OPTION, DIRECT_HINT, type Data, type Detail, type DirectChoice, KATEGORIE_OPTION, STEUER_OPTION, itemLabel } from "./-bank-daten.ts";
+import {
+  DARLEHEN_OPTION,
+  DIRECT_HINT,
+  type Data,
+  type Detail,
+  type DirectChoice,
+  KATEGORIE_OPTION,
+  STEUER_OPTION,
+  gruppiereBuchungsarten,
+  itemLabel,
+} from "./-bank-daten.ts";
 
 type Candidate = Detail["candidates"][number];
 
@@ -79,10 +89,14 @@ export function BuchungsartWahl({
       {(control) => (
         <select {...control} value={value} onChange={(e) => onChange(e.target.value as DirectChoice)}>
           {/* Eine Aufladung gibt es nur im Einzelunternehmen (#1356): In GmbH und UG ist die Zahlung eine Forderung */}
-          {[...directKinds, KATEGORIE_OPTION, ...(gesellschaft ? [] : [AUFLADUNG_OPTION]), STEUER_OPTION, DARLEHEN_OPTION].map((k) => (
-            <option key={k.value} value={k.value}>
-              {k.label}
-            </option>
+          {gruppiereBuchungsarten([...directKinds, KATEGORIE_OPTION, ...(gesellschaft ? [] : [AUFLADUNG_OPTION]), STEUER_OPTION, DARLEHEN_OPTION]).map((g) => (
+            <optgroup key={g.label} label={g.label}>
+              {g.arten.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       )}

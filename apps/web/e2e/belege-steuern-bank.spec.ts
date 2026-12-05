@@ -825,6 +825,12 @@ test("Direkt buchen auf eine Kategorie: Zahlung eines Privatkunden mit 19 %, Aus
   await page.waitForLoadState("networkidle");
   await expect(panel.getByRole("heading", { name: "Erika Beispiel" })).toBeVisible();
   if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
+  // „Buchen als“ steht im Einzelunternehmen in fünf Gruppen (#2458)
+  const gruppen = await panel
+    .getByLabel("Buchen als")
+    .locator("optgroup")
+    .evaluateAll((e) => e.map((g) => (g as HTMLOptGroupElement).label));
+  expect(gruppen).toEqual(["Einnahme oder Ausgabe", "Steuern und Finanzamt", "Personal", "Eigenes Geld", "Bank und Darlehen"]);
   await panel.getByLabel("Buchen als").selectOption("kategorie");
   await expect(panel.getByRole("combobox", { name: "Kategorie", exact: true })).toHaveValue(kategorieName("erloese"));
   await expect(panel.getByRole("combobox", { name: "Steuersatz", exact: true })).toHaveValue("1900");

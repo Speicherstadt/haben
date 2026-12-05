@@ -1,12 +1,17 @@
+import { aufRechtsformAngeboten, DIRECT_BOOKINGS, direktBuchungenFuerKonto, type Rechtsform } from "@haben/core";
 import { describe, expect, it } from "vitest";
+import { AUFLADUNG_OPTION } from "../../components/KategorieFelder.tsx";
 import {
   bankStand,
+  DARLEHEN_OPTION,
   type Data,
   filterGesetzt,
+  gruppiereBuchungsarten,
   fortschrittText,
   type Detail,
   fortschrittArt,
   hatMarktplatzKonto,
+  KATEGORIE_OPTION,
   leereListeText,
   naechsteSchritte,
   naechstenOffenenZiel,
@@ -14,6 +19,7 @@ import {
   offenText,
   type Posten,
   restAngebot,
+  STEUER_OPTION,
   umsatzGrenzeText,
   umsatzZaehler,
 } from "./-bank-daten.ts";
@@ -266,5 +272,95 @@ describe("hatMarktplatzKonto", () => {
   it("ohne Marktplatz gibt es nichts zu fragen", () => {
     expect(hatMarktplatzKonto(konten, "paypal", null)).toBe(false);
     expect(hatMarktplatzKonto(konten, "ebay", undefined)).toBe(false);
+  });
+});
+
+/*
+ * „Buchen als“ in Gruppen (#2458): Die Einträge sind dieselben wie vorher, in der Reihenfolge der Eingabe, nur nach
+ * Gruppen getrennt; der Aufbau der Liste entspricht `BuchungsartWahl`.
+ */
+describe("Buchungsarten in Gruppen (#2458)", () => {
+  const GRUPPEN = ["Einnahme oder Ausgabe", "Steuern und Finanzamt", "Personal", "Eigenes Geld", "Bank und Darlehen"];
+
+  const arten = (rechtsform: Rechtsform, zweck: "geschaeft" | "privat") => [
+    ...direktBuchungenFuerKonto(rechtsform, zweck).map((value) => ({ value, label: DIRECT_BOOKINGS[value] })),
+    KATEGORIE_OPTION,
+    ...(aufRechtsformAngeboten("aufladung", rechtsform) ? [AUFLADUNG_OPTION] : []),
+    STEUER_OPTION,
+    DARLEHEN_OPTION,
+  ];
+
+  const faelle = (["einzelunternehmen", "gmbh"] as const).flatMap((rechtsform) => (["geschaeft", "privat"] as const).map((zweck) => ({ rechtsform, zweck })));
+
+  it.each(faelle)("verliert und verdoppelt nichts: $rechtsform, Konto $zweck", ({ rechtsform, zweck }) => {
+    const eingabe = arten(rechtsform, zweck);
+    const gruppen = gruppiereBuchungsarten(eingabe);
+    const ausgabe = gruppen.flatMap((g) => g.arten.map((a) => a.value));
+    expect([...ausgabe].sort()).toEqual(eingabe.map((a) => a.value).sort());
+    expect(new Set(ausgabe).size).toBe(ausgabe.length);
+  });
+
+  it.each(faelle)("behält die Reihenfolge der Eingabe in jeder Gruppe: $rechtsform, Konto $zweck", ({ rechtsform, zweck }) => {
+    const eingabe = arten(rechtsform, zweck);
+    for (const gruppe of gruppiereBuchungsarten(eingabe)) {
+      const erwartet = eingabe.filter((a) => gruppe.arten.includes(a));
+      expect(gruppe.arten).toEqual(erwartet);
+    }
+  });
+
+  it.each(faelle)("zeigt die Gruppen in fester Reihenfolge und keine leere: $rechtsform, Konto $zweck", ({ rechtsform, zweck }) => {
+    const labels = gruppiereBuchungsarten(arten(rechtsform, zweck)).map((g) => g.label);
+    expect(labels).toEqual(GRUPPEN.filter((g) => labels.includes(g)));
+    for (const gruppe of gruppiereBuchungsarten(arten(rechtsform, zweck))) expect(gruppe.arten.length).toBeGreaterThan(0);
+  });
+
+  it("zeigt im Einzelunternehmen auf dem Geschäftskonto alle fünf Gruppen", () => {
+    expect(gruppiereBuchungsarten(arten("einzelunternehmen", "geschaeft")).map((g) => g.label)).toEqual(GRUPPEN);
+  });
+
+  it("lässt auf einem privaten Konto privat, geldtransit, spende, gebuehren und zinsertrag samt der Gruppe „Eigenes Geld“ weg", () => {
+    const gruppen = gruppiereBuchungsarten(arten("einzelunternehmen", "privat"));
+    const werte = gruppen.flatMap((g) => g.arten.map((a) => a.value)) as string[];
+    for (const art of ["privat", "geldtransit", "spende", "gebuehren", "zinsertrag"]) expect(werte).not.toContain(art);
+    expect(gruppen.map((g) => g.label)).not.toContain("Eigenes Geld");
+  });
+
+  it("zeigt in der GmbH keine Aufladung und keine Spende, dafür Kapitalertragsteuer", () => {
+    const werte = gruppiereBuchungsarten(arten("gmbh", "geschaeft")).flatMap((g) => g.arten.map((a) => a.value)) as string[];
+    expect(werte).not.toContain("aufladung");
+    expect(werte).not.toContain("spende");
+    expect(werte).toContain("kapest");
+  });
+
+  const ERWARTET: Record<string, string> = {
+    kategorie: "Einnahme oder Ausgabe",
+    aufladung: "Einnahme oder Ausgabe",
+    mahnerloes: "Einnahme oder Ausgabe",
+    mahngebuehrGezahlt: "Einnahme oder Ausgabe",
+    verzugszinsGezahlt: "Einnahme oder Ausgabe",
+    steuer: "Steuern und Finanzamt",
+    ustVorauszahlung: "Steuern und Finanzamt",
+    sondervorauszahlung: "Steuern und Finanzamt",
+    kapest: "Steuern und Finanzamt",
+    lohn: "Personal",
+    lohnsteuer: "Personal",
+    sozialversicherung: "Personal",
+    privat: "Eigenes Geld",
+    spende: "Eigenes Geld",
+    geldtransit: "Eigenes Geld",
+    gebuehren: "Bank und Darlehen",
+    zinsertrag: "Bank und Darlehen",
+    darlehen: "Bank und Darlehen",
+  };
+
+  it.each(faelle)("legt jede angebotene Buchungsart in ihre feste Gruppe: $rechtsform, Konto $zweck", ({ rechtsform, zweck }) => {
+    for (const gruppe of gruppiereBuchungsarten(arten(rechtsform, zweck))) {
+      for (const art of gruppe.arten) expect(gruppe.label, art.value).toBe(ERWARTET[art.value]);
+    }
+  });
+
+  it("bietet über die vier Fälle alle 18 Buchungsarten an, keine fehlt in der Tabelle", () => {
+    const angeboten = faelle.flatMap(({ rechtsform, zweck }) => arten(rechtsform, zweck).map((a) => a.value));
+    expect([...new Set(angeboten)].sort()).toEqual(Object.keys(ERWARTET).sort());
   });
 });

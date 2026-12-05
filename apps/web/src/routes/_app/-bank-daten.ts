@@ -97,6 +97,35 @@ export const STEUER_OPTION = { value: "steuer", label: "Steuerzahlung oder Ersta
 
 export const DARLEHEN_OPTION = { value: "darlehen", label: "Darlehen: Auszahlung, Tilgung, Zinsen oder Gebühren" } as const;
 
+const BUCHUNGSART_GRUPPEN = ["Einnahme oder Ausgabe", "Steuern und Finanzamt", "Personal", "Eigenes Geld", "Bank und Darlehen"] as const;
+
+/** Gruppe jeder Buchungsart in „Buchen als“ (#2458); als `Record` verlangt der Compiler für eine neue Art eine Gruppe */
+export const BUCHUNGSART_GRUPPE: Record<DirectChoice, (typeof BUCHUNGSART_GRUPPEN)[number]> = {
+  kategorie: "Einnahme oder Ausgabe",
+  aufladung: "Einnahme oder Ausgabe",
+  mahnerloes: "Einnahme oder Ausgabe",
+  mahngebuehrGezahlt: "Einnahme oder Ausgabe",
+  verzugszinsGezahlt: "Einnahme oder Ausgabe",
+  steuer: "Steuern und Finanzamt",
+  ustVorauszahlung: "Steuern und Finanzamt",
+  sondervorauszahlung: "Steuern und Finanzamt",
+  kapest: "Steuern und Finanzamt",
+  lohn: "Personal",
+  lohnsteuer: "Personal",
+  sozialversicherung: "Personal",
+  privat: "Eigenes Geld",
+  spende: "Eigenes Geld",
+  geldtransit: "Eigenes Geld",
+  gebuehren: "Bank und Darlehen",
+  zinsertrag: "Bank und Darlehen",
+  darlehen: "Bank und Darlehen",
+};
+
+/** Die Arten in „Buchen als“ nach Gruppen in fester Reihenfolge, je Gruppe in der Reihenfolge der Eingabe; ohne leere Gruppen */
+export function gruppiereBuchungsarten<T extends { value: DirectChoice }>(arten: readonly T[]): { label: string; arten: T[] }[] {
+  return BUCHUNGSART_GRUPPEN.map((label) => ({ label, arten: arten.filter((a) => BUCHUNGSART_GRUPPE[a.value] === label) })).filter((g) => g.arten.length > 0);
+}
+
 /** Offener Posten in Auswahl und Treffer: Rechnung, Beleg oder Zahllast bzw. Erstattung einer Voranmeldung */
 export function itemLabel(item: { type: "invoice" | "document" | "ustva"; number: string; partyName: string }): string {
   if (item.type === "invoice") return `Rechnung ${item.number}`;
