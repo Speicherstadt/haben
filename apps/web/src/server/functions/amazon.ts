@@ -10,7 +10,9 @@ import {
   amazonSpEingerichtet,
   amazonSpSettingsSchema,
   amazonSpSummary,
+  amazonZeitplanSchema,
   saveAmazonSpConnection,
+  saveAmazonZeitplan,
 } from "../modules/amazon/index.ts";
 
 /** Selling Partner API von Amazon (#1947): Zugang unter Geld › Verbindungen, Datenabruf auf der Seite Bank */
@@ -29,6 +31,14 @@ export const saveAmazonSpConnectionFn = createServerFn({ method: "POST" })
   .validator(amazonSpSettingsSchema)
   .handler(async ({ data, context }) => {
     await saveAmazonSpConnection(context.user.id, data);
+    return { ok: true };
+  });
+
+export const saveAmazonZeitplanFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(amazonZeitplanSchema)
+  .handler(async ({ data, context }) => {
+    await saveAmazonZeitplan(context.user.id, data);
     return { ok: true };
   });
 

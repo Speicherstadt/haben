@@ -1,7 +1,7 @@
 import { reportInternalError, userClientError } from "../../errors.ts";
-import { type AbrufFortschritt, type AbrufOptionen, amazonDatenabruf } from "./abruf.ts";
-import { deleteAmazonSpConnection } from "./connections.ts";
-import { type AbrufMeldung, abrufMeldungen } from "./meldungen.ts";
+import { type AbrufFortschritt, type AbrufOptionen, amazonDatenabruf, type AmazonAbrufErgebnis } from "./abruf.ts";
+import { deleteAmazonSpConnection, updateAmazonZeitplan } from "./connections.ts";
+import { type AbrufMeldung, abrufMeldungen, istNichtsNeues } from "./meldungen.ts";
 
 /*
  * Amazon Datenabruf im Hintergrund (#1947): Ein Abruf dauert bei Amazons Drosselung Minuten, länger als eine Anfrage
@@ -23,11 +23,41 @@ export interface AmazonLaufStand {
   meldungen: AbrufMeldung[];
 }
 
-let aktuell: { stand: AmazonLaufStand; abbruch: AbortController; ende: Promise<void> } | null = null;
+/** Ergebnis eines Laufs für den Scheduler; `fehler` nennt einen Abbruch, den die Seite als Meldung zeigt */
+export interface AmazonLaufEnde {
+  ergebnis: AmazonAbrufErgebnis | null;
+  fehler: string | null;
+}
+
+/** Der Scheduler lässt „Keine neuen Abrechnungen“ weg, damit die Bankseite nicht täglich dieselbe Meldung zeigt */
+export interface LaufSteuerung {
+  meldungen?: "alle" | "wichtige";
+}
+
+let aktuell: { stand: AmazonLaufStand; abbruch: AbortController; ende: Promise<AmazonLaufEnde> } | null = null;
 
 const kopie = (s: AmazonLaufStand): AmazonLaufStand => ({ ...s, meldungen: [...s.meldungen] });
 
-export function amazonLaufStarten(actor: string, optionen: Omit<AbrufOptionen, "fortschritt" | "signal"> = {}): AmazonLaufStand {
+/**
+ * Jeder Lauf – von Hand oder vom Scheduler – ist eine Prüfung: Er schreibt den Stand für den nächsten Termin und die
+ * Statuszeile. Ein Fehler beim Schreiben darf den Abruf nicht scheitern lassen; der nächste Lauf versucht es erneut.
+ */
+async function schreibeZeitplan(actor: string, gestartet: string, ergebnis: AmazonAbrufErgebnis | null, fehler: string | null): Promise<void> {
+  const meldung = fehler ?? (ergebnis && ergebnis.fehler.length > 0 ? ergebnis.fehler.join("; ") : null);
+  try {
+    await updateAmazonZeitplan(actor, {
+      lastCheckAt: new Date(gestartet),
+      lastError: meldung ? meldung.slice(0, 500) : null,
+      // Nur das Zeitlimit wird beim nächsten stündlichen Lauf fortgesetzt. Ein Abbruch von Hand soll nicht von selbst
+      // weiterlaufen, und ein Zugangsfehler wird nach etwa einem Tag erneut versucht.
+      unvollstaendig: ergebnis?.abbruch === "zeitlimit",
+    });
+  } catch (error) {
+    console.error("Amazon-Zeitplan konnte nicht geschrieben werden", error);
+  }
+}
+
+export function amazonLaufStarten(actor: string, optionen: Omit<AbrufOptionen, "fortschritt" | "signal"> = {}, steuerung: LaufSteuerung = {}): AmazonLaufStand {
   if (aktuell?.stand.laeuft) return kopie(aktuell.stand);
   const abbruch = new AbortController();
   const stand: AmazonLaufStand = {
@@ -50,17 +80,36 @@ export function amazonLaufStarten(actor: string, optionen: Omit<AbrufOptionen, "
       if (f.phase === "warten") Object.assign(stand, { nummer: f.nummer, gesamt: f.gesamt, wartenBis: new Date(f.bis).toISOString() });
     },
   })
-    .then((ergebnis) => {
-      stand.meldungen = abrufMeldungen(ergebnis);
+    .then(async (ergebnis) => {
+      stand.meldungen = steuerung.meldungen === "wichtige" && istNichtsNeues(ergebnis) ? [] : abrufMeldungen(ergebnis);
+      await schreibeZeitplan(actor, stand.gestartet, ergebnis, null);
+      return { ergebnis, fehler: null };
     })
-    .catch((error: unknown) => {
-      stand.meldungen = [{ tone: "danger", text: userClientError(error)?.message ?? reportInternalError("Amazon Datenabruf im Hintergrund", error) }];
+    .catch(async (error: unknown) => {
+      const fehler = userClientError(error)?.message ?? reportInternalError("Amazon Datenabruf im Hintergrund", error);
+      stand.meldungen = [{ tone: "danger", text: fehler }];
+      await schreibeZeitplan(actor, stand.gestartet, null, fehler);
+      return { ergebnis: null, fehler };
     })
     .finally(() => {
       Object.assign(stand, { laeuft: false, phase: "fertig", wartenBis: null });
     });
   aktuell = { stand, abbruch, ende };
   return kopie(stand);
+}
+
+/**
+ * Startet denselben Lauf wie der Knopf und wartet auf sein Ergebnis (Scheduler, #2562). Läuft schon einer, etwa von
+ * Hand gestartet, wird dieser abgewartet; ein zweiter Download derselben Reports entsteht nicht.
+ */
+export async function amazonLaufAusfuehren(
+  actor: string,
+  optionen: Omit<AbrufOptionen, "fortschritt" | "signal"> = {},
+  steuerung: LaufSteuerung = {},
+): Promise<AmazonLaufEnde> {
+  amazonLaufStarten(actor, optionen, steuerung);
+  if (!aktuell) return { ergebnis: null, fehler: "Der Amazon-Abruf konnte nicht gestartet werden." };
+  return await aktuell.ende;
 }
 
 export function amazonLaufStand(): AmazonLaufStand | null {

@@ -1,5 +1,5 @@
 import { AmazonSpApiError, type AmazonSettlementReportInfo, parseStatement, readAmazonSettlementHead, StatementParseError } from "@haben/import";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
@@ -15,7 +15,7 @@ import {
   type AmazonVersuch,
 } from "../bank/index.ts";
 import { waehleReports } from "./auswahl.ts";
-import { amazonFehlertext, amazonSpClientFor, AmazonSpError, loadAmazonSpConnection } from "./connections.ts";
+import { amazonFehlertext, amazonKontoBedingung, amazonSpClientFor, AmazonSpError, loadAmazonSpConnection } from "./connections.ts";
 
 /*
  * Amazon Datenabruf (#1947): holt die Settlement Reports, die Amazon noch bereithält und die nicht abgeschlossen sind,
@@ -85,7 +85,7 @@ async function amazonKonten(): Promise<Map<string, Konto[]>> {
   const rows = await db
     .select({ id: schema.bankAccounts.id, name: schema.bankAccounts.name, marketplace: schema.bankAccounts.marketplace })
     .from(schema.bankAccounts)
-    .where(and(eq(schema.bankAccounts.provider, "amazon"), isNull(schema.bankAccounts.excludedAt), eq(schema.bankAccounts.purpose, "zahlungsdienstleister")));
+    .where(amazonKontoBedingung);
   const konten = new Map<string, Konto[]>();
   for (const r of rows) {
     if (!r.marketplace) continue;

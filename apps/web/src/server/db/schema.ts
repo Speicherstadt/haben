@@ -2926,9 +2926,28 @@ export const amazonSpConnections = pgTable(
     keyHint: text("key_hint").notNull().default(""),
     /** Client-ID, Client-Secret und Refresh-Token als JSON: AES-256-GCM */
     ciphertext: bytea("ciphertext").notNull(),
+    /** Intervall des Zeitplans: taeglich, woechentlich oder vierzehntaegig */
+    pruefIntervall: text("pruef_intervall").notNull().default("taeglich"),
+    /** Volle Stunde in deutscher Zeit, ab der geprüft wird (0–23) */
+    pruefStunde: integer("pruef_stunde").notNull().default(6),
+    /** Zeitplan aktiv; die Vorgabe ist aus, bis jemand ihn einschaltet */
+    aktiv: boolean("aktiv").notNull().default(false),
+    /** Letzte Prüfung, auch eine ohne neue Abrechnung; null: noch nie */
+    lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
+    /** Letzter Fehler; null nach einem sauberen Lauf */
+    lastError: text("last_error"),
+    /** Der letzte Lauf endete am Zeitlimit; der nächste stündliche Lauf macht weiter */
+    unvollstaendig: boolean("unvollstaendig").notNull().default(false),
+    /** Letzte Änderung des Zeitplans; `updatedAt` meint den Zugang */
+    zeitplanUpdatedAt: timestamp("zeitplan_updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Letzte Änderung des Zugangs */
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("amazon_sp_connections_id", sql`${t.id} = 'amazon'`)],
+  (t) => [
+    check("amazon_sp_connections_id", sql`${t.id} = 'amazon'`),
+    check("amazon_sp_connections_intervall", sql`${t.pruefIntervall} in ('taeglich', 'woechentlich', 'vierzehntaegig')`),
+    check("amazon_sp_connections_stunde", sql`${t.pruefStunde} between 0 and 23`),
+  ],
 );
 
 /** Ergebnis eines Settlement Reports im Protokoll; abgeschlossen sind nur uebernommen und fremdwaehrung */

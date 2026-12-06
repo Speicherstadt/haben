@@ -6,6 +6,9 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
+import { today } from "../../today.ts";
+import { berlinHour } from "../mail/index.ts";
+import { AMAZON_INTERVALLE, AMAZON_PRUEF_STUNDE, type AmazonIntervall, type AmazonZeitplan, type LetztePruefung, naechstePruefung } from "./zeitplan-regeln.ts";
 
 /*
  * Zugang zur Selling Partner API von Amazon (Geld › Verbindungen, #1947).
@@ -95,16 +98,82 @@ export async function deleteAmazonSpConnection(actor: string): Promise<void> {
   await withActor(actor, (tx) => tx.delete(schema.amazonSpConnections).where(eq(schema.amazonSpConnections.id, "amazon")));
 }
 
-/** Für die Seite Verbindungen: Stand ohne Geheimnisse und die Zahl der Amazon-Konten, in die der Abruf schreiben kann */
+/** Bedingung für aktive Amazon-Konten, in die der Abruf schreiben kann */
+export const amazonKontoBedingung = and(
+  eq(schema.bankAccounts.purpose, "zahlungsdienstleister"),
+  eq(schema.bankAccounts.provider, "amazon"),
+  isNull(schema.bankAccounts.excludedAt),
+);
+
+/** Gibt es ein aktives Amazon-Konto, in das der automatische Abruf schreiben kann? */
+export async function hatAmazonKonten(): Promise<boolean> {
+  const [konto] = await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(amazonKontoBedingung).limit(1);
+  return konto !== undefined;
+}
+
+/** Der Zeitplan des automatischen Abrufs, oder null ohne Zugang */
+export async function loadAmazonZeitplan(): Promise<AmazonZeitplan | null> {
+  const row = await loadRow();
+  if (!row) return null;
+  return {
+    intervall: row.pruefIntervall as AmazonIntervall,
+    stunde: row.pruefStunde,
+    aktiv: row.aktiv,
+    lastCheckAt: row.lastCheckAt,
+    lastError: row.lastError,
+    unvollstaendig: row.unvollstaendig,
+  };
+}
+
+export const amazonZeitplanSchema = z.object({
+  intervall: z.enum(AMAZON_INTERVALLE),
+  /** Volle Stunde in deutscher Zeit */
+  stunde: z.number().int().min(0).max(23),
+  aktiv: z.boolean(),
+});
+
+/** Stellt den Zeitplan ein; der Abrufstand bleibt, damit ein Wechsel nicht sofort einen zweiten Lauf auslöst */
+export async function saveAmazonZeitplan(actor: string, input: z.input<typeof amazonZeitplanSchema>): Promise<void> {
+  const data = amazonZeitplanSchema.parse(input);
+  const rows = await withActor(actor, (tx) =>
+    tx
+      .update(schema.amazonSpConnections)
+      .set({ pruefIntervall: data.intervall, pruefStunde: data.stunde, aktiv: data.aktiv, zeitplanUpdatedAt: new Date() })
+      .where(eq(schema.amazonSpConnections.id, "amazon"))
+      .returning({ id: schema.amazonSpConnections.id }),
+  );
+  if (rows.length === 0) throw new AmazonSpError("Der Amazon-Zugang ist nicht eingerichtet (Geld › Verbindungen).");
+}
+
+/** Schreibt den Stand einer Prüfung; `updatedAt` bleibt unberührt, es gehört zum Zugang */
+export async function updateAmazonZeitplan(actor: string, values: { lastCheckAt: Date; lastError: string | null; unvollstaendig: boolean }): Promise<void> {
+  await withActor(actor, (tx) => tx.update(schema.amazonSpConnections).set(values).where(eq(schema.amazonSpConnections.id, "amazon")));
+}
+
+/** Für die Seite Verbindungen: Stand ohne Geheimnisse, Zeitplan und die Zahl der Amazon-Konten, in die der Abruf schreiben kann */
 export async function amazonSpSummary() {
-  const [row, konten] = await Promise.all([
-    loadRow(),
-    db
-      .select({ id: schema.bankAccounts.id })
-      .from(schema.bankAccounts)
-      .where(and(eq(schema.bankAccounts.purpose, "zahlungsdienstleister"), eq(schema.bankAccounts.provider, "amazon"), isNull(schema.bankAccounts.excludedAt))),
-  ]);
-  return { configured: row !== null, keyHint: row?.keyHint ?? "", updatedAt: row?.updatedAt ?? null, konten: konten.length };
+  const [row, konten] = await Promise.all([loadRow(), db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(amazonKontoBedingung)]);
+  const jetzt = new Date();
+  const intervall = (row?.pruefIntervall ?? "taeglich") as AmazonIntervall;
+  const stunde = row?.pruefStunde ?? AMAZON_PRUEF_STUNDE;
+  const letzte: LetztePruefung = {
+    zeit: row?.lastCheckAt ?? null,
+    fehlgeschlagen: (row?.lastError ?? null) !== null,
+    unvollstaendig: row?.unvollstaendig ?? false,
+  };
+  return {
+    configured: row !== null,
+    keyHint: row?.keyHint ?? "",
+    zeitplanUpdatedAt: row?.zeitplanUpdatedAt ?? null,
+    konten: konten.length,
+    pruefIntervall: intervall,
+    pruefStunde: stunde,
+    aktiv: row?.aktiv ?? false,
+    lastCheckAt: row?.lastCheckAt ?? null,
+    lastError: row?.lastError ?? null,
+    unvollstaendig: row?.unvollstaendig ?? false,
+    naechstePruefung: row ? naechstePruefung(intervall, letzte, today(jetzt), berlinHour(jetzt), stunde, row.aktiv) : null,
+  };
 }
 
 export async function amazonSpEingerichtet(): Promise<boolean> {

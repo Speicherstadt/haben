@@ -12,6 +12,7 @@ const jobs = vi.hoisted(() => ({
   runDueInboxFetch: vi.fn(),
   runDueUstIdPruefung: vi.fn(),
   runDueFristenMails: vi.fn(),
+  runDueAmazonAbruf: vi.fn(),
 }));
 
 vi.mock("./modules/auswertungen/index.ts", () => ({
@@ -47,6 +48,7 @@ vi.mock("./modules/umsatzsteuer/index.ts", () => ({
   runDueUstIdPruefung: jobs.runDueUstIdPruefung,
 }));
 vi.mock("./modules/zahlungsdienstleister/index.ts", () => ({ runDuePspSyncs: vi.fn(async () => ({ added: 0, messages: [], errors: [] })) }));
+vi.mock("./modules/amazon/index.ts", () => ({ runDueAmazonAbruf: jobs.runDueAmazonAbruf }));
 
 /** Eine Vollprüfung, die erst endet, wenn der Test es sagt; so lange wie bei einem großen Bestand auf einem NAS */
 function langeVollpruefung() {
@@ -74,6 +76,16 @@ describe("Scheduler", () => {
     jobs.runDueInboxFetch.mockResolvedValue(null);
     jobs.runDueUstIdPruefung.mockResolvedValue(null);
     jobs.runDueFristenMails.mockResolvedValue(null);
+    jobs.runDueAmazonAbruf.mockResolvedValue({
+      geprueft: false,
+      uebernommen: 0,
+      fremdwaehrung: 0,
+      ohneKonto: 0,
+      mehrdeutig: 0,
+      nichtGeprueft: 0,
+      abbruch: null,
+      fehler: [],
+    });
     scheduler = await import("./scheduler.ts");
   });
 

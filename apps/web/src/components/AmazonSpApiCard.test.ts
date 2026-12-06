@@ -6,6 +6,7 @@ import type { ImportMessage } from "./BankImportMeldungen.tsx";
 
 vi.mock("../server/functions/amazon.ts", () => ({
   saveAmazonSpConnectionFn: vi.fn(),
+  saveAmazonZeitplanFn: vi.fn(),
   removeAmazonSpConnectionFn: vi.fn(),
   amazonDatenabrufStartenFn: vi.fn(),
   amazonDatenabrufStandFn: vi.fn(),
@@ -16,7 +17,19 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ Link: () => null, useRouter: () => ({ invalidate: vi.fn() }) }));
 import { AmazonAbrufOben, AmazonSpApiCard } from "./AmazonSpApiCard.tsx";
 
-const data = { configured: true, keyHint: "AB12", updatedAt: null, konten: 1 } as Parameters<typeof AmazonSpApiCard>[0]["data"];
+const data = {
+  configured: true,
+  keyHint: "AB12",
+  zeitplanUpdatedAt: null,
+  konten: 1,
+  pruefIntervall: "taeglich",
+  pruefStunde: 6,
+  aktiv: true,
+  lastCheckAt: null,
+  lastError: null,
+  unvollstaendig: false,
+  naechstePruefung: { tag: "2026-12-06", stunde: 6 },
+} as Parameters<typeof AmazonSpApiCard>[0]["data"];
 
 /** Ein laufender Abruf, gestartet an `quelle` */
 const abruf = (quelle: AmazonAbruf["quelle"]): AmazonAbruf => ({
@@ -39,8 +52,62 @@ const abruf = (quelle: AmazonAbruf["quelle"]): AmazonAbruf => ({
   meldungenSchliessen: vi.fn(),
 });
 
-const render = (quelle: AmazonAbruf["quelle"]) =>
-  renderToStaticMarkup(createElement(AmazonSpApiCard, { data, abruf: abruf(quelle), meldungen: [], onCloseMeldungen: () => {} }));
+const render = (quelle: AmazonAbruf["quelle"], werte = data) =>
+  renderToStaticMarkup(createElement(AmazonSpApiCard, { data: werte, abruf: abruf(quelle), meldungen: [], onCloseMeldungen: () => {} }));
+
+const mit = (werte: Partial<Parameters<typeof AmazonSpApiCard>[0]["data"]>) => ({ ...data, ...werte }) as Parameters<typeof AmazonSpApiCard>[0]["data"];
+
+describe("AmazonSpApiCard: automatischer Abruf (#2562)", () => {
+  it("zeigt letzten und nächsten Abruf", () => {
+    const html = render("abschnitt", mit({ lastCheckAt: new Date("2026-12-05T05:23:00.000Z"), naechstePruefung: { tag: "2026-12-06", stunde: 6 } }));
+    expect(html).toContain("Letzter Abruf:");
+    expect(html).toContain("Nächster Abruf: 06.12.2026 ab 06:00.");
+    // Intervall und Stunde stehen im Formular darunter, nicht noch einmal in der Meldung
+    expect(html).not.toContain("Zeitplan: täglich ab 06:00.");
+  });
+
+  it("aus: kein nächster Termin, aber der Stand bleibt sichtbar", () => {
+    const html = render("abschnitt", mit({ aktiv: false, naechstePruefung: null }));
+    expect(html).toContain("Solange der Zeitplan aus ist, ruft Haben nicht von selbst ab.");
+    expect(html).not.toContain("Nächster Abruf:");
+  });
+
+  it("Fehler: nennt ihn und den nächsten Versuch", () => {
+    const html = render("abschnitt", mit({ lastError: "Amazon antwortet nicht", naechstePruefung: null }));
+    expect(html).toContain("Letzter Abruf fehlgeschlagen: Amazon antwortet nicht");
+    expect(html).toContain("Der nächste Versuch erfolgt automatisch nach etwa einem Tag.");
+  });
+
+  it("Fehler bei ausgeschaltetem Zeitplan: kein automatischer Versuch", () => {
+    const html = render("abschnitt", mit({ aktiv: false, lastError: "Amazon antwortet nicht", naechstePruefung: null }));
+    expect(html).toContain("Letzter Abruf fehlgeschlagen: Amazon antwortet nicht");
+    expect(html).toContain("Solange der Zeitplan aus ist, versucht es Haben nicht von selbst.");
+    expect(html).not.toContain("Der nächste Versuch erfolgt automatisch nach etwa einem Tag.");
+  });
+
+  it("Fehler nach einem Zeitlimit: der nächste stündliche Lauf macht weiter, nicht erst nach einem Tag", () => {
+    // Ein Report scheiterte, danach das Zeitlimit: last_error und unvollstaendig stehen zusammen (#2562)
+    const html = render("abschnitt", mit({ lastError: "Report R-1-2: Die Datei ist keine Amazon-Abrechnung", unvollstaendig: true, naechstePruefung: null }));
+    expect(html).toContain("Letzter Abruf fehlgeschlagen: Report R-1-2: Die Datei ist keine Amazon-Abrechnung");
+    expect(html).toContain("Der Abruf wird beim nächsten Lauf fortgesetzt.");
+    expect(html).not.toContain("nach etwa einem Tag");
+  });
+
+  it("bietet Intervall, volle Stunde und die Pause an", () => {
+    const html = render("abschnitt");
+    expect(html).toContain("Zeitplan aktiv");
+    expect(html).toContain("Zeitplan speichern");
+    expect(html).toContain("Intervall");
+    expect(html).toContain("Täglich");
+    expect(html).toContain("06:00");
+  });
+
+  it("nennt nur den Zeitpunkt der letzten Zeitplanänderung", () => {
+    const html = render("abschnitt", mit({ zeitplanUpdatedAt: new Date("2026-12-01T10:00:00Z") }));
+    expect(html).toContain("Zeitplan zuletzt geändert:");
+    expect(html).not.toContain("Zugang zuletzt geändert:");
+  });
+});
 
 /*
  * Maintainer-Prüfung #2042, Punkt 2: eine Statuszeile je Seite. Startet der Abruf an der Zeile unter Verbindungen

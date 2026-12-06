@@ -2997,6 +2997,13 @@
       "when": 1796504094084,
       "tag": "0427_consorsbank_dubletten",
       "breakpoints": true
+    },
+    {
+      "idx": 428,
+      "version": "7",
+      "when": 1796511938878,
+      "tag": "0428_amazon_zeitplan",
+      "breakpoints": true
     }
   ]
 }
