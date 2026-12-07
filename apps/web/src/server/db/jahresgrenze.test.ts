@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
    */
   async function pruefwert0098(year: number) {
     return sql.begin(async (tx) => {
-      await tx.unsafe(`CREATE FUNCTION pg_temp.year_digest_0098(y integer, OUT entries integer, OUT digest text)
+      await tx.unsafe(`CREATE OR REPLACE FUNCTION pg_temp.year_digest_0098(y integer, OUT entries integer, OUT digest text)
         LANGUAGE sql STABLE AS $$
           SELECT count(*)::integer,
                  encode(sha256(convert_to(coalesce(string_agg(
@@ -108,8 +108,14 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
   });
 
   describe("Anlagen mit gebuchter AfA 2026", () => {
-    const problems = (tx: postgres.Sql | postgres.TransactionSql = sql) =>
-      tx<{ tabelle: string; zeile: string | null; befund: string }[]>`select tabelle, zeile, befund from haben_integrity_problems()`;
+    /*
+     * Befunde zu genau dieser Anlage und ihrer AfA. firma() leert die Tabellen an den Triggern vorbei; Siegel und
+     * Audit-Log der Fälle davor melden sich deshalb auch, gehören aber nicht zu dem, was hier geprüft wird.
+     */
+    const problems = async (ids: string[], tx: postgres.Sql | postgres.TransactionSql = sql) =>
+      (
+        await tx<{ tabelle: string; zeile: string | null; befund: string }[]>`select tabelle, zeile, befund from haben_integrity_problems()`
+      ).filter((p) => p.zeile !== null && ids.includes(p.zeile));
 
     async function gebuchteAnlage() {
       await firma("SKR03", "ist");
@@ -128,10 +134,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
     }
 
     it("lehnt den Abgang am 31.12.2026 ab und lässt den 01.01.2027 zu", async () => {
-      const { id } = await gebuchteAnlage();
+      const { id, afa } = await gebuchteAnlage();
       await expect(sql`update assets set disposal_date = '2026-12-31' where id = ${id}`).rejects.toThrow("Der Abgang geht nur in ein Jahr nach 2026");
       await sql`update assets set disposal_date = '2027-01-01' where id = ${id}`;
-      expect(await problems()).toEqual([]);
+      expect(await problems([id, afa])).toEqual([]);
     });
 
     it("nimmt einen Abgang am 31.12.2026 ins Siegel der AfA 2026 auf, einen am 01.01.2027 nicht", async () => {
@@ -143,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
             await tx`set local session_replication_role = replica`;
             await tx`update assets set disposal_date = ${date} where id = ${id}`;
             await tx`set local session_replication_role = origin`;
-            const found = await problems(tx);
+            const found = await problems([id, afa], tx);
             throw Object.assign(new Error("rollback"), { found });
           })
           .catch((error: Error & { found?: unknown }) => {
