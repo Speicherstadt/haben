@@ -5,6 +5,7 @@ import { einzigerAnsprechpartner, lieferVorgabe } from "../../../lib/invoice.ts"
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { assertCustomer, defaultSkonto, type DraftInput, insertDraft, newDraftDefaults } from "../rechnungen/index.ts";
+import { UserError } from "../../errors.ts";
 import { onActiveInvoice, ServiceEntryError } from "./service-entries.ts";
 
 /*
@@ -164,6 +165,28 @@ export async function billServiceEntries(actor: string, input: BillingInput, tod
       );
     return { invoiceId: invoice.id, entries: entries.length };
   });
+}
+
+export const billManySchema = z.object({ kunden: z.array(billingSchema).min(1, "Wähle mindestens einen Kunden").max(500) });
+
+export type BillManyResult = { contactId: string; invoiceId: string } | { contactId: string; error: string };
+
+/**
+ * Mehrere Kunden in einem Durchgang (#2552): je Kunde ein Entwurf wie mit billServiceEntries, jeder in eigener Transaktion.
+ * Geht es bei einem Kunden nicht (Satz fehlt, inzwischen abgerechnet, kein Kunde mehr), steht er mit Grund im Ergebnis; die
+ * übrigen Entwürfe entstehen trotzdem. Zwei gleichzeitige Läufe sperrt openEntries gegeneinander.
+ */
+export async function billManyCustomers(actor: string, input: z.input<typeof billManySchema>, today: string): Promise<BillManyResult[]> {
+  const results: BillManyResult[] = [];
+  for (const kunde of billManySchema.parse(input).kunden) {
+    try {
+      results.push({ contactId: kunde.contactId, invoiceId: (await billServiceEntries(actor, kunde, today)).invoiceId });
+    } catch (e) {
+      if (!(e instanceof UserError)) throw e;
+      results.push({ contactId: kunde.contactId, error: e.message });
+    }
+  }
+  return results;
 }
 
 /** Die Einträge, die eine Rechnung enthält (Nachweis für den Kunden und für dich), nach Arbeitstag */

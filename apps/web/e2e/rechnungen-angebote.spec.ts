@@ -1077,13 +1077,13 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await filter.getByLabel("Tätigkeit").fill("");
   await expect(liste).toContainText("Rufbereitschaft");
 
-  // Abrechnen verlangt den Kunden im Filter; der Stand ist dann fest „offen“
+  // Abrechnen ohne Kunden zeigt je Kunde die offene, abrechenbare Zeit (#2552); der Stand ist fest „offen“
   await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
   const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
-  await expect(abrechnen).toContainText("Wähle in der Liste unten den Kunden");
+  await expect(abrechnen.locator(".table-row").filter({ hasText: "Rheinpixel GmbH" })).toContainText(/3 Einträge.*4:30 Std\..*427,50/);
   await expect(filter.getByLabel("Stand")).toHaveValue("offen");
   await expect(filter.getByLabel("Stand")).toBeDisabled();
-  await expect(abrechnen.getByRole("button", { name: "Rechnungsentwurf anlegen" })).toBeDisabled();
+  // Einzelne Einträge wählt man mit dem Kunden im Filter
   await filter.getByLabel("Kunde").selectOption({ label: "Rheinpixel GmbH" });
   // Die offenen, abrechenbaren Einträge sind gewählt, der interne fehlt: 4,5 Std. zu 95,00 € = 427,50 €
   await expect(liste.getByRole("checkbox", { name: /Eintrag vom .* abrechnen/ })).toHaveCount(3);
@@ -1163,6 +1163,49 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   await expect(noch).toContainText("keine offenen, abrechenbaren Einträge");
   await expect(liste.getByRole("checkbox")).toHaveCount(0);
   await expect(noch.getByRole("button", { name: "Rechnungsentwurf anlegen" })).toBeDisabled();
+});
+
+test("Mehrere Kunden in einem Durchgang abrechnen: je Kunde ein Entwurf, ohne Satz mit Grund im Ergebnis (#2552)", async () => {
+  await go("/leistungen");
+  for (const [kunde, satz] of [
+    ["Rheinpixel GmbH", "95"],
+    ["Alpenblick Media AG", "120"],
+    ["Nordwerk Software GmbH", ""],
+  ] as const) {
+    await page.locator(".page-head").getByRole("button", { name: "Neuer Eintrag" }).click();
+    const neu = page.getByRole("form", { name: "Neuer Eintrag" });
+    await neu.getByLabel("Kunde").selectOption({ label: kunde });
+    await neu.getByLabel("Dauer", { exact: true }).fill("2:00");
+    if (satz) await neu.getByLabel(/Stundensatz/).fill(satz);
+    await neu.getByLabel(/Tätigkeit/).fill("Monatsbetreuung");
+    await neu.getByRole("button", { name: "Anlegen" }).click();
+    await expect(page.getByText("Eintrag angelegt.")).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Abrechnen", exact: true }).click();
+  const abrechnen = page.getByRole("form", { name: "Leistungen abrechnen" });
+  const zeile = (kunde: string) => abrechnen.locator(".table-row").filter({ hasText: kunde });
+  await expect(zeile("Alpenblick Media AG")).toContainText(/1 Eintrag.*2:00 Std\..*240,00/);
+  await expect(zeile("Nordwerk Software GmbH")).toContainText("fehlt der Stundensatz");
+  await abrechnen.getByRole("button", { name: "Entwürfe anlegen" }).click();
+
+  const ergebnis = abrechnen.getByRole("region", { name: "Ergebnis" });
+  await expect(ergebnis).toContainText("2 von 3 Entwürfen angelegt");
+  await expect(ergebnis.getByRole("link", { name: "Rechnungsentwurf öffnen" })).toHaveCount(2);
+  await expect(ergebnis.getByRole("listitem").filter({ hasText: "Nordwerk Software GmbH" })).toContainText("fehlt der Stundensatz");
+  // Abgerechnete Kunden verschwinden aus der Übersicht, der ohne Satz bleibt
+  await expect(zeile("Rheinpixel GmbH")).toHaveCount(0);
+  await expect(zeile("Nordwerk Software GmbH")).toBeVisible();
+  // Der Test „Kontaktseite“ weiter unten erwartet Nordwerk ohne offene Einträge
+  await page
+    .getByRole("region", { name: "Leistungsliste" })
+    .locator(".table-row")
+    .filter({ hasText: "Nordwerk Software GmbH" })
+    .getByRole("button", { name: /löschen/ })
+    .click();
+  await page.getByRole("dialog", { name: "Eintrag löschen?" }).getByRole("button", { name: "Löschen" }).click();
+  await expect(page.getByText("Eintrag gelöscht.")).toBeVisible();
+  await ergebnis.getByRole("listitem").filter({ hasText: "Alpenblick Media AG" }).getByRole("link").click();
+  await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toContainText("Monatsbetreuung");
 });
 
 test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufheben stellt ihn her", async () => {

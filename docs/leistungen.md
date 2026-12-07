@@ -46,7 +46,7 @@ Das Token braucht das Recht `leistungen:schreiben` (anlegen und löschen) oder `
 
 Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) macht **Abrechnen** aus den offenen Einträgen eines Kunden einen Rechnungsentwurf:
 
-1. Wähle **Abrechnen**, dann im Filter der Liste den Kunden und, wenn du willst, Zeitraum, Projekt oder Tätigkeit. Der Stand steht dabei fest auf „Offen“. Die Liste zeigt dann genau die Einträge, die zur Wahl stehen, jeder mit einem Kästchen.
+1. Wähle **Abrechnen**, dann im Filter der Liste den Kunden (ohne Kunden: [mehrere auf einmal](#mehrere-kunden-auf-einmal)) und, wenn du willst, Zeitraum, Projekt oder Tätigkeit. Der Stand steht dabei fest auf „Offen“. Die Liste zeigt dann genau die Einträge, die zur Wahl stehen, jeder mit einem Kästchen.
 2. Alle sind angehakt. Nimm heraus, was nicht in diesen Entwurf soll; das Kästchen über der Liste wählt alle ab oder an. Ändert sich der Filter, sind wieder alle angehakt.
 3. Haben zeigt vorab, wie viele Einträge angehakt sind, wie viele Stunden und welche Summe netto herauskommt, und wie die Positionen aussehen.
 4. **Rechnungsentwurf anlegen** öffnet den Entwurf. Prüfe ihn wie jeden Entwurf, ergänze ihn und schreibe ihn fest. Die nicht angehakten Einträge bleiben offen.
@@ -61,6 +61,12 @@ Was in den Entwurf kommt:
 - Fehlt bei einem Eintrag der Stundensatz, legt Haben nichts an: Trage ihn am Eintrag oder im Kontakt ein.
 
 In Haben zeigen der Entwurf und die festgeschriebene Rechnung unter **Enthaltene Leistungen**, aus welchen Einträgen sie entstanden ist.
+
+### Mehrere Kunden auf einmal
+
+Ohne Kunden im Filter zeigt **Abrechnen** je Kunde mit offenen, abrechenbaren Einträgen im Filter eine Zeile mit Anzahl, Stunden und Summe netto; fehlt bei einem Eintrag der Stundensatz, steht das darunter. Ein archivierter Kontakt oder einer, der kein Kunde mehr ist, steht mit seinen offenen Einträgen in der Liste, lässt sich aber nicht abrechnen. **Vormonat** setzt den Zeitraum auf den Vormonat.
+
+Alle Kunden sind angehakt. **Entwürfe anlegen** macht je angehaktem Kunden einen Entwurf aus seinen Einträgen im Filter, genau wie das Abrechnen dieses einen Kunden. Danach steht jeder Kunde mit einem Link auf seinen Entwurf da. Geht es bei einem nicht, etwa weil ein Stundensatz fehlt oder die Einträge inzwischen abgerechnet sind, steht er mit dem Grund dabei; die übrigen Entwürfe sind trotzdem angelegt. Festschreiben und Versenden bleibt je Entwurf ein eigener Schritt.
 
 ### Stundennachweis
 

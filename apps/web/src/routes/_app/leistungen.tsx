@@ -5,7 +5,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
-import { ServiceBillingForm } from "../../components/ServiceBillingForm.tsx";
+import { Abrechnen } from "../../components/ServiceBillingOverview.tsx";
 import { AlleWaehlen, LeistungsFilter, LeistungsKopf, LeistungsSumme, LeistungsZeile, useAbrechnenAuswahl } from "../../components/ServiceEntryList.tsx";
 import { ServiceEntryForm, type ServiceEntryRow } from "../../components/ServiceEntryForm.tsx";
 import { errorMessage, formatDate } from "../../lib/format.ts";
@@ -91,7 +91,7 @@ function ServiceEntriesPage() {
     customers.find((c) => c.id === search.kunde),
     entries,
   );
-  const { kunde, waehlbar, kandidaten, gewaehlt } = auswahl;
+  const { waehlbar, kandidaten, gewaehlt } = auswahl;
   const filter = (patch: Partial<Search>) => {
     auswahl.zuruecksetzen();
     void navigate({ search: (prev) => ({ ...prev, ...patch }) });
@@ -99,35 +99,24 @@ function ServiceEntriesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">{menueGruppe("/leistungen")}</div>
-          <h1>Zeiteinträge</h1>
-        </div>
-        {!formOpen && (
-          <div className="actions">
-            {schreiben && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  openForm("billing");
-                  filter({ stand: "offen" });
-                }}
-              >
-                Abrechnen
-              </button>
-            )}
-            {newButton}
-          </div>
-        )}
-      </div>
+      <Kopf
+        knoepfe={!formOpen}
+        abrechnen={
+          schreiben
+            ? () => {
+                openForm("billing");
+                filter({ stand: "offen" });
+              }
+            : null
+        }
+        neu={newButton}
+      />
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Zeiteinträge je Kunde, von Hand oder aus einem Zeiterfassungsprogramm wie Kimai über die REST-API. Jeder Eintrag behält den Stundensatz vom Anlegen.
       </p>
       <div className="stack" style={{ gap: 16 }}>
         {billing && (
-          <ServiceBillingForm customer={kunde ?? null} candidates={kandidaten.length} entryIds={gewaehlt.map((e) => e.id)} onClose={() => setBilling(false)} />
+          <Abrechnen auswahl={auswahl} search={search} entries={entries} customers={customers} filter={filter} schliessen={() => setBilling(false)} />
         )}
         {(creating || editing !== null) && (
           <ServiceEntryForm
@@ -179,6 +168,28 @@ function ServiceEntriesPage() {
         </section>
       </div>
     </>
+  );
+}
+
+/** Seitenkopf mit „Abrechnen“ (nur mit eingeschaltetem Rechnungsschreiben) und „Neuer Eintrag“, solange kein Formular offen ist */
+function Kopf({ knoepfe, abrechnen, neu }: { knoepfe: boolean; abrechnen: (() => void) | null; neu: React.ReactNode }) {
+  return (
+    <div className="page-head">
+      <div>
+        <div className="eyebrow">{menueGruppe("/leistungen")}</div>
+        <h1>Zeiteinträge</h1>
+      </div>
+      {knoepfe && (
+        <div className="actions">
+          {abrechnen && (
+            <button type="button" className="btn" onClick={abrechnen}>
+              Abrechnen
+            </button>
+          )}
+          {neu}
+        </div>
+      )}
+    </div>
   );
 }
 
