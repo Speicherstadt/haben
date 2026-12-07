@@ -1,7 +1,9 @@
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 
 /*
- * Kalenderjahr und Wirtschaftsjahr (#701). Jede Stelle mit Jahresbezug wählt eine der beiden Familien.
+ * Kalenderjahr und Wirtschaftsjahr (#701). Jede Stelle mit Jahresbezug wählt eine der beiden Familien. Das Wirtschaftsjahr
+ * ist der Zeitraum, für den die Firma regelmäßig Abschlüsse macht (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 Satz 1 KStG),
+ * also ihr Geschäftsjahr; wo der Code Geschäftsjahr sagt, ist dasselbe gemeint.
  *
  * Das Wirtschaftsjahr folgt einer nur anhängbaren Folge von Zeiträumen: Ab `gueltigAb` beginnt es am 1. des Monats
  * `beginnMonat`. Ein späterer Zeitraum ist eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV): Er beginnt dort, wo nach der alten
@@ -51,29 +53,28 @@ function tagDavor(datum: string): string {
 /** Kalenderjahr eines ISO-Datums */
 export const kalenderjahr = (datum: string): number => teile(datum)[0];
 
-/** 01.01. bis 31.12. eines Kalenderjahres */
-export const kalenderjahrZeitraum = (jahr: number): Zeitraum => ({ von: iso(jahr, 1, 1), bis: iso(jahr, 12, 31) });
+/** Ein gültiges ISO-Datum JJJJ-MM-TT */
+const istDatum = (datum: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(datum) && !Number.isNaN(Date.parse(datum)) && new Date(datum).toISOString().slice(0, 10) === datum;
 
-/** Monate seit Christi Geburt, für Abstände in Monaten: Januar 2026 → 2026 * 12 */
-export const monatsindex = (datum: string): number => {
-  const [j, m] = teile(datum);
-  return j * 12 + m - 1;
-};
-
-/** Prüft die Folge: nicht leer, Monate 1–12, aufsteigend, jede Umstellung an einem regulären Beginn der alten Regel */
+/**
+ * Prüft die Folge: nicht leer, Monate 1–12, aufsteigend, jede Umstellung an einem regulären Beginn der alten Regel und
+ * auf einen anderen Beginnmonat
+ */
 export function pruefeWirtschaftsjahrFolge(folge: readonly WirtschaftsjahrZeitraum[]): void {
   if (folge.length === 0) throw new RangeError("Die Folge der Wirtschaftsjahre ist leer.");
   folge.forEach((z, i) => {
     if (!Number.isInteger(z.beginnMonat) || z.beginnMonat < 1 || z.beginnMonat > 12) {
       throw new RangeError(`Beginnmonat ${z.beginnMonat} liegt nicht zwischen 1 und 12.`);
     }
-    if (!/^\d{4}-\d{2}-01$/.test(z.gueltigAb)) throw new RangeError(`${z.gueltigAb} ist kein Monatserster.`);
+    if (!istDatum(z.gueltigAb) || !z.gueltigAb.endsWith("-01")) throw new RangeError(`${z.gueltigAb} ist kein Monatserster.`);
     const vorher = folge[i - 1];
     if (!vorher) return;
     if (z.gueltigAb <= vorher.gueltigAb) throw new RangeError(`Die Umstellung am ${z.gueltigAb} liegt nicht nach ${vorher.gueltigAb}.`);
     if (teile(z.gueltigAb)[1] !== vorher.beginnMonat) {
       throw new RangeError(`Die Umstellung am ${z.gueltigAb} liegt nicht am Beginn eines Wirtschaftsjahres der alten Regel.`);
     }
+    if (z.beginnMonat === vorher.beginnMonat) throw new RangeError(`Am ${z.gueltigAb} ist keine Umstellung: der Beginnmonat bleibt ${z.beginnMonat}.`);
   });
 }
 
@@ -87,6 +88,7 @@ function bezeichnung(von: string, bis: string): string {
 export function wirtschaftsjahrZu(datum: string, einstellung: WirtschaftsjahrEinstellung): Wirtschaftsjahr {
   const { folge, gruendung } = einstellung;
   pruefeWirtschaftsjahrFolge(folge);
+  if (gruendung !== undefined && !istDatum(gruendung)) throw new RangeError(`Gründungstag ${gruendung} ist kein Datum.`);
   if (gruendung && datum < gruendung) throw new RangeError(`${datum} liegt vor der Gründung am ${gruendung}.`);
   const regel = folge.findLast((z) => z.gueltigAb <= datum) ?? folge[0]!;
   const [j, m] = teile(datum);
