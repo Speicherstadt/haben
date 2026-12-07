@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 /*
- * Jahresgrenze der Datenbank bei einer Firma mit Kalenderjahr (Refs #701). Vier Funktionen bauen das Kalenderjahr fest ein:
+ * Jahresgrenze der Datenbank bei einer Firma mit Kalenderjahr (Refs #701). Diese vier Funktionen bauen das Kalenderjahr fest ein:
  * die Sperre abgeschlossener Jahre und ihr Prüfwert (haben_check_year_open, haben_year_digest, 0098), die Sperre für den
  * Abgang gebuchter Anlagen (haben_reject_booked_asset, 0407) und das Siegel der AfA (haben_seal_digest, 0353). Die Tests
  * halten fest, was am 31.12. und am 01.01. gilt, damit eine spätere Fassung mit Wirtschaftsjahr bei Kalenderjahr genau
@@ -26,25 +26,23 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
   } as const;
   type Kontenrahmen = keyof typeof KONTEN;
 
-  async function firma(kontenrahmen: Kontenrahmen, versteuerung: "ist" | "soll") {
-    await leeren(sql)`truncate journal_lines, journal_entries, asset_depreciations, assets, company cascade`;
-    // year_closings ist nur anhängbar; für jeden Fall leer beginnen
-    await sql.begin(async (tx) => {
-      await tx`alter table year_closings disable trigger year_closings_append_only`;
-      await tx`delete from year_closings`;
-      await tx`alter table year_closings enable trigger year_closings_append_only`;
-    });
+  type Rechtsform = "gmbh" | "einzelunternehmen";
+
+  async function firma(kontenrahmen: Kontenrahmen, versteuerung: "ist" | "soll", rechtsform: Rechtsform = "gmbh") {
+    // year_closings ist nur anhängbar; leeren geht an den Triggern vorbei
+    await leeren(sql)`truncate journal_lines, journal_entries, asset_depreciations, assets, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform)
-      values (1, 'Nordlicht GmbH', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB',
-              ${kontenrahmen}, ${versteuerung}, 'gmbh')`;
+      values (1, 'Nordlicht', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB',
+              ${kontenrahmen}, ${versteuerung}, ${rechtsform})`;
   }
 
   /** Festgeschriebene Buchung an einem Tag, wie sie Haben anlegt: Kopf und Zeilen in einer Transaktion */
-  async function buchung(kontenrahmen: Kontenrahmen, date: string, betrag = 11900) {
+  async function buchung(kontenrahmen: Kontenrahmen, date: string, id: string = crypto.randomUUID()) {
     const k = KONTEN[kontenrahmen];
+    const betrag = 11900;
     return sql.begin(async (tx) => {
-      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
-        values (${date}, ${`Erlös ${date}`}, 'document', gen_random_uuid(), ${kontenrahmen}) returning id`;
+      const [e] = await tx`insert into journal_entries (id, date, description, source_type, source_id, kontenrahmen)
+        values (${id}, ${date}, ${`Erlös ${date}`}, 'document', gen_random_uuid(), ${kontenrahmen}) returning id`;
       await tx`insert into journal_lines (entry_id, account, debit, credit)
         values (${e!.id}, ${k.bank}, ${betrag}, 0), (${e!.id}, ${k.erloes}, 0, ${betrag})`;
       await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
@@ -62,7 +60,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
 
   /*
    * Der Prüfwert so, wie ihn 0098 rechnet, eingefroren als Vergleich: Buchungen vom 01.01. bis 31.12., je ID und Siegelinhalt,
-   * in der Reihenfolge Datum, ID. Die Funktion liegt nur in pg_temp dieser Transaktion.
+   * in der Reihenfolge Datum, ID. Die Funktion liegt in pg_temp der Verbindung. Sie ruft das heutige haben_seal_digest auf;
+   * dass gespeicherte Prüfwerte nach einer neuen Fassung weiter passen, prüft erst ein Migrationstest (wie
+   * migrate-siegel-angebote-anlagen.test.ts) mit der Migration selbst.
    */
   async function pruefwert0098(year: number) {
     return sql.begin(async (tx) => {
@@ -82,21 +82,26 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
   }
 
   describe.each([
-    ["SKR03", "ist"],
-    ["SKR04", "soll"],
-  ] as const)("%s, %s", (kontenrahmen, versteuerung) => {
+    ["SKR03", "ist", "gmbh", 1],
+    ["SKR04", "soll", "gmbh", 2],
+    ["SKR03", "soll", "einzelunternehmen", 3],
+  ] as const)("%s, %s, %s", (kontenrahmen, versteuerung, rechtsform, fall) => {
     it("schließt mit 2026 genau die Buchungen vom 01.01. bis 31.12.2026 ein, mit dem Prüfwert aus 0098", async () => {
-      await firma(kontenrahmen, versteuerung);
-      for (const date of ["2025-12-31", "2026-01-01", "2026-06-15", "2026-12-31", "2027-01-01"]) await buchung(kontenrahmen, date);
+      await firma(kontenrahmen, versteuerung, rechtsform);
+      // Zwei Buchungen am selben Tag, die ID mit „f“ zuerst angelegt: Die Reihenfolge Datum, ID ist so sicher geprüft.
+      // Je Fall eigene IDs, weil leeren die Siegel der Fälle davor stehen lässt
+      await buchung(kontenrahmen, "2026-06-15", `ffffffff-0000-4000-8000-00000000000${fall}`);
+      await buchung(kontenrahmen, "2026-06-15", `00000000-0000-4000-8000-00000000000${fall}`);
+      for (const date of ["2025-12-31", "2026-01-01", "2026-12-31", "2027-01-01"]) await buchung(kontenrahmen, date);
       const vorher = await pruefwert0098(2026);
       await abschliessen(2026);
-      expect(vorher.entries).toBe(3);
+      expect(vorher.entries).toBe(4);
       expect(await abschluss(2026)).toEqual(vorher);
       expect(await jetzt(2026)).toEqual(vorher);
     });
 
     it("sperrt nach dem Abschluss 2026 den 01.01. und den 31.12.2026, nicht den 31.12.2025 und nicht den 01.01.2027", async () => {
-      await firma(kontenrahmen, versteuerung);
+      await firma(kontenrahmen, versteuerung, rechtsform);
       await buchung(kontenrahmen, "2026-03-01");
       await abschliessen(2026);
       for (const date of ["2026-01-01", "2026-12-31"]) {
@@ -117,10 +122,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
         await tx<{ tabelle: string; zeile: string | null; befund: string }[]>`select tabelle, zeile, befund from haben_integrity_problems()`
       ).filter((p) => p.zeile !== null && ids.includes(p.zeile));
 
-    async function gebuchteAnlage() {
+    async function gebuchteAnlage(abgang: string | null = null) {
       await firma("SKR03", "ist");
-      const [a] = await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months)
-        values ('Laptop', 'edv', 'linear', '0650', '2026-01-05', 150000, 36) returning id`;
+      const [a] = await sql`insert into assets (name, kind, method, account, acquisition_date, cost, useful_life_months, disposal_date)
+        values ('Laptop', 'edv', 'linear', '0650', '2026-01-05', 150000, 36, ${abgang}) returning id`;
       const entry = await sql.begin(async (tx) => {
         const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
           values ('2026-12-31', 'AfA', 'asset', ${a!.id}, 'SKR03') returning id`;
@@ -138,6 +143,16 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze bei Kalenderjahr (Postgres)", ()
       await expect(sql`update assets set disposal_date = '2026-12-31' where id = ${id}`).rejects.toThrow("Der Abgang geht nur in ein Jahr nach 2026");
       await sql`update assets set disposal_date = '2027-01-01' where id = ${id}`;
       expect(await problems([id, afa])).toEqual([]);
+    });
+
+    it("hält einen Abgang am 31.12.2026 fest und lässt einen am 01.01.2027 verschieben", async () => {
+      const fest = await gebuchteAnlage("2026-12-31");
+      for (const neu of ["2027-01-01", null]) {
+        await expect(sql`update assets set disposal_date = ${neu} where id = ${fest.id}`).rejects.toThrow("Der Abgang geht nur in ein Jahr nach 2026");
+      }
+      const offen = await gebuchteAnlage("2027-01-01");
+      await sql`update assets set disposal_date = '2027-06-30' where id = ${offen.id}`;
+      expect(await problems([offen.id, offen.afa])).toEqual([]);
     });
 
     it("nimmt einen Abgang am 31.12.2026 ins Siegel der AfA 2026 auf, einen am 01.01.2027 nicht", async () => {
