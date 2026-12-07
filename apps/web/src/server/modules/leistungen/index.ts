@@ -8,7 +8,10 @@
 export { searchServiceEntries, type ServiceEntryHit } from "./search.ts";
 export {
   billingSchema,
+  billManyCustomers,
+  billManySchema,
   billServiceEntries,
+  type BillManyResult,
   previewBilling,
   serviceEntriesOfInvoice,
   type BillingInput,

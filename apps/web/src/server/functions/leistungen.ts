@@ -5,6 +5,8 @@ import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 import {
   billingSchema,
+  billManyCustomers,
+  billManySchema,
   billServiceEntries,
   createServiceEntry,
   deleteServiceEntry,
@@ -70,3 +72,9 @@ export const billEntries = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(billingSchema)
   .handler(async ({ data, context }) => billServiceEntries(context.user.id, data, today()));
+
+/** Mehrere Kunden in einem Durchgang (#2552): je Kunde ein Entwurf; wo es nicht geht, steht der Grund im Ergebnis */
+export const billManyEntries = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(billManySchema)
+  .handler(async ({ data, context }) => billManyCustomers(context.user.id, data, today()));

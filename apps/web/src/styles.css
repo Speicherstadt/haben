@@ -1107,6 +1107,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .service-cols { grid-template-columns: 90px minmax(0, 1fr) 90px 90px 100px 184px; }
 /* Abrechnen (#1933): vorn die Spalte für das Kästchen, wie bei den Überweisungen */
 .service-cols.service-pick { grid-template-columns: 28px 90px minmax(0, 1fr) 90px 90px 100px 184px; }
+/* Abrechnen mehrerer Kunden (#2552): Kästchen, Kunde, Einträge, Stunden, Netto */
+.billing-overview-cols { grid-template-columns: 28px minmax(0, 1fr) 80px 96px 112px; }
 .proof-cols { grid-template-columns: 90px minmax(0, 1fr) 90px; }
 .own-account-cols { grid-template-columns: 70px minmax(0, 1fr) minmax(0, 0.8fr) auto; }
 .own-account-rename input { flex: 1 1 140px; min-width: 0; }
@@ -1187,6 +1189,10 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .service-pick > :nth-child(5) { grid-column: 3; }
   .service-pick > :nth-child(6) { grid-column: 4; }
   .service-pick > :nth-child(7) { justify-content: flex-start !important; }
+  .billing-overview-cols { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); row-gap: 4px; }
+  .billing-overview-cols > :nth-child(1) { grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
+  .billing-overview-cols > :nth-child(2) { grid-column: 2 / -1; }
+  .table-row.head.billing-overview-cols { display: none; }
   .own-account-cols { grid-template-columns: 70px minmax(0, 1fr); row-gap: 6px; }
   .own-account-cols > :nth-child(3), .own-account-cols > :nth-child(4) { grid-column: 1 / -1; }
   .own-account-cols > :nth-child(4) { justify-content: flex-start !important; }

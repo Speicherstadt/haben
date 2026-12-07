@@ -119,8 +119,18 @@ export function useAbrechnenAuswahl(billing: boolean, stand: ServiceEntrySearch[
   };
 }
 
-/** Kästchen „alle wählen“ über der Liste beim Abrechnen; teilweise gewählt zeigt es den Zwischenzustand */
-export function AlleWaehlen({ gewaehlt, gesamt, onChange }: { gewaehlt: number; gesamt: number; onChange: (alle: boolean) => void }) {
+/** Kästchen „alle wählen“ über der Liste beim Abrechnen; teilweise gewählt zeigt es den Zwischenzustand. `was`: Einzahl, Mehrzahl im Nominativ und Dativ */
+export function AlleWaehlen({
+  gewaehlt,
+  gesamt,
+  onChange,
+  was = ["Eintrag", "Einträge", "Einträgen"],
+}: {
+  gewaehlt: number;
+  gesamt: number;
+  onChange: (alle: boolean) => void;
+  was?: [string, string, string];
+}) {
   return (
     <label className="checkbox">
       <input
@@ -131,7 +141,9 @@ export function AlleWaehlen({ gewaehlt, gesamt, onChange }: { gewaehlt: number; 
         checked={gesamt > 0 && gewaehlt === gesamt}
         onChange={(e) => onChange(e.target.checked)}
       />
-      <span>{gewaehlt === gesamt ? `Alle ${gesamt} Einträge gewählt` : `${gewaehlt} von ${gesamt} Einträgen gewählt`}</span>
+      <span>
+        {gewaehlt === gesamt ? (gesamt === 1 ? `1 ${was[0]} gewählt` : `Alle ${gesamt} ${was[1]} gewählt`) : `${gewaehlt} von ${gesamt} ${was[2]} gewählt`}
+      </span>
     </label>
   );
 }
