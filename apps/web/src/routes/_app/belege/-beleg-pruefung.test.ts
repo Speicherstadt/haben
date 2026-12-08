@@ -16,7 +16,7 @@ describe("documentInput: Teilleistungen je Monat (#2182)", () => {
       ...{ exchangeRate: "", exchangeRateGeladen: null, exchangeRateDate: "", assetMethod: "linear" },
     }) as unknown as DocumentFields;
   const zahlen = { parsed: [], foreign: false, gross: 30_000, currencyCode: "EUR", category: "software", rest: null } as unknown as DocumentFigures;
-  const zeilen = { positionen: [], steuerLautBeleg: {}, vorsteuerAnteile: {}, gesamt: "" } as unknown as DocumentRows;
+  const zeilen = { positionen: [], steuerLautBeleg: {}, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {}, gesamt: "" } as unknown as DocumentRows;
 
   it("gilt nur, wo das Häkchen zu sehen ist", () => {
     expect(documentInput(felder("eu", "2026-01-01", "2026-03-31"), zeilen, zahlen).teilleistungen13b).toBe(true);
@@ -56,7 +56,7 @@ describe("Belegformular mit Positionen (#1975)", () => {
     "brutto",
   );
   const zeilen = (gesamt: string, steuer: Record<number, string> = {}) =>
-    ({ positionen, steuerLautBeleg: steuer, vorsteuerAnteile: {}, gesamt }) as unknown as DocumentRows;
+    ({ positionen, steuerLautBeleg: steuer, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {}, gesamt }) as unknown as DocumentRows;
 
   it("schickt Positionen, Gesamt laut Beleg und keine Kategorie am Beleg", () => {
     const z = zeilen("45,90");
@@ -118,7 +118,14 @@ describe("Belegformular mit Positionen (#1975)", () => {
       "brutto",
     );
     const rest = (gesamt: string) => {
-      const z = { positionen: gutschrift, steuerLautBeleg: {}, vorsteuerAnteile: {}, gesamt } as unknown as DocumentRows;
+      const z = {
+        positionen: gutschrift,
+        steuerLautBeleg: {},
+        zusatzSaetze: [],
+        verworfeneSaetze: [],
+        vorsteuerAnteile: {},
+        gesamt,
+      } as unknown as DocumentRows;
       return documentFieldErrors(felder, z, documentFigures(felder, z, data, false)).rest;
     };
     expect(rest("-119,00")).toMatch(/59,50\s€ sind noch nicht verteilt/);
@@ -137,6 +144,27 @@ describe("Belegformular mit Positionen (#1975)", () => {
     expect(zahlen.saetze).not.toBeNull();
     expect(documentFieldErrors(felder, z, zahlen)["steuer-700"]).toBeUndefined();
     expect(documentInput(felder, z, zahlen).amounts.map((a) => a.taxRate)).toEqual([1900]);
+  });
+
+  it("eine Zeile ohne Position mit Betrag hält an: gelesen nur das Buchen, getippt auch das Speichern (#1975)", () => {
+    const z = { ...zeilen("45,90", { 700: "7,33" }), zusatzSaetze: [700] } as DocumentRows;
+    const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
+    expect(fehler["steuer-ohne-position-700"]).toMatch(/hat keine Position/);
+    expect(NUR_BEIM_BUCHEN(z.positionen, [700])).toContain("steuer-ohne-position-700");
+    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("steuer-ohne-position-700");
+  });
+
+  it("ein verworfener gelesener Satz geht beim Speichern mit, außer eine Position hat ihn wieder (#1975)", () => {
+    const verworfen = (saetze: number[]) => ({ ...zeilen("45,90"), verworfeneSaetze: saetze }) as DocumentRows;
+    expect(documentInput(felder, verworfen([700]), documentFigures(felder, verworfen([700]), data, false)).lautBelegVerworfen).toEqual([700]);
+    expect(documentInput(felder, verworfen([1900]), documentFigures(felder, verworfen([1900]), data, false)).lautBelegVerworfen).toEqual([]);
+  });
+
+  it("eine geleerte Zeile ohne Position geht beim Speichern als verworfen mit, sonst käme die gelesene Steuer wieder (Review #2718)", () => {
+    const geleert = { ...zeilen("45,90", { 700: " " }), zusatzSaetze: [700] } as DocumentRows;
+    expect(documentInput(felder, geleert, documentFigures(felder, geleert, data, false)).lautBelegVerworfen).toEqual([700]);
+    const gefuellt = { ...zeilen("45,90", { 700: "7,33" }), zusatzSaetze: [700] } as DocumentRows;
+    expect(documentInput(felder, gefuellt, documentFigures(felder, gefuellt, data, false)).lautBelegVerworfen).toEqual([]);
   });
 
   it("festgeschrieben gilt die gebuchte Steuer je Satz, nicht die neu gerechnete (Review #2463)", () => {
@@ -166,6 +194,8 @@ describe("§ 13b: die Steuer rechnet Haben", () => {
         "netto",
       ),
       steuerLautBeleg: { 1900: "5,00" },
+      zusatzSaetze: [],
+      verworfeneSaetze: [],
       vorsteuerAnteile: {},
       gesamt: "",
       basis: "netto",
@@ -206,7 +236,15 @@ describe("Kategorie des Belegs neben einer Entnahme ohne Verweis (Review #2463)"
       false,
       "brutto",
     );
-    const z = { positionen, steuerLautBeleg: {}, vorsteuerAnteile: {}, gesamt: "", basis: "brutto" } as unknown as DocumentRows;
+    const z = {
+      positionen,
+      steuerLautBeleg: {},
+      zusatzSaetze: [],
+      verworfeneSaetze: [],
+      vorsteuerAnteile: {},
+      gesamt: "",
+      basis: "brutto",
+    } as unknown as DocumentRows;
     const zahlen = documentFigures(felder, z, data, false);
     expect(zahlen.category).toBe("anlage");
     expect(documentInput(felder, z, zahlen).asset).not.toBeNull();

@@ -364,3 +364,4 @@ export function datevAccountTotals(bookings: DatevBooking[]): { account: string;
 }
 
 export * from "./datev-konten.ts";
+export * from "./datev-jahressummen.ts";

@@ -210,6 +210,7 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Invoice
   const [delivery, setDelivery] = useState(() => deliveryValues(initial.deliveryAddress, contacts.find((c) => c.id === initial.contactId)?.lieferanschriften));
   const [note, setNote] = useState(initial.note);
   const [propertyRetention, setPropertyRetention] = useState(initial.propertyRetention ?? false);
+  const [attachmentsInEInvoice, setAttachmentsInEInvoice] = useState(initial.attachmentsInEInvoice ?? false);
   return {
     contactId,
     setContactId,
@@ -243,6 +244,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Invoice
     setNote,
     propertyRetention,
     setPropertyRetention,
+    attachmentsInEInvoice,
+    setAttachmentsInEInvoice,
   };
 }
 

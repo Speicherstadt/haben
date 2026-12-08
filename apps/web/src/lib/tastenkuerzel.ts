@@ -211,12 +211,17 @@ export interface Lage {
   imMenue: boolean;
   /** Ein Bauteil hat die Taste schon verbraucht (`defaultPrevented`), etwa Esc ein Menü geschlossen */
   verbraucht: boolean;
+  /** Fokus in einem Bereich, der waagrecht rollt (vergrößerter Beleg, breite Tabelle): Pfeil links und rechts rollen ihn */
+  rolltQuer: boolean;
 }
+
+const PFEILE_QUER: readonly Taste[] = ["←", "→"];
 
 /**
  * Welches Kürzel der Gruppe ein Tastendruck auslöst, als Schlüssel in `kuerzel`, sonst `null`. Im Eingabefeld wirken nur
  * Varianten mit `mod` von Kürzeln mit `imFeld`, über einem Dialog nur Kürzel mit `imDialog`. Im Menü und nach einer
  * verbrauchten Taste wirken nur Varianten mit `mod`: Strg+Enter bucht auch, wenn eine offene Auswahl Enter übernommen hat.
+ * In einem Bereich, der waagrecht rollt, wirken Pfeil links und rechts nicht: Sie rollen ihn (WCAG 2.1.1).
  */
 export function treffer(gruppe: KuerzelGruppe, event: Tastendruck, lage: Lage): string | null {
   for (const [name, kuerzel] of Object.entries(gruppe.kuerzel)) {
@@ -224,6 +229,7 @@ export function treffer(gruppe: KuerzelGruppe, event: Tastendruck, lage: Lage): 
     for (const tasten of kuerzel.tasten) {
       const mod = tasten.includes("mod");
       if ((lage.imFeld && !(mod && kuerzel.imFeld)) || ((lage.imMenue || lage.verbraucht) && !mod)) continue;
+      if (lage.rolltQuer && !mod && PFEILE_QUER.includes(tasten.at(-1)!)) continue;
       if (passtTaste(event, tasten)) return name;
     }
   }

@@ -20,7 +20,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
-import { kleinunternehmerHistory } from "../stammdaten/index.ts";
+import { gbrPartnerNumberSchema, gbrPartnerWahl, gbrPrivatZeilen, kleinunternehmerHistory } from "../stammdaten/index.ts";
 import { today } from "../../today.ts";
 import { activeOpenings, lockOpenings, openingDependents } from "./eroeffnung.ts";
 import { periodReported } from "./gemeldet.ts";
@@ -57,6 +57,8 @@ export const manualEntrySchema = z.object({
     )
     .min(2)
     .max(MANUAL_MAX_LINES),
+  /** GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540); ohne steht sie in der Feststellung unter „ohne Zuordnung“ */
+  partnerNumber: gbrPartnerNumberSchema.optional(),
 });
 
 export type ManualEntryInput = z.input<typeof manualEntrySchema>;
@@ -84,12 +86,14 @@ export async function createManualEntry(actor: string, input: ManualEntryInput, 
       if (await periodReported(tx, parsed.date)) issues.push("Der Zeitraum des Datums ist schon gemeldet; die Buchung gehört in den laufenden Zeitraum");
     }
     if (issues.length > 0) throw new ManualEntryError(`${issues.join(". ")}.`);
+    const lines = mitSchluessel ? freieBuchungPosting(parsed.lines, books.kontenrahmen) : manualPosting(parsed.lines);
     return post(tx, books, {
       date: parsed.date,
       description: parsed.description,
       sourceType: parsed.kind === "eroeffnung" ? "eroeffnung" : "manuell",
       sourceId: crypto.randomUUID(),
-      lines: mitSchluessel ? freieBuchungPosting(parsed.lines, books.kontenrahmen) : manualPosting(parsed.lines),
+      gbrPartnerNumber: await gbrPartnerWahl(tx, gbrPrivatZeilen(books, lines), parsed.partnerNumber),
+      lines,
     });
   });
 }

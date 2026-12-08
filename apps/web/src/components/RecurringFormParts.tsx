@@ -19,6 +19,7 @@ import {
 import { formatDate } from "../lib/format.ts";
 import { FORMAT_LABEL, FORMATS, type InvoiceFormat } from "../lib/invoice.ts";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { OutgoingTaxFields } from "./OutgoingTaxFields.tsx";
 import { FormattedText } from "./FormattedText.tsx";
@@ -122,14 +123,7 @@ export function RecurringSchedule({ v, set, error, intervalProblem }: TeilProps 
       <div className="form-row cols-2">
         <Field label="Endet nach dem (optional)" error={error("endDate")}>
           {(control) => (
-            <input
-              {...control}
-              type="date"
-              min={RECURRING_DATE_MIN}
-              max={RECURRING_DATE_MAX}
-              value={v.endDate}
-              onChange={(e) => set({ endDate: e.target.value })}
-            />
+            <DatumFeld {...control} min={RECURRING_DATE_MIN} max={RECURRING_DATE_MAX} value={v.endDate} onChange={(wert) => set({ endDate: wert })} />
           )}
         </Field>
         <Field label="Leistungszeitraum">

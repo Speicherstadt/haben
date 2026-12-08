@@ -42,6 +42,7 @@ async function finalInvoiceRows() {
       externalId: schema.invoices.externalId,
       buyerOrderReference: schema.invoices.buyerOrderReference,
       sellerOrderReference: schema.invoices.sellerOrderReference,
+      paymentReference: schema.invoices.paymentReference,
       seller: schema.invoices.seller,
     })
     .from(schema.invoices)
@@ -224,6 +225,8 @@ export async function openItems(): Promise<OpenItem[]> {
       partyIbans: inv.contactIban ? [inv.contactIban] : [],
       ...(directDebitRefs.has(inv.id) ? { references: directDebitRefs.get(inv.id) } : {}),
       ...orderReferencesOf(inv, externalIds.get(inv.id)),
+      // Verwendungszweck einer Rechnung aus dem Fremdsystem (#2554); ob er eindeutig ist, prüft der Abgleich über alle Posten
+      ...(inv.paymentReference ? { paymentReference: inv.paymentReference } : {}),
       currency: inv.currency,
       ...(skonto.length > 0 ? { skonto } : {}),
       ...(mitZielkonto && inv.seller?.iban ? { zielIban: inv.seller.iban } : {}),

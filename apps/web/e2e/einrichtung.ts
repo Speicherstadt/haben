@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { footerAction } from "./pick-option.ts";
 import { day, USER, vorschauAnheften } from "./daten.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Was die Durchläufe app.spec.ts, rechnungen.spec.ts und belege-steuern.spec.ts gemeinsam brauchen (e2e/durchlaeufe.ts):
@@ -239,7 +240,7 @@ export async function ueberSchnellsuche(page: Page, suche: string, treffer: RegE
 
 /** Artikel aus der Trefferliste einer Position übernehmen */
 export async function artikelInPosition(page: Page, position: number, bezeichnung: string): Promise<void> {
-  await page.getByLabel(`Beschreibung Position ${position}`).fill(bezeichnung);
+  await bezeichnungFeld(page, position).fill(bezeichnung);
   await trefferliste(page).getByRole("option", { name: bezeichnung }).first().click();
 }
 
@@ -255,11 +256,11 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
   await page.getByLabel("Rechnungsdatum").fill(rechnung.date);
   for (const [i, [description, quantity, price]] of rechnung.lines.entries()) {
     if (i > 0) await page.getByRole("button", { name: "Position hinzufügen" }).click();
-    await enterFreeText(page.getByLabel(`Beschreibung Position ${i + 1}`, { exact: true }), description);
+    await enterFreeText(bezeichnungFeld(page, i + 1), description);
     await page.getByLabel(`Menge Position ${i + 1}`).fill(quantity);
     await page.getByLabel(new RegExp(`Einzelpreis (?:netto |brutto )?Position ${i + 1}`)).fill(price);
   }
-  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Festschreiben" }).click();
@@ -292,6 +293,12 @@ export async function bestaetigen(page: Page, aktion: string): Promise<void> {
  * Original, Duplizieren, neu Auslesen und Löschen
  */
 export async function belegMenue(page: Page, punkt: string): Promise<void> {
+  await page.locator(".page-head, .action-bar").getByRole("button", { name: "Weitere Aktionen" }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: punkt, exact: true }).click();
+}
+
+/** Einen Punkt im Menü `⋯` des Rechnungs- und Angebotseditors wählen: im Kopf, am Handy in der Leiste unten (DESIGN.md, Seitenkopf) */
+export async function editorMenue(page: Page, punkt: string): Promise<void> {
   await page.locator(".page-head, .action-bar").getByRole("button", { name: "Weitere Aktionen" }).filter({ visible: true }).click();
   await page.getByRole("menuitem", { name: punkt, exact: true }).click();
 }
@@ -360,14 +367,16 @@ export async function kontrasteInThemes(page: Page, paths: string[]): Promise<vo
 }
 
 /**
- * Einrichtung eines Zahlungsdienstleisters bis zum Schritt „Konto“ (#2008): „Zahlungsdienstleister hinzufügen“, Anbieter
- * wählen und, wo es mehrere Wege gibt, „Mit Exportdatei“. Gibt das Formular des Schritts zurück.
+ * Einrichtung eines Zahlungsdienstleisters bis zum Schritt „Konto“ (#2008): „Zahlungsdienstleister hinzufügen“, den
+ * Anbieter in der Combobox suchen und übernehmen — die Wahl führt direkt hin — und, wo es mehrere Wege gibt, „Mit
+ * Exportdatei“. Gibt das Formular des Schritts zurück.
  */
 export async function zahlungsdienstleisterKontoSchritt(page: Page, anbieter: string): Promise<Locator> {
   await kontoVerbinden(page, "Zahlungsdienstleister hinzufügen");
   const dialog = page.getByRole("dialog", { name: "Zahlungsdienstleister hinzufügen" });
-  await dialog.getByLabel(anbieter, { exact: true }).check();
-  await dialog.getByRole("button", { name: "Weiter" }).click();
+  const wahl = dialog.getByRole("combobox", { name: "Anbieter" });
+  await wahl.fill(anbieter);
+  await wahl.press("Enter");
   const weg = page.getByRole("form", { name: "Weg" });
   const konto = page.getByRole("form", { name: "Konto" });
   await expect(weg.or(konto)).toBeVisible();

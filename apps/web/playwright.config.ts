@@ -7,6 +7,7 @@ import {
   DURCHLAEUFE,
   databaseUrlFuer,
   type Durchlauf,
+  EB_KONTENWAHL_PORT,
   ENABLE_BANKING_PORT,
   ETSY_PORT,
   EVATR_PORT,
@@ -82,8 +83,9 @@ function webServer(durchlauf?: Durchlauf) {
       // KI-Auslesung (#1735) nur im Durchlauf „ki-warteschlange“ gegen den nachgebauten Dienst; sonst ist sie aus
       EXTRACTION_BASE_URL: durchlauf === "ki-warteschlange" ? `http://127.0.0.1:${KI_PORT}/v1` : "",
       EXTRACTION_MODEL: durchlauf === "ki-warteschlange" ? "e2e-modell" : "",
-      // Nachgebaute API in belege-steuern-einstellungen.spec.ts; ohne gespeicherten Zugang fragt kein Server dort an
-      ENABLE_BANKING_API_URL: `http://127.0.0.1:${ENABLE_BANKING_PORT}`,
+      // Nachgebaute API in belege-steuern-einstellungen.spec.ts, für „eb-kontenwahl“ die in eb-kontenwahl.spec.ts; ohne
+      // gespeicherten Zugang fragt kein Server dort an
+      ENABLE_BANKING_API_URL: `http://127.0.0.1:${durchlauf === "eb-kontenwahl" ? EB_KONTENWAHL_PORT : ENABLE_BANKING_PORT}`,
       ENABLE_BANKING_APP_ID: "",
       ENABLE_BANKING_KEY: "",
       ENABLE_BANKING_KEY_FILE: "",
@@ -176,9 +178,11 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "bank-sortierung.spec.ts",
       "basiszinssatz.spec.ts",
       "knopfreihenfolge.spec.ts",
+      "fundstellen.spec.ts",
       "layouts.spec.ts",
       "nav-einfahrbar.spec.ts",
       "seiten.spec.ts",
+      "seitenansicht.spec.ts",
       "seitenwechsel.spec.ts",
       "steuerberatung.spec.ts",
       "theme-picker.spec.ts",

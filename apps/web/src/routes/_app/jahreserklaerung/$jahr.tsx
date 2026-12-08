@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "@haben/core";
 import { RECHTSFORMEN, formatEuro, isKapitalgesellschaft } from "@haben/core";
 import { Link, createFileRoute, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,6 +23,8 @@ import { Row } from "../../../components/jahreserklaerung/Row.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
 import { SubmitPanel } from "./-jahr-senden.tsx";
 import { GbrSection } from "./-gbr.tsx";
+import { GbrKapitalSection } from "./-gbr-kapital.tsx";
+import { GbrZuordnungSection } from "./-gbr-zuordnung.tsx";
 import { EuerSection, History, Issues, sperrgrund, UstSection } from "./-jahr-teile.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { jahrSchritt } from "../../../lib/jahre.ts";
@@ -43,7 +46,7 @@ function AnnualPage() {
   const vor = jahrSchritt(data.year, 1);
   // GmbH und UG: Körperschaftsteuer statt Einkommensteuer, Bilanz statt EÜR; hier bleibt die Umsatzsteuer
   const gesellschaft = isKapitalgesellschaft(data.rechtsform);
-  const persoenlich = data.rechtsform === "einzelunternehmen" && data.est;
+  const persoenlich = isEinzelunternehmen(data.rechtsform) && data.est;
 
   return (
     <>
@@ -80,6 +83,16 @@ function AnnualPage() {
       <div className="stack" style={{ gap: 24 }}>
         <Reihenfolge data={data} />
         {data.gbr && <GbrSection key={data.year} report={data.gbr} vermerkt={data.euer.submitted !== null} />}
+        {data.gbrKapital && <GbrKapitalSection key={data.year} kapital={data.gbrKapital} />}
+        {data.gbr && data.gbrZuordnung && (
+          <GbrZuordnungSection
+            key={data.year}
+            year={data.year}
+            buchungen={data.gbrZuordnung}
+            partners={data.gbr.rows}
+            vermerkt={data.euer.submitted !== null}
+          />
+        )}
         <UstSection data={data} />
         {!gesellschaft && <EuerSection data={data} />}
         {persoenlich && <EstSection data={{ ...data, est: persoenlich }} />}

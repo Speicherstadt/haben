@@ -241,13 +241,13 @@ Voranmeldung, Zusammenfassende Meldung und Jahreserklärungen über ELSTER.
 
 Unter jeder Kennzahl die Belege dahinter, das Journal
 [gegen Belege, Anmeldungen und Kontoauszüge geprüft](buchhaltung.md#abgleich-im-journal), vor dem Umzug
-[deine alten Jahre zum Vergleich](lexoffice.md#schritt-5-abgleich-je-jahr).
+[deine alten Jahre zum Vergleich](umzug.md#schritt-5-abgleich-je-jahr).
 </div>
 <div markdown>
 **🤝 Mit deiner Steuerberatung**
 
 [Eigener Zugang](steuerberatung.md), der nur lesen kann, oder
-[DATEV-Export](auswertungen.md#datev-export-für-die-steuerberatung) in SKR03 oder SKR04.
+[DATEV-Export](exporte.md#datev-export-für-die-steuerberatung) in SKR03 oder SKR04.
 </div>
 </div>
 
@@ -260,7 +260,7 @@ programmieren. Gebaut wird mit Agenten, gemergt von einem Menschen: [Agentic Eng
 
 ## Selbst betreiben oder betreiben lassen
 
-<p class="showcase-claim">Die Software ist dieselbe, mit allen Funktionen. Der Unterschied ist, wer sich um Server,
+<p class="showcase-claim">Die Software ist dieselbe. Der Unterschied ist, wer sich um Server,
 Updates und Backups kümmert.</p>
 
 </div>
@@ -287,8 +287,8 @@ und die [Installationsanleitung](installation.md).
 <div markdown>
 **☁️ Oder gehostet**
 
-Das [Hosting der Maintainer](https://haben.cloud/): deine Instanz auf Servern in Deutschland, mit
-Updates, Backups, Hersteller-ID für ELSTER und Registrierung für FinTS. [Ohne eigenen Server](gehostet.md)
+[Haben Cloud](https://haben.cloud/): deine Instanz auf Servern in Deutschland, mit
+Updates, Backups und Hersteller-ID für ELSTER. [Ohne eigenen Server](gehostet.md)
 </div>
 </div>
 

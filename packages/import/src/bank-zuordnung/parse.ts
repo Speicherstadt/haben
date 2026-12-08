@@ -1,8 +1,8 @@
-import { type Cents, isValidIban } from "@haben/core";
-import { finish, indexed, optional, optionalReference, type Tx } from "../common.ts";
+import type { Cents } from "@haben/core";
+import { counterpartyIbanOf, finish, indexed, optional, optionalReference, type Tx } from "../common.ts";
 import { mappingProblem } from "../csv-import/mapping.ts";
 import type { CsvRow } from "../csv-import/read.ts";
-import { normalizeIban, normalizeText, parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
+import { normalizeText, parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
 import type { ParsedStatement } from "../types.ts";
 import { BANK_CSV_FIELDS, type BankCsvField, type BankCsvMapping } from "./felder.ts";
 import { headerOf, sameHeader } from "./lesen.ts";
@@ -74,7 +74,6 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
   const currency = raw("currency").toUpperCase() || "EUR";
   if (currency !== "EUR") errors.push(`Währung ${currency}: Haben bucht Bankkonten nur in Euro.`);
   if (errors.length > 0 || !bookingDate || amount === null) return { line: row.line, errors, transaction: null };
-  const iban = normalizeIban(raw("counterpartyIban"));
   return {
     line: row.line,
     errors,
@@ -85,7 +84,7 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
       currency,
       counterpartyName: normalizeText(raw("counterpartyName")),
       // Manche Banken schreiben die Kontonummer in die Spalte; nur eine gültige IBAN zählt
-      counterpartyIban: iban && isValidIban(iban) ? iban : undefined,
+      counterpartyIban: counterpartyIbanOf(raw("counterpartyIban")),
       purpose: normalizeText(raw("purpose")),
       type: optional(normalizeText(raw("type"))),
       bankReference: optionalReference(raw("bankReference")),

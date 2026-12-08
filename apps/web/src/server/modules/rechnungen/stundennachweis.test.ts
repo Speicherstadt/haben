@@ -125,6 +125,19 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
     expect(zeile!.xml).not.toContain("AdditionalReferencedDocument");
   });
 
+  it("mit „Anhänge in die E-Rechnung“ steht der Nachweis als rechnungsbegründende Unterlage im XML, dieselbe Datei wie der Anhang (#1279)", async () => {
+    const id = await entwurfAusLeistungen();
+    await sql`update invoices set attachments_in_einvoice = true where id = ${id}`;
+    const final = await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
+    const [anhang] = await attachments.listInvoiceAttachments(id);
+    const datei = await attachments.loadInvoiceAttachment(anhang!.id);
+    const [zeile] = await sql`select xml from invoices where id = ${id}`;
+    const xml = String(zeile!.xml).replace(/>\s+</g, "><");
+    expect(xml).toContain(
+      `<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>Anlage 1</ram:IssuerAssignedID><ram:TypeCode>916</ram:TypeCode><ram:Name>Stundennachweis-${final.number}</ram:Name><ram:AttachmentBinaryObject mimeCode="application/pdf" filename="Stundennachweis-${final.number}.pdf">${datei!.bytes.toString("base64")}</ram:AttachmentBinaryObject></ram:AdditionalReferencedDocument>`,
+    );
+  });
+
   it("beim Versand wählbar wie jeder andere Anhang", async () => {
     const id = await entwurfAusLeistungen();
     await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);

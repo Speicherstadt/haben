@@ -27,6 +27,8 @@ x-backup: &backup
     # Zugangsdaten für ein Repository auf S3, sonst leer
     AWS_ACCESS_KEY_ID: ""
     AWS_SECRET_ACCESS_KEY: ""
+    # Region für S3, sonst leer; für Cloudflare R2 auto
+    AWS_DEFAULT_REGION: ""
     # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup.md)
     RCLONE_CONFIG: "/var/lib/haben-backup/rclone.conf"
 
@@ -119,7 +121,8 @@ services:
       ERIC_AUTO_INSTALL: ""
       # Optional: eigene Hersteller-ID, erst nach erfolgreicher Testübermittlung
       ELSTER_HERSTELLER_ID: ""
-      # Optional: Kontoabruf über FinTS, eigene Registrierungsnummer der Deutschen Kreditwirtschaft
+      # Kontoabruf über FinTS: eigene Registrierungsnummer der Deutschen Kreditwirtschaft, nur als Ersatz für die
+      # Nummer, die das Image mitbringt
       FINTS_PRODUKT_ID: ""
       # Optional, mit mehreren Firmen: die Instanzen zum Wechseln in der Navigation, auch diese selbst, in jeder dieselbe Liste,
       # z. B. "Studio Nord|https://nord.example.de;Werkstatt|https://werkstatt.example.de"
@@ -148,7 +151,7 @@ services:
       - backups:/backups
     healthcheck:
       # Ungesund, wenn der letzte Lauf fehlschlug oder seit zwei Tagen keiner durchlief; vor dem ersten Lauf gesund
-      test: ["CMD-SHELL", "s=/var/lib/haben-backup/status; [ ! -f $$s ] || { grep -q '^ok' $$s && [ -n \"$$(find $$s -mmin -2880)\" ]; }"]
+      test: ["CMD", "backup-gesund"]
       interval: 5m
 
   # Wiederherstellen per SSH im Projektordner, startet nicht mit dem Projekt:

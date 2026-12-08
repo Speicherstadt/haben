@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     status = await import("./status.ts");
-    eric = mkdtempSync(join(tmpdir(), "haben-eric-"));
+    eric = mkdtempSync(join(tmpdir(), "haben-status-eric-"));
     belege = mkdtempSync(join(tmpdir(), "haben-belege-status-"));
   }, 30_000);
 
@@ -167,7 +167,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   });
 
   it("ERiC über ERIC_HOME ohne Versionsdatei: von Hand eingebunden", async () => {
-    const vonHand = mkdtempSync(join(tmpdir(), "haben-eric-hand-"));
+    const vonHand = mkdtempSync(join(tmpdir(), "haben-status-eric-hand-"));
     try {
       const s = await status.betriebsStatus({ now, ericHome: vonHand, ericFromEnv: true });
       expect(s.eric).toEqual({ source: "env", version: null });

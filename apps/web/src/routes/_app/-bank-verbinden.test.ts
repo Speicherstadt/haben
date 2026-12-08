@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { anbieterWahl, bankWege } from "./-bank-verbinden.tsx";
+import { anbieterSuchfelder, anbieterWahl, bankWege } from "./-bank-verbinden.tsx";
+import { searchOptions } from "../../lib/combobox.ts";
 
 // Die Server-Funktionen brauchen die Umgebung der App; geprüft werden hier nur die Wege und ihre Gründe
 vi.mock("../../server/functions/fints.ts", () => ({ cancelFints: {}, connectFints: {}, continueFints: {}, disconnectFints: {}, syncFints: {} }));
@@ -49,7 +50,6 @@ describe("„Zahlungsdienstleister hinzufügen“ (#1951, #2008)", () => {
       wert: "stripe",
       label: "Stripe",
       hint: "Abruf mit API-Schlüssel oder Saldenverlauf (CSV) als Datei · verbunden: „Shop DE“",
-      gesperrt: null,
     });
   });
 
@@ -65,12 +65,17 @@ describe("„Zahlungsdienstleister hinzufügen“ (#1951, #2008)", () => {
     expect(mitDatei?.hint).toBe("Abruf mit API-Schlüssel oder Saldenverlauf (CSV) als Datei · verbunden: „Shop DE“ · Konto: „Stripe CSV“");
   });
 
-  it("jeder Anbieter ist wählbar, auch „Anderer Zahlungsdienstleister“, mit seinem Weg und Konten ohne Verbindung", () => {
-    expect(wahl.every((w) => w.gesperrt === null)).toBe(true);
+  it("jeder Anbieter steht in der Combobox, auch „Anderer Zahlungsdienstleister“, mit seinem Weg und Konten ohne Verbindung", () => {
     expect(wahl.at(-1)?.wert).toBe("sonstige");
     expect(zu("amazon")?.hint).toBe("Settlement Report (Flatfile V2) als Datei oder Abruf über die SP-API · Konto: „Amazon.de“");
     expect(zu("etsy")?.hint).toBe("Abruf über Etsy unter Verbindungen oder Monatsabrechnung (CSV) als Datei · noch kein Konto");
     expect(zu("googleplay")?.hint).toBe("Konto, dann Finanzberichte über die Verbindung unter Verbindungen · noch kein Konto");
     expect(zu("sumup")?.hint).toBe("nur Konto, Umsätze per Hand · noch kein Konto");
+  });
+
+  it("die Suche findet den Weg und bestehende Konten im Hinweis, nicht nur den Namen", () => {
+    expect(searchOptions(wahl, "Saldenverlauf", anbieterSuchfelder).hits.map((w) => w.wert)).toEqual(["stripe"]);
+    expect(searchOptions(wahl, "Settlement Report", anbieterSuchfelder).hits.map((w) => w.wert)).toEqual(["amazon"]);
+    expect(searchOptions(wahl, "Shop DE", anbieterSuchfelder).hits.map((w) => w.wert)).toEqual(["stripe"]);
   });
 });

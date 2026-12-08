@@ -50,10 +50,7 @@ Haben bekommt so eine eigene Subdomain, etwa `https://haben.deinname.synology.me
 4. Die Webportal-Einstellungen überspringen, „Projekt nach der Erstellung starten“ anhaken und fertigstellen. Der erste
    Start lädt die Images, das dauert ein paar Minuten.
 
-Optional kannst du mit der Kommandozeile [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) einrichten.
-Lege die App-Rolle vorher selbst an und trage unter `app.environment` `DATABASE_URL` für den App-Zugang und
-`MIGRATION_DATABASE_URL` für den Eigentümerzugang zur selben Datenbank ein. Der bisherige Eigentümerzugang verwendet das
-erzeugte `db-passwort` aus dem Volume `schluessel`. Bleiben beide Werte leer, startet Haben unverändert mit diesem Zugang.
+Optional richtest du mit der Kommandozeile [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; das Passwort des Eigentümers steht als `db-passwort` im Volume `schluessel`.
 
 ## Schlüssel sichern
 
@@ -64,9 +61,7 @@ Sichere dort auch `BETTER_AUTH_SECRET`: In einer Shell des laufenden App-Contain
 `cat /run/haben/auth-secret` aus.
 
 > [!IMPORTANT]
-> Ohne `ENCRYPTION_KEY` lassen sich ELSTER-Zertifikat und gespeicherte Zugangsdaten nach einer Wiederherstellung nicht mehr
-> öffnen, ohne `RESTIC_PASSWORD` ist das Backup wertlos. `BETTER_AUTH_SECRET` erhält den Authenticator-Zugang.
-> Alle drei Werte liegen sonst nur auf der Synology selbst, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
+> Ohne diese drei Werte sind Backup und gespeicherte Zugangsdaten nach einem Defekt der Synology verloren, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
 ## Reverse Proxy
 
@@ -84,9 +79,7 @@ ELSTER wartet in der Anfrage auf ERiC, mit dem Standard bräche sie nach 60 Seku
 Danach unter **Systemsteuerung › Sicherheit › Zertifikat › Einstellungen** für `haben.deinname.synology.me` das
 Zertifikat aus dem ersten Abschnitt wählen.
 
-Die App ist nur auf der Synology selbst unter `127.0.0.1:3000` erreichbar, nicht im Netz; `localhost:3000` oder die IP
-der Synology im Browser deines Rechners führen deshalb nicht zu Haben. Als Ziel `127.0.0.1` statt `localhost`: Der Port
-ist nur auf dieser IPv4-Adresse veröffentlicht, `localhost` kann auf `::1` (IPv6) zeigen. Ist Port 3000 schon belegt,
+Als Ziel `127.0.0.1`, nicht `localhost`: Die App ist nur dort erreichbar, nicht im Netz. Ist Port 3000 schon belegt,
 änderst du im Projekt die linke Zahl in `127.0.0.1:3000:3000` und nimmst sie auch im Reverse Proxy.
 
 ## Nur im Heimnetz oder auch aus dem Internet
@@ -99,17 +92,12 @@ einen davon endet der Aufruf mit einer Zeitüberschreitung (`ERR_CONNECTION_TIME
 
 Im Router gibst du nichts frei. Stattdessen zeigt derselbe Name im Heimnetz auf die Synology:
 
-- **Ein Rechner:** in der hosts-Datei eine Zeile mit der IP der Synology im Heimnetz und dem Namen, etwa
-  `192.168.178.20 haben.deinname.synology.me`. Unter Windows ist das `C:\Windows\System32\drivers\etc\hosts`, mit dem
-  Editor als Administrator geöffnet, unter macOS und Linux `/etc/hosts`.
-- **Alle Geräte, auch Handys:** ein DNS-Eintrag im Heimnetz, etwa mit dem Paket **DNS Server** der Synology, mit Pi-hole
-  oder AdGuard Home, den der Router als DNS-Server verteilt. Fragt stattdessen eine Fritzbox diesen DNS-Server für ihre
-  Geräte, lässt sie die Antwort mit einer Adresse aus dem Heimnetz nur durch, wenn der Name beim DNS-Rebind-Schutz als
-  Ausnahme eingetragen ist.
+- **Ein Rechner:** in der hosts-Datei eine Zeile wie `192.168.178.20 haben.deinname.synology.me`.
+- **Alle Geräte, auch Handys:** ein DNS-Eintrag im Heimnetz, etwa mit dem Paket **DNS Server** der Synology, Pi-hole oder
+  AdGuard Home; bei einer Fritzbox trägst du den Namen zusätzlich als Ausnahme beim DNS-Rebind-Schutz ein.
 
 Das Zertifikat bleibt gültig, weil der Name derselbe ist. Die IP der Synology oder ein selbst signiertes Zertifikat
-reichen nicht: Der Browser warnt, und Passkeys gehen nur unter dem Namen aus `BETTER_AUTH_URL`, siehe
-[Passkeys und Domain](installation.md#passkeys-und-domain).
+reichen nicht: Passkeys gehen nur unter dem Namen aus `BETTER_AUTH_URL`.
 
 ### Auch aus dem Internet
 
@@ -129,10 +117,9 @@ ERiC für ELSTER lädst du unter **Einstellungen › ELSTER › ERiC** per Knopf
 
 ## Backup
 
-Der Container `haben-backup` sichert Datenbank und Belege jeden Tag um 03:15 Uhr mit restic in das Volume `backups`, also
-auf dieselbe Synology. Ob es lief, zeigt Haben unter **Einstellungen › Prüfung und Betrieb**; die Übersicht warnt, wenn ein Lauf fehlschlug. Gegen einen Defekt der Synology hilft nur
+Der Container `haben-backup` sichert jeden Tag in das Volume `backups`, also auf dieselbe Synology ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)). Gegen einen Defekt der Synology hilft nur
 ein zweiter Ort: Trag im Projekt (**Projekt › haben › YAML-Konfiguration**) bei `RESTIC_REPOSITORY` ein zweites System
-ein, etwa einen S3-Speicher (dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`) oder einen restic REST-Server, siehe
+ein, etwa einen S3-Speicher (dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, bei Cloudflare R2 auch `AWS_DEFAULT_REGION`) oder einen restic REST-Server, siehe
 [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system). SFTP braucht einen
 eingehängten SSH-Schlüssel und damit die Kommandozeile.
 
@@ -148,7 +135,7 @@ sudo docker compose run --rm restore latest
 sudo docker compose start app
 ```
 
-Was dabei passiert und wie du einen älteren Stand wählst, steht unter [Wiederherstellen](installation-backup.md#wiederherstellen).
+Einen älteren Stand wählst du wie unter [Wiederherstellen](installation-backup.md#wiederherstellen).
 
 ## Updates
 

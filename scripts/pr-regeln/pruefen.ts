@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import { readList } from "@firsttris/checks/checks/config.ts";
 import { countLines } from "@firsttris/checks/checks/file-size.ts";
 import { abhaengigkeitHinweise, neueAbhaengigkeiten } from "./abhaengigkeiten.ts";
+import { absatzHinweise } from "./absatzlaenge.ts";
 import { checksFunctions, functionLengthHints } from "./funktionslaenge.ts";
 import {
   checkBody,
@@ -110,6 +111,12 @@ const docPages = files
   .filter((file) => file.startsWith("docs/") && file.endsWith(".md"))
   .map((file) => ({ file, before: wordsAt(mergeBase, renamedFrom[file] ?? file), after: wordsAt(pr.head.sha, file) }));
 
+// Text der geänderten Seiten vorher und nachher, für den Hinweis auf neue oder geänderte lange Absätze
+const docChanges = docPages.flatMap(({ file }) => {
+  const after = contentAt(pr.head.sha, file);
+  return after === null ? [] : [{ file, before: contentAt(mergeBase, renamedFrom[file] ?? file), after }];
+});
+
 // Code vorher und nachher, für den Hinweis auf neue oder gewachsene lange Funktionen
 const functionChanges = files.filter(checksFunctions).flatMap((file) => {
   const after = contentAt(pr.head.sha, file);
@@ -128,6 +135,7 @@ const reports: Report[] = [
   ...hints(files, subjects),
   ...growthHints(grown),
   ...docPageHints(docPages),
+  ...absatzHinweise(docChanges),
   ...functionLengthHints(functionChanges),
   ...reviewHint(pr, files),
   ...heikelHint(files),

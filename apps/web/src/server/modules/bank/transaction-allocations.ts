@@ -2,7 +2,7 @@ import { darlehenText, kategorieAnzeige, steuerzahlungText } from "@haben/core";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { buchungenZu } from "../buchhaltung/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { gbrPartnerDerBuchung, loadCompany } from "../stammdaten/index.ts";
 import { ustvaLabels } from "../umsatzsteuer/index.ts";
 
 export async function transactionAllocations(id: string) {
@@ -33,7 +33,7 @@ export async function transactionAllocations(id: string) {
       category: schema.allocations.category,
       gbrPartner: sql<string | null>`(
         select p.id || ' ' || p.name
-        from journal_entries e join gbr_partners p on p.id = e.gbr_partner_number
+        from journal_entries e join gbr_partners p on p.id = ${gbrPartnerDerBuchung(sql.raw("e"))}
         where e.source_type = 'allocation' and e.source_id = ${schema.allocations.id}
         limit 1
       )`,

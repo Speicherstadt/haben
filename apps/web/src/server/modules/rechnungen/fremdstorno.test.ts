@@ -111,9 +111,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
   const datei = (bytes: Uint8Array, filename: string) => ({ bytes, filename, mimeType: "application/pdf" });
 
   /** Rechnung 2026-034 wie über „Ausgangsrechnung hochladen“ übernehmen */
-  async function rechnungUebernehmen(contactId: string) {
+  async function rechnungUebernehmen(contactId: string, referenzen: Record<string, string> = {}) {
     const proposal = await foreign.foreignInvoiceProposal(datei(rechnungPdf, "2026-034.pdf"));
-    return foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, datei(rechnungPdf, "2026-034.pdf"), kleinunternehmerStand);
+    return foreign.adoptForeignInvoiceFile(actor, { ...proposal, ...referenzen, contactId }, datei(rechnungPdf, "2026-034.pdf"), kleinunternehmerStand);
   }
 
   async function stornoUebernehmen() {
@@ -200,6 +200,19 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     expect(beleg!.buyer).toEqual(rechnung!.buyer);
   }, 60_000);
 
+  it("erbt Bestell- und Auftragsnummer der Rechnung wie das Storno in Haben, nicht ihren Verwendungszweck (#2554)", async () => {
+    // Die Erstattung beim Zahlungsdienstleister nennt die Bestellnummer; über sie findet der Abgleich das Storno (#389)
+    const contactId = await company("SKR03", "ist");
+    await rechnungUebernehmen(contactId, {
+      buyerOrderReference: "PO-77812",
+      sellerOrderReference: "AU-1042",
+      paymentReference: "Shop-Bestellung 2026-1042-AX",
+    });
+    const { id } = await stornoUebernehmen();
+    const [beleg] = await sql`select buyer_order_reference, seller_order_reference, payment_reference from invoices where id = ${id}`;
+    expect(beleg).toEqual({ buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", payment_reference: "" });
+  }, 60_000);
+
   it("lehnt ab, wenn die Rechnung eine Korrektur hat, und ohne übernommene Rechnung gibt es keinen Vorschlag", async () => {
     const contactId = await company("SKR03", "soll");
     // Ohne übernommene Rechnung: kein Storno, nur der Hinweis auf die Gutschrift
@@ -220,5 +233,26 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       storno.adoptForeignCancellationFile(actor, { invoiceId: rechnungId, number: "2026-035", issueDate: "2026-10-02" }, datei(stornoPdf, "2026-035.pdf")),
     ).rejects.toThrow(/hat eine Korrektur/);
     expect(await sql`select 1 from invoices where kind = 'storno'`).toHaveLength(0);
+  }, 60_000);
+  it("Abgleich ordnet die Erstattung beim Dienstleister über die Bestellnummer dem Storno zu (Review #2596)", async () => {
+    const contactId = await company("SKR04", "soll");
+    const bank = await import("../bank/index.ts");
+    const rechnung = await rechnungUebernehmen(contactId, { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1042" });
+    const head = '"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Kontostand vom 20.10.2026:";"0,00 €"\n""\n';
+    const columns =
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n';
+    const rows = [
+      ["05.10.26", "Auszahlung Verkauf", "17.409,58"],
+      ["20.10.26", "Refund for Order PO-77812", "-17.409,58"],
+    ].map(([date, purpose, amount]) => [date, date, "Gebucht", "Shop Payments", "Erika Mustermann", purpose, "Umsatz", "", amount, "", "", ""]);
+    const csv = `\uFEFF${head}${columns}${rows.map((row) => row.map((v) => `"${v}"`).join(";")).join("\n")}\n`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "a.csv" }, null);
+    const [payment] = await sql`select id from bank_transactions where amount = 1740958`;
+    await bank.allocate(actor, { kind: "invoice", transactionId: payment!.id, invoiceId: rechnung.id, amount: 1_740_958 });
+    const { id } = await stornoUebernehmen();
+    const [refund] = await sql`select id from bank_transactions where amount = -1740958`;
+    const detail = await bank.transactionDetail(refund!.id);
+    expect(detail?.suggestions[0]?.item.id).toBe(id);
+    expect(detail?.suggestions[0]?.reasons).toContain("Bestellnummer im Verwendungszweck (PO-77812)");
   }, 60_000);
 });

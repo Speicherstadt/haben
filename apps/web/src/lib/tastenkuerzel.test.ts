@@ -39,7 +39,7 @@ const druck = (key: string, mehr: Partial<Parameters<typeof passtTaste>[0]> = {}
   shiftKey: false,
   ...mehr,
 });
-const FREI: Lage = { imFeld: false, imDialog: false, imMenue: false, verbraucht: false };
+const FREI: Lage = { imFeld: false, imDialog: false, imMenue: false, verbraucht: false, rolltQuer: false };
 const titel = () => angemeldeteKuerzel.lesen().map((abschnitt) => abschnitt.titel);
 
 /** Alle Quelldateien der App ohne Tests */
@@ -146,6 +146,13 @@ describe("Tastenkürzel an einer Stelle (#2453)", () => {
     expect(treffer(BELEG_WECHSEL_GRUPPE, druck("Escape"), imFeld)).toBeNull();
     expect(treffer(BELEG_WECHSEL_GRUPPE, druck("ArrowRight"), imMenue)).toBeNull();
     expect(treffer(BELEG_WECHSEL_GRUPPE, druck("j"), imDialog)).toBeNull();
+    // In einem Bereich, der waagrecht rollt (vergrößerter Beleg, #2155), rollen Pfeil links und rechts; J und K wechseln weiter
+    const rolltQuer = { ...FREI, rolltQuer: true };
+    expect(treffer(BELEG_WECHSEL_GRUPPE, druck("ArrowRight"), rolltQuer)).toBeNull();
+    expect(treffer(BELEG_WECHSEL_GRUPPE, druck("ArrowLeft"), rolltQuer)).toBeNull();
+    expect(treffer(BELEG_WECHSEL_GRUPPE, druck("j"), rolltQuer)).toBe("naechster");
+    expect(treffer(BELEG_WECHSEL_GRUPPE, druck("Escape"), rolltQuer)).toBe("liste");
+    expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), rolltQuer)).toBe("buchen");
     // Strg+Enter bucht auch aus einem Eingabefeld und einem Menü, nicht über einem Dialog
     expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), imFeld)).toBe("buchen");
     expect(treffer(BELEG_BUCHEN_GRUPPE, druck("Enter", { ctrlKey: true }), imMenue)).toBe("buchen");

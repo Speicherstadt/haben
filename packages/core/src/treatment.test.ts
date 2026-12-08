@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { fixedRate, inEuVatArea, kundenUstIdSperre, TAX_TREATMENT_KEYS, TAX_TREATMENTS, treatmentIssues, treatmentNote } from "./treatment.ts";
+import {
+  fixedRate,
+  inEuVatArea,
+  kundenUstIdSperre,
+  TAX_TREATMENT_KEYS,
+  TAX_TREATMENTS,
+  treatmentIssues,
+  treatmentNote,
+  type TaxTreatment,
+} from "./treatment.ts";
 
 // #2557: Die Aufrufer fragen diese Eigenschaften ab statt „regulaer“ zu vergleichen; die Tabelle hält den heutigen Stand fest
 describe("Eigenschaften je Behandlung", () => {
@@ -136,17 +145,36 @@ describe("Bauleistung nach § 13b im Inland (#1934)", () => {
   });
 });
 
-describe("Namen in der Auswahl", () => {
-  it("unterscheiden sich in den ersten 30 Zeichen (am Handy sieht man nicht mehr), sind kurz und ohne Paragrafen (die stehen im Hinweis unter der Auswahl)", () => {
+describe("Namen der Behandlungen", () => {
+  // #2223: label steht in der gruppierten Auswahl ohne Ort, die Gruppe trägt ihn; kurz fügt ihn vorn an. Drittland und
+  // Leistungsort EU teilen sich Gegenstand und Folge, nur der Ort trennt sie; ihre labels bleiben verschieden, weil die
+  // Auswahl alle Namen in einer Liste trägt (Tastatur und Screenreader)
+  it("labels sind kurz, ohne Paragrafen (die stehen im Hinweis unter der Auswahl) und ohne Ort", () => {
     const labels = Object.values(TAX_TREATMENTS).map((treatment) => treatment.label);
-    expect(new Set(labels.map((label) => label.slice(0, 30))).size).toBe(labels.length);
     expect(labels.filter((label) => label.length > 60 || label.includes("§"))).toEqual([]);
+    expect(labels.filter((label) => /^(Inland|EU|Nicht-EU-Ausland|Außerhalb der EU)[:,\s]/.test(label))).toEqual([]);
   });
 
-  it("nennen bei Auslandsleistungen auch das Nutzungsrecht, nicht nur die Dienstleistung (§ 3 Abs. 9 UStG)", () => {
-    for (const key of ["reverse_charge", "drittland", "eu_sonstige"] as const) {
-      expect(TAX_TREATMENTS[key].label).toContain("Dienstleistung oder Nutzungsrecht");
+  it("kurze Formen unterscheiden sich in den ersten 30 Zeichen (am Handy sieht man nicht mehr) und bleiben ohne Paragrafen", () => {
+    const kurze = Object.values(TAX_TREATMENTS).map((treatment) => treatment.kurz);
+    expect(new Set(kurze.map((kurz) => kurz.slice(0, 30))).size).toBe(kurze.length);
+    expect(kurze.filter((kurz) => kurz.length > 70 || kurz.includes("§"))).toEqual([]);
+  });
+
+  it("kurze Form nennen den Ort vor dem Namen der Auswahl", () => {
+    const ort = (key: TaxTreatment) => {
+      const kurz = TAX_TREATMENTS[key].kurz;
+      const label = TAX_TREATMENTS[key].label;
+      return kurz.endsWith(label) ? kurz.slice(0, kurz.length - label.length) : null;
+    };
+    for (const key of TAX_TREATMENT_KEYS) {
+      expect(ort(key), key).toMatch(/^(Inland: |EU: |Nicht-EU-Ausland: )$/);
     }
+    // Am selben Ort stehen die Behandlungen derselben Gruppe; die Auswahl gruppiert so (OutgoingTaxFields.tsx)
+    expect(ort("drittland")).toBe(ort("ausfuhr"));
+    expect(ort("reverse_charge")).toBe(ort("eu_sonstige"));
+    expect(ort("eu_sonstige")).toBe(ort("ig_lieferung"));
+    expect(new Set(TAX_TREATMENT_KEYS.map((key) => ort(key))).size).toBe(3);
   });
 });
 

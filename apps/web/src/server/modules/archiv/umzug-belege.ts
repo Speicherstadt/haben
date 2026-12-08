@@ -16,7 +16,7 @@ import {
   visiblePayment,
 } from "../auswertungen/index.ts";
 import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState, OPEN_FILE_STATUSES } from "./dateistand.ts";
-import { truncatedNumberMatches } from "./datev-belegnummer.ts";
+import { datevNormalisierteNummer, truncatedNumberMatches } from "./datev-belegnummer.ts";
 import { legacyDunningsFor } from "./mahnungen-archiv.ts";
 import { archivPdfIds } from "./search.ts";
 import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
@@ -182,7 +182,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Ein Beleg mit der gespeicherten API-Antwort, gesucht nach ID in Haben, ID in Lexoffice bzw. sevDesk oder Belegnummer
- * (Leerzeichen und Groß-/Kleinschreibung egal). Bei einer Nummer können es mehrere sein.
+ * (Leerzeichen, führende Nullen und Groß-/Kleinschreibung egal). Bei einer Nummer können es mehrere sein.
  */
 export async function findLegacyVouchers(ref: string) {
   const value = ref.trim();
@@ -193,7 +193,7 @@ export async function findLegacyVouchers(ref: string) {
     .where(
       // Auch eine Belegnummer kann wie eine UUID aussehen; sevDesk-Kennungen wie "invoice/101" sind keine
       sql`${schema.lexofficeVouchers.lexofficeId} = ${value}
-        or lower(regexp_replace(${schema.lexofficeVouchers.number}, '\\s+', '', 'g')) = lower(regexp_replace(${value}, '\\s+', '', 'g'))
+        or ${datevNormalisierteNummer(sql`${schema.lexofficeVouchers.number}`)} = ${datevNormalisierteNummer(sql`${value}`)}
         or ${truncatedNumberMatches("lexoffice_vouchers", sql`${value}`)}
         ${UUID.test(value) ? sql`or ${schema.lexofficeVouchers.id} = ${value}::uuid` : sql``}`,
     )

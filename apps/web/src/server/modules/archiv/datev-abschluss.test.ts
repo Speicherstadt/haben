@@ -127,6 +127,55 @@ describe.skipIf(!testDatabaseUrl)("Abschluss aus dem DATEV-Stapel (Postgres)", (
       expect(jahr!.report.offeneVortraege).toEqual([]);
     });
 
+    it("gleicht eine im Vorjahr offene Rechnung im Jahr aus, statt sie als Gegensaldo auszuweisen (#2595)", async () => {
+      await setup("gmbh", kontenrahmen);
+      await upload(2024, stack(2024, kontenrahmen, [[11_900, "S", "10001", k.erloes, "", "1512"]]));
+      await upload(2025, stack(2025, kontenrahmen, [[11_900, "S", k.bank, "10001", "", "1501"]]));
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.vortrag).toBe("vorjahre");
+      // Bank 119, Umsatzsteuer 19 aus 2024; weder Forderung noch sonstige Verbindlichkeit
+      expect(jahr!.report.bilanz["aktiva.B"]).toBe(11_900);
+      expect(jahr!.report.bilanz["passiva.C"]).toBe(1_900);
+      expect(jahr!.report.passiva).toBe(jahr!.report.aktiva);
+    });
+
+    it("meldet 9000 bis 9009 nicht, wenn sie sich zusammen ausgleichen (#2595)", async () => {
+      await setup("gmbh", kontenrahmen);
+      // Sachkonten über 9000, Debitor über 9008: einzeln offen, zusammen null
+      await upload(
+        2025,
+        stack(2025, kontenrahmen, [
+          [100_000, "S", k.bank, "9000", "", "0101"],
+          [50_000, "S", "10001", "9008", "", "0101"],
+          [150_000, "S", "9000", k.kapital, "", "0101"],
+        ]),
+      );
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.report.offeneVortraege).toHaveLength(2);
+      expect(jahr!.issues.filter((i) => i.text.includes("ausgeglichen"))).toEqual([]);
+    });
+
+    it("meldet 9000 bis 9009 einmal zusammen, wenn sie sich nicht ausgleichen (#2595)", async () => {
+      await setup("gmbh", kontenrahmen);
+      await upload(
+        2025,
+        stack(2025, kontenrahmen, [
+          [100_000, "S", k.bank, "9000", "", "0101"],
+          [50_000, "S", "10001", "9008", "", "0101"],
+          [120_000, "S", "9009", "70001", "", "0101"],
+        ]),
+      );
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.issues.filter((i) => i.text.includes("ausgeglichen"))).toEqual([{ tone: "hinweis", text: expect.stringContaining("9000 bis 9009") }]);
+    });
+
+    it("meldet einen Steuerschlüssel, den Haben nicht kennt (#2594)", async () => {
+      await setup("gmbh", kontenrahmen);
+      await upload(2025, stack(2025, kontenrahmen, [[1_190, "S", k.aufwand, k.bank, "77", "0302"]]));
+      const jahr = await modul.datevAbschluss(2025);
+      expect(jahr!.issues).toContainEqual({ tone: "hinweis", text: expect.stringContaining("Steuerschlüssel 77") });
+    });
+
     it("trägt nur ab dem letzten Vorjahresstapel mit Eröffnungsbuchungen vor", async () => {
       await setup("gmbh", kontenrahmen);
       await upload(2023, stack(2023, kontenrahmen, [[2_500_000, "S", k.bank, k.kapital, "", "0101"]]));

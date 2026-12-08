@@ -11,7 +11,16 @@ import { nichtPrivat, privat } from "./privat-kennzeichnung.ts";
 type TransactionFilter = "offen" | "zugeordnet" | "alle";
 
 /** Suchtext der Liste, auf der Bankseite mit Zeitraum nach Buchungsdatum (#2330), beide Tage eingeschlossen */
-export type UmsatzSuche = string | { text: string; von?: string | undefined; bis?: string | undefined };
+export type UmsatzSuche = string | UmsatzSucheFelder;
+
+/** Suchtext, Zeitraum und die Filter „Richtung“ (nur Zugänge oder nur Abgänge) und „Duplikate“ (nur Umsätze mit offenem Duplikatsverdacht, #2589) */
+export type UmsatzSucheFelder = {
+  text: string;
+  von?: string | undefined;
+  bis?: string | undefined;
+  richtung?: "zugang" | "abgang" | undefined;
+  dublette?: boolean | undefined;
+};
 
 export const UMSATZ_LISTENLIMIT = 500;
 
@@ -32,12 +41,15 @@ export async function countOpenTransactions(accountId: string): Promise<number> 
 
 /** Filter und Suche der Umsatzliste; mehrere Konten in „Alle Konten“ der Bankseite, wohin „Alle anzeigen“ der Schnellsuche führt (#617) */
 function bedingungen(accountIds: string | readonly string[], filter: TransactionFilter, suche: UmsatzSuche) {
-  const { text: search, von, bis } = typeof suche === "string" ? { text: suche } : suche;
+  const { text: search, von, bis, richtung, dublette }: UmsatzSucheFelder = typeof suche === "string" ? { text: suche } : suche;
   const conditions = [inArray(schema.bankTransactions.bankAccountId, typeof accountIds === "string" ? [accountIds] : [...accountIds])];
   if (filter === "offen") conditions.push(...offen());
   if (filter === "zugeordnet") conditions.push(sql`${openAmountSql} = 0`);
   if (von) conditions.push(gte(schema.bankTransactions.bookingDate, von));
   if (bis) conditions.push(lte(schema.bankTransactions.bookingDate, bis));
+  if (richtung === "zugang") conditions.push(sql`${schema.bankTransactions.amount} > 0`);
+  if (richtung === "abgang") conditions.push(sql`${schema.bankTransactions.amount} < 0`);
+  if (dublette) conditions.push(bankDuplicatePendingSql);
   if (search.trim()) {
     // Wie die Schnellsuche, dazu der Betrag als Text („19.9“ findet 19,90 €)
     conditions.push(
@@ -89,6 +101,8 @@ const spalten = () => ({
   endToEndId: schema.bankTransactions.endToEndId,
   open: openAmountSql.mapWith(Number),
   neutralized: bankNeutralizedSql.mapWith(Boolean),
+  // Kennzeichen „von Hand“ in der Liste (#1867)
+  vonHand: sql<boolean>`exists (select 1 from ${schema.bankManualEntries} m where m.transaction_id = ${schema.bankTransactions}.id)`.mapWith(Boolean),
 });
 
 /** Höchstens 500 Umsätze, sortiert vor der Grenze (umsatzliste.ts); ohne Sortierung der neueste oben */

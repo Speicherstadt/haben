@@ -3,6 +3,8 @@ export interface ComboboxOption {
   label: string;
   /** Zweite Zeile, etwa Nummer und Ort */
   meta?: string;
+  /** Satz unter der Bezeichnung, vorgelesen als Beschreibung (aria-describedby), nicht als Name */
+  description?: string;
   selected?: boolean;
   /** Eigene Klasse der Zeile, etwa eingerückt unter dem Eintrag, zu dem sie gehört */
   className?: string;

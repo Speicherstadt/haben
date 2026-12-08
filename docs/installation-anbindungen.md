@@ -1,7 +1,7 @@
 ---
 title: "ERiC, KI-Auslesung, Kontoabruf einbinden"
 description: >-
-  ERiC für ELSTER einbinden (auch auf arm64), KI-Auslesung mit Anthropic oder einem OpenAI-kompatiblen Dienst wie Ollama, Kontoabruf über Enable Banking oder FinTS.
+  ERiC für ELSTER einbinden (auch auf arm64), KI-Auslesung mit Anthropic oder einem OpenAI-kompatiblen Dienst wie Ollama, Kontoabruf über Enable Banking, FinTS oder Vivid.
 ---
 
 # Anbindungen
@@ -16,11 +16,10 @@ ERiC ist die Bibliothek der Finanzverwaltung für ELSTER. Sie ist kostenlos, dar
 | Beim Start | `ERIC_AUTO_INSTALL=ja` in `.env` bzw. `haben.env`. Fehlt ERiC, lädt der Container es vor dem Start der App; schlägt das fehl, startet die App trotzdem (simuliert) |
 | Auf der Kommandozeile | `docker compose exec app bun /app/packages/elster/src/install-cli.ts --lizenz-akzeptiert [Version]` bzw. `podman exec haben-app …` |
 
-Weil ERiC als native Bibliothek geladen wird, prüft Haben den Download: Er darf nur auf demselben Server weitergeleitet werden, ist auf 1 GB begrenzt, und seine SHA-256 steht danach im Log und in `HABEN_ERIC_SHA256` im Versionsordner. Mit `ERIC_SHA256` legst du die erwartete Prüfsumme fest, etwa die einer Installation, der du schon vertraust; weicht der Download ab, installiert Haben ihn nicht.
-
-ERiC landet im Volume `eric` bzw. `haben-eric` (`ERIC_DIR=/var/lib/haben/eric`), je Version in einem Unterordner; die Datei `AKTUELL` zeigt auf die aktive. Eine neue Version ersetzt die alte erst, wenn sie vollständig entpackt ist. Das Paket selbst (rund 520 MB) lädt Haben in einen Ordner `.download-…` im selben Volume und löscht ihn nach dem Entpacken, Reste einer abgebrochenen Installation beim nächsten Versuch; nach `/tmp` geht es nicht, denn das liegt im gehärteten Container im Arbeitsspeicher. Während der Installation braucht das Volume deshalb kurz rund 800 MB frei; die bisherige Version bleibt bis zum Umschalten liegen. Die Version, die Haben vorschlägt, ist die zuletzt bekannte; die aktuelle steht auf der Infoseite. Die Finanzverwaltung stellt alte Versionen nach einiger Zeit ab, und Vordrucke eines neuen Jahres (etwa die Jahreserklärungen) brauchen meist eine neue Version. Dann die neue Versionsnummer eintragen und erneut laden.
-
-Zum Prüfen und Übermitteln brauchst du zusätzlich eine eigene Hersteller-ID; ERiC nimmt die frühere Test-Hersteller-ID nicht mehr an. Vor der ersten Nutzung bestätigst du außerdem unter **Einstellungen › ELSTER › ERiC** die Datenschutzhinweise der Finanzverwaltung, wie es der ERiC-Lizenzvertrag verlangt. Siehe [ELSTER einrichten](einrichtung-elster.md), dort auch, wer bei Haben als Hersteller gilt.
+- **Prüfsumme:** Mit `ERIC_SHA256` legst du die erwartete Prüfsumme fest, etwa die einer Installation, der du schon vertraust; weicht der Download ab, installiert Haben ihn nicht.
+- **Speicher:** ERiC landet im Volume `eric` bzw. `haben-eric`; während der Installation braucht es kurz rund 800 MB frei.
+- **Version:** Die Version, die Haben vorschlägt, ist die zuletzt bekannte; die aktuelle steht auf der Infoseite. Die Finanzverwaltung stellt alte Versionen nach einiger Zeit ab, und Vordrucke eines neuen Jahres brauchen meist eine neue Version. Dann die neue Versionsnummer eintragen und erneut laden.
+- **Hersteller-ID und Datenschutzhinweise:** Zum Prüfen und Übermitteln brauchst du zusätzlich eine eigene Hersteller-ID; ERiC nimmt die frühere Test-Hersteller-ID nicht mehr an. Vor der ersten Nutzung bestätigst du außerdem unter **Einstellungen › ELSTER › ERiC** die Datenschutzhinweise der Finanzverwaltung, wie es der ERiC-Lizenzvertrag verlangt. Siehe [ELSTER einrichten](einrichtung-elster.md), dort auch, wer bei Haben als Hersteller gilt.
 
 Lieber von Hand? Entpacke das Paket auf dem Host nach `/opt/eric`, sodass `/opt/eric/lib/libericapi.so` und `/opt/eric/lib/plugins/` existieren (bei älteren ERiC-Versionen `lib/plugins2/`), und binde es ein. `ERIC_HOME` hat Vorrang vor dem heruntergeladenen ERiC.
 
@@ -30,7 +29,7 @@ Lieber von Hand? Entpacke das Paket auf dem Host nach `/opt/eric`, sodass `/opt/
 | Variable | `ERIC_HOME=/opt/eric` in `.env` | `ERIC_HOME=/opt/eric` in `haben.env` einkommentieren |
 | Neu starten | `docker compose up -d` | `systemctl --user daemon-reload && systemctl --user restart haben-app` |
 
-ERiC läuft nie im App-Prozess. Jede Prüfung und jede Übermittlung startet einen kurzlebigen Kindprozess, der die Bibliothek lädt. Ohne ERiC nutzt Haben einen simulierten Client; die Oberfläche zeigt dann „Senden ist noch nicht eingerichtet“ an, und nichts geht an das Finanzamt.
+Ohne ERiC prüft und sendet Haben nur simuliert; die Oberfläche zeigt „Senden ist noch nicht eingerichtet“, und nichts geht an das Finanzamt.
 
 ### ELSTER auf arm64
 
@@ -38,7 +37,7 @@ Die x86_64-Laufzeit lohnt sich erst mit eigener Hersteller-ID: ERiC verlangt sie
 
 ERiC gibt die Finanzverwaltung nur als fertige Bibliothek heraus, für Server nur für Linux x86_64; selbst übersetzen lässt sie sich nicht. Auf einem arm64-Server (Raspberry Pi, Ampere, Jetson) läuft Haben trotzdem nativ: Emuliert wird nur der kurzlebige Kindprozess, der für jede Prüfung und Übermittlung ERiC lädt. `ERIC_WORKER_COMMAND` startet ihn mit QEMU als x86_64-Prozess, mit Bun und den Bibliotheken aus dem amd64-Image derselben Haben-Version.
 
-Das kostet Zeit: Auf einem Jetson AGX Orin dauerte ein ERiC-Aufruf emuliert rund 25 Sekunden statt einer, fast alles davon das Laden von ERiC. Für gelegentliche Meldungen reicht das; nach 120 Sekunden bricht Haben einen Aufruf ab.
+Das ist deutlich langsamer, rund 25 Sekunden je Aufruf statt einer. Für gelegentliche Meldungen reicht das; nach 120 Sekunden bricht Haben einen Aufruf ab.
 
 1. **QEMU besorgen:** ein statisch gebautes `qemu-x86_64` (User-Mode) ab Version 9; mit 8.2 stürzt Bun schon beim Start ab. Debian ab 13 hat es im Paket `qemu-user` (`/usr/bin/qemu-x86_64`), ältere Systeme wie Ubuntu 24.04 nur 8.2 in `qemu-user-static`. Das Programm aus dem Debian-Paket läuft auch dort, z. B. mit `apt-get download qemu-user` in einem Container mit `debian:trixie` und `dpkg-deb -x`.
 2. **Laufzeit anlegen:** auf dem Host als root, mit derselben Version wie das App-Image. Das Skript kommt vom Tag dieser Version, damit Skript und App zusammenpassen:
@@ -49,7 +48,7 @@ Das kostet Zeit: Auf einem Jetson AGX Orin dauerte ein ERiC-Aufruf emuliert rund
     sudo QEMU=/pfad/zu/qemu-x86_64 sh einrichten.sh $VERSION /opt/haben-x86_64
     ```
 
-    Das Skript lädt das amd64-Image von Haben, entpackt es nach `/opt/haben-x86_64/root` (rund 730 MB), kopiert QEMU daneben und legt `worker.sh` an, den Befehl für `ERIC_WORKER_COMMAND`. Den lokalen Tag des Images setzt es danach zurück: Lag das Image der App schon auf dem Rechner, zeigt der Tag wieder darauf, sonst wird er entfernt. So startet die App beim nächsten Mal nicht das amd64-Image.
+    Das Skript lädt das amd64-Image von Haben, entpackt es nach `/opt/haben-x86_64/root` (rund 730 MB), kopiert QEMU daneben und legt `worker.sh` an, den Befehl für `ERIC_WORKER_COMMAND`.
 
 3. **In der App einbinden** und neu starten:
 
@@ -65,8 +64,6 @@ Ausprobiert sind so bisher Prüfen, Belegabruf, Berechtigungen und Postfach mit 
 
 Nach jedem Update von Haben `einrichten.sh` mit der neuen Version wiederholen. `worker.sh` vergleicht beide Versionen und startet nicht, wenn sie verschieden sind; Haben zeigt dann „x86_64-Laufzeit für ERiC ist Version …“ an.
 
-Warum ein Skript statt nur QEMU: `worker.sh` setzt vorher `ulimit -s unlimited`. Dann vergibt Linux den Speicher von unten, unterhalb der 47-Bit-Grenze, die Bun (JavaScriptCore) auf x86_64 voraussetzt; sonst landet er unter QEMU an höheren Adressen, und Bun bricht mit „MemoryExhaustion“ ab. Außerdem startet es `worker.ts` aus der x86_64-Laufzeit, weil deren `node_modules` koffi für x86_64 enthalten.
-
 ## KI-Auslesung (Anthropic)
 
 Optional. Ist `ANTHROPIC_API_KEY` gesetzt, liest Haben Belege, die keine E-Rechnung sind, mit Claude aus. Ohne die Variable trägst du den Schlüssel in Haben unter **Einstellungen › KI-Assistenten und API** ein ([Erste Schritte](einrichtung.md#ki-auslesung-von-belegen)); ist sie gesetzt, gilt nur sie. Mit Podman:
@@ -78,18 +75,16 @@ printf '%s' "$KEY" | podman secret create haben-anthropic-key - && unset KEY
 systemctl --user daemon-reload && systemctl --user restart haben-app
 ```
 
-Was an Anthropic geht und wann:
-
-- Gesendet wird die Belegdatei selbst (PDF, JPEG, PNG oder WebP, base64-kodiert), zusammen mit einer festen Anweisung und der Liste der Ausgabenkategorien. Weitere Daten aus Haben (Firmendaten, Buchungen, Kontakte) gehen nicht mit.
-- Das passiert automatisch direkt nach dem Hochladen, wenn die Datei keine lesbare E-Rechnung (ZUGFeRD, XRechnung) ist, und wenn du auf einem Beleg „Mit KI neu auslesen“ wählst.
-- E-Rechnungen liest Haben immer lokal. HEIC-Fotos kann die KI nicht lesen.
-- Die Felder werden nur vorbefüllt; gebucht wird erst nach deiner Bestätigung.
-
-Ohne Schlüssel bleibt alles lokal, und du füllst die Felder von Hand aus. Mehr dazu in [Belege](belege.md).
+An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochladen oder mit „Mit KI neu auslesen“; E-Rechnungen liest Haben immer lokal. Was genau gesendet wird und zurückkommt, steht unter [KI-Auslesung](belege.md#ki-auslesung).
 
 ## KI-Auslesung über OpenAI-kompatible Schnittstelle
 
-Optional und statt Anthropic. Haben spricht jeden Dienst an, der die OpenAI-Schnittstelle `POST /v1/chat/completions` anbietet. Das kann ein selbst betriebenes Modell sein, etwa mit [Ollama](https://docs.ollama.com/api/openai-compatibility), LM Studio, vLLM oder Docker Model Runner (`docker model run`), oder ein Dienst in der Cloud wie [OpenRouter](https://openrouter.ai/docs/quickstart), OpenAI oder ein anderer Anbieter mit OpenAI-kompatibler API. Ein schon laufender Dienst genügt; einen Modell-Container bringt Haben nicht mit. Das Modell muss Bilder lesen können (Vision-Modell, z. B. aus der Qwen-VL-Familie wie `qwen2.5vl`). Ein reines Textmodell oder reine Texterkennung (OCR) genügt nicht: Haben braucht die Belegfelder, nicht nur den Text.
+Optional und statt Anthropic. Haben spricht jeden Dienst an, der die OpenAI-Schnittstelle `POST /v1/chat/completions` anbietet:
+
+- **Selbst betrieben:** etwa mit [Ollama](https://docs.ollama.com/api/openai-compatibility), LM Studio, vLLM oder Docker Model Runner (`docker model run`). Ein schon laufender Dienst genügt; einen Modell-Container bringt Haben nicht mit.
+- **In der Cloud:** etwa [OpenRouter](https://openrouter.ai/docs/quickstart), OpenAI oder ein anderer Anbieter mit OpenAI-kompatibler API.
+
+Das Modell muss Bilder lesen können (Vision-Modell, z. B. aus der Qwen-VL-Familie wie `qwen2.5vl`). Ein reines Textmodell oder reine Texterkennung (OCR) genügt nicht: Haben braucht die Belegfelder, nicht nur den Text.
 
 ```sh
 # .env (Compose) bzw. haben.env (Quadlets)
@@ -108,12 +103,12 @@ EXTRACTION_API_KEY=sk-or-…                      # Quadlets: als Secret haben-e
 Was dabei passiert:
 
 - **Nur dieser Dienst.** Ist `EXTRACTION_BASE_URL` gesetzt, gehen Belege ausschließlich an diese Adresse, auch wenn zusätzlich `ANTHROPIC_API_KEY` gesetzt ist. Ist der Dienst nicht erreichbar, zu langsam oder antwortet er falsch, steht der Fehler am Beleg; Haben weicht nie auf Anthropic oder einen anderen Anbieter aus. Leitet der Dienst auf eine andere Adresse um (HTTP 3xx), folgt Haben dem nicht und meldet es am Beleg.
-- **Fotos** (JPEG, PNG, WebP) gehen als Bild an den Dienst. **PDFs** wandelt Haben vorher lokal mit `pdftoppm` (poppler-utils, im Image enthalten) in Seitenbilder um, höchstens `EXTRACTION_MAX_PAGES` Seiten (Standard 4, längere Seite 1600 Pixel); hat das PDF mehr Seiten, steht ein Hinweis am Beleg. HEIC-Fotos und XML-Dateien gehen nicht an den Dienst. Hat ein PDF eine Textschicht, liest Haben sie mit `pdftotext` aus und schickt den Text mit; mit `EXTRACTION_INPUT=text` nur den Text, ohne Bilder, für ein reines Textmodell (etwa `qwen3:8b` in Ollama). Ein Scan oder ein Foto geht dann gar nicht an den Dienst.
-- **Daten.** Ein Beleg geht genau an die eingetragene Adresse. Bei einem selbst betriebenen Modell verlässt er deinen Server nicht; bei einem Dienst in der Cloud liest ihn dieser Anbieter und, bei Vermittlern wie OpenRouter, der Anbieter des gewählten Modells. Was sie speichern oder zum Training nutzen, regeln deren Bedingungen und Einstellungen, nicht Haben.
-- **Antwortformat.** Haben verlangt strukturierte Ausgabe nach einem JSON-Schema (`response_format` mit `json_schema`); Ollama, LM Studio und vLLM können das, bei Cloud-Diensten hängt es vom Modell ab. Lehnt der Dienst das ab, fragt Haben denselben Dienst noch einmal ohne und prüft die Antwort selbst gegen dasselbe Schema. Ein JSON-Schema garantiert keine richtigen Werte: Haben prüft Beträge, Daten und Summen wie bei Claude.
+- **Fotos und PDFs.** Fotos gehen als Bild an den Dienst, PDFs als Seitenbilder (höchstens `EXTRACTION_MAX_PAGES`, Standard 4) und, wenn sie eine Textschicht haben, mit dem Text; für ein reines Textmodell nur den Text mit `EXTRACTION_INPUT=text` ([KI-Auslesung](belege.md#ki-auslesung)).
+- **Daten.** Bei einem selbst betriebenen Modell verlässt der Beleg deinen Server nicht; bei einem Dienst in der Cloud liest ihn dieser Anbieter und, bei Vermittlern wie OpenRouter, der Anbieter des Modells. Was sie speichern oder zum Training nutzen, regeln deren Bedingungen, nicht Haben. Anfragen an OpenRouter [ordnet Haben öffentlich dem Projekt zu](https://openrouter.ai/docs/app-attribution), mit `https://haben.app` als Adresse, nicht der deiner Instanz.
+- **Antwortformat.** Das Modell soll strukturiert nach einem JSON-Schema antworten; Ollama, LM Studio und vLLM können das, bei Cloud-Diensten hängt es vom Modell ab. Haben prüft Beträge, Daten und Summen der Antwort wie bei Claude.
 - **Authentifizierung.** Ohne `EXTRACTION_API_KEY` schickt Haben keinen Schlüssel. Verlangt der Dienst einen (jeder Cloud-Dienst wie OpenRouter, vLLM mit `--api-key`, ein Proxy davor), setze ihn; bei den Quadlets als Secret `haben-extraction-key` (Zeile in `haben-app.container` einkommentieren). Er steht nirgends in der Oberfläche oder im Log.
 - **Wartezeit.** Auf einer CPU braucht ein 7B-Vision-Modell für einen Beleg leicht ein bis mehrere Minuten; ein Cloud-Dienst antwortet meist in Sekunden. Haben wartet `EXTRACTION_TIMEOUT_SECONDS` (Standard 300) und meldet dann eine Zeitüberschreitung am Beleg.
-- **Log.** Bei einem Fehler schreibt Haben nur Anbieter, Modell und die Art des Fehlers ins Log, etwa `KI-Auslesung fehlgeschlagen (openai-compatible, qwen2.5vl:7b): zeitueberschreitung`. Beleginhalte, Antworten des Modells und Schlüssel stehen nicht im Log. Welcher Anbieter gerade gilt, zeigt **Einstellungen › KI-Assistenten und API › Belegauslesung**.
+- **Log.** Bei einem Fehler stehen nur Anbieter, Modell und die Art des Fehlers im Log, keine Beleginhalte und keine Schlüssel. Welcher Anbieter gilt, zeigt **Einstellungen › KI-Assistenten und API › Belegauslesung**.
 
 ### Den Dienst aus dem Container erreichen
 
@@ -121,10 +116,17 @@ Das betrifft nur selbst betriebene Dienste; ein Cloud-Dienst ist über seine öf
 
 | Betrieb | Adresse | Was noch nötig ist |
 | --- | --- | --- |
-| Docker Compose unter Linux | `http://host.docker.internal:11434/v1` | in `compose.override.yml` beim Dienst `app` `extra_hosts` mit `host.docker.internal:host-gateway` eintragen, wie unter [Ollama mit Qwen-VL](einrichtung.md#beispiel-ollama-mit-qwen-vl) oder vom [Compose-Generator](compose-generator.md) erzeugt; Ollama muss auf der Docker-Bridge lauschen: `OLLAMA_HOST=0.0.0.0:11434` (oder die Adresse der Bridge, meist `172.17.0.1`) |
+| Docker Compose unter Linux | `http://host.docker.internal:11434/v1` | `extra_hosts` in `compose.override.yml` wie unten (der [Compose-Generator](compose-generator.md) erzeugt es mit „Lokales Modell auf dem Server“); Ollama muss auf der Docker-Bridge lauschen: `OLLAMA_HOST=0.0.0.0:11434` (oder die Adresse der Bridge, meist `172.17.0.1`) |
 | Docker Desktop (macOS, Windows) | `http://host.docker.internal:11434/v1` | nichts |
 | Podman (Quadlets) | `http://host.containers.internal:11434/v1` | Ollama mit `OLLAMA_HOST=0.0.0.0:11434`; den Namen trägt Podman selbst im Container ein |
 | Dienst auf einem anderen Rechner im Netz | `http://192.168.178.20:11434/v1` | Firewall für den Port öffnen, nur für den Server |
+
+```yaml
+services:
+  app:
+    extra_hosts:
+      - host.docker.internal:host-gateway
+```
 
 Lauscht Ollama auf `0.0.0.0`, ist es von allen Rechnern im Netz erreichbar und hat keine Anmeldung. Beschränke den Port mit der Firewall auf den Server, oder setze einen Reverse Proxy mit Schlüssel davor und trage den Schlüssel als `EXTRACTION_API_KEY` ein.
 
@@ -134,6 +136,8 @@ Prüfen, ob der Container den Dienst erreicht:
 docker compose exec app bun -e 'fetch(process.env.EXTRACTION_BASE_URL + "/models").then(r => r.text()).then(console.log, console.error)'
 # Quadlets: podman exec haben-app bun -e '…'
 ```
+
+Danach zeigt **Einstellungen › KI-Assistenten und API** „Eigener Dienst (OpenAI-kompatibel)“ mit dem Modell. Lade einen Beleg als Foto hoch: Er zeigt „Wartet auf Auslesung“ oder „Wird ausgelesen“ und danach die Felder oder den Fehler.
 
 ### Beispiel: Ollama als eigener Container
 
@@ -162,7 +166,7 @@ volumes:
 
 Das Modell lädst du einmal: `docker compose exec ollama ollama pull qwen2.5vl:7b` (rund 6 GB). Im selben Compose-Projekt erreicht Haben den Dienst unter seinem Namen `ollama`, ohne dass der Port nach außen offen ist.
 
-**Grenzen.** Wie gut ein Beleg gelesen wird, hängt vom Modell ab. Ein lokales 7B-Modell liest saubere PDFs und gut ausgeleuchtete Fotos meist richtig, verliest sich aber eher als Claude bei Kassenzetteln, schrägen Fotos und kleinen Beträgen. Deshalb bleibt jeder Beleg „Zu prüfen“, bis du ihn bestätigst. Mehrseitige PDFs kosten je Seite Rechenzeit; bei Rechnungen stehen die Summen meist auf den ersten Seiten.
+Ein lokales 7B-Modell liest saubere PDFs und gut ausgeleuchtete Fotos meist richtig, verliest sich aber eher als Claude bei Kassenzetteln und schrägen Fotos; jeder Beleg bleibt „Zu prüfen“, bis du ihn bestätigst.
 
 ## Kontoabruf (Enable Banking)
 
@@ -171,10 +175,15 @@ Optional. Haben holt die Umsätze einmal täglich selbst über [Enable Banking](
 1. Bei Enable Banking ein Konto anlegen und im Kontrollzentrum unter **API applications** eine Anwendung registrieren.
 2. Als **Redirect URL** die Adresse `https://<deine Domain>/api/bank/callback` eintragen. Haben zeigt sie beim Verbinden auch an.
 3. Den Schlüssel im Browser erzeugen lassen. Enable Banking lädt dann `<Application ID>.pem` herunter; die Application ID steht auch in der Übersicht.
-4. Zum Testen aktivierst du die Anwendung, indem du im Kontrollzentrum deine eigenen Konten verknüpfst; sie darf danach nur diese abrufen. Für den produktiven Abruf eigener Geschäftskonten bietet Enable Banking nach eigener Auskunft (Stand November 2026) eine bezahlte Vereinbarung zur internen Nutzung an, je Firma mit monatlicher Gebühr und einmaliger Einrichtung; mehrere Firmen deckt sie nur unter derselben Holding. Die aktuellen Bedingungen stehen bei Enable Banking. Ohne Vereinbarung bleibt der Abruf über [FinTS](#kontoabruf-über-fints) oder der Datei-Import. Zum Ausprobieren gibt es eine Sandbox mit Testbanken.
-5. Für die Produktionsumgebung verlangt Enable Banking außerdem eine **Privacy Policy URL** und eine **Terms of Service URL**. Haben bringt keine eigenen Seiten dafür mit: Die Instanz betreibst du selbst, also gehören dorthin deine Angaben, nicht die des Projekts. Trage die Datenschutzerklärung und das Impressum bzw. die AGB deiner eigenen Website ein, z. B. `https://<deine Domain>/datenschutz` und `https://<deine Domain>/impressum`. Die Adressen sollten erreichbar sein; im eingeschränkten Zugang bist du selbst der einzige Nutzer, der sie beim Zustimmen sieht.
+4. Die Anwendung aktivieren, indem du im Kontrollzentrum deine eigenen Konten verknüpfst; sie darf dann nur diese abrufen. Für den produktiven Abruf verlangt Enable Banking eine bezahlte Vereinbarung je Firma ([Bedingungen bei Enable Banking](https://enablebanking.com)); ohne sie bleiben [FinTS](#kontoabruf-über-fints) oder der Datei-Import.
+5. Als **Privacy Policy URL** und **Terms of Service URL** trägst du Datenschutzerklärung und Impressum deiner eigenen Website ein: Die Instanz betreibst du selbst, Haben bringt keine eigenen Seiten dafür mit.
 
-Schlüssel und ID an Haben übergeben, am einfachsten in der Oberfläche: Unter **Einstellungen › Bank** die heruntergeladene `.pem`-Datei wählen; die Application ID übernimmt Haben aus dem Dateinamen. **Prüfen und speichern** fragt bei Enable Banking die Bankliste ab und speichert Schlüssel und ID nur, wenn das klappt. Der Schlüssel liegt danach verschlüsselt in der Datenbank wie das SMTP-Passwort; im Audit-Log steht nur die Application ID.
+Schlüssel und ID an Haben übergeben, am einfachsten in der Oberfläche:
+
+1. Unter **Einstellungen › Bank** die heruntergeladene `.pem`-Datei wählen; die Application ID übernimmt Haben aus dem Dateinamen.
+2. **Prüfen und speichern** klicken. Haben fragt bei Enable Banking die Bankliste ab und speichert Schlüssel und ID nur, wenn das klappt.
+
+Der Schlüssel liegt danach verschlüsselt in der Datenbank wie das SMTP-Passwort; im Audit-Log steht nur die Application ID.
 
 Alternativ über die Umgebung, etwa wenn du die Einrichtung automatisierst. Was in den Einstellungen gespeichert ist, geht vor:
 
@@ -194,42 +203,101 @@ Danach bietet **Konto verbinden › Bank hinzufügen** unter **Bank** den Weg **
 
 Was an Enable Banking geht: beim Verbinden die gewählte Bank und die Rückleitungsadresse, danach nur Abrufe von Umsätzen und Kontoständen der freigegebenen Konten. Die Anmeldung bei der Bank geschieht auf deren Seite; Haben sieht weder Zugangsdaten noch TAN. Zahlungen auslösen kann Haben nicht.
 
-## eBay-Abruf
+## Zahlungsdienstleister
 
-Der Server muss für Finances, Identity und Key Management `apiz.ebay.com` sowie für OAuth `api.ebay.com` auf Port 443 erreichen. In der Sandbox gelten `apiz.sandbox.ebay.com` und `api.sandbox.ebay.com`. Die Freigabe erfolgt im Browser über `auth.ebay.com` beziehungsweise `auth.sandbox.ebay.com`. Zugangsdaten trägst du in Haben ein. Die OAuth-Rückleitung verlangt eine angemeldete Inhaber-Sitzung. [Einrichtung](bank-zahlungsdienstleister.md#ebay-umsätze-über-die-api)
+<a id="ebay-abruf"></a><a id="paypal-abruf"></a><a id="amazon-abruf"></a><a id="stripe-abruf"></a>Der Abruf von eBay, PayPal, Amazon und Stripe braucht auf dem Server keine Umgebungsvariable und kein Secret. Die Zugangsdaten trägst du in Haben ein ([Zahlungsdienstleister](bank-zahlungsdienstleister.md)); sie liegen mit dem Schlüssel der Installation verschlüsselt in der Datenbank, wechselst du ihn, trägst du sie neu ein. Der Server muss diese Hosts auf Port 443 erreichen:
 
-### eBay-Kontolöschungen empfangen
+| Dienst | Hosts |
+| --- | --- |
+| eBay | `apiz.ebay.com`, `api.ebay.com`, im Browser `auth.ebay.com`; Sandbox: `apiz.sandbox.ebay.com`, `api.sandbox.ebay.com`, `auth.sandbox.ebay.com` |
+| PayPal | `api-m.paypal.com`, Sandbox: `api-m.sandbox.paypal.com` |
+| Amazon | `api.amazon.com`, `sellingpartnerapi-eu.amazon.com`, `*.s3.eu-west-1.amazonaws.com`, `*.s3-eu-west-1.amazonaws.com` |
+| Stripe | `api.stripe.com` |
 
-[Konfiguration und Verarbeitung](bank-ebay-kontoloeschungen.md), [Proxy-Vorlagen](#eingehende-ebay-webhooks).
-
-## PayPal-Abruf
-
-Der Abruf der PayPal-Umsätze braucht auf dem Server nichts Eigenes: keine Umgebungsvariable und kein Secret für PayPal. Die Zugangsdaten verschlüsselt Haben wie alle anderen mit dem vorhandenen Schlüssel der Installation; wechselst du ihn, musst du sie neu eintragen. Client-ID und Secret der PayPal-App trägst du in Haben ein (Bank › Konto verbinden › Zahlungsdienstleister hinzufügen, siehe [PayPal-Umsätze über die API](bank-zahlungsdienstleister.md#paypal-umsätze-über-die-api)); sie liegen verschlüsselt in der Datenbank. Der Server muss `api-m.paypal.com` (Sandbox: `api-m.sandbox.paypal.com`) auf Port 443 erreichen.
-
-## Amazon-Abruf
-
-Der Abruf der Amazon-Abrechnungen braucht auf dem Server nichts Eigenes: keine Umgebungsvariable und kein Secret. Client-ID, Client-Secret und Refresh-Token trägst du in Haben ein (Geld › Verbindungen › Amazon-Abrechnungen, siehe [Amazon-Abrechnungen über die SP-API](bank-zahlungsdienstleister.md#amazon-abrechnungen-über-die-sp-api)); sie liegen mit dem Schlüssel der Installation verschlüsselt in der Datenbank. Wechselst du den Schlüssel, musst du sie neu eintragen. Der Server muss `api.amazon.com`, `sellingpartnerapi-eu.amazon.com` und die Report-Dateien unter `*.s3.eu-west-1.amazonaws.com` bzw. `*.s3-eu-west-1.amazonaws.com` auf Port 443 erreichen. Der automatische Abruf läuft im stündlichen Hintergrundjob von Haben; ein eigener Cron ist nicht nötig.
-
-## Stripe-Abruf
-
-Wie bei PayPal braucht der Abruf der Stripe-Umsätze keine Umgebungsvariable und kein Secret auf dem Server. Den API-Schlüssel trägst du in Haben ein (Bank › Konto verbinden › Zahlungsdienstleister hinzufügen, siehe [Stripe-Umsätze über die API](bank-zahlungsdienstleister.md#stripe-umsätze-über-die-api)); er liegt verschlüsselt in der Datenbank. Der Server muss `api.stripe.com` auf Port 443 erreichen.
+<a id="ebay-kontolöschungen-empfangen"></a>Für [eBay-Kontolöschungen](bank-ebay-kontoloeschungen.md) braucht es zusätzlich einen öffentlichen Empfang, siehe [Eingehende eBay-Webhooks](#eingehende-ebay-webhooks).
 
 ## Kontoabruf über Vivid
 
-1. Lege in Vivid Business unter **API › Add API token** einen Schlüssel mit den Rechten `accounts:read` und `transactions:read` an.
-2. Öffne in Haben **Geld › Verbindungen › Banken › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf den Beginn des Abrufs und klicke **Verbinden**.
+Konten bei Vivid Business holt Haben über die [API von Vivid](https://api.prime.vivid.money/sme-integration/docs/). Ohne API-Schlüssel bindest du Vivid wie jede andere Bank über Enable Banking an.
 
-Haben prüft den Schlüssel bei Vivid und speichert ihn verschlüsselt. Der Server benötigt HTTPS-Zugriff auf `api.prime.vivid.money`. Meldet Vivid einen abgelaufenen oder widerrufenen Schlüssel, steht der Fehler an der Verbindung. Einen neuen Schlüssel trägst du im selben Abschnitt ein. Abruf und Grenzen der API stehen unter [Abruf über Vivid](bank-vivid.md).
+1. Lege in Vivid Business unter **API › Add API token** einen Schlüssel mit den Rechten `accounts:read` und `transactions:read` an.
+2. Öffne in Haben **Geld › Verbindungen › Banken › Vivid Business**. Füge den Schlüssel ein, wähle bei Bedarf **Umsätze abrufen ab** und klicke **Verbinden**.
+
+Haben prüft den Schlüssel, speichert ihn verschlüsselt, ordnet die Konten in Euro über die IBAN zu und ruft danach einmal täglich ab. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder FinTS, holt es ab jetzt Vivid. Der Server braucht HTTPS-Zugriff auf `api.prime.vivid.money`.
+
+Was die API nicht hergibt:
+
+- **Nur 90 Tage:** Ältere Umsätze importierst du vor dem Verbinden per Datei.
+- **Kein Verwendungszweck:** Bei Überweisungen steht nur „Überweisung“, die [Vorschläge](bank.md#vorschläge) gehen dort nur nach Betrag. Bei Kartenzahlungen steht der Händler als Gegenseite.
+- **Kein Buchungstag:** Haben nimmt den Tag der Zahlung, bei Karten den der Freigabe; er kann vom Kontoauszug abweichen. Vorgemerkte Kartenzahlungen kommen erst, wenn Vivid sie bucht.
+- **Kein Kontostand:** Haben übernimmt keinen und prüft keine Salden.
+
+Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, steht die Verbindung auf **Schlüssel abgelehnt**; mit einem neuen Schlüssel im selben Abschnitt macht Haben dort weiter, wo es aufgehört hat. **Trennen** löscht den Schlüssel in Haben, in Vivid gilt er, bis du ihn dort löschst.
 
 ## Kontoabruf über FinTS
 
-Optional. Über FinTS (früher HBCI) holt Haben die Umsätze direkt bei der Bank, ohne Enable Banking und ohne Vertrag mit einem Dienst dazwischen. Die meisten Sparkassen, Volks- und Raiffeisenbanken und viele Direktbanken bieten FinTS mit PIN/TAN an, Neobanken meist nicht; dort bleiben Enable Banking oder der Dateiimport. Beide Wege gehen nebeneinander, ein Konto ruft Haben aber nur über einen ab.
+Optional. Über FinTS (früher HBCI) holt Haben die Umsätze direkt bei der Bank, ohne Enable Banking und ohne Vertrag mit einem Dienst dazwischen. Die meisten Sparkassen, Volks- und Raiffeisenbanken und viele Direktbanken bieten FinTS mit PIN/TAN an, Neobanken meist nicht; dort bleiben Enable Banking oder der Dateiimport.
 
-### Produkt registrieren
+> [!WARNING]
+> **Betreibst du Haben für andere, etwa als Hoster oder IT-Dienstleister, schalte FinTS ab.**
+>
+> - **Für dich selbst** ist FinTS kein Problem: Du rufst mit deiner eigenen PIN deine eigenen Konten ab, mit Software, über die du selbst verfügst, auch auf einem selbst verwalteten Mietserver. Das ist wie Online-Banking und fällt nicht unter das Aufsichtsrecht ([Merkblatt ZAG der BaFin, B.VII](https://www.bafin.de/SharedDocs/Veroeffentlichungen/DE/Merkblatt/mb_111222_zag.html): ausgenommen ist Software „im Verfügungsbereich des Zahlungsdienstnutzers“).
+> - **Für andere** ist es ein Dienst: Deine Kunden geben PIN und TAN auf deinem Server ein, und du rufst damit ihre Konten ab. Genau daran knüpft die BaFin an. Du erbringst dann einen Kontoinformationsdienst und musst bei der BaFin registriert sein ([§ 34 ZAG](https://www.gesetze-im-internet.de/zag_2018/__34.html)); ohne Registrierung ist das strafbar, auch fahrlässig ([§ 63 Abs. 1 Nr. 4, Abs. 3 ZAG](https://www.gesetze-im-internet.de/zag_2018/__63.html)). Auch eine eigene Instanz je Kunde hilft nach unserer Einschätzung nicht, solange du Server und Schlüssel hast.
+> - **Auf dem Server des Kunden:** Richtest du Haben nur auf einem Server ein, den dein Kunde selbst betreibt, ruft er seine Konten selbst ab, und FinTS darf an bleiben.
+>
+> Instanzen, die du mit [`haben-instanzen`](installation.md#mehrere-instanzen) anlegst, haben FinTS von Anfang an aus. Sonst zum Abschalten `FINTS_PRODUKT_ID` leer lassen und die Nummer im Image ausblenden: in `compose.override.yml` beim Dienst `app` unter `volumes` `- /dev/null:/app/fints-produkt-id:ro`, bei Quadlets in `haben-app.container` `Volume=/dev/null:/app/fints-produkt-id:ro`. Enable Banking mit eigenem Vertrag des Kunden und der Dateiimport bleiben: Dort kommen PIN und TAN nicht auf deinen Server.
 
-FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (DK) registriert ist. Haben bringt keine Registrierungsnummer mit: Wer Haben betreibt, registriert sich selbst, wie bei der [Hersteller-ID für ELSTER](einrichtung-elster.md#hersteller-id-wer-ist-hersteller). Das hat die DK für Haben bestätigt; die Nummer gilt nur im registrierten Produkt und gehört nicht in den veröffentlichten Quellcode ([Antwort der DK in #654](https://github.com/Speicherstadt/haben/issues/654#issuecomment-6820986969)).
+### Registrierungsnummer
 
-1. Das Formular der [Produktregistrierung](https://www.fints.org/de/hersteller/produktregistrierung) ausfüllen und an die DK schicken, Produktkategorie **Web-Server**. Die Registrierung ist derzeit kostenlos ([FAQ der DK](https://www.fints.org/de/hersteller/faq-produktregistrierung)); die DK nennt 10 bis 15 Werktage.
+FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (DK) registriert ist. Das offizielle Image von Docker Hub und GHCR bringt die Registrierungsnummer des Projekts mit, du trägst nichts ein. Images bis Version 0.17.0 haben sie noch nicht; dort bleibt FinTS bis zum Update aus. **Beantrage dafür keine eigene Registrierung:** Die DK registriert das Produkt, nicht die Installation, und will von Betreibern eines unveränderten Haben keine Anträge ([Klarstellung der DK in #2423](https://github.com/Speicherstadt/haben/issues/2423)).
+
+> [!NOTE]
+> Eine neue Nummer gilt nicht sofort bei allen Banken: Die DK gibt Registrierungen gesammelt weiter, und jede Bank übernimmt sie selbst, das dauert Tage bis Wochen ([Hinweis der DK in #654](https://github.com/Speicherstadt/haben/issues/654#issuecomment-6915898298)). Bis dahin lehnt die Bank die Anmeldung ab, etwa mit „FinTS-Produkt ist nicht registriert“ oder „Das Kundenprodukt wird nicht unterstützt.“; Haben weist darauf hin. Dann später noch einmal versuchen.
+
+### Konten verbinden
+
+1. Unter **Bank** **Konto verbinden › Bank hinzufügen › FinTS (PIN/TAN)** wählen. Bankleitzahl, [FinTS-Adresse](#die-fints-adresse-der-bank), Anmeldename und PIN eintragen, die Kunden-ID nur, wenn die Bank sie getrennt vom Anmeldenamen nennt.
+2. TAN-Verfahren wählen, etwa pushTAN oder chipTAN, und wenn nötig das TAN-Medium.
+3. Freigeben: die TAN eintragen oder in der App der Bank freigeben und **Freigegeben, weiter** klicken. Eine offene Freigabe wartet zehn Minuten.
+4. Die Konten anhaken, die Haben übernehmen soll, etwa nicht das private Girokonto unter demselben Zugang. Kreditkarten, Depots und Konten in Fremdwährung stehen nicht zur Wahl.
+
+Haben ordnet die Konten über die IBAN zu, legt fehlende an, holt die ersten Umsätze und ruft danach einmal täglich ab. Ein Konto ruft Haben nur über einen Weg ab: Kam es bisher über Enable Banking oder Vivid, holt es ab jetzt FinTS.
+
+Unter **Geld › Verbindungen** stehen an jedem Konto:
+
+- **Jetzt abrufen**;
+- unter **⋯** **Zugang ändern**: neue PIN, andere Konten; ein abgewähltes behält seine Umsätze;
+- unter **⋯** **Trennen**: löscht PIN und Bankdaten, die Umsätze bleiben.
+
+Haben nimmt CAMT, wenn die Bank es für das Konto anbietet, sonst MT940. Meldet die Bank ein Konto ohne Saldo und ohne Umsätze im Zeitraum, etwa ein Unterkonto mit 0 €, gilt das als Abruf ohne neue Umsätze.
+
+??? info "Jahr bei MT940"
+
+    MT940 nennt beim Buchungstag kein Jahr; Haben nimmt es aus Anfangs- und Endsaldo des Auszugs. Passt der Tag in kein oder in mehr als ein Jahr dazwischen, nimmt es das Jahr, in dem der Buchungstag der Wertstellung am nächsten liegt: Eine Erstattung, deren Wertstellung über ein halbes Jahr zurückliegt, landet dann im Vorjahr.
+
+Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
+
+### Wenn etwas schiefgeht
+
+| Status an der Verbindung | Was du tust |
+| --- | --- |
+| **TAN nötig** | Banken verlangen auch zum Lesen regelmäßig eine TAN, spätestens nach 180 Tagen ([Art. 10 der Delegierten Verordnung (EU) 2018/389](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:02018R0389-20230725)). **Jetzt abrufen** klicken und freigeben. Push-Anfragen, die der tägliche Abruf auslöst, musst du nicht freigeben. |
+| **Fehler** mit dem Text der Bank | Haben versucht es nicht wieder, denn nach wenigen falschen PINs sperrt die Bank den Zugang. Unter **Zugang ändern** die neue PIN eintragen. Lehnt die Bank den Zeitraum ab, dort einen späteren Tag unter **Umsätze abrufen ab** wählen. |
+| Fehler beim Lesen der Umsätze | Bleibt er, die Umsätze dieses Kontos ab dem Tag nach dem letzten vorhandenen als Datei aus dem Online-Banking importieren; der Abruf macht danach weiter. |
+
+Ist die Bank nur nicht erreichbar, bleibt die Verbindung aktiv, und Haben versucht es am nächsten Tag wieder.
+
+### Die FinTS-Adresse der Bank
+
+Die Adresse nennt die Bank, meist auf ihren Seiten zu HBCI oder FinTS oder in der Anleitung für Banking-Programme; sie beginnt mit `https://`. Eine Liste der Adressen bringt Haben nicht mit.
+
+<a id="produkt-registrieren"></a>
+
+### Eigene Nummer
+
+Eine eigene Registrierung braucht nur, wer Haben selbst baut oder ändert: Ein eigener Build ist ein eigenes Produkt und hat keine Nummer, FinTS bleibt dort aus.
+
+1. Das Formular der [Produktregistrierung](https://www.fints.org/de/hersteller/produktregistrierung) ausfüllen und an die DK schicken, Produktkategorie **Web-Server**, als Produktname „Haben (eigener Build)“. Die Registrierung ist derzeit kostenlos ([FAQ der DK](https://www.fints.org/de/hersteller/faq-produktregistrierung)); die DK nennt 10 bis 15 Werktage.
 2. Die Registrierungsnummer aus der Antwort als `FINTS_PRODUKT_ID` eintragen und Haben neu starten:
 
     ```sh
@@ -243,18 +311,7 @@ FinTS-Zugang gibt es nur für Software, die bei der Deutschen Kreditwirtschaft (
 
     Mit dem [Werkzeug für mehrere Instanzen](installation.md#mehrere-instanzen) setzt `neu --fints-produkt-id <Registrierungsnummer>` sie gleich beim Anlegen.
 
-3. Unter **Einstellungen › Bank** steht dann bei **Kontoabruf über FinTS** „Eingerichtet“ (die Nummer zeigt Haben nicht), unter **Bank** bietet **Konto verbinden › Bank hinzufügen** den Weg **FinTS (PIN/TAN)** an. Ablauf, TAN und Fehler stehen in [Abruf über FinTS](bank-fints.md).
-
-> [!NOTE]
-> Die Nummer gilt nicht sofort bei allen Banken. Die DK gibt neue Registrierungen gesammelt an die Institute weiter, derzeit etwa einmal pro Woche, und wann eine Bank sie übernimmt, entscheidet die Bank: Das dauert Tage bis Wochen ([Hinweis der DK in #654](https://github.com/Speicherstadt/haben/issues/654#issuecomment-6915898298)). Bis dahin lehnt die Bank die Anmeldung ab, mit „FinTS-Produkt ist nicht registriert“ (9078 in den [Rückmeldungscodes der DK](https://www.fints.org/de/spezifikation)) oder, wie eine Bank im [Test zu #1289](https://github.com/Speicherstadt/haben/pull/1289), mit „Das Kundenprodukt wird nicht unterstützt.“ (9952); Haben weist bei beiden darauf hin. Stimmt die Nummer in `FINTS_PRODUKT_ID`, später noch einmal versuchen.
-
-Ohne `FINTS_PRODUKT_ID` bleibt FinTS aus; Enable Banking und der Dateiimport laufen weiter. Haben prüft beim Start nur die Form (bis 25 Buchstaben und Ziffern), ob die Nummer gilt, sagt erst die Bank. Die Nummer ist kein Geheimnis, sie geht mit jeder Anmeldung an die Bank. Trag sie trotzdem nur in `.env` bzw. `haben.env` ein, nicht ins Repository oder Image.
-
-### Die FinTS-Adresse der Bank
-
-Beim Verbinden fragt Haben nach Bankleitzahl, FinTS-Adresse, Anmeldename und PIN. Die Adresse nennt die Bank, meist auf ihren Seiten zu HBCI oder FinTS oder in der Anleitung für Banking-Programme; sie beginnt mit `https://`. Eine Liste der Adressen bringt Haben nicht mit.
-
-Was an die Bank geht: Produktnummer und Version von Haben, Anmeldename und PIN und danach Abrufe von Umsätzen der Konten, über TLS direkt zur Bank. Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, damit der tägliche Abruf ohne dich läuft; im Audit-Log steht sie nicht. Eine TAN speichert Haben nie. Zahlungen auslösen kann Haben über FinTS nicht.
+`FINTS_PRODUKT_ID` geht der Nummer im Image vor; sollte die Nummer des Projekts einmal gesperrt sein, hilft eine eigene sofort weiter. Ob sie gilt, sagt erst die Bank. Die DK will sie nur im registrierten Produkt sehen ([Antwort der DK in #654](https://github.com/Speicherstadt/haben/issues/654#issuecomment-6820986969)): Trag sie in `.env` bzw. `haben.env` ein, nicht in ein öffentliches Repository.
 
 ## Eingehende eBay-Webhooks
 
@@ -297,4 +354,4 @@ server {
 }
 ```
 
-Die Beispiele setzen einen direkt öffentlich erreichten Proxy voraus und überschreiben `X-Forwarded-For` mit der Client-Adresse. Haben berücksichtigt den Header nur von vertrauten Proxys; bei einem Proxy außerhalb der Standardnetze oder mehreren Proxys `HABEN_TRUSTED_PROXIES` passend setzen ([Vertrauensgrenze und Proxy-Ketten](installation.md#eigener-reverse-proxy)). Den Haben-Port nicht zusätzlich direkt öffentlich veröffentlichen. Nach dem Einrichten müssen `/`, `/login` und `/api/v1/` auf dem Webhook-Host 404 liefern; Challenge und signierte Testmeldung gehen ausschließlich an `/api/eingang/ebay-kontoloeschung`.
+Die Beispiele setzen einen direkt öffentlich erreichten Proxy voraus und überschreiben `X-Forwarded-For` mit der Client-Adresse. Haben berücksichtigt den Header nur von vertrauten Proxys; bei einem Proxy außerhalb der Standardnetze oder mehreren Proxys `HABEN_TRUSTED_PROXIES` passend setzen ([X-Forwarded-For](installation.md#x-forwarded-for)). Den Haben-Port nicht zusätzlich direkt öffentlich veröffentlichen. Nach dem Einrichten müssen `/`, `/login` und `/api/v1/` auf dem Webhook-Host 404 liefern; Challenge und signierte Testmeldung gehen ausschließlich an `/api/eingang/ebay-kontoloeschung`.

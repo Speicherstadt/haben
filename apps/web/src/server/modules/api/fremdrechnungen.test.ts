@@ -256,6 +256,30 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect((await send(t, "GET", "/rechnungen/extern/00000000-0000-4000-8000-000000000000")).status).toBe(404);
   }, 30_000);
 
+  it("Bestellnummer, Auftragsnummer und Verwendungszweck: aus den Angaben übernommen, über GET /rechnungen lesbar (#2554)", async () => {
+    const referenzen = { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1001", paymentReference: "Kd 4711 Best SHOP-1001" };
+    const t = await token(["rechnungen:extern", "rechnungen:lesen"]);
+    const created = await einliefern(t, pdf("r"), { angaben: angaben(referenzen) });
+    expect(created.status).toBe(201);
+    const [row] = await sql`select angaben from inbox_outgoing where id = ${created.json!.id as string}`;
+    const vorschlag = await rechnungen.foreignInvoiceProposal({ bytes: pdf("r"), filename: "Rechnung.pdf", mimeType: "application/pdf" }, row!.angaben);
+    expect(vorschlag).toMatchObject(referenzen);
+
+    const { id } = await rechnungen.adoptForeignInvoice(actor, { ...vorschlag, contactId }, pdf("r"), kleinunternehmerStand);
+    expect((await send(t, "GET", `/rechnungen/${id}`)).json).toMatchObject({ number: "SHOP-1001", ...referenzen });
+    const liste = (await send(t, "GET", "/rechnungen")).json as { data: Record<string, unknown>[] };
+    expect(liste.data.find((i) => i.id === id)).toMatchObject({ paymentReference: "Kd 4711 Best SHOP-1001" });
+    expect(await buchungen()).toBe(1);
+  }, 30_000);
+
+  it("Verwendungszweck mit E-Rechnung: es gilt die Datei, eine abweichende Angabe steht als Hinweis (#2554)", async () => {
+    const t = await token(["rechnungen:extern"]);
+    const created = await einliefern(t, rechnungPdf, { angaben: angaben({ number: "2026-034", paymentReference: "Kd 4711 Best SHOP-1001" }) }, "2026-034.pdf");
+    expect(created.json!.hinweise).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^Die REST-API nennt Verwendungszweck „Kd 4711 Best SHOP-1001“, die E-Rechnung „2026-034“/)]),
+    );
+  });
+
   it("E-Rechnung ohne Fälligkeit (BT-9): die Fälligkeit aus den Angaben gilt ohne Hinweis, mit BT-9 die der Datei mit Hinweis", async () => {
     // Im Shop schon bezahlt (PayPal): die E-Rechnung nennt dann keine Fälligkeit (BT-9), nur den Zahlungsweg
     const ohneBt9 = new Uint8Array((await buildEInvoice({ ...sampleDocument(), paidPayment: { paidVia: "PayPal", paidOn: "2026-10-01" } })).pdf);

@@ -20,7 +20,7 @@ Haben speichert nur Name, Adresse und wie sich die Seite öffnet. Was die Seite 
     - **In neuem Tab**: als eigener Tab des Browsers, ohne Rahmen. Das geht mit jeder Seite, auch mit solchen, die das Einbetten verbieten, etwa [Paperless-ngx](https://docs.paperless-ngx.com).
 4. **Seite hinzufügen.** Die Seite steht jetzt im Menü unter **Eigene Seiten**. Das Symbol davor zeigt, wie sie sich öffnet: ein Fenster mit Seitenleiste für **In Haben**, ein Pfeil aus dem Kasten für **In neuem Tab**.
 
-Ist **In Haben** gewählt, ruft Haben die Adresse nach der Eingabe einmal auf und prüft, ob die Seite das Einbetten verbietet. Dann erscheint ein Hinweis mit dem Header, der es verbietet, und dem Rat, **In neuem Tab** zu wählen. Der Hinweis hält nichts auf: Haben sieht die Seite vom Server aus, nicht aus deinem Browser. Erreicht der Server sie nicht, etwa weil sie nur in deinem Netz läuft oder ein Proxy davor erst die Anmeldung zeigt, sagt Haben das, und du siehst nach dem Speichern im Menü, ob sie erscheint.
+Ist **In Haben** gewählt, prüft Haben vom Server aus, ob die Seite das Einbetten verbietet, und rät dann zu **In neuem Tab**. Erreicht der Server die Seite nicht, etwa weil sie nur in deinem Netz läuft, siehst du nach dem Speichern im Menü, ob sie erscheint.
 
 **Bearbeiten** ändert Name, Adresse oder wie sich die Seite öffnet, **Entfernen** nimmt die Seite aus dem Menü. Die Seite selbst bleibt dabei, wo sie ist. Jede Änderung steht im Änderungsprotokoll.
 
@@ -43,7 +43,7 @@ Ist **In Haben** gewählt, ruft Haben die Adresse nach der Eingabe einmal auf un
 
 Haben gibt der Seite nichts mit: keine Sitzung, kein Token, nicht einmal die eigene Adresse (der Rahmen schickt keinen Referrer). Die Seite kümmert sich selbst um ihre Anmeldung, etwa mit der Anmeldung von n8n oder einem Reverse-Proxy davor.
 
-Braucht die Seite Daten aus Haben, nutzt sie die [REST-API](api.md) mit einem eigenen API-Token. Das Token gehört auf den Server, also in den Workflow in n8n, nicht in das JavaScript der Seite: Was im Browser steht, kann jeder lesen, der die Seite öffnet. Für eine Bestellübersicht, die Rechnungen anlegt, reichen meist die Rechte „Kontakte lesen, anlegen und ändern“ und „Rechnungen lesen, Entwürfe anlegen, ändern und löschen“. Wie bei der API sonst bucht dabei nichts und nichts wird festgeschrieben: Die Rechnung schreibst du in Haben fest.
+Braucht die Seite Daten aus Haben, nutzt sie die [REST-API](api.md) mit einem eigenen API-Token. Das Token gehört auf den Server, also in den Workflow in n8n, nicht in das JavaScript der Seite: Was im Browser steht, kann jeder lesen, der die Seite öffnet. Für eine Bestellübersicht, die Rechnungen anlegt, reichen meist die Rechte „Kontakte lesen, anlegen und ändern“ und „Rechnungen lesen, Entwürfe anlegen, ändern und löschen“. Mit diesen Rechten bucht nichts und nichts wird festgeschrieben: Die Rechnung schreibst du in Haben fest.
 
 ## Was die Seite im Rahmen darf
 

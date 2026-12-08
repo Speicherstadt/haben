@@ -1,5 +1,5 @@
 import { abschluss, carryForward, isKapitalgesellschaft, kapgSteuern, type Abschluss, type KapgSteuern, type Kontenrahmen } from "@haben/core";
-import { datevSalden, hasOpeningBalances, type DatevSaldenBooking } from "@haben/import";
+import { datevSachkontenSalden, datevSalden, datevSteuerHinweise, hasOpeningBalances, type DatevSaldenBooking } from "@haben/import";
 import { eq, lte, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
@@ -51,11 +51,15 @@ async function bookingsUntil(year: number): Promise<Row[]> {
     .where(lte(b.date, `${year}-12-31`));
 }
 
-/** Eröffnung aus dem Stapel selbst (9000 bis 9009) oder aus den Stapeln der Vorjahre wie beim Saldenvortrag im Journal */
-function openingFor(kontenrahmen: Kontenrahmen, inYear: Row[], prior: Row[]): { vortrag: DatevVortrag; balances: Map<string, number> } {
-  if (hasOpeningBalances(inYear)) return { vortrag: "stapel", balances: new Map() };
-  if (prior.length === 0) return { vortrag: "keiner", balances: new Map() };
-  return { vortrag: "vorjahre", balances: carryForward(kontenrahmen, datevSalden(sinceLastOpening(prior), kontenrahmen)) };
+/**
+ * Eröffnung aus dem Stapel selbst (9000 bis 9009) oder aus den Stapeln der Vorjahre wie beim Saldenvortrag im Journal: die
+ * Sachkonten vorgetragen, die Personenkonten saldiert datevSalden mit den Buchungen der Vorjahre (`vorjahre`).
+ */
+function openingFor(kontenrahmen: Kontenrahmen, inYear: Row[], prior: Row[]): { vortrag: DatevVortrag; balances: Map<string, number>; vorjahre: Row[] } {
+  if (hasOpeningBalances(inYear)) return { vortrag: "stapel", balances: new Map(), vorjahre: [] };
+  if (prior.length === 0) return { vortrag: "keiner", balances: new Map(), vorjahre: [] };
+  const vorjahre = sinceLastOpening(prior);
+  return { vortrag: "vorjahre", balances: carryForward(kontenrahmen, datevSachkontenSalden(vorjahre, kontenrahmen)), vorjahre };
 }
 
 /** Buchungen der Vorjahre ab dem letzten Jahr, dessen Stapel seine Eröffnungsbilanz mitbringt; die früheren stecken darin schon */
@@ -112,7 +116,7 @@ export async function datevAbschluss(year: number): Promise<DatevAbschluss | nul
     inYear,
     rows.filter((r) => r.date < start),
   );
-  const salden = merge(datevSalden(inYear, kontenrahmen), opening.balances);
+  const salden = merge(datevSalden(inYear, kontenrahmen, opening.vorjahre), opening.balances);
   const report = abschluss(kontenrahmen, salden);
   const angaben = await gespeicherteKapgAngaben(year);
   const steuern = angaben ? kapgSteuern(kontenrahmen, year, salden, report.jahresergebnis, angaben) : null;
@@ -124,6 +128,10 @@ export async function datevAbschluss(year: number): Promise<DatevAbschluss | nul
     salden,
     names: Object.fromEntries(salden.map((s) => [s.account, accountName(kontenrahmen, s.account)])),
     steuern,
-    issues: [...hinweise(kontenrahmen, year, inYear, opening.vortrag, steuern !== null), ...abschlussHinweise(report, kontenrahmen, "hinweis")],
+    issues: [
+      ...hinweise(kontenrahmen, year, inYear, opening.vortrag, steuern !== null),
+      ...datevSteuerHinweise(inYear, kontenrahmen).map((text) => ({ tone: "hinweis" as const, text })),
+      ...abschlussHinweise(report, kontenrahmen, "hinweis"),
+    ],
   };
 }

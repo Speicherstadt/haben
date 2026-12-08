@@ -6,7 +6,7 @@
 /* Ohne Pfeile steht die erste Karte bündig mit Seitenkopf und Hinweis; der Innenabstand der Rollfläche bleibt für den Fokusring */
 .konten-leiste:not([data-rollbar]) > .konten-karten { margin-inline: -4px; }
 /* Innenabstand, damit Fokusring und Rand der gewählten Karte nicht am Rand der Rollfläche abgeschnitten werden */
-.konten-karten { flex: 1; min-width: 0; display: flex; gap: 16px; overflow-x: auto; padding: 4px 4px 8px; scrollbar-width: thin; scroll-behavior: smooth; }
+.konten-karten { flex: 1; min-width: 0; display: flex; gap: 16px; overflow-x: auto; padding: 4px 4px 8px; scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { .konten-karten { scroll-behavior: auto; } }
 .konten-gruppe { flex: none; display: flex; flex-direction: column; gap: 4px; }
 /* Die Überschrift bleibt beim Rollen links stehen, solange ihre Gruppe zu sehen ist */
@@ -47,6 +47,10 @@
 .tx-stand > .tx-stand-grund { order: 3; flex-basis: 100%; white-space: normal; }
 /* Filter über Listen in der Karte der Umsätze (DESIGN.md › Kartenleiste der Konten); am Handy rollen die Chips bis an ihren Rand */
 .tx-filter-zeile { padding: 8px 20px 12px; }
+/* Richtung und Duplikatsverdacht (#2589) stehen ab 641px in einer eigenen Zeile unter den Chips des Status; am Handy gilt die Regel darunter */
+@media (min-width: 641px) {
+  .tx-filter-zeile .filter-leiste > .chip-row + .chip-row { flex-basis: 100%; }
+}
 @media (max-width: 640px) {
   .tx-filter-zeile .filter-leiste > .chip-row { flex-basis: calc(100% + 40px); margin: 0 -20px; padding: 0 20px; }
 }
@@ -141,8 +145,8 @@
   .verbindung-aktionen > .btn:not(.btn-icon) { grid-area: knopf; align-self: center; margin: 0; }
 }
 
-/* „Wie verbinden?“ und „Anbieter wählen“: ein Weg, der hier nicht geht, steht ausgegraut mit seinem Grund */
-.verbinden-wahl > [data-gesperrt] > .checkbox { color: var(--muted); cursor: default; }
+/* „Wie verbinden?“, „Anbieter wählen“ und „Konten wählen“: was hier nicht geht, steht ausgegraut mit seinem Grund */
+.choice-group > [data-gesperrt] > .checkbox { color: var(--muted); cursor: default; }
 
 /* Geführte Einrichtung: Schrittleiste über der Karte des Schritts */
 .einrichtung-schritte { display: flex; gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; max-width: 960px; }

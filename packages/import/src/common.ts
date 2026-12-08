@@ -1,7 +1,7 @@
-import type { Cents } from "@haben/core";
+import { type Cents, isValidIban } from "@haben/core";
 import { StatementParseError } from "./errors.ts";
 import type { ParsedStatement, ParsedTransaction } from "./types.ts";
-import { minMaxDate } from "./text.ts";
+import { minMaxDate, normalizeIban } from "./text.ts";
 
 export function requireAmount(value: Cents | null, raw: string, where: string): Cents {
   if (value === null) throw new StatementParseError(`Ungültiger Betrag „${raw}“ (${where}).`);
@@ -66,4 +66,33 @@ export type Tx = Omit<ParsedTransaction, "index">;
 
 export function indexed(list: Tx[]): ParsedTransaction[] {
   return list.map((t, index) => ({ ...t, index }));
+}
+
+/** Gegen-IBAN nur mit gültiger Prüfziffer und nie die eigene (Umbuchung auf ein eigenes Konto); Platzhalter ergeben keine IBAN. */
+export function counterpartyIbanOf(value: string, own?: string): string | undefined {
+  const iban = normalizeIban(value);
+  return iban && iban !== own && isValidIban(iban) ? iban : undefined;
+}
+
+/** Umsatz mit dem Kontostand nach der Buchung, wie ihn die Datei je Zeile nennt (ING „Saldo“, Volksbank „Saldo nach Buchung“) */
+export interface BalanceRow {
+  tx: Tx;
+  balance: Cents | null;
+}
+
+/** Salden, wenn der Kontostand je Zeile lückenlos aufgeht; älteste Buchung zuerst, Richtung aus den Buchungstagen. */
+export function balancesOf(rows: BalanceRow[]): { opening: Cents; closing: Cents } | undefined {
+  if (rows.length === 0 || rows.some((r) => r.balance === null)) return undefined;
+  const first = rows[0]!.tx.bookingDate;
+  const last = rows[rows.length - 1]!.tx.bookingDate;
+  const reversed = [...rows].reverse();
+  // Bei „Datum absteigend“ steht die neueste Buchung oben; nur an einem einzigen Tag sind beide Richtungen möglich.
+  // Sonst ginge etwa Lastschrift und Rückgabe auch falsch herum auf (x, −x).
+  const orders = first < last ? [rows] : first > last ? [reversed] : [rows, reversed];
+  const found = orders
+    .filter((o) => o.every((r, i) => i === 0 || o[i - 1]!.balance! + r.tx.amount === r.balance))
+    .map((o) => ({ opening: o[0]!.balance! - o[0]!.tx.amount, closing: o[o.length - 1]!.balance! }));
+  if (found.length === 0) return undefined;
+  if (found.some((f) => f.opening !== found[0]!.opening || f.closing !== found[0]!.closing)) return undefined;
+  return found[0];
 }

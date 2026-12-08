@@ -122,6 +122,9 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
   let uploads: typeof import("./archiv-upload.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
+  /** Eine Datei durch „Ins Archiv legen“ */
+  const single = (file: { bytes: Uint8Array; filename: string; kind: "sonstiges" | "datev"; year: number | null; note: string }) =>
+    uploads.archiveUploads(actor, [file], file);
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -191,7 +194,7 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
     // Die ZIP geht durch „Ins Archiv legen“; Art und Jahr aus dem Formular gelten für sie nicht
     const zipName = downloads[0]!.name;
     const upload = { bytes: downloads[0]!.bytes, filename: zipName, kind: "sonstiges" as const, year: 2020, note: "" };
-    expect(await uploads.archiveUpload(actor, upload)).toEqual([
+    expect(await single(upload)).toEqual([
       { filename: "EXTF_20120101-20121231_FastBill.csv", bookings: 2, warnings: [] },
       { filename: "EXTF_20130101-20131231_FastBill.csv", bookings: 1, warnings: [] },
       { filename: zipName, notice: `${zipName}: ohne Buchungen in FastBill: 2011.` },
@@ -245,11 +248,11 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
     const csv = stapel(2012, [buchung("119,00", "1403", "RE-2012-001", "Beispiel GmbH")]);
     // Etwa ein Export mit eigenem Manifest, als „Sonstiges“ abgelegt
     const fremd = zipSync({ "manifest.json": new TextEncoder().encode(JSON.stringify({ format: "haben-fastbill-belege", version: 1 })), "EXTF_2012.csv": csv });
-    expect(await uploads.archiveUpload(actor, { bytes: fremd, filename: "export.zip", kind: "sonstiges", year: 2012, note: "" })).toEqual([
+    expect(await single({ bytes: fremd, filename: "export.zip", kind: "sonstiges", year: 2012, note: "" })).toEqual([
       { filename: "export.zip", bookings: 0, warnings: [] },
     ]);
     const kaputt = zipSync({ "manifest.json": new TextEncoder().encode(JSON.stringify({ format: "haben-fastbill-datev", version: 1 })), "EXTF_2012.csv": csv });
-    expect(await uploads.archiveUpload(actor, { bytes: kaputt, filename: "fastbill-datev.zip", kind: "datev", year: null, note: "" })).toEqual([
+    expect(await single({ bytes: kaputt, filename: "fastbill-datev.zip", kind: "datev", year: null, note: "" })).toEqual([
       {
         filename: "fastbill-datev.zip",
         error: "Das ZIP stammt nicht aus dem Skript für den DATEV-Export aus FastBill (manifest.json fehlt oder passt nicht).",
@@ -265,7 +268,7 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
         JSON.stringify({ format: "haben-fastbill-datev", version: 1, jahre: [{ jahr: 2012, datei: "constructor", buchungen: 1 }] }),
       ),
     });
-    expect(await uploads.archiveUpload(actor, { bytes: zip, filename: "fastbill-datev.zip", kind: "datev", year: null, note: "" })).toEqual([
+    expect(await single({ bytes: zip, filename: "fastbill-datev.zip", kind: "datev", year: null, note: "" })).toEqual([
       { filename: "fastbill-datev.zip", error: "constructor: fehlt im ZIP." },
     ]);
   });

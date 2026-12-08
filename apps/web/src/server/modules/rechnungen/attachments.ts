@@ -8,7 +8,7 @@ import { lockDraft } from "./invoice-drafts.ts";
  * Rechnung verschickt werden. Hinzufügen und Entfernen nur im Entwurf; beim Festschreiben sperrt die Datenbank sie mit
  * der Rechnung (invoice_attachments_locked, 0125). Die Logik teilen sich Rechnungen und Angebote (attachment-store.ts).
  * Eine Rechnungskorrektur übernimmt die Anhänge der Rechnung in ihren Entwurf (gleiche Dateien, neue Zeilen).
- * PDF und XML der Rechnung bleiben unverändert.
+ * Das Rechnungsbild bleibt unverändert; ins XML (bei ZUGFeRD im PDF) kommen sie nur mit „Anhänge in die E-Rechnung“ (e-rechnung-unterlagen.ts, #1279).
  */
 
 export type InvoiceAttachment = Attachment;

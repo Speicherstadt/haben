@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "@haben/core";
 import {
   addDays,
   STEUERARTEN,
@@ -62,7 +63,7 @@ async function viertelDerPrognose(heute: string): Promise<Cents> {
 }
 
 export async function vorauszahlungPosten(k: Kontext): Promise<LiquiditaetsPosten[]> {
-  const einzelunternehmen = k.rechtsform === "einzelunternehmen";
+  const einzelunternehmen = isEinzelunternehmen(k.rechtsform);
   // Keine Einkommensteuer-Vorauszahlungen festgesetzt (#1240): auch keine für Soli und Kirchensteuer. Die GmbH hat keine
   // Einkommensteuer (steuerartenFor), zahlt den Soli aber auf die Körperschaftsteuer
   const ohneEst = einzelunternehmen && k.taxpayer.keineVorauszahlungen === true;

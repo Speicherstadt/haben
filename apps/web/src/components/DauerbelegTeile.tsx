@@ -4,6 +4,7 @@ import type { Betragszeile } from "../lib/betragszeile.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import type { DauerbelegValues } from "./DauerbelegForm.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { Icon } from "./Icon.tsx";
@@ -152,7 +153,7 @@ export function DauerbelegTermine({ v, set, error, isNew }: TeilProps & { isNew:
           {(control) => <input {...control} inputMode="numeric" value={v.dueDays} onChange={(e) => set({ dueDays: e.target.value })} />}
         </Field>
         <Field label="Endet nach dem (optional)" error={error("endDate")}>
-          {(control) => <input {...control} type="date" value={v.endDate} onChange={(e) => set({ endDate: e.target.value })} />}
+          {(control) => <DatumFeld {...control} value={v.endDate} onChange={(wert) => set({ endDate: wert })} />}
         </Field>
       </div>
       <p id="due-hint" className="field-hint">

@@ -1,0 +1,80 @@
+#!/bin/bash
+# Stand prüfen (BACKUP_PRUEFEN des Backup-Images) im Test-Restore: pruefen <stand>. Das Image hat vorher mit restic check
+# einen Teil des Repositorys gelesen und den Stand aus dem Snapshot BACKUP_SNAPSHOT geholt. Hier:
+#
+#  1. Der Dump wird in eine Wegwerf-Datenbank <PGDATABASE>_restore_check_<Zeit>_<Zufall> eingespielt.
+#  2. Darin: Hash-Kette und Siegel prüfen (haben_integrity_problems, dieselbe Prüfung wie in der App), der Kopf der
+#     Kette muss als Eintrag in der laufenden Datenbank stehen, und RESTORE_CHECK_FILES (Standard 20) zufällige
+#     Dateien, auf die ein Datensatz verweist, kommen aus dem Snapshot und müssen ihre Prüfsumme haben.
+#  3. Die Wegwerf-Datenbank wird gelöscht; die letzte Zeile auf stdout ist die Zusammenfassung im Status.
+#
+# Platzbedarf: kurzzeitig eine zweite Kopie der Datenbank auf dem Datenbankserver und der gepackte Dump hier.
+set -euo pipefail
+dump="$1/haben.sql.gz"
+snapshot="$BACKUP_SNAPSHOT"
+samples="${RESTORE_CHECK_FILES:-20}"
+live="$PGDATABASE"
+# Eigener Name je Lauf: Zwei Test-Restores (etwa der wöchentliche und einer von Hand, mit den Quadlets in
+# getrennten Containern) dürfen sich die Wegwerf-Datenbank nicht gegenseitig löschen
+check_db="${PGDATABASE}_restore_check_$(date +%Y%m%d%H%M%S)_$RANDOM"
+export PGOPTIONS="-c client_min_messages=warning"
+trap 'dropdb --if-exists "$check_db" 2> /dev/null || echo "Wegwerf-Datenbank $check_db ließ sich nicht löschen." >&2' EXIT
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+q() { psql -X -At -v ON_ERROR_STOP=1 "$@"; }
+[[ "$samples" =~ ^[0-9]{1,4}$ ]] || fail "RESTORE_CHECK_FILES muss eine Zahl bis 9999 sein, ist aber: $samples"
+
+[ -f "$dump" ] || fail "Snapshot $snapshot enthält keinen Dump unter haben.sql.gz."
+gunzip -c "$dump" | tail -n 20 | grep "PostgreSQL database dump complete" > /dev/null \
+  || fail "Der Dump in Snapshot $snapshot ist unvollständig oder beschädigt."
+echo "Spiele Snapshot $snapshot in $check_db ein …"
+createdb "$check_db"
+gunzip -c "$dump" | psql -X -d "$check_db" -v ON_ERROR_STOP=1 --quiet > /dev/null \
+  || fail "Der Dump aus Snapshot $snapshot ließ sich nicht einspielen."
+
+tables="$(q -d "$check_db" -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")"
+[ "$tables" -gt 0 ] || fail "Der Dump aus Snapshot $snapshot enthält keine Tabellen."
+summary="$tables Tabellen"
+
+# Hash-Kette und Siegel wie „Kette prüfen“ in der App; ältere Stände ohne Kette werden nur eingespielt
+if [ "$(q -d "$check_db" -c "SELECT to_regprocedure('haben_integrity_problems(integer)') IS NOT NULL")" = t ]; then
+  problems="$(q -d "$check_db" -F ': ' -c "SELECT tabelle, befund FROM haben_integrity_problems(5)")"
+  [ -z "$problems" ] || fail "Hash-Kette oder Siegel im Backup beschädigt: $(head -n 3 <<< "$problems" | tr '\n' ' ')"
+  read -r seq hash <<< "$(q -d "$check_db" -F ' ' -c "SELECT seq, encode(hash, 'hex') FROM audit_chain")"
+  [ -n "${seq:-}" ] || fail "Im Backup fehlt der Kopf der Kette (audit_chain)."
+  # Der Stand im Backup muss ein Anfang der laufenden Kette sein: derselbe Eintrag mit demselben Hash
+  live_hash="$(q -d "$live" -v seq="$seq" <<< "SELECT encode(row_hash, 'hex') FROM audit_log WHERE seq = :'seq'")"
+  [ -n "$live_hash" ] || fail "Eintrag Nr. $seq aus dem Backup fehlt in der laufenden Datenbank."
+  [ "$live_hash" = "$hash" ] || fail "Eintrag Nr. $seq hat im Backup einen anderen Hash als in der laufenden Datenbank."
+  summary="$summary, Kette bis Nr. $seq geprüft und gleich der laufenden Datenbank"
+fi
+
+# Stichprobe der Dateien: liegen unter /belege/<ersten zwei Zeichen>/<SHA-256>. Tabelle:Spalte jedes Verweises auf eine
+# Datei, wie FILE_REFERENCES in apps/web/src/server/db/file-in-use.ts (pruefen.test.ts vergleicht beide); ältere
+# Backups haben noch nicht alle Tabellen
+refs="shareholder_resolutions:sha256 shareholder_resolution_files:sha256 documents:sha256 archive_files:sha256 lexoffice_voucher_files:sha256 legacy_order_files:sha256 legacy_dunning_files:sha256 legacy_vat_report_files:sha256 postfach_documents:sha256 invoice_attachments:sha256 quote_attachments:sha256 quote_default_attachments:sha256 vat_return_filings:sha256 zm_filings:sha256 sv_portal_filings:protokoll_sha256 recurring_documents:sha256 sepa_mandate_files:sha256 fastbill_receipts:sha256 inbox_outgoing:sha256"
+sources=()
+for ref in $refs; do
+  if [ "$(q -d "$check_db" -c "SELECT to_regclass('public.${ref%%:*}') IS NOT NULL")" = t ]; then
+    sources+=("SELECT ${ref#*:} AS sha256 FROM ${ref%%:*} WHERE ${ref#*:} IS NOT NULL")
+  fi
+done
+if [ "$samples" != 0 ] && [ "${#sources[@]}" -gt 0 ]; then
+  union="$(printf '%s UNION ' "${sources[@]}")"
+  checked=0
+  while read -r sha; do
+    [ -n "$sha" ] || continue
+    # Aus dem Backup gelesen: nur eine Prüfsumme in Hex darf in den Pfad
+    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || fail "Ungültige Prüfsumme im Backup: $sha"
+    actual="$(backup-datei "/belege/${sha:0:2}/$sha" | sha256sum | cut -d' ' -f1)" \
+      || fail "Datei $sha fehlt im Snapshot $snapshot."
+    [ "$actual" = "$sha" ] || fail "Datei $sha im Snapshot $snapshot hat eine andere Prüfsumme ($actual)."
+    checked=$((checked + 1))
+  done <<< "$(q -d "$check_db" -c "SELECT sha256 FROM (${union% UNION }) f ORDER BY random() LIMIT $samples")"
+  [ "$checked" = 1 ] && word=Datei || word=Dateien
+  summary="$summary, $checked $word"
+fi
+
+echo "$summary"

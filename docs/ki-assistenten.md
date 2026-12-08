@@ -22,13 +22,7 @@ Was der Assistent über die Werkzeuge liest, geht an den Anbieter des Modells. B
 
 ## Einrichten
 
-1. **Einstellungen › KI-Assistenten und API** öffnen und **Zugang für KI-Assistenten und API einschalten**.
-2. Unter **API-Tokens** einen Namen vergeben (z. B. „Claude Code am Laptop“), die Gültigkeit wählen (30 Tage, 90 Tage oder ein Jahr) und **Token anlegen**. Unter **Rechte** ist „KI-Assistent (MCP): Buchhaltung lesen“ (`haben:lesen`) schon angekreuzt; die übrigen Rechte gehören zur [REST-API](api.md) und braucht ein Assistent nicht.
-3. Das Token sofort kopieren: Haben speichert nur seinen SHA-256-Hash und zeigt es nie wieder an.
-
-Tokens legt nur der Inhaber an; ein [Zugang für die Steuerberatung](steuerberatung.md) sieht sie nicht und kann keine anlegen.
-
-Jeder Assistent sollte sein eigenes Token bekommen. **Widerrufen** sperrt ein Token nach einer Rückfrage sofort; abgelaufene und widerrufene bleiben zur Nachvollziehbarkeit in der Liste. Wer ein Token angelegt, übernommen oder widerrufen hat und wann, steht im Änderungsprotokoll. Wer den Zugang wieder ausschaltet, sperrt alle Tokens auf einmal, auch die für die REST-API. Ein Token ohne `haben:lesen` lehnt `/api/mcp` mit 403 ab.
+Zugang einschalten und ein Token anlegen wie unter [REST-API › Einrichten](api.md#einrichten); unter **Rechte** ist „KI-Assistent (MCP): Buchhaltung lesen“ (`haben:lesen`) schon angekreuzt, mehr braucht ein Assistent nicht. Gib jedem Assistenten sein eigenes Token, etwa „Claude Code am Laptop“.
 
 ### Claude Code
 
@@ -63,49 +57,19 @@ Ein Connector gilt für claude.ai im Browser, Claude Desktop und die Handy-App z
 2. In claude.ai unter **Einstellungen › Connectors › Benutzerdefinierten Connector hinzufügen** einen Namen und die Adresse `https://haben.example.de/api/mcp` eintragen. Client-ID und Secret bleiben leer.
 3. **Verbinden** öffnet Haben. Haben zeigt, wohin es danach zurückgeht und wie sich der Assistent nennt; den Namen wählt er selbst. **Zulassen** schließt die Einrichtung ab.
 
-Zulassen geht nur innerhalb von fünf Minuten nach der Anmeldung. Ist deine Sitzung älter, meldest du dich mit **Erneut anmelden** neu an und kommst zurück. Das schützt davor, dass dir jemand den Link seines eigenen claude.ai-Kontos schickt und ein Klick in der offenen Sitzung sein Konto verbindet. Im [SSO-Modus](installation-sso.md) entscheidet der Anbieter, ob er bei der neuen Anmeldung wieder nach dem Passwort fragt.
+Zulassen geht nur innerhalb von fünf Minuten nach der Anmeldung. Ist deine Sitzung älter, meldest du dich mit **Erneut anmelden** neu an und kommst zurück. Im [SSO-Modus](installation-sso.md) entscheidet der Anbieter, ob er bei der neuen Anmeldung wieder nach dem Passwort fragt.
 
-Die Verbindung steht danach unter **API-Tokens** wie ein Token, mit dem Namen des Clients und „OAuth-Verbindung“, und lässt sich dort widerrufen. Sie hat nur `haben:lesen`. Claude holt sich jede Stunde ein neues Zugriffstoken; wird die Verbindung 30 Tage nicht genutzt, endet sie, und du verbindest erneut. Wer den Zugang ausschaltet, sperrt auch die Verbindungen; nach dem Einschalten gelten sie wieder, solange sie nicht widerrufen oder abgelaufen sind. Haben nimmt Rücksprungadressen nur von claude.ai, claude.com und vom eigenen Rechner (Loopback) an, und die Zustimmungsseite lässt sich in keine andere Seite einbetten.
+Die Verbindung steht danach unter **API-Tokens** wie ein Token, mit dem Namen des Clients und „OAuth-Verbindung“, und lässt sich dort widerrufen. Sie hat nur `haben:lesen`. Wird die Verbindung 30 Tage nicht genutzt, endet sie, und du verbindest erneut. Wer den Zugang ausschaltet, sperrt auch die Verbindungen.
 
 ### Claude-App auf dem Handy über deinen Rechner
 
-Ohne Connector und ohne Freigabe nach außen geht die Handy-App, wenn das Gespräch in einer Session auf deinem Rechner läuft. Claude Desktop lädt die Server aus `claude_desktop_config.json` auch in die lokalen Sessions im Code-Tab ([Doku von Anthropic](https://code.claude.com/docs/en/desktop#mcp-servers-from-the-claude-desktop-chat-app)), Haben steht dort also ohne weiteren Eintrag bereit. Eine solche Session führst du mit `/remote-control` in der Claude-App auf dem Handy weiter ([Remote Control](https://code.claude.com/docs/en/remote-control)), ebenso eine Session von Claude Code im Terminal. Mit [Dispatch](https://code.claude.com/docs/en/desktop#sessions-from-dispatch) lässt du vom Handy aus eine neue Session auf dem Rechner starten.
-
-Den Aufruf an Haben macht dabei dein Rechner, nicht Anthropic. Haben muss also nicht aus dem Internet erreichbar sein, und die Anmeldung bleibt beim API-Token. Dafür muss der Rechner an sein und Claude Desktop oder Claude Code laufen. Remote Control gibt es in den Abos Pro, Max, Ultra, Team und Enterprise, Dispatch nur in Pro, Max und Ultra. Mit Remote Control speichert Anthropic außerdem den Verlauf der Session, damit alle Geräte denselben Stand sehen.
+Läuft das Gespräch in einer Session von Claude Desktop oder Claude Code auf deinem Rechner, kannst du es mit [Remote Control](https://code.claude.com/docs/en/remote-control) in der Handy-App weiterführen; Claude Desktop lädt Haben aus `claude_desktop_config.json` auch in diese Sessions. Den Aufruf an Haben macht dabei dein Rechner, Haben muss also nicht aus dem Internet erreichbar sein.
 
 ### Andere Clients
 
 Jeder MCP-Client, der Streamable HTTP mit eigenem Header spricht, funktioniert: Adresse `https://<deine Adresse>/api/mcp`, Header `Authorization: Bearer <Token>`. Der Endpunkt ist zustandslos und nimmt nur POST an.
 
-**Hermes Agent** trägt Haben in `mcp_servers` in `~/.hermes/config.yaml` ein:
-
-```yaml
-mcp_servers:
-  haben:
-    url: https://haben.example.de/api/mcp
-    headers:
-      Authorization: Bearer hb_…
-```
-
-**OpenClaw** nimmt Haben unter `mcp.servers` auf, im Control UI unter Einstellungen › MCP oder in der Konfiguration:
-
-```json
-{
-  "mcp": {
-    "servers": {
-      "haben": {
-        "url": "https://haben.example.de/api/mcp",
-        "transport": "streamable-http",
-        "headers": { "Authorization": "Bearer hb_…" }
-      }
-    }
-  }
-}
-```
-
-`openclaw mcp doctor haben --probe` prüft danach bei gestopptem Gateway, ob die Werkzeuge ankommen. Beide Agenten laufen auf deinem Rechner oder im Heimnetz, Haben muss also nicht aus dem Internet erreichbar sein.
-
-Anders als ein Chat-Client haben sie Zeitpläne und eigene Kanäle: ein täglicher Blick auf offene Posten und Fristen, ein Bericht zur Voranmeldung vor dem Stichtag, eine Frage im Chat.
+Agenten wie Hermes Agent oder OpenClaw laufen auf deinem Rechner oder im Heimnetz und können Haben nach Zeitplan abfragen, etwa täglich offene Posten und Fristen.
 
 ### Haben im Heimnetz mit eigenem Zertifikat
 
@@ -118,16 +82,16 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `uebersicht` | aktuelle Voranmeldung mit Zahllast und Fälligkeit, offene und überfällige Rechnungen, Umsatz netto im Monat und im Vormonat (Erlöskonten nach Buchungsdatum wie die Übersicht), Belege zu prüfen, Bankumsätze ohne Zuordnung, ausstehende AfA, Einspruchsfristen, ELSTER-Zertifikat, nächste Fristen |
 | `fristen` | offene Steuerfristen, auf Wunsch auch Erledigtes der letzten 60 Tage |
 | `offene_posten` | offene Forderungen und Verbindlichkeiten mit Summen und Tagen über Fälligkeit |
-| `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) als Schätzung mit Horizont und Schalter für überfällige Forderungen wie auf der Seite: Start, Tiefpunkt, Ende, Warnung vor dem Mindestbestand, Hinweise, Zeiträume, Kontostände je Konto ohne IBAN und die Posten mit Sicherheit |
+| `liquiditaet` | [Liquiditätsvorschau](liquiditaet.md) wie auf der Seite, mit Tiefpunkt, Warnung vor dem Mindestbestand und Posten |
 | `ueberfaellige_rechnungen` | überfällige Rechnungen mit letzter Mahnstufe |
 | `rechnungen` | Ausgangsrechnungen, filterbar nach Status, Jahr und Kunde oder Rechnungsnummer |
 | `lieferscheine` | festgeschriebene [Lieferscheine](angebote.md#lieferscheine), filterbar nach Jahr und Nummer, Kunde oder Auftragsbestätigung |
 | `lieferschein` | ein Lieferschein mit Positionen und Mengen, im Entwurf mit bestellter und gelieferter Menge und dem Hinweis bei Übermenge |
 | `belege` | Belege zu prüfen, gebucht oder alle |
 | `bankumsaetze_ohne_zuordnung` | Bankumsätze ohne Zuordnung je Konto |
-| `umsatzsteuer_voranmeldung` | Kennzahlen eines Monats oder Quartals aus den Buchungen, gespeicherter Stand, Vorprüfung und Abgleich mit dem Journal; fällige Umbuchungen vom Zwischenkonto bucht es nicht, sondern nennt sie in der Vorprüfung, wie `ustva_ausfuellliste` |
+| `umsatzsteuer_voranmeldung` | Kennzahlen eines Monats oder Quartals mit Vorprüfung und Abgleich mit dem Journal |
 | `ustva_ausfuellliste` | Werte der Voranmeldung zum Eintragen in Mein ELSTER, in der Reihenfolge des Formulars, siehe [Mein ELSTER mit KI-Assistent](elster-mit-assistent.md) |
-| `ustid_bestaetigungen` | letzte [Antwort des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) je USt-IdNr. eines Kontakts oder zu einer Nummer: Zeitpunkt, einfach oder qualifiziert, Status, Ergebnis für Name, Straße, PLZ und Ort und ob sie höchstens 30 Tage alt ist; ohne Nummer und Kontakt die Nummern der nächsten Zusammenfassenden Meldung oder eines gewählten Quartals ohne frische gültige Antwort. Fragt nie selbst beim BZSt und gibt die gesendete Anschrift nicht heraus |
+| `ustid_bestaetigungen` | letzte [Antwort des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) je USt-IdNr. oder die Nummern der nächsten Zusammenfassenden Meldung ohne frische gültige Antwort; fragt nie selbst beim BZSt |
 | `euer` | Einnahmen-Überschuss-Rechnung eines Jahres mit Monatswerten |
 | `jahreserklaerung` | Stand von Umsatzsteuererklärung, Anlage EÜR und Einkommensteuer mit Hinweisen und Steuerprognose |
 | `vorausgefuellte_belege` | abgerufene Belege der vorausgefüllten Steuererklärung (VaSt) ohne persönliche Stammdaten |
@@ -139,14 +103,14 @@ Caddy signiert Zertifikate für lokale Namen wie `haben.lan` mit seiner eigenen 
 | `lexoffice_konten` | Soll, Haben und Saldo je Konto aus dem archivierten DATEV-Buchungsstapel für ein Jahr oder einen Monat, mit Summen der Erträge und Aufwendungen |
 | `lexoffice_buchungen` | einzelne DATEV-Buchungen eines Jahres oder Monats, filterbar nach Konto oder nach Buchungen ohne passenden Beleg |
 
-Listen kommen in Seiten: `offene_posten`, `liquiditaet` (die Posten), `rechnungen`, `lieferscheine`, `belege`, `bankumsaetze_ohne_zuordnung`, `archiv_auftragsdokumente`, `lexoffice_belege` und `lexoffice_buchungen` nehmen `limit` (Standard 50, höchstens 200) und `offset` wie die [REST-API](api.md) und nennen mit `total` die Zahl aller Treffer, damit der Assistent weiterblättern kann. Bei `offene_posten` und `bankumsaetze_ohne_zuordnung` gilt der `offset` für jede Teilliste (Forderungen und Verbindlichkeiten, jedes Konto), `total` steht je Teilliste.
+Listen kommen in Seiten: `offene_posten`, `liquiditaet` (die Posten), `rechnungen`, `lieferscheine`, `belege`, `bankumsaetze_ohne_zuordnung`, `archiv_auftragsdokumente`, `lexoffice_belege` und `lexoffice_buchungen` nehmen `limit` (Standard 50, höchstens 200) und `offset` wie die [REST-API](api.md) und nennen mit `total` die Zahl aller Treffer.
 
 ### Voranmeldungen aus Lexware Office vergleichen
 
 Die `lexoffice_`-Werkzeuge helfen beim [Umzug aus Lexoffice](lexoffice.md). Was der Assistent damit prüfen kann:
 
 - **Vollständigkeit:** `lexoffice_abgleich` zeigt je Jahr, welche Prüfungen offen sind (fehlender DATEV-Stapel, ELSTER-Protokolle, Kontoauszüge, Belege ohne Datei), welche Dateien abgelegt sind und welche Belege der Abruf nicht lesen konnte.
-- **Voranmeldungen:** Gib dem Assistenten die Zahlen einer in Lexware Office abgegebenen Voranmeldung (aus dem ELSTER-Protokoll) und frag etwa „Vergleich die Voranmeldung März 2025 aus Lexoffice mit dem Altbestand in Haben: Kz 81 12.345, Kz 66 1.234“. Er nimmt die nachgerechneten Monatswerte aus `lexoffice_abgleich` und geht bei einer Abweichung mit `lexoffice_belege` und `lexoffice_beleg` bis auf den einzelnen Beleg zurück. Buchungen ohne Beleg stehen dort mit der Notiz „Buchung ohne Beleg“; Was weder Einnahme noch Ausgabe ist (im Einzelunternehmen Privatentnahmen, -einlagen und Geldtransit ohne Beleg, bei GmbH und UG Gesellschafter, Stammkapital, Darlehen sowie Körperschaft- und Gewerbesteuer, siehe [Einordnung](lexoffice.md#einordnung-bei-gmbh-und-ug)), lässt `lexoffice_belege` weg, wie die Monatswerte, und nennt es summiert unter `nichtEinnahmeOderAusgabe`; `lexoffice_abgleich` ebenso je Jahr.
+- **Voranmeldungen:** Gib dem Assistenten die Zahlen einer in Lexware Office abgegebenen Voranmeldung, etwa „Vergleich die Voranmeldung März 2025 aus Lexoffice mit dem Altbestand in Haben: Kz 81 12.345, Kz 66 1.234“. Er nimmt die nachgerechneten Monatswerte aus `lexoffice_abgleich` und geht bei einer Abweichung mit `lexoffice_belege` und `lexoffice_beleg` bis auf den einzelnen Beleg zurück. Was weder Einnahme noch Ausgabe ist ([Einordnung](lexoffice.md#einordnung-bei-gmbh-und-ug)), steht summiert unter `nichtEinnahmeOderAusgabe`.
 - **Konten und EÜR:** Die Lexware-API liefert keine Buchungen. Die stehen im DATEV-Buchungsstapel, den du im Archiv ablegst. `lexoffice_konten` rechnet daraus Salden je Konto und Monat oder Jahr, `lexoffice_buchungen` zeigt die einzelnen Buchungen eines Kontos. Leg Saldenliste oder EÜR aus Lexware Office daneben (Zahlen ins Gespräch kopieren), dann vergleicht der Assistent Konto für Konto.
 
 Den Abruf selbst und das Hochladen der Exporte machst du in Haben. PDFs im Archiv kann der Assistent nicht lesen.
@@ -157,6 +121,6 @@ Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT.
 
 Unter **Letzte Aufrufe** steht, welcher Assistent wann welches Werkzeug benutzt hat und ob es geklappt hat, ohne Eingaben und Ergebnisse. Haben hebt das 90 Tage auf. Je Token sind 120 Anfragen pro Minute erlaubt, zusammen mit Aufrufen der REST-API; schickt ein Client mehrere Nachrichten in einer Anfrage (Batch), zählt jede einzeln.
 
-Im Änderungsprotokoll stehen das Ein- und Ausschalten des Zugangs und wer ein Token angelegt, übernommen, widerrufen oder deaktiviert oder einen Connector verbunden hat. Taucht ein schon getauschtes Refresh-Token einer OAuth-Verbindung noch einmal auf, hat es jemand kopiert: Haben widerruft die Verbindung dann selbst und vermerkt das. Das Token selbst und sein Hash sind Zugangsdaten wie die Passkeys und stehen nicht darin.
+Im Änderungsprotokoll stehen das Ein- und Ausschalten des Zugangs und wer ein Token angelegt, übernommen, widerrufen oder deaktiviert oder einen Connector verbunden hat. Das Token selbst und sein Hash sind Zugangsdaten wie die Passkeys und stehen nicht darin.
 
 Im SSO-Modus hat jedes Token einen verantwortlichen Inhaber; verliert er die Inhaberrolle, deaktiviert Haben seine Tokens, siehe [Tokens nach Gruppenentzug](installation-sso.md#tokens-nach-gruppenentzug).

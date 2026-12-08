@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,6 +34,13 @@ describe("Temp-Ordner der Tests", () => {
     writeFileSync(join(root, "haben-belege-1", "ab", "datei"), "x");
     remove();
     expect(readdirSync(base)).toEqual([]);
+  });
+
+  // Die Dateiablage ruft für jede neue Datei fsync auf. Auf der Platte des Runners hing das unter der Schreiblast der
+  // parallelen Worker bis über das Testlimit von 5 s (sevdesk-export.test.ts, CI auf main am 7.12.2026).
+  it.runIf(process.env.CI)("liegt in der CI im Arbeitsspeicher (tmpfs), damit fsync der Dateiablage nicht auf die Platte wartet", () => {
+    const TMPFS_MAGIC = 0x01021994;
+    expect(statfsSync(tmpdir()).type).toBe(TMPFS_MAGIC);
   });
 
   it("nimmt je Worker einen Belegordner und leert ihn beim nächsten Aufruf", () => {

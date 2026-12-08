@@ -32,6 +32,8 @@ import { OptionSheet, useSheet } from "./OptionSheet.tsx";
 export interface SelectOption {
   value: string;
   label: string;
+  /** Was das geschlossene Feld zeigt, wenn der Eintrag gewählt ist; ohne es der Name */
+  closedLabel?: string;
   /** Ein Satz unter der Bezeichnung */
   description?: ReactNode;
   /** Gesperrt mit Grund; der Eintrag bleibt ausgegraut sichtbar */
@@ -187,7 +189,7 @@ function useSelect({ id, label, value, onChange, options, groups, actions = [], 
     listGroups,
     items,
     optionList,
-    display: items[selected]?.label ?? value,
+    display: items[selected]?.closedLabel ?? items[selected]?.label ?? value,
     fieldName: useFieldName(id, label, optionList.open),
     onMouseMove: fromPointer,
     onKeyDown: onKeys,
@@ -304,6 +306,7 @@ function toGroups(groups: SelectGroup[], value: string | null): OptionGroup[] {
     items: group.options.map((option) => ({
       key: option.value,
       label: option.label,
+      ...(option.closedLabel !== undefined ? { closedLabel: option.closedLabel } : {}),
       description: option.description,
       disabledReason: option.disabledReason,
       selected: option.value === value,

@@ -134,6 +134,8 @@ function skontoTerms(invoice: typeof schema.invoices.$inferSelect) {
 
 function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language) {
   const skonto = skontoTerms(invoice);
+  // #2635: Lastschriften und bereits bezahlte Rechnungen dürfen keine weitere Zahlung anfordern.
+  const zahlbar = invoice.kind === "rechnung" && invoice.gross > 0 && invoice.paymentMethod === "ueberweisung";
   if (language === "en") {
     const t = texts("en");
     const discounts = skonto.map((s) => ` or by ${t.date(s.until)} less ${t.percent(s.percent)} cash discount`).join("");
@@ -143,8 +145,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
       datum: t.date(invoice.issueDate),
       betrag,
       faellig: t.date(invoice.dueDate),
-      zahlbar:
-        invoice.kind === "rechnung" && invoice.gross > 0 ? `, payable by ${t.date(invoice.dueDate)}${discounts ? ` without deduction${discounts}` : ""}` : "",
+      zahlbar: zahlbar ? `, payable by ${t.date(invoice.dueDate)}${discounts ? ` without deduction${discounts}` : ""}` : "",
       kunde: (invoice.buyer as { name?: string } | null)?.name ?? "",
       firma,
     };
@@ -155,10 +156,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
     datum: germanDate(invoice.issueDate),
     betrag,
     faellig: germanDate(invoice.dueDate),
-    zahlbar:
-      invoice.kind === "rechnung" && invoice.gross > 0
-        ? `, zahlbar bis zum ${germanDate(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}`
-        : "",
+    zahlbar: zahlbar ? `, zahlbar bis zum ${germanDate(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
     kunde: (invoice.buyer as { name?: string } | null)?.name ?? "",
     firma,
   };

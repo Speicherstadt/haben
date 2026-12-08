@@ -114,6 +114,13 @@ describe("steuerangabenNach", () => {
     expect(steuerangabenNach(neu, { ...nichts, selbstaendig: "gewerbe" })).toMatchObject({ rechtsform: "einzelunternehmen", einkunftsart: "gewerbe" });
   });
 
+  it("setzt bei der Einrichtung eines e.K. Gewerbebetrieb statt einer vorhandenen freiberuflichen Einkunftsart (#677)", () => {
+    expect(steuerangabenNach({ ...neu, einkunftsart: "selbstaendig" }, { ...nichts, selbstaendig: "ek" })).toMatchObject({
+      rechtsform: "ek",
+      einkunftsart: "gewerbe",
+    });
+  });
+
   it("lässt die Einkunftsart einer GmbH stehen", () => {
     const stand = { ...neu, einkunftsart: "gewerbe" as const };
     expect(steuerangabenNach(stand, { ...nichts, selbstaendig: "gmbh" })).toMatchObject({ rechtsform: "gmbh", einkunftsart: "gewerbe" });

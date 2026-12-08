@@ -46,7 +46,7 @@ export function ActionBar({ children }: { children: ReactNode }) {
   );
 }
 
-/** Woran die Leiste den Knopf der anderen Reihe erkennt: `data-action`, sonst sein Text */
+/** Woran die Leiste den Knopf der anderen Reihe erkennt: `data-action`, sonst sein Text, bei Symbolknöpfen ihr Name */
 function actionKey(button: HTMLElement): string | undefined {
-  return button.dataset.action ?? button.textContent?.trim();
+  return button.dataset.action ?? (button.textContent?.trim() || button.getAttribute("aria-label") || undefined);
 }

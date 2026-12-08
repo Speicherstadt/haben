@@ -23,6 +23,7 @@ import { DIRECT_HINT, type Detail, korrekturText, zuAufhebendeZuordnung } from "
 import { SplitForm } from "./-bank-aufteilen.tsx";
 import { RestAktionen } from "./-bank-zuordnung-rest.tsx";
 import { BuchungsartWahl, KandidatWahl } from "./-bank-zuordnung-wahl.tsx";
+import { istStorno, VonHandAngaben } from "./-bank-von-hand.tsx";
 import { buchungstag, ReassignmentField } from "./-bank-wiederzuordnung.tsx";
 import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } from "./-bank-zuordnung-teile.tsx";
 import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
@@ -82,7 +83,12 @@ function Stand({ z }: { z: Zuordnung }) {
       {detail.privatKonto && tx.open !== 0 && (
         <PrivatKennzeichnen busy={busy} onKennzeichnen={() => void run(() => aufrufe.markPrivatFn({ data: { transactionId: tx.id } }))} />
       )}
-      <VerrechnungAnzeige daten={detail.neutralization} busy={busy} onReverse={(id) => void run(() => aufrufe.reverseNeutralizationFn({ data: id }))} />
+      <VerrechnungAnzeige
+        daten={detail.neutralization}
+        busy={busy}
+        onReverse={istStorno(detail) ? undefined : (id) => void run(() => aufrufe.reverseNeutralizationFn({ data: id }))}
+      />
+      <VonHandAngaben detail={detail} />
       <KlaerungHinweis klaerung={detail.klaerung} />
       <NoticeBanner notice={z.notice} />
       <ZuordnungAufheben

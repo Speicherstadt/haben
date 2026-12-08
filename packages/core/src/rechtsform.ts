@@ -6,6 +6,7 @@
  */
 export const RECHTSFORMEN = {
   einzelunternehmen: "Einzelunternehmen",
+  ek: "Eingetragene Kaufleute (e.K.)",
   gbr: "GbR (mit EÜR)",
   gmbh: "GmbH",
   ug: "UG (haftungsbeschränkt)",
@@ -14,6 +15,16 @@ export const RECHTSFORMEN = {
 export type Rechtsform = keyof typeof RECHTSFORMEN;
 
 export const RECHTSFORM_KEYS = Object.keys(RECHTSFORMEN) as [Rechtsform, ...Rechtsform[]];
+
+/** Die Handelsregistereintragung ändert den Inhaber und die Privatkonten des Einzelunternehmens nicht (#677). */
+export function isEinzelunternehmen(rechtsform: Rechtsform): rechtsform is "einzelunternehmen" | "ek" {
+  return rechtsform === "einzelunternehmen" || rechtsform === "ek";
+}
+
+/** Nur der Statuswechsel innerhalb desselben Einzelunternehmens lässt die bisherigen Buchungen unverändert zu. */
+export function rechtsformBuchungsgleich(von: Rechtsform, nach: Rechtsform): boolean {
+  return von === nach || (isEinzelunternehmen(von) && isEinzelunternehmen(nach));
+}
 
 /** GmbH und UG sind Kapitalgesellschaften (§ 1 Abs. 1 Nr. 1 KStG), sie bilanzieren und haben keine Privatsphäre */
 export function isKapitalgesellschaft(rechtsform: Rechtsform): rechtsform is "gmbh" | "ug" {

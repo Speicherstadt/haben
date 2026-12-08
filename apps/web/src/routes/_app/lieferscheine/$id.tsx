@@ -1,12 +1,19 @@
-import { formatQuantity, overDeliveries, parseQuantity } from "@haben/core";
+import { formatQuantity, parseQuantity } from "@haben/core";
+import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, mengeMitEinheit, zusatzFehler } from "./-mengen.tsx";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import {
+  DeliveryAddressFields,
+  type DeliveryValues,
+  deliveryAddressInput,
+  deliveryErrors,
+  deliveryValues,
+} from "../../../components/DeliveryAddressFields.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
-import { Icon } from "../../../components/Icon.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
@@ -86,7 +93,23 @@ function DeliveryNotePage() {
   );
 }
 
-type Feld = "issueDate" | "deliveryDate" | `q${number}`;
+type Feld = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof ReturnType<typeof deliveryErrors>;
+
+/** Fehler je Feld des Entwurfs, wie der Server sie prüft */
+function entwurfFehler(
+  werte: { lines: Detail["lines"]; issueDate: string; deliveryDate: string; parsed: (number | null)[]; zusatz: string[]; delivery: DeliveryValues },
+  min: string,
+  max: string,
+) {
+  return Object.fromEntries([
+    ["issueDate", datumFehler(werte.issueDate, min, max)],
+    ["deliveryDate", datumFehler(werte.deliveryDate, min, max)],
+    ...werte.parsed.map((q, i) => [`q${i}`, q === null ? "Menge als Zahl, etwa 2 oder 0,5." : null]),
+    // Wie der Server: Positionstext und Zusatztext zusammen höchstens LINE_DETAIL_MAX Zeichen
+    ...werte.lines.map((line, i) => [`z${i}`, zusatzFehler(line, werte.zusatz[i] ?? "")]),
+    ...Object.entries(deliveryErrors(werte.delivery)),
+  ]) as Record<Feld, string | null>;
+}
 
 function DraftForm({ data }: { data: Detail }) {
   const router = useRouter();
@@ -100,21 +123,20 @@ function DraftForm({ data }: { data: Detail }) {
   const [deliveryDate, setDeliveryDate] = useState(data.deliveryDate);
   const [note, setNote] = useState(data.note);
   const [mengen, setMengen] = useState(data.lines.map((line) => formatQuantity(line.quantity)));
+  // Text je Position und Lieferanschrift wie über die REST-API (#2433), damit beide dasselbe speichern
+  const [zusatz, setZusatz] = useState(data.lines.map((line) => line.addedDetail));
+  const [delivery, setDelivery] = useState(deliveryValues(data.deliveryAddress, data.lieferanschriften));
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
   const min = `${ERSTES_JAHR}-01-01`;
   const max = `${LETZTES_JAHR}-12-31`;
   const parsed = mengen.map(parseQuantity);
-  const errors = Object.fromEntries([
-    ["issueDate", datumFehler(issueDate, min, max)],
-    ["deliveryDate", datumFehler(deliveryDate, min, max)],
-    ...parsed.map((q, i) => [`q${i}`, q === null ? "Menge als Zahl, etwa 2 oder 0,5." : null]),
-  ]) as Record<Feld, string | null>;
-  const check = useSubmitCheck<Feld>(errors);
+  const check = useSubmitCheck<Feld>(entwurfFehler({ lines: data.lines, issueDate, deliveryDate, parsed, zusatz, delivery }, min, max));
   const draft = () => ({
     issueDate,
     deliveryDate,
     note,
-    lines: data.lines.map((line, i) => ({ position: line.position, quantity: parsed[i] ?? 0 })),
+    deliveryAddress: deliveryAddressInput(delivery),
+    lines: data.lines.map((line, i) => ({ position: line.position, quantity: parsed[i] ?? 0, ...(zusatz[i]?.trim() ? { detail: zusatz[i]!.trim() } : {}) })),
   });
 
   const onSave = () =>
@@ -161,7 +183,22 @@ function DraftForm({ data }: { data: Detail }) {
             )}
           </Field>
         </div>
-        <MengenTabelle lines={data.lines} mengen={mengen} setMengen={setMengen} error={(i) => check.error(`q${i}`)} />
+        <DeliveryAddressFields
+          value={delivery}
+          onChange={setDelivery}
+          customerLand={data.confirmation.land}
+          saved={data.lieferanschriften}
+          error={(key) => check.error(key)}
+        />
+        <MengenTabelle
+          lines={data.lines}
+          mengen={mengen}
+          setMengen={setMengen}
+          zusatz={zusatz}
+          setZusatz={setZusatz}
+          error={(i) => check.error(`q${i}`)}
+          zusatzError={(i) => check.error(`z${i}`)}
+        />
         <MehrAlsOffen lines={data.lines} mengen={parsed} />
         <Field label="Hinweis auf dem Lieferschein (optional)">
           {(control) => <textarea {...control} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />}
@@ -178,6 +215,39 @@ function DraftForm({ data }: { data: Detail }) {
           </button>
         </div>
       </fieldset>
+      <Rueckfragen
+        confirm={confirm}
+        data={data}
+        deliveryDate={deliveryDate}
+        mengen={parsed}
+        onFinalize={() => void onFinalize()}
+        onDelete={() => void onDelete()}
+        onClose={() => setConfirm(null)}
+      />
+    </form>
+  );
+}
+
+/** Rückfragen vor Festschreiben und Löschen; die vor dem Festschreiben nennt die Mengen, die danach als geliefert zählen */
+function Rueckfragen({
+  confirm,
+  data,
+  deliveryDate,
+  mengen,
+  onFinalize,
+  onDelete,
+  onClose,
+}: {
+  confirm: "delete" | "finalize" | null;
+  data: Detail;
+  deliveryDate: string;
+  mengen: (number | null)[];
+  onFinalize: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
       <ConfirmDialog
         open={confirm === "finalize"}
         title="Lieferschein festschreiben?"
@@ -186,135 +256,19 @@ function DraftForm({ data }: { data: Detail }) {
           { label: "Kunde", value: data.confirmation.customer },
           { label: "Lieferdatum", value: formatDate(deliveryDate) },
           ...data.lines
-            .map((line, i) => ({ line, menge: parsed[i] ?? 0 }))
+            .map((line, i) => ({ line, menge: mengen[i] ?? 0 }))
             .filter(({ menge }) => menge > 0)
             .map(({ line, menge }) => ({ label: `${line.position}. ${line.description}`, value: mengeMitEinheit(menge, line.unit) })),
         ]}
-        onConfirm={() => void onFinalize()}
-        onClose={() => setConfirm(null)}
+        onConfirm={onFinalize}
+        onClose={onClose}
       >
         Er bekommt die nächste Nummer und bleibt danach unverändert. Seine Mengen zählen dann als geliefert.
-        {mehrAlsOffen(data.lines, parsed).length > 0 && " Bei mindestens einer Position ist das mehr als offen."}
+        {mehrAlsOffen(data.lines, mengen).length > 0 && " Bei mindestens einer Position ist das mehr als offen."}
       </ConfirmDialog>
-      <ConfirmDialog
-        open={confirm === "delete"}
-        title="Entwurf löschen?"
-        confirmLabel="Entwurf löschen"
-        danger
-        onConfirm={() => void onDelete()}
-        onClose={() => setConfirm(null)}
-      >
+      <ConfirmDialog open={confirm === "delete"} title="Entwurf löschen?" confirmLabel="Entwurf löschen" danger onConfirm={onDelete} onClose={onClose}>
         Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.
       </ConfirmDialog>
-    </form>
-  );
-}
-
-type Line = Detail["lines"][number];
-
-/** Mengen je Position der Auftragsbestätigung: bestellt, schon festgeschrieben geliefert und diese Lieferung */
-function MengenTabelle({
-  lines,
-  mengen,
-  setMengen,
-  error: fehlerAn,
-}: {
-  lines: Line[];
-  mengen: string[];
-  setMengen: (mengen: string[]) => void;
-  error: (index: number) => string | undefined;
-}) {
-  return (
-    <table className="report-table stack-table" aria-label="Mengen je Position">
-      <thead>
-        <tr>
-          <th scope="col" style={{ textAlign: "left" }}>
-            Position
-          </th>
-          <th scope="col" className="num">
-            Bestellt
-          </th>
-          <th scope="col" className="num">
-            Geliefert
-          </th>
-          <th scope="col" className="num">
-            Diese Lieferung
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line, i) => {
-          const error = fehlerAn(i);
-          return (
-            <tr key={line.position}>
-              <th scope="row" style={{ textAlign: "left" }}>
-                {line.position}. {line.description}
-              </th>
-              <td className="num" data-label="Bestellt">
-                {mengeMitEinheit(line.ordered!, line.unit)}
-              </td>
-              <td className="num" data-label="Geliefert">
-                {mengeMitEinheit(line.delivered!, line.unit)}
-              </td>
-              <td className="num" data-label="Diese Lieferung">
-                <input
-                  inputMode="decimal"
-                  // Schmal genug, dass die Tabelle neben dem PDF in ihrer Karte bleibt
-                  size={8}
-                  aria-label={`Diese Lieferung Position ${line.position}`}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? `menge-${i}-fehler` : undefined}
-                  value={mengen[i]}
-                  onChange={(e) => setMengen(mengen.map((m, j) => (j === i ? e.target.value : m)))}
-                />
-                {error && (
-                  <span id={`menge-${i}-fehler`} className="field-error">
-                    {error}
-                  </span>
-                )}
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-/** Menge mit Einheit, durch ein geschütztes Leerzeichen zusammengehalten */
-const mengeMitEinheit = (menge: number, einheit: string) => `${formatQuantity(menge)}\u00a0${einheit}`;
-
-/** Positionen, die mehr liefern als offen ist, mit ihrer Restmenge */
-function mehrAlsOffen(lines: Line[], mengen: (number | null)[]) {
-  return overDeliveries(lines.map((line, i) => ({ ...line, ordered: line.ordered!, delivered: line.delivered!, quantity: mengen[i] ?? 0 }))).map((m) => ({
-    ...m,
-    unit: lines.find((line) => line.position === m.position)!.unit,
-  }));
-}
-
-/**
- * Hinweis, keine Sperre (#1572): mehr als offen geht, etwa ein Ersatzteil mehr. Die Live-Region steht immer da, damit
- * Screenreader den Hinweis ansagen, sobald er erscheint (WCAG 4.1.3).
- */
-function MehrAlsOffen({ lines, mengen }: { lines: Line[]; mengen: (number | null)[] }) {
-  const mehr = mehrAlsOffen(lines, mengen);
-  return (
-    <div role="status">
-      {mehr.length > 0 && (
-        <div className="banner banner-info">
-          <Icon name="info" />
-          <div>
-            Mehr als offen, Festschreiben geht trotzdem:
-            <ul className="banner-list">
-              {mehr.map((m) => (
-                <li key={m.position}>
-                  Position {m.position} liefert {mengeMitEinheit(m.quantity, m.unit)}, offen sind {mengeMitEinheit(m.remainder, m.unit)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

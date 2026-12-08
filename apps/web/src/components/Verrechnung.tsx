@@ -17,8 +17,11 @@ export type VerrechnungDaten = { active: Eintrag | null; reversed: Eintrag[]; ca
 const betrag = (cents: number) => `${cents < 0 ? "−" : "+"}${formatEuro(Math.abs(cents))}`;
 const gegenumsatzText = (c: Gegenumsatz) => `${formatDate(c.bookingDate)} · ${betrag(c.amount)} · ${c.counterpartyName || "–"}`;
 
-/** Gültige und aufgehobene Verrechnungen des Umsatzes; die gültige lässt sich nach Rückfrage aufheben */
-export function VerrechnungAnzeige({ daten, busy, onReverse }: { daten: VerrechnungDaten; busy: boolean; onReverse: (id: string) => void }) {
+/**
+ * Gültige und aufgehobene Verrechnungen des Umsatzes; die gültige lässt sich nach Rückfrage aufheben, außer ohne `onReverse`: das Storno eines
+ * Umsatzes von Hand bleibt (#1867)
+ */
+export function VerrechnungAnzeige({ daten, busy, onReverse }: { daten: VerrechnungDaten; busy: boolean; onReverse?: (id: string) => void }) {
   const [aufheben, setAufheben] = useState<Eintrag | null>(null);
   const eintraege = [...(daten.active ? [daten.active] : []), ...daten.reversed];
   if (eintraege.length === 0) return null;
@@ -34,14 +37,14 @@ export function VerrechnungAnzeige({ daten, busy, onReverse }: { daten: Verrechn
               {e.note}
             </span>
           </div>
-          {!e.reversed && (
+          {!e.reversed && onReverse && (
             <button type="button" className="btn btn-sm btn-danger" onClick={() => setAufheben(e)} disabled={busy}>
               Aufheben
             </button>
           )}
         </div>
       ))}
-      {aufheben && (
+      {aufheben && onReverse && (
         <ConfirmDialog
           open
           title="Verrechnung aufheben?"

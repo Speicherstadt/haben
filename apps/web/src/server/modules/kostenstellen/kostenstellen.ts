@@ -84,12 +84,22 @@ export async function setCostCenterArchived(actor: string, id: string, archived:
 export async function loadCostCenterCodes(
   q: Db | Tx,
   { kost1Id, kost2Id }: CostCenterAssignment,
-  { allowArchived = false, previous }: { allowArchived?: boolean; previous?: CostCenterAssignment } = {},
+  {
+    allowArchived = false,
+    previous,
+    sperren = true,
+  }: {
+    allowArchived?: boolean;
+    previous?: CostCenterAssignment;
+    /** false: nur lesen, etwa für die Vorschau „So wird gebucht“ in einer Transaktion ohne Schreibrecht (#1975) */
+    sperren?: boolean;
+  } = {},
 ): Promise<CostCenterCodes> {
   const codes: CostCenterCodes = { kost1: null, kost2: null };
   const ids = [kost1Id, kost2Id].filter((id): id is string => id != null);
   if (ids.length === 0) return codes;
-  const rows = await q.select(columns).from(t).where(inArray(t.id, ids)).orderBy(asc(t.id)).for("share");
+  const auswahl = q.select(columns).from(t).where(inArray(t.id, ids)).orderBy(asc(t.id));
+  const rows = sperren ? await auswahl.for("share") : await auswahl;
   const assignments = { kost1: kost1Id, kost2: kost2Id };
   for (const dimension of COST_CENTER_DIMENSIONS) {
     const id = assignments[dimension];

@@ -40,6 +40,11 @@ export interface OpenItem {
    */
   orderReferences?: string[];
   /**
+   * Nur bei Rechnungen aus einem Fremdsystem: Verwendungszweck der Rechnung (BT-83, #2554). Er zählt wie eine zweite
+   * Rechnungsnummer, aber nur, wenn er unter allen offenen Posten eindeutig ist (`eindeutigeVerwendungszwecke`).
+   */
+  paymentReference?: string;
+  /**
    * Nur bei Rechnungen, wenn eine auf ein weiteres Zahlungskonto lautet (#1887): die IBAN, die auf der Rechnung steht. Geht die
    * Zahlung auf genau dieses Konto, zählt das für die Rechnung.
    */
@@ -180,6 +185,28 @@ export function transactionHasReference(tx: Pick<MatchTransaction, "purpose" | "
   return [tx.endToEndId, tx.bankReference, tx.purpose].some((value) => value && compact(value).includes(needle));
 }
 
+/**
+ * Verwendungszwecke (BT-83), die als Hinweis taugen: bereinigt mindestens 8 Zeichen, nicht nur die Rechnungsnummer und
+ * an genau einem offenen Posten. Ein allgemeiner Text wie „Vorkasse Onlineshop“ an mehreren Rechnungen sagt nichts.
+ */
+function eindeutigeVerwendungszwecke(items: readonly OpenItem[]): Set<string> {
+  const anzahl = new Map<string, number>();
+  for (const item of items) {
+    const zweck = item.paymentReference ? compact(item.paymentReference) : "";
+    if (zweck.length >= 8 && zweck !== compact(item.number)) anzahl.set(zweck, (anzahl.get(zweck) ?? 0) + 1);
+  }
+  return new Set([...anzahl].filter(([, n]) => n === 1).map(([zweck]) => zweck));
+}
+
+/**
+ * Verwendungszweck der Rechnung im Umsatz: wie die Bestellnummer ohne angrenzende Ziffer oder Buchstaben (Bestellung 4711
+ * steckt sonst in Bestellung 47110, Best 1042-A in Best 1042-AX), im Verwendungszweck, in der Referenz der Bank oder der
+ * End-to-End-ID.
+ */
+function umsatzNenntVerwendungszweck(tx: Pick<MatchTransaction, "purpose" | "bankReference" | "endToEndId">, zweck: string): boolean {
+  return [tx.purpose, tx.bankReference, tx.endToEndId].some((value) => value && purposeContainsNumber(value, zweck, "alphanumeric"));
+}
+
 /** Punkte für den Betrag: exakt, „Rechnung minus Korrektur“ (auch mit Skonto), Skonto, Kursdifferenz oder Teilbetrag */
 function betragsPunkte(tx: MatchTransaction, item: OpenItem) {
   const reasons: string[] = [];
@@ -220,6 +247,7 @@ function betragsPunkte(tx: MatchTransaction, item: OpenItem) {
 export function suggestMatches(tx: MatchTransaction, items: OpenItem[], limit = 3): Suggestion[] {
   const iban = tx.counterpartyIban?.replace(/\s/g, "").toUpperCase();
   const txWords = words(tx.counterpartyName);
+  const verwendungszwecke = eindeutigeVerwendungszwecke(items);
   const suggestions: Suggestion[] = [];
 
   for (const item of items) {
@@ -243,6 +271,10 @@ export function suggestMatches(tx: MatchTransaction, items: OpenItem[], limit = 
       // „abzgl. Korrektur 2026-004“: Die Nummer der Korrektur zeigt so sicher auf die Rechnung wie ihre eigene
       score += 40;
       reasons.push("Nummer der Korrektur im Verwendungszweck");
+    } else if (item.paymentReference && verwendungszwecke.has(compact(item.paymentReference)) && umsatzNenntVerwendungszweck(tx, item.paymentReference)) {
+      // Zählt wie die Rechnungsnummer, auch bei Teilbeträgen, aber nicht zusätzlich zu ihr
+      score += 40;
+      reasons.push("Verwendungszweck der Rechnung");
     }
     // Zahlungsdienstleister nennen die Bestellnummer statt der Rechnungsnummer („Payment for Order #…“). Sie entscheidet,
     // wenn mehrere Rechnungen denselben Betrag haben, und zählt deshalb wie die Referenz einer Überweisung aus Haben.

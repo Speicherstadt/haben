@@ -9,6 +9,7 @@ import { ELSTER_KIND_LABEL, elsterNotice, type ElsterKind } from "../../../lib/e
 import { formatDate, formatDateTime, formatLongDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getZm, submitZmMeldung } from "../../../server/functions/zm.ts";
+import { ZmVermerkAbschnitt } from "../../../components/umsatzsteuer/ZmAbgabeVermerken.tsx";
 import { ZmBestaetigung } from "../../../components/umsatzsteuer/ZmBestaetigung.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { zeitraumSchritt } from "../../../lib/jahre.ts";
@@ -182,11 +183,11 @@ function ZmSenden({ data }: { data: Data }) {
     <div className="stack">
       {data.sent && (
         <section className="card" aria-labelledby="zm-status-heading">
-          <h2 id="zm-status-heading">Übermittelt</h2>
+          <h2 id="zm-status-heading">{data.vermerk && data.submissions.every((s) => s.kind !== "send" || !s.ok) ? "Abgegeben" : "Übermittelt"}</h2>
           <p className="small" style={{ margin: 0 }}>
             {nichtsZuSenden
               ? "Die Meldung ist beim BZSt und stimmt mit den Rechnungen überein. Ändert sich etwas, sendest du hier eine Berichtigung."
-              : "Seit der Übermittlung haben sich Zeilen geändert. Berichtige die Meldung innerhalb eines Monats (§ 18a Abs. 10 UStG); gesendet werden nur diese Zeilen, eine entfallene mit 0 €."}
+              : `Seit der Abgabe haben sich Zeilen geändert. Berichtige die Meldung innerhalb eines Monats (§ 18a Abs. 10 UStG); gesendet werden nur diese Zeilen, eine entfallene mit 0 €.${data.vermerk ? " Hast du monatlich gemeldet, berichtige die Monatsmeldung dort, wo du sie abgegeben hast: Haben berichtigt nur das Quartal." : ""}`}
           </p>
           {!nichtsZuSenden && <ZeilenTable zeilen={naechste.zeilen} caption="Zeilen der Berichtigung" />}
         </section>
@@ -208,7 +209,10 @@ function ZmSenden({ data }: { data: Data }) {
           onSubmit={onSubmit}
         />
       )}
-      {data.submissions.length > 0 && (
+      {!data.sent && data.zeilen.length > 0 && (
+        <ZmVermerkAbschnitt period={data.period} zeilen={data.zeilen} today={data.today} gesperrt={fehler || !data.herstellerIdConfigured} />
+      )}
+      {(data.submissions.length > 0 || data.vermerk) && (
         <section className="card" aria-labelledby="zm-verlauf-heading">
           <h2 id="zm-verlauf-heading">Verlauf</h2>
           <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
@@ -228,6 +232,16 @@ function ZmSenden({ data }: { data: Data }) {
                 )}
               </li>
             ))}
+            {data.vermerk && (
+              <li>
+                Abgabe vermerkt (außerhalb von Haben) <OutcomeStatus ok>OK</OutcomeStatus> · abgegeben am {formatDate(data.vermerk.filedOn)} ·{" "}
+                {data.vermerk.zeilen.length} {data.vermerk.zeilen.length === 1 ? "Zeile" : "Zeilen"} · Kennung {data.vermerk.kennung}
+                {" · "}
+                <a href={`/api/protokoll/${data.vermerk.id}`} target="_blank" rel="noreferrer">
+                  Protokoll
+                </a>
+              </li>
+            )}
           </ul>
         </section>
       )}

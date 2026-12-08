@@ -48,6 +48,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       quoteId: replacement ? invoice.quoteId : null,
       advanceType: null,
       replacesInvoiceId: replacement ? invoice.id : null,
+      attachmentsInEInvoice: false,
       deducts: [],
     });
     const draft = await insertDraft(tx, input);

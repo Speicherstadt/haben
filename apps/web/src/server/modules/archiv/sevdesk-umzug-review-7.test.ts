@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * docs/sevdesk-belege.md: Das Stornopaar gilt nur, „wenn zu beiden keine Zahlung besteht; sonst
+ * docs/sevdesk.md: Das Stornopaar gilt nur, „wenn zu beiden keine Zahlung besteht; sonst
  * bleibt der Stand unklar“ (#472). settledOn liest payDate laut sevDesk-OpenAPI als „the date the end-customer has paid the invoice“.
  */
 

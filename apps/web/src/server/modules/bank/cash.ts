@@ -69,10 +69,13 @@ async function cashByDay(q: Db | Tx): Promise<Map<string, Cents>> {
   return days;
 }
 
-/** Prüft, ob der Bestand mit der neuen Bewegung an jedem Tag ab ihrem Datum nicht negativ wird */
-async function assertNeverNegative(tx: Tx, date: string, amount: Cents) {
-  if (amount > 0) return;
-  const days = await cashByDay(tx);
+/**
+ * Warum der Bestand mit der neuen Bewegung an einem Tag ab ihrem Datum negativ würde; null = er reicht. Ohne Sperre, auch
+ * für die Vorschau „So wird gebucht“ (#1975); wer bucht, sperrt vorher das Kassenbuch.
+ */
+export async function kassenbestandProblem(q: Db | Tx, date: string, amount: Cents): Promise<string | null> {
+  if (amount > 0) return null;
+  const days = await cashByDay(q);
   days.set(date, (days.get(date) ?? 0) + amount);
   // Bestand am Ende jedes Tages, aufsteigend
   let balance = 0;
@@ -81,9 +84,15 @@ async function assertNeverNegative(tx: Tx, date: string, amount: Cents) {
     // Erster Tag ab der neuen Bewegung, an dem der Bestand unter null fiele
     if (day >= date && balance < 0) {
       const [y, m, d] = day.split("-");
-      throw new CashError(`Der Kassenbestand würde am ${d}.${m}.${y} negativ (${formatEuro(balance)}). Erfasse vorher die Einlage oder Abhebung.`);
+      return `Der Kassenbestand würde am ${d}.${m}.${y} negativ (${formatEuro(balance)}). Erfasse vorher die Einlage oder Abhebung.`;
     }
   }
+  return null;
+}
+
+async function assertNeverNegative(tx: Tx, date: string, amount: Cents) {
+  const problem = await kassenbestandProblem(tx, date, amount);
+  if (problem) throw new CashError(problem);
 }
 
 /**

@@ -2,6 +2,7 @@ import { isCustomRate, MAX_BELEG_POSITIONEN, PRIVATENTNAHME } from "@haben/core"
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
+import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { ausWahl, gruppeMitKonten, kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
 import { kost1Auswahl } from "../../../components/KostenstelleWahl.tsx";
@@ -244,7 +245,7 @@ function PositionsZeile({
   const betragName = `${reverseCharge || basis === "netto" ? "Netto" : "Brutto"} Position ${nummer}${foreign ? ` in ${currencyCode}` : " in Euro"}`;
   return (
     <>
-      <div className="position-row" data-position={p.key}>
+      <div className="position-row" data-position={p.key} data-fund={`position-${nummer}`}>
         <div className="position-griff">{griff}</div>
         <div className="position-kategorie">
           <ZellenName>Kategorie</ZellenName>
@@ -273,16 +274,19 @@ function PositionsZeile({
         </div>
         <div className="position-text">
           <ZellenName>Beschreibung</ZellenName>
-          <input
-            className="zeilen-feld"
-            name={`beschreibung-${p.key}`}
-            autoComplete="off"
-            aria-label={`Beschreibung Position ${nummer}`}
-            value={p.description}
-            maxLength={200}
-            placeholder="Beschreibung (optional)"
-            onChange={(e) => updatePosition(p.key, { description: e.target.value })}
-          />
+          <div className="position-text-feld">
+            <FundMarke feld={`position-${nummer}`} />
+            <input
+              className="zeilen-feld"
+              name={`beschreibung-${p.key}`}
+              autoComplete="off"
+              aria-label={`Beschreibung Position ${nummer}`}
+              value={p.description}
+              maxLength={200}
+              placeholder="Beschreibung (optional)"
+              onChange={(e) => updatePosition(p.key, { description: e.target.value })}
+            />
+          </div>
         </div>
         {mitKost && <KostenstelleZelle f={f} data={data} p={p} nummer={nummer} />}
         <div className="position-betrag">

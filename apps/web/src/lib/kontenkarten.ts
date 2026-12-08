@@ -83,6 +83,7 @@ export function importWeg(format: string): string {
     "paypal-api": "PayPal",
     "etsy-ledger": "Etsy",
     "store-payout": "Auszahlung",
+    hand: "Von Hand",
   };
   return abruf[format] ?? "Datei";
 }

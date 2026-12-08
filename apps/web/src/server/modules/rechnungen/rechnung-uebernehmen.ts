@@ -35,6 +35,8 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   xml: string | null;
   /** Wo die Rechnung herkommt: ein Fremdsystem (externe Referenz) oder der Beleg des Quellprogramms beim Umzug */
   origin: { externalSource: string; externalId: string } | { lexofficeVoucherId: string };
+  /** Bestellnummer, Auftragsnummer und Verwendungszweck (BT-13, BT-14, BT-83) aus dem Fremdsystem (#2554); ohne Angabe leer */
+  referenzen?: { buyerOrderReference: string; sellerOrderReference: string; paymentReference: string };
   /**
    * Storno aus dem Fremdsystem (#1900): hebt die Rechnung `correctsId` auf und trägt deren Käufer, wie ein Storno in Haben
    * (buyerForFinalization); sonst eine Rechnung mit dem Käufer von heute
@@ -80,6 +82,7 @@ export async function createTakenOverInvoice(
       taxTreatment: p.taxTreatment,
       exemptionReason: p.exemptionReason ?? "",
       taxDetails: p.taxDetails ?? null,
+      ...p.referenzen,
       net: p.totals.net,
       tax: p.totals.tax,
       gross: p.totals.gross,

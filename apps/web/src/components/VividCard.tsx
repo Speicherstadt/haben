@@ -6,6 +6,7 @@ import { errorMessage, formatDate } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { connectVivid, type getVividSettings } from "../server/functions/vivid.ts";
 import { today as todayInGermany } from "../server/today.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { type Ergebnis, type Meldung, MeldungsListe, meldungenAus, VividZeilen } from "./VividAbruf.tsx";
@@ -75,7 +76,7 @@ function VerbindenForm({ onErgebnis }: { onErgebnis: (e: Ergebnis) => Promise<vo
         error={fehler("fetchFrom")}
         hint="Gilt für Konten, die noch nie abgerufen wurden. Vivid liefert die letzten 90 Tage. Ältere Umsätze importierst du vor dem Verbinden per Datei."
       >
-        {(control) => <input {...control} type="date" value={fetchFrom} max={today} onChange={(e) => setFetchFrom(e.target.value)} />}
+        {(control) => <DatumFeld {...control} value={fetchFrom} max={today} onChange={setFetchFrom} />}
       </Field>
       {error && (
         <div className="banner banner-danger" role="alert">

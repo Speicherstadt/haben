@@ -5,9 +5,9 @@ import { type ClientResponse, FinTSClient, FinTSConfig } from "lib-fints";
  * Sparkasse (#1587) lehnte die Bank die Anmeldung ohne Medium mit
  * 9955 / MBV07390100255 ab und akzeptierte „Alle Geräte“. Das ist eine beobachtete Bankbesonderheit,
  * keine allgemeine Bedeutung von 9955 (DK: Ein-Schritt-TAN-Verfahren nicht zugelassen).
- * lib-fints 1.5.3 setzt sonst „default“ und übernimmt BPD aus abgelehnten Antworten nicht:
- * https://github.com/robocode13/lib-fints/blob/v1.5.3/src/dialog.ts (getTanMediaName)
- * https://github.com/robocode13/lib-fints/blob/v1.5.3/src/interactions/customerInteraction.ts (handleClientResponse)
+ * lib-fints (bis 1.6.0) setzt sonst „default“ und übernimmt BPD aus abgelehnten Antworten nicht:
+ * https://github.com/robocode13/lib-fints/blob/v1.6.0/src/dialog.ts (getTanMediaName)
+ * https://github.com/robocode13/lib-fints/blob/v1.6.0/src/interactions/customerInteraction.ts (handleClientResponse)
  */
 const PUSH = 923;
 const MEDIUM = "Alle Geräte";

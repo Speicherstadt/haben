@@ -5,6 +5,7 @@ import { formatDate } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { addExternalBankSource } from "../server/functions/bank-quellen.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -72,7 +73,7 @@ function QuelleFreigeben({ account, onDone }: { account: { id: string; name: str
         {(control) => <input {...control} value={kennung} onChange={(e) => setKennung(e.target.value)} required maxLength={200} />}
       </Field>
       <Field label="Stichtag (optional)" hint="Erster Tag, den die Quelle liefert. Leer: der Tag nach dem letzten Umsatz des Kontos, ohne Umsatz heute.">
-        {(control) => <input {...control} type="date" value={stichtag} onChange={(e) => setStichtag(e.target.value)} />}
+        {(control) => <DatumFeld {...control} value={stichtag} onChange={setStichtag} />}
       </Field>
       <NoticeBanner notice={notice} />
       <div className="actions">

@@ -6,15 +6,18 @@ import {
   formatTaxRate,
   isCustomRate,
   MAX_BELEG_POSITIONEN,
-  parseEuro,
   type BasisPoints,
   type Cents,
 } from "@haben/core";
 import { flushSync } from "react-dom";
+import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { VorsteuerAnteil, zeilenAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { averageRateConfirmed, pendingRates, taxRateDate, taxRateFieldError } from "../../../lib/tax-rate-field.ts";
 import { gesamtLautBeleg, istAnteil, restFehlt } from "./-beleg-positionen.ts";
+import { saetzeOhnePosition } from "./-beleg-pruefung.ts";
+import { istAusgelesen, summenBetrag } from "./-beleg-satz-vom-beleg.ts";
+import { OhnePositionHinweise, OhnePositionZeilen } from "./-beleg-satz-vom-beleg.tsx";
 import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -47,16 +50,19 @@ export function BelegSummen({ f, data }: { f: DocumentFormState; data: Detail })
           {(saetze ?? []).map((s) => (
             <SatzZeilen key={s.taxRate} f={f} data={data} satz={s} />
           ))}
+          <OhnePositionZeilen f={f} data={data} />
           <GesamtZeile f={f} data={data} />
         </tbody>
       </table>
-      {((saetze ?? []).some((s) => istAusgelesen(f, data, s.taxRate)) || istAusgelesen(f, data, "gesamt")) && (
+      {[...(saetze ?? []).map((s) => s.taxRate), ...saetzeOhnePosition(f, Boolean(f.reverseCharge))].some((satz) => istAusgelesen(data.lautBeleg, f, satz)) ||
+      istAusgelesen(data.lautBeleg, f, "gesamt") ? (
         <p id="summen-legende" className="small muted summen-legende">
           <span className="muster" aria-hidden="true" />
           Gestrichelt und getönt: so ausgelesen, mit dem Beleg vergleichen.
         </p>
-      )}
+      ) : null}
       <div className="summen-ergebnis">
+        <OhnePositionHinweise f={f} />
         <RestBox f={f} />
       </div>
       {/* Ein Live-Bereich, der stehen bleibt (ein neu eingefügter würde oft nicht angesagt), mit dem Zustand ohne Betrag:
@@ -69,16 +75,7 @@ export function BelegSummen({ f, data }: { f: DocumentFormState; data: Detail })
   );
 }
 
-/** Steht in „laut Beleg“ der Wert, den die Auslesung gelesen hat (lautBelegGelesen auf dem Server)? */
-function istAusgelesen(f: DocumentFormState, data: Detail, feld: number | "gesamt"): boolean {
-  const gelesen = data.lautBeleg;
-  if (!gelesen) return false;
-  const text = feld === "gesamt" ? f.gesamt : (f.steuerLautBeleg[feld] ?? "");
-  const wert = feld === "gesamt" ? gelesen.gesamt : gelesen.steuer[feld];
-  return wert !== null && wert !== undefined && text.trim() !== "" && parseEuro(text) === wert;
-}
-
-const betrag = (f: DocumentFormState, cents: Cents) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
+const betrag = summenBetrag;
 
 /** aria-describedby eines Felds „laut Beleg“: Fehler und, wenn ausgelesen, die Legende */
 const beschreibung = (fehler: string | undefined, ausgelesen: boolean) =>
@@ -96,7 +93,9 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
         <td />
       </tr>
       <tr>
-        <th scope="row">{reverseCharge ? `USt ${rate}, von dir geschuldet` : `USt ${rate}`}</th>
+        <th scope="row">
+          {reverseCharge ? `USt ${rate}, von dir geschuldet` : `USt ${rate}`} <FundMarke feld={`steuer-${satz.taxRate}`} />
+        </th>
         {/* Die Steuer, die gebucht wird; steht laut Beleg eine andere, nennt der Hinweis die gerechnete */}
         <td className="num">
           {/* Bei § 13b und Erwerb rechnet Haben die Steuer immer aus dem Netto; eine Steuer laut Beleg gilt dort nicht */}
@@ -108,14 +107,15 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
         ) : (
           <td className="num">
             <input
-              className={istAusgelesen(f, data, satz.taxRate) ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
+              className={istAusgelesen(data.lautBeleg, f, satz.taxRate) ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
               inputMode="decimal"
               autoComplete="off"
+              data-fund={`steuer-${satz.taxRate}`}
               aria-label={`Umsatzsteuer ${rate} laut Beleg`}
               value={steuerLautBeleg[satz.taxRate] ?? ""}
               placeholder={formatDecimal(satz.berechnet)}
               aria-invalid={fehler ? true : undefined}
-              aria-describedby={beschreibung(fehler ? `steuer-${satz.taxRate}-fehler` : undefined, istAusgelesen(f, data, satz.taxRate))}
+              aria-describedby={beschreibung(fehler ? `steuer-${satz.taxRate}-fehler` : undefined, istAusgelesen(data.lautBeleg, f, satz.taxRate))}
               onChange={(e) => {
                 f.steuerGehalten.current.delete(satz.taxRate);
                 setSteuerLautBeleg((prev) => ({ ...prev, [satz.taxRate]: e.target.value }));
@@ -140,7 +140,9 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
   const fehler = error("gesamt") ?? error("rest");
   return (
     <tr className="summen-gesamt">
-      <th scope="row">{reverseCharge ? "Zu zahlen (netto)" : "Gesamt"}</th>
+      <th scope="row">
+        {reverseCharge ? "Zu zahlen (netto)" : "Gesamt"} <FundMarke feld="gesamt" />
+      </th>
       <td className="num">
         {gross === null ? "–" : betrag(f, gross)}
         {foreign && (
@@ -151,14 +153,15 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
       </td>
       <td className="num">
         <input
-          className={istAusgelesen(f, data, "gesamt") ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
+          className={istAusgelesen(data.lautBeleg, f, "gesamt") ? "zeilen-feld num summen-feld ausgelesen" : "zeilen-feld num summen-feld"}
           inputMode="decimal"
           autoComplete="off"
+          data-fund="gesamt"
           aria-label={`Gesamt laut Beleg${foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
           value={gesamt}
           placeholder="–"
           aria-invalid={fehler ? true : undefined}
-          aria-describedby={beschreibung(fehler ? "beleg-rest" : undefined, istAusgelesen(f, data, "gesamt"))}
+          aria-describedby={beschreibung(fehler ? "beleg-rest" : undefined, istAusgelesen(data.lautBeleg, f, "gesamt"))}
           onChange={(e) => {
             setGesamt(e.target.value);
             setDirty(true);
@@ -169,6 +172,9 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
   );
 }
 
+/** Sätze ohne Position, in denen ein Betrag steht; an ihnen hält das Buchen an */
+const saetzeOhnePositionMitBetrag = (f: DocumentFormState) => saetzeOhnePosition(f, Boolean(f.reverseCharge)).filter((satz) => f.steuerLautBeleg[satz]?.trim());
+
 /** Zustand des Abgleichs für den Live-Bereich, ohne Betrag; leer, solange nichts zu vergleichen ist */
 function abgleichZustand(f: DocumentFormState): string {
   const { rest, gesamt, error, saetze } = f;
@@ -176,6 +182,9 @@ function abgleichZustand(f: DocumentFormState): string {
   if (fehler) return fehler;
   if (!gesamt.trim()) return "Ohne Gesamt vom Beleg prüft Haben nichts nach.";
   if (rest === null || saetze === null) return "";
+  // Wie RestBox: Ein Satz ohne Position mit Betrag hält das Buchen an, dann stimmt es nicht
+  const ohne = saetzeOhnePositionMitBetrag(f);
+  if (rest === 0 && ohne.length > 0) return ohne.map((satz) => `${formatTaxRate(satz)} hat keine Position`).join(", ");
   if (rest === 0) return "Stimmt mit dem Beleg";
   return restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0) ? "Noch nicht alles verteilt" : "Zu viel verteilt";
 }
@@ -200,6 +209,8 @@ function RestBox({ f }: { f: DocumentFormState }) {
     );
   }
   if (rest === null || saetze === null) return null;
+  // Stimmt das Gesamt, steht aber ein Satz ohne Position da, sagt der Hinweis darüber, was fehlt
+  if (rest === 0 && saetzeOhnePositionMitBetrag(f).length > 0) return null;
   if (rest === 0) {
     return (
       <div id="beleg-rest" className="banner banner-ok">

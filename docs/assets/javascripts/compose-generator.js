@@ -146,6 +146,7 @@ export const envBlocks = (cfg) => [
       ["RESTIC_REPOSITORY", cfg.backupMode === "local" ? "" : cfg.resticRepository || PLATZHALTER],
       ["AWS_ACCESS_KEY_ID", cfg.backupMode === "s3" ? PLATZHALTER : ""],
       ["AWS_SECRET_ACCESS_KEY", cfg.backupMode === "s3" ? PLATZHALTER : ""],
+      ["AWS_DEFAULT_REGION", ""],
       ["BACKUP_TIME", cfg.backupTime],
       ["RESTORE_CHECK_DAYS", cfg.restoreCheckDays],
       ["RCLONE_CONFIG", ""],

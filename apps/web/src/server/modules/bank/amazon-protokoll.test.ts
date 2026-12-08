@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Protokoll der Amazon-Abrechnungen (Postgres)"
 
   it("nur übernommene und fremdwährige Reports gelten als abgeschlossen; Versuche bleiben offen", async () => {
     await withActor(actor, async (tx) => {
-      await bank.protokolliereAmazonVersuch(tx, { reportId: "R-GBP", ergebnis: "fremdwaehrung", currency: "GBP", marketplace: "Amazon.co.uk" });
+      await bank.protokolliereAmazonVersuch(tx, { reportId: "R-GBP", ergebnis: "fremdwaehrung", currency: "USD", marketplace: "Amazon.com" });
       await bank.protokolliereAmazonVersuch(tx, { reportId: "R-NL", ergebnis: "kein_konto", marketplace: "Amazon.nl", meldung: "Kein Konto" });
       await bank.protokolliereAmazonVersuch(tx, { reportId: "R-KAPUTT", ergebnis: "fehler", meldung: "kaputt" });
     });

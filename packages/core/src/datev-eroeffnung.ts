@@ -28,7 +28,15 @@ export const DATEV_OPENING_MAX_LINES = 500;
  * (Kreditoren) vor, die Sachkonten über 9000; ausgeglichen ist der Vortrag, wenn die drei zusammen null ergeben, nicht
  * jedes für sich (DATEV-Kontenrahmen SKR03/SKR04, Kontenklasse 9 „Vortragskonten“).
  */
-const isSaldenvortrag = (account: string) => /^900\d$/.test(account);
+export const isSaldenvortrag = (account: string) => /^900\d$/.test(account);
+
+/** Offene Vortragskonten: die Saldenvortragskonten 9000 bis 9009 als Summe, andere Konten der Klasse 9 je für sich */
+export function offeneVortragskonten(report: Abschluss): { saldenvortrag: number; einzeln: Abschluss["offeneVortraege"] } {
+  return {
+    saldenvortrag: report.offeneVortraege.filter((k) => isSaldenvortrag(k.account)).reduce((sum, k) => sum + k.saldo, 0),
+    einzeln: report.offeneVortraege.filter((k) => !isSaldenvortrag(k.account)),
+  };
+}
 
 const isCents = (value: number) => Number.isInteger(value) && value >= 0 && value <= 100_000_000_00;
 
@@ -94,13 +102,11 @@ export function datevOpeningIssues(lines: readonly ManualLine[], kontenrahmen: K
  */
 export function schlussbilanzIssues(report: Abschluss, name: (account: string) => string = () => ""): string[] {
   const konto = (account: string) => `${account}${name(account) ? ` ${name(account)}` : ""}`;
-  const vortrag = report.offeneVortraege.filter((k) => isSaldenvortrag(k.account)).reduce((sum, k) => sum + k.saldo, 0);
+  const { saldenvortrag, einzeln } = offeneVortragskonten(report);
   return [
     ...report.nichtZugeordnet.map((k) => `Konto ${konto(k.account)} (${formatEuro(k.saldo)}) hat keinen Posten in der Bilanz`),
-    ...(vortrag === 0 ? [] : [`Die Saldenvortragskonten 9000 bis 9009 sind zusammen nicht ausgeglichen (${formatEuro(vortrag)})`]),
-    ...report.offeneVortraege
-      .filter((k) => !isSaldenvortrag(k.account))
-      .map((k) => `Konto ${konto(k.account)} ist nicht ausgeglichen (${formatEuro(k.saldo)})`),
+    ...(saldenvortrag === 0 ? [] : [`Die Saldenvortragskonten 9000 bis 9009 sind zusammen nicht ausgeglichen (${formatEuro(saldenvortrag)})`]),
+    ...einzeln.map((k) => `Konto ${konto(k.account)} ist nicht ausgeglichen (${formatEuro(k.saldo)})`),
     ...(report.aktiva === report.passiva
       ? []
       : [`Die Schlussbilanz geht nicht auf: Aktiva ${formatEuro(report.aktiva)}, Passiva ${formatEuro(report.passiva)}`]),

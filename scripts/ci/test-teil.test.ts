@@ -39,6 +39,7 @@ describe("Vitest-Teile nach Gewicht (scripts/ci/test-teil.ts)", () => {
     expect(brauchtIsolation("process.env.FOO = 'bar';")).toBe(true);
     expect(brauchtIsolation(`// ${"@vitest-"}environment jsdom`)).toBe(true);
     expect(brauchtIsolation("await setupTestDb({ freshDb: true });")).toBe(true);
+    expect(brauchtIsolation("await pruefwertMail.runDuePruefwertMail(now);")).toBe(true);
   });
 
   it("parst gültige Teilangaben und lehnt ungültige ab", () => {

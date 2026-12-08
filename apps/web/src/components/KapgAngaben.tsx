@@ -7,6 +7,7 @@ import { useAction } from "../lib/use-action.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { type getAnnualReturns, saveKapgErklaerung } from "../server/functions/annual.ts";
 import { KapgAnteilseigner, type Person } from "./KapgAnteilseigner.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { type AngabenFormular, HOECHSTZAHL, kapgAngabenFehler, type Vertrag } from "./kapg-angaben-pruefung.ts";
@@ -219,16 +220,7 @@ export function KapgAngaben({ data }: { data: Data }) {
       >
         <div className="form-row cols-3">
           <Field label="Gegründet am (nur im Gründungsjahr)" error={pruefung.error("gruendung")}>
-            {(control) => (
-              <input
-                {...control}
-                type="date"
-                min={`${data.year}-01-01`}
-                max={`${data.year}-12-31`}
-                value={gruendung}
-                onChange={(e) => setGruendung(e.target.value)}
-              />
-            )}
+            {(control) => <DatumFeld {...control} min={`${data.year}-01-01`} max={`${data.year}-12-31`} value={gruendung} onChange={setGruendung} />}
           </Field>
           <Field label={<>Steuerliches Einlagekonto zum 31.12.{data.year - 1}</>} error={pruefung.error("einlagekonto")}>
             {(control) => <input {...control} inputMode="decimal" value={einlagekonto} onChange={(e) => setEinlagekonto(e.target.value)} />}

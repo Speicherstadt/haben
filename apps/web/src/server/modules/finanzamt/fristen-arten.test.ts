@@ -17,7 +17,7 @@ import { erklaerungFristen, vorauszahlungFristen, type Kontext } from "./fristen
 
 const PERSON = { veranlagung: "einzel", a: { vorname: "Max", name: "Muster", religion: "11" } };
 
-function kontext(rechtsform: "einzelunternehmen" | "gbr" | "gmbh"): Kontext {
+function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh"): Kontext {
   return {
     today: "2026-03-01",
     bis: "2027-03-01",
@@ -39,6 +39,9 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
   it("Einzelunternehmen mit persönlichen Angaben: dazu die Einkommensteuer", () => {
     expect(arten(erklaerungFristen(kontext("einzelunternehmen"), []))).toEqual(["ust", "euer", "est"]);
   });
+  it("e.K. behält Einkommensteuer und EÜR ohne Körperschaftsteuer", () => {
+    expect(arten(erklaerungFristen(kontext("ek"), []))).toEqual(["ust", "euer", "est"]);
+  });
 
   it("GmbH: Körperschaft- und Gewerbesteuer und E-Bilanz", () => {
     expect(arten(erklaerungFristen(kontext("gmbh"), []))).toEqual(["ust", "kst", "gewst", "ebilanz"]);
@@ -52,5 +55,8 @@ describe("Einkommensteuer-Vorauszahlungen je Rechtsform", () => {
 
   it("Einzelunternehmen: die Termine im Fenster", () => {
     expect(vorauszahlungFristen(kontext("einzelunternehmen")).map((f) => f.datum)).toEqual(["2026-03-10", "2026-06-10", "2026-09-10", "2026-12-10"]);
+  });
+  it("e.K. hat dieselben Einkommensteuer-Vorauszahlungstermine", () => {
+    expect(vorauszahlungFristen(kontext("ek"))).toEqual(vorauszahlungFristen(kontext("einzelunternehmen")));
   });
 });

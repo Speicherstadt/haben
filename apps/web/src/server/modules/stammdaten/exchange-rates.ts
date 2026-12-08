@@ -23,6 +23,13 @@ export async function rateForMonth(currency: string, month: string, q: Db | Tx =
   return row ?? null;
 }
 
+/** Alle gespeicherten Umsatzsteuer-Umrechnungskurse als synchrone Suche je Währung und Monat, wie die Parser sie brauchen */
+export async function exchangeRateLookup(q: Db | Tx = db): Promise<(currency: string, month: string) => string | null> {
+  const rows = await q.select().from(schema.exchangeRates);
+  const rates = new Map(rows.map((r) => [`${r.currency} ${r.month}`, r.rate]));
+  return (currency, month) => rates.get(`${currency} ${month}`) ?? null;
+}
+
 /** Kurs an einem Beleg oder einer Rechnung mit Herkunft */
 export interface RateFields {
   exchangeRate: string | null;

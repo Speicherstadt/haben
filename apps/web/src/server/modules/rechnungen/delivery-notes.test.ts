@@ -17,7 +17,7 @@ vi.mock("@haben/dokumente", async (importOriginal) => {
 
 /** Lieferschein als eigener Beleg zur festgeschriebenen Auftragsbestätigung (#2479, Entscheidungen in #1572) */
 describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
-  let notes: typeof import("./delivery-notes.ts");
+  let notes: typeof import("./delivery-notes.ts") & typeof import("./delivery-notes-read.ts");
   let quotes: typeof import("./quotes.ts");
   let confirmations: typeof import("./order-confirmations.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    notes = await import("./delivery-notes.ts");
+    notes = { ...(await import("./delivery-notes.ts")), ...(await import("./delivery-notes-read.ts")) };
     quotes = await import("./quotes.ts");
     confirmations = await import("./order-confirmations.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -268,5 +268,67 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     ).rejects.toThrow(/gehört nicht zur Auftragsbestätigung/);
     await notes.updateDeliveryNoteDraft(actor, id, { issueDate: "2026-10-05", deliveryDate: "2026-10-05", note: "", lines: [] });
     await expect(notes.finalizeDeliveryNote(actor, id)).rejects.toThrow(/Mindestens eine Position/);
+  });
+
+  // REST-API (#2433): Angaben beim Anlegen, Text je Position, Lieferanschrift am Entwurf, externe Referenz
+  it("legt mit Angaben an: nur genannte Positionen, angehängter Text, eigene Lieferanschrift, einmal je externer Referenz", async () => {
+    const { confirmation } = await ausAngebot();
+    const reference = { externalSource: "versand", externalId: "PAKET-1" };
+    const input = {
+      deliveryDate: "2026-10-07",
+      deliveryAddress: { name: "Baustelle Nord", strasse: "Feldweg 1", plz: "24103", ort: "Kiel", land: "DE" },
+      lines: [{ position: 2, quantity: 1_000, detail: "S/N 4711" }],
+    };
+    const [a, b] = await Promise.all([
+      notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", input, reference),
+      notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", input, reference),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect([a.created, b.created].sort()).toEqual([false, true]);
+    const draft = (await notes.getDeliveryNote(a.id))!;
+    expect(draft).toMatchObject({ deliveryDate: "2026-10-07", deliveryAddress: { ort: "Kiel" }, externalSource: "versand", externalId: "PAKET-1" });
+    expect(draft.lines.map((l) => [l.position, l.quantity, l.addedDetail])).toEqual([
+      [1, 0, ""],
+      [2, 1_000, "S/N 4711"],
+    ]);
+    await notes.finalizeDeliveryNote(actor, a.id);
+    expect(seen.notes.at(-1)).toMatchObject({ deliveryAddress: { name: "Baustelle Nord" }, lines: [{ description: "Montagesatz", detail: "S/N 4711" }] });
+    // Auch festgeschrieben bleibt die Referenz: ein weiterer Aufruf legt nichts an
+    expect(await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", input, reference)).toEqual({ id: a.id, created: false });
+    // Ohne Angabe die Lieferanschrift der Bestätigung, null = die des Kunden
+    const ohne = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    expect((await notes.getDeliveryNote(ohne.id))!.deliveryAddress).toMatchObject({ name: "Nordwerk Lager Süd" });
+    const kunde = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", { deliveryAddress: null });
+    expect((await notes.getDeliveryNote(kunde.id))!.deliveryAddress).toBeNull();
+  });
+
+  it("nennt bei unbekannter, doppelter Position und zu langem Text das Feld", async () => {
+    const confirmation = await bestaetigung();
+    const felder = async (lines: { position: number; quantity: number; detail?: string }[]) => {
+      try {
+        await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", { lines });
+      } catch (error) {
+        return (error as { felder: string[] }).felder;
+      }
+      return null;
+    };
+    expect(await felder([{ position: 9, quantity: 1_000 }])).toEqual(["lines.0.position"]);
+    expect(
+      await felder([
+        { position: 1, quantity: 1_000 },
+        { position: 1, quantity: 1_000 },
+      ]),
+    ).toEqual(["lines.1.position"]);
+    expect(await felder([{ position: 1, quantity: 1_000, detail: "x".repeat(2001) }])).toEqual(["lines.0.detail"]);
+  });
+
+  it("Ändern oder Löschen eines festgeschriebenen meldet DeliveryNoteLockedError (REST-API: 409)", async () => {
+    const confirmation = await bestaetigung();
+    const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.finalizeDeliveryNote(actor, id);
+    const input = { issueDate: "2026-10-05", deliveryDate: "2026-10-05", note: "", lines: [] };
+    await expect(notes.updateDeliveryNoteDraft(actor, id, input)).rejects.toBeInstanceOf(notes.DeliveryNoteLockedError);
+    await expect(notes.deleteDeliveryNoteDraft(actor, id)).rejects.toBeInstanceOf(notes.DeliveryNoteLockedError);
+    await expect(notes.deleteDeliveryNoteDraft(actor, crypto.randomUUID())).rejects.not.toBeInstanceOf(notes.DeliveryNoteLockedError);
   });
 });

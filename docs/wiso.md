@@ -7,10 +7,10 @@ description: >-
 
 # Umzug aus WISO EÜR & Kasse
 
-Für ein Einzelunternehmen mit EÜR bietet sich der Wechsel zum **1. Januar** an. Das letzte Jahr bleibt in WISO, das neue beginnt in Haben. Für Kontakte und Anlagen kann Haben einen CSV-Entwurf aus dem WISO-PDF erstellen. Die CSV für Artikel bereitest du selbst vor.
+Für ein Einzelunternehmen mit EÜR bietet sich der [Wechsel zum 1. Januar](umzug.md#wann-umziehen-am-besten-zum-jahreswechsel) an: Das letzte Jahr bleibt in WISO, das neue beginnt in Haben. Für Kontakte und Anlagen erstellt Haben einen CSV-Entwurf aus dem WISO-PDF, die CSV für Artikel bereitest du selbst vor. Was für jeden Umzug gilt, steht unter [Umzug nach Haben](umzug.md).
 
 > [!IMPORTANT]
-> Haben bietet als Rechtsform nur Einzelunternehmen, GbR, GmbH und UG an. Eine Partnerschaft ist damit derzeit nicht abgedeckt; richte sie nicht ersatzweise als Einzelunternehmen ein. GmbH und UG bilanzieren in Haben, dieser EÜR-Ablauf gilt für sie nicht. Bei einem Wechsel der Gewinnermittlung klärst du zuerst die Eignung mit der Steuerberatung; siehe [Einrichtung](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug).
+> Dieser EÜR-Ablauf gilt nicht für GmbH und UG, die in Haben bilanzieren. Eine Partnerschaft richtest du nicht ersatzweise als Einzelunternehmen ein; welche Rechtsformen Haben kennt, steht unter [Einrichtung](einrichtung.md#rechtsform-einzelunternehmen-gmbh-oder-ug). Bei einem Wechsel der Gewinnermittlung klärst du zuerst die Eignung mit der Steuerberatung.
 
 ## Was heute geht
 
@@ -24,21 +24,11 @@ Für ein Einzelunternehmen mit EÜR bietet sich der Wechsel zum **1. Januar** an
 | GoBD-Buchungsliste und SuSa | Unter **Archiv › Umzug › WISO** die beiden CSV-Dateien aus demselben Export abgleichen. Haben zeigt Abweichungen je Konto. |
 | Offene Rechnungen und Eingangsbelege | Kein automatischer WISO-Umzug; vor dem Start einzeln klären |
 
-Der CSV-Export der Buchungen (`Daten Export › Buchungen als CSV-Datei`) hat in WISO Steuer (Modul EÜR) dieselben 18 Spalten wie in WISO EÜR & Kasse und nutzt denselben Import. Für die übrigen Exporte von WISO Steuer sind gleiche Formate nicht bestätigt.
-
-Der Testlauf zeigt die Summen der CSV-Spalten **Soll** und **Haben**. Sie enthalten Teilbuchungen, neutrale Zeilen wie Saldovorträge und negative Zeilen mit ihrem Vorzeichen.
-
-Bei Fehlern zeigt der Testlauf die ersten 20 betroffenen CSV-Datensätze und zählt weitere Fehler. Die Nummer zählt die Kopfzeile und leere Zeilen mit. Ein Feld mit Zeilenumbruch gehört weiterhin zu einem Datensatz. Solange der Testlauf Fehler meldet, ist keine Übernahme möglich. Korrigiere den Export und starte den Testlauf erneut.
-
-Der **GoBD-Abgleich** vergleicht Anfangssalden, Soll- und Haben-Buchungssummen und Endsalden. In der geprüften SuSa aus WISO EÜR & Kasse ist der Soll-Überhang in `SaldoHaben` angegeben und der Haben-Überhang in `SaldoSoll`. Haben berücksichtigt diese Spaltenbelegung. [Anonymisierter WISO-Beispielexport](https://github.com/Speicherstadt/haben/issues/565#issuecomment-6770106423)
-
-Der Vergleich bezieht sich auf die beiden gewählten GoBD-Dateien. Der getrennte Import der Buchungs-CSV bleibt für die Archivübernahme zuständig.
-
-Die Buchungs-CSV enthält kein Rechnungs- oder Leistungsdatum. Das Archivdatum bleibt das Zahlungsdatum; Buchungs- und Wertstellungsdatum bleiben in den Quelldaten erhalten. Leistungsangaben bleiben unbekannt, auch bei bereits archivierten WISO-Buchungen. Ihre gespeicherten Daten und die Original-CSV bleiben unverändert.
+Den CSV-Export der Buchungen (`Daten Export › Buchungen als CSV-Datei`) aus WISO EÜR & Kasse oder WISO Steuer (Modul EÜR) prüft zuerst ein Testlauf; er zeigt die Summen der Spalten **Soll** und **Haben** und die fehlerhaften Datensätze. Solange er Fehler meldet, ist keine Übernahme möglich: Korrigiere den Export und starte ihn erneut. Der **GoBD-Abgleich** vergleicht je Konto Anfangssalden, Buchungssummen und Endsalden aus Buchungsliste und SuSa. Die Buchungs-CSV enthält kein Rechnungsdatum; das Archivdatum ist das Zahlungsdatum.
 
 ## 1. Das letzte WISO-Jahr abschließen und sichern
 
-1. Erfasse die letzten Buchungen des Jahres und **buche die Jahres-AfA in WISO**, bevor du das endgültige Anlagenverzeichnis ausgibst. In der geprüften WISO-Liste waren die Werte laufender GWG vor der AfA-Buchung noch vorläufig.
+1. Erfasse die letzten Buchungen des Jahres und **buche die Jahres-AfA in WISO**, bevor du das endgültige Anlagenverzeichnis ausgibst; vorher sind die Werte noch vorläufig.
 2. Gib danach das Anlagenverzeichnis einschließlich der Anlagendetails und Abschreibungspläne neu aus. Beim Wechsel zum 01.01.2027 brauchst du den Restbuchwert **zum 31.12.2026**.
 3. Sichere je Jahr den CSV-Export der Buchungen und den vollständigen Export für den Datenzugriff der Finanzverwaltung: `index.xml`, Firmenstammblatt, Kontenplan, Buchungsliste, Sachkonten, Summen- und Saldenliste sowie Umsatzsteuerjahresaufstellung.
 4. Sichere die Kontakt- und gegebenenfalls Artikellisten, Originalrechnungen und Belege, Kontoauszüge, EÜR und die Übermittlungsprotokolle deiner Steueranmeldungen und Erklärungen.
@@ -47,13 +37,11 @@ Bewahre diese Originale unverändert mit eindeutiger Jahreszuordnung und einer g
 
 Optional legst du die übrigen WISO-Dateien zusätzlich unter **Archiv › Originaldateien › Datei ablegen** mit Art **Sonstiges** und dem zugehörigen Geschäftsjahr ab. Die Buchungs-CSV übernimmst du stattdessen unter **Archiv › Umzug › WISO**, damit sowohl die Originaldatei als auch die einzelnen Buchungen durchsuchbar im Archiv landen. Wähle für keine der Dateien **DATEV-Buchungsstapel**: Die WISO-Rohdateien sind kein DATEV-Stapel.
 
-Ein unterjähriger Umstieg ist mit den geprüften Listen nicht geklärt: Sie zeigen den Restbuchwert zum 31.12. Für einen anderen Stichtag bräuchtest du einen verlässlichen Buchwert am Vortag und die passende bereits gebuchte AfA. Verwende dafür keinen Jahresendwert.
+Für einen Umstieg unter dem Jahr reichen diese Listen nicht: Sie zeigen den Restbuchwert zum 31.12. Verwende für einen anderen Stichtag keinen Jahresendwert.
 
 ## 2. Haben für das neue Jahr einrichten
 
-Trage vor der ersten Buchung die [Firmendaten](einrichtung.md#firmendaten) ein. Prüfe Kontenrahmen, Ist- oder Soll-Versteuerung und Kleinunternehmerstatus gegen den bisherigen Stand. Setze die nächste Rechnungsnummer so, dass keine bereits vergebene Nummer erneut verwendet wird.
-
-Lege den ersten Tag der Buchhaltung in Haben fest und plane den [Bankimport](bank.md) ab diesem Tag. Bei einem Wechsel der Bankquelle beachtest du die dort beschriebenen [Dubletten](bank.md#dubletten).
+Richte Haben ein wie unter [Voraussetzungen](umzug.md#voraussetzungen), dazu den Kleinunternehmerstatus wie in WISO. Setze die nächste Rechnungsnummer nach der letzten aus WISO und plane den [Bankimport](bank.md) ab dem ersten Tag in Haben.
 
 ## 3. Listen in CSV übertragen und prüfen
 
@@ -70,8 +58,7 @@ Vergleiche Namen und Anschriften im CSV-Entwurf mit dem PDF. In der Spalte **Rol
 - Übernimm die WISO-Kundennummer als **Kundennummer**, nicht ungeprüft als DATEV-Debitor. Bewahre führende Nullen bei der Vorbereitung als Text.
 - Führe umgebrochene Namen zusammen. Trenne Firma, Vor- und Nachname nur, wenn die Zuordnung eindeutig ist. Ein Ansprechpartner unter der Anschrift ist kein weiterer Kunde.
 - Lasse fehlende Angaben wie „k.A.“ leer. Prüfe die Rolle **Kunde**, **Lieferant** oder beide; Haben kennt keine eigene Interessentenrolle.
-- Ergänze **Land** ausdrücklich, etwa `DE`, `LU`, `BE` oder `LV`. Die geprüfte PDF-Liste gibt das WISO-Länderfeld nicht aus. Ohne Land setzt der CSV-Import Deutschland.
-- Präfixe wie `L - 1821` in der PLZ waren eigene Eingaben der WISO-Nutzer, keine verlässliche Länderkennzeichnung des Exports. Prüfe das tatsächliche Land und trenne es von der PLZ; bei Luxemburg etwa `Land = LU`, `PLZ = 1821`. Haben leitet das Land daraus nicht automatisch ab.
+- Ergänze **Land** ausdrücklich, etwa `DE`, `LU` oder `BE`; die PDF-Liste nennt es nicht, und ohne Land setzt der CSV-Import Deutschland. Präfixe in der PLZ wie `L - 1821` entfernst du (`Land = LU`, `PLZ = 1821`).
 
 Umsatz, Saldo, Kreditlimit und Zahlungsdauer aus der Kontaktliste sind keine einzelnen Rechnungen oder Zahlungen. Daraus entstehen beim Kontaktimport keine offenen Posten.
 
@@ -93,15 +80,15 @@ Wähle für die gesamte Datei den **Übernahmestichtag 01.01.** des ersten Haben
 | Abschreibungsplan | **Art** und **Abschreibung** nach den WISO-Anlagendetails wählen. Bei degressiver AfA zusätzlich den bisherigen **degressiven Satz** eintragen. |
 | RBW 31.12. des letzten WISO-Jahres | **Restbuchwert** |
 
-**Baugleiche Anlagen:** Haben vergleicht Bezeichnung, Anschaffungsdatum und Anschaffungskosten. Ist eine Inventarnummer oder Notiz eingetragen, zählt sie ebenfalls. Acht gleiche Stühle vom selben Tag kannst du mit ihrer jeweiligen WISO-Nummer einzeln übernehmen. Prüfe vor dem Speichern, ob alle acht Zeilen in der Vorschau als neu erscheinen. [Dubletten beim Anlagenimport](csv-import.md#anlagen)
+**Baugleiche Anlagen** übernimmst du einzeln mit ihrer WISO-Nummer als Inventarnummer ([Dubletten beim Anlagenimport](csv-import.md#anlagen)).
 
 **Zugänge und Teilabgänge:** Übernimm die Spalte „Zugänge/Teilabgänge“ nicht pauschal als Zuschlag zu den Anschaffungskosten. Prüfe je Anlage Art und Zeitpunkt der Veränderung, die fortgeführten Kosten und den Buchwert anhand der Details. Unklare Fälle klärst du mit der Steuerberatung, statt den Plan passend zu rechnen.
 
 **GWG und vollständig abgeschriebene Anlagen:** Wähle die Methode nach dem tatsächlichen Abschreibungsplan, nicht allein nach dem WISO-Konto. Vollständig abgeschriebene Anlagen musst du nicht übernehmen; die alten Nachweise bleiben in der Sicherung. Ein GWG aus dem Vorjahr mit positivem Restbuchwert wird vom CSV-Import abgelehnt. Prüfe zuerst, ob die letzte WISO-AfA wirklich gebucht und die Liste danach neu ausgegeben wurde.
 
-**Erinnerungswert 1 €:** Der CSV-Import hat dafür keine Spalte. Bei abgelaufener linearer Nutzungsdauer lehnt er einen positiven Restbuchwert ab. Setze den Wert nicht künstlich auf 0. Prüfe eine [manuelle Übernahme mit Erinnerungswert](anlagen.md#erinnerungswert); Haben unterstützt ihn bei linearer, degressiver und Elektro-AfA, nicht bei GWG, Sammelposten oder Computern mit einjähriger Nutzungsdauer. Passt der bisherige Plan dazu nicht eindeutig, kläre die Übernahme mit der Steuerberatung.
+**Erinnerungswert 1 €:** Der CSV-Import hat dafür keine Spalte und lehnt bei abgelaufener linearer Nutzungsdauer einen positiven Restbuchwert ab. Setze den Wert nicht künstlich auf 0, sondern übernimm die Anlage [von Hand mit Erinnerungswert](anlagen.md#erinnerungswert); passt der bisherige Plan dazu nicht eindeutig, kläre das mit der Steuerberatung.
 
-Vergleiche nach der Übernahme Anzahl, Anschaffungskosten und Restbuchwerte mit dem endgültigen Verzeichnis je Anlagengruppe. Prüfe anschließend die einzelnen Abschreibungspläne in Haben. [Private Kfz-Nutzung](anlagen.md#private-nutzung-von-firmenwagen) und [Abgänge](anlagen.md#abgang) kommen nicht per CSV mit. Der Anlagenimport selbst bucht nichts; die Eröffnung entsteht erst mit der ersten AfA-Buchung ([CSV-Import](csv-import.md#was-der-import-bucht-nichts)).
+Vergleiche nach der Übernahme Anzahl, Anschaffungskosten und Restbuchwerte mit dem endgültigen Verzeichnis je Anlagengruppe. Was der Import nicht übernimmt und nicht bucht, steht unter [CSV-Import](csv-import.md#anlagen).
 
 ### Artikel, falls benötigt
 

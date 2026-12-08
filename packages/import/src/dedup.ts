@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import type { ParsedTransaction } from "./types.ts";
 
-type HashInput = Pick<ParsedTransaction, "bookingDate" | "amount" | "counterpartyIban" | "purpose" | "hashPurpose">;
+type HashInput = Pick<ParsedTransaction, "bookingDate" | "amount" | "hashAmount" | "counterpartyIban" | "purpose" | "hashPurpose">;
 
 function key(t: HashInput): string {
   const iban = (t.counterpartyIban ?? "").replace(/\s+/g, "").toUpperCase();
   const purpose = (t.hashPurpose ?? t.purpose).toLowerCase().replace(/\s+/g, " ").trim();
-  return [t.bookingDate, String(t.amount), iban, purpose].join("|");
+  return [t.bookingDate, String(t.hashAmount ?? t.amount), iban, purpose].join("|");
 }
 
 /**

@@ -6,7 +6,10 @@ const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins
 
 /** Der Lauf hat nichts Neues gefunden und ist sauber zu Ende gegangen; der Scheduler lässt dann die Meldung weg */
 export function istNichtsNeues(e: AmazonAbrufErgebnis): boolean {
-  return e.uebernommen.length + e.fremdwaehrung.length + e.ohneKonto.length + e.mehrdeutig.length + e.fehler.length + e.nichtGeprueft === 0 && !e.abbruch;
+  return (
+    e.uebernommen.length + e.fremdwaehrung.length + e.keinKurs.length + e.ohneKonto.length + e.mehrdeutig.length + e.fehler.length + e.nichtGeprueft === 0 &&
+    !e.abbruch
+  );
 }
 
 /** Meldungen für die Seite Bank, in derselben Form wie die des Dateiimports */
@@ -31,7 +34,14 @@ export function abrufMeldungen(e: AmazonAbrufErgebnis): AbrufMeldung[] {
     const liste = e.fremdwaehrung.map((f) => `${f.marketplace} in ${f.currency}`).join(", ");
     meldungen.push({
       tone: "info",
-      text: `${anzahl(e.fremdwaehrung.length, "Abrechnung", "Abrechnungen")} in Fremdwährung nicht übernommen (${liste}); Haben übernimmt nur Euro.`,
+      text: `${anzahl(e.fremdwaehrung.length, "Abrechnung", "Abrechnungen")} in Fremdwährung nicht übernommen (${liste}); Haben übernimmt Euro, GBP, PLN und SEK.`,
+    });
+  }
+  if (e.keinKurs.length > 0) {
+    const fehlend = [...new Set(e.keinKurs.map((k) => `${k.currency} ${k.month.slice(5, 7)}/${k.month.slice(0, 4)}`))];
+    meldungen.push({
+      tone: "info",
+      text: `${anzahl(e.keinKurs.length, "Abrechnung", "Abrechnungen")} nicht übernommen: Es fehlt der Umsatzsteuer-Umrechnungskurs (${fehlend.join(", ")}). Trage ihn unter Einstellungen › Fremdwährung ein; der nächste Abruf holt die Abrechnung nach.`,
     });
   }
   const ohne = [...new Set(e.ohneKonto)];

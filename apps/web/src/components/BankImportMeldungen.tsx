@@ -21,14 +21,24 @@ export type ImportMessage = {
 
 type Importiert = Omit<ImportedCsv, "mitZuordnung" | "zuordnungGespeichert"> & Partial<Pick<ImportedCsv, "mitZuordnung" | "zuordnungGespeichert">>;
 
-function datumsspanne({ von, bis }: AbrufAusgelassen): string {
+function datumsspanne({ von, bis }: Pick<AbrufAusgelassen, "von" | "bis">): string {
   return von === bis ? formatDate(von) : `${formatDate(von)} bis ${formatDate(bis)}`;
+}
+
+const umsatzAnzahl = (anzahl: number) => (anzahl === 1 ? "1 Umsatz" : `${anzahl} Umsätze`);
+
+/** Zeilen der Datei bis zum letzten Umsatz von Hand übernimmt Haben nicht (#1867) */
+function vonHandMeldungen(r: Importiert): ImportMessage[] {
+  const hand = r.vonHandAusgelassen;
+  if (!hand) return [];
+  const text = `${r.filename}: ${umsatzAnzahl(hand.anzahl)} vom ${datumsspanne(hand)} für ${r.accountName} nicht importiert. Bis ${formatDate(hand.letzterEintrag)} hast du die Umsätze von Hand eingetragen.`;
+  return [{ tone: "info", text }];
 }
 
 function abrufMeldungen(r: Importiert, file: File | undefined): ImportMessage[] {
   const abruf = r.abrufAusgelassen;
   if (!abruf) return [];
-  const umsaetze = abruf.anzahl === 1 ? "1 Umsatz" : `${abruf.anzahl} Umsätze`;
+  const umsaetze = umsatzAnzahl(abruf.anzahl);
   return [
     {
       tone: "info",
@@ -47,6 +57,7 @@ export function importMessages(r: Importiert, file?: File): ImportMessage[] {
       datei: r.mitZuordnung && file ? { file, aktion: "Zuordnung ändern" } : undefined,
     },
     ...abrufMeldungen(r, file),
+    ...vonHandMeldungen(r),
     ...(r.gap ? [{ tone: "danger" as const, text: r.gap }] : []),
     ...(r.quelle ? [{ tone: "danger" as const, text: r.quelle }] : []),
     ...r.warnings.map((w) => ({ tone: "info" as const, text: `${r.filename}: ${w}` })),

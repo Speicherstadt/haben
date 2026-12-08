@@ -33,8 +33,7 @@ function EditorDesignPanel({ kind, lines, ...rest }: EditorDesignPanelProps) {
 
 export function InvoiceEditor(props: InvoiceEditorProps) {
   const editor = useInvoiceEditor(props);
-  const { alreadyPaid, attachments, busy, copySource, form, format, id, kind, onSave, parsed, prepareCopy, quote, run, schluss, seller, setConfirmingDelete } =
-    editor;
+  const { alreadyPaid, attachments, busy, copySource, form, format, kind, onSave, parsed, prepareCopy, quote, run, schluss, seller } = editor;
   const onCopy = useInvoiceCopy(copySource, { busy, run }, prepareCopy);
   const preview = useDocumentPreview();
   const designDraft = useDesignDraft(seller.design);
@@ -43,7 +42,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   return (
     <>
       <InvoiceEditorDialogs editor={editor} />
-      <InvoiceEditorHead editor={editor} preview={preview} replaces={props.replaces} />
+      <InvoiceEditorHead editor={editor} preview={preview} replaces={props.replaces} onCopy={onCopy} />
 
       <PreviewLayout
         preview={preview}
@@ -78,13 +77,6 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
                   : "Nach dem Festschreiben bekommt die Rechnung ihre endgültige Nummer und ist nicht mehr änderbar. Korrekturen laufen über eine Stornorechnung oder Rechnungskorrektur."}
               </span>
             </div>
-            {id && (
-              <div className="actions">
-                <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(true)} disabled={busy}>
-                  Entwurf löschen
-                </button>
-              </div>
-            )}
           </fieldset>
         </form>
       </PreviewLayout>

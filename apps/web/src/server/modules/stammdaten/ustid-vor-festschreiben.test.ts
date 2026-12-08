@@ -100,7 +100,8 @@ describe.skipIf(!testDatabaseUrl)("USt-IdNr. vor dem Festschreiben bestätigen (
 
   it("eine Nummer, die das Festschreiben sperrt, ergibt die Sperre statt eines Hinweises, ohne Abfrage", async () => {
     // Seit #1433 sperrt der Aufbau auch bei Reverse Charge (treatmentIssues); die Rückfrage sagt das, nicht „geht trotzdem“
-    await contacts.updateContact(actor, contactId, kontakt("ATU1234"));
+    // Stand von vor der Prüfung: eine alte Nummer im falschen Aufbau bleibt gespeichert
+    await sql`update contacts set ust_id = 'ATU1234' where id = ${contactId}`;
     expect(await modul.ustIdVorFestschreiben(actor, contactId, "reverse_charge", AM_TAG, dienst().via)).toEqual({
       hinweis: "ATU1234: eine USt-IdNr. aus Österreich hat nach AT ein U und acht Ziffern.",
       sperrt: true,
@@ -116,7 +117,8 @@ describe.skipIf(!testDatabaseUrl)("USt-IdNr. vor dem Festschreiben bestätigen (
     });
     // Auch abgeschaltet: Die Sperre kommt nicht vom BZSt. Nordirland sperrt bei einer Leistung, bei einer Lieferung nicht
     process.env.HABEN_EVATR = "off";
-    await contacts.updateContact(actor, contactId, kontakt("ATU1234"));
+    // Stand von vor der Prüfung: eine alte Nummer im falschen Aufbau bleibt gespeichert
+    await sql`update contacts set ust_id = 'ATU1234' where id = ${contactId}`;
     expect((await modul.ustIdVorFestschreiben(actor, contactId, "reverse_charge", AM_TAG, dienst().via)).sperrt).toBe(true);
     await contacts.updateContact(actor, contactId, kontakt("XI123456789"));
     expect(await modul.ustIdVorFestschreiben(actor, contactId, "reverse_charge", AM_TAG, dienst().via)).toEqual({

@@ -189,3 +189,14 @@ describe.each(["deploy/synology/compose.yml", "deploy/truenas/compose.yml"])("%s
     }
   });
 });
+
+describe("deploy/compose.yml – S3-Region", () => {
+  // Ohne diese Zeile käme die Region aus der .env nie an; restic signierte bei Cloudflare R2 still mit us-east-1
+  test("reicht AWS_DEFAULT_REGION an backup und restore durch", () => {
+    const { services } = Bun.YAML.parse(text("deploy/compose.yml")) as { services: Record<string, { environment?: Record<string, string> }> };
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: Variable für Compose, kein Template-String
+    const erwartet = "${AWS_DEFAULT_REGION:-}";
+    expect(services.backup.environment?.AWS_DEFAULT_REGION).toBe(erwartet);
+    expect(services.restore.environment?.AWS_DEFAULT_REGION).toBe(erwartet);
+  });
+});

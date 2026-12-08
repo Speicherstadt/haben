@@ -23,16 +23,18 @@ export function useKontoAbruf(
     connecting,
     setConnecting,
     result,
+    wahl,
     von,
   }: {
     fintsZustand: FintsZustand;
     connecting: boolean;
     setConnecting: (v: boolean) => void;
     result: { ok: boolean; message: string } | null;
+    wahl: { id: string; hinweis: string | null } | null;
     von: "/bank" | "/bank/verbindungen";
   },
 ) {
-  const eb = useEnableBankingAbruf({ sync: data.sync, connecting, setConnecting, result, von });
+  const eb = useEnableBankingAbruf({ sync: data.sync, connecting, setConnecting, result, wahl, von });
   const fints = useFintsAbruf(data.fints, fintsZustand);
   const psp = usePspAbruf(data.zahlungsdienstleister);
 
@@ -72,6 +74,12 @@ export function useKontoAbruf(
     else if (v.psp) psp.bearbeiten(v.psp);
   }
 
+  /** „Konten wählen“ bei Enable Banking (#2168), ohne neue Anmeldung bei der Bank */
+  function kontenWaehlen(z: Zugang) {
+    const v = finde(z);
+    if (v.eb) eb.kontenWaehlen(v.eb);
+  }
+
   function trennen(z: Zugang) {
     const v = finde(z);
     if (v.eb) eb.trennenFragen(v.eb);
@@ -101,6 +109,7 @@ export function useKontoAbruf(
     abrufen,
     laeuft,
     zugangAendern,
+    kontenWaehlen,
     trennen,
     alleAbrufen,
     /** Eine Anfrage läuft irgendwo: „Alle abrufen“ wartet */
@@ -156,6 +165,7 @@ export function LoesungKnopf({
   const onClick = () => {
     if (loesung.art === "datei" || !z) dateiFuer(karte.id);
     else if (loesung.art === "abrufen") void abruf.abrufen(z);
+    else if (loesung.art === "waehlen") abruf.kontenWaehlen(z);
     else abruf.zugangAendern(z);
   };
   // „Zugang ändern“ bei FinTS wartet wie „Jetzt abrufen“, solange an einer Zeile ein Schritt der Bank offen ist

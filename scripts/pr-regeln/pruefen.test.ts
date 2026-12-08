@@ -65,7 +65,8 @@ describe("pruefen.ts lokal", () => {
 });
 
 describe("pruefen.ts: lange Seiten der Doku", () => {
-  const woerter = (n: number) => `${"wort ".repeat(n)}\n`;
+  // Absätze zu zehn Wörtern, damit nur die Länge der Seite zählt, nicht der Hinweis auf lange Absätze
+  const woerter = (n: number) => `${Array.from({ length: Math.ceil(n / 10) }, (_, i) => "wort ".repeat(Math.min(10, n - i * 10))).join("\n\n")}\n`;
 
   beforeAll(() => {
     git("checkout", "-q", "main");
@@ -89,6 +90,13 @@ describe("pruefen.ts: lange Seiten der Doku", () => {
     git("add", ".");
     git("commit", "-qm", "Doku: Seite umbenannt");
     expect(pruefen("--basis", "main").ausgabe).not.toContain("docs/umbenannt.md");
+  });
+
+  it("weist auf einen neuen langen Absatz hin", () => {
+    datei("docs/lang.md", `${woerter(9000)}\n${"neu ".repeat(101)}\n`);
+    git("add", ".");
+    git("commit", "-qm", "Doku: langer Absatz");
+    expect(pruefen("--basis", "main").ausgabe).toMatch(/^Hinweis: docs\/lang\.md: Absatz mit 101 Wörtern/m);
   });
 });
 

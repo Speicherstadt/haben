@@ -16,8 +16,8 @@
   {%- set weiterleitung = page.meta.weiterleitung if page and page.meta and page.meta.weiterleitung else none -%}
   {%- if weiterleitung %}
     <meta http-equiv="refresh" content="0; url={{ weiterleitung }}">
-    {#- Mit JavaScript nimmt die Weiterleitung den Abschnitt des alten Links mit (#…) -#}
-    <script>location.replace({{ weiterleitung | tojson }} + location.hash)</script>
+    {#- Mit JavaScript nimmt die Weiterleitung den Abschnitt des alten Links mit (#…); er ersetzt einen Anker im Ziel -#}
+    <script>var ziel = {{ weiterleitung | tojson }}; location.replace(location.hash ? ziel.split("#")[0] + location.hash : ziel)</script>
   {%- endif %}
   {%- if not page or not page.canonical_url or weiterleitung %}
     {#- Die 404-Seite (ohne canonical_url) und Weiterleitungen gehören nicht in den Index -#}

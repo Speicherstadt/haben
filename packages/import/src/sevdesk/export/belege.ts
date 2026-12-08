@@ -5,7 +5,7 @@ import type { SevBelegInfo, SevExportDirection, SevExportDocument, SevExportLine
 
 /*
  * Belege aus den Zeilen der Buchungsstapel. Ein Beleg ist eine GUID aus dem Beleglink (`BEDI "<guid>"`): Am
- * Jahresexport aus 1.0 gehört jede GUID zu genau einer Datei (docs/sevdesk-export.md). Zeilen ohne Beleglink werden nur
+ * Jahresexport aus 1.0 gehört jede GUID zu genau einer Datei (docs/sevdesk.md). Zeilen ohne Beleglink werden nur
  * dann ein Beleg, wenn sie Netto, Steuer oder Satz in Beleginfo tragen und auf einem Erlös- oder Aufwandskonto
  * stehen. Ihr Schlüssel ist Belegnummer plus Belegdatum, denn wiederkehrende Belege teilen die Nummer, dazu
  * Personenkonto und Kontoart, denn zwei Lieferanten können dieselbe Rechnungsnummer am selben Tag vergeben.

@@ -140,6 +140,7 @@ export const TEXTS = {
     legal: {
       legalForm: "Rechtsform",
       seat: "Sitz der Gesellschaft",
+      establishment: "Ort der Handelsniederlassung",
       registerCourt: "Registergericht",
       managingDirectors: "Geschäftsführung",
       supervisoryBoardChair: "Vorsitz des Aufsichtsrats",
@@ -259,6 +260,7 @@ export const TEXTS = {
     legal: {
       legalForm: "Legal form",
       seat: "Registered office",
+      establishment: "Place of business",
       registerCourt: "Register court",
       managingDirectors: "Managing directors",
       supervisoryBoardChair: "Chair of the supervisory board",

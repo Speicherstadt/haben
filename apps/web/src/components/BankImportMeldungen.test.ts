@@ -48,3 +48,13 @@ describe("Meldungen für beim Dateiimport ausgelassene Abrufumsätze", () => {
     expect(importMessages(importe, new File(["Testdaten"], importe.filename))).toHaveLength(1);
   });
 });
+
+describe("Meldung für Zeilen bis zum letzten Umsatz von Hand (#1867)", () => {
+  it("nennt Anzahl, Zeitraum und den letzten Tag von Hand, ohne Ausnahme anzubieten", () => {
+    const meldungen = importMessages({ ...importe, vonHandAusgelassen: { anzahl: 1, von: "2026-04-02", bis: "2026-04-02", letzterEintrag: "2026-04-05" } });
+    expect(meldungen[1]).toEqual({
+      tone: "info",
+      text: "auszug.csv: 1 Umsatz vom 02.04.2026 für Musterkonto nicht importiert. Bis 05.04.2026 hast du die Umsätze von Hand eingetragen.",
+    });
+  });
+});

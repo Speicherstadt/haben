@@ -2,12 +2,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Eine Auswahl (components/Select.tsx) bedienen wie `selectOption` ein `<select>`: Knopf klicken, Eintrag nach seiner
- * Bezeichnung wählen. Der Knopf zeigt danach die Bezeichnung; Beschreibung und Grund gehören nicht zum Namen des Eintrags.
+ * Bezeichnung wählen. Der Knopf zeigt danach die Bezeichnung, bei Steuerbehandlungen davor den Ort (`kurz`); deshalb
+ * prüft er, dass sie darin steht. Beschreibung und Grund gehören nicht zum Namen des Eintrags.
  */
 export async function pickOption(field: Locator, item: string): Promise<void> {
   await field.click();
   await (await optionList(field)).getByRole("option", { name: item, exact: true }).click();
-  await expect(field).toHaveText(item);
+  await expect(field).toContainText(item);
   await expect(field).toHaveAttribute("aria-expanded", "false");
 }
 
@@ -28,7 +29,7 @@ export async function pickOptionByKeyboard(field: Locator, item: string): Promis
   await keyboard.press("Home");
   for (let i = 0; i < names.indexOf(item); i++) await keyboard.press("ArrowDown");
   await keyboard.press("Enter");
-  await expect(field).toHaveText(item);
+  await expect(field).toContainText(item);
 }
 
 /** Eine Aktion in der Fußzeile der offenen Liste (OptionList), etwa „Neuen Kunden anlegen“: ein Knopf, keine Option */

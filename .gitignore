@@ -22,6 +22,10 @@ site/
 # Tests der Erweiterung für das Änderungsdatum (scripts/doku-aenderungsdatum)
 __pycache__/
 
+# FinTS-Registrierungsnummer, wie das Image sie mitbringt (Containerfile): Im Dev-Container liegt das Repository unter
+# /app, eine zum Ausprobieren angelegte Datei gehört nicht in einen Commit
+/fints-produkt-id
+
 # macOS
 .DS_Store
 

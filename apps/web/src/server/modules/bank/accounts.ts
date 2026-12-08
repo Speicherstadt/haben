@@ -1,7 +1,7 @@
 // Bankkonten und Konten der Zahlungsdienstleister: anlegen, ändern, auflisten
 
 import { BankError } from "./bank-error.ts";
-import { AMAZON_MARKETPLACES, gruppiereGebuehren, type OwnAccount, PAYMENT_PROVIDER_KEYS } from "@haben/core";
+import { AMAZON_MARKETPLACES, gruppiereGebuehren, isValidIban, type OwnAccount, PAYMENT_PROVIDER_KEYS } from "@haben/core";
 import { and, asc, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -23,7 +23,9 @@ export const accountSchema = z.object({
   iban: z
     .string()
     .transform(normalizeIban)
-    .pipe(z.string().regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ungültig")),
+    // Wie das Zahlungskonto (bankverbindungSchema): Form und Prüfziffer nach ISO 13616. Nur der Dialog läuft über dieses
+    // Schema; Import und Abruf legen Konten über accountForIban an, dort bleibt die Prüfung beim Import der Datei.
+    .refine(isValidIban, "IBAN ist ungültig (Prüfziffer oder Länge)"),
   /** Eigenes Bank-Sachkonto (#1853); ohne Angabe die Bank 1200 bzw. 1800 */
   bankLedgerIndex: bankLedgerIndexSchema.default(null),
 });
@@ -241,6 +243,7 @@ export async function ownAccounts(): Promise<OwnAccount[]> {
       iban: schema.bankAccounts.iban,
       purpose: schema.bankAccounts.purpose,
       provider: schema.bankAccounts.provider,
+      marketplace: schema.bankAccounts.marketplace,
     })
     .from(schema.bankAccounts)
     .where(isNull(schema.bankAccounts.excludedAt));

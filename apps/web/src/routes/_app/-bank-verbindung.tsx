@@ -7,23 +7,27 @@ import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { connectBank, disconnectBank, getEnableBanks, syncBankConnection } from "../../server/functions/bank.ts";
 import { today as todayInGermany } from "../../server/today.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { Field } from "../../components/Field.tsx";
 import type { Data } from "./-bank-daten.ts";
+import { KontenwahlForm } from "./-bank-kontenwahl.tsx";
 
 export type Sync = Data["sync"];
 type Verbindung = Sync["connections"][number];
 type Meldung = { tone: "ok" | "danger" | "info"; text: string };
 
 /**
- * Abruf über Enable Banking an den Zeilen der Konten (#1951): „Jetzt abrufen“, „Neu anmelden“ (Zustimmung erneuern) und
- * „Trennen“, dazu der Bereich mit dem Formular „Bank verbinden“, der Rückmeldung der Bank nach der Anmeldung und den
- * Meldungen. Die Seite ruft den Hook einmal auf und stellt `bereich` dorthin, wo Formular und Meldungen erscheinen.
+ * Abruf über Enable Banking an den Zeilen der Konten (#1951): „Jetzt abrufen“, „Konten wählen“ (#2168), „Neu anmelden“
+ * (Zustimmung erneuern) und „Trennen“, dazu der Bereich mit dem Formular „Bank verbinden“, der Rückmeldung der Bank nach
+ * der Anmeldung, der Wahl der Konten und den Meldungen. Die Seite ruft den Hook einmal auf und stellt `bereich` dorthin,
+ * wo Formular und Meldungen erscheinen.
  */
 export function useEnableBankingAbruf({
   sync,
   connecting,
   setConnecting,
   result,
+  wahl,
   von,
 }: {
   sync: Sync;
@@ -31,6 +35,8 @@ export function useEnableBankingAbruf({
   setConnecting: (v: boolean) => void;
   /** Rückmeldung nach der Anmeldung bei der Bank aus der Adresse (abruf, meldung) */
   result: { ok: boolean; message: string } | null;
+  /** Nach der Rückleitung: Die Zustimmung wartet auf die Wahl der Konten (wahl, meldung mit Hinweisen zu den Konten) */
+  wahl: { id: string; hinweis: string | null } | null;
   von: "/bank" | "/bank/verbindungen";
 }) {
   const router = useRouter();
@@ -41,6 +47,14 @@ export function useEnableBankingAbruf({
   const [busy, setBusy] = useState<string | null>(null);
   const [trennt, setTrennt] = useState<Verbindung | null>(null);
   const [messages, setMessages] = useState<Meldung[]>([]);
+  // Die Rückleitung der Bank lädt die Seite neu; danach öffnet „Konten wählen“ an einer Zeile die Wahl
+  const [waehlt, setWaehlt] = useState(wahl);
+
+  /** Schließt „Konten wählen“; die Wahl aus der Rückleitung fällt aus der Adresse, sonst käme sie beim Neuladen wieder */
+  function wahlSchliessen() {
+    setWaehlt(null);
+    if (wahl) void navigate({ search: (prev) => ({ ...prev, wahl: undefined, meldung: undefined }), replace: true });
+  }
 
   async function run(id: string, work: () => Promise<void>) {
     setBusy(id);
@@ -70,6 +84,11 @@ export function useEnableBankingAbruf({
       window.location.assign(url);
     });
 
+  const kontenWaehlen = (c: Verbindung) => {
+    setMessages([]);
+    setWaehlt({ id: c.id, hinweis: null });
+  };
+
   const bereich = (
     <>
       {result && (
@@ -85,6 +104,19 @@ export function useEnableBankingAbruf({
         </div>
       )}
       {connecting && <ConnectForm onCancel={() => setConnecting(false)} callbackUrl={sync.callbackUrl} connect={connectFn} />}
+      {waehlt && (
+        <KontenwahlForm
+          key={waehlt.id}
+          id={waehlt.id}
+          hinweis={waehlt.hinweis}
+          onAbbrechen={wahlSchliessen}
+          onFertig={(r) => {
+            setMessages([{ tone: r.ok ? "ok" : "danger", text: r.message }]);
+            wahlSchliessen();
+            void router.invalidate();
+          }}
+        />
+      )}
       <ConfirmDialog
         open={trennt !== null}
         title={`Verbindung zu ${trennt?.aspspName} trennen?`}
@@ -121,8 +153,9 @@ export function useEnableBankingAbruf({
     laeuft: (c: Verbindung) => (busy === c.id ? "abruf" : busy === `x-${c.id}` ? "trennen" : null),
     abrufen,
     erneuern,
+    kontenWaehlen,
     trennenFragen: (c: Verbindung) => setTrennt(c),
-    sichtbar: result !== null || connecting || messages.length > 0,
+    sichtbar: result !== null || connecting || waehlt !== null || messages.length > 0,
     bereich,
   };
 }
@@ -270,7 +303,7 @@ export function ConnectForm({
           </>
         }
       >
-        {(control) => <input {...control} type="date" value={fetchFrom} max={today} onChange={(e) => setFetchFrom(e.target.value)} />}
+        {(control) => <DatumFeld {...control} value={fetchFrom} max={today} onChange={setFetchFrom} />}
       </Field>
       {bank && (
         <p className="small muted" style={{ margin: 0 }}>

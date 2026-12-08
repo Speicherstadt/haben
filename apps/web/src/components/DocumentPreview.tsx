@@ -133,8 +133,8 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
 
 /**
  * Container für Formular (children) und Vorschau (sheet); angeheftet zwei Spalten, sonst hat das Formular die volle Breite.
- * Das Blatt einer Rechnung steht rechts und scrollt in einer Karte; eine Originaldatei (`file`, der Beleg beim Prüfen) steht links, und sein Inhalt (PDF
- * im eigenen Rahmen, Bild) füllt die Spalte ohne eigenen Scrollbereich.
+ * Das Blatt einer Rechnung steht rechts und scrollt in einer Karte; eine Originaldatei (`file`, der Beleg beim Prüfen) steht links, und ihre
+ * Seitenansicht füllt die Spalte und rollt selbst.
  */
 export function PreviewLayout({
   preview,
@@ -143,7 +143,6 @@ export function PreviewLayout({
   sheet,
   design,
   file = false,
-  openHref,
   children,
 }: {
   preview: DocumentPreview;
@@ -151,8 +150,6 @@ export function PreviewLayout({
   caption: ReactNode;
   sheet: ReactNode;
   file?: boolean;
-  /** Die Datei im eigenen Tab des Browsers, mit allen Seiten (Safari auf dem iPad zeigt eingebettet nur die erste); steht im Kopf der Spalte statt unter dem PDF */
-  openHref?: string;
   /** Spalte zum Ändern der Gestaltung; beim Schließen der Überblendung fallen ungespeicherte Änderungen weg, sonst zeigte das Blatt etwas anderes als das PDF */
   design?: { panel: ReactNode; onClosed: () => void };
   children: ReactNode;
@@ -182,12 +179,6 @@ export function PreviewLayout({
                 </button>
               )}
               {/* In der schmalen Spalte nur die Symbole; der Text bleibt der Name des Knopfs */}
-              {openHref && (
-                <a className="btn btn-sm btn-ghost" href={openHref} target="_blank" rel="noreferrer">
-                  <Icon name="external" size={16} />
-                  <span className="preview-pane-label">Neuer Tab</span>
-                </a>
-              )}
               <button ref={preview.paneFocusRef} type="button" className="btn btn-sm btn-ghost" aria-haspopup="dialog" onClick={preview.openOverlay}>
                 <Icon name="expand" size={16} />
                 <span className="preview-pane-label">Vergrößern</span>

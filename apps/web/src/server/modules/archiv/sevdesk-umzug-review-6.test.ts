@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sevdeskFakeFetch } from "./test-sevdesk-api.ts";
 
-/* Das Stornopaar gilt laut docs/sevdesk-belege.md nur, „wenn zu beiden keine Zahlung besteht; sonst bleibt der Stand unklar“ (#472). */
+/* Das Stornopaar gilt laut docs/sevdesk.md nur, „wenn zu beiden keine Zahlung besteht; sonst bleibt der Stand unklar“ (#472). */
 describe.skipIf(!testDatabaseUrl)("Einzelzahlungen zu einem sevDesk-Stornopaar im Abruf (Postgres)", () => {
   let sql: postgres.Sql;
   let archive: typeof import("./umzug-belege.ts");

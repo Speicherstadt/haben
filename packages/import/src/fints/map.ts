@@ -28,11 +28,9 @@ export function fintsDay(date: Date | undefined): string | undefined {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Tage als Zahl, um Abstände zu rechnen */
-const tagZahl = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 86_400_000;
-
 /** Gibt es den Tag im Kalender (der 29.02. nur in Schaltjahren)? */
-const gibtEs = (day: string) => new Date(tagZahl(day) * 86_400_000).toISOString().slice(0, 10) === day;
+const gibtEs = (day: string) =>
+  new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)))).toISOString().slice(0, 10) === day;
 
 /** Zeitraum eines MT940-Auszugs: Stichtag des Anfangssaldos (:60F:) bis Stichtag des Endsaldos (:62F:), beide mit Jahr */
 export interface AuszugZeitraum {
@@ -42,19 +40,16 @@ export interface AuszugZeitraum {
 
 /**
  * Buchungstag eines Umsatzes. MT940 nennt in :61: die Wertstellung mit Jahr (JJMMTT), den Buchungstag nur als MMTT
- * (SWIFT MT940, Feld 61, Unterfeld 2). lib-fints ergänzt das Jahr der Wertstellung und nimmt das Vorjahr, sobald der
- * Monat der Buchung nach dem der Wertstellung liegt: Eine Kartenzahlung vom 30.04., gebucht am 02.05., käme ein Jahr zu
- * früh an. Einen 29.02. legt es dabei im Vorjahr an, also als 01.03.
+ * (SWIFT MT940, Feld 61, Unterfeld 2). lib-fints ergänzt das Jahr vor, gleich oder nach der Wertstellung, in dem der Tag
+ * ihr am nächsten liegt (ab 1.5.4, dist/mt940parser.js), einen 29.02. außerhalb von Schaltjahren als 01.03. Liegt die
+ * Wertstellung über ein halbes Jahr zurück, kommt die Buchung so ein Jahr daneben an: etwa die Erstattung einer nicht
+ * autorisierten Lastschrift, bis 13 Monate nach der Belastung, wertgestellt zum Tag der Belastung (Richtlinie (EU)
+ * 2015/2366, Art. 71 Abs. 1 und Art. 73 Abs. 1).
  *
- * Haben nimmt deshalb Monat und Tag der Buchung und sucht das Jahr selbst:
- * - Aus dem Auszug (zeitraum, nur MT940): Anfangs- und Endsaldo (:60F:, :62F:, Feld 60a und 62a, JJMMTT) nennen das Jahr,
- *   und ein gebuchter Umsatz liegt zwischen ihnen. Passt genau ein Jahr hinein, gilt es; ein 01.03. kann dabei auch ein
- *   29.02. sein. So stimmt auch eine Erstattung, deren Wertstellung über ein halbes Jahr zurückliegt (nicht autorisierte
- *   Lastschrift: bis 13 Monate nach der Belastung, wertgestellt zum Tag der Belastung, Richtlinie (EU) 2015/2366,
- *   Art. 71 Abs. 1 und Art. 73 Abs. 1).
- * - Sonst das Jahr, in dem der Tag der Wertstellung am nächsten liegt.
- * Bei CAMT nennt die Bank das Jahr selbst (BookgDt), es bleibt. Ist das Format unbekannt, ändert Haben nur ein Jahr, das
- * genau das ist, das lib-fints bei MT940 ergänzt hätte.
+ * Haben nimmt deshalb das Jahr aus dem Auszug, wenn es kann (zeitraum, nur MT940): Anfangs- und Endsaldo (:60F:, :62F:,
+ * Feld 60a und 62a, JJMMTT) nennen das Jahr, und ein gebuchter Umsatz liegt zwischen ihnen. Passt genau ein Jahr hinein,
+ * gilt es; ein 01.03. kann dabei auch ein 29.02. sein. Sonst bleibt der Tag von lib-fints. Bei CAMT nennt die Bank das
+ * Jahr selbst (BookgDt), es bleibt.
  */
 export function fintsBookingDay(
   entryDate: Date | undefined,
@@ -63,21 +58,14 @@ export function fintsBookingDay(
 ): string | undefined {
   const entry = fintsDay(entryDate);
   const value = fintsDay(valueDate);
-  if (!entry || !value || quelle.format === "CAMT") return entry ?? value;
-  const year = Number(value.slice(0, 4));
-  const libFintsYear = Number(entry.slice(5, 7)) <= Number(value.slice(5, 7)) ? year : year - 1;
-  if (Number(entry.slice(0, 4)) !== libFintsYear) return entry;
-  const jahre = [year - 1, year, year + 1];
   const { zeitraum } = quelle;
-  if (zeitraum) {
-    const tage = entry.slice(5) === "03-01" ? ["03-01", "02-29"] : [entry.slice(5)];
-    const passend = jahre.flatMap((y) => tage.map((t) => `${y}-${t}`)).filter((day) => gibtEs(day) && day >= zeitraum.von && day <= zeitraum.bis);
-    if (passend.length === 1) return passend[0];
-  }
-  return jahre
-    .map((y) => `${y}${entry.slice(4)}`)
-    .filter(gibtEs)
-    .reduce((best, day) => (Math.abs(tagZahl(day) - tagZahl(value)) < Math.abs(tagZahl(best) - tagZahl(value)) ? day : best), entry);
+  if (!entry || !value || quelle.format === "CAMT" || !zeitraum) return entry ?? value;
+  const year = Number(value.slice(0, 4));
+  const tage = entry.slice(5) === "03-01" ? ["03-01", "02-29"] : [entry.slice(5)];
+  const passend = [year - 1, year, year + 1]
+    .flatMap((y) => tage.map((t) => `${y}-${t}`))
+    .filter((day) => gibtEs(day) && day >= zeitraum.von && day <= zeitraum.bis);
+  return passend.length === 1 ? passend[0] : entry;
 }
 
 /** Zeitraum eines MT940-Auszugs aus Anfangs- und Endsaldo; ohne beide Stichtage keiner */

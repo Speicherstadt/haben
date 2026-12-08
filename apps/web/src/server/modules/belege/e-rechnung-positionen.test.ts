@@ -86,8 +86,9 @@ describe.skipIf(!testDatabaseUrl)("Rechnungszeilen der E-Rechnung als Positionen
     // Zusammen wie auf dem Beleg, die Steuer des Satzes nach Netto auf die Zeilen verteilt
     expect(geladen.positionen.reduce((summe, p) => summe + p.net, 0)).toBe(12_000);
     expect(geladen.positionen.reduce((summe, p) => summe + p.tax, 0)).toBe(2_280);
-    // Gesamt (BT-112) und Steuer je Satz bleiben als Werte „laut Beleg“ an der Auslesung, für die Markierung im Formular
-    expect(lautBelegGelesen(geladen.document.extraction)).toEqual({ gesamt: 14_280, steuer: { 1900: 2_280 } });
+    // Gesamt (BT-112) und Steuer je Satz bleiben als Werte „laut Beleg“ an der Auslesung, für die Markierung im Formular;
+    // mit Zeilen gelesen zeigt das Formular die Positionen netto wie auf der Rechnung
+    expect(lautBelegGelesen(geladen.document.extraction)).toEqual({ gesamt: 14_280, steuer: { 1900: 2_280 }, zeilen: true });
 
     // Die E-Rechnung bringt keine Kategorie mit; der Nutzer bestätigt sie für alle Zeilen
     await documents.updateDocument(actor, id, {

@@ -159,6 +159,13 @@ export async function adoptForeignCancellationFile(
         exemptionReason: original.exemptionReason,
         taxDetails: original.taxDetails,
         note: `Storno der Rechnung ${original.number} aus dem Fremdsystem übernommen; das PDF ist das Original.`,
+        // Dieselbe Bestellung wie die Rechnung, wie beim Storno in Haben (#389): Die Erstattung beim Zahlungsdienstleister
+        // nennt die Bestellnummer. Der Verwendungszweck gehört zur Zahlung der Rechnung und wird nicht geerbt (#2554).
+        referenzen: {
+          buyerOrderReference: original.buyerOrderReference,
+          sellerOrderReference: original.sellerOrderReference,
+          paymentReference: "",
+        },
         priceMode: original.priceMode,
         totals,
         // Positionen der Rechnung mit umgekehrtem Vorzeichen, wie beim Storno in Haben (negatedLines)

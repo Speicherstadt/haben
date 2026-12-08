@@ -92,6 +92,7 @@ export { searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,
   ExchangeRateFetchError,
+  exchangeRateLookup,
   exchangeRateSchema,
   listExchangeRates,
   rateForMonth,
@@ -231,7 +232,10 @@ export {
 } from "./uebernahme.ts";
 export { gestaltungUebernehmen } from "./uebernahme-gestaltung.ts";
 export {
+  gbrPartnerDerBuchung,
   gbrPartnerForPosting,
+  gbrPartnerWahl,
+  gbrPrivatZeilen,
   gbrPartnerNumberSchema,
   gbrPartnerSchema,
   gbrSharesSchema,

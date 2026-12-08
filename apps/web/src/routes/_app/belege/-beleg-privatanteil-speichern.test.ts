@@ -30,7 +30,7 @@ const data = {
   ohneVorsteuerabzug: false,
 } as unknown as Detail;
 const zeilen = (positionen: unknown[], steuerLautBeleg: Record<number, string> = {}) =>
-  ({ positionen, steuerLautBeleg, vorsteuerAnteile: {}, gesamt: "", basis: "brutto" }) as unknown as DocumentRows;
+  ({ positionen, steuerLautBeleg, zusatzSaetze: [], verworfeneSaetze: [], vorsteuerAnteile: {}, gesamt: "", basis: "brutto" }) as unknown as DocumentRows;
 const gespeichert = (category: string, taxRate: number, net: number, tax: number, parentId: number | null = null) => ({
   category,
   ownAccountId: null,

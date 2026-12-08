@@ -64,6 +64,12 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     );
     expect(fahrt.amount).toBe(2550);
     expect((await linesOf(fahrt.journalEntryId)).map((l) => l.account)).toEqual(["4673", "1890"]);
+    // Satz und Rechtsstand bleiben an der Buchung (#2359)
+    expect(fahrt.details).toEqual({ km: 42.5, fahrzeug: "pkw", hinUndZurueck: true, satz: 30, stand: "brkg" });
+    // Eine Fahrzeugart, die das Kilometergeld des Landes nicht kennt, wird nicht gebucht, auch nicht mit einem deutschen Ersatzsatz
+    await expect(
+      pauschalen.createPauschale(actor, { art: "fahrt", date: "2026-04-14", description: "Kunde", km: 10, fahrzeug: "fahrrad", hinUndZurueck: false }, today),
+    ).rejects.toThrow(/keinen Kilometersatz/);
 
     const verpflegung = await pauschalen.createPauschale(
       actor,
@@ -153,6 +159,30 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     ]);
     const steuer = await sql`select count(*)::int as n from journal_lines where entry_id = ${row.journalEntryId} and tax_code is not null`;
     expect(steuer[0]!.n).toBe(0);
+
+    // Fahrt in SKR04 und Soll: Betrag wie in SKR03, Konto 6673 an Privateinlage (#2359)
+    const fahrt = await pauschalen.createPauschale(
+      actor,
+      { art: "fahrt", date: "2025-06-12", description: "Kunde", km: 12.34, fahrzeug: "andere", hinUndZurueck: false },
+      today,
+    );
+    expect(fahrt.amount).toBe(246);
+    expect(fahrt.details).toEqual({ km: 12.3, fahrzeug: "andere", hinUndZurueck: false, satz: 20, stand: "brkg" });
+    expect(await linesOf(fahrt.journalEntryId)).toEqual([
+      { date: "2025-06-12", locked: true, account: "6673", debit: 246, credit: 0 },
+      { date: "2025-06-12", locked: true, account: "2180", debit: 0, credit: 246 },
+    ]);
+  });
+
+  it("schreibt den Buchungstext einer Fahrt wie bisher: gefahrene Strecke auf eine Nachkommastelle und Fahrzeug (#2359)", async () => {
+    const buchungstext = async (km: number, fahrzeug: string, hinUndZurueck: boolean) => {
+      const row = await pauschalen.createPauschale(actor, { art: "fahrt", date: "2026-04-14", description: "Kunde", km, fahrzeug, hinUndZurueck }, today);
+      return (await sql`select description from journal_entries where id = ${row.journalEntryId}`)[0]!.description;
+    };
+    // 42,5 km hin und zurück: 85 km; 12,35 km werden 12,4 km, hin und zurück 24,8 km; 12,34 km werden 12,3 km
+    expect(await buchungstext(42.5, "pkw", true)).toBe("Fahrt Kunde: 85 km Auto");
+    expect(await buchungstext(12.35, "pkw", true)).toBe("Fahrt Kunde: 24,8 km Auto");
+    expect(await buchungstext(12.34, "andere", false)).toBe("Fahrt Kunde: 12,3 km Motorrad, Roller oder Moped");
   });
 
   it("rechnet nur volle Kilometer und hält die Tage des Monats ein", async () => {

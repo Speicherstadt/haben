@@ -343,6 +343,7 @@ describe("Erkennung und Fehler", () => {
     ["c24.csv", "c24-csv"],
     ["consorsbank.csv", "consorsbank-csv"],
     ["consorsbank-9spalten.csv", "consorsbank-csv"],
+    ["volksbank.csv", "volksbank-csv"],
     ["deutsche-bank-group.csv", "deutsche-bank-group-csv"],
     ["deutsche-bank-group-alt.csv", "deutsche-bank-group-csv"],
     ["camt053-001-02.xml", "camt053"],

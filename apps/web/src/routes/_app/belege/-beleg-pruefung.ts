@@ -10,6 +10,7 @@ import {
   PRIVATENTNAHME,
   teilleistungenProblem,
   usesUsefulLife,
+  type BasisPoints,
   type Cents,
 } from "@haben/core";
 import { parseVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
@@ -29,6 +30,7 @@ import {
   type SteuerLautBeleg,
 } from "./-beleg-positionen.ts";
 import { anteilFehler, entnahmenJeSatz, positionVon, privatBetragFehler } from "./-beleg-privatanteil.ts";
+import { ohnePosition, ohnePositionFehler, ohnePositionSchluessel } from "./-beleg-satz-vom-beleg.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
 // Aus dem Eingabestand des Belegformulars gerechnet: gelesene Beträge, Summen, Fehler je Feld und was gespeichert wird
@@ -125,6 +127,16 @@ function nurSaetzeDerPositionen<T>(positionen: readonly PositionState[], jeSatz:
   return Object.fromEntries(Object.entries(jeSatz).filter(([satz]) => saetze.has(Number(satz))));
 }
 
+/** Sätze laut Beleg ohne Position (-beleg-satz-vom-beleg.ts); bei § 13b und Erwerb gibt es keine Steuer laut Beleg */
+export function saetzeOhnePosition(rowState: Pick<DocumentRows, "positionen" | "zusatzSaetze">, reverseCharge: boolean) {
+  return reverseCharge
+    ? []
+    : ohnePosition(
+        rowState.zusatzSaetze,
+        gefuellt(rowState.positionen).map((p) => p.taxRate),
+      );
+}
+
 /** Steuer laut Beleg, die zählt: je Satz einer Position, bei § 13b und Erwerb keine (Haben rechnet sie) */
 function steuerDerSaetze(positionen: readonly PositionState[], steuerLautBeleg: SteuerLautBeleg, reverseCharge: boolean): SteuerLautBeleg {
   return reverseCharge ? {} : nurSaetzeDerPositionen(positionen, steuerLautBeleg);
@@ -138,7 +150,12 @@ function customRateError(rate: number, reverseCharge: string | null, foreign: bo
 }
 
 /** Fehler, die nur das Buchen anhalten; ein Entwurf speichert ohne Kategorie und mit Rest */
-export const NUR_BEIM_BUCHEN = (positionen: readonly { key: number }[]) => ["rest", ...positionen.map((p) => `position-kategorie-${p.key}`)];
+export const NUR_BEIM_BUCHEN = (positionen: readonly { key: number }[], gelesenOhnePosition: readonly BasisPoints[] = []) => [
+  "rest",
+  ...positionen.map((p) => `position-kategorie-${p.key}`),
+  // Ein gelesener Satz ohne Position bleibt mit der Auslesung gespeichert; ein getippter ginge beim Speichern verloren
+  ...gelesenOhnePosition.map(ohnePositionSchluessel),
+];
 
 /** Fehler je Feld; Felder in „Weitere Angaben“ heißen wie am Beleg, damit inWeitereAngaben sie erkennt */
 export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures): Record<string, string | null> {
@@ -189,6 +206,9 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         `vorsteuer-${satz}`,
         text.trim() === "" || parseVorsteuerAnteil(text) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
       ]),
+    ),
+    ...Object.fromEntries(
+      saetzeOhnePosition(rowState, Boolean(f.reverseCharge)).map((satz) => [ohnePositionSchluessel(satz), ohnePositionFehler(satz, steuerLautBeleg[satz])]),
     ),
     gesamt: gesamtLautBeleg(gesamt) === undefined ? BETRAG_FEHLER : null,
     rest: restFehler(rest, gesamtLautBeleg(gesamt) ?? 0, figures.foreign ? figures.currencyCode : null),
@@ -264,6 +284,14 @@ export function documentInput(f: DocumentFields, rowState: DocumentRows, figures
         : null,
     positions,
     statedGross: gesamtLautBeleg(rowState.gesamt) ?? null,
+    // Gelesene Sätze ohne Position, die korrigiert, entfernt oder geleert sind; einer mit Position ist nicht mehr verworfen.
+    // Ein angelegter Satz steht nicht in der Auslesung, dort ändert er nichts
+    lautBelegVerworfen: [
+      ...new Set([
+        ...rowState.verworfeneSaetze,
+        ...saetzeOhnePosition(rowState, Boolean(f.reverseCharge)).filter((satz) => !rowState.steuerLautBeleg[satz]?.trim()),
+      ]),
+    ].filter((satz) => !parsed.some((p) => p.taxRate === satz)),
     // Je Satz die Steuer wie gerechnet bzw. laut Beleg; bei § 13b rechnet Haben sie aus dem Netto
     amounts: parsed.map((p) =>
       foreign

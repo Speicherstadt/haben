@@ -2,6 +2,8 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+// Die Seiten eines Belegs lädt erst der Browser
+vi.mock("../../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
 // Link als <a> mit Ziel in href; die Rolle kommt aus dem Kontext der App (wie in -bank-zuordnung-teile.tsx)
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to, params, search }: { children: ReactNode; to: string; params?: { id: string }; search?: Record<string, string> }) =>

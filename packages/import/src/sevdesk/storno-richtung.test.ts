@@ -3,7 +3,7 @@ import { mapSevCreditNote, mapSevInvoice } from "./map.ts";
 import type { SevCreditNote, SevDocumentPos, SevInvoice } from "./types.ts";
 
 /*
- * Review #528: Die Richtung der Positionen kommt allein aus der Netto-Summe. docs/sevdesk-belege.md: Der Kopf ist maßgeblich, die
+ * Review #528: Die Richtung der Positionen kommt allein aus der Netto-Summe. docs/sevdesk.md: Der Kopf ist maßgeblich, die
  * Stornorechnung und die Gutschrift sind negativ, die Aufteilung nach Steuersatz kommt aus den Positionen. Beträge erfunden.
  */
 

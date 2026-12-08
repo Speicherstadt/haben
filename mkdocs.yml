@@ -29,107 +29,134 @@ use_directory_urls: false
 exclude_docs: |
   banner.svg
 # Hintergrund zu umgesetzten Entscheidungen; erreichbar über die Links in architektur.md und aus Code-Kommentaren.
-# Die alten Adressen der AGB und der Auftragsverarbeitung leiten nur noch auf haben.cloud weiter.
+# Die alten Adressen der AGB und der Auftragsverarbeitung leiten nur noch auf haben.cloud weiter,
+# die von FinTS und Vivid auf installation-anbindungen.md.
 not_in_nav: |
   adr/*.md
+  bank-fints.md
+  bank-vivid.md
   gehostet-agb.md
   gehostet-avv.md
+  sevdesk-belege.md
+  sevdesk-export.md
 
 nav:
   - Start: index.md
   - Übersicht: ueberblick.md
-  - Suchen: suche.md
   - Ohne eigenen Server: gehostet.md
-  - Betrieb:
-      - Installation: installation.md
+  - Installation:
+      - Anleitung: installation.md
       - Compose-Generator: compose-generator.md
-      - Synology: synology.md
-      - TrueNAS SCALE: truenas.md
-      - Unraid: unraid.md
-      - Coolify: coolify.md
-      - Plesk: plesk.md
-      - Kubernetes: kubernetes.md
-      - Konfiguration: installation-konfiguration.md
-      - Anbindungen: installation-anbindungen.md
-      - Single Sign-on: installation-sso.md
-      - Backup und Updates: installation-backup.md
-      - Überwachung: installation-ueberwachung.md
-      - Häufige Probleme: installation-probleme.md
-  - Einrichten:
-      - Erste Schritte: einrichtung.md
-      - Beleggestaltung: beleggestaltung.md
+      - Plattformen:
+          - Synology: synology.md
+          - TrueNAS SCALE: truenas.md
+          - Unraid: unraid.md
+          - Coolify: coolify.md
+          - Plesk: plesk.md
+          - Kubernetes: kubernetes.md
+      - Server einstellen:
+          - Konfiguration: installation-konfiguration.md
+          - Anbindungen: installation-anbindungen.md
+          - Single Sign-on: installation-sso.md
+      - Mehrere Instanzen: installation-instanzen.md
+  - Erste Schritte:
+      - Einrichten: einrichtung.md
       - ELSTER einrichten: einrichtung-elster.md
       - E-Mail-Versand: einrichtung-email.md
-      - Von der Testinstanz in den Echtbetrieb: einrichtung-echtbetrieb.md
+      - Beleggestaltung: beleggestaltung.md
       - Zugang für die Steuerberatung: steuerberatung.md
-      - Barrierefreiheit und Tastatur: barrierefreiheit.md
+      - Von der Testinstanz in den Echtbetrieb: einrichtung-echtbetrieb.md
+      - Bedienung:
+          - Suchen: suche.md
+          - Tastatur und Barrierefreiheit: barrierefreiheit.md
+  - Umzug und Import:
+      - Ablauf: umzug.md
+      - Aus anderen Programmen:
+          - Lexoffice: lexoffice.md
+          - sevDesk: sevdesk.md
+          - FastBill: fastbill.md
+          - MOCO: moco.md
+          - BuchhaltungsButler: buchhaltungsbutler.md
+          - Accountable: accountable.md
+          - WISO EÜR & Kasse: wiso.md
+      - CSV-Import: csv-import.md
+      - JSON-Eingang für Umzüge: belegimport.md
   - Verkauf:
-      - Rechnungen und E-Rechnung: rechnungen.md
-      - Zahlung und Mahnung: rechnungen-zahlung.md
+      - Rechnungen:
+          - Schreiben und E-Rechnung: rechnungen.md
+          - Umsatzsteuer und Buchung: rechnungen-umsatzsteuer.md
+          - Zahlung und Mahnung: rechnungen-zahlung.md
+          - Stornieren und korrigieren: rechnungen-korrigieren.md
+          - Artikel und Textbausteine: rechnungen-texte.md
       - Angebote: angebote.md
       - Kontakte: kontakte.md
       - Zeiteinträge: leistungen.md
       - Eigene Belegvorlagen: belegvorlagen.md
-  - Ausgaben und Bank:
-      - Belege: belege.md
-      - Belege aus dem Ausland: belege-ausland.md
-      - Belege bezahlen: belege-bezahlen.md
+  - Ausgaben:
+      - Belege:
+          - Erfassen und buchen: belege.md
+          - Bezahlen: belege-bezahlen.md
+          - Aus dem Ausland: belege-ausland.md
       - Pauschalen: pauschalen.md
       - Kassenbuch: kasse.md
       - Anlagen und AfA: anlagen.md
+  - Bank:
       - Bankimport und Abgleich: bank.md
-      - Andere Banken: bank-spaltenzuordnung.md
-      - Abruf über FinTS: bank-fints.md
-      - Abruf über Vivid: bank-vivid.md
-      - Zahlungsdienstleister: bank-zahlungsdienstleister.md
-      - eBay-Kontolöschungen: bank-ebay-kontoloeschungen.md
+      - Zahlungsdienstleister:
+          - Alle Anbieter: bank-zahlungsdienstleister.md
+          - eBay-Kontolöschungen: bank-ebay-kontoloeschungen.md
+      - Ohne Abruf:
+          - Andere Banken: bank-spaltenzuordnung.md
+          - Umsätze von Hand: bank-von-hand.md
       - Steuerzahlungen und Darlehen: bank-steuern-darlehen.md
-  - Steuern und Auswertungen:
-      - Umsatzsteuer-Voranmeldung: umsatzsteuer.md
-      - Umsatzsteuerliche Sondergebiete: umsatzsteuer-sondergebiete.md
+  - Steuern:
+      - Umsatzsteuer:
+          - Voranmeldung: umsatzsteuer.md
+          - Sondergebiete: umsatzsteuer-sondergebiete.md
       - Jahreserklärungen: jahreserklaerung.md
-      - Auswertungen und Jahresexport: auswertungen.md
-      - BWA: bwa.md
-      - Liquiditätsvorschau: liquiditaet.md
+      - Abgabe an ELSTER:
+          - Alle Wege: elster-abgabe.md
+          - Mit der Erweiterung: elster-mit-erweiterung.md
+          - Mit dem KI-Assistenten: elster-mit-assistent.md
       - Fristen: fristen.md
       - Finanzamt: finanzamt.md
-      - Lohn: lohn.md
-      - Abgabe an ELSTER: elster-abgabe.md
-      - Mein ELSTER mit Erweiterung: elster-mit-erweiterung.md
-      - Mein ELSTER mit KI-Assistent: elster-mit-assistent.md
-  - GmbH und UG:
-      - GmbH und UG: gmbh.md
-      - Abschluss für GmbH und UG: gmbh-abschluss.md
-  - Umzug und Import:
-      - Umzug aus Lexoffice: lexoffice.md
-      - Umzug aus sevDesk: sevdesk.md
-      - sevDesk ohne REST-API: sevdesk-export.md
-      - Belege aus sevDesk: sevdesk-belege.md
-      - Umzug aus FastBill: fastbill.md
-      - Umzug aus MOCO: moco.md
-      - Umzug aus BuchhaltungsButler: buchhaltungsbutler.md
-      - Umzug aus Accountable: accountable.md
-      - Umzug aus WISO EÜR & Kasse: wiso.md
-      - CSV-Import: csv-import.md
-      - Belegimport: belegimport.md
+  - Auswertungen:
+      - EÜR und offene Posten: auswertungen.md
+      - DATEV-Export und Jahresarchiv: exporte.md
+      - BWA: bwa.md
+      - Liquiditätsvorschau: liquiditaet.md
+  - Lohn:
+      - Lohn und Gehalt: lohn.md
+      - Plan und offene Punkte: lohn-plan.md
+  - Rechtsformen:
+      - "GbR: Feststellung und Kapitalkonten": gbr-kapitalkonten.md
+      - GmbH und UG:
+          - Ablauf eines Jahres: gmbh.md
+          - Abschluss: gmbh-abschluss.md
+  - Buchhaltung und GoBD:
+      - Buchungslogik: buchhaltung.md
+      - Buchungssätze: buchhaltung-buchungssaetze.md
+      - Verfahrensdokumentation: verfahrensdokumentation.md
   - Schnittstellen:
       - KI-Assistenten (MCP): ki-assistenten.md
       - REST-API: api.md
       - Dokumentenarchiv: dokumentenarchiv.md
       - Eigene Seiten: eigene-seiten.md
-  - Hintergrund:
-      - Buchhaltung in Haben: buchhaltung.md
-      - Verfahrensdokumentation: verfahrensdokumentation.md
-      - Buchungssätze: buchhaltung-buchungssaetze.md
-      - Architektur: architektur.md
-      - Datenmodell: architektur-datenmodell.md
-      - Anmeldung und SSO-Modus: architektur-anmeldung.md
-      - Agentic Engineering: agentic-engineering.md
-      - Entwicklung: entwicklung.md
+  - Betrieb:
+      - Backup und Updates: installation-backup.md
+      - Überwachung: installation-ueberwachung.md
+      - Häufige Probleme: installation-probleme.md
+  - Projekt:
+      - Roadmap: roadmap.md
       - Releases: releases.md
       - Mitwirken: mitwirken.md
-      - Roadmap: roadmap.md
-      - Lohn (Plan): lohn-plan.md
+      - Agentic Engineering: agentic-engineering.md
+  - Entwicklung:
+      - Umgebung und Regeln: entwicklung.md
+      - Architektur:
+          - Überblick: architektur.md
+          - Datenmodell: architektur-datenmodell.md
+          - Anmeldung und SSO-Modus: architektur-anmeldung.md
 
 theme:
   name: material
@@ -161,7 +188,6 @@ theme:
     - navigation.instant.progress
     - navigation.tracking
     - navigation.sections
-    - navigation.expand
     - navigation.top
     - navigation.footer
     - search.suggest

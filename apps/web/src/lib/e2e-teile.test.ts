@@ -5,6 +5,13 @@ import { ABZUG_AUS, AMAZON_PORT, DURCHLAEUFE, HAUPTPROJEKTE, MIT_DATEN, NACHTLAU
 // Feste Verteilung der Ende-zu-Ende-Tests auf die Teile der CI (#1742)
 describe("TEILE", () => {
   const zugeordnet: string[] = Object.values(TEILE).flat();
+  const config = readFileSync(new URL("../../playwright.config.ts", import.meta.url), "utf8");
+  /** Die Dateien der Gruppen von „mit-daten“ unter den Projekten, als Text aus playwright.config.ts */
+  const dateienMitDaten = (projekte: readonly string[]) =>
+    projekte
+      .filter((projekt) => (MIT_DATEN as readonly string[]).includes(projekt))
+      .map((gruppe) => config.slice(config.indexOf(`"${gruppe}":`)).split("],")[0])
+      .join();
 
   it("trennt Abschlussserver, Amazonserver und nachgebauten Amazon-Dienst", () => {
     const ports = [portFuer("abschlusskontrollen"), portFuer("amazon-abruf"), AMAZON_PORT];
@@ -77,15 +84,25 @@ describe("TEILE", () => {
     }
 
     // barrierefreiheit-voll führt barrierefreiheit.spec.ts nur aus, wenn die Spec im dort gelisteten mit-daten-Projekt liegt
-    const config = readFileSync(new URL("../../playwright.config.ts", import.meta.url), "utf8");
-    const zielGruppe = NACHTLAUF_TEILE["barrierefreiheit-voll"].find((p) => (MIT_DATEN as readonly string[]).includes(p));
-    expect(zielGruppe).toBeDefined();
-    const gruppenStart = config.indexOf(`"${zielGruppe}":`);
-    const gruppenEnde = config.indexOf("],", gruppenStart);
-    expect(config.slice(gruppenStart, gruppenEnde)).toContain('"barrierefreiheit.spec.ts"');
+    expect(dateienMitDaten(NACHTLAUF_TEILE["barrierefreiheit-voll"])).toContain('"barrierefreiheit.spec.ts"');
     // mit-daten-Teile ohne „ablauf“ brauchen trotzdem den Hauptserver (reset-db + Server) und E2E_ABZUG=1
     expect(config).toContain("HAUPTPROJEKTE.some(gewaehlt)");
     expect(config).toContain('gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug');
+  });
+
+  it("screenshots.yml nennt einen Teil, der „ablauf“ selbst durchspielt und zz-doku-screenshots.spec.ts enthält", () => {
+    // Der Workflow hat keinen Abzug aus einem Vorlauf, und ein unbekannter Teil bricht ab, bevor ein Test läuft.
+    // Der Teil steht im Befehl und im Kommentar darüber
+    const screenshots = readFileSync(new URL("../../../../.github/workflows/screenshots.yml", import.meta.url), "utf8");
+    const teileIn = (text: string) => [...text.matchAll(/\bE2E_TEIL=["']?([a-z0-9-]+)/g)].map(([, teil]) => teil);
+    // Die Server wählt nur der Befehl: Ohne die Kommentarzeilen muss ein Teil übrig bleiben, sonst hielte der Kommentar
+    // allein den Test grün. Ohne E2E_TEIL starten alle Durchläufe („too many clients already“, #1968)
+    expect(teileIn(screenshots.replace(/^\s*#.*$/gm, "")).length).toBeGreaterThan(0);
+    for (const teil of teileIn(screenshots)) {
+      const projekte: readonly string[] = projekteFuerTeil(teil) ?? [];
+      expect(projekte, teil).toContain("ablauf");
+      expect(dateienMitDaten(projekte), teil).toContain('"zz-doku-screenshots.spec.ts"');
+    }
   });
 
   it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {

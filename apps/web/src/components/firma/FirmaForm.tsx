@@ -1,4 +1,4 @@
-import { abziehbarerAnteil, formatDecimal, formatHundredths, isKapitalgesellschaft, type Rechtsform } from "@haben/core";
+import { abziehbarerAnteil, compactIban, formatDecimal, formatHundredths, ibanProblem, isKapitalgesellschaft, type Rechtsform } from "@haben/core";
 import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -7,6 +7,7 @@ import { useAction } from "../../lib/use-action.ts";
 import { emailFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { saveCompany } from "../../server/functions/company.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
+import { ibanAnzeige } from "../IbanInput.tsx";
 import { PrivatanteilVorgaben, privatanteilFehler, privatanteilTexte } from "../PrivatanteilVorgaben.tsx";
 import { parseSkontoRows, toSkontoRows } from "../SkontoFields.tsx";
 import { type FirmaAbschnitt, useOffeneAbschnitte } from "./EinklappAbschnitt.tsx";
@@ -43,11 +44,16 @@ export function CompanyForm() {
   const fee = (level: "1" | "2" | "3") => (company.dunning.fees[level] ? formatDecimal(company.dunning.fees[level]) : "");
   const [fees, setFees] = useState({ "1": fee("1"), "2": fee("2"), "3": fee("3") });
   const [email, setEmail] = useState(company.email);
+  // USt-IdNr. und IBAN hier, weil die Prüfung beim Speichern sie braucht und das Feld die IBAN formatiert
+  const [ustId, setUstId] = useState(company.ustId);
+  const [iban, setIban] = useState(ibanAnzeige(company.iban));
   const [privatanteile, setPrivatanteile] = useState(() => privatanteilTexte(company.privateShares));
   const [postanschrift, setPostanschrift] = useState(() => postanschriftAus(company));
   const { abschnitt, aufklappen } = useOffeneAbschnitte(letterIssues.length > 0);
   const fehler = {
     email: emailFehler(email),
+    ustId: ustIdFehler(company.ustId, ustId),
+    iban: ibanFehler(company.iban, iban),
     ...dunningErrors(baseRate, fees),
     ...privatanteilFehler(privatanteile, gesellschaft),
     ...postanschriftFehler(postanschrift),
@@ -56,7 +62,7 @@ export function CompanyForm() {
 
   // Wer zur GmbH oder UG wechselt, hat die Pflichtangaben noch nicht eingetragen: Das Handelsregister steht dann offen
   function wechseln(neu: Rechtsform) {
-    if (isKapitalgesellschaft(neu) && !gesellschaft) aufklappen(["company-register"]);
+    if ((isKapitalgesellschaft(neu) || neu === "ek") && neu !== rechtsform) aufklappen(["company-register"]);
     setRechtsform(neu);
   }
 
@@ -82,16 +88,18 @@ export function CompanyForm() {
         {issues.length > 0 && <div className="banner">Für ELSTER fehlt noch: {issues.join(", ")}.</div>}
       </div>
 
-      <Unternehmen company={company} email={email} onEmail={setEmail} error={error} />
+      <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} />
 
       <Anschrift company={company} />
       <Postanschrift company={company} werte={postanschrift} onWerte={setPostanschrift} error={error} {...abschnitt("company-postanschrift")} />
 
-      {gesellschaft && <Handelsregister company={company} letterIssues={letterIssues} {...abschnitt("company-register")} />}
+      {(gesellschaft || rechtsform === "ek") && (
+        <Handelsregister company={company} einzelkaufmann={rechtsform === "ek"} letterIssues={letterIssues} {...abschnitt("company-register")} />
+      )}
 
-      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} />
+      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} ustId={ustId} onUstId={setUstId} error={error} />
 
-      <Bankverbindung company={company} />
+      <Bankverbindung company={company} iban={iban} onIban={setIban} error={error} />
 
       <RechnungenAngebote company={company} skontoRows={skontoRows} onSkonto={setSkontoRows} />
 
@@ -115,4 +123,22 @@ export function CompanyForm() {
       </div>
     </form>
   );
+}
+
+/**
+ * Wie der Server (firma-daten.ts sendet die Nummer nur ohne Leerzeichen, companySchema prüft sie): Die eigene
+ * USt-IdNr. vergibt das Bundeszentralamt für Steuern, immer DE und neun Ziffern. Eine gespeicherte, die nicht
+ * passt, hält das Speichern anderer Felder nicht auf (#914).
+ */
+function ustIdFehler(bisher: string, ustId: string): string | null {
+  const wieGesendet = (nummer: string) => nummer.trim().toUpperCase().replace(/\s/g, "");
+  if (wieGesendet(bisher) === wieGesendet(ustId)) return null;
+  const nummer = wieGesendet(ustId);
+  return nummer === "" || /^DE\d{9}$/.test(nummer) ? null : "Die eigene USt-IdNr. hat die Form DE123456789.";
+}
+
+/** Wie der Server (saveCompanyIn): Prüfziffer und Länge, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */
+function ibanFehler(bisher: string, iban: string): string | null {
+  if (compactIban(bisher) === compactIban(iban)) return null;
+  return ibanProblem(iban);
 }

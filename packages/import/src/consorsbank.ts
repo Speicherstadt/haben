@@ -1,8 +1,8 @@
-import { type Cents, isValidIban } from "@haben/core";
-import { applyStatedBalance, finish, indexed, optional, pendingWarning, requireAmount, type Tx } from "./common.ts";
+import type { Cents } from "@haben/core";
+import { applyStatedBalance, counterpartyIbanOf, finish, indexed, optional, pendingWarning, requireAmount, type Tx } from "./common.ts";
 import { isBlankRow } from "./csv.ts";
 import { Columns } from "./table.ts";
-import { normalizeIban, normalizeText, parseDate, parseGermanAmount, requireDate } from "./text.ts";
+import { normalizeText, parseDate, parseGermanAmount, requireDate } from "./text.ts";
 import type { ParsedStatement } from "./types.ts";
 
 /*
@@ -47,12 +47,6 @@ function readHeader(rows: string[][]): Header {
   return header;
 }
 
-/** Gegen-IBAN nur mit gültigem Aufbau und gültiger Prüfziffer; „n/a“ und Kontonummern ergeben keine IBAN. */
-function counterpartyIban(value: string): string | undefined {
-  const iban = normalizeIban(value);
-  return iban && isValidIban(iban) ? iban : undefined;
-}
-
 export function parseConsorsbank(rows: string[][], headerRow: number): ParsedStatement {
   const header = readHeader(rows.slice(0, headerRow));
   const c = new Columns(rows[headerRow]!);
@@ -82,7 +76,7 @@ export function parseConsorsbank(rows: string[][], headerRow: number): ParsedSta
       amount: requireAmount(parseGermanAmount(amount(row)), amount(row), where),
       currency: normalizeText(currency(row)).toUpperCase() || "EUR",
       counterpartyName: normalizeText(party(row)),
-      counterpartyIban: counterpartyIban(iban(row)),
+      counterpartyIban: counterpartyIbanOf(iban(row)),
       purpose: normalizeText(purpose(row)),
       type: optional(normalizeText(kind(row))),
     });

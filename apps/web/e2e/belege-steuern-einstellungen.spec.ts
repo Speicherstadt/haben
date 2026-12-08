@@ -20,6 +20,7 @@ import {
   randImDialog,
 } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
+import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 
@@ -766,14 +767,14 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   await homeoffice.getByRole("button", { name: "72,00\u00a0€ buchen" }).click();
   await expect(neu.getByRole("status")).toHaveText("Homeoffice-Pauschale über 72,00\u00a0€ gebucht.");
 
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Anlass und Ziel", { exact: true }).fill("Workshop Nordwerk, Karlsruhe");
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("42,5");
   await fahrt.getByRole("button", { name: "25,50\u00a0€ buchen" }).click();
   await expect(neu.getByRole("status")).toHaveText("Fahrt über 25,50\u00a0€ gebucht.");
 
-  await neu.getByRole("radio", { name: "Verpflegung", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
@@ -812,7 +813,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(tage).toHaveAccessibleDescription("Mindestens ein Tag.");
 
   // Mehrere Fehler: alle am Feld, der Fokus im ersten
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await fahrt.getByLabel("Datum", { exact: true }).fill(`${YEAR - 1}-12-31`);
   await fahrt.getByRole("button", { name: "Buchen" }).click();
@@ -820,9 +821,12 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveAccessibleDescription(/^Wähle einen Tag vom 01\.01\.\d{4} bis/);
   await expect(fahrt.getByLabel("Anlass und Ziel", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ziel ein.");
   await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Trag die Kilometer ein.");
+  // Der Knopf nennt den Betrag, den der Server bucht: 12,34 km zählen wie dort als 12,3 km, hin und zurück 24,6 km × 0,30 € (#2359)
+  await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("12,34");
+  await expect(fahrt.getByRole("button", { name: "7,38 € buchen" })).toBeVisible();
 
   // Mahlzeiten ohne Field: Fehler unter den Kästchen, Fokus aufs erste
-  await neu.getByRole("radio", { name: "Verpflegung", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   for (const mahlzeit of ["Frühstück", "Mittagessen", "Abendessen"]) await verpflegung.getByLabel(mahlzeit, { exact: true }).check();
@@ -839,7 +843,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
 test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des neuen Jahres", async () => {
   await go("/pauschalen");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-  await neu.getByRole("radio", { name: "Fahrt", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
   await page
     .getByRole("navigation", { name: "Jahr wählen" })
@@ -852,7 +856,7 @@ test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des 
 test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno (#895)", async () => {
   await go("/pauschalen");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-  await neu.getByRole("radio", { name: "Wege zur Betriebsstätte", exact: true }).check();
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Wege zur Betriebsstätte");
   const wege = neu.getByRole("form", { name: "Wege zwischen Wohnung und Betriebsstätte" });
   await wege.getByLabel("Tage an der Betriebsstätte", { exact: true }).fill("15");
   // Mit Komma wie bei „Fahrt“: 12,5 km zählen als 12 volle Kilometer, nicht als 125
@@ -898,7 +902,7 @@ test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und 
         ["Verpflegung", "Verpflegungsmehraufwand"],
         ["Wege zur Betriebsstätte", "Wege zwischen Wohnung und Betriebsstätte"],
       ] as const) {
-        await neu.getByRole("radio", { name: art, exact: true }).check();
+        await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), art);
         await expect(neu.getByRole("form", { name: formular })).toBeVisible();
         const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
         expect(

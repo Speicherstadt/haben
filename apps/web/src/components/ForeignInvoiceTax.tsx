@@ -87,7 +87,7 @@ export function TaxSection({
           <select {...control} value={treatment} onChange={(e) => onTreatment(e.target.value as TaxTreatment)}>
             {offeredTreatments(kleinunternehmer).map((key) => (
               <option key={key} value={key}>
-                {TAX_TREATMENTS[key].label}
+                {TAX_TREATMENTS[key].kurz}
               </option>
             ))}
           </select>

@@ -2,6 +2,8 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+// Die Seiten eines Belegs lädt erst der Browser
+vi.mock("../../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
 // Die Überblendung rendert als Portal erst im Browser; hier nur Titel, Unterzeile und Inhalt
 vi.mock("../../components/PreviewDialog.tsx", () => ({
   PreviewDialog: ({ label, caption, children }: { label: string; caption: ReactNode; children: ReactNode }) =>
@@ -48,6 +50,6 @@ describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review
       "Beleg Werkzeug Kontor KG (WK-88213)",
     );
     expect(html).toContain('<span class="caption">quittung-7.png</span>');
-    expect(html).toContain('<img class="doc-image" src="/api/beleg/b3" alt="Beleg quittung-7.png"/>');
+    expect(html).toContain('<img src="/api/beleg/b3" alt="Beleg quittung-7.png"');
   });
 });

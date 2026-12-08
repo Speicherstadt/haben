@@ -186,7 +186,7 @@ export function DeliveryAddressFields({
   }
 
   return (
-    <fieldset className="fieldset-plain form-grid" disabled={disabled} style={{ gridColumn: "1 / -1" }}>
+    <fieldset className="fieldset-plain form-grid delivery-address" disabled={disabled} style={{ gridColumn: "1 / -1" }}>
       <div style={{ gridColumn: "1 / -1" }}>
         <Optionsfelder label="Lieferanschrift" options={arten} value={value.art} onChange={waehleArt} />
       </div>

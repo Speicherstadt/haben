@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { firstLink, SESSION, YEAR } from "./daten.ts";
 import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Fester Seitenkopf (#356): Titel, Status und Hauptaktionen bleiben beim Scrollen stehen, in den Einstellungen am
@@ -30,7 +31,7 @@ for (const [geraet, viewport] of [
       await expect(head.locator(".actions")).toBeHidden();
       const weitere = bar.getByRole("button", { name: "Weitere Aktionen" });
       const vorschau = bar.getByRole("button", { name: "Vorschau", exact: true });
-      const speichern = bar.getByRole("button", { name: "Entwurf speichern" });
+      const speichern = bar.getByRole("button", { name: "Speichern", exact: true });
       const festschreiben = bar.getByRole("button", { name: "Festschreiben" });
       await sichtbar(weitere);
       await sichtbar(vorschau);
@@ -46,8 +47,8 @@ for (const [geraet, viewport] of [
     } else {
       await expect(bar).toBeHidden();
       await sichtbar(head.getByRole("button", { name: "Vorschau", exact: true }));
-      await sichtbar(head.getByRole("button", { name: "Speichern und als PDF" }));
-      const speichern = head.getByRole("button", { name: "Entwurf speichern" });
+      await sichtbar(head.getByRole("button", { name: "Weitere Aktionen", exact: true }));
+      const speichern = head.getByRole("button", { name: "Speichern", exact: true });
       const festschreiben = head.getByRole("button", { name: "Festschreiben" });
       await sichtbar(speichern);
       await sichtbar(festschreiben);
@@ -205,7 +206,7 @@ test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im F
   await page.setViewportSize(HANDY);
   await page.goto("/rechnungen/neu");
   await kundeWaehlen(page);
-  await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
+  await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   await zumEnde(page);
@@ -331,7 +332,7 @@ for (const [geraet, viewport] of [
 async function entwurfAusfuellen(page: Page): Promise<void> {
   await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
   await kundeWaehlen(page);
-  await enterFreeText(page.getByLabel("Beschreibung Position 1", { exact: true }), "Beratung");
+  await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
 }
@@ -343,19 +344,23 @@ for (const [geraet, viewport] of [
   ["Laptop", LAPTOP],
   ["Handy", HANDY],
 ] as const) {
-  for (const knopf of ["Entwurf speichern", "Speichern und als PDF"]) {
+  for (const knopf of ["Speichern", "Speichern und als PDF"]) {
     test(`Entwurf am ${geraet}: Fehler nach „${knopf}“ erscheint im Fenster`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await entwurfAusfuellen(page);
       await zumEnde(page);
       await serverAntwortetNicht(page);
-      if (geraet === "Handy" && knopf === "Entwurf speichern") {
-        await page.locator(".main > .action-bar").getByRole("button", { name: knopf }).click();
-      } else if (geraet === "Handy") {
-        await page.locator(".main > .action-bar").getByRole("button", { name: "Weitere Aktionen" }).click();
-        await page.getByRole("menuitem", { name: knopf }).click();
+      if (knopf === "Speichern") {
+        await page
+          .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
+          .getByRole("button", { name: knopf, exact: true })
+          .click();
       } else {
-        await page.locator(".main > .page-head").getByRole("button", { name: knopf }).click();
+        await page
+          .locator(geraet === "Handy" ? ".main > .action-bar" : ".main > .page-head")
+          .getByRole("button", { name: "Weitere Aktionen" })
+          .click();
+        await page.getByRole("menuitem", { name: knopf }).click();
       }
       // Am Laptop ist die Vorschau angeheftet; setzt sie ihr Blatt nach dem Abfangen neu, scheitert das ebenso und sie
       // meldet es in ihrer Spalte. Geprüft wird die Meldung zum Speichern außerhalb der Vorschau

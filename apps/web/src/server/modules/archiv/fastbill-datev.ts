@@ -1,4 +1,4 @@
-import { EntpackGrenzeError, unzipBegrenzt } from "@haben/import/entpack-grenze";
+import { type EntpackBudget, EntpackGrenzeError, unzipBegrenzt } from "@haben/import/entpack-grenze";
 import { and, eq, sql } from "drizzle-orm";
 import { unzipSync } from "fflate";
 import { z } from "zod";
@@ -80,10 +80,10 @@ export interface FastbillDatevUpload {
 }
 
 /** Liest das Manifest; wirft, wenn die ZIP nicht aus dem Skript stammt */
-function readManifest(zip: Uint8Array): { manifest: z.infer<typeof manifestSchema>; entries: Record<string, Uint8Array> } {
+function readManifest(zip: Uint8Array, budget?: EntpackBudget): { manifest: z.infer<typeof manifestSchema>; entries: Record<string, Uint8Array> } {
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipBegrenzt(zip);
+    entries = unzipBegrenzt(zip, budget);
   } catch (error) {
     if (error instanceof EntpackGrenzeError) throw new ArchiveError(error.message);
     throw new ArchiveError("Die Datei ist kein lesbares ZIP.");
@@ -104,8 +104,8 @@ function readManifest(zip: Uint8Array): { manifest: z.infer<typeof manifestSchem
  * hochgeladener, mit Jahr aus dem Kopf und der Prüfung auf schon übernommene Zeiträume. Ein abgelehnter Stapel hält die
  * übrigen nicht auf.
  */
-export async function uploadFastbillDatev(actor: string, zip: Uint8Array): Promise<FastbillDatevUpload> {
-  const { manifest, entries } = readManifest(zip);
+export async function uploadFastbillDatev(actor: string, zip: Uint8Array, budget?: EntpackBudget): Promise<FastbillDatevUpload> {
+  const { manifest, entries } = readManifest(zip, budget);
   const result: FastbillDatevUpload = { archived: [], rejected: [], empty: [], failed: [] };
   for (const entry of manifest.jahre) {
     if (entry.fehler !== undefined) {

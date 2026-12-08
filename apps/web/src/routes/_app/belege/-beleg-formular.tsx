@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useEffect, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
@@ -12,6 +13,7 @@ import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
+import { SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
 
@@ -46,6 +48,8 @@ export function DocumentForm({
       <Belegdaten f={f} data={data} />
 
       <Positionen f={f} data={data} />
+      {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
+      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} />}
 
       {/* Bleibt auch bei Änderungen stehen; beim Speichern oder Buchen prüft der Server neu */}
       {!readOnly && issues.length > 0 && (
@@ -73,8 +77,17 @@ export function DocumentForm({
         onConfirm={() => aktionen.bookNow(true)}
         zweite={aktionen.weiterMoeglich ? { label: "Buchen", onConfirm: () => aktionen.bookNow(false) } : undefined}
         onClose={() => aktionen.setConfirming(false)}
+        gesperrt={aktionen.buchenGesperrt}
       >
         <p>Der Beleg wird gebucht und festgeschrieben; danach ist er nicht mehr änderbar.</p>
+        {aktionen.gesellschafter && (
+          <>
+            <p>Privat bezahlt oder mit Privatanteil: Die Einlage bzw. Entnahme gehört dem Gesellschafter, den du hier wählst.</p>
+            <GbrPartnerSelect {...aktionen.gesellschafter} />
+            {/* Der Grund der Sperre steht neben dem Knopf (DESIGN.md, Gesperrte Knöpfe) */}
+            {aktionen.buchenGesperrt && <p className="small muted">Gebucht wird, sobald du den Gesellschafter gewählt hast.</p>}
+          </>
+        )}
         {gleicheNummer.length > 0 && (
           <p>
             <strong>Mögliche Dublette:</strong> Vom selben Lieferanten gibt es schon einen Beleg mit dieser Rechnungsnummer. Ist es dieselbe Rechnung, stünde

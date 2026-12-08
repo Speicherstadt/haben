@@ -149,10 +149,13 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - run: echo "TEST_START=$(date +%s)" >> "$GITHUB_ENV"
       # Jeder Worker von Vitest klont seine Datenbank einmal aus der Vorlage und leert sie zwischen Dateien per DELETE (apps/web/src/server/test-db.ts)
+      # Temp-Ordner (mit den Belegordnern der Worker) im Arbeitsspeicher: Die Dateiablage ruft fsync für jede neue Datei auf,
+      # das wartete auf der Platte unter der Last der anderen Worker sekundenlang; test-db.test.ts prüft es
       - name: Tests, Teil ${{ matrix.teil }} von 4
         run: bun scripts/ci/test-teil.ts ${{ matrix.teil }}/4 --maxWorkers=4
         env:
           TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
+          TMPDIR: /dev/shm
       # Budget je Teil 4 Minuten (docs/entwicklung.md, Tests): ab 3:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.TEST_START != ''
@@ -763,6 +766,10 @@ jobs:
         with:
           dockerfile: Containerfile
           tags: haben:ci
+      # Registrierungsnummer für FinTS (#2423): haben:ci ist ohne das Build-Secret gebaut und hat keine; mit einer
+      # erfundenen steht sie nur in der Datei. Die Schichten davor kommen aus dem Build oben
+      - name: FinTS-Nummer als Build-Secret
+        run: bash deploy/tests/fints-nummer.sh haben:ci
       # Firmenportal (#504, Stufe 2): Image bauen, mit gültiger Konfiguration gesund, mit ungültiger startet es nicht
       - name: Firmenportal
         run: |
@@ -940,7 +947,8 @@ jobs:
           docker compose exec -T db psql -U haben -d haben -qc \
             "INSERT INTO documents (sha256, filename, mime_type, size, net, tax, gross) VALUES ('$sha', 'beleg.pdf', 'application/pdf', 6, 0, 0, 0)"
           docker compose exec -T backup backup.sh
-          docker compose exec -T backup grep -q '^ok' /var/lib/haben-backup/status
+          docker compose exec -T backup backup-gesund
+          docker compose exec -T backup jq -e '.lastRun.ok and .lastRestoreCheck.ok' /var/lib/haben-backup/status.json
           # Backup und der erste Test-Restore stehen als erfolgreich in der App
           test "$(docker compose exec -T db psql -U haben -d haben -Atc "SELECT string_agg(kind || '=' || ok, ',' ORDER BY id) FROM backup_status")" \
             = "backup=true,restore_check=true"

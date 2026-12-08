@@ -300,7 +300,7 @@ export function legalLines(info: LegalInfo | undefined, t: Texts = TEXTS.de): st
   const register = [info.registerCourt, info.registerNumber].filter(Boolean).join(", ");
   return [
     info.legalForm ? `${legal.legalForm}: ${info.legalForm}` : "",
-    info.seat ? `${legal.seat}: ${info.seat}` : "",
+    info.seat ? `${info.soleTrader ? legal.establishment : legal.seat}: ${info.seat}` : "",
     // Ohne Gericht steht die Nummer für sich, z. B. „HRB 12345 HB“
     info.registerCourt ? `${legal.registerCourt}: ${register}` : register,
     info.managingDirectors.length > 0 ? `${legal.managingDirectors}: ${info.managingDirectors.join(", ")}` : "",
@@ -327,7 +327,7 @@ export function footerData(seller: InvoiceDocument["seller"], t: Texts = TEXTS.d
   if (letterhead.background && options?.footerHidden) return { footer: [], footerFormatted: null, legal: null };
   const columns = options ? activeFooterColumns(options) : null;
   if (!columns) return { footer: footerColumns(seller, t), footerFormatted: null, legal: legalLine(seller.legalInfo, t) };
-  const legal = !letterhead.legalFieldOnly && legalInFooter(columns) ? null : legalLine(seller.legalInfo, t);
+  const legal = !letterhead.legalFieldOnly && legalInFooter(columns, seller.legalInfo) ? null : legalLine(seller.legalInfo, t);
   const values = { ...footerValues(seller), iban: seller.iban ? formatIban(seller.iban) : "" };
   const footerRows = customFooterRows(columns, letterhead.legalFieldOnly ? { ...values, ...legalFooterValues(undefined) } : values, {
     labels: { taxNumber: t.taxNumber, vatId: t.vatId, weee: t.weee },

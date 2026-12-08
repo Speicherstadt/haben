@@ -5,7 +5,7 @@ import { z } from "zod";
 import { loadKapEStProtocol } from "../../../server/modules/ausschuettung/index.ts";
 import { loadAnnualProtocol } from "../../../server/modules/jahreserklaerung/index.ts";
 import { loadLstaProtocol } from "../../../server/modules/lohn/index.ts";
-import { loadDauerfristProtocol, loadFilingProtocol, loadZmProtocol } from "../../../server/modules/umsatzsteuer/index.ts";
+import { loadDauerfristProtocol, loadFilingProtocol, loadZmProtocol, loadZmVermerkProtocol } from "../../../server/modules/umsatzsteuer/index.ts";
 import { requireUser } from "../../../server/rollen.ts";
 import { db, schema } from "../../../server/db/index.ts";
 import { fileResponse } from "../../../server/file-response.ts";
@@ -37,7 +37,8 @@ export const Route = createFileRoute("/api/protokoll/$id")({
             (await loadDauerfristProtocol(id.data)) ??
             (await loadZmProtocol(id.data)) ??
             (await loadLstaProtocol(id.data)) ??
-            (await loadFilingProtocol(id.data));
+            (await loadFilingProtocol(id.data)) ??
+            (await loadZmVermerkProtocol(id.data));
           if (!other) return new Response("Nicht gefunden", { status: 404 });
           return pdfResponse(other.pdf, other.filename);
         }

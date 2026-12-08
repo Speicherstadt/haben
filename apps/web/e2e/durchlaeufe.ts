@@ -77,6 +77,12 @@ export const DURCHLAEUFE = {
   // 57 gehört der nachgebauten Vivid-API.
   gesellschafterbeschluss: 58,
   "ebay-abruf": 59,
+  // Konten wählen beim Verbinden über Enable Banking (#2168): nur dieser Server fragt die nachgebaute API auf EB_KONTENWAHL_PORT
+  "eb-kontenwahl": 61,
+  // 60 und 62 gehören den nachgebauten eBay- und Enable-Banking-APIs.
+  ek: 63,
+  // Umsätze von Hand (#1867): eintragen, Fundstelle nachtragen, stornieren
+  "bank-von-hand": 64,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -122,11 +128,13 @@ export const TEILE = {
     "zahlung-gebuehr",
     "bank-dubletten",
     "bank-bestaetigen",
+    "bank-von-hand",
     "amazon-abruf",
     "stripe-abruf",
     "paypal-abruf",
     "vivid-abruf",
     "ebay-abruf",
+    "eb-kontenwahl",
   ],
   "mit-daten": ["abzug", "mit-daten"],
   "mit-daten-2": ["abzug", "mit-daten-2"],
@@ -153,6 +161,7 @@ export const TEILE = {
     "fastbill-import",
     "moco-import",
     "gbr",
+    "ek",
   ],
   importe: [
     "abschlusskontrollen",
@@ -176,7 +185,8 @@ export type Teil = keyof typeof TEILE;
 
 /**
  * Zusätzliche E2E-Teile für den Nacht- und Release-Workflow (ci-voll.yml) sowie gezielte PR-Filter (e2e-webkit):
- * starten nur den Hauptserver statt aller Durchläufe.
+ * starten nur den Hauptserver statt aller Durchläufe. „barrierefreiheit-voll“ nimmt auch screenshots.yml für die
+ * Bilder der Doku (e2e-teile.test.ts).
  */
 export const NACHTLAUF_TEILE = {
   "barrierefreiheit-voll": ["ablauf", "abzug", "mit-daten"],
@@ -269,3 +279,6 @@ export const habenFirmen = (eigene: string, andere = ANDERE_FIRMEN) =>
 
 /** Nachgebaute eBay-API, neben dem eigenen Browserdurchlauf. */
 export const EBAY_PORT = PORT + 60;
+
+/** Nachgebaute Enable-Banking-API in eb-kontenwahl.spec.ts, mit Sitzungen und Umsätzen (ENABLE_BANKING_API_URL) */
+export const EB_KONTENWAHL_PORT = PORT + 62;

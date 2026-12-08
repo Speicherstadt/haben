@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { verbindenMitAllen } from "./test-eb-wahl.ts";
 import { today } from "../../today.ts";
 
 const IBAN_A = "DE12500105170648489890";
@@ -78,7 +79,8 @@ describe.skipIf(!testDatabaseUrl)("Konflikt im Abruf, #306 (Postgres)", () => {
   it("ein Konflikt in einem Konto hält auch nach Monaten die anderen Konten der Verbindung nicht an", async () => {
     await sync.startConnection("test", { aspspName: "Testbank", country: "DE", psuType: "business", fetchFrom: tag(t0, -20) });
     const [pending] = await sql`select state from bank_connections where status = 'wartet'`;
-    expect((await sync.completeConnection("test", { state: pending!.state, code: "c" })).ok).toBe(true);
+    // Zwei Konten: nach der Rückleitung beide wählen (#2168)
+    expect((await verbindenMitAllen("test", await sync.completeConnection("test", { state: pending!.state, code: "c" }))).ok).toBe(true);
     const [connection] = await sync.listConnections();
 
     // Die Bank ändert den Betrag eines schon übernommenen Umsatzes: Konto A bleibt stehen, Konto B läuft weiter

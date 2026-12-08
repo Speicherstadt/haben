@@ -25,7 +25,7 @@ Einstellungen machst du in der Plesk-Oberfläche, Haben selbst richtest du als `
 
 1. **Websites & Domains › Subdomain hinzufügen**, etwa `haben.example.de`. Unter einem Unterpfad wie
    `example.de/haben` läuft Haben nicht. Leg dich vorher fest: Passkeys hängen an dieser Adresse, siehe
-   [Passkeys und Domain](installation.md#passkeys-und-domain).
+   [Passkeys nach einem Domainwechsel](installation-probleme.md#passkeys-und-domain).
 2. Bei der Subdomain unter **SSL/TLS-Zertifikate** ein Zertifikat von Let's Encrypt ausstellen und unter
    **Hosting-Einstellungen** die dauerhafte 301-Weiterleitung von HTTP zu HTTPS einschalten.
 
@@ -90,10 +90,8 @@ Bei der Subdomain unter **Einstellungen für Apache & nginx**:
     add_header X-Frame-Options SAMEORIGIN always;
     ```
 
-    Eine Übermittlung an ELSTER wartet in der Anfrage auf ERiC; mit dem Standard von 60 Sekunden bräche sie ab. Was die
-    Header bewirken, steht unter [Eigener Reverse Proxy](installation.md#eigener-reverse-proxy). `proxy_set_header`
-    brauchst du hier nicht: Die Proxy-Regel aus dem nächsten Schritt setzt `Host` und `X-Forwarded-For` selbst, und
-    Zeilen auf dieser Ebene würden nginx in ihrem Block ohnehin nicht übernehmen.
+    Eine Übermittlung an ELSTER wartet in der Anfrage auf ERiC; mit dem Standard von 60 Sekunden bräche sie ab.
+    `proxy_set_header` brauchst du nicht, das setzt die Proxy-Regel aus dem nächsten Schritt.
 
 4. **Übernehmen**.
 
@@ -119,7 +117,7 @@ Der Dienst `backup` sichert Datenbank und Belege jeden Tag um 03:15 Uhr mit rest
 Backup von Plesk erfasst sie nicht. Trag deshalb in `.env` bei `RESTIC_REPOSITORY` ein zweites System ein, etwa einen
 S3-Speicher oder einen restic REST-Server, siehe
 [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system). Die Uhrzeit änderst
-du mit `BACKUP_TIME` in `.env` und `docker compose up -d backup`.
+du wie unter [Uhrzeit des Backups ändern](installation-backup.md#uhrzeit-des-backups-ändern).
 
 Ein Backup von Hand, Test-Restore und Wiederherstellen gehen in `/opt/haben` wie unter
 [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
@@ -136,10 +134,7 @@ Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#up
 
 ## Mehrere Instanzen
 
-Für jede Firma eine eigene Instanz, siehe [Mehrere Instanzen](installation.md#mehrere-instanzen): je Instanz ein
-Verzeichnis wie `/opt/haben-firma2` mit eigenem `COMPOSE_PROJECT_NAME` und eigenen Schlüsseln in `.env`, in
-`compose.override.yml` ein eigener Port (`127.0.0.1:3001:3000`), dazu in Plesk eine eigene Subdomain mit den
-Einstellungen von oben und eine Proxy-Regel auf den Container `haben-firma2-app-1` und diesen Port. Teilen sich die
-Instanzen ein restic-Repository, braucht jede in `.env` ein eigenes `BACKUP_HOST` (etwa `BACKUP_HOST=haben-firma2`).
-Das Werkzeug `haben-instanzen.ts` passt hier nicht: Es verbindet die Instanzen über ein Container-Netz, der nginx von
-Plesk läuft aber auf dem Host.
+Für jede Firma eine eigene Instanz [von Hand](installation-instanzen.md#von-hand), je Instanz mit eigenem Port in
+`compose.override.yml` (`127.0.0.1:3001:3000`), eigener Subdomain mit den Einstellungen von oben und einer Proxy-Regel
+auf ihren Container (`haben-firma2-app-1`) und diesen Port. Das Werkzeug `haben-instanzen.ts` passt hier nicht, weil der
+nginx von Plesk auf dem Host läuft.

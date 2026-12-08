@@ -20,6 +20,9 @@ const leer: ForeignInvoiceProposal = {
   buyerName: null,
   warnings: ["Die Datei enthält keine E-Rechnung; die Angaben bitte von Hand eintragen."],
   cancels: null,
+  buyerOrderReference: "",
+  sellerOrderReference: "",
+  paymentReference: "",
 };
 
 const aus = (over: Partial<ForeignInvoiceProposal>): ForeignInvoiceProposal => ({ ...leer, warnings: [], from: "zugferd", ...over });
@@ -62,7 +65,7 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
     expect(result.warnings).toEqual([
       "Die REST-API nennt Nummer SHOP-1001, die E-Rechnung 2026-034; vorgeschlagen ist der Wert aus der E-Rechnung.",
       "Die REST-API nennt Fälligkeit 09.10.2026, die E-Rechnung 16.10.2026; vorgeschlagen ist der Wert aus der E-Rechnung.",
-      "Die REST-API nennt Steuerbehandlung „Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht“, die E-Rechnung „Regulär (19 %, 7 % oder 0 %)“; vorgeschlagen ist der Wert aus der E-Rechnung.",
+      "Die REST-API nennt Steuerbehandlung „Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht“, die E-Rechnung „Inland: Regulär (19 %, 7 % oder 0 %)“; vorgeschlagen ist der Wert aus der E-Rechnung.",
     ]);
   });
 
@@ -144,5 +147,34 @@ describe("Angaben aus der REST-API zum Vorschlag", () => {
       "Die REST-API nennt Rechnungsdatum 25.09.2026, die E-Rechnung 30.09.2026; vorgeschlagen ist der Wert aus der E-Rechnung.",
     ]);
     expect(result.issueDate).toBe("2026-09-30");
+  });
+});
+
+describe("Bestellnummer, Auftragsnummer und Verwendungszweck (#2554)", () => {
+  const referenzen = { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-2026-1001", paymentReference: "Kd 4711 Best SHOP-1001" };
+
+  it("füllen ohne E-Rechnung das Formular vor", () => {
+    const result = mitAngaben(leer, foreignInvoiceAngabenSchema.parse({ ...referenzen, number: "SHOP-1001" }));
+    expect(result).toMatchObject({ number: "SHOP-1001", ...referenzen });
+  });
+
+  it("mit E-Rechnung gilt die Datei; eine Abweichung steht als Hinweis, was die Datei nicht nennt, kommt aus den Angaben", () => {
+    const xml = aus({ number: "SHOP-1001", issueDate: "2026-09-25", dueDate: "2026-10-09", paymentReference: "SHOP-1001 Kd 4711" });
+    const result = mitAngaben(xml, foreignInvoiceAngabenSchema.parse(referenzen));
+    expect(result).toMatchObject({ buyerOrderReference: "PO-77812", sellerOrderReference: "AU-2026-1001", paymentReference: "SHOP-1001 Kd 4711" });
+    expect(result.warnings).toEqual([
+      "Die REST-API nennt Verwendungszweck „Kd 4711 Best SHOP-1001“, die E-Rechnung „SHOP-1001 Kd 4711“; vorgeschlagen ist der Wert aus der E-Rechnung.",
+    ]);
+  });
+
+  it("gleiche Werte ergeben keinen Hinweis", () => {
+    const xml = aus({ number: "SHOP-1001", issueDate: "2026-09-25", dueDate: "2026-10-09", ...referenzen });
+    expect(mitAngaben(xml, foreignInvoiceAngabenSchema.parse(referenzen)).warnings).toEqual([]);
+  });
+
+  it("lehnt zu lange Werte ab: 100 Zeichen für die Nummern, 140 für den Verwendungszweck", () => {
+    expect(foreignInvoiceAngabenSchema.safeParse({ buyerOrderReference: "x".repeat(101) }).success).toBe(false);
+    expect(foreignInvoiceAngabenSchema.safeParse({ paymentReference: "x".repeat(140) }).success).toBe(true);
+    expect(foreignInvoiceAngabenSchema.safeParse({ paymentReference: "x".repeat(141) }).success).toBe(false);
   });
 });

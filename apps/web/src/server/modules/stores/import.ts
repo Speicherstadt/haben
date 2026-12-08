@@ -5,6 +5,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
 import { loadFile } from "../../storage.ts";
+import { exchangeRateLookup } from "../stammdaten/index.ts";
 import { STORE_LABELS } from "./connections.ts";
 import { createSettlementDrafts, type DraftOutcome } from "./drafts.ts";
 
@@ -35,13 +36,6 @@ async function providerAccount(store: Store) {
   return account ?? null;
 }
 
-/** Alle Umsatzsteuer-Umrechnungskurse; die Parser fragen synchron je Währung und Monat */
-async function rateLookup() {
-  const rows = await db.select().from(schema.exchangeRates);
-  const rates = new Map(rows.map((r) => [`${r.currency} ${r.month}`, r.rate]));
-  return (currency: string, month: string) => rates.get(`${currency} ${month}`) ?? null;
-}
-
 /** Liest einen archivierten Bericht */
 export function parseStoreReport(
   store: Store,
@@ -65,7 +59,7 @@ async function readReports(store: Store) {
     .innerJoin(schema.archiveFiles, eq(schema.archiveFiles.id, schema.storeReports.archiveFileId))
     .where(eq(schema.storeReports.store, store))
     .orderBy(asc(schema.storeReports.period), asc(schema.storeReports.fetchedAt), asc(schema.storeReports.part));
-  const rateFor = await rateLookup();
+  const rateFor = await exchangeRateLookup();
   const seenParts = new Map<string, number>();
   const parsed: { filename: string; sha256: string; report: ParsedStoreReport }[] = [];
   const messages: string[] = [];

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { currentDay, currentYear } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, faktenZeigen, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 const CUSTOMER = { name: "Klintwerk Digital GmbH", street: "Werkstraße 8", zip: "24103", city: "Kiel" };
 type Invoice = { number: string; path: string };
@@ -20,7 +21,7 @@ function position(page: Page, title: string, invoice: Invoice): Locator {
 }
 
 async function finalize(page: Page, title: "Abschlagsrechnung" | "Schlussrechnung"): Promise<Invoice> {
-  await page.getByRole("button", { name: "Entwurf speichern", exact: true }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
@@ -38,7 +39,7 @@ async function request(page: Page, price: string, description: string): Promise<
   await kundeWaehlen(page, `${CUSTOMER.name} · ${CUSTOMER.city}`);
   await page.getByLabel("Rechnungsdatum", { exact: true }).fill(currentDay());
   await expect(page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" })).not.toBeChecked();
-  await page.getByLabel("Beschreibung Position 1").fill(description);
+  await bezeichnungFeld(page, 1).fill(description);
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill(price);
   return finalize(page, "Abschlagsrechnung");
@@ -54,7 +55,7 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
   await expect(deduction).toBeChecked();
   await page.getByLabel("Rechnungsdatum", { exact: true }).fill(currentDay());
   await page.getByLabel("Leistung von", { exact: true }).fill(currentDay());
-  await page.getByLabel("Beschreibung Position 1").fill("Projekt Klintwerk vollständig erbracht");
+  await bezeichnungFeld(page, 1).fill("Projekt Klintwerk vollständig erbracht");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1000,00");
   return finalize(page, "Schlussrechnung");

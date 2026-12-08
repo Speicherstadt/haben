@@ -1,14 +1,14 @@
-import { formatEuro, periodKey, periodRange, vatReturnSendProblem, type Cents } from "@haben/core";
+import { formatEuro, periodKey, vatReturnSendProblem, type Cents } from "@haben/core";
 import { transferticketProblem } from "@haben/elster";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { lockFileUse } from "../../db/file-in-use.ts";
 import { db, schema } from "../../db/index.ts";
-import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
+import { loadFile, sha256Of, storeFile } from "../../storage.ts";
 import { today } from "../../today.ts";
-import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { underSendLock } from "../elster/index.ts";
 import { saveDraft, VatError, type VatReturn } from "./vat.ts";
+import { abgabetagProblem, protocolFilename, protokollProblem } from "./vermerk-protokoll.ts";
 import { loadFrequencies, periodProblem } from "./zeitraum.ts";
 
 /*
@@ -30,26 +30,12 @@ export interface VermerkInput {
 
 /** Was gegen die Eingaben spricht, die ohne Datenbank prüfbar sind, oder null */
 export function vermerkProblem(input: VermerkInput, period: { year: number; month: number }, heute: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.filedOn) || Number.isNaN(Date.parse(input.filedOn))) return "Bitte den Tag der Abgabe angeben.";
-  if (input.filedOn > heute) return "Der Tag der Abgabe liegt in der Zukunft.";
-  if (input.filedOn < periodRange(period).start) return "Der Tag der Abgabe liegt vor Beginn des Zeitraums.";
+  const tagProblem = abgabetagProblem(input.filedOn, period, heute);
+  if (tagProblem) return tagProblem;
   // Dasselbe Muster wie im Jahresvermerk aus @haben/elster; die Meldung nennen beide gleich
   const ticketProblem = transferticketProblem(input.transferTicket);
   if (ticketProblem) return ticketProblem;
-  if (input.file.bytes.byteLength === 0) return "Die Datei des Protokolls ist leer.";
-  if (input.file.bytes.byteLength > MAX_DOCUMENT_SIZE) return "Das Protokoll ist größer als 20 MB.";
-  if (sniff(input.file.bytes)?.kind !== "pdf") return "Das Übermittlungsprotokoll muss eine PDF-Datei sein.";
-  return null;
-}
-
-function protocolFilename(raw: string): string {
-  const name = (raw.split(/[\\/]/).pop() ?? "")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen gehören nicht in einen Dateinamen
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .trim()
-    .slice(0, 200);
-  if (!name) return "Übermittlungsprotokoll.pdf";
-  return /\.pdf$/i.test(name) ? name : `${name}.pdf`;
+  return protokollProblem(input.file.bytes);
 }
 
 /**

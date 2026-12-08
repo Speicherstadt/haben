@@ -7,10 +7,13 @@ import { type DuplikatZiel, useBelegDuplizieren } from "../../../components/Bele
 import { BelegVerrechnung } from "../../../components/BelegVerrechnung.tsx";
 import { BelegVorschau } from "../../../components/BelegVorschau.tsx";
 import { PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
+import { FundFormular, FundstellenAnbieter } from "../../../components/Fundstellen.tsx";
 import { IbanCheck } from "../../../components/IbanCheck.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { rolltWaagrecht } from "../../../lib/rollbereich.ts";
 import { FILE_PREVIEW } from "../../../lib/vorschau.ts";
+import { getBelegFundstellen } from "../../../server/functions/belegseiten.ts";
 import { getDocumentDetail } from "../../../server/functions/documents.ts";
 import { ConfirmDialog, INPUT_SELECTOR, isDialogOpen } from "../../../components/ConfirmDialog.tsx";
 import { BELEG_WECHSEL_GRUPPE } from "../../../lib/tastenkuerzel.ts";
@@ -21,6 +24,8 @@ import { BelegActionBar, BelegHead, type BelegHeadState } from "./-beleg-head.ts
 import { BelegGirocode } from "./-beleg-girocode.tsx";
 import { BelegZahlungen } from "./-beleg-zahlungen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
+
+const ladeFundstellen = (id: string) => getBelegFundstellen({ data: id });
 
 export const Route = createFileRoute("/_app/belege/$id")({
   /** geprueft: nach dem Buchen war kein Beleg mehr „Zu prüfen“; dupliziert und vorhanden: nach „Beleg duplizieren“ */
@@ -85,26 +90,28 @@ function DocumentPage() {
         <p>Der Beleg hat ungespeicherte Änderungen. Beim Wechsel gehen sie verloren.</p>
       </ConfirmDialog>
       <BelegMeldungen data={data} inhaber={inhaber} geprueft={Boolean(geprueft)} />
-      <PreviewLayout
-        preview={preview}
-        file
-        label="Beleg"
-        caption={doc.filename}
-        openHref={doc.mimeType === "application/pdf" ? `/api/beleg/${doc.id}` : undefined}
-        sheet={<BelegVorschau beleg={doc} />}
+      {/* Fundstellen der gespeicherten Werte im PDF (#2028); nach dem Speichern oder Auslesen neu gesucht */}
+      <FundstellenAnbieter
+        key={doc.id}
+        laden={ladeFundstellen}
+        belegId={doc.id}
+        pdf={doc.mimeType === "application/pdf" && !running}
+        stand={doc.updatedAt.toISOString()}
       >
-        <div className="stack">
-          {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
-          {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
-          {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824).
+        <PreviewLayout preview={preview} file label="Beleg" caption={doc.filename} sheet={<BelegVorschau beleg={doc} />}>
+          <FundFormular className="stack">
+            {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
+            {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
+            {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824).
               Kopf und Beleg bleiben stehen, sonst lüde das PDF bei jedem Speichern neu */}
-          <DocumentForm key={doc.updatedAt.toISOString()} data={data} inhaber={inhaber} api={api} onDirtyChange={setDirty} onBusyChange={setBusy} />
-          <BelegZahlungen payments={data.payments} rolle={rolle} />
-          {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
-          {inhaber && <DocumentCancellation data={data} />}
-          <BelegVerrechnung documentId={doc.id} supplier={doc.supplierName} readOnly={!inhaber} />
-        </div>
-      </PreviewLayout>
+            <DocumentForm key={doc.updatedAt.toISOString()} data={data} inhaber={inhaber} api={api} onDirtyChange={setDirty} onBusyChange={setBusy} />
+            <BelegZahlungen documentId={data.document.id} payments={data.payments} rolle={rolle} zahlungVonHand={data.zahlungVonHand} />
+            {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
+            {inhaber && <DocumentCancellation data={data} />}
+            <BelegVerrechnung documentId={doc.id} supplier={doc.supplierName} readOnly={!inhaber} />
+          </FundFormular>
+        </PreviewLayout>
+      </FundstellenAnbieter>
       <BelegActionBar data={data} headState={headState} preview={preview} />
     </>
   );
@@ -148,8 +155,8 @@ function BelegMeldungen({ data, inhaber, geprueft }: { data: Detail; inhaber: bo
 /** Tastatur und Wischen wechseln den Beleg; go fragt bei ungespeicherten Änderungen erst nach */
 function useBelegWechsel(navigation: { previousId: string | null; nextId: string | null }, go: (id: string | null) => void) {
   // J/K bzw. Pfeiltasten springen zum nächsten bzw. vorigen Beleg, wie im Bankabgleich
-  // Hat Esc schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), führt es nicht zur Liste, und im offenen Menü wechselt
-  // Pfeil links/rechts nicht den Beleg: beides prüft useTastenkuerzel
+  // Hat Esc schon ein Menü geschlossen (`⋯` im Kopf, Vorschau), führt es nicht zur Liste, und im offenen Menü oder im
+  // vergrößerten Beleg, der waagrecht rollt, wechselt Pfeil links/rechts nicht den Beleg: Das prüft useTastenkuerzel
   const goTo = (id: string | null) => (id ? go(id) : false);
   useTastenkuerzel(BELEG_WECHSEL_GRUPPE, {
     naechster: () => goTo(navigation.nextId),
@@ -157,13 +164,15 @@ function useBelegWechsel(navigation: { previousId: string | null; nextId: string
     liste: () => go("liste"),
   });
 
-  // Auf dem Handy: nach links wischen zum nächsten, nach rechts zum vorigen Beleg (nicht in Eingabefeldern, nicht beim Scrollen)
+  // Auf dem Handy: nach links wischen zum nächsten, nach rechts zum vorigen Beleg (nicht in Eingabefeldern, nicht beim
+  // Scrollen und nicht, wo das Wischen selbst rollt: im vergrößerten Beleg)
   useEffect(() => {
     let start: { x: number; y: number } | null = null;
     function onStart(event: TouchEvent) {
       const target = event.target as HTMLElement;
       const touch = event.touches[0];
-      start = event.touches.length === 1 && touch && !isDialogOpen() && !target.closest(INPUT_SELECTOR) ? { x: touch.clientX, y: touch.clientY } : null;
+      const frei = !isDialogOpen() && !target.closest(INPUT_SELECTOR) && !rolltWaagrecht(target);
+      start = event.touches.length === 1 && touch && frei ? { x: touch.clientX, y: touch.clientY } : null;
     }
     function onEnd(event: TouchEvent) {
       const touch = event.changedTouches[0];

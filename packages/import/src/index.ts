@@ -1,9 +1,9 @@
 export * from "./types.ts";
-export { StatementParseError } from "./errors.ts";
+export { KursFehltError, StatementParseError } from "./errors.ts";
 export { apiBetragInCent, parseGermanAmount, parseDotAmount, parseDate } from "./text.ts";
 export { decodeText } from "./decode.ts";
 export { parseStatement, detectStatementFormat } from "./parse.ts";
-export { readAmazonSettlementHead, type AmazonSettlementHead } from "./amazon.ts";
+export { readAmazonSettlementHead, type AmazonSettlementHead, type KursSuche } from "./amazon.ts";
 export { transactionHash, withDedupHashes } from "./dedup.ts";
 export { findDuplicateCandidates } from "./duplicate-candidates.ts";
 export { checkBalanceContinuity } from "./continuity.ts";
@@ -17,7 +17,8 @@ export {
   DatevParseError,
   RANGES,
 } from "./datev.ts";
-export { datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
+export { datevSachkontenSalden, datevSalden, hasOpeningBalances, type DatevSaldenBooking, type DatevSaldo } from "./datev-salden.ts";
+export { datevSteuerHinweise } from "./datev-steuer.ts";
 export { buildDatevBuchungsstapel, DATEV_AUTOMATIC_ACCOUNTS, splitEntry, type DatevExportEntry } from "./datev-export.ts";
 export { type PersonenkontoBezug, personenkontenEinsetzen } from "./datev-personenkonten.ts";
 export type { DatevHeader, DatevBooking, DatevStack, DatevYearSums } from "./datev.ts";

@@ -71,14 +71,17 @@ export interface AmazonSpClientOptions {
 export interface AmazonSettlementReportInfo {
   reportId: string;
   reportDocumentId: string;
-  /** ISO-Zeitpunkt der Erzeugung; nach ihm arbeitet der Abruf die Reports ab, älteste zuerst */
+  /** ISO-Zeitpunkt der Erzeugung; Amazon erzeugt alte Abrechnungen neu, er sagt nichts über den Zeitraum */
   createdTime: string;
+  /** ISO-Zeitpunkt des Beginns des Abrechnungszeitraums (`dataStartTime`); nach ihm arbeitet der Abruf die Reports ab, älteste zuerst */
+  dataStartTime?: string;
 }
 
 const reportSchema = z.looseObject({
   reportId: z.string().min(1),
   reportDocumentId: z.string().min(1).nullish(),
   createdTime: z.string(),
+  dataStartTime: z.string().nullish(),
   processingStatus: z.string(),
 });
 const listSchema = z.looseObject({ reports: z.array(reportSchema), nextToken: z.string().nullish() });
@@ -134,7 +137,12 @@ export class AmazonSpClient {
       const result = await this.#json(`${REPORTS_PATH}?${query}`, listSchema, signal);
       for (const r of result.reports) {
         if (r.processingStatus === "DONE" && r.reportDocumentId)
-          all.push({ reportId: r.reportId, reportDocumentId: r.reportDocumentId, createdTime: r.createdTime });
+          all.push({
+            reportId: r.reportId,
+            reportDocumentId: r.reportDocumentId,
+            createdTime: r.createdTime,
+            ...(r.dataStartTime ? { dataStartTime: r.dataStartTime } : {}),
+          });
       }
       if (!result.nextToken) return all;
       // Folgeseiten nur mit nextToken; jeder weitere Parameter lässt die Anfrage scheitern (getReports)

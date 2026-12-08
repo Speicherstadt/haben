@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "@haben/core";
 import { currentFilingPeriod } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -248,7 +249,7 @@ function SettingsPage() {
   const uebersicht = search.bereich === undefined;
   // Eine GmbH oder UG zahlt keine Einkommensteuer; die persönlichen Angaben braucht ELSTER dort für Nachrichten und Postfach
   const areas = settingsAreas(oidc.only).map((a) =>
-    a.id === "persoenlich" && company.rechtsform !== "einzelunternehmen" ? { ...a, hint: "Für Nachrichten an das Finanzamt" } : a,
+    a.id === "persoenlich" && !isEinzelunternehmen(company.rechtsform) ? { ...a, hint: "Für Nachrichten an das Finanzamt" } : a,
   );
   const area = areas.find((a) => a.id === bereich)!;
   return (

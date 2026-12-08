@@ -110,14 +110,22 @@ export {
   createDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
   DeliveryNoteError,
+  DeliveryNoteLockedError,
   deliveryNoteDraftSchema,
-  deliveryNoteFile,
   finalizeDeliveryNote,
+  findDeliveryNoteByReference,
+  updateDeliveryNoteDraft,
+  type NewDeliveryNote,
+} from "./delivery-notes.ts";
+export {
+  confirmationDeliveryState,
+  deliveryNoteFile,
   getDeliveryNote,
+  getDeliveryNotes,
+  listDeliveryNoteIds,
   listDeliveryNotes,
   listFinalDeliveryNotes,
-  updateDeliveryNoteDraft,
-} from "./delivery-notes.ts";
+} from "./delivery-notes-read.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";

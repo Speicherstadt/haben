@@ -10,7 +10,7 @@ import { ablegenAusgang } from "./inbox-ausgang.ts";
 import { normalizeSenders, senderAllowed } from "./inbox-absender.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
 import { clean, errorText, isBeleg, settle } from "./inbox-danach.ts";
-import { type Connector, imapConnect, InboxError } from "./inbox-imap.ts";
+import { type Connector, IMAP_PRESETS, imapConnect, InboxError } from "./inbox-imap.ts";
 
 /**
  * Belege per E-Mail: Haben ruft ein Postfach über IMAP ab, legt die Anhänge ungelesener Mails als
@@ -24,14 +24,6 @@ export const INBOX_ACTOR = "system:belege-mail";
 
 /** Je Lauf höchstens so viele Mails; der Rest folgt beim nächsten Abruf */
 const MAX_MESSAGES = 50;
-
-const IMAP_PRESETS = {
-  gmail: { label: "Gmail", host: "imap.gmail.com", port: 993, secure: true },
-  gmx: { label: "GMX", host: "imap.gmx.net", port: 993, secure: true },
-  webde: { label: "web.de", host: "imap.web.de", port: 993, secure: true },
-  posteo: { label: "Posteo", host: "posteo.de", port: 993, secure: true },
-  mailbox: { label: "mailbox.org", host: "imap.mailbox.org", port: 993, secure: true },
-} as const;
 
 export const inboxSettingsSchema = z
   .object({
@@ -158,6 +150,8 @@ export interface InboxRunResult {
   skipped: number;
   /** Mails nicht freigegebener Absender, ungelesen im Postfach gelassen */
   rejected: number;
+  /** Mails ohne Anhang, der ein Beleg sein kann, ungelesen im Postfach gelassen */
+  withoutReceipt?: number;
   /** Nur mit Ausgangsordner: neue Ausgangsrechnungen, die auf „Übernehmen“ warten */
   outgoing?: number;
 }
@@ -312,8 +306,8 @@ async function recordFailure(actor: string, bytes: Buffer, error: unknown, direc
 }
 
 /**
- * Freigegebene Mails verarbeiten und danach gelesen markieren, verschieben oder löschen. Mails anderer Absender bleiben ungelesen; von ihnen
- * wird nur die Absenderadresse aus dem Umschlag gelesen und die Anzahl gezählt, nichts gespeichert.
+ * Freigegebene Mails verarbeiten und danach gelesen markieren, verschieben oder löschen. Mails anderer Absender und Mails ohne möglichen
+ * Beleg bleiben ungelesen; von ihnen werden nur Umschlag und Struktur gelesen und die Anzahl gezählt, nichts gespeichert.
  */
 async function fetchFolder(
   settings: InboxSettings,
@@ -327,10 +321,15 @@ async function fetchFolder(
   const connection = await connector(settings, password, direction === "ausgang" ? settings.outboundFolder! : settings.folder);
   try {
     let handled = 0;
-    for (const uid of await connection.unseen()) {
+    for await (const { uid, sender, receiptAttachment } of connection.envelopes(await connection.unseen())) {
       if (handled >= MAX_MESSAGES) break;
-      if (!senderAllowed(await connection.sender(uid), settings.allowedSenders)) {
+      if (!senderAllowed(sender, settings.allowedSenders)) {
         result.rejected++;
+        continue;
+      }
+      // Ohne möglichen Beleg bleibt die Mail ungelesen und unverändert, wie die eines nicht freigegebenen Absenders
+      if (!receiptAttachment) {
+        result.withoutReceipt = (result.withoutReceipt ?? 0) + 1;
         continue;
       }
       handled++;

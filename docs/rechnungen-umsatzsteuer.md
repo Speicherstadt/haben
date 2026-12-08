@@ -1,0 +1,123 @@
+---
+title: "Umsatzsteuer und Buchung von Rechnungen"
+description: >-
+  Umsatzsteuer auf Ausgangsrechnungen in Haben: Reverse Charge, Bauleistung, innergemeinschaftliche
+  Lieferung, Ausfuhr, steuerfrei, Kleinunternehmer, § 35a EStG, Aufbewahrungshinweis und Buchungen.
+---
+
+# Umsatzsteuer und Buchung von Rechnungen
+
+Wie du eine Rechnung schreibst, steht unter [Rechnungen und E-Rechnung](rechnungen.md). Hier steht, welche Umsatzsteuer du wählst, was dann auf der Rechnung steht und wie Haben bucht.
+
+## Umsatzsteuer auf der Rechnung
+
+Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich behandelt wird. Daraus folgen Erlöskonto, Kennzahl der [Voranmeldung](umsatzsteuer.md), Angaben in der E-Rechnung und der Pflichthinweis. Die Liste ordnet die Behandlungen nach Inland, EU und außerhalb der EU; der Ort steht in der Gruppe, nicht im Namen. Unter der Auswahl steht die Vorschrift. Das geschlossene Feld, die Angaben der Rechnung und die Übernahme fremder Rechnungen zeigen die kurze Form mit dem Ort vorn (in der Tabelle). Was nicht zu deiner Einstellung zur Kleinunternehmerregelung passt, steht ausgegraut am Ende seiner Gruppe, mit einem Satz, was stattdessen gilt.
+
+| Behandlung | Wann | Hinweis auf der Rechnung (Standard) |
+| --- | --- | --- |
+| Inland: Regulär (19 %, 7 % oder 0 %) | Normalfall | – |
+| EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge) | Dienstleistung oder Nutzungsrecht (sonstige Leistung, § 3 Abs. 9 UStG) an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land (§ 3a Abs. 2 UStG) | Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge, Art. 196 MwStSystRL). |
+| Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge) | Bauleistung ([§ 13b Abs. 2 Nr. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)) an einen Unternehmer, der selbst nachhaltig Bauleistungen erbringt; Nachweis ist die Bescheinigung USt 1 TG seines Finanzamts (§ 13b Abs. 5 Satz 2 UStG; Hinweis nach § 14a Abs. 5 UStG) | Steuerschuldnerschaft des Leistungsempfängers. |
+| Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer | Sonstige Leistung (§ 3 Abs. 9 UStG) mit Leistungsort im Drittland (§ 3a UStG), im Inland nicht steuerbar | Im Inland nicht steuerbare Leistung (Leistungsort im Drittland). |
+| EU: Dienstleistung ohne Reverse Charge | Ohne Reverse Charge: tatsächlicher Leistungsort und ausländische Behandlung sind geprüft; keine ausländische Umsatzsteuer auszuweisen | Im Inland nicht steuerbare sonstige Leistung (Leistungsort im EU-Ausland). |
+| Inland: Schadensersatz oder Mahnkosten, nicht steuerbar | Echter Schadensersatz ohne Leistungsaustausch oder belegte, nach den Mahnbedingungen erhobene Kosten des Zahlungsverzugs (Abschn. 1.3 UStAE) | Kein Leistungsaustausch, etwa echter Schadensersatz oder nachgewiesene Mahnkosten (Abschn. 1.3 UStAE). |
+| EU: Ware, steuerfrei (innergemeinschaftliche Lieferung) | Steuerfrei: Ware, die zu einem Kunden mit USt-IdNr. in einem anderen EU-Land gelangt (§ 4 Nr. 1 Buchst. b, § 6a UStG) | Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG). |
+| Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung) | Steuerfrei: Ware, die ins Drittland gelangt, etwa in die Schweiz oder die USA (§ 4 Nr. 1 Buchst. a, § 6 UStG) | Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG). |
+| Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht | Steuerbefreiung nach § 4 UStG, etwa nach Nr. 14 | die Befreiungsvorschrift, die du einträgst |
+| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du in den Einstellungen als Kleinunternehmer eingetragen bist | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
+
+Außer bei „Regulär“ gilt:
+
+- Alle Positionen stehen auf 0 %; in PDF und Vorschau steht in der Spalte für den Steuersatz „–“.
+- Der Hinweis steht fett über dem Satz zur Zahlung. Im Feld **Hinweis zur Umsatzsteuer** ersetzt du ihn durch einen eigenen Text.
+- Bei „Steuerfreie Leistung“ ordnest du **Heilbehandlung** (§ 4 Nr. 14 Buchst. a UStG) oder **Unterricht und Bildung** (§ 4 Nr. 21 UStG) zu, ohne Kleinunternehmerregelung auch eine andere Vorschrift als freien Hinweis. Ob die Leistung die Voraussetzungen erfüllt, prüfst du. Einen Hilfsumsatz kennzeichnest du unter **Angaben zum Gesamtumsatz** ([Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg)).
+
+**Lieferung oder Leistung?** Dienstleistungen und Nutzungsrechte mit Leistungsort im Drittland sind in Deutschland nicht steuerbar (Kz 45). Ware, die ins Drittland gelangt, ist eine steuerfreie **Ausfuhrlieferung** (Kz 43); die Vorsteuer aus dem Einkauf bleibt abziehbar. Ware an ein Unternehmen im EU-Ausland ist keine Reverse-Charge-Leistung, sondern eine **innergemeinschaftliche Lieferung** (Kz 41).
+
+### Sonderfälle: was du prüfst und wo es gemeldet wird
+
+| Behandlung | Was du prüfen oder aufbewahren musst | Meldung |
+| --- | --- | --- |
+| EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge) | Deine USt-IdNr. und eine gültige USt-IdNr. des Kunden aus einem anderen EU-Land; Bestätigung beim BZSt (unten) | Kz 21 und [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) |
+| Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge) | USt-IdNr. des Kunden am Kontakt (die E-Rechnung verlangt sie), Kunde in Deutschland; die Bescheinigung USt 1 TG des Kunden bewahrst du auf, Haben prüft sie nicht. Deine eigene USt-IdNr. braucht es nicht. | [Kz 60](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) und Zeile 76 (Kz 209) der Jahreserklärung, nicht in der ZM |
+| Innergemeinschaftliche Lieferung | Deine und die USt-IdNr. des Kunden aus einem anderen EU-Land (§ 14a Abs. 3 UStG); Nachweis, dass die Ware ins andere EU-Land gelangt ist (§ 6a Abs. 3 UStG, § 17a UStDV), etwa Gelangensbestätigung oder Versandbeleg, zum Beispiel als [Anhang](rechnungen.md#zusätzliche-anhänge) | Kz 41 im Monat des Rechnungsdatums, auch bei Ist; ZM mit Umsatzart L |
+| Ausfuhrlieferung | Deine USt-IdNr.; Kundenanschrift im umsatzsteuerlichen Drittland; Ausfuhrnachweis (§ 6 Abs. 4 UStG, §§ 8 bis 11 UStDV), meist der Ausgangsvermerk aus ATLAS | Kz 43 im Monat der Leistung, auch bei Ist |
+| EU: Dienstleistung ohne Reverse Charge | Land des tatsächlichen Leistungsorts und dass keine ausländische Umsatzsteuer auszuweisen ist; die Kundenanschrift allein bestimmt den Leistungsort nicht ([§ 3a UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)) | Kz 45 |
+| Inland: Schadensersatz oder Mahnkosten, nicht steuerbar | Die Zahlung ist keine Gegenleistung; Mahnkosten sind in deinen Bedingungen oder Mahnschreiben belegt ([UStAE 1.3 Abs. 1 und 6](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=87)). Nicht mit anderen Behandlungen auf einer Rechnung mischen (EN 16931, Regeln BR-O-11 bis BR-O-14: [UBL](https://github.com/ConnectingEurope/eInvoicing-EN16931/blob/validation-1.3.17/ubl/schematron/UBL/EN16931-UBL-model.sch), [CII](https://github.com/ConnectingEurope/eInvoicing-EN16931/blob/validation-1.3.17/cii/schematron/CII/EN16931-CII-model.sch)). | keine; zählt nicht zum Gesamtumsatz nach [§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html) |
+
+- Die USt-IdNr. des Kunden prüft Haben vor dem Festschreiben wie bei der [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm), samt Aufbau je Land; nordirische Nummern (XI) gehen nur bei Lieferungen, Monaco zählt zu Frankreich.
+- Für [Sondergebiete](umsatzsteuer-sondergebiete.md) wie die Kanaren oder Helgoland zeigt Haben anhand von Land und PLZ einen Prüfhinweis; die Behandlung wählst du selbst ([§ 1 Abs. 2/2a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1.html), [Art. 6 MwStSystRL](https://www.boe.es/buscar/doc.php?id=DOUE-L-2006-82505)). Liegt der tatsächliche Leistungsort in einem Sondergebiet von DE, ES, IT oder GR, ergänzt du die **PLZ des tatsächlichen Leistungsorts**.
+- Bauleistung mit Abschlags- und Schlussrechnung geht noch nicht, siehe [Grenzen](rechnungen.md#grenzen).
+
+**Bestätigung beim BZSt.** Bei Reverse Charge und innergemeinschaftlicher Lieferung fragt Haben vor dem Festschreiben das BZSt, wenn die letzte Antwort zur USt-IdNr. des Kunden älter als 30 Tage oder nicht gültig ist; ein negatives Ergebnis ist nur ein Hinweis. Bestätige neue Kunden vor der Leistung am [Kontakt](kontakte.md#ust-idnr-beim-bzst-bestätigen): Eine Bestätigung erst nach dem Umsatz genügt nicht für den Vertrauensschutz (UStAE 6a.8 Abs. 6, [§ 18e UStG](https://www.gesetze-im-internet.de/ustg_1980/__18e.html)).
+
+**Kleinunternehmer.** Neue Rechnungen bekommen „Kleinunternehmer, ohne Umsatzsteuer“. Stattdessen gehen die eigene Befreiung nach § 4 Nr. 14 Buchst. a oder Nr. 21 UStG und ein geklärter ausländischer Leistungsort, nicht die innergemeinschaftliche Lieferung ([§ 19 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)) und nicht die Bauleistung (§ 13b erfasst nur steuerpflichtige Umsätze). Ausländische Steuersätze, OSS und das EU-Kleinunternehmerverfahren nach § 19a wickelt Haben nicht ab. Angebote, Serienvorlagen und die API folgen denselben Regeln.
+
+### Verkauf aus dem Anlagevermögen
+
+Verkaufst du etwas aus deinem Anlagevermögen, etwa einen gebrauchten Laptop, stellst du **Verkauf aus dem Anlagevermögen** unter dem Feld **Umsatzsteuer** auf **Ja**. Die Umsatzsteuer wählst du wie für jede Lieferung. Haben bucht den Erlös auf „Erlöse aus Verkäufen Sachanlagevermögen“ ([Konten](anlagen.md#verkauf)); in der EÜR steht er in Zeile 19, im [Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg) nicht. Den Abgang trägst du zusätzlich an der [Anlage](anlagen.md#abgang) ein.
+
+## Aufbewahrungshinweis bei Grundstücksleistungen
+
+Bei steuerpflichtigen Werklieferungen oder sonstigen Leistungen im Zusammenhang mit einem Grundstück für den privaten Bereich, etwa Gartenpflege oder Handwerk, ist der Hinweis auf die Aufbewahrungspflicht eine Pflichtangabe ([§ 14 Abs. 4 Satz 1 Nr. 9 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Der Empfänger muss die Rechnung oder einen anderen Nachweis zwei Jahre ab Schluss des Ausstellungsjahres aufbewahren ([§ 14b Abs. 1 Satz 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)).
+
+- Im Editor **Leistung an einem Grundstück für einen Privatkunden (§ 14 Abs. 4 Nr. 9 UStG)** anhaken. Haben erkennt den privaten Leistungsbezug nicht selbst.
+- Der feste Hinweis steht unter den Summen im PDF und in der E-Rechnung, auf englischen Rechnungen englisch.
+- Wiederkehrende Rechnungen, Storno und Rechnungskorrektur übernehmen den Haken.
+- Für Kleinunternehmer ist er freiwillig; [§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) verlangt ihn dort nicht.
+
+## Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG)
+
+Privatkunden können für Handwerkerleistungen und haushaltsnahe Dienstleistungen einen Teil der Arbeitskosten von ihrer Einkommensteuer abziehen ([§ 35a Abs. 5 Satz 2 EStG](https://www.gesetze-im-internet.de/estg/__35a.html)). Dazu zählen in Rechnung gestellte Maschinen- und Fahrtkosten und Verbrauchsmittel, Material nicht; Arbeit außerhalb des Haushalts ist nicht begünstigt (BMF-Schreiben vom 09.11.2016, geändert am 01.09.2021, Rz. 39 und 40). Beispiel: 3 Rauchwarnmelder je 31,00 €, Montage 3 × 8,00 € und Anfahrt 35,00 € ergeben 59,00 € Arbeits- und Fahrtkosten.
+
+- Im Editor von Rechnung, Angebot und wiederkehrender Rechnung **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen (§ 35a EStG)** anhaken. Hinter jeder Position wählst du dann **Material und Sonstiges** oder **Arbeit, Maschinen, Fahrt**. Arbeit außerhalb des Haushalts kennzeichnest du als Material und nennst das in der Bezeichnung.
+- Unter den Summen steht dann „Darin sind Arbeits-, Maschinen- und Fahrtkosten von 59,00 € enthalten (§ 35a EStG).“, nach Rabatten und vor Skonto, bei regulärer Besteuerung inklusive Umsatzsteuer.
+- Eine Abschlagsrechnung aus dem [Zahlungsplan](angebote.md#zahlungsplan) teilt ihren Betrag im Verhältnis des Auftrags auf, denn der Kunde setzt seine Aufwendungen im Jahr der Zahlung an ([§ 11 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
+- Die Schlussrechnung nennt den Anteil der ganzen Leistung und, wenn jede Abschlagsrechnung einen Anteil nennt, wie viel davon auf diese Rechnung entfällt.
+- Im [Artikelkatalog](rechnungen-texte.md#artikelkatalog) legt **Kosten für § 35a EStG** die Vorgabe fest.
+- Haben prüft nicht, ob die Leistung im Haushalt des Kunden erbracht wurde und ob er unbar zahlt; beides ist Voraussetzung für den Abzug (§ 35a Abs. 4 und Abs. 5 Satz 3 EStG).
+
+## Buchungen
+
+Beispiel: bereits erbrachte Leistung, Rechnung über 1.000,00 € netto zu 19 %.
+
+**Soll-Versteuerung** (nach vereinbarten Entgelten):
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | ---: | ---: |
+| 1400 Forderungen | 1200 Forderungen | 1.190,00 | |
+| 8400 Erlöse 19 % | 4400 Erlöse 19 % | | 1.000,00 |
+| 1776 Umsatzsteuer 19 % | 3806 Umsatzsteuer 19 % | | 190,00 |
+
+**Ist-Versteuerung** (nach vereinnahmten Entgelten): Die Steuer landet zunächst auf „Umsatzsteuer nicht fällig“ und wird erst mit dem Zahlungseingang fällig (siehe [Bank](bank.md)).
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | ---: | ---: |
+| 1400 Forderungen | 1200 Forderungen | 1.190,00 | |
+| 8400 Erlöse 19 % | 4400 Erlöse 19 % | | 1.000,00 |
+| 1766 USt nicht fällig 19 % | 3816 USt nicht fällig 19 % | | 190,00 |
+
+Für 7 % gelten die Konten 8300/1771/1761 (SKR03) bzw. 4300/3801/3811 (SKR04), für regulär besteuerte Umsätze zu 0 % das Erlöskonto 8200 bzw. 4200 ohne Steuerzeile. Storno und Rechnungskorrektur haben negative Beträge; dabei tauschen Soll und Haben die Seiten.
+
+Rechnungen ohne Steuerausweis gehen ohne Steuerzeile auf eigene Erlöskonten:
+
+| Umsatzsteuer | Konto SKR03 | Konto SKR04 | Steuerschlüssel |
+| --- | --- | --- | --- |
+| EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge) | 8336 | 4336 | `RC` (Kz 21) |
+| Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge) | 8337 | 4337 | `RC13bBau` (Kz 60) |
+| Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer | 8338 | 4338 | `Drittland` (Kz 45) |
+| EU: Dienstleistung ohne Reverse Charge | 8339 | 4339 | `NichtSteuerbar` (Kz 45) |
+| EU: Ware, steuerfrei (innergemeinschaftliche Lieferung) | 8125 | 4125 | `IGL` (Kz 41) |
+| Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung) | 8120 | 4120 | `Ausfuhr` (Kz 43) |
+| Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht | 8100 | 4100 | `Steuerfrei` (Kz 48) |
+| Inland: Kleinunternehmer, ohne Umsatzsteuer | 8192 | 4184 | `KU` (Kz 48 nach dem [Leistungstag](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48)) |
+| Inland: Schadensersatz oder Mahnkosten, nicht steuerbar | 2742 | 4970 | ohne |
+
+Für Buchungsjahre bis 2024 steht statt 8192 bzw. 4184 das Konto 8195 bzw. 4185 ([Neue Ausgabe des Kontenrahmens](buchhaltung.md#neue-ausgabe-des-kontenrahmens)). Schadensersatz und Mahnkosten nach den DATEV-Kontenrahmen 2026 ([SKR03](https://www.datev.de/dnlexom/v2/content/files/st63581358731_de.pdf), S. 17; [SKR04](https://www.datev.de/dnlexom/v2/content/files/st63581360395_de.pdf), S. 18).
+
+Mit [Verkauf aus dem Anlagevermögen](#verkauf-aus-dem-anlagevermögen) geht der Erlös zu 19 %, bei Ausfuhr, innergemeinschaftlicher Lieferung und als Kleinunternehmer auf die Verkaufskonten 8820, 8827, 8828 und 8829 bzw. 4845, 4844, 4848 und 4849 ([Anlagen](anlagen.md#verkauf)), sonst auf das Erlöskonto oben; Steuerschlüssel und Umsatzsteuerkonto bleiben dieselben.
+
+> [!IMPORTANT]
+> Gleiche die Kontenzuordnung vor dem Echtbetrieb mit deiner Steuerberatung ab.
+
+Zahlungen vor dem Leistungstag: [Vorauszahlung auf normale Rechnungen](rechnungen.md#vorauszahlung-auf-normale-rechnungen) und [Abschlags- und Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung).

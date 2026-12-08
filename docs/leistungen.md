@@ -7,7 +7,7 @@ description: >-
 
 # Zeiteinträge
 
-Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer, Tätigkeit und Stundensatz. Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen. Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)). In der API und in der Adresse heißen sie `leistungen`.
+Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer, Tätigkeit und Stundensatz. Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen. Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)).
 
 Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die Rechnung wird ([Abrechnen](#abrechnen)). Gebucht wird wie immer erst, wenn du die Rechnung festschreibst.
 
@@ -26,7 +26,12 @@ Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die
 | Stundensatz | Optional. Ohne Angabe nimmt Haben den Satz des Kunden, siehe unten. |
 | Tätigkeit | Optional. Steht später im [Stundennachweis](#stundennachweis) zur Rechnung. |
 
-Die Liste zeigt die neuesten Arbeitstage zuerst und lässt sich nach Kunde, Zeitraum, Projekt und Tätigkeit eingrenzen; Projekt und Tätigkeit suchen einen Teil des Textes, ohne auf Groß- und Kleinschreibung zu achten. Je Eintrag stehen Kunde und Tätigkeit in einer Zeile, darunter Projekt und „nicht abrechenbar“; weicht die abrechenbare Dauer ab, steht sie als „abr.“ unter der Dauer. Unter der Liste stehen Anzahl, Stunden und Summe der Einträge im Filter; ein Eintrag ohne Stundensatz zählt in der Summe nicht mit. Einträge lassen sich ändern und löschen, solange sie auf keiner Rechnung stehen; sonst fehlen die Knöpfe. Jede Änderung steht im Änderungsprotokoll. Der Filter **Stand** zeigt offene, abgerechnete und nicht abrechenbare Einträge. Bei [eingeschaltetem Bereich](einrichtung.md#bereiche-ausblenden) erreichst du die Einträge eines Kunden auch von seiner Kontaktseite mit **Zeiteinträge** ([Kontakte](kontakte.md#rechnungen-und-belege-am-kontakt)).
+Die Liste zeigt die neuesten Arbeitstage zuerst.
+
+- **Filter:** Kunde, Zeitraum, Projekt, Tätigkeit und **Stand** (offen, abgerechnet, nicht abrechenbar).
+- **Summen:** Unter der Liste stehen Anzahl, Stunden und Summe der Einträge im Filter; ein Eintrag ohne Stundensatz zählt in der Summe nicht mit.
+- **Ändern und löschen** geht, solange ein Eintrag auf keiner Rechnung steht. Jede Änderung steht im Änderungsprotokoll.
+- **Vom Kontakt aus:** **Zeiteinträge** auf der Kontaktseite zeigt die Einträge des Kunden ([Kontakte](kontakte.md#rechnungen-und-belege-am-kontakt)).
 
 ## Stundensatz
 
@@ -34,13 +39,11 @@ Den Stundensatz eines Kunden pflegst du im **Kontakt** unter **Weitere Angaben �
 
 Jeder Eintrag **behält den Satz vom Anlegen** als Kopie. Erhöhst du später den Satz am Kunden, bleiben bestehende Einträge bei ihrem Satz; nur neue bekommen den neuen. So ändert sich der Betrag von Zeit, die schon erfasst ist, nicht rückwirkend. Hat der Kunde beim Anlegen keinen Satz und gibst du keinen an, bleibt der Eintrag ohne Satz; in der Liste steht dann „fehlt“. Den Satz trägst du am Eintrag nach.
 
-Der Betrag eines Eintrags ist die abrechenbare Dauer mal Stundensatz, auf ganze Cent gerundet (halbe Cent weg von null): 90 Minuten zu 95,00 € sind 142,50 €, bei einer abrechenbaren Dauer von 1:00 sind es 95,00 €. Ein nicht abrechenbarer Eintrag hat keinen Betrag.
+Der Betrag eines Eintrags ist die abrechenbare Dauer mal Stundensatz, auf ganze Cent gerundet: 90 Minuten zu 95,00 € sind 142,50 €, bei einer abrechenbaren Dauer von 1:00 sind es 95,00 €. Ein nicht abrechenbarer Eintrag hat keinen Betrag.
 
 ## Einträge aus einer Zeiterfassung
 
-Zeiterfassungsprogramme legen Einträge über `POST /api/v1/leistungen` an. Mit `source` (etwa `kimai`) und `externalId` (die Nummer der Zeile in dem Programm) ist der Aufruf wiederholbar: Gibt es die Kennung schon, aktualisiert Haben den Eintrag, statt ihn zu verdoppeln. Beim Bearbeiten steht „Übernommen aus kimai“; Einträge aus einem Umzug nennen das Programm, etwa „Übernommen aus FastBill“. Wie ein Abruf aus Kimai aussieht, steht in der [API-Beschreibung](api.md#zeitbuchungen-aus-kimai-holen).
-
-Das Token braucht das Recht `leistungen:schreiben` (anlegen und löschen) oder `leistungen:lesen`. Der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite nicht: Zeiteinträge sind keine Buchführungsunterlage.
+Zeiterfassungsprogramme liefern Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung); schickt ein Programm denselben Eintrag noch einmal, aktualisiert Haben ihn, statt ihn zu verdoppeln. Beim Bearbeiten steht, woher ein Eintrag kommt, etwa „Übernommen aus kimai“. Ein Beispiel steht unter [Zeitbuchungen aus Kimai holen](api.md#zeitbuchungen-aus-kimai-holen). Der [Zugang der Steuerberatung](steuerberatung.md) sieht die Seite nicht: Zeiteinträge sind keine Buchführungsunterlage.
 
 ## Abrechnen
 
@@ -55,8 +58,8 @@ Was in den Entwurf kommt:
 
 - Die angehakten Einträge des Kunden. Sie müssen **abrechenbar** und noch **offen** sein: Nicht abrechenbare Einträge und solche, die schon auf einer Rechnung stehen, bietet Haben nicht an. Wurde einer inzwischen anderweitig abgerechnet, legt Haben nichts an und bittet, die Liste neu zu laden.
 - Der einzige aktive [Ansprechpartner](kontakte.md#ansprechpartner) des Kunden, bei mehreren keiner, und seine [Lieferanschrift](kontakte.md#lieferanschriften) aus der Vorgabe.
-- Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen.md#standard-je-belegart), wenn es einen gibt.
-- **Eine Position je Stundensatz**, Bezeichnung „Leistungen“ (auf Englisch „Services“), Einheit Std., Menge die Summe der abrechenbaren Dauern. Die Menge rundet Haben einmal je Position auf Tausendstel Stunden (100 Minuten sind 1,667 Std.), nicht je Eintrag. Als Text unter der Position stehen die Projekte der Einträge und der Verweis „Einzelaufstellung im Stundennachweis zu dieser Rechnung (Anlage)“ (auf Englisch „Itemised in the timesheet attached to this invoice“). Den Text kannst du im Entwurf ändern. Bei einer E-Rechnung muss die [Leistungsbeschreibung im XML stehen](rechnungen.md#überschriften-zwischensummen-und-paketpreise); der Stundennachweis steckt nicht darin, auch nicht als eingebetteter [Anhang](rechnungen.md#zusätzliche-anhänge).
+- Einleitung und Hinweis aus dem [Standard-Textbaustein für Rechnungen](rechnungen-texte.md#standard-je-belegart), wenn es einen gibt.
+- **Eine Position je Stundensatz**, „Leistungen“ in Std., mit den Projekten und dem Verweis auf den [Stundennachweis](#stundennachweis) als Anlage; den Text kannst du ändern. In die E-Rechnung kommt der Stundennachweis nur mit **Anhänge in die E-Rechnung** ([Anhänge in der E-Rechnung](rechnungen.md#anhänge-in-der-e-rechnung)).
 - **Leistungszeitraum** vom ersten bis zum letzten Arbeitstag der Einträge, Rechnungsdatum heute, Steuersatz und Zahlungsziel wie bei einem neuen Entwurf. Format (bei einer Leitweg-ID XRechnung), Sprache und Skonto übernimmt Haben vom Kunden, wie im Rechnungseditor.
 - Fehlt bei einem Eintrag der Stundensatz, legt Haben nichts an: Trage ihn am Eintrag oder im Kontakt ein.
 
@@ -78,9 +81,9 @@ Festschreiben geht nicht, solange Stunden oder Satz einer Position nicht mehr zu
 
 ### Nicht zweimal abrechnen
 
-- Ein Eintrag auf einer Rechnung ist mit ihr verknüpft; in der Liste steht die Rechnungsnummer (bzw. „Rechnungsentwurf“) als Link, dahinter, was zum Ändern nötig ist. Er lässt sich nicht noch einmal abrechnen, auch nicht, wenn zwei Abrechnungen gleichzeitig laufen.
+- Ein Eintrag auf einer Rechnung ist mit ihr verknüpft; in der Liste steht die Rechnungsnummer als Link. Er lässt sich nicht noch einmal abrechnen.
 - Solange die Rechnung ein **Entwurf** ist, lässt sich der Eintrag nicht ändern oder löschen. **Lösche den Entwurf**, dann ist er wieder offen.
 - Der Entwurf bleibt beim Kunden der Einträge: Einen anderen Kunden lehnt Haben beim Speichern ab, und festschreiben lässt er sich nur, wenn alle Einträge dem Kunden der Rechnung gehören. Für einen anderen Kunden den Entwurf löschen, an den Einträgen den Kunden ändern und neu abrechnen.
 - Mit der **festgeschriebenen** Rechnung ist er gesperrt: Dauer, Satz, Kunde, Tag, Text und die Verknüpfung ändern sich nicht mehr, auch nicht über die API.
 - Ein **Storno** der Rechnung macht die Einträge wieder offen und änderbar; sie lassen sich auf eine neue Rechnung abrechnen. Eine **Korrektur** gibt sie nicht frei.
-- Eine Zeiterfassung, die einen schon abgerechneten Eintrag erneut schickt, ändert ihn nicht und bekommt trotzdem `200`.
+- Schickt eine Zeiterfassung einen schon abgerechneten Eintrag erneut, ändert sich nichts.

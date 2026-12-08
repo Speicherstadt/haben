@@ -1,14 +1,16 @@
+import { isEinzelunternehmen } from "@haben/core";
 import { currentYear, formatEuro, type PauschaleArt } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod/mini";
+import { Field } from "../../components/Field.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import { Select } from "../../components/Select.tsx";
 import type { Notice } from "../../lib/use-action.ts";
 import { getPauschalen } from "../../server/functions/pauschalen.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { EntfernungTab, FahrtForm, HomeofficeForm, VerpflegungForm } from "./-pauschalen-formulare.tsx";
 import { Liste, OnlyEinzelunternehmen } from "./-pauschalen-liste.tsx";
-import { Optionsfelder } from "../../components/Optionsfelder.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
@@ -29,7 +31,7 @@ const ARTEN: { value: PauschaleArt; label: string }[] = [
 ];
 function PauschalenPage() {
   const { rechtsform } = Route.useRouteContext();
-  if (rechtsform !== "einzelunternehmen") return <OnlyEinzelunternehmen />;
+  if (!isEinzelunternehmen(rechtsform)) return <OnlyEinzelunternehmen />;
   return <PauschalenList />;
 }
 
@@ -100,15 +102,19 @@ function PauschalenList() {
             Haben bucht sie als Ausgabe an Privateinlage und trägt sie in die richtigen Zeilen der <Link to="/jahreserklaerung">Anlage EÜR</Link> ein. Halte
             fest, wann du wo warst (Kalender, Fahrtenliste); das Finanzamt kann danach fragen.
           </p>
-          <Optionsfelder
-            label="Art der Pauschale"
-            options={ARTEN}
-            value={art}
-            onChange={(a) => {
-              setArt(a);
-              setNotice(null);
-            }}
-          />
+          <Field label="Art der Pauschale">
+            {(control) => (
+              <Select
+                {...control}
+                value={art}
+                options={ARTEN}
+                onChange={(a) => {
+                  setArt(a as PauschaleArt);
+                  setNotice(null);
+                }}
+              />
+            )}
+          </Field>
           {/* key: Ein anderes Jahr setzt die Formulare neu auf, samt Vorgabedatum und Grenzen des Jahres */}
           {art === "homeoffice" && <HomeofficeForm key={year} data={data} onNotice={setNotice} />}
           {art === "fahrt" && <FahrtForm key={year} data={data} onNotice={setNotice} />}

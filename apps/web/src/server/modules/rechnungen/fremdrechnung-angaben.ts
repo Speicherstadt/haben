@@ -2,6 +2,7 @@ import { TAX_TREATMENT_KEYS, TAX_TREATMENTS } from "@haben/core";
 import { z } from "zod";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import { fremdNummerSchema } from "./fremdsystem.ts";
+import { fremdReferenzAngaben, referenzenMitAngaben } from "./fremdrechnung-referenzen.ts";
 
 /*
  * Angaben, die ein Fremdsystem mit einer Ausgangsrechnung über die REST-API mitschickt (#297). Sie füllen das Formular zum
@@ -34,6 +35,7 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
     .refine((taxes) => new Set(taxes.map((t) => t.rate)).size === taxes.length, "Jeden Steuersatz bitte nur einmal nennen.")
     .optional()
     .describe("Netto und Steuer je Steuersatz, wie auf der Rechnung ausgewiesen, jeden Satz einmal"),
+  ...fremdReferenzAngaben,
 });
 
 export type ForeignInvoiceAngaben = z.output<typeof foreignInvoiceAngabenSchema>;
@@ -69,7 +71,7 @@ function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngabe
   if (mitZeitraum && zeitraumAngaben && (angaben.serviceFrom !== xml.serviceFrom || angaben.serviceTo !== xml.serviceTo))
     hinweise.push(gilt("Leistungszeitraum", zeitraum(angaben.serviceFrom, angaben.serviceTo), zeitraum(xml.serviceFrom, xml.serviceTo)));
   if (angaben.taxTreatment !== undefined && angaben.taxTreatment !== xml.taxTreatment)
-    hinweise.push(gilt("Steuerbehandlung", `„${TAX_TREATMENTS[angaben.taxTreatment].label}“`, `„${TAX_TREATMENTS[xml.taxTreatment].label}“`));
+    hinweise.push(gilt("Steuerbehandlung", `„${TAX_TREATMENTS[angaben.taxTreatment].kurz}“`, `„${TAX_TREATMENTS[xml.taxTreatment].kurz}“`));
   if (angaben.taxes !== undefined && !gleicheSteuer(angaben.taxes, xml.taxes))
     hinweise.push("Die REST-API nennt andere Beträge je Steuersatz als die E-Rechnung; vorgeschlagen sind die Werte aus der E-Rechnung.");
   if (angaben.contactId !== undefined && xml.contactId !== null && angaben.contactId !== xml.contactId)
@@ -79,9 +81,10 @@ function abweichungen(xml: ForeignInvoiceProposal, angaben: ForeignInvoiceAngabe
 
 /**
  * Der Vorschlag zum Übernehmen mit den Angaben aus der API: ohne E-Rechnung vorgefüllt, mit E-Rechnung gilt die Datei, und
- * Abweichungen stehen als Hinweise da. Was die E-Rechnung nicht nennt, füllen die Angaben: die Fälligkeit (BT-9 ist nach
- * EN 16931 optional; `ohneFaelligkeit`: Haben hat sie nur errechnet), den Leistungszeitraum (BT-72, BG-14), bei Soll
- * entscheidend für den Monat der Steuer (§ 13 Abs. 1 Nr. 1 a UStG), und den Kunden, wenn keiner zur Datei passt.
+ * Abweichungen stehen als Hinweise da. Was die E-Rechnung nicht nennt, füllen die Angaben: Bestell-, Auftragsnummer und
+ * Verwendungszweck (#2554), die Fälligkeit (BT-9 ist nach EN 16931 optional; `ohneFaelligkeit`: Haben hat sie nur
+ * errechnet), den Leistungszeitraum (BT-72, BG-14), bei Soll entscheidend für den Monat der Steuer (§ 13 Abs. 1 Nr. 1 a
+ * UStG), und den Kunden, wenn keiner zur Datei passt.
  */
 export function mitAngaben(
   proposal: ForeignInvoiceProposal,
@@ -91,13 +94,15 @@ export function mitAngaben(
   if (!angaben || proposal.cancels) return proposal;
   if (proposal.from !== null) {
     const ohneZeitraum = proposal.serviceFrom === null && proposal.serviceTo === null;
+    const { referenzen, hinweise } = referenzenMitAngaben(proposal, angaben);
     return {
       ...proposal,
+      ...referenzen,
       dueDate: ohneFaelligkeit ? (angaben.dueDate ?? proposal.dueDate) : proposal.dueDate,
       serviceFrom: ohneZeitraum ? (angaben.serviceFrom ?? null) : proposal.serviceFrom,
       serviceTo: ohneZeitraum ? (angaben.serviceTo ?? null) : proposal.serviceTo,
       contactId: proposal.contactId ?? angaben.contactId ?? null,
-      warnings: [...proposal.warnings, ...abweichungen(proposal, angaben, ohneFaelligkeit)],
+      warnings: [...proposal.warnings, ...abweichungen(proposal, angaben, ohneFaelligkeit), ...hinweise],
     };
   }
   return {

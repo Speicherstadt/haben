@@ -136,6 +136,15 @@ describe("Knopf „Nächsten offenen“ (#1253)", () => {
   it("öffnet in einem anderen Filter den Filter „Offen“", () => {
     expect(naechstenOffenenZiel(undefined, "zugeordnet", undefined)).toEqual({ filter: "offen", suche: undefined, umsatz: undefined });
   });
+
+  it("zeigt bei aktiver Richtung, Duplikatsverdacht oder Zeitraum ohne weiteren Treffer alle offenen Umsätze und setzt sie zurück (#2589)", () => {
+    const leer = { filter: "offen", suche: undefined, von: undefined, bis: undefined, bewegung: undefined, dublette: undefined, umsatz: undefined };
+    expect(naechstenOffenenZiel(undefined, "offen", undefined, { bewegung: "abgang" })).toEqual(leer);
+    expect(naechstenOffenenZiel(undefined, "offen", undefined, { dublette: true })).toEqual(leer);
+    expect(naechstenOffenenZiel(undefined, "offen", undefined, { von: "2026-01-01" })).toEqual(leer);
+    const aktuell = { filter: "alle" as const, bewegung: "abgang" as const, dublette: true as const, von: "2026-01-01", bis: "2026-01-31" };
+    expect({ ...aktuell, ...naechstenOffenenZiel(undefined, aktuell.filter, undefined, aktuell) }).toEqual(leer);
+  });
 });
 
 describe("Fortschritt und leere Liste (#1253)", () => {
@@ -241,6 +250,8 @@ describe("Filterleiste der Umsatzliste (#1974)", () => {
     expect(filterGesetzt("vorschlag", undefined)).toBe(true);
     expect(filterGesetzt("offen", undefined, { bis: "2026-03-31" })).toBe(true);
     expect(filterGesetzt("offen", undefined, {})).toBe(false);
+    expect(filterGesetzt("offen", undefined, { bewegung: "abgang" })).toBe(true);
+    expect(filterGesetzt("offen", undefined, { dublette: true })).toBe(true);
   });
 });
 

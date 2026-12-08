@@ -134,7 +134,7 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
   });
 
   // Ein zurückgenommenes Update darf die Datenbank nicht auf die alte PostgreSQL-Version zurücksetzen, und das Backup
-  // braucht dann das pg_dump der neuen (deploy/backup/backup.sh); in Compose bleiben beide Images auf latest
+  // braucht dann das pg_dump der neuen (deploy/backup/ablegen); in Compose bleiben beide Images auf latest
   test("hält Datenbank und Backup mit postgresql.tag auf einer anderen Version als die App", () => {
     const werte = { ...basis, image: { tag: "0.8.2" }, postgresql: { ...(basis.postgresql as object), tag: "0.9.0" }, restore: { enabled: true } };
     const alle = manifeste(werte);
@@ -153,6 +153,21 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
     expect(alle.some((m) => m.metadata.name === "haben-backups")).toBe(false);
     const mounts = container(finde(alle, "Deployment", "haben").spec.template.spec, "backup").volumeMounts?.map((m) => m.mountPath);
     expect(mounts).toEqual(["/belege", "/tmp", "/var/lib/haben-backup"]);
+  });
+
+  // Die Region für S3 (bei Cloudflare R2 „auto“) steht unter backup.env und gilt für Backup und Restore (docs/installation-backup.md)
+  test("gibt AWS_DEFAULT_REGION aus backup.env an Backup und Restore weiter, ohne Wert gar nicht", () => {
+    const mit = manifeste({
+      ...basis,
+      restore: { enabled: true },
+      backup: { ...(basis.backup as object), env: { PGHOST: "haben-rw", AWS_DEFAULT_REGION: "auto" } },
+    });
+    const restore = finde(mit, "Deployment", "haben-restore").spec.template.spec;
+    expect(variable(container(finde(mit, "Deployment", "haben").spec.template.spec, "backup"), "AWS_DEFAULT_REGION")?.value).toBe("auto");
+    expect(variable(container(restore, "restore"), "AWS_DEFAULT_REGION")?.value).toBe("auto");
+    const ohne = manifeste({ ...basis, restore: { enabled: true } });
+    expect(variable(container(finde(ohne, "Deployment", "haben").spec.template.spec, "backup"), "AWS_DEFAULT_REGION")).toBeUndefined();
+    expect(variable(container(finde(ohne, "Deployment", "haben-restore").spec.template.spec, "restore"), "AWS_DEFAULT_REGION")).toBeUndefined();
   });
 
   test("hängt dieselben Verzeichnisse der App ein und härtet sie wie deploy/compose.yml", () => {
@@ -192,7 +207,7 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
     ] as const) {
       const c = container(pod, name);
       expect(c.securityContext).toEqual(container(app, "app").securityContext);
-      // Dump von backup.sh, Cache von restic unter $HOME, Snapshot beim Auspacken in restore.sh und restore-check.sh
+      // Stand mit dem Dump von backup.sh, Cache von restic unter $HOME, Snapshot beim Auspacken in restore.sh und restore-check.sh
       expect(variable(c, "HOME")?.value).toBe("/tmp");
       for (const pfad of ["/tmp", "/var/lib/haben-backup"]) {
         const mount = c.volumeMounts?.find((m) => m.mountPath === pfad);

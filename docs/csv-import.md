@@ -9,9 +9,7 @@ description: >-
 
 Kontakte, Artikel und Anlagen übernimmst du aus einer CSV-Datei, etwa aus einem Export von Lexware Office, einer anderen Buchhaltung oder einer Excel-Liste. Den Import öffnest du unter **Kontakte**, **Artikel** oder **Anlagen** mit **CSV importieren**; die Reiter oben auf der Seite wechseln zwischen den drei Arten.
 
-Rechnungen, Belege und Buchungen gehen nicht per CSV: Dafür gibt es den [Umzug aus Lexoffice](lexoffice.md), aus [sevDesk](sevdesk.md), aus [FastBill](fastbill.md), aus [MOCO](moco.md), aus [BuchhaltungsButler](buchhaltungsbutler.md), aus [Accountable](accountable.md) und aus [WISO](wiso.md) sowie den [vorbereiteten Betreiberimport](belegimport.md). Kontoauszüge kommen über den [Bankimport](bank.md).
-
-Für selbst vorbereitete Listen aus WISO EÜR & Kasse beachtest du die [Hinweise zum Jahreswechsel, zu Ländern und Anlagen](wiso.md).
+Rechnungen, Belege und Buchungen gehen nicht per CSV, sondern über den [Umzug nach Haben](umzug.md); Kontoauszüge kommen über den [Bankimport](bank.md).
 
 ## So gehst du vor
 
@@ -24,15 +22,15 @@ Für selbst vorbereitete Listen aus WISO EÜR & Kasse beachtest du die [Hinweise
 
 | Einstellung | Was Haben macht |
 | --- | --- |
-| Trennzeichen | Semikolon, Komma oder Tabulator. Automatisch nimmt Haben das Zeichen, bei dem die ersten Zeilen gleichmäßig in mehrere Spalten zerfallen; bei Gleichstand das Semikolon, wie es das deutsche Excel schreibt. Felder in Anführungszeichen dürfen das Trennzeichen und Zeilenumbrüche enthalten. Hat eine Zeile mehr Werte als die Kopfzeile Spalten, stand ein Trennzeichen ohne Anführungszeichen in einem Feld; Haben übernimmt sie nicht, statt die Werte verschoben einzutragen. |
-| Kodierung | UTF-8 mit oder ohne BOM und Windows-1252 („CSV (Trennzeichen-getrennt)“ aus Excel unter Windows). Ein BOM entscheidet immer, auch UTF-16 mit BOM wird erkannt. Automatisch liest Haben UTF-8 und, wenn die Datei kein gültiges UTF-8 ist, Windows-1252. Wählst du UTF-8 und die Datei ist es nicht, lehnt Haben sie mit einem Hinweis ab, statt Umlaute zu zerstören. |
+| Trennzeichen | Semikolon, Komma oder Tabulator, erkannt an den ersten Zeilen. Felder in Anführungszeichen dürfen das Trennzeichen und Zeilenumbrüche enthalten. Eine Zeile mit mehr Werten als Spalten übernimmt Haben nicht: Dort steht ein Trennzeichen ohne Anführungszeichen in einem Feld. |
+| Kodierung | UTF-8 mit oder ohne BOM, UTF-16 mit BOM und Windows-1252 („CSV (Trennzeichen-getrennt)“ aus Excel unter Windows). Wählst du UTF-8 und die Datei ist es nicht, lehnt Haben sie ab, statt Umlaute zu zerstören. |
 | Zeilennummer | Die Vorschau zählt Datensätze wie die Datei, die Kopfzeile ist Zeile 1. Leere Zeilen fallen weg. |
 
 ### Werte
 
 | Art | Format |
 | --- | --- |
-| Beträge | Deutsch, `1.234,56`, auch `12,5`, `100 €` oder `EUR 100`, wie in den Betragsfeldern von Haben. „€“ und „EUR“ stehen am Anfang oder Ende, ein Minus vorn; `12€50` und `12,50-` lehnt Haben ab. Ein Punkt gilt nur als Dezimalpunkt, wenn er eindeutig ist (`12.50`). `1.234` lehnt Haben als mehrdeutig ab: deutsch sind das 1.234 €, englisch 1,234 €; schreibe `1.234,00` oder `1234`. `1.234.567` ist eindeutig. Englische Tausendertrenner wie `1,234.56` lehnt Haben ab. Gerechnet wird in ganzen Cent. |
+| Beträge | Deutsch, `1.234,56`, auch `12,5`, `100 €` oder `EUR 100`, ein Minus vorn. `1.234` ist mehrdeutig und wird abgelehnt: schreibe `1.234,00` oder `1234`. Englische Tausendertrenner wie `1,234.56` lehnt Haben ab. Gerechnet wird in ganzen Cent. |
 | Datum | `TT.MM.JJJJ` oder `JJJJ-MM-TT`. Zweistellige Jahre lehnt Haben ab, weil eine Anschaffung von `99` 1999 oder 2099 sein könnte. |
 | Steuersatz | `19`, `19 %`, `19,00`, `7`, `0`, auch `USt 19%` wie in der Artikelvorlage von Lexware Office. Andere Sätze (16 %, 5 %) kennt der Artikelkatalog nicht. |
 | Land | Ländercode nach ISO 3166-1 (`DE`), die Ziffern daraus wie in Lexware Office (`276`) oder der deutsche Name (`Deutschland`, `Österreich`, `Schweiz` …). Leer ist Deutschland. |
@@ -60,7 +58,7 @@ Haben legt nichts doppelt an. Bei Artikeln kannst du zusätzlich wählen, ob vor
 
 Eine Debitor- oder Kreditornummer, die schon ein Kontakt trägt (auch ein archivierter) oder die weiter oben in der Datei steht, zeigt die Vorschau so als Dublette mit der Nummer; Haben überschreibt und vergibt sie nicht ein zweites Mal. Die Spalten „Debitorennummer“ und „Kreditorennummer“ ordnet Haben dem DATEV-Debitor bzw. -Kreditor zu; meint deine Datei damit Kunden- bzw. Lieferantennummer, ordnest du sie in der Vorschau dorthin um.
 
-Bei Kontakten zählt auch der Name, wie beim [Abruf aus Lexware Office](lexoffice.md#kontakte-verknüpfen): Lieber einmal zu viel überspringen als einen Kunden doppelt anlegen. Einen zweiten Kunden mit gleichem Namen legst du von Hand an.
+Bei Kontakten zählt auch der Name, wie beim [Abruf im Umzug](umzug.md#schritt-2-abruf): Lieber einmal zu viel überspringen als einen Kunden doppelt anlegen. Einen zweiten Kunden mit gleichem Namen legst du von Hand an.
 
 ## Kontakte
 
@@ -105,7 +103,13 @@ Wiedererkannt wird ein Kontakt am Personenkonto, nicht am Namen:
 
 - **Zweiter Import:** Trägt ein Kontakt schon alle Personenkonten des Partners, ist die Zeile eine Dublette, auch wenn sich der Name geändert hat. Derselbe Import ein zweites Mal ändert nichts.
 - **Debitor und Kreditor eines Partners:** Haben sie dieselbe USt-IdNr. oder Steuernummer, wird daraus ein Kontakt mit beiden Rollen; die Vorschau zeigt beide Zeilen. Leere Felder des Debitors füllt der Kreditor, die Anschrift aber nur ganz: Adresszusatz, Straße, PLZ, Ort und Land kommen aus derselben Zeile.
-- **Gleicher Name allein** führt nie still zusammen, denn zwei Kunden dürfen gleich heißen. Heißt genau ein Kontakt in Haben so, fehlt ihm die Nummer für die Rolle und widerspricht seine USt-IdNr. nicht, zeigt die Vorschau einen Vorschlag mit drei Wegen: **Zuordnen** gibt ihm die Nummer, **Neu anlegen** legt die Zeile als eigenen Kontakt an, **Überspringen** (vorgewählt) übernimmt nichts. Hat der gleichnamige Kontakt für die Rolle schon eine andere Nummer oder eine andere USt-IdNr., ist er schon einer früheren Zeile vorgeschlagen, schlägt ihn eine andere Zeile über USt-IdNr., Kundennummer oder Personenkonto vor (das geht vor, auch aus einer späteren Zeile) oder heißen mehrere so, wird die Zeile ein eigener Kontakt mit Hinweis.
+- **Gleicher Name allein** führt nie still zusammen, denn zwei Kunden dürfen gleich heißen. Heißt genau ein Kontakt in Haben so, fehlt ihm die Nummer für die Rolle und widerspricht seine USt-IdNr. nicht, zeigt die Vorschau einen Vorschlag:
+    - **Zuordnen** gibt ihm die Nummer,
+    - **Neu anlegen** legt die Zeile als eigenen Kontakt an,
+    - **Überspringen** (vorgewählt) übernimmt nichts.
+
+    Passt der gleichnamige Kontakt nicht eindeutig (andere Nummer oder USt-IdNr., mehrere gleichnamige, schon anders vorgeschlagen), wird die Zeile ein eigener Kontakt mit Hinweis.
+
 - **Vorhandener Kontakt ohne Personenkonto für die Rolle,** mit gleicher USt-IdNr. oder Kundennummer oder mit dem anderen Personenkonto desselben Partners: Die Vorschau zeigt einen Vorschlag. Die Nummer bekommt der Kontakt nur, wenn du ihn mit **Bestätigen** annimmst; er wird dabei Kunde bzw. Lieferant, sonst ändert sich nichts an ihm. Ohne Bestätigung überspringt Haben die Zeile und legt keinen zweiten Kontakt an.
 - **Fehler:** Trägt ein Kontakt mit anderer USt-IdNr. die Nummer oder dieselbe Kundennummer schon, hat der passende Kontakt für diese Rolle eine andere Nummer oder passen mehrere Kontakte, übernimmt Haben die Zeile nicht. Eine Nummer, die schon in einem DATEV-Export stand, bleibt fest. Eine Nummer, die Haben für einen gelöschten Kontakt aus dem [sevDesk-Umzug](sevdesk.md#kontaktrollen-und-nummern-prüfen) freihält, übernimmt Haben ebenfalls nicht.
 
@@ -122,13 +126,13 @@ Ohne Artikelnummer bleibt die bisherige Dublettenregel über die Bezeichnung bes
 | Beschreibung | Beschreibung, Langtext | Mehrzeilig, bis 2000 Zeichen; der Text zur Position |
 | Bezeichnung englisch | Bezeichnung englisch, Bezeichnung EN, Englische Bezeichnung | Für [Rechnungen auf Englisch](rechnungen.md#rechnungen-auf-englisch); leer ist die deutsche |
 | Beschreibung englisch | Beschreibung englisch, Beschreibung EN, Englische Beschreibung | Mehrzeilig, bis 2000 Zeichen; leer ist die deutsche |
-| Einheit | Einheit, Mengeneinheit | Std., Tag, Monat, Stk., Psch. oder km, auch ausgeschrieben („Stunde“, „Stück“, „pauschal“), oder eine [eigene Einheit](rechnungen.md#eigene-einheiten) mit ihrer Bezeichnung; eine neue legst du vor dem Import an. Leer ist Stück |
+| Einheit | Einheit, Mengeneinheit | Std., Tag, Monat, Stk., Psch. oder km, auch ausgeschrieben („Stunde“, „Stück“, „pauschal“), oder eine [eigene Einheit](rechnungen-texte.md#eigene-einheiten) mit ihrer Bezeichnung; eine neue legst du vor dem Import an. Leer ist Stück |
 | Nettopreis | Nettopreis, Preis netto, Einzelpreis, Preis | |
 | Bruttopreis | Bruttopreis, Preis brutto | Nur ohne Nettopreis: dann ein Artikel mit Endpreis |
 | Steuersatz | Umsatzsteuer, Steuersatz, Steuerart, USt, MwSt | Pflicht, ohne stille Vorgabe: Kleinunternehmer brauchen 0 %, alle anderen meist 19 % |
 | Notiz | Notiz, Bemerkung | |
 
-Die Vorgabe **Kosten für § 35a EStG** kennt der Import nicht; importierte Artikel kommen als „Material und Sonstiges“ an. Arbeit, Maschinen und Fahrt stellst du danach im Artikel um ([Arbeits-, Maschinen- und Fahrtkosten](rechnungen.md#arbeits--maschinen--und-fahrtkosten--35a-estg)).
+Die Vorgabe **Kosten für § 35a EStG** kennt der Import nicht; importierte Artikel kommen als „Material und Sonstiges“ an. Arbeit, Maschinen und Fahrt stellst du danach im Artikel um ([Arbeits-, Maschinen- und Fahrtkosten](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg)).
 
 Die Namen folgen der [Mustervorlage für Produkte und Services](https://help.lexware.de/de-form/articles/548269-produkte-und-services-per-csv-datei-importieren) von Lexware Office. Deren Spalte „Verkaufspreis“ ist netto oder brutto, je nachdem, was in Lexware Office unter den Allgemeinen Einstellungen steht. Haben ordnet sie deshalb nicht selbst zu; du wählst sie in der Vorschau als Netto- oder Bruttopreis.
 
@@ -156,8 +160,6 @@ Der Import ist eine [Übernahme aus der bisherigen Buchhaltung](anlagen.md#über
 Bei der Dublettenprüfung vergleicht Haben Bezeichnung, Anschaffungsdatum und Anschaffungskosten. Ist die Notiz oder Inventarnummer in der Importzeile ausgefüllt, muss sie ebenfalls übereinstimmen. So kannst du baugleiche Anlagen mit unterschiedlichen Inventarnummern einzeln übernehmen.
 
 Steht dieselbe Anlage mit und ohne Inventarnummer oder Notiz in einer Datei, zählt die Zeile ohne diese Angabe als Dublette. Die Zeilen mit verschiedenen Inventarnummern bleiben einzeln sichtbar.
-
-Lexware Office liefert das Anlagenverzeichnis weder über die Schnittstelle noch als Datei; die Liste schreibst du aus dem Anlagenverzeichnis ab oder exportierst sie aus der bisherigen Buchhaltung.
 
 ### Was der Import bucht: nichts
 

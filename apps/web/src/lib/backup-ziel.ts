@@ -1,12 +1,12 @@
 /**
  * Herkunft des Ziels der Sicherung (#1513): aus dem Abschnitt einer rclone-Konfiguration, aus einer
  * Verbindungszeichenkette im Ziel selbst oder als RESTIC_REPOSITORY direkt im Backup-Container. Die Formen
- * spiegeln rclone_ziel_abschnitt in deploy/backup/restic-ziel.sh, backup-ziel.test.ts hält beide zusammen.
+ * spiegeln rclone_ziel_abschnitt im Backup-Image (Speicherstadt/bausteine, images/backup/bin/restic-ziel.sh).
  */
 
 import type { BackupTarget } from "../server/modules/betrieb/index.ts";
 
-/** Wo der Backup-Container die rclone-Konfiguration sucht, in dieser Reihenfolge wie rclone_config_file in deploy/backup/rclone-ziel.sh */
+/** Wo der Backup-Container die rclone-Konfiguration sucht: RCLONE_CONFIG, in deploy/backup/Containerfile auf diese Datei gesetzt */
 export const RCLONE_CONFIG = { variable: "RCLONE_CONFIG", datei: "/var/lib/haben-backup/rclone.conf" } as const;
 
 /**

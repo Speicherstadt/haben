@@ -66,6 +66,16 @@ export function isValidIban(iban: string): boolean {
 }
 
 /**
+ * Meldung zu einer IBAN, die jemand am Kontakt oder in den Firmendaten einträgt; leer ist erlaubt. Dieselbe Prüfung wie
+ * beim Verwenden (Form und Prüfziffer nach ISO 13616), damit ein Tippfehler nicht erst beim Überweisen oder im Abgleich
+ * auffällt. Ein alter ungültiger Wert blockt nur, wenn er neu gespeichert wird (wie die PLZ, #914).
+ */
+export function ibanProblem(iban: string): string | null {
+  if (iban.trim() === "") return null;
+  return isValidIban(iban) ? null : "Die IBAN stimmt nicht (Prüfziffer oder Länge).";
+}
+
+/**
  * Länder des Europäischen Wirtschaftsraums: die 27 EU-Staaten sowie Island, Liechtenstein und Norwegen. Haben erzeugt
  * SEPA-Dateien nur für Empfänger dort: Für IBANs außerhalb von SEPA lehnt die Bank ab, und SEPA-Länder außerhalb des EWR
  * (Schweiz, Vereinigtes Königreich, Monaco, San Marino …) verlangen nach dem SCT-Rulebook des EPC BIC und Anschrift des

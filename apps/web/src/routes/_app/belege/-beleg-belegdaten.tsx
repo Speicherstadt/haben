@@ -1,7 +1,9 @@
 import { ContactCombobox, savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { formatDayMonth } from "../../../lib/format.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { FundMarke } from "../../../components/Fundstellen.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { BelegWeitereAngaben, Leistung } from "./-beleg-weitere-angaben.tsx";
@@ -22,17 +24,45 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
       </legend>
       <div className="belegdaten-grid">
         <Lieferant f={f} data={data} />
-        <Field label="Rechnungsnummer" className="bd-nummer">
+        <Field
+          label={
+            <>
+              Rechnungsnummer <FundMarke feld="invoiceNumber" />
+            </>
+          }
+          className="bd-nummer"
+        >
           {(control) => (
-            <input {...control} value={invoiceNumber} spellCheck={false} autoCapitalize="off" onChange={(e) => touch(setInvoiceNumber)(e.target.value)} />
+            <input
+              {...control}
+              data-fund="invoiceNumber"
+              value={invoiceNumber}
+              spellCheck={false}
+              autoCapitalize="off"
+              onChange={(e) => touch(setInvoiceNumber)(e.target.value)}
+            />
           )}
         </Field>
-        <Field label="Belegdatum" className="bd-datum">
-          {(control) => <input {...control} type="date" value={documentDate} onChange={(e) => touch(setDocumentDate)(e.target.value)} />}
+        <Field
+          label={
+            <>
+              Belegdatum <FundMarke feld="documentDate" />
+            </>
+          }
+          className="bd-datum"
+        >
+          {(control) => <DatumFeld {...control} data-fund="documentDate" value={documentDate} onChange={touch(setDocumentDate)} disabled={fieldsDisabled} />}
         </Field>
         <Leistung f={f} />
-        <Field label="Fällig am" className="bd-faellig">
-          {(control) => <input {...control} type="date" value={f.dueDate} onChange={(e) => touch(f.setDueDate)(e.target.value)} />}
+        <Field
+          label={
+            <>
+              Fällig am <FundMarke feld="dueDate" />
+            </>
+          }
+          className="bd-faellig"
+        >
+          {(control) => <DatumFeld {...control} data-fund="dueDate" value={f.dueDate} onChange={touch(f.setDueDate)} disabled={fieldsDisabled} />}
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
@@ -83,19 +113,30 @@ function Lieferant({ f, data }: { f: DocumentFormState; data: Detail }) {
   return (
     <>
       {/* Ein Feld für Name und Kontakt (#1253): Der Name darf frei stehen, eine Wahl aus den Kontakten verknüpft ihn */}
-      <Field label="Lieferant" className="bd-lieferant" hint={supplierContactId ? "Aus den Kontakten gewählt." : undefined}>
+      <Field
+        label={
+          <>
+            Lieferant <FundMarke feld="supplierName" />
+          </>
+        }
+        className="bd-lieferant"
+        hint={supplierContactId ? "Aus den Kontakten gewählt." : undefined}
+      >
         {(control) => (
-          <ContactCombobox
-            {...control}
-            rolle="lieferant"
-            contacts={data.suppliers}
-            contactId={supplierContactId ?? ""}
-            freitext={{ value: supplierName, onInput: touch(typeSupplierName) }}
-            placeholder="Name eintragen oder Kontakt suchen"
-            disabled={fieldsDisabled}
-            onChoose={(id) => touch(pickSupplier)(data.suppliers.find((s) => s.id === id) ?? null)}
-            onCreate={readOnly ? undefined : setNewSupplierName}
-          />
+          // Ohne eigene Box im Raster: nur die Marke für die Fundstelle (#2028)
+          <div data-fund="supplierName" style={{ display: "contents" }}>
+            <ContactCombobox
+              {...control}
+              rolle="lieferant"
+              contacts={data.suppliers}
+              contactId={supplierContactId ?? ""}
+              freitext={{ value: supplierName, onInput: touch(typeSupplierName) }}
+              placeholder="Name eintragen oder Kontakt suchen"
+              disabled={fieldsDisabled}
+              onChoose={(id) => touch(pickSupplier)(data.suppliers.find((s) => s.id === id) ?? null)}
+              onCreate={readOnly ? undefined : setNewSupplierName}
+            />
+          </div>
         )}
       </Field>
       <NewContactDialog

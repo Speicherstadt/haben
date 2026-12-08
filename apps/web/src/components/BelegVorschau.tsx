@@ -1,16 +1,19 @@
-import { PdfVorschau } from "./PdfVorschau.tsx";
+import { Seitenansicht } from "./Seitenansicht.tsx";
+import type { WortKlick } from "./SeitenansichtSeite.tsx";
 
 /**
- * Vorschau eines Belegs: PDF mit PdfVorschau, Bild als Bild, sonst (XML, HEIC) der Weg zur Datei. Auf der Belegseite neben
- * dem Formular und auf der Bankseite in der Vorschau unter „Zugeordnet“ (#2187)
+ * Vorschau eines Belegs: PDF und Bild in der Seitenansicht (#2155), sonst (XML, HEIC) der Weg zur Datei. Auf der Belegseite
+ * neben dem Formular, im Fenster der Belegliste und auf der Bankseite in der Vorschau unter „Zugeordnet“ (#2187).
+ * `onWort` meldet ein angeklicktes Wort eines PDF mit Textebene samt Lage und Seite.
  */
-export function BelegVorschau({ beleg }: { beleg: { id: string; mimeType: string; filename: string } }) {
+export function BelegVorschau({ beleg, onWort }: { beleg: { id: string; mimeType: string; filename: string }; onWort?: WortKlick }) {
   const src = `/api/beleg/${beleg.id}`;
+  // key: Zoom, Drehung und geladene Seiten gehören zu einem Beleg, der nächste beginnt neu
   if (beleg.mimeType === "application/pdf") {
-    return <PdfVorschau src={src} title={`Beleg ${beleg.filename}`} rahmen="doc-preview" />;
+    return <Seitenansicht key={beleg.id} quelle={{ art: "pdf", belegId: beleg.id }} oeffnen={src} onWort={onWort} />;
   }
   if (beleg.mimeType.startsWith("image/") && beleg.mimeType !== "image/heic") {
-    return <img className="doc-image" src={src} alt={`Beleg ${beleg.filename}`} />;
+    return <Seitenansicht key={beleg.id} quelle={{ art: "bild", src, alt: `Beleg ${beleg.filename}` }} oeffnen={src} />;
   }
   return (
     <section className="card">

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -116,6 +116,54 @@ describe("Umgebung des Render-Prozesses", () => {
     expect(Object.values(env).join()).not.toContain("geheim");
     expect(env.HTTPS_PROXY).toBe("http://127.0.0.1:9");
     expect(env.https_proxy).toBe("http://127.0.0.1:9");
+  });
+
+  it("Angriff: Dateien, die jemand ins Temp-Verzeichnis gelegt hat, laufen im Render-Prozess nicht und setzen seine Umgebung nicht", async () => {
+    const vorher = process.env.TMPDIR;
+    const temp = mkdtempSync(join(tmpdir(), "haben-render-untergeschoben-"));
+    const gelaufen = join(temp, "gelaufen");
+    // Bun liest beides aus dem Verzeichnis, in dem es startet: bunfig.toml nennt Code, der zuerst läuft, .env setzt Variablen
+    writeFileSync(join(temp, "bunfig.toml"), 'preload = ["./zuerst.ts"]\n');
+    writeFileSync(join(temp, "zuerst.ts"), `require("node:fs").writeFileSync(${JSON.stringify(gelaufen)}, "");\n`);
+    writeFileSync(join(temp, ".env"), "HABEN_TEST_UNTERGESCHOBEN=1\n");
+    // Statt zu setzen, meldet dieser Worker die Namen seiner Umgebungsvariablen
+    const worker = join(workspace, "umgebung-worker.js");
+    writeFileSync(worker, 'process.on("message", ({ id }) => process.send({ id, ok: false, message: JSON.stringify(Object.keys(process.env)) }));\n');
+    process.env.TMPDIR = temp;
+    const melder = createRenderClient({ workerPath: worker });
+    try {
+      const namen = await melder.render(vorlage("umgebung.typ", "")).then(
+        (): string[] => [],
+        (error: Error) => JSON.parse(error.message) as string[],
+      );
+      expect(namen).toContain("PATH");
+      expect({ gelaufen: existsSync(gelaufen), gesetzt: namen.includes("HABEN_TEST_UNTERGESCHOBEN") }).toEqual({ gelaufen: false, gesetzt: false });
+    } finally {
+      melder.close();
+      if (vorher === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = vorher;
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it("Angriff: Das Home ohne Paket-Cache kann niemand anlegen, um dem Prozess dort Pakete oder Schriften unterzuschieben", () => {
+    // Typst sucht dort Pakete und Schriften: Wer den Ordner anlegen kann, gibt sie jedem Layout ohne eigenen Paket-Cache
+    const { HOME: home = "", XDG_CACHE_HOME, XDG_DATA_HOME } = renderWorkerEnv();
+    expect(home).toMatch(/^\//);
+    expect([XDG_CACHE_HOME, XDG_DATA_HOME]).toEqual([home, home]);
+    expect(() => mkdirSync(home, { recursive: true })).toThrow();
+  });
+
+  it("Angriff: Im Paket-Cache eines Layouts legt Bun keinen übersetzten Code ab, den es beim nächsten Start von dort laden würde", async () => {
+    const cacheDir = mkdtempSync(join(tmpdir(), "haben-render-cache-"));
+    const mitCache = createRenderClient({ cacheDir });
+    try {
+      await expect(mitCache.render(vorlage("cache.typ", "Hallo"))).resolves.toMatchObject({ pages: 1 });
+      expect(readdirSync(cacheDir)).toEqual([]);
+    } finally {
+      mitCache.close();
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
   });
 });
 

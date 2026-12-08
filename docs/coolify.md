@@ -26,10 +26,7 @@ Die übrigen Einstellungen aus [Umgebungsvariablen](installation-konfiguration.m
 die KI-Auslesung, trägst du unter **Environment Variables** ein. ELSTER geht nur auf einem Server mit Intel- oder
 AMD-Prozessor, siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
 
-Für [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) legst du die App-Rolle vorher selbst an und
-setzt unter **Environment Variables** `DATABASE_URL` auf den App-Zugang und `MIGRATION_DATABASE_URL` auf den
-Eigentümerzugang zur selben Datenbank. Bleiben beide Werte leer, nutzt Haben den bisherigen Eigentümerzugang mit dem von
-Coolify erzeugten `SERVICE_HEX_64_POSTGRES`.
+Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen) ein; das Passwort des Eigentümers ist das von Coolify erzeugte `SERVICE_HEX_64_POSTGRES`.
 
 ## Schlüssel sichern
 
@@ -56,9 +53,9 @@ Proxy neu starten:
 
 ## Backup
 
-Der Dienst `backup` sichert Datenbank und Belege jeden Tag um 03:15 Uhr in das Volume `backups` auf demselben Server.
+Der Dienst `backup` sichert jeden Tag in das Volume `backups` auf demselben Server ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)).
 Gegen den Verlust des Servers trägst du unter **Environment Variables** bei `RESTIC_REPOSITORY` ein zweites System ein,
-für S3 dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, siehe
+für S3 dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY` (bei Cloudflare R2 auch `AWS_DEFAULT_REGION`), siehe
 [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system).
 
 Ein Backup von Hand, etwa vor einem Update: im **Terminal** von Coolify den Container `backup` wählen und `backup.sh`

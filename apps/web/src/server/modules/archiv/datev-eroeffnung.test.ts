@@ -352,6 +352,33 @@ describe.skipIf(!testDatabaseUrl)("Eröffnung aus dem DATEV-Stapel (Postgres)", 
       expect(await sql`select 1 from journal_lines`).toHaveLength(31);
     });
 
+    it("Sachkonten ohne führende Null im Stapel: vierstellig im Vorschlag, nichts gemeldet (#2595)", async () => {
+      await setup(kontenrahmen);
+      // DATEV schreibt 320 statt 0320; Konten und Beträge erfunden. Bank 25.000 und Anlagen gegen Kapital 25.000,
+      // Rückstellung 1.200 und Gewinnvortrag
+      const kurz: Record<string, number> =
+        kontenrahmen === "SKR03" ? { "320": 1_200_000, "800": -2_500_000, "977": -120_000 } : { "520": 1_200_000, "650": 300_000, "3095": -120_000 };
+      // Im SKR04 hat das Kapital (2900) vier Stellen und steht nicht in der Liste
+      const kapital = kontenrahmen === "SKR04" ? -2_500_000 : 0;
+      const vortrag = -(2_500_000 + kapital + Object.values(kurz).reduce((s, v) => s + v, 0));
+      const rows: Row[] = [
+        [2_500_000, "S", k.bank, "9000", "", "0101"],
+        ...Object.entries(kurz).map(([konto, saldo]): Row => (saldo > 0 ? [saldo, "S", konto, "9000", "", "0101"] : [-saldo, "S", "9000", konto, "", "0101"])),
+        [-vortrag, "S", "9000", k.gewinnvortrag, "", "0101"],
+      ];
+      if (kapital) rows.push([-kapital, "S", "9000", k.kapital, "", "0101"]);
+      await upload(schlussjahr, stack(schlussjahr, kontenrahmen, rows));
+
+      const vorschlag = await modul.datevEroeffnung(today);
+      expect(vorschlag!.issues).toEqual([]);
+      expect(Object.fromEntries(vorschlag!.zeilen.map((z) => [z.account, z.debit - z.credit]))).toEqual({
+        [k.bank]: 2_500_000,
+        ...Object.fromEntries(Object.entries(kurz).map(([konto, saldo]) => [konto.padStart(4, "0"), saldo])),
+        ...(kapital ? { [k.kapital]: kapital } : {}),
+        [k.gewinnvortrag]: vortrag,
+      });
+    });
+
     it("Saldenvorträge über 9000 und 9008, die sich zusammen ausgleichen, sperren den Vorschlag nicht", async () => {
       await setup(kontenrahmen);
       // DATEV trägt Sachkonten über 9000 und Debitoren über 9008 vor; einzeln offen, zusammen null (schlussbilanzIssues)

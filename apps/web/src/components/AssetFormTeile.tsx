@@ -11,6 +11,7 @@ import {
   type privateUseMonth,
 } from "@haben/core";
 import { AssetMethodOptions, hasMethodHint } from "./AssetMethodOptions.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { AssetErrorKey, AssetState } from "./asset-form-lesen.ts";
@@ -108,7 +109,7 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
       <fieldset className="stack fieldset-plain" disabled={locked}>
         <div className="form-row cols-2">
           <Field label="Abgang (Verkauf, Entnahme, Verschrottung)" describedBy="disposal-hint">
-            {(control) => <input {...control} type="date" value={v.disposalDate} onChange={(e) => set({ disposalDate: e.target.value })} />}
+            {(control) => <DatumFeld {...control} value={v.disposalDate} onChange={(wert) => set({ disposalDate: wert })} disabled={locked} />}
           </Field>
         </div>
         {kindShown && (

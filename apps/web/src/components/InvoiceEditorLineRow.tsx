@@ -1,12 +1,12 @@
-import { discountedLineAmount, formatEuro, ITEM_NUMBER_MAX, LINE_DETAIL_MAX } from "@haben/core";
+import { discountedLineAmount, formatEuro, ITEM_NUMBER_MAX } from "@haben/core";
 import { type ReactNode, useState } from "react";
 import { articleTexts, type LineState, nullPosition, type PositionsFeld, positionsFehler, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
 import { unitOptions } from "../lib/units.ts";
 import { canRemoveLine, KindTag, kindActions, mainNumberOf, PositionsNummer, positionNumbers, removeLine } from "./AngebotsPositionen.tsx";
 import { LineArbeitskosten } from "./ArbeitskostenField.tsx";
 import { ArticleCombobox } from "./ArticleCombobox.tsx";
-import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { Icon } from "./Icon.tsx";
+import { BeschreibungErgaenzen, LineBeschreibung } from "./LineBeschreibung.tsx";
 import { LineAmount, LineCell } from "./LineCell.tsx";
 import { LineHiddenPrice, lineLayoutActions } from "./LineLayout.tsx";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
@@ -51,18 +51,13 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
       <div className="line-main">
         <LineTitle editor={editor} line={line} nummer={nummer} beschreibung={zelle("beschreibung")} griff={griff} />
         {zeigt.beschreibung && (
-          <FormattedTextarea
-            className="line-detail"
-            rows={line.detail ? Math.min(6, line.detail.split("\n").length) : 1}
-            placeholder={`Beschreibung zu Position ${nummer}`}
-            aria-label={`Beschreibung zu Position ${nummer} (optional)`}
+          <LineBeschreibung
+            nummer={nummer}
             value={line.detail}
-            maxLength={LINE_DETAIL_MAX}
-            // Nur nach „Beschreibung ergänzen“: Das Feld erscheint dann erst und bekäme sonst keinen Fokus
-            autoFocus={offen.beschreibung && line.detail === ""}
-            onChange={(e) => {
+            fokus={offen.beschreibung && line.detail === ""}
+            onChange={(detail) => {
               oeffnen("beschreibung");
-              updateLine(line.key, { detail: e.target.value });
+              updateLine(line.key, { detail });
             }}
           />
         )}
@@ -87,16 +82,7 @@ function LineErgaenzen({ nummer, zeigt, oeffnen }: { nummer: string; zeigt: Offe
   if (zeigt.beschreibung && zeigt.rabatt) return null;
   return (
     <div className="line-ergaenzen">
-      {!zeigt.beschreibung && (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-label={`Beschreibung ergänzen zu Position ${nummer}`}
-          onClick={() => oeffnen("beschreibung")}
-        >
-          <Icon name="plus" size={16} /> Beschreibung ergänzen
-        </button>
-      )}
+      {!zeigt.beschreibung && <BeschreibungErgaenzen nummer={nummer} onClick={() => oeffnen("beschreibung")} />}
       {!zeigt.rabatt && (
         <button type="button" className="btn btn-ghost btn-sm" aria-label={`Rabatt hinzufügen zu Position ${nummer}`} onClick={() => oeffnen("rabatt")}>
           <Icon name="plus" size={16} /> Rabatt hinzufügen
@@ -227,7 +213,7 @@ function LineTitle({
         onChange={(e) => updateLine(line.key, { itemNumber: e.target.value })}
       />
       <ArticleCombobox
-        label={`Beschreibung Position ${nummer}`}
+        label={`Bezeichnung Position ${nummer}`}
         placeholder={`Position ${nummer}`}
         value={line.description}
         articles={articles}

@@ -5,7 +5,7 @@ import antworten from "../../../../../../packages/import/test-fixtures/sevdesk/b
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * docs/sevdesk-belege.md, #888: Klärt der Kontostamm aus sevDesk die Kontoart einer Gutschrift auf ein Buchungskonto nicht, legt man
+ * docs/sevdesk.md, #888: Klärt der Kontostamm aus sevDesk die Kontoart einer Gutschrift auf ein Buchungskonto nicht, legt man
  * sie in der Belegansicht von Hand fest. Danach rechnet Haben wie bei einem erkannten Konto. Ein Kontostamm mit erkannter Art
  * geht vor; widerspricht er, bleibt die Gutschrift unklar. Beträge erfunden, so gespeichert wie der Abruf sie speichert.
  */

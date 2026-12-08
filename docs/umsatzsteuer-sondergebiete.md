@@ -1,6 +1,6 @@
 ---
 title: "Umsatzsteuerliche Sondergebiete"
-description: "PLZ-Hinweise für umsatzsteuerliche Sondergebiete, ihre Grenzen und die Prüfung beim Schreiben einer Rechnung."
+description: "PLZ-Hinweise für umsatzsteuerliche Sondergebiete, ihre Grenzen, die Prüfung beim Schreiben einer Rechnung und Monaco als Teil Frankreichs."
 ---
 
 # Umsatzsteuerliche Sondergebiete
@@ -18,8 +18,16 @@ Haben zeigt an Kontakt, Rechnungs- und Angebotsentwurf einen Prüfhinweis anhand
 | Livigno einschließlich Trepalle / Campione d’Italia | IT 23041 / 22061 | [Poste Italiane, CAP-Liste, S. 29–30](https://business.poste.it/business/files/1476493455505/copertura-cap-servizi-rendicontazione.pdf) |
 | Berg Athos | GR 63086 oder 63087 | [Griechisches Umweltministerium, Anhang IX, Dezember 2024, S. 3–4](https://exoikonomo2025.gov.gr/parartemata-odegou); [ELTA-Suche](https://postalcodes.elta.gr/) nach ΚΑΡΥΕΣ ΑΓΙΟΥ ΟΡΟΥΣ und ΔΑΦΝΗ ΑΓΙΟΥ ΟΡΟΥΣ |
 
-Die PLZ kann fehlen oder falsch sein: Der Hinweis stellt eine gewählte Behandlung nicht um und sperrt allein keine Festschreibung. Eine ausdrücklich gewählte Ausfuhr oder Drittlandleistung ist bei diesen Anschriften möglich; die übrigen Voraussetzungen und Nachweise bleiben nötig. Neue Shop-Entwürfe schlagen dafür Drittland vor. Für die Voranmeldung und die ZM wertet Haben die gespeicherte Behandlung aus. Ausfuhren erscheinen in Kz 43, Drittlandleistungen in Kz 45 ohne ZM. Innergemeinschaftliche Lieferungen erscheinen in Kz 41 und Reverse Charge in Kz 21, jeweils mit ZM, soweit die [Meldepflicht](umsatzsteuer.md#zusammenfassende-meldung) besteht. Prüfe vor der Auswahl, ob das tatsächliche Lieferziel oder der Leistungsort im Gemeinschaftsgebiet liegt. Festgeschriebene Belege und gesendete Meldungen behalten ihren Stand.
+Der Hinweis ist eine Prüfhilfe, denn die PLZ kann fehlen oder falsch sein:
 
-Trägst du ein erkanntes Sondergebiet ausdrücklich als tatsächlichen Leistungsort ein, weist Haben die Behandlungen **EU, Reverse Charge** und **Leistungsort EU** als widersprüchlich zurück.
+- Er stellt keine gewählte Behandlung um und sperrt allein keine Festschreibung.
+- Eine Ausfuhr oder Drittlandleistung wählst du bei diesen Anschriften selbst; die übrigen Voraussetzungen und Nachweise bleiben nötig. Neue Shop-Entwürfe schlagen Drittland vor. Prüfe vorher, ob das tatsächliche Lieferziel oder der Leistungsort im Gemeinschaftsgebiet liegt.
+- Voranmeldung und ZM folgen der gewählten Behandlung: Ausfuhren in Kz 43, Drittlandleistungen in Kz 45 ohne ZM, innergemeinschaftliche Lieferungen in Kz 41 und Reverse Charge in Kz 21 mit [ZM](umsatzsteuer.md#zusammenfassende-meldung). Festgeschriebene Belege und gesendete Meldungen behalten ihren Stand.
 
-Die Erkennung deckt nicht jede Anschrift ab. Helgoland nennt auch Postfächer mit weiteren PLZ; eine vollständige amtliche Liste liegt der Erkennung nicht zugrunde. Für die italienischen Seegewässer gibt es keine belegte eigene PLZ-Regel; 22061 erkennt Campione, nicht den gesamten See. Bei nicht erkannten Anschriften und tatsächlichen Leistungsorten bleibt die bisherige Länderprüfung bestehen; sie kann eine Drittlandbehandlung weiterhin ablehnen. Eine ausdrücklich bestätigte manuelle Gebietsangabe bietet Haben noch nicht an. Freizonen, Watten sowie Schiffe und Luftfahrzeuge außerhalb eines Zollgebiets nach § 1 Abs. 2 UStG sind ebenfalls nicht aus der Kundenanschrift ableitbar.
+Trägst du ein erkanntes Sondergebiet ausdrücklich als tatsächlichen Leistungsort ein, weist Haben die Behandlungen **EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)** und **EU: Dienstleistung ohne Reverse Charge** als widersprüchlich zurück.
+
+Die Erkennung deckt nicht jede Anschrift ab, etwa Postfächer auf Helgoland mit weiteren PLZ, die italienischen Gewässer des Luganer Sees, Freizonen, Watten sowie Schiffe und Luftfahrzeuge außerhalb eines Zollgebiets (§ 1 Abs. 2 UStG). Prüfe Lieferziel und Leistungsort dann selbst; die Länderprüfung kann eine Drittlandbehandlung weiterhin ablehnen.
+
+## Monaco
+
+Monaco gilt umsatzsteuerlich als Gebiet Frankreichs ([§ 1 Abs. 2a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1.html)); Unternehmen dort haben eine französische USt-IdNr. Haben behandelt einen Kunden oder Leistungsort mit Land MC wie Frankreich: Reverse Charge und innergemeinschaftliche Lieferung passen, Ausfuhrlieferung und Drittlandleistung nicht.

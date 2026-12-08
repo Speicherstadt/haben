@@ -1,6 +1,8 @@
 import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, type Beschaeftigungsart, type Konfession } from "@haben/core";
 import { type ReactNode, useId } from "react";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { ibanAnzeige, IbanInput } from "./IbanInput.tsx";
 import type { MitarbeiterFeld, MitarbeiterWerte, Texte } from "./mitarbeiter-pruefung.ts";
 
 /* Die Abschnitte des Mitarbeiterformulars (MitarbeiterForm); jedes Feld mit Meldung trägt seinen Schlüssel aus mitarbeiter-pruefung.ts */
@@ -20,8 +22,7 @@ type TextFeld =
   | "personengruppe"
   | "beitragsgruppen"
   | "taetigkeitsschluessel"
-  | "svNummer"
-  | "iban";
+  | "svNummer";
 
 export interface AbschnittProps {
   w: MitarbeiterWerte;
@@ -63,7 +64,17 @@ export function Person({ w, set, feld, error }: AbschnittProps) {
         </Field>
       </div>
       <Field label="IBAN für die Auszahlung" error={error("iban")}>
-        {(control) => <input {...control} {...feld("iban")} className="mono" autoComplete="off" spellCheck={false} autoCapitalize="off" />}
+        {(control) => (
+          <IbanInput
+            {...control}
+            value={ibanAnzeige(w.iban)}
+            onChange={(v) => set("iban", v)}
+            className="mono"
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="off"
+          />
+        )}
       </Field>
     </Abschnitt>
   );
@@ -91,7 +102,7 @@ export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & 
           {(control) => <input {...control} type="date" value={w.eintritt} onChange={(e) => set("eintritt", e.target.value)} required />}
         </Field>
         <Field label="Austritt (optional)" error={error("austritt")}>
-          {(control) => <input {...control} type="date" value={w.austritt ?? ""} onChange={(e) => set("austritt", e.target.value || null)} />}
+          {(control) => <DatumFeld {...control} value={w.austritt ?? ""} onChange={(wert) => set("austritt", wert || null)} />}
         </Field>
       </div>
       {w.art === "beschaeftigt" && (

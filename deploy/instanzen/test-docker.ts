@@ -162,8 +162,9 @@ function caddy(z: Zustaende, sub: string, cwd: string): Ergebnis | undefined {
   return undefined;
 }
 
-export function nachbau() {
-  const z: Zustaende = {
+/** Der Ausgangszustand des Nachbaus: alles läuft, nichts ist kaputt */
+function neuerZustand(): Zustaende {
+  return {
     kaputt: new Set(),
     schleife: new Set(),
     gestoppt: new Set(),
@@ -188,6 +189,10 @@ export function nachbau() {
     statusFehler: new Map(),
     kennzeichenFehler: new Map(),
   };
+}
+
+export function nachbau() {
+  const z = neuerZustand();
   const aufrufe: string[] = [];
   /** Das Zeitlimit je Aufruf, wenn eins übergeben wurde */
   const zeitlimits: { aufruf: string; zeitlimit: number }[] = [];
@@ -250,6 +255,8 @@ export function nachbau() {
       if (z.kaputt.has(d)) neugestartet.add(d);
       return ok();
     }
+    // Nur der Dienst backup, ohne seine Abhängigkeiten (db, über sie die App): backup-zeit
+    if (sub === "up -d --no-deps backup") return z.upKaputt.has(d) ? { code: 1, stdout: "", stderr: "pull access denied" } : ok();
     if (sub === "pull") return ok();
     return { code: 2, stdout: "", stderr: `unbekannt: ${sub}` };
   };

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { FORMAT_LABEL, FORMATS } from "../lib/invoice.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { DeliveryAddressFields } from "./DeliveryAddressFields.tsx";
 import { OrderReferenceFields } from "./OrderReferenceFields.tsx";
@@ -15,6 +16,7 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel }) {
   const {
     advanceType,
+    attachmentsInEInvoice,
     contact,
     contacts,
     currencyCode,
@@ -30,6 +32,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
     serviceTo,
     setFormat,
     setLanguage,
+    setAttachmentsInEInvoice,
     setDelivery,
     setReferences,
     setServiceFrom,
@@ -50,17 +53,11 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
         <InvoiceDatePaymentFields editor={editor} />
         <Field label="Leistung von" describedBy={serviceHintFor.von} error={error("serviceFrom")}>
           {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={serviceFrom}
-              onChange={(e) => touch(setServiceFrom)(e.target.value)}
-              required={variant === "abschlag" && advanceType === "teilleistung"}
-            />
+            <DatumFeld {...control} value={serviceFrom} onChange={touch(setServiceFrom)} required={variant === "abschlag" && advanceType === "teilleistung"} />
           )}
         </Field>
         <Field label="Leistung bis" describedBy={serviceHintFor.bis}>
-          {(control) => <input {...control} type="date" value={serviceTo} onChange={(e) => touch(setServiceTo)(e.target.value)} />}
+          {(control) => <DatumFeld {...control} value={serviceTo} onChange={touch(setServiceTo)} />}
         </Field>
         <ServiceHint state={serviceHint} />
         <OrderReferenceFields value={references} onChange={touch(setReferences)} disabled={!editable} />
@@ -94,6 +91,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
             )}
           </Field>
         )}
+        {!quote && <AttachmentsInEInvoiceField checked={attachmentsInEInvoice} onChange={touch(setAttachmentsInEInvoice)} />}
         <InvoiceTaxFields editor={editor} territoryDescription={territoryDescription} />
       </div>
       {!contacts.length && (
@@ -102,6 +100,26 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * Anhänge in die E-Rechnung (#1279): Anhänge und Stundennachweis als rechnungsbegründende Unterlagen (BG-24) ins XML, etwa für
+ * Portale, die nur die XRechnung annehmen. Die Grenze nennt MAX_E_RECHNUNG_BYTES (e-rechnung-groesse.ts).
+ */
+function AttachmentsInEInvoiceField({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  const hintId = useId();
+  return (
+    <div className="checkbox-hinted" style={{ gridColumn: "1 / -1" }}>
+      <label className="checkbox">
+        <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} aria-describedby={hintId} />
+        Anhänge in die E-Rechnung
+      </label>
+      <span id={hintId} className="field-hint">
+        Beim Festschreiben kommen die Anhänge und der Stundennachweis als rechnungsbegründende Unterlagen ins XML, etwa für Portale, die nur die E-Rechnung
+        annehmen. Das XML darf damit höchstens 10 MB groß werden, die Anhänge zusammen also etwa 7 MB.
+      </span>
+    </div>
   );
 }
 
@@ -201,9 +219,7 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
         </Field>
       )}
       {foreign && tageskurs && (
-        <Field label="Kursdatum">
-          {(control) => <input {...control} type="date" value={exchangeRateDate} onChange={(e) => touch(setExchangeRateDate)(e.target.value)} />}
-        </Field>
+        <Field label="Kursdatum">{(control) => <DatumFeld {...control} value={exchangeRateDate} onChange={touch(setExchangeRateDate)} />}</Field>
       )}
       {foreign && <ForeignCurrencyHint currencyCode={currencyCode} rateInfo={rateInfo} />}
     </>

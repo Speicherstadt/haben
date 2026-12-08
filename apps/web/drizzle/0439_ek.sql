@@ -1,0 +1,2 @@
+ALTER TABLE "company" DROP CONSTRAINT "company_rechtsform";--> statement-breakpoint
+ALTER TABLE "company" ADD CONSTRAINT "company_rechtsform" CHECK ("company"."rechtsform" in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug'));

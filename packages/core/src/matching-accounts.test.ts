@@ -113,6 +113,30 @@ describe("Zahlungsdienstleister", () => {
     expect(suggestDirectBooking(tx({ counterpartyName: "Händler GmbH", purpose: "Express-Zahlung gesendet · 5XY" }), paypal, accounts)).toBeNull();
   });
 
+  it("Amazon: Ausgleich gegen einen anderen Marktplatz ist Geldtransit zum Konto dieses Marktplatzes (#2565)", () => {
+    const de: OwnAccount = { id: "az-de", name: "Amazon DE", iban: null, purpose: "zahlungsdienstleister", provider: "amazon", marketplace: "Amazon.de" };
+    const fr: OwnAccount = { id: "az-fr", name: "Amazon FR", iban: null, purpose: "zahlungsdienstleister", provider: "amazon", marketplace: "Amazon.fr" };
+    expect(
+      suggestDirectBooking(tx({ amount: 119, counterpartyName: "Amazon", purpose: "Ausgleich gegen Amazon.de · Cross-Account Debt Adjustment for DE" }), fr, [
+        ...all,
+        de,
+        fr,
+      ]),
+    ).toEqual({
+      kind: "geldtransit",
+      reasons: ["Ausgleich gegen Amazon DE"],
+      counterAccountId: "az-de",
+    });
+    // Ohne Konto für diesen Marktplatz bleibt es offen
+    expect(
+      suggestDirectBooking(tx({ amount: 119, counterpartyName: "Amazon", purpose: "Ausgleich gegen Amazon.se · Cross-Account Debt Adjustment for SE" }), fr, [
+        ...all,
+        de,
+        fr,
+      ]),
+    ).toBeNull();
+  });
+
   it("auf der Bank: Gegenpartei PayPal ist Geldtransit nur mit Gegenbuchung", () => {
     expect(suggestDirectBooking(tx({ amount: 466_450, counterpartyName: "PayPal Europe S.a.r.l. et Cie S.C.A" }), business, accounts)).toEqual({
       kind: "geldtransit",

@@ -2,6 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { verbindenMitAllen } from "./test-eb-wahl.ts";
 import { today } from "../../today.ts";
 
 const IBAN_A = "DE12500105170648489890";
@@ -78,7 +79,8 @@ describe.skipIf(!testDatabaseUrl)("Abgelehnter Abruf in Kontoübersicht und Date
   it("ein abgelehnter Abruf ändert Kontostand und Stand der letzten Lieferung in der Kontoübersicht nicht", async () => {
     await sync.startConnection("test", { aspspName: "Testbank", country: "DE", psuType: "business", fetchFrom: tag(t0, -20) });
     const [pending] = await sql`select state from bank_connections where status = 'wartet'`;
-    expect((await sync.completeConnection("test", { state: pending!.state, code: "c" })).ok).toBe(true);
+    // Zwei Konten: nach der Rückleitung beide wählen (#2168)
+    expect((await verbindenMitAllen("test", await sync.completeConnection("test", { state: pending!.state, code: "c" }))).ok).toBe(true);
     const [connection] = await sync.listConnections();
     const { listAccounts } = await import("./index.ts");
     const vorher = (await listAccounts()).find((a) => a.iban === IBAN_A)!.lastImport;

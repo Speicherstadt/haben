@@ -116,11 +116,12 @@ test("Falsche Zugangsdaten: PayPal lehnt beim Prüfen ab, nichts wird gespeicher
   await gehe(page, "/bank");
   await kontoVerbinden(page, "Zahlungsdienstleister hinzufügen");
   const dialog = page.getByRole("dialog", { name: "Zahlungsdienstleister hinzufügen" });
-  await dialog.getByRole("radio", { name: "PayPal" }).check();
-  await expect(dialog.getByRole("radio", { name: "PayPal" })).toHaveAccessibleDescription(
+  const wahl = dialog.getByRole("combobox", { name: "Anbieter" });
+  await wahl.fill("PayPal");
+  await expect(dialog.getByRole("option", { name: "PayPal" })).toHaveAccessibleDescription(
     "Abruf mit Client-ID und Secret oder Aktivitäten (CSV) als Datei · noch nicht verbunden",
   );
-  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await wahl.press("Enter");
   // Der erste Schritt fragt nach dem Weg; vorgewählt ist der Abruf über die API (#2008)
   await page.getByRole("form", { name: "Weg" }).getByRole("button", { name: "Weiter" }).click();
   await page.waitForURL(/\/bank\/verbinden\/paypal$/);

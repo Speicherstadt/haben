@@ -170,7 +170,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss (Postgres)", () => {
     if (!result.kapitalgesellschaft) throw new Error("GmbH erwartet");
     expect(result.issues).toEqual([
       { tone: "fehler", text: "Aktiva und Passiva stimmen nicht überein." },
-      { tone: "fehler", text: expect.stringContaining("Konto 9000") },
+      { tone: "fehler", text: expect.stringContaining("Saldenvortragskonten 9000 bis 9009 sind zusammen nicht ausgeglichen") },
     ]);
   });
 });

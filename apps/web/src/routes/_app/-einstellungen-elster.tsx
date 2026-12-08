@@ -1,6 +1,7 @@
 import { useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { FilePicker } from "../../components/FilePicker.tsx";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
@@ -80,7 +81,7 @@ export function CertificateForm() {
         label="Gültig bis (für die Erinnerung 30 Tage vorher)"
         hint="Nur nötig ohne PIN oder wenn Haben die Datei damit nicht lesen kann; sonst gilt das Datum aus der Datei."
       >
-        {(control) => <input {...control} name="validUntil" type="date" />}
+        {(control) => <DatumFeld {...control} name="validUntil" />}
       </Field>
       <div className="actions">
         <button type="submit" className="btn btn-primary" disabled={busy}>

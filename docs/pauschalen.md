@@ -28,7 +28,7 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 - Ab 2023 zählt ein Tag auch dann, wenn du auswärts oder an der ersten Tätigkeitsstätte gearbeitet hast, sofern dir dauerhaft kein anderer Arbeitsplatz zur Verfügung steht (Nr. 6c Satz 2).
 - Du trägst die Tage je Monat ein. Haben bucht sie zum Monatsletzten.
 - Haben lässt nicht mehr Tage zu, als der Monat hat, und nicht mehr, als im Jahr erlaubt sind.
-- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“), für Buchungsjahre bis 2024 SKR03 4288, SKR04 6348: DATEV führt das Konto der Tagespauschale erst ab 2025. Bis einschließlich Version 0.15.1 buchte Haben jedes Jahr auf 4288 bzw. 6348, das Konto des Arbeitszimmers. Diese Buchungen bleiben dort und zählen in EÜR und BWA weiter als Tagespauschale ([Neue Ausgabe des Kontenrahmens](buchhaltung.md#neue-ausgabe-des-kontenrahmens)).
+- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“), für Buchungsjahre bis 2024 SKR03 4288, SKR04 6348: DATEV führt das Konto der Tagespauschale erst ab 2025.
 - Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405).
 
 Hast du ein häusliches Arbeitszimmer, das den Mittelpunkt deiner Arbeit bildet, setzt du stattdessen die Kosten oder die Jahrespauschale von 1.260 € an. Beides zusammen geht nicht. Das Arbeitszimmer buchst du als Beleg.
@@ -42,7 +42,7 @@ Für Fahrten zu Kunden und Terminen und auf Geschäftsreisen gelten diese Kilome
 | Auto | 0,30 € |
 | Motorrad, Roller, Moped | 0,20 € |
 
-- Du gibst die einfache Strecke an. **Hin und zurück** verdoppelt sie.
+- Du gibst die einfache Strecke an. **Hin und zurück** verdoppelt sie. Haben rundet sie auf eine Nachkommastelle.
 - Konto: SKR03 4673, SKR04 6673.
 - Anlage EÜR: „Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)“ (E6006103).
 
@@ -68,8 +68,6 @@ Hat der Kunde oder das Hotel eine Mahlzeit gestellt, kürzt Haben vom Satz für 
 | Mittagessen | 40 % | 11,20 € |
 | Abendessen | 40 % | 11,20 € |
 
-Die Pauschale wird dabei nie negativ; bleibt nach der Kürzung nichts übrig, lehnt Haben die Zeile ab.
-
 - Du trägst eine Zeile je Reisetag ein.
 - Am selben Ort gibt es die Pauschale nur in den ersten drei Monaten.
 - Auslandssätze kennt Haben noch nicht.
@@ -91,7 +89,7 @@ Quelle: § 9 Abs. 1 Satz 3 Nr. 4 EStG; für 2025 die Anleitung zur Anlage EÜR 2
 
 - Du trägst die Wege je Monat ein: **Monat**, **Tage an der Betriebsstätte** (höchstens so viele, wie der Monat hat, alle Einträge des Monats zusammen), **Kilometer einfach** und die **Betriebsstätte** als Text. Haben bucht zum Monatsletzten.
 - Es zählen nur volle Kilometer; Haben rundet ab.
-- Konto: SKR03 4678, SKR04 6688. Der DATEV-Kontenrahmen (SKR03 und SKR04, gültig für 2026) nennt sie „Fahrten zwischen Wohnung und Betriebsstätte und Familienheimfahrten (abziehbarer Anteil) – Fahrzeuge im Betriebsvermögen“ und kennt kein eigenes Konto für das Privatfahrzeug; die Wahl ist mit der Steuerberatung zu bestätigen.
+- Konto: SKR03 4678, SKR04 6688. DATEV kennt dafür kein eigenes Konto für das Privatfahrzeug; bestätige die Wahl mit der Steuerberatung.
 - Anlage EÜR: „Mindestens abziehbare Kraftfahrzeugkosten für Wege zwischen Wohnung und Betriebsstätte, Familienheimfahrten“ (Zeile 73 der Anlage EÜR 2025, Kennung E6003702), nicht die Nutzungseinlage der Fahrten.
 
 Haben rechnet nur Wege mit dem eigenen Fahrzeug, das nicht zum Betriebsvermögen gehört. Nicht abgebildet sind:

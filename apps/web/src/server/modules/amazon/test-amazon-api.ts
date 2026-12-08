@@ -11,6 +11,8 @@ export interface NachgebauterReport {
   reportId: string;
   bytes: Uint8Array<ArrayBuffer>;
   createdTime: string;
+  /** Beginn des Abrechnungszeitraums wie in der Liste der SP-API; fehlt er, gilt die Erzeugungszeit */
+  dataStartTime?: string;
 }
 
 export function amazonApi() {
@@ -67,6 +69,7 @@ export function amazonApi() {
           reportId: r.reportId,
           reportDocumentId: `DOC-${r.reportId}`,
           createdTime: r.createdTime,
+          ...(r.dataStartTime ? { dataStartTime: r.dataStartTime } : {}),
           processingStatus: "DONE",
         })),
       });

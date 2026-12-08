@@ -1,5 +1,6 @@
 import type { ParsedStatement } from "@haben/import";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { AMAZON_ABRECHNUNGSWAEHRUNGEN } from "@haben/core";
+import { and, asc, eq, isNotNull, isNull, notInArray, or, type SQL } from "drizzle-orm";
 import { type Db, schema, type Tx } from "../../db/index.ts";
 import type { AmazonReportErgebnis } from "../../db/schema.ts";
 
@@ -11,7 +12,19 @@ import type { AmazonReportErgebnis } from "../../db/schema.ts";
  * nicht: Er läuft immer, damit sich ein Abruf von Hand korrigieren lässt.
  */
 
-const ABGESCHLOSSEN: AmazonReportErgebnis[] = ["uebernommen", "fremdwaehrung"];
+const t = schema.amazonSettlementReports;
+
+/**
+ * Abgeschlossen: übernommen, oder als Fremdwährung abgelegt. Eine Abrechnung in GBP, PLN oder SEK, die der Abruf vor #2565 als
+ * Fremdwährung ablegte, gilt nicht mehr als abgeschlossen: Haben übernimmt sie jetzt, der nächste Abruf holt sie nach. Das
+ * Gegenstück steht im Teilindex amazon_settlement_reports_abgeschlossen (schema.ts).
+ */
+const abgeschlossen = (): SQL => {
+  const fremd = and(eq(t.ergebnis, "fremdwaehrung"), or(isNull(t.currency), notInArray(t.currency, [...AMAZON_ABRECHNUNGSWAEHRUNGEN])));
+  return or(eq(t.ergebnis, "uebernommen"), fremd)!;
+};
+const istAbgeschlossen = (r: { ergebnis: AmazonReportErgebnis; currency: string | null }) =>
+  r.ergebnis === "uebernommen" || (r.ergebnis === "fremdwaehrung" && !(r.currency && AMAZON_ABRECHNUNGSWAEHRUNGEN.includes(r.currency)));
 
 export async function protokolliereAmazonUebernahme(
   tx: Tx,
@@ -58,14 +71,12 @@ export async function protokolliereAmazonVersuch(tx: Tx, v: AmazonVersuch): Prom
   });
 }
 
-const t = schema.amazonSettlementReports;
-
 /** Report-IDs, die der Abruf nicht mehr laden muss */
 export async function abgeschlosseneAmazonReports(leser: Tx | Db): Promise<Set<string>> {
   const rows = await leser
     .select({ reportId: t.reportId })
     .from(t)
-    .where(and(isNotNull(t.reportId), inArray(t.ergebnis, ABGESCHLOSSEN)));
+    .where(and(isNotNull(t.reportId), abgeschlossen()));
   return new Set(rows.map((r) => r.reportId!));
 }
 
@@ -73,13 +84,13 @@ export async function amazonReportAbgeschlossen(tx: Tx, reportId: string): Promi
   const [row] = await tx
     .select({ id: t.id })
     .from(t)
-    .where(and(eq(t.reportId, reportId), inArray(t.ergebnis, ABGESCHLOSSEN)))
+    .where(and(eq(t.reportId, reportId), abgeschlossen()))
     .limit(1);
   return row !== undefined;
 }
 
 export interface OffenerAmazonVersuch {
-  ergebnis: "kein_konto" | "mehrdeutig" | "fehler";
+  ergebnis: "kein_konto" | "mehrdeutig" | "fehler" | "kein_kurs";
   marketplace: string | null;
   settlementId: string | null;
 }
@@ -87,11 +98,11 @@ export interface OffenerAmazonVersuch {
 /** Je nicht abgeschlossener Report-ID der letzte Versuch (nach created_at, dann id) */
 export async function offeneAmazonVersuche(leser: Tx | Db): Promise<Map<string, OffenerAmazonVersuch>> {
   const rows = await leser
-    .select({ reportId: t.reportId, ergebnis: t.ergebnis, marketplace: t.marketplace, settlementId: t.settlementId })
+    .select({ reportId: t.reportId, ergebnis: t.ergebnis, currency: t.currency, marketplace: t.marketplace, settlementId: t.settlementId })
     .from(t)
     .where(isNotNull(t.reportId))
     .orderBy(asc(t.createdAt), asc(t.id));
-  const abgeschlossen = new Set(rows.filter((r) => ABGESCHLOSSEN.includes(r.ergebnis)).map((r) => r.reportId!));
+  const abgeschlossen = new Set(rows.filter(istAbgeschlossen).map((r) => r.reportId!));
   const offen = new Map<string, OffenerAmazonVersuch>();
   for (const r of rows) {
     if (abgeschlossen.has(r.reportId!)) continue;
