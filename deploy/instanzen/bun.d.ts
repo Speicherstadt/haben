@@ -20,6 +20,8 @@ declare namespace Bun {
       stderr: "pipe" | "inherit";
     },
   ): Prozess;
+  /** Nur in den Tests: compose.override.yml so lesen, wie Compose sie liest */
+  const YAML: { parse(text: string): unknown };
 }
 
 interface ImportMeta {

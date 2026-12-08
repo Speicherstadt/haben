@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { buildNachrichtXml } from "./nachricht.ts";
 import { buildPostfachAnfrageXml, buildPostfachBestaetigungXml } from "./postfach.ts";
 import { EricProcessClient, workerEnvironment } from "./process-client.ts";
@@ -24,7 +24,20 @@ const xml = (test = true) =>
     test,
   });
 
-const ericTempDirs = () => readdirSync(tmpdir()).filter((name) => name.startsWith("haben-eric-"));
+/**
+ * Eigener Temp-Ordner für einen Test, auf den `tmpdir()` bis zu dessen Ende zeigt. Alle Worker eines Vitest-Laufs teilen sich
+ * einen Temp-Ordner; eine Aufräumprüfung dort sähe auch die Ordner paralleler Tests (#2639). Das Präfix beginnt bewusst
+ * nicht mit `haben-eric-`, dem Präfix des Clients.
+ */
+function eigenerTempOrdner(): string {
+  const dir = mkdtempSync(join(tmpdir(), "haben-elster-test-"));
+  vi.stubEnv("TMPDIR", dir);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
 
 describe("workerEnvironment", () => {
   it("entfernt Schlüssel, Zugangsdaten und die Datenbankadresse, lässt den Rest unverändert", () => {
@@ -58,17 +71,15 @@ describe("workerEnvironment", () => {
   });
 
   it("der gestartete Worker erbt die Schlüssel der App nicht", async () => {
-    process.env.HABEN_ENCRYPTION_KEY = "nicht-an-den-worker";
-    process.env.DATABASE_URL = "postgres://haben:geheim@db/haben";
-    try {
-      const { envNames } = JSON.parse((await stub("answer").validate(xml())).responseXml) as { envNames: string[] };
-      expect(envNames).toContain("PATH");
-      expect(envNames).not.toContain("HABEN_ENCRYPTION_KEY");
-      expect(envNames).not.toContain("DATABASE_URL");
-    } finally {
-      delete process.env.HABEN_ENCRYPTION_KEY;
-      delete process.env.DATABASE_URL;
-    }
+    vi.stubEnv("HABEN_ENCRYPTION_KEY", "nicht-an-den-worker");
+    vi.stubEnv("DATABASE_URL", "postgres://haben:geheim@db/haben");
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { envNames } = JSON.parse((await stub("answer").validate(xml())).responseXml) as { envNames: string[] };
+    expect(envNames).toContain("PATH");
+    expect(envNames).not.toContain("HABEN_ENCRYPTION_KEY");
+    expect(envNames).not.toContain("DATABASE_URL");
   });
 
   it("der Worker lädt die Schlüssel auch nicht aus einer .env neben sich", async () => {
@@ -99,32 +110,32 @@ describe("EricProcessClient mit Stub-Worker", () => {
   });
 
   it("legt die ERiC-Logs ohne ERIC_LOG_DIR ins Temp-Verzeichnis des Aufrufs, das danach gelöscht wird", async () => {
-    const before = ericTempDirs();
+    const dir = eigenerTempOrdner();
     const result = await stub("answer").validate(xml());
     const { logDir } = JSON.parse(result.responseXml).config as { logDir: string };
-    expect(logDir.startsWith(join(tmpdir(), "haben-eric-"))).toBe(true);
+    expect(logDir.startsWith(join(dir, "haben-eric-"))).toBe(true);
     expect(existsSync(logDir)).toBe(false);
-    expect(ericTempDirs()).toEqual(before);
+    expect(readdirSync(dir)).toEqual([]);
     const fest = new EricProcessClient({ ericHome: "/opt/eric", logDir: "/var/log/eric", workerPath: join(fixtures, "worker-answer.mjs") });
     expect(JSON.parse((await fest.validate(xml())).responseXml).config.logDir).toBe("/var/log/eric");
   });
 
   it("legt das Zertifikat mit 0600 ab, liest das PDF und räumt auf", async () => {
-    const before = ericTempDirs();
+    const dir = eigenerTempOrdner();
     const result = await stub("answer").send(xml(), new Uint8Array([1, 2, 3]), "1234", { test: true });
     expect(result.ok).toBe(true);
     expect(result.transferTicket).toBe("stub-ticket");
     expect(JSON.parse(result.responseXml)).toMatchObject({ op: "send", certMode: 0o600, pinOk: true });
     expect(Buffer.from(result.pdf!).toString()).toBe("%PDF-stub");
-    expect(ericTempDirs()).toEqual(before);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it("meldet Abstürze mit Signal", async () => {
-    const before = ericTempDirs();
+    const dir = eigenerTempOrdner();
     const result = await stub("crash").send(xml(), new Uint8Array([1]), "1234", { test: true });
     expect(result).toMatchObject({ ok: false, code: -1 });
     expect(result.message).toMatch(/^ERiC-Prozess abgestürzt \(Signal SIGSEGV\)/);
-    expect(ericTempDirs()).toEqual(before);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   // Ein abgestürzter Bun-Prozess hinterlässt einen Core-Dump von mehreren GB (reservierter Speicher). Wo ein

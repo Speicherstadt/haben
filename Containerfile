@@ -14,9 +14,9 @@ COPY packages/import/package.json packages/import/
 RUN bun install --frozen-lockfile
 COPY . .
 # Ins Laufzeit-Image kommt nur, was zur Laufzeit läuft (scripts/container/laufzeit.ts): das Server-Bundle, die Skripte,
-# die Bun im Image startet, gebündelt unter ihrem Pfad aus dem Repository, und ein node_modules nur mit den nativen
-# Paketen (Typst, koffi). Keine Build-Werkzeuge und keine Pakete, die schon im Bundle stecken; der CI-Job container
-# lädt die externen Module aller Bundles
+# die Bun im Image startet, gebündelt unter ihrem Pfad aus dem Repository, und ein node_modules nur mit den Paketen, die
+# sich nicht bündeln lassen (Typst, koffi, mupdf). Keine Build-Werkzeuge und keine Pakete, die schon im Bundle stecken;
+# der CI-Job container lädt die externen Module aller Bundles
 RUN bun run build \
  && bun scripts/container/laufzeit.ts /laufzeit
 
@@ -38,12 +38,18 @@ RUN echo https://packages.wolfi.dev/os > /etc/apk/repositories \
 ENV NODE_ENV=production \
     PORT=3000 \
     ERIC_WORKER_PATH=/app/packages/elster/src/worker.ts \
+    PDF_WORKER_PATH=/app/apps/web/src/server/modules/belege/pdf-worker.ts \
     HABEN_EINVOICE_DIR=/app/packages/dokumente \
     DOCUMENTS_DIR=/var/lib/haben/belege \
     ERIC_LOG_DIR=/var/lib/haben/eric-log \
     ERIC_DIR=/var/lib/haben/eric \
-    XDG_CACHE_HOME=/tmp/.cache
-# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem
+    XDG_CACHE_HOME=/tmp/.cache \
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+# XDG_CACHE_HOME: Fontconfig (pdftoppm) braucht einen beschreibbaren Cache, auch bei schreibgeschütztem Dateisystem.
+# BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 schaltet Buns Zwischenspeicher für übersetzten Code ab (Bun-Doku, „Environment
+# variables“), wie im Image von oven/bun; von dort kommt hier nur die Binärdatei, nicht die Umgebung. Sonst läge er
+# unter XDG_CACHE_HOME (das zeigt laufzeit.test.ts), und Bun lüde ihn beim nächsten Start von dort; ins
+# Temp-Verzeichnis schreibt jeder, der es einhängt
 WORKDIR /app
 COPY --from=build /laufzeit ./
 COPY deploy/entrypoint.sh /usr/local/bin/haben-entrypoint
@@ -55,6 +61,21 @@ RUN mkdir -p /var/lib/haben/eric-log /var/lib/haben/eric /var/lib/haben/belege &
 ARG HABEN_COMMIT=""
 LABEL org.opencontainers.image.revision="$HABEN_COMMIT"
 ENV HABEN_COMMIT="$HABEN_COMMIT"
+# Registrierungsnummer für FinTS im offiziellen Image (#2423): Die Deutsche Kreditwirtschaft will sie im registrierten
+# Produkt, nicht im Quellcode. Als Build-Secret steht sie weder in docker history noch in docker inspect, anders als
+# ARG oder ENV; lesbar ist nur die Datei (apps/web/src/server/modules/bank/fints-produkt.ts liest sie). Ohne das Secret,
+# also in jedem eigenen Build, entsteht keine Datei, und ein Wert, der keine Nummer sein kann, bricht den Build ab.
+# Eigener Build mit eigener Nummer: docker build --secret id=fints_produkt_id,env=FINTS_PRODUKT_ID …
+# Nach HABEN_COMMIT, weil ein Secret nicht in den Schlüssel des Build-Caches eingeht: So schreibt jeder Commit die
+# Datei neu, und eine getauschte Nummer kommt mit dem nächsten Release ins Image statt der alten aus dem Cache. Wer
+# denselben Commit erst ohne und dann mit Secret baut, baut das zweite Mal mit --no-cache.
+RUN --mount=type=secret,id=fints_produkt_id \
+    if [ -s /run/secrets/fints_produkt_id ]; then \
+      [ "$(grep -c '' /run/secrets/fints_produkt_id)" = 1 ] \
+      && tr -d '\r\n' < /run/secrets/fints_produkt_id > /app/fints-produkt-id \
+      && grep -Eqx '[0-9A-Za-z]{1,25}' /app/fints-produkt-id \
+      && chmod 444 /app/fints-produkt-id; \
+    fi
 USER bun
 EXPOSE 3000
 # Ohne curl im Image: Bun hat fetch eingebaut. Die Startphase deckt die Migrationen ab.

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { serviceEntryNote } from "../lib/zeiteintrag.ts";
 import type { getServiceEntries } from "../server/functions/leistungen.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import type { ServiceEntryRow } from "./ServiceEntryForm.tsx";
 
@@ -84,12 +85,8 @@ export function LeistungsFilter({
             </select>
           )}
         </Field>
-        <Field label="Von">
-          {(control) => <input {...control} type="date" value={search.von ?? ""} onChange={(e) => filter({ von: e.target.value || undefined })} />}
-        </Field>
-        <Field label="Bis">
-          {(control) => <input {...control} type="date" value={search.bis ?? ""} onChange={(e) => filter({ bis: e.target.value || undefined })} />}
-        </Field>
+        <Field label="Von">{(control) => <DatumFeld {...control} value={search.von ?? ""} onChange={(wert) => filter({ von: wert || undefined })} />}</Field>
+        <Field label="Bis">{(control) => <DatumFeld {...control} value={search.bis ?? ""} onChange={(wert) => filter({ bis: wert || undefined })} />}</Field>
       </div>
       <div className="form-row cols-2">
         <TextFilter label="Projekt" value={search.projekt} onChange={(projekt) => filter({ projekt })} />

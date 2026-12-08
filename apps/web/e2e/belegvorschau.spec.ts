@@ -55,7 +55,9 @@ test("Belege: erste Seite in der Zeile, Fenster mit nächstem Beleg, Fokus zurü
 
   await oeffner.click();
   const fenster = page.getByRole("dialog", { name: neu });
-  await expect(fenster.getByRole("link", { name: "PDF öffnen" })).toHaveAttribute("target", "_blank");
+  // Der Beleg steht in der Seitenansicht (#2155); „Öffnen“ führt im eigenen Tab zum Original
+  await expect(fenster.getByRole("link", { name: "Öffnen" })).toHaveAttribute("target", "_blank");
+  await expect(fenster.getByRole("img", { name: "Seite 1" })).toBeVisible();
   await expect(fenster.getByRole("region", { name: "Belegdaten" })).toContainText(neu);
   expect(await axeVerstoesse(page)).toEqual([]);
 

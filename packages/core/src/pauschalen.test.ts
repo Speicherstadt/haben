@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { entfernungspauschale } from "./arbeitnehmer.ts";
 import { fruehereKontoNamen } from "./kontenaenderungen.ts";
 import {
-  fahrtBetrag,
   homeofficeSatz,
   PAUSCHALE_KONTEN,
   PAUSCHALE_LABEL,
@@ -17,13 +16,6 @@ describe("Pauschalen", () => {
     expect(homeofficeSatz(2025)).toEqual({ proTag: 600, maxTage: 210 });
     expect(homeofficeSatz(2022)).toEqual({ proTag: 500, maxTage: 120 });
     expect(homeofficeSatz(2019)).toBeNull();
-  });
-
-  it("Fahrten: 0,30 € je km mit dem Auto, 0,20 € mit anderen Fahrzeugen", () => {
-    expect(fahrtBetrag(124, "pkw")).toBe(3720);
-    expect(fahrtBetrag(12.5, "andere")).toBe(250);
-    expect(fahrtBetrag(0, "pkw")).toBe(0);
-    expect(fahrtBetrag(-3, "pkw")).toBe(0);
   });
 
   it("Verpflegung: 14 €, 28 € voller Tag, Kürzung bei gestellten Mahlzeiten", () => {

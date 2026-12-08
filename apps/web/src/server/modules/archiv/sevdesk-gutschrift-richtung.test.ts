@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * docs/sevdesk-belege.md: Die Gutschrift folgt der Buchung von sevDesk. Belegt am DATEV-Export von sevDesk (#472): Honorar und
+ * docs/sevdesk.md: Die Gutschrift folgt der Buchung von sevDesk. Belegt am DATEV-Export von sevDesk (#472): Honorar und
  * Provision stehen im Soll eines Aufwandskontos mit BU 9, Minderleistung und Buchungskonto mit Erlöskonto mindern den Umsatz.
  * Beträge erfunden, so gespeichert wie der Abruf sie speichert.
  */

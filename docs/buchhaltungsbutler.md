@@ -7,7 +7,7 @@ description: >-
 
 # Umzug aus BuchhaltungsButler
 
-Der Umzug aus BuchhaltungsButler läuft über **Archiv › Umzug › BuchhaltungsButler**. Haben liest die Exportdateien direkt ein – ein API-Zugang ist nicht nötig. Der Altbestand wird wie bei Lexoffice und sevDesk unveränderlich archiviert und nicht als neue, zu prüfende Belege in die laufende Buchhaltung gestellt.
+Der Umzug aus BuchhaltungsButler läuft über **Archiv › Umzug › BuchhaltungsButler**. Haben liest die Exportdateien direkt ein – ein API-Zugang ist nicht nötig. Der Altbestand wird unveränderlich archiviert und nicht als neue, zu prüfende Belege in die laufende Buchhaltung gestellt. Was für jeden Umzug gilt (Stichtag, Exporte, Abgleich je Jahr, Checkliste vor der Kündigung), steht unter [Umzug nach Haben](umzug.md).
 
 ## Exporte
 
@@ -45,23 +45,15 @@ Erst ein fehlerfreier Testlauf lässt den Import zu.
 - die zugehörigen Original-PDFs, auch mehrere Dateien einer Buchung,
 - die unveränderten Originalexporte mit ihren SHA-256-Prüfsummen.
 
-Die Belege in `Belege.zip` tragen ihren Originalnamen, etwa `Rechnung-EU-2026011.pdf`. Haben sucht die Dateien einer Buchung so:
-
-1. Die Namen stehen in der Spalte „Beleg-Dateinamen“ des BB Standardexports; ist sie leer, in „Original-Dateiname“ im DATEV-Buchungsstapel; sind beide leer, am Ende der Beleg-URL.
-2. Findet Haben so keine einzige Datei, gilt das ältere Muster: `127.pdf` gehört zur Buchung 127, `97_1.pdf` und `97_2.pdf` zur Buchung 97. Eine Datei, die nur andere Buchungen beim Namen nennen, zählt dabei nicht. Sind beide Felder leer und endet die Beleg-URL auf eine von mehreren solchen Dateien, gehören ebenfalls alle zur Buchung.
-3. Fehlt nur ein Teil der genannten Dateien, ersetzt Haben nichts: Der Testlauf bricht mit dem Namen der fehlenden Datei ab, ebenso ohne passende Datei nach dem älteren Muster.
-
-Eine Datei kann an mehreren Buchungen hängen und liegt nur einmal im ZIP; stehen mehrere Dateien in einem Feld, trennt Haben sie am Komma. Die `document.xml` im ZIP ist das Verzeichnis des DATEV-Belegtransfers und kein Beleg. Buchungen ohne Beleg stehen nur im DATEV-Buchungsstapel.
-
-Ob ein Archivbeleg Rechnung, Gutschrift, Eingangsrechnung oder Eingangsgutschrift ist, ergibt sich aus Soll und Haben im konfigurierten Kontenrahmen: mit BU-Schlüssel aus der Steuerart (2 und 3 Umsatzsteuer, 8 und 9 Vorsteuer), sonst aus den Bilanz- und GuV-Posten des DATEV-Kontenrahmens. Der Steuersatz kommt aus der Beleginfo, sonst aus dem BU-Schlüssel oder dem Automatikkonto (etwa SKR03 8400, SKR04 4400). Geldtransit, Privates und Zahlungen über Personenkonten tragen keine Umsatzsteuer.
+Die PDFs ordnet Haben über die Dateinamen im Export den Buchungen zu; fehlt eine genannte Datei, bricht der Testlauf mit ihrem Namen ab. Eine Datei kann an mehreren Buchungen hängen. Buchungen ohne Beleg stehen nur im DATEV-Buchungsstapel.
 
 ## Abgleich je Jahr
 
 Für Jahre aus BuchhaltungsButler rechnet der Abgleich Einnahmen, Ausgaben und Umsatzsteuer aus dem DATEV-Buchungsstapel desselben Exports, wie bei einem Umzug nur über DATEV. Die Archivbelege zählen dort nur als vorhandene Belege und Dateien: Ob eine Buchung Einnahme, Ausgabe oder weder noch ist, ließe sich aus den Konten allein nur schätzen, etwa bei Anlagenverkäufen, Bestandskonten, Ertragsteuern oder Erstattungen. Aus demselben Grund gibt es für diese Jahre keine Umsatzsteuer je Monat und keine Aufstellung von Privatem und Geldtransit; die Belege erscheinen auch nicht in der Zeitraumabfrage für die Umsatzsteuer.
 
-Wechselst du unter dem Jahr, etwa von Lexware Office oder sevDesk zu BuchhaltungsButler, zählt der Abgleich für dieses Jahr die Belege aus Lexware Office oder sevDesk und dazu die Buchungen aus dem DATEV-Stapel des BuchhaltungsButler-Imports, auch wenn du diesen Stapel vorher schon unter **Originaldateien** abgelegt hattest. Die Umsatzsteuer je Monat zeigt dann nur die Monate aus Lexware Office oder sevDesk. Die letzte Rechnungsnummer eines Jahres nennt der Abgleich auch aus den BuchhaltungsButler-Belegen (ohne Geldtransit, Privates und Zahlungen), damit du den Nummernkreis in Haben fortsetzen kannst.
+Bist du unter dem Jahr etwa von Lexware Office zu BuchhaltungsButler gewechselt, zählt der Abgleich für dieses Jahr beides; die Umsatzsteuer je Monat zeigt dann nur die Monate aus dem ersten Programm. Die letzte Rechnungsnummer eines Jahres nennt der Abgleich auch aus den BuchhaltungsButler-Belegen.
 
-Die Summen aus dem Buchungsstapel sind eine Näherung nach Kontenklassen, wie unter [Lexoffice, Abgleich je Jahr](lexoffice.md#schritt-5-abgleich-je-jahr) beschrieben. Weitere Erträge und Aufwendungen außerhalb dieser Klassen, etwa Zinsen oder Kfz-Steuer (SKR03 Klasse 2, SKR04 Klasse 7), zählen dort nicht mit.
+Die Summen aus dem Buchungsstapel sind eine [Näherung nach Kontenklassen](umzug.md#schritt-5-abgleich-je-jahr). Weitere Erträge und Aufwendungen außerhalb dieser Klassen, etwa Zinsen oder Kfz-Steuer (SKR03 Klasse 2, SKR04 Klasse 7), zählen dort nicht mit.
 
 **Kontenrahmen, Rechtsform und Versteuerungsart kommen aus den Firmendaten in Haben.** Vorhandene Kontakte werden nur verknüpft, wenn der Name genau und ohne Mehrdeutigkeit übereinstimmt; neue Kontaktdatensätze entstehen aus den Belegdaten nicht.
 
@@ -75,8 +67,8 @@ Ein erneuter Import überspringt bereits vorhandene Belege und Originalexporte. 
 - **Keine vollständigen Kontakte:** Den Stamm „Debitoren/Kreditoren“ (`EXTF_DebKred_Stamm_….csv`) übernimmst du bei Bedarf über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev).
 - **Keine Umsatzsteuer je Monat:** Die Summen des DATEV-Buchungsstapels gelten für das ganze Jahr, und ohne Einzelzahlungen lässt sich bei Ist-Versteuerung die Zahlungsperiode nicht rekonstruieren. Vergleiche historische Steuerwerte mit den Originalauswertungen und den ELSTER-Protokollen.
 
-Ergänze je Geschäftsjahr noch den Datenexport für die Betriebsprüfung, ELSTER-Protokolle und Kontoauszüge unter **Exporte ablegen**. Danach vergleichst du im **Abgleich je Jahr** Buchungen, Dateien und Summen mit BuchhaltungsButler.
+Ergänze je Geschäftsjahr noch den Datenexport für die Betriebsprüfung, ELSTER-Protokolle und Kontoauszüge unter [Exporte ablegen](umzug.md#schritt-4-exporte-ablegen) und vergleiche im Abgleich je Jahr Buchungen, Dateien und Summen mit BuchhaltungsButler.
 
 ## Dateigröße
 
-Der BB-Import akzeptiert einzelne Exportdateien bis 500 MB. Der mitgelieferte Caddy begrenzt HTTP-Anfragen standardmäßig auf 250 MB. Bei größeren Archiven muss diese Grenze angepasst oder der Belegexport aufgeteilt werden. Andere Archivdateien bleiben bei der Grenze von 100 MB.
+Der BB-Import nimmt einzelne Exportdateien bis 500 MB an, andere Archivdateien bis 100 MB. Der mitgelieferte Caddy begrenzt Anfragen auf 250 MB; bei größeren Archiven teile den Belegexport auf oder hebe die Grenze an ([Konfiguration](installation-konfiguration.md)).

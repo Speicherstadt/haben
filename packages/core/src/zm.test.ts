@@ -5,6 +5,7 @@ import {
   isValidGermanUstId,
   normalizeUstId,
   ustIdAufbauProblem,
+  ustIdEingabeProblem,
   ustIdProblem,
   zmBerichtigung,
   zmEuro,
@@ -93,6 +94,23 @@ describe("ustIdAufbauProblem: Aufbau je Mitgliedstaat (#1413)", () => {
   it("überlässt fehlende, deutsche und fremde Kennzeichen ustIdProblem, das wie ERiC den Aufbau nicht prüft", () => {
     for (const id of ["", "DE123456788", "GB123456789", "CH123456789"]) expect(ustIdAufbauProblem(id), id).toBeNull();
     expect(ustIdProblem("ATU1234", "L")).toBeNull();
+  });
+});
+
+describe("ustIdEingabeProblem: Aufbau beim Speichern am Kontakt", () => {
+  it("lässt eine leere Angabe und alle Formen zu, die ihr Land vorgibt", () => {
+    for (const id of ["", "   ", "DE123456789", "de123456789", "DE 123 456 789", "ATU12345678", "at.u12345678", "EL123456789", "GR123456789"])
+      expect(ustIdEingabeProblem(id), id).toBeNull();
+  });
+
+  it("meldet deutsche und ausländische Nummern, die nicht in den Aufbau passen", () => {
+    expect(ustIdEingabeProblem("DE12345678")).toBe("DE12345678: eine deutsche USt-IdNr. hat die Form DE123456789");
+    expect(ustIdEingabeProblem("DE1234567890")).toBe("DE1234567890: eine deutsche USt-IdNr. hat die Form DE123456789");
+    expect(ustIdEingabeProblem("ATU1234")).toBe("ATU1234: eine USt-IdNr. aus Österreich hat nach AT ein U und acht Ziffern");
+  });
+
+  it("prüft Länder außerhalb der Tabelle nicht (wie die alte Regel am Kontakt)", () => {
+    expect(ustIdEingabeProblem("GB1234567890")).toBeNull();
   });
 });
 

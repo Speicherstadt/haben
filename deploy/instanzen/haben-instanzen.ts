@@ -12,6 +12,7 @@ import { bunAusfuehren } from "./ausfuehren.ts";
 import { standardeingabe } from "./eingabe.ts";
 import { entfernen } from "./entfernen.ts";
 import { firmen } from "./firmen.ts";
+import { backupZeit } from "./backup-zeit.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { liste } from "./liste.ts";
 import { neu } from "./neu.ts";
@@ -34,6 +35,9 @@ export const HILFE = `Mehrere Instanzen von Haben nebeneinander, je Firma eine (
                      ihn neu aufzubauen. Vorher selbst docker compose down -v und das Verzeichnis der Instanz
                      löschen; das Werkzeug löscht keine Daten. Bei --eigener-proxy entfernt es nichts: Block und
                      Netz nimmst du aus deinem Proxy (siehe Meldung)
+  bun deploy/instanzen/haben-instanzen.ts backup-zeit <name> HH:MM
+                     Uhrzeit des täglichen Backups dieser Instanz ändern (BACKUP_TIME in der .env, Vorgabe 03:15) und
+                     nur den Dienst backup neu starten; App und Datenbank laufen weiter
   bun deploy/instanzen/haben-instanzen.ts portal [<domain> --oidc-issuer URL --oidc-client-id ID --oidc-client-secret-…]
                      Firmenportal beim ersten Aufruf unter <basis>/firmenportal einrichten, danach mit den Instanzen
                      mit SSO abgleichen: Firmen, Farbe und Logo, HABEN_FIRMENPORTAL_URL; startet nur neu, was sich
@@ -45,7 +49,8 @@ Braucht Bun, diesen Checkout und docker mit Compose 2.23 oder neuer.
 
 Optionen für neu (--oidc-… ohne --sso auch für das erste portal):
   --hersteller-id ID         ELSTER_HERSTELLER_ID setzen (sonst bleibt sie leer)
-  --fints-produkt-id NR      FINTS_PRODUKT_ID setzen, die Registrierungsnummer für FinTS (sonst bleibt sie leer)
+  --fints-produkt-id NR      FINTS_PRODUKT_ID setzen, eine eigene Registrierungsnummer für FinTS; ohne die Option blendet
+                             die Instanz die Nummer im Image aus, FinTS bleibt aus (Registrierung bei der BaFin nötig)
   --firmenname NAME          Eintrag dieser Instanz in der Liste von firmen (HABEN_FIRMENNAME, Vorgabe: <name>)
   --betreiber-name NAME      HABEN_BETREIBER_NAME: „Betrieben von NAME“ in Navigation und Anmeldeseite
   --betreiber-support-url URL
@@ -53,6 +58,8 @@ Optionen für neu (--oidc-… ohne --sso auch für das erste portal):
   --betreiber-datenschutz-url URL
                              HABEN_BETREIBER_SUPPORT_URL, _IMPRESSUM_URL, _DATENSCHUTZ_URL: Links dazu, nur
                              https://; jede Angabe wirkt für sich, ohne alle bleibt die Oberfläche wie sonst
+  --backup-zeit HH:MM        BACKUP_TIME: Uhrzeit des täglichen Backups, etwa 02:40 (sonst 03:15); verteilt die Last, wenn
+                             viele Instanzen auf einem Server laufen
   --eric-home PFAD           von Hand entpacktes ERiC einbinden, das sich alle Instanzen teilen können
   --eigener-proxy            keinen gemeinsamen Caddy starten; das Netz haben-proxy-<name> der Instanz anlegen und
                              den Block für den vorhandenen Proxy ausgeben
@@ -78,6 +85,7 @@ const OPTIONEN = {
   "betreiber-support-url": { type: "string" },
   "betreiber-impressum-url": { type: "string" },
   "betreiber-datenschutz-url": { type: "string" },
+  "backup-zeit": { type: "string" },
   "eric-home": { type: "string" },
   "eigener-proxy": { type: "boolean" },
   sso: { type: "boolean" },
@@ -170,6 +178,7 @@ function neuAngaben(werte: Werte, positionen: string[], a: Abhaengigkeiten): Neu
     name,
     domain,
     herstellerId: werte["hersteller-id"],
+    backupZeit: werte["backup-zeit"],
     fintsProduktId: werte["fints-produkt-id"],
     firmenname: werte.firmenname,
     ericHome: werte["eric-home"],
@@ -179,6 +188,9 @@ function neuAngaben(werte: Werte, positionen: string[], a: Abhaengigkeiten): Neu
     sso,
   };
 }
+
+/** Befehle, die Namen oder Angaben nach dem Befehl nehmen */
+const MIT_ANGABEN = ["firmen", "entfernen", "backup-zeit"];
 
 export type Abhaengigkeiten = Omit<Kontext, "basis"> & {
   /** Liest die Standardeingabe bis zum Ende, für --oidc-client-secret-stdin; ohne Angabe standardeingabe() */
@@ -209,12 +221,19 @@ export async function main(args: string[], a: Abhaengigkeiten): Promise<number> 
       await portal(k, portalAngaben(werte, rest, a));
       return 0;
     }
-    const befehle: Record<string, (k: Kontext, namen: string[]) => Promise<void>> = { update, status, liste, firmen, entfernen };
+    const befehle: Record<string, (k: Kontext, namen: string[]) => Promise<void>> = {
+      update,
+      status,
+      liste,
+      firmen,
+      entfernen,
+      "backup-zeit": backupZeit,
+    };
     const ausfuehren = befehle[befehl];
-    if (!ausfuehren) abbrechen(`Unbekannter Befehl: ${befehl} (neu, update, status, liste, firmen, portal, entfernen)`);
+    if (!ausfuehren) abbrechen(`Unbekannter Befehl: ${befehl} (neu, update, status, liste, firmen, portal, entfernen, backup-zeit)`);
     const nurNeu = Object.keys(werte).filter((o) => o !== "basis" && o !== "help");
     if (nurNeu.length > 0) abbrechen(`--${nurNeu[0]} gilt nur für neu.`);
-    if (rest.length > 0 && befehl !== "firmen" && befehl !== "entfernen") abbrechen(`${befehl} nimmt keine weiteren Angaben: ${rest.join(" ")}`);
+    if (rest.length > 0 && !MIT_ANGABEN.includes(befehl)) abbrechen(`${befehl} nimmt keine weiteren Angaben: ${rest.join(" ")}`);
     await ausfuehren(k, rest);
     return 0;
   } catch (error) {

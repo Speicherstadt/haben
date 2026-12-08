@@ -2,18 +2,15 @@ import { simpleParser, type Attachment } from "mailparser";
 import { inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile, sha256Of } from "../../storage.ts";
-import type { InboxConnection } from "./inbox-imap.ts";
+import { type InboxConnection, isEmbedded } from "./inbox-imap.ts";
 
 /** Der Abruf aus dem Postfach: was nach dem Ablegen mit einer Mail im Postfach geschieht, und die Hilfen dafür */
 
 type InboxSettings = typeof schema.inboxSettings.$inferSelect;
 
 /** Signaturbilder und eingebettete Logos sind keine Belege */
-export function isBeleg(attachment: Attachment): boolean {
-  if (attachment.related) return false;
-  if (attachment.contentDisposition === "inline" && attachment.contentType.startsWith("image/")) return false;
-  return true;
-}
+export const isBeleg = (attachment: Attachment) =>
+  !isEmbedded({ type: attachment.contentType, disposition: attachment.contentDisposition, related: Boolean(attachment.related) });
 
 /** Steuerzeichen aus Mail-Kopfzeilen entfernen: Postgres-Text nimmt kein NUL an, und im Beleg stört der Rest */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht

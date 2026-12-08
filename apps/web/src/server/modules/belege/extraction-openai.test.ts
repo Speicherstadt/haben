@@ -25,7 +25,7 @@ const ANSWER: Extraction = {
   leistungBis: null,
   waehrung: "EUR",
   istGutschrift: false,
-  betraege: [{ steuersatz: "19", netto: "32.40", steuer: "6.16" }],
+  betraege: [{ steuersatz: "19", netto: "32.40", steuer: "6.16", vorzeichen: null }],
   brutto: "38.56",
   kategorie: "edv",
   // Der Beleg nennt keinen Reverse-Charge-Hinweis
@@ -409,7 +409,7 @@ describe("Meldungen des Dienstes", () => {
 describe("Antwort ohne strukturierte Ausgabe lesen", () => {
   it("nimmt Zahlen als Dezimaltext an", () => {
     const parsed = parseExtraction(JSON.stringify({ ...ANSWER, betraege: [{ steuersatz: 19, netto: 32.4, steuer: 6.16 }], brutto: 38.56 }));
-    expect(parsed.betraege).toEqual([{ steuersatz: "19", netto: "32.4", steuer: "6.16" }]);
+    expect(parsed.betraege).toEqual([{ steuersatz: "19", netto: "32.4", steuer: "6.16", vorzeichen: null }]);
     expect(parsed.brutto).toBe("38.56");
   });
 

@@ -1,8 +1,17 @@
-import { AmazonSpApiError, type AmazonSettlementReportInfo, parseStatement, readAmazonSettlementHead, StatementParseError } from "@haben/import";
+import { AMAZON_ABRECHNUNGSWAEHRUNGEN } from "@haben/core";
+import {
+  AmazonSpApiError,
+  KursFehltError,
+  type AmazonSettlementReportInfo,
+  parseStatement,
+  readAmazonSettlementHead,
+  StatementParseError,
+} from "@haben/import";
 import { sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
+import { exchangeRateLookup } from "../stammdaten/index.ts";
 import {
   abgeschlosseneAmazonReports,
   amazonReportAbgeschlossen,
@@ -19,7 +28,7 @@ import { amazonFehlertext, amazonKontoBedingung, amazonSpClientFor, AmazonSpErro
 
 /*
  * Amazon Datenabruf (#1947): holt die Settlement Reports, die Amazon noch bereithält und die nicht abgeschlossen sind,
- * zuerst nie versuchte, ältester zuerst (Auswahl in auswahl.ts; Reports ohne Konto oder mit zwei Konten bleiben liegen,
+ * zuerst nie versuchte, ältester Zeitraum zuerst (Auswahl in auswahl.ts; Reports ohne Konto oder mit zwei Konten bleiben liegen,
  * bis sich daran etwas ändert), und übernimmt jeden über storeStatement in das eine Amazon-Konto seines Marktplatzes. Den Marktplatz
  * nennt nur die Datei. Jeder Report ist eine eigene Transaktion: Bricht der Abruf ab (Abbruch, Zeitlimit, Fehler),
  * bleibt Übernommenes, und der nächste Abruf macht weiter. Bei Drosselung (nach etwa 15 Downloads) wartet der Abruf und
@@ -32,6 +41,8 @@ import { amazonFehlertext, amazonKontoBedingung, amazonSpClientFor, AmazonSpErro
 export interface AmazonAbrufErgebnis {
   uebernommen: { marketplace: string; accountName: string; settlementId: string; added: number; warnings: string[] }[];
   fremdwaehrung: { marketplace: string; currency: string }[];
+  /** Abrechnungen in GBP, PLN oder SEK, für die der Umsatzsteuer-Umrechnungskurs ihres Monats fehlt (JJJJ-MM) */
+  keinKurs: { marketplace: string; currency: string; month: string }[];
   ohneKonto: string[];
   mehrdeutig: string[];
   /** „Report <id>: <Grund>“ */
@@ -232,6 +243,7 @@ export async function amazonDatenabruf(actor: string, optionen: AbrufOptionen = 
   const ergebnis: AmazonAbrufErgebnis = {
     uebernommen: [],
     fremdwaehrung: [],
+    keinKurs: [],
     ohneKonto: [],
     mehrdeutig: [],
     fehler: [],
@@ -277,7 +289,7 @@ async function verarbeite(
   }
   if (!head) return fehler("Die Datei ist keine Amazon-Abrechnung (Settlement Report V2).");
   const kopf = { settlementId: head.settlementId, currency: head.currency, periodFrom: head.periodFrom, periodTo: head.periodTo };
-  if (head.currency !== "EUR") {
+  if (head.currency !== "EUR" && !AMAZON_ABRECHNUNGSWAEHRUNGEN.includes(head.currency)) {
     const marketplace = head.marketplaces.join(", ") || "unbekannter Marktplatz";
     if (!(await abschliessen(actor, { ...kopf, reportId: report.reportId, ergebnis: "fremdwaehrung", marketplace }))) {
       ergebnis.schonAbgerufen++;
@@ -310,13 +322,14 @@ async function verarbeite(
   }
   const konto = passend[0]!;
   const filename = `amazon-settlement-${head.settlementId}.txt`;
+  const rateFor = await exchangeRateLookup();
   try {
     const result = await withActor(actor, async (tx) => {
       await sperre(tx);
       if (await amazonReportAbgeschlossen(tx, report.reportId)) return null;
       // Ein Konto, eine Quelle (#306): liefert schon ein Dienst über die REST-API in dieses Konto, kein Abruf
       await keineExterneQuelle(tx, [konto.id]);
-      return storeStatement(tx, parseStatement(bytes, filename), { filename, sha256: sha256Of(bytes), amazonReportId: report.reportId }, konto.id);
+      return storeStatement(tx, parseStatement(bytes, filename, { rateFor }), { filename, sha256: sha256Of(bytes), amazonReportId: report.reportId }, konto.id);
     });
     if (!result) {
       ergebnis.schonAbgerufen++;
@@ -331,6 +344,12 @@ async function verarbeite(
     });
     return `${result.accountName}: Abrechnung ${head.settlementId} übernommen (${result.added} neue Umsätze)`;
   } catch (error) {
+    if (error instanceof KursFehltError) {
+      // Nichts übernommen und nicht abgeschlossen: der nächste Abruf versucht es erneut, sobald der Kurs unter Einstellungen › Fremdwährung steht
+      await versuch(actor, { ...kopf, reportId: report.reportId, ergebnis: "kein_kurs", marketplace, meldung: error.message });
+      ergebnis.keinKurs.push({ marketplace, currency: error.currency, month: error.month });
+      return `${marketplace}: Kurs ${error.currency} ${error.month} fehlt`;
+    }
     if (!(error instanceof BankError || error instanceof StatementParseError)) throw error;
     return fehler(error.message, { ...kopf, marketplace });
   }

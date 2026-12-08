@@ -141,7 +141,7 @@
       groupName: "PostgreSQL",
       sourceUrl: "https://github.com/postgres/postgres",
       prBodyNotes: [
-        "Eine neue Hauptversion zieht in `deploy/db/Containerfile` (Datenbank), `deploy/backup/Containerfile` (pg_dump), CI und Doku zusammen. Beide Images bauen die Programme aller Versionen von `UPGRADE_FROM` bis zur vorletzten mit ein: `haben-db` hebt damit vorhandene Bestände beim Start mit `pg_upgrade` an, `backup.sh` nimmt das `pg_dump` der Version, in der die Datenbank läuft. Das Backup-Image darf eine Version voraus sein, für eigene Datenbanken (`docs/kubernetes.md`). Der CI-Job `db-upgrade` prüft das Upgrade von 16 mit Backup und Test-Restore davor und danach; bei einer weiteren Hauptversion dort einen Schritt von der bisherigen ergänzen. Fällt eine alte Version aus dem PGDG-Repository, `UPGRADE_FROM` in beiden Containerfiles anheben und das in docs/installation-backup.md (PostgreSQL-Update) vermerken. Die Trigger der Migrationen (`apps/web/drizzle/*_trigger.sql`, Festschreibung und Hash-Kette) laufen in CI gegen die neue Version.",
+        "Eine neue Hauptversion zieht in `deploy/db/Containerfile` (Datenbank), `deploy/backup/Containerfile` (pg_dump), CI und Doku zusammen. Beide Images bauen die Programme aller Versionen von `UPGRADE_FROM` bis zur vorletzten mit ein: `haben-db` hebt damit vorhandene Bestände beim Start mit `pg_upgrade` an, `deploy/backup/ablegen` nimmt das `pg_dump` der Version, in der die Datenbank läuft. Das Backup-Image darf eine Version voraus sein, für eigene Datenbanken (`docs/kubernetes.md`). Der CI-Job `db-upgrade` prüft das Upgrade von 16 mit Backup und Test-Restore davor und danach; bei einer weiteren Hauptversion dort einen Schritt von der bisherigen ergänzen. Fällt eine alte Version aus dem PGDG-Repository, `UPGRADE_FROM` in beiden Containerfiles anheben und das in docs/installation-backup.md (PostgreSQL-Update) vermerken. Die Trigger der Migrationen (`apps/web/drizzle/*_trigger.sql`, Festschreibung und Hash-Kette) laufen in CI gegen die neue Version.",
       ],
       schedule: ["at any time"],
       automerge: false,
@@ -149,11 +149,11 @@
     {
       // lib-fints (Kontoabruf über FinTS, #654): fest auf eine Version, kein Merge von selbst. packages/import/src/fints
       // hängt an Interna der Bibliothek, die keine Version zusagt: an der privaten Methode startCustomerOrderInteraction
-      // (lesefehler.ts), am Text ihres Logs (log.ts) und an ihrer Regel für das Jahr des Buchungstags aus MT940 (map.ts).
+      // (lesefehler.ts) und an ihrer Regel für das Jahr des Buchungstags aus MT940 (map.ts).
       matchPackageNames: ["lib-fints"],
       groupName: "lib-fints",
       prBodyNotes: [
-        "Vor dem Mergen: Änderungen von lib-fints gegen `packages/import/src/fints/lesefehler.ts` (private Methode `startCustomerOrderInteraction`, `console.warn` beim Lesen von MT940 und CAMT), `log.ts` (`console.error` mit der Antwort der Bank in `httpClient`) und `map.ts` (Jahr des Buchungstags in `mt940parser`) lesen. Meldet lib-fints Lesefehler selbst oder loggt die Antwort nur noch im Debug-Modus, fällt die jeweilige Datei weg. Die Tests in `packages/import/src/fints` laufen gegen die nachgebaute Bank; eine echte Bank prüfen sie nicht.",
+        "Vor dem Mergen: Änderungen von lib-fints gegen `packages/import/src/fints/lesefehler.ts` (private Methode `startCustomerOrderInteraction`, Fehler beim Lesen von MT940 und CAMT), `map.ts` (Jahr des Buchungstags in `mt940parser`), `tan-eintippen.ts` und `sparkasse-medium.ts` (Umgehungen für Fehler von lib-fints) lesen. Die Tests in `packages/import/src/fints` laufen gegen die nachgebaute Bank; eine echte Bank prüfen sie nicht.",
       ],
       schedule: ["at any time"],
       automerge: false,
@@ -172,23 +172,11 @@
       dependencyDashboardApproval: false,
     },
     {
-      // rclone im Backup-Image (deploy/backup/Containerfile): Zieltypen ändern sich mit den Versionen, vor dem Mergen
-      // einmal `rclone listremotes` und einen Lauf gegen ein WebDAV-Ziel prüfen
-      matchPackageNames: ["docker.io/rclone/rclone"],
-      sourceUrl: "https://github.com/rclone/rclone",
-      groupName: "rclone",
-      schedule: ["at any time"],
-      automerge: false,
-      dependencyDashboardApproval: false,
-    },
-    {
-      // restic im Backup-Image (deploy/backup/Containerfile)
-      matchPackageNames: ["ghcr.io/restic/restic"],
-      sourceUrl: "https://github.com/restic/restic",
-      prBodyNotes: [
-        "Vor dem Mergen: CHANGELOG lesen (Repository-Format, `--json`-Ausgabe von `backup`, `snapshots` und Fehlermeldungen, die `deploy/backup/backup.sh` und `backup-status.sh` auswerten). Das neue `haben-backup` erscheint mit dem nächsten Release; `restore-check.sh` gegen ein vorhandenes Repository laufen lassen.",
-      ],
-      groupName: "restic",
+      // Gemeinsames Backup-Image (Speicherstadt/bausteine, images/backup) als Basis von deploy/backup/Containerfile; restic
+      // und rclone kommen mit ihm. Eine neue Nebenversion kann bestehende Nutzung brechen: Release-Text in Bausteine lesen
+      matchPackageNames: ["ghcr.io/speicherstadt/backup"],
+      sourceUrl: "https://github.com/Speicherstadt/bausteine",
+      groupName: "Backup-Image",
       schedule: ["at any time"],
       automerge: false,
       dependencyDashboardApproval: false,

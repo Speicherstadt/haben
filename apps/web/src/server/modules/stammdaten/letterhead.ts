@@ -29,6 +29,7 @@ async function footerIssues(tx: Db | Tx, design: LetterheadDesign): Promise<stri
   const [company] = await tx.select({ rechtsform: schema.company.rechtsform }).from(schema.company);
   return legalFooterIssues(columns, {
     kapitalgesellschaft: isKapitalgesellschaft(company?.rechtsform ?? "einzelunternehmen"),
+    soleTrader: company?.rechtsform === "ek",
     legalAsColumn: legalAsColumn(design),
   });
 }

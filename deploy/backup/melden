@@ -1,0 +1,32 @@
+#!/bin/bash
+# Ergebnis melden (BACKUP_MELDEN des Backup-Images): melden <status.json> <backup|restore_check>. Trägt den eben
+# beendeten Lauf aus der Statusdatei in die Tabelle backup_status der App ein (Einstellungen → Prüfung und Betrieb,
+# Hinweis in der Übersicht, Verfahrensdokumentation). Ziel und Meldung stehen in der Statusdatei schon ohne
+# Zugangsdaten. Fehlt die Tabelle (App älter als das Image) oder scheitert das Eintragen, bleibt es bei einer
+# Meldung im Log; der Lauf selbst scheitert daran nicht.
+set -euo pipefail
+datei="$1"
+art="$2"
+case "$art" in
+  backup) lauf=.lastRun ;;
+  restore_check) lauf=.lastRestoreCheck ;;
+  *) echo "Unbekannte Art des Laufs: $art" >&2; exit 2 ;;
+esac
+feld() { jq -r "$1 // empty" "$datei"; }
+
+if [ "$(psql -X -At -c "SELECT to_regclass('public.backup_status') IS NOT NULL" 2> /dev/null)" != t ]; then
+  echo "Tabelle backup_status fehlt (App älter als dieses Image); Ergebnis nicht in der App eingetragen." >&2
+  exit 0
+fi
+columns="kind, ok, snapshot, bytes, message" values=":'kind', :'ok'::boolean, nullif(:'snapshot', ''), nullif(:'bytes', '')::bigint, :'message'"
+# Spalte target gibt es ab der Verfahrensdokumentation (#860)
+if [ "$(psql -X -At -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns
+  WHERE table_schema = 'public' AND table_name = 'backup_status' AND column_name = 'target')" 2> /dev/null)" = t ]; then
+  columns="$columns, target"
+  values="$values, nullif(:'target', '')"
+fi
+psql -X -q -v ON_ERROR_STOP=1 -v kind="$art" -v ok="$(jq -r "$lauf.ok == true" "$datei")" -v snapshot="$(feld "$lauf.snapshot")" \
+  -v bytes="$(feld "$lauf.sizeBytes")" -v message="$(feld "$lauf.message")" -v target="$(feld .target)" > /dev/null <<SQL \
+  || { echo "Ergebnis konnte nicht in backup_status eingetragen werden." >&2; exit 1; }
+INSERT INTO backup_status ($columns) VALUES ($values);
+SQL

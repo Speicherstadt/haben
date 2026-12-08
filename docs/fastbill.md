@@ -2,195 +2,148 @@
 title: "Umzug aus FastBill mit Abgleich je Jahr"
 description: >-
   Von FastBill zu Haben wechseln: Rechnungen, Gutschriften, Ausgaben, Einnahmen, Angebote, Kunden samt Ansprechpartnern, Artikel und offene Zeiten über die API übernehmen,
-  unveränderlich archivieren und kündigen.
+  Belege und Buchungsstapel per Skript holen.
 ---
 
 # Umzug aus FastBill
 
-Haben übernimmt deinen Bestand aus FastBill, damit du das Abo kündigen kannst; der Abgleich je Jahr zeigt vorher, ob alles da ist. Der Umzug läuft auf der Seite **Archiv** unter „Umzug“: Wähle unter **Bisherige Buchhaltung** „FastBill“. Die Schritte sind dieselben wie beim [Umzug aus Lexoffice](lexoffice.md).
-
-Für eine GmbH oder UG gilt dasselbe wie beim [Umzug aus Lexoffice](lexoffice.md#umzug-einer-gmbh-oder-ug): Die Bestände über die offenen Posten hinaus übernimmst du mit einer Eröffnungsbuchung.
-
-Abgerufene Belege landen im selben unveränderlichen Archiv wie die aus Lexoffice und sevDesk. Abgleich je Jahr, offene Posten, die Ansicht **Belege**, die [Kontaktseite](kontakte.md#rechnungen-und-belege-am-kontakt) und der Jahresexport behandeln alle Quellen gleich.
+Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei FastBill anders ist. Unter **Archiv › Umzug** wählst du unter **Bisherige Buchhaltung** „FastBill“.
 
 > [!WARNING]
-> Der Abruf ist gegen die [API-Dokumentation von FastBill](https://apidocs.fastbill.com/) gebaut, mit nachgestellten Antworten getestet und einmal vollständig gegen ein echtes Konto gelaufen (November 2026). Prüfe nach dem Abruf den Abgleich je Jahr und kündige erst, wenn er für jedes Jahr aufgeht.
+> Der Abruf ist gegen die [API-Dokumentation von FastBill](https://apidocs.fastbill.com/) gebaut, mit nachgestellten Antworten getestet und einmal vollständig gegen ein echtes Konto gelaufen (November 2026). Kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
 
 ## Voraussetzungen
 
-- Die **Login-E-Mail** deines FastBill-Kontos und den **API-Schlüssel** aus den Einstellungen deines Kontos in FastBill. Die API meldet sich mit beiden an (Basic Auth).
+- Die **Login-E-Mail** deines FastBill-Kontos und den **API-Schlüssel** aus den Einstellungen deines Kontos in FastBill.
 - Deinen **Tarif**: FastBill erlaubt je Konto und Stunde nur eine bestimmte Zahl von Anfragen, Solo 50, Solo-Plus 100, Pro 500 und Premium 1000 ([Grundlagen der API](https://apidocs.fastbill.com/fastbill/en/fundamentals.html)).
-- Firmendaten, Kontenrahmen und Versteuerungsart (Ist oder Soll) sind in Haben eingerichtet, wie in FastBill ([Einrichtung](einrichtung.md)).
 - Der Server braucht Zugriff auf `https://my.fastbill.com`.
 
 > [!IMPORTANT]
-> Mit E-Mail und API-Schlüssel lassen sich die Daten deines FastBill-Kontos lesen und ändern. Entferne den Zugang nach dem Umzug in Haben (siehe [Vor der Kündigung](#vor-der-kündigung)); das löscht ihn nur in Haben, nicht in FastBill.
+> Mit E-Mail und API-Schlüssel lassen sich die Daten deines FastBill-Kontos lesen und ändern. Entferne den Zugang nach dem Umzug in Haben; das löscht ihn nur in Haben, nicht in FastBill.
 
-## Schritt 1: Verbindung zu FastBill
+## Schritt 1 und 2
 
-Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke „Prüfen und speichern“. Haben ruft damit einen Kunden ab; klappt das, stimmen die Angaben. Der Schlüssel wird wie bei Lexoffice mit AES-256-GCM verschlüsselt gespeichert und taucht weder im Änderungsprotokoll noch im Jahresexport auf. Stimmt der Tarif nicht, wartet der Abruf zu kurz oder unnötig lange.
+<a id="schritt-1-verbindung-zu-fastbill"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a>Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke **Prüfen und speichern**. Stimmt der Tarif nicht, wartet der Abruf zu kurz oder unnötig lange. **Alles abrufen** holt dann:
 
-## Schritt 2: Kontakte, Rechnungen und Belege abrufen
+1. **Kunden** als Kontakte mit der Rolle Kunde, siehe [Kunden](#kunden). Lieferanten führt FastBill nicht als Kontakte; sie stehen in den Ausgaben nur als Name.
+2. **Rechnungen, Gutschriften und stornierte Rechnungen**, dazu die **Ausgaben** und die **Einnahmen**, die du in FastBill unter „Einnahmen“ erfasst hast, etwa die Gutschrift einer Plattform. Gibt der Tarif die Einnahmen nicht frei, läuft der Abruf mit den übrigen weiter und nennt den Fehler.
+3. **Dateien:** je Rechnung und Gutschrift das PDF, je Ausgabe und Einnahme den hochgeladenen Beleg. Manche gibt FastBill nur im Browser heraus, siehe [unten](#belege-die-fastbill-nur-im-browser-herausgibt).
+4. **[Wiederkehrende Rechnungen](#wiederkehrende-rechnungen)** und **[Angebote](#angebote)**.
 
-„Alles abrufen“ startet den Abruf im Hintergrund, mit Fortschritt, Abbrechen und Fortsetzen wie bei Lexoffice. Es läuft immer nur ein Abruf, gleich aus welcher Quelle.
+<a id="dauer-und-stundengrenze"></a>**Stundengrenze:** Ist die Grenze deines Tarifs erreicht, wartet der Abruf und zeigt, bis wann. Unter „Verbindung zu FastBill“ steht, wie viele Anfragen in der letzten Stunde frei sind. Andere Programme mit demselben Schlüssel zählen bei FastBill mit, in Haben aber nicht. Artikel und offene Zeiten zählen auf dieselbe Grenze.
 
-1. **Kunden:** Name (Firma oder Person), Adresse, Land, E-Mail, USt-IdNr. und Kundennummer, als Kontakte mit der Rolle Kunde. Gibt es in Haben schon einen Kontakt mit demselben Namen und ohne FastBill-Herkunft, verknüpft Haben ihn. FastBill führt Lieferanten nicht als Kontakte; sie stehen in den Ausgaben nur als Name. Dazu kommen Telefon (sonst Mobiltelefon), Leitweg-ID und DATEV-Debitor an den [Kontakt](kontakte.md) und die [Ansprechpartner](kontakte.md#ansprechpartner) aus FastBill mit Name, E-Mail, Telefon und Position als Funktion. Diese Angaben füllen nur leere Felder, und ein Ansprechpartner mit demselben Namen kommt nicht doppelt. Ein Telefon oder eine Leitweg-ID des Kunden, die das Kontaktformular ablehnen würde, und ein Debitor außerhalb von 10000 bis 69999 übernimmt Haben nicht, ebenso wenig einen, den ein anderer Kontakt trägt, früher trug oder exportierte oder den Haben für einen gelöschten Kontakt [freihält](sevdesk.md#kontaktrollen-und-nummern-prüfen); solange das Feld in Haben leer ist, nennt der Abruf den Kunden dann in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem. Bei Ansprechpartnern bleiben eine ungültige E-Mail oder ein ungültiges Telefon ohne Meldung leer; eine Person ohne Vor- und Nachnamen oder ohne bekannten Kunden bleibt weg. Nicht übernommen werden das Zahlungsziel je Kunde, für das ein Kontakt kein Feld hat, die Bankverbindung des Kunden, die wie bei den Belegen draußen bleibt, und die Mandatsreferenz: FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht.
-2. **Belegliste:** Ausgangsrechnungen, Gutschriften und stornierte Rechnungen, je Art ein eigener Abruf, dazu die Ausgaben und die Einnahmen, die du in FastBill unter „Einnahmen“ erfasst hast, etwa die Gutschrift einer Plattform. Entwürfe bleiben draußen. Antwortet FastBill beim Abruf der Einnahmen mit einem Fehler, etwa weil der Tarif sie nicht freigibt, läuft der Abruf mit den übrigen Belegen weiter und nennt den Fehler in der Liste der fehlgeschlagenen Belege.
-3. **Dateien:** je Rechnung und Gutschrift das PDF, je Ausgabe und Einnahme der hochgeladene Beleg. Gibt FastBill den Beleg einer Ausgabe oder Einnahme nur im angemeldeten Browser heraus, wartet der Eintrag, siehe [Belege, die FastBill nur im Browser herausgibt](#belege-die-fastbill-nur-im-browser-herausgibt).
-4. **Wiederkehrende Rechnungen:** als pausierte Vorlagen, siehe [Wiederkehrende Rechnungen](#wiederkehrende-rechnungen).
-5. **Angebote:** samt PDF als Auftragsdokumente ins Archiv, siehe [Angebote](#angebote).
+### Kunden
 
-Die Antwort der API wird je Beleg gespeichert, zum Nachweis; ohne die Download-Adresse (`DOCUMENT_URL`), denn wer sie kennt, lädt den Beleg ohne Anmeldung, und ohne die Bankverbindung des Kunden, die die Buchhaltung nicht braucht. Dasselbe gilt für Angebote und Vorlagen wiederkehrender Rechnungen.
+| Übernommen | Nicht übernommen |
+| --- | --- |
+| Name, Adresse, Land, E-Mail, USt-IdNr., Kundennummer, Telefon, Leitweg-ID und DATEV-Debitor; die [Ansprechpartner](kontakte.md#ansprechpartner) mit Name, E-Mail, Telefon und Position als Funktion | Zahlungsziel je Kunde, Bankverbindung, Mandatsreferenz (FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht) |
 
-### Dauer und Stundengrenze
-
-Jede Seite mit bis zu 100 Einträgen ist eine Anfrage, die PDFs zählen nicht dazu. Ist die Grenze deines Tarifs erreicht, wartet der Abruf, bis wieder Anfragen frei sind, und zeigt bis wann. Ein neuer Abruf nach einem Abbruch rechnet die Anfragen der letzten Stunde an und überspringt alles, was schon im Archiv liegt.
-
-Unter „Verbindung zu FastBill“ steht neben dem Tarif, wie viele Anfragen Haben in der letzten Stunde genutzt hat und wie viele noch frei sind; sind keine mehr frei, auch wann die nächste frei wird. FastBill selbst nennt den Rest nicht. Nutzt ein anderes Programm denselben API-Schlüssel, zählen seine Anfragen bei FastBill mit, in Haben aber nicht.
+Diese Angaben füllen nur leere Felder. Einen Debitor übernimmt Haben nur, wenn er frei ist und im Bereich liegt, wie [beim sevDesk-Umzug](sevdesk.md#kontaktrollen-und-nummern-prüfen); sonst nennt der Abruf den Kunden in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem.
 
 ### Belege, die FastBill nur im Browser herausgibt
 
-Bei einem Teil der Ausgaben und Einnahmen liefert die Download-Adresse aus der API (`DOCUMENT_URL`) die Datei nur, wenn man im Browser bei FastBill angemeldet ist; der API liefert sie nur eine leere Seite. Rechnungen und Gutschriften betrifft das nicht. Damit solche Einträge nicht ohne Beleg im unveränderlichen Archiv landen, archiviert Haben sie erst, wenn der Beleg da ist, und zeigt unter Schritt 2 den Kasten „Belege, die FastBill nur im Browser herausgibt“:
+Bei einem Teil der Ausgaben und Einnahmen gibt FastBill die Datei nur an einen angemeldeten Browser heraus. Damit solche Einträge nicht ohne Beleg im unveränderlichen Archiv landen, archiviert Haben sie erst mit Beleg und zeigt unter Schritt 2 den Kasten „Belege, die FastBill nur im Browser herausgibt“:
 
-1. In my.fastbill.com anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole.
-2. In Haben „Skript kopieren“, in der Konsole einfügen und mit Enter starten. Haben setzt beim Kopieren die Liste der wartenden Einträge ein; das Skript lädt mit deiner Anmeldung genau diese Belege und gibt sie als ZIP-Dateien zurück, jede Datei benannt nach der ID in FastBill, bei einer Einnahme mit `einnahme-` davor. Es liest nur.
-3. Die ZIP-Dateien in Haben hochladen. Haben ordnet jede Datei über diese Kennung zu und nimmt nur PDFs und Bilder an. Manche Belege speichert FastBill samt der Hülle des Formulars, mit dem sie hochgeladen wurden; dann übernimmt Haben die Datei darin unverändert, ohne die Hülle.
-4. In Schritt 2 „Erneut abrufen“: Haben übernimmt die Ausgaben und Einnahmen jetzt mit ihrem Beleg.
+1. In my.fastbill.com anmelden und die Konsole der Entwicklerwerkzeuge öffnen (F12).
+2. In Haben **Skript kopieren**, in der Konsole einfügen und mit Enter starten. Das Skript lädt genau die wartenden Belege und gibt sie als ZIP-Dateien zurück.
+3. Die ZIP-Dateien in Haben hochladen.
+4. In Schritt 2 **Erneut abrufen**: Haben übernimmt die Einträge jetzt mit ihrem Beleg.
 
 > [!WARNING]
-> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
+> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach ([Skripte im Browser](umzug.md#skripte-im-browser)).
 
-Warum das Skript zulässig ist, steht beim Umzug aus Lexoffice unter [Darf ich das?](lexoffice.md#darf-ich-das).
-
-Solange Einträge warten, zeigt der Abgleich je Jahr den offenen Punkt „Kein Beleg aus FastBill wartet auf seine Datei“.
-
-Gibt es zu einer Ausgabe oder Einnahme in FastBill wirklich keinen Beleg, übernimmt „Rest ohne Beleg übernehmen“ die übrigen wartenden Einträge beim nächsten Abruf ohne Datei. Im Abgleich bleibt „Jeder Beleg hat eine Datei“ für dieses Jahr dann offen; an einen archivierten Beleg lässt sich später keine Datei mehr hängen.
-
-Ohne Skript in der Konsole: „Rest ohne Beleg übernehmen“, dann die Belege in FastBill selbst herunterladen (einzeln oder, bei Ausgaben, über den Sammeldownload unter Finanzen › Ausgaben) und in Schritt 4 je Jahr als „Sonstiges“ ablegen. Einem einzelnen Eintrag ordnet Haben diese Dateien nicht zu.
+Solange Einträge warten, zeigt der Abgleich den offenen Punkt „Kein Beleg aus FastBill wartet auf seine Datei“. Gibt es zu einem Eintrag wirklich keinen Beleg, übernimmt **Rest ohne Beleg übernehmen** die übrigen beim nächsten Abruf ohne Datei; „Jeder Beleg hat eine Datei“ bleibt dann für das Jahr offen, und an einen archivierten Beleg lässt sich später keine Datei mehr hängen. Ohne Skript lädst du die Belege in FastBill selbst herunter (bei Ausgaben über den Sammeldownload unter **Finanzen › Ausgaben**) und legst sie je Jahr als „Sonstiges“ ab.
 
 ### Wie FastBill-Belege abgebildet werden
 
 | In FastBill | In Haben |
 | --- | --- |
-| Rechnung (`TYPE` outgoing) | Rechnung; Abschlagsrechnung (`SUBTYPE` progress_invoice) als Abschlagsrechnung |
-| Gutschrift (`TYPE` credit) | Gutschrift, immer negativ |
-| Stornierte Rechnung (`STATE` canceled) und ihre Stornogutschrift | beide storniert und ausgeglichen; sie heben sich im Umsatz auf |
+| Rechnung, Abschlagsrechnung | Rechnung bzw. Abschlagsrechnung |
+| Gutschrift | Gutschrift, immer negativ |
+| Stornierte Rechnung und ihre Stornogutschrift | beide storniert und ausgeglichen; sie heben sich im Umsatz auf |
 | Ausgabe | Eingangsrechnung; mit negativem Betrag Gutschrift des Lieferanten |
-| Einnahme (`TYPE` incoming_credit) | Einnahmebeleg; mit negativem Betrag Einnahme-Gutschrift. Entwürfe bleiben draußen. Eine andere Art und eine stornierte Einnahme übernimmt Haben nicht, sondern nennt sie in der Liste der fehlgeschlagenen Belege: Für eine stornierte Einnahme liefert FastBill keine Gegenbuchung, sie zählte sonst voll. Gleiche sie mit FastBill ab und lege ihren Beleg in Schritt 4 als „Sonstiges“ ab |
+| Einnahme | Einnahmebeleg; mit negativem Betrag Einnahme-Gutschrift. Eine stornierte Einnahme übernimmt Haben nicht, weil FastBill keine Gegenbuchung liefert: mit FastBill abgleichen und den Beleg als „Sonstiges“ ablegen |
 
-Eine Gutschrift gilt nur als Storno, wenn sie auf eine stornierte Rechnung verweist (`REFERENCED_INVOICE_ID`) und deren Betrag voll aufhebt. Eine Teilgutschrift bleibt eine Gutschrift mit eigenem Zahlungsstand.
+Eine Gutschrift gilt nur als Storno, wenn sie eine stornierte Rechnung voll aufhebt. Ist eine Rechnung storniert, aber hebt keine Gutschrift sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich zeigt „Keine Rechnung mit Teilstorno zu prüfen“: Gleiche sie mit FastBill ab.
 
-Ob FastBill nach einem Teilstorno die Rechnung als storniert führt, ist nicht belegt. Ist eine Rechnung storniert, aber hebt keine Gutschrift sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich des Jahres zeigt den offenen Punkt „Keine Rechnung mit Teilstorno zu prüfen“. Gleiche sie dann mit FastBill ab.
-
-Die Aufteilung nach Steuersatz kommt aus der Steueraufstellung des Belegs (`VAT_ITEMS`), sonst aus den Positionen.
+<a id="zahlungen"></a>**Zahlungen:** Die Einzelzahlungen einer Rechnung kommen mit. Ausgaben nennen nur ein Zahlungsdatum und gelten an diesem Tag als voll bezahlt. Wie Zahlungen im Abgleich zählen, steht unter [Umsatzsteuer je Monat](umzug.md#umsatzsteuer-je-monat).
 
 ### Steuerarten im Abgleich
 
-Die Steuerart einer Rechnung liest Haben aus `VAT_CASE`. FastBill liefert dort entweder 0 oder 1 (innergemeinschaftlich nein oder ja) oder einen Fall aus der [Rechnungs-API](https://apidocs.fastbill.com/fastbill/en/invoice.html):
-
-| `VAT_CASE` | Im Abgleich |
+| Umsatzsteuerfall in FastBill | Im Abgleich |
 | --- | --- |
-| 0, `standard` | Kz 81, Kz 86 |
-| `b2b_eu_goods` | innergemeinschaftliche Lieferung (Kz 41) |
-| `b2b_eu_services` | sonstige Leistung im übrigen Gemeinschaftsgebiet (Kz 21) |
-| `b2b_noneu_goods`, `b2c_noneu_goods` | Ausfuhrlieferung (Kz 43) |
-| `b2b_noneu_services` | sonstige Leistung im Drittland (Kz 45) |
-| `small_business_regulation` | Steuerfrei (Kleinunternehmer) |
-| `b2c_eu_goods` | Andere Sätze: ob der Fernverkauf über OSS lief, steht nicht in der Antwort |
-| 1 | Andere Sätze: innergemeinschaftlich, aber ob Lieferung (Kz 41) oder sonstige Leistung (Kz 21), sagt die Antwort nicht |
+| Standard | Kz 81, Kz 86 |
+| Innergemeinschaftliche Lieferung | Kz 41 |
+| Sonstige Leistung im übrigen Gemeinschaftsgebiet | Kz 21 |
+| Ausfuhrlieferung (an Unternehmen oder Privatkunden im Drittland) | Kz 43 |
+| Sonstige Leistung im Drittland | Kz 45 |
+| Kleinunternehmerregelung | Steuerfrei |
+| Lieferung an Privatkunden in der EU | Andere Sätze: ob der Fernverkauf über OSS lief, sagt FastBill nicht |
+| nur „innergemeinschaftlich“ | Andere Sätze: ob Lieferung (Kz 41) oder sonstige Leistung (Kz 21), sagt FastBill nicht |
 
-Kz 21, 41 und 45 zählen bei Ist-Versteuerung wie in [Lexware Office](lexoffice.md#umsatzsteuer-je-monat) im Monat der Rechnung.
-
-Bei Ausgaben zählt im Abgleich nur die Vorsteuer (Kz 66), im Monat des Belegs; `VAT_CASE` spielt dort keine Rolle.
-
-### Zahlungen
-
-Die Einzelzahlungen einer Rechnung (`PAYMENTS`) übernimmt Haben mit Datum, Betrag und Zahlungsweg; bei Ist-Versteuerung zählt der Umsatz im Monat der Zahlung. Nennt FastBill nur ein Zahlungsdatum (`PAID_DATE`) ohne Einzelzahlungen, wie bei Ausgaben, gilt der Beleg an diesem Tag als voll bezahlt. Ist eine Rechnung nur zum Teil bezahlt, steht sie als teilweise bezahlt mit dem Rest offen. Eine bezahlte und danach stornierte Rechnung zeigt ihre Zahlung weiter an, sie zählt aber nicht als Umsatz: Die Erstattung führt FastBill nicht als Zahlung.
+Bei Ausgaben zählt nur die Vorsteuer (Kz 66) im Monat des Belegs.
 
 ### Artikel
 
-Artikel sind keine Belege und kommen nicht ins Archiv, sondern in den [Artikelkatalog](rechnungen.md#artikelkatalog). Steht der API-Schlüssel, zeigt die Seite unter dem Abruf den Kasten **Artikel**. **Artikel aus FastBill übernehmen** öffnet den [CSV-Import](csv-import.md#artikel), dort holt **Aus FastBill holen** den Artikelkatalog mit je einer Anfrage für 100 Artikel. Die Vorschau ist dieselbe wie bei einer CSV-Datei, mit denselben [Dubletten und Fehlern](csv-import.md#dubletten-und-fehler); angelegt wird erst mit dem Knopf darunter.
+Artikel kommen in den [Artikelkatalog](rechnungen-texte.md#artikelkatalog), nicht ins Archiv. Der Kasten **Artikel** unter dem Abruf öffnet mit **Artikel aus FastBill übernehmen** den [CSV-Import](csv-import.md#artikel); dort holt **Aus FastBill holen** den Katalog in dieselbe Vorschau wie bei einer Datei.
 
-- **Preis:** FastBill liefert den Preis immer netto, auch wenn du ihn brutto eingegeben hast. Solche Artikel legt Haben mit Endpreis an, den Bruttopreis aus Nettopreis und Steuersatz auf den Cent gerundet. Nettopreise mit mehr als zwei Nachkommastellen rundet Haben auf den Cent.
-- **Einheit und Steuersatz:** Einheiten wie im [Artikel-Import](csv-import.md#artikel), Steuersätze 0, 7 und 19 %. Andere zeigt die Vorschau als Fehler; ändere sie in FastBill und hol die Artikel noch einmal.
-- **Währung:** Einen Preis in anderer Währung als Euro übernimmt Haben nicht; die Vorschau zeigt ihn als Fehler.
-- **Stundengrenze:** Der Abruf zählt auf dieselbe Grenze wie der Abruf der Belege, und umgekehrt. Ist sie erreicht oder antwortet FastBill gerade nicht, sagt Haben, in wie vielen Minuten es wieder geht. Während eines laufenden Abrufs holt Haben keine Artikel.
+- **Preis:** FastBill liefert ihn immer netto. Brutto eingegebene Artikel legt Haben mit Endpreis an, auf den Cent gerundet.
+- **Einheit und Steuersatz** wie im [Artikel-Import](csv-import.md#artikel), Steuersätze 0, 7 und 19 %; andere und Preise in Fremdwährung zeigt die Vorschau als Fehler.
 
 ### Wiederkehrende Rechnungen
 
-Jede Vorlage aus FastBill kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen) an, und zwar **pausiert**, als Entwurf und ohne E-Mail. So schicken in der Übergangszeit nicht FastBill und Haben dieselbe Rechnung. Stoppe die Vorlage in FastBill, prüfe sie in Haben und schalte sie dann auf **Aktiv**. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast.
+Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht FastBill und Haben dieselbe Rechnung schicken. Stoppe die Vorlage in FastBill, prüfe sie in Haben und schalte sie dann auf **Aktiv**.
 
-- **Turnus:** alle in FastBill: wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich und jährlich. Einen anderen Wert nennt der Abruf mit Grund; die Vorlage legst du dann von Hand an.
-- **Nächste Rechnung am** ist das Startdatum aus FastBill, denn FastBill nennt keinen nächsten Termin. Liegt es in der Vergangenheit, nimmt Haben den ersten Termin ab heute, damit beim Aktivieren keine nachträglichen Rechnungen entstehen. Prüfe den Termin gegen die letzte Rechnung aus der Vorlage in FastBill. Der Tag des Startdatums ist der Tag der Termine, wie im Editor (bei Wochen der Wochentag); nur der 31. heißt Monatsende. Ist die Vorlage in FastBill auf eine Anzahl Rechnungen begrenzt, rechnet Haben das Enddatum ab dem Startdatum; prüfe es.
-- **Positionen** mit Bezeichnung, Text, Art.-Nr., Menge, Einheit, Preis und Steuersatz; netto oder brutto wie in FastBill. Eine Einheit, die Haben weder kennt noch als [eigene Einheit](rechnungen.md#eigene-einheiten) hat, wird „Stk.“; Preise mit Bruchteilen von Cent rundet Haben und nennt das.
-- **Umsatzsteuer** aus dem Umsatzsteuerfall: 0 und `standard` regulär, `small_business_regulation` Kleinunternehmer, `b2b_eu_services` Reverse Charge, `b2b_eu_goods` innergemeinschaftliche Lieferung, `b2b_noneu_goods` Ausfuhr, `b2b_noneu_services` Leistung ins Drittland. Alles außer regulär steht mit Hinweis zum Prüfen auf der Seite der Vorlage.
-- **Nicht übernommen:** Vorlagen in anderer Währung, mit Rabatt, mit einem Steuersatz außer 0, 7 und 19 %, mit dem Umsatzsteuerfall 1 (Lieferung oder Leistung ins EU-Ausland, siehe [Steuerarten](#steuerarten-im-abgleich)) oder `b2c_eu_goods` und `b2c_noneu_goods` (Lieferung an Privatkunden; ob über OSS oder als steuerfreie Ausfuhr, sagt FastBill nicht), ohne Positionen oder Startdatum und solche, deren Kunde nicht übernommen ist. Der Abruf nennt sie je Vorlage.
-- **Zum Prüfen:** Zahlungsart außer Überweisung, Skonto, Leistungszeitraum, Lieferdatum und Notiz übernimmt Haben nicht. Zahlungsziel ist das aus deinen Firmendaten. Was davon eine Vorlage betrifft, steht auf ihrer Seite unter „Aus FastBill übernommen“.
+- **Nächste Rechnung am** ist das Startdatum aus FastBill, liegt es in der Vergangenheit, der erste Termin ab heute. Prüfe es gegen die letzte Rechnung aus der Vorlage; bei einer Begrenzung auf eine Anzahl Rechnungen auch das Enddatum.
+- **Umsatzsteuer** wie unter [Steuerarten](#steuerarten-im-abgleich); alles außer regulär steht mit Hinweis zum Prüfen auf der Seite der Vorlage.
+- **Nicht übernommen:** Vorlagen in anderer Währung, mit Rabatt, anderem Steuersatz, nur „innergemeinschaftlich“, Lieferung an Privatkunden, ohne Positionen oder Startdatum oder ohne übernommenen Kunden. Der Abruf nennt sie.
+- **Zum Prüfen:** Zahlungsart außer Überweisung, Skonto, Leistungszeitraum, Lieferdatum und Notiz übernimmt Haben nicht; das Zahlungsziel ist das aus deinen Firmendaten.
 
 ### Angebote
 
-Angebote aus FastBill liegen danach im Archiv unter **Auftragsdokumente**, wie die aus sevDesk: mit Nummer, Datum, Status aus FastBill (Erstellt, Versendet, Angenommen …), Kontakt, Beträgen und dem PDF. Sie buchen nichts und zählen nicht zum Abgleich. Das PDF lädt Haben über den Link aus FastBill, ohne Anmeldung; kommt keins, steht in der Spalte PDF „Fehlt“, und du reichst es auf der Detailseite von Hand nach. Ein neuer Abruf überspringt Angebote, die schon im Archiv liegen; fehlt einem davon das PDF, versucht er es noch einmal und hängt es an, wenn der Link jetzt eins liefert und das Angebot in FastBill bis auf Status und Bankverbindung unverändert ist. Wurde es geändert, steht es in der Liste der fehlgeschlagenen Belege; reich das PDF nach Prüfung auf der Detailseite von Hand nach, dann fehlt es beim nächsten Abruf dort. Im Jahresexport stehen sie unter `fastbill/auftraege/`.
-
-Ein Angebot wird dabei nicht zu einem bearbeitbaren Angebot in Haben: Das bekäme beim Festschreiben eine eigene Nummer. Schreibst du die Rechnung zu einem Angebot aus FastBill in Haben, trag die Angebotsnummer als **Eigene Auftragsnummer** ein ([Bestellnummer, Auftrag und Lieferschein](rechnungen.md#bestellnummer-auftrag-und-lieferschein)).
+Angebote liegen danach unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Beträgen und PDF. Sie buchen nichts und zählen nicht zum Abgleich. Fehlt ein PDF, reichst du es auf der Detailseite nach; ein neuer Abruf versucht es auch noch einmal. Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Eigene Auftragsnummer** ein ([Bestellnummer, Auftrag und Lieferschein](rechnungen.md#bestellnummer-auftrag-und-lieferschein)).
 
 ### Offene Zeiten
 
-Zeiten aus FastBill, die noch auf keiner Rechnung stehen, kommen als [Zeiteinträge](leistungen.md) zum Kunden. Den Kasten **Offene Zeiten** gibt es, sobald der API-Schlüssel hinterlegt ist. **Vorschau holen** ruft Zeiten und Projekte ab und zeigt je Kunde Anzahl, Dauer und Summe netto, dazu was nicht geht; erst **Zeiteinträge übernehmen** legt sie an.
+Der Ablauf steht unter [Offene Zeiten](umzug.md#offene-zeiten-fastbill-und-moco). Übernommen werden Arbeitstag, Dauer, abrechenbare Dauer (0 heißt nicht abrechenbar), Tätigkeit und Projektname; Stundensatz ist der des Projekts, sonst der des Kunden in Haben. Nicht übernommen:
 
-- **Übernommen:** Arbeitstag, Dauer, abrechenbare Dauer (0 heißt nicht abrechenbar), Tätigkeit und der Name des Projekts als Text. Stundensatz ist der des Projekts, ohne Satz im Projekt der des Kunden in Haben.
-- **Nicht übernommen:** Zeiten, die FastBill einer Rechnung zuordnet; sie stecken in der Regel in den Rechnungen im Archiv, prüfe das bei Rechnungsentwürfen und Stornos in FastBill. Außerdem Zeiten ohne Datum oder Dauer, mit einer Dauer oder abrechenbaren Dauer über 24 Stunden, zu Projekten in anderer Währung und solche, deren Kunde in Haben fehlt (zuerst „Alles abrufen“), archiviert oder kein Kunde ist. Die Vorschau nennt sie je Zeit.
-- **Projekte** gibt es in Haben nicht: Laufzeit, Kostenstelle, Projektnummer und Steuersatz des Projekts gehen nicht über; den Steuersatz setzt der Rechnungsentwurf.
-- Ein erneutes Übernehmen aktualisiert offene Einträge über die Kennung der Zeit, statt sie zu verdoppeln. Was in Haben schon abgerechnet ist, bleibt, wie es ist, und zählt in der Vorschau nicht als offen. Beim Bearbeiten eines Eintrags steht „Übernommen aus FastBill“.
-- Der Abruf zählt auf dieselbe Stundengrenze wie Belege und Artikel; je 100 Zeiten oder Projekte eine Anfrage.
+- Zeiten, die FastBill einer Rechnung zuordnet; prüfe das bei Rechnungsentwürfen und Stornos in FastBill,
+- Zeiten ohne Datum oder Dauer oder mit mehr als 24 Stunden,
+- Zeiten zu Projekten in anderer Währung oder zu einem Kunden, der in Haben fehlt, archiviert oder kein Kunde ist,
+- Laufzeit, Kostenstelle, Projektnummer und Steuersatz des Projekts; Projekte gibt es in Haben nicht.
 
-### Grenzen des aktuellen Imports
-
-Eine Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben nicht.
+<a id="grenzen-des-aktuellen-imports"></a>Die Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben nicht.
 
 ## Schritt 3 bis 5
 
-Offene Posten, Exporte ablegen und Abgleich je Jahr funktionieren wie beim [Umzug aus Lexoffice](lexoffice.md#schritt-3-offene-posten-übernehmen). Unterschiede:
+Offene Posten, Exporte und Abgleich laufen wie unter [Umzug nach Haben](umzug.md#schritt-3-offene-posten-übernehmen). Bei FastBill:
 
-- Die API liefert keine Buchungen und keine Bankumsätze. Die Exporte stehen in FastBill unter **Import & Export** (Stand November 2026). Lege je Geschäftsjahr „Buchungen im DATEV-Format“ als **DATEV-Buchungsstapel** ab, für alle Jahre auf einmal mit dem [Skript](#buchungsstapel-per-skript), und „DATEV XML-Schnittstelle online“ (ZIP mit Rechnungsdaten und Belegbildern) als **Sonstiges**, dazu die ELSTER-Protokolle und die Kontoauszüge.
-- Einen Export für die Betriebsprüfung (GoBD, IDEA-Format) bietet FastBill dort nicht an; die Prüfung „IDEA-Export archiviert“ bleibt deshalb offen.
-- Eine offene Rechnung ohne Nummer bekommt in Haben die Nummer `FB-` plus die ID aus FastBill.
-- Im Jahresexport stehen die Belege aus FastBill ebenfalls unter `lexoffice/`; die Spalte „Quelle“ in `belege.csv` sagt, woher ein Beleg stammt.
+- Die API liefert keine Buchungen und keine Bankumsätze. Lege unter **Import & Export** in FastBill je Geschäftsjahr „Buchungen im DATEV-Format“ als **DATEV-Buchungsstapel** ab, für alle Jahre auf einmal mit dem [Skript](#buchungsstapel-per-skript), und „DATEV XML-Schnittstelle online“ (ZIP mit Rechnungsdaten und Belegbildern) als **Sonstiges**.
+- Einen Export für die Betriebsprüfung (IDEA) bietet FastBill nicht an; „IDEA-Export archiviert“ bleibt offen.
 
 ### Buchungsstapel per Skript
 
-Den Buchungsstapel erzeugt FastBill nur für einen Zeitraum, den man im Kalender Monat für Monat zurückblättert. Solange für ein Jahr mit Rechnungen, Ausgaben oder Einnahmen aus FastBill kein Stapel im Archiv liegt, steht in Schritt 4 eingeklappt „Buchungsstapel per Skript holen“ mit den fehlenden Jahren:
+Den Buchungsstapel erzeugt FastBill nur Monat für Monat. Solange für ein Jahr mit Belegen aus FastBill kein Stapel im Archiv liegt, steht in Schritt 4 eingeklappt „Buchungsstapel per Skript holen“:
 
-1. In my.fastbill.com anmelden und die Entwicklerwerkzeuge öffnen (F12), dort die Konsole. Welche Seite offen ist, spielt keine Rolle.
-2. In Haben „Skript kopieren“, in der Konsole einfügen und mit Enter starten. Haben setzt die fehlenden Jahre ein, die du angehakt hast (anfangs alle außer dem laufenden); das Skript schickt für jedes das Exportformular ab wie der Knopf „Weiter“ und lädt eine ZIP mit den Stapeln herunter. In FastBill ändert es nichts.
-3. Die ZIP in Schritt 4 mit „Ins Archiv legen“ hochladen; Art und Geschäftsjahr kannst du lassen, wie sie sind, für die ZIP gelten sie nicht. Haben erkennt sie am Manifest, legt jeden Stapel ab wie einen einzeln hochgeladenen und nennt Jahre ohne Buchungen, Jahre, für die FastBill keine Datei lieferte, und Stapel, deren Zeitraum schon im Archiv liegt.
-
-- Antwortet FastBill für ein Jahr mit einer Fehlerseite, versucht das Skript es bis zu dreimal.
-- Läuft die Anmeldung ab, bricht es ab und lädt herunter, was bis dahin da ist.
-- Fehlt danach noch ein Jahr: neu anmelden und das Skript neu kopieren; es holt nur die Jahre ohne Stapel.
-- Ein Jahr, für das FastBill keine Buchungen hat, bleibt in der Liste, weil Haben einen leeren Stapel nicht ablegt; hake es bei jedem Kopieren ab.
-- Einen Stapel für ein Jahr ohne Daten aus FastBill legst du von Hand in Schritt 4 ab.
-- Ein Jahr, das du in FastBill noch änderst, etwa weil es beim Finanzamt noch offen ist, hake ab und lade es erst nach dem Abschluss hoch: Im Archiv lässt sich ein Stapel nicht mehr ersetzen.
-
-Warum das Skript zulässig ist, steht beim Umzug aus Lexoffice unter [Darf ich das?](lexoffice.md#darf-ich-das).
+1. In my.fastbill.com anmelden und die Konsole der Entwicklerwerkzeuge öffnen (F12).
+2. In Haben die Jahre anhaken (anfangs alle außer dem laufenden), **Skript kopieren**, in der Konsole einfügen und mit Enter starten. Das Skript lädt eine ZIP mit den Stapeln herunter.
+3. Die ZIP in Schritt 4 mit **Ins Archiv legen** hochladen; Art und Geschäftsjahr gelten für sie nicht. Haben legt jeden Stapel einzeln ab und nennt Jahre ohne Buchungen oder ohne Datei.
 
 > [!WARNING]
-> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
+> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach ([Skripte im Browser](umzug.md#skripte-im-browser)).
 
-## Andere API-Adresse
-
-Haben spricht standardmäßig mit `https://my.fastbill.com/api/1.0/api.php`. Mit der Umgebungsvariable `FASTBILL_API_URL` setzt du eine andere Adresse, etwa zum Testen gegen einen nachgestellten Server.
+| Wenn | Was du tust |
+| --- | --- |
+| Die Anmeldung lief ab, ein Jahr fehlt | Neu anmelden, das Skript neu kopieren; es holt nur die Jahre ohne Stapel |
+| Ein Jahr ohne Buchungen bleibt in der Liste | Beim Kopieren abhaken; Haben legt keinen leeren Stapel ab |
+| Du änderst ein Jahr in FastBill noch | Abhaken und erst nach dem Abschluss hochladen: Ein Stapel im Archiv lässt sich nicht ersetzen |
 
 ## Vor der Kündigung
 
-- [ ] Abruf ist fertig, die Liste der fehlgeschlagenen Belege ist leer
+Zur [gemeinsamen Checkliste](umzug.md#vor-der-kündigung):
+
 - [ ] Kein Beleg aus FastBill wartet mehr auf seine Datei aus dem Browser-Skript
-- [ ] Angebote im Archiv, fehlende PDFs von Hand nachgereicht
-- [ ] Jeder Beleg hat eine Datei (Abgleich je Jahr); Ausgaben und Einnahmen ohne Beleg in FastBill geklärt
-- [ ] Für jedes Geschäftsjahr: DATEV-Buchungsstapel, DATEV-XML-Export, ELSTER-Protokolle und Kontoauszüge abgelegt, jeweils mit Jahr
-- [ ] Einnahmen, Ausgaben, Umsatz- und Vorsteuer je Jahr mit FastBill verglichen
-- [ ] Umsatzsteuer je Monat mit den übermittelten Voranmeldungen verglichen
-- [ ] Offene Posten übernommen oder die Gründe geklärt
+- [ ] Angebote im Archiv, fehlende PDFs nachgereicht
+- [ ] DATEV-XML-Export je Jahr als „Sonstiges“ abgelegt
+- [ ] Wiederkehrende Rechnungen in FastBill gestoppt, in Haben geprüft und aktiviert
 - [ ] Offene Zeiten übernommen oder in FastBill abgerechnet
-- [ ] Nächste Rechnungsnummer in Haben gesetzt
-- [ ] Jahresexport für jedes übernommene Jahr heruntergeladen
-- [ ] Zugang zu FastBill in Haben entfernt (das löscht ihn nur in Haben, nicht in FastBill)

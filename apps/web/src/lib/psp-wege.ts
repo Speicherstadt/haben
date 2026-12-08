@@ -68,7 +68,8 @@ export const DATEI_WEGE: Partial<Record<PaymentProvider, DateiWeg>> = {
       "Je Abrechnungszeitraum (rund zwei Wochen) den Settlement Report im Format V2 herunterladen.",
       "Alle Dateien seit Beginn der Buchhaltung hier ablegen; mehrere auf einmal gehen.",
     ],
-    hinweis: "Nur EUR-Marktplätze. Weicht die Summe vom Auszahlungsbetrag ab, sagt Haben es nach dem Import.",
+    hinweis:
+      "Euro-Marktplätze; Amazon.co.uk, .pl und .se (GBP, PLN, SEK) rechnet Haben mit dem Umsatzsteuer-Umrechnungskurs in Euro um. Weicht die Summe vom Auszahlungsbetrag ab, sagt Haben es nach dem Import.",
   },
 };
 

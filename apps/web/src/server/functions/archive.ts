@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   accountTotals,
-  archiveUpload,
+  archiveUploads,
   ARCHIVE_KINDS,
   datevAbschluss,
   listArchiveFiles,
@@ -306,12 +306,8 @@ export const uploadArchiveFiles = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data, context }) => {
-    const results: Awaited<ReturnType<typeof archiveUpload>> = [];
-    for (const file of data.files) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      results.push(...(await archiveUpload(context.user.id, { bytes, filename: file.name, kind: data.kind, year: data.year, note: data.note })));
-    }
-    return results;
+    const files = await Promise.all(data.files.map(async (file) => ({ bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name })));
+    return archiveUploads(context.user.id, files, { kind: data.kind, year: data.year, note: data.note });
   });
 
 export const getLegacyVouchers = createServerFn({ method: "GET" })

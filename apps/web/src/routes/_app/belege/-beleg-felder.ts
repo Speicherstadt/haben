@@ -6,6 +6,7 @@ import { confirmedRateOnLoad, taxRateDate } from "../../../lib/tax-rate-field.ts
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type Basis, neuePosition, type PositionState, type SteuerLautBeleg } from "./-beleg-positionen.ts";
 import { abweichendeSteuer, positionenAusDetail } from "./-beleg-laden.ts";
+import { gelesenOhnePosition } from "./-beleg-satz-vom-beleg.ts";
 
 // Eingabestand des Belegformulars: Felder und Positionen (useDocumentForm in -beleg-zustand.ts)
 
@@ -128,7 +129,9 @@ export type DocumentFields = ReturnType<typeof useDocumentFields>;
 export function useDocumentRows(data: Detail, calculateInitialTax: boolean) {
   const { document: doc, amounts } = data;
   const fremd = doc.currency !== "EUR";
-  const [basis, setBasis] = useState<Basis>(doc.reverseCharge ? "netto" : "brutto");
+  // Netto bei § 13b und Erwerb (gezahlt wird ohne Steuer) und wenn die Auslesung Belegzeilen gelesen hat: Die stehen netto
+  // auf dem Beleg, so zeigen die Positionen sie wie gelesen
+  const [basis, setBasis] = useState<Basis>(doc.reverseCharge || data.lautBeleg?.zeilen ? "netto" : "brutto");
   const [positionen, setPositionen] = useState<PositionState[]>(() => {
     const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis);
     return geladen.length > 0 ? geladen : [neuePosition([], 1900)];
@@ -136,13 +139,27 @@ export function useDocumentRows(data: Detail, calculateInitialTax: boolean) {
   // Steuer laut Beleg je Satz: ausgelesen (KI, E-Rechnung) steht sie da, wie sie auf dem Beleg steht; von Hand erfasst nur,
   // wo sie von der gerechneten abweicht, sonst folgt sie dem Netto der Positionen. Bei § 13b rechnet Haben sie immer
   const ausBeleg = doc.extractedBy !== null && doc.extractedBy !== "manuell";
+  // Gelesene Sätze ohne Beträge am Beleg („Satz falsch ausgelesen“) stehen als eigene Zeile mit ihrer gelesenen Steuer
+  const [ohnePosition] = useState(() =>
+    gelesenOhnePosition(
+      data.lautBeleg,
+      amounts.map((a) => a.taxRate),
+      Boolean(doc.reverseCharge) || doc.status === "gebucht",
+    ),
+  );
   const [steuerLautBeleg, setSteuerLautBeleg] = useState<SteuerLautBeleg>(() =>
     doc.reverseCharge
       ? {}
-      : Object.fromEntries(
-          abweichendeSteuer(data.positionen, amounts, fremd, ausBeleg).map((a) => [a.taxRate, formatDecimal((fremd ? a.originalTax : a.tax) ?? 0)]),
-        ),
+      : {
+          ...ohnePosition.steuer,
+          ...Object.fromEntries(
+            abweichendeSteuer(data.positionen, amounts, fremd, ausBeleg).map((a) => [a.taxRate, formatDecimal((fremd ? a.originalTax : a.tax) ?? 0)]),
+          ),
+        },
   );
+  // Sätze laut Beleg ohne Position (-beleg-satz-vom-beleg.ts) und gelesene, die korrigiert oder entfernt sind
+  const [zusatzSaetze, setZusatzSaetze] = useState<BasisPoints[]>(ohnePosition.zusatz);
+  const [verworfeneSaetze, setVerworfeneSaetze] = useState<BasisPoints[]>([]);
   // Sätze, deren Steuer laut Beleg Haben selbst festhielt (Umschalten brutto ↔ netto, Rest als Position netto): Ändert
   // sich danach ein Betrag des Satzes, rechnet Haben sie wieder (updatePosition); eine eingetippte Steuer bleibt
   const steuerGehalten = useRef(new Set<BasisPoints>());
@@ -164,6 +181,10 @@ export function useDocumentRows(data: Detail, calculateInitialTax: boolean) {
     setPositionen,
     steuerLautBeleg,
     setSteuerLautBeleg,
+    zusatzSaetze,
+    setZusatzSaetze,
+    verworfeneSaetze,
+    setVerworfeneSaetze,
     steuerGehalten,
     vorsteuerAnteile,
     setVorsteuerAnteile,

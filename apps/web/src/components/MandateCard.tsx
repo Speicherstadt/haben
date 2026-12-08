@@ -1,4 +1,4 @@
-import { MANDAT_SCHEMA_LABEL, type MandatStatus } from "@haben/core";
+import { compactIban, gruppierteIban, MANDAT_SCHEMA_LABEL, type MandatStatus } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
@@ -8,7 +8,9 @@ import { revokeMandateFn, saveMandate, uploadMandateFile } from "../server/funct
 import type { Mandate } from "../server/modules/stammdaten/index.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { IbanInput } from "./IbanInput.tsx";
 import { UploadButton } from "./UploadButton.tsx";
 import { Status } from "./Status.tsx";
 
@@ -62,6 +64,8 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
   const [adding, setAdding] = useState(false);
   const [migrated, setMigrated] = useState(false);
   const [revoking, setRevoking] = useState<Mandate | null>(null);
+  // Vorausgefüllt mit der IBAN des Kontakts, formatiert wie im Feld
+  const [debtorIban, setDebtorIban] = useState(gruppierteIban(contactIban));
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,7 +82,7 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
             firstSequence: migrated ? "RCUR" : "FRST",
             lastCollectionBefore: migrated && text("lastCollectionBefore") ? text("lastCollectionBefore") : null,
             debtorName: text("debtorName"),
-            debtorIban: text("debtorIban"),
+            debtorIban: compactIban(debtorIban),
             debtorBic: text("debtorBic"),
           },
         },
@@ -167,7 +171,16 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
           <div className="form-row cols-2">
             <Field label="IBAN">
               {(control) => (
-                <input {...control} name="debtorIban" required defaultValue={contactIban} className="mono" spellCheck={false} autoCapitalize="off" />
+                <IbanInput
+                  {...control}
+                  name="debtorIban"
+                  required
+                  value={debtorIban}
+                  onChange={setDebtorIban}
+                  className="mono"
+                  spellCheck={false}
+                  autoCapitalize="off"
+                />
               )}
             </Field>
             <Field label="BIC (optional)">
@@ -180,7 +193,7 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
           </label>
           {migrated && (
             <Field label="Letzter Einzug" hint="Ab diesem Tag zählen die 36 Monate bis zum Verfall. Leer, wenn unbekannt; dann zählt die Unterschrift.">
-              {(control) => <input {...control} name="lastCollectionBefore" type="date" max={today} />}
+              {(control) => <DatumFeld {...control} name="lastCollectionBefore" max={today} />}
             </Field>
           )}
           <div className="actions">

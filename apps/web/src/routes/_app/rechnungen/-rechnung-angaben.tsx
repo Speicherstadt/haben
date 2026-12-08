@@ -70,7 +70,7 @@ export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: 
         {invoice.taxTreatment !== "regulaer" && (
           <>
             <dt>Umsatzsteuer</dt>
-            <dd>{TAX_TREATMENTS[invoice.taxTreatment].label}</dd>
+            <dd>{TAX_TREATMENTS[invoice.taxTreatment].kurz}</dd>
           </>
         )}
         <LockedAndArchived lockedAt={invoice.lockedAt} ablage={data.ablage} />

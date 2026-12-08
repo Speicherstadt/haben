@@ -93,6 +93,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     note: invoice.note,
     propertyRetention: invoice.propertyRetention,
     groupedNumbering: invoice.groupedNumbering,
+    attachmentsInEInvoice: invoice.attachmentsInEInvoice,
     buyerOrderReference: invoice.buyerOrderReference,
     sellerOrderReference: invoice.sellerOrderReference,
     despatchAdviceReference: invoice.despatchAdviceReference,

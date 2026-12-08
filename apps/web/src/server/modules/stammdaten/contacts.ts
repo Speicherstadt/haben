@@ -1,4 +1,3 @@
-import { UserError } from "../../errors.ts";
 import {
   joinEmails,
   MAX_EMAIL_RECIPIENTS,
@@ -7,7 +6,6 @@ import {
   PERSONENKONTO_LABEL,
   type PersonenkontoRolle,
   personenkontoProblem,
-  plzProblem,
   skontoProblem,
   skontoStufenSchema,
   sortSkonto,
@@ -23,6 +21,7 @@ import { isUniqueViolation } from "../../errors.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
 import { lieferanschriftenSchema } from "./lieferanschriften.ts";
 import { contactSearchFilter } from "./contact-search.ts";
+import { assertIban, assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
 import { takeCustomerNumber } from "./customer-numbers.ts";
 import { customerNumberLocked } from "./kundennummer-sperre.ts";
 import { assertLedgerAccountsFree } from "./reserved-ledger-accounts.ts";
@@ -116,7 +115,7 @@ export type ContactRole = "kunde" | "lieferant";
 export type ContactInput = z.input<typeof contactSchema>;
 export type Contact = typeof schema.contacts.$inferSelect;
 
-export class ContactError extends UserError {}
+export { ContactError } from "./contact-feldpruefung.ts";
 
 /** Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden) */
 export async function listContacts(includeArchived = false, role?: ContactRole, query = ""): Promise<Contact[]> {
@@ -297,20 +296,10 @@ function clean(input: ContactInput) {
   };
 }
 
-/**
- * PLZ je Land (#914) für Formular und API. Nicht in insertContact: Die Übernahme aus einer anderen Instanz und die
- * Umzüge nehmen die PLZ, wie sie dort stand; der CSV-Import meldet sie schon in der Vorschau (contactCandidates).
- * Beim Ändern nur, wenn PLZ oder Land sich ändern: Eine alte PLZ hält das Speichern anderer Felder nicht auf, auch
- * nicht ein PATCH der API.
- */
-function assertPlz(input: ContactInput, bisher?: { plz: string; land: string }) {
-  if (bisher && bisher.plz === input.plz.trim() && bisher.land === input.land) return;
-  const problem = plzProblem(input.land, input.plz);
-  if (problem) throw new ContactError(problem, { felder: ["plz"] });
-}
-
 export async function createContact(actor: string, input: ContactInput): Promise<Contact> {
   assertPlz(input);
+  assertIban(input);
+  assertUstId(input);
   return withActor(actor, (tx) => insertContact(tx, input));
 }
 
@@ -366,6 +355,8 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         kundennummer: schema.contacts.kundennummer,
         plz: schema.contacts.plz,
         land: schema.contacts.land,
+        ustId: schema.contacts.ustId,
+        iban: schema.contacts.iban,
         debitorNr: schema.contacts.debitorNr,
         kreditorNr: schema.contacts.kreditorNr,
       })
@@ -373,6 +364,8 @@ export async function updateContact(actor: string, id: string, input: ContactInp
       .where(eq(schema.contacts.id, id));
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
     assertPlz(input, current);
+    assertIban(input, current.iban);
+    assertUstId(input, current.ustId);
     await assertBankverbindungWaehlbar(tx, values.bankverbindungId);
     if (current.kundennummer !== values.kundennummer && (await customerNumberLocked(tx, id))) {
       throw new ContactError(

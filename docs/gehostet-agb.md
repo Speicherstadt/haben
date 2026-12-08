@@ -1,14 +1,14 @@
 ---
-title: "AGB für das Hosting der Maintainer"
+title: "AGB für Haben Cloud"
 description: >-
-  Die AGB für das Hosting der Maintainer stehen bei Haben Cloud auf haben.cloud.
+  Die AGB für Haben Cloud stehen auf haben.cloud.
 # Leitet auf die neue Adresse weiter, damit alte Links nicht brechen (overrides/main.html)
 search:
   exclude: true
 weiterleitung: https://haben.cloud/agb/
 ---
 
-# AGB für das Hosting der Maintainer
+# AGB für Haben Cloud
 
-Die Allgemeinen Geschäftsbedingungen für das [Hosting der Maintainer](gehostet.md#hosting-der-maintainer) stehen
-bei [Haben Cloud](https://haben.cloud/) auf [haben.cloud/agb](https://haben.cloud/agb/).
+Die Allgemeinen Geschäftsbedingungen für [Haben Cloud](gehostet.md#haben-cloud) stehen
+auf [haben.cloud/agb](https://haben.cloud/agb/).

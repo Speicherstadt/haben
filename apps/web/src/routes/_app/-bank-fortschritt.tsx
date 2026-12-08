@@ -45,7 +45,7 @@ export function Fortschritt({ data, sichtbar, selectedId }: { data: Data; sichtb
     );
   }
   const naechster = nextOpenAfter(sichtbar, selectedId);
-  const ziel = naechstenOffenenZiel(naechster, search.filter, search.suche);
+  const ziel = naechstenOffenenZiel(naechster, search.filter, search.suche, search);
   const text = fortschrittText(search.filter, offen);
   if (!text && !ziel) return null;
   return (
@@ -73,7 +73,19 @@ export function LeereListe({ data }: { data: Data }) {
         {hatUmsaetze && filterGesetzt(search.filter, search.suche, search) && (
           <>
             {" "}
-            <Link to="/bank" search={{ ...search, filter: undefined, suche: undefined, von: undefined, bis: undefined, umsatz: undefined }}>
+            <Link
+              to="/bank"
+              search={{
+                ...search,
+                filter: undefined,
+                suche: undefined,
+                von: undefined,
+                bis: undefined,
+                bewegung: undefined,
+                dublette: undefined,
+                umsatz: undefined,
+              }}
+            >
               Filter zurücksetzen
             </Link>
           </>

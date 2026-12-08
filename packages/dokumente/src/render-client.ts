@@ -1,5 +1,4 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RenderedSheet, RenderJob, RenderRequest, RenderResponse } from "./render-protocol.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
@@ -9,13 +8,19 @@ export const RENDER_IDLE_MS = 5 * 60_000;
 const WORKER_PATH = join(PACKAGE_DIR, "src", "render-worker.ts");
 /** Port 9 („discard“) auf dem eigenen Rechner: Typst scheitert beim Paketabruf sofort, statt zu warten */
 const DEAD_PROXY = "http://127.0.0.1:9";
+/**
+ * Home ohne Paket-Cache: Unter /dev/null kann niemand etwas anlegen, auch root nicht. Einen Ordner im Temp-Verzeichnis
+ * könnte jeder Nutzer des Rechners anlegen, und Typst fände darin dessen Pakete (README von typst/packages: cache-dir,
+ * data-dir) und Schriften.
+ */
+const NO_HOME = "/dev/null/haben-render-ohne-home";
 
 /**
  * Umgebung des Render-Prozesses: Nichts aus der App (Datenbank, Schlüssel) wird vererbt, das Netz ist über einen toten
  * Proxy gesperrt, und HOME zeigt ins Leere, damit Typst keinen Paket-Cache des Rechners findet.
  */
 export function renderWorkerEnv(cacheDir?: string): Record<string, string> {
-  const home = cacheDir ?? join(tmpdir(), "haben-render-ohne-home");
+  const home = cacheDir ?? NO_HOME;
   return {
     PATH: process.env.PATH ?? "",
     HABEN_EINVOICE_DIR: PACKAGE_DIR,
@@ -23,6 +28,9 @@ export function renderWorkerEnv(cacheDir?: string): Record<string, string> {
     HOME: home,
     XDG_CACHE_HOME: home,
     XDG_DATA_HOME: home,
+    // Bun legte übersetzten Code sonst unter XDG_CACHE_HOME ab, also im Paket-Cache des Layouts, und lüde ihn beim
+    // nächsten Start von dort (Bun-Doku, „Environment variables“: „0“ schaltet den Zwischenspeicher ab)
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
     ...Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"].map((name) => [name, DEAD_PROXY])),
   };
 }
@@ -53,6 +61,21 @@ export interface RenderClient {
   /** Dasselbe als PDF/A-3b, etwa beim Festschreiben mit einem eigenen Layout */
   renderPdf: (job: RenderJob, date: string) => Promise<Uint8Array>;
   close: () => void;
+}
+
+/**
+ * Startet den Worker über sh ohne Core-Dump: Der eines abgestürzten Bun-Prozesses ist mehrere GB groß (wie beim
+ * ERiC-Worker). Start in „/“, wo nur root schreibt: Bun lädt von selbst `bunfig.toml` (deren `preload` ist Code) und
+ * `.env` (Bun-Doku, „bunfig.toml“ und „Environment variables“), beides aus dem Startverzeichnis (das zeigt der Test
+ * mit den untergeschobenen Dateien), und ins Temp-Verzeichnis kann jeder Nutzer des Rechners Dateien legen.
+ */
+function spawnWorker(workerPath: string, cacheDir?: string): ChildProcess {
+  return spawn("/bin/sh", ["-c", 'ulimit -c 0 && exec "$@"', "sh", process.execPath, workerPath], {
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    serialization: "json",
+    env: renderWorkerEnv(cacheDir),
+    cwd: "/",
+  });
 }
 
 /**
@@ -93,13 +116,7 @@ export function createRenderClient({
   };
 
   const start = (): ChildProcess => {
-    // Ohne Core-Dump: Der eines abgestürzten Bun-Prozesses ist mehrere GB groß (wie beim ERiC-Worker)
-    const started = spawn("/bin/sh", ["-c", 'ulimit -c 0 && exec "$@"', "sh", process.execPath, workerPath], {
-      stdio: ["ignore", "ignore", "ignore", "ipc"],
-      serialization: "json",
-      env: renderWorkerEnv(cacheDir),
-      cwd: tmpdir(),
-    });
+    const started = spawnWorker(workerPath, cacheDir);
     started.on("message", (message) => onMessage(message as RenderResponse));
     const gone = () => {
       if (child !== started) return;

@@ -94,7 +94,7 @@ describe("gespeicherte Wahl", () => {
 describe("returnsFocusOnClose", () => {
   const body = { name: "body" };
   const inOverlay = { name: "Schließen" };
-  const formField = { name: "Beschreibung Position 1" };
+  const formField = { name: "Bezeichnung Position 1" };
   const overlayContains = (el: unknown) => el === inOverlay;
 
   it("holt den Fokus aus der Leiste oder von nirgends zurück auf den Auslöser", () => {

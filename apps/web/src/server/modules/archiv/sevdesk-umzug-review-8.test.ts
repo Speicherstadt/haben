@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-/* docs/sevdesk-belege.md: Ein Stornopaar hebt sich im Umsatz auf (#472). Beträge erfunden. */
+/* docs/sevdesk.md: Ein Stornopaar hebt sich im Umsatz auf (#472). Beträge erfunden. */
 
 const pos = (sumNet: string, sumTax: string, sumGross: string, taxRate: string) => ({ sumNet, sumTax, sumGross, taxRate });
 

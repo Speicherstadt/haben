@@ -84,6 +84,16 @@ describe.skipIf(!testDatabaseUrl)("Belegnummern aus dem DATEV-Export von sevDesk
     expect(await bookings([field])).toEqual({ total: 1, unmatched: 0, withoutNumber: 0 });
   });
 
+  it.each([
+    ["sevDesk", "sevdesk"],
+    ["Lexoffice", "lexoffice"],
+  ])("findet den Beleg, wenn DATEV die führende Null der Nummer weglässt (%s)", async (_quelle, source) => {
+    // Der Export der Kanzlei schreibt 4711 ins Belegfeld 1, der Beleg heißt 04711; Nummern erfunden
+    await insert("04711", source);
+    expect(await bookings(["4711"])).toEqual({ total: 1, unmatched: 0, withoutNumber: 0 });
+    expect(await lexoffice.findLegacyVouchers("4711")).toHaveLength(1);
+  });
+
   it("nimmt die letzten 36 Zeichen erst nach dem Entfernen", async () => {
     const tail = "A".repeat(35);
     await insert(`VORSPANN.${tail}.1`);

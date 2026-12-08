@@ -37,9 +37,11 @@ Unter **Einstellungen › Export › Ablage im Dokumentenarchiv**:
 | Datei | Immer das PDF: Paperless-ngx nimmt kein XML an |
 | Link zum Dokument | leer lassen |
 
-Paperless verarbeitet ein Dokument erst nach der Annahme und antwortet nur mit der Kennung dieser Aufgabe (`PostDocumentView` in `src/documents/views.py`). Haben zeigt deshalb „Übertragen“ ohne Link; ob Paperless das Dokument danach angelegt hat, steht in dessen Liste der Aufgaben.
+Paperless verarbeitet ein Dokument erst nach der Annahme und antwortet nur mit der Kennung dieser Aufgabe. Haben zeigt deshalb „Übertragen“ ohne Link; ob Paperless das Dokument danach angelegt hat, steht in dessen Liste der Aufgaben.
 
 ### Belegt
+
+[Belegt](https://belegt.store) ist das Dokumentenarchiv aus der Speicherstadt, wie Haben Open Source und selbst gehostet: E-Mails, E-Rechnungen und Scans mit OCR, im GoBD-Modus unveränderbar bis zum Ende der Aufbewahrungsfrist.
 
 | Feld | Wert |
 | --- | --- |

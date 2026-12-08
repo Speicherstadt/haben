@@ -37,12 +37,15 @@ export async function belegZahlungBuchen(
   books: Books,
   doc: Pick<Document, "id" | "documentDate" | "invoiceNumber" | "filename" | "supplierName"> & { payment: "privat" | "kasse" },
   betrag: number,
+  /** GbR: Gesellschafter der Privateinlage (#2540) */
+  gbrPartnerNumber: number | null = null,
 ): Promise<string> {
   return post(tx, books, {
     date: doc.documentDate!,
     description: `${doc.payment === "kasse" ? "Bar bezahlt" : "Privat bezahlt"}: Beleg ${doc.invoiceNumber || doc.filename} · ${doc.supplierName}`,
     sourceType: "belegzahlung",
     sourceId: doc.id,
+    gbrPartnerNumber,
     lines: belegZahlungPosting(betrag, doc.payment, books.kontenrahmen, books.rechtsform),
   });
 }

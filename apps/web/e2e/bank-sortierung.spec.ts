@@ -116,6 +116,35 @@ test("Filterleiste: Suche vor den Chips, Zähler, Adresse und „Filter zurücks
   await expect(suche).toHaveValue("2026");
 });
 
+test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adresse und gehen mit „Filter zurücksetzen“ (#2589)", async ({ page }) => {
+  await page.goto("/bank?filter=alle");
+  await page.waitForLoadState("networkidle");
+  const leiste = page.getByRole("search", { name: "Umsätze filtern" });
+  const richtung = leiste.getByRole("group", { name: "Richtung und Duplikate" });
+  const zeilen = page.locator(".tx-row");
+  const alle = await zeilen.count();
+  const zugang = /\+[\d.]+,\d{2}\s€/;
+
+  await richtung.getByRole("link", { name: "Abgänge" }).click();
+  await expect(page).toHaveURL(/bewegung=abgang/);
+  await expect(richtung.getByRole("link", { name: "Abgänge" })).toHaveAttribute("aria-current", "page");
+  await expect.poll(() => zeilen.count()).toBeLessThan(alle);
+  expect(await zeilen.count()).toBeGreaterThan(0);
+  await expect(zeilen.filter({ hasText: zugang })).toHaveCount(0);
+
+  await richtung.getByRole("link", { name: "Zugänge" }).click();
+  await expect(page).toHaveURL(/bewegung=zugang/);
+  await expect(zeilen.first()).toContainText(zugang);
+  await expect(zeilen.filter({ hasNotText: zugang })).toHaveCount(0);
+
+  // Ohne Dublettenverdacht in den Beispieldaten bleibt die Liste leer; „Filter zurücksetzen“ nimmt beide Filter weg
+  await richtung.getByRole("link", { name: "Duplikatsverdacht" }).click();
+  await expect(page).toHaveURL(/dublette=true/);
+  await expect(page.getByText("Keine Umsätze.")).toBeVisible();
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).not.toHaveURL(/bewegung=|dublette=/);
+});
+
 test("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die Fehlerseite zu zeigen (#1974)", async ({ page }) => {
   await page.goto(`/bank?filter=alle&suche=${"x".repeat(101)}`);
   await page.waitForLoadState("networkidle");

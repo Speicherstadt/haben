@@ -311,11 +311,20 @@ function anlagenOhneBuchwert(input: Pick<EbilanzInput, "taxonomie" | "anlagen">,
   return result;
 }
 
+/**
+ * Ohne Buchung in der GuV, etwa im Jahr der Gründung, hätte die angekündigte GuV keinen Wert, und ERiC lehnt sie ab: „Zum
+ * angekündigten Berichtsbestandteil '…GuV' liegen keine werthaltigen Angaben vor“. Der Jahresüberschuss steht dann mit 0
+ * da, das nimmt ERiC 45.2.6.0 für 6.9 und 6.10 an (#2523); ab 6.10 belegt ihn der Kontennachweis mit dem Eintrag ohne Konto.
+ */
+function guvOhneBuchung(summen: Map<string, Cents>): Map<string, Cents> {
+  return summen.has("is.netIncome") ? summen : new Map(summen).set("is.netIncome", 0);
+}
+
 /** E-Bilanz im ELSTER-Umschlag, Datenart Bilanz; Empfänger ist das Finanzamt nach der Bundesfinanzamtsnummer */
 export function buildEbilanzXml(input: EbilanzInput): string {
   if (!/^\d{13}$/.test(input.steuernummer13)) throw new EbilanzError("Steuernummer im ELSTER-Format (13 Ziffern) fehlt");
   const mitAnlagenspiegel = input.taxonomie === "6.9" || input.anlagen.length > 0;
-  const summen = anlagenOhneBuchwert(input, ebilanzPruefen(input));
+  const summen = guvOhneBuchung(anlagenOhneBuchwert(input, ebilanzPruefen(input)));
   const nachweis = kontennachweis(summen, input.konten, input.taxonomie);
   // 6.9 verlangt, wenn KS angekündigt ist, zu Bilanz und GuV je mindestens einen Kontensaldo (Technischer Leitfaden 6.9,
   // Tz. B.12); fehlt einer, bleibt es dort bei der Begründung. 6.10 verlangt den Nachweis je Position (kontennachweis.ts).

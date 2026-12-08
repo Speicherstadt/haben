@@ -40,6 +40,13 @@ describe("Position im Editor", () => {
     expect(html).not.toContain("Beschreibung ergänzen");
   });
 
+  it("nennt das einzeilige Feld „Bezeichnung Position 1“, nur das Feld darunter „Beschreibung“ (#2643)", () => {
+    const html = render({ detail: "Leistungsumfang" });
+    expect(html).toContain('aria-label="Bezeichnung Position 1"');
+    expect(html).not.toContain('aria-label="Beschreibung Position 1"');
+    expect(html).toContain('aria-label="Beschreibung zu Position 1 (optional)"');
+  });
+
   it("zeigt ohne Werte die Knöpfe statt der Felder", () => {
     const html = render({});
     expect(html).toContain("Rabatt hinzufügen");

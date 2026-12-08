@@ -39,6 +39,7 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
     ["BACKUP_HOST", projekt],
   ];
   if (a.herstellerId !== undefined) werte.push(["ELSTER_HERSTELLER_ID", a.herstellerId]);
+  if (a.backupZeit !== undefined) werte.push(["BACKUP_TIME", a.backupZeit]);
   if (a.fintsProduktId !== undefined) werte.push(["FINTS_PRODUKT_ID", a.fintsProduktId]);
   if (a.firmenname !== undefined) werte.push(["HABEN_FIRMENNAME", a.firmenname, true]);
   if (a.ericHome !== undefined) werte.push(["ERIC_HOME", a.ericHome]);
@@ -63,6 +64,22 @@ export function envFuer(vorlage: string, a: NeuAngaben): string {
   return werte.reduce((text, [key, wert, woertlich]) => envSetzen(text, key, wert, woertlich), vorlage);
 }
 
+/**
+ * Wohin das offizielle Image die Registrierungsnummer für FinTS legt (apps/web/src/server/modules/bank/fints-produkt.ts).
+ * Instanzen für andere blenden sie aus: Mit PIN und TAN der Kunden abzurufen ist ein Kontoinformationsdienst mit
+ * Registrierungspflicht bei der BaFin (docs/installation-anbindungen.md, Kontoabruf über FinTS).
+ */
+export const FINTS_PRODUKT_DATEI = "/app/fints-produkt-id";
+
+/** Mounts der App: gemeinsames ERiC, und ohne eigene Nummer /dev/null statt der Nummer im Image */
+function appVolumes(a: NeuAngaben): string[] {
+  const volumes = [
+    ...(a.ericHome ? [`${a.ericHome}:${a.ericHome}:ro`] : []),
+    ...(a.fintsProduktId === undefined ? [`/dev/null:${FINTS_PRODUKT_DATEI}:ro`] : []),
+  ];
+  return volumes.length > 0 ? ["    volumes:", ...volumes.map((v) => `      - ${v}`)] : [];
+}
+
 export function overrideFuer(a: NeuAngaben): string {
   const zeilen = [
     `# Angelegt von haben-instanzen.ts: eigener Caddy aus, App im eigenen Netz ${netzFuer(a.name)} zum Proxy als haben-${a.name}:3000`,
@@ -74,7 +91,7 @@ export function overrideFuer(a: NeuAngaben): string {
     "      default:",
     "      proxy:",
     `        aliases: [haben-${a.name}]`,
-    ...(a.ericHome ? ["    volumes:", `      - ${a.ericHome}:${a.ericHome}:ro`] : []),
+    ...appVolumes(a),
     "networks:",
     "  proxy:",
     "    external: true",

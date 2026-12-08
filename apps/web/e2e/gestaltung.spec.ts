@@ -7,6 +7,7 @@ import { SESSION } from "./daten.ts";
 import { warteAufHydrierung } from "./einrichtung.ts";
 import { HANDY, ziehen } from "./kopfzeile.ts";
 import { abgearbeitet, serverAufrufe } from "./warten.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Gestaltung der Belege (#113): Zahnrad in der Vorschau, Spalte neben dem Blatt, Speichern für alle künftigen Belege.
@@ -189,7 +190,7 @@ test("Schwarz und ein getippter Hex-Wert setzen die Farbe, ein halber Wert noch 
 
 test("Das Logo lässt sich im Panel hochladen und entfernen, das Formular bleibt", async ({ browser }) => {
   const page = await editor(browser, BREIT);
-  await page.getByLabel("Beschreibung Position 1").fill("Eingabe bleibt");
+  await bezeichnungFeld(page, 1).fill("Eingabe bleibt");
   await gestaltungOeffnen(page);
   await panel(page).getByLabel("Logodatei").setInputFiles("public/icon-192.png");
   await expect(panel(page).getByRole("status")).toContainText("Logo gespeichert");
@@ -204,7 +205,7 @@ test("Das Logo lässt sich im Panel hochladen und entfernen, das Formular bleibt
   await page.getByRole("dialog", { name: "Logo entfernen?" }).getByRole("button", { name: "Entfernen" }).click();
   await expect.poll(() => svg(page)).not.toContain("<image");
   await dialog(page).getByRole("button", { name: "Schließen" }).click();
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Eingabe bleibt");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Eingabe bleibt");
   await page.context().close();
 });
 
@@ -219,7 +220,7 @@ test("Schalter wirken auf das Blatt", async ({ browser }) => {
 
 test("Der Schalter Artikelnummer nimmt die Spalte vom Blatt", async ({ browser }) => {
   const page = await editor(browser, BREIT);
-  await page.getByLabel("Beschreibung Position 1").fill("Dichtungssatz");
+  await bezeichnungFeld(page, 1).fill("Dichtungssatz");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12,50");
   await page.getByLabel("Artikelnummer Position 1").fill("ET-1042");
@@ -233,11 +234,11 @@ test("Der Schalter Artikelnummer nimmt die Spalte vom Blatt", async ({ browser }
 
 test("Die Spalte USt entfällt nur bei einem einzigen Steuersatz, sonst sagt das Panel warum", async ({ browser }) => {
   const page = await editor(browser, BREIT);
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await bezeichnungFeld(page, 1).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("2");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Fachbuch");
+  await bezeichnungFeld(page, 2).fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("39,00");
   await page.getByLabel("Steuersatz Position 2").selectOption("700");
@@ -263,7 +264,7 @@ test("Schließen verwirft ungespeicherte Änderungen, die Vorschau zeigt wieder 
 
 test("Speichern gilt nach dem Neuladen und lässt das Formular stehen", async ({ browser }) => {
   const page = await editor(browser, BREIT);
-  await page.getByLabel("Beschreibung Position 1").fill("Eingabe bleibt");
+  await bezeichnungFeld(page, 1).fill("Eingabe bleibt");
   await gestaltungOeffnen(page);
   const vorher = await brand(page);
 
@@ -271,7 +272,7 @@ test("Speichern gilt nach dem Neuladen und lässt das Formular stehen", async ({
   await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
   await expect(panel(page).getByRole("status")).toContainText("Gespeichert");
   await dialog(page).getByRole("button", { name: "Schließen" }).click();
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Eingabe bleibt");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Eingabe bleibt");
 
   await page.reload();
   await warteAufHydrierung(page);
@@ -1139,11 +1140,11 @@ test("Zwei Platzhalter nacheinander landen beide an der Schreibmarke", async ({ 
 
 test("Vorschau: Die Steuerzeile bricht auch in einer breiten Schrift nicht um", async ({ browser }) => {
   const page = await editor(browser, BREIT);
-  await page.getByLabel("Beschreibung Position 1").fill("Workshop");
+  await bezeichnungFeld(page, 1).fill("Workshop");
   await page.getByLabel("Menge Position 1").fill("400");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12345,67");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  await page.getByLabel("Beschreibung Position 2").fill("Fachbuch");
+  await bezeichnungFeld(page, 2).fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("400");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("4990,00");
   await page.getByLabel("Steuersatz Position 2").selectOption({ index: 1 });

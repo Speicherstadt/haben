@@ -1,6 +1,7 @@
 import { BUNDESLAENDER } from "@haben/core";
 import type { ChangeEvent } from "react";
 import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
+import { DatumFeld } from "../DatumFeld.tsx";
 import { Field } from "../Field.tsx";
 import { EinklappAbschnitt } from "./EinklappAbschnitt.tsx";
 
@@ -8,11 +9,13 @@ type Firma = Awaited<ReturnType<typeof loadCompany>>;
 
 export function Unternehmen({
   company,
+  eingetragen = false,
   email,
   onEmail,
   error,
 }: {
   company: Firma;
+  eingetragen?: boolean;
   email: string;
   onEmail: (email: string) => void;
   error: (name: "email") => string | undefined;
@@ -21,7 +24,12 @@ export function Unternehmen({
     <section className="form-section" aria-labelledby="company-basics">
       <h3 id="company-basics">Unternehmen</h3>
       <div className="form-row cols-2">
-        <Field label="Name">{(control) => <input {...control} name="name" defaultValue={company.name} autoComplete="organization" />}</Field>
+        <Field
+          label={eingetragen ? "Firma laut Handelsregister" : "Name"}
+          hint={eingetragen ? "Vollständiger eingetragener Wortlaut einschließlich e.K., e.Kfm. oder e.Kfr.; wird unverändert ausgegeben." : undefined}
+        >
+          {(control) => <input {...control} name="name" defaultValue={company.name} autoComplete="organization" />}
+        </Field>
         <Field label="Art des Betriebs" hint="Für die Anlage EÜR, bei GmbH und UG der Gegenstand des Unternehmens">
           {(control) => <input {...control} name="taetigkeit" defaultValue={company.taetigkeit} placeholder="z. B. Softwareentwicklung" maxLength={100} />}
         </Field>
@@ -41,7 +49,7 @@ export function Unternehmen({
         {(control) => <input {...control} name="weeeNummer" defaultValue={company.weeeNummer} placeholder="DE 12345678" maxLength={40} />}
       </Field>
       <Field label="Gründungsdatum" hint="Datum, an dem du deine unternehmerische Tätigkeit aufgenommen hast.">
-        {(control) => <input {...control} name="foundedOn" type="date" min="0001-01-01" defaultValue={company.foundedOn ?? ""} />}
+        {(control) => <DatumFeld {...control} name="foundedOn" min="0001-01-01" defaultValue={company.foundedOn ?? ""} />}
       </Field>
     </section>
   );

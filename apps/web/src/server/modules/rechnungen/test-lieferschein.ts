@@ -4,7 +4,8 @@
  */
 export async function lieferscheinZumAngebot(quoteId: string) {
   const { confirmationQuotePreview, createOrderConfirmation } = await import("./order-confirmations.ts");
-  const { createDeliveryNoteDraft, deliveryNoteFile, finalizeDeliveryNote } = await import("./delivery-notes.ts");
+  const { createDeliveryNoteDraft, finalizeDeliveryNote } = await import("./delivery-notes.ts");
+  const { deliveryNoteFile } = await import("./delivery-notes-read.ts");
   // Die Bestätigung liegt frühestens am Tag der Annahme (#2499)
   const { decidedOn } = await confirmationQuotePreview(quoteId);
   const { confirmation } = await createOrderConfirmation("test-user", { quoteId }, decidedOn, { id: crypto.randomUUID() });

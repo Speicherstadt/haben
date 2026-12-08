@@ -61,9 +61,19 @@ test("PDF ohne E-Rechnung: Angaben von Hand eintragen, übernehmen, die Rechnung
   await expect(page).toHaveURL(/\/rechnungen$/);
 
   await kundeWaehlen(page, KUNDE);
+  // Für den Bankabgleich (#2554): gebucht wird damit nichts, die Rechnung trägt die Angaben
+  await page.getByLabel("Bestellnummer").fill("PO-77812");
+  await page.getByLabel("Verwendungszweck").fill("Kd 4711 Best FS-1001");
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Rechnung FS-1001" })).toBeVisible();
+  const sql = postgres(databaseUrlFuer("fremdrechnung"), { max: 1, onnotice: () => {} });
+  try {
+    const [zeile] = await sql`select buyer_order_reference, payment_reference from invoices where number = 'FS-1001'`;
+    expect(zeile).toEqual({ buyer_order_reference: "PO-77812", payment_reference: "Kd 4711 Best FS-1001" });
+  } finally {
+    await sql.end();
+  }
   await expect(page.getByText("4.760,00 €").first()).toBeVisible();
 
   // Die Rechnung steht unter der fremden Nummer in der Liste und läuft als offener Posten weiter
@@ -145,6 +155,8 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   await expect(page.getByLabel("Steuer 1 (€)")).not.toHaveValue("");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(KUNDE);
   await expect(page.getByRole("status")).toHaveCount(0);
+  // Verwendungszweck aus der Datei (BT-83, #2554): Haben schreibt in die eigene E-Rechnung die Rechnungsnummer
+  await expect(page.getByLabel("Verwendungszweck")).toHaveValue(nummer);
 
   // Es ist die eigene Rechnung: die Nummer gibt es schon
   await page.getByRole("button", { name: "Übernehmen" }).click();

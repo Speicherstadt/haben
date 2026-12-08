@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante } from "./kopfzeile.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /*
  * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren (docs/einrichtung.md), abweichende Postanschrift (#923), Zahlungssatz (#1211). Die echte Bundesbank fragt hier
@@ -505,7 +506,7 @@ test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der 
     await expect(feld).toHaveValue("Bitte zahle {betrag} bis zum {faellig}.");
     // Ohne Betrag stünde „Es ist keine Zahlung erforderlich.“: eine Position, gespeichert wird der Entwurf nicht
     await page.goto("/rechnungen/neu");
-    await page.getByLabel("Beschreibung Position 1").fill("Wartung");
+    await bezeichnungFeld(page, 1).fill("Wartung");
     await page.getByLabel("Menge Position 1").fill("1");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
     await expect(page.getByLabel("Vorschau der Rechnung")).toContainText(/Bitte zahle .+ bis zum \d{2}\.\d{2}\.\d{4}\./);

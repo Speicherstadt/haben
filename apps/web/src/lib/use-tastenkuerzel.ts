@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { INPUT_SELECTOR, isDialogOpen } from "../components/ConfirmDialog.tsx";
+import { rolltWaagrecht } from "./rollbereich.ts";
 import { type KuerzelGruppe, meldeKuerzelAn, treffer } from "./tastenkuerzel.ts";
 
 /** Was eine Taste auslöst. `false` heißt: hier nichts zu tun (kein nächster Umsatz), die Taste behält ihre übliche Wirkung. */
@@ -20,7 +21,8 @@ interface Optionen {
 /**
  * Der eine Weg zu einem Tastenkürzel (DESIGN.md, Tastenkürzel): hängt die Aktionen an die Tasten der Gruppe aus
  * `lib/tastenkuerzel.ts` und meldet die Gruppe bei der Übersicht an, solange das Bauteil auf der Seite steht. So zeigt
- * die Übersicht genau das, was hier wirkt. Eingabefelder, offene Dialoge, Menüs und schon verbrauchte Tasten prüft `treffer`.
+ * die Übersicht genau das, was hier wirkt. Eingabefelder, offene Dialoge, Menüs, waagrecht rollende Bereiche und schon
+ * verbrauchte Tasten prüft `treffer`.
  */
 export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: KuerzelAktionen<G>, { aktiv = true, capture = false }: Optionen = {}): void {
   const aktuell = useRef<Record<string, KuerzelAktion | undefined>>(aktionen);
@@ -38,6 +40,8 @@ export function useTastenkuerzel<G extends KuerzelGruppe>(gruppe: G, aktionen: K
         imDialog: isDialogOpen(),
         imMenue: !!ziel?.closest('[role="menu"]'),
         verbraucht: event.defaultPrevented,
+        // Nur bei den Pfeilen gemessen: Hier läuft jeder Tastendruck durch
+        rolltQuer: (event.key === "ArrowLeft" || event.key === "ArrowRight") && rolltWaagrecht(ziel),
       });
       if (name && aktuell.current[name]?.(event) !== false) event.preventDefault();
     }

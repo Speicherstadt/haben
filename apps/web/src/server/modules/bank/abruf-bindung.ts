@@ -56,20 +56,26 @@ export async function gebundeneKonten(tx: Tx | Db, { fuerDatei = false }: { fuer
   return rows.map((r) => r.id);
 }
 
-/** Fehler, wenn eines der Konten schon eine externe Quelle hat */
-export async function keineExterneQuelle(tx: Tx | Db, accountIds: string[]): Promise<void> {
-  if (accountIds.length === 0) return;
-  const [quelle] = await tx
-    .select({ provider: schema.importSources.provider, name: schema.bankAccounts.name })
+/** Je Konto mit externer Quelle der Satz, warum es keinen Abruf in Haben bekommt */
+export async function externeQuellen(tx: Tx | Db, accountIds: string[]): Promise<Map<string, string>> {
+  if (accountIds.length === 0) return new Map();
+  const quellen = await tx
+    .select({ id: schema.bankAccounts.id, provider: schema.importSources.provider, name: schema.bankAccounts.name })
     .from(schema.importSources)
     .innerJoin(schema.bankAccounts, eq(schema.bankAccounts.id, schema.importSources.bankAccountId))
-    .where(and(inArray(schema.importSources.bankAccountId, accountIds), notInArray(schema.importSources.provider, [...INTERNAL_PROVIDERS])))
-    .limit(1);
-  if (quelle) {
-    throw new BankError(
-      `Das Konto ${quelle.name} bekommt seine Umsätze schon über die Schnittstelle (${quelle.provider}); ein Konto bekommt Umsätze nur aus einer Quelle.`,
-    );
-  }
+    .where(and(inArray(schema.importSources.bankAccountId, accountIds), notInArray(schema.importSources.provider, [...INTERNAL_PROVIDERS])));
+  return new Map(
+    quellen.map((q) => [
+      q.id,
+      `Das Konto ${q.name} bekommt seine Umsätze schon über die Schnittstelle (${q.provider}); ein Konto bekommt Umsätze nur aus einer Quelle.`,
+    ]),
+  );
+}
+
+/** Fehler, wenn eines der Konten schon eine externe Quelle hat */
+export async function keineExterneQuelle(tx: Tx | Db, accountIds: string[]): Promise<void> {
+  const [grund] = (await externeQuellen(tx, accountIds)).values();
+  if (grund) throw new BankError(grund);
 }
 
 /** Dasselbe für das Konto, in das der Abruf eines Zahlungsdienstleisters schreiben würde, beim Speichern des Zugangs */

@@ -4,6 +4,7 @@ import { BankError } from "./bank-error.ts";
 import {
   documentOpen,
   documentPaymentPosting,
+  formatEuro,
   invoiceOpen,
   invoicePaymentPosting,
   advancePaymentDateProblem,
@@ -75,7 +76,7 @@ export async function returnBooking(
   if (invoice?.status !== "final" || invoice.kind !== "rechnung") throw new BankError("Rechnung nicht zuordenbar.");
 
   const paid = await settledOn(tx, "invoice_id", invoice.id);
-  if (part.amount >= 0 || -part.amount > paid) throw new BankError(`Rechnung ${invoice.number} ist nur über ${paid / 100} € bezahlt.`);
+  if (part.amount >= 0 || -part.amount > paid) throw new BankError(`Rechnung ${invoice.number} ist nur über ${formatEuro(paid)} bezahlt.`);
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const taxShares = await invoiceTaxShares(tx, invoice.id, totals, part.amount);
   return {
@@ -133,7 +134,7 @@ export async function invoiceBooking(
     open = invoiceOpen({ ...invoice, paid: await paidOn(invoice.id), cancelled: false });
   }
   if (Math.sign(open) !== Math.sign(part.amount) || Math.abs(part.amount) > Math.abs(open)) {
-    throw new BankError(`Rechnung ${invoice.number} ist nur noch über ${open / 100} € offen.`);
+    throw new BankError(`Rechnung ${invoice.number} ist nur noch über ${formatEuro(open)} offen.`);
   }
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const taxShares = await invoiceTaxShares(tx, invoice.id, totals, part.amount);
@@ -166,7 +167,7 @@ export async function documentBooking(
   await assertNotCancelled(tx, doc.id);
   const open = documentOpen(doc.gross, await settledOn(tx, "document_id", doc.id));
   if (!part.sammel && (Math.sign(open) !== Math.sign(part.amount) || Math.abs(part.amount) > Math.abs(open))) {
-    throw new BankError(`Der Beleg ist nur noch über ${Math.abs(open) / 100} € offen.`);
+    throw new BankError(`Der Beleg ist nur noch über ${formatEuro(Math.abs(open))} offen.`);
   }
   const lines = documentPaymentPosting(part.amount, company.kontenrahmen);
   // Vorsteuer vom Zwischenkonto auf die Vorsteuer: die Zahlung einer Rechnung, deren Leistung beim Buchen noch nicht

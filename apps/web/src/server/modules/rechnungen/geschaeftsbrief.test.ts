@@ -108,6 +108,25 @@ describe.skipIf(!testDatabaseUrl)("Geschäftsbriefe nach § 35a GmbHG (Postgres)
   });
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+    it(`e.K. (${kontenrahmen}): Register im echten Rechnungs-PDF, XML und in der E-Mail ohne Geschäftsführung`, async () => {
+      await company("einzelunternehmen", kontenrahmen);
+      await sql`update company set rechtsform='ek', name='Mustermann Werkzeug e.Kfr.', registergericht='Amtsgericht Regensburg', registernummer='HRA 4711'`;
+      expect(stammdaten.letterIssues(await stammdaten.loadCompany())).toEqual([]);
+      const final = await finalInvoice("xrechnung-cii");
+      expect(final.seller?.name).toBe("Mustermann Werkzeug e.Kfr.");
+      expect(final.seller?.legalInfo).toMatchObject({ soleTrader: true, registerNumber: "HRA 4711", managingDirectors: [] });
+      expect(final.xml).toContain("Ort der Handelsniederlassung: Regensburg");
+      expect(final.xml).toContain("HRA 4711");
+      expect(final.xml).not.toContain("Geschäftsführung");
+      expect(final.pdf!.byteLength).toBeGreaterThan(1000);
+      const text = pdfText(final.pdf!);
+      if (text !== null) expect(text).toContain("HRA 4711");
+      await mail.saveMailSettings(actor, { ...mailSettings });
+      const draft = await invoiceMail.invoiceMailDraft(final.id);
+      expect(draft.signature).toContain("Mustermann Werkzeug e.Kfr.");
+      expect(draft.signature).toContain("Amtsgericht Regensburg, HRA 4711");
+      expect(draft.signature).not.toContain("Geschäftsführung");
+    });
     it(`GmbH (${kontenrahmen}): Pflichtangaben im Absender der Rechnung, im PDF und als BT-30 und BT-33 im XML`, async () => {
       await company("gmbh", kontenrahmen);
       expect(stammdaten.letterIssues(await stammdaten.loadCompany())).toEqual([]);

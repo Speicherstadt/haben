@@ -7,10 +7,7 @@ description: >-
 
 # In Mein ELSTER mit einem KI-Assistenten abgeben
 
-Direkt aus Haben senden geht nur mit ERiC und einer eigenen **Hersteller-ID** ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Beantragung dauert oft Wochen. Bis dahin gibst du im Portal **Mein ELSTER** ab und überträgst die Kennzahlen aus Haben von Hand.
-
-> [!TIP]
-> Ohne Abtippen und ohne Assistent: Die **Voranmeldung** schreibt Haben als Datei für den XML-Import von Mein ELSTER ([Umsatzsteuer › XML-Import in Mein ELSTER](umsatzsteuer.md#ohne-hersteller-id-xml-import-in-mein-elster)); alle vier Formulare (Voranmeldung, USt-Erklärung, EÜR, Einkommensteuer) trägt die Erweiterung [Haben für Mein ELSTER](elster-mit-erweiterung.md) anhand der Feldkennungen ein. Der Assistent bleibt für das, was beide nicht abdecken. Alle Wege im Vergleich: [Abgabe an ELSTER](elster-abgabe.md).
+Ohne eigene **Hersteller-ID** ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)) gibst du im Portal **Mein ELSTER** ab. Für die Voranmeldung sind XML-Import und [Browser-Erweiterung](elster-mit-erweiterung.md) bequemer ([alle Wege](elster-abgabe.md#über-mein-elster)); der Assistent bleibt für das, was beide nicht abdecken.
 
 Das Abtippen kann ein KI-Assistent übernehmen, etwa Claude Code. Er braucht dafür zwei Dinge:
 
@@ -29,7 +26,7 @@ Abgegeben wird über das offizielle Portal und mit deiner eigenen Anmeldung.
 | Übermittlungsprotokoll herunterladen | du oder der Assistent |
 
 > [!WARNING]
-> **Noch offen: Nutzungsbedingungen von Mein ELSTER.** Ob das Ausfüllen durch einen gesteuerten Browser im Auftrag des angemeldeten Nutzers nach den Nutzungsbedingungen von Mein ELSTER zulässig ist, ist nicht geklärt. Lies sie vorher selbst. Die Verantwortung für die Abgabe liegt wie beim Abtippen bei dir. Erfährst du etwas Verbindliches, freuen wir uns über ein Issue ([#124](https://github.com/Speicherstadt/haben/issues/124)).
+> **Noch offen:** Ob das Ausfüllen durch einen gesteuerten Browser nach den Nutzungsbedingungen von Mein ELSTER zulässig ist, ist nicht geklärt ([Abgabe an ELSTER › Offen](elster-abgabe.md#offen), [#124](https://github.com/Speicherstadt/haben/issues/124)). Lies sie vorher selbst; die Verantwortung für die Abgabe liegt bei dir.
 
 ## Datenschutz
 
@@ -41,18 +38,13 @@ Abgegeben wird über das offizielle Portal und mit deiner eigenen Anmeldung.
 
 ### Haben-MCP
 
-Wie unter [KI-Assistenten › Einrichten](ki-assistenten.md#einrichten): Zugang einschalten, Token anlegen, in Claude Code eintragen.
-
-```bash
-claude mcp add --transport http haben https://haben.example.de/api/mcp \
-  --header "Authorization: Bearer hb_…"
-```
+Zugang einschalten, Token anlegen und in Claude Code eintragen wie unter [KI-Assistenten › Einrichten](ki-assistenten.md#einrichten).
 
 ### Weg 1: Claude in Chrome
 
 Die Erweiterung [Claude in Chrome](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn) steuert deinen installierten Chrome. Claude Code verbindet sich direkt mit ihr, ein Browser-MCP musst du nicht einrichten. Du siehst jeden Schritt im Browserfenster und meldest dich dort selbst an.
 
-Voraussetzungen: Chrome oder Edge (andere Chromium-Browser wie Brave gehen auch), die Erweiterung ab Version 1.0.36, ein Claude-Abo (Pro, Max, Team oder Enterprise) und Claude Code mit `/login` angemeldet, nicht mit einem API-Schlüssel. Unter WSL geht es nicht. Stand und Einzelheiten: [Claude Code mit Chrome](https://code.claude.com/docs/en/chrome).
+Sie braucht ein Claude-Abo; die übrigen Voraussetzungen stehen unter [Claude Code mit Chrome](https://code.claude.com/docs/en/chrome).
 
 1. In Chrome ein **eigenes Profil** anlegen, etwa „ELSTER“, und die Erweiterung nur dort installieren und mit deinem Claude-Konto anmelden. In deinem Alltagsprofil hätte der Assistent Zugriff auf alles, wo du angemeldet bist.
 2. In den Einstellungen der Erweiterung Websites nur für `elster.de` freigeben.
@@ -131,7 +123,5 @@ Maßgeblich ist immer die Kennzahl. Abschnitte und Bezeichnungen folgen dem amtl
 
 ## Grenzen
 
-- **Die Abgabe vermerkst du selbst in Haben**, unter **Schon anders abgegeben?** im Bereich **Außerhalb von Haben abgegeben** auf der Seite der Voranmeldung, mit Tag, Transferticket, Kz 83 und Protokoll ([Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken)). Der Assistent kann das nicht: Der MCP-Zugang liest nur.
-- **Kein Ersatz für ERiC:** kein Senden aus Haben heraus, kein Postfachabruf, keine Übernahme von Bescheiden. Wer eine Hersteller-ID hat, sendet weiter direkt aus Haben.
-- **Nur die Voranmeldung.** Für die Jahreserklärungen (Umsatzsteuererklärung, Anlage EÜR, Einkommensteuer) gibt es noch keine Ausfüllliste; das Werkzeug `jahreserklaerung` liefert nur Summen, Hinweise und die Steuerprognose, nicht die einzelnen Zeilen.
-- **Abgesendet wird nur von dir.**
+- **Die Abgabe vermerkst du selbst in Haben**, wie unter [Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); der MCP-Zugang liest nur. Abgesendet wird nur von dir.
+- **Nur die Voranmeldung.** Für die Jahreserklärungen gibt es keine Ausfüllliste; das Werkzeug `jahreserklaerung` liefert nur Summen, Hinweise und die Steuerprognose.

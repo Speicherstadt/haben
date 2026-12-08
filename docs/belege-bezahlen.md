@@ -6,24 +6,43 @@ description: >-
 
 # Belege bezahlen
 
+Am Beleg legst du fest, wie er bezahlt wird. Für Belege über das Geschäftskonto erzeugt Haben eine SEPA-Datei oder einen GiroCode; überweisen musst du selbst.
+
+| Weg | Wofür |
+| --- | --- |
+| [SEPA-Datei](#überweisen-sepa-datei) | Einen oder mehrere offene Belege, als Datei fürs Online-Banking |
+| [GiroCode](#überweisen-per-girocode) | Einen Beleg mit der Banking-App bezahlen, etwa unterwegs |
+| [Skonto](#skonto) | Abzug bei SEPA-Datei und GiroCode, wenn die E-Rechnung ihn anbietet |
+| [Verrechnen](#verrechnen-ohne-zahlung) | Rechnung gegen Gutschrift desselben Lieferanten, ohne Geldfluss |
+
 ## Bezahlung
 
 Unter **Bezahlung** am Beleg wählst du, wie er bezahlt wurde:
 
 | Auswahl | Gegenkonto | Folge |
 | --- | --- | --- |
-| Über das Geschäftskonto (Zuordnung beim Bankabgleich) | Verbindlichkeiten | Der Beleg wird nach dem Buchen im [Bankabgleich](bank.md) als offener Posten angeboten. |
+| Über das Geschäftskonto (Zuordnung beim Bankabgleich) | Verbindlichkeiten | Der Beleg wird nach dem Buchen im [Bankabgleich](bank.md) als offener Posten angeboten, auch für eine [von Hand eingetragene](bank-von-hand.md) Abbuchung. |
 | Privat bezahlt (Privateinlage) | Privateinlagen | Der Beleg ist damit erledigt und taucht im Bankabgleich nicht auf. |
 | Vom Gesellschafter ausgelegt (nur GmbH, UG) | Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510) | Wie privat bezahlt; die GmbH schuldet dem Gesellschafter den Betrag. |
 | Bar aus der Kasse (Zeile im Kassenbuch) | Kasse | Beim Buchen entsteht eine Zeile im [Kassenbuch](kasse.md). Reicht der Kassenbestand am Belegdatum nicht, lehnt Haben das Buchen ab. |
 
-Unter **Zahlungen** stehen an einem gebuchten, nicht stornierten Beleg, der über das Geschäftskonto oder bar bezahlt wird, seine Zahlungen mit Datum und Betrag, jede einzeln, auch Teilzahlungen und mehrere Umsätze zu einem Beleg: „Bank“ für eine Zuordnung im [Bankabgleich](bank.md) (der Link öffnet den Umsatz, auch wenn er ganz zugeordnet ist), „bar“ mit der Nummer im [Kassenbuch](kasse.md). Aufgehobene Zuordnungen erscheinen nicht. Bei einer Gutschrift steht die Erstattung mit Minus wie der Beleg.
+In der GbR fragt **Buchen** bei einem privat bezahlten Beleg und bei einem mit [Privatanteil](belege.md#privatanteil), welcher Gesellschafter ihn bezahlt hat bzw. den Anteil trägt. Einlage und Entnahme zählen dann bei ihm, in der [Feststellung](jahreserklaerung.md#feststellung-für-die-gbr) und im [Kapitalkonto](gbr-kapitalkonten.md#kapitalkonten-und-privatkonten); ein Storno folgt ihm.
+
+Unter **Zahlungen** stehen an einem gebuchten, nicht stornierten Beleg, der über das Geschäftskonto oder bar bezahlt wird, seine Zahlungen mit Datum und Betrag, jede einzeln, auch Teilzahlungen und mehrere Umsätze zu einem Beleg:
+
+- „Bank“ für eine Zuordnung im [Bankabgleich](bank.md); der Link öffnet den Umsatz, auch wenn er ganz zugeordnet ist.
+- „bar“ mit der Nummer im [Kassenbuch](kasse.md).
+
+Aufgehobene Zuordnungen erscheinen nicht. Bei einer Gutschrift steht die Erstattung mit Minus wie der Beleg. Ist ein Beleg über das Geschäftskonto offen, führt **Zahlung von Hand eintragen** zum [Umsatz von Hand](bank-von-hand.md#von-rechnung-oder-beleg-aus), schon zugeordnet.
 
 ## Überweisen (SEPA-Datei)
 
-Unter **Überweisungen** (Menü **Ausgaben**) stellst du offene Belege zu einer SEPA-Datei zusammen, die du im Online-Banking hochlädst. Haben bucht dabei nichts: Bezahlt ist ein Beleg erst, wenn der [Bankabgleich](bank.md#überweisungen-aus-haben) die Abbuchung zuordnet.
+Unter **Überweisungen** (Menü **Ausgaben**) stellst du offene Belege zu einer SEPA-Datei zusammen, die du im Online-Banking hochlädst.
 
-1. **Konto, von dem das Geld abgeht** (Auftraggeberkonto) wählen, eines der Bankkonten unter [Bank](bank.md#konto). Zahlungsdienstleister stehen nicht zur Wahl.
+> [!NOTE]
+> Haben bucht dabei nichts: Bezahlt ist ein Beleg erst, wenn der [Bankabgleich](bank.md#überweisungen-aus-haben) die Abbuchung zuordnet.
+
+1. **Konto, von dem das Geld abgeht** (Auftraggeberkonto) wählen, eines der Bankkonten unter [Bank](bank.md#konten-und-verbindungen). Zahlungsdienstleister stehen nicht zur Wahl.
 2. **Ausführungsdatum** setzen, frühestens heute.
 3. Die Belege ankreuzen, einzeln oder mit **Alle auswählen**. Darunter stehen Anzahl und Summe.
 4. **SEPA-Datei erzeugen**. Der Browser lädt die Datei `HABEN-….xml` herunter; unter **Erzeugte Dateien** bleibt sie zum erneuten Herunterladen.
@@ -38,11 +57,33 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 | Verwendungszweck | Rechnungsnummer des Lieferanten, ohne Nummer „Rechnung vom …“; mit Skonto zusätzlich „abzgl. 2,00 Prozent Skonto 4,31 EUR“ |
 | Auftraggeber | Kontoinhaber aus den Firmendaten, sonst der Firmenname; die BIC nur, wenn die IBAN der Firmendaten das gewählte Konto ist |
 
-Einen Beleg ohne IBAN, mit ungültiger IBAN (Prüfziffer nach ISO 13616), mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen), ohne Lieferant oder in Fremdwährung kann Haben nicht überweisen; außerhalb des EWR verlangt SEPA BIC und Anschrift des Empfängers oder gilt gar nicht, solche Zahlungen gibst du direkt im Online-Banking ein; der Grund steht in der Zeile, der Haken ist gesperrt. Die IBAN trägst du im [Kontakt](kontakte.md) des Lieferanten ein und wählst ihn am Beleg. Nennt die E-Rechnung eine andere IBAN als der Kontakt, ist der Beleg gesperrt, bis du am Beleg entschieden hast, welche gilt (siehe unten).
+Nicht überweisen kann Haben einen Beleg:
 
-### Abweichende IBAN in der E-Rechnung
+- ohne IBAN oder mit ungültiger IBAN: Trag sie im [Kontakt](kontakte.md) des Lieferanten ein und wähl ihn am Beleg,
+- mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
+- ohne Lieferant oder in Fremdwährung,
+- solange über eine [abweichende IBAN](#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
 
-Eine geänderte Bankverbindung in einer Rechnung ist ein bekanntes Muster für Betrug: Jemand fängt die Rechnung ab und tauscht die IBAN aus. Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung, BT-84) mit der im Kontakt des Lieferanten ab, sobald der Kontakt am Beleg hängt, vor und nach dem Buchen. Verglichen wird ohne Leerzeichen und Groß- und Kleinschreibung; dieselbe IBAN, anders geschrieben, gilt als gleich.
+Der Grund steht in der Zeile, der Haken ist gesperrt.
+
+### Vermerk am Beleg
+
+- Für jede Überweisung steht am Beleg „Überweisung erzeugt am …“ mit Betrag, Ausführungsdatum und Referenz, in der Liste der Überweisungen zusätzlich die letzte.
+- Die Datei lässt sich nicht ändern oder löschen; sie steht im [Änderungsprotokoll](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel).
+- Ob die Bank die Datei angenommen hat, weiß Haben nicht. Eine zweite Datei für denselben Beleg ist möglich; Haben warnt davor nur mit dem Vermerk.
+
+<a id="die-datei"></a>
+
+??? info "Format der Datei"
+
+    pain.001.001.09 nach Anlage 3 des DFÜ-Abkommens der Deutschen Kreditwirtschaft, mit einer Überweisung je Beleg, die die Bank einzeln abbucht. Umlaute schreibt Haben aus (ä → ae), Namen kürzt es auf 70 Zeichen, den Verwendungszweck auf 140.
+
+## Abweichende IBAN in der E-Rechnung
+
+> [!WARNING]
+> Eine geänderte Bankverbindung in einer Rechnung ist ein bekanntes Muster für Betrug: Jemand fängt die Rechnung ab und tauscht die IBAN aus.
+
+Haben gleicht deshalb die IBAN einer E-Rechnung (ZUGFeRD oder XRechnung) mit der im Kontakt des Lieferanten ab, sobald der Kontakt am Beleg hängt. Das gilt für die SEPA-Datei und den GiroCode.
 
 - **Abweichend:** Oben auf der Belegseite steht **Bankverbindung prüfen** mit beiden IBANs in Vierergruppen. Prüfe die Bankverbindung über einen bekannten Weg beim Lieferanten, nicht über Telefonnummer oder E-Mail aus dieser Rechnung. Nach dem Buchen entscheidest du (ein offener Beleg lässt sich noch löschen, deshalb erst dann):
     - **IBAN des Kontakts behalten**, oder
@@ -50,45 +91,45 @@ Eine geänderte Bankverbindung in einer Rechnung ist ein bekanntes Muster für B
 
     Der Kontakt bleibt in beiden Fällen unverändert; die IBAN dort änderst du, wenn nötig, selbst im [Kontakt](kontakte.md). Die Belegseite zeigt danach, welche IBAN gilt, wer entschieden hat und wann. Eine spätere Entscheidung ersetzt die frühere.
 
-- **Ohne Entscheidung** ist der Beleg unter **Überweisungen** nicht auswählbar, auch nicht über **Alle auswählen**; die Zeile nennt den Grund und führt mit **Zum Beleg** dorthin. Auch der Server lehnt ihn in einer SEPA-Datei ab. Nach der Entscheidung geht die Überweisung an die gewählte IBAN, und die Zeile nennt die Entscheidung.
+- **Ohne Entscheidung** ist der Beleg unter **Überweisungen** nicht auswählbar; die Zeile führt mit **Zum Beleg** dorthin. Nach der Entscheidung geht die Überweisung an die gewählte IBAN, und die Zeile nennt die Entscheidung.
 - **Neu entscheiden:** Die Entscheidung gilt nur für genau dieses Paar aus Kontakt- und Rechnungs-IBAN. Ändert sich die IBAN im Kontakt (oder steht ein anderer Kontakt am Beleg), ist neu zu entscheiden.
-- **Kontakt ohne IBAN** (oder kein Kontakt am Beleg): Oben auf der Belegseite steht **IBAN aus der E-Rechnung, noch nicht bestätigt**. Die IBAN der E-Rechnung gilt erst, wenn du sie mit **Übernehmen** für diesen Beleg bestätigst, nach dem Buchen; bis dahin ist der Beleg unter **Überweisungen** gesperrt wie bei einer Abweichung. Mit **Auch im Kontakt des Lieferanten eintragen** kommt sie zusätzlich in den Kontakt, als neue Version; das geht nur, solange der Kontakt keine IBAN hat, eine vorhandene überschreibt Haben nie, und nur eine gültige IBAN (BT-84 kann auch eine Kontonummer sein). Ohne den Haken bleibt der Kontakt, wie er ist. Die Bestätigung gilt nur für genau diese IBAN.
+- **Kontakt ohne IBAN** (oder kein Kontakt am Beleg): Oben auf der Belegseite steht **IBAN aus der E-Rechnung, noch nicht bestätigt**. Sie gilt erst, wenn du sie nach dem Buchen mit **Übernehmen** für diesen Beleg bestätigst; bis dahin ist der Beleg gesperrt wie bei einer Abweichung. Mit **Auch im Kontakt des Lieferanten eintragen** kommt eine gültige IBAN zusätzlich in den Kontakt; eine vorhandene überschreibt Haben nie.
 
-Die Entscheidungen stehen in einer eigenen, nur anhängbaren Tabelle mit Eintrag im Änderungsprotokoll; Sperre und Siegel des gebuchten Belegs bleiben unberührt. IBANs aus der KI-Auslesung oder dem PDF-Text gleicht Haben nicht ab, nur die der E-Rechnung. Entscheiden kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis.
+Jede Entscheidung steht im Änderungsprotokoll. Entscheiden kann nur der Inhaber; die [Steuerberatung](steuerberatung.md) sieht den Hinweis. IBANs aus der KI-Auslesung oder dem PDF-Text gleicht Haben nicht ab, nur die der E-Rechnung.
 
-### Skonto
+## Skonto
 
-Skonto bietet Haben nur an, wenn die E-Rechnung es in den Zahlungsbedingungen (BT-20) so angibt, wie XRechnung es vorschreibt (Regel BR-DE-18): `#SKONTO#TAGE=7#PROZENT=2.00#`, wahlweise mit `#BASISBETRAG=…#`. Bei mehreren Stufen gilt die höchste, deren Frist am Ausführungsdatum noch läuft; die Frist zählt ab dem Rechnungsdatum. Dann steht unter dem Lieferanten ein Haken **2,00 % Skonto bis … abziehen**. Ohne Skontoangabe, bei schon teilweise bezahlten Belegen und dort, wo der Bankabgleich kein erhaltenes Skonto buchen kann (§ 13b, Privatanteil, Anlagegut), gibt es den Haken nicht. Nach der Abbuchung buchst du den Rest im Bankabgleich mit **Rest … als erhaltenes Skonto** aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
+Skonto bietet Haben nur an, wenn die E-Rechnung es in ihren Zahlungsbedingungen angibt (XRechnung, Regel BR-DE-18). Dann steht in der Liste der **Überweisungen** unter dem Lieferanten ein Haken **2,00 % Skonto bis … abziehen**.
 
-### Vermerk am Beleg
-
-Für jede Überweisung steht am Beleg „Überweisung erzeugt am …“ mit Betrag, Ausführungsdatum und Referenz, in der Liste der Überweisungen zusätzlich die letzte. Die Datei lässt sich nicht ändern oder löschen; sie ist mit Auftraggeberkonto, Ausführungsdatum und jeder Überweisung in der Datenbank festgehalten, mit Eintrag im [Änderungsprotokoll](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Ob die Bank die Datei angenommen hat, weiß Haben nicht; eine zweite Datei für denselben Beleg ist möglich, Haben warnt davor nur mit dem Vermerk.
-
-### Die Datei
-
-Das Format ist pain.001.001.09 nach Anlage 3 des DFÜ-Abkommens der Deutschen Kreditwirtschaft, Version 3.9 (gültig seit 5. Oktober 2025, Schema `pain.001.001.09_GBIC_5.xsd`):
-
-- Ein Zahlungsauftrag mit einer Überweisung je Beleg. `BtchBookg` ist `false`: Die Bank bucht jede Überweisung einzeln ab, statt einer Summe für die ganze Datei, damit der Abgleich jede Abbuchung ihrem Beleg zuordnen kann.
-- `NbOfTxs` und `CtrlSum` stehen im Kopf und im Auftrag und sind aus den Überweisungen gezählt.
-- Jede Überweisung trägt eine eigene `EndToEndId` (`HABEN-` und 16 Hex-Ziffern), die Datei eine eigene `MsgId`.
-- Text nur im Latin-Zeichensatz des EPC (Buchstaben ohne Umlaute, Ziffern und `/ - ? : ( ) . , ' +`): Umlaute schreibt Haben aus (ä → ae, ß → ss), Akzente fallen weg, `&` wird `+`, `@` wird `(at)`; andere Zeichen werden zu Leerzeichen. Namen sind auf 70 Zeichen gekürzt, der Verwendungszweck auf 140.
-- Ohne BIC des Auftraggebers steht dort `NOTPROVIDED`, wie das Schema der DK es verlangt; für den Empfänger reicht im SEPA-Raum die IBAN.
+- **Stufen:** Bei mehreren gilt die höchste, deren Frist am Ausführungsdatum noch läuft; die Frist zählt ab dem Rechnungsdatum.
+- **Kein Haken** ohne Skontoangabe, bei schon teilweise bezahlten Belegen und dort, wo der Bankabgleich kein erhaltenes Skonto buchen kann (§ 13b, Privatanteil, Anlagegut).
+- **Nach der Abbuchung** buchst du den Rest im Bankabgleich mit **Rest … als erhaltenes Skonto** aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
 
 ## Überweisen per GiroCode
 
-Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist er gebucht, nicht storniert, über das Geschäftskonto zu bezahlen und noch offen, steht auf der Belegseite oben der Bereich **Zum Überweisen**, mit dem Betrag, wenn sich ein Code erzeugen lässt. Aufgeklappt zeigt er einen [GiroCode](rechnungen-zahlung.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen). Die Banking-App liest daraus Empfänger, IBAN, Betrag und Verwendungszweck; du prüfst und gibst die Überweisung dort frei. Darunter stehen dieselben Angaben zum Gegenlesen.
+Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist er gebucht, nicht storniert, über das Geschäftskonto zu bezahlen und noch offen, steht auf der Belegseite oben der Bereich **Zum Überweisen**, mit dem Betrag, wenn sich ein Code erzeugen lässt.
 
-Empfänger, IBAN, Betrag und Verwendungszweck sind dieselben wie in der [SEPA-Datei](#überweisen-sepa-datei), auch im Latin-Zeichensatz des EPC. Läuft eine [Skontofrist](#skonto), wählst du zwischen dem offenen Betrag (vorgewählt) und **Mit 2 % Skonto bis …**; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug, den Rest buchst du nach der Abbuchung im Bankabgleich als erhaltenes Skonto aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
+1. Bereich aufklappen: Er zeigt einen [GiroCode](rechnungen-zahlung.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen) und darunter dieselben Angaben zum Gegenlesen.
+2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
+3. Code mit der Banking-App scannen: Sie liest Empfänger, IBAN, Betrag und Verwendungszweck. Prüfen und die Überweisung dort freigeben.
+4. Nach der Abbuchung schlägt der [Bankabgleich](bank.md) den Beleg vor, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank.md#vorschläge)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)).
 
-Kann Haben aus dem Beleg keine Überweisung machen, steht im Bereich statt des Codes derselbe Grund wie unter [**Überweisungen**](#überweisen-sepa-datei). Fehlt jede IBAN oder ist die im Kontakt ungültig, führt **Zum Kontakt** dorthin, wenn am Beleg ein Kontakt gewählt ist. Weicht die IBAN der E-Rechnung vom Kontakt ab oder ist sie noch nicht bestätigt, entscheidest du am Beleg ([Abweichende IBAN in der E-Rechnung](#abweichende-iban-in-der-e-rechnung)). Den Bereich sieht nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md).
+Empfänger, IBAN, Betrag und Verwendungszweck sind dieselben wie in der [SEPA-Datei](#überweisen-sepa-datei), auch mit ausgeschriebenen Umlauten. Haben bucht und vermerkt dabei nichts, denn ob du wirklich überweist, weiß es nicht. Den Bereich sieht nur der Inhaber, nicht die [Steuerberatung](steuerberatung.md).
 
-Haben bucht und vermerkt dabei nichts, denn ob du wirklich überweist, weiß es nicht. Bezahlt ist der Beleg, sobald der [Bankabgleich](bank.md) die Abbuchung zuordnet. Anders als in der SEPA-Datei trägt die Überweisung keine Referenz von Haben (der GiroCode kennt keine EndToEndId); der Abgleich schlägt sie wie eine von Hand eingegebene über Betrag, Rechnungsnummer im Verwendungszweck, IBAN des Lieferanten und Name vor ([Vorschläge](bank.md#vorschläge)). Mit Skonto stimmt der Betrag nicht; der Vorschlag kommt dann über Rechnungsnummer, IBAN und Name zustande.
+Kann Haben aus dem Beleg keine Überweisung machen, steht im Bereich statt des Codes derselbe Grund wie unter [**Überweisungen**](#überweisen-sepa-datei):
+
+- Fehlt jede IBAN oder ist die im Kontakt ungültig, führt **Zum Kontakt** dorthin, wenn am Beleg ein Kontakt gewählt ist.
+- Weicht die IBAN der E-Rechnung vom Kontakt ab oder ist sie noch nicht bestätigt, entscheidest du am Beleg ([Abweichende IBAN in der E-Rechnung](#abweichende-iban-in-der-e-rechnung)).
 
 ## Verrechnen ohne Zahlung
 
 Manche Rechnungen werden nie bezahlt, sondern gegen eine Gutschrift des Lieferanten aufgerechnet. Typisch sind Abschläge und Jahresabrechnungen: Der Versorger schreibt ein Guthaben gut und verrechnet es in den Folgemonaten, abgebucht wird nichts mehr. Bis dahin blieben Rechnung und Gutschrift offen.
 
-Auf der Belegseite eines gebuchten Belegs steht dafür unter **Verrechnung**, wie viel noch offen ist und der Knopf **Mit einem Beleg verrechnen**. Dort wählst du den Gegenbeleg, also die Gutschrift desselben Lieferanten, den Betrag, den Tag der Aufrechnung und einen Grund. Tag und Grund sind Pflicht, weil die Verrechnung steuerlich an diesem Tag wirkt. Das Datum darf nicht vor dem jüngeren der beiden Belege liegen und nicht in der Zukunft; in der Oberfläche ist heute vorbelegt. Vorgeschlagen wird der kleinere der beiden offenen Beträge; bei Teilverrechnung bleibt der Rest offen und lässt sich später mit einer weiteren Rechnung ausgleichen.
+Auf der Belegseite eines gebuchten Belegs steht dafür unter **Verrechnung**, wie viel noch offen ist, und der Knopf **Mit einem Beleg verrechnen**. Dort wählst du:
+
+- **Gegenbeleg:** die Gutschrift desselben Lieferanten.
+- **Betrag:** vorgeschlagen wird der kleinere der beiden offenen Beträge. Bei Teilverrechnung bleibt der Rest offen und lässt sich später mit einer weiteren Rechnung ausgleichen.
+- **Tag der Aufrechnung** und **Grund**, beide Pflicht, weil die Verrechnung steuerlich an diesem Tag wirkt. Das Datum darf nicht vor dem jüngeren der beiden Belege liegen und nicht in der Zukunft; vorbelegt ist heute.
 
 Haben verrechnet nur, was zusammenpasst:
 
@@ -96,6 +137,20 @@ Haben verrechnet nur, was zusammenpasst:
 - Sie gehören demselben Lieferanten und zeigen in verschiedene Richtungen, also eine Rechnung und eine Gutschrift.
 - Der Betrag überschreitet keinen der beiden offenen Reste.
 
-Verrechnungen bewegen kein Geld: Es entsteht kein Bankumsatz, kein Kassenstand ändert sich, und die Buchungen beider Belege bleiben, wie sie sind. Beide Belege zählen danach als erledigt, die Verrechnung steht bei beiden mit Datum, Gegenbeleg und Grund. **Aufheben** setzt sie zurück, wie bei den Ausbuchungen mit einer Gegenzeile, damit die Spur erhalten bleibt. Dabei gibst du den Tag der Aufhebung an: Die Gegenzeile wirkt an diesem Tag, nicht rückwirkend auf den Tag der Verrechnung. Ein bereits gemeldetes Jahr bleibt damit unverändert.
+Danach:
 
-Für die Auswertungen zählt die Verrechnung wie eine Zahlung, und zwar am Tag der Aufrechnung. Das folgt der Rechtsprechung: Die Aufrechnung mit einer fälligen Gegenforderung ist eine Leistung im Sinne des § 11 Abs. 2 EStG (H 11 EStH „Aufrechnung“, BFH vom 19.04.1977, BStBl II S. 601). In der EÜR wirkt sie deshalb auf beide Belege: Der Aufwand der Rechnung und die Minderung aus der Gutschrift fließen in den Zeitraum, in dem aufgerechnet wird, nicht in den des Rechnungsdatums. Gebucht wird je Beleg Verbindlichkeiten gegen das Verrechnungskonto (SKR03 1590, SKR04 1370), zusammen steht es auf null. Hat ein Beleg seine Vorsteuer auf dem Zwischenkonto, kommt in seiner Buchung die Umbuchung dazu: Bei einer Gutschrift mit **Erstattet bereits Bezahltes** mindert der verrechnete Anteil im Monat der Aufrechnung die Vorsteuer (§ 17 Abs. 1 Satz 2 UStG, siehe [Gutschrift für schon Bezahltes](belege.md#gutschrift-für-schon-bezahltes)), bei einer Rechnung, deren Leistung nach dem Belegdatum noch nicht ausgeführt ist, wird er in diesem Monat abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)); bei § 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat entsteht in diesem Monat auch die Steuer auf den verrechneten Anteil ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+- **Kein Geld bewegt sich:** Es entsteht kein Bankumsatz, kein Kassenstand ändert sich, und die Buchungen beider Belege bleiben, wie sie sind.
+- **Beide Belege sind erledigt;** die Verrechnung steht bei beiden mit Datum, Gegenbeleg und Grund.
+- **In den Auswertungen** zählt die Verrechnung wie eine Zahlung am Tag der Aufrechnung. In der EÜR fließen der Aufwand der Rechnung und die Minderung aus der Gutschrift in den Zeitraum, in dem aufgerechnet wird, nicht in den des Rechnungsdatums.
+
+**Aufheben** setzt eine Verrechnung zurück, wie bei den Ausbuchungen mit einer Gegenzeile, damit die Spur erhalten bleibt. Dabei gibst du den Tag der Aufhebung an: Die Gegenzeile wirkt an diesem Tag, nicht rückwirkend auf den Tag der Verrechnung. Ein bereits gemeldetes Jahr bleibt damit unverändert.
+
+??? info "Rechtsgrundlage und Buchung"
+
+    Die Aufrechnung mit einer fälligen Gegenforderung ist eine Leistung im Sinne des § 11 Abs. 2 EStG (H 11 EStH „Aufrechnung“, BFH vom 19.04.1977, BStBl II S. 601). Gebucht wird je Beleg Verbindlichkeiten gegen das Verrechnungskonto (SKR03 1590, SKR04 1370), zusammen steht es auf null.
+
+Im Monat der Aufrechnung wirkt der verrechnete Anteil auch auf geparkte Steuer:
+
+- **Gutschrift mit Erstattet bereits Bezahltes:** Die Vorsteuer mindert sich (§ 17 Abs. 1 Satz 2 UStG, [Gutschrift für schon Bezahltes](belege.md#gutschrift-für-schon-bezahltes)).
+- **Rechnung mit Leistung nach dem Belegdatum:** Die Vorsteuer wird abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
+- **§ 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat:** Die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).

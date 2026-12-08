@@ -86,8 +86,10 @@ export function FooterCard({
   // Registerangaben hat heute jede Rechtsform außer dem Einzelunternehmen (legalInfo); nur dann gibt es ihre Einstellung
   const info = legalInfo(seller);
   const withPosition = { ...design, legalPosition: position };
-  const issues = own ? [...footerIssues(shown), ...legalFooterIssues(shown, { kapitalgesellschaft, legalAsColumn: legalAsColumn(withPosition) })] : [];
-  const inFooter = own && legalInFooter(shown);
+  const issues = own
+    ? [...footerIssues(shown), ...legalFooterIssues(shown, { kapitalgesellschaft, soleTrader: info?.soleTrader, legalAsColumn: legalAsColumn(withPosition) })]
+    : [];
+  const inFooter = own && legalInFooter(shown, info);
   const values = previewValues(preview.values);
   const noBank = own && !shown.some((text) => text.includes("{iban}"));
   const stellen = legalStellen(withPosition);

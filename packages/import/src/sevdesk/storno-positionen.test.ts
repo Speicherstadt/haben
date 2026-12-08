@@ -4,7 +4,7 @@ import type { SevDocumentPos, SevInvoice } from "./types.ts";
 
 /*
  * test-fixtures/sevdesk/buchhaltung-1.0/storno-paar.json: Die Stornorechnung trägt Positionen mit beiden Vorzeichen
- * (README dort: „Vorzeichen und Null bleiben“). docs/sevdesk-belege.md: Die Aufteilung nach Steuersatz kommt aus den Positionen,
+ * (README dort: „Vorzeichen und Null bleiben“). docs/sevdesk.md: Die Aufteilung nach Steuersatz kommt aus den Positionen,
  * und „im Umsatz heben sie sich auf“. Beträge erfunden.
  */
 

@@ -252,6 +252,9 @@ export function Kartenleiste(props: Props) {
   );
 }
 
+/** Konten, an denen sich Umsätze von Hand eintragen lassen, und das Öffnen des Dialogs (#1867) */
+export type VonHandAktion = { konten: Set<string>; eintragen: (id: string) => void };
+
 /** Punkte im Menü `⋯` einer Karte (#1951): Abruf oder Datei, Name und Zweck, die Verbindung, zuletzt alle Verbindungen */
 export function kartenAktionen(
   karte: Kontokarte | "alle",
@@ -259,6 +262,7 @@ export function kartenAktionen(
     abruf,
     dateiFuer,
     nameUndZweck,
+    vonHand,
     zuVerbindungen,
     hatVerbindungen,
     amazon,
@@ -266,6 +270,7 @@ export function kartenAktionen(
     abruf: KontoAbruf;
     dateiFuer: (id: string) => void;
     nameUndZweck: (id: string) => void;
+    vonHand: VonHandAktion;
     zuVerbindungen: () => void;
     hatVerbindungen: boolean;
     /** „Amazon Datenabruf“ an den Amazon-Karten, sobald der Zugang eingerichtet ist (#1947) */
@@ -285,6 +290,7 @@ export function kartenAktionen(
     z
       ? { key: "abrufen", label: "Jetzt abrufen", disabled: !abruf.abrufbar(z).geht, onSelect: () => void abruf.abrufen(z) }
       : { key: "datei", label: "Datei importieren", onSelect: () => dateiFuer(karte.id) },
+    ...(vonHand.konten.has(karte.id) ? [{ key: "von-hand", label: "Umsatz eintragen …", onSelect: () => vonHand.eintragen(karte.id) }] : []),
     { key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(karte.id) },
     ...(z ? [{ key: "zugang", label: "Verbindung bearbeiten", onSelect: () => (z.art === "enablebanking" ? zuVerbindungen() : abruf.zugangAendern(z)) }] : []),
     alle,

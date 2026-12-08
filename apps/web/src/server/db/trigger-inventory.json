@@ -540,6 +540,55 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_append_only BEFORE DELETE OR UPDATE ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_audit AFTER INSERT ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_check",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_check BEFORE INSERT ON public.bank_manual_entries FOR EACH ROW EXECUTE FUNCTION public.haben_check_new_bank_manual_entry()",
+      "function": "public.haben_check_new_bank_manual_entry()"
+    },
+    {
+      "table": "public.bank_manual_entries",
+      "name": "bank_manual_entries_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entries_no_truncate BEFORE TRUNCATE ON public.bank_manual_entries FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.bank_manual_entry_references",
+      "name": "bank_manual_entry_references_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entry_references_append_only BEFORE DELETE OR UPDATE ON public.bank_manual_entry_references FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.bank_manual_entry_references",
+      "name": "bank_manual_entry_references_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entry_references_audit AFTER INSERT ON public.bank_manual_entry_references FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_manual_entry_references",
+      "name": "bank_manual_entry_references_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_manual_entry_references_no_truncate BEFORE TRUNCATE ON public.bank_manual_entry_references FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.bank_neutralizations",
       "name": "bank_neutralizations_append_only",
       "enabled": "O",
@@ -580,6 +629,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER bank_neutralizations_not_duplicate BEFORE INSERT ON public.bank_neutralizations FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_operation_not_duplicate()",
       "function": "public.haben_check_bank_operation_not_duplicate()"
+    },
+    {
+      "table": "public.bank_neutralizations",
+      "name": "bank_neutralizations_storno",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_neutralizations_storno BEFORE INSERT ON public.bank_neutralizations FOR EACH ROW EXECUTE FUNCTION public.haben_check_bank_storno_neutralization()",
+      "function": "public.haben_check_bank_storno_neutralization()"
     },
     {
       "table": "public.bank_opening_balances",
@@ -1454,6 +1510,41 @@
       "name": "fints_connections_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER fints_connections_no_truncate BEFORE TRUNCATE ON public.fints_connections FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.gbr_assignments",
+      "name": "gbr_assignments_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_assignments_append_only BEFORE DELETE OR UPDATE ON public.gbr_assignments FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.gbr_assignments",
+      "name": "gbr_assignments_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_assignments_audit AFTER INSERT ON public.gbr_assignments FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_assignments",
+      "name": "gbr_assignments_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_assignments_no_truncate BEFORE TRUNCATE ON public.gbr_assignments FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.gbr_capital_openings",
+      "name": "gbr_capital_openings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_capital_openings_audit AFTER INSERT OR DELETE OR UPDATE ON public.gbr_capital_openings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.gbr_capital_openings",
+      "name": "gbr_capital_openings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER gbr_capital_openings_no_truncate BEFORE TRUNCATE ON public.gbr_capital_openings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -3907,6 +3998,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.zm_filings",
+      "name": "zm_filings_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER zm_filings_append_only BEFORE DELETE OR UPDATE ON public.zm_filings FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.zm_filings",
+      "name": "zm_filings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER zm_filings_audit AFTER INSERT ON public.zm_filings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.zm_filings",
+      "name": "zm_filings_check",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER zm_filings_check BEFORE INSERT ON public.zm_filings FOR EACH ROW EXECUTE FUNCTION public.haben_check_new_zm_filing()",
+      "function": "public.haben_check_new_zm_filing()"
+    },
+    {
+      "table": "public.zm_filings",
+      "name": "zm_filings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER zm_filings_no_truncate BEFORE TRUNCATE ON public.zm_filings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.zm_submissions",
       "name": "zm_submissions_append_only",
       "enabled": "O",
@@ -4030,8 +4149,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "c11098b8bc63d1b0817777ea8abb22ff1ed99145c018fb3c6383b118ed9b624a",
-      "definitionHash": "7aa5bde451f1c44b626772d65ca01b90eda96da688bc4d75bec21791bc7bdb85"
+      "sourceHash": "23df34fc99b2309d8df276836a0411ff9ef2e243fce8917228499beb21db9687",
+      "definitionHash": "062a26e47256e7c1653a7b01145227c1d5fef0d08d5567a34e4d082920cd2a17"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4054,8 +4173,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "993d662f95fcf94f823ee5543ccc086960583d575bac157d427efcbdda7f4f02",
-      "definitionHash": "eb57d5e367f049d6ec935edbb3f7e531f60f16f7ac6f9dc4db57b82287560152"
+      "sourceHash": "9c54bad0f67348563e54138591f945516f856a5355ebd21d0f8d98fb52bd8006",
+      "definitionHash": "4a6777a5aadeaaf09ceee854680adb7801359c7ae2eb7366f8ba0a0540f0f4b7"
     },
     {
       "name": "public.haben_bank_duplicate_offen_block_reason(candidate_id uuid, original_id uuid, manual boolean)",
@@ -4170,6 +4289,14 @@
       "definitionHash": "dd814ab105ac2990b72f7192e56aacc9bb438f8c460496cf96c269b0da9fee6a"
     },
     {
+      "name": "public.haben_check_bank_storno_neutralization()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "7aa3f940397eea8d20c87bfb716f412247930b779d2903439b1c2b0e06ea4e35",
+      "definitionHash": "c8cab3e5aca7dc50606e373d5cf4a9b3f19200fb792ecb81d74395c4c6b9f6a4"
+    },
+    {
       "name": "public.haben_check_company_delete()",
       "config": [],
       "language": "plpgsql",
@@ -4190,8 +4317,8 @@
       "config": [],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "38b35992c01a10967ec6fc6c6531ca74900dee66d6e6877dbd0d4bac2050c5a1",
-      "definitionHash": "32eba468900e72355c6af191085b223b82d295d10b17427f81193f3bca58dbcb"
+      "sourceHash": "d41f93a507c4914d42b75198e111f7a157499940fafddcc66abdcb98ad061d66",
+      "definitionHash": "75b8becbfb22b341f9dc24f6ecf60591f2a3c21f75ede5d0f721906ac71777e2"
     },
     {
       "name": "public.haben_check_company_settings()",
@@ -4248,6 +4375,22 @@
       "securityDefiner": false,
       "sourceHash": "862d64e11e8f9b9457546be44d90fdd0571156049433740ac2c5ac59d1fc28d6",
       "definitionHash": "7561a6448cc2ad8776818e186f540f904279ff77fa5f99f12e0b5a9ad544ec94"
+    },
+    {
+      "name": "public.haben_check_new_bank_manual_entry()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "0ab908262ab3135038aca9e4b23d7e6eb9d45ed373835771f9acf6c2f70f6d22",
+      "definitionHash": "9769ff948a9587087d0487d8a27d89f37538f9560d47e12d2787ea8b48f30651"
+    },
+    {
+      "name": "public.haben_check_new_zm_filing()",
+      "config": [],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "2e7f243f0d4a03e163fca467eb4343033ea0d7f04326e8f81b9c9b4ac1e46945",
+      "definitionHash": "5c7b6c168436f3060e58dac829224e378df2f45a983a1079c7355216507bef48"
     },
     {
       "name": "public.haben_check_password_reset_link()",
@@ -4698,6 +4841,7 @@
     { "table": "public.invoice_lines", "column": "id", "expression": "gen_random_uuid()" },
     { "table": "public.invoice_lines", "column": "item_number", "expression": "''::text" },
     { "table": "public.invoice_lines", "column": "subtotal_after", "expression": "false" },
+    { "table": "public.invoices", "column": "attachments_in_einvoice", "expression": "false" },
     { "table": "public.invoices", "column": "buyer_order_reference", "expression": "''::text" },
     { "table": "public.invoices", "column": "created_at", "expression": "now()" },
     { "table": "public.invoices", "column": "currency", "expression": "'EUR'::text" },
@@ -4715,6 +4859,7 @@
     { "table": "public.invoices", "column": "note", "expression": "''::text" },
     { "table": "public.invoices", "column": "note_vorlage", "expression": "''::text" },
     { "table": "public.invoices", "column": "payment_method", "expression": "'ueberweisung'::text" },
+    { "table": "public.invoices", "column": "payment_reference", "expression": "''::text" },
     { "table": "public.invoices", "column": "payment_term_days", "expression": "14" },
     { "table": "public.invoices", "column": "price_mode", "expression": "'netto'::text" },
     { "table": "public.invoices", "column": "property_retention", "expression": "false" },

@@ -133,8 +133,9 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Überweisungen (Postgres)", () => {
 
   it("Auswahl: IBAN aus Kontakt oder E-Rechnung, Skonto nur mit Angabe; fehlende und ungültige IBAN klar gemeldet", async () => {
     const mueller = await supplier("Büro Müller", OTHER_IBAN);
-    // Die Kontakte prüfen nur die Form der IBAN, nicht die Prüfziffer
-    const typo = await supplier("Tippfehler GmbH", "DE00370400440532013000");
+    // Stand von vor der IBAN-Prüfung: eine alte IBAN mit falscher Prüfziffer bleibt gespeichert
+    const typo = await supplier("Tippfehler GmbH", OTHER_IBAN);
+    await sql`update contacts set iban = 'DE00370400440532013000' where id = ${typo.id}`;
     const withContact = await bookedDocument({ supplierName: "Büro Müller", invoiceNumber: "BM-1", contactId: mueller.id, net: 10_000 });
     const withoutIban = await bookedDocument({ supplierName: "Ohne Konto KG", invoiceNumber: "OK-1", net: 5_000 });
     const invalid = await bookedDocument({ supplierName: "Tippfehler GmbH", invoiceNumber: "TF-1", contactId: typo.id, net: 2_000 });

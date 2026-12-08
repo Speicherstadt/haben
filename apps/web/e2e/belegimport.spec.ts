@@ -5,6 +5,7 @@ import { mkdir } from "node:fs/promises";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { currentDay, UEBERSICHT_TITEL } from "./daten.ts";
 import { einrichten, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Kleinunternehmer-Ersteinrichtung ohne reguläre UStVA-Hinweise und der lokale JSON-Eingang (docs/belegimport.md) mit
@@ -567,7 +568,7 @@ test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", a
   await kontaktAnlegen(page, { name: "Testkunde", street: "Teststraße 1", zip: "93047", city: "Regensburg" });
   await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, "Testkunde · Regensburg");
-  await page.getByLabel("Beschreibung Position 1").fill("Beratung");
+  await bezeichnungFeld(page, 1).fill("Beratung");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("2000");
   const frage = page.getByRole("dialog", { name: /möglicher Überschreitung der Umsatzgrenze/ });
   for (const aktion of ["Abbrechen", "Trotzdem festschreiben"]) {

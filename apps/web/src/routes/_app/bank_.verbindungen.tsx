@@ -40,6 +40,8 @@ export const Route = createFileRoute("/_app/bank_/verbindungen")({
     /** Ergebnis der Rückleitung von der Bank */
     abruf: z.optional(z.enum(["ok", "fehler"])),
     meldung: z.optional(z.string().check(z.maxLength(500))),
+    /** Zustimmung, deren Konten noch zu wählen sind (#2168) */
+    wahl: z.optional(z.uuid()),
   }),
   loader: async () => {
     const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen] = await Promise.all([
@@ -74,6 +76,7 @@ function VerbindungenPage() {
     connecting,
     setConnecting,
     result: search.abruf ? { ok: search.abruf === "ok", message: search.meldung ?? "" } : null,
+    wahl: search.wahl ? { id: search.wahl, hinweis: search.meldung ?? null } : null,
     von: "/bank/verbindungen",
   });
   // Ohne gewähltes Konto: der Kopf importiert nichts, aber „Datei importieren“ einer veralteten Zeile geht in ihr Konto

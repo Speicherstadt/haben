@@ -8,7 +8,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Anonymisierte Gutschriften aus Buchhaltungsversion 1.0, je eine je `bookingCategory`, dazu zwei bezahlte Honorar-Gutschriften
- * mit ihrer Zahlung aus `CheckAccountTransactionLog` (Auszahlung, `amountPaid` negativ). docs/sevdesk-belege.md: Honorar und Provision
+ * mit ihrer Zahlung aus `CheckAccountTransactionLog` (Auszahlung, `amountPaid` negativ). docs/sevdesk.md: Honorar und Provision
  * folgen der Buchung von sevDesk als Aufwand mit Vorsteuer (#472). Beträge maskiert.
  */
 

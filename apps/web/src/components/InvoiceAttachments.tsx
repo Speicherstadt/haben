@@ -25,7 +25,8 @@ const KINDS = {
       "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.",
     examples: "Etwa Stundenzettel oder Leistungsnachweise",
     locked: "Mit der Rechnung festgeschrieben.",
-    lockHint: "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt; PDF und E-Rechnung bleiben unverändert.",
+    lockHint:
+      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das Rechnungsbild bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter den Rechnungsdaten.",
   },
   angebot: {
     heading: "Anhänge",

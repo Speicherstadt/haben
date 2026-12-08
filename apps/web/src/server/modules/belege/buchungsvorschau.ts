@@ -1,0 +1,130 @@
+import { belegZahlungPosting, zeilenFuersJournal, type Cents, type Kontenrahmen, type PostingLine } from "@haben/core";
+import { eq } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
+import { userMessage } from "../../errors.ts";
+import { kassenbestandProblem } from "../bank/index.ts";
+import { accountName, datumGesperrt, openBooks } from "../buchhaltung/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
+import { euroAmounts } from "./belegbetraege.ts";
+import { belegbuchungPlanen, belegBuchungstagIn, kostenstellenProblem, leistungNochNichtAusgefuehrt, totalsOf, wirksameVorsteuer } from "./belegbuchung.ts";
+import { zahlungGetrennt } from "./belegzahlung.ts";
+import { pruefeBuchungsreife } from "./buchungsreife.ts";
+import { documentInputSchema, type DocumentInput } from "./documents.ts";
+import { resolveRate } from "./kurs.ts";
+import { belegKategorie } from "./positionen.ts";
+
+/*
+ * „So wird gebucht“ (#1975): die Buchungen, mit denen Haben den Beleg buchen würde, aus dem Stand des Formulars, ohne zu
+ * speichern. Dieselbe Prüfung und Rechnung wie beim Buchen (pruefeBuchungsreife, belegbuchungPlanen, die Prüfungen von
+ * post() und dem Kassenbuch), mit den Konten des Buchungsjahrs; lässt sich so nicht buchen, kommt der Grund statt der
+ * Zeilen. Die Transaktion liest nur: Sie sperrt nichts und schreibt nichts.
+ */
+
+export interface VorschauZeile {
+  account: string;
+  name: string;
+  debit: Cents;
+  credit: Cents;
+}
+
+export interface VorschauBuchung {
+  /** Buchungstag, ISO */
+  datum: string;
+  /** „Beleg“ oder die getrennte Zahlung (#2147) */
+  art: "beleg" | "zahlung";
+  zeilen: VorschauZeile[];
+}
+
+export type Buchungsvorschau =
+  | {
+      kontenrahmen: Kontenrahmen;
+      buchungen: VorschauBuchung[];
+      /** Was nach dem Buchen noch folgt, etwa die Freigabe der Vorsteuer im Monat der Ausführung (#693) */
+      hinweis: string | null;
+    }
+  | { problem: string };
+
+type Firma = Awaited<ReturnType<typeof openBooks>>;
+
+export async function buchungsvorschau(id: string, input: DocumentInput): Promise<Buchungsvorschau> {
+  const parsed = documentInputSchema.safeParse(input);
+  if (!parsed.success) return { problem: parsed.error.issues[0]?.message ?? "Die Angaben lassen sich so nicht buchen." };
+  try {
+    return await db.transaction(
+      async (tx) => {
+        const [previous] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id));
+        if (!previous) return { problem: "Beleg nicht gefunden." };
+        const {
+          amounts: _amounts,
+          splits: _splits,
+          positions: _positions,
+          asset,
+          category: _category,
+          ownAccountId: _konto,
+          kost1Id: _kost1,
+          kost2Id: _kost2,
+          privateShare: _privat,
+          averageTaxRate: _satz,
+          lautBelegVerworfen: _verworfen,
+          statedGross: _gesamt,
+          ...fields
+        } = parsed.data;
+        const rate = await resolveRate(tx, parsed.data, previous, (await loadCompany(tx)).tageskurs);
+        const amounts = euroAmounts({ ...parsed.data, amounts: betraegeDerEingabe(parsed.data), exchangeRate: rate.exchangeRate });
+        const positionen = positionenDerEingabe(parsed.data, amounts).map((p, i) => ({ ...p, position: i + 1 }));
+        const doc = {
+          ...previous,
+          ...fields,
+          ...rate,
+          asset: belegKategorie(positionen) === "anlage" ? (asset ?? null) : null,
+          ...totalsOf(amounts, fields.reverseCharge),
+        };
+        const firma = await openBooks(tx);
+        const tag = await belegBuchungstagIn(tx, doc, firma);
+        // Was das Buchen ablehnt, nennt die Vorschau als Grund; in derselben Reihenfolge wie bookDocumentIn
+        const satzzeilen = amounts.map((a) => ({ ...a, id: "", documentId: id, vorsteuerAnteil: a.vorsteuerAnteil ?? null }));
+        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameVorsteuer(firma, doc, satzzeilen).wirksameBetraege, tag);
+        const buchungstag = tag!;
+        const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { sperren: false });
+        const problem =
+          (await datumGesperrt(tx, firma, buchungstag)) ??
+          kostenstellenProblem(firma, { date: buchungstag, description: "", sourceType: "document", sourceId: id, lines });
+        if (problem) return { problem };
+        const buchungen: VorschauBuchung[] = [{ datum: buchungstag, art: "beleg", zeilen: vorschauZeilen(firma, buchungstag, "document", lines) }];
+        // Bar oder privat bezahlt und früher gebucht: die Zahlung als eigene Buchung zum Belegdatum (#2147)
+        if (zahlungGetrennt(doc, buchungstag)) {
+          const datum = doc.documentDate!;
+          const gesperrt = await datumGesperrt(tx, firma, datum);
+          if (gesperrt) return { problem: gesperrt };
+          const zahlung = belegZahlungPosting(doc.gross, doc.payment, firma.kontenrahmen, firma.rechtsform);
+          buchungen.push({ datum, art: "zahlung", zeilen: vorschauZeilen(firma, datum, "belegzahlung", zahlung) });
+        }
+        if (doc.payment === "kasse") {
+          const kasse = await kassenbestandProblem(tx, doc.documentDate!, -doc.gross);
+          if (kasse) return { problem: kasse };
+        }
+        return {
+          kontenrahmen: firma.kontenrahmen,
+          buchungen,
+          hinweis: leistungNochNichtAusgefuehrt(wieBank, positionen)
+            ? "Die Vorsteuer wartet auf die Ausführung der Leistung. In deren Monat gibt Haben sie mit einer eigenen Buchung frei."
+            : null,
+        };
+      },
+      { accessMode: "read only" },
+    );
+  } catch (error) {
+    // Nur ein Fachfehler wird zum Grund; ein Programmfehler soll nicht als Grund in der Vorschau verschwinden
+    const problem = userMessage(error);
+    if (problem === undefined) throw error;
+    return { problem };
+  }
+}
+
+/** Die Zeilen mit den Konten des Buchungsjahrs, wie post() sie ins Journal schreibt (ohne Zeilen ohne Betrag) */
+function vorschauZeilen(firma: Firma, datum: string, herkunft: "document" | "belegzahlung", lines: PostingLine[]): VorschauZeile[] {
+  return zeilenFuersJournal(firma.kontenrahmen, { jahr: Number(datum.slice(0, 4)), herkunft, ursprungsjahr: null, zeilen: lines })
+    .filter((l) => l.debit !== 0 || l.credit !== 0)
+    .map((l) => ({ account: l.account, name: accountName(firma.kontenrahmen, l.account), debit: l.debit, credit: l.credit }));
+}

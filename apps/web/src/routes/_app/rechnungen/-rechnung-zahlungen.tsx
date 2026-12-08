@@ -18,8 +18,23 @@ const appRoute = getRouteApi("/_app");
 
 export type PaymentRow = Awaited<ReturnType<typeof getInvoiceDetail>>["payments"][number];
 
-/** Zahlungen auf die Rechnung: über die Bank zugeordnet oder bar im Kassenbuch, dazu der Weg zur Bareinnahme */
-export function Payments({ invoiceId, payments, open, cashable }: { invoiceId: string; payments: PaymentRow[]; open: number; cashable: boolean }) {
+/**
+ * Zahlungen auf die Rechnung: über die Bank zugeordnet oder bar im Kassenbuch, dazu der Weg zur Bareinnahme und, mit einem
+ * Konto für Umsätze von Hand, zur Zahlung von Hand (#1867)
+ */
+export function Payments({
+  invoiceId,
+  payments,
+  open,
+  cashable,
+  zahlungVonHand,
+}: {
+  invoiceId: string;
+  payments: PaymentRow[];
+  open: number;
+  cashable: boolean;
+  zahlungVonHand: boolean;
+}) {
   // Die Steuerberatung sieht die Rechnung, aber nicht die Bank
   const rolle = appRoute.useRouteContext().user.role;
   return (
@@ -27,11 +42,18 @@ export function Payments({ invoiceId, payments, open, cashable }: { invoiceId: s
       <h2 id="payments-heading">Zahlungen</h2>
       {payments.length === 0 && <KeineZahlung rolle={rolle} />}
       <ZahlungZeilen zahlungen={payments} rolle={rolle} />
-      {open > 0 && cashable && (
+      {open > 0 && (cashable || zahlungVonHand) && (
         <div className="actions">
-          <Link className="btn" to="/kasse" search={{ rechnung: invoiceId }}>
-            Barzahlung in der Kasse erfassen
-          </Link>
+          {cashable && (
+            <Link className="btn" to="/kasse" search={{ rechnung: invoiceId }}>
+              Barzahlung in der Kasse erfassen
+            </Link>
+          )}
+          {zahlungVonHand && (
+            <Link className="btn" to="/bank" search={{ rechnung: invoiceId }}>
+              Zahlung von Hand eintragen
+            </Link>
+          )}
         </div>
       )}
     </section>

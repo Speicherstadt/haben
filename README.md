@@ -128,7 +128,7 @@ tägliches Backup mit restic.
 Du brauchst einen Linux-Server mit Docker oder Podman und eine Domain, die auf ihn zeigt (Ports 80 und 443),
 denn Passkeys funktionieren nur über HTTPS.
 
-Keinen eigenen Server oder keine eigene IT? Dann betreiben es die Maintainer für dich ([Hosting](https://haben.cloud/)), oder ein IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/) richtet es dir ein.
+Keinen eigenen Server oder keine eigene IT? Dann hosten wir es für dich bei [Haben Cloud](https://haben.cloud/), oder ein IT-Dienstleister aus dem [Partnerprogramm](https://speicherstadt.org/partner/) richtet es dir ein.
 
 Such dir den Weg aus, der zu deinem Server passt:
 
@@ -165,7 +165,7 @@ Die Software ist kostenlos (AGPL). Du brauchst nur einen Server, etwa einen VPS 
 <summary><b>Woher weiß ich, dass die Zahlen stimmen?</b></summary>
 
 Du kannst nachrechnen: Vor dem Umzug rechnet Haben deine alten Jahre nach, zum Vergleich mit deinen Voranmeldungen
-und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/lexoffice.html#schritt-5-abgleich-je-jahr)).
+und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/umzug.html#schritt-5-abgleich-je-jahr)).
 Danach führt jede Kennzahl zu den Rechnungen, Belegen und Zahlungen dahinter
 ([Abgleich im Journal](https://haben.app/buchhaltung.html#abgleich-im-journal)), und das Änderungsprotokoll ist eine
 versiegelte Hashkette ([Hash-Kette und Siegel](https://haben.app/buchhaltung.html#manipulationserkennung-hash-kette-und-siegel)).
@@ -201,7 +201,7 @@ Direkt aus Haben oder über das Portal Mein ELSTER ([alle Wege im Vergleich](htt
 <summary><b>Kann meine Steuerberatung damit arbeiten?</b></summary>
 
 Ja, mit einem [eigenen Zugang](https://haben.app/steuerberatung.html), der nur lesen kann, oder über den
-[DATEV-Export](https://haben.app/auswertungen.html#datev-export-für-die-steuerberatung) im Kontenrahmen SKR03 oder SKR04.
+[DATEV-Export](https://haben.app/exporte.html#datev-export-für-die-steuerberatung) im Kontenrahmen SKR03 oder SKR04.
 </details>
 
 <details>
@@ -289,7 +289,7 @@ Aufbau und Abläufe beschreibt die [Architektur](https://haben.app/architektur.h
 | `packages/import` | Kontoauszüge und Zahlungsdienstleister, Kontoabruf (Enable Banking, FinTS), DATEV, Umzug aus Lexware Office und sevDesk, CSV-Import |
 | [bausteine](https://github.com/Speicherstadt/bausteine) | Mit anderen Apps geteilt: Format der E-Rechnung, unveränderbare Ablage nach GoBD, Bausteine für Anmeldung, Mail und MCP |
 | `apps/elster-helfer` | Browser-Erweiterung „Haben für Mein ELSTER“ (TypeScript, Vite): trägt die Werte aus Haben in die Formulare ein |
-| `apps/firmenportal` | [Firmenportal](https://haben.app/installation.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |
+| `apps/firmenportal` | [Firmenportal](https://haben.app/installation-instanzen.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |
 
 ## Mitwirken
 

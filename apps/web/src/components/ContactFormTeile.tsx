@@ -1,6 +1,8 @@
+import { gruppierteIban } from "@haben/core";
 import { useRef } from "react";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
+import { IbanInput } from "./IbanInput.tsx";
 
 // Abschnitte des Kontaktformulars (ContactForm): Allgemein, Anschrift, Steuer und Zahlung, Rechnungen
 
@@ -78,27 +80,30 @@ export function ContactBasics({ initial, isNew, nextNumber }: { initial: Contact
 
 /** Abschnitt „Steuer und Zahlung“: USt-IdNr. (gehört dem Formular, für den Hinweis auf gleiche Nummern) und IBAN samt Vorschlag vom Beleg */
 export function ContactTax({
-  initial,
   ustId,
   onUstId,
+  iban,
+  onIban,
+  error,
   ibanSuggestion,
 }: {
-  initial: ContactInput;
   ustId: string;
   onUstId: (ustId: string) => void;
+  iban: string;
+  onIban: (iban: string) => void;
+  error: (name: "ustId" | "iban") => string | undefined;
   ibanSuggestion: IbanSuggestion | null;
 }) {
   const ibanInput = useRef<HTMLInputElement>(null);
   const takeIban = (iban: string) => {
-    if (!ibanInput.current) return;
-    ibanInput.current.value = iban;
-    ibanInput.current.focus();
+    onIban(gruppierteIban(iban));
+    ibanInput.current?.focus();
   };
   return (
     <section className="form-section" aria-labelledby="contact-tax">
       <h2 id="contact-tax">Steuer und Zahlung</h2>
       <div className="form-row cols-2">
-        <Field label="USt-IdNr.">
+        <Field label="USt-IdNr." error={error("ustId")}>
           {(control) => (
             <input
               {...control}
@@ -113,13 +118,14 @@ export function ContactTax({
           )}
         </Field>
         <div className="stack" style={{ gap: 4 }}>
-          <Field label="IBAN" describedBy={ibanSuggestion ? "iban-suggestion" : undefined}>
+          <Field label="IBAN" error={error("iban")} describedBy={ibanSuggestion ? "iban-suggestion" : undefined}>
             {(control) => (
-              <input
+              <IbanInput
                 {...control}
                 ref={ibanInput}
                 name="iban"
-                defaultValue={initial.iban}
+                value={iban}
+                onChange={onIban}
                 placeholder="DE00 0000 0000 0000 0000 00"
                 className="mono"
                 spellCheck={false}

@@ -27,7 +27,7 @@ import { createCashEntryFn, createCashIncomeFn, createCashInvoiceEntryFn, getCas
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
 import { Field } from "../../components/Field.tsx";
-import { Optionsfelder } from "../../components/Optionsfelder.tsx";
+import { Select } from "../../components/Select.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
@@ -189,8 +189,10 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
   return (
     <form className="card" onSubmit={onSubmit} aria-label="Kassenbuchung eintragen">
       <h2 style={{ margin: 0, fontSize: 16 }}>Eintragen</h2>
-      <Optionsfelder label="Art" options={kindOptions} value={kind} onChange={setKind} describedBy={hintId} />
       <div className="form-grid">
+        <Field label="Art" describedBy={hintId}>
+          {(control) => <Select {...control} value={kind} options={kindOptions} onChange={(k) => setKind(k as Mode)} />}
+        </Field>
         <Field label="Datum">
           {(control) => <input {...control} type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} max={data.today} required />}
         </Field>

@@ -9,9 +9,13 @@ description: >-
 
 ## Fälligkeit
 
-Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Fällt dieser Tag auf einen Samstag, Sonntag oder gesetzlichen Feiertag im Bundesland aus deinen Firmendaten, gilt der nächste Werktag (§ 193 BGB). Haben kennt nur Feiertage, die im ganzen Bundesland gelten; Feiertage einzelner Gemeinden (Fronleichnam in Teilen Sachsens und Thüringens, Mariä Himmelfahrt in Bayern, Augsburger Friedensfest) zählen nicht. Ohne Bundesland zählen nur die bundesweiten Feiertage. Bei Zahlungsziel 0 ist die Rechnung am Rechnungsdatum fällig, auch an einem Wochenende. Die Berechnung steht in `packages/core/src/holidays.ts`.
+Fällig ist eine Rechnung am Rechnungsdatum plus Zahlungsziel. Fällt dieser Tag auf einen Samstag, Sonntag oder gesetzlichen Feiertag im Bundesland aus deinen Firmendaten, gilt der nächste Werktag (§ 193 BGB). Feiertage einzelner Gemeinden zählen nicht, ohne Bundesland nur die bundesweiten. Bei Zahlungsziel 0 ist die Rechnung am Rechnungsdatum fällig, auch an einem Wochenende.
 
-Unter der Summe steht „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ Einen eigenen Satz, etwa in der Du-Form, trägst du in den [Firmendaten](einrichtung.md#firmendaten) als **Zahlungssatz auf Rechnungen** ein, mit `{faellig}` für die Fälligkeit und den übrigen [Platzhaltern](rechnungen.md#platzhalter-in-einleitung-und-hinweis). Er gilt für Rechnungen auf Deutsch ab der nächsten Vorschau, dem nächsten Entwurfs-PDF und dem nächsten Festschreiben; festgeschriebene PDFs bleiben, wie sie sind. [Skonto](#skonto) folgt dahinter. [Lastschrift](#lastschrift), [Bereits bezahlt](#bereits-bezahlt), [Storno und Korrektur](rechnungen.md#storno-und-rechnungskorrektur) und Rechnungen ohne Zahlbetrag haben eigene Sätze. Die E-Rechnung nennt die Zahlungsbedingungen weiter mit eigenem Text (BT-20).
+Unter der Summe steht ein Satz zur Zahlung:
+
+- Standard: „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ [Skonto](#skonto) folgt dahinter.
+- Einen eigenen Satz, etwa in der Du-Form, trägst du in den [Firmendaten](einrichtung.md#firmendaten) als **Zahlungssatz auf Rechnungen** ein, mit `{faellig}` und den übrigen [Platzhaltern](rechnungen-texte.md#platzhalter). Er gilt für Rechnungen auf Deutsch ab dem nächsten Festschreiben; festgeschriebene PDFs bleiben.
+- [Lastschrift](#lastschrift), [Bereits bezahlt](#bereits-bezahlt), [Storno und Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) und Rechnungen ohne Zahlbetrag haben eigene Sätze.
 
 ## Skonto
 
@@ -21,10 +25,10 @@ Skonto ist ein Abzug, den der Kunde machen darf, wenn er früh zahlt, etwa 2 % b
 - **Regeln:** Die Frist zählt ab dem Rechnungsdatum und endet spätestens mit dem Zahlungsziel; eine Stufe mit längerer Frist braucht einen kleineren Satz. Skonto gilt immer für den ganzen Rechnungsbetrag. Es gibt es nur bei Rechnungen in Euro, nicht bei Storno und Rechnungskorrektur.
 - **Bis zum Festschreiben änderbar:** Danach ist das Skonto wie die ganze Rechnung gesperrt.
 - **Auf dem PDF** steht unter der Zahlungsaufforderung je Stufe ein Satz wie „Bei Zahlung bis zum 05.10.2026 gewähren wir 2 % Skonto (95,20 €); Sie überweisen dann 4.664,80 €.“ Die Frist ist hier ein Datum: Rechnungsdatum plus Tage, ohne Verschiebung auf den nächsten Werktag. Fällt dieses Datum auf ein Wochenende oder einen Feiertag, gilt eine Zahlung am nächsten Werktag nach § 193 BGB trotzdem noch als rechtzeitig; so wertet sie der [Bankabgleich](bank.md#skonto-auf-eigene-rechnungen). Der GiroCode bleibt beim vollen Betrag, denn welches Skonto der Kunde nutzt, steht vorher nicht fest.
-- **In der E-Rechnung** beginnen die Zahlungsbedingungen (BT-20) mit einer Zeile je Stufe im Format der XRechnung, Regel BR-DE-18: `#SKONTO#TAGE=10#PROZENT=2.00#`, danach ein Zeilenumbruch und derselbe Inhalt als Satz. So lesen Buchhaltungsprogramme des Kunden das Skonto maschinell, in XRechnung (UBL und CII) wie in ZUGFeRD.
+- **In der E-Rechnung** steht das Skonto maschinenlesbar, so dass die Buchhaltung des Kunden es übernimmt.
 - **In der E-Mail** nennt der Platzhalter `{zahlbar}` die Skontofristen mit, etwa „zahlbar bis zum 09.10.2026 ohne Abzug oder bis zum 05.10.2026 abzüglich 2 % Skonto“.
 
-Zahlt der Kunde in der Frist den Betrag abzüglich Skonto, erkennt der [Bankabgleich](bank.md#skonto-auf-eigene-rechnungen) die Zahlung und bucht das Skonto mit einem Klick aus; bei einer [Barzahlung](kasse.md#rechnung-bar-bezahlt) im Kassenbuch ebenso. Wie das Skonto Erlöse und Umsatzsteuer mindert, steht unter [Ausbuchen](rechnungen.md#ausbuchen). Nach der Fälligkeit gilt der volle Betrag: [Mahnungen](#mahnwesen) fordern den ganzen offenen Betrag und weisen darauf hin, dass das Skonto entfallen ist.
+Zahlt der Kunde in der Frist den Betrag abzüglich Skonto, erkennt der [Bankabgleich](bank.md#skonto-auf-eigene-rechnungen) die Zahlung und bucht das Skonto mit einem Klick aus; bei einer [Barzahlung](kasse.md#rechnung-bar-bezahlt) im Kassenbuch ebenso. Wie das Skonto Erlöse und Umsatzsteuer mindert, steht unter [Ausbuchen](rechnungen-korrigieren.md#ausbuchen). Nach der Fälligkeit gilt der volle Betrag: [Mahnungen](#mahnwesen) fordern den ganzen offenen Betrag und weisen darauf hin, dass das Skonto entfallen ist.
 
 ## Zahlungskonto
 
@@ -32,9 +36,9 @@ Auf der Rechnung steht als Zahlungskonto die Bankverbindung aus den [Firmendaten
 
 Sobald es ein weiteres gibt, steht in Rechnungen mit Überweisung und in Angeboten die Auswahl **Zahlungskonto**, am [Kontakt](kontakte.md) unter **Weitere Angaben** das **Bevorzugte Zahlungskonto**. Gemeint ist immer dein Konto, auf das der Kunde zahlt, nicht seins.
 
-- **Vorgabe:** Ein neuer Entwurf nimmt das bevorzugte Zahlungskonto des Kunden, sonst den Standard; wählst du im Editor einen anderen Kunden, wechselt es mit. Das gilt auch für wiederkehrende Rechnungen, Rechnungen aus Zeiteinträgen und Entwürfe aus der [REST-API](api.md); dort setzt nur Haben das Zahlungskonto. Die Rechnung aus einem Angebot, eine Kopie, Storno und Korrektur übernehmen das Zahlungskonto des Originals, solange es das Konto noch gibt; sonst nehmen Kopie und Rechnung aus dem Angebot das bevorzugte des Kunden, Storno und Korrektur das Standardkonto.
-- **Auf dem Beleg:** IBAN, BIC, Bank und Kontoinhaber des Zahlungskontos stehen in Fußzeile, Zahlungsaufforderung, [GiroCode](#girocode), den Platzhaltern `{iban}` und `{bic}` und in der E-Rechnung (BT-84 bis BT-86). Mit dem Festschreiben kopiert Haben sie in den Beleg; spätere Änderungen am Zahlungskonto berühren ihn nicht, und Mahnungen nennen weiter das Konto der Rechnung.
-- **Lastschrift:** Haben zieht immer auf das Konto aus den Firmendaten ein; bei [Lastschrift](#lastschrift) gibt es deshalb keine Auswahl.
+- **Vorgabe:** Ein neuer Entwurf nimmt das bevorzugte Zahlungskonto des Kunden, sonst den Standard, auch bei wiederkehrenden Rechnungen, Rechnungen aus Zeiteinträgen und Entwürfen aus der [REST-API](api.md). Rechnung aus einem Angebot, Kopie, Storno und Korrektur übernehmen das Konto des Originals, solange es das Konto noch gibt.
+- **Auf dem Beleg:** IBAN, BIC, Bank und Kontoinhaber des Zahlungskontos stehen in Fußzeile, Zahlungsaufforderung, [GiroCode](#girocode), den Platzhaltern `{iban}` und `{bic}` und in der E-Rechnung. Mit dem Festschreiben kopiert Haben sie in den Beleg; spätere Änderungen am Zahlungskonto berühren ihn nicht, und Mahnungen nennen weiter das Konto der Rechnung.
+- **Lastschrift:** Bei [Lastschrift](#lastschrift) gibt es keine Auswahl; auf dem Beleg steht der Standard. Auf welches Konto das Geld kommt, wählst du beim Erzeugen der [Sammeldatei](#sammeldatei-für-die-bank).
 - **Löschen:** Ein Zahlungskonto lässt sich jederzeit löschen, nach einer Rückfrage. Festgeschriebene Belege behalten ihre Kopie; Entwürfe und Kontakte, die es gewählt haben, nehmen danach den Standard.
 - **Bankabgleich:** Geht eine Zahlung auf das Konto, dessen IBAN auf der Rechnung steht, zählt das für diese Rechnung ([Vorschläge](bank.md#vorschläge)).
 
@@ -46,7 +50,7 @@ Neben der Zahlungsaufforderung druckt Haben einen GiroCode, also einen EPC-QR-Co
 - der Rechnungsbetrag,
 - der Verwendungszweck „Rechnung 2026-001“.
 
-Läuft dein Konto nicht auf den Firmennamen, z. B. auf dich als Person, trag unter **Einstellungen › Firma** den **Kontoinhaber** ein. Die Bank deines Kunden vergleicht den Empfängernamen bei der Überweisung mit dem Inhaber des Kontos (Empfängerüberprüfung, seit Oktober 2025) und warnt sonst. Der Kontoinhaber steht auch in der Bankspalte der Fußzeile und in der E-Rechnung als Name des Zahlungskontos (BT-85).
+Läuft dein Konto nicht auf den Firmennamen, z. B. auf dich als Person, trag unter **Einstellungen › Firma** den **Kontoinhaber** ein. Die Bank deines Kunden vergleicht den Empfängernamen bei der Überweisung mit dem Inhaber des Kontos (Empfängerüberprüfung, seit Oktober 2025) und warnt sonst. Der Kontoinhaber steht auch in der Bankspalte der Fußzeile und in der E-Rechnung.
 
 Der Code steht nur auf Rechnungen in Euro mit Zahlbetrag und nur, wenn in den Firmendaten eine IBAN steht. Stornorechnungen und Korrekturen bekommen keinen, Rechnungen per [Lastschrift](#lastschrift) auch nicht. Mahnungen tragen den Code über den offenen Gesamtbetrag samt Gebühren und Zinsen. Im [Entwurfs-PDF](rechnungen.md#entwurf-als-pdf) steht an seiner Stelle ein Platzhalter.
 
@@ -54,32 +58,32 @@ Der Code steht nur auf Rechnungen in Euro mit Zahlbetrag und nur, wenn in den Fi
 
 Wähle im Rechnungseditor unter **Zahlungsart** **Bereits bezahlt**. Trag unter **Bezahlt über** den Namen des Zahlungsdienstleisters (etwa eBay oder PayPal) oder `bar` ein und unter **Bezahlt am** das Zahlungsdatum. Es darf vor dem Rechnungsdatum liegen.
 
-Das PDF nennt die erfolgte Zahlung und enthält weder Zahlungsfrist noch Bankverbindung oder GiroCode. In ZUGFeRD und XRechnung steht der Rechnungsbetrag als bereits gezahlt (BT-113), der Zahlbetrag (BT-115) ist null; Fälligkeit und Zahlungsbedingungen entfallen damit (BR-CO-25). Die Zahlungsart (BT-81) ist 10 bei `bar`, sonst 68 (Online-Zahlungsdienst, [UNTDID 4461](https://service.unece.org/trade/untdid/d16b/tred/tred4461.htm)). Der Vermerk bucht keinen Zahlungseingang. Die Rechnung bleibt offen, bis du die Zahlung im [Bankabgleich](bank.md) oder [Kassenbuch](kasse.md) zuordnest.
+Das PDF nennt die erfolgte Zahlung und enthält weder Zahlungsfrist noch Bankverbindung oder GiroCode; die E-Rechnung weist den Betrag als bezahlt aus. **Der Vermerk bucht keinen Zahlungseingang.** Die Rechnung bleibt offen, bis du die Zahlung im [Bankabgleich](bank.md) oder [Kassenbuch](kasse.md) zuordnest.
 
 ## Lastschrift
 
 Statt auf die Überweisung zu warten, ziehst du den Betrag per SEPA-Lastschrift ein. Dafür braucht es die Gläubiger-ID in den [Firmendaten](einrichtung.md#firmendaten) und ein gültiges [Mandat des Kunden](kontakte.md#sepa-lastschriftmandate), seine Einzugsermächtigung.
 
-Im Rechnungseditor stellst du die **Zahlungsart** auf **SEPA-Lastschrift**; das jüngste gültige Mandat des Kunden ist vorgewählt. Solange noch keins gewählt ist, erklärt ein Hinweis unter dem Feld das Mandat; hat der Kunde keins, führt ein Link zu den Mandaten beim Kontakt (öffnet in einem neuen Tab, der Entwurf bleibt stehen). Eingezogen wird am Fälligkeitstag, also Rechnungsdatum plus Zahlungsziel.
+Im Rechnungseditor stellst du die **Zahlungsart** auf **SEPA-Lastschrift**; das jüngste gültige Mandat des Kunden ist vorgewählt. Hat der Kunde keins, führt ein Link zu den Mandaten beim Kontakt. Eingezogen wird am Fälligkeitstag, also Rechnungsdatum plus Zahlungsziel.
 
-**Hinweis auf der Rechnung.** Statt der Bitte um Überweisung steht unter der Summe: „Den Betrag von … ziehen wir am … per SEPA-Lastschrift von Ihrem Konto … ein (Mandatsreferenz …, Gläubiger-ID …).“ Das ist die Vorabankündigung (Pre-notification) mit Betrag und Tag, die das Rulebook vor jedem Einzug verlangt; sie darf Teil der Rechnung sein ([SDD Core Rulebook](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC016-06%202025%20SDD%20Core%20Rulebook%20version%201.2.pdf) v1.2, PT-04.02; [Clarification Paper](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC132-17%20v5.1%20Clarification%20Paper%20SDD%20Core%20and%20SDD%20B2B%20scheme%20rulebooks.pdf) EPC132-17 v5.1, Kap. 2.6). Ohne andere Absprache mit dem Kunden muss sie spätestens 14 Kalendertage vor dem Einzug bei ihm sein (Kap. 4.3.4); ein kürzeres Zahlungsziel setzt eine solche Absprache voraus, etwa im Mandat. Einen GiroCode gibt es dann nicht, damit der Kunde nicht doppelt zahlt.
+**Hinweis auf der Rechnung.** Statt der Bitte um Überweisung steht unter der Summe: „Den Betrag von … ziehen wir am … per SEPA-Lastschrift von Ihrem Konto … ein (Mandatsreferenz …, Gläubiger-ID …).“ Das ist die Vorabankündigung, die vor jedem Einzug nötig ist ([SDD Core Rulebook](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC016-06%202025%20SDD%20Core%20Rulebook%20version%201.2.pdf)). Ohne andere Absprache muss sie spätestens 14 Kalendertage vor dem Einzug beim Kunden sein; ein kürzeres Zahlungsziel setzt eine Absprache voraus, etwa im Mandat. Einen GiroCode gibt es dann nicht, damit der Kunde nicht doppelt zahlt.
 
-**In der E-Rechnung** steht die Zahlungsart 59 (SEPA-Lastschrift nach UNTDID 4461) mit Mandatsreferenz (BT-89), Gläubiger-ID (BT-90) und IBAN des Kunden (BT-91), ohne die eigene Bankverbindung, wie es XRechnung verlangt (BR-DE-25-a, BR-DE-25-b, BR-DE-30, BR-DE-31). Die Zahlungsbedingungen (BT-20) enthalten denselben Hinweis wie das PDF. Der KoSIT-Validator prüft das in der CI.
+**In der E-Rechnung** stehen Lastschrift, Mandatsreferenz, Gläubiger-ID und IBAN des Kunden und derselbe Hinweis wie im PDF.
 
-**Vor dem Festschreiben** prüft Haben: Gläubiger-ID vorhanden, Mandat des Kunden der Rechnung, Mandat am Einzugstag gültig (nicht widerrufen, nicht nach 36 Monaten ohne Einzug abgelaufen), Rechnung in Euro und ohne Skonto, denn eingezogen wird der volle Betrag. Storno und Rechnungskorrektur werden nie eingezogen; sie bekommen die Zahlungsart Überweisung.
+**Vor dem Festschreiben** prüft Haben: Gläubiger-ID vorhanden, Mandat des Kunden der Rechnung, Mandat am Einzugstag gültig ([nicht widerrufen, nicht verfallen](kontakte.md#sepa-lastschriftmandate)), Rechnung in Euro und ohne Skonto, denn eingezogen wird der volle Betrag. Storno und Rechnungskorrektur werden nie eingezogen; sie bekommen die Zahlungsart Überweisung.
 
-**Wiederkehrende Rechnungen** haben dieselbe Zahlungsart. Jede Rechnung nimmt das jüngste Mandat des Kunden, das an ihrem Fälligkeitstag gilt; so geht es nach einem neuen Mandat ohne Änderung an der Vorlage weiter. Gibt es keins, entsteht für den Termin keine Rechnung; die Vorlage zeigt den Grund, und der nächste Lauf holt den Termin nach, sobald ein Mandat da ist. Liegt der Fälligkeitstag des nachgeholten Termins dann schon zurück, nimmt die Rechnung das am Tag des Laufs gültige Mandat; Rechnungsdatum und Zahlungsziel passt du vor dem Festschreiben an, denn eingezogen wird erst nach der Vorabankündigung.
+**Wiederkehrende Rechnungen** haben dieselbe Zahlungsart; jede Rechnung nimmt das jüngste am Fälligkeitstag gültige Mandat. Gibt es keins, entsteht keine Rechnung, und die Vorlage zeigt den Grund; der nächste Lauf holt den Termin nach, sobald ein Mandat da ist. Passe dann Rechnungsdatum und Zahlungsziel vor dem Festschreiben an, denn eingezogen wird erst nach der Vorabankündigung.
 
 ### Sammeldatei für die Bank
 
-Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechnungen mit Zahlungsart Lastschrift, die noch in keiner Datei waren. Du wählst das **Konto, auf das das Geld kommt** (Gläubigerkonto), und die Rechnungen und lädst mit **Lastschriftdatei erzeugen** eine SEPA-Datei im Format pain.008.001.08 herunter, die du im Online-Banking hochlädst. Das Format folgt der [Anlage 3 des DFÜ-Abkommens](https://www.ebics.de/de/datenformate/gueltige-version) der Deutschen Kreditwirtschaft (Version 3.9, Schema `pain.008.001.08_GBIC_5.xsd`; Version 26.11 behält es ab 15. November 2026 bei); ein Test prüft jede Datei gegen dieses Schema und das von ISO 20022.
+Unter **Verkauf › Lastschriften** stehen alle festgeschriebenen, offenen Rechnungen mit Zahlungsart Lastschrift, die noch in keiner Datei waren. Du wählst das **Konto, auf das das Geld kommt** (Gläubigerkonto), und die Rechnungen und lädst mit **Lastschriftdatei erzeugen** eine SEPA-Datei (pain.008, nach dem [DFÜ-Abkommen](https://www.ebics.de/de/datenformate/gueltige-version) der Deutschen Kreditwirtschaft) herunter, die du im Online-Banking hochlädst.
 
-- **Einzugstag** ist die Fälligkeit der Rechnung, frühestens der zweite TARGET-Geschäftstag nach heute. Die Bank muss die Lastschrift spätestens einen TARGET-Tag vor Fälligkeit an die Bank des Kunden geben ([SDD Core Rulebook](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC016-06%202025%20SDD%20Core%20Rulebook%20version%201.2.pdf) v1.2, Kap. 4.3.4). TARGET-Tage sind Montag bis Freitag außer Neujahr, Karfreitag, Ostermontag, 1. Mai, 25. und 26. Dezember ([Bundesbank](https://www.bundesbank.de/resource/blob/749314/edbf269e7e236ff9dcf3e95dab122a0b/472B63F073F071307366337C94F8C870/feiertage-in-deutschland-1-data.pdf)). Hat deine Bank eine frühere Annahmeschlusszeit, lade die Datei entsprechend früher hoch.
-- **Frühestens 14 Kalendertage vor Fälligkeit** lässt sich eine Lastschrift einreichen (Kap. 4.3.4); spätere Rechnungen stehen mit dem Tag in der Liste, ab dem sie gehen.
-- **Erst- oder Folgelastschrift:** Die erste Lastschrift aus Haben auf ein neues Mandat ist eine Erstlastschrift (FRST), alle weiteren und die auf übernommene Mandate Folgelastschriften (RCUR). FRST ist seit 2016 optional; die Banken nehmen auch eine erste Lastschrift mit RCUR an ([Clarification Paper](https://www.europeanpaymentscouncil.eu/sites/default/files/kb/file/2026-09/EPC132-17%20v5.1%20Clarification%20Paper%20SDD%20Core%20and%20SDD%20B2B%20scheme%20rulebooks.pdf) EPC132-17 v5.1, Kap. 2.7; Anlage 3, Kap. 2.2.2.5).
-- **Ein Sammler je Einzugstag, Verfahren und Sequenz.** Die Bank schreibt jeden Sammler als eine Summe gut (Sammelbuchung); der Bankabgleich teilt sie auf die Rechnungen auf. Im Verwendungszweck steht „Rechnung“ und die Nummer. Basis- und Firmenlastschriften (CORE und B2B) erzeugst du in getrennten Dateien; eine pain.008-Datei darf sie nicht mischen (Anlage 3, `LclInstrm`).
-- **Mandat:** Es muss am Einzugstag gelten. Jede Lastschrift aus Haben zählt als Einzug, auch wenn sie später zurückkommt; ab ihrem Einzugstag laufen die 36 Monate bis zum Verfall neu.
-- Lastschriften gehen nur von Konten im EWR; außerhalb verlangt die Deutsche Kreditwirtschaft die Anschrift des Zahlungspflichtigen.
+- **Einzugstag** ist die Fälligkeit der Rechnung, frühestens der zweite Bankgeschäftstag (TARGET) nach heute. Hat deine Bank eine frühere Annahmeschlusszeit, lade die Datei entsprechend früher hoch.
+- **Frühestens 14 Kalendertage vor Fälligkeit** lässt sich eine Lastschrift einreichen; spätere Rechnungen stehen mit dem Tag in der Liste, ab dem sie gehen.
+- Die Bank schreibt jeden Sammler als eine Summe gut; der Bankabgleich teilt sie auf die Rechnungen auf. Im Verwendungszweck steht „Rechnung“ und die Nummer.
+- Basis- und Firmenlastschriften (CORE und B2B) erzeugst du in getrennten Dateien.
+- Das Mandat muss am Einzugstag gelten. Jede Lastschrift zählt als Einzug für den [Verfall nach 36 Monaten](kontakte.md#sepa-lastschriftmandate), auch wenn sie zurückkommt.
+- Lastschriften gehen nur von Konten im EWR.
 
 Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabgleich die Gutschrift zuordnet. Unter **Erzeugte Dateien** lädst du jede Datei erneut herunter; Datei und Lastschriften lassen sich nicht ändern oder löschen.
 
@@ -87,7 +91,7 @@ Gebucht wird beim Erzeugen nichts. Die Rechnung bleibt offen, bis der Bankabglei
 
 Die folgenden Einstiege zum Mahnen erscheinen, wenn **Mahnwesen** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) eingeschaltet ist. Bereits erstellte Mahnungen kannst du weiterhin als PDF öffnen.
 
-Unter **Rechnungen › Mahnwesen** stehen alle überfälligen Rechnungen: festgeschrieben, nicht storniert, mit offenem Betrag und abgelaufener Fälligkeit. Ob eine Rechnung bezahlt ist, ergibt sich aus den Zuordnungen im [Bankabgleich](bank.md) und den Bareinnahmen im [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Je Rechnung siehst du, auch am Handy, ihre Nummer mit Link auf die Rechnung, wie viele Tage sie überfällig ist, den offenen Betrag und die letzte Mahnung mit ihrer Frist.
+Unter **Rechnungen › Mahnwesen** stehen alle überfälligen Rechnungen: festgeschrieben, nicht storniert, mit offenem Betrag und abgelaufener Fälligkeit. Ob eine Rechnung bezahlt ist, ergibt sich aus den Zuordnungen im [Bankabgleich](bank.md), auch zu [von Hand eingetragenen](bank-von-hand.md) Umsätzen, und den Bareinnahmen im [Kassenbuch](kasse.md#rechnung-bar-bezahlt). Je Rechnung siehst du, auch am Handy, ihre Nummer mit Link auf die Rechnung, wie viele Tage sie überfällig ist, den offenen Betrag und die letzte Mahnung mit ihrer Frist.
 
 Der Knopf rechts schlägt die nächste Stufe vor:
 
@@ -112,9 +116,15 @@ Im Formular legst du fest:
 | Mahngebühr | Vorschlag je Stufe aus den Einstellungen, höchstens 1.000 € |
 | Verzugszinsen | Geschäftskunde: Basiszinssatz plus 9 Prozentpunkte, Verbraucher: plus 5 (§ 288 BGB). Taggenau ab dem Tag nach der Fälligkeit bis heute, auf 365 Tage, auf den offenen Betrag. Nur mit Basiszinssatz in den Einstellungen. |
 | Verzugspauschale | 40 € nach § 288 Abs. 5 BGB, nur gegenüber Geschäftskunden |
-| Einleitung und Schluss | Vorlage je Stufe, frei änderbar, auch [fett, kursiv, unterstrichen und Listen](rechnungen.md#fett-kursiv-unterstrichen-und-listen). Gibt es einen [Standard-Textbaustein](rechnungen.md#standard-je-belegart) für die Stufe, steht sein Kopftext als Einleitung bzw. sein Fußtext als Schluss da, sonst die Vorlage der Stufe. Die Anrede „Sehr geehrte Damen und Herren,“ setzt Haben selbst davor; ein Standard-Kopftext beginnt deshalb ohne eigene Anrede |
+| Einleitung und Schluss | Vorlage je Stufe oder der [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart) der Stufe, frei änderbar, auch [fett, kursiv und Listen](rechnungen-texte.md#fett-kursiv-unterstrichen-und-listen). Die Anrede „Sehr geehrte Damen und Herren,“ setzt Haben selbst davor |
 
-Unter dem Formular siehst du die Forderung mit Gesamtbetrag. **Vorschau**, **Entwurf als PDF** und **… erstellen** stehen oben rechts im Kopf. **Vorschau** zeigt das Blatt der Mahnung, während du Stufe, Frist, Gebühr und Texte änderst, von rechts über das Formular oder neben ihm angeheftet, mit dem Zahnrad für die Gestaltung ([wie bei der Rechnung](rechnungen.md#vorschau), ohne Artikelnummer und Spalte USt, die eine Mahnung nicht hat). **Entwurf als PDF** zeigt die Mahnung vorher mit dem Vermerk „ENTWURF“ und einem Platzhalter statt des GiroCodes, mit denselben Prüfungen und Beträgen wie beim Erstellen ([Entwurf als PDF](rechnungen.md#entwurf-als-pdf)); gespeichert wird dabei nichts. **… erstellen** speichert die Mahnung mit PDF und öffnet es. Das PDF hat denselben Briefbogen wie die Rechnung, in der aktuellen Gestaltung: Rechnungsnummer und -datum, Fälligkeit, offener Betrag, Gebühren und Zinsen, Gesamtbetrag und Zahlungsaufforderung mit IBAN. Mahnungen sind wie verschickte Schreiben unveränderlich (Trigger); eine falsche Mahnung ersetzt du durch eine neue. Bereits erstellte Mahnungen behalten ihr PDF; Zeichen wie `*`, die dort als Text stehen, bleiben also stehen.
+Unter dem Formular steht die Forderung mit Gesamtbetrag. Oben rechts im Kopf:
+
+- **Vorschau** zeigt das Blatt der Mahnung, während du änderst ([wie bei der Rechnung](rechnungen.md#vorschau)).
+- **Entwurf als PDF** zeigt sie mit dem Vermerk „ENTWURF“, ohne zu speichern ([Entwurf als PDF](rechnungen.md#entwurf-als-pdf)).
+- **… erstellen** speichert die Mahnung mit PDF und öffnet es: im Briefbogen der Rechnung mit Rechnungsnummer und -datum, Fälligkeit, offenem Betrag, Gebühren und Zinsen, Gesamtbetrag und Zahlungsaufforderung mit IBAN.
+
+Eine erstellte Mahnung ist wie ein verschicktes Schreiben unveränderlich; eine falsche ersetzt du durch eine neue.
 
 Auf der Seite der Rechnung stehen alle Mahnungen mit Link zum PDF, bei überfälligen Rechnungen auch der Knopf für die nächste Stufe.
 

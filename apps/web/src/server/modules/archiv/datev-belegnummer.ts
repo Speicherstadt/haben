@@ -6,17 +6,26 @@ const BELEGFELD_LENGTH = 36;
 
 const UUID_PATTERN = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 
-/** Die Belegnummer ohne Leerraum und unabhängig von Groß- und Kleinschreibung. */
+/**
+ * Ohne führende Nullen: Die DATEV einer Kanzlei schreibt die Nummer 04711 als 4711 ins Belegfeld 1. Eine Nummer nur aus
+ * Nullen behält eine, sonst träfe sie jedes leere Feld.
+ */
+const ohneFuehrendeNullen = (nummer: SQL) => sql<string>`regexp_replace(${nummer}, '^0+(?=.)', '')`;
+
+/**
+ * Die Belegnummer ohne Leerraum und führende Nullen, unabhängig von Groß- und Kleinschreibung. Der Index
+ * lexoffice_vouchers_number_normalized (schema.ts) hat genau diesen Ausdruck.
+ */
 export const datevNormalisierteNummer = (feld: string | SQL) =>
-  sql<string>`lower(regexp_replace(${typeof feld === "string" ? sql.raw(feld) : feld}, '\\s+', '', 'g'))`;
+  ohneFuehrendeNullen(sql`lower(regexp_replace(${typeof feld === "string" ? sql.raw(feld) : feld}, '\\s+', '', 'g'))`);
 
 function sevdeskNummern(alias: string) {
   const number = sql.raw(`${alias}.number`);
   const laenge = sql.raw(String(BELEGFELD_LENGTH));
   return {
-    erlaubteZeichen: sql`lower(right(regexp_replace(${number}, '[^0-9A-Za-z$&%*+/-]', '', 'g'), ${laenge}))`,
-    hintereZeichen: sql`lower(regexp_replace(right(${number}, ${laenge}), '\\s+', '', 'g'))`,
-    hintereZeichenOhneLeerraum: sql`lower(right(regexp_replace(${number}, '\\s+', '', 'g'), ${laenge}))`,
+    erlaubteZeichen: ohneFuehrendeNullen(sql`lower(right(regexp_replace(${number}, '[^0-9A-Za-z$&%*+/-]', '', 'g'), ${laenge}))`),
+    hintereZeichen: ohneFuehrendeNullen(sql`lower(regexp_replace(right(${number}, ${laenge}), '\\s+', '', 'g'))`),
+    hintereZeichenOhneLeerraum: ohneFuehrendeNullen(sql`lower(right(regexp_replace(${number}, '\\s+', '', 'g'), ${laenge}))`),
     lang: sql<boolean>`length(${number}) > ${laenge}`,
   };
 }
@@ -59,7 +68,7 @@ export function datevVoucherNumberMatches(alias: string, value: SQL): SQL<boolea
     or ${truncatedNumberMatches(alias, value)}))`;
 }
 
-/** Gibt es zur Belegnummer der Buchung einen Beleg? Ohne Leerzeichen, Groß-/Kleinschreibung egal. */
+/** Gibt es zur Belegnummer der Buchung einen Beleg? Ohne Leerzeichen und führende Nullen, Groß-/Kleinschreibung egal. */
 export function datevVoucherFound(field: string): SQL<boolean> {
   return sql<boolean>`exists (select 1 from lexoffice_vouchers v where ${datevVoucherNumberMatches("v", sql.raw(field))})`;
 }

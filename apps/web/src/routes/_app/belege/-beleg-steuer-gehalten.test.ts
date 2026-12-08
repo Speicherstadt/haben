@@ -33,7 +33,15 @@ function findeKnopf(node: ReactNode, label: string): ReactElement<{ onClick?: ()
     return null;
   }
   if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(node)) return null;
-  if (typeof node.type === "function") return findeKnopf((node.type as (props: unknown) => ReactNode)(node.props), label);
+  if (typeof node.type === "function") {
+    try {
+      return findeKnopf((node.type as (props: unknown) => ReactNode)(node.props), label);
+    } catch (error) {
+      // Hilfskomponenten mit Hooks (wie FundMarke) laufen ohne React-Renderer nicht und enthalten hier keinen Knopf
+      if (error instanceof Error && error.message.includes("Hooks can only be called")) return null;
+      throw error;
+    }
+  }
   if (node.type === "button" && node.props.children === label) return node;
   return findeKnopf(node.props.children, label);
 }
@@ -83,6 +91,7 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
         positionen = typeof up === "function" ? up(positionen) : up;
       },
       steuerLautBeleg,
+      zusatzSaetze: [],
       setSteuerLautBeleg: (up: SteuerLautBeleg | ((prev: SteuerLautBeleg) => SteuerLautBeleg)) => {
         steuerLautBeleg = typeof up === "function" ? up(steuerLautBeleg) : up;
       },

@@ -9,7 +9,7 @@ import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActio
 import { Status } from "../../components/Status.tsx";
 import { RHYTHMUS_LABELS } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import { type KartenStatus, type Kontokarte, saldoSeitText } from "../../lib/kontenkarten.ts";
-import { ibanKurz, nachDringlichkeit } from "../../lib/verbindungen.ts";
+import { ibanKurz, nachDringlichkeit, statusOhneKonto, WAHL_OFFEN } from "../../lib/verbindungen.ts";
 import { type KontoAbruf, LoesungKnopf, type Zugang } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
 
@@ -98,17 +98,18 @@ export function zeilenDerGruppe(data: Seite, gruppe: Kontokarte["gruppe"]): Zeil
   const fehlgeschlagen = (fehler: string | null): KartenStatus | null =>
     fehler ? { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } : null;
   if (gruppe === "banken") {
+    // Wartet die Zustimmung auf die Wahl der Konten (#2168), steht sie hier, bis die Person gewählt hat
     for (const c of data.sync.connections.filter((c) => ohne(c.accounts.map((a) => a.bankAccountId))))
       zeilen.push({
         key: c.id,
         name: c.aspspName,
         kontoId: null,
-        kennung: "Abruf · kein Konto in Haben",
+        kennung: c.status === "wahl" ? "Abruf · Konten noch nicht gewählt" : "Abruf · kein Konto in Haben",
         abruf: "",
         saldo: null,
         saldoSeit: null,
         offen: 0,
-        status: c.status === "fehler" ? fehlgeschlagen(c.lastError ?? "Fehler") : null,
+        status: statusOhneKonto(c.status),
         zugang: { art: "enablebanking", verbindungId: c.id },
         fehler: c.status === "fehler" ? c.lastError : null,
       });
@@ -183,6 +184,8 @@ export function zeilenMenue(
   if (id && !z && !gebunden) items.push({ key: "datei", label: "Datei importieren …", onSelect: () => dateiFuer(id) });
   if (id && amazon?.konten.has(id)) items.push(amazonMenuePunkt(amazon));
   if (id) items.push({ key: "name", label: "Name und Zweck …", onSelect: () => nameUndZweck(id) });
+  if (z?.art === "enablebanking" && abruf.finde(z).eb?.kontenwahl)
+    items.push({ key: "waehlen", label: "Konten wählen …", disabled: abruf.eb.gesperrt, onSelect: () => abruf.kontenWaehlen(z) });
   if (z) {
     const label = z.art === "psp" ? "Bearbeiten …" : z.art === "fints" ? "Zugang ändern" : "Neu anmelden";
     const gesperrt = f ? abruf.fints.gesperrt || abruf.fints.verbinden : false;
@@ -194,7 +197,7 @@ export function zeilenMenue(
     const trennt = (f && abruf.fints.laeuft(f) === "trennen") || false;
     const label = z.art === "psp" ? "Verbindung entfernen" : trennt ? "Trenne …" : "Trennen";
     const gesperrt = f ? abruf.fints.gesperrt : z.art === "enablebanking" ? abruf.eb.gesperrt : false;
-    items.push({ key: "trennen", label, trenner: true, disabled: gesperrt, beschreibung: grund(true), onSelect: () => abruf.trennen(z) });
+    items.push({ key: "trennen", label, danger: true, trenner: true, disabled: gesperrt, beschreibung: grund(true), onSelect: () => abruf.trennen(z) });
   }
   return items;
 }
@@ -289,8 +292,8 @@ function VerbindungsZeile({
             />
           )}
           {!zeile.kontoId && zeile.status && z && (
-            <button type="button" className="btn btn-sm" onClick={() => abruf.zugangAendern(z)}>
-              {z.art === "enablebanking" ? "Neu anmelden" : "Zugang ändern"}
+            <button type="button" className="btn btn-sm" onClick={() => (zeile.status?.text === WAHL_OFFEN ? abruf.kontenWaehlen(z) : abruf.zugangAendern(z))}>
+              {zeile.status.text === WAHL_OFFEN ? "Konten wählen" : z.art === "enablebanking" ? "Neu anmelden" : "Zugang ändern"}
             </button>
           )}
           {/* Abruf und `⋯` zusammen: am Handy stehen sie rechts neben dem Namen, der Knopf zum Status unten (bank.css) */}

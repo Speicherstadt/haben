@@ -24,32 +24,14 @@ Freiberuflern und kleinen GmbHs beim Buchen am meisten fehlt. Wünsche kommen al
 Kommentar, ob und wo es ins Board kommt, oder eine Rückfrage; was umgesetzt ist, steht im jeweiligen
 Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/releases).
 
-## Vorschlag zur Abstimmung: Ist-Kosten je Kostenstelle
+## In Abstimmung
 
-Externe Projektwerkzeuge sollen gebuchte Kosten aus Haben lesen und mit ihrer Planung vergleichen können.
-Die Schnittstelle ist in [#1957](https://github.com/Speicherstadt/haben/issues/1957) vorgeschlagen und noch
-nicht verfügbar. Die Betragsgrundlage liefert die Kostenstellenauswertung
-([Auswertungen](auswertungen.md), [#313](https://github.com/Speicherstadt/haben/issues/313)).
-
-- Ein eigenes Leserecht für API-Tokens erlaubt die Abfrage nach Buchungszeitraum und KOST1. Die Abfrage
-  unterscheidet alle Kosten, eine konkrete Kostenstellenkennung und „Ohne Kostenstelle“. Archivierte
-  Kostenstellen bleiben anhand ihrer gebuchten Kennung abrufbar.
-- Jeder Eintrag steht für eine Aufwandszeile der Auswertung. Er enthält die stabile Buchungszeilen-ID,
-  die Buchungs-ID, den Buchungstag, die gebuchte KOST1-Kennung oder `null` und den Betrag in EUR-Cent
-  als Soll minus Haben. Die Beleg-ID ist vorhanden, soweit die Buchung einem Beleg zugeordnet werden kann.
-  Sie erteilt kein zusätzliches Leserecht auf den Beleg oder sein Original. Die Seitenfolge verwendet
-  Buchungstag und Buchungszeilen-ID. Ein neuer Abruf des Zeitraums erfasst auch später nachgebuchte Zeilen.
-- Gegenbuchungen behalten die KOST1-Kennung der ursprünglichen Buchung und erscheinen mit ihrem Buchungstag,
-  Betrag und einem Verweis auf die ursprüngliche Buchungs-ID. Wird ein stornierter Beleg neu erfasst,
-  liefert die neue Kostenzeile den Verweis auf den ersetzten Beleg direkt mit (ohne zusätzliches Leserecht
-  `belege:lesen`). Entwürfe und Zahlungen ohne zusätzlichen Aufwand liefern keine Kostenzeile.
-
-Zur Abnahme wird ein Beleg über 119,00 € mit separat gebuchter Vorsteuer auf 60,00 € und 40,00 € Aufwand
-aufgeteilt. Eine Zahlung über 59,50 € erzeugt keinen weiteren Aufwand. Der Belegstorno liefert
-−60,00 € und −40,00 € an seinem Buchungstag. Bei erneuter Buchung auf eine andere Kostenstelle erscheinen
-die Kosten dort, mit dem Bezug zum ersetzten Beleg. API und Kostenstellenauswertung müssen je Kostenstelle
-und Zeitraum dieselbe Summe liefern, auch für Buchungen ohne Zuordnung. Leserecht, Filter und Seitenfolge
-werden im OpenAPI-Vertrag dokumentiert und geprüft.
+- **Ist-Kosten je Kostenstelle über die REST-API**, damit Projektwerkzeuge gebuchte Kosten mit ihrer Planung
+  vergleichen können: Vorschlag und Abnahmefall in [#1957](https://github.com/Speicherstadt/haben/issues/1957),
+  noch nicht verfügbar. Heute zeigt die [Kostenstellenauswertung](buchhaltung.md#kostenstellen) die Beträge.
+- **Lohn für Angestellte:** voll abrechnen oder beim Gesellschafter-Geschäftsführer und Minijobs bleiben
+  ([#1205](https://github.com/Speicherstadt/haben/issues/1205)); die übrigen offenen Punkte stehen im
+  [Plan zum Lohn](lohn-plan.md#offen).
 
 ## Bewusst nicht
 
@@ -72,7 +54,7 @@ werden im OpenAPI-Vertrag dokumentiert und geprüft.
 | Storno, Korrektur und ELSTER über die API | Über die API schreibt nur ein eigenes Recht bereits bezahlte Entwürfe einer Quelle fest ([#1918](https://github.com/Speicherstadt/haben/issues/1918)); was eine Rechnung zurücknimmt oder ans Finanzamt geht, bleibt ein Klick in Haben ([#96](https://github.com/Speicherstadt/haben/issues/96), [#104](https://github.com/Speicherstadt/haben/issues/104)) |
 | Frei vergebene Rechnungsnummer je Entwurf | Nummern vergibt Haben beim Festschreiben aus dem Nummernkreis; eine Nummer von Hand müsste Eindeutigkeit und Zähler selbst absichern ([#328](https://github.com/Speicherstadt/haben/issues/328)) |
 | Bankumsatz frei auf jedes Konto mit Steuerschlüssel buchen | Voranmeldung, EÜR und E-Bilanz hängen an den Kategorien; im Bankabgleich wird [direkt auf eine Kategorie gebucht](bank.md#auf-eine-kategorie-buchen), auch auf ein [eigenes Aufwandskonto](buchhaltung.md#eigene-konten) mit geerbter Zuordnung. Was ohne Bankumsatz gebucht werden muss, etwa eine Sachentnahme, geht als [freie Buchung mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen) ([#324](https://github.com/Speicherstadt/haben/issues/324), [#502](https://github.com/Speicherstadt/haben/issues/502)) |
-| Personenkonten im Journal | Offene Posten führt Haben je Rechnung und Beleg; Personenkonten braucht die Steuerberatung im DATEV-Export, dort setzt Haben sie ein ([Personenkonten](auswertungen.md#personenkonten)) ([#327](https://github.com/Speicherstadt/haben/issues/327)) |
+| Personenkonten im Journal | Offene Posten führt Haben je Rechnung und Beleg; Personenkonten braucht die Steuerberatung im DATEV-Export, dort setzt Haben sie ein ([Personenkonten](exporte.md#personenkonten)) ([#327](https://github.com/Speicherstadt/haben/issues/327)) |
 | Texterkennung (OCR) vor dem Modell | Für Scans und Fotos liest ein Vision-Modell besser als OCR mit Textmodell; eine OCR-Engine wäre eine weitere Abhängigkeit im Container ([#128](https://github.com/Speicherstadt/haben/issues/128), [#329](https://github.com/Speicherstadt/haben/issues/329)) |
 | Getrennte Verzeichnisse für Kunden und Lieferanten | Eine Firma ist oft beides und stünde sonst doppelt drin; ein Kontakt hat die Rollen Kunde und Lieferant ([#224](https://github.com/Speicherstadt/haben/issues/224)) |
 | Zweite Farbe auf Rechnungen | Text und Beträge in der Akzentfarbe lesen sich schlecht; die Grautöne leiten sich aus der Akzentfarbe ab ([#222](https://github.com/Speicherstadt/haben/issues/222)) |

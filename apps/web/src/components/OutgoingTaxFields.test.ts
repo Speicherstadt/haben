@@ -73,6 +73,8 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   it("nennt in der Auswahl den Klartext mit einem Satz, den Paragrafen im Hinweis darunter", () => {
     for (const option of options(false)) {
       expect(option.label).toBe(TAX_TREATMENTS[option.value as TaxTreatment].label);
+      // Die kurze Form mit Ort steht im geschlossenen Feld und überall, wo der Name ohne Gruppe steht (#2223)
+      expect(option.closedLabel).toBe(TAX_TREATMENTS[option.value as TaxTreatment].kurz);
       expect(option.description).toMatch(/^[A-ZÄÖÜ].*\.$/);
       expect(`${option.label} ${option.description}`).not.toContain("§");
       // Am Handy bricht „USt-IdNr.“ sonst am Bindestrich um: geschützter Bindestrich (U+2011)
@@ -85,7 +87,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       expect(treatmentHint(value, false)).toContain("USt\u2011IdNr.");
       expect(treatmentHint(value, false)).not.toContain("USt-IdNr.");
     }
-    // Reverse Charge und „Leistungsort EU“ unterscheidet schon der Satz, nicht erst der Hinweis nach der Wahl
+    // Reverse Charge und die nicht steuerbare Leistung im EU-Ausland unterscheidet schon der Satz, nicht erst der Hinweis nach der Wahl
     expect(sentence("eu_sonstige")).toMatch(/^Nur wenn kein Reverse Charge gilt/);
     expect(sentence("drittland")).toContain("in Deutschland ohne Umsatzsteuer");
     expect(sentence("kleinunternehmer")).not.toMatch(/Kleinunternehmer\.$/);
@@ -94,10 +96,27 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(render()).toContain("nach § 19 UStG");
   });
 
+  it("nennt bei Auslandsleistungen auch das Nutzungsrecht, nicht nur die Dienstleistung (§ 3 Abs. 9 UStG); die Namen bleiben unterscheidbar", () => {
+    for (const key of ["reverse_charge", "drittland", "eu_sonstige"] as const) {
+      const option = options(false).find((value) => value.value === key)!;
+      expect(option.description, key).toContain("Dienstleistung oder Nutzungsrecht");
+      expect(treatmentHint(key, false), key).toContain("Nutzungsrecht");
+    }
+    // Der Ort steht in der Gruppe; innerhalb einer Gruppe unterscheiden sich die Namen in den ersten 30 Zeichen
+    for (const group of treatmentGroups(false)) {
+      const labels = group.options.map((option) => option.label);
+      expect(new Set(labels.map((label) => label.slice(0, 30))).size, group.title).toBe(labels.length);
+    }
+    // Eine Liste, alle Gruppen: gleiche Namen würden Tastatur und Screenreader nicht unterscheiden
+    const alle = treatmentGroups(false).flatMap((group) => group.options.map((option) => option.label));
+    expect(new Set(alle).size).toBe(alle.length);
+  });
+
   it("zeigt im Knopf die gewählte Behandlung", () => {
     const html = render({ kleinunternehmer: false, treatment: "drittland" });
     expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-haspopup="listbox"[^>]*aria-expanded="false"/);
-    expect(html).toContain(`>${TAX_TREATMENTS.drittland.label}</span></button>`);
+    // Das geschlossene Feld zeigt die kurze Form mit Ort; die Liste trägt den Ort in der Gruppe (#2223)
+    expect(html).toContain(`>${TAX_TREATMENTS.drittland.kurz}</span></button>`);
   });
 
   it("behält bei Kleinunternehmern unter „steuerfrei“ den Satz zur eigenen Befreiung, sonst nicht", () => {
@@ -110,7 +129,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   it("zeigt eine unzulässige bisherige Behandlung schon geschlossen als Fehler direkt unter dem Feld, im selben Wortlaut wie den Grund in der Liste", () => {
     const html = render({ treatment: "ig_lieferung" });
     const reason = outgoingTaxIssues("ig_lieferung", null, true)[0]!;
-    expect(html).toContain(`>${TAX_TREATMENTS.ig_lieferung.label}</span></button>`);
+    expect(html).toContain(`>${TAX_TREATMENTS.ig_lieferung.kurz}</span></button>`);
     expect(html).toMatch(/<button[^>]*role="combobox"[^>]*aria-invalid="true"/);
     expect(options(true).find((option) => option.value === "ig_lieferung")?.disabledReason).toBe(reason);
     // Einmal, unter dem Feld, nicht noch einmal am Ende der Steuerangaben

@@ -119,7 +119,23 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: () => P
 export function draftInput(editor: InvoiceEditorFigures): DraftInput {
   const { advanceType, alreadyPaid, bankverbindungId, contactId, contactPersonId, currencyCode, deducted, discount, exchangeRate, exchangeRateDate, foreign } =
     editor;
-  const { format, grossPrices, groupedNumbering, initial, intro, issueDate, kind, language, lastschrift, mandateId, note, paidOn, paidVia, parsed } = editor;
+  const {
+    attachmentsInEInvoice,
+    format,
+    grossPrices,
+    groupedNumbering,
+    initial,
+    intro,
+    issueDate,
+    kind,
+    language,
+    lastschrift,
+    mandateId,
+    note,
+    paidOn,
+    paidVia,
+    parsed,
+  } = editor;
   const { delivery, paymentMethod, propertyRetention, quote, quoteId, references, schluss, serviceFrom, serviceTo, skonto, special } = editor;
   const { taxDetails, taxNote, taxTreatment, term, termValid, variant } = editor;
   return {
@@ -137,6 +153,7 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     note,
     propertyRetention: !quote && propertyRetention,
     groupedNumbering,
+    attachmentsInEInvoice: !quote && attachmentsInEInvoice,
     ...references,
     deliveryAddress: deliveryAddressInput(delivery),
     taxTreatment,

@@ -7,51 +7,80 @@ description: >-
 
 # Finanzamt
 
-Unter **Finanzamt** holst du Bescheide aus deinem ELSTER-Postfach und schreibst dem Finanzamt über ELSTER, ohne Mein ELSTER zu öffnen. Die Lohnsteuer-Anmeldung steht unter [Lohn](lohn.md#lohnsteuer-anmeldung), die Lohnsteuerbescheinigung unter [Lohn](lohn.md#lohnsteuerbescheinigung); ab 2026 übermittelst du sie in Mein ELSTER. Die Nachricht geht an das Finanzamt der Steuernummer aus den Einstellungen; für Einzelunternehmer ist das meist dieselbe Steuernummer wie für die Einkommensteuer. Gesendet wird wie bei der Voranmeldung mit Zertifikat und PIN, erst als Testübermittlung, dann echt.
+Unter **Finanzamt** holst du Bescheide aus deinem ELSTER-Postfach und schreibst dem Finanzamt über ELSTER, ohne Mein ELSTER zu öffnen.
+
+| Du willst … | Weg |
+| --- | --- |
+| Bescheide und Mitteilungen abholen | [Postfach abrufen](#bescheide-aus-dem-elster-postfach), auf Wunsch [täglich automatisch](#automatisch-abrufen) |
+| wissen, bis wann du Einspruch einlegen kannst | Spalte [„Einspruch bis“](#einspruchsfrist), danach [als geprüft abhaken](#als-geprüft-abhaken) |
+| weniger Einkommensteuer vorauszahlen | [Vorauszahlungen herabsetzen](#vorauszahlungen-herabsetzen) |
+| eine Fristverlängerung oder Rückfrage schicken | [Freie Nachricht](#freie-nachricht) |
+| ein neues Konto für Erstattungen melden | [Bankverbindung ändern](#bankverbindung-ändern) |
+
+- Die Nachricht geht an das Finanzamt der Steuernummer aus den Einstellungen; für Einzelunternehmer ist das meist dieselbe Steuernummer wie für die Einkommensteuer.
+- Gesendet wird mit Zertifikat und PIN wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben).
+- Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung stehen unter [Lohn](lohn.md#lohnsteuer-anmeldung).
 
 ## Bescheide aus dem ELSTER-Postfach
 
 **Postfach abrufen** holt alles Neue aus deinem ELSTER-Postfach: Steuerbescheide (Einkommensteuer, Umsatzsteuer, Gewerbesteuer-Messbescheid und andere), Mitteilungen des Finanzamts und die Daten zum Steuerbescheid. Die Dokumente landen im Dokumentenspeicher und stehen in der Liste mit Art, Jahr und Bescheiddatum; ein Klick öffnet das PDF.
 
-Damit Bescheide dort ankommen, musst du in Mein ELSTER einmal der elektronischen Bekanntgabe zustimmen. Bescheide, die nur per Brief kommen, kann Haben nicht abholen.
+> [!NOTE]
+> Damit Bescheide dort ankommen, musst du in Mein ELSTER einmal der elektronischen Bekanntgabe zustimmen. Bescheide, die nur per Brief kommen, kann Haben nicht abholen.
 
-Der Abruf läuft in drei Schritten, wie bei viking:
-
-1. **PostfachAnfrage** (Datenabholung Version 32) listet die bereitgestellten Bescheide und ihre Anhänge.
-2. Die Anhänge kommen über Otto (`libotto.so`, liegt bei ERiC) vom ELSTER-Server.
-3. **PostfachBestaetigung** meldet ELSTER die Abholung. Bestätigt wird nur, was vollständig gespeichert ist.
-
-ELSTER erwartet die Bestätigung innerhalb von 24 Stunden, sonst droht die Sperre der Hersteller-ID. Scheitert sie, zeigt die Seite einen Hinweis; der nächste Abruf holt die Bestätigung nach. Abgeholte Dokumente legt Haben nicht doppelt ab. Jeder Abruf und jede Bestätigung wird mit dem XML gespeichert, ebenso wie die Dokumente unveränderlich.
-
-Mit Testmerker liest ein Abruf nur die Test-Datenbank. Für die PostfachAnfrage gilt dort ein eigener Testmerker (700000001 laut ERiC-Entwicklerhandbuch); der allgemeine Wert gilt nur für Übermittlungen. Scheitert der Testabruf, nennt der Hinweis den Weg zum echten Abruf: den Haken „Nur Testübermittlung“ unter dem PIN-Feld ausschalten, dann heißt der Knopf „Postfach abrufen“. Auch der echte Abruf bestätigt die Abholung (siehe oben). Ohne ERiC bleibt der Haken sinnvoll, dann liefert Haben einen erfundenen Testbescheid, damit du die Seite ausprobieren kannst. Mit ERiC, aber ohne eigene Hersteller-ID nimmt ERiC gar keinen Abruf an, auch keinen zum Test: Statt PIN-Feld, Haken und Knopf steht dann ein Satz mit Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen).
+- **Bestätigung:** Haben bestätigt ELSTER die Abholung dessen, was vollständig gespeichert ist. ELSTER erwartet die Bestätigung innerhalb von 24 Stunden, sonst droht die Sperre der Hersteller-ID. Scheitert sie, zeigt die Seite einen Hinweis; der nächste Abruf holt sie nach.
+- **Ablage:** Abgeholte Dokumente legt Haben nicht doppelt ab; jeder Abruf wird mit dem XML unveränderlich gespeichert.
+- **Test:** Mit dem Haken **Nur Testübermittlung** unter dem PIN-Feld liest der Abruf nur die Test-Datenbank; im [simulierten Modus](elster-abgabe.md#simulierter-modus) liefert er einen erfundenen Testbescheid.
+- **Ohne eigene Hersteller-ID** nimmt ERiC keinen Abruf an; dann steht statt PIN-Feld und Knopf ein Link auf [Hersteller-ID beantragen](einrichtung-elster.md#hersteller-id-beantragen).
 
 ### Automatisch abrufen
 
-Mit Hersteller-ID und eingerichtetem ERiC kannst du beim Abruf „PIN verschlüsselt speichern und täglich automatisch abrufen“ wählen. Haben ruft dann sofort echt ab und speichert die PIN erst, wenn das klappt. Danach holt der Hintergrundjob das Postfach höchstens alle 20 Stunden selbst ab und bestätigt die Abholung; die 24-Stunden-Frist für die Bestätigung ist damit automatisch eingehalten. Ohne eigene Hersteller-ID ruht der automatische Abruf; die Seite sagt das, und „Ausschalten“ löscht die PIN wie sonst.
+Mit Hersteller-ID und eingerichtetem ERiC kannst du beim Abruf „PIN verschlüsselt speichern und täglich automatisch abrufen“ wählen.
 
-Die PIN liegt wie das Zertifikat mit AES-256-GCM verschlüsselt in der Datenbank (Schlüssel aus `HABEN_ENCRYPTION_KEY`) und landet nicht im Audit-Log; dort steht nur, wann sie gespeichert wurde. Wer Datenbank und Schlüssel hat, kann damit in deinem Namen über ELSTER senden. Lässt du beim Belegabruf oder bei Anträgen auf Abrufberechtigung (Jahreserklärung) das PIN-Feld leer, nutzt Haben ebenfalls die gespeicherte PIN. „Ausschalten“ löscht die PIN; ein neues Zertifikat schaltet den automatischen Abruf ebenfalls aus.
+1. Haben ruft sofort echt ab und speichert die PIN erst, wenn das klappt.
+2. Danach holt der Hintergrundjob das Postfach höchstens alle 20 Stunden selbst ab und bestätigt die Abholung; die 24-Stunden-Frist für die Bestätigung ist damit automatisch eingehalten.
+
+Lässt du beim Belegabruf oder bei Anträgen auf Abrufberechtigung (Jahreserklärung) das PIN-Feld leer, nutzt Haben die gespeicherte PIN. „Ausschalten“ löscht die PIN; ein neues Zertifikat schaltet den automatischen Abruf ebenfalls aus. Ohne eigene Hersteller-ID ruht der automatische Abruf; die Seite sagt das, und „Ausschalten“ löscht die PIN wie sonst.
+
+> [!WARNING]
+> Die PIN liegt wie das Zertifikat verschlüsselt in der Datenbank; im Audit-Log steht nur, wann sie gespeichert wurde. Wer Datenbank und Schlüssel hat, kann damit in deinem Namen über ELSTER senden.
 
 ### Einspruchsfrist
 
-Zu jedem Bescheid zeigt Haben unter „Einspruch bis“, bis wann du Einspruch einlegen kannst (§ 355 AO): ein Monat ab Bekanntgabe. Die Bekanntgabe gilt am vierten Tag nach dem Bescheiddatum, für Bescheide bis 2024 am dritten. Fällt die Bekanntgabe oder das Fristende auf ein Wochenende oder einen Feiertag im Bundesland, gilt der nächste Werktag. Solange die Frist läuft und du den Bescheid nicht abgehakt hast, steht er in der Übersicht unter den Aufgaben, in der letzten Woche hervorgehoben. Mitteilungen haben keine Frist.
+Zu jedem Bescheid zeigt Haben unter „Einspruch bis“, bis wann du Einspruch einlegen kannst (§ 355 AO): ein Monat ab Bekanntgabe. Solange die Frist läuft und du den Bescheid nicht abgehakt hast, steht er in der Übersicht unter den Aufgaben, in der letzten Woche hervorgehoben. Mitteilungen haben keine Frist.
+
+??? info "Wie Haben die Frist rechnet"
+
+    - Die Bekanntgabe gilt am vierten Tag nach dem Bescheiddatum, für Bescheide bis 2024 am dritten.
+    - Fällt die Bekanntgabe oder das Fristende auf ein Wochenende oder einen Feiertag im Bundesland, gilt der nächste Werktag.
+    - Bei Bescheiden, die nur im Postfach zum Abruf bereitgestellt werden, gilt der Bescheid am vierten Tag nach der Bereitstellung als bekannt gegeben ([§ 122a Abs. 4 Satz 1 AO](https://www.gesetze-im-internet.de/ao_1977/__122a.html)). Haben rechnet mit dem Bescheiddatum statt dem Tag der Bereitstellung; meist ist es derselbe Tag. Im Zweifel muss das Finanzamt den Zeitpunkt der Bereitstellung nachweisen (Satz 2).
 
 ### Als geprüft abhaken
 
-Hast du einen Bescheid durchgesehen, kannst du ihn unter **Finanzamt** in der Spalte „Geprüft“ als geprüft markieren; bei der Aufgabe in der Übersicht steht dafür ein eigener Knopf. Damit verschwindet die Aufgabe des Bescheids aus den Aufgaben und aus dem Fristenkalender, ohne dass du bis zum Ablauf der Einspruchsfrist warten musst. Bei mehreren Anhängen desselben Bescheids zählt der jüngste Vermerk: Erledigt ist die Aufgabe, sobald der zuletzt vermerkte Anhang mit dem Bescheiddatum des jüngsten Bescheids geprüft ist; „Wieder offen“ auf einem dieser Anhänge holt sie zurück, etwa wenn du doch noch Einspruch einlegen willst.
+Hast du einen Bescheid durchgesehen, markierst du ihn unter **Finanzamt** in der Spalte „Geprüft“ als geprüft; bei der Aufgabe in der Übersicht steht dafür ein eigener Knopf. Damit verschwindet die Aufgabe des Bescheids aus den Aufgaben und aus dem Fristenkalender, ohne dass du bis zum Ablauf der Einspruchsfrist warten musst. „Wieder offen“ holt die Aufgabe zurück, etwa wenn du doch noch Einspruch einlegen willst.
 
-Der Vermerk ändert den Bescheid nicht. Er steht als eigenes Ereignis daneben, mit Zeitpunkt, und im Audit-Log mit dem Konto, das abgehakt hat. Ein abgehakter Bescheid bleibt deshalb unter Finanzamt in der Liste, und die Frist selbst läuft weiter: abgehakt heißt geprüft, nicht unanfechtbar.
+> [!IMPORTANT]
+> Abgehakt heißt geprüft, nicht unanfechtbar: Die Frist selbst läuft weiter.
 
-Ein Änderungsbescheid (§§ 164, 165, 172 ff. AO) tritt an die Stelle des Bescheids, den er ändert; der alte bleibt nur wirksam, soweit der neue ihn nicht erledigt ([§ 124 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__124.html)). Ergeht er, solange die Frist des alten läuft, kannst du ihn in vollem Umfang anfechten ([§ 351 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__351.html) beschränkt das nur bei Änderungen unanfechtbarer Bescheide), und seine Frist endet nie früher. Stimmen Datenart, Veranlagungszeitraum, Steuernummer und die Bezeichnungen der Dateien überein, steht deshalb nur der jüngste Bescheid unter den Aufgaben, den Fristen und im Kalender-Abo; der ältere bleibt unter Finanzamt in der Liste. Liefert ELSTER Monat oder Quartal nicht im Veranlagungszeitraum mit, unterscheidet nur die Bezeichnung zwei Zeiträume eines Jahres („Umsatzsteuer-Vorauszahlungsbescheid Januar 2025“). Ein Bescheid mit anderer Bezeichnung steht deshalb als eigene Aufgabe daneben, auch wenn er den alten ändert: lieber eine Aufgabe zu viel als eine Frist zu wenig. Aus demselben Grund legt Haben sonstige Bescheide (etwa zwei Verspätungszuschläge eines Jahres) und Bescheide ohne Veranlagungszeitraum nie zusammen.
+- Der Vermerk ändert den Bescheid nicht. Er steht als eigenes Ereignis daneben, mit Zeitpunkt, und im Audit-Log mit dem Konto, das abgehakt hat.
+- Ein abgehakter Bescheid bleibt deshalb unter Finanzamt in der Liste.
 
-Bei Bescheiden, die nur im Postfach zum Abruf bereitgestellt werden, gilt der Bescheid am vierten Tag nach der Bereitstellung als bekannt gegeben ([§ 122a Abs. 4 Satz 1 AO](https://www.gesetze-im-internet.de/ao_1977/__122a.html)). Haben rechnet mit dem Bescheiddatum statt dem Tag der Bereitstellung; meist ist es derselbe Tag. Im Zweifel muss das Finanzamt den Zeitpunkt der Bereitstellung nachweisen (Satz 2).
+Von Bescheiden mit gleicher Art, gleichem Zeitraum, gleicher Steuernummer und gleicher Bezeichnung steht nur der jüngste unter den Aufgaben und Fristen; im Zweifel legt Haben nichts zusammen.
+
+??? info "Änderungsbescheide"
+
+    Ein Änderungsbescheid (§§ 164, 165, 172 ff. AO) tritt an die Stelle des Bescheids, den er ändert ([§ 124 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__124.html)); ergeht er, solange die Frist des alten läuft, kannst du ihn in vollem Umfang anfechten ([§ 351 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__351.html)).
 
 ## Vorauszahlungen herabsetzen
 
-Das Finanzamt setzt Einkommensteuer-Vorauszahlungen (fällig 10.3., 10.6., 10.9. und 10.12.) nach dem letzten Bescheid fest. Verdienst du in diesem Jahr weniger, kannst du die Herabsetzung beantragen (§ 37 Abs. 3 EStG). Haben schickt den Antrag über ELSTER als Antrag auf Anpassung der Vorauszahlungen (Datenart AnpassungVorauszahlung, Version 22).
-
-Hast du unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt. Der Antrag bleibt trotzdem ausfüllbar, weil der Haken eine Angabe von dir ist und kein Bescheid.
+Das Finanzamt setzt Einkommensteuer-Vorauszahlungen (fällig 10.3., 10.6., 10.9. und 10.12.) nach dem letzten Bescheid fest. Verdienst du in diesem Jahr weniger, kannst du die Herabsetzung beantragen (§ 37 Abs. 3 EStG). Haben schickt den Antrag über ELSTER.
 
 Nur im Einzelunternehmen: Eine GbR, GmbH oder UG zahlt keine Einkommensteuer-Vorauszahlungen; bei ihr fehlt diese Art unter **Art der Nachricht**, und Haben lehnt einen solchen Antrag ab. Eine Herabsetzung der Körperschaftsteuer-Vorauszahlungen schreibst du als [freie Nachricht](#freie-nachricht).
+
+1. Unter **Art der Nachricht** **Vorauszahlungen herabsetzen** wählen.
+2. Wählen, **ab welchem Quartal** der Antrag gilt (vorbelegt mit dem Quartal des nächsten Fälligkeitstermins), oder die **nachträgliche Vorauszahlung**; dazu das **Jahr**: ELSTER nimmt das laufende, das nächste und die drei vorigen. Nach dem 10.12. ist das 1. Quartal des nächsten Jahres vorbelegt.
+3. Die **bisherige Vorauszahlung je Quartal** eintragen und die gewünschte prüfen.
+4. Die **Begründung** durchsehen und senden.
 
 Haben füllt den Antrag mit den Zahlen aus deiner Buchhaltung und schätzt die Steuer des Jahres:
 
@@ -60,33 +89,34 @@ Haben füllt den Antrag mit den Zahlen aus deiner Buchhaltung und schätzt die S
 | Gewinn bis heute | EÜR des laufenden Jahres, wie unter [Auswertungen](auswertungen.md) |
 | Hochrechnung | Gewinn bis heute taggenau auf das ganze Jahr hochgerechnet |
 | Vorjahr | EÜR des Vorjahres |
-| Voraussichtliche Steuer | Einkommensteuer, Solidaritätszuschlag und Kirchensteuer aus der Hochrechnung, siehe unten |
+| Voraussichtliche Steuer | Einkommensteuer, Solidaritätszuschlag und Kirchensteuer aus der Hochrechnung, siehe [Steuerprognose](#steuerprognose) |
 | Gewünschte Vorauszahlung je Quartal | vorbelegt mit einem Viertel der voraussichtlichen Steuer, änderbar |
-| Bisherige Vorauszahlung je Quartal | trägst du ein |
 
-Gewinn bis heute, Hochrechnung, Vorjahr und die Rechnung zur voraussichtlichen Steuer stehen zugeklappt unter **Schätzrechnung**; der Kopf nennt darunter die Vorauszahlung je Termin. Die Adresse `/finanzamt#schaetzung` öffnet sie.
+- Gewinn bis heute, Hochrechnung, Vorjahr und die Rechnung zur voraussichtlichen Steuer stehen zugeklappt unter **Schätzrechnung**; der Kopf nennt darunter die Vorauszahlung je Termin.
+- Felder für Beträge hat der Antrag nicht; der Brief mit den Zahlen oben geht als **Begründung** mit (bis 15.000 Zeichen) und folgt Quartal, Jahr und Zahlen, bis du ihn selbst änderst.
+- Die Zahlen sind die des laufenden Jahres, der Brief nennt es; wählst du ein anderes Jahr, weist das Feld darauf hin.
+- Die Antwort kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach.
 
-Im Antrag wählst du, **ab welchem Quartal** er gilt, vorbelegt mit dem Quartal des nächsten Fälligkeitstermins, oder die **nachträgliche Vorauszahlung**, dazu das **Jahr**: ELSTER nimmt das laufende, das nächste und die drei vorigen. Nach dem 10.12. ist das 1. Quartal des nächsten Jahres vorbelegt. Felder für Beträge hat der Antrag nicht; der Brief mit den Zahlen oben geht als **Begründung** mit (bis 15.000 Zeichen) und folgt Quartal, Jahr und Zahlen, bis du ihn selbst änderst. Die Zahlen sind die des laufenden Jahres, der Brief nennt es; wählst du ein anderes Jahr, weist das Feld darauf hin.
+??? info "Keine Vorauszahlungen festgesetzt"
+
+    Hast du unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt. Der Antrag bleibt trotzdem ausfüllbar, weil der Haken eine Angabe von dir ist und kein Bescheid.
 
 ### Steuerprognose
 
-Haben rechnet mit dem Tarif nach § 32a EStG (2023 bis 2026, für spätere Jahre mit dem jüngsten Tarif). Die Tarifwerte für 2024 bis 2026 sind gegen den Programmablaufplan des BMF abgeglichen, die für 2023 folgen dem Gesetzestext. Vom hochgerechneten Gewinn zieht Haben ab:
+Haben rechnet mit dem Tarif nach § 32a EStG (für Jahre nach 2026 mit dem jüngsten Tarif), bei Zusammenveranlagung mit dem Splittingtarif. Die Prognose ist eine Schätzung, keine Steuerberechnung des Finanzamts; Vermietung, Renten und Kapitalerträge fehlen.
 
-- Arbeitslohn: Einkünfte nach Werbungskosten bzw. Arbeitnehmer-Pauschbetrag kommen zum Gewinn hinzu,
-- Vorsorgeaufwand: Rentenversicherung voll (bei Arbeitnehmern abzüglich des Arbeitgeberanteils), Basis-Kranken- und Pflegeversicherung voll, bei einem Erstattungsüberhang dieser Beiträge höchstens bis null, weitere Vorsorge bis zum Höchstbetrag von 2.800 € je Person, 1.900 € bei Arbeitnehmern,
-- Sonderausgaben: Kirchensteuer und Spenden (bis 20 % des Gesamtbetrags der Einkünfte, also Gewinn, Arbeitslohn und ein Erstattungsüberhang), mindestens den Pauschbetrag von 36 € bzw. 72 €,
-- Kinderbetreuungskosten (bis 2024 zwei Drittel, höchstens 4.000 €; ab 2025 80 %, höchstens 4.800 € je Kind),
-- Krankheitskosten über der zumutbaren Belastung.
+??? info "Was in die Prognose eingeht"
 
-Zum Gewinn kommt dagegen ein Erstattungsüberhang bei den Basisbeiträgen der Kranken- und Pflegeversicherung hinzu: Übersteigen Erstattungen und Arbeitgeberzuschüsse die Beiträge, bei Zusammenveranlagung die beider Ehegatten, bleibt der Abzug bei null, und der Überhang erhöht den Gesamtbetrag der Einkünfte ([§ 10 Abs. 4b Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__10.html)). Ebenso steht die Kirchensteuer: Übersteigt die erstattete die gezahlte, bleibt der Abzug bei null, und der Überhang erhöht den Gesamtbetrag der Einkünfte; die Seite weist ihn in einer eigenen Zeile aus.
+    Zum hochgerechneten Gewinn kommen Arbeitslohn nach Werbungskosten bzw. Pauschbetrag und ein Erstattungsüberhang hinzu; abgezogen werden:
 
-Bei Zusammenveranlagung gilt der Splittingtarif. Für Kinder vergleicht Haben Kindergeld und Kinderfreibeträge (Günstigerprüfung), haushaltsnahe Aufwendungen mindern die Steuer nach § 35a EStG. Solidaritätszuschlag mit Freigrenze und Milderungszone; Kirchensteuer mit 8 % in Baden-Württemberg und Bayern, sonst 9 %, bei nur einem kirchensteuerpflichtigen Ehegatten vereinfacht zur Hälfte.
+    - Vorsorgeaufwand: Rentenversicherung, Basis-Kranken- und Pflegeversicherung, weitere Vorsorge bis zum Höchstbetrag,
+    - Sonderausgaben: Kirchensteuer und Spenden, mindestens der Pauschbetrag,
+    - Kinderbetreuungskosten,
+    - Krankheitskosten über der zumutbaren Belastung.
 
-Arbeitslohn, Abzüge, Lohnsteuer und ein Erstattungsüberhang stammen aus den [Angaben zur Einkommensteuererklärung](jahreserklaerung.md#einkommensteuererklärung) des laufenden Jahres, sonst aus denen des Vorjahres; geschätzt ist nur der Gewinn für das laufende Jahr. Bei Angaben aus dem Vorjahr nennen die übernommenen Zeilen dessen Jahr (etwa „(Angaben 2025)“). Gibt es keine, rechnet Haben nur mit dem Pauschbetrag. Stammen sie aus dem Vorjahr und fällt Arbeitslohn an, sagt ein Hinweis unter der Schätzrechnung, dass zur Kirchensteuer darin auch die einbehaltene Lohnkirchensteuer gehört ([Kirchensteuer](jahreserklaerung.md#kirchensteuer)); ohne Arbeitslohn erscheint er nicht, denn Lohnkirchensteuer gibt es dort nicht. Einbehaltene Lohnsteuer samt Soli und Kirchensteuer wird angerechnet; die Vorauszahlungen beziehen sich nur auf den Rest. Vermietung, Renten und Kapitalerträge fehlen; die Prognose ist eine Schätzung, keine Steuerberechnung des Finanzamts. Die Nennung im Antrag lässt sich abschalten.
+    Für Kinder vergleicht Haben Kindergeld und Kinderfreibeträge, haushaltsnahe Aufwendungen mindern die Steuer nach § 35a EStG. Dazu kommen Solidaritätszuschlag mit Freigrenze und Kirchensteuer mit 8 % in Baden-Württemberg und Bayern, sonst 9 %. Einbehaltene Lohnsteuer samt Soli und Kirchensteuer wird angerechnet.
 
-Einkommensersatzleistungen wie Eltern- oder Krankengeld aus den Angaben des laufenden Jahres berücksichtigt Haben beim Progressionsvorbehalt ([§ 32b EStG](https://www.gesetze-im-internet.de/estg/__32b.html)). Bei übernommenen Vorjahresangaben lässt Haben diese Leistungen für beide Personen weg und nennt bei positiven Beträgen das Herkunftsjahr im Hinweis. In der Jahreserklärung ihres Bezugsjahres bleiben sie berücksichtigt. Erwartest du im laufenden Jahr ebenfalls Leistungen, trage sie in dessen Angaben zur Einkommensteuer ein.
-
-Die Antwort kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach.
+    Die Angaben stammen aus den [Angaben zur Einkommensteuererklärung](jahreserklaerung.md#einkommensteuererklärung) des laufenden Jahres, sonst des Vorjahres; die übernommenen Zeilen nennen dann dessen Jahr. Wie ein [Erstattungsüberhang](jahreserklaerung.md#was-die-vorsorgezeilen-bedeuten) ([§ 10 Abs. 4b Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__10.html)) und [Einkommensersatzleistungen](jahreserklaerung.md#einkommensersatzleistungen) ([§ 32b EStG](https://www.gesetze-im-internet.de/estg/__32b.html)) zählen, steht dort. Einkommensersatzleistungen aus Vorjahresangaben lässt die Prognose weg; erwartest du im laufenden Jahr welche, trage sie in dessen Angaben ein. Die Nennung im Antrag lässt sich abschalten.
 
 ## Freie Nachricht
 
@@ -94,14 +124,20 @@ Betreff (bis 99 Zeichen) und Text (bis 15.000 Zeichen) für alles andere, etwa e
 
 ## Bankverbindung ändern
 
-Teilt dem Finanzamt ein neues Konto für Erstattungen und, falls du eine Lastschrift erteilt hast, für den Einzug mit (Datenart AenderungBankverbindung, Version 20). Die Änderung gilt für alle Steuerarten zur Steuernummer, Kontoinhaber bist du selbst (Person A).
+Teilt dem Finanzamt ein neues Konto für Erstattungen und, falls du eine Lastschrift erteilt hast, für den Einzug mit. Die Änderung gilt für alle Steuerarten zur Steuernummer, Kontoinhaber bist du selbst (Person A).
 
-Das Konto wählst du aus deinen Bankkonten mit IBAN, angezeigt mit Name und Zweck (siehe [Bank](bank.md#name-und-zweck)); vorbelegt ist das Konto mit dem Zweck „Steuerkonto“, sonst die IBAN aus den Firmendaten. Ist ein Konto gewählt, geht genau dessen IBAN an das Finanzamt, ein Eingabefeld gibt es dann nicht. Für ein Konto, das nicht in Haben steht, wählst du **Anderes Konto** und tippst die IBAN ein. Haben prüft die IBAN-Prüfsumme vor dem Senden. ELSTER braucht dazu deine persönlichen Angaben, also Steuer-ID, Name und Geburtsdatum, aus [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben).
+1. Das Konto aus deinen Bankkonten mit IBAN wählen, angezeigt mit Name und Zweck (siehe [Bank](bank.md#name-und-zweck)). Vorbelegt ist das Konto mit dem Zweck „Steuerkonto“, sonst die IBAN aus den Firmendaten. Ist ein Konto gewählt, geht genau dessen IBAN an das Finanzamt, ein Eingabefeld gibt es dann nicht.
+2. Für ein Konto, das nicht in Haben steht, **Anderes Konto** wählen und die IBAN eintippen. Haben prüft die IBAN-Prüfsumme vor dem Senden.
+
+ELSTER braucht dazu deine persönlichen Angaben, also Steuer-ID, Name und Geburtsdatum, aus [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben).
 
 ## Verlauf
 
 Jede Prüfung und Übermittlung speichert Haben mit Text, Transfer-Ticket und dem gesendeten XML; ändern oder löschen lässt sich das nicht. Ein Übertragungsprotokoll als PDF gibt es für Nachrichten nicht, das Transfer-Ticket ist der Nachweis.
 
-Für die Anschrift im Absender braucht ELSTER Straße und Hausnummer getrennt; Haben trennt die Hausnummer am Ende der Straße ab. Fehlt sie, meldet die Seite das. Die Telefonnummer aus den Firmendaten geht beim Antrag für Rückfragen mit, wenn sie ohne Leerzeichen, Klammern und „(0)“ höchstens 20 Zeichen aus Ziffern, `+`, `-` und `/` hat. Sind [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt, geht die Nachricht unter deinem Namen und deiner Steuer-ID als natürliche Person; sonst unter dem Firmennamen.
+??? info "Absender und Zeichensatz"
 
-Text, Betreff, Namen und Anschrift nimmt ELSTER nur im Zeichensatz der Datenart (Standard_E_V2: Buchstaben mit Umlauten und Akzenten, Ziffern, übliche Satzzeichen, €). Gedankenstriche und Mittelpunkte schreibt Haben als `-`, typografische Anführungszeichen als `"` und `'`, Auslassungspunkte als `...`; unsichtbare Zeichen aus kopiertem Text (weicher Trennstrich) fallen weg; jedes andere Zeichen außerhalb, etwa ein Emoji, meldet die Seite vor dem Senden. Bis Version 0.14 gingen diese Zeichen unverändert hinaus, und ERiC lehnte das XML ab, etwa wegen des Gedankenstrichs im Zeitraum des Antrags.
+    - **Absender:** Sind [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt, geht die Nachricht unter deinem Namen und deiner Steuer-ID als natürliche Person; sonst unter dem Firmennamen.
+    - **Anschrift:** ELSTER braucht Straße und Hausnummer getrennt; Haben trennt die Hausnummer am Ende der Straße ab. Fehlt sie, meldet die Seite das.
+    - **Telefon:** Die Telefonnummer aus den Firmendaten geht beim Antrag für Rückfragen mit, wenn sie ohne Leerzeichen, Klammern und „(0)“ höchstens 20 Zeichen aus Ziffern, `+`, `-` und `/` hat.
+    - **Zeichensatz:** Text, Betreff, Namen und Anschrift nimmt ELSTER nur in einem eingeschränkten Zeichensatz. Gedankenstriche, typografische Anführungszeichen und Auslassungspunkte wandelt Haben um, unsichtbare Zeichen fallen weg, jedes andere Zeichen außerhalb, etwa ein Emoji, meldet die Seite vor dem Senden.

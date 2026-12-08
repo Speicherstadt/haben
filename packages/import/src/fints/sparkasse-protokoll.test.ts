@@ -14,9 +14,9 @@ const BPD = [
 ];
 
 function antwort(segmente: string[], msgNr: number, dialogId = "TEST-DIALOG"): Response {
-  const rumpf = [...segmente.map((s, i) => s.replace("{n}", String(i + 2))), `HNHBS:${segmente.length + 2}:1+${msgNr}`].join("'") + "'";
+  const rumpf = `${[...segmente.map((s, i) => s.replace("{n}", String(i + 2))), `HNHBS:${segmente.length + 2}:1+${msgNr}`].join("'")}'`;
   const kopf = (laenge: number) => `HNHBK:1:3+${String(laenge).padStart(12, "0")}+300+${dialogId}+${msgNr}+${dialogId}:${msgNr}'`;
-  const text = kopf(Buffer.byteLength(kopf(0) + rumpf, "latin1")) + rumpf;
+  const text = `${kopf(Buffer.byteLength(kopf(0) + rumpf, "latin1"))}${rumpf}`;
   return new Response(Buffer.from(text, "latin1").toString("base64"));
 }
 
@@ -45,7 +45,7 @@ it("überträgt nach 9955 öffentliche BPD ohne PIN und Alle Geräte im echten H
       anfragen.push({ pin, benutzer: idn.customerId, medium: tan?.tanMedia, verfahren: feld("HNSHK")?.secFunc });
       if (!pin) return antwort([OK, ...BPD], msgNr);
       if (tan?.tanMedia !== "Alle Geräte") {
-        // BPD stehen sogar in der Ablehnung, werden von lib-fints 1.5.3 aber nicht übernommen.
+        // BPD stehen sogar in der Ablehnung, werden von lib-fints (bis 1.5.4) aber nicht übernommen.
         return antwort(["HIRMG:{n}:2+9050::Nachricht fehlerhaft.", "HIRMS:{n}:2+9955::Die Gerätebezeichnung ist unbekannt.+3920::Erlaubt.:923", ...BPD], msgNr);
       }
       expect(feld("HNSHK")?.secFunc).toBe(923);

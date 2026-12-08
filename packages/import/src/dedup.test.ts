@@ -95,6 +95,19 @@ describe("withDedupHashes", () => {
     expect(bekannt.has(andere[5]!.dedupHash)).toBe(false);
   });
 
+  it("erkennt dieselben Umsätze in überlappenden Exporten der Volks- und Raiffeisenbank (#2496)", () => {
+    const text = new TextDecoder().decode(fixture("volksbank.csv")).replace(/^\uFEFF/, "");
+    const [kopf, ...daten] = text.trimEnd().split("\r\n");
+    // Zweiter Export einen Monat später: Abschluss und Lastschrift vom Juni fehlen, eine Überweisung vom Juli ist dazugekommen
+    const juli = daten[1]!.replace("26.06.2026;26.06.2026", "03.07.2026;03.07.2026").replace("Strom Juni 2026", "Strom Juli 2026");
+    const zweiter = new TextEncoder().encode([kopf, juli, ...daten.slice(2)].join("\r\n"));
+    const erste = withDedupHashes(parseStatement(fixture("volksbank.csv")).transactions);
+    const andere = withDedupHashes(parseStatement(zweiter).transactions);
+    const bekannt = new Set(erste.map((t) => t.dedupHash));
+    expect(andere.filter((t) => bekannt.has(t.dedupHash)).map((t) => t.index)).toEqual([1, 2, 3]);
+    expect(bekannt.has(andere[0]!.dedupHash)).toBe(false);
+  });
+
   it("erkennt dieselben Umsätze in CSV und CAMT der gleichen Bank", () => {
     const camt = withDedupHashes(parseStatement(fixture("camt053-001-02.xml")).transactions);
     const altHashes = new Set(alt.map((t) => t.dedupHash));

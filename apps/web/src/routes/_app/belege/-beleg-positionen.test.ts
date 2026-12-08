@@ -410,6 +410,8 @@ describe("Ansage nach dem Verschieben (TDD-Review #2463)", () => {
         updatePosition: () => {},
         removePositionen: () => {},
         steuerLautBeleg: {},
+        zusatzSaetze: [],
+        verworfeneSaetze: [],
         setSteuerLautBeleg: () => {},
         steuerGehalten: { current: new Set<number>() },
         gesamt: "100,00",

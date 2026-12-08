@@ -39,10 +39,11 @@ const textVon = (html: string, id: string) => html.match(new RegExp(`id="${id}"[
 const leer = () => {};
 const handler = { zulassen: leer, link: leer, sperren: leer, freigeben: leer, entfernen: leer };
 const punkte = (account: Partial<Props["account"]>, link?: string, busy = false) =>
-  menuPunkte({ ...kanzlei, ...account }, busy, { zulassen: "z", link }, handler).map(({ key, label, trenner, disabled, beschreibung }) => ({
+  menuPunkte({ ...kanzlei, ...account }, busy, { zulassen: "z", link }, handler).map(({ key, label, trenner, danger, disabled, beschreibung }) => ({
     key,
     label,
     trenner,
+    danger,
     disabled,
     beschreibung,
   }));
@@ -66,6 +67,8 @@ describe("Link für ein neues Passwort unter Zugänge (#2300)", () => {
       "Entfernen",
     ]);
     expect(punkte({}).find((p) => p.key === "entfernen")?.trenner).toBe(true);
+    // Entfernen ist rot im Menü (DESIGN.md, Menüknopf)
+    expect(punkte({}).find((p) => p.key === "entfernen")?.danger).toBe(true);
     expect(punkte({}, undefined, true).every((p) => p.disabled)).toBe(true);
   });
 

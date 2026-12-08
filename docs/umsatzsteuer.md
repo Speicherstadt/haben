@@ -2,69 +2,46 @@
 title: "Umsatzsteuer-Voranmeldung per ELSTER übermitteln"
 description: >-
   Die Umsatzsteuer-Voranmeldung für Monat oder Quartal aus den Buchungen berechnen, jede Kennzahl
-  nachvollziehen und direkt über ERiC an ELSTER senden.
+  nachvollziehen und an ELSTER abgeben; dazu Dauerfristverlängerung und Zusammenfassende Meldung.
 ---
 
 # Umsatzsteuer-Voranmeldung
 
-Haben berechnet die Umsatzsteuer-Voranmeldung für den Monat oder das Quartal aus deinen Buchungen und übermittelt sie über ERiC an ELSTER. Du siehst, welche Zahlungen, Rechnungen und Belege hinter jeder Kennzahl stehen, kannst die Werte mit Begründung überschreiben und vor dem Senden prüfen oder testweise übermitteln.
+Haben berechnet die Umsatzsteuer-Voranmeldung für den Monat oder das Quartal aus deinen Buchungen. Du siehst, welche Zahlungen, Rechnungen und Belege hinter jeder Kennzahl stehen, kannst die Werte mit Begründung überschreiben und gibst sie direkt über ERiC oder in Mein ELSTER ab.
 
 <img src="screenshot-umsatzsteuer.png" alt="Voranmeldung für einen Monat mit den Kennzahlen 81, 86, 66 und 83 links und dem Bereich An ELSTER übermitteln mit Zertifikat, PIN und Testoption rechts" width="900">
 
 ## Voraussetzungen
 
-- **Firmendaten** mit Name, Anschrift, Bundesland und einer Steuernummer, die zum Bundesland passt. Fehlt etwas, zeigt die Seite „Firmendaten unvollständig: …“ und Prüfen und Senden bleiben gesperrt. Siehe [einrichtung.md](einrichtung.md).
-- **Versteuerungsart** (Ist oder Soll) in den Firmendaten.
-- Zum Übermitteln ein **ELSTER-Zertifikat** (.pfx aus einem ELSTER-Konto mit Anmeldeart Zertifikatsdatei; ELSTER Secure geht nicht), hochgeladen unter Einstellungen, und dessen PIN. Siehe [Zertifikatsdatei statt ELSTER Secure](einrichtung-elster.md#zertifikatsdatei-statt-elster-secure).
-- Mit ERiC einmal die bestätigten **Datenschutzhinweise der Finanzverwaltung** (Einstellungen › ELSTER › ERiC).
-- Für echte Übermittlungen ein eingerichtetes **ERiC** (von Haben unter Einstellungen › ELSTER › ERiC heruntergeladen oder von Hand über `ERIC_HOME` eingebunden) und eine eigene **Hersteller-ID** (`ELSTER_HERSTELLER_ID`). Siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+- **Firmendaten** mit Name, Anschrift, Bundesland und einer Steuernummer, die zum Bundesland passt, dazu die **Versteuerungsart** (Ist oder Soll), siehe [Einrichtung](einrichtung.md). Fehlt etwas, sind Prüfen und Senden gesperrt.
+- Zum Senden aus Haben ERiC, eine eigene Hersteller-ID und ein ELSTER-Zertifikat ([ELSTER einrichten](einrichtung-elster.md)). Ohne sie gibst du in Mein ELSTER ab ([Abgabe an ELSTER](elster-abgabe.md)).
 
-Ob du monatlich, vierteljährlich oder gar keine Voranmeldung abgibst, stellst du unter [Voranmeldungszeitraum](#voranmeldungszeitraum) ein. Ohne Einstellung bleibt es monatlich. Die [Dauerfristverlängerung](#dauerfristverlängerung) mit Sondervorauszahlung beantragst du auf derselben Seite.
+Ob du monatlich, vierteljährlich oder gar keine Voranmeldung abgibst, stellst du unter [Voranmeldungszeitraum](#voranmeldungszeitraum) ein; ohne Einstellung gilt monatlich.
 
-Bist du in den Einstellungen als Kleinunternehmer eingetragen, zeigt die Seite oben einen Hinweis: Als Kleinunternehmer gibst du in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge). Für solche Kleinunternehmerzeiträume blendet die Übersicht reguläre Voranmeldungsaufgaben, Zahllast/Fälligkeit, ELSTER-Einrichtungshinweise und die leere Karte „Letzte Voranmeldungen“ aus. Vorhandene Anmeldungen, offene Steuerposten und tatsächlich berechnete Steuerbeträge bleiben sichtbar.
+Bist du als Kleinunternehmer eingetragen, zeigt die Seite oben einen Hinweis: Als Kleinunternehmer gibst du in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge).
 
 ## So gehst du vor
 
-1. **Umsatzsteuer** öffnen. Haben springt zum ältesten abgelaufenen Zeitraum, der weder gesendet noch vermerkt ist, gesucht ab deinem ersten Buchungsmonat wie bei den [Fristen](fristen.md#welche-fristen), ohne Monate als Kleinunternehmer und befreite. Hast du frühere Zeiträume außerhalb von Haben abgegeben, [vermerke die Abgabe](#abgabe-außerhalb-von-haben-vermerken). Sind alle abgegeben, ist es der zuletzt abgelaufene: bei monatlicher Abgabe der Vormonat, bei vierteljährlicher das letzte volle Quartal. Den laufenden öffnet Haben nicht, denn eine Voranmeldung ist erst nach Ablauf abzugeben (§ 18 Abs. 1 UStG). Über **Zeitraum** wählst du den laufenden oder einen der Zeiträume der letzten zwölf Monate. Zählt ein Zeitraum wie bei den Fristen und ist seine Frist vorbei, ohne dass eine Voranmeldung gespeichert ist, steht im Kopf „Überfällig“ mit den Tagen seit der Frist. Ein gespeicherter Entwurf heißt nach seiner Frist ebenfalls „Überfällig“, mit „Entwurf · seit … Tagen“ (nicht bei einer offenen Berichtigung). Die Übersicht zeigt den zuletzt abgelaufenen Zeitraum und kennzeichnet ihn als abgegeben, sobald er gesendet oder außerhalb von Haben vermerkt ist; ältere überfällige Fristen stehen dort unter **Zu erledigen**. Liegt für den Zeitraum eine [berichtigte Anmeldung](#berichtigte-anmeldung) nur als Entwurf vor, gilt er dort wieder als offen: ohne die Kennzeichnung als abgegeben, mit der Zahllast aus den Buchungen, der Fälligkeit und der Aufgabe, die Voranmeldung zu senden.
+1. **Umsatzsteuer** öffnen. Haben öffnet den ältesten abgelaufenen Zeitraum, der noch nicht abgegeben ist; andere wählst du über **Zeitraum**. Den laufenden Zeitraum gibst du erst nach seinem Ablauf ab (§ 18 Abs. 1 UStG). Hast du frühere Zeiträume außerhalb von Haben abgegeben, [vermerke die Abgabe](#abgabe-außerhalb-von-haben-vermerken).
 2. Die Hinweise oben abarbeiten (siehe [Vorprüfung](#vorprüfung)).
-3. Kennzahlen prüfen (Kz ist die Nummer des Felds im ELSTER-Formular), bei Bedarf die Quellen aufklappen.
-4. **Nur prüfen**: ERiC prüft die Daten, ohne etwas zu senden.
-5. **Prüfen und testweise senden** mit gesetztem Haken **Nur Testübermittlung**: Übermittlung an den Testserver, nichts geht an dein Finanzamt.
-6. Haken entfernen, **Prüfen und senden**, dann im Dialog **Verbindlich senden**.
+3. Kennzahlen prüfen (Kz ist die Nummer des Felds im ELSTER-Formular), bei Bedarf die [Quellen](#quellen-aufklappen) aufklappen.
+4. Abgeben: **Nur prüfen**, **Prüfen und testweise senden**, dann **Prüfen und senden**, oder ohne Hersteller-ID über Mein ELSTER, siehe [Übermitteln an ELSTER](#übermitteln-an-elster).
+5. Die Zahllast zahlen; die Zahlung ordnest du im Bankabgleich der Voranmeldung zu ([Zahlung an das Finanzamt](#zahlung-an-das-finanzamt)).
 
-Vor jedem Prüfen oder Senden speichert Haben den Entwurf, falls er neu oder geändert ist. Mit **Entwurf speichern** geht das auch ohne Prüfung.
-
-Oben auf der Seite zeigt eine Leiste, wo du stehst:
-
-- **Zahlen prüfen**, bis ein unveränderter Entwurf gespeichert ist.
-- **Abgeben**, sobald er gespeichert ist.
-- **Zahlen**, nach dem Festschreiben, bis keine Zahllast mehr offen ist. Eine ausstehende Erstattung hält ihn nicht offen.
-
-Darunter sagt ein Satz, was Kz 83 für dich heißt, auch bei von Hand geänderten Werten:
-
-- „Du zahlst 1.234,00 € bis 10.12.2026.“; nach der Frist: „Die Zahllast von 1.234,00 € war am 10.12.2026 fällig.“
-- „Du bekommst 123,00 € zurück, sobald das Finanzamt zustimmt.“
-- „Diesmal ist nichts zu zahlen.“
-
-Der Satz entfällt:
-
-- solange von Hand ein Wert nicht lesbar ist,
-- bei einer berichtigten Anmeldung, denn zu zahlen oder zu erstatten ist nur der Unterschied zur ersten Anmeldung (siehe [berichtigte Anmeldung](#berichtigte-anmeldung)),
-- wenn der Zeitraum nicht zur Voranmeldung passt (siehe [Voranmeldungszeitraum](#voranmeldungszeitraum)),
-- nach dem Festschreiben; dort zeigen Status und **Zahlung an das Finanzamt** den Stand.
+Mit **Entwurf speichern** sicherst du den Stand ohne Prüfung. Unter den Kennzahlen sagt ein Satz, was Kz 83 für dich heißt, etwa „Du zahlst 1.234,00 € bis 10.12.2026.“
 
 ## Voranmeldungszeitraum
 
-Der Voranmeldungszeitraum ist nach § 18 Abs. 2 UStG das Kalendervierteljahr. Monatlich gibst du ab, wenn die Steuer des Vorjahres mehr als 9.000 € betrug. Bei höchstens 2.000 € kann dich das Finanzamt von den Voranmeldungen befreien; dann gibst du nur die Jahreserklärung ab. Festgelegt wird der Zeitraum vom Finanzamt, meist mit der Steuernummer oder nach der Jahreserklärung. Haben übernimmt, was du einträgst, und schlägt nur vor.
+Der Voranmeldungszeitraum ist nach § 18 Abs. 2 UStG das Kalendervierteljahr. Monatlich gibst du ab, wenn die Steuer des Vorjahres mehr als 9.000 € betrug. Bei höchstens 2.000 € kann dich das Finanzamt von den Voranmeldungen befreien; dann gibst du nur die Jahreserklärung ab. Festgelegt wird der Zeitraum vom Finanzamt; Haben übernimmt, was du einträgst, und schlägt nur vor.
 
-Auf der Seite **Umsatzsteuer** klappst du dafür unten **Fristen und Zeitraum ändern** auf. Dahinter steht in Kurzform der Stand, etwa „2026: monatlich · Dauerfristverlängerung besteht“. Der Bereich ist beim Aufruf eines Zeitraums zu; passt der Zeitraum nicht zur Einstellung, steht er offen. Darin steht der Bereich **Voranmeldungszeitraum &lt;Jahr&gt;** für das Jahr des angezeigten Zeitraums:
+Auf der Seite **Umsatzsteuer** klappst du dafür unten **Fristen und Zeitraum ändern** auf. Im Bereich **Voranmeldungszeitraum &lt;Jahr&gt;**:
 
 | Feld | Bedeutung |
 | --- | --- |
 | Zeitraum | monatlich, vierteljährlich oder keine Voranmeldung (befreit) |
 | Gilt ab | Januar für das ganze Jahr; April, Juli oder Oktober für einen Wechsel im Jahr |
 
-Darüber steht, was eingestellt ist, und ein Vorschlag aus der Steuer des Vorjahres, gerechnet aus den Buchungen (Summe der Zahllast der vier Quartale, wie Kz 83):
+Der Vorschlag kommt aus der Steuer des Vorjahres laut Buchungen (Summe der Zahllast Kz 83):
 
 | Steuer des Vorjahres | Vorschlag | Vorschrift |
 | --- | --- | --- |
@@ -73,29 +50,19 @@ Darüber steht, was eingestellt ist, und ein Vorschlag aus der Steuer des Vorjah
 | höchstens 2.000 € | Befreiung möglich, sonst vierteljährlich | § 18 Abs. 2 Satz 3 UStG |
 | Überschuss über 9.000 € | vierteljährlich, monatlich wählbar | § 18 Abs. 2a UStG |
 
-Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz). Für Jahre bis 2024 rechnet der Vorschlag mit den damaligen Grenzen 7.500 € und 1.000 €.
+Die Grenzen gelten ab 2025 (Viertes Bürokratieentlastungsgesetz); für Jahre bis 2024 rechnet der Vorschlag mit 7.500 € und 1.000 €.
 
-Für Neugründungen gilt: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG): War der Betrieb nur einen Teil des Vorjahres tätig, rechnet Haben die Steuer auf ein Jahr hoch (angefangene Monate voll); im Gründungsjahr zählt die voraussichtliche Steuer, die Haben nicht kennt, deshalb gibt es dann keinen Vorschlag. Als Beginn der Tätigkeit nimmt Haben die erste Buchung. Gibt es eine Eröffnungsbuchung, war der Betrieb schon vorher tätig: Dann gilt keine Neugründung, und Haben schlägt nach der Steuer des Vorjahres vor.
+Neugründungen: Ab 2027 ist im Jahr der Gründung und im Folgejahr der Monat der Voranmeldungszeitraum (§ 18 Abs. 2 Satz 4 UStG), Haben schlägt dann monatlich vor. Für 2021 bis 2026 ist das ausgesetzt (§ 18 Abs. 2 Satz 6 UStG); dann rechnet Haben eine Tätigkeit im Vorjahr auf ein Jahr hoch, im Gründungsjahr gibt es keinen Vorschlag.
 
-Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres; ganz ohne Einstellung gilt monatlich, wie in Haben vor dieser Einstellung.
-
-### Was die Einstellung ändert
-
-- **Seite und Auswahl:** Die Auswahl **Zeitraum** rechts im Kopf zeigt Monate oder Quartale, je nach Einstellung; ‹ und › daneben blättern um einen Monat bzw. ein Quartal. Ein Quartal hat die Adresse `/umsatzsteuer/2026-Q3`.
-- **Kennzahlen:** Ein Quartal umfasst die Buchungen seiner drei Monate. Die Bemessungsgrundlagen schneidet Haben einmal für das Quartal auf volle Euro ab, nicht je Monat.
-- **ELSTER:** Im Feld Zeitraum steht der Schlüssel aus dem ERiC-Schema, `01` bis `12` für die Monate, `41` bis `44` für die Quartale.
-- **Fälligkeit und Fristen:** der 10. nach Ablauf des Zeitraums (§ 18 Abs. 1 UStG), beim Quartal also der 10. April, Juli, Oktober und Januar.
-- **Befreit:** Es gibt keine Voranmeldung und keine Frist dafür; die Übersicht zeigt keine Aufgabe zur Voranmeldung, und in der Umsatzsteuererklärung fehlen keine Monate.
+Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet. **Befreit** heißt: keine Voranmeldung und keine Frist dafür.
 
 ### Wechsel des Zeitraums
 
-Normalerweise wechselt der Zeitraum zum Jahreswechsel: Du stellst das neue Jahr ein, die Voranmeldung für Dezember bzw. das 4. Quartal des Vorjahres bleibt, wie sie war. Mitten im Jahr wechselst du nur, wenn das Finanzamt es festlegt, und nur zu Beginn eines Quartals (**Gilt ab** April, Juli oder Oktober); ein Quartal lässt sich nicht teilen.
+Normalerweise wechselt der Zeitraum zum Jahreswechsel. Mitten im Jahr wechselst du nur, wenn das Finanzamt es festlegt, und nur zu Beginn eines Quartals; ein Quartal lässt sich nicht teilen.
 
-Gesendete Voranmeldungen bleiben, wie sie sind. Passt eine gesendete Voranmeldung nicht zum neuen Zeitraum, lehnt Haben die Einstellung ab und nennt die Zeiträume; wähle den Wechsel dann ab einem späteren Quartal. Eine berichtigte Anmeldung zu einer gesendeten geht immer, im Zeitraum der gesendeten. Entwürfe, die nicht mehr zum Zeitraum passen, bleiben mit ihrem Prüfverlauf stehen, lassen sich aber nicht mehr senden; die Seite zeigt dann „Für … passt die Voranmeldung nicht zum eingestellten Zeitraum“.
+Passt eine gesendete Voranmeldung nicht zum neuen Zeitraum, lehnt Haben die Einstellung ab und nennt die Zeiträume; wähle den Wechsel dann ab einem späteren Quartal. Eine berichtigte Anmeldung zu einer gesendeten geht immer. Entwürfe, die nicht mehr zum Zeitraum passen, bleiben stehen, lassen sich aber nicht mehr senden. Jede Änderung steht im Änderungsprotokoll.
 
-Jede Änderung der Einstellung steht im Änderungsprotokoll.
-
-Welche Monate die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) als fehlend meldet, hängt davon ab, ob ein früheres Jahr einen Eintrag hat: Ohne ihn gilt der erste Eintrag des Jahres als Beginn der Tätigkeit, mit ihm als Wechsel.
+Die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) nimmt den ersten Eintrag eines Jahres als Beginn der Tätigkeit, wenn kein früheres Jahr einen hat; sonst als Wechsel.
 
 ## Dauerfristverlängerung
 
@@ -103,21 +70,21 @@ Mit der Dauerfristverlängerung gibst du jede Voranmeldung einen Monat später a
 
 | Abgabe | Antrag | Sondervorauszahlung |
 | --- | --- | --- |
-| monatlich | Antrag einmal; die Sondervorauszahlung meldest du jedes Jahr zum gesetzlichen Termin der ersten Voranmeldung an, also ohne die Verlängerung (meist der 10. Februar) (§ 48 Abs. 1 und 2 UStDV) | ein Elftel der Vorauszahlungen des Vorjahres (§ 47 UStDV), abgezogen in der Voranmeldung für Dezember (Kz 39) |
+| monatlich | Antrag einmal; die Sondervorauszahlung meldest du jedes Jahr zum gesetzlichen Termin der ersten Voranmeldung an, meist der 10. Februar (§ 48 Abs. 1 und 2 UStDV) | ein Elftel der Vorauszahlungen des Vorjahres (§ 47 UStDV), abgezogen in der Voranmeldung für Dezember (Kz 39) |
 | vierteljährlich | einmal, gilt bis zur Rücknahme oder zum Widerruf | keine |
 | befreit | nicht nötig | keine |
 
-Auf der Seite **Umsatzsteuer** steht dafür in **Fristen und Zeitraum ändern**, neben dem Voranmeldungszeitraum, der Bereich **Dauerfristverlängerung &lt;Jahr&gt;**.
+Auf der Seite **Umsatzsteuer** steht dafür in **Fristen und Zeitraum ändern** der Bereich **Dauerfristverlängerung &lt;Jahr&gt;**.
 
-Ist die Sondervorauszahlung eines Jahres schon aus Haben übermittelt oder gezahlt (gebucht auf „Umsatzsteuer-Vorauszahlungen 1/11“), lässt sich die Verlängerung für dieses Jahr erst ab dem Folgejahr beenden; einen nur von Hand eingetragenen Stand nimmst du jederzeit zurück: Die Sondervorauszahlung wird in der letzten Voranmeldung angerechnet, für die die Verlängerung gilt (§ 48 Abs. 4 UStDV), und ein Ende im Lauf des Jahres bildet Haben nicht ab. Endet sie doch unterjährig, klärst du die Anrechnung mit dem Finanzamt.
+Eine Verlängerung, deren Sondervorauszahlung schon übermittelt oder gezahlt ist, beendest du erst zum Folgejahr: Die Sondervorauszahlung wird in der letzten Voranmeldung angerechnet, für die die Verlängerung gilt (§ 48 Abs. 4 UStDV). Endet sie doch im Lauf des Jahres, klärst du die Anrechnung mit dem Finanzamt.
 
 ### Sondervorauszahlung berechnen
 
-Haben schlägt die Sondervorauszahlung aus den gesendeten Voranmeldungen des Vorjahres vor (je Zeitraum die zuletzt gesendete, bei Berichtigungen die berichtigte):
+Haben schlägt die Sondervorauszahlung aus den gesendeten Voranmeldungen des Vorjahres vor:
 
 - Summe der Vorauszahlungen (Kz 83) **zuzüglich** der im Vorjahr abgezogenen Sondervorauszahlung (Kz 39), denn um sie war die Vorauszahlung für Dezember gemindert,
-- davon ein Elftel, abgeschnitten auf volle Euro (ELSTER nimmt in Kz 38 nur volle Euro),
-- warst du nur einen Teil des Vorjahres tätig, rechnet Haben die Summe auf ein Jahr hoch; angefangene Monate zählen voll (§ 47 Abs. 2 UStDV). Als Beginn gilt die erste Buchung,
+- davon ein Elftel, abgeschnitten auf volle Euro,
+- warst du nur einen Teil des Vorjahres tätig, hochgerechnet auf ein Jahr; angefangene Monate zählen voll (§ 47 Abs. 2 UStDV),
 - ein Überschuss ergibt 0 €.
 
 Beispiel: 39.000 € Vorauszahlungen und 5.000 € im Dezember abgezogen ergeben 44.000 €, davon ein Elftel 4.000 €.
@@ -126,18 +93,16 @@ Unter dem Feld steht, aus wie vielen gesendeten Voranmeldungen die Summe stammt.
 
 ### Antrag senden
 
-Den Antrag schickst du wie die Voranmeldung über ERiC: **Nur prüfen**, **Prüfen und testweise senden**, **Prüfen und senden**. Bei monatlicher Abgabe geht er als Anmeldung der Sondervorauszahlung (Kz 38), bei vierteljährlicher ohne Betrag. Nach einer erfolgreichen Echtübermittlung trägt Haben die Verlängerung für das Jahr ein, mit der Sondervorauszahlung. Eine geänderte Sondervorauszahlung sendest du mit dem Haken **Berichtigte Anmeldung (Kz 10)**. Jeder Versuch steht im Verlauf darunter, mit Protokoll-PDF; diese Einträge lassen sich nur ergänzen.
+Den Antrag sendest du wie die Voranmeldung ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)): bei monatlicher Abgabe als Anmeldung der Sondervorauszahlung (Kz 38), bei vierteljährlicher ohne Betrag. Nach der echten Übermittlung trägt Haben die Verlängerung für das Jahr ein. Eine geänderte Sondervorauszahlung sendest du mit dem Haken **Berichtigte Anmeldung (Kz 10)**.
 
-Hast du die Verlängerung außerhalb von Haben beantragt, setzt du unter **Außerhalb von Haben** den Haken **Dauerfristverlängerung besteht für &lt;Jahr&gt;** und, bei monatlicher Abgabe, die angemeldete Sondervorauszahlung im Feld darüber. Nimmst du den Antrag zurück oder widerruft ihn das Finanzamt, entfernst du den Haken für das Jahr, ab dem sie nicht mehr gilt. Ein Jahr ohne eigenen Eintrag übernimmt den Stand des Vorjahres. Jede Änderung steht im Änderungsprotokoll.
+Hast du die Verlängerung außerhalb von Haben beantragt, setzt du unter **Außerhalb von Haben** den Haken **Dauerfristverlängerung besteht für &lt;Jahr&gt;** und, bei monatlicher Abgabe, die angemeldete Sondervorauszahlung. Nimmst du den Antrag zurück oder widerruft ihn das Finanzamt, entfernst du den Haken ab dem Jahr, ab dem sie nicht mehr gilt. Ein Jahr ohne eigenen Eintrag übernimmt den Stand des Vorjahres.
 
-Ändert der neue Stand die Zuordnung einer Vorauszahlung zum EÜR-Jahr und ist eine betroffene EÜR oder Einkommensteuererklärung schon übermittelt, nennt Haben sie nach **Stand speichern** oder einer erfolgreichen Echtübermittlung in einem Hinweis. Speichern bleibt möglich; die übermittelten Erklärungen bleiben unverändert. Ob eine Berichtigung nötig ist, klärst du mit der Steuerberatung. Das gilt auch für Folgejahre, die den geänderten Stand übernehmen.
-
-Maßgeblich ist dieselbe [Zehn-Tage-Regel wie in der EÜR](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel): etwa Dezember ohne Dauerfrist oder November mit Dauerfrist, wenn die Zahlung vom 1. bis 10. Januar abfließt und in dieser Zeit fällig ist ([§ 18 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html), [§ 46 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__46.html)). Eine Erstattung, eine aufgehobene Zuordnung oder ein unverändert gespeicherter Stand löst keinen Hinweis aus.
+Die Verlängerung kann verschieben, in welches EÜR-Jahr die Vorauszahlung für Dezember gehört ([Zehn-Tage-Regel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel), [§ 18 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html), [§ 46 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__46.html)). Betrifft die Änderung eine schon übermittelte EÜR oder Einkommensteuererklärung, nennt Haben sie; ob eine Berichtigung nötig ist, klärst du mit der Steuerberatung.
 
 ### Was sich ändert
 
-- **Fälligkeit und Fristen:** einen Monat später, auf der Seite der Voranmeldung, in der Übersicht und unter [Fristen](fristen.md). Bei monatlicher Abgabe steht ab dem zweiten Jahr die **Sondervorauszahlung** als Frist am 10. Februar, bis sie für das Jahr eingetragen ist.
-- **Kz 39:** In der letzten Voranmeldung des Jahres (Dezember, bei einem Wechsel im Jahr der letzte Zeitraum) zieht Haben die für das Jahr angemeldete Sondervorauszahlung ab. Kz 83 sinkt um den Betrag und kann negativ werden. Gesendete Voranmeldungen bleiben, wie sie sind; trägst du die Sondervorauszahlung erst danach ein, legst du eine berichtigte Anmeldung an.
+- **Fälligkeit und Fristen:** einen Monat später. Bei monatlicher Abgabe steht ab dem zweiten Jahr die **Sondervorauszahlung** als Frist am 10. Februar, bis sie für das Jahr eingetragen ist.
+- **Kz 39:** In der letzten Voranmeldung des Jahres zieht Haben die angemeldete Sondervorauszahlung ab; Kz 83 sinkt um den Betrag und kann negativ werden. Trägst du sie erst nach dem Senden ein, legst du eine berichtigte Anmeldung an.
 - **Umsatzsteuererklärung:** Das Vorauszahlungssoll enthält die Sondervorauszahlung.
 
 ### Buchen
@@ -149,170 +114,182 @@ Die Zahlung der Sondervorauszahlung ordnest du im [Bankabgleich](bank.md) als **
 | SKR03 | 1781 an 1200 (Bank) |
 | SKR04 | 3830 an 1800 (Bank) |
 
-In der EÜR zählt sie wie jede Umsatzsteuer-Vorauszahlung als gezahlte Umsatzsteuer, im Jahr der Zahlung. Mit der Voranmeldung für Dezember sinkt die Zahlung an das Finanzamt um die Sondervorauszahlung; einen Ausgleich zwischen 1781 und 1780 (SKR04 3830 und 3820) bucht Haben nicht gesondert, beide zählen zu den Umsatzsteuerkonten.
+In der EÜR zählt sie wie jede Umsatzsteuer-Vorauszahlung als gezahlte Umsatzsteuer, im Jahr der Zahlung.
 
 ## Zusammenfassende Meldung
 
-Leistungen an Unternehmer im EU-Ausland mit Reverse Charge (Kz 21) und innergemeinschaftliche Lieferungen (Kz 41) meldest du zusätzlich dem Bundeszentralamt für Steuern (BZSt), je USt-IdNr. des Kunden und Umsatzart die Summe der Bemessungsgrundlagen eines Kalendervierteljahres, bis zum 25. Tag nach Quartalsende (§ 18a Abs. 1, 2 und 7 UStG). Eine Dauerfristverlängerung gilt dafür nicht. Kleinunternehmer melden nichts (§ 18a Abs. 4 UStG).
+Leistungen an Unternehmer im EU-Ausland mit Reverse Charge (Kz 21) und innergemeinschaftliche Lieferungen (Kz 41) meldest du zusätzlich dem Bundeszentralamt für Steuern (BZSt), je USt-IdNr. des Kunden und Umsatzart die Summe eines Kalendervierteljahres, bis zum 25. Tag nach Quartalsende (§ 18a Abs. 1, 2 und 7 UStG). Eine Dauerfristverlängerung gilt dafür nicht. Kleinunternehmer melden nichts (§ 18a Abs. 4 UStG). Kunden in Monaco zählen dabei wie Kunden in Frankreich ([Sondergebiete](umsatzsteuer-sondergebiete.md#monaco)).
 
-Monaco gilt umsatzsteuerlich als Gebiet Frankreichs ([§ 1 Abs. 2a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1.html)); Unternehmen dort haben eine französische USt-IdNr. Haben behandelt einen Kunden mit Land MC deshalb wie einen in Frankreich: Reverse Charge und innergemeinschaftliche Lieferung passen, eine Ausfuhrlieferung nicht. Auch ein ausdrücklich erfasster tatsächlicher Leistungsort in Monaco zählt zum EU-Umsatzsteuergebiet; eine Drittlandleistung passt dazu nicht.
-
-Die Seite **Umsatzsteuer › Zusammenfassende Meldung** (`/umsatzsteuer/zm/<Jahr>-Q<Quartal>`) erreichst du über den Hinweis auf der Voranmeldung, sobald es im Zeitraum Kz 21 oder 41 gibt, und über die Frist unter [Fristen](fristen.md). Quartale ohne solche Umsätze tauchen nirgends auf, auch nicht, wenn sie sich im Quartal aufheben (etwa durch ein Storno); eine Nullmeldung gibt es nicht.
+Die Seite **Umsatzsteuer › Zusammenfassende Meldung** erreichst du über den Hinweis auf der Voranmeldung, sobald es im Zeitraum Kz 21 oder 41 gibt, und über die Frist unter [Fristen](fristen.md). Quartale ohne solche Umsätze tauchen nirgends auf; eine Nullmeldung gibt es nicht.
 
 ### Woher die Zeilen kommen
 
 | Umsatz | Quartal |
 | --- | --- |
-| Rechnung mit **EU, Reverse Charge: Dienstleistung oder Nutzungsrecht**, Umsatzart S (sonstige Leistung) | Wie [Kz 21](#umsätze-ohne-steuer-kz-21-41-43-45-und-48), unabhängig von Ist/Soll |
-| Rechnung mit **Warenlieferung in die EU (innergemeinschaftliche Lieferung)**, Umsatzart L (Lieferung) | Rechnungsdatum, auch bei Ist-Versteuerung, wie Kz 41 |
+| Rechnung mit **EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)**, Umsatzart S (sonstige Leistung) | Wie [Kz 21](#umsätze-ohne-steuer-kz-21-41-43-45-und-48), unabhängig von Ist/Soll |
+| Rechnung mit **EU: Ware, steuerfrei (innergemeinschaftliche Lieferung)**, Umsatzart L (Lieferung) | Rechnungsdatum, auch bei Ist-Versteuerung, wie Kz 41 |
 | Storno und Rechnungskorrektur (Gutschrift) dazu | ihr eigenes Datum: Sie mindern das Quartal, in dem sie ausgestellt sind (§ 18a Abs. 7 Satz 2 mit § 17 UStG); überwiegen sie, steht die Zeile negativ. Ausgenommen ist das [Papierstorno einer neuen Bilanz-Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung) |
 | Skonto und Forderungsausfall dazu | Datum der Ausbuchung; für Skonto vor der Schlussleistung gelten die [Ausnahmen bei neuen Bilanz-Anzahlungsketten](#umsätze-ohne-steuer-kz-21-41-43-45-und-48) |
 
-Haben fasst alles je USt-IdNr. des Kunden und Umsatzart zusammen (in Großbuchstaben, ohne Leerzeichen; griechische Nummern mit EL statt GR) und meldet volle Euro, die Cent fallen wie in der Voranmeldung weg. Unter **Rechnungen dazu** steht jede Rechnung mit ihrem Betrag. Aus Lexoffice übernommene Rechnungen zählen nicht mit, ihre Meldung lief dort.
+Haben fasst alles je USt-IdNr. des Kunden und Umsatzart zusammen und meldet volle Euro. Unter **Rechnungen dazu** steht jede Rechnung mit ihrem Betrag. Aus Lexoffice übernommene Rechnungen zählen nicht mit, ihre Meldung lief dort.
 
 ### Vorprüfung der ZM
 
 | Prüfung | Folge |
 | --- | --- |
-| Eigene USt-IdNr. fehlt oder hat eine falsche Prüfziffer | Senden gesperrt; in den Firmendaten eintragen. Die ZM geht nur mit USt-IdNr., nicht mit der Steuernummer |
+| Eigene USt-IdNr. fehlt oder hat eine falsche Prüfziffer | Senden gesperrt; in den Firmendaten eintragen. Die ZM geht nur mit USt-IdNr. |
 | Anschrift unvollständig (Straße, fünfstellige PLZ, Ort) | Senden gesperrt |
-| USt-IdNr. eines Kunden fehlt, ist deutsch, britisch (seit dem Brexit; für Nordirland XI) oder hat kein Länderkennzeichen eines anderen Mitgliedstaats, oder nach dem Kennzeichen nicht 5 bis 12 Buchstaben, Ziffern, + oder * | Senden gesperrt, mit Rechnung und Kunde. Nordirische Nummern (XI) gelten nur für Lieferungen. Eine Rechnung mit Reverse Charge oder innergemeinschaftlicher Lieferung mit einer solchen Nummer lässt sich nicht [festschreiben](rechnungen.md#was-vor-dem-festschreiben-geprüft-wird) |
-| USt-IdNr. eines Kunden passt nicht zum Aufbau in ihrem Land, etwa `ATU` und acht Ziffern in Österreich ([Übersicht des BZSt](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.html); wo sie die Art der Stellen offenlässt, wie hier nach dem `U`, die [FAQ der EU-Kommission zu VIES](https://ec.europa.eu/taxation_customs/vies/#/faq), Frage 11) | Warnung, mit Rechnung und Kunde. Senden geht trotzdem: Die Rechnung ist festgeschrieben, und eine schon gemeldete Nummer muss sich mit einer Berichtigung zurücknehmen lassen. Eine Rechnung mit Reverse Charge oder innergemeinschaftlicher Lieferung mit einer solchen Nummer lässt sich gar nicht erst [festschreiben](rechnungen.md#was-vor-dem-festschreiben-geprüft-wird) |
-| Zu einer gemeldeten USt-IdNr. fehlt die [Bestätigung des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen), oder ihre letzte Antwort ist nicht „gültig“ (`evatr-0000`) | Warnung mit der Antwort des BZSt, bei „gültig“ mit Besonderheit (`evatr-2008`) nur ein Hinweis. **Beim BZSt bestätigen** in der Karte **Meldezeilen** fragt jede Nummer, deren letzte Antwort nicht gültig oder älter als 30 Tage ist, einfach ab; der Nachweis steht am Kontakt der Rechnung. Nach einer Antwort ohne Ergebnis fragt er die übrigen Nummern nicht mehr, das BZSt bittet dann um eine spätere Anfrage. Senden geht trotzdem. Geprüft wird nur, was als Nächstes gesendet würde, nicht ein schon gemeldetes Quartal: Rückwirkend bestätigt das BZSt nichts. Abgeschaltet (`HABEN_EVATR=off`) oder ohne eigene USt-IdNr. entfällt die Prüfung |
+| USt-IdNr. eines Kunden fehlt, ist deutsch, britisch, bei sonstigen Leistungen nordirisch (XI gilt nur für Lieferungen) oder ohne Länderkennzeichen eines anderen Mitgliedstaats | Senden gesperrt, mit Rechnung und Kunde |
+| USt-IdNr. eines Kunden passt nicht zum Aufbau in ihrem Land ([Übersicht des BZSt](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.html), [FAQ der EU-Kommission zu VIES](https://ec.europa.eu/taxation_customs/vies/#/faq), Frage 11) | Warnung; Senden geht, eine schon gemeldete Nummer lässt sich mit einer Berichtigung zurücknehmen |
+| Zu einer gemeldeten USt-IdNr. fehlt die [Bestätigung des BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen), oder sie ist nicht „gültig“ | Warnung; **Beim BZSt bestätigen** in der Karte **Meldezeilen** fragt die Nummern ab. Senden geht. Rückwirkend bestätigt das BZSt nichts |
 | Voranmeldungen des Quartals noch nicht alle gesendet | Hinweis; der Abgleich mit Kz 21 folgt danach |
-| Summe der Meldung weicht von Kz 21 der gesendeten Voranmeldungen ab, bei Lieferungen von Kz 41 | Warnung. Bis zu einem Euro je Zeile und Voranmeldung ist Rundung. Eine größere Abweichung heißt: Die Voranmeldung oder die Meldung braucht eine Berichtigung |
+| Summe weicht von Kz 21 bzw. Kz 41 der gesendeten Voranmeldungen ab | Warnung. Bis zu einem Euro je Zeile und Voranmeldung ist Rundung; mehr heißt: Voranmeldung oder Meldung braucht eine Berichtigung |
 | Mehr als 50.000 € Lieferungen im Quartal | Senden gesperrt: Die Meldung ist dann monatlich abzugeben (§ 18a Abs. 1 Satz 2 UStG), das kann Haben nicht; gib sie im BZStOnline-Portal ab |
-| Lieferungen im Quartal | Hinweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; und für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
-
-Die Prüfungen sind die des ERiC-Plugins `checkZMDO`, dazu der Aufbau je Land und die Bestätigung des BZSt.
+| Lieferungen im Quartal | Hinweis: Lagen sie in einem der vier vorangegangenen Quartale über 50.000 €, ist ebenfalls monatlich zu melden; für jede Lieferung gehört der Gelangensnachweis (§ 17a UStDV) zu den Unterlagen |
 
 ### Senden
 
-Wie die Voranmeldung über ERiC: **Nur prüfen**, **Prüfen und testweise senden**, **Prüfen und senden**. Es braucht dasselbe ELSTER-Zertifikat und eine eigene Hersteller-ID. Jeder Versuch steht im **Verlauf** mit Zeilenzahl, Transfer-Ticket und Protokoll-PDF; die Einträge lassen sich nur ergänzen, eine echt übermittelte Meldung ändert niemand mehr. Die Frist ist erledigt, sobald die Meldung echt übermittelt ist.
+Wie die Voranmeldung über ERiC ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)), mit demselben Zertifikat und eigener Hersteller-ID. Ein Quartal nimmt ERiC erst ab dem ersten Tag seines zweiten Monats an. Die Frist ist erledigt, sobald die Meldung echt übermittelt ist; danach ändert sie niemand mehr.
+
+### Außerhalb von Haben abgegeben
+
+Hast du die Meldung in Mein ELSTER oder im BZStOnline-Portal abgegeben, etwa weil Haben das Senden sperrt, hältst du das unter **Schon anders abgegeben?** fest. Der Bereich steht offen, solange die Vorprüfung das Senden sperrt oder die eigene Hersteller-ID fehlt, und verschwindet, sobald eine Meldung übermittelt oder vermerkt ist.
+
+| Feld | Aus dem Übermittlungsprotokoll |
+| --- | --- |
+| Tag der Abgabe | Datum der Übermittlung, nicht in der Zukunft und nicht vor Beginn des Quartals; bei Monatsmeldungen der Tag der letzten |
+| Transferticket oder Vorgangsnummer | die Kennung aus dem Protokoll; jede nur einmal |
+| Übermittlungsprotokoll (PDF) | Pflicht; bei Monatsmeldungen die Protokolle der Monate in einer PDF |
+
+Die Meldezeilen tippst du nicht ab: Als gemeldet gelten die Zeilen, die Haben zeigt, und mit **Abgabe vermerken** bestätigst du, dass sie dem Protokoll entsprechen. Weichen sie ab, korrigiere erst Rechnungen oder Kontakte. Je Quartal gibt es einen Vermerk, auch bei drei Monatsmeldungen; er lässt sich nicht ändern oder zurücknehmen und steht mit dem Protokoll im **Verlauf**. Danach ist die Frist erledigt, und Haben vergleicht wie nach einer Übermittlung ([Berichtigung](#berichtigung)).
 
 ### Berichtigung
 
-Nach der Echtübermittlung vergleicht Haben die Zeilen aus den Rechnungen mit dem Stand beim BZSt (Erstmeldung und alle Berichtigungen danach). Ändert sich eine Zeile, etwa weil eine Rechnung mit Datum im Quartal erst später festgeschrieben wird, zeigt der Bereich **Übermittelt** die Zeilen, die eine Berichtigung senden würde: nur die geänderten mit dem richtigen Betrag, eine entfallene mit 0 €. Die Berichtigung geht innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG). Stimmt der Stand, gibt es nichts zu senden.
+Nach der Echtübermittlung oder dem Vermerk vergleicht Haben die Zeilen aus den Rechnungen mit dem Stand beim BZSt. Ändert sich eine Zeile, etwa weil eine Rechnung mit Datum im Quartal erst später festgeschrieben wird, zeigt der Bereich **Übermittelt** (nach einem Vermerk **Abgegeben**) die Zeilen, die eine Berichtigung senden würde: nur die geänderten, eine entfallene mit 0 €. Die Berichtigung geht innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG). Haben berichtigt nur das Quartal: Hast du monatlich gemeldet und vermerkt, berichtige die Monatsmeldung dort, wo du sie abgegeben hast.
 
 Ein Storno oder eine Gutschrift in einem späteren Quartal ist keine Berichtigung: Sie mindert das Quartal, in dem sie ausgestellt ist.
 
-### Was im Hintergrund passiert
-
-Haben erzeugt die Datenart `ZMDO` (Verfahren `ElsterExtern`, Empfänger `BF` für das BZSt) nach dem Schema `zm_000005.xsd`: eigene USt-IdNr., Teilnehmernummer `N`/`1111111` (so verlangt das Schema es bei Übermittlung mit ERiC), Anschrift mit Staat DE, Meldezeitraum als Quartal 1 bis 4 mit Jahr, `meldeart` 10 für die Erstmeldung und 11 für die Berichtigung, Währung Euro und je Zeile USt-IdNr., Umsatzart `S` (sonstige Leistung) oder `L` (innergemeinschaftliche Lieferung) und Betrag in vollen Euro. Die Anzeige der monatlichen Abgabe stellt Haben nicht. ERiC prüft den Datensatz vor dem Senden; ein Quartal nimmt es erst ab dem ersten Tag seines zweiten Monats an, Zeiträume in der Zukunft gar nicht.
-
 ### Grenzen
 
-- Sonstige Leistungen (§ 3a Abs. 2 UStG, Umsatzart S) und innergemeinschaftliche Lieferungen (Umsatzart L). Keine Dreiecksgeschäfte (Umsatzart D, § 25b UStG): Die Rechnungen von Haben kennen sie nicht.
-- Keine Monatsmeldung: Liegen die Lieferungen im Quartal oder in einem der vier vorangegangenen über 50.000 €, ist monatlich zu melden (§ 18a Abs. 1 Satz 2 UStG). Über 50.000 € im Quartal sperrt Haben das Senden; die vorangegangenen Quartale prüft es nicht.
-- Maßgeblich ist der Zeitraum, in dem die Leistung ausgeführt ist bzw. die Rechnung für die Lieferung ausgestellt, spätestens der Folgemonat (§ 18a Abs. 8 UStG). Haben nimmt dafür bei sonstigen Leistungen den [Leistungstag](#leistungstag-bei-soll-versteuerung), bei Lieferungen das Rechnungsdatum, wie bei Kz 21 und 41.
-- Die Meldung geht nur für ganze Quartale, nicht monatlich nach § 18a Abs. 3 UStG.
+- Keine Dreiecksgeschäfte (Umsatzart D, § 25b UStG): Die Rechnungen von Haben kennen sie nicht.
+- Keine Monatsmeldung (§ 18a Abs. 1 Satz 2 und Abs. 3 UStG). Die vier vorangegangenen Quartale prüft Haben nicht.
+- Eine außerhalb von Haben abgegebene Berichtigung lässt sich nicht [vermerken](#außerhalb-von-haben-abgegeben).
 
 ## Wie die Kennzahlen entstehen
 
-Die Werte kommen aus den gebuchten Daten, nicht aus einer eigenen Eingabe.
-
-**Aus dem Journal.** Haben rechnet die Kennzahlen wie DATEV aus Konto und Steuerschlüssel der Buchungen im Zeitraum ([Steuerschlüssel und Kennzahlen](buchhaltung.md#steuerschlüssel-und-kennzahlen)); bei Ist-Versteuerung zählt ein Verkauf auf Ziel mit der Zahlung, die die Bemessungsgrundlage trägt. Die Privatnutzung von Fahrzeugen und die Entnahme von Anlagen kommen je Monat aus dem Anlagenverzeichnis, weil das Journal sie erst mit der AfA bucht, die [Umsätze als Kleinunternehmer](#umsätze-ohne-steuer-kz-21-41-43-45-und-48) in Kz 48 aus Rechnungen, Kassenbuch und Direktbuchungen, weil das Journal sie ohne Kennzahl trägt. Bei Ist kommen auch [Kz 43 und 48](#umsätze-ohne-steuer-kz-21-41-43-45-und-48) zu Rechnungen aus den Rechnungen nach dem Leistungstag, weil das Journal sie mit der Zahlung bucht; Anzahlungen, die das Journal bei Ist und Soll mit ihrer Zahlung bucht, zählen dort nicht. Die Abschnitte unten beschreiben, welche Vorgänge wann gebucht werden; die Listen der Rechnungen, Belege und Zahlungen unter jeder Kennzahl erläutern die Werte, gerechnet wird aus ihnen sonst nicht. Ob das Journal in sich und zu den gespeicherten Daten passt, prüft der [Abgleich](buchhaltung.md#abgleich-im-journal). Bis Version 0.9 rechneten Jahre vor einem Stichjahr aus den Rechnungen, Belegen und Zahlungen; was beim Update darauf geprüft wird, steht unter [Update auf das Journal](einrichtung.md#update-auf-das-journal). Gesendete Voranmeldungen ändern sich nicht. Hintergrund: [Entwurfsentscheidungen](architektur.md#entwurfsentscheidungen).
+Haben rechnet die Kennzahlen wie DATEV aus Konto und Steuerschlüssel der Buchungen im Zeitraum ([Steuerschlüssel und Kennzahlen](buchhaltung.md#steuerschlüssel-und-kennzahlen)), nicht aus einer eigenen Eingabe. Die Abschnitte unten sagen, welcher Vorgang in welchem Zeitraum zählt. Ob das Journal in sich und zu den gespeicherten Daten passt, prüft der [Abgleich](buchhaltung.md#abgleich-im-journal). Gesendete Voranmeldungen ändern sich durch Updates nicht.
 
 ### Umsatzsteuer (Kz 81 und 86)
 
 | Versteuerung | Maßgeblich | Quelle |
 | --- | --- | --- |
-| Ist (vereinnahmte Entgelte) | Buchungsdatum des Zahlungseingangs | Zuordnungen im [Bankabgleich](bank.md). Bei Teilzahlungen zählt der Anteil der Zahlung, bei mehreren Steuersätzen anteilig je Satz. Aufgehobene Zuordnungen wirken mit ihrer Gegenzeile am Tag der Aufhebung; ältere Zuordnungen ohne eigenes Datum am Buchungsdatum des Umsatzes (siehe [Zuordnung aufheben](bank.md#zuordnung-aufheben)). |
-| Soll (vereinbarte Entgelte) | [Leistungstag](#leistungstag-bei-soll-versteuerung), ohne Angabe das Rechnungsdatum; Ausnahmen: [Anzahlungen](rechnungen.md#abschlags--und-schlussrechnung) und [Vorauszahlungen auf normale Rechnungen](rechnungen.md#vorauszahlung-auf-normale-rechnungen) | Festgeschriebene Rechnungen, Stornos und Korrekturen des Monats mit ihren Beträgen je Steuersatz; auf schon bezahltes Entgelt mindern Storno und Korrektur erst mit der [Rückzahlung](rechnungen.md#bereits-bezahlte-rechnung). |
+| Ist (vereinnahmte Entgelte) | Buchungsdatum des Zahlungseingangs | Zuordnungen im [Bankabgleich](bank.md). Bei Teilzahlungen zählt der Anteil der Zahlung, bei mehreren Steuersätzen anteilig je Satz. Aufgehobene Zuordnungen wirken am Tag der Aufhebung ([Zuordnung aufheben](bank.md#zuordnung-aufheben)). |
+| Soll (vereinbarte Entgelte) | [Leistungstag](#leistungstag-bei-soll-versteuerung), ohne Angabe das Rechnungsdatum; Ausnahmen: [Anzahlungen](rechnungen.md#abschlags--und-schlussrechnung) und [Vorauszahlungen auf normale Rechnungen](rechnungen.md#vorauszahlung-auf-normale-rechnungen) | Festgeschriebene Rechnungen, Stornos und Korrekturen des Monats je Steuersatz; auf schon bezahltes Entgelt mindern Storno und Korrektur erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung). |
 
-Bankumsätze, die im Bankabgleich [direkt auf eine Einnahmekategorie](bank.md#auf-eine-kategorie-buchen) gebucht sind, zählen ohne Rechnung bei Ist und Soll am Buchungstag des Umsatzes, mit Netto und Steuer aus dem Betrag und dem gewählten Steuersatz. In den Quellen stehen sie als „Direktbuchung“. Eine [nicht steuerbare Einnahme](bank.md#auf-eine-kategorie-buchen) ist kein Umsatz: Sie zählt nicht und steht nicht in den Quellen.
+Kz 81 ist die Bemessungsgrundlage zu 19 %, Kz 86 die zu 7 %. Dazu zählen:
 
-Ausbuchungen (§ 17 UStG, gewährtes Skonto und Forderungsausfall, siehe [Bank](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)) mindern bei Soll Kz 81 bzw. 86 und die Steuer im Monat der Ausbuchung, anteilig je Steuersatz. Bei Ist zählt nur, was bezahlt wurde; ausgebuchte Reste kamen nie in die Anmeldung. In den Quellen stehen sie als „Ausbuchung“.
+- regulär besteuerte Rechnungen,
+- Bankumsätze, die [direkt auf eine Einnahmekategorie](bank.md#auf-eine-kategorie-buchen) gebucht sind, bei Ist und Soll am Buchungstag; eine nicht steuerbare Einnahme zählt nicht,
+- Bareinnahmen ohne Rechnung im [Kassenbuch](kasse.md) und [freie Buchungen mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen) einschließlich der Sachentnahme,
+- in Kz 81 die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen](anlagen.md#private-nutzung-von-firmenwagen)) und die Entnahme einer Anlage mit Vorsteuerabzug im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist.
 
-Ein Forderungsausfall bei Soll steht zusätzlich in Kz 50, der Minderung der Bemessungsgrundlage, weil das Entgelt uneinbringlich ist ([§ 17 Abs. 2 Nr. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html), [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz50)). Kz 50 ist in Kz 81 und 86 schon enthalten und ändert die Zahllast nicht; Skonto zählt dort nicht. Hebst du den Forderungsausfall in einem späteren Voranmeldungszeitraum auf, weil der Kunde doch zahlt, steigen dort Kz 81 und 86 wieder; Kz 50 mindert das nicht, sie nennt nur Minderungen und ist nie negativ. Die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) übermittelt die Summe des Jahres in Kz 650.
+Regulär besteuerte Umsätze zu 0 % meldet Haben nicht; die Vorprüfung weist darauf hin.
 
-Kz 81 ist die Bemessungsgrundlage zu 19 %, Kz 86 die zu 7 %. Dazu zählen regulär besteuerte Rechnungen, Direktbuchungen, Bareinnahmen ohne Rechnung im [Kassenbuch](kasse.md), [freie Buchungen mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen) einschließlich der Sachentnahme und, in Kz 81, die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen und AfA](anlagen.md#private-nutzung-von-firmenwagen)) und die Entnahme einer Anlage, für die du beim Kauf Vorsteuer gezogen hast, im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist-Versteuerung. Belege mit Privatanteil zählen in Kz 66 nur mit dem betrieblichen Teil. Regulär besteuerte Umsätze zu 0 % meldet Haben nicht; die Vorprüfung weist darauf hin.
+Ausbuchungen (§ 17 UStG, gewährtes Skonto und Forderungsausfall, siehe [Bank](bank.md#rest-ausbuchen-skonto-und-forderungsausfall)) mindern bei Soll Kz 81 bzw. 86 und die Steuer im Monat der Ausbuchung, anteilig je Steuersatz. Bei Ist zählt nur, was bezahlt wurde.
+
+Ein Forderungsausfall bei Soll steht zusätzlich in Kz 50, der Minderung der Bemessungsgrundlage ([§ 17 Abs. 2 Nr. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html), [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz50)). Kz 50 ist in Kz 81 und 86 schon enthalten und ändert die Zahllast nicht; Skonto zählt dort nicht. Zahlt der Kunde doch, steigen Kz 81 und 86 im Monat der Aufhebung wieder; Kz 50 ist nie negativ. Die [Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung) übermittelt die Summe des Jahres in Kz 650.
 
 <a id="umsätze-ohne-steuer-kz-21-41-43-45-und-48"></a>
 ### Umsätze ohne Steuer (Kz 21, 41, 43, 45, 48 und 60)
 
-Rechnungen ohne Steuerausweis (siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung)) meldet Haben mit ihrer Bemessungsgrundlage, ohne Steuer. Sie ändern Kz 83 nicht. Für echten Schadensersatz und nachgewiesene Mahnkosten weist Haben keine Bemessungsgrundlage und keine Umsatzsteuerkennzahl aus; Voraussetzungen, Kontierung und Gesamtumsatzbehandlung stehen unter [Umsatzsteuer auf der Rechnung](rechnungen.md#umsatzsteuer-auf-der-rechnung).
-
-Bei neuen Bilanz-Anzahlungs-/Schlussketten von GmbH und UG gehen reine Anforderungen bei Reverse Charge, innergemeinschaftlicher Lieferung und Leistungen ins Drittland noch nicht in die Meldung ein. Mit der Schlussrechnung zählt der gesamte Leistungsbetrag einschließlich Anzahlungsanteil zum jeweiligen Meldezeitpunkt. Skonto auf die Anforderung vor der Schlussleistung mindert diesen späteren Betrag. Für den [bloßen Schlussrechnungsaustausch](rechnungen.md#abschlags--und-schlussrechnung) bleibt der bereits gemeldete Umsatz bestehen.
+Rechnungen ohne Steuerausweis (siehe [Rechnungen](rechnungen.md#umsatzsteuer-auf-der-rechnung)) meldet Haben mit ihrer Bemessungsgrundlage, ohne Steuer; sie ändern Kz 83 nicht. Echter Schadensersatz und nachgewiesene Mahnkosten stehen in keiner Kennzahl ([Umsatzsteuer auf der Rechnung](rechnungen.md#umsatzsteuer-auf-der-rechnung)).
 
 | Kennzahl | Umsatzsteuer an der Rechnung | Maßgeblich |
 | --- | --- | --- |
-| 21 | EU, Reverse Charge: Dienstleistung oder Nutzungsrecht | [Leistungstag](#leistungstag-bei-soll-versteuerung); vor Version 0.9.0 festgeschriebene Rechnungen Rechnungsdatum als Näherung; unabhängig von Ist/Soll |
-| 41 | Warenlieferung in die EU (innergemeinschaftliche Lieferung) | immer das Rechnungsdatum, auch bei Ist-Versteuerung (§ 18b Satz 1 Nr. 1 und Satz 2 UStG) |
-| 43 | Warenlieferung ins Nicht-EU-Ausland (Ausfuhrlieferung) | Rechnung: [Leistungstag](#leistungstag-bei-soll-versteuerung), unabhängig von Ist/Soll; Anzahlungen nicht, die Schlussrechnung mit der ganzen Leistung. Storno und Korrektur: Monat ihres Datums, auf schon bezahltes Entgelt erst mit der [Rückzahlung](rechnungen.md#bereits-bezahlte-rechnung), bei einer Schlussrechnung mehr unter der Tabelle. Skonto und Forderungsausfall: Monat der Ausbuchung bzw. ihrer Aufhebung. Bis Version 0.13.0-rc.1 festgeschriebene Rechnungen: wie bisher, siehe unter der Tabelle |
-| 45 | Nicht-EU-Ausland: Dienstleistung oder Nutzungsrecht | immer das Rechnungsdatum, auch bei Ist-Versteuerung |
-| 60 | Inland, Bauleistung: Kunde schuldet die Steuer | das Rechnungsdatum, spätestens der letzte Tag des Monats nach dem [Leistungstag](#leistungstag-bei-soll-versteuerung), auch bei Ist-Versteuerung ([§ 13b Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [DATEV-Dok. 1007335](https://help-center.apps.datev.de/documents/1007335)) |
-| 48 | Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht (§ 4 UStG, ohne Vorsteuerabzug) | wie Kz 43; Bareinnahme ohne Rechnung: Tag der Zahlung |
-| 48 | Umsatz als Kleinunternehmer (§ 19 Abs. 1 UStG) | wie Kz 43, auch für Rechnungen bis Version 0.13.0-rc.1; Bareinnahme und Direktbuchung: Tag der Zahlung |
+| 21 | EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge) | [Leistungstag](#leistungstag-bei-soll-versteuerung), unabhängig von Ist/Soll ([§ 18b Satz 3 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18b.html)) |
+| 41 | EU: Ware, steuerfrei (innergemeinschaftliche Lieferung) | immer das Rechnungsdatum, auch bei Ist (§ 18b Satz 1 Nr. 1 und Satz 2 UStG) |
+| 43 | Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung) | [Leistungstag](#leistungstag-bei-soll-versteuerung), unabhängig von Ist/Soll; Anzahlungen nicht, die Schlussrechnung mit der ganzen Leistung. Storno und Korrektur im Monat ihres Datums, auf schon bezahltes Entgelt erst mit der [Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung); Skonto und Forderungsausfall im Monat der Ausbuchung |
+| 45 | Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer | immer das Rechnungsdatum, auch bei Ist, wie bei DATEV ([DATEV-Dok. 1080673](https://help-center.apps.datev.de/documents/1080673)) |
+| 60 | Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge) | das Rechnungsdatum, spätestens der letzte Tag des Monats nach dem [Leistungstag](#leistungstag-bei-soll-versteuerung), auch bei Ist ([§ 13b Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html), [DATEV-Dok. 1007335](https://help-center.apps.datev.de/documents/1007335)) |
+| 48 | Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht (§ 4 UStG, ohne Vorsteuerabzug) | wie Kz 43; Bareinnahme ohne Rechnung: Tag der Zahlung |
+| 48 | Umsatz als Kleinunternehmer (§ 19 Abs. 1 UStG), ab 2025 | wie Kz 43; Bareinnahme und Direktbuchung: Tag der Zahlung |
 
-**Storno und Korrektur einer Schlussrechnung (Kz 43 und 48):** Die bezahlte Anzahlung, die die Schlussrechnung abzieht, zählt zum schon bezahlten Entgelt, bis sie zurückgezahlt ist oder bis zum Leistungstag einer neuen Schlussrechnung, die sie wieder abzieht und dort mitzählt. Beim [Ersatz einer Schlussrechnung von GmbH und UG](rechnungen.md#abschlags--und-schlussrechnung) als Kleinunternehmer gilt das auch für das auf die alte Schlussrechnung Bezahlte, denn das Papierstorno erstattet nichts. Der Ersatz hat denselben Leistungstag: Das Papierstorno mindert Kz 48 an seinem Datum um die ganze Leistung, der Ersatz zählt sie wieder im Leistungsmonat.
+Kz 41 und 43 sind steuerfreie Umsätze **mit** Vorsteuerabzug: Die Vorsteuer aus den Einkäufen dafür bleibt abziehbar.
 
-Bei Reverse Charge ist der Monat der Leistung maßgeblich, nicht die Zahlung ([§ 18b Satz 3 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18b.html)). Innergemeinschaftliche Lieferungen gehören in den Voranmeldungszeitraum, in dem die Rechnung ausgestellt ist, spätestens in den Monat nach der Lieferung (§ 18b UStG); Haben nimmt das Rechnungsdatum. Nicht steuerbare Leistungen ins Drittland meldet Haben wie DATEV mit der Rechnung: Bei Ist-Versteuerung weist DATEV nur steuerpflichtige und steuerfreie inländische Umsätze erst mit der Zahlung aus, andere Steuersachverhalte wie nicht steuerbare Umsätze im Drittland schon mit der Rechnung ([DATEV-Dok. 1080673](https://help-center.apps.datev.de/documents/1080673)). Bis Version 0.6.6 zählte Kz 45 bei Ist-Versteuerung im Monat der Zahlung. Gesendete Voranmeldungen bleiben, wie sie gesendet wurden; die Steuer (Kz 83) war darin richtig, nur die Bemessungsgrundlage in Kz 45 steht im Monat der Zahlung statt der Rechnung. Kz 41 und 43 sind steuerfreie Umsätze **mit** Vorsteuerabzug: Die Vorsteuer aus den Einkäufen dafür bleibt abziehbar.
+Für Kz 43 und 48 gilt laut [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz43): Anzahlungen nicht eintragen, den Gesamtbetrag im Zeitraum der Leistung, auch bei Ist. Das gilt auch für Umsätze als Kleinunternehmer ([§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [Kz 48](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz48)). Diese meldet Haben erst ab 2025, seit sie steuerfrei sind; Storno, Korrektur und Ausbuchung einer Leistung vor 2025 zählen deshalb auch später nicht.
 
-Für Kz 43 und 48 sagt die [Anleitung zur UStVA 2026](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz43) in beiden Abschnitten: „Anzahlungen zu steuerfreien Umsätzen tragen Sie bitte nicht ein. Den Gesamtbetrag (Anzahlungen und Restzahlung) geben Sie bitte im Voranmeldungszeitraum der Leistungsausführung an.“ Eine Ausnahme für die Ist-Versteuerung nennt sie nicht. Das gilt auch für Umsätze als Kleinunternehmer ([§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), die die Anleitung unter [Kz 48](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz48) nennt; Entgeltminderungen gehören laut Anleitung in die Bemessungsgrundlage. Unentgeltliche Wertabgaben nennt sie dort ebenfalls. Entnahme und Nutzung eines Gegenstands sind als Kleinunternehmer nur steuerbar, wenn er zum Vorsteuerabzug berechtigt hat ([§ 3 Abs. 1b Satz 2 und Abs. 9a Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html)), also bei Käufen vor dem Wechsel zu § 19. Die Entnahme einer solchen Anlage meldet Haben in Kz 48 im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), die private Nutzung eines solchen Firmenwagens nicht ([Anlagen](anlagen.md#private-nutzung-von-firmenwagen)). Umsätze als Kleinunternehmer meldet Haben erst ab 2025: Seitdem sind sie steuerfrei, und Kz 48 nennt im ERiC-Schema (UStVA-2025.xsd) erstmals § 19 Abs. 1, für 2024 nur § 4 Nr. 8 bis 29. Storno, Korrektur und Ausbuchung einer Leistung vor 2025 zählen deshalb auch später nicht. Bis Version 0.12.0 standen diese Umsätze in keiner Kennzahl. Ob Kz 48 einer bis Version 0.14.0 berechneten Voranmeldung sie enthält, weiß Haben nicht: Unterscheidet sich Kz 48 nur um diese Umsätze, zeigt die Voranmeldung keinen Hinweis „Seit der Übermittlung haben sich die Buchungen dieses Monats geändert“, und der [Abgleich](buchhaltung.md#abgleich-im-journal) meldet das nicht.
+Die Entnahme einer Anlage, für die du vor dem Wechsel zu § 19 Vorsteuer gezogen hast, steht als Kleinunternehmer in Kz 48 ([§ 3 Abs. 1b Satz 2 und Abs. 9a Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3.html), [Entnahme](anlagen.md#entnahme)), die private Nutzung eines solchen Firmenwagens nicht.
 
-Rechnungen über § 4 und Ausfuhr, die bis Version 0.13.0-rc.1 festgeschrieben wurden, zählen samt Storno, Korrektur und Zahlungen weiter wie Kz 81: bei Ist mit der Zahlung, Anzahlungen darauf bei Ist und Soll mit ihrer Zahlung, und eine spätere Schlussrechnung zählt eine solche Anzahlung nicht noch einmal. So ändert sich keine vor dem Update gesendete Voranmeldung, und kein Umsatz bleibt ungemeldet. Eine danach festgeschriebene Rechnung mit Leistung in einem schon gesendeten Zeitraum meldet der [Abgleich](buchhaltung.md#abgleich-im-journal), dazu der Hinweis an der Rechnung ([Leistungstag](#leistungstag-bei-soll-versteuerung)).
+**Storno und Korrektur einer Schlussrechnung (Kz 43 und 48):** Die bezahlte Anzahlung, die die Schlussrechnung abzieht, zählt zum schon bezahlten Entgelt, bis sie zurückgezahlt ist oder eine neue Schlussrechnung sie wieder abzieht. Beim [Ersatz einer Schlussrechnung von GmbH und UG](rechnungen.md#abschlags--und-schlussrechnung) als Kleinunternehmer mindert das Papierstorno Kz 48 an seinem Datum um die ganze Leistung, der Ersatz zählt sie wieder im Leistungsmonat.
 
-In der Tabelle der Kennzahlen stehen Kz 21, 41, 43, 45, 48, 50 und 60 nur, wenn sie nicht null sind oder du die Werte von Hand überschreibst.
+Bei neuen Bilanz-Anzahlungs-/Schlussketten von GmbH und UG gehen Anforderungen bei Reverse Charge, innergemeinschaftlicher Lieferung und Leistungen ins Drittland nicht in die Meldung ein; mit der Schlussrechnung zählt der gesamte Leistungsbetrag, gemindert um Skonto auf die Anforderung. Beim [bloßen Schlussrechnungsaustausch](rechnungen.md#abschlags--und-schlussrechnung) bleibt der gemeldete Umsatz bestehen.
+
+Kz 21, 41, 43, 45, 48, 50 und 60 stehen in der Tabelle nur, wenn sie nicht null sind oder du die Werte von Hand überschreibst.
 
 ### Leistungstag bei Soll-Versteuerung
 
-Bei Soll-Versteuerung entsteht die Umsatzsteuer mit Ablauf des Voranmeldungszeitraums, in dem die Leistung ausgeführt ist, nicht mit der Rechnung ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Haben nimmt dafür den **Leistungstag**: **Leistung bis**, ist nur **Leistung von** angegeben dieser Tag, ohne Angabe das Rechnungsdatum. Beispiel: Beratung im Oktober, Rechnung vom 03.11. mit Leistungszeitraum 01.10. bis 31.10.: Die Steuer gehört in die Voranmeldung für Oktober, auch die Buchung steht am 31.10. Das gilt, unabhängig von Ist und Soll, ebenso für Kz 43 und 48 ([Umsätze ohne Steuer](#umsätze-ohne-steuer-kz-21-41-43-45-und-48)) und für Kz 21 und die ZM ([§ 18b Satz 3 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18b.html)).
+Bei Soll-Versteuerung entsteht die Umsatzsteuer mit Ablauf des Voranmeldungszeitraums, in dem die Leistung ausgeführt ist, nicht mit der Rechnung ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Haben nimmt dafür den **Leistungstag**: **Leistung bis**, ist nur **Leistung von** angegeben dieser Tag, ohne Angabe das Rechnungsdatum. Beispiel: Beratung im Oktober, Rechnung vom 03.11. mit Leistungszeitraum 01.10. bis 31.10.: Die Steuer gehört in die Voranmeldung für Oktober. Das gilt unabhängig von Ist und Soll auch für Kz 21, 43 und 48 und die ZM.
 
-Haben schreibt den Leistungstag beim Festschreiben fest. Rechnungen, die vor Version 0.9.0 festgeschrieben wurden, haben keinen und zählen weiter nach Rechnungsdatum; gemeldete Zahlen ändern sich dadurch nicht. Nicht nach dem Leistungstag zählen Anzahlungen vor der Leistung (die Steuer entsteht mit der Zahlung, [Abschlags- und Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung); in Kz 43 und 48 zählen sie gar nicht), Stornos und Korrekturen (im Monat ihres Datums, § 17 UStG) und innergemeinschaftliche Lieferungen (Kz 41) und Leistungen ins Drittland (Kz 45), die beim Rechnungsdatum bleiben.
+Nicht nach dem Leistungstag zählen Anzahlungen vor der Leistung (die Steuer entsteht mit der Zahlung, [Abschlags- und Schlussrechnung](rechnungen.md#abschlags--und-schlussrechnung)), Stornos und Korrekturen (im Monat ihres Datums, § 17 UStG) sowie Kz 41 und 45 (Rechnungsdatum).
 
-Liegt der Leistungstag in einem Zeitraum, dessen Voranmeldung schon gesendet oder vermerkt ist, schreibt Haben die Rechnung trotzdem fest und zeigt an der Rechnung einen Hinweis mit Zeitraum, Abgabedatum und Betrag. Keine spätere Voranmeldung enthält die Rechnung; lege für den genannten Zeitraum eine [berichtigte Anmeldung](#berichtigte-anmeldung) an ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)). Wurde die zuletzt gesendete Anmeldung des Zeitraums nach der Festschreibung aus den Buchungen berechnet, enthält sie die Rechnung, und der Hinweis entfällt; bei von Hand überschriebenen Werten bleibt er.
+Liegt der Leistungstag in einem Zeitraum, dessen Voranmeldung schon abgegeben ist, schreibt Haben die Rechnung trotzdem fest und zeigt an ihr einen Hinweis mit Zeitraum und Betrag. Keine spätere Voranmeldung enthält die Rechnung: Lege für den genannten Zeitraum eine [berichtigte Anmeldung](#berichtigte-anmeldung) an ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
 
 Vereinbarte **Teilleistungen** (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG) schreibst du als eigene Rechnungen, je Teilleistung mit ihrem Leistungszeitraum, oder als Abschlag mit **Teilleistung bereits erbracht**.
 
 ### Vorsteuer (Kz 66)
 
-Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), zugeordnet nach ihrem **Belegdatum**, bei Ist- wie bei Soll-Versteuerung. Dazu gehört die Vorsteuer zu einem [eigenen Satz](belege.md#eigener-steuersatz) und zu 16 % und 5 % aus dem zweiten Halbjahr 2020. Bei [anteiligem Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug) zählt nur der beim Buchen festgehaltene abziehbare Teil. Ist die Leistung beim Buchen noch nicht ausgeführt — das Leistungsdatum liegt nach dem Belegdatum, etwa bei einer im Voraus gestellten Rechnung oder einem Abschlag —, ist die Vorsteuer noch nicht abziehbar (§ 15 Abs. 1 Satz 1 Nr. 1 UStG): Haben bucht sie auf das Zwischenkonto (SKR03 1548, SKR04 1434) und gibt sie im Monat der Ausführung frei, auch wenn erst später oder nie bezahlt wird. Bei anteiligem Abzug parkt Haben nur den abziehbaren Teil; der übrige ist mit dem Buchen Aufwand (§ 15 Abs. 4 UStG). Wer vorher zahlt oder verrechnet, zieht den bezahlten Teil im Monat der Zahlung, frühestens im Monat der Rechnung, bei Teilzahlungen je Zahlung ihren Anteil (§ 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1). In der EÜR ist die Vorsteuer weiter Betriebsausgabe im Jahr der Zahlung (§ 11 Abs. 2 EStG). Geparkt wird nur bei Zahlung über die Bank: Bar und privat bezahlt ist der Beleg mit der Buchung ausgeglichen und zählt nach dem Belegdatum. Gutschriften (siehe unten), § 13b aus dem Drittland und für Bauleistungen im Inland, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer werden nicht geparkt, sie haben ihren eigenen Zeitpunkt; § 13b aus dem EU-Ausland parkt mit eigenen Regeln ([unten](#-13b-als-leistungsempfänger)). Je Beleg genügt ein Feldpaar **Leistung von** und **Leistung bis**: Bei Teilleistungen (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 3 UStG) ist jede Teilleistung ein eigener Beleg mit ihrem eigenen Zeitraum; nur bei § 13b aus dem EU-Ausland verteilt Haben einen Beleg auf [Teilleistungen je Monat](#-13b-als-leistungsempfänger). Abschlags- und Schlussrechnungen zu einer Teilleistung tragen denselben Zeitraum wie die zugrunde liegende Leistung; die Endrechnung zählt nur den Rest (UStAE 15.3 Abs. 5).
+Die Vorsteuer kommt aus gebuchten [Belegen](belege.md), bei Ist- wie bei Soll-Versteuerung, auch zu einem [eigenen Satz](belege.md#eigener-steuersatz). Bei [anteiligem Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug) zählt nur der abziehbare Teil, bei Privatanteil nur der betriebliche. In welchem Monat sie zählt:
 
-Zwei weitere Vorgänge verschieben die Minderung. Ein erhaltenes Skonto mindert die Vorsteuer anteilig im Monat der Ausbuchung (§ 17 Abs. 1 UStG); vor der Ausführung wird sein Anteil stattdessen vom Zwischenkonto abgeschrieben, er war noch nicht abgezogen. Eine **Gutschrift mit der Angabe „erstattet bereits Bezahltes“** erstattet ein schon bezahltes Entgelt; ihre Vorsteuer mindert sich erst, wenn das Geld tatsächlich zurückkommt oder der Posten verrechnet wird, je Zahlung, Verrechnung und Kursdifferenz anteilig nach Steuersatz im Monat des Vorgangs (§ 17 Abs. 1 Satz 2 und Satz 8 UStG, UStAE 17.1 Abs. 2 Satz 3; die Aufrechnung steht der Zahlung gleich, UStAE 13.6 Abs. 1 Satz 12). Solange nichts ausgeglichen ist, erscheint sie in keinem Zeitraum. Ohne die Angabe gilt auch für eine Gutschrift das Belegdatum; die Angabe gibt es nur an Gutschriften, die über die Bank laufen ([Gutschrift für schon Bezahltes](belege.md#gutschrift-für-schon-bezahltes)).
+| Fall | Monat des Abzugs | Vorschrift |
+| --- | --- | --- |
+| Leistung bis zum Belegdatum ausgeführt | Belegdatum | § 15 Abs. 1 Satz 1 Nr. 1 UStG |
+| Leistung erst nach dem Belegdatum (Rechnung im Voraus, Abschlag; **Leistung von/bis** am Beleg) | Monat der Ausführung, auch wenn erst später oder nie bezahlt wird; bis dahin steht sie auf dem Zwischenkonto SKR03 1548 / SKR04 1434 | § 15 Abs. 1 Satz 1 Nr. 1 UStG |
+| Vorher über die Bank gezahlt oder verrechnet | der bezahlte Teil im Monat der Zahlung, frühestens im Monat der Rechnung | § 15 Abs. 1 Satz 1 Nr. 1 Satz 3 UStG, UStAE 15.3 Abs. 1 |
+| Bar oder privat bezahlt | Belegdatum | |
+| Erhaltenes Skonto | mindert im Monat der Ausbuchung | § 17 Abs. 1 UStG |
+| Gutschrift mit **erstattet bereits Bezahltes** | mindert erst, wenn das Geld zurückkommt oder verrechnet wird, anteilig je Vorgang ([Gutschrift für schon Bezahltes](belege.md#gutschrift-für-schon-bezahltes)) | § 17 Abs. 1 Satz 2 und 8 UStG, UStAE 17.1 Abs. 2 Satz 3 |
+| andere Gutschrift | Belegdatum | |
 
-Ausgebuchtes Skonto an einer solchen Gutschrift zählt nicht mit: Es erstattet nichts, sondern erlässt den Rest, und wird deshalb vom Zwischenkonto abgeschrieben, ohne die Vorsteuer zu ziehen.
+In der EÜR bleibt die Vorsteuer Betriebsausgabe im Jahr der Zahlung (§ 11 Abs. 2 EStG). Bei Teilleistungen (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 3 UStG) ist jede ein eigener Beleg mit eigenem Zeitraum; Abschlags- und Schlussrechnungen zu einer Teilleistung tragen deren Zeitraum, die Endrechnung zählt nur den Rest (UStAE 15.3 Abs. 5). Eine Kursdifferenz vor der Ausführung ändert die Vorsteuer nicht (§ 16 Abs. 6 UStG). Vom Zwischenkonto bucht Haben die Vorsteuer zum Leistungsdatum um; liegt es in einem späteren Jahr, erst an diesem Tag.
 
-Die Buchung legt die Vorsteuer beim Buchen auf das Zwischenkonto. Bei der Gutschrift zieht erst der Ausgleich sie auf die Vorsteuer; bei einem Leistungsdatum nach dem Belegdatum schreibt Haben zugleich eine zweite Buchung mit dem Leistungsdatum fest, die sie umbucht. Eine Zahlung vor der Ausführung nimmt diese vorausdatierte Umbuchung zurück, zieht ihren Anteil an ihrem eigenen Tag um, frühestens aber zum Rechnungsdatum, und schreibt den Rest wieder zum Leistungsdatum fest; eine schon gezahlte Steuer wird nicht ein zweites Mal freigegeben. Skonto, Verrechnung und Aufhebungen vor der Ausführung ziehen die Umbuchung ebenso nach. Eine Kursdifferenz vor der Ausführung ist keine Zahlung und zieht nichts um: Die Vorsteuer bleibt beim Kurs der Rechnung (§ 16 Abs. 6 UStG), ihr Anteil wird mit der Ausführung frei. Nach der Ausführung bleibt ihr Monat unberührt: Was eine spätere Aufhebung auf das Zwischenkonto zurücklegt, wird am selben Tag wieder frei. Ein Storno vor der Ausführung hebt die Umbuchung in ihrem eigenen Monat auf, nicht schon am Tag des Stornos. Liegt das Leistungsdatum in einem späteren Jahr als der Tag, an dem du buchst, bucht Haben die Umbuchung erst an ihrem Tag im stündlichen Lauf im Hintergrund, im dann eingestellten Kontenrahmen; lief Haben an dem Tag nicht, holt es sie mit ihrem Datum nach. Eine Zahlung, Verrechnung, Aufhebung oder ein Storno nach ihrem Tag und das Öffnen der Voranmeldung buchen sie vorher selbst zu ihrem Tag; was sich dabei nicht buchen lässt, nennt die [Vorprüfung](#vorprüfung). Bis dahin steht von ihr im neuen Jahr nichts im Journal ([Wann sich die Einstellungen ändern lassen](einrichtung.md#wann-sich-die-einstellungen-ändern-lassen)).
+§ 13b, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer haben eigene Zeitpunkte (unten).
 
 ### § 13b als Leistungsempfänger
 
-Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) im Monat, in dem die Steuer entsteht, bei Ist- wie bei Soll-Versteuerung. Haben bucht den Beleg in diesem Monat: zum Belegdatum, liegt die Rechnung später, zum letzten Tag des Monats; eine EU-Leistung nach dem Belegmonat zum Belegdatum mit geparkter Steuer (unten). Welcher Monat das ist:
+Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b) im Monat, in dem die Steuer entsteht, bei Ist- wie bei Soll-Versteuerung:
 
-- Leistung eines Unternehmers aus dem EU-Ausland: mit Ablauf des Voranmeldungszeitraums der Leistung, auch wenn die Rechnung später kommt ([§ 13b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Beispiel: Cloud-Dienst für Oktober, Rechnung vom 03.11.: Voranmeldung Oktober.
-- Leistung aus dem Drittland und Bauleistung eines Unternehmers im Inland: mit der Rechnung, spätestens mit Ablauf des Monats nach der Leistung (§ 13b Abs. 2 Nr. 1 und 4 UStG, UStAE 13b.12 Abs. 1 Nr. 2). Beispiel: Leistung im Oktober, Rechnung vom 15.01.: Voranmeldung November.
-- Belegdatum: ohne Leistungszeitraum am Beleg, bei einer Leistung nach dem Belegdatum im selben Monat und bei einer Leistung aus dem Drittland oder einer Bauleistung im Inland nach dem Belegdatum.
-- Leistung aus dem EU-Ausland in einem Monat nach dem Belegmonat (Vorauszahlung, Jahresabo, Rechnung vorab):
-    - Entstehung: mit Ablauf des Monats der Leistung; wird vorher gezahlt, der gezahlte Teil mit Ablauf des Monats der Zahlung (§ 13b Abs. 4 Satz 2 UStG, UStAE 13b.12 Abs. 3), auch vor dem Rechnungsdatum.
-    - Buchung: Haben bucht den Beleg zum Belegdatum mit der Steuer auf SKR03 1725 / SKR04 3865 („Umsatzsteuer in Folgeperiode fällig“) und der Vorsteuer auf dem Zwischenkonto (SKR03 1548, SKR04 1434); eine Umbuchung zum letzten Tag des Monats der Leistung bringt beides in die Voranmeldung, eine Zahlung oder Verrechnung davor ihren Anteil an ihrem Tag. Eine Umbuchung in ein späteres Jahr bucht Haben erst an ihrem Tag, wie bei der [Vorsteuer](#vorsteuer-kz-66).
-    - Beispiel: Rechnung vom 20.11. für Dezember, am 25.11. halb bezahlt: Voranmeldung November und Dezember je zur Hälfte.
-    - Teilzahlungen, Aufhebung und Storno laufen wie bei der [Vorsteuer aus einem Leistungszeitraum](#vorsteuer-kz-66).
-    - Kursdifferenz: Anders als dort zählt sie als bezahlt. Ist eine Rechnung in Fremdwährung vor der Ausführung ganz bezahlt und der Rest in Euro ausgebucht, ist das Entgelt voll vereinnahmt und die ganze Steuer entsteht im Monat der Zahlung.
-    - Ist das Jahr der Ausführung abgeschlossen, bleibt die Steuer bis zur Zahlung geparkt. Sie gehört dann in den Monat der Leistung; Haben meldet sie erst mit der Zahlung. Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67), sonst kläre die Berichtigung mit der Steuerberatung.
-    - Nur über die Bank: bar oder privat bezahlt ist vorher gezahlt und zählt im Belegmonat.
-    - Belege, die Haben vor diesem Verhalten gebucht hat, bleiben, wie sie gebucht sind.
-- Leistung aus dem EU-Ausland über mehrere Monate mit einem Entgelt je Monat (Abo oder Wartung mit Monatspreis), am Beleg mit **Teilleistungen je Monat** markiert:
-    - Entstehung: je Teilleistung mit Ablauf des Monats, in dem sie endet (§ 13b Abs. 4 Satz 1 mit § 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4 und 13b.12 Abs. 1 Nr. 1 Satz 2), auch wenn die Rechnung erst nach dem Zeitraum kommt. Wird vorher gezahlt, zählt bis zum Ende jedes Monats der größere Teil aus Gezahltem und Ausgeführtem (§ 13b Abs. 4 Satz 2 UStG, UStAE 13.4 Satz 6). Eine einmalige Leistung, die in Raten bezahlt wird, ist keine Teilleistung (UStAE 13.4).
-    - Monate: Sie zählen ab **Leistung von**. Beginnt die Leistung am 15.01., endet die erste Teilleistung am 14.02. und gehört in den Februar; ab dem Monatsersten wie Kalendermonate. **Leistung bis** muss einen ganzen Monat abschließen, etwa der 14.04.; ein angebrochener letzter Monat bekäme beim gleichmäßigen Verteilen einen vollen Teil.
-    - Verteilung: Netto und Steuer gleichmäßig auf die Teilleistungen, abgeschnitten auf den Cent, den Rest auf die letzte.
-    - Buchung: zum Belegdatum, spätestens zum Ende des Monats, in dem die erste Teilleistung endet, mit der Steuer auf den Parkkonten wie oben; je Monat bringt eine Umbuchung zum Monatsende seinen Teil in die Voranmeldung, in einem späteren Jahr erst an ihrem Tag wie oben.
-    - Beispiel: Abo Januar bis März, 300,00 € netto, Rechnung vom 05.04.: Voranmeldung Januar, Februar und März je 100,00 € in Kz 46 und 19,00 € in Kz 47 und 67.
-    - Bar oder privat bezahlt: Die Zahlung zum Belegdatum bringt den Rest.
-    - Fremdwährung geht nicht: Je Teilleistung gälte der Kurs ihres Monats (§ 16 Abs. 6 UStG); dann jede Teilleistung als eigenen Beleg erfassen. Weitere [Grenzen](belege.md#grenzen).
-- Bar oder privat bezahlt bucht Haben den Beleg an diesem Tag gegen Verbindlichkeiten und die Zahlung zum Belegdatum ([Zahlung zum Beleg](buchhaltung-buchungssaetze.md#zahlung-zum-beleg)); Kassenbuch und Ausgabe in der EÜR bleiben beim Tag der Zahlung. Eine Gutschrift berichtigt im Monat ihres Datums (§ 17 Abs. 1 UStG).
-- Lässt sich am Tag der Entstehung nicht buchen (abgeschlossenes Jahr, vor der Eröffnung, Vorjahr in einem anderen Kontenrahmen) oder ist der Beleg bar oder privat bezahlt, ohne Lieferanten aus den Kontakten und mit [DATEV-Personenkonten](auswertungen.md#personenkonten), bucht Haben zum Belegdatum. Ist der Monat schon gemeldet, zeigt der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) die gesendete Voranmeldung als abweichend, wie bei jedem nachgebuchten Beleg; dann ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) fällig.
+| Leistung | Monat | Beispiel |
+| --- | --- | --- |
+| eines Unternehmers aus dem EU-Ausland | Monat der Leistung, auch wenn die Rechnung später kommt ([§ 13b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)) | Cloud-Dienst für Oktober, Rechnung vom 03.11.: Oktober |
+| aus dem Drittland, Bauleistung eines Unternehmers im Inland | Monat der Rechnung, spätestens der Monat nach der Leistung (§ 13b Abs. 2 Nr. 1 und 4 UStG, UStAE 13b.12 Abs. 1 Nr. 2) | Leistung im Oktober, Rechnung vom 15.01.: November |
+| ohne Leistungszeitraum am Beleg | Belegdatum | |
+
+**Vorauszahlung an einen EU-Unternehmer** (Leistung in einem Monat nach dem Belegmonat, etwa Jahresabo oder Rechnung vorab):
+
+- Die Steuer entsteht im Monat der Leistung; der vorher über die Bank gezahlte Teil im Monat der Zahlung, auch vor dem Rechnungsdatum (§ 13b Abs. 4 Satz 2 UStG, UStAE 13b.12 Abs. 3). Bar oder privat bezahlt zählt der Belegmonat.
+- Beispiel: Rechnung vom 20.11. für Dezember, am 25.11. halb bezahlt: Voranmeldung November und Dezember je zur Hälfte.
+- Ist das Jahr der Ausführung abgeschlossen, meldet Haben die Steuer erst mit der Zahlung. Bei vollem Vorsteuerabzug ändert das die Zahllast nicht (Kz 47 = Kz 67), sonst klär die Berichtigung mit der Steuerberatung.
+
+**Teilleistungen je Monat** (Abo oder Wartung eines EU-Unternehmers mit Monatspreis, am Beleg so markiert):
+
+- Je Teilleistung entsteht die Steuer mit Ablauf des Monats, in dem sie endet, auch wenn die Rechnung später kommt; vorher Gezahltes zählt mit (§ 13b Abs. 4 mit § 13 Abs. 1 Nr. 1 Buchst. a Satz 2 und 3 UStG, UStAE 13.4). Eine einmalige Leistung in Raten ist keine Teilleistung.
+- Die Monate zählen ab **Leistung von**; **Leistung bis** muss einen ganzen Monat abschließen. Netto und Steuer verteilt Haben gleichmäßig, den Restcent auf die letzte.
+- Beispiel: Abo Januar bis März, 300,00 € netto, Rechnung vom 05.04.: Januar, Februar und März je 100,00 € in Kz 46 und 19,00 € in Kz 47 und 67.
+- Fremdwährung geht nicht: Erfasse dann jede Teilleistung als eigenen Beleg (§ 16 Abs. 6 UStG, [Grenzen](belege-ausland.md#grenzen)).
+
+Eine Gutschrift berichtigt im Monat ihres Datums (§ 17 Abs. 1 UStG). Lässt sich am Tag der Entstehung nicht buchen (etwa abgeschlossenes Jahr), bucht Haben zum Belegdatum. Ist der Monat schon gemeldet, zeigt der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) die Voranmeldung als abweichend; dann ist eine [berichtigte Anmeldung](#berichtigte-anmeldung) fällig.
 
 | Kz | Inhalt |
 | --- | --- |
 | 46 / 47 | Sonstige Leistungen eines Unternehmers aus dem EU-Ausland (§ 13b Abs. 1): Netto in vollen Euro, Steuer centgenau |
-| 84 / 85 | Andere Leistungen nach § 13b Abs. 2, hier Leistungen von Unternehmern aus dem Drittland (Nr. 1) und Bauleistungen von Unternehmern im Inland (Nr. 4): Netto in vollen Euro, Steuer centgenau |
+| 84 / 85 | Leistungen nach § 13b Abs. 2, hier von Unternehmern aus dem Drittland (Nr. 1) und Bauleistungen von Unternehmern im Inland (Nr. 4): Netto in vollen Euro, Steuer centgenau |
 | 67 | Vorsteuer aus diesen Leistungen, bei Privatanteil nur der betriebliche Teil, bei anteiligem Abzug nur der abziehbare Teil; ohne Vorsteuerabzug 0 |
 
-Die Zeilen erscheinen nur, wenn es solche Belege gibt oder du die Werte von Hand überschreibst. Ein [auf mehrere Kategorien aufgeteilter Beleg](belege.md#mehrere-kategorien-auf-einem-beleg) zählt mit seinen Beträgen je Satz, genau wie ohne Aufteilung. Ein Beleg mit geparkter Steuer steht darunter mit jeder Umbuchung im Zeitraum, ihrem Tag und ihrem Anteil, passend zum Journal.
+Die Zeilen erscheinen nur, wenn es solche Belege gibt oder du die Werte von Hand überschreibst.
 
 ### Innergemeinschaftlicher Erwerb
 
-Aus [Belegen mit innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) im Monat, in dem die Erwerbsteuer entsteht, bei Ist- wie bei Soll-Versteuerung: mit der Ausstellung der Rechnung, spätestens mit Ablauf des Monats nach dem Erwerb ([§ 13 Abs. 1 Nr. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)), nicht mit der Zahlung. Haben bucht den Beleg zu diesem Tag: meist das Belegdatum; kommt die Rechnung später als im Monat nach der Lieferung, das Ende dieses Monats nach der Lieferung (Datum bei **Leistung bis**, sonst bei **Leistung von**). Beispiel: Lieferung am 20.10., Rechnung vom 10.01.: Voranmeldung November. Ohne Lieferdatum bleibt es beim Belegdatum; bar oder privat bezahlte Belege (getrennte Zahlung), Gutschriften, Tage, an denen sich nicht buchen lässt, und schon gemeldete Monate wie bei [§ 13b](#-13b-als-leistungsempfänger).
+Aus [Belegen mit innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg) im Monat, in dem die Erwerbsteuer entsteht, bei Ist wie bei Soll: mit der Rechnung, spätestens mit Ablauf des Monats nach dem Erwerb ([§ 13 Abs. 1 Nr. 6 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)), nicht mit der Zahlung. Beispiel: Lieferung am 20.10., Rechnung vom 10.01.: Voranmeldung November. Ohne Lieferdatum am Beleg zählt das Belegdatum.
 
 | Kz | Inhalt |
 | --- | --- |
@@ -320,7 +297,7 @@ Aus [Belegen mit innergemeinschaftlichem Erwerb](belege-ausland.md#innergemeinsc
 | 93 | Steuerpflichtige innergemeinschaftliche Erwerbe zu 7 %: ebenso |
 | 61 | Vorsteuer aus dem innergemeinschaftlichen Erwerb (§ 15 Abs. 1 Satz 1 Nr. 3 UStG), centgenau; bei Privatanteil nur der betriebliche Teil, bei anteiligem Abzug nur der abziehbare Teil |
 
-Bei vollem Vorsteuerabzug heben sich Erwerbsteuer und Kz 61 auf, bis auf die Rundung der Bemessungsgrundlage auf volle Euro. Die Zeilen erscheinen nur, wenn es solche Belege gibt oder du die Werte von Hand überschreibst.
+Bei vollem Vorsteuerabzug heben sich Erwerbsteuer und Kz 61 auf, bis auf die Rundung.
 
 ### Übernahmen aus Lexoffice
 
@@ -332,17 +309,16 @@ Bei der [Migration aus Lexoffice](lexoffice.md) übernommene offene Posten sind 
 
 ### Rundung und Kz 83
 
-ELSTER erwartet die Bemessungsgrundlagen in vollen Euro. Haben schneidet die Cent ab (`toWholeEuros` in `packages/core/src/ustva.ts`) und rechnet die Steuer aus dem abgeschnittenen Betrag:
+ELSTER erwartet die Bemessungsgrundlagen in vollen Euro. Haben schneidet die Cent ab, für ein Quartal einmal für das ganze Quartal, und rechnet die Steuer aus dem abgeschnittenen Betrag:
 
 | Kennzahl | Inhalt | Rundung |
 | --- | --- | --- |
-| 81 | Steuerpflichtige Umsätze 19 % | volle Euro, Cent abgeschnitten; Steuer = 19 % davon, auf Cent gerundet |
-| 86 | Steuerpflichtige Umsätze 7 % | volle Euro, Cent abgeschnitten; Steuer = 7 % davon, auf Cent gerundet |
-| 21, 41, 43, 45, 48 | Umsätze ohne Steuer | volle Euro, Cent abgeschnitten |
+| 81, 86 | Steuerpflichtige Umsätze 19 % und 7 % | volle Euro, Cent abgeschnitten; Steuer = 19 % bzw. 7 % davon, auf Cent gerundet |
+| 21, 41, 43, 45, 48, 60 | Umsätze ohne Steuer | volle Euro, Cent abgeschnitten |
 | 50 | Minderung der Bemessungsgrundlage bei Forderungsausfall, in 81 und 86 enthalten | volle Euro, Cent abgeschnitten; nie negativ |
 | 89, 93 | Innergemeinschaftliche Erwerbe 19 % und 7 % | volle Euro, Cent abgeschnitten; Steuer = 19 % bzw. 7 % davon, auf Cent gerundet |
 | 66 | Vorsteuer aus Rechnungen anderer Unternehmer | centgenau |
-| 46, 84 | Leistungen nach § 13b | volle Euro, Cent abgeschnitten; mit der Steuer in Kz 47 bzw. 85 nur gemeinsam gemeldet, das leere Feld als 0, etwa unter 1 €; ein Feld allein lehnt ERiC ab (Plausibilitätsregeln `UStVA_Kz46_47_Gemeinsam` und `UStVA_Kz84_85_Gemeinsam`) |
+| 46, 84 | Leistungen nach § 13b | volle Euro, Cent abgeschnitten; nur zusammen mit der Steuer in Kz 47 bzw. 85 gemeldet, das leere Feld als 0 |
 | 47, 85, 67 | Steuer und Vorsteuer nach § 13b | centgenau |
 | 61, 62 | Vorsteuer aus innergemeinschaftlichem Erwerb, Einfuhrumsatzsteuer | centgenau |
 | 39 | Abzug der Sondervorauszahlung (nur letzte Voranmeldung des Jahres, siehe [Dauerfristverlängerung](#dauerfristverlängerung)) | centgenau |
@@ -354,111 +330,58 @@ Beispiel: Zahlungseingänge zu 19 % mit 2.345,67 € netto ergeben Kz 81 = 2.345
 
 ### Quellen aufklappen
 
-Unter jeder Kennzahl steht, wie viele Zahlungseingänge, Rechnungen oder Belege dahinterstehen. Ein Klick klappt die Liste auf: Datum, Rechnungs- oder Belegnummer mit Kunde bzw. Lieferant, Netto und Steuer, jeweils mit Link zur Rechnung oder zum Beleg; direkt gebuchte Bankumsätze (Direktbuchungen) verlinken auf den Umsatz im Bankabgleich. Die Beträge dort sind centgenau, also vor dem Abschneiden. [Freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) stehen nicht in den Quellen, denn sie haben kein Nebenbuch; sie zählen trotzdem in den Kennzahlen und stehen im Journal unter der Herkunft „Manuell“.
+Unter jeder Kennzahl steht, wie viele Zahlungseingänge, Rechnungen oder Belege dahinterstehen. Ein Klick klappt die Liste auf, jeweils mit Link zur Rechnung, zum Beleg oder, bei einer „Direktbuchung“, zum Bankumsatz. Die Beträge dort sind centgenau, also vor dem Abschneiden. [Freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) stehen nicht in den Quellen; sie zählen trotzdem und stehen im Journal unter der Herkunft „Manuell“.
 
 ## Werte von Hand ändern
 
-Unter der Tabelle steht der kleine Link **Werte von Hand ändern (nur in Ausnahmen)**. Mit ihm gibst du Kz 81, 86, 21, 41, 43, 45, 48, 50, 89, 93, 66, 61, 46/47, 84/85 und 67 selbst ein, Kz 62 und 39, wenn sie einen Wert haben. Dann ist eine **Begründung der Abweichung** Pflicht (mindestens 10 Zeichen). Darunter stehen die berechneten Werte zum Vergleich. Gespeichert werden die eingegebenen Werte, die Begründung und die berechneten Werte zum Zeitpunkt des Speicherns. Während gespeichert, geprüft oder gesendet wird, sind die Felder kurz gesperrt, damit keine Eingabe verloren geht. Nach dem Senden zeigt die Seite „Manuell überschrieben: …“ mit der Begründung.
+Unter der Tabelle steht der Link **Werte von Hand ändern (nur in Ausnahmen)**. Damit gibst du die Kennzahlen selbst ein; dann ist eine **Begründung der Abweichung** Pflicht (mindestens 10 Zeichen). Darunter stehen die berechneten Werte zum Vergleich. Gespeichert werden die eingegebenen Werte, die Begründung und die berechneten Werte zum Zeitpunkt des Speicherns. Nach dem Senden zeigt die Seite „Manuell überschrieben: …“ mit der Begründung.
 
-Manuelle Werte außer Kz 50 dürfen auch negativ sein, etwa wenn im Monat Gutschriften überwiegen. Mit **Zurück zu den berechneten Werten** kehrst du an derselben Stelle zu den berechneten Werten zurück. Ein von Hand überschriebener Entwurf öffnet mit den Eingabefeldern.
+Manuelle Werte außer Kz 50 dürfen negativ sein, etwa wenn im Monat Gutschriften überwiegen. **Zurück zu den berechneten Werten** verwirft die Eingabe.
 
 ## Veralteter Entwurf
 
-Ein gespeicherter berechneter Entwurf friert die Zahlen nicht ein. Ändern sich danach Buchungen im Monat, zeigt die Seite: „Die Buchungen haben sich seit dem Speichern geändert; angezeigt sind die aktuellen Werte. Beim Senden werden sie übernommen.“ Haben rechnet einen berechneten Entwurf vor jedem Prüfen oder Senden neu. Manuelle Entwürfe bleiben, wie sie sind.
+Ein gespeicherter berechneter Entwurf friert die Zahlen nicht ein. Ändern sich danach Buchungen im Monat, zeigt die Seite: „Die Buchungen haben sich seit dem Speichern geändert; angezeigt sind die aktuellen Werte. Beim Senden werden sie übernommen.“ Manuelle Entwürfe bleiben, wie sie sind.
 
 ## Vorprüfung
 
-Solange die Anmeldung nicht gesendet ist, prüft Haben, was im Monat noch fehlt und die Zahlen verfälschen könnte. Jeder Hinweis verlinkt auf die passende Seite. Eine Warnung steht als eigener Hinweis über den Kennzahlen; die Hinweise ohne Warnung stehen zusammen mit dem Verweis auf die [Zusammenfassende Meldung](#zusammenfassende-meldung) in einem Hinweis als Liste.
+Solange die Anmeldung nicht abgegeben ist, prüft Haben, was im Monat noch fehlt und die Zahlen verfälschen könnte. Jeder Hinweis verlinkt auf die passende Seite. Die Hinweise blockieren nichts.
 
 | Hinweis | Gewicht | Prüfung |
 | --- | --- | --- |
-| … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge mit Buchungsdatum im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
+| … Ausgaben im Zeitraum ohne Beleg oder Zuordnung | Warnung | Bankausgänge im Monat, die nicht voll zugeordnet sind. Ohne Beleg wird keine Vorsteuer angesetzt. |
 | … Zahlungseingänge im Zeitraum noch nicht zugeordnet | Warnung bei Ist, Hinweis bei Soll | Bankeingänge im Monat ohne volle Zuordnung. Bei Ist fehlt sonst Umsatzsteuer. |
 | … Belege sind noch nicht gebucht | Warnung | Ungebuchte Belege mit Belegdatum im Monat oder ganz ohne Belegdatum. |
 | … Rechnungsentwürfe mit Datum im Zeitraum | Hinweis | Nicht festgeschriebene Rechnungen mit Rechnungsdatum im Monat. |
-| Regulär besteuerte Umsätze zu 0 % | Warnung | Im Monat gibt es regulär besteuerte Umsätze zu 0 %, die Haben nicht meldet. Ist es Reverse Charge, eine Leistung ins Drittland oder steuerfrei, stellst du das an der Rechnung ein. |
-| Im Journal passt etwas nicht | Warnung | Eine Buchung im Zeitraum, deren Steuer nicht zur Bemessungsgrundlage passt (Verprobung), oder die gesendete ZM des Quartals passt nicht zu Kz 21 bzw. 41, mit beiden Beträgen. Was verglichen wird, steht unter [Abgleich im Journal](buchhaltung.md#abgleich-im-journal). Der Link führt zu den Konten. |
-| Eine fällige Umbuchung vom Zwischenkonto ließ sich nicht buchen | Warnung | Beim Öffnen holt Haben Umbuchungen geparkter Steuer nach, deren Tag erreicht ist; eine ließ sich nicht buchen, ihre Steuer fehlt in der Voranmeldung. |
-| … fällige Umbuchungen vom Zwischenkonto stehen noch aus | Warnung | Im [Zugang der Steuerberatung](steuerberatung.md) und in den [KI-Werkzeugen](ki-assistenten.md) zur Voranmeldung: Sie buchen nichts. Die Steuer fehlt, bis der stündliche Lauf sie bucht oder der Inhaber die Voranmeldung öffnet. |
+| Regulär besteuerte Umsätze zu 0 % | Warnung | Haben meldet sie nicht. Ist es Reverse Charge, eine Leistung ins Drittland oder steuerfrei, stellst du das an der Rechnung ein. |
+| Im Journal passt etwas nicht | Warnung | Eine Buchung, deren Steuer nicht zur Bemessungsgrundlage passt, oder die gesendete ZM des Quartals passt nicht zu Kz 21 bzw. 41 ([Abgleich im Journal](buchhaltung.md#abgleich-im-journal)). |
+| Umbuchungen vom Zwischenkonto fehlen | Warnung | Eine fällige Umbuchung geparkter Vorsteuer ließ sich nicht buchen oder steht noch aus (im [Zugang der Steuerberatung](steuerberatung.md) und in den [KI-Werkzeugen](ki-assistenten.md) bucht Haben nichts); ihre Steuer fehlt, bis der Inhaber die Voranmeldung öffnet. |
 | Bitte prüfen: Vorsteuer … | Hinweis | Die Vorsteuer eines Belegs weicht von Netto mal Satz ab, meist weil der Lieferant je Position rundet. |
 
-Verrechnete und als [privat gekennzeichnete](bank.md#privates-konto-umsätze-ohne-buchungsart) Bankumsätze zählen bei Ein- und Ausgängen nicht.
-
-Die Hinweise blockieren nichts.
+Verrechnete und als [privat gekennzeichnete](bank.md#privates-konto-umsätze-ohne-buchungsart) Bankumsätze zählen nicht.
 
 ## Fälligkeit
 
-Die Voranmeldung ist am 10. nach Ablauf des Zeitraums fällig (§ 18 Abs. 1 UStG): bei einem Monat am 10. des Folgemonats, bei einem Quartal am 10. des Monats nach Quartalsende. Mit [Dauerfristverlängerung](#dauerfristverlängerung) einen Monat später. Fällt der 10. auf einen Samstag, Sonntag oder gesetzlichen Feiertag im Bundesland aus deinen Firmendaten, rechnet Haben mit dem nächsten Werktag (`dueDate` in `packages/core/src/period.ts`). Feiertage einzelner Gemeinden zählen nicht, ohne Bundesland nur die bundesweiten. Das Datum steht unter den Kennzahlen; die Übersicht zeigt die offene Voranmeldung als Aufgabe und hebt sie drei Tage vor der Frist hervor.
+Die Voranmeldung ist am 10. nach Ablauf des Zeitraums fällig (§ 18 Abs. 1 UStG), mit [Dauerfristverlängerung](#dauerfristverlängerung) einen Monat später; wie Wochenenden und Feiertage zählen, steht unter [Fristen](fristen.md#welche-fristen). Das Datum steht unter den Kennzahlen.
 
 ## Übermitteln an ELSTER
 
-Rechts steht der Bereich **An ELSTER übermitteln** mit dem hinterlegten Zertifikat, dem Feld **Zertifikats-PIN** und dem Haken **Nur Testübermittlung**. Ohne ERiC, ohne eigene Hersteller-ID oder ohne Zertifikat zeigt er weniger ([Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben)).
+Rechts steht der Bereich **An ELSTER übermitteln** mit Zertifikat, **Zertifikats-PIN** und dem Haken **Nur Testübermittlung**. Wie du prüfst, testweise und echt sendest und was ohne ERiC (simuliert), ohne Hersteller-ID oder ohne Zertifikat geht, steht unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben).
 
-| Aktion | Braucht | Was passiert |
-| --- | --- | --- |
-| **Nur prüfen** | vollständige Firmendaten, mit ERiC die eigene `ELSTER_HERSTELLER_ID` | ERiC prüft das XML gegen die Regeln, ohne zu senden. |
-| **Prüfen und testweise senden** | Zertifikat, PIN, `ELSTER_HERSTELLER_ID` | Prüfung und Übermittlung mit Testmerker `700000004` und deiner Hersteller-ID (ERiC sperrt die frühere Test-ID `74931`). Der Server nimmt die Daten an, leitet sie aber nicht ans Finanzamt weiter. |
-| **Prüfen und senden** | Zertifikat, PIN, `ELSTER_HERSTELLER_ID` | Echte Übermittlung nach der Rückfrage im Dialog („Verbindlich senden“). |
-
-Bis die Hersteller-ID da ist, gibst du in Mein ELSTER ab, am einfachsten über den XML-Import (siehe unten); **In Mein ELSTER eintragen** und **Schon anders abgegeben?** stehen dann über dem Senden.
-
-### Ohne Hersteller-ID: XML-Import in Mein ELSTER
-
-Mein ELSTER kann eine Voranmeldung aus einer XML-Datei übernehmen. Haben schreibt diese Datei, eine eigene Hersteller-ID braucht es dafür nicht:
-
-1. Entwurf speichern und **XML für Mein ELSTER** klicken. Die Datei heißt `UStVA_<Jahr>-<Monat>.xml`, für ein Quartal `UStVA_<Jahr>-Q<Quartal>.xml`, bei einer berichtigten Anmeldung mit `_berichtigt` am Ende.
-2. In Mein ELSTER **Formulare und Leistungen › Umsatzsteuer-Voranmeldung** öffnen, das Jahr wählen, **Weiter**.
-3. Auf der Seite **Datenübernahme** den Reiter **XML-Import** wählen, die Datei auswählen und **XML-Daten hochladen**.
-4. Mein ELSTER füllt das Formular. Zeitraum, Steuernummer und Kennzahlen gegen Haben prüfen, in Mein ELSTER **Prüfen** und selbst **Absenden**.
-5. Das Übermittlungsprotokoll aus Mein ELSTER herunterladen und die Abgabe in Haben vermerken (siehe unten).
-
-Die Datei enthält nur die Nutzdaten (`<Anmeldungssteuern>`), im Zeichensatz ISO-8859-15, wie es die Benutzeranleitung zum Hochladen von Formulardaten in Mein ELSTER verlangt. Sie entsprechen Zeichen für Zeichen dem, was Haben über ERiC senden würde. Kz 09 (Hersteller-ID) übernimmt Mein ELSTER laut Anleitung nicht; im Feld steht deshalb die Test-ID `74931`. Der Import gibt es für die Jahre, die Mein ELSTER anbietet (laufendes und die drei vorherigen), und nur für die Voranmeldung, nicht für die Jahreserklärungen.
-
-Haben erfährt nicht von selbst, dass du sie in Mein ELSTER gesendet hast. Das trägst du unter [Abgabe außerhalb von Haben vermerken](#abgabe-außerhalb-von-haben-vermerken) ein.
-
-Schlägt der Import fehl oder willst du lieber Seite für Seite sehen, was eingetragen wird: Neben dem Senden-Kasten kopiert **Werte für Mein ELSTER kopieren** dieselben Werte für die Erweiterung [Haben für Mein ELSTER](elster-mit-erweiterung.md#umsatzsteuer-voranmeldung).
+<a id="ohne-hersteller-id-xml-import-in-mein-elster"></a>
+<a id="simulierter-modus"></a>
+Ohne Hersteller-ID gibst du in Mein ELSTER ab, am einfachsten über den [XML-Import](elster-abgabe.md#xml-import-in-mein-elster) mit **XML für Mein ELSTER**, sonst mit **Werte für Mein ELSTER kopieren** und der [Erweiterung](elster-mit-erweiterung.md#umsatzsteuer-voranmeldung).
 
 ### Abgabe außerhalb von Haben vermerken
 
-Hast du die Voranmeldung außerhalb von Haben abgegeben, per XML-Import in Mein ELSTER, mit der [Erweiterung](elster-mit-erweiterung.md) oder einem [KI-Assistenten](elster-mit-assistent.md), hältst du das im Bereich **Außerhalb von Haben abgegeben** neben dem gespeicherten Entwurf fest:
-
-| Feld | Aus dem Übermittlungsprotokoll |
-| --- | --- |
-| Tag der Abgabe | Datum der Übermittlung; nicht in der Zukunft und nicht vor Beginn des Zeitraums |
-| Transferticket | das Ticket aus Mein ELSTER; jedes Ticket nur einmal |
-| Kz 83 laut Protokoll | die verbleibende Vorauszahlung bzw. der Überschuss, wie gemeldet |
-| Übermittlungsprotokoll (PDF) | das Protokoll aus Mein ELSTER |
-
-Den Bereich findest du in der rechten Spalte unter **Schon anders abgegeben?**: mit eingerichtetem ERiC und eigener Hersteller-ID zugeklappt, sonst offen, denn dann ist Mein ELSTER der Hauptweg und der Vermerk der nächste Schritt.
-
-**Abgabe vermerken** fragt in einem Dialog nach, der Tag, Transferticket und Kz 83 noch einmal zeigt, und schreibt die Anmeldung dann fest wie eine Übermittlung über ERiC: Status „Abgegeben … (vermerkt)“, die [Frist](fristen.md) ist erledigt, eine Berichtigung geht wie nach dem Senden über **Berichtigte Anmeldung anlegen**, und die Zahllast wird ein [offener Posten](#zahlung-an-das-finanzamt). Ein berechneter Entwurf wird vorher auf den Stand der Buchungen gebracht, wie vor dem Senden.
-
-Weicht Kz 83 laut Protokoll von der Anmeldung in Haben ab, lehnt Haben den Vermerk ab: Dann ist beim Finanzamt etwas anderes angekommen, als Haben gespeichert hat, etwa weil sich Buchungen nach dem Herunterladen des XML geändert haben oder du in Mein ELSTER Werte geändert hast. Prüfe die Abweichung; stimmen die Werte des Finanzamts, überschreibst du die Kennzahlen von Hand mit Begründung und vermerkst dann. Verglichen wird nur Kz 83, weil sie über Zahllast und Zahlung entscheidet; die übrigen Kennzahlen stehen im Protokoll.
-
-Der Vermerk lässt sich nur ergänzen, nicht ändern oder löschen, steht im Änderungsprotokoll und gehört zum Siegel der Voranmeldung: Ändert jemand Tag, Ticket oder Protokoll an Haben vorbei, meldet das die [Integritätsprüfung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel). Nachträglich, etwa zu einer schon über ERiC gesendeten Anmeldung, lässt er sich nicht anlegen. Das Protokoll-PDF liegt wie Belege unter seinem SHA-256 im Dokumentenspeicher; im Verlauf öffnet **Protokoll** es, im Jahresarchiv liegt es bei der Voranmeldung (siehe [Verlauf und Protokoll](#verlauf-und-protokoll)).
-
-### Was im Hintergrund passiert
-
-1. Haben erzeugt das ElsterXML der Datenart `UStVA_<Jahr>` mit 13-stelliger Steuernummer, Empfänger-Finanzamt aus der Steuernummer, Datenlieferant aus den Firmendaten und den Kennzahlen. Die Kennzahlen stehen in aufsteigender Reihenfolge (10, 21, 39, 41, 43, 45, 46, 47, 48, 61, 62, 66, 67, 81, 83, 84, 85, 86, 89, 93). Alle außer Kz 83 erscheinen nur, wenn sie nicht null sind; Kz 83 steht immer drin.
-2. Jeder ERiC-Aufruf läuft in einem eigenen, kurzlebigen Kindprozess mit 120 Sekunden Zeitlimit.
-3. Zum Senden wird das Zertifikat entschlüsselt und nur für die Dauer des Aufrufs in ein privates temporäres Verzeichnis geschrieben, danach gelöscht. Die PIN wird weder gespeichert noch geloggt.
-4. Beim Senden prüft ERiC, übermittelt und erzeugt das Übertragungsprotokoll als PDF.
-5. Jeder Versuch, auch ein fehlgeschlagener, landet im Verlauf: Art, Ergebnis, ERiC-Rückgabecode, Meldung, Transfer-Ticket, gesendetes XML, Antworten von ERiC und Server und das Protokoll-PDF. Diese Einträge lassen sich nur ergänzen, nicht ändern oder löschen.
-6. Nach einer erfolgreichen echten Übermittlung wird die Anmeldung mit Transfer-Ticket und Zeitpunkt gespeichert und festgeschrieben. Ein Datenbank-Trigger verhindert danach jede Änderung.
+Hast du die Voranmeldung außerhalb von Haben abgegeben, vermerkst du das unter **Schon anders abgegeben?** mit Tag, Transferticket, Kz 83 laut Protokoll und dem Übermittlungsprotokoll ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Weicht Kz 83 laut Protokoll von der Anmeldung in Haben ab, lehnt Haben den Vermerk ab; verglichen wird nur Kz 83, weil sie über Zahllast und Zahlung entscheidet.
 
 ### Verlauf und Protokoll
 
-Der Bereich **Verlauf** listet für den Zeitraum jede Prüfung, Testübermittlung und Übermittlung mit „OK“ oder „Fehler <Code>“, Zeitpunkt, Transfer-Ticket und Fehlermeldung, dazu jeden Abgabevermerk mit Tag der Abgabe, Ticket und Kz 83. Wo es ein Protokoll gibt, öffnet **Protokoll** das PDF. Darunter stehen die zuletzt gesendeten oder vermerkten Voranmeldungen aller Zeiträume mit ihrer Zahllast.
-
-Schlägt ein Vorgang mit einem Fehler des ELSTER-Annahmeservers fehl, steht in der Fehlermeldung hinter dem allgemeinen Text von ERiC, was der Server bemängelt: „Antwort des ELSTER-Servers: Transferheader <Code> – <Text>“, bei Fehlern in den Nutzdaten „Nutzdatenheader“, bei mehreren Rückmeldungen alle nacheinander. Haben liest Code und Text aus der Serverantwort, die unter den Antworten von ERiC und Server steht. Das gilt für alle Verfahren, nicht nur für die Voranmeldung. Einträge, die vor dieser Änderung entstanden sind, behalten ihre Meldung; ihre Serverantwort steht weiter ungekürzt im Verlauf. Gab es keine Antwort des Servers, etwa weil ERiC schon vor dem Senden abgelehnt hat, bleibt die Meldung von ERiC allein.
-
-Im Jahresarchiv (`umsatzsteuer/<JJJJ-MM>/`) liegen das ERiC-Protokoll jeder Übermittlung und das Protokoll aus Mein ELSTER jedes Vermerks (`<Tag>_vermerk_…_protokoll.pdf`); `übermittlungen.csv` nennt beide, den Vermerk mit Kz 83 und SHA-256 der Datei.
+Der Bereich **Verlauf** listet für den Zeitraum jede Prüfung, Testübermittlung und Übermittlung mit „OK“ oder „Fehler <Code>“, Zeitpunkt, Transfer-Ticket und Fehlermeldung, dazu jeden Abgabevermerk. **Protokoll** öffnet das PDF. Darunter stehen die zuletzt abgegebenen Voranmeldungen aller Zeiträume mit ihrer Zahllast. Im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle unter `umsatzsteuer/<JJJJ-MM>/`.
 
 ## Zahlung an das Finanzamt
 
-Jede abgegebene Voranmeldung, über ERiC gesendet oder vermerkt, ist ein offener Posten über ihre Zahllast (Kz 83): eine Lastschrift, die das Finanzamt einzieht, bzw. bei einem Überschuss eine Erstattung. Der Bereich **Zahlung an das Finanzamt** auf der Seite der Voranmeldung zeigt Betrag, Fälligkeit, die zugeordneten Zahlungen und was offen ist. Offene Posten stehen außerdem unter [Auswertungen](auswertungen.md) in **Umsatzsteuer gegenüber dem Finanzamt** und in der Übersicht beim Steuerkonto; eine überfällige Zahllast erscheint dort als Aufgabe.
-
-**Gilt ab dem Update:** Offene Posten entstehen für Voranmeldungen, die ab dem Update auf diese Version von Haben gesendet oder vermerkt werden (Zeitpunkt der Datenbank-Migration; bei einer neuen Installation also für alle). Früher über ERiC gesendete Voranmeldungen bekommen keinen Posten, keine Aufgabe „nicht bezahlt“ und zählen nicht zur offenen Zahllast, denn ob sie bezahlt sind, weiß Haben nicht, wenn die Zahlung nicht über ein Konto in Haben lief (etwa vor dem ersten Kontoimport oder mit anderen Steuern verrechnet). Ordnest du einer solchen Voranmeldung ausdrücklich eine Zahlung mit Bezug zu, zeigt sie Stand und Rest wie eine neue. Eine Berichtigung, die du ab dem Update abgibst, ist ein Posten über die Differenz, auch wenn die berichtigte Anmeldung älter ist.
+Jede abgegebene Voranmeldung, gesendet oder vermerkt, ist ein offener Posten über ihre Zahllast (Kz 83): eine Lastschrift bzw. bei einem Überschuss eine Erstattung. Der Bereich **Zahlung an das Finanzamt** zeigt Betrag, Fälligkeit, die zugeordneten Zahlungen und was offen ist. Offene Posten stehen außerdem unter [Auswertungen](auswertungen.md) in **Umsatzsteuer gegenüber dem Finanzamt** und in der Übersicht; eine überfällige Zahllast erscheint dort als Aufgabe.
 
 | Fall | Posten | Fällig |
 | --- | --- | --- |
@@ -467,57 +390,31 @@ Jede abgegebene Voranmeldung, über ERiC gesendet oder vermerkt, ist ein offener
 | Berichtigte Anmeldung | eigener Posten über die Differenz zur berichtigten | wie oben, frühestens am Tag der Berichtigung |
 | Dezember mit Sondervorauszahlung | Kz 83 nach Abzug von Kz 39, oft ein Überschuss | mit Dauerfristverlängerung am 10. Februar |
 
-Die Sondervorauszahlung selbst ist kein Posten der Voranmeldung; sie wird als **Sondervorauszahlung (Dauerfristverlängerung)** gebucht (siehe [Buchen](#buchen)).
+Die Sondervorauszahlung selbst ist kein Posten der Voranmeldung (siehe [Buchen](#buchen)).
 
 ### Zuordnen im Bankabgleich
 
-Bei einer Lastschrift oder Erstattung des Finanzamts schlägt der [Bankabgleich](bank.md#vorschläge) die passende Voranmeldung vor, etwa „Voranmeldung USt 10/2026“, mit den Gründen Betrag, Zeitraum im Verwendungszweck („USt 10/26“, „10.2026“, „Okt. 2026“, für Quartale „Q3/26“, „3. VJ 2026“, „III/26“) und Finanzamt als Gegenpartei. Unter **Andere Rechnung** steht sie in der Auswahl **Rechnung, Beleg oder Voranmeldung**.
+Bei einer Lastschrift oder Erstattung des Finanzamts schlägt der Bankabgleich die passende Voranmeldung vor ([Voranmeldung: Zahllast und Erstattung](bank.md#voranmeldung-zahllast-und-erstattung)); unter **Andere Rechnung** steht sie in der Auswahl **Rechnung, Beleg oder Voranmeldung**. Mehr als offen ist, lässt sich nicht zuordnen, und nur in der Richtung des Postens.
 
-Gebucht wird „Umsatzsteuer an das Finanzamt“ (SKR03 1780, SKR04 3820, gegen die Bank, auf einem Konto mit dem Zweck **privat** gegen die Privatentnahme bzw. die Einlage, siehe [Bank](bank.md#voranmeldung-zahllast-und-erstattung)); in der EÜR zählt die Zahlung als gezahlte bzw. erstattete Umsatzsteuer. Neu ist nur der Bezug auf die Voranmeldung, mit dem Haben den Posten ausgleicht. Mehr als offen ist, lässt sich nicht zuordnen, und nur in der Richtung des Postens.
-
-- **Teilzahlung:** Ordnest du weniger zu, bleibt der Rest offen, bis die nächste Zahlung kommt.
-- **Säumniszuschlag:** Zieht das Finanzamt nach der Fälligkeit mehr ein, erkennt Haben einen Säumniszuschlag nach § 240 AO (je angefangenem Monat 1 % der auf 50 € abgerundeten Zahllast, gezählt ab der Fälligkeit; keiner bei Zahlung in der Schonfrist von drei Tagen, § 240 Abs. 3 AO, die an einem Samstag, Sonntag oder Feiertag im Bundesland der Firma erst am nächsten Werktag endet, § 108 Abs. 3 AO) und schlägt nur die Zahllast vor. Der Zuschlag ist keine Umsatzsteuer, sondern eine steuerliche Nebenleistung und Betriebsausgabe: Den Rest ordnest du einem Beleg zu, etwa dem Schreiben des Finanzamts.
-- **Berichtigung nach unten:** Ist die erste Zahllast noch nicht bezahlt, verrechnet Haben die Minderung damit; offen bleibt nur der berichtigte Betrag. War sie schon bezahlt, ist die Minderung eine Erstattung.
-- **Zahlung ohne Bezug:** Zuordnungen „Umsatzsteuer an das Finanzamt“ ohne Bezug, etwa aus früheren Versionen, gleichen einen Posten nur aus, wenn sie ihn genau treffen: noch ganz offen, gleicher Betrag, gebucht nach Ende des Zeitraums. Sonst bleibt der Posten offen; hebst du die Zuordnung auf und ordnest sie der Voranmeldung zu, stimmt er wieder.
+- **Teilzahlung:** Der Rest bleibt offen, bis die nächste Zahlung kommt.
+- **Säumniszuschlag:** Zieht das Finanzamt nach der Fälligkeit mehr ein, schlägt Haben nur die Zahllast vor. Der Zuschlag (§ 240 AO, 1 % je angefangenem Monat, nicht bei Zahlung in der Schonfrist von drei Tagen) ist keine Umsatzsteuer, sondern Betriebsausgabe; den Rest ordnest du als [Steuerzahlung](bank-steuern-darlehen.md#steuerzahlungen) zu.
+- **Berichtigung nach unten:** Ist die erste Zahllast noch nicht bezahlt, verrechnet Haben die Minderung damit; war sie schon bezahlt, ist die Minderung eine Erstattung.
+- **Zahlung ohne Bezug** („Umsatzsteuer an das Finanzamt“ ohne Voranmeldung) gleicht einen Posten nur aus, wenn sie ihn genau trifft; sonst Zuordnung aufheben und der Voranmeldung zuordnen.
 - **Aufheben** einer Zuordnung öffnet den Posten wieder.
-
-Eine Zuordnung mit Bezug geht nur zu einer abgegebenen Voranmeldung; das prüft auch die Datenbank.
 
 ## Berichtigte Anmeldung
 
-Eine gesendete Anmeldung ist gesperrt. Stellst du danach einen Fehler fest, legst du mit **Berichtigte Anmeldung anlegen** einen neuen Entwurf an. Er übernimmt die Werte der zuletzt gesendeten Anmeldung und trägt im XML Kz 10 = 1. War die ursprüngliche Anmeldung aus den Buchungen berechnet, rechnet Haben die berichtigte vor dem Senden neu; korrigierst du also erst die Buchungen, landen die richtigen Werte automatisch darin. Status und Verlauf zeigen „berichtigte Anmeldung“ bzw. „(berichtigt)“.
+Eine abgegebene Anmeldung ist gesperrt. Stellst du danach einen Fehler fest, legst du mit **Berichtigte Anmeldung anlegen** einen neuen Entwurf an. Er übernimmt die Werte der zuletzt abgegebenen Anmeldung und trägt Kz 10 = 1. War die ursprüngliche Anmeldung aus den Buchungen berechnet, rechnet Haben die berichtigte vor dem Senden neu; korrigierst du also erst die Buchungen, landen die richtigen Werte darin. Senden oder vermerken geht wie bei der ersten Anmeldung.
 
-In einem Jahr, dessen Abweichungen beim [Update auf das Journal](einrichtung.md#update-auf-das-journal) übernommen wurden, beginnt die Berichtigung dagegen mit den gesendeten Werten in den Eingabefeldern (**Werte von Hand ändern**), mit vorbelegter, änderbarer Begründung. Aus den Buchungen gerechnet würde sie sonst die übernommene Abweichung still mitberichtigen. Darüber zeigt Haben je Kennzahl den gesendeten Wert, den aus dem Journal und die Differenz. Stammt die Differenz aus der Übernahme, bleibt der gesendete Wert; zeigt sie, dass der gesendete Wert falsch war, gehört die Korrektur in die Berichtigung ([§ 153 Abs. 1 Satz 1 Nr. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
+In einem Jahr, dessen Abweichungen beim [Update auf das Journal](installation-backup.md#update-auf-das-journal) übernommen wurden, beginnt die Berichtigung mit den gesendeten Werten in den Eingabefeldern, und Haben zeigt je Kennzahl den gesendeten Wert, den aus dem Journal und die Differenz. Stammt die Differenz aus der Übernahme, bleibt der gesendete Wert; war der gesendete Wert falsch, gehört die Korrektur in die Berichtigung ([§ 153 Abs. 1 Satz 1 Nr. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
 
-## Zertifikat
-
-Das Zertifikat lädst du unter Einstellungen hoch. Es wird mit `HABEN_ENCRYPTION_KEY` verschlüsselt gespeichert. **Gültig bis** liest Haben mit der PIN aus der Datei, sonst trägst du es selbst ein ([ELSTER einrichten](einrichtung-elster.md#schritte)). Damit erinnert die Übersicht 30 Tage vor Ablauf („ELSTER-Zertifikat läuft bald ab“) und nach Ablauf („ELSTER-Zertifikat abgelaufen“). Ohne Datum gibt es keine Erinnerung.
-
-## Simulierter Modus
-
-Ist weder `ERIC_HOME` gesetzt noch ERiC unter Einstellungen › ELSTER › ERiC heruntergeladen, zeigt die Seite „Senden ist noch nicht eingerichtet: Prüfen und Senden laufen nur simuliert, nichts geht an das Finanzamt.“ und den Link „ERiC einrichten“ zu Einstellungen › ELSTER. Derselbe Hinweis steht auf diesen Seiten:
-
-- Übersicht (nur bei Umsatzsteuerpflicht)
-- Voranmeldung
-- Zusammenfassende Meldung (mit „Bundeszentralamt für Steuern“ statt „Finanzamt“)
-- Jahreserklärung
-- Jahresabschluss (E-Bilanz, nur bei GmbH und UG)
-- Lohnsteuer-Anmeldung
-- Lohnsteuerbescheinigung (nur in Jahren, die ERiC sendet)
-- Ausschüttungen (Kapitalertragsteuer-Anmeldung, nur bei GmbH und UG)
-- Finanzamt
-
-Der Bereich zum Senden steht dann zugeklappt als **Über ERiC senden** mit „nicht eingerichtet“ und dem Link „ERiC einrichten“ darunter; aufgeklappt prüfst und sendest du testweise wie mit ERiC. Ein Ersatz-Client prüft dann nur, ob das XML wohlgeformt ist (bei der Voranmeldung auch, ob Kz 83 gesetzt ist). Übermittlungen bekommen ein erfundenes Ticket (`fake-…`) und ein Protokoll-PDF mit dem Text „Testprotokoll – keine echte Übermittlung“; Lohnsteuerbescheinigungen und was du auf der Seite Finanzamt sendest, haben kein Protokoll-PDF.
-
-Eine Echtübermittlung ist im simulierten Modus nicht möglich: Der Haken **Nur Testübermittlung** bleibt gesetzt, und Haben lehnt eine Echtübermittlung ab, solange kein ERiC eingerichtet ist. So wird keine Anmeldung als gesendet festgeschrieben, die nie beim Finanzamt war.
+Festgeschrieben wird die Anmeldung, nicht der Monat: Buchungen im Monat sind danach weiter möglich. Ergeben sich daraus andere Kennzahlen als abgegeben, zeigt die Seite des Monats einen Hinweis mit den neuen Werten; prüfe dann, ob du eine berichtigte Anmeldung brauchst.
 
 ## Fremdwährung
 
-Belege und Rechnungen in Fremdwährung zählen mit ihren Euro-Beträgen, umgerechnet mit dem Umsatzsteuer-Umrechnungskurs des BMF für den Monat (§ 16 Abs. 6 UStG) oder dem eingetragenen Kurs. Das gilt auch für § 13b: Haben rechnet das Netto um und die Steuer daraus. Kursdifferenzen beim Bezahlen ändern die Umsatzsteuer nicht.
+Belege und Rechnungen in Fremdwährung zählen mit ihren Euro-Beträgen, umgerechnet mit dem Umsatzsteuer-Umrechnungskurs des BMF für den Monat (§ 16 Abs. 6 UStG) oder dem eingetragenen Kurs. Das gilt auch für § 13b: Haben rechnet das Netto um und die Steuer daraus. Kursdifferenzen beim Bezahlen ändern die Umsatzsteuer nicht. Bei Ist-Versteuerung lassen sich Rechnungen in Fremdwährung mit deutscher Steuer nicht festschreiben ([Rechnungen in Fremdwährung](rechnungen.md#rechnungen-in-fremdwährung)).
 
 ## Grenzen
 
-- Ist-Versteuerung bei Fremdwährung: Mit deutscher Umsatzsteuer wäre das Entgelt mit dem Kurs des Monats umzurechnen, in dem es eingeht (Abschn. 16.4 UStAE). Das kann Haben nicht, deshalb lassen sich solche Rechnungen bei Ist-Versteuerung nicht festschreiben. Rechnungen in Fremdwährung ohne deutsche Steuer an Unternehmen im Ausland gehen (siehe [rechnungen.md](rechnungen.md#rechnungen-in-fremdwährung)).
-- Nur die Kennzahlen 81, 86, 21, 39, 41, 43, 45, 46, 47, 48, 50, 61, 62, 66, 67, 83, 84, 85, 89, 93 und 10. Nicht unterstützt: innergemeinschaftliche Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), steuerfreie Erwerbe (Kz 91), Erwerbe zu anderen Sätzen (Kz 95/98) und Dreiecksgeschäfte (Kz 42, § 25b UStG). Die Einfuhrumsatzsteuer (Kz 62) kommt aus Belegen der Kategorie „Einfuhrumsatzsteuer“ ([Belege](belege-ausland.md#einfuhrumsatzsteuer)).
+- Nur die Kennzahlen 81, 86, 21, 39, 41, 43, 45, 46, 47, 48, 50, 60, 61, 62, 66, 67, 83, 84, 85, 89, 93 und 10. Nicht unterstützt: innergemeinschaftliche Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), steuerfreie Erwerbe (Kz 91), Erwerbe zu anderen Sätzen (Kz 95/98) und Dreiecksgeschäfte (Kz 42, § 25b UStG). Die Einfuhrumsatzsteuer (Kz 62) kommt aus Belegen der Kategorie „Einfuhrumsatzsteuer“ ([Belege](belege-ausland.md#einfuhrumsatzsteuer)).
 - Wann Haben die Umsatzsteuer-Jahreserklärung nicht übermittelt, steht unter [Jahreserklärungen › Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung).
-- Festgeschrieben wird die Anmeldung, nicht der Monat. Buchungen im Monat sind danach weiter möglich, etwa wenn du eine Zuordnung aufhebst. Ergeben sich daraus andere Kennzahlen als gesendet, zeigt die Seite des Monats einen Hinweis mit den neuen Werten; prüfe dann, ob du eine berichtigte Anmeldung brauchst.

@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { CUSTOMERS, durchlaufSeite, einrichten, gehe, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 
 import { abzugSichern } from "./abzug.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Rechnungen, Angebote und Kasse in eigener, leerer Datenbank (Projekt „rechnungen“, e2e/durchlaeufe.ts), parallel zu
@@ -46,7 +47,7 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await page.getByLabel("Bezeichnung", { exact: true }).fill(name);
   await kundeWaehlen(page, INVOICES[0]!.customer);
   await page.getByLabel("Nächste Rechnung am").fill("2027-05-31");
-  await page.getByLabel("Beschreibung Position 1", { exact: true }).fill("Wartung {zeitraum}");
+  await bezeichnungFeld(page, 1).fill("Wartung {zeitraum}");
   await page.getByLabel("Einzelpreis Position 1 in Euro").fill("450,00");
   const interval = page.getByLabel("Intervall", { exact: true });
   const preview = page.getByRole("region", { name: "Vorschau" });

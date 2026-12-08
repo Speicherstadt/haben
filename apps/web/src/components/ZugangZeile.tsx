@@ -190,7 +190,7 @@ export function menuPunkte(
     account.lockedAt
       ? { key: "freigeben", label: "Freigeben", disabled: busy, onSelect: aktion.freigeben }
       : { key: "sperren", label: "Sperren", disabled: busy, onSelect: aktion.sperren },
-    { key: "entfernen", label: "Entfernen", trenner: true, disabled: busy, onSelect: aktion.entfernen },
+    { key: "entfernen", label: "Entfernen", danger: true, trenner: true, disabled: busy, onSelect: aktion.entfernen },
   );
   return items;
 }

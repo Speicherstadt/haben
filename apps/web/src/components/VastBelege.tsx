@@ -9,6 +9,7 @@ import type { getAnnualReturns } from "../server/functions/annual.ts";
 import { activateVastBerechtigung, fetchVast, refreshVastBerechtigung, requestVastBerechtigung, revokeVastBerechtigung } from "../server/functions/annual.ts";
 import { ScrollTable } from "./ScrollTable.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { CertificateStatus, HerstellerIdFehlt, sendeStand } from "./ElsterSubmit.tsx";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
@@ -305,7 +306,7 @@ function BerechtigungPanel({
             Freischaltcode, den du hier eingibst.
           </p>
           <Field label="Gültig bis" error={error("gueltigBis")}>
-            {(control) => <input {...control} type="date" value={gueltigBis} onChange={(e) => setGueltigBis(e.target.value)} />}
+            {(control) => <DatumFeld {...control} value={gueltigBis} onChange={setGueltigBis} />}
           </Field>
           <button
             type="button"

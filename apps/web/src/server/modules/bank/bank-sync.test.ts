@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { verbindenMitAllen } from "./test-eb-wahl.ts";
 import { today } from "../../today.ts";
 
 const IBAN_A = "DE12500105170648489890";
@@ -156,7 +157,8 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     const auth = api.calls.findLast((c) => c.path === "/auth")!.body as { state: string; redirect_url: string; psu_type: string };
     expect(auth.redirect_url).toBe("http://localhost:3000/api/bank/callback");
     expect(auth.psu_type).toBe("business");
-    return sync.completeConnection(actor, { state: auth.state, code });
+    // Mit zwei Konten wartet die Zustimmung auf die Wahl; die Fälle hier übernehmen alle, wie vor #2168
+    return verbindenMitAllen(actor, await sync.completeConnection(actor, { state: auth.state, code }));
   }
 
   it("verbindet die Bank, legt fehlende Konten an und holt nur Umsätze nach dem letzten CSV-Import", async () => {
@@ -165,8 +167,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     const result = await connect("code-1", `${today().slice(0, 4)}-01-01`);
     expect(result.ok).toBe(true);
     expect(result.message).toContain("Testbank verbunden, 3 neue Umsätze.");
-    expect(result.message).toContain("1 Konten ohne IBAN");
-    expect(result.message).toContain("1 Konten in Fremdwährung (USD) werden nicht abgerufen");
+    // Die Hinweise zu den übrigen Konten nennt schon die Rückleitung, über der Wahl
+    expect(result.hinweise).toContain("1 Konten ohne IBAN");
+    expect(result.hinweise).toContain("1 Konten in Fremdwährung (USD) werden nicht abgerufen");
     expect(api.calls.some((c) => c.path.includes("uid-usd"))).toBe(false);
     // Nur das neue Konto wird genannt; das schon per CSV angelegte behält seinen Namen
     expect(result.message).toContain("Neu angelegt: Testbank Tagesgeld …2051.");

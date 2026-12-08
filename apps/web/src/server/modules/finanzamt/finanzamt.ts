@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "@haben/core";
 import { UserError } from "../../errors.ts";
 import { isKapitalgesellschaft, toElsterSteuernummer, type Cents, type Prognose, type Rechtsform } from "@haben/core";
 import {
@@ -92,7 +93,7 @@ export interface PrepaymentBasis {
  * zahlt Körperschaftsteuer, der Gewinn einer GbR wird gesondert festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO).
  */
 export async function prepaymentBasisFor(rechtsform: Rechtsform, today: string): Promise<PrepaymentBasis | null> {
-  return rechtsform === "einzelunternehmen" ? prepaymentBasis(today) : null;
+  return isEinzelunternehmen(rechtsform) ? prepaymentBasis(today) : null;
 }
 
 /** Zahlen für den Antrag auf Herabsetzung der Einkommensteuer-Vorauszahlungen */

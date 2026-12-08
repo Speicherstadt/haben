@@ -20,7 +20,7 @@ unter `haben/deploy/helm/values.yaml`.
    ([aktuelle Version](https://github.com/Speicherstadt/haben/releases/latest)), damit Chart und Image zusammenpassen:
 
     ```sh
-    git clone --depth 1 --branch v0.10.0 https://github.com/Speicherstadt/haben.git
+    git clone --depth 1 --branch vX.Y.Z https://github.com/Speicherstadt/haben.git
     ```
 
 2. Eine Datei `werte.yaml` anlegen und mit `chmod 600 werte.yaml` nur für dich lesbar machen:
@@ -28,7 +28,7 @@ unter `haben/deploy/helm/values.yaml`.
     ```yaml
     domain: haben.example.de        # Passkeys hängen daran, später nicht mehr ändern
     image:
-      tag: "0.10.0"                 # dieselbe Version wie beim Klonen
+      tag: "X.Y.Z"                  # dieselbe Version wie beim Klonen
     app:
       secretEnv:
         BETTER_AUTH_SECRET: …       # openssl rand -base64 32, zusätzlich im Passwortmanager
@@ -54,23 +54,22 @@ unter `haben/deploy/helm/values.yaml`.
 
 Mit dem Code legst du dein Konto an, siehe [Erste Schritte](einrichtung.md). Weitere Variablen aus
 [Umgebungsvariablen](installation-konfiguration.md#umgebungsvariablen) trägst du unter `app.env` ein, geheime wie
-`ANTHROPIC_API_KEY` oder `OIDC_CLIENT_SECRET` unter `app.secretEnv`. Jeden Wert schreibst du in Anführungszeichen, sonst
-liest YAML etwa `off` als `false`; das Chart bricht dann mit einer Meldung ab. Ebenso bei einem Schlüssel, den das
-Chart nicht kennt, etwa nach einem Tippfehler oder aus einer neueren Fassung dieser Seite; das Chart aus v0.10.0
-übergeht ihn noch ohne Meldung. Die Namen der Variablen unter `env` und `secretEnv` prüft es nicht. `/tmp` der App liegt
-im Arbeitsspeicher und zählt gegen ein Memory-Limit unter `app.resources`; `app.tmpSizeLimit` begrenzt es, etwa auf
-`"256Mi"`.
+`ANTHROPIC_API_KEY` oder `OIDC_CLIENT_SECRET` unter `app.secretEnv`.
+
+- Jeden Wert in Anführungszeichen schreiben, sonst liest YAML etwa `off` als `false`, und das Chart bricht ab.
+- Unbekannte Schlüssel in `werte.yaml` lehnt das Chart ab, die Namen der Variablen unter `env` und `secretEnv` prüft es nicht.
+- `/tmp` der App liegt im Arbeitsspeicher und zählt gegen ein Memory-Limit unter `app.resources`; `app.tmpSizeLimit`
+  begrenzt es, etwa auf `"256Mi"`.
 
 Die mitgelieferte Datenbank legt beim ersten Start die App-Rolle `haben_app` an
 ([Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen)). Ein späteres neues Passwort in
 `werte.yaml` ändert die Rolle nicht; das geht nur in der Datenbank selbst. Belege, Datenbank und Backup-Volume bleiben
 bei `helm uninstall` erhalten; eine neue Installation mit demselben Namen nimmt sie wieder, mit den bisherigen Passwörtern.
 
-Die Datenbank startet als root, um einen älteren Bestand auf eine neue PostgreSQL-Version anzuheben, und wechselt dann
-zum Nutzer `postgres`. Der Namespace braucht deshalb mindestens die Stufe `baseline` der
-[Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/); alle anderen Pods
-erfüllen `restricted`, mit [eigener Datenbank](#eigene-datenbank) also alle Pods des Charts. Ein `hostPath` unter
-`extraVolumes`, etwa für [ELSTER](#elster) auf arm64, verlangt `privileged`.
+Der Namespace braucht mindestens die Stufe `baseline` der
+[Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/), weil die mitgelieferte
+Datenbank als root startet; mit [eigener Datenbank](#eigene-datenbank) reicht `restricted`, ein `hostPath` für
+[ELSTER](#elster) auf arm64 verlangt `privileged`.
 
 ### Secrets aus einer anderen Quelle
 
@@ -81,7 +80,7 @@ Schlüssel heißen wie die Variablen:
 | --- | --- |
 | `app.existingSecret` | `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `DATABASE_URL`, `MIGRATION_DATABASE_URL` und weitere geheime Variablen |
 | `postgresql.existingSecret` | `POSTGRES_PASSWORD` (Eigentümer `haben`), `APP_PASSWORD` (`haben_app`); dann auch `app.existingSecret` |
-| `backup.existingSecret` | `RESTIC_PASSWORD`, für S3 `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY`, mit eigener Datenbank `PGPASSWORD` |
+| `backup.existingSecret` | `RESTIC_PASSWORD`, für S3 `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY` (die Region `AWS_DEFAULT_REGION` gehört unter `backup.env`), mit eigener Datenbank `PGPASSWORD` |
 
 Mit der mitgelieferten Datenbank stehen in `app.existingSecret` dieselben Passwörter wie in
 `postgresql.existingSecret`, als Verbindungs-URLs:
@@ -98,7 +97,7 @@ fehlender fällt erst beim Start der App auf.
 
 ## Mit Flux
 
-Mit [Flux](https://fluxcd.io/) baut der Cluster das Chart selbst vom Release-Tag, ab v0.11.0. Die Werte aus
+Mit [Flux](https://fluxcd.io/) baut der Cluster das Chart selbst vom Release-Tag. Die Werte aus
 `werte.yaml` stehen dann in der `HelmRelease`, die geheimen in Secrets wie unter
 [Secrets aus einer anderen Quelle](#secrets-aus-einer-anderen-quelle), nicht im Klartext im Git-Repository:
 
@@ -112,7 +111,7 @@ spec:
   interval: 1h
   url: https://github.com/Speicherstadt/haben
   ref:
-    tag: v0.11.0
+    tag: vX.Y.Z
   ignore: |                         # nur das Chart, nicht das ganze Repository
     /*
     !/deploy/helm/
@@ -138,7 +137,7 @@ spec:
   values:
     domain: haben.example.de
     image:
-      tag: "0.11.0"                 # dieselbe Version wie ref.tag
+      tag: "X.Y.Z"                  # dieselbe Version wie ref.tag
     app:
       existingSecret: haben-app
     postgresql:
@@ -153,16 +152,14 @@ Ein Update geht wie unter [Updates](#updates), statt der Befehle im Klon mit ein
 der neuen (Schritt 2 unter [Updates](#updates)) im selben Commit wie `restore.enabled: true`, sonst startet die alte
 Version mit der schon migrierten Datenbank; nach `restore.sh` folgt ein Commit mit `restore.enabled: false`.
 
-Flux wendet einen solchen Commit meist zweimal an: zuerst die Werte mit dem bisherigen Chart, dann das Chart des Tags.
-`restore.sh` startest du deshalb erst, wenn `flux get helmrelease -n haben` als Revision `0.1.0+` mit dem Commit des
-vorigen Tags zeigt.
+`restore.sh` startest du erst, wenn `flux get helmrelease -n haben` die Revision mit dem Commit des vorigen Tags zeigt.
 
 ## Eigene Datenbank
 
 Mit `postgresql.enabled: false` startet keine Datenbank. Die Zugänge stehen dann in `app.secretEnv`: `DATABASE_URL` für
 die App-Rolle und, für [getrennte Rollen](installation-konfiguration.md#getrennte-datenbankrollen), `MIGRATION_DATABASE_URL`
 für den Eigentümer, bei CloudNativePG etwa über den `-rw`-Service. Ein Pooler davor muss im Sitzungsmodus laufen, siehe
-[Image](installation.md#image). Das Backup braucht den Eigentümerzugang auch: `PGHOST`, `PGUSER` und `PGDATABASE` unter `backup.env`, `PGPASSWORD`
+[Extern verwaltete Datenbank](installation-konfiguration.md#getrennte-datenbankrollen). Das Backup braucht den Eigentümerzugang auch: `PGHOST`, `PGUSER` und `PGDATABASE` unter `backup.env`, `PGPASSWORD`
 unter `backup.secretEnv`. Es bringt `pg_dump` für PostgreSQL 16 bis 19 mit. Schaltest du es ab, weil der Operator die
 Datenbank sichert, fehlen im Backup die Belege.
 
@@ -234,11 +231,8 @@ networkPolicy:
 
 Andere Dienste im Cluster, etwa Paperless, rufen Haben dann über die Domain auf.
 
-Ein Ingress-Controller mit `hostNetwork: true` hat die Adresse seines Knotens, und die meisten Netzwerk-Plugins finden
-ihn nicht über `podSelector` und `namespaceSelector`
-([Kubernetes](https://kubernetes.io/docs/concepts/services-networking/network-policies/#networkpolicy-and-hostnetwork-pods)).
-Für ihn gehört meist ein `ipBlock` mit den Adressen der Knoten in `ingressFrom`; Cilium wertet ihn erst mit
-`policyCIDRMatchMode: nodes` aus ([Cilium](https://docs.cilium.io/en/stable/network/kubernetes/policy/)).
+Für einen Ingress-Controller mit `hostNetwork: true` gehört meist ein `ipBlock` mit den Adressen der Knoten in
+`ingressFrom` ([Kubernetes](https://kubernetes.io/docs/concepts/services-networking/network-policies/#networkpolicy-and-hostnetwork-pods)).
 
 ## Metriken
 
@@ -315,22 +309,11 @@ installierst du gleich mit `--set restore.enabled=true` und denselben Werten fü
 
 ## Updates
 
-Vor einem Update ein Backup von Hand wie oben. Kommst du von v0.10.0, übergib das Repository im Volume `haben-backups`
-direkt vor dem `helm upgrade` dem Nutzer 1000, als der das Backup ab der nächsten Version läuft; sonst scheitert jedes
-weitere Backup mit „permission denied“:
+Vor einem Update ein Backup von Hand wie oben. Dann im Klon die neue Version holen, `image.tag` in `werte.yaml` auf dieselbe anheben und das Chart anwenden:
 
 ```sh
-kubectl -n haben exec deploy/haben -c backup -- chown -R 1000:1000 /backups
-```
-
-Lief das Update schon, kann der Container `backup` das nicht mehr; dann geht es nur aus einem eigenen Pod als root, der
-das Volume einhängt.
-
-Dann im Klon die neue Version holen, `image.tag` in `werte.yaml` auf dieselbe anheben und das Chart anwenden:
-
-```sh
-git -C haben fetch --depth 1 origin tag v0.10.1
-git -C haben checkout v0.10.1
+git -C haben fetch --depth 1 origin tag vX.Y.Z
+git -C haben checkout vX.Y.Z
 helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml
 ```
 
@@ -338,7 +321,7 @@ Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#up
 
 Zum [Zurücknehmen](installation-backup.md#update-zurücknehmen):
 
-1. Im Klon die vorige Version auf demselben Weg holen (`fetch` und `checkout` mit `v0.10.0`).
+1. Im Klon die vorige Version auf demselben Weg holen (`fetch` und `checkout` mit ihrem Tag).
 2. In `werte.yaml` `image.tag` auf die vorige Version setzen und `postgresql.tag` auf die neue, für Datenbank und
    Backup: Die Datenbank kann eine Anhebung auf eine neue PostgreSQL-Version nicht rückgängig machen, und das Backup
    braucht deren `pg_dump`.

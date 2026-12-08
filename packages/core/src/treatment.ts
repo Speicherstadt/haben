@@ -12,8 +12,14 @@ const WITHOUT_VAT = { showsVat: false, vatPayable: false, rates: ZERO_RATE } as 
 
 /**
  * Umsatzsteuerliche Behandlung einer Ausgangsrechnung (#2557). Sie bestimmt Erlöskonto, Kennzahl der Voranmeldung, die
- * Steuerkategorie der E-Rechnung und den Pflichthinweis auf der Rechnung. Der Name (`label`) steht in der Auswahl und bleibt
- * kurz, damit er am Handy nicht abgeschnitten wird; Paragrafen stehen im Hinweis unter der Auswahl (`OutgoingTaxFields.tsx`).
+ * Steuerkategorie der E-Rechnung und den Pflichthinweis auf der Rechnung. Paragrafen stehen im Hinweis unter der Auswahl
+ * (`OutgoingTaxFields.tsx`).
+ *
+ * Die Namen (#2223) folgen einem Satzbau: zuerst, was geliefert oder geleistet wird, dann die steuerliche Folge, der
+ * Fachbegriff in Klammern. `label` nennt den Ort nicht: In der Auswahl steht er in der Gruppe (Inland, EU, außerhalb der
+ * EU). `kurz` fügt den Ort vorn an, kurz vor Doppelpunkt, für Stellen, wo der Name ohne Gruppe steht: das geschlossene
+ * Feld, die Angaben von Rechnung und Angebot und der Fremdimport. Regulär hat keinen Gegenstand zu nennen, der Name gilt
+ * für jeden Umsatz im Inland.
  *
  * - `showsVat`: Die Rechnung weist Umsatzsteuer aus (Steuerzeilen, Satz je Position). Nur dann gibt es Bruttopreise; ohne
  *   Steuerausweis sind netto und brutto gleich.
@@ -27,6 +33,7 @@ const WITHOUT_VAT = { showsVat: false, vatPayable: false, rates: ZERO_RATE } as 
 export const TAX_TREATMENTS = {
   regulaer: {
     label: "Regulär (19 %, 7 % oder 0 %)",
+    kurz: "Inland: Regulär (19 %, 7 % oder 0 %)",
     category: null,
     reasonCode: null,
     note: null,
@@ -35,7 +42,8 @@ export const TAX_TREATMENTS = {
     rates: TAX_RATES,
   },
   reverse_charge: {
-    label: "EU, Reverse Charge: Dienstleistung oder Nutzungsrecht",
+    label: "Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)",
+    kurz: "EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)",
     category: "AE",
     reasonCode: "VATEX-EU-AE",
     note: "Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge, Art. 196 MwStSystRL).",
@@ -46,21 +54,24 @@ export const TAX_TREATMENTS = {
   // Kz 60 (Anleitung zur UStVA 2026, Zeile 34). In der E-Rechnung Kategorie AE wie beim EU-Reverse-Charge (#1934).
   // https://www.gesetze-im-internet.de/ustg_1980/__13b.html
   bauleistung_13b: {
-    label: "Inland, Bauleistung: Kunde schuldet die Steuer",
+    label: "Bauleistung, Kunde schuldet die Steuer (Reverse Charge)",
+    kurz: "Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge)",
     category: "AE",
     reasonCode: "VATEX-EU-AE",
     note: "Steuerschuldnerschaft des Leistungsempfängers.",
     ...WITHOUT_VAT,
   },
   drittland: {
-    label: "Nicht-EU-Ausland: Dienstleistung oder Nutzungsrecht",
+    label: "Dienstleistung, ohne deutsche Umsatzsteuer",
+    kurz: "Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer",
     category: "O",
     reasonCode: "VATEX-EU-O",
     note: "Im Inland nicht steuerbare Leistung (Leistungsort im Drittland).",
     ...WITHOUT_VAT,
   },
   nicht_steuerbar: {
-    label: "Nicht steuerbar: Schadensersatz/Mahnkosten",
+    label: "Schadensersatz oder Mahnkosten, nicht steuerbar",
+    kurz: "Inland: Schadensersatz oder Mahnkosten, nicht steuerbar",
     category: "O",
     reasonCode: "VATEX-EU-O",
     note: "Kein Leistungsaustausch, etwa echter Schadensersatz oder nachgewiesene Mahnkosten (Abschn. 1.3 UStAE).",
@@ -70,7 +81,8 @@ export const TAX_TREATMENTS = {
   // Nur ohne auszuweisende ausländische Umsatzsteuer; EU-B2C ist kein B2B-Reverse-Charge.
   // https://www.gesetze-im-internet.de/ustg_1980/__3a.html
   eu_sonstige: {
-    label: "Leistungsort EU: Dienstleistung oder Nutzungsrecht",
+    label: "Dienstleistung ohne Reverse Charge",
+    kurz: "EU: Dienstleistung ohne Reverse Charge",
     category: "O",
     reasonCode: "VATEX-EU-O",
     note: "Im Inland nicht steuerbare sonstige Leistung (Leistungsort im EU-Ausland).",
@@ -79,7 +91,8 @@ export const TAX_TREATMENTS = {
   // Lieferung eines Gegenstands an einen Unternehmer in einem anderen EU-Mitgliedstaat (§ 4 Nr. 1 Buchst. b, § 6a UStG):
   // Steuerkategorie K „Intra-community supply“ mit Befreiungscode VATEX-EU-IC (EN 16931, Codeliste VATEX)
   ig_lieferung: {
-    label: "Warenlieferung in die EU (innergemeinschaftliche Lieferung)",
+    label: "Ware, steuerfrei (innergemeinschaftliche Lieferung)",
+    kurz: "EU: Ware, steuerfrei (innergemeinschaftliche Lieferung)",
     category: "K",
     reasonCode: "VATEX-EU-IC",
     note: "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG).",
@@ -88,7 +101,8 @@ export const TAX_TREATMENTS = {
   // Lieferung eines Gegenstands ins Drittland (§ 4 Nr. 1 Buchst. a, § 6 UStG): Kategorie G „Free export item, VAT not
   // charged“ mit VATEX-EU-G. Sonstige Leistungen ins Drittland sind nicht steuerbar, siehe „drittland“.
   ausfuhr: {
-    label: "Warenlieferung ins Nicht-EU-Ausland (Ausfuhrlieferung)",
+    label: "Ware, steuerfrei (Ausfuhrlieferung)",
+    kurz: "Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung)",
     category: "G",
     reasonCode: "VATEX-EU-G",
     note: "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG).",
@@ -96,13 +110,15 @@ export const TAX_TREATMENTS = {
   },
   steuerfrei: {
     label: "Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht",
+    kurz: "Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht",
     category: "E",
     reasonCode: null,
     note: "Steuerfreie Leistung nach § 4 UStG.",
     ...WITHOUT_VAT,
   },
   kleinunternehmer: {
-    label: "Kleinunternehmer: ohne Umsatzsteuer",
+    label: "Kleinunternehmer, ohne Umsatzsteuer",
+    kurz: "Inland: Kleinunternehmer, ohne Umsatzsteuer",
     category: "E",
     reasonCode: null,
     note: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.",

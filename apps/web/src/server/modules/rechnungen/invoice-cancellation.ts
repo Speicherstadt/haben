@@ -182,6 +182,8 @@ export async function createCorrection(actor: string, id: string, today: string)
         note: "",
         propertyRetention: invoice.propertyRetention,
         groupedNumbering: invoice.groupedNumbering,
+        // Die Anhänge kommen mit, ob sie ins XML gehen, auch
+        attachmentsInEInvoice: invoice.attachmentsInEInvoice,
         ...referenceColumns(invoice),
         deliveryAddress: invoice.deliveryAddress,
         taxTreatment: invoice.taxTreatment,

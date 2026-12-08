@@ -1,8 +1,9 @@
 import { ASSET_KINDS, ASSET_METHODS, formatDegressiveRate, PAUSCHALE_LABEL } from "@haben/core";
-import { and, asc, between, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, between, getTableColumns, gte, inArray, lte } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { cashBookCsv } from "../bank/index.ts";
 import { accountName, listAssets, openingCash } from "../buchhaltung/index.ts";
+import { gbrPartnerDerBuchung } from "../stammdaten/index.ts";
 import { csv, type CsvValue, iso, money } from "./csv.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { groupBy } from "./group-by.ts";
@@ -54,10 +55,13 @@ export async function* bookingFiles(year: number, gbr: boolean): AsyncGenerator<
   }
 }
 
-/** buchungen/journal.csv: je Zeile einer Buchung des Jahres eine Zeile */
+/**
+ * buchungen/journal.csv: je Zeile einer Buchung des Jahres eine Zeile. Die Beteiligtennummer der GbR ist die der Buchung
+ * oder ihrer nachträglichen Zuordnung (#2540), wie in der Feststellung.
+ */
 async function journalFile(year: number, gbr: boolean): Promise<ArchiveFile> {
   const entries = await db
-    .select()
+    .select({ ...getTableColumns(schema.journalEntries), gbrPartnerNumber: gbrPartnerDerBuchung() })
     .from(schema.journalEntries)
     .where(and(gte(schema.journalEntries.date, yearStart(year)), lte(schema.journalEntries.date, yearEnd(year))))
     .orderBy(asc(schema.journalEntries.date), asc(schema.journalEntries.createdAt), asc(schema.journalEntries.id));

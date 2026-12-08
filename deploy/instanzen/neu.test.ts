@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { envWerte } from "./env-datei.ts";
 import { main } from "./haben-instanzen.ts";
+import { FINTS_PRODUKT_DATEI } from "./neu.ts";
 import { nachbau, umgebung, VORLAGEN } from "./test-docker.ts";
 
 let t: ReturnType<typeof umgebung>;
@@ -17,6 +18,13 @@ afterEach(() => t.aufraeumen());
 
 const env = (name: string) => envWerte(readFileSync(join(t.basis, name, ".env"), "utf8"));
 const roh = (name: string) => readFileSync(join(t.basis, name, ".env"), "utf8");
+/** Die Volumes der App in compose.override.yml, wie Compose sie liest */
+function appVolumes(name: string): string[] | undefined {
+  const override = Bun.YAML.parse(readFileSync(join(t.basis, name, "compose.override.yml"), "utf8")) as {
+    services: { app: { volumes?: string[] } };
+  };
+  return override.services.app.volumes;
+}
 /** Datei mit dem Clientsecret, wie --oidc-client-secret-file sie liest */
 function secretDatei(secret: string): string {
   const pfad = join(t.dir, "clientsecret");
@@ -53,6 +61,46 @@ describe("neu", () => {
     expect(geaendert.sort()).toEqual(["AUTH_SECRET", "DATABASE_URL", "DB_PASSWORD", "DOMAIN", "ENCRYPTION_KEY", "RESTIC_PASSWORD"]);
     // In der Vorlage fehlen COMPOSE_PROJECT_NAME und BACKUP_HOST; sie kommen am Ende dazu
     expect(neu.slice(vorlage.length - 1)).toEqual(["COMPOSE_PROJECT_NAME=haben-firma1", "BACKUP_HOST=haben-firma1", ""]);
+  });
+
+  describe("--backup-zeit (#2603)", () => {
+    // Form nach deploy/helm/templates/_helpers.tpl (backup.env.BACKUP_TIME): zwei Ziffern Stunde 00 bis 23, zwei Minute 00 bis 59
+    const HELM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+    it.each(["02:40", "00:00", "23:59", "19:05"])("schreibt %s als BACKUP_TIME in die .env, alle anderen Werte wie sonst", async (zeit) => {
+      expect(HELM.test(zeit)).toBe(true);
+      expect((await t.lauf("neu", "firma1", "firma1.example.de", "--nicht-starten", "--backup-zeit", zeit)).status).toBe(0);
+      expect(env("firma1").get("BACKUP_TIME")).toBe(zeit);
+      expect(roh("firma1")).toContain(`\nBACKUP_TIME=${zeit}\n`);
+      expect(roh("firma1").match(/^BACKUP_TIME=/gm)).toHaveLength(1);
+      expect(env("firma1").get("BACKUP_HOST")).toBe("haben-firma1");
+    });
+
+    it("lässt ohne die Option die Zeile BACKUP_TIME= der Vorlage unverändert stehen (Compose nimmt dann 03:15)", async () => {
+      await t.lauf("neu", "firma1", "firma1.example.de", "--nicht-starten");
+      expect(readFileSync(join(VORLAGEN, "compose.env.example"), "utf8").split("\n")).toContain("BACKUP_TIME=");
+      expect(roh("firma1").split("\n")).toContain("BACKUP_TIME=");
+      expect(env("firma1").get("BACKUP_TIME")).toBe("");
+    });
+
+    it.each(["24:00", "3:15", "02:60", "02:40:00", "", "2:4", "0240", " 02:40", "02:40 ", "02:40\n", "ab:cd", "02.40", "12:5"])(
+      "lehnt %j ab, bevor ein Verzeichnis oder ein docker-Aufruf entsteht",
+      async (zeit) => {
+        expect(HELM.test(zeit)).toBe(false);
+        const r = await t.lauf("neu", "firma1", "firma1.example.de", "--backup-zeit", zeit);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain("--backup-zeit");
+        expect(r.stderr).toContain("HH:MM");
+        expect(t.docker.aufrufe).toEqual([]);
+        expect(existsSync(t.basis)).toBe(false);
+      },
+    );
+
+    it("braucht einen Wert", async () => {
+      const r = await t.lauf("neu", "firma1", "firma1.example.de", "--backup-zeit");
+      expect(r.stderr).toContain("--backup-zeit braucht einen Wert");
+      expect(t.docker.aufrufe).toEqual([]);
+    });
   });
 
   it("startet den Proxy vor der Instanz, hängt ihn für die nächste ohne Neuaufbau ein und nennt den Einrichtungscode", async () => {
@@ -125,6 +173,21 @@ describe("neu", () => {
       expect(r.stderr).toContain("bis 25 Buchstaben und Ziffern");
       expect(existsSync(join(t.basis, name))).toBe(false);
     }
+  });
+
+  it("blendet die FinTS-Nummer des Images aus: Für Kunden abzurufen braucht eine Registrierung bei der BaFin", async () => {
+    await t.lauf("neu", "firma1", "firma1.example.de", "--nicht-starten");
+    await t.lauf("neu", "firma2", "firma2.example.de", "--eric-home", "/opt/eric", "--nicht-starten");
+    await t.lauf("neu", "firma3", "firma3.example.de", "--fints-produkt-id", "ABC123def", "--nicht-starten");
+    expect(appVolumes("firma1")).toEqual([`/dev/null:${FINTS_PRODUKT_DATEI}:ro`]);
+    expect(appVolumes("firma2")).toEqual(["/opt/eric:/opt/eric:ro", `/dev/null:${FINTS_PRODUKT_DATEI}:ro`]);
+    // Mit eigener Nummer hat sich der Betreiber selbst um FinTS gekümmert; sie ginge der Datei ohnehin vor
+    expect(appVolumes("firma3")).toBeUndefined();
+  });
+
+  it("blendet genau die Datei aus, aus der die App die eingebaute Nummer liest", () => {
+    const app = readFileSync(join(import.meta.dirname, "../../apps/web/src/server/modules/bank/fints-produkt.ts"), "utf8");
+    expect(app).toContain(`FINTS_PRODUKT_DATEI = "${FINTS_PRODUKT_DATEI}"`);
   });
 
   it("setzt die Betreiber-Angaben (#949) nur auf ausdrückliche Angabe, jede für sich", async () => {

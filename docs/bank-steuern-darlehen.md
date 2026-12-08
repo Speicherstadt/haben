@@ -1,7 +1,7 @@
 ---
 title: "Steuerzahlungen und Darlehen im Bankabgleich"
 description: >-
-  Zahlungen an Finanzamt und Gemeinde und Erstattungen zuordnen, Darlehen mit Auszahlung, Tilgung und Zinsen buchen.
+  Zahlungen an Finanzamt und Gemeinde, Erstattungen und von der Bank einbehaltene Kapitalertragsteuer zuordnen, Darlehen mit Auszahlung, Tilgung und Zinsen buchen.
 ---
 
 # Steuerzahlungen und Darlehen
@@ -10,7 +10,7 @@ description: >-
 
 Zahlungen an das Finanzamt oder die Gemeinde und Erstattungen von dort, die keine Voranmeldung sind, buchst du unter **Direkt buchen** als **Steuerzahlung oder Erstattung**. Dazu gibst du drei Dinge an:
 
-- **Steuerart:** Umsatzsteuer, Gewerbesteuer, im Einzelunternehmen Einkommensteuer, Kirchensteuer und Solidaritätszuschlag, in GmbH und UG Körperschaftsteuer und Solidaritätszuschlag, dazu die von der Bank einbehaltene Kapitalertragsteuer (siehe [Zinserträge](bank.md#auf-eine-kategorie-buchen)); in der GbR nur Umsatz- und Gewerbesteuer.
+- **Steuerart:** Umsatzsteuer, Gewerbesteuer, im Einzelunternehmen Einkommensteuer, Kirchensteuer und Solidaritätszuschlag, in GmbH und UG Körperschaftsteuer und Solidaritätszuschlag, dazu die von der Bank einbehaltene Kapitalertragsteuer (siehe [Zinserträge](#zinserträge-mit-kapitalertragsteuer)); in der GbR nur Umsatz- und Gewerbesteuer.
 - **Bezugsjahr:** das Jahr, für das die Steuer festgesetzt ist, etwa 2024 für den Bescheid über die Gewerbesteuer 2024. Es bleibt am Vorgang stehen; gezählt wird die Zahlung trotzdem am Tag der Zahlung (§ 11 EStG).
 - **Teil der Zahlung:** die Steuer selbst oder eine steuerliche Nebenleistung (§ 3 Abs. 4 AO): Nachzahlungs- oder Erstattungszinsen (§ 233a AO), Stundungs- oder Aussetzungszinsen (§§ 234, 237 AO), Hinterziehungszinsen (§ 235 AO), Säumniszuschlag (§ 240 AO), Verspätungszuschlag (§ 152 AO) oder Zwangsgeld (§ 329 AO).
 
@@ -48,9 +48,13 @@ Beispiel: Der Bescheid über die Gewerbesteuer 2024 kommt im Oktober 2026, die S
 
 Die EÜR 2026 bleibt dadurch unverändert; die 543,00 € stehen nachrichtlich als Gewerbesteuer in der [Anlage EÜR](jahreserklaerung.md#anlage-eür). Wären es dieselben Beträge zur Umsatzsteuer 2024, zählten 500,00 € als gezahlte Umsatzsteuer und 43,00 € als Betriebsausgabe.
 
-**Abgrenzung zur Voranmeldung:** Die Zahllast einer abgegebenen Voranmeldung ordnest du weiter der [Voranmeldung](bank.md#voranmeldung-zahllast-und-erstattung) zu, auch die für Dezember im Januar. Umsatzsteuer als Steuerzahlung gibt es nur für frühere Jahre, also aus Jahreserklärung oder Bescheid; die Steuer des laufenden Jahres lehnt Haben dort ab. Zinsen und Zuschläge zur Umsatzsteuer, etwa ein Säumniszuschlag zur Voranmeldung, gehen auch für das laufende Jahr. Liegt eine Zahlung „Umsatzsteuer früherer Jahre“ zwischen 22. Dezember und 10. Januar, weist die Jahreserklärung darauf hin: Ist es die Vorauszahlung für Dezember oder das vierte Quartal, ordne sie der Voranmeldung zu. Dann zählt Haben sie in der EÜR des Vorjahres, wenn sie ohne Dauerfristverlängerung am 10. Januar fällig war (§ 11 Abs. 2 Satz 2 EStG, [Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)); als Steuerzahlung zählt sie im Jahr der Zahlung.
+**Abgrenzung zur Voranmeldung:**
 
-**Privates Konto:** Liegt das Geld auf einem Konto mit dem Zweck **privat**, steht statt der Bank die Privatentnahme bzw. die Einlage, wie bei der [Voranmeldung](bank.md#voranmeldung-zahllast-und-erstattung) beschrieben — für jede Steuerart, nicht nur die Umsatzsteuer: Auch Gewerbesteuer und die Steuern der GmbH laufen über das Privatkonto des Inhabers oder Gesellschafters. Zwei Ausnahmen lehnt Haben dort ab, weil sie kein Geschäftsvorfall sind: die Steuern des Inhabers samt Nebenleistungen (Einkommen-, Kirchensteuer, Soli; § 12 Nr. 3 EStG) und die einbehaltene Kapitalertragsteuer auf privates Kapitalvermögen (§ 20 Abs. 1 Nr. 7 EStG). Vom Geschäftskonto gebucht bleibt es bei der Privatentnahme (1810 bzw. 2150). Ohne die Ablehnung stünde dieselbe Summe in der Anlage EÜR als Entnahme und als Einlage.
+- Die Zahllast einer abgegebenen Voranmeldung ordnest du der [Voranmeldung](bank.md#voranmeldung-zahllast-und-erstattung) zu, auch die für Dezember im Januar.
+- Umsatzsteuer als Steuerzahlung gibt es nur für frühere Jahre, also aus Jahreserklärung oder Bescheid; die Steuer des laufenden Jahres lehnt Haben dort ab. Zinsen und Zuschläge zur Umsatzsteuer, etwa ein Säumniszuschlag zur Voranmeldung, gehen auch für das laufende Jahr.
+- Liegt eine Zahlung „Umsatzsteuer früherer Jahre“ zwischen 22. Dezember und 10. Januar, weist die Jahreserklärung darauf hin. Ist es die Vorauszahlung für Dezember oder das vierte Quartal, ordne sie der Voranmeldung zu: Dann zählt sie in der EÜR des Vorjahres, wenn sie ohne Dauerfristverlängerung am 10. Januar fällig war (§ 11 Abs. 2 Satz 2 EStG, [Vorauszahlung um den Jahreswechsel](auswertungen.md#umsatzsteuer-vorauszahlung-um-den-jahreswechsel)); als Steuerzahlung zählt sie im Jahr der Zahlung.
+
+**Privates Konto:** Steuern des Betriebs laufen auf einem Konto mit dem Zweck **privat** über Entnahme bzw. Einlage ([Privates Konto](bank.md#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)). Zwei Ausnahmen lehnt Haben dort ab, weil sie kein Geschäftsvorfall sind: die Steuern des Inhabers samt Nebenleistungen (Einkommen-, Kirchensteuer, Soli; § 12 Nr. 3 EStG) und die einbehaltene Kapitalertragsteuer auf privates Kapitalvermögen (§ 20 Abs. 1 Nr. 7 EStG). Vom Geschäftskonto gebucht bleibt es bei der Privatentnahme (1810 bzw. 2150).
 
 **GmbH und UG:** Eine Nachzahlung von Körperschaftsteuer, Soli oder Gewerbesteuer für ein Vorjahr verbraucht zuerst die Rückstellung, die der [Jahresabschluss](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) zum 31.12. dieses Jahres gebucht hat, soweit Zahlungen für dasselbe Jahr sie nicht schon verbraucht haben; nur der Rest ist Aufwand für Vorjahre. Bleibt nach dem endgültigen Bescheid ein Rest der Rückstellung stehen, löst ihr ihn mit der Steuerberatung als manuelle Buchung auf. Nicht abziehbare Zinsen und Zuschläge rechnet die Steuerberechnung dem Einkommen wieder hinzu.
 
@@ -58,9 +62,28 @@ Erstattungszinsen zur Gewerbesteuer sind Betriebseinnahmen wie die zur Umsatzste
 
 **Nicht unterstützt:** Erstattungszinsen zur Körperschaftsteuer und zum Solidaritätszuschlag der GmbH (steuerfrei nach § 10 Nr. 2 KStG; die Kürzung außerhalb der Bilanz bilden die Erklärungen in Haben nicht ab) und Steuern, die nicht in der Auswahl stehen. Die Kfz-Steuer kommt weiter mit einem Beleg (Kategorie „Kfz: Steuer“), die Lohnsteuer über die [Lohnabrechnung](lohn.md#buchung).
 
+### Zinserträge mit Kapitalertragsteuer
+
+Hat die Bank von [Zinserträgen](bank.md#direkt-buchen) Kapitalertragsteuer und Solidaritätszuschlag einbehalten, teilst du die Gutschrift mit **Aufteilen** auf: den Bruttozins als Zinserträge (positiv) und die einbehaltenen Steuern als Steuerzahlung mit der Steuerart „Kapitalertragsteuer (von der Bank einbehalten)“ bzw. „Solidaritätszuschlag zur Kapitalertragsteuer“ (negativ); in der GbR geht das noch nicht ([Feststellung](jahreserklaerung.md#feststellung-für-die-gbr)). Zur Zuordnung der Zinsen in der EÜR siehe [Bruttomethode](auswertungen.md#bruttomethode). Beispiel: 100,00 € Zinsen, 25,00 € Kapitalertragsteuer und 1,37 € Soli, gutgeschrieben 73,63 €:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | ---: | ---: |
+| 1200 Bank | 1800 Bank | 73,63 | |
+| 1810 Privatsteuern (GmbH: 2213 und 2216) | 2150 (GmbH: 7630 und 7633) | 26,37 | |
+| 2650 Sonstige Zinsen und ähnliche Erträge | 7100 | | 100,00 |
+
+Im Einzelunternehmen ist die einbehaltene Steuer eine Entnahme, angerechnet wird sie in der Einkommensteuererklärung; in GmbH und UG ist sie Steueraufwand, den die Steuerberechnung dem Einkommen wieder hinzurechnet. Kirchensteuer auf die Zinsen buchst du im Einzelunternehmen als Kirchensteuer.
+
 ## Darlehen
 
-Ein aufgenommenes Darlehen legst du unter **Geld › Darlehen** an: Name, **Darlehensgeber** (Kreditinstitut oder anderer Darlehensgeber; Darlehen von Gesellschaftern laufen weiter über das Gesellschafter-Verrechnungskonto), **Restlaufzeit** und **Verwendung** (laufender Betrieb oder Finanzierung von Anlagevermögen). Ein laufendes Darlehen bringt seine **Restschuld** zum Stichtag mit, etwa beim Umzug in Haben; ein neues beginnt bei null und bekommt seinen Bestand mit der Auszahlung. Die Restschuld gilt nach Tagesabschluss: Auszahlungen und Tilgungen bis einschließlich des Stichtags stecken schon darin, deshalb lehnt Haben es ab, einen Bankumsatz von diesem Tag oder früher als Auszahlung oder Tilgung zuzuordnen. Zinsen und Gebühren aus dieser Zeit lassen sich weiter zuordnen. Die Seite zeigt je Darlehen das Konto und den **Bestand**: Restschuld beim Anlegen plus Auszahlungen minus Tilgungen aus dem Bankabgleich. Nach der ersten Zuordnung sind Geber, Restlaufzeit, Verwendung und Restschuld fest, weil sie die Konten der gebuchten Zahlungen bestimmen; der Name bleibt änderbar.
+Ein aufgenommenes Darlehen legst du unter **Geld › Darlehen** an:
+
+- **Felder:** Name, **Darlehensgeber** (Kreditinstitut oder anderer Darlehensgeber; Darlehen von Gesellschaftern laufen weiter über das Gesellschafter-Verrechnungskonto), **Restlaufzeit** und **Verwendung** (laufender Betrieb oder Finanzierung von Anlagevermögen).
+- **Restschuld:** Ein laufendes Darlehen bringt seine Restschuld zum Stichtag mit, etwa beim Umzug in Haben; ein neues beginnt bei null und bekommt seinen Bestand mit der Auszahlung.
+- **Stichtag:** Die Restschuld gilt nach Tagesabschluss. Einen Bankumsatz von diesem Tag oder früher lehnt Haben deshalb als Auszahlung oder Tilgung ab; Zinsen und Gebühren aus dieser Zeit gehen.
+- **Nach der ersten Zuordnung** sind Geber, Restlaufzeit, Verwendung und Restschuld fest, weil sie die Konten bestimmen; der Name bleibt änderbar.
+
+Die Seite zeigt je Darlehen das Konto und den **Bestand**: Restschuld beim Anlegen plus Auszahlungen minus Tilgungen aus dem Bankabgleich.
 
 Im Bankabgleich ordnest du unter **Direkt buchen** bzw. mit **Aufteilen** „Darlehen“ zu, mit dem Darlehen und dem Teil:
 
@@ -80,7 +103,7 @@ Konten (DATEV-Kontenrahmen 2026): Das Darlehen steht nach Geber und Restlaufzeit
 | 1 bis 5 Jahre | 0640 | 3160 | 1707 | 3564 |
 | größer 5 Jahre | 0650 | 3170 | 1708 | 3567 |
 
-Eine Grenze für die Restlaufzeit legt Haben nicht fest: Du wählst sie beim Anlegen. Ohne Angabe bestätigst du sie in einer GmbH oder UG im [Jahresabschluss](gmbh-abschluss.md#vermerke-unter-der-bilanz) je Konto (§ 268 Abs. 5 HGB); die Konten mit Restlaufzeit vermerkt Haben dort von selbst. Zinsen gehen bei der Finanzierung von Anlagevermögen auf 2126 bzw. 7326 (Zinsen zur Finanzierung des Anlagevermögens), sonst auf 2120 bzw. 7320 (langfristige Verbindlichkeiten), mit Restlaufzeit bis zu einem Jahr auf 2110 bzw. 7310; Gebühren auf 2141 bzw. 7355.
+Die Restlaufzeit wählst du beim Anlegen; eine feste Grenze gibt Haben nicht vor. Ohne Angabe bestätigst du die Restlaufzeit in einer GmbH oder UG im [Jahresabschluss](gmbh-abschluss.md#vermerke-unter-der-bilanz) je Konto (§ 268 Abs. 5 HGB); die Konten mit Restlaufzeit vermerkt Haben dort von selbst. Zinsen gehen bei der Finanzierung von Anlagevermögen auf 2126 bzw. 7326 (Zinsen zur Finanzierung des Anlagevermögens), sonst auf 2120 bzw. 7320 (langfristige Verbindlichkeiten), mit Restlaufzeit bis zu einem Jahr auf 2110 bzw. 7310; Gebühren auf 2141 bzw. 7355.
 
 Beispiel: Die Bank bucht eine Rate von 1.000,00 € ab, davon 800,00 € Tilgung und 200,00 € Zinsen. Mit **Aufteilen** in zwei Teile:
 
@@ -90,10 +113,10 @@ Beispiel: Die Bank bucht eine Rate von 1.000,00 € ab, davon 800,00 € Tilgung
 | 2120 Zinsaufwendungen für langfristige Verbindlichkeiten | 7320 | 200,00 | |
 | 1200 Bank | 1800 Bank | | 1.000,00 |
 
-Der Umsatz ist ganz zugeordnet, der Bestand sinkt um 800,00 €, in der EÜR zählen nur die 200,00 € als Schuldzinsen (Anlage EÜR: übrige Schuldzinsen bzw. Schuldzinsen zur Finanzierung von Anlagevermögen). Die Grenze für Schuldzinsen bei Überentnahmen (§ 4 Abs. 4a EStG, Anlage SZ) rechnet Haben nicht; hast du mehr entnommen, als du Gewinn und Einlagen hattest, prüft das die Steuerberatung. In GmbH und UG rechnet die Steuerberechnung die Zinsen dem Gewerbeertrag anteilig hinzu (§ 8 Nr. 1 a GewStG, über dem Freibetrag).
+Der Umsatz ist ganz zugeordnet, der Bestand sinkt um 800,00 €, in der EÜR zählen nur die 200,00 € als Schuldzinsen (Anlage EÜR: übrige Schuldzinsen bzw. Schuldzinsen zur Finanzierung von Anlagevermögen). In GmbH und UG rechnet die Steuerberechnung die Zinsen dem Gewerbeertrag anteilig hinzu (§ 8 Nr. 1 a GewStG, über dem Freibetrag).
 
 Die [Liquiditätsvorschau](liquiditaet.md#liquiditätsvorschau) schreibt die zugeordneten Raten fort, bis der Bestand getilgt ist.
 
 Hebst du eine Zuordnung auf, kehrt der Bestand zurück: Eine aufgehobene Tilgung erhöht ihn wieder. Eine Auszahlung lässt sich nur aufheben, solange die Tilgungen danach nicht höher als der Bestand wären; sonst hebst du zuerst die Tilgungen auf.
 
-**Nicht unterstützt:** Darlehen, die das Unternehmen vergibt, Darlehen in Fremdwährung, Disagio und Gesellschafterdarlehen mit eigenem Konto.
+**Nicht unterstützt:** Darlehen, die das Unternehmen vergibt, Darlehen in Fremdwährung, Disagio und Gesellschafterdarlehen mit eigenem Konto. Die Grenze für Schuldzinsen bei Überentnahmen (§ 4 Abs. 4a EStG, Anlage SZ) rechnet Haben nicht; hast du mehr entnommen, als du Gewinn und Einlagen hattest, prüft das die Steuerberatung.

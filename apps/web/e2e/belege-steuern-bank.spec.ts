@@ -1151,8 +1151,26 @@ test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vors
   await expect(iban).toHaveValue("");
   await expect(dialog.getByText(/Vorschlag vom Beleg: DE02 1203 0000 0000 2020 51, aus der E-Rechnung \(BT-84\)\. Prüfziffer stimmt\./)).toBeVisible();
   await dialog.getByRole("button", { name: "IBAN übernehmen" }).click();
-  await expect(iban).toHaveValue("DE02120300000000202051");
+  await expect(iban).toHaveValue("DE02 1203 0000 0000 2020 51");
   await expect(iban).toBeFocused();
+  // Rücktaste und Entf auf dem Leerzeichen einer Gruppe nähmen nur es weg, und die Umformung stellte es sofort
+  // wieder her: Stattdessen fällt die Ziffer davor (Rücktaste) beziehungsweise dahinter (Entf). Getippt bleibt
+  // die Schreibmarke hinter der neuen Ziffer, obwohl ein Leerzeichen in die Gruppe rückt.
+  await iban.evaluate((el) => el.setSelectionRange(5, 5));
+  await iban.press("Backspace");
+  await expect(iban).toHaveValue("DE01 2030 0000 0002 0205 1");
+  await expect(iban).toHaveJSProperty("selectionStart", 3);
+  await iban.evaluate((el) => el.setSelectionRange(4, 4));
+  await iban.press("Delete");
+  await expect(iban).toHaveValue("DE01 0300 0000 0020 2051");
+  await expect(iban).toHaveJSProperty("selectionStart", 5);
+  await iban.evaluate((el) => el.setSelectionRange(5, 5));
+  await iban.press("5");
+  await expect(iban).toHaveValue("DE01 5030 0000 0002 0205 1");
+  await expect(iban).toHaveJSProperty("selectionStart", 6);
+  // Wieder die vollständige IBAN, damit der Lieferant darunter wie geplant angelegt wird
+  await iban.fill("DE02120300000000202051");
+  await expect(iban).toHaveValue("DE02 1203 0000 0000 2020 51");
   await dialog.getByRole("button", { name: "Lieferanten anlegen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Netzwerk Hosting GmbH");

@@ -1,5 +1,6 @@
 import { addDays, amountError, formatDecimal, parseEuro } from "@haben/core";
 import { useState } from "react";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { Field } from "../../components/Field.tsx";
 import { today } from "../../server/today.ts";
 import type { Data } from "./-bank-daten.ts";
@@ -54,7 +55,7 @@ export function AnfangsbestandFelder({
           )}
         </Field>
         <Field label="Stichtag" error={error("stichtag")} describedBy="anfangsbestand-hinweis">
-          {(control) => <input {...control} type="date" max={a.heute} value={a.stichtag} onChange={(e) => a.setStichtag(e.target.value)} />}
+          {(control) => <DatumFeld {...control} max={a.heute} value={a.stichtag} onChange={a.setStichtag} />}
         </Field>
       </div>
       <span className="small muted" id="anfangsbestand-hinweis">

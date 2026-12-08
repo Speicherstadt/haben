@@ -7,6 +7,7 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { addBankverbindung, removeBankverbindung, saveBankverbindung } from "../server/functions/bankverbindungen.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
+import { IbanInput } from "./IbanInput.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
 
@@ -150,14 +151,14 @@ export function BankverbindungenCard({ bankverbindungen }: { bankverbindungen: R
             </Field>
             <Field label="IBAN" error={error("iban")}>
               {(control) => (
-                <input
+                <IbanInput
                   {...control}
                   value={eingabe.iban}
                   className="mono"
                   spellCheck={false}
                   autoCapitalize="off"
                   placeholder="DE00 0000 0000 0000 0000 00"
-                  onChange={(e) => setze("iban")(e.target.value.toUpperCase())}
+                  onChange={setze("iban")}
                 />
               )}
             </Field>

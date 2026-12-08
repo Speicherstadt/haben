@@ -8,6 +8,7 @@ import type { getBankOverview } from "../server/functions/bank.ts";
 import { connectFints, disconnectFints, syncFints } from "../server/functions/fints.ts";
 import { today as todayInGermany } from "../server/today.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { type Offen, type Schritt, SchrittForm, useAntwort } from "./FintsSchritt.tsx";
 
@@ -193,7 +194,7 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
         error={fehler("fetchFrom")}
         hint="Gilt für Konten, die Haben noch nicht abruft, auch für ein wieder angehaktes. Mit der Vorgabe holt Haben ab Jahresbeginn oder schließt an Umsätze an, die schon da sind."
       >
-        {(control) => <input {...control} type="date" value={fetchFrom} max={today} onChange={(e) => setFetchFrom(e.target.value)} />}
+        {(control) => <DatumFeld {...control} value={fetchFrom} max={today} onChange={setFetchFrom} />}
       </Field>
       {error && (
         <div className="banner banner-danger" role="alert">

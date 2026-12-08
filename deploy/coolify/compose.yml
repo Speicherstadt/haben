@@ -26,6 +26,8 @@ x-backup: &backup
     # Zugangsdaten für ein Repository auf S3, sonst leer
     - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
     - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    # Region für S3, sonst leer; für Cloudflare R2 auto
+    - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-}
     # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup.md)
     - RCLONE_CONFIG=${RCLONE_CONFIG:-/var/lib/haben-backup/rclone.conf}
 
@@ -118,7 +120,7 @@ services:
       - backups:/backups
     healthcheck:
       # Ungesund, wenn der letzte Lauf fehlschlug oder seit zwei Tagen keiner durchlief; vor dem ersten Lauf gesund
-      test: ["CMD-SHELL", "s=/var/lib/haben-backup/status; [ ! -f $$s ] || { grep -q '^ok' $$s && [ -n \"$$(find $$s -mmin -2880)\" ]; }"]
+      test: ["CMD", "backup-gesund"]
       interval: 5m
 
   # Wiederherstellen per SSH im Ordner des Dienstes (docs/coolify.md), startet nicht mit dem Stack

@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "./rechtsform.ts";
 import type { Cents } from "./money.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
 import { isKapitalgesellschaft, ownerLabels, type Rechtsform } from "./rechtsform.ts";
@@ -83,7 +84,7 @@ export function directBookingText(kind: DirectBooking, rechtsform: Rechtsform, c
 export function directBookingsFor(rechtsform: Rechtsform): DirectBooking[] {
   const gmbh = isKapitalgesellschaft(rechtsform);
   return (Object.keys(DIRECT_BOOKINGS) as DirectBooking[]).filter((kind) =>
-    kind === "kapest" ? gmbh : kind === "spende" ? rechtsform === "einzelunternehmen" : true,
+    kind === "kapest" ? gmbh : kind === "spende" ? isEinzelunternehmen(rechtsform) : true,
   );
 }
 

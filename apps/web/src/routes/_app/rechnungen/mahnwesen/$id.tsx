@@ -18,6 +18,7 @@ import { formatDate } from "../../../../lib/format.ts";
 import { DesignPanel, useDesignDraft } from "../../../../components/DesignPanel.tsx";
 import { DunningSheet } from "../../../../components/DunningSheet.tsx";
 import { PreviewButton, PreviewLayout, useDocumentPreview } from "../../../../components/DocumentPreview.tsx";
+import { DatumFeld } from "../../../../components/DatumFeld.tsx";
 import { FormattedTextarea } from "../../../../components/FormattedTextarea.tsx";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../../lib/use-action.ts";
@@ -148,7 +149,7 @@ function NewDunningPage() {
                 )}
               </Field>
               <Field label="Neue Zahlungsfrist" error={error("dueDate")}>
-                {(control) => <input {...control} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}
+                {(control) => <DatumFeld {...control} value={dueDate} onChange={setDueDate} />}
               </Field>
               <Field label="Mahngebühr (€)" error={error("fee")}>
                 {(control) => <input {...control} inputMode="decimal" value={fee} placeholder="0,00" onChange={(e) => setFee(e.target.value)} />}

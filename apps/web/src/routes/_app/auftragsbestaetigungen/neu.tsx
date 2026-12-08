@@ -5,6 +5,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { z } from "zod";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ContactCombobox, savedAsChoice } from "../../../components/ContactCombobox.tsx";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
@@ -256,11 +257,9 @@ function ConfirmationOrder({ form }: { form: ConfirmationFormState }) {
       {direct && (
         <>
           <div className="form-grid">
-            <Field label="Leistung ab (optional)">
-              {(control) => <input {...control} type="date" value={form.serviceFrom} onChange={(e) => form.setServiceFrom(e.target.value)} />}
-            </Field>
+            <Field label="Leistung ab (optional)">{(control) => <DatumFeld {...control} value={form.serviceFrom} onChange={form.setServiceFrom} />}</Field>
             <Field label="Leistung bis (optional)" error={check.error("serviceTo")}>
-              {(control) => <input {...control} type="date" value={form.serviceTo} onChange={(e) => form.setServiceTo(e.target.value)} />}
+              {(control) => <DatumFeld {...control} value={form.serviceTo} onChange={form.setServiceTo} />}
             </Field>
           </div>
           <Field label="Bestellnummer (optional)">
@@ -341,7 +340,7 @@ function ConfirmationLines({ form, direct }: { form: ConfirmationFormState; dire
             special={special}
             arbeitskosten={false}
             amountLabel={amountLabel}
-            descriptionPlaceholder={`Beschreibung Position ${nummern[index]}`}
+            descriptionPlaceholder={`Bezeichnung Position ${nummern[index]}`}
             meldung={(field) => form.check.error(positionsSchluessel(line.key, field))}
             removable={lines.length > 1}
             update={(patch) => updateLine(line.key, patch)}

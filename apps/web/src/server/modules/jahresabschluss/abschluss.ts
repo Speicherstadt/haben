@@ -1,4 +1,4 @@
-import { abschluss, isKapitalgesellschaft, type Abschluss, type Bundesland } from "@haben/core";
+import { abschluss, isKapitalgesellschaft, offeneVortragskonten, type Abschluss, type Bundesland } from "@haben/core";
 import { and, count, eq, gte, lt, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -53,8 +53,9 @@ async function openWork(year: number, q: Db | Tx, land: Bundesland | null): Prom
  * § 242 Abs. 1–3 HGB verlangt Eröffnungsbilanz, Bilanz und GuV; § 246 Abs. 1 HGB deren Vollständigkeit:
  * https://www.gesetze-im-internet.de/hgb/__242.html und https://www.gesetze-im-internet.de/hgb/__246.html
  * Haben leitet daraus diese Kontrollen vor seiner Jahressperre ab: offene Vorträge, fehlende Postenzuordnung und
- * ungleiche Bilanzsummen weisen auf einen unvollständigen Abschluss hin. Im DATEV-Abschluss des Archivs bleiben sie
- * Hinweise: Dort gleichen sich 9000 bis 9009 erst zusammen aus, das prüft schlussbilanzIssues in @haben/core.
+ * ungleiche Bilanzsummen weisen auf einen unvollständigen Abschluss hin. Die Saldenvortragskonten 9000 bis 9009 gleichen
+ * sich erst zusammen aus (DATEV trägt Sachkonten, Debitoren und Kreditoren getrennt vor, #2595; offeneVortragskonten in
+ * @haben/core). Im DATEV-Abschluss des Archivs bleiben die Kontrollen Hinweise.
  */
 export function reportIssues(
   report: Abschluss,
@@ -62,12 +63,12 @@ export function reportIssues(
   tone: AbschlussHinweis["tone"] = "fehler",
 ): AbschlussHinweis[] {
   const konto = (account: string) => `${account}${accountName(kontenrahmen, account) ? ` ${accountName(kontenrahmen, account)}` : ""}`;
+  const offen = "die Eröffnung ist unvollständig oder eine Gegenbuchung fehlt.";
+  const { saldenvortrag, einzeln } = offeneVortragskonten(report);
   return [
     ...(report.aktiva === report.passiva ? [] : [{ tone, text: "Aktiva und Passiva stimmen nicht überein." }]),
-    ...report.offeneVortraege.map((k) => ({
-      tone,
-      text: `Konto ${konto(k.account)} ist nicht ausgeglichen; die Eröffnung ist unvollständig oder eine Gegenbuchung fehlt.`,
-    })),
+    ...(saldenvortrag === 0 ? [] : [{ tone, text: `Die Saldenvortragskonten 9000 bis 9009 sind zusammen nicht ausgeglichen; ${offen}` }]),
+    ...einzeln.map((k) => ({ tone, text: `Konto ${konto(k.account)} ist nicht ausgeglichen; ${offen}` })),
     ...report.nichtZugeordnet.map((k) => ({
       tone,
       text: `Konto ${konto(k.account)} hat keinen Posten in Bilanz oder GuV und fehlt dort.`,

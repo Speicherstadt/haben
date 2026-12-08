@@ -1,4 +1,4 @@
-import type { BasisPoints, SelfAssessedTax } from "@haben/core";
+import { parseEuro, type BasisPoints, type SelfAssessedTax } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, type FormEvent } from "react";
@@ -12,7 +12,7 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { saveDocument } from "../../../server/functions/documents.ts";
 import { type DocumentFields, type DocumentRows, useDocumentFields, useDocumentRows } from "./-beleg-felder.ts";
-import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN } from "./-beleg-pruefung.ts";
+import { documentFieldErrors, documentFigures, documentInput, NUR_BEIM_BUCHEN, saetzeOhnePosition } from "./-beleg-pruefung.ts";
 import { aenderePositionen, type Basis, beruehrteSaetze, ohneNullProzent, type PositionState, wechsleBasis } from "./-beleg-positionen.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -47,7 +47,7 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   const figures = documentFigures(fields, rowState, data, locked);
-  const nurBeimBuchen = NUR_BEIM_BUCHEN(rowState.positionen);
+  const nurBeimBuchen = NUR_BEIM_BUCHEN(rowState.positionen, gelesenUnveraendert(data, rowState, Boolean(fields.reverseCharge)));
   const { form, error, pruefen, mitFeldfehlern } = useFieldCheck(documentFieldErrors(fields, rowState, figures), fields.setWeitereOffen);
   const actions = documentActions(fields, rowState, data.suppliers);
 
@@ -90,6 +90,14 @@ export function useDocumentForm({ data, inhaber, onDirtyChange }: { data: Detail
 }
 
 export type DocumentFormState = ReturnType<typeof useDocumentForm>;
+
+/** Sätze ohne Position, in denen noch die gelesene Steuer steht: Sie bleiben mit der Auslesung, Speichern geht */
+function gelesenUnveraendert(data: Detail, rowState: DocumentRows, reverseCharge: boolean): BasisPoints[] {
+  return saetzeOhnePosition(rowState, reverseCharge).filter((satz) => {
+    const gelesen = data.lautBeleg?.steuer[satz];
+    return gelesen !== undefined && parseEuro(rowState.steuerLautBeleg[satz] ?? "") === gelesen;
+  });
+}
 
 /** Prüfung vor dem Absenden; ein Fehler in „Weitere Angaben“ klappt den Bereich auf */
 function useFieldCheck(fehler: Record<string, string | null>, setWeitereOffen: (open: boolean) => void) {

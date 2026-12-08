@@ -83,15 +83,18 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
             <JahrAuswahl jahr={year} jahre={yearOptions} onWahl={(y) => void navigate({ to: "/auswertungen", search: jahrLink(y) })} />
           </Zeitraumwahl>
           {stichtagMoeglich && <StandSchalter year={year} stichtag={stichtag} />}
-          <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
-            BWA
-          </Link>
-          <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
-            Kostenstellen
-          </Link>
-          <Link className="btn" to="/auswertungen/liquiditaet">
-            Liquidität
-          </Link>
+          {/* Die anderen Ansichten der Auswertungen stehen als verbundene Gruppe, nicht gleichrangig neben der Zeitraumgruppe (#2276) */}
+          <div className="segmented ansichten" role="group" aria-label="Weitere Auswertungen">
+            <Link className="btn" to="/auswertungen/bwa" search={{ jahr: year }}>
+              BWA
+            </Link>
+            <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
+              Kostenstellen
+            </Link>
+            <Link className="btn" to="/auswertungen/liquiditaet">
+              Liquidität
+            </Link>
+          </div>
           {!gesellschaft && (
             <a className="btn btn-primary" href={`/api/auswertungen/${year}`} download>
               EÜR als CSV

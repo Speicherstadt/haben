@@ -56,6 +56,7 @@ export default defineConfig(({ command }) => ({
         "./src/server/plugins/log.ts",
         "./src/server/plugins/scheduler.ts",
         "./src/server/plugins/setup-code.ts",
+        "./src/server/plugins/belegseiten.ts",
         "./src/server/plugins/datenbank.ts",
         "./src/server/plugins/trigger-integrity.ts",
         "./src/server/plugins/layouts.ts",

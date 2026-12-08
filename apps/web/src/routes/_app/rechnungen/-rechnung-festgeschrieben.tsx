@@ -80,7 +80,13 @@ export function FinalInvoice({ data }: { data: Detail }) {
           />
 
           {inhaber && zeigtZahlungskarte(invoice.kind, data.payments.length, data.open) && (
-            <Payments invoiceId={invoice.id} payments={data.payments} open={data.open} cashable={invoice.kind !== "storno" && invoice.currency === "EUR"} />
+            <Payments
+              invoiceId={invoice.id}
+              payments={data.payments}
+              open={data.open}
+              cashable={invoice.kind !== "storno" && invoice.currency === "EUR"}
+              zahlungVonHand={data.zahlungVonHand}
+            />
           )}
 
           {inhaber && invoice.kind !== "storno" && (data.open > 0 || data.writeOffs.length > 0) && (

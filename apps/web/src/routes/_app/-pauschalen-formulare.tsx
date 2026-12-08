@@ -1,19 +1,9 @@
-import {
-  fahrtBetrag,
-  FAHRZEUG_LABEL,
-  formatEuro,
-  homeofficeSatz,
-  KM_SATZ,
-  REISETAG_LABEL,
-  verpflegungBetrag,
-  verpflegungSaetze,
-  type Fahrzeug,
-  type Reisetag,
-} from "@haben/core";
+import { fahrtKilometergeld, formatEuro, homeofficeSatz, REISETAG_LABEL, verpflegungBetrag, verpflegungSaetze, type Reisetag } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { errorMessage } from "../../lib/format.ts";
+import { land } from "../../lib/land.ts";
 import type { Notice } from "../../lib/use-action.ts";
 import { datumFehler, monatFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { createPauschaleFn, type getPauschalen } from "../../server/functions/pauschalen.ts";
@@ -112,10 +102,12 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
   const [date, setDate] = useState(defaultDate(data));
   const [anlass, setAnlass] = useState("");
   const [km, setKm] = useState("");
-  const [fahrzeug, setFahrzeug] = useState<Fahrzeug>("pkw");
+  const fahrzeuge = land.kilometergeld.fahrzeuge;
+  const [fahrzeug, setFahrzeug] = useState(fahrzeuge[0]?.id ?? "");
   const [hinUndZurueck, setHinUndZurueck] = useState(true);
   const strecke = parseKm(km);
-  const betrag = strecke > 0 ? fahrtBetrag(hinUndZurueck ? strecke * 2 : strecke, fahrzeug) : 0;
+  // Dieselbe Rechnung wie am Server (fahrtKilometergeld), damit der Knopf den gebuchten Betrag nennt
+  const betrag = fahrtKilometergeld(land.kilometergeld, { datum: date, km: strecke, fahrzeug, hinUndZurueck })?.betrag ?? 0;
   const { form, error, check } = useSubmitCheck({
     date: datumFehler(date, `${data.year}-01-01`, data.today),
     anlass: anlass.trim() === "" ? "Trag Anlass und Ziel ein." : null,
@@ -136,9 +128,7 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
   return (
     <form ref={form} className="stack" style={{ gap: 12 }} onSubmit={onSubmit} aria-label="Fahrt mit dem Privatfahrzeug" noValidate>
       <p className="small muted" style={{ margin: 0 }}>
-        Fahrten zu Kunden, Terminen und auf Geschäftsreisen mit deinem privaten Fahrzeug: {formatEuro(KM_SATZ.pkw)} je gefahrenem Kilometer mit dem Auto,{" "}
-        {formatEuro(KM_SATZ.andere)} mit Motorrad oder Roller. Arbeitest du dauerhaft beim selben Kunden, kann dort eine Betriebsstätte entstehen; dann zählen
-        die Wege dorthin als „Wege zur Betriebsstätte“ mit der Entfernungspauschale, nicht mit dem Kilometersatz.
+        {land.kilometergeld.hinweis}
       </p>
       <div className="form-grid">
         <Field label="Datum" error={error("date")}>
@@ -163,10 +153,10 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
         </Field>
         <Field label="Fahrzeug">
           {(control) => (
-            <select {...control} value={fahrzeug} onChange={(e) => setFahrzeug(e.target.value as Fahrzeug)}>
-              {(Object.keys(FAHRZEUG_LABEL) as Fahrzeug[]).map((f) => (
-                <option key={f} value={f}>
-                  {FAHRZEUG_LABEL[f]}
+            <select {...control} value={fahrzeug} onChange={(e) => setFahrzeug(e.target.value)}>
+              {fahrzeuge.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
                 </option>
               ))}
             </select>

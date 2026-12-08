@@ -20,6 +20,7 @@ import {
 import { footerAction } from "./pick-option.ts";
 import { serverAufrufe } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -60,9 +61,9 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   // Im Editor ersetzt der Artikel die leere erste Zeile; gespeichert wird nichts
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Beratung Softwarearchitektur");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Beratung Softwarearchitektur");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Beratung Softwarearchitektur");
   await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/)).toHaveValue("110,00");
-  await expect(page.getByLabel("Beschreibung Position 2")).toHaveCount(0);
+  await expect(bezeichnungFeld(page, 2)).toHaveCount(0);
   // Die Artikelnummer geht in die Position über (BT-155, #388)
   await expect(page.getByLabel("Artikelnummer Position 1 (optional)")).toHaveValue("B-01");
   // Bereits im Katalog: Der Knopf fehlt, statt gesperrt ohne sichtbaren Grund dazustehen (#2110)
@@ -76,10 +77,10 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
 
   // Eine neue Position als Artikel speichern; danach steht sie im Katalog. Ohne Preis nennt der Knopf den Fehler am Feld (#2110)
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  await page.getByLabel("Beschreibung Position 3").fill("Wartungspauschale");
+  await bezeichnungFeld(page, 3).fill("Wartungspauschale");
   // Position 3 verlassen: Ihr Preis ist rot markiert, der Fokus geht trotzdem in die Position, an der gedrückt wurde
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  await page.getByLabel("Beschreibung Position 4").fill("Anfahrt");
+  await bezeichnungFeld(page, 4).fill("Anfahrt");
   await page.getByRole("button", { name: "Position 4 als Artikel speichern" }).click();
   await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 4/)).toBeFocused();
   await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 4/)).toHaveAttribute("aria-invalid", "true");
@@ -87,8 +88,8 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).not.toHaveAttribute("aria-invalid", "true");
   // Auch eine danach angefügte Position meldet noch nichts, geprüft war nur Position 4; deren Fehler bleibt stehen
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  await expect(page.getByLabel("Beschreibung Position 5")).toBeVisible();
-  await expect(page.getByLabel("Beschreibung Position 5")).not.toHaveAttribute("aria-invalid", "true");
+  await expect(bezeichnungFeld(page, 5)).toBeVisible();
+  await expect(bezeichnungFeld(page, 5)).not.toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 5/)).not.toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 4/)).toHaveAccessibleDescription(/Einzelpreis/);
   await page.getByRole("button", { name: "Position 5 entfernen" }).click();
@@ -149,7 +150,7 @@ test("Eigene Einheiten: in den Einstellungen anlegen, im Artikel und in der Rech
   await expect(page.getByLabel("Einheit Position 1").locator("option", { hasText: "m²" })).toHaveCount(0);
   await page.getByLabel("Menge Position 1").fill("2");
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2 UE");
-  await page.getByRole("button", { name: "Entwurf speichern" }).first().click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Festschreiben" }).first().click();
@@ -174,7 +175,7 @@ test("Positionstext: Artikel mit Bezeichnung und Text, die Vorschau zeigt beides
   // Aus dem Katalog: Bezeichnung und Text des Artikels in die Position
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Website-Relaunch");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Website-Relaunch");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Website-Relaunch");
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Konzeption, Design und Umsetzung");
   await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
   // Den mitgebrachten Text leeren: das Feld bleibt samt Fokus, statt zum Knopf zu werden (#358)
@@ -200,7 +201,7 @@ test("Positionstext: über 500 Zeichen lässt sich die Position als Artikel spei
   // Artikel und Positionen fassen denselben Text (LINE_DETAIL_MAX), die Bezeichnung bleibt bei 500 Zeichen
   const leistungsumfang = "Leistungsumfang ".repeat(40).trim();
   await go("/rechnungen/neu");
-  await page.getByLabel("Beschreibung Position 1").fill("Wartungsvertrag");
+  await bezeichnungFeld(page, 1).fill("Wartungsvertrag");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("90,00");
   await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
   await page.getByLabel("Beschreibung zu Position 1 (optional)").fill(leistungsumfang);
@@ -234,37 +235,37 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   // Deutsche Rechnung: die deutschen Texte
   await go("/rechnungen/neu");
   await artikelEinfuegen(page, "Schulung");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Schulung");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Schulung");
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Ein Tag vor Ort");
   // Sprache danach wechseln: die unveränderte Position wechselt mit, eine geänderte bleibt
   await artikelEinfuegen(page, "Schulung");
   await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Zwei Tage vor Ort");
   await page.getByLabel("Sprache").selectOption("en");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
-  await expect(page.getByLabel("Beschreibung Position 2")).toHaveValue("Schulung");
+  await expect(bezeichnungFeld(page, 2)).toHaveValue("Schulung");
   await page.getByLabel("Sprache").selectOption("de");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Schulung");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Schulung");
 
   // Englische Rechnung: die englischen Texte, über den Katalog wie über die Suche in der Position
   await go("/rechnungen/neu");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
   // Steht so schon im Katalog
   await expect(page.getByRole("button", { name: "Position 1 als Artikel speichern" })).toHaveCount(0);
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   await artikelInPosition(page, 2, "Schulung");
-  await expect(page.getByLabel("Beschreibung Position 2")).toHaveValue("Training");
+  await expect(bezeichnungFeld(page, 2)).toHaveValue("Training");
   // Ohne englischen Text bleibt es deutsch
   await artikelEinfuegen(page, "Beratung Softwarearchitektur");
-  await expect(page.getByLabel("Beschreibung Position 3")).toHaveValue("Beratung Softwarearchitektur");
+  await expect(bezeichnungFeld(page, 3)).toHaveValue("Beratung Softwarearchitektur");
 
   await go("/angebote/neu");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Training");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
 });
 
 test("Textbausteine: Kopftext für einen Kunden anlegen und im Rechnungseditor einfügen", async () => {
@@ -457,10 +458,14 @@ test("Textknöpfe: Doppelklick am rechten Rand markiert das Wort, das dort stand
   await einleitung.fill("");
 });
 
-test("Wiederkehrende Rechnung: die Vorschau zeigt die Auszeichnung statt der Zeichen", async () => {
+test("Wiederkehrende Rechnung: Beschreibung über den Knopf, die Vorschau zeigt die Auszeichnung statt der Zeichen", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  await page.getByLabel("Beschreibung Position 1").fill("Hosting");
-  const text = page.getByLabel("Text zu Position 1 (optional)");
+  await bezeichnungFeld(page, 1).fill("Hosting");
+  // Leer steht die Beschreibung hinter dem Knopf wie im Rechnungseditor; der Knopf öffnet das Feld mit Fokus (#2642)
+  const text = page.getByLabel("Beschreibung zu Position 1 (optional)");
+  await expect(text).toHaveCount(0);
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await expect(text).toBeFocused();
   await text.fill("Wartung");
   await text.focus();
   await text.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(0, 7));
@@ -472,18 +477,42 @@ test("Wiederkehrende Rechnung: die Vorschau zeigt die Auszeichnung statt der Zei
   await expect(vorschau).not.toContainText("*Wartung*");
 });
 
+test("Wiederkehrende Rechnung: Beschreibung einer gespeicherten Vorlage bleibt beim Leeren als Feld (#2642)", async () => {
+  await go("/rechnungen/wiederkehrend/neu");
+  await page.getByLabel("Bezeichnung", { exact: true }).fill("Wartung mit Beschreibung");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Wartung");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await page.getByLabel("Beschreibung zu Position 1 (optional)").fill("Updates im {monat}");
+  await page.getByRole("button", { name: "Vorlage anlegen" }).click();
+  await page.waitForURL(/\/rechnungen\/wiederkehrend\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Wartung mit Beschreibung", level: 1 })).toBeVisible();
+
+  // Frisch geladen steht das Feld wegen seines Inhalts; geleert bleibt es samt Fokus, statt zum Knopf zu werden
+  const text = page.getByLabel("Beschreibung zu Position 1 (optional)");
+  await expect(text).toHaveValue("Updates im {monat}");
+  await text.fill("");
+  await expect(text).toBeFocused();
+  await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Vorlage löschen");
+  await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend(?:\?.*)?$/);
+});
+
 test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in Rechnung und Vorlage (#2199)", async () => {
   const entfernen = page.getByRole("button", { name: /^Position \d+ entfernen$/ });
   for (const pfad of ["/rechnungen/neu", "/rechnungen/wiederkehrend/neu"]) {
     await go(pfad);
-    await expect(page.getByLabel("Beschreibung Position 1")).toBeVisible();
+    await expect(bezeichnungFeld(page, 1)).toBeVisible();
     // Eine Rechnung braucht eine Position: Der Knopf fehlt, statt gesperrt dazustehen (DESIGN.md, Gesperrte Knöpfe)
     await expect(entfernen).toHaveCount(0);
     await page.getByRole("button", { name: "Position hinzufügen" }).click();
     await expect(page.getByRole("button", { name: "Position 1 entfernen" })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Position 2 entfernen" })).toBeEnabled();
     await page.getByRole("button", { name: "Position 2 entfernen" }).click();
-    await expect(page.getByLabel("Beschreibung Position 2")).toHaveCount(0);
+    await expect(bezeichnungFeld(page, 2)).toHaveCount(0);
     await expect(entfernen).toHaveCount(0);
   }
 });
@@ -630,7 +659,7 @@ test("Textknöpfe: auf dem Handy liegt die Leiste auch bei einem hochgescrollten
 
 test("Textknöpfe: im gescrollten Artikel-Dialog schneidet der Rand die Leiste nicht ab, Esc auf einem Knopf lässt den Dialog offen", async () => {
   await go("/rechnungen/neu");
-  const beschreibung = page.getByLabel("Beschreibung Position 1");
+  const beschreibung = bezeichnungFeld(page, 1);
   await beschreibung.fill("Lektorat im Dialog");
   await footerAction(page, "„Lektorat im Dialog“ als neuen Artikel anlegen").click();
   const dialog = page.getByRole("dialog", { name: "Neuen Artikel anlegen" });
@@ -781,7 +810,7 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
   // Escape schließt; ohne Auswahl bleibt der bisherige Kunde
   await page.keyboard.press("Escape");
   await expect(kunde).toHaveAttribute("aria-expanded", "false");
-  await page.getByLabel("Beschreibung Position 1").click();
+  await bezeichnungFeld(page, 1).click();
   await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
 
   // Klick zeigt die Liste mit dem gewählten Kunden, die Maus wählt einen anderen
@@ -797,7 +826,7 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
 
   // Ein geleertes Feld nimmt den Kunden weg
   await kunde.fill("");
-  await page.getByLabel("Beschreibung Position 1").click();
+  await bezeichnungFeld(page, 1).click();
   await expect(kunde).toHaveValue("");
   await expect(page.locator(".sheet").getByText("Nordwerk Software GmbH")).toHaveCount(0);
 });
@@ -894,14 +923,14 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   await expect(page.getByRole("button", { name: /bearbeiten$/ })).toHaveCount(0);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   // Ein gültiger Entwurf, der sich speichern ließe
-  await page.getByLabel("Beschreibung Position 1").fill("Pflege der Website");
+  await bezeichnungFeld(page, 1).fill("Pflege der Website");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
   // Während getippt wird, gilt der gewählte Kunde noch nicht: kein Stift
   await customer.fill("Rhein");
   await expect(pencil).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByLabel("Beschreibung Position 1").click();
+  await bezeichnungFeld(page, 1).click();
   await expect(customer).toHaveValue("Rheinpixel GmbH · Köln");
 
   await pencil.click();
@@ -919,9 +948,9 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   await calls.fertig();
   // Das Absenden im Dialog speichert den Entwurf darunter nicht mit (er stünde sonst unter seiner Adresse); die Eingaben bleiben
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
-  await expect(page.getByRole("button", { name: "Entwurf speichern", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeEnabled();
   await expect(customer).toHaveValue("Rheinpixel GmbH · Köln");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Pflege der Website");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Pflege der Website");
   await pencil.click();
   await expect(dialog.getByLabel("Telefon")).toHaveValue("+49 221 987654");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
@@ -1047,7 +1076,7 @@ test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#3
   await expect(trefferliste(page).getByRole("option", { name: "Rheinpixel GmbH" })).toBeVisible();
   await expect(footerAction(page, "„Rhein“ als neuen Kunden anlegen")).toBeVisible();
 
-  await page.getByLabel("Beschreibung Position 1").fill("Workshop Suche");
+  await bezeichnungFeld(page, 1).fill("Workshop Suche");
   await page.getByLabel("Rechnungsdatum").fill(day(-3));
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   await kunde.fill("Kieler Neukunde KG");
@@ -1060,7 +1089,7 @@ test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#3
   await expect(dialog).toBeHidden();
 
   await expect(kunde).toHaveValue("Kieler Neukunde KG · Kiel");
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("Workshop Suche");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Workshop Suche");
   await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-3));
 
   // Nicht speichern; den Kunden archivieren, damit die folgenden Tests mit den bisherigen Kunden rechnen
@@ -1073,7 +1102,7 @@ test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#3
 test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt änderbar, Neuanlage aus der Liste (#359)", async () => {
   await go("/rechnungen/neu");
   await page.getByLabel("Menge Position 1").fill("3");
-  const beschreibung = page.getByLabel("Beschreibung Position 1");
+  const beschreibung = bezeichnungFeld(page, 1);
 
   // Ein Klick zeigt den Katalog wie beim Kunden; vorgewählt ist nichts, denn die Eingabe bleibt frei
   await beschreibung.click();
@@ -1117,7 +1146,7 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
 
   // Suche nach der Nummer mit der Tastatur; der Treffer nennt Preis und Einheit
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  const zweite = page.getByLabel("Beschreibung Position 2");
+  const zweite = bezeichnungFeld(page, 2);
   await zweite.fill("L-07");
   await expect(trefferliste(page).getByRole("option", { name: "Lektorat Fachtext" })).toContainText("45,00\u00a0€ netto je Stk.");
   await page.keyboard.press("ArrowDown");
@@ -1127,7 +1156,7 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
 
   // Freier Text bleibt frei, auch wenn er wie ein Artikel heißt: Nur die Auswahl übernimmt Preis und Einheit
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
-  const dritte = page.getByLabel("Beschreibung Position 3");
+  const dritte = bezeichnungFeld(page, 3);
   await dritte.fill("Lektorat Fachtext");
   await page.keyboard.press("Escape");
   await expect(dritte).toHaveValue("Lektorat Fachtext");
@@ -1156,20 +1185,20 @@ test("Katalogfeld: Klick und Tab fügen keine Position ein (#359)", async () => 
   await expect(trefferliste(page)).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(katalog).not.toBeFocused();
-  await expect(page.getByLabel("Beschreibung Position 1")).toHaveValue("");
-  await expect(page.getByLabel("Beschreibung Position 2")).toHaveCount(0);
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("");
+  await expect(bezeichnungFeld(page, 2)).toHaveCount(0);
 });
 
 test("Katalogfeld: Tab nach dem Tippen fügt keine Position ein, nur beim Kunden übernimmt Tab (#359)", async () => {
   await go("/rechnungen/neu");
-  await page.getByLabel("Beschreibung Position 1").fill("Eigene Leistung");
+  await bezeichnungFeld(page, 1).fill("Eigene Leistung");
   await page.keyboard.press("Escape");
   const katalog = page.getByLabel("Aus dem Artikelkatalog einfügen");
   await katalog.fill("Beratung");
   await expect(trefferliste(page)).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(katalog).not.toBeFocused();
-  await expect(page.getByLabel("Beschreibung Position 2")).toHaveCount(0);
+  await expect(bezeichnungFeld(page, 2)).toHaveCount(0);
 });
 
 test("Kunde: geleertes Feld und Tab nehmen den Kunden weg (#359)", async () => {
@@ -1244,7 +1273,7 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
     await expect(trefferliste(page).locator("mark").first()).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
     await page.keyboard.press("Escape");
-    await searchCombobox(page.getByLabel("Beschreibung Position 1", { exact: true }), "gibt es nicht im Katalog");
+    await searchCombobox(bezeichnungFeld(page, 1), "gibt es nicht im Katalog");
     await expect(footerAction(page, /als neuen Artikel anlegen/)).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
   };

@@ -1,4 +1,5 @@
 import { BELEG_PLATZHALTER, continuesQuoteBlock, discountedLineAmount, lineSubtotals } from "@haben/core";
+import { useEffect, useRef, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { ArbeitskostenField } from "./ArbeitskostenField.tsx";
@@ -12,6 +13,36 @@ import { TextBlockField } from "./TextBlockField.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 // Karte „Positionen“: Einleitung, je Zeile eine Position, Gesamtrabatt und Hinweis
+
+export type PositionenBreite = "breit" | "mittel" | "schmal" | "handy";
+
+/** Breitenstufen der Positionskarte nach ihrer eigenen Inhaltsbreite (#358, ohne CSS container-type wegen Chromium-159-Bug #2611) */
+export function positionenBreite(px: number): PositionenBreite {
+  if (px >= 1180) return "breit";
+  if (px <= 520) return "handy";
+  if (px <= 740) return "schmal";
+  return "mittel";
+}
+
+function usePositionenBreite() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [breite, setBreite] = useState<PositionenBreite>("mittel");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const messen = (w: number) => {
+      if (w > 0) setBreite(positionenBreite(w));
+    };
+    messen(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) messen(entry.contentRect.width);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, breite };
+}
 
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
   const {
@@ -42,6 +73,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     textBlocks,
     touch,
   } = editor;
+  const rahmen = usePositionenBreite();
   return (
     <section className="card positionen-karte-beleg" aria-labelledby="lines-heading">
       <h2 id="lines-heading">Positionen</h2>
@@ -54,8 +86,9 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         blocks={textBlocks}
         contactId={contactId || null}
       />
-      <div className="positionen-beleg-rahmen">
-        <div className="positionen-beleg-inhalt">
+      <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.breite}>
+        {/* Eigener Behälter, damit der stehende Spaltenkopf mit der letzten Position endet (#2644) */}
+        <div className="positionen-liste">
           <div className="line-row with-discount head" aria-hidden="true">
             <div className="line-main">Position</div>
             <div className="line-zahlen">
@@ -69,31 +102,31 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
             </div>
           </div>
           <SortierbarePositionen editor={editor} />
-          {kindIssue && (
-            <p className="field-error" role="alert" style={{ margin: 0 }}>
-              {kindIssue}.
-            </p>
-          )}
-          <div className="actions">
-            <PositionHinzufuegen editor={editor} />
-            {articles.length > 0 && <CatalogCombobox articles={articles} onPick={insertArticle} />}
-          </div>
-          <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
-          <Field
-            label="Gesamtrabatt (optional)"
-            error={discountIssue}
-            hint={
-              discountIssue
-                ? undefined
-                : `Auf die Summe der Positionen nach ihren Rabatten, je Steuersatz anteilig; ein Betrag gilt ${grossPrices ? "brutto" : "netto"}. Skonto bleibt davon getrennt.`
-            }
-          >
-            {(control) => (
-              <input {...control} value={discountText} placeholder="z. B. 5 % oder 100,00" onChange={(e) => touch(setDiscountText)(e.target.value)} />
-            )}
-          </Field>
-          {quote && <Angebotssumme betrag={grossPrices ? previewGross : previewNet} brutto={grossPrices} ohne={lines.some((l) => l.kind !== null)} />}
         </div>
+        {kindIssue && (
+          <p className="field-error" role="alert" style={{ margin: 0 }}>
+            {kindIssue}.
+          </p>
+        )}
+        <div className="actions">
+          <PositionHinzufuegen editor={editor} />
+          {articles.length > 0 && <CatalogCombobox articles={articles} onPick={insertArticle} />}
+        </div>
+        <GroupedNumberingField lines={lines} checked={groupedNumbering} onChange={setGroupedNumbering} />
+        <Field
+          label="Gesamtrabatt (optional)"
+          error={discountIssue}
+          hint={
+            discountIssue
+              ? undefined
+              : `Auf die Summe der Positionen nach ihren Rabatten, je Steuersatz anteilig; ein Betrag gilt ${grossPrices ? "brutto" : "netto"}. Skonto bleibt davon getrennt.`
+          }
+        >
+          {(control) => (
+            <input {...control} value={discountText} placeholder="z. B. 5 % oder 100,00" onChange={(e) => touch(setDiscountText)(e.target.value)} />
+          )}
+        </Field>
+        {quote && <Angebotssumme betrag={grossPrices ? previewGross : previewNet} brutto={grossPrices} ohne={lines.some((l) => l.kind !== null)} />}
       </div>
       <TextBlockField
         label={quote ? "Hinweis auf dem Angebot (optional)" : "Hinweis auf der Rechnung (optional)"}

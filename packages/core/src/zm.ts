@@ -121,6 +121,19 @@ export function ustIdAufbauProblem(ustId: string): string | null {
 }
 
 /**
+ * USt-IdNr., die jemand am Kontakt eintippt; leer ist erlaubt, die Schreibweise wie getippt (Leerzeichen, Punkte und
+ * Bindestriche fallen weg, GR gilt als EL). Eine deutsche hat neun Ziffern nach DE, eine aus einem anderen Mitgliedstaat
+ * den Aufbau laut BZSt (ustIdAufbauProblem); Länder außerhalb der Tabelle prüft hier keiner. Die deutsche Prüfziffer
+ * (MOD 11,10) prüft nur der Import (ustIdImportProblem in @haben/import), nicht das Speichern.
+ */
+export function ustIdEingabeProblem(raw: string): string | null {
+  const ustId = normalizeUstId(raw);
+  if (ustId === "") return null;
+  if (ustId.startsWith("DE")) return /^DE\d{9}$/.test(ustId) ? null : `${ustId}: eine deutsche USt-IdNr. hat die Form DE123456789`;
+  return ustIdAufbauProblem(ustId);
+}
+
+/**
  * Prüfziffer der deutschen USt-IdNr. (DE und neun Ziffern, die letzte ist die Prüfziffer) nach ISO 7064 MOD 11,10; ERiC
  * weist eine eigene Nummer mit falscher Prüfziffer ab („Ungültige UStIDNr“).
  */

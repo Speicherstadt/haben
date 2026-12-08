@@ -117,9 +117,16 @@ describe.skipIf(!testDatabaseUrl)("Privatkonto: jede Buchungsart gegen Entnahme 
   }
 
   /** Eigenes Konto mit Zweck; die IBAN ist erfunden und je Aufruf eindeutig */
+  function deutscheIban(bankleitzahl: string, konto: string) {
+    const zahlen = `${bankleitzahl}${konto}131400`; // D=13, E=14, Prüfziffer 00 (Modulo 97, ISO 13616)
+    let rest = 0;
+    for (const z of zahlen) rest = (rest * 10 + Number(z)) % 97;
+    return `DE${String(98 - rest).padStart(2, "0")}${bankleitzahl}${konto}`;
+  }
+
   async function konto(purpose: "privat" | "geschaeft", name = purpose === "privat" ? "Privatkonto" : "Geschäftskonto") {
     lauf++;
-    return bank.createAccount(actor, { name, iban: `DE4450010517540732${String(4000 + lauf)}`, purpose });
+    return bank.createAccount(actor, { name, iban: deutscheIban("50010517", `540732${String(4000 + lauf).padStart(4, "0")}`), purpose });
   }
 
   /** Bankumsatz auf diesem Konto; gibt die Umsatz-Id zurück */

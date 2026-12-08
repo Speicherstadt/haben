@@ -28,13 +28,14 @@ export function firmaDaten({
 }): FirmaDaten {
   const text = (name: string) => String(form.get(name) ?? "");
   const gesellschaft = isKapitalgesellschaft(rechtsform);
+  const register = gesellschaft || rechtsform === "ek";
   return {
     name: text("name"),
     rechtsform,
     // Ohne Kapitalgesellschaft stehen die Felder nicht im Formular; gespeicherte Angaben bleiben
-    sitz: gesellschaft ? text("sitz") : company.sitz,
-    registergericht: gesellschaft ? text("registergericht") : company.registergericht,
-    registernummer: gesellschaft ? text("registernummer") : company.registernummer,
+    sitz: register ? text("sitz") : company.sitz,
+    registergericht: register ? text("registergericht") : company.registergericht,
+    registernummer: register ? text("registernummer") : company.registernummer,
     geschaeftsfuehrer: gesellschaft ? text("geschaeftsfuehrer") : company.geschaeftsfuehrer,
     aufsichtsratVorsitz: gesellschaft ? text("aufsichtsratVorsitz") : company.aufsichtsratVorsitz,
     strasse: text("strasse"),

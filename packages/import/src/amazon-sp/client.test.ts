@@ -264,6 +264,7 @@ describe("AmazonSpClient", () => {
       reportId: "100000000001",
       reportDocumentId: "amzn1.spdoc.1.4.eu.00000000-0000-4000-8000-000000000001.TBEISPIEL1.1118",
       createdTime: "2026-11-19T21:06:17+00:00",
+      dataStartTime: "2026-01-27T20:57:55+00:00",
     });
     expect(calls.filter((x) => x.url.pathname === "/reports/2021-06-30/reports").map((x) => x.url.searchParams.get("nextToken"))).toEqual([
       null,

@@ -14,6 +14,7 @@ import {
   CUSTOMERS,
   dkb,
   durchlaufSeite,
+  editorMenue,
   einrichten,
   gehe,
   INVOICES,
@@ -25,6 +26,7 @@ import {
 } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { nettoEintragen } from "./beleg-positionen.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 
 /**
  * Ein Durchlauf wie im echten Betrieb, in einer leeren Datenbank: Konto einrichten, Kunden anlegen,
@@ -76,7 +78,7 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(nav.getByRole("link", { name: "Pauschalen" })).toHaveCount(0);
   await go("/kasse");
-  await expect(page.getByRole("radio", { name: "Vom Gesellschafter" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Art" })).toHaveText("Vom Gesellschafter");
   await go("/einstellungen");
   await firma.getByLabel("Rechtsform").selectOption("einzelunternehmen");
   await expect(firma.getByLabel("Einkunftsart", { exact: true })).toBeVisible();
@@ -343,16 +345,16 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   // Der Entwurf trägt seinen Status neben dem Titel wie die festgeschriebene Rechnung (DESIGN.md, Seitenkopf)
   await expect(page.locator(".main > .page-head .title-with-status .status-draft")).toHaveText("Entwurf");
   // Ohne Kunden gibt es noch kein Dokument: der Knopf sagt es am Feld Kunde (DESIGN.md, Gesperrte Knöpfe)
-  await page.getByRole("button", { name: "Speichern und als PDF" }).click();
+  await editorMenue(page, "Speichern und als PDF");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  await page.getByLabel("Beschreibung Position 1").fill("Konzept zur Prüfung");
+  await bezeichnungFeld(page, 1).fill("Konzept zur Prüfung");
   await page.getByLabel("Menge Position 1").fill("2");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Speichern und als PDF" }).click();
+  await editorMenue(page, "Speichern und als PDF");
   let file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(
@@ -364,10 +366,12 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await page.waitForLoadState("networkidle");
 
   // Gespeichert: der Knopf lädt direkt; nach einer Änderung speichert er wieder zuerst
-  await expect(page.getByRole("button", { name: "Entwurf als PDF" })).toBeEnabled();
+  await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF", exact: true })).toBeEnabled();
+  await page.keyboard.press("Escape");
   await page.getByLabel("Menge Position 1").fill("3");
   download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Speichern und als PDF" }).click();
+  await editorMenue(page, "Speichern und als PDF");
   file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-/);
   await expect(page.getByText("Entwurf gespeichert, das PDF ist heruntergeladen.")).toBeVisible();
@@ -375,7 +379,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading!);
   await expect(page.getByRole("button", { name: "Festschreiben" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(/\/rechnungen$/);
 });
@@ -877,11 +881,13 @@ test("Buchungen und Konten stimmen mit den Vorgängen überein", async () => {
   await expect(zaehler).toHaveText(`0 von ${alle} Buchungen`);
 });
 
-test("Rechtsform ist nach der ersten Buchung fest", async () => {
+test("Nach der ersten Buchung bleibt nur der Statuswechsel Einzelunternehmen und e.K. möglich", async () => {
   await go("/einstellungen");
   const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
-  await expect(rechtsform).toBeDisabled();
-  await expect(rechtsform).toHaveAccessibleDescription(/nur vor der ersten Buchung festlegen/);
+  await expect(rechtsform).toBeEnabled();
+  await expect(rechtsform.locator('option[value="ek"]')).toBeEnabled();
+  for (const form of ["gbr", "gmbh", "ug"]) await expect(rechtsform.locator(`option[value="${form}"]`)).toBeDisabled();
+  await expect(rechtsform).toHaveAccessibleDescription(/Nur dieser Statuswechsel/);
 });
 
 test("DATEV-Export: Nummern speichern, Buchungsstapel herunterladen", async () => {

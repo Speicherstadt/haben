@@ -5,6 +5,7 @@ import { abrufMeldungen } from "./meldungen.ts";
 const leer: AmazonAbrufErgebnis = {
   uebernommen: [],
   fremdwaehrung: [],
+  keinKurs: [],
   ohneKonto: [],
   mehrdeutig: [],
   fehler: [],
@@ -26,7 +27,8 @@ describe("Meldungen des Amazon-Datenabrufs", () => {
         { marketplace: "Amazon.de", accountName: "Amazon DE", settlementId: "S2", added: 3, warnings: ["Die Summe der Positionen weicht ab."] },
         { marketplace: "Amazon.fr", accountName: "Amazon FR", settlementId: "S3", added: 1, warnings: [] },
       ],
-      fremdwaehrung: [{ marketplace: "Amazon.co.uk", currency: "GBP" }],
+      fremdwaehrung: [{ marketplace: "Amazon.com", currency: "USD" }],
+      keinKurs: [{ marketplace: "Amazon.co.uk", currency: "GBP", month: "2026-11" }],
       ohneKonto: ["Amazon.nl"],
       mehrdeutig: ["Amazon.it"],
       fehler: ["Report R9: kaputt"],
@@ -37,7 +39,11 @@ describe("Meldungen des Amazon-Datenabrufs", () => {
     expect(meldungen).toEqual([
       { tone: "ok", text: "Amazon DE: 2 Abrechnungen, 23 neue Umsätze · Amazon FR: 1 Abrechnung, 1 neuer Umsatz" },
       { tone: "info", text: "Amazon DE, Abrechnung S2: Die Summe der Positionen weicht ab." },
-      { tone: "info", text: "1 Abrechnung in Fremdwährung nicht übernommen (Amazon.co.uk in GBP); Haben übernimmt nur Euro." },
+      { tone: "info", text: "1 Abrechnung in Fremdwährung nicht übernommen (Amazon.com in USD); Haben übernimmt Euro, GBP, PLN und SEK." },
+      {
+        tone: "info",
+        text: "1 Abrechnung nicht übernommen: Es fehlt der Umsatzsteuer-Umrechnungskurs (GBP 11/2026). Trage ihn unter Einstellungen › Fremdwährung ein; der nächste Abruf holt die Abrechnung nach.",
+      },
       {
         tone: "info",
         text: "Kein Amazon-Konto für Amazon.nl: 1 Abrechnung nicht übernommen. Lege unter Konto verbinden › Zahlungsdienstleister hinzufügen › Amazon ein Konto für den Marktplatz an, wenn du sie übernehmen willst; dann holt der nächste Abruf sie.",

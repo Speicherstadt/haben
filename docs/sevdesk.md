@@ -1,257 +1,229 @@
 ---
 title: "Umzug aus sevDesk mit Abgleich je Jahr"
 description: >-
-  Von sevDesk zu Haben wechseln: Rechnungen, Belege und Kontakte übernehmen, im unveränderlichen
-  Archiv aufbewahren und das Abo kündigen.
+  Von sevDesk zu Haben wechseln: über die REST-API oder nur über den Export, mit Belegarten,
+  Steuerarten, Zahlungen, Anfangsbestand der Bankkonten, Anlagen und wiederkehrenden Rechnungen.
 ---
 
 # Umzug aus sevDesk
 
-Haben übernimmt deinen Bestand aus sevDesk, damit du das Abo kündigen kannst; der Abgleich je Jahr zeigt vorher, ob alles da ist. Der Umzug läuft auf der Seite **Archiv** unter „Umzug“: Wähle unter **Bisherige Buchhaltung** „sevDesk“. Die Schritte sind dieselben wie beim [Umzug aus Lexoffice](lexoffice.md), dazu kommt [Schritt 4](#schritt-4-anlagen-übernehmen) für die Anlagen.
-
-Für eine GmbH oder UG gilt dasselbe wie beim [Umzug aus Lexoffice](lexoffice.md#umzug-einer-gmbh-oder-ug): Die Bestände über die offenen Posten hinaus übernimmst du mit einer Eröffnungsbuchung.
-
-Abgerufene Belege landen im selben unveränderlichen Archiv wie die aus Lexoffice. Abgleich je Jahr, offene Posten, die Ansicht **Belege**, die [Kontaktseite](kontakte.md#rechnungen-und-belege-am-kontakt) und der Jahresexport behandeln beide Quellen gleich.
+Haben übernimmt deinen Bestand aus sevDesk über die REST-API oder, ohne API, aus dem Export. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei sevDesk anders ist. Unter **Archiv › Umzug** wählst du unter **Bisherige Buchhaltung** „sevDesk“. Mit API kommt nach den offenen Posten [Schritt 4](#schritt-4-anlagen-übernehmen) für die Anlagen dazu.
 
 > [!WARNING]
-> Der Abruf ist gegen die öffentliche OpenAPI-Beschreibung von sevDesk gebaut und mit nachgestellten Antworten getestet. Gezielt angelegte Auftragsdokumente wurden inzwischen mit sevDesk V1 geprüft, der PDF-Abruf auch an einem Entwurf in V2; ein vollständiger Umzug wurde damit noch nicht getestet. Die Datei eines Belegs holt Haben über `GET /Document/{id}/download`; dieser Endpunkt steht nicht in der aktuellen Beschreibung. Prüfe nach dem Abruf den Punkt „Jeder Beleg hat eine Datei“ im Abgleich und kündige erst, wenn er für jedes Jahr aufgeht.
+> Der Abruf ist gegen die öffentliche OpenAPI-Beschreibung von sevDesk gebaut, mit nachgestellten Antworten getestet und in Teilen an echten Konten der Buchhaltungsversionen 1.0 und 2.0 geprüft; ein vollständiger Umzug wurde noch nicht getestet. Prüfe nach dem Abruf den Punkt „Jeder Beleg hat eine Datei“ und kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
 
 ## Voraussetzungen
 
-- Einen **API-Token** von sevDesk. Du findest ihn unter **Erweiterungen › Integrationen** im Bereich „API-Token für Integrationen“ (je nach Tarif auch unter **Erweiterungen › API**): **Einblenden** und mit deinem Passwort bestätigen ([sevDesk-Hilfe](https://hilfe.sevdesk.de/de/articles/9374740-wo-finde-ich-meinen-api-token-in-sevdesk)). Die REST-API gehört laut sevDesk erst ab dem Tarif **Buchhaltung Pro** dazu ([Preisseite](https://sevdesk.de/preise/), [sevDesk-Hilfe zur API](https://hilfe.sevdesk.de/de/articles/9374668-sevdesk-api), Stand November 2026); in kleineren Tarifen ist sie womöglich nicht nutzbar, siehe [Ohne REST-API](#ohne-rest-api).
-- Firmendaten, Kontenrahmen und Versteuerungsart (Ist oder Soll) sind in Haben eingerichtet, wie in sevDesk ([Einrichtung](einrichtung.md)).
-- Der Server braucht Zugriff auf `https://my.sevdesk.de`; für den DATEV-Export über die API zusätzlich ausgehendes HTTPS zu AWS S3 (`*.s3.amazonaws.com` / `*.s3.<region>.amazonaws.com`).
+- Einen **API-Token** von sevDesk: unter **Erweiterungen › Integrationen** im Bereich „API-Token für Integrationen“ (je nach Tarif unter **Erweiterungen › API**) **Einblenden** und mit deinem Passwort bestätigen ([sevDesk-Hilfe](https://hilfe.sevdesk.de/de/articles/9374740-wo-finde-ich-meinen-api-token-in-sevdesk)). Die REST-API gehört laut sevDesk erst ab dem Tarif **Buchhaltung Pro** dazu ([Preisseite](https://sevdesk.de/preise/), [sevDesk-Hilfe zur API](https://hilfe.sevdesk.de/de/articles/9374668-sevdesk-api), Stand November 2026).
+- Der Server braucht Zugriff auf `https://my.sevdesk.de`, für den DATEV-Export über die API auch auf den Dateispeicher von sevDesk bei AWS S3 (`*.s3.amazonaws.com` bzw. `*.s3.<region>.amazonaws.com`).
 
 > [!IMPORTANT]
-> Mit dem API-Token lassen sich die Daten deines sevDesk-Kontos lesen und ändern. Entferne ihn nach dem Umzug in Haben (siehe [Vor der Kündigung](#vor-der-kündigung)); das löscht ihn nur in Haben, nicht in sevDesk.
+> Mit dem API-Token lassen sich die Daten deines sevDesk-Kontos lesen und ändern. Entferne ihn nach dem Umzug mit **Token entfernen**; das löscht ihn nur in Haben, nicht in sevDesk.
 
 ### Ohne REST-API
 
-<a id="export-übernehmen"></a><a id="abgleich-für-jahre-aus-dem-export"></a><a id="was-der-export-anders-enthält-als-die-api"></a>Ist die REST-API nicht Teil deines Tarifs, gibt es zwei Wege:
+<a id="export-übernehmen"></a><a id="abgleich-für-jahre-aus-dem-export"></a><a id="was-der-export-anders-enthält-als-die-api"></a>Ist die REST-API nicht Teil deines Tarifs, kannst du **vorübergehend auf Buchhaltung Pro wechseln**, für die Dauer des Abrufs (Laufzeit und Kündigungsfrist vorher bei sevDesk prüfen), oder nur über den Export umziehen:
 
-- **Vorübergehend auf Buchhaltung Pro wechseln**, für die Dauer des Abrufs, und danach kündigen oder zurückwechseln. Laufzeit und Kündigungsfrist des höheren Tarifs prüfst du vorher bei sevDesk.
-- **Nur über die Exporte:** mit dem Datei-Export **Buchungsdaten & Belegbilder** je Geschäftsjahr, siehe [sevDesk ohne REST-API](sevdesk-export.md).
+1. In sevDesk unter **Steuern › Mein Steuerberater** je Geschäftsjahr den Datei-Export **Buchungsdaten & Belegbilder** erstellen, mit Belegbildern und mit den Häkchen für festgeschriebene Daten und für offene Rechnungen und Belege ([sevDesk-Hilfe: Export](https://hilfe.sevdesk.de/de/articles/9373838-export)).
+2. In Haben bei **DATEV-Export übernehmen** unter „Oder Export-ZIP hochladen“ die ZIP wählen (höchstens 100 MB, sonst kürzere Zeiträume exportieren), **Hochladen und prüfen**, dann **Übernehmen**.
+3. Die Stammdaten aus der ZIP (`EXTF_GP_Stamm_….csv`) mit Debitor und Kreditor über den [CSV-Import der Kontakte](csv-import.md#kontakte-aus-datev) übernehmen.
+4. Den GoBD-Export, die ELSTER-Protokolle und die Kontoauszüge [ablegen](umzug.md#schritt-4-exporte-ablegen); offene Posten trägst du von Hand ein.
 
-## Schritt 1: Verbindung zu sevDesk
+Haben legt die ZIP als **Sonstiges** ab, den Buchungsstapel daraus als **DATEV-Buchungsstapel** und je Beleg einen Beleg mit Belegbild (Quelle „sevDesk-Export“). Einnahme oder Ausgabe richtet sich nach der Buchung; Zweifelsfälle nennt der Hinweis „Richtung prüfen“. Einen Beleg in Fremdwährung ohne Euro-Betrag legt Haben nicht an und nennt ihn.
 
-Füge den Token ein und klicke „Prüfen und speichern“. Haben fragt damit die Version der Buchhaltung ab (`/Tools/bookkeepingSystemVersion`); klappt das, ist der Token gültig. Er wird wie der Lexoffice-Schlüssel mit AES-256-GCM verschlüsselt gespeichert und taucht weder im Änderungsprotokoll noch im Jahresexport auf. Auftrags-PDFs werden nur bei frisch ermittelter Buchhaltungsversion 1.0 oder 2.0 automatisch abgerufen, siehe unten. Nach dem Umzug entfernst du den Token mit „Token entfernen“.
+Ein zweiter Upload legt nichts doppelt an; in Jahren mit Belegen aus der API ergänzt der Export nur fehlende Belegbilder, wenn Nummer, Datum und Richtung genau einen Beleg ergeben. Einnahmen, Ausgaben und Umsatzsteuer eines Jahres aus dem Export rechnet der Abgleich aus dem Buchungsstapel nach Kontenbereich, nicht aus diesen Belegen ([Abgleich je Jahr](umzug.md#schritt-5-abgleich-je-jahr)); ein Darlehen zählt dort weder als Einnahme noch als Ausgabe.
 
-## Schritt 2: Kontakte, Rechnungen und Belege abrufen
+Statt „Belege und Rechnungen per API abgerufen“ zeigt der Abgleich „Belege aus dem sevDesk-Export übernommen“ mit drei Zahlen:
 
-„Alles abrufen“ startet den Abruf im Hintergrund, mit Fortschritt, Abbrechen und Fortsetzen wie bei Lexoffice. Es läuft immer nur ein Abruf, gleich aus welcher Quelle.
+- **mit Datei:** Belegbild im Export;
+- **Datei fehlt im Export:** genannt, aber nicht in der ZIP; hält „Jeder Beleg hat eine Datei“ offen;
+- **ohne Belegbild im Export:** kein Bild genannt.
 
-Jede Liste holt Haben seitenweise und prüft sie gegen die Gesamtzahl, die sevDesk nennt: Bei gleichem Datum verschiebt sevDesk Einträge zwischen den Seiten. Fehlt danach etwas, blättert Haben die Liste mit anderen Seitengrößen noch einmal; kommt sie auch so nicht vollständig, bricht der Abruf mit „Liste … unvollständig“ ab, statt still Einträge auszulassen. Ein neuer Abruf setzt fort.
+Nur die API liefert Positionen, Steuerregel, Zahlungsstand, Angebote und Aufträge. Bei **Ist-Versteuerung** bleibt „Zahlungshistorie vollständig“ deshalb offen, denn die Umsatzsteuer je Monat lässt sich aus dem Export nicht ableiten; vergleiche sie mit den Voranmeldungen in sevDesk.
 
-1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse samt Land, Haupt-E-Mail und USt-IdNr. Wer als Kunde angelegt wird, erhält auch seine Kundennummer. Ansprechpartner einer Organisation werden keine eigenen Kontakte. Gibt es in Haben schon einen Kontakt mit demselben Namen und ohne sevDesk-Herkunft, verknüpft Haben ihn.
-2. **Artikel:** alle Artikel mit Nummer, Bezeichnung, Beschreibung, Einheit, Preis, Steuersatz und internem Kommentar; inaktive kommen archiviert an, siehe [Artikel](#artikel).
-3. **Belegliste:** alle Rechnungen, Gutschriften und Belege. Draußen bleiben Entwürfe; Mahnungen, Voranmeldungen und die Vorlagen für wiederkehrende Belege und Rechnungen holen eigene Schritte.
-4. **Positionen und Dateien:** je Beleg die Positionen (für die Aufteilung nach Steuersatz; bei vielen neuen Belegen einer Art, mindestens der Hälfte ihres Bestands, alle in einem Abruf; passt die Summe der Positionen nicht zum Beleg, holt Haben ihn einzeln, `GET /InvoicePos`, `/CreditNotePos`, `/VoucherPos` und `/OrderPos`, mit demselben Inhalt wie je Beleg), das PDF der Rechnung bzw. Gutschrift, bei E-Rechnungen das XML und bei Belegen die hochgeladene Datei.
-5. **Mahnungen:** jede gespeicherte Mahnstufe mit PDF, siehe [Mahnungen](#mahnungen).
-6. **Voranmeldungen:** jede übermittelte Umsatzsteuer-Voranmeldung mit Protokoll, nur zum Nachweis, siehe [Übermittelte Voranmeldungen](#übermittelte-voranmeldungen).
-7. **Tags, eigene Kontaktfelder und Verlauf:** nur ins Archiv, siehe [Tags, Kontaktfelder und Verlauf](sevdesk-belege.md#tags-kontaktfelder-und-verlauf).
-8. **Vorlagen für wiederkehrende Belege:** als angehaltene [Dauerbelege](belege.md#dauerbelege), siehe [unten](#vorlagen-für-wiederkehrende-belege).
-9. **Dateien aus Vorlagen:** Belege, die sevDesk aus einer Vorlage für wiederkehrende Belege anlegt, tragen in der API keine eigene Datei, nur den Verweis auf die Vorlage (`origin`). Hat ein Beleg keine Datei und seine Vorlage eine, hängt Haben diese an, auch an Belege aus früheren Abrufen:
-    - Nur, wenn sevDesk den Beleg nach dem Hochladen der Datei angelegt hat: Eine später an die Vorlage gehängte Datei, etwa ein Zahlplan, gehört nicht zu früheren Monaten. Ältere Belege bleiben ohne Datei und zählen im Abgleich „Jeder Beleg hat eine Datei“ weiter als Beleg ohne Datei.
-    - Eine eigene Datei des Belegs ersetzt Haben nie, die Archivkopie bleibt unverändert, und ein weiterer Abruf hängt nichts doppelt an.
-    - Hat der Beleg in sevDesk inzwischen eine eigene Datei, etwa nach dem ersten Abruf hochgeladen, bekommt er die Datei der Vorlage nicht. Hat er sie schon, kommt die eigene Datei dazu (Punkt 10); die Datei der Vorlage bleibt.
-    - Die Belegansicht nennt die Datei „aus der Vorlage“.
-10. **Fehlende und neue Dateien:** Zu früher übernommenen Belegen holt jeder Abruf die Dateien noch einmal, deren Abruf fehlgeschlagen war, und hängt sie an denselben Beleg. Nennt sevDesk an einem Beleg eine Datei, die Haben noch nicht hat, weil sie erst nach dem ersten Abruf hochgeladen wurde, hängt der Abruf sie zusätzlich an, auch an einen als „ohne Datei“ bestätigten Beleg. Die Belegansicht zeigt sie als nachgeladen, siehe [Dateistand](sevdesk-belege.md#dateistand).
-11. **Bankumsätze:** alle Umsätze aller Zahlungskonten, nur ins Archiv, siehe [Bankumsätze](sevdesk-belege.md#bankumsätze).
-12. **Wiederkehrende Rechnungen:** die Vorlagen mit ihren Positionen, als pausierte [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen), siehe [unten](#wiederkehrende-rechnungen).
+## Schritt 1 und 2
 
-Haben ruft die PDFs mit `preventSendBy=true` ab; der Abruf markiert also keine Rechnung als versendet. Die Antwort der API wird je Beleg samt Positionen gespeichert, zum Nachweis.
+<a id="schritt-1-verbindung-zu-sevdesk"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a><a id="grenzen-des-aktuellen-imports"></a>Füge den Token ein und klicke **Prüfen und speichern**. **Alles abrufen** holt dann:
+
+1. **Kontakte:** Organisationen und Personen mit Name, Rolle, erster Adresse, Haupt-E-Mail und USt-IdNr., Kunden mit Kundennummer; Ansprechpartner werden keine eigenen Kontakte. Siehe [Kontaktrollen und Nummern](#kontaktrollen-und-nummern-prüfen).
+2. **[Artikel](#artikel).**
+3. **Rechnungen, Gutschriften und Belege** mit Positionen, dem PDF bzw. der hochgeladenen Datei und bei E-Rechnungen dem XML. Der Abruf markiert keine Rechnung als versendet. Belege aus einer Vorlage für wiederkehrende Belege bekommen deren Datei, wenn sie nach dem Hochladen entstanden sind; spätere Dateien holt jeder neue Abruf nach.
+4. **[Mahnungen](#mahnungen)** und **[übermittelte Voranmeldungen](#übermittelte-voranmeldungen)**.
+5. **[Bankumsätze](#bankumsätze)** und **[Tags, Kontaktfelder und Verlauf](#tags-kontaktfelder-und-verlauf)**, nur ins Archiv.
+6. **Vorlagen** für [wiederkehrende Belege](#vorlagen-für-wiederkehrende-belege) und [Rechnungen](#wiederkehrende-rechnungen), angehalten bzw. pausiert.
+7. **[Auftragsdokumente](#angebote-auftragsbestätigungen-und-lieferscheine).**
+
+Bricht der Abruf mit „Liste … unvollständig“ ab, hat sevDesk beim Blättern Einträge verschoben; **Erneut abrufen**.
 
 ### Artikel
 
-Haben legt jeden Artikel aus sevDesk einmal an und merkt sich seine ID. Ein weiterer Abruf überspringt ihn, auch wenn du ihn in Haben geändert hast. Gibt es in Haben schon einen Artikel mit derselben Nummer (ohne Nummer: derselben Bezeichnung) und ohne sevDesk-Herkunft, verknüpft Haben ihn und lässt ihn, wie er ist.
+Haben legt jeden Artikel einmal an; ein weiterer Abruf überspringt ihn, auch wenn du ihn geändert hast. Einen Artikel mit derselben Nummer (ohne Nummer: derselben Bezeichnung) verknüpft Haben und lässt ihn, wie er ist. Inaktive kommen archiviert an.
 
 - **Preis:** der Nettopreis; ist nur ein Bruttopreis gesetzt, ein Artikel mit Endpreis.
-- **Einheit:** an der Bezeichnung wie beim [CSV-Import](csv-import.md#artikel), auch eigene Einheiten, sonst am Code nach UN/ECE, etwa „Tag(e)“ als „Tag“. Fehlt die Einheit in Haben, etwa „%“ oder „kg“, bleibt der Artikel draußen: unter **Einstellungen › Rechnungen › Einheiten** anlegen und erneut abrufen.
-- **Steuersatz:** 19, 7 oder 0 %; einen Artikel mit anderem Satz übernimmt Haben nicht.
-- **Nicht übernommen:** Einkaufspreis, Lagerbestand, Bild und Kategorie; Haben hat dafür keine Felder. Die offenen Punkte des Abrufs nennen, bei wie vielen Artikeln Einkaufspreis, Lagerbestand oder Bild gesetzt war, und jeden Artikel, der draußen blieb, mit Grund.
+- **Einheit** wie beim [CSV-Import](csv-import.md#artikel). Fehlt sie in Haben, etwa „%“ oder „kg“, bleibt der Artikel draußen: unter **Einstellungen › Rechnungen › Einheiten** anlegen und erneut abrufen.
+- **Steuersatz:** 19, 7 oder 0 %; andere übernimmt Haben nicht.
+- **Nicht übernommen:** Einkaufspreis, Lagerbestand, Bild und Kategorie. Die offenen Punkte des Abrufs nennen jeden Artikel, der draußen blieb, mit Grund.
 
 ### Kontaktrollen und Nummern prüfen
 
-Die [sevDesk-OpenAPI](https://api.sevdesk.de/openapi.yaml) nennt die Kontaktkategorien **Lieferant (2)**, **Kunde (3)**, **Partner (4)** und **Interessent (28)**. Haben legt neue Lieferanten ausschließlich als Lieferanten und neue Kunden ausschließlich als Kunden an. Haben kennt keine eigene Partner- oder Interessentenrolle: Diese sowie Kontakte mit fehlender oder unbekannter Kategorie erhalten bei der Neuanlage zunächst nur die Kundenrolle. Der Import zeigt dazu einen Hinweis. Prüfe diese Kontakte unter **Kontakte**. Rollen aus einzelnen Rechnungen oder Belegen werden nicht zusätzlich abgeleitet.
+Lieferanten kommen als Lieferanten, Kunden als Kunden. Partner, Interessenten und Kontakte ohne Kategorie kommen als Kunde an, mit Hinweis: Prüfe sie unter **Kontakte**. Ein erneuter Abruf ergänzt eine eindeutige Rolle, entfernt aber keine. Die Kundennummer aus sevDesk wird Kundennummer, die eigene Nummer eines Lieferanten nicht.
 
-Bei gleichnamigen verknüpften Kontakten und bei **Erneut abrufen** ergänzt Haben eine eindeutige Kunden- oder Lieferantenrolle auch für schon importierte Kontakte. Bestehende Rollen und Nummern bleiben erhalten; bei unklarer Kategorie bleiben bestehende Rollen unverändert. Ein weiterer Abruf ohne neue Rolle erzeugt keine neue Kontaktversion.
+**Debitor und Kreditor** (DATEV-Personenkonten) übernimmt Haben, damit der [DATEV-Export](exporte.md#personenkonten) dieselben Nummern nennt wie der alte Stand bei der Steuerberatung. Haben setzt eine Nummer nur, wenn der Kontakt noch keine hat, sie im [Bereich](kontakte.md) liegt und kein anderer Kontakt sie trägt, trug oder mit ihr exportiert wurde; sonst nennt der Abruf Kontakt und Grund, und du entscheidest unter **Kontakte**, mit der Steuerberatung. Nummern gelöschter Kontakte hält Haben frei, weil bei der Steuerberatung noch Buchungen darunter stehen.
 
-**Ältere Importe werden damit nur teilweise berichtigt:** Ein Lieferant, der früher fälschlich als Kunde angelegt wurde, erhält beim nächsten Abruf die Lieferantenrolle und hat danach beide Rollen. Ob die Kundenrolle irrtümlich importiert oder später bewusst vergeben wurde, ist nicht verlässlich erkennbar. Entferne sie gegebenenfalls selbst unter **Kontakte**. Prüfe dort auch alte Nummernzuordnungen; der erneute Abruf löscht oder ersetzt sie nicht.
+## Wie sevDesk-Belege abgebildet werden
 
-`Contact.customerNumber` wird bei neu angelegten Kontakten mit Kundenrolle zur **Kundennummer**, also auch bei Partnern, Interessenten und unklaren Kategorien. Es ist kein DATEV-Personenkonto. Die eigene Nummer eines Lieferanten in sevDesk wird weder als Kundennummer noch als **Lieferantennummer** übernommen: Letztere kann in Haben deine Nummer beim Lieferanten bezeichnen.
+<a id="belege-aus-sevdesk"></a>
 
-**Debitor und Kreditor** (DATEV-Personenkonten) holt Haben aus `GET /AccountingContact` und setzt sie an den übernommenen Kontakt, damit der DATEV-Export aus Haben mit [Personenkonten](auswertungen.md#personenkonten) dieselben Nummern nennt wie der alte Stand bei der Steuerberatung ([#472](https://github.com/Speicherstadt/haben/issues/472)). Die Bereiche stehen unter [Kontakte](kontakte.md) und gelten in SKR03 und SKR04 gleich. Haben setzt eine Nummer nur, wenn
+| sevDesk | Haben-Archiv |
+| --- | --- |
+| Rechnung, Abschlagsrechnung | Rechnung bzw. Abschlagsrechnung |
+| Stornorechnung | Gutschrift, negativ; hebt die Rechnung auf ([Stornierte Rechnungen](#stornierte-rechnungen)) |
+| Gutschrift | Gutschrift, negativ; Honorar, Provision und Gutschriften auf ein Aufwandskonto als Ausgabe-Gutschrift (siehe unten) |
+| Beleg „Einnahme“ | Einnahmebeleg, bei negativer Summe Einnahme-Gutschrift |
+| Beleg „Ausgabe“ | Ausgabebeleg, bei negativer Summe Ausgabe-Gutschrift |
 
-- der Kontakt noch keine hat,
-- sie im Bereich liegt und
-- kein anderer Kontakt sie trägt, früher trug oder mit ihr exportiert wurde.
+**Gutschriften für Honorar und Provision** bucht sevDesk auf ein Aufwandskonto mit Vorsteuer: Sie stehen als Ausgabe-Gutschrift auf der Ausgabenseite und in Kz 66, offene übernimmt Haben als Eingangsbeleg (Gutschriftverfahren, [§ 14 Abs. 2 Satz 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Steuerlich ist diese Zuordnung nicht geprüft. Eine Gutschrift auf ein Buchungskonto ordnet Haben nach dem Konto ein: Erlöskonto mindert die Einnahmen, Aufwandskonto ist eine Ausgabe-Gutschrift.
 
-Sonst bleibt alles, wie es ist, und der Abruf nennt Kontakt und Grund:
+**Unklare Gutschrift:** Erkennt Haben das Konto nicht, nennt die Belegansicht „Buchungskonto nicht erkannt“, und der Abgleich sperrt die Umsatzsteuer je Monat für das Jahr der Gutschrift, bei Ist-Versteuerung auch für das Jahr ihrer Zahlung. Ruf zuerst noch einmal ab. Klärt das nichts oder ist sevDesk schon gekündigt, sieh in sevDesk oder im DATEV-Export nach und wähle in der Belegansicht **Als Erlöskonto festlegen** oder **Als Aufwandskonto festlegen**. Die Entscheidung steht im Änderungsprotokoll; eine spätere ersetzt sie.
 
-- **Der Kontakt hat schon eine andere Nummer:** Entscheide unter **Kontakte**, welche gilt.
-- **Die Nummer gehört in Haben einem anderen Kontakt oder liegt außerhalb des Bereichs:** Nummern außerhalb des Bereichs oder aktuell an einem anderen Kontakt nimmt Haben auch im Formular nicht an; eine nur früher vergebene Nummer übernimmt der Abruf nicht automatisch, sie lässt sich unter **Kontakte** aber noch von Hand eintragen. Kläre mit der Steuerberatung, welche Nummer der Kontakt bekommt.
-- **Nummern gelöschter Kontakte:** sevDesk nennt sie ohne Kontakt, nur mit dem Namen. Bei der Steuerberatung stehen unter ihnen noch Buchungen des alten Partners, deshalb hält Haben sie frei: Kein Kontakt bekommt sie, weder bei der Vergabe im DATEV-Export noch im Formular oder aus einem Import. Der Abruf nennt sie mit Namen („in Haben freigehalten“). Trägt ein Kontakt in Haben eine davon schon oder trug sie, behält er sie, und Haben hält sie trotzdem frei, damit kein weiterer sie bekommt. Heißt er anders als der gelöschte Kontakt, nennt der Abruf ihn; kläre dann mit der Steuerberatung, ob unter der Nummer Buchungen zweier Partner stehen.
+<a id="kategorien"></a>**Kategorien** folgen dem Buchungskonto je Position, nach SKR03 bzw. SKR04:
 
-### Wie sevDesk-Belege abgebildet werden
+| Konto | Kategorie in Haben |
+| --- | --- |
+| Konto einer Ausgabenkategorie, etwa SKR03 4930 / SKR04 6815 | diese Kategorie, hier Bürobedarf; Konten ohne eigene Kategorie, etwa Zinsen, als „Sonstiger Aufwand“ mit dem Namen des Kontos |
+| Privat, Geldtransit, Darlehen, Umsatzsteuer, bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen; Anlagekonten | Name des Kontos; [weder Einnahme noch Ausgabe](#weder-einnahme-noch-ausgabe) bzw. Anlage ([Schritt 4](#schritt-4-anlagen-übernehmen)) |
+| Erlöskonto | Erlöse |
+| anderes Konto, Konto ohne Nummer | „Sonstiges“, in der Belegansicht mit dem Konto; ändere übernommene Belege bei Bedarf in Haben. Im Abgleich zählen sie als Einnahme bzw. Ausgabe: Privates, Darlehen und Umsatzsteuer an das Finanzamt darunter ziehst du selbst ab |
 
-<a id="weder-einnahme-noch-ausgabe"></a><a id="steuerarten-im-abgleich"></a><a id="zahlungen"></a><a id="stornierte-rechnungen"></a><a id="dateistand"></a>Belegarten, Gutschriften, Kategorien, Steuerarten im Abgleich, Zahlungen, Stornos und Dateistand stehen unter [Belege aus sevDesk](sevdesk-belege.md).
+Ein übernommener offener Ausgabebeleg bekommt die Kategorie der Position mit dem größten Nettobetrag.
+
+### Weder Einnahme noch Ausgabe
+
+sevDesk kennzeichnet Privates nicht. Der Abgleich lässt deshalb Belege ohne Umsatzsteuer weg, deren Positionen alle auf Privat- ([§ 4 Abs. 1](https://www.gesetze-im-internet.de/estg/__4.html), [§ 12 EStG](https://www.gesetze-im-internet.de/estg/__12.html)), Geldtransit-, Darlehens- oder Umsatzsteuerkonten wie SKR03 1780 bzw. SKR04 3820 stehen, bei GmbH und UG auch die Konten für Gesellschafter, Kapital und Steuern vom Einkommen. Steht bei einem offenen Posten nur ein Teil auf einem solchen Konto, heißt der Grund „teils Privates, Darlehen oder Steuern vom Einkommen“: in sevDesk prüfen und von Hand erfassen.
+
+### Steuerarten im Abgleich
+
+**Einnahmen:**
+
+| Steuerregel in sevDesk | Abgleich |
+| --- | --- |
+| Umsatzsteuerpflichtige Umsätze | Kz 81, Kz 86 |
+| Ausfuhren | Kz 43 |
+| Innergemeinschaftliche Lieferungen | Kz 41 |
+| Steuerfreie Umsätze § 4 UStG, § 19 UStG | Steuerfrei |
+| Reverse Charge gem. § 13b UStG | Kz 60 |
+| Nicht im Inland steuerbare Leistung | Kz 45 |
+| One Stop Shop | OSS, nicht in der Voranmeldung |
+| Reverse Charge gem. § 18b UStG | Kz 21 |
+| eigene Steuerart | Kennzahlen der Steuerart |
+| alles andere | Andere Sätze |
+
+„Nicht im Inland steuerbare Leistung“ kann in sevDesk auch eine Ausfuhrlieferung sein, die in Kz 43 gehört: Vergleiche solche Rechnungen mit der übermittelten Voranmeldung. Im [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg) zählt Reverse Charge nach § 13b als Inlandsumsatz; „Nicht im Inland steuerbare Leistung“, § 18b und One Stop Shop bleiben ungeklärt, weil der Leistungsort im Ausland nicht bestätigt ist.
+
+**Ausgaben:** Vorsteuer Kz 66 wie im Beleg. Reverse Charge nach § 13b Abs. 2 UStG mit Vorsteuerabzug zählt in Kz 84, 85 und 67 (auch Umsätze nach § 13b Abs. 2 Nr. 3, die eigentlich in Kz 73/74 gehören), Reverse Charge nach § 13b Abs. 1 für EU-Umsätze in Kz 46, 47 und 67. Innergemeinschaftliche Erwerbe und Reverse Charge ohne Vorsteuerabzug haben noch keine eigenen Kennzahlen.
+
+> [!WARNING]
+> **Eigene Steuerarten:** Haben übernimmt die Kennzahlen einer eigenen Steuerart aus sevDesk ungeprüft. Stimmt der Abgleich mit der Voranmeldung, heißt das nur, dass beide dieselbe Steuerart verwendet haben. Vergleiche die Kennzahlen mit der [Anleitung zur Umsatzsteuer-Voranmeldung 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.html), vor allem bei [§ 13b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html): Kz 46/47 nur für sonstige Leistungen von Unternehmern aus dem übrigen EU-Gebiet (§ 13b Abs. 1), Leistungen aus dem Drittland in Kz 84/85. Ob Voranmeldungen zu berichtigen sind, klärst du mit der Steuerberatung.
+
+### Zahlungen
+
+Haben übernimmt den Zahlungsstand und die Einzelzahlungen, die sevDesk einem Bankumsatz zugeordnet hat. Ergeben sie den Zahlungsstand, zählt die Steuer bei Ist-Versteuerung im Monat der Zahlung, und die Belegansicht zeigt jede Zahlung. Ergeben sie ihn nicht (etwa bei Skonto, Verrechnung oder Barzahlung ohne Umsatz), ist der Stand **unklar**: Die Übernahme als offener Posten ist gesperrt, wenn der Vorgang nicht schon vor dem Stichtag voll bezahlt war, und bei Ist-Versteuerung auch der Monatsabgleich der betroffenen Jahre.
+
+### Stornierte Rechnungen
+
+Rechnung und Stornorechnung heben sich auf; nichts ist offen. Liegt das Storno nach dem Stichtag, war die Rechnung am Stichtag offen und steht gesperrt mit dem Grund „Storno nach dem Stichtag“. Bei mehreren Stornorechnungen zu einer Rechnung oder einem Zahlungstag an der stornierten Rechnung bleibt der Stand unklar.
+
+### Bankumsätze
+
+Haben archiviert alle Bankumsätze aller Zahlungskonten, auch nicht zugeordnete, private und Umbuchungen. So lassen sich offene Zahlungen am Stichtag prüfen. Gebucht werden sie nicht, und in den Bankabgleich kommen sie nicht. Im Jahresexport stehen sie unter `lexoffice/bankumsaetze.csv`, ohne die Tage, die Haben für dasselbe Konto selbst führt.
+
+### Anfangsbestand der Bankkonten
+
+Zu jedem Bankkonto in Haben, das zu einem Zahlungskonto in sevDesk passt (gleiche IBAN, bei PayPal das PayPal-Konto), zeigt der Abgleich unter **Anfangsbestand der Bankkonten** den Stand in sevDesk am [Stichtag](umzug.md#stichtag) neben dem Stand, mit dem Haben das Konto führt. Den Stand in sevDesk rechnet Haben aus den Umsätzen; ein Kontostand der Bank ist das nur, wenn sevDesk alle Umsätze seit der Eröffnung des Kontos kennt.
+
+| Ergebnis | Was du tust |
+| --- | --- |
+| **Passt** | Nichts |
+| **Weicht ab** | Den Kontoauszug zum Stichtag prüfen |
+| **Unsicher**, mit Grund (frühe Umsätze fehlen, Fremdwährung, kein Anfangssaldo in Haben …) | Den Kontoauszug zum Stichtag prüfen |
+
+**Bestätigen** übernimmt den Stand aus sevDesk, **Betrag festlegen** den vom Kontoauszug (bei Fremdwährung in Euro zum Stichtag). Gebucht wird nichts. Bei GmbH und UG schlägt Haben den Bestand in der [Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) vor, private Konten nicht; **In die Buchung übernehmen** ergänzt das Formular, gebucht wird erst mit **Buchen**. Steht schon eine Eröffnung aus dem DATEV-Stapel, entfällt der Vorschlag.
+
+### Tags, Kontaktfelder und Verlauf
+
+Tags, eigene Kontaktfelder und der Verlauf (Notizen und Einträge von sevDesk) kommen nur ins Archiv und in den Jahresexport (`sevdesk/kontaktfelder.csv`, `sevdesk/verlauf.csv`, Spalte „Tags“ in `belege.csv`), ohne Wirkung auf Buchung und Steuer.
+
+<a id="dateistand"></a>Fehlt einem Beleg die Datei, gilt der [Dateistand](umzug.md#dateistand); als „ohne Datei“ bestätigst du nur, was du in sevDesk geprüft hast. Die API nennt je Beleg nur eine Datei; weitere Anhänge eines Belegs in sevDesk sieht Haben nicht, sichere sie bei Bedarf selbst.
+
+## Vorlagen und Aufträge
 
 ### Vorlagen für wiederkehrende Belege
 
-Eine Vorlage für wiederkehrende Belege (`voucherType` RV) wird ein [Dauerbeleg](belege.md#dauerbelege), **angehalten**: Haben legt daraus keine Belege an, bis du ihn geprüft und fortgesetzt hast. Die Seite des Dauerbelegs zeigt unter „Aus sevDesk übernommen“, was du prüfen musst. Ein neuer Abruf legt eine übernommene Vorlage nicht noch einmal an und ändert sie nicht.
-
-| sevDesk | Dauerbeleg |
-| --- | --- |
-| Status 100, nächster Termin (`recurringNextVoucher`) | angehalten, nächster Beleg an diesem Termin |
-| Status 50, ohne nächsten Termin | angehalten, nächster Beleg am Start (`recurringStartDate`) |
-| Status 1000, mit Ende (`recurringEndDate`) | beendet, wenn das Ende vorbei ist, sonst angehalten mit diesem Ende |
-| Intervall `recurringInterval` (etwa `P0Y1M`, `P0Y3M`, `P1Y`) | 1, 2 oder 4 Wochen, 1, 2, 3, 6 oder 12 Monate |
-| Lieferant, Belegnummer, Beträge je Steuersatz, Datei | Lieferant (mit Kontakt, wenn er Lieferant ist), Vertrags- oder Kundennummer, Beträge, Vertrag |
-
-Die [OpenAPI](https://api.sevdesk.de/openapi.yaml) beschreibt die Status nur für Belege (50 Entwurf, 100 offen, 1000 bezahlt), nicht für Vorlagen; die Zuordnung oben ist aus echten Antworten der Buchhaltungsversion 1.0 abgeleitet, 2.0 liefert dieselben Status 50 und 100. In 2.0 liefert `GET /Voucher` die Vorlagen auch ohne Filter; Haben zählt sie nicht als Belege ([#472](https://github.com/Speicherstadt/haben/issues/472)). Kategorie und Bezahlung kennt die Vorlage nicht: Haben setzt „Sonstiger Aufwand“ und das Geschäftskonto, ändere beides vor dem Fortsetzen. Hat die Vorlage keine Datei, lädst du vor dem Fortsetzen den Vertrag oder die Dauerrechnung hoch ([Ändern, pausieren, beenden](belege.md#ändern-pausieren-beenden)).
-
-Nicht übernommen werden Vorlagen für Einnahmen, in anderer Währung als Euro, mit negativer Summe, mit einem anderen Intervall (etwa 3 Wochen) oder einem Steuersatz außer 19, 7 und 0 %. Der Abruf nennt sie mit Grund in der Liste der fehlgeschlagenen Belege; lege sie bei Bedarf selbst an.
-
-### Angebote, Auftragsbestätigungen und Lieferscheine
-
-Haben archiviert die drei Auftragsarten aus sevDesk (`Order`: `AN`, `AB`, `LI`) getrennt von Rechnungen und Buchungsbelegen. Unter **Archiv › Auftragsdokumente** suchst du nach Nummer, Kontakt und ab drei Zeichen nach dem [Text im PDF](suche.md#was-sie-findet) und filterst nach Dokumentart und Jahr. Datum, Quellstatus, Positionen, Folgebeziehungen und die vollständigen API-Antworten bleiben erhalten. Auch **Entwürfe**, angenommene, abgelehnte und teilweise oder vollständig berechnete Vorgänge sind enthalten. Es entstehen keine bearbeitbaren Haben-Angebote und keine eigenen Nummern.
-
-**Teilweise berechnet:** Der Quellstatus `750` und die Beziehungen zu Rechnungen oder anderen Auftragsdokumenten bleiben erhalten. Haben erzeugt aus einer Auftragsbestätigung weder eine zusätzliche Forderung noch eine Zahlung und berechnet keinen vermeintlichen Restbetrag. Rechnungen werden über ihren eigenen Import übernommen. Die Quellbeziehungen können in V1 als Liste oder als Objekt mit lückenhaften Zahlenschlüsseln geliefert werden; beide Formen bleiben unverändert erhalten.
-
-**Fremdwährung:** Für einen Auftrag in Fremdwährung zeigt und exportiert Haben die `sum*ForeignCurrency`-Summen aus sevDesk. Fehlen sie, bleiben die entsprechenden Beträge leer; EUR-Basisbeträge werden nicht mit einem Fremdwährungscode ausgegeben. Die vollständigen Quellbeträge bleiben in den Originaldaten erhalten.
-
-**Automatische PDFs nur für Buchhaltungsversion 1.0 und 2.0:** Haben ermittelt vor jedem fehlenden Auftrags-PDF die Version frisch über `/Tools/bookkeepingSystemVersion`. Freigegeben sind genau `1.0` und `2.0`. Bei unbekannter Version oder fehlgeschlagener Versionsprüfung werden die Metadaten weiter archiviert; die PDFs bleiben als fehlend markiert und können manuell ergänzt werden. Die Adresse `/api/v1` unterscheidet diese Buchhaltungsversionen nicht. Eine früher gespeicherte Version oder zusätzliche Aufrufdaten heben die Sperre nicht auf.
-
-Die [sevDesk-API](https://api.sevdesk.de/#tag/Order) beschreibt `getPdf` mit „commit the order“. Deshalb wurde `preventSendBy=true` gezielt an sieben V1-Dokumenten geprüft: AN, AB und LI, einschließlich Entwürfen, abgelehntem Angebot und teilberechneter AB. Status, Version, Versanddatum/-art und Änderungszeit blieben unverändert. Laut Nutzerrückmeldung blieben auch alle getesteten Entwürfe weiter bearbeitbar; sichtbare Änderungs-/Verlaufseinträge entstanden nicht. In Buchhaltungsversion 2.0 ist der Abruf an einem Angebot im Entwurf geprüft: Status, Version, Versanddatum und Änderungszeit blieben gleich, das Angebot blieb bearbeitbar, im Verlauf entstand nichts ([#472](https://github.com/Speicherstadt/haben/issues/472)). Diese Ergebnisse gelten für die geprüften Fälle.
-
-**Nachweise und Fehler:** Vor einem PDF-Abruf vergleicht Haben den aktuellen Quellstand mit der Archivkopie. Bei Abweichungen wird das PDF nicht dem alten Stand zugeordnet; die übrigen Dokumente erhalten ihre PDFs weiterhin automatisch. Nach jedem begonnenen PDF-Abruf folgt eine Nachkontrolle, auch nach einer fehlgeschlagenen Antwort. Vorher-/Nachher-Antworten und Fehler bleiben unveränderlich im PDF-Abrufprotokoll erhalten. Eine PDF-Anfrage wird nicht automatisch wiederholt und folgt keiner Weiterleitung. Bei unerwarteten Änderungen, PDF-Fehlern oder fehlender Nachkontrolle setzt Haben weitere automatische Auftrags-PDFs im laufenden Import aus; die Metadaten werden weiter archiviert. Ein auffälliges PDF wird nicht als erfolgreiche Originaldatei zugeordnet. Der offene Punkt steht im Import und im Abrufprotokoll.
-
-Ein neuer Abruf lädt fehlende PDFs nach, soweit die Versions- und Quellstandsprüfung das erlauben. Vorhandene Dateien, auch manuelle Nachträge, und archivierte Metadaten werden nicht ersetzt.
-
-**Manuell ergänzen:** Auf der Detailseite kannst du ein Original-PDF bis 20 MB anhängen. Es erscheint als „manuell nachgereicht“ mit Zeitpunkt und Prüfsumme; frühere Dateien und Quelldaten werden nicht ersetzt. Fehlende PDFs bleiben sichtbar und verhindern den Vollständigkeitshinweis zum Umzug. Ein Anhang erzeugt weder eine Buchung noch einen aktiven offenen Posten. Diese Ergänzung betrifft nur Auftragsdokumente; das allgemeine Nachreichen von Unterlagen zu Belegen und Darlehen bleibt eine eigene Erweiterung.
-
-Der Jahresexport enthält `sevdesk/auftraege.csv` sowie PDFs, Quelldaten und PDF-Abrufprotokolle unter `sevdesk/auftraege/`. Die Auftragsdaten verändern keine Umsatz-, Steuer- oder OP-Summen. Für KI-Assistenten stehen eigene lesende Archivwerkzeuge bereit.
-
-### Mahnungen
-
-sevDesk führt jede Mahnstufe als eigene Rechnung der Art `MA`, die mit `origin` auf die gemahnte Rechnung zeigt; `GET /Invoice` liefert sie nur mit dem Filter `invoiceType=MA`. Ihre Summen sind 0, der gemahnte Betrag steht in `reminderTotal`, Positionen hat sie keine. Haben archiviert jede gespeicherte Stufe (ohne Entwürfe) mit Datum, Frist, gemahntem Betrag, Antwort der API und PDF, getrennt von den Belegen. Fehlt das PDF beim Abruf, holt es der nächste Abruf nach. Die Belegansicht der gemahnten Rechnung zeigt ihre Stufen unter **Mahnungen**. Der Jahresexport enthält sie im Jahr ihres Datums als `sevdesk/mahnungen.csv` und unter `sevdesk/mahnungen/` mit PDF und Quelldaten.
-
-Mahnungen sind keine Forderung: Sie zählen nicht in Umsatz, Umsatzsteuer, EÜR, offene Posten und Abgleich.
-
-Übernimmst du eine offene Rechnung aktiv, zählt ihre höchste Stufe aus sevDesk im [Mahnwesen](rechnungen-zahlung.md#mahnwesen). Laut OpenAPI zählt `dunningLevel` die versendeten Mahnungen und beginnt mit 1 als Zahlungserinnerung. Stufe 1 gilt deshalb als Zahlungserinnerung, Stufe 2 als 1. Mahnung; danach schlägt Haben die letzte Mahnung vor. Ob eine höhere Stufe in sevDesk schon die letzte Mahnung war, ist nicht belegt; sie zählt wie Stufe 2. Eine Mahnung in Haben entsteht dabei nicht.
-
-Mahngebühren und Zinsen übernimmt Haben nicht, sie stehen nur in der gespeicherten Antwort: In den Testdaten aus beiden Buchhaltungsversionen ist die Gebühr (`reminderCharge`) 0, wie sevDesk Gebühren und Zinsen füllt, ist nicht belegt. Gebühren, die der Kunde zahlt, ordnest du im Bankabgleich zu ([Gebühren und Zinsen buchen](rechnungen-zahlung.md#mahnwesen)).
-
-### Übermittelte Voranmeldungen
-
-Haben archiviert jede Voranmeldung, die sevDesk an ELSTER übermittelt hat (`GET /VatReport`), mit Zeitraum, Zeitpunkt der Übermittlung, Ist- oder Soll-Versteuerung, Transferticket, Kennzahlen und dem Übermittlungsprotokoll als PDF. Die Antwort der API bleibt unverändert gespeichert, auch die Kennzahlen (`reportingValues`). Berichtigte Anmeldungen kommen mit, Testübermittlungen (`testCase` 1) nicht. Fehlt das Protokoll beim Abruf, holt es der nächste Abruf nach.
-
-Unter **Archiv › Voranmeldungen** stehen sie je Steuerjahr mit Kz 83; **Kennzahlen** klappt alle Werte und das Transferticket auf. Der Zeitraum verlinkt auf dieselbe Voranmeldung in Haben, zum Vergleich. Der Jahresexport enthält sie im Jahr ihres Zeitraums als `sevdesk/voranmeldungen.csv` und unter `sevdesk/voranmeldungen/` mit Protokoll und Quelldaten.
-
-Die Voranmeldungen aus sevDesk sind nur ein Nachweis: Haben rechnet sie nicht neu, sendet sie nicht und zählt sie nicht als [Voranmeldung in Haben](umsatzsteuer.md). Für denselben Zeitraum kannst du in Haben weiter eine eigene anlegen, senden oder vermerken; das Archiv ersetzt und sperrt sie nicht. Im Abgleich je Jahr zählen ihre Protokolle bei „ELSTER-Protokolle archiviert“ mit; unter [Schritt 5](#schritt-3-5-und-6) musst du sie nicht ablegen.
-
-#### Versteuerung wie in sevDesk
-
-Ob sevDesk nach Ist oder Soll versteuert, steht nur in den übermittelten Voranmeldungen (`actualTaxation`). Weicht die jüngste je Zeitraum von Haben ab, nennt der Abgleich je Jahr diese Zeiträume; dort kann die Umsatzsteuer je Monat von den Voranmeldungen abweichen. Haben stellt nichts um und sperrt nichts: Prüfe die [Versteuerung](einrichtung.md#versteuerung-ist-oder-soll) mit **Zur Einrichtung**.
+Eine Vorlage für wiederkehrende Belege wird ein [Dauerbeleg](belege.md#dauerbelege), **angehalten**: Haben legt daraus nichts an, bis du ihn geprüft und fortgesetzt hast. Übernommen werden Lieferant, Nummer, Beträge je Steuersatz, Datei, Intervall und nächster Termin. Kategorie und Bezahlung kennt die Vorlage nicht: Haben setzt „Sonstiger Aufwand“ und das Geschäftskonto; ändere beides und lade bei einer Vorlage ohne Datei den Vertrag hoch, bevor du fortsetzt ([Ändern, pausieren, beenden](belege.md#ändern-pausieren-beenden)). Vorlagen für Einnahmen, in Fremdwährung, mit negativer Summe, anderem Intervall oder Steuersatz nennt der Abruf; lege sie selbst an.
 
 ### Wiederkehrende Rechnungen
 
-sevDesk liefert die Vorlagen nur mit dem Filter `invoiceType=WKR`; belegt ist das in Buchhaltungsversion 1.0 und 2.0. Haben legt jede als wiederkehrende Rechnung an, **pausiert** und mit „Entwurf anlegen“, ohne E-Mail-Versand und mit Zahlungsart Überweisung. Sie erzeugt nichts, bis du sie geprüft und **Aktiv** gesetzt hast. Das gilt für jeden Status in sevDesk: deaktiviert (50), aktiv (100) und beendet (1000). Ein Enddatum übernimmt Haben, auch wenn es vor dem nächsten Termin liegt; die Vorlage erzeugt dann auch aktiviert nichts mehr.
+Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen), **pausiert**, mit „Entwurf anlegen“, ohne E-Mail und mit Zahlungsart Überweisung, gleich welchen Status sie in sevDesk hatte. Vor dem Aktivieren:
 
-| sevDesk | Haben |
-| --- | --- |
-| `header` | Bezeichnung |
-| `headText`, `footText` | Einleitung, Hinweis; Absätze aus HTML werden zu Zeilen |
-| Positionen: Bezeichnung, Text, Menge, Preis, Steuersatz | Positionen; Einheit immer „Stk.“, sevDesk nennt sie nur als Kennung |
-| `showNet` | Preise netto oder brutto |
-| `timeToPay` | Zahlungsziel |
-| `accountIntervall` | Intervall: 1, 2 oder 4 Wochen (belegt ist `P0Y0M1W`), 1, 2, 3, 6 oder 12 Monate |
-| `accountNextInvoice`, sonst `accountStartDate` | Nächste Rechnung am |
-| `accountEndDate` | Endet nach dem |
-| `taxType` `default`, `eu`, `noteu`, Kleinunternehmer | Umsatzsteuer regulär, innergemeinschaftliche Lieferung, Drittland, Kleinunternehmer; alles außer regulär mit Hinweis zum Prüfen |
+1. **Platzhalter** wie `[%KONTAKTPERSON%]` ersetzen: Haben übernimmt sie als Text und listet sie auf der Seite der Vorlage; nimm die [Platzhalter von Haben](rechnungen.md#wiederkehrende-rechnungen) oder festen Text.
+2. **Leistungszeitraum** prüfen: Haben liest an den erzeugten Rechnungen ab, ob vorschüssig oder nachfällig. Ist es unklar, setze ihn selbst.
+3. **Nächste Rechnung am** prüfen: Ein Termin in der Vergangenheit holt die verpassten Termine nach.
+4. Die Vorlage in sevDesk deaktivieren, dann in Haben **Aktiv** setzen.
 
-**Nicht übernommen** und als offener Punkt im Abruf genannt werden Vorlagen mit anderem Intervall (etwa 3 Wochen, 5 Monate oder Tage, die keine ganzen Wochen sind), in Fremdwährung, mit einem Steuersatz außer 19, 7 oder 0 %, mit Rabatt an einer Position, ohne Positionen, mit einer anderen Steuerart oder ohne übernommenen Kunden. Lege sie in Haben von Hand an. Skonto der Vorlage übernimmt Haben nicht und nennt es.
+Nicht übernommen und als offener Punkt genannt werden Vorlagen mit anderem Intervall, in Fremdwährung, mit anderem Steuersatz, Rabatt an einer Position, ohne Positionen, mit anderer Steuerart oder ohne übernommenen Kunden; Skonto nennt Haben. Ein neuer Abruf überspringt übernommene Vorlagen, auch gelöschte.
 
-**Platzhalter** wie `[%KONTAKTPERSON%]`, `[%ZAHLUNGSZIEL%]` oder `[%Rechnungsnummer%]` stehen als Text in der Vorlage; Haben ersetzt sie nicht. Der Abruf und die Seite der Vorlage listen, welche vorkommen. Ersetze sie vor dem Aktivieren, etwa durch die [Platzhalter von Haben](rechnungen.md#wiederkehrende-rechnungen) oder festen Text.
+### Angebote, Auftragsbestätigungen und Lieferscheine
 
-**Nachfällig oder vorschüssig** steht in sevDesk in keinem Feld der Vorlage. Haben liest es an den Rechnungen ab, die sevDesk aus ihr erzeugt hat (`origin` zeigt auf die Vorlage): Rechnungsdatum gleich Ende des Leistungszeitraums heißt nachfällig, gleich Anfang vorschüssig. Belegt ist das für das Monatsintervall in Version 1.0, an 39 Rechnungen einer nachfälligen Vorlage und einer Rechnung einer vorschüssigen, und in Version 2.0 an vorschüssigen Vorlagen mit Monats- und Quartalsintervall. Bei Wochen und mehreren Monaten folgt aus „nachfällig“ nur das Ende des Zeitraums. Deshalb vergleicht Haben dort den ganzen Zeitraum jeder erzeugten Rechnung mit dem, den Haben rechnen würde (Tabelle). Weicht das Rechnungsdatum einer erzeugten Rechnung vom Beginn und vom Ende des Zeitraums ab, etwa weil sie später fertiggestellt wurde, bleibt die Vorlage unklar, und du setzt den Leistungszeitraum selbst.
+Haben archiviert sie unter **Archiv › Auftragsdokumente**, auch Entwürfe und teilweise berechnete, mit Positionen, Folgebeziehungen und PDF, durchsuchbar nach Nummer, Kontakt und [Text im PDF](suche.md#was-sie-findet). Sie buchen nichts, erzeugen keine Forderung und zählen in keiner Summe. Das PDF holt Haben automatisch nur in den Buchhaltungsversionen 1.0 und 2.0 und nur, wenn sich das Dokument seit der Archivkopie nicht geändert hat; ein fehlendes PDF hängst du auf der Detailseite an (bis 20 MB, „manuell nachgereicht“). Im Jahresexport stehen sie unter `sevdesk/auftraege/`.
 
-| Ergebnis | Leistungszeitraum in Haben |
-| --- | --- |
-| vorschüssig | Laufend |
-| nachfällig, monatlich | Laufend; liegt der nächste Termin am Monatsende, bleiben alle Termine am Monatsende |
-| nachfällig, mehrere Monate: nächster Termin am Monatsende und jede erzeugte Rechnung mit dem Zeitraum, den „Bis zum Rechnungsmonat“ ergäbe | Bis zum Rechnungsmonat; alle Termine bleiben am Monatsende |
-| nachfällig, mehrere Monate, sonst | Keiner, mit Hinweis |
-| nachfällig, Wochen: jede erzeugte Rechnung mit dem Zeitraum, den „Bis zum Rechnungsdatum“ ergäbe | Bis zum Rechnungsdatum |
-| nachfällig, Wochen, sonst | Keiner, mit Hinweis |
-| unklar (keine erzeugte Rechnung oder widersprüchlich) | Keiner, mit Hinweis |
+### Mahnungen
 
-Ist es unklar, sieh in sevDesk an der Vorlage nach und setze den Leistungszeitraum selbst. Die Seite der Vorlage zeigt unter „Aus sevDesk übernommen“ den Status in sevDesk, das Ergebnis, die Platzhalter und die Hinweise. Prüfe vor dem Aktivieren „Nächste Rechnung am“: Liegt der Termin in der Vergangenheit, holt Haben die verpassten Termine nach.
+Haben archiviert jede gespeicherte Mahnstufe mit Datum, Frist, gemahntem Betrag und PDF; die gemahnte Rechnung zeigt sie unter **Mahnungen**. Mahnungen sind keine Forderung und zählen in keiner Summe. Bei einer übernommenen offenen Rechnung zählt die höchste Stufe im [Mahnwesen](rechnungen-zahlung.md#mahnwesen): Stufe 1 als Zahlungserinnerung, jede höhere als 1. Mahnung; danach schlägt Haben die letzte Mahnung vor. Mahngebühren und Zinsen übernimmt Haben nicht.
 
-Ein neuer Abruf überspringt übernommene Vorlagen, auch wenn du sie in Haben gelöscht hast. Die Antwort der API bleibt je Vorlage gespeichert.
+### Übermittelte Voranmeldungen
 
-### Grenzen des aktuellen Imports
+Haben archiviert jede Voranmeldung, die sevDesk an ELSTER übermittelt hat, mit Kennzahlen und Protokoll, unter **Archiv › Voranmeldungen**; Testübermittlungen nicht. Sie sind nur ein Nachweis: Haben rechnet sie nicht neu, sendet sie nicht und zählt sie nicht als [Voranmeldung in Haben](umsatzsteuer.md). Ihre Protokolle zählen bei „ELSTER-Protokolle archiviert“ mit; du musst sie nicht noch einmal ablegen.
 
-- **Keine Buchungen.** Lade den DATEV-Export aus sevDesk hoch (Schritt 5). Die Bankumsätze kommen ins Archiv, nicht in den Bankabgleich ([Bankumsätze](sevdesk-belege.md#bankumsätze)).
-- **Kategorien nur aus Buchungskonten mit Nummer.** Eigene Konten ohne Nummer und in Buchhaltungsversion 2.0 ein Konto, das sevDesk nur als Verweis ohne Nummer liefert, bleiben „Sonstiges“; ändere übernommene Belege bei Bedarf in Haben. Sie zählen im Abgleich als Einnahme bzw. Ausgabe; ziehe darunter Privates, Darlehen, Umsatzsteuer an das Finanzamt und bei GmbH und UG Gesellschafter, Kapital und Steuern vom Einkommen selbst ab.
-- Entwürfe von Rechnungen, Gutschriften und Belegen bleiben ausgeschlossen.
+#### Versteuerung wie in sevDesk
+
+Ob sevDesk nach Ist oder Soll versteuert hat, steht in den Voranmeldungen. Weicht das von Haben ab, nennt der Abgleich die Zeiträume; prüfe die [Versteuerung](einrichtung.md#versteuerung-ist-oder-soll) mit **Zur Einrichtung**.
 
 ## Schritt 4: Anlagen übernehmen
 
-Mit verbundenem Token liest Haben das Anlagenverzeichnis aus sevDesk und schlägt jede Anlage zur [Übernahme mit Restbuchwert](anlagen.md#übernahme-aus-lexoffice) vor. Übernommen wird nur, was du anhakst. Gebucht wird nichts, bis du die AfA des Jahres buchst.
+Mit verbundenem Token schlägt Haben jede Anlage aus sevDesk zur [Übernahme mit Restbuchwert](anlagen.md#übernahme-aus-lexoffice) vor. Gebucht wird nichts, bis du die AfA des Jahres buchst.
 
-1. **Übernahmestichtag** wählen: ein 1. Januar, in der Regel der erste Tag in Haben, beim Wechsel unter dem Jahr der 1. Januar des Wechseljahrs. Vorgeschlagen ist der 1. Januar des Jahres, in dem die offenen Posten gebucht werden.
-2. **Anlagen abrufen.** Die Liste zeigt je Anlage Anschaffung, Kosten, Restbuchwert zum Stichtag und die Art in Haben.
-3. Restbuchwerte mit dem Anlagenverzeichnis in sevDesk vergleichen, fehlende Arten wählen, **Anlagen übernehmen**.
+1. **Übernahmestichtag** wählen: ein 1. Januar, in der Regel der erste Tag in Haben, beim Wechsel unter dem Jahr der 1. Januar des Wechseljahrs.
+2. **Anlagen abrufen.** Die Liste zeigt Anschaffung, Kosten, Restbuchwert und die Art in Haben.
+3. Restbuchwerte mit dem Anlagenverzeichnis in sevDesk vergleichen, fehlende Arten wählen, die gewünschten anhaken und **Anlagen übernehmen**.
 
-sevDesk liefert keine bisherige AfA und keine AfA-Methode, nur Anschaffungsdatum, Nettokaufpreis, Nutzungsdauer in Jahren und Verkaufsdatum. sevDesk schreibt linear ab oder, bei Nutzungsdauer 0, sofort als GWG ([sevDesk: Abschreibungen](https://sevdesk.de/funktion-abschreibungen/)); Sammelposten und degressive AfA gibt es dort nicht. Haben rechnet den Restbuchwert deshalb linear und monatsgenau nach ([§ 7 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), mit demselben Plan, mit dem es danach weiter abschreibt.
+sevDesk schreibt linear ab oder, bei Nutzungsdauer 0, sofort als GWG ([sevDesk: Abschreibungen](https://sevdesk.de/funktion-abschreibungen/)). Haben rechnet den Restbuchwert linear und monatsgenau nach ([§ 7 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__7.html)).
 
 | In sevDesk | Vorschlag in Haben |
 | --- | --- |
 | Nutzungsdauer über 0, Restbuchwert über 0 | Übernehmen, linear über die restliche Nutzungsdauer |
-| Nutzungsdauer 0 (GWG), am Stichtag voll abgeschrieben, vor dem Stichtag verkauft | Nicht nötig |
-| Ab dem Übernahmestichtag bis zum [Stichtag der offenen Posten](lexoffice.md#stichtag) angeschafft (Wechsel unter dem Jahr) | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat ([§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), GWG ganz im Anschaffungsjahr ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) |
-| Am ersten Tag in Haben oder danach angeschafft, auch vor einem späteren Übernahmestichtag | Von Hand: als Beleg mit der Kategorie Anlagegut |
-| Gebäude, unbekannter Status, Nutzungsdauer 0 über 800 €, Kaufpreis und gebuchter Betrag verschieden | Von Hand mit **Anlage übernehmen** |
+| GWG, voll abgeschrieben oder vor dem Stichtag verkauft | Nicht nötig |
+| Ab dem Übernahmestichtag bis zum [Stichtag der offenen Posten](umzug.md#stichtag) angeschafft (Wechsel unter dem Jahr) | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat ([§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), GWG ganz im Anschaffungsjahr ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) |
+| Am ersten Tag in Haben oder danach angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
+| Gebäude, unbekannter Status, GWG über 800 €, Kaufpreis und gebuchter Betrag verschieden | Von Hand mit **Anlage übernehmen** |
 
-Die Art folgt aus dem Buchungskonto in sevDesk: Pkw und Fahrzeug werden **Fahrzeug**, eigene Kategorien nach ihrem Namen („Sonstige Transportmittel“, „Sonstige Betriebs- und Geschäftsausstattung“). In Buchhaltungsversion 2.0 zählt die Nummer des Kontos: Pkw wird **Fahrzeug**, sonstige Transportmittel **Sonstige Transportmittel**; `GET /Asset` liefert das Konto dort bisher ohne Nummer, dann wählst du die Art. Sonst, etwa bei „Kleingeräte“, wählst du sie ebenfalls; das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Führte sevDesk die Anlage auf einem anderen Anlagekonto, steht das als Hinweis da. Bei Nutzungsdauer 1 Jahr schreibt Haben wie sevDesk linear über 12 Monate ab; hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Ist eine Anlage nach dem Stichtag verkauft, trägst du den Abgang danach auf ihrer Seite ein.
-
-Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs, auch für die Monate in sevDesk; in der zusammengeführten EÜR zählt sie nur aus Haben.
-
-Jede übernommene Anlage trägt in der Notiz Nummer und Kennung aus sevDesk. Ein neuer Abruf zeigt sie als übernommen, auch mit geänderter Bezeichnung. Ist für das Jahr des Stichtags schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme wie beim [CSV-Import](csv-import.md#was-der-import-ablehnt).
+Die Art folgt aus dem Buchungskonto (Pkw wird **Fahrzeug**); wo Haben sie nicht erkennt, wählst du sie, das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Einen Verkauf nach dem Stichtag trägst du auf der Seite der Anlage ein. Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs; in der zusammengeführten EÜR zählt sie nur aus Haben. Ist für das Jahr schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme ([CSV-Import](csv-import.md#was-der-import-ablehnt)).
 
 ## Schritt 3, 5 und 6
 
-Offene Posten, Exporte ablegen und Abgleich je Jahr funktionieren wie beim [Umzug aus Lexoffice](lexoffice.md#schritt-3-offene-posten-übernehmen). Unterschiede:
+Offene Posten, Exporte und Abgleich laufen wie unter [Umzug nach Haben](umzug.md#schritt-3-offene-posten-übernehmen). Bei sevDesk:
 
-- **DATEV-Export über die API:** Mit API-Token holt Haben den Export eines Geschäftsjahres auch direkt aus sevDesk, in der Karte **DATEV-Export übernehmen** („Aus sevDesk holen und prüfen“). Nach Prüfung und Übernahme liegen die automatisch abgerufene ZIP und ihr Buchungsstapel im Archiv. Haben fragt den Export nach Belegdatum an (`exportByPaydate=false`), mit Einnahmen, Ausgaben, Zahlungen, Kasse und Anlagen (`scope` EXTCD) und mit festgeschriebenen Daten, laut [OpenAPI](https://api.sevdesk.de/openapi.yaml). Eine manuell hochgeladene Export-ZIP mit Bildern kann [eindeutig passende Belegbilder an vorhandenen API-Belegen ergänzen](sevdesk-export.md#export-übernehmen).
-    - Den Auftrag nimmt sevDesk nur als POST an (`/Export/createDatevCsvZipExportJob`). Er ist das Einzige, was Haben in sevDesk anlegt; alles andere liest Haben nur. Haben schreibt dabei nie fest (`enshrineDocuments=false`) und holt keine Belegbilder (die kommen aus Schritt 2). Fortschritt und Download sind Abfragen. Scheitert danach Fortschritt oder Download, setzt der nächste Versuch für dasselbe Jahr den Auftrag fort, statt einen zweiten anzulegen.
-    - Die ZIP-Datei lädt Haben nur vom Dateispeicher von sevDesk (AWS S3, über https) und ohne den API-Token, höchstens 100 MB.
-    - An einem echten Konto (Buchhaltungsversion 1.0) waren Belege, Rechnungen, Gutschriften und Bankumsätze nach dem Auftrag unverändert, festgeschrieben war nichts ([#472](https://github.com/Speicherstadt/haben/issues/472)).
-    - Lehnt sevDesk den Auftrag ab, etwa weil dort der Beginn des Wirtschaftsjahres fehlt, sagt Haben das und verweist auf den Upload; die Einstellung in sevDesk ändert Haben nicht.
-- sevDesk entfernt aus Belegnummern Zeichen, die im DATEV-Feld nicht erlaubt sind (etwa Punkt und Umlaute), und schreibt von längeren Nummern nur die letzten 36 ins Belegfeld 1 des DATEV-Exports. Der Abgleich „Jede Buchung mit Belegnummer findet ihren Beleg“ erkennt das.
-- In Zahlungsbuchungen steht im Belegfeld 1 oft eine interne Kennung von sevDesk (UUID). Sie ist keine Belegnummer und zählt im Abgleich unter „ohne Belegnummer“.
-
-- Eine offene Rechnung ohne Nummer bekommt in Haben die Nummer `SD-` plus die ID aus sevDesk.
-- Eine Gutschrift an einen Kunden bezieht sich über `refSrcInvoice` (sonst `origin`) auf ihre Rechnung. Eine Gutschrift auf ein Buchungskonto, dessen Art Haben nicht erkennt, übernimmt Haben erst, wenn du sie in der Belegansicht einordnest ([Wie sevDesk-Belege abgebildet werden](sevdesk-belege.md#wie-sevdesk-belege-abgebildet-werden)).
-- Privates, Geldtransit, Darlehen und bei GmbH und UG Stammkapital, Gesellschafter und Steuern vom Einkommen erkennt Haben bei offenen Posten am Buchungskonto jeder Position, wie im Abgleich ([Weder Einnahme noch Ausgabe](sevdesk-belege.md#weder-einnahme-noch-ausgabe)), auch mit Umsatzsteuer, im Einzelunternehmen ebenso die Gewerbesteuer. Steht nur ein Teil eines Belegs auf einem solchen Konto, heißt der Grund „teils Privates, Darlehen oder Steuern vom Einkommen“: in sevDesk prüfen und von Hand erfassen.
-- Den Export für die Betriebsprüfung (GoBD) aus sevDesk legst du als „IDEA-Export“ ab; danach richtet sich die Prüfung „IDEA-Export archiviert“.
-- Im Jahresexport stehen die Belege aus sevDesk ebenfalls unter `lexoffice/`; die Spalte „Quelle“ in `belege.csv` sagt, woher ein Beleg stammt.
-
-## Andere API-Adresse
-
-Haben spricht standardmäßig mit `https://my.sevdesk.de/api/v1`. Mit der Umgebungsvariable `SEVDESK_API_URL` setzt du eine andere Basis-URL, etwa zum Testen gegen einen nachgestellten Server.
+- **DATEV-Export über die API:** Mit Token holt Haben den Export eines Geschäftsjahres direkt in der Karte **DATEV-Export übernehmen** („Aus sevDesk holen und prüfen“). Dafür legt Haben in sevDesk einen Exportauftrag an, das Einzige, was es dort anlegt; festgeschrieben wird nichts. Lehnt sevDesk ab, etwa weil der Beginn des Wirtschaftsjahres fehlt, lade den Export von Hand hoch.
+- **GoBD-Export:** den Export für die Betriebsprüfung aus sevDesk legst du als „IDEA-Export“ ab.
+- **Stapel der Kanzlei:** Hat die Steuerberatung deine Buchungen in DATEV festgeschrieben, kannst du für ein Jahr ihre Stapel statt des Exports aus sevDesk ablegen ([Ein Jahr aus der Kanzlei](umzug.md#datev-buchungsstapel)). Lege für ein Jahr nur eines von beiden ab.
+- **Belegnummern:** sevDesk kürzt sie im DATEV-Export und schreibt in Zahlungszeilen oft eine interne Kennung; der Abgleich berücksichtigt beides.
 
 ## Vor der Kündigung
 
-- [ ] Abruf ist fertig, die Liste der fehlgeschlagenen Belege ist leer, kein Buchungskonto ist unklar (sonst noch einmal abrufen oder die Kontoart von Hand festlegen)
-- [ ] Jeder Beleg hat eine Datei oder ist in sevDesk geprüft als ohne Datei bestätigt (Abgleich je Jahr)
-- [ ] Alle Auftragsdokumente sind vorhanden und deren Original-PDFs ergänzt
-- [ ] Übernommene wiederkehrende Rechnungen geprüft und aktiviert, in sevDesk deaktiviert
-- [ ] Übernommene Dauerbelege geprüft und fortgesetzt, in sevDesk deaktiviert
-- [ ] Für jedes Geschäftsjahr: DATEV-Export, GoBD-Export, ELSTER-Protokolle (außer denen der [übermittelten Voranmeldungen](#übermittelte-voranmeldungen)) und Kontoauszüge abgelegt, jeweils mit Jahr
-- [ ] Einnahmen, Ausgaben, Umsatz- und Vorsteuer je Jahr mit sevDesk verglichen
-- [ ] Offene Posten übernommen oder die Gründe geklärt
-- [ ] Nächste Rechnungsnummer in Haben gesetzt
-- [ ] Jahresexport für jedes übernommene Jahr heruntergeladen
-- [ ] API-Token in Haben entfernt (das löscht ihn nur in Haben, nicht in sevDesk)
+Zur [gemeinsamen Checkliste](umzug.md#vor-der-kündigung):
+
+- [ ] Kein Buchungskonto einer Gutschrift ist unklar (sonst erneut abrufen oder die Kontoart festlegen)
+- [ ] Alle Auftragsdokumente vorhanden, fehlende Original-PDFs ergänzt
+- [ ] Wiederkehrende Rechnungen und Dauerbelege geprüft und aktiviert bzw. fortgesetzt, in sevDesk deaktiviert
+- [ ] Anfangsbestand der Bankkonten bestätigt oder festgelegt
+- [ ] ELSTER-Protokolle nur für Zeiträume ohne [übermittelte Voranmeldung](#übermittelte-voranmeldungen) abgelegt
+- [ ] API-Token in Haben entfernt

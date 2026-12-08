@@ -1,39 +1,46 @@
-# Haben – Backup-Container: pg_dump und restic. backup.sh nimmt das pg_dump der Major-Version, in der die
-# Datenbank läuft: Ein Dump eines neueren pg_dump lässt sich in eine ältere Datenbank nicht einspielen.
-# Eingebaut sind die Versionen von UPGRADE_FROM an wie im Datenbank-Image (deploy/db). Eine eigene Datenbank
-# (etwa im Kubernetes-Cluster) mit neuerer Version braucht ein Backup-Image mit dieser Version.
+# Haben – Backup-Image: das gemeinsame Backup der Speicherstadt (Speicherstadt/bausteine, images/backup: restic,
+# rclone, Zeitplan, Sperre, Aufbewahrung, Statusdatei, Test-Restore) mit den Skripten von Haben in /opt/haben-backup.
+# ablegen nimmt das pg_dump der Major-Version, in der die Datenbank läuft: Ein Dump eines neueren pg_dump lässt sich
+# in eine ältere Datenbank nicht einspielen. Eingebaut sind die Versionen von UPGRADE_FROM bis PG_MAJOR wie im
+# Datenbank-Image (deploy/db). Eine eigene Datenbank mit neuerer Version braucht ein Backup-Image mit dieser Version.
 # Compose betreibt ihn als Dienst mit täglichem Zeitplan, die Quadlets starten ihn über haben-backup.timer
 # einmal am Tag. Gebaut wird aus deploy/backup:  podman build -t haben-backup -f Containerfile deploy/backup
-FROM ghcr.io/restic/restic:0.20.0 AS restic
-FROM docker.io/rclone/rclone:1.76.0 AS rclone
-
-FROM docker.io/library/postgres:19
+FROM ghcr.io/speicherstadt/backup:0.2
 ARG UPGRADE_FROM=16
-# ca-certificates für Repositories über HTTPS (s3:, rest:), openssh-client für sftp:
+ARG PG_MAJOR=19
+# PostgreSQL-Programme aus apt.postgresql.org, dem offiziellen Repository für Ubuntu
 RUN set -eux; \
-    old="$(seq "$UPGRADE_FROM" "$((PG_MAJOR - 1))" | tr '\n' ' ')"; \
-    sed -i "s/\$/ $old/" /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
-    for v in $old; do pkgs="${pkgs:-} postgresql-client-$v"; done; \
-    apt-get install -y --no-install-recommends ca-certificates openssh-client $pkgs; \
+    apt-get install -y --no-install-recommends postgresql-common; \
+    /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y; \
+    pkgs=""; \
+    for v in $(seq "$UPGRADE_FROM" "$PG_MAJOR"); do pkgs="$pkgs postgresql-client-$v"; done; \
+    apt-get install -y --no-install-recommends $pkgs; \
     rm -rf /var/lib/apt/lists/*; \
-    for v in $old; do test -x "/usr/lib/postgresql/$v/bin/pg_dump"; done
-COPY --from=restic /usr/bin/restic /usr/local/bin/restic
-# Ziele, die restic nicht selbst spricht (WebDAV, OneDrive, SMB …), gehen über rclone
-COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
-COPY entrypoint.sh backup.sh backup-status.sh restic-ziel.sh rclone-ziel.sh restore.sh restore-check.sh /usr/local/bin/
+    for v in $(seq "$UPGRADE_FROM" "$PG_MAJOR"); do test -x "/usr/lib/postgresql/$v/bin/pg_dump"; done
+COPY ablegen einspielen pruefen melden /opt/haben-backup/
 # Datenbank wie in compose.yml (Dienst db); die Quadlets setzen PGHOST=haben-db. Das Passwort kommt als
-# PGPASSWORD, das restic-Passwort als RESTIC_PASSWORD oder RESTIC_PASSWORD_FILE.
+# PGPASSWORD, das restic-Passwort als RESTIC_PASSWORD oder RESTIC_PASSWORD_FILE. Ohne eigenes RESTIC_REPOSITORY
+# liegt das Backup im Volume unter /backups. Host, Tag und Zustandsverzeichnis wie vor dem gemeinsamen Image, damit
+# ältere Snapshots in derselben Aufbewahrung bleiben und rclone.conf am selben Ort liegt.
+# 11 Jahresstände decken die längste Aufbewahrungsfrist ab, 10 Jahre für Bücher und Aufzeichnungen (§ 147 Abs. 3 AO).
 ENV PGHOST=db \
     PGUSER=haben \
     PGDATABASE=haben \
     RESTIC_REPOSITORY=/backups \
     BACKUP_HOST=haben \
+    BACKUP_TAG=haben \
+    BACKUP_PATHS=/belege \
+    BACKUP_STATE=/var/lib/haben-backup \
+    RCLONE_CONFIG=/var/lib/haben-backup/rclone.conf \
+    BACKUP_KEEP_DAILY=14 \
+    BACKUP_KEEP_WEEKLY=0 \
+    BACKUP_KEEP_MONTHLY=24 \
+    BACKUP_KEEP_YEARLY=11 \
     BACKUP_TIME=03:15 \
     RESTORE_CHECK_DAYS=7 \
     TZ=Europe/Berlin \
-    RCLONE_CONFIG=/var/lib/haben-backup/rclone.conf
-# Das postgres-Image hält mit SIGINT an; der Zeitplan endet mit SIGTERM
-STOPSIGNAL SIGTERM
-ENTRYPOINT ["entrypoint.sh"]
-CMD ["zeitplan"]
+    BACKUP_ABLEGEN=/opt/haben-backup/ablegen \
+    BACKUP_EINSPIELEN=/opt/haben-backup/einspielen \
+    BACKUP_PRUEFEN=/opt/haben-backup/pruefen \
+    BACKUP_MELDEN=/opt/haben-backup/melden

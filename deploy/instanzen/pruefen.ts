@@ -22,6 +22,8 @@ export interface NeuAngaben {
   ericHome?: string;
   /** HABEN_BETREIBER_* (#949): wer die Instanz betreibt; jede Angabe für sich */
   betreiber?: { name?: string; supportUrl?: string; impressumUrl?: string; datenschutzUrl?: string };
+  /** BACKUP_TIME (#2603): Uhrzeit des täglichen Backups als HH:MM; ohne gilt 03:15 aus compose.yml */
+  backupZeit?: string;
   eigenerProxy: boolean;
   starten: boolean;
   sso?: { issuer: string; clientId: string; clientSecret: string; anzeigename: string };
@@ -46,6 +48,15 @@ export function pruefeDomain(domain: string): void {
     abbrechen(`Domain ohne https:// und ohne Pfad, klein geschrieben, z. B. firma1.example.de: ${domain}`);
 }
 
+/**
+ * Die Uhrzeit des Backups, wie das Helm-Chart sie prüft (deploy/helm/templates/_helpers.tpl, backup.env.BACKUP_TIME):
+ * zwei Ziffern Stunde von 00 bis 23, Doppelpunkt, zwei Ziffern Minute. Das Backup-Image endet sonst beim Start, und
+ * mit ihm läuft kein Backup mehr.
+ */
+export function pruefeBackupZeit(zeit: string, herkunft: string): void {
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(zeit)) abbrechen(`${herkunft}: Die Uhrzeit braucht die Form HH:MM von 00:00 bis 23:59, etwa 02:40: „${zeit}“`);
+}
+
 /** Ein Wert, der in einfachen Anführungszeichen in die .env kommt */
 function pruefeWoertlich(wert: string, option: string): void {
   if (/['\r\n]/.test(wert)) abbrechen(`${option} darf weder ' noch einen Zeilenumbruch enthalten.`);
@@ -60,6 +71,7 @@ export function pruefeAngaben(a: NeuAngaben): void {
   if (a.fintsProduktId !== undefined && !/^[0-9A-Za-z]{1,25}$/.test(a.fintsProduktId))
     abbrechen("--fints-produkt-id: die Registrierungsnummer der Deutschen Kreditwirtschaft, bis 25 Buchstaben und Ziffern.");
   if (a.firmenname !== undefined) pruefeFirmenname(a.firmenname, "--firmenname");
+  if (a.backupZeit !== undefined) pruefeBackupZeit(a.backupZeit, "--backup-zeit");
   if (a.ericHome !== undefined && !/^\/[A-Za-z0-9._/-]+$/.test(a.ericHome)) abbrechen("--eric-home braucht einen absoluten Pfad ohne Leerzeichen.");
   if (a.betreiber) pruefeBetreiber(a.betreiber);
   if (a.sso) pruefeSso(a.sso);

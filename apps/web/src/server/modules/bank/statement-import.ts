@@ -1,6 +1,7 @@
 // Kontoauszüge importieren und speichern: Saldenfolge, Dubletten, Importprotokoll
 
 import { protokolliereAmazonUebernahme } from "./amazon-protokoll.ts";
+import { vortragEinordnen } from "./amazon-vortrag.ts";
 import { BankError } from "./bank-error.ts";
 import { paypalDateiabgleich, paypalVerdachtSpeichern, paypalDateizeilen } from "./paypal-dateiabgleich.ts";
 import {
@@ -14,6 +15,7 @@ import {
 } from "@haben/import";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
+import { exchangeRateLookup } from "../stammdaten/index.ts";
 import { importAccount } from "./import-konto.ts";
 import { recordDuplicateCandidates } from "./duplicate-scan.ts";
 import { lockImportObservations, recordImportObservations } from "./import-observations.ts";
@@ -23,6 +25,7 @@ import { sha256Of } from "../../storage.ts";
 import { quellenHinweis } from "./quellen.ts";
 import { normalizeIban } from "./accounts.ts";
 import { dateiVorAbruf, stichtagAmKonto, type AbrufAusgelassen, type DateiStichtagModus } from "./datei-stichtag.ts";
+import { dateiNachVonHand, letzterEintragVonHand, type VonHandAusgelassen } from "./datei-von-hand.ts";
 
 /** Eine CSV, die keiner bekannten Bank gehört; die Seite bietet dann die Spaltenzuordnung an (#1275) */
 export class UnbekannteCsvError extends BankError {}
@@ -33,6 +36,8 @@ export interface ImportResult {
   added: number;
   skipped: number;
   abrufAusgelassen?: AbrufAusgelassen;
+  /** Umsätze der Datei bis zum letzten von Hand eingetragenen Tag (#1867), nicht übernommen */
+  vonHandAusgelassen?: VonHandAusgelassen;
   warnings: string[];
   gap: string | null;
   /** Meldung, wenn im Zeitraum schon Umsätze aus einem anderen Dateiformat liegen (#632) */
@@ -51,7 +56,7 @@ export async function importStatement(
 ): Promise<ImportResult> {
   let statement;
   try {
-    statement = parseStatement(file.bytes, file.filename);
+    statement = parseStatement(file.bytes, file.filename, { rateFor: await exchangeRateLookup() });
   } catch (error) {
     if (error instanceof StatementParseError) throw new BankError(`${file.filename}: ${error.message}`);
     throw error;
@@ -65,26 +70,23 @@ export async function importStatement(
  */
 export async function storeStatement(
   tx: Tx,
-  original: ParsedStatement,
+  eingang: ParsedStatement,
   source: { filename: string; sha256: string; csvMapping?: BankCsvMapping; amazonReportId?: string },
   accountId: string | null,
   stichtagModus?: DateiStichtagModus,
 ): Promise<ImportResult> {
-  const account = await lockStatementAccount(tx, original, source.filename, accountId);
+  const account = await lockStatementAccount(tx, eingang, source.filename, accountId);
+  const original = await vortragEinordnen(tx, account.id, eingang);
   const stichtag = stichtagModus === "ueberspringen" ? await stichtagAmKonto(tx, account.id) : null;
   const teil = stichtag ? dateiVorAbruf(original, stichtag) : null;
-  const statement = teil?.statement ?? original;
-  if (teil && !statement.transactions.length) {
-    return {
-      accountId: account.id,
-      accountName: account.name,
-      added: 0,
-      skipped: 0,
-      warnings: statement.warnings,
-      gap: null,
-      quelle: null,
-      abrufAusgelassen: teil.abrufAusgelassen,
-    };
+  const vorAbruf = teil?.statement ?? original;
+  // Nur Dateien: Ein Abruf beginnt ohnehin nach dem letzten Umsatz des Kontos (syncStart)
+  const letzterEintrag = stichtagModus ? await letzterEintragVonHand(tx, account.id) : null;
+  const handTeil = letzterEintrag ? dateiNachVonHand(vorAbruf, letzterEintrag) : null;
+  const statement = handTeil?.statement ?? vorAbruf;
+  const ausgelassen = { abrufAusgelassen: teil?.abrufAusgelassen, vonHandAusgelassen: handTeil?.vonHandAusgelassen };
+  if ((teil || handTeil) && !statement.transactions.length) {
+    return { accountId: account.id, accountName: account.name, added: 0, skipped: 0, warnings: statement.warnings, gap: null, quelle: null, ...ausgelassen };
   }
   const continuity = await statementContinuity(tx, account.id, statement);
   const transactions = withDedupHashes(statement.transactions);
@@ -121,7 +123,11 @@ export async function storeStatement(
   // Ohne Quellenbindung ist auch eine innerhalb des Abrufs eindeutige Referenz kein Beleg über mehrere Abrufe.
   await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()), new Set());
   const result = await statementResult(tx, account, statement, continuity, fresh.length, transactions);
-  return teil?.abrufAusgelassen ? { ...result, abrufAusgelassen: teil.abrufAusgelassen } : result;
+  return {
+    ...result,
+    ...(ausgelassen.abrufAusgelassen ? { abrufAusgelassen: ausgelassen.abrufAusgelassen } : {}),
+    ...(ausgelassen.vonHandAusgelassen ? { vonHandAusgelassen: ausgelassen.vonHandAusgelassen } : {}),
+  };
 }
 
 /** Konto finden, Saldenfolge zum vorigen Import prüfen und das Konto sperren, damit parallele Importe nichts doppelt anlegen */

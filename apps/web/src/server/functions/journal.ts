@@ -4,7 +4,7 @@ import { refreshOwnAccountNames } from "../modules/eigene-konten/index.ts";
 import { createManualEntry, knownAccounts, loadJournal, manualEntrySchema, reverseManualEntry } from "../modules/buchhaltung/index.ts";
 import { bookDatevEroeffnung, datevEroeffnung, datevEroeffnungSchema, eroeffnungAusSevdesk } from "../modules/archiv/index.ts";
 import { checkCashReversal } from "../modules/bank/index.ts";
-import { loadCompany } from "../modules/stammdaten/index.ts";
+import { listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { yearSchema } from "./schemas.ts";
@@ -30,6 +30,8 @@ export const getManualEntryForm = createServerFn({ method: "GET" })
       kontenrahmen: company.kontenrahmen,
       rechtsform: company.rechtsform,
       kleinunternehmer: company.kleinunternehmer,
+      // GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540)
+      gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
       accounts: knownAccounts(company.kontenrahmen),
       datevEroeffnung: await datevEroeffnung(today()),
       sevdeskEroeffnung: await eroeffnungAusSevdesk(),

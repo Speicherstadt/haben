@@ -166,6 +166,16 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
 [data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-hover: #fafafa; --accent-ink: #e4e4e7; --accent-soft: #2c2c31; --accent-tint: #222226; }
 
 * { box-sizing: border-box; }
+/* Das Design der Leiste der Navigation überall, auch am Fensterrand und in den Einstellungen: Der Daumen in
+   --ink mit 55 % Deckkraft auf durchsichtiger Bahn, mindestens 3 : 1 gegen Grund und Fläche (WCAG 1.4.11,
+   theme-kontrast.test.ts). scrollbar-color vererbt sich und färbt so jede Leiste des Dokuments, scrollbar-width
+   vererbt sich nicht und steht deshalb am Universalselektor — nur rollende Bereiche zeigen eine Leiste, „keine“
+   bleibt in den Regeln der betroffenen Bereiche. Am Fensterrand behält die Leiste ihre klassische Breite, nur
+   die inneren Bereiche sind schmal. Auf --nav färbt die Navigation ihren Daumen eigen um (.nav-body); im
+   Kontrastmodus gilt die Systemleiste */
+:root { scrollbar-color: color-mix(in srgb, var(--ink) 55%, transparent) transparent; }
+* { scrollbar-width: thin; }
+html { scrollbar-width: auto; }
 body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--sans); font-size: 14px; }
 a { color: var(--link); }
 a:hover { color: var(--link-hover); }
@@ -344,7 +354,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-foot-rail { width: 100%; align-items: center; gap: 8px; padding-top: 12px; }
 /* Das Flyout ist die Gruppe der ausgeklappten Leiste in einem schwebenden Menü (wie .split-menu), 4px neben der Leiste: Kopf wie
    .nav-group-label ohne Linie, Ecken 8px, Innenabstand 4px */
-.nav-flyout { position: fixed; z-index: 40; left: 68px; top: 12px; min-width: 224px; max-width: min(296px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--nav); border: 1px solid var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink); display: flex; flex-direction: column; }
+.nav-flyout { position: fixed; z-index: 40; left: 68px; top: 12px; min-width: 224px; max-width: min(296px, calc(100vw - 84px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 4px; border-radius: 8px; background: var(--nav); border: 1px solid var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink); display: flex; flex-direction: column; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 [data-mode="dark"] .nav-flyout { border-color: var(--line); }
 .nav-flyout[hidden] { display: none; }
 .nav-flyout-title { padding-top: 8px; }
@@ -368,9 +378,9 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
-/* Schmale Leiste nur beim Rollen; der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11). color-scheme hilft
-   Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
-.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
+/* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
+   color-scheme hilft Browsern ohne scrollbar-color, im Kontrastmodus gilt die Systemleiste */
+.nav-body, .firma-liste { overscroll-behavior-y: contain; scroll-padding: 8px 0; color-scheme: dark; scrollbar-color: color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent; }
 
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
@@ -515,7 +525,7 @@ code { overflow-wrap: anywhere; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: var(--shadow-xs); transition: background-color var(--fade), border-color var(--fade), color var(--fade), box-shadow var(--fade); }
 /* Beim Überfahren färbt sich die Fläche, nicht nur der Rahmen */
-.btn:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+.btn:hover:not(:disabled, [aria-disabled="true"]) { color: var(--ink); background: var(--hover); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-fg); }
 /* Nebenaktionen in Werkzeugleisten (Blättern, Vorschau): ohne Rahmen, Fläche erst beim Überfahren */
@@ -566,7 +576,9 @@ code { overflow-wrap: anywhere; }
    Regel rollte Chrome bei `scrollIntoView` auf einem Eintrag oder einer Aktion das Fenster wegen `scroll-padding` an `html`
    und verschöbe Feld und verankerte Liste unter dem Klick */
 html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
-.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+/* Schmale Leiste wie in der Navigation, auch wenn das System sie sonst erst beim Rollen zeigt: Der Daumen hat in --ink
+   mit 55 % Deckkraft mindestens 3 : 1 gegen die Liste (WCAG 1.4.11, theme-kontrast.test.ts) */
+.combobox-popup [role="listbox"] { padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 55%, transparent) transparent; }
 /* Am Feld (anchor-name setzt lib/use-top-layer.ts): darunter, linksbündig, so breit wie das Feld oder breiter (min-width);
    rechtsbündig (data-align="end"), wenn sie breiter ist und rechts nicht passt. Passt sie unten nicht ganz, steht sie
    darüber; passt sie nirgends ganz, auf der Seite mit mehr Platz bis kurz vor den Fensterrand: --option-list-fill verlangt
@@ -718,8 +730,9 @@ html:has(.option-sheet[open]) body { padding-right: var(--page-scrollbar, 0px); 
 .btn-destructive:hover:not(:disabled) { background: color-mix(in srgb, var(--danger-ink) 85%, var(--ink)); border-color: color-mix(in srgb, var(--danger-ink) 85%, var(--ink)); color: var(--surface); }
 /* Klein: in Bannern, Tabellenzeilen und Trefferkarten */
 .btn-sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
-/* Gesperrt: Die Hover-Regeln oben gelten nur für :not(:disabled); Zeiger-Ereignisse bleiben, damit ein title den Grund nennen kann */
-.btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+/* Gesperrt: Die Hover-Regeln oben gelten nur für :not(:disabled); Zeiger-Ereignisse bleiben, damit ein title den Grund nennen kann.
+   aria-disabled statt disabled, wo der Knopf den Fokus behalten muss (Zoom der Seitenansicht) */
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
 .field input { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
@@ -729,6 +742,23 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
    (WebKit, RenderThemeIOS: adjustMenuListButtonStyle, adjustInputElementButtonStyle); den Wert zentriert es (html.css) */
 .field input[type="date"] { appearance: none; }
 .field input[type="date"]::-webkit-date-and-time-value { text-align: start; }
+/* DatumFeld (DatumFeld.tsx): Datum mit × zum Leeren, nur bei optionalen Feldern. Platz rechts wie im Endbereich
+   von Combobox und Auswahl (--field-icons von der Komponente), damit kein Datum darunter läuft; das × steht am
+   rechten Rand, ein Pfeil gibt es hier nicht */
+.datumfeld { position: relative; --field-icon: 28px; --field-end: calc(12px + var(--field-icons, 0) * var(--field-icon)); }
+.datumfeld input { width: 100%; padding-right: var(--field-end); }
+.datumfeld .field-end { right: 4px; }
+/* Das × als runder Knopf: der Kreis ist die Sichtfläche (::before), der Knopf selbst bleibt die Klickfläche */
+.datumfeld .field-icon { position: relative; color: var(--surface); background: transparent; }
+.datumfeld .field-icon::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--muted); transition: background-color var(--fade); }
+.datumfeld .field-icon:hover { color: var(--surface); background: transparent; }
+.datumfeld .field-icon:hover::before { background: var(--ink); }
+.datumfeld .field-icon svg { position: relative; width: 12px; height: 12px; stroke-width: 2.4; }
+@media (pointer: coarse) {
+  .datumfeld { --field-icon: 44px; }
+  .datumfeld .field-end { right: 0; gap: 0; }
+  .datumfeld .field-icon::before { inset: 11px; }
+}
 /* Monatsauswahl (MonthPicker.tsx): einheitlich in allen Browsern */
 .month-picker { position: relative; min-width: 0; }
 .month-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); cursor: pointer; text-align: left; transition: border-color var(--fade), box-shadow var(--fade); }
@@ -847,6 +877,13 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-row.cols-address { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 15rem); }
+/* Die Lieferanschrift bricht nach der Breite ihres Formulars um, nicht des Fensters: neben dem PDF des Lieferscheins ist
+   sie schmal (#2433). Gilt überall, wo DeliveryAddressFields steht. */
+.delivery-address { container: lieferanschrift / inline-size; }
+@container lieferanschrift (max-width: 520px) {
+  .form-row.cols-address { grid-template-columns: 100px minmax(0, 1fr); }
+  .form-row.cols-address > :last-child { grid-column: 1 / -1; }
+}
 .form-row.cols-place { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); }
 /* Karte Lieferanschriften (#913) in der schmalen Seitenspalte: PLZ und Ort in einer Zeile, Land darunter, nach der Breite der Karte */
 .lieferanschriften-card { container: lieferanschriften / inline-size; }
@@ -1119,7 +1156,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 /* Rollt eine Tabelle seitlich, liegt an der Kante, hinter der es weitergeht, ein Schatten wie beim Blatt der Vorschau
    (SheetScroll); --rand-start und --rand-ende setzt ScrollTable.tsx. Ein innerer Schatten bleibt am Rahmen stehen und liegt
    unter dem Inhalt. Kein Verlauf als Hintergrundbild: Davor kann axe den Kontrast eines Textes nicht bestimmen */
-.table-scroll, .report-table {
+.table-scroll, .report-table, .buchungszeilen {
   box-shadow:
     inset 30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-start, 0) * 100%), transparent),
     inset -30px 0 20px -20px color-mix(in srgb, var(--rand-schatten) calc(var(--rand-ende, 0) * 100%), transparent);
@@ -1267,27 +1304,12 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .preview-layout-file[data-pinned] { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
 @media (max-width: 1312px) { :where(:root:not([data-nav="collapsed"])) .preview-layout-file[data-pinned] { grid-template-columns: 300px minmax(0, 1fr); } }
 @media (max-width: 1144px) { :where([data-nav="collapsed"]) .preview-layout-file[data-pinned] { grid-template-columns: 300px minmax(0, 1fr); } }
-/* So hoch wie das Fenster unter dem Kopf; das PDF scrollt in seinem Rahmen, das Bild steht ganz darin */
+/* So hoch wie das Fenster unter dem Kopf; die Seiten rollen in der Seitenansicht darin */
 .preview-layout-file > .preview-pane { height: var(--viewer-height); container-type: inline-size; gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .preview-layout-file .preview-pane-head { flex-wrap: nowrap; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); }
-.preview-pane-file > .pdf-vorschau { gap: 0; }
-.preview-pane-file > .pdf-vorschau > .doc-preview { border: 0; border-radius: 0; }
-/* „PDF öffnen“ steht in der Spalte oben als „Neuer Tab“; in der Überblendung und am Handy bleibt der Knopf */
-.preview-pane-file > .pdf-vorschau > .pdf-open { display: none; }
-/* Leiste am Handy (#1975): „Beleg“ öffnet das Blatt, bei einem PDF bis 720 px gleich den eigenen Tab (PdfVorschau zeigt dort keinen Rahmen) */
-.beleg-blatt { display: contents; }
-.beleg-pdf { display: none; }
-@media (max-width: 720px) {
-  .beleg-blatt:has(+ .beleg-pdf) { display: none; }
-  .beleg-pdf { display: inline-flex; }
-}
-.preview-pane-file > .doc-image { border: 0; border-radius: 0; }
 .preview-layout-file .preview-pane-head > .small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-layout-file .preview-pane-actions { flex-shrink: 0; gap: 4px; }
 .preview-pane-file { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.preview-pane-file > .pdf-vorschau { flex: 1 1 auto; min-height: 0; }
-.preview-pane-file > .pdf-vorschau > .doc-preview, .preview-dialog-body > .pdf-vorschau > .doc-preview { flex: 1 1 0; height: auto; min-height: 0; }
-.preview-pane-file > .doc-image { max-height: 100%; align-self: flex-start; }
 /* Bis 480 px Spalte (1440 px Fenster mit Leiste) nur die Symbole, damit der Dateiname Platz hat; der Text bleibt der Name des Knopfs */
 @container (max-width: 480px) {
   .preview-pane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1357,6 +1379,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .split-menu [role="menuitem"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .split-menu a[role="menuitem"] { box-sizing: border-box; text-decoration: none; }
 .split-menu [role="menuitem"] > svg { flex-shrink: 0; color: var(--muted); }
+.split-menu [role="menuitem"].danger { color: var(--danger-ink); }
+.split-menu [role="menuitem"].danger > svg { color: inherit; }
 .split-menu-text { display: flex; flex-direction: column; gap: 2px; }
 .split-menu [role="menuitem"]:disabled { color: var(--muted); cursor: default; }
 .split-menu [role="menuitem"]:disabled:hover { background: none; }
@@ -1370,9 +1394,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    schmal macht: breit steht beides in einer Reihe, sonst untereinander, schmal die Zahlen beschriftet in zwei Reihen.
    Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; unter 740px passten sie mit der Einrückung
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
-/* Eigener Block-Rahmen statt auf section.card im Flex-Fieldset (#2611) */
-.positionen-beleg-rahmen { container: positionen-beleg / inline-size; min-width: 0; }
-.positionen-beleg-inhalt { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
+   die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
+.positionen-beleg-rahmen, .positionen-liste { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .line-row.head > .line-main { display: none; }
@@ -1384,33 +1408,27 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 @media (pointer: coarse) { .line-ergaenzen > .btn { min-height: 44px; } }
 /* Platzhalter in den Positionen („Position 1“, „0,00“) lesbar wie Text in --muted, nur im Editor des Belegs */
 .positionen-karte-beleg ::placeholder { color: var(--muted); opacity: 1; }
-@container positionen-beleg (min-width: 1180px) {
-  .line-row.with-discount { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; }
-  .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
-  .line-row.head > .line-main { display: block; padding: 0 8px; }
-  .line-zahlen { grid-template-columns: 64px 96px 124px 84px 88px 110px var(--line-actions-w); }
-}
+.positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 8px; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-zahlen { grid-template-columns: 64px 96px 124px 84px 88px 110px var(--line-actions-w); }
 /* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt (oder sein leerer Platz), Betrag und die
    Knöpfe. Der Betrag steht so immer in der dritten Spalte rechtsbündig unter dem Einzelpreis, mit oder ohne Rabatt */
-@container positionen-beleg (max-width: 740px) {
-  .line-row.with-discount.head { display: none; }
-  .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--line-actions-w); row-gap: 12px; align-items: end; }
-  .line-zahlen .line-cell-label { display: block; }
-  /* USt beginnt die zweite Reihe; die vierte Spalte der ersten bleibt frei */
-  .line-zahlen > :nth-child(4) { grid-column-start: 1; }
-  .line-row .line-zahlen > .line-net { align-items: stretch; padding: 0; text-align: right; }
-  .line-zahlen .line-net-value { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: 8px; min-height: var(--control-h); }
-  .line-zahlen .line-not-in-total { flex-basis: 100%; text-align: right; }
-}
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row.with-discount.head { display: none; }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--line-actions-w); row-gap: 12px; align-items: end; }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-cell-label { display: block; }
+/* USt beginnt die zweite Reihe; die vierte Spalte der ersten bleibt frei */
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen > :nth-child(4) { grid-column-start: 1; }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row .line-zahlen > .line-net { align-items: stretch; padding: 0; text-align: right; }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-net-value { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; column-gap: 8px; min-height: var(--control-h); }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-not-in-total { flex-basis: 100%; text-align: right; }
 /* Am Handy reicht die Breite nicht für die Knöpfe neben dem Betrag: sie bekommen eine eigene Reihe, und die Artikelnummer
    steht über der Bezeichnung, die so die ganze Breite hat (Reihenfolge wie beim Tabben) */
-@container positionen-beleg (max-width: 520px) {
-  .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .line-zahlen > .line-actions { grid-column: 1 / -1; }
-  .line-row.with-discount .line-title, .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(0, 1fr); }
-  .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
-  .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
-}
+.positionen-beleg-rahmen[data-breite="handy"] .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-actions { grid-column: 1 / -1; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(0, 1fr); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
 /* Artikelnummer (BT-155) als schmales Feld vor der Bezeichnung, wie die Spalte „Art.-Nr.“ im PDF; mit § 35a EStG die Kosten der Position dahinter */
 .line-row .line-title { --griff-spalte: ; --nummer-spalte: ; grid-column: 1 / -1; display: grid; grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(6.5em, 9em) minmax(0, 1fr); gap: 8px; }
 .line-row .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(6.5em, 9em) minmax(0, 1fr) minmax(11em, 16em); }
@@ -1430,8 +1448,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block { display: flex; flex-direction: column; gap: inherit; }
 .sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
-.line-row > .format-field { grid-column: 1 / -1; }
-.line-row .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
+.line-row > :is(.format-field, .line-ergaenzen) { grid-column: 1 / -1; }
+.line-row .line-detail, .delivery-lines .line-detail { min-height: var(--control-h); padding: 9px 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; line-height: 1.4; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -1470,8 +1488,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Rechts bündig mit den Beträgen der Positionen: Innenabstand der Fläche (12px), Spalte der Knöpfe, Abstand (8px) und
    Innenabstand des Betrags (9px); schmal ohne den des Betrags, am Handy ohne Knöpfe daneben und mit 8px Fläche */
 .angebotssumme { --line-actions-w: calc(3 * var(--control-h) + 16px); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; margin-bottom: 16px; padding: 12px calc(var(--line-actions-w) + 28px) 0 20px; border-top: 1px solid var(--line); }
-@container positionen-beleg (max-width: 740px) { .angebotssumme { padding-right: calc(var(--line-actions-w) + 20px); } }
-@container positionen-beleg (max-width: 520px) { .angebotssumme { padding-inline: 8px; } }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .angebotssumme { padding-right: calc(var(--line-actions-w) + 20px); }
+.positionen-beleg-rahmen[data-breite="handy"] .angebotssumme { padding-inline: 8px; }
 .angebotssumme-name { font-weight: 600; }
 .angebotssumme > .num { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .angebotssumme-hinweis { grid-column: 1 / -1; }
@@ -1479,6 +1497,11 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-cell-label { display: none; font-size: 13px; font-weight: 400; color: var(--muted); }
 .line-row .line-net { align-items: flex-end; padding: 0 9px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .line-row.head { padding: 0 0 6px; padding-inline: 12px; border-top: 0; font-size: 13px; color: var(--muted); }
+/* In Rechnung und Angebot bleibt der Spaltenkopf beim Scrollen unter dem Seitenkopf stehen wie .sticky-head (#2644),
+   bis die letzte Position endet, nicht über Gesamtrabatt und Angebotssumme. Ein Feld mit Fokus rückt unter ihn: scroll-margin zusätzlich zu scroll-padding-top an html
+   (WCAG 2.4.11). Schmal und am Handy gibt es keinen Spaltenkopf */
+.positionen-liste > .line-row.head { position: sticky; top: var(--below-head); z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) :is(input, select, textarea, button) { scroll-margin-top: 32px; }
 /* Kopfzeile bündig mit dem Text in den Feldern: Rand (1px) und Innenabstand (8px) */
 .line-row.head > div:not(.line-main, .line-zahlen), .line-row.head .line-zahlen > div { padding: 0 9px; }
 .line-row.head .num { text-align: right; font-family: var(--sans); font-size: 13px; }
@@ -1789,6 +1812,49 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-ergebnis > .banner > .btn { margin-left: auto; flex: none; }
 .summen-ergebnis > .field-error { margin: 0; }
 .positionen-karte { margin: 0; }
+/* Sätze laut Beleg ohne Position (#1975): der Satz als schmale Auswahl hinter „USt“, rechts neben dem Feld der Mülleimer */
+.summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.summen-satz-wahl { width: 96px; }
+.summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
+/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer (36px) und seinen Abstand ein, damit alle Beträge
+   bündig unter dem Kopf stehen */
+.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 40px; }
+.summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: var(--summen-einzug); }
+.summen-tabelle:has(.summen-ohne-position) thead th:last-child { padding-right: var(--summen-einzug); }
+.summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+/* Auf dem Handy passt die Zeile mit Auswahl und Mülleimer nur knapper in die Breite: ohne das sichtbare Wort „USt“ vor
+   der Auswahl (es bleibt für Screenreader im Zeilenkopf), mit schmaleren Feldern und dem Mülleimer in 32px wie in den
+   Positionen */
+@media (max-width: 640px) {
+  .summen-satz-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .summen-satz-wahl { width: 76px; }
+  .summen-satz-wahl .select-button { padding: 0 28px 0 8px; background-position: right 10px center; }
+  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 36px; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
+  .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+}
+/* 320 px (docs/barrierefreiheit.md): Auswahl, Felder und Abstände noch eine Stufe schmaler */
+@media (max-width: 360px) {
+  .summen-satz-wahl { width: 68px; }
+  .summen-satz-wahl .select-button { padding: 0 24px 0 8px; background-position: right 8px center; }
+  .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 4px; }
+  .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
+  .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 76px; padding-inline: 8px; }
+}
+/* „So wird gebucht“ (#1975): ein EinklappAbschnitt wie „Zum Überweisen“; die Tabelle scrollt am Handy (ScrollTable) */
+.so-wird-gebucht-inhalt p { margin: 0; }
+.buchungszeilen-titel { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.buchungszeilen { width: 100%; border-collapse: collapse; font-size: 14px; }
+.buchungszeilen th, .buchungszeilen td { padding: 8px 0 8px 16px; font-weight: 400; text-align: left; vertical-align: baseline; }
+.buchungszeilen :is(th, td):first-child { padding-left: 0; }
+.buchungszeilen thead th { padding-top: 0; font-size: 12px; color: var(--muted); }
+.buchungszeilen tbody > tr > * { border-top: 1px solid var(--line-soft); }
+.buchungszeilen tfoot > tr > * { border-top: 1px solid var(--line); font-weight: 600; }
+.buchungszeilen .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Während neu gerechnet wird, steht das alte Ergebnis blass da */
+.so-wird-gebucht-inhalt .veraltet { opacity: 0.55; transition: opacity var(--fade); }
 .positionen-karte > p { margin: 0; }
 .page-head .actions { align-items: center; }
 /* Kopf der Belegansicht: Titel links, rechts oben das Blättern, darunter die Aktionen. „Nächster“ steht so immer am
@@ -1962,11 +2028,91 @@ fieldset.card > legend + * { clear: both; }
 /* Gespeichertes PDF mit „PDF öffnen“ darunter (PdfVorschau, #2113): Der Rahmen lässt dem Knopf Platz im Fenster. Handy-Browser
    zeigen PDFs nicht eingebettet: dort nur der Knopf */
 .pdf-vorschau { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.pdf-vorschau > :is(.pdf-frame, .doc-preview) { height: calc(var(--viewer-height) - var(--control-h) - 8px); }
+.pdf-vorschau > .pdf-frame { height: calc(var(--viewer-height) - var(--control-h) - 8px); }
 .pdf-open { align-self: flex-start; }
 @media (max-width: 720px) {
-  .pdf-frame, .doc-preview:is(iframe, .pdf-vorschau > div) { display: none; }
+  .pdf-frame, iframe.doc-preview { display: none; }
   .pdf-open { justify-content: center; align-self: stretch; }
+}
+
+/* Seitenansicht eines Belegs (Seitenansicht.tsx, #2155): oben die Leiste, darunter rollen die Seiten als weiße Blätter auf
+   dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung füllt sie die Fläche */
+.seitenansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; container-type: inline-size; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
+.preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
+.preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.seiten-stand { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.seiten-stand-kurz { display: none; }
+.seiten-werkzeuge { flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* Feste Breite: „100 %“ und „75 %“ verschieben die Knöpfe daneben nicht */
+.seiten-zoom { min-width: 56px; padding-inline: 4px; justify-content: center; font-variant-numeric: tabular-nums; }
+/* Bei 100 % gibt es nichts einzupassen; die Zahl bleibt die einzige Anzeige der Stufe und deshalb in voller Farbe */
+.seiten-zoom[aria-disabled="true"] { opacity: 1; cursor: default; }
+/* Bezug für offsetTop der Seiten (aktuelle Seite) und Rahmen des IntersectionObserver */
+.seiten-rollen { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px; }
+.seiten-rollen:focus-visible { outline-offset: -2px; }
+/* Im Dialog oder Blatt reicht die Ansicht das Rollen an ihrem Ende nicht weiter (DESIGN.md, Blätter am Handy) */
+:is(.preview-dialog-body, .dokument-fenster) > .seitenansicht .seiten-rollen { overscroll-behavior: contain; }
+/* Abstand wie zwischen den Blättern der Rechnungsvorschau (.sheet): Enger fiele der Schatten einer Seite auf die davor */
+.seiten-stapel { display: flex; flex-direction: column; gap: 28px; margin-inline: auto; }
+/* Papier bleibt in jedem Theme weiß; hell auch für die Systemfarbe der Markierung */
+.seite { position: relative; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: var(--paper-shadow); color-scheme: light; --fund: #1f6f5c; --fund-ink: #17574a; --fund-soft: #e5f1ec; }
+[data-theme="ozean"] .seite { --fund: #1d5fa8; --fund-ink: #174d8a; --fund-soft: #e4eefa; }
+[data-theme="pflaume"] .seite { --fund: #7a3e8f; --fund-ink: #6a347d; --fund-soft: #f3e8f6; }
+[data-theme="graphit"] .seite { --fund: #2f3a45; --fund-ink: #2f3a45; --fund-soft: #e9ecef; }
+/* Das Blatt steht mittig in seiner Fläche und dreht sich darin (transform im Element) */
+.seite-blatt { position: absolute; top: 50%; left: 50%; }
+.seite-blatt > img { display: block; width: 100%; height: 100%; user-select: none; }
+/* Bild, dessen Größe der Browser noch nicht kennt: fließt in voller Breite */
+.seite-fliessend > .seite-blatt { position: static; }
+.seite-fliessend > .seite-blatt > img { height: auto; }
+.seite-hinweis { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 160px; margin: 0; padding: 16px; text-align: center; color: #5b6b63; font-size: 14px; }
+/* Die Wörter liegen unsichtbar über dem Seitenbild (Textebene aus @speicherstadt/pdf); markiert bleibt die Schrift des Bildes
+   lesbar. Ein festes Blau wie in pdf.js (web/text_layer_builder.css), weder --accent noch die Systemfarbe: Der Akzent mancher
+   Farbe ist im dunklen Modus fast weiß wie das Papier, und macOS liefert SelectedItem schon so blass, dass davon nichts bleibt */
+.pdf-text-layer ::selection { color: transparent; background: rgb(0 0 255 / 0.25); }
+.seiten-mehr { margin: 0; text-align: center; }
+/* Fundstellen der Werte im Beleg (#2028): ruhige getönte Umrandung mit runder Nummernpille im Farbton des Themes
+   (--fund auf weißem Papier fest im hellen Ton der Farbe, damit auch im dunklen Modus Kontrast bleibt; am Formular die
+   normalen Theme-Tokens). Aktiv füllt sich die Nummer voll und die übrigen Boxen treten zurück. */
+.fund-ebene { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.fund-box { position: absolute; border-radius: 3px; background: color-mix(in srgb, var(--fund) 8%, transparent); outline: 1px solid color-mix(in srgb, var(--fund) 80%, transparent); transition: opacity var(--fade), background-color var(--fade), outline-color var(--fade); }
+.fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 0.42; }
+.fund-box.aktiv { z-index: 2; opacity: 1; background: color-mix(in srgb, var(--fund) 16%, transparent); outline: 2px solid var(--fund); outline-offset: 1px; }
+.fund-nr { position: absolute; z-index: 1; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--fund) 45%, transparent); border-radius: 999px; background: var(--fund-soft); color: var(--fund-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; pointer-events: auto; transition: background-color var(--fade), color var(--fade), border-color var(--fade); }
+.fund-box.aktiv .fund-nr, .fund-nr:hover { background: var(--fund); color: #fff; border-color: var(--fund); }
+.fund-nr:focus-visible { outline: 2px solid var(--fund); outline-offset: 2px; }
+/* Am Feld dieselbe Nummernpille in den Theme-Tokens; nicht gefunden ein Ausrufezeichen in Warnfarbe */
+.fund-marke { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; vertical-align: 1px; transition: background-color var(--fade), color var(--fade), border-color var(--fade), box-shadow var(--fade); }
+.fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fund-marke.fund-hinweis { background: var(--warn-soft); color: var(--warn-ink); border-color: var(--warn-dot); }
+.position-text-feld { display: flex; align-items: center; gap: 8px; }
+.position-text-feld > input { flex: 1 1 auto; min-width: 0; }
+/* Die Liste unter dem Beleg nur in der Überblendung (Handy, vergrößert); neben dem Formular stehen die Nummern an den Feldern */
+.fund-liste { display: none; }
+.preview-dialog-body .fund-liste { display: block; margin-top: 16px; }
+.fund-liste h3 { margin: 0 0 8px; font-weight: 600; }
+.fund-liste ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fund-eintrag { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; transition: background-color var(--fade), border-color var(--fade); }
+button.fund-eintrag { cursor: pointer; }
+@media (hover: hover) { button.fund-eintrag:hover { background: var(--hover); } }
+.fund-eintrag.aktiv { border-color: var(--accent); background: var(--accent-tint); box-shadow: inset 0 0 0 1px var(--accent); }
+.fund-eintrag-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .fund-box { outline-color: Highlight; }
+  .fund-ebene:has(.fund-box.aktiv) .fund-box:not(.aktiv) { opacity: 1; }
+  .fund-eintrag.aktiv { border-color: Highlight; }
+  .fund-nr, .fund-marke { forced-color-adjust: none; background: Canvas; color: CanvasText; border-color: Highlight; }
+  .fund-box.aktiv .fund-nr, .fund-marke.aktiv, .fund-eintrag.aktiv .fund-marke { background: Highlight; color: HighlightText; }
+}
+.seiten-ersatz > p { margin: 0; }
+/* Die Spalte ist schon die Karte: Eine Meldung statt der Ansicht steht darin ohne eigenen Rahmen (DESIGN.md, Karten) */
+.preview-pane-file > .card { border: 0; border-radius: 0; box-shadow: none; }
+/* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand */
+@container (max-width: 400px) {
+  :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .seiten-stand-kurz { display: inline; }
+  .seiten-werkzeuge > a.btn { padding-inline: 8px; }
 }
 
 @media (max-width: 640px) {
@@ -1978,7 +2124,7 @@ fieldset.card > legend + * { clear: both; }
   /* Übrige Tabellen: Text darf umbrechen (Beträge bleiben dank geschütztem Leerzeichen zusammen),
      was dann noch zu breit ist, scrollt in der Karte statt die Seite zu verbreitern. In einer ScrollBox scrollt nur
      deren Rahmen: Er nimmt den Fokus an, nicht die Tabelle darin (WCAG 2.1.1) */
-  .report-table:not(.stack-table, .table-scroll *) { display: block; overflow-x: auto; }
+  .report-table:not(.stack-table, .table-scroll *), .buchungszeilen { display: block; overflow-x: auto; }
 }
 
 /* Tablet mit ausgeklappter Seitenleiste (861–1024 px): die Arbeitsfläche ist schmaler als 760 px;
@@ -2192,6 +2338,12 @@ summary { cursor: pointer; min-height: 24px; }
 .page-head .segmented .btn { min-height: var(--control-h); }
 .segmented .btn[aria-current="page"],
 .segmented .btn[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+/* Die anderen Ansichten einer Seite (`.ansichten`, Auswertungen: BWA, Kostenstellen, Liquidität) stehen verbunden wie der
+   Stand-Schalter, aber als eigene Gruppe (DESIGN.md › Seitenkopf). Am Handy löst sich die Gruppe auf, die Knöpfe füllen die Zeile */
+@media (max-width: 720px) {
+  .page-head .actions > .ansichten { display: flex; flex: 1 1 auto; gap: 8px; }
+  .page-head .actions > .ansichten .btn { flex: 1 1 auto; margin-left: 0; border-radius: 8px; justify-content: center; }
+}
 .color-swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .color-swatch { width: 100%; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; cursor: pointer; }
 .color-swatch:focus-visible { outline: 2px solid var(--accent); }

@@ -48,11 +48,11 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
     api.stand.anfrageZeitMs = undefined;
   });
 
-  it("legt jeden Report im Konto seines Marktplatzes ab; GBP, fehlendes Konto und kaputte Datei werden gemeldet", async () => {
+  it("legt jeden Report im Konto seines Marktplatzes ab; USD, fehlendes Konto und kaputte Datei werden gemeldet", async () => {
     api.stand.reports = [
       report("R-DE", { settlementId: "S-DE", marketplace: "Amazon.de" }),
       report("R-FR", { settlementId: "S-FR", marketplace: "Amazon.fr", order: "403-1" }),
-      report("R-UK", { settlementId: "S-UK", marketplace: "Amazon.co.uk", currency: "GBP" }),
+      report("R-UK", { settlementId: "S-UK", marketplace: "Amazon.com", currency: "USD" }),
       report("R-NL", { settlementId: "S-NL", marketplace: "Amazon.nl" }),
       { reportId: "R-KAPUTT", bytes: new TextEncoder().encode("kein Report"), createdTime: "2026-11-02T00:00:00Z" },
     ];
@@ -61,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
       ["Amazon.de", 3],
       ["Amazon.fr", 3],
     ]);
-    expect(e.fremdwaehrung).toEqual([{ marketplace: "Amazon.co.uk", currency: "GBP" }]);
+    expect(e.fremdwaehrung).toEqual([{ marketplace: "Amazon.com", currency: "USD" }]);
     expect(e.ohneKonto).toEqual(["Amazon.nl"]);
     expect(e.fehler).toEqual([expect.stringMatching(/^Report R-KAPUTT: /)]);
     expect(await umsaetze(konten["Amazon.de"]!)).toBe(3);
@@ -353,7 +353,7 @@ describe.skipIf(!testDatabaseUrl)("Amazon Datenabruf (Postgres)", () => {
   });
 
   it("zwei gleichzeitige Abrufe schließen auch eine Abrechnung in Fremdwährung nur einmal ab", async () => {
-    api.stand.reports = [report("R-GBP-P", { settlementId: "S-GBP-P", marketplace: "Amazon.co.uk", currency: "GBP" })];
+    api.stand.reports = [report("R-GBP-P", { settlementId: "S-GBP-P", marketplace: "Amazon.com", currency: "USD" })];
     await expect(Promise.all([amazon.amazonDatenabruf(actor), amazon.amazonDatenabruf(actor)])).resolves.toHaveLength(2);
     const [r] = await sql`select count(*)::int as n from amazon_settlement_reports where report_id = 'R-GBP-P'`;
     expect(r).toEqual({ n: 1 });

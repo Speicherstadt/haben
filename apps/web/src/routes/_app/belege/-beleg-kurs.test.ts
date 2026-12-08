@@ -28,7 +28,7 @@ describe("documentInput: Kurs eines Fremdwährungsbelegs (#2138)", () => {
       ...{ exchangeRate, exchangeRateGeladen, exchangeRateDate: "", assetMethod: "linear" },
     }) as unknown as DocumentFields;
   const zahlen = { parsed: [], foreign: true, gross: null, currencyCode: "USD", category: "fremdleistung" } as unknown as DocumentFigures;
-  const zeilen = { positionen: [], steuerLautBeleg: {}, gesamt: "" } as unknown as DocumentRows;
+  const zeilen = { positionen: [], steuerLautBeleg: {}, zusatzSaetze: [], verworfeneSaetze: [], gesamt: "" } as unknown as DocumentRows;
 
   it("unveränderter übernommener USt-Kurs geht nicht mit, ein geänderter schon", () => {
     expect(documentInput(felder("1,15", "1.150000"), zeilen, zahlen).exchangeRate).toBeNull();

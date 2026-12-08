@@ -3,12 +3,12 @@ import { and, desc, eq, inArray, isNotNull, isNull, min } from "drizzle-orm";
 import { z } from "zod";
 import { accountForIban, normalizeIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
-import { accountFetchFrom, zustimmungenBeenden } from "./bank-sync.ts";
+import { zustimmungenBeenden } from "./bank-sync.ts";
 import { kontenAbrufen } from "./fints-abruf.ts";
 import { fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, mitTan, vorgangMerken } from "./fints-vorgang.ts";
-import { fremdwaehrung, kontenUebernehmen, neuAngelegt } from "./konto-uebernahme.ts";
+import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, nichtMehrAbgerufen } from "./konto-uebernahme.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -161,12 +161,8 @@ async function kontenWaehlen(v: Verbindung): Promise<FintsSchritt> {
 }
 
 function hinweiseZuKonten(neu: string[], abgewaehlt: string[], ohneIban: number, fremd: string[]): string[] {
-  const nichtMehr =
-    abgewaehlt.length > 0
-      ? `Nicht mehr abgerufen: ${abgewaehlt.join(", ")}. Die Umsätze bleiben; gehört ein Konto nicht zu dieser Firma, schließt du es unter Bank mit „Gehört nicht zu dieser Firma“ aus.`
-      : null;
   const ohne = ohneIban > 0 ? `${ohneIban} Konten ohne IBAN oder ohne Umsatzabruf (z. B. Kreditkarten, Depots) ruft Haben nicht ab.` : null;
-  return [neuAngelegt(neu), nichtMehr, ohne, fremdwaehrung(fremd)].filter((h): h is string => h !== null);
+  return [neuAngelegt(neu), nichtMehrAbgerufen(abgewaehlt), ohne, fremdwaehrung(fremd)].filter((h): h is string => h !== null);
 }
 
 /**

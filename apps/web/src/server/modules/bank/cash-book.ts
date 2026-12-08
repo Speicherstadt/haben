@@ -2,7 +2,7 @@ import { bareinnahmeText, cashEntryLabel, type Cents } from "@haben/core";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { openingCash } from "../buchhaltung/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { gbrPartnerDerBuchung, loadCompany } from "../stammdaten/index.ts";
 
 /** Kassenbuch eines Jahres mit Anfangsbestand und Bestand nach jeder Zeile */
 export async function cashBook(year: number) {
@@ -17,7 +17,7 @@ export async function cashBook(year: number) {
       documentId: schema.cashEntries.documentId,
       invoiceId: schema.cashEntries.invoiceId,
       invoiceNumber: schema.invoices.number,
-      partnerNumber: schema.journalEntries.gbrPartnerNumber,
+      partnerNumber: gbrPartnerDerBuchung(),
       partnerName: schema.gbrPartners.name,
       taxTreatment: schema.cashEntries.taxTreatment,
       taxRate: schema.cashEntries.taxRate,
@@ -26,7 +26,7 @@ export async function cashBook(year: number) {
     .from(schema.cashEntries)
     .leftJoin(schema.invoices, eq(schema.invoices.id, schema.cashEntries.invoiceId))
     .leftJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.cashEntries.journalEntryId))
-    .leftJoin(schema.gbrPartners, eq(schema.gbrPartners.id, schema.journalEntries.gbrPartnerNumber))
+    .leftJoin(schema.gbrPartners, eq(schema.gbrPartners.id, gbrPartnerDerBuchung()))
     .orderBy(asc(schema.cashEntries.date), asc(schema.cashEntries.number));
   const start = `${year}-01-01`;
   const end = `${year + 1}-01-01`;

@@ -90,6 +90,10 @@ bank/quellen.csv         Nur wenn vorhanden: Herkunft der abgerufenen Umsätze: 
 bank/klaerungen.csv      Nur wenn vorhanden: geklärte Konflikte im Abruf: bisheriger und
                          gelieferter Umsatz, die Entscheidung und ein neu angelegter
                          Umsatz; der abgelehnte Abruf steht in bank/importe.csv.
+bank/von-hand.csv        Nur wenn vorhanden: von Hand eingetragene Umsätze mit der
+                         letzten Fundstelle auf dem Kontoauszug, wer sie wann
+                         eingetragen hat und welchen Umsatz ein Storno aufhebt; jeder
+                         hat in bank/importe.csv einen Import im Format „hand“.
 umsatzsteuer/<JJJJ-MM>/  Voranmeldung mit den gespeicherten Kennzahlen (anmeldung.json),
                          jede Prüfung und Übermittlung (übermittlungen.csv) mit
                          ERiC-Protokoll (PDF) und gesendetem bzw. empfangenem XML;

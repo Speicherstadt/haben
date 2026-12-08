@@ -1,7 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { currentYear } from "./daten.ts";
+import postgres from "postgres";
+import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
+import { currentDay, currentYear } from "./daten.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten, gehe } from "./einrichtung.ts";
+import { waehleKategorie } from "./kategorie.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -72,10 +76,111 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(page.getByText(/Einlage über 50,00/)).toBeVisible();
 
   await gehe(page, `/jahreserklaerung/${year}`);
-  await expect(page.getByRole("row", { name: /Testperson B/ })).toContainText("50,00");
+  const feststellung = page.locator("#feststellung");
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("50,00");
   const wait = page.waitForEvent("download");
   await page.getByRole("button", { name: "CSV herunterladen" }).click();
   const download = await wait;
   expect(download.suggestedFilename()).toBe(`Feststellung-${year}.csv`);
   expect(await readFile((await download.path())!, "utf8")).toContain(`${year};2;Testperson B;2;3;0,00;50,00;0,00`);
+
+  // Privat bezahlter Beleg (#2540): „Buchen“ erst mit Gesellschafter, die Einlage steht dann bei ihm
+  await gehe(page, "/belege");
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "gbr-privat.jpg", mimeType: "image/jpeg", buffer: jpeg }]);
+  await expect(page.getByText("gbr-privat.jpg: abgelegt.")).toBeVisible();
+  await gehe(
+    page,
+    (await page
+      .getByRole("link", { name: /gbr-privat\.jpg/ })
+      .first()
+      .getAttribute("href"))!,
+  );
+  await page.getByLabel("Lieferant", { exact: true }).fill("Bürobedarf Muster");
+  await page.getByLabel("Belegdatum").fill(currentDay());
+  await waehleKategorie(page.getByLabel("Kategorie"), "buero");
+  await nettoEintragen(page, "100,00");
+  await bezahlungWaehlen(page, "privat");
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  const belegDialog = page.getByRole("dialog", { name: "Beleg buchen?" });
+  const belegBuchen = belegDialog.getByRole("button", { name: "Buchen", exact: true });
+  await expect(belegBuchen).toBeDisabled();
+  await expect(belegDialog.getByText("Gebucht wird, sobald du den Gesellschafter gewählt hast.")).toBeVisible();
+  await belegDialog.getByLabel("Gesellschafter").selectOption("2");
+  await belegBuchen.click();
+  await expect(belegDialog).toHaveCount(0);
+  await gehe(page, `/jahreserklaerung/${year}`);
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("169,00");
+
+  // Manuelle Buchung auf ein Privatkonto fragt nach dem Gesellschafter (#2540); sie zählt bei ihm als Entnahme
+  await gehe(page, "/buchungen/neu");
+  const buchung = page.getByRole("form", { name: "Manuelle Buchung" });
+  await buchung.getByLabel("Buchungstext").fill("Entnahme Testperson A");
+  await buchung.getByLabel("Konto Zeile 1").fill("1800");
+  await buchung.getByLabel("Soll Zeile 1").fill("119,00");
+  await buchung.getByLabel("Steuerschlüssel Zeile 2").selectOption("USt19");
+  await buchung.getByLabel("Haben Zeile 2").fill("119,00");
+  await buchung.getByRole("button", { name: "Buchen" }).click();
+  const gesellschafter = buchung.getByLabel("Gesellschafter");
+  await expect(gesellschafter).toBeFocused();
+  await expect(gesellschafter).toHaveAccessibleDescription(/Wähle den Gesellschafter der Einlage oder Entnahme\./);
+  await gesellschafter.selectOption("1");
+  await buchung.getByRole("button", { name: "Buchen" }).click();
+  await expect(page).toHaveURL(/\/buchungen\?/);
+
+  await gehe(page, `/jahreserklaerung/${year}`);
+  await expect(feststellung.getByRole("row", { name: /Testperson A/ })).toContainText("119,00");
+  const kapital = page.locator("#kapitalkonten");
+  await expect(kapital.getByRole("heading", { name: `Kapital- und Privatkonten ${year}` })).toBeVisible();
+  const zeileA = kapital.getByRole("row", { name: /Testperson A/ });
+  await expect(zeileA).toContainText("119,00");
+  await kapital.getByText(`Anfangsstand am 1. Januar ${year} eintragen`).click();
+  const anfang = kapital.getByRole("form", { name: "Anfangsstand speichern" });
+  await anfang.getByLabel("1 · Testperson A").fill("zehn");
+  await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
+  await expect(anfang.getByLabel("1 · Testperson A")).toHaveAccessibleDescription(/Betrag in Euro/);
+  await anfang.getByLabel("1 · Testperson A").fill("1.000,00");
+  await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
+  await expect(anfang.getByText("Anfangsstand gespeichert.")).toBeVisible();
+  await expect(zeileA).toContainText("1.000,00");
+
+  // Nachträgliche Zuordnung (#2540): eine Entnahme ohne Gesellschafter, wie aus einem Import, ordnet man auf der Seite zu
+  await entnahmeOhneGesellschafter();
+  await gehe(page, `/jahreserklaerung/${year}`);
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toContainText("23,80");
+  const zuordnung = page.getByRole("form", { name: /^Zuordnen: .*Entnahme aus dem Import/ });
+  const zuordnen = zuordnung.getByRole("button", { name: "Zuordnen" });
+  // Ohne Wahl meldet das Feld den Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe)
+  await zuordnen.click();
+  const wahl = zuordnung.getByLabel("Gesellschafter");
+  await expect(wahl).toBeFocused();
+  await expect(wahl).toHaveAccessibleDescription(/Wähle den Gesellschafter der Einlage oder Entnahme\./);
+  await wahl.selectOption("2");
+  await zuordnen.click();
+  const abschnitt = page.locator("#zuordnung");
+  await expect(abschnitt.getByText("Zugeordnet.")).toBeVisible();
+  await expect(abschnitt.getByRole("list", { name: "Protokoll der Zuordnung" })).toContainText("Testperson B statt ohne Gesellschafter");
+  await expect(zuordnung.getByRole("button", { name: "Zuordnung ändern" })).toBeVisible();
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("23,80");
+  // Ohne offene Bewegung fällt die Zeile „Ohne Zuordnung“ weg
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
 });
+
+/**
+ * Legt wie ein Import eine Entnahme ohne Gesellschafter an, direkt in der Datenbank des Durchlaufs (die Oberfläche verlangt
+ * den Gesellschafter); wie in gesellschafterbeschluss.spec.ts gesperrt und damit versiegelt
+ */
+async function entnahmeOhneGesellschafter() {
+  const sql = postgres(databaseUrlFuer("gbr"), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-gbr', true)`;
+      const [buchung] = await tx`insert into journal_entries(date, description, source_type, source_id, kontenrahmen)
+        values(${currentDay()}, 'Entnahme aus dem Import', 'import', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines(entry_id, account, debit, credit) values (${buchung!.id}, '1800', 2380, 0), (${buchung!.id}, '8400', 0, 2380)`;
+      await tx`update journal_entries set locked_at = now() where id = ${buchung!.id}`;
+    });
+  } finally {
+    await sql.end();
+  }
+}

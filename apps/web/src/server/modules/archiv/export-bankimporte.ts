@@ -4,11 +4,13 @@ import { db, schema } from "../../db/index.ts";
 import { csv, iso, money } from "./csv.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { KLAERUNGEN_HEADER, klaerungenFuerArchiv, QUELLEN_HEADER, quellenFuerArchiv } from "./export-importvertrag.ts";
+import { vonHandDatei } from "./export-von-hand.ts";
 import { berlinStart, yearEnd, yearStart } from "./jahr.ts";
 
 /*
  * Bankimporte im Jahresarchiv: das Importprotokoll `bank/importe.csv` und, für Abrufe nach dem Importvertrag (#306), die
- * Herkunft der Umsätze `bank/quellen.csv` und die Klärungen von Konflikten `bank/klaerungen.csv`. export.ts bindet die
+ * Herkunft der Umsätze `bank/quellen.csv`, die Klärungen von Konflikten `bank/klaerungen.csv` und die Umsätze von Hand
+ * `bank/von-hand.csv` (#1867). export.ts bindet die
  * Datei ein; sie selbst nimmt von dort nur den Typ `ArchiveFile`.
  */
 
@@ -93,4 +95,6 @@ export async function* bankImportFiles(
   if (quellen) yield { path: "bank/quellen.csv", content: csv(QUELLEN_HEADER, quellen), compress: true };
   const klaerungen = await klaerungenFuerArchiv(year);
   if (klaerungen) yield { path: "bank/klaerungen.csv", content: csv(KLAERUNGEN_HEADER, klaerungen), compress: true };
+  const vonHand = await vonHandDatei(year);
+  if (vonHand) yield vonHand;
 }

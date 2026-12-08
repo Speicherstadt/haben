@@ -1,3 +1,4 @@
+import { isEinzelunternehmen } from "@haben/core";
 import {
   abgabefrist,
   dauerfristActive,
@@ -107,7 +108,7 @@ export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies,
 export async function zmFristen(c: Kontext): Promise<Frist[]> {
   const fristen: Frist[] = [];
   // Zusammenfassende Meldung je Quartal mit sonstigen Leistungen ins EU-Ausland, bis zum 25. nach Quartalsende (§ 18a Abs. 2
-  // UStG); nur Quartale mit solchen Umsätzen, erledigt mit der ersten Echtübermittlung
+  // UStG); nur Quartale mit solchen Umsätzen, erledigt mit der ersten Echtübermittlung oder dem Vermerk der Abgabe außerhalb
   for (const quartal of await zmQuartale()) {
     const datum = zmFrist(quartal.year, quartal.month - 40);
     if (!c.relevant(datum, !quartal.sent)) continue;
@@ -139,7 +140,7 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
     const forms = [
       ...(ust ? (["ust"] as const) : []),
       ...(kapitalgesellschaft ? (["kst", "gewst", "ebilanz"] as const) : (["euer"] as const)),
-      ...(c.company.rechtsform === "einzelunternehmen" && c.company.taxpayer.a ? (["est"] as const) : []),
+      ...(isEinzelunternehmen(c.company.rechtsform) && c.company.taxpayer.a ? (["est"] as const) : []),
     ];
     for (const form of forms) {
       const erledigt = sentForms.has(`${form}-${year}`);
@@ -163,7 +164,7 @@ export function vorauszahlungFristen(c: Kontext): Frist[] {
   const fristen: Frist[] = [];
   // Einkommensteuer-Vorauszahlungen; ob welche festgesetzt sind, steht im Bescheid. Wer keine zahlt, schaltet die
   // Hinweise in den Einstellungen ab (#1240) und bekommt dann auch keinen Kalendereintrag
-  if (c.company.taxpayer.a && c.company.rechtsform === "einzelunternehmen" && !c.company.taxpayer.keineVorauszahlungen) {
+  if (c.company.taxpayer.a && isEinzelunternehmen(c.company.rechtsform) && !c.company.taxpayer.keineVorauszahlungen) {
     for (const year of [Number(c.today.slice(0, 4)), Number(c.today.slice(0, 4)) + 1]) {
       for (const [index, datum] of vorauszahlungstermine(year, c.bundesland).entries()) {
         if (datum < c.today || datum > c.bis) continue;

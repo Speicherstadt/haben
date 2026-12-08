@@ -3,7 +3,7 @@ import { mapSevCreditNote, mapSevInvoice } from "./map.ts";
 import type { SevCreditNote, SevDocumentPos, SevInvoice } from "./types.ts";
 
 /*
- * docs/sevdesk-belege.md: Die Aufteilung nach Steuersatz kommt aus den Positionen. Heben sie sich brutto auf, zeigt die Steuer
+ * docs/sevdesk.md: Die Aufteilung nach Steuersatz kommt aus den Positionen. Heben sie sich brutto auf, zeigt die Steuer
  * die Richtung. Beträge erfunden.
  */
 

@@ -1,11 +1,16 @@
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { privatSeite, type Kontenrahmen, type Rechtsform } from "@haben/core";
+import { and, eq, notInArray, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany } from "./company.ts";
 
-export const gbrPartnerNumberSchema = z.number().int().min(1).max(9999);
+export const gbrPartnerNumberSchema = z
+  .number("Beteiligtennummer fehlt.")
+  .int("Beteiligtennummer von 1 bis 9999.")
+  .min(1, "Beteiligtennummer von 1 bis 9999.")
+  .max(9999, "Beteiligtennummer von 1 bis 9999.");
 export const gbrPartnerSchema = z.object({
   number: gbrPartnerNumberSchema,
   name: z.string().trim().min(1, "Name fehlt").max(200),
@@ -94,6 +99,15 @@ export async function gleicheTeileFestschreiben(tx: Tx, year: number): Promise<v
   await tx.insert(s).values(partner.map((p) => ({ year, partnerNumber: p.number, weight: 1 })));
 }
 
+/**
+ * Gesellschafter einer Buchung (#2540): der an der Buchung, sonst die jüngste nachträgliche Zuordnung (gbr_assignments).
+ * Ein Storno folgt der Zuordnung der aufgehobenen Buchung (reverses_id). `buchung` ist die Tabelle oder ihr Alias im Aufrufer.
+ */
+export function gbrPartnerDerBuchung(buchung: SQL = sql`${schema.journalEntries}`): SQL<number | null> {
+  return sql<number | null>`coalesce(${buchung}.gbr_partner_number, (select z.partner_number from gbr_assignments z
+    where z.journal_entry_id = coalesce(${buchung}.reverses_id, ${buchung}.id) order by z.version desc limit 1))`;
+}
+
 /** Geldbewegungen in der GbR benötigen eine explizite Person, bei anderen Rechtsformen ist das Feld unzulässig. */
 export async function gbrPartnerForPosting(tx: Tx, isGbrMovement: boolean, number: number | undefined): Promise<number | null> {
   if (!isGbrMovement) {
@@ -104,4 +118,18 @@ export async function gbrPartnerForPosting(tx: Tx, isGbrMovement: boolean, numbe
   const [partner] = await tx.select({ number: schema.gbrPartners.id }).from(schema.gbrPartners).where(eq(schema.gbrPartners.id, number!));
   if (!partner) throw new UserError("Gesellschafter nicht gefunden.");
   return partner.number;
+}
+
+/** Ob eine Buchung der GbR ein Privatkonto berührt (privatSeite): Dann gehört sie zu Einlagen oder Entnahmen eines Gesellschafters */
+export function gbrPrivatZeilen(books: { rechtsform: Rechtsform; kontenrahmen: Kontenrahmen }, lines: readonly { account: string }[]): boolean {
+  return books.rechtsform === "gbr" && lines.some((line) => privatSeite(books.kontenrahmen, line.account) !== null);
+}
+
+/**
+ * Gesellschafter für einen privat bezahlten Beleg, einen Privatanteil oder eine manuelle Buchung (#2540). Anders als Bank
+ * und Kasse ist er auf dem Server freiwillig, weil der Lauf der Dauerbelege ohne bucht (dauerbelege-lauf.ts); die Buchung
+ * steht dann in der Feststellung unter „ohne Zuordnung“. Die Oberfläche verlangt ihn. Gewählt nur bei einer Buchung auf ein Privatkonto der GbR (gbrPrivatZeilen).
+ */
+export async function gbrPartnerWahl(tx: Tx, privat: boolean, number: number | undefined): Promise<number | null> {
+  return number === undefined ? null : gbrPartnerForPosting(tx, privat, number);
 }

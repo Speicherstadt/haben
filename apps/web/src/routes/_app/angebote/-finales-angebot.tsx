@@ -183,7 +183,7 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
         {quote.taxTreatment !== "regulaer" && (
           <>
             <dt>Besteuerung</dt>
-            <dd>{TAX_TREATMENTS[quote.taxTreatment].label}</dd>
+            <dd>{TAX_TREATMENTS[quote.taxTreatment].kurz}</dd>
           </>
         )}
         <dt>Festgeschrieben</dt>

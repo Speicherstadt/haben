@@ -593,7 +593,7 @@ test("Seitenwechsel über einen Link im Inhalt setzt den Fokus auf den Inhalt", 
   await page.getByRole("main").getByRole("link", { name: "Neue Rechnung" }).focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/rechnungen\/neu$/);
-  await expect(page.getByRole("button", { name: "Entwurf speichern" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Speichern", exact: true })).toBeVisible();
   await expect(page.getByRole("main")).toBeFocused();
 });
 

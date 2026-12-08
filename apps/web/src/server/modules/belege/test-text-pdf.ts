@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-/** Für Tests: PDFs mit Textschicht ohne weiteres Werkzeug (#329) */
+/** Für Tests: PDFs mit Textschicht ohne weiteres Werkzeug (#329), dazu eine Seite wie aus dem Scanner (#2155) */
 
 /** Ob pdftotext (poppler-utils) da ist, wie im Dev-Container und in der CI; ohne fallen die Tests damit aus */
 export const hasPdftotext = (() => {
@@ -37,6 +37,38 @@ export function textPdf(pages: string[]): Uint8Array {
     kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`));
   }
   objects[1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
+  return datei(objects, catalog);
+}
+
+/**
+ * Eine Seite, die nur aus einem Bild besteht, wie ein Scan in Farbe: Jedes Pixel weicht vom nächsten ab wie beim
+ * Rauschen eines Sensors, aus einer festen Saat, damit die Datei jedes Mal dieselbe ist. Ein Streifen, so breit wie das
+ * kleinste Seitenbild (600 Pixel): Dort kommt er ohne Vergrößerung an. Stark vergrößert (ab 1600 Pixeln) wiederholen
+ * sich die Pixel, das JPEG ist dann nicht mehr deutlich kleiner, und der Baustein liefert ein PNG.
+ */
+export function scanPdf(): Uint8Array {
+  const [breite, hoehe] = [600, 86];
+  let saat = 4711;
+  const rauschen = (): number => {
+    saat = (saat * 1664525 + 1013904223) >>> 0;
+    return 215 + ((saat >>> 24) % 32);
+  };
+  const daten = Array.from({ length: hoehe }, () => String.fromCharCode(...Array.from({ length: breite * 3 }, rauschen))).join("");
+  const inhalt = "q 595 0 0 85 0 0 cm /Im Do Q";
+  return datei(
+    [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 85] /Resources << /XObject << /Im 5 0 R >> >> /Contents 4 0 R >>",
+      `<< /Length ${inhalt.length} >>\nstream\n${inhalt}\nendstream`,
+      `<< /Type /XObject /Subtype /Image /Width ${breite} /Height ${hoehe} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${daten.length} >>\nstream\n${daten}\nendstream`,
+    ],
+    1,
+  );
+}
+
+/** Die Objekte als Datei, ab 1 in ihrer Reihenfolge nummeriert */
+function datei(objects: string[], catalog: number): Uint8Array {
   let out = "%PDF-1.4\n";
   const offsets: number[] = [];
   objects.forEach((body, i) => {

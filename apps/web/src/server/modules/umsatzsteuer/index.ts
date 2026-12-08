@@ -35,6 +35,7 @@ export { loadZmProtocol, submitZm, zmOverview, zmQuartale, zmSubmissions, type Z
 export { VatError } from "./vat.ts";
 export { uebernommeneJahre } from "./uebernommen.ts";
 export { filingsFor, loadFilingProtocol, vermerkeAbgabe, type VatReturnFiling, type VermerkInput } from "./vermerk.ts";
+export { loadZmVermerkProtocol, vermerkeZmAbgabe, ZM_KENNUNG_MAX, zmVermerk, type ZmVermerk, type ZmVermerkInput } from "./zm-vermerk.ts";
 export { assertUstvaOffen, ustvaLabels, ustvaOpenItems, ustvaPosten, ustvaPostenForPeriod, type UstvaPostenUebersicht } from "./zahlung.ts";
 export { gesendeteAbweichungen, gesendetText, type GesendetAbweichung } from "./gesendet-pruefen.ts";
 export { quartalVon, ZM_POSTEN, zmAbweichungen, zmAbweichungenImJahr, type ZmAbweichung } from "./zm-pruefen.ts";

@@ -18,6 +18,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
   let jahreserklaerung: typeof import("./index.ts");
   let buchhaltung: typeof import("../buchhaltung/index.ts");
   let archiv: typeof import("../archiv/index.ts");
+  let bank: typeof import("../bank/index.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -25,6 +26,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
     jahreserklaerung = await import("./index.ts");
     buchhaltung = await import("../buchhaltung/index.ts");
     archiv = await import("../archiv/index.ts");
+    bank = await import("../bank/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -32,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate annual_submissions, year_closings, journal_entries, gbr_partners, gbr_shares, company cascade`;
+    await leeren(sql)`truncate cash_entries, annual_submissions, year_closings, journal_entries, gbr_partners, gbr_shares, company cascade`;
   });
 
   /** GbR mit zwei Gesellschaftern und einem Erlös von 119,00 €: Gewinn laut EÜR 11.900 Cent (wie gbr.test.ts) */
@@ -146,6 +148,93 @@ describe.skipIf(!testDatabaseUrl)("GbR: Feststellung mit dem Vermerk der Anlage 
     const csv = text(unzipSync(Buffer.concat(chunks))["steuer/feststellung.csv"]);
     expect(csv).toContain("2025;1;Testperson A;1;2;59,50;");
     expect(csv).not.toContain("89,25");
+  }, 60_000);
+
+  /*
+   * Bar über die Kasse: Manuelle Buchungen nimmt Haben in einem gemeldeten Jahr nicht mehr an (gemeldet.ts), die Kasse
+   * mit dem Tag der Bewegung schon. Die Einlage vor dem Vermerk deckt die späteren Entnahmen.
+   */
+  const kasse = (kind: "einlage" | "entnahme", date: string, amount: number, partnerNumber?: number) =>
+    bank.createCashEntry(actor, { kind, date, amount, partnerNumber }, HEUTE);
+
+  for (const [kontenrahmen, versteuerung] of [
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const) {
+    it(`nennt Einlagen und Entnahmen, die nach dem Vermerk im abgegebenen Jahr gebucht sind (${kontenrahmen}, ${versteuerung})`, async () => {
+      await gbrMitGewinn(kontenrahmen, versteuerung);
+      await kasse("einlage", "2025-06-01", 100_000, 2);
+      await euerVermerken();
+      expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([]);
+      await kasse("entnahme", "2025-12-20", 50_000, 1);
+      await kasse("einlage", "2025-12-22", 3_000, 2);
+      expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([
+        "1 · Testperson A: Entnahmen 500,00\u00a0€ statt 0,00\u00a0€",
+        "2 · Testperson B: Einlagen 1.030,00\u00a0€ statt 1.000,00\u00a0€",
+      ]);
+    }, 60_000);
+  }
+
+  // Eine Zuordnung nach dem Vermerk sperrt nichts, die Seite nennt sie als Abweichung
+  it("nennt eine Zuordnung nach dem Vermerk als Abweichung und archiviert den abgegebenen Stand (SKR03, Ist)", async () => {
+    await gbrMitGewinn("SKR03", "ist");
+    await euerVermerken();
+    const [entnahme] = await jahreserklaerung.gbrOhneZuordnung(2025);
+    expect(entnahme).toMatchObject({ entnahmen: 11_900, partnerNumber: null });
+    expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([]);
+    await jahreserklaerung.assignGbrPartner(actor, { entryId: entnahme!.entryId, partnerNumber: 1 });
+    expect((await jahreserklaerung.gbrFeststellung(2025, 11_900)).abweichungen).toEqual([
+      "1 · Testperson A: Entnahmen 119,00\u00a0€ statt 0,00\u00a0€",
+      "Ohne Zuordnung: Entnahmen 0,00\u00a0€ statt 119,00\u00a0€",
+    ]);
+    // Das Archiv behält den abgegebenen Stand: die Entnahme ohne Zuordnung
+    expect((await abgelegt()).rows.find((r) => r.number === 1)).toMatchObject({ gewinnanteil: 5_950 });
+    expect(((await abgelegt()) as unknown as { ohneZuordnung: { entnahmen: number } }).ohneZuordnung.entnahmen).toBe(11_900);
+  }, 60_000);
+
+  // Ohne Beteiligtennummer kommen Bewegungen etwa aus dem Import; die Kasse verlangt bei zwei Gesellschaftern eine Nummer
+  it("nennt geänderte Einlagen und Entnahmen ohne Zuordnung", async () => {
+    const { feststellungAbweichungen } = await import("./gbr.ts");
+    const stand = (entnahmen: number) => ({
+      year: 2025,
+      gewinn: 11_900,
+      gewichtSumme: 2,
+      rows: [
+        { number: 1, name: "Testperson A", gewicht: 1, gewinnanteil: 5_950, einlagen: 0, entnahmen: 0 },
+        { number: 2, name: "Testperson B", gewicht: 1, gewinnanteil: 5_950, einlagen: 0, entnahmen: 0 },
+      ],
+      ohneZuordnung: { einlagen: 0, entnahmen },
+    });
+    expect(feststellungAbweichungen(stand(11_900), stand(13_900))).toEqual(["Ohne Zuordnung: Entnahmen 139,00\u00a0€ statt 119,00\u00a0€"]);
+    expect(feststellungAbweichungen(stand(11_900), stand(11_900))).toEqual([]);
+  });
+
+  // Ein Vermerk, dessen Feststellung keine Einlagen und Entnahmen trägt, meldet dafür nichts, statt jede Bewegung als neu
+  it("meldet bei einem Vermerk ohne festgehaltene Einlagen und Entnahmen dafür keine Abweichung", async () => {
+    await gbrMitGewinn("SKR03", "ist");
+    const feststellung = {
+      year: 2025,
+      gewinn: 11_900,
+      gewichtSumme: 2,
+      rows: [
+        { number: 1, name: "Testperson A", gewicht: 1, gewinnanteil: 5_950 },
+        { number: 2, name: "Testperson B", gewicht: 1, gewinnanteil: 5_950 },
+      ],
+    };
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', ${actor}, true)`;
+      await tx`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, filed_on, note, figures, request_xml, response_xml, server_response_xml)
+        values ('euer', 2025, 'vermerk', true, 0, 'Außerhalb von Haben abgegeben', 'EUER12345678', '2026-01-10', 'Älterer Vermerk.', ${JSON.stringify({ amount: 11_900, feststellung })}::jsonb, '', '', '')`;
+    });
+    await stammdaten.saveGbrShares(actor, 2025, [
+      { partnerNumber: 1, weight: 1 },
+      { partnerNumber: 2, weight: 1 },
+    ]);
+    await kasse("einlage", "2025-06-01", 100_000, 2);
+    await kasse("entnahme", "2025-12-20", 50_000, 1);
+    const ergebnis = await jahreserklaerung.gbrFeststellung(2025, 11_900);
+    expect(ergebnis.abgegeben).toEqual({ filedOn: "2026-01-10" });
+    expect(ergebnis.abweichungen).toEqual([]);
   }, 60_000);
 
   const archivCsv = async () => {

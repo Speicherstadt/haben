@@ -47,8 +47,8 @@ describe("RecurringLineRow", () => {
   it("markiert nach dem Speichern genau die Felder mit Fehler, jedes mit seiner Meldung", () => {
     const html = render(true);
     const id = (feld: string) => `pos-fehler-${line.key}-${feld}`;
-    expect(eingabe(html, "Beschreibung Position 1")).toContain(`aria-invalid="true"`);
-    expect(eingabe(html, "Beschreibung Position 1")).toContain(`aria-describedby="${id("beschreibung")}"`);
+    expect(eingabe(html, "Bezeichnung Position 1")).toContain(`aria-invalid="true"`);
+    expect(eingabe(html, "Bezeichnung Position 1")).toContain(`aria-describedby="${id("beschreibung")}"`);
     expect(eingabe(html, "Menge Position 1")).toContain(`aria-invalid="true"`);
     expect(eingabe(html, "Menge Position 1")).toContain(`aria-describedby="${id("menge")}"`);
     expect(eingabe(html, "Einzelpreis Position 1 in Euro")).not.toContain("aria-invalid");
@@ -109,5 +109,45 @@ describe("Position zu 0,00 € in der Vorlage (#2430)", () => {
     const { html } = zeile(9500);
     expect(html).not.toContain("pos-null-");
     expect(eingabe(html, "Einzelpreis Position 1 in Euro")).not.toContain("aria-describedby");
+  });
+});
+
+describe("Beschreibung der Position in der Vorlage wie im Rechnungseditor (#2642)", () => {
+  function zeile(detail: string) {
+    const l = lineState({ description: "Wartung {monat}", detail, quantity: 1000, unit: "Psch.", unitPrice: 9500, taxRate: 1900 });
+    return renderToStaticMarkup(
+      createElement(() =>
+        RecurringLineRow({
+          line: l,
+          parsed: parseLine(l, false),
+          index: 0,
+          special: false,
+          amountLabel: "Netto",
+          units: [],
+          meldung: () => undefined,
+          removable: false,
+          griff: null,
+          nummer: "1",
+          arbeitskosten: false,
+          update: () => undefined,
+          remove: () => undefined,
+        }),
+      ),
+    );
+  }
+
+  it("leer steht sie hinter „Beschreibung ergänzen“", () => {
+    const html = zeile("");
+    expect(html).toContain(`aria-label="Beschreibung ergänzen zu Position 1"`);
+    expect(html).not.toContain("<textarea");
+  });
+
+  it("mit Inhalt steht das Feld offen, mit Namen und Platzhalter wie im Rechnungseditor", () => {
+    const html = zeile("Updates im {monat}");
+    const feld = html.match(/<textarea[^>]*>/)?.[0] ?? "";
+    expect(feld).toContain(`aria-label="Beschreibung zu Position 1 (optional)"`);
+    expect(feld).toContain(`placeholder="Beschreibung zu Position 1"`);
+    expect(html).toContain("Updates im {monat}</textarea>");
+    expect(html).not.toContain("Beschreibung ergänzen");
   });
 });

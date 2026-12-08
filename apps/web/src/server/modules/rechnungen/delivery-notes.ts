@@ -1,13 +1,14 @@
-import { deliveryRemainder, inMillis, overDeliveries, type Millis } from "@haben/core";
-import { buildDeliveryNoteDraftPdf, buildDeliveryNotePdf } from "@haben/dokumente";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { deliveryRemainder, inMillis, LINE_DETAIL_MAX } from "@haben/core";
+import { buildDeliveryNotePdf } from "@haben/dokumente";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
+import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
+import type { ExternalReference } from "./external-reference.ts";
 import { deliveryNoteContent } from "./order-documents.ts";
 
 /*
@@ -20,16 +21,27 @@ import { deliveryNoteContent } from "./order-documents.ts";
 
 export class DeliveryNoteError extends UserError {}
 
+/** Der Lieferschein ist schon festgeschrieben; die REST-API antwortet darauf mit 409 */
+export class DeliveryNoteLockedError extends DeliveryNoteError {}
+
 const date = z.iso.date().refine((value) => {
   const year = Number(value.slice(0, 4));
   return year >= ERSTES_JAHR && year <= LETZTES_JAHR;
 }, `Das Datum muss zwischen ${ERSTES_JAHR} und ${LETZTES_JAHR} liegen.`);
 
+const lineSchema = z.strictObject({
+  position: z.int().min(1).max(10_000).describe("Nummer der Position in der Auftragsbestätigung"),
+  quantity: inMillis(z.number().int().min(0).max(1_000_000_000)).describe("Menge dieser Lieferung in Tausendsteln: 1 Stück = 1000"),
+  detail: z.string().trim().max(LINE_DETAIL_MAX).optional().describe("Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern"),
+});
+
 export const deliveryNoteDraftSchema = z.strictObject({
   issueDate: date,
   deliveryDate: date,
   note: z.string().max(5000),
-  lines: z.array(z.strictObject({ position: z.int().min(1).max(10_000), quantity: inMillis(z.number().int().min(0).max(1_000_000_000)) })).max(500),
+  /** fehlt = bleibt, null = die des Kunden */
+  deliveryAddress: deliveryAddressSchema.nullable().optional(),
+  lines: z.array(lineSchema).max(500),
 });
 export type DeliveryNoteDraftInput = z.input<typeof deliveryNoteDraftSchema>;
 
@@ -37,51 +49,123 @@ const drafts = schema.deliveryNoteDrafts;
 const finals = schema.deliveryNotes;
 const confirmations = schema.orderConfirmations;
 
-/** Je Position der Bestätigung die auf festgeschriebenen Lieferscheinen gelieferte Menge */
-async function deliveredByPosition(q: Db | Tx, confirmationId: string): Promise<Map<number, Millis>> {
-  const rows = await q.execute<{ position: number; delivered: string }>(sql`
-    select (l ->> 'position')::int as position, sum((l ->> 'quantity')::bigint) as delivered
+/**
+ * Geliefert je (Bestätigung, Position) auf festgeschriebenen Lieferscheinen, für eine oder mehrere Bestätigungen in einer
+ * Abfrage; Schlüssel `${bestätigung}:${position}`
+ */
+export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: string[]): Promise<Map<string, number>> {
+  if (confirmationIds.length === 0) return new Map();
+  const rows = await q.execute<{ confirmation: string; position: number; delivered: string }>(sql`
+    select ${finals.orderConfirmationId} as confirmation, (l ->> 'position')::int as position, sum((l ->> 'quantity')::bigint) as delivered
       from ${finals}, jsonb_array_elements(${finals.document} -> 'lines') l
-     where ${finals.orderConfirmationId} = ${confirmationId}
-     group by 1`);
-  return new Map(rows.map((r) => [Number(r.position), Number(r.delivered)]));
+     where ${finals.orderConfirmationId} in (${sql.join(
+       confirmationIds.map((id) => sql`${id}`),
+       sql`, `,
+     )})
+     group by 1, 2`);
+  return new Map(rows.map((r) => [`${r.confirmation}:${r.position}`, Number(r.delivered)]));
 }
 
 /** Bestätigung mit ihren Positionen und der schon gelieferten Menge je Position */
-async function orderState(q: Db | Tx, confirmationId: string) {
+export async function orderState(q: Db | Tx, confirmationId: string) {
   const [confirmation] = await q.select().from(confirmations).where(eq(confirmations.id, confirmationId));
   if (!confirmation) throw new DeliveryNoteError("Auftragsbestätigung nicht gefunden.");
-  const delivered = await deliveredByPosition(q, confirmationId);
+  const delivered = await deliveredByConfirmation(q, [confirmationId]);
   // Optionale und alternative Positionen hat eine Bestätigung nicht, sie übernimmt nur die gewählten
-  const order = confirmation.document.lines.map((line) => ({ ...line, delivered: delivered.get(line.position) ?? 0 }));
+  const order = confirmation.document.lines.map((line) => ({ ...line, delivered: delivered.get(`${confirmationId}:${line.position}`) ?? 0 }));
   return { confirmation, order };
 }
 
 async function lockDraft(tx: Tx, id: string) {
   const [draft] = await tx.select().from(drafts).where(eq(drafts.id, id)).for("update");
-  if (!draft) throw new DeliveryNoteError("Lieferschein nicht gefunden oder schon festgeschrieben.");
-  return draft;
+  if (draft) return draft;
+  const [final] = await tx.select({ id: finals.id }).from(finals).where(eq(finals.id, id));
+  if (final) throw new DeliveryNoteLockedError("Der Lieferschein ist festgeschrieben und lässt sich nicht mehr ändern oder löschen.");
+  throw new DeliveryNoteError("Lieferschein nicht gefunden.");
+}
+
+type DraftLines = z.output<typeof deliveryNoteDraftSchema>["lines"];
+
+/**
+ * Positionen gegen die Bestätigung prüfen: jede höchstens einmal, nur Positionen der Bestätigung, und mit dem angehängten
+ * Text nicht länger als ein Positionstext (#2433). `felder` nennt den Pfad im Body der REST-API.
+ */
+function checkLines(order: { position: number; detail?: string }[], lines: DraftLines) {
+  const detailOf = new Map(order.map((line) => [line.position, line.detail ?? ""]));
+  const seen = new Set<number>();
+  lines.forEach((line, i) => {
+    const current = detailOf.get(line.position);
+    if (current === undefined)
+      throw new DeliveryNoteError(`Position ${line.position} gehört nicht zur Auftragsbestätigung.`, { felder: [`lines.${i}.position`] });
+    if (seen.has(line.position)) throw new DeliveryNoteError(`Position ${line.position} steht zweimal im Lieferschein.`, { felder: [`lines.${i}.position`] });
+    seen.add(line.position);
+    if (line.detail && withDetail(current, line.detail).length > LINE_DETAIL_MAX) {
+      throw new DeliveryNoteError(`Der Text der Position ${line.position} wäre länger als ${LINE_DETAIL_MAX} Zeichen.`, { felder: [`lines.${i}.detail`] });
+    }
+  });
+}
+
+/** Text der Position mit dem angehängten in einer neuen Zeile, wie `lineDetails` bei der Rechnung aus dem Angebot (#2473) */
+export const withDetail = (text: string, added: string | undefined) => (added ? (text ? `${text}\n${added}` : added) : text);
+
+/** Angaben für einen neuen Entwurf; was fehlt, kommt aus der Bestätigung (REST-API, #2433) */
+export interface NewDeliveryNote {
+  issueDate?: string;
+  deliveryDate?: string;
+  note?: string;
+  /** fehlt = die der Bestätigung, null = die des Kunden */
+  deliveryAddress?: z.output<typeof deliveryAddressSchema> | null;
+  /** fehlt = jede Position mit ihrer Restmenge; sonst nur die genannten */
+  lines?: DraftLines;
+}
+
+export const byReference = (table: typeof drafts | typeof finals, reference: ExternalReference) =>
+  and(eq(table.externalSource, reference.externalSource), eq(table.externalId, reference.externalId));
+
+/** Entwurf oder festgeschriebener Lieferschein mit dieser externen Referenz */
+export async function findDeliveryNoteByReference(reference: ExternalReference, q: Db | Tx = db): Promise<string | null> {
+  const [draft] = await q.select({ id: drafts.id }).from(drafts).where(byReference(drafts, reference));
+  if (draft) return draft.id;
+  const [final] = await q.select({ id: finals.id }).from(finals).where(byReference(finals, reference));
+  return final?.id ?? null;
 }
 
 /**
- * Neuer Entwurf zur Bestätigung: jede Position mit ihrer Restmenge. Geliefert wird am Ende des Leistungszeitraums der
- * Bestätigung wie beim Lieferschein auf Abruf (#1865), mit nur „Leistung ab“ an diesem Tag, ohne Leistungsdatum heute.
+ * Neuer Entwurf zur Bestätigung, ohne Angaben jede Position mit ihrer Restmenge. Geliefert wird am Ende des
+ * Leistungszeitraums der Bestätigung wie beim Lieferschein auf Abruf (#1865), mit nur „Leistung ab“ an diesem Tag, ohne
+ * Leistungsdatum heute. Mit externer Referenz (REST-API) liefert ein zweiter Aufruf den vorhandenen, auch gleichzeitig:
+ * Die Sperre je Referenz reiht beide hintereinander, der eindeutige Index fängt den Rest.
  */
-export async function createDeliveryNoteDraft(actor: string, confirmationId: string, today: string): Promise<{ id: string }> {
+export async function createDeliveryNoteDraft(
+  actor: string,
+  confirmationId: string,
+  today: string,
+  input: NewDeliveryNote = {},
+  reference?: ExternalReference,
+): Promise<{ id: string; created: boolean }> {
   return withActor(actor, async (tx) => {
+    if (reference) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`haben.lieferscheine.${reference.externalSource}.${reference.externalId}`}))`);
+      const existing = await findDeliveryNoteByReference(reference, tx);
+      if (existing) return { id: existing, created: false };
+    }
     const { confirmation, order } = await orderState(tx, confirmationId);
+    if (input.lines) checkLines(order, input.lines);
     const { fuss } = await standardTexte("lieferschein", tx);
+    const doc = confirmation.document;
     const [row] = await tx
       .insert(drafts)
       .values({
         orderConfirmationId: confirmationId,
-        issueDate: today,
-        deliveryDate: confirmation.document.serviceTo ?? confirmation.document.serviceFrom ?? today,
-        note: fuss,
-        lines: order.map((line) => ({ position: line.position, quantity: deliveryRemainder(line.quantity, line.delivered) })),
+        issueDate: input.issueDate ?? today,
+        deliveryDate: input.deliveryDate ?? doc.serviceTo ?? doc.serviceFrom ?? today,
+        note: input.note ?? fuss,
+        lines: input.lines ?? order.map((line) => ({ position: line.position, quantity: deliveryRemainder(line.quantity, line.delivered) })),
+        deliveryAddress: input.deliveryAddress === undefined ? (doc.deliveryAddress ?? null) : input.deliveryAddress,
+        ...(reference ?? {}),
       })
       .returning({ id: drafts.id });
-    return row!;
+    return { id: row!.id, created: true };
   });
 }
 
@@ -90,8 +174,7 @@ export async function updateDeliveryNoteDraft(actor: string, id: string, input: 
   await withActor(actor, async (tx) => {
     const draft = await lockDraft(tx, id);
     const { order } = await orderState(tx, draft.orderConfirmationId);
-    const known = new Set(order.map((line) => line.position));
-    if (values.lines.some((line) => !known.has(line.position))) throw new DeliveryNoteError("Eine Position gehört nicht zur Auftragsbestätigung.");
+    checkLines(order, values.lines);
     await tx
       .update(drafts)
       .set({ ...values, updatedAt: new Date() })
@@ -109,9 +192,10 @@ export async function deleteDeliveryNoteDraft(actor: string, id: string): Promis
 type Draft = typeof drafts.$inferSelect;
 
 /** Inhalt des Lieferscheins aus dem Entwurf: Positionen der Bestätigung mit ihrer Nummer, ohne die ohne Menge */
-async function draftContent(q: Db | Tx, draft: Draft) {
+export async function draftContent(q: Db | Tx, draft: Draft) {
   const { confirmation, order } = await orderState(q, draft.orderConfirmationId);
   const quantities = new Map(draft.lines.map((line) => [line.position, line.quantity]));
+  const added = new Map(draft.lines.map((line) => [line.position, line.detail]));
   const doc = confirmation.document;
   // Die Lieferscheinnummer der Bestätigung nennt der Lieferschein nicht noch einmal
   const { despatchAdvice: _despatchAdvice, ...references } = doc.references ?? {};
@@ -130,10 +214,10 @@ async function draftContent(q: Db | Tx, draft: Draft) {
     language: doc.language ?? "de",
     groupedNumbering: doc.groupedNumbering ?? false,
     references,
-    deliveryAddress: doc.deliveryAddress ?? null,
+    deliveryAddress: draft.deliveryAddress,
     lines: lines.map((line) => ({
       ...line,
-      detail: line.detail ?? "",
+      detail: withDetail(line.detail ?? "", added.get(line.position)),
       itemNumber: line.itemNumber ?? "",
       heading: line.heading ?? "",
       subtotalAfter: line.subtotalAfter ?? false,
@@ -141,7 +225,13 @@ async function draftContent(q: Db | Tx, draft: Draft) {
   };
   const content = await deliveryNoteContent(q, "auftragsbestaetigung", base, draft.note);
   // Die Positionen behalten die Nummer der Bestätigung; über sie zählt die Lieferung
-  return { confirmation, content: { ...content, lines: content.lines.map((line, i) => ({ ...line, position: lines[i]!.position })) } };
+  // Den angehängten Text behält die Zeile auch für sich, damit die REST-API zeigt, was sie angehängt hat
+  const lineOf = (i: number) => {
+    const position = lines[i]!.position;
+    const addedDetail = added.get(position);
+    return { position, ...(addedDetail ? { addedDetail } : {}) };
+  };
+  return { confirmation, content: { ...content, lines: content.lines.map((line, i) => ({ ...line, ...lineOf(i) })) } };
 }
 
 /**
@@ -174,111 +264,10 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
       orderConfirmationId: confirmation.id,
       document,
       pdf: Buffer.from(pdf),
+      externalSource: draft.externalSource,
+      externalId: draft.externalId,
     });
     await tx.delete(drafts).where(eq(drafts.id, id));
     return { id, number };
   });
-}
-
-/** Entwurf mit Mengen je Position der Bestätigung oder festgeschriebener Lieferschein; null, wenn es ihn nicht gibt */
-export async function getDeliveryNote(id: string) {
-  const [draft] = await db.select().from(drafts).where(eq(drafts.id, id));
-  if (draft) {
-    const { confirmation, order } = await orderState(db, draft.orderConfirmationId);
-    const quantities = new Map(draft.lines.map((line) => [line.position, line.quantity]));
-    const lines = order.map((line) => ({
-      position: line.position,
-      description: line.description,
-      unit: line.unit,
-      ordered: line.quantity,
-      delivered: line.delivered,
-      quantity: quantities.get(line.position) ?? 0,
-    }));
-    return {
-      status: "draft" as const,
-      id,
-      number: null,
-      issueDate: draft.issueDate,
-      deliveryDate: draft.deliveryDate,
-      note: draft.note,
-      confirmation: { id: confirmation.id, number: confirmation.number, customer: confirmation.document.buyer.name },
-      lines,
-      overDeliveries: overDeliveries(lines),
-    };
-  }
-  const [row] = await db
-    .select({ number: finals.number, issueDate: finals.issueDate, confirmationId: finals.orderConfirmationId, document: finals.document })
-    .from(finals)
-    .where(eq(finals.id, id));
-  if (!row) return null;
-  const { document } = row;
-  return {
-    status: "final" as const,
-    id,
-    number: row.number,
-    issueDate: row.issueDate,
-    deliveryDate: document.deliveryDate,
-    note: document.note ?? "",
-    confirmation: { id: row.confirmationId, number: document.reference.number, customer: document.buyer.name },
-    lines: document.lines.map((line) => ({ ...line, ordered: null, delivered: null })),
-    overDeliveries: [],
-  };
-}
-
-/** Lieferscheine zu Bestätigungen, Entwürfe zuerst, dann die festgeschriebenen absteigend nach Nummer */
-export async function listDeliveryNotes(filter: { confirmationId: string } | { quoteId: string }) {
-  const of = (column: typeof drafts.orderConfirmationId | typeof finals.orderConfirmationId) =>
-    "confirmationId" in filter
-      ? eq(column, filter.confirmationId)
-      : sql`${column} in (select ${confirmations.id} from ${confirmations} where ${confirmations.quoteId} = ${filter.quoteId})`;
-  const [open, done] = await Promise.all([
-    db
-      .select({ id: drafts.id, issueDate: drafts.issueDate, confirmationId: drafts.orderConfirmationId })
-      .from(drafts)
-      .where(of(drafts.orderConfirmationId))
-      .orderBy(desc(drafts.createdAt)),
-    db
-      .select({ id: finals.id, number: finals.number, issueDate: finals.issueDate, confirmationId: finals.orderConfirmationId })
-      .from(finals)
-      .where(of(finals.orderConfirmationId))
-      .orderBy(desc(finals.numberYear), desc(finals.numberCounter)),
-  ]);
-  return [...open.map((d) => ({ ...d, number: null, status: "draft" as const })), ...done.map((n) => ({ ...n, status: "final" as const }))];
-}
-
-/** Festgeschriebene Lieferscheine, neueste zuerst; wahlweise ein Jahr und ein Teil von Nummer, Kunde oder Nummer der Bestätigung (MCP) */
-export async function listFinalDeliveryNotes(filter: { year?: number; search?: string }) {
-  const customer = sql<string>`${finals.document} #>> '{buyer,name}'`;
-  const confirmationNumber = sql<string>`${finals.document} #>> '{reference,number}'`;
-  const term = filter.search?.trim();
-  return db
-    .select({
-      id: finals.id,
-      number: finals.number,
-      issueDate: finals.issueDate,
-      deliveryDate: sql<string>`${finals.document} ->> 'deliveryDate'`,
-      customer,
-      confirmationNumber,
-    })
-    .from(finals)
-    .where(
-      and(
-        filter.year ? eq(finals.numberYear, filter.year) : undefined,
-        term ? or(...[finals.number, customer, confirmationNumber].map((field) => sql`strpos(lower(${field}), lower(${term})) > 0`)) : undefined,
-      ),
-    )
-    .orderBy(desc(finals.numberYear), desc(finals.numberCounter));
-}
-
-/** PDF: gespeichert, beim Entwurf frisch gesetzt mit „ENTWURF“ */
-export async function deliveryNoteFile(id: string): Promise<{ pdf: Uint8Array; filename: string }> {
-  const [row] = await db
-    .select({ pdf: finals.pdf, number: finals.number, language: sql<string>`${finals.document} ->> 'language'` })
-    .from(finals)
-    .where(eq(finals.id, id));
-  if (row) return { pdf: row.pdf, filename: `${row.language === "en" ? "Delivery-note" : "Lieferschein"}-${row.number}.pdf` };
-  const [draft] = await db.select().from(drafts).where(eq(drafts.id, id));
-  if (!draft) throw new DeliveryNoteError("Lieferschein nicht gefunden.");
-  const { content } = await draftContent(db, draft);
-  return withCustomLayout("lieferschein", await loadLetterhead(), (letterhead) => buildDeliveryNoteDraftPdf({ ...content, ...letterhead }));
 }

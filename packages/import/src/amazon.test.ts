@@ -180,7 +180,7 @@ describe("Amazon-Settlement-Report", () => {
     const files = readdirSync(new URL("../test-fixtures/", import.meta.url)).filter((name) => /^amazon-settlement.*\.txt$/.test(name));
     expect(files.length).toBeGreaterThanOrEqual(4);
     for (const name of files) {
-      const marketplace = parseStatement(fixture(name)).marketplace;
+      const marketplace = parseStatement(fixture(name), name, { rateFor: () => "1.0000" }).marketplace;
       expect(marketplace).toBeDefined();
       expect(AMAZON_MARKETPLACES).toContain(marketplace);
     }
@@ -241,12 +241,12 @@ describe("Amazon-Settlement-Report", () => {
     expect(s.transactions.map((t) => t.type)).toEqual(["Erstattung", "Gebühr", "Auszahlung"]);
   });
 
-  it("ordnet die Sonderzeilen zu: Gebühr, Erstattung, Sonstiges", () => {
+  it("ordnet die Sonderzeilen zu: Gebühr, Erstattung, Ausgleich, Sonstiges", () => {
     const s = parseStatement(fixture("amazon-settlement.txt"));
     const special = s.transactions.filter((t) => !t.purpose.includes("Bestellung") && t.type !== "Auszahlung");
     expect(special.map((t) => [t.bookingDate, t.amount, t.type, t.purpose])).toEqual([
       ["2026-11-03", -119, "Sonstiges", "Sonstiges · Payable to Amazon"],
-      ["2026-11-03", 119, "Sonstiges", "Sonstiges · Cross-Account Debt Adjustment against FR"],
+      ["2026-11-03", 119, "Ausgleich gegen Amazon.fr", "Ausgleich gegen Amazon.fr · Cross-Account Debt Adjustment against FR"],
       ["2026-11-07", -102, "Gebühr", "Gebühr · FBA Inventory Storage Fee · Base fee"],
       ["2026-11-07", -19, "Gebühr", "Gebühr · FBA Inventory Storage Fee · Tax on fee"],
       ["2026-11-09", -4641, "Gebühr", "Gebühr · Subscription Fee"],
@@ -280,13 +280,13 @@ describe("Amazon-Settlement-Report", () => {
     expect(s.warnings).toEqual(["Die Abrechnung nennt mehrere Marktplätze (Amazon.de, Amazon.fr); der Marktplatz wird nicht geprüft."]);
   });
 
-  it("lehnt eine Abrechnung in fremder Währung ab (nur die EUR-Marktplätze)", () => {
+  it("lehnt eine Abrechnung in einer Währung ab, die Haben nicht umrechnet (nur Euro, GBP, PLN, SEK)", () => {
     const f = file([{ type: "Order", order: "1-1", amountType: "ItemPrice", description: "Principal", amount: "10.00", date: "05.11.2026" }], {
       total: "10.00",
-      currency: "GBP",
+      currency: "USD",
     });
     expect(() => parseStatement(f, "amazon-settlement.txt")).toThrow(StatementParseError);
-    expect(() => parseStatement(f, "amazon-settlement.txt")).toThrow(/in GBP\. .*nur in Euro/);
+    expect(() => parseStatement(f, "amazon-settlement.txt")).toThrow(/in USD\. .*Euro, GBP/);
   });
 
   it("warnt, wenn die Summe der Positionen vom Auszahlungsbetrag abweicht", () => {

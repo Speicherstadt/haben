@@ -36,4 +36,4 @@ Was die Schnellsuche findet und warum, steht in `docs/suche.md` und `docs/archit
 
 ## Doku
 
-`docs/suche.md`: Zeile in der Tabelle (gesucht wird in, der Treffer zeigt), bei der Steuerberatung der Absatz dazu; neue Indizes nur, wenn sich `docs/architektur.md` dadurch ändert. Sichtbare Änderung: Screenshots nach Skill `pr-screenshots`.
+`docs/suche.md`: Zeile in der Tabelle (gesucht wird in), bei der Steuerberatung der Absatz dazu; neue Indizes nur, wenn sich `docs/architektur.md` dadurch ändert. Sichtbare Änderung: Screenshots nach Skill `pr-screenshots`.

@@ -1,10 +1,11 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { cancelFints, continueFints } from "../server/functions/fints.ts";
 import { Field } from "./Field.tsx";
+import { KontenWahl } from "./KontenWahl.tsx";
 
 /*
  * Ein Schritt beim Verbinden oder Abrufen über FinTS (#654), zwischen zwei Anfragen an die Bank: TAN-Verfahren oder
@@ -35,46 +36,6 @@ export function useAntwort(onSchritt: (s: Schritt) => Promise<void>) {
     if (s.art !== "fertig") await verwerfen({ data: s.vorgang }).catch(() => undefined);
     await router.invalidate();
   };
-}
-
-/** Die Konten, die die Bank für den Abruf meldet: Nur die angehakten übernimmt Haben */
-function KontenWahl({
-  konten,
-  auswahl,
-  setAuswahl,
-  fehler,
-}: {
-  konten: Extract<Offen, { art: "konten" }>["konten"];
-  auswahl: string[];
-  setAuswahl: (auswahl: string[]) => void;
-  fehler: string | undefined;
-}) {
-  const id = useId();
-  return (
-    <fieldset className="choice-group" aria-describedby={`${id}-hinweis`}>
-      <legend>Konten</legend>
-      <p id={`${id}-hinweis`} className="field-hint" style={{ margin: 0 }}>
-        Nur die angehakten Konten legt Haben an und ruft ihre Umsätze ab.
-      </p>
-      {konten.map((k) => (
-        <label key={k.iban} className="checkbox">
-          <input
-            type="checkbox"
-            checked={auswahl.includes(k.iban)}
-            onChange={(e) => setAuswahl(e.target.checked ? [...auswahl, k.iban] : auswahl.filter((iban) => iban !== k.iban))}
-            aria-invalid={fehler ? true : undefined}
-            aria-describedby={fehler ? `${id}-fehler` : undefined}
-          />
-          {k.name} …{k.iban.slice(-4)}
-        </label>
-      ))}
-      {fehler && (
-        <span id={`${id}-fehler`} className="field-error">
-          {fehler}
-        </span>
-      )}
-    </fieldset>
-  );
 }
 
 /** Was die Bank gerade will: ein TAN-Verfahren oder -Medium wählen, eine TAN eingeben oder in der App freigeben; oder die Konten */
@@ -134,7 +95,12 @@ export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offe
       noValidate
     >
       {schritt.art === "konten" ? (
-        <KontenWahl konten={schritt.konten} auswahl={auswahl} setAuswahl={setAuswahl} fehler={fehler("konten")} />
+        <KontenWahl
+          konten={schritt.konten.map((k) => ({ key: k.iban, name: k.name, iban: k.iban }))}
+          auswahl={auswahl}
+          setAuswahl={setAuswahl}
+          fehler={fehler("konten")}
+        />
       ) : schritt.art === "verfahren" ? (
         <Field
           label={medien.length > 0 ? "TAN-Medium" : "TAN-Verfahren"}

@@ -1,8 +1,19 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { amountError, evatrPruefbar, parseEuro, parsePersonenkonto, plzProblem } from "@haben/core";
+import {
+  amountError,
+  compactIban,
+  evatrPruefbar,
+  ibanProblem,
+  normalizeUstId,
+  parseEuro,
+  parsePersonenkonto,
+  plzProblem,
+  ustIdEingabeProblem,
+} from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { UstIdHinweis } from "./UstIdHinweis.tsx";
+import { ibanAnzeige } from "./IbanInput.tsx";
 import { saveContact } from "../server/functions/contacts.ts";
 import type { Contact, ContactInput } from "../server/modules/stammdaten/index.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -85,10 +96,16 @@ export function ContactForm({
   const [skontoRows, setSkontoRows] = useState(() => toSkontoRows(contact?.skonto ?? []));
   const [weitereOffen, setWeitereOffen] = useState(false);
   const initial = initialValues(contact, prefill);
-  // PLZ und Land hier, weil die Prüfung beim Speichern beide braucht (#914)
+  // PLZ und Land hier, weil die Prüfung beim Speichern beide braucht (#914); IBAN und USt-IdNr., weil beide Felder sie
+  // formatiert bzw. beim Speichern geprüft zeigen
   const [plz, setPlz] = useState(initial.plz);
   const [land, setLand] = useState(initial.land);
-  const pruefung = useSubmitCheck({ plz: plzFehler(contact, land, plz) });
+  const [iban, setIban] = useState(ibanAnzeige(initial.iban));
+  const pruefung = useSubmitCheck({
+    plz: plzFehler(contact, land, plz),
+    ustId: ustIdFehler(contact, ustId),
+    iban: ibanFehler(contact, iban),
+  });
   const { busy, notice, form, onSubmit } = useKontaktSpeichern({ contact, onSaved, onUpdated, ownSkonto, skontoRows, setWeitereOffen, check: pruefung.check });
 
   return (
@@ -106,7 +123,7 @@ export function ContactForm({
       <fieldset className="fieldset-plain" disabled={busy}>
         <ContactBasics initial={initial} isNew={!contact} nextNumber={nextNumber} />
         <ContactAddressFields initial={initial} plz={plz} onPlz={setPlz} land={land} onLand={setLand} plzFehler={pruefung.error("plz")} />
-        <ContactTax initial={initial} ustId={ustId} onUstId={setUstId} ibanSuggestion={ibanSuggestion} />
+        <ContactTax ustId={ustId} onUstId={setUstId} iban={iban} onIban={setIban} error={pruefung.error} ibanSuggestion={ibanSuggestion} />
         <ContactInvoices initial={initial} />
         <ContactWeitereAngaben
           initial={initial}
@@ -237,6 +254,18 @@ function useKontaktSpeichern({
 function plzFehler(contact: Contact | null, land: string, plz: string): string | null {
   if (contact && contact.plz === plz.trim() && contact.land === land) return null;
   return plzProblem(land, plz);
+}
+
+/** Wie der Server (assertUstId): Aufbau je Land, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */
+function ustIdFehler(contact: Contact | null, ustId: string): string | null {
+  if (contact && normalizeUstId(contact.ustId) === normalizeUstId(ustId)) return null;
+  return ustIdEingabeProblem(ustId);
+}
+
+/** Wie der Server (assertIban): Prüfziffer und Länge, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */
+function ibanFehler(contact: Contact | null, iban: string): string | null {
+  if (contact && compactIban(contact.iban) === compactIban(iban)) return null;
+  return ibanProblem(iban);
 }
 
 /** Die Eingaben des Formulars, wie sie gespeichert werden, oder der erste Fehler, den schon der Browser erkennt */

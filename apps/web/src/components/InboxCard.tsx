@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../lib/format.ts";
+import { abrufText } from "../lib/postfach-abruf.ts";
 import { useAction, type Notice } from "../lib/use-action.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { ErrorBanner } from "./ErrorBanner.tsx";
@@ -12,21 +13,7 @@ import { Status, type StatusTone } from "./Status.tsx";
 
 type Data = Awaited<ReturnType<typeof getInbox>>;
 type Settings = Data["settings"];
-type Abruf = Awaited<ReturnType<typeof fetchInboxNow>>;
 type AfterFetch = "seen" | "move" | "delete";
-
-/** Was „Jetzt abrufen“ meldet; Mails nicht freigegebener Absender bleiben ungelesen und zählen nur als Hinweis */
-function abrufText(r: Abruf): string {
-  const ungelesen = r.rejected ? ` ${r.rejected} ${r.rejected === 1 ? "Mail" : "Mails"} nicht freigegebener Absender ungelesen gelassen.` : "";
-  if (r.messages === 0) return `Keine neuen Mails.${ungelesen}`;
-  const teile = [
-    `${r.documents} neue Belege`,
-    r.outgoing ? `${r.outgoing} Ausgangsrechnungen zum Übernehmen` : "",
-    r.duplicates ? `${r.duplicates} schon vorhanden` : "",
-    r.skipped ? `${r.skipped} übersprungen` : "",
-  ];
-  return `${r.messages} ${r.messages === 1 ? "Mail" : "Mails"} gelesen: ${teile.filter(Boolean).join(", ")}.${ungelesen}`;
-}
 
 /** Absenderfreigabe aus dem Textfeld: Einträge durch Komma, Semikolon oder Leerraum getrennt */
 const absender = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
@@ -298,9 +285,9 @@ function NachAbrufFelder({ settings, afterFetch, setAfterFetch }: { settings: Se
       {afterFetch === "delete" && (
         <p className="small muted">
           Haben behält die Anhänge (als Belege bzw. als wartende Ausgangsrechnungen) sowie Absender und Betreff; Mailtext und Original sind danach weg. Mails
-          ohne Anhang, mit Anhängen, die Haben nicht ablegen kann, und zu große Mails löscht Haben nicht; sie bleiben als gelesen markiert im Postfach. Bei
-          manchen Anbietern landet eine gelöschte Mail zunächst im Papierkorb. Der Server muss gezieltes Löschen (UIDPLUS) beherrschen, sonst bricht der Abruf
-          mit einer Meldung ab.
+          ohne möglichen Beleg bleiben ungelesen im Postfach. Mails mit einem Anhang, den Haben nicht ablegen kann, und zu große Mails löscht Haben nicht; sie
+          bleiben als gelesen markiert. Bei manchen Anbietern landet eine gelöschte Mail zunächst im Papierkorb. Der Server muss gezieltes Löschen (UIDPLUS)
+          beherrschen, sonst bricht der Abruf mit einer Meldung ab.
         </p>
       )}
     </>

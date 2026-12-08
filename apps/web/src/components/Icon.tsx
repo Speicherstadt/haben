@@ -145,6 +145,9 @@ const PATHS = {
   pin: <path d="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" />,
   expand: <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  /** Ansicht im Uhrzeigersinn drehen: Blatt mit Pfeil im Viertelkreis darüber (nicht der Kreis von `refresh`) */
+  rotate: <path d="M4 10h10v10H4zM9 5a8 8 0 0 1 8 8M14 10.5l3 3 3-3" />,
   /** Bearbeiten, etwa den gewählten Kontakt im Feld */
   pencil: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />,
   /** Als Artikel speichern: Lesezeichen */

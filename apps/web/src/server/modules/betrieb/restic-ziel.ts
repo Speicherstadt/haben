@@ -25,7 +25,7 @@ const ADRESSE = new RegExp(String.raw`([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#\s"]*@(?=$
  * lieber das Ziel weg als das Passwort. Kann Go (net/url, das restic nutzt) die Adresse nicht lesen, etwa bei / ? #
  * Leerraum " oder Umlauten im Passwort, nennt seine Meldung sie in Go-Schreibweise samt Passwort, dazu Teile davon als
  * Port oder Escape: parse "https://nutzer:ab cd@host/": net/url: invalid userinfo, parse "https://nutzer:ab": invalid
- * port ":ab" after host. Daraus fallen Adresse und diese Teile ganz weg. Gleiche Regeln in deploy/backup/restic-ziel.sh.
+ * port ":ab" after host. Daraus fallen Adresse und diese Teile ganz weg. Gleiche Regeln im Backup-Image (Speicherstadt/bausteine, images/backup/bin/restic-ziel.sh).
  */
 export const ohneZugangsdaten = (text: string) =>
   text

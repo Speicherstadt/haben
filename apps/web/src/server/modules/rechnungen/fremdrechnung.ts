@@ -29,6 +29,7 @@ import { FREMDSYSTEM, fremdNummerSchema, looksLikePdf, type NachDemBuchen } from
 import { cancellationProposal } from "./fremdstorno.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
+import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
 
 /*
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): Die Rechnung ist dort geschrieben und verschickt worden und
@@ -65,6 +66,8 @@ export const foreignInvoiceSchema = z.object({
     .array(z.strictObject({ rate: z.number().int().min(0).max(10_000), net: cents, tax: cents }))
     .min(1)
     .max(20),
+  /** Bestellnummer, Auftragsnummer und Verwendungszweck für den Bankabgleich (#2554) */
+  ...fremdReferenzFelder,
   /** Bestätigung der Umsatzgrenze wie beim Festschreiben: gilt nur für die Werte, die Haben zuvor gemeldet hat */
   bestaetigt: z.strictObject({ umsatz: cents, rechnung: cents, grenze: cents, vorjahresumsatz: cents.optional() }).optional(),
 });
@@ -185,6 +188,11 @@ export async function adoptForeignInvoice(
         pdfSha256: sha256(pdf),
         xml,
         origin: { externalSource: FREMDSYSTEM, externalId: input.number },
+        referenzen: {
+          buyerOrderReference: input.buyerOrderReference,
+          sellerOrderReference: input.sellerOrderReference,
+          paymentReference: input.paymentReference,
+        },
       });
       const id = invoice.id;
 
@@ -221,7 +229,7 @@ const PREPAYMENT_TEXT = "Das ist eine Anzahlungsrechnung; Haben übernimmt hier 
 /** Steuerkategorie der E-Rechnung (UNCL 5305) und die Behandlung, die Haben dafür vorschlägt; der Nutzer bestätigt sie */
 const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charge", K: "ig_lieferung", G: "ausfuhr", E: "steuerfrei", O: "drittland" };
 
-export interface ForeignInvoiceProposal {
+export interface ForeignInvoiceProposal extends FremdReferenzen {
   /** Woher die Werte stammen: eingebettetes ZUGFeRD, XRechnung oder gar nicht (dann tippt der Nutzer sie ein) */
   from: "zugferd" | "xrechnung" | null;
   number: string;
@@ -281,6 +289,7 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     buyerName: null,
     warnings: [],
     cancels: null,
+    ...KEINE_REFERENZEN,
   };
   if (read === "unlesbar") return { ...empty, warnings: ["Die E-Rechnung in der Datei lässt sich nicht lesen; die Angaben bitte von Hand eintragen."] };
   if (!read) return { ...empty, warnings: ["Die Datei enthält keine E-Rechnung; die Angaben bitte von Hand eintragen."] };
@@ -328,6 +337,7 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     buyerName,
     warnings,
     cancels: cancelled,
+    ...referenzenDerDatei(invoice),
   };
 }
 
@@ -363,7 +373,7 @@ function xmlMismatch(invoice: IncomingInvoice, input: AdoptInput): string | null
   const xmlTaxes = groupByRate(invoice.taxes.map((t) => ({ rate: t.rate, net: t.base, tax: t.tax })));
   if (xmlTaxes.length !== given.length || !xmlTaxes.every(same)) return "Netto oder Steuer je Steuersatz weichen ab";
   const category = invoice.taxes.map((t) => t.category).find((c) => !TREATMENTS_OF_CATEGORY[c]?.includes(input.taxTreatment));
-  if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].label}`;
+  if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].kurz}`;
   return null;
 }
 

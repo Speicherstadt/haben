@@ -1,9 +1,10 @@
+import { isEinzelunternehmen } from "@haben/core";
 import { UserError } from "../../errors.ts";
 import {
   ACCOUNTS,
   entfernungspauschale,
-  fahrtBetrag,
-  FAHRZEUG_LABEL,
+  fahrtKilometergeld,
+  fahrzeugLabel,
   homeofficeSatz,
   PAUSCHALE_KONTEN,
   REISETAG_LABEL,
@@ -16,6 +17,7 @@ import {
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
+import { land } from "../../../lib/land.ts";
 import { reverseLinesIn } from "./gegenbuchung.ts";
 import { openBooks, post } from "./ledger.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -48,7 +50,8 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     date: isoDate,
     description: description.min(1, "Anlass und Ziel fehlen"),
     km: z.number().positive("Kilometer fehlen").max(5000),
-    fahrzeug: z.enum(["pkw", "andere"]),
+    // Die Fahrzeugarten kommen vom Kilometergeld des Landes (#2359); ob es einen Satz gibt, prüft prepare
+    fahrzeug: z.string().trim().min(1, "Fahrzeug fehlt").max(40),
     hinUndZurueck: z.boolean().default(true),
   }),
   z.object({
@@ -135,15 +138,17 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
     }
     case "fahrt": {
       if (input.date > today) throw new PauschaleError("Das Datum liegt in der Zukunft.");
-      const km = Math.round(input.km * 10) / 10;
-      const gesamt = Math.round((input.hinUndZurueck ? km * 2 : km) * 10) / 10;
+      // Dieselbe Rechnung wie im Formular: Strecke auf eine Nachkommastelle, Satz des Landes für Datum und Fahrzeug
+      const fahrt = fahrtKilometergeld(land.kilometergeld, { datum: input.date, km: input.km, fahrzeug: input.fahrzeug, hinUndZurueck: input.hinUndZurueck });
+      if (!fahrt) throw new PauschaleError("Für dieses Datum und Fahrzeug gibt es keinen Kilometersatz.");
       return {
         art: "fahrt",
         date: input.date,
         description: input.description,
-        details: { km, fahrzeug: input.fahrzeug, hinUndZurueck: input.hinUndZurueck },
-        amount: fahrtBetrag(gesamt, input.fahrzeug),
-        text: `Fahrt ${input.description}: ${formatKm(gesamt)} km ${FAHRZEUG_LABEL[input.fahrzeug]}`,
+        // Satz und Rechtsstand bleiben an der Buchung, auch wenn sich der Satz später ändert
+        details: { km: fahrt.einfach / 1000, fahrzeug: input.fahrzeug, hinUndZurueck: input.hinUndZurueck, satz: fahrt.satz, stand: fahrt.stand },
+        amount: fahrt.betrag,
+        text: `Fahrt ${input.description}: ${formatKm(fahrt.strecke / 1000)} km ${fahrzeugLabel(land.kilometergeld, input.fahrzeug)}`,
       };
     }
     case "entfernung": {
@@ -183,7 +188,7 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
 /** Bücher für eine Pauschale: Sie ersetzen Ausgaben des Inhabers (Gegenkonto Privateinlage); eine GmbH erstattet sie dem Gesellschafter mit Beleg */
 async function pauschalenBuecher(tx: Tx) {
   const books = await openBooks(tx);
-  if (books.rechtsform !== "einzelunternehmen") throw new PauschaleError("Pauschalen gibt es nur im Einzelunternehmen.");
+  if (!isEinzelunternehmen(books.rechtsform)) throw new PauschaleError("Pauschalen gibt es nur im Einzelunternehmen.");
   return books;
 }
 

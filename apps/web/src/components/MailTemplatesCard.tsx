@@ -284,9 +284,9 @@ function TemplatesIntro() {
         <p style={{ margin: "8px 0 0" }}>
           Leer gilt die allgemeine Vorlage (etwa Rechnung für eine Abschlagsrechnung), sonst der Standardtext. Eine weitere Vorlage zu „Rechnung (allgemein)“
           gilt auch für die übrigen Rechnungen; ihr leerer Betreff oder Text nimmt den von „{MAIL_DEFAULT_CHOICE_NAME}“ für die Art des Belegs. Platzhalter:{" "}
-          {"{art}"} (Rechnung, Abschlagsrechnung, Stornorechnung …), {"{nummer}"}, {"{datum}"}, {"{betrag}"}, {"{faellig}"}, {"{zahlbar}"} („, zahlbar bis zum
-          …“, nur bei Rechnungen), {"{kunde}"}, {"{firma}"}; bei Angeboten {"{gueltig}"}; bei Mahnungen {"{stufe}"} und {"{frist}"}, {"{betrag}"} ist dort der
-          offene Gesamtbetrag. Mahnungen gibt es nur auf Deutsch.
+          {"{art}"} (Rechnung, Abschlagsrechnung, Stornorechnung …), {"{nummer}"}, {"{datum}"}, {"{betrag}"}, {"{faellig}"}, {"{zahlbar}"} (Zahlungsfrist samt
+          Skonto bei Rechnungen mit Betrag und Zahlungsart Überweisung; bei Lastschrift und „Bereits bezahlt“ leer), {"{kunde}"}, {"{firma}"}; bei Angeboten
+          {"{gueltig}"}; bei Mahnungen {"{stufe}"} und {"{frist}"}, {"{betrag}"} ist dort der offene Gesamtbetrag. Mahnungen gibt es nur auf Deutsch.
         </p>
       </details>
     </>
