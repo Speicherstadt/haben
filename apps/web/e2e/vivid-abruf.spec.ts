@@ -1,7 +1,8 @@
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 import { VIVID_PORT } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Kontoabruf über die Vivid Business API (#1393) in eigener, leerer Datenbank (Projekt „vivid-abruf“,

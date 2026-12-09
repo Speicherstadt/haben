@@ -135,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
       remindersEnabled: false,
       reminderDays: [],
     });
-    await sql`update contacts set email='kunde@example.com' where id=${contactId}`;
+    await sql`update contacts set email='kunde@example.com', kommunikation='[{"art":"email","zweck":"allgemein","wert":"kunde@example.com"}]' where id=${contactId}`;
     const invoice = await draft("ebay", "2635", language);
     const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
     const response = await post(token, invoice.id, { senden: true });

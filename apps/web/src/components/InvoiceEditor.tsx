@@ -17,6 +17,7 @@ import { InvoiceEditorHead } from "./InvoiceEditorHead.tsx";
 import { InvoiceEditorLines } from "./InvoiceEditorLines.tsx";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
 import { useInvoiceEditor } from "./use-invoice-editor.ts";
+import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 
 export type { AbschlagOption, EditorInitial, QuoteOption } from "./invoice-editor-types.ts";
 export { previewNumber } from "./invoice-editor-number.ts";
@@ -42,6 +43,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   return (
     <>
       <InvoiceEditorDialogs editor={editor} />
+      <VerlassenNachfragen geaendert={editor.geaendert} />
       <InvoiceEditorHead editor={editor} preview={preview} replaces={props.replaces} onCopy={onCopy} />
 
       <PreviewLayout

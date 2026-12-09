@@ -1,5 +1,6 @@
 import type { BrowserContext, Page, PageScreenshotOptions } from "@playwright/test";
 import { today } from "../src/server/today.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Was app.spec.ts anlegt und die Tests im Projekt „mit-daten“ (playwright.config.ts) danach lesen.
@@ -54,8 +55,7 @@ export const day = (offset: number) => new Date(base.getTime() + offset * 86_400
 
 /** Erste verlinkte Detailseite einer Liste, z. B. /rechnungen/<id> */
 export async function firstLink(p: Page, list: string, pattern: RegExp): Promise<string | null> {
-  await p.goto(list);
-  await p.waitForLoadState("networkidle");
+  await gehe(p, list);
   return p.locator("a[href]").evaluateAll((links, source) => {
     const re = new RegExp(source);
     return links.map((a) => a.getAttribute("href") ?? "").find((h) => re.test(h)) ?? null;

@@ -62,7 +62,10 @@ function antragZeitraum(quartal: VorauszahlungQuartal, jahr: number): string {
     : `die Vorauszahlungen zur Einkommensteuer für ${jahr} ab dem ${quartal.slice(1)}. Quartal (fällig ${FAELLIG[quartal]}${jahr})`;
 }
 
-/** Begründung des Antrags nach § 37 Abs. 3 EStG mit den Zahlen aus der Buchhaltung */
+/**
+ * Begründung des Antrags nach § 37 Abs. 3 EStG mit den Zahlen aus der Buchhaltung: Gewinn bis heute, Hochrechnung und
+ * Vorjahr. Eine voraussichtliche Steuer rechnet Haben nicht mehr (#2739); die gewünschte Vorauszahlung trägt die Person ein.
+ */
 export function prepaymentLetter(
   data: Data,
   b: Basis,
@@ -70,7 +73,6 @@ export function prepaymentLetter(
   current: number | null,
   wanted: number | null,
   reason: string,
-  usePrognose: boolean,
 ): string {
   const art = b.einkunftsart === "gewerbe" ? "Gewerbebetrieb" : "selbständiger Arbeit";
   const lines = [
@@ -83,17 +85,6 @@ export function prepaymentLetter(
     `Mein Gewinn aus ${art} beträgt nach meiner Buchführung für ${formatZeitraumAbJahresanfang(b.until)} ${formatEuro(b.profitSoFar)}. ` +
       `Auf das Jahr ${b.year} hochgerechnet erwarte ich einen Gewinn von rund ${formatEuro(b.profitForecast)} (${b.year - 1}: ${formatEuro(b.profitLastYear)}).` +
       (current !== null ? ` Die bisher festgesetzten Vorauszahlungen von ${formatEuro(current)} je Quartal sind deshalb zu hoch.` : ""),
-    ...(usePrognose
-      ? [
-          "",
-          `Nach meiner Berechnung ergibt sich daraus nach Abzug der Vorsorgeaufwendungen und Sonderausgaben eine voraussichtliche ` +
-            `Einkommensteuer ${b.year} von ${formatEuro(b.prognose.einkommensteuer)}` +
-            (b.prognose.soli || b.prognose.kirchensteuer
-              ? ` zuzüglich ${[b.prognose.soli ? `${formatEuro(b.prognose.soli)} Solidaritätszuschlag` : "", b.prognose.kirchensteuer ? `${formatEuro(b.prognose.kirchensteuer)} Kirchensteuer` : ""].filter(Boolean).join(" und ")}`
-              : "") +
-            ".",
-        ]
-      : []),
     ...(reason.trim() ? ["", reason.trim()] : []),
     "",
     "Eine Gewinnermittlung für den bisherigen Zeitraum reiche ich auf Anforderung gerne nach.",

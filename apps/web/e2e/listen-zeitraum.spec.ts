@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Zeitraum in der Filterleiste von Bank und Belegen (#2330): Jahr aus dem Fenster und eigener Zeitraum in die Adresse,
@@ -35,8 +36,7 @@ async function eigenerZeitraumOhneTreffer(page: Page, leiste: string, leer: stri
 }
 
 test("Bank: Zeitraum nach Buchungsdatum in der Filterleiste", async ({ page }) => {
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   const jahr = new Date().getFullYear();
   const filter = page.getByRole("search", { name: "Umsätze filtern" });
   await filter.getByRole("button", { name: "Zeitraum wählen" }).click();
@@ -53,7 +53,6 @@ test("Bank: Zeitraum nach Buchungsdatum in der Filterleiste", async ({ page }) =
 });
 
 test("Belege: Zeitraum nach Belegdatum in der Filterleiste", async ({ page }) => {
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await eigenerZeitraumOhneTreffer(page, "Belege filtern", "Kein Beleg in diesem Zeitraum.");
 });

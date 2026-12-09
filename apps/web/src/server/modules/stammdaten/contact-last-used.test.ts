@@ -4,11 +4,11 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 describe.skipIf(!testDatabaseUrl)("Kontakte: zuletzt verwendet für die Auswahl (Postgres)", () => {
   let sql: postgres.Sql;
-  let contacts: typeof import("./contacts.ts");
+  let contacts: typeof import("./contact-choices.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    contacts = await import("./contacts.ts");
+    contacts = await import("./contact-choices.ts");
   }, 30_000);
 
   afterAll(async () => {

@@ -63,7 +63,8 @@ export async function belegZahlungsWirkungen(q: Db | Tx, ids: string[]): Promise
       ...(lines ? { splits: lines } : {}),
       ...(selbstGeschuldet.has(doc.id) ? { selbstGeschuldet: selbstGeschuldet.get(doc.id)! } : {}),
     };
-    const events = [...history].filter((h) => h.document_id === doc.id).map((h) => ({ id: h.id, paid: h.paid, reversesId: h.reverses_id }));
+    // `paid` ist bigint und kommt als Text; die EÜR rechnet mit Zahlen
+    const events = [...history].filter((h) => h.document_id === doc.id).map((h) => ({ id: h.id, paid: Number(h.paid), reversesId: h.reverses_id }));
     const nebenbuch = documentEuerEffects(payment, events);
     if (!mitEntnahme.has(doc.id)) {
       for (const [id, effect] of nebenbuch) result.set(id, effect);

@@ -1,8 +1,9 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, KI_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Warteschlange der KI-Auslesung (#1735) in eigener, leerer Datenbank (Projekt „ki-warteschlange“, e2e/durchlaeufe.ts):
@@ -94,7 +95,7 @@ const leiste = () => page.getByRole("region", { name: "KI-Auslesung" });
 const zeile = (text: string) => page.locator("a.table-row.document-cols").filter({ hasText: text });
 
 async function angehalten(an: boolean): Promise<void> {
-  const sql = postgres(databaseUrlFuer("ki-warteschlange"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("ki-warteschlange"), { max: 1, onnotice: () => {} });
   try {
     await sql`update company set extraction_paused = ${an}`;
   } finally {

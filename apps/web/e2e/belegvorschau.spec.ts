@@ -3,7 +3,7 @@ import { hasPdftoppm, textPdf } from "../src/server/modules/belege/test-text-pdf
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse, belegMenue, bestaetigen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
-import { bilder } from "./warten.ts";
+import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /** Vorschaubild je Zeile in Beleg- und Rechnungsliste und das Fenster dazu (#2253) */
 
@@ -24,8 +24,7 @@ async function loeschen(page: Page) {
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: SESSION });
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   // Nacheinander, damit die Reihenfolge der Liste feststeht: zuletzt hochgeladen oben
   for (const name of DATEIEN) {
     await page.locator("input[type=file][multiple]").setInputFiles([{ name, mimeType: "application/pdf", buffer: Buffer.from(textPdf([name])) }]);
@@ -38,8 +37,7 @@ test.afterAll(async ({ browser }) => {
   // Andere Tests zählen die Belege
   const page = await browser.newPage({ storageState: SESSION });
   for (const name of DATEIEN) {
-    await page.goto("/belege");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/belege");
     await page.getByRole("link", { name: new RegExp(name) }).click();
     await loeschen(page);
   }
@@ -47,8 +45,7 @@ test.afterAll(async ({ browser }) => {
 });
 
 test("Belege: erste Seite in der Zeile, Fenster mit nächstem Beleg, Fokus zurück", async ({ page }) => {
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   const [alt, neu] = DATEIEN.slice() as [string, string];
   const oeffner = knopf(page, neu);
   if (hasPdftoppm) await expect.poll(() => oeffner.locator("img").evaluate((bild: HTMLImageElement) => bild.naturalWidth)).toBeGreaterThan(0);
@@ -75,8 +72,7 @@ test("Belege: erste Seite in der Zeile, Fenster mit nächstem Beleg, Fokus zurü
 
 test("Belege: „Nächster Beleg“ folgt der Suche und endet beim letzten Treffer", async ({ page }) => {
   const [alt] = DATEIEN;
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.getByRole("searchbox", { name: "Belege durchsuchen" }).fill(alt);
   await expect(page.getByRole("region", { name: "Belegliste" }).locator("a.table-row")).toHaveCount(1);
   await knopf(page, alt).click();
@@ -85,13 +81,12 @@ test("Belege: „Nächster Beleg“ folgt der Suche und endet beim letzten Treff
 
 test("Belege: Ein unlesbares PDF zeigt auch nach dem Neuladen das Symbol statt eines kaputten Bildes", async ({ page }) => {
   const name = "vorschau-kaputt.pdf";
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.locator("input[type=file][multiple]").setInputFiles([{ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 kaputt") }]);
   await expect(page.getByText(`${name}: abgelegt.`)).toBeVisible();
   // Beim neuen Aufruf scheitert das Bild, bevor die Seite hydriert ist
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(knopf(page, name).locator("svg")).toBeVisible();
   await expect(knopf(page, name).locator("img")).toHaveCount(0);
   await page.getByRole("link", { name: new RegExp(name) }).click();
@@ -100,8 +95,7 @@ test("Belege: Ein unlesbares PDF zeigt auch nach dem Neuladen das Symbol statt e
 
 test("Belege: Gleich nach Esc wieder geöffnet, bleibt das Fenster offen", async ({ page }) => {
   const [, neu] = DATEIEN;
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await knopf(page, neu).click();
   await expect(page.getByRole("dialog", { name: neu })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -116,8 +110,7 @@ test("Belege: Gleich nach Esc wieder geöffnet, bleibt das Fenster offen", async
 
 test("Belege: Fällt der gezeigte Beleg aus der Liste, kommt das Fenster nicht von selbst zurück", async ({ page }) => {
   const [alt, neu] = DATEIEN;
-  await page.goto(`/belege?suche=${neu}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/belege?suche=${neu}`);
   await page.getByRole("navigation").getByRole("link", { name: "Belege", exact: true }).first().click();
   await knopf(page, alt).click();
   await expect(page.getByRole("dialog", { name: alt })).toBeVisible();
@@ -144,8 +137,7 @@ test("Belege: Vorschaubilder lädt die Liste erst, wenn ihre Zeile in Sicht komm
   page.on("request", (r) => {
     if (/\/api\/(vorschaubild\/beleg|beleg)\//.test(r.url())) angefordert.push(r.url());
   });
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await expect(knopf(page, neu)).toBeVisible();
   expect(angefordert).toHaveLength(1);
   await knopf(page, alt).scrollIntoViewIfNeeded();
@@ -162,8 +154,7 @@ test("Neben dem Vorschaubild bleiben Lieferant und Kunde bei schmaler Arbeitsfl�
   for (const width of [761, 1100]) {
     await page.setViewportSize({ width, height: 800 });
     for (const { pfad, zelle } of listen) {
-      await page.goto(pfad);
-      await page.waitForLoadState("networkidle");
+      await gehe(page, pfad);
       const breite = await page
         .locator(zelle)
         .first()
@@ -176,8 +167,7 @@ test("Neben dem Vorschaubild bleiben Lieferant und Kunde bei schmaler Arbeitsfl�
 
 test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/rechnungen");
   const liste = page.getByRole("region", { name: "Rechnungsliste" });
   await liste
     .getByRole("button", { name: /^Vorschau von / })

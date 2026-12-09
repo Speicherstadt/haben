@@ -14,6 +14,8 @@ export interface OutgoingMail {
   from: { name: string; address: string };
   /** eine oder mehrere Adressen, durch Komma getrennt */
   to: string;
+  /** Kopie, etwa an den Ansprechpartner des Kunden (#912) */
+  cc?: string;
   bcc?: string;
   /** Antwortadresse (Reply-To) aus den Einstellungen; fehlt sie, gehen Antworten an `from` (RFC 5322, 3.6.2) */
   replyTo?: string;

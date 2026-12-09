@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { beleglinkZip20, fixture, innerZip, unmaskedStack10, zip } from "../../../packages/import/src/sevdesk/export/testzip.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Umzug aus sevDesk ohne API (#1105): Export-ZIP hochladen, Vorschau, übernehmen, Abgleich je Jahr (#1106), Beleg mit

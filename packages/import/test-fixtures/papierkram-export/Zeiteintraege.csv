@@ -1,0 +1,3 @@
+Datum;Beginn;Ende;Dauer (hh:mm);Dauer (abrechenbar) (hh:mm);Nicht-Abrechenbar;Zeiterfasser;Kunde;Projekt;Aufgabe;Dienstleistung;Preis pro Stunde;Betrag ();Kommentar
+05.01.2026;09:00;10:30;1:30;1:30;nein;Test;Muster Consulting;Website Relaunch;Konzeption;Beratung;95,0;142,5;Kickoff und Scope
+06.01.2026;14:00;15:00;1:00;0:00;ja;Test;Muster Consulting;Intern;Dokumentation;Beratung;95,0;0,0;Interne Nacharbeit

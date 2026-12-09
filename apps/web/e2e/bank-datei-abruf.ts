@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { YEAR } from "./daten.ts";
-import { dkb, gehe } from "./einrichtung.ts";
+import { dkb } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 const IBAN = "DE52120300000000008800";
 const KONTO = "Musterkonto für Abruf-Dateien";
@@ -21,7 +22,7 @@ function datei(name: string, iban: string, tage: string[]) {
 }
 
 export async function pruefeDateiZumAbrufstichtag(page: Page, databaseUrl: string) {
-  const sql = postgres(databaseUrl, { max: 1 });
+  const sql = testClient(databaseUrl, { max: 1 });
   try {
     const [konto] = await sql`insert into bank_accounts (name, iban) values (${KONTO}, ${IBAN}) returning id`;
     await sql`insert into import_sources (bank_account_id, provider, external_account_id, account_kind, cutover_date)

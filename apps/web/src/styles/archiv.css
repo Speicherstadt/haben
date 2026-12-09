@@ -29,7 +29,7 @@
 /* Volle Liste ab 820 px Tabelle: feste Spalten 568 px, Abstände und Innenrand 84 px, bleiben für Kontakt und Art mindestens 160 px */
 .legacy-cols { grid-template-columns: 96px 140px minmax(160px, 1fr) 110px 110px 112px; }
 /* Markierung einer Zeile ab Kontakt und Art bis zum Ende (in Kontakt allein ist sie bei 160 px abgeschnitten), am Handy über die ganze Zeile: ab Kontakt wäre sie bei 320 px zu breit (LegacyVouchers.tsx) */
-.legacy-flag { grid-column: 3 / -1; margin-top: -8px; padding-bottom: 10px; }
+.legacy-flag { grid-column: 3 / -1; margin-top: -8px; padding-bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .archive-file-cols { grid-template-columns: 60px 170px minmax(160px, 1fr) 90px 150px; }
 /* Dazwischen ohne Nummer und Brutto, Netto und Dateien bleiben; ab 500 px Tabelle mit mindestens 120 px für Kontakt und Art */
 @container (max-width: 819px) {

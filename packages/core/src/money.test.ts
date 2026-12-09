@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountError, formatDeduction, formatEuro, formatHundredths, parseEuro, taxOf } from "./money.ts";
+import { amountError, formatDeduction, formatEuro, formatHundredths, parseEuro, prozentText, taxOf } from "./money.ts";
 
 describe("Hundertstel ohne Einheit", () => {
   it("schreibt Prozent wie Euro mit zwei Nachkommastellen", () => {
@@ -115,5 +115,19 @@ describe("taxOf", () => {
     expect(taxOf(1, 1900)).toBe(0);
     expect(taxOf(3, 1900)).toBe(1);
     expect(taxOf(-3, 1900)).toBe(-1);
+  });
+});
+
+describe("prozentText (#2623)", () => {
+  it("zeigt ganze Prozente ohne Nachkommastellen", () => {
+    expect(prozentText(40)).toBe("40");
+    expect(prozentText(100)).toBe("100");
+    expect(prozentText(0)).toBe("0");
+  });
+
+  it("zeigt Nachkommastellen mit Komma und zwei Stellen", () => {
+    expect(prozentText(81.63)).toBe("81,63");
+    expect(prozentText(39.98)).toBe("39,98");
+    expect(prozentText(0.5)).toBe("0,50");
   });
 });

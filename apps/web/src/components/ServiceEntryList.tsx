@@ -1,10 +1,11 @@
 import { billableAmount, billableMinutes, formatDuration, formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { serviceEntryNote } from "../lib/zeiteintrag.ts";
 import type { getServiceEntries } from "../server/functions/leistungen.ts";
-import { DatumFeld } from "./DatumFeld.tsx";
+import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "./ListenFilter.tsx";
+import { ZeitraumPicker } from "./ZeitraumPicker.tsx";
 import { Field } from "./Field.tsx";
 import type { ServiceEntryRow } from "./ServiceEntryForm.tsx";
 
@@ -20,79 +21,75 @@ export type ServiceEntrySearch = {
   taetigkeit?: string | undefined;
 };
 
-/** Textfilter: schreibt erst kurz nach dem letzten Tastendruck in die Adresse, damit nicht jeder Buchstabe die Liste neu lädt */
-function TextFilter({ label, value, onChange }: { label: string; value: string | undefined; onChange: (value: string | undefined) => void }) {
-  const [text, setText] = useState(value ?? "");
-  const sent = useRef(value ?? "");
-  useEffect(() => {
-    if ((value ?? "") !== sent.current) {
-      sent.current = value ?? "";
-      setText(value ?? "");
-    }
-  }, [value]);
-  useEffect(() => {
-    if (text.trim() === sent.current) return;
-    const timer = setTimeout(() => {
-      sent.current = text.trim();
-      onChange(text.trim() || undefined);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [text, onChange]);
-  return (
-    <Field label={label}>{(control) => <input {...control} type="search" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />}</Field>
-  );
-}
-
 /** Filter der Liste nach Kunde, Stand, Zeitraum, Projekt und Tätigkeit; sie stehen in der Adresse. Beim Abrechnen ist der Stand fest „offen“. */
 export function LeistungsFilter({
   search,
   customers,
   filter,
   standFest,
+  gezeigt,
 }: {
   search: ServiceEntrySearch;
   customers: Customers;
-  filter: (patch: Partial<ServiceEntrySearch>) => void;
+  filter: (patch: Partial<ServiceEntrySearch>, replace?: boolean) => void;
   standFest: boolean;
+  gezeigt: number;
 }) {
+  const [projekt, setProjekt] = useTextInAdresse(search.projekt, (projekt) => filter({ projekt }, true));
+  const [taetigkeit, setTaetigkeit] = useTextInAdresse(search.taetigkeit, (taetigkeit) => filter({ taetigkeit }, true));
+  const gesamt = customers.reduce((summe, kunde) => summe + kunde.eintraege, 0);
+  if (!gesamt) return null;
   return (
-    <div className="stack" style={{ gap: 16 }} role="group" aria-label="Filter">
-      <div className="form-row cols-4">
-        <Field label="Kunde">
-          {(control) => (
-            <select {...control} value={search.kunde ?? ""} onChange={(e) => filter({ kunde: e.target.value || undefined })}>
-              <option value="">Alle Kunden</option>
-              {customers.map((c) => (
+    <FilterLeiste label="Zeiteinträge filtern" zaehler={zaehlerText(gezeigt, gesamt, ["Zeiteintrag", "Zeiteinträge", "Zeiteinträgen"])}>
+      <FilterSuche label="Tätigkeit" placeholder="Suchen: Tätigkeit" value={taetigkeit} onChange={setTaetigkeit} maxLength={200} />
+      <ZeitraumPicker zeitraum={search} onChange={({ von, bis }) => filter({ von, bis })} />
+      <div className="chip-row" role="group" aria-label="Stand">
+        {(
+          [
+            [undefined, "Alle"],
+            ["offen", "Offen"],
+            ["abgerechnet", "Abgerechnet"],
+            ["nicht-abrechenbar", "Nicht abrechenbar"],
+          ] as const
+        ).map(([stand, label]) =>
+          standFest ? (
+            <button type="button" key={label} disabled aria-pressed={search.stand === stand} className={search.stand === stand ? "chip active" : "chip"}>
+              {label}
+            </button>
+          ) : (
+            <Link
+              key={label}
+              to="/leistungen"
+              search={{ ...search, projekt: projekt || undefined, taetigkeit: taetigkeit || undefined, stand }}
+              activeOptions={{ exact: true }}
+              activeProps={{}}
+              className={search.stand === stand ? "chip active" : "chip"}
+              aria-current={search.stand === stand ? "page" : undefined}
+              resetScroll={false}
+            >
+              {label}
+            </Link>
+          ),
+        )}
+      </div>
+      <Field label="Kunde" hideLabel>
+        {(control) => (
+          <select {...control} value={search.kunde ?? ""} onChange={(e) => filter({ kunde: e.target.value || undefined })}>
+            <option value="">Alle Kunden</option>
+            {customers
+              .filter((kunde) => kunde.eintraege > 0 || kunde.id === search.kunde)
+              .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.inactive ? `${c.name} (inaktiv)` : c.name}
                 </option>
               ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Stand">
-          {(control) => (
-            <select
-              {...control}
-              value={search.stand ?? ""}
-              disabled={standFest}
-              onChange={(e) => filter({ stand: (e.target.value || undefined) as typeof search.stand })}
-            >
-              <option value="">Alle</option>
-              <option value="offen">Offen</option>
-              <option value="abgerechnet">Abgerechnet</option>
-              <option value="nicht-abrechenbar">Nicht abrechenbar</option>
-            </select>
-          )}
-        </Field>
-        <Field label="Von">{(control) => <DatumFeld {...control} value={search.von ?? ""} onChange={(wert) => filter({ von: wert || undefined })} />}</Field>
-        <Field label="Bis">{(control) => <DatumFeld {...control} value={search.bis ?? ""} onChange={(wert) => filter({ bis: wert || undefined })} />}</Field>
-      </div>
-      <div className="form-row cols-2">
-        <TextFilter label="Projekt" value={search.projekt} onChange={(projekt) => filter({ projekt })} />
-        <TextFilter label="Tätigkeit" value={search.taetigkeit} onChange={(taetigkeit) => filter({ taetigkeit })} />
-      </div>
-    </div>
+          </select>
+        )}
+      </Field>
+      <Field label="Projekt" hideLabel>
+        {(control) => <input {...control} type="search" placeholder="Projekt" value={projekt} onChange={(e) => setProjekt(e.target.value)} maxLength={200} />}
+      </Field>
+    </FilterLeiste>
   );
 }
 

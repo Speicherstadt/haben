@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { firstLink, SESSION } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
+import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Reihenfolge von Statuswort und Auskunft (DESIGN.md › Status › Anordnung): Steht der Status am Desktop rechts in einer
@@ -25,7 +26,7 @@ let kontoId = "";
 const ARTIKEL = "Statusartikel Listenknopf";
 
 test.beforeAll(async () => {
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;
     await tx`delete from bank_connections where aspsp_name = ${BANK}`;
@@ -57,8 +58,7 @@ async function reihenfolge(status: Locator, zeile: Locator) {
 
 /** Zeile des Kontos auf der Seite Verbindungen (#1951): der Status steht in seiner Spalte vor den Knöpfen */
 async function bankZeile(page: Page) {
-  await page.goto("/bank/verbindungen");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank/verbindungen");
   const zeile = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr", { hasText: KONTO });
   return { zeile, status: zeile.locator(".status") };
 }
@@ -70,7 +70,7 @@ async function mandatZeile(page: Page) {
     .getByRole("link", { name: /Rheinpixel GmbH/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const zeile = page
     .locator("section.card", { has: page.locator("#mandate-heading") })
     .locator(".history-row")
@@ -93,7 +93,7 @@ test("Handy: Statuswort rechts in der Zeile am Ende, neben dem Titel zuerst", as
   const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   await page.goto(rechnung ?? "");
   const status = page.locator(".main > .page-head .title-with-status .status");
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   // Im Entwicklungsserver kommen die Styles nach; bis dahin erneut messen
   await expect.poll(async () => (await reihenfolge(status, status)).wortZuerst).toBe(true);
 });

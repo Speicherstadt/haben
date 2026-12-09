@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AssetError, assetAccount, depreciationAccount, depreciationSchedule } from "./afa.ts";
+import { AssetError, assetAccount, depreciationAccount, depreciationSchedule, openingDateIssue } from "./afa.ts";
 
 const sum = (rows: { depreciation: number; disposal: number }[]) => rows.reduce((s, r) => s + r.depreciation + r.disposal, 0);
 
@@ -33,7 +33,7 @@ describe("depreciationSchedule", () => {
     expect(pool.map((r) => r.depreciation)).toEqual([18_000, 18_000, 18_001, 18_000, 18_000]);
   });
 
-  it("Übernahme aus Lexoffice: Restbuchwert zum Stichtag über die Restnutzungsdauer", () => {
+  it("Übernahme aus Lexoffice: Restbuchwert zum Vortag über die Restnutzungsdauer", () => {
     const rows = depreciationSchedule({
       acquisitionDate: "2024-01-10",
       cost: 3_600_000,
@@ -62,6 +62,28 @@ describe("depreciationSchedule", () => {
   it("prüft Grenzen", () => {
     expect(() => depreciationSchedule({ acquisitionDate: "2026-01-01", cost: 90_000, method: "gwg", usefulLifeMonths: null })).toThrow(AssetError);
     expect(() => depreciationSchedule({ acquisitionDate: "2026-01-01", cost: 90_000, method: "linear", usefulLifeMonths: null })).toThrow("Nutzungsdauer");
+  });
+});
+
+describe("openingDateIssue", () => {
+  it("nimmt einen Monatsersten oder den Anschaffungstag an", () => {
+    expect(openingDateIssue("2026-01-01")).toBeNull();
+    expect(openingDateIssue("2026-07-01", "2023-03-15")).toBeNull();
+    expect(openingDateIssue("2026-08-14", "2026-08-14")).toBeNull();
+  });
+
+  it("fragt beim 31.12. nach dem 01.01., sonst nach einem Monatsersten (#2714)", () => {
+    expect(openingDateIssue("2025-12-31")).toBe(
+      "Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+    );
+    expect(openingDateIssue("2026-06-30")).toBe(
+      "Der 30.06.2026 ist der letzte Tag des Monats: Nimm den 01.07.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+    );
+    expect(openingDateIssue("2026-03-15", "2024-05-02")).toBe(
+      "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag.",
+    );
+    // Ein Datum für eine ganze Datei kann nie der Anschaffungstag sein
+    expect(openingDateIssue("2026-03-15")).toBe("Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.");
   });
 });
 

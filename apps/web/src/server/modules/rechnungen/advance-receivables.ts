@@ -21,16 +21,20 @@ async function settlementsAt(ids: string[], cutoff: string, q: Db | Tx): Promise
       from cash_entries where invoice_id in ${ids} and date <= ${cutoff}
     union all select invoice_id,date::text,amount,'writeOff',tax_shares,tax_shares_invoice_id
       from write_offs where invoice_id in ${ids} and date <= ${cutoff}`);
-  return [...rows].map((row) => ({
-    invoiceId: row.invoice_id,
-    date: row.date,
-    amount: row.amount,
-    kind: row.kind,
-    net: recordedTaxShares(totals.get(row.invoice_id)!, row.amount, row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null).reduce(
-      (sum, share) => sum + share.base,
-      0,
-    ),
-  }));
+  return [...rows].map((row) => {
+    // Beträge sind bigint und kommen als Text aus dem Treiber; recordedTaxShares vergleicht Zahlen (#2587)
+    const amount = Number(row.amount);
+    return {
+      invoiceId: row.invoice_id,
+      date: row.date,
+      amount,
+      kind: row.kind,
+      net: recordedTaxShares(totals.get(row.invoice_id)!, amount, row.tax_shares_invoice_id === row.invoice_id ? row.tax_shares : null).reduce(
+        (sum, share) => sum + share.base,
+        0,
+      ),
+    };
+  });
 }
 
 /** Nur der additive Bilanzweg; Quelle für OPOS, Journalgegenprobe und Restlaufzeiten. */

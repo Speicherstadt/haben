@@ -71,7 +71,7 @@ function nummernAus(quellen: readonly unknown[]): Record<Kontenrahmen, Set<strin
   return into;
 }
 
-let bebucht: Record<Kontenrahmen, ReadonlySet<string>> | undefined;
+const BEBUCHT_KONTONUMMERN: Record<Kontenrahmen, ReadonlySet<string>> = nummernAus(BEBUCHT);
 
 /**
  * Nummern, auf die Haben heute selbst bucht, ohne frühere Konten und ohne Konten, die nur einen Namen oder eine Position
@@ -79,8 +79,7 @@ let bebucht: Record<Kontenrahmen, ReadonlySet<string>> | undefined;
  * Buchungen als das neue Konto.
  */
 export function heuteBebuchteKonten(kontenrahmen: Kontenrahmen): ReadonlySet<string> {
-  bebucht ??= nummernAus(BEBUCHT);
-  return bebucht[kontenrahmen];
+  return BEBUCHT_KONTONUMMERN[kontenrahmen];
 }
 
 const reservedCache: Partial<Record<Kontenrahmen, ReadonlySet<string>>> = {};

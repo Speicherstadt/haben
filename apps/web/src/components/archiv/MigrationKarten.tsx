@@ -5,6 +5,7 @@ import { FastbillArticles, fastbillUsageText } from "./FastbillTeile.tsx";
 import { ImportCard } from "./MigrationImportCard.tsx";
 import { Connection } from "./MigrationVerbindung.tsx";
 import { OffeneZeiten } from "./OffeneZeiten.tsx";
+import { PapierkramExportImport } from "./PapierkramExportImport.tsx";
 import { SevdeskExportImport } from "./SevdeskExportImport.tsx";
 import { WebBackup } from "./WebBackup.tsx";
 import { WisoImport } from "./WisoImport.tsx";
@@ -34,6 +35,8 @@ export function MigrationCards({ source, data }: { source: Source; data: Migrati
           <WisoContacts />
         </>
       );
+    case "papierkram-export":
+      return <PapierkramExportImport initial={data.papierkramExportImport} />;
   }
 }
 

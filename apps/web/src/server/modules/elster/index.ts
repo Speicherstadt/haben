@@ -10,7 +10,6 @@ export {
   ABRUF,
   isSimulated,
   loadActiveCertificate,
-  prepareAbruf,
   PRODUKT_VERSION,
   protocolSubmission,
   PRUEFEN,

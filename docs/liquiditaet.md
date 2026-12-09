@@ -31,7 +31,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 | Aktive [wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) | jeder Termin ab dem nächsten, plus Zahlungsziel | erwartet |
 | Umsatzsteuer der noch nicht abgegebenen Zeiträume | [Fälligkeit](umsatzsteuer.md#fälligkeit) des Zeitraums | geschätzt |
 | Sondervorauszahlung bei Dauerfrist und monatlicher Abgabe | wie unter [Fristen](fristen.md#welche-fristen) | angemeldet fest, sonst geschätzt wie im Vorjahr |
-| Vorauszahlungen zu Einkommensteuer, Soli und Kirchensteuer | wie unter [Fristen](fristen.md#welche-fristen) | wie zuletzt gezahlt erwartet, aus der Prognose geschätzt |
+| Vorauszahlungen zu Einkommensteuer, Soli und Kirchensteuer | wie unter [Fristen](fristen.md#welche-fristen) | wie zuletzt gezahlt erwartet |
 | Vorauszahlungen zu Körperschaftsteuer und Soli | 10. März, Juni, September, Dezember (§ 31 Abs. 1 KStG) | wie zuletzt gezahlt erwartet |
 | Gewerbesteuer-Vorauszahlung | 15. Februar, Mai, August, November (§ 19 Abs. 1 GewStG) | wie zuletzt gezahlt erwartet |
 | Raten der [Darlehen](bank-steuern-darlehen.md#darlehen) | im Rhythmus der letzten Raten | wie zuletzt gezahlt erwartet, nach nur einer Rate geschätzt |
@@ -51,7 +51,7 @@ Für jeden noch nicht abgegebenen Zeitraum nimmt Haben die Werte, die seine Vora
 
 ## Vorauszahlungen
 
-Die Beträge aus den Bescheiden kennt Haben nicht; es schreibt je Steuerart die letzte im Bankabgleich zugeordnete Vorauszahlung des laufenden Jahres fort. Fehlt sie bei der Einkommensteuer, steht im Einzelunternehmen ein Viertel der [Steuerprognose](finanzamt.md#steuerprognose), mit „Keine Einkommensteuer-Vorauszahlungen festgesetzt“ gar nichts. Einkommensteuer, Soli und Kirchensteuer tragen im Einzelunternehmen den Vermerk „privat“ (§ 12 Nr. 3 EStG) und stehen trotzdem in der Vorschau, weil sie meist vom Geschäftskonto gehen.
+Die Beträge aus den Bescheiden kennt Haben nicht; es schreibt je Steuerart die letzte im Bankabgleich zugeordnete Vorauszahlung des laufenden Jahres fort. Fehlt sie bei der Einkommensteuer, fehlt der Posten, und ein Hinweis nennt den Grund; mit „Keine Einkommensteuer-Vorauszahlungen festgesetzt“ entfällt auch der Hinweis. Einkommensteuer, Soli und Kirchensteuer tragen im Einzelunternehmen den Vermerk „privat“ (§ 12 Nr. 3 EStG) und stehen trotzdem in der Vorschau, weil sie meist vom Geschäftskonto gehen.
 
 ## Überfällige Steuertermine
 
@@ -107,7 +107,7 @@ Ein KI-Assistent liest dieselbe Vorschau samt Warnung über das Werkzeug `liquid
 ## Grenzen
 
 - Beiträge zur Berufsgenossenschaft, Erstattungen aus U1 und U2, Privatentnahmen, Zahlungspläne aus Angeboten und das Zahlungsverhalten je Kunde fehlen.
-- Gewerbesteuer ohne frühere Zahlung fehlt bei jeder Rechtsform, Körperschaftsteuer ohne frühere Zahlung bei GmbH und UG; für sie gibt es keine Prognose des laufenden Jahres.
+- Vorauszahlungen zu Einkommen-, Gewerbe- und Körperschaftsteuer ohne frühere Zahlung fehlen; Haben schätzt keine Steuer.
 - Eine Steuerzahlung, die noch nicht im Bankabgleich zugeordnet ist, lässt ihren Termin überfällig erscheinen, ebenso Löhne, Lohnsteuer und Beiträge, solange ihre Zahlung nicht im Saldo des Kontos steht.
 - Bei Sollversteuerung steht die Steuer einer Anforderung im Zeitraum der Leistung, nicht im Monat des Zahlungseingangs, in dem sie schon entsteht (§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG); die Summe stimmt, nur der Monat kann abweichen.
 - Ein Beleg aus einem Dauerbeleg, der noch „Zu prüfen“ ist, fehlt, bis er gebucht ist.

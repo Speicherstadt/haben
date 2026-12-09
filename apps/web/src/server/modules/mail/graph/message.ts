@@ -51,6 +51,7 @@ export function buildSendMailBody(mail: OutgoingMail) {
       subject: mail.subject,
       body: { contentType: "HTML", content: mail.html },
       toRecipients: recipients(mail.to),
+      ...(mail.cc ? { ccRecipients: recipients(mail.cc) } : {}),
       ...(mail.bcc ? { bccRecipients: recipients(mail.bcc) } : {}),
       ...(mail.replyTo ? { replyTo: recipients(mail.replyTo) } : {}),
       from: { emailAddress: { name: mail.from.name, address: mail.from.address } },

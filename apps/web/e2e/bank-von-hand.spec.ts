@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe } from "./einrichtung.ts";
+import { einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Umsätze von Hand (#1867): Auf einem Bankkonto ohne Abruf einen Umsatz eintragen, die Fundstelle nachtragen und ihn

@@ -207,6 +207,7 @@ describe("Struktur der Module", () => {
         "sso-policy.ts",
         "sso-test-provider.ts",
         "storage.ts",
+        "test-db-client.ts",
         "test-db-vorlage.ts",
         "test-db.ts",
         "test-eric.ts",

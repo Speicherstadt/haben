@@ -101,7 +101,6 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung: Abgabe vermerken (P
       validate: (...args) => fake.validate(...args),
       send: (...args) => fake.send(...args),
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
     return zm.submitZm(actor, client, { kind: "send", period: q3, pin: "1234", herstellerId: "12345" });
   };

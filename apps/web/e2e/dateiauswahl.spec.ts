@@ -1,7 +1,7 @@
 import { devices, expect, type Page, test } from "@playwright/test";
 import { filePickerPruefen, uploadButtonPruefen } from "./dateiauswahl.ts";
 import { SESSION } from "./daten.ts";
-import { bilder } from "./warten.ts";
+import { bilder, gehe } from "./warten.ts";
 
 /**
  * Die Felder für Zertifikat und privaten Schlüssel liegen in `Field`, und `Field` umschließt seine Felder
@@ -15,8 +15,7 @@ test.use({ storageState: SESSION });
 
 /** Erst nach dem Hydrieren hängt der Klick-Handler am Knopf; ein früher Klick ginge ins Leere */
 async function oeffnen(page: Page, path: string) {
-  await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, path);
 }
 
 test("Datei wählen öffnet den Dateidialog auch ohne umschließendes label", async ({ page }) => {

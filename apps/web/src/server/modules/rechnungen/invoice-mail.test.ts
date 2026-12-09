@@ -6,6 +6,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 type Sent = {
   to: string;
+  cc?: string;
   bcc?: string;
   replyTo?: string;
   subject: string;
@@ -19,6 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
   let mail: typeof import("../mail/mail.ts");
   let invoices: typeof import("./index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let contactPersons: typeof import("../stammdaten/contact-persons.ts");
   let dunning: typeof import("./dunning.ts");
   let recurring: typeof import("./recurring.ts");
   let sql: postgres.Sql;
@@ -34,6 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     mail = await import("../mail/mail.ts");
     invoices = await import("./index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    contactPersons = await import("../stammdaten/contact-persons.ts");
     dunning = await import("./dunning.ts");
     recurring = await import("./recurring.ts");
     mail.setMailTransportForTests(() => {
@@ -140,6 +143,41 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(await invoiceMail.invoicesSentByMail()).toEqual(new Set([invoiceId]));
     const [log] = await sql`select attachments from mail_log`;
     expect(log!.attachments).toEqual(["Rechnung-2026-001.pdf"]);
+  });
+
+  it("hält Kontakte aus einem Umzug, die nur email und telefon tragen, versendbar (#912)", async () => {
+    // Vor #912 schrieben die Umzüge aus sevDesk, Lexware Office, FastBill und MOCO nur diese Texte
+    await sql`update contacts set kommunikation = '[]' where id = ${contactId}`;
+    const xr = await finalInvoice("xrechnung-cii");
+    const [row] = await sql`select buyer from invoices where id = ${xr}`;
+    expect(row!.buyer).toMatchObject({ email: "buchhaltung@nordwerk.example", kontaktEmail: "buchhaltung@nordwerk.example" });
+    expect((await invoiceMail.invoiceMailDraft(xr)).to).toBe("buchhaltung@nordwerk.example");
+  });
+
+  it("schickt die Kopie an den Ansprechpartner nur mit Haken (#912)", async () => {
+    const person = await contactPersons.createContactPerson(actor, contactId, {
+      name: "Mara Beispiel",
+      email: "mara@nordwerk.example",
+      telefon: "",
+      funktion: "Einkauf",
+    });
+    const draft = await invoices.createDraft(actor, {
+      contactId,
+      contactPersonId: person,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
+    });
+    const id = (await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).id;
+    await mail.saveMailSettings(actor, settings);
+    await invoiceMail.sendInvoiceMail(actor, id, { to: "buchhaltung@nordwerk.example", subject: "x", body: "y" });
+    expect(sent[0]!.cc).toBeUndefined();
+    await invoiceMail.sendInvoiceMail(actor, id, { to: "buchhaltung@nordwerk.example", subject: "x", body: "y", ansprechpartnerCopy: true });
+    expect(sent[1]!.cc).toBe("mara@nordwerk.example");
   });
 
   it("schlägt alle Adressen des Kontakts vor, auf der Rechnung steht nur die erste", async () => {

@@ -118,7 +118,6 @@ import { Route as ApiUeberweisungIdRouteImport } from './routes/api/ueberweisung
 import { Route as ApiUstidBestaetigungIdRouteImport } from './routes/api/ustid-bestaetigung/$id'
 import { Route as ApiUstvaIdRouteImport } from './routes/api/ustva/$id'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
-import { Route as ApiVastIdRouteImport } from './routes/api/vast/$id'
 import { Route as ApiZahlungsdienstleisterCallbackRouteImport } from './routes/api/zahlungsdienstleister/callback'
 import { Route as AppArchivAuftragIdRouteImport } from './routes/_app/archiv/auftrag.$id'
 import { Route as AppArchivBelegIdRouteImport } from './routes/_app/archiv/beleg.$id'
@@ -706,11 +705,6 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiVastIdRoute = ApiVastIdRouteImport.update({
-  id: '/api/vast/$id',
-  path: '/api/vast/$id',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiZahlungsdienstleisterCallbackRoute =
   ApiZahlungsdienstleisterCallbackRouteImport.update({
     id: '/api/zahlungsdienstleister/callback',
@@ -973,7 +967,6 @@ export interface FileRoutesByFullPath {
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/api/vast/$id': typeof ApiVastIdRoute
   '/api/zahlungsdienstleister/callback': typeof ApiZahlungsdienstleisterCallbackRoute
   '/abschluss/': typeof AppAbschlussIndexRoute
   '/angebote/': typeof AppAngeboteIndexRoute
@@ -1114,7 +1107,6 @@ export interface FileRoutesByTo {
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/api/vast/$id': typeof ApiVastIdRoute
   '/api/zahlungsdienstleister/callback': typeof ApiZahlungsdienstleisterCallbackRoute
   '/abschluss': typeof AppAbschlussIndexRoute
   '/angebote': typeof AppAngeboteIndexRoute
@@ -1257,7 +1249,6 @@ export interface FileRoutesById {
   '/api/ustid-bestaetigung/$id': typeof ApiUstidBestaetigungIdRoute
   '/api/ustva/$id': typeof ApiUstvaIdRoute
   '/api/v1/$': typeof ApiV1SplatRoute
-  '/api/vast/$id': typeof ApiVastIdRoute
   '/api/zahlungsdienstleister/callback': typeof ApiZahlungsdienstleisterCallbackRoute
   '/_app/abschluss/': typeof AppAbschlussIndexRoute
   '/_app/angebote/': typeof AppAngeboteIndexRoute
@@ -1400,7 +1391,6 @@ export interface FileRouteTypes {
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
-    | '/api/vast/$id'
     | '/api/zahlungsdienstleister/callback'
     | '/abschluss/'
     | '/angebote/'
@@ -1541,7 +1531,6 @@ export interface FileRouteTypes {
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
-    | '/api/vast/$id'
     | '/api/zahlungsdienstleister/callback'
     | '/abschluss'
     | '/angebote'
@@ -1683,7 +1672,6 @@ export interface FileRouteTypes {
     | '/api/ustid-bestaetigung/$id'
     | '/api/ustva/$id'
     | '/api/v1/$'
-    | '/api/vast/$id'
     | '/api/zahlungsdienstleister/callback'
     | '/_app/abschluss/'
     | '/_app/angebote/'
@@ -1784,7 +1772,6 @@ export interface RootRouteChildren {
   ApiUstidBestaetigungIdRoute: typeof ApiUstidBestaetigungIdRoute
   ApiUstvaIdRoute: typeof ApiUstvaIdRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
-  ApiVastIdRoute: typeof ApiVastIdRoute
   ApiZahlungsdienstleisterCallbackRoute: typeof ApiZahlungsdienstleisterCallbackRoute
   ApiArchivAuftragsdateiIdRoute: typeof ApiArchivAuftragsdateiIdRoute
   ApiArchivMahnungsdateiIdRoute: typeof ApiArchivMahnungsdateiIdRoute
@@ -2568,13 +2555,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/vast/$id': {
-      id: '/api/vast/$id'
-      path: '/api/vast/$id'
-      fullPath: '/api/vast/$id'
-      preLoaderRoute: typeof ApiVastIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/zahlungsdienstleister/callback': {
       id: '/api/zahlungsdienstleister/callback'
       path: '/api/zahlungsdienstleister/callback'
@@ -3008,7 +2988,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUstidBestaetigungIdRoute: ApiUstidBestaetigungIdRoute,
   ApiUstvaIdRoute: ApiUstvaIdRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
-  ApiVastIdRoute: ApiVastIdRoute,
   ApiZahlungsdienstleisterCallbackRoute: ApiZahlungsdienstleisterCallbackRoute,
   ApiArchivAuftragsdateiIdRoute: ApiArchivAuftragsdateiIdRoute,
   ApiArchivMahnungsdateiIdRoute: ApiArchivMahnungsdateiIdRoute,

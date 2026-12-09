@@ -2,7 +2,8 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { USER } from "./daten.ts";
 import { suggestPasskeyName } from "../src/lib/passkey-name.ts";
 import { authenticatorPruefen, passkeyHinzufuegen } from "./authenticator.ts";
-import { axeVerstoesse, einrichten, gehe } from "./einrichtung.ts";
+import { axeVerstoesse, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 // Der zweite Test baut auf dem neuen Passwort des ersten auf
 test.describe.configure({ mode: "serial" });

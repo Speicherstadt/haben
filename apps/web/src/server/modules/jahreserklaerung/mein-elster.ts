@@ -1,17 +1,35 @@
-import { meinElsterWerte as werte, NUR_AUSLESEN, type MeinElsterWerte } from "@haben/elster";
-import { annualXml, checkAnnual, type AnnualForm } from "./annual.ts";
+import { estGewinnNutzdaten, meinElsterWerte as werte, NUR_AUSLESEN, type MeinElsterWerte } from "@haben/elster";
+import { isEinzelunternehmen } from "@haben/core";
+import { loadCompany } from "../stammdaten/index.ts";
+import { annualXml, checkAnnual, estGewinnIssues, euerYear, type AnnualForm } from "./annual.ts";
+import { AnnualError } from "./fehler.ts";
 
 /**
  * Die Werte einer Jahreserklärung zum Ausfüllen in Mein ELSTER (Erweiterung apps/elster-helfer), gelesen aus dem XML,
  * das Haben über ERiC senden würde; dieselben Prüfungen wie beim Senden gelten. Die Hersteller-ID steht nur im
  * Transferkopf, den elsterFelder verwirft; dieses XML wird nie gesendet.
+ *
+ * Von der Einkommensteuer nur Anlage S bzw. G mit dem Gewinn (#2739); alles Private füllt man in Mein ELSTER selbst aus.
  */
-export async function meinElsterWerte(form: AnnualForm, year: number, today: string, now = new Date()): Promise<MeinElsterWerte> {
+export async function meinElsterWerte(form: AnnualForm | "est", year: number, today: string, now = new Date()): Promise<MeinElsterWerte> {
+  if (form === "est") return estWerte(year, today, now);
   const checked = await checkAnnual(form, year, today);
   const { xml } = await annualXml(form, year, checked, false, NUR_AUSLESEN);
-  if (form !== "est") return werte(form, year, xml, now);
+  return werte(form, year, xml, now);
+}
+
+async function estWerte(year: number, today: string, now: Date): Promise<MeinElsterWerte> {
+  const company = await loadCompany();
+  if (!isEinzelunternehmen(company.rechtsform)) {
+    throw new AnnualError(
+      "Den Gewinn für Anlage S bzw. G gibt es nur im Einzelunternehmen; in einer GbR steht er in der Feststellung, eine Kapitalgesellschaft erklärt Körperschaftsteuer.",
+    );
+  }
+  const euer = await euerYear(year);
+  const fehler = estGewinnIssues(company, euer, year, today).filter((i) => i.tone === "fehler");
+  if (fehler.length > 0 || !company.einkunftsart) throw new AnnualError(fehler.map((i) => i.text).join(" "));
+  const xml = estGewinnNutzdaten(year, { einkunftsart: company.einkunftsart, taetigkeit: company.taetigkeit, betrag: euer.gewinn });
   // Mein ELSTER schreibt Anlagen je Person mit Vor- und Nachnamen: „Anlage S (Erika Muster)“
-  const { a, b } = checked.company.taxpayer;
-  const name = (p: { vorname: string; name: string }) => `${p.vorname} ${p.name}`.trim();
-  return werte(form, year, xml, now, { personen: { A: a ? name(a) : "", B: b ? name(b) : null } });
+  const a = company.taxpayer.a;
+  return werte("est", year, xml, now, { personen: { A: a ? `${a.vorname} ${a.name}`.trim() : "", B: null } });
 }

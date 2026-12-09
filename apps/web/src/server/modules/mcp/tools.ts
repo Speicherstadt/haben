@@ -36,7 +36,7 @@ import { countDocuments, listDocuments } from "../belege/index.ts";
 import { refreshOwnAccountNames } from "../eigene-konten/index.ts";
 import { accountName, pendingDepreciation } from "../buchhaltung/index.ts";
 import { loadActiveCertificate } from "../elster/index.ts";
-import { listFristen, listVastBelege, openAppealDeadlines } from "../finanzamt/index.ts";
+import { listFristen, openAppealDeadlines } from "../finanzamt/index.ts";
 import { annualOverview } from "../jahreserklaerung/index.ts";
 import { invoiceSummary, listInvoices, overdueInvoices } from "../rechnungen/index.ts";
 import { companyIssues, kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
@@ -73,8 +73,6 @@ export interface ToolContext {
 const euro = (cents: number) => Math.round(cents) / 100;
 const link = (path: string) => `${env().BETTER_AUTH_URL.replace(/\/$/, "")}${path}`;
 
-/** Felder mit Steuer-ID oder anderen Kennungen der Person bleiben draußen */
-const KENNUNG = /idnr|identifikationsnummer|etin|steuernummer/i;
 /** Kennungen in den (englischen) Feldnamen der Lexware-API; ohne „etin“, das in Wörtern wie „greeting“ steckt */
 const KENNUNG_API = /taxnumber|taxid|idnr|steuernummer/i;
 
@@ -644,10 +642,11 @@ export const MCP_TOOLS: McpTool[] = [
 
   tool({
     name: "jahreserklaerung",
-    title: "Jahreserklärungen und Steuerprognose",
+    title: "Jahreserklärungen",
     description:
-      "Stand der Jahreserklärungen eines Jahres (Umsatzsteuererklärung, Anlage EÜR, Einkommensteuer): was noch fehlt oder zu prüfen ist, " +
-      "was schon gesendet wurde, Gewinn und die geschätzte Einkommensteuer (Prognose aus Gewinn und Angaben). Ohne Jahr das Vorjahr.",
+      "Stand der Jahreserklärungen eines Jahres (Umsatzsteuererklärung, Anlage EÜR): was noch fehlt oder zu prüfen ist, was schon " +
+      "gesendet wurde, dazu im Einzelunternehmen der Gewinn für Anlage S bzw. G der Einkommensteuer. Die Einkommensteuererklärung " +
+      "selbst gibt man in Mein ELSTER ab; Haben rechnet keine Einkommensteuer. Ohne Jahr das Vorjahr.",
     scope: "haben:lesen",
     input: { jahr: yearSchema.optional() },
     run: async ({ jahr }, { today }) => {
@@ -658,7 +657,6 @@ export const MCP_TOOLS: McpTool[] = [
         list.map((i) => ({ art: i.tone, hinweis: i.text, ...(i.link ? { link: link(i.zeitraum ? `/umsatzsteuer/${i.zeitraum}` : i.link) } : {}) }));
       const sent = (s: { createdAt: Date } | null) => (s ? { gesendetAm: s.createdAt } : null);
       const { est } = overview;
-      const p = est?.prognose;
       return {
         jahr: year,
         versteuerung: overview.versteuerung,
@@ -676,54 +674,14 @@ export const MCP_TOOLS: McpTool[] = [
           hinweise: issues(overview.euer.issues),
           gesendet: sent(overview.euer.sent),
         },
-        einkommensteuer:
-          est && p
-            ? {
-                gewinn: euro(est.gewinn),
-                zusammenveranlagung: est.zusammen,
-                anlagen: est.anlagen,
-                prognose: {
-                  zuVersteuerndesEinkommen: euro(p.zvE),
-                  einkommensteuer: euro(p.einkommensteuer),
-                  soli: euro(p.soli),
-                  kirchensteuer: euro(p.kirchensteuer),
-                  gesamt: euro(p.gesamt),
-                  angerechneterSteuerabzug: euro(p.steuerabzug),
-                  verbleibend: euro(p.verbleibend),
-                  vorauszahlungJeQuartal: euro(p.jeQuartal),
-                },
-                hinweise: issues(est.issues),
-                gesendet: sent(est.sent),
-              }
-            : null,
-        link: link(`/jahreserklaerung/${year}`),
-      };
-    },
-  }),
-
-  tool({
-    name: "vorausgefuellte_belege",
-    title: "Vorausgefüllte Steuererklärung (VaSt)",
-    description:
-      "Bei ELSTER abgerufene Belege der vorausgefüllten Steuererklärung eines Jahres (Lohnsteuerbescheinigung, Rentenbezüge, " +
-      "Versicherungsbeiträge …) mit ihren Werten, zum Abgleich mit den eigenen Angaben. Persönliche Stammdaten fehlen absichtlich. " +
-      "Abgerufen wird in Haben selbst. Ohne Jahr das Vorjahr.",
-    scope: "haben:lesen",
-    input: { jahr: yearSchema.optional() },
-    run: async ({ jahr }, { today }) => {
-      const year = jahr ?? Number(today.slice(0, 4)) - 1;
-      const { rechtsform } = await loadCompany();
-      const belege = rechtsform === "gbr" ? [] : (await listVastBelege(year)).filter((b) => !b.belegart.startsWith("VaSt_Pers"));
-      return {
-        jahr: year,
-        belege: belege.map((b) => ({
-          person: b.person,
-          art: b.label,
-          abgerufen: b.fetchedAt,
-          test: b.test,
-          lesbar: b.lesbar,
-          werte: b.werte.filter((w) => !w.pfad.some((teil) => KENNUNG.test(teil))).map((w) => ({ feld: w.pfad.join(" › "), wert: w.wert })),
-        })),
+        fuerDieEinkommensteuer: est
+          ? {
+              anlage: est.einkunftsart === "gewerbe" ? "G" : est.einkunftsart === "selbstaendig" ? "S" : null,
+              taetigkeit: est.taetigkeit,
+              gewinn: euro(est.gewinn),
+              hinweise: issues(est.issues),
+            }
+          : null,
         link: link(`/jahreserklaerung/${year}`),
       };
     },

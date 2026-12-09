@@ -99,7 +99,7 @@ describe.skipIf(!testDatabaseUrl)("Accountable-Import (Postgres)", () => {
   });
 
   it("analysiert den Export, ohne etwas zu schreiben", async () => {
-    const analysis = accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
+    const { analysis } = accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
     expect(analysis).toMatchObject({
       filename: "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip",
       year: 2025,
@@ -117,9 +117,9 @@ describe.skipIf(!testDatabaseUrl)("Accountable-Import (Postgres)", () => {
   });
 
   it("übernimmt Buchungen als Belege, zählt Ausgangsrechnungen und Privatzeilen nur", async () => {
-    const analysis = accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
-    expect(analysis.withoutFile).toBe(1);
-    const id = await accountable.startAccountableImport(actor, { wait: true });
+    const upload = accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
+    expect(upload.analysis.withoutFile).toBe(1);
+    const id = await accountable.startAccountableImport(actor, upload, { wait: true });
     const run = await accountable.accountableImportStatus(id);
     expect(run).toMatchObject({ status: "fertig", source: "accountable" });
     expect(run!.progress).toMatchObject({ listed: 3, imported: 2, skipped: 1, files: 1, failed: [] });
@@ -162,16 +162,30 @@ describe.skipIf(!testDatabaseUrl)("Accountable-Import (Postgres)", () => {
     expect(archived[0]!.meta).toMatchObject({ bookings: 5, dateFrom: "2025-01-01", dateTo: "2025-12-31" });
   });
 
+  it("übernimmt den Export, den der Aufruf mitbringt, auch wenn inzwischen ein anderer hochgeladen wurde", async () => {
+    const erster = accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2026-11-10_a.zip");
+    // Ein zweiter Tab lädt gleichzeitig einen anderen Export hoch
+    accountable.analyseAccountableUpload(export_("guid-anderer", "datev_skr03_11112026"), "Accountable_Max_Mustermann_skr03_2026-11-11_b.zip");
+    const id = await accountable.startAccountableImport(actor, erster, { wait: true });
+    const run = await accountable.accountableImportStatus(id);
+    expect(run).toMatchObject({ status: "fertig", error: null });
+    expect(run!.accountable!.filename).toBe("Accountable_Max_Mustermann_skr03_2026-11-10_a.zip");
+  });
+
   it("legt beim zweiten Lauf nichts doppelt an (GUID und sha256)", async () => {
-    accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
-    await accountable.startAccountableImport(actor, { wait: true });
+    await accountable.startAccountableImport(actor, accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip"), {
+      wait: true,
+    });
     // Zwischen den Uploads vergeht Zeit (in der CI unter Last mehr als die 2 Sekunden, in denen ZIP die Zeit speichert);
     // derselbe Export muss trotzdem dieselben Bytes haben, sonst ist er für die sha256 ein anderer
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 10_000 });
     const zweiter = export_();
     vi.useRealTimers();
-    accountable.analyseAccountableUpload(zweiter, "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
-    const id = await accountable.startAccountableImport(actor, { wait: true });
+    const id = await accountable.startAccountableImport(
+      actor,
+      accountable.analyseAccountableUpload(zweiter, "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip"),
+      { wait: true },
+    );
     const run = await accountable.accountableImportStatus(id);
     expect(run).toMatchObject({ status: "fertig", error: null });
     expect(run!.progress).toMatchObject({ listed: 3, imported: 0, skipped: 3, files: 0, failed: [] });
@@ -196,8 +210,9 @@ describe.skipIf(!testDatabaseUrl)("Accountable-Import (Postgres)", () => {
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
               'DE123456789', 'BY', 'DE89370400440532013000', 'ist', 'SKR03') on conflict (id) do nothing`;
     const bank = await import("../bank/index.ts");
-    accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
-    await accountable.startAccountableImport(actor, { wait: true });
+    await accountable.startAccountableImport(actor, accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip"), {
+      wait: true,
+    });
     // Accountable bucht zahlungsbasiert: Der Beleg ist dort bezahlt. Als offener Posten in Haben zöge er die nächste
     // Abbuchung über 92,81 € auf sich und buchte gegen eine Verbindlichkeit, die es nie gab.
     expect((await bank.openItems()).filter((i) => i.type === "document")).toEqual([]);
@@ -207,8 +222,11 @@ describe.skipIf(!testDatabaseUrl)("Accountable-Import (Postgres)", () => {
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
               'DE123456789', 'BY', 'DE89370400440532013000', 'ist', 'SKR03') on conflict (id) do nothing`;
     const lexoffice = { ...(await import("./lexoffice.ts")), ...(await import("./umzug-abgleich.ts")) };
-    accountable.analyseAccountableUpload(export_("3f2b8c1e-7d4a-4e9b-9c2f-1a6d5e8b0c47"), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip");
-    await accountable.startAccountableImport(actor, { wait: true });
+    await accountable.startAccountableImport(
+      actor,
+      accountable.analyseAccountableUpload(export_("3f2b8c1e-7d4a-4e9b-9c2f-1a6d5e8b0c47"), "Accountable_Max_Mustermann_skr03_2025-01-01_test.zip"),
+      { wait: true },
+    );
     const { years } = await lexoffice.reconciliation();
     // Hosting über Nummer und GUID, Software über die Nummer; Privatzeile 1801 und Ausgangsrechnung 8400 ohne Beleg
     expect(years.find((y) => y.year === 2025)!.bookings).toMatchObject({ total: 5, unmatched: 0 });
@@ -218,11 +236,15 @@ describe.skipIf(!testDatabaseUrl)("Accountable-Import (Postgres)", () => {
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
               'DE123456789', 'BY', 'DE89370400440532013000', 'ist', 'SKR03') on conflict (id) do nothing`;
     const lexoffice = { ...(await import("./lexoffice.ts")), ...(await import("./umzug-abgleich.ts")) };
-    accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2026-11-10_a.zip");
-    await accountable.startAccountableImport(actor, { wait: true });
+    await accountable.startAccountableImport(actor, accountable.analyseAccountableUpload(export_(), "Accountable_Max_Mustermann_skr03_2026-11-10_a.zip"), {
+      wait: true,
+    });
     // Ein zweiter Export desselben Jahres (in Accountable neu erstellt): andere Bytes, dieselben Buchungen
-    accountable.analyseAccountableUpload(export_("guid-hosting", "datev_skr03_11112026"), "Accountable_Max_Mustermann_skr03_2026-11-11_b.zip");
-    await accountable.startAccountableImport(actor, { wait: true });
+    await accountable.startAccountableImport(
+      actor,
+      accountable.analyseAccountableUpload(export_("guid-hosting", "datev_skr03_11112026"), "Accountable_Max_Mustermann_skr03_2026-11-11_b.zip"),
+      { wait: true },
+    );
     const year = (await lexoffice.reconciliation()).years.find((y) => y.year === 2025)!;
     // Die Ausgangsrechnung über 833,00 € steht einmal im Jahr, nicht zweimal
     expect(year.einnahmen.gross).toBe(83300);

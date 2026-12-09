@@ -118,7 +118,6 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
         return fake.send(xml, ...rest);
       },
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
   const senden = (period = q3) => zm.submitZm(actor, liveClient(), { kind: "send", period, pin: "1234", herstellerId: "12345" });

@@ -134,7 +134,6 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `postfach_requests` | Abrufe des ELSTER-Postfachs und Bestätigungen der Abholung mit XML | nur anhängen, Audit mit SHA-256 statt XML |
 | `postfach_documents` | Abgeholte Bescheide und Mitteilungen, Datei im Dokumentenspeicher | nur anhängen, Audit |
 | `postfach_erledigt` | Erledigt-Vermerke zu Bescheiden: geprüft oder wieder offen, je Ereignis mit Zeitpunkt im Audit-Log | nur anhängen, Audit, TRUNCATE gesperrt |
-| `vast_requests` | Belegabrufe (Liste und Abholung) mit XML, je Person und Jahr | nur anhängen, Audit mit SHA-256 statt XML und `abholung`, bei `abholung` mit JSON-Typ |
 | `fints_connections` | Verbindungen für den Kontoabruf über FinTS: Bank, Bankleitzahl, FinTS-Adresse, Anmeldename, gewähltes TAN-Verfahren, Status (aktiv, TAN nötig, Fehler), Konten mit Abrufstand | Audit ohne Chiffrat |
 | `enable_banking_settings` | Zugang zu Enable Banking (eine Zeile): Application ID, privater Schlüssel verschlüsselt | Audit ohne Schlüssel |
 | `store_connections` | Zugänge zu den Finanzberichten von Google Play und App Store Connect, eine Zeile je Store: Angaben ohne Geheimnis, Servicekonto-JSON bzw. .p8 verschlüsselt, Stand des Abrufs | Audit ohne Schlüssel |
@@ -148,9 +147,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `inbox_messages` | Abgerufene Mails je Message-ID und Ordner mit angelegten Belegen, Dubletten und übersprungenen Anhängen | nur anhängen, Audit |
 | `archive_target` | Ablage im Dokumentenarchiv (eine Zeile): Adresse, Dateifeld, Name der Kopfzeile, ihr Wert verschlüsselt in `ciphertext`, Zusatzfelder, Datei, Link-Vorlage, ab wann übertragen wird, letzter Lauf | Audit nur bei Änderungen am Ziel, ohne Geheimnis |
 | `archive_deliveries` | Weitergabe je Rechnung und Adresse: Datei mit SHA-256, Ergebnis, HTTP-Status, id und Link aus der Antwort, Versuche | Audit bei neuem Ergebnis |
-| `mail_log` | Gesendete E-Mails mit Versandweg, Empfänger, Blindkopie, Anhängen, Fehler, Ordner der Ablage im Postfach bzw. warum sie scheiterte, Bezug zu Rechnung, Mahnung bzw. Angebot und den erinnerten Fristen (Schlüssel Frist:Stufe) | nur anhängen, Audit |
-| `brm_requests` | Anträge, Freischaltungen, Widerrufe und Listen der Abrufberechtigung mit XML (ohne Freischaltcode) | nur anhängen, Audit mit SHA-256 statt XML |
-| `vast_belege` | Abgeholte, entschlüsselte Belege (Lohnsteuerbescheinigung, Rentenbezüge, Beiträge …) als XML | nur anhängen, Audit mit SHA-256 statt XML |
+| `mail_log` | Gesendete E-Mails mit Versandweg, Empfänger, Kopie, Blindkopie, Anhängen, Fehler, Ordner der Ablage im Postfach bzw. warum sie scheiterte, Bezug zu Rechnung, Mahnung bzw. Angebot und den erinnerten Fristen (Schlüssel Frist:Stufe) | nur anhängen, Audit |
 | `dividends` | Gewinnausschüttungen einer GmbH oder UG: Beschluss, Zufluss, Bruttobetrag, Steuerabzug je Gesellschafter (JSON), Buchung | nur anhängen, Audit |
 | `kapest_submissions` | Prüfungen und Übermittlungen der Kapitalertragsteuer-Anmeldung je Ausschüttung mit XML und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `residual_terms` | Restlaufzeiten der Forderungen und Verbindlichkeiten einer GmbH oder UG je Jahr als JSON | änderbar, Audit |
@@ -163,7 +160,6 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `shareholder_resolutions` | Unveränderliche Beschlussvorlagen einer Einpersonen-GmbH je abgeschlossenem Jahr: Abschlusszahlen und bezeichnete Fassung als JSON, Jahresprüfwert, PDF-Dateiverweis | nur anhängen, Audit, TRUNCATE gesperrt |
 | `shareholder_resolution_files` | Vom Nutzer als unterschrieben bestätigte PDFs zur Beschlussvorlage, mit Notiz | nur anhängen, Audit, TRUNCATE gesperrt |
 | `annual_submissions` | Prüfungen und Übermittlungen der Jahreserklärungen und der E-Bilanz mit Werten, XML und Protokoll-PDF, dazu Vermerke einer Abgabe außerhalb von Haben (nicht für die E-Bilanz) | nur anhängen, Audit mit SHA-256 statt PDF und XML |
-| `income_tax_inputs` | Angaben zur Einkommensteuererklärung je Jahr (Vorsorge, Sonderausgaben, Kinder, KAP) | änderbar, Audit |
 | `pauschalen` | Pauschalen ohne Beleg (Homeoffice, Fahrt, Verpflegung, Wege zur Betriebsstätte) mit Angaben, Betrag und Buchung | nur anhängen, Audit |
 | `assets` | Anlagenverzeichnis: Art, Abschreibung, Anlagekonto, Kostenstellen, Anschaffung, Nutzungsdauer, degressiver Satz, Wechsel zur linearen AfA, Erinnerungswert, Übernahme, Sonder-AfA, Abgang samt Entnahme | Grundlagen samt Kostenstellen fest und versiegelt nach der ersten Buchung (Wechsel zur linearen AfA, Sonder-AfA und Abgang nur für noch nicht gebuchte Jahre), Audit |
 | `asset_depreciations` | Gebuchte AfA je Anlage und Jahr mit Verweis auf die Buchung | nur anhängen, Audit |
@@ -206,11 +202,11 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen und eigene Kontaktfelder | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_types` | Kontostamm der Buchungskonten aus sevDesk, unverändert | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_type_decisions` | Kontoart einer sevDesk-Gutschrift auf ein Buchungskonto, von Hand festgelegt (Erlös- oder Aufwandskonto) | nur anhängen, Audit, TRUNCATE gesperrt |
-| `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, mit Positionen und Quelldaten | nur anhängen, Audit |
+| `legacy_order_documents` | Angebote, Auftragsbestätigungen und Lieferscheine aus sevDesk oder lokalen Paketen, Angebote aus FastBill und MOCO, Angebote und Lieferscheine aus dem Papierkram-Jahres-ZIP, mit Positionen bzw. Quelldaten | nur anhängen, Audit |
 | `legacy_order_pdf_attempts` | Vorher-/Nachher-Quellantworten und Ergebnis automatischer Auftrags-PDF-Abrufe mit Buchhaltungsversion | nur anhängen, Audit |
 | `legacy_order_files` | Automatisch abgerufene oder manuell nachgereichte Original-PDFs zu Auftragsdokumenten mit Prüfsumme und Zeitpunkt | nur anhängen, Audit |
-| `legacy_dunnings` | Mahnungen aus sevDesk, je Stufe eine Zeile mit Kennung der gemahnten Rechnung, Stufe, Frist, gemahntem Betrag und Quelldaten | nur anhängen, Audit, TRUNCATE gesperrt |
-| `legacy_dunning_files` | PDFs der Mahnungen aus sevDesk mit Prüfsumme | nur anhängen, Audit, TRUNCATE gesperrt |
+| `legacy_dunnings` | Mahnungen aus sevDesk oder dem Papierkram-Jahres-ZIP, je Stufe eine Zeile mit Kennung der gemahnten Rechnung, Stufe, Frist, gemahntem Betrag und Quelldaten | nur anhängen, Audit, TRUNCATE gesperrt |
+| `legacy_dunning_files` | PDFs der Mahnungen aus sevDesk oder Papierkram-Export mit Prüfsumme | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_vat_reports` | übermittelte Umsatzsteuer-Voranmeldungen aus sevDesk: Zeitraum, Übermittlung, Transferticket, Kz 83 und die unveränderte API-Antwort | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_vat_report_files` | Übermittlungsprotokolle (PDF) dieser Voranmeldungen mit Prüfsumme | nur anhängen, Audit, TRUNCATE gesperrt |
 | `external_imports` | Quellidentität und Inhaltshash eines lokalen Paketvorgangs mit genau einem Verweis auf Originalbeleg, Auftragsdokument oder Journalbuchung | nur anhängen, Audit; vorhandene Herkunft nicht per TRUNCATE leerbar |

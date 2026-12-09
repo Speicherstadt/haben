@@ -2,7 +2,8 @@ import { generateKeyPairSync } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { EB_KONTENWAHL_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, bankVerbinden, durchlaufSeite, einrichten, gehe, kontrasteInThemes, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { axeVerstoesse, bankVerbinden, durchlaufSeite, einrichten, kontrasteInThemes, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Konten wählen beim Verbinden über Enable Banking (#2168) in eigener, leerer Datenbank (Projekt „eb-kontenwahl“,

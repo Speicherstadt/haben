@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 test("Bestehendes Einzelunternehmen als e.K. führen, Privatkonten und EÜR behalten", async ({ browser }) => {
   const { page, pageErrors } = await durchlaufSeite(browser);
@@ -46,7 +47,7 @@ test("Bestehendes Einzelunternehmen als e.K. führen, Privatkonten und EÜR beha
     }
   }
   await gehe(page, "/einstellungen?bereich=persoenlich");
-  await expect(page.getByRole("group", { name: "Veranlagung" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Steuerpflichtige Person" })).toBeVisible();
   await gehe(page, "/auswertungen");
   await expect(page.getByRole("heading", { name: /Einnahmen-Überschuss-Rechnung/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "EÜR als CSV" })).toBeVisible();

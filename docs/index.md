@@ -144,7 +144,7 @@ BuchhaltungsButler und Accountable mit um, Rechnungen, Angebote und Kontakte aus
 bleiben im Archiv. Ein Abgleich je Jahr zeigt,
 dass alles da ist, bevor du kündigst.
 
-[Lexware Office](lexoffice.md) · [sevDesk](sevdesk.md) · [FastBill](fastbill.md) · [MOCO](moco.md) · [BuchhaltungsButler](buchhaltungsbutler.md) · [Accountable](accountable.md) · [CSV-Import](csv-import.md)
+[Lexware Office](lexoffice.md) · [sevDesk](sevdesk.md) · [FastBill](fastbill.md) · [MOCO](moco.md) · [BuchhaltungsButler](buchhaltungsbutler.md) · [Accountable](accountable.md) · [Papierkram](papierkram.md) · [CSV-Import](csv-import.md)
 </div>
 <div class="showcase-shot" markdown>
 ![Archiv mit Umzug aus Lexware Office](screenshot-archiv-oben.png#only-light){ .showcase-breit width="1440" height="900" loading="lazy" }

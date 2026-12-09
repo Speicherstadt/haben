@@ -4,6 +4,7 @@ import { detectStatementFormat, withDedupHashes } from "../index.ts";
 import {
   type BankCsvFile,
   type BankCsvMapping,
+  bankMappingProblem,
   changesDuplicateDetection,
   sameMapping,
   findSavedHeader,
@@ -241,5 +242,119 @@ describe("Beginn des Dialogs", () => {
     expect(sameMapping(m, umgeordnet)).toBe(true);
     expect(sameMapping(m, { ...m, columns: { ...m.columns, type: null } })).toBe(false);
     expect(sameMapping(m, { ...m, header: [...m.header, "Neu"] })).toBe(false);
+  });
+});
+
+/** Exporte aus ING Business (#2442, test-fixtures/ing-business); erwartete Werte von Hand aus den Dateien */
+describe("Exporte aus ING Business", () => {
+  const spalte = (mapping: BankCsvMapping, key: string) => (mapping.columns[key] == null ? null : mapping.header[mapping.columns[key]!]);
+
+  describe("für DATEV", () => {
+    const bytes = fixture("ing-business/datev.csv");
+    const file = read(bytes);
+    const start = initialMapping(file.records, null);
+
+    it("erkennt die Kopfzeile und füllt die Zuordnung samt Zweckfeldern 1 bis 14 in nummerierter Reihenfolge vor", () => {
+      expect(detectStatementFormat(bytes)).toBeNull();
+      expect(start.headerRow).toBe(0);
+      const m = start.mapping;
+      expect(spalte(m, "bookingDate")).toBe("Buchungsdatum");
+      expect(spalte(m, "valueDate")).toBe("Valuta");
+      expect(spalte(m, "amount")).toBe("Umsatz");
+      expect(spalte(m, "debit")).toBeNull();
+      expect(spalte(m, "credit")).toBeNull();
+      expect(spalte(m, "currency")).toBe("Währung");
+      // Nicht vorbelegt: „Auftraggebername 1“ ist bei der Abbuchung wohl die eigene Seite
+      expect(spalte(m, "counterpartyName")).toBeNull();
+      expect(spalte(m, "counterpartyIban")).toBeNull();
+      expect(spalte(m, "purpose")).toBe("Verwendungszweck 1");
+      expect(spalte(m, "type")).toBe("Buchungstext");
+      expect(m.extraPurposeColumns?.map((i) => m.header[i])).toEqual(Array.from({ length: 13 }, (_, i) => `Verwendungszweck ${i + 2}`));
+      expect(m.amountFormat).toBe("de");
+    });
+
+    it("liest die Abbuchung mit Vorzeichen und dem Zweck aus den Feldern 1 bis 5 ohne Trenner", () => {
+      const { statement } = parseMappedStatement(file.records, start.headerRow, start.mapping);
+      expect(statement!.transactions).toEqual([
+        expect.objectContaining({
+          bookingDate: "2026-12-01",
+          valueDate: "2026-12-01",
+          amount: -6716,
+          counterpartyName: "",
+          counterpartyIban: undefined,
+          // Derselbe Zweck wie im Export für sevDesk/Lexware (lexware.csv, Zeile 2)
+          purpose: "NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916",
+        }),
+      ]);
+    });
+  });
+
+  describe("für sevDesk/Lexware", () => {
+    const bytes = fixture("ing-business/lexware.csv");
+    const file = read(bytes);
+    const start = initialMapping(file.records, null);
+
+    it("erkennt die Kopfzeile und belegt die Gegenseite nicht vor: sie wechselt je nach Richtung die Spalte", () => {
+      expect(detectStatementFormat(bytes)).toBeNull();
+      const m = start.mapping;
+      expect(spalte(m, "bookingDate")).toBe("Buchungstag");
+      expect(spalte(m, "valueDate")).toBe("Valuta");
+      expect(spalte(m, "amount")).toBe("Betrag");
+      expect(spalte(m, "counterpartyName")).toBeNull();
+      expect(spalte(m, "purpose")).toBe("Vorgang/Verwendungszweck");
+      expect(spalte(m, "counterpartyIban")).toBeNull();
+      expect(m.extraPurposeColumns ?? []).toEqual([]);
+      expect(m.amountFormat).toBe("de");
+    });
+
+    it("liest Eingang und Abbuchung mit Betrag in Cent und Vorzeichen", () => {
+      const { statement } = parseMappedStatement(file.records, start.headerRow, start.mapping);
+      expect(statement!.transactions.map((t) => [t.bookingDate, t.amount, t.purpose])).toEqual([
+        ["2026-12-01", -6716, "NR XXXX 4453 KAUFUMSATZ 27.11. Wuerzburg DEEUR 67,16 ARN74830726331314317112916"],
+        ["2026-11-30", 24900, "2026-003"],
+      ]);
+    });
+  });
+
+  it("trifft keine fremde Kopfzeile: eine Spalte mehr oder anders geschrieben, und es gelten wieder die Spaltennamen", () => {
+    const lexware = "Buchungstag;Valuta;Auftraggeber/Zahlungsempfänger;Empfänger/Zahlungspflichtiger;Vorgang/Verwendungszweck;Betrag;Zusatzinfo (optional)";
+    for (const header of [`${lexware};Saldo`, lexware.replace("Valuta", "Wertstellung")]) {
+      const file = read(encode(`${header}\n01.12.2026;01.12.2026;A;B;Zweck;-1,00;;\n`));
+      // Nur die Vorlage legt den Zweck auf „Vorgang/Verwendungszweck“, kein Alias trifft den Namen
+      expect(initialMapping(file.records, null).mapping.columns.purpose).toBeNull();
+    }
+  });
+});
+
+describe("weitere Spalten für den Verwendungszweck", () => {
+  const file = read(encode("Datum;Betrag;IBAN;Zweck;Z3;Z2\n01.02.2026;-1,00;DE89370400440532013000;eins;drei;zwei\n02.02.2026;2,00;;;; zwei \n"));
+  const base: BankCsvMapping = suggestBankMapping(file.records, 0);
+  const hashes = (mapping: BankCsvMapping) => withDedupHashes(parseMappedStatement(file.records, 0, mapping).statement!.transactions).map((t) => t.dedupHash);
+
+  it("hängt sie ungekürzt und ohne Trenner in der Reihenfolge der Zuordnung an und fasst danach den Leerraum zusammen", () => {
+    const { statement } = parseMappedStatement(file.records, 0, { ...base, extraPurposeColumns: [5, 4] });
+    expect(statement!.transactions.map((t) => t.purpose)).toEqual(["einszweidrei", "zwei"]);
+  });
+
+  it("eine gespeicherte Zuordnung ohne das Feld liest wie vorher und ergibt denselben Dubletten-Hash", () => {
+    const { extraPurposeColumns: _, ...alt } = base;
+    expect(hashes(alt)).toEqual(hashes({ ...base, extraPurposeColumns: [] }));
+    expect(parseMappedStatement(file.records, 0, alt).statement!.transactions.map((t) => t.purpose)).toEqual(["eins", ""]);
+  });
+
+  it("zählt für Dubletten-Erkennung und Vergleich, eine fehlende Liste gilt als leer", () => {
+    const { extraPurposeColumns: _, ...alt } = base;
+    const neu = { ...base, extraPurposeColumns: [5] };
+    expect(changesDuplicateDetection(alt, neu)).toBe(true);
+    expect(changesDuplicateDetection(neu, { ...neu, extraPurposeColumns: [4] })).toBe(true);
+    expect(changesDuplicateDetection(alt, { ...base, extraPurposeColumns: [] })).toBe(false);
+    expect(sameMapping(neu, { ...neu, extraPurposeColumns: [5, 4] })).toBe(false);
+    expect(sameMapping(alt, { ...base, extraPurposeColumns: [] })).toBe(true);
+  });
+
+  it("meldet eine Spalte, die es nicht gibt oder die schon zugeordnet ist", () => {
+    expect(bankMappingProblem({ ...base, extraPurposeColumns: [9] })).toMatch(/Verwendungszweck/);
+    expect(bankMappingProblem({ ...base, extraPurposeColumns: [base.columns.amount!] })).toMatch(/Betrag/);
+    expect(bankMappingProblem({ ...base, extraPurposeColumns: [4, 4] })).toMatch(/zweimal/);
   });
 });

@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { MONTHS } from "@haben/core";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { bestaetigen, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations;
 
@@ -19,7 +20,7 @@ test("Externe Lohnmonate und der Vermerk „kein Lohn in Haben“ erscheinen als
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
   await firma.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  const sql = postgres(databaseUrlFuer("abschlusskontrollen"), { max: 1 });
+  const sql = testClient(databaseUrlFuer("abschlusskontrollen"), { max: 1 });
   let erikaId = "";
   try {
     await sql.begin(async (tx) => {

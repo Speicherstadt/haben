@@ -17,8 +17,8 @@ export type ImportRow = NonNullable<MigrationData["lastImport"]>;
 /** Quellen mit API-Verbindung: Schlüssel speichern, entfernen, Abruf starten */
 export type ConnectedSource = "lexoffice" | "sevdesk" | "fastbill" | "moco";
 export type FastbillPlan = MigrationData["fastbillPlans"][number];
-/** Alle Quellen; Accountable, BuchhaltungsButler und WISO kennen keine API, dort gibt es nur den Datei-Upload */
-export type Source = ConnectedSource | "accountable" | "buchhaltungsbutler" | "wiso";
+/** Alle Quellen; Accountable, BuchhaltungsButler, WISO und Papierkram-Export kennen keine API, dort gibt es nur den Datei-Upload */
+export type Source = ConnectedSource | "accountable" | "buchhaltungsbutler" | "wiso" | "papierkram-export";
 
 /** Was sich je Quelle unterscheidet: Name, Schlüssel und die Server-Funktionen für Verbindung und Abruf */
 export const SOURCES = {
@@ -104,4 +104,16 @@ export const WISO_CONFIG = {
   importHelp: "Liest den CSV-Export der Buchungen aus WISO Steuer (Modul EÜR) oder WISO EÜR & Kasse ins Archiv ein.",
   exportsHelp: "Der WISO-Import legt die Original-CSV bereits ab. Ergänze je Geschäftsjahr noch GoBD-Export, ELSTER-Protokolle und Kontoauszüge.",
 } as const;
-export const ALL_SOURCES = { ...SOURCES, buchhaltungsbutler: BB_CONFIG, wiso: WISO_CONFIG } as const;
+export const PAPIERKRAM_EXPORT_CONFIG = {
+  product: "Papierkram-Export",
+  importHelp:
+    "Liest den Jahres-Export aus Papierkram (ZIP mit Kontakte, Rechnungen, Belege, Zahlungseingänge, Angebote, Lieferscheine, Mahnungen und PDFs). Entwürfe und SEPA-Mandate bleiben draußen; Aufträge und Mahnungen nur als Archiv.",
+  exportsHelp:
+    "Der Papierkram-Import legt die Jahres-ZIP bereits ab. Ergänze je Geschäftsjahr noch DATEV- oder GoBD-Export, ELSTER-Protokolle und Kontoauszüge.",
+} as const;
+export const ALL_SOURCES = {
+  ...SOURCES,
+  buchhaltungsbutler: BB_CONFIG,
+  wiso: WISO_CONFIG,
+  "papierkram-export": PAPIERKRAM_EXPORT_CONFIG,
+} as const;

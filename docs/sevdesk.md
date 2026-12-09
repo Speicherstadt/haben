@@ -192,7 +192,7 @@ Ob sevDesk nach Ist oder Soll versteuert hat, steht in den Voranmeldungen. Weich
 
 Mit verbundenem Token schlägt Haben jede Anlage aus sevDesk zur [Übernahme mit Restbuchwert](anlagen.md#übernahme-aus-lexoffice) vor. Gebucht wird nichts, bis du die AfA des Jahres buchst.
 
-1. **Übernahmestichtag** wählen: ein 1. Januar, in der Regel der erste Tag in Haben, beim Wechsel unter dem Jahr der 1. Januar des Wechseljahrs.
+1. **Ersten Tag in Haben** wählen: ein 1. Januar, beim Wechsel unter dem Jahr der 1. Januar des Wechseljahrs. Der Restbuchwert gilt zum Vortag.
 2. **Anlagen abrufen.** Die Liste zeigt Anschaffung, Kosten, Restbuchwert und die Art in Haben.
 3. Restbuchwerte mit dem Anlagenverzeichnis in sevDesk vergleichen, fehlende Arten wählen, die gewünschten anhaken und **Anlagen übernehmen**.
 
@@ -201,12 +201,12 @@ sevDesk schreibt linear ab oder, bei Nutzungsdauer 0, sofort als GWG ([sevDesk: 
 | In sevDesk | Vorschlag in Haben |
 | --- | --- |
 | Nutzungsdauer über 0, Restbuchwert über 0 | Übernehmen, linear über die restliche Nutzungsdauer |
-| GWG, voll abgeschrieben oder vor dem Stichtag verkauft | Nicht nötig |
-| Ab dem Übernahmestichtag bis zum [Stichtag der offenen Posten](umzug.md#stichtag) angeschafft (Wechsel unter dem Jahr) | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat ([§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), GWG ganz im Anschaffungsjahr ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) |
-| Am ersten Tag in Haben oder danach angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
+| GWG, voll abgeschrieben oder vor dem 1. Januar verkauft | Nicht nötig |
+| Im Wechseljahr bis zum [Stichtag der offenen Posten](umzug.md#stichtag) angeschafft | Übernehmen zum Anschaffungstag ohne Beleg (Vorsteuer steht schon in sevDesk), AfA ab dem Anschaffungsmonat ([§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)), GWG ganz im Anschaffungsjahr ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) |
+| Am Tag nach dem Stichtag der offenen Posten oder danach angeschafft | Von Hand: als Beleg mit der Kategorie Anlagegut |
 | Gebäude, unbekannter Status, GWG über 800 €, Kaufpreis und gebuchter Betrag verschieden | Von Hand mit **Anlage übernehmen** |
 
-Die Art folgt aus dem Buchungskonto (Pkw wird **Fahrzeug**); wo Haben sie nicht erkennt, wählst du sie, das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Einen Verkauf nach dem Stichtag trägst du auf der Seite der Anlage ein. Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs; in der zusammengeführten EÜR zählt sie nur aus Haben. Ist für das Jahr schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme ([CSV-Import](csv-import.md#was-der-import-ablehnt)).
+Die Art folgt aus dem Buchungskonto (Pkw wird **Fahrzeug**); wo Haben sie nicht erkennt, wählst du sie, das Anlagekonto in SKR03 oder SKR04 ergibt sich daraus ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). Hat sevDesk einen Computer voll im Anschaffungsjahr abgeschrieben, übernimm ihn von Hand. Einen Verkauf am 1. Januar oder danach trägst du auf der Seite der Anlage ein. Beim Wechsel unter dem Jahr bucht Haben die AfA des ganzen Wechseljahrs; in der zusammengeführten EÜR zählt sie nur aus Haben. Ist für das Jahr schon AfA gebucht oder das Jahr abgeschlossen, sperrt Haben die Übernahme ([CSV-Import](csv-import.md#was-der-import-ablehnt)).
 
 ## Schritt 3, 5 und 6
 

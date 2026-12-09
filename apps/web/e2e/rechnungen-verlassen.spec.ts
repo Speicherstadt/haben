@@ -1,0 +1,247 @@
+import { expect, type Page, test } from "@playwright/test";
+import {
+  bestaetigen,
+  durchlaufSeite,
+  editorMenue,
+  kundeWaehlen,
+  landWaehlen,
+  neuenKontaktOeffnen,
+  ueberSchnellsuche,
+  weitereAngabenOeffnen,
+} from "./einrichtung.ts";
+import type { Durchlauf } from "./durchlaeufe.ts";
+import { abzugEinspielen } from "./abzug.ts";
+import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
+
+/**
+ * Abschnitt von rechnungen mit eigenem Server und eigener Datenbank (e2e/durchlaeufe.ts): Rückfrage „Ohne Speichern
+ * verlassen?“ im Rechnungs- und Angebotseditor und im Kontaktformular (#2550). Beginnt mit dem Abzug nach der
+ * Einrichtung mit drei Kunden (e2e/abzug.ts).
+ */
+
+const DURCHLAUF = "rechnungen-verlassen" satisfies Durchlauf;
+
+test.describe.configure({ mode: "serial" });
+
+let page: Page;
+let pageErrors: string[] = [];
+
+test.beforeAll(async ({ browser }) => {
+  ({ page, pageErrors } = await durchlaufSeite(browser, await abzugEinspielen("rechnungen", DURCHLAUF)));
+});
+
+test.afterAll(async () => {
+  await page.context().close();
+});
+
+const go = (path: string) => gehe(page, path);
+const rueckfrage = () => page.getByRole("dialog", { name: "Ohne Speichern verlassen?" });
+const navigation = (name: string) => page.getByRole("link", { name, exact: true }).first();
+
+/**
+ * Formular öffnen, etwas eingeben und die Navigation anklicken, bis die Rückfrage da ist. Was vor der Hydration getippt
+ * wird, sieht React nicht; dann bleibt die Rückfrage aus, und der Versuch beginnt von vorn.
+ */
+async function verlassenMitEingabe(pfad: string, eingeben: () => Promise<void>, ziel: string) {
+  await expect(async () => {
+    await go(pfad);
+    await eingeben();
+    await navigation(ziel).click();
+    await expect(rueckfrage()).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
+/** Ein Wechsel über die Navigation ohne Rückfrage: Die Seite des Ziels steht, ohne dass ein Dialog aufging */
+async function ohneRueckfrageNach(name: string, adresse: RegExp) {
+  await navigation(name).click();
+  await page.waitForURL(adresse);
+  await expect(rueckfrage()).toHaveCount(0);
+}
+
+async function angebotAusfuellen() {
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Beratung Verlassen");
+  await page.getByLabel("Menge Position 1").fill("2");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("150");
+}
+
+test("Neues Angebot ohne Eingaben: Verlassen fragt nicht nach", async () => {
+  await go("/angebote/neu");
+  await expect(page.getByRole("heading", { name: /^Angebot AN-\d{4}-\d{3}$/, level: 1 })).toBeVisible();
+  await ohneRueckfrageNach("Kontakte", /\/kontakte$/);
+});
+
+test("Neues Angebot mit Eingaben: Abbrechen bleibt, Bestätigen verlässt", async () => {
+  await go("/angebote/neu");
+  await angebotAusfuellen();
+  await navigation("Kontakte").click();
+  await expect(rueckfrage()).toBeVisible();
+  await expect(rueckfrage()).toContainText("ungespeicherte Änderungen");
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage()).toHaveCount(0);
+  await expect(page).toHaveURL(/\/angebote\/neu$/);
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Beratung Verlassen");
+  await expect(page.getByLabel("Menge Position 1")).toHaveValue("2");
+
+  await navigation("Kontakte").click();
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/kontakte$/);
+  await expect(rueckfrage()).toHaveCount(0);
+});
+
+test("Angebot: nach dem Speichern keine Rückfrage, eine weitere Änderung fragt wieder", async () => {
+  await go("/angebote/neu");
+  await angebotAusfuellen();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const adresse = page.url();
+  await ohneRueckfrageNach("Kontakte", /\/kontakte$/);
+
+  await go(adresse);
+  await page.getByLabel("Menge Position 1").fill("3");
+  await navigation("Kontakte").click();
+  await expect(rueckfrage()).toBeVisible();
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await ohneRueckfrageNach("Kontakte", /\/kontakte$/);
+});
+
+test("Rechnung: Browser-Zurück und Schnellsuche fragen nach, danach Verlassen", async () => {
+  // Zurück im Browser: ein Schritt im Verlauf der Seite, nicht eine neue Adresse mit eigenem Dokument
+  await go("/rechnungen");
+  await page.getByRole("main").getByRole("link", { name: "Neue Rechnung" }).click();
+  await page.waitForURL(/\/rechnungen\/neu$/);
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Wartung Verlassen");
+  await page.goBack();
+  await expect(rueckfrage()).toBeVisible();
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Wartung Verlassen");
+
+  await ueberSchnellsuche(page, "Rheinpixel", /Rheinpixel GmbH/);
+  await expect(rueckfrage()).toHaveCount(1);
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}/);
+});
+
+test("Rechnung: Festschreiben und Löschen verlassen die Seite ohne Rückfrage", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Löschen ohne Rückfrage");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByLabel("Menge Position 1").fill("2");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/rechnungen$/);
+  await expect(rueckfrage()).toHaveCount(0);
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Festschreiben ohne Rückfrage");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(rueckfrage()).toHaveCount(0);
+});
+
+test("Kontaktformular: ohne Eingaben keine Rückfrage, mit Eingaben Abbrechen und Bestätigen", async () => {
+  await go("/kontakte/neu");
+  await ohneRueckfrageNach("Rechnungen", /\/rechnungen$/);
+
+  await verlassenMitEingabe("/kontakte/neu", () => page.getByLabel("Name oder Firma").fill("Verlassen GmbH"), "Rechnungen");
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page).toHaveURL(/\/kontakte\/neu$/);
+  await expect(page.getByLabel("Name oder Firma")).toHaveValue("Verlassen GmbH");
+  await navigation("Rechnungen").click();
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/rechnungen$/);
+});
+
+test("Kontaktformular: Land und Skontostufen zählen als Änderung, Anlegen und Speichern nicht", async () => {
+  await go("/kontakte/neu");
+  await landWaehlen(page, "AT");
+  await navigation("Rechnungen").click();
+  await expect(rueckfrage()).toBeVisible();
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+
+  await page.getByLabel("Name oder Firma").fill("Anlegen Verlassen AG");
+  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}/);
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+  await warteAufSeite(page);
+  await ohneRueckfrageNach("Rechnungen", /\/rechnungen$/);
+
+  await page.goBack();
+  await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "Telefonnummer hinzufügen" }).click();
+  await page.getByLabel("Telefonnummer 1", { exact: true }).fill("+43 1 234567");
+  await navigation("Rechnungen").click();
+  await expect(rueckfrage()).toBeVisible();
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await ohneRueckfrageNach("Rechnungen", /\/rechnungen$/);
+
+  // Eine Skontostufe entfernen ändert nur den State des Formulars, kein Feld
+  await page.goBack();
+  await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}/);
+  await weitereAngabenOeffnen(page);
+  await page.getByRole("combobox", { name: /^Skonto/ }).selectOption("eigen");
+  await page.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
+  await page.getByLabel("Stufe 1: Skonto in %").fill("2");
+  await page.getByLabel("Stufe 1: Frist in Tagen").fill("10");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("2");
+  await ohneRueckfrageNach("Rechnungen", /\/rechnungen$/);
+  await page.goBack();
+  await page.waitForURL(/\/kontakte\/[0-9a-f-]{36}/);
+  await weitereAngabenOeffnen(page);
+  await page.getByRole("button", { name: "Skontostufe 1 entfernen" }).click();
+  await navigation("Rechnungen").click();
+  await expect(rueckfrage()).toBeVisible();
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+});
+
+// Der Browser fragt, wenn die Seite beforeunload abbricht; Chromium zeigt den Dialog in einem Test nicht verlässlich, das Abbrechen schon
+const haeltAuf = () =>
+  page.evaluate(() => {
+    const ereignis = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(ereignis);
+    return ereignis.defaultPrevented;
+  });
+
+test("Tab schließen oder neu laden: die Seite hält es nur mit Eingaben auf", async () => {
+  await go("/kontakte/neu");
+  expect(await haeltAuf()).toBe(false);
+  // Was vor der Hydration getippt wird, sieht React nicht: so lange wiederholen, bis die Eingabe zählt
+  let eingabe = 0;
+  await expect(async () => {
+    await page.getByLabel("Name oder Firma").fill(`Tab schließen GmbH ${++eingabe}`);
+    expect(await haeltAuf()).toBe(true);
+  }).toPass();
+});
+
+test("Kontakt im Dialog des Editors: das Formular darin hält die Seite nicht zusätzlich auf", async () => {
+  // Ein zweiter Blocker aus dem Dialogformular würde beim Seitenwechsel ein zweites Mal fragen und den Tab aufhalten
+  await go("/rechnungen/neu");
+  await neuenKontaktOeffnen(page);
+  await page.getByRole("dialog").getByLabel("Name oder Firma").fill("Dialog Verlassen GmbH");
+  await expect(page.getByRole("dialog").getByLabel("Name oder Firma")).toHaveValue("Dialog Verlassen GmbH");
+  expect(await haeltAuf()).toBe(false);
+});
+
+test("Keine Fehler im Browser", async () => {
+  expect(pageErrors).toEqual([]);
+});

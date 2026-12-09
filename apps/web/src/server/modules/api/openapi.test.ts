@@ -73,7 +73,8 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(doc.components.schemas.ArticleCreate).toMatchObject({
       additionalProperties: false,
       required: ["description", "unit", "unitPrice", "taxRate"],
-      properties: { unitPrice: { type: "integer", maximum: 2_147_483_647 } },
+      // Bis 2^53 wie jede Cent-Spalte, nicht mehr 32 Bit (#2587)
+      properties: { unitPrice: { type: "integer", maximum: Number.MAX_SAFE_INTEGER } },
     });
     expect(doc.components.schemas.ArticlePatch).toMatchObject({ additionalProperties: false });
     expect(doc.components.schemas.ArticlePatch).not.toHaveProperty("required");

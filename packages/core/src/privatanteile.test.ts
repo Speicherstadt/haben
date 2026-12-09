@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { privatanteilInProzent } from "./privatanteile.ts";
+import { anteilRoh, privatSatz, privatanteilInProzent } from "./privatanteile.ts";
 
 // Rückrechnung des Privatanteils (#2274, aus #2275); die Regel des Abspaltens steht in bruttoAnteile (#2303)
 
@@ -33,5 +33,27 @@ describe("privatanteilInProzent (#2274)", () => {
 
   it("rechnet eine Gutschrift gespiegelt zurück", () => {
     expect(privatanteilInProzent({ net: -2_940, tax: -559 }, { net: -1_176, tax: -224 })).toBe(40);
+  });
+});
+
+describe("Anteil aus dem Feld lesen (#2623)", () => {
+  it("nimmt ein und zwei Nachkommastellen, Komma wie Punkt, mit „%“", () => {
+    expect(privatSatz("81,63")).toBe(81.63);
+    expect(privatSatz("81.63")).toBe(81.63);
+    expect(privatSatz("81,6")).toBe(81.6);
+    expect(privatSatz("12,5")).toBe(12.5);
+    expect(privatSatz("0,5")).toBe(0.5);
+    expect(privatSatz("20 %")).toBe(20);
+    expect(privatSatz(" 40 ")).toBe(40);
+  });
+
+  it("weist mehr als zwei Nachkommastellen, 0, 100 und Unlesbares ab", () => {
+    for (const text of ["81,6339", "81.6339", "99,9999", "1.000", "100", "0", "-5", "abc", ""]) expect(privatSatz(text), text).toBeNull();
+  });
+
+  it("nimmt das Prozentzeichen nur am Ende und macht aus „−“ ein „-“", () => {
+    expect(anteilRoh(" 81,63 % ")).toBe("81,63");
+    expect(anteilRoh("−5")).toBe("-5");
+    expect(anteilRoh("81 % 50")).toBe("81 % 50");
   });
 });

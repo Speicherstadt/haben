@@ -26,12 +26,11 @@ export interface JahresvermerkStand {
 const LABEL = {
   ust: "Umsatzsteuererklärung",
   euer: "Anlage EÜR",
-  est: "Einkommensteuererklärung",
   kst: "Körperschaftsteuererklärung",
   gewst: "Gewerbesteuererklärung",
 } as const;
 
-export type VermerkArt = keyof typeof LABEL;
+type VermerkArt = keyof typeof LABEL;
 
 /**
  * Abgabe außerhalb von Haben vermerken: Tag, Transferticket, Betrag, Begründung und optional das Protokoll. Ist die

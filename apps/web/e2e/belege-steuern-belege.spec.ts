@@ -1,13 +1,12 @@
 import { kategorieName, waehleEigenesKonto, waehleKategorie } from "./kategorie.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, chromium, expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   bestaetigen,
   durchlaufSeite,
-  gehe,
   lieferantWaehlen,
   neuenLieferantenOeffnen,
   weitereAngabenOeffnen,
@@ -16,14 +15,13 @@ import {
   ueberSchnellsuche,
   belegLoeschen,
   belegMenue,
-  warteAufHydrierung,
 } from "./einrichtung.ts";
 import { footerAction, optionList, pickOption } from "./pick-option.ts";
 import { LAPTOP, sichtbar } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { vorsteuerPruefen } from "./belege-vorsteuer.ts";
-import { serverAufrufe } from "./warten.ts";
+import { gehe, mitServerAufrufen, serverAufrufe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, gesperrtBisNeuGeladen, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import {
@@ -240,9 +238,8 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     // Der Abschnitt ist nach dem Laden zu (#1253)
     await firma.getByRole("heading", { name: "Privatanteile", exact: true }).click();
     await firma.getByLabel("Privatanteil Telefon in %").fill(anteil);
-    await firma.getByRole("button", { name: "Speichern" }).click();
+    await mitServerAufrufen(page, () => firma.getByRole("button", { name: "Speichern" }).click());
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-    await page.waitForLoadState("networkidle");
   };
   await vorgabe("20");
   try {
@@ -299,6 +296,38 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await page.keyboard.press("Enter");
     await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
     await expect(privat).toHaveValue("20");
+    // Leer sagt das Feld darunter, was hineingehört; mehr als zwei Nachkommastellen meldet es beim Verlassen, nicht erst beim
+    // Speichern, und die Eingabe bleibt stehen (#2623)
+    const feldHinweis = karte.getByText("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
+    await expect(feldHinweis).toHaveCount(0);
+    await privat.fill("");
+    await expect(feldHinweis).toBeVisible();
+    // Am Handy braucht das Feld eine Tastatur mit Komma
+    await expect(privat).toHaveAttribute("inputmode", "decimal");
+    await expect(privat).toHaveAccessibleDescription("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
+    await privat.fill("81,6339");
+    await privat.press("Tab");
+    await expect(privat).toHaveAttribute("aria-invalid", "true");
+    await expect(privat).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    await expect(privat).toHaveValue("81,6339");
+    await expect(feldHinweis).toHaveCount(0);
+    // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
+    await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
+    await privat.fill("81,6339x");
+    await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
+    await expect(karte.getByRole("alert")).toHaveCount(0);
+    await privat.press("Tab");
+    await expect(karte.getByRole("alert")).toHaveText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
+    await privat.fill("20");
+    await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    // Nach einem gültigen Verlassen meldet das Feld eine neue Eingabe wieder erst beim nächsten Verlassen
+    await privat.press("Tab");
+    await privat.fill("81,6339");
+    await expect(privat).not.toHaveAttribute("aria-invalid", "true");
+    await privat.press("Tab");
+    await expect(privat).toHaveAttribute("aria-invalid", "true");
+    await privat.fill("20");
     // Statt des Prozentsatzes der Betrag (Entwurf R3): Er gilt, wie er eingegeben ist, das Prozentfeld zeigt, was er ergibt
     await karte.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
     await privatBetrag.fill("14,00");
@@ -535,7 +564,7 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
 });
 
 test("Dauerbeleg: Wechsel ohne Neuladen zu einem mit gleichem Zeitstempel zeigt dessen Angaben, die Meldung des vorigen geht (#1839)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const termin = day(30);
   const betrag = (net: number) => JSON.stringify([{ taxRate: 1900, net, tax: Math.round(net * 0.19) }]);
   const bezeichnung = page.getByLabel("Bezeichnung");
@@ -618,9 +647,9 @@ test("Beleg mit § 13b: Steuer selbst berechnet, gezahlt wird netto", async ({ b
   // Altbestand: Die bisherige Maske erlaubte, selbst geschuldete Steuer manuell auf 0 zu setzen. Erst wenn die Seite
   // nach dem Speichern nichts mehr schreibt, und neu geladen erst, wenn die 0 gelesen wird: Sonst lädt das Formular
   // noch die alte Steuer und gilt nicht als ungespeichert (Wackler in der CI, #2305)
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const id = page.url().split("/").pop()!;
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql`update document_amounts set tax = 0 where document_id = ${id}`;
     await expect.poll(async () => (await sql`select tax from document_amounts where document_id = ${id}`).map((r) => r.tax)).toEqual([0]);
@@ -830,7 +859,7 @@ test("Beleg am Laptop: Beträge und Summen der Positionen sind neben der Vorscha
     .first()
     .click();
   await laptop.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await laptop.waitForLoadState("networkidle");
+  await warteAufSeite(laptop);
   await bruttoFeld(laptop).fill("14.691,26");
   await expect(summenWert(laptop, /^Netto 19/)).toHaveText(/^12\.345,60\s€$/);
   // Kein Feld der Positionen und keine Summe ist abgeschnitten, ausgeklappt und eingeklappt
@@ -920,8 +949,7 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
 
   const { seite, breite, spalten, scrollleiste, einklappen, schliessen } = await mitScrollleiste(baseURL, { width: 1200, height: 800 });
-  await seite.goto(new URL(page.url()).pathname);
-  await seite.waitForLoadState("networkidle");
+  await gehe(seite, new URL(page.url()).pathname);
   // Die Seite scrollt in beiden Anordnungen; die Scrollleiste nimmt ihr Platz weg, die Grenze bleibt dieselbe wie ohne sie
   expect(await spalten()).toBe(1);
   expect(await scrollleiste()).toBeGreaterThan(0);
@@ -961,7 +989,7 @@ test("Klassische Scrollleiste: Beleg prüfen heftet den Beleg an, sobald Formula
     .first()
     .click();
   await seite.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await seite.waitForLoadState("networkidle");
+  await warteAufSeite(seite);
   const main = seite.locator(".main");
   /** Nichts ragt unten aus .main heraus: Sonst scrollen Seitenkopf und Leiste mit der Seite weg */
   const ueberstand = () => main.evaluate((m) => m.scrollHeight - m.clientHeight);
@@ -1165,8 +1193,7 @@ test("Beleg mit mehreren Positionen: hinzufügen und entfernen, Summen gegen den
   const axePage = await context.newPage();
   for (const width of [1440, 390]) {
     await axePage.setViewportSize({ width, height: 900 });
-    await axePage.goto(page.url());
-    await axePage.waitForLoadState("networkidle");
+    await gehe(axePage, page.url());
     await expect(axePage.locator(".positionen-karte")).toBeVisible();
     const { violations } = await new AxeBuilder({ page: axePage })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -1196,14 +1223,14 @@ test("Satz laut Beleg falsch ausgelesen: Netto vorbelegt, Satz ändern oder Zeil
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").pop()!;
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql`update documents set extracted_by = 'ki', extraction = ${sql.json({ lautBeleg: { gesamt: 4_590, steuer: { 700: 733 }, zeilen: true } })} where id = ${id}`;
   } finally {
     await sql.end();
   }
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   const karte = positionsKarte(page);
   // Die Auslesung las Zeilen: die Positionen stehen netto, wie die meisten Rechnungen sie ausweisen
   await expect(karte.getByRole("button", { name: "Netto", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -1289,7 +1316,7 @@ test("Satz laut Beleg falsch ausgelesen: Netto vorbelegt, Satz ändern oder Zeil
   expect((await gespeichert).ok()).toBe(true);
   await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(steuerLautBeleg(page, "19")).toHaveValue("7,33");
   await expect(steuerLautBeleg(page, "7")).toHaveCount(0);
   await belegLoeschen(page);
@@ -1321,14 +1348,14 @@ test("Review: Satz an der Position korrigiert, nach Speichern und Neuladen diese
     await expect(page.getByRole("button", { name: "Speichern" })).toBeDisabled();
   };
   await speichern();
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql`update documents set extracted_by = 'ki', extraction = ${sql.json({ lautBeleg: { gesamt: 4_127, steuer: { 700: 270 }, zeilen: false } })} where id = ${id}`;
   } finally {
     await sql.end();
   }
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   const karte = positionsKarte(page);
   await expect(steuerLautBeleg(page, "7")).toHaveValue("2,70");
 
@@ -1343,7 +1370,7 @@ test("Review: Satz an der Position korrigiert, nach Speichern und Neuladen diese
   // Gespeichert und neu geladen: dasselbe Formular, Buchen hält nicht an einem Satz an, der vorher nicht da war
   await speichern();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(steuerLautBeleg(page, "19")).toBeVisible();
   await expect(karte.locator(".banner").getByText(/hat keine Position$/)).toHaveCount(ohnePosition);
   await belegLoeschen(page);
@@ -1415,7 +1442,7 @@ test("Beleg am Handy: Beträge sind auch mit 16 px Schrift ganz zu lesen", async
     .first()
     .click();
   await handy.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await handy.waitForLoadState("networkidle");
+  await warteAufSeite(handy);
 
   /** Felder, deren Inhalt breiter ist als das Feld: Beim Betrag wären die letzten Ziffern nicht zu sehen */
   const abgeschnitten = (selektor: string) =>
@@ -1461,7 +1488,7 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
       .first()
       .click();
     await seite.waitForURL(/belege\/[0-9a-f-]{36}$/);
-    await seite.waitForLoadState("networkidle");
+    await warteAufSeite(seite);
     const hoehen = (p: Page) =>
       p
         .locator("#beleg-form label.checkbox")
@@ -1477,8 +1504,7 @@ test("Beleg am Tablet quer: Kontrollkästchen bleiben 44px hoch, mit Maus 28px",
     expect(Math.min(...touch)).toBeGreaterThanOrEqual(44);
 
     const mitMaus = await maus.newPage();
-    await mitMaus.goto(seite.url());
-    await mitMaus.waitForLoadState("networkidle");
+    await gehe(mitMaus, seite.url());
     await bruttoFeld(mitMaus).fill("-10,00");
     await expect(mitMaus.locator("#beleg-form label.checkbox").first()).toBeVisible();
     expect(Math.max(...(await hoehen(mitMaus)))).toBeLessThan(44);
@@ -1596,7 +1622,7 @@ test("Beleg prüfen: Lieferant im Dialog anlegen speichert den Beleg nicht mit (
   await page.getByLabel("Rechnungsnummer").fill("KN-2");
   await expect(speichern).toBeEnabled();
 
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     const stand = async () => (await sql`select invoice_number, updated_at from documents where id = ${id}`)[0];
     const vorher = await stand();
@@ -1942,7 +1968,7 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
 }
 
 test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975)", async ({ browser }) => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e-kostenstelle', true)`;
@@ -2049,8 +2075,7 @@ test("Review #2463: „Position hinzufügen“ ohne Griff am Handy bündig mit d
       isMobile: true,
     });
     const seite = await context.newPage();
-    await seite.goto(page.url());
-    await seite.waitForLoadState("networkidle");
+    await gehe(seite, page.url());
     // Eine Position: kein Griff
     await expect(seite.locator(".positionen")).toBeVisible();
     await expect(seite.locator(".positionen.mit-griff")).toHaveCount(0);
@@ -2163,7 +2188,7 @@ test("Leistungszeitraum: zwei Felder am Beleg, gespeichert und wieder angezeigt 
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  // Das Formular kommt nach networkidle aus einer Server-Function; ohne dieses Warten greift jeder
+  // Das Formular kommt nach dem Laden aus einer Server-Function; ohne dieses Warten greift jeder
   // Zugriff auf die Felder ins Leere und der Test hielte den Stand für einen ohne Leistungszeitraum
   const belegdatum = page.getByLabel("Belegdatum");
   await belegdatum.waitFor({ state: "visible", timeout: 30_000 });

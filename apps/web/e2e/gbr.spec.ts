@@ -1,11 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe } from "./einrichtung.ts";
+import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
+import { gehe } from "./warten.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -171,7 +172,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
  * den Gesellschafter); wie in gesellschafterbeschluss.spec.ts gesperrt und damit versiegelt
  */
 async function entnahmeOhneGesellschafter() {
-  const sql = postgres(databaseUrlFuer("gbr"), { max: 1 });
+  const sql = testClient(databaseUrlFuer("gbr"), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e-gbr', true)`;

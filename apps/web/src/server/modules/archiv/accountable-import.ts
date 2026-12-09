@@ -1,12 +1,13 @@
 import type { AccountableExport, AccountableReceipt, AccountableVoucher } from "@haben/import";
 import { count, eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { progressSaver } from "./umzug-lauf.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { sha256Of, storeFile } from "../../storage.ts";
 import { assertNoDatevOverlap } from "./archive.ts";
 import { progressMessage } from "./umzug-gemeinsam.ts";
 import { categoryRow, documentBlocker, externalId, mimeTypeOf, paymentOf, receiptFilename } from "./accountable-mapping.ts";
-import { type AccountableAnalysis, AccountableError, cancelled, OPEN_ITEM_LIMIT, type StagedExport } from "./accountable-state.ts";
+import { type AccountableAnalysis, AccountableError, cancelled, OPEN_ITEM_LIMIT, type AccountableUpload } from "./accountable-state.ts";
 
 /*
  * Der Lauf selbst: Export ins Archiv, Buchungen als Archivbelege mit ihrer Datei.
@@ -27,13 +28,8 @@ import { type AccountableAnalysis, AccountableError, cancelled, OPEN_ITEM_LIMIT,
  *    GUID (Archivbeleg) und die sha256 (Datei).
  */
 
-export async function runAccountableImport(tx: Tx, importId: string, upload: StagedExport, progress: LexofficeImportProgress) {
-  let lastSave = 0;
-  const save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
-    await tx.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+export async function runAccountableImport(tx: Tx, importId: string, upload: AccountableUpload, progress: LexofficeImportProgress) {
+  const save = progressSaver(tx, importId, progress);
   const stop = () => {
     if (cancelled.has(importId)) throw new AccountableError("Abgebrochen.");
   };
@@ -158,7 +154,7 @@ export async function storeDatevBookings(tx: Tx, fileId: string, bookings: Accou
 }
 
 /** Export ins Archiv (archive_files, kind = "datev"); dieselbe Datei verweist nur auf den schon abgelegten Stapel. */
-async function storeExportArchive(tx: Tx, importId: string, upload: StagedExport): Promise<{ id: string; existing: boolean }> {
+async function storeExportArchive(tx: Tx, importId: string, upload: AccountableUpload): Promise<{ id: string; existing: boolean }> {
   const sha256 = sha256Of(upload.bytes);
   const [existing] = await db.select({ id: schema.archiveFiles.id }).from(schema.archiveFiles).where(eq(schema.archiveFiles.sha256, sha256));
   if (existing) {

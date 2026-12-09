@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { gehe, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
+import { kundeWaehlen, landWaehlen } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
 import { TAX_TREATMENTS } from "@haben/core";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /** Die PLZ erklärt das Sondergebiet; die ausdrücklich gewählte Behandlung bleibt in beiden Editoren erhalten. */
 export async function sondergebietePruefen(page: Page) {
@@ -96,7 +97,8 @@ export async function sondergebietsLeistungsortPruefen(page: Page) {
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
     await page.getByRole("button", { name: series ? "Vorlage anlegen" : "Speichern", exact: true }).click();
     await page.waitForURL(/\/[0-9a-f-]{36}$/);
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
+    await warteAufHydrierung(page);
     await expect(country).toHaveValue("DE");
     await expect(postalCode).toHaveValue("27498");
     await expect(confirmation).toHaveValue("bestaetigt");

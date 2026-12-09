@@ -2,11 +2,30 @@ import { bruttoAnteile, type NettoSteuer } from "./beleg-anteile.ts";
 import { roundHalfAwayFromZero, type Prozent } from "./money.ts";
 
 /*
- * Der Privatanteil einer Position zurück in Prozent (#2274, aus #2275): Gespeichert ist die Entnahme als eigene Position
- * mit Netto und Steuer; das Belegformular zeigt sie als Unterzeile „davon privat“ mit dem Prozentsatz. Ein Prozentsatz
- * kommt nur heraus, wenn er nach der Regel des Abspaltens (bruttoAnteile, #2303) genau diese Beträge ergibt; sonst bleibt
- * der Betrag.
+ * Der Privatanteil einer Position zurück in Prozent und aus einem Feld gelesen (#2274, aus #2275, #2623): Gespeichert ist
+ * die Entnahme als eigene Position mit Netto und Steuer; das Belegformular zeigt sie als Unterzeile „davon privat“ mit dem
+ * Prozentsatz. Zurück kommt nur ein ganzer Prozentsatz, und nur wenn er nach der Regel des Abspaltens (bruttoAnteile, #2303)
+ * genau diese Beträge ergibt; sonst bleibt der Betrag. Haben sucht keinen Satz mit Nachkommastellen aus den Beträgen: Ein
+ * Satz wie 81,63 % öffnet als Betrag, das Prozentfeld zeigt ihn dann mit dem Hinweis „Gilt als Betrag“ (#2623,
+ * docs/adr/privatanteil-nachkommastellen.md).
  */
+
+/** Text eines Anteilsfelds ohne Rand und Prozentzeichen, mit „−“ als „-“: „ 81,63 %“ → „81,63“ (#2623) */
+export const anteilRoh = (text: string): string => text.trim().replace(/−/g, "-").replace(/\s*%$/, "").trim();
+
+/**
+ * Anteil aus einem Feld (#2623): über 0 und unter 100 %, mit einer oder zwei Nachkommastellen, Komma wie Punkt. Mehr
+ * Stellen liest Haben nicht, es rundet den Satz nicht selbst; was das Feld dann sagt, steht in privatSatzHinweis
+ * (apps/web). null, wenn die Eingabe so kein Anteil ist.
+ */
+export function privatSatz(text: string): Prozent | null {
+  const roh = anteilRoh(text);
+  if (!roh) return null;
+  const treffer = /^(\d+)(?:,(\d{1,2}))?$/.exec(roh) ?? /^(\d+)\.(\d{1,2})$/.exec(roh);
+  if (!treffer) return null;
+  const wert = Number(`${treffer[1]}.${treffer[2] ?? "0"}`);
+  return wert > 0 && wert < 100 ? wert : null;
+}
 
 /**
  * Ganzer Prozentsatz der Entnahme an ihrer Position, nur wenn er nach B2 die Entnahme exakt ergibt (R2); sonst null.

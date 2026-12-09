@@ -1,8 +1,8 @@
 import { formatEuro, inCentRange, parseEuroSearchRange } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+
 import { z } from "zod/mini";
-import { Field } from "../../../components/Field.tsx";
+import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
@@ -11,7 +11,7 @@ import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 
 export const Route = createFileRoute("/_app/angebote/")({
-  validateSearch: z.object({ suche: z.optional(z.string()) }),
+  validateSearch: z.object({ suche: z.optional(textInAdresse(z.string())) }),
   loader: () => getQuotes(),
   head: () => ({ meta: [{ title: "Angebote · Haben" }] }),
   component: QuotesPage,
@@ -22,10 +22,8 @@ const ladeTextTreffer = (suche: string) => getQuoteTextHits({ data: { suche } })
 function QuotesPage() {
   const quotes = Route.useLoaderData();
   const { suche } = Route.useSearch();
-  const [query, setQuery] = useState(suche ?? "");
-  useEffect(() => {
-    setQuery(suche ?? "");
-  }, [suche]);
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche }, replace: true, resetScroll: false }));
   const needle = query.trim().toLowerCase();
   const range = parseEuroSearchRange(query);
   // Positionen, Einleitung und Hinweis durchsucht der Server (#2075)
@@ -62,16 +60,12 @@ function QuotesPage() {
         </p>
       )}
       {quotes.length > 0 && (
-        <div className="filter-row" style={{ marginBottom: 0 }}>
-          <Field label="Angebote durchsuchen" hideLabel style={{ flex: "1 1 260px", maxWidth: 420 }}>
-            {(control) => (
-              <input {...control} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Suchen: Nummer, Kunde oder Text" />
-            )}
-          </Field>
-        </div>
+        <FilterLeiste label="Angebote filtern" zaehler={zaehlerText(shown.length, quotes.length, ["Angebot", "Angebote", "Angeboten"])}>
+          <FilterSuche label="Angebote durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />
+        </FilterLeiste>
       )}
       <section className="card" aria-label="Angebotsliste">
-        {quotes.length === 0 ? (
+        {quotes.length === 0 && !query ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
               Hier stehen die Angebote, die du an Kunden schreibst.
@@ -82,7 +76,15 @@ function QuotesPage() {
           </>
         ) : shown.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
-            Kein Angebot passt zu „{query}“.
+            Kein Angebot passt zu „{query}“.{" "}
+            <Link
+              to="/angebote"
+              onClick={(event) => {
+                if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+              }}
+            >
+              Filter zurücksetzen
+            </Link>
           </p>
         ) : (
           <div className="table">

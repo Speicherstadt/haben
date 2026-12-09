@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "./test-db-client.ts";
 
 const VORLAGE_DATEI = "vorlage.json";
 
@@ -52,7 +53,7 @@ export async function schemaFingerprint(sql: postgres.Sql): Promise<string> {
 
 /** Liest Tabellen, FK-Abhängigkeiten, Schema-Fingerabdruck, Startzeilen und alle Sequenzen aus der migrierten Vorlage */
 export async function captureVorlage(url: string, root: string): Promise<void> {
-  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  const sql = testClient(url);
   try {
     const fingerprint = await schemaFingerprint(sql);
     const tableRows = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by tablename`;
@@ -117,7 +118,7 @@ export function readVorlageStand(): VorlageStand | null {
  * Gibt `null` zurück, wenn die Datenbank noch nicht existiert oder ihr Schema verändert wurde (dann klont `setupTestDb`).
  */
 export async function tryFastReset(workerUrl: string, vorlage: VorlageStand): Promise<postgres.Sql | null> {
-  const sql = postgres(workerUrl, { max: 1, onnotice: () => {} });
+  const sql = testClient(workerUrl);
   try {
     await sql`select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()`;
     if ((await schemaFingerprint(sql)) !== vorlage.fingerprint) {

@@ -1,0 +1,5 @@
+Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen
+301;INV-2026-0001;Pixelwerk B.V.;01.01.2026;02.01.2026;2026-01-02;paid;-7,89;0,00;-7,89;0;eu;Software/EDV (Büroartikel);"";"";"";"";""
+302;123 456 7890;Magentafarbener Mobilfunkanbieter;09.01.2026;23.01.2026;2026-01-20;paid;-41,97;-7,97;-49,94;80;domestic;Telefon;"";"";"";"";""
+303;CS-2026-0115;Cloudspeicher Inc.;15.01.2026;15.01.2026;2026-01-16;paid;-18,00;0,00;-18,00;0;foreign;Software/EDV (Büroartikel);"";"";"";"";""
+304;EM-0209-4711;Elektromarkt;09.02.2026;27.02.2026;2026-03-12;partially_paid;-522,55;-99,28;-621,83;0;domestic;GWG ab 2018: bis 800 EUR (Geringwertiges Wirtschaftsgut);"";"";"";"";""

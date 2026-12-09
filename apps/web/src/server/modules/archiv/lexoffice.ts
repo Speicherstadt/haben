@@ -20,7 +20,7 @@ import { MAX_LIEFERANSCHRIFTEN } from "../../../lib/invoice.ts";
 import { deliveryAddressSchema } from "../stammdaten/index.ts";
 import { importVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
 import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
-import { finish, latestImportFor, importControllersFor, refreshImportRuns } from "./umzug-lauf.ts";
+import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 
 export { LexofficeError } from "./umzug-gemeinsam.ts";
 
@@ -155,7 +155,7 @@ export function cancelImport(id: string): boolean {
 async function sammleBelegliste(
   client: LexofficeSource,
   progress: LexofficeImportProgress,
-  save: (force?: boolean) => Promise<void>,
+  save: Save,
 ): Promise<{ id: string; type: string; number: string }[]> {
   const listed: { id: string; type: string; number: string }[] = [];
   let drafts = 0;
@@ -174,12 +174,7 @@ async function sammleBelegliste(
 }
 
 async function runImport(actor: string, importId: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal) {
-  let lastSave = 0;
-  const save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
-    await db.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+  const save = progressSaver(db, importId, progress);
 
   // 1. Kontakte: vorhandene über die Lexoffice-ID überspringen, gleichnamige ohne ID verknüpfen
   await importContacts(actor, client, progress, signal, save);

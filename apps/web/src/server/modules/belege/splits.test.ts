@@ -288,14 +288,15 @@ describe.skipIf(!testDatabaseUrl)("Beleg aufteilen (Postgres)", () => {
     expect(await sql`select count(*)::int as n from journal_entries`).toEqual([{ n: 0 }]);
   });
 
-  it("Netto einer Zeile über dem Höchstwert: Hinweis statt Datenbankfehler", async () => {
+  it("speichert ein Netto über 21,4 Mio. €, das die vormalige int4-Spalte nicht fasste (#2587)", async () => {
     await reset("SKR03", "soll");
-    // 30 Mio. € passen in die Eingabe, aber nicht in die int4-Spalte document_splits.net
-    const tooLarge = [
+    // Kaufpreis einer Immobilie: 30 Mio. € je Zeile, zusammen wieder der Beleg über 170,00 €
+    const grosseZeilen = [
       { category: "software" as const, taxRate: 1900 as const, net: 3_000_000_000 },
       { category: "buero" as const, taxRate: 1900 as const, net: -2_999_983_000 },
     ];
-    await expect(draft({ splits: tooLarge })).rejects.toThrow(/zu groß/);
+    const id = await draft({ splits: grosseZeilen });
+    expect(await sql`select net from document_splits where document_id = ${id} order by position`).toEqual([{ net: 3_000_000_000 }, { net: -2_999_983_000 }]);
   });
 
   it("ohne Aufteilung gilt die Kategorie für den ganzen Beleg, als eine Position je Satz (#1975)", async () => {

@@ -1,9 +1,10 @@
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer, ETSY_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Etsy Payments (#1133) in eigener, leerer Datenbank (Projekt „etsy-abruf“, e2e/durchlaeufe.ts): Zugang speichern,
@@ -137,7 +138,7 @@ test("Zugangsdaten speichern: Schlüssel gespeichert, Freigabe fehlt noch", asyn
   await expect(karte().getByText("Nicht verbunden. Schlüssel gespeichert, die Freigabe bei Etsy fehlt noch.")).toBeVisible();
   // Das Geheimnis steht nicht im Feld und nicht im Klartext in der Datenbank
   await expect(karte().getByLabel("Gemeinsames Geheimnis (leer lassen zum Behalten)")).toHaveValue("");
-  const sql = postgres(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
     const [zeile] = await sql`select keystring, position('e2e-geheimnis' in encode(ciphertext, 'escape')) as klartext from etsy_connections`;
     expect(zeile).toEqual({ keystring: "e2eschluessel", klartext: 0 });
@@ -162,7 +163,7 @@ test("Verbinden: Etsy gibt frei, die Karte nennt den Shop", async () => {
 });
 
 test("Jetzt abrufen: der Verkauf kommt mit dem Betrag ohne Sales Tax ins Konto des Zahlungsdienstleisters", async () => {
-  const sql = postgres(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
     // Das Konto hat das Verbinden angelegt (#1951)
     expect(await sql`select name, purpose, provider from bank_accounts where purpose = 'zahlungsdienstleister'`).toEqual([
@@ -199,7 +200,7 @@ test("Konflikt klären an der Karte: Etsy liefert den Verkauf anders, nach „Bi
   await expect(karte().getByText("Abruf durchgelaufen.")).toBeVisible();
   await expect(karte().getByRole("button", { name: /Konflikt/ })).toHaveCount(0);
   await expect(karte().getByText("Geklärt; der nächste Abruf übernimmt das Konto wieder.")).toHaveCount(0);
-  const sql = postgres(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("etsy-abruf"), { max: 1, onnotice: () => {} });
   try {
     expect(await sql`select decision from import_resolutions`).toEqual([{ decision: "keep" }]);
     expect(await sql`select count(*)::int as n from bank_transactions`).toEqual([{ n: 1 }]);

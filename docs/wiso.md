@@ -68,7 +68,7 @@ Unter **Archiv › Umzug › WISO** kannst du ein WISO-Anlagenverzeichnis als PD
 
 Lade den **CSV-Entwurf** herunter und ergänze die Felder nach der folgenden Tabelle. Entferne aus dem Entwurf die Anlagen, die du nicht übernehmen willst. **Zum Anlagenimport** öffnet den Import mit dem 01.01. nach dem PDF-Abschlussjahr. Wähle dort die bearbeitete CSV-Datei und starte die **Vorschau**.
 
-Wähle für die gesamte Datei den **Übernahmestichtag 01.01.** des ersten Haben-Jahres. Der Restbuchwert gehört zum **31.12. des Vorjahres nach gebuchter Jahres-AfA**.
+Wähle für die gesamte Datei als **Ersten Tag in Haben** den 01.01. des ersten Haben-Jahres. Der Restbuchwert gehört zum **31.12. des Vorjahres nach gebuchter Jahres-AfA**.
 
 | WISO-Liste oder Anlagendetails | CSV für Haben |
 | --- | --- |

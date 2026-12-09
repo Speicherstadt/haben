@@ -3,6 +3,8 @@ import { useRef } from "react";
 import type { ContactInput } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
 import { IbanInput } from "./IbanInput.tsx";
+import { ContactKommunikation } from "./ContactKommunikation.tsx";
+import type { KommunikationEintrag } from "@haben/core";
 
 // Abschnitte des Kontaktformulars (ContactForm): Allgemein, Anschrift, Steuer und Zahlung, Rechnungen
 
@@ -16,7 +18,19 @@ export interface IbanSuggestion {
 }
 
 /** Abschnitt „Allgemein“: Name, Rolle, Kontaktwege und Nummern; isNew: beim Anlegen nennt das Feld Kundennummer die voraussichtlich nächste (nextNumber) */
-export function ContactBasics({ initial, isNew, nextNumber }: { initial: ContactInput; isNew: boolean; nextNumber: string | null }) {
+export function ContactBasics({
+  initial,
+  isNew,
+  nextNumber,
+  kommunikation,
+  onKommunikation,
+}: {
+  initial: ContactInput;
+  isNew: boolean;
+  nextNumber: string | null;
+  kommunikation: KommunikationEintrag[];
+  onKommunikation: (liste: KommunikationEintrag[]) => void;
+}) {
   return (
     <section className="form-section" aria-labelledby="contact-basics">
       <h2 id="contact-basics">Allgemein</h2>
@@ -37,26 +51,7 @@ export function ContactBasics({ initial, isNew, nextNumber }: { initial: Contact
         </div>
         <p className="field-hint">Kunden stehen bei Rechnungen und Angeboten zur Auswahl, Lieferanten bei den Belegen. Beides geht.</p>
       </fieldset>
-      <div className="form-row cols-2">
-        <Field label="E-Mail" hint="Mehrere Adressen mit Komma trennen, bis zu fünf. Der Versand schreibt an alle.">
-          {(control) => (
-            <input
-              {...control}
-              name="email"
-              type="email"
-              multiple
-              defaultValue={initial.email}
-              autoComplete="off"
-              placeholder="rechnung@kunde.de, freigabe@kunde.de"
-            />
-          )}
-        </Field>
-        <Field label="Telefon">
-          {(control) => (
-            <input {...control} name="telefon" type="tel" defaultValue={initial.telefon} autoComplete="off" placeholder="optional, z. B. +49 941 123456" />
-          )}
-        </Field>
-      </div>
+      <ContactKommunikation value={kommunikation} onChange={onKommunikation} />
       <div className="form-row cols-2">
         <Field label="Kundennummer" hint={isNew && nextNumber ? `Leer lassen: Haben vergibt die nächste Nummer, voraussichtlich ${nextNumber}.` : undefined}>
           {(control) => (

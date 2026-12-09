@@ -2,8 +2,9 @@ import { expect, type Locator, test, type Page } from "@playwright/test";
 import { type ChildProcess, spawn } from "node:child_process";
 import { ANONYMOUS } from "./daten.ts";
 import { ANDERE_FIRMEN, appDatabaseUrlFuer, BETREIBER, FIRMEN_VIELE_PORT, habenFirmen } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
 import { serverEnvironment } from "./server-env.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Firma wechseln (#504) in eigener, leerer Datenbank (Projekt „firmen“, e2e/durchlaeufe.ts). Der Server hat

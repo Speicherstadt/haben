@@ -28,8 +28,11 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
     return result.id;
   }
 
+  // ignoreBlocker: Nach dem Speichern, Festschreiben, Kopieren und Löschen fragt VerlassenNachfragen nicht (#2550); `geaendert` kann hier noch der alte Stand sein, React rendert erst nach dem Aufruf
   const openSaved = (savedId: string) =>
-    quote ? navigate({ to: "/angebote/$id", params: { id: savedId } }) : navigate({ to: "/rechnungen/$id", params: { id: savedId } });
+    quote
+      ? navigate({ to: "/angebote/$id", params: { id: savedId }, ignoreBlocker: true })
+      : navigate({ to: "/rechnungen/$id", params: { id: savedId }, ignoreBlocker: true });
 
   const onSave = (event: FormEvent) => {
     event.preventDefault();
@@ -71,7 +74,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
   const deleteNow = () => {
     void run(async () => {
       if (id) await (quote ? removeQuote({ data: id }) : remove({ data: id }));
-      await (quote ? navigate({ to: "/angebote" }) : navigate({ to: "/rechnungen" }));
+      await (quote ? navigate({ to: "/angebote", ignoreBlocker: true }) : navigate({ to: "/rechnungen", ignoreBlocker: true }));
     });
   };
 

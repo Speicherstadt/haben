@@ -44,4 +44,5 @@ export * from "./etsy-api.ts";
 export * from "./bank-zuordnung/index.ts";
 export * from "./buchhaltungsbutler/index.ts";
 export * from "./wiso/index.ts";
+export * from "./papierkram-export/index.ts";
 export * from "./ebay-api/index.ts";

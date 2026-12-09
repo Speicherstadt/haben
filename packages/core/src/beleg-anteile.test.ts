@@ -126,3 +126,19 @@ describe("bruttoAnteile: Privatanteil vom Brutto (Regel der Steuerberatung, #197
     expect(bruttoAnteile({ net: 100, tax: -19 }, 25)).toEqual({ business: { net: 75, tax: -14 }, private: { net: 25, tax: -5 } });
   });
 });
+
+describe("Satz mit Nachkommastellen rundet kaufmännisch wie ein ganzer (#2623)", () => {
+  // 1000 × 16,15 % sind genau 161,5 Cent; als Gleitkommazahl wären es 161,4999…, und der halbe Cent fiele nach unten
+  it("10,00 € brutto zu 16,15 % ergeben 1,62 € privat", () => {
+    const privat = bruttoAnteile({ net: 840, tax: 160 }, 16.15).private;
+    expect(privat.net + privat.tax).toBe(162);
+  });
+
+  it("50,00 € zu 1,13 % ergeben 0,57 € privat (genau 0,565 €)", () => {
+    expect(belegAnteile(5_000, 1.13).private).toBe(57);
+  });
+
+  it("12.000,00 € zu 81,63 % bleiben 9.795,60 € privat", () => {
+    expect(belegAnteile(1_200_000, 81.63).private).toBe(979_560);
+  });
+});

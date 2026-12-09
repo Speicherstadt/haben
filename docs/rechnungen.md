@@ -40,6 +40,10 @@ Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellunge
 
 Die Überschrift im Editor nennt die voraussichtliche Nummer; vergeben wird sie erst beim Festschreiben. Einen Entwurf, den du nicht mehr brauchst, entfernst du im Menü **⋯** mit **Entwurf löschen**, am Laptop rechts neben **Festschreiben**, am Handy in der Leiste unten.
 
+### Ungespeicherte Änderungen
+
+Verlässt du den Editor oder ein Formular wie den [Kontakt](kontakte.md) mit Änderungen, die noch nicht gespeichert sind, fragt Haben in einem Dialog nach, ob sie wegsollen: über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche. **Ohne Speichern verlassen** verwirft sie, **Abbrechen** lässt dich mit allen Eingaben auf der Seite. Beim Schließen oder Neuladen des Tabs fragt der Browser. Ein neuer Entwurf, in den du noch nichts eingetragen hast, fragt nicht; nach dem Speichern auch nicht.
+
 ### Vorschau
 
 **Vorschau** im Kopf des Editors zeigt die Rechnung so, wie sie gerade im Formular steht, aus derselben Vorlage wie das PDF, mit dem Layout der Belegart ([eigene Layouts](belegvorlagen.md#hochladen-und-zuordnen)). Statt des GiroCodes steht ein Platzhalter, damit niemand eine Vorschau bezahlt. **Schließen** oder Esc bringt dich an dieselbe Stelle im Formular zurück.
@@ -295,7 +299,7 @@ Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {j
 
 ## Rechnungsliste und Status
 
-Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
+Die Liste unter **Rechnungen** zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Das Suchfeld filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Die Suche bleibt beim Neuladen und Teilen der Adresse erhalten. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
 
 Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen im Kassenbuch ab.
 
@@ -341,10 +345,11 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 
 Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen und Mahnungen. Auf der Seite der Rechnung unter **Per E-Mail**:
 
-1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit den E-Mail-Adressen aus dem Kontakt und Betreff und Text aus der Vorlage. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
+1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular, vorbelegt mit dem Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte.md)) und Betreff und Text aus der Vorlage; unter dem Feld steht, woher die Adresse kommt. Unter **Vorlage** wählst du eine andere, wenn es mehrere gibt. Mehrere Empfänger trennst du mit Komma (höchstens fünf).
 2. Unter **Zusätzliche Anhänge mitsenden** hakst du ab, was nicht mitgehen soll.
-3. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen.
-4. **Jetzt senden** verschickt die Mail sofort.
+3. **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
+4. **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen.
+5. **Jetzt senden** verschickt die Mail sofort.
 
 Bei GmbH und UG hängt Haben die [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug) als Signatur unter den Text.
 

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { warteAufHydrierung } from "./warten.ts";
 
 /*
  * Firmenportal (#504, Stufe 2) im SSO-Durchlauf (playwright.sso-only.config.ts): Das Firmenportal auf Port 3217 kennt diese
@@ -23,7 +24,8 @@ async function eigeneAdresse(page: Page) {
 }
 
 async function habenAnmelden(page: Page, groups: string) {
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle", timeout: 120_000 });
+  await page.goto(`${BASE}/login`, { timeout: 120_000 });
+  await warteAufHydrierung(page);
   await eigeneAdresse(page);
   await page.getByRole("button", { name: /^Mit Test-SSO (einrichten|anmelden)$/ }).click();
   await anbieter(page, "inhaberin@example.de", groups);

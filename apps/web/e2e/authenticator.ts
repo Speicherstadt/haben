@@ -1,9 +1,9 @@
 import { createHmac } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { gehe } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /** Gegenprobe nach RFC 6238 ohne den Generator der Auth-Bibliothek. */
 function totp(secret: string) {
@@ -37,7 +37,7 @@ async function passkeyLoginPruefen(page: Page) {
     user: { twoFactorEnabled: true },
     session: { twoFactorVerified: true },
   });
-  const sql = postgres(databaseUrlFuer("passwort"));
+  const sql = testClient(databaseUrlFuer("passwort"));
   try {
     expect(await sql`select method from user_logins order by id desc limit 1`).toEqual([{ method: "passkey" }]);
   } finally {

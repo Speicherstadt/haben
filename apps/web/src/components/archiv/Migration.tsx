@@ -21,6 +21,7 @@ function startSource(data: MigrationData): Source {
   if (data.accountableImport) return "accountable";
   if (data.bbImport) return "buchhaltungsbutler";
   if (data.wisoImport) return "wiso";
+  if (data.papierkramExportImport) return "papierkram-export";
   return "lexoffice";
 }
 
@@ -70,6 +71,7 @@ export function Migration({ data }: { data: MigrationData }) {
             data.accountableImport ||
             data.bbImport ||
             data.wisoImport ||
+            data.papierkramExportImport ||
             data.externalImports.length,
         )}
       />

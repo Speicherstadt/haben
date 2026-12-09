@@ -37,6 +37,7 @@ export interface Message {
   kind: "test" | "fristen" | "rechnung" | "mahnung" | "angebot" | "pruefwert";
   /** ein oder mehrere Empfänger, durch Komma getrennt */
   to: string;
+  cc?: string;
   bcc?: string;
   subject: string;
   text: string;
@@ -84,6 +85,7 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
   const { error, sentFolder, sentFolderError } = await versenden(settings, {
     from: { name: senderName(settings.fromName, company?.name ?? ""), address: settings.fromAddress },
     to: message.to,
+    ...(message.cc ? { cc: message.cc } : {}),
     ...(message.bcc ? { bcc: message.bcc } : {}),
     ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
     subject: message.subject,
@@ -102,6 +104,7 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
       sentFolder,
       sentFolderError,
       reminderKeys: error === null ? (message.reminderKeys ?? []) : [],
+      cc: message.cc ?? null,
       bcc: message.bcc ?? null,
       invoiceId: message.invoiceId ?? null,
       dunningId: message.dunningId ?? null,

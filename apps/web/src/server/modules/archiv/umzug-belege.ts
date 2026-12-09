@@ -15,7 +15,7 @@ import {
   paymentHistoryIssue,
   visiblePayment,
 } from "../auswertungen/index.ts";
-import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState, OPEN_FILE_STATUSES } from "./dateistand.ts";
+import { latestFileStateSql, legacyFileStatus, legacyVoucherFileState } from "./dateistand.ts";
 import { datevNormalisierteNummer, truncatedNumberMatches } from "./datev-belegnummer.ts";
 import { legacyDunningsFor } from "./mahnungen-archiv.ts";
 import { archivPdfIds } from "./search.ts";
@@ -33,6 +33,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
   const anfrage = textebeneAnfrage(filter.search);
   const hatDatei = sql`exists (select 1 from lexoffice_voucher_files f where f.voucher_id = v.id)`;
   const rows = await db.execute<{
+    treffer: number;
     id: string;
     source: LegacySource;
     type: string;
@@ -49,7 +50,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
     ohne_beleg: boolean;
     accounting_type_unclear: boolean;
   }>(sql`
-    select v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
+    select count(*) over()::int as treffer, v.id, v.source, ${effectiveType("v")} as type, ${effectiveDirection("v")} as direction, v.number, v.date::text as date, v.status, ${effectiveContactName("v")} as contact_name, ${effectiveAmount("v", "net")} as net, ${effectiveAmount("v", "tax")} as tax, ${effectiveAmount("v", "gross")} as gross,
       (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files, ${latestFileStateSql("v")} as file_state,
       coalesce((v.raw->>'ohneBeleg')::boolean, false) as ohne_beleg, ${accountingTypeUnclear("v")} as accounting_type_unclear
     from lexoffice_vouchers v
@@ -57,36 +58,33 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term}${anfrage === null ? sql`` : sql` or v.id in (${archivPdfIds("beleg", anfrage)})`})` : sql``}
       ${
-        // Vorauswahl vor dem Limit; welcher Stand offen ist, entscheidet legacyFileStatus unten
+        // Bestätigte Belege schon vor Zähler und Zeilengrenze ausschließen.
         filter.ohneDatei
           ? sql`and not coalesce((v.raw->>'ohneBeleg')::boolean, false) and (
-              (not ${hatDatei} and not ${ohneSevdeskExportBelegbildSql("v")})
+              (not ${hatDatei} and ${latestFileStateSql("v")} is distinct from 'bestaetigt_ohne_datei' and not ${ohneSevdeskExportBelegbildSql("v")})
               or (${hatDatei} and ${latestFileStateSql("v")} in ('abruf_fehlgeschlagen', 'anhang_fehlt'))
             )`
           : sql``
       }
     order by v.date, v.number
     limit 1000`);
-  // Ohne Datei: alles, was noch Arbeit braucht (#345), nicht die bestätigt dateilosen und nicht Buchungen ohne Beleg
-  const status = (r: (typeof rows)[number]) => legacyFileStatus(r.file_state, Number(r.files), r.ohne_beleg);
-  return [...rows]
-    .filter((r) => !filter.ohneDatei || OPEN_FILE_STATUSES.has(status(r)))
-    .map((r) => ({
-      id: r.id,
-      source: r.source,
-      type: r.type,
-      direction: r.direction,
-      number: r.number,
-      date: r.date,
-      status: r.status,
-      contactName: r.contact_name,
-      net: Number(r.net),
-      tax: Number(r.tax),
-      gross: Number(r.gross),
-      files: Number(r.files),
-      fileStatus: status(r),
-      accountingTypeUnclear: r.accounting_type_unclear,
-    }));
+  return rows.map((r) => ({
+    treffer: r.treffer,
+    id: r.id,
+    source: r.source,
+    type: r.type,
+    direction: r.direction,
+    number: r.number,
+    date: r.date,
+    status: r.status,
+    contactName: r.contact_name,
+    net: Number(r.net),
+    tax: Number(r.tax),
+    gross: Number(r.gross),
+    files: Number(r.files),
+    fileStatus: legacyFileStatus(r.file_state, Number(r.files), r.ohne_beleg),
+    accountingTypeUnclear: r.accounting_type_unclear,
+  }));
 }
 
 export async function legacyVoucherDetail(id: string) {

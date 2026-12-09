@@ -1,9 +1,10 @@
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { AMAZON_PORT, databaseUrlFuer } from "./durchlaeufe.ts";
-import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
-import { abgearbeitet } from "./warten.ts";
+import { durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Amazon Datenabruf (#1947) in eigener, leerer Datenbank (Projekt „amazon-abruf“): Zugang unter Verbindungen prüfen und
@@ -145,7 +146,7 @@ async function dateiAnDerZeile(name: string, dateiname: string, inhalt: string) 
 }
 
 async function mitDatenbank<T>(arbeit: (sql: postgres.Sql) => Promise<T>): Promise<T> {
-  const sql = postgres(databaseUrlFuer("amazon-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("amazon-abruf"), { max: 1, onnotice: () => {} });
   try {
     return await arbeit(sql);
   } finally {
@@ -229,7 +230,8 @@ test("Ohne Amazon-Konto kein Knopf; mit Konto holt der Abruf die Abrechnung, ges
     await expect(karte().getByRole("button", { name: "Abbrechen" })).toBeVisible();
     await expect(karte().getByText(/Report 1 von 1/)).toBeVisible();
     // Erst nach dem Laden aufklappen: ein Klick vor der Hydrierung klappt den Abschnitt auf, die Hydrierung wieder zu
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
+    await warteAufHydrierung(page);
     // Nach dem Neuladen ist der Abschnitt zu und unbekannt, wo gestartet wurde: Fortschritt, Abbrechen und Meldungen oben (#2042)
     await expect(abrufbereich().getByText(/Report 1 von 1/)).toBeVisible();
     await expect(abrufbereich().getByRole("button", { name: "Abbrechen" })).toBeVisible();
@@ -384,7 +386,8 @@ test("Ein Abruf endet, während Verbindungen nicht offen ist: beim nächsten Öf
   // Auf Bank geschlossen kommen die Meldungen nicht wieder, auch nicht auf Verbindungen oder nach dem Neuladen
   await schliessenAufServer();
   await expect(page.getByText(text)).toHaveCount(0);
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(page.getByText(text)).toHaveCount(0);
   await gehe(page, "/bank/verbindungen");
   await expect(page.getByText(text)).toHaveCount(0);
@@ -400,7 +403,8 @@ test("Ein Abruf, der mit Fehler endet, zeigt den Fehler auch nach dem Neuladen; 
   await gehe(page, "/bank/verbindungen");
   const fehler = abrufbereich().getByText(/Amazon verweigert den Zugriff auf die Settlement Reports/);
   await expect(fehler).toBeVisible();
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(fehler).toBeVisible();
   // Ein neuer Start ersetzt die alten Meldungen; danach kommen sie auch nach dem Neuladen nicht wieder
   await reihe("Amazon.de").getByRole("button", { name: "Weitere Aktionen für Amazon.de" }).click();
@@ -408,7 +412,8 @@ test("Ein Abruf, der mit Fehler endet, zeigt den Fehler auch nach dem Neuladen; 
   await expect(abrufbereich().getByText(/Keine neuen Abrechnungen bei Amazon/)).toBeVisible();
   await expect(fehler).toHaveCount(0);
   await schliessenAufServer();
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(fehler).toHaveCount(0);
   await expect(page.getByText(/Keine neuen Abrechnungen bei Amazon/)).toHaveCount(0);
 });

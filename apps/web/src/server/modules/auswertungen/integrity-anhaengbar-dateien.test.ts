@@ -163,14 +163,27 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
   });
 
   // jsonb (#2133): Der Hash geht über den Text (->>), damit bleiben Objekt und JSON-String mit genau seinem Text gleich, ebenso
-  // SQL NULL und JSON null. Seit 0358 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type.
-  async function abruf(abholung: string | null) {
-    const [r] = await sql`insert into vast_requests (person, idnr, year, test, ok, code, message, request_xml, response_xml,
-        server_response_xml, abholung)
-      values ('a', '01234567890', 2026, true, true, 0, 'ok', '<Elster/>', '<Elster/>', '<Server/>', ${abholung}::jsonb)
-      returning id`;
-    return r!.id as string;
+  // SQL NULL und JSON null. Seit 0358 steht der JSON-Typ der Spalte daneben unter omitted_jsonb_type. Die einzige solche
+  // Spalte, vast_requests.abholung, gibt es seit 0451 nicht mehr (#2739); die Tabelle hier lebt nur in der zurückgerollten
+  // Transaktion, die Liste der nur anhängbaren Tabellen nennt sie dort zusätzlich.
+  async function mitAbrufen<T>(work: (tx: postgres.TransactionSql, abruf: (abholung: string | null) => Promise<string>) => Promise<T>): Promise<T> {
+    return rolledBack(sql, async (tx) => {
+      const [liste] = await tx<{ t: string[] }[]>`select haben_audited_append_only_tables() as t`;
+      await tx`create table test_abrufe (id uuid primary key default gen_random_uuid(), abholung jsonb)`;
+      await tx`create trigger test_abrufe_append_only before update or delete on test_abrufe for each row execute function haben_append_only()`;
+      await tx`create trigger test_abrufe_audit after insert on test_abrufe for each row execute function haben_audit()`;
+      const tabellen = [...liste!.t, "test_abrufe"].map((t) => `'${t}'`).join(", ");
+      await tx.unsafe(`create or replace function haben_audited_append_only_tables() returns text[] language sql immutable as $$ select array[${tabellen}] $$`);
+      return work(tx, async (abholung) => {
+        const [r] = await tx`insert into test_abrufe (abholung) values (${abholung}::jsonb) returning id`;
+        return r!.id as string;
+      });
+    });
   }
+  const eintragIn = async (tx: postgres.TransactionSql, id: string) => {
+    const [row] = await tx`select seq, new_value from audit_log where table_name = 'test_abrufe' and row_id = ${id} and action = 'INSERT'`;
+    return row as { seq: string; new_value: Record<string, unknown> };
+  };
   const objekt = '{"requestXml": "<A/>", "responseXml": "<B/>", "serverResponseXml": "<C/>"}';
 
   it.each([
@@ -178,23 +191,24 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     { fall: "SQL NULL gegen JSON null", vorher: null, nachher: "null" },
     { fall: "JSON null gegen SQL NULL", vorher: "null", nachher: null },
   ])("meldet bei jsonb einen anderen JSON-Typ mit gleichem Text: $fall", async ({ vorher, nachher }) => {
-    const id = await abruf(vorher);
-    const found = await rolledBack(sql, async (tx) => {
-      await tamper(tx, () => tx`update vast_requests set abholung = ${nachher}::jsonb where id = ${id}`);
-      return (await problems(tx)).filter((p) => p.art === "siegel");
+    const { found, seq, id } = await mitAbrufen(async (tx, abruf) => {
+      const id = await abruf(vorher);
+      await tamper(tx, () => tx`update test_abrufe set abholung = ${nachher}::jsonb where id = ${id}`);
+      return { found: (await problems(tx)).filter((p) => p.art === "siegel"), seq: (await eintragIn(tx, id)).seq, id };
     });
-    expect(found).toEqual([
-      { art: "siegel", tabelle: "vast_requests", zeile: id, seq: (await eintrag("vast_requests", id)).seq, befund: "Spalte abholung weicht vom Audit-Log ab" },
-    ]);
+    expect(found).toEqual([{ art: "siegel", tabelle: "test_abrufe", zeile: id, seq, befund: "Spalte abholung weicht vom Audit-Log ab" }]);
   });
 
   it("schreibt den JSON-Typ nur für jsonb-Spalten", async () => {
-    const leer = await abruf(null);
-    const voll = await abruf(objekt);
-    expect((await eintrag("vast_requests", leer)).new_value.omitted_jsonb_type).toEqual({ abholung: null });
-    expect((await eintrag("vast_requests", voll)).new_value.omitted_jsonb_type).toEqual({ abholung: "object" });
+    const { leer, voll, befunde } = await mitAbrufen(async (tx, abruf) => {
+      const leer = await eintragIn(tx, await abruf(null));
+      const voll = await eintragIn(tx, await abruf(objekt));
+      return { leer, voll, befunde: (await problems(tx)).filter((p) => p.tabelle === "test_abrufe") };
+    });
+    expect(leer.new_value.omitted_jsonb_type).toEqual({ abholung: null });
+    expect(voll.new_value.omitted_jsonb_type).toEqual({ abholung: "object" });
+    expect(befunde).toEqual([]);
     expect((await eintrag("sepa_transfers", await ueberweisung())).new_value).not.toHaveProperty("omitted_jsonb_type");
-    expect((await rolledBack(sql, problems)).filter((p) => p.tabelle === "vast_requests")).toEqual([]);
   });
 
   // Nur die nur anhängbaren Tabellen gleicht die Prüfung mit dem Audit-Log ab; Zugangsdaten, Logos und versiegelte Rechnungen
@@ -218,7 +232,6 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
     expect(new Set(paare.map((p) => p.tabelle))).toEqual(
       new Set([
         "annual_submissions",
-        "brm_requests",
         "delivery_notes",
         "dunnings",
         "elster_messages",
@@ -229,8 +242,6 @@ describe.skipIf(!testDatabaseUrl)("PDF und XML nur anhängbarer Tabellen gegen d
         "postfach_requests",
         "sepa_direct_debits",
         "sepa_transfers",
-        "vast_belege",
-        "vast_requests",
         "vat_extension_submissions",
         "vat_return_submissions",
         "zm_submissions",

@@ -67,6 +67,12 @@ export interface BankCsvMapping {
   header: string[];
   columns: ColumnMapping;
   amountFormat: AmountFormat;
+  /**
+   * Weitere Spalten für den Verwendungszweck, in dieser Reihenfolge hinter `purpose`, ohne Trenner angehängt (#2442).
+   * Nur aus einer Vorlage (vorlagen.ts), für Banken, die den Zweck nach fester Länge umbrechen. Fehlt in Zuordnungen,
+   * die vorher gespeichert wurden; fehlend gilt wie leer.
+   */
+  extraPurposeColumns?: number[];
 }
 
 /** Felder, aus denen der Dubletten-Hash entsteht (dedup.ts), dazu das Zahlenformat, das den Betrag liest */
@@ -77,8 +83,18 @@ const HASH_FIELDS: readonly BankCsvField[] = ["bookingDate", "amount", "debit", 
  * schon importierte Umsätze derselben Datei nicht mehr als Dubletten.
  */
 export function changesDuplicateDetection(stored: BankCsvMapping, next: BankCsvMapping): boolean {
-  return stored.amountFormat !== next.amountFormat || HASH_FIELDS.some((key) => (stored.columns[key] ?? null) !== (next.columns[key] ?? null));
+  return (
+    stored.amountFormat !== next.amountFormat ||
+    HASH_FIELDS.some((key) => (stored.columns[key] ?? null) !== (next.columns[key] ?? null)) ||
+    !sameExtraPurpose(stored, next)
+  );
 }
+
+const sameExtraPurpose = (a: BankCsvMapping, b: BankCsvMapping) => {
+  const left = a.extraPurposeColumns ?? [];
+  const right = b.extraPurposeColumns ?? [];
+  return left.length === right.length && left.every((index, i) => index === right[i]);
+};
 
 /** Dieselbe Zuordnung, gleich in welcher Reihenfolge die Schlüssel stehen (Postgres ordnet jsonb um) */
 export function sameMapping(a: BankCsvMapping, b: BankCsvMapping): boolean {
@@ -86,6 +102,7 @@ export function sameMapping(a: BankCsvMapping, b: BankCsvMapping): boolean {
     a.amountFormat === b.amountFormat &&
     a.header.length === b.header.length &&
     a.header.every((name, i) => name === b.header[i]) &&
-    BANK_CSV_FIELDS.every((f) => (a.columns[f.key] ?? null) === (b.columns[f.key] ?? null))
+    BANK_CSV_FIELDS.every((f) => (a.columns[f.key] ?? null) === (b.columns[f.key] ?? null)) &&
+    sameExtraPurpose(a, b)
   );
 }

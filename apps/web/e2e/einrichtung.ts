@@ -3,6 +3,7 @@ import { type Browser, expect, type Locator, type Page } from "@playwright/test"
 import { footerAction } from "./pick-option.ts";
 import { day, USER, vorschauAnheften } from "./daten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Was die Durchläufe app.spec.ts, rechnungen.spec.ts und belege-steuern.spec.ts gemeinsam brauchen (e2e/durchlaeufe.ts):
@@ -68,16 +69,6 @@ export async function durchlaufSeite(browser: Browser, storageState?: string): P
   return { page, pageErrors };
 }
 
-/** Wartet, bis React die Seite im Browser hydriert hat (routes/__root.tsx), ohne die 500 ms Pause von networkidle */
-export async function warteAufHydrierung(page: Page): Promise<void> {
-  await page.locator('html[data-bereit="1"]').waitFor();
-}
-
-export async function gehe(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await warteAufHydrierung(page);
-}
-
 /**
  * Nach dem Konto die Fragen zur Einrichtung (#266) mit „Später“ überspringen und zu den Firmendaten wie vorher; die
  * Fragen selbst prüft einrichtung.spec.ts
@@ -123,10 +114,13 @@ export async function kontaktAnlegen(page: Page, kontakt: Kontakt): Promise<void
   await page.getByLabel("Straße und Hausnummer").fill(kontakt.street);
   await page.getByLabel("PLZ").fill(kontakt.zip);
   await page.getByLabel("Ort").fill(kontakt.city);
-  if (kontakt.phone) await page.getByLabel("Telefon").fill(kontakt.phone);
+  if (kontakt.phone) {
+    await page.getByRole("button", { name: "Telefonnummer hinzufügen" }).click();
+    await page.getByLabel("Telefonnummer 1", { exact: true }).fill(kontakt.phone);
+  }
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
-  if (kontakt.phone) await expect(page.getByLabel("Telefon")).toHaveValue(kontakt.phone);
+  if (kontakt.phone) await expect(page.getByLabel("Telefonnummer 1", { exact: true })).toHaveValue(kontakt.phone);
 }
 
 /** Die Trefferliste eines Suchfelds (Combobox.tsx) */
@@ -221,7 +215,7 @@ export async function weitereAngabenOeffnen(page: Page): Promise<void> {
 /** Klappt „Fristen und Zeitraum ändern“ auf der Voranmeldung (Voranmeldungszeitraum, Dauerfristverlängerung) auf, wenn sie zu sind */
 export async function fristenOeffnen(page: Page): Promise<void> {
   // Erst nach der Hydration klicken, sonst klappt React den Bereich danach wieder zu
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   const bereich = page.locator('section[aria-labelledby="ust-fristen"] > details');
   if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
   // Nur die eigene Zeile: Die Dauerfristverlängerung darin hat ohne ERiC ihr eigenes „Über ERiC senden“ (#2114)
@@ -262,7 +256,7 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
   }
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });

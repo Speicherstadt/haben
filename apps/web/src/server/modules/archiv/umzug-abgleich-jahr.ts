@@ -32,6 +32,8 @@ const vatIssueOf = (year: number, d: ReconciliationData) =>
 /** Ein Geschäftsjahr im Abgleich: Summen, Umsatzsteuer je Monat, Dateistand und was bis zur Kündigung fehlt */
 export function abgleichJahr(year: number, d: ReconciliationData) {
   const vouchers = d.businessRows.filter((v) => v.date.startsWith(`${year}-`));
+  // Für die Rechnungsnummer zählen auch stornierte Belege des Jahres (#2705)
+  const numberRows = d.numberRows.filter((v) => v.date.startsWith(`${year}-`));
   // Alle Belege des Jahres, auch neutrale: Auch ein Körperschaftsteuerbescheid braucht seine Datei
   const yearRows = d.classified.filter((v) => v.date.startsWith(`${year}-`));
   const summen = jahresSummen(year, d, vouchers, yearRows);
@@ -47,6 +49,7 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
   const checks = jahresPruefungen(year, d, { vouchers, yearRows, fileStatuses, sevdeskExport });
   return {
     year,
+    belegzahl: yearRows.length,
     einnahmen: summen.einnahmen,
     ausgaben: summen.ausgaben,
     /** Weder Einnahme noch Ausgabe, je Art: zum Vergleich sichtbar statt still weggelassen */
@@ -66,7 +69,7 @@ export function abgleichJahr(year: number, d: ReconciliationData) {
     /** Zeiträume des Jahres, die sevDesk anders versteuert hat als Haben; null, wenn alles passt */
     versteuerungHinweis: d.versteuerungAbweichend ? versteuerungJahrHinweis(d.versteuerungAbweichend, year) : null,
     taxTypes: steuerartenDerEinnahmen(vouchers),
-    lastInvoiceNumber: letzteRechnungsnummer(vouchers, yearRows),
+    lastInvoiceNumber: letzteRechnungsnummer(numberRows, yearRows),
     checks,
     ready: checks.every((c) => c.ok),
   };

@@ -141,7 +141,6 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
       validate: (xml) => fake.validate(xml),
       send: (...args) => fake.send(...args),
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
 

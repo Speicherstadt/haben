@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten, fristenOeffnen } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /** #652: Hinweis nach dem Speichern; echte Bankzuordnung und übermittelte Jahreserklärung in eigener Datenbank. */
 test.describe.configure({ mode: "serial" });
@@ -26,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
     HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
     DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}-dauerfrist-euer`,
   });
-  sql = postgres(url, { max: 1, onnotice: () => {} });
+  sql = testClient(url, { max: 1, onnotice: () => {} });
   dauerfrist = await import("../src/server/modules/umsatzsteuer/index.ts");
   const bank = await import("../src/server/modules/bank/index.ts");
   await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
@@ -107,15 +108,13 @@ test("Kennzahl und Sondervorauszahlung stehen zuerst in Klartext, der Paragraf d
 });
 
 test("Zeitraum per Tastatur wechseln: Die Auswahl behält über den Neuaufbau der Seite den Fokus", async () => {
-  await page.goto("/umsatzsteuer/2026-12");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/umsatzsteuer/2026-12");
   const zeitraum = page.getByRole("combobox", { name: "Zeitraum", exact: true });
   // Die Auswahl reicht 13 Monate bis heute zurück, neueste oben; ein Zeitraum außerhalb steht unten angehängt. Aus der Mitte
   // hat jeder Pfeil einen Nachbarn, gleich in welchem Monat der Test läuft (2026-12 stand bis November unten, ab Dezember oben).
   const middle = await zeitraum.evaluate((auswahl: HTMLSelectElement) => auswahl.options[Math.floor(auswahl.options.length / 2)]?.value);
   expect(middle).toMatch(/^\d{4}-/);
-  await page.goto(`/umsatzsteuer/${middle}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/umsatzsteuer/${middle}`);
   const titel = page.getByRole("heading", { level: 1 });
   await zeitraum.focus();
   // Pfeil hoch in der geschlossenen Auswahl wählt den Zeitraum darüber; die Seite wechselt ohne neuen Aufruf und entsteht neu
@@ -137,8 +136,7 @@ test("Zeitraum per Tastatur wechseln: Die Auswahl behält über den Neuaufbau de
 });
 
 test("Zeitraum mit den Pfeilen blättern: Der Pfeil behält über den Neuaufbau der Seite den Fokus (#2112)", async () => {
-  await page.goto("/umsatzsteuer/2026-12");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/umsatzsteuer/2026-12");
   const wahl = page.locator(".page-head").getByRole("navigation", { name: "Zeitraum wählen" });
   const titel = page.getByRole("heading", { level: 1 });
   // Über den Rand der Auswahl hinaus: Die Pfeile blättern um einen Monat, auch in Monate ohne Voranmeldung
@@ -157,8 +155,7 @@ test("Fristen und Zeitraum stehen offen, wenn der Wechsel auf einen Zeitraum fü
   // Ab Oktober vierteljährlich, der gesendete Dezember bleibt monatlich und passt nicht mehr dazu
   await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 10, 'vierteljaehrlich')`;
   try {
-    await page.goto("/umsatzsteuer/2026-Q4");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/umsatzsteuer/2026-Q4");
     const bereich = page.locator('section[aria-labelledby="ust-fristen"] > details');
     await expect(bereich).toHaveJSProperty("open", false);
     // Im Verlauf führt der Link ohne neuen Seitenaufruf zum Dezember: Der Zustand der Seite bleibt, der Bereich muss trotzdem aufgehen
@@ -167,5 +164,34 @@ test("Fristen und Zeitraum stehen offen, wenn der Wechsel auf einen Zeitraum fü
     await expect(bereich).toHaveJSProperty("open", true);
   } finally {
     await sql`delete from vat_frequencies where year = 2026 and from_month = 10`;
+  }
+});
+
+test("vierteljährlich, ab April monatlich: Sondervorauszahlung eintragen, Kz 39 im Dezember; ein Quartalsjahr ohne Feld (#2648)", async () => {
+  // Erfundenes Jahr vor 2026: 2024 nur Quartale, 2025 ab April monatlich; die übrigen Tests nehmen 2026
+  await sql`insert into vat_frequencies (year, from_month, frequency) values (2024, 1, 'vierteljaehrlich'), (2025, 4, 'monatlich')`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/umsatzsteuer/2025-12");
+    await fristenOeffnen(page);
+    const card = page.getByRole("region", { name: "Dauerfristverlängerung 2025", exact: true });
+    // Termin der Voranmeldung für April ohne die Verlängerung: der 10.05.2025 ist ein Samstag (§ 48 Abs. 1 Satz 1 UStDV)
+    await expect(card).toContainText("bis zum 12.05.2025, dem Termin der Voranmeldung für April 2025 ohne die Verlängerung");
+    await card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" }).fill("1.100");
+    await card.getByRole("checkbox", { name: "Dauerfristverlängerung besteht für 2025" }).check();
+    await card.getByRole("button", { name: "Stand speichern", exact: true }).click();
+    await expect(card.getByRole("status")).toContainText("Dauerfristverlängerung für 2025 eingetragen.");
+    expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2025)).toEqual({ year: 2025, active: true, sondervorauszahlung: 110_000 });
+    await page.reload();
+    await expect(page.locator("#kz-39")).toHaveText(/1\.100,00/);
+
+    await page.goto("/umsatzsteuer/2024-Q4");
+    await fristenOeffnen(page);
+    const quartale = page.getByRole("region", { name: "Dauerfristverlängerung 2024", exact: true });
+    await expect(quartale).toContainText("Bei vierteljährlicher Abgabe beantragst du die Verlängerung einmal, ohne Sondervorauszahlung");
+    await expect(quartale.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" })).toHaveCount(0);
+  } finally {
+    await sql`delete from vat_extensions where year in (2024, 2025)`;
+    await sql`delete from vat_frequencies where year in (2024, 2025)`;
   }
 });

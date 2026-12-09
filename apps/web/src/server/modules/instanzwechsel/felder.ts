@@ -179,6 +179,7 @@ export const FELDER = {
       "land",
       "email",
       "telefon",
+      "kommunikation",
       "ustId",
       "iban",
       "leitwegId",

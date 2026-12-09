@@ -1,5 +1,5 @@
 import { formatDuration, germanDay } from "@haben/core";
-import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
@@ -20,8 +20,8 @@ const searchSchema = z.object({
   von: z.iso.date().optional(),
   bis: z.iso.date().optional(),
   stand: z.enum(["offen", "abgerechnet", "nicht-abrechenbar"]).optional(),
-  projekt: z.string().max(200).optional(),
-  taetigkeit: z.string().max(200).optional(),
+  projekt: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
+  taetigkeit: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
   /** „Neuer Zeiteintrag“ aus der Schnellsuche (#1052) */
   neu: neuParam,
 });
@@ -50,8 +50,6 @@ function ServiceEntriesPage() {
   const { entries, customers } = Route.useLoaderData();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const router = useRouter();
-  const remove = useServerFn(removeServiceEntry);
   const [editing, setEditing] = useState<ServiceEntryRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [billing, setBilling] = useState(false);
@@ -74,16 +72,6 @@ function ServiceEntriesPage() {
     </button>
   );
 
-  async function onDelete(entry: ServiceEntryRow) {
-    try {
-      await remove({ data: { id: entry.id } });
-      await router.invalidate();
-      setNotice({ tone: "ok", text: "Eintrag gelöscht." });
-    } catch (e) {
-      setNotice({ tone: "danger", text: errorMessage(e) });
-    }
-  }
-
   const filtered = Boolean(search.kunde || search.von || search.bis || search.stand || search.projekt || search.taetigkeit);
   const auswahl = useAbrechnenAuswahl(
     billing,
@@ -91,10 +79,9 @@ function ServiceEntriesPage() {
     customers.find((c) => c.id === search.kunde),
     entries,
   );
-  const { waehlbar, kandidaten, gewaehlt } = auswahl;
-  const filter = (patch: Partial<Search>) => {
+  const filter = (patch: Partial<Search>, replace = false) => {
     auswahl.zuruecksetzen();
-    void navigate({ search: (prev) => ({ ...prev, ...patch }) });
+    void navigate({ search: (prev) => ({ ...prev, ...patch }), replace, resetScroll: false });
   };
 
   return (
@@ -133,40 +120,92 @@ function ServiceEntriesPage() {
           />
         )}
         <NoticeBanner notice={notice} />
-        <EintragLoeschen entry={confirm} names={names} loeschen={onDelete} schliessen={() => setConfirm(null)} />
+        <EintragLoeschen entry={confirm} names={names} melden={setNotice} schliessen={() => setConfirm(null)} />
+        <LeistungsFilter search={search} customers={customers} filter={filter} standFest={billing} gezeigt={entries.length} />
         <section className="card" aria-label="Leistungsliste">
-          <LeistungsFilter search={search} customers={customers} filter={filter} standFest={billing} />
           {entries.length === 0 ? (
-            <>
-              <p className="muted" style={{ margin: 0 }}>
-                {filtered ? "Keine Einträge für diesen Filter." : "Hier stehen deine Zeiteinträge je Kunde."}
-              </p>
-              {!filtered && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
-            </>
+            <LeistungslisteLeer
+              filtered={filtered}
+              neu={formOpen ? null : newButton}
+              zuruecksetzen={() => {
+                setBilling(false);
+                auswahl.zuruecksetzen();
+              }}
+            />
           ) : (
-            <>
-              {waehlbar && <AlleWaehlen gewaehlt={gewaehlt.length} gesamt={kandidaten.length} onChange={auswahl.alle} />}
-              <div className="table">
-                <LeistungsKopf wahl={waehlbar} />
-                {entries.map((e) => (
-                  <LeistungsZeile
-                    key={e.id}
-                    e={e}
-                    kunde={names.get(e.contactId) ?? "Kunde"}
-                    bearbeiten={() => {
-                      setCreating(false);
-                      setEditing(e);
-                    }}
-                    loeschen={() => setConfirm(e)}
-                    {...(waehlbar && { wahl: { gewaehlt: !auswahl.abgewaehlt.has(e.id), onChange: () => auswahl.umschalten(e.id) } })}
-                  />
-                ))}
-              </div>
-              <LeistungsSumme entries={entries} />
-            </>
+            <EintragsTabelle
+              entries={entries}
+              names={names}
+              auswahl={auswahl}
+              bearbeiten={(entry) => {
+                setCreating(false);
+                setEditing(entry);
+              }}
+              loeschen={setConfirm}
+            />
           )}
         </section>
       </div>
+    </>
+  );
+}
+
+function EintragsTabelle({
+  entries,
+  names,
+  auswahl,
+  bearbeiten,
+  loeschen,
+}: {
+  entries: ServiceEntryRow[];
+  names: Map<string, string>;
+  auswahl: ReturnType<typeof useAbrechnenAuswahl>;
+  bearbeiten: (entry: ServiceEntryRow) => void;
+  loeschen: (entry: ServiceEntryRow) => void;
+}) {
+  const { waehlbar, kandidaten, gewaehlt } = auswahl;
+  return (
+    <>
+      {waehlbar && <AlleWaehlen gewaehlt={gewaehlt.length} gesamt={kandidaten.length} onChange={auswahl.alle} />}
+      <div className="table">
+        <LeistungsKopf wahl={waehlbar} />
+        {entries.map((e) => (
+          <LeistungsZeile
+            key={e.id}
+            e={e}
+            kunde={names.get(e.contactId) ?? "Kunde"}
+            bearbeiten={() => bearbeiten(e)}
+            loeschen={() => loeschen(e)}
+            {...(waehlbar && { wahl: { gewaehlt: !auswahl.abgewaehlt.has(e.id), onChange: () => auswahl.umschalten(e.id) } })}
+          />
+        ))}
+      </div>
+      <LeistungsSumme entries={entries} />
+    </>
+  );
+}
+
+function LeistungslisteLeer({ filtered, neu, zuruecksetzen }: { filtered: boolean; neu: React.ReactNode; zuruecksetzen: () => void }) {
+  if (filtered)
+    return (
+      <p className="muted" style={{ margin: 0 }}>
+        Keine Einträge für diesen Filter.{" "}
+        <Link
+          to="/leistungen"
+          onClick={(event) => {
+            if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) zuruecksetzen();
+          }}
+        >
+          Filter zurücksetzen
+        </Link>
+      </p>
+    );
+  return (
+    <>
+      <p className="muted" style={{ margin: 0 }}>
+        Hier stehen deine Zeiteinträge je Kunde.
+      </p>
+      {neu && <div style={{ alignSelf: "flex-start" }}>{neu}</div>}
     </>
   );
 }
@@ -197,14 +236,26 @@ function Kopf({ knoepfe, abrechnen, neu }: { knoepfe: boolean; abrechnen: (() =>
 function EintragLoeschen({
   entry,
   names,
-  loeschen,
+  melden,
   schliessen,
 }: {
   entry: ServiceEntryRow | null;
   names: Map<string, string>;
-  loeschen: (entry: ServiceEntryRow) => void;
+  melden: (notice: Notice) => void;
   schliessen: () => void;
 }) {
+  const router = useRouter();
+  const remove = useServerFn(removeServiceEntry);
+  async function onDelete(entry: ServiceEntryRow) {
+    try {
+      await remove({ data: { id: entry.id } });
+      await router.invalidate();
+      melden({ tone: "ok", text: "Eintrag gelöscht." });
+    } catch (e) {
+      melden({ tone: "danger", text: errorMessage(e) });
+    }
+  }
+
   return (
     <ConfirmDialog
       open={entry !== null}
@@ -220,7 +271,7 @@ function EintragLoeschen({
       }
       confirmLabel="Löschen"
       danger
-      onConfirm={() => entry && loeschen(entry)}
+      onConfirm={() => entry && onDelete(entry)}
       onClose={schliessen}
     >
       <p>Der Eintrag wird gelöscht. Das steht im Änderungsprotokoll.</p>

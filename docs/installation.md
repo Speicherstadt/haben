@@ -235,6 +235,7 @@ Läuft auf dem Server schon ein Reverse Proxy, etwa Apache, nginx, Nginx Proxy M
 - `X-Forwarded-For` setzen, siehe [unten](#x-forwarded-for). Apache, Caddy, Nginx Proxy Manager und Traefik setzen den Header von selbst, bei nginx und HAProxy trägst du ihn ein.
 - die Sicherheits-Header setzen wie in den Beispielen: HSTS, `X-Content-Type-Options`, `Referrer-Policy` und `X-Frame-Options: SAMEORIGIN` (nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer).
 - nichts cachen und den `Cache-Control` von Haben nicht überschreiben, also kein „Cache Everything“ bei Cloudflare und kein `proxy_cache` in nginx.
+- den `X-Robots-Tag: noindex, nofollow` von Haben durchlassen. Die App setzt ihn auf jeder Antwort selbst, der mitgelieferte Caddy auch; ein eigener Proxy braucht ihn nicht, darf ihn aber nicht entfernen.
 
 Port 3000 der App gehört nicht ins Internet: Dort gäbe es kein HTTPS, und wer aus einem privaten Netz kommt, könnte `X-Forwarded-For` fälschen.
 
@@ -416,6 +417,7 @@ Läuft Haben auf einem Server im Internet, liegen Rechnungen, Belege und Bankdat
   Für einen großen Umzug (Sicherungen oder Exporte von mehreren hundert MB) setzt du die Grenze vorübergehend höher: Der Import hält die Dateien beim Entpacken im Speicher.
 
 - **Backup auf ein zweites System** (`RESTIC_REPOSITORY`, siehe [Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system)), nicht nur in das Volume auf demselben Server. `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` zusätzlich im Passwortmanager ablegen.
+- **Keine `robots.txt` mit `Disallow` anlegen.** Haben hält sich selbst aus Suchmaschinen heraus. Eine gesperrte Adresse ruft ein Crawler nicht ab, sieht das `noindex` nie und kann sie trotzdem aufnehmen.
 - **Updates bewusst einspielen.** Ein `pull` holt mit `latest` jede neue Version; mach vorher ein Backup, siehe [Updates](installation-backup.md#updates).
 
 ## Mehrere Instanzen

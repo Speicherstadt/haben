@@ -10,7 +10,8 @@ type StorePayoutView = NonNullable<NonNullable<Awaited<ReturnType<typeof getBank
 
 /**
  * Eingang von Google Play oder App Store auf dem Bankkonto: Haben legt die Auszahlung im Konto des Stores an und bucht
- * beide Seiten als Geldtransit, bei Apple mit Kursdifferenz. Gewählt werden die Monatsumsätze, die die Zahlung bezahlt.
+ * beide Seiten als Geldtransit, bei Apple mit Kursdifferenz. Auf einem Privatkonto steht an der Stelle der Bank die
+ * Privatentnahme (#2461). Gewählt werden die Monatsumsätze, die die Zahlung bezahlt.
  */
 export function StorePayoutBox({
   view,
@@ -55,7 +56,8 @@ export function StorePayoutBox({
       </div>
       <div className="match-card">
         <p className="small muted" style={{ margin: 0 }}>
-          Welche Monate bezahlt dieser Eingang? Haben legt die Auszahlung in {view.accountName} an und bucht beide Seiten als Geldtransit
+          Welche Monate bezahlt dieser Eingang? Haben legt die Auszahlung in {view.accountName} an und bucht{" "}
+          {view.privat ? "den Eingang auf dem Privatkonto als Privatentnahme, im Konto des Stores den Geldtransit" : "beide Seiten als Geldtransit"}
           {view.store === "appstore" ? "; die Abweichung zu den umgerechneten Monatsbeträgen als Kursdifferenz" : ""}.
         </p>
         {view.months.map((month) => (

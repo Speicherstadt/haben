@@ -1,8 +1,9 @@
 import { type FintsTestbank, type FintsTestbankUmsatz, startFintsTestbank } from "@haben/import/fints-testbank";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, FINTS_BANK_PORT, FINTS_PRODUKT_E2E } from "./durchlaeufe.ts";
-import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, gehe, kontoVerbinden } from "./einrichtung.ts";
+import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Kontoabruf über FinTS (#654) in eigener, leerer Datenbank (Projekt „fints-abruf“, e2e/durchlaeufe.ts). Der Server
@@ -134,7 +135,7 @@ async function zugangEingeben(pin = "12345", ziel = bank, blz = "12030000") {
 }
 
 async function verbindungsIds(): Promise<string[]> {
-  const sql = postgres(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   try {
     return (await sql<{ id: string }[]>`select id from fints_connections`).map((r) => r.id);
   } finally {
@@ -266,7 +267,7 @@ test("„Bank hinzufügen › FinTS“ bei offenem „Zugang ändern“ öffnet 
 
 test("nach einer abgelehnten PIN den Zugang ändern und dabei ein Konto dazunehmen", async () => {
   // Wie nach einer neuen PIN bei der Bank: der Abruf im Hintergrund hat aufgehört, die Verbindung steht auf „Fehler“
-  const sql = postgres(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   try {
     await sql`update fints_connections set status = 'fehler', last_error = 'Abruf fehlgeschlagen: PIN ungültig. (9942)'`;
   } finally {
@@ -519,7 +520,7 @@ test("FinTS im Dialog „Wie verbinden?“ ist gesperrt, solange an einer Zeile 
 test("„Jetzt abrufen“ und „Zugang ändern“ sind gesperrt, solange oben „Über FinTS verbinden“ offen ist", async () => {
   // Sonst stünde der Schritt an der Zeile neben dem Formular oben, und dessen Schritt ersetzte ihn, ohne dass Haben den
   // Vorgang bei der Bank verwirft (#1660)
-  const sql = postgres(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   const status = async (s: "aktiv" | "fehler") => {
     await sql`update fints_connections set status = ${s}, last_error = ${s === "fehler" ? "Abruf fehlgeschlagen: PIN ungültig. (9942)" : null}`;
   };
@@ -670,7 +671,7 @@ test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Gru
 test("Zeigt eine Zeile „Rufe ab …“, nennen die übrigen den Grund ihrer gesperrten Knöpfe", async () => {
   // Die Bank kann auf den Abruf mit einem Schritt antworten, der sonst einen anderen ersetzte (#1662); mit „Zugang ändern“
   // an einer Verbindung mit Fehler
-  const sql = postgres(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   const oben = zeile("Zweitbank");
   const unten = zeile("Testbank");
   const grund = "„Trennen“, „Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald der Abruf für Testbank fertig ist.";
@@ -788,7 +789,7 @@ test("Läuft „Trennen“ an einer Zeile, nennen die übrigen den Grund ihrer g
 test("Eine Verbindung über Enable Banking ohne Konto bleibt sichtbar und lässt sich trennen (Review #1951)", async () => {
   // Bestätigt die Bank die Freigabe nicht oder gibt kein Euro-Konto mit IBAN frei, steht die Verbindung ohne Konto auf
   // „Fehler“ (bank-sync.ts). Ohne Konto in der Leiste steht sie trotzdem mit Fehler und „Trennen“ in der Tabelle
-  const sql = postgres(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   const fehler = "Die Bank hat kein Konto mit IBAN freigegeben.";
   try {
     await sql.begin(async (tx) => {

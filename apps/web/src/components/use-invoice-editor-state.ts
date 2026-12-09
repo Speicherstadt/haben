@@ -1,6 +1,6 @@
 import { discountInput, type InvoicePaymentMethod, type OutgoingTaxDetails, type PriceMode, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -34,7 +34,13 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const steuer = useSteuerFelder(initial);
   const zahlung = useZahlungFelder(initial);
   const { setLines } = zahlung;
-  const [dirty, setDirty] = useState(id === null);
+  const [dirty, setDirtyState] = useState(id === null);
+  /** Seit dem Öffnen geändert (#2550): `dirty` ist bei einem neuen Entwurf schon beim Öffnen wahr, damit „Speichern“ aktiv ist */
+  const [geaendert, setGeaendert] = useState(false);
+  const setDirty = useCallback((value: boolean) => {
+    setDirtyState(value);
+    setGeaendert(value);
+  }, []);
   /** Fehler einer Position erst zeigen, wenn sie verlassen oder gespeichert wurde, nicht schon beim Öffnen */
   const [touched, setTouched] = useState<Set<number>>(() => new Set());
   const [attempted, setAttempted] = useState(false);
@@ -92,6 +98,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     quote,
     editable,
     dirty,
+    geaendert,
     setDirty,
     attempted,
     setAttempted,

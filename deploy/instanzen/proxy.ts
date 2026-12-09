@@ -27,6 +27,7 @@ export function caddyBlock(domain: string, name: string): string {
 \t\tX-Content-Type-Options nosniff
 \t\tReferrer-Policy same-origin
 \t\tX-Frame-Options SAMEORIGIN
+\t\tX-Robots-Tag "noindex, nofollow"
 \t}
 \t# Uploads: Archivdateien bis 100 MB, Belege bis 20 MB je Datei; mehrere Dateien gehen in einer Anfrage
 \trequest_body {

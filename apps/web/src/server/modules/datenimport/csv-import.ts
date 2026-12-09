@@ -46,7 +46,7 @@ export const csvImportOptionsSchema = z.object({
   delimiter: z.enum(["auto", ";", ",", "\t"]).default("auto"),
   /** Feld → Spalte; null = Vorschlag nach Spaltennamen */
   mapping: z.record(z.string(), z.int().min(0).nullable()).nullable().default(null),
-  /** Übernahmestichtag, nur für Anlagen */
+  /** Erster Tag in Haben, nur für Anlagen */
   stichtag: z.iso.date().nullable().default(null),
   /** DATEV-Stammdaten: erste Zeile je bestätigtem Vorschlag, einem vorhandenen Kontakt die Nummer zu geben */
   confirm: z.array(z.int().min(1)).max(5000).default([]),
@@ -124,7 +124,7 @@ async function plan(
     const rows = await planArticleImport(q, table, mapping);
     return { rows, problem: null, apply: async (tx) => ({ created: await insertImportedArticles(tx, fresh(rows)) }) };
   }
-  if (!options.stichtag) throw new CsvImportError("Für Anlagen fehlt der Übernahmestichtag.");
+  if (!options.stichtag) throw new CsvImportError("Für Anlagen fehlt der erste Tag in Haben.");
   const rows = await planAssetImport(q, table, mapping, options.stichtag);
   return {
     rows,

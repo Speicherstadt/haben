@@ -5,6 +5,7 @@ haben.example.de {
 		X-Content-Type-Options nosniff
 		Referrer-Policy same-origin
 		X-Frame-Options SAMEORIGIN
+		X-Robots-Tag "noindex, nofollow"
 	}
 	# Uploads: Archivdateien bis 100 MB, Belege bis 20 MB je Datei; mehrere Dateien gehen in einer Anfrage
 	request_body {

@@ -59,9 +59,9 @@ export interface Beleg13b {
  */
 export async function gesamt13b(tx: Tx, documentId: string): Promise<Steuer13b> {
   const [row] = await tx.execute<{ tax: number; abziehbar: number; base: number }>(sql`
-    select coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_PARK[0]!}, ${UST_PARK[1]!})), 0)::int as tax,
-           coalesce(sum(l.debit - l.credit) filter (where l.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}) and l.tax_code = 'VSt13b'), 0)::int as abziehbar,
-           (select coalesce(sum(net), 0) from document_amounts where document_id = ${documentId})::int as base
+    select coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_PARK[0]!}, ${UST_PARK[1]!})), 0)::bigint as tax,
+           coalesce(sum(l.debit - l.credit) filter (where l.account in (${ZWISCHENKONTEN[0]!}, ${ZWISCHENKONTEN[1]!}) and l.tax_code = 'VSt13b'), 0)::bigint as abziehbar,
+           (select coalesce(sum(net), 0) from document_amounts where document_id = ${documentId})::bigint as base
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
      where e.source_type = 'document' and e.source_id = ${documentId} and e.reverses_id is null`);
@@ -77,9 +77,9 @@ export async function gesamt13b(tx: Tx, documentId: string): Promise<Steuer13b> 
  */
 export async function bisher13b(tx: Tx, documentId: string, bis: string | null = null): Promise<Steuer13b> {
   const [row] = await tx.execute<{ tax: number; base: number; abziehbar: number }>(sql`
-    select coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as tax,
-           coalesce(sum(coalesce(l.basis, 0)) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as base,
-           coalesce(sum(l.debit - l.credit) filter (where l.account in (${VORSTEUER_RC[0]!}, ${VORSTEUER_RC[1]!})), 0)::int as abziehbar
+    select coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::bigint as tax,
+           coalesce(sum(coalesce(l.basis, 0)) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::bigint as base,
+           coalesce(sum(l.debit - l.credit) filter (where l.account in (${VORSTEUER_RC[0]!}, ${VORSTEUER_RC[1]!})), 0)::bigint as abziehbar
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
      where ((e.source_type = 'allocation' and e.source_id in (select id from allocations where document_id = ${documentId}))

@@ -1,12 +1,13 @@
 import { pickOption } from "./pick-option.ts";
 import { writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { day, fullPageScreenshot, USER, vorschauAnheften, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, dkb, kundeWaehlen, type Rechnung, rechnungFestschreiben } from "./einrichtung.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, mitServerAufrufen, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Die Bilder in README und Doku (docs/screenshot-*.png), aufgenommen mit den Daten, die app.spec.ts
@@ -34,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
   await vorschauAnheften(page);
   await page.goto("/login");
   // Erst nach dem Hydrieren reagiert der Knopf
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await page.getByRole("button", { name: "Passwort verwenden" }).click();
   await page.getByLabel("E-Mail").fill(USER.email);
   await page.getByLabel("Passwort").fill(USER.password);
@@ -47,8 +48,7 @@ test.afterAll(async () => {
 });
 
 async function go(path: string) {
-  await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, path);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 
@@ -143,7 +143,6 @@ async function voranmeldungVermerken(href: string) {
 const ERKLAERUNGEN = [
   ["Anlage EÜR", "euer"],
   ["Umsatzsteuererklärung", "ust"],
-  ["Einkommensteuererklärung", "est"],
 ] as const;
 
 /** Die Jahreserklärung `titel` (etwa „Anlage EÜR 2025“) unter `href` als außerhalb von Haben abgegeben vermerken */
@@ -176,11 +175,12 @@ async function ueberfaelligeFristenErledigen() {
     else if (href.startsWith("/jahreserklaerung/")) await erklaerungVermerken(href, titel);
     else if (href.startsWith("/sv-meldeportal")) {
       await go(href);
-      await page
-        .getByRole("form", { name: /^Abgabe vermerken: Beitragsnachweis/ })
-        .getByRole("button", { name: "Im Portal abgegeben" })
-        .click();
-      await page.waitForLoadState("networkidle");
+      await mitServerAufrufen(page, () =>
+        page
+          .getByRole("form", { name: /^Abgabe vermerken: Beitragsnachweis/ })
+          .getByRole("button", { name: "Im Portal abgegeben" })
+          .click(),
+      );
     }
   }
 }
@@ -236,7 +236,7 @@ test("Daten für die Bilder ergänzen", async () => {
       .getByRole("link", { name: new RegExp(`${name}.*${gross.replace(".", "\\.")}`) })
       .first()
       .click();
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     // Erst zuordnen, wenn rechts der angeklickte Umsatz steht, nicht mehr der zuerst ausgewählte offene
     const panel = page.getByRole("complementary", { name: "Zuordnung" });
     await expect(panel.getByRole("heading", { name })).toBeVisible();
@@ -246,7 +246,7 @@ test("Daten für die Bilder ergänzen", async () => {
     const gespeichert = page.waitForResponse((response) => response.request().method() === "POST" && response.ok());
     await panel.getByRole("button", { name: "Zuordnen", exact: true }).click();
     await gespeichert;
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
   }
 
   await go("/pauschalen");
@@ -272,7 +272,7 @@ test("Daten für die Bilder ergänzen", async () => {
   await expect(cert.getByRole("button", { name: "Entfernen" })).toBeVisible();
 
   // Den Stand des Backups schreibt im Betrieb der Backup-Container (deploy/backup); hier ein Lauf von heute Nacht
-  const sql = postgres(databaseUrlFuer(), { max: 1 });
+  const sql = testClient(databaseUrlFuer(), { max: 1 });
   try {
     await sql`insert into backup_status (kind, ok, snapshot, bytes, message) values
       ('backup', true, 'a1b2c3d4', 48234496, 'Backup erfolgreich'),
@@ -309,7 +309,7 @@ test("Bankabgleich mit Vorschlag", async () => {
     .getByRole("link", { name: /Rheinpixel GmbH/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(page.getByRole("heading", { name: "Rheinpixel GmbH" })).toBeVisible();
   await expect(page.getByText("Bester Treffer")).toBeVisible();
   await shotBeide("bank");

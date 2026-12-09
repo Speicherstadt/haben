@@ -23,6 +23,7 @@ import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
 import { elektroIssues, methodValues, switchToLinearProblem } from "./asset-methoden.ts";
+import { assetOpeningIssue } from "./asset-opening.ts";
 import { documentInputVat, sameWithdrawal, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -32,6 +33,8 @@ export { assetInputSchema, assetUpdateSchema, type AssetInput } from "./asset-sc
 export type Asset = typeof schema.assets.$inferSelect;
 
 export class AssetUserError extends UserError {}
+
+const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
 
 function scheduleInput(asset: Asset, herabsetzung = 0): ScheduleAsset {
   return {
@@ -167,7 +170,7 @@ export async function getAsset(id: string) {
   };
 }
 
-/** Übernimmt eine Anlage mit Restbuchwert zum Stichtag. */
+/** Übernimmt eine Anlage mit Restbuchwert zum Vortag des ersten Tages in Haben. */
 export async function createAsset(actor: string, input: AssetInput): Promise<Asset> {
   return withActor(actor, (tx) => insertAsset(tx, input));
 }
@@ -186,8 +189,10 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   };
   const withdrawal = withdrawalProblem({ disposalDate: input.disposalDate, disposalWithdrawal: values.disposalWithdrawal }, company.rechtsform);
   if (withdrawal) throw new AssetUserError(withdrawal);
+  const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
+  if (openingIssue) throw new AssetUserError(openingIssue);
   const issues = [...assetIssues(scheduleInput({ ...values, openingEntryId: null } as Asset)), ...elektroIssues(values, company.rechtsform)];
-  if (issues.length > 0) throw new AssetUserError(`${issues.join(", ")}.`);
+  if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;
 }
@@ -281,8 +286,9 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       ...scheduleInput(next, isKapitalgesellschaft(company.rechtsform) ? 0 : iab),
       specialDepreciation: isKapitalgesellschaft(company.rechtsform) ? undefined : next.specialDepreciation,
     };
-    const issues = [...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
-    if (issues.length > 0) throw new AssetUserError(`${issues.join(", ")}.`);
+    const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
+    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
+    if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
       .update(schema.assets)

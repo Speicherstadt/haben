@@ -4,7 +4,6 @@ import { buildBankverbindungXml, isValidIdnr } from "./bankverbindung.ts";
 import { buildEuerXml, type AveuerAnlage } from "./euer-erklaerung.ts";
 import { buildUstErklaerungXml } from "./ust-erklaerung.ts";
 import type { EuerFigures } from "./euer-felder.ts";
-import { buildEstXml, type EstAngaben, type EstArbeitnehmer, type EstXmlInput } from "./est.ts";
 import { checkFormats, ericMeldungen } from "./formatprobe.ts";
 import { ericHomeIn } from "./install.ts";
 import { buildNachrichtXml } from "./nachricht.ts";
@@ -37,8 +36,6 @@ function idnr(first10: string): string {
 }
 const idA = idnr("8609574271");
 const idB = idnr("6592997048");
-const idKind1 = idnr("5728640371");
-const idKind2 = idnr("4113750816");
 
 const stnr = "2893081508152";
 const absender = { name: "Tris Software", strasse: "Hauptstraße 12a", plz: "70173", ort: "Stuttgart" };
@@ -239,99 +236,7 @@ const alleEuerFelder: EuerFigures = {
   einlagen: 56_840,
 };
 
-// ---------------------------------------------------------------------------
-// Einkommensteuer
-
-const personA = { idnr: idA, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "IT-Berater" };
-const personB = { idnr: idB, vorname: "Erika", name: "Muster-Schmidt", geburtsdatum: "1987-09-01", religion: "02", beruf: "Ärztin" };
-const arbeitnehmer = (steuerklasse: 1 | 3 | 4): EstArbeitnehmer => ({
-  bescheinigungen: [
-    {
-      steuerklasse,
-      brutto: 4_200_050,
-      lohnsteuer: 612_340,
-      soli: 0,
-      kirchensteuer: 48_987,
-      rvArbeitgeber: 390_605,
-      rvArbeitnehmer: 390_605,
-      kvArbeitnehmer: 341_204,
-      pvArbeitnehmer: 75_601,
-      avArbeitnehmer: 54_601,
-    },
-    { steuerklasse: 6, brutto: 600_000, lohnsteuer: 80_000 },
-  ],
-  werbungskosten: {
-    wege: { tage: 180, km: 23.6, adresse: "77815 Bühl, Industriestraße 4", arbeitstageJeWoche: 5, urlaubstage: 30 },
-    homeofficeTage: 40,
-    arbeitsmittel: 34_900,
-    fortbildung: 45_000,
-    berufsverbaende: 12_000,
-    gewerkschaft: 24_000,
-    sonstige: 1_600,
-    arbeitszimmer: 119_800,
-  },
-});
-/** Alle Angaben, die Haben kennt */
-const alleAngaben = (year: number): EstAngaben => ({
-  vorsorge: {
-    a: {
-      rentenversicherung: 300_000,
-      pkv: 600_000,
-      ppv: 40_049,
-      pkvErstattung: 50_000,
-      basisrente: 200_000,
-      pkvWahlleistungen: 60_000,
-      agZuschussKv: 120_000,
-      agZuschussPv: 12_000,
-    },
-    // Person B ist gesetzlich versichert. Nr. 24 a gehört hierher, nicht zu Person A (privat), und
-    // ERiC-Regel 100240078 verlangt den Zuschuss zur Pflegeversicherung (24 c) dazu. 24 b und 24 c
-    // für Person A stehen oben.
-    b: { gkv: 300_000, gpv: 60_000, gkvZusatz: 20_000, basisrente: 100_000, agZuschussGkv: 84_000, agZuschussPv: 12_000 },
-    sonstige: 25_000,
-  },
-  ersatzleistungen: {
-    a: [
-      { art: "Arbeitslosengeld", betrag: 66_400 },
-      { art: "Krankengeld", betrag: 12_000 },
-    ],
-  },
-  sonderausgaben: { kirchensteuerGezahlt: 12_000, kirchensteuerErstattet: 3_000, spenden: 10_000 },
-  krankheitskosten: 150_000,
-  haushaltsnah: { minijobs: 60_000, dienstleistungen: 90_000, handwerker: 80_000 },
-  kinder: [
-    { idnr: idKind1, vorname: "Lena", geburtsdatum: `${year}-03-05`, familienkasse: "Familienkasse BW", kinderbetreuung: 200_000 },
-    { idnr: idKind2, vorname: "Tom", name: "Schmidt", geburtsdatum: "2018-07-14", familienkasse: "Familienkasse BW" },
-  ],
-  kap: {
-    ertraegeMitSteuerabzug: 120_000,
-    sparerPauschbetrag: 100_000,
-    ertraegeOhneSteuerabzugInland: 30_000,
-    ertraegeAusland: 20_000,
-    kapitalertragsteuer: 5_000,
-    soli: 275,
-    kirchensteuer: 400,
-  },
-  arbeitnehmer: { b: arbeitnehmer(4) },
-});
-const leereAngaben: EstAngaben = { vorsorge: { a: {} }, sonderausgaben: {}, haushaltsnah: {}, kinder: [] };
-const est =
-  (year: number, overrides: Partial<EstXmlInput> = {}) =>
-  (): string =>
-    buildEstXml({
-      ...envelope(year),
-      personA,
-      personB,
-      verheiratetSeit: "2015-06-20",
-      anschrift: { strasse: "Hauptstraße 12a", plz: "77815", ort: "Bühl" },
-      telefon: "07223 12345",
-      iban: "DE89 3704 0044 0532 0130 00",
-      gewinn: { einkunftsart: "selbstaendig", taetigkeit: "IT-Beratung", betrag: 8_543_250 },
-      angaben: alleAngaben(year),
-      ...overrides,
-    });
-
-// 2026: EUER_2026 und ESt_2026 ab ERiC 45; USt_2026 schon in ERiC 43
+// 2026: EUER_2026 ab ERiC 45; USt_2026 schon in ERiC 43
 const jahre = [2023, 2024, 2025, 2026];
 // ---------------------------------------------------------------------------
 // Zusammenfassende Meldung an das BZSt (Datenart ZMDO). ERiC weist Meldezeiträume in der Zukunft ab, deshalb das Vorjahr.
@@ -634,70 +539,6 @@ const faelle: [string, () => string][] = [
         }),
     ],
   ]),
-  // Einkommensteuer
-  ...jahre.flatMap((year): [string, () => string][] => [
-    [`ESt ${year} Zusammenveranlagung, alle Angaben`, est(year)],
-    [
-      `ESt ${year} Einzelveranlagung`,
-      est(year, {
-        personB: undefined,
-        verheiratetSeit: undefined,
-        angaben: { ...alleAngaben(year), vorsorge: { a: alleAngaben(year).vorsorge.a, sonstige: 25_000 }, kinder: [], arbeitnehmer: { a: arbeitnehmer(1) } },
-      }),
-    ],
-    [`ESt ${year} Gewerbe mit Verlust`, est(year, { gewinn: { einkunftsart: "gewerbe", taetigkeit: "Handel", betrag: -100_050 } })],
-    [`ESt ${year} Gewerbe mit Gewinn`, est(year, { gewinn: { einkunftsart: "gewerbe", taetigkeit: "Handel", betrag: 4_000_000 } })],
-  ]),
-  ["ESt 2025 Anlage N für beide", est(2025, { angaben: { ...alleAngaben(2025), arbeitnehmer: { a: arbeitnehmer(3), b: arbeitnehmer(4) } } })],
-  [
-    "ESt 2025 Homeoffice ohne anderen Arbeitsplatz",
-    est(2025, {
-      angaben: { ...alleAngaben(2025), arbeitnehmer: { b: { ...arbeitnehmer(4), werbungskosten: { homeofficeTage: 210, keinAndererArbeitsplatz: true } } } },
-    }),
-  ],
-  [
-    "ESt 2025 Günstigerprüfung",
-    est(2025, {
-      angaben: {
-        ...leereAngaben,
-        kap: { guenstigerpruefung: true, ertraegeMitSteuerabzug: 120_000, sparerPauschbetrag: 100_000, kapitalertragsteuer: 5_000, soli: 275 },
-      },
-    }),
-  ],
-  [
-    "ESt 2025 nur Kapitalerträge ohne Steuerabzug",
-    est(2025, { angaben: { ...leereAngaben, kap: { ertraegeOhneSteuerabzugInland: 30_000, ertraegeAusland: 20_000 } } }),
-  ],
-  [
-    // Regel 100240078: Haben schreibt 0 zum fehlenden Zuschuss, bei Person A (privat, nur 24 c) in 24 b, bei Person B
-    // (gesetzlich, nur 24 a) in 24 c
-    "ESt 2025 Arbeitgeberzuschuss nur zur Pflege- bzw. nur zur Krankenversicherung",
-    est(2025, {
-      angaben: {
-        ...alleAngaben(2025),
-        vorsorge: {
-          a: { pkv: 600_000, ppv: 40_049, agZuschussPv: 12_000 },
-          b: { gkv: 300_000, gpv: 60_000, agZuschussGkv: 84_000 },
-          sonstige: 25_000,
-        },
-      },
-    }),
-  ],
-  ["ESt 2025 ohne weitere Angaben", est(2025, { angaben: leereAngaben, telefon: undefined })],
-  [
-    "ESt 2025 Einkommensersatzleistungen mit Cent (Summe der gerundeten Einzelbeträge)",
-    est(2025, {
-      angaben: {
-        ...leereAngaben,
-        ersatzleistungen: {
-          a: [
-            { art: "Krankengeld", betrag: 123_440 },
-            { art: "Arbeitslosengeld", betrag: 200_040 },
-          ],
-        },
-      },
-    }),
-  ],
   // Zusammenfassende Meldung
   [`ZM ${zmJahr} 3. Quartal, sonstige Leistungen mit Gutschrift`, zm()],
   [
@@ -869,17 +710,10 @@ describe.skipIf(!ericHome)("Echtes ERiC: Nachrichten lokal prüfen", () => {
     ericTestTimeout(60_000),
   );
 
-  it.each([2024, 2025])(
-    "Belegabruf, Abrufberechtigung und Postfach (%i)",
-    async (veranlagungsjahr) => {
-      const results = await checkFormats(client, {
-        idnr: idA,
-        geburtsdatum: "1985-04-12",
-        datenlieferant: "Haben Formatprüfung",
-        herstellerId,
-        veranlagungsjahr,
-        produktVersion: "0.1.0",
-      });
+  it(
+    "Postfach",
+    async () => {
+      const results = await checkFormats(client, { datenlieferant: "Haben Formatprüfung", herstellerId, produktVersion: "0.1.0" });
       expect(results.filter((r) => !r.ok).map((r) => `${r.name}: ${r.code} ${r.message}`)).toEqual([]);
     },
     ericTestTimeout(120_000),

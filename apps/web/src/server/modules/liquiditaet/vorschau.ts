@@ -16,7 +16,10 @@ export interface LiquiditaetsBericht {
   konten: Kontostaende;
   /** Aus den Firmendaten; null = keine Warnung */
   mindestbestand: Cents | null;
-  /** Was in der Vorschau fehlt, für den Hinweiskasten der Seite, etwa ein Darlehen ohne zugeordnete Rate oder der Lohn eines Teilmonats */
+  /**
+   * Was in der Vorschau fehlt, für den Hinweiskasten der Seite, etwa Einkommensteuer-Vorauszahlungen ohne zugeordnete
+   * Zahlung, ein Darlehen ohne zugeordnete Rate oder der Lohn eines Teilmonats
+   */
   hinweise: string[];
   /** Schalter „Lohn in der Liquiditätsvorschau“ für die Karte unten auf der Seite */
   lohn: LohnSchalter;
@@ -37,11 +40,12 @@ export async function liquiditaetsvorschau(
   const konten = await kontostaende(heute);
   const darlehen = await darlehenPosten(k);
   const lohn = await lohnPostenLaden(k);
+  const vorauszahlungen = await vorauszahlungPosten(k);
   const posten = [
     ...(await offenePostenPosten(k, { ueberfaellige })),
     ...(await dauerbelegPosten(k)),
     ...(await wiederkehrendPosten(k)),
-    ...(await vorauszahlungPosten(k)),
+    ...vorauszahlungen.posten,
     ...darlehen.posten,
     ...lohn.posten,
   ];
@@ -52,7 +56,7 @@ export async function liquiditaetsvorschau(
     vorschau,
     konten,
     mindestbestand: k.mindestbestand,
-    hinweise: [...darlehen.hinweise, ...lohn.hinweise],
+    hinweise: [...vorauszahlungen.hinweise, ...darlehen.hinweise, ...lohn.hinweise],
     lohn: lohn.schalter,
   };
 }

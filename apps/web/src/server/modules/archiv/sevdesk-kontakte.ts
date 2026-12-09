@@ -3,11 +3,12 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
+import type { Save } from "./umzug-lauf.ts";
 
 /* Kontakte aus sevDesk beim Abruf (sevdesk.ts): neu anlegen, über den Namen verknüpfen oder Rollen ergänzen */
 
 /** 1. Kontakte mit erster Adresse und Haupt-E-Mail; eindeutige Rollen auch im Bestand ergänzen */
-export async function importSevdeskContacts(actor: string, client: SevdeskClient, progress: LexofficeImportProgress, save: (force?: boolean) => Promise<void>) {
+export async function importSevdeskContacts(actor: string, client: SevdeskClient, progress: LexofficeImportProgress, save: Save) {
   const addresses: SevContactAddress[] = [];
   for await (const a of client.contactAddresses()) addresses.push(a);
   const mails: SevCommunicationWay[] = [];

@@ -1,0 +1,3 @@
+Buchungstag;Valuta;Auftraggeber/Zahlungsempfänger;Empfänger/Zahlungspflichtiger;Vorgang/Verwendungszweck;Betrag;Zusatzinfo (optional)
+01.12.2026;01.12.2026;Erika Mustermann;Beispieldruck GmbH;NR XXXX 4453 KAUFUMSATZ            27.11.       Wuerzburg           DEEUR 67,16                          ARN74830726331314317112916;-67,16;""
+30.11.2026;30.11.2026;MARIA MUSTER;Erika Mustermann Beispielwerk;2026-003;249,00;""

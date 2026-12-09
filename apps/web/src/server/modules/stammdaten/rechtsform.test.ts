@@ -203,9 +203,10 @@ describe.skipIf(!testDatabaseUrl)("Rechtsform: GmbH und UG (Postgres)", () => {
       expect(created.privateUse).toBeNull();
     });
 
-    it("Anlage EÜR und Einkommensteuer; die Umsatzsteuererklärung bleibt", async () => {
+    it("Anlage EÜR und Gewinn für die Einkommensteuer; die Umsatzsteuererklärung bleibt", async () => {
       await expect(annual.checkAnnual("euer", 2025, today)).rejects.toThrow(/Eine GmbH gibt keine Anlage EÜR/);
-      await expect(annual.checkAnnual("est", 2025, today)).rejects.toThrow(/keine Einkommensteuererklärung/);
+      const { meinElsterWerte } = await import("../jahreserklaerung/mein-elster.ts");
+      await expect(meinElsterWerte("est", 2025, today)).rejects.toThrow(/nur im Einzelunternehmen/);
       // Die Umsatzsteuer prüft weiter wie bisher; ohne Umsätze meldet sie die Nullerklärung, nicht die Rechtsform
       await expect(annual.checkAnnual("ust", 2025, today)).rejects.toThrow(/Nullerklärung/);
       expect((await annual.annualOverview(2025, today)).rechtsform).toBe("gmbh");

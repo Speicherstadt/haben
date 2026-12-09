@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Umsatzliste im Bankabgleich: Spalten sortieren (#681) und Vorschläge filtern (#932).
@@ -9,8 +10,7 @@ import { SESSION } from "./daten.ts";
 test.use({ storageState: SESSION });
 
 test("Spaltenköpfe sortieren die Umsatzliste, das Datum steht mit Jahr", async ({ page }) => {
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   const zeilen = page.locator(".tx-row");
   const ersteZeile = zeilen.first();
   await expect(ersteZeile.locator("> div").first()).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
@@ -43,8 +43,7 @@ test("Spaltenköpfe sortieren die Umsatzliste, das Datum steht mit Jahr", async 
 });
 
 test("Filterwechsel behält die Sortierung, wie er die Suche behält", async ({ page }) => {
-  await page.goto("/bank?filter=alle&sort=betrag&dir=ab");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle&sort=betrag&dir=ab");
   await expect(page.getByRole("link", { name: "Betrag aufsteigend sortieren, zurzeit absteigend sortiert" })).toHaveText("Betrag ↓");
 
   await page.getByRole("group", { name: "Filter" }).getByRole("link", { name: "Zugeordnet" }).click();
@@ -54,8 +53,7 @@ test("Filterwechsel behält die Sortierung, wie er die Suche behält", async ({ 
 });
 
 test("Vorschlag zeigt nur Umsätze mit diesem Status", async ({ page }) => {
-  await page.goto("/bank?filter=alle&sort=betrag&dir=ab");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle&sort=betrag&dir=ab");
   const rows = page.locator(".tx-row");
   await expect(rows.filter({ hasText: "Rheinpixel GmbH" })).toContainText("Vorschlag");
   await expect(rows.filter({ hasText: "Alpenblick Media AG" })).toContainText("Zugeordnet");
@@ -73,8 +71,7 @@ test("Vorschlag zeigt nur Umsätze mit diesem Status", async ({ page }) => {
 });
 
 test("Filterleiste: Suche vor den Chips, Zähler, Adresse und „Filter zurücksetzen“ (#1974)", async ({ page }) => {
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   const leiste = page.getByRole("search", { name: "Umsätze filtern" });
   const suche = leiste.getByRole("searchbox", { name: "Umsätze durchsuchen" });
   await expect(suche).toHaveAttribute("placeholder", "Suchen: Name, Zweck oder Betrag");
@@ -110,15 +107,13 @@ test("Filterleiste: Suche vor den Chips, Zähler, Adresse und „Filter zurücks
   await expect(page.getByText("Keine Umsätze.")).toBeVisible();
 
   // Eine von Hand geschriebene Zahl liest der Router als Zahl; sie gilt als Suchtext, statt die Fehlerseite zu zeigen
-  await page.goto("/bank?filter=alle&suche=2026");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle&suche=2026");
   await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
   await expect(suche).toHaveValue("2026");
 });
 
 test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adresse und gehen mit „Filter zurücksetzen“ (#2589)", async ({ page }) => {
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   const leiste = page.getByRole("search", { name: "Umsätze filtern" });
   const richtung = leiste.getByRole("group", { name: "Richtung und Duplikate" });
   const zeilen = page.locator(".tx-row");
@@ -146,21 +141,18 @@ test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adres
 });
 
 test("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die Fehlerseite zu zeigen (#1974)", async ({ page }) => {
-  await page.goto(`/bank?filter=alle&suche=${"x".repeat(101)}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/bank?filter=alle&suche=${"x".repeat(101)}`);
   await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
   await expect(page.getByText("Keine Umsätze.")).toBeVisible();
 });
 
 test("Im Filter „Offen“ nennt nur der Chip die Zahl der offenen, in „Alle“ auch die Zeile über der Liste (#1974)", async ({ page }) => {
-  await page.goto("/bank");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank");
   const umsaetze = page.getByRole("region", { name: "Umsätze" });
   await expect(umsaetze.getByRole("link", { name: /^Offen · \d+$/ })).toHaveAttribute("aria-current", "page");
   await expect(umsaetze.locator(".tx-row").first()).toBeVisible();
   await expect(umsaetze.getByText(/noch offen$/)).toHaveCount(0);
 
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   await expect(umsaetze.getByText(/^\d+ (Umsatz|Umsätze) noch offen$/)).toBeVisible();
 });

@@ -673,15 +673,16 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
         amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 1, originalTax: 0 }],
       }),
     ).rejects.toThrow(/Umrechnungskurs ungültig/);
+    // Winziger Kurs: der umgerechnete Euro-Betrag liegt über 2^53 Cent, also außerhalb der sicheren Zahlen (#2587)
     await expect(
       documents.updateDocument(actor, id, {
         ...base,
         currency: "USD",
         exchangeRate: "0,000001",
-        amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000_000, originalTax: 0 }],
+        amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000_000_000, originalTax: 0 }],
       }),
     ).rejects.toMatchObject({ message: expect.stringMatching(/zu groß/), felder: ["exchangeRate"] });
-    // 50 Mio. Yen passen nicht in int4-Cent, als Originalbetrag aber schon; umgerechnet (1 EUR = 160 JPY) sind es 312.500 €
+    // 50 Mio. Yen als Originalbetrag passen in bigint; umgerechnet (1 EUR = 160 JPY) sind es 312.500 €
     await documents.updateDocument(actor, id, {
       ...base,
       currency: "JPY",

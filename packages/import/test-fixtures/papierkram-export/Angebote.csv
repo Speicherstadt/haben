@@ -1,0 +1,3 @@
+Angebots-Nr.;Betreff;Kunde;Kundennummer;Datum;Sendungsdatum;Status;Typ;Netto;USt.;Brutto;Notiz
+A-1001;Wartung Website;Muster Consulting;10001;06.03.2026;06.03.2026;Angenommen;Angebot;100,00;19,00;119,00;""
+A-1002;Shop Angebot;Beispiel Bau GmbH;10002;10.03.2026;10.03.2026;Abgelehnt;Angebot;5.400,00;0,00;5.400,00;""

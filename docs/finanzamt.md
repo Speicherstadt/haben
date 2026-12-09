@@ -40,7 +40,7 @@ Mit Hersteller-ID und eingerichtetem ERiC kannst du beim Abruf „PIN verschlüs
 1. Haben ruft sofort echt ab und speichert die PIN erst, wenn das klappt.
 2. Danach holt der Hintergrundjob das Postfach höchstens alle 20 Stunden selbst ab und bestätigt die Abholung; die 24-Stunden-Frist für die Bestätigung ist damit automatisch eingehalten.
 
-Lässt du beim Belegabruf oder bei Anträgen auf Abrufberechtigung (Jahreserklärung) das PIN-Feld leer, nutzt Haben die gespeicherte PIN. „Ausschalten“ löscht die PIN; ein neues Zertifikat schaltet den automatischen Abruf ebenfalls aus. Ohne eigene Hersteller-ID ruht der automatische Abruf; die Seite sagt das, und „Ausschalten“ löscht die PIN wie sonst.
+Lässt du beim Abruf des Postfachs das PIN-Feld leer, nutzt Haben die gespeicherte PIN. „Ausschalten“ löscht die PIN; ein neues Zertifikat schaltet den automatischen Abruf ebenfalls aus. Ohne eigene Hersteller-ID ruht der automatische Abruf; die Seite sagt das, und „Ausschalten“ löscht die PIN wie sonst.
 
 > [!WARNING]
 > Die PIN liegt wie das Zertifikat verschlüsselt in der Datenbank; im Audit-Log steht nur, wann sie gespeichert wurde. Wer Datenbank und Schlüssel hat, kann damit in deinem Namen über ELSTER senden.
@@ -79,20 +79,18 @@ Nur im Einzelunternehmen: Eine GbR, GmbH oder UG zahlt keine Einkommensteuer-Vor
 
 1. Unter **Art der Nachricht** **Vorauszahlungen herabsetzen** wählen.
 2. Wählen, **ab welchem Quartal** der Antrag gilt (vorbelegt mit dem Quartal des nächsten Fälligkeitstermins), oder die **nachträgliche Vorauszahlung**; dazu das **Jahr**: ELSTER nimmt das laufende, das nächste und die drei vorigen. Nach dem 10.12. ist das 1. Quartal des nächsten Jahres vorbelegt.
-3. Die **bisherige Vorauszahlung je Quartal** eintragen und die gewünschte prüfen.
+3. Die **bisherige Vorauszahlung je Quartal** und die **gewünschte** eintragen.
 4. Die **Begründung** durchsehen und senden.
 
-Haben füllt den Antrag mit den Zahlen aus deiner Buchhaltung und schätzt die Steuer des Jahres:
+Haben begründet den Antrag mit den Zahlen aus deiner Buchhaltung:
 
 | Angabe | Woher |
 | --- | --- |
 | Gewinn bis heute | EÜR des laufenden Jahres, wie unter [Auswertungen](auswertungen.md) |
 | Hochrechnung | Gewinn bis heute taggenau auf das ganze Jahr hochgerechnet |
 | Vorjahr | EÜR des Vorjahres |
-| Voraussichtliche Steuer | Einkommensteuer, Solidaritätszuschlag und Kirchensteuer aus der Hochrechnung, siehe [Steuerprognose](#steuerprognose) |
-| Gewünschte Vorauszahlung je Quartal | vorbelegt mit einem Viertel der voraussichtlichen Steuer, änderbar |
 
-- Gewinn bis heute, Hochrechnung, Vorjahr und die Rechnung zur voraussichtlichen Steuer stehen zugeklappt unter **Schätzrechnung**; der Kopf nennt darunter die Vorauszahlung je Termin.
+- Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung nimmst du etwa aus einem Steuerprogramm oder von deiner Steuerberatung.
 - Felder für Beträge hat der Antrag nicht; der Brief mit den Zahlen oben geht als **Begründung** mit (bis 15.000 Zeichen) und folgt Quartal, Jahr und Zahlen, bis du ihn selbst änderst.
 - Die Zahlen sind die des laufenden Jahres, der Brief nennt es; wählst du ein anderes Jahr, weist das Feld darauf hin.
 - Die Antwort kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach.
@@ -100,23 +98,6 @@ Haben füllt den Antrag mit den Zahlen aus deiner Buchhaltung und schätzt die S
 ??? info "Keine Vorauszahlungen festgesetzt"
 
     Hast du unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) angegeben, dass keine Einkommensteuer-Vorauszahlungen festgesetzt sind, steht unter dieser Art ein Hinweis: Ein Herabsetzungsantrag ist dann gegenstandslos, es sei denn, das Finanzamt hat inzwischen wieder etwas festgesetzt. Der Antrag bleibt trotzdem ausfüllbar, weil der Haken eine Angabe von dir ist und kein Bescheid.
-
-### Steuerprognose
-
-Haben rechnet mit dem Tarif nach § 32a EStG (für Jahre nach 2026 mit dem jüngsten Tarif), bei Zusammenveranlagung mit dem Splittingtarif. Die Prognose ist eine Schätzung, keine Steuerberechnung des Finanzamts; Vermietung, Renten und Kapitalerträge fehlen.
-
-??? info "Was in die Prognose eingeht"
-
-    Zum hochgerechneten Gewinn kommen Arbeitslohn nach Werbungskosten bzw. Pauschbetrag und ein Erstattungsüberhang hinzu; abgezogen werden:
-
-    - Vorsorgeaufwand: Rentenversicherung, Basis-Kranken- und Pflegeversicherung, weitere Vorsorge bis zum Höchstbetrag,
-    - Sonderausgaben: Kirchensteuer und Spenden, mindestens der Pauschbetrag,
-    - Kinderbetreuungskosten,
-    - Krankheitskosten über der zumutbaren Belastung.
-
-    Für Kinder vergleicht Haben Kindergeld und Kinderfreibeträge, haushaltsnahe Aufwendungen mindern die Steuer nach § 35a EStG. Dazu kommen Solidaritätszuschlag mit Freigrenze und Kirchensteuer mit 8 % in Baden-Württemberg und Bayern, sonst 9 %. Einbehaltene Lohnsteuer samt Soli und Kirchensteuer wird angerechnet.
-
-    Die Angaben stammen aus den [Angaben zur Einkommensteuererklärung](jahreserklaerung.md#einkommensteuererklärung) des laufenden Jahres, sonst des Vorjahres; die übernommenen Zeilen nennen dann dessen Jahr. Wie ein [Erstattungsüberhang](jahreserklaerung.md#was-die-vorsorgezeilen-bedeuten) ([§ 10 Abs. 4b Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__10.html)) und [Einkommensersatzleistungen](jahreserklaerung.md#einkommensersatzleistungen) ([§ 32b EStG](https://www.gesetze-im-internet.de/estg/__32b.html)) zählen, steht dort. Einkommensersatzleistungen aus Vorjahresangaben lässt die Prognose weg; erwartest du im laufenden Jahr welche, trage sie in dessen Angaben ein. Die Nennung im Antrag lässt sich abschalten.
 
 ## Freie Nachricht
 

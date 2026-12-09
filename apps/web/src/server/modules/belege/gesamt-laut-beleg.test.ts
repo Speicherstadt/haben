@@ -90,9 +90,10 @@ describe.skipIf(!testDatabaseUrl)("Gesamt laut Beleg (Postgres, #1975)", () => {
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "usd.xml" });
     // 119,00 USD laut Rechnung, nicht in Euro umgerechnet
     expect(await gesamt(id)).toBe(11_900);
-    const saetze = await sql<{ original_net: string; original_tax: string }[]>`
+    // bigint kommt über die Testverbindung als Zahl zurück (#2587)
+    const saetze = await sql<{ original_net: number; original_tax: number }[]>`
       select original_net, original_tax from document_amounts where document_id = ${id}`;
-    expect(saetze).toEqual([{ original_net: "10000", original_tax: "1900" }]);
+    expect(saetze).toEqual([{ original_net: 10_000, original_tax: 1_900 }]);
     expect(
       restLautBeleg(
         11_900,

@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { kundeWaehlen } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Die aufgeklappte Liste von Auswahl und Combobox (Optionsliste, OptionSheet; DESIGN.md: Felder, Blätter am Handy): am
@@ -19,7 +20,7 @@ const KEYBOARD = 300;
 
 async function load(page: Page, mode: "hell" | "dunkel"): Promise<void> {
   await page.addInitScript((m) => localStorage.setItem("haben-modus", m), mode);
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await expect(page.locator("html")).toHaveAttribute("data-mode", mode === "hell" ? "light" : "dark");
 }
 

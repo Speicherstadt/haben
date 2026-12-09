@@ -5,13 +5,12 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { contactPersonInputSchema, insertContactPerson } from "../stammdaten/index.ts";
+import type { Save } from "./umzug-lauf.ts";
 
 /*
  * Firmen und Ansprechpartner aus MOCO beim Abruf (moco.ts), wie bei FastBill: neu anlegen, über den Namen verknüpfen oder
  * die Rolle ergänzen. Die eigene Firma (intern) bleibt draußen. Ein Telefon, das das Kontaktformular ablehnen würde, bleibt leer.
  */
-
-type Save = (force?: boolean) => Promise<void>;
 
 const validPhone = (value: string) => (value && telefonProblem(value) === null ? normalizeTelefon(value) : "");
 

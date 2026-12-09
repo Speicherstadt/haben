@@ -1,5 +1,6 @@
 import type { FastbillClient } from "@haben/import";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
+import type { Save } from "./umzug-lauf.ts";
 import { importFastbillEstimates } from "./fastbill-angebote.ts";
 import { FastbillError } from "./fastbill-zugang.ts";
 import { importFastbillRecurring } from "./fastbill-vorlagen.ts";
@@ -15,7 +16,7 @@ export async function importAfterVouchers(
   client: FastbillClient,
   progress: LexofficeImportProgress,
   signal: AbortSignal,
-  save: (force?: boolean) => Promise<void>,
+  save: Save,
 ): Promise<void> {
   for (const step of [importFastbillRecurring, importFastbillEstimates]) {
     if (signal.aborted) throw new FastbillError("Abgebrochen.");

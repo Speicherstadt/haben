@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { type Browser, chromium, expect, type Page, type Route, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante, LAPTOP, sichtbar, ziehen, zumEnde } from "./kopfzeile.ts";
-import { abgearbeitet, bilder } from "./warten.ts";
+import { abgearbeitet, bilder, gehe, warteAufHydrierung } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -24,8 +24,7 @@ async function editor(browser: Browser, viewport: { width: number; height: numbe
   const context = await browser.newContext({ viewport, storageState: { ...state, origins } });
   if (modus) await context.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
   const page = await context.newPage();
-  await page.goto(path);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   return page;
 }
@@ -161,7 +160,7 @@ test("Laptop: per Tastatur anheften, steht beim Scrollen fest, bleibt nach Neula
 
   // Je Gerät gemerkt
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(seitenansicht(page)).toBeVisible();
   await pfeil(page).click();
   await expect(page.getByRole("menuitem", { name: "Vorschau abheften" })).toBeVisible();
@@ -177,7 +176,7 @@ test("Laptop: per Tastatur anheften, steht beim Scrollen fest, bleibt nach Neula
   await expect(seitenansicht(page)).toHaveCount(0);
   await expect(vorschauKnopf(page)).toBeFocused();
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(pfeil(page)).toBeVisible();
   await expect(seitenansicht(page)).toHaveCount(0);
   await page.context().close();
@@ -202,7 +201,7 @@ test("Laptop: angeheftete Vorschau fährt auf Zuruf herein und hinaus, beim Lade
   const page = await editor(browser, LAPTOP);
   await fahrtenZaehlen(page);
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
 
   const anheften = async () => {
     await pfeil(page).click();
@@ -216,7 +215,7 @@ test("Laptop: angeheftete Vorschau fährt auf Zuruf herein und hinaus, beim Lade
 
   // Beim Laden steht sie einfach da
   await page.reload();
-  await page.waitForLoadState("networkidle");
+  await warteAufHydrierung(page);
   await expect(seitenansicht(page)).toBeVisible();
   // Eine Fahrt meldete ihren Start im Bild nach dem Setzen der Klasse
   await bilder(page);
@@ -378,8 +377,7 @@ test("Gesperrter Speicher: Der Editor öffnet, Anheften gilt bis zum Neuladen", 
   const page = await context.newPage();
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto("/rechnungen/neu");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/rechnungen/neu");
   await expect(bezeichnungFeld(page, 1)).toBeVisible();
   await pfeil(page).click();
   await page.getByRole("menuitem", { name: "Neben Formular anheften" }).click();

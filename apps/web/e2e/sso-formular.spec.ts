@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { BASE, expectClosed, ISSUER, providerLogin, startSso } from "./sso-helfer.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 const status = (page: Page) => page.getByTestId("sso-erneuern-status");
@@ -46,11 +47,12 @@ let email: string;
 
 test.beforeEach(async ({ page }) => {
   test.setTimeout(120_000);
-  sql = postgres(process.env.E2E_DATABASE_URL!, { max: 1, onnotice: () => {} });
+  sql = testClient(process.env.E2E_DATABASE_URL!, { max: 1, onnotice: () => {} });
   email = `sso-formular-${++identities}@example.de`;
   const reset = await page.request.post(`${ISSUER}/__test/reset`);
   expect(reset.ok()).toBe(true);
-  await page.goto("/login", { waitUntil: "networkidle", timeout: 120_000 });
+  await page.goto("/login", { timeout: 120_000 });
+  await warteAufHydrierung(page);
   await startSso(page, "Mit Test-SSO anmelden");
   await providerLogin(page, email, "haben-inhaber");
   await page.waitForURL(`${BASE}/`);
@@ -81,17 +83,17 @@ async function auditSeq() {
 }
 
 async function createInvoiceDraft(page: Page) {
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await bezeichnungFeld(page, 1).fill("Ausgangsentwurf");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/\/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
 }
 
 async function openTokenForm(page: Page) {
-  await page.goto("/einstellungen?bereich=ki", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen?bereich=ki");
   const enabled = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await enabled.isChecked())) await enabled.click();
   await expect(enabled).toBeChecked();
@@ -111,14 +113,14 @@ test("Beleg: gehaltene Anbieter-Autorisierung schreibt nichts, Freigabe wiederho
   // Ein neuer Beleg ist kaum höher als das Fenster, und der Klick auf den angehefteten Knopf scrollt ein Stück zurück:
   // Bei 720 px stünde die Seite danach schon ganz oben, und der Test könnte nicht sehen, ob sie ihre Stelle hält
   await page.setViewportSize({ width: 1280, height: 480 });
-  await page.goto("/belege", { waitUntil: "networkidle" });
+  await gehe(page, "/belege");
   await page
     .locator("input[type=file][multiple]")
     .setInputFiles([{ name: `${marker}.jpg`, mimeType: "image/jpeg", buffer: await receiptJpeg(browser, marker) }]);
   await expect(page.getByText(`${marker}.jpg: abgelegt.`)).toBeVisible();
   await page.getByRole("link", { name: new RegExp(`${marker}\\.jpg`) }).click();
   await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const duplicateCheck = page.waitForResponse(
     (response) => response.ok() && response.request().method() === "POST" && new URL(response.url()).pathname.startsWith("/_serverFn/"),
   );

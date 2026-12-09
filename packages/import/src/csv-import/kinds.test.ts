@@ -351,7 +351,7 @@ describe("Anlagen", () => {
   };
   const HEAD = "Bezeichnung;Art;Abschreibung;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer;Restbuchwert;bisherige AfA";
 
-  it("übernimmt eine Anlage mit Restbuchwert zum Stichtag, wie „Anlage übernehmen“", () => {
+  it("übernimmt eine Anlage mit Restbuchwert zum Vortag, wie „Anlage übernehmen“", () => {
     const [row] = assets(`${HEAD}\nPkw;Fahrzeug;linear;15.03.2024;36.000,00;6;25.000,00;\n`);
     expect(row!.errors).toEqual([]);
     expect(row!.value).toEqual({
@@ -436,9 +436,9 @@ describe("Anlagen", () => {
       ].join("\n"),
     );
     expect(rows.map((r) => r.errors)).toEqual([
-      ["Angeschafft am oder nach dem Stichtag: keine Übernahme, sondern als Beleg mit der Kategorie Anlagegut buchen"],
+      ["Angeschafft am oder nach dem ersten Tag in Haben: keine Übernahme, sondern als Beleg mit der Kategorie Anlagegut buchen"],
       ["Im Anschaffungsjahr voll abgeschrieben; der Restbuchwert muss 0 sein"],
-      ["Nutzungsdauer am Stichtag abgelaufen; der Restbuchwert muss 0 sein"],
+      ["Nutzungsdauer am ersten Tag in Haben abgelaufen; der Restbuchwert muss 0 sein"],
       ["Im Anschaffungsjahr voll abgeschrieben; der Restbuchwert muss 0 sein"],
       ["Sammelposten nach fünf Jahren aufgelöst; der Restbuchwert muss 0 sein"],
       ["Restbuchwert muss zwischen 0 und den Anschaffungskosten liegen"],

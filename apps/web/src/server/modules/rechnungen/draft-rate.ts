@@ -11,8 +11,8 @@ import type { Invoice } from "./invoices.ts";
 
 /* Währung und Umrechnungskurs von Rechnungsentwürfen */
 
-/** Höchstwert der int4-Spalten für Euro-Beträge: ein sehr kleiner Kurs darf sie nicht sprengen */
-export const MAX_EURO_CENTS = 2_147_483_647;
+/** Bis 2^53 sind Cent in JavaScript genau (#2587): ein sehr kleiner Kurs darf sie nicht sprengen */
+export const MAX_EURO_CENTS = Number.MAX_SAFE_INTEGER;
 
 /** Monat der Leistung für den Umrechnungskurs: Ende des Leistungszeitraums, sonst das Rechnungsdatum */
 export const serviceDate = (input: { issueDate: string; serviceFrom?: string | null; serviceTo?: string | null }) =>

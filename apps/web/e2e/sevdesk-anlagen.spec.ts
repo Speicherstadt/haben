@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import anlagen from "../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/asset-mit-kontoart.json" with { type: "json" };
 import { USER } from "./daten.ts";
 import { SEVDESK_PORT } from "./durchlaeufe.ts";
-import { bestaetigen, durchlaufSeite, einrichten, faktenZeigen, gehe, kontoVerbinden } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, einrichten, faktenZeigen, kontoVerbinden } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Anlagen aus sevDesk (#472) in eigener, leerer Datenbank (Projekt „sevdesk-anlagen“, e2e/durchlaeufe.ts): Token speichern,
@@ -86,14 +87,14 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
   const karte = page.getByRole("region", { name: "Anlagen übernehmen" });
   const tabelle = karte.getByRole("table", { name: "Anlagen aus sevDesk" });
   // Ein anderer Stichtag verwirft den Vorschlag: die Restbuchwerte gälten sonst für ein anderes Jahr
-  await karte.getByLabel("Übernahmestichtag").fill("2026-01-01");
+  await karte.getByLabel("Erster Tag in Haben").fill("2026-01-01");
   await karte.getByRole("button", { name: "Anlagen abrufen" }).click();
   await expect(tabelle).toBeVisible();
-  await karte.getByLabel("Übernahmestichtag").fill("2027-01-01");
+  await karte.getByLabel("Erster Tag in Haben").fill("2027-01-01");
   await expect(tabelle).toHaveCount(0);
   await expect(karte.getByRole("button", { name: /Anlagen? übernehmen/ })).toHaveCount(0);
 
-  await karte.getByLabel("Übernahmestichtag").fill("2026-01-01");
+  await karte.getByLabel("Erster Tag in Haben").fill("2026-01-01");
   await karte.getByRole("button", { name: "Anlagen abrufen" }).click();
   const zeile = (name: string) => tabelle.getByRole("row").filter({ hasText: name });
   await expect(zeile("Motorrad")).toContainText("9.142,86 €");

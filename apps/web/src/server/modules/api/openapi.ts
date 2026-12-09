@@ -160,10 +160,9 @@ function buildDocument() {
   };
 }
 
-let cached: ReturnType<typeof buildDocument> | null = null;
+const OPENAPI_DOCUMENT = buildDocument();
 
 /** Die Beschreibung ändert sich nur mit dem Code; einmal je Prozess erzeugt */
 export function openApiDocument() {
-  cached ??= buildDocument();
-  return cached;
+  return OPENAPI_DOCUMENT;
 }

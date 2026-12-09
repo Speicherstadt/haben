@@ -1,7 +1,6 @@
-import { currentYear } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { checkFormats, isValidIdnr } from "@haben/elster";
+import { checkFormats } from "@haben/elster";
 import { loadCompany } from "../modules/stammdaten/index.ts";
 import { confirmElsterDatenschutz, elsterClient, elsterMode, ericStatus, PRODUKT_VERSION, PRUEFEN, startEricInstall, zugang } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
@@ -29,8 +28,7 @@ export const installEricLibrary = createServerFn({ method: "POST" })
   });
 
 /**
- * Lässt ERiC die Nachrichten von Belegabruf, Berechtigung und Postfach lokal prüfen, ohne zu senden.
- * Mit den eigenen persönlichen Angaben, sonst mit Beispielwerten.
+ * Lässt ERiC die Nachrichten des Postfachs lokal prüfen, ohne zu senden.
  */
 export const checkElsterFormats = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -40,13 +38,9 @@ export const checkElsterFormats = createServerFn({ method: "POST" })
     const { herstellerId } = zugang(client, "validate", env().ELSTER_HERSTELLER_ID, PRUEFEN);
     const company = await loadCompany();
     const a = company.taxpayer.a;
-    const own = a && isValidIdnr(a.idnr);
     const results = await checkFormats(client, {
-      idnr: own ? a.idnr : "65929970489",
-      geburtsdatum: own ? a.geburtsdatum : "1985-04-12",
-      datenlieferant: (own ? `${a.vorname} ${a.name}` : company.name) || "Haben",
+      datenlieferant: (a ? `${a.vorname} ${a.name}`.trim() : company.name) || "Haben",
       herstellerId,
-      veranlagungsjahr: currentYear() - 1,
       produktVersion: PRODUKT_VERSION,
     });
     return { mode: elsterMode(), results };

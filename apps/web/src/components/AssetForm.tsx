@@ -83,7 +83,7 @@ export function AssetForm({
 }) {
   const [v, setV] = useState<AssetState>(() => assetState(initial, inputVatDefault));
   const set = (patch: Partial<AssetState>) => setV((prev) => ({ ...prev, ...patch }));
-  const { lifeMonths, suggestion, effectiveRate, monthly, errors, values } = readAsset(v, showOpening);
+  const { lifeMonths, suggestion, effectiveRate, monthly, errors, values } = readAsset(v, showOpening, locked);
   const { form, error, check } = useSubmitCheck(errors);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);

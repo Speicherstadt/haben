@@ -1,11 +1,11 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { kategorieName } from "./kategorie.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufSeite } from "./warten.ts";
 import { kategorieFeld } from "./beleg-positionen.ts";
 
 /** Beleg und zugeordnete Bankzahlung in eigener Datenbank; der Storno läuft durch die echte Oberfläche (#653). */
@@ -33,7 +33,7 @@ test.beforeAll(async ({ browser }) => {
     HABEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
     DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}-beleg-storno`,
   });
-  sql = postgres(url, { max: 1, onnotice: () => {} });
+  sql = testClient(url, { max: 1, onnotice: () => {} });
   const bank = await import("../src/server/modules/bank/index.ts");
   documentId = await receipt(browser, "Codewerk Lizenzen GmbH", "L-4711");
   unpaidDocumentId = await receipt(browser, "Nordlicht Software GmbH", "B-4712");
@@ -89,8 +89,7 @@ test.afterAll(async () => {
 
 test("Beleg speichern, dann „Buchen“: der Dialog bleibt nach dem Neuladen offen", async ({ browser }) => {
   const id = await receipt(browser, "Review Flake GmbH", "R-1", currentDay(), false);
-  await page.goto(`/belege/${id}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/belege/${id}`);
   const ladeBeleg = (url: URL) => url.pathname.startsWith("/_serverFn/") && decodeURIComponent(url.search).includes(id);
   await page.route(ladeBeleg, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
@@ -182,8 +181,7 @@ test("gebuchter Beleg erklärt das Ändern der Positionen über Storno, ein stor
 
 test("gebuchter Beleg: alle gesperrten Felder sehen gleich aus, der Status steht neben dem Titel (#2117)", async () => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/belege/${unpaidDocumentId}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/belege/${unpaidDocumentId}`);
   const felder = ["Lieferant", "Rechnungsnummer", "Belegdatum", "Kategorie Position 1", "Umsatzsteuer"].map((name) => page.getByLabel(name, { exact: true }));
   const aussehen = (feld: Locator) =>
     feld.evaluate((el) => {
@@ -251,8 +249,7 @@ test("Beleg duplizieren: neue Datei mit den Feldern des Originals und Datum heut
   const datei = { name: "P-1102.jpg", mimeType: "image/jpeg", buffer: await bild.screenshot({ type: "jpeg", quality: 80 }) };
   await bild.close();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/belege/${original}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/belege/${original}`);
   await page.getByLabel("Datei für das Duplikat").setInputFiles(datei);
 
   await expect(page).toHaveURL(/dupliziert=/);
@@ -270,7 +267,7 @@ test("Beleg duplizieren: neue Datei mit den Feldern des Originals und Datum heut
   // Zurück zum Original und dieselbe Datei noch einmal: Haben zeigt den vorhandenen Entwurf statt eines zweiten
   await page.getByRole("link", { name: "früheren Beleg", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/belege/${original}$`));
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByLabel("Datei für das Duplikat").setInputFiles(datei);
   await expect(page).toHaveURL(new RegExp(`/belege/${kopie}\\?vorhanden=true`));
   await expect(page.getByText("Die gewählte Datei liegt schon in Haben; das ist ihr Beleg, dupliziert wurde nichts.")).toBeVisible();
@@ -281,8 +278,7 @@ test("gleiche Rechnungsnummer desselben Lieferanten: Hinweis mit Link und im Buc
   const original = await receipt(browser, "Papierhaus Petersen", "P-2201", day(-5));
   const zweiter = await receipt(browser, "Papierhaus Petersen", "p - 2201", currentDay(), false);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/belege/${zweiter}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/belege/${zweiter}`);
   const hinweis = page.getByRole("status").filter({ hasText: "Mögliche Dublette" });
   await expect(hinweis).toContainText("Vom selben Lieferanten gibt es schon einen Beleg mit dieser Rechnungsnummer");
   // „gebucht“ allein passte auch zu „noch nicht gebucht“
@@ -298,7 +294,7 @@ test("gleiche Rechnungsnummer desselben Lieferanten: Hinweis mit Link und im Buc
   // Der Link führt zum gebuchten Original; dort steht der Hinweis auf den neuen, noch nicht gebuchten
   await hinweis.getByRole("link", { name: "Papierhaus Petersen P-2201" }).click();
   await expect(page).toHaveURL(new RegExp(`/belege/${original}$`));
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(page.getByRole("status").filter({ hasText: "Mögliche Dublette" })).toContainText("noch nicht gebucht");
   // Aufräumen: Die Listen-Tests darunter zählen die Belege
   await (await import("../src/server/modules/belege/index.ts")).deleteDocument("e2e-storno", zweiter);
@@ -473,7 +469,7 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   await expect(zeilen).toHaveCount(gebucht);
   await expect(zeilen.filter({ hasText: "FI-1" })).toHaveCount(0);
   // Erst nach dem Hydratisieren tippen, sonst setzt React das Feld zurück
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const zaehler = page.getByRole("search", { name: "Belege filtern" }).getByRole("status");
   await expect(zaehler).toHaveText(`${gebucht} von ${offen + gebucht} Belegen`);
   await page.getByLabel("Belege durchsuchen").fill("FI-1");
@@ -485,8 +481,7 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   await expect(zeilen.filter({ hasText: "FI-1" })).toHaveCount(1);
 
   // „Filter zurücksetzen“ nimmt Filter und getippte Suche weg, die Sortierung bleibt (DESIGN.md › Filter über Listen)
-  await page.goto("/belege?status=gebucht&sort=lieferant&dir=auf");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege?status=gebucht&sort=lieferant&dir=auf");
   await page.getByLabel("Belege durchsuchen").fill("FI-1");
   await page.getByRole("region", { name: "Belegliste" }).getByRole("link", { name: "Filter zurücksetzen" }).click();
   await expect(page).not.toHaveURL(/status=/);
@@ -512,7 +507,7 @@ test("Belegliste: die Suche steht auch unter 500 Belegen in der Adresse, ohne da
   const listenAbruf = (url: URL) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"'));
   const sperren = async () => {
     // Erst nach dem Hydratisieren tippen
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     await page.route(listenAbruf, (route) => {
       abrufe.push(route.request().url());
       return route.abort();
@@ -636,7 +631,7 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
 
     // Nicht alle geladen: Die Suche kommt in die Adresse, der Server sucht über alle. Getipptes bleibt stehen, auch wenn
     // die Adresse zwischendurch einen Teil übernimmt
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     const feld = page.getByLabel("Belege durchsuchen");
     await feld.pressSequentially("grenz", { delay: 40 });
     await expect(page).toHaveURL(/suche=grenz(&|$)/);
@@ -667,7 +662,7 @@ test("Belegliste: höchstens 500 Zeilen, die Suche findet auch ältere Belege, d
     page.on("request", zaehlen);
     await page.goto(`/belege?suche=${"x".repeat(250)}`);
     await expect(liste).toContainText(`Kein Beleg passt zu „${"x".repeat(200)}“.`);
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     page.off("request", zaehlen);
     expect(listenAbrufe).toEqual([]);
 
@@ -689,7 +684,7 @@ test("Belegliste über 500 Belegen: zurück zur Liste zeigt nicht kurz die Treff
     from generate_series(1, 510) g`;
   const listenAbruf = (url: URL) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"'));
   const verzoegert = async () => {
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     await page.route(listenAbruf, async (route) => {
       await new Promise((weiter) => setTimeout(weiter, 2000));
       await route.continue().catch(() => {});

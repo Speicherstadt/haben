@@ -11,7 +11,7 @@ import { fremdReferenzAngaben, referenzenMitAngaben } from "./fremdrechnung-refe
  * E-Rechnung, ohne Angaben.
  */
 
-const cents = z.number().int().min(0).max(2_147_483_647);
+const cents = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 /** Dieselben Felder wie im Formular zum Übernehmen, alle optional; Befreiungsvorschrift und Leistungsort wählt der Nutzer */
 export const foreignInvoiceAngabenSchema = z.strictObject({

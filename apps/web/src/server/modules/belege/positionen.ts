@@ -169,8 +169,8 @@ export function privatteil(beleg: { privateShare: Prozent }, positionen: readonl
   ).entnahme;
 }
 
-/** Höchstwert der int4-Spalten net und tax */
-const MAX_SPLIT_CENTS = 2_147_483_647;
+/** Bis 2^53 sind Cent in JavaScript genau (#2587) */
+const MAX_SPLIT_CENTS = Number.MAX_SAFE_INTEGER;
 
 /** Ob Netto oder Steuer einer Position nicht in die int4-Spalten von document_splits passen */
 function positionenZuGross(positionen: readonly { net: number; tax: number }[]): boolean {

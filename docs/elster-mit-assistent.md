@@ -124,4 +124,4 @@ Maßgeblich ist immer die Kennzahl. Abschnitte und Bezeichnungen folgen dem amtl
 ## Grenzen
 
 - **Die Abgabe vermerkst du selbst in Haben**, wie unter [Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); der MCP-Zugang liest nur. Abgesendet wird nur von dir.
-- **Nur die Voranmeldung.** Für die Jahreserklärungen gibt es keine Ausfüllliste; das Werkzeug `jahreserklaerung` liefert nur Summen, Hinweise und die Steuerprognose.
+- **Nur die Voranmeldung.** Für die Jahreserklärungen gibt es keine Ausfüllliste; das Werkzeug `jahreserklaerung` liefert nur Summen und Hinweise.

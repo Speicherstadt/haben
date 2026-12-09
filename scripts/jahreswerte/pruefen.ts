@@ -1,6 +1,6 @@
 /*
  * Jahreswerte prüfen: beobachtet amtliche Quellen und meldet, was Haben aktualisieren muss – wie Renovate für
- * Abhängigkeiten, aber für Lohnsteuer-PAP, Einkommensteuertarif, Sozialversicherungswerte, ERiC, DATEV-Kontenrahmen
+ * Abhängigkeiten, aber für Lohnsteuer-PAP, Sozialversicherungswerte, ERiC, DATEV-Kontenrahmen
  * und die Normen, auf die Haben sich stützt. Im Dezember meldet er außerdem, wenn Haben die Werte des nächsten Jahres
  * noch fehlen (jahresbeginn.ts). Läuft wöchentlich und am 1. Dezember in .github/workflows/jahreswerte.yml.
  *
@@ -15,7 +15,6 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { EST_TARIF_JAHRE } from "../../packages/core/src/income-tax.ts";
 import { LOHNSTEUER_JAHRE, lohnsteuerPapQuelle } from "../../packages/core/src/lohnsteuer/index.ts";
 import { SOZIALVERSICHERUNG_JAHRE } from "../../packages/core/src/sozialversicherung/index.ts";
 import { DEFAULT_ERIC_VERSION } from "../../packages/elster/src/install.ts";
@@ -44,7 +43,7 @@ export async function pruefeAlles(
   vorherNichtErreichbar: readonly string[] = [],
 ): Promise<{ ergebnis: Ergebnis; normen: NormStand[]; nichtErreichbar: string[] }> {
   const [lohnsteuer, sv, eric, datev, gesetze] = await Promise.all([
-    pruefeLohnsteuer({ heute, papSha256: (j) => lohnsteuerPapQuelle(j)?.sha256 ?? null, tarifJahre: EST_TARIF_JAHRE }, holen),
+    pruefeLohnsteuer({ heute, papSha256: (j) => lohnsteuerPapQuelle(j)?.sha256 ?? null }, holen),
     pruefeSozialversicherung({ heute, hinterlegt: SOZIALVERSICHERUNG_JAHRE }, holen),
     pruefeEric(DEFAULT_ERIC_VERSION, holen),
     pruefeKontenrahmen(holen),

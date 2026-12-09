@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "./test-db-client.ts";
 import { captureVorlage, parseFastLeeren, readVorlageStand, tryFastReset } from "./test-db-vorlage.ts";
 
 /*
@@ -101,7 +102,7 @@ export function workerDocumentsDir(): string {
 
 /** Wendet alle Migrationen auf die Datenbank hinter `url` an */
 async function migrateTestDb(url: string): Promise<void> {
-  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  const sql = testClient(url);
   try {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
@@ -113,7 +114,7 @@ async function migrateTestDb(url: string): Promise<void> {
 
 /** Legt `database` neu an, als Kopie von `template` (ohne Vorlage leer); bestehende Verbindungen dorthin werden getrennt */
 async function recreateDatabase(url: string, database: string, template?: string): Promise<void> {
-  const admin = postgres(url, { max: 1, onnotice: () => {} });
+  const admin = testClient(url);
   try {
     await admin`drop database if exists ${admin(database)} with (force)`;
     // Ab PostgreSQL 15 (Strategie WAL_LOG) kopiert das eine kleine Vorlage in rund 0,1 s; Migrationen bräuchten 0,6 s
@@ -138,7 +139,7 @@ export async function setupTestDb(options: SetupTestDbOptions = {}): Promise<pos
   let sql = vorlage ? await tryFastReset(testDatabaseUrl!, vorlage) : null;
   if (!sql) {
     await recreateDatabase(baseUrl!, databaseName(testDatabaseUrl!), templateName(baseUrl!));
-    sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
+    sql = testClient(testDatabaseUrl!);
   }
   // Drizzle stellt den Client beim Einbinden um (Datum und Zeit als Text, JSON unverändert schreiben);
   // die Tests sind darauf geschrieben, wie für den Client der App

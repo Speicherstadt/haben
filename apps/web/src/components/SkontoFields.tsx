@@ -4,15 +4,13 @@ import { Field } from "./Field.tsx";
 
 /** Eine Skontostufe im Formular, wie eingegeben */
 export interface SkontoRow {
-  key: number;
+  key: string;
   percent: string;
   days: string;
 }
 
-let nextKey = 1;
-
 export function toSkontoRows(stufen: readonly SkontoStufe[]): SkontoRow[] {
-  return stufen.map((s) => ({ key: nextKey++, percent: formatHundredths(s.percent).replace(/,00$/, ""), days: String(s.days) }));
+  return stufen.map((s) => ({ key: crypto.randomUUID(), percent: formatHundredths(s.percent).replace(/,00$/, ""), days: String(s.days) }));
 }
 
 function parseRow(row: SkontoRow): SkontoStufe | null {
@@ -49,7 +47,7 @@ export function SkontoFields({
   problem?: string | null;
   describe?: (stufe: SkontoStufe) => string | null;
 }) {
-  const update = (key: number, patch: Partial<SkontoRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const update = (key: string, patch: Partial<SkontoRow>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const describedBy = [hint ? `${id}-hint` : null, problem ? `${id}-problem` : null].filter(Boolean).join(" ") || undefined;
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8, gridColumn: "1 / -1" }} aria-describedby={describedBy}>
@@ -105,7 +103,12 @@ export function SkontoFields({
       {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
       {rows.length < MAX_SKONTO_STUFEN ? (
         <div>
-          <button type="button" className="btn btn-dashed" onClick={() => onChange([...rows, { key: nextKey++, percent: "", days: "" }])} disabled={disabled}>
+          <button
+            type="button"
+            className="btn btn-dashed"
+            onClick={() => onChange([...rows, { key: crypto.randomUUID(), percent: "", days: "" }])}
+            disabled={disabled}
+          >
             <Icon name="plus" size={16} /> Skontostufe hinzufügen
           </button>
         </div>

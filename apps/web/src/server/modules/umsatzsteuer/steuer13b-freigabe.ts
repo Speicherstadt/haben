@@ -113,9 +113,9 @@ export async function freigabe13bAmAusfuehrung(tx: Tx, doc: Beleg13b, books: Boo
 async function spaetereFreigaben(tx: Tx, documentId: string, nach: string) {
   const rows = await tx.execute<{ id: string; date: string; description: string | null; tax: number; base: number; abziehbar: number }>(sql`
     select e.id, e.date::text as date, e.description,
-           coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as tax,
-           coalesce(sum(coalesce(l.basis, 0)) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::int as base,
-           coalesce(sum(l.debit - l.credit) filter (where l.account in (${VORSTEUER_RC[0]!}, ${VORSTEUER_RC[1]!})), 0)::int as abziehbar
+           coalesce(sum(l.credit - l.debit) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::bigint as tax,
+           coalesce(sum(coalesce(l.basis, 0)) filter (where l.account in (${UST_RC[0]!}, ${UST_RC[1]!})), 0)::bigint as base,
+           coalesce(sum(l.debit - l.credit) filter (where l.account in (${VORSTEUER_RC[0]!}, ${VORSTEUER_RC[1]!})), 0)::bigint as abziehbar
       from journal_entries e
       join journal_lines l on l.entry_id = e.id
      where e.source_type = 'freigabe' and e.source_id = ${documentId} and e.reverses_id is null and e.date > ${nach}::date

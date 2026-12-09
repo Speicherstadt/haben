@@ -95,7 +95,7 @@ export const getVatPeriod = createServerFn({ method: "GET" })
     const filings = await filingsFor(returns.map((r) => r.id));
     const current = returns.find((r) => r.status === "draft") ?? returns[0] ?? null;
     const last = lastMonthOfPeriod(period);
-    const dauerfrist = await dauerfristOverview(period.year, settings);
+    const dauerfrist = await dauerfristOverview(period.year, settings, company);
     // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
     const kleinunternehmer = await kleinunternehmerForMonth(last.year, last.month);
     return {

@@ -1,6 +1,6 @@
 name: Jahreswerte prüfen
 
-# Wie Renovate, aber für amtliche Werte: beobachtet BMF-Steuerrechner (Lohnsteuer-PAP, Einkommensteuertarif),
+# Wie Renovate, aber für amtliche Werte: beobachtet BMF-Steuerrechner (Lohnsteuer-PAP),
 # gesetze-im-internet.de (Sozialversicherungsrechengrößen, Normen in scripts/jahreswerte/normen.json), download.elster.de
 # (ERiC) und den DATEV-Shop (SKR03/SKR04) und öffnet je Befund ein Issue mit dem Label „jahreswerte“. Ein offenes Issue
 # mit derselben Kennung bekommt kein zweites, bei geändertem Befund einen Kommentar. Eine Quelle, die nicht antwortet,

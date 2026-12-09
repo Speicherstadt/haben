@@ -4,6 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { contactPersonInputSchema, insertContactPerson, lockLedgerAccounts, personenkontoBelegtVon } from "../stammdaten/index.ts";
+import type { Save } from "./umzug-lauf.ts";
 
 /*
  * Kunden aus FastBill beim Abruf (fastbill.ts): neu anlegen, über den Namen verknüpfen oder die Rolle ergänzen. Telefon,
@@ -12,7 +13,6 @@ import { contactPersonInputSchema, insertContactPerson, lockLedgerAccounts, pers
  * nichts mehr zu tun, und die Liste kann leer werden. Der Kunde kommt in jedem Fall. Danach die Ansprechpartner.
  */
 
-type Save = (force?: boolean) => Promise<void>;
 type Details = ReturnType<typeof mapFbCustomerDetails>;
 
 /** 1. Kunden; FastBill führt keine Lieferanten als Kontakte */

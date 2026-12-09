@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { empfaengerStarten, type Empfaenger } from "../src/server/modules/ablage/test-empfaenger.ts";
-import { CUSTOMERS, durchlaufSeite, einrichten, gehe, INVOICES, kontaktAnlegen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
+import { CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Ablage im Dokumentenarchiv (Projekt „ablage“, e2e/durchlaeufe.ts): unter Einstellungen › Export eine Adresse
@@ -52,7 +53,8 @@ async function einstellen(werte: { url: string; feld: string; kopfzeile: string;
 async function archivStatus(): Promise<string> {
   const zeile = page.locator("dt", { hasText: /^Archiv$/ }).locator("xpath=following-sibling::dd[1]");
   await expect(async () => {
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
+    await warteAufHydrierung(page);
     await expect(zeile).not.toContainText("Wird übertragen", { timeout: 1000 });
   }).toPass({ timeout: 30_000 });
   return (await zeile.textContent()) ?? "";
@@ -157,7 +159,8 @@ test("entfernt die Ablage über die Rückfrage und behält den Stand früherer �
   await expect(page.getByRole("link", { name: "Im Archiv öffnen" })).toHaveAttribute("href", "https://archiv.example/dokumente/4711");
 
   await rechnungFestschreiben(page, INVOICES[0]!);
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(page.locator("dt", { hasText: /^Archiv$/ })).toHaveCount(0);
   expect(mitId.received).toHaveLength(bisherMitId);
   expect(ohneId.received).toHaveLength(bisherOhneId);

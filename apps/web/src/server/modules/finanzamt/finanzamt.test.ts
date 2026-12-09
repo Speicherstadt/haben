@@ -92,21 +92,8 @@ describe.skipIf(!testDatabaseUrl)("Nachrichten an das Finanzamt (Postgres)", () 
 
   it("rechnet den Gewinn aufs Jahr hoch", async () => {
     const basis = await finanzamt.prepaymentBasis("2026-07-02");
-    expect(basis).toMatchObject({ year: 2026, until: "2026-07-02", profitSoFar: 0, profitForecast: 0, einkunftsart: "selbstaendig" });
-    expect(basis.prognose).toMatchObject({ einkommensteuer: 0, gesamt: 0, jeQuartal: 0 });
-  });
-
-  it("schätzt die Steuer mit den Angaben des Vorjahres, wenn es fürs laufende Jahr keine gibt", async () => {
-    const incomeTax = await import("../jahreserklaerung/income-tax.ts");
-    await leeren(sql)`truncate income_tax_inputs`;
-    expect((await finanzamt.prepaymentBasis("2026-07-02")).angabenAus).toBeNull();
-    await incomeTax.saveEstAngaben(actor, 2025, { vorsorge: { a: { pkv: 500_000 } } });
-    const basis = await finanzamt.prepaymentBasis("2026-07-02");
-    expect(basis.angabenAus).toBe(2025);
-    expect(basis.prognose.vorsorge).toBe(500_000);
-    await incomeTax.saveEstAngaben(actor, 2023, {});
-    await sql`delete from income_tax_inputs where year = 2025`;
-    expect((await finanzamt.prepaymentBasis("2026-07-02")).angabenAus).toBeNull();
+    // Eine voraussichtliche Steuer rechnet Haben nicht mehr (#2739)
+    expect(basis).toEqual({ year: 2026, until: "2026-07-02", profitSoFar: 0, profitForecast: 0, profitLastYear: 0, einkunftsart: "selbstaendig" });
   });
 
   describe("Bankverbindung ändern", () => {
@@ -144,12 +131,12 @@ describe.skipIf(!testDatabaseUrl)("Nachrichten an das Finanzamt (Postgres)", () 
       taxpayer = await import("../stammdaten/taxpayer.ts");
     });
 
-    it("prüft die Identifikationsnummer und verlangt bei Zusammenveranlagung den Ehegatten", async () => {
+    it("prüft die Identifikationsnummer und speichert nur die Angaben, die ELSTER außerhalb der ESt braucht (#2739)", async () => {
       const a = { idnr: "86095742719", anrede: "Frau" as const, vorname: "Erika", name: "Muster", geburtsdatum: "1985-01-02" };
       await expect(taxpayer.saveTaxpayer(actor, { a: { ...a, idnr: "12345678901" } })).rejects.toThrow(/Identifikationsnummer/);
-      await expect(taxpayer.saveTaxpayer(actor, { a, veranlagung: "zusammen" })).rejects.toThrow(/Ehegatten/);
-      await taxpayer.saveTaxpayer(actor, { a: { ...a, idnr: "86 095 742 719" } });
-      expect(await taxpayer.loadTaxpayer()).toEqual({ a: { ...a, religion: "11", beruf: "" } });
+      // Felder der Einkommensteuererklärung, die ein älterer Client noch schickt, fallen weg
+      await taxpayer.saveTaxpayer(actor, { a: { ...a, idnr: "86 095 742 719", religion: "02" }, veranlagung: "zusammen" } as never);
+      expect(await taxpayer.loadTaxpayer()).toEqual({ a });
       const [audit] = await sql`select new_value from audit_log where table_name = 'company' order by id desc limit 1`;
       expect(audit!.new_value.taxpayer.a.idnr).toBe("86095742719");
     });

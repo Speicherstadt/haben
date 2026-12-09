@@ -173,7 +173,6 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldungszeitraum (Postgres)", () => {
       },
       send: new EricGeprueftClient().send,
       fetchPostfach: new EricGeprueftClient().fetchPostfach,
-      fetchBelege: new EricGeprueftClient().fetchBelege,
     };
     const result = await vat.submitReturn(actor, draft.id, spy, { kind: "validate", herstellerId: "12345" });
     expect(result.ok).toBe(true);

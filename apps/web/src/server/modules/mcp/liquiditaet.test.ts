@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
         datum: "2026-12-10",
         betrag: 123_456,
         richtung: "aus",
-        text: "Einkommensteuer, ein Viertel der Prognose",
+        text: "Einkommensteuer, wie zuletzt gezahlt",
         quelle: { art: "vorauszahlung", id: "2026" },
         sicherheit: "geschaetzt",
         privat: true,
@@ -173,7 +173,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
       datum: "2026-12-10",
       betrag: 1234.56,
       richtung: "ausgang",
-      text: "Einkommensteuer, ein Viertel der Prognose",
+      text: "Einkommensteuer, wie zuletzt gezahlt",
       quelle: { art: "Vorauszahlung", id: "2026" },
       sicherheit: "geschätzt",
       ueberfaellig: false,
@@ -247,7 +247,10 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
     await leeren(sql)`truncate bank_imports cascade`;
     const ergebnis = await run();
     expect(ergebnis.mindestbestand).toEqual({ betrag: 8000, unterschritten: null });
-    expect(ergebnis.hinweise).toEqual([expect.stringContaining("kein Konto im Startwert")]);
+    expect(ergebnis.hinweise).toEqual([
+      expect.stringContaining("kein Konto im Startwert"),
+      (await import("../liquiditaet/vorauszahlungen.ts")).EST_VORAUSZAHLUNG_UNBEKANNT,
+    ]);
     expect(ergebnis.konten.map((k) => k.warnung)).toEqual(Array(3).fill(expect.stringContaining("Kein Kontostand bekannt")));
     expect(ergebnis.konten.map((k) => [k.stand, k.datum])).toEqual(Array(3).fill([null, null]));
   });
@@ -263,7 +266,11 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
       openingBalance: 5000_00,
       openingDate: "2026-10-31",
     });
-    expect((await run()).hinweise).toEqual(["Für das Darlehen „Leasingbank“ ist noch keine Rate zugeordnet; sie fehlt in der Vorschau."]);
+    expect((await run()).hinweise).toEqual([
+      // Im Einzelunternehmen ohne zugeordnete Zahlung zur Einkommensteuer fehlen deren Vorauszahlungen (#2739)
+      (await import("../liquiditaet/vorauszahlungen.ts")).EST_VORAUSZAHLUNG_UNBEKANNT,
+      "Für das Darlehen „Leasingbank“ ist noch keine Rate zugeordnet; sie fehlt in der Vorschau.",
+    ]);
   });
 
   it("nennt je Konto Stand, Tag und offene Umsätze, warnt bei altem Stand und gibt weder IBAN noch Steuernummer heraus", async () => {
@@ -287,7 +294,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
         warnung: "Kontostand vom 2026-11-10, älter als 3 Tage.",
       },
     ]);
-    expect(ergebnis.hinweise).toEqual([]);
+    expect(ergebnis.hinweise).toEqual([(await import("../liquiditaet/vorauszahlungen.ts")).EST_VORAUSZAHLUNG_UNBEKANNT]);
     const text = JSON.stringify(ergebnis);
     for (const kennung of [...IBANS, "DE89370400440532013000", "198/113/10010", "DE123456789"]) expect(text).not.toContain(kennung);
   });

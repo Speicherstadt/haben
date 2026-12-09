@@ -81,6 +81,21 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     );
   }
 
+  // #2587: Die Cent-Spalten der Rechnung sind bigint; der Übernahmeweg kürzte den Betrag noch auf int4
+  it("übernimmt eine Fremdrechnung über 25 Mio. €", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer();
+    const { id } = await foreign.adoptForeignInvoice(
+      actor,
+      input(contactId, { taxes: [{ rate: 1900, net: 2_500_000_000, tax: 475_000_000 }] }),
+      pdf,
+      kleinunternehmerStand,
+    );
+    expect(await sql`select status, net, tax, gross from invoices where id = ${id}`).toEqual([
+      { status: "final", net: 2_500_000_000, tax: 475_000_000, gross: 2_975_000_000 },
+    ]);
+  });
+
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     for (const versteuerung of ["ist", "soll"] as const) {
       const a = ACCOUNTS[kontenrahmen];

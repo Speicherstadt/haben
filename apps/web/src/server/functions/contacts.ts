@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { contactHistory } from "../modules/archiv/index.ts";
 import {
+  contactCount,
   contactSchema,
   createContact,
   findContactsByUstId,
@@ -20,7 +21,10 @@ import { detailId, yearSchema } from "./schemas.ts";
 export const getContacts = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ archived: z.boolean().default(false), query: z.string().trim().max(100).optional(), role: z.enum(["kunde", "lieferant"]).optional() }))
-  .handler(({ data }) => listContacts(data.archived, data.role, data.query));
+  .handler(async ({ data }) => {
+    const [contacts, gesamt] = await Promise.all([listContacts(data.archived, data.role, data.query), contactCount()]);
+    return { contacts, gesamt };
+  });
 
 /** Hinweis beim Eintippen einer USt-IdNr.: gibt es sie schon bei einem Kontakt, gleich welcher Rolle? */
 export const findContactsByUstIdFn = createServerFn({ method: "GET" })

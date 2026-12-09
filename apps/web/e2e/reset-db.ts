@@ -1,4 +1,5 @@
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 
 /** Leert die E2E-Datenbank vor dem Lauf. Aus Sicherheitsgründen nur, wenn ihr Name auf „e2e“ endet. */
 async function resetDb() {
@@ -7,7 +8,7 @@ async function resetDb() {
   const name = new URL(url).pathname.slice(1);
   if (!/e2e$/i.test(name)) throw new Error(`Die E2E-Datenbank muss auf „e2e“ enden, nicht „${name}“: sie wird geleert.`);
   // Die Datenbank des GmbH-Szenarios (playwright.config.ts) gibt es anfangs nicht; angelegt wird sie über die Datenbank postgres
-  const admin = postgres(Object.assign(new URL(url), { pathname: "/postgres" }).toString(), { max: 1, onnotice: () => {} });
+  const admin = testClient(Object.assign(new URL(url), { pathname: "/postgres" }).toString(), { max: 1, onnotice: () => {} });
   try {
     if (process.env.E2E_APP_DATABASE_URL) await createTestLogin(admin, new URL(process.env.DATABASE_URL!), new URL(url));
     const [exists] = await admin`select 1 from pg_database where datname = ${name}`;
@@ -15,7 +16,7 @@ async function resetDb() {
   } finally {
     await admin.end();
   }
-  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  const sql = testClient(url, { max: 1, onnotice: () => {} });
   try {
     await sql`drop schema if exists public cascade`;
     await sql`drop schema if exists drizzle cascade`;

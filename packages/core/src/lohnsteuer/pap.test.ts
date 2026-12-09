@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { einkommensteuer } from "../income-tax.ts";
 import { ganzzahl } from "./dezimal.ts";
 import { type LohnsteuerEingabe, lohnsteuer } from "./index.ts";
 import { uptab } from "./pap.ts";
@@ -130,7 +129,7 @@ describe("lohnsteuer 2026, Grenzfälle", () => {
     // plus 69.750 € · (7 % + 1,8 %) = 6.138 €, aufgerundet 15.569 €. zvE = 10.000.000 − 1.230 − 36 − 15.569
     // = 9.983.165 €; Lohnsteuer wie Einkommensteuer darauf, Soli 5,5 % ohne Milderung.
     const zvE = 9_983_165_00;
-    expect(einkommensteuer(zvE, 2026)).toBe(4_472_953_00);
+    expect(tarif2026(zvE / 100) * 100).toBe(4_472_953_00);
     expect(lohnsteuer(2026, { LZZ: 1, RE4: 10_000_000_00, STKL: 1 })).toEqual({ ok: true, LSTLZZ: 4_472_953_00, SOLZLZZ: 246_012_41, BK: 0 });
   });
 
@@ -148,14 +147,34 @@ describe("lohnsteuer 2026, Grenzfälle", () => {
   });
 });
 
-describe("Gegenprobe mit income-tax.ts", () => {
-  it("UPTAB26 entspricht dem Jahrestarif der Steuerprognose, Grund- und Splittingtarif", () => {
+/**
+ * Unabhängige Gegenprobe: der Grundtarif 2026 nach § 32a Abs. 1 EStG in vollen Euro, so wie er im Gesetz steht,
+ * nicht aus dem PAP abgeschrieben. Bis #2739 rechnete die Steuerprognose (income-tax.ts) damit.
+ */
+function tarif2026(zvE: number): number {
+  const x = Math.floor(zvE);
+  if (x <= 12_348) return 0;
+  if (x <= 17_799) {
+    const y = (x - 12_348) / 10_000;
+    return Math.floor((914.51 * y + 1400) * y);
+  }
+  if (x <= 69_878) {
+    const z = (x - 17_799) / 10_000;
+    return Math.floor((173.1 * z + 2397) * z + 1034.87);
+  }
+  // In ganzen Cent, sonst ergibt etwa 0,42 · x − 11.135,63 Rundungsreste knapp unter dem vollen Euro
+  if (x < 277_826) return Math.floor((42 * x - 1_113_563) / 100);
+  return Math.floor((45 * x - 1_947_038) / 100);
+}
+
+describe("Gegenprobe mit dem Tarif nach § 32a EStG", () => {
+  it("UPTAB26 entspricht dem Jahrestarif, Grund- und Splittingtarif", () => {
     const grenzen = [0, 12_348, 12_349, 17_799, 17_800, 69_878, 69_879, 277_825, 277_826, 1_000_000];
     const raster = Array.from({ length: 4000 }, (_, i) => i * 97);
     for (const X of [...grenzen, ...raster]) {
-      expect(Number(uptab(ganzzahl(X), 1, PAP_2026).wert) * 100, `${X}`).toBe(einkommensteuer(X * 100, 2026));
-      // Splitting: der PAP halbiert das zvE vor UPTAB26 (UPMLST) und verdoppelt danach
-      expect(Number(uptab(ganzzahl(X), 2, PAP_2026).wert) * 100, `${X} Splitting`).toBe(einkommensteuer(X * 2 * 100, 2026, true));
+      expect(Number(uptab(ganzzahl(X), 1, PAP_2026).wert), `${X}`).toBe(tarif2026(X));
+      // Splitting: der PAP halbiert das zvE vor UPTAB26 (UPMLST) und verdoppelt danach (§ 32a Abs. 5 EStG)
+      expect(Number(uptab(ganzzahl(X), 2, PAP_2026).wert), `${X} Splitting`).toBe(2 * tarif2026(X));
     }
   });
 });

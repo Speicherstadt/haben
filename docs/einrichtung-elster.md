@@ -31,7 +31,7 @@ Haben unterschreibt über ERiC, und ERiC braucht eine Zertifikatsdatei mit PIN. 
 
 Ein ELSTER-Benutzerkonto hat genau eine Anmeldeart. Du legst deshalb ein zweites Konto an; dein bisheriges bleibt:
 
-1. Auf elster.de **Benutzerkonto erstellen**, Anmeldeart **Zertifikatsdatei**, **Für mich** mit deiner Steuer-ID. Das persönliche Konto reicht auch für Umsatzsteuer und EÜR deines Einzelunternehmens und ist für den [Belegabruf](jahreserklaerung.md) zur Einkommensteuer nötig.
+1. Auf elster.de **Benutzerkonto erstellen**, Anmeldeart **Zertifikatsdatei**, **Für mich** mit deiner Steuer-ID. Das persönliche Konto reicht auch für Umsatzsteuer und EÜR deines Einzelunternehmens.
 2. Die Aktivierungs-ID kommt per E-Mail, der Aktivierungscode per Post.
 3. Mit beiden das Konto aktivieren, die `.pfx`-Datei herunterladen und die PIN festlegen. Das Zertifikat gilt drei Jahre.
 
@@ -53,7 +53,7 @@ Die Hersteller-ID gehört dem Softwarehersteller, nicht dem Steuerpflichtigen. B
 3. **Hersteller-ID eintragen.** Die eigene Hersteller-ID ([siehe oben](#hersteller-id-beantragen)) als `ELSTER_HERSTELLER_ID` (fünf Ziffern) eintragen. Ohne eigene ID lehnt ERiC schon das Prüfen ab; Haben zeigt dann statt der Knöpfe einen Hinweis.
 4. **Datenschutzhinweise bestätigen.** Unter **Einstellungen › ELSTER › ERiC** die Datenschutzhinweise der Finanzverwaltung lesen und bestätigen. Der ERiC-Lizenzvertrag verlangt das vor der ersten Nutzung; ohne Bestätigung lehnt Haben jeden Aufruf von ERiC ab. Die Bestätigung gilt für die Installation und steht im Änderungsprotokoll.
 5. **Zertifikat hochladen.** Die `.pfx`-Datei aus deinem Konto mit Anmeldeart Zertifikatsdatei ([siehe oben](#zertifikatsdatei-statt-elster-secure)) unter **Einstellungen › ELSTER › ELSTER-Zertifikat** hochladen (höchstens 64 KB). Haben speichert die Datei verschlüsselt. Gibst du die PIN dazu an, liest Haben das Ablaufdatum aus der Datei und verwirft die PIN danach; ohne PIN oder wenn Haben die Datei damit nicht lesen kann, trägst du „Gültig bis“ selbst ein. Mit Datum warnt die Übersicht 30 Tage vor Ablauf. Ein neues Zertifikat ersetzt das alte.
-6. **Formate prüfen.** Unter **Einstellungen › ELSTER › ERiC** lässt **Formate mit ERiC prüfen** ERiC alle Nachrichten von Belegabruf, Berechtigung und Postfach gegen seine Schemas prüfen, ohne etwas zu senden. Bemängelt ERiC etwas, melde die Meldungen bitte als Issue.
+6. **Formate prüfen.** Unter **Einstellungen › ELSTER › ERiC** lässt **Formate mit ERiC prüfen** ERiC die Nachrichten des Postfachs gegen seine Schemas prüfen, ohne etwas zu senden. Bemängelt ERiC etwas, melde die Meldungen bitte als Issue.
 7. **Testen und senden** wie unter [Abgabe an ELSTER](elster-abgabe.md#direkt-aus-haben): erst **Nur prüfen**, dann eine Testübermittlung, dann echt.
 
 Die PIN fragt Haben bei jeder Übermittlung ab. Nur für den automatischen Postfach-Abruf kannst du sie verschlüsselt speichern, siehe [Finanzamt](finanzamt.md#automatisch-abrufen).
@@ -69,10 +69,10 @@ Haben lädt vorgeschlagen ERiC 45.2.6.0, die neueste für Echtfälle freigegeben
 
 | Was | ab ERiC |
 | --- | --- |
-| Voranmeldung, Dauerfristverlängerung und Sondervorauszahlung 2027, Lohnsteuer- und Kapitalertragsteuer-Anmeldung 2027, Anlage EÜR und Einkommensteuer 2026 | 45.2 (45.1 nur mit Testmerker) |
+| Voranmeldung, Dauerfristverlängerung und Sondervorauszahlung 2027, Lohnsteuer- und Kapitalertragsteuer-Anmeldung 2027, Anlage EÜR 2026 | 45.2 (45.1 nur mit Testmerker) |
 | Sonstige Nachricht und Antrag auf Anpassung der Vorauszahlungen als Echtfall | 43.5 |
 | E-Bilanz ohne rechtsformfremde Angaben | jede; ERiC prüft das ab 43.5 |
-| Postfach und Belegabruf | 43.4 |
+| Postfach | 43.4 |
 
 Sonderzeichen im Firmennamen wie Gedankenstriche wandelt Haben für ELSTER um ([Finanzamt › Verlauf](finanzamt.md#verlauf)).
 

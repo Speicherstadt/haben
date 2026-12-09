@@ -216,8 +216,8 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer: technische Erstanlage und f
         await saveDatevNumbers(actor, numbers);
       } else if (setting === "persönlicher Angaben") {
         const { saveTaxpayer } = await import("./taxpayer.ts");
-        await saveTaxpayer(actor, { veranlagung: "einzel" });
-        await saveTaxpayer(actor, { veranlagung: "einzel" });
+        await saveTaxpayer(actor, { keineVorauszahlungen: true });
+        await saveTaxpayer(actor, { keineVorauszahlungen: true });
       } else {
         const { setMcpEnabled } = await import("../mcp/tokens.ts");
         await setMcpEnabled(actor, true);

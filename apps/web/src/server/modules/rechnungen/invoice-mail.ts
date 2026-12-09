@@ -24,6 +24,7 @@ import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
 import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
 import { fillTemplate } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
+import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 
 /**
  * Rechnungen, Angebote und Mahnungen per E-Mail: Empfänger aus der Rechnung bzw. dem Kontakt, Betreff und Text aus
@@ -85,6 +86,8 @@ export const outgoingMailSchema = z.object({
     .transform((value) => value.replace(/\s*[\r\n]+\s*/g, " ")),
   body: z.string().trim().min(1, "Text fehlt").max(10_000),
   copyToMe: z.boolean().default(false),
+  /** Kopie an den Ansprechpartner am Beleg (#912); nur Rechnung und Mahnung */
+  ansprechpartnerCopy: z.boolean().default(false),
 });
 
 export type OutgoingMail = z.input<typeof outgoingMailSchema>;
@@ -104,21 +107,6 @@ async function loadInvoice(id: string) {
   if (!invoice) throw new MailError("Rechnung nicht gefunden.");
   if (invoice.status !== "final" || !invoice.number) throw new MailError("Nur festgeschriebene Rechnungen lassen sich versenden.");
   return { ...invoice, number: invoice.number };
-}
-
-/**
- * Empfänger beim Kunden: alle Adressen aus dem Kontakt (etwa Rechnungseingang und Freigeber), sonst die Adresse
- * auf der Rechnung. Auf der festgeschriebenen Rechnung steht nur die erste, weil die E-Rechnung nur eine kennt.
- */
-export async function customerEmail(invoice: { buyer: unknown; contactId: string | null }): Promise<string> {
-  const fromInvoice = (invoice.buyer as { email?: string } | null)?.email?.trim() ?? "";
-  if (!invoice.contactId) return fromInvoice;
-  const [contact] = await db.select({ email: schema.contacts.email }).from(schema.contacts).where(eq(schema.contacts.id, invoice.contactId));
-  const fromContact = splitEmails(contact?.email);
-  if (fromContact.length === 0) return fromInvoice;
-  // Steht auf der Rechnung eine Adresse, die der Kontakt inzwischen nicht mehr hat, bleibt sie vorn
-  const list = fromInvoice && !fromContact.includes(fromInvoice) ? [fromInvoice, ...fromContact] : fromContact;
-  return joinEmails(list.slice(0, MAX_EMAIL_RECIPIENTS));
 }
 
 /** Betrag für die E-Mail in der Währung der Rechnung, wie auf dem PDF */
@@ -182,11 +170,14 @@ export async function invoiceMailDraft(invoiceId: string) {
   const [invoice, company, settings] = await Promise.all([loadInvoice(invoiceId), loadCompany(), loadMailSettings()]);
   const values = invoiceValues(invoice, company.name, await displayGross(invoice));
   const templates = mailChoices(settings, invoiceTemplateKind(invoice), invoice.language, values);
+  const empfaenger = await empfaengerMitQuelle(invoice);
   return {
-    to: await customerEmail(invoice),
+    to: empfaenger.to,
+    empfaengerQuelle: empfaenger.quelle,
     subject: templates[0]!.subject,
     body: templates[0]!.body,
     templates,
+    ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company, invoice.language),
     attachments: invoiceAttachments(invoice).map((a) => a.filename),
     /** Zusätzliche Anhänge an der Rechnung zur Auswahl */
@@ -204,6 +195,7 @@ export async function sendInvoiceMail(actor: string, invoiceId: string, input: I
   return send(actor, {
     kind: "rechnung",
     to: mail.to,
+    ...(mail.ansprechpartnerCopy && ansprechpartnerEmailOf(invoice.buyer) ? { cc: ansprechpartnerEmailOf(invoice.buyer) } : {}),
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, invoice.language)),
@@ -246,11 +238,14 @@ export async function dunningMailDraft(dunningId: string) {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
   const values = dunningValues(dunning, invoice, company.name);
   const templates = mailChoices(settings, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de", values);
+  const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
   return {
-    to: await customerEmail(invoice),
+    to: empfaenger.to,
+    empfaengerQuelle: empfaenger.quelle,
     subject: templates[0]!.subject,
     body: templates[0]!.body,
     templates,
+    ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
     signature: legalSignature(company),
     attachments: [dunningFilename(dunning, invoice.number!)],
     configured: Boolean(settings),
@@ -264,6 +259,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
   return send(actor, {
     kind: "mahnung",
     to: mail.to,
+    ...(mail.ansprechpartnerCopy && ansprechpartnerEmailOf(invoice.buyer) ? { cc: ansprechpartnerEmailOf(invoice.buyer) } : {}),
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
@@ -337,8 +333,10 @@ export async function quoteMailDraft(quoteId: string) {
   const [quote, company, settings] = await Promise.all([loadQuote(quoteId), loadCompany(), loadMailSettings()]);
   const values = quoteValues(quote, company.name);
   const templates = mailChoices(settings, "angebot", quote.language, values);
+  const empfaenger = await empfaengerMitQuelle(quote, "angebot");
   return {
-    to: await customerEmail(quote),
+    to: empfaenger.to,
+    empfaengerQuelle: empfaenger.quelle,
     subject: templates[0]!.subject,
     body: templates[0]!.body,
     templates,

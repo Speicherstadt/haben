@@ -1,5 +1,5 @@
 import { expect, type Locator, test, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -8,13 +8,13 @@ import {
   dkb,
   durchlaufSeite,
   faktenZeigen,
-  gehe,
   kontaktAnlegen,
   rechnungFestschreiben,
   SETUP_CODE,
   zahlungsdienstleisterKonto,
   zahlungsdienstleisterKontoSchritt,
 } from "./einrichtung.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Rückfragen vor Aktionen, die früher mit einem Klick auslösten (#404), in eigener, leerer Datenbank (Projekt
@@ -30,7 +30,7 @@ const KUNDE_AUSWAHL = "Hanse Logistik GmbH · Hamburg";
 
 let page: Page;
 let pageErrors: string[] = [];
-const sql = postgres(databaseUrlFuer("rueckfragen"), { max: 1, onnotice: () => {} });
+const sql = testClient(databaseUrlFuer("rueckfragen"), { max: 1, onnotice: () => {} });
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser));
@@ -149,7 +149,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
     .getByRole("link", { name: /Hanse Logistik GmbH/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   // Nach dem Zuordnen springt der Abgleich zum nächsten offenen Umsatz, also zurück zu diesem
   const ersterUmsatz = page.url();
@@ -178,7 +178,7 @@ test("Bankabgleich: Zuordnung und Aufteilung aufheben fragen nach", async () => 
     .getByRole("link", { name: /Stadtkasse Bremen/ })
     .first()
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await panel.getByRole("button", { name: "Aufteilen" }).click();
   const form = panel.getByRole("form", { name: "Umsatz aufteilen" });
   const rows = form.locator(".split-row");
@@ -227,7 +227,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
 
   await go("/bank");
   await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await panel.getByRole("button", { name: "Mit Gegenumsatz verrechnen" }).click();
   const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });
@@ -246,7 +246,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   expect(await sql`select count(*)::int as n from journal_entries e where e.description like '%PAYPAL%'`).toEqual([{ n: 0 }]);
 
   await page.getByRole("link", { name: /Rueckbuchung Kartenpruefung/ }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const aufheben = panel.getByRole("button", { name: "Aufheben", exact: true });
   await aufheben.click();
   await faktenZeigen(page, "Gegenumsatz", "Notiz");
@@ -268,7 +268,7 @@ test("Ausbuchung aufheben fragt mit Art und Betrag nach", async () => {
     .first()
     .click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   // Selten gebraucht: zugeklappt, der offene Betrag steht in der Überschrift (#2113)
   const abschnitt = page.getByRole("region", { name: "Rest ausbuchen" });
   await expect(abschnitt).toContainText("Offen: 595,00");
@@ -378,7 +378,7 @@ test("Schnellsuche: „Alle anzeigen“ bei Bankumsätzen öffnet die Umsätze a
   await expect(dialog.getByRole("group", { name: "Bankumsätze" }).getByRole("option", { name: /Kunde der Zweitfirma/ })).toBeVisible();
   await dialog.getByRole("link", { name: "Alle anzeigen: Bankumsätze" }).click();
   await page.waitForURL(/\/bank\?.*konto=alle/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
 
   const reiter = page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /Alle Konten/ });
   await expect(reiter).toHaveAttribute("aria-current", "page");
@@ -471,7 +471,7 @@ test("Bankabgleich: Formular Verrechnen hat die Hauptaktion zuletzt (#394)", asy
   await expect(page.getByText(/2 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
   await go("/bank");
   await page.getByRole("link", { name: /Rueckbuchung Zweitpruefung/ }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await panel.getByRole("button", { name: "Mit Gegenumsatz verrechnen" }).click();
   const form = panel.getByRole("form", { name: "Mit Gegenumsatz verrechnen" });

@@ -73,7 +73,6 @@ describe.skipIf(!testDatabaseUrl)("Leistungsmonat-Hinweis gegen den Inhalt der M
       validate: (xml) => fake.validate(xml),
       send: (...args) => fake.send(...args),
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
 

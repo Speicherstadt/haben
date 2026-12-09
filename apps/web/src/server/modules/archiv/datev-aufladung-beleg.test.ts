@@ -101,6 +101,7 @@ describe.skipIf(!testDatabaseUrl)("Aufladung und Belegfeld 1 im DATEV-Abgleich (
 
     expect(gruppe.total).toBe(1);
     expect(gruppe.rows.every((r) => r.aufladung && !r.matched)).toBe(true);
+    expect(offen.hatAufladung).toBe(true);
     expect(offen.total).toBe(0);
     expect(jahr.bookings).toEqual({ total: 1, unmatched: 0, withoutNumber: 1 });
   });

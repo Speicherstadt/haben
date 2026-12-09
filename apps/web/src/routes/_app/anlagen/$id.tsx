@@ -74,7 +74,7 @@ function AssetPage() {
                 Anschaffungsbeleg
               </Link>
             ) : (
-              `übernommen zum ${formatDate(asset.openingDate!)}`
+              `in Haben seit dem ${formatDate(asset.openingDate!)}`
             )}
           </p>
           <ScrollBox label="Jahresbeträge der Anlage">

@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { THEMES } from "../src/lib/theme.ts";
 import { SESSION } from "./daten.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Farbschema unten in der Navigation (components/ThemePicker.tsx): ein Feld „Darstellung“, dessen Liste zwei Spalten hat,
@@ -41,7 +41,7 @@ const selectedIn = (column: Locator) => column.locator(".combobox-option.selecte
 const stored = (page: Page) => page.evaluate(() => [localStorage.getItem("haben-theme"), localStorage.getItem("haben-modus")]);
 
 async function openPicker(page: Page) {
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await page
     .locator(".nav-body")
     .filter({ visible: true })
@@ -63,7 +63,8 @@ test("ohne gespeicherte Wahl gilt „System“ und folgt dem Gerät; ein gespeic
   // Wer „Hell“ gespeichert hat, behält es, auch wenn das Gerät dunkel ist
   await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(html).toHaveAttribute("data-mode", "light");
   await expect(field(page)).toHaveText("Wald · Hell");
 });
@@ -125,7 +126,8 @@ test("Maus: zwei Spalten mit Haken, Probe beim Überfahren, bleibt nach der Wahl
   await expect(button).toHaveAttribute("aria-expanded", "false");
 
   // Nach dem Neuladen gilt die Wahl
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(html).toHaveAttribute("data-theme", "pflaume");
   await expect(html).toHaveAttribute("data-mode", "dark");
   await expect(field(page)).toHaveText("Pflaume · Dunkel");
@@ -197,7 +199,7 @@ for (const modeLabel of ["Hell", "Dunkel"] as const) {
 test("Handy-Menü bis 860px: Liste in voller Breite unter dem Feld, Wahl per Tippen", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await page.getByRole("button", { name: "Menü" }).click();
   const button = field(page);
   await button.scrollIntoViewIfNeeded();
@@ -224,7 +226,7 @@ const themeSheet = (page: Page) => page.getByRole("dialog", { name: "Darstellung
 /** Handy-Menü auf und das Feld der Darstellung im Bild */
 async function openMobileMenu(page: Page) {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await page.getByRole("button", { name: "Menü" }).click();
   const button = field(page);
   await button.scrollIntoViewIfNeeded();
@@ -341,7 +343,7 @@ test("Maus: Streifen probt nicht sofort, Verlassen der Liste beendet die Probe",
 
 test("eingeklappte Leiste: Liste im Menü „Konto & Darstellung“, Pfeile und Esc bleiben bei der Liste", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   await nav.getByRole("button", { name: "Seitenleiste einklappen" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
@@ -468,7 +470,7 @@ test("Maus probt, Umschalt, Maus verlässt die Liste: die Probe endet", async ({
 test("anderer Tab speichert den Modus während der Probe einer Farbe: die Probe zeigt den neuen Modus", async ({ page, context }) => {
   await page.emulateMedia({ colorScheme: "light" });
   const secondPage = await context.newPage();
-  await secondPage.goto("/", { waitUntil: "networkidle" });
+  await gehe(secondPage, "/");
   const button = await openPicker(page);
   await page.bringToFront();
   const html = page.locator("html");

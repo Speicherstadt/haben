@@ -3,7 +3,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
 import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer, ENABLE_BANKING_PORT } from "./durchlaeufe.ts";
 import {
@@ -13,7 +13,6 @@ import {
   faktenZeigen,
   kontoVerbinden,
   durchlaufSeite,
-  gehe,
   kontrasteInThemes,
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
@@ -23,10 +22,11 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * Einkommensteuer und Finanzamt, Einstellungen ohne eigene Daten (Cache-Header, Änderungsprotokoll, Versionen,
+ * Finanzamt, Einstellungen ohne eigene Daten (Cache-Header, Änderungsprotokoll, Versionen,
  * Postfach, Kontoabruf), Fristen, Pauschalen, Monatsauswahl und Jahreserklärung. Beginnt mit dem Abzug nach Einrichtung
  * und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
@@ -66,259 +66,6 @@ async function enableBankingAttrappe(): Promise<Server> {
   await new Promise<void>((resolve) => server.listen(ENABLE_BANKING_PORT, "127.0.0.1", resolve));
   return server;
 }
-
-test("Anlage N: Arbeitslohn des Ehegatten in der Einkommensteuer", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const n = form.getByRole("group", { name: "Anlage N · Erika" });
-  // Die Anlage N steht in zugeklappten est-Blöcken (#869): vor dem Ausfüllen aufklappen
-  const aufklappen = async () => {
-    await n.first().waitFor({ state: "attached" });
-    await page.evaluate(() => {
-      document.querySelectorAll("details").forEach((d) => {
-        d.open = true;
-      });
-    });
-  };
-  await aufklappen();
-  await n.getByLabel("Erika hatte Arbeitslohn aus einer Anstellung").check();
-  await aufklappen();
-  const lstb = n.getByRole("group", { name: "Lohnsteuerbescheinigung 1 · Erika" });
-  await lstb.getByLabel("Steuerklasse").selectOption("4");
-  await lstb.getByLabel("Nr. 3 Bruttoarbeitslohn", { exact: true }).fill("42.000,00");
-  await lstb.getByLabel("Nr. 4 Lohnsteuer", { exact: true }).fill("6.123,40");
-  await lstb.getByLabel("Nr. 23a Rentenversicherung Arbeitnehmer", { exact: true }).fill("3.906,00");
-  await lstb.getByLabel("Nr. 22a Rentenversicherung Arbeitgeber", { exact: true }).fill("3.906,00");
-  await lstb.getByLabel("Nr. 25 Krankenversicherung", { exact: true }).fill("3.412,00");
-  const wk = n.getByRole("group", { name: "Werbungskosten · Erika" });
-  await wk.getByLabel("Erste Tätigkeitsstätte (PLZ, Ort, Straße)").fill("77815 Bühl, Industriestraße 4");
-  await wk.getByLabel("Tage dort").fill("200");
-  await wk.getByLabel("Einfache Entfernung in km").fill("25");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await expect(form.getByText(/N \(Erika\)/)).toBeVisible();
-  await expect(form.getByText("Bereits einbehalten (Lohnsteuer, Soli, KiSt)")).toBeVisible();
-  await expect(form.getByText("6.123,40\u00a0€").first()).toBeVisible();
-});
-
-test("Anlage N: zugeklappte Werbungskosten nennen auch die Wege zur Arbeit", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const n = page.getByRole("form", { name: "Angaben zur Einkommensteuer" }).getByRole("group", { name: "Anlage N · Erika" });
-  await n.locator("summary").first().click();
-  // Gespeichert sind aus dem Test davor nur Tätigkeitsstätte, Tage und Entfernung
-  await expect(n.locator("summary").filter({ hasText: "Werbungskosten" })).not.toContainText("nichts eingetragen");
-});
-
-test("Anlage N: Pflichtfeld im zugeklappten Block wird beim Speichern sichtbar", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const n = form.getByRole("group", { name: "Anlage N · Erika" });
-  await n.locator("summary").first().click();
-  await n.getByRole("button", { name: "Weitere Lohnsteuerbescheinigung" }).click();
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  // Die neue Bescheinigung steht zugeklappt; ohne Aufklappen kann der Browser das leere Pflichtfeld nicht zeigen,
-  // und das Speichern bleibt ohne jede Rückmeldung stehen
-  const brutto = n.getByRole("group", { name: "Lohnsteuerbescheinigung 2 · Erika" }).getByLabel("Nr. 3 Bruttoarbeitslohn", { exact: true });
-  await expect(brutto).toBeFocused();
-  // Die Meldung steht am Feld (#1277)
-  await expect(brutto).toHaveAccessibleDescription("Trag den Bruttoarbeitslohn ein, etwa 42.000,00.");
-});
-
-test("Vorsorgeaufwand: Rürup, Wahlleistungen und Zuschüsse überstehen das Speichern (#943)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  // Über den Blocktitel, nicht über den Text: der Anlage-N-Block nennt die Vorsorgeaufwand-Zeilen ebenfalls.
-  const block = () => form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Vorsorgeaufwand$/ }) });
-  // Bei Zusammenveranlagung stehen die Felder beider Personen im Block; die der steuerpflichtigen Person trägt „a-“.
-  const feld = (name: string) => block().locator(`input[name="a-${name}"]`);
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("basisrente")).toHaveAccessibleName("Zertifizierte Basisrente (Rürup)");
-  await feld("basisrente").fill("3.000,00");
-  await feld("pkvWahlleistungen").fill("1.200,00");
-  await feld("agZuschussKv").fill("3.000,00");
-  await feld("agZuschussPv").fill("200,00");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await expect(block().locator("summary")).toContainText(/4\.200,00\s€/);
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  // Nach dem Neuladen trägt der Blocktitel die Summe; die Blöcke starten zugeklappt, also aufklappen.
-  await expect(block().locator("summary")).toContainText(/4\.200,00\s€/);
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("basisrente")).toHaveValue("3.000,00");
-  await expect(feld("pkvWahlleistungen")).toHaveValue("1.200,00");
-  await expect(feld("agZuschussKv")).toHaveValue("3.000,00");
-  await expect(feld("agZuschussPv")).toHaveValue("200,00");
-});
-
-test("Vorsorgeaufwand: Zuschüsse zur gesetzlichen KV (Nr. 24 a) und zur Pflegeversicherung (Nr. 24 c) speichern (#1009)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const block = () => form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Vorsorgeaufwand$/ }) });
-  const feld = (name: string) => block().locator(`input[name="a-${name}"]`);
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("agZuschussGkv")).toHaveAccessibleName("Arbeitgeberzuschuss zur gesetzlichen KV");
-  // Nr. 24 c gilt auch für freiwillig gesetzlich Versicherte (E2003907: „Gesetzliche Pflegeversicherung laut Nr. 24 c“)
-  await expect(feld("agZuschussPv")).toHaveAccessibleName("Arbeitgeberzuschuss zur Pflegeversicherung");
-  await feld("agZuschussGkv").fill("840,00");
-  await feld("agZuschussPv").fill("120,00");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("agZuschussGkv")).toHaveValue("840,00");
-  await expect(feld("agZuschussPv")).toHaveValue("120,00");
-});
-
-test("Einkommensersatzleistungen: eintragen, speichern, nach dem Neuladen wieder da (#941)", async () => {
-  await go(`/jahreserklaerung/${YEAR - 1}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-  const block = () =>
-    form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Einkommensersatzleistungen \(Progressionsvorbehalt\)$/ }) });
-  // Bei Zusammenveranlagung stehen die Felder beider Personen im Block; die der steuerpflichtigen Person trägt „a-“.
-  const feld = (art: string) => block().locator(`input[name="erst-a-${art}"]`);
-  // Ohne gespeicherte Leistungen bleibt der Block zu; die Felder sind erst nach dem Aufklappen sichtbar.
-  if ((await block().getAttribute("open")) === null) await block().locator("summary").click();
-  await expect(feld("Elterngeld")).toHaveAccessibleName("Elterngeld");
-  await feld("Elterngeld").fill("1.200,40");
-  await feld("Krankengeld").fill("480");
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  await expect(block().locator("summary")).toContainText(/1\.680,40\s€/);
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  // Nach dem Neuladen trägt der Blocktitel die Summe; der Block startet trotzdem zugeklappt wie die anderen (#1086)
-  await expect(block().locator("summary")).toContainText(/1\.680,40\s€/);
-  await expect(block()).not.toHaveAttribute("open");
-  await block().locator("summary").click();
-  await expect(feld("Elterngeld")).toHaveValue("1.200,40");
-  await expect(feld("Krankengeld")).toHaveValue("480,00");
-  await expect(feld("Arbeitslosengeld")).toHaveValue("");
-});
-
-test("Einkommensteuer: Kinder, Angaben des Ehegatten und ungültige Beträge beim Speichern", async () => {
-  // Spätere Tests öffnen dasselbe Jahr; damit sie es vorfinden wie ohne diesen Test, kommen die gespeicherten Angaben am Ende unverändert zurück
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const vorher = await sql`select * from income_tax_inputs where year = ${YEAR - 1}`;
-  try {
-    await go(`/jahreserklaerung/${YEAR - 1}`);
-    const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-    const feld = (name: string) => form.locator(`input[name="${name}"]`);
-    const kinder = form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Kinder$/ }) });
-    const kind = form.getByRole("group", { name: "Kind 1" });
-    const aufklappen = () =>
-      form.evaluate((f) => {
-        for (const block of f.querySelectorAll("details")) block.open = true;
-      });
-    const neuLaden = async () => {
-      await page.reload();
-      await page.waitForLoadState("networkidle");
-      await aufklappen();
-    };
-    await aufklappen();
-    await expect(kinder.locator("summary")).toContainText("keine");
-    await form.getByRole("button", { name: "+ Kind hinzufügen" }).click();
-    await kind.getByLabel("Vorname").fill("Lena");
-    await kind.getByLabel("Geburtsdatum").fill(`${YEAR - 10}-04-12`);
-    await kind.getByLabel("Familienkasse").fill("Familienkasse Baden-Württemberg West");
-    await kind.getByLabel("Kinderbetreuungskosten (€)").fill("viel");
-    // Bei Zusammenveranlagung tragen die Felder des Ehegatten „b-“
-    await feld("b-rv").fill("2.400,00");
-    await feld("erst-b-Elterngeld").fill("900");
-    await feld("kapMit").fill("350,00");
-    await form.getByLabel("Günstigerprüfung beantragen").check();
-    await feld("handwerker").fill("800");
-    await feld("spenden").fill("12€50");
-    // Zugeklappt: Ein Fehler darin klappt den Block beim Speichern wieder auf (#1277)
-    const sonderausgaben = form.locator("details.est-block").filter({ has: page.locator(".est-block-title", { hasText: /^Sonderausgaben und Belastungen$/ }) });
-    await sonderausgaben.locator("summary").click();
-    await expect(feld("spenden")).toBeHidden();
-    await form.getByRole("button", { name: "Angaben speichern" }).click();
-    // Je Feld die Meldung, der Fokus im ersten Feld mit Fehler, gespeichert ist nichts (#1277)
-    const meldung = "Trag den Betrag ein, etwa 1.234,56, oder lass das Feld leer.";
-    await expect(feld("spenden")).toBeFocused();
-    await expect(feld("spenden")).toHaveAccessibleDescription(`an steuerbegünstigte Empfänger im Inland ${meldung}`);
-    await expect(kind.getByLabel("Kinderbetreuungskosten (€)")).toHaveAccessibleDescription(meldung);
-    await expect(feld("handwerker")).not.toHaveAttribute("aria-invalid");
-    await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toHaveCount(0);
-    expect(await sql`select data from income_tax_inputs where year = ${YEAR - 1}`).toEqual(vorher.map(({ data }) => ({ data })));
-    await feld("spenden").fill("12,00");
-    await kind.getByLabel("Kinderbetreuungskosten (€)").fill("1.500,00");
-    await form.getByRole("button", { name: "Angaben speichern" }).click();
-    await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-
-    await neuLaden();
-    await expect(kinder.locator("summary")).toContainText("1 Kind");
-    await expect(kind.getByLabel("Vorname")).toHaveValue("Lena");
-    await expect(kind.getByLabel("Geburtsdatum")).toHaveValue(`${YEAR - 10}-04-12`);
-    await expect(kind.getByLabel("Familienkasse")).toHaveValue("Familienkasse Baden-Württemberg West");
-    await expect(kind.getByLabel("Kinderbetreuungskosten (€)")).toHaveValue("1.500,00");
-    await expect(feld("b-rv")).toHaveValue("2.400,00");
-    await expect(feld("erst-b-Elterngeld")).toHaveValue("900,00");
-    await expect(feld("kapMit")).toHaveValue("350,00");
-    await expect(form.getByLabel("Günstigerprüfung beantragen")).toBeChecked();
-    await expect(feld("handwerker")).toHaveValue("800,00");
-    await expect(feld("spenden")).toHaveValue("12,00");
-
-    await kind.getByRole("button", { name: "Kind entfernen" }).click();
-    await form.getByRole("button", { name: "Angaben speichern" }).click();
-    await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-    await neuLaden();
-    await expect(kinder.locator("summary")).toContainText("keine");
-    await expect(kind).toHaveCount(0);
-  } finally {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e-test', true)`;
-      await tx`delete from income_tax_inputs where year = ${YEAR - 1}`;
-      for (const row of vorher) {
-        await tx`insert into income_tax_inputs (year, data, updated_at) values (${row.year}, ${JSON.stringify(row.data)}::jsonb, ${row.updated_at})`;
-      }
-    });
-    await sql.end();
-  }
-});
-
-test("Finanzamt: Hinweis nur auf weggelassene Vorjahresleistungen (#1008)", async () => {
-  const jahr = currentYear();
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const vorher = await sql`select * from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
-  const hinweis = `Einkommensersatzleistungen aus ${jahr - 1} sind in dieser Schätzung für ${jahr} nicht enthalten.`;
-  const basis = page.getByRole("region", { name: `Einkommensteuer-Vorauszahlungen ${jahr}` });
-  const angaben = { vorsorge: { a: {} }, sonderausgaben: {}, haushaltsnah: {}, kinder: [] };
-  const speichern = async (year: number, ersatzleistungen: Record<string, { art: string; betrag: number }[]>) => {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e-test', true)`;
-      await tx`insert into income_tax_inputs (year, data) values (${year}, ${JSON.stringify({ ...angaben, ersatzleistungen })}::jsonb)
-        on conflict (year) do update set data = excluded.data`;
-    });
-    await go("/finanzamt");
-    await expect(basis).toBeVisible();
-  };
-  try {
-    await sql`delete from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
-    await speichern(jahr - 1, { b: [{ art: "Krankengeld", betrag: 600_000 }] });
-    await expect(basis).toContainText(hinweis);
-    await expect(basis.getByRole("link", { name: "Angaben bearbeiten" })).toHaveAttribute("href", `/jahreserklaerung/${jahr}`);
-    for (const leistungen of [{}, { a: [], b: [] }, { a: [{ art: "Elterngeld", betrag: 0 }] }]) {
-      await speichern(jahr - 1, leistungen);
-      await expect(basis).not.toContainText(hinweis);
-    }
-    await speichern(jahr - 1, { a: [{ art: "Elterngeld", betrag: 1_000_000 }] });
-    await expect(basis).toContainText(hinweis);
-    await speichern(jahr, { a: [{ art: "Elterngeld", betrag: 1_000_000 }] });
-    await expect(basis).not.toContainText(hinweis);
-  } finally {
-    await sql.begin(async (tx) => {
-      await tx`select set_config('haben.actor', 'e2e-test', true)`;
-      await tx`delete from income_tax_inputs where year in (${jahr - 1}, ${jahr})`;
-      for (const row of vorher) {
-        await tx`insert into income_tax_inputs (year, data, updated_at) values (${row.year}, ${JSON.stringify(row.data)}::jsonb, ${row.updated_at})`;
-      }
-    });
-    await sql.end();
-  }
-});
 
 test("Seiten nur von derselben Origin einbettbar", async () => {
   // Clickjacking-Schutz kommt von der App selbst, damit der Proxy SAMEORIGIN statt DENY setzen kann
@@ -430,7 +177,7 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
   await go("/einstellungen?bereich=betrieb");
   const card = page.getByRole("region", { name: "Datenbankzugriff", exact: true });
   await expect(card).toBeVisible();
-  const sql = postgres(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
+  const sql = testClient(appDatabaseUrlFuer("belege-steuern"), { max: 1 });
   try {
     const [connection] = await sql<{ role: string; login_role: string }[]>`select current_user as role, session_user as login_role`;
     await expect(card.locator("dt")).toHaveText(["Aktuelle Rolle", "Anmelderolle"]);
@@ -455,7 +202,7 @@ test("Datenbankzugriff: tatsächliche Verbindungsrollen anzeigen, weitergehende 
 });
 
 test("Änderungsprotokoll: Kontenkollisionen getrennt von Manipulation melden (#787)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     // Bestand, dessen Nummern erst eine spätere Haben-Version reserviert hat; auch archivierte Konten wirken weiter.
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, archived_at, created_by)
@@ -484,7 +231,7 @@ test("Änderungsprotokoll: Kontenkollisionen getrennt von Manipulation melden (#
 });
 
 test("Änderungsprotokoll: Dateien prüfen meldet eine fehlende Belegdatei (#857)", async () => {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const sha256 = "e2e0".repeat(16);
   const card = page.getByRole("region", { name: "Änderungsprotokoll prüfen" });
   try {
@@ -733,7 +480,6 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
   expect(vorher.vorauszahlungen).toBeGreaterThan(0);
   expect(vorher.voranmeldungen).toBeGreaterThan(0);
 
-  // Zusammenveranlagung aus „Steuerdaten hinterlegen“: ein Kästchen für beide, der Ehegatte bleibt
   await go("/einstellungen?bereich=persoenlich");
   const taxpayer = page.getByRole("form", { name: "Persönliche Angaben" });
   const kaestchen = taxpayer.getByRole("checkbox", { name: "Keine Einkommensteuer-Vorauszahlungen festgesetzt" });
@@ -745,8 +491,6 @@ test("Keine Einkommensteuer-Vorauszahlungen: das Kästchen nimmt nur deren Hinwe
 
   await go("/einstellungen?bereich=persoenlich");
   await expect(kaestchen).toBeChecked();
-  await expect(taxpayer.getByLabel("Art")).toHaveValue("zusammen");
-  await expect(taxpayer.getByRole("group", { name: "Ehegatte (Person B)" }).getByLabel("Vorname")).toHaveValue("Erika");
   expect(await zaehlen()).toEqual({ vorauszahlungen: 0, voranmeldungen: vorher.voranmeldungen });
 
   // Abgewählt sind die Hinweise wieder da, für die folgenden Tests wie vorher
@@ -1008,18 +752,19 @@ test("Jahreserklärung: die Erklärungen stehen in einer nummerierten Reihenfolg
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const reihenfolge = page.getByRole("region", { name: "Reihenfolge der Erklärungen" });
   const eintraege = reihenfolge.getByRole("listitem");
-  await expect(eintraege).toHaveCount(3);
+  // Die Einkommensteuererklärung gibt man in Mein ELSTER ab (#2739): sie steht nicht in der Reihenfolge
+  await expect(eintraege).toHaveCount(2);
   await expect(eintraege.nth(0)).toContainText("Umsatzsteuer");
   await expect(eintraege.nth(1)).toContainText("Anlage EÜR");
-  await expect(eintraege.nth(2)).toContainText("Einkommensteuer");
   // Die Sprungleiste ist darin aufgegangen: nur noch die Abschnitte darunter
   await expect(page.getByRole("navigation", { name: "Abschnitte der Jahreserklärung" })).toHaveCount(0);
+  await expect(reihenfolge.getByRole("link", { name: "Für die Einkommensteuer" })).toHaveAttribute("href", "#est");
   await expect(reihenfolge.getByRole("link", { name: "Verlauf" })).toBeVisible();
   // Der nächste Schritt ist die erste Erklärung ohne Übermittlung und ohne Vermerk und verlinkt auf ihren Abschnitt
   const schritt = reihenfolge.locator("p", { hasText: "Nächster Schritt:" });
   await expect(schritt).toBeVisible();
   const ziel = await schritt.getByRole("link").getAttribute("href");
-  expect(ziel).toMatch(/^#(ust|euer|est)$/);
+  expect(ziel).toMatch(/^#(ust|euer)$/);
   await schritt.getByRole("link").click();
   await expect(page.locator(ziel!)).toBeInViewport();
 });
@@ -1135,7 +880,7 @@ test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine
     // Was ohne Hersteller-ID geht, steht zuerst; vermerkt steht dort die Karte des Vermerks
     await expect(spalte.locator(":scope > *").first(), art).toContainText(/In Mein ELSTER eintragen|Außerhalb von Haben abgegeben/);
   }
-  // In den Spalten der Erklärungen; „Belege von ELSTER“ darunter hat sein eigenes PIN-Feld
+  // In den Spalten der Erklärungen steht kein PIN-Feld
   const spalten = page.locator(".sticky-panel");
   await expect(spalten.getByLabel("Zertifikats-PIN").filter({ visible: true })).toHaveCount(0);
   await expect(spalten.getByRole("button", { name: "Nur prüfen" }).filter({ visible: true })).toHaveCount(0);
@@ -1221,94 +966,6 @@ test("Jahreserklärung: Nach dem Vermerk mit abweichendem Betrag steht der Hinwe
   await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
   await expect(karte).toContainText("Ein zweiter Vermerk ist nicht möglich.");
   await expect(karte.getByRole("status").filter({ hasText: "weicht vom gerechneten Wert" })).toBeVisible();
-});
-
-test("Jahreserklärung: Einkommensteuererklärung außerhalb von Haben vermerken, ohne Betrag (#1073)", async () => {
-  const jahr = YEAR - 1;
-  await go(`/jahreserklaerung/${jahr}`);
-  const est = page.getByRole("region", { name: `Einkommensteuererklärung ${jahr}`, exact: true });
-  const karte = await vermerkKarte(page, "est", jahr);
-  await karte.getByRole("button", { name: "Abgabe vermerken", exact: true }).click();
-
-  // Das Übermittlungsprotokoll der Einkommensteuer nennt keinen Steuerbetrag: kein Feld dafür, auch keine Schätzung
-  const dialog = page.getByRole("dialog", { name: `Einkommensteuererklärung ${jahr} als abgegeben vermerken` });
-  await expect(dialog.getByLabel("Tag der Abgabe", { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Betrag", { exact: true })).toHaveCount(0);
-  await dialog.getByLabel("Tag der Abgabe", { exact: true }).fill(`${jahr + 1}-09-29`);
-  await dialog.getByLabel("Transferticket", { exact: true }).fill("es7k2m9q4x1p");
-  await dialog.getByLabel("Begründung", { exact: true }).fill("Einkommensteuererklärung extern mit WISO abgegeben.");
-  await dialog.getByRole("button", { name: "Vermerken", exact: true }).click();
-
-  await expect(karte.locator("p", { hasText: `Abgegeben am 29.09.${jahr + 1}` })).toContainText("Betrag nicht vermerkt");
-  await expect(est).toContainText("Das Ergebnis steht erst mit dem Steuerbescheid fest");
-});
-
-test("Jahreserklärung: Speichern sperrt die Einkommensteuer-Maske wieder (#1098)", async () => {
-  const jahr = YEAR - 1;
-  await go(`/jahreserklaerung/${jahr}`);
-  const form = page.getByRole("form", { name: "Angaben zur Einkommensteuer" });
-
-  // Vermerkt ist die Maske zu. Ohne Vermerk gäbe es nichts zu sperren, deshalb legt der Test ihn hier an.
-  const karte = await vermerkKarte(page, "est", jahr);
-  const vermerken = karte.getByRole("button", { name: "Abgabe vermerken" });
-  if (await vermerken.isVisible().catch(() => false)) {
-    await vermerken.click();
-    const dialog = page.getByRole("dialog", { name: `Einkommensteuererklärung ${jahr} als abgegeben vermerken` });
-    await dialog.getByLabel("Tag der Abgabe").fill(`${jahr + 1}-01-05`);
-    await dialog.getByLabel("Transferticket").fill("et9f3k2m7q1xb");
-    await dialog.getByLabel("Begründung").fill("Einkommensteuererklärung außerhalb von Haben mit WISO abgegeben.");
-    // Der ESt-Vermerk trägt keinen Betrag (#1073): den gibt es erst mit dem Bescheid, deshalb steht im Dialog kein Feld
-    await expect(dialog.getByLabel("Betrag")).toHaveCount(0);
-    const haken = dialog.getByLabel("Abweichung geprüft und bewusst übernommen");
-    if (await haken.count()) await haken.check();
-    await dialog.getByRole("button", { name: "Vermerken" }).click();
-  }
-
-  // Nur die Felder der Maske: die Aufstellung der erklärten Zeilen steht mit einem Vermerk davor und hat eigene,
-  // immer bedienbare Eingaben (#1149)
-  const feld = form.locator("fieldset input").first();
-  const bearbeiten = form.getByRole("button", { name: "Angaben bearbeiten" });
-  // Sperren kann die Maske nur, was vermerkt ist; den Vermerk legt der Test oben selbst an. Kein Selbst-Überspringen:
-  // Fehlt der Vermerk oder die Karte dazu, ist das ein echter Fehler und der Lauf gehört rot (#1098).
-  await expect(bearbeiten).toBeVisible();
-  await expect(feld).toBeDisabled();
-
-  // Mit Vermerk und noch keiner gespeicherten Zeile muss die Eingabe offen stehen, sonst ließen sich die Anlagen
-  // der Einkommensteuer nie erfassen (#1149)
-  await expect(form.getByText("Zeilenwerte aus dem Übermittlungsprotokoll")).toBeVisible();
-  await expect(form.getByText("noch nicht erfasst")).toBeVisible();
-
-  // Die Aufstellung bringt kein eigenes <form> mit. Ein <form> im <form> ist nach HTML ungültig: der Browser wirft
-  // das innere Start-Tag weg, sein </form> schließt das äußere, und fieldset, Hinweis und der Fuß mit „Angaben
-  // speichern" lägen außerhalb (#1084). Geprüft wird das ausgelieferte HTML, so wie der Browser es liest — nicht der
-  // nach der Hydration zusammengesetzte Baum, in dem ein verschachteltes Formular stehen bliebe.
-  const ausgeliefert = await (await page.request.get(page.url())).text();
-  const formular = await page.evaluate((html) => {
-    const geparst = new DOMParser().parseFromString(html, "text/html");
-    return { forms: geparst.querySelectorAll("form").length, verschachtelt: geparst.querySelectorAll("form form").length };
-  }, ausgeliefert);
-  expect(formular.forms).toBeGreaterThan(0);
-  expect(formular.verschachtelt).toBe(0);
-
-  // Aufgeschlossen wird nur gelesen, bis jemand speichert. Der Klick geht als Zeigerklick dorthin, wo der Mensch
-  // klickt: „Angaben bearbeiten“ steht rechts im Fuß, „Angaben speichern“ links. Stünden beide an derselben Stelle,
-  // träfe das Loslassen schon den Absende-Knopf, und die leere Maske speicherte und sperrte sich selbst (#1098, #1141).
-  await bearbeiten.scrollIntoViewIfNeeded();
-  const kasten = await bearbeiten.boundingBox();
-  if (!kasten) throw new Error("„Angaben bearbeiten“ hat keine Fläche");
-  await page.mouse.move(kasten.x + kasten.width / 2, kasten.y + kasten.height / 2);
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(form.getByRole("button", { name: "Angaben speichern" })).toBeVisible();
-  await expect(feld).toBeEnabled();
-  // Der Fehlklick speichert nichts: der Hinweis kommt erst mit dem Speichern weiter unten
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toHaveCount(0);
-
-  await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(form.getByRole("status").filter({ hasText: "Angaben gespeichert." })).toBeVisible();
-  // Nach dem Speichern wieder zu: kein Dauerbearbeiten, der Knopf heißt wieder „Angaben bearbeiten"
-  await expect(bearbeiten).toBeVisible();
-  await expect(feld).toBeDisabled();
 });
 
 test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997)", async () => {

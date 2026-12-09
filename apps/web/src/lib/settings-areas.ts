@@ -5,7 +5,7 @@
     Die IDs bleiben, alte Links und Mails führen mit ?bereich=… weiter dorthin. */
 export const SETTINGS_AREAS = [
   { id: "firma", gruppe: "haeufig", label: "Firma", hint: "Anschrift, Steuern, Bank, Mahnwesen", keywords: "Handelsregister Privatanteile Basiszinssatz" },
-  { id: "persoenlich", gruppe: "haeufig", label: "Persönliche Angaben", hint: "Steuer-ID, Veranlagung, Ehegatte" },
+  { id: "persoenlich", gruppe: "haeufig", label: "Persönliche Angaben", hint: "Steuer-ID, Name, Geburtsdatum" },
   { id: "rechnungen", gruppe: "haeufig", label: "Rechnungen", hint: "Nummern, Zahlungspläne, Anhänge" },
   { id: "gestaltung", gruppe: "haeufig", label: "Beleggestaltung", hint: "Logo, Briefpapier, Farbe, Fußzeile" },
   { id: "elster", gruppe: "haeufig", label: "ELSTER", hint: "Zertifikat und Übermittlung", keywords: "ERiC" },

@@ -30,11 +30,10 @@ export async function vermerkeAufklappen(page: Page, jahr: number): Promise<void
  * und UG auch für Körperschaft- und Gewerbesteuer (#2174). Klappt ihn für `art` auf und gibt die Karte zurück; ist die
  * Erklärung schon vermerkt, steht die Karte ohne Abschnitt da.
  */
-export async function vermerkKarte(page: Page, art: "ust" | "euer" | "est" | "kst" | "gewst", jahr: number): Promise<Locator> {
+export async function vermerkKarte(page: Page, art: "ust" | "euer" | "kst" | "gewst", jahr: number): Promise<Locator> {
   const titel = {
     ust: "Umsatzsteuererklärung",
     euer: "Anlage EÜR",
-    est: "Einkommensteuererklärung",
     kst: "Körperschaftsteuererklärung",
     gewst: "Gewerbesteuererklärung",
   }[art];

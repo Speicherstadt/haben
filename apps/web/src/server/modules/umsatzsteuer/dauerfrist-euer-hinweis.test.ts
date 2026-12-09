@@ -162,7 +162,6 @@ describe.skipIf(!testDatabaseUrl)("Dauerfriständerung nach übermittelter EÜR/
           return kind === "abgelehnt" ? { ...result, ok: false, code: 1, message: "Testablehnung" } : result;
         },
         fetchPostfach: (...args) => fake.fetchPostfach(...args),
-        fetchBelege: (...args) => fake.fetchBelege(...args),
       };
       expect(
         await dauerfrist.submitDauerfrist(actor, client, {

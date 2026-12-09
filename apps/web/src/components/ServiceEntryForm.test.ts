@@ -9,8 +9,8 @@ vi.mock("../server/functions/leistungen.ts", () => ({ saveServiceEntry: () => {}
 
 import { ServiceEntryForm } from "./ServiceEntryForm.tsx";
 
-const aktiv = { id: "00000000-0000-4000-8000-000000000001", name: "Rheinpixel GmbH", hourlyRateCents: 9500, inactive: false };
-const archiviert = { id: "00000000-0000-4000-8000-000000000002", name: "Altkunde GmbH", hourlyRateCents: 8000, inactive: true };
+const aktiv = { id: "00000000-0000-4000-8000-000000000001", name: "Rheinpixel GmbH", hourlyRateCents: 9500, eintraege: 0, inactive: false };
+const archiviert = { id: "00000000-0000-4000-8000-000000000002", name: "Altkunde GmbH", hourlyRateCents: 8000, eintraege: 1, inactive: true };
 const customers = [aktiv, archiviert];
 
 /** Die Option, die das Select des Kunden gewählt zeigt; null, wenn keine (dann wählt der Browser die erste angebotene) */

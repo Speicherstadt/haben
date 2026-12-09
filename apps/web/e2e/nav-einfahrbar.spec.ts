@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { SCHLIESSEN_NACH } from "../src/lib/flyout-zeiten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Einfahrbare Seitenleiste am Desktop: prüft Einklappen auf 64 px, Beibehalten beim Neuladen ohne Sprung,
@@ -14,7 +14,7 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Hauptnavigatio
 
 test("klappt am Desktop ein, bleibt beim Neuladen schmal und bedient Flyouts per Tastatur", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
 
   const navEl = nav(page);
   const breiteAusgeklappt = await navEl.evaluate((el) => Math.round(el.getBoundingClientRect().width));
@@ -27,7 +27,8 @@ test("klappt am Desktop ein, bleibt beim Neuladen schmal und bedient Flyouts per
 
   // Neuladen behält die schmale Leiste sofort bei
   // Der Server liefert die schmale Leiste schon fertig; bedienen lässt sie sich erst nach dem Hydrieren
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
   const breiteNachReload = await nav(page).evaluate((el) => Math.round(el.getBoundingClientRect().width));
   expect(breiteNachReload).toBe(64);
@@ -85,7 +86,7 @@ test("klappt am Desktop ein, bleibt beim Neuladen schmal und bedient Flyouts per
 
 test("eingeklappt öffnen Lupe und Strg+K die Befehlspalette, ein offenes Flyout schließt dabei", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
 
   const suche = nav(page).getByRole("button", { name: "Suche", exact: true });
@@ -119,7 +120,7 @@ test("eingeklappt öffnen Lupe und Strg+K die Befehlspalette, ein offenes Flyout
 
 test("eingeklappt: Überfahren öffnet die Gruppe, Hinweise statt title, aktiv anders als offen, Knopf ganz unten", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/rechnungen", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen");
 
   // Ausgeklappt steht der Knopf als Letztes in der Leiste, unter der Versionsnummer
   const einklappen = nav(page).getByRole("button", { name: "Seitenleiste einklappen" });
@@ -188,7 +189,7 @@ test("eingeklappt: Überfahren öffnet die Gruppe, Hinweise statt title, aktiv a
 
 test("eingeklappt liefert schon der Server die schmale Leiste, damit beim Laden nichts nachrückt", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   const html = await (await page.request.get("/rechnungen")).text();
   expect(html).toContain("nav-rail-trigger");
@@ -197,7 +198,7 @@ test("eingeklappt liefert schon der Server die schmale Leiste, damit beim Laden 
 test("eingeklappt: von Gruppe zu Gruppe bleibt das neue Flyout offen, das Schließen der alten trifft es nicht", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.clock.install();
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
   const ausgaben = nav(page).getByRole("button", { name: "Ausgaben" });
@@ -214,7 +215,7 @@ test("eingeklappt: von Gruppe zu Gruppe bleibt das neue Flyout offen, das Schlie
 
 test("eingeklappt liegen Hinweis und Flyout über dem stehenden Seitenkopf", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/leistungen", { waitUntil: "networkidle" });
+  await gehe(page, "/leistungen");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   const suche = nav(page).getByRole("button", { name: "Suche", exact: true });
   await suche.hover();
@@ -243,7 +244,7 @@ test("eingeklappt liegen Hinweis und Flyout über dem stehenden Seitenkopf", asy
 
 test("eingeklappt zeigt die Marke beim Überfahren „Haben“ und die Firma, in der man bucht", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   const firma = (await nav(page).locator(".brand-firma").textContent())?.trim();
   expect(firma).toBeTruthy();
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
@@ -258,7 +259,7 @@ test("eingeklappt zeigt die Marke beim Überfahren „Haben“ und die Firma, in
 test("eingeklappt: ein Klick heftet das überfahrene Flyout an, Esc hält den Hinweis aus, solange der Zeiger auf dem Symbol bleibt", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.clock.install();
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
 
   const geld = nav(page).getByRole("button", { name: "Geld" });
@@ -289,7 +290,7 @@ test("eingeklappt: ein Klick heftet das überfahrene Flyout an, Esc hält den Hi
 
 test("eingeklappt: ein per Fokus gezeigter und mit Esc ausgeblendeter Hinweis bleibt aus, wenn die Maus über die Seite zieht", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   const uebersicht = nav(page).getByRole("link", { name: "Übersicht" });
   const hinweis = uebersicht.locator(".nav-tip");
@@ -311,7 +312,7 @@ test("eingeklappt: ein per Fokus gezeigter und mit Esc ausgeblendeter Hinweis bl
 
 test("eingeklappt gespeichert, aber schmal: Esc über der Marke geht an die Seite, weil kein Hinweis zu sehen ist", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   await page.setViewportSize({ width: 800, height: 800 });
   await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
@@ -330,7 +331,7 @@ test("eingeklappt gespeichert, aber schmal: Esc über der Marke geht an die Seit
 
 test("Strg+B klappt die Seitenleiste am Desktop ein und aus, nicht in Eingabefeldern", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   const einklappen = nav(page).getByRole("button", { name: "Seitenleiste einklappen" });
   await expect(einklappen).toHaveAttribute("aria-keyshortcuts", "Control+B Meta+B");
   await page.keyboard.press("Control+b");
@@ -339,7 +340,7 @@ test("Strg+B klappt die Seitenleiste am Desktop ein und aus, nicht in Eingabefel
   await expect(page.locator("html")).not.toHaveAttribute("data-nav");
 
   // In einem Feld bleibt Strg+B beim Feld: Fett in den Textfeldern der Belege, außerhalb eines Dialogs
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   const feld = page.locator(".format-field textarea").first();
   await feld.fill("Bitte zahlen");
   await feld.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(6, 12));
@@ -350,7 +351,7 @@ test("Strg+B klappt die Seitenleiste am Desktop ein und aus, nicht in Eingabefel
 
 test("eingeklappt: Pfeiltasten wandern durch Leiste und Flyout, → öffnet, ← schließt", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
 
   const uebersicht = nav(page).getByRole("link", { name: "Übersicht" });
@@ -377,7 +378,7 @@ test("eingeklappt: Pfeiltasten wandern durch Leiste und Flyout, → öffnet, ←
 test("eingeklappt: → in ein überfahrenes Flyout heftet es an, die Maus schließt es danach nicht", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.clock.install();
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
 
   const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
@@ -397,7 +398,7 @@ test("eingeklappt: → in ein überfahrenes Flyout heftet es an, die Maus schlie
 
 test("eingeklappt: kein Pfeil aus Leiste oder Flyout erreicht die Seite", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
   // Steht für die Tasten der Seite, etwa ← → in der Beleg-Ansicht (vorheriger, nächster Beleg)
   await page.evaluate(() => {
@@ -425,7 +426,7 @@ test("eingeklappt: kein Pfeil aus Leiste oder Flyout erreicht die Seite", async 
 
 test("eingeklappt: Marke und Lupe gehören zum Kreis der Symbole für ↑/↓", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
 
   const marke = nav(page).locator(".brand");
@@ -444,7 +445,7 @@ test("eingeklappt: Marke und Lupe gehören zum Kreis der Symbole für ↑/↓", 
 
 test("Strg+B mit dem Fokus in der Leiste legt ihn auf den Knopf der sichtbaren Fassung", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/", { waitUntil: "networkidle" });
+  await gehe(page, "/");
   await nav(page).locator(".nav-variante-voll").getByRole("link", { name: "Übersicht" }).focus();
   await page.keyboard.press("Control+b");
   await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");

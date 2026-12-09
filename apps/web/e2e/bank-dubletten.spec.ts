@@ -2,7 +2,8 @@ import { type EbTransaction, enableBankingStatement } from "@haben/import";
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { einrichten, gehe, searchCombobox } from "./einrichtung.ts";
+import { einrichten, searchCombobox } from "./einrichtung.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 const DURCHLAUF = "bank-dubletten";
 const URSPRUENGLICH = "TEST K UNDENREFERENZ X0";
@@ -187,7 +188,7 @@ test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ pa
     const memo = umsaetze.getByRole("link").filter({ hasText: "General Authorization" });
     await memo.click();
     await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
-    await page.waitForLoadState("networkidle");
+    await warteAufSeite(page);
     await expect(page.getByRole("complementary", { name: "Zuordnung" })).toContainText("General Authorization");
     await expect(offene(2)).toBeVisible();
     await page.getByRole("button", { name: "Ist eine Dublette von …", exact: true }).click();

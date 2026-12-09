@@ -70,6 +70,8 @@ export interface DeliveryAddress extends Address {
 export interface Buyer extends Address {
   name: string;
   email?: string;
+  /** BT-58 Kontakt-E-Mail (#912), fehlt = wie email */
+  kontaktEmail?: string;
   ustId?: string;
   ansprechpartner?: Ansprechpartner;
   /** Leitweg-ID öffentlicher Auftraggeber (BT-10) */
