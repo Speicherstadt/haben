@@ -1,9 +1,12 @@
 import type { Zeitraum } from "./bwa-zeitraum.ts";
+import { addDays } from "./holidays.ts";
 
 /*
  * Kalenderjahr und Wirtschaftsjahr (#701). Jede Stelle mit Jahresbezug wählt eine der beiden Familien. Das Wirtschaftsjahr
  * ist der Zeitraum, für den die Firma regelmäßig Abschlüsse macht (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 Satz 1 KStG),
  * also ihr Geschäftsjahr; wo der Code Geschäftsjahr sagt, ist dasselbe gemeint.
+ * Quellen: https://www.gesetze-im-internet.de/estg/__4a.html, https://www.gesetze-im-internet.de/kstg_1977/__7.html,
+ * https://www.gesetze-im-internet.de/estdv_1955/__8b.html
  *
  * Die Einstellung entspricht den Firmendaten: Das Wirtschaftsjahr beginnt am 1. des Monats `beginnMonat` (Vorgabe
  * Januar). Eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV, ab Teil 3 aus einer eigenen Tabelle) ändert den Beginnmonat ab `ab`,
@@ -48,11 +51,6 @@ export const WIRTSCHAFTSJAHR_KALENDERJAHR: WirtschaftsjahrEinstellung = { beginn
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (jahr: number, monat: number, tag: number) => `${jahr}-${pad(monat)}-${pad(tag)}`;
 const teile = (datum: string) => datum.split("-").map(Number) as [number, number, number];
-
-function tagDavor(datum: string): string {
-  const [j, m, t] = teile(datum);
-  return new Date(Date.UTC(j, m - 1, t - 1)).toISOString().slice(0, 10);
-}
 
 /** Kalenderjahr eines ISO-Datums */
 export const kalenderjahr = (datum: string): number => teile(datum)[0];
@@ -103,7 +101,7 @@ export function wirtschaftsjahrZu(datum: string, einstellung: WirtschaftsjahrEin
   const [j, m] = teile(datum);
   const startJahr = m >= beginnMonat ? j : j - 1;
   const regulaerVon = iso(startJahr, beginnMonat, 1);
-  const bis = tagDavor(iso(startJahr + 1, beginnMonat, 1));
+  const bis = addDays(iso(startJahr + 1, beginnMonat, 1), -1);
   let von = regulaerVon;
   if (umstellung && umstellung.ab > von) von = umstellung.ab;
   if (gruendung && gruendung > von) von = gruendung;
@@ -118,7 +116,7 @@ export function wirtschaftsjahreIm(jahr: number, einstellung: WirtschaftsjahrEin
     if (einstellung.gruendung && datum < einstellung.gruendung) break;
     const wj = wirtschaftsjahrZu(datum, einstellung);
     if (wj.jahr === jahr) ergebnis.unshift(wj);
-    datum = tagDavor(wj.von);
+    datum = addDays(wj.von, -1);
   }
   return ergebnis;
 }
