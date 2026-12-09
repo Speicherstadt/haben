@@ -4,7 +4,7 @@ import { bwaZeitraum } from "./bwa-zeitraum.ts";
 import {
   WIRTSCHAFTSJAHR_KALENDERJAHR,
   kalenderjahr,
-  pruefeWirtschaftsjahrFolge,
+  pruefeWirtschaftsjahrEinstellung,
   wirtschaftsjahr,
   wirtschaftsjahrBis,
   wirtschaftsjahreIm,
@@ -12,7 +12,8 @@ import {
   type WirtschaftsjahrEinstellung,
 } from "./wirtschaftsjahr.ts";
 
-const OKTOBER: WirtschaftsjahrEinstellung = { folge: [{ gueltigAb: "1900-10-01", beginnMonat: 10 }] };
+// Wie die Firmendaten: Beginnmonat (company.wirtschaftsjahr_beginn), Gründungstag (company.founded_on), Umstellungen erst ab Teil 3
+const OKTOBER: WirtschaftsjahrEinstellung = { beginnMonat: 10 };
 const ab = (gruendung: string, e = OKTOBER): WirtschaftsjahrEinstellung => ({ ...e, gruendung });
 
 describe("Kalenderjahr als Wirtschaftsjahr: wie bisher in Haben", () => {
@@ -42,19 +43,19 @@ describe("Beginn Oktober", () => {
     expect(wirtschaftsjahrZu("2026-09-30", OKTOBER)).toMatchObject({ von: "2025-10-01", bis: "2026-09-30", jahr: 2026 });
   });
 
-  it("der erste Zeitraum gilt auch vor seinem Datum", () => {
-    const spaet = { folge: [{ gueltigAb: "2026-10-01", beginnMonat: 10 }] };
-    expect(wirtschaftsjahrZu("2025-05-01", spaet)).toEqual({ von: "2024-10-01", bis: "2025-09-30", jahr: 2025, bezeichnung: "2024/25", rumpf: false });
+  it("ohne Gründungstag gilt der Beginnmonat auch für alle Daten vor der ersten Umstellung", () => {
+    const spaeter = { beginnMonat: 10, umstellungen: [{ ab: "2027-10-01", beginnMonat: 1 }] };
+    expect(wirtschaftsjahrZu("2025-05-01", spaeter)).toEqual({ von: "2024-10-01", bis: "2025-09-30", jahr: 2025, bezeichnung: "2024/25", rumpf: false });
   });
 
   it("Beginn Dezember: 01.12.2026 bis 30.11.2027", () => {
-    const dezember = { folge: [{ gueltigAb: "1900-12-01", beginnMonat: 12 }] };
+    const dezember = { beginnMonat: 12 };
     expect(wirtschaftsjahrZu("2026-12-01", dezember)).toMatchObject({ von: "2026-12-01", bis: "2027-11-30", jahr: 2027 });
     expect(wirtschaftsjahrZu("2026-11-30", dezember)).toMatchObject({ von: "2025-12-01", bis: "2026-11-30", jahr: 2026 });
   });
 
   it("Beginn März endet im Schaltjahr am 29.02.", () => {
-    const maerz = { folge: [{ gueltigAb: "1900-03-01", beginnMonat: 3 }] };
+    const maerz = { beginnMonat: 3 };
     expect(wirtschaftsjahrZu("2027-03-01", maerz)).toMatchObject({ von: "2027-03-01", bis: "2028-02-29", jahr: 2028 });
     expect(wirtschaftsjahrZu("2028-03-01", maerz)).toMatchObject({ bis: "2029-02-28" });
   });
@@ -76,6 +77,10 @@ describe("Rumpfwirtschaftsjahr bei Gründung (§ 8b Satz 2 Nr. 1 EStDV)", () => 
     expect(wirtschaftsjahr(2027, e)).toEqual({ von: "2026-11-15", bis: "2027-09-30", jahr: 2027, bezeichnung: "2026/27", rumpf: true });
   });
 
+  it("ohne Gründungstag (founded_on leer) wie ohne Angabe", () => {
+    expect(wirtschaftsjahrZu("2026-04-20", { beginnMonat: 10, gruendung: null })).toEqual(wirtschaftsjahrZu("2026-04-20", OKTOBER));
+  });
+
   it("Gründung am regulären Beginn ist kein Rumpfwirtschaftsjahr", () => {
     expect(wirtschaftsjahrZu("2026-12-01", ab("2026-10-01"))).toMatchObject({ von: "2026-10-01", rumpf: false });
   });
@@ -92,8 +97,9 @@ describe("Rumpfwirtschaftsjahr bei Gründung (§ 8b Satz 2 Nr. 1 EStDV)", () => 
 });
 
 describe("Umstellung (§ 8b Satz 2 Nr. 2 EStDV)", () => {
-  const umstellung = (gueltigAb: string, beginnMonat: number): WirtschaftsjahrEinstellung => ({
-    folge: [...OKTOBER.folge, { gueltigAb, beginnMonat }],
+  const umstellung = (datum: string, beginnMonat: number): WirtschaftsjahrEinstellung => ({
+    ...OKTOBER,
+    umstellungen: [{ ab: datum, beginnMonat }],
   });
 
   it("zurück zum Kalenderjahr: 2027 enden zwei Wirtschaftsjahre, das zweite ein Rumpfwirtschaftsjahr", () => {
@@ -123,41 +129,32 @@ describe("Umstellung (§ 8b Satz 2 Nr. 2 EStDV)", () => {
   });
 
   it("vom Kalenderjahr auf Oktober: Rumpfwirtschaftsjahr 01.01.2027 bis 30.09.2027", () => {
-    const e = { folge: [...WIRTSCHAFTSJAHR_KALENDERJAHR.folge, { gueltigAb: "2027-01-01", beginnMonat: 10 }] };
+    const e = { ...WIRTSCHAFTSJAHR_KALENDERJAHR, umstellungen: [{ ab: "2027-01-01", beginnMonat: 10 }] };
     expect(wirtschaftsjahr(2026, e)).toMatchObject({ von: "2026-01-01", bis: "2026-12-31", rumpf: false });
     expect(wirtschaftsjahr(2027, e)).toEqual({ von: "2027-01-01", bis: "2027-09-30", jahr: 2027, bezeichnung: "2027", rumpf: true });
     expect(wirtschaftsjahr(2028, e)).toMatchObject({ von: "2027-10-01", bis: "2028-09-30", rumpf: false });
   });
 });
 
-describe("Prüfung der Folge", () => {
+describe("Prüfung der Einstellung", () => {
+  const um = (...umstellungen: { ab: string; beginnMonat: number }[]): WirtschaftsjahrEinstellung => ({ ...OKTOBER, umstellungen });
   it.each([
-    { was: "leer", folge: [], meldung: "leer" },
-    { was: "Monat 13", folge: [{ gueltigAb: "1900-01-01", beginnMonat: 13 }], meldung: "zwischen 1 und 12" },
-    { was: "Monat 0", folge: [{ gueltigAb: "1900-01-01", beginnMonat: 0 }], meldung: "zwischen 1 und 12" },
-    { was: "Monat 1,5", folge: [{ gueltigAb: "1900-01-01", beginnMonat: 1.5 }], meldung: "zwischen 1 und 12" },
-    { was: "Datum im Monat 13", folge: [{ gueltigAb: "1900-13-01", beginnMonat: 1 }], meldung: "Monatserster" },
+    { was: "Beginnmonat 13", e: { beginnMonat: 13 }, meldung: "zwischen 1 und 12" },
+    { was: "Beginnmonat 0", e: { beginnMonat: 0 }, meldung: "zwischen 1 und 12" },
+    { was: "Beginnmonat 1,5", e: { beginnMonat: 1.5 }, meldung: "zwischen 1 und 12" },
+    { was: "Umstellung auf Monat 13", e: um({ ab: "2027-10-01", beginnMonat: 13 }), meldung: "zwischen 1 und 12" },
+    { was: "Umstellung im Monat 13", e: um({ ab: "2027-13-01", beginnMonat: 1 }), meldung: "Monatserster" },
+    { was: "Umstellung nicht am Monatsersten", e: um({ ab: "2027-10-15", beginnMonat: 1 }), meldung: "Monatserster" },
+    { was: "Umstellung auf denselben Beginnmonat", e: um({ ab: "2027-10-01", beginnMonat: 10 }), meldung: "keine Umstellung" },
     {
-      was: "Umstellung auf denselben Beginnmonat",
-      folge: [OKTOBER.folge[0]!, { gueltigAb: "2027-10-01", beginnMonat: 10 }],
-      meldung: "keine Umstellung",
-    },
-    { was: "kein Monatserster", folge: [{ gueltigAb: "1900-01-15", beginnMonat: 1 }], meldung: "Monatserster" },
-    {
-      was: "nicht aufsteigend",
-      folge: [{ gueltigAb: "2027-10-01", beginnMonat: 10 }, { gueltigAb: "2026-10-01", beginnMonat: 1 }],
+      was: "Umstellungen nicht aufsteigend",
+      e: um({ ab: "2027-10-01", beginnMonat: 1 }, { ab: "2026-10-01", beginnMonat: 10 }),
       meldung: "nicht nach",
     },
-    {
-      was: "Umstellung mitten im Wirtschaftsjahr",
-      folge: [OKTOBER.folge[0]!, { gueltigAb: "2027-07-01", beginnMonat: 1 }],
-      meldung: "nicht am Beginn",
-    },
-  ])("lehnt ab: $was", ({ folge, meldung }) => {
-    expect(() => pruefeWirtschaftsjahrFolge(folge)).toThrow(meldung);
-  });
-
-  it("lehnt einen Gründungstag ab, der kein ISO-Datum ist", () => {
-    expect(() => wirtschaftsjahrZu("2026-04-20", ab("2026-3-15"))).toThrow("kein Datum");
+    { was: "Umstellung mitten im Wirtschaftsjahr", e: um({ ab: "2027-07-01", beginnMonat: 1 }), meldung: "nicht am Beginn" },
+    { was: "Gründungstag kein ISO-Datum", e: ab("2026-3-15"), meldung: "kein Datum" },
+  ])("lehnt ab: $was", ({ e, meldung }) => {
+    expect(() => pruefeWirtschaftsjahrEinstellung(e)).toThrow(meldung);
+    expect(() => wirtschaftsjahrZu("2026-04-20", e)).toThrow(meldung);
   });
 });
