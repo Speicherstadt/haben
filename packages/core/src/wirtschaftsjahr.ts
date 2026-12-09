@@ -5,28 +5,32 @@ import type { Zeitraum } from "./bwa-zeitraum.ts";
  * ist der Zeitraum, für den die Firma regelmäßig Abschlüsse macht (§ 4a Abs. 1 Satz 2 Nr. 2 EStG, § 7 Abs. 4 Satz 1 KStG),
  * also ihr Geschäftsjahr; wo der Code Geschäftsjahr sagt, ist dasselbe gemeint.
  *
- * Das Wirtschaftsjahr folgt einer nur anhängbaren Folge von Zeiträumen: Ab `gueltigAb` beginnt es am 1. des Monats
- * `beginnMonat`. Ein späterer Zeitraum ist eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV): Er beginnt dort, wo nach der alten
- * Regel ein Wirtschaftsjahr begonnen hätte, und das erste Wirtschaftsjahr danach endet am nächsten Ende nach der neuen
- * Regel (Rumpfwirtschaftsjahr). Der erste Zeitraum gilt auch vor seinem Datum. Bei Gründung beginnt das erste
- * Wirtschaftsjahr am Gründungstag (§ 8b Satz 2 Nr. 1 EStDV).
+ * Die Einstellung entspricht den Firmendaten: Das Wirtschaftsjahr beginnt am 1. des Monats `beginnMonat` (Vorgabe
+ * Januar). Eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV, ab Teil 3 aus einer eigenen Tabelle) ändert den Beginnmonat ab `ab`,
+ * ohne den Beginnmonat davor zu ändern: Sie beginnt dort, wo nach der alten Regel ein Wirtschaftsjahr begonnen hätte, und
+ * das erste Wirtschaftsjahr danach endet am nächsten Ende nach der neuen Regel (Rumpfwirtschaftsjahr). Das erste
+ * Wirtschaftsjahr beginnt am Gründungstag (§ 8b Satz 2 Nr. 1 EStDV), bei GmbH und UG dem Tag der notariellen Beurkundung;
+ * Daten davor gehören zu keinem Wirtschaftsjahr der Firma.
  *
  * Ein Wirtschaftsjahr ist durch sein Ende (`bis`, den Abschlussstichtag) bestimmt. „Jahr“ ist das Kalenderjahr, in dem es
  * endet (§ 4a Abs. 2 Nr. 2 EStG, § 7 Abs. 4 Satz 2 KStG). Nach einer Umstellung können zwei Wirtschaftsjahre im selben
  * Kalenderjahr enden, bei der Umstellung zurück zum Kalenderjahr immer.
  */
 
-export interface WirtschaftsjahrZeitraum {
-  /** Erster Tag, ab dem die Regel gilt (ISO-Datum, Monatserster) */
-  gueltigAb: string;
-  /** Monat, in dem das Wirtschaftsjahr beginnt, 1–12 */
+export interface WirtschaftsjahrUmstellung {
+  /** Erster Tag mit dem neuen Beginnmonat (ISO-Datum, Monatserster) */
+  ab: string;
+  /** Neuer Beginnmonat, 1–12 */
   beginnMonat: number;
 }
 
 export interface WirtschaftsjahrEinstellung {
-  folge: readonly WirtschaftsjahrZeitraum[];
-  /** Gründungstag: Beginn des ersten Wirtschaftsjahres; Daten davor gehören zu keinem */
-  gruendung?: string;
+  /** Monat, in dem das Wirtschaftsjahr beginnt, 1–12 (company.wirtschaftsjahr_beginn) */
+  beginnMonat: number;
+  /** Gründungstag, Beginn des ersten Wirtschaftsjahres (company.founded_on) */
+  gruendung?: string | null;
+  /** Umstellungen in zeitlicher Folge, erst ab Teil 3 */
+  umstellungen?: readonly WirtschaftsjahrUmstellung[];
 }
 
 export interface Wirtschaftsjahr extends Zeitraum {
@@ -39,7 +43,7 @@ export interface Wirtschaftsjahr extends Zeitraum {
 }
 
 /** Firma mit Kalenderjahr als Wirtschaftsjahr, ohne Gründungstag */
-export const WIRTSCHAFTSJAHR_KALENDERJAHR: WirtschaftsjahrEinstellung = { folge: [{ gueltigAb: "1900-01-01", beginnMonat: 1 }] };
+export const WIRTSCHAFTSJAHR_KALENDERJAHR: WirtschaftsjahrEinstellung = { beginnMonat: 1 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (jahr: number, monat: number, tag: number) => `${jahr}-${pad(monat)}-${pad(tag)}`;
@@ -57,24 +61,29 @@ export const kalenderjahr = (datum: string): number => teile(datum)[0];
 const istDatum = (datum: string): boolean =>
   /^\d{4}-\d{2}-\d{2}$/.test(datum) && !Number.isNaN(Date.parse(datum)) && new Date(datum).toISOString().slice(0, 10) === datum;
 
+function pruefeMonat(beginnMonat: number): void {
+  if (!Number.isInteger(beginnMonat) || beginnMonat < 1 || beginnMonat > 12) {
+    throw new RangeError(`Beginnmonat ${beginnMonat} liegt nicht zwischen 1 und 12.`);
+  }
+}
+
 /**
- * Prüft die Folge: nicht leer, Monate 1–12, aufsteigend, jede Umstellung an einem regulären Beginn der alten Regel und
- * auf einen anderen Beginnmonat
+ * Prüft die Einstellung: Beginnmonate 1–12, Gründungstag ein Datum, Umstellungen aufsteigend, jede an einem regulären
+ * Beginn der alten Regel und auf einen anderen Beginnmonat
  */
-export function pruefeWirtschaftsjahrFolge(folge: readonly WirtschaftsjahrZeitraum[]): void {
-  if (folge.length === 0) throw new RangeError("Die Folge der Wirtschaftsjahre ist leer.");
-  folge.forEach((z, i) => {
-    if (!Number.isInteger(z.beginnMonat) || z.beginnMonat < 1 || z.beginnMonat > 12) {
-      throw new RangeError(`Beginnmonat ${z.beginnMonat} liegt nicht zwischen 1 und 12.`);
+export function pruefeWirtschaftsjahrEinstellung({ beginnMonat, gruendung, umstellungen = [] }: WirtschaftsjahrEinstellung): void {
+  pruefeMonat(beginnMonat);
+  if (gruendung != null && !istDatum(gruendung)) throw new RangeError(`Gründungstag ${gruendung} ist kein Datum.`);
+  umstellungen.forEach((u, i) => {
+    pruefeMonat(u.beginnMonat);
+    if (!istDatum(u.ab) || !u.ab.endsWith("-01")) throw new RangeError(`${u.ab} ist kein Monatserster.`);
+    const vorher = umstellungen[i - 1];
+    if (vorher && u.ab <= vorher.ab) throw new RangeError(`Die Umstellung am ${u.ab} liegt nicht nach ${vorher.ab}.`);
+    const alterMonat = vorher?.beginnMonat ?? beginnMonat;
+    if (teile(u.ab)[1] !== alterMonat) {
+      throw new RangeError(`Die Umstellung am ${u.ab} liegt nicht am Beginn eines Wirtschaftsjahres der alten Regel.`);
     }
-    if (!istDatum(z.gueltigAb) || !z.gueltigAb.endsWith("-01")) throw new RangeError(`${z.gueltigAb} ist kein Monatserster.`);
-    const vorher = folge[i - 1];
-    if (!vorher) return;
-    if (z.gueltigAb <= vorher.gueltigAb) throw new RangeError(`Die Umstellung am ${z.gueltigAb} liegt nicht nach ${vorher.gueltigAb}.`);
-    if (teile(z.gueltigAb)[1] !== vorher.beginnMonat) {
-      throw new RangeError(`Die Umstellung am ${z.gueltigAb} liegt nicht am Beginn eines Wirtschaftsjahres der alten Regel.`);
-    }
-    if (z.beginnMonat === vorher.beginnMonat) throw new RangeError(`Am ${z.gueltigAb} ist keine Umstellung: der Beginnmonat bleibt ${z.beginnMonat}.`);
+    if (u.beginnMonat === alterMonat) throw new RangeError(`Am ${u.ab} ist keine Umstellung: der Beginnmonat bleibt ${u.beginnMonat}.`);
   });
 }
 
@@ -86,17 +95,17 @@ function bezeichnung(von: string, bis: string): string {
 
 /** Das Wirtschaftsjahr, zu dem ein Datum gehört */
 export function wirtschaftsjahrZu(datum: string, einstellung: WirtschaftsjahrEinstellung): Wirtschaftsjahr {
-  const { folge, gruendung } = einstellung;
-  pruefeWirtschaftsjahrFolge(folge);
-  if (gruendung !== undefined && !istDatum(gruendung)) throw new RangeError(`Gründungstag ${gruendung} ist kein Datum.`);
+  pruefeWirtschaftsjahrEinstellung(einstellung);
+  const { gruendung } = einstellung;
   if (gruendung && datum < gruendung) throw new RangeError(`${datum} liegt vor der Gründung am ${gruendung}.`);
-  const regel = folge.findLast((z) => z.gueltigAb <= datum) ?? folge[0]!;
+  const umstellung = einstellung.umstellungen?.findLast((u) => u.ab <= datum);
+  const beginnMonat = umstellung?.beginnMonat ?? einstellung.beginnMonat;
   const [j, m] = teile(datum);
-  const startJahr = m >= regel.beginnMonat ? j : j - 1;
-  const regulaerVon = iso(startJahr, regel.beginnMonat, 1);
-  const bis = tagDavor(iso(startJahr + 1, regel.beginnMonat, 1));
+  const startJahr = m >= beginnMonat ? j : j - 1;
+  const regulaerVon = iso(startJahr, beginnMonat, 1);
+  const bis = tagDavor(iso(startJahr + 1, beginnMonat, 1));
   let von = regulaerVon;
-  if (regel !== folge[0] && regel.gueltigAb > von) von = regel.gueltigAb;
+  if (umstellung && umstellung.ab > von) von = umstellung.ab;
   if (gruendung && gruendung > von) von = gruendung;
   return { von, bis, jahr: kalenderjahr(bis), bezeichnung: bezeichnung(von, bis), rumpf: von !== regulaerVon };
 }
