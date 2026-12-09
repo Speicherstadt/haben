@@ -304,7 +304,6 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
           validate: client.validate.bind(client),
           send: client.send.bind(client),
           fetchPostfach: client.fetchPostfach.bind(client),
-          fetchBelege: client.fetchBelege.bind(client),
         };
         const send = () => erklaerung.submitKapg(actor, "kst", 2025, realClient, { kind: "send", pin: "1234", herstellerId: "12345", today });
         await expect(send()).rejects.toThrow("Das Jahr 2025 ist noch nicht abgeschlossen.");

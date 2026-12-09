@@ -14,7 +14,7 @@ Rechnungen, Belege und Buchungen gehen nicht per CSV, sondern über den [Umzug n
 ## So gehst du vor
 
 1. **Datei wählen.** Bis 5 MB und 5.000 Zeilen; die erste nicht leere Zeile enthält die Spaltennamen. Trennzeichen und Kodierung erkennt Haben selbst, du kannst sie aber festlegen.
-2. **Vorschau.** Haben ordnet die Spalten nach ihren Namen den Feldern zu und prüft jede Zeile. Änderst du danach Trennzeichen, Kodierung oder Stichtag, verschwindet die Vorschau; übernommen wird nur, was eine Vorschau gezeigt hat.
+2. **Vorschau.** Haben ordnet die Spalten nach ihren Namen den Feldern zu und prüft jede Zeile. Änderst du danach Trennzeichen, Kodierung oder den ersten Tag in Haben, verschwindet die Vorschau; übernommen wird nur, was eine Vorschau gezeigt hat.
 3. **Spalten zuordnen.** Passt eine Zuordnung nicht, wählst du je Feld die richtige Spalte oder „nicht übernehmen“. Die Vorschau rechnet nach jeder Änderung neu.
 4. **Übernehmen.** Der Knopf nennt, wie viele Datensätze neu angelegt werden, bei [Kontakten aus DATEV](#kontakte-aus-datev) samt den bestätigten Vorschlägen. Danach steht da, wie viele übernommen und wie viele übersprungen wurden.
 
@@ -71,7 +71,7 @@ Bei Kontakten zählt auch der Name, wie beim [Abruf im Umzug](umzug.md#schritt-2
 | Firma | Firmenname, Firma, Unternehmen, Name | Fehlt sie, gilt „Vorname Nachname“; ohne beides ist die Zeile fehlerhaft |
 | Vorname, Nachname | Vorname, Nachname | |
 | Adresszusatz, Straße, PLZ, Ort, Land | Adresszusatz, Zusatz, Straße, PLZ, Ort, Land, auch „Straße (Rechnungsadresse)“ … und „Straße 1“ … wie bei Lexware Office | In Deutschland, also auch bei leerem Land, hat die PLZ fünf Ziffern, wie im Formular; sonst ist die Zeile fehlerhaft. Land siehe [Werte](#werte). Die Lieferadresse („… (Lieferadresse)“, „Straße 2“ …) übernimmt Haben nicht |
-| E-Mail | E-Mail, Email, E-Mail-Adresse, Geschäftlich (E-Mail), E-Mail 1 | Mehrere Adressen mit Komma oder Semikolon, höchstens fünf, wie im Formular |
+| E-Mail | E-Mail, Email, E-Mail-Adresse, Geschäftlich (E-Mail), E-Mail 1 | Mehrere Adressen mit Komma oder Semikolon, höchstens fünf; die Adressen bekommen den Zweck **Allgemein** (wie das Feld `email` der API) |
 | Telefon | Telefon, Telefonnummer, Rufnummer, Geschäftlich (Rufnummer), Telefon 1 | Ziffern, Leerzeichen und `+ ( ) / - .`, wie im Formular |
 | USt-IdNr. | USt-IdNr., USt-ID, Umsatzsteuer-ID, Umsatzsteuer ID, Umsatzsteuernummer | Form wie `DE123456789`; die deutsche auch mit Prüfziffer (ISO 7064). Ob sie erteilt ist, bestätigt das BZSt auf der [Detailseite des Kontakts](kontakte.md#ust-idnr-beim-bzst-bestätigen); der Import fragt nicht an |
 | IBAN | IBAN | Prüfziffer nach ISO 13616; Leerzeichen fallen weg |
@@ -138,22 +138,22 @@ Die Namen folgen der [Mustervorlage für Produkte und Services](https://help.lex
 
 Stehen Netto- und Bruttopreis da, wie im Export von Lexware Office, gilt der Nettopreis, und der Bruttopreis muss auf einen Cent genau dazu passen. Sonst wäre unklar, welcher stimmt, und Haben übernimmt die Zeile nicht.
 
-Artikel aus FastBill und sevDesk holt Haben ohne Datei über die API, siehe [Umzug aus FastBill](fastbill.md#artikel) und [Umzug aus sevDesk](sevdesk.md#artikel).
+Artikel aus FastBill und sevDesk holt Haben ohne Datei über die API, siehe [Umzug aus FastBill](fastbill.md#artikel) und [Umzug aus sevDesk](sevdesk.md#artikel); aus Papierkram über den Jahres-ZIP ([Papierkram](papierkram.md#artikel)).
 
 ## Anlagen
 
-Der Import ist eine [Übernahme aus der bisherigen Buchhaltung](anlagen.md#übernahme-aus-lexoffice) für viele Anlagen auf einmal, mit denselben Regeln wie **Anlage übernehmen**. Den **Übernahmestichtag** wählst du für die ganze Datei, in der Regel den 01.01. des ersten Jahres, das du in Haben buchst.
+Der Import ist eine [Übernahme aus der bisherigen Buchhaltung](anlagen.md#übernahme-aus-lexoffice) für viele Anlagen auf einmal, mit denselben Regeln wie **Anlage übernehmen**. Den **ersten Tag in Haben** wählst du für die ganze Datei: einen Monatsersten, in der Regel den 01.01. des ersten Jahres, das du in Haben buchst.
 
 | Feld | Spaltennamen, die Haben vorschlägt | Prüfung |
 | --- | --- | --- |
 | Bezeichnung | Bezeichnung, Anlagegut, Wirtschaftsgut | Pflicht |
 | Art | Art, Anlagenart, Kategorie | Fahrzeug (auch Pkw, Lkw), Computer (auch Hardware, Software, Laptop), Büromöbel, Sonstige Transportmittel (auch Anhänger, Lastenrad; ein Transporter ist ein Fahrzeug), Sonstiges. Leer ist Sonstiges |
 | Abschreibung | Abschreibung, AfA-Art, AfA-Methode | linear, degressiv, Elektro (§ 7 Abs. 2a EStG, nur Fahrzeuge, nicht in GmbH und UG), GWG, Sammelposten oder digital (Computer mit einem Jahr). Leer: der Vorschlag zur Art ([Art und Abschreibung](anlagen.md#art-und-abschreibung)) |
-| Anschaffungsdatum | Anschaffungsdatum, Kaufdatum, Zugangsdatum | Pflicht, vor dem Stichtag |
+| Anschaffungsdatum | Anschaffungsdatum, Kaufdatum, Zugangsdatum | Pflicht, vor dem ersten Tag in Haben |
 | Anschaffungskosten | Anschaffungskosten, AK, AHK | Pflicht; Anschaffungskosten aus der bisherigen Buchhaltung ohne damals abziehbare und einschließlich damals nicht abziehbarer Vorsteuer ([§ 9b Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__9b.html)) |
 | Nutzungsdauer | Nutzungsdauer (Jahre), Nutzungsdauer (Monate) | Bei linearer und degressiver AfA Pflicht; in Jahren auch als Bruchteil, solange ganze Monate herauskommen (`2,5` = 30 Monate) |
 | Degressiver Satz | Degressiver Satz, AfA-Satz | In Prozent (`25`, `23,07`); leer: der Höchstsatz ([Degressive AfA](anlagen.md#degressive-afa)) |
-| Restbuchwert zum Stichtag | Restbuchwert, Buchwert | Buchwert am Tag vor dem Stichtag, also zum 31.12. des Vorjahres |
+| Restbuchwert zum Vortag | Restbuchwert, Buchwert | Buchwert am Tag davor, beim 01.01. der 31.12. des Vorjahres |
 | Bisherige AfA | bisherige AfA, kumulierte AfA | Statt des Restbuchwerts: Anschaffungskosten minus bisherige AfA. Stehen beide da, müssen sie zusammenpassen |
 | Notiz | Notiz, Bemerkung, Inventarnummer | |
 
@@ -163,20 +163,21 @@ Steht dieselbe Anlage mit und ohne Inventarnummer oder Notiz in einer Datei, zä
 
 ### Was der Import bucht: nichts
 
-Die Übernahme erzeugt keine Buchung. Wie bei einer von Hand übernommenen Anlage bucht Haben die Eröffnung (Anlagekonto an Saldenvortrag zum Stichtag) erst mit der ersten **AfA … buchen**. Bis dahin lässt sich jede übernommene Anlage auf ihrer Seite ändern oder löschen; ein Fehler in der Datei ist also ohne Storno zu beheben. Die AfA ab dem Stichtag steht sofort in der EÜR.
+Die Übernahme erzeugt keine Buchung. Wie bei einer von Hand übernommenen Anlage bucht Haben die Eröffnung (Anlagekonto an Saldenvortrag zum ersten Tag in Haben) erst mit der ersten **AfA … buchen**. Bis dahin lässt sich jede übernommene Anlage auf ihrer Seite ändern oder löschen; ein Fehler in der Datei ist also ohne Storno zu beheben. Die AfA ab dem ersten Tag in Haben steht sofort in der EÜR.
 
 ### Was der Import ablehnt
 
-Diese Fälle lehnt der Import ab, weil Haben sonst im Jahr des Stichtags abschriebe, was in frühere Jahre gehört, oder ein schon gebuchtes Jahr änderte:
+Diese Fälle lehnt der Import ab, weil Haben sonst im Jahr des ersten Tages in Haben abschriebe, was in frühere Jahre gehört, ein schon gebuchtes Jahr änderte oder der Tag den Monat doppelt zählte:
 
 | Fall | Warum |
 | --- | --- |
-| Anschaffung am oder nach dem Stichtag | Das ist ein Zugang, keine Übernahme. Buche den Beleg mit der Kategorie **Anlagegut**; dann stimmen Vorsteuer und Anlagekonto ([Anschaffung per Beleg](anlagen.md#anschaffung-per-beleg)). |
+| Erster Tag in Haben kein Monatserster | Der Import sperrt die ganze Datei: Haben schreibt ab dem Monat des ersten Tages ab, nimm den Monatsersten. |
+| Anschaffung am oder nach dem ersten Tag in Haben | Das ist ein Zugang, keine Übernahme. Buche den Beleg mit der Kategorie **Anlagegut**; dann stimmen Vorsteuer und Anlagekonto ([Anschaffung per Beleg](anlagen.md#anschaffung-per-beleg)). |
 | GWG oder Computer mit einem Jahr aus einem Vorjahr mit Restbuchwert über 0 | Beide sind im Anschaffungsjahr voll abgeschrieben. |
 | Linear mit abgelaufener Nutzungsdauer und Restbuchwert über 0, Sammelposten nach fünf Jahren mit Restbuchwert | Der Rest müsste schon abgeschrieben sein. |
 | Restbuchwert unter 0 oder über den Anschaffungskosten, Sammelposten oder GWG außerhalb der Grenzen | Wie im Formular ([Art und Abschreibung](anlagen.md#art-und-abschreibung)). |
-| Degressive oder Elektro-AfA mit einem Restbuchwert, der nicht zum Plan passt, mit Stichtag nicht am 01.01. oder außerhalb der Zeiträume | Haben kann nicht nachrechnen, wie die bisherige Buchhaltung abgeschrieben hat, und nennt den rechnerischen Wert. Übernimm die Anlage dann linear mit Restbuchwert; das ist der Wechsel zur linearen AfA nach § 7 Abs. 3 EStG ([Übernahme](anlagen.md#übernahme-aus-lexoffice)). |
-| Stichtag in einem Jahr, für das schon AfA gebucht ist, oder in einem abgeschlossenen Jahr | Der Import sperrt dann die ganze Datei: Er änderte die AfA eines Jahres, dessen EÜR, Bilanz oder Voranmeldungen womöglich schon abgegeben sind. Nachträge für frühere Jahre klärst du mit der Steuerberatung. |
+| Degressive oder Elektro-AfA mit einem Restbuchwert, der nicht zum Plan passt, mit einem ersten Tag in Haben nicht am 01.01. oder außerhalb der Zeiträume | Haben kann nicht nachrechnen, wie die bisherige Buchhaltung abgeschrieben hat, und nennt den rechnerischen Wert. Übernimm die Anlage dann linear mit Restbuchwert; das ist der Wechsel zur linearen AfA nach § 7 Abs. 3 EStG ([Übernahme](anlagen.md#übernahme-aus-lexoffice)). |
+| Erster Tag in Haben in einem Jahr, für das schon AfA gebucht ist, oder in einem abgeschlossenen Jahr | Der Import sperrt dann die ganze Datei: Er änderte die AfA eines Jahres, dessen EÜR, Bilanz oder Voranmeldungen womöglich schon abgegeben sind. Nachträge für frühere Jahre klärst du mit der Steuerberatung. |
 
 Private Kfz-Nutzung und Abgang übernimmt der Import nicht. Beides trägst du danach auf der Seite der Anlage ein ([Private Nutzung](anlagen.md#private-nutzung-von-firmenwagen), [Abgang](anlagen.md#abgang)).
 
@@ -198,7 +199,7 @@ B-01,Beratung,Stunde,"110,00",19
 F-01,Fachbuch,Stück,"39,90",7
 ```
 
-Anlagen zum Stichtag 01.01.2026:
+Anlagen zum ersten Tag in Haben 01.01.2026:
 
 ```
 Bezeichnung;Art;Anschaffungsdatum;Anschaffungskosten;Nutzungsdauer;Restbuchwert

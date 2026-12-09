@@ -3,7 +3,8 @@ import { db, schema } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
 import { loadMailSettings } from "../mail/index.ts";
 import { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
-import { customerEmail, sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
+import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
+import { customerEmail } from "./mail-empfaenger.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
 

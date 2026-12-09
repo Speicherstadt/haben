@@ -26,10 +26,17 @@ export const ORDER_STATUSES: Record<string, string> = {
   partially_billed: "Teilweise berechnet",
   billed: "Vollständig berechnet",
   archived: "Archiviert",
+  // Papierkram-Jahres-Export (deutscher Status-Text)
+  Storniert: "Storniert",
+  Abgelehnt: "Abgelehnt",
+  Angenommen: "Angenommen",
+  Verschickt: "Verschickt",
+  Entwurf: "Entwurf",
 };
 
 /** Wer die Quelle eines Auftragsdokuments ist, für Überschriften wie „Angebot aus FastBill“ */
 export function orderSourceName(source: string, importName?: string): string {
   if (source === "import") return importName || "JSON-Import";
+  if (source === "papierkram-export") return "Papierkram";
   return source === "fastbill" ? "FastBill" : source === "moco" ? "MOCO" : "sevDesk";
 }

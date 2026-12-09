@@ -1,10 +1,11 @@
 import { waehleKategorie } from "./kategorie.ts";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, gehe, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, durchlaufSeite, einrichten, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { nettoEintragen } from "./beleg-positionen.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Verrechnung zweier Eingangsbelege ohne Zahlung (#274), eigener Durchlauf mit leerer Datenbank (e2e/durchlaeufe.ts,
@@ -61,7 +62,7 @@ async function belegAnlegen(browser: Browser, beleg: { nummer: string; datum: st
     .first()
     .click();
   await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const id = page.url().match(/\/belege\/([0-9a-f-]{36})/)![1]!;
 
   await page.getByLabel("Lieferant", { exact: true }).fill(LIEFERANT);
@@ -167,7 +168,7 @@ const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.s
  */
 test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an beiden Umsätzen (#306)", async () => {
   const iban = "DE02120300000000202051";
-  const sql = postgres(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let bisher: string;
   let kontoId: string;
   try {
@@ -233,7 +234,7 @@ test("Konflikt im Abruf klären: als weiteren Umsatz übernehmen, mit Hinweis an
  * klärt der Knopf daneben, mit den Texten für einen Dienst.
  */
 test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (#306)", async () => {
-  const sql = postgres(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let konto: string;
   try {
     [{ id: konto }] = await sql<
@@ -261,7 +262,7 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   await expect(page.getByRole("menuitem", { name: "Externe Quelle hinzufügen …" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  const db = postgres(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
+  const db = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   try {
     const [quelle] = await db<{ id: string }[]>`select id from import_sources where provider = 'haben-ebay'`;
     const [lieferung] = await db<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)

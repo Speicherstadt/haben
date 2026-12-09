@@ -1,5 +1,5 @@
 import { lexDate, lexToCents, type SevDocumentPos, type SevdeskClient, type SevOrder } from "@haben/import";
-import { and, between, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, between, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { ORDER_KINDS, orderSourceName } from "../../../lib/auftraege.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -92,6 +92,16 @@ export async function orderArchiveOverview() {
     })
     .from(schema.legacyOrderDocuments);
   return { count: row?.count ?? 0, withoutPdf: row?.withoutPdf ?? 0, years: await orderArchiveYears() };
+}
+
+/** Dokumentarten mit Treffern im gewählten Jahr für Auswahl und Zähler im Archiv. */
+export function orderKindCounts(year: number) {
+  const o = schema.legacyOrderDocuments;
+  return db
+    .select({ kind: o.kind, count: count() })
+    .from(o)
+    .where(between(o.date, `${year}-01-01`, `${year}-12-31`))
+    .groupBy(o.kind);
 }
 
 export async function listOrderDocuments(filter: { year: number; search: string; kind?: keyof typeof ORDER_KINDS }) {

@@ -23,7 +23,7 @@ export const articleInputSchema = z.object({
   detailEn: z.string().trim().max(LINE_DETAIL_MAX).default(""),
   /** Feste oder eigene Einheit (#748); ob es sie gibt, prüft assertKnownUnit beim Speichern */
   unit: z.string().trim().min(1, "Einheit fehlt").max(UNIT_LABEL_MAX),
-  unitPrice: inCents(z.int32()),
+  unitPrice: inCents(z.int()),
   taxRate: inBasisPoints(z.union([z.literal(1900), z.literal(700), z.literal(0)])),
   /** Preis inklusive Umsatzsteuer; beim Einfügen in eine Rechnung mit anderem Preismodus umgerechnet */
   priceIncludesTax: z.boolean().default(false),

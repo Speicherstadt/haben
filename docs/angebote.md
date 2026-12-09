@@ -7,7 +7,7 @@ description: >-
 
 # Angebote
 
-Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet).
+Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Nimmt der Kunde an, machst du daraus mit einem Klick eine Rechnung. Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet). Die Suche bleibt beim Neuladen und Teilen der Adresse erhalten.
 
 ## Angebot schreiben
 
@@ -22,6 +22,7 @@ Die Angebotssumme muss positiv sein. Was du hier einträgst, übernimmt die Rech
 
 - **Vorschau** und **Entwurf als PDF** funktionieren [wie bei der Rechnung](rechnungen.md#vorschau).
 - **Kopieren** im Menü **⋯** legt aus einem gespeicherten Entwurf einen neuen an; so hebst du einen Entwurf als Vorlage für ähnliche Angebote auf.
+- Bei [ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach, wie bei der Rechnung.
 
 ### Optionale und alternative Positionen
 

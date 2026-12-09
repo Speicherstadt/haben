@@ -3,7 +3,8 @@ import {
   describeExchangeRate,
   discountFromColumns,
   effectiveCustomerNumber,
-  firstEmail,
+  einvoiceAdressen,
+  kontaktwege,
   legalInfo,
   UNITS,
   usesCustomerNumber,
@@ -113,6 +114,7 @@ export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: stri
 
 /** Käufer eines Belegs aus dem Kontakt; mit Ansprechpartner (Stand der Person beim Festschreiben, #424) */
 export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpartner"]): Buyer {
+  const adressen = einvoiceAdressen(kontaktwege(contact));
   return {
     name: contact.name,
     ...(contact.adresszusatz ? { adresszusatz: contact.adresszusatz } : {}),
@@ -120,8 +122,9 @@ export function buyerFrom(contact: Contact, ansprechpartner?: Buyer["ansprechpar
     plz: contact.plz,
     ort: contact.ort,
     land: contact.land,
-    // Die E-Rechnung kennt nur eine Adresse des Käufers (BT-49); weitere Empfänger nimmt der Versand aus dem Kontakt
-    ...(firstEmail(contact.email) ? { email: firstEmail(contact.email) } : {}),
+    // BT-49 (E-Rechnungs-Postfach oder erste Adresse) und BT-58 (Buchhaltung oder Allgemein); der Versand nimmt alle aus dem Kontakt
+    ...(adressen.bt49 ? { email: adressen.bt49 } : {}),
+    ...(adressen.bt58 ? { kontaktEmail: adressen.bt58 } : {}),
     ...(contact.ustId ? { ustId: contact.ustId } : {}),
     ...(contact.leitwegId ? { leitwegId: contact.leitwegId } : {}),
     ...(contact.kundennummer ? { kundennummer: contact.kundennummer } : {}),

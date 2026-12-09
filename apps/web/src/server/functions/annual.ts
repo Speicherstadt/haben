@@ -22,21 +22,11 @@ import { zeilenForm } from "../../lib/zeilenwerte.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
 import { elsterClient, elsterMode } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
-import { estAngabenSchema, saveEstAngaben } from "../modules/jahreserklaerung/index.ts";
 import { kapgErklaerungSchema, saveKapgErklaerungAngaben } from "../modules/koerperschaft/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { reportYears } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
 import { loadActiveCertificate } from "../modules/elster/index.ts";
-import { fetchVastBelege, lastVastRequest, listVastBelege } from "../modules/finanzamt/index.ts";
-import {
-  activateBerechtigung,
-  berechtigungEhegatte,
-  defaultGueltigBis,
-  refreshBerechtigungen,
-  requestBerechtigung,
-  revokeBerechtigung,
-} from "../modules/finanzamt/index.ts";
 import { yearSchema } from "./schemas.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
@@ -53,17 +43,12 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
     const now = today();
     const company = await loadCompany();
     const gbr = company.rechtsform === "gbr";
-    const [overview, years, certificate, belege, lastVast, berechtigungLive, berechtigungTest, kapg] = await Promise.all([
+    const [overview, years, certificate, kapg] = await Promise.all([
       annualOverview(year, now),
       reportYears(),
       loadActiveCertificate(),
-      gbr ? [] : listVastBelege(year),
-      gbr ? null : lastVastRequest(year),
-      gbr ? null : berechtigungEhegatte(false),
-      gbr ? null : berechtigungEhegatte(true),
       kapgErklaerungen(year, now),
     ]);
-    const t = gbr ? {} : company.taxpayer;
     const current = Number(now.slice(0, 4));
     return {
       ...overview,
@@ -86,13 +71,6 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       // Abgeschlossene Jahre mit Daten, dazu das Vorjahr
       years: [...new Set([...years.filter((y) => y < current), current - 1, ...(gbr ? [current] : [])])].sort((a, b) => b - a),
       certificate: certificate ? { filename: certificate.filename, validUntil: certificate.validUntil } : null,
-      vast: {
-        belege,
-        last: lastVast,
-        personen: (["a", "b"] as const).flatMap((key) => (t[key] ? [{ key, name: `${t[key].vorname} ${t[key].name}` }] : [])),
-        pinSaved: Boolean(certificate?.pinCiphertext),
-        berechtigung: { live: berechtigungLive, test: berechtigungTest, gueltigBisVorschlag: defaultGueltigBis(now) },
-      },
       mode: elsterMode(),
       herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
       today: now,
@@ -103,7 +81,7 @@ export const submitAnnualReturn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      form: z.enum(["ust", "euer", "est"]),
+      form: z.enum(["ust", "euer"]),
       year: yearSchema,
       kind: z.enum(["validate", "test", "send"]),
       berichtigung: z.boolean().optional(),
@@ -132,12 +110,12 @@ export const fileAnnualElsewhere = createServerFn({ method: "POST" })
     if (!(data instanceof FormData)) throw new UserError("FormData erwartet");
     const fields = z
       .object({
-        form: z.enum(["ust", "euer", "est", "kst", "gewst"]),
+        form: z.enum(["ust", "euer", "kst", "gewst"]),
         // FormData liefert Text; die Jahresgrenzen prüft yearSchema
         year: z.coerce.number().pipe(yearSchema),
         // Tag, Ticket, Betrag und Begründung prüfen wie das Modul; hier nur die Form des FormData-Felds davor
         ...vermerkFelder,
-        // Fehlt das Feld (Einkommen-, Körperschaft-, Gewerbesteuer, #1073), liefert FormData null; z.coerce machte daraus 0
+        // Fehlt das Feld (Körperschaft-, Gewerbesteuer, #1073), liefert FormData null; z.coerce machte daraus 0
         amount: z.preprocess((wert) => wert ?? undefined, z.coerce.number().int().pipe(vermerkBetrag).optional()),
         // Der Haken kommt als "1" oder "on"; fehlt er, ist die Abweichung nicht bestätigt
         abweichungBestaetigt: z
@@ -197,41 +175,6 @@ export const getMeinElsterWerte = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ form: z.enum(["ust", "euer", "est"]), year: yearSchema }))
   .handler(async ({ data }) => meinElsterWerte(data.form, data.year, today()));
-
-export const saveIncomeTaxInputs = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ year: yearSchema, angaben: estAngabenSchema }))
-  .handler(async ({ data, context }) => {
-    await saveEstAngaben(context.user.id, data.year, data.angaben);
-    return { ok: true };
-  });
-
-export const fetchVast = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ year: yearSchema, person: z.enum(["a", "b"]), kind: z.enum(["test", "send"]), pin: z.string().max(64).optional() }))
-  .handler(({ data, context }) => fetchVastBelege(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }));
-
-const brmBase = z.object({ kind: z.enum(["test", "send"]), pin: z.string().max(64).optional() });
-
-export const requestVastBerechtigung = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(brmBase.extend({ gueltigBis: z.iso.date() }))
-  .handler(({ data, context }) => requestBerechtigung(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }));
-
-export const activateVastBerechtigung = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(brmBase.extend({ freischaltcode: z.string().trim().min(1).max(20) }))
-  .handler(({ data, context }) => activateBerechtigung(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }));
-
-export const revokeVastBerechtigung = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(brmBase)
-  .handler(({ data, context }) => revokeBerechtigung(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }));
-
-export const refreshVastBerechtigung = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(brmBase)
-  .handler(({ data, context }) => refreshBerechtigungen(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }));
 
 /** GmbH und UG: Körperschaft- oder Gewerbesteuererklärung prüfen oder senden */
 export const submitKapgReturn = createServerFn({ method: "POST" })

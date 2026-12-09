@@ -729,27 +729,6 @@
       "function": "public.haben_reject_truncate()"
     },
     {
-      "table": "public.brm_requests",
-      "name": "brm_requests_append_only",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER brm_requests_append_only BEFORE DELETE OR UPDATE ON public.brm_requests FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
-      "function": "public.haben_append_only()"
-    },
-    {
-      "table": "public.brm_requests",
-      "name": "brm_requests_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER brm_requests_audit AFTER INSERT ON public.brm_requests FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.brm_requests",
-      "name": "brm_requests_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER brm_requests_no_truncate BEFORE TRUNCATE ON public.brm_requests FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
       "table": "public.cash_entries",
       "name": "cash_entries_append_only",
       "enabled": "O",
@@ -1762,20 +1741,6 @@
       "name": "inbox_settings_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER inbox_settings_no_truncate BEFORE TRUNCATE ON public.inbox_settings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
-      "table": "public.income_tax_inputs",
-      "name": "income_tax_inputs_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER income_tax_inputs_audit AFTER INSERT OR DELETE OR UPDATE ON public.income_tax_inputs FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.income_tax_inputs",
-      "name": "income_tax_inputs_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER income_tax_inputs_no_truncate BEFORE TRUNCATE ON public.income_tax_inputs FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -3725,48 +3690,6 @@
       "function": "public.haben_reject_truncate()"
     },
     {
-      "table": "public.vast_belege",
-      "name": "vast_belege_append_only",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER vast_belege_append_only BEFORE DELETE OR UPDATE ON public.vast_belege FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
-      "function": "public.haben_append_only()"
-    },
-    {
-      "table": "public.vast_belege",
-      "name": "vast_belege_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER vast_belege_audit AFTER INSERT ON public.vast_belege FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.vast_belege",
-      "name": "vast_belege_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER vast_belege_no_truncate BEFORE TRUNCATE ON public.vast_belege FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
-      "table": "public.vast_requests",
-      "name": "vast_requests_append_only",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER vast_requests_append_only BEFORE DELETE OR UPDATE ON public.vast_requests FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
-      "function": "public.haben_append_only()"
-    },
-    {
-      "table": "public.vast_requests",
-      "name": "vast_requests_audit",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER vast_requests_audit AFTER INSERT ON public.vast_requests FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
-      "function": "public.haben_audit()"
-    },
-    {
-      "table": "public.vast_requests",
-      "name": "vast_requests_no_truncate",
-      "enabled": "O",
-      "definition": "CREATE TRIGGER vast_requests_no_truncate BEFORE TRUNCATE ON public.vast_requests FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
-      "function": "public.haben_reject_truncate()"
-    },
-    {
       "table": "public.vat_extension_submissions",
       "name": "vat_extension_submissions_append_only",
       "enabled": "O",
@@ -4149,8 +4072,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "23df34fc99b2309d8df276836a0411ff9ef2e243fce8917228499beb21db9687",
-      "definitionHash": "062a26e47256e7c1653a7b01145227c1d5fef0d08d5567a34e4d082920cd2a17"
+      "sourceHash": "9359dc19a728c1ba6f70f197c45326c527798bdc8e117dbd7aaa7d8861c8bb5f",
+      "definitionHash": "ed364a74e6328d4346cf1b69acbe502b6861b4c4e8cbc606fa611674c258a6b4"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

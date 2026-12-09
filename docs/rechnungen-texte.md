@@ -20,7 +20,7 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 - Unten in der Liste legst du mit **Neuen Artikel anlegen** bzw. **„…“ als neuen Artikel anlegen** einen Artikel an, ohne den Entwurf zu verlassen.
 - Das Lesezeichen-Symbol neben einer Position speichert sie als Artikel.
 - **CSV importieren** übernimmt Artikel aus einer Datei, etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
-- Änderungen am Katalog wirken nur auf neue Positionen. Nicht mehr gebrauchte Artikel archivierst du.
+- Änderungen am Katalog wirken nur auf neue Positionen. Nicht mehr gebrauchte Artikel archivierst du. Über der Liste suchst du nach Bezeichnung, Nummer oder Text. **Archiviert** zeigt die abgelegten Artikel.
 
 Wiederkehrende Rechnungen nutzen den Katalog nicht; die Artikelnummer trägst du dort je Position ein.
 
@@ -61,7 +61,7 @@ Den Menüpunkt **Textbausteine** blendest du unter [Einstellungen › Bereiche](
 - Ein Baustein hat eine **Bezeichnung** (nur für die Auswahl), eine **Art** und den **Text**. Ein **Kopftext** steht als Einleitung über den Positionen, ein **Fußtext** als Hinweis unter den Summen.
 - Optional ordnest du ihn einem **Kunden** zu. Bei Belegen an diesen Kunden steht er in der Auswahl oben unter „Für diesen Kunden“.
 - **Textbaustein einfügen** in Rechnung, Angebot und wiederkehrender Rechnung fügt eine **Kopie** ein: Du kannst sie im Beleg anpassen, spätere Änderungen am Baustein ändern keinen Beleg.
-- Nicht mehr gebrauchte Bausteine archivierst du. **Löschen** nimmt einen Baustein nach einer Rückfrage endgültig weg; Belege behalten ihren Text.
+- Die Liste durchsucht Bezeichnung und Text. **Archiviert** zeigt die abgelegten Bausteine. **Löschen** nimmt einen Baustein nach einer Rückfrage endgültig weg; Belege behalten ihren Text.
 
 ### Standard je Belegart
 

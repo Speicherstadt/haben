@@ -7,7 +7,7 @@ description: >-
 
 # In Mein ELSTER mit der Erweiterung abgeben
 
-Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein: für Umsatzsteuer-Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und Einkommensteuererklärung, nicht für die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr). Die anderen Wege stehen unter [Abgabe an ELSTER](elster-abgabe.md#über-mein-elster).
+Ohne eigene **Hersteller-ID** sendet Haben nicht selbst an das Finanzamt ([ELSTER einrichten › Hersteller-ID](einrichtung-elster.md#hersteller-id-wer-ist-hersteller)). Die Erklärungen gibst du dann im Portal **Mein ELSTER** ab. Die Browser-Erweiterung **Haben für Mein ELSTER** trägt die Werte aus Haben dort ein: für Umsatzsteuer-Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und den Gewinn in der Einkommensteuererklärung, nicht für die [Anlage EÜR einer GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr). Die anderen Wege stehen unter [Abgabe an ELSTER](elster-abgabe.md#über-mein-elster).
 
 ## Wie es funktioniert
 
@@ -48,7 +48,7 @@ Hast du eine Seite verlassen und kommst zurück, trägt die Erweiterung erneut e
 | **vorbereitet** | **Eintrag übernehmen** klicken: Summenfelder der Anlage EÜR und der Anlage S rechnet Mein ELSTER aus Einzelposten, die Erweiterung füllt die freie Zeile darüber („Laut Haben“) |
 | **rechnet Mein ELSTER** | nichts; die Erweiterung vergleicht den gerechneten Wert, etwa Kz 83, mit Haben und meldet eine Abweichung |
 | **abweichend** | prüfen, welcher Wert stimmt, etwa bei einem aus dem Vorjahr übernommenen; **Abweichende mit Haben überschreiben** trägt die Werte aus Haben ein |
-| **von Hand** | Mehrfachzeilen wie Anlagegüter oder Kinder mit „Weitere Daten hinzufügen“ anlegen; im Editor der Zeile trägt die Erweiterung Werte ein |
+| **von Hand** | Mehrfachzeilen wie Anlagegüter mit „Weitere Daten hinzufügen“ anlegen; im Editor der Zeile trägt die Erweiterung Werte ein |
 | **gehört zur Anlage einer anderen Person** | die Namen angleichen, siehe [Einkommensteuer](#einkommensteuer) |
 | **noch auf keiner besuchten Seite gefunden** | die übrigen Seiten öffnen; Name und Steuernummer nimmt Mein ELSTER aus deinem Profil |
 
@@ -58,9 +58,9 @@ Die Werte enthalten Monat und Kennzahlen. Auf der Startseite des Formulars wähl
 
 ### Einkommensteuer
 
-Mein ELSTER füllt die Einkommensteuererklärung aus dem gewählten Haushalt und der Vorjahresabgabe vor. Die Erweiterung zeigt sie als **abweichend**, wenn Haben etwas anderes hat, und überschreibt sie nur auf deinen Klick.
+Für die Einkommensteuer liefert Haben nur den Gewinn aus der Anlage EÜR mit Einkunftsart und Tätigkeit, für Anlage S oder G ([Für die Einkommensteuer](jahreserklaerung.md#für-die-einkommensteuer)). Mein ELSTER füllt die Erklärung aus der Vorjahresabgabe vor; die Erweiterung zeigt einen solchen Wert als **abweichend**, wenn Haben etwas anderes hat, und überschreibt ihn nur auf deinen Klick.
 
-Anlagen wie **S**, **N** und **Vorsorgeaufwand** führt Mein ELSTER je Person, mit dem Namen in der Überschrift: „Anlage S (Erika Muster)“. Haben gibt die Namen beider Personen aus den Steuerdaten mit; die Erweiterung trägt Werte einer Person nur auf deren Anlage ein. Stimmen die Namen in Haben und Mein ELSTER nicht überein, erkennt sie die Person nicht und listet die Werte unter „gehört zur Anlage einer anderen Person“.
+Die Anlagen **S** und **G** führt Mein ELSTER je Person, mit dem Namen in der Überschrift: „Anlage S (Erika Muster)“. Haben gibt deinen Namen aus den [persönlichen Angaben](einrichtung.md#persönliche-angaben) mit; die Erweiterung trägt den Gewinn nur auf deine Anlage ein, bei Zusammenveranlagung nicht auf die des Ehegatten. Stimmen die Namen in Haben und Mein ELSTER nicht überein, erkennt sie die Person nicht und listet die Werte unter „gehört zur Anlage einer anderen Person“.
 
 Der Gewinn aus freiberuflicher Tätigkeit steht in der Anlage S als Eintrag einer Liste („Gewinn aus freiberuflicher Tätigkeit“). Öffne den Eintrag mit **Eintrag bearbeiten** (oder lege ihn mit „Weitere Daten hinzufügen“ an); im Editor trägt die Erweiterung Tätigkeit und Betrag ein, übernehmen klickst du.
 

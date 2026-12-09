@@ -46,7 +46,7 @@ import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdRe
  */
 
 /** Nur Rechnungen: Gutschriften sind in Haben keine Rechnung, negative Beträge also ausgeschlossen */
-const cents = z.number().int().min(0).max(2_147_483_647);
+const cents = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 
 export const foreignInvoiceSchema = z.object({
   /** Nummer aus dem Fremdsystem; sie bleibt unverändert */

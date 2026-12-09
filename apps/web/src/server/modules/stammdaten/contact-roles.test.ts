@@ -61,6 +61,13 @@ describe.skipIf(!testDatabaseUrl)("Kontakte als Kunde und Lieferant (Postgres)",
     await expect(contacts.createContact(actor, input("Niemand", { isCustomer: false, isSupplier: false }))).rejects.toThrow(/Kunde oder Lieferant/);
   });
 
+  it("zählt bei der Gesamtzahl der Kontaktliste auch archivierte Kontakte", async () => {
+    await contacts.createContact(actor, input("Aktiv"));
+    const archiviert = await contacts.createContact(actor, input("Archiviert"));
+    await contacts.setContactArchived(actor, archiviert.id, true);
+    expect(await contacts.contactCount()).toBe(2);
+  });
+
   it("listet nach Rolle", async () => {
     await contacts.createContact(actor, input("Kunde A"));
     await contacts.createContact(actor, input("Lieferant B", { isCustomer: false, isSupplier: true }));

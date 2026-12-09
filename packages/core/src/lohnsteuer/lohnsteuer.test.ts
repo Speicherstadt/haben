@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { kirchensteuerSatz } from "../income-tax.ts";
 import { fehlendeLohnsteuerJahre, kirchensteuerSatzBasispunkte, LOHNSTEUER_JAHRE, type LohnsteuerEingabe, lohnkirchensteuer, lohnsteuer } from "./index.ts";
 
 const MONAT: LohnsteuerEingabe = { LZZ: 2, RE4: 5000_00, STKL: 1 };
@@ -91,11 +90,9 @@ describe("lohnkirchensteuer", () => {
     expect(() => lohnkirchensteuer(-1, "HH")).toThrow(RangeError);
   });
 
-  it("nutzt denselben Satz wie die Steuerprognose", () => {
-    for (const land of ["BY", "BW", "BE", "NW", null] as const) {
-      expect(kirchensteuerSatz(land)).toBe(kirchensteuerSatzBasispunkte(land) / 10_000);
-    }
-    expect(kirchensteuerSatz("BY")).toBe(0.08);
-    expect(kirchensteuerSatz("HE")).toBe(0.09);
+  it("8 % in Baden-Württemberg und Bayern, sonst 9 %", () => {
+    expect(kirchensteuerSatzBasispunkte("BY")).toBe(800);
+    expect(kirchensteuerSatzBasispunkte("BW")).toBe(800);
+    for (const land of ["BE", "NW", "HE", null] as const) expect(kirchensteuerSatzBasispunkte(land)).toBe(900);
   });
 });

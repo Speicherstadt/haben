@@ -79,6 +79,45 @@ describe.skipIf(!testDatabaseUrl)("Manuelle Buchungen (Postgres)", () => {
       30_000,
     );
 
+    // #2587: 25.000.000,00 € überschreitet die Grenze von integer (2.147.483.647 Cent) um das Doppelte
+    it("bucht 25 Mio. € und schreibt sie fest", async () => {
+      await setup("gmbh", kontenrahmen);
+      const betrag = 2_500_000_000;
+      const id = await manual.createManualEntry(
+        actor,
+        {
+          date: "2026-02-01",
+          description: "Gesellschafterdarlehen",
+          lines: [
+            { account: gesellschafter, debit: betrag, credit: 0 },
+            { account: kapital, debit: 0, credit: betrag },
+          ],
+        },
+        today,
+      );
+      expect(await linesOf(id)).toEqual([
+        { account: gesellschafter, debit: betrag, credit: 0, tax_code: null },
+        { account: kapital, debit: 0, credit: betrag, tax_code: null },
+      ]);
+      expect(await sql`select 1 from seals where table_name = 'journal_entries' and row_id = ${id}`).toHaveLength(1);
+      expect(await sql`select art, befund from haben_integrity_problems(100) where zeile = ${id}`).toEqual([]);
+    });
+
+    // #2587: Über 2^53 Cent verliert eine Zahl in JavaScript die Genauigkeit. Das Feld meldet das, bevor die Datenbank gefragt wird.
+    it("meldet einen Betrag über dem sicheren Zahlenbereich am Feld", () => {
+      const zuGross = Number.MAX_SAFE_INTEGER + 1;
+      const parsed = manual.manualEntrySchema.safeParse({
+        date: "2026-02-01",
+        description: "Gesellschafterdarlehen",
+        lines: [
+          { account: gesellschafter, debit: zuGross, credit: 0 },
+          { account: kapital, debit: 0, credit: zuGross },
+        ],
+      });
+      expect(parsed.success).toBe(false);
+      expect(new Set(parsed.error?.issues.map((issue) => issue.path.join(".")))).toEqual(new Set(["lines.0.debit", "lines.1.credit"]));
+    });
+
     it("lehnt Nebenbuch-, Privat- und Vortragskonten ab und bucht nichts", async () => {
       await setup("ug", kontenrahmen);
       const bank = kontenrahmen === "SKR03" ? "1200" : "1800";

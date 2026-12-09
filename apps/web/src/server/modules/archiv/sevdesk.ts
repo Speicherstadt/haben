@@ -23,7 +23,7 @@ import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { storeLegacyVoucher } from "./legacy-store.ts";
 import { fallbackName, progressMessage } from "./umzug-gemeinsam.ts";
-import { finish, importControllersFor, latestImportFor, refreshImportRuns } from "./umzug-lauf.ts";
+import { finish, importControllersFor, latestImportFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 import { importOrder, isImportableOrder } from "./orders.ts";
 import { createOrderPdfImporter } from "./order-pdfs.ts";
 import { importSevdeskArticles } from "./sevdesk-artikel.ts";
@@ -133,8 +133,6 @@ type Listed =
   | { kind: "voucher"; id: string; number: string; raw: SevVoucher }
   | { kind: "order"; id: string; number: string; raw: SevOrder };
 
-type Save = (force?: boolean) => Promise<void>;
-
 /** 2. Rechnungen, Gutschriften, Belege und Aufträge zum Übernehmen; dazu alle Rechnungen, auch Entwürfe */
 async function listSevdeskDocuments(client: SevdeskClient, progress: LexofficeImportProgress, save: Save, signal: AbortSignal) {
   progress.phase = "liste";
@@ -221,12 +219,7 @@ async function importListed(
 }
 
 async function runImport(actor: string, importId: string, client: SevdeskClient, progress: LexofficeImportProgress, signal: AbortSignal) {
-  let lastSave = 0;
-  const save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
-    await db.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+  const save = progressSaver(db, importId, progress);
 
   await importSevdeskContacts(actor, client, progress, save);
   // 1a. DATEV-Personenkonten der Kontakte (#472)

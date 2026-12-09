@@ -1,5 +1,5 @@
 /**
- * Prüft die Nachrichten von Belegabruf, Berechtigungsmanagement und Postfach mit dem installierten ERiC,
+ * Prüft die Nachrichten des Postfachs mit dem installierten ERiC,
  * ohne etwas zu senden:
  *   bun packages/elster/src/check-formats-cli.ts
  * ERiC kommt aus ERIC_HOME oder aus ERIC_DIR (Standard data/eric). Exit-Code 1, wenn ERiC etwas bemängelt.
@@ -17,12 +17,9 @@ if (!ericHome) {
 }
 
 const results = await checkFormats(new EricProcessClient({ ericHome, workerCommand: parseWorkerCommand(process.env.ERIC_WORKER_COMMAND) }), {
-  idnr: "65929970489",
-  geburtsdatum: "1985-04-12",
   datenlieferant: "Haben Formatprüfung",
   // ERiC sperrt die Test-ID 74931; für die rein lokale Prüfung genügt ohne eigene ID ein Platzhalter
   herstellerId: process.env.ELSTER_HERSTELLER_ID || "12345",
-  veranlagungsjahr: new Date().getFullYear() - 1,
   produktVersion: "0.1.0",
 });
 for (const r of results) {

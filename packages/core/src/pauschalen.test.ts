@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { entfernungspauschale } from "./arbeitnehmer.ts";
 import { fruehereKontoNamen } from "./kontenaenderungen.ts";
 import {
+  entfernungspauschale,
   homeofficeSatz,
   PAUSCHALE_KONTEN,
   PAUSCHALE_LABEL,
@@ -43,6 +43,10 @@ describe("Pauschalen", () => {
     expect(entfernungspauschale(2026, 10, 25)).toBe(9500);
     // nur volle Kilometer
     expect(entfernungspauschale(2026, 1, 12.9)).toBe(456);
+    // 220 Tage, 30 km: 20 × 0,30 € + 10 × 0,38 € = 9,80 € je Tag; ohne Tage nichts
+    expect(entfernungspauschale(2025, 220, 30)).toBe(2_156_00);
+    expect(entfernungspauschale(2020, 220, 30)).toBe(1_980_00);
+    expect(entfernungspauschale(2025, 0, 30)).toBe(0);
   });
 
   // § 9 Abs. 1 Satz 3 Nr. 4 Satz 2 EStG: nur volle Kilometer; „12,5“ darf nie 125 km werden

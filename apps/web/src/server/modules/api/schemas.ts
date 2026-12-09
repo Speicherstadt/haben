@@ -116,6 +116,9 @@ export const contactSchema = z
     land: z.string(),
     email: z.string(),
     telefon: z.string(),
+    kommunikation: z
+      .array(z.object({ art: z.enum(["email", "telefon", "webseite"]), zweck: z.string(), wert: z.string() }))
+      .describe("Alle Kontaktwege mit Zweck (#912); email und telefon sind daraus abgeleitet"),
     ustId: z.string(),
     iban: z.string(),
     leitwegId: z.string(),

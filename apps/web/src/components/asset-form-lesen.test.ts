@@ -34,7 +34,19 @@ describe("readAsset", () => {
     expect(errors.name).toBe("Trag eine Bezeichnung ein.");
     expect(errors.years).toContain("Nutzungsdauer");
     expect(errors.cost).not.toBeNull();
-    expect(errors.openingDate).toBe("Wähle den Übernahmestichtag.");
+    expect(errors.openingDate).toBe("Wähle den ersten Tag in Haben.");
+  });
+
+  it("verlangt als ersten Tag in Haben einen Monatsersten oder den Anschaffungstag (#2714)", () => {
+    const uebernahme = { ...assetState({ ...pkw, acquisitionDate: "2025-10-01" }), openingDate: "2025-12-31", openingBookValue: "1.140,00" };
+    const falsch = readAsset(uebernahme, true);
+    expect(falsch.values).toBeNull();
+    expect(falsch.errors.openingDate).toBe(
+      "Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+    );
+    // Der Anschaffungstag gilt beim Wechsel unter dem Jahr; ein gesperrter Tag hält das Speichern nicht auf
+    expect(readAsset({ ...uebernahme, openingDate: "2025-10-01" }, true).values).not.toBeNull();
+    expect(readAsset(uebernahme, true, true).values).not.toBeNull();
   });
 
   it("nimmt bei der Privatnutzung den Vorschlag, bis der Satz von Hand gewählt ist", () => {

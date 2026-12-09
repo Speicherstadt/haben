@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { gehe, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Weitere Zahlungskonten (#1887, docs/rechnungen-zahlung.md): unter Einstellungen › Firma anlegen, am Kontakt als

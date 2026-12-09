@@ -12,7 +12,6 @@ import { existsSync } from "node:fs";
 import { bearbeiteVorgang, fehlerText } from "./eric-vorgang.ts";
 import { parsePostfachAntwort, type PostfachBereitstellung } from "./postfach.ts";
 import { parseTransferTicket } from "./ticket.ts";
-import { buildVastAbholungXml, parseVastBelegListe, parseVastDatenpakete, VAST_DATENART_VERSION, type VastBelegRef, type VastXmlInput } from "./vast.ts";
 
 const ERIC_OK = 0;
 const ERIC_VALIDIERE = 1 << 1;
@@ -31,38 +30,17 @@ export interface EricConfig {
 }
 
 export interface EricRequest {
-  /**
-   * postfach: PostfachAnfrage senden und die Anhänge über Otto herunterladen (ohne Bestätigung);
-   * vast: Belegliste anfragen (xml), alle Belege abholen und entschlüsseln
-   */
-  op: "validate" | "send" | "postfach" | "vast";
+  /** postfach: PostfachAnfrage senden und die Anhänge über Otto herunterladen (ohne Bestätigung) */
+  op: "validate" | "send" | "postfach";
   xml: string;
   datenartVersion: string;
-  /** bei send, postfach und vast */
+  /** bei send und postfach */
   certificatePath?: string;
   pin?: string;
   /** Zielpfad für das Übertragungsprotokoll, nur bei send; ohne Pfad kein Druck */
   pdfPath?: string;
   /** nur bei postfach: für den Download über Otto */
   herstellerId?: string;
-  /** nur bei vast: Angaben für die Abholung, passend zur Anfrage in xml */
-  vast?: VastXmlInput;
-}
-
-/** Ein entschlüsselter Beleg oder der Grund, warum er fehlt */
-export interface VastBelegDatei {
-  id: string;
-  xml?: string;
-  fehler?: string;
-}
-
-/** Zweiter Schritt des Belegabrufs, für das Protokoll */
-export interface VastAbholung {
-  requestXml: string;
-  code: number;
-  message: string;
-  responseXml: string;
-  serverResponseXml: string;
 }
 
 /** Ein heruntergeladener Anhang; Inhalt base64, weil er per IPC als JSON reist */
@@ -79,7 +57,6 @@ export interface EricRawResult {
   serverResponseXml: string;
   transferTicket?: string;
   postfach?: { bereitstellungen: PostfachBereitstellung[]; dateien: PostfachDatei[] };
-  vast?: { liste: VastBelegRef[]; abholung?: VastAbholung; belege: VastBelegDatei[] };
 }
 
 export function ericLibraryPath(ericHome: string): string {
@@ -130,7 +107,6 @@ interface EricApi {
     rueckgabeXmlPuffer: Puffer,
     serverantwortXmlPuffer: Puffer,
   ) => number;
-  EricDekodiereDaten: (zertifikatHandle: number, pin: string, base64Eingabe: string, rueckgabePuffer: Puffer) => number;
 }
 
 async function loadEric(libraryPath: string): Promise<EricApi> {
@@ -180,9 +156,6 @@ async function loadEric(libraryPath: string): Promise<EricApi> {
         "const eric_druck_parameter_t *druckParameter, const eric_verschluesselungs_parameter_t *cryptoParameter, " +
         "EricRueckgabepufferHandle rueckgabeXmlPuffer, EricRueckgabepufferHandle serverantwortXmlPuffer)",
     ),
-    EricDekodiereDaten: lib.func(
-      "int EricDekodiereDaten(uint32_t zertifikatHandle, const char *pin, const char *base64Eingabe, EricRueckgabepufferHandle rueckgabePuffer)",
-    ),
   };
 }
 
@@ -202,7 +175,7 @@ export async function runEric(config: EricConfig, request: EricRequest): Promise
     let druck: object | null = null;
     let crypto: object | null = null;
 
-    if (request.op === "send" || request.op === "postfach" || request.op === "vast") {
+    if (request.op === "send" || request.op === "postfach") {
       if (!request.certificatePath || request.pin === undefined) {
         throw new Error("Senden braucht Zertifikat und PIN.");
       }
@@ -234,11 +207,11 @@ export async function runEric(config: EricConfig, request: EricRequest): Promise
       };
     }
 
-    // Bis ERiC 43 laut ericapi.h nur bei der Datenabholung (Postfach, Belegabruf) ein Transferhandle, sonst immer NULL
+    // Bis ERiC 43 laut ericapi.h nur bei der Datenabholung (Postfach) ein Transferhandle, sonst immer NULL
     // Ohne lesbare Version gilt die aktuelle Signatur
     const hauptversion = ericHauptversion(eric);
     const mitTransferhandle = hauptversion !== null && hauptversion < 44;
-    const datenabholung = request.datenartVersion.startsWith("Postfach") || request.datenartVersion === VAST_DATENART_VERSION;
+    const datenabholung = request.datenartVersion.startsWith("Postfach");
     const first = bearbeiteVorgang(eric, request, flags, druck, crypto, mitTransferhandle, datenabholung, request.xml);
     const { code, serverResponseXml } = first;
     const result: EricRawResult = { ...first, transferTicket: parseTransferTicket(serverResponseXml) };
@@ -248,34 +221,6 @@ export async function runEric(config: EricConfig, request: EricRequest): Promise
       const dateien =
         anhaenge.length === 0 ? [] : await downloadOtto(config, logDir, anhaenge, request.certificatePath!, request.pin!, request.herstellerId ?? "");
       result.postfach = { bereitstellungen, dateien };
-    }
-    if (request.op === "vast" && code === ERIC_OK) {
-      if (!request.vast) throw new Error("Belegabruf ohne Angaben zur Abholung.");
-      const liste = parseVastBelegListe(serverResponseXml);
-      result.vast = { liste, belege: [] };
-      if (liste.length > 0) {
-        const requestXml = buildVastAbholungXml(
-          liste.map((b) => b.id),
-          request.vast,
-        );
-        const abholung = bearbeiteVorgang(eric, request, flags, druck, crypto, mitTransferhandle, datenabholung, requestXml);
-        result.vast.abholung = { requestXml, ...abholung };
-        if (abholung.code === ERIC_OK) {
-          const pakete = new Map(parseVastDatenpakete(abholung.serverResponseXml).map((p) => [p.id, p.datenpaket]));
-          result.vast.belege = liste.map(({ id }) => {
-            const paket = pakete.get(id);
-            if (!paket) return { id, fehler: "Beleg nicht in der Antwort enthalten." };
-            const puffer = eric.EricRueckgabepufferErzeugen();
-            try {
-              const decode = eric.EricDekodiereDaten(zertifikatHandle!, request.pin!, paket, puffer);
-              if (decode !== ERIC_OK) return { id, fehler: fehlerText(eric, decode) };
-              return { id, xml: eric.EricRueckgabepufferInhalt(puffer) ?? "" };
-            } finally {
-              eric.EricRueckgabepufferFreigeben(puffer);
-            }
-          });
-        }
-      }
     }
     return result;
   } finally {

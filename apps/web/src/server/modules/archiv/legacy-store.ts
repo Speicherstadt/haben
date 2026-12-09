@@ -108,7 +108,13 @@ export async function storeLegacyOrder(
     await storeFile(file.bytes);
     await tx.insert(schema.legacyOrderFiles).values({
       orderId: row.id,
-      origin: document.source === "import" ? "import" : document.source === "fastbill" || document.source === "moco" ? document.source : "sevdesk",
+      // papierkram-export und andere ZIP-Quellen: origin-Enum kennt kein papierkram-export → import
+      origin:
+        document.source === "import" || document.source === "papierkram-export"
+          ? "import"
+          : document.source === "fastbill" || document.source === "moco"
+            ? document.source
+            : "sevdesk",
       filename: file.filename.slice(0, 200),
       mimeType: file.mimeType,
       sha256,

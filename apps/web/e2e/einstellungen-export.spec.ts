@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { SETTINGS_EXPORT_VERSION } from "../src/server/modules/instanzwechsel/format.ts";
 import { SESSION } from "./daten.ts";
 import { CUSTOMERS } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Einstellungen exportieren (#488) unter Einstellungen › Export, mit den Daten und der Sitzung aus app.spec.ts (Projekt
@@ -13,8 +14,7 @@ import { CUSTOMERS } from "./einrichtung.ts";
 test.use({ storageState: SESSION });
 
 test("lädt Firmendaten und Kontakte als ZIP herunter", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=export");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=export");
   const karte = page.getByRole("region", { name: "Einstellungen exportieren" });
   await expect(karte).toContainText("Zugangsdaten");
 

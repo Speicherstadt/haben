@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { day } from "./daten.ts";
-import { CUSTOMERS, dkb, durchlaufSeite, einrichten, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { CUSTOMERS, dkb, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
 import { waehleKategorie } from "./kategorie.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #660 mit einer Kleinunternehmer-Firma (der Wechsel geht nur ohne Buchungen im Jahr, deshalb nicht

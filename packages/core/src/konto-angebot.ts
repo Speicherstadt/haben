@@ -17,7 +17,8 @@ import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
  * Mehr fällt nicht weg: Was bleibt, bucht auf einem privaten Konto gegen die Richtung des Zahlungskontos, also gegen
  * Privatentnahme, Privateinlage oder das Gesellschafter-Verrechnungskonto statt gegen die Bank (posting.ts,
  * privatKontoPosting; angewandt in server/modules/bank/allocation.ts). Das gilt für Steuern, Kategorie, Aufladung, Rechnung,
- * Beleg, Darlehen und die Lohnzahlungen gleichermaßen.
+ * Beleg, Darlehen und die Lohnzahlungen gleichermaßen. Auch die Auszahlung eines Zahlungsdienstleisters auf ein privates
+ * Konto bucht Haben so, als Privatentnahme gegen den Geldtransit (server/modules/bank/transfers.ts, #2461).
  */
 
 /**

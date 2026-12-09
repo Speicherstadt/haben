@@ -1,8 +1,8 @@
 import { convertForeignAmounts, taxOf } from "@haben/core";
 import { DocumentError } from "./documents.ts";
 
-/** Höchstwert der int4-Spalten: umgerechnete Beträge (kleiner Kurs) dürfen ihn nicht sprengen */
-const MAX_EURO_CENTS = 2_147_483_647;
+/** Bis 2^53 sind Cent in JavaScript genau (#2587): umgerechnete Beträge (kleiner Kurs) dürfen ihn nicht sprengen */
+const MAX_EURO_CENTS = Number.MAX_SAFE_INTEGER;
 
 /**
  * Euro-Beträge je Zeile: in Euro wie eingegeben, bei Fremdwährung mit dem Kurs umgerechnet.

@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 
 /* Das Kontaktformular gehört einem Dritten: kein Token, mit dem der Browser die eigenen Daten einfüllt (#2108) */
 
-const quellen = ["./ContactFormTeile.tsx", "./ContactAddressFields.tsx"].map((datei) => readFileSync(new URL(datei, import.meta.url), "utf8"));
+const quellen = ["./ContactFormTeile.tsx", "./ContactAddressFields.tsx", "./ContactKommunikation.tsx"].map((datei) =>
+  readFileSync(new URL(datei, import.meta.url), "utf8"),
+);
 
 describe("Kontaktformular", () => {
   it("füllt Name, E-Mail, Telefon und Anschrift nicht aus den Daten des Browsers", () => {

@@ -8,10 +8,9 @@ import { FilePicker } from "../FilePicker.tsx";
 import {
   cancelAccountableImport,
   getAccountableStatus,
-  startAccountableImport,
+  importAccountableExport,
   startLexofficeImport,
   startSevdeskImport,
-  uploadAccountableExport,
 } from "../../server/functions/archive.ts";
 import { startFastbillImport } from "../../server/functions/fastbill.ts";
 import { startMocoImport } from "../../server/functions/moco.ts";
@@ -47,8 +46,7 @@ export function ImportCard({
   const startSevdesk = useServerFn(startSevdeskImport);
   const startFastbill = useServerFn(startFastbillImport);
   const startMoco = useServerFn(startMocoImport);
-  const uploadAccountable = useServerFn(uploadAccountableExport);
-  const startAccountable = useServerFn(startAccountableImport);
+  const importAccountable = useServerFn(importAccountableExport);
   const cancelAccountable = useServerFn(cancelAccountableImport);
   const pollStatus = useServerFn(getImportStatus);
   const pollAccountable = useServerFn(getAccountableStatus);
@@ -78,18 +76,11 @@ export function ImportCard({
     };
   }, [running, pollAccountable, pollStatus, router, source, run?.id]);
 
-  const onStart = () =>
+  /** Nur für Quellen mit API; Accountable startet mit dem Upload (onUpload) */
+  const onStart = (api: ConnectedSource) =>
     action.run(async () => {
       const started =
-        source === "sevdesk"
-          ? await startSevdesk()
-          : source === "fastbill"
-            ? await startFastbill()
-            : source === "moco"
-              ? await startMoco()
-              : source === "accountable"
-                ? await startAccountable()
-                : await startLexoffice();
+        api === "sevdesk" ? await startSevdesk() : api === "fastbill" ? await startFastbill() : api === "moco" ? await startMoco() : await startLexoffice();
       setRun(await poll(started.id));
     });
 
@@ -103,8 +94,7 @@ export function ImportCard({
         if (chosen.length > 1) action.setNotice({ tone: "info", text: `Datei ${index + 1} von ${chosen.length}: ${file.name}` });
         const form = new FormData();
         form.append("files", file);
-        await uploadAccountable({ data: form });
-        const { id } = await startAccountable();
+        const { id } = await importAccountable({ data: form });
         const next = await poll(id);
         setRun(next);
         if (next && next.status !== "laeuft") await router.invalidate();
@@ -160,9 +150,9 @@ export function ImportCard({
           </button>
         </div>
       ) : (
-        !accountable && (
+        source !== "accountable" && (
           <div className="actions">
-            <button type="button" className="btn btn-primary" onClick={onStart} disabled={!connected || action.busy}>
+            <button type="button" className="btn btn-primary" onClick={() => onStart(source)} disabled={!connected || action.busy}>
               {run ? "Erneut abrufen" : "Alles abrufen"}
             </button>
           </div>

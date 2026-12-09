@@ -91,7 +91,7 @@ function abrechnungenOhneStorno() {
       sozialversicherung: sql<number>`${p.svArbeitnehmer} + ${p.svArbeitgeber}`.mapWith(Number),
       mitarbeiter: p.mitarbeiter,
       brutto: p.brutto,
-      monatsgehalt: sql<number>`(${p.mitarbeiter} -> 'lohn' ->> 'monatsgehalt')::integer`.mapWith(Number),
+      monatsgehalt: sql<number>`(${p.mitarbeiter} -> 'lohn' ->> 'monatsgehalt')::bigint`.mapWith(Number),
       festgeschrieben: sql<boolean>`${p.lockedAt} is not null`,
     })
     .from(p)

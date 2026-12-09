@@ -15,7 +15,7 @@ import { feststellungFestschreiben } from "./gbr.ts";
 import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
 
 /*
- * Abgabe vermerken: Eine Jahreserklärung (Umsatzsteuererklärung, Anlage EÜR oder Einkommensteuererklärung, bei GmbH und UG
+ * Abgabe vermerken: Eine Jahreserklärung (Umsatzsteuererklärung oder Anlage EÜR, bei GmbH und UG
  * Körperschaft- und Gewerbesteuererklärung), die außerhalb von Haben abgegeben wurde (WISO, Accountable, ELSTER-Portal,
  * Steuerberatung über DATEV), wird mit Tag der Abgabe, Transferticket,
  * Betrag und Übermittlungsprotokoll an der Erklärung festgehalten. Die Frist ist damit erledigt; der Vorgang steht im
@@ -25,9 +25,10 @@ import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
 /**
  * Alle Jahreserklärungen lassen sich außerhalb von Haben abgeben (#1073, bei GmbH und UG #2174). Für die
  * Umsatzsteuererklärung und die Anlage EÜR vergleicht der Vermerk den Betrag gegen den aus den Buchungen gerechneten Wert;
- * die Vermerke der Einkommen-, Körperschaft- und Gewerbesteuer tragen keinen Betrag.
+ * die Vermerke der Körperschaft- und Gewerbesteuer tragen keinen Betrag. Die Einkommensteuererklärung vermerkt Haben seit
+ * #2739 nicht mehr; ältere Vermerke mit form = 'est' bleiben im Verlauf stehen.
  */
-export type VermerkForm = "euer" | "est" | "ust" | "kst" | "gewst";
+export type VermerkForm = "euer" | "ust" | "kst" | "gewst";
 
 /** Erklärungen, deren Übermittlungsprotokoll keinen Steuerbetrag nennt: Er entsteht erst mit dem Bescheid (#1073) */
 const mitBetrag = (form: VermerkForm): form is "ust" | "euer" => form === "ust" || form === "euer";
@@ -40,8 +41,8 @@ export interface JahresvermerkInput {
   filedOn: string;
   transferTicket: string;
   /**
-   * Betrag der Erklärung in Cent: Abschlusszahlung bzw. Erstattung (USt) oder Gewinn (EÜR). Bei Einkommen-, Körperschaft-
-   * und Gewerbesteuer bleibt er leer: Das Übermittlungsprotokoll nennt keinen Steuerbetrag (#1073), und eine Schätzung gehört nicht in
+   * Betrag der Erklärung in Cent: Abschlusszahlung bzw. Erstattung (USt) oder Gewinn (EÜR). Bei Körperschaft- und
+   * Gewerbesteuer bleibt er leer: Das Übermittlungsprotokoll nennt keinen Steuerbetrag (#1073), und eine Schätzung gehört nicht in
    * einen Vermerk, der die Abgabe belegt.
    */
   amount?: Cents;
@@ -63,7 +64,7 @@ export const vermerkBetrag = inCents(z.number().int().min(-1_000_000_000_00).max
 export const vermerkFelder = {
   filedOn: z.iso.date("Bitte den Tag der Abgabe angeben."),
   transferTicket: z.string().trim().min(10, "Bitte das Transferticket aus dem Übermittlungsprotokoll angeben.").max(64, "Das Transferticket ist zu lang."),
-  /** Bei Einkommen-, Körperschaft- und Gewerbesteuer bleibt der Betrag leer (#1073) */
+  /** Bei Körperschaft- und Gewerbesteuer bleibt der Betrag leer (#1073) */
   amount: vermerkBetrag.optional(),
   note: z.string().trim().min(10, "Bitte kurz begründen, warum außerhalb von Haben abgegeben wurde.").max(2000, "Die Begründung ist zu lang."),
 };
@@ -90,7 +91,6 @@ export function vermerkProblem(data: z.infer<typeof vermerkSchema>, heute: strin
 const FORM_LABEL: Record<VermerkForm, string> = {
   ust: "Umsatzsteuererklärung",
   euer: "Anlage EÜR",
-  est: "Einkommensteuererklärung",
   kst: "Körperschaftsteuererklärung",
   gewst: "Gewerbesteuererklärung",
 };
@@ -121,8 +121,8 @@ const VERMERK_COLUMNS = {
 
 /**
  * Anlage EÜR und Einkommensteuererklärung werden außerhalb von Haben in einer Übermittlung abgegeben, das Protokoll nennt
- * ein Transferticket für beide (#1371). Dasselbe Ticket ist deshalb nur am Vermerk des jeweils anderen dieser beiden
- * Formulare desselben Jahres zulässig; Haben übermittelt die EÜR allein, ihr Ticket teilt keine andere Erklärung.
+ * ein Transferticket für beide (#1371). Dasselbe Ticket ist deshalb an einem älteren Vermerk der Einkommensteuer desselben
+ * Jahres zulässig (bis #2739 ließ sie sich vermerken); Haben übermittelt die EÜR allein, ihr Ticket teilt keine andere Erklärung.
  */
 function gemeinsamUebermittelt(form: VermerkForm, year: number, zeile: { form: string; year: number; kind: string }): boolean {
   const paar = new Set([form, zeile.form]);
@@ -153,18 +153,16 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
   if (data.filedOn < `${year + 1}-01-01`)
     throw new AnnualError(`Der Tag der Abgabe liegt vor dem Ende des Jahres ${year}; so früh kann die Erklärung nicht abgegeben worden sein.`);
   // Kapitalgesellschaften bilanzieren (§ 6, § 238 HGB); eine EÜR nach § 4 Abs. 3 EStG gibt es für sie nicht
-  // Einkommensteuer zahlt sie auch nicht, sondern Körperschaftsteuer (§ 1 KStG); wie checkAnnual beim Senden
+  // wie checkAnnual beim Senden
   const { rechtsform } = await loadCompany();
   const kapg = isKapitalgesellschaft(rechtsform);
-  // Die GbR hat keine Einkommensteuer; ihr Gewinn wird gesondert und einheitlich festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO)
-  if (form === "est" && rechtsform === "gbr") throw new AnnualError("Für die GbR gehört der Gewinn in die Feststellung.");
-  if ((form === "euer" || form === "est") && kapg)
+  if (form === "euer" && kapg)
     throw new AnnualError(
       `Eine Kapitalgesellschaft gibt keine ${FORM_LABEL[form]} ab; vermerken lassen sich Umsatz-, Körperschaft- und Gewerbesteuererklärung.`,
     );
   if (KAPG_FORMS.has(form) && !kapg) throw new AnnualError(`Die ${FORM_LABEL[form]} gibt es nur für GmbH und UG.`);
   // Bei Umsatzsteuer und EÜR steht der Betrag in der abgegebenen Erklärung; das Übermittlungsprotokoll der
-  // Einkommen-, Körperschaft- und Gewerbesteuer nennt keinen, er entsteht erst mit dem Bescheid (#1073)
+  // Körperschaft- und Gewerbesteuer nennt keinen, er entsteht erst mit dem Bescheid (#1073)
   if (!mitBetrag(form) && data.amount !== undefined)
     throw new AnnualError(`Das Übermittlungsprotokoll der ${FORM_LABEL[form]} nennt keinen Betrag; der Vermerk bleibt ohne.`);
   if (mitBetrag(form) && data.amount === undefined) throw new AnnualError("Der Betrag laut Übermittlungsprotokoll fehlt.");
@@ -202,7 +200,7 @@ async function bestandPruefen(form: VermerkForm, year: number, transferTicket: s
 /**
  * Vermerkt die Abgabe außerhalb von Haben. Unter derselben Sendesperre wie die Übermittlung über ERiC, damit nicht beide
  * zugleich festschreiben. Je Formular und Jahr ist nur ein Vermerk möglich; ein Transferticket gehört zu genau einer
- * Erklärung, nur Anlage EÜR und Einkommensteuererklärung desselben Jahres teilen sich eins. Ein abgeschlossenes Jahr bleibt unverändert und nimmt keinen Vermerk mehr auf.
+ * Erklärung, nur Anlage EÜR und ein älterer Vermerk der Einkommensteuererklärung desselben Jahres teilen sich eins. Ein abgeschlossenes Jahr bleibt unverändert und nimmt keinen Vermerk mehr auf.
  * Ausnahme sind Körperschaft- und Gewerbesteuer: Sie bauen auf dem Jahresabschluss auf und lassen sich wie die Übermittlung
  * (submitKapg) erst vermerken, wenn das Jahr abgeschlossen ist; der Vermerk ändert daran nichts.
  *
@@ -219,16 +217,15 @@ export async function vermerkeJahresabgabe(actor: string, form: VermerkForm, yea
 
     // Eine erfolgte Abgabe lässt sich nicht zurücknehmen: Der Betrag laut Protokoll gilt, aber eine Abweichung muss
     // ausdrücklich bestätigt werden, statt sie stillschweigend zu übernehmen.
-    // Ohne Betrag (Einkommensteuer) gibt es nichts zu vergleichen
+    // Ohne Betrag (Körperschaft- und Gewerbesteuer) gibt es nichts zu vergleichen
     const pruefung = data.amount === undefined ? null : await vermerkPruefung(form, year, data.amount);
     const abweichung = pruefung?.abweichung ?? 0;
     if (pruefung && abweichung !== 0 && !data.abweichungBestaetigt) throw new AnnualError(abweichungMeldung(data.amount!, pruefung.berechnet, abweichung));
 
-    // Wie bei der Übermittlung: Welche Januarzahlungen die abgegebene EÜR verschiebt, bleibt fest (ZEHN_TAGE_REGEL, #583);
-    // die Einkommensteuererklärung enthält deren Gewinn und hält es ebenso fest (#1073)
-    const zehnTage = form === "euer" || form === "est" ? { [ZEHN_TAGE_REGEL]: await zehnTageKennzeichen(year) } : {};
+    // Wie bei der Übermittlung: Welche Januarzahlungen die abgegebene EÜR verschiebt, bleibt fest (ZEHN_TAGE_REGEL, #583)
+    const zehnTage = form === "euer" ? { [ZEHN_TAGE_REGEL]: await zehnTageKennzeichen(year) } : {};
     // Alle gerechneten Zahlen wie bei einer Übermittlung, damit die Prüfung gegen das Journal später jede Zeile vergleicht
-    // (erklaert-pruefen.ts; Vorschlag von thomas-baumeister in #1144). Einkommen-, Körperschaft- und Gewerbesteuer prüft
+    // (erklaert-pruefen.ts; Vorschlag von thomas-baumeister in #1144). Körperschaft- und Gewerbesteuer prüft
     // dieser Abgleich nicht; sie haben hier keine.
     const gerechnet = mitBetrag(form) ? { gerechnet: await gerechneteZahlen(form, year) } : {};
 
@@ -294,7 +291,7 @@ export async function jahresvermerke(year: number): Promise<Jahresvermerk[]> {
 export async function vermerkPruefung(form: VermerkForm, year: number, amount: Cents | null) {
   const overview = await annualOverview(year, today());
   const berechnet = form === "ust" ? overview.ust.abschluss : overview.euer.gewinn;
-  // Ohne Betrag gibt es keinen Vergleich: Der Vermerk der Einkommensteuer trägt keinen (#1073)
+  // Ohne Betrag gibt es keinen Vergleich: Die Vermerke der Körperschaft- und Gewerbesteuer tragen keinen (#1073)
   if (amount === null) return { berechnet, abweichung: 0, hinweis: null };
   return { berechnet, abweichung: amount - berechnet, hinweis: abweichungHinweis(amount, berechnet) };
 }

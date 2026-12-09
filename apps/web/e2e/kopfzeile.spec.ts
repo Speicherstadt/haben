@@ -3,6 +3,7 @@ import { firstLink, SESSION, YEAR } from "./daten.ts";
 import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Fester Seitenkopf (#356): Titel, Status und Hauptaktionen bleiben beim Scrollen stehen, in den Einstellungen am
@@ -77,7 +78,7 @@ for (const [geraet, viewport] of [
 
 test("Einstellungen am Handy: erst die Liste der Bereiche, Zurück geht im Verlauf zurück", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/einstellungen", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen");
   const bereiche = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
   await expect(bereiche).toBeVisible();
   await expect(bereiche.getByRole("link", { name: /^Rechnungen/ })).toContainText("Nummern, Zahlungspläne, Anhänge");
@@ -98,7 +99,7 @@ test("Einstellungen am Handy: erst die Liste der Bereiche, Zurück geht im Verla
   await expect(page).toHaveURL(/bereich=rechnungen/);
 
   // Direkt in einen Bereich gekommen: Zurück öffnet die Liste
-  await page.goto("/einstellungen?bereich=elster", { waitUntil: "networkidle" });
+  await gehe(page, "/einstellungen?bereich=elster");
   await page.locator(".main > .page-head").getByRole("link", { name: "Einstellungen" }).click();
   await expect(page).toHaveURL(/\/einstellungen$/);
   await expect(bereiche).toBeVisible();
@@ -107,7 +108,7 @@ test("Einstellungen am Handy: erst die Liste der Bereiche, Zurück geht im Verla
 // Links zu Angaben der Firma (hier Mahngebühr und Basiszinssatz) öffnen am Handy die Firma, nicht die Liste der Bereiche
 test("Einstellungen am Handy: der Link aus dem Mahnwesen öffnet die Firma", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/mahnwesen", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/mahnwesen");
   await page.locator(".main").getByRole("link", { name: "Einstellungen", exact: true }).click();
   await expect(page).toHaveURL(/bereich=firma/);
   await expect(page.getByRole("heading", { level: 1, name: "Firma" })).toBeVisible();
@@ -244,7 +245,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Kontaktdialog am ${geraet}: Titel und Knöpfe bleiben stehen, nur das Formular scrollt`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     // Öffnen und Abbrechen: geschrieben wird nichts
     await neuenKontaktOeffnen(page);
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
@@ -283,7 +284,7 @@ for (const [geraet, viewport] of [
   test(`Kontaktdialog am ${geraet}: Fehlermeldung nach Klick auf den stehenden Knopf ist sichtbar`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Erst nach der Hydration klicken, sonst öffnet der Knopf den Dialog nicht
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     await neuenKontaktOeffnen(page);
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
     await dialog.getByLabel("Name").first().fill("Prüfkunde");
@@ -306,7 +307,7 @@ for (const [geraet, viewport] of [
   test(`Kontaktdialog am ${geraet}, rückwärts tabben: der Fokusrahmen wird oben nicht abgeschnitten`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // Erst nach der Hydration klicken, sonst öffnet der Knopf den Dialog nicht
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     await neuenKontaktOeffnen(page);
     const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
     await expect(dialog).toBeVisible();
@@ -330,7 +331,7 @@ for (const [geraet, viewport] of [
 }
 
 async function entwurfAusfuellen(page: Page): Promise<void> {
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page);
   await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
@@ -373,7 +374,7 @@ test("Kontakt am Handy: Fehler nach „Archivieren“ im stehenden Kopf erschein
   const pfad = await firstLink(page, "/kontakte", /^\/kontakte\/[0-9a-f-]{36}$/);
   expect(pfad).not.toBeNull();
   await page.setViewportSize(HANDY);
-  await page.goto(pfad as string, { waitUntil: "networkidle" });
+  await gehe(page, pfad as string);
   await zumEnde(page);
   await serverAntwortetNicht(page);
   await page.locator(".main > .page-head").getByRole("button", { name: "Archivieren" }).click();
@@ -388,7 +389,7 @@ for (const [geraet, viewport] of [
     const pfad = await firstLink(page, "/dauerbelege", /^\/dauerbelege\/[0-9a-f-]{36}$/);
     expect(pfad).not.toBeNull();
     await page.setViewportSize(viewport);
-    await page.goto(pfad as string, { waitUntil: "networkidle" });
+    await gehe(page, pfad as string);
     await zumEnde(page);
     // Der Klick fragt nur nach, geschrieben wird nichts
     await page.locator(".main > .page-head").getByRole("button", { name: "Beenden" }).click();
@@ -405,7 +406,7 @@ for (const viewport of [
 ]) {
   test(`Entwurf bei 400 % Zoom (${viewport.width}×${viewport.height}): der Kopf verdeckt kein Feld mit Fokus`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     await page.locator("#invoice-form").locator("select, input").first().focus();
     const verdeckt: string[] = [];
     let geprueft = 0;

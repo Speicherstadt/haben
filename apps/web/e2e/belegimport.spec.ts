@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { currentDay, UEBERSICHT_TITEL } from "./daten.ts";
-import { einrichten, gehe, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Kleinunternehmer-Ersteinrichtung ohne reguläre UStVA-Hinweise und der lokale JSON-Eingang (docs/belegimport.md) mit
@@ -197,8 +198,7 @@ async function checkImportedInvoiceSources() {
   await seedImportedInvoices();
   const viewport = page.viewportSize()!;
   for (const invoice of importedInvoices) {
-    await page.goto(`/rechnungen/${invoice.id}`);
-    await page.waitForLoadState("networkidle");
+    await gehe(page, `/rechnungen/${invoice.id}`);
     if (invoice.label === "sevDesk" && process.env.IMPORT_SCREENSHOTS) {
       const dir = "/tmp/haben-pr-import-source";
       await mkdir(dir, { recursive: true });
@@ -284,8 +284,7 @@ test("Gemeinsame Ansichten sind auf Desktop und Handy in beiden Themes bedienbar
     ["beleg", `/archiv/beleg/${ids.invoice}`],
     ["kasse", "/kasse?jahr=2026"],
   ] as const) {
-    await page.goto(path);
-    await page.waitForLoadState("networkidle");
+    await gehe(page, path);
     for (const theme of ["light", "dark"])
       for (const [device, viewport] of [
         ["desktop", { width: 1440, height: 900 }],

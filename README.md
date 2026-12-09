@@ -67,7 +67,7 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 📎 [Belege](https://haben.app/belege.html) | Hochladen per Drag-and-drop, Kamera oder E-Mail, aus Kundenportalen mit [Abgeholt](#rechnungen-aus-online-portalen); E-Rechnungen direkt gelesen, sonst optional per KI (Claude, Ollama, OpenRouter …); Dauerbelege, SEPA-Überweisung |
 | 🏦 [Bankabgleich](https://haben.app/bank.html) | Automatischer Abruf über Enable Banking oder FinTS oder Import (DKB, N26, CAMT.053, PayPal, Stripe …), Vorschläge mit Begründung, Steuerzahlungen und Darlehen |
 | 📤 [Voranmeldung](https://haben.app/umsatzsteuer.html) · [Abgabe an ELSTER](https://haben.app/elster-abgabe.html) | Kennzahlen aus den Buchungen (Ist oder Soll) mit Herkunft jeder Zahl, Zusammenfassende Meldung; Übermittlung per ERiC oder über Mein ELSTER, siehe [FAQ](#faq) |
-| 📑 [Jahreserklärungen](https://haben.app/jahreserklaerung.html) · [Finanzamt](https://haben.app/finanzamt.html) | USt-Erklärung, Anlage EÜR, Einkommensteuer; Bescheide und Nachrichten über ELSTER, Herabsetzung der Vorauszahlungen |
+| 📑 [Jahreserklärungen](https://haben.app/jahreserklaerung.html) · [Finanzamt](https://haben.app/finanzamt.html) | USt-Erklärung, Anlage EÜR, Gewinn für die Einkommensteuer; Bescheide und Nachrichten über ELSTER, Herabsetzung der Vorauszahlungen |
 | 🏢 [GmbH und UG](https://haben.app/gmbh.html) | Bilanz und GuV, E-Bilanz per ERiC, Körperschaft- und Gewerbesteuer, Gesellschafter-Verrechnungskonto, Gewinnausschüttung mit Kapitalertragsteuer |
 | 👥 [Lohn](https://haben.app/lohn.html) | Abrechnung nach dem Programmablaufplan des BMF, Minijob und Gesellschafter-Geschäftsführer, Lohnsteuer-Anmeldung über ELSTER, Lohnkonto |
 | 📊 [Auswertungen](https://haben.app/auswertungen.html) | EÜR, BWA mit Vorjahresvergleich, offene Posten, Monatsverlauf, Jahresexport als ZIP mit SHA-256-Prüfsummen |
@@ -188,11 +188,11 @@ Ein Testat für die Software gibt es nicht. Siehe [Buchhaltung in Haben](https:/
 <summary><b>Wie kommen Voranmeldung und Erklärungen zu ELSTER?</b></summary>
 
 Direkt aus Haben oder über das Portal Mein ELSTER ([alle Wege im Vergleich](https://haben.app/elster-abgabe.html)):
-- **Direkt aus Haben** per ERiC, für Voranmeldung, Umsatzsteuererklärung, Anlage EÜR und Einkommensteuer, dazu Bescheide
+- **Direkt aus Haben** per ERiC, für Voranmeldung, Umsatzsteuererklärung und Anlage EÜR, dazu Bescheide
   aus dem ELSTER-Postfach. Dafür brauchst du eine eigene Hersteller-ID; die Beantragung dauert Tage bis Wochen
   ([ELSTER einrichten](https://haben.app/einrichtung-elster.html)).
-- **Über Mein ELSTER**, ohne Hersteller-ID: Die Voranmeldung lädst du als XML-Datei hoch. Alle vier Formulare trägt
-  die Browser-Erweiterung [Haben für Mein ELSTER](https://haben.app/elster-mit-erweiterung.html)
+- **Über Mein ELSTER**, ohne Hersteller-ID: Die Voranmeldung lädst du als XML-Datei hoch. Voranmeldung, Umsatzsteuererklärung, Anlage EÜR
+  und den Gewinn in der Einkommensteuererklärung trägt die Browser-Erweiterung [Haben für Mein ELSTER](https://haben.app/elster-mit-erweiterung.html)
   ein, oder ein [KI-Assistent](https://haben.app/elster-mit-assistent.html) wie Claude in Chrome.
   Absenden machst du dort selbst; die Abgabe der Voranmeldung vermerkst du danach in Haben mit Transferticket und Protokoll.
 </details>

@@ -1,6 +1,7 @@
 import { AssetError, linearSpecialSchedule, specialDepreciationIssues, type SpecialDepreciationAmount } from "./afa-sonder.ts";
 import { DEGRESSIVE_PERIODS_TEXT, formatDegressiveRate, isElektroDate, MEMO_VALUE, maxDegressiveRate } from "./afa-methoden.ts";
 import { monthIndex, planEnds, stepSchedule } from "./afa-stufenplan.ts";
+import { addDays } from "./holidays.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
@@ -190,7 +191,7 @@ export interface ScheduleAsset {
   linearFromYear?: number | null;
   /** Erinnerungswert von 1 € bis zum Abgang */
   memoValue?: boolean;
-  /** Aus der Vorgänger-Buchhaltung übernommen: Buchwert zum Stichtag, ab dann schreibt Haben ab */
+  /** Aus der Vorgänger-Buchhaltung übernommen: erster Tag in Haben und Buchwert zum Vortag, ab dem Monat schreibt Haben ab */
   opening?: { date: string; bookValue: Cents } | null;
   /** Ausgeschieden (Verkauf, Entnahme, Verschrottung); im Monat des Abgangs wird noch abgeschrieben */
   disposalDate?: string | null;
@@ -199,7 +200,7 @@ export interface ScheduleAsset {
 
 export interface ScheduleYear {
   year: number;
-  /** Buchwert am Jahresanfang (bzw. zum Übernahmestichtag) */
+  /** Buchwert am Jahresanfang (bzw. zum ersten Tag in Haben) */
   opening: Cents;
   /** Zugang im Jahr der Anschaffung */
   addition: Cents;
@@ -213,6 +214,26 @@ export interface ScheduleYear {
 
 export { AssetError } from "./afa-sonder.ts";
 
+const dayOf = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}`;
+
+/**
+ * Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag: Haben schreibt ab seinem Monat ab, und der
+ * Restbuchwert gilt zum Vortag (§ 7 Abs. 1 Satz 4 EStG; R 7.4 Abs. 8 EStR). Ein anderer Tag zählte den Monat doppelt,
+ * beim 31.12. den Dezember im Altjahr (#2714). Ohne Anschaffungstag, etwa für eine ganze Datei, nur ein Monatserster.
+ * Leer = in Ordnung.
+ */
+export function openingDateIssue(openingDate: string, acquisitionDate?: string | null): string | null {
+  if (openingDate.endsWith("-01") || openingDate === acquisitionDate) return null;
+  const next = addDays(openingDate, 1);
+  if (next.endsWith("-01")) {
+    const last = openingDate.endsWith("-12-31") ? "der letzte Tag des Jahres" : "der letzte Tag des Monats";
+    return `Der ${dayOf(openingDate)} ist ${last}: Nimm den ${dayOf(next)} als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.`;
+  }
+  return acquisitionDate
+    ? "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag."
+    : "Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.";
+}
+
 /** Prüft die Eingaben; leer = in Ordnung */
 export function assetIssues(asset: ScheduleAsset): string[] {
   const issues: string[] = [];
@@ -224,7 +245,7 @@ export function assetIssues(asset: ScheduleAsset): string[] {
     issues.push("Sammelposten nur von 250,01 € bis 1.000 € netto");
   }
   if (asset.opening) {
-    if (asset.opening.date < asset.acquisitionDate) issues.push("Übernahmestichtag liegt vor der Anschaffung");
+    if (asset.opening.date < asset.acquisitionDate) issues.push("Der erste Tag in Haben liegt vor der Anschaffung");
     if (asset.opening.bookValue < 0 || asset.opening.bookValue > asset.cost) issues.push("Restbuchwert muss zwischen 0 und den Anschaffungskosten liegen");
   }
   if (asset.disposalDate) {

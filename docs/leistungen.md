@@ -7,7 +7,7 @@ description: >-
 
 # Zeiteinträge
 
-Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer, Tätigkeit und Stundensatz. Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen. Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)).
+Unter **Zeiteinträge** erfasst du abrechenbare Zeit je Kunde: Arbeitstag, Dauer, Tätigkeit und Stundensatz. Wer nach Stunden abrechnet, hat die Zeiten dort, wo auch die Rechnung entsteht, und muss sie nicht aus einem anderen Programm abtippen. Eine Zeiterfassung wie Kimai oder Toggl schickt ihre Einträge über die [REST-API](api.md#leistungen-und-zeiterfassung) an Haben; offene Zeiten aus FastBill und MOCO holt der Umzug ([FastBill](fastbill.md#offene-zeiten), [MOCO](moco.md#offene-zeiten)), aus Papierkram die Zeiteinträge im Jahres-ZIP ([Papierkram](papierkram.md#zeiteintraege)).
 
 Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die Rechnung wird ([Abrechnen](#abrechnen)). Gebucht wird wie immer erst, wenn du die Rechnung festschreibst.
 
@@ -28,7 +28,7 @@ Eine Buchung entsteht aus einem Eintrag nicht: Er ist die Grundlage, aus der die
 
 Die Liste zeigt die neuesten Arbeitstage zuerst.
 
-- **Filter:** Kunde, Zeitraum, Projekt, Tätigkeit und **Stand** (offen, abgerechnet, nicht abrechenbar).
+- **Filter:** Kunde, Zeitraum, Projekt, Tätigkeit und **Stand** (offen, abgerechnet, nicht abrechenbar). Die Kundenauswahl zeigt Kunden mit Einträgen. Die Adresse behält die gewählten Filter.
 - **Summen:** Unter der Liste stehen Anzahl, Stunden und Summe der Einträge im Filter; ein Eintrag ohne Stundensatz zählt in der Summe nicht mit.
 - **Ändern und löschen** geht, solange ein Eintrag auf keiner Rechnung steht. Jede Änderung steht im Änderungsprotokoll.
 - **Vom Kontakt aus:** **Zeiteinträge** auf der Kontaktseite zeigt die Einträge des Kunden ([Kontakte](kontakte.md#rechnungen-und-belege-am-kontakt)).

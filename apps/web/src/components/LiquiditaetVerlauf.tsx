@@ -117,8 +117,7 @@ function QuelleLink({ posten, rolle }: { posten: LiquiditaetsPosten; rolle: stri
       // Die Rate kennt Haben nur aus dem Bankabgleich; die Seite der Darlehen zeigt Bestand und Konto
       return ziel("/darlehen") ? <Link to="/darlehen">{text}</Link> : text;
     case "vorauszahlung":
-      // Fortgeschrieben: die letzte Zahlung im Bankabgleich; geschätzt: die Prognose beim Finanzamt
-      if (/^\d{4}$/.test(id)) return ziel("/finanzamt") ? <Link to="/finanzamt">{text}</Link> : text;
+      // Fortgeschrieben aus der letzten Zahlung im Bankabgleich
       return ziel("/bank") ? (
         <Link to="/bank" search={{ umsatz: id, konto: "alle", filter: "alle" }}>
           {text}

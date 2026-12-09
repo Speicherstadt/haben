@@ -169,6 +169,7 @@ describe.skipIf(!testDatabaseUrl)("Leistungseinträge (Postgres, #417)", () => {
       ["Nordwerk Software GmbH", false],
       ["Rheinpixel GmbH", false],
     ]);
+    expect(kunden.find((k) => k.id === archiviert!.id)?.eintraege).toBe(1);
     expect(kunden.some((k) => k.id === ohneEintrag!.id)).toBe(false);
     // ein Eintrag bleibt änderbar, auch wenn sein Kunde archiviert ist
     const [eintragRow] = await entries.listServiceEntries({ contactId: archiviert!.id });

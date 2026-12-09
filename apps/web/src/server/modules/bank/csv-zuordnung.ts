@@ -35,6 +35,12 @@ export const bankCsvMappingSchema = z.object({
     .partialRecord(z.enum(BANK_CSV_FIELDS.map((f) => f.key) as [string, ...string[]]), z.number().int().min(0).max(MAX_COLUMNS).nullable())
     .transform((columns): ColumnMapping => Object.fromEntries(BANK_CSV_FIELDS.map((f) => [f.key, columns[f.key] ?? null]))),
   amountFormat: z.enum(["de", "en"]),
+  // Fehlt in Zuordnungen von vor #2442
+  extraPurposeColumns: z
+    .array(z.number().int().min(0).max(MAX_COLUMNS))
+    .max(MAX_COLUMNS)
+    .refine((indexes) => new Set(indexes).size === indexes.length, "Eine Spalte steht zweimal im Verwendungszweck.")
+    .optional(),
 });
 
 export const csvZuordnungSchema = z.object({
@@ -64,7 +70,15 @@ async function savedMapping(accountId: string | null): Promise<BankCsvMapping | 
 export type CsvImportResult = ImportResult & { mitZuordnung: boolean; zuordnungGespeichert: boolean };
 
 function zuordnungBestaetigung(accountId: string, dateiHash: string, headerRow: number, mapping: BankCsvMapping): string {
-  const werte = [accountId, dateiHash, headerRow, mapping.header, mapping.amountFormat, BANK_CSV_FIELDS.map((feld) => mapping.columns[feld.key] ?? null)];
+  const werte = [
+    accountId,
+    dateiHash,
+    headerRow,
+    mapping.header,
+    mapping.amountFormat,
+    BANK_CSV_FIELDS.map((feld) => mapping.columns[feld.key] ?? null),
+    mapping.extraPurposeColumns ?? [],
+  ];
   return `${headerRow}:${sha256Of(new TextEncoder().encode(JSON.stringify(werte)))}`;
 }
 
@@ -107,11 +121,12 @@ export async function importStatementFile(
       return importMapped(actor, file, accountId, csv, headerRow, mapping, stichtagModus);
     }
     const headerRow = mapping ? findSavedHeader(csv.records, mapping.header) : -1;
-    if (!mapping || headerRow < 0) throw new UnbekannteCsvError(`${file.filename}: Haben kennt diese Bank nicht. Ordne die Spalten einmal selbst zu.`);
+    if (!accountId || !mapping || headerRow < 0)
+      throw new UnbekannteCsvError(`${file.filename}: Haben kennt diese Bank nicht. Ordne die Spalten einmal selbst zu.`);
     // Ergibt mit der gespeicherten Zuordnung keine Zeile einen Umsatz, hilft nur eine neue: wieder anbieten
     const problem = parseMappedStatement(csv.records, headerRow, mapping).problem;
     if (problem) throw new UnbekannteCsvError(`${file.filename}: ${problem}`);
-    return importMapped(actor, file, accountId!, csv, headerRow, mapping, stichtagModus);
+    return importMapped(actor, file, accountId, csv, headerRow, mapping, stichtagModus);
   }
 }
 

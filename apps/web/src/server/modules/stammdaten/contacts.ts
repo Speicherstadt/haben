@@ -1,5 +1,8 @@
 import {
+  emailText,
   joinEmails,
+  kommunikationAusText,
+  type KommunikationEintrag,
   MAX_EMAIL_RECIPIENTS,
   normalizeTelefon,
   normalizeUstId,
@@ -11,14 +14,16 @@ import {
   sortSkonto,
   splitEmails,
   telefonProblem,
+  telefonText,
   inCents,
 } from "@haben/core";
-import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
 import { assertBankverbindungWaehlbar } from "./bankverbindungen.ts";
+import { kommunikationSchema } from "./kommunikation.ts";
 import { lieferanschriftenSchema } from "./lieferanschriften.ts";
 import { contactSearchFilter } from "./contact-search.ts";
 import { assertIban, assertPlz, assertUstId, ContactError } from "./contact-feldpruefung.ts";
@@ -47,15 +52,19 @@ export const contactSchema = z.object({
     .string()
     .trim()
     .regex(/^[A-Z]{2}$/, "Ländercode wie DE"),
-  /** Eine oder mehrere Adressen, durch Komma getrennt (z. B. Rechnungseingang und Freigeber); gespeichert mit „, “ */
+  /**
+   * Eine oder mehrere Adressen als Text, durch Komma getrennt (API, Import); gespeichert mit „, “. Das Formular schickt
+   * kommunikation, dann gilt die Liste (unten).
+   */
   email: z
     .string()
     .trim()
     .max(1000)
+    .default("")
     .refine((value) => splitEmails(value).length <= MAX_EMAIL_RECIPIENTS, `Höchstens ${MAX_EMAIL_RECIPIENTS} E-Mail-Adressen`)
     .refine((value) => splitEmails(value).every((v) => z.email().safeParse(v).success), "Keine gültige E-Mail-Adresse")
     .transform((value) => joinEmails(splitEmails(value))),
-  /** Fehlt = leer, wie bei Kontakten von vor #322 */
+  /** Fehlt = leer, wie bei Kontakten von vor #322; wie email, solange keine Liste kommt */
   telefon: z
     .string()
     .default("")
@@ -108,6 +117,8 @@ export const contactSchema = z.object({
   ),
   /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */
   bankverbindungId: z.optional(z.nullable(z.uuid())),
+  /** Alle Kontaktwege mit Zweck (#912); fehlt = aus email und telefon, sonst gilt die Liste */
+  kommunikation: z.optional(kommunikationSchema),
 });
 
 export type ContactRole = "kunde" | "lieferant";
@@ -117,6 +128,9 @@ export type Contact = typeof schema.contacts.$inferSelect;
 
 export { ContactError } from "./contact-feldpruefung.ts";
 
+/** Gesamtzahl für die Kontaktliste, einschließlich archivierter Kontakte. */
+export const contactCount = () => db.$count(schema.contacts);
+
 /** Kontakte nach Name; mit role nur Kunden bzw. nur Lieferanten (wer beides ist, steht in beiden) */
 export async function listContacts(includeArchived = false, role?: ContactRole, query = ""): Promise<Contact[]> {
   const roleFilter = role === "kunde" ? eq(schema.contacts.isCustomer, true) : role === "lieferant" ? eq(schema.contacts.isSupplier, true) : undefined;
@@ -125,77 +139,6 @@ export async function listContacts(includeArchived = false, role?: ContactRole, 
     .from(schema.contacts)
     .where(and(includeArchived ? undefined : isNull(schema.contacts.archivedAt), roleFilter, query ? contactSearchFilter(query, true) : undefined))
     .orderBy(asc(schema.contacts.name));
-}
-
-/** Ein Kontakt zur Auswahl in einem Formular (ContactCombobox): mit der Nummer der Rolle, Kunden- oder Lieferantennummer */
-export interface ContactChoice {
-  id: string;
-  name: string;
-  ort: string;
-  nummer: string | null;
-  ustId: string;
-  isCustomer: boolean;
-  isSupplier: boolean;
-  /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
-  lastUsed: string | null;
-}
-
-/** Ein Zeitpunkt als ISO-Text in UTC, gleich lang und so als Text vergleichbar */
-const isoUtc = (column: unknown) => sql<string>`to_char(max(${column}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
-
-/**
- * Wann jeder Kontakt zuletzt in der Rolle verwendet wurde, für „Zuletzt verwendet“ in der Kontaktauswahl: als Kunde das
- * Anlegen der neuesten Rechnung oder des neuesten Angebots, als Lieferant die letzte Änderung eines Belegs, denn den
- * Lieferanten setzt meist erst die Prüfung nach dem Hochladen. Liest die Tabellen von rechnungen und belege; lesen darf
- * jedes Modul (docs/architektur.md, Module im Server).
- */
-export async function contactsLastUsed(role: ContactRole): Promise<Map<string, string>> {
-  const queries =
-    role === "kunde"
-      ? [
-          db
-            .select({ id: schema.invoices.contactId, lastUsed: isoUtc(schema.invoices.createdAt) })
-            .from(schema.invoices)
-            .where(isNotNull(schema.invoices.contactId))
-            .groupBy(schema.invoices.contactId),
-          db
-            .select({ id: schema.quotes.contactId, lastUsed: isoUtc(schema.quotes.createdAt) })
-            .from(schema.quotes)
-            .where(isNotNull(schema.quotes.contactId))
-            .groupBy(schema.quotes.contactId),
-        ]
-      : [
-          db
-            .select({ id: schema.documents.supplierContactId, lastUsed: isoUtc(schema.documents.updatedAt) })
-            .from(schema.documents)
-            .where(isNotNull(schema.documents.supplierContactId))
-            .groupBy(schema.documents.supplierContactId),
-        ];
-  const lastUsed = new Map<string, string>();
-  for (const { id, lastUsed: when } of (await Promise.all(queries)).flat()) {
-    if (id && when > (lastUsed.get(id) ?? "")) lastUsed.set(id, when);
-  }
-  return lastUsed;
-}
-
-/**
- * Kontakte (ohne archivierte) zur Auswahl in einem Formular. Bei Lieferanten nur die Lieferanten, wie bisher: Das Formular
- * braucht keine anderen, und der Beleg geht auch an die Steuerberatung. Bei Kunden alle, denn ein gewählter Kontakt, der kein
- * Kunde mehr ist, soll im Feld sichtbar bleiben; die Combobox filtert nach der Rolle. role bestimmt auch, welche Nummer
- * als Nummer gilt.
- */
-export async function listContactChoices(role: ContactRole): Promise<ContactChoice[]> {
-  const [contacts, lastUsed] = await Promise.all([listContacts(false, role === "lieferant" ? "lieferant" : undefined), contactsLastUsed(role)]);
-  return contacts.map((c) => ({
-    id: c.id,
-    name: c.name,
-    ort: c.ort,
-    nummer: role === "lieferant" ? c.lieferantennummer : c.kundennummer,
-    ustId: c.ustId,
-    isCustomer: c.isCustomer,
-    isSupplier: c.isSupplier,
-    lastUsed: lastUsed.get(c.id) ?? null,
-  }));
 }
 
 /**
@@ -273,7 +216,7 @@ export async function getContact(id: string) {
   return { contact, versions };
 }
 
-function clean(input: ContactInput) {
+function clean(input: ContactInput, bisher: KommunikationEintrag[] = []) {
   const isCustomer = input.isCustomer ?? true;
   const isSupplier = input.isSupplier ?? false;
   if (!isCustomer && !isSupplier) throw new ContactError("Ein Kontakt ist Kunde oder Lieferant oder beides.");
@@ -282,14 +225,16 @@ function clean(input: ContactInput) {
     const problem = nr == null ? null : personenkontoProblem(rolle, nr);
     if (problem) throw new ContactError(problem, { felder: [`${rolle}Nr`] });
   }
+  const kommunikation = input.kommunikation ?? kommunikationAusText({ email: input.email, telefon: input.telefon }, bisher);
   return {
     ...input,
     isCustomer,
     isSupplier,
     lieferantennummer: input.lieferantennummer?.trim() || null,
     kundennummer: input.kundennummer || null,
-    email: joinEmails(splitEmails(input.email)),
-    telefon: normalizeTelefon(input.telefon ?? ""),
+    kommunikation,
+    email: emailText(kommunikation),
+    telefon: telefonText(kommunikation),
     ustId: input.ustId.replace(/\s/g, "").toUpperCase(),
     iban: input.iban.replace(/\s/g, "").toUpperCase(),
     ...(input.skonto === undefined ? {} : { skonto: input.skonto && sortSkonto(input.skonto) }),
@@ -349,7 +294,6 @@ async function samePersonenkonto<T>(tx: Tx, write: () => Promise<T>): Promise<T>
 /** Änderungen erhöhen per Trigger die Version; alte Stände bleiben in contact_versions. */
 export async function updateContact(actor: string, id: string, input: ContactInput): Promise<Contact> {
   return withActor(actor, async (tx) => {
-    const values = clean(input);
     const [current] = await tx
       .select({
         kundennummer: schema.contacts.kundennummer,
@@ -359,10 +303,12 @@ export async function updateContact(actor: string, id: string, input: ContactInp
         iban: schema.contacts.iban,
         debitorNr: schema.contacts.debitorNr,
         kreditorNr: schema.contacts.kreditorNr,
+        kommunikation: schema.contacts.kommunikation,
       })
       .from(schema.contacts)
       .where(eq(schema.contacts.id, id));
     if (!current) throw new ContactError("Kontakt nicht gefunden.");
+    const values = clean(input, current.kommunikation);
     assertPlz(input, current);
     assertIban(input, current.iban);
     assertUstId(input, current.ustId);

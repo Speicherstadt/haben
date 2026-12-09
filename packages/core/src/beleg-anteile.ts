@@ -1,4 +1,4 @@
-import { roundHalfAwayFromZero, splitPrivateShare, type BasisPoints, type Cents, type Prozent } from "./money.ts";
+import { anteilInCent, roundHalfAwayFromZero, splitPrivateShare, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 import { PRIVATENTNAHME } from "./kontenplan.ts";
 import type { TaxShare } from "./steueranteile.ts";
 
@@ -51,8 +51,8 @@ export function bruttoAnteile(betrag: NettoSteuer, privateShare: Prozent): { bus
   }
   const vorzeichen = net + tax < 0 ? -1 : 1;
   const [n, t] = [Math.abs(net), Math.abs(tax)];
-  const brutto = roundHalfAwayFromZero(((n + t) * privateShare) / 100);
-  const steuer = zwischen(roundHalfAwayFromZero((t * privateShare) / 100), Math.max(0, brutto - n), Math.min(t, brutto));
+  const brutto = anteilInCent(n + t, privateShare);
+  const steuer = zwischen(anteilInCent(t, privateShare), Math.max(0, brutto - n), Math.min(t, brutto));
   // + 0 macht aus −0 eine 0, damit eine gespiegelte 0 gleich 0 bleibt
   const privat = { net: vorzeichen * (brutto - steuer) + 0, tax: vorzeichen * steuer + 0 };
   return { business: { net: net - privat.net, tax: tax - privat.tax }, private: privat };

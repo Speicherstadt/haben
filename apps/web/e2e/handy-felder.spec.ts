@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Safari auf dem iPhone vergrößert die Seite beim Fokus in ein Feld mit einer Schrift unter 16 px und bleibt danach
@@ -41,8 +42,7 @@ function ueberstand(page: Page): Promise<number> {
 }
 
 async function laden(page: Page, pfad: string): Promise<void> {
-  await page.goto(pfad);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, pfad);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 

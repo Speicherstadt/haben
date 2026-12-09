@@ -15,8 +15,6 @@ import { erklaerteZeilen } from "./erklaerte-zeilen-pruefung.ts";
 const KERN: Record<ZeilenForm, readonly string[]> = {
   ust: ["base19", "tax19", "vorsteuer", "vorauszahlungen", "abschluss"],
   euer: ["einnahmen", "ausgaben", "gewinn"],
-  // Bei der Einkommensteuer sind die Kernzeilen das Ergebnis der Veranlagung, nicht die Summe der Anlagen
-  est: ["bruttoarbeitslohn", "zuVersteuerndesEinkommen", "festgesetzteSteuer", "erstattung"],
 };
 
 /**
@@ -62,26 +60,14 @@ function Tabelle({ form, vorhanden, zeilen }: { form: ZeilenForm; vorhanden: rea
 
   const rows = (auswahl: readonly ErklaerteZeile[], hervorheben: boolean) => (
     <tbody>
-      {auswahl.flatMap((z, i) => {
-        const zeile = (
-          <tr key={z.field} className={hervorheben ? "total-row" : undefined}>
-            <th scope="row">
-              {z.text} <span className="small muted">({z.field})</span>
-            </th>
-            <td className="num">{formatEuro(zeilen[z.field] ?? 0)}</td>
-          </tr>
-        );
-        // Die Anlage steht einmal über ihrer Gruppe, nicht an jeder Zeile der Einkommensteuererklärung (#1149)
-        const kopf =
-          z.gruppe && z.gruppe !== auswahl[i - 1]?.gruppe ? (
-            <tr key={`gruppe-${z.gruppe}`} className="group-row">
-              <th scope="rowgroup" colSpan={2}>
-                {z.gruppe}
-              </th>
-            </tr>
-          ) : null;
-        return kopf ? [kopf, zeile] : [zeile];
-      })}
+      {auswahl.map((z) => (
+        <tr key={z.field} className={hervorheben ? "total-row" : undefined}>
+          <th scope="row">
+            {z.text} <span className="small muted">({z.field})</span>
+          </th>
+          <td className="num">{formatEuro(zeilen[z.field] ?? 0)}</td>
+        </tr>
+      ))}
     </tbody>
   );
 
@@ -165,15 +151,11 @@ function Erfassen({
         <span className="est-block-title">Zeilenwerte aus dem Übermittlungsprotokoll</span>
         <span className="small muted">{nachtragen ? `${felder.length} Zeilen offen` : "noch nicht erfasst"}</span>
       </summary>
-      {/* Kein eigenes <form>: Bei der Einkommensteuer steht die Aufstellung im Formular der Maske, und ein
-          <form> im <form> ist nach HTML ungültig — der Browser wirft das innere Start-Tag weg, sein </form> schließt
-          das äußere, fieldset, Hinweis und der Fuß mit „Angaben speichern" lägen außerhalb (#1084). Die Eingaben
-          tragen keinen Namen, gehören also auch nicht zu den Angaben, die das umgebende Formular speichert. */}
       <div
         ref={pruefung.form}
         style={{ display: "grid", gap: 8, paddingTop: 12 }}
         onKeyDown={(event) => {
-          // Enter speichert wie in einem eigenen Formular — und löst nicht das Absenden der Einkommensteuer-Maske aus
+          // Enter speichert wie in einem Formular
           if (event.key !== "Enter") return;
           event.preventDefault();
           void absenden();

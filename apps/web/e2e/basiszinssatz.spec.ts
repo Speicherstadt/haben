@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren (docs/einrichtung.md), abweichende Postanschrift (#923), Zahlungssatz (#1211). Die echte Bundesbank fragt hier
@@ -85,8 +86,7 @@ async function aufklappen(page: Page, titel: string) {
 }
 
 async function openDunning(page: Page, ...weitere: string[]) {
-  await page.goto("/einstellungen");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen");
   await aufklappen(page, "Mahnwesen");
   for (const titel of weitere) await aufklappen(page, titel);
   const field = page.getByLabel("Basiszinssatz in %");
@@ -149,14 +149,14 @@ test("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 % stehe
   await expect(page.getByLabel("Basiszinssatz in %")).toHaveValue(vorher);
 });
 
-test("Privatanteil: keine ganze Zahl von 0 bis 100 steht am Feld, gespeichert wird nichts (#1221)", async ({ page }) => {
+test("Privatanteil: mehr als zwei Nachkommastellen stehen am Feld, gespeichert wird nichts (#1221, #2623)", async ({ page }) => {
   await openDunning(page, "Privatanteile");
   const telefon = page.getByLabel("Privatanteil Telefon in %");
   const vorher = await telefon.inputValue();
-  await telefon.fill("20,5");
+  await telefon.fill("20,555");
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/ganze Zahl von 0 bis 100/);
+  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);
@@ -183,7 +183,7 @@ test("Zugeklappter Abschnitt: Ein Fehler darin klappt ihn auf, der Fokus geht in
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(telefon).toBeVisible();
   await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/ganze Zahl von 0 bis 100/);
+  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);
@@ -219,8 +219,7 @@ test("Felder zugeklappter Abschnitte (Frist, Auto-Abruf, Privatanteil) gehen bei
     telefon: await telefon.inputValue(),
   });
   const laden = async () => {
-    await page.goto("/einstellungen");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/einstellungen");
     for (const titel of abschnitte) await aufklappen(page, titel);
   };
   await laden();
@@ -257,8 +256,7 @@ const TAGESKURS = { name: /^Tageskurs statt/ };
 test("Der Tageskurs bleibt, wie er ist, wenn die Firmendaten gespeichert werden (#2459)", async ({ page }) => {
   const kasten = page.getByRole("checkbox", TAGESKURS);
   const laden = async () => {
-    await page.goto("/einstellungen?bereich=waehrung");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/einstellungen?bereich=waehrung");
   };
   await laden();
   const alt = await kasten.isChecked();
@@ -267,8 +265,7 @@ test("Der Tageskurs bleibt, wie er ist, wenn die Firmendaten gespeichert werden 
     for (const wert of [!alt, alt]) {
       await kasten.setChecked(wert);
       await expect(page.getByText(wert ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
-      await page.goto("/einstellungen?bereich=firma");
-      await page.waitForLoadState("networkidle");
+      await gehe(page, "/einstellungen?bereich=firma");
       await expect(page.getByRole("checkbox", TAGESKURS)).toHaveCount(0);
       await speichern(page).click();
       await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
@@ -294,7 +291,7 @@ const TAGESKURS_NAME = "Tageskurs statt USt-Umrechnungskurs (vom Finanzamt gesta
 async function oeffnen(p: Page, pfad: string) {
   const response = await p.goto(pfad);
   expect(response?.status(), `${pfad} lädt`).toBeLessThan(400);
-  await p.waitForLoadState("networkidle");
+  await warteAufHydrierung(p);
   await expect(p.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }
 
@@ -375,16 +372,14 @@ test("Ein alter Link mit #company-currency führt in den Bereich Fremdwährung (
 });
 
 test("Der Link aus dem Mahnwesen öffnet per Navigation den Abschnitt (#1253)", async ({ page }) => {
-  await page.goto("/rechnungen/mahnwesen");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/rechnungen/mahnwesen");
   await page.locator("p.small").getByRole("link", { name: "Einstellungen", exact: true }).click();
   await expect(page).toHaveURL(/#company-dunning/);
   await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
 });
 
 test("Der zugeklappte Abschnitt öffnet und schließt mit Enter und Leertaste (#1253)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=firma");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=firma");
   const summary = page.locator("details", { has: page.getByRole("heading", { name: "Mahnwesen", exact: true }) }).locator("summary");
   await summary.focus();
   await page.keyboard.press("Enter");
@@ -396,8 +391,7 @@ test("Der zugeklappte Abschnitt öffnet und schließt mit Enter und Leertaste (#
 });
 
 test("Der Name des Schalters zum Aufklappen enthält kein Pfeilzeichen (#1253)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=firma");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=firma");
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
@@ -407,8 +401,7 @@ test("Der Name des Schalters zum Aufklappen enthält kein Pfeilzeichen (#1253)",
 
 test("Zugeklappt rückwärts tabben am Handy: auch die Überschriften zum Aufklappen liegen nicht unter dem Kopf (#1253)", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/einstellungen?bereich=firma");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=firma");
   const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea, summary");
   await felder.last().focus();
   let geprueft = 0;
@@ -435,8 +428,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Der Anker #company-dunning am ${geraet}: Die Überschrift liegt nach dem Sprung nicht unter dem Kopf (#1253)`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/einstellungen?bereich=firma#company-dunning");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/einstellungen?bereich=firma#company-dunning");
     await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
     const ueberschrift = page.locator("#company-dunning");
     const kopf = await kopfUnterkante(page);
@@ -447,8 +439,7 @@ for (const [geraet, viewport] of [
 }
 
 test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespeichert und wieder geleert (#923)", async ({ page }) => {
-  await page.goto("/einstellungen?bereich=firma");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=firma");
   const formular = page.getByRole("form", { name: "Firmendaten" });
   const zu = page.locator("details", { has: page.getByRole("heading", { name: "Abweichende Postanschrift", exact: true }) });
   await expect(zu.locator("summary")).toContainText("keine");
@@ -490,15 +481,13 @@ test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der 
   const feld = formular.getByLabel("Zahlungssatz auf Rechnungen");
   const vorgabe = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
   const speichern = async (wert: string) => {
-    await page.goto("/einstellungen?bereich=firma");
-    await page.waitForLoadState("networkidle");
+    await gehe(page, "/einstellungen?bereich=firma");
     await feld.fill(wert);
     await formular.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
     await page.reload();
   };
-  await page.goto("/einstellungen?bereich=firma");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/einstellungen?bereich=firma");
   await expect(feld).toHaveValue(vorgabe);
   await expect(formular.getByLabel("Schlusssatz auf Angeboten")).toHaveValue("Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.");
   try {

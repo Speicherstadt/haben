@@ -60,6 +60,7 @@ export default defineConfig(({ command }) => ({
         "./src/server/plugins/datenbank.ts",
         "./src/server/plugins/trigger-integrity.ts",
         "./src/server/plugins/layouts.ts",
+        "./src/server/plugins/robots.ts",
       ],
       compressPublicAssets: { gzip: true, brotli: true },
       routeRules: publicRouteRules,

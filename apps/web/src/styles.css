@@ -2365,6 +2365,38 @@ summary { cursor: pointer; min-height: 24px; }
 .layouts-table td { overflow-wrap: anywhere; hyphens: auto; }
 .layouts-table th { text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); }
 .layouts-table th, .layouts-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line-soft); }
+
+/* Musteransicht der Layouts (#2057): je Layout eine Kachel mit dem ersten Blatt einer erfundenen Rechnung; gewählt nach „Gewählte Karte“ */
+.layout-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 12px 0 0; }
+.layout-kachel { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.layout-kachel[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.layout-kachel[aria-current="true"] > .layout-kachel-fuss > strong { color: var(--accent-ink); }
+.layout-kachel-bild { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.layout-kachel-seite { position: relative; display: block; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: var(--paper-shadow); }
+.layout-kachel-seite img { position: absolute; left: 0; top: 0; width: 100%; max-width: none; }
+.layout-kachel-wartet { position: relative; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; padding: 12px; color: #5b6b63; text-align: center; cursor: default; }
+.layout-kachel-fuss { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.layout-kachel-fuss > strong { font-size: 14px; }
+/* Der Knopf sitzt unten, auch wenn die Marke „Aktuell“ eine Zeile mehr hat: die Knöpfe einer Reihe stehen auf einer Linie */
+.layout-kachel-fuss > .btn { align-self: stretch; justify-content: center; margin-top: auto; }
+.layout-kachel-aktuell { color: var(--accent-ink); font-weight: 500; }
+.layout-kachel-fehlt { color: var(--warn-ink); }
+.layout-muster-optionen { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; }
+.layout-muster-optionen > h3 { margin: 0; font-size: 16px; }
+.layout-muster-entwurf { margin-top: 16px; flex-wrap: wrap; }
+.layout-muster-entwurf > p { flex: 1 1 auto; }
+.muster-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); overflow: hidden; overflow-wrap: anywhere; }
+.muster-dialog[open] { display: flex; flex-direction: column; }
+.muster-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.muster-dialog > h2 { margin: 0; padding: 24px 24px 8px; font-size: 18px; }
+.muster-dialog > p { margin: 0; padding: 0 24px; }
+.muster-dialog-blatt { flex: 1 1 auto; min-height: 0; margin: 16px 24px; position: relative; overflow: hidden; border-radius: 4px; background: #fff; box-shadow: var(--paper-shadow); }
+.muster-dialog-blatt img { position: absolute; left: 0; top: 0; width: 100%; max-width: none; }
+.muster-dialog > .actions { flex: none; padding: 0 24px 24px; }
+@media (max-width: 640px) {
+  .muster-dialog { width: 100vw; max-width: none; margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; }
+  .layout-kacheln { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
   .preview-dialog[data-design] { width: 100vw; }
   .preview-dialog-head { flex-wrap: wrap; }

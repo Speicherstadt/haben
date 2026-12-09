@@ -28,7 +28,30 @@ export function bankMappingProblem(mapping: BankCsvMapping): string | null {
   if (!set("bookingDate")) return "Ordne den Buchungstag einer Spalte zu.";
   if (set("amount") && (set("debit") || set("credit"))) return "Ordne entweder den Betrag oder Soll und Haben zu, nicht beides.";
   if (!set("amount") && !(set("debit") && set("credit"))) return "Ordne den Betrag zu oder Soll und Haben.";
-  return mappingProblem(columns, header, BANK_CSV_FIELDS);
+  return mappingProblem(columns, header, BANK_CSV_FIELDS) ?? extraPurposeProblem(mapping);
+}
+
+/** Weitere Zweck-Spalten: vorhanden, jede nur einmal und keinem Feld zugeordnet */
+function extraPurposeProblem({ columns, header, extraPurposeColumns = [] }: BankCsvMapping): string | null {
+  const seen = new Set<number>();
+  for (const index of extraPurposeColumns) {
+    if (!Number.isInteger(index) || index < 0 || index >= header.length) return "Weiterer Verwendungszweck: Spalte gibt es nicht";
+    if (seen.has(index)) return `Die Spalte „${header[index]}“ ist zweimal als Verwendungszweck zugeordnet`;
+    seen.add(index);
+    const field = BANK_CSV_FIELDS.find((f) => columns[f.key] === index);
+    if (field) return `Die Spalte „${header[index]}“ ist ${field.label} und Verwendungszweck zugeordnet`;
+  }
+  return null;
+}
+
+/**
+ * Verwendungszweck aus seiner Spalte und den weiteren Spalten der Vorlage. Die Bank bricht ihn nach fester Länge um,
+ * auch mitten im Wort („Wuerzb“ und „urg“, #2442): Die Felder gehören ungekürzt und ohne Trenner aneinander, danach
+ * wird der Leerraum zusammengefasst. Ohne weitere Spalten ergibt das denselben Zweck wie bisher.
+ */
+function purposeOf(row: CsvRow, mapping: BankCsvMapping): string {
+  const indexes = [mapping.columns.purpose, ...(mapping.extraPurposeColumns ?? [])];
+  return normalizeText(indexes.map((index) => (index === null || index === undefined ? "" : (row.cells[index] ?? ""))).join(""));
 }
 
 function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
@@ -85,7 +108,7 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
       counterpartyName: normalizeText(raw("counterpartyName")),
       // Manche Banken schreiben die Kontonummer in die Spalte; nur eine gültige IBAN zählt
       counterpartyIban: counterpartyIbanOf(raw("counterpartyIban")),
-      purpose: normalizeText(raw("purpose")),
+      purpose: purposeOf(row, mapping),
       type: optional(normalizeText(raw("type"))),
       bankReference: optionalReference(raw("bankReference")),
     },

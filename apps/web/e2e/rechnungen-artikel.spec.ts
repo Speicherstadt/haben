@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { HANDY } from "./kopfzeile.ts";
@@ -10,7 +10,6 @@ import {
   axeVerstoesse,
   bestaetigen,
   durchlaufSeite,
-  gehe,
   kundeWaehlen,
   ohneAxeVerstoesse,
   trefferliste,
@@ -18,7 +17,7 @@ import {
   searchCombobox,
 } from "./einrichtung.ts";
 import { footerAction } from "./pick-option.ts";
-import { serverAufrufe } from "./warten.ts";
+import { gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
@@ -57,6 +56,23 @@ test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
   await expect(page.getByRole("region", { name: "Artikelliste" })).toContainText("110,00\u00a0€ je Std.");
+
+  const filter = page.getByRole("search", { name: "Artikel filtern" });
+  await filter.getByRole("searchbox").fill("B-01");
+  await filter.getByRole("link", { name: "Archiviert" }).click();
+  await expect(page).toHaveURL(/archiv=true/);
+  await page.reload();
+  await expect(filter.getByRole("searchbox")).toHaveValue("B-01");
+  await expect(filter.getByRole("status")).toContainText("0 von");
+  const ruecksetzen = page.getByRole("link", { name: "Filter zurücksetzen" });
+  const neuerTab = page.context().waitForEvent("page");
+  await ruecksetzen.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(/\/artikel$/);
+  await ziel.close();
+  await expect(filter.getByRole("searchbox")).toHaveValue("B-01");
+  await ruecksetzen.click();
+  await expect(page.getByRole("region", { name: "Artikelliste" })).toContainText("Beratung Softwarearchitektur");
 
   // Im Editor ersetzt der Artikel die leere erste Zeile; gespeichert wird nichts
   await go("/rechnungen/neu");
@@ -152,7 +168,7 @@ test("Eigene Einheiten: in den Einstellungen anlegen, im Artikel und in der Rech
   await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("2 UE");
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Festschreiben" }).first().click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -293,6 +309,20 @@ test("Textbausteine: Kopftext für einen Kunden anlegen und im Rechnungseditor e
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page.getByRole("region", { name: "Textbausteine" })).toContainText("Bestellnummer Nordwerk");
 
+  const filter = page.getByRole("search", { name: "Textbausteine filtern" });
+  await filter.getByRole("searchbox").fill("Kein solcher Textbaustein");
+  await expect(filter.getByRole("status")).toContainText("0 von");
+  await expect(page).toHaveURL((url) => url.searchParams.get("suche") === "Kein solcher Textbaustein");
+  const ruecksetzen = page.getByRole("link", { name: "Filter zurücksetzen" });
+  const neuerTab = page.context().waitForEvent("page");
+  await ruecksetzen.click({ modifiers: ["ControlOrMeta"] });
+  const ziel = await neuerTab;
+  await expect(ziel).toHaveURL(/\/textbausteine$/);
+  await ziel.close();
+  await expect(filter.getByRole("searchbox")).toHaveValue("Kein solcher Textbaustein");
+  await ruecksetzen.click();
+  await expect(page.getByRole("region", { name: "Textbausteine" })).toContainText("Bestellnummer Nordwerk");
+
   // Für diesen Kunden steht der Baustein oben; eingefügt wird eine Kopie in die Einleitung, gespeichert wird nichts
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
@@ -324,7 +354,10 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
 
   // Archiviert steht er schon nicht mehr zur Auswahl: kein Rat zum Archivieren, löschen geht trotzdem
   await liste.getByRole("button", { name: "Probetext zum Löschen archivieren" }).click();
-  await liste.getByRole("button", { name: /^Archiviert/ }).click();
+  await page.getByRole("search", { name: "Textbausteine filtern" }).getByRole("link", { name: "Archiviert" }).click();
+  await expect(page).toHaveURL(/archiv=true/);
+  await page.reload();
+
   await liste.getByRole("button", { name: "Probetext zum Löschen löschen" }).click();
   await expect(dialog).toContainText("lässt sich danach nicht wiederherstellen");
   await expect(dialog).not.toContainText("archiviere ihn stattdessen");
@@ -332,7 +365,7 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
   await expect(page.getByText("Textbaustein gelöscht.")).toBeVisible();
   await expect(liste).not.toContainText("Probetext zum Löschen");
   // Auch nicht wieder unter den aktiven
-  await liste.getByRole("button", { name: /^Aktiv/ }).click();
+  await page.getByRole("search", { name: "Textbausteine filtern" }).getByRole("link", { name: "Aktiv" }).click();
   await expect(liste).not.toContainText("Probetext zum Löschen");
 });
 
@@ -734,9 +767,8 @@ test("Absenderzeile: in der Vorschau von Rechnung und Angebot ganz zu sehen, lan
     await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer").fill(strasse);
     await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("PLZ").fill(plz);
     await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Ort").fill(ort);
-    await firma.getByRole("button", { name: "Speichern" }).click();
+    await mitServerAufrufen(page, () => firma.getByRole("button", { name: "Speichern" }).click());
     await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-    await page.waitForLoadState("networkidle");
   };
   // Beispiel aus dem Issue, 81 Zeichen: im PDF bricht die Zeile im 85 mm breiten Anschriftfeld um
   const zeile = "Muster Consulting, Inh. Max Mustermann · Musterweg 8 · 09999 Musterhausen-Neudorf";
@@ -941,7 +973,8 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   await expect(pencil).toBeFocused();
 
   await pencil.press("Enter");
-  await dialog.getByLabel("Telefon").fill("+49 221 987654");
+  await dialog.getByRole("button", { name: "Telefonnummer hinzufügen" }).click();
+  await dialog.getByLabel("Telefonnummer 1", { exact: true }).fill("+49 221 987654");
   const calls = serverAufrufe(page);
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();
@@ -952,7 +985,7 @@ test("Kundenauswahl: der Stift im Feld bearbeitet den gewählten Kunden im Dialo
   await expect(customer).toHaveValue("Rheinpixel GmbH · Köln");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Pflege der Website");
   await pencil.click();
-  await expect(dialog.getByLabel("Telefon")).toHaveValue("+49 221 987654");
+  await expect(dialog.getByLabel("Telefonnummer 1", { exact: true })).toHaveValue("+49 221 987654");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
@@ -1165,7 +1198,7 @@ test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt 
 
 /** Testkunden direkt in die Datenbank; danach archiviert, damit die folgenden Tests mit den bisherigen Kunden rechnen */
 async function mitKunden<T>(kunden: { name: string; ort: string }[], lauf: () => Promise<T>): Promise<T> {
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     const angelegt = await sql<{ id: string }[]>`insert into contacts ${sql(kunden, "name", "ort")} returning id`;
     try {

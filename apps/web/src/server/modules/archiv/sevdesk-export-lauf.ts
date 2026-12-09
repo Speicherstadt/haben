@@ -1,6 +1,7 @@
 import { archiveVoucherOf, type SevExportStack, type SevExportVoucher } from "@haben/import";
 import { eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { progressSaver } from "./umzug-lauf.ts";
 import { UserError } from "../../errors.ts";
 import type { LexofficeImportProgress, SevdeskExportProgress } from "../../db/schema.ts";
 import { sha256Of, sniff, storeFile } from "../../storage.ts";
@@ -36,12 +37,7 @@ export async function runSevdeskExportImport(
   progress: LexofficeImportProgress,
   cancelled: () => boolean,
 ) {
-  let lastSave = 0;
-  const save = async (force = false) => {
-    if (!force && Date.now() - lastSave < 1000) return;
-    lastSave = Date.now();
-    await tx.update(schema.lexofficeImports).set({ progress, updatedAt: new Date() }).where(eq(schema.lexofficeImports.id, importId));
-  };
+  const save = progressSaver(tx, importId, progress);
   const result = progress.sevdeskExport!;
   const year = result.years[0] ?? (Number(upload.export.stacks[0]?.stack.header.dateFrom?.slice(0, 4)) || null);
 

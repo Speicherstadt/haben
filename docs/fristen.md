@@ -14,9 +14,9 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 | Frist | Datum | Erledigt, sobald |
 | --- | --- | --- |
 | Umsatzsteuer-Voranmeldung | 10. nach Ablauf des [Voranmeldungszeitraums](umsatzsteuer.md#voranmeldungszeitraum), mit [Dauerfristverlängerung](umsatzsteuer.md#dauerfristverlängerung) einen Monat später | echt übermittelt oder [außerhalb von Haben vermerkt](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken); die Zahlung ist ein [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt) |
-| Sondervorauszahlung | 10. Februar, bei monatlicher Abgabe mit Dauerfristverlängerung ab dem zweiten Jahr (§ 48 Abs. 2 UStDV) | übermittelt oder eingetragen |
+| Sondervorauszahlung | Termin der ersten monatlichen Voranmeldung ohne Verlängerung, ganz monatlich der 10. Februar (§ 48 Abs. 2 UStDV), [beim Wechsel auf monatlich im Jahr oder im Gründungsjahr](umsatzsteuer.md#dauerfristverlängerung) später; bei monatlicher Abgabe, auch in einem Teil des Jahres, mit Dauerfristverlängerung ab dem zweiten Jahr mit Buchungen | übermittelt oder eingetragen |
 | [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung) | 25. nach Quartalsende (§ 18a Abs. 2 UStG), nur für Quartale mit Leistungen ins EU-Ausland (Reverse Charge) oder innergemeinschaftlichen Lieferungen | echt übermittelt oder [Abgabe vermerkt](umsatzsteuer.md#außerhalb-von-haben-abgegeben) |
-| Umsatzsteuererklärung, Anlage EÜR, Einkommensteuererklärung | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) |
+| Umsatzsteuererklärung, Anlage EÜR | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) |
 | Lohnsteuer-Anmeldung | 10. nach Ablauf des [Anmeldungszeitraums](lohn.md#anmeldungszeitraum) (§ 41a Abs. 1 EStG) | echt übermittelt und passend zu den Abrechnungen |
 | [Lohnsteuerbescheinigung](lohn.md#lohnsteuerbescheinigung) | letzter Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO) | für jeden Arbeitnehmer übermittelt, vermerkt oder storniert |
 | Einkommensteuer-Vorauszahlung | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
@@ -34,7 +34,7 @@ Ausnahmen und Einzelheiten:
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
 - **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
 
-Bei einer GmbH oder UG fehlen Anlage EÜR, Einkommensteuererklärung und die Einkommensteuer-Vorauszahlungen. Dafür stehen in der Liste:
+Bei einer GmbH oder UG fehlen Anlage EÜR und die Einkommensteuer-Vorauszahlungen. Dafür stehen in der Liste:
 
 - Körperschaftsteuer- und Gewerbesteuererklärung und die [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) mit der Frist der Erklärungen, erledigt mit der echten Übermittlung oder dem Vermerk ([Erklärungen](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken), [E-Bilanz](gmbh-abschluss.md#e-bilanz-außerhalb-von-haben-übermittelt)),
 - zu jeder [Ausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) die Kapitalertragsteuer-Anmeldung am 10. des Monats nach dem Zufluss, erledigt mit der echten Übermittlung.
@@ -45,7 +45,7 @@ Rechts steht der Status jeder Frist: **Offen** mit den Tagen bis zur Frist, dana
 
 Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO). Die Liste reicht ein Jahr voraus; Offenes bleibt stehen, bis es erledigt ist, Erledigtes der letzten 60 Tage steht eingeklappt darunter. Ein Klick auf eine Frist führt zur Seite, auf der sie sich erledigen lässt.
 
-Beim Einzelunternehmen erscheinen Einkommensteuererklärung und Vorauszahlungen, sobald [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt sind. Die [Feststellung der GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) führst du außerhalb des Fristenkalenders. Mit Steuerberater gelten längere Fristen; die kennt Haben nicht.
+Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [persönliche Angaben](einrichtung.md#persönliche-angaben) hinterlegt sind. Die Frist der Einkommensteuererklärung steht nicht im Kalender, weil Haben nicht erfährt, wann du sie in Mein ELSTER abgibst. Die [Feststellung der GbR](gbr-kapitalkonten.md#feststellung-für-die-gbr) führst du außerhalb des Fristenkalenders. Mit Steuerberater gelten längere Fristen; die kennt Haben nicht.
 
 ## Kalender-Abo
 

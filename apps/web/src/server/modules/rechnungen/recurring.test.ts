@@ -286,8 +286,8 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
 
   it("ein unerwarteter Fehler einer Vorlage hält die übrigen nicht auf", async () => {
     const broken = await recurring.createRecurring(actor, template({ name: "Kaputt", nextDate: "2026-10-01" }));
-    // Betrag jenseits von int4: das Anlegen scheitert in Postgres
-    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000') where id = ${broken.id}`;
+    // Betrag jenseits von bigint (2^63): das Anlegen scheitert in Postgres
+    await sql`update recurring_invoices set lines = jsonb_set(lines, '{0,unitPrice}', '100000000000000000000') where id = ${broken.id}`;
     await recurring.createRecurring(actor, template({ name: "Heil", nextDate: "2026-10-01" }));
     const result = await recurring.runDueRecurring("2026-10-02", kleinunternehmerStand);
     expect(result.created).toBe(1);

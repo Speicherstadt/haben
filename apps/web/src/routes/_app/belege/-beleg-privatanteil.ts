@@ -1,12 +1,14 @@
 import {
+  anteilRoh,
   bruttoAnteile,
   type Cents,
   formatEuro,
   formatHundredths,
   parseEuro,
-  parseWholePercent,
   PRIVATENTNAHME,
   privatanteilInProzent,
+  privatSatz,
+  prozentText,
   roundHalfAwayFromZero,
   taxOf,
   type BasisPoints,
@@ -14,6 +16,7 @@ import {
   type NettoSteuer,
   type Prozent,
 } from "@haben/core";
+import { privatSatzHinweis } from "../../../lib/anteil.ts";
 import type { Basis, PositionState } from "./-beleg-positionen.ts";
 import type { GespeichertePosition } from "./-beleg-laden.ts";
 
@@ -23,6 +26,9 @@ import type { GespeichertePosition } from "./-beleg-laden.ts";
  * die Entnahme nach der Regel der Steuerberatung (bruttoAnteile, B2): privat der kaufmännisch gerundete Anteil am Brutto,
  * seine Steuer der gerundete Anteil an der Steuer der Position, betrieblich der Rest. Gespeichert wird die Entnahme als
  * eigene Position `privatentnahme` mit Verweis (positionenFuerSpeichern), nie ein Prozentsatz.
+ *
+ * Seit #2623 trägt der Satz bis zu zwei Nachkommastellen (0,01 bis 99,99 %): Gelesen wird er mit privatSatz in core, und
+ * wo ein Feld ihn anzeigt, steht er mit Komma (prozentText), nicht als „81.63“.
  *
  * Eine gespeicherte Entnahme behält ihre Beträge (`fest`), bis sich ihr Prozentsatz oder Betrag und Satz der Position
  * ändern: Bloßes Speichern verschiebt so keinen Cent, auch wenn die Steuer der Position laut Beleg anders verteilt ist.
@@ -37,11 +43,8 @@ const OHNE_PRIVATANTEIL = new Set(["anlage", "einfuhrumsatzsteuer", PRIVATENTNAH
 
 export const privatanteilMoeglich = (category: ExpenseCategory | "") => !OHNE_PRIVATANTEIL.has(category);
 
-/** Prozentsatz aus dem Feld: ganze Zahl über 0 und unter 100, sonst null (privatanteilAbspalten kennt nur diese) */
-export function prozentWert(text: string): Prozent | null {
-  const wert = parseWholePercent(text);
-  return wert !== null && wert > 0 && wert < 100 ? wert : null;
-}
+/** Was ins Prozentfeld gehört (#2623): der private Anteil mit höchstens zwei Nachkommastellen */
+export const PROZENT_FELD_HINWEIS = "Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.";
 
 /** Netto und Steuer einer Position, wie das Formular sie hat: brutto die Steuer als Brutto minus Netto, netto aus dem Satz */
 export function nettoSteuer(p: PositionState, basis: Basis): NettoSteuer | null {
@@ -55,7 +58,7 @@ export function nettoSteuer(p: PositionState, basis: Basis): NettoSteuer | null 
 export function entnahme(position: PositionState, anteil: PositionState, basis: Basis): NettoSteuer | null {
   if (anteil.privatBetrag !== null && !anteil.fest) return null;
   if (anteil.fest) return { net: anteil.fest.net, tax: anteil.fest.tax ?? taxOf(anteil.fest.net, position.taxRate) };
-  const prozent = prozentWert(anteil.prozent);
+  const prozent = privatSatz(anteil.prozent);
   const gesamt = nettoSteuer(position, basis);
   if (prozent === null || gesamt === null) return null;
   return bruttoAnteile(gesamt, prozent).private;
@@ -125,16 +128,16 @@ export function festAusBetrag(position: PositionState, text: string, basis: Basi
 }
 
 /**
- * Was das Prozentfeld zeigt: den eingegebenen Prozentsatz; gilt ein Betrag (eingegeben oder gespeichert ohne ganzen
- * Prozentsatz), den Prozentsatz, der sich aus ihm ergibt, auf zwei Stellen, wenn er nicht glatt aufgeht
+ * Was das Prozentfeld zeigt: den eingegebenen Satz; gilt ein Betrag (eingegeben oder gespeichert), den Satz, der sich aus
+ * ihm ergibt, mit zwei Nachkommastellen, wenn er nicht glatt aufgeht (#2623)
  */
 export function prozentAnzeige(position: PositionState, anteil: PositionState, basis: Basis, fremd = false): { text: string; ganz: boolean } {
   if (anteil.privatBetrag === null && !(anteil.fest && !anteil.prozent)) return { text: anteil.prozent, ganz: true };
   const gesamt = nettoSteuer(position, basis);
   const privat = entnahme(position, anteil, basis);
   if (!gesamt || !privat) return { text: "", ganz: true };
-  const ganz = privatanteilInProzent(gesamt, privat, fremd);
-  if (ganz !== null && ganz > 0) return { text: String(ganz), ganz: true };
+  const genau = privatanteilInProzent(gesamt, privat, fremd);
+  if (genau !== null && genau > 0) return { text: prozentText(genau), ganz: true };
   const summe = fremd ? gesamt.net : gesamt.net + gesamt.tax;
   const teil = fremd ? privat.net : privat.net + privat.tax;
   return { text: summe === 0 ? "" : formatHundredths(roundHalfAwayFromZero((teil * 10_000) / summe)), ganz: false };
@@ -173,15 +176,16 @@ export function anteilFehler(position: PositionState | undefined, anteil: Positi
   if (!position) return null;
   if (!privatanteilMoeglich(position.category)) return "Zu einer Anlage oder Einfuhrumsatzsteuer gibt es keinen Privatanteil. Entferne ihn.";
   if (anteil.fest || anteil.privatBetrag !== null) return null;
-  if (prozentWert(anteil.prozent) === null) {
+  const prozent = privatSatz(anteil.prozent);
+  if (prozent === null) {
     // 100 % ist keine Unterzeile: Die ganze Position ist dann eine Entnahme
-    if (anteil.prozent.replace("%", "").trim() === "100") return "Ganz privat? Wähle als Kategorie Privatentnahme; der Anteil geht darin auf.";
-    return "Trag den Privatanteil als ganzen Prozentsatz von 1 bis 99 ein.";
+    if (Number(anteilRoh(anteil.prozent).replace(",", ".")) === 100) return "Ganz privat? Wähle als Kategorie Privatentnahme; der Anteil geht darin auf.";
+    return privatSatzHinweis(anteil.prozent) ?? "Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.";
   }
   const gesamt = nettoSteuer(position, basis);
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null || (gesamt.net === 0 && gesamt.tax === 0)) return null;
-  const privat = bruttoAnteile(gesamt, prozentWert(anteil.prozent)!).private;
+  const privat = bruttoAnteile(gesamt, prozent).private;
   if (privat.net === 0 || gesamt.net - privat.net === 0) {
     return `${anteil.prozent.trim()} % von ${formatEuro(gesamt.net + gesamt.tax)} ergeben gerundet 0 Cent; dafür lässt sich nichts abspalten.`;
   }
@@ -218,7 +222,7 @@ export function entnahmenJeSatz(
 }
 
 /** Beschreibung des Vorschlags aus den Firmendaten, etwa „Telefon nutzt man oft auch privat, laut Firmendaten zu 40 %.“ */
-export const vorschlagText = (kategorie: string, prozent: Prozent) => `${kategorie} nutzt man oft auch privat, laut Firmendaten zu ${prozent} %.`;
+export const vorschlagText = (kategorie: string, prozent: Prozent) => `${kategorie} nutzt man oft auch privat, laut Firmendaten zu ${prozentText(prozent)} %.`;
 
 type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string; fest: NettoSteuer } | null };
 
@@ -273,6 +277,6 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     }
     // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto
     const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
-    return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? String(prozent) : "", fest: { net: e.net, tax: e.tax } } }];
+    return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? prozentText(prozent) : "", fest: { net: e.net, tax: e.tax } } }];
   });
 }

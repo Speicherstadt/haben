@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { generateKeyPairSync } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { EBAY_PORT, databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { EBAY_LOESCH_PUBLIC_KEY, pruefeEbayLoeschung } from "./ebay-loeschung.ts";
@@ -92,7 +92,7 @@ test("eBay verbinden, ohne Dubletten abrufen und Löschmeldungen dokumentieren",
   await page.getByRole("button", { name: "Speichern und abrufen" }).click();
   await expect(page.getByRole("region", { name: "Erster Abruf" })).toContainText("3 neue Umsätze");
 
-  const sql = postgres(databaseUrlFuer("ebay-abruf"), { max: 1 });
+  const sql = testClient(databaseUrlFuer("ebay-abruf"), { max: 1 });
   try {
     expect(await sql`select amount from bank_transactions order by amount`).toEqual([{ amount: -3993 }, { amount: -1006 }, { amount: 4999 }]);
     expect(JSON.stringify(await sql`select counterparty_name,purpose from bank_transactions`)).not.toContain("nicht-speichern");

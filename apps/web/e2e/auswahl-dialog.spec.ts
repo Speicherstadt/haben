@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { neuenKontaktOeffnen } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Die aufgeklappte Liste (components/OptionList.tsx) liegt als Popover in der obersten Ebene, am Feld per CSS Anchor
@@ -28,7 +29,7 @@ function liste(feld: Locator) {
 }
 
 async function landImDialog(page: Page) {
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await neuenKontaktOeffnen(page);
   const dialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
   await expect(dialog).toBeVisible();
@@ -142,7 +143,7 @@ test("Rollt das Fenster bei offener Liste, bleibt sie offen, auch wenn das Feld 
   // So rollt Chrome bei scrollIntoView auf einem Eintrag (Playwright vor jedem Klick, Hilfsmittel): um das scroll-padding
   // von Seitenkopf und Aktionsleiste. Schlösse die Liste dabei, ginge der Klick auf den Eintrag ins Leere
   await page.setViewportSize({ width: 375, height: 600 });
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   const feld = page.getByRole("combobox", { name: "Kunde", exact: true });
   await feld.click();
   await expect(feld).toHaveAttribute("aria-expanded", "true");
@@ -172,7 +173,7 @@ for (const [geraet, viewport, name, oben] of [
     // oder der Aktionsleiste liegt im scroll-padding des Fensters; rollte Chrome deshalb das Fenster, verließe das Feld am
     // Fensterrand das Bild, die Liste schlösse, und der Klick ginge ins Leere
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     const feld = page.getByRole("combobox", { name, exact: true });
     if (oben !== null) await feld.evaluate((element, anteil) => window.scrollBy(0, element.getBoundingClientRect().top - anteil * window.innerHeight), oben);
     await feld.click();
@@ -255,7 +256,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Auswahl am unteren Fensterrand (${geraet}): Die Liste geht nach oben auf und bleibt ganz im Fenster`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+    await gehe(page, "/rechnungen/neu");
     const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
     // Unterkante des Felds 24px über dem Fensterrand, oder über der stehenden Aktionsleiste am Handy
     await feld.evaluate((element) => {
@@ -274,7 +275,7 @@ for (const [geraet, viewport] of [
 
 test("Auswahl, die weder unten noch oben ganz passt: auf der Seite mit mehr Platz gekürzt, die Seite springt nicht", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   // Oberkante des Felds etwas unter der Mitte: oben mehr Platz als unten, aber weniger als die ganze Liste
   await feld.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 421));

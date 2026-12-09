@@ -8,6 +8,7 @@ import {
   formatDecimal,
   formatDegressiveRate,
   maxDegressiveRate,
+  openingDateIssue,
   parseEuro,
   type PrivateUseRate,
   privateUseMonth,
@@ -101,8 +102,11 @@ function withdrawalOf(v: AssetState) {
   return value !== null && value >= 0 ? { withdrawal: { value, inputVat: v.withdrawalInputVat }, valid: true } : { withdrawal: null, valid: false };
 }
 
-/** Alles, was das Formular aus dem Stand braucht; `values` ist null, solange ein Feld nicht stimmt */
-export function readAsset(v: AssetState, showOpening: boolean) {
+/**
+ * Alles, was das Formular aus dem Stand braucht; `values` ist null, solange ein Feld nicht stimmt. `openingLocked`:
+ * Der erste Tag in Haben ist gespeichert und gesperrt; eine alte Angabe hält dann das Speichern nicht auf.
+ */
+export function readAsset(v: AssetState, showOpening: boolean, openingLocked = false) {
   const parsedCost = parseEuro(v.cost);
   const parsedOpening = parseEuro(v.openingBookValue);
   const lifeMonths = parseUsefulLifeMonths(v.years);
@@ -112,6 +116,11 @@ export function readAsset(v: AssetState, showOpening: boolean) {
   const parsedLinearFrom = /^\d{4}$/.test(linearFrom) ? Number(linearFrom) : linearFrom ? Number.NaN : null;
   const privat = privateUseOf(v);
   const entnahme = withdrawalOf(v);
+  // Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; gesperrt gilt, was gespeichert ist (#2714)
+  const openingValid =
+    !showOpening ||
+    openingLocked ||
+    (Boolean(v.openingDate) && parsedOpening !== null && parsedOpening >= 0 && openingDateIssue(v.openingDate, v.acquisitionDate) === null);
   // Über dem Höchstsatz (§ 7 Abs. 2 EStG) ist ein Fehler am Satz, wie der Hinweis darunter sagt
   const maxRate = v.method === "degressiv" && v.acquisitionDate && lifeMonths ? maxDegressiveRate(v.acquisitionDate, lifeMonths) : null;
   const rateAboveMax =
@@ -123,7 +132,7 @@ export function readAsset(v: AssetState, showOpening: boolean) {
     years: lifeValid ? null : "Trag die Nutzungsdauer in Jahren ein, etwa 3 oder 2,5.",
     rate: v.method !== "degressiv" ? null : Number.isNaN(parsedRate) ? "Trag den Satz als Zahl ein, etwa 20 oder 23,07." : rateAboveMax,
     linearFrom: v.method === "degressiv" && Number.isNaN(parsedLinearFrom) ? "Trag das Jahr vierstellig ein, etwa 2027." : null,
-    openingDate: showOpening && !v.openingDate ? "Wähle den Übernahmestichtag." : null,
+    openingDate: !showOpening || openingLocked ? null : !v.openingDate ? "Wähle den ersten Tag in Haben." : openingDateIssue(v.openingDate, v.acquisitionDate),
     opening: showOpening && (parsedOpening === null || parsedOpening < 0) ? amountError("den Restbuchwert", 85_000) : null,
     listPrice: privat.privateUseValid ? null : amountError("den Bruttolistenpreis", 4_500_000),
     withdrawalValue: entnahme.valid ? null : amountError("den Entnahmewert netto", 80_000),
@@ -138,7 +147,7 @@ export function readAsset(v: AssetState, showOpening: boolean) {
     parsedCost > 0 &&
     lifeValid &&
     degressiveValid &&
-    (!showOpening || (Boolean(v.openingDate) && parsedOpening !== null && parsedOpening >= 0));
+    openingValid;
   const values: AssetFormValues | null = valid
     ? {
         name: v.name.trim(),

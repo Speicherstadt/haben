@@ -1,22 +1,16 @@
-import { buildSpezRechtAntragXml, buildSpezRechtFreischaltungXml, buildSpezRechtListeXml, buildSpezRechtStornoXml } from "./berechtigung.ts";
 import { buildPostfachAnfrageXml, buildPostfachBestaetigungXml } from "./postfach.ts";
 import type { ElsterClient } from "./types.ts";
-import { buildVastAbholungXml, buildVastAnfrageXml } from "./vast.ts";
 import { datenartVersionFromXml } from "./xml.ts";
 
 /**
  * Prüft die Nachrichten, deren Schemas Haben nicht aus der Jahresdokumentation kennt, sondern aus freien
- * Projekten (erica, viking): Belegabruf, Berechtigungsmanagement und Postfach. ERiC validiert sie lokal gegen
+ * Projekten (erica, viking): die des Postfachs. ERiC validiert sie lokal gegen
  * die eingebauten Schemas, ohne etwas zu senden. Veraltete Versionen oder Feldnamen fallen so sofort auf.
  */
 
 export interface FormatProbeInput {
-  /** Steuer-IdNr für Belegabruf und Antrag; nur zum Prüfen, es wird nichts gesendet */
-  idnr: string;
-  geburtsdatum: string;
   datenlieferant: string;
   herstellerId: string;
-  veranlagungsjahr: number;
   produktVersion: string;
 }
 
@@ -28,25 +22,8 @@ export interface FormatProbe {
 /** Eine Probe je Nachricht, aufgebaut wie beim echten Senden (ohne Testmerker) */
 export function formatProben(input: FormatProbeInput): FormatProbe[] {
   const base = { datenlieferant: input.datenlieferant, herstellerId: input.herstellerId, test: false };
-  const vast = { ...base, idnr: input.idnr, veranlagungsjahr: input.veranlagungsjahr };
-  const antragsId = "br1272xf3i59m2323ft9qtk7iqzxzke4";
   const postfach = { ...base, produktVersion: input.produktVersion };
   return [
-    { name: "Belegabruf: Liste anfragen", xml: buildVastAnfrageXml(vast) },
-    { name: "Belegabruf: Belege abholen", xml: buildVastAbholungXml(["vb3077iudj6nrd6h5istk3c3mzbbi88r"], vast) },
-    {
-      name: "Berechtigung beantragen",
-      xml: buildSpezRechtAntragXml({
-        ...base,
-        dateninhaberIdnr: input.idnr,
-        dateninhaberGeburtsdatum: input.geburtsdatum,
-        gueltigBis: `${input.veranlagungsjahr + 3}-12-31`,
-        mail: "test@example.com",
-      }),
-    },
-    { name: "Berechtigung freischalten", xml: buildSpezRechtFreischaltungXml(antragsId, "ABCD-EFGH-1234", base) },
-    { name: "Berechtigung widerrufen", xml: buildSpezRechtStornoXml(antragsId, base) },
-    { name: "Berechtigungen auflisten", xml: buildSpezRechtListeXml(base) },
     { name: "Postfach abfragen", xml: buildPostfachAnfrageXml(postfach) },
     { name: "Postfach-Abholung bestätigen", xml: buildPostfachBestaetigungXml(["fake-bereitstellung"], postfach) },
   ];

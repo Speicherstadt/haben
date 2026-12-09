@@ -1,0 +1,5 @@
+Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag
+Zahlung zu 1001;10001;1001;"";2026-01-07;41,65
+Zahlung zu 1002;10002;1002;"";2026-04-29;2.963,10
+Zahlung zu 304;"";"";304;2026-02-11;-207,28
+Zahlung zu 304;"";"";304;2026-03-12;-207,28

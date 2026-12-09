@@ -21,6 +21,12 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     await leeren(sql)`truncate articles`;
   });
 
+  // #2587: Der Einzelpreis ist eine Cent-Spalte wie jede andere; mit 32 Bit wäre bei 21,4 Mio. € Schluss
+  it("nimmt einen Einzelpreis über der Grenze von 32 Bit an", async () => {
+    const teuer = await articles.createArticle(actor, { description: "Immobilie", unit: "Stk.", unitPrice: 2_500_000_000, taxRate: 1900 });
+    expect(teuer.unitPrice).toBe(2_500_000_000);
+  });
+
   it("legt an, ändert, archiviert und protokolliert", async () => {
     const beratung = await articles.createArticle(actor, {
       number: "B-01",

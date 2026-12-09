@@ -2,6 +2,7 @@ import { LAYOUT_DOCUMENT_TYPES, layoutRefSchema } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
+import { type DocumentPreview, layoutMuster } from "../modules/rechnungen/index.ts";
 import {
   assignLayout,
   assignLayoutToAll,
@@ -71,3 +72,9 @@ export const assignLayoutFn = createServerFn({ method: "POST" })
     await assignLayout(context.user.id, data.type, data.ref);
     return { ok: true };
   });
+
+/** Blatt für die Musteransicht der Layouts (#2057): Beispielrechnung im Briefkopf der Gestaltung; nichts wird gespeichert */
+export const renderLayoutMuster = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ ref: layoutRefSchema, optionen: z.record(z.string().max(64), z.string().max(64)).optional() }))
+  .handler(async ({ data }): Promise<DocumentPreview> => ({ ...(await layoutMuster(data.ref, data.optionen)), text: [] }));

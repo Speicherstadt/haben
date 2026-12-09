@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { ANONYMOUS, firstLink, SESSION, USER, YEAR } from "./daten.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Zugang für die Steuerberatung (Roadmap Platz 10, Stufe 1), mit den Daten aus app.spec.ts: Der Inhaber lädt ein, die
@@ -55,7 +56,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
 
   // Schon angemeldet: ein Weg zurück und einer zum Abmelden. Abgemeldet wird eine eigene Sitzung, nicht die der übrigen Tests
   const eigene = await steuerberatung(browser);
-  await eigene.page.goto("/login", { waitUntil: "networkidle" });
+  await gehe(eigene.page, "/login");
   await eigene.page.getByRole("button", { name: "Passwort verwenden" }).click();
   await eigene.page.getByLabel("E-Mail").fill(USER.email);
   await eigene.page.getByLabel("Passwort").fill(USER.password);

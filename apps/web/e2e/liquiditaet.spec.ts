@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { currentDay, SESSION, UEBERSICHT_TITEL } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Liquiditätsvorschau (#1381) mit den Daten aus app.spec.ts (offene Rechnungen, Dauerbeleg Miete): über den Link der Auswertungen
@@ -80,7 +81,7 @@ test.describe("Mindestbestand", () => {
   test.describe.configure({ mode: "serial" });
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage({ storageState: SESSION });
-    await page.goto("/auswertungen/liquiditaet", { waitUntil: "networkidle" });
+    await gehe(page, "/auswertungen/liquiditaet");
     const feld = page.getByRole("textbox", { name: "Mindestbestand" });
     if ((await feld.inputValue()) !== "") {
       await feld.fill("");
@@ -177,7 +178,7 @@ test.describe("Lohn in der Vorschau", () => {
   };
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage({ storageState: SESSION });
-    await page.goto("/auswertungen/liquiditaet", { waitUntil: "networkidle" });
+    await gehe(page, "/auswertungen/liquiditaet");
     await automatisch(page);
     await page.close();
   });

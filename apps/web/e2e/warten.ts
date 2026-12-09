@@ -30,8 +30,8 @@ export async function bilder(page: Page, anzahl = 2): Promise<void> {
 }
 
 /**
- * Verfolgt die Aufrufe von Server-Functions ab jetzt; `fertig()` wartet, bis mindestens einer kam und keiner mehr offen
- * ist, und arbeitet danach die Seite ab
+ * Verfolgt die Aufrufe von Server-Functions ab jetzt; `fertig()` wartet, bis mindestens einer kam (mit `keinerNoetig`
+ * auch ohne) und keiner mehr offen ist, und arbeitet danach die Seite ab
  */
 export function serverAufrufe(page: Page) {
   const offen = new Set<Request>();
@@ -46,12 +46,44 @@ export function serverAufrufe(page: Page) {
   page.on("requestfinished", raus);
   page.on("requestfailed", raus);
   return {
-    async fertig(): Promise<void> {
-      await expect.poll(() => gesehen > 0 && offen.size === 0).toBe(true);
+    async fertig({ keinerNoetig = false } = {}): Promise<void> {
+      await expect.poll(() => (keinerNoetig || gesehen > 0) && offen.size === 0).toBe(true);
       page.off("request", rein);
       page.off("requestfinished", raus);
       page.off("requestfailed", raus);
       await abgearbeitet(page);
     },
   };
+}
+
+/** Wartet, bis React die Seite im Browser hydriert hat (routes/__root.tsx setzt dann data-bereit), ohne die 500 ms von networkidle */
+export async function warteAufHydrierung(page: Page): Promise<void> {
+  await page.locator('html[data-bereit="1"]').waitFor();
+}
+
+export async function gehe(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await warteAufHydrierung(page);
+}
+
+type Router = { state: { status: string } };
+
+/**
+ * Nach einer Navigation im Browser (Link, Formular, navigate): Die Seite war schon hydriert, und der Router setzt die
+ * neue Adresse, bevor deren Daten geladen sind. Wartet deshalb auch, bis er wieder ruht.
+ */
+export async function warteAufSeite(page: Page): Promise<void> {
+  await warteAufHydrierung(page);
+  await page.waitForFunction(() => (window as { __TSR_ROUTER__?: Router }).__TSR_ROUTER__?.state.status === "idle");
+}
+
+/**
+ * Führt die Aktion aus und wartet, bis die Server-Functions fertig sind, die sie anstößt (Speichern, Buchen). Mit
+ * `keinerNoetig` für Prüfungen, dass keiner kommt: Erst arbeitet die Seite ab, was die Aktion angestoßen hat.
+ */
+export async function mitServerAufrufen(page: Page, aktion: () => Promise<unknown>, { keinerNoetig = false } = {}): Promise<void> {
+  const aufrufe = serverAufrufe(page);
+  await aktion();
+  if (keinerNoetig) await abgearbeitet(page);
+  await aufrufe.fertig({ keinerNoetig });
 }

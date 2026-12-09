@@ -57,8 +57,21 @@ const INVOICES = [
     net_total: 500,
     gross_total: 500,
   },
+  // Reguläre Inlandsrechnung, bezahlt (stornierte RE-10/RE-12/RE-13 zählen seit #2705 nicht mehr im Abgleich)
+  {
+    ...base,
+    id: 206,
+    identifier: "RE-15",
+    date: "2025-10-15",
+    status: "paid",
+    net_total: 200,
+    gross_total: 238,
+  },
 ];
-const PAYMENTS = [{ id: 1, date: "2025-10-10", paid_total: 500, invoice: { id: 205 } }];
+const PAYMENTS = [
+  { id: 1, date: "2025-10-10", paid_total: 500, invoice: { id: 205 } },
+  { id: 2, date: "2025-10-20", paid_total: 238, invoice: { id: 206 } },
+];
 
 function json(body: unknown): Response {
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -95,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("TDD-Review #2389: MOCO (Postgres)", () => {
     moco.setMocoClientFactory((o) => importPkg.createMocoClient({ ...o, fetch: fakeMoco, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
     await moco.saveMocoKey(actor, { domain: "firma", apiKey: KEY });
     await moco.startMocoImport(actor, { wait: true });
-    expect((await moco.latestMocoImport())!.progress).toMatchObject({ imported: 5, failed: [] });
+    expect((await moco.latestMocoImport())!.progress).toMatchObject({ imported: 6, failed: [] });
   }, 30_000);
 
   afterAll(async () => {
@@ -123,6 +136,6 @@ describe.skipIf(!testDatabaseUrl)("TDD-Review #2389: MOCO (Postgres)", () => {
     const { reconciliation } = await import("./umzug-abgleich.ts");
     const year = (await reconciliation()).years.find((y) => y.year === 2025) as { taxTypes: { taxType: string; count: number }[] } | undefined;
     expect(year?.taxTypes).toEqual(expect.arrayContaining([{ taxType: "moco:eu", count: 1 }]));
-    expect(year?.taxTypes.find((t) => t.taxType === "net")?.count).toBe(3);
+    expect(year?.taxTypes.find((t) => t.taxType === "net")?.count).toBe(1);
   });
 });

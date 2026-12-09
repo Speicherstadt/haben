@@ -4,19 +4,17 @@ import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
 import { vorauszahlungssoll, zuletztGesendet } from "./vorauszahlungen.ts";
 import {
   ACCOUNTS,
-  arbeitszimmerPauschale,
   taxOf,
   toElsterSteuernummer,
   toWholeEuros,
   type Cents,
-  type Prognose,
   type EuerResult,
   type Aufwandskategorie,
   type ExpenseCategory,
   type PauschaleArt,
   filingPeriodsOfYear,
   formatEuro,
-  homeofficeSatz,
+  isEinzelunternehmen,
   isKapitalgesellschaft,
   isQuarter,
   monthsOfPeriod,
@@ -27,10 +25,8 @@ import {
   type VatFrequencySetting,
 } from "@haben/core";
 import {
-  buildEstXml,
   buildEuerXml,
   buildUstErklaerungXml,
-  splitStrasse,
   ERSTES_ERKLAERUNGSJAHR,
   euerTotals,
   EUER_IAB_KORREKTUREN,
@@ -41,7 +37,6 @@ import {
   type AveuerAnlage,
   type ElsterClient,
   type ElsterResult,
-  type EstAngaben,
   type EuerFigureKey,
   type EuerFigures,
   type UstErklaerungFigures,
@@ -51,8 +46,6 @@ import { iabEuerWerte, listAssets } from "../buchhaltung/index.ts";
 import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
-import { loadEstAngaben, prognose } from "./income-tax.ts";
-import { listPauschalen } from "../buchhaltung/index.ts";
 import {
   euerForYear,
   lohnZahlungenUmJahreswechsel,
@@ -70,7 +63,9 @@ export { AnnualError } from "./fehler.ts";
 import { AnnualError } from "./fehler.ts";
 import { erklaerteZeilen } from "./zeilenwerte.ts";
 
-export type AnnualForm = "ust" | "euer" | "est";
+export type AnnualForm = "ust" | "euer";
+/** Im Verlauf stehen auch Körperschaft- und Gewerbesteuer und die bis #2739 aus Haben gesendeten oder vermerkten Einkommensteuererklärungen */
+export type VerlaufForm = AnnualForm | "est" | "kst" | "gewst";
 
 export interface Issue {
   /** fehler: nicht sendbar; hinweis: sendbar, aber prüfen */
@@ -498,109 +493,23 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
   return issues;
 }
 
-// ------------------------------------------------------------------ Einkommensteuererklärung
+// ------------------------------------------------------------------ Für die Einkommensteuer
 
-export interface EstYear {
-  angaben: EstAngaben;
-  /** Gewinn laut EÜR, landet in Anlage S bzw. G */
+/**
+ * Was die Einkommensteuer aus den Büchern braucht: Einkunftsart, Tätigkeit und Gewinn für Anlage S bzw. G (#2739).
+ * Die Erklärung selbst gibt man in Mein ELSTER ab; die Erweiterung trägt genau diese Werte ein (mein-elster.ts).
+ */
+export interface EstGewinn {
+  einkunftsart: "gewerbe" | "selbstaendig" | null;
+  taetigkeit: string;
+  /** Gewinn laut EÜR */
   gewinn: Cents;
-  zusammen: boolean;
-  person: { a: string | null; b: string | null };
-  /** Anlagen, die Haben mitschickt */
-  anlagen: string[];
-  /** Geschätzte Steuer aus Gewinn und Angaben */
-  prognose: Prognose;
+  issues: Issue[];
 }
 
-async function estYear(year: number, euer?: EuerYear): Promise<EstYear> {
-  const [company, angaben, euerData] = await Promise.all([loadCompany(), loadEstAngaben(year), euer ?? euerYear(year)]);
-  const t = company.taxpayer;
-  const zusammen = t.veranlagung === "zusammen";
-  const k = angaben.kap;
-  const has = (...values: (number | undefined)[]) => values.some((v) => (v ?? 0) > 0);
-  const vor = [angaben.vorsorge.a, zusammen ? angaben.vorsorge.b : undefined].flatMap((v) => (v ? Object.values(v) : []));
-  // Sozialversicherung laut Lohnsteuerbescheinigung landet ebenfalls in der Anlage Vorsorgeaufwand
-  const vorLohn = [angaben.arbeitnehmer?.a, zusammen ? angaben.arbeitnehmer?.b : undefined]
-    .flatMap((an) => an?.bescheinigungen ?? [])
-    .flatMap((b) => [b.rvArbeitnehmer, b.rvArbeitgeber, b.kvArbeitnehmer, b.pvArbeitnehmer, b.avArbeitnehmer]);
-  const anlagen = [
-    "ESt 1 A",
-    has(angaben.sonderausgaben.kirchensteuerGezahlt, angaben.sonderausgaben.kirchensteuerErstattet, angaben.sonderausgaben.spenden) && "Sonderausgaben",
-    has(angaben.krankheitskosten) && "Außergewöhnliche Belastungen",
-    has(angaben.haushaltsnah.minijobs, angaben.haushaltsnah.dienstleistungen, angaben.haushaltsnah.handwerker) && "Haushaltsnahe Aufwendungen",
-    angaben.kinder.length > 0 && `Kind (${angaben.kinder.length})`,
-    company.einkunftsart === "gewerbe" ? "G" : company.einkunftsart === "selbstaendig" ? "S" : false,
-    ...(
-      [
-        ["a", t.a?.vorname],
-        ["b", zusammen ? t.b?.vorname : undefined],
-      ] as const
-    ).map(([p, vorname]) =>
-      (p === "a" || zusammen) && (angaben.arbeitnehmer?.[p]?.bescheinigungen.length ?? 0) > 0 ? `N${vorname ? ` (${vorname})` : ""}` : false,
-    ),
-    k && (k.guenstigerpruefung || has(k.ertraegeMitSteuerabzug, k.ertraegeOhneSteuerabzugInland, k.ertraegeAusland, k.kapitalertragsteuer)) && "KAP",
-    has(...vor, ...vorLohn, angaben.vorsorge.sonstige) && "Vorsorgeaufwand",
-  ].filter((a): a is string => Boolean(a));
-  return {
-    angaben,
-    gewinn: euerData.gewinn,
-    zusammen,
-    person: { a: t.a ? `${t.a.vorname} ${t.a.name}` : null, b: zusammen && t.b ? `${t.b.vorname} ${t.b.name}` : null },
-    anlagen,
-    prognose: await prognose(year, euerData.gewinn, angaben),
-  };
-}
-
-/**
- * Der ESt-Vermerk trägt keinen Betrag (#1073). Dann gibt es nichts zu vergleichen, und die Seite sagt das
- * auch: Ohne diesen Satz stünde Habens Schätzung allein da und sähe aus wie das Ergebnis der Veranlagung.
- * Ist die Einkommensteuer laut Steuerprogramm als Zeile erklärt, vergleicht estAbweichungHinweis mit ihr (#1083);
- * dann entfällt dieser Satz, sonst stünde „kein Vergleich“ neben dem Vergleich.
- */
-export function ohneBetragHinweis(vermerk: { amount: number | null } | null, zeilen: Record<string, number> = {}): Issue[] {
-  if (!vermerk || vermerk.amount !== null || zeilen.festgesetzteSteuer !== undefined) return [];
-  return [
-    {
-      tone: "hinweis",
-      text: "Die Einkommensteuererklärung ist ohne Betrag vermerkt. Das Ergebnis steht erst mit dem Steuerbescheid fest, deshalb steht hier kein Vergleich.",
-    },
-  ];
-}
-
-/**
- * Die festgesetzte Steuer aus dem Vordruck gegen Habens Schätzung (#1083). Haben kennt Vorsorge und Kapitalerträge
- * nur so weit, wie sie eingetragen sind; der Unterschied soll auf der Seite stehen und nicht im Kopf des Betreibers.
- */
-function estAbweichungHinweis(zeilen: Record<string, number>, est: EstYear): Issue[] {
-  const erklaert = zeilen.festgesetzteSteuer;
-  if (erklaert === undefined) return [];
-  // Die Zeile ist die Einkommensteuer allein; Soli und Kirchensteuer setzt der Bescheid gesondert fest (#1083, 52dad78d)
-  const gerechnet = est.prognose.einkommensteuer;
-  if (gerechnet === erklaert) return [];
-  const abweichung = gerechnet - erklaert;
-  return [
-    {
-      tone: "hinweis",
-      text: `Einkommensteuer: Haben rechnet ${formatEuro(gerechnet)}, im Vordruck stehen ${formatEuro(erklaert)}, also ${formatEuro(Math.abs(abweichung))} ${abweichung > 0 ? "mehr" : "weniger"} bei Haben. Was nicht erfasst ist, etwa Zuschüsse, erklärt den Unterschied.`,
-    },
-  ];
-}
-
-function estIssues(company: Company, euer: EuerYear): Issue[] {
-  const issues: Issue[] = [];
-  const t = company.taxpayer;
-  if (!t.a)
-    issues.push({ tone: "fehler", text: "Persönliche Angaben (Steuer-ID, Name, Geburtsdatum) fehlen.", link: "/einstellungen", bereich: "persoenlich" });
-  if (t.veranlagung === "zusammen" && (!t.b || !t.verheiratetSeit)) {
-    issues.push({
-      tone: "fehler",
-      text: "Für die Zusammenveranlagung fehlen Angaben zum Ehegatten oder das Heiratsdatum.",
-      link: "/einstellungen",
-      bereich: "persoenlich",
-    });
-  }
-  if (company.strasse && !splitStrasse(company.strasse))
-    issues.push({ tone: "fehler", text: "In der Anschrift fehlt die Hausnummer.", link: "/einstellungen", bereich: "firma" });
+/** Was fehlt, damit der Gewinn stimmt und Haben weiß, in welche Anlage er gehört */
+export function estGewinnIssues(company: Company, euer: EuerYear, year: number, today: string): Issue[] {
+  const issues: Issue[] = yearIssues(year, today);
   if (!company.einkunftsart) {
     issues.push({
       tone: "fehler",
@@ -609,80 +518,23 @@ function estIssues(company: Company, euer: EuerYear): Issue[] {
       bereich: "firma",
     });
   }
+  // Mein ELSTER schreibt Anlagen je Person mit Namen in die Überschrift; daran erkennt die Erweiterung die Anlage
+  const a = company.taxpayer.a;
+  if (!a?.vorname.trim() || !a.name.trim()) {
+    issues.push({
+      tone: "fehler",
+      text: "Vor- und Nachname fehlen; die Erweiterung erkennt die Anlage in Mein ELSTER am Namen.",
+      link: "/einstellungen",
+      bereich: "persoenlich",
+    });
+  }
   if (euer.offeneIabReste > 0)
     issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
   if (euer.offeneIabPruefungen > 0) issues.push({ tone: "fehler", text: "Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.", link: "/anlagen" });
   if (euer.pendingAssets > 0) {
     issues.push({ tone: "fehler", text: "AfA bzw. Privatnutzung des Jahres ist noch nicht gebucht; der Gewinn wäre falsch.", link: "/anlagen" });
   }
-  issues.push({
-    tone: "hinweis",
-    text: "Haben schickt nur die hier gezeigten Angaben. Renten, Vermietung und andere Einkünfte ergänzt du im ELSTER-Portal, falls du sie hast.",
-  });
   return issues;
-}
-
-/** Die Homeoffice-Tagespauschale gibt es je Person höchstens für 210 Tage, in EÜR und Anlage N zusammen */
-async function homeofficeIssues(year: number, est: EstYear): Promise<Issue[]> {
-  const satz = homeofficeSatz(year);
-  const imN = est.angaben.arbeitnehmer?.a?.bescheinigungen.length ? (est.angaben.arbeitnehmer.a.werbungskosten.homeofficeTage ?? 0) : 0;
-  if (!satz || imN === 0) return [];
-  const { homeoffice } = await listPauschalen(year);
-  if (homeoffice.tage + imN <= satz.maxTage) return [];
-  return [
-    {
-      tone: "hinweis",
-      text: `Homeoffice: ${homeoffice.tage} Tage in der EÜR und ${imN} in der Anlage N sind zusammen mehr als ${satz.maxTage}. Die Pauschale gibt es je Person nur einmal; jeder Tag zählt entweder für die selbständige Arbeit oder für die Anstellung.`,
-      link: "/pauschalen",
-    },
-  ];
-}
-
-/**
- * Für dieselbe Zeit gibt es entweder das Arbeitszimmer oder die Homeoffice-Tagespauschale (§ 4 Abs. 5 Satz 1 Nr. 6c
- * Satz 3 EStG). Haben rechnet beides wie eingetragen; der Hinweis sagt, dass es doppelt ist, wenn der Zeitraum derselbe
- * wäre. Das Kennzeichen „Mittelpunkt der gesamten Tätigkeit“ hat in der Anlage N kein ELSTER-Feld, deshalb bleibt es
- * beim Hinweis.
- */
-async function arbeitszimmerIssues(year: number, est: EstYear): Promise<Issue[]> {
-  type Person = NonNullable<NonNullable<EstAngaben["arbeitnehmer"]>["a"]>;
-  const personen = [est.angaben.arbeitnehmer?.a, est.zusammen ? est.angaben.arbeitnehmer?.b : undefined].filter((p): p is Person =>
-    Boolean(p && p.bescheinigungen.length > 0),
-  );
-  const mitZimmer = personen.filter((p) => (p.werbungskosten.arbeitszimmer ?? 0) > 0);
-  if (mitZimmer.length === 0) return [];
-  // Zeitanteilige Jahrespauschale: für jeden vollen Monat ohne die Voraussetzung 105 EUR weniger (§ 4 Abs. 5 Satz 1 Nr. 6b)
-  const zuViel = mitZimmer.flatMap((p) => {
-    const monate = p.werbungskosten.arbeitszimmerMonate ?? 12;
-    const betrag = p.werbungskosten.arbeitszimmer ?? 0;
-    const grenze = arbeitszimmerPauschale(monate);
-    if (monate >= 12 || betrag <= grenze) return [];
-    // Ohne einen Monat als Mittelpunkt gilt das Abzugsverbot ganz, auch für die Aufwendungen (Nr. 6b Satz 1 und 2)
-    const rest =
-      monate === 0
-        ? "Ohne einen Monat als Mittelpunkt ist das Arbeitszimmer nicht abziehbar, auch nicht mit tatsächlichen Kosten."
-        : "Höher geht nur mit tatsächlichen Aufwendungen.";
-    return [
-      {
-        tone: "hinweis" as const,
-        text: `Arbeitszimmer: Bei ${monate} von 12 Monaten liegt die Jahrespauschale bei ${formatEuro(grenze)}; eingetragen sind ${formatEuro(betrag)}. ${rest}`,
-      },
-    ];
-  });
-  const imN = personen.reduce((s, p) => s + (p.werbungskosten.homeofficeTage ?? 0), 0);
-  const { homeoffice } = await listPauschalen(year);
-  if (imN === 0 && homeoffice.tage === 0) return zuViel;
-  const wo = [imN > 0 ? `${imN} Homeoffice-Tage in der Anlage N` : null, homeoffice.tage > 0 ? `${homeoffice.tage} Tage in der EÜR` : null]
-    .filter(Boolean)
-    .join(" und ");
-  return [
-    ...zuViel,
-    {
-      tone: "hinweis",
-      text: `Arbeitszimmer und Homeoffice-Tagespauschale: ${wo} stehen neben dem Arbeitszimmer in der Anlage N. Für dieselbe Zeit gibt es nur eines von beidem; Haben schickt beides so, wie du es eingetragen hast.`,
-      link: "/pauschalen",
-    },
-  ];
 }
 
 // ------------------------------------------------------------------ Übersicht und Übermittlung
@@ -715,7 +567,7 @@ export async function submissions(year: number) {
       // Die E-Bilanz steht auf der Abschluss-Seite (ebilanz.ts)
       .where(and(eq(schema.annualSubmissions.year, year), inArray(schema.annualSubmissions.form, ["ust", "euer", "est", "kst", "gewst"])))
       .orderBy(desc(schema.annualSubmissions.createdAt))
-      .then((rows) => rows as (Omit<(typeof rows)[number], "form"> & { form: AnnualForm })[])
+      .then((rows) => rows as (Omit<(typeof rows)[number], "form"> & { form: VerlaufForm })[])
   );
 }
 
@@ -747,7 +599,6 @@ async function gesendeteEuerWerte(id: string) {
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
-  const est = company.rechtsform === "gbr" ? null : await estYear(year, euer);
   const base = [
     ...yearIssues(year, today),
     ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text: `Firmendaten: ${text}`, link: "/einstellungen", bereich: "firma" })),
@@ -772,12 +623,7 @@ export async function annualOverview(year: number, today: string) {
   // Ein Vermerk „außerhalb von Haben abgegeben“ nimmt den Meldungen zu Habens leerem Jahr den Grund (#869)
   const ustVermerk = submitted("ust");
   const euerVermerk = submitted("euer");
-  const estVermerk = est ? submitted("est") : null;
-  const [ustZeilen, euerZeilen, estZeilen] = await Promise.all([
-    erklaerteZeilen(ustVermerk?.id ?? null),
-    erklaerteZeilen(euerVermerk?.id ?? null),
-    erklaerteZeilen(estVermerk?.id ?? null),
-  ]);
+  const [ustZeilen, euerZeilen] = await Promise.all([erklaerteZeilen(ustVermerk?.id ?? null), erklaerteZeilen(euerVermerk?.id ?? null)]);
   const kleinunternehmer = await kleinunternehmerForYear(year);
   /*
    * Die Summenzeilen der Seite zeigen nach einem Vermerk die erklärte Zahl (#1076): Habens eigene Rechnung kennt die
@@ -809,24 +655,14 @@ export async function annualOverview(year: number, today: string) {
       submitted: euerVermerk,
       erklaert: euerZeilen,
     },
-    // Was außerhalb von Haben an Einkommensteuer abgegeben wurde, weiß Haben ohne Vermerk nicht. Die Seite zeigt sie
-    // deshalb nicht als offene Pflicht (#869).
-    est: est
-      ? {
-          ...est,
-          issues: [
-            ...base,
-            ...estIssues(company, euer),
-            ...ohneBetragHinweis(estVermerk, estZeilen),
-            ...estAbweichungHinweis(estZeilen, est),
-            ...(await homeofficeIssues(year, est)),
-            ...(await arbeitszimmerIssues(year, est)),
-          ],
-          sent: sent("est"),
-          submitted: estVermerk,
-          erklaert: estZeilen,
-          verwaltet: false,
-        }
+    // Nur im Einzelunternehmen: Der Gewinn einer GbR steht in der Feststellung, eine GmbH oder UG zahlt keine Einkommensteuer
+    est: isEinzelunternehmen(company.rechtsform)
+      ? ({
+          einkunftsart: company.einkunftsart,
+          taetigkeit: company.taetigkeit,
+          gewinn: euer.gewinn,
+          issues: estGewinnIssues(company, euer, year, today),
+        } satisfies EstGewinn)
       : null,
     history,
     versteuerung: await versteuerungForYear(year),
@@ -916,17 +752,12 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
   if (form !== "ust" && company.rechtsform === "gbr") {
     throw new AnnualError("Für die GbR stehen die Anlage EÜR und der Gewinn je Gesellschafter unter Feststellung zur Übernahme nach Mein ELSTER bereit.");
   }
-  // Eine Kapitalgesellschaft bilanziert und zahlt Körperschaftsteuer: keine Anlage EÜR, keine Einkommensteuer
+  // Eine Kapitalgesellschaft bilanziert und zahlt Körperschaftsteuer: keine Anlage EÜR
   if (form !== "ust" && isKapitalgesellschaft(company.rechtsform)) {
-    throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR und keine Einkommensteuererklärung ab.`);
+    throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR ab.`);
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
-  const formIssues =
-    form === "ust"
-      ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year)
-      : form === "euer"
-        ? euerIssues(company, data as EuerYear)
-        : estIssues(company, data as EuerYear);
+  const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(company, data as EuerYear);
   const issues = [...yearIssues(year, today), ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text })), ...formIssues].filter(
     (i) => i.tone === "fehler",
   );
@@ -952,22 +783,6 @@ export async function annualXml(form: AnnualForm, year: number, { company, data 
     // Die Erklärung geht im Folgejahr raus; maßgeblich ist die Versteuerung des Jahres, nicht die aktuelle
     xml = buildUstErklaerungXml({ ...common, versteuerung: await versteuerungForYear(year), figures: ust.figures });
     figures = { ...ust.figures, steuer: ust.steuer, abschluss: ust.abschluss };
-  } else if (form === "est") {
-    const euer = data as EuerYear;
-    const est = await estYear(year, euer);
-    const t = company.taxpayer;
-    xml = buildEstXml({
-      ...common,
-      personA: t.a!,
-      ...(est.zusammen ? { personB: t.b!, verheiratetSeit: t.verheiratetSeit! } : {}),
-      anschrift: { strasse: company.strasse, plz: company.plz, ort: company.ort },
-      telefon: company.telefon,
-      iban: company.iban || undefined,
-      gewinn: { einkunftsart: company.einkunftsart!, taetigkeit: company.taetigkeit, betrag: est.gewinn },
-      angaben: est.angaben,
-    });
-    // Welche Vorauszahlungen um den Jahreswechsel der Gewinn verschiebt; danach richten sich beide Jahre (#583, euer-jahreswechsel.ts)
-    figures = { ...est.angaben, gewinn: est.gewinn, zusammen: est.zusammen, [ZEHN_TAGE_REGEL]: euer.zehnTage };
   } else {
     const euer = data as EuerYear;
     xml = buildEuerXml({

@@ -4,6 +4,7 @@ import { SESSION } from "./daten.ts";
 import { enterFreeText, kundeWaehlen } from "./einrichtung.ts";
 import { ziehen } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Der einheitliche Bestätigungsdialog (ConfirmDialog, #404), am Festschreiben im Rechnungsentwurf: Geschrieben wird
@@ -13,7 +14,7 @@ import { bezeichnungFeld } from "./positionen.ts";
 test.use({ storageState: SESSION });
 
 async function neuerEntwurf(page: Page) {
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page);
   await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");

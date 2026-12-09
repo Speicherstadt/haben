@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -11,7 +11,6 @@ import {
   bestaetigen,
   faktenZeigen,
   durchlaufSeite,
-  gehe,
   kundeWaehlen,
   ohneAxeVerstoesse,
   rechnungFestschreiben,
@@ -19,6 +18,7 @@ import {
 import { abzugEinspielen } from "./abzug.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { pickOption } from "./pick-option.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -75,7 +75,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -116,7 +116,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   // Der Rest von der Rechnung aus: Rechnung und offener Betrag sind vorbelegt; mehr als offen lehnt Haben ab
   await zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" }).click();
   await page.waitForURL(/\/kasse\?rechnung=/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(form.getByRole("combobox", { name: "Art" })).toHaveText("Rechnung bar bezahlt");
   await expect(form.getByLabel("Betrag (€)")).toHaveValue("69,00");
   // Die Bareinnahme mit Rechnung prüft axe hier, am Desktop und am Handy (WCAG 2.2 AA wie barrierefreiheit.spec.ts)
@@ -124,8 +124,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   const axePage = await context.newPage();
   for (const width of [1440, 390]) {
     await axePage.setViewportSize({ width, height: 900 });
-    await axePage.goto(page.url());
-    await axePage.waitForLoadState("networkidle");
+    await gehe(axePage, page.url());
     await expect(axePage.getByLabel("Betrag (€)")).toHaveValue("69,00");
     const { violations } = await new AxeBuilder({ page: axePage })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
@@ -181,8 +180,7 @@ test("Kasse: Bareinnahme ohne Rechnung als Tagessumme mit Steuer und Notiz, Stor
   const axePage = await context.newPage();
   for (const width of [1440, 390]) {
     await axePage.setViewportSize({ width, height: 900 });
-    await axePage.goto(page.url());
-    await axePage.waitForLoadState("networkidle");
+    await gehe(axePage, page.url());
     await pickOption(axePage.getByRole("combobox", { name: "Art" }), "Bareinnahme ohne Rechnung");
     await expect(axePage.getByLabel("Umsatzsteuer")).toBeVisible();
     const { violations } = await new AxeBuilder({ page: axePage })
@@ -221,7 +219,7 @@ test("Kasse: Barzahlung aufteilen, Rechnung voll und Trinkgeld als weitere Einna
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -307,7 +305,7 @@ test("Doppelklick auf Stornieren im Kassenbuch: Liegt der rote Knopf des Dialogs
 test("Entwurf aus dem stehenden Kopf speichern: die Bestätigung erscheint im Fenster (#356)", async () => {
   const vorher = page.viewportSize();
   await page.setViewportSize(LAPTOP);
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page);
   // Leere Position: „Festschreiben“ fragt nicht nach, sondern nennt unter der Position je Feld, was fehlt (DESIGN.md, Gesperrte
   // Knöpfe); der Fokus geht ins erste Feld mit Fehler (#1277)
@@ -349,7 +347,7 @@ test("Kasse: Bareinnahme ohne Rechnung aus einem Monat, in dem noch § 19 galt, 
   // Stand im Änderungsprotokoll: vor 40 Tagen Kleinunternehmer, heute nicht mehr (Ausschalten geht jederzeit), wie in
   // belege-steuern-bank.spec.ts (#295). Der Server prüft die Behandlung gegen den Stand am Ende des Monats der Bareinnahme.
   const datum = day(-40);
-  const sql = postgres(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await protokollEintragen(
       sql,
@@ -406,7 +404,7 @@ test("Rechnung per SEPA-Lastschrift: Mandat wählen, festschreiben, Vorabankünd
   await mandat.getByRole("button", { name: "Mandat speichern" }).click();
   await expect(page.getByText("Mandat angelegt.")).toBeVisible();
 
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
   // Fällig in 7 Tagen: Auch wenn ein Wochenende oder Ostern die Fälligkeit um bis zu 4 Tage verschiebt, liegt sie
   // weniger als 14 Tage entfernt, und der nächste Test kann die Lastschrift sofort einreichen (#904)
@@ -426,7 +424,7 @@ test("Rechnung per SEPA-Lastschrift: Mandat wählen, festschreiben, Vorabankünd
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("250");
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(page.getByLabel("Zahlungsart")).toHaveValue("lastschrift");
   await page.getByRole("button", { name: "Festschreiben" }).first().click();
   await bestaetigen(page, "Festschreiben");
@@ -480,6 +478,7 @@ test("Lastschriftdatei: fällige Rechnung wählen, pain.008 herunterladen, danac
 test("Beleggestaltung: Einstellungen, die das zugeordnete eigene Layout nicht verwendet, sind aus und sagen warum (#113)", async () => {
   // Hier statt in layouts.spec.ts: Ein eigenes Layout für Rechnungen sähen dort die parallelen Tests der Rechnungsvorschau
   const karte = page.getByRole("region", { name: "Layouts", exact: true });
+  const eigeneLayouts = karte.getByRole("region", { name: "Eigene Layouts" });
   const blatt = page.getByRole("region", { name: "Logo und Blatt" });
   const giroCode = blatt.getByRole("checkbox", { name: "GiroCode" });
   const falzmarken = blatt.getByRole("checkbox", { name: "Falz- und Lochmarken" });
@@ -503,7 +502,7 @@ test("Beleggestaltung: Einstellungen, die das zugeordnete eigene Layout nicht ve
     await form.getByLabel("Typst-Datei").setInputFiles({ name: `${name}.typ`, mimeType: "text/plain", buffer: Buffer.from(quelltext) });
     await form.getByRole("button", { name: "Prüfen und speichern" }).click();
     // Die Meldung stünde vom vorigen Hochladen noch da; erst der Eintrag in der Liste zeigt, dass dieses gespeichert ist
-    await expect(karte.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) })).toBeVisible({ timeout: 60_000 });
+    await expect(eigeneLayouts.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) })).toBeVisible({ timeout: 60_000 });
   };
 
   await go("/einstellungen?bereich=gestaltung");
@@ -534,7 +533,7 @@ test("Beleggestaltung: Einstellungen, die das zugeordnete eigene Layout nicht ve
   } finally {
     // Löschen setzt die Zuordnung auf das eingebaute Layout zurück
     for (const name of ["Schlicht", "Schlicht Mahnung"]) {
-      await karte
+      await eigeneLayouts
         .getByRole("listitem")
         .filter({ has: page.getByText(name, { exact: true }) })
         .getByRole("button", { name: "Löschen" })
@@ -543,7 +542,7 @@ test("Beleggestaltung: Einstellungen, die das zugeordnete eigene Layout nicht ve
         .getByRole("dialog", { name: `Layout „${name}“ löschen?` })
         .getByRole("button", { name: "Layout löschen" })
         .click();
-      await expect(karte.getByText(name, { exact: true })).toHaveCount(0);
+      await expect(eigeneLayouts.getByText(name, { exact: true })).toHaveCount(0);
     }
   }
   await go("/einstellungen?bereich=gestaltung");
@@ -571,7 +570,7 @@ test("Ansprechpartner: am Kontakt anlegen, in der Rechnung wählen und festschre
   await expect(karte).toContainText("Einkauf · mara@rheinpixel.example · +49 221 7654321");
 
   // Ein Kunde ohne Ansprechpartner bekommt das Feld nicht
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
   await expect(page.getByRole("combobox", { name: "Ansprechpartner" })).toHaveCount(0);
 
@@ -587,7 +586,7 @@ test("Ansprechpartner: am Kontakt anlegen, in der Rechnung wählen und festschre
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   // Gespeichert: die Auswahl steht nach dem Neuladen noch da
   await expect(page.getByRole("combobox", { name: "Ansprechpartner" }).locator("option:checked")).toHaveText("Mara Beispiel");
   await page.getByRole("button", { name: "Festschreiben" }).first().click();
@@ -617,7 +616,7 @@ test("Ansprechpartner: am Kontakt anlegen, in der Rechnung wählen und festschre
   expect(buyer(await (await page.request.get(`/api/rechnung/${id}/xml`)).text())).toContain("<ram:PersonName>Mara Beispiel</ram:PersonName>");
 
   // Eine deaktivierte Person wird im neuen Entwurf nicht mehr angeboten
-  await page.goto("/rechnungen/neu", { waitUntil: "networkidle" });
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await expect(page.getByRole("combobox", { name: "Ansprechpartner" })).toHaveCount(0);
 });
@@ -640,7 +639,7 @@ test("Ansprechpartner: der einzige aktive ist in Rechnung und Angebot gleich gew
   // „Rechnung schreiben“ am Kontakt (#1557): Kunde und Ansprechpartner stehen schon
   await page.getByRole("link", { name: "Rechnung schreiben" }).click();
   await page.waitForURL(/rechnungen\/neu/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(page.getByRole("combobox", { name: "Ansprechpartner" }).locator("option:checked")).toHaveText("Jonas Muster");
 
   // Angebot: beim Wählen des Kunden ebenso

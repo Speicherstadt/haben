@@ -61,7 +61,8 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
     union all select invoice_id, date::text, amount, tax_shares, tax_shares_invoice_id, 'write_off', kind from write_offs where invoice_id in ${ids}
     union all select invoice_id, date::text, amount, null, null, 'settlement', null from invoice_settlements where invoice_id in ${ids}`);
   return [...rows].flatMap((r) => {
-    const shares = recordedTaxShares(totals.get(r.invoice_id)!, r.amount, r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null);
+    // `amount` ist bigint und kommt als Text aus dem Treiber; recordedTaxShares vergleicht Zahlen (#2587)
+    const shares = recordedTaxShares(totals.get(r.invoice_id)!, Number(r.amount), r.tax_shares_invoice_id === r.invoice_id ? r.tax_shares : null);
     // Rückzahlung oder Verrechnung einer Korrektur ohne Kennzeichen tilgt deren Anspruch; Verrechnen ist kein Zufluss.
     const claim = legacy(byId.get(r.invoice_id)!) ? { legacyClaim: { id: r.invoice_id, shares } } : {};
     if (r.source === "settlement") return Object.keys(claim).length ? [{ date: r.date, ...claim }] : [];

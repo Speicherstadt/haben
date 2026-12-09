@@ -1,9 +1,8 @@
 /*
- * Lohnsteuer-PAP und Einkommensteuertarif. Quelle ist das amtliche PAP-XML des BMF-Steuerrechners
+ * Lohnsteuer-PAP. Quelle ist das amtliche PAP-XML des BMF-Steuerrechners
  * (https://www.bmf-steuerrechner.de/javax.faces.resource/daten/xmls/Lohnsteuer<Jahr>.xml.xhtml). Gibt es das Jahr,
  * antwortet der Server mit 200 und `<PAP name="Lohnsteuer<Jahr>" …>`; gibt es es nicht, mit 303 auf
- * /error_path/404.html (2027 am 05.11.2026) oder 302 auf eine Fehlerseite mit „notfound“ (2024). Der PAP enthält den
- * Tarif des § 32a EStG (UPTAB), deshalb hängt der Befund zum Einkommensteuertarif an ihm.
+ * /error_path/404.html (2027 am 05.11.2026) oder 302 auf eine Fehlerseite mit „notfound“ (2024).
  */
 import { type Abruf, abrufen, befund, beschreibe, type Ergebnis, type Holen, LEER, SKILL_JAHRESWERTE, sha256, text, warnung, zusammen } from "./abruf.ts";
 
@@ -15,8 +14,6 @@ export interface LohnsteuerStand {
   heute: Date;
   /** SHA-256 des hinterlegten PAP-XML je Jahr (`lohnsteuerPapQuelle`), null für ein Jahr ohne PAP */
   papSha256: (jahr: number) => string | null;
-  /** Jahre mit Tarif in `TARIFE` (packages/core/src/income-tax.ts) */
-  tarifJahre: readonly number[];
 }
 
 type PapAntwort = { art: "vorhanden"; sha256: string; stand: string | null } | { art: "fehlt" } | { art: "unklar"; grund: string };
@@ -31,7 +28,7 @@ export async function papAntwort(jahr: number, a: Abruf): Promise<PapAntwort> {
   return { art: "vorhanden", sha256: await sha256(a.inhalt), stand: /<!--\s*Stand:\s*(.+?)\s*-->/.exec(xml)?.[1] ?? null };
 }
 
-/** Laufendes und nächstes Jahr: neuer PAP, geänderter PAP, fehlender Einkommensteuertarif */
+/** Laufendes und nächstes Jahr: neuer oder geänderter PAP */
 export async function pruefeLohnsteuer(stand: LohnsteuerStand, holen: Holen): Promise<Ergebnis> {
   const jahr = stand.heute.getFullYear();
   return zusammen(await Promise.all([jahr, jahr + 1].map(async (j) => bewerte(j, stand, await papAntwort(j, await abrufen(holen, papUrl(j)))))));
@@ -41,10 +38,7 @@ function bewerte(jahr: number, stand: LohnsteuerStand, antwort: PapAntwort): Erg
   if (antwort.art === "unklar") return warnung(`PAP ${jahr}: ${papUrl(jahr)} nicht auswertbar (${antwort.grund})`);
   if (antwort.art === "fehlt") return LEER;
   const hinterlegt = stand.papSha256(jahr);
-  return zusammen([
-    hinterlegt === null ? neuerPap(jahr, antwort) : hinterlegt === antwort.sha256 ? LEER : geaenderterPap(jahr, hinterlegt, antwort),
-    stand.tarifJahre.includes(jahr) ? LEER : fehlenderTarif(jahr),
-  ]);
+  return hinterlegt === null ? neuerPap(jahr, antwort) : hinterlegt === antwort.sha256 ? LEER : geaenderterPap(jahr, hinterlegt, antwort);
 }
 
 const standZeile = (a: { sha256: string; stand: string | null }) => `Stand laut XML: ${a.stand ?? "nicht angegeben"}, SHA-256 \`${a.sha256}\`.`;
@@ -74,18 +68,5 @@ const geaenderterPap = (jahr: number, hinterlegt: string, a: { sha256: string; s
       `${standZeile(a)} In \`packages/core/src/lohnsteuer/pap-${jahr}.ts\` steht SHA-256 \`${hinterlegt}\`.`,
       "",
       `Zu tun: das neue XML neben das alte legen und vergleichen (\`diff\`), Werte und Ablauf in \`pap-${jahr}.ts\` bzw. \`pap.ts\` nachziehen, Quelle und SHA-256 aktualisieren, Prüffälle neu abrufen – siehe [Skill jahreswerte](${DOKU_PAP}). Gilt die Änderung erst ab einem Monat, braucht Haben beide Fassungen.`,
-    ].join("\n"),
-  });
-
-const fehlenderTarif = (jahr: number) =>
-  befund({
-    schluessel: `est-tarif-${jahr}`,
-    titel: `Einkommensteuertarif ${jahr} fehlt`,
-    text: [
-      `Der PAP ${jahr} des BMF enthält den Tarif des § 32a EStG für ${jahr} (Methode UPTAB): ${papUrl(jahr)}`,
-      "",
-      `In \`TARIFE\` in \`packages/core/src/income-tax.ts\` fehlt ${jahr}; die Steuerprognose rechnet ${jahr} deshalb mit dem Tarif des letzten bekannten Jahres.`,
-      "",
-      `Zu tun: Grundfreibetrag, Zonen und Abzugsbeträge aus UPTAB übernehmen, dazu Freigrenze des Solidaritätszuschlags, Kinderfreibetrag und Kindergeld; die Gegenprobe in \`pap.test.ts\` vergleicht den Tarif mit dem PAP – siehe [Skill jahreswerte](${DOKU_PAP}), Schritt 5.`,
     ].join("\n"),
   });

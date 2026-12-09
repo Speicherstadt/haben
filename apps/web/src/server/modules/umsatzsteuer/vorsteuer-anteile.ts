@@ -107,7 +107,7 @@ export async function parkart(tx: Tx, documentId: string): Promise<"vorsteuer" |
  */
 export async function steuerlichAusgeglichen(tx: Tx, documentId: string, ausfuehrung: string | null, vor: string | null = null): Promise<number> {
   const [row] = await tx.execute<{ summe: number }>(sql`
-    select coalesce(sum(amount), 0)::int as summe from (
+    select coalesce(sum(amount), 0)::bigint as summe from (
       select a.amount, coalesce(a.date, t.booking_date) as date
         from allocations a join bank_transactions t on t.id = a.transaction_id where a.document_id = ${documentId}
       union all select amount, date from document_settlements where document_id = ${documentId}
@@ -194,7 +194,7 @@ export async function ausfuehrungMitFreigabe(tx: Tx, documentId: string): Promis
  */
 async function bisherUmgebucht(tx: Tx, documentId: string, ausfuehrung: string | null): Promise<TaxShare[]> {
   const rows = await tx.execute<{ tax_code: string | null; bewegt: number; basis: number }>(sql`
-    select l.tax_code, sum(l.debit - l.credit)::int as bewegt, sum(coalesce(l.basis, 0))::int as basis
+    select l.tax_code, sum(l.debit - l.credit)::bigint as bewegt, sum(coalesce(l.basis, 0))::bigint as basis
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
      where (l.account = ${ZWISCHENKONTEN[0]!} or l.account = ${ZWISCHENKONTEN[1]!})

@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { strToU8, zipSync } from "fflate";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
-import { fragenUeberspringen, gehe } from "./einrichtung.ts";
+import { fragenUeberspringen } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Belege ohne Datei aus dem Accountable-Stapel (#1235, #1236): Eine Buchung ohne Beleg-GUID aus dem DATEV-Export lässt sich
@@ -101,8 +102,7 @@ test.beforeAll(async ({ browser }) => {
   });
   const { analyseAccountableUpload, startAccountableImport } = await import("../src/server/modules/archiv/index.ts");
   const bytes = exportZip();
-  analyseAccountableUpload(bytes, "Accountable_Test_skr03_10112026.zip");
-  await startAccountableImport("e2e-import", { wait: true });
+  await startAccountableImport("e2e-import", analyseAccountableUpload(bytes, "Accountable_Test_skr03_10112026.zip"), { wait: true });
 });
 
 test.afterAll(async () => {

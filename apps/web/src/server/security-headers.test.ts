@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fileResponse } from "./file-response.ts";
-import { FRAME_ANCESTORS, NO_STORE, PERMISSIONS_POLICY, withCacheControl, withFrameAncestors, withPermissionsPolicy } from "./security-headers.ts";
+import {
+  FRAME_ANCESTORS,
+  NO_STORE,
+  PERMISSIONS_POLICY,
+  ROBOTS_TAG,
+  withCacheControl,
+  withFrameAncestors,
+  withPermissionsPolicy,
+  withRobotsTag,
+} from "./security-headers.ts";
 
 describe("withFrameAncestors", () => {
   it("setzt frame-ancestors auf HTML-Seiten", async () => {
@@ -69,9 +78,41 @@ describe("withPermissionsPolicy", () => {
   });
 });
 
-// Die Vorschauen von Belegen, Rechnungen und Angeboten sind iframes auf derselben Origin; DENY verbietet auch die
+describe("withRobotsTag", () => {
+  it("setzt noindex, nofollow auf Seiten, JSON, Weiterleitungen und Dateien (#2559)", async () => {
+    expect(ROBOTS_TAG).toBe("noindex, nofollow");
+    const pdf = fileResponse(new Uint8Array([1]), { mimeType: "application/pdf", filename: "beleg.pdf" }, false);
+    const antworten = {
+      html: new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }),
+      json: new Response("{}", { headers: { "Content-Type": "application/json" } }),
+      weiterleitung: Response.redirect("http://localhost/login", 307),
+      datei: pdf,
+    };
+    for (const [name, antwort] of Object.entries(antworten)) {
+      const mit = withRobotsTag(antwort);
+      expect(mit.headers.get("x-robots-tag"), name).toBe(ROBOTS_TAG);
+      expect(mit.status, name).toBe(antwort.status);
+    }
+    // Die übrigen Köpfe der Datei bleiben, auch ihre eigene CSP
+    const datei = withRobotsTag(pdf);
+    expect(datei.headers.get("content-security-policy")).toBe(pdf.headers.get("content-security-policy"));
+    expect(datei.headers.get("cache-control")).toBe(pdf.headers.get("cache-control"));
+  });
+
+  it("lässt den Inhalt unverändert und überschreibt einen Wert, den ein Proxy oder eine Route gesetzt hat", async () => {
+    const mit = withRobotsTag(new Response("{}", { headers: { "Content-Type": "application/json", "X-Robots-Tag": "all" } }));
+    expect(mit.headers.get("x-robots-tag")).toBe(ROBOTS_TAG);
+    expect(await mit.text()).toBe("{}");
+  });
+});
+
+// Die Vorschauen von Belegen, Rechnungen und Angeboten sind iframes auf derselben Origin; DENY verbietet auch diese Einbettung
 describe("mitgelieferte Proxy-Konfiguration", () => {
   const root = new URL("../../../../", import.meta.url);
+  it.each(["deploy/Caddyfile", "deploy/compose.yml", "deploy/instanzen/proxy.ts"])("%s setzt X-Robots-Tag wie die App (#2559)", (path) => {
+    expect(readFileSync(new URL(path, root), "utf8")).toContain(`X-Robots-Tag "${ROBOTS_TAG}"`);
+  });
+
   it.each(["deploy/Caddyfile", "deploy/compose.yml"])("%s erlaubt Einbettung von derselben Origin", (path) => {
     const text = readFileSync(new URL(path, root), "utf8");
     expect(text).not.toMatch(/X-Frame-Options\s+DENY/i);

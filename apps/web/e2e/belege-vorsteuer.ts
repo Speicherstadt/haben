@@ -1,11 +1,12 @@
 import { waehleKategorie } from "./kategorie.ts";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, belegLoeschen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { nettoEintragen, positionHinzufuegen, positionsKarte } from "./beleg-positionen.ts";
+import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
 
@@ -13,7 +14,7 @@ const summen = (page: Page) => positionsKarte(page).locator(".summen-tabelle");
 export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   test("Vorsteueranteile je Beleg und Satz speichern, vorrechnen und beim Buchen festhalten (#433)", async ({ browser }) => {
     const page = getPage();
-    const sql = postgres(databaseUrlFuer(durchlauf), { max: 1 });
+    const sql = testClient(databaseUrlFuer(durchlauf), { max: 1 });
     const [company] = await sql`select ohne_vorsteuerabzug from company`;
     try {
       const route = await belegAnlegen(page, browser);
@@ -60,7 +61,7 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       await page.getByRole("button", { name: "Speichern", exact: true }).click();
       await expect.poll(async () => (await sql`select vorsteuer_anteil from documents where id=${id}`)[0]?.vorsteuer_anteil).toBe(5000);
       await page.reload();
-      await page.waitForLoadState("networkidle");
+      await warteAufHydrierung(page);
       await expect(share).toHaveValue("50");
       await expect(rateShare).toHaveValue("12,34");
       expect(await sql`select vorsteuer_anteil from documents where id=${id}`).toEqual([{ vorsteuer_anteil: 5000 }]);
@@ -71,7 +72,7 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       // Eine leere Eingabe übernimmt die geänderte Firmenvorgabe; der eigene Satzanteil bleibt erhalten.
       await firmenvorgabe(sql, true);
       await page.reload();
-      await page.waitForLoadState("networkidle");
+      await warteAufHydrierung(page);
       await share.fill("");
       await expect(preview).toContainText("Abziehbare Vorsteuer 0,86");
       await expect(preview).toContainText("Aufwand 225,14");
@@ -84,7 +85,7 @@ export function vorsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       await expect(preview).toContainText("Abziehbare Vorsteuer 10,36");
       await firmenvorgabe(sql, false);
       await page.reload();
-      await page.waitForLoadState("networkidle");
+      await warteAufHydrierung(page);
       await expect(preview).toContainText("Abziehbare Vorsteuer 10,36");
       await expect(summen(page)).toContainText("19,00");
     } finally {
@@ -145,7 +146,7 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
       await belegLoeschen(page);
       // Weitere offene Belege führen zum nächsten Beleg, sonst zur Liste; die eigene Fixture muss in beiden Fällen weg sein.
       await page.waitForURL((url) => url.pathname !== route && /^\/belege(?:\/[0-9a-f-]{36})?$/.test(url.pathname));
-      const sql = postgres(databaseUrlFuer(durchlauf), { max: 1 });
+      const sql = testClient(databaseUrlFuer(durchlauf), { max: 1 });
       try {
         const id = route.split("/").at(-1)!;
         await expect.poll(async () => (await sql`select id from documents where id=${id}`).length).toBe(0);
@@ -169,8 +170,7 @@ async function belegAnlegen(page: Page, browser: Browser): Promise<string> {
     <p>Software 100,00 € netto · Umsatzsteuer 19 %: 19,00 €</p><p>Fachbuch 100,00 € netto · Umsatzsteuer 7 %: 7,00 €</p><strong>Gesamt 226,00 €</strong></body>`);
   const bytes = await image.screenshot({ type: "jpeg" });
   await image.close();
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.locator("input[type=file][multiple]").setInputFiles([{ name: "vorsteuer-test-433.jpg", mimeType: "image/jpeg", buffer: bytes }]);
   await expect(page.getByText("vorsteuer-test-433.jpg: abgelegt.")).toBeVisible();
   await page
@@ -178,7 +178,7 @@ async function belegAnlegen(page: Page, browser: Browser): Promise<string> {
     .first()
     .click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await page.getByLabel("Lieferant", { exact: true }).fill("Musterbedarf GmbH");
   await page.getByLabel("Rechnungsnummer").fill("TEST-433");
   await page.getByLabel("Belegdatum").fill(currentDay());

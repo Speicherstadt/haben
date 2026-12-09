@@ -1,5 +1,5 @@
 import { DUNNING_LEVELS } from "@haben/core";
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { errorMessage } from "../../../lib/format.ts";
@@ -13,11 +13,12 @@ import { ContactCombobox, type ContactChoice } from "../../../components/Contact
 import { Field } from "../../../components/Field.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
+import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { z } from "zod/mini";
 
 export const Route = createFileRoute("/_app/textbausteine/")({
   // neu=1: „Neuer Textbaustein“ aus der Schnellsuche (#1052)
-  validateSearch: z.object({ neu: neuParam }),
+  validateSearch: z.object({ neu: neuParam, archiv: z.optional(z.boolean()), suche: z.optional(textInAdresse(z.string())) }),
   loader: () => getTextBlocks(),
   head: () => ({ meta: [{ title: "Textbausteine · Haben" }] }),
   component: TextBlocksPage,
@@ -152,6 +153,25 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
   );
 }
 
+function Archivwahl({ showArchived, query }: { showArchived: boolean; query: string }) {
+  return (
+    <nav className="chip-row" aria-label="Archivstatus">
+      {[false, true].map((archiv) => (
+        <Link
+          key={String(archiv)}
+          to="/textbausteine"
+          search={{ archiv: archiv || undefined, suche: query || undefined }}
+          activeOptions={{ explicitUndefined: true }}
+          className={archiv === showArchived ? "chip active" : "chip"}
+          aria-current={archiv === showArchived ? "page" : undefined}
+        >
+          {archiv ? "Archiviert" : "Aktiv"}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 function TextBlocksPage() {
   const { blocks, contacts } = Route.useLoaderData();
   const router = useRouter();
@@ -160,11 +180,15 @@ function TextBlocksPage() {
   const [editing, setEditing] = useState<Block | null>(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const { archiv: showArchived = false, suche } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: (prev) => ({ ...prev, suche }), replace: true, resetScroll: false }));
   const [deleting, setDeleting] = useState<Block | null>(null);
-  const active = blocks.filter((b) => !b.archivedAt);
-  const archived = blocks.filter((b) => b.archivedAt);
-  const shown = showArchived ? archived : active;
+  const needle = query.trim().toLowerCase();
+  const shown = blocks.filter(
+    (a) => Boolean(a.archivedAt) === showArchived && (!needle || [a.name, a.text].some((text) => text?.toLowerCase().includes(needle))),
+  );
+
   const contactName = (id: string | null) => (id ? (contacts.find((c) => c.id === id)?.name ?? "Archivierter Kontakt") : "Alle Kunden");
 
   async function toggleArchive(block: Block) {
@@ -230,21 +254,36 @@ function TextBlocksPage() {
           />
         )}
         <NoticeBanner notice={notice} />
+        {blocks.length > 0 && (
+          <FilterLeiste label="Textbausteine filtern" zaehler={zaehlerText(shown.length, blocks.length, ["Textbaustein", "Textbausteine", "Textbausteinen"])}>
+            <FilterSuche label="Textbausteine durchsuchen" placeholder="Suchen: Bezeichnung oder Text" value={query} onChange={setQuery} />
+            <Archivwahl showArchived={showArchived} query={query} />
+          </FilterLeiste>
+        )}
         <section className="card" aria-label="Textbausteine">
-          <div className="chip-row" role="group" aria-label="Filter">
-            <button type="button" className={`chip${showArchived ? "" : " active"}`} aria-pressed={!showArchived} onClick={() => setShowArchived(false)}>
-              Aktiv ({active.length})
-            </button>
-            <button type="button" className={`chip${showArchived ? " active" : ""}`} aria-pressed={showArchived} onClick={() => setShowArchived(true)}>
-              Archiviert ({archived.length})
-            </button>
-          </div>
           {shown.length === 0 ? (
             <>
               <p className="muted" style={{ margin: 0 }}>
-                {showArchived ? "Keine archivierten Textbausteine." : "Hier stehen deine Kopf- und Fußtexte für Rechnungen und andere Belege."}
+                {needle
+                  ? "Keine passenden Textbausteine."
+                  : showArchived
+                    ? "Keine archivierten Textbausteine."
+                    : "Hier stehen deine Kopf- und Fußtexte für Rechnungen und andere Belege."}
+                {(needle || showArchived) && (
+                  <>
+                    {" "}
+                    <Link
+                      to="/textbausteine"
+                      onClick={(event) => {
+                        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setQuery("");
+                      }}
+                    >
+                      Filter zurücksetzen
+                    </Link>
+                  </>
+                )}
               </p>
-              {!showArchived && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
+              {!needle && !showArchived && !formOpen && <div style={{ alignSelf: "flex-start" }}>{newButton}</div>}
             </>
           ) : (
             <div className="table">

@@ -74,7 +74,7 @@ describe("Wechsel mitten im Jahr: offene Posten zum 28.11.2026", () => {
     }
   });
 
-  it("Übernahmestichtag erst im Folgejahr: was ab dem ersten Tag in Haben angeschafft wurde, bleibt ein Beleg in Haben", () => {
+  it("Erster Tag in Haben erst im Folgejahr: was ab ihm angeschafft wurde, bleibt ein Beleg in Haben", () => {
     const anlage = mapSevAsset({ ...pkw, acquisitionDate: am("2026-12-05") }, "2027-01-01", ersterTag);
     expect(anlage).toMatchObject({ stand: "ausgeschlossen", grund: BELEG });
   });

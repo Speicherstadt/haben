@@ -83,6 +83,8 @@ export const DURCHLAEUFE = {
   ek: 63,
   // Umsätze von Hand (#1867): eintragen, Fundstelle nachtragen, stornieren
   "bank-von-hand": 64,
+  // Rückfrage beim Verlassen von Editor und Kontaktformular (#2550), Abschnitt von rechnungen
+  "rechnungen-verlassen": 65,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -101,6 +103,7 @@ export const ABZUG_AUS: Partial<Record<Durchlauf, Durchlauf>> = {
   "rechnungen-artikel": "rechnungen",
   "rechnungen-kasse": "rechnungen",
   "rechnungen-angebote": "rechnungen",
+  "rechnungen-verlassen": "rechnungen",
 };
 
 /** Projekte in playwright.config.ts, die den Hauptserver auf PORT nutzen; „mit-daten“ in drei Gruppen (MIT_DATEN) */
@@ -147,7 +150,7 @@ export const TEILE = {
     "belege-steuern-einstellungen",
     "belege-steuern-steuersatz",
   ],
-  rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"],
+  rechnungen: ["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote", "rechnungen-verlassen"],
   gmbh: [
     "gmbh",
     "rueckfragen",

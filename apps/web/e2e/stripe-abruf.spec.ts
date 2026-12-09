@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, STRIPE_PORT } from "./durchlaeufe.ts";
-import { axeVerstoesse, durchlaufSeite, einrichten, gehe, kontoVerbinden } from "./einrichtung.ts";
+import { axeVerstoesse, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Stripe (#1280, #1729) in eigener, leerer Datenbank (Projekt „stripe-abruf“, e2e/durchlaeufe.ts), verbunden über die
@@ -106,7 +108,7 @@ const abrufBereich = () => page.getByRole("region", { name: "Automatischer Abruf
 const zeile = (name = "Shop DE") => page.getByRole("region", { name: "Zahlungsdienstleister", exact: true }).getByRole("row").filter({ hasText: name });
 
 async function mitDatenbank<T>(arbeit: (sql: postgres.Sql) => Promise<T>): Promise<T> {
-  const sql = postgres(databaseUrlFuer("stripe-abruf"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("stripe-abruf"), { max: 1, onnotice: () => {} });
   try {
     return await arbeit(sql);
   } finally {

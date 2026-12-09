@@ -3,6 +3,8 @@ import {
   formatDecimal,
   parseEuro,
   PRIVATENTNAHME,
+  privatSatz,
+  prozentText,
   restLautBeleg,
   taxOf,
   type BasisPoints,
@@ -10,7 +12,7 @@ import {
   type ExpenseCategory,
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
-import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, neuerAnteil, nettoSteuer, privatanteilMoeglich, prozentWert } from "./-beleg-privatanteil.ts";
+import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, neuerAnteil, nettoSteuer, privatanteilMoeglich } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -211,8 +213,8 @@ export function neuePositionenWieVorige(positionen: readonly PositionState[], sa
   const vorige = positionen.findLast((p) => !istAnteil(p));
   const anteil = vorige ? anteilVon(positionen, vorige.key) : undefined;
   if (!anteil || !privatanteilMoeglich(neu.category)) return [neu];
-  const prozent = prozentWert(anteil.prozent);
-  return prozent === null ? [neu] : [neu, neuerAnteil(neu.key, nextPositionKey(), String(prozent), neu.taxRate)];
+  const prozent = privatSatz(anteil.prozent);
+  return prozent === null ? [neu] : [neu, neuerAnteil(neu.key, nextPositionKey(), prozentText(prozent), neu.taxRate)];
 }
 
 /**

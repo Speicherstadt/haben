@@ -5,12 +5,12 @@ import {
   CUSTOMERS,
   durchlaufSeite,
   einrichten,
-  gehe,
   INVOICES,
   kontaktAnlegen,
   rechnungFestschreiben,
   zahlungsdienstleisterKonto,
 } from "./einrichtung.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #1417: Zahlung und Gebühr eines Zahlungsdienstleisters stehen in der Bankliste in einer Zeile und
@@ -79,7 +79,7 @@ test("Zahlung und Gebühr stehen in einer Zeile, die Gebühr unter dem Betrag", 
 
 test("Zahlung ohne passenden Posten bietet die Gebühr nicht zum Mitbuchen an", async () => {
   await zeilen().filter({ hasText: "Spende" }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(panel()).toBeVisible();
   await expect(panel().getByRole("checkbox", { name: /Gebühr .* mitbuchen/ })).toHaveCount(0);
   await expect(panel().getByRole("button", { name: "Zuordnen und Gebühr buchen" })).toHaveCount(0);
@@ -87,7 +87,7 @@ test("Zahlung ohne passenden Posten bietet die Gebühr nicht zum Mitbuchen an", 
 
 test("Zuordnen und Gebühr buchen: beide Umsätze sind erledigt, danach stehen sie einzeln da und lassen sich einzeln aufheben", async () => {
   await zeilen().filter({ hasText: "Rheinpixel GmbH" }).click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const mitbuchen = panel().getByRole("checkbox", { name: "Gebühr 30,00 € mitbuchen" });
   // Standard: aus. Die Gebühr eines Dienstleisters aus dem Ausland fällt meist unter § 13b, ihr Beleg gibt es erst später
   await expect(mitbuchen).not.toBeChecked();
@@ -113,7 +113,7 @@ test("Zuordnen und Gebühr buchen: beide Umsätze sind erledigt, danach stehen s
   await expect(gebuehr).toContainText("−30,00 €");
 
   await gebuehr.click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await panel().getByRole("button", { name: "Aufheben", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Zuordnung aufheben" }).click();
   await expect(page.getByRole("group", { name: "Filter" }).getByRole("link", { name: "Offen · 2" })).toBeVisible();
@@ -130,7 +130,7 @@ test("Von der Rechnung über „Bank“ unter Zahlungen zum Umsatz, dort steht d
   const zahlungen = page.locator("section[aria-labelledby=payments-heading]");
   await zahlungen.getByRole("link", { name: "Bank", exact: true }).click();
   await page.waitForURL(/\/bank\?.*umsatz=/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   await expect(panel()).toContainText("Rheinpixel GmbH");
   await expect(
     panel()

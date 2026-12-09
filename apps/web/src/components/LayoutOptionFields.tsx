@@ -1,9 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { type EingebautesLayout, eingebautesLayout, LAYOUT_DOCUMENT_TYPES, type LetterheadDesign, optionenZurWahl } from "@haben/core";
-import { useAction } from "../lib/use-action.ts";
-import { saveLetterheadDesign } from "../server/functions/logo.ts";
-import { NoticeBanner } from "./NoticeBanner.tsx";
+import { eingebautesLayout, type LetterheadDesign, optionenZurWahl } from "@haben/core";
 import { Segmented } from "./Segmented.tsx";
 
 /**
@@ -42,36 +37,6 @@ export function LayoutOptionFields({
           />
         </fieldset>
       ))}
-    </>
-  );
-}
-
-/** In den Einstellungen: je eingebautem Layout, das eine Belegart nutzt, einmal seine Optionen; gespeichert wird sofort */
-export function LayoutOptionsSections({ design }: { design: LetterheadDesign }) {
-  const router = useRouter();
-  const save = useServerFn(saveLetterheadDesign);
-  const { busy, notice, run } = useAction();
-  const ids = new Set(LAYOUT_DOCUMENT_TYPES.map((type) => design.layouts[type]).flatMap((ref) => (ref.kind === "eingebaut" ? [ref.id] : [])));
-  const layouts = [...ids]
-    .map((id) => eingebautesLayout(id))
-    .filter((layout): layout is EingebautesLayout => layout !== undefined && layout.optionen.length > 0);
-
-  const onChange = (layoutOptions: LetterheadDesign["layoutOptions"]) =>
-    run(async () => {
-      await save({ data: { layoutOptions } });
-      await router.invalidate();
-    }, "Gespeichert. Gilt für alles, was ab jetzt erzeugt wird.");
-
-  return (
-    <>
-      {layouts.map((layout) => (
-        <section key={layout.id} aria-labelledby={`layout-optionen-${layout.id}`} className="layout-options">
-          <h3 id={`layout-optionen-${layout.id}`}>{layout.name}</h3>
-          <p className="small muted">Gilt für jede Belegart mit diesem Layout.</p>
-          <LayoutOptionFields layoutId={layout.id} design={design} disabled={busy} onChange={(layoutOptions) => void onChange(layoutOptions)} />
-        </section>
-      ))}
-      <NoticeBanner notice={notice} />
     </>
   );
 }

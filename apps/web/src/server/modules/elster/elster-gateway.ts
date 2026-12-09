@@ -18,7 +18,7 @@ import { recordElsterSubmission } from "../../metriken.ts";
  *   Server-Log, und der Nutzer erfährt, dass er nicht erneut senden soll.
  *
  * Die Bestätigung der Datenschutzhinweise prüft der Client selbst bei jedem Aufruf (elster.ts, mitDatenschutzPruefung).
- * Voranmeldung, Jahreserklärungen, Nachrichten, Bankverbindung, Postfach, Belegabruf und Berechtigungen nutzen das Gateway.
+ * Voranmeldung, Jahreserklärungen, Nachrichten, Bankverbindung und Postfach nutzen das Gateway.
  */
 
 /** Version, mit der sich Haben bei ELSTER meldet */
@@ -85,7 +85,7 @@ export const isSimulated = (client: ElsterClient) => "isFake" in client && Boole
 
 /**
  * Zertifikat und PIN zum Signieren. Ohne eingegebene PIN gilt die gespeicherte, wenn `gespeichertePin` erlaubt ist
- * (Postfach, Belegabruf, Berechtigungen; die Oberfläche zeigt das im PIN-Feld an).
+ * (Postfach; die Oberfläche zeigt das im PIN-Feld an).
  */
 export async function signatur(options: { pin?: string; gespeichertePin?: boolean }): Promise<{ pfx: Uint8Array; pin: string }> {
   if (!options.pin && !options.gespeichertePin) throw new ElsterGatewayError("Die Zertifikats-PIN fehlt.");
@@ -167,14 +167,4 @@ export function uebermitteln<T>(client: ElsterClient, u: Uebermittlung<T>): Prom
     await protocolSubmission(u.vorgang, result, xml, () => u.protokollieren(result, xml, daten, z));
     return result;
   });
-}
-
-/**
- * Vorbereitung für Abrufe und Anträge (Belegabruf, Berechtigungen): Zugang, Zertifikat und PIN. Ohne eingegebene PIN gilt
- * die gespeicherte: Sie wird beim Postfachabruf hinterlegt, aber auch hier genutzt; die Oberfläche zeigt das im PIN-Feld an.
- */
-export async function prepareAbruf(client: ElsterClient, options: { kind: "test" | "send"; pin?: string; herstellerId?: string }) {
-  const { test, herstellerId } = zugang(client, options.kind, options.herstellerId, ABRUF);
-  const { pfx, pin } = await signatur({ pin: options.pin, gespeichertePin: true });
-  return { test, herstellerId, pfx, pin };
 }

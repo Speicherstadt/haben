@@ -144,13 +144,13 @@ describe.skipIf(!testDatabaseUrl)("Sperren und Eindeutigkeit in der Datenbank (P
     const [counter] = await sql`select row_id from audit_log where table_name = 'invoice_number_counters' order by id desc limit 1`;
     expect(counter!.row_id).toBe("2026");
 
-    await sql`insert into brm_requests (art, test, ok, code, message, request_xml, response_xml, server_response_xml)
-      values ('liste', true, true, 0, 'ok', '<a/>', '<b/>', '<c/>')`;
-    const [brm] = await sql`select new_value from audit_log where table_name = 'brm_requests' order by id desc limit 1`;
-    expect(brm!.new_value).toMatchObject({ art: "liste" });
-    expect(brm!.new_value).not.toHaveProperty("request_xml");
-    expect(brm!.new_value).not.toHaveProperty("response_xml");
-    expect(brm!.new_value).not.toHaveProperty("server_response_xml");
+    await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+      values ('ust', 2024, 'validate', true, 0, 'ok', '{}', '<a/>', '<b/>', '<c/>')`;
+    const [pruefung] = await sql`select new_value from audit_log where table_name = 'annual_submissions' order by id desc limit 1`;
+    expect(pruefung!.new_value).toMatchObject({ form: "ust", kind: "validate" });
+    expect(pruefung!.new_value).not.toHaveProperty("request_xml");
+    expect(pruefung!.new_value).not.toHaveProperty("response_xml");
+    expect(pruefung!.new_value).not.toHaveProperty("server_response_xml");
   });
 
   it("höchstens ein Inhaber und ein festgeschriebenes Storno je Rechnung", async () => {

@@ -61,3 +61,16 @@ export function withPermissionsPolicy(response: Response): Response {
   copy.headers.set("Permissions-Policy", PERMISSIONS_POLICY);
   return copy;
 }
+
+/**
+ * Hält die Instanz aus Suchmaschinen heraus (#2559). Bewusst keine robots.txt mit Disallow: Eine gesperrte Adresse ruft
+ * der Crawler nicht ab, sieht das noindex nie und kann sie trotzdem aufnehmen.
+ */
+export const ROBOTS_TAG = "noindex, nofollow";
+
+/** Setzt X-Robots-Tag auf jede Antwort, auch auf Weiterleitungen, JSON und Dateien; ein vorhandener Wert wird ersetzt. */
+export function withRobotsTag(response: Response): Response {
+  const copy = new Response(response.body, response);
+  copy.headers.set("X-Robots-Tag", ROBOTS_TAG);
+  return copy;
+}

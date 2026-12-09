@@ -38,51 +38,39 @@ describe("Vorauszahlungen fortschreiben", () => {
   };
 
   it("die letzte Zahlung am nächsten Termin und danach, als erwartet und privat", () => {
-    const liste = vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-09-10", sicherheit: "erwartet" });
+    const liste = vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-09-10" });
     expect(liste.map((p) => p.datum)).toEqual(["2026-12-10", "2027-03-10"]);
-    expect(liste[0]).toMatchObject({ betrag: 120_000, richtung: "aus", sicherheit: "erwartet", privat: true, quelle: { art: "vorauszahlung", id: "z1" } });
+    expect(liste[0]).toMatchObject({ betrag: 120_000, richtung: "aus", privat: true, quelle: { art: "vorauszahlung", id: "z1" } });
   });
 
   it("eine Zahlung kurz vor dem Termin deckt ihn ab", () => {
-    const liste = vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-12-01", sicherheit: "erwartet" });
+    const liste = vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-12-01" });
     expect(liste.map((p) => p.datum)).toEqual(["2027-03-10"]);
   });
 
   it("ein nicht gezahlter Termin nach der letzten Zahlung bleibt stehen, wenn er nach dem Beginn der Bankdaten liegt", () => {
-    const liste = vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-06-10", sicherheit: "erwartet" });
+    const liste = vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-06-10" });
     expect(liste.map((p) => [p.datum, p.sicherheit])).toEqual([
       ["2026-09-10", "erwartet"],
       ["2026-12-10", "erwartet"],
       ["2027-03-10", "erwartet"],
     ]);
     // Vor dem ersten Bankumsatz lässt sich „nicht gezahlt“ nicht erkennen; ohne Bankumsätze gar nicht
-    expect(vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-06-10", sicherheit: "erwartet", bankdatenAb: "2026-09-10" }).map((p) => p.datum)).toEqual([
+    expect(vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-06-10", bankdatenAb: "2026-09-10" }).map((p) => p.datum)).toEqual([
       "2026-12-10",
       "2027-03-10",
     ]);
-    expect(vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-06-10", sicherheit: "erwartet", bankdatenAb: null }).map((p) => p.datum)).toEqual([
-      "2026-12-10",
-      "2027-03-10",
-    ]);
+    expect(vorauszahlungsPosten({ ...basis, letzteZahlung: "2026-06-10", bankdatenAb: null }).map((p) => p.datum)).toEqual(["2026-12-10", "2027-03-10"]);
   });
 
   it("Werktagsregel: der 10.09.2028 ist ein Sonntag, überfällig erst nach Montag, dem 11.", () => {
-    const termin = { ...basis, letzteZahlung: "2028-06-09", sicherheit: "erwartet" as const, bis: "2028-10-31" };
+    const termin = { ...basis, letzteZahlung: "2028-06-09", bis: "2028-10-31" };
     expect(vorauszahlungsPosten({ ...termin, heute: "2028-09-11" }).map((p) => p.datum)).toEqual(["2028-09-11"]);
     expect(vorauszahlungsPosten({ ...termin, heute: "2028-09-12" }).map((p) => p.datum)).toEqual(["2028-09-11"]);
   });
 
-  it("ohne Zahlung ab heute geschätzt, ohne Betrag nichts", () => {
-    expect(vorauszahlungsPosten({ ...basis, letzteZahlung: null, sicherheit: "geschaetzt", privat: false }).map((p) => [p.datum, p.privat])).toEqual([
-      ["2026-12-10", undefined],
-      ["2027-03-10", undefined],
-    ]);
-    // Ohne Zahlung ist offen, ob überhaupt Vorauszahlungen festgesetzt sind: Termine vor heute bleiben weg
-    expect(vorauszahlungsPosten({ ...basis, letzteZahlung: null, sicherheit: "geschaetzt", bankdatenAb: "2025-01-02" }).map((p) => p.datum)).toEqual([
-      "2026-12-10",
-      "2027-03-10",
-    ]);
-    expect(vorauszahlungsPosten({ ...basis, betrag: 0, letzteZahlung: null, sicherheit: "geschaetzt" })).toEqual([]);
+  it("ohne Betrag nichts", () => {
+    expect(vorauszahlungsPosten({ ...basis, betrag: 0, letzteZahlung: "2026-09-10" })).toEqual([]);
   });
 });
 
@@ -165,6 +153,7 @@ describe("Sondervorauszahlung", () => {
     gezahlt: new Set<number>(),
     bundesland: "BW" as const,
     bankdatenAb: "2026-06-01" as string | null,
+    foundedOn: null as string | null,
   };
 
   it("am 10. Februar, geschätzt aus dem Vorjahr, solange für das Jahr keine angemeldet ist", () => {
@@ -186,6 +175,20 @@ describe("Sondervorauszahlung", () => {
     expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: angemeldet, gezahlt: new Set([2027]) })).toEqual([]);
     expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: DAUERFRIST, frequencies: QUARTAL })).toEqual([]);
     expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: [...DAUERFRIST, { year: 2027, active: false, sondervorauszahlung: null }] })).toEqual([]);
+  });
+
+  it("Gründung im November: zum Termin der Voranmeldung für November, nicht zum 10. Februar davor (#2648)", () => {
+    expect(sondervorauszahlungsPosten({ ...basis, dauerfrist: DAUERFRIST, foundedOn: "2026-11-02" })).toMatchObject([
+      { datum: "2026-12-10", betrag: 110_000, sicherheit: "fest", text: "Sondervorauszahlung 2026" },
+      { datum: "2027-02-10", betrag: 110_000, sicherheit: "geschaetzt", text: "Sondervorauszahlung 2027" },
+    ]);
+  });
+
+  it("vierteljährlich, ab April monatlich: am Termin der Voranmeldung für April (#2648)", () => {
+    const abApril: VatFrequencySetting[] = [...QUARTAL, { year: 2027, fromMonth: 4, frequency: "monatlich" }];
+    expect(sondervorauszahlungsPosten({ ...basis, bis: "2027-06-30", dauerfrist: DAUERFRIST, frequencies: abApril })).toMatchObject([
+      { datum: "2027-05-10", betrag: 110_000, sicherheit: "geschaetzt", text: "Sondervorauszahlung 2027" },
+    ]);
   });
 
   describe("überfällig", () => {

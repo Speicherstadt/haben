@@ -11,10 +11,10 @@ vi.mock("../elster/index.ts", () => ({}));
 import { prepaymentBasisFor } from "./finanzamt.ts";
 
 /*
- * Die Seite Finanzamt lädt die Prognose der Einkommensteuer-Vorauszahlungen nur im Einzelunternehmen. Für eine GbR
- * lehnt prepaymentBasis ab (#639); die Seite darf daran nicht scheitern, sie bekommt keine Prognose.
+ * Die Seite Finanzamt lädt die Zahlen für den Antrag auf Herabsetzung der Einkommensteuer-Vorauszahlungen nur im
+ * Einzelunternehmen. Für eine GbR lehnt prepaymentBasis ab (#639); die Seite darf daran nicht scheitern.
  */
-describe("Prognose der Vorauszahlungen auf der Seite Finanzamt", () => {
+describe("Herabsetzung der Vorauszahlungen auf der Seite Finanzamt", () => {
   it.each(["gbr", "gmbh", "ug"] as const)("%s: keine", async (rechtsform) => {
     expect(await prepaymentBasisFor(rechtsform, "2026-03-01")).toBeNull();
   });

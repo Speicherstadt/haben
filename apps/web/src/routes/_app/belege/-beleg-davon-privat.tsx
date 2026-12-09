@@ -1,10 +1,22 @@
 import { ZellenName } from "./-beleg-positionen-zellen.tsx";
-import { formatDecimal, formatEuro, privatZulaessig, type Prozent } from "@haben/core";
+import { formatDecimal, formatEuro, privatZulaessig, prozentText, type Prozent } from "@haben/core";
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { anteilVon, entnahme, neuerAnteil, nettoSteuer, positionVon, privatanteilMoeglich, prozentAnzeige, vorschlagText } from "./-beleg-privatanteil.ts";
+import {
+  anteilFehler,
+  anteilVon,
+  entnahme,
+  neuerAnteil,
+  nettoSteuer,
+  positionVon,
+  privatanteilMoeglich,
+  PROZENT_FELD_HINWEIS,
+  prozentAnzeige,
+  vorschlagText,
+} from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -20,6 +32,9 @@ export function vorgabe(data: Detail, category: string): Prozent | null {
   const wert = data.privateShares[category];
   return wert && wert > 0 && wert < 100 ? wert : null;
 }
+
+/** Vorgabe als Text fürs Prozentfeld; ohne Vorgabe leer (#2623: „81,63“ statt „81.63“) */
+const vorgabeText = (wert: Prozent | null) => (wert === null ? "" : prozentText(wert));
 
 /** Ob die Firma überhaupt einen Privatanteil haben kann */
 export const privatErlaubt = (data: Detail) => privatZulaessig(data.rechtsform);
@@ -51,7 +66,7 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
     icon: "wallet",
     disabled: schon || !moeglich,
     hinweis: schon ? "Steht schon als Zeile darunter" : moeglich ? undefined : "Nicht bei Anlage oder Einfuhrumsatzsteuer",
-    onSelect: () => anteilAnlegen(f, p.key, String(vorgabe(data, p.category) ?? "")),
+    onSelect: () => anteilAnlegen(f, p.key, vorgabeText(vorgabe(data, p.category))),
   };
 }
 
@@ -80,8 +95,8 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
         >
           Nur betrieblich
         </button>
-        <button type="button" className="btn btn-sm" onClick={() => anteilAnlegen(f, p.key, String(prozent))}>
-          Privatanteil {prozent} %
+        <button type="button" className="btn btn-sm" onClick={() => anteilAnlegen(f, p.key, prozentText(prozent))}>
+          Privatanteil {prozentText(prozent)} %
         </button>
       </span>
     </div>
@@ -95,17 +110,30 @@ export function PrivatVorschlag({ f, data, p }: { f: DocumentFormState; data: De
  */
 export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState; p: PositionState; nummer: number; entfernen: () => void }) {
   const { readOnly, error, updatePosition, positionen } = f;
+  // Erst nach dem Verlassen meldet das Prozentfeld einen Fehler selbst, nicht schon beim ersten Tastendruck (#2623)
+  const [verlassen, setVerlassen] = useState(false);
+  // Mit dem Fokus im Feld sagt der Screenreader beim Korrigieren nichts mitten ins Tippen, erst das nächste Verlassen
+  const [imFeld, setImFeld] = useState(false);
   const basis = f.reverseCharge ? "netto" : f.basis;
   const position = positionVon(positionen, p);
   if (!position) return null;
   const id = `position-privat-${p.key}`;
   const betragId = `position-privat-betrag-${p.key}`;
   const betragFehler = error(betragId);
-  const fehler = error(id) ?? betragFehler;
+  const prozentEingabe = !readOnly && p.privatBetrag === null && !p.fest;
+  const leer = prozentEingabe && !p.prozent.trim();
+  // Mehr als zwei Nachkommastellen oder kein Anteil: beim Verlassen, nicht erst beim Speichern, und die Eingabe bleibt stehen.
+  // Wie beim Speichern nur unter einer Position mit Betrag; ohne ihn ginge die Zeile beim Speichern mit der Position
+  const fehlerBeimVerlassen = verlassen && prozentEingabe && !leer && position.net !== null ? anteilFehler(position, p, basis) : null;
+  const prozentFehler = error(id) ?? fehlerBeimVerlassen;
+  const fehler = prozentFehler ?? betragFehler;
   const privat = entnahme(position, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
   // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
   const hinweis = !fehler && !anzeige.ganz;
+  // Leer sagt das Feld darunter, was hineingehört (#2623)
+  const feldHinweis = !fehler && leer;
+  const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
   const gesamt = nettoSteuer(position, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
@@ -124,14 +152,23 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             <input
               id={id}
               className="zeilen-feld num"
-              inputMode="numeric"
+              inputMode="decimal"
               autoComplete="off"
               aria-label={`Privatanteil Position ${nummer} in Prozent`}
               value={anzeige.text}
               readOnly={readOnly}
-              aria-invalid={error(id) ? true : undefined}
-              aria-describedby={error(id) ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
-              onChange={(e) => updatePosition(p.key, { prozent: e.target.value })}
+              aria-invalid={prozentFehler ? true : undefined}
+              aria-describedby={prozentFehler ? `${id}-fehler` : hinweisId}
+              onChange={(e) => {
+                // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
+                if (!prozentFehler) setVerlassen(false);
+                updatePosition(p.key, { prozent: e.target.value });
+              }}
+              onFocus={() => setImFeld(true)}
+              onBlur={() => {
+                setImFeld(false);
+                setVerlassen(true);
+              }}
             />
             <span aria-hidden="true">%</span>
           </span>
@@ -160,15 +197,25 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           )}
         </div>
       </div>
-      {(fehler || hinweis) && (
+      {(fehler || hinweis || feldHinweis) && (
         <div className="position-meldungen">
           {fehler ? (
-            <span id={`${id}-fehler`} className="field-error">
+            // Die Meldung beim Verlassen sagt der Screenreader an: Der Schlüssel fügt sie beim Verlassen neu ein, im Feld bleibt sie still
+            <span
+              key={imFeld ? "im-feld" : "verlassen"}
+              id={`${id}-fehler`}
+              className="field-error"
+              role={fehler === fehlerBeimVerlassen && !imFeld ? "alert" : undefined}
+            >
               {fehler}
             </span>
-          ) : (
+          ) : hinweis ? (
             <span id={`${id}-hinweis`} className="field-hint">
               Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.
+            </span>
+          ) : (
+            <span id={`${id}-feld-hinweis`} className="field-hint">
+              {PROZENT_FELD_HINWEIS}
             </span>
           )}
         </div>

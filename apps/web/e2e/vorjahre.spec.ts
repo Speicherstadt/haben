@@ -3,6 +3,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { currentYear } from "./daten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { kontaktAnlegen, einrichten, rechnungFestschreiben } from "./einrichtung.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /*
  * Was aus früheren Jahren noch offen ist (#1110): Die Tabellen der offenen Posten zeigen den Stand von heute,
@@ -105,8 +106,7 @@ for (const theme of THEMES) {
     test(`${theme}, ${geraet}: Vorjahresposten sind über der Tabelle gezählt und in der Zeile gekennzeichnet`, async () => {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: theme });
-      await page.goto(`/auswertungen?jahr=${JAHR}`);
-      await page.waitForLoadState("networkidle");
+      await gehe(page, `/auswertungen?jahr=${JAHR}`);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(`Auswertungen ${JAHR}`);
 
       // Die Zeile über der Tabelle nennt Zahl und Betrag, die Tabellen selbst bleiben beim Stand von heute
@@ -162,8 +162,7 @@ test("Ohne Vorjahresposten steht die Zeile nicht da", async () => {
   await page.setViewportSize(BREITEN.desktop);
   await page.emulateMedia({ colorScheme: "light" });
   // Im Jahr davor gibt es nur den Posten aus dem Jahr davor: für 2025 ist nichts vor 2025 offen
-  await page.goto(`/auswertungen?jahr=${JAHR - 2}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/auswertungen?jahr=${JAHR - 2}`);
   await expect(forderungen(page).getByText(/Posten? aus einem früheren Jahr|Posten aus früheren Jahren/)).toHaveCount(0);
   // Der Beleg aus dem Vorjahr ist an diesem Stichtag nicht aus einem früheren Jahr
   await expect(verbindlichkeiten(page).getByText(/Posten? aus einem früheren Jahr|Posten aus früheren Jahren/)).toHaveCount(0);
@@ -178,8 +177,7 @@ test("Ohne Vorjahresposten steht die Zeile nicht da", async () => {
 test("Der Stichtag 31.12. steht in der Adresse und bleibt beim Jahreswechsel", async () => {
   await page.setViewportSize(BREITEN.desktop);
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto(`/auswertungen?jahr=${BELEG_JAHR}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/auswertungen?jahr=${BELEG_JAHR}`);
 
   const schalter = page.getByRole("group", { name: "Stand der offenen Posten" });
   const heute = schalter.getByRole("link", { name: "Heute", exact: true });
@@ -189,7 +187,7 @@ test("Der Stichtag 31.12. steht in der Adresse und bleibt beim Jahreswechsel", a
   expect(await jahresende.getAttribute("aria-current")).toBeNull();
 
   await jahresende.click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   expect(new URL(page.url()).searchParams.get("stichtag")).toBe("31.12.");
   await expect(jahresende).toHaveAttribute("aria-current", "page");
   expect(await heute.getAttribute("aria-current")).toBeNull();
@@ -205,20 +203,18 @@ test("Der Stichtag 31.12. steht in der Adresse und bleibt beim Jahreswechsel", a
     .getByRole("navigation", { name: "Jahr wählen" })
     .getByLabel("Jahr", { exact: true })
     .selectOption(String(BELEG_JAHR - 1));
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const adresse = new URL(page.url());
   expect(adresse.searchParams.get("jahr")).toBe(String(BELEG_JAHR - 1));
   expect(adresse.searchParams.get("stichtag")).toBe("31.12.");
 
-  await page.goto(`/auswertungen?jahr=${JAHR}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/auswertungen?jahr=${JAHR}`);
   await expect(page.getByRole("group", { name: "Stand der offenen Posten" })).toHaveCount(0);
 });
 
 test("Überfällige Fristen: gleich auf Fristen, Übersicht und Voranmeldung, ab dem ersten Buchungsmonat (#2103)", async () => {
   // Nichts aus den Vorjahren ist abgegeben: Voranmeldungen ab dem ersten Buchungsmonat und die Erklärungen sind überfällig
-  await page.goto("/fristen");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/fristen");
   const ueberfaellig = page.getByRole("region", { name: /^Überfällig/ });
   const zeilen = ueberfaellig.locator("tbody tr");
   expect(await zeilen.count()).toBeGreaterThan(1);
@@ -229,16 +225,14 @@ test("Überfällige Fristen: gleich auf Fristen, Übersicht und Voranmeldung, ab
   const zeitraum = (await voranmeldung.getAttribute("href"))!;
 
   // Übersicht: ein Eintrag zu den Fristen, der die älteste nennt, nicht nur die Voranmeldung des letzten Zeitraums
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/");
   const aufgabe = page.locator('section[aria-labelledby="todo-heading"] a[href="/fristen"]');
   await expect(aufgabe).toHaveCount(1);
   await expect(aufgabe).toContainText(aelteste);
   await expect(aufgabe).toContainText(/Fristen überfällig|Überfällig seit/);
 
   // /umsatzsteuer öffnet den ältesten offenen Zeitraum der Fristen, und der sagt „Überfällig“
-  await page.goto("/umsatzsteuer");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/umsatzsteuer");
   expect(new URL(page.url()).pathname).toBe(zeitraum);
   await expect(page.locator(".page-head .status-label")).toHaveText("Überfällig");
 });
@@ -250,8 +244,7 @@ test("Überfällige Fristen: gleich auf Fristen, Übersicht und Voranmeldung, ab
 test("Konten: Forderungen und Verbindlichkeiten heißen nach dem Konto und verweisen auf die offenen Posten", async () => {
   await page.setViewportSize(BREITEN.desktop);
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto(`/konten?jahr=${JAHR}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/konten?jahr=${JAHR}`);
   const kennzahlen = page.getByLabel("Kennzahlen");
   const karte = (label: string) => kennzahlen.locator(".card").filter({ has: page.locator(".kpi-label").getByText(label, { exact: true }) });
   await expect(kennzahlen.locator(".kpi-label").getByText(/^Offene /)).toHaveCount(0);

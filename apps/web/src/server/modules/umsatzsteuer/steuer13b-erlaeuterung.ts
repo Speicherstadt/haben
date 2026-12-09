@@ -56,9 +56,9 @@ export async function umbuchungen13b(period: VatPeriod, q: Db | Tx): Promise<Rev
     )
     select u.date::text as date, d.id as document_id, coalesce(d.supplier_name, '') as supplier, coalesce(d.invoice_number, '') as number,
            (select a.tax_rate from document_amounts a where a.document_id = d.id order by abs(a.net) desc limit 1) as rate,
-           coalesce(sum(coalesce(l.basis, 0)) filter (where l.account = case u.kontenrahmen when 'SKR03' then ${S03.ustRc} else ${S04.ustRc} end), 0)::int as base,
-           coalesce(sum(l.credit - l.debit) filter (where l.account = case u.kontenrahmen when 'SKR03' then ${S03.ustRc} else ${S04.ustRc} end), 0)::int as tax,
-           coalesce(sum(l.debit - l.credit) filter (where l.account = case u.kontenrahmen when 'SKR03' then ${S03.vorsteuerRc} else ${S04.vorsteuerRc} end), 0)::int as deductible
+           coalesce(sum(coalesce(l.basis, 0)) filter (where l.account = case u.kontenrahmen when 'SKR03' then ${S03.ustRc} else ${S04.ustRc} end), 0)::bigint as base,
+           coalesce(sum(l.credit - l.debit) filter (where l.account = case u.kontenrahmen when 'SKR03' then ${S03.ustRc} else ${S04.ustRc} end), 0)::bigint as tax,
+           coalesce(sum(l.debit - l.credit) filter (where l.account = case u.kontenrahmen when 'SKR03' then ${S03.vorsteuerRc} else ${S04.vorsteuerRc} end), 0)::bigint as deductible
       from umbuchung u
       join documents d on d.id = u.document_id
       join journal_lines l on l.entry_id = u.id

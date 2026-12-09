@@ -119,8 +119,9 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Abruf nach dem CSV-Export (Postgres)",
   });
 
   it("behält einen anderssprachigen CSV-Umsatz und seinen API-Treffer zur Dublettenprüfung", async () => {
-    await paypal.savePayPalConnection(actor, { clientId: ID, clientSecret: SECRET, fetchFrom: "2026-10-01" });
+    // Vor der Verbindung anlegen: sonst legt sie ein eigenes Konto an, und der Import landete je nach Reihenfolge im falschen
     await sql`insert into bank_accounts (name, purpose, provider, ledger_index) values ('PayPal', 'zahlungsdienstleister', 'paypal', 3)`;
+    await paypal.savePayPalConnection(actor, { clientId: ID, clientSecret: SECRET, fetchFrom: "2026-10-01" });
     const konto = (await sql`select id from bank_accounts where provider = 'paypal'`)[0]!.id as string;
     const ersteZahlung = rows.filter((row) => row.transaction_info.transaction_id === "9XY12345AB678901C");
     const ersterImport = await bank.importStatement(actor, { bytes: csv(ersteZahlung), filename: "erster-tag.csv" }, konto);

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { kontaktwege } from "@haben/core";
 import { contactSchema as contactInputSchema, createContact, getContact, listContacts, updateContact, type Contact } from "../stammdaten/index.ts";
 import { notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { CONTACT_DEFAULTS, contactCreateSchema, contactPatchSchema, contactQuerySchema, type contactSchema } from "./schemas.ts";
@@ -19,6 +20,7 @@ export function contactOut(contact: Contact, baseUrl: string): ContactOut {
     land: contact.land,
     email: contact.email,
     telefon: contact.telefon,
+    kommunikation: kontaktwege(contact),
     ustId: contact.ustId,
     iban: contact.iban,
     leitwegId: contact.leitwegId,

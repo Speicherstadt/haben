@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { ANONYMOUS, USER } from "./daten.ts";
+import { gehe } from "./warten.ts";
 
 /*
  * Passkey-Autofill auf der Anmeldeseite. Es braucht ein Feld mit autocomplete="webauthn", sonst wirft
@@ -34,7 +35,7 @@ test.beforeEach(async ({ page }) => {
       return Promise.reject(new DOMException("Abgebrochen", "NotAllowedError"));
     };
   });
-  await page.goto("/login", { waitUntil: "networkidle" });
+  await gehe(page, "/login");
 });
 
 test("Beim Öffnen steht kein Fehler auf der Seite", async ({ page }) => {

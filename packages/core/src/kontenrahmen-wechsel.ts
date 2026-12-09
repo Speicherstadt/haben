@@ -43,11 +43,8 @@ function allePaare(): Paar[] {
   return out;
 }
 
-let zuordnung: Record<Kontenrahmen, Map<string, string | null>> | undefined;
-
 /** SKR03 → SKR04 und umgekehrt; null, wo ein Konto mehrere Entsprechungen hat */
-function tabelle(): Record<Kontenrahmen, Map<string, string | null>> {
-  if (zuordnung) return zuordnung;
+function baueZuordnung(): Record<Kontenrahmen, Map<string, string | null>> {
   const nach04 = new Map<string, string | null>();
   const nach03 = new Map<string, string | null>();
   const eintragen = (map: Map<string, string | null>, von: string, nach: string) => {
@@ -69,14 +66,15 @@ function tabelle(): Record<Kontenrahmen, Map<string, string | null>> {
       if (ziel) eintragen(tabelle, konto, ziel);
     }
   }
-  zuordnung = { SKR03: nach04, SKR04: nach03 };
-  return zuordnung;
+  return { SKR03: nach04, SKR04: nach03 };
 }
+
+const ZUORDNUNG = baueZuordnung();
 
 /** Das Konto gleicher Rolle im anderen Kontenrahmen, oder null, wenn es keine eindeutige Entsprechung gibt */
 export function kontoImKontenrahmen(von: Kontenrahmen, nach: Kontenrahmen, konto: string): string | null {
   if (von === nach) return konto;
-  return tabelle()[von].get(konto) ?? null;
+  return ZUORDNUNG[von].get(konto) ?? null;
 }
 
 /** Zeilen mit den Konten des anderen Kontenrahmens, oder null, wenn ein Konto sich nicht eindeutig übertragen lässt */

@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext } from "@playwright/test";
-import postgres from "postgres";
+import type postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, SESSION } from "./daten.ts";
 import { appDatabaseUrlFuer, type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 
@@ -65,7 +66,7 @@ async function kopieren(admin: postgres.Sql, quelle: string, kopie: string) {
   }
 }
 
-const verwaltung = (url: URL) => postgres(Object.assign(new URL(url), { pathname: "/postgres" }).toString(), { max: 1, onnotice: () => {} });
+const verwaltung = (url: URL) => testClient(Object.assign(new URL(url), { pathname: "/postgres" }).toString(), { max: 1, onnotice: () => {} });
 
 interface AbzugDaten {
   tabellen: { tabelle: string; zeilenJson: string }[];
@@ -74,7 +75,7 @@ interface AbzugDaten {
 
 /** Exportiert alle nicht-leeren Tabellen und Sequenzen einer Vorlagendatenbank als JSON (unabhängig von der pg_dump-Version) */
 export async function abzugDatenExportieren(dbUrl: string, zielDatei: string): Promise<void> {
-  const sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
+  const sql = testClient(dbUrl, { max: 1, onnotice: () => {} });
   try {
     const tableRows = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by tablename`;
     const tabellen: { tabelle: string; zeilenJson: string }[] = [];
@@ -98,7 +99,7 @@ export async function abzugDatenExportieren(dbUrl: string, zielDatei: string): P
 /** Stellt eine Vorlagendatenbank aus einer exportierten JSON-Datei wieder her (Schema über db:migrate, Daten per replica-Transaktion) */
 export async function abzugDatenImportieren(vorlageUrl: string, quellDatei: string): Promise<void> {
   const daten = JSON.parse(readFileSync(quellDatei, "utf8")) as AbzugDaten;
-  const sql = postgres(vorlageUrl, { max: 1, onnotice: () => {} });
+  const sql = testClient(vorlageUrl, { max: 1, onnotice: () => {} });
   try {
     const tableRows = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by tablename`;
     const tableList = tableRows.map((r) => `'${r.tablename.replace(/'/g, "''")}'`).join(",");

@@ -1,0 +1,3 @@
+ID;Name;Kontonummer;BLZ;IBAN;BIC;Hausbank;Benutzerkennung;Kundenkennung
+11;Musterbank Geschäft;;37040044;DE89370400440532013000;COBADEFFXXX;ja;;
+14;Kartenzahlung Kasse;;;;;;nein;;

@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { firstLink, SESSION, YEAR } from "./daten.ts";
-import { gehe, neuenKontaktOeffnen } from "./einrichtung.ts";
+import { neuenKontaktOeffnen } from "./einrichtung.ts";
 import { vermerkeAufklappen } from "./elster-senden.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Reihenfolge der Knöpfe (#394, DESIGN.md, Reihenfolge der Knöpfe): In einer Knopfzeile mit genau einer
@@ -115,7 +116,7 @@ test("Neues SEPA-Mandat: Hauptaktion zuletzt", async ({ page }) => {
     .getByRole("region", { name: "Kontaktliste" })
     .getByRole("link", { name: /Rheinpixel GmbH/ })
     .click();
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   const karte = page.getByRole("region", { name: "SEPA-Lastschriftmandate" });
   await karte.getByRole("button", { name: "Mandat anlegen" }).click();
   await expect(karte.getByRole("form", { name: "Neues Mandat" })).toBeVisible();

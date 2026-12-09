@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import { datevAufladung, datevFieldWithoutNumber, datevInternalId, datevOpenBooking } from "./datev-belegnummer.ts";
 import { mimeTypeOf, type ArchiveKind } from "./archive-store.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -78,7 +78,8 @@ const datevFields = {
 };
 
 export async function listDatevBookings(filter: { year: number; search: string; unmatched: boolean; page: number; aufladung?: boolean }) {
-  const conditions: SQL[] = [gte(schema.datevBookings.date, `${filter.year}-01-01`), lte(schema.datevBookings.date, `${filter.year}-12-31`)];
+  const jahr = between(schema.datevBookings.date, `${filter.year}-01-01`, `${filter.year}-12-31`);
+  const conditions: SQL[] = [];
   if (filter.search.trim()) {
     const term = `%${filter.search.trim()}%`;
     conditions.push(
@@ -102,7 +103,7 @@ export async function listDatevBookings(filter: { year: number; search: string; 
   const aufladungSql = sql<boolean>`(${datevAufladung("datev_bookings.text")} and btrim(datev_bookings.voucher_field1) = '')`;
   if (filter.aufladung) conditions.push(aufladungSql);
   if (filter.unmatched) conditions.push(openSql, sql`not ${withoutNumberSql}`, sql`not ${aufladungSql}`);
-  const where = and(...conditions);
+  const auswahl = and(...conditions);
   const pageSize = 100;
   const [rows, [total]] = await Promise.all([
     db
@@ -126,13 +127,19 @@ export async function listDatevBookings(filter: { year: number; search: string; 
       })
       .from(schema.datevBookings)
       .innerJoin(schema.archiveFiles, eq(schema.archiveFiles.id, schema.datevBookings.fileId))
-      .where(where)
+      .where(and(jahr, auswahl))
       .orderBy(asc(schema.datevBookings.date), asc(schema.datevBookings.row))
       .limit(pageSize)
       .offset(filter.page * pageSize),
-    db.select({ n: count() }).from(schema.datevBookings).where(where),
+    db
+      .select({
+        n: auswahl ? sql<number>`count(*) filter (where ${auswahl})::int` : count(),
+        hatAufladung: sql<boolean>`coalesce(bool_or(${aufladungSql}), false)`,
+      })
+      .from(schema.datevBookings)
+      .where(jahr),
   ]);
-  return { rows, total: total?.n ?? 0, pageSize };
+  return { rows, total: total?.n ?? 0, hatAufladung: total?.hatAufladung ?? false, pageSize };
 }
 
 /**

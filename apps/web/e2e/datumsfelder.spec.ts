@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Datumsfelder sind so hoch wie die Felder daneben. Mit der Standarddarstellung zeichnet iOS Safari sie als Menüknopf und
@@ -10,8 +11,7 @@ import { SESSION } from "./daten.ts";
 test.use({ storageState: SESSION });
 
 test("Feld vom Typ date nutzt nicht die Standarddarstellung des Browsers und ist so hoch wie sein Nachbar", async ({ page }) => {
-  await page.goto("/rechnungen/neu");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/rechnungen/neu");
   const nachbar = await page.getByLabel("Zahlungsziel in Tagen").boundingBox();
   // In einem Schritt, sonst kann React das Feld zwischen Umstellen und Lesen neu zeichnen
   const feld = await page.getByLabel("Rechnungsdatum").evaluate((el: HTMLInputElement) => {

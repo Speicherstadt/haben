@@ -10,7 +10,7 @@ import type { SevAsset } from "./types.ts";
  * Anlagenverzeichnis aus sevDesk als Vorschlag für „Anlage übernehmen“ (docs/sevdesk.md, docs/anlagen.md). GET /Asset
  * liefert Anschaffungsdatum, Nettokaufpreis, Nutzungsdauer in Jahren und Verkaufsdatum, aber weder die AfA-Methode noch
  * bisherige Abschreibungen. sevDesk kennt nur lineare AfA und die Sofortabschreibung (Nutzungsdauer 0), keine degressive
- * AfA und keinen Sammelposten. Den Restbuchwert zum Stichtag rechnet Haben deshalb selbst: linear und monatsgenau nach
+ * AfA und keinen Sammelposten. Den Restbuchwert zum Vortag rechnet Haben deshalb selbst: linear und monatsgenau nach
  * § 7 Abs. 1 Satz 1 und 4 EStG, mit demselben Plan, mit dem es danach weiter abschreibt. Alles, was sich daraus nicht
  * sicher ergibt, meldet der Vorschlag, statt zu raten.
  *
@@ -23,7 +23,7 @@ import type { SevAsset } from "./types.ts";
 export type SevAnlageStand =
   /** Restbuchwert über 0: übernehmen, nach Bestätigung */
   | "uebernehmen"
-  /** Am Stichtag voll abgeschrieben oder abgegangen: nichts zu übernehmen (docs/anlagen.md) */
+  /** Zum ersten Tag in Haben voll abgeschrieben oder abgegangen: nichts zu übernehmen (docs/anlagen.md) */
   | "erledigt"
   /** Lässt sich nicht sicher abbilden: von Hand mit „Anlage übernehmen“ */
   | "ausgeschlossen";
@@ -42,7 +42,7 @@ export interface SevAnlage {
   kategorie: string | null;
   /** Anlagekonto laut sevDesk, nur bei dessen eigenen Anlagekonten (Pkw, Maschine) */
   sevKonto: { SKR03: string | null; SKR04: string | null } | null;
-  /** Übernahmestichtag dieser Anlage: der 01.01. oder, im Jahr des Wechsels angeschafft, der Anschaffungstag */
+  /** Erster Tag in Haben dieser Anlage: der 01.01. oder, im Jahr des Wechsels angeschafft, der Anschaffungstag */
   openingDate: string;
   openingBookValue: Cents | null;
   stand: SevAnlageStand;
@@ -108,7 +108,7 @@ function kindOf(asset: SevAsset): { kind: AssetKind | null; ausschluss: string |
 }
 
 /**
- * Bildet eine Anlage aus sevDesk auf den Vorschlag zum Übernahmestichtag ab. `openingDate` muss ein 1. Januar sein: Nur
+ * Bildet eine Anlage aus sevDesk auf den Vorschlag zum ersten Tag in Haben ab. `openingDate` muss ein 1. Januar sein: Nur
  * dann ist der Restbuchwert der Buchwert am Ende des Vorjahres im linearen Plan. `firstDay` ist der erste Tag in Haben,
  * der Tag nach dem Stichtag der offenen Posten; ohne ihn gilt der Wechsel zum `openingDate`.
  */
@@ -147,7 +147,7 @@ export function mapSevAsset(asset: SevAsset, openingDate: string, firstDay: stri
   if (!Number.isInteger(years) || years < 0) return exclude(`Nutzungsdauer „${asset.usefulLife}“ ist keine Zahl ganzer Jahre`);
   const saleDate = lexDate(asset.saleDate);
   if (saleDate && saleDate < openingDate) return { ...base, stand: "erledigt", grund: `Am ${dayOf(saleDate)} abgegangen` };
-  // Ab dem ersten Tag in Haben gehört die Anschaffung in dessen Bücher, auch vor einem späteren Übernahmestichtag
+  // Ab dem ersten Tag in Haben gehört die Anschaffung in dessen Bücher; beginnt Haben später, gilt der Anschaffungstag
   if (acquisitionDate >= firstDay) {
     return exclude("Am oder nach dem ersten Tag in Haben angeschafft: als Beleg mit der Kategorie Anlagegut buchen");
   }
@@ -179,7 +179,7 @@ export function mapSevAsset(asset: SevAsset, openingDate: string, firstDay: stri
   const plan = depreciationSchedule({ acquisitionDate, cost, method, usefulLifeMonths }, lastYear);
   const bookValue = plan.find((r) => r.year === lastYear)?.closing ?? 0;
   const linear = { ...base, method, usefulLifeMonths, openingBookValue: bookValue };
-  if (bookValue === 0) return { ...linear, stand: "erledigt", grund: "Am Stichtag voll abgeschrieben" };
+  if (bookValue === 0) return { ...linear, stand: "erledigt", grund: "Zum ersten Tag in Haben voll abgeschrieben" };
   return { ...linear, stand: "uebernehmen", hinweise };
 }
 

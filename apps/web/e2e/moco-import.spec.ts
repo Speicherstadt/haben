@@ -1,8 +1,9 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Umzug aus MOCO: Prüfungen im Formular der Verbindung, der verbundene Stand nach einem Abruf und der Kasten der offenen Zeiten, in eigener, leerer Datenbank
@@ -20,7 +21,7 @@ function verschluesseln(text: string): Buffer {
 }
 
 async function abrufNachstellen() {
-  const sql = postgres(databaseUrlFuer("moco-import"), { max: 1 });
+  const sql = testClient(databaseUrlFuer("moco-import"), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;
@@ -35,7 +36,7 @@ async function abrufNachstellen() {
 
 /** Stellt einen laufenden Abruf nach, ohne dass einer läuft */
 async function abrufLaeuft() {
-  const sql = postgres(databaseUrlFuer("moco-import"), { max: 1 });
+  const sql = testClient(databaseUrlFuer("moco-import"), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;

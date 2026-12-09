@@ -123,11 +123,11 @@ export function faelle13b(sql: postgres.Sql, actor: string) {
    */
   async function parkstand(stichtag = "9999-12-31") {
     const [row] = await sql`select
-        coalesce(sum(case when l.account in ('1725', '3865') then l.credit - l.debit end), 0)::int as ust,
-        coalesce(sum(case when l.account in ('1548', '1434') and l.tax_code = 'VSt13b' then l.debit - l.credit end), 0)::int as vorsteuer
+        coalesce(sum(case when l.account in ('1725', '3865') then l.credit - l.debit end), 0)::bigint as ust,
+        coalesce(sum(case when l.account in ('1548', '1434') and l.tax_code = 'VSt13b' then l.debit - l.credit end), 0)::bigint as vorsteuer
       from journal_lines l join journal_entries e on e.id = l.entry_id
      where e.date <= ${stichtag}`;
-    return { ust: row!.ust as number, vorsteuer: row!.vorsteuer as number };
+    return { ust: Number(row!.ust), vorsteuer: Number(row!.vorsteuer) };
   }
 
   const buchungstag = async (id: string) =>

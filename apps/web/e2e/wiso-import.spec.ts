@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
-import { bestaetigen, durchlaufSeite, einrichten, gehe } from "./einrichtung.ts";
+import { bestaetigen, durchlaufSeite, einrichten } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /** Umzug aus WISO mit Testlauf, Import und Beleg im Archiv, in eigener, leerer Datenbank (Projekt „wiso-import“, e2e/durchlaeufe.ts) */
 const WISO_HEADERS = [
@@ -212,7 +213,7 @@ test("WISO: Testlauf, Import und Beleg im Archiv", async ({ browser }) => {
   expect(download.suggestedFilename()).toBe("WISO-Anlagen-2023-Entwurf.csv");
   const csv = await readFile((await download.path())!, "utf8");
   await assets.getByRole("link", { name: "Zum Anlagenimport" }).click();
-  await expect(page.getByLabel("Übernahmestichtag")).toHaveValue("2024-01-01");
+  await expect(page.getByLabel("Erster Tag in Haben")).toHaveValue("2024-01-01");
 
   const datei = page.getByLabel("CSV-Datei");
   const vorschau = page.getByRole("button", { name: "Vorschau", exact: true });

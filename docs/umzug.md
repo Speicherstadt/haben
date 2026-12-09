@@ -18,6 +18,7 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 | BuchhaltungsButler | Exportdateien mit Testlauf | [Umzug aus BuchhaltungsButler](buchhaltungsbutler.md) |
 | Accountable | DATEV-Export mit Originaldokumenten | [Umzug aus Accountable](accountable.md) |
 | WISO EÜR & Kasse | Buchungs-CSV, Listen per CSV-Import | [Umzug aus WISO](wiso.md) |
+| Papierkram | Jahres-ZIP (CSV, PDFs; optional Zeiten, Artikel, Kontoumsätze) | [Umzug aus Papierkram](papierkram.md) |
 | eigener Exportadapter | geprüftes JSON-Paket über die Betreiber-CLI | [Belegimport](belegimport.md) |
 
 <img src="screenshot-archiv.png" alt="Seite Archiv mit den Schritten des Umzugs und dem Abgleich je Geschäftsjahr" width="900">
@@ -25,6 +26,8 @@ Haben übernimmt deinen Bestand aus der bisherigen Buchhaltung, damit du das Abo
 ## Worum es geht
 
 Nach der Kündigung kommst du nicht mehr an Rechnungen, Belege und Buchungen in der alten Buchhaltung. Das Finanzamt kann aber noch Jahre später danach fragen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). Haben holt deshalb alles, was die Schnittstelle oder der Export hergibt, legt die Exporte unverändert daneben und zeigt je Geschäftsjahr, ob etwas fehlt. Was einmal im Archiv ist, lässt sich nicht mehr ändern oder löschen.
+
+Bei Belegen, Auftragsdokumenten und DATEV-Buchungen stehen die Filter und das gewählte Jahr in der Adresse. Ohne Jahreswahl öffnet Haben das jüngste Archivjahr. Gibt es keine Treffer, öffnet **Filter zurücksetzen** die ungefilterte Liste desselben Jahres.
 
 Der Altbestand bleibt von deiner laufenden Buchhaltung getrennt: Er fließt nicht in Bankabgleich, Voranmeldung und Auswertungen von Haben ein. Die einzige Ausnahme sind offene Posten, die du in [Schritt 3](#schritt-3-offene-posten-übernehmen) ausdrücklich übernimmst.
 
@@ -254,12 +257,16 @@ Lies trotzdem die AGB deines Anbieters; sie gelten zwischen dir und ihm. Haben g
 
 ## Offene Zeiten (FastBill und MOCO)
 
-Zeiten, die noch auf keiner Rechnung stehen, kommen als [Zeiteinträge](leistungen.md) zum Kunden. Den Kasten **Offene Zeiten** gibt es, sobald der Zugang hinterlegt ist:
+Zeiten, die noch auf keiner Rechnung stehen, kommen als [Zeiteinträge](leistungen.md) zum Kunden.
+
+Bei FastBill und MOCO gibt es den Kasten **Offene Zeiten**, sobald der Zugang hinterlegt ist:
 
 1. **Vorschau holen** ruft Zeiten und Projekte ab und zeigt je Kunde Anzahl, Dauer und Summe netto, dazu was nicht geht.
 2. **… Zeiteinträge übernehmen** legt sie an. Fehlt ein Kunde in Haben, zuerst **Alles abrufen**.
 
 Ein erneutes Übernehmen aktualisiert offene Einträge, statt sie zu verdoppeln; was in Haben schon abgerechnet ist, bleibt. Rechne übernommene Zeiten danach nur noch in Haben ab, damit keine zweimal auf eine Rechnung kommt. Was je Programm nicht übernommen wird, steht unter [FastBill](fastbill.md#offene-zeiten) und [MOCO](moco.md#offene-zeiten).
+
+Aus Papierkram kommen die Zeiteinträge mit dem [Jahres-ZIP](papierkram.md#zeiteintraege) (kein eigener Kasten); die CSV kennzeichnet nicht, was schon abgerechnet war.
 
 ## Unveränderlich archiviert
 

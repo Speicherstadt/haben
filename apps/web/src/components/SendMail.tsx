@@ -27,6 +27,8 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [copyToMe, setCopyToMe] = useState(true);
+  /** Kopie an den Ansprechpartner am Beleg, nicht vorausgewählt (#912) */
+  const [ansprechpartnerCopy, setAnsprechpartnerCopy] = useState(false);
   /** Ausgewählte Zusatzanhänge; vorbelegt sind alle */
   const [attachmentIds, setAttachmentIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
     setBusy(true);
     setError(null);
     try {
-      const mail = { to, subject, body, copyToMe };
+      const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
       const result = await send({ data: kind === "mahnung" ? { kind, id, mail } : { kind, id, mail: { ...mail, attachmentIds } } });
       if (result.ok) onDone(`An ${to} gesendet.`);
       else setError(`Nicht gesendet: ${result.error}`);
@@ -108,14 +110,7 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
       noValidate
       aria-label={`${{ rechnung: "Rechnung", mahnung: "Mahnung", angebot: "Angebot" }[kind]} per E-Mail senden`}
     >
-      <Field label="An" error={fehler("to")}>
-        {(control) => <input {...control} value={to} onChange={(e) => setTo(e.target.value)} placeholder="kunde@example.com" required />}
-      </Field>
-      {!draft.to && (
-        <p className="small muted" style={{ margin: "-6px 0 0" }}>
-          Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
-        </p>
-      )}
+      <EmpfaengerFeld to={to} onTo={setTo} quelle={draft.empfaengerQuelle} vorbelegt={Boolean(draft.to)} error={fehler("to")} />
       <TemplateChoice choices={draft.templates} subject={subject} body={body} setSubject={setSubject} setBody={setBody} />
       <Field label="Betreff" error={fehler("subject")}>
         {(control) => <input {...control} value={subject} onChange={(e) => setSubject(e.target.value)} required />}
@@ -132,27 +127,14 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
       <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
         Anhang: {draft.attachments.join(", ")}
       </p>
-      {extraAttachmentsOf(draft).length > 0 && (
-        <fieldset className="stack" style={{ gap: 8, border: 0, margin: 0, padding: 0 }}>
-          <legend className="small" style={{ padding: 0, marginBottom: 4 }}>
-            Zusätzliche Anhänge mitsenden
-          </legend>
-          {extraAttachmentsOf(draft).map((a) => (
-            <label key={a.id} className="checkbox" style={{ overflowWrap: "anywhere" }}>
-              <input
-                type="checkbox"
-                checked={attachmentIds.includes(a.id)}
-                onChange={(e) => setAttachmentIds((ids) => (e.target.checked ? [...ids, a.id] : ids.filter((x) => x !== a.id)))}
-              />
-              {a.filename}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <label className="checkbox">
-        <input type="checkbox" checked={copyToMe} onChange={(e) => setCopyToMe(e.target.checked)} />
-        Blindkopie an mich
-      </label>
+      <ZusatzAnhaenge anhaenge={extraAttachmentsOf(draft)} gewaehlt={attachmentIds} onGewaehlt={setAttachmentIds} />
+      <KopieWahl
+        ansprechpartnerEmail={kind !== "angebot" && "ansprechpartnerEmail" in draft ? draft.ansprechpartnerEmail : ""}
+        ansprechpartnerCopy={ansprechpartnerCopy}
+        onAnsprechpartnerCopy={setAnsprechpartnerCopy}
+        copyToMe={copyToMe}
+        onCopyToMe={setCopyToMe}
+      />
       {error && (
         <div className="banner banner-danger" role="alert" style={{ overflowWrap: "anywhere" }}>
           {error}
@@ -164,6 +146,103 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Die beiden Kopien unter dem Empfänger (#912, #272): an den Ansprechpartner am Beleg, wenn er eine Adresse hat, und
+ * blind an sich selbst. Beim Angebot ist der Ansprechpartner schon der Empfänger, dort entfällt die erste Kopie.
+ */
+function KopieWahl({
+  ansprechpartnerEmail,
+  ansprechpartnerCopy,
+  onAnsprechpartnerCopy,
+  copyToMe,
+  onCopyToMe,
+}: {
+  ansprechpartnerEmail: string;
+  ansprechpartnerCopy: boolean;
+  onAnsprechpartnerCopy: (an: boolean) => void;
+  copyToMe: boolean;
+  onCopyToMe: (an: boolean) => void;
+}) {
+  return (
+    <>
+      {ansprechpartnerEmail && (
+        <label className="checkbox" style={{ overflowWrap: "anywhere" }}>
+          <input type="checkbox" checked={ansprechpartnerCopy} onChange={(e) => onAnsprechpartnerCopy(e.target.checked)} />
+          Kopie an {ansprechpartnerEmail}
+        </label>
+      )}
+      <label className="checkbox">
+        <input type="checkbox" checked={copyToMe} onChange={(e) => onCopyToMe(e.target.checked)} />
+        Blindkopie an mich
+      </label>
+    </>
+  );
+}
+
+/** Empfänger mit Quelle (#912) oder dem Hinweis, dass beim Kunden keine Adresse hinterlegt ist */
+function EmpfaengerFeld({
+  to,
+  onTo,
+  quelle,
+  vorbelegt,
+  error,
+}: {
+  to: string;
+  onTo: (to: string) => void;
+  quelle: string;
+  /** Der Entwurf hatte schon eine Adresse; sonst steht der Hinweis zum Nachtragen */
+  vorbelegt: boolean;
+  error: string | null | undefined;
+}) {
+  return (
+    <>
+      <Field label="An" error={error}>
+        {(control) => <input {...control} value={to} onChange={(e) => onTo(e.target.value)} placeholder="kunde@example.com" required />}
+      </Field>
+      {quelle && (
+        <p className="small muted" style={{ margin: "-4px 0 0" }}>
+          Empfänger {quelle}.
+        </p>
+      )}
+      {!vorbelegt && (
+        <p className="small muted" style={{ margin: "-6px 0 0" }}>
+          Beim Kunden ist keine E-Mail-Adresse hinterlegt; im Kontakt eintragen, dann ist sie beim nächsten Mal vorbelegt.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Zusätzliche Anhänge des Belegs zur Auswahl (#272, #415); vorbelegt sind alle */
+function ZusatzAnhaenge({
+  anhaenge,
+  gewaehlt,
+  onGewaehlt,
+}: {
+  anhaenge: { id: string; filename: string }[];
+  gewaehlt: string[];
+  onGewaehlt: (ids: string[]) => void;
+}) {
+  if (anhaenge.length === 0) return null;
+  return (
+    <fieldset className="stack" style={{ gap: 8, border: 0, margin: 0, padding: 0 }}>
+      <legend className="small" style={{ padding: 0, marginBottom: 4 }}>
+        Zusätzliche Anhänge mitsenden
+      </legend>
+      {anhaenge.map((a) => (
+        <label key={a.id} className="checkbox" style={{ overflowWrap: "anywhere" }}>
+          <input
+            type="checkbox"
+            checked={gewaehlt.includes(a.id)}
+            onChange={(e) => onGewaehlt(e.target.checked ? [...gewaehlt, a.id] : gewaehlt.filter((x) => x !== a.id))}
+          />
+          {a.filename}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

@@ -107,7 +107,14 @@ describe("TEILE", () => {
 
   it("liest E2E_TEIL: ohne Angabe alle, Nachtlauf-Teile erlaubt, unbekannt bricht ab", () => {
     expect(projekteFuerTeil("")).toBeUndefined();
-    expect(projekteFuerTeil("rechnungen")).toEqual(["rechnungen", "rechnungen-kontakte", "rechnungen-artikel", "rechnungen-kasse", "rechnungen-angebote"]);
+    expect(projekteFuerTeil("rechnungen")).toEqual([
+      "rechnungen",
+      "rechnungen-kontakte",
+      "rechnungen-artikel",
+      "rechnungen-kasse",
+      "rechnungen-angebote",
+      "rechnungen-verlassen",
+    ]);
     expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");

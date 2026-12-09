@@ -342,7 +342,7 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     ["SKR03", "ist", "0320", "9000"],
     ["SKR04", "soll", "0520", "9000"],
   ] as const) {
-    it(`Anlagen (${kontenrahmen}, ${versteuerung}): Übernahme zum Stichtag ohne Buchung; die Eröffnung entsteht erst mit der AfA`, async () => {
+    it(`Anlagen (${kontenrahmen}, ${versteuerung}): Übernahme zum ersten Tag in Haben ohne Buchung; die Eröffnung entsteht erst mit der AfA`, async () => {
       await company(kontenrahmen, versteuerung);
       const stichtag = { stichtag: "2026-01-01" };
       const preview = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", stichtag));
@@ -369,9 +369,9 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
         { account: vortrag, debit: 0, credit: 2_500_000 },
       ]);
 
-      // Nach gebuchter AfA 2026 kein Stichtag mehr in 2026: das änderte ein gebuchtes Jahr
+      // Nach gebuchter AfA 2026 kein erster Tag in Haben mehr in 2026: das änderte ein gebuchtes Jahr
       const later = await csv.previewCsvImport(bytes(ANLAGEN.replace("Pkw", "Pkw 2")), options("anlagen", stichtag));
-      expect(later.problem).toBe("Für 2026 ist die AfA schon gebucht; der Übernahmestichtag muss danach liegen, frühestens am 01.01.2027.");
+      expect(later.problem).toBe("Für 2026 ist die AfA schon gebucht; der erste Tag in Haben muss danach liegen, frühestens am 01.01.2027.");
       await expect(csv.runCsvImport(actor, bytes(ANLAGEN.replace("Pkw", "Pkw 2")), options("anlagen", stichtag))).rejects.toThrow("AfA schon gebucht");
     });
   }
@@ -388,10 +388,15 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     expect(preview.rows[0]!.message).toMatch(/§ 7 Abs. 2a EStG nur im Einzelunternehmen/);
   });
 
-  it("Anlagen: kein Stichtag in einem abgeschlossenen Jahr, Stichtag ist Pflicht", async () => {
+  it("Anlagen: erster Tag in Haben ist Pflicht und ein Monatserster, nicht in einem abgeschlossenen Jahr", async () => {
     await sql`insert into year_closings (year) values (2025)`;
     const preview = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", { stichtag: "2025-06-01" }));
-    expect(preview.problem).toBe("Das Jahr 2025 ist abgeschlossen; der Übernahmestichtag muss danach liegen.");
-    await expect(csv.previewCsvImport(bytes(ANLAGEN), options("anlagen"))).rejects.toThrow("Übernahmestichtag");
+    expect(preview.problem).toBe("Das Jahr 2025 ist abgeschlossen; der erste Tag in Haben muss danach liegen.");
+    await expect(csv.previewCsvImport(bytes(ANLAGEN), options("anlagen"))).rejects.toThrow("erste Tag in Haben");
+    const silvester = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }));
+    expect(silvester.problem).toBe(
+      "Der 31.12.2024 ist der letzte Tag des Jahres: Nimm den 01.01.2025 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+    );
+    await expect(csv.runCsvImport(actor, bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }))).rejects.toThrow("letzte Tag des Jahres");
   });
 });

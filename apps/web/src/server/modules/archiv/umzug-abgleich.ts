@@ -42,8 +42,13 @@ async function reconciliationData() {
   // BuchhaltungsButler-Belege nur als Archiv (Suche, PDF): Einnahme, Ausgabe oder neutral ließe sich aus den Konten nur
   // schätzen. Summen und Steuer kommen für diese Jahre aus dem DATEV-Buchungsstapel desselben Exports. Ebenso die Belege aus
   // der Export-ZIP von sevDesk: Darlehen, Privates, Steuern und Zinsen stehen dort als Beleg ohne Kategorie (#1105).
-  const figures = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source));
+  // Storniertes Original einer Berichtigung (voided) zählt nicht doppelt. Es bleibt in `classified`: Dateistand und
+  // letzte Rechnungsnummer gelten weiterhin dafür; die Belegliste zeigt es ohnehin (#2705).
+  const figures = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source) && v.status !== "voided");
   const businessRows = figures.filter((v) => !v.neutral);
+  // Eine einmal vergebene Rechnungsnummer bleibt vergeben, auch wenn der Beleg storniert wurde; anders als `figures`
+  // nehmen die Nummernzeilen das stornierte Original daher weiter mit (#2705).
+  const numberRows = classified.filter((v) => !ARCHIVE_ONLY_SOURCES.has(v.source) && !v.neutral);
   const bookingRows = await datevBookingCounts(company.kontenrahmen);
   const files = await db.select({ kind: schema.archiveFiles.kind, year: schema.archiveFiles.year }).from(schema.archiveFiles);
   // Protokolle der aus sevDesk übernommenen Voranmeldungen zählen wie abgelegte ELSTER-Protokolle (#472)
@@ -80,6 +85,7 @@ async function reconciliationData() {
     classified,
     figures,
     businessRows,
+    numberRows,
     bookingRows,
     files,
     vatProtocols,

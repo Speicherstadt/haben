@@ -3,7 +3,7 @@ import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse, belegLoeschen } from "./einrichtung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
-import { bilder } from "./warten.ts";
+import { bilder, gehe, warteAufSeite } from "./warten.ts";
 
 /** Vorschau eines Belegs in Haben statt in der PDF-Anzeige des Browsers (#2155). Alle Daten sind erfunden. */
 
@@ -28,8 +28,7 @@ const DATEIEN: { name: string; mimeType: string; buffer: Buffer }[] = [
 
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: SESSION });
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   for (const datei of DATEIEN) {
     await page.locator("input[type=file][multiple]").setInputFiles([datei]);
     await expect(page.getByText(`${datei.name}: abgelegt.`)).toBeVisible();
@@ -51,11 +50,10 @@ test.afterAll(async ({ browser }) => {
 
 /** Öffnet den Beleg aus der Liste und gibt die Adresse seiner Datei zurück */
 async function oeffnen(page: Page, name: string): Promise<string> {
-  await page.goto("/belege");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/belege");
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
-  await page.waitForLoadState("networkidle");
+  await warteAufSeite(page);
   return `/api/beleg/${page.url().split("/").at(-1)}`;
 }
 

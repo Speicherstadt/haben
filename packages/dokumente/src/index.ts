@@ -21,7 +21,7 @@ export { createRenderClient, packageCacheRoot, type RenderClient } from "./rende
 export type { RenderedSheet, RenderFont, RenderJob } from "./render-protocol.ts";
 export { SchriftFehler, schriftInfo, type SchriftInfo } from "./schrift-info.ts";
 export { dunningSheetText, type DunningSheetData, sheetText, type SheetData, type SheetTextPart } from "./sheet-text.ts";
-export { BEISPIEL_PNG, layoutBeispiele, type LayoutBeispiel } from "./layout-beispiele.ts";
+export { BEISPIEL_PNG, layoutBeispiele, musterMahnung, musterRechnung, type LayoutBeispiel } from "./layout-beispiele.ts";
 export {
   belegDatenSchema,
   LAYOUT_GESTALTUNG,

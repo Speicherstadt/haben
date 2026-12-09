@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { spawn } from "node:child_process";
 import { serverEnvironment } from "./server-env.ts";
-import { abgearbeitet } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 import { BASE, providerLogin, startSso } from "./sso-helfer.ts";
 
 /*
@@ -23,7 +23,8 @@ async function capture(page: Page, view: string) {
     ["dark", "dunkel"],
   ] as const) {
     await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
+    await warteAufHydrierung(page);
     for (const [size, viewport] of [
       ["desktop", { width: 1280, height: 900 }],
       ["handy", { width: 375, height: 812 }],
@@ -43,7 +44,8 @@ async function capture(page: Page, view: string) {
  */
 async function warmUp(page: Page) {
   for (const path of ["/setup", "/login", "/einladung/vorwaermen", "/einstellungen", "/steuerberatung"]) {
-    await page.goto(path, { waitUntil: "networkidle", timeout: 120_000 });
+    await page.goto(path, { timeout: 120_000 });
+    await warteAufHydrierung(page);
   }
 }
 
@@ -52,14 +54,14 @@ async function noAxeViolations(page: Page) {
 }
 
 test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und erneute Prüfung", async ({ page, browser }) => {
-  const sql = postgres(process.env.E2E_DATABASE_URL!);
+  const sql = testClient(process.env.E2E_DATABASE_URL!);
   const kanzlei = await browser.newContext();
   const guest = await kanzlei.newPage();
   test.setTimeout(300_000);
   try {
     await warmUp(page);
     // Neue Instanz: Einrichtung nur über SSO, ohne Code, Passwort oder Passkey
-    await page.goto("/login", { waitUntil: "networkidle" });
+    await gehe(page, "/login");
     await expect(page).toHaveURL(/\/setup$/);
     await expect(page.getByRole("button", { name: "Mit Test-SSO einrichten" })).toBeVisible();
     await expect(page.getByLabel(/Einrichtungscode|Passwort|E-Mail/)).toHaveCount(0);
@@ -68,7 +70,7 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     await capture(page, "sso-setup");
 
     // Die Steuerberatung kann die Instanz nicht erstmals einrichten
-    await guest.goto(`${BASE}/setup`, { waitUntil: "networkidle" });
+    await gehe(guest, `${BASE}/setup`);
     await startSso(guest, "Mit Test-SSO einrichten");
     await providerLogin(guest, "kanzlei@example.de", "haben-steuerberatung");
     await guest.waitForURL(/\/setup\?sso=nicht-eingerichtet/);
@@ -82,7 +84,7 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     await page.waitForURL(`${BASE}/`);
 
     // Danach entsteht die Steuerberatung ohne Einladung bei der ersten Anmeldung
-    await guest.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+    await gehe(guest, `${BASE}/login`);
     await expect(guest.getByRole("button", { name: /Passkey|Passwort/ })).toHaveCount(0);
     await expect(guest.getByLabel(/Passwort|E-Mail/)).toHaveCount(0);
     await noAxeViolations(guest);
@@ -90,14 +92,14 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     await startSso(guest, "Mit Test-SSO anmelden");
     await providerLogin(guest, "kanzlei@example.de", "haben-steuerberatung");
     await guest.waitForURL(`${BASE}/steuerberatung`);
-    await guest.waitForLoadState("networkidle");
+    await warteAufSeite(guest);
     await expect(guest.getByRole("region", { name: "Passkeys" })).toHaveCount(0);
     await expect(guest.getByRole("link", { name: /Sicherheit/ })).toHaveCount(0);
     await noAxeViolations(guest);
     await capture(guest, "sso-steuerberatung");
 
     // Zugänge: nur ansehen, alte Sicherheitslinks führen dorthin
-    await page.goto("/einstellungen?bereich=sicherheit", { waitUntil: "networkidle" });
+    await gehe(page, "/einstellungen?bereich=sicherheit");
     await expect(page).toHaveURL(/bereich=zugaenge/);
     const navigation = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
     await expect(navigation.getByRole("link", { name: /^Sicherheit/ })).toHaveCount(0);
@@ -116,14 +118,14 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     // Alte Einladungslinks verraten nichts
     const anonym = await browser.newContext();
     const fremd = await anonym.newPage();
-    await fremd.goto(`${BASE}/einladung/alter-link-ohne-bedeutung`, { waitUntil: "networkidle" });
+    await gehe(fremd, `${BASE}/einladung/alter-link-ohne-bedeutung`);
     await expect(fremd.getByRole("heading", { name: "Einladungen nicht verfügbar" })).toBeVisible();
     await expect(fremd.getByLabel(/Passwort|Name/)).toHaveCount(0);
     await noAxeViolations(fremd);
     await capture(fremd, "sso-einladung");
 
     // Gruppenentzug: die nächste Anmeldung (anderes Gerät) wird abgewiesen, die laufende Sitzung endet mit
-    await fremd.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+    await gehe(fremd, `${BASE}/login`);
     await startSso(fremd, "Mit Test-SSO anmelden");
     await providerLogin(fremd, "kanzlei@example.de", "familie");
     await fremd.waitForURL(/\/login\?sso=gruppe/);
@@ -134,10 +136,12 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     const [sessions] = await sql`select count(*)::int as n from session s join "user" u on u.id = s.user_id where u.email = 'kanzlei@example.de'`;
     expect(sessions!.n).toBe(0);
     // Die beendete Sitzung führt nicht mehr in die App, sondern zur erneuten Prüfung beim Anbieter (#2048)
-    await guest.goto(`${BASE}/steuerberatung`, { waitUntil: "networkidle" });
+    // Landet beim Anbieter, nicht in Haben: kein Warten auf die Hydrierung
+    await guest.goto(`${BASE}/steuerberatung`);
     await expect(guest.getByRole("heading", { name: "Testanbieter" })).toBeVisible();
     await expect(guest).not.toHaveURL(new RegExp(`^${BASE}/`));
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload();
+    await warteAufHydrierung(page);
     await expect(page.getByRole("region", { name: "Zugänge" })).toContainText("Kein Zugang");
 
     // Abgelaufene Berechtigung (#2048): Die Anmeldung startet von selbst und kehrt auf dieselbe Seite zurück
@@ -150,15 +154,16 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     page.on("request", mitzaehlen);
     await ablaufen();
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.51.100.201" });
-    await page.goto("/einstellungen?bereich=zugaenge", { waitUntil: "networkidle" });
+    // Leitet zum Anbieter weiter; providerLogin wartet auf dessen Formular
+    await page.goto("/einstellungen?bereich=zugaenge");
     await providerLogin(page, "inhaberin@example.de", "haben-inhaber");
     await page.waitForURL(`${BASE}/einstellungen?bereich=zugaenge`);
     expect(anmeldungen).toHaveLength(1);
 
     // Gilt die neue Sitzung gleich wieder nicht, keine Schleife: innerhalb einer Minute bleibt es bei der Anmeldeseite.
-    // Nach networkidle ist sie hydriert; eine Schleife hätte die Anmeldung beim Anbieter dann schon gestartet.
+    // Nach gehe ist sie hydriert; eine Schleife hätte die Anmeldung beim Anbieter dann schon gestartet.
     await ablaufen();
-    await page.goto("/einstellungen?bereich=zugaenge", { waitUntil: "networkidle" });
+    await gehe(page, "/einstellungen?bereich=zugaenge");
     await abgearbeitet(page);
     page.off("request", mitzaehlen);
     expect(anmeldungen).toHaveLength(1);
@@ -172,7 +177,7 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
     // startet die Anmeldung von selbst und kehrt auf die neue Seite zurück (#2250). Ein eigener Tab: Die Sperre gegen eine
     // Schleife (einmal je Minute) gilt je Tab, und der Tab oben hat die Anmeldung eben erst gestartet
     const tab = await page.context().newPage();
-    await tab.goto("/einstellungen?bereich=zugaenge", { waitUntil: "networkidle" });
+    await gehe(tab, "/einstellungen?bereich=zugaenge");
     await abgearbeitet(tab);
     const anfragen: string[] = [];
     tab.on("request", (anfrage) => {
@@ -201,11 +206,11 @@ test("SSO-Modus: Einrichtung, automatische Anlage, Zugänge, Gruppenentzug und e
 
 test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren", async ({ page, browser }) => {
   test.setTimeout(180_000);
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await gehe(page, `${BASE}/login`);
   await startSso(page, "Mit Test-SSO anmelden");
   await providerLogin(page, "token-a@example.de", "haben-inhaber");
   await page.waitForURL(`${BASE}/`);
-  await page.goto(`${BASE}/einstellungen?bereich=ki`, { waitUntil: "networkidle" });
+  await gehe(page, `${BASE}/einstellungen?bereich=ki`);
   const enabled = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await enabled.isChecked())) await enabled.click();
   await expect(enabled).toBeChecked();
@@ -214,17 +219,19 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
   await card.locator('input[name="scopes"][value="kontakte:lesen"]').check();
   await card.getByRole("button", { name: "Token anlegen", exact: true }).click();
   const secret = await card.getByLabel("Token für „Automation“ (wird nur jetzt angezeigt)").inputValue();
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
   await capture(page, "tokens-aktiv-nachher");
-  await page.goto(`${BASE}/fristen`, { waitUntil: "networkidle" });
+  await gehe(page, `${BASE}/fristen`);
   await page.getByRole("button", { name: "Kalender-Abo einrichten", exact: true }).click();
   const calendarUrl = await page.getByLabel("Abo-Link (wird nur jetzt angezeigt)").inputValue();
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
+  await warteAufHydrierung(page);
 
   const other = await browser.newContext();
   const owner = await other.newPage();
   try {
-    await owner.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+    await gehe(owner, `${BASE}/login`);
     await startSso(owner, "Mit Test-SSO anmelden");
     await providerLogin(owner, "token-b@example.de", "haben-inhaber");
     await owner.waitForURL(`${BASE}/`);
@@ -232,7 +239,7 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
     const changed = await browser.newContext();
     try {
       const login = await changed.newPage();
-      await login.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+      await gehe(login, `${BASE}/login`);
       await startSso(login, "Mit Test-SSO anmelden");
       await providerLogin(login, "token-a@example.de", "haben-steuerberatung");
       await login.waitForURL(`${BASE}/steuerberatung`);
@@ -263,7 +270,7 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
         { token: secret, url: calendarUrl },
       );
     expect(await access()).toEqual([401, 401, 404]);
-    await owner.goto(`${BASE}/einstellungen?bereich=ki`, { waitUntil: "networkidle" });
+    await gehe(owner, `${BASE}/einstellungen?bereich=ki`);
     await expect(owner.getByText("Inhaberrolle entzogen", { exact: false })).toBeVisible();
     await noAxeViolations(owner);
     await capture(owner, "tokens-deaktiviert-nachher");
@@ -271,7 +278,7 @@ test("SSO: API/MCP und Kalender nach Herabstufung übernehmen und reaktivieren",
     await owner.getByRole("dialog").getByRole("button", { name: "Übernehmen und reaktivieren", exact: true }).click();
     await expect(owner.getByText("Verantwortlich: token-b", { exact: true })).toBeVisible();
     await capture(owner, "tokens-uebernommen-nachher");
-    await owner.goto(`${BASE}/fristen`, { waitUntil: "networkidle" });
+    await gehe(owner, `${BASE}/fristen`);
     await expect(owner.getByRole("status")).toContainText("Kalender-Abo deaktiviert");
     await expect(owner.getByRole("button", { name: "Abo beenden", exact: true })).toBeVisible();
     await noAxeViolations(owner);

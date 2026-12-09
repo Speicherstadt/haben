@@ -113,6 +113,19 @@ describe.skipIf(!testDatabaseUrl).each([
     expect(rows.map((r) => r.number)).toContain("Z-0001");
   });
 
+  it("zählt alle Treffer und zeigt die ersten 1000 offenen Belege nach Anwendung sämtlicher Filter", async () => {
+    const [imp] = await sql`insert into lexoffice_imports (source, status, progress) values ('lexoffice', 'fertig', '{}') returning id`;
+    await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      select 'grenze-' || n, 'lexoffice', ${imp!.id}, 'purchaseinvoice', 'ausgabe', 'Archiv-' || lpad(n::text, 4, '0'), '2023-01-02', 'paid', 100, 0, 100,
+        '[]', '[]', '{}' from generate_series(1, 1002) n`;
+    await sql`insert into legacy_file_states (voucher_id, state, created_by)
+      select id, 'bestaetigt_ohne_datei', 'test-user' from lexoffice_vouchers where lexoffice_id = 'grenze-1'`;
+    const rows = await archiv.listLegacyVouchers({ year: 2023, direction: "ausgabe", search: "Archiv", ohneDatei: true });
+    expect(rows).toHaveLength(1000);
+    expect(rows[0]).toMatchObject({ number: "Archiv-0002", treffer: 1001 });
+    expect(rows.at(-1)?.number).toBe("Archiv-1001");
+  });
+
   it("verfolgt PDF und XML getrennt: das nachgeladene PDF verdeckt kein fehlendes XML", async () => {
     mitERechnung = true;
     await run();

@@ -26,10 +26,7 @@ vi.mock("@tanstack/react-router", () => ({
 import type { Basis } from "./-finanzamt-daten.ts";
 import { Route } from "./finanzamt.tsx";
 
-/**
- * Zahlen der Schätzrechnung; Nullen genügen, es geht um den Hinweis darüber. Vollständig, weil die Seite jede Zeile
- * der Prognose druckt: fehlt ein Feld, steht im HTML „NaN €" statt eines Betrags.
- */
+/** Zahlen der Herabsetzung; Nullen genügen, es geht um den Hinweis darüber */
 const basis: Basis = {
   year: 2026,
   until: "2026-11-01",
@@ -37,29 +34,6 @@ const basis: Basis = {
   profitForecast: 0,
   profitLastYear: 0,
   einkunftsart: "gewerbe",
-  angabenAus: null,
-  priorBenefitsOmitted: false,
-  prognose: {
-    year: 2026,
-    einkuenfteArbeit: 0,
-    gesamtbetragEinkuenfte: 0,
-    erstattungsueberhang: 0,
-    vorsorge: 0,
-    sonderausgaben: 0,
-    kinderbetreuung: 0,
-    aussergewoehnlich: 0,
-    zvE: 0,
-    kinderfreibetrag: false,
-    tariflich: 0,
-    ermaessigung35a: 0,
-    einkommensteuer: 0,
-    soli: 0,
-    kirchensteuer: 0,
-    gesamt: 0,
-    steuerabzug: 0,
-    verbleibend: 0,
-    jeQuartal: 0,
-  },
 };
 
 function fixture(keineVorauszahlungen: boolean) {
@@ -96,7 +70,6 @@ describe("Finanzamt: Hinweis bei gesetztem Haken (#1287)", () => {
     const html = render();
     expect(html).toContain("keine Vorauszahlungen festgesetzt");
     expect(html).toContain("gegenstandslos");
-    // Kein NaN aus einer unvollständigen Prognose
     expect(html).not.toContain("NaN");
     // Das Formular bleibt erreichbar: die Überschrift des Antrags und der Knopf zum Absenden stehen weiter da
     expect(html).toContain("Einkommensteuer-Vorauszahlungen 2026");

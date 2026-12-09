@@ -5,6 +5,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 describe.skipIf(!testDatabaseUrl)("Kontakte mit gleicher USt-IdNr. finden (Postgres)", () => {
   let sql: postgres.Sql;
   let contacts: typeof import("./contacts.ts");
+  let choices: typeof import("./contact-choices.ts");
   const actor = "test-user";
   const input = (name: string, ustId: string, roles: { isCustomer?: boolean; isSupplier?: boolean } = {}) => ({
     kundennummer: "",
@@ -24,6 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Kontakte mit gleicher USt-IdNr. finden (Postg
   beforeAll(async () => {
     sql = await setupTestDb();
     contacts = await import("./contacts.ts");
+    choices = await import("./contact-choices.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -109,9 +111,9 @@ describe.skipIf(!testDatabaseUrl)("Kontakte mit gleicher USt-IdNr. finden (Postg
   it("liefert für die Auswahl bei Lieferanten nur Lieferanten mit Lieferantennummer, bei Kunden alle mit Kundennummer", async () => {
     await contacts.createContact(actor, { ...input("Kundenfirma", ""), kundennummer: "K-1" });
     await contacts.createContact(actor, { ...input("Lieferfirma", "DE999999999", { isCustomer: false, isSupplier: true }), lieferantennummer: "L-9" });
-    expect((await contacts.listContactChoices("lieferant")).map((c) => [c.name, c.nummer])).toEqual([["Lieferfirma", "L-9"]]);
+    expect((await choices.listContactChoices("lieferant")).map((c) => [c.name, c.nummer])).toEqual([["Lieferfirma", "L-9"]]);
     // Wie bisher alle Kontakte: ein gewählter Nicht-Kunde bleibt im Feld sichtbar; die Combobox filtert nach der Rolle
-    expect((await contacts.listContactChoices("kunde")).map((c) => [c.name, c.nummer, c.isCustomer])).toEqual([
+    expect((await choices.listContactChoices("kunde")).map((c) => [c.name, c.nummer, c.isCustomer])).toEqual([
       ["Kundenfirma", "K-1", true],
       ["Lieferfirma", null, false],
     ]);

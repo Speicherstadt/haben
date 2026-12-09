@@ -1,7 +1,7 @@
-import { dauerfristActive, type DauerfristSetting } from "./dauerfrist.ts";
+import { dauerfristActive, sondervorauszahlungTermin, type DauerfristSetting } from "./dauerfrist.ts";
 import { gewerbesteuertermine, vorauszahlungstermine } from "./fristen.ts";
-import { addDays, naechsterWerktag } from "./holidays.ts";
-import { postenAus, type LiquiditaetsPosten, type Sicherheit } from "./liquiditaet.ts";
+import { addDays } from "./holidays.ts";
+import { postenAus, type LiquiditaetsPosten } from "./liquiditaet.ts";
 import type { Cents } from "./money.ts";
 import { dueDate, periodKey, periodLabel, periodRange, type VatPeriod } from "./period.ts";
 import type { Steuerart } from "./steuerzahlung.ts";
@@ -47,33 +47,29 @@ export function vorauszahlungsTermineZwischen(art: VorauszahlungsArt, von: strin
 const DECKT_TERMIN_TAGE = 30;
 
 /**
- * Vorauszahlungen einer Steuerart bis zum Ende des Horizonts, je Termin derselbe Betrag. Vorschlag in #1381 bis zur Eingabe
- * der Bescheidbeträge: die letzte zugeordnete Zahlung fortschreiben (erwartet), ohne Zahlung ein Viertel der Prognose
- * (geschätzt). Termine bis 30 Tage nach der letzten Zahlung gelten als bezahlt; spätere vor heute sind überfällig, wenn sie
- * nach dem Beginn der Bankdaten liegen. Ohne Zahlung ist offen, ob überhaupt Vorauszahlungen festgesetzt sind: dann nur
- * Termine ab heute.
+ * Vorauszahlungen einer Steuerart bis zum Ende des Horizonts, je Termin derselbe Betrag: die letzte zugeordnete Zahlung
+ * fortgeschrieben (#1381), bis Haben die Bescheidbeträge kennt. Termine bis 30 Tage nach der letzten Zahlung gelten als
+ * bezahlt; spätere vor heute sind überfällig, wenn sie nach dem Beginn der Bankdaten liegen.
  */
 export function vorauszahlungsPosten(input: {
   art: VorauszahlungsArt;
   /** Je Termin, positiv */
   betrag: Cents;
-  /** Tag der letzten Zahlung, die fortgeschrieben wird; null bei einer Schätzung */
-  letzteZahlung: string | null;
+  /** Tag der letzten Zahlung, die fortgeschrieben wird */
+  letzteZahlung: string;
   heute: string;
   bis: string;
   bundesland: Bundesland | null;
-  sicherheit: Sicherheit;
   text: string;
-  /** ID für den Link: die Zahlung im Bankabgleich bzw. das Jahr der Prognose */
+  /** ID der Zahlung im Bankabgleich, für den Link */
   quelleId: string;
   privat: boolean;
   /** Tag des ersten Bankumsatzes der Konten im Bestand; null ohne Umsätze */
   bankdatenAb: string | null;
 }): LiquiditaetsPosten[] {
   if (input.betrag <= 0) return [];
-  const { letzteZahlung } = input;
   // Daten als Text: der spätere von beiden (Math.max kennt keine Texte)
-  const ab = letzteZahlung === null ? input.heute : [addDays(letzteZahlung, DECKT_TERMIN_TAGE + 1), input.bankdatenAb ?? input.heute].sort()[1]!;
+  const ab = [addDays(input.letzteZahlung, DECKT_TERMIN_TAGE + 1), input.bankdatenAb ?? input.heute].sort()[1]!;
   const termine = vorauszahlungsTermineZwischen(input.art, ab, input.bis, input.bundesland);
   return termine
     .filter((datum) => datum >= input.heute || nachBankdatenBeginn(datum, input.bankdatenAb))
@@ -83,7 +79,7 @@ export function vorauszahlungsPosten(input: {
       richtung: "aus",
       text: input.text,
       quelle: { art: "vorauszahlung", id: input.quelleId },
-      sicherheit: input.sicherheit,
+      sicherheit: "erwartet",
       ...(input.privat ? { privat: true } : {}),
     }));
 }
@@ -150,9 +146,9 @@ export function umsatzsteuerPosten(zeitraeume: readonly (UstZeitraum & { gebucht
 }
 
 /**
- * Sondervorauszahlung bei Dauerfristverlängerung und monatlicher Abgabe: anzumelden und zu zahlen bis zum 10. Februar
- * (§ 48 Abs. 2 UStDV). Der für das Jahr angemeldete Betrag ist fest; fehlt er noch, schätzt Haben den des letzten Jahres
- * davor. Angerechnet wird sie in der letzten Voranmeldung des Jahres (Kz 39), deren Fälligkeit nach dem längsten
+ * Sondervorauszahlung bei Dauerfristverlängerung und monatlicher Abgabe: anzumelden und zu zahlen zum Termin der ersten
+ * monatlichen Voranmeldung (`sondervorauszahlungTermin`, meist der 10. Februar). Der für das Jahr angemeldete Betrag ist
+ * fest; fehlt er noch, schätzt Haben den des letzten Jahres davor. Angerechnet wird sie in der letzten Voranmeldung des Jahres (Kz 39), deren Fälligkeit nach dem längsten
  * Horizont liegt; für ein Jahr mit angemeldetem Betrag steckt der Abzug schon in `gebucht`. Nach dem Termin bleibt nur
  * eine angemeldete, nicht gezahlte stehen (überfällig, siehe oben); eine geschätzte nicht, denn ob für das Jahr eine
  * Dauerfrist besteht, sagt erst die Anmeldung.
@@ -167,12 +163,13 @@ export function sondervorauszahlungsPosten(input: {
   bundesland: Bundesland | null;
   /** Tag des ersten Bankumsatzes der Konten im Bestand; null ohne Umsätze */
   bankdatenAb: string | null;
+  /** Gründungsdatum der Firmendaten für `sondervorauszahlungTermin`; null ohne */
+  foundedOn: string | null;
 }): LiquiditaetsPosten[] {
   const posten: LiquiditaetsPosten[] = [];
   for (let year = Number(input.heute.slice(0, 4)); year <= Number(input.bis.slice(0, 4)); year++) {
-    const termin = naechsterWerktag(`${year}-02-10`, input.bundesland);
-    if (termin > input.bis || input.gezahlt.has(year)) continue;
-    if (!dauerfristActive(input.dauerfrist, year) || frequencyAt(input.frequencies, { year, month: 1 }) !== "monatlich") continue;
+    const termin = sondervorauszahlungTermin(input.frequencies, year, input.bundesland, input.foundedOn)?.datum;
+    if (!termin || termin > input.bis || input.gezahlt.has(year) || !dauerfristActive(input.dauerfrist, year)) continue;
     const eigene = input.dauerfrist.find((s) => s.year === year && s.sondervorauszahlung !== null);
     if (termin < input.heute && !(eigene && nachBankdatenBeginn(termin, input.bankdatenAb))) continue;
     const vorjahr = input.dauerfrist.filter((s) => s.year < year && s.active && s.sondervorauszahlung !== null).sort((a, b) => b.year - a.year)[0];

@@ -19,6 +19,8 @@ import { archivedSettlements } from "./import.ts";
  * - Apple: Die Monatsumsätze sind mit dem Umsatzsteuer-Umrechnungskurs umgerechnet, die Zahlung mit Apples Kurs. Die
  *   Differenz bucht Haben als Kursdifferenz (Ertrag oder Aufwand) im Konto des Stores, damit es auf null geht. Eine
  *   Differenz über 10 % der Summe nimmt Haben nicht an: Dann fehlt meist ein Monat oder es ist einer zu viel gewählt.
+ * - Auf einem Privatkonto steht an der Stelle der Bank die Privatentnahme (§ 4 Abs. 1 Satz 2 EStG, #2461); im Konto des
+ *   Stores bleibt es beim Geldtransit, und die Kursdifferenz bucht Haben wie auf dem Geschäftskonto.
  */
 
 /** Höchste Kursdifferenz bei Apple, als Anteil der gewählten Monatsumsätze */
@@ -103,7 +105,7 @@ export async function storePayoutView(transactionId: string) {
   const store = storeOfInflow(bank.counterpartyName, bank.text);
   if (!store) return null;
   const account = await storeAccount(db, store);
-  if (!account) return { store, label: STORE_LABELS[store], accountName: null, months: [] };
+  if (!account) return { store, label: STORE_LABELS[store], accountName: null, privat: bank.purpose === "privat", months: [] };
   const { months, blockedDates } = await unpaidMonths(db, store, account.id);
   const firstBlocked = [...blockedDates].sort()[0];
   const suggested = new Set(suggest(store, firstBlocked ? months.filter((month) => month.bookingDate < firstBlocked) : months, bank.amount));
@@ -111,6 +113,8 @@ export async function storePayoutView(transactionId: string) {
     store,
     label: STORE_LABELS[store],
     accountName: account.name,
+    /** Privatkonto: Der Eingang wird als Privatentnahme gebucht, nicht gegen die Bank (#2461) */
+    privat: bank.purpose === "privat",
     months: months.map((m) => ({ id: m.id, bookingDate: m.bookingDate, amount: m.amount, purpose: m.purpose, suggested: suggested.has(m.id) })),
   };
 }

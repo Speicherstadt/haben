@@ -83,6 +83,8 @@ export function buyerParty(doc: InvoiceDocument, outOfScope: boolean): Invoice["
       ? { "cbc:EndpointID": buyer.leitwegId, "cbc:EndpointID@schemeID": "0204" as const }
       : {};
 
+  // Belege ohne kontaktEmail (vor #912) nehmen die BT-49-Adresse wie bisher
+  const kontaktEmail = buyer.kontaktEmail ?? buyer.email;
   return {
     "cac:Party": {
       ...buyerEndpoint,
@@ -96,12 +98,12 @@ export function buyerParty(doc: InvoiceDocument, outOfScope: boolean): Invoice["
       },
       ...(buyer.ustId && !outOfScope ? { "cac:PartyTaxScheme": { "cbc:CompanyID": buyer.ustId, "cac:TaxScheme": { "cbc:ID": "VAT" } } } : {}),
       "cac:PartyLegalEntity": { "cbc:RegistrationName": buyer.name },
-      // BT-56 Ansprechpartner des Käufers (#424), BT-58 die E-Mail des Kontakts wie bisher; Reihenfolge laut Schema: Name vor E-Mail
-      ...(buyer.email || buyer.ansprechpartner
+      // BT-56 Ansprechpartner des Käufers (#424), BT-58 die Kontakt-E-Mail (#912); Reihenfolge laut Schema: Name vor E-Mail
+      ...(kontaktEmail || buyer.ansprechpartner
         ? {
             "cac:Contact": {
               ...(buyer.ansprechpartner ? { "cbc:Name": buyer.ansprechpartner.name } : {}),
-              ...(buyer.email ? { "cbc:ElectronicMail": buyer.email } : {}),
+              ...(kontaktEmail ? { "cbc:ElectronicMail": kontaktEmail } : {}),
             },
           }
         : {}),

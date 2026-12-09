@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
-import postgres from "postgres";
+import { testClient } from "../src/server/test-db-client.ts";
 import { USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { durchlaufSeite, gehe, SETUP_CODE } from "./einrichtung.ts";
+import { durchlaufSeite, SETUP_CODE } from "./einrichtung.ts";
+import { gehe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #266: Fragen zur Einrichtung nach dem ersten Konto, ausgeblendete Bereiche in Navigation und
@@ -275,7 +276,7 @@ test("Leere Belegliste: Satz mit Beispiel, Weg zum Postfach, kein Filter und kei
 
 test("Belegliste: hat der gewählte Chip keine Belege, setzt „Filter zurücksetzen“ ihn zurück, die Sortierung bleibt (#1974)", async () => {
   // Ein ungebuchter Beleg, also keiner unter „Gebucht“; danach ist die Liste wieder leer wie für die Tests danach
-  const sql = postgres(databaseUrlFuer("einrichtung"), { max: 1, onnotice: () => {} });
+  const sql = testClient(databaseUrlFuer("einrichtung"), { max: 1, onnotice: () => {} });
   await sql`insert into documents (sha256, filename, mime_type, size, supplier_name) values ('chip-leer', 'chip-leer.pdf', 'application/pdf', 1, 'Chipwerk Leer')`;
   try {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -315,8 +316,8 @@ const LEERZUSTAND = [
   { pfad: "/dauerbelege", rolle: "link", name: "Neuer Dauerbeleg" },
   { pfad: "/buchungen", rolle: "link", name: "Buchung erfassen" },
   { pfad: "/anlagen", rolle: "link", name: "Anlage übernehmen" },
-  { pfad: "/artikel", rolle: "button", name: "Neuer Artikel", filter: "Archiviert" },
-  { pfad: "/textbausteine", rolle: "button", name: "Neuer Textbaustein", filter: "Archiviert" },
+  { pfad: "/artikel", rolle: "button", name: "Neuer Artikel", filter: "?archiv=true" },
+  { pfad: "/textbausteine", rolle: "button", name: "Neuer Textbaustein", filter: "?archiv=true" },
   { pfad: "/leistungen", rolle: "button", name: "Neuer Eintrag", filter: "?von=2020-01-01" },
 ] as const;
 

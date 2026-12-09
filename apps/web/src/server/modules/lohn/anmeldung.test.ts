@@ -119,7 +119,6 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuer-Anmeldung (Postgres)", () => {
         return fake.send(xml, ...rest);
       },
       fetchPostfach: (...args) => fake.fetchPostfach(...args),
-      fetchBelege: (...args) => fake.fetchBelege(...args),
     };
   };
   const senden = (zeitraum = oktober, today = "2026-11-05") =>

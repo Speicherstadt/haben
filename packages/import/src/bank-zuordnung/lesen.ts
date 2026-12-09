@@ -3,6 +3,7 @@ import { type ColumnMapping, suggestMapping } from "../csv-import/mapping.ts";
 import { CSV_DELIMITERS, type CsvDelimiter, type CsvEncoding, type CsvRow, decodeCsvBytes } from "../csv-import/read.ts";
 import { parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
 import { type AmountFormat, BANK_CSV_FIELDS, type BankCsvMapping } from "./felder.ts";
+import { templateMapping } from "./vorlagen.ts";
 
 /** Bis hierhin sucht Haben die Kopfzeile, wie die Erkennung der bekannten Banken (findHeaderRow) */
 const HEADER_SEARCH = 40;
@@ -100,11 +101,14 @@ export function guessAmountFormat(values: string[]): AmountFormat {
 }
 
 /**
- * Zuordnung nach den Spaltennamen. Manche Banken haben eine Spalte „Betrag“ und daneben „Soll“ und „Haben“, von denen
- * nur eine Seite gefüllt ist; dann gilt die Seite mit Werten.
+ * Zuordnung aus der Vorlage für eine bekannte Kopfzeile (vorlagen.ts), sonst nach den Spaltennamen. Manche Banken
+ * haben eine Spalte „Betrag“ und daneben „Soll“ und „Haben“, von denen nur eine Seite gefüllt ist; dann gilt die Seite
+ * mit Werten.
  */
 export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCsvMapping {
   const header = headerOf(records[headerRow]?.cells ?? []);
+  const template = templateMapping(header);
+  if (template) return template;
   const columns: ColumnMapping = suggestMapping(header, BANK_CSV_FIELDS);
   const hasValues = (key: string) => sampleCells(records, headerRow, columns[key]).length > 0;
   if (columns.amount !== null && (columns.debit !== null || columns.credit !== null)) {

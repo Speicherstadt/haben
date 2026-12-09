@@ -53,9 +53,9 @@ export function datenartVersionFromXml(xml: string): string | undefined {
   if (lsta?.[1]) return `LStA_${lsta[1]}`;
   const ustva = /<Anmeldungssteuern\b[^>]*\bversion="(\d{4})"/.exec(xml);
   if (ustva?.[1]) return ustvaDatenartVersion(Number(ustva[1]));
-  const erklaerung = /<(E10|E20|E30|E50|E77)\b[^>]*\bversion="(\d{4})"/.exec(xml);
+  const erklaerung = /<(E20|E30|E50|E77)\b[^>]*\bversion="(\d{4})"/.exec(xml);
   if (erklaerung?.[1] && erklaerung[2]) {
-    return `${{ E10: "ESt", E20: "GewSt", E30: "KSt_30", E50: "USt", E77: "EUER" }[erklaerung[1]]}_${erklaerung[2]}`;
+    return `${{ E20: "GewSt", E30: "KSt_30", E50: "USt", E77: "EUER" }[erklaerung[1]]}_${erklaerung[2]}`;
   }
   const kapest = /<KapEStA\b[^>]*\bversion="(\d{4})"/.exec(xml);
   if (kapest?.[1]) return `KapEStA_${kapest[1]}`;
@@ -67,7 +67,6 @@ export function datenartVersionFromXml(xml: string): string | undefined {
   if (bank?.[1]) return `AenderungBankverbindung_${bank[1]}`;
   const abholung = /<DatenArt>(PostfachAnfrage|PostfachBestaetigung)<\/DatenArt>[\s\S]*<Datenabholung\b[^>]*\bversion="(\d+)"/.exec(xml);
   if (abholung?.[1] && abholung[2]) return `${abholung[1]}_${abholung[2]}`;
-  if (/<DatenArt>ElsterVaStDaten<\/DatenArt>/.test(xml)) return "ElsterVaStDaten_32";
   // E-Bilanz: Version der Taxonomie nach dem Datum im Namensraum (Beispiele zur Datenart Bilanz in der ERiC-Dokumentation)
   if (/<DatenArt>Bilanz<\/DatenArt>/.test(xml)) {
     const taxonomie = /xmlns:de-gcd="http:\/\/www\.xbrl\.de\/taxonomies\/de-gcd-(\d{4}-\d{2}-\d{2})"/.exec(xml)?.[1];
@@ -78,15 +77,12 @@ export function datenartVersionFromXml(xml: string): string | undefined {
   if (/<Verfahren>ElsterLohn<\/Verfahren>/.test(xml)) return "ElsterLohn";
   // Zusammenfassende Meldung: die Datenart ZMDO hat keine Jahresversion (ERiC-Plugin checkZMDO)
   if (/<DatenArt>ZMDO<\/DatenArt>/.test(xml)) return "ZMDO";
-  // Berechtigungsmanagement: Datenart = Datenart-Version
-  const brm = /<DatenArt>(SpezRecht(?:Antrag|Freischaltung|Storno|Liste))<\/DatenArt>/.exec(xml);
-  if (brm?.[1]) return brm[1];
   return undefined;
 }
 
 /**
  * Trägt das XML irgendeinen Testmerker? Haben setzt 700000004 (Anmeldungen, Erklärungen, Nachrichten),
- * 700000001 (Postfach) und 370000001 (Belegabruf, Berechtigungsmanagement); jeder andere Wert gilt ebenso als Test.
+ * und 700000001 (Postfach); jeder andere Wert gilt ebenso als Test.
  */
 export function hasTestmerker(xml: string): boolean {
   return /<Testmerker>\s*[^<\s][^<]*<\/Testmerker>/.test(xml);

@@ -80,6 +80,19 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Umsatzsteuer (Postgres)
     expect(bericht.vorschau.eingaenge).toBe(238_000 + 110_000);
   }, 30_000);
 
+  // § 48 Abs. 1 Satz 1, 4 und 5 UStDV: im ersten Jahr zum Termin der ersten Voranmeldung, hier für November (#2648)
+  it("Gründung im November (SKR04, Soll): Sondervorauszahlung zum 10.12., nicht zum 10. Februar davor", async () => {
+    await firma(sql, { kontenrahmen: "SKR04", versteuerung: "soll" });
+    await sql`update company set founded_on = '2026-11-02'`;
+    await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich')`;
+    await sql`insert into vat_extensions (year, active, sondervorauszahlung) values (2026, true, 110000)`;
+    const svz = (await vorschau.liquiditaetsvorschau("2026-11-20", "4w")).vorschau.zeitraeume
+      .flatMap((z) => z.posten)
+      .filter((p) => p.quelle.art === "sondervorauszahlung")
+      .map((p) => [p.datum, p.betrag, p.sicherheit, p.text]);
+    expect(svz).toEqual([["2026-12-10", 110_000, "fest", "Sondervorauszahlung 2026"]]);
+  }, 30_000);
+
   it.each([
     ["einzelunternehmen", "SKR03", "ist"],
     ["einzelunternehmen", "SKR04", "soll"],

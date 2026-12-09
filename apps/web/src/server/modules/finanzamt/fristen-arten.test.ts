@@ -15,7 +15,7 @@ import { erklaerungFristen, vorauszahlungFristen, type Kontext } from "./fristen
  * festgestellt (§ 180 Abs. 1 Satz 1 Nr. 2 Buchst. a AO). Persönliche Angaben einer Ansprechperson ändern daran nichts.
  */
 
-const PERSON = { veranlagung: "einzel", a: { vorname: "Max", name: "Muster", religion: "11" } };
+const PERSON = { a: { vorname: "Max", name: "Muster" } };
 
 function kontext(rechtsform: "einzelunternehmen" | "ek" | "gbr" | "gmbh"): Kontext {
   return {
@@ -36,11 +36,12 @@ describe("Fristen der Erklärungen je Rechtsform", () => {
     expect(arten(erklaerungFristen(kontext("gbr"), []))).toEqual(["ust", "euer"]);
   });
 
-  it("Einzelunternehmen mit persönlichen Angaben: dazu die Einkommensteuer", () => {
-    expect(arten(erklaerungFristen(kontext("einzelunternehmen"), []))).toEqual(["ust", "euer", "est"]);
+  // Die Einkommensteuererklärung gibt man in Mein ELSTER ab; ohne Vermerk in Haben bliebe ihre Frist offen (#2739)
+  it("Einzelunternehmen mit persönlichen Angaben: EÜR, ohne Einkommensteuer", () => {
+    expect(arten(erklaerungFristen(kontext("einzelunternehmen"), []))).toEqual(["ust", "euer"]);
   });
-  it("e.K. behält Einkommensteuer und EÜR ohne Körperschaftsteuer", () => {
-    expect(arten(erklaerungFristen(kontext("ek"), []))).toEqual(["ust", "euer", "est"]);
+  it("e.K. behält die EÜR ohne Körperschaftsteuer", () => {
+    expect(arten(erklaerungFristen(kontext("ek"), []))).toEqual(["ust", "euer"]);
   });
 
   it("GmbH: Körperschaft- und Gewerbesteuer und E-Bilanz", () => {

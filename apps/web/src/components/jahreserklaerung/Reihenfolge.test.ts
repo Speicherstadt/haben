@@ -7,7 +7,6 @@ import type { Data } from "./typen.ts";
 const offen = { sent: null, submitted: null, issues: [] };
 const gesendet = { sent: { createdAt: "2026-03-01T10:00:00Z" }, submitted: null, issues: [] };
 const vermerkt = (amount: number | null) => ({ sent: null, submitted: { filedOn: "2026-02-10", amount }, issues: [] });
-const estUnbekannt = { sent: null, submitted: null, issues: [], verwaltet: false };
 // Kleinunternehmer ab 2024: der Fehlerhinweis lässt sich nicht klären, die Erklärung ist nicht geschuldet (§ 18 Abs. 3 UStG)
 const ustNichtGeschuldet = {
   sent: null,
@@ -16,99 +15,84 @@ const ustNichtGeschuldet = {
   geschuldet: false,
 };
 const fehler = { sent: null, submitted: null, issues: [{ tone: "fehler", text: "Steuernummer fehlt" }] };
-// Einzelunternehmen: die Seite lädt die Einkommensteuer mit; nur bei der GbR ist `est` null (#639)
-const stand = (ust: object, euer: object, est: object) => ({ ust, euer, est }) as unknown as Data & { est: NonNullable<Data["est"]> };
+// Einzelunternehmen: die Seite lädt den Gewinn für die Einkommensteuer mit, aber keine Erklärung dazu (#2739)
+const estGewinn = { einkunftsart: "selbstaendig", taetigkeit: "IT-Beratung", gewinn: 100_00, issues: [] };
+const stand = (ust: object, euer: object) => ({ ust, euer, est: estGewinn, kapg: null, gbr: null }) as unknown as Data;
 
 describe("naechsterSchritt", () => {
+  const teile = (ust: object, euer: object) => ({ ust, euer }) as Parameters<typeof naechsterSchritt>[0];
+
   it("beginnt bei der Umsatzsteuer", () => {
-    expect(naechsterSchritt(stand(offen, offen, offen))).toEqual({ id: "ust", text: "Umsatzsteuer prüfen und übermitteln" });
+    expect(naechsterSchritt(teile(offen, offen))).toEqual({ id: "ust", text: "Umsatzsteuer prüfen und übermitteln" });
   });
 
   it("überspringt übermittelte und vermerkte Erklärungen", () => {
-    expect(naechsterSchritt(stand(gesendet, vermerkt(null), offen))?.id).toBe("est");
-    expect(naechsterSchritt(stand(gesendet, offen, offen))?.id).toBe("euer");
+    expect(naechsterSchritt(teile(vermerkt(null), offen))?.id).toBe("euer");
+    expect(naechsterSchritt(teile(gesendet, offen))?.id).toBe("euer");
   });
 
   it("verlangt bei einem Fehler zuerst, die Hinweise zu klären", () => {
-    expect(naechsterSchritt(stand(gesendet, fehler, offen))).toEqual({ id: "euer", text: "Hinweise zur Anlage EÜR klären" });
+    expect(naechsterSchritt(teile(gesendet, fehler))).toEqual({ id: "euer", text: "Hinweise zur Anlage EÜR klären" });
   });
 
   it("zählt einen bloßen Hinweis nicht als Fehler", () => {
     const hinweis = { ...offen, issues: [{ tone: "hinweis", text: "Voranmeldung fehlt" }] };
-    expect(naechsterSchritt(stand(hinweis, offen, offen))?.text).toBe("Umsatzsteuer prüfen und übermitteln");
-  });
-
-  it("nennt die Einkommensteuer nicht, wenn Haben ihren Stand nicht kennt (#869)", () => {
-    expect(naechsterSchritt(stand(gesendet, gesendet, estUnbekannt))).toBeNull();
-    expect(naechsterSchritt(stand(offen, gesendet, estUnbekannt))?.id).toBe("ust");
+    expect(naechsterSchritt(teile(hinweis, offen))?.text).toBe("Umsatzsteuer prüfen und übermitteln");
   });
 
   it("überspringt die nicht geschuldete Umsatzsteuererklärung eines Kleinunternehmers, die EÜR wird der nächste Schritt", () => {
-    expect(naechsterSchritt(stand(ustNichtGeschuldet, offen, offen))).toEqual({ id: "euer", text: "Anlage EÜR prüfen und übermitteln" });
+    expect(naechsterSchritt(teile(ustNichtGeschuldet, offen))).toEqual({ id: "euer", text: "Anlage EÜR prüfen und übermitteln" });
   });
 
-  it("meldet nichts, wenn alle drei erledigt sind", () => {
-    expect(naechsterSchritt(stand(gesendet, gesendet, vermerkt(null)))).toBeNull();
+  it("meldet nichts, wenn beide erledigt sind", () => {
+    expect(naechsterSchritt(teile(gesendet, vermerkt(null)))).toBeNull();
   });
 });
 
 describe("Reihenfolge", () => {
   const html = (data: Data) => renderToStaticMarkup(createElement(Reihenfolge, { data }));
 
-  it("nummeriert die Erklärungen in ihrer Reihenfolge und nennt den nächsten Schritt", () => {
-    const markup = html(stand(gesendet, offen, offen));
+  it("nummeriert Umsatzsteuer und EÜR und nennt den nächsten Schritt, die Einkommensteuer ist keine Erklärung in Haben (#2739)", () => {
+    const markup = html(stand(gesendet, offen));
     expect(markup).toMatch(/<ol class="reihenfolge">/);
     const ust = markup.indexOf('href="#ust"');
     const euer = markup.indexOf('href="#euer"');
-    const est = markup.indexOf('href="#est"');
     expect(ust).toBeGreaterThan(-1);
     expect(euer).toBeGreaterThan(ust);
-    expect(est).toBeGreaterThan(euer);
+    expect(markup).not.toContain('<a href="#est">Einkommensteuer</a>');
     expect(markup).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR prüfen und übermitteln</a>');
   });
 
-  it("zeigt den vermerkten Betrag und, wenn alles erledigt ist, keinen nächsten Schritt", () => {
-    const markup = html(stand(vermerkt(123456), gesendet, vermerkt(null)));
+  it("zeigt den vermerkten Betrag und, wenn alles erledigt ist, verweist für die Einkommensteuer auf Mein ELSTER", () => {
+    const markup = html(stand(vermerkt(123456), gesendet));
     expect(markup).toContain("1.234,56");
     expect(markup).not.toContain("Nächster Schritt");
-    expect(markup).toContain("Alle drei Erklärungen sind abgegeben.");
+    expect(markup).toContain("Alle Erklärungen sind abgegeben.");
+    expect(markup).toContain("Die Einkommensteuererklärung gibst du in Mein ELSTER ab");
   });
 
-  it("nennt bei nicht geschuldeter Umsatzsteuer die EÜR als nächsten Schritt und sagt, wenn alles Geschuldete abgegeben ist, nicht „drei“", () => {
-    expect(html(stand(ustNichtGeschuldet, offen, offen))).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR prüfen und übermitteln</a>');
-    const fertig = html(stand(ustNichtGeschuldet, gesendet, vermerkt(null)));
+  it("nennt bei nicht geschuldeter Umsatzsteuer die EÜR als nächsten Schritt", () => {
+    expect(html(stand(ustNichtGeschuldet, offen))).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR prüfen und übermitteln</a>');
+    const fertig = html(stand(ustNichtGeschuldet, gesendet));
     expect(fertig).toContain("Alle Erklärungen sind abgegeben.");
     expect(fertig).not.toContain("Nächster Schritt");
   });
 
-  it("sagt ohne Vermerk zur Einkommensteuer weder „nächster Schritt: Einkommensteuer“ noch „alle abgegeben“", () => {
-    const markup = html(stand(gesendet, gesendet, estUnbekannt));
-    expect(markup).not.toContain('href="#est">Einkommensteuer prüfen');
-    expect(markup).not.toContain("Alle drei Erklärungen sind abgegeben.");
-    expect(markup).toContain("keiner, den Haben kennt");
-  });
-
-  it("sagt bei Umsatzsteuer und EÜR „Noch nicht übermittelt“, nur die Einkommensteuer „Nicht aus Haben übermittelt“ (#869)", () => {
-    // Wie die Seite sie lädt: nur die Einkommensteuer trägt `verwaltet: false`
-    const markup = html(stand(offen, offen, estUnbekannt));
-    expect(markup.match(/Noch nicht übermittelt/g)).toHaveLength(2);
-    expect(markup.match(/Nicht aus Haben übermittelt/g)).toHaveLength(1);
-  });
-
   it("sagt bei der nicht geschuldeten Umsatzsteuererklärung „Keine Erklärung nötig“ statt „Noch nicht übermittelt“", () => {
-    const markup = html(stand(ustNichtGeschuldet, offen, estUnbekannt));
+    const markup = html(stand(ustNichtGeschuldet, offen));
     expect(markup).toMatch(
       /<span class="status status-ok status-inline"><span class="status-label"><span class="status-text">Keine Erklärung nötig<\/span><\/span>/,
     );
     expect(markup.match(/Noch nicht übermittelt/g)).toHaveLength(1);
     // Trotzdem übermittelt (etwa auf Aufforderung des Finanzamts): der Stand der Sendung
-    expect(html(stand({ ...ustNichtGeschuldet, sent: gesendet.sent }, offen, estUnbekannt))).toContain("Übermittelt am 01.03.2026");
+    expect(html(stand({ ...ustNichtGeschuldet, sent: gesendet.sent }, offen))).toContain("Übermittelt am 01.03.2026");
   });
 
-  it("führt zu Belegen von ELSTER und zum Verlauf", () => {
-    const markup = html(stand(offen, offen, offen));
-    expect(markup).toContain('href="#vast"');
+  it("führt zum Gewinn für die Einkommensteuer und zum Verlauf", () => {
+    const markup = html(stand(offen, offen));
+    expect(markup).toContain('href="#est"');
     expect(markup).toContain('href="#verlauf"');
+    expect(markup).not.toContain('href="#vast"');
   });
 });
 
@@ -152,15 +136,14 @@ describe("Reihenfolge der GmbH (#2115)", () => {
     expect(fertig).not.toContain("Nächster Schritt");
   });
 
-  it("führt zu den Angaben und zum Verlauf, nicht zu den Belegen von ELSTER", () => {
+  it("führt zu den Angaben und zum Verlauf", () => {
     const markup = html(gmbh(offen, kapgOffen, kapgOffen));
     expect(markup).toContain('href="#kapg-angaben"');
     expect(markup).toContain('href="#verlauf"');
-    expect(markup).not.toContain('href="#vast"');
   });
 });
 
-// Die GbR hat keine Einkommensteuer, die Seite lädt `est: null`; die Gewinnanteile stehen unter Feststellung (#639)
+// Die GbR hat keinen Gewinn für eine eigene Einkommensteuer, die Seite lädt `est: null`; die Gewinnanteile stehen unter Feststellung (#639)
 describe("Reihenfolge der GbR (#639)", () => {
   const gbr = (ust: object, euer: object) => ({ ust, euer, est: null, kapg: null, gbr: { rows: [] } }) as unknown as Data;
   const html = (data: Data) => renderToStaticMarkup(createElement(Reihenfolge, { data }));
@@ -169,7 +152,6 @@ describe("Reihenfolge der GbR (#639)", () => {
     const markup = html(gbr(gesendet, offen));
     expect(markup.indexOf('href="#euer"')).toBeGreaterThan(markup.indexOf('href="#ust"'));
     expect(markup).not.toContain('href="#est"');
-    expect(markup).not.toContain('href="#vast"');
     expect(markup).toContain('href="#feststellung"');
     // Haben sendet die Anlage EÜR der GbR nicht: abgeben in Mein ELSTER, dann vermerken
     expect(markup).toContain('Nächster Schritt:</strong> <a href="#euer">Anlage EÜR in Mein ELSTER abgeben und vermerken</a>');
@@ -186,7 +168,7 @@ describe("Reihenfolge der GbR (#639)", () => {
     expect(fertig).toContain("Die Feststellungserklärung gibst du in Mein ELSTER ab; Haben führt sie nicht als Pflicht.");
     expect(fertig).not.toContain("Nächster Schritt");
     // Im Einzelunternehmen steht der Satz nicht
-    expect(html(stand(gesendet, gesendet, vermerkt(null)))).not.toContain("Feststellungserklärung");
+    expect(html(stand(gesendet, vermerkt(null)))).not.toContain("Feststellungserklärung");
   });
 });
 
@@ -197,7 +179,6 @@ describe("SentPill", () => {
   it("liest Sendung, Vermerk und ob die Erklärung geschuldet ist aus dem Teil der Daten", () => {
     expect(html(ustNichtGeschuldet)).toContain("Keine Erklärung nötig");
     expect(html(offen)).toContain("Noch nicht übermittelt");
-    expect(html(estUnbekannt)).toContain("Nicht aus Haben übermittelt");
     expect(html(vermerkt(null))).toContain("Außerhalb abgegeben am 10.02.2026");
   });
 });

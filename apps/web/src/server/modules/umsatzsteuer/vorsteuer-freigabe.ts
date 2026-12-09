@@ -54,8 +54,8 @@ import { ausstehend13b, bezahltAmGetrennt, freigabe13bAmAusfuehrung, freigabe13b
 async function zwischenkontoSaldo(tx: Tx, documentId: string, bis: string | null = null): Promise<TaxShare[]> {
   const rows = await tx.execute<{ tax_code: string | null; bewegt: number; basis: number }>(sql`
     select l.tax_code,
-           sum(l.debit - l.credit)::int as bewegt,
-           sum(case when l.debit <> 0 then coalesce(l.basis, 0) else -coalesce(l.basis, 0) end)::int as basis
+           sum(l.debit - l.credit)::bigint as bewegt,
+           sum(case when l.debit <> 0 then coalesce(l.basis, 0) else -coalesce(l.basis, 0) end)::bigint as basis
       from journal_lines l
       join journal_entries e on e.id = l.entry_id
      where (l.account = ${ZWISCHENKONTEN[0]!} or l.account = ${ZWISCHENKONTEN[1]!})

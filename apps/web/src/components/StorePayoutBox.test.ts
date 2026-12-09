@@ -33,7 +33,13 @@ const { StorePayoutBox } = await import("./StorePayoutBox.tsx");
 
 type Monat = { id: string; bookingDate: string; amount: number; purpose: string; suggested: boolean };
 const monat = (id: string, amount: number, suggested = false): Monat => ({ id, bookingDate: "2026-09-30", amount, purpose: `Monat ${id}`, suggested });
-const angebot = (months: Monat[], store: "appstore" | "googleplay" = "appstore") => ({ store, label: "App Store", accountName: "App Store", months });
+const angebot = (months: Monat[], store: "appstore" | "googleplay" = "appstore") => ({
+  store,
+  label: "App Store",
+  accountName: "App Store",
+  privat: false,
+  months,
+});
 
 function elemente(knoten: ReactNode, typ: string, treffer: ReactElement<Record<string, unknown>>[] = []) {
   if (Array.isArray(knoten)) for (const kind of knoten) elemente(kind, typ, treffer);
@@ -43,6 +49,14 @@ function elemente(knoten: ReactNode, typ: string, treffer: ReactElement<Record<s
     elemente(element.props.children as ReactNode, typ, treffer);
   }
   return treffer;
+}
+
+/** Text eines Elements samt verschachtelter Elemente; die Absätze enthalten etwa <span className="amount"> */
+function text(knoten: ReactNode): string {
+  if (Array.isArray(knoten)) return knoten.map(text).join("");
+  if (typeof knoten === "string" || typeof knoten === "number") return String(knoten);
+  if (knoten && typeof knoten === "object" && "props" in knoten) return text((knoten as ReactElement<Record<string, unknown>>).props.children as ReactNode);
+  return "";
 }
 
 function box(view: ReturnType<typeof angebot>, amount = 1000) {
@@ -125,5 +139,20 @@ describe("StorePayoutBox: Auswahl folgt dem Angebot (#1851)", () => {
 
   it("Angebot ohne Monate und ohne Konto wirft nicht", () => {
     expect(() => StorePayoutBox({ view: angebot([]), amount: 1, transactionId: "tx", busy: false, run: () => undefined })).not.toThrow();
+  });
+});
+
+describe("StorePayoutBox: Hinweis auf die Buchung (#2461)", () => {
+  const hinweis = (view: ReturnType<typeof angebot>) =>
+    elemente(StorePayoutBox({ view, amount: 1200, transactionId: "tx", busy: false, run: () => undefined }), "p")
+      .map((p) => text(p.props.children as ReactNode))
+      .join(" ");
+
+  it("nennt auf einem Privatkonto die Privatentnahme statt beider Seiten als Geldtransit", () => {
+    expect(hinweis({ ...angebot([monat("a", 1200, true)], "googleplay"), privat: true })).toContain(
+      "bucht den Eingang auf dem Privatkonto als Privatentnahme, im Konto des Stores den Geldtransit",
+    );
+    // Gegenprobe: auf dem Geschäftskonto bleibt es bei beiden Seiten
+    expect(hinweis(angebot([monat("a", 1200, true)], "googleplay"))).toContain("bucht beide Seiten als Geldtransit");
   });
 });

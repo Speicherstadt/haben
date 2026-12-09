@@ -3151,6 +3151,34 @@
       "when": 1796744005314,
       "tag": "0449_zm_vermerk_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 450,
+      "version": "7",
+      "when": 1796752272335,
+      "tag": "0450_kontakt_kommunikation",
+      "breakpoints": true
+    },
+    {
+      "idx": 451,
+      "version": "7",
+      "when": 1796764150186,
+      "tag": "0451_einkommensteuer_ausbauen",
+      "breakpoints": true
+    },
+    {
+      "idx": 452,
+      "version": "7",
+      "when": 1796764166347,
+      "tag": "0452_einkommensteuer_angaben_bereinigen",
+      "breakpoints": true
+    },
+    {
+      "idx": 453,
+      "version": "7",
+      "when": 1796795904257,
+      "tag": "0453_cent_bigint",
+      "breakpoints": true
     }
   ]
 }

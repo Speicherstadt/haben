@@ -49,7 +49,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
       mail_log, mail_settings, vat_frequencies, vat_extensions, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, steuernummer, bundesland) values (1, 'Testfirma', 'Musterstraße 1', '77815', 'Bühl', '35/123/45678', 'BW')`;
     await taxpayer.saveTaxpayer(actor, {
-      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "" },
+      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" },
     });
     // Erste Buchung im Juli 2026, festgeschrieben in derselben Transaktion
     await sql.begin(async (tx) => {
@@ -69,7 +69,9 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(byId.get("ustva-2026-08")).toMatchObject({ status: "offen", datum: "2026-09-10", link: "/umsatzsteuer/2026-08" });
     expect(byId.get("ustva-2026-09")).toMatchObject({ status: "offen", datum: "2026-10-12" }); // 10.10.2026 ist ein Samstag
     expect(byId.has("ustva-2026-06")).toBe(false); // vor der ersten Buchung
-    expect(byId.get("est-2026")).toMatchObject({ datum: "2027-08-02", art: "erklaerung", status: "offen" });
+    expect(byId.get("euer-2026")).toMatchObject({ datum: "2027-08-02", art: "erklaerung", status: "offen" });
+    // Die Einkommensteuererklärung gibt man in Mein ELSTER ab; ohne Vermerk wäre ihre Frist nie erledigt (#2739)
+    expect(byId.has("est-2026")).toBe(false);
     expect(byId.get("vz-2026-q4")).toMatchObject({ datum: "2026-12-10", status: "hinweis" });
     expect(byId.has("vz-2026-q3")).toBe(false); // vorbei
     expect(byId.get(`zertifikat-${list.find((f) => f.art === "zertifikat")!.id.slice(11)}`)).toMatchObject({
@@ -98,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
     expect(vorher.some((f) => f.art === "vorauszahlung")).toBe(true);
 
     await taxpayer.saveTaxpayer(actor, {
-      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "" },
+      a: { idnr: "65929970489", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" },
       keineVorauszahlungen: true,
     });
     // Der Wert kommt aus dem Formular und wird wieder gelesen
@@ -113,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
         .sort(),
     ).toEqual(andereArten);
     // Die Erklärung bleibt, nur die Zahlungshinweise fallen weg
-    expect(list.some((f) => f.id === "est-2026")).toBe(true);
+    expect(list.some((f) => f.id === "euer-2026")).toBe(true);
     // Und der Kalenderexport enthält keinen Vorauszahlungstermin
     // "Sondervorauszahlung" enthält das Wort auch; gemeint ist der Einkommensteuer-Hinweis
     expect(fristen.fristenToIcs(list, "https://haben.example")).not.toContain("Einkommensteuer-Vorauszahlung");
@@ -124,16 +126,15 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
   });
 
   it("speichert den Haken und lässt ihn beim Abwählen weg (#1240)", async () => {
-    const person = { idnr: "65929970489", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12", religion: "11", beruf: "" };
-    await taxpayer.saveTaxpayer(actor, { a: person, veranlagung: "einzel", keineVorauszahlungen: true });
+    const person = { idnr: "65929970489", anrede: "Herrn" as const, vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" };
+    await taxpayer.saveTaxpayer(actor, { a: person, keineVorauszahlungen: true });
     expect((await taxpayer.loadTaxpayer()).keineVorauszahlungen).toBe(true);
 
     // Abgewählt: der Schlüssel verschwindet, die übrigen Angaben bleiben
-    await taxpayer.saveTaxpayer(actor, { a: person, veranlagung: "einzel", keineVorauszahlungen: undefined });
+    await taxpayer.saveTaxpayer(actor, { a: person, keineVorauszahlungen: undefined });
     const danach = await taxpayer.loadTaxpayer();
     expect(danach).not.toHaveProperty("keineVorauszahlungen");
     expect(danach.a?.vorname).toBe("Max");
-    expect(danach.veranlagung).toBe("einzel");
   });
 
   /** Die Rechtsform ist ab der ersten Buchung fest; deshalb die Buchung aus beforeEach nach dem Umstellen neu anlegen */

@@ -4,9 +4,9 @@ import { deflateSync } from "node:zlib";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { optionList } from "./pick-option.ts";
 import { SESSION } from "./daten.ts";
-import { warteAufHydrierung } from "./einrichtung.ts";
+
 import { HANDY, ziehen } from "./kopfzeile.ts";
-import { abgearbeitet, serverAufrufe } from "./warten.ts";
+import { abgearbeitet, mitServerAufrufen, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -1019,7 +1019,6 @@ test("Vorschau: Das Briefpapier bleibt auf einem langen Blatt so groß wie im PD
     await page.getByLabel("Hinweis auf der Rechnung (optional)").fill(Array.from({ length: 90 }, (_, i) => `Hinweiszeile ${i + 1}`).join("\n"));
     await vorschauKnopf(page).click();
     await expect.poll(() => svg(page)).toContain("<image");
-    await page.waitForLoadState("networkidle");
     const seiten = blatt(page).locator(".sheet-page img");
     await expect
       .poll(() => seiten.evaluateAll((bilder) => bilder.every((bild) => (bild as HTMLImageElement).complete && (bild as HTMLImageElement).naturalWidth > 0)))
@@ -1085,8 +1084,7 @@ test("Die Meldung „Fußzeile gespeichert“ bleibt stehen, wenn sich die Spalt
     await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert", { timeout: 1000 });
   } finally {
     await karte.getByLabel("Eigene Fußzeile").uncheck();
-    await karte.getByRole("button", { name: "Fußzeile speichern" }).click();
-    await page.waitForLoadState("networkidle");
+    await mitServerAufrufen(page, () => karte.getByRole("button", { name: "Fußzeile speichern" }).click());
     await page.context().close();
   }
 });

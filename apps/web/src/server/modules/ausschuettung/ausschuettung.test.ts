@@ -130,7 +130,6 @@ describe.skipIf(!testDatabaseUrl)("Ausschüttungen (Postgres)", () => {
           validate: client.validate.bind(client),
           send: client.send.bind(client),
           fetchPostfach: client.fetchPostfach.bind(client),
-          fetchBelege: client.fetchBelege.bind(client),
         };
         const send = () => a.submitKapESt(actor, id, realClient, { kind: "send", pin: "1234", herstellerId: "12345" });
         expect((await send()).ok).toBe(true);

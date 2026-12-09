@@ -205,7 +205,9 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Lohn (Postgres)", () =>
       "Für Januar 2027 lässt sich ein Lohn weder aus den Stammdaten rechnen noch aus einer früheren Abrechnung fortschreiben; er fehlt mit Lohnsteuer und Beiträgen.",
       "Für Februar 2027 lässt sich ein Lohn weder aus den Stammdaten rechnen noch aus einer früheren Abrechnung fortschreiben; er fehlt mit Lohnsteuer und Beiträgen.",
     ]);
-    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise).toEqual(r.hinweise);
+    // Die Vorschau stellt den Hinweis zu den Einkommensteuer-Vorauszahlungen voran (#2739)
+    const { EST_VORAUSZAHLUNG_UNBEKANNT } = await import("./vorauszahlungen.ts");
+    expect((await liquiditaet.liquiditaetsvorschau(HEUTE, "13w")).hinweise).toEqual([EST_VORAUSZAHLUNG_UNBEKANNT, ...r.hinweise]);
   });
 
   it("Einzelunternehmen, SKR03: Ein Austritt im Lauf des Monats ist ein Hinweis, nicht fortgeschrieben", async () => {

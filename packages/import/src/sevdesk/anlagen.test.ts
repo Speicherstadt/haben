@@ -69,7 +69,7 @@ describe("Grenzfälle", () => {
     expect(() => mapSevAsset(pkw, "2026-03-01")).toThrow();
   });
 
-  it("am oder nach dem Stichtag angeschafft: kein Vorschlag", () => {
+  it("am oder nach dem ersten Tag in Haben angeschafft: kein Vorschlag", () => {
     expect(variante({ acquisitionDate: "2026-01-01T00:00:00+01:00" })).toMatchObject({ stand: "ausgeschlossen" });
   });
 

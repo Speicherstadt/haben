@@ -15,7 +15,7 @@ import type { CsvTable } from "./read.ts";
 import { type Parsed, parseImportAmount, parseImportDate } from "./values.ts";
 
 /**
- * Anlagen aus CSV, als Übernahme aus der Vorgänger-Buchhaltung mit Buchwert zum Stichtag, genau wie „Anlage übernehmen“
+ * Anlagen aus CSV, als Übernahme aus der Vorgänger-Buchhaltung mit Buchwert zum Vortag, genau wie „Anlage übernehmen“
  * (docs/anlagen.md). Der Import bucht nichts: Die Eröffnungsbuchung entsteht wie bei einer von Hand übernommenen
  * Anlage erst mit der ersten AfA-Buchung, und bis dahin lässt sich die Anlage noch ändern oder löschen.
  * Lexware Office exportiert das Anlagenverzeichnis nicht als Datei; die Spaltennamen folgen dessen Anzeige und
@@ -61,14 +61,23 @@ export const ASSET_FIELDS = [
   },
   {
     key: "bookValue",
-    label: "Restbuchwert zum Stichtag",
-    hint: "Buchwert am Tag vor dem Stichtag laut bisheriger Buchhaltung",
-    aliases: ["Restbuchwert", "Buchwert", "Buchwert zum Stichtag", "Restbuchwert zum Stichtag", "Buchwert Ende", "Buchwert 31.12."],
+    label: "Restbuchwert zum Vortag",
+    hint: "Buchwert am Tag davor laut bisheriger Buchhaltung",
+    aliases: [
+      "Restbuchwert",
+      "Buchwert",
+      "Buchwert zum Stichtag",
+      "Restbuchwert zum Stichtag",
+      "Buchwert zum Vortag",
+      "Restbuchwert zum Vortag",
+      "Buchwert Ende",
+      "Buchwert 31.12.",
+    ],
   },
   {
     key: "accumulated",
     label: "Bisherige AfA",
-    hint: "Statt des Restbuchwerts: Summe aller Abschreibungen bis zum Stichtag",
+    hint: "Statt des Restbuchwerts: Summe aller Abschreibungen bis zum Vortag",
     aliases: ["bisherige AfA", "kumulierte AfA", "AfA kumuliert", "aufgelaufene AfA", "Abschreibungen kumuliert", "kumulierte Abschreibungen"],
   },
   { key: "note", label: "Notiz", aliases: ["Notiz", "Bemerkung", "Inventarnummer"] },
@@ -151,7 +160,7 @@ function usefulLife(months: string, years: string): Parsed<number> | null {
 const monthIndex = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1;
 
 /**
- * Restbuchwert zum Stichtag: angegeben oder Anschaffungskosten minus bisherige AfA. Stehen beide da, müssen sie
+ * Restbuchwert zum Vortag: angegeben oder Anschaffungskosten minus bisherige AfA. Stehen beide da, müssen sie
  * zusammenpassen, sonst wäre eine Zahl falsch abgeschrieben.
  */
 function bookValue(cost: Cents, stated: Parsed<Cents> | null, accumulated: Parsed<Cents> | null): Parsed<Cents> {
@@ -166,16 +175,16 @@ function bookValue(cost: Cents, stated: Parsed<Cents> | null, accumulated: Parse
 }
 
 /**
- * Fachliche Grenzen einer Übernahme, über assetIssues hinaus. Haben schriebe in diesen Fällen im Jahr des Stichtags ab,
- * was in die Vorjahre gehört, also lieber ablehnen:
- * - Anschaffung am oder nach dem Stichtag ist keine Übernahme, sondern ein Zugang per Beleg (mit Vorsteuer).
+ * Fachliche Grenzen einer Übernahme, über assetIssues hinaus. Haben schriebe in diesen Fällen im Jahr des ersten Tages in
+ * Haben ab, was in die Vorjahre gehört, also lieber ablehnen:
+ * - Anschaffung am oder nach dem ersten Tag in Haben ist keine Übernahme, sondern ein Zugang per Beleg (mit Vorsteuer).
  * - GWG und digitale Wirtschaftsgüter sind im Anschaffungsjahr voll abgeschrieben; ein Restbuchwert danach passt nicht.
  * - Linear mit abgelaufener Nutzungsdauer bzw. Sammelposten nach fünf Jahren müssen bei 0 stehen.
  */
 export function takeoverProblems(asset: AssetRow): string[] {
   const problems: string[] = [];
   if (asset.acquisitionDate >= asset.openingDate) {
-    problems.push("Angeschafft am oder nach dem Stichtag: keine Übernahme, sondern als Beleg mit der Kategorie Anlagegut buchen");
+    problems.push("Angeschafft am oder nach dem ersten Tag in Haben: keine Übernahme, sondern als Beleg mit der Kategorie Anlagegut buchen");
     return problems;
   }
   const value = asset.openingBookValue;
@@ -189,7 +198,7 @@ export function takeoverProblems(asset: AssetRow): string[] {
     monthIndex(asset.openingDate) - monthIndex(asset.acquisitionDate) >= asset.usefulLifeMonths &&
     value > 0
   ) {
-    problems.push("Nutzungsdauer am Stichtag abgelaufen; der Restbuchwert muss 0 sein");
+    problems.push("Nutzungsdauer am ersten Tag in Haben abgelaufen; der Restbuchwert muss 0 sein");
   }
   if (asset.method === "sammelposten" && yearsBefore >= 5 && value > 0) problems.push("Sammelposten nach fünf Jahren aufgelöst; der Restbuchwert muss 0 sein");
   // Degressiv ohne Satz: der Höchstsatz, wie beim Anlegen; ob der Restbuchwert dazu passt, prüft assetIssues

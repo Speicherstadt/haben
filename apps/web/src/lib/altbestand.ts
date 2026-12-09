@@ -11,6 +11,7 @@ export const LEGACY_SOURCE: Record<LegacySource, { name: string; product: string
   fastbill: { name: "FastBill", product: "FastBill" },
   "sevdesk-export": { name: "sevDesk-Export", product: "sevDesk" },
   moco: { name: "MOCO", product: "MOCO" },
+  "papierkram-export": { name: "Papierkram-Export", product: "Papierkram" },
 };
 
 /** Beim JSON-Import nennt das Paket das Quellprogramm selbst */

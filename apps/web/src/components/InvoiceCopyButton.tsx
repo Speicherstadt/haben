@@ -35,11 +35,11 @@ export function useInvoiceCopy(invoice: CopySource | null, action: ActionState, 
       if (!sourceId) return;
       if (quote) {
         const draft = await copyQuote({ data: sourceId });
-        await navigate({ to: "/angebote/$id", params: { id: draft.id } });
+        await navigate({ to: "/angebote/$id", params: { id: draft.id }, ignoreBlocker: true });
         return;
       }
       const draft = await copyInvoice({ data: sourceId });
-      await navigate({ to: "/rechnungen/$id", params: { id: draft.id } });
+      await navigate({ to: "/rechnungen/$id", params: { id: draft.id }, ignoreBlocker: true });
     });
   };
 }

@@ -211,7 +211,6 @@ describe.skipIf(!testDatabaseUrl)("MCP-Zugang für KI-Assistenten (Postgres)", (
       "bankumsaetze_ohne_zuordnung",
       "euer",
       "jahreserklaerung",
-      "vorausgefuellte_belege",
       "lexoffice_abgleich",
     ]) {
       expect((await call(name)).isError, name).toBeFalsy();
