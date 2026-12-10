@@ -227,6 +227,23 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     expect((await salden())[ACCOUNTS.SKR03.forderungen]).toBe(5_980);
   }, 60_000);
 
+  it("Rechnungsnummer mit Schrägstrich, die Haben nicht übernimmt: bleibt mit Grund offen, die übrigen werden übernommen", async () => {
+    await firma("SKR03", "ist");
+    // „RE/2026/0001“ ist eine übliche Nummer, als Nummer aus dem Fremdsystem aber nicht erlaubt (fremdNummerSchema)
+    const schraeg = await einliefern(await bestellung("RE/2026/0001"), "RE-2026-0001.pdf");
+    const danach = await einliefern(await bestellung("SHOP-9"), "SHOP-9.pdf");
+
+    const [geprueft] = await belege.eindeutigePruefen([schraeg]);
+    expect(geprueft).toMatchObject({ id: schraeg, eindeutig: false, grund: expect.stringContaining("Schrägstrich") });
+
+    const ergebnis = await belege.eindeutigeUebernehmen(actor, [schraeg, danach], kleinunternehmerStand);
+    expect(ergebnis).toEqual([
+      { id: schraeg, nummer: "RE/2026/0001", grund: expect.stringContaining("Schrägstrich") },
+      { id: danach, nummer: "SHOP-9", invoiceId: expect.any(String) },
+    ]);
+    expect((await sql`select number from invoices`).map((r) => r.number)).toEqual(["SHOP-9"]);
+  }, 30_000);
+
   it("zwei Kontakte mit dem Namen von der Rechnung: kein eindeutiger Kunde, außer die Angaben der REST-API nennen ihn", async () => {
     const webshopId = await firma("SKR03", "ist");
     await kunde("Webshop-Kunden");
