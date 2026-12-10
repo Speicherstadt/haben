@@ -244,6 +244,22 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     expect((await sql`select number from invoices`).map((r) => r.number)).toEqual(["SHOP-9"]);
   }, 30_000);
 
+  it("E-Rechnung ohne Fälligkeit (BT-9): nur mit der Fälligkeit aus den Angaben der REST-API eindeutig", async () => {
+    await firma("SKR03", "ist");
+    // Im Shop schon bezahlt (PayPal): Die E-Rechnung nennt keine Fälligkeit, der Vorschlag nähme 14 Tage an
+    const doc = { ...sampleDocument({ number: "SHOP-PP1", buyer: webshop }), paidPayment: { paidVia: "PayPal", paidOn: "2026-10-01" } };
+    const pdf = (await buildEInvoice(doc)).pdf;
+    const ohneAngaben = await einliefern(pdf, "SHOP-PP1.pdf");
+    expect(await belege.eindeutigePruefen([ohneAngaben])).toEqual([
+      { id: ohneAngaben, eindeutig: false, nummer: "SHOP-PP1", grund: "Die Rechnung nennt kein Fälligkeitsdatum." },
+    ]);
+
+    await sql`delete from inbox_outgoing`;
+    const mitAngaben = await einliefern(pdf, "SHOP-PP1.pdf", { dueDate: "2026-10-30" });
+    expect(await belege.eindeutigeUebernehmen(actor, [mitAngaben], kleinunternehmerStand)).toMatchObject([{ id: mitAngaben, invoiceId: expect.any(String) }]);
+    expect(await sql`select number, due_date::text from invoices`).toEqual([{ number: "SHOP-PP1", due_date: "2026-10-30" }]);
+  }, 30_000);
+
   it("zwei Kontakte mit dem Namen von der Rechnung: kein eindeutiger Kunde, außer die Angaben der REST-API nennen ihn", async () => {
     const webshopId = await firma("SKR03", "ist");
     await kunde("Webshop-Kunden");
