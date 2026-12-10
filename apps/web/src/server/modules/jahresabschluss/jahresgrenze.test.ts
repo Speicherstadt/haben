@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Jahresgrenze der Datenbank bei einer Firma mit Kalenderjahr (Refs #701). Diese vier Funktionen bauen das Kalenderjahr fest ein:
