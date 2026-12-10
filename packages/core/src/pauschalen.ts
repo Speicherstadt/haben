@@ -76,24 +76,13 @@ export function verpflegungSaetze(year: number): VerpflegungSaetze {
   return year >= 2020 ? { klein: 1400, gross: 2800 } : { klein: 1200, gross: 2400 };
 }
 
-export interface Mahlzeiten {
-  fruehstueck?: boolean;
-  mittag?: boolean;
-  abend?: boolean;
-}
-
 /**
  * Verpflegungsmehraufwand eines Tages mit den Sätzen des Inlands oder des Landes, das für den Tag maßgebend ist.
- * Gestellte Mahlzeiten (vom Kunden, im Hotelpreis) kürzen um 20 % (Frühstück) bzw. 40 % (Mittag, Abend) des Satzes
- * für 24 Stunden desselben Landes (§ 9 Abs. 4a Satz 8 EStG, BMF-Schreiben zu den Auslandsreisen), nie unter 0.
+ * Bei Gewinneinkünften kürzen Mahlzeiten Dritter die Pauschale nicht (BMF 23.12.2014, BStBl I 2015 S. 26, Rn. 12:
+ * https://esth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/XVII/inhalt.html).
  */
-export function verpflegungBetrag({ klein, gross }: VerpflegungSaetze, tag: Reisetag, mahlzeiten: Mahlzeiten = {}): Cents {
-  const satz = tag === "ganztag" ? gross : klein;
-  const kuerzung =
-    (mahlzeiten.fruehstueck ? Math.round(gross * 0.2) : 0) +
-    (mahlzeiten.mittag ? Math.round(gross * 0.4) : 0) +
-    (mahlzeiten.abend ? Math.round(gross * 0.4) : 0);
-  return Math.max(0, satz - kuerzung);
+export function verpflegungBetrag({ klein, gross }: VerpflegungSaetze, tag: Reisetag): Cents {
+  return tag === "ganztag" ? gross : klein;
 }
 
 export interface PauschaleKonto {

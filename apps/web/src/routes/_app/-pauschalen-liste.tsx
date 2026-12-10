@@ -9,10 +9,13 @@ import { useAction } from "../../lib/use-action.ts";
 import { reversePauschaleFn } from "../../server/functions/pauschalen.ts";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { PauschaleStatus } from "../../components/PauschaleStatus.tsx";
-import { type Data, MAHLZEIT_LABEL } from "./-pauschalen-formulare.tsx";
+import type { Data } from "./-pauschalen-formulare.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 
 export type Entry = Data["entries"][number];
+
+// Frühere Buchungen behalten ihre Angaben und Beträge; neue Unternehmersätze werden nicht um Mahlzeiten gekürzt.
+const MAHLZEIT_LABEL = { fruehstueck: "Frühstück", mittag: "Mittagessen", abend: "Abendessen" } as const;
 
 /** Homeoffice und Wege zur Betriebsstätte gelten für einen Monat, die anderen Pauschalen für einen Tag */
 export const monatlich = (art: string) => art === "homeoffice" || art === "entfernung";

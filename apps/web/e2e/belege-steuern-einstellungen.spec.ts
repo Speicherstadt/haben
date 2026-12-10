@@ -524,9 +524,9 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
-  await verpflegung.getByLabel("Frühstück", { exact: true }).check();
-  await verpflegung.getByRole("button", { name: "22,40\u00a0€ buchen" }).click();
-  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 22,40\u00a0€ gebucht.");
+  await expect(verpflegung.getByRole("checkbox")).toHaveCount(0);
+  await verpflegung.getByRole("button", { name: "28,00\u00a0€ buchen" }).click();
+  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 28,00\u00a0€ gebucht.");
 
   const liste = page.getByRole("region", { name: /^Eingetragen in/ });
   await expect(liste.getByRole("row")).toHaveCount(4);
@@ -539,7 +539,7 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   await expect(page.getByRole("dialog").locator("dd").first()).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
   await bestaetigen(page, "Stornieren");
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
-  await expect(page.getByText("94,40\u00a0€", { exact: true })).toBeVisible();
+  await expect(page.getByText("100,00\u00a0€", { exact: true })).toBeVisible();
 });
 
 // #676: Sätze aus dem BMF-Schreiben 2026 (5. Dezember 2025), deshalb fest im Jahr 2026 und nicht im laufenden
@@ -566,9 +566,8 @@ test("Pauschalen: Verpflegung im Ausland mit dem Satz des Ortes aus dem BMF-Schr
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Workshop Alpenblick, Bern");
   await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
-  await verpflegung.getByLabel("Frühstück", { exact: true }).check();
-  // Ohne Wahl gilt das Inland: 28 € − 5,60 €
-  await expect(verpflegung.getByRole("button", { name: "22,40\u00a0€ buchen" })).toBeVisible();
+  // Ohne Wahl gilt das Inland; keine Mahlzeitenkürzung für Einzelunternehmen (BMF 23.12.2014, Rn. 12).
+  await expect(verpflegung.getByRole("button", { name: "28,00\u00a0€ buchen" })).toBeVisible();
   const land = verpflegung.getByRole("combobox", { name: "Land", exact: true });
   await searchCombobox(land, "bern");
   await trefferliste(page)
@@ -576,15 +575,14 @@ test("Pauschalen: Verpflegung im Ausland mit dem Satz des Ortes aus dem BMF-Schr
     .click();
   await expect(land).toHaveValue("Schweiz – Bern");
   await expect(land).toHaveAccessibleDescription(/^82,00\u00a0€ voller Tag, 55,00\u00a0€ An- und Abreisetag/);
-  // 82 € − 20 % von 82 € für das Frühstück, nicht 20 % vom Inlandssatz
-  await verpflegung.getByRole("button", { name: "65,60\u00a0€ buchen" }).click();
-  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 65,60\u00a0€ gebucht.");
+  await verpflegung.getByRole("button", { name: "82,00\u00a0€ buchen" }).click();
+  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 82,00\u00a0€ gebucht.");
 
   const zeile = page
     .getByRole("region", { name: /^Eingetragen in/ })
     .getByRole("row")
     .filter({ hasText: "Workshop Alpenblick" });
-  await expect(zeile).toContainText("Voller Tag (24 Stunden unterwegs) · Schweiz – Bern · gestellt: Frühstück");
+  await expect(zeile).toContainText("Voller Tag (24 Stunden unterwegs) · Schweiz – Bern");
   await zeile.getByRole("button", { name: "Stornieren" }).click();
   await bestaetigen(page, "Stornieren");
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
@@ -619,16 +617,12 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("12,34");
   await expect(fahrt.getByRole("button", { name: "7,38 € buchen" })).toBeVisible();
 
-  // Mahlzeiten ohne Field: Fehler unter den Kästchen, Fokus aufs erste
+  // Auch Verpflegung prüft fehlende Angaben am Feld, ohne eine Buchung anzulegen.
   await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
-  await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
-  for (const mahlzeit of ["Frühstück", "Mittagessen", "Abendessen"]) await verpflegung.getByLabel(mahlzeit, { exact: true }).check();
-  await verpflegung.getByRole("button", { name: "Buchen" }).click();
-  await expect(verpflegung.getByLabel("Frühstück", { exact: true })).toBeFocused();
-  await expect(verpflegung.getByLabel("Frühstück", { exact: true })).toHaveAccessibleDescription(
-    "Nach Abzug der gestellten Mahlzeiten bleibt keine Pauschale.",
-  );
+  await verpflegung.getByRole("button", { name: /buchen$/ }).click();
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toBeFocused();
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ort ein.");
 
   await expect(neu.getByRole("status")).toHaveCount(0);
   await expect(liste.getByRole("row")).toHaveCount(zeilen);

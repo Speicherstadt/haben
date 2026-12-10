@@ -19,17 +19,12 @@ describe("Pauschalen", () => {
     expect(homeofficeSatz(2019)).toBeNull();
   });
 
-  it("Verpflegung: 14 €, 28 € voller Tag, Kürzung bei gestellten Mahlzeiten", () => {
+  it("Verpflegung: Teil- und Ganztag mit dem Inlandssatz des Jahres", () => {
     const inland = verpflegungSaetze(2025);
     expect(verpflegungBetrag(inland, "eintaegig")).toBe(1400);
     expect(verpflegungBetrag(inland, "anreise")).toBe(1400);
     expect(verpflegungBetrag(inland, "ganztag")).toBe(2800);
-    // Frühstück im Hotel: 28 € − 5,60 €
-    expect(verpflegungBetrag(inland, "ganztag", { fruehstueck: true })).toBe(2240);
-    // Abreisetag mit Frühstück: 14 € − 5,60 €
-    expect(verpflegungBetrag(inland, "abreise", { fruehstueck: true })).toBe(840);
-    // Alle Mahlzeiten gestellt: nichts übrig, nie negativ
-    expect(verpflegungBetrag(inland, "eintaegig", { mittag: true, abend: true })).toBe(0);
+    expect(verpflegungBetrag(inland, "abreise")).toBe(1400);
     expect(verpflegungBetrag(verpflegungSaetze(2019), "ganztag")).toBe(2400);
   });
 

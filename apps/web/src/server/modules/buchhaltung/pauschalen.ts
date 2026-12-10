@@ -64,9 +64,6 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     tag: z.enum(["eintaegig", "anreise", "abreise", "ganztag"]),
     // Land oder Ort aus dem BMF-Schreiben des Jahres (auslandsorte), leer im Inland; ob es ihn gibt, prüft prepare
     ausland: z.string().trim().max(120).default(""),
-    fruehstueck: z.boolean().default(false),
-    mittag: z.boolean().default(false),
-    abend: z.boolean().default(false),
   }),
   z.object({
     art: z.literal("entfernung"),
@@ -178,15 +175,13 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
       const year = Number(input.date.slice(0, 4));
       const ausland = input.ausland ? auslandsSaetze(year, input.ausland) : null;
       if (input.ausland && !ausland) throw new PauschaleError(`Für „${input.ausland}“ kennt Haben ${year} keinen Satz aus dem BMF-Schreiben.`);
-      const mahlzeiten = { fruehstueck: input.fruehstueck, mittag: input.mittag, abend: input.abend };
-      const amount = verpflegungBetrag(ausland ?? verpflegungSaetze(year), input.tag, mahlzeiten);
-      if (amount === 0) throw new PauschaleError("Nach Abzug der gestellten Mahlzeiten bleibt keine Pauschale.");
+      const amount = verpflegungBetrag(ausland ?? verpflegungSaetze(year), input.tag);
       return {
         art: "verpflegung",
         date: input.date,
         description: input.description,
         // Land und Fundstelle bleiben am Eigenbeleg (Archiv, pauschalen.csv)
-        details: { tag: input.tag, ...mahlzeiten, ...(ausland && { ausland: ausland.name, quelle: ausland.quelle }) },
+        details: { tag: input.tag, ...(ausland && { ausland: ausland.name, quelle: ausland.quelle }) },
         amount,
         text: `Verpflegung ${input.description}: ${REISETAG_LABEL[input.tag]}${ausland ? `, ${ausland.name}` : ""}`,
       };

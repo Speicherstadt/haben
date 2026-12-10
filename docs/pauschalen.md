@@ -60,13 +60,7 @@ Auf Geschäftsreisen im Inland gilt nach § 9 Abs. 4a EStG je Reisetag:
 | An- oder Abreisetag einer Reise mit Übernachtung | 14 € | 12 € |
 | voller Tag, 24 Stunden unterwegs | 28 € | 24 € |
 
-Hat der Kunde oder das Hotel eine Mahlzeit gestellt, kürzt Haben vom Satz für 24 Stunden:
-
-| Mahlzeit | Kürzung | ab 2020 |
-|---|---|---|
-| Frühstück | 20 % | 5,60 € |
-| Mittagessen | 40 % | 11,20 € |
-| Abendessen | 40 % | 11,20 € |
+Gestellte Mahlzeiten kürzen die Verpflegungspauschale im Einzelunternehmen nicht ([BMF-Schreiben vom 23. Dezember 2014, Rn. 12](https://esth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/XVII/inhalt.html)). Die Kürzung um 20 % bzw. 40 % gilt für Arbeitnehmer, nicht für diese Betriebsausgaben.
 
 - Du trägst eine Zeile je Reisetag ein.
 - Am selben Ort gibt es die Pauschale nur in den ersten drei Monaten.
@@ -90,9 +84,11 @@ Welches Land für einen Tag zählt, regelt das Schreiben:
 - Zwischentage: in der Regel der Ort, den du vor 24 Uhr Ortszeit erreichst.
 - Ein Land, das nicht in der Liste steht: der Satz für Luxemburg; Übersee- und Außengebiete: der Satz des Mutterlands. Die Sätze der Philippinen gelten auch für Mikronesien, die von Trinidad und Tobago auch für Antigua und Barbuda, Dominica, Grenada, Guyana, St. Kitts und Nevis, St. Lucia, St. Vincent und die Grenadinen sowie Suriname.
 
-Gestellte Mahlzeiten kürzen um 20 % bzw. 40 % des vollen Satzes dieses Landes, zum Beispiel in Bern mit Frühstück 82 € − 16,40 € = 65,60 €. An der Pauschale stehen Land und Fundstelle des Schreibens. Haben kennt die Schreiben ab 2020; für 2022 gelten nach dem BMF-Schreiben vom 27. September 2021 die Sätze von 2021. Für ein Jahr ohne Schreiben in Haben bietet das Feld nur das Inland an.
+Für einen vollen Reisetag in Bern 2026 bleiben es auch bei kostenlosem Kundenfrühstück 82 €. An der Pauschale stehen Land und Fundstelle des Schreibens. Haben kennt die Schreiben ab 2020; für 2022 gelten nach dem BMF-Schreiben vom 27. September 2021 die Sätze von 2021. Für ein Jahr ohne Schreiben in Haben bietet das Feld nur das Inland an.
 
-Die Übernachtungspauschalen aus demselben Schreiben gelten nur, wenn ein Arbeitgeber erstattet. Als Selbständiger setzt du die tatsächlichen Kosten an (R 4.12 Abs. 2 und 3 EStR): Die Hotelrechnung buchst du als [Beleg](belege.md). Ist ein Frühstück im Zimmerpreis, hakst du es bei der Verpflegung als gestellt an.
+Die Übernachtungspauschalen aus demselben Schreiben gelten nur, wenn ein Arbeitgeber erstattet. Als Selbständiger setzt du die tatsächlichen Kosten an (R 4.12 Abs. 2 und 3 EStR): Die Hotelrechnung buchst du als [Beleg](belege.md). Enthält der Gesamtpreis Verpflegung ohne gesonderten Preis, kürzt du die Übernachtungs- und Reisenebenkosten um 20 % des vollen Verpflegungssatzes für Frühstück bzw. 40 % für Mittag- oder Abendessen ([BMF-Schreiben vom 23. Dezember 2014, Rn. 11](https://esth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/XVII/inhalt.html)). Die Verpflegungspauschale bleibt davon unberührt.
+
+Früher mit Mahlzeitenkürzung gebuchte Pauschalen bleiben unverändert. Eine falsche Buchung kannst du stornieren und neu eintragen.
 
 ## Wege zwischen Wohnung und Betriebsstätte
 

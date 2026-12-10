@@ -13,11 +13,12 @@ describe("Auslandspauschalen", () => {
     expect(auslandsSaetze(2026, name)).toMatchObject({ name, gross, klein });
   });
 
-  it("rechnet das Beispiel des BMF-Schreibens: Kürzung vom vollen Satz des Landes, nicht vom Inland", () => {
-    // Schreiben vom 5. Dezember 2025: Anreise nach Kopenhagen 50 €, Frühstück 20 % von 75 € = 15 €, bleiben 35 €
-    expect(verpflegungBetrag(auslandsSaetze(2026, "Dänemark")!, "anreise", { fruehstueck: true })).toBe(3500);
-    // Schreiben vom 3. Dezember 2020: 39 € − 20 % von 58 € = 27,40 €; dieselben Beträge gelten 2022 (BMF-Schreiben vom 27. September 2021)
-    expect(verpflegungBetrag(auslandsSaetze(2021, "Dänemark")!, "anreise", { fruehstueck: true })).toBe(2740);
+  it("rechnet Teil- und Ganztag mit dem Landessatz des Jahres für Unternehmer", () => {
+    // BMF 5.12.2025: Kopenhagen 50 €/75 €; keine Arbeitnehmerkürzung (BMF 23.12.2014, Rn. 12).
+    expect(verpflegungBetrag(auslandsSaetze(2026, "Dänemark")!, "anreise")).toBe(5000);
+    expect(verpflegungBetrag(auslandsSaetze(2026, "Dänemark")!, "ganztag")).toBe(7500);
+    // BMF 3.12.2020: 39 €/58 €; dieselben Beträge gelten 2022 (BMF 27.9.2021).
+    expect(verpflegungBetrag(auslandsSaetze(2021, "Dänemark")!, "anreise")).toBe(3900);
     expect(auslandsSaetze(2022, "Dänemark")).toMatchObject({ gross: 5800, klein: 3900, quelle: expect.stringContaining("27. September 2021") });
   });
 
