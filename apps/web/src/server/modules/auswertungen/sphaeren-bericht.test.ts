@@ -3,9 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
- * Abnahmebeispiel aus dem Datenentwurf in #497: Eine Rechnung über 100 € Aufwand ohne Umsatzsteuer betrifft mit 60 € den
- * ideellen Bereich und mit 40 € einen Zweckbetrieb, beide auf demselben Aufwandskonto. Die Zahlung ändert die Beträge nicht,
- * nach dem Vollstorno stehen beide Sphären bei 0 €, und der Sammelposten 9 bleibt von leerem KOST1 unterscheidbar.
+ * Abnahmebeispiel aus dem Datenentwurf in #497 mit den Testfällen aus der Praxis dort, übertragen auf SKR03: Eine
+ * gemeinsame Versicherungsrechnung über 100 € ohne Umsatzsteuer betrifft mit 60 € den ideellen Bereich (KOST1 1) und mit
+ * 40 € den Zweckbetrieb (KOST1 3), beide auf demselben Aufwandskonto. Zahlung und Bargeldabhebung über Geldtransit ändern
+ * die Beträge nicht, nach dem Vollstorno stehen beide Sphären bei 0 €, und der Sammelposten 9 bleibt von leerem KOST1
+ * unterscheidbar.
  */
 describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
   let sql: postgres.Sql;
@@ -16,10 +18,12 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     sql = await setupTestDb();
     bericht = (await import("./sphaeren-bericht.ts")).sphaerenBericht;
     await leeren(sql)`truncate journal_lines, journal_entries, cost_centers, company cascade`;
-    await sql`insert into company (id, name, kontenrahmen, rechtsform, sphaeren) values (1, 'Sportfreunde gGmbH', 'SKR03', 'gmbh', true)`;
+    await sql`insert into company (id, name, kontenrahmen, rechtsform, sphaeren) values (1, 'Musikfreunde gGmbH', 'SKR03', 'gmbh', true)`;
     await sql`insert into cost_centers (dimension, code, name, sphaere, created_by) values
-      ('kost1', '1', 'Ideeller Bereich', 'ideell', 'test'), ('kost1', '31', 'Sportbetrieb', 'zweckbetrieb', 'test'),
-      ('kost1', '9', 'Sammelposten', null, 'test'), ('kost1', 'ALT', 'Ohne Sphäre', null, 'test')`;
+      ('kost1', '1', 'Ideeller Bereich', 'ideell', 'test'), ('kost1', '2', 'Vermögensverwaltung', 'vermoegensverwaltung', 'test'),
+      ('kost1', '3', 'Auftritte', 'zweckbetrieb', 'test'), ('kost1', '31', 'Musikunterricht', 'zweckbetrieb', 'test'),
+      ('kost1', '4', 'Sponsoring', 'wirtschaftlich', 'test'), ('kost1', '9', 'Sammelposten', null, 'test'),
+      ('kost1', 'ALT', 'Ohne Sphäre', null, 'test')`;
   }, 30_000);
 
   afterAll(async () => {
@@ -41,16 +45,24 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
 
   const gruppe = async (name: string) => (await bericht(jahr)).gruppen.find((g) => g.gruppe === name);
 
-  it("teilt eine Rechnung auf zwei Sphären; die Zahlung ändert nichts, das Vollstorno setzt beide auf 0 €", async () => {
+  it("teilt eine Rechnung auf zwei Sphären; Zahlung und Geldtransit ändern nichts, das Vollstorno setzt beide auf 0 €", async () => {
     const rechnung = [
-      { konto: "4210", saldo: 6_000, kost: "1" },
-      { konto: "4210", saldo: 4_000, kost: "31" },
+      { konto: "4360", saldo: 6_000, kost: "1" },
+      { konto: "4360", saldo: 4_000, kost: "3" },
       { konto: "1600", saldo: -10_000 },
     ];
-    const beleg = await buchen("2026-04-01", "Hallenmiete", rechnung);
-    await buchen("2026-04-05", "Zahlung Hallenmiete", [
+    const beleg = await buchen("2026-04-01", "Versicherung", rechnung);
+    await buchen("2026-04-05", "Zahlung Versicherung", [
       { konto: "1600", saldo: 10_000 },
       { konto: "1200", saldo: -10_000 },
+    ]);
+    await buchen("2026-04-06", "Bargeldabhebung", [
+      { konto: "1360", saldo: 4_000 },
+      { konto: "1200", saldo: -4_000 },
+    ]);
+    await buchen("2026-04-06", "Zugang Barkasse", [
+      { konto: "1000", saldo: 4_000 },
+      { konto: "1360", saldo: -4_000 },
     ]);
     expect(await gruppe("ideell")).toMatchObject({ name: "Ideeller Bereich", ertrag: 0, aufwand: 6_000, ergebnis: -6_000 });
     expect(await gruppe("zweckbetrieb")).toMatchObject({ name: "Zweckbetrieb", aufwand: 4_000, ergebnis: -4_000 });
@@ -58,24 +70,36 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
 
     const ideell = await bericht({ ...jahr, gruppe: "ideell" });
     expect(ideell.buchungen).toEqual([
-      { id: expect.any(String), buchungId: beleg, datum: "2026-04-01", text: "Hallenmiete", konto: "4210", kost1: "1", art: "aufwand", betrag: 6_000 },
+      { id: expect.any(String), buchungId: beleg, datum: "2026-04-01", text: "Versicherung", konto: "4360", kost1: "1", art: "aufwand", betrag: 6_000 },
     ]);
 
     const storno = await buchen(
       "2026-04-10",
-      "Storno Hallenmiete",
+      "Storno Versicherung",
       rechnung.map((z) => ({ ...z, saldo: -z.saldo })),
     );
     expect(await gruppe("ideell")).toMatchObject({ aufwand: 0, ergebnis: 0 });
     expect(await gruppe("zweckbetrieb")).toMatchObject({ aufwand: 0, ergebnis: 0 });
     const zweckbetrieb = await bericht({ ...jahr, gruppe: "zweckbetrieb" });
     expect(zweckbetrieb.buchungen.map((b) => [b.buchungId, b.kost1, b.betrag])).toEqual([
-      [storno, "31", -4_000],
-      [beleg, "31", 4_000],
+      [storno, "3", -4_000],
+      [beleg, "3", 4_000],
     ]);
   });
 
   it("hält den Sammelposten 9 von leerem KOST1 getrennt und ergibt zusammen das Ergebnis der GuV", async () => {
+    await buchen("2026-05-01", "Zinsen", [
+      { konto: "1200", saldo: 1_000 },
+      { konto: "2650", saldo: -1_000, kost: "2" },
+    ]);
+    await buchen("2026-05-01", "Sponsoring", [
+      { konto: "1200", saldo: 40_000 },
+      { konto: "8400", saldo: -40_000, kost: "4" },
+    ]);
+    await buchen("2026-05-01", "Kostenbeteiligung Musikunterricht", [
+      { konto: "1200", saldo: 10_000 },
+      { konto: "8400", saldo: -10_000, kost: "31" },
+    ]);
     await buchen("2026-05-02", "Spende", [
       { konto: "1200", saldo: 20_000 },
       { konto: "8400", saldo: -20_000, kost: "9" },
@@ -89,10 +113,13 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
       { konto: "1200", saldo: -700 },
     ]);
     const { gruppen, gesamt } = await bericht(jahr);
+    expect(gruppen.find((g) => g.gruppe === "vermoegensverwaltung")).toMatchObject({ ertrag: 1_000, aufwand: 0 });
+    expect(gruppen.find((g) => g.gruppe === "zweckbetrieb")).toMatchObject({ ertrag: 10_000, aufwand: 0 });
+    expect(gruppen.find((g) => g.gruppe === "wirtschaftlich")).toMatchObject({ ertrag: 40_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "sammelposten")).toMatchObject({ name: "Sammelposten (KOST1 9)", ertrag: 20_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "ohneZuordnung")).toMatchObject({ ertrag: 0, aufwand: 1_500 });
     expect(gruppen.find((g) => g.gruppe === "ohneSphaere")).toMatchObject({ name: "KOST1 ohne Sphäre", aufwand: 700 });
-    expect(gesamt).toEqual({ ertrag: 20_000, aufwand: 2_200, ergebnis: 17_800 });
+    expect(gesamt).toEqual({ ertrag: 71_000, aufwand: 2_200, ergebnis: 68_800 });
 
     const { jahresabschluss } = await import("../jahresabschluss/index.ts");
     const abschluss = await jahresabschluss(2026, "2027-02-01");
