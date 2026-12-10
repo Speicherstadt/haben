@@ -275,6 +275,21 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     const mitAngaben = await einliefern(pdf, "SHOP-7.pdf", { contactId: webshopId });
     expect(await belege.eindeutigePruefen([mitAngaben])).toMatchObject([{ id: mitAngaben, eindeutig: true, kunde: "Webshop-Kunden" }]);
   }, 30_000);
+
+  // Das Formular bietet archivierte Kontakte nicht an (listContactChoices): Das Feld „Kunde“ bliebe leer, der Mensch wählt
+  it("Kunde nur als archivierter Kontakt, über den Namen oder die Angaben der REST-API: nicht eindeutig, nichts gebucht", async () => {
+    const webshopId = await firma("SKR03", "ist");
+    await contacts.setContactArchived(actor, webshopId, true);
+    const pdf = await bestellung("SHOP-ARCH");
+    const grund = "Der Kunde „Webshop-Kunden“ ist archiviert; wähle den Kunden im Formular.";
+    const ueberName = await einliefern(pdf, "SHOP-ARCH.pdf");
+    expect(await belege.eindeutigePruefen([ueberName])).toEqual([{ id: ueberName, eindeutig: false, nummer: "SHOP-ARCH", grund }]);
+
+    await sql`delete from inbox_outgoing`;
+    const ueberAngaben = await einliefern(pdf, "SHOP-ARCH.pdf", { contactId: webshopId });
+    expect(await belege.eindeutigeUebernehmen(actor, [ueberAngaben], kleinunternehmerStand)).toEqual([{ id: ueberAngaben, nummer: "SHOP-ARCH", grund }]);
+    expect(await sql`select count(*)::int as n from invoices`).toEqual([{ n: 0 }]);
+  }, 30_000);
 });
 
 /** Kleinstes gültiges PDF mit einer leeren Seite und ohne eingebettete E-Rechnung, mit Querverweistabelle */

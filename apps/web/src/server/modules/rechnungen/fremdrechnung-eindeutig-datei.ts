@@ -25,8 +25,13 @@ export async function eindeutigeFremdrechnung(
     if (error instanceof UserError) return { eindeutig: false, nummer, grund: error.message };
     throw error;
   }
-  const [kontakt] = await db.select({ name: schema.contacts.name }).from(schema.contacts).where(eq(schema.contacts.id, ergebnis.angaben.contactId));
+  const [kontakt] = await db
+    .select({ name: schema.contacts.name, archivedAt: schema.contacts.archivedAt })
+    .from(schema.contacts)
+    .where(eq(schema.contacts.id, ergebnis.angaben.contactId));
   if (!kontakt) return { eindeutig: false, nummer, grund: "Der Kunde fehlt." };
+  // Das Formular bietet archivierte Kontakte nicht an (listContactChoices): Dort wählt der Mensch den Kunden
+  if (kontakt.archivedAt) return { eindeutig: false, nummer, grund: `Der Kunde „${kontakt.name}“ ist archiviert; wähle den Kunden im Formular.` };
   const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
   return { eindeutig: true, angaben: ergebnis.angaben, nummer: proposal.number, kunde: kontakt.name, steuer: steuerText(ergebnis.angaben), brutto };
 }
