@@ -566,7 +566,7 @@ test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wi
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
   await page.getByLabel("Netto 1").fill("80,00");
-  const vorlageKategorie = page.getByLabel("Kategorie");
+  const vorlageKategorie = page.getByLabel("Kategorie", { exact: true });
   await waehleKategorie(vorlageKategorie, "miete");
   await vorlageKategorie.fill("");
   await vorlageKategorie.press("Enter");
@@ -580,7 +580,7 @@ test("Dauerbeleg: Eingaben direkt nach dem Speichern und nach Pausieren bleiben 
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Sperre");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -631,7 +631,7 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Rückfrage");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -1103,7 +1103,7 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
   await page.getByLabel("Netto 1").fill("80,00");
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
 
@@ -1248,7 +1248,7 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
   await go("/dauerbelege/neu");
   await page.getByLabel("Bezeichnung").fill("Fachzeitschrift Abo");
   await page.getByLabel("Lieferant", { exact: true }).fill("Fachverlag GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "software");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
