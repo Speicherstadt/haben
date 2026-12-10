@@ -73,14 +73,7 @@ function ArticlesPage() {
           <div className="eyebrow">{menueGruppe("/artikel")}</div>
           <h1>Artikel und Leistungen</h1>
         </div>
-        {!formOpen && (
-          <div className="actions">
-            <Link to="/csv-import" search={{ art: "artikel" }} className="btn">
-              CSV importieren
-            </Link>
-            {newButton}
-          </div>
-        )}
+        {!formOpen && <div className="actions">{newButton}</div>}
       </div>
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Stundensätze, Tagessätze oder Pauschalen legst du einmal an und suchst sie im Editor in der Beschreibung einer Position oder unter „Aus dem Katalog
