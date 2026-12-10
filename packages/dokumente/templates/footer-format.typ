@@ -53,7 +53,14 @@
   for run in runs {
     let zeichen = run.text.clusters()
     let start = stelle
-    run-style(run, text(zeichen.enumerate().map(((i, z)) => if marken.at(start + i, default: false) { z + "\u{200B}" } else { z }).join("")))
+    let teile = ("",)
+    for (i, z) in zeichen.enumerate() {
+      teile.at(-1) += z
+      if marken.at(start + i, default: false) { teile.push("") }
+    }
+    // Die Umbruchstelle hat auch im PDF keine Breite. In der Schriftgröße des Worts
+    // kann sie sonst am Zeilenende den letzten Buchstaben über den Rand schieben.
+    run-style(run, teile.join(text(size: 0pt, "\u{200B}")))
     stelle += zeichen.len()
   }
 }
@@ -83,4 +90,10 @@
     }).flatten()
     grid(columns: (label-breite, wert-breite), column-gutter: abstand, row-gutter: 0.45em, align: top + left, ..zellen)
   }
+}
+
+// Eine auto-Spalte behält bei kurzen Nummern ihre natürliche Breite. Nur eine überlange Nummer
+// bekommt einen begrenzten Kasten, damit für Beschreibung und Beträge Platz bleibt.
+#let nummernfeld(inhalt, breite) = context {
+  if measure(text(inhalt)).width <= breite { inhalt } else { box(width: breite, umbrechbar(inhalt, breite)) }
 }

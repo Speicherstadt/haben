@@ -80,7 +80,7 @@
       let tag = l.at("kindLabel", default: none)
       let item = l.at("itemNumber", default: "")
       if tag != none { parts.push(gesperrt(zellentext(tag), farbe: muted)) }
-      if itemNumbers and item != "" { parts.push(gesperrt(cols.at("itemNumber", default: "Art.-Nr.") + " " + item)) }
+      if itemNumbers and item != "" { parts.push(gesperrt(zellentext(cols.at("itemNumber", default: "Art.-Nr.") + " " + item))) }
       parts.push(zellentext(l.description))
       let detail = l.at("detail", default: none)
       if detail != none { parts.push(text(size: 8pt, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }

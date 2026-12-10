@@ -3,7 +3,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
-#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext
+#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext, nummernfeld
 #import "text-bloecke.typ": textbloecke, zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile
 #import "barrierefreiheit.typ": logo-bild, titel-h1
@@ -195,7 +195,7 @@
 // Einleitung (Kopftext) über den Positionen
 #let intro = d.at("intro", default: none)
 #if intro != none {
-  textbloecke(d.introBlocks, formatted)
+  zellenbloecke(d.introBlocks, footer-wrap, run-style)
   v(4mm)
 }
 
@@ -236,14 +236,14 @@
       if discount != none { parts.push(text(size: 8.5pt, fill: muted, zellentext(discount))) }
       stack(spacing: 1.4mm, ..parts)
     }
-    let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: "")), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })
+    let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, nummernfeld(l.at("itemNumber", default: ""), 25mm)), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })
     // Überschrift als eigene Zeile über die ganze Breite, Zwischensumme als eigene Zeile unter der Beschreibung mit dem
     // Betrag in der letzten Spalte (#2084); ohne die Felder bleibt eine Position eine Zeile
     let n = zeile.len()
     let ueberschrift = l.at("heading", default: none)
     let zwischen = l.at("subtotal", default: none)
     // Mehr Luft darüber und keine Linie darunter: Die Überschrift beginnt ihre Gruppe (#2259)
-    (if ueberschrift != none { (table.cell(colspan: n, stroke: (bottom: none), pad(top: 3mm, medium(ueberschrift))),) } else { () }) + zeile + (
+    (if ueberschrift != none { (table.cell(colspan: n, stroke: (bottom: none), pad(top: 3mm, medium(zellentext(ueberschrift)))),) } else { () }) + zeile + (
       if zwischen != none { ("", table.cell(colspan: n - 2, medium(zwischen.label)), medium(zwischen.value)) } else { () }
     )
   }).flatten()
@@ -356,5 +356,5 @@
 }
 #if d.note != none {
   v(2mm)
-  textbloecke(d.noteBlocks, formatted)
+  zellenbloecke(d.noteBlocks, footer-wrap, run-style)
 }
