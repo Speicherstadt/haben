@@ -5,8 +5,9 @@
 -- deshalb nur den Monat. packages/core/src/wirtschaftsjahr.ts rechnet dasselbe für die App.
 -- Mit 1 (Vorgabe, jede bestehende Firma) rechnet jede Funktion genau wie vorher: haben_wirtschaftsjahr ist dann
 -- extract(year …), haben_wirtschaftsjahr_von(y) ist make_date(y, 1, 1). Prüfwerte abgeschlossener Jahre und Siegel bleiben
--- gleich (migrate-wirtschaftsjahr.test.ts). Der Monat ist ab der ersten Buchung fest, wie die Rechtsform (0440); sonst
--- gehörten gebuchte Tage nachträglich zu einem anderen Jahr.
+-- gleich (migrate-wirtschaftsjahr.test.ts). Der Monat ist ab der ersten Buchung oder dem ersten Abschluss fest, wie die
+-- Rechtsform (0440); sonst gehörten gebuchte oder abgeschlossene Tage nachträglich zu einem anderen Jahr. Im
+-- Kalenderjahr bleibt haben_check_company_settings (0457, Wechsel von Kontenrahmen und Versteuerung).
 -- Die Triggerfunktionen bekommen den festen Suchpfad wie in 0455_audit_nur_trigger; CREATE OR REPLACE verwirft ihn sonst
 -- (https://www.postgresql.org/docs/18/sql-createfunction.html). In audit_log, audit_chain oder seals schreibt keine, also
 -- kein SECURITY DEFINER. haben_year_digest und haben_seal_digest behalten ihre Einstellungen aus 0098 und 0353.
@@ -224,8 +225,8 @@ BEGIN
     RETURN NEW;
   END IF;
   PERFORM haben_lock_audit_chain();
-  IF EXISTS (SELECT 1 FROM journal_entries) THEN
-    RAISE EXCEPTION 'Es gibt schon Buchungen. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen.'
+  IF EXISTS (SELECT 1 FROM journal_entries) OR EXISTS (SELECT 1 FROM year_closings) THEN
+    RAISE EXCEPTION 'Es gibt schon Buchungen oder einen Jahresabschluss. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen.'
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;

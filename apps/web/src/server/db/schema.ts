@@ -179,9 +179,8 @@ export const company = pgTable(
     regelbesteuerungAb: date("regelbesteuerung_ab", { mode: "string" }),
     foundedOn: date("founded_on", { mode: "string" }),
     /**
-     * Monat, in dem das Wirtschaftsjahr beginnt (§ 4a Abs. 1 Satz 2 EStG, § 7 Abs. 4 KStG; #701): 1 = Kalenderjahr, sonst
-     * etwa 10 für 01.10. bis 30.09. Das Jahr eines Wirtschaftsjahres ist das Kalenderjahr seines Endes. Ab der ersten
-     * Buchung fest (haben_check_company_wirtschaftsjahr); gerechnet wird in packages/core/src/wirtschaftsjahr.ts
+     * Monat, in dem das Wirtschaftsjahr beginnt (#701): 1 = Kalenderjahr, 10 = 01.10. bis 30.09. Ab der ersten Buchung
+     * fest (haben_check_company_wirtschaftsjahr); Recht und Rechnung in packages/core/src/wirtschaftsjahr.ts
      */
     wirtschaftsjahrBeginn: smallint("wirtschaftsjahr_beginn").notNull().default(1),
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */

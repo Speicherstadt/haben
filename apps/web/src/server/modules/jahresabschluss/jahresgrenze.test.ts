@@ -1,3 +1,4 @@
+import { addDays, wirtschaftsjahr, wirtschaftsjahrZu } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -59,14 +60,15 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
   const jetzt = async (year: number) => (await sql<{ entries: number; digest: string }[]>`select entries, digest from haben_year_digest(${year})`)[0]!;
 
   /*
-   * Der Prüfwert so, wie ihn 0098 rechnet, eingefroren als Vergleich: Buchungen vom 01.01. bis 31.12., je ID und Siegelinhalt,
-   * in der Reihenfolge Datum, ID. Mit einem anderen Beginnmonat dieselbe Rechnung über das Wirtschaftsjahr, das im Jahr y endet. Die Funktion liegt in pg_temp der Verbindung. Sie ruft das heutige haben_seal_digest auf;
+   * Der Prüfwert so, wie ihn 0098 rechnet, eingefroren als Vergleich, aber über feste Tage von (einschließlich) bis
+   * (ausschließlich): je ID und Siegelinhalt, in der Reihenfolge Datum, ID. Die Funktion liegt in pg_temp der Verbindung.
+   * Sie ruft das heutige haben_seal_digest auf;
    * dass gespeicherte Prüfwerte nach einer neuen Fassung weiter passen, prüft erst ein Migrationstest (wie
    * migrate-siegel-angebote-anlagen.test.ts) mit der Migration selbst.
    */
-  async function pruefwert0098(year: number, beginn = 1) {
+  async function pruefwert0098(von: string, bis: string) {
     return sql.begin(async (tx) => {
-      await tx.unsafe(`CREATE OR REPLACE FUNCTION pg_temp.year_digest_0098(y integer, m integer, OUT entries integer, OUT digest text)
+      await tx.unsafe(`CREATE OR REPLACE FUNCTION pg_temp.year_digest_0098(von date, bis date, OUT entries integer, OUT digest text)
         LANGUAGE sql STABLE AS $$
           SELECT count(*)::integer,
                  encode(sha256(convert_to(coalesce(string_agg(
@@ -74,9 +76,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
                    ',' ORDER BY e.date, e.id), ''), 'UTF8')), 'hex')
             FROM journal_entries e
             LEFT JOIN seals s ON s.table_name = 'journal_entries' AND s.row_id = e.id
-           WHERE e.date >= make_date(y - (m > 1)::integer, m, 1) AND e.date < make_date(y + 1 - (m > 1)::integer, m, 1)
+           WHERE e.date >= von AND e.date < bis
         $$`);
-      const [row] = await tx<{ entries: number; digest: string }[]>`select entries, digest from pg_temp.year_digest_0098(${year}, ${beginn})`;
+      const [row] = await tx<{ entries: number; digest: string }[]>`select entries, digest from pg_temp.year_digest_0098(${von}, ${bis})`;
       return row!;
     });
   }
@@ -93,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
       await buchung(kontenrahmen, "2026-06-15", `ffffffff-0000-4000-8000-00000000000${fall}`);
       await buchung(kontenrahmen, "2026-06-15", `00000000-0000-4000-8000-00000000000${fall}`);
       for (const date of ["2025-12-31", "2026-01-01", "2026-12-31", "2027-01-01"]) await buchung(kontenrahmen, date);
-      const vorher = await pruefwert0098(2026);
+      const vorher = await pruefwert0098("2026-01-01", "2027-01-01");
       await abschliessen(2026);
       expect(vorher.entries).toBe(4);
       expect(await abschluss(2026)).toEqual(vorher);
@@ -178,12 +180,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
     });
 
     it("folgt bei Beginn Oktober dem Wirtschaftsjahr: Abgang am 30.09.2026 fest und im Siegel, am 01.10.2026 offen", async () => {
-      await expect(
-        (async () => {
-          const { id } = await gebuchteAnlage(null, 10);
-          await sql`update assets set disposal_date = '2026-09-30' where id = ${id}`;
-        })(),
-      ).rejects.toThrow("Der Abgang geht nur in ein Jahr nach 2026");
+      const neu = await gebuchteAnlage(null, 10);
+      await expect(sql`update assets set disposal_date = '2026-09-30' where id = ${neu.id}`).rejects.toThrow("Der Abgang geht nur in ein Jahr nach 2026");
       const offen = await gebuchteAnlage("2026-10-01", 10);
       await sql`update assets set disposal_date = '2027-03-31' where id = ${offen.id}`;
       expect(await problems([offen.id, offen.afa])).toEqual([]);
@@ -218,7 +216,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
       await buchung(kontenrahmen, "2026-06-15", `ffffffff-0000-4000-8000-00000000000${fall}`);
       await buchung(kontenrahmen, "2026-06-15", `00000000-0000-4000-8000-00000000000${fall}`);
       for (const date of ["2025-09-30", "2025-10-01", "2026-09-30", "2026-10-01"]) await buchung(kontenrahmen, date);
-      const vorher = await pruefwert0098(2026, 10);
+      const vorher = await pruefwert0098("2025-10-01", "2026-10-01");
       await abschliessen(2026);
       expect(vorher.entries).toBe(4);
       expect(await abschluss(2026)).toEqual(vorher);
@@ -244,7 +242,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
       await sql`update company set wirtschaftsjahr_beginn = 7 where id = 1`;
       await buchung("SKR04", "2026-08-01");
       await expect(sql`update company set wirtschaftsjahr_beginn = 1 where id = 1`).rejects.toThrow(
-        "Es gibt schon Buchungen. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen.",
+        "Es gibt schon Buchungen oder einen Jahresabschluss. Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen.",
       );
       // Andere Firmendaten bleiben änderbar
       await sql`update company set name = 'Nordlicht Werft' where id = 1`;
@@ -261,11 +259,43 @@ describe.skipIf(!testDatabaseUrl)("Jahresgrenze der Datenbank (Postgres)", () =>
       await anlegen(1);
     });
 
+    it("lässt sich nach einem Jahresabschluss ohne Buchungen nicht mehr ändern", async () => {
+      await firma("SKR03", "ist");
+      await abschliessen(2025);
+      await expect(sql`update company set wirtschaftsjahr_beginn = 10 where id = 1`).rejects.toThrow(
+        "Der Beginn des Wirtschaftsjahres lässt sich nur vor der ersten Buchung festlegen.",
+      );
+    });
+
     it("nimmt nur die Monate 1 bis 12", async () => {
       await firma("SKR03", "soll");
       for (const monat of [0, 13]) {
         await expect(sql`update company set wirtschaftsjahr_beginn = ${monat} where id = 1`).rejects.toThrow("company_wirtschaftsjahr_beginn");
       }
     });
+  });
+
+  /*
+   * Datenbank und packages/core rechnen dasselbe Jahr: für jeden Beginnmonat am Ersten des Monats, am Tag davor, am 29.02.
+   * und am Jahresende, dazu die Grenzen der Wirtschaftsjahre 2028 und 2029.
+   */
+  it("rechnet für jeden Beginnmonat dasselbe Jahr wie packages/core", async () => {
+    const abweichungen: string[] = [];
+    for (let monat = 1; monat <= 12; monat++) {
+      await firma("SKR03", "ist", "gmbh", monat);
+      const ersterTag = `2028-${String(monat).padStart(2, "0")}-01`;
+      const tage = [ersterTag, addDays(ersterTag, -1), "2028-02-29", "2028-12-31", "2029-01-01"];
+      for (const datum of tage) {
+        const [db] = await sql<{ jahr: number }[]>`select haben_wirtschaftsjahr(${datum}::date) as jahr`;
+        const core = wirtschaftsjahrZu(datum, { beginnMonat: monat }).jahr;
+        if (db!.jahr !== core) abweichungen.push(`Monat ${monat}, ${datum}: Datenbank ${db!.jahr}, core ${core}`);
+      }
+      for (const jahr of [2028, 2029]) {
+        const [db] = await sql<{ von: string }[]>`select haben_wirtschaftsjahr_von(${jahr})::text as von`;
+        const core = wirtschaftsjahr(jahr, { beginnMonat: monat })!.von;
+        if (db!.von !== core) abweichungen.push(`Monat ${monat}, Jahr ${jahr}: Datenbank ab ${db!.von}, core ab ${core}`);
+      }
+    }
+    expect(abweichungen).toEqual([]);
   });
 });
