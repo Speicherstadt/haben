@@ -3,7 +3,6 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { fileURLToPath } from "node:url";
 import { recordAppVersion } from "./app-version.ts";
-import { dauerbelegeAufPositionen } from "./dauerbelege-positionen.ts";
 import { checkApplicationConnection, grantApplicationAccess } from "./roles.ts";
 import { routeConsoleThroughLogger } from "../log.ts";
 
@@ -28,9 +27,6 @@ try {
   await migrate(drizzle(client), {
     migrationsFolder: fileURLToPath(new URL("../../../drizzle", import.meta.url)),
   });
-  // Datenmigrationen, deren Rechnung nur in TypeScript steht, nach dem Schema und unter derselben Sperre
-  const dauerbelege = await dauerbelegeAufPositionen(client);
-  if (dauerbelege > 0) console.info(`Dauerbelege auf Positionen umgestellt: ${dauerbelege}`);
   if (app) await grantApplicationAccess(client, app);
   await recordAppVersion(client);
   await client`select pg_advisory_unlock(${LOCK})`;

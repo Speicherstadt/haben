@@ -1,12 +1,11 @@
 import { isCustomRate, MAX_BELEG_POSITIONEN, PRIVATENTNAHME } from "@haben/core";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { ausWahl, gruppeMitKonten, kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
 import { kost1Auswahl } from "../../../components/KostenstelleWahl.tsx";
-import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { PositionGriff } from "../../../components/PositionGriff.tsx";
 import { Segmented } from "../../../components/Segmented.tsx";
 import { TaxRateField } from "../../../components/TaxRateField.tsx";
@@ -14,16 +13,28 @@ import { taxRateDate } from "../../../lib/tax-rate-field.ts";
 import { SortableBlock, SortableList, useSortableList } from "../../../lib/use-sortable-list.tsx";
 import { AnlageFelder } from "./-beleg-anlage.tsx";
 import { BelegSummen } from "./-beleg-summen.tsx";
-import { type Basis, istAnteil, neuePositionenWieVorige, type PositionState } from "./-beleg-positionen.ts";
-import { abspaltenPunkt, AnteilZeile, PrivatVorschlag, vorgabe } from "./-beleg-davon-privat.tsx";
+import { type Basis, istAnteil, type PositionState } from "./-beleg-positionen.ts";
+import { entfernenUndFokus, PositionAktionen, positionHinzufuegen } from "./-beleg-positionen-aktionen.tsx";
+import { AnteilZeile, PrivatVorschlag, vorgabe } from "./-beleg-davon-privat.tsx";
+import { FlaecheZeile } from "./-beleg-flaeche-zeile.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import { KategorieHinweis } from "./-beleg-kategorie-hinweis.tsx";
+import {
+  istHandy,
+  PositionBlatt,
+  PositionBlattKontext,
+  type PositionBlattSteuerung,
+  PositionKnopf,
+  useHandy,
+  usePositionBlatt,
+} from "./-beleg-positionen-handy.tsx";
 import { betragKopf, KostenstelleZelle, ohneKostenstelle, positionsNummern, verschobenAnsage, ZellenName } from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Karte „Positionen“ (#1975): je Zeile Kategorie, Beschreibung, Betrag und Satz, darunter die Summen gegen den Beleg.
  * Ein Privatanteil steht als Zeile unter seiner Position und wandert mit ihr. Verschieben am Griff oder über dessen Menü.
+ * Am Handy ist jede Position ein Knopf, ihre Felder stehen im Blatt (-beleg-positionen-handy.tsx).
  */
 
 const BASEN: { value: Basis; label: string; name: string }[] = [
@@ -34,6 +45,17 @@ const BASEN: { value: Basis; label: string; name: string }[] = [
 export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) {
   const { fieldsDisabled, reverseCharge, basis, chooseBasis, category, readOnly } = f;
   const anzahlPositionen = f.positionen.filter((p) => !istAnteil(p)).length;
+  // Am Handy die Position, deren Blatt offen ist
+  const [offen, setOffen] = useState<number | null>(null);
+  const blatt = useMemo<PositionBlattSteuerung>(
+    () => ({
+      zeigen: (key) => {
+        if (istHandy()) flushSync(() => setOffen(key));
+      },
+      schliessen: () => setOffen(null),
+    }),
+    [],
+  );
   return (
     // Der Schalter steht im legend; der Name der Gruppe bleibt trotzdem „Positionen“ (aria-labelledby)
     <fieldset className="card positionen-karte" disabled={fieldsDisabled} aria-labelledby="positionen-titel">
@@ -56,36 +78,38 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
         <p className="small muted">Gebucht: Positionen ändern geht vor dem Buchen. Ein gebuchter Beleg lässt sich stornieren und die Kopie danach ändern.</p>
       )}
       {/* Der Knopf steht in der Liste: So fluchtet er mit der Spalte Kategorie, ob mit Griff oder ohne */}
-      <PositionsListe f={f} data={data}>
-        {!readOnly && (
-          <div className="positionen-hinzufuegen">
-            {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
-            {anzahlPositionen < MAX_BELEG_POSITIONEN ? (
-              <button
-                type="button"
-                className="btn btn-dashed positionen-neu"
-                onClick={() => positionHinzufuegen(f)}
-                aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
-              >
-                <Icon name="plus" size={16} />
-                Position hinzufügen
-              </button>
-            ) : (
-              <p id="positionen-grenze" className="small muted" style={{ margin: 0 }}>
-                Höchstens {MAX_BELEG_POSITIONEN} Positionen.
-              </p>
-            )}
-            <span className="small muted">
-              {nurEineKategorie(f) && (
-                <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht. </span>
+      <PositionBlattKontext.Provider value={blatt}>
+        <PositionsListe f={f} data={data} offen={offen} oeffnen={setOffen}>
+          {!readOnly && (
+            <div className="positionen-hinzufuegen">
+              {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
+              {anzahlPositionen < MAX_BELEG_POSITIONEN ? (
+                <button
+                  type="button"
+                  className="btn btn-dashed positionen-neu"
+                  onClick={() => positionHinzufuegen(f, blatt)}
+                  aria-describedby={nurEineKategorie(f) ? "nur-eine-kategorie" : undefined}
+                >
+                  <Icon name="plus" size={16} />
+                  Position hinzufügen
+                </button>
+              ) : (
+                <p id="positionen-grenze" className="small muted" style={{ margin: 0 }}>
+                  Höchstens {MAX_BELEG_POSITIONEN} Positionen.
+                </p>
               )}
-              Gutschriften mit Minus eingeben.
-            </span>
-          </div>
-        )}
-      </PositionsListe>
-      {category === "anlage" && <AnlageFelder f={f} data={data} />}
-      <BelegSummen f={f} data={data} />
+              <span className="small muted">
+                {nurEineKategorie(f) && (
+                  <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht. </span>
+                )}
+                Gutschriften mit Minus eingeben.
+              </span>
+            </div>
+          )}
+        </PositionsListe>
+        {category === "anlage" && <AnlageFelder f={f} data={data} />}
+        <BelegSummen f={f} data={data} blatt={blatt} />
+      </PositionBlattKontext.Provider>
     </fieldset>
   );
 }
@@ -94,70 +118,22 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
 const nurEineKategorie = (f: DocumentFormState): string | null =>
   f.reverseCharge === "ig_erwerb" ? "innergemeinschaftlichem Erwerb" : f.foreign ? "Fremdwährung" : null;
 
-/** Neue Zeile mit Kategorie, Konto, Satz und Privatanteil der vorigen; der Fokus springt in ihr Kategoriefeld */
-function positionHinzufuegen(f: DocumentFormState) {
-  const zeilen = neuePositionenWieVorige(f.positionen, 1900);
-  const neu = zeilen[0]!;
-  flushSync(() => f.setPositionen((prev) => [...prev, ...zeilen]));
-  f.setDirty(true);
-  document.querySelector<HTMLInputElement>(`[data-position="${neu.key}"] .position-kategorie input`)?.focus();
-}
-
-/** Neue Position direkt unter einer (und ihrem Privatanteil), mit ihrer Kategorie, ihrem Konto, Satz und Privatanteil */
-function positionDarunter(f: DocumentFormState, key: number) {
-  const index = f.positionen.findIndex((x) => x.key === key);
-  let ende = index + 1;
-  while (ende < f.positionen.length && istAnteil(f.positionen[ende]!)) ende++;
-  const zeilen = neuePositionenWieVorige(f.positionen.slice(0, ende), 1900);
-  const neu = zeilen[0]!;
-  flushSync(() => f.setPositionen((prev) => [...prev.slice(0, ende), ...zeilen, ...prev.slice(ende)]));
-  f.setDirty(true);
-  document.querySelector<HTMLInputElement>(`[data-position="${neu.key}"] .position-kategorie input`)?.focus();
-}
-
-/** Menüpunkt „Position darunter einfügen“, gesperrt ab MAX_BELEG_POSITIONEN mit Verweis auf den Hinweis */
-function darunterPunkt(f: DocumentFormState, key: number, anzahl: number) {
-  return {
-    key: "darunter",
-    label: "Position darunter einfügen",
-    icon: "plus" as const,
-    disabled: anzahl >= MAX_BELEG_POSITIONEN,
-    beschreibung: anzahl >= MAX_BELEG_POSITIONEN ? "positionen-grenze" : undefined,
-    onSelect: () => positionDarunter(f, key),
-  };
-}
-
-/**
- * Nach dem Entfernen bleibt der Fokus in der Liste (WCAG 2.4.3): am Mülleimer der nächsten Position, sonst der vorigen;
- * steht nur noch eine da, in ihrer Kategorie; sonst an „Position hinzufügen“
- */
-function entfernenUndFokus(f: DocumentFormState, weg: (p: PositionState) => boolean) {
-  const vorher = f.positionen;
-  const anteil = vorher.find((p) => weg(p) && p.parentKey !== null && !vorher.some((x) => x.key === p.parentKey && weg(x)));
-  if (anteil) {
-    // Nur die Unterzeile „davon privat“ geht: Der Fokus kommt auf das Menü ihrer Position, wo sie sich wieder abspalten lässt
-    flushSync(() => f.setPositionen(vorher.filter((p) => !weg(p))));
-    f.setDirty(true);
-    document.querySelector<HTMLElement>(`[data-position="${anteil.parentKey}"] .position-aktionen [aria-haspopup]`)?.focus();
-    return;
-  }
-  const index = vorher.findIndex(weg);
-  const bleiben = vorher.filter((p) => !weg(p));
-  const betrieblich = bleiben.filter((p) => !istAnteil(p));
-  const ziel = betrieblich.find((p) => vorher.indexOf(p) > index) ?? betrieblich.findLast((p) => vorher.indexOf(p) < index);
-  flushSync(() => f.removePositionen(weg));
-  const zeile = ziel ? document.querySelector(`[data-position="${ziel.key}"]`) : null;
-  const knopf =
-    zeile?.querySelector<HTMLElement>(".position-aktionen .btn-danger") ??
-    zeile?.querySelector<HTMLElement>(".position-kategorie input") ??
-    document.querySelector<HTMLElement>(".positionen-neu");
-  knopf?.focus();
-}
-
 /** Ein Privatanteil gehört zum Block der Position davor */
 const anteilFolgt = (list: PositionState[], i: number) => istAnteil(list[i]!);
 
-function PositionsListe({ f, data, children }: { f: DocumentFormState; data: Detail; children: ReactNode }) {
+function PositionsListe({
+  f,
+  data,
+  offen,
+  oeffnen,
+  children,
+}: {
+  f: DocumentFormState;
+  data: Detail;
+  offen: number | null;
+  oeffnen: (key: number | null) => void;
+  children: ReactNode;
+}) {
   const { positionen, setPositionen, setDirty } = f;
   const list = useSortableList({
     items: positionen,
@@ -169,13 +145,57 @@ function PositionsListe({ f, data, children }: { f: DocumentFormState; data: Det
     continuesBlock: anteilFolgt,
     ansageNach: verschobenAnsage,
   });
+  const handy = useHandy();
   const nummern = positionsNummern(positionen);
+  // Am Handy öffnet eine Position ihr Blatt, solange sich etwas ändern lässt; gebucht und während der Auslesung nur die Übersicht
+  const bearbeitbar = !f.readOnly && !f.running;
   // Verschieben erst ab zwei Positionen; ein Anteil zählt nicht mit
-  const mitGriff = list.blocks.length > 1 && !f.readOnly;
+  const mitGriff = list.blocks.length > 1 && !f.readOnly && (!handy || bearbeitbar);
   // Spalte Kostenstelle nur, wenn die Firma welche angelegt hat oder eine Position noch eine archivierte trägt (#313)
   const mitKost = kost1Auswahl(data.kostenstellen, "").length > 0 || positionen.some((p) => p.kost1Id !== "");
+  const klassen = (...weitere: (string | false)[]) => ["positionen", ...weitere, mitKost && "mit-kost"].filter(Boolean).join(" ");
+  if (handy) {
+    const start = offen === null ? -1 : positionen.findIndex((p) => p.key === offen && !istAnteil(p));
+    const block = start < 0 ? null : list.blocks.find((b) => b.start === start);
+    return (
+      <>
+        <div className={klassen("positionen-handy", mitGriff && "mit-griff")}>
+          <SortableList list={list}>
+            {list.blocks.map((b) => {
+              const p = positionen[b.start]!;
+              const nummer = nummern.get(p.key)!;
+              return (
+                <SortableBlock key={b.id} list={list} block={b}>
+                  {(griff) => (
+                    <PositionKnopf
+                      f={f}
+                      data={data}
+                      p={p}
+                      nummer={nummer}
+                      betragKopf={betragKopf(f)}
+                      // Am Handy nur das Menü des Griffs: Ziehen stieße sich mit dem Rollen der Seite
+                      griff={mitGriff ? <PositionGriff list={list} block={b} griff={{ ref: griff.ref }} name={`Position ${nummer}`} /> : null}
+                      oeffnen={bearbeitbar ? () => oeffnen(p.key) : null}
+                    />
+                  )}
+                </SortableBlock>
+              );
+            })}
+          </SortableList>
+          {children}
+        </div>
+        {block && offen !== null && (
+          <PositionBlatt key={offen} nummer={nummern.get(offen)!} positionKey={offen} schliessen={() => oeffnen(null)}>
+            <div className={klassen()}>
+              <BlockZeilen f={f} data={data} zeilen={positionen.slice(block.start, block.start + block.length)} mitKost={mitKost} griff={null} />
+            </div>
+          </PositionBlatt>
+        )}
+      </>
+    );
+  }
   return (
-    <div className={["positionen", mitGriff && "mit-griff", mitKost && "mit-kost"].filter(Boolean).join(" ")}>
+    <div className={klassen(mitGriff && "mit-griff")}>
       <div className="position-row head" aria-hidden="true">
         <div className="position-griff" />
         <div className="position-kategorie">Kategorie</div>
@@ -188,30 +208,39 @@ function PositionsListe({ f, data, children }: { f: DocumentFormState; data: Det
       <SortableList list={list}>
         {list.blocks.map((block) => (
           <SortableBlock key={block.id} list={list} block={block}>
-            {(griff) =>
-              positionen.slice(block.start, block.start + block.length).map((p) => {
-                const nummer = nummern.get(p.key)!;
-                return istAnteil(p) ? (
-                  <AnteilZeile key={p.key} f={f} p={p} nummer={nummer} entfernen={() => entfernenUndFokus(f, (x) => x.key === p.key)} />
-                ) : (
-                  <PositionsZeile
-                    key={p.key}
-                    f={f}
-                    data={data}
-                    p={p}
-                    nummer={nummer}
-                    mitKost={mitKost}
-                    griff={mitGriff ? <PositionGriff list={list} block={block} griff={griff} name={`Position ${nummer}`} /> : null}
-                  />
-                );
-              })
-            }
+            {(griff) => (
+              <BlockZeilen
+                f={f}
+                data={data}
+                zeilen={positionen.slice(block.start, block.start + block.length)}
+                mitKost={mitKost}
+                griff={
+                  mitGriff ? <PositionGriff list={list} block={block} griff={griff} name={`Position ${nummern.get(positionen[block.start]!.key)}`} /> : null
+                }
+              />
+            )}
           </SortableBlock>
         ))}
       </SortableList>
       {children}
     </div>
   );
+}
+
+/** Die Zeilen eines Blocks: die Position und ihr Privatanteil; in der Liste und am Handy im Blatt */
+function BlockZeilen({ f, data, zeilen, mitKost, griff }: { f: DocumentFormState; data: Detail; zeilen: PositionState[]; mitKost: boolean; griff: ReactNode }) {
+  const blatt = usePositionBlatt();
+  const nummern = positionsNummern(f.positionen);
+  return zeilen.map((p) => {
+    const nummer = nummern.get(p.key)!;
+    return istAnteil(p) && p.flaeche ? (
+      <FlaecheZeile key={p.key} f={f} p={p} nummer={nummer} entfernen={() => entfernenUndFokus(f, blatt, (x) => x.key === p.key)} />
+    ) : istAnteil(p) ? (
+      <AnteilZeile key={p.key} f={f} p={p} nummer={nummer} entfernen={() => entfernenUndFokus(f, blatt, (x) => x.key === p.key)} />
+    ) : (
+      <PositionsZeile key={p.key} f={f} data={data} p={p} nummer={nummer} mitKost={mitKost} griff={griff} />
+    );
+  });
 }
 
 /** Meldungen einer Zelle unter der Zeile, je mit eigener ID für aria-describedby */
@@ -338,31 +367,5 @@ function PositionsZeile({
         </div>
       )}
     </>
-  );
-}
-
-/** Mülleimer (ab zwei Positionen) und ⋯ mit „Privatanteil abspalten“ und „Position darunter einfügen“ */
-function PositionAktionen({ f, data, p, nummer }: { f: DocumentFormState; data: Detail; p: PositionState; nummer: number }) {
-  const betrieblich = f.positionen.filter((x) => !istAnteil(x)).length;
-  // Mit der Position geht ihr Privatanteil
-  const entfernen = () => entfernenUndFokus(f, (x) => x.key === p.key || x.parentKey === p.key);
-  return (
-    <div className="position-aktionen">
-      {betrieblich > 1 && !f.readOnly ? (
-        <button type="button" className="btn btn-ghost btn-icon btn-danger" aria-label={`Position ${nummer} entfernen`} onClick={entfernen}>
-          <Icon name="trash" size={16} />
-        </button>
-      ) : (
-        <span className="btn-icon" aria-hidden="true" />
-      )}
-      {!f.readOnly && (
-        <MoreActionsMenu
-          label={`Mehr zu Position ${nummer}`}
-          ghost
-          schwebend
-          items={[abspaltenPunkt(f, data, p), darunterPunkt(f, p.key, betrieblich)].filter((item): item is ActionMenuItem => item !== null)}
-        />
-      )}
-    </div>
   );
 }

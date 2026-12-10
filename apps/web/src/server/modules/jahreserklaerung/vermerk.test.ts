@@ -217,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: Abgabe vermerken (Postgre
     expect((await jahresvermerk.jahresvermerke(2025))[0]).toMatchObject({ amount: gross });
   });
 
-  it("lehnt ein abgeschlossenes Jahr ab", async () => {
+  it("lehnt die Anlage EÜR im abgeschlossenen Jahr ab", async () => {
     await sql`insert into year_closings (year) values (2025)`;
     await expect(jahresvermerk.vermerkeJahresabgabe(actor, "euer", 2025, eingabe("ABC123456789"), TODAY)).rejects.toThrow(/abgeschlossen/);
     expect(await jahresvermerk.jahresvermerke(2025)).toHaveLength(0);
@@ -252,8 +252,17 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: Abgabe vermerken (Postgre
     const [zeile] = await sql`select figures, kind from annual_submissions`;
     expect(zeile).toMatchObject({ kind: "vermerk", figures: {} });
     await expect(jahresvermerk.vermerkeJahresabgabe(actor, form, 2025, { ...kapg, transferTicket: "KAP987654321" }, TODAY)).rejects.toThrow(/schon vermerkt/);
-    // Die Umsatzsteuererklärung nimmt nach dem Abschluss weiter keinen Vermerk auf
-    await expect(jahresvermerk.vermerkeJahresabgabe(actor, "ust", 2025, eingabe("UST123456789"), TODAY)).rejects.toThrow(/abgeschlossen/);
+  });
+
+  it("prüft Abweichung und Doppelabgabe der Umsatzsteuer auch im abgeschlossenen Jahr", async () => {
+    await sql`update company set rechtsform = 'gmbh' where id = 1`;
+    await sql`insert into year_closings (year) values (2025)`;
+    const ust = eingabe("UST123456789", { note: "Umsatzsteuererklärung über Mein ELSTER abgegeben." });
+    await expect(jahresvermerk.vermerkeJahresabgabe(actor, "ust", 2025, ust, TODAY)).rejects.toThrow(/Abweichung prüfen/);
+    await jahresvermerk.vermerkeJahresabgabe(actor, "ust", 2025, { ...ust, abweichungBestaetigt: true }, TODAY);
+    const [vermerkt] = await sql`select figures from annual_submissions where form = 'ust'`;
+    expect(vermerkt?.figures).toMatchObject({ amount: 12_345, abweichung: 12_345, berechnet: 0, abweichungBestaetigt: true, gerechnet: { abschluss: 0 } });
+    await expect(jahresvermerk.vermerkeJahresabgabe(actor, "ust", 2025, ust, TODAY)).rejects.toThrow(/schon vermerkt/);
   });
 
   it("lehnt Körperschaft- und Gewerbesteuer im Einzelunternehmen ab", async () => {
@@ -329,11 +338,15 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen: Abgabe vermerken (Postgre
     expect(await jahresvermerk.jahresvermerke(2025)).toHaveLength(0);
   });
 
-  it("lehnt einen Vermerk ab, wenn die Erklärung schon über Haben übermittelt wurde", async () => {
+  it.each(["euer", "ust"] as const)("lehnt den Vermerk für %s ab, wenn Haben schon übermittelt hat", async (form) => {
+    if (form === "ust") {
+      await sql`update company set rechtsform = 'ug' where id = 1`;
+      await sql`insert into year_closings (year) values (2025)`;
+    }
     await sql`insert into annual_submissions (form, year, kind, ok, code, message, transfer_ticket, figures,
                 request_xml, response_xml, server_response_xml)
-      values ('euer', 2025, 'send', true, 0, 'Erfolgreich übermittelt', 'SEND123456789', '{}'::jsonb, '', '', '')`;
-    await expect(jahresvermerk.vermerkeJahresabgabe(actor, "euer", 2025, eingabe("ABC123456789"), TODAY)).rejects.toThrow(/schon über Haben übermittelt/);
+      values (${form}, 2025, 'send', true, 0, 'Erfolgreich übermittelt', 'SEND123456789', '{}'::jsonb, '', '', '')`;
+    await expect(jahresvermerk.vermerkeJahresabgabe(actor, form, 2025, eingabe("ABC123456789"), TODAY)).rejects.toThrow(/schon über Haben übermittelt/);
     expect(await jahresvermerk.jahresvermerke(2025)).toHaveLength(0);
   });
 

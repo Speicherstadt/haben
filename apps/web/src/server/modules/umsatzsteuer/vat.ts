@@ -1,13 +1,23 @@
 import { UserError } from "../../errors.ts";
-import { computeUstva, toElsterSteuernummer, toWholeEuros, type Cents, type VatPeriod, vatReturnCorrectionProblem, vatReturnSendProblem } from "@haben/core";
+import {
+  computeUstva,
+  kz83WieGebucht,
+  toElsterSteuernummer,
+  toWholeEuros,
+  type Cents,
+  type VatPeriod,
+  vatReturnCorrectionProblem,
+  vatReturnSendProblem,
+} from "@haben/core";
 import { buildUstvaXml, type ElsterClient, type ElsterResult } from "@haben/elster";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { companyIssues, loadCompany } from "../stammdaten/index.ts";
 import { PRODUKT_VERSION, uebermitteln, type ElsterVorgang } from "../elster/index.ts";
 import { computeVatFigures } from "./vat-figures.ts";
 import { loadFrequencies, periodProblem } from "./zeitraum.ts";
 import { kz39For } from "./dauerfrist.ts";
 import { uebernommenBegruendung, uebernommeneJahre } from "./uebernommen.ts";
+import { wartendeBelegeText } from "./wartende-belege.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -107,10 +117,15 @@ export async function computedValues(period: VatPeriod, q: Db | Tx = db) {
 /**
  * Wie computedValues, dazu Kz 48 ohne die Umsätze als Kleinunternehmer, wie Haben sie vor #1268 gemeldet hat: Damit
  * erkennt der Abgleich gesendeter Voranmeldungen eine ältere Anmeldung (ohne `smallBusinessRule`) als unverändert.
+ * Und Kz 83 aus der gebuchten Steuer, die der Abgabevermerk neben Kz 83 von Haben annimmt (#2646).
  */
 export async function berechnet(period: VatPeriod, q: Db | Tx = db) {
   const [figures, kz39] = await Promise.all([computeVatFigures(period, q), kz39For(period, q)]);
-  return { werte: stored(computeUstva({ ...figures, kz39 })), kz48OhneKleinunternehmer: toWholeEuros(figures.kz48 - figures.kz48Kleinunternehmer) };
+  return {
+    werte: stored(computeUstva({ ...figures, kz39 })),
+    kz48OhneKleinunternehmer: toWholeEuros(figures.kz48 - figures.kz48Kleinunternehmer),
+    kz83WieGebucht: kz83WieGebucht({ ...figures, kz39 }),
+  };
 }
 
 /** Legt den Entwurf des Zeitraums an oder aktualisiert ihn. */
@@ -208,7 +223,8 @@ export async function createCorrection(actor: string, period: VatPeriod): Promis
         kz62: latest.kz62,
         kz50: latest.kz50,
         kz39: latest.kz39,
-        kz83: latest.kz83,
+        // Ohne die beim Vermerk angenommene Rundung (#2646): Ein Entwurf meldet Kz 83 aus seinen Kennzahlen, wie im XML
+        kz83: computeUstva(latest).kz83,
         source: uebernommen ? "manuell" : latest.source,
         overrideReason: uebernommen ? uebernommenBegruendung(period.year) : latest.overrideReason,
         computed: uebernommen ? await computedValues(period, tx) : latest.computed,
@@ -233,6 +249,50 @@ export interface SubmitOptions {
 }
 
 /**
+ * Der Entwurf, wie er gesendet wird: Berechnung und Wartendprüfung sehen denselben Stand, auch wenn ein Kurs gleichzeitig
+ * übernommen wird (lesende Transaktion mit „repeatable read“); ein berechneter Entwurf bekommt danach die Werte dieses Stands.
+ * Hat sich der Entwurf dazwischen geändert, lehnt Haben ab.
+ */
+async function sendestand(actor: string, returnId: string, kind: SubmitOptions["kind"]): Promise<VatReturn> {
+  const snapshot = await db.transaction(
+    async (tx) => {
+      const [row] = await tx
+        .select({ draft: schema.vatReturns, version: sql<string>`xmin::text` })
+        .from(schema.vatReturns)
+        .where(eq(schema.vatReturns.id, returnId));
+      if (!row) throw new VatError("Anmeldung nicht gefunden.");
+      const draftProblem = vatReturnSendProblem(row.draft);
+      if (draftProblem) throw new VatError(draftProblem);
+      const period = { year: row.draft.year, month: row.draft.month };
+      const computed = row.draft.source === "berechnet" ? await computedValues(period, tx) : null;
+      if (kind === "send") {
+        const wartend = await wartendeBelegeText(period, tx);
+        if (wartend) throw new VatError(wartend);
+      }
+      return { ...row, computed };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+  return withActor(actor, async (writeTx) => {
+    const [row] = await writeTx
+      .select({ draft: schema.vatReturns, version: sql<string>`xmin::text` })
+      .from(schema.vatReturns)
+      .where(eq(schema.vatReturns.id, returnId))
+      .for("update");
+    if (!row || row.version !== snapshot.version) throw new VatError("Der Entwurf wurde zwischenzeitlich geändert. Bitte erneut senden.");
+    const draft = row.draft;
+    const computed = snapshot.computed;
+    if (!computed) return draft;
+    const [updated] = await writeTx
+      .update(schema.vatReturns)
+      .set({ ...computed, computed, source: "berechnet", overrideReason: null, smallBusinessRule: "leistung", updatedAt: new Date() })
+      .where(eq(schema.vatReturns.id, draft.id))
+      .returning();
+    return updated!;
+  });
+}
+
+/**
  * Prüft oder übermittelt den Entwurf über das ELSTER-Gateway. Jeder Versuch landet in vat_return_submissions;
  * eine erfolgreiche Echtübermittlung schreibt die Anmeldung fest.
  */
@@ -250,10 +310,7 @@ export function submitReturn(actor: string, returnId: string, client: ElsterClie
       // Eine berichtigte Anmeldung gehört zu einer gesendeten und bleibt in deren Zeitraum
       const problem = vatReturn.berichtigt ? null : periodProblem(await loadFrequencies(), vatReturn);
       if (problem) throw new VatError(problem);
-      // Berechnete Entwürfe vor dem Senden auf den aktuellen Stand der Buchungen bringen
-      if (vatReturn.source === "berechnet") {
-        vatReturn = await saveDraft(actor, { year: vatReturn.year, month: vatReturn.month }, { mode: "berechnet" });
-      }
+      vatReturn = await sendestand(actor, returnId, options.kind);
       const company = await loadCompany();
       const issues = companyIssues(company);
       if (issues.length > 0) throw new VatError(`Firmendaten unvollständig: ${issues.join(", ")}.`);

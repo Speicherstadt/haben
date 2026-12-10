@@ -1,4 +1,4 @@
-import { PRIVATENTNAHME } from "@haben/core";
+import { formatDecimal, formatEuro, PRIVATENTNAHME } from "@haben/core";
 import type { ReactNode } from "react";
 import { kostenstellenEintraege } from "../../../components/KostenstelleWahl.tsx";
 import { Select } from "../../../components/Select.tsx";
@@ -32,6 +32,9 @@ export const ZellenName = ({ children }: { children: ReactNode }) => (
     {children}
   </span>
 );
+
+/** Betrag mit Währung, etwa der betriebliche Rest; im Betragsfeld steht er wie die Positionen ohne Zeichen */
+export const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
 
 /** Kopf der Spalte Betrag: brutto oder netto, bei Fremdwährung mit dem Code */
 export const betragKopf = (f: DocumentFormState) =>

@@ -6,6 +6,7 @@ import { withActor } from "../../db/actor.ts";
 import { bankDuplicateProposalEligibleSql, bankOpenAmountSql } from "../../db/bank-open.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { Store } from "../../db/schema.ts";
+import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { STORE_LABELS } from "./connections.ts";
 import { archivedSettlements } from "./import.ts";
 
@@ -121,7 +122,11 @@ export async function storePayoutView(transactionId: string) {
 
 export type StorePayoutView = NonNullable<Awaited<ReturnType<typeof storePayoutView>>>;
 
-export const storePayoutSchema = z.object({ transactionId: z.uuid(), monthIds: z.array(z.uuid()).min(1).max(60) });
+export const storePayoutSchema = z.object({
+  transactionId: z.uuid(),
+  partnerNumber: gbrPartnerNumberSchema.optional(),
+  monthIds: z.array(z.uuid()).min(1).max(60),
+});
 
 /**
  * Apple: Jede Währung der gewählten Fiskalmonate mit einem Erlösanteil muss im Konto stehen. Fehlt eine (meist ohne Umrechnungskurs), steckt
@@ -281,7 +286,7 @@ export async function takeOverStorePayout(actor: string, input: z.input<typeof s
     const differenceRow = created.find((r) => r.reference === differenceReference);
     if (!payout || (difference !== 0 && !differenceRow)) throw new BankError("Die Auszahlung ist im Konto des Stores schon angelegt.");
 
-    await allocateTransferIn(tx, { transactionId: bank.id, counterpartId: payout.id });
+    await allocateTransferIn(tx, { transactionId: bank.id, counterpartId: payout.id, partnerNumber: data.partnerNumber });
     if (differenceRow) await allocateExchangeDifferenceIn(tx, differenceRow.id);
     await tx.insert(schema.storePayouts).values({
       store,

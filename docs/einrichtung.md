@@ -101,7 +101,7 @@ Nach dem ersten Konto stellt Haben ein paar Fragen in zwei Schritten:
 
 - **Dein Unternehmen:**
     - freiberuflich (Einkunftsart selbständige Arbeit), mit Gewerbe (Gewerbebetrieb), GbR mit EÜR, GmbH oder UG;
-    - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung und ob du die Voranmeldung monatlich oder vierteljährlich abgibst;
+    - Kleinunternehmer; ohne Kleinunternehmer Ist- oder Soll-Versteuerung, ob du die Voranmeldung monatlich oder vierteljährlich abgibst und, wenn du vorher Kleinunternehmer warst, ab welchem Tag die [Regelbesteuerung](#wechsel-zur-regelbesteuerung) gilt;
     - nur steuerfreie Umsätze ohne Vorsteuerabzug;
     - mit Steuerberatung deren Kontenrahmen;
     - am Ende, ob du neu anfängst oder von einem anderen Programm wechselst; wer wechselt, findet dort den Weg zum Umzug im Archiv. Haben speichert diese Antwort nicht.
@@ -355,7 +355,21 @@ Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das F
 Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg). Anlagenverkäufe, die du als normale Rechnung erfasst hast, erkennt Haben nicht; prüfe den Betrag dann selbst.
 
 - **Grenze überschritten:** Überschreitest du die laufende Grenze, unterliegt bereits der Umsatz, der sie überschreitet, in voller Höhe der Regelbesteuerung. Lag dein Gesamtumsatz im Vorjahr über 25.000 €, entfällt die Befreiung ab dem 1. Januar des laufenden Jahres ([BMF-Schreiben, Abschnitte 19.1 und 19.7](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
-- **Wechsel zur Regelbesteuerung:** Für Rechnungen unter der Regelbesteuerung nimmst du in den Firmendaten den Haken heraus; das geht jederzeit, auch mitten im Jahr. Danach lassen sich Kleinunternehmer-Rechnungen nicht mehr festschreiben. Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so.
+
+### Wechsel zur Regelbesteuerung
+
+Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteuerung ab**; vorgeschlagen ist der 1. Januar des laufenden Jahres. Bis zum Vortag bleibt es beim Kleinunternehmer; leer gilt die Regelbesteuerung ab dem Tag des Speicherns. Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Kleinunternehmer-Rechnungen lassen sich nach dem Ausschalten nicht mehr festschreiben, auch nicht für Leistungen vor dem Tag.
+
+Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
+
+Den Tag kannst du später nachtragen oder berichtigen, auch ohne erneuten Wechsel, aber nicht mehr entfernen. Haben lehnt ihn ab, wenn
+
+- er in der Zukunft liegt,
+- er am oder vor deinem letzten Wechsel zum Kleinunternehmer liegt,
+- ab dem früheren von bisherigem und neuem Wechsel schon etwas festgehalten ist (ohne angegebenen Tag zählt der Tag der Umstellung),
+- du in Haben nie Kleinunternehmer warst und vor dem Tag schon etwas festgehalten ist.
+
+Festgehalten heißt: eine Buchung, eine festgeschriebene Rechnung mit Rechnungs- oder Leistungsdatum im Zeitraum oder eine gesendete Voranmeldung für einen Zeitraum, der hineinreicht. Die Meldung nennt, was dort festgehalten ist, und wo möglich den frühesten Tag. Wer mitten im Jahr merkt, dass seit Januar die Regelbesteuerung gilt, und schon gebucht hat, berichtigt das mit der Steuerberatung.
 
 ## Steuerfreie Umsätze nach § 4 UStG
 
@@ -392,11 +406,11 @@ Mehr unter [Belege](belege.md#privatanteil).
 Rechnest du Belege oder Rechnungen in US-Dollar, Pfund oder einer anderen Währung ab, braucht Haben die Umsatzsteuer-Umrechnungskurse (§ 16 Abs. 6 UStG).
 
 - **Quelle:** Das Bundesministerium der Finanzen veröffentlicht sie monatlich im Datenportal als CSV (Datenlizenz Deutschland – Namensnennung 2.0).
-- **Abruf:** Haben ruft sie von selbst ab, sobald du Fremdwährung nutzt: höchstens einmal am Tag und nur, solange die Kurse des Vormonats fehlen. Belege und Rechnungsentwürfe, die auf einen Kurs warten, rechnet es danach um.
+- **Abruf:** Haben ruft sie von selbst ab, sobald du Fremdwährung nutzt: höchstens einmal am Tag und nur, solange die Kurse des Vormonats fehlen. Belege und Rechnungsentwürfe, die auf einen Kurs warten, rechnet es danach um. Warten Belege auf einen Kurs, nennt der Bereich Währung, Monat und Zahl der Belege; fehlt der Kurs mehr als sieben Tage nach Monatsende, als Warnung ([Fremdwährung](belege-ausland.md#fremdwährung)).
 
 Unter **Einstellungen › Fremdwährung** siehst du die gespeicherten Kurse nach Monat (Standard: neuester Monat mit BMF-Kursen, mit Filter nach Währung) oder als Verlauf für eine einzelne Währung (sowie gesammelt für selbst eingetragene Kurse) und kannst
 
-- die Kurse sofort abrufen (**Kurse jetzt abrufen**),
+- die Kurse sofort abrufen (**Kurse jetzt abrufen**), dazu die früherer Jahre, auf deren Kurs ein Beleg wartet,
 - die CSV-Datei des BMF selbst hochladen, wenn der Server das Internet nicht erreicht,
 - einen Kurs von Hand eintragen, etwa vorläufig für einen Monat, den das BMF noch nicht veröffentlicht hat. Veröffentlicht das BMF den Monat, ersetzt der amtliche Kurs deinen.
 
@@ -413,10 +427,10 @@ Kontenrahmen, Versteuerung und Kleinunternehmerstatus gelten für ein ganzes Ges
 | Kontenrahmen | im laufenden Jahr gebucht wurde |
 | Versteuerung (Ist oder Soll) | im laufenden Jahr gebucht wurde oder Rechnungen noch offen sind; ihre Umsatzsteuer würde sonst doppelt oder gar nicht angemeldet |
 | Kleinunternehmer einschalten | im laufenden Jahr gebucht wurde oder Vorsteuer auf ihre Umbuchung in dieses oder ein späteres Jahr wartet |
-| Kleinunternehmer ausschalten | nie |
+| Kleinunternehmer ausschalten | nie; zum Tag der Regelbesteuerung siehe [Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung) |
 | Rechtsform (außer Einzelunternehmen ↔ e.K.) | überhaupt schon gebucht wurde oder eine neue Anzahlungsanforderung im Bilanzverfahren festgeschrieben ist |
 
-Umstellen kannst du also nur zum Jahreswechsel, bevor im neuen Jahr die erste Buchung entsteht. Das Vorjahr rechnet danach weiter nach der alten Einstellung, auch Umsatzsteuererklärung und Voranmeldung für Dezember; maßgeblich ist der Stand im jeweiligen Monat bzw. Jahr laut Änderungsprotokoll.
+Umstellen kannst du also nur zum Jahreswechsel, bevor im neuen Jahr die erste Buchung entsteht. Das Vorjahr rechnet danach weiter nach der alten Einstellung, auch Umsatzsteuererklärung und Voranmeldung für Dezember; maßgeblich ist der Stand im jeweiligen Monat bzw. Jahr laut Änderungsprotokoll, beim Wechsel vom Kleinunternehmer ab dem Tag der Regelbesteuerung.
 
 - **Umbuchungen in ein späteres Jahr** (Vorsteuer und § 13b einer Leistung im neuen Jahr, [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)) bucht Haben erst an ihrem Tag. Wer im Dezember die Rechnung einer Jahreslizenz für das Folgejahr bucht, kann im Januar Kontenrahmen und Versteuerung noch umstellen.
 - **Kleinunternehmer einschalten** geht erst für ein Jahr, in das keine Vorsteuer mehr wartet, denn als Kleinunternehmer entfiele ihr Abzug ([§ 15 Abs. 2 Satz 1 Nr. 1](https://www.gesetze-im-internet.de/ustg_1980/__15.html) mit [§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), UStAE 15.1 Abs. 6); die Meldung nennt die Belege. Storniere sie und erfasse sie neu mit **Abziehbare Vorsteuer in %** 0 ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)), solange der Zeitraum ihrer Buchung nicht gemeldet ist.
@@ -433,10 +447,11 @@ Kläre einen Wechsel vorher mit deiner Steuerberatung.
 
 ## Rechnungsnummern
 
-Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das Format lässt sich ändern ([Nummernformat](#nummernformat)). Lückenlos und fortlaufend sollen die Nummern sein, damit das Finanzamt bei einer Prüfung sieht, dass keine Rechnung fehlt.
+Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das Format lässt sich ändern ([Nummernformat](#nummernformat)). Fortlaufend und ohne Lücken außer den unten genannten Sprüngen sollen die Nummern sein, damit das Finanzamt bei einer Prüfung sieht, dass keine Rechnung fehlt.
 
 - **Zähler:** beginnt ab Werk jedes Jahr bei 1 oder läuft auf Wunsch weiter (siehe [Zähler](#zähler)); das Jahr kommt aus dem Rechnungsdatum.
 - **Vergabe:** erst beim Festschreiben, in derselben Transaktion wie PDF, XML und Buchung. Schlägt dabei etwas fehl, wird keine Nummer verbraucht. Entwürfe haben noch keine Nummer, deshalb entstehen keine Lücken.
+- **Rechnungen aus einem Fremdsystem** im selben Format: Übernimmst du eine mit einer höheren Nummer, springt der Zähler ihres Kreises dahinter: das Jahr in ihrer Nummer, bei durchlaufendem Zähler der eine Kreis, beim Zähler je Kunde der Kreis der Kundennummer in der Nummer ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)). Die übersprungenen Nummern sind eine Lücke wie beim Setzen der nächsten Nummer, zulässig wie unter [Zähler](#zähler). Den Sprung hält das Audit-Protokoll mit der übernommenen Rechnung fest.
 
 Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächste Nummer des laufenden Jahres, bei durchlaufendem Zähler die nächste überhaupt; **Angebotsnummern** darunter dasselbe für Angebote. Auftragsbestätigungen haben einen festen Nummernkreis ohne Einstellung ([Auftragsbestätigung](angebote.md#auftragsbestätigung-und-lieferschein)).
 
@@ -478,7 +493,7 @@ Beides ist zulässig; eine Rechnungsnummer muss nur einmalig sein (UStAE 14.5 Ab
 - **Auf „läuft weiter“ umschalten:** Haben zählt hinter der letzten Nummer des jüngsten Jahres weiter; die nächste Nummer kannst du danach unter **Rechnungsnummern** bzw. **Angebotsnummern** setzen, etwa auf die nächste aus sevDesk.
 - **Zurück auf „beginnt jedes Jahr neu“:** geht nur mit dem Jahr im Format; der Zähler des Jahres steht dann, wo er vor dem Umschalten stand. Ergibt das eine schon vergebene Nummer, meldet Haben sie wie bei einem Formatwechsel (unten).
 - Storno und Korrektur zählen im selben Kreis wie Rechnungen.
-- **Eigener Zähler je Kunde** geht mit beiden Zähler-Arten: Jeder Kunde zählt in einem eigenen Kreis, das Format braucht dann `{KUNDENNR}`. Beim Einschalten übernimmt der Kundenkreis den höchsten Zählerstand seiner bisherigen Belege, sonst beginnt er bei 1; die nächste Nummer steht auf der Seite des Kontakts. Die Kundennummer muss über alle Kontakte eindeutig sein und ist gesperrt, sobald ein Beleg in ihrem Kreis festgeschrieben ist.
+- **Eigener Zähler je Kunde** geht mit beiden Zähler-Arten: Jeder Kunde zählt in einem eigenen Kreis, das Format braucht dann `{KUNDENNR}`. Beim Einschalten übernimmt der Kundenkreis den höchsten Zählerstand seiner bisherigen Belege und der übernommenen Fremdrechnungen mit seiner Kundennummer in der Nummer, sonst beginnt er bei 1; die nächste Nummer steht auf der Seite des Kontakts. Die Kundennummer muss über alle Kontakte eindeutig sein und ist gesperrt, sobald ein Beleg in ihrem Kreis festgeschrieben ist.
 - Das Format gilt für alles, was ab dann festgeschrieben wird; schon vergebene Nummern bleiben, wie sie sind. Der Zähler läuft beim Wechsel weiter.
 - Ergibt das neue Format eine Nummer, die es schon gibt, schreibt Haben nicht fest, sondern meldet „Die Nummer … ist schon vergeben“; der Zähler bleibt stehen. Das passiert nur bei sehr ähnlichen Formaten.
 - Der Bankabgleich findet die Nummer im Verwendungszweck in jedem Format.

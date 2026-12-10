@@ -16,6 +16,7 @@ import {
   randImDialog,
   searchCombobox,
 } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { footerAction } from "./pick-option.ts";
 import { gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
@@ -256,6 +257,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   // Sprache danach wechseln: die unveränderte Position wechselt mit, eine geänderte bleibt
   await artikelEinfuegen(page, "Schulung");
   await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Zwei Tage vor Ort");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
@@ -265,6 +267,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
 
   // Englische Rechnung: die englischen Texte, über den Katalog wie über die Suche in der Position
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
@@ -279,6 +282,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await expect(bezeichnungFeld(page, 3)).toHaveValue("Beratung Softwarearchitektur");
 
   await go("/angebote/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");

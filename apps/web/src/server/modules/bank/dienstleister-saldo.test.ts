@@ -67,32 +67,116 @@ it.skipIf(!testDatabaseUrl)(
   30_000,
 );
 
+/** Ein Auszug mit Salden ohne Umsätze, wie ihn CAMT.053 oder MT940 liefern */
+const auszugMitSalden = (sql: Awaited<ReturnType<typeof setupTestDb>>, konto: string, stand: number) =>
+  sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped)
+    values (${konto}, 'auszug.xml', ${crypto.randomUUID()}, 'camt', '2026-10-01', '2026-10-31', ${stand}, ${stand}, 1, 0)`;
+
 it.skipIf(!testDatabaseUrl)(
-  "nimmt einen Anfangsbestand nur für das Konto eines Dienstleisters und nicht für die Zukunft",
+  "nimmt einen Anfangsbestand nicht für ein Konto mit Salden im Auszug, ein Privatkonto oder die Zukunft",
   async () => {
     const sql = await setupTestDb();
     try {
       const bank = await import("./index.ts");
       const actor = "test-user";
-      const giro = await bank.createAccount(actor, { name: "Giro", iban: "DE02120300000000202051" });
       const anfangsbestand = { stichtag: "2026-09-30", betrag: 100 };
-      await expect(bank.updateAccount(actor, { id: giro.id, name: "Giro", anfangsbestand })).rejects.toThrow(
-        "Einen Anfangsbestand gibt es nur beim Konto eines Zahlungsdienstleisters.",
-      );
+      const abgelehnt = "Einen Anfangsbestand gibt es nur ohne Kontoauszug mit Salden und nicht beim Privatkonto.";
+      const giro = await bank.createAccount(actor, { name: "Giro", iban: "DE02120300000000202051" });
+      await auszugMitSalden(sql, giro.id, 5_000);
+      await expect(bank.updateAccount(actor, { id: giro.id, name: "Giro", anfangsbestand })).rejects.toThrow(abgelehnt);
+      const privat = await bank.createAccount(actor, { name: "Privat", iban: "DE89370400440532013000", purpose: "privat" });
+      await expect(bank.updateAccount(actor, { id: privat.id, name: "Privat", anfangsbestand })).rejects.toThrow(abgelehnt);
       const paypal = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
       await expect(bank.updateAccount(actor, { id: paypal.id, name: "PayPal", anfangsbestand: { stichtag: "2999-01-01", betrag: 100 } })).rejects.toThrow(
         "Der Stichtag liegt in der Zukunft.",
       );
+      // Der Zweck desselben Speicherns zählt: Ein Konto, das dabei privat wird, bekommt keinen
+      const wirdPrivat = await bank.createAccount(actor, { name: "Wird privat", iban: "DE75512108001245126199" });
+      await expect(bank.updateAccount(actor, { id: wirdPrivat.id, name: "Wird privat", purpose: "privat", anfangsbestand })).rejects.toThrow(abgelehnt);
+      const fremd = await bank.createAccount(actor, { name: "Fremd", iban: "DE27100777770209299700" });
+      await bank.excludeAccount(actor, fremd.id);
+      await expect(bank.updateAccount(actor, { id: fremd.id, name: "Fremd", anfangsbestand })).rejects.toThrow(
+        "Ein ausgeschlossenes Konto bekommt keinen Anfangsbestand.",
+      );
       expect(await sql`select count(*)::int as n from bank_opening_balances`).toEqual([{ n: 0 }]);
+      // Ein Privatkonto, das im selben Speichern Geschäftskonto wird, bekommt ihn
+      await bank.updateAccount(actor, { id: privat.id, name: "Privat", purpose: "geschaeft", anfangsbestand });
+      expect((await bank.listAccounts()).find(({ id }) => id === privat.id)).toMatchObject({ providerBalance: 100, anfangsbestandMoeglich: true });
       // Ein leeres Konto mit Anfangsbestand hat einen Saldo, ohne „seit“
       await bank.updateAccount(actor, { id: paypal.id, name: "PayPal", anfangsbestand: { stichtag: "2026-09-30", betrag: -250 } });
       expect((await bank.listAccounts()).find(({ id }) => id === paypal.id)).toMatchObject({
         providerBalance: -250,
         providerOpening: { betrag: -250, stichtag: "2026-09-30" },
         providerBalanceSince: null,
+        anfangsbestandMoeglich: true,
       });
-      // Bankkonten rechnen weiter mit dem Saldo des Auszugs
-      expect((await bank.listAccounts()).find(({ id }) => id === giro.id)).toMatchObject({ providerBalance: null, providerOpening: null });
+      // Mit Salden im Auszug gilt der Saldo der Bank
+      expect((await bank.listAccounts()).find(({ id }) => id === giro.id)).toMatchObject({
+        providerBalance: null,
+        providerOpening: null,
+        anfangsbestandMoeglich: false,
+      });
+    } finally {
+      await sql.end();
+    }
+  },
+  30_000,
+);
+
+/*
+ * Bankkonto ohne Kontoauszug mit Salden (#2735), Umsätze von Hand: 2026-10-02 +300,00, 2026-10-05 −49,90.
+ * - ohne Anfangsbestand: kein Saldo, vorgeschlagen ist der Tag vor dem ersten Umsatz
+ * - 1.000,00 zum 01.10.: 100.000 + 30.000 − 4.990 = 125.010
+ * - 1.000,00 zum 02.10.: 100.000 − 4.990 = 95.010 (der Umsatz vom 02.10. steckt schon im Stand)
+ */
+it.skipIf(!testDatabaseUrl)(
+  "rechnet den Saldo eines Bankkontos ohne Salden im Auszug aus Anfangsbestand und Umsätzen von Hand",
+  async () => {
+    const sql = await setupTestDb();
+    try {
+      const bank = await import("./index.ts");
+      const { umsatzEintragen } = await import("./von-hand.ts");
+      const { kontostaende } = await import("../liquiditaet/konten.ts");
+      const { bankZeilen } = await import("../auswertungen/abgleich-bank.ts");
+      const actor = "test-user";
+      const giro = await bank.createAccount(actor, { name: "Giro", iban: "DE02120300000000202051" });
+      const eintragen = (bookingDate: string, amount: number) =>
+        umsatzEintragen(actor, { id: crypto.randomUUID(), bankAccountId: giro.id, bookingDate, amount, counterpartyName: "Büromarkt Nord" });
+      await eintragen("2026-10-02", 30_000);
+      await eintragen("2026-10-05", -4_990);
+      const konto = async () => (await bank.listAccounts()).find(({ id }) => id === giro.id)!;
+      const festlegen = (stichtag: string, betrag: number) => bank.updateAccount(actor, { id: giro.id, name: "Giro", anfangsbestand: { stichtag, betrag } });
+
+      expect(await konto()).toMatchObject({
+        providerBalance: null,
+        providerOpening: null,
+        providerBalanceSince: null,
+        anfangsbestandMoeglich: true,
+        stichtagVorschlag: "2026-10-01",
+      });
+      expect((await kontostaende("2026-10-06")).konten[0]).toMatchObject({ stand: null, seit: null });
+
+      await festlegen("2026-10-01", 100_000);
+      expect(await konto()).toMatchObject({
+        providerBalance: 125_010,
+        providerOpening: { betrag: 100_000, stichtag: "2026-10-01" },
+        providerBalanceSince: null,
+      });
+      expect(await kontostaende("2026-10-06")).toMatchObject({ bestand: 125_010, bekannt: true, konten: [{ stand: 125_010, seit: null }] });
+      await festlegen("2026-10-02", 100_000);
+      expect((await konto()).providerBalance).toBe(95_010);
+      // Haben bucht nichts, und der Abgleich im Journal kennt nur Konten mit Salden im Auszug
+      expect(await sql`select count(*)::int as n from journal_entries`).toEqual([{ n: 0 }]);
+      expect(await bankZeilen()).toEqual([]);
+
+      // Ein beim Umzug aus sevDesk bestätigter Stand gilt ebenso, der jüngste Eintrag zählt: 50.000 − 4.990 = 45.010
+      await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, suggested, source, decided_by)
+        values (${giro.id}, '2026-10-02', 50000, 'confirmed', 50000, 'sevdesk', ${actor})`;
+      expect(await konto()).toMatchObject({ providerBalance: 45_010, providerOpening: { betrag: 50_000, stichtag: "2026-10-02" } });
+
+      // Sobald ein Auszug Salden nennt, gilt dessen Endsaldo; der Anfangsbestand bleibt als Nachweis stehen
+      await auszugMitSalden(sql, giro.id, 45_010);
+      expect(await konto()).toMatchObject({ providerBalance: null, anfangsbestandMoeglich: false, lastImport: { closingBalance: 45_010 } });
     } finally {
       await sql.end();
     }

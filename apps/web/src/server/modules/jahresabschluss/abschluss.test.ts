@@ -151,6 +151,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss (Postgres)", () => {
     expect((await abschluss.jahresabschluss(2026, today)).kapitalgesellschaft).toBe(false);
   });
 
+  it("wartender Fremdwährungsbeleg verhindert den GmbH-Jahresabschluss", async () => {
+    await setup("gmbh", "SKR04", "soll");
+    await sql`insert into documents (filename, sha256, mime_type, size, status, document_date, currency, net, tax, gross)
+      values ('wartend.pdf', ${"b".repeat(64)}, 'application/pdf', 1, 'wartend', '2026-11-30', 'USD', 10000, 1900, 11900)`;
+    await expect(abschluss.closeYear(actor, 2026, today)).rejects.toThrow("Ein Beleg mit Datum in 2026 ist noch nicht gebucht");
+  });
+
   it("meldet nicht ausgeglichene Vorträge", async () => {
     await setup("gmbh", "SKR04");
     await manual.createManualEntry(

@@ -45,7 +45,9 @@ Am einfachsten ist der Wechsel zum **1. Januar**. Das Jahr davor schließt du im
 - **Offene Posten** übernimmst du zum 31. Dezember (Schritt 3), **Anlagen** mit dem Restbuchwert zum 1. Januar ([Anlagen](anlagen.md#übernahme-aus-lexoffice), [CSV-Import](csv-import.md#anlagen)).
 - **Das alte Programm** brauchst du danach nur noch für den Abschluss des alten Jahres.
 
-Ein Wechsel **unter dem Jahr** geht auch, ist aber aufwendiger: Die Monate vor dem Wechsel stehen im alten Programm, die danach in Haben, und für die EÜR musst du beides zusammenführen. Beim Verbinden der Bank trägst du unter **Umsätze abrufen ab** den ersten Tag in Haben ein ([Bank](bank.md#automatischer-abruf)); ältere Umsätze, die du doch brauchst, kommen per Kontoauszug als Datei.
+Ein Wechsel **unter dem Jahr** geht auch, ist aber aufwendiger: Die Monate vor dem Wechsel stehen im alten Programm, die danach in Haben, und für die EÜR musst du beides zusammenführen. Beim Verbinden der Bank trägst du unter **Umsätze abrufen ab** den ersten Tag in Haben ein ([Bank](bank.md#automatischer-abruf)); Umsätze ab diesem Tag, die der Abruf nicht mehr liefert, importierst du als Datei ([Datei und Abruf mischen](bank.md#datei-und-abruf-mischen)).
+
+Umsätze bis zum [Stichtag](#stichtag) gehören nicht in den Bankabgleich, weder per Abruf noch als Datei: Sie sind im alten Programm gebucht, und jede Zuordnung buchte sie in Haben noch einmal. Verbinde die Bank deshalb erst nach dem Stichtag, denn ein Abruf kann nicht in der Zukunft beginnen. Die Kontoauszüge bis zum Stichtag legst du als PDF in [Schritt 4](#schritt-4-exporte-ablegen) ab.
 
 > [!CAUTION]
 > Willst du Haben vorher ausprobieren, nimm dafür eine eigene Instanz und starte die echte Buchhaltung zum Jahreswechsel neu: Importierte Bankumsätze und Buchungen lassen sich nicht löschen.
@@ -103,7 +105,7 @@ Rechnungen, die deine Kunden noch nicht bezahlt haben, und Eingangsrechnungen, d
 > [!CAUTION]
 > **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil seine Vorsteuer im alten Programm angemeldet ist ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge.
 
-Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage davor als Datei hoch.
+Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage zwischen Stichtag und Abrufbeginn als Datei hoch.
 
 ### Stichtag
 

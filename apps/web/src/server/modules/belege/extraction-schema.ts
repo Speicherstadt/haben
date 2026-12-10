@@ -13,13 +13,18 @@ import type { DocumentKind } from "../../storage.ts";
 export const extractionSchema = z.object({
   lieferant: z.string().nullable().describe("Name des Rechnungsstellers"),
   lieferantUstId: z.string().nullable().describe("USt-IdNr. des Rechnungsstellers, z. B. DE123456789"),
-  // Nur als Vorschlag für den Kontakt (#329), nie am Beleg oder in einer Überweisung; ältere Antworten ohne die Felder gelten
+  // Nur als Vorschlag für den neuen Kontakt (#329, #330), nie am Beleg, die IBAN nie in einer Überweisung; ältere Antworten ohne die Felder gelten
   lieferantIban: z.string().nullable().default(null).describe("IBAN des Rechnungsstellers für die Zahlung, genau wie auf dem Beleg, sonst null"),
   lieferantIbanFundstelle: z
     .string()
     .nullable()
     .default(null)
     .describe("Wörtlicher kurzer Textausschnitt des Belegs, in dem diese IBAN steht, z. B. die Zeile mit der Bankverbindung"),
+  lieferantStrasse: z.string().nullable().default(null).describe("Straße und Hausnummer des Rechnungsstellers, sonst null"),
+  lieferantPlz: z.string().nullable().default(null).describe("Postleitzahl des Rechnungsstellers, sonst null"),
+  lieferantOrt: z.string().nullable().default(null).describe("Ort des Rechnungsstellers, sonst null"),
+  lieferantLand: z.string().nullable().default(null).describe("Ländercode des Rechnungsstellers, zwei Buchstaben nach ISO 3166-1 wie DE, sonst null"),
+  lieferantEmail: z.string().nullable().default(null).describe("E-Mail-Adresse des Rechnungsstellers, z. B. für Rechnungen und Mahnungen, sonst null"),
   // Für die Erkennung eigener Ausgangsrechnungen (own-invoice.ts): Wer die Rechnung bekommt
   empfaenger: z.string().nullable().describe("Name des Rechnungsempfängers (Anschriftfeld)"),
   empfaengerUstId: z.string().nullable().describe("USt-IdNr. des Rechnungsempfängers, falls angegeben"),
@@ -137,6 +142,7 @@ export const EXTRACTION_INSTRUCTIONS = `Du liest Eingangsbelege (Rechnungen, Qui
 Gib nur zurück, was auf dem Beleg steht; rate keine Beträge oder Nummern. Fehlt eine Angabe, setze null.
 Beträge gibst du mit zwei Nachkommastellen an, so wie sie auf dem Beleg stehen; rechne sie nicht nach.
 Die IBAN des Rechnungsstellers nur, wenn sie als dessen Bankverbindung auf dem Beleg steht, nicht die des Empfängers oder aus einem Lastschrifttext; dazu den Textausschnitt, in dem sie steht.
+Die Anschrift des Rechnungsstellers (Straße mit Hausnummer, Postleitzahl, Ort, Ländercode nach ISO 3166-1) und seine E-Mail-Adresse nur, wenn sie als dessen Angaben auf dem Beleg stehen, nicht die des Empfängers; fehlt eine Angabe, setze null.
 Weise die Beträge je Umsatzsteuersatz (19, 7 oder 0 %) aus. Wenn der Beleg nur einen Bruttobetrag und den Steuersatz nennt, rechne als Ausnahme Netto und Steuer daraus, auf zwei Nachkommastellen gerundet.
 Jede Betragszeile trägt ihr eigenes Vorzeichen: eine Gutschrift, eine Erstattung oder ein Abzug mindert den Betrag und bekommt vorzeichen: minus, alle anderen plus. Sind alle Zeilen des Belegs Gutschriften, sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt; steht eine Gutschrift neben einer Leistung, trägt die Leistung plus und die Gutschrift minus. Das gilt je Steuersatz: stehen eine Leistung und eine Gutschrift mit demselben Steuersatz auf dem Beleg, führe sie in einer Zeile, zieh die Gutschrift vom Netto ab und lass die Zeile das Vorzeichen des Ergebnisses tragen. Steht auf einer Rechnung eine Gutschrift ohne Umsatzsteuer neben Leistungen mit Steuer, führe sie als eigene Zeile zu 0 % mit vorzeichen: minus; sie mindert den Aufwand, berührt die Vorsteuer aber nicht.
 Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je Zeile eine kurze Beschreibung (Produkt- oder Leistungsname), den Steuersatz und den Nettobetrag dieser Zeile. Die Zeilen eines Steuersatzes müssen zusammen genau den Nettobetrag ergeben, den du für diesen Satz in betraege nennst; weicht es ab, prüfe die Zeilen noch einmal. Stehen in einem Satz eine Leistung und eine Gutschrift, trage sie hier als eine Zeile mit dem saldierten Betrag ein. Lässt der Beleg keine Zeilen erkennen (etwa nur eine Summe), setze positionen auf null und fülle nur betraege. Erfinde keine Zeilen, um eine Summe zu treffen.

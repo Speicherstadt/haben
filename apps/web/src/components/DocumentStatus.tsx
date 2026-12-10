@@ -1,4 +1,4 @@
-import { type BelegZahlung, belegZahlungAuskunft, documentStatusText, type ExtractionStatus } from "../lib/belegliste.ts";
+import { type BelegZahlung, belegZahlungAuskunft, documentStatusText, type ExtractionStatus, kursMonatKurz, wartendHinweis } from "../lib/belegliste.ts";
 import { formatDayMonth } from "../lib/format.ts";
 import type { DocumentListStatus } from "@haben/core";
 import { Status, type StatusLook } from "./Status.tsx";
@@ -15,8 +15,9 @@ export function DocumentStatus({
   uploadedAt,
   zahlung = null,
   keinBeleg = false,
+  kursMonat = null,
 }: {
-  status: "neu" | "gebucht";
+  status: "neu" | "gebucht" | "wartend";
   extractionStatus: ExtractionStatus;
   /** Gebucht und per Gegenbuchung storniert (#237) */
   cancelled?: boolean;
@@ -28,6 +29,8 @@ export function DocumentStatus({
   zahlung?: BelegZahlung | null;
   /** Laut KI gar kein Beleg (#2353) */
   keinBeleg?: boolean;
+  /** Status „wartend“: Monat (JJJJ-MM), auf dessen USt-Umrechnungskurs der Beleg wartet */
+  kursMonat?: string | null;
 }) {
   const text = documentStatusText({ status, extractionStatus, cancelled, zahlung, keinBeleg });
   if (status === "gebucht" && cancelled)
@@ -42,6 +45,15 @@ export function DocumentStatus({
         {text}
       </Status>
     );
+  // Gebucht, sobald der Kurs bekannt ist: ruhig und blau, denn zu tun ist nichts (DESIGN.md › Status, Stufe)
+  if (status === "wartend") {
+    const hinweis = wartendHinweis(kursMonat);
+    return (
+      <Status tone="info" hinweis={hinweis} detail={kursMonat ? `Kurs ${kursMonatKurz(kursMonat)}` : null}>
+        {text}
+      </Status>
+    );
+  }
   if (status === "gebucht")
     return (
       <Status tone="ok" detail={lockedAt ? `am ${formatDayMonth(lockedAt)}` : null}>

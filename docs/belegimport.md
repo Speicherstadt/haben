@@ -18,15 +18,16 @@ Was danach in Haben steht:
 ## Übernehmen
 
 1. Eine vollständige Sicherung erstellen und das Paket auf einer getrennten Kopie prüfen.
-2. Prüflauf im Verzeichnis `apps/web`. Er prüft Struktur, Beträge, ausgeglichene Buchungen und die Prüfsummen der Originale, ohne etwas zu ändern:
+2. Prüflauf im Verzeichnis `apps/web`. Er prüft Struktur, Beträge, ausgeglichene Buchungen und die Prüfsummen der Originale, ohne etwas zu ändern; Verweise (`settles`, `settlements`, `beleg`) prüft erst `--anwenden`, weil sie auf frühere Pakete zeigen können:
 
     ```sh
     bun src/server/modules/datenimport/import-cli.ts --paket /migration/bestand.json --originale /migration/originale --akteur migration:quelle
     ```
 
 3. Derselbe Befehl mit `--anwenden` übernimmt das ganze Paket in einem Schritt; bei einem Fehler bleibt nichts davon stehen. Ein zweiter Lauf mit demselben Paket legt nichts doppelt an.
-4. Offene Posten unter **Archiv › Umzug › Offene Posten übernehmen** übernehmen (siehe [Lexoffice, Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)).
+4. Offene Posten unter **Archiv › Umzug › Offene Posten übernehmen** übernehmen (siehe [Umzug, Schritt 3](umzug.md#schritt-3-offene-posten-übernehmen)).
 5. Im alten Programm abgegebene Voranmeldungen mit [Abgabe vermerken](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) erfassen.
+6. Die Bank erst ab dem Tag nach dem [Stichtag](umzug.md#stichtag) abrufen (**Umsätze abrufen ab**) und ältere Umsätze auch nicht als Datei hochladen: Sie sind im alten Programm gebucht, mit Buchungen im Paket auch im Journal, und jede Zuordnung im Bankabgleich buchte sie noch einmal. Die Kontoauszüge bis zum Stichtag als PDF [ablegen](umzug.md#schritt-4-exporte-ablegen). Bucht das Paket das Bankkonto, dessen Endsaldo im [Kontenblatt](buchhaltung.md#die-seite-konten) gegen den letzten Auszug prüfen; der Kontostand vom Jahresanfang steckt darin nur, wenn ihn das Paket bucht, in GmbH und UG auch, wenn ihn die [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) bucht oder ein Vorjahr in Haben ihn vorträgt.
 
 Der Befehl nutzt die Umgebungsvariablen der Installation. Zugangsdaten gehören in die geschützte Betriebskonfiguration, nicht in den Befehlsverlauf. Originale liegen als `<sha256>.pdf` im Ordner `--originale`, je PDF höchstens 20 MiB, je Paket zusammen höchstens 128 MiB; größere Bestände teilst du auf mehrere Pakete auf. Abgeschlossene Jahre und Festschreibungen gelten auch beim Import.
 
@@ -79,3 +80,5 @@ Weitere Arten sind `kind: "quote"` für Angebote, Auftragsbestätigungen und Lie
 | `intraCommunitySupply` | innergemeinschaftliche Lieferung | Kz 41 |
 | `externalService13b` | Reverse Charge, Leistung ins EU-Ausland | Kz 21 |
 | `constructionService13b` | Bauleistung im Inland, Kunde schuldet die Steuer (§ 13b Abs. 5 UStG) | Kz 60 |
+
+Eine Buchung kann mit `beleg` auf ihren Beleg verweisen, etwa nach Belegfeld 1 eines DATEV-Stapels: `"beleg": "eingang-17"` nennt die `externalId` (nicht die Belegnummer) eines `invoice`-Eintrags derselben Quelle aus demselben oder einem früheren Paket; Belege aus dem Abruf von sevDesk oder Lexoffice erreicht er nicht. Journal, Kontenblatt und Archiv [verlinken](buchhaltung.md#die-seite-buchungen) dann Buchung und Beleg in beide Richtungen. Einen unbekannten Verweis weist `--anwenden` ab und nennt die Buchung. Einer übernommenen Buchung lässt sich kein Verweis nachträglich geben, sie gälte als verändert; Belege deshalb mit oder vor ihren Buchungen übernehmen.

@@ -8,7 +8,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql, echterImport } from "../../db/bank-open.ts";
 import { today } from "../../today.ts";
-import { anfangsbestandEintragen, anfangsbestandSchema, dienstleisterSaldo } from "./dienstleister-saldo.ts";
+import { anfangsbestandEintragen, anfangsbestandMoeglich, anfangsbestandSchema, saldoAngaben } from "./dienstleister-saldo.ts";
 import { nichtPrivat, zaehlePrivat } from "./privat-kennzeichnung.ts";
 import { bankLedgerIndexSchema, freierLedgerIndex, geldkontoAendern, geldkontoFest, neuesSachkontoPruefen } from "./sachkonto.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -73,9 +73,9 @@ export async function listAccounts() {
         transactionCount: dienstleister ? gruppiereGebuehren(await zeilen(eq(schema.bankTransactions.bankAccountId, account.id))).length : (gesamt?.n ?? 0),
         /** Alle Umsätze ohne Zusammenfassen von Zahlung und Gebühr: der Zähler an der Grenze der Liste, wie der Satz darunter (#1974) */
         transactionTotal: gesamt?.n ?? 0,
-        ...(dienstleister
-          ? await dienstleisterAngaben(account.id)
-          : { providerBalance: null, providerOpening: null, providerBalanceSince: null, staleOpenCount: 0 }),
+        /** Saldo ohne Kontostand der Bank: Anfangsbestand plus Umsätze danach (#2503, #2735) */
+        ...(await saldoAngaben(account)),
+        staleOpenCount: dienstleister ? await ueberfaelligeUmsaetze(account.id) : 0,
       };
     }),
   );
@@ -94,11 +94,8 @@ const zeilen = (where: SQL | undefined) =>
     .from(schema.bankTransactions)
     .where(where);
 
-/** Saldo und überfällige Umsätze eines Dienstleisters; Bankkonten haben beides nicht */
-async function dienstleisterAngaben(bankAccountId: string) {
-  // Dienstleister nennen keinen Kontostand: Anfangsbestand plus importierte Umsätze danach (#2503)
-  const { saldo, anfangsbestand, seit } = await dienstleisterSaldo(bankAccountId);
-  // Beim Dienstleister bleibt nach zwei Wochen nichts offen, was zugeordnet werden kann; sonst fehlt eine Zuordnung
+/** Beim Dienstleister bleibt nach zwei Wochen nichts offen, was zugeordnet werden kann; sonst fehlt eine Zuordnung */
+async function ueberfaelligeUmsaetze(bankAccountId: string): Promise<number> {
   const [stale] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.bankTransactions)
@@ -109,13 +106,7 @@ async function dienstleisterAngaben(bankAccountId: string) {
         sql`${schema.bankTransactions.bookingDate} < ${today()}::date - 14`,
       ),
     );
-  return {
-    providerBalance: saldo,
-    providerOpening: anfangsbestand,
-    /** Ohne Anfangsbestand ist der Saldo nur die Summe der Umsätze seit diesem Tag */
-    providerBalanceSince: seit,
-    staleOpenCount: stale?.n ?? 0,
-  };
+  return stale?.n ?? 0;
 }
 
 export async function createAccount(actor: string, input: z.input<typeof accountSchema>) {
@@ -139,7 +130,7 @@ export const accountSettingsSchema = z.object({
   marketplace: z.string().trim().min(1).max(40).optional(),
   /** Geldkonto (#1853): undefined lässt es; null die Bank bzw. beim Zahlungsdienstleister das Verrechnungskonto */
   bankLedgerIndex: bankLedgerIndexSchema.optional(),
-  /** Nur beim Dienstleister: Stand am Ende des Stichtags, Grundlage seines Saldos (#2503) */
+  /** Stand am Ende des Stichtags, Grundlage des Saldos, wo kein Auszug ihn nennt (#2503, #2735) */
   anfangsbestand: anfangsbestandSchema.optional(),
 });
 
@@ -147,7 +138,7 @@ export const accountSettingsSchema = z.object({
  * Name, Zweck und Sachkonto eines Kontos ändern. Name und Zweck sind nur Anzeige bzw. Vorschlag: Umsätze hängen an der ID,
  * der Import findet das Konto über die IBAN. Das Sachkonto (#1853) und den Marktplatz eines Amazon-Kontos nimmt nur ein
  * Konto an, das noch nichts gebucht bzw. keine Umsätze hat — danach bleiben sie fest, damit die Buchungen eines Kontos auf
- * einem Sachkonto stehen und kein Report in das falsche Konto läuft. Ein Dienstleister bekommt hier seinen Anfangsbestand.
+ * einem Sachkonto stehen und kein Report in das falsche Konto läuft. Ein Konto ohne Salden im Auszug bekommt hier seinen Anfangsbestand.
  */
 export async function updateAccount(actor: string, input: z.infer<typeof accountSettingsSchema>) {
   await withActor(actor, async (tx) => {
@@ -167,8 +158,10 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
       if (belegt) throw new BankError("Der Marktplatz lässt sich nur ändern, solange das Konto keine Umsätze hat.");
       marketplace = input.marketplace;
     }
-    if (input.anfangsbestand && account.purpose !== "zahlungsdienstleister") {
-      throw new BankError("Einen Anfangsbestand gibt es nur beim Konto eines Zahlungsdienstleisters.");
+    // Ausgeschlossene Konten stehen in keiner Liste; ihr Stand zählt nirgends
+    if (input.anfangsbestand && account.excludedAt) throw new BankError("Ein ausgeschlossenes Konto bekommt keinen Anfangsbestand.");
+    if (input.anfangsbestand && !(await anfangsbestandMoeglich(tx, { id: account.id, purpose }))) {
+      throw new BankError("Einen Anfangsbestand gibt es nur ohne Kontoauszug mit Salden und nicht beim Privatkonto.");
     }
     const geldkonto = await geldkontoAendern(tx, account, purpose, input.bankLedgerIndex, (await loadCompany(tx)).kontenrahmen);
     await tx

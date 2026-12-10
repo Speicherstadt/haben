@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { UserError } from "../../errors.ts";
-import { externalImportSchema, type ExternalImport, type ExternalInvoice, type ExternalQuote } from "./external-schema.ts";
+import { externalImportSchema, type ExternalImport, type ExternalImportEntry, type ExternalInvoice, type ExternalQuote } from "./external-schema.ts";
 
 export class ExternalImportError extends UserError {}
 
@@ -28,6 +28,17 @@ function checkAmounts(entry: ExternalInvoice | ExternalQuote) {
         .at(-1) !== payment.paidDate)
   )
     throw new ExternalImportError("Ein Ausgleichsdatum braucht passende belegte Einzelzahlungen; ungeklärte Datumsangaben gehören in den Herkunftsnachweis.");
+}
+
+/**
+ * Verweis einer Buchung auf ihren Beleg (#2651): Ziel ist ein `invoice`-Eintrag derselben Quelle aus diesem Paket oder
+ * einem früheren (`earlierInvoices`). Wie bei `settles` lehnt Haben einen unbekannten Verweis ab, bevor etwas geschrieben ist.
+ */
+export function checkBelegLinks(entries: readonly ExternalImportEntry[], earlierInvoices: ReadonlySet<string>): void {
+  const invoices = new Set(entries.flatMap((e) => (e.kind === "invoice" ? [e.externalId] : [])));
+  for (const entry of entries)
+    if (entry.kind === "journal" && entry.beleg !== undefined && !invoices.has(entry.beleg) && !earlierInvoices.has(entry.beleg))
+      throw new ExternalImportError(`Buchung ${entry.externalId}: Beleg ${entry.beleg} fehlt in dieser Quelle.`);
 }
 
 /** Derselbe schreibfreie Prüflauf für Vorschau und Anwenden; keine zweite Fassung der Geldregeln. */

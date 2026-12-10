@@ -1,4 +1,13 @@
-import { formatDecimal, formatExchangeRate, taxOf, type AssetKind, type AssetMethod, type BasisPoints, type SelfAssessedTax } from "@haben/core";
+import {
+  formatDecimal,
+  formatExchangeRate,
+  istTabellenkurs,
+  taxOf,
+  type AssetKind,
+  type AssetMethod,
+  type BasisPoints,
+  type SelfAssessedTax,
+} from "@haben/core";
 import { useRef, useState } from "react";
 import { formatVorsteuerAnteil } from "../../../components/VorsteuerAnteil.tsx";
 import { inWeitereAngaben } from "../../../components/WeitereAngaben.tsx";
@@ -84,9 +93,9 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
   const [teilleistungen13b, setTeilleistungen13b] = useState(doc.teilleistungen13b);
   const [currency, setCurrency] = useState(doc.currency);
   const [exchangeRate, setExchangeRate] = useState(doc.exchangeRate ? formatExchangeRate(doc.exchangeRate) : "");
-  const [exchangeRateDate, setExchangeRateDate] = useState(doc.exchangeRateSource === "ust" ? "" : (doc.exchangeRateDate ?? ""));
+  const [exchangeRateDate, setExchangeRateDate] = useState(istTabellenkurs(doc.exchangeRateSource) ? "" : (doc.exchangeRateDate ?? ""));
   // Der übernommene USt-Kurs beim Öffnen: steht er unverändert im Feld, schickt das Formular keinen Kurs (#2138)
-  const [exchangeRateGeladen] = useState(doc.exchangeRateSource === "ust" ? doc.exchangeRate : null);
+  const [exchangeRateGeladen] = useState(istTabellenkurs(doc.exchangeRateSource) ? doc.exchangeRate : null);
   // „Weitere Angaben“ stehen offen, wo sie gebraucht werden: bei Fremdwährung (Kurs) und wenn ein Hinweis „Vor dem Buchen“ an
   // einem Feld darin liegt, etwa an der USt-IdNr. beim Erwerb
   // Dazu bei anteiligem Vorsteuerabzug: Gilt laut Firmendaten keiner (ohne Vorsteuerabzug) oder steht am Beleg ein eigener

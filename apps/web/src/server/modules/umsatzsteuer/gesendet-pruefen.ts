@@ -1,4 +1,4 @@
-import { formatEuro, periodLabel, type Cents, type VatPeriod } from "@haben/core";
+import { formatEuro, kz83Rundung, periodLabel, type Cents, type VatPeriod } from "@haben/core";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { berechnet } from "./vat.ts";
@@ -12,7 +12,9 @@ import { berechnet } from "./vat.ts";
  * gerechnet ist (vor #1811, ob mit oder ohne sie, ist unbekannt): So hat Haben sie vor #1268 gemeldet. Bei später
  * gerechneten fällt jede Änderung auf.
  * Kz 50 (#1267) fehlt im Vergleich: Sie wiederholt nur, was Kz 81/86 schon mindern, ändert keine Steuer, und vor
- * #1267 gesendete Anmeldungen haben sie nicht.
+ * #1267 gesendete Anmeldungen haben sie nicht. Die beim Vermerk angenommene Rundung der Bemessungsgrundlagen (#2646) zählt
+ * nicht: Kz 83 einer vermerkten Anmeldung wird ohne sie verglichen und mit ihr gemeldet. Über ERiC gesendete haben keine;
+ * weicht dort Kz 83 von den Kennzahlen ab, hat sich die Rechnung geändert, und das soll auffallen.
  */
 
 /** Die gespeicherten Kennzahlen einer Anmeldung, wie computedValues sie liefert */
@@ -58,18 +60,30 @@ export async function gesendeteAbweichungen(years: readonly number[], q: Db | Tx
     .orderBy(r.year, r.month, desc(r.sentAt));
   const latest = new Map<string, (typeof sent)[number]>();
   for (const row of sent) if (!latest.has(`${row.year}-${row.month}`)) latest.set(`${row.year}-${row.month}`, row);
+  const vermerkt = await vermerkteAnmeldungen([...latest.values()], q);
   const result: GesendetAbweichung[] = [];
   for (const row of latest.values()) {
     const period = { year: row.year, month: row.month };
     const { werte: heute, kz48OhneKleinunternehmer } = await berechnet(period, q);
     const gespeichert: Partial<Record<(typeof FELDER)[number], number>> = row.source === "manuell" ? (row.computed ?? {}) : row;
+    const rundung = vermerkt.has(row.id) && row.source === "berechnet" ? kz83Rundung(row) : 0;
     for (const feld of FELDER) {
       const gesendet = gespeichert[feld] ?? 0;
       if (feld === "kz48" && row.smallBusinessRule === null && gesendet === kz48OhneKleinunternehmer) continue;
-      if (gesendet !== heute[feld]) result.push({ period, feld: `Kz ${feld.slice(2)}`, gesendet, journal: heute[feld] });
+      const verglichen = feld === "kz83" ? gesendet - rundung : gesendet;
+      if (verglichen !== heute[feld]) result.push({ period, feld: `Kz ${feld.slice(2)}`, gesendet, journal: heute[feld] });
     }
   }
   return result;
+}
+
+/** Welche der Anmeldungen außerhalb von Haben abgegeben und vermerkt sind */
+async function vermerkteAnmeldungen(anmeldungen: readonly { id: string }[], q: Db | Tx): Promise<Set<string>> {
+  if (anmeldungen.length === 0) return new Set();
+  const f = schema.vatReturnFilings;
+  const ids = anmeldungen.map((a) => a.id);
+  const rows = await q.select({ id: f.vatReturnId }).from(f).where(inArray(f.vatReturnId, ids));
+  return new Set(rows.map((row) => row.id));
 }
 
 /** Kurztext einer Abweichung, z. B. für den Befund der Prüfung beim Update */

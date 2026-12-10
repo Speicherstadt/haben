@@ -6,7 +6,7 @@ import { optionList } from "./pick-option.ts";
 import { SESSION } from "./daten.ts";
 
 import { HANDY, ziehen } from "./kopfzeile.ts";
-import { abgearbeitet, mitServerAufrufen, serverAufrufe, warteAufHydrierung } from "./warten.ts";
+import { abgearbeitet, gehe, mitServerAufrufen, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -1085,6 +1085,40 @@ test("Die Meldung „Fußzeile gespeichert“ bleibt stehen, wenn sich die Spalt
   } finally {
     await karte.getByLabel("Eigene Fußzeile").uncheck();
     await mitServerAufrufen(page, () => karte.getByRole("button", { name: "Fußzeile speichern" }).click());
+    await page.context().close();
+  }
+});
+
+test("Fußzeile: Eine Änderung gleich nach „gespeichert“ bleibt, auch wenn das Neuladen dauert", async ({ browser }) => {
+  const page = await editor(browser, BREIT);
+  await gehe(page, "/einstellungen?bereich=gestaltung");
+  const karte = page.getByRole("region", { name: "Fußzeile" });
+  const eigene = karte.getByRole("checkbox", { name: "Eigene Fußzeile" });
+  const speichern = karte.getByRole("button", { name: "Fußzeile speichern" });
+  // Nur das Neuladen nach dem Speichern bremsen; so kommt der gespeicherte Stand sicher erst nach der Meldung, falls die
+  // Karte nicht darauf wartet
+  const laden = (url: URL) => url.pathname.startsWith("/_serverFn/");
+  await page.route(laden, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    await new Promise((weiter) => setTimeout(weiter, 1500));
+    await route.fulfill({ response: await route.fetch() });
+  });
+  try {
+    await eigene.check();
+    const aufrufe = serverAufrufe(page);
+    await speichern.click();
+    await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert");
+    await eigene.uncheck();
+    // Speichern und Neuladen ganz durch, dann muss der Schalter noch aus sein
+    await aufrufe.fertig();
+    await expect(eigene).not.toBeChecked();
+  } finally {
+    await page.unroute(laden);
+    await gehe(page, "/einstellungen?bereich=gestaltung");
+    if (await eigene.isChecked()) {
+      await eigene.uncheck();
+      await mitServerAufrufen(page, () => speichern.click());
+    }
     await page.context().close();
   }
 });

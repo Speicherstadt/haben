@@ -1,4 +1,5 @@
 // Geldtransit zwischen eigenen Konten und Auszahlungen der Zahlungsdienstleister
+import { gbrPartnerForPosting, gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { insertAllocation } from "./settlement-store.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
 import { BankError } from "./bank-error.ts";
@@ -40,8 +41,10 @@ export async function transferCounterpart(
       counterpartyIban: schema.bankTransactions.counterpartyIban,
       purpose: schema.bankTransactions.purpose,
       open: openAmountSql.mapWith(Number),
+      kontoZweck: schema.bankAccounts.purpose,
     })
     .from(schema.bankTransactions)
+    .innerJoin(schema.bankAccounts, eq(schema.bankTransactions.bankAccountId, schema.bankAccounts.id))
     .where(
       and(
         inArray(schema.bankTransactions.bankAccountId, accountIds),
@@ -51,10 +54,18 @@ export async function transferCounterpart(
       ),
     );
   const match = findTransferCounterpart(tx, sourceIban, rows, fromProvider);
-  return match ? { id: match.id, bookingDate: match.bookingDate, amount: match.amount, counterpartyName: match.counterpartyName } : null;
+  return match
+    ? {
+        id: match.id,
+        bookingDate: match.bookingDate,
+        amount: match.amount,
+        counterpartyName: match.counterpartyName,
+        ...(match.kontoZweck === "privat" && { privat: true }),
+      }
+    : null;
 }
 
-export type TransferCounterpart = { id: string; bookingDate: string; amount: number; counterpartyName: string; payoutIds?: string[] };
+export type TransferCounterpart = { id: string; bookingDate: string; amount: number; counterpartyName: string; payoutIds?: string[]; privat?: boolean };
 
 /** Teile von Auszahlungen (Referenz „payout-…|“) in den Konten der Dienstleister, ± 10 Tage um den Eingang */
 export async function payoutCandidates(accountIds: string[], bookingDate: string) {
@@ -81,6 +92,7 @@ export async function payoutCandidates(accountIds: string[], bookingDate: string
 export const transferSchema = z.object({
   transactionId: z.uuid(),
   counterpartId: z.uuid(),
+  partnerNumber: gbrPartnerNumberSchema.optional(),
   /** Weitere Teile derselben Auszahlung im Konto des Dienstleisters (Shopify Payments: ein Teil je Transaktion) */
   payoutIds: z.array(z.uuid()).max(1000).optional(),
 });
@@ -158,6 +170,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         throw new BankError("Die beiden Umsätze nennen nicht das jeweils andere Konto als Gegenkonto.");
       }
     }
+    const partner = await gbrPartnerForPosting(tx, company.rechtsform === "gbr" && !!privateSide, input.partnerNumber);
     for (const bank of rows) {
       const source = await reassignmentSource(tx, bank.id, bank.amount);
       const [allocation] = await insertAllocation(tx, {
@@ -173,6 +186,7 @@ export async function allocateTransferIn(tx: Tx, input: z.infer<typeof transferS
         description: directBookingText("geldtransit", company.rechtsform, bank.counterpartyName),
         sourceType: "allocation",
         sourceId: allocation!.id,
+        gbrPartnerNumber: bank.purpose === "privat" ? partner : null,
         // Auf dem privaten Konto bucht die Gegenzeile gegen Entnahme bzw. Einlage statt gegen die Bank (#2461)
         lines: onLedger(
           bank.purpose === "privat" ? privatKontoPosting(lines, bank.amount, company.kontenrahmen, company.rechtsform) : lines,

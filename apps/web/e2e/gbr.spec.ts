@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
 import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufSeite } from "./warten.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -165,7 +165,49 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("23,80");
   // Ohne offene Bewegung fällt die Zeile „Ohne Zuordnung“ weg
   await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
+
+  await test.step("Bankabgleich auf dem Privatkonto fragt bei jeder Buchungsart nach dem Gesellschafter (#2771)", () => privatkontoBuchen(page, feststellung));
 });
+
+/** Ein Ausgang über 59,50 € auf einem privaten Konto, als Kategorie gebucht: Einlage von Testperson B (vorher 169,00 €) */
+async function privatkontoBuchen(page: Page, feststellung: Locator) {
+  const [jahr, monat, tag] = currentDay().split("-");
+  const kopf = `"Girokonto";"DE02 1203 0000 0000 2020 51"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  const datum = `${tag}.${monat}.${jahr!.slice(2)}`;
+  const zeile = [datum, datum, "Gebucht", "Testperson B", "Papeterie Beispiel", "Druckerpapier", "Ausgang", "", "-59,50", "", "", ""];
+  await gehe(page, "/bank");
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([{ name: "privat.csv", mimeType: "text/csv", buffer: Buffer.from(`\ufeff${kopf}${zeile.map((c) => `"${c}"`).join(";")}\n`) }]);
+  await expect(page.getByText(/1 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const zweck = page.getByRole("dialog", { name: "Name und Zweck" });
+  await zweck.getByLabel("Zweck", { exact: true }).selectOption("privat");
+  await zweck.getByRole("button", { name: "Speichern" }).click();
+  await expect(zweck).toBeHidden();
+
+  await page
+    .getByRole("link", { name: /Papeterie Beispiel/ })
+    .first()
+    .click();
+  await warteAufSeite(page);
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  await waehleKategorie(panel.getByLabel("Kategorie"), "buero");
+  // Ohne Wahl meldet das Feld den Fehler und bekommt den Fokus (DESIGN.md, Gesperrte Knöpfe)
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  const wahl = panel.getByLabel("Gesellschafter");
+  await expect(wahl).toBeFocused();
+  await expect(wahl).toHaveAccessibleDescription(/Wähle einen Gesellschafter\./);
+  await wahl.selectOption("2");
+  await panel.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Buchen", exact: true })).toBeHidden();
+
+  await gehe(page, `/jahreserklaerung/${currentYear()}`);
+  await expect(feststellung.getByRole("row", { name: /Testperson B/ })).toContainText("228,50");
+  await expect(feststellung.getByRole("row", { name: "Ohne Zuordnung" })).toHaveCount(0);
+}
 
 /**
  * Legt wie ein Import eine Entnahme ohne Gesellschafter an, direkt in der Datenbank des Durchlaufs (die Oberfläche verlangt

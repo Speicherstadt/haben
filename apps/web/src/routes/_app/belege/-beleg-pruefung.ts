@@ -182,7 +182,15 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         ...(p.parentKey === null
           ? []
           : [
-              [`position-privat-${p.key}`, zaehlen.has(p.parentKey) ? anteilFehler(positionVon(positionen, p), p, basis) : null],
+              [
+                `position-privat-${p.key}`,
+                zaehlen.has(p.parentKey)
+                  ? anteilFehler(positionVon(positionen, p), p, basis)
+                  : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
+                    p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
+                    ? "Trag zuerst den Betrag der Position darüber ein."
+                    : null,
+              ],
               [
                 `position-privat-betrag-${p.key}`,
                 zaehlen.has(p.parentKey)

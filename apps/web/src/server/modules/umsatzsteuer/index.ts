@@ -37,6 +37,7 @@ export { uebernommeneJahre } from "./uebernommen.ts";
 export { filingsFor, loadFilingProtocol, vermerkeAbgabe, type VatReturnFiling, type VermerkInput } from "./vermerk.ts";
 export { loadZmVermerkProtocol, vermerkeZmAbgabe, ZM_KENNUNG_MAX, zmVermerk, type ZmVermerk, type ZmVermerkInput } from "./zm-vermerk.ts";
 export { assertUstvaOffen, ustvaLabels, ustvaOpenItems, ustvaPosten, ustvaPostenForPeriod, type UstvaPostenUebersicht } from "./zahlung.ts";
+export { belegBuchungstag, belegBuchungstagIn, ohneKreditor, type BelegTagAngaben } from "./buchungstag-beleg.ts";
 export { gesendeteAbweichungen, gesendetText, type GesendetAbweichung } from "./gesendet-pruefen.ts";
 export { quartalVon, ZM_POSTEN, zmAbweichungen, zmAbweichungenImJahr, type ZmAbweichung } from "./zm-pruefen.ts";
 export { bestaetigeZmNummern, zuBestaetigendeNummern } from "./zm-bestaetigung.ts";

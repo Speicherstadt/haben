@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
@@ -178,4 +178,34 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
     await zahlungen.getByRole("link", { name: "Zahlung von Hand eintragen" }).click();
     await expect(page.getByRole("dialog", { name: "Zahlung von Hand eintragen: Beleg L-4711" }).getByLabel("Betrag in €")).toHaveValue("19,00");
   });
+
+  await test.step("Anfangsbestand (#2735): ohne Salden im Auszug rechnet Haben den Saldo aus ihm und den Umsätzen", () =>
+    anfangsbestandEintragen(page, kontoId));
 });
+
+/**
+ * Gegenrechnung: Import +238,00, von Hand −49,90 und das Storno +49,90, die Zahlung der Rechnung +238,00 und des Belegs
+ * −100,00 sind 376,00; mit 1.000,00 am Tag vor dem ersten Umsatz steht 1.376,00 auf der Karte.
+ */
+async function anfangsbestandEintragen(page: Page, kontoId: string) {
+  await gehe(page, `/bank?konto=${kontoId}`);
+  const karte = page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^Girokonto/ });
+  await expect(karte).not.toContainText("€");
+  await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
+  await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+  await expect(dialog.getByLabel("Stichtag")).toHaveValue("2026-10-01");
+  await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Trag den Stand nicht zusätzlich als Umsatz ein/);
+  // Ein Privatkonto zeigt keinen Stand
+  await dialog.getByLabel("Zweck", { exact: true }).selectOption("privat");
+  await expect(dialog.getByLabel("Anfangsbestand")).toHaveCount(0);
+  await dialog.getByLabel("Zweck", { exact: true }).selectOption("geschaeft");
+  await dialog.getByLabel("Anfangsbestand").fill("1.000,00");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(karte).toContainText("1.376,00");
+  // Die Übersicht zeigt denselben Stand
+  await gehe(page, "/");
+  await expect(page.locator(".card", { hasText: "Kontostand Girokonto" })).toContainText("1.376,00 €");
+  await expect(page.locator(".card", { hasText: "Kontostand Girokonto" })).toContainText("Anfangsbestand plus Umsätze");
+}

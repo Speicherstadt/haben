@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  aenderePositionen,
-  neuePosition,
-  neuePositionenWieVorige,
-  type PositionState,
-  positionenFuerSpeichern,
-  saetzeDerPositionen,
-  wechsleBasis,
-} from "./-beleg-positionen.ts";
+import { aenderePositionen, neuePosition, type PositionState, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
+import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
 import { abspaltenPunkt } from "./-beleg-davon-privat.tsx";
 import { anteilFehler, entnahme, entnahmenJeSatz, neuerAnteil, privatBetragFehler, prozentAnzeige } from "./-beleg-privatanteil.ts";

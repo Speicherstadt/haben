@@ -15,7 +15,7 @@ export const bildbreite = (gewuenscht: number): number => BILDBREITEN.find((brei
  * Warum es keine Vorschau gibt: `unlesbar` (beschädigt oder kein PDF), `passwort`, `aufwand` (zu groß, zu lange oder
  * zu viel Speicher) und `stoerung` (der Prozess ließ sich nicht starten oder brach ab; ein neuer Versuch kann gelingen)
  */
-export type SeitenGrund = "unlesbar" | "passwort" | "aufwand" | "stoerung";
+export type SeitenGrund = "unlesbar" | "passwort" | "aufwand" | "stoerung" | "ausgelastet";
 
 export interface Seitengroesse {
   /** In Punkt (1/72 Zoll), bei einem Bild in Pixeln: Es zählt nur das Verhältnis */
@@ -30,6 +30,7 @@ export const SEITEN_MELDUNG: Record<SeitenGrund, string> = {
   passwort: "Das PDF ist mit einem Passwort geschützt. Die Vorschau kann es nicht öffnen.",
   aufwand: "Das PDF ist für die Vorschau zu groß oder zu aufwendig.",
   stoerung: "Die Vorschau ließ sich nicht erzeugen.",
+  ausgelastet: "Die Vorschau ist gerade ausgelastet.",
 };
 
 /** Quellen eines Seitenbilds für `srcset`: jede angebotene Breite mit ihrer Angabe in `w` */
@@ -81,3 +82,23 @@ export const seitenStand = (aktuell: number, seiten: number): string => `Seite $
 
 /** Das Wort, das ein Klick in die Textebene meint: keines, wenn dabei Text markiert wurde. Wer markiert, wollte nicht klicken */
 export const geklicktesWort = <W>(wort: W | null, auswahl: { isCollapsed: boolean } | null): W | null => (auswahl?.isCollapsed === false ? null : wort);
+
+/** Lädt Text oder Fundstellen nach, wenn die Vorschau wieder Platz hat. Beim Verlassen endet auch ein wartender Versuch. */
+export function ladeVorschaudaten<T extends object>(laden: () => Promise<T | null | "ausgelastet">, fertig: (wert: T | null) => void): () => void {
+  let gilt = true;
+  let timer: ReturnType<typeof setTimeout>;
+  let pause = 500;
+  async function versuch() {
+    const antwort = await laden().catch(() => null);
+    if (!gilt) return;
+    if (antwort === "ausgelastet") {
+      timer = setTimeout(versuch, pause);
+      pause = Math.min(8000, pause * 2);
+    } else fertig(antwort);
+  }
+  void versuch();
+  return () => {
+    gilt = false;
+    clearTimeout(timer);
+  };
+}

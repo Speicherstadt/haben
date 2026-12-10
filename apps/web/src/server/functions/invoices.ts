@@ -11,6 +11,7 @@ import {
 import { createServerFn } from "@tanstack/react-start";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
+import { bankkontoStand } from "../../lib/kontenkarten.ts";
 import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
 import { buchungenZu } from "../modules/buchhaltung/index.ts";
 import { kleinunternehmerStand, openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
@@ -105,8 +106,11 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
         purpose: a.purpose,
         openCount: a.openCount,
         staleOpenCount: a.staleOpenCount,
-        balance: a.lastImport?.closingBalance ?? null,
+        // Ein Zahlungsdienstleister steht hier weiter ohne Stand; ein Bankkonto wie auf seiner Karte (#2735)
+        balance: a.purpose === "zahlungsdienstleister" ? (a.lastImport?.closingBalance ?? null) : bankkontoStand(a),
         balanceDate: a.lastImport?.periodTo ?? null,
+        /** Der Stand ist kein Endsaldo eines Imports, sondern Anfangsbestand plus Umsätze (#2735) */
+        balanceFromOpening: a.lastImport?.closingBalance == null && a.providerOpening !== null,
       })),
     };
   });

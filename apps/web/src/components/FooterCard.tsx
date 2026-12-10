@@ -105,7 +105,9 @@ export function FooterCard({
           ...(info ? { legalPosition: position } : {}),
         },
       });
-      await router.invalidate();
+      // Erst mit dem neuen Stand melden: Ohne sync lädt der Router im Hintergrund nach, und dieser Stand überschriebe
+      // danach, was jemand gleich nach der Meldung ändert
+      await router.invalidate({ sync: true });
     }, "Fußzeile gespeichert. Sie gilt für alle Belege, die ab jetzt festgeschrieben werden.");
 
   return (

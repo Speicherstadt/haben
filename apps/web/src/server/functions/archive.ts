@@ -20,7 +20,6 @@ import {
 import {
   cancelImport,
   connectionStatus,
-  legacyVoucherDetail,
   listLegacyVouchers,
   reconciliation,
   removeApiKey,
@@ -324,15 +323,6 @@ export const getLegacyVouchers = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => listLegacyVouchers(data));
-
-export const getLegacyVoucher = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .validator(({ id }: { id: string }) => ({ id: detailId(id) }))
-  .handler(async ({ data }) => {
-    const detail = await legacyVoucherDetail(data.id);
-    if (!detail) throw notFound();
-    return detail;
-  });
 
 export const decideLegacyAccountingType = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

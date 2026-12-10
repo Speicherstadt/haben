@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { currentDay, currentYear } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, faktenZeigen, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
 
@@ -55,6 +56,7 @@ async function finalInvoice(page: Page, advance: Invoice): Promise<Invoice> {
   const deduction = page.getByRole("checkbox", { name: `Abschlagsrechnung ${advance.number}` });
   await expect(deduction).toBeChecked();
   await page.getByLabel("Rechnungsdatum", { exact: true }).fill(currentDay());
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Leistung von", { exact: true }).fill(currentDay());
   await bezeichnungFeld(page, 1).fill("Projekt Klintwerk vollständig erbracht");
   await page.getByLabel("Menge Position 1").fill("1");

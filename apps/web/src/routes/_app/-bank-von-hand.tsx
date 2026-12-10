@@ -1,3 +1,4 @@
+import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
 import { amountError, formatDecimal, formatEuro, parseEuro } from "@haben/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,7 +24,7 @@ import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
  * Mit Vorlage (von Rechnung oder Beleg aus, „Zahlung von Hand eintragen“, `?rechnung=` bzw. `?beleg=`) ist der Dialog gleich
  * offen und vorbelegt; Schließen nimmt die Vorlage wieder aus der Adresse.
  */
-export function useVonHand(data: Pick<Data, "accounts" | "vonHandKonten" | "vonHandVorlage" | "accountId">) {
+export function useVonHand(data: Pick<Data, "accounts" | "gbrPartners" | "vonHandKonten" | "vonHandVorlage" | "accountId">) {
   const navigate = useNavigate({ from: "/bank" });
   const [eintragenFuer, setEintragenFuer] = useState<string | null>(null);
   const konto = data.accounts.find((a) => a.id === eintragenFuer);
@@ -33,6 +34,7 @@ export function useVonHand(data: Pick<Data, "accounts" | "vonHandKonten" | "vonH
   const eintragenDialog =
     vorlage && zahlungKonten.length > 0 ? (
       <UmsatzEintragenDialog
+        partners={data.gbrPartners}
         konten={zahlungKonten}
         kontoId={zahlungKonten.some((a) => a.id === data.accountId) ? data.accountId! : zahlungKonten[0]!.id}
         vorlage={vorlage}
@@ -52,12 +54,14 @@ type Vorlage = NonNullable<Data["vonHandVorlage"]>;
  * beim Eintragen dem Posten zugeordnet.
  */
 function UmsatzEintragenDialog({
+  partners,
   konten,
   kontoId,
   vorlage,
   onClose,
 }: {
-  konten: readonly { id: string; name: string }[];
+  partners?: Data["gbrPartners"];
+  konten: readonly Pick<Data["accounts"][number], "id" | "name" | "purpose">[];
   kontoId: string;
   vorlage: Vorlage | null;
   onClose: () => void;
@@ -69,12 +73,14 @@ function UmsatzEintragenDialog({
   const [id] = useState(() => crypto.randomUUID());
   const [kontoWahl, setKontoWahl] = useState(kontoId);
   const konto = konten.find((a) => a.id === kontoWahl) ?? konten[0]!;
+  const partner = useGbrPartnerFeld(vorlage && konto.purpose === "privat" ? partners : null);
   const [richtung, setRichtung] = useState<Richtung>(vorlage && vorlage.amount > 0 ? "eingang" : "ausgang");
   const [fehler, setFehler] = useState<{ betrag?: string; server?: string }>({});
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!partner.check() || !event.currentTarget.reportValidity()) return;
     const form = new FormData(event.currentTarget);
     const betrag = parseEuro(String(form.get("betrag")));
     if (betrag === null || betrag <= 0) return setFehler({ betrag: amountError("den Betrag ohne Vorzeichen", 119_00) });
@@ -92,6 +98,7 @@ function UmsatzEintragenDialog({
           counterpartyIban: String(form.get("iban")),
           reference: String(form.get("fundstelle")),
           ...(vorlage ? { ziel: vorlage.ziel } : {}),
+          partnerNumber: partner.partnerNumber,
         },
       });
       onClose();
@@ -109,7 +116,7 @@ function UmsatzEintragenDialog({
 
   return (
     <FormDialog open title={vorlage ? `Zahlung von Hand eintragen: ${vorlage.titel}` : `Umsatz eintragen: ${konto.name}`} onClose={onClose}>
-      <form onSubmit={(e) => void onSubmit(e)} aria-label={vorlage ? "Zahlung von Hand eintragen" : "Umsatz eintragen"}>
+      <form ref={partner.form} noValidate onSubmit={(e) => void onSubmit(e)} aria-label={vorlage ? "Zahlung von Hand eintragen" : "Umsatz eintragen"}>
         <p className="small muted" style={{ margin: 0 }}>
           {vorlage &&
             `Haben trägt die Zahlung als Umsatz auf dem Konto ein und ordnet sie ${vorlage.ziel.kind === "invoice" ? "der Rechnung" : "dem Beleg"} zu. `}
@@ -117,6 +124,7 @@ function UmsatzEintragenDialog({
           änderst du nicht; einen Fehler hebst du mit Stornieren auf.
         </p>
         <KontoUndRichtung vorlage={vorlage} konten={konten} konto={konto} setKonto={setKontoWahl} richtung={richtung} setRichtung={setRichtung} />
+        {partner.feld}
         <UmsatzFelder vorlage={vorlage} betragFehler={fehler.betrag} />
         {fehler.server && (
           <p className="error" role="alert" style={{ margin: 0 }}>

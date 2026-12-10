@@ -16,6 +16,12 @@ const ANSWER: Extraction = {
   lieferantUstId: "DE812871812",
   lieferantIban: null,
   lieferantIbanFundstelle: null,
+  // Anschrift und E-Mail nennt die Antwort nicht; das Schema setzt sie auf null (#330)
+  lieferantStrasse: null,
+  lieferantPlz: null,
+  lieferantOrt: null,
+  lieferantLand: null,
+  lieferantEmail: null,
   empfaenger: null,
   empfaengerUstId: null,
   rechnungsnummer: "R0018834512",

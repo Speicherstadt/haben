@@ -22,7 +22,7 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
  */
 
 // „Kein Beleg“ (#2353) gibt die API nicht aus; ein einzelner Beleg kommt ohne die Spalte der Liste
-type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg">;
+type ListRow = Omit<Awaited<ReturnType<typeof listDocuments>>[number], "splitCount" | "ownAccount" | "keinBeleg" | "kursMonat">;
 /** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &
   Awaited<ReturnType<typeof documentCancellation>> & { company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> };

@@ -1,4 +1,4 @@
-import { amountError, formatEuro, parseEuro } from "@haben/core";
+import { amountError, formatEuro, kz83LautProtokollPasst, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
@@ -14,16 +14,22 @@ import { FilePicker } from "../FilePicker.tsx";
 /**
  * Abgabe außerhalb von Haben vermerken (XML-Import in Mein ELSTER, Erweiterung, KI-Assistent): Tag, Transferticket,
  * Kz 83 und Protokoll aus Mein ELSTER. Danach ist die Anmeldung festgeschrieben wie nach einer Übermittlung über ERiC.
+ * Bei einer berechneten Anmeldung nimmt Haben auch Kz 83 aus der gebuchten Steuer an, wie DATEV sie meldet (#2646).
  */
 export function AbgabeVermerken({
   returnId,
   kz83,
+  kz83WieGebucht,
+  source,
   blocked,
   today,
   onFiled,
 }: {
   returnId: string;
   kz83: number;
+  /** Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro */
+  kz83WieGebucht: number;
+  source: "berechnet" | "manuell";
   blocked: boolean;
   today: string;
   onFiled: () => void;
@@ -39,6 +45,9 @@ export function AbgabeVermerken({
   const [file, setFile] = useState<File | null>(null);
   const [confirming, setConfirming] = useState(false);
   const parsed = parseEuro(zahllast);
+  // Trifft Kz 83 laut Protokoll die gebuchte Steuer, sagt die Bestätigung, welcher Wert gilt
+  const rundung = parsed !== null && parsed !== kz83 && kz83LautProtokollPasst({ source, kz83 }, parsed, kz83WieGebucht) ? parsed - kz83 : 0;
+  const gebuchtAnders = source === "berechnet" && kz83WieGebucht !== kz83;
   const ready = !blocked && filedOn !== "" && ticket.trim() !== "" && zahllast.trim() !== "" && parsed !== null && file !== null;
   const { form, error, check } = useSubmitCheck({
     filedOn: filedOn === "" ? "Wähle den Tag der Abgabe." : filedOn > today ? `Wähle einen Tag bis ${formatDate(today)}.` : null,
@@ -83,7 +92,16 @@ export function AbgabeVermerken({
       </Field>
       <Field
         label="Kz 83 laut Protokoll"
-        hint={<>Muss der Voranmeldung entsprechen ({formatEuro(kz83)}), sonst lehnt Haben den Vermerk ab.</>}
+        hint={
+          gebuchtAnders ? (
+            <>
+              Laut Voranmeldung {formatEuro(kz83)}, aus der gebuchten Steuer {formatEuro(kz83WieGebucht)} (so meldet etwa DATEV). Einer der beiden muss es sein,
+              sonst lehnt Haben den Vermerk ab.
+            </>
+          ) : (
+            <>Muss der Voranmeldung entsprechen ({formatEuro(kz83)}), sonst lehnt Haben den Vermerk ab.</>
+          )
+        }
         error={error("zahllast")}
       >
         {(control) => <input {...control} inputMode="decimal" className="amount" value={zahllast} onChange={(event) => setZahllast(event.target.value)} />}
@@ -115,6 +133,12 @@ export function AbgabeVermerken({
         onConfirm={abgabeVermerken}
         onClose={() => setConfirming(false)}
       >
+        {rundung !== 0 && (
+          <p>
+            Kz 83 laut Protokoll ist die gebuchte Steuer und weicht um {formatEuro(Math.abs(rundung))} von Haben ({formatEuro(kz83)}) ab. Haben übernimmt den
+            Wert aus dem Protokoll als Rundung der Bemessungsgrundlagen.
+          </p>
+        )}
         <p>Haben schreibt die Voranmeldung fest. Ändern lässt sie sich danach nicht mehr; Korrekturen gehen nur über eine berichtigte Anmeldung.</p>
       </ConfirmDialog>
     </form>

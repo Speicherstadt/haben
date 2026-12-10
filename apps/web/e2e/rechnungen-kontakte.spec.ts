@@ -24,6 +24,7 @@ import {
   weitereAngabenOeffnen,
   belegLoeschen,
 } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { eingabeNachAktion, fokusNachFehlschlag } from "./felder-sperre.ts";
@@ -228,6 +229,7 @@ test("Gliederung: Überschrift, ausgeblendeter Preis und Zwischensumme über das
 
 test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Festschreiben (#1253)", async () => {
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   for (const feld of ["Leistung von", "Leistung bis"]) {
     await expect(page.getByLabel(feld, { exact: true })).toHaveAccessibleDescription(
       /^Tag oder Zeitraum der Leistung\. Beide leer: Auf der Rechnung steht das Rechnungsdatum; eine Zahlung vor der Leistung erkennt Haben dann nicht als Vorauszahlung\. Eingetragen, auch am Rechnungsdatum: Die Steuer auf eine Zahlung vor der Leistung entsteht im Voranmeldungszeitraum der Zahlung\. Vorauszahlung auf normale Rechnungen$/,
@@ -253,6 +255,7 @@ test("Rechnungskopf: Hinweise zu Leistungszeitraum, Format, Fremdwährung und Fe
 
 test("Angebot: Hinweis zum Leistungszeitraum nennt kein Rechnungsdatum (#1253)", async () => {
   await go("/angebote/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   const hinweis = await page.getByLabel("Leistung von", { exact: true }).evaluate((el) => el.getAttribute("aria-describedby"));
   expect(hinweis).not.toBeNull();
   await expect(page.getByLabel("Leistung von", { exact: true })).not.toHaveAccessibleDescription(/Rechnungsdatum/);
@@ -430,6 +433,7 @@ test("Kunde mit Rechnungen auf Englisch", async () => {
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
 
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   const sprache = page.getByRole("combobox", { name: /^Sprache/ });
   await expect(sprache).toHaveValue("de");
   await kundeWaehlen(page, "Harbour Labs Ltd · London");
@@ -1524,6 +1528,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   // Rechnung schreiben: die Vorgabe steht drin, die andere gespeicherte ist wählbar und geht in die Vorschau
   await page.locator(".main > .page-head").getByRole("link", { name: "Rechnung schreiben" }).click();
   await page.waitForURL(/\/rechnungen\/neu\?kunde=[0-9a-f-]{36}$/);
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await expect(page.getByLabel("Gespeicherte Anschrift", { exact: true })).toBeChecked();
   const auswahl = page.getByRole("combobox", { name: "Gespeicherte Lieferanschrift" });
   await expect(auswahl).toHaveText(/Rheinpixel GmbH, Lager Deutz/);
@@ -1545,6 +1550,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   const entwurf = page.url();
   await warteAufSeite(page);
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await expect(auswahl).toHaveText(/Baustelle Rheinauhafen/);
 
   // Am Handy: die gespeicherte am Kontakt ändern; der Entwurf behält seine Kopie, jetzt als „Nur für diesen Beleg“
@@ -1566,6 +1572,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await expect(karte.getByText("Lieferanschrift „Baustelle Rheinauhafen“ gespeichert.")).toBeVisible();
   await expect(aendern).toBeFocused();
   await go(entwurf);
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await expect(page.getByLabel("Nur für diesen Beleg", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Straße und Hausnummer")).toHaveValue("Harry-Blum-Platz 2");
   await editorMenue(page, "Entwurf löschen");

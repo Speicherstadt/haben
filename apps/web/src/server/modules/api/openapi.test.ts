@@ -221,7 +221,7 @@ describe("OpenAPI-Beschreibung der REST-API", () => {
     expect(get.security).toEqual([{ token: ["belege:lesen"] }]);
     expect(post).toMatchObject({ security: [{ token: ["belege:anlegen"] }] });
     const status = (doc.components.schemas.Document as { properties: Record<string, { enum?: string[]; description?: string }> }).properties.status!;
-    expect(status.enum).toEqual(["neu", "gebucht"]);
+    expect(status.enum).toEqual(["neu", "gebucht", "wartend"]);
     expect(status.description).toMatch(/Zu prüfen/);
   });
 

@@ -3,9 +3,9 @@
  * im Intervall Eingangsbelege an. Termine wie bei wiederkehrenden Rechnungen (recurring.ts): Ankertag, der 31. wird in
  * kürzeren Monaten zum Monatsende und springt danach zurück, verpasste Termine werden nachgeholt.
  */
-import { positionenAusSaetzen, verweisIssues } from "./beleg-positionen.ts";
+import { verweisIssues } from "./beleg-positionen.ts";
 import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
-import { taxIncluded, type BasisPoints, type Cents, type Prozent } from "./money.ts";
+import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
 import { recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
 
@@ -99,39 +99,6 @@ function verweisProbleme(amounts: readonly DauerbelegBetrag[]): string[] {
   // Ein Verweis auf keine Zeile wird Platz 0: verweisIssues nennt ihn wie einen Verweis ins Leere am Beleg
   const positionen = amounts.map((a) => ({ category: a.category ?? null, taxRate: a.taxRate, parentId: a.parentKey ? (platz.get(a.parentKey) ?? 0) : null }));
   return verweisIssues(positionen).map((issue) => issue.replace("dieses Belegs", "dieser Vorlage"));
-}
-
-/**
- * Stellt eine Vorlage aus der Zeit vor den Positionen um (#1975): Zeilen ohne eigene Kategorie, der Privatanteil in
- * Prozent an der Vorlage. Der Lauf teilte jeden Satz mit Betrag in eine Position mit der Kategorie der Vorlage und eine
- * Entnahme (positionenAusSaetzen), den höchsten Satz zuerst. Genau diese Positionen werden die Zeilen der Vorlage, so
- * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). Jede Zeile bekommt einen Schlüssel, die Entnahme
- * verweist auf die Zeile, aus der sie abgeteilt ist. null, wenn eine Zeile mit Betrag schon eine Kategorie trägt (dann
- * galt der Prozentsatz schon vorher nicht mehr) oder eine Zeile einen Schlüssel hat.
- */
-export function dauerbelegAlsPositionen(
-  vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] },
-  neuerSchluessel: () => string,
-): DauerbelegBetrag[] | null {
-  // Wie der Lauf bisher: Zeilen ohne Betrag fielen vor der Frage weg, ob eine Zeile eine eigene Kategorie trägt. Ein
-  // Schlüssel heißt: schon umgestellt oder im Formular gespeichert, auch mit unbekannter Kategorie der Vorlage
-  if (vorlage.amounts.some((a) => a.key !== undefined)) return null;
-  const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
-  if (saetze.some((a) => a.category != null)) return null;
-  const positionen = positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze);
-  // Unbekannte Kategorie ohne jeden Betrag: Der Lauf legte keine Position an; die Zeilen bleiben, nur der Prozentwert geht
-  if (positionen.length === 0) return null;
-  const keys = positionen.map(() => neuerSchluessel());
-  // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
-  return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
-    taxRate,
-    net,
-    tax,
-    category,
-    description: "",
-    key: keys[i]!,
-    ...(parentId ? { parentKey: keys[parentId - 1]! } : {}),
-  }));
 }
 
 /**

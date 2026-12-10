@@ -3,10 +3,8 @@ import {
   ACCOUNTS,
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
-  assetAccount,
   CURRENCY_CODE,
   CUSTOM_RATE_MAX,
-  abziehbareSteuer,
   BELEGKATEGORIEN,
   parseExchangeRate,
   periodRange,
@@ -57,8 +55,9 @@ import {
   wirksameVorsteuer,
 } from "./belegbuchung.ts";
 import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
+import { anlageAusBeleg } from "./beleg-anlage.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
-import { documentAssetMethod, erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
+import { erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
 import {
   belegKategorie,
@@ -70,7 +69,7 @@ import {
   sperreEigeneKonten,
   sperreKostenstellen,
 } from "./positionen.ts";
-import { resolveRate } from "./kurs.ts";
+import { kursAusstehend, resolveRate } from "./kurs.ts";
 import { belegZahlungBuchen, zahlungGetrennt } from "./belegzahlung.ts";
 import { LAUT_BELEG, lautBelegAus, ohneVerworfeneSaetze } from "./laut-beleg.ts";
 
@@ -334,6 +333,10 @@ async function applyFields(
         averageTaxRateApplies,
         ...(reverseCharge && !doc.reverseCharge ? { reverseCharge } : {}),
         extractedBy,
+        // Ein wartender Beleg ist wieder zu prüfen: Gebucht wird nur, was der Nutzer freigegeben hat
+        status: "neu",
+        gbrPartnerNumber: null,
+        wartendVon: null,
         extractionStatus: "fertig",
         extractionQueuePosition: null,
         extractionError: warnings.length > 0 ? warnings.join(" · ") : null,
@@ -646,6 +649,10 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
     .set({
       ...fields,
       ...rate,
+      // Geändert ist nicht mehr, was zum Buchen freigegeben wurde: Ein wartender Beleg ist wieder zu prüfen
+      status: "neu",
+      gbrPartnerNumber: null,
+      wartendVon: null,
       // Kontierung und Privatanteil stehen nur in den Positionen (#1975)
       category: null,
       ownAccountId: null,
@@ -719,7 +726,19 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   const vorsteuerAbzug = wirksameBetraege.some((a) => a.vorsteuerAnteil > 0);
   // Vor der Prüfung, die die Anlage an diesem Tag prüft; ohne Belegdatum lehnt die Prüfung ab
   const tag = await belegBuchungstagIn(tx, doc, company);
-  await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag);
+  // Kurs des Monats noch nicht veröffentlicht: Alles andere muss passen, dann wartet der Beleg und applyPublishedRates
+  // bucht ihn mit dem Kurs, sobald er da ist. Jede Änderung am Beleg nimmt das zurück (updateDocumentIn)
+  const kursMonat = kursAusstehend(doc, company.tageskurs);
+  await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag, kursMonat !== null);
+  if (kursMonat) {
+    // Wer freigibt, gibt auch die spätere Buchung frei: Der Akteur der Transaktion bleibt am Beleg (siehe wartendBuchen)
+    const [{ actor }] = (await tx.execute(sql`select current_setting('haben.actor', true) as actor`)) as unknown as [{ actor: string | null }];
+    await tx
+      .update(schema.documents)
+      .set({ status: "wartend", gbrPartnerNumber: optionen.gbrPartnerNumber ?? null, wartendVon: actor || null, wartendFehler: null, updatedAt: new Date() })
+      .where(eq(schema.documents.id, id));
+    return;
+  }
   const buchungstag = tag!;
 
   // Je Satz die Beträge vom Beleg übernehmen, nicht nachrechnen: die Steuer steht auf der Rechnung.
@@ -758,25 +777,9 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
     await tx.update(schema.documentAmounts).set({ vorsteuerAnteil: a.vorsteuerAnteil }).where(eq(schema.documentAmounts.id, a.id));
   await tx
     .update(schema.documents)
-    .set({ status: "gebucht", vorsteuerAbzug, vorsteuerAnteil, lockedAt: now, updatedAt: now })
+    .set({ status: "gebucht", gbrPartnerNumber: null, wartendVon: null, wartendFehler: null, vorsteuerAbzug, vorsteuerAnteil, lockedAt: now, updatedAt: now })
     .where(eq(schema.documents.id, id));
-  if (asset) {
-    const kontierung = einzigePosition(positionen);
-    await tx.insert(schema.assets).values({
-      name: asset.name,
-      kind: asset.kind,
-      method: asset.method,
-      account: assetAccount(asset.kind, asset.method, company.kontenrahmen),
-      // Mit der Buchung, damit Anlagenkonto und Anlagenverzeichnis im selben Jahr stehen (Erwerb mit später Rechnung, #2139)
-      acquisitionDate: buchungstag,
-      // Nicht abziehbare Vorsteuer gehört zu den Anschaffungskosten (§ 9b Abs. 1 EStG).
-      cost: totals.net + wirksameBetraege.reduce((sum, a) => sum + a.tax - abziehbareSteuer(a.tax, a.vorsteuerAnteil), 0),
-      ...documentAssetMethod(asset, buchungstag),
-      documentId: id,
-      kost1Id: kontierung?.kost1Id ?? null,
-      kost2Id: kontierung?.kost2Id ?? null,
-    });
-  }
+  if (asset) await anlageAusBeleg(tx, id, asset, positionen, company, buchungstag, totals.net, wirksameBetraege);
 }
 
 /** Nur ungebuchte Belege lassen sich löschen; die Datei geht mit, solange sie sonst niemand nutzt. */

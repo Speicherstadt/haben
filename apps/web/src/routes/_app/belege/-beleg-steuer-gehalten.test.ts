@@ -2,6 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import {
   aenderePosition,
+  aenderePositionen,
   beruehrteSaetze,
   neuePosition,
   positionenFuerSpeichern,
@@ -10,6 +11,7 @@ import {
   type SteuerLautBeleg,
   wechsleBasis,
 } from "./-beleg-positionen.ts";
+import { entnahmenJeSatz, neuerAnteil } from "./-beleg-privatanteil.ts";
 import { basisWechseln, ohneSaetze, saetzeDerEntfernten } from "./-beleg-steuer-gehalten.ts";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -60,6 +62,18 @@ describe("Festgehaltene Steuer beim Umschalten brutto ↔ netto (#1975)", () => 
     // Festgehalten ergäbe das für 100,00 € netto 14,79 € Steuer
     expect(saetzeDerPositionen(bleiben, halten, "netto")?.[0]?.tax).toBe(1_479);
     expect(saetzeDerPositionen(bleiben, ohneSaetze(halten, [700]), "netto")).toEqual([{ taxRate: 700, net: 10_000, tax: 700, berechnet: 700 }]);
+  });
+
+  it("netto → brutto: die Steuer des Satzes verteilt sich auf die Positionen, „laut Beleg“ und „gerechnet“ stimmen überein", () => {
+    // Zweimal 10,03 € netto zu 19 %: 20,06 € netto, Steuer des Satzes 3,81 €; je Position gerundet wären es 2 × 1,91 €
+    const erste = aenderePosition({ ...neuePosition([], 1900), category: "buero" }, { betrag: "10,03" }, "netto");
+    const zweite = aenderePosition(neuePosition([erste], 1900), { betrag: "10,03" }, "netto");
+    expect(saetzeDerPositionen([erste, zweite], {}, "netto")).toEqual([{ taxRate: 1900, net: 2_006, tax: 381, berechnet: 381 }]);
+    const { positionen, halten } = basisWechseln([erste, zweite], {}, "netto", "brutto");
+    expect(halten).toEqual({});
+    expect(positionen.map((p) => p.betrag)).toEqual(["11,93", "11,94"]);
+    // Das Gesamt bleibt 23,87 € wie netto, und die Steuer folgt den Beträgen ohne Abweichung
+    expect(saetzeDerPositionen(positionen, halten, "brutto")).toEqual([{ taxRate: 1900, net: 2_006, tax: 381, berechnet: 381 }]);
   });
 
   it("eine eingetippte Steuer laut Beleg bleibt beim Umschalten, Haben hält nichts zusätzlich fest", () => {
@@ -193,5 +207,116 @@ describe("Leere Zeile beim Umschalten (#1975)", () => {
     // Eine eingetippte Null ist ein Betrag: Sie bleibt und zählt
     const null0 = wechsleBasis([erste!, aenderePosition(neuePosition([erste!], 1900), { betrag: "0" }, "brutto")], "netto");
     expect(null0.map((p) => p.betrag)).toEqual(["111,21", "0,00"]);
+  });
+});
+
+describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
+  /** Position zu 19 %, netto eingegeben */
+  const netto = (betrag: string) => aenderePosition({ ...neuePosition([], 1900), category: "buero" }, { betrag }, "netto");
+  const cent = (text: string) => Math.round(Number(text.replace(",", ".")) * 100);
+
+  it("Kauf und Gutschrift im selben Satz: jedes Brutto ist Netto plus eigene Steuer", () => {
+    expect(wechsleBasis([netto("100,00"), netto("-100,00")], "brutto").map((p) => p.betrag)).toEqual(["119,00", "-119,00"]);
+    expect(wechsleBasis([netto("100,00"), netto("-95,03")], "brutto").map((p) => p.betrag)).toEqual(["119,00", "-113,09"]);
+  });
+
+  it("viele kleine Positionen: je Brutto höchstens ein Cent neben Netto plus eigener Steuer, kein Vorzeichen kippt", () => {
+    const positionen = Array.from({ length: 20 }, () => netto("0,03"));
+    const brutto = wechsleBasis(positionen, "brutto").map((p) => cent(p.betrag));
+    for (const b of brutto) expect(Math.abs(b - 4)).toBeLessThanOrEqual(1);
+    // 20 × 0,03 € = 0,60 €, Steuer des Satzes 0,11 €
+    expect(brutto.reduce((summe, b) => summe + b, 0)).toBe(71);
+  });
+
+  it("der Rundungscent geht an eine Position ohne Privatanteil, die Entnahme bleibt wie netto", () => {
+    const erste = netto("10,03");
+    const mitAnteil = aenderePositionen([erste, neuerAnteil(erste.key, 9001, "40", 1900), netto("10,03")], 9001, { prozent: "40" }, "netto");
+    const entnahme = (basis: "netto" | "brutto", positionen: PositionState[]) => positionenFuerSpeichern(positionen, basis).find((z) => z.parentId !== null);
+    const umgeschaltet = wechsleBasis(mitAnteil, "brutto");
+    expect(umgeschaltet.filter((p) => p.betrag !== "").map((p) => p.betrag)).toEqual(["11,94", "11,93"]);
+    expect(entnahme("brutto", umgeschaltet)).toMatchObject(entnahme("netto", mitAnteil)!);
+  });
+
+  it("auch eine Position ohne Rundungsrest nimmt den Cent, bevor ihn eine Entnahme bekommt", () => {
+    // 10,02 € und 20,02 € zu je 50 % privat, daneben 100,00 € betrieblich ohne Rest: 24,71 € Steuer des Satzes gegen 24,70 €
+    const erste = netto("10,02");
+    const zweite = netto("20,02");
+    const mitAnteilen = aenderePositionen(
+      aenderePositionen(
+        [erste, neuerAnteil(erste.key, 9001, "50", 1900), zweite, neuerAnteil(zweite.key, 9002, "50", 1900), netto("100,00")],
+        9001,
+        { prozent: "50" },
+        "netto",
+      ),
+      9002,
+      { prozent: "50" },
+      "netto",
+    );
+    const steuern = (basis: "netto" | "brutto", positionen: PositionState[]) =>
+      positionenFuerSpeichern(positionen, basis)
+        .filter((z) => z.parentId !== null)
+        .map((z) => z.tax);
+    expect(steuern("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(steuern("netto", mitAnteilen));
+  });
+
+  it("eine ganz private Position nimmt keinen Cent, den eine betriebliche nehmen könnte", () => {
+    // 10,02 € und 20,02 € zu je 40 % privat, daneben 100,00 € ganz privat: abziehbar bleibt dieselbe Vorsteuer
+    const erste = netto("10,02");
+    const zweite = netto("20,02");
+    const ganzPrivat = aenderePosition({ ...neuePosition([], 1900), category: "privatentnahme" }, { betrag: "100,00" }, "netto");
+    const mitAnteilen = aenderePositionen(
+      aenderePositionen(
+        [erste, neuerAnteil(erste.key, 9001, "40", 1900), zweite, neuerAnteil(zweite.key, 9002, "40", 1900), ganzPrivat],
+        9001,
+        { prozent: "40" },
+        "netto",
+      ),
+      9002,
+      { prozent: "40" },
+      "netto",
+    );
+    // Die Vorschau zieht die Entnahmen von der Steuer des Satzes ab (betrieblichJeSatz): Sie müssen gleich bleiben
+    const privat19 = (basis: "netto" | "brutto", positionen: PositionState[]) => entnahmenJeSatz(positionen, basis, () => true)?.get(1900);
+    expect(privat19("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(privat19("netto", mitAnteilen));
+  });
+
+  it("eine betriebliche Position nimmt den Cent auch gegen ihren Rundungsrest, bevor ihn eine Entnahme bekommt", () => {
+    // 10,60 € und 10,60 € zu je 40 % privat (Rest je +0,40 Cent), daneben 100,10 € betrieblich (Rest −0,10 Cent):
+    // 23,05 € Steuer des Satzes gegen 23,04 € je Position gerundet. Die betriebliche weicht so auch nur einen Cent ab.
+    const erste = netto("10,60");
+    const zweite = netto("10,60");
+    const mitAnteilen = aenderePositionen(
+      aenderePositionen(
+        [erste, neuerAnteil(erste.key, 9001, "40", 1900), zweite, neuerAnteil(zweite.key, 9002, "40", 1900), netto("100,10")],
+        9001,
+        { prozent: "40" },
+        "netto",
+      ),
+      9002,
+      { prozent: "40" },
+      "netto",
+    );
+    const entnahmen = (basis: "netto" | "brutto", positionen: PositionState[]) =>
+      positionenFuerSpeichern(positionen, basis)
+        .filter((z) => z.parentId !== null)
+        .map((z) => ({ net: z.net, tax: z.tax }));
+    expect(entnahmen("brutto", wechsleBasis(mitAnteilen, "brutto"))).toEqual(entnahmen("netto", mitAnteilen));
+  });
+
+  it("eine ganz private Position nimmt den Cent nicht, solange eine Position mit Privatanteil ihn nehmen kann", () => {
+    // 10,10 € zu 40 % privat (Rest −0,10 Cent), daneben 10,60 € ganz privat (Rest +0,40 Cent) und 10,60 € ganz privat:
+    // 5,93 € Steuer des Satzes gegen 5,92 €; abziehbar bleibt dieselbe Vorsteuer wie netto
+    const erste = netto("10,10");
+    const privat = (betrag: string) => aenderePosition({ ...neuePosition([], 1900), category: "privatentnahme" }, { betrag }, "netto");
+    const mitAnteil = aenderePositionen([erste, neuerAnteil(erste.key, 9001, "40", 1900), privat("10,60"), privat("10,60")], 9001, { prozent: "40" }, "netto");
+    const privat19 = (basis: "netto" | "brutto", positionen: PositionState[]) => entnahmenJeSatz(positionen, basis, () => true)?.get(1900);
+    expect(privat19("brutto", wechsleBasis(mitAnteil, "brutto"))).toEqual(privat19("netto", mitAnteil));
+  });
+
+  it("50 % privat neben einer Gutschrift gleicher Höhe: die Entnahme behält ihre Steuer", () => {
+    const kauf = netto("100,00");
+    const mitAnteil = aenderePositionen([kauf, neuerAnteil(kauf.key, 9001, "50", 1900), netto("-100,00")], 9001, { prozent: "50" }, "netto");
+    const nachher = positionenFuerSpeichern(wechsleBasis(mitAnteil, "brutto"), "brutto").find((z) => z.parentId !== null);
+    expect(nachher).toMatchObject({ net: 5_000, tax: 950 });
   });
 });

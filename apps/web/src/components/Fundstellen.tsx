@@ -1,4 +1,5 @@
 import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ladeVorschaudaten } from "../lib/belegseiten.ts";
 import type { Fundstelle, Fundstellen as FundstellenDaten } from "../lib/fundstellen.ts";
 import { nrLagen } from "../lib/fundstellen-lagen.ts";
 import { Icon } from "./Icon.tsx";
@@ -42,7 +43,7 @@ export function FundstellenAnbieter({
   belegId: string;
   pdf: boolean;
   stand: string;
-  laden: (belegId: string) => Promise<FundstellenDaten | null>;
+  laden: (belegId: string) => Promise<FundstellenDaten | null | "ausgelastet">;
   children?: ReactNode;
 }) {
   const [daten, setDaten] = useState<FundstellenDaten | null>(null);
@@ -53,19 +54,9 @@ export function FundstellenAnbieter({
   useEffect(() => {
     zeigen(null);
     waehlen(null);
-    if (!pdf) {
-      setDaten(null);
-      return;
-    }
-    let gilt = true;
-    laden(belegId).then(
-      (neu) => gilt && setDaten(neu),
-      // Ohne Fundstellen bleibt der Beleg, wie er war
-      () => gilt && setDaten(null),
-    );
-    return () => {
-      gilt = false;
-    };
+    setDaten(null);
+    if (!pdf) return;
+    return ladeVorschaudaten(() => laden(belegId), setDaten);
   }, [belegId, pdf, stand, laden]);
   const wert = useMemo(
     () =>

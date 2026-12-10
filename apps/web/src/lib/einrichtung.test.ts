@@ -16,6 +16,7 @@ const neu: Stand = {
   rechtsform: "einzelunternehmen",
   einkunftsart: null,
   kleinunternehmer: false,
+  regelbesteuerungAb: null,
   versteuerung: "ist",
   ohneVorsteuerabzug: false,
   kontenrahmen: "SKR03",
@@ -30,6 +31,7 @@ const neu: Stand = {
 const nichts: Antworten = {
   selbstaendig: null,
   kleinunternehmer: null,
+  regelbesteuerungAb: null,
   versteuerung: null,
   voranmeldung: null,
   ohneVorsteuerabzug: null,
@@ -61,6 +63,7 @@ describe("antwortenAus", () => {
     expect(antwortenAus(stand)).toEqual({
       selbstaendig: "freiberufler",
       kleinunternehmer: false,
+      regelbesteuerungAb: null,
       versteuerung: "soll",
       voranmeldung: "vierteljaehrlich",
       ohneVorsteuerabzug: false,
@@ -99,6 +102,7 @@ describe("steuerangabenNach", () => {
       rechtsform: "einzelunternehmen",
       einkunftsart: null,
       kleinunternehmer: false,
+      regelbesteuerungAb: null,
       versteuerung: "ist",
       ohneVorsteuerabzug: false,
       kontenrahmen: "SKR03",
@@ -146,6 +150,32 @@ describe("steuerangabenNach", () => {
       ohneVorsteuerabzug: true,
       kontenrahmen: "SKR04",
     });
+  });
+});
+
+describe("Regelbesteuerung ab in der Einrichtung (#2772)", () => {
+  it("füllt den gespeicherten Tag vor", () => {
+    const stand: Stand = { ...neu, regelbesteuerungAb: "2026-01-01", eingerichtet: true, firmendatenGespeichert: true };
+    expect(antwortenAus(stand).regelbesteuerungAb).toBe("2026-01-01");
+  });
+
+  it("übernimmt den Tag nur ohne Kleinunternehmer, leer lässt einen gespeicherten stehen", () => {
+    expect(steuerangabenNach(neu, { ...nichts, kleinunternehmer: false, regelbesteuerungAb: "2026-01-01" }).regelbesteuerungAb).toBe("2026-01-01");
+    expect(steuerangabenNach(neu, { ...nichts, kleinunternehmer: true, regelbesteuerungAb: "2026-01-01" }).regelbesteuerungAb).toBeNull();
+    const gespeichert: Stand = { ...neu, regelbesteuerungAb: "2026-01-01" };
+    expect(steuerangabenNach(gespeichert, { ...nichts, kleinunternehmer: false }).regelbesteuerungAb).toBe("2026-01-01");
+  });
+
+  it("„Weiß ich nicht“ übernimmt keinen zuvor eingetippten Tag", () => {
+    // Erst „Nein“ und ein Tag, dann „Weiß ich nicht“: Das Feld ist ausgeblendet, der Wert steckt noch in den Antworten
+    expect(steuerangabenNach(neu, { ...nichts, kleinunternehmer: null, regelbesteuerungAb: "2026-01-01" }).regelbesteuerungAb).toBeNull();
+    const gespeichert: Stand = { ...neu, regelbesteuerungAb: "2026-01-01" };
+    expect(steuerangabenNach(gespeichert, { ...nichts, kleinunternehmer: null, regelbesteuerungAb: "2026-02-01" }).regelbesteuerungAb).toBe("2026-01-01");
+  });
+
+  it("nennt den Tag in der Rückfrage", () => {
+    const nachher = steuerangabenNach(neu, { ...nichts, kleinunternehmer: false, regelbesteuerungAb: "2026-01-01" });
+    expect(aenderungen(neu, nachher)).toEqual([{ feld: "Regelbesteuerung ab", von: "keine Angabe", nach: "01.01.2026" }]);
   });
 });
 

@@ -17,7 +17,7 @@ import { Handelsregister } from "./Handelsregister.tsx";
 import { dunningErrors, Mahnwesen } from "./Mahnwesen.tsx";
 import { RechnungenAngebote } from "./RechnungenAngebote.tsx";
 import { Anschrift, Postanschrift, postanschriftAus, postanschriftFehler, Unternehmen } from "./Stammdaten.tsx";
-import { Steuern } from "./Steuern.tsx";
+import { Steuern, useRegelbesteuerung } from "./Steuern.tsx";
 
 const route = getRouteApi("/_app/einstellungen");
 
@@ -32,7 +32,7 @@ const abschnittVonFeld = (feld: string): FirmaAbschnitt | null =>
         : null;
 
 export function CompanyForm() {
-  const { company, issues, letterIssues, locks } = route.useLoaderData();
+  const { company, issues, letterIssues, locks, regelbesteuerung } = route.useLoaderData();
   const router = useRouter();
   const save = useServerFn(saveCompany);
   const { busy, notice, run } = useAction();
@@ -50,6 +50,7 @@ export function CompanyForm() {
   const [privatanteile, setPrivatanteile] = useState(() => privatanteilTexte(company.privateShares));
   const [postanschrift, setPostanschrift] = useState(() => postanschriftAus(company));
   const { abschnitt, aufklappen } = useOffeneAbschnitte(letterIssues.length > 0);
+  const regel = useRegelbesteuerung(company, regelbesteuerung);
   const fehler = {
     email: emailFehler(email),
     ustId: ustIdFehler(company.ustId, ustId),
@@ -57,6 +58,7 @@ export function CompanyForm() {
     ...dunningErrors(baseRate, fees),
     ...privatanteilFehler(privatanteile, gesellschaft),
     ...postanschriftFehler(postanschrift),
+    ...regel.fehler,
   };
   const { form: checkScope, error, check } = useSubmitCheck(fehler);
 
@@ -97,7 +99,7 @@ export function CompanyForm() {
         <Handelsregister company={company} einzelkaufmann={rechtsform === "ek"} letterIssues={letterIssues} {...abschnitt("company-register")} />
       )}
 
-      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} ustId={ustId} onUstId={setUstId} error={error} />
+      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} ustId={ustId} onUstId={setUstId} regel={regel} error={error} />
 
       <Bankverbindung company={company} iban={iban} onIban={setIban} error={error} />
 

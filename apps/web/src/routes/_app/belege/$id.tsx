@@ -52,6 +52,9 @@ function DocumentPage() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   // Speichert, bucht oder liest das Formular gerade: die Knöpfe im Kopf warten
   const [busy, setBusy] = useState(false);
+  // „So wird gebucht“ bleibt offen, solange derselbe Beleg offen ist, auch wenn das Formular nach dem Speichern neu aufsetzt
+  const [buchungOffenBei, setBuchungOffenBei] = useState<string | null>(null);
+  const soWirdGebucht = { offen: buchungOffenBei === doc.id, setOffen: (offen: boolean) => setBuchungOffenBei(offen ? doc.id : null) };
 
   useEffect(() => {
     if (!running || dirty) return;
@@ -104,7 +107,15 @@ function DocumentPage() {
             {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
             {/* key: nach dem Auslesen oder Speichern mit den neuen Werten aufsetzen, mit Millisekunden auch in derselben Sekunde (#1824).
               Kopf und Beleg bleiben stehen, sonst lüde das PDF bei jedem Speichern neu */}
-            <DocumentForm key={doc.updatedAt.toISOString()} data={data} inhaber={inhaber} api={api} onDirtyChange={setDirty} onBusyChange={setBusy} />
+            <DocumentForm
+              key={doc.updatedAt.toISOString()}
+              data={data}
+              inhaber={inhaber}
+              api={api}
+              onDirtyChange={setDirty}
+              onBusyChange={setBusy}
+              soWirdGebucht={soWirdGebucht}
+            />
             <BelegZahlungen documentId={data.document.id} payments={data.payments} rolle={rolle} zahlungVonHand={data.zahlungVonHand} />
             {/* Außerhalb des Formulars: Enter im Feld „Grund“ speichert nicht */}
             {inhaber && <DocumentCancellation data={data} />}
