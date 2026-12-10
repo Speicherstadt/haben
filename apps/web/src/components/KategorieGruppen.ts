@@ -11,7 +11,7 @@ export const KATEGORIE_GRUPPEN: { label: string; kategorien: readonly ExpenseCat
   { label: "Räume und Ausstattung", kategorien: ["miete", "geraeteMiete", "geraeteLeasing", "reparatur"] },
   { label: "Reisen", kategorien: ["fahrtkosten", "uebernachtung"] },
   { label: "Fahrzeug", kategorien: ["kfzBetrieb", "kfzReparatur", "kfzVersicherung", "kfzSteuer", "kfzLeasing", "kfzSonstige"] },
-  { label: "Werbung und Bewirtung", kategorien: ["werbung", "bewirtung", "geschenke"] },
+  { label: "Werbung und Bewirtung", kategorien: ["werbung", "bewirtung", "geschenke", "geschenkeNichtAbziehbar"] },
   { label: "Beratung und Weiterbildung", kategorien: ["beratung", "buchfuehrung", "fortbildung", "literatur"] },
   { label: "Versicherungen und Beiträge", kategorien: ["versicherung", "beitraege"] },
   { label: "Personal", kategorien: ["berufsgenossenschaft", "versorgungskassen"] },

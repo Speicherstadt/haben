@@ -186,9 +186,17 @@ export function AbgabeSpalte({
         kz83={shown.kz83}
         kz83WieGebucht={kz83WieGebucht({ ...data.figures, kz39: data.kz39 })}
         source={current.source}
+        paidInPreviousBooks={data.filings.some((f) => f.vatReturnId === current.correctsId && f.paidInPreviousBooks)}
         blocked={dirty || stale}
         today={data.today}
-        onFiled={() => setNotice({ tone: "ok", text: "Abgabe vermerkt und Voranmeldung festgeschrieben. Die Zahllast steht jetzt im Bankabgleich." })}
+        onFiled={(altBezahlt) =>
+          setNotice({
+            tone: "ok",
+            text: altBezahlt
+              ? "Abgabe vermerkt und Voranmeldung festgeschrieben. Bezahlt in der alten Buchhaltung, daher kein offener Posten."
+              : "Abgabe vermerkt und Voranmeldung festgeschrieben. Die Zahllast steht jetzt im Bankabgleich.",
+          })
+        }
       />
     </EinklappAbschnitt>
   );

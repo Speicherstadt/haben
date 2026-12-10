@@ -12,6 +12,7 @@ import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
 import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
@@ -25,6 +26,7 @@ export function DocumentForm({
   api,
   onDirtyChange,
   onBusyChange,
+  onSaetzeChange,
   soWirdGebucht,
 }: {
   data: Detail;
@@ -32,12 +34,17 @@ export function DocumentForm({
   api?: Ref<BelegFormApi>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
+  /** Die Steuersätze, für die das Formular „Umsatzsteuer laut Beleg“ hat (#2289) */
+  onSaetzeChange: (saetze: number[]) => void;
   soWirdGebucht: Aufgeklappt;
 }) {
   const f = useDocumentForm({ data, inhaber, onDirtyChange });
   const aktionen = useBelegAktionen(f, data);
   useBelegFormApi(api, f, aktionen);
   useEffect(() => onBusyChange(f.busy), [f.busy, onBusyChange]);
+  // Als Text, damit der Effekt nur bei einer echten Änderung läuft: die Liste wird bei jedem Rendern neu gebaut
+  const satzSchluessel = steuerSaetze(f).join(",");
+  useEffect(() => onSaetzeChange(satzSchluessel ? satzSchluessel.split(",").map(Number) : []), [satzSchluessel, onSaetzeChange]);
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);

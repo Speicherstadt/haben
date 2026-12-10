@@ -88,7 +88,8 @@ function offenerAnteil(
         const wirkung = belegTeilzahlung(Number(stichtag.slice(0, 4)), p.beleg!, -betrag, undefined, id);
         const ausgabe =
           (Object.entries(wirkung.zeilen) as [EuerLineKey, Cents | undefined][]).reduce((x, [key, v]) => x + (istEuerEinnahme(key) ? -(v ?? 0) : (v ?? 0)), 0) +
-          wirkung.bewirtungNichtAbziehbar;
+          wirkung.bewirtungNichtAbziehbar +
+          wirkung.geschenkeNichtAbziehbar;
         return s + (-betrag - ausgabe);
       }, 0);
     } else {

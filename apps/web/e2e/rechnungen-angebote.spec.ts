@@ -224,6 +224,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("link", { name: "Zum Angebot" }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
+  const angebot = new URL(page.url()).pathname;
   await expect(page.getByRole("region", { name: "Lieferscheine" })).toContainText(/Lieferschein LS-\d{4}-001/);
   const antwort = page.getByRole("region", { name: /Antwort des Kunden/ });
   await expect(antwort).toContainText(/Bleibt angenommen: Lieferschein LS-\d{4}-001 ist festgeschrieben/);
@@ -241,6 +242,38 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await bestaetigen(page, "Entwurf löschen");
   await page.waitForURL(new RegExp(`${bestaetigung}$`));
   await expect(karte.getByRole("link")).toHaveCount(1);
+
+  // Korrigieren: Der neue verweist auf den alten und zählt statt seiner (#2711)
+  await karte.getByRole("link", { name: /^Lieferschein LS-\d{4}-001$/ }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await page.getByRole("button", { name: "Korrigieren" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinkorrektur" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Korrektur zu" })).toContainText("Lieferschein LS-");
+  await page.getByLabel("Diese Lieferung Position 1").fill("8");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-002$/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Korrektur zu")).toBeVisible();
+  await page.getByRole("link", { name: /^Auftragsbestätigung AB-/ }).click();
+  await expect(karte).toContainText(/ersetzt durch LS-\d{4}-002/);
+  await expect(karte.getByText("Ersetzt", { exact: true })).toBeVisible();
+
+  // Stornieren: Der Beleg bleibt, seine Mengen zählen wieder als offen (#2711)
+  await karte.getByRole("link", { name: /^Lieferschein LS-\d{4}-002$/ }).click();
+  await page.getByRole("button", { name: "Stornieren" }).click();
+  await expect(page.getByRole("dialog")).toContainText(/LS-\d{4}-002/);
+  await bestaetigen(page, "Stornieren");
+  await expect(page.getByText(/Storniert am/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Korrigieren" })).toHaveCount(0);
+  // Nach dem Storno hält kein wirksamer Lieferschein die Antwort mehr fest (#2711)
+  await gehe(page, angebot);
+  await expect(page.getByRole("region", { name: /Antwort des Kunden/ })).not.toContainText(/Bleibt angenommen/);
+  await expect(page.getByRole("button", { name: "Antwort zurücknehmen" })).toBeVisible();
+  await gehe(page, bestaetigung);
+  await karte.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByLabel("Diese Lieferung Position 1")).toHaveValue("16");
 });
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {

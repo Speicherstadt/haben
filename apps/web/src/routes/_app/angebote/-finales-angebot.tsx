@@ -306,8 +306,8 @@ function AnswerCard({
 }) {
   const { quote, invoice, listStatus } = data;
   const schreiben = useBereichAktiv("rechnungserstellung");
-  // Mit einem festgeschriebenen Lieferschein bleibt die Antwort (#2479); der Server lehnt das Zurücknehmen dann ab
-  const geliefert = data.deliveryNotes.find((n) => n.status === "final");
+  // Mit einem wirksamen Lieferschein bleibt die Antwort (#2479); stornierte und ersetzte halten sie nicht mehr (#2711)
+  const geliefert = data.deliveryNotes.find((n) => n.status === "final" && !n.cancelled && !n.replacedBy);
   return (
     <section className="card" aria-labelledby="answer-heading">
       <h2 id="answer-heading">

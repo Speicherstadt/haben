@@ -103,6 +103,7 @@ export function dazu(nach: EuerAusJournal, von: EuerAusJournal, vorzeichen: 1 | 
     nach.zeilen[key] = (nach.zeilen[key] ?? 0) + vorzeichen * betrag;
   if (von.anlagenverkauf) nach.anlagenverkauf = (nach.anlagenverkauf ?? 0) + vorzeichen * von.anlagenverkauf;
   nach.bewirtungNichtAbziehbar += vorzeichen * von.bewirtungNichtAbziehbar;
+  nach.geschenkeNichtAbziehbar += vorzeichen * von.geschenkeNichtAbziehbar;
   nach.gewerbesteuerNichtAbziehbar += vorzeichen * von.gewerbesteuerNichtAbziehbar;
   if (nach.konten && von.konten) for (const k of von.konten) nach.konten.push({ ...k, betrag: vorzeichen * k.betrag });
 }
@@ -170,12 +171,12 @@ function nebenbuchZahlung(
     return;
   }
   const teil = belegTeilzahlung(year, beleg, paid, leereEuerAusJournal(), eventId);
-  const { bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar } = teil;
+  const { bewirtungNichtAbziehbar, geschenkeNichtAbziehbar, gewerbesteuerNichtAbziehbar } = teil;
   teil.konten = kontenAnteilig(
     u.kontenrahmen,
     u.zeilen,
     u.herkunft,
-    { ...teil.zeilen, bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar },
+    { ...teil.zeilen, bewirtungNichtAbziehbar, geschenkeNichtAbziehbar, gewerbesteuerNichtAbziehbar },
     kleinunternehmer,
   );
   dazu(summe, teil);

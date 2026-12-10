@@ -168,7 +168,8 @@ export const ORDER_CONFIRMATION_ROUTES: ApiRoute[] = [
     tag,
     scope: scopes.read,
     summary: "Auftragsbestätigung lesen",
-    description: "Mit dem Lieferstand je Position (nur festgeschriebene Lieferscheine zählen als geliefert, Entwürfe stehen getrennt) und den Bezügen.",
+    description:
+      "Mit dem Lieferstand je Position: nur festgeschriebene Lieferscheine zählen als geliefert, stornierte und ersetzte nicht; Entwürfe stehen getrennt, ein Korrekturentwurf nicht zusätzlich.",
     responses: { 200: { schema: "OrderConfirmationDetail", description: "Die Auftragsbestätigung" } },
     handler: get,
   },

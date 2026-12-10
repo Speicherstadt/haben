@@ -62,9 +62,9 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),
         korrekturen: euerRows(overview.euer.figures, EUER_IAB_KORREKTUREN),
-        // Nach dem Gewinn: nachrichtlich die nicht abziehbare Bewirtung, dann Entnahmen und Einlagen
+        // Nach dem Gewinn: nachrichtlich die nicht abziehbaren Ausgaben, dann Entnahmen und Einlagen
         privat: [
-          ...euerRows(overview.euer.figures, ["kleinunternehmerAbzuege", "bewirtungNichtAbziehbar", "gewerbesteuerNichtAbziehbar"]),
+          ...euerRows(overview.euer.figures, ["kleinunternehmerAbzuege", "geschenkeNichtAbziehbar", "bewirtungNichtAbziehbar", "gewerbesteuerNichtAbziehbar"]),
           ...(["entnahmen", "einlagen"] as const).map((key) => ({ key, ...EUER_FIELDS[key], amount: overview.euer.figures[key] ?? 0 })),
         ],
       },

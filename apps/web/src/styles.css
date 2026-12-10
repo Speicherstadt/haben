@@ -1680,6 +1680,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Felder füllen ihre Zelle über das Strecken des Rasters, nicht über width: 100 %; sonst ragt ein Feld mit Abstand links (schmal) um diesen hinaus */
 /* Feldname je Zelle, sobald die Zeile umbricht (zweizeilig und am Handy): Der Kopf der Spalten stünde dann über anderen Feldern */
 .zellen-name { display: none; }
+/* Name der zweiten Auswahl unter der ersten (#2521): Die erste bleibt auf der Höhe von Brutto (#2818), unter dem Spaltenkopf bzw. .zellen-name „Kostenstelle“ */
+.kost2-name { display: block; margin: 8px 0 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
 .position-betrag { grid-area: betrag; }
 .position-satz { grid-area: satz; gap: 4px; }
 .position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; padding-top: var(--name-h, 0px); }
@@ -2179,6 +2181,9 @@ fieldset.card > legend + * { clear: both; }
 .preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.seiten-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.beleg-wort-wahl p { margin: 4px 0 0; }
+.beleg-wort-wahl p:empty { margin: 0; }
 .seiten-stand { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seiten-stand-kurz { display: none; }
 .seiten-werkzeuge { flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: auto; }
