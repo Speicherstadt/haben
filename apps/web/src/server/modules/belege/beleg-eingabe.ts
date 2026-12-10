@@ -1,5 +1,5 @@
 import {
-  allocateSplitTax,
+  steuerDerBelegpositionen,
   betraegeAusPositionen,
   distribute,
   privatanteilDerPositionen,
@@ -88,21 +88,18 @@ function inEuro<P extends { taxRate: BasisPoints; net: Cents }>(positionen: read
 }
 
 /**
- * Positionen mit Euro-Netto: die Steuer des Satzes verteilt allocateSplitTax nach Netto (#1976). Eine Entnahme mit eigener
+ * Positionen mit Euro-Netto: die Steuer laut Beleg und der Anteil der Entnahmen bestimmen die Gruppensummen. Eine Entnahme mit eigener
  * Steuer (`tax`, vom Brutto abgespalten, #1975) behält sie, der Betrieb trägt den Rest.
  */
 function mitSteuer(
-  positionen: readonly (Omit<NeuePosition, "tax"> & { tax?: Cents | null })[],
+  positionen: readonly (Omit<NeuePosition, "tax"> & { tax?: Cents | null; rundungscent?: number })[],
   euro: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
 ): NeuePosition[] {
   if (positionen.some((p) => p.tax != null && p.category !== PRIVATENTNAHME)) {
     throw new UserError("Eine eigene Steuer gibt es nur an einer Privatentnahme; die Steuer der übrigen Positionen verteilt Haben.");
   }
-  const verteilt = allocateSplitTax(
-    positionen.map((p) => ({ category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, ...(p.tax != null ? { tax: p.tax } : {}) })),
-    euro.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
-  );
-  return positionen.map((p, i) => ({ ...p, tax: verteilt[i]!.tax }));
+  const steuern = steuerDerBelegpositionen(positionen, euro);
+  return positionen.map(({ rundungscent: _rundungscent, ...p }, i) => ({ ...p, tax: steuern[i]! }));
 }
 
 /** Positionen der Eingabe mit den Euro-Beträgen je Satz (euroAmounts) */
@@ -117,6 +114,7 @@ export function positionenDerEingabe(eingabe: Kontierungseingabe, euro: readonly
         kost2Id: p.kost2Id,
         taxRate: p.taxRate,
         net: netto[i]!,
+        rundungscent: fremd(eingabe) ? undefined : p.rundungscent,
         // In Fremdwährung steht die Steuer der Entnahme erst mit dem Kurs fest; bis dahin zählt ihr Netto
         tax: fremd(eingabe) ? null : p.tax,
         description: p.description,
