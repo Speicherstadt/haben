@@ -156,7 +156,7 @@ Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auft
 Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnung erstellen** einen Rechnungsentwurf über alles an, was noch auf keiner Rechnung steht; **Nur Geliefertes berechnen** im Menü daneben nimmt je Position nur, was festgeschriebene Lieferscheine geliefert haben. So rechnest du in Teilen ab oder am Ende alles auf einmal. Eine Integration legt solche Entwürfe über die [REST-API](api.md#rechnung-zur-auftragsbestätigung) an.
 
 - Der Entwurf übernimmt Kunde, Positionen mit Einzelpreis, Rabatt und Steuersatz, Umsatzsteuer, Lieferanschrift und Bestellnummer der Bestätigung, ihre Nummer als eigene Auftragsnummer und den Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“. Die Mengen änderst du im Entwurf.
-- Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung steht, auch auf Entwürfen; stornierte zählen nicht. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung.
+- Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung steht, auch auf Entwürfen; stornierte zählen nicht, ihre Ersatzrechnung wieder. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung.
 - Eine Position mit festem Rabattbetrag lässt sich nur mit der ganzen Menge berechnen, eine Bestätigung mit festem Gesamtrabatt nur auf einmal über alles.
 - Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), geht das nicht; umgekehrt erstellt das Angebot dann keine Rechnung mehr.
 

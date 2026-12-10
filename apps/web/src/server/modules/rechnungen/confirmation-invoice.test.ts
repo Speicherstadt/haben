@@ -188,4 +188,46 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     await quotes.quoteToInvoice(actor, b.quote.id, heute);
     await expect(rechnungen.confirmationToInvoice(actor, b.confirmation.id, heute)).rejects.toThrow(/schon am Angebot abgerechnet/);
   });
+
+  it("Ersatzrechnung nach Storno zählt weiter als berechnet, sonst rechnet die Bestätigung doppelt", async () => {
+    const confirmation = await bestaetigung();
+    const erste = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { quantities: [{ position: 2, quantity: 4_000 }] });
+    await rechnungen.finalizeInvoice(actor, erste.id, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, erste.id, heute);
+    const ersatz = await rechnungen.copyInvoice(actor, erste.id, heute, { replacement: true });
+    await rechnungen.finalizeInvoice(actor, ersatz.id, kleinunternehmerStand);
+    // Der Ersatz berechnet dieselben 4 Montagesätze
+    expect(await berechnet(confirmation.id)).toEqual({ final: { 2: 4_000 }, drafts: {} });
+    const naechste = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    expect((await zeilen(naechste.id)).map((z) => z[0])).toEqual([1]);
+  });
+
+  it("einfache Kopie einer Rechnung zur Bestätigung übernimmt den Bezug nicht", async () => {
+    const confirmation = await bestaetigung();
+    const erste = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    const kopie = await rechnungen.copyInvoice(actor, erste.id, heute);
+    expect(kopie.orderConfirmationId).toBeNull();
+    expect((await zeilen(kopie.id)).map((z) => z[0])).toEqual([null, null]);
+  });
+
+  it("Rechnung aus Angebot storniert: Rechnung zur Bestätigung wieder möglich", async () => {
+    const draft = await quotes.createQuoteDraft(actor, {
+      contactId,
+      issueDate: "2026-10-01",
+      validUntil: "2026-10-31",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines,
+    } as never);
+    const quote = await quotes.finalizeQuote(actor, draft.id);
+    await quotes.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    const { confirmation } = await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, "2026-10-02", { id: crypto.randomUUID() });
+    const ausAngebot = await quotes.quoteToInvoice(actor, quote.id, heute);
+    await rechnungen.finalizeInvoice(actor, ausAngebot.id, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, ausAngebot.id, heute);
+    const r = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { quantities: [{ position: 1, quantity: 1_000 }] });
+    expect(r.orderConfirmationId).toBe(confirmation.id);
+  });
 });
