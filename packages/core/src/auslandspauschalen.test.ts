@@ -4,6 +4,15 @@ import { verpflegungBetrag } from "./pauschalen.ts";
 
 // #676: Erwartete Werte aus den BMF-Schreiben selbst, nicht aus den JSON-Dateien
 describe("Auslandspauschalen", () => {
+  // BMF-Schreiben vom 5. Dezember 2025, Seite 2: ausdrücklich zugeordnete Staaten, nicht Luxemburg (63 €/42 €).
+  it.each([
+    { name: "Mikronesien", gross: 4100, klein: 2800 },
+    { name: "Grenada", gross: 6600, klein: 4400 },
+  ])("bietet $name mit dem ausdrücklich zugeordneten BMF-Satz an", ({ name, gross, klein }) => {
+    expect(auslandsorte(2026).find((ort) => ort.name === name)).toEqual({ name, gross, klein });
+    expect(auslandsSaetze(2026, name)).toMatchObject({ name, gross, klein });
+  });
+
   it("rechnet das Beispiel des BMF-Schreibens: Kürzung vom vollen Satz des Landes, nicht vom Inland", () => {
     // Schreiben vom 5. Dezember 2025: Anreise nach Kopenhagen 50 €, Frühstück 20 % von 75 € = 15 €, bleiben 35 €
     expect(verpflegungBetrag(auslandsSaetze(2026, "Dänemark")!, "anreise", { fruehstueck: true })).toBe(3500);

@@ -124,6 +124,19 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     },
   );
 
+  it.each([
+    { ausland: "Mikronesien", amount: 4100 },
+    { ausland: "Grenada", amount: 6600 },
+  ])("bucht den im BMF-Fließtext zugeordneten Satz für $ausland", async ({ ausland, amount }) => {
+    const row = await pauschalen.createPauschale(
+      actor,
+      { art: "verpflegung", date: "2026-04-20", description: "Kundenprojekt", tag: "ganztag", ausland },
+      today,
+    );
+    expect(row.amount).toBe(amount);
+    expect(row.details).toMatchObject({ ausland });
+  });
+
   it("storniert per Gegenzeile und Gegenbuchung, nur einmal", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2026-05", tage: 10 }, today);
     await pauschalen.reversePauschale(actor, row.id);
