@@ -911,6 +911,16 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-amount.ohne-steuer { grid-template-columns: 120px minmax(0, 1fr) var(--control-h); }
 /* Dauerbeleg mit ausgewiesener Steuer: dazu das Brutto (#1059) */
 .form-row.cols-amount.mit-brutto { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-h); }
+/* Dauerbeleg: je Position Kategorie und Betrag (#2816), die Fläche als Unterzeile darunter (#2812) */
+.dauerbeleg-positionen { display: flex; flex-direction: column; gap: 12px; }
+.dauerbeleg-zeile { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.dauerbeleg-zeile > .field { flex: 1 1 9rem; min-width: 0; }
+.dauerbeleg-zeile > .field:first-child { flex: 1 1 15rem; }
+.dauerbeleg-zeile > .field:nth-child(2) { flex: 0 0 7.5rem; }
+.dauerbeleg-zeile > .zeilen-aktionen { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.dauerbeleg-flaeche { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dauerbeleg-flaeche > .flaeche-block { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+.dauerbeleg-entnahme { display: flex; align-items: baseline; gap: 8px; margin-left: auto; font-variant-numeric: tabular-nums; }
 .dauerbeleg-summe { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }

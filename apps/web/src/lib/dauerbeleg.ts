@@ -1,5 +1,6 @@
-import { PRIVATENTNAHME } from "@haben/core";
+import { type Allocation, flaechenTeile, PRIVATENTNAHME } from "@haben/core";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
+import { flaecheAlsAllocation, type FlaecheText } from "./flaeche.ts";
 
 /** Vorlage als JSON und Vertrag als Datei für die Server Function saveDauerbeleg */
 export function dauerbelegFormData(id: string | null, values: DauerbelegValues, file: File | null): FormData {
@@ -23,22 +24,38 @@ export type VorlagenBetrag = DauerbelegValues["amounts"][number];
  */
 export function vorlagenBetraege<Kategorie extends string>(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
-  zeilen: readonly { category?: Kategorie | null; description?: string; zeilenKey?: string; parentKey?: string | null }[],
+  zeilen: readonly {
+    category?: Kategorie | null;
+    description?: string;
+    zeilenKey?: string;
+    parentKey?: string | null;
+    allocation?: Allocation | null;
+  }[],
   vorlage: {
     /** Im Formular gewählte Kategorie der Vorlage */
     gewaehlt: Kategorie;
     /** Kategorie, mit der die Vorlage geladen wurde: nur zum Vergleich mit der Kategorie je Zeile */
     geladen: string;
   },
-): { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number; category: Kategorie; description: string; key?: string; parentKey?: string }[] {
+): {
+  taxRate: VorlagenBetrag["taxRate"];
+  net: number;
+  tax: number;
+  category: Kategorie;
+  description: string;
+  key?: string;
+  parentKey?: string;
+  allocation?: Allocation;
+}[] {
   const gespeichert = betraege.map((betrag, i) => {
-    const { category, description, zeilenKey } = zeilen[i] ?? {};
+    const { category, description, zeilenKey, allocation } = zeilen[i] ?? {};
     const eigene = category ?? null;
     return {
       ...betrag,
       category: eigene === null || eigene === vorlage.geladen ? vorlage.gewaehlt : eigene,
       description: description ?? "",
       ...(zeilenKey ? { key: zeilenKey } : {}),
+      ...(allocation ? { allocation } : {}),
     };
   });
   return gespeichert.map((zeile, i) => {
@@ -62,4 +79,29 @@ export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?:
 export function nullNebenBetrag(zeilen: readonly { taxRate: number; net: number; tax: number }[], i: number): boolean {
   const zeile = zeilen[i]!;
   return zeile.net === 0 && zeile.tax === 0 && zeilen.some((z, j) => j !== i && z.taxRate === zeile.taxRate && (z.net !== 0 || z.tax !== 0));
+}
+
+/**
+ * Die Beträge der Zeilen mit Fläche (#2812): Die Fläche steht an der Entnahme, ihre Ausgangsposition trägt den ganzen
+ * Betrag. Aus dem Satz der Fläche entsteht die Entnahme (flaechenTeile, B2), die Ausgangsposition behält den betrieblichen
+ * Rest; zusammen ergeben beide centgenau die eingegebene Zeile. Die Entnahme bekommt ihre `allocation` fürs Speichern.
+ * Ohne Fläche bleiben die Beträge, wie sie eingegeben sind.
+ */
+export function flaechenBetraege(
+  betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
+  zeilen: readonly { category?: string | null; zeilenKey?: string; parentKey?: string | null; flaeche?: FlaecheText }[],
+): { betraege: { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[]; allocation: (Allocation | null)[] } {
+  const geteilt = betraege.map((b) => ({ ...b }));
+  const allocation = zeilen.map((z) => (z.flaeche ? flaecheAlsAllocation(z.flaeche) : null));
+  zeilen.forEach((zeile, i) => {
+    const flaeche = allocation[i];
+    if (!flaeche) return;
+    const ausgang = zeile.parentKey ? zeilen.findIndex((z) => z.zeilenKey === zeile.parentKey) : -1;
+    if (ausgang < 0) return;
+    const teile = flaechenTeile({ net: geteilt[ausgang]!.net, tax: geteilt[ausgang]!.tax }, flaeche);
+    if (!teile) return;
+    geteilt[ausgang] = { ...geteilt[ausgang]!, net: teile.business.net, tax: teile.business.tax };
+    geteilt[i] = { ...geteilt[i]!, net: teile.private.net, tax: teile.private.tax };
+  });
+  return { betraege: geteilt, allocation };
 }

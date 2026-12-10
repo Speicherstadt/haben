@@ -1,4 +1,15 @@
-import { amountError, dauerbelegSummen, KLEINBETRAG_GRENZE, KLEINBETRAG_HINWEIS, parseEuro, type Cents, type Recurrence, type Rechtsform } from "@haben/core";
+import {
+  amountError,
+  type Allocation,
+  dauerbelegSummen,
+  KLEINBETRAG_GRENZE,
+  KLEINBETRAG_HINWEIS,
+  parseEuro,
+  PRIVATENTNAHME,
+  type Cents,
+  type Recurrence,
+  type Rechtsform,
+} from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -11,7 +22,8 @@ import {
   steuerausweisUmschalten,
   type Betragszeile,
 } from "../lib/betragszeile.ts";
-import { nullNebenBetrag, satzSchonDarueber, vorlagenBetraege } from "../lib/dauerbeleg.ts";
+import { flaechenBetraege, nullNebenBetrag, satzSchonDarueber, vorlagenBetraege } from "../lib/dauerbeleg.ts";
+import { flaecheZeileFehler, LEERE_FLAECHE } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import {
@@ -34,7 +46,17 @@ export interface DauerbelegValues {
   category: string;
   payment: "bank" | "privat" | "kasse";
   /** Positionen der Vorlage (#1975): Kategorie, Beschreibung, Schlüssel und an einer Entnahme der Verweis auf ihre Zeile */
-  amounts: { taxRate: Rate; net: number; tax: number; category?: string | null; description?: string; key?: string; parentKey?: string | null }[];
+  amounts: {
+    taxRate: Rate;
+    net: number;
+    tax: number;
+    category?: string | null;
+    description?: string;
+    key?: string;
+    parentKey?: string | null;
+    /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entsteht (#2812) */
+    allocation?: Allocation | null;
+  }[];
   taxShown: boolean;
   /** Kleinbetragsrechnung: Endbetrag mit Steuersatz bis 250 € je Termin (§ 33 UStDV, #1101) */
   kleinbetrag: boolean;
@@ -82,7 +104,7 @@ export function DauerbelegForm({
   const set = (patch: Partial<DauerbelegState>) => setV((prev) => ({ ...prev, ...patch }));
   /** Getippter Name, wenn der Dialog für einen neuen Lieferanten offen ist; null = geschlossen */
   const [newSupplierName, setNewSupplierName] = useState<string | null>(null);
-  const { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate } = useBetraege(initial);
+  const { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate, addFlaeche } = useBetraege(initial);
   const fileRef = useRef<HTMLInputElement>(null);
   // Ob eine Datei gewählt ist, für die Prüfung beim Speichern; die Datei selbst liest submit aus fileRef
   const [hasFile, setHasFile] = useState(false);
@@ -91,8 +113,11 @@ export function DauerbelegForm({
 
   const klein = nachweis === "kleinbetrag" ? kleinbetraegeAus(amounts) : [];
   const parsed = amounts.map((a, i) => betragAus(a, nachweis, klein[i]));
-  const sums = dauerbelegSummen(parsed);
-  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, parsed, sums.gross, isNew && !hasFile));
+  // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
+  const { betraege: geteilt, allocation } = flaechenBetraege(parsed, amounts);
+  const sums = dauerbelegSummen(geteilt);
+  const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
+  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile));
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
   // Ob die Steuer von Hand kam und welcher Betrag zuletzt eingegeben wurde, speichert Haben nicht: Zurückgetippt ist nichts offen
@@ -110,7 +135,11 @@ export function DauerbelegForm({
       reference: v.reference.trim(),
       // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975). Wechselt die Kategorie, ziehen die Zeilen mit,
       // die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme) bleibt.
-      amounts: vorlagenBetraege(parsed, amounts, { gewaehlt: v.category, geladen: initial.category }),
+      amounts: vorlagenBetraege(
+        geteilt,
+        amounts.map((a, i) => ({ ...a, allocation: allocation[i] ?? null })),
+        { gewaehlt: v.category, geladen: initial.category },
+      ),
       taxShown: nachweis === "ausweis",
       kleinbetrag: nachweis === "kleinbetrag",
       endDate: v.endDate || null,
@@ -150,12 +179,21 @@ export function DauerbelegForm({
             v={v}
             set={set}
             error={error}
+            categories={categories}
             amounts={amounts}
+            parsed={parsed}
             nachweis={nachweis}
             sums={sums}
             updateAmount={updateAmount}
-            removeAmount={(key) => setAmounts((prev) => prev.filter((x) => x.key !== key))}
+            removeAmount={(key) =>
+              // Mit der Position geht ihre Unterzeile mit; ein Verweis ins Leere wäre keine Fläche mehr (#2812)
+              setAmounts((prev) => {
+                const weg = prev.find((x) => x.key === key);
+                return prev.filter((x) => x.key !== key && (weg?.zeilenKey === undefined || x.parentKey !== weg.zeilenKey));
+              })
+            }
             addRate={addRate}
+            addFlaeche={addFlaeche}
           />
         </fieldset>
         <div className="actions form-footer">
@@ -193,7 +231,7 @@ function dauerbelegErrors(
   v: DauerbelegState,
   amounts: Betragszeile[],
   nachweis: SteuerNachweis,
-  parsed: { valid: boolean }[],
+  ungueltig: boolean,
   gross: number,
   fileMissing: boolean,
 ): Record<string, string | null> {
@@ -202,23 +240,27 @@ function dauerbelegErrors(
   const taxShown = nachweis === "ausweis";
   const nurBrutto = nachweis === "kleinbetrag";
   const kein = (text: string) => parseEuro(text) === null || parseEuro(text)! < 0;
+  /** Kategorie, nach der eine Unterzeile an ihrer Position hängt; ohne eigene gilt die der Vorlage */
+  const kategorieVon = (zeile: Betragszeile) => {
+    const ausgang = zeile.parentKey ? amounts.find((z) => z.zeilenKey === zeile.parentKey) : undefined;
+    return ausgang ? (ausgang.category ?? v.category) : v.category;
+  };
   return {
     ...Object.fromEntries(
       amounts.flatMap((a, i) => [
-        [`netto-${a.key}`, !nurBrutto && kein(a.net) ? BETRAG : null],
-        [`steuer-${a.key}`, taxShown && kein(a.tax) ? BETRAG : null],
-        // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
-        [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
+        // Eine Entnahme mit Fläche trägt ihre Beträge aus der Fläche (#2812), sie hat keine eigenen Betragsfelder
+        ...(a.flaeche
+          ? [[`flaeche-${a.key}`, flaecheZeileFehler(kategorieVon(a), a.flaeche)]]
+          : [
+              [`netto-${a.key}`, !nurBrutto && kein(a.net) ? BETRAG : null],
+              [`steuer-${a.key}`, taxShown && kein(a.tax) ? BETRAG : null],
+              // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
+              [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
+            ]),
         [`satz-${a.key}`, satzSchonDarueber(amounts, i, v.category) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
       ]),
     ),
-    summe: !parsed.every((a) => a.valid)
-      ? null
-      : gross <= 0
-        ? "Der Betrag je Termin muss über 0 liegen."
-        : nurBrutto && gross > KLEINBETRAG_GRENZE
-          ? KLEINBETRAG_HINWEIS
-          : null,
+    summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
     name: v.name.trim() === "" ? "Trag eine Bezeichnung ein, etwa Büromiete Hafenstraße." : null,
     supplier: v.supplierName.trim() === "" ? "Trag den Lieferanten ein." : null,
     category: v.category === "" ? "Wähle die Kategorie." : null,
@@ -255,7 +297,9 @@ function useBetraege(initial: DauerbelegValues) {
   const [amounts, setAmounts] = useState<Betragszeile[]>(() =>
     initial.amounts.map((a, i) => {
       const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(initial.amounts, i));
-      return initial.kleinbetrag ? { ...zeile, basis: "gross" as const } : zeile;
+      // Jede Zeile braucht ihren Schlüssel, damit eine Entnahme auf ihre Ausgangsposition verweisen kann (#2812)
+      const mitSchluessel = { ...zeile, zeilenKey: zeile.zeilenKey ?? crypto.randomUUID() };
+      return initial.kleinbetrag ? { ...mitSchluessel, basis: "gross" as const } : mitSchluessel;
     }),
   );
 
@@ -278,8 +322,24 @@ function useBetraege(initial: DauerbelegValues) {
   function addRate() {
     const used = new Set(amounts.map((a) => a.taxRate));
     const rate = RATES.find((r) => !used.has(r));
-    if (rate !== undefined) setAmounts((prev) => [...prev, betragszeileAus(nextKey++, rate, 0, 0, true, false)]);
+    if (rate !== undefined) setAmounts((prev) => [...prev, { ...betragszeileAus(nextKey++, rate, 0, 0, true, false), zeilenKey: crypto.randomUUID() }]);
   }
 
-  return { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate };
+  /** Eine Entnahme nach Fläche unter der Position (#2812): leer, ihre Beträge entstehen beim Speichern aus der Fläche */
+  function addFlaeche(key: number) {
+    setAmounts((prev) => {
+      const i = prev.findIndex((x) => x.key === key);
+      const position = prev[i];
+      if (!position?.zeilenKey) return prev;
+      const anteil: Betragszeile = {
+        ...betragszeileAus(nextKey++, position.taxRate, 0, 0, true, false),
+        category: PRIVATENTNAHME,
+        parentKey: position.zeilenKey,
+        flaeche: LEERE_FLAECHE,
+      };
+      return [...prev.slice(0, i + 1), anteil, ...prev.slice(i + 1)];
+    });
+  }
+
+  return { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate, addFlaeche };
 }

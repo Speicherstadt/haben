@@ -1,7 +1,21 @@
-import { formatEuro, ownerLabels, RECURRENCE_KEYS, RECURRENCES, type Recurrence, recurrenceParts, type Rechtsform, VORSTEUER_HINWEIS } from "@haben/core";
+import {
+  flaecheMoeglich,
+  flaechenTeile,
+  formatEuro,
+  ownerLabels,
+  RECURRENCE_KEYS,
+  RECURRENCES,
+  type Recurrence,
+  recurrenceParts,
+  type Rechtsform,
+  VORSTEUER_HINWEIS,
+} from "@haben/core";
 import type { RefObject } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
+import { flaecheAendern, flaecheAlsAllocation } from "../lib/flaeche.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
+import { DauerbelegFlaeche } from "./DauerbelegFlaeche.tsx";
+import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import type { DauerbelegValues } from "./DauerbelegForm.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -233,74 +247,132 @@ export function DauerbelegBetraege(props: {
   v: DauerbelegState;
   set: (patch: Partial<DauerbelegState>) => void;
   error: Fehler;
+  categories: { value: string; label: string }[];
   amounts: Betragszeile[];
+  /** Netto und Steuer je Zeile in Cent, wie eingegeben: daraus folgt die Entnahme an einer Fläche */
+  parsed: readonly { net: number; tax: number }[];
   nachweis: SteuerNachweis;
   sums: { net: number; tax: number; gross: number };
   updateAmount: (key: number, patch: Partial<Omit<Betragszeile, "key">>) => void;
   removeAmount: (key: number) => void;
   addRate: () => void;
+  addFlaeche: (key: number) => void;
 }) {
-  const { v, set, error, amounts, nachweis, sums, updateAmount, addRate } = props;
+  const { v, set, error, categories, amounts, parsed, nachweis, sums, updateAmount, addRate, removeAmount, addFlaeche } = props;
   const taxShown = nachweis === "ausweis";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
   const usedRates = new Set(amounts.map((a) => a.taxRate));
+  // Eine Entnahme mit Fläche steht als Unterzeile unter ihrer Position (#2812), nicht als eigene Betragszeile
+  const unterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey != null;
+  const sichtbar = amounts.filter((a) => !unterzeile(a));
+  /** Die Entnahme, die aus der Fläche folgt: aus dem ganzen Betrag der Position (flaechenTeile, B2) */
+  const entnahmeVon = (ausgang: Betragszeile, anteil: Betragszeile) => {
+    const i = amounts.indexOf(ausgang);
+    const allocation = anteil.flaeche ? flaecheAlsAllocation(anteil.flaeche) : null;
+    const ganz = parsed[i];
+    if (!allocation || !ganz) return null;
+    return flaechenTeile({ net: ganz.net, tax: ganz.tax }, allocation)?.private ?? null;
+  };
   return (
     <section className="form-section" aria-labelledby="dauerbeleg-betraege">
       <h2 id="dauerbeleg-betraege">Beträge je Termin</h2>
-      {amounts.map((a, index) => (
-        <div key={a.key} className={taxShown ? "form-row cols-amount mit-brutto" : "form-row cols-amount ohne-steuer"}>
-          <Field label={<>Steuersatz {index + 1}</>} error={error(`satz-${a.key}`)}>
-            {(control) => (
-              <select {...control} value={a.taxRate} onChange={(e) => updateAmount(a.key, { taxRate: Number(e.target.value) as Rate })}>
-                {RATES.filter((r) => r === a.taxRate || !usedRates.has(r)).map((r) => (
-                  <option key={r} value={r}>
-                    {r / 100} %
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          {!nurBrutto && (
-            <Field label={<>Netto {index + 1}</>} error={error(`netto-${a.key}`) ?? (index === amounts.length - 1 ? error("summe") : undefined)}>
-              {(control) => (
-                <input {...control} inputMode="decimal" className="num" value={a.net} onChange={(e) => updateAmount(a.key, { net: e.target.value })} />
+      <div className="dauerbeleg-positionen">
+        {sichtbar.map((a, nr) => {
+          const nummer = nr + 1;
+          // Ohne eigene Kategorie gilt die der Vorlage; die Auswahl zeigt sie, damit sichtbar ist, was gebucht wird (#2816)
+          const eigene = a.category ?? v.category;
+          const anteile = amounts.filter((x) => unterzeile(x) && a.zeilenKey !== undefined && x.parentKey === a.zeilenKey);
+          return (
+            <div key={a.key} className="dauerbeleg-zeile">
+              <Field label={<>Kategorie {nummer}</>} error={error(`kategorie-${a.key}`)}>
+                {(control) => (
+                  <CategoryCombobox
+                    {...control}
+                    label={`Kategorie Position ${nummer}`}
+                    categories={categories}
+                    value={eigene}
+                    onChoose={(category) => updateAmount(a.key, { category: category === "" ? null : category })}
+                  />
+                )}
+              </Field>
+              <Field label={<>Steuersatz {nummer}</>} error={error(`satz-${a.key}`)}>
+                {(control) => (
+                  <select {...control} value={a.taxRate} onChange={(e) => updateAmount(a.key, { taxRate: Number(e.target.value) as Rate })}>
+                    {RATES.filter((r) => r === a.taxRate || !usedRates.has(r)).map((r) => (
+                      <option key={r} value={r}>
+                        {r / 100} %
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              {!nurBrutto && (
+                <Field label={<>Netto {nummer}</>} error={error(`netto-${a.key}`) ?? (nr === sichtbar.length - 1 ? error("summe") : undefined)}>
+                  {(control) => (
+                    <input {...control} inputMode="decimal" className="num" value={a.net} onChange={(e) => updateAmount(a.key, { net: e.target.value })} />
+                  )}
+                </Field>
               )}
-            </Field>
-          )}
-          {taxShown && (
-            <Field label={<>Umsatzsteuer {index + 1}</>} error={error(`steuer-${a.key}`)}>
-              {(control) => (
-                <input
-                  {...control}
-                  inputMode="decimal"
-                  className="num"
-                  value={a.tax}
-                  onChange={(e) => updateAmount(a.key, { tax: e.target.value, taxTouched: true })}
+              {taxShown && (
+                <Field label={<>Umsatzsteuer {nummer}</>} error={error(`steuer-${a.key}`)}>
+                  {(control) => (
+                    <input
+                      {...control}
+                      inputMode="decimal"
+                      className="num"
+                      value={a.tax}
+                      onChange={(e) => updateAmount(a.key, { tax: e.target.value, taxTouched: true })}
+                    />
+                  )}
+                </Field>
+              )}
+              {(taxShown || nurBrutto) && (
+                <Field label={<>Brutto {nummer}</>} error={error(`brutto-${a.key}`) ?? (nurBrutto && nr === sichtbar.length - 1 ? error("summe") : undefined)}>
+                  {(control) => (
+                    <input {...control} inputMode="decimal" className="num" value={a.gross} onChange={(e) => updateAmount(a.key, { gross: e.target.value })} />
+                  )}
+                </Field>
+              )}
+              <div className="zeilen-aktionen">
+                {/* Sonderfall auf Abruf: die Fläche nur, wo es sie gibt und noch keine Zeile darunter steht (#2721, #2812) */}
+                {flaecheMoeglich(eigene) && anteile.length === 0 && (
+                  <MoreActionsMenu
+                    label={`Weitere Aktionen Position ${nummer}`}
+                    ghost
+                    items={[{ key: "flaeche", label: "Privatanteil nach Fläche", icon: "wallet", onSelect: () => addFlaeche(a.key) }]}
+                  />
+                )}
+                {sichtbar.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon btn-danger"
+                    aria-label={`Position ${nummer} entfernen`}
+                    onClick={() => removeAmount(a.key)}
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                )}
+              </div>
+              {anteile.map((anteil) => (
+                <DauerbelegFlaeche
+                  key={anteil.key}
+                  id={`dauerbeleg-flaeche-${anteil.key}`}
+                  flaeche={anteil.flaeche!}
+                  nummer={nummer}
+                  kategorie={eigene}
+                  entnahme={entnahmeVon(a, anteil)}
+                  steuerAusgewiesen={taxShown}
+                  fehler={error(`flaeche-${anteil.key}`)}
+                  entfernen={() => removeAmount(anteil.key)}
+                  onAendern={(teil) => updateAmount(anteil.key, { flaeche: flaecheAendern({ ...anteil.flaeche!, ...teil }).flaeche })}
                 />
-              )}
-            </Field>
-          )}
-          {(taxShown || nurBrutto) && (
-            <Field label={<>Brutto {index + 1}</>} error={error(`brutto-${a.key}`) ?? (nurBrutto && index === amounts.length - 1 ? error("summe") : undefined)}>
-              {(control) => (
-                <input {...control} inputMode="decimal" className="num" value={a.gross} onChange={(e) => updateAmount(a.key, { gross: e.target.value })} />
-              )}
-            </Field>
-          )}
-          {amounts.length > 1 && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-danger"
-              aria-label={`Steuersatz ${a.taxRate / 100} % entfernen`}
-              onClick={() => props.removeAmount(a.key)}
-            >
-              <Icon name="close" size={16} />
-            </button>
-          )}
-        </div>
-      ))}
-      {amounts.length < RATES.length && (
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      {sichtbar.length < RATES.length && (
         <div>
           <button type="button" className="btn btn-sm" onClick={addRate}>
             <Icon name="plus" size={16} /> Steuersatz hinzufügen
