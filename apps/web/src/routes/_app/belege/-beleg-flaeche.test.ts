@@ -93,11 +93,16 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
     expect(anteilFehler({ ...ohne, description: "" }, anteil!, "brutto")).toBeNull();
   });
 
-  it("meldet die Fläche unter einer anderen Kategorie als der Miete", () => {
+  it("meldet die Fläche unter einer Kategorie ohne Anteil nach Fläche und nennt sie (#2853)", () => {
     const [position, anteil] = mitFlaeche();
     expect(anteilFehler({ ...position!, category: "telefon" }, anteil!, "brutto")).toBe(
-      "Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume. Entferne die Zeile.",
+      "Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer. Entferne die Zeile.",
     );
+  });
+
+  it("nimmt die Fläche unter dem Arbeitszimmer (#2853)", () => {
+    const [position, anteil] = mitFlaeche();
+    expect(anteilFehler({ ...position!, category: "arbeitszimmer" }, anteil!, "brutto")).toBeNull();
   });
 
   it("Position hinzufügen übernimmt die Fläche der vorigen", () => {

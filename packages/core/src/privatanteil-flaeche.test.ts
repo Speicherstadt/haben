@@ -56,9 +56,10 @@ describe("allocationSchema (#2721)", () => {
   });
 });
 
-describe("flaecheMoeglich (#2721)", () => {
-  it("nur bei Miete für Geschäftsräume", () => {
+describe("flaecheMoeglich (#2721, #2853)", () => {
+  it("bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer", () => {
     expect(flaecheMoeglich("miete")).toBe(true);
+    expect(flaecheMoeglich("arbeitszimmer")).toBe(true);
     expect(flaecheMoeglich("telefon")).toBe(false);
     expect(flaecheMoeglich(null)).toBe(false);
   });
@@ -133,9 +134,13 @@ describe("flaecheIssues (#2721)", () => {
     expect(flaecheIssues([{ ...entnahme, parentId: null }])).toEqual(["Position 1: Eine Fläche gibt es nur an einem Privatanteil"]);
   });
 
-  it("nur unter Miete für Geschäftsräume", () => {
+  it("nennt die Kategorie, bei der es keinen Anteil nach Fläche gibt (#2853)", () => {
     expect(flaecheIssues([{ ...miete, category: "telefon" }, entnahme])).toEqual([
-      "Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume",
+      "Position 2: Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
     ]);
+  });
+
+  it("auch unter dem Arbeitszimmer, wie unter der Miete (#2853)", () => {
+    expect(flaecheIssues([{ ...miete, category: "arbeitszimmer" }, entnahme])).toEqual([]);
   });
 });

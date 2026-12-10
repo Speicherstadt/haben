@@ -166,12 +166,23 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     ]);
   });
 
-  it("lehnt eine Fläche unter einer anderen Kategorie als der Miete ab", async () => {
+  it("lehnt eine Fläche unter einer Kategorie ohne Anteil nach Fläche ab", async () => {
     await reset("SKR03");
     const { id } = await documents.uploadDocument(actor, { bytes: datei(), filename: "telefon.jpg" });
     await expect(
       documents.updateDocument(actor, id, eingabe({ positions: [{ ...miete, category: "telefon" }, entnahme] } as Partial<Eingabe>)),
-    ).rejects.toThrow("Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume");
+    ).rejects.toThrow(
+      "Position 2: Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
+    );
+  });
+
+  it("speichert die Fläche auch unter dem Arbeitszimmer (#2853)", async () => {
+    await reset("SKR03");
+    const id = await beleg({ positions: [{ ...miete, category: "arbeitszimmer" }, entnahme] } as Partial<Eingabe>);
+    expect(await geladen(id)).toEqual([
+      ["arbeitszimmer", 21_125, null, null],
+      ["privatentnahme", 93_875, 1, flaeche],
+    ]);
   });
 
   it("CHECK: eine Fläche nur an einer Entnahme und nur mit bekannter Art", async () => {
