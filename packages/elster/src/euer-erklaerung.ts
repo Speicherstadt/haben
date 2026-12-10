@@ -147,11 +147,12 @@ function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
   return [
     "Beschr_abziehbar",
     [
-      // Nicht abziehbare Beträge stehen nur nachrichtlich in der Anlage: die Bewirtung muss positiv sein, die
-      // Gewerbesteuer ist nach Erstattungen auch negativ möglich
-      ((f.bewirtungNichtAbziehbar ?? 0) > 0 || (f.gewerbesteuerNichtAbziehbar ?? 0) !== 0) && [
+      // Nicht abziehbare Beträge stehen nur nachrichtlich in der Anlage: Geschenke und Bewirtung müssen positiv sein
+      // (E6004001, E6004101 ohne Vorzeichen), die Gewerbesteuer ist nach Erstattungen auch negativ möglich
+      ((f.geschenkeNichtAbziehbar ?? 0) > 0 || (f.bewirtungNichtAbziehbar ?? 0) > 0 || (f.gewerbesteuerNichtAbziehbar ?? 0) !== 0) && [
         "Nicht_abziehbar",
         [
+          (f.geschenkeNichtAbziehbar ?? 0) > 0 ? sumNode("Geschenke", EUER_FIELDS.geschenkeNichtAbziehbar.kz, f.geschenkeNichtAbziehbar) : null,
           (f.bewirtungNichtAbziehbar ?? 0) > 0 ? sumNode("Bewirtung", EUER_FIELDS.bewirtungNichtAbziehbar.kz, f.bewirtungNichtAbziehbar) : null,
           sumNode("Sonst", EUER_FIELDS.gewerbesteuerNichtAbziehbar.kz, f.gewerbesteuerNichtAbziehbar),
         ],

@@ -3221,6 +3221,34 @@
       "when": 1796884445907,
       "tag": "0459_positionen_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796889544907,
+      "tag": "0460_meldezeitpunkt_ig_lieferung",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1796905888202,
+      "tag": "0461_lieferschein_storno",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1796905898010,
+      "tag": "0462_lieferschein_storno_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796908413986,
+      "tag": "0463_vermerk_alte_buchhaltung",
+      "breakpoints": true
     }
   ]
 }

@@ -323,6 +323,19 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(euerTotals(mitBewirtung).ausgaben).toBe(euerTotals(figures).ausgaben + 15_000 + 7_000);
   });
 
+  it("übermittelt Geschenke über 50 € nur nachrichtlich in Zeile 62, nicht abziehbar, vor der Bewirtung (#2474)", () => {
+    // Schema E77-2025.xsd: Nicht_abziehbar enthält Geschenke, Bewirtung, Arbeitszimmer, Sonst in dieser Reihenfolge
+    const mitGeschenken = { ...figures, geschenke: 15_000, geschenkeNichtAbziehbar: 11_900, bewirtungNichtAbziehbar: 3_000 };
+    const xml = buildEuerXml({ ...base, allgemein, figures: mitGeschenken, anlagen: [] });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(xml).toMatch(
+      /<Nicht_abziehbar>\s*<Geschenke>\s*<Sum>\s*<E6004001>119,00<\/E6004001>\s*<\/Sum>\s*<\/Geschenke>\s*<Bewirtung>\s*<Sum>\s*<E6004101>30,00/,
+    );
+    expect(euerTotals(mitGeschenken).ausgaben).toBe(euerTotals(figures).ausgaben + 15_000);
+    // Ohne Vorzeichen (E6004001): ein negativer Betrag nach einer Gutschrift steht nicht in der Anlage
+    expect(buildEuerXml({ ...base, allgemein, figures: { ...figures, geschenkeNichtAbziehbar: -500 }, anlagen: [] })).not.toContain("E6004001");
+  });
+
   it("übermittelt Gewerbesteuer und Nebenleistungen nur nachrichtlich als nicht abziehbar, nach Erstattungen auch negativ", () => {
     const mitGewst = { ...figures, gewerbesteuerNichtAbziehbar: 54_300 };
     const xml = buildEuerXml({ ...base, allgemein, figures: mitGewst, anlagen: [] });

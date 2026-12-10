@@ -8,6 +8,7 @@ import {
   parseEuro,
   parseExchangeRate,
   PRIVATENTNAHME,
+  saetzeOhneVorsteuerabzug,
   teilleistungenProblem,
   usesUsefulLife,
   type BasisPoints,
@@ -70,6 +71,8 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     booked: locked,
     storedDeduction: data.document.vorsteuerAbzug,
     prozentAmBeleg: data.privatanteilAmBeleg,
+    // Wie beim Buchen nur aus Positionen mit Betrag (positionenFuerSpeichern)
+    saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(gefuellt(positionen))],
   };
   // Privatanteil in Prozent am festgeschriebenen Altbestand (vor den Positionen); neue Belege tragen ihn als Entnahme
   const privateShareAmBeleg = data.privatanteilAmBeleg ? data.document.privateShare : 0;

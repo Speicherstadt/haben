@@ -287,7 +287,7 @@ export const DELIVERY_NOTE_ROUTES: ApiRoute[] = [
     scope: scopes.write,
     summary: "Lieferscheinentwurf anlegen",
     description:
-      "Entwurf zu einer festgeschriebenen Auftragsbestätigung; festgeschrieben wird in Haben. Als geliefert zählen nur festgeschriebene Lieferscheine. " +
+      "Entwurf zu einer festgeschriebenen Auftragsbestätigung; festgeschrieben wird in Haben. Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind. " +
       "Mehr als offen ist erlaubt: Die Antwort nennt es unter warnings. Dieselbe externe Referenz liefert den vorhandenen Lieferschein, auch festgeschrieben.",
     requestBody: "DeliveryNoteCreate",
     responses: {

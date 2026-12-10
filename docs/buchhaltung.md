@@ -260,6 +260,7 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Werbung | 4600 | 6600 |
 | Bewirtung von Geschäftspartnern (70 % abziehbar) | 4650 | 6640 |
 | Geschenke an Geschäftspartner (bis 50 € je Empfänger und Jahr) | 4630 | 6610 |
+| Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar) | 4635 | 6620 |
 | Rechts- und Beratungskosten | 4950 | 6825 |
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
@@ -298,7 +299,7 @@ Die Konten der Kategorien reichen nicht immer: Wer Software, Fahrzeuge oder Proj
 
 | Angabe | Bedeutung |
 | --- | --- |
-| Elternkategorie | Eine Ausgabekategorie. Das eigene Konto zählt für Umsatzsteuer, EÜR und Bilanz wie sie. Nicht zur Wahl stehen Anlagen, Hardware, Einfuhrumsatzsteuer, Wareneinkauf, Fremdleistung, Kontoführung und Kfz-Steuer. |
+| Elternkategorie | Eine Ausgabekategorie. Das eigene Konto zählt für Umsatzsteuer, EÜR und Bilanz wie sie. Nicht zur Wahl stehen Anlagen, Hardware, Einfuhrumsatzsteuer, Wareneinkauf, Fremdleistung, Kontoführung, Kfz-Steuer und nicht abziehbare Geschenke. |
 | Kontonummer | Genau vier Ziffern in der Aufwandsklasse des Kontenrahmens (SKR03 4000 bis 4999, SKR04 6000 bis 6999), **im selben Bereich wie das Konto der Elternkategorie**: Die Steuerberatung bekommt im DATEV-Export die eigene Nummer und legt sie nach dem Kontenrahmen aus; läge sie in einem anderen Bereich, zählte das Konto dort als andere Art Aufwand. Ein Konto mit der Elternkategorie Software im Bereich Personalaufwand lehnt Haben ab. |
 | Name | Bis 80 Zeichen; er lässt sich später ändern. |
 
@@ -314,15 +315,17 @@ Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein e
 
 ### Kostenstellen
 
-Unter **Einstellungen › Eigene Konten › Kostenstellen** legst du Kennung und Namen an, etwa `KFZ_A` für Fahrzeug A. Die
-Kennung hat 1 bis 36 Zeichen (`A–Z`, `0–9`, Unterstrich, Leerzeichen; [DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-format/details/datev-format/format-description/booking-batch)) und bleibt fest. Den Namen kannst du ändern. Archivierte Kostenstellen bleiben in
-alten Buchungen sichtbar und stehen für neue Zuordnungen nicht mehr zur Auswahl.
+Unter **Einstellungen › Eigene Konten › Kostenstellen** wählst du KOST1 oder KOST2 und legst Kennung und Namen an, etwa `KFZ_A` für Fahrzeug A.
+Die Kennung ist je DATEV-Feld eindeutig und hat 1 bis 36 Zeichen aus `A–Z`, `0–9`, Unterstrichen oder Leerzeichen
+([DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)).
+DATEV-Feld und Kennung bleiben fest. Den Namen kannst du ändern. Archivierte Kostenstellen bleiben in alten Buchungen sichtbar und stehen für neue Zuordnungen nicht zur Auswahl.
 
 Wähle die Kostenstelle am Eingangsbeleg in der Spalte **Kostenstelle** jeder Position (eine neue Position übernimmt die der vorigen) oder an der Anlage. So können zwei Positionen mit demselben
 Sachkonto auf verschiedene Fahrzeuge entfallen. Haben verteilt die ausgewiesene Vorsteuer anteilig auf die Zeilen.
 Bei einer Rechnung über 119 € mit 19 % Vorsteuer ergeben 60 € und 40 € netto zwei Bruttoteile von 71,40 € und 47,60 €.
 Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenbuchung übernimmt die Kennungen ihrer ursprünglichen Buchung.
-Eigene Kostenstellen stehen im Journal und im DATEV-Buchungsstapel. Die Auswahl im Formular verwendet KOST1.
+
+Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Im Anlagenformular wählst du KOST1. Wird die Anlage aus einem Eingangsbeleg angelegt, übernimmt sie auch KOST2 der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 

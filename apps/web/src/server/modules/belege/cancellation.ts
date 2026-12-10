@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
+import { saetzeOhneVorsteuerabzug, type PostingLine, type TaxCode, zeilenWieHeute } from "@haben/core";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -332,6 +332,9 @@ export async function reenterDocument(actor: string, id: string): Promise<string
           replacesDocumentId: id,
         })
         .returning({ id: schema.documents.id });
+      // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer, #2474); geerbt hielte
+      // er auch, wenn die Neuerfassung eine andere Kategorie bekommt (wie duplizieren.ts)
+      const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
       if (amounts.length > 0) {
         await tx.insert(schema.documentAmounts).values(
           amounts.map((a) => ({
@@ -339,7 +342,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
             taxRate: a.taxRate,
             net: a.net,
             tax: a.tax,
-            vorsteuerAnteil: a.vorsteuerAnteil,
+            vorsteuerAnteil: ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil,
             originalNet: a.originalNet,
             originalTax: a.originalTax,
           })),

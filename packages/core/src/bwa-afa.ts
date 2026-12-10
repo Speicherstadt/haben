@@ -183,6 +183,7 @@ export function mitAnlagenverzeichnis(posten: readonly BwaEuerPosten[], anlagen:
         kontenrahmen,
         zeilen: zeilen as Partial<Record<EuerLineKey, Cents>>,
         bewirtungNichtAbziehbar: 0,
+        geschenkeNichtAbziehbar: 0,
         gewerbesteuerNichtAbziehbar: 0,
         quelle: {
           buchungId: "",

@@ -600,6 +600,11 @@ export const vatReturnFilings = pgTable(
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * „In der alten Buchhaltung bezahlt“ (#2649): Die Zahlung steht im übernommenen Journal, die Voranmeldung zählt wie
+     * Altbestand (zahlung.ts). Fest mit dem Vermerk, im Siegel der Voranmeldung
+     */
+    paidInPreviousBooks: boolean("paid_in_previous_books").notNull().default(false),
   },
   (t) => [uniqueIndex("vat_return_filings_return").on(t.vatReturnId), index("vat_return_filings_sha256").on(t.sha256)],
 );
@@ -1586,6 +1591,8 @@ export const invoices = pgTable(
      * in welchem Zeitraum die Umsatzsteuer gemeldet wird. Altrechnungen ohne Angabe zählen nach Rechnungsdatum.
      */
     serviceDate: date("service_date", { mode: "string" }),
+    /** Meldezeitpunkt für Kz 41 und ZM, beim Festschreiben bestimmt. Bestandsrechnungen zählen weiterhin nach Rechnungsdatum. */
+    igDeliveryReportDate: date("ig_delivery_report_date", { mode: "string" }),
     paymentTermDays: smallint("payment_term_days").notNull().default(14),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     /**
@@ -2032,7 +2039,8 @@ export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "
 
 /**
  * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
- * Festschreiben entsteht unter derselben id die Zeile in `delivery_notes`, der Entwurf fällt weg.
+ * Festschreiben entsteht unter derselben id die Zeile in `delivery_notes`, der Entwurf fällt weg. `replacesId` macht ihn
+ * zur Korrektur eines festgeschriebenen Lieferscheins (#2711): Er übernimmt dessen Mengen und ersetzt ihn beim Festschreiben.
  */
 export const deliveryNoteDrafts = pgTable(
   "delivery_note_drafts",
@@ -2041,6 +2049,7 @@ export const deliveryNoteDrafts = pgTable(
     orderConfirmationId: uuid("order_confirmation_id")
       .notNull()
       .references(() => orderConfirmations.id),
+    replacesId: uuid("replaces_id").references((): AnyPgColumn => deliveryNotes.id),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
     note: text("note").notNull().default(""),
@@ -2055,6 +2064,7 @@ export const deliveryNoteDrafts = pgTable(
   },
   (t) => [
     index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    index("delivery_note_drafts_replaces").on(t.replacesId),
     uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
     check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
   ],
@@ -2062,7 +2072,8 @@ export const deliveryNoteDrafts = pgTable(
 
 /**
  * Festgeschriebene Lieferscheine (#2479), nur anhängbar wie `order_confirmations`: Nummer und PDF entstehen gemeinsam,
- * der Inhalt steht in `document`. Als geliefert zählen nur diese Zeilen (#1572).
+ * der Inhalt steht in `document`. Als geliefert zählen nur diese Zeilen (#1572). `replacesId` verweist bei einer
+ * Korrektur auf den ersetzten Lieferschein (#2711); er zählt dann nicht mehr als geliefert.
  */
 export const deliveryNotes = pgTable(
   "delivery_notes",
@@ -2076,6 +2087,7 @@ export const deliveryNotes = pgTable(
     orderConfirmationId: uuid("order_confirmation_id")
       .notNull()
       .references(() => orderConfirmations.id),
+    replacesId: uuid("replaces_id"),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
     /** Vorgang im Quellsystem der REST-API (#2433), vom Entwurf übernommen */
@@ -2088,11 +2100,34 @@ export const deliveryNotes = pgTable(
     uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
     check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
+    // Je Lieferschein höchstens eine Korrektur; mehrere NULL sind erlaubt
+    uniqueIndex("delivery_notes_replaces").on(t.replacesId),
+    foreignKey({ name: "delivery_notes_replaces_fk", columns: [t.replacesId], foreignColumns: [t.id] }),
+    check("delivery_notes_replaces_self", sql`${t.replacesId} is null or ${t.replacesId} <> ${t.id}`),
     // Schnellsuche (#2479): Nummer und Kunde als Teilstring
     index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("delivery_notes_customer_trgm_idx").using("gin", sql`haben_unaccent(${t.document} #>> '{buyer,name}') gin_trgm_ops`),
     check("delivery_notes_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
   ],
+);
+
+/**
+ * Storno eines festgeschriebenen Lieferscheins (#2711): eigene Zeile, damit `delivery_notes` nur anhängbar bleibt. Der
+ * Lieferschein samt PDF bleibt erhalten und zählt nicht mehr als geliefert; den Zeitpunkt nennt `created_at`.
+ */
+export const deliveryNoteCancellations = pgTable(
+  "delivery_note_cancellations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deliveryNoteId: uuid("delivery_note_id")
+      .notNull()
+      .unique()
+      .references(() => deliveryNotes.id),
+    /** Tag des Stornos */
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("delivery_note_cancellations_date").on(t.date)],
 );
 
 export const quoteLines = pgTable(

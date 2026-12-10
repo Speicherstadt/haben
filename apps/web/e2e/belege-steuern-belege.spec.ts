@@ -2166,12 +2166,12 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
   }
 }
 
-test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975)", async ({ browser }) => {
+test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975, #2521)", async ({ browser }) => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e-kostenstelle', true)`;
-      await tx`insert into cost_centers (dimension, code, name, created_by) values ('kost1', '210', 'Vertrieb E2E', 'e2e-kostenstelle')`;
+      await tx`insert into cost_centers (dimension, code, name, created_by) values ('kost1', '210', 'Vertrieb E2E', 'e2e-kostenstelle'), ('kost2', '210', 'Standort E2E', 'e2e-kostenstelle')`;
     });
   } finally {
     await sql.end();
@@ -2188,17 +2188,21 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.locator("#beleg-form").waitFor();
   // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
-  const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
+  const kost = (n: number) => page.getByRole("combobox", { name: `KOST1 Position ${n}`, exact: true });
+  const kost2 = (n: number) => page.getByRole("combobox", { name: `KOST2 Position ${n}`, exact: true });
   await expect(kost(1)).toHaveCount(0);
   // Eine Position: nichts zu verschieben, kein Griff, der Knopf steht bündig unter ihr
   await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(0);
   expect(await knopfVersatz(page)).toBe(0);
   await waehleKategorie(kategorieFeld(page, 1), "buero");
   await pickOption(kost(1), "210 Vertrieb E2E");
+  await expect(kost2(1)).toBeVisible();
+  await pickOption(kost2(1), "210 Standort E2E");
   await nettoEintragen(page, "50,00");
   // Die neue Position übernimmt die Kostenstelle der vorigen
   await positionHinzufuegen(page);
   await expect(kost(2)).toHaveText("210 Vertrieb E2E");
+  await expect(kost2(2)).toHaveText("210 Standort E2E");
   // Ab zwei Positionen je ein Griff
   await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(2);
   await pickOption(kost(2), "Ohne Kostenstelle");
@@ -2210,10 +2214,13 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await warteAufHydrierung(page);
   await expect(kost(1)).toHaveText("210 Vertrieb E2E");
   await expect(kost(2)).toHaveText("Ohne Kostenstelle");
+  await expect(kost2(1)).toHaveText("210 Standort E2E");
+  await expect(kost2(2)).toHaveText("210 Standort E2E");
   // Ganz privat: Eine Position mit Kategorie Privatentnahme bleibt eine Position mit Kategorie, ohne Kostenstelle, auch
   // nach dem Neuladen (Entnahme ohne Verweis, docs/adr/positionen-parent-id.md)
   await waehleKategorie(kategorieFeld(page, 2), "privatentnahme");
   await expect(kost(2)).toHaveCount(0);
+  await expect(kost2(2)).toHaveCount(0);
   // Position 1 mit „davon privat“: Die Unterzeile muss am Handy ebenso in die Karte passen
   await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
   await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
@@ -2571,6 +2578,30 @@ test("Position mit Kostenstelle: 8 px zwischen Kostenstelle und Brutto sowie Pro
   await belegLoeschen(page);
 });
 
+test("Kostenstellen: gleiche Kennung in KOST1 und KOST2 getrennt verwalten (#2521)", async () => {
+  await go("/einstellungen?bereich=konten");
+  const karte = page.getByRole("region", { name: "Kostenstellen", exact: true });
+  const neu = karte.getByRole("form", { name: "Neue Kostenstelle" });
+  const dimension = neu.getByRole("combobox", { name: "DATEV-Feld" });
+  await expect(dimension).toHaveText("KOST1");
+
+  for (const [feld, name] of [
+    ["KOST1", "Projekt Nord"],
+    ["KOST2", "Standort Nord"],
+  ] as const) {
+    if (feld === "KOST2") await pickOption(dimension, feld);
+    await neu.getByLabel("Kennung").fill("K2521");
+    await neu.getByLabel("Name", { exact: true }).fill(name);
+    await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
+    await expect(karte.getByText(`${feld} · K2521`, { exact: true })).toBeVisible();
+  }
+  await karte.getByRole("button", { name: "Kostenstelle KOST2 K2521 archivieren" }).click();
+  await expect(karte.getByRole("button", { name: "Kostenstelle KOST2 K2521 wieder aktivieren" })).toBeVisible();
+  await page.reload();
+  await expect(karte.getByRole("button", { name: "Kostenstelle KOST2 K2521 wieder aktivieren" })).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Kostenstelle KOST1 K2521 archivieren" })).toBeVisible();
+});
+
 test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", async ({ browser }) => {
   await go("/einstellungen?bereich=konten");
   const karte = page.getByRole("region", { name: "Eigene Konten", exact: true });
@@ -2846,9 +2877,9 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   await kategorie.click();
   // Alle Kategorien eines Belegs, in Gruppen geordnet; jeder Eintrag nennt seine Gruppe. Miete und Leasing von Geräten
   // stehen neben der Miete für Geschäftsräume (#2363). Dazu im Einzelunternehmen „Privatentnahme“ für eine ganz private
-  // Position, als letzte Gruppe
+  // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
-  await expect(liste).toHaveCount(38);
+  await expect(liste).toHaveCount(39);
   await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
@@ -2857,6 +2888,7 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
     /Leasing für Geräte/,
     /Reparatur/,
   ]);
+  await expect(liste.filter({ hasText: "Geschenke an Geschäftspartner" })).toHaveText([/bis 50 €.*Werbung und Bewirtung/, /über 50 €.*Werbung und Bewirtung/]);
   await expect(liste.first()).toContainText("Büro und IT");
   await expect(page.getByText("Z. B. Hosting oder Software unter „Büro und IT“")).toBeVisible();
   await kategorie.press("Escape");

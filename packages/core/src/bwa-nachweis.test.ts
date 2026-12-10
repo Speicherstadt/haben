@@ -29,6 +29,7 @@ const posten = (
   kontenrahmen: "SKR03",
   zeilen,
   bewirtungNichtAbziehbar,
+  geschenkeNichtAbziehbar: 0,
   gewerbesteuerNichtAbziehbar,
   quelle: q,
   ...(konten

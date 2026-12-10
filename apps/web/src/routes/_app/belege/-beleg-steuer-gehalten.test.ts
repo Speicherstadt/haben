@@ -1,3 +1,4 @@
+import { parseEuro } from "@haben/core";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import {
@@ -213,7 +214,11 @@ describe("Leere Zeile beim Umschalten (#1975)", () => {
 describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
   /** Position zu 19 %, netto eingegeben */
   const netto = (betrag: string) => aenderePosition({ ...neuePosition([], 1900), category: "buero" }, { betrag }, "netto");
-  const cent = (text: string) => Math.round(Number(text.replace(",", ".")) * 100);
+  const cent = (text: string) => {
+    const wert = parseEuro(text);
+    if (wert === null) throw new Error(`Kein Betrag: „${text}“`);
+    return wert;
+  };
 
   it("Kauf und Gutschrift im selben Satz: jedes Brutto ist Netto plus eigene Steuer", () => {
     expect(wechsleBasis([netto("100,00"), netto("-100,00")], "brutto").map((p) => p.betrag)).toEqual(["119,00", "-119,00"]);

@@ -1,4 +1,4 @@
-import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type FocusEvent, type PointerEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ladeVorschaudaten } from "../lib/belegseiten.ts";
 import type { Fundstelle, Fundstellen as FundstellenDaten } from "../lib/fundstellen.ts";
 import { nrLagen } from "../lib/fundstellen-lagen.ts";
@@ -7,7 +7,7 @@ import { Icon } from "./Icon.tsx";
 /*
  * Fundstellen der Werte im Beleg (#2028): Im Blatt umrahmt eine nummerierte Box jeden Wert des Formulars, den Haben im
  * Text des PDF findet, am Feld steht dieselbe Nummer. Zeigen, Klick oder Fokus auf einer Seite hebt beide hervor; ein Fokus im
- * Feld rollt die Box ins Bild, die Nummer an der Box führt zum Feld (in der Überblendung zur Liste unter dem Beleg). Ein
+ * Feld rollt die Box ins Bild, die Nummer an der Box führt zum Feld, aus der Überblendung auch. Ein
  * ausgelesener Wert, der nicht im Text steht, trägt am Feld einen Hinweis in Warnfarbe. Ohne Anbieter (Bankseite,
  * Belegliste) zeigt die Seitenansicht nichts davon.
  */
@@ -49,7 +49,11 @@ export function FundstellenAnbieter({
   const [daten, setDaten] = useState<FundstellenDaten | null>(null);
   const [gezeigt, zeigen] = useState<number | null>(null);
   const [gewaehlt, waehlen] = useState<number | null>(null);
-  const [sichtbar, setSichtbar] = useState(true);
+  const [sichtbar, setSichtbarJetzt] = useState(gemerktSichtbar);
+  const setSichtbar = useCallback((neu: boolean) => {
+    setSichtbarJetzt(neu);
+    merkeSichtbar(neu);
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `stand` löst die neue Suche aus, gelesen wird er nicht
   useEffect(() => {
     zeigen(null);
@@ -61,9 +65,32 @@ export function FundstellenAnbieter({
   const wert = useMemo(
     () =>
       daten ? { daten, nachFeld: new Map(daten.gefunden.map((f) => [f.feld, f])), aktiv: gezeigt ?? gewaehlt, zeigen, waehlen, sichtbar, setSichtbar } : null,
-    [daten, gezeigt, gewaehlt, sichtbar],
+    [daten, gezeigt, gewaehlt, sichtbar, setSichtbar],
   );
   return <Kontext.Provider value={wert}>{children}</Kontext.Provider>;
+}
+
+/**
+ * Ausgeblendet bleibt es beim nächsten Beleg und nach dem Neuladen, je Gerät im Browser wie die Wahl der Vorschau.
+ * Ohne localStorage (Server, gesperrte Websitedaten) gilt die Vorgabe: zu sehen
+ */
+const AUSGEBLENDET = "haben-fundstellen-aus";
+
+function gemerktSichtbar() {
+  try {
+    return window.localStorage.getItem(AUSGEBLENDET) === null;
+  } catch {
+    return true;
+  }
+}
+
+function merkeSichtbar(sichtbar: boolean) {
+  try {
+    if (sichtbar) window.localStorage.removeItem(AUSGEBLENDET);
+    else window.localStorage.setItem(AUSGEBLENDET, "1");
+  } catch {
+    // Dann gilt die Wahl bis zum nächsten Beleg
+  }
 }
 
 /** Rollt nur den Rollbereich der Seitenansicht, nie die Seite: Wer im Formular tippt, bleibt, wo er ist */
@@ -84,16 +111,15 @@ function zurBox(nr: number) {
   if (box) rolleInsBild(box);
 }
 
-/** Zum Feld: in der Überblendung zur Liste unter dem Beleg, sonst ins Formular (aus „Weitere Angaben“ klappt es auf) */
-function zumGegenstueck(start: Element, fund: Fundstelle) {
-  const eintrag = start.closest(".seitenansicht")?.querySelector<HTMLElement>(`[data-fund-eintrag="${fund.nr}"]`);
-  if (eintrag && eintrag.offsetParent !== null) {
-    eintrag.scrollIntoView({ block: "nearest" });
-    eintrag.focus({ preventScroll: true });
-    return;
-  }
+/**
+ * Zum Feld im Formular (aus „Weitere Angaben“ klappt es auf). Aus der Überblendung (Handy, „Vergrößern“) wie neben dem
+ * Formular: Sie schließt sich, dahinter steht das Feld
+ */
+function zumFeld(start: Element, fund: Fundstelle) {
   const bereich = document.querySelector(`#beleg-form [data-fund="${fund.feld}"]`);
   if (!bereich) return;
+  // Geschlossen ist das Formular nicht mehr gesperrt; der Fokus landet danach im Feld, nicht wieder auf dem Auslöser
+  start.closest<HTMLDialogElement>("dialog.preview-dialog")?.close();
   const zu = bereich.closest("details");
   if (zu && !zu.open) zu.open = true;
   const feld = bereich.matches("input, textarea") ? (bereich as HTMLElement) : bereich.querySelector<HTMLElement>("input, textarea, [role=combobox]");
@@ -155,7 +181,7 @@ export function FundBoxen({ seite }: { seite: number }) {
               onFocus={() => stand.waehlen(f.nr)}
               onClick={(e) => {
                 stand.waehlen(f.nr);
-                zumGegenstueck(e.currentTarget, f);
+                zumFeld(e.currentTarget, f);
               }}
             >
               {f.nr}

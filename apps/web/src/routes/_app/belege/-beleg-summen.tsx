@@ -289,7 +289,7 @@ export function InputTaxPreview({ f }: { f: DocumentFormState }) {
         confirmed: isConfirmed(f),
         reverseCharge: Boolean(f.reverseCharge),
         date: taxRateDate(f),
-        rows: parsed.map((p) => ({ taxRate: p.taxRate, deductible: zeilenAnteil(f.vorsteuerBeleg, vorsteuerAnteile[p.taxRate] ?? "") > 0 })),
+        rows: parsed.map((p) => ({ taxRate: p.taxRate, deductible: zeilenAnteil(f.vorsteuerBeleg, vorsteuerAnteile[p.taxRate] ?? "", p.taxRate) > 0 })),
       })}
       rows={parsed.map((p, index) => ({
         key: p.taxRate,
@@ -345,7 +345,10 @@ const isConfirmed = (f: DocumentFormState) =>
  * bestätigt gebucht ist (das Kästchen steht dann gesperrt mit Haken), nicht an einem vor dem Update gebuchten (pendingRates)
  */
 const needsConfirmation = (f: DocumentFormState, rate: BasisPoints) =>
-  isCustomRate(rate, taxRateDate(f)) && !f.reverseCharge && zeilenAnteil(f.vorsteuerBeleg, f.vorsteuerAnteile[rate] ?? "") > 0 && (!f.locked || isConfirmed(f));
+  isCustomRate(rate, taxRateDate(f)) &&
+  !f.reverseCharge &&
+  zeilenAnteil(f.vorsteuerBeleg, f.vorsteuerAnteile[rate] ?? "", rate) > 0 &&
+  (!f.locked || isConfirmed(f));
 
 /**
  * Bestätigung zum eigenen Satz (#696): Nur der Durchschnittssatz eines Land- oder Forstwirts (§ 24 UStG) ist Vorsteuer.
