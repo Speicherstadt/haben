@@ -399,6 +399,14 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
+Warten viele Rechnungen, übernimmt **Alle eindeutigen übernehmen** unter **Zu übernehmen** nach einer Rückfrage mit Nummer, Kunde und Betrag alle, bei denen das Formular nichts zu entscheiden hätte, gebucht wie mit **Übernehmen**. Eindeutig ist eine Rechnung, wenn
+
+- im PDF eine E-Rechnung steckt, die kein Storno ist und zu der Haben keinen Hinweis zeigt,
+- der Kunde feststeht und ein Fälligkeitsdatum genannt ist,
+- die Steuer nur eine Behandlung zulässt: regulär zu 19 % oder 7 % (Steuerkategorie S), als Kleinunternehmer § 19 UStG (Kategorie E oder O).
+
+Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage zur Umsatzgrenze, und öffnen danach nacheinander im Formular. Ist etwas ausgewählt, gilt der Knopf nur für die Auswahl.
+
 | Geht nicht | was du tust |
 | --- | --- |
 | Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung erkennt Haben sie nicht: übernimm nur Rechnungen über erbrachte Leistungen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |

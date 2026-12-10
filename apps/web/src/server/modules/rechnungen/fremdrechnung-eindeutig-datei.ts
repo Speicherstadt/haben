@@ -1,0 +1,27 @@
+import { eq } from "drizzle-orm";
+import { db, schema } from "../../db/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { foreignInvoiceAngabenSchema } from "./fremdrechnung-angaben.ts";
+import { eindeutigeAngaben, type Eindeutig } from "./fremdrechnung-eindeutig.ts";
+import { proposalOfRead, readForeignFile } from "./fremdrechnung.ts";
+
+/** Liest die Datei wie das Formular, samt den Angaben, die ein Fremdsystem über die REST-API mitgeschickt hat, und entscheidet */
+export async function eindeutigeFremdrechnung(
+  file: { bytes: Uint8Array; filename: string; mimeType: string },
+  angaben: Record<string, unknown> | null,
+): Promise<Eindeutig> {
+  const read = await readForeignFile(file);
+  const proposal = await proposalOfRead(read, angaben);
+  const nummer = proposal.number || null;
+  const geparst = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
+  const faelligkeitGenannt = read !== null && read !== "unlesbar" && Boolean(read.invoice.dueDate || (geparst?.success && geparst.data.dueDate));
+  const ergebnis = eindeutigeAngaben(proposal, read, { kleinunternehmer: (await loadCompany()).kleinunternehmer, faelligkeitGenannt });
+  if ("grund" in ergebnis) return { eindeutig: false, nummer, grund: ergebnis.grund };
+  const [kontakt] = await db
+    .select({ name: schema.contacts.name })
+    .from(schema.contacts)
+    .where(eq(schema.contacts.id, ergebnis.angaben.contactId));
+  if (!kontakt) return { eindeutig: false, nummer, grund: "Der Kunde fehlt." };
+  const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
+  return { eindeutig: true, angaben: ergebnis.angaben, nummer: proposal.number, kunde: kontakt.name, brutto };
+}
