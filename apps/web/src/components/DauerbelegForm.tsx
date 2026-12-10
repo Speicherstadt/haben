@@ -5,7 +5,6 @@ import {
   KLEINBETRAG_GRENZE,
   KLEINBETRAG_HINWEIS,
   parseEuro,
-  PRIVATENTNAHME,
   type Cents,
   type Recurrence,
   type Rechtsform,
@@ -22,8 +21,17 @@ import {
   steuerausweisUmschalten,
   type Betragszeile,
 } from "../lib/betragszeile.ts";
-import { flaechenBetraege, nullNebenBetrag, satzSchonDarueber, vorlagenBetraege } from "../lib/dauerbeleg.ts";
-import { flaecheZeileFehler, LEERE_FLAECHE } from "../lib/flaeche.ts";
+import {
+  aendereVorlagenZeile,
+  anteilMitFlaeche,
+  flaechenBetraege,
+  formularBetraege,
+  nullNebenBetrag,
+  satzSchonDarueber,
+  satzVergeben,
+  zeilenAusVorlage,
+} from "../lib/dauerbeleg.ts";
+import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import {
@@ -114,8 +122,7 @@ export function DauerbelegForm({
   const klein = nachweis === "kleinbetrag" ? kleinbetraegeAus(amounts) : [];
   const parsed = amounts.map((a, i) => betragAus(a, nachweis, klein[i]));
   // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
-  const { betraege: geteilt, allocation } = flaechenBetraege(parsed, amounts);
-  const sums = dauerbelegSummen(geteilt);
+  const sums = dauerbelegSummen(flaechenBetraege(parsed, amounts).betraege);
   const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
   const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile));
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -134,12 +141,9 @@ export function DauerbelegForm({
       supplierUstId: v.supplierUstId.trim(),
       reference: v.reference.trim(),
       // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975). Wechselt die Kategorie, ziehen die Zeilen mit,
-      // die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme) bleibt.
-      amounts: vorlagenBetraege(
-        geteilt,
-        amounts.map((a, i) => ({ ...a, allocation: allocation[i] ?? null })),
-        { gewaehlt: v.category, geladen: initial.category },
-      ),
+      // die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme) bleibt. Eine Fläche teilt
+      // ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
+      amounts: formularBetraege(parsed, amounts, { gewaehlt: v.category, geladen: initial.category }),
       taxShown: nachweis === "ausweis",
       kleinbetrag: nachweis === "kleinbetrag",
       endDate: v.endDate || null,
@@ -294,14 +298,17 @@ function betragAus(zeile: Betragszeile, nachweis: SteuerNachweis, betrag: { net:
  */
 function useBetraege(initial: DauerbelegValues) {
   const [nachweis, setNachweis] = useState<SteuerNachweis>(initial.taxShown ? "ausweis" : initial.kleinbetrag ? "kleinbetrag" : "keine");
-  const [amounts, setAmounts] = useState<Betragszeile[]>(() =>
-    initial.amounts.map((a, i) => {
-      const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(initial.amounts, i));
+  const [amounts, setAmounts] = useState<Betragszeile[]>(() => {
+    // Eine Entnahme nach Fläche kommt mit ihrer Position als eine Zeile ins Formular (#2812): Die Fläche teilt den ganzen
+    // Betrag, den dann die Position trägt; erst das Speichern spaltet die Entnahme wieder ab.
+    const geladen = zeilenAusVorlage(initial.amounts);
+    return geladen.map((a, i) => {
+      const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(geladen, i));
       // Jede Zeile braucht ihren Schlüssel, damit eine Entnahme auf ihre Ausgangsposition verweisen kann (#2812)
       const mitSchluessel = { ...zeile, zeilenKey: zeile.zeilenKey ?? crypto.randomUUID() };
       return initial.kleinbetrag ? { ...mitSchluessel, basis: "gross" as const } : mitSchluessel;
-    }),
-  );
+    });
+  });
 
   // Selbst geschuldete Steuer (§ 13b) gibt es am Dauerbeleg nicht
   function updateAmount(key: number, patch: Partial<Omit<Betragszeile, "key">>) {

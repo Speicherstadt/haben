@@ -1,6 +1,7 @@
-import { type Allocation, flaechenTeile, PRIVATENTNAHME } from "@haben/core";
+import { type Allocation, flaechenTeile, formatDecimal, parseEuro, PRIVATENTNAHME } from "@haben/core";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
-import { flaecheAlsAllocation, type FlaecheText } from "./flaeche.ts";
+import { aendereBetragszeile, betragszeileAus, type Betragszeile } from "./betragszeile.ts";
+import { flaecheAlsAllocation, LEERE_FLAECHE, type FlaecheText } from "./flaeche.ts";
 
 /** Vorlage als JSON und Vertrag als Datei für die Server Function saveDauerbeleg */
 export function dauerbelegFormData(id: string | null, values: DauerbelegValues, file: File | null): FormData {
@@ -66,6 +67,7 @@ export function vorlagenBetraege<Kategorie extends string>(
   });
 }
 
+
 /**
  * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).
  * Neben einer Zeile darf eine Entnahme mit demselben Satz stehen. Eine Zeile ohne eigene Kategorie trägt die der Vorlage.
@@ -74,6 +76,7 @@ export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?:
   const schluessel = (z: { taxRate: number; category?: string | null }) => `${z.category ?? kategorie}|${z.taxRate}`;
   return zeilen.findIndex((z) => schluessel(z) === schluessel(zeilen[i]!)) < i;
 }
+
 
 /** Eine gespeicherte Zeile ohne Betrag, deren Satz eine andere Zeile mit Betrag trägt: Sie steht mit 0,00 da, nicht leer */
 export function nullNebenBetrag(zeilen: readonly { taxRate: number; net: number; tax: number }[], i: number): boolean {
@@ -104,4 +107,47 @@ export function flaechenBetraege(
     geteilt[i] = { ...geteilt[i]!, net: teile.private.net, tax: teile.private.tax };
   });
   return { betraege: geteilt, allocation };
+}
+
+/**
+ * Eine gespeicherte Vorlage fürs Formular (#2812): Die Entnahme, deren Betrag aus einer Fläche entsteht, kommt mit ihrer
+ * Ausgangsposition als **eine** Zeile ins Formular, denn die Fläche teilt den ganzen Betrag, und den trägt die Position.
+ * Gespeichert steht der ganze Betrag auf zwei Zeilen verteilt (betrieblicher Rest und Entnahme); ohne das Zusammenführen
+ * teilte `flaechenBetraege` beim Speichern nur den Rest ein zweites Mal, und die Vorlage schrumpfte bei jedem Öffnen.
+ * Die Entnahme bleibt als Zeile mit der Fläche stehen (`allocation`), Beträge und Satz folgen ihrer Position.
+ */
+export function zeilenAusVorlage(amounts: readonly VorlagenBetrag[]): VorlagenBetrag[] {
+  const zeilen = amounts.map((a) => ({ ...a }));
+  zeilen.forEach((zeile, i) => {
+    if (zeile.allocation?.kind !== "area" || !zeile.parentKey) return;
+    const ausgang = zeilen.findIndex((z) => z.key !== undefined && z.key === zeile.parentKey);
+    if (ausgang < 0) return;
+    const position = zeilen[ausgang]!;
+    zeilen[ausgang] = { ...position, net: position.net + zeile.net, tax: position.tax + zeile.tax };
+    zeilen[i] = { ...zeile, taxRate: position.taxRate, net: 0, tax: 0 };
+  });
+  return zeilen;
+}
+
+/**
+ * Was das Formular beim Speichern schickt (#2812): erst die Flächen teilen (flaechenBetraege), dann die Zeilen schreiben
+ * (vorlagenBetraege). Beides zusammen ist die Runde, die eine geöffnete Vorlage unverändert überstehen muss.
+ */
+export function formularBetraege<Kategorie extends string>(
+  betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
+  zeilen: readonly {
+    category?: Kategorie | null;
+    description?: string;
+    zeilenKey?: string;
+    parentKey?: string | null;
+    flaeche?: FlaecheText;
+  }[],
+  vorlage: { gewaehlt: Kategorie; geladen: string },
+): VorlagenBetrag[] {
+  const { betraege: geteilt, allocation } = flaechenBetraege(betraege, zeilen);
+  return vorlagenBetraege(
+    geteilt,
+    zeilen.map((zeile, i) => ({ ...zeile, allocation: allocation[i] ?? null })),
+    vorlage,
+  );
 }
