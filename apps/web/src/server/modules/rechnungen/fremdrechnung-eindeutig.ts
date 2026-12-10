@@ -8,17 +8,19 @@ import type { ForeignInvoiceInput, ForeignInvoiceProposal, ForeignRead } from ".
  * beim Formular.
  *
  * Eindeutig ist die Steuer nur, wenn die Kategorien der E-Rechnung (EN 16931, UNCL 5305) genau eine Behandlung zulassen: S zu 19 %
- * oder 7 % ist regulär, E und O sind beim Kleinunternehmer § 19 UStG. Z, AE, K, G sowie E und O ohne Kleinunternehmer verlangen eine
- * Angabe, die nur der Mensch macht (Befreiungsvorschrift, Leistungsort, Lieferung oder Leistung), und bleiben beim Formular.
+ * oder 7 % ist regulär, E ist beim Kleinunternehmer § 19 UStG. O ist es nicht: Auch beim Kleinunternehmer kann der Umsatz nicht
+ * im Inland steuerbar sein (Leistungsort im Ausland, § 3a UStG), und das bucht auf ein anderes Konto. Z, AE, K, G, O sowie E ohne
+ * Kleinunternehmer verlangen eine Angabe, die nur der Mensch macht (Befreiungsvorschrift, Leistungsort, Lieferung oder Leistung),
+ * und bleiben beim Formular.
  */
 
 /** Ob die Datei ohne Formular übernommen werden kann, und wenn nicht, warum */
 export type Eindeutig =
-  | { eindeutig: true; angaben: ForeignInvoiceInput; nummer: string; kunde: string; brutto: number }
+  | { eindeutig: true; angaben: ForeignInvoiceInput; nummer: string; kunde: string; steuer: string; brutto: number }
   | { eindeutig: false; nummer: string | null; grund: string };
 
 const REGULAERE_SAETZE = new Set([700, 1900]);
-const KLEINUNTERNEHMER_KATEGORIEN = new Set(["E", "O"]);
+const KLEINUNTERNEHMER_KATEGORIEN = new Set(["E"]);
 
 /** Die eine Behandlung, die die Steuerkategorien zulassen, oder der Grund, warum es keine eindeutige gibt */
 function behandlung(read: Exclude<ForeignRead, null | "unlesbar">, kleinunternehmer: boolean): { treatment: TaxTreatment } | { grund: string } {
@@ -31,6 +33,13 @@ function behandlung(read: Exclude<ForeignRead, null | "unlesbar">, kleinunterneh
   const fremd = taxes.find((t) => t.category !== "S" || !REGULAERE_SAETZE.has(t.rate));
   if (!fremd) return { treatment: "regulaer" };
   return { grund: `Steuerkategorie ${fremd.category} zu ${fremd.rate / 100} % ist nicht eindeutig: Die Steuerbehandlung wählst du im Formular.` };
+}
+
+/** Die Steuerbehandlung für die Rückfrage, wie das Formular sie zeigt: „§ 19 UStG“ oder die Sätze, etwa „19 % und 7 % USt“ */
+export function steuerText(angaben: Pick<ForeignInvoiceInput, "taxTreatment" | "taxes">): string {
+  if (angaben.taxTreatment === "kleinunternehmer") return "§ 19 UStG";
+  const saetze = [...new Set(angaben.taxes.map((t) => t.rate))].sort((a, b) => b - a);
+  return `${saetze.map((r) => `${r / 100} %`).join(" und ")} USt`;
 }
 
 /**

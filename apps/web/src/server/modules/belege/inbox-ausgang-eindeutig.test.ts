@@ -111,7 +111,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
       kundeId = await firma(kontenrahmen, versteuerung);
       eintrag = await einliefern(pdf, "SHOP-1042.pdf");
       expect(await belege.eindeutigePruefen([eintrag])).toEqual([
-        { id: eintrag, eindeutig: true, nummer: "SHOP-1042", kunde: "Webshop-Kunden", brutto: 2_990 },
+        { id: eintrag, eindeutig: true, nummer: "SHOP-1042", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 2_990 },
       ]);
       const [ergebnis] = await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand);
       expect(ergebnis).toMatchObject({ id: eintrag, nummer: "SHOP-1042", invoiceId: expect.any(String) });
@@ -141,6 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     ];
     const pdf = (await buildEInvoice(sampleDocument({ number: "SHOP-2001", buyer: webshop, lines }))).pdf;
     const eintrag = await einliefern(pdf, "SHOP-2001.pdf");
+    expect(await belege.eindeutigePruefen([eintrag])).toMatchObject([{ eindeutig: true, steuer: "19 % und 7 % USt", brutto: 17_250 }]);
     expect(await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand)).toMatchObject([{ invoiceId: expect.any(String) }]);
     const a = ACCOUNTS.SKR04;
     expect(await salden()).toEqual({
@@ -157,6 +158,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     const lines = [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_990, taxRate: 0 } as const];
     const pdf = (await buildEInvoice(sampleDocument({ number: "KU-1", buyer: webshop, lines, taxTreatment: "kleinunternehmer" }))).pdf;
     const eintrag = await einliefern(pdf, "KU-1.pdf");
+    expect(await belege.eindeutigePruefen([eintrag])).toMatchObject([{ eindeutig: true, steuer: "§ 19 UStG", brutto: 2_990 }]);
     expect(await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand)).toMatchObject([{ invoiceId: expect.any(String) }]);
     expect(await sql`select tax_treatment, net, tax, gross from invoices`).toEqual([{ tax_treatment: "kleinunternehmer", net: 2_990, tax: 0, gross: 2_990 }]);
     const a = ACCOUNTS.SKR03;
@@ -191,10 +193,10 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
 
     expect(await belege.eindeutigePruefen(ids)).toEqual([
       { id: ohneXml, eindeutig: false, nummer: null, grund: "Das PDF enthält keine E-Rechnung." },
-      { id: erste, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", brutto: 2_990 },
-      { id: doppelt, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", brutto: 1_740_958 },
+      { id: erste, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 2_990 },
+      { id: doppelt, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 1_740_958 },
       { id: storno, eindeutig: false, nummer: "SHOP-S1", grund: expect.any(String) },
-      { id: zweite, eindeutig: true, nummer: "SHOP-2", kunde: "Webshop-Kunden", brutto: 2_990 },
+      { id: zweite, eindeutig: true, nummer: "SHOP-2", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 2_990 },
     ]);
     // Prüfen bucht nichts
     expect(await sql`select count(*)::int as n from invoices`).toEqual([{ n: 0 }]);

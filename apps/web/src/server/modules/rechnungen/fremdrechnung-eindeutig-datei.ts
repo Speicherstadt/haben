@@ -3,7 +3,7 @@ import { db, schema } from "../../db/index.ts";
 import { geprueft as nachSchema, UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { foreignInvoiceAngabenSchema } from "./fremdrechnung-angaben.ts";
-import { eindeutigeAngaben, type Eindeutig } from "./fremdrechnung-eindeutig.ts";
+import { eindeutigeAngaben, type Eindeutig, steuerText } from "./fremdrechnung-eindeutig.ts";
 import { foreignInvoiceSchema, proposalOfRead, readForeignFile } from "./fremdrechnung.ts";
 
 /** Liest die Datei wie das Formular, samt den Angaben, die ein Fremdsystem über die REST-API mitgeschickt hat, und entscheidet */
@@ -28,5 +28,5 @@ export async function eindeutigeFremdrechnung(
   const [kontakt] = await db.select({ name: schema.contacts.name }).from(schema.contacts).where(eq(schema.contacts.id, ergebnis.angaben.contactId));
   if (!kontakt) return { eindeutig: false, nummer, grund: "Der Kunde fehlt." };
   const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
-  return { eindeutig: true, angaben: ergebnis.angaben, nummer: proposal.number, kunde: kontakt.name, brutto };
+  return { eindeutig: true, angaben: ergebnis.angaben, nummer: proposal.number, kunde: kontakt.name, steuer: steuerText(ergebnis.angaben), brutto };
 }

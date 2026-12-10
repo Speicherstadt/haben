@@ -4,7 +4,7 @@ import type { Geprueft, Uebernahme } from "./use-postfach-ausgang.ts";
 
 /**
  * Rückfrage von „Alle eindeutigen übernehmen“ (#2628): wie beim Festschreiben mit dem, was gebucht wird (Anzahl, Summe und je
- * Rechnung Nummer, Kunde und Betrag), und den Einträgen, die danach im Formular öffnen, mit ihrem Grund.
+ * Rechnung Nummer, Kunde, Steuerbehandlung und Betrag), und den Einträgen, die danach im Formular öffnen, mit ihrem Grund.
  */
 export function EindeutigeRueckfrage({ geprueft, onConfirm, onClose }: { geprueft: readonly Geprueft[] | null; onConfirm: () => void; onClose: () => void }) {
   const eindeutig = (geprueft ?? []).flatMap((g) => (g.eindeutig ? [g] : []));
@@ -26,7 +26,7 @@ export function EindeutigeRueckfrage({ geprueft, onConfirm, onClose }: { gepruef
       <ul className="banner-list">
         {eindeutig.map((g) => (
           <li key={g.id}>
-            <span className="mono">{g.nummer}</span> · {g.kunde} · <span className="num">{formatEuro(g.brutto)}</span>
+            <span className="mono">{g.nummer}</span> · {g.kunde} · {g.steuer} · <span className="num">{formatEuro(g.brutto)}</span>
           </li>
         ))}
       </ul>

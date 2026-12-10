@@ -11,7 +11,7 @@ import { markOutgoingAdopted, outgoingFile } from "./inbox-ausgang.ts";
 
 /** Ergebnis je Eintrag: eindeutig mit dem, was die Rückfrage nennt, oder der Grund, warum die Datei ins Formular gehört */
 export type EindeutigGeprueft =
-  | { id: string; eindeutig: true; nummer: string; kunde: string; brutto: number }
+  | { id: string; eindeutig: true; nummer: string; kunde: string; steuer: string; brutto: number }
   | { id: string; eindeutig: false; nummer: string | null; grund: string };
 
 /** Ergebnis je Eintrag nach dem Übernehmen */
@@ -36,7 +36,7 @@ export async function eindeutigePruefen(ids: readonly string[]): Promise<Eindeut
     const geprueft = await pruefen(id);
     ergebnis.push(
       geprueft.eindeutig
-        ? { id, eindeutig: true, nummer: geprueft.nummer, kunde: geprueft.kunde, brutto: geprueft.brutto }
+        ? { id, eindeutig: true, nummer: geprueft.nummer, kunde: geprueft.kunde, steuer: geprueft.steuer, brutto: geprueft.brutto }
         : { id, eindeutig: false, nummer: geprueft.nummer, grund: geprueft.grund },
     );
   }

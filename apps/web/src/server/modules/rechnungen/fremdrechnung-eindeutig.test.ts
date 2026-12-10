@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eindeutigeAngaben } from "./fremdrechnung-eindeutig.ts";
+import { eindeutigeAngaben, steuerText } from "./fremdrechnung-eindeutig.ts";
 import type { ForeignInvoiceProposal, ForeignRead } from "./fremdrechnung.ts";
 
 /*
@@ -73,13 +73,20 @@ describe("Eindeutige Ausgangsrechnung aus dem Fremdsystem", () => {
     expect(ergebnis).toMatchObject({ angaben: { taxTreatment: "regulaer", taxes } });
   });
 
-  it.each(["E", "O"])("Kleinunternehmer mit Kategorie %s: § 19 UStG", (category) => {
+  it("Kleinunternehmer mit Kategorie E: § 19 UStG", () => {
     const ergebnis = eindeutigeAngaben(
       vorschlag({ taxTreatment: "kleinunternehmer", taxes: [{ rate: 0, net: 2_990, tax: 0 }] }),
-      datei([{ category, rate: 0 }]),
+      datei([{ category: "E", rate: 0 }]),
       kleinunternehmer,
     );
     expect(ergebnis).toMatchObject({ angaben: { taxTreatment: "kleinunternehmer", taxes: [{ rate: 0, net: 2_990, tax: 0 }] } });
+  });
+
+  // O kann auch beim Kleinunternehmer „nicht steuerbar, Leistungsort im Ausland“ (§ 3a UStG) sein: anderes Erlöskonto
+  it("Kleinunternehmer mit Kategorie O: nicht eindeutig", () => {
+    expect(eindeutigeAngaben(vorschlag({ taxTreatment: "kleinunternehmer" }), datei([{ category: "O", rate: 0 }]), kleinunternehmer)).toEqual({
+      grund: "Steuerkategorie O passt nicht eindeutig zur Kleinunternehmerregelung (§ 19 UStG).",
+    });
   });
 
   it("Kleinunternehmer mit Kategorie S: nicht eindeutig", () => {
@@ -147,5 +154,20 @@ describe("Eindeutige Ausgangsrechnung aus dem Fremdsystem", () => {
     expect(eindeutigeAngaben(vorschlag(), datei([{ category: "S", rate: 1900 }]), { kleinunternehmer: false, faelligkeitGenannt: false })).toEqual({
       grund: "Die Rechnung nennt kein Fälligkeitsdatum.",
     });
+  });
+
+  describe("steuerText", () => {
+    it("Kleinunternehmer", () => expect(steuerText({ taxTreatment: "kleinunternehmer", taxes: [{ rate: 0, net: 2_990, tax: 0 }] })).toBe("§ 19 UStG"));
+    it("ein Satz", () => expect(steuerText({ taxTreatment: "regulaer", taxes: [{ rate: 1900, net: 2_513, tax: 477 }] })).toBe("19 % USt"));
+    it("zwei Sätze, der höhere zuerst", () =>
+      expect(
+        steuerText({
+          taxTreatment: "regulaer",
+          taxes: [
+            { rate: 700, net: 5_000, tax: 350 },
+            { rate: 1900, net: 10_000, tax: 1_900 },
+          ],
+        }),
+      ).toBe("19 % und 7 % USt"));
   });
 });

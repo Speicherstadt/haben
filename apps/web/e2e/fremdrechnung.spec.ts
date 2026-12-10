@@ -554,7 +554,7 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
     // Wie beim Festschreiben: Anzahl, Summe und je Rechnung Nummer, Kunde und Betrag; gebucht ist noch nichts
     const dialog = page.getByRole("dialog", { name: "2 Ausgangsrechnungen übernehmen?" });
     await expect(dialog).toContainText("59,80 €");
-    await expect(dialog).toContainText(`EI-1 · ${kunde.name} · 29,90 €`);
+    await expect(dialog).toContainText(`EI-1 · ${kunde.name} · 19 % USt · 29,90 €`);
     await expect(dialog).toContainText("Eine weitere braucht das Formular");
     expect(await axeVerstoesse(page)).toEqual([]);
     expect(await sql`select count(*)::int as n from invoices where number like 'EI-%'`).toEqual([{ n: 0 }]);
