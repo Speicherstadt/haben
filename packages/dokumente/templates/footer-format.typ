@@ -42,7 +42,7 @@
   let je-zeichen = runs.map(run => run.text.clusters().map(_ => run)).flatten()
   let marken = ()
   let wortanfang = 0
-  for wort in runs.map(run => run.text).join("").split(" ") {
+  for wort in runs.map(run => run.text).join("").split(regex("\\r\\n|[ \\t\\r\\n]")) {
     let zeichen = wort.clusters()
     let laeufe = je-zeichen.slice(calc.min(wortanfang, je-zeichen.len()), calc.min(wortanfang + zeichen.len(), je-zeichen.len()))
     marken += wortmarken(zeichen, laeufe, breite, run-style)
@@ -60,6 +60,9 @@
 
 // Ein Fußtext ohne Auszeichnungen (die Zeilen aus d.footer, die Registerangaben), mit denselben Umbruchstellen
 #let umbrechbar(inhalt, breite) = footer-wrap(((text: inhalt, bold: false, italic: false, underline: false),), breite, (run, body) => body)
+
+// Im Gegensatz zur Fußzeile ergibt sich die Breite einer Positionszelle erst beim Satz der Tabelle.
+#let zellentext(inhalt) = layout(platz => umbrechbar(inhalt, platz.width))
 
 #let footer-layout-col(zeilen, breite, run-style) = context {
   let normal(runs) = footer-wrap(runs, breite, run-style)
