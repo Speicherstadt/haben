@@ -102,7 +102,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 1. **Neuer Dauerbeleg** öffnen.
 2. **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), optional **USt-IdNr.** und **Vertrags- oder Kundennummer**, **Kategorie** und **Bezahlung** eintragen.
 3. Unter **Termine** das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Erster Beleg am**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
-4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** die Beträge je Steuersatz eintragen.
+4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** je Position **Kategorie**, **Steuersatz** und Betrag eintragen.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
@@ -112,6 +112,8 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | Fällig Tage nach dem Termin | **Fällig am** des Belegs: 0 am Termin, 3 etwa für eine Miete bis zum dritten des Monats. |
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
+
+Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Bei Miete für Geschäftsräume legt **⋯ › Privatanteil nach Fläche** darunter eine Entnahme an, dieselbe Zeile wie am Beleg. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind.
 
 ### Was zu jedem Termin entsteht
 
@@ -556,4 +558,4 @@ Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück
 - Nicht abziehbare Geschenke: auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position außer einer Privatentnahme, wenn du Vorsteuer abziehst; kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - Die Kategorie Hardware ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).
 - HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
-- Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Aufteilung auf mehrere Kategorien, Anlagegut oder nicht abziehbare Geschenke. Einen Privatanteil legt das Formular der Dauerbelege nicht an. Eine Vorlage, die schon vor den Positionen einen Privatanteil hatte, behält ihre Entnahmezeile, und der erzeugte Beleg bekommt diese Entnahme.
+- Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Anlagegut oder nicht abziehbare Geschenke. Ihre Positionen dürfen verschiedene Kategorien tragen; einen Privatanteil gibt es nur als eigene Entnahme, bei Miete auch nach Fläche.
