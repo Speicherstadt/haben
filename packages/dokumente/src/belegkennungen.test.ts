@@ -32,6 +32,16 @@ function kennung(woerter: Woerter, zeichen: string, anzahl: number, rechts: numb
   }
 }
 
+/** Datenzellen derselben Tabellenzeile, in Leserichtung mit freiem Abstand. */
+function getrennteSpalten(woerter: Woerter, erstes: Woerter[number], weitere: string[]) {
+  let rechts = erstes.rechts;
+  for (const text of weitere) {
+    const zelle = woerter.find((w) => w.text === text && Math.abs(w.oben - erstes.oben) < 0.5);
+    expect(zelle?.links).toBeGreaterThan(rechts);
+    rechts = zelle!.rechts;
+  }
+}
+
 const layouts: [string, Letterhead["layout"]][] = [
   ["Klassisch", undefined],
   ["Klar Karte", { id: "klar", optionen: { kerndaten: "karte" } }],
@@ -79,8 +89,9 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     doc.lines[0]!.itemNumber = "V".repeat(50);
     doc.lines[0]!.description = "Beratung";
     const woerter = wortkaesten(renderInvoicePdf({ ...doc, layout }));
-    const menge = woerter.find((w) => w.text.toLowerCase() === "menge")!;
+    const menge = woerter.find((w) => w.text === "152")!;
     const beratung = woerter.find((w) => w.text === "Beratung")!;
+    getrennteSpalten(woerter, menge, ["95,00", "19", "14.440,00"]);
     expect(beratung.rechts).toBeLessThan(menge.links);
     const randspalte = layout?.optionen?.fuss === "rechts";
     for (const zeichen of ["W", "X", "Z"]) kennung(woerter, zeichen, 100, ((randspalte ? 150 : 190) * 72) / 25.4);
@@ -97,6 +108,7 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     const summe = woerter.find((w) => w.text.toLowerCase() === "offener")!;
     const tabelle = woerter.filter((w) => w.oben > tabellenkopf.oben && w.oben < summe.oben);
     const datum = tabelle.find((w) => w.text === "02.09.2026")!;
+    getrennteSpalten(tabelle, datum, ["16.09.2026", "17.409,58"]);
     kennung(tabelle, "M", 100, datum.links);
     const randspalte = layout?.optionen?.fuss === "rechts";
     kennung(woerter, "M", layout?.id === "elegant" ? 500 : 400, ((randspalte ? 200 : 190) * 72) / 25.4);
