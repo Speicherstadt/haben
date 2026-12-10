@@ -765,6 +765,60 @@ test("Voranmeldung außerhalb von Haben abgegeben: Abgabe vermerken, Zahllast im
   await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toContainText("Lastschrift 190,00");
 });
 
+test("Voranmeldung außerhalb von Haben abgegeben: Kz 83 laut Protokoll aus der gebuchten Steuer (#2646)", async () => {
+  // August vor zwei Jahren: eine Bareinnahme zu 19 % mit 1.000,90 € netto. Haben rechnet die Steuer aus 1.000 € Bemessungsgrundlage
+  // (190,00 €), ein Programm wie DATEV meldet die gebuchte Steuer (190,17 €)
+  const year = YEAR - 2;
+  await go("/kasse");
+  const kasse = page.getByRole("form", { name: "Kassenbuchung eintragen" });
+  await pickOption(kasse.getByRole("combobox", { name: "Art" }), "Bareinnahme ohne Rechnung");
+  await kasse.getByLabel("Datum").fill(`${year}-08-14`);
+  await kasse.getByLabel("Betrag (€)").fill("1.191,07");
+  await expect(kasse.getByLabel("Umsatzsteuer")).toHaveValue("regulaer:1900");
+  await kasse.getByLabel("Notiz").fill("Messe, Tagessumme Beratung");
+  await kasse.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "gebucht: Bareinnahme über 1.191,07 €, 19 %." })).toBeVisible();
+
+  await go(`/umsatzsteuer/${year}-08`);
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  const kennzahlen = page.getByRole("form", { name: "Kennzahlen" });
+  await expect(kennzahlen.locator(".kz-row.total .kz-amount")).toHaveText(/^190,00/);
+
+  const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
+  const kz83 = vermerk.getByLabel("Kz 83 laut Protokoll");
+  await expect(kz83).toHaveAccessibleDescription(/^Laut Voranmeldung 190,00\s€, aus der gebuchten Steuer 190,17\s€ \(so meldet etwa DATEV\)\./);
+  await vermerk.getByLabel("Tag der Abgabe").fill(`${year}-09-10`);
+  await vermerk.getByLabel("Transferticket").fill("et2646rundung0817");
+  await vermerk.locator('input[type="file"]').setInputFiles({
+    name: "Uebermittlungsprotokoll_August.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% Übermittlungsprotokoll August\n%%EOF\n"),
+  });
+  // Weder Haben noch die gebuchte Steuer, auch wenn es nur 0,05 € sind: Haben lehnt ab wie bisher
+  await kz83.fill("190,05");
+  await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(vermerk.getByRole("alert")).toContainText("weicht von der Voranmeldung (190,00\u00a0€) ab");
+
+  // Die gebuchte Steuer: Die Rückfrage nennt die Differenz und welcher Wert gilt
+  await kz83.fill("190,17");
+  await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+  const rueckfrage = page.getByRole("dialog", { name: "Voranmeldung als abgegeben vermerken?" });
+  await expect(rueckfrage).toContainText("Kz 83 laut Protokoll ist die gebuchte Steuer und weicht um 0,17\u00a0€ von Haben (190,00\u00a0€) ab.");
+  await expect(rueckfrage).toContainText("190,17");
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText(`Abgegeben 10.09.${year} (vermerkt)`)).toBeVisible();
+
+  // Gespeichert ist der Wert aus dem Protokoll: Summe, Hinweis, Verlauf und Zahlung zeigen 190,17 €
+  await expect(kennzahlen.locator(".kz-row.total .kz-amount")).toHaveText(/^190,17/);
+  await expect(kennzahlen).toContainText(
+    "Kz 83 laut Übermittlungsprotokoll. Aus den Kennzahlen gerechnet wären es 190,00\u00a0€; die Differenz von 0,17\u00a0€ gilt als Rundung der Bemessungsgrundlagen.",
+  );
+  await expect(page.getByRole("region", { name: `Verlauf August ${year}` })).toContainText("Kz 83 190,17");
+  await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toContainText("Offen 190,17");
+});
+
 test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungültiger Betrag meldet sich beim Speichern am Feld", async () => {
   // Mai vor dem Vorjahr: ohne Buchungen und ohne Anmeldung. Der Entwurf wird am Ende gelöscht, damit spätere Tests den
   // Monat leer vorfinden

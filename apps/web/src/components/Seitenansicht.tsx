@@ -193,7 +193,7 @@ function Ersatz({
         {SEITEN_MELDUNG[grund]}
       </p>
       <div className="actions">
-        {grund === "stoerung" && (
+        {(grund === "stoerung" || grund === "ausgelastet") && (
           <button ref={erneut} type="button" className="btn" onClick={onErneut}>
             Erneut versuchen
           </button>

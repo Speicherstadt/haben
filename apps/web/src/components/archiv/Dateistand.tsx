@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
-import type { getLegacyVoucher } from "../../server/functions/archive.ts";
+import type { getLegacyVoucher } from "../../server/functions/archiv-beleg.ts";
 import { confirmLegacyWithoutFile, revokeLegacyConfirmation } from "../../server/functions/dateistand.ts";
 import { ConfirmDialog, type ConfirmFact } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";

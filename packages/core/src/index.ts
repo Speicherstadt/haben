@@ -3,6 +3,7 @@ export * from "./beleg-anteile.ts";
 export * from "./beleg-positionen.ts";
 export * from "./einheit-schema.ts";
 export * from "./privatanteile.ts";
+export * from "./privatanteil-flaeche.ts";
 export * from "./search-date.ts";
 export * from "./search-money.ts";
 export * from "./currency.ts";

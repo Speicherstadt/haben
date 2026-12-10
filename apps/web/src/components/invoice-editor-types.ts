@@ -19,6 +19,7 @@ import type { Lieferanschrift, MandateOption } from "../server/modules/stammdate
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
+import type { Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 
 // Typen des Editors für Rechnung und Angebot (InvoiceEditor.tsx)
@@ -128,8 +129,8 @@ export type InvoiceEditorProps = {
   rateInfo?: string | null;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
-  /** Abschnitt für zusätzliche Anhänge (#272); nur bei einem gespeicherten Rechnungsentwurf */
-  attachments?: ReactNode;
+  /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
+  attachments?: (aufklappen: Aufklappen) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */

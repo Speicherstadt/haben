@@ -122,11 +122,14 @@ export function positionenDerEingabe(eingabe: Kontierungseingabe, euro: readonly
         description: p.description,
         originalNet: fremd(eingabe) ? p.net : null,
         parentId: p.parentId,
+        allocation: p.allocation,
       })),
       euro,
     );
   }
   if (eingabe.splits.length > 0) {
+    // Die Aufteilung kennt keine Ausgangsposition und kein Netto laut Beleg; die Fläche gehört an `positions`
+    if (eingabe.splits.some((s) => s.allocation)) throw new UserError("Eine Fläche gibt es nur an einem Privatanteil in den Positionen.");
     return mitSteuer(
       eingabe.splits.map((s) => ({ ...s, originalNet: null })),
       euro,
@@ -155,6 +158,8 @@ export function bisherigeForm(
   )
     return null;
   if (positionen.some((p) => p.description !== "")) return null;
+  // Eine Fläche ist mehr als ihr Prozentsatz: Aus der bisherigen Form neu gerechnet ginge sie verloren (#2721)
+  if (positionen.some((p) => p.allocation)) return null;
   // Eine Aufteilung des bisherigen Formulars in Fremdwährung hat kein Netto laut Beleg; daraus ergäbe jede Prozentzahl 0
   if (istFremd && positionen.some((p) => p.originalNet === null)) return null;
   const zeilen = positionen.map((p) => ({ ...p, net: istFremd ? (p.originalNet ?? 0) : p.net, tax: istFremd ? 0 : p.tax }));

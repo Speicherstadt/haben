@@ -80,6 +80,7 @@ function BelegZeile({
             uploadedAt={doc.uploadedAt}
             zahlung={doc.zahlung}
             keinBeleg={doc.keinBeleg}
+            kursMonat={doc.kursMonat}
           />
         </div>
       </Link>

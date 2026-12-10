@@ -1,4 +1,4 @@
-import { addDays, amountError, formatDecimal, parseEuro } from "@haben/core";
+import { amountError, formatDecimal, parseEuro } from "@haben/core";
 import { useState } from "react";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { Field } from "../../components/Field.tsx";
@@ -6,8 +6,8 @@ import { today } from "../../server/today.ts";
 import type { Data } from "./-bank-daten.ts";
 
 /*
- * Anfangsbestand eines Zahlungsdienstleisters im Dialog „Name und Zweck“ (#2503): der Stand beim Anbieter am Ende des
- * Stichtags. Haben zählt die Umsätze danach dazu; ohne ihn ist der Saldo nur die Summe der Umsätze.
+ * Anfangsbestand im Dialog „Name und Zweck“, wo kein Auszug den Kontostand nennt: beim Zahlungsdienstleister (#2503) und
+ * beim Bankkonto ohne Salden im Auszug (#2735). Der Stand am Ende des Stichtags; Haben zählt die Umsätze danach dazu.
  */
 
 type Konto = Data["accounts"][number];
@@ -19,7 +19,7 @@ type Konto = Data["accounts"][number];
 export function useAnfangsbestand(konto: Konto) {
   const bisher = konto.providerOpening;
   const [betrag, setBetrag] = useState(bisher ? formatDecimal(bisher.betrag) : "");
-  const [stichtag, setStichtag] = useState(bisher?.stichtag ?? (konto.providerBalanceSince ? addDays(konto.providerBalanceSince, -1) : ""));
+  const [stichtag, setStichtag] = useState(bisher?.stichtag ?? konto.stichtagVorschlag ?? "");
   const heute = today();
   const leer = betrag.trim() === "";
   const cents = leer ? null : parseEuro(betrag);
@@ -41,9 +41,11 @@ export function useAnfangsbestand(konto: Konto) {
 
 export function AnfangsbestandFelder({
   a,
+  dienstleister,
   error,
 }: {
   a: ReturnType<typeof useAnfangsbestand>;
+  dienstleister: boolean;
   error: (key: "anfangsbestand" | "stichtag") => string | undefined;
 }) {
   return (
@@ -59,8 +61,9 @@ export function AnfangsbestandFelder({
         </Field>
       </div>
       <span className="small muted" id="anfangsbestand-hinweis">
-        Stand beim Anbieter am Ende des Stichtags, etwa aus dessen Kontoauszug. Der Saldo ist dieser Stand plus die Umsätze danach; ohne ihn ist er nur die
-        Summe der Umsätze. Haben bucht nichts.
+        {dienstleister
+          ? "Stand beim Anbieter am Ende des Stichtags, etwa aus dessen Kontoauszug. Der Saldo ist dieser Stand plus die Umsätze danach; ohne ihn ist er nur die Summe der Umsätze. Haben bucht nichts."
+          : "Kontostand bei der Bank am Ende des Stichtags, etwa aus dem Kontoauszug. Der Saldo ist dieser Stand plus die Umsätze danach. Trag den Stand nicht zusätzlich als Umsatz ein; Haben bucht nichts."}
       </span>
     </>
   );

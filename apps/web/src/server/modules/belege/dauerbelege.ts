@@ -140,14 +140,13 @@ export async function listDauerbelege() {
     .leftJoin(schema.documents, eq(schema.documents.recurringDocumentId, schema.recurringDocuments.id))
     .groupBy(schema.recurringDocuments.id)
     .orderBy(sql`${schema.recurringDocuments.status} = 'beendet'`, asc(schema.recurringDocuments.nextDate));
-  // Der Prozentwert der Zeit vor den Positionen ist umgestellt und gilt nicht mehr (dauerbelege-positionen.ts, #1975)
-  return rows.map(({ vorlage: { sevdeskRaw: _raw, privateShare: _privat, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
+  return rows.map(({ vorlage: { sevdeskRaw: _raw, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
 }
 
 export async function getDauerbeleg(id: string) {
   const [row] = await db.select().from(schema.recurringDocuments).where(eq(schema.recurringDocuments.id, id));
   if (!row) return null;
-  const { sevdeskRaw: _raw, privateShare: _privat, ...vorlage } = row;
+  const { sevdeskRaw: _raw, ...vorlage } = row;
   /** Übernommen aus sevDesk: was der Nutzer prüfen muss; null bei eigenen Dauerbelegen */
   const sevdesk = row.sevdeskId ? { id: row.sevdeskId, hinweise: sevdeskHinweise(row) } : null;
   const belege = await db

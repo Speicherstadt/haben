@@ -20,6 +20,8 @@ Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Ni
 
 Die Angebotssumme muss positiv sein. Was du hier einträgst, übernimmt die Rechnung aus dem Angebot (siehe [Antwort und Rechnung](#antwort-und-rechnung)).
 
+Unter **Weitere Angaben** stehen eingeklappt Leistungszeitraum, Bestellnummer, Eigene Auftragsnummer, Lieferscheinnummer, Lieferanschrift und Sprache; die Überschrift nennt das Gesetzte, etwa „Deutsch · Bestellnr. 4500012345“. **Zahlungsplan**, **Gesamtrabatt** und **Anhänge** stehen ebenfalls eingeklappt, mit der Zahl der Teile, dem Rabatt und der Zahl der Dateien in der Überschrift. Ein gesetzter Leistungszeitraum, ein gespeicherter Plan und ein gespeicherter Rabatt sind beim Öffnen aufgeklappt; ein Fehler an einem Feld in einem zugeklappten Abschnitt klappt ihn auf.
+
 - **Vorschau** und **Entwurf als PDF** funktionieren [wie bei der Rechnung](rechnungen.md#vorschau).
 - **Kopieren** im Menü **⋯** legt aus einem gespeicherten Entwurf einen neuen an; so hebst du einen Entwurf als Vorlage für ähnliche Angebote auf.
 - Bei [ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach, wie bei der Rechnung.

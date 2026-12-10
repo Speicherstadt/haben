@@ -36,25 +36,14 @@ export const Route = createFileRoute("/_app/konten/$konto")({
   component: KontenblattPage,
 });
 
-function SourceLink({
-  type,
-  id,
-  reversal,
-  invoiceId,
-  documentId,
-  transactionId,
-  rolle,
-}: {
-  type: string;
-  id: string;
-  reversal: boolean;
-  invoiceId: string | null;
-  documentId: string | null;
-  transactionId: string | null;
-  rolle: string;
-}) {
-  const label = reversal ? "Gegenbuchung" : (JOURNAL_SOURCE[type as keyof typeof JOURNAL_SOURCE] ?? type);
-  const vorgang = vorgangZurHerkunft({ sourceType: type, sourceId: id, invoiceId, documentId, transactionId });
+/** Eine Buchungszeile des Kontenblatts mit den Vorgängen hinter ihrer Herkunft (herkunftVerweise) */
+type Zeile = Awaited<ReturnType<typeof getKontenblatt>>["zeilen"][number];
+
+/** Herkunft wie im Journal (vorgangZurHerkunft); Bank, Pauschalen, Kasse und Lohn ohne Vorgang führen auf ihre Seite */
+function SourceLink({ zeile, rolle }: { zeile: Zeile; rolle: string }) {
+  const type = zeile.sourceType;
+  const label = zeile.reversal ? "Gegenbuchung" : (JOURNAL_SOURCE[type as keyof typeof JOURNAL_SOURCE] ?? type);
+  const vorgang = vorgangZurHerkunft(zeile);
   if (vorgang)
     return (
       <VorgangLink vorgang={vorgang} rolle={rolle}>
@@ -240,15 +229,7 @@ function KontenblattPage() {
                         ))}
                       </td>
                       <td className="small" data-label="Herkunft">
-                        <SourceLink
-                          type={z.sourceType}
-                          id={z.sourceId}
-                          reversal={z.reversal}
-                          invoiceId={z.invoiceId}
-                          documentId={z.documentId}
-                          transactionId={z.transactionId}
-                          rolle={rolle}
-                        />
+                        <SourceLink zeile={z} rolle={rolle} />
                       </td>
                       <td className="num" data-label="Soll">
                         {z.soll ? formatEuro(z.soll) : ""}

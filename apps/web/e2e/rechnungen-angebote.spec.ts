@@ -14,6 +14,7 @@ import {
   rechnungFestschreiben,
   ueberSchnellsuche,
 } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { optionList, pickOption } from "./pick-option.ts";
 import { sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
@@ -58,6 +59,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await page.getByLabel("Menge Position 1").fill("16");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("110");
   // Bestellnummer des Kunden (BT-13) als eigenes Feld; geht in die Rechnung aus dem Angebot über (#389)
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
   // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
   await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
@@ -260,6 +262,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await optionalePositionHinzufuegen();
   await bezeichnungFeld(page, 2).fill("Schulung");
   await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("1000");
+  await editorAbschnittOeffnen(page, "Gesamtrabatt");
   await page.getByLabel("Gesamtrabatt (optional)").fill("500");
   const vorschau = page.getByLabel("Vorschau des Angebots");
   // 10.000 € − 10 % = 9.000 €, Gesamtrabatt 500 € → 8.500 € netto, 10.115 € brutto; Alternative und Schulung zählen nicht
@@ -270,7 +273,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await expect(vorschau).toContainText("abzüglich 10 % Rabatt (1.000,00 €)");
   await expect(vorschau).toContainText("10.115,00 €");
 
-  const plan = page.getByRole("region", { name: "Zahlungsplan" });
+  const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
   await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
   await expect(plan.getByText("2.550,00 € netto · 3.034,50 € brutto").first()).toBeVisible();
   await expect(plan.getByText("3.400,00 € netto · 4.046,00 € brutto")).toBeVisible();
@@ -319,6 +322,7 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
   await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("50");
+  await editorAbschnittOeffnen(page, "Gesamtrabatt");
   await page.getByLabel("Gesamtrabatt (optional)").fill("10 %");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
   // 1.000 € − 50 € = 950 €, abzüglich 10 % = 855 € netto, 1.017,45 € brutto
@@ -877,7 +881,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
 
-  const anhaenge = page.getByRole("region", { name: "Anhänge" });
+  const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
   const auswahl = page.getByLabel("PDF-Anhänge auswählen");
   await auswahl.setInputFiles([
     { name: "stundenzettel.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Stundenzettel") },
@@ -941,19 +945,24 @@ test("Anhänge in die E-Rechnung: im Entwurf einschalten, beim Festschreiben ste
   await bezeichnungFeld(page, 1).fill("Prüfung der Anlage");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500");
-  const schalter = page.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" });
+  // Steht mit dem E-Rechnungsformat unter „Weitere Angaben“ (#2457)
+  const weitere = await editorAbschnittOeffnen(page, "Weitere Angaben");
+  const schalter = weitere.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" });
   await expect(schalter).not.toBeChecked();
   await expect(schalter).toHaveAccessibleDescription(/höchstens 10 MB/);
   await schalter.check();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
-  await expect(page.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" })).toBeChecked();
+  // Eingeschaltet steht es zugeklappt in der Überschrift
+  await expect(page.getByRole("region", { name: "Weitere Angaben", exact: true }).locator("summary")).toContainText("ZUGFeRD · Anhänge in der E-Rechnung");
+  await expect((await editorAbschnittOeffnen(page, "Weitere Angaben")).getByRole("checkbox", { name: "Anhänge in die E-Rechnung" })).toBeChecked();
 
+  const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
   await page
     .getByLabel("PDF-Anhänge auswählen")
     .setInputFiles([{ name: "pruefbericht.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Prüfbericht") }]);
-  await expect(page.getByRole("region", { name: "Anhänge" }).getByText("pruefbericht.pdf: angehängt.")).toBeVisible();
+  await expect(anhaenge.getByText("pruefbericht.pdf: angehängt.")).toBeVisible();
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -973,7 +982,7 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
 
-  const anhaenge = page.getByRole("region", { name: "Anhänge" });
+  const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
   const auswahl = page.getByLabel("PDF-Anhänge auswählen");
   await auswahl.setInputFiles([
     { name: "AGB.pdf", mimeType: "application/pdf", buffer: attachmentPdf("AGB") },
@@ -1016,7 +1025,7 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await page.getByRole("button", { name: "Kopieren" }).click();
   await page.waitForURL((url) => /angebote\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== original);
   await warteAufSeite(page);
-  await expect(page.getByRole("region", { name: "Anhänge" }).getByRole("button", { name: "AGB.pdf entfernen" })).toBeVisible();
+  await expect((await editorAbschnittOeffnen(page, "Anhänge")).getByRole("button", { name: "AGB.pdf entfernen" })).toBeVisible();
 });
 
 test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im Entwurf abwählbar (#415)", async () => {
@@ -1037,7 +1046,7 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
-  const anhaenge = page.getByRole("region", { name: "Anhänge" });
+  const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
   await expect(anhaenge.getByRole("link", { name: "AGB.pdf", exact: true })).toBeVisible();
   // Für dieses Angebot ohne Widerrufsbelehrung; die Einstellung bleibt
   await anhaenge.getByRole("button", { name: "Widerrufsbelehrung.pdf entfernen" }).click();
@@ -1733,6 +1742,8 @@ test("Kopieren mit Fehler im Entwurf: der Fokus steht auf dem Feld mit Fehler, n
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await editorAbschnittOeffnen(page, "Gesamtrabatt");
   const rabatt = page.getByLabel("Gesamtrabatt (optional)");
   await rabatt.fill("2000");
   // Kopieren prüft vorher die Angaben; während die Aktion läuft, sind die Felder gesperrt und nehmen keinen Fokus an
@@ -1974,6 +1985,7 @@ test("Stornierte Rechnung als Ersatz erneut ausstellen, Leistungszeitraum und Be
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
   await page.getByLabel("Rechnungsdatum").fill(currentDay());
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Leistung von").fill(day(-24));
   await page.getByLabel("Leistung bis").fill(day(-23));
   await bezeichnungFeld(page, 1).fill("Beratung zur Website");
@@ -2133,6 +2145,255 @@ test("Vorschaufenster eines Stornos: keine Karte „Zahlungen“ mit dem Weg in 
   await expect(fenster.getByRole("region", { name: "Rechnungsdaten" })).toContainText("19 %");
   await expect(fenster.getByRole("region", { name: "Zahlungen" })).toHaveCount(0);
   await page.keyboard.press("Escape");
+});
+
+/** Der Abschnitt zum Aufklappen, nicht sein Inhalt */
+const abschnittKopf = (name: string) => page.getByRole("region", { name, exact: true }).locator(":scope > details");
+const abschnittOffen = (name: string, offen: boolean) => expect(abschnittKopf(name)).toHaveJSProperty("open", offen);
+
+async function einePositionAusfuellen() {
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Beratung Editorabschnitte");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
+}
+
+async function entwurfLoeschen() {
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(page).toHaveURL(/\/(rechnungen|angebote)(?:\?.*)?$/);
+}
+
+test("Rechnungseditor: Seltenes steht unter „Weitere Angaben“, die Überschrift nennt das Gesetzte (#2457)", async () => {
+  await go("/rechnungen/neu");
+  const kopf = page.getByRole("region", { name: "Weitere Angaben", exact: true }).locator(":scope > details > summary");
+  await expect(kopf).toContainText("Deutsch · EUR · ZUGFeRD");
+  await abschnittOffen("Weitere Angaben", false);
+  // Offen bleibt, was fast jeder Beleg braucht
+  for (const feld of ["Rechnungsart", "Rechnungsdatum", "Zahlungsziel in Tagen", "Umsatzsteuer", "Preise"]) {
+    await expect(page.getByLabel(feld, { exact: true }), feld).toBeVisible();
+  }
+  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeVisible();
+  // Zu steht, was die wenigsten brauchen
+  for (const feld of [
+    "Leistung von",
+    "Leistung bis",
+    "Bestellnummer (optional)",
+    "Eigene Auftragsnummer (optional)",
+    "Lieferscheinnummer (optional)",
+    "Sprache",
+    "Währung",
+    "E-Rechnungsformat",
+  ]) {
+    await expect(page.getByLabel(feld, { exact: true }), feld).toBeHidden();
+  }
+
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  await page.getByLabel("Bestellnummer (optional)", { exact: true }).fill("4500-2457");
+  await expect(kopf).toContainText("Bestellnr. 4500-2457");
+  await einePositionAusfuellen();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await go(page.url());
+  // Die gespeicherte Bestellnummer steht in der Überschrift, klappt den Bereich aber nicht von selbst auf
+  await expect(kopf).toContainText("Bestellnr. 4500-2457");
+  await abschnittOffen("Weitere Angaben", false);
+  await entwurfLoeschen();
+});
+
+test("Aufgeklappte Abschnitte im Editor: 12 px unter der Zeile, bündig mit den Karten, Auskunft unter der Überschrift (#2457)", async () => {
+  // Das Angebot hat alle Abschnitte; die Anhänge gibt es erst am gespeicherten Entwurf
+  await go("/angebote/neu");
+  const vorher = page.viewportSize()!;
+  // Messwerte in px: Abstand zwischen der Unterkante der Überschriftenzeile und dem ersten Element des Inhalts, Pfeil und erstes
+  // Feld von der Kante der Karte (wie die Überschrift „Positionen“, 21 px: Rand plus Polster), die Auskunft von der Überschrift
+  const messen = (name: string) =>
+    abschnittKopf(name).evaluate((details) => {
+      const links = (element: Element) => element.getBoundingClientRect().left;
+      const zeile = details.querySelector(":scope > summary")!;
+      const karte = links(details.closest(".card")!);
+      const ueberschrift = zeile.querySelector(":scope > :is(h2, h3)")!;
+      const auskunft = zeile.querySelector(":scope > .form-section-kurz");
+      const erstes = details.querySelector(".form-section-inhalt")!.firstElementChild!;
+      return {
+        abstand: erstes.getBoundingClientRect().top - zeile.getBoundingClientRect().bottom,
+        pfeil: links(zeile) + parseFloat(getComputedStyle(zeile).paddingLeft) - karte,
+        feld: links(erstes) - karte,
+        auskunft: auskunft ? links(auskunft) + parseFloat(getComputedStyle(auskunft).paddingLeft) - links(ueberschrift) : null,
+        fokusring: getComputedStyle(zeile).outlineOffset,
+        inKarteMitSeitenpolster: Boolean(details.closest(".form-card-editor")),
+        positionen: links(document.getElementById("lines-heading")!) - links(document.getElementById("lines-heading")!.closest(".card")!),
+      };
+    });
+  const pruefen = async (namen: string[]) => {
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 375, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const name of namen) {
+        await editorAbschnittOeffnen(page, name);
+        const wo = `${name} bei ${viewport.width} px`;
+        const m = await messen(name);
+        expect(m.abstand, `${wo}: Abstand zur Zeile`).toBeGreaterThanOrEqual(12);
+        expect(m.pfeil, `${wo}: Pfeil`).toBeCloseTo(m.positionen, 0);
+        expect(m.feld, `${wo}: erstes Feld`).toBeCloseTo(m.positionen, 0);
+        if (m.auskunft !== null) expect(m.auskunft, `${wo}: Auskunft bündig unter der Überschrift`).toBeCloseTo(0, 0);
+        // Der Fokusring der Zeile liegt in der Karte, nicht über ihrem Rand
+        if (m.inKarteMitSeitenpolster) expect(m.fokusring, `${wo}: Fokusring`).toBe("-2px");
+      }
+    }
+  };
+  try {
+    const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
+    await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
+    await pruefen(["Weitere Angaben", "Gesamtrabatt", "Zahlungsplan"]);
+    await page.setViewportSize(vorher);
+    await einePositionAusfuellen();
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+    await warteAufSeite(page);
+    await pruefen(["Anhänge"]);
+    await page.setViewportSize(vorher);
+    await entwurfLoeschen();
+  } finally {
+    await page.setViewportSize(vorher);
+  }
+});
+
+test("Rechnungseditor: ein gesetzter Leistungszeitraum und die Teilleistung klappen „Weitere Angaben“ auf (#2457)", async () => {
+  await go("/rechnungen/neu");
+  await abschnittOffen("Weitere Angaben", false);
+  await page.getByLabel("Rechnungsart", { exact: true }).selectOption("abschlag");
+  await abschnittOffen("Weitere Angaben", false);
+  await page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" }).check();
+  await abschnittOffen("Weitere Angaben", true);
+  await expect(page.getByLabel("Leistung von", { exact: true })).toBeVisible();
+  // Danach gewinnt die Wahl der Nutzerin
+  await page.getByRole("region", { name: "Weitere Angaben", exact: true }).locator(":scope > details > summary").click();
+  await abschnittOffen("Weitere Angaben", false);
+
+  await page.getByLabel("Rechnungsart", { exact: true }).selectOption("");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  await page.getByLabel("Leistung von", { exact: true }).fill(day(-5));
+  await page.getByLabel("Leistung bis", { exact: true }).fill(day(-2));
+  await expect(page.getByRole("region", { name: "Weitere Angaben", exact: true })).toContainText("Leistung");
+  await einePositionAusfuellen();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await go(page.url());
+  await abschnittOffen("Weitere Angaben", true);
+  await entwurfLoeschen();
+});
+
+test("Angebotseditor: Zahlungsplan, Gesamtrabatt und Anhänge stehen zu, die Überschrift nennt das Gesetzte (#2457)", async () => {
+  await go("/angebote/neu");
+  const weitere = page.getByRole("region", { name: "Weitere Angaben", exact: true });
+  await expect(weitere).toContainText("Deutsch");
+  // Ein Angebot hat weder Währung noch E-Rechnungsformat
+  await expect(weitere.locator(":scope > details > summary")).not.toContainText(/EUR|ZUGFeRD/);
+  for (const name of ["Weitere Angaben", "Zahlungsplan", "Gesamtrabatt"]) await abschnittOffen(name, false);
+  await expect(page.getByLabel("Gesamtrabatt (optional)")).toBeHidden();
+  // Anhänge gibt es erst am gespeicherten Entwurf
+  await expect(page.getByRole("region", { name: "Anhänge" })).toHaveCount(0);
+
+  await einePositionAusfuellen();
+  const rabatt = await editorAbschnittOeffnen(page, "Gesamtrabatt");
+  await page.getByLabel("Gesamtrabatt (optional)").fill("5 %");
+  await expect(rabatt.locator(":scope > details > summary")).toContainText("5 %");
+  const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
+  await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
+  await expect(plan.locator(":scope > details > summary")).toContainText("3 Teile");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+
+  // Ein gespeicherter Plan und Rabatt stehen offen, was leer ist, bleibt zu
+  await abschnittOffen("Zahlungsplan", true);
+  await abschnittOffen("Gesamtrabatt", true);
+  await abschnittOffen("Weitere Angaben", false);
+  await abschnittOffen("Anhänge", false);
+  await expect(abschnittKopf("Anhänge").locator(":scope > summary")).not.toContainText("Datei");
+  await editorAbschnittOeffnen(page, "Anhänge");
+  await page.getByLabel("PDF-Anhänge auswählen").setInputFiles([
+    { name: "agb.pdf", mimeType: "application/pdf", buffer: attachmentPdf("AGB") },
+    { name: "leistung.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Leistung") },
+  ]);
+  await expect(abschnittKopf("Anhänge").locator(":scope > summary")).toContainText("2 Dateien");
+  await entwurfLoeschen();
+});
+
+test("Rechnungseditor: ein Fehler im zugeklappten Bereich klappt ihn auf und setzt den Fokus, im Browser und vom Server (#2457)", async () => {
+  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
+  const zuklappen = (name: string) => abschnittKopf(name).locator(":scope > summary").click();
+  await go("/rechnungen/neu");
+  await einePositionAusfuellen();
+
+  // Prüfung im Browser: Die Lieferanschrift „Nur für diesen Beleg“ ist unvollständig
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await zuklappen("Weitere Angaben");
+  await abschnittOffen("Weitere Angaben", false);
+  await speichern.click();
+  await abschnittOffen("Weitere Angaben", true);
+  await expect(page.getByLabel("Empfänger", { exact: true })).toBeFocused();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await page.getByLabel("Wie Rechnungsanschrift", { exact: true }).check();
+
+  // Fehler vom Server: Der Browser prüft die Währung nicht, das Schema des Servers lehnt „US“ ab
+  const waehrung = page.getByLabel("Währung", { exact: true });
+  await waehrung.fill("US");
+  await zuklappen("Weitere Angaben");
+  await abschnittOffen("Weitere Angaben", false);
+  await speichern.click();
+  await expect(page.getByText(/Währung als dreistelliger Code/).first()).toBeVisible();
+  await abschnittOffen("Weitere Angaben", true);
+  await expect(waehrung).toBeFocused();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await waehrung.fill("EUR");
+
+  // Leistung bis vor Leistung von lehnt ebenfalls erst der Server ab
+  await page.getByLabel("Leistung von", { exact: true }).fill(day(-2));
+  await page.getByLabel("Leistung bis", { exact: true }).fill(day(-9));
+  await zuklappen("Weitere Angaben");
+  await speichern.click();
+  await abschnittOffen("Weitere Angaben", true);
+  await expect(page.getByLabel("Leistung bis", { exact: true })).toBeFocused();
+});
+
+test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder vom Server klappt den Bereich auf (#2457)", async () => {
+  const speichern = page.getByRole("button", { name: "Speichern", exact: true });
+  const zuklappen = (name: string) => abschnittKopf(name).locator(":scope > summary").click();
+  await go("/angebote/neu");
+  await einePositionAusfuellen();
+
+  await editorAbschnittOeffnen(page, "Gesamtrabatt");
+  await page.getByLabel("Gesamtrabatt (optional)").fill("2000");
+  await zuklappen("Gesamtrabatt");
+  await abschnittOffen("Gesamtrabatt", false);
+  await speichern.click();
+  await abschnittOffen("Gesamtrabatt", true);
+  await expect(page.getByLabel("Gesamtrabatt (optional)")).toBeFocused();
+  await page.getByLabel("Gesamtrabatt (optional)").fill("");
+
+  const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
+  await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
+  await plan.getByLabel("Anteil Zahlung 1 in Prozent").fill("");
+  await zuklappen("Zahlungsplan");
+  await abschnittOffen("Zahlungsplan", false);
+  await speichern.click();
+  await abschnittOffen("Zahlungsplan", true);
+  await expect(plan.getByText("Je Zeile einen Anteil angeben")).toBeVisible();
+  await plan.getByLabel("Anteil Zahlung 1 in Prozent").fill("30");
+
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  await page.getByLabel("Leistung von", { exact: true }).fill(day(-2));
+  await page.getByLabel("Leistung bis", { exact: true }).fill(day(-9));
+  await zuklappen("Weitere Angaben");
+  await speichern.click();
+  await abschnittOffen("Weitere Angaben", true);
+  await expect(page.getByLabel("Leistung bis", { exact: true })).toBeFocused();
+  await expect(page).toHaveURL(/\/angebote\/neu$/);
 });
 
 test("Keine Fehler im Browser", async () => {

@@ -44,7 +44,7 @@ export interface Anfangsbestand {
 }
 
 const l = schema.legacyBankTransactions;
-/** Nur Entscheidungen zum Stand aus sevDesk; einen Anfangsbestand von Hand am Dienstleister (#2503) übergeht der Umzug */
+/** Nur Entscheidungen zum Stand aus sevDesk; einen Anfangsbestand von Hand (#2503, #2735) übergeht der Umzug */
 const ausSevdesk = eq(schema.bankOpeningBalances.source, "sevdesk");
 const b = schema.sevdeskCheckAccountBalances;
 

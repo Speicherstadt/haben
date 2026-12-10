@@ -1,0 +1,57 @@
+import { type Allocation, flaecheMoeglich, flaechenSatz, formatQuantity, type Millis, parseQuantity, prozentText } from "@haben/core";
+
+/*
+ * Privatanteil nach Fläche im Belegformular (#2721, docs/adr/positionen-allocation.md): Die Unterzeile trägt statt eines
+ * Prozentsatzes zwei Flächen als Text. Den Satz daraus (flaechenSatz, betrieblich aufgerundet) schreibt sie als
+ * Prozentsatz in die Unterzeile, die Entnahme rechnet dann wie jeder Prozentsatz (B2). Gespeichert wird die Fläche an der
+ * Entnahme (`allocation`).
+ */
+
+/** Die zwei Felder der Unterzeile „nach Fläche“: betriebliche und ganze Fläche in qm, wie eingegeben */
+export interface FlaecheText {
+  business: string;
+  total: string;
+}
+
+export const LEERE_FLAECHE: FlaecheText = { business: "", total: "" };
+
+/** Die Fläche in Tausendstel; null, solange ein Feld nicht lesbar ist */
+export function flaecheLesen(f: FlaecheText): { business: Millis; total: Millis } | null {
+  const business = parseQuantity(f.business);
+  const total = parseQuantity(f.total);
+  return business === null || total === null ? null : { business, total };
+}
+
+/** Fehler der Flächen; null, wenn sich daraus ein Privatanteil ergibt */
+export function flaecheFehler(f: FlaecheText): string | null {
+  const gelesen = flaecheLesen(f);
+  if (!gelesen) return "Trag beide Flächen in qm ein, etwa 14,77 von 80,42.";
+  if (gelesen.business <= 0) return "Ohne betriebliche Fläche ist alles privat. Wähle dann als Kategorie Privatentnahme.";
+  if (gelesen.business >= gelesen.total) return "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.";
+  if (flaechenSatz(gelesen).privat <= 0) return "Aufgerundet ist die Fläche ganz betrieblich. Entferne dann den Privatanteil.";
+  return null;
+}
+
+/** Fehler der Unterzeile nach Fläche an ihrer Position: erst die Kategorie, dann die Flächen */
+export function flaecheZeileFehler(category: string, f: FlaecheText): string | null {
+  if (!flaecheMoeglich(category)) return "Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume. Entferne die Zeile.";
+  return flaecheFehler(f);
+}
+
+/** Was eine Änderung der Flächen an der Unterzeile ändert: die Felder und der Prozentsatz daraus (leer, solange er fehlt) */
+export function flaecheAendern(f: FlaecheText): { flaeche: FlaecheText; prozent: string } {
+  const gelesen = flaecheFehler(f) ? null : flaecheLesen(f);
+  return { flaeche: f, prozent: gelesen ? prozentText(flaechenSatz(gelesen).privat) : "" };
+}
+
+/** Fürs Speichern; null, solange die Flächen nicht gelten */
+export function flaecheAlsAllocation(f: FlaecheText): Allocation | null {
+  const gelesen = flaecheFehler(f) ? null : flaecheLesen(f);
+  return gelesen ? { kind: "area", ...gelesen } : null;
+}
+
+/** Aus der gespeicherten Angabe; null bei einer anderen Art */
+export function flaecheAusAllocation(a: Allocation | null | undefined): FlaecheText | null {
+  if (a?.kind !== "area") return null;
+  return { business: formatQuantity(a.business), total: formatQuantity(a.total) };
+}

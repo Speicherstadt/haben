@@ -15,6 +15,7 @@ const documents = [
   { id: "a", status: "neu" as const },
   { id: "b", status: "gebucht" as const },
   { id: "c", status: "gebucht" as const, cancelledOn: "2026-01-02" },
+  { id: "d", status: "wartend" as const },
 ];
 
 describe("filterBelege", () => {
@@ -26,8 +27,8 @@ describe("filterBelege", () => {
     expect(filterBelege(documents, "pruefen").map((d) => d.id)).toEqual(["a"]);
   });
 
-  it("„Gebucht“ zeigt auch stornierte Belege, die im Code gebucht bleiben", () => {
-    expect(filterBelege(documents, "gebucht").map((d) => d.id)).toEqual(["b", "c"]);
+  it("„Gebucht“ zeigt auch stornierte Belege, die im Code gebucht bleiben, und die auf den Kurs wartenden", () => {
+    expect(filterBelege(documents, "gebucht").map((d) => d.id)).toEqual(["b", "c", "d"]);
   });
 
   it("liefert bei keinem Treffer eine leere Liste", () => {

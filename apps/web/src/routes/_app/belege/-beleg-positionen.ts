@@ -3,8 +3,6 @@ import {
   formatDecimal,
   parseEuro,
   PRIVATENTNAHME,
-  privatSatz,
-  prozentText,
   restLautBeleg,
   taxOf,
   type BasisPoints,
@@ -12,7 +10,8 @@ import {
   type ExpenseCategory,
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
-import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, neuerAnteil, nettoSteuer, privatanteilMoeglich } from "./-beleg-privatanteil.ts";
+import { flaecheAlsAllocation, type FlaecheText } from "./-beleg-flaeche.ts";
+import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, nettoSteuer } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -56,6 +55,11 @@ export interface PositionState {
    * Prozentsatz). Brutto oder netto wie die Positionen; seine Beträge stehen in `fest`, der Prozentsatz wird daraus gelesen
    */
   privatBetrag: string | null;
+  /**
+   * Nur an einem Privatanteil nach Fläche (#2721): die zwei Flächen als Text. Den Satz daraus trägt `prozent`
+   * (-beleg-flaeche.ts); fehlt das Feld oder ist es null, ist es ein gewöhnliches „davon privat“
+   */
+  flaeche?: FlaecheText | null;
   /** Kategorie mit Vorgabe der Firmendaten gerade gewählt: Unter der Position steht der Vorschlag zum Privatanteil */
   vorschlag: boolean;
 }
@@ -151,8 +155,17 @@ export function beruehrteSaetze(p: PositionState | undefined, patch: Partial<Omi
   return saetze;
 }
 
-/** Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile */
+/**
+ * Brutto ↔ netto: die Texte neu aus dem Netto, das Netto bleibt; ein leeres Feld bleibt leer, sonst zählte die Zeile. Nach
+ * brutto teilt sich die Steuer des Satzes, wie sie netto aus der Summe gerechnet war, auf die Positionen (steuerJePosition):
+ * Je Position gerundet wich sie um Cents davon ab, und „laut Beleg“ stünde neben einem anderen „gerechnet“.
+ */
 export function wechsleBasis(positionen: PositionState[], basis: Basis): PositionState[] {
+  const umrechnen = (p: PositionState) => p.privatBetrag === null && p.net !== null && p.betrag.trim() !== "";
+  const mitAnteil = new Set(positionen.filter(istAnteil).map((p) => p.parentKey));
+  // Wer den Rundungscent zuerst nimmt: betrieblich, dann mit Privatanteil, zuletzt ganz privat (keine Vorsteuer)
+  const rang = (p: PositionState) => (p.category === PRIVATENTNAHME ? 2 : mitAnteil.has(p.key) ? 1 : 0);
+  const steuer = basis === "brutto" ? steuerJePosition(positionen.filter(umrechnen), rang) : null;
   return positionen.map((p) => {
     // Ein eingegebener Privatanteil bleibt derselbe Betrag und steht danach brutto bzw. netto im Feld
     if (p.privatBetrag !== null) {
@@ -164,8 +177,45 @@ export function wechsleBasis(positionen: PositionState[], basis: Basis): Positio
       const brutto = p.fest.tax !== null ? p.fest.net + p.fest.tax : gesamt ? bruttoDerEntnahme(gesamt, p.fest.net) : p.fest.net + taxOf(p.fest.net, p.taxRate);
       return { ...p, privatBetrag: formatDecimal(brutto) };
     }
-    return p.net === null || p.betrag.trim() === "" ? p : { ...p, betrag: betragText(p.net, p.taxRate, basis) };
+    if (!umrechnen(p)) return p;
+    const anteil = steuer?.get(p.key);
+    return { ...p, betrag: anteil === undefined ? betragText(p.net!, p.taxRate, basis) : formatDecimal(p.net! + anteil) };
   });
+}
+
+/**
+ * Steuer je Satz aus der Summe der Netto auf die Positionen: jede ihre eigene, gerundet; was zur Steuer des Satzes fehlt, in
+ * einzelnen Cent an die Positionen mit dem größten Rundungsrest in dieser Richtung, nach `rang`. Zuerst an die betrieblichen,
+ * dann an die mit Privatanteil, beide auch ohne oder gegen ihren Rest, solange ihr Vorzeichen bleibt (abweichen kann jede
+ * nur um diesen einen Cent): So verschiebt sich keine Entnahme und keine Vorsteuer, wo es eine betriebliche Position gibt,
+ * und eine ganz private nimmt nur einen Cent, den sonst keine nehmen kann. Kein Brutto weicht mehr als einen Cent von
+ * Netto plus eigener Steuer ab, auch mit Gutschrift im Satz kippt kein Vorzeichen.
+ */
+function steuerJePosition(positionen: readonly PositionState[], rang: (p: PositionState) => number): Map<number, Cents> {
+  const jePosition = new Map<number, Cents>();
+  for (const taxRate of new Set(positionen.map((p) => p.taxRate))) {
+    const satz = positionen.filter((p) => p.taxRate === taxRate);
+    const eigene = satz.map((p) => taxOf(p.net!, taxRate));
+    // Rundungsrest je Position in Zehntausendstel Cent: genau minus gerundet
+    const rest = satz.map((p, i) => p.net! * taxRate - eigene[i]! * 10_000);
+    const offen =
+      taxOf(
+        satz.reduce((summe, p) => summe + p.net!, 0),
+        taxRate,
+      ) - eigene.reduce((summe, t) => summe + t, 0);
+    const richtung = Math.sign(offen);
+    const reihe = satz
+      .map((_, i) => i)
+      .filter((i) => {
+        const net = satz[i]!.net!;
+        if (Math.sign(rest[i]!) === richtung) return true;
+        return net !== 0 && rang(satz[i]!) < 2 && (eigene[i]! + richtung) * Math.sign(net) >= 0;
+      })
+      .sort((a, b) => rang(satz[a]!) - rang(satz[b]!) || richtung * (rest[b]! - rest[a]!));
+    for (const i of reihe.slice(0, Math.abs(offen))) eigene[i] = eigene[i]! + richtung;
+    for (const [i, p] of satz.entries()) jePosition.set(p.key, eigene[i]!);
+  }
+  return jePosition;
 }
 
 /**
@@ -202,19 +252,6 @@ export function neuePosition(positionen: readonly PositionState[], satz: BasisPo
     privatBetrag: null,
     vorschlag: false,
   };
-}
-
-/**
- * Neue Position wie neuePosition, dazu der Privatanteil der vorigen in Prozent (#2275): Wer Telefon zu 40 % privat erfasst
- * hat, bekommt die nächste Telefonposition wieder mit 40 %. Vorige ist die letzte Position, nicht ihre Entnahme.
- */
-export function neuePositionenWieVorige(positionen: readonly PositionState[], satz: BasisPoints): PositionState[] {
-  const neu = neuePosition(positionen, satz);
-  const vorige = positionen.findLast((p) => !istAnteil(p));
-  const anteil = vorige ? anteilVon(positionen, vorige.key) : undefined;
-  if (!anteil || !privatanteilMoeglich(neu.category)) return [neu];
-  const prozent = privatSatz(anteil.prozent);
-  return prozent === null ? [neu] : [neu, neuerAnteil(neu.key, nextPositionKey(), prozentText(prozent), neu.taxRate)];
 }
 
 /**
@@ -345,6 +382,7 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
       net: privat.net,
       tax: privat.tax,
       description: "",
+      allocation: anteil?.flaeche ? flaecheAlsAllocation(anteil.flaeche) : null,
     };
     return [position, { ...teil, key: anteil!.key, von: p.key }];
   });

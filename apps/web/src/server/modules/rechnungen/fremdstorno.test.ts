@@ -1,4 +1,5 @@
 import { buildEInvoice, type IncomingInvoice } from "@haben/dokumente";
+import { setTimeout as pause } from "node:timers/promises";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
@@ -163,8 +164,8 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       });
       expect(Buffer.from(row!.pdf as Uint8Array).equals(Buffer.from(stornoPdf))).toBe(true);
       expect(row!.xml).toContain("2026-034");
-      // Der eigene Nummernkreis bleibt unberührt
-      expect(await sql`select 1 from invoice_number_counters`).toHaveLength(0);
+      // Rechnung und Storno tragen Nummern im eigenen Format {JJJJ}-{NNN}: Der eigene Zähler springt dahinter (#2569)
+      expect(await sql`select year, contact_id, last from invoice_number_counters`).toEqual([{ year: 2026, contact_id: null, last: 35 }]);
       // Forderung, Erlös und Umsatzsteuer (bei Ist: noch nicht fällig) heben sich auf
       expect(await balances()).toEqual({});
       // Soll: die Rechnung im Monat der Leistung (September), das Storno im Monat der Gutschrift (§ 17 Abs. 1 UStG)
@@ -254,5 +255,39 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     const detail = await bank.transactionDetail(refund!.id);
     expect(detail?.suggestions[0]?.item.id).toBe(id);
     expect(detail?.suggestions[0]?.reasons).toContain("Bestellnummer im Verwendungszweck (PO-77812)");
+  }, 60_000);
+
+  it("rollt das Storno zurück, wenn gleichzeitig der durchlaufende Zähler eingeschaltet wird (#2569)", async () => {
+    const formats = await import("./number-formats.ts");
+    const contactId = await company("SKR03", "soll");
+    const { id: rechnungId } = await rechnungUebernehmen(contactId);
+    const settled = <T>(promise: Promise<T>) => Promise.allSettled([promise]).then(([result]) => result!);
+    const uebernehmen = () =>
+      storno.adoptForeignCancellationFile(actor, { invoiceId: rechnungId, number: "2026-035", issueDate: "2026-10-02" }, datei(stornoPdf, "2026-035.pdf"));
+    let ergebnis: Promise<PromiseSettledResult<{ id: string }>> | undefined;
+    await sql.begin(async (blocker) => {
+      // Das Storno liest die alten Einstellungen (Zähler je Jahr) und wartet dann auf den Kreis 2026
+      await blocker`select pg_advisory_xact_lock(hashtext('haben.nummernkreis.rechnung.2026'))`;
+      ergebnis = settled(uebernehmen());
+      const deadline = Date.now() + 5_000;
+      for (;;) {
+        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`;
+        if (row!.count >= 1) break;
+        if (Date.now() > deadline) throw new Error("Das Storno wartet nicht");
+        await pause(20);
+      }
+      // Der durchlaufende Kreis beginnt hinter 2026-034; das Storno 2026-035 ist noch nicht gezählt
+      await formats.saveNumberFormats(actor, { invoice: "{JJJJ}-{NNN}", quote: "AN-{JJJJ}-{NNN}", invoiceRunning: true });
+    });
+    const r = await ergebnis;
+    expect(r?.status === "rejected" ? String(r.reason) : "übernommen").toContain("wurden gerade in den Einstellungen geändert");
+    // Noch einmal übernommen, zählt es im durchlaufenden Kreis: Die nächste eigene Rechnung ist 2026-036
+    await uebernehmen();
+    const draft = await invoices.createDraft(actor, {
+      ...(await invoices.newDraftDefaults("2026-11-02")),
+      contactId,
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }],
+    });
+    expect((await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).number).toBe("2026-036");
   }, 60_000);
 });

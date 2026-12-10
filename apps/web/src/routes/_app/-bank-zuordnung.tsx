@@ -78,7 +78,15 @@ function Stand({ z }: { z: Zuordnung }) {
         onAufheben={(a) => z.setReversing(zuAufhebendeZuordnung(a, allocations, gesellschaft, tx.bookingDate, z.gemeldeteMonate))}
       />
       {detail.storePayout && tx.open === tx.amount && (
-        <StorePayoutBox key={tx.id} view={detail.storePayout} amount={tx.amount} transactionId={tx.id} busy={busy} run={(work) => void run(work)} />
+        <StorePayoutBox
+          key={tx.id}
+          view={detail.storePayout}
+          partners={detail.storePayout.privat ? z.gbrPartners : null}
+          amount={tx.amount}
+          transactionId={tx.id}
+          busy={busy}
+          run={(work) => void run(work)}
+        />
       )}
       {detail.privatKonto && tx.open !== 0 && (
         <PrivatKennzeichnen busy={busy} onKennzeichnen={() => void run(() => aufrufe.markPrivatFn({ data: { transactionId: tx.id } }))} />
@@ -129,14 +137,22 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
       <LastschriftVorschlag
         match={lastschrift}
         busy={busy}
-        onAllocate={() => runAndAdvance(() => (lastschrift?.kind === "sammler" ? aufrufe.batchFn : aufrufe.returnFn)({ data: { transactionId: tx.id } }), true)}
+        onAllocate={() =>
+          runAndAdvance(
+            () =>
+              (lastschrift?.kind === "sammler" ? aufrufe.batchFn : aufrufe.returnFn)({
+                data: { transactionId: tx.id, partnerNumber: z.detail.privatKonto ? wahl.partnerNumber : undefined },
+              }),
+            true,
+          )
+        }
       />
       <DauerbelegVorschlaege
         suggestions={dauerbelege}
         busy={busy}
         onBook={(documentId) =>
           runAndAdvance(
-            () => aufrufe.dauerbelegFn({ data: { documentId, transactionId: tx.id } }),
+            () => aufrufe.dauerbelegFn({ data: { documentId, transactionId: tx.id, partnerNumber: z.detail.privatKonto ? wahl.partnerNumber : undefined } }),
             dauerbelege.find((d) => d.item.id === documentId)?.amount === tx.open,
           )
         }
@@ -147,8 +163,11 @@ function Vorschlaege({ z }: { z: Zuordnung }) {
           direct={direct}
           directKinds={z.optionen.directKinds}
           busy={busy}
-          onTransit={(counterpart) =>
-            void z.run(() => aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds } }))
+          partners={direct.counterpart && (z.detail.privatKonto || direct.counterpart.privat) ? z.gbrPartners : null}
+          onTransit={(counterpart, partnerNumber) =>
+            void z.run(() =>
+              aufrufe.transferFn({ data: { transactionId: tx.id, counterpartId: counterpart.id, payoutIds: counterpart.payoutIds, partnerNumber } }),
+            )
           }
         />
       )}
@@ -183,8 +202,8 @@ function Auswahl({ z }: { z: Zuordnung }) {
           onChange={wahl.setDirectKind}
         />
       )}
-      {mode === "direct" && directKind === "privat" && z.gbrPartners && (
-        <GbrPartnerSelect partners={z.gbrPartners} value={wahl.partnerNumber} onChange={wahl.setPartnerNumber} error={error("partnerNumber")} />
+      {z.partnerWahl && (
+        <GbrPartnerSelect partners={z.partnerWahl} value={wahl.partnerNumber} onChange={wahl.setPartnerNumber} error={error("partnerNumber")} />
       )}
       {mode === "direct" && directKind === "steuer" && (
         <SteuerFelder options={optionen.steuerOptionen} value={wahl.steuer} onChange={wahl.setSteuer} jahrFehler={error("jahr")} />

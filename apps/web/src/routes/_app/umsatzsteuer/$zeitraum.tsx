@@ -1,4 +1,15 @@
-import { computeUstva, formatDecimal, formatEuro, parseEuro, parsePeriodKey, periodKey, periodLabel, type VatPeriod } from "@haben/core";
+import {
+  computeUstva,
+  formatDecimal,
+  formatEuro,
+  gemeldeteKennzahlen,
+  kz83Rundung,
+  parseEuro,
+  parsePeriodKey,
+  periodKey,
+  periodLabel,
+  type VatPeriod,
+} from "@haben/core";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
@@ -171,6 +182,21 @@ function VatPeriodPage() {
   );
 }
 
+/** Beim Vermerk angenommene Rundung der Bemessungsgrundlagen (#2646); über ERiC gesendete Anmeldungen haben keine */
+function RundungHinweis({ data }: { data: PageData }) {
+  const current = data.current;
+  const vermerkt = data.filings.some((f) => f.vatReturnId === current?.id);
+  if (current?.status !== "sent" || current.source !== "berechnet" || !vermerkt) return null;
+  const rundung = kz83Rundung(current);
+  if (rundung === 0) return null;
+  return (
+    <p className="small muted" style={{ margin: 0 }}>
+      Kz 83 laut Übermittlungsprotokoll. Aus den Kennzahlen gerechnet wären es {formatEuro(current.kz83 - rundung)}; die Differenz von{" "}
+      {formatEuro(Math.abs(rundung))} gilt als Rundung der Bemessungsgrundlagen.
+    </p>
+  );
+}
+
 function VatReturnEditor({
   data,
   notice,
@@ -199,7 +225,7 @@ function VatReturnEditor({
   const parsed = Object.fromEntries(FIELDS.map((f) => [f, parseEuro(values[f])])) as Record<FieldKey, number | null>;
   const manualFigures = Object.fromEntries(FIELDS.map((f) => [f, parsed[f] ?? 0])) as Record<FieldKey, number>;
   const allowed = anmeldbar(data);
-  const shown = locked ? computeUstva(current!) : mode === "manuell" ? computeUstva(manualFigures) : computed;
+  const shown = locked ? gemeldeteKennzahlen(current!) : mode === "manuell" ? computeUstva(manualFigures) : computed;
   // Gespeicherter berechneter Entwurf, dessen Werte sich inzwischen geändert haben
   const stale = !locked && current?.source === "berechnet" && !sameFigures(current, computed);
 
@@ -296,6 +322,7 @@ function VatReturnEditor({
               Manuell überschrieben: {current.overrideReason}
             </p>
           )}
+          <RundungHinweis data={data} />
           <p id="kz-hint" className="small muted" style={{ margin: 0 }}>
             Bemessungsgrundlagen meldet ELSTER in vollen Euro; Cent werden abgeschnitten.{" "}
             {data.figures.versteuerung === "ist"

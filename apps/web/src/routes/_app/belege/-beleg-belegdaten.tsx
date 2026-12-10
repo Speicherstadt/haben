@@ -142,7 +142,7 @@ function Lieferant({ f, data }: { f: DocumentFormState; data: Detail }) {
       <NewContactDialog
         rolle="lieferant"
         name={newSupplierName}
-        // Anschrift und E-Mail aus der E-Rechnung, Name und USt-IdNr. wie am Beleg; die IBAN nur als Vorschlag zum Übernehmen (#329)
+        // Anschrift und E-Mail aus E-Rechnung oder KI-Auslesung, Name und USt-IdNr. wie am Beleg; die IBAN nur als Vorschlag zum Übernehmen (#329)
         prefill={{
           ...data.supplierSuggestion?.contact,
           ...(supplierName ? { name: supplierName } : {}),

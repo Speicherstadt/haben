@@ -64,7 +64,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `invoice_lines` | Positionen einer Rechnung: Bezeichnung, optionaler mehrzeiliger Text, Artikelnummer, Einzelpreis wie eingegeben, Positionsrabatt wie eingegeben, Zeilennetto nach Rabatt, Kennzeichen Arbeits-, Maschinen- und Fahrtkosten, Gliederung | gesperrt mit der Rechnung, Audit |
 | `invoice_taxes` | Netto und Umsatzsteuer je Steuersatz, beim Speichern des Entwurfs berechnet, bei einer Korrektur beim Festschreiben noch einmal aus dem Gesamtstand, beim Storno die negierten Werte des stornierten Belegs | gesperrt mit der Rechnung, Audit |
 | `invoice_attachments` | Zusätzliche PDF-Anhänge einer Rechnung: Dateiname, Größe, SHA-256 der Datei im Dateisystem (wie bei Belegen) | gesperrt mit der Rechnung, im Siegel der Rechnung, Audit |
-| `invoice_number_counters` | Letzte vergebene Nummer je Jahr | darf nicht sinken, Audit |
+| `invoice_number_counters` | Letzte Nummer je Kreis (Jahr, durchlaufend, je Kunde); springt hinter eine übernommene Fremdrechnung im eigenen Format | darf nicht sinken, Audit |
 | `quotes` | Angebote mit Gültigkeit, PDF, SHA-256, Bestell-, Auftrags- und Lieferscheinnummer wie bei `invoices`, externe Referenz aus der REST-API, Gesamtrabatt, Zahlungsplan und ob er in die Auftragsbestätigung kommt, Antwort des Kunden und daraus entstandener Rechnung | gesperrt ab Festschreibung bis auf Antwort und Rechnung, versiegelt, Audit ohne PDF |
 | `quote_lines` | Positionen eines Angebots: Bezeichnung, optionaler mehrzeiliger Text, Artikelnummer, Positionsrabatt, Art, Kennzeichen `arbeitskosten` und Gliederung wie bei der Rechnung | gesperrt und versiegelt mit dem Angebot, Audit |
 | `quote_attachments` | Zusätzliche PDF-Anhänge eines Angebots, wie `invoice_attachments`: Dateiname, Größe, SHA-256 der Datei im Dateisystem | gesperrt und versiegelt mit dem Angebot, Audit |
@@ -77,8 +77,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
 | `document_amounts` | Beträge eines Belegs je Steuersatz | gesperrt mit dem Beleg, Audit |
 | `extraction_key` | Anthropic-Schlüssel der KI-Auslesung aus den Einstellungen (eine Zeile), verschlüsselt in `ciphertext` | Audit ohne den Schlüssel |
-| `recurring_documents` | Dauerbelege | änderbar, Audit; die Belege selbst wie jeder Beleg |
-| `document_splits` | Positionen eines Belegs (#271, #1975, [Entscheidung](adr/belege-positionen.md)) | gesperrt mit dem Beleg, Teil seines Siegels, Audit |
+| `recurring_documents` | Dauerbelege mit Positionen und Privatanteil als Entnahmezeile | änderbar, Audit; die Belege selbst wie jeder Beleg |
+| `document_splits` | Positionen eines Belegs (#271, #1975, [Entscheidung](adr/belege-positionen.md)); an einer Entnahme in `allocation`, wie ihr Betrag entstand ([Entscheidung](adr/positionen-allocation.md)) | gesperrt mit dem Beleg, Teil seines Siegels, Audit |
 | `file_texts` | Ausgelesener Text von Dateien für die Suche (#2160, [Entscheidung](adr/suche-pdf-text.md)) | abgeleitet und neu erzeugbar, kein Siegel, Audit, kein `TRUNCATE` |
 | `document_cancellations` | Storno eines gebuchten Belegs: Beleg, Gegenbuchung, Datum der Gegenbuchung (im noch nicht gemeldeten Zeitraum der Belegbuchung deren Datum, sonst Tag des Stornos), Grund | nur anhängen, Audit, Siegel |
 | `articles` | Artikel und Leistungen zum Einfügen in Rechnungen und Angebote: Bezeichnung, optionaler mehrzeiliger Text, beides optional auf Englisch, Preis netto oder brutto, Steuersatz, Vorgabe `arbeitskosten` (§ 35a EStG), archivierbar | änderbar, Audit |
@@ -209,7 +209,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `legacy_dunning_files` | PDFs der Mahnungen aus sevDesk oder Papierkram-Export mit Prüfsumme | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_vat_reports` | übermittelte Umsatzsteuer-Voranmeldungen aus sevDesk: Zeitraum, Übermittlung, Transferticket, Kz 83 und die unveränderte API-Antwort | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_vat_report_files` | Übermittlungsprotokolle (PDF) dieser Voranmeldungen mit Prüfsumme | nur anhängen, Audit, TRUNCATE gesperrt |
-| `external_imports` | Quellidentität und Inhaltshash eines lokalen Paketvorgangs mit genau einem Verweis auf Originalbeleg, Auftragsdokument oder Journalbuchung | nur anhängen, Audit; vorhandene Herkunft nicht per TRUNCATE leerbar |
+| `external_imports` | Quellidentität und Inhaltshash eines lokalen Paketvorgangs mit genau einem Verweis auf Originalbeleg, Auftragsdokument oder Journalbuchung; eine Buchung nennt ihren Beleg derselben Quelle in `payload.beleg` (kein Fremdschlüssel, aufgelöst über `source` und `external_id`) | nur anhängen, Audit; vorhandene Herkunft nicht per TRUNCATE leerbar |
 | `external_import_settlements` | Bestätigter Bezug einer importierten Zahlungsbuchung zur ursprünglichen OP-Buchung derselben Quelle | nur anhängen, Audit, TRUNCATE gesperrt; bestehende Originale und Herkunftshashes unverändert |
 
 ## Protokoll und Anmeldung

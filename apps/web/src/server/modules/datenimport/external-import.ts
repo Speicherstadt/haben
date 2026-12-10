@@ -7,7 +7,7 @@ import { storeLegacyOrder, storeLegacyVoucher } from "../archiv/index.ts";
 import { addImportedCashEntries, lockCash, type ImportedCashEntry } from "../bank/index.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import type { ExternalImport, ExternalInvoice, ExternalQuote } from "./external-schema.ts";
-import { ExternalImportError, validateExternalImport } from "./external-validation.ts";
+import { checkBelegLinks, ExternalImportError, validateExternalImport } from "./external-validation.ts";
 import { prepareExternalSettlements, storeExternalSettlements } from "./external-settlement-store.ts";
 
 /** Quellidentität und Hash sind unabhängig von JSON-Eigenschaftsreihenfolgen. */
@@ -130,6 +130,7 @@ export async function runExternalImport(
     if (company.kontenrahmen !== parsed.kontenrahmen) throw new ExternalImportError("Paket und Firma verwenden unterschiedliche Kontenrahmen.");
     const previous = await tx.select().from(schema.externalImports).where(eq(schema.externalImports.source, parsed.source));
     const known = new Map(previous.map((r) => [`${r.kind}:${r.externalId}`, r]));
+    checkBelegLinks(parsed.entries, new Set(previous.flatMap((r) => (r.kind === "invoice" ? [r.externalId] : []))));
     const settlements = await prepareExternalSettlements(tx, parsed.source, company.kontenrahmen, parsed, previous);
     if (parsed.entries.some((e) => e.kind === "journal" && !known.has(`journal:${e.externalId}`))) {
       const [taken] = await tx.execute<{ id: string }>(sql`select v.id from external_imports o

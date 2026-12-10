@@ -13,7 +13,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 
 ## Kontostand am Start
 
-**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten aus dem letzten Kontoauszug oder Abruf, beim Zahlungsdienstleister sein Anfangsbestand plus die Umsätze danach. Rücklagekonten stehen nur daneben, private und ausgeschlossene Konten zählen nicht. Ein Hinweis oben nennt:
+**Start** ist die Summe der Kontostände von Geschäfts-, Steuer- und Zahlungsdienstleisterkonten aus dem letzten Kontoauszug oder Abruf, beim [Zahlungsdienstleister](bank-zahlungsdienstleister.md#saldo-und-anfangsbestand) und bei einem Bankkonto ohne Salden im Auszug der [Anfangsbestand](bank-von-hand.md#anfangsbestand) plus die Umsätze danach. Rücklagekonten stehen nur daneben, private und ausgeschlossene Konten zählen nicht. Ein Hinweis oben nennt:
 
 - Konten ohne Saldo, etwa aus Dateien ohne Kontostand,
 - Stände, die älter als drei Tage sind,

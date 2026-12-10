@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importWeg, type KontoEingabe, kontenkarten, kartenStatus, saldoSeitText, zeitText } from "./kontenkarten.ts";
+import { bankkontoStand, importWeg, type KontoEingabe, kontenkarten, kartenStatus, saldoSeitText, zeitText } from "./kontenkarten.ts";
 
 // 26.11.2026, 12:00 in Deutschland
 const jetzt = new Date("2026-11-26T11:00:00Z");
@@ -157,6 +157,17 @@ describe("kontenkarten", () => {
     // Ein Bankkonto hat den Saldo der Bank, nie „seit“
     expect(karte({ purpose: "geschaeft", providerBalanceSince: "2026-11-19" })).toMatchObject({ saldoSeit: null });
     expect(saldoSeitText("2026-11-19")).toBe("Summe seit 19.11.");
+  });
+
+  it("ein Bankkonto ohne Salden im Auszug zeigt Anfangsbestand plus Umsätze (#2735)", () => {
+    const karte = (teil: Partial<KontoEingabe>) => kontenkarten({ accounts: [{ ...accounts[1]!, ...teil }], zugaenge: [], konflikte: [], jetzt }).karten[0];
+    const ohneSalden = { format: "hand", createdAt: "2026-11-26T05:00:00Z", closingBalance: null };
+    expect(karte({ lastImport: ohneSalden, providerBalance: 125_010 })).toMatchObject({ saldo: 125_010, saldoSeit: null });
+    expect(karte({ lastImport: ohneSalden })).toMatchObject({ saldo: null });
+    // Der Saldo der Bank geht vor
+    expect(karte({ providerBalance: 125_010 })).toMatchObject({ saldo: 1248000 });
+    expect(bankkontoStand({ lastImport: ohneSalden, providerBalance: 125_010 })).toBe(125_010);
+    expect(bankkontoStand({ lastImport: null, providerBalance: null })).toBeNull();
   });
 
   it("ein Konto ohne Zugang hat weder Verbindung noch Fehler", () => {

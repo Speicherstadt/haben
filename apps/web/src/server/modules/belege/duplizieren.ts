@@ -48,6 +48,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     net: fremd && !alsAufteilung ? (p.originalNet ?? 0) : p.net,
     description: p.description,
     parentId: p.parentId ?? null,
+    allocation: p.allocation ?? null,
   }));
   return {
     supplierName: original.supplierName,

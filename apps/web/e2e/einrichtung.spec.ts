@@ -251,6 +251,59 @@ test("„Weiß ich noch nicht“ nach „Ja“ oder „Nein“ speichert und lä
   await expect(menue().getByRole("link", { name: "Lastschriften", exact: true })).toBeVisible();
 });
 
+test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in den Fragen verschiebbar (#2772)", async () => {
+  const jahr = new Date().getFullYear();
+  const firma = page.getByRole("form", { name: "Firmendaten" });
+  const kleinunternehmer = firma.getByLabel("Kleinunternehmer nach § 19 UStG");
+  const ab = firma.getByLabel("Regelbesteuerung ab");
+  const speichern = async () => {
+    await firma.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+  };
+
+  // Nie Kleinunternehmer gewesen: kein Feld. Noch ist nichts gebucht, Einschalten geht
+  await gehe(page, "/einstellungen?bereich=firma");
+  await expect(kleinunternehmer).not.toBeChecked();
+  await expect(ab).toHaveCount(0);
+  await kleinunternehmer.check();
+  await speichern();
+
+  // Ausschalten schlägt den 1. Januar vor; ein Tag in der Zukunft geht nicht
+  await gehe(page, "/einstellungen?bereich=firma");
+  await kleinunternehmer.uncheck();
+  await expect(ab).toHaveValue(`${jahr}-01-01`);
+  const zukunft = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("sv-SE");
+  await ab.fill(zukunft);
+  await firma.getByRole("button", { name: "Speichern" }).click();
+  await expect(ab).toHaveAttribute("aria-invalid", "true");
+  await ab.fill(`${jahr}-01-01`);
+  await speichern();
+
+  // Gespeichert: der Tag steht da und lässt sich nicht leeren
+  await gehe(page, "/einstellungen?bereich=firma");
+  await expect(kleinunternehmer).not.toBeChecked();
+  await expect(ab).toHaveValue(`${jahr}-01-01`);
+  await expect(ab).toHaveAttribute("required", "");
+
+  // Die Fragen zeigen ihn vorausgefüllt; verschoben fragt Haben vor dem Speichern nach
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  await page.getByRole("link", { name: "Fragen erneut durchgehen" }).click();
+  await page.waitForURL("**/einrichtung");
+  await expect(frage("Bist du Kleinunternehmer?").getByRole("radio", { name: "Nein" })).toBeChecked();
+  const vorher = page.getByLabel(/Warst du vorher Kleinunternehmer\? Regelbesteuerung ab/);
+  await expect(vorher).toHaveValue(`${jahr}-01-01`);
+  await vorher.fill(`${jahr - 1}-12-01`);
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  const dialog = page.getByRole("dialog", { name: "Angaben zur Firma ändern?" });
+  await expect(dialog).toContainText(`01.12.${jahr - 1} (bisher 01.01.${jahr})`);
+  await dialog.getByRole("button", { name: "Ändern" }).click();
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bereiche$/);
+
+  await gehe(page, "/einstellungen?bereich=firma");
+  await expect(ab).toHaveValue(`${jahr - 1}-12-01`);
+});
+
 test("Leere Belegliste: Satz mit Beispiel, Weg zum Postfach, kein Filter und keine doppelte Postfach-Zeile (#1253)", async () => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await gehe(page, "/belege");

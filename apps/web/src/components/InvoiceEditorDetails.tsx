@@ -5,59 +5,75 @@ import { FORMAT_LABEL, FORMATS } from "../lib/invoice.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { ABSCHNITT_ID, weitereAngabenKurz } from "./invoice-editor-abschnitte.ts";
 import { DeliveryAddressFields } from "./DeliveryAddressFields.tsx";
 import { OrderReferenceFields } from "./OrderReferenceFields.tsx";
 import { InvoiceCustomerFields, InvoiceDatePaymentFields, InvoiceTaxFields } from "./InvoiceEditorFields.tsx";
 import { ForeignCurrencyHint, FORMAT_HINT, ServiceHint, serviceHintIds, serviceHintState } from "./InvoiceEditorHinweise.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
-// Karte „Rechnungsdaten“ bzw. „Angebotsdaten“: Art, Kunde, Daten, Zahlung, Währung, Format und Steuer
+// Karte „Rechnungsdaten“ bzw. „Angebotsdaten“: Art, Kunde, Daten, Zahlung und Steuer, darunter eingeklappt „Weitere Angaben“
 
 export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel }) {
-  const {
-    advanceType,
-    attachmentsInEInvoice,
-    contact,
-    contacts,
-    currencyCode,
-    delivery,
-    editable,
-    error,
-    format,
-    kind,
-    language,
-    quote,
-    references,
-    serviceFrom,
-    serviceTo,
-    setFormat,
-    setLanguage,
-    setAttachmentsInEInvoice,
-    setDelivery,
-    setReferences,
-    setServiceFrom,
-    setServiceTo,
-    taxTreatment,
-    touch,
-    variant,
-  } = editor;
-  const serviceHint = serviceHintState({ kind, variant, advanceType, currency: currencyCode, taxTreatment });
-  const serviceHintFor = serviceHintIds(serviceHint);
+  const { contact, contacts, editable, quote } = editor;
   const territoryHintId = useId();
   const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz) ? territoryHintId : undefined;
   return (
-    <section className="card" aria-label={quote ? "Angebotsdaten" : "Rechnungsdaten"}>
+    <section className="card card-editor" aria-label={quote ? "Angebotsdaten" : "Rechnungsdaten"}>
       <div className="form-grid">
         <InvoiceVariantFields editor={editor} />
         <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDatePaymentFields editor={editor} />
+        <InvoiceTaxFields editor={editor} territoryDescription={territoryDescription} />
+      </div>
+      <InvoiceMoreFields editor={editor} />
+      {!contacts.length && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Noch keine Kontakte. <Link to="/kontakte/neu">Kunden anlegen</Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Was die wenigsten Belege brauchen, eingeklappt (#2457): Leistungszeitraum, Bezüge des Kunden, Lieferanschrift, Sprache, Währung
+ * und Format. Die Überschrift nennt das Gesetzte; ein Fehler an einem Feld darin klappt den Bereich auf (use-invoice-editor-abschnitte).
+ */
+function InvoiceMoreFields({ editor }: { editor: InvoiceEditorModel }) {
+  const { abschnitt, advanceType, contact, currencyCode, delivery, editable, error, exchangeRate, foreign, format, kind, language, quote, references } = editor;
+  const { attachmentsInEInvoice, serviceFrom, serviceTo, setAttachmentsInEInvoice, setDelivery, setFormat, setLanguage, setReferences } = editor;
+  const { setServiceFrom, setServiceTo, taxTreatment, touch, variant } = editor;
+  const serviceHint = serviceHintState({ kind, variant, advanceType, currency: currencyCode, taxTreatment });
+  const serviceHintFor = serviceHintIds(serviceHint);
+  const kurz = weitereAngabenKurz({
+    language,
+    currency: kind === "rechnung" ? currencyCode : null,
+    exchangeRate: foreign ? exchangeRate : "",
+    format: quote ? null : format,
+    attachmentsInEInvoice: !quote && attachmentsInEInvoice,
+    ...references,
+    delivery: delivery.art !== "kunde",
+    serviceFrom,
+    serviceTo,
+  });
+  return (
+    <EinklappAbschnitt id={ABSCHNITT_ID.weitere} titel="Weitere Angaben" kurz={kurz} ebene={2} {...abschnitt("weitere")}>
+      <div className="form-grid">
         <Field label="Leistung von" describedBy={serviceHintFor.von} error={error("serviceFrom")}>
           {(control) => (
-            <DatumFeld {...control} value={serviceFrom} onChange={touch(setServiceFrom)} required={variant === "abschlag" && advanceType === "teilleistung"} />
+            <DatumFeld
+              {...control}
+              name="serviceFrom"
+              value={serviceFrom}
+              onChange={touch(setServiceFrom)}
+              required={variant === "abschlag" && advanceType === "teilleistung"}
+            />
           )}
         </Field>
         <Field label="Leistung bis" describedBy={serviceHintFor.bis}>
-          {(control) => <DatumFeld {...control} value={serviceTo} onChange={touch(setServiceTo)} />}
+          {(control) => <DatumFeld {...control} name="serviceTo" value={serviceTo} onChange={touch(setServiceTo)} />}
         </Field>
         <ServiceHint state={serviceHint} />
         <OrderReferenceFields value={references} onChange={touch(setReferences)} disabled={!editable} />
@@ -71,7 +87,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
         />
         <Field label="Sprache" hint="Texte im PDF und in der E-Mail; die E-Rechnung selbst bleibt maschinenlesbar wie gehabt." style={{ gridColumn: "1 / -1" }}>
           {(control) => (
-            <select {...control} value={language} onChange={(e) => touch(setLanguage)(e.target.value as "de" | "en")} disabled={!editable}>
+            <select {...control} name="language" value={language} onChange={(e) => touch(setLanguage)(e.target.value as "de" | "en")} disabled={!editable}>
               <option value="de">Deutsch</option>
               <option value="en">Englisch</option>
             </select>
@@ -81,7 +97,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
         {!quote && (
           <Field label="E-Rechnungsformat" hint={FORMAT_HINT} style={{ gridColumn: "1 / -1" }}>
             {(control) => (
-              <select {...control} value={format} onChange={(e) => touch(setFormat)(e.target.value as DraftInput["format"])}>
+              <select {...control} name="format" value={format} onChange={(e) => touch(setFormat)(e.target.value as DraftInput["format"])}>
                 {FORMATS.map((f) => (
                   <option key={f} value={f}>
                     {FORMAT_LABEL[f]}
@@ -92,14 +108,8 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
           </Field>
         )}
         {!quote && <AttachmentsInEInvoiceField checked={attachmentsInEInvoice} onChange={touch(setAttachmentsInEInvoice)} />}
-        <InvoiceTaxFields editor={editor} territoryDescription={territoryDescription} />
       </div>
-      {!contacts.length && (
-        <p className="small muted" style={{ margin: 0 }}>
-          Noch keine Kontakte. <Link to="/kontakte/neu">Kunden anlegen</Link>
-        </p>
-      )}
-    </section>
+    </EinklappAbschnitt>
   );
 }
 
@@ -188,6 +198,7 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
           <>
             <input
               {...control}
+              name="currency"
               value={currency}
               onChange={(e) => touch(setCurrency)(e.target.value.toUpperCase().slice(0, 3))}
               list="invoice-currency-codes"
@@ -208,6 +219,7 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
           {(control) => (
             <input
               {...control}
+              name="exchangeRate"
               className="mono"
               inputMode="decimal"
               value={exchangeRate}
@@ -219,7 +231,9 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
         </Field>
       )}
       {foreign && tageskurs && (
-        <Field label="Kursdatum">{(control) => <DatumFeld {...control} value={exchangeRateDate} onChange={touch(setExchangeRateDate)} />}</Field>
+        <Field label="Kursdatum">
+          {(control) => <DatumFeld {...control} name="exchangeRateDate" value={exchangeRateDate} onChange={touch(setExchangeRateDate)} />}
+        </Field>
       )}
       {foreign && <ForeignCurrencyHint currencyCode={currencyCode} rateInfo={rateInfo} />}
     </>

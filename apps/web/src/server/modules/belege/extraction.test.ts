@@ -360,6 +360,16 @@ describe("Anweisung an das Modell (#1975)", () => {
     // Der Rückfall muss genannt sein, sonst erfindet das Modell Zeilen, um eine Summe zu treffen
     expect(EXTRACTION_INSTRUCTIONS).toMatch(/auf null/);
   });
+
+  it("verlangt Anschrift und E-Mail des Rechnungsstellers und hält sie vom Empfänger fern (#330)", () => {
+    // Wie bei den Zeilen: Solange die Anweisung die Felder nicht nennt, liefert das Modell sie nicht,
+    // und der Vorschlag für den neuen Kontakt bliebe ohne Anschrift und E-Mail. Die Adresse des
+    // Empfängers ist die des Nutzers, deshalb muss die Anweisung sie ausdrücklich ausschließen.
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Die Anschrift des Rechnungsstellers");
+    expect(EXTRACTION_INSTRUCTIONS).toMatch(/E-Mail-Adresse/);
+    expect(EXTRACTION_INSTRUCTIONS).toMatch(/nicht die des Empfängers/);
+    expect(EXTRACTION_INSTRUCTIONS).toMatch(/setze null/);
+  });
 });
 
 describe("Gegenprobe der Belegzeilen (#1975)", () => {

@@ -21,6 +21,7 @@ import { OhnePositionHinweise, OhnePositionZeilen } from "./-beleg-satz-vom-bele
 import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import type { PositionBlattSteuerung } from "./-beleg-positionen-handy.tsx";
 
 /*
  * Summen der Positionen gegen den Beleg (#1975), wie auf einer Rechnung: je Satz Netto und Umsatzsteuer, darunter das
@@ -28,7 +29,8 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
  * ob die Positionen das Gesamt ergeben; Buchen hält an, solange nicht.
  */
 
-export function BelegSummen({ f, data }: { f: DocumentFormState; data: Detail }) {
+/** `blatt` öffnet am Handy das Blatt einer neuen Position („Rest als Position“); ohne tut es nichts */
+export function BelegSummen({ f, data, blatt = OHNE_BLATT }: { f: DocumentFormState; data: Detail; blatt?: PositionBlattSteuerung }) {
   const { saetze } = f;
   return (
     <div className="beleg-summen">
@@ -63,7 +65,7 @@ export function BelegSummen({ f, data }: { f: DocumentFormState; data: Detail })
       ) : null}
       <div className="summen-ergebnis">
         <OhnePositionHinweise f={f} />
-        <RestBox f={f} />
+        <RestBox f={f} blatt={blatt} />
       </div>
       {/* Ein Live-Bereich, der stehen bleibt (ein neu eingefügter würde oft nicht angesagt), mit dem Zustand ohne Betrag:
           So spricht er nur, wenn der Abgleich kippt, nicht bei jeder Ziffer (WCAG 4.1.3) */}
@@ -189,8 +191,10 @@ function abgleichZustand(f: DocumentFormState): string {
   return restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0) ? "Noch nicht alles verteilt" : "Zu viel verteilt";
 }
 
+const OHNE_BLATT: PositionBlattSteuerung = { zeigen: () => {}, schliessen: () => {} };
+
 /** Ergebnis des Abgleichs: stimmt, Rest offen, zu viel verteilt oder kein Gesamt laut Beleg */
-function RestBox({ f }: { f: DocumentFormState }) {
+function RestBox({ f, blatt }: { f: DocumentFormState; blatt: PositionBlattSteuerung }) {
   const { rest, gesamt, readOnly, error, saetze } = f;
   const fehler = error("gesamt");
   if (fehler) {
@@ -250,8 +254,11 @@ function RestBox({ f }: { f: DocumentFormState }) {
               if (freigegeben !== null || neuGehalten !== null) f.setSteuerLautBeleg(steuer);
             });
             f.setDirty(true);
-            // Der Knopf verschwindet mit dem Rest; der Fokus geht in den Betrag der neuen Position (WCAG 2.4.3)
-            if (neu) document.getElementById(`position-betrag-${neu.key}`)?.focus();
+            // Der Knopf verschwindet mit dem Rest; der Fokus geht in den Betrag der neuen Position (WCAG 2.4.3), am Handy in ihrem Blatt
+            if (neu) {
+              blatt.zeigen(neu.key);
+              document.getElementById(`position-betrag-${neu.key}`)?.focus();
+            }
           }}
         >
           Rest als Position

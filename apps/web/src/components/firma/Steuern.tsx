@@ -1,10 +1,16 @@
 import { RECHTSFORM_KEYS, RECHTSFORMEN, isKapitalgesellschaft, isEinzelunternehmen, rechtsformBuchungsgleich, type Rechtsform } from "@haben/core";
+import { useState } from "react";
+import { formatDate } from "../../lib/format.ts";
+import { datumFehler } from "../../lib/use-submit-check.ts";
 import type { getCompany } from "../../server/functions/company.ts";
 import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
+import { DatumFeld } from "../DatumFeld.tsx";
 import { Field } from "../Field.tsx";
 
 type Firma = Awaited<ReturnType<typeof loadCompany>>;
 type Sperren = Awaited<ReturnType<typeof getCompany>>["locks"];
+type Angaben = Awaited<ReturnType<typeof getCompany>>["regelbesteuerung"];
+type Fehler = (name: "ustId" | "regelbesteuerungAb") => string | undefined;
 
 /**
  * Klartext unter den Feldern Versteuerung und Kontenrahmen; ist das Feld gesperrt, folgt der genaue Grund aus settings-guard.ts.
@@ -21,6 +27,7 @@ export function Steuern({
   onRechtsform,
   ustId,
   onUstId,
+  regel,
   error,
 }: {
   company: Firma;
@@ -29,7 +36,8 @@ export function Steuern({
   onRechtsform: (rechtsform: Rechtsform) => void;
   ustId: string;
   onUstId: (ustId: string) => void;
-  error: (name: "ustId") => string | undefined;
+  regel: Regelbesteuerung;
+  error: Fehler;
 }) {
   const gesellschaft = isKapitalgesellschaft(rechtsform);
   return (
@@ -121,7 +129,7 @@ export function Steuern({
         </div>
       )}
       <Versteuerung company={company} locks={locks} />
-      <Umsatzsteuer company={company} locks={locks} />
+      <Umsatzsteuer company={company} locks={locks} regel={regel} error={error} />
     </section>
   );
 }
@@ -166,7 +174,26 @@ function Versteuerung({ company, locks }: { company: Firma; locks: Sperren }) {
   );
 }
 
-function Umsatzsteuer({ company, locks }: { company: Firma; locks: Sperren }) {
+/**
+ * Haken „Kleinunternehmer“ und „Regelbesteuerung ab“ (#2772). Das Feld steht ohne Haken da, wenn es den Kleinunternehmer
+ * gibt oder gab: beim Ausschalten mit dem Vorschlag 1. Januar, sonst mit dem gespeicherten Tag oder leer zum Nachtragen.
+ * Ein gespeicherter Tag lässt sich verschieben, nicht leeren (regelbesteuerungAbNach in @haben/core).
+ */
+export function useRegelbesteuerung(company: Firma, angaben: Angaben) {
+  const [kleinunternehmer, setKleinunternehmer] = useState(company.kleinunternehmer);
+  const [ab, setAb] = useState(company.regelbesteuerungAb ?? "");
+  const pflicht = company.regelbesteuerungAb !== null;
+  const feld = !kleinunternehmer && (company.kleinunternehmer || pflicht || angaben.warKleinunternehmer);
+  function umschalten(neu: boolean) {
+    setKleinunternehmer(neu);
+    if (!neu && company.kleinunternehmer && ab === "") setAb(angaben.vorschlag);
+  }
+  const problem = !feld || (ab === "" && !pflicht) ? null : datumFehler(ab, "0001-01-01", angaben.heute);
+  return { kleinunternehmer, umschalten, ab, setAb, feld, pflicht, heute: angaben.heute, fehler: { regelbesteuerungAb: problem } };
+}
+type Regelbesteuerung = ReturnType<typeof useRegelbesteuerung>;
+
+function Umsatzsteuer({ company, locks, regel, error }: { company: Firma; locks: Sperren; regel: Regelbesteuerung; error: Fehler }) {
   return (
     <>
       <div className="checkbox-hinted">
@@ -175,7 +202,8 @@ function Umsatzsteuer({ company, locks }: { company: Firma; locks: Sperren }) {
           <input
             type="checkbox"
             name="kleinunternehmer"
-            defaultChecked={company.kleinunternehmer}
+            checked={regel.kleinunternehmer}
+            onChange={(event) => regel.umschalten(event.target.checked)}
             disabled={Boolean(locks.kleinunternehmer) && !company.kleinunternehmer}
             aria-describedby="kleinunternehmer-hint"
           />
@@ -186,10 +214,27 @@ function Umsatzsteuer({ company, locks }: { company: Firma; locks: Sperren }) {
           {locks.kleinunternehmer && !company.kleinunternehmer
             ? locks.kleinunternehmer
             : company.kleinunternehmer
-              ? "Ausschalten, sobald die Umsatzgrenze überschritten ist; ab dann gilt die Regelbesteuerung."
+              ? "Ausschalten, sobald die Regelbesteuerung gilt, etwa nach mehr als 25.000 € Umsatz im Vorjahr."
               : ""}
         </span>
       </div>
+      {regel.feld && (
+        <div className="form-row cols-2">
+          <Field
+            label="Regelbesteuerung ab"
+            hint={
+              company.kleinunternehmer
+                ? "Bis zum Vortag bleibt es beim Kleinunternehmer. Lag der Umsatz im Vorjahr über 25.000 €, gilt die Regelbesteuerung ab 1. Januar (§ 19 Abs. 1 UStG). Leer: ab heute."
+                : `Bis zum Vortag galt der Kleinunternehmer. Verschieben geht, solange ab dem früheren Tag nichts gebucht, festgeschrieben oder gemeldet ist; spätestens ${formatDate(regel.heute)}.`
+            }
+            error={error("regelbesteuerungAb")}
+          >
+            {(control) => (
+              <DatumFeld {...control} name="regelbesteuerungAb" value={regel.ab} onChange={regel.setAb} max={regel.heute} required={regel.pflicht} />
+            )}
+          </Field>
+        </div>
+      )}
       <div className="checkbox-hinted">
         <label className="checkbox">
           <input type="checkbox" name="ohneVorsteuerabzug" defaultChecked={company.ohneVorsteuerabzug} aria-describedby="ohne-vorsteuerabzug-hint" />

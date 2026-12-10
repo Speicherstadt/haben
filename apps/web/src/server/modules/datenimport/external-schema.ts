@@ -108,6 +108,11 @@ export const externalJournalSchema = z.strictObject({
   description: z.string().min(1).max(2000),
   /** Quellidentität der ursprünglichen OP-Buchung derselben Quelle; keine Belegnummer und kein Zahlungsstatus. */
   settles: key.optional(),
+  /**
+   * Quellidentität des `invoice`-Eintrags derselben Quelle, zu dem die Buchung gehört (Belegfeld 1 des DATEV-Stapels, #2651).
+   * Ohne Vorgabe, damit Einträge ohne Verweis ihren Payload-Hash behalten.
+   */
+  beleg: key.optional(),
   lines: z
     .array(
       z
@@ -142,3 +147,4 @@ export type ExternalQuote = z.output<typeof externalQuoteSchema>;
 export type ExternalInvoice = z.output<typeof externalInvoiceSchema>;
 export type ExternalJournal = z.output<typeof externalJournalSchema>;
 export type ExternalImport = z.input<typeof externalImportSchema>;
+export type ExternalImportEntry = z.output<typeof externalImportSchema>["entries"][number];

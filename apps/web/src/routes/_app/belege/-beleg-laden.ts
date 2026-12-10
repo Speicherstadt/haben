@@ -1,4 +1,4 @@
-import { formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
+import { type Allocation, formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import { bruttoDerEntnahme, neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
 
@@ -17,6 +17,8 @@ export interface GespeichertePosition {
   tax: Cents;
   originalNet: Cents | null;
   parentId?: number | null;
+  /** Nur an einer Entnahme (#2721): wie ihr Betrag entstand, heute die Fläche */
+  allocation?: Allocation | null;
 }
 
 /** Gespeicherte Beträge je Satz, in Euro und in Belegwährung */
@@ -104,7 +106,7 @@ export function positionenAusDetail(
     // In Fremdwährung hat der Server die Steuer nach Netto verteilt: das Brutto aus dem Netto, wie es eingegeben war
     const brutto = fremd ? bruttoDerEntnahme({ net: p.net, tax: p.tax }, anteil.fest.net) : anteil.fest.net + anteil.fest.tax;
     const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? brutto : anteil.fest.net);
-    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag }];
+    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag, flaeche: anteil.flaeche }];
   });
 }
 

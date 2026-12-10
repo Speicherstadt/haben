@@ -23,7 +23,7 @@ import type { Data } from "./-bank-daten.ts";
 
 /**
  * Name und Zweck eines Kontos im Dialog (#1951), etwa „Geschäftskonto“ und „Steuerkonto“ bei derselben Bank, dazu das
- * Sachkonto bis zur ersten Buchung (#1853) und beim Dienstleister der Anfangsbestand (#2503)
+ * Sachkonto bis zur ersten Buchung (#1853) und der Anfangsbestand, wo kein Auszug den Kontostand nennt (#2503, #2735)
  */
 export function NameUndZweckDialog({
   account,
@@ -46,10 +46,12 @@ export function NameUndZweckDialog({
   const [bankLedgerIndex, setBankLedgerIndex] = useState(account.bankLedgerIndex);
   const dienstleister = account.purpose === "zahlungsdienstleister";
   const anfangsbestand = useAnfangsbestand(account);
+  // Ein Privatkonto zeigt keinen Stand; der Server lehnt ihn dort ab
+  const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
     name: name.trim() === "" ? "Trag einen Namen ein." : null,
-    ...(dienstleister ? anfangsbestand.fehler : { anfangsbestand: null, stichtag: null }),
+    ...(mitAnfangsbestand ? anfangsbestand.fehler : { anfangsbestand: null, stichtag: null }),
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -64,7 +66,7 @@ export function NameUndZweckDialog({
           marketplace: account.provider === "amazon" ? marketplace : undefined,
           // Nach der ersten Buchung fest; ein privates Konto hat keins (der Server setzt es dann zurück)
           bankLedgerIndex: account.geldkontoFest || purpose === "privat" ? undefined : bankLedgerIndex,
-          anfangsbestand: dienstleister ? anfangsbestand.wert : undefined,
+          anfangsbestand: mitAnfangsbestand ? anfangsbestand.wert : undefined,
         },
       });
       await router.invalidate();
@@ -132,9 +134,8 @@ export function NameUndZweckDialog({
               : "Jede Amazon-Abrechnung gehört zu ihrem Marktplatz; ein Report für einen anderen Marktplatz wird abgelehnt."}
           </span>
         )}
-        {dienstleister ? (
-          <AnfangsbestandFelder a={anfangsbestand} error={error} />
-        ) : (
+        {mitAnfangsbestand && <AnfangsbestandFelder a={anfangsbestand} dienstleister={dienstleister} error={error} />}
+        {!dienstleister && (
           <span className="small muted">
             Der Name ist nur Anzeige; Umsätze und Import über die IBAN bleiben, wie sie sind. Der Zweck steuert Vorschläge im Bankabgleich (Geldtransit zwischen
             eigenen Konten, Umsatzsteuer auf dem Steuerkonto, Privat beim Privatkonto), die IBAN für „Bankverbindung ändern“ beim Finanzamt und die Deckung der

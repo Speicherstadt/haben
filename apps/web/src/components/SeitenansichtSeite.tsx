@@ -1,6 +1,16 @@
 import { createTextLayer, type Word } from "@speicherstadt/pdf/text-layer";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { anzeigebreite, BILDBREITEN, bildquellen, type Drehung, geklicktesWort, liegtQuer, type Seitengroesse, seitenverhaeltnis } from "../lib/belegseiten.ts";
+import {
+  anzeigebreite,
+  BILDBREITEN,
+  bildquellen,
+  type Drehung,
+  geklicktesWort,
+  ladeVorschaudaten,
+  liegtQuer,
+  type Seitengroesse,
+  seitenverhaeltnis,
+} from "../lib/belegseiten.ts";
 import { getBelegSeitentext } from "../server/functions/belegseiten.ts";
 import { FundBoxen } from "./Fundstellen.tsx";
 
@@ -79,34 +89,30 @@ function Blatt({
   );
 }
 
+/** Nur nahe Seiten fragen nach Text. Ist die Warteschlange voll, wächst die Pause bis auf acht Sekunden. */
+function useSeitentext(belegId: string, nr: number, nah: boolean) {
+  const [text, setText] = useState<Exclude<Awaited<ReturnType<typeof getBelegSeitentext>>, "ausgelastet">>();
+  useEffect(() => {
+    if (!nah || text !== undefined) return;
+    return ladeVorschaudaten(() => getBelegSeitentext({ data: { id: belegId, seite: nr } }), setText);
+  }, [belegId, nr, nah, text]);
+  return text;
+}
+
 /** Wörter über dem Seitenbild: markieren, kopieren, anklicken. Eine Seite ohne Text (Scan) bekommt keine Ebene */
-function useTextebene(blatt: RefObject<HTMLDivElement | null>, belegId: string, nr: number, laden: boolean, onWort: WortKlick | undefined) {
-  // Ein neuer Rückruf baut die Ebene nicht neu
+function useTextebene(blatt: RefObject<HTMLDivElement | null>, text: ReturnType<typeof useSeitentext>, nr: number, onWort: WortKlick | undefined) {
   const rueckruf = useRef(onWort);
   rueckruf.current = onWort;
   useEffect(() => {
-    if (!laden) return;
-    let gilt = true;
-    let ebene: HTMLElement | undefined;
-    getBelegSeitentext({ data: { id: belegId, seite: nr } }).then(
-      (text) => {
-        if (!gilt || !text || text.lines.length === 0 || !blatt.current) return;
-        const schicht = createTextLayer(text);
-        schicht.element.addEventListener("click", (ereignis) => {
-          const wort = geklicktesWort(schicht.wordAt(ereignis.target), window.getSelection());
-          if (wort) rueckruf.current?.(wort, nr);
-        });
-        ebene = schicht.element;
-        blatt.current.append(ebene);
-      },
-      // Ohne Textebene bleibt das Bild; markieren geht dann nicht
-      () => {},
-    );
-    return () => {
-      gilt = false;
-      ebene?.remove();
-    };
-  }, [blatt, belegId, nr, laden]);
+    if (!text?.lines.length || !blatt.current) return;
+    const schicht = createTextLayer(text);
+    schicht.element.addEventListener("click", (ereignis) => {
+      const wort = geklicktesWort(schicht.wordAt(ereignis.target), window.getSelection());
+      if (wort) rueckruf.current?.(wort, nr);
+    });
+    blatt.current.append(schicht.element);
+    return () => schicht.element.remove();
+  }, [blatt, text, nr]);
 }
 
 /** Eine Seite eines PDF-Belegs: Bild in der Breite, die Anzeige und Zoom brauchen, darüber die Textebene */
@@ -127,7 +133,8 @@ export function PdfSeite({
   const blatt = useRef<HTMLDivElement>(null);
   const { nah, war } = useNah(aussen, rahmen.rollen);
   const [fehler, setFehler] = useState(false);
-  useTextebene(blatt, belegId, nr, war && !fehler, onWort);
+  const text = useSeitentext(belegId, nr, nah && !fehler);
+  useTextebene(blatt, fehler ? null : text, nr, onWort);
   // Der Browser wählt danach die Bildbreite
   const breite = anzeigebreite(rahmen.breite ?? BILDBREITEN[0], groesse, rahmen.drehung);
   // Zoom und Fenster folgt das Bild nur in der Nähe des Sichtbaren: Sonst lüde ein Zoomschritt jede schon gezeigte Seite
@@ -138,7 +145,19 @@ export function PdfSeite({
     // Der Hinweis steht aufrecht, auch wenn die Ansicht gedreht ist
     <Blatt nr={nr} groesse={groesse} drehung={fehler ? 0 : rahmen.drehung} aussen={aussen} blatt={blatt}>
       {fehler ? (
-        <p className="seite-hinweis">Seite {nr} lässt sich nicht darstellen.</p>
+        <div className="seite-hinweis">
+          <span>Seite {nr} lässt sich nicht darstellen.</span>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              rahmen.rollen.current?.focus({ preventScroll: true });
+              setFehler(false);
+            }}
+          >
+            Erneut versuchen
+          </button>
+        </div>
       ) : (
         <>
           {war && (

@@ -1,7 +1,7 @@
 ---
 title: "Umsätze von Hand eintragen"
 description: >-
-  Bankumsätze vom Kontoauszug selbst eintragen, wenn es weder Abruf noch Datei gibt: Fundstelle, Storno, Quellenwechsel.
+  Bankumsätze vom Kontoauszug selbst eintragen, wenn es weder Abruf noch Datei gibt: Fundstelle, Anfangsbestand, Storno, Quellenwechsel.
 ---
 
 # Umsätze von Hand eintragen
@@ -23,6 +23,17 @@ Auf einer offenen Rechnung und an einem offenen, gebuchten Beleg „Über das Ge
 - Die Richtung steht fest (Eingang bei der Rechnung, Ausgang beim Beleg). Betrag (der offene), Gegenpartei, IBAN und Verwendungszweck sind vorbelegt, der Buchungstag mit heute. Gibt es mehrere Konten für Umsätze von Hand, wählst du das Konto.
 - **Eintragen und zuordnen** legt den Umsatz an und ordnet ihn gleich zu; scheitert die Zuordnung, wird auch nichts eingetragen. Ein Teilbetrag lässt den Rest offen.
 - Skonto, Aufteilen und Erstattungen ordnest du im [Bankabgleich](bank.md) zu. Der Knopf fehlt, solange es kein Konto für Umsätze von Hand gibt.
+
+## Anfangsbestand
+
+Ohne Kontoauszug mit Salden kennt Haben keinen Kontostand, und die Karte des Kontos zeigt keinen. Unter **⋯ › Name und Zweck …** trägst du den **Anfangsbestand** ein: den Kontostand bei der Bank am Ende des **Stichtags**, etwa aus dem Kontoauszug. Vorgeschlagen ist der Tag vor dem ersten Umsatz.
+
+- Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Karte, unter **Verbindungen**, in der Übersicht (Geschäfts- und Steuerkonto) und in der [Liquiditätsvorschau](liquiditaet.md).
+- Haben bucht dabei nichts. Bei GmbH und UG buchst du den Bestand selbst in der [Eröffnung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug).
+- Das Feld gibt es auch für ein Konto, dessen Dateien keine Salden nennen ([Formattabelle](bank.md#unterstützte-formate)), nicht für ein Privatkonto. Sobald ein Kontoauszug mit Salden importiert ist, entfällt das Feld; die Karte zeigt den Endsaldo des letzten Imports, wenn er einen nennt.
+
+> [!WARNING]
+> Trag den Kontostand nicht als Umsatz ein: Er ist kein Geldeingang. Als Einnahme gebucht erhöht er den Gewinn. Deckt später ein Kontoauszug mit Salden denselben Tag ab, steckt der Betrag schon in dessen Anfangssaldo, und der [Abgleich im Journal](buchhaltung.md#abgleich-im-journal) meldet ihn als Abweichung.
 
 ## Stornieren
 

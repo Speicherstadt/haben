@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
+import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
 import { formatDate } from "../../lib/format.ts";
@@ -159,15 +160,18 @@ export function DirektVorschlagKarte({
   direct,
   directKinds,
   busy,
+  partners,
   onTransit,
 }: {
   direct: Direct;
   directKinds: Data["directKinds"];
   busy: boolean;
-  onTransit: (counterpart: Counterpart) => void;
+  partners: Data["gbrPartners"];
+  onTransit: (counterpart: Counterpart, partnerNumber?: number) => void;
 }) {
   const { kontenrahmen } = appRoute.useRouteContext();
   const counterpart = direct.counterpart;
+  const partner = useGbrPartnerFeld(partners);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="section-label">Vorschlag ohne Rechnung</div>
@@ -184,9 +188,19 @@ export function DirektVorschlagKarte({
       </div>
       {counterpart && (
         <>
-          <button type="button" className="btn" disabled={busy} onClick={() => onTransit(counterpart)}>
-            Beide Seiten als Geldtransit buchen
-          </button>
+          <form
+            ref={partner.form}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (partner.check()) onTransit(counterpart, partner.partnerNumber);
+            }}
+          >
+            {partner.feld}
+            <button type="submit" className="btn" disabled={busy}>
+              Beide Seiten als Geldtransit buchen
+            </button>
+          </form>
           <span className="small muted">
             Geld zwischen deinen eigenen Konten: Gegenbuchung vom {formatDate(counterpart.bookingDate)} über {formatEuro(Math.abs(counterpart.amount))} auf dem
             anderen Konto

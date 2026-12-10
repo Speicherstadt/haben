@@ -134,6 +134,7 @@ Hast du außerhalb von Haben abgegeben, über Mein ELSTER, mit einem anderen Pro
 Weicht der Betrag von Haben ab, ist beim Finanzamt etwas anderes angekommen, als Haben rechnet, etwa weil sich Buchungen nach dem Herunterladen geändert haben oder du in Mein ELSTER Werte geändert hast:
 
 - **Voranmeldung:** Haben lehnt den Vermerk ab. Stimmen die Werte des Finanzamts, überschreibst du die Kennzahlen [von Hand](umsatzsteuer.md#werte-von-hand-ändern) mit Begründung und vermerkst dann.
+- **Gebuchte Steuer in Kz 83:** Ausgenommen ist bei einer aus den Buchungen berechneten Voranmeldung Kz 83 aus der gebuchten Steuer, etwa wenn die Steuerberatung mit DATEV abgegeben hat; Haben rechnet die Steuer aus den Bemessungsgrundlagen in vollen Euro ([Rundung und Kz 83](umsatzsteuer.md#rundung-und-kz-83)). Das Formular nennt beide Werte; jeden anderen Betrag lehnt Haben ab, auch wenn er nur ein paar Cent abweicht. Mit der gebuchten Steuer gilt Kz 83 laut Protokoll: Der Dialog nennt die Differenz, die Seite zeigt sie als Rundung, [offener Posten](umsatzsteuer.md#zahlung-an-das-finanzamt) und Bankabgleich rechnen mit diesem Wert.
 - **Jahreserklärung:** Haben nennt die Differenz; der Vermerk geht erst durch, wenn du die Abweichung bestätigst. Gespeichert wird der Betrag laut Protokoll; die einzelnen Zeilen trägst du unter [Zeilenwerte aus dem Übermittlungsprotokoll](jahreserklaerung.md#zeilenwerte-aus-dem-übermittlungsprotokoll) nach.
 
 Die Zusammenfassende Meldung hat ihren eigenen Vermerk mit Transferticket oder Vorgangsnummer und ohne Betrag: [Außerhalb von Haben abgegeben](umsatzsteuer.md#außerhalb-von-haben-abgegeben).
@@ -149,7 +150,7 @@ Der Vermerk lässt sich nur ergänzen, nicht ändern oder löschen. Er steht im 
 Grenzen:
 
 - Je Voranmeldung bzw. Erklärung und Jahr gibt es einen Vermerk; zu einer schon über ERiC gesendeten lässt er sich nicht anlegen.
-- Jahreserklärungen vermerkst du erst nach Ablauf des Jahres und solange es nicht abgeschlossen ist; Körperschaft- und Gewerbesteuererklärung erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist. Die E-Bilanz vermerkst du auf der Seite [Jahresabschluss](gmbh-abschluss.md#e-bilanz-außerhalb-von-haben-übermittelt).
+- Jahreserklärungen vermerkst du nach Ablauf des Jahres. Die Anlage EÜR vermerkst du vor dem Jahresabschluss, die Umsatzsteuererklärung auch danach. Die Körperschaft- und Gewerbesteuererklärung vermerkst du erst, wenn das Jahr [abgeschlossen](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) ist. Die E-Bilanz vermerkst du auf der Seite [Jahresabschluss](gmbh-abschluss.md#e-bilanz-außerhalb-von-haben-übermittelt).
 
 ## Offen
 

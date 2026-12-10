@@ -25,7 +25,7 @@ Je Erklärung und Jahr gibt es eine Erstübermittlung. Eine aus Haben übermitte
 
 ## Abgabe außerhalb von Haben vermerken
 
-Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
+Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Die Umsatzsteuererklärung kannst du auch nach dem Jahresabschluss vermerken und ihre Zeilen aus dem Übermittlungsprotokoll nachtragen. Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
 
 Mit dem Vermerk treten Meldungen zurück, die Haben aus seinen eigenen Daten ableitet und die dem Vermerk widersprächen: die Nullerklärung, „Keine Betriebseinnahmen und -ausgaben im Jahr“ und der Hinweis auf fehlende Voranmeldungen.
 
@@ -35,7 +35,7 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 
 - Leere Felder bleiben Habens Rechnung, ein eingetragenes 0 gilt.
 - Erklärte Zeilen stehen über Habens Rechnung, mit dem Hinweis, dass sie aus dem Protokoll stammen; bei der Umsatzsteuererklärung auch Abschluss und Vorauszahlungssoll („laut Vermerk“).
-- Fehlende Zeilen lassen sich später nachtragen; gespeicherte lassen sich nicht ändern und stehen wie der Vermerk im Änderungsprotokoll. Ein abgeschlossenes Jahr nimmt keine Zeilen mehr auf.
+- Fehlende Zeilen kannst du nachtragen, bei der Anlage EÜR nur vor dem Jahresabschluss. Gespeicherte Zeilen sind unveränderlich und stehen wie der Vermerk im Änderungsprotokoll.
 
 ## Umsatzsteuererklärung
 

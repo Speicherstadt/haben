@@ -35,8 +35,8 @@ export function LeistungsFilter({
   standFest: boolean;
   gezeigt: number;
 }) {
-  const [projekt, setProjekt] = useTextInAdresse(search.projekt, (projekt) => filter({ projekt }, true));
-  const [taetigkeit, setTaetigkeit] = useTextInAdresse(search.taetigkeit, (taetigkeit) => filter({ taetigkeit }, true));
+  const [projekt, setProjekt] = useTextInAdresse(search.projekt, (projekt) => filter({ projekt }, true), "projekt");
+  const [taetigkeit, setTaetigkeit] = useTextInAdresse(search.taetigkeit, (taetigkeit) => filter({ taetigkeit }, true), "taetigkeit");
   const gesamt = customers.reduce((summe, kunde) => summe + kunde.eintraege, 0);
   if (!gesamt) return null;
   return (

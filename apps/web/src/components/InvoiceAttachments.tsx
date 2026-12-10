@@ -1,9 +1,11 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { errorMessage, formatSize } from "../lib/format.ts";
 import { removeInvoiceAttachmentFn, uploadInvoiceAttachments, type AttachmentKind } from "../server/functions/invoice-attachments.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { anhaengeKurz } from "./invoice-editor-abschnitte.ts";
 import { UploadButton } from "./UploadButton.tsx";
 
 export interface AttachmentRow {
@@ -14,6 +16,9 @@ export interface AttachmentRow {
 
 type Message = { tone: "ok" | "info" | "danger"; text: string };
 
+const ENTWURF_ENTFERNEN =
+  "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.";
+
 /** Was sich je Belegart unterscheidet: Download-Route und Wortlaut */
 const KINDS = {
   rechnung: {
@@ -21,20 +26,18 @@ const KINDS = {
     empty: "Keine zusätzlichen Anhänge.",
     href: "/api/rechnungsanhang",
     owner: "dieser Rechnung",
-    removeHint:
-      "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.",
+    removeHint: ENTWURF_ENTFERNEN,
     examples: "Etwa Stundenzettel oder Leistungsnachweise",
     locked: "Mit der Rechnung festgeschrieben.",
     lockHint:
-      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das Rechnungsbild bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter den Rechnungsdaten.",
+      "Mit dem Festschreiben werden die Anhänge zusammen mit der Rechnung gesperrt. Das Rechnungsbild bleibt unverändert; ins XML kommen sie mit „Anhänge in die E-Rechnung“ unter „Weitere Angaben“ in den Rechnungsdaten.",
   },
   angebot: {
     heading: "Anhänge",
     empty: "Keine zusätzlichen Anhänge.",
     href: "/api/angebotsanhang",
     owner: "diesem Angebot",
-    removeHint:
-      "Der Anhang verschwindet aus diesem Entwurf. Nutzt sonst nichts die Datei, wird sie aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.",
+    removeHint: ENTWURF_ENTFERNEN,
     examples: "Etwa AGB, Widerrufsbelehrung oder eine Leistungsbeschreibung",
     locked: "Mit dem Angebot festgeschrieben.",
     lockHint: "Mit dem Festschreiben werden die Anhänge zusammen mit dem Angebot gesperrt; das PDF des Angebots bleibt unverändert.",
@@ -55,19 +58,22 @@ const KINDS = {
 /**
  * Zusätzliche PDF-Anhänge einer Rechnung (#272) oder eines Angebots (#415), dazu die Standardanhänge für Angebote in
  * den Einstellungen. Im Entwurf hinzufügen und entfernen, nach dem Festschreiben nur noch ansehen und herunterladen. Die Dateiauswahl lädt sofort hoch, ein eigenes Formular gibt
- * es nicht: Im Editor steht der Abschnitt im Formular des Belegs.
+ * es nicht: Im Editor steht der Abschnitt im Formular des Belegs, mit `aufklappen` eingeklappt und der Zahl der Dateien in der
+ * Überschrift (#2457); den Zustand hält der Editor.
  */
 export function InvoiceAttachments({
   kind = "rechnung",
   ownerId,
   attachments,
   editable,
+  aufklappen,
 }: {
   kind?: AttachmentKind;
   /** Rechnung oder Angebot; leer bei den Standardanhängen */
   ownerId?: string;
   attachments: AttachmentRow[];
   editable: boolean;
+  aufklappen?: Aufklappen;
 }) {
   const text = KINDS[kind];
   const router = useRouter();
@@ -119,8 +125,7 @@ export function InvoiceAttachments({
   if (!editable && attachments.length === 0) return null;
 
   return (
-    <section className="card" aria-labelledby={headingId}>
-      <h2 id={headingId}>{text.heading}</h2>
+    <Rahmen id={headingId} titel={text.heading} kurz={anhaengeKurz(attachments.length)} aufklappen={aufklappen}>
       <ConfirmDialog
         open={removing !== null}
         title={`${removing?.filename} entfernen?`}
@@ -187,6 +192,37 @@ export function InvoiceAttachments({
           ))}
         </ul>
       )}
-    </section>
+    </Rahmen>
+  );
+}
+
+/** Die Karte mit Überschrift; im Editor ein eingeklappter Abschnitt in einer Karte */
+function Rahmen({
+  id,
+  titel,
+  kurz,
+  aufklappen,
+  children,
+}: {
+  id: string;
+  titel: string;
+  kurz: string;
+  aufklappen: Aufklappen | undefined;
+  children: ReactNode;
+}) {
+  if (!aufklappen) {
+    return (
+      <section className="card" aria-labelledby={id}>
+        <h2 id={id}>{titel}</h2>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <div className="card form-card form-card-editor">
+      <EinklappAbschnitt id={id} titel={titel} kurz={kurz} ebene={2} {...aufklappen}>
+        {children}
+      </EinklappAbschnitt>
+    </div>
   );
 }

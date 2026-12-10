@@ -28,15 +28,17 @@ Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellunge
 1. Unter **Rechnungen** auf **Neue Rechnung** klicken.
 2. **Kunde** wählen, nach Name, Kundennummer oder Ort suchen. Fehlt er, legst du ihn unten in der Liste mit **Neuen Kunden anlegen** an, ohne den Entwurf zu verlassen. Format und Skonto kommen vom Kontakt; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um.
 3. **Rechnungsdatum** und **Zahlungsziel in Tagen** (0 bis 120) eintragen; darunter steht die [Fälligkeit](rechnungen-zahlung.md#fälligkeit). Optional **Skonto** (siehe [Skonto](rechnungen-zahlung.md#skonto)).
-4. Optional **Leistung von** und **Leistung bis**. Sind beide leer, gilt das Rechnungsdatum als Leistungsdatum. Bei einer Zahlung vor der Leistung zählt der eingetragene Tag, siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen).
-   Optional **Bestellnummer**, **Eigene Auftragsnummer**, **Lieferscheinnummer** ([Bestellnummer, Auftrag und Lieferschein](#bestellnummer-auftrag-und-lieferschein)) und eine abweichende [Lieferanschrift](#lieferanschrift).
-5. **E-Rechnungsformat** prüfen (siehe [Format wählen](#format-wählen)).
-6. Unter **Umsatzsteuer** die steuerliche Behandlung wählen, im Normalfall „Regulär“ (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md)).
-7. Unter **Preise** netto oder brutto wählen (siehe [Netto- oder Bruttopreise](#nettopreise-oder-bruttopreise)). Vorgabe ist netto.
-8. Optional eine **Einleitung über den Positionen** (bis 2000 Zeichen), vorbelegt mit dem [Standard-Kopftext](rechnungen-texte.md#standard-je-belegart); **Textbaustein einfügen** übernimmt einen gespeicherten Text.
-9. [Positionen](#positionen) erfassen. **+ Position hinzufügen** übernimmt Einheit und Steuersatz der letzten Zeile.
-10. Optional einen **Hinweis auf der Rechnung** (Fußtext unter den Summen, bis 2000 Zeichen). Für private Grundstücksleistungen darunter den [Aufbewahrungshinweis](rechnungen-umsatzsteuer.md#aufbewahrungshinweis-bei-grundstücksleistungen) einschalten.
-11. **Speichern** oder direkt **Festschreiben**. Der Dialog nennt Nummer, Kunde und Betrag; erst **Festschreiben** dort führt es aus. Liegt das Rechnungsdatum vor dem der letzten Rechnung im Nummernkreis, weist er darauf hin.
+4. Unter **Umsatzsteuer** die steuerliche Behandlung wählen, im Normalfall „Regulär“ (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md)).
+5. Unter **Preise** netto oder brutto wählen (siehe [Netto- oder Bruttopreise](#nettopreise-oder-bruttopreise)). Vorgabe ist netto.
+6. Optional unter **Weitere Angaben**, eingeklappt:
+   - **Leistung von** und **Leistung bis**. Sind beide leer, gilt das Rechnungsdatum als Leistungsdatum. Bei einer Zahlung vor der Leistung zählt der eingetragene Tag, siehe [Vorauszahlung](#vorauszahlung-auf-normale-rechnungen).
+   - **Bestellnummer**, **Eigene Auftragsnummer**, **Lieferscheinnummer** ([Bestellnummer, Auftrag und Lieferschein](#bestellnummer-auftrag-und-lieferschein)) und eine abweichende [Lieferanschrift](#lieferanschrift).
+   - **Sprache** ([Rechnungen auf Englisch](#rechnungen-auf-englisch)), **Währung** ([Fremdwährung](#rechnungen-in-fremdwährung)), **E-Rechnungsformat** ([Format wählen](#format-wählen)) und [Anhänge in die E-Rechnung](#anhänge-in-der-e-rechnung).
+   - Die Überschrift nennt, was gesetzt ist, etwa „Deutsch · EUR · ZUGFeRD · Bestellnr. 4500012345“. Aufgeklappt ist der Abschnitt beim Öffnen, wenn ein Leistungszeitraum gesetzt ist oder bei einer Abschlagsrechnung mit Teilleistung „Leistung von“ Pflicht ist. Ein Fehler an einem Feld darin, auch einer vom Server, klappt ihn auf und setzt den Fokus dorthin.
+7. Optional eine **Einleitung über den Positionen** (bis 2000 Zeichen), vorbelegt mit dem [Standard-Kopftext](rechnungen-texte.md#standard-je-belegart); **Textbaustein einfügen** übernimmt einen gespeicherten Text.
+8. [Positionen](#positionen) erfassen. **+ Position hinzufügen** übernimmt Einheit und Steuersatz der letzten Zeile.
+9. Optional einen **Hinweis auf der Rechnung** (Fußtext unter den Summen, bis 2000 Zeichen). Für private Grundstücksleistungen darunter den [Aufbewahrungshinweis](rechnungen-umsatzsteuer.md#aufbewahrungshinweis-bei-grundstücksleistungen) einschalten.
+10. **Speichern** oder direkt **Festschreiben**. Der Dialog nennt Nummer, Kunde und Betrag; erst **Festschreiben** dort führt es aus. Liegt das Rechnungsdatum vor dem der letzten Rechnung im Nummernkreis, weist er darauf hin.
 
 Die Überschrift im Editor nennt die voraussichtliche Nummer; vergeben wird sie erst beim Festschreiben. Einen Entwurf, den du nicht mehr brauchst, entfernst du im Menü **⋯** mit **Entwurf löschen**, am Laptop rechts neben **Festschreiben**, am Handy in der Leiste unten.
 
@@ -78,7 +80,7 @@ Viele Auftraggeber verlangen ihre Bestellnummer auf jeder Rechnung und weisen Re
 
 ### Lieferanschrift
 
-Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager oder eine Baustelle, wählst du unter **Lieferanschrift**:
+Geht die Ware nicht an die Rechnungsanschrift, sondern etwa an ein Lager oder eine Baustelle, wählst du unter **Weitere Angaben** die **Lieferanschrift**:
 
 - **Gespeicherte Anschrift:** eine der [Lieferanschriften am Kontakt](kontakte.md#lieferanschriften); eine Vorgabe dort steht beim Wählen des Kunden schon drin.
 - **Nur für diesen Beleg:** Empfänger, Straße, PLZ, Ort und Land.
@@ -212,7 +214,7 @@ Eine früher ohne Leistungstag festgeschriebene Rechnung stornierst du im Monat 
 Einen Nachlass gibst du in Rechnungen und Angeboten als **Positionsrabatt** oder **Gesamtrabatt** ein, jeweils als Prozent (`10 %`) oder Betrag (`50,00`).
 
 - **Positionsrabatt:** an der Position **Rabatt hinzufügen**. Der Zeilenbetrag ist Menge × Einzelpreis abzüglich Rabatt; ein Betrag darf die Position nicht übersteigen.
-- **Gesamtrabatt:** unter den Positionen. Er gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf.
+- **Gesamtrabatt:** unter den Positionen im eingeklappten Abschnitt **Gesamtrabatt**, dessen Überschrift den Rabatt nennt; ein gespeicherter ist beim Öffnen aufgeklappt. Er gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf.
 - Ein Betrag gilt im Preismodus der Rechnung, bei Bruttopreisen also brutto.
 - In der Schlussrechnung gilt der Gesamtrabatt nur für die Leistung, nicht für die Abzüge der Abschlagsrechnungen.
 - **Skonto** bleibt getrennt: Er gilt für den Betrag nach Rabatt und nur bei früher Zahlung ([Skonto](rechnungen-zahlung.md#skonto)).
@@ -221,7 +223,7 @@ Im PDF steht der Positionsrabatt unter der Bezeichnung, der Gesamtrabatt über d
 
 ## Rechnungen in Fremdwährung
 
-Für Kunden im Ausland trägst du im Editor bei **Währung** den Code ein, z. B. `USD`, und die Preise in dieser Währung. PDF und E-Rechnung zeigen alle Beträge in dieser Währung, die Umsatzsteuer zusätzlich in Euro, wie es § 14 Abs. 4 Nr. 8 UStG mit Abschn. 14.5 UStAE verlangt.
+Für Kunden im Ausland trägst du im Editor unter **Weitere Angaben** bei **Währung** den Code ein, z. B. `USD`, und die Preise in dieser Währung. PDF und E-Rechnung zeigen alle Beträge in dieser Währung, die Umsatzsteuer zusätzlich in Euro, wie es § 14 Abs. 4 Nr. 8 UStG mit Abschn. 14.5 UStAE verlangt.
 
 - Gebucht wird in Euro. Lass **Kurs** leer: Haben nimmt den Umsatzsteuer-Umrechnungskurs des Monats der Leistung. Ist er noch nicht veröffentlicht, bleibt die Rechnung ein Entwurf, bis Haben ihn abgerufen hat oder du einen Kurs einträgst. Mit gestattetem Tageskurs trägst du Kurs und Kursdatum selbst ein.
 - Storno und Korrektur übernehmen den Kurs der Rechnung.
@@ -257,7 +259,7 @@ Regeln:
 
 ## Rechnungen auf Englisch
 
-Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angeboten** auf Englisch; im Editor änderst du sie je Beleg unter **Sprache**. Auf Englisch erscheinen:
+Für Kunden im Ausland stellst du im Kontakt **Sprache von Rechnungen und Angeboten** auf Englisch; im Editor änderst du sie je Beleg unter **Weitere Angaben** bei **Sprache**. Auf Englisch erscheinen:
 
 - im PDF Titel, Beschriftungen, Einheiten, Datumsangaben („10 Sept 2026“), Beträge („€1,190.00“), Zahlungsaufforderung, Hinweise zur Umsatzsteuer und Fußzeile,
 - Betreff und Text der E-Mail aus der englischen [Vorlage](#per-e-mail-versenden),
@@ -329,7 +331,7 @@ Die Detailseite zeigt das PDF, die Eckdaten, unter **Im Journal** die Buchungen 
 
 Manche Kunden wollen mit der Rechnung weitere Unterlagen: Stundenzettel, Leistungsnachweise, Abnahmeprotokolle.
 
-1. Den Entwurf einmal speichern. Danach steht unter den Positionen der Abschnitt **Anhänge**.
+1. Den Entwurf einmal speichern. Danach steht unter den Positionen der eingeklappte Abschnitt **Anhänge**, in der Überschrift mit der Zahl der Dateien.
 2. **PDF anhängen** öffnet die Dateiauswahl; mehrere Dateien gehen auf einmal.
 3. **Entfernen** nimmt einen Anhang nach einer Rückfrage wieder ab, solange die Rechnung ein Entwurf ist. Nutzt sonst nichts die Datei, ist sie danach aus Haben gelöscht; hast du sie nur hier, lade sie vorher herunter.
 
@@ -337,7 +339,7 @@ Erlaubt sind PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennac
 
 ### Anhänge in der E-Rechnung
 
-Ohne weitere Wahl gehen die Anhänge nur als eigene Dateien mit der E-Mail. Mit **Anhänge in die E-Rechnung** unter den Rechnungsdaten bettet Haben beim Festschreiben alle Anhänge samt Stundennachweis in das XML ein, in jedem Format. Das brauchst du, wenn der Empfänger Anlagen nur eingebettet annimmt: Die Rechnungseingangsplattform des Bundes nimmt per E-Mail nur eine XRechnung ohne weitere Dateien an ([Leitfaden OZG-RE](https://xrechnung-bdr.de/edi/assets/ozg/de/Leitfaden-OZG-RE.pdf), S. 28). Ein Link auf ein externes Ziel genügt nicht ([Abschnitt 14.5 Abs. 15 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57)).
+Ohne weitere Wahl gehen die Anhänge nur als eigene Dateien mit der E-Mail. Mit **Anhänge in die E-Rechnung** unter **Weitere Angaben** bettet Haben beim Festschreiben alle Anhänge samt Stundennachweis in das XML ein, in jedem Format. Das brauchst du, wenn der Empfänger Anlagen nur eingebettet annimmt: Die Rechnungseingangsplattform des Bundes nimmt per E-Mail nur eine XRechnung ohne weitere Dateien an ([Leitfaden OZG-RE](https://xrechnung-bdr.de/edi/assets/ozg/de/Leitfaden-OZG-RE.pdf), S. 28). Ein Link auf ein externes Ziel genügt nicht ([Abschnitt 14.5 Abs. 15 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=57)).
 
 Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bundes an; das sind etwa 7 MB Anhänge. Ist es mehr, lehnt das Festschreiben ab: Anhänge verkleinern oder den Schalter ausschalten.
 
@@ -393,7 +395,7 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 2. Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.
 3. Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts. Bei Soll **Leistung von** und **Leistung bis** eintragen, wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum.
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
-5. **Übernehmen**. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Dein Nummernkreis bleibt unberührt.
+5. **Übernehmen**. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
 
 Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
@@ -402,7 +404,7 @@ Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auc
 | Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung erkennt Haben sie nicht: übernimm nur Rechnungen über erbrachte Leistungen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
 | Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
 | Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
-| Nummer gibt es schon, oder sie enthält `/`, `\` oder Steuerzeichen | Nummer im Fremdsystem ändern; gleicht sie deinem Muster, ein anderes [Nummernformat](einrichtung.md#nummernformat) wählen |
+| Nummer gibt es schon, eigene oder fremde, oder sie enthält `/`, `\` oder Steuerzeichen | Nummer im Fremdsystem ändern |
 | Zahlungsziel über 365 Tage oder Datei über 20 MB | Angaben bzw. Datei anpassen |
 
 Rechtsgrundlagen: Entstehung der Steuer nach [§ 13 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html), Aufbewahrung der Rechnung in der ausgestellten Form nach [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html) und § 147 AO.

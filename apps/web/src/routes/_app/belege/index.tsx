@@ -1,15 +1,14 @@
-import { Link, createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { z } from "zod/mini";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { DocumentUpload } from "../../../components/DocumentUpload.tsx";
 import { BelegFilterChips, BelegeLeer, belegZaehler, filterName } from "../../../components/BelegeFilter.tsx";
-import { FilterLeiste, FilterSuche, grenzeText, textInAdresse } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, grenzeText, textInAdresse, useTextInAdresse } from "../../../components/ListenFilter.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
 import { BELEG_FILTER, BELEG_SPALTEN, BELEG_SUCHE_HOECHSTENS, RICHTUNGEN, sucheBelege } from "../../../lib/belegliste.ts";
-import { offenerEntwurf, suchziel } from "../../../lib/suchziel.ts";
 import { formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
@@ -67,24 +66,12 @@ function useBelegSuche(suche: string | undefined, geladen: string | null) {
   useEffect(() => {
     if (fuerServer !== null && fuerServer !== geladen) void router.invalidate({ filter: (match) => match.routeId === Route.id });
   }, [fuerServer, geladen, router]);
-  // Die Suche der Adresse, zu der der Router gerade geht: Das eigene Senden steht dort sofort, auch solange der Server sucht.
-  // Gekürzt wie am Server, sonst lehnt er eine überlange Suche aus der Adresse bei den Texttreffern ab
-  const ziel = useRouterState({ select: (state) => suchziel(state, suche ?? "").slice(0, BELEG_SUCHE_HOECHSTENS) });
-  const [entwurf, setEntwurf] = useState<string | null>(null);
-  // Ändert sich die Adresse, gilt sie: Nach dem eigenen Senden steht dort ohnehin der Entwurf, sonst kam sie etwa aus der Schnellsuche
-  const [bisherigesZiel, setBisherigesZiel] = useState(ziel);
-  if (ziel !== bisherigesZiel) {
-    setBisherigesZiel(ziel);
-    setEntwurf(null);
-  }
-  const senden = offenerEntwurf(entwurf, ziel);
-  useEffect(() => {
-    if (senden === null) return;
-    // Ohne `resetScroll` spränge die Seite nach jeder Pause nach oben, weg vom Feld
-    const timer = setTimeout(() => void navigate({ search: (prev) => ({ ...prev, suche: senden || undefined }), replace: true, resetScroll: false }), 300);
-    return () => clearTimeout(timer);
-  }, [senden, navigate]);
-  return [entwurf ?? ziel, setEntwurf] as const;
+  return useTextInAdresse(
+    suche,
+    (wert) => void navigate({ search: (prev) => ({ ...prev, suche: wert }), replace: true, resetScroll: false }),
+    "suche",
+    BELEG_SUCHE_HOECHSTENS,
+  );
 }
 
 /** Solange die KI liest oder Belege warten, die Liste regelmäßig auffrischen */

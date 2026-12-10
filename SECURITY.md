@@ -31,7 +31,7 @@ Konfiguration von Haben in `deploy/` sie ausnutzbar, bitte hier melden.
 
 Bei [getrennten Rollen](https://haben.app/installation-konfiguration.html#getrennte-datenbankrollen) verwendet die laufende App eine eigene Anmeldung ohne Eigentümer- oder Administrationsrechte. Nur der Migrationsschritt verwendet die Eigentümerverbindung und vergibt anschließend die benötigten Rechte neu. Die mitgelieferten Container-Startskripte geben deren private Verbindungsadresse nicht an den Server weiter. Bestehende Installationen mit einer Adresse bleiben nutzbar; **Einstellungen › Prüfung und Betrieb › Datenbankzugriff** zeigt die tatsächlich wirksamen Rechte.
 
-Die Trennung verhindert, dass die App Sperr-Trigger abschaltet oder Anwendungsobjekte per DDL verändert. Erlaubte Datenänderungen prüfen weiterhin die vorhandenen Trigger. Sie schützt nicht gegen den Betreiber mit Server- oder Eigentümerzugang; dafür bleiben Prüfwerte außerhalb des Servers und Backups erforderlich.
+Die Trennung verhindert, dass die App Sperr-Trigger abschaltet, Anwendungsobjekte per DDL verändert oder an den Triggern vorbei ins Audit-Log und in die Siegel schreibt. Erlaubte Datenänderungen prüfen weiterhin die vorhandenen Trigger. Sie schützt nicht gegen den Betreiber mit Server- oder Eigentümerzugang; dafür bleiben Prüfwerte außerhalb des Servers und Backups erforderlich.
 
 ## Abhängigkeiten aktuell halten
 

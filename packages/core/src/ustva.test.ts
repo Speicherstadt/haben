@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeUstva } from "./ustva.ts";
+import { computeUstva, gemeldeteKennzahlen, kz83LautProtokollPasst, kz83Rundung, kz83WieGebucht } from "./ustva.ts";
 
 describe("computeUstva", () => {
   it("rechnet Kz 83 aus 81, 86 und 66", () => {
@@ -63,6 +63,65 @@ describe("computeUstva", () => {
 describe("Einfuhrumsatzsteuer", () => {
   it("Kz 62 mindert Kz 83 wie Vorsteuer, in Cent", () => {
     expect(computeUstva({ kz81: 100_000, kz86: 0, kz66: 1_900, kz62: 38_015 })).toMatchObject({ kz62: 38_015, kz83: 19_000 - 1_900 - 38_015 });
+  });
+});
+
+// #2646: DATEV meldet in Kz 83 (an Übermittlungsprotokollen beobachtet) die gebuchte Steuer, Haben rechnet sie aus der
+// Bemessungsgrundlage in vollen Euro. Der Vermerk nimmt genau einen der beiden Werte an, keine Spanne dazwischen.
+describe("Kz 83 laut Übermittlungsprotokoll", () => {
+  const anmeldung = { kz81: 100_000, kz86: 0, kz66: 0, kz83: 19_000 };
+  // 1.000,90 € netto zu 19 %: gebucht 190,17 €, aus 1.000 € Bemessungsgrundlage 190,00 €
+  const wieGebucht = 19_017;
+
+  it("Kz 83 aus der gebuchten Steuer: Steuer wie gebucht, Vorsteuer und Abzüge wie in Kz 83", () => {
+    expect(kz83WieGebucht({ kz81: 100_090, tax81: 19_017, kz86: 0, tax86: 0, kz66: 0 })).toBe(19_017);
+    // Erstattung: 190,17 € Umsatzsteuer, 380,00 € Vorsteuer
+    expect(kz83WieGebucht({ kz81: 100_090, tax81: 19_017, kz86: 0, tax86: 0, kz66: 38_000 })).toBe(-18_983);
+    // Alle Summanden: 7 %, Erwerb, § 13b, Einfuhr, Sondervorauszahlung
+    expect(
+      kz83WieGebucht({
+        kz81: 0,
+        tax81: 1_001,
+        kz86: 0,
+        tax86: 702,
+        tax89: 1_903,
+        tax93: 704,
+        kz47: 505,
+        kz85: 606,
+        kz66: 101,
+        kz67: 202,
+        kz61: 303,
+        kz62: 404,
+        kz39: 1_000,
+      }),
+    ).toBe(1_001 + 702 + 1_903 + 704 + 505 + 606 - 101 - 202 - 303 - 404 - 1_000);
+  });
+
+  it("nimmt bei einer berechneten Anmeldung genau Kz 83 von Haben oder genau Kz 83 aus der gebuchten Steuer an", () => {
+    expect(kz83LautProtokollPasst({ ...anmeldung, source: "berechnet" }, 19_000, wieGebucht)).toBe(true);
+    expect(kz83LautProtokollPasst({ ...anmeldung, source: "berechnet" }, 19_017, wieGebucht)).toBe(true);
+    // Abweichungen unter 1,00 €, die keinem der beiden Werte entsprechen, etwa ein Tippfehler beim Abtippen
+    for (const lautProtokoll of [19_005, 19_016, 19_018, 18_983, 19_099]) {
+      expect(kz83LautProtokollPasst({ ...anmeldung, source: "berechnet" }, lautProtokoll, wieGebucht)).toBe(false);
+    }
+    expect(kz83LautProtokollPasst({ ...anmeldung, source: "berechnet" }, 24_000, wieGebucht)).toBe(false);
+    // Weicht die gebuchte Steuer um mehr als 1,00 € ab (viele Buchungen), gilt sie trotzdem
+    expect(kz83LautProtokollPasst({ ...anmeldung, source: "berechnet" }, 19_150, 19_150)).toBe(true);
+  });
+
+  it("Werte von Hand müssen Kz 83 genau treffen", () => {
+    expect(kz83LautProtokollPasst({ ...anmeldung, source: "manuell" }, 19_000, wieGebucht)).toBe(true);
+    expect(kz83LautProtokollPasst({ ...anmeldung, source: "manuell" }, 19_017, wieGebucht)).toBe(false);
+  });
+
+  it("Rundung und gemeldete Kennzahlen einer vermerkten Anmeldung: Kz 83 wie gespeichert, die übrigen wie gerechnet", () => {
+    // Gegen die beim Vermerk gerechnete Kz 83, nicht gegen die heutige Rechnung
+    expect(kz83Rundung({ kz83: 19_017, computed: { kz83: 19_000 } })).toBe(17);
+    expect(kz83Rundung({ kz83: -18_983, computed: { kz83: -19_000 } })).toBe(17);
+    expect(kz83Rundung({ kz83: 24_000, computed: { kz83: 24_000 } })).toBe(0);
+    expect(kz83Rundung({ kz83: 19_017, computed: null })).toBe(0);
+    // Bemessungsgrundlage in vollen Euro und die Steuer daraus wie gerechnet, nur Kz 83 wie gespeichert
+    expect(gemeldeteKennzahlen({ kz81: 100_090, kz86: 0, kz66: 0, kz83: 19_017 })).toMatchObject({ kz81: 100_000, tax81: 19_000, kz66: 0, kz83: 19_017 });
   });
 });
 

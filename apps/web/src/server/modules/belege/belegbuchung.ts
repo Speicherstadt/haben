@@ -8,19 +8,21 @@ import {
   type Kontenrahmen,
   type PostingLine,
   type Rechtsform,
-  buchungstagBeleg,
   steuerWartetAufAusfuehrung,
   istReverseChargeIn,
 } from "@haben/core";
 import { splitEntry } from "@haben/import";
 import type { schema, Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
-import { datumGesperrt, type openBooks, post } from "../buchhaltung/index.ts";
+import { type openBooks, post } from "../buchhaltung/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
-import { ohneKreditor, zahlungGetrennt } from "./belegzahlung.ts";
+import { belegBuchungstag, belegBuchungstagIn } from "../umsatzsteuer/index.ts";
+import { zahlungGetrennt } from "./belegzahlung.ts";
+
+export { belegBuchungstag, belegBuchungstagIn };
 
 /*
  * Buchungszeilen eines Belegs: beim Buchen und beim Storno (Gegenbuchung im heutigen Format, wenn es auf jedem Konto
@@ -86,25 +88,6 @@ export function belegSummen(doc: Pick<Document, "reverseCharge">, amounts: Amoun
     ...totalsOf(amounts, doc.reverseCharge),
     taxes: [...amounts].sort((a, b) => b.taxRate - a.taxRate).map((a) => ({ rate: a.taxRate, base: a.net, tax: a.tax, vorsteuerAnteil: a.vorsteuerAnteil })),
   };
-}
-
-/**
- * Wunschtag der Buchung: der Tag, an dem die Steuer entsteht (buchungstagBeleg: § 13b nach der Leistung, #2137, Erwerb
- * mit der Rechnung, spätestens im Monat nach der Lieferung, #2139). Bar oder privat bezahlt bucht der Aufrufer die
- * Zahlung dann getrennt zum Belegdatum (belegzahlung.ts, #2147), damit Kassenbuch und EÜR (Abfluss, § 11 Abs. 2 EStG)
- * beim Tag der Zahlung bleiben. Eine Gutschrift berichtigt im Zeitraum der Änderung (§ 17 Abs. 1 UStG), also beim
- * Belegdatum. Lässt sich am Wunschtag nicht buchen (datumGesperrt), nimmt der Aufrufer das Belegdatum.
- */
-export function belegBuchungstag(doc: Document): string {
-  const belegdatum = doc.documentDate!;
-  if (doc.gross < 0) return belegdatum;
-  return buchungstagBeleg({
-    belegdatum,
-    leistungVon: doc.serviceFrom,
-    leistungBis: doc.serviceTo,
-    reverseCharge: doc.reverseCharge,
-    teilleistungen13b: doc.teilleistungen13b,
-  });
 }
 
 /**
@@ -204,17 +187,6 @@ export function wirksameVorsteuer<A extends Amount>(firma: Firma, doc: Pick<Docu
   const vorsteuerAnteil = abziehbarerAnteil(firma, doc.vorsteuerAnteil);
   const wirksameBetraege = amounts.map((a) => ({ ...a, vorsteuerAnteil: abziehbarerAnteil(firma, a.vorsteuerAnteil ?? vorsteuerAnteil) }));
   return { vorsteuerAnteil, wirksameBetraege };
-}
-
-/**
- * Tag der Buchung: bei § 13b und Erwerb der Tag, an dem die Steuer entsteht (#2137, #2139), wenn sich an ihm buchen lässt,
- * sonst das Belegdatum; ohne Kreditor bei DATEV-Personenkonten ebenso das Belegdatum (#2147). Ohne Belegdatum null.
- */
-export async function belegBuchungstagIn(tx: Tx, doc: Document, firma: Firma): Promise<string | null> {
-  const wunschtag = doc.documentDate ? belegBuchungstag(doc) : null;
-  return wunschtag && wunschtag !== doc.documentDate && (ohneKreditor(doc, firma) || (await datumGesperrt(tx, firma, wunschtag)))
-    ? doc.documentDate
-    : wunschtag;
 }
 
 /**

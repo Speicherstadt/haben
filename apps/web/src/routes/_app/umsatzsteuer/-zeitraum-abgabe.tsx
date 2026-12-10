@@ -1,4 +1,4 @@
-import { type computeUstva, periodLabel } from "@haben/core";
+import { type computeUstva, kz83WieGebucht, periodLabel } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -184,6 +184,8 @@ export function AbgabeSpalte({
       <AbgabeVermerken
         returnId={current.id}
         kz83={shown.kz83}
+        kz83WieGebucht={kz83WieGebucht({ ...data.figures, kz39: data.kz39 })}
+        source={current.source}
         blocked={dirty || stale}
         today={data.today}
         onFiled={() => setNotice({ tone: "ok", text: "Abgabe vermerkt und Voranmeldung festgeschrieben. Die Zahllast steht jetzt im Bankabgleich." })}

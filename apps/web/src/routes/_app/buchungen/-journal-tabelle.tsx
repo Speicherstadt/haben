@@ -13,7 +13,7 @@ import { type getJournal, reverseManualEntryFn } from "../../../server/functions
 
 export type Entry = Awaited<ReturnType<typeof getJournal>>[number];
 
-/** Herkunft als Link auf Rechnung, Beleg (auch Vorsteuerfreigabe), Anlage oder Bankumsatz; ein Verweis, kein Status (DESIGN.md › Status) */
+/** Herkunft als Link auf Rechnung, Beleg (auch Vorsteuerfreigabe), Anlage, Bankumsatz oder Archivbeleg; ein Verweis, kein Status (DESIGN.md › Status) */
 function SourceLink({ entry, rolle }: { entry: Entry; rolle: string }) {
   const label = entry.reversal ? "Gegenbuchung" : JOURNAL_SOURCE[entry.sourceType];
   const vorgang = vorgangZurHerkunft(entry);
@@ -29,7 +29,7 @@ function SourceLink({ entry, rolle }: { entry: Entry; rolle: string }) {
         {label}
       </Link>
     );
-  // Manuelle Buchungen haben keinen Vorgang außerhalb des Journals
+  // Manuelle Buchungen und übernommene ohne Verweis auf einen Beleg haben keinen Vorgang außerhalb des Journals
   if (entry.sourceType === "manuell" || entry.sourceType === "eroeffnung" || entry.sourceType === "import")
     return <span className="journal-source">{label}</span>;
   if (entry.sourceType === "lohn")

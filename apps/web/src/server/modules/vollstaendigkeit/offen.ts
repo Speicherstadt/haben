@@ -1,5 +1,5 @@
 import type { KontoAbdeckung, OffeneVorgaenge } from "@haben/core";
-import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { bankAccountIncludedSql, bankNotPrivateMarkedSql, bankOpenAmountSql, echterImport } from "../../db/bank-open.ts";
 
@@ -31,7 +31,7 @@ export async function offeneVorgaenge(start: string, endeAusschl: string, q: Db 
   const [belege] = await q
     .select({ n: sql<number>`count(*)::int` })
     .from(d)
-    .where(and(eq(d.status, "neu"), or(and(gte(d.documentDate, start), lt(d.documentDate, endeAusschl)), isNull(d.documentDate))));
+    .where(and(ne(d.status, "gebucht"), or(and(gte(d.documentDate, start), lt(d.documentDate, endeAusschl)), isNull(d.documentDate))));
   const i = schema.invoices;
   const [entwuerfe] = await q
     .select({ n: sql<number>`count(*)::int` })

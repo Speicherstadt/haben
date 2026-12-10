@@ -1,5 +1,4 @@
-import { ZellenName } from "./-beleg-positionen-zellen.tsx";
-import { formatDecimal, formatEuro, privatZulaessig, prozentText, type Prozent } from "@haben/core";
+import { formatDecimal, privatZulaessig, prozentText, type Prozent } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
@@ -19,6 +18,7 @@ import {
 } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import { mitWaehrung, ZellenName } from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Unterzeile „davon privat“ unter einer Position (#1975, #2274; DESIGN.md, Positionen eines Belegs): Prozentfeld, die
@@ -38,9 +38,6 @@ const vorgabeText = (wert: Prozent | null) => (wert === null ? "" : prozentText(
 
 /** Ob die Firma überhaupt einen Privatanteil haben kann */
 export const privatErlaubt = (data: Detail) => privatZulaessig(data.rechtsform);
-
-/** Betrag mit Währung für den betrieblichen Rest; im Betragsfeld steht er wie die Positionen ohne Zeichen */
-const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
 
 /** Unterzeile mit Prozentsatz anlegen; der Fokus geht in ihr Prozentfeld */
 export function anteilAnlegen(f: DocumentFormState, key: number, prozent: string) {
@@ -129,9 +126,9 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const fehler = prozentFehler ?? betragFehler;
   const privat = entnahme(position, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
-  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
-  const hinweis = !fehler && !anzeige.ganz;
-  // Leer sagt das Feld darunter, was hineingehört (#2623)
+  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet; gebucht ändert nichts mehr
+  const hinweis = !readOnly && !fehler && !anzeige.ganz;
+  // Leer sagt das Feld darunter, was hineingehört (#2623); leer ist es nur, solange man es ausfüllen kann
   const feldHinweis = !fehler && leer;
   const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
   const gesamt = nettoSteuer(position, basis);
@@ -198,7 +195,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
         </div>
       </div>
       {(fehler || hinweis || feldHinweis) && (
-        <div className="position-meldungen">
+        <div className="position-meldungen anteil-meldungen">
           {fehler ? (
             // Die Meldung beim Verlassen sagt der Screenreader an: Der Schlüssel fügt sie beim Verlassen neu ein, im Feld bleibt sie still
             <span
