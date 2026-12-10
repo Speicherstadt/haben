@@ -1,4 +1,4 @@
-import { type Allocation, flaecheMoeglich, flaechenSatz, formatQuantity, type Millis, parseQuantity, prozentText } from "@haben/core";
+import { type Allocation, flaecheMoeglich, flaecheZeileText, flaechenSatz, formatQuantity, type Millis, parseQuantity, prozentText } from "@haben/core";
 
 /*
  * Privatanteil nach Fläche im Belegformular (#2721, docs/adr/positionen-allocation.md): Die Unterzeile trägt statt eines
@@ -34,7 +34,7 @@ export function flaecheFehler(f: FlaecheText): string | null {
 
 /** Fehler der Unterzeile nach Fläche an ihrer Position: erst die Kategorie, dann die Flächen */
 export function flaecheZeileFehler(category: string, f: FlaecheText): string | null {
-  if (!flaecheMoeglich(category)) return "Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume. Entferne die Zeile.";
+  if (!flaecheMoeglich(category)) return `${flaecheZeileText(category)}. Entferne die Zeile.`;
   return flaecheFehler(f);
 }
 
