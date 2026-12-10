@@ -279,6 +279,16 @@ export async function proposalOfRead(read: ForeignRead, angaben: Record<string, 
   return mitAngaben(await proposalOfFile(read), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
 }
 
+const ustIdOf = (vatId: string | null | undefined) => vatId?.replace(/\s/g, "").toUpperCase() || undefined;
+
+/** Ob ein Kontakt der Käufer der E-Rechnung ist: über die USt-IdNr., ohne sie über den Namen (BT-44, BT-48) */
+export function passtZumKaeufer(invoice: Pick<IncomingInvoice, "buyer">, kontakt: { name: string; ustId: string }): boolean {
+  const buyerUst = ustIdOf(invoice.buyer?.vatId);
+  const buyerName = invoice.buyer?.name?.trim().toLowerCase();
+  if (buyerUst) return ustIdOf(kontakt.ustId) === buyerUst;
+  return Boolean(buyerName) && kontakt.name.trim().toLowerCase() === buyerName;
+}
+
 async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal> {
   const empty: ForeignInvoiceProposal = {
     from: null,
@@ -318,15 +328,13 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
       "Kategorie O darf nach EN 16931 nicht mit anderen Steuerkategorien kombiniert werden (BR-O-11 bis BR-O-14). Lass dir dafür eine eigene Rechnung ausstellen.",
     );
   }
-  const buyerUst = invoice.buyer?.vatId?.replace(/\s/g, "").toUpperCase();
   const category = invoice.taxes.map((t) => TREATMENT_OF_CATEGORY[t.category]).find((t) => t !== undefined);
   // AE mit deutscher USt-IdNr. des Kunden: Bauleistung im Inland (§ 13b Abs. 5 UStG), nicht EU-Reverse-Charge (#1934)
+  const buyerUst = ustIdOf(invoice.buyer?.vatId);
   const special = category === "reverse_charge" && buyerUst?.startsWith("DE") ? "bauleistung_13b" : category;
   const buyerName = invoice.buyer?.name?.trim() ?? null;
   const contacts = await db.select({ id: schema.contacts.id, name: schema.contacts.name, ustId: schema.contacts.ustId }).from(schema.contacts);
-  const matches = contacts.filter((c) =>
-    buyerUst ? c.ustId.replace(/\s/g, "").toUpperCase() === buyerUst : buyerName ? c.name.trim().toLowerCase() === buyerName.toLowerCase() : false,
-  );
+  const matches = contacts.filter((c) => passtZumKaeufer(invoice, c));
   return {
     from: source,
     number: invoice.number,

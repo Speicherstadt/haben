@@ -134,4 +134,44 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen übernehmen: Angriffe (Postg
     for (const t of ["invoices", "journal_entries", "inbox_outgoing"]) expect(tabellen.has(t)).toBe(true);
     expect(zeilen.filter((z) => z.actor !== actor)).toEqual([]);
   }, 30_000);
+
+  it("ein Token mit rechnungen:extern bestimmt über contactId keinen Kunden, der nicht zum Käufer der E-Rechnung passt", async () => {
+    await firma();
+    const { id: fremderKunde } = await contacts.createContact("einrichtung", {
+      kundennummer: "",
+      name: "Nordwerk Software GmbH",
+      strasse: "Am Kai 1",
+      plz: "24103",
+      ort: "Kiel",
+      land: "DE",
+      email: "buchhaltung@nordwerk.example",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    // Käufer der E-Rechnung ist eine Firma, zu der es keinen Kontakt gibt; das Fremdsystem nennt einen anderen Kunden
+    const pdf = (
+      await buildEInvoice(
+        sampleDocument({
+          number: "SHOP-130",
+          buyer: { name: "Hafenkontor Beispiel GmbH", strasse: "Kehrwieder 2", plz: "20457", ort: "Hamburg", land: "DE" },
+          lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_513, taxRate: 1900 } as const],
+        }),
+      )
+    ).pdf;
+    const eintrag = (
+      await belege.einliefernAusgang(
+        "api:test:Webshop",
+        { bytes: pdf, filename: "SHOP-130.pdf" },
+        { tokenName: "Webshop", angaben: { contactId: fremderKunde } },
+      )
+    ).row.id;
+
+    const grund = "Der Kunde „Nordwerk Software GmbH“ aus den Angaben der REST-API passt nicht zum Käufer auf der E-Rechnung.";
+    expect(await belege.eindeutigePruefen([eintrag])).toEqual([{ id: eintrag, eindeutig: false, nummer: "SHOP-130", grund }]);
+    expect(await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand)).toEqual([{ id: eintrag, nummer: "SHOP-130", grund }]);
+    expect(await anzahl()).toBe(0);
+    expect(await forderungen()).toBe(0);
+  }, 30_000);
 });
