@@ -9,7 +9,7 @@ import { addDays } from "./holidays.ts";
  * https://www.gesetze-im-internet.de/estdv_1955/__8b.html
  *
  * Die Einstellung entspricht den Firmendaten: Das Wirtschaftsjahr beginnt am 1. des Monats `beginnMonat` (Vorgabe
- * Januar). Eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV, ab Teil 3 aus einer eigenen Tabelle) ändert den Beginnmonat ab `ab`,
+ * Januar). Eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV) ändert den Beginnmonat ab `ab`,
  * ohne den Beginnmonat davor zu ändern: Sie beginnt dort, wo nach der alten Regel ein Wirtschaftsjahr begonnen hätte, und
  * das erste Wirtschaftsjahr danach endet am nächsten Ende nach der neuen Regel (Rumpfwirtschaftsjahr). Das erste
  * Wirtschaftsjahr beginnt am Gründungstag (§ 8b Satz 2 Nr. 1 EStDV), bei GmbH und UG dem Tag der notariellen Beurkundung;
@@ -32,7 +32,7 @@ export interface WirtschaftsjahrEinstellung {
   beginnMonat: number;
   /** Gründungstag, Beginn des ersten Wirtschaftsjahres (company.founded_on) */
   gruendung?: string | null;
-  /** Umstellungen in zeitlicher Folge, erst ab Teil 3 */
+  /** Umstellungen in zeitlicher Folge */
   umstellungen?: readonly WirtschaftsjahrUmstellung[];
 }
 
