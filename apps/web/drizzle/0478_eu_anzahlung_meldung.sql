@@ -1,0 +1,1 @@
+ALTER TABLE "invoices" ADD COLUMN "ig_advance_on_delivery" boolean;
