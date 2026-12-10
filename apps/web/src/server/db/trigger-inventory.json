@@ -813,6 +813,13 @@
       "function": "public.haben_check_company_settings()"
     },
     {
+      "table": "public.company",
+      "name": "company_wirtschaftsjahr_lock",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER company_wirtschaftsjahr_lock BEFORE INSERT OR UPDATE ON public.company FOR EACH ROW EXECUTE FUNCTION public.haben_check_company_wirtschaftsjahr()",
+      "function": "public.haben_check_company_wirtschaftsjahr()"
+    },
+    {
       "table": "public.company_logo",
       "name": "company_logo_audit",
       "enabled": "O",
@@ -4288,6 +4295,14 @@
       "definitionHash": "69ca6b8acda4ff79e99e2f9268e95d9b2e238cb59a26a4381bd68ecdf8d4d7e8"
     },
     {
+      "name": "public.haben_check_company_wirtschaftsjahr()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "2ef442b7208f3b1944829451da22d864fa5e169058c7f4a69440287afcc1d69a",
+      "definitionHash": "4c7b6c06bbc9a4e895e4d9a367c524852f658b4e67d084fa8c86c3694037e9f1"
+    },
+    {
       "name": "public.haben_check_document_cancellation()",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
@@ -4404,8 +4419,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "164f9d1c221bdd779b1a89dbd2ee69f0d3a6a788264fb2ff0aab212ec8071bb6",
-      "definitionHash": "7b7e231253359a45273ec22970c05b227c236a95d39c265b27d25ec4d95bd7cb"
+      "sourceHash": "3ec0274c103583bde641fba0167a19e07c1c26b554c70fb458e7bcdef3ee486a",
+      "definitionHash": "806f4fa769a1c78ee89309c081000371f7d97d88fd0b91b1ffa678fb1b7b7cc3"
     },
     {
       "name": "public.haben_close_year()",
@@ -4572,8 +4587,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "69af4aa011e9ab579a62cb8583ec592305a42d0e2bf4498c9ccdd27cf2d47065",
-      "definitionHash": "c97543f44403752f398955f30e3ea4256bf01a8fa93e69a182932032453d7374"
+      "sourceHash": "0a6216e33f5e67eae0f190031887fcab96cf0f023121b951cdd0fb804d5e397d",
+      "definitionHash": "8acf5c7c4b8903c004257280dd4d73c35fddfc7fc866fddd8ad5aad5acb48074"
     },
     {
       "name": "public.haben_reject_locked()",
@@ -4692,8 +4707,8 @@
       "config": ["IntervalStyle=postgres", "TimeZone=UTC", "bytea_output=hex", "extra_float_digits=1"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "9cd69120386f974595865709b07afd3594f557ecd67bba93c56b494af9894788",
-      "definitionHash": "4f83259609e8539125bb1b7f51d8a1b92e70017a764e59ed2cab4cf8a6fee3dc"
+      "sourceHash": "64ca58987127c4faba817f845fe67dac2dc4e547ad109466e931576c52c4b9df",
+      "definitionHash": "19e93f860b9193e15d288da27c063d0cc9861bed70dd21e5ccda40dfdb337055"
     },
     {
       "name": "public.haben_unaccent(t text)",
@@ -4728,12 +4743,36 @@
       "definitionHash": "595c50b7004e722932f5145ffba2a906e0c6a5260fa50dffd8d923230c892c1a"
     },
     {
+      "name": "public.haben_wirtschaftsjahr(d date)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "b3e19358f302e4407fdfc7f3fc8350b91a65dc685ca561caa71798590c5985ca",
+      "definitionHash": "fe9b0317053bed457d5b6d7fff9442c72db1b4d33a2da180272f76a428631798"
+    },
+    {
+      "name": "public.haben_wirtschaftsjahr_beginn()",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "9c58f5226358dcc17adacebb20a0112dea93f4af0eb0169b12e0c6463efe6738",
+      "definitionHash": "5012fb95f5edda84cce6800877ef46f292f16ba0cdf0919314af6dc5206581c3"
+    },
+    {
+      "name": "public.haben_wirtschaftsjahr_von(y integer)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "936ed79deef7d15d3568f9b77fa416fdd2305d8ecf4c2b7d1caf16596018e687",
+      "definitionHash": "77dccb14e799a8a6610394760266da5d0ec11d2a0aea2c95f422f2c60c92bf86"
+    },
+    {
       "name": "public.haben_year_digest(y integer, OUT entries integer, OUT digest text)",
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "88314bfb98aa3943e6a52f822077e51a080b353c9f1569a25b43ce16fd538ec5",
-      "definitionHash": "ff547426053244fabee4f51bfb81c8557295ee7d0e886176db96c613efa197c3"
+      "sourceHash": "dd7652d77650fca7b976da5364f49d362b2e9d24fb82796766c22732e32772f4",
+      "definitionHash": "c28920fe9896615024cd1be9170ccc97ba2835e474c86b64507f7d124ea3e659"
     }
   ],
   "sealedTables": [
