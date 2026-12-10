@@ -3,6 +3,7 @@ import {
   flaechenTeile,
   formatEuro,
   ownerLabels,
+  PRIVATENTNAHME,
   RECURRENCE_KEYS,
   RECURRENCES,
   type Recurrence,
@@ -12,10 +13,10 @@ import {
 } from "@haben/core";
 import type { RefObject } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
+import { satzVergeben } from "../lib/dauerbeleg.ts";
 import { flaecheAendern, flaecheAlsAllocation } from "../lib/flaeche.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
-import { DauerbelegFlaeche } from "./DauerbelegFlaeche.tsx";
-import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
+import { DauerbelegFlaeche, DauerbelegFlaechePunkt } from "./DauerbelegFlaeche.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import type { DauerbelegValues } from "./DauerbelegForm.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -255,17 +256,19 @@ export function DauerbelegBetraege(props: {
   sums: { net: number; tax: number; gross: number };
   updateAmount: (key: number, patch: Partial<Omit<Betragszeile, "key">>) => void;
   removeAmount: (key: number) => void;
-  addRate: () => void;
+  /** Eine Zeile mit einem Satz, den ihre Kategorie noch nicht trägt (#2816) */
+  addRate: (kategorie: string) => void;
   addFlaeche: (key: number) => void;
 }) {
   const { v, set, error, categories, amounts, parsed, nachweis, sums, updateAmount, addRate, removeAmount, addFlaeche } = props;
   const taxShown = nachweis === "ausweis";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
-  const usedRates = new Set(amounts.map((a) => a.taxRate));
   // Eine Entnahme mit Fläche steht als Unterzeile unter ihrer Position (#2812), nicht als eigene Betragszeile
   const unterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey != null;
   const sichtbar = amounts.filter((a) => !unterzeile(a));
+  // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Zeile hinzufügen (#2816)
+  const satzFrei = RATES.some((r) => !satzVergeben(amounts, v.category, r));
   /** Die Entnahme, die aus der Fläche folgt: aus dem ganzen Betrag der Position (flaechenTeile, B2) */
   const entnahmeVon = (ausgang: Betragszeile, anteil: Betragszeile) => {
     const i = amounts.indexOf(ausgang);
@@ -299,7 +302,8 @@ export function DauerbelegBetraege(props: {
               <Field label={<>Steuersatz {nummer}</>} error={error(`satz-${a.key}`)}>
                 {(control) => (
                   <select {...control} value={a.taxRate} onChange={(e) => updateAmount(a.key, { taxRate: Number(e.target.value) as Rate })}>
-                    {RATES.filter((r) => r === a.taxRate || !usedRates.has(r)).map((r) => (
+                    {/* Je Kategorie einmal: Eine Position in einer anderen Kategorie darf denselben Satz tragen (#2816) */}
+                    {RATES.filter((r) => r === a.taxRate || !satzVergeben(amounts, eigene, r, amounts.indexOf(a))).map((r) => (
                       <option key={r} value={r}>
                         {r / 100} %
                       </option>
@@ -335,7 +339,6 @@ export function DauerbelegBetraege(props: {
                 </Field>
               )}
               <div className="zeilen-aktionen">
-                {/* Sonderfall auf Abruf: die Fläche nur, wo es sie gibt und noch keine Zeile darunter steht (#2721, #2812) */}
                 {flaecheMoeglich(eigene) && anteile.length === 0 && (
                   <MoreActionsMenu
                     label={`Weitere Aktionen Position ${nummer}`}
@@ -372,9 +375,9 @@ export function DauerbelegBetraege(props: {
           );
         })}
       </div>
-      {sichtbar.length < RATES.length && (
+      {satzFrei && (
         <div>
-          <button type="button" className="btn btn-sm" onClick={addRate}>
+          <button type="button" className="btn btn-sm" onClick={() => addRate(v.category)}>
             <Icon name="plus" size={16} /> Steuersatz hinzufügen
           </button>
         </div>

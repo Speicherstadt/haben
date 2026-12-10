@@ -294,6 +294,15 @@ describe("Umgestellte Vorlage laden und unverändert speichern (#1975)", () => {
     expect(satzSchonDarueber(zeilen, 1, "internet")).toBe(false);
   });
 
+  it("ein Satz ist je Kategorie vergeben, nicht im ganzen Formular (#2816)", () => {
+    const zeilen = [{ taxRate: 1900, category: "telefon" }, { taxRate: 1900, category: "internet" }, { taxRate: 700 }];
+    // Telefon 19 % und Internet 19 % stehen nebeneinander; eine Zeile ohne eigene Kategorie trägt die der Vorlage
+    expect(satzVergeben(zeilen, "telefon", 1900)).toBe(true);
+    expect(satzVergeben([{ taxRate: 1900, category: "telefon" }], "internet", 1900)).toBe(false);
+    expect(satzVergeben([{ taxRate: 1900 }], "miete", 1900)).toBe(true);
+    // Die Zeile selbst zählt nicht: Ihre eigene Auswahl bleibt stehen
+    expect(satzVergeben(zeilen, "telefon", 1900, 0)).toBe(false);
+  });
 });
 
 describe("Fläche an der Position der Vorlage (#2812)", () => {

@@ -77,6 +77,20 @@ export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?:
   return zeilen.findIndex((z) => schluessel(z) === schluessel(zeilen[i]!)) < i;
 }
 
+/**
+ * Ob ein Satz in dieser Kategorie schon in einer anderen Zeile steht (#1975, #2816): Je Kategorie einmal, wie der Server
+ * prüft. Zwei Positionen in verschiedenen Kategorien dürfen denselben Satz tragen (Telefon 30,00 € und Internet 10,00 €
+ * beide zu 19 %), deshalb bietet jede Zeile die Sätze ihrer eigenen Kategorie an, nicht die des ganzen Formulars.
+ */
+export function satzVergeben(
+  zeilen: readonly { taxRate: number; category?: string | null }[],
+  kategorie: string,
+  rate: number,
+  /** Platz der Zeile, die den Satz bekommen soll: Sie selbst zählt nicht */
+  ausser = -1,
+): boolean {
+  return zeilen.some((z, j) => j !== ausser && (z.category ?? kategorie) === kategorie && z.taxRate === rate);
+}
 
 /** Eine gespeicherte Zeile ohne Betrag, deren Satz eine andere Zeile mit Betrag trägt: Sie steht mit 0,00 da, nicht leer */
 export function nullNebenBetrag(zeilen: readonly { taxRate: number; net: number; tax: number }[], i: number): boolean {

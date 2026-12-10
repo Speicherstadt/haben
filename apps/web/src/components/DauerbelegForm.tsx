@@ -326,9 +326,9 @@ function useBetraege(initial: DauerbelegValues) {
     });
   }
 
-  function addRate() {
-    const used = new Set(amounts.map((a) => a.taxRate));
-    const rate = RATES.find((r) => !used.has(r));
+  function addRate(kategorie: string) {
+    // Der neue Satz muss in die Kategorie der Vorlage passen: Dort landet die neue Zeile (#2816)
+    const rate = RATES.find((r) => !satzVergeben(amounts, kategorie, r));
     if (rate !== undefined) setAmounts((prev) => [...prev, { ...betragszeileAus(nextKey++, rate, 0, 0, true, false), zeilenKey: crypto.randomUUID() }]);
   }
 

@@ -53,6 +53,7 @@ const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[])
       categories: [
         { value: "miete", label: "Miete" },
         { value: "telefon", label: "Telefon" },
+        { value: "internet", label: "Internet" },
       ],
       amounts,
       parsed,
@@ -115,5 +116,27 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
     expect(miete).toContain('aria-label="Weitere Aktionen Position 1"');
     const telefon = render([zeile({ category: "telefon", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
     expect(telefon).not.toContain('aria-label="Weitere Aktionen Position 1"');
+  });
+
+
+  it("zwei Positionen in verschiedenen Kategorien tragen beide 19 % (#2816)", () => {
+    // Telefon 30,00 € und Internet 10,00 €, beide zu 19 %: Der Server nimmt das an (jeKategorie), also muss das Formular
+    // den Satz an der zweiten Zeile anbieten. Die Zeile entsteht mit „+ Steuersatz“ zunächst mit einem freien Satz (7 %);
+    // ihre Kategorie steht danach auf Internet.
+    const html = render(
+      [
+        zeile({ key: 1, category: "telefon", zeilenKey: MIETE }),
+        zeile({ key: 2, taxRate: 700, net: "10,00", tax: "0,70", gross: "10,70", category: "internet", zeilenKey: ENTNAHME }),
+      ],
+      [
+        { net: 3_000, tax: 570 },
+        { net: 1_000, tax: 70 },
+      ],
+    );
+    // Beide Zeilen bieten 19 % an: Telefon als eigenen Satz, Internet, weil es dort noch keinen gibt
+    expect(html.split('value="1900"').length - 1).toBe(2);
+    // Derselbe Satz zweimal in derselben Kategorie bleibt gesperrt: hier bietet die Telefonzeile 19 % als eigenen Satz an,
+    // eine dritte Zeile in Telefon bekäme ihn nicht
+    expect(html.split('value="700"').length - 1).toBe(2);
   });
 });
