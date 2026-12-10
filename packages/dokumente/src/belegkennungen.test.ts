@@ -12,11 +12,12 @@ function wortkaesten(pdf: Uint8Array) {
     .split("<page ")
     .slice(1)
     .flatMap((seite, index) =>
-      [...seite.matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="[\d.-]+">([^<]+)<\/word>/g)].map((m) => ({
+      [...seite.matchAll(/<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">([^<]+)<\/word>/g)].map((m) => ({
         links: Number(m[1]),
         oben: index * 1000 + Number(m[2]),
         rechts: Number(m[3]),
-        text: m[4]!.replaceAll("\u200b", ""),
+        unten: index * 1000 + Number(m[4]),
+        text: m[5]!.replaceAll("\u200b", ""),
       })),
     );
 }
@@ -96,6 +97,18 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     const randspalte = layout?.optionen?.fuss === "rechts";
     for (const zeichen of ["W", "X", "Z"]) kennung(woerter, zeichen, 100, ((randspalte ? 150 : 190) * 72) / 25.4);
     kennung(woerter, "V", 50, randspalte ? menge.links : beratung.links);
+  });
+
+  it("hält im zweispaltigen Mahnkopf von Elegant die Kundennummer frei", () => {
+    const doc = musterMahnung({ layout: { id: "elegant", optionen: { fuss: "unten", kerndaten: "zweispaltig" } } }, sampleSeller);
+    doc.invoice.number = "W".repeat(100);
+    doc.buyer = { ...doc.buyer, kundennummer: "KUNDE-HAMBURG-ACME-104287" };
+    const woerter = wortkaesten(buildDunningPdf(doc));
+    const kunde = woerter.find((wort) => wort.text === doc.buyer.kundennummer)!;
+    const darueberGedruckt = woerter.filter(
+      (w) => /^W+$/.test(w.text) && w.links < kunde.rechts && w.rechts > kunde.links && w.oben < kunde.unten && w.unten > kunde.oben,
+    );
+    expect(darueberGedruckt).toEqual([]);
   });
 
   it.each(layouts)("%s zeigt die Rechnungsnummer überall vollständig und lässt Platz für das Datum", (_name, layout) => {
