@@ -698,34 +698,48 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     ]);
   });
 
-  it("zwei Positionen mit zwei Kategorien buchen auf zwei Konten, je mit eigenem Satz; die Summe stimmt (#2816)", async () => {
-    await reset();
-    const vorlage = await dauer.createDauerbeleg(
-      actor,
-      miete({
-        category: "sonstiges",
-        amounts: [
-          { taxRate: 1900, net: 3_000, tax: 570, category: "telefon", description: "Telefon" },
-          { taxRate: 1900, net: 1_000, tax: 190, category: "internet", description: "Internet" },
-        ],
-      }),
-      vertrag(),
-    );
-    expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
-    const [beleg] = await sql<{ id: string; net: number; tax: number; gross: number }[]>`
-      select id, net, tax, gross from documents where recurring_document_id = ${vorlage.id}`;
-    expect(beleg).toMatchObject({ net: 4_000, tax: 760, gross: 4_760 });
-    expect(await sql`select category, tax_rate, net, tax from document_splits where document_id = ${beleg!.id} order by position`).toEqual([
-      { category: "telefon", tax_rate: 1900, net: 3_000, tax: 570 },
-      { category: "internet", tax_rate: 1900, net: 1_000, tax: 190 },
-    ]);
-    // Die Kategorie entscheidet das Konto, nicht die Zahl: Vorsteuer je Zeile wie eingegeben (570 + 190)
-    await documents.bookDocument(actor, beleg!.id);
-    expect(await sql`select account, debit from journal_lines where account in ('1576', '4920', '4925') order by account`).toEqual([
-      { account: "1576", debit: 760 },
-      { account: "4920", debit: 3_000 },
-      { account: "4925", debit: 1_000 },
-    ]);
+  // Beide Kontenrahmen und beide Saldenrichtungen (docs/mitwirken.md, „Tests für das, was sich ändert“): Die Kategorie
+  // entscheidet das Konto, also muss der Fall in jeder der vier Angaben einmal vorkommen
+  describe.each([
+    ["SKR03", "ist"],
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("Zwei Positionen in zwei Kategorien, beide zu 19 % (#2816, %s, %s)", (kontenrahmen, versteuerung) => {
+    it("buchen auf zwei Konten, je mit eigenem Satz; die Summe stimmt", async () => {
+      await reset(kontenrahmen, versteuerung);
+      const vorlage = await dauer.createDauerbeleg(
+        actor,
+        miete({
+          category: "sonstiges",
+          amounts: [
+            { taxRate: 1900, net: 3_000, tax: 570, category: "telefon", description: "Telefon" },
+            { taxRate: 1900, net: 1_000, tax: 190, category: "internet", description: "Internet" },
+          ],
+        }),
+        vertrag(),
+      );
+      expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+      const [beleg] = await sql<{ id: string; net: number; tax: number; gross: number }[]>`
+        select id, net, tax, gross from documents where recurring_document_id = ${vorlage.id}`;
+      expect(beleg).toMatchObject({ net: 4_000, tax: 760, gross: 4_760 });
+      expect(await sql`select category, tax_rate, net, tax from document_splits where document_id = ${beleg!.id} order by position`).toEqual([
+        { category: "telefon", tax_rate: 1900, net: 3_000, tax: 570 },
+        { category: "internet", tax_rate: 1900, net: 1_000, tax: 190 },
+      ]);
+      // Die Kategorie entscheidet das Konto, nicht die Zahl: Vorsteuer je Zeile wie eingegeben (570 + 190)
+      await documents.bookDocument(actor, beleg!.id);
+      const konten =
+        kontenrahmen === "SKR03" ? { vorsteuer: "1576", telefon: "4920", internet: "4925" } : { vorsteuer: "1406", telefon: "6805", internet: "6810" };
+      const zeilen = await sql<{ account: string; debit: number; credit: number }[]>`select account, debit, credit from journal_lines`;
+      expect(zeilen.filter((z) => Object.values(konten).includes(z.account)).sort((a, b) => a.account.localeCompare(b.account))).toEqual(
+        [
+          { account: konten.vorsteuer, debit: 760, credit: 0 },
+          { account: konten.telefon, debit: 3_000, credit: 0 },
+          { account: konten.internet, debit: 1_000, credit: 0 },
+        ].sort((a, b) => a.account.localeCompare(b.account)),
+      );
+    });
   });
 
   it("jede Änderung an der Vorlage steht im Audit-Log", async () => {
