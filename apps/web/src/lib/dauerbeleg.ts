@@ -63,10 +63,27 @@ export function vorlagenBetraege<Kategorie extends string>(
     const parentKey = zeilen[i]?.parentKey;
     const ausgang = parentKey ? gespeichert.find((z) => z.key === parentKey) : undefined;
     const passt = ausgang && zeile.category === PRIVATENTNAHME && ausgang.category !== PRIVATENTNAHME && ausgang.taxRate === zeile.taxRate;
-    return passt ? { ...zeile, parentKey: parentKey! } : zeile;
+    if (passt) return { ...zeile, parentKey: parentKey! };
+    if (!parentKey) return zeile;
+    // Ohne passenden Verweis bleibt keine Fläche: Sie gehört an eine Entnahme mit Verweis (#2812), sonst wiese der Server
+    // den gespeicherten Stand als „Fläche nur an einem Privatanteil“ ab.
+    const { allocation: _flaeche, ...ohneFlaeche } = zeile;
+    return ohneFlaeche;
   });
 }
 
+/**
+ * Eine Änderung an einer Zeile des Formulars (#2812): Wie `aendereBetragszeile`, und eine Entnahme nach Fläche folgt dem Satz
+ * ihrer Position. Sie hat keinen eigenen Satz zur Auswahl; bliebe ihrer beim Satzwechsel stehen, fiele beim Speichern ihr
+ * Verweis weg (`vorlagenBetraege`), und die Vorlage ließe sich nicht mehr speichern.
+ */
+export function aendereVorlagenZeile(zeilen: readonly Betragszeile[], key: number, patch: Partial<Omit<Betragszeile, "key">>): Betragszeile[] {
+  const geaendert = zeilen.map((a) => (a.key === key ? aendereBetragszeile(a, patch, false) : a));
+  const rate = patch.taxRate;
+  if (rate === undefined) return geaendert;
+  const position = geaendert.find((a) => a.key === key);
+  return geaendert.map((a) => (position?.zeilenKey !== undefined && a.parentKey === position.zeilenKey && a.flaeche ? { ...a, taxRate: rate } : a));
+}
 
 /**
  * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).

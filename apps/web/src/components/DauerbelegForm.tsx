@@ -310,9 +310,9 @@ function useBetraege(initial: DauerbelegValues) {
     });
   });
 
-  // Selbst geschuldete Steuer (§ 13b) gibt es am Dauerbeleg nicht
+  // Selbst geschuldete Steuer (§ 13b) gibt es am Dauerbeleg nicht; eine Entnahme nach Fläche folgt dem Satz ihrer Position
   function updateAmount(key: number, patch: Partial<Omit<Betragszeile, "key">>) {
-    setAmounts((prev) => prev.map((a) => (a.key === key ? aendereBetragszeile(a, patch, false) : a)));
+    setAmounts((prev) => aendereVorlagenZeile(prev, key, patch));
   }
 
   function chooseNachweis(neu: SteuerNachweis) {

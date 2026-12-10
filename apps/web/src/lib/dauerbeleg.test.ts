@@ -123,6 +123,24 @@ describe("Schlüssel und Verweis der Entnahme beim Speichern (#1975)", () => {
     expect(andererSatz[1]).not.toHaveProperty("parentKey");
   });
 
+  it("ein Verweis, der nicht mehr passt, nimmt seine Fläche mit (#2812)", () => {
+    // Die Fläche gehört an eine Entnahme mit Verweis: Bleibt der Verweis nicht, darf die Fläche nicht stehen bleiben, sonst
+    // weist der Server den gespeicherten Stand als „Eine Fläche gibt es nur an einem Privatanteil“ ab.
+    const flaeche = { kind: "area" as const, business: 14_770, total: 80_420 };
+    const gespeichert = vorlagenBetraege(
+      [
+        { taxRate: 1900 as const, net: 18_370, tax: 3_490 },
+        { taxRate: 700 as const, net: 81_630, tax: 15_510 },
+      ],
+      [
+        { category: "miete", zeilenKey: a },
+        { category: "privatentnahme", zeilenKey: b, parentKey: a, allocation: flaeche },
+      ],
+      { gewaehlt: "miete", geladen: "miete" },
+    );
+    expect(gespeichert[1]).not.toHaveProperty("parentKey");
+    expect(gespeichert[1]).not.toHaveProperty("allocation");
+  });
 
   it("überstehen Laden und unverändertes Speichern im Formular", () => {
     const geladen = [
@@ -410,4 +428,23 @@ describe("Fläche in einer gespeicherten Vorlage laden und speichern (#2812)", (
     expect(dauerbelegSummen(gespeichert as DauerbelegBetrag[])).toEqual({ net: 100_000, tax: 19_000, gross: 119_000 });
   });
 
+  it("Satz der Position gewechselt: die Entnahme nach Fläche zieht mit und lässt sich speichern", () => {
+    const geladen = zeilenAusVorlage(gespeichert);
+    const formular = geladen.map((a, i) => betragszeileAusVorlage(i + 1, a, true, nullNebenBetrag(geladen, i)));
+    // Wie updateAmount im Formular (aendereVorlagenZeile): Der Nutzer stellt die Position von 19 % auf 7 %
+    const geaendert = aendereVorlagenZeile(formular, formular[0]!.key, { taxRate: 700 });
+    const betraege = geaendert.map((z) => ({ taxRate: z.taxRate as VorlagenBetrag["taxRate"], net: parseEuro(z.net) ?? 0, tax: parseEuro(z.tax) ?? 0 }));
+    const wieder = formularBetraege(betraege, geaendert, { gewaehlt: "miete", geladen: "miete" });
+    // Der Server nimmt den Stand an: Der Satz der Entnahme ist der ihrer Position, der Verweis bleibt
+    expect(dauerbelegProbleme({ ...vorlageMiete, amounts: wieder as DauerbelegBetrag[] })).toEqual([]);
+    // 1.000,00 € zu 7 % sind 70,00 € Vorsteuer; davon 81,63 % privat: 816,30 € und 57,14 €
+    expect(wieder.map((a) => [a.taxRate, a.net, a.tax])).toEqual([
+      [700, 18_370, 1_286],
+      [700, 81_630, 5_714],
+    ]);
+    expect(wieder.map((a) => [a.parentKey ?? null, a.allocation ?? null])).toEqual([
+      [null, null],
+      [MIETE, allocation],
+    ]);
+  });
 });
