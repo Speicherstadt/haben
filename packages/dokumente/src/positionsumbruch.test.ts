@@ -29,10 +29,12 @@ const belege: [string, (doc: InvoiceDocument) => Uint8Array][] = [
 const urlTeile = ["https://", "server.", "example/", ...Array<string>(10).fill("verzeichnis/"), "datei.pdf"];
 
 describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Wörter in der Positionsspalte (#2845)", () => {
-  it.each(belege)("%s behält Bezeichnung, Liste und URL links von der Menge", (_name, render) => {
+  it.each(belege)("%s bricht Bezeichnungen, Absätze, Listen und URLs vor der Menge um", (_name, render) => {
     const doc = sampleDocument();
     doc.lines[0]!.description = "W".repeat(100);
-    doc.lines[0]!.detail = `- **${"Z".repeat(100)}**\n- ${urlTeile.join("")}\n- Kurzer Suchbegriff`;
+    doc.lines[0]!.detail = `- **${"Z".repeat(100)}**\n- ${urlTeile.join("")}\n- Kurzer Suchbegriff\nAbsatz mit ${"X".repeat(100)}`;
+    doc.lines[1]!.description = "V".repeat(100);
+    delete doc.lines[1]!.detail;
     const xml = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: render(doc), encoding: "utf8" });
     const woerter = [...xml.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]+)<\/word>/g)].map((m) => ({
       links: Number(m[1]),
@@ -41,7 +43,7 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Wörte
       text: m[4]!.replaceAll("\u200b", ""),
     }));
     const menge = woerter.find((wort) => wort.text.toLowerCase() === "menge")!;
-    for (const zeichen of ["W", "Z"]) {
+    for (const zeichen of ["W", "Z", "V", "X"]) {
       const stuecke = woerter.filter((wort) => wort.text === zeichen.repeat(wort.text.length));
       expect(stuecke.map((wort) => wort.text).join("")).toBe(zeichen.repeat(100));
       expect(Math.max(...stuecke.map((wort) => wort.rechts))).toBeLessThan(menge.links);
