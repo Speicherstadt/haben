@@ -484,6 +484,7 @@
     "input.month.slice(0, 4)": 2
   },
   "apps/web/src/server/modules/finanzamt/finanzamt.ts": {
+    "`${date.slice(0, 4)}-01-01`": 1,
     "`${year}-12-31`": 1,
     "date.slice(0, 4)": 1,
     "today.slice(0, 4)": 1

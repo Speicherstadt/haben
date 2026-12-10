@@ -13,6 +13,15 @@ describe("jahresStellen", () => {
     ]);
   });
 
+  it("findet eine Jahresgrenze mit Uhrzeit, aber kein längeres Datum oder Wort", () => {
+    expect(stellen(`const t = \`\${y}-01-01T00:00:00Z\`;`)).toEqual([`\`\${y}-01-01\``]);
+    expect(stellen(`const a = \`\${y}-01-015\`; const b = \`\${y}-12-31x\`; const c = \`\${y}-01-01-2\`;`)).toEqual([]);
+  });
+
+  it("bricht bei Code ab, der sich nicht lesen lässt", () => {
+    expect(() => jahresStellen("const = ;", "kaputt.ts")).toThrow("kaputt.ts");
+  });
+
   it("findet das Jahr aus einem Datum: slice(0, 4), getFullYear und SQL", () => {
     const code = [
       "const j = Number(row.date.slice(0, 4));",

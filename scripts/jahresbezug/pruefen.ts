@@ -6,7 +6,7 @@ import { type Erlaubt, geraeumteStellen, jahresStellen, neueStellen, stellenList
 /*
  * Prüft die TS- und TSX-Dateien unter apps/ und packages/ außer packages/core auf Stellen, die ein Jahr selbst rechnen
  * (regel.ts). Tests und Ende-zu-Ende-Tests zählen nicht. Läuft mit `bun run lint`: Fehler für neue Stellen, die nicht
- * in altstellen.json stehen, Hinweise ohne Abbruch.
+ * in altstellen.json stehen, Hinweise ohne Abbruch für Stellen, die nicht mehr vorkommen.
  * `--aufraeumen` nimmt geräumte Stellen aus altstellen.json; `--erfassen` nimmt alle heutigen auf (nur bei der Einführung).
  */
 

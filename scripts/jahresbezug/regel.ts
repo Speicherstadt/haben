@@ -1,12 +1,11 @@
 import { parseSync, Visitor } from "oxc-parser";
 
 /*
- * Ein Jahr aus einem Datum und seine Grenzen rechnen nur die Funktionen in packages/core (#701, #2880): `kalenderjahr`
- * und die Wirtschaftsjahr-Funktionen in packages/core/src/wirtschaftsjahr.ts. Daneben fällt auf, was ein Jahr selbst
- * rechnet: eine Jahresgrenze aus einem Jahr (`${jahr}-01-01`, `jahr + "-12-31"`), das Jahr aus einem Datum
- * (`datum.slice(0, 4)`, `getFullYear()`) und SQL mit `extract(year …)` oder `date_part('year', …)` in einem Template
- * oder einer Zeichenkette. Kommentare und feste Tage wie "2026-12-31" zählen nicht. Die heutigen Stellen stehen in
- * altstellen.json, je Datei die Stelle mit ihrer Anzahl, wie bei scripts/raster; ein Fehler ist eine Stelle, die in
+ * Regel: docs/mitwirken.md, Automatische Prüfungen der Regeln (#701, #2880). Auffällig ist, was ein Jahr selbst rechnet:
+ * eine Jahresgrenze aus einem Jahr (`${jahr}-01-01`, `jahr + "-12-31"`, auch mit Uhrzeit), das Jahr aus einem Datum
+ * (`.slice(0, 4)` auf jedem Text, `getFullYear()`) und SQL mit `extract(year …)` oder `date_part('year', …)` in einem
+ * Template oder einer Zeichenkette. Kommentare und feste Tage wie "2026-12-31" zählen nicht. Die heutigen Stellen stehen
+ * in altstellen.json, je Datei die Stelle mit ihrer Anzahl, wie bei scripts/raster; ein Fehler ist eine Stelle, die in
  * ihrer Datei öfter vorkommt als erlaubt.
  */
 
@@ -31,8 +30,8 @@ type Knoten = {
   expressions?: Knoten[];
 };
 
-/** Eine Jahresgrenze am Anfang eines Textes, danach kein weiteres Zeichen eines Datums oder Wortes */
-const GRENZE = /^-(01-01|12-31)(?![\w-])/;
+/** Eine Jahresgrenze am Anfang eines Textes, danach eine Uhrzeit oder kein weiteres Zeichen eines Datums oder Wortes */
+const GRENZE = /^-(01-01|12-31)(?=T|[^\w-]|$)/;
 const SQL_JAHR = /extract\s*\(\s*year\s+from\s+|date_part\s*\(\s*'year'\s*,\s*/gi;
 const JAHR_AUS_DATUM = new Set(["getFullYear", "getUTCFullYear"]);
 
@@ -57,6 +56,13 @@ function sqlStellen(text: string, start: number, folgt?: { ausdruck: string; res
     const stelle = folgt?.rest.startsWith(")") ? `${ab}\${${folgt.ausdruck}})` : ab.trimEnd();
     return { pos: start + match.index, stelle };
   });
+}
+
+/** Ohne lesbaren Code fände die Prüfung zu wenig; sie bricht deshalb ab */
+function programm(datei: string, code: string) {
+  const { program, errors } = parseSync(datei, code);
+  if (errors.length > 0) throw new Error(`${datei}: ${errors[0]!.message}`);
+  return program;
 }
 
 /** Stellen, die ein Jahr selbst rechnen, in der Reihenfolge im Code */
@@ -97,7 +103,7 @@ export function jahresStellen(code: string, datei = "stelle.tsx"): Fund[] {
         funde.push(...sqlStellen(quasi.value.raw, quasi.start, folgt));
       });
     },
-  }).visit(parseSync(datei, code).program);
+  }).visit(programm(datei, code));
   return funde.sort((a, b) => a.pos - b.pos).map(({ pos, stelle }) => ({ zeile: code.slice(0, pos).split("\n").length, stelle: stelle.replace(/\s+/g, " ") }));
 }
 
