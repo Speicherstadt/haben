@@ -88,3 +88,17 @@ export async function syncQuoteBilling(tx: Tx, quoteIds: (string | null | undefi
     }
   }
 }
+
+/** Rechnungen zu den Bestätigungen eines Angebots, ohne festgeschrieben stornierte; „Rechnung aus Angebot“ rechnete sonst doppelt */
+export async function confirmationInvoiceOfQuote(q: Tx, quoteId: string): Promise<string | null> {
+  const inv = schema.invoices;
+  const [row] = await q
+    .select({ number: inv.number, confirmation: schema.orderConfirmations.number })
+    .from(inv)
+    .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, inv.orderConfirmationId))
+    .where(and(eq(schema.orderConfirmations.quoteId, quoteId), eq(inv.kind, "rechnung"), sql`${inv.id} not in (${cancelledIds})`))
+    .limit(1);
+  return row
+    ? `Zur Auftragsbestätigung ${row.confirmation} gibt es schon ${row.number ? `Rechnung ${row.number}` : "einen Rechnungsentwurf"}; weitere Rechnungen bitte an der Auftragsbestätigung erstellen.`
+    : null;
+}
