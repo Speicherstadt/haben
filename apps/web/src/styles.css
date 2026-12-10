@@ -1144,6 +1144,14 @@ section.elster-zu { gap: 4px; }
 
 .history-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .history-row:first-of-type { border-top: 0; }
+.iab-liste { margin: 0; padding: 0; list-style: none; }
+/* Erklärung auf Abruf (Erklaerung.tsx): Der Text steht unter der ganzen Zeile, nicht unter dem Knopf, damit er am Handy nicht über den Rand ragt */
+.titel-mit-erklaerung { position: relative; display: flex; align-items: center; gap: 4px; }
+.erklaerung { display: inline-flex; color: var(--muted); }
+.erklaerung-text { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; max-width: min(480px, 100%); padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); color: var(--ink); font-size: 13px; font-weight: 400; line-height: 20px; }
+.erklaerung-text[hidden] { display: none; }
+/* Brücke über den Abstand, damit der Zeiger vom Knopf auf den Text wechseln kann, ohne dass er schließt */
+.erklaerung-text::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }
 
 .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .auth-card { width: 100%; max-width: 420px; }
