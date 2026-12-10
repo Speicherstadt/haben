@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { adoptInboxOutgoingUnambiguous, checkInboxOutgoingUnambiguous, discardInboxOutgoing, getInboxOutgoing } from "../server/functions/inbox.ts";
 import type { Read } from "./ForeignInvoiceImport.tsx";
+import { inPaketen } from "./in-paketen.ts";
 import { dateiOf, eingeliefertOf, nummerOf } from "./postfach-ausgang-helfer.ts";
 
 export type Eintrag = Awaited<ReturnType<typeof getInboxOutgoing>>[number];
@@ -108,7 +109,7 @@ export function usePostfachAusgang() {
     setError(null);
     setUebernahme(null);
     try {
-      const geprueft = await checkInboxOutgoingUnambiguous({ data: { ids } });
+      const geprueft = await inPaketen(ids, (teil) => checkInboxOutgoingUnambiguous({ data: { ids: teil } }));
       if (geprueft.some((g) => g.eindeutig)) setEindeutige(geprueft);
       else setUebernahme({ uebernommen: 0, offen: offenOf(geprueft) });
     } catch (e) {
@@ -126,7 +127,8 @@ export function usePostfachAusgang() {
     setError(null);
     let rest: string[] = [];
     try {
-      const ergebnis = await adoptInboxOutgoingUnambiguous({ data: { ids: geprueft.filter((g) => g.eindeutig).map((g) => g.id) } });
+      const eindeutig = geprueft.filter((g) => g.eindeutig).map((g) => g.id);
+      const ergebnis = await inPaketen(eindeutig, (teil) => adoptInboxOutgoingUnambiguous({ data: { ids: teil } }));
       const erledigt = new Set(ergebnis.flatMap((e) => ("invoiceId" in e ? [e.id] : [])));
       const offen = [...offenOf(geprueft), ...offenOf(ergebnis)];
       setUebernahme({ uebernommen: erledigt.size, offen });
