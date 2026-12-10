@@ -1,6 +1,6 @@
 import { formatEuro } from "@haben/core";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
-import type { Geprueft, Uebernahme } from "./use-postfach-ausgang.ts";
+import type { Geprueft, Uebernahme } from "./use-eindeutige-uebernahme.ts";
 
 /**
  * Rückfrage von „Alle eindeutigen übernehmen“ (#2628): wie beim Festschreiben mit dem, was gebucht wird (Anzahl, Summe und je
