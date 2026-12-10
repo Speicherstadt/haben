@@ -118,6 +118,41 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
     expect(telefon).not.toContain('aria-label="Weitere Aktionen Position 1"');
   });
 
+  it("bietet den Privatanteil nach Fläche auch dann an, wenn schon eine Entnahme darunter steht (#2812)", () => {
+    // Privatanteil nach Prozent aus #1975: Der Menüpunkt macht ihn zur Zeile nach Fläche, statt eine zweite anzulegen
+    const prozent = render(
+      [
+        zeile({ key: 1, category: "miete", zeilenKey: MIETE }),
+        zeile({ key: 2, net: "250,00", tax: "47,50", gross: "297,50", category: "privatentnahme", zeilenKey: ENTNAHME, parentKey: MIETE }),
+      ],
+      [
+        { net: 100_000, tax: 19_000 },
+        { net: 25_000, tax: 4_750 },
+      ],
+    );
+    expect(prozent).toContain('aria-label="Weitere Aktionen Position 1"');
+    // Steht die Fläche schon, bleibt der Punkt stehen und ist gesperrt: So sieht man, dass die Zeile schon da ist
+    const mitFlaeche = render(
+      [
+        zeile({ key: 1, category: "miete", zeilenKey: MIETE }),
+        zeile({
+          key: 2,
+          net: "",
+          tax: "",
+          gross: "",
+          category: "privatentnahme",
+          zeilenKey: ENTNAHME,
+          parentKey: MIETE,
+          flaeche: { business: "14,77", total: "80,42" },
+        }),
+      ],
+      [
+        { net: 100_000, tax: 19_000 },
+        { net: 0, tax: 0 },
+      ],
+    );
+    expect(mitFlaeche).toContain('aria-label="Weitere Aktionen Position 1"');
+  });
 
   it("zwei Positionen in verschiedenen Kategorien tragen beide 19 % (#2816)", () => {
     // Telefon 30,00 € und Internet 10,00 €, beide zu 19 %: Der Server nimmt das an (jeKategorie), also muss das Formular

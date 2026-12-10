@@ -182,3 +182,31 @@ export function formularBetraege<Kategorie extends string>(
     vorlage,
   );
 }
+
+/**
+ * Eine Entnahme nach Fläche unter einer Position (#2812): Gibt es unter der Position schon eine Entnahme, etwa den
+ * Privatanteil nach Prozent aus #1975, wird **sie** zur Zeile nach Fläche, statt dass eine zweite Entnahme dazukommt — sonst
+ * stünde der Privatanteil doppelt in der Vorlage und damit auf jedem Beleg. Ihre Beträge gehören danach zur Position, denn
+ * die Fläche teilt den ganzen Betrag. Ohne Entnahme darunter kommt eine leere Zeile dazu; ihre Beträge entstehen beim
+ * Speichern aus der Fläche.
+ */
+export function anteilMitFlaeche(zeilen: readonly Betragszeile[], positionKey: number, neuerKey: number): Betragszeile[] {
+  const i = zeilen.findIndex((x) => x.key === positionKey);
+  const position = zeilen[i];
+  if (!position?.zeilenKey) return [...zeilen];
+  const vorhanden = zeilen.findIndex((x) => x.category === PRIVATENTNAHME && x.parentKey === position.zeilenKey);
+  // Steht darunter schon eine Fläche, bleibt alles, wie es ist
+  if (vorhanden >= 0 && zeilen[vorhanden]!.flaeche) return [...zeilen];
+  const anteil: Betragszeile = {
+    ...betragszeileAus(vorhanden >= 0 ? zeilen[vorhanden]!.key : neuerKey, position.taxRate, 0, 0, true, false),
+    category: PRIVATENTNAHME,
+    parentKey: position.zeilenKey,
+    flaeche: LEERE_FLAECHE,
+  };
+  if (vorhanden < 0) return [...zeilen.slice(0, i + 1), anteil, ...zeilen.slice(i + 1)];
+  // Die Beträge der bisherigen Entnahme trägt jetzt die Position; die Fläche teilt sie beim Speichern neu
+  const net = (parseEuro(position.net) ?? 0) + (parseEuro(zeilen[vorhanden]!.net) ?? 0);
+  const tax = (parseEuro(position.tax) ?? 0) + (parseEuro(zeilen[vorhanden]!.tax) ?? 0);
+  const ganz = { ...position, net: formatDecimal(net), tax: formatDecimal(tax), gross: formatDecimal(net + tax) };
+  return zeilen.map((zeile, j) => (j === i ? ganz : j === vorhanden ? anteil : zeile));
+}

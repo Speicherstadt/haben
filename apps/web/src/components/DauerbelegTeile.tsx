@@ -286,6 +286,8 @@ export function DauerbelegBetraege(props: {
           // Ohne eigene Kategorie gilt die der Vorlage; die Auswahl zeigt sie, damit sichtbar ist, was gebucht wird (#2816)
           const eigene = a.category ?? v.category;
           const anteile = amounts.filter((x) => unterzeile(x) && a.zeilenKey !== undefined && x.parentKey === a.zeilenKey);
+          // Eine Entnahme unter der Position, auch eine nach Prozent aus #1975: Sie wird zur Zeile nach Fläche, nicht verdoppelt
+          const entnahmeDa = amounts.find((x) => a.zeilenKey !== undefined && x.category === PRIVATENTNAHME && x.parentKey === a.zeilenKey);
           return (
             <div key={a.key} className="dauerbeleg-zeile">
               <Field label={<>Kategorie {nummer}</>} error={error(`kategorie-${a.key}`)}>
@@ -339,11 +341,12 @@ export function DauerbelegBetraege(props: {
                 </Field>
               )}
               <div className="zeilen-aktionen">
-                {flaecheMoeglich(eigene) && anteile.length === 0 && (
-                  <MoreActionsMenu
-                    label={`Weitere Aktionen Position ${nummer}`}
-                    ghost
-                    items={[{ key: "flaeche", label: "Privatanteil nach Fläche", icon: "wallet", onSelect: () => addFlaeche(a.key) }]}
+                {flaecheMoeglich(eigene) && (
+                  <DauerbelegFlaechePunkt
+                    nummer={nummer}
+                    flaeche={anteile.length > 0}
+                    entnahme={entnahmeDa !== undefined}
+                    hinzufuegen={() => addFlaeche(a.key)}
                   />
                 )}
                 {sichtbar.length > 1 && (

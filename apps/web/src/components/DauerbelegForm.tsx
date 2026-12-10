@@ -332,20 +332,12 @@ function useBetraege(initial: DauerbelegValues) {
     if (rate !== undefined) setAmounts((prev) => [...prev, { ...betragszeileAus(nextKey++, rate, 0, 0, true, false), zeilenKey: crypto.randomUUID() }]);
   }
 
-  /** Eine Entnahme nach Fläche unter der Position (#2812): leer, ihre Beträge entstehen beim Speichern aus der Fläche */
+  /**
+   * Eine Entnahme nach Fläche unter der Position (#2812): Ihre Beträge entstehen beim Speichern aus der Fläche. Steht darunter
+   * schon eine Entnahme (Privatanteil nach Prozent aus #1975), wird sie zur Zeile nach Fläche, statt eine zweite anzulegen.
+   */
   function addFlaeche(key: number) {
-    setAmounts((prev) => {
-      const i = prev.findIndex((x) => x.key === key);
-      const position = prev[i];
-      if (!position?.zeilenKey) return prev;
-      const anteil: Betragszeile = {
-        ...betragszeileAus(nextKey++, position.taxRate, 0, 0, true, false),
-        category: PRIVATENTNAHME,
-        parentKey: position.zeilenKey,
-        flaeche: LEERE_FLAECHE,
-      };
-      return [...prev.slice(0, i + 1), anteil, ...prev.slice(i + 1)];
-    });
+    setAmounts((prev) => anteilMitFlaeche(prev, key, nextKey++));
   }
 
   return { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate, addFlaeche };
