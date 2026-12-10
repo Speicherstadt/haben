@@ -4,7 +4,7 @@
 #let d = json(bytes(sys.inputs.data))
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
 #import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext, nummernfeld
-#import "text-bloecke.typ": textbloecke, zellenbloecke
+#import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG); ohne sie bleibt der Fuß wie bisher. Hier ab Werk als Zeile unter den
@@ -38,9 +38,6 @@
 #let legal-spalte = legal != none and d.at("look", default: (:)).at("legalPosition", default: "layout") == "spalte"
 #let fuss-spalten-zahl = d.footer.len() + if legal-spalte { 1 } else { 0 }
 #let foot-breite = (165mm - 6mm * calc.max(fuss-spalten-zahl - 1, 0)) / calc.max(fuss-spalten-zahl, 1)
-#let formatted(runs) = {
-  for run in runs { run-style(run, text(run.text)) }
-}
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9.5pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
 #set par(leading: 0.55em, spacing: 0.9em)

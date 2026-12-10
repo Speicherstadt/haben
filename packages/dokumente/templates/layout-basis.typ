@@ -4,7 +4,7 @@
 
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
 #import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext, nummernfeld
-#import "text-bloecke.typ": textbloecke, zellenbloecke
+#import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 
