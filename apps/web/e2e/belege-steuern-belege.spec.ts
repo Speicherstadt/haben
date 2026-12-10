@@ -403,7 +403,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
   }
 });
 
-test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeichert und wieder geöffnet (#2721)", async ({ browser }) => {
+test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespeichert und wieder geöffnet (#2721)", async ({ browser }) => {
   await go("/belege");
   await page
     .locator("input[type=file][multiple]")
@@ -418,7 +418,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   const karte = positionsKarte(page);
   const menue = karte.getByRole("button", { name: "Mehr zu Position 1", exact: true });
   const nachFlaeche = page.getByRole("menuitem", { name: /^Privatanteil nach Fläche/ });
-  // Die Fläche ist ein Sonderfall der Miete: Beim Telefon steht sie nicht im Menü (DESIGN.md, Sonderfälle auf Abruf)
+  // Die Fläche gibt es nur bei Räumen, Miete und Arbeitszimmer: Beim Telefon steht sie nicht im Menü (DESIGN.md, Sonderfälle auf Abruf)
   await waehleKategorie(kategorieFeld(page), "telefon");
   await menue.click();
   await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toBeVisible();
