@@ -80,6 +80,18 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
   const zeilen = vorlage.amounts.some(mitBetrag)
     ? vorlage.amounts.filter((a) => mitBetrag(a) || (a.key !== undefined && mitVerweis.has(a.key)))
     : vorlage.amounts;
+  return alsPositionen(vorlage, zeilen);
+}
+
+/**
+ * Alle Zeilen als Positionen, auch die ohne Betrag (#2812): Was der Lauf nicht mitnimmt, wird trotzdem geprüft — sonst
+ * hinge eine Fläche an einer Zeile, die gespeichert wird, aber auf keinem Beleg steht.
+ */
+export function alleDauerbelegPositionen(vorlage: { category: string; amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
+  return alsPositionen(vorlage, vorlage.amounts);
+}
+
+function alsPositionen(vorlage: { category: string }, zeilen: readonly DauerbelegBetrag[]): DauerbelegPosition[] {
   const kategorie = vorlagenKategorie(vorlage.category);
   const platz = new Map(zeilen.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
   return zeilen.map((a) => {
@@ -197,8 +209,9 @@ export function dauerbelegProbleme(vorlage: {
   if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== undefined && a.category !== PRIVATENTNAHME))
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
   probleme.push(...verweisProbleme(vorlage.amounts));
-  // Die Fläche gehört an die Entnahme und muss zu ihrer Ausgangsposition passen (#2812); dieselbe Prüfung wie am Beleg
-  probleme.push(...flaecheIssues(dauerbelegPositionen({ category: vorlage.category, amounts: vorlage.amounts })));
+  // Die Fläche gehört an die Entnahme und muss zu ihrer Ausgangsposition passen (#2812); dieselbe Prüfung wie am Beleg.
+  // Geprüft wird jede Zeile, auch eine ohne Betrag: Der Lauf nimmt die zwar nicht mit, gespeichert würde sie trotzdem
+  probleme.push(...flaecheIssues(alleDauerbelegPositionen(vorlage)));
   if (vorlage.kleinbetrag) {
     probleme.push(...kleinbetragProbleme(vorlage));
     return probleme;

@@ -340,4 +340,14 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
       "Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume",
     );
   });
+
+  it("auch eine Zeile ohne Betrag wird geprüft, obwohl der Lauf sie weglässt (#2812)", () => {
+    const vorlage = { nextDate: "2026-09-01", endDate: null, category: "miete", taxShown: true, kleinbetrag: false };
+    // Eine Telefonzeile zu 0,00 € mit Fläche: Der Lauf nimmt sie nicht mit, gespeichert würde die ungültige Fläche trotzdem
+    const leer = { taxRate: 700 as const, net: 0, tax: 0, category: "telefon" as const, key: "c", allocation: flaeche };
+    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, leer] }).map((p) => p.net)).toEqual([18_370]);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, leer] })).toContain("Position 2: Eine Fläche gibt es nur an einem Privatanteil");
+    // Ohne Fläche ist die Zeile ohne Betrag in Ordnung; sie fällt nur aus dem Beleg
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, { ...leer, allocation: undefined }] })).toEqual([]);
+  });
 });
