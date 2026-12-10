@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { openAsBlob } from "node:fs";
 import { appendFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { z } from "zod";
@@ -95,11 +96,13 @@ export async function verweiseAufloesen(userId: string, form: FormData): Promise
         continue;
       }
       const upload = await uploadLesen(userId, id);
-      const bytes = await readFile(join(wurzel(), upload.id, "daten"));
-      if (bytes.byteLength !== upload.size) throw new UserError(`${upload.name}: nicht vollständig angekommen. Bitte erneut hochladen.`);
-      if (createHash("sha256").update(bytes).digest("hex") !== upload.sha256)
-        throw new UserError(`${upload.name}: Prüfsumme der Datei passt nicht. Bitte erneut hochladen.`);
-      neu.push([name, new File([bytes], upload.name, { type: upload.type })]);
+      const datei = await openAsBlob(join(wurzel(), upload.id, "daten"));
+      if (datei.size !== upload.size) throw new UserError(`${upload.name}: nicht vollständig angekommen. Bitte erneut hochladen.`);
+      const hash = createHash("sha256");
+      for await (const teil of datei.stream()) hash.update(teil);
+      if (hash.digest("hex") !== upload.sha256) throw new UserError(`${upload.name}: Prüfsumme der Datei passt nicht. Bitte erneut hochladen.`);
+      // Dateibasiert lassen: Die Fachfunktion prüft erst ihre Grenzen und liest dann nur die benötigten Dateien.
+      neu.push([name, new File([datei], upload.name, { type: upload.type })]);
       ids.push(upload.id);
     }
   } catch (error) {
