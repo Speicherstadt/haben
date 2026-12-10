@@ -1,4 +1,4 @@
-import { formatRateMonth, outgoingTaxIssues, rateMonth, TAX_TREATMENTS } from "@haben/core";
+import { formatRateMonth, isEinzelunternehmen, outgoingTaxIssues, rateMonth, TAX_TREATMENTS } from "@haben/core";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -285,6 +285,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         // Ab hier fest: der Tag, an dem die Leistung ausgeführt wurde (#694)
         serviceDate: invoice.serviceDate,
         igDeliveryReportDate: invoice.igDeliveryReportDate,
+        igAdvanceOnDelivery: invoice.igAdvanceOnDelivery,
         ...textMitVorlage(invoice, doc),
         pdf: Buffer.from(rendered.pdf),
         pdfSha256: sha256(rendered.pdf),
@@ -378,6 +379,10 @@ async function prepareReferences(tx: Tx, invoice: Invoice, lines: InvoiceLine[],
     ? { advanceAccounting: replacement.advanceAccounting, replacesInvoiceId: replacement.id }
     : await advanceProcedure(invoice, lines, company, tx);
   const prepared = { ...invoice, ...procedure, serviceDate: replacementPerformanceDate(invoice, replacement) };
+  // Neue EU-Anforderungen außerhalb der Bilanzkette verschieben nur den Meldetag. Korrekturen folgen dem Original.
+  prepared.igAdvanceOnDelivery = corrects
+    ? corrects.igAdvanceOnDelivery
+    : (isEinzelunternehmen(company.rechtsform) && prepared.taxTreatment === "ig_lieferung" && prepared.advanceType === "anzahlung") || null;
   prepared.igDeliveryReportDate = replacement ? replacement.igDeliveryReportDate : igDeliveryReportDate(prepared, corrects);
   return { corrects, replacement, prepared };
 }
