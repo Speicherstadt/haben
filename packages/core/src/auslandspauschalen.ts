@@ -43,9 +43,18 @@ export interface Auslandsort {
   klein: Cents;
 }
 
-/** Länder und Orte eines Jahres in der Reihenfolge des BMF-Schreibens; leer, wenn Haben das Jahr nicht kennt */
+// Im Fließtext der BMF-Schreiben 2020–2026 ausdrücklich zugeordnet, nicht der allgemeine Ersatzsatz Luxemburgs.
+const ZUGEORDNETE_STAATEN: Record<string, readonly string[]> = {
+  Philippinen: ["Mikronesien"],
+  "Trinidad und Tobago": ["Antigua und Barbuda", "Dominica", "Grenada", "Guyana", "St. Kitts und Nevis", "St. Lucia", "St. Vincent und Grenadinen", "Suriname"],
+};
+
+/** Länder und Orte eines Jahres samt im BMF-Text zugeordneten Staaten; leer, wenn Haben das Jahr nicht kennt */
 export function auslandsorte(year: number): Auslandsort[] {
-  return (SCHREIBEN[year]?.tabelle.zeilen ?? []).map((z) => ({ name: z.ort ? `${z.land} – ${z.ort}` : z.land, gross: z.ganztag, klein: z.teil }));
+  return (SCHREIBEN[year]?.tabelle.zeilen ?? []).flatMap((z) => {
+    const ort = { name: z.ort ? `${z.land} – ${z.ort}` : z.land, gross: z.ganztag, klein: z.teil };
+    return [ort, ...(ZUGEORDNETE_STAATEN[ort.name] ?? []).map((name) => ({ ...ort, name }))];
+  });
 }
 
 /** Sätze eines Landes oder Ortes im Jahr mit Fundstelle; null, wenn Haben Jahr oder Ort nicht kennt */
