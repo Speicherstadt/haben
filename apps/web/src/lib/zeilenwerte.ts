@@ -47,7 +47,7 @@ const UST_FELDER: Record<UstBetrag | "abschluss", string> = {
   base7: "Umsätze zu 7 %, Bemessungsgrundlage",
   tax7: "Umsatzsteuer auf Umsätze zu 7 %",
   kz41: "Steuerfreie innergemeinschaftliche Lieferungen (Kz 41)",
-  kz43: "Steuerfreie Ausfuhrlieferungen (Kz 43)",
+  kz43: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (Kz 43)",
   kz21: "Nicht steuerbare Leistungen, Ort im EU-Ausland (Kz 21)",
   kz45: "Nicht steuerbare Umsätze Drittland (Kz 45)",
   kz60: "Umsätze, für die der Leistungsempfänger die Steuer nach § 13b Abs. 5 UStG schuldet (Kz 209)",

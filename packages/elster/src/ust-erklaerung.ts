@@ -25,7 +25,7 @@ export interface UstErklaerungFigures {
   vorauszahlungen: Cents;
   /** Steuerfreie innergemeinschaftliche Lieferungen (Kz 41, E3103301) */
   kz41?: Cents;
-  /** Ausfuhrlieferungen (Kz 43, E3103801; bis 2024 zählt E3104201 mit) */
+  /** Weitere steuerfreie Umsätze mit Vorsteuerabzug: Ausfuhr, § 4 Nr. 2 bis 7 (Kz 43, E3103801; bis 2024 zählt E3104201 mit) */
   kz43?: Cents;
   /** Innergemeinschaftlicher Erwerb: Bemessung und Erwerbsteuer 19 % (Kz 89, E3100902/E3100903) */
   kz89?: Cents;

@@ -202,6 +202,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Erlöse aus im Drittland steuerbaren Leistungen | 8338 | 4338 |
 | Steuerfreie innergemeinschaftliche Lieferungen § 4 Nr. 1b UStG | 8125 | 4125 |
 | Steuerfreie Umsätze § 4 Nr. 1a UStG (Ausfuhr) | 8120 | 4120 |
+| Sonstige steuerfreie Umsätze § 4 Nr. 2 bis 7 UStG (mit Vorsteuerabzug) | 8150 | 4150 |
 | Steuerfreie Umsätze § 4 Nr. 8 ff. UStG | 8100 | 4100 |
 | Erlöse als Kleinunternehmer § 19 UStG | 8192 | 4184 |
 | Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn): 19 %, Ausfuhr, innergemeinschaftliche Lieferung, Kleinunternehmer ([Verkauf einer Anlage](anlagen.md#verkauf)) | 8820, 8827, 8828, 8829 | 4845, 4844, 4848, 4849 |
@@ -360,6 +361,7 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | `keineVSt` | 0 % | – | Ohne Vorsteuer, auch für Belege ohne Vorsteuerabzug |
 | `IGL` | 0 % | 41 | Steuerfreie innergemeinschaftliche Lieferung |
 | `Ausfuhr` | 0 % | 43 (wie Kz 48) | Steuerfreie Ausfuhrlieferung |
+| `SteuerfreiVSt` | 0 % | 43 (wie Kz 48) | Steuerfrei mit Vorsteuerabzug nach § 4 Nr. 2 bis 7 UStG |
 | `RC13bEU` | 19 % / 7 % | 46 / 47 | Steuerschuld als Leistungsempfänger, Leistung eines Unternehmers aus dem EU-Ausland (§ 13b Abs. 1 UStG) |
 | `RC13bDrittland` | 19 % / 7 % | 84 / 85 | Steuerschuld als Leistungsempfänger, Leistung eines Unternehmers aus dem Drittland (§ 13b Abs. 2 Nr. 1 UStG) |
 | `RC13bInland` | 19 % / 7 % | 84 / 85 | Steuerschuld als Leistungsempfänger, Bauleistung eines Unternehmers im Inland (§ 13b Abs. 2 Nr. 4 UStG) |

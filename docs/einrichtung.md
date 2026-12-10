@@ -376,7 +376,7 @@ Festgehalten heißt: eine Buchung, eine festgeschriebene Rechnung mit Rechnungs-
 Führst du nur Umsätze aus, die den Vorsteuerabzug ausschließen — etwa Heilbehandlung oder Unterricht nach § 4 Nr. 14 oder 21 UStG —, setzt du unter **Einstellungen › Firma** den Haken **Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)**.
 
 - Belege buchst du ab dann ohne Vorsteuer, am einzelnen Beleg änderbar; Rechnungen bleiben, wie sie sind.
-- Setze den Haken nur, wenn wirklich alle Umsätze den Abzug ausschließen: steuerfreie Umsätze nach § 4 Nr. 1 bis 7, etwa Ausfuhren und innergemeinschaftliche Lieferungen, behalten ihn (§ 15 Abs. 3 UStG).
+- Setze den Haken nur, wenn wirklich alle Umsätze den Abzug ausschließen: steuerfreie Umsätze nach § 4 Nr. 1 bis 7, etwa Ausfuhren, innergemeinschaftliche Lieferungen oder Lieferungen für die Luftfahrt, behalten ihn (§ 15 Abs. 3 UStG).
 
 Mehr unter [Belege](belege.md#ohne-vorsteuerabzug).
 

@@ -889,7 +889,7 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
       ["Übrige nicht steuerbare Umsätze (Leistungsort nicht im Inland)", "50,00"],
       ["Steuerfreie Umsätze ohne Vorsteuerabzug", "40,00"],
       ["Steuerfreie innergemeinschaftliche Lieferungen an Abnehmer mit USt-IdNr.", "500,00"],
-      ["Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhrlieferungen)", "60,00"],
+      ["Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhr, § 4 Nr. 2 bis 7)", "60,00"],
       ["Steuerpflichtige innergemeinschaftliche Erwerbe 19 %", "100,00"],
       ["Steuerpflichtige innergemeinschaftliche Erwerbe 7 %", "10,00"],
       ["Vorsteuer aus Rechnungen anderer Unternehmer", "30,00"],

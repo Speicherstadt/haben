@@ -108,6 +108,17 @@ export const TAX_TREATMENTS = {
     note: "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG).",
     ...WITHOUT_VAT,
   },
+  // § 4 Nr. 2 bis 7 UStG, etwa Lieferungen zur Ausrüstung oder Versorgung von Luftfahrzeugen (§ 8 Abs. 2): steuerfrei, der
+  // Vorsteuerabzug bleibt (§ 15 Abs. 3 Nr. 1 Buchst. a UStG). Kz 43 wie die Ausfuhr, Erlöskonto SKR03 8150 bzw. SKR04 4150,
+  // in der E-Rechnung Kategorie E mit dem Hinweis als Befreiungsgrund (#2883)
+  steuerfrei_vorsteuer: {
+    label: "Steuerfrei mit Vorsteuerabzug, z. B. für die Luftfahrt",
+    kurz: "Inland: Steuerfrei mit Vorsteuerabzug, z. B. für die Luftfahrt",
+    category: "E",
+    reasonCode: null,
+    note: "Steuerfreier Umsatz mit Vorsteuerabzug nach § 4 Nr. 2 bis 7 UStG.",
+    ...WITHOUT_VAT,
+  },
   steuerfrei: {
     label: "Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht",
     kurz: "Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht",
@@ -127,6 +138,13 @@ export const TAX_TREATMENTS = {
 } as const;
 
 export type TaxTreatment = keyof typeof TAX_TREATMENTS;
+
+/**
+ * Steuerfreie Behandlungen, die die Voranmeldung im Zeitraum der Leistung meldet, auch bei Ist (Kz 48 bzw. 43, #1312;
+ * Anleitung zur UStVA 2026: „Anzahlungen zu steuerfreien Umsätzen …“). Beim Festschreiben bekommen ihre Rechnungen das
+ * Kennzeichen exempt_rule (Trigger invoices_exempt_rule, gleiche Liste in der Migration).
+ */
+export const STEUERFREI_NACH_LEISTUNG: readonly TaxTreatment[] = ["steuerfrei", "ausfuhr", "steuerfrei_vorsteuer"];
 
 /** Der einzige Satz, den eine Position bei dieser Behandlung haben darf; null = Auswahl je Position */
 export function fixedRate(treatment: TaxTreatment): TaxRate | null {
@@ -277,6 +295,9 @@ export function treatmentIssues(
   }
   if (treatment === "steuerfrei" && !input.exemptionReason?.trim()) {
     issues.push("Bei steuerfreien Umsätzen bitte die Vorschrift angeben, z. B. „Steuerfrei nach § 4 Nr. 14 UStG“");
+  }
+  if (treatment === "steuerfrei_vorsteuer" && !input.exemptionReason?.trim()) {
+    issues.push("Bei steuerfreien Umsätzen bitte die Vorschrift angeben, z. B. „Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG“");
   }
   return issues;
 }
