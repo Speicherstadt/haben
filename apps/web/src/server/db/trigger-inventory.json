@@ -4299,8 +4299,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "2ef442b7208f3b1944829451da22d864fa5e169058c7f4a69440287afcc1d69a",
-      "definitionHash": "4c7b6c06bbc9a4e895e4d9a367c524852f658b4e67d084fa8c86c3694037e9f1"
+      "sourceHash": "b7c4bcf54986afd81263c483b1c1839cc5f9b1a5d4290f627ec32ba640f6c679",
+      "definitionHash": "28c88e830ee821651e055a1da4077e68aaede24274f37332403373623edf0a39"
     },
     {
       "name": "public.haben_check_document_cancellation()",
