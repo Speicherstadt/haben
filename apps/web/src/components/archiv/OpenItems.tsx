@@ -146,7 +146,7 @@ function CutoffForm({ cutoff, error, disabled }: { cutoff: Cutoff; error: string
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    void navigate({ to: "/archiv", search: (prev) => ({ ...prev, stichtag: value }) });
+    void navigate({ to: "/einstellungen", search: { bereich: "import", stichtag: value } });
   }
 
   const summary = `Stichtag ${formatDate(cutoff.date)}: Offen ist, was an diesem Tag offen war, auch wenn es danach bezahlt wurde. Gebucht wird zum ${formatDate(cutoff.bookingDate)}, dem ersten Tag in Haben.`;

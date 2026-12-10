@@ -1,12 +1,11 @@
 import { currentYear } from "@haben/core";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { textInAdresse } from "../../../components/ListenFilter.tsx";
 import { ArchiveFiles } from "../../../components/archiv/ArchiveFiles.tsx";
 import { DatevBookings } from "../../../components/archiv/DatevBookings.tsx";
 import { LegacyVatReports } from "../../../components/archiv/LegacyVatReports.tsx";
 import { EXACT_SEARCH, LegacyVouchers } from "../../../components/archiv/LegacyVouchers.tsx";
-import { Migration } from "../../../components/archiv/Migration.tsx";
 import { OrderDocuments } from "../../../components/archiv/OrderDocuments.tsx";
 import { getDatevBookings, getLegacyVouchers, getMigration, getOrderDocuments } from "../../../server/functions/archive.ts";
 import { getLegacyVatReports } from "../../../server/functions/sevdesk-voranmeldungen.ts";
@@ -24,7 +23,7 @@ const searchSchema = z.object({
   /** Eigene Gruppe „Aufladung ohne Bezug“ neben den Buchungen ohne passenden Beleg (#1356) */
   aufladung: z.optional(z.boolean()),
   seite: z.optional(z.int().check(z.minimum(0))),
-  /** Stichtag der Übernahme offener Posten (letzter Tag der alten Buchhaltung) */
+  /** Gehört zum Umzug unter Einstellungen › Import; alte Links leitet beforeLoad dorthin weiter */
   stichtag: z.optional(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
 });
 
@@ -32,10 +31,15 @@ export type ArchiveSearch = z.infer<typeof searchSchema>;
 
 export const Route = createFileRoute("/_app/archiv/")({
   validateSearch: searchSchema,
+  // Der Umzug steht unter Einstellungen › Import; Lesezeichen und Links auf den früheren Reiter führen dorthin
+  beforeLoad: ({ search }) => {
+    if (search.ansicht === "umzug" || search.stichtag)
+      throw redirect({ to: "/einstellungen", search: { bereich: "import", stichtag: search.stichtag }, replace: true });
+  },
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    const view = deps.ansicht ?? "umzug";
-    const migration = await getMigration({ data: { stichtag: deps.stichtag } });
+    const view = deps.ansicht ?? "belege";
+    const migration = await getMigration({ data: {} });
     const years = [...new Set([...migration.years.map((y) => y.year), ...migration.orderArchive.years])].sort((a, b) => b - a);
     const year = deps.jahr ?? years[0] ?? currentYear() - 1;
     if (view === "auftraege") {
@@ -66,7 +70,6 @@ export const Route = createFileRoute("/_app/archiv/")({
 });
 
 const VIEWS = [
-  { value: "umzug", label: "Umzug" },
   { value: "belege", label: "Belege" },
   { value: "auftraege", label: "Auftragsdokumente" },
   { value: "voranmeldungen", label: "Voranmeldungen" },
@@ -93,7 +96,7 @@ function ArchivePage() {
             to="/archiv"
             activeProps={{}}
             activeOptions={EXACT_SEARCH}
-            search={{ ansicht: view.value === "umzug" ? undefined : view.value, jahr: search.jahr }}
+            search={{ ansicht: view.value === "belege" ? undefined : view.value, jahr: search.jahr }}
             className={data.view === view.value ? "tab active" : "tab"}
             aria-current={data.view === view.value ? "page" : undefined}
           >
@@ -104,7 +107,6 @@ function ArchivePage() {
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Der Altbestand aus deinem früheren Programm, unveränderlich archiviert.
       </p>
-      {data.view === "umzug" && <Migration data={data.migration} />}
       {data.view === "belege" && (
         <LegacyVouchers
           year={data.year}
