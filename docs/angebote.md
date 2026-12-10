@@ -112,7 +112,7 @@ Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](
 - Datum heute, Zahlungsziel und Skonto wie bei einer neuen Rechnung, das E-Rechnungsformat des Kunden,
 - den Hinweis „Gemäß unserem Angebot AN-2026-001 vom …“.
 
-Vor dem Festschreiben passt du den Entwurf an, etwa die tatsächlich geleisteten Stunden. Jedes Angebot lässt sich nur einmal abrechnen; löschst du den Rechnungsentwurf, wieder. Gibt es schon eine [Rechnung zu einer Auftragsbestätigung](#rechnungen-zur-auftragsbestätigung) des Angebots, rechnest du dort weiter ab. Ein abgelehntes Angebot rechnet Haben nicht ab; mit **Antwort zurücknehmen** setzt du es wieder auf offen.
+Vor dem Festschreiben passt du den Entwurf an, etwa die tatsächlich geleisteten Stunden. Jedes Angebot lässt sich nur einmal abrechnen; löschst du den Rechnungsentwurf, wieder. Gibt es schon eine [Rechnung zu einer Auftragsbestätigung](#rechnungen-zur-auftragsbestätigung) des Angebots, fehlen hier die Knöpfe für Rechnungen; du rechnest an der Bestätigung weiter ab. Ein abgelehntes Angebot rechnet Haben nicht ab; mit **Antwort zurücknehmen** setzt du es wieder auf offen.
 
 Eigene Werkzeuge lesen Angebote und legen Entwürfe über die [REST-API](api.md#angebote) an; welche Rechte das Token dafür braucht, steht dort.
 
@@ -159,8 +159,8 @@ Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnu
 
 - Der Entwurf übernimmt Kunde, Positionen mit Einzelpreis, Rabatt und Steuersatz, Gesamtrabatt, Umsatzsteuer, Leistungszeitraum, Lieferanschrift und Bestellnummer der Bestätigung, ihre Nummer als eigene Auftragsnummer und den Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“. Die Mengen änderst du im Entwurf.
 - Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung steht, auch auf Entwürfen; stornierte zählen nicht, ihre Ersatzrechnung wieder. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung.
-- Eine Position mit festem Rabattbetrag lässt sich nur mit der ganzen Menge berechnen, eine Bestätigung mit festem Gesamtrabatt nur auf einmal über alles.
-- Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), geht das nicht; umgekehrt erstellt das Angebot dann keine Rechnung mehr.
+- Beim Anlegen nimmt Haben eine Position mit festem Rabattbetrag nur mit der ganzen Menge, eine Bestätigung mit festem Gesamtrabatt nur auf einmal über alles. Änderst du danach im Entwurf die Menge, passe den Rabatt mit an.
+- Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), fehlt der Knopf, und die Karte nennt den Grund.
 
 ## Aufbewahrung
 

@@ -6,6 +6,7 @@ import {
   confirmationDeliveryState,
   confirmationQuotePreview,
   confirmationToInvoice,
+  quoteBilledProblem,
   createOrderConfirmation,
   getOrderConfirmation,
   listDeliveryNotes,
@@ -70,7 +71,8 @@ export const getOrderConfirmationDetail = createServerFn({ method: "GET" })
       confirmationDeliveryState(data),
     ]);
     if (!confirmation || !state) throw notFound();
-    return { confirmation, deliveryNotes, lines: state.lines, invoices: state.invoices };
+    // Wird das Angebot schon am Angebot abgerechnet, fehlt der Knopf und der Grund steht an seiner Stelle (#2828)
+    return { confirmation, deliveryNotes, lines: state.lines, invoices: state.invoices, blocked: await quoteBilledProblem(confirmation.quoteId) };
   });
 
 /** Rechnungsentwurf zur Bestätigung (#2828): alles noch nicht Berechnete oder nur das Gelieferte */

@@ -180,7 +180,7 @@ export async function quoteToInvoice(
 ): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const locked = await lockQuote(tx, id);
-    const problem = quoteInvoiceProblem(locked) ?? (await confirmationInvoiceOfQuote(tx, id));
+    const problem = quoteInvoiceProblem(locked) ?? (await confirmationInvoiceOfQuote(id, tx));
     if (problem) throw new QuoteError(problem);
     // Wie die Oberfläche: Nach festgeschriebenen Abschlägen rechnet nur die Schlussrechnung ab, sonst doppelt (#2432)
     if (variant === null && finalAbschlaege(await quoteBilling(id, null, tx)).length > 0) {

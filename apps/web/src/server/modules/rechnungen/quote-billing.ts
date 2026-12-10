@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { InvoiceError } from "./invoice-error.ts";
 
@@ -90,7 +90,7 @@ export async function syncQuoteBilling(tx: Tx, quoteIds: (string | null | undefi
 }
 
 /** Rechnungen zu den Bestätigungen eines Angebots, ohne festgeschrieben stornierte; „Rechnung aus Angebot“ rechnete sonst doppelt */
-export async function confirmationInvoiceOfQuote(q: Tx, quoteId: string): Promise<string | null> {
+export async function confirmationInvoiceOfQuote(quoteId: string, q: Db | Tx = db): Promise<string | null> {
   const inv = schema.invoices;
   const [row] = await q
     .select({ number: inv.number, confirmation: schema.orderConfirmations.number })

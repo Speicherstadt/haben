@@ -2,7 +2,7 @@ import { LINE_DETAIL_MAX, type UnitLabel } from "@haben/core";
 import { texts } from "@haben/dokumente";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { schema, type Db, type Tx } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { contactPersonProblem, loadCompany, standardTexte } from "../stammdaten/index.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { mitVorlage } from "./beleg-platzhalter.ts";
@@ -115,21 +115,26 @@ function linesWithDetails<L extends { position: number; detail?: string }>(lines
  * Abschlag oder Schlussrechnung rechnen das ganze Angebot ab, eine Teilrechnung dazu rechnete doppelt.
  * ponytail: Teilrechnungen deshalb nur ohne Abschläge; verrechnen müsste sie die Schlussrechnung.
  */
-async function lockedQuote(tx: Tx, quoteId: string | null) {
+/** Grund, warum das Angebot schon am Angebot abgerechnet wird, sonst null; die Karte an der Bestätigung zeigt ihn statt des Knopfs */
+export async function quoteBilledProblem(quoteId: string | null, q: Db | Tx = db): Promise<string | null> {
   if (!quoteId) return null;
-  await lockQuotes(tx, [quoteId]);
-  const [quote] = await tx.select().from(schema.quotes).where(eq(schema.quotes.id, quoteId));
+  const [quote] = await q.select({ invoiceId: schema.quotes.invoiceId }).from(schema.quotes).where(eq(schema.quotes.id, quoteId));
   const inv = schema.invoices;
-  const [billed] = await tx
+  const [billed] = await q
     .select({ number: inv.number })
     .from(inv)
     .where(and(eq(inv.quoteId, quoteId), eq(inv.kind, "rechnung"), sql`${inv.id} not in (${cancelledIds})`))
     .limit(1);
-  if (billed || quote?.invoiceId) {
-    throw new ConfirmationInvoiceError(
-      `Das Angebot zur Auftragsbestätigung wird schon am Angebot abgerechnet${billed?.number ? ` (Rechnung ${billed.number})` : ""}; dort weiter.`,
-    );
-  }
+  if (!billed && !quote?.invoiceId) return null;
+  return `Das Angebot zur Auftragsbestätigung wird schon am Angebot abgerechnet${billed?.number ? ` (Rechnung ${billed.number})` : ""}; dort weiter.`;
+}
+
+async function lockedQuote(tx: Tx, quoteId: string | null) {
+  if (!quoteId) return null;
+  await lockQuotes(tx, [quoteId]);
+  const problem = await quoteBilledProblem(quoteId, tx);
+  if (problem) throw new ConfirmationInvoiceError(problem);
+  const [quote] = await tx.select().from(schema.quotes).where(eq(schema.quotes.id, quoteId));
   return quote ?? null;
 }
 
@@ -174,8 +179,8 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       intro: quote ? mitVorlage(quote).intro : (await standardTexte("rechnung", tx)).kopf,
       note: t.fromConfirmation(confirmation.number, t.date(confirmation.issueDate)),
       buyerOrderReference: doc.references?.buyerOrder ?? "",
-      // Die Nummer der Bestätigung ist die eigene Auftragsnummer (BT-14)
-      sellerOrderReference: confirmation.number,
+      // Eigene Auftragsnummer (BT-14) der Bestätigung, sonst ihre Nummer, wie referencesFromQuote beim Angebot
+      sellerOrderReference: doc.references?.sellerOrder || confirmation.number,
       despatchAdviceReference: "",
       taxTreatment: doc.taxTreatment ?? "regulaer",
       exemptionReason: doc.exemptionReason ?? "",

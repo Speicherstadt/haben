@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/auftragsbestaetigungen/$id")({
 });
 
 function OrderConfirmationPage() {
-  const { confirmation, deliveryNotes, lines, invoices } = Route.useLoaderData();
+  const { confirmation, deliveryNotes, lines, invoices, blocked } = Route.useLoaderData();
   const schreiben = useBereichAktiv("rechnungserstellung");
   // Ausgeblendete Lieferscheine (Einstellungen › Bereiche) nehmen den Knopf mit; vorhandene bleiben sichtbar
   const lieferscheine = useBereichAktiv("/lieferscheine");
@@ -58,7 +58,7 @@ function OrderConfirmationPage() {
         {(lieferscheine || deliveryNotes.length > 0) && (
           <DeliveryNotesCard notes={deliveryNotes} confirmationId={confirmation.id} canCreate={schreiben && lieferscheine} />
         )}
-        <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} />
+        <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} blocked={blocked} />
       </div>
     </>
   );

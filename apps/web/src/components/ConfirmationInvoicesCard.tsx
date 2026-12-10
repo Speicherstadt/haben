@@ -35,11 +35,14 @@ export function ConfirmationInvoicesCard({
   lines,
   invoices,
   canCreate,
+  blocked,
 }: {
   confirmationId: string;
   lines: Line[];
   invoices: Invoice[];
   canCreate: boolean;
+  /** Grund, warum hier keine Rechnung entsteht (das Angebot wird am Angebot abgerechnet); null = keiner */
+  blocked: string | null;
 }) {
   const navigate = useNavigate();
   const create = useServerFn(invoiceFromConfirmation);
@@ -76,9 +79,11 @@ export function ConfirmationInvoicesCard({
           </div>
         ))
       )}
-      {/* Ist alles berechnet, fehlt der Knopf, und der Satz steht an seiner Stelle (DESIGN.md, Gesperrte Knöpfe) */}
+      {/* Geht es nicht oder ist alles berechnet, fehlt der Knopf, und der Satz steht an seiner Stelle (DESIGN.md, Gesperrte Knöpfe) */}
       {canCreate &&
-        (open ? (
+        (blocked ? (
+          <p className="small muted">{blocked}</p>
+        ) : open ? (
           <div className="actions">
             <div className="split-btn">
               <button type="button" className="btn" onClick={() => void onCreate("offen")} disabled={busy}>

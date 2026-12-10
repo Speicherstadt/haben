@@ -112,6 +112,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API POST /auftragsbestaetigungen/{id}/re
     expect((await call("POST", path(), {})).status).toBe(409);
   });
 
+  it("POST /rechnungen kennt den Bezug zur Bestätigung nicht", async () => {
+    expect(Object.keys((await import("./schemas.ts")).lineInputSchema.shape)).not.toContain("confirmationPosition");
+  });
+
   it("unbekannte Position und unbekannte Bestätigung", async () => {
     const wrong = await call("POST", path(), { quantities: [{ position: 9, quantity: 1_000 }] });
     expect(wrong.status).toBe(422);
