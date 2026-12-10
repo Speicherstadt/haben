@@ -94,6 +94,7 @@ function bezeichnung(von: string, bis: string): string {
 /** Das Wirtschaftsjahr, zu dem ein Datum gehört */
 export function wirtschaftsjahrZu(datum: string, einstellung: WirtschaftsjahrEinstellung): Wirtschaftsjahr {
   pruefeWirtschaftsjahrEinstellung(einstellung);
+  if (!istDatum(datum)) throw new RangeError(`${datum} ist kein Datum.`);
   const { gruendung } = einstellung;
   if (gruendung && datum < gruendung) throw new RangeError(`${datum} liegt vor der Gründung am ${gruendung}.`);
   const umstellung = einstellung.umstellungen?.findLast((u) => u.ab <= datum);
