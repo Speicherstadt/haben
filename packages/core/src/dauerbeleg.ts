@@ -5,6 +5,7 @@
  */
 import { verweisIssues } from "./beleg-positionen.ts";
 import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
+import { flaecheIssues, type Allocation } from "./privatanteil-flaeche.ts";
 import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
 import { recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
@@ -44,6 +45,11 @@ export interface DauerbelegBetrag {
   key?: string;
   /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
   parentKey?: string | null;
+  /**
+   * Nur an einer Entnahme: wie ihr Betrag entstand (#2812), gleiche Form wie `document_splits.allocation` (#2796). Der Lauf
+   * gibt sie an die Position des Belegs weiter; fehlt sie, ist der Privatanteil wie bisher ein Betrag ohne Herkunft.
+   */
+  allocation?: Allocation | null;
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
@@ -55,6 +61,8 @@ export interface DauerbelegPosition {
   tax: Cents;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Position in derselben Liste (schreibePositionen, verweisIssues) */
   parentId?: number;
+  /** Nur an einem Privatanteil: die Fläche, aus der ihr Betrag entstand (#2812) */
+  allocation?: Allocation | null;
 }
 
 const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
@@ -83,6 +91,7 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
       net: a.net,
       tax: a.tax,
       ...(parentId === undefined ? {} : { parentId }),
+      ...(a.allocation ? { allocation: a.allocation } : {}),
     };
   });
 }
@@ -188,6 +197,8 @@ export function dauerbelegProbleme(vorlage: {
   if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== undefined && a.category !== PRIVATENTNAHME))
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
   probleme.push(...verweisProbleme(vorlage.amounts));
+  // Die Fläche gehört an die Entnahme und muss zu ihrer Ausgangsposition passen (#2812); dieselbe Prüfung wie am Beleg
+  probleme.push(...flaecheIssues(dauerbelegPositionen({ category: vorlage.category, amounts: vorlage.amounts })));
   if (vorlage.kleinbetrag) {
     probleme.push(...kleinbetragProbleme(vorlage));
     return probleme;
