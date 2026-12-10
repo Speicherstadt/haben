@@ -451,6 +451,7 @@ test("Rechnung zur Auftragsbestätigung: übernimmt das noch nicht Berechnete, d
   await expect(karte).toContainText("Noch keine Rechnung");
   await karte.getByRole("button", { name: "Rechnung erstellen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  const entwurf = new URL(page.url()).pathname;
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Bausatz Beta");
   await expect(page.getByLabel("Menge Position 1")).toHaveValue("1");
   // Speichern im Editor behält den Bezug zur Bestätigung; mehr als bestätigt ist ein Hinweis, keine Sperre
@@ -463,6 +464,11 @@ test("Rechnung zur Auftragsbestätigung: übernimmt das noch nicht Berechnete, d
   await expect(karte).toContainText("Alle Positionen stehen schon auf Rechnungen.");
   await expect(karte.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
   await ohneAxeVerstoesse(page, [bestaetigung]);
+  // Aufräumen: Spätere Tests nehmen die erste Rechnung der Liste und erwarten eine festgeschriebene
+  await gehe(page, entwurf);
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/rechnungen(?:\?|$)/);
 });
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
