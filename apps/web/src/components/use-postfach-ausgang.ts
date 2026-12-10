@@ -1,11 +1,17 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { readForeignInvoice } from "../server/functions/fremdrechnung.ts";
-import { discardInboxOutgoing, getInboxOutgoing } from "../server/functions/inbox.ts";
+import { adoptInboxOutgoingUnambiguous, checkInboxOutgoingUnambiguous, discardInboxOutgoing, getInboxOutgoing } from "../server/functions/inbox.ts";
 import type { Read } from "./ForeignInvoiceImport.tsx";
-import { dateiOf, eingeliefertOf } from "./postfach-ausgang-helfer.ts";
+import { dateiOf, eingeliefertOf, nummerOf } from "./postfach-ausgang-helfer.ts";
 
 export type Eintrag = Awaited<ReturnType<typeof getInboxOutgoing>>[number];
+
+/** Ein geprüfter Eintrag für „Alle eindeutigen übernehmen“: eindeutig mit Nummer, Kunde und Betrag, sonst mit Grund */
+export type Geprueft = Awaited<ReturnType<typeof checkInboxOutgoingUnambiguous>>[number];
+
+/** Was „Alle eindeutigen übernehmen“ erledigt hat und was mit welchem Grund ins Formular geht */
+export type Uebernahme = { uebernommen: number; offen: { id: string; nummer: string; grund: string }[] };
 
 /** Das offene Formular zum Übernehmen: die Datei, was Haben daraus liest, welcher Eintrag dazugehört und woher er kam */
 type Offen = { file: File; data: Read; postfach: string; quelle: string };
@@ -26,6 +32,14 @@ export function usePostfachAusgang() {
   /** Was nach der Rechnung im Formular noch folgt; null: eine einzelne Rechnung, danach geht es zu ihr */
   const [danach, setDanach] = useState<string[] | null>(null);
   const [verwerfen, setVerwerfen] = useState<string[] | null>(null);
+  /** Offene Rückfrage von „Alle eindeutigen übernehmen“ mit allen geprüften Einträgen; null = keine */
+  const [eindeutige, setEindeutige] = useState<Geprueft[] | null>(null);
+  const [uebernahme, setUebernahme] = useState<Uebernahme | null>(null);
+
+  /** Die Nummer aus der E-Rechnung, sonst aus dem Dateinamen wie in der Tabelle */
+  const nummerFuer = (id: string, nummer: string | null) => nummer ?? nummerOf(liste.find((e) => e.id === id)?.filename ?? "");
+  const offenOf = (ergebnis: readonly ({ id: string; nummer: string | null } & ({ grund: string } | object))[]) =>
+    ergebnis.flatMap((e) => ("grund" in e ? [{ id: e.id, nummer: nummerFuer(e.id, e.nummer), grund: e.grund }] : []));
 
   async function laden() {
     try {
@@ -88,6 +102,45 @@ export function usePostfachAusgang() {
     }
   }
 
+  /** „Alle eindeutigen übernehmen“, erster Schritt: prüfen und die Rückfrage öffnen; ist nichts eindeutig, nur die Gründe nennen */
+  async function eindeutigePruefen(ids: string[]) {
+    setBusy(true);
+    setError(null);
+    setUebernahme(null);
+    try {
+      const geprueft = await checkInboxOutgoingUnambiguous({ data: { ids } });
+      if (geprueft.some((g) => g.eindeutig)) setEindeutige(geprueft);
+      else setUebernahme({ uebernommen: 0, offen: offenOf(geprueft) });
+    } catch (e) {
+      setError(meldung(e, "Die wartenden Ausgangsrechnungen lassen sich nicht prüfen."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Nach der Bestätigung: übernehmen, dann öffnen die übrigen Einträge nacheinander im Formular */
+  async function eindeutigeBestaetigt() {
+    const geprueft = eindeutige ?? [];
+    setEindeutige(null);
+    setBusy(true);
+    setError(null);
+    let rest: string[] = [];
+    try {
+      const ergebnis = await adoptInboxOutgoingUnambiguous({ data: { ids: geprueft.filter((g) => g.eindeutig).map((g) => g.id) } });
+      const erledigt = new Set(ergebnis.flatMap((e) => ("invoiceId" in e ? [e.id] : [])));
+      const offen = [...offenOf(geprueft), ...offenOf(ergebnis)];
+      setUebernahme({ uebernommen: erledigt.size, offen });
+      rest = offen.map((e) => e.id);
+    } catch (e) {
+      setError(meldung(e, "Die Ausgangsrechnungen ließen sich nicht übernehmen."));
+    } finally {
+      setBusy(false);
+      await laden();
+      void router.invalidate();
+    }
+    if (rest.length > 0) await oeffnen(rest);
+  }
+
   /** Nach einer übernommenen Rechnung der Reihe: die nächste öffnen, nach der letzten die Liste neu laden */
   function weiter() {
     if (!danach || danach.length === 0) return schliessen();
@@ -125,6 +178,11 @@ export function usePostfachAusgang() {
     oeffnen,
     ansehen,
     verwerfenBestaetigt,
+    eindeutige,
+    setEindeutige,
+    uebernahme,
+    eindeutigePruefen,
+    eindeutigeBestaetigt,
     weiter,
     schliessen,
   };

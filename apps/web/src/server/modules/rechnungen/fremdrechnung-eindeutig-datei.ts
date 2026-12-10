@@ -17,10 +17,7 @@ export async function eindeutigeFremdrechnung(
   const faelligkeitGenannt = read !== null && read !== "unlesbar" && Boolean(read.invoice.dueDate || (geparst?.success && geparst.data.dueDate));
   const ergebnis = eindeutigeAngaben(proposal, read, { kleinunternehmer: (await loadCompany()).kleinunternehmer, faelligkeitGenannt });
   if ("grund" in ergebnis) return { eindeutig: false, nummer, grund: ergebnis.grund };
-  const [kontakt] = await db
-    .select({ name: schema.contacts.name })
-    .from(schema.contacts)
-    .where(eq(schema.contacts.id, ergebnis.angaben.contactId));
+  const [kontakt] = await db.select({ name: schema.contacts.name }).from(schema.contacts).where(eq(schema.contacts.id, ergebnis.angaben.contactId));
   if (!kontakt) return { eindeutig: false, nummer, grund: "Der Kunde fehlt." };
   const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
   return { eindeutig: true, angaben: ergebnis.angaben, nummer: proposal.number, kunde: kontakt.name, brutto };

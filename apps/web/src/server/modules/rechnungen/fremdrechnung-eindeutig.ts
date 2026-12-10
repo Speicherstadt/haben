@@ -48,7 +48,9 @@ export function eindeutigeAngaben(
   if (proposal.warnings.length > 0) return { grund: proposal.warnings.join(" ") };
   if (!proposal.contactId) {
     return {
-      grund: proposal.buyerName ? `Zu „${proposal.buyerName}“ gibt es keinen eindeutigen Kunden.` : "Die E-Rechnung nennt keinen Kunden, der zu einem Kontakt passt.",
+      grund: proposal.buyerName
+        ? `Zu „${proposal.buyerName}“ gibt es keinen eindeutigen Kunden.`
+        : "Die E-Rechnung nennt keinen Kunden, der zu einem Kontakt passt.",
     };
   }
   if (!faelligkeitGenannt) return { grund: "Die Rechnung nennt kein Fälligkeitsdatum." };

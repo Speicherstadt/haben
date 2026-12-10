@@ -121,7 +121,9 @@ describe("Eindeutige Ausgangsrechnung aus dem Fremdsystem", () => {
 
   it("Storno und Gutschrift gehen einzeln", () => {
     const storno = vorschlag({ cancels: { invoiceId: KUNDE } as unknown as ForeignInvoiceProposal["cancels"] });
-    expect(eindeutigeAngaben(storno, datei([{ category: "S", rate: 1900 }]), regulaer)).toEqual({ grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln." });
+    expect(eindeutigeAngaben(storno, datei([{ category: "S", rate: 1900 }]), regulaer)).toEqual({
+      grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln.",
+    });
     expect(eindeutigeAngaben(vorschlag(), datei([{ category: "S", rate: 1900 }], true), regulaer)).toEqual({
       grund: "Ein Storno oder eine Gutschrift übernimmst du einzeln.",
     });

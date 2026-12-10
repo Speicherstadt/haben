@@ -63,7 +63,11 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
   /** ZUGFeRD aus dem Shop: eine Bestellung zu 25,13 € netto, 19 % USt 4,77 € (25,13 × 0,19 = 4,7747), brutto 29,90 € */
   const bestellung = (number: string) =>
     buildEInvoice(
-      sampleDocument({ number, buyer: webshop, lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_513, taxRate: 1900 }] }),
+      sampleDocument({
+        number,
+        buyer: webshop,
+        lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_513, taxRate: 1900 } as const],
+      }),
     ).then((r) => r.pdf);
 
   /** Wie POST /rechnungen/extern; ohne Angaben gilt allein die Datei */
@@ -121,7 +125,9 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
       });
       // Verwendungszweck aus der E-Rechnung (BT-83) für den Bankabgleich (#2554)
       expect(perFormular.rechnungen).toMatchObject([{ number: "SHOP-1042", status: "final", tax_treatment: "regulaer", payment_reference: "SHOP-1042" }]);
-      expect(await sql`select status, invoice_id from inbox_outgoing`).toEqual([{ status: "uebernommen", invoice_id: (ergebnis as { invoiceId: string }).invoiceId }]);
+      expect(await sql`select status, invoice_id from inbox_outgoing`).toEqual([
+        { status: "uebernommen", invoice_id: (ergebnis as { invoiceId: string }).invoiceId },
+      ]);
     },
     60_000,
   );
@@ -130,8 +136,8 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     await firma("SKR04", "ist");
     // 100,00 € zu 19 % (19,00 €) und 50,00 € zu 7 % (3,50 €), brutto 172,50 €
     const lines = [
-      { description: "Kurs", quantity: 1000, unit: "Stk.", unitPrice: 10_000, taxRate: 1900 },
-      { description: "Buch", quantity: 1000, unit: "Stk.", unitPrice: 5_000, taxRate: 700 },
+      { description: "Kurs", quantity: 1000, unit: "Stk.", unitPrice: 10_000, taxRate: 1900 } as const,
+      { description: "Buch", quantity: 1000, unit: "Stk.", unitPrice: 5_000, taxRate: 700 } as const,
     ];
     const pdf = (await buildEInvoice(sampleDocument({ number: "SHOP-2001", buyer: webshop, lines }))).pdf;
     const eintrag = await einliefern(pdf, "SHOP-2001.pdf");
@@ -148,7 +154,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
 
   it("Kleinunternehmer (SKR03, Soll): E-Rechnung mit Kategorie E nach § 19 UStG, ohne Umsatzsteuer", async () => {
     await firma("SKR03", "soll", true);
-    const lines = [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_990, taxRate: 0 }];
+    const lines = [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_990, taxRate: 0 } as const];
     const pdf = (await buildEInvoice(sampleDocument({ number: "KU-1", buyer: webshop, lines, taxTreatment: "kleinunternehmer" }))).pdf;
     const eintrag = await einliefern(pdf, "KU-1.pdf");
     expect(await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand)).toMatchObject([{ invoiceId: expect.any(String) }]);
@@ -160,7 +166,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
   it("Kleinunternehmergrenze: die Rechnung mit Rückfrage bleibt offen, nichts gebucht", async () => {
     await firma("SKR03", "ist", true);
     // 120.000 € im laufenden Jahr: über der Grenze von 100.000 € (§ 19 Abs. 1 UStG), Haben fragt nach
-    const lines = [{ description: "Großauftrag", quantity: 1000, unit: "Psch.", unitPrice: 12_000_000, taxRate: 0 }];
+    const lines = [{ description: "Großauftrag", quantity: 1000, unit: "Psch.", unitPrice: 12_000_000, taxRate: 0 } as const];
     const pdf = (await buildEInvoice(sampleDocument({ number: "KU-GROSS", buyer: webshop, lines, taxTreatment: "kleinunternehmer" }))).pdf;
     const eintrag = await einliefern(pdf, "KU-GROSS.pdf");
     expect(await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand)).toEqual([
