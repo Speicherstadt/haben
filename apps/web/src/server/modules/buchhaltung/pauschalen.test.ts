@@ -106,7 +106,8 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
       expect(steuer[0]!.n).toBe(0);
       const bern = await pauschalen.createPauschale(
         actor,
-        { art: "verpflegung", date: "2026-04-21", description: "Workshop", tag: "ganztag", ausland: "Schweiz – Bern" },
+        // BMF 23.12.2014 Rn. 12 (EStH 2025, Anhang 16 XVII): kostenloses Kundenfrühstück kürzt die Pauschale des Unternehmers nicht.
+        { art: "verpflegung", date: "2026-04-21", description: "Workshop", tag: "ganztag", ausland: "Schweiz – Bern", fruehstueck: true },
         today,
       );
       expect(bern.amount).toBe(8200);
