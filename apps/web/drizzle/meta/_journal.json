@@ -3249,6 +3249,20 @@
       "when": 1796908413986,
       "tag": "0463_vermerk_alte_buchhaltung",
       "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796926578427,
+      "tag": "0464_wirtschaftsjahr_beginn",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1796926850895,
+      "tag": "0465_wirtschaftsjahr_funktionen",
+      "breakpoints": true
     }
   ]
 }

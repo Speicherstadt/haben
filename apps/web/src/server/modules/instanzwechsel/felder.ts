@@ -102,6 +102,7 @@ export const FELDER = {
     {
       id: EINE_ZEILE,
       journalAb: "Gelesen wird es nicht mehr (#1116), es entfällt mit modules/umstellung",
+      wirtschaftsjahrBeginn: "Noch nicht einstellbar, überall 1; kommt mit der Einstellung in den Firmendaten in den Export (#2881)",
       calendarTokenHash: "Kalender-Abo der Fristen ist ein Zugang, in der neuen Instanz neu anlegen",
       calendarTokenCreatedBy: "Gehört zum Kalender-Abo",
       calendarTokenResponsibleId: "Gehört zum Kalender-Abo",
