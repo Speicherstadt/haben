@@ -12,7 +12,7 @@ import { addDays } from "./holidays.ts";
  * Januar). Eine Umstellung (§ 8b Satz 2 Nr. 2 EStDV) ändert den Beginnmonat ab `ab`,
  * ohne den Beginnmonat davor zu ändern: Sie beginnt dort, wo nach der alten Regel ein Wirtschaftsjahr begonnen hätte, und
  * das erste Wirtschaftsjahr danach endet am nächsten Ende nach der neuen Regel (Rumpfwirtschaftsjahr). Das erste
- * Wirtschaftsjahr beginnt am Gründungstag (§ 8b Satz 2 Nr. 1 EStDV), bei GmbH und UG dem Tag der notariellen Beurkundung;
+ * Wirtschaftsjahr beginnt am Gründungstag (§ 8b Satz 2 Nr. 1 EStDV), `company.founded_on` (Bedeutung bei GmbH und UG: #2880);
  * Daten davor gehören zu keinem Wirtschaftsjahr der Firma.
  *
  * Ein Wirtschaftsjahr ist durch sein Ende (`bis`, den Abschlussstichtag) bestimmt. „Jahr“ ist das Kalenderjahr, in dem es

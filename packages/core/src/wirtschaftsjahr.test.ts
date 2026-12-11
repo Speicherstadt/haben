@@ -103,7 +103,7 @@ describe("Rumpfwirtschaftsjahr bei Gründung (§ 8b Satz 2 Nr. 1 EStDV)", () => 
     expect(wirtschaftsjahrBis("2025-09-30", ab("2026-03-15"))).toBeNull();
   });
 
-  it("AfA im Rumpfwirtschaftsjahr wie in einem vollen Jahr mit leerem Anfang: Anschaffung im April, 6 Monate bis 30.09.", () => {
+  it("Rumpfwirtschaftsjahr ab Gründung im März: vom April bis zum 30.09. sind es 6 Monate", () => {
     const wj = wirtschaftsjahr(2026, ab("2026-03-15"))!;
     expect(monthIndex(wj.bis) - monthIndex("2026-04-20") + 1).toBe(6);
   });
