@@ -106,10 +106,17 @@ const MAX_TEILSUMMEN = 4096;
  * eine eigene Zeile, daneben können Positionen zu 0 % stehen; deshalb jede Auswahl, nicht nur die Summe aller.
  */
 function fuelltLuecke(betraege: readonly Cents[], luecke: Cents, toleranz: Cents): boolean {
-  let summen = new Set<number>([0]);
-  for (const betrag of betraege) {
-    summen = new Set([...summen, ...[...summen].map((s) => s + betrag)]);
-    if (summen.size > MAX_TEILSUMMEN) return true;
-  }
-  return [...summen].some((s) => s !== 0 && Math.abs(s - luecke) <= toleranz);
+  const summen = teilsummen(betraege);
+  return summen === null || [...summen].some((s) => s !== 0 && Math.abs(s - luecke) <= toleranz);
+}
+
+/** Alle Teilsummen der Beträge, auch die leere (0); null, sobald es mehr als MAX_TEILSUMMEN werden */
+function teilsummen(betraege: readonly Cents[]): Set<number> | null {
+  return betraege.reduce<Set<number> | null>((summen, betrag) => (summen === null ? null : mitBetrag(summen, betrag)), new Set([0]));
+}
+
+/** Die Teilsummen ohne und mit `betrag`; null, wenn es mehr als MAX_TEILSUMMEN werden */
+function mitBetrag(summen: ReadonlySet<number>, betrag: Cents): Set<number> | null {
+  const mit = new Set([...summen, ...[...summen].map((s) => s + betrag)]);
+  return mit.size > MAX_TEILSUMMEN ? null : mit;
 }

@@ -75,12 +75,13 @@ export function mitBemessungWieHeute(
   const add = (code: string | null, betrag: Cents) => {
     if (code) korrektur.set(code, (korrektur.get(code) ?? 0) + betrag);
   };
-  let privat = 0;
   for (const z of zeilen) {
     if (steuer.has(z.account)) add(steuer.get(z.account) ?? z.taxCode, -(z.credit - z.debit));
     else if (vorsteuer.has(z.account)) add(vorsteuer.get(z.account)!, z.debit - z.credit);
-    else if (z.account === a.privatentnahmen) privat += z.debit - z.credit;
   }
+  const privat = zeilen
+    .filter((z) => !steuer.has(z.account) && !vorsteuer.has(z.account) && z.account === a.privatentnahmen)
+    .reduce((sum, z) => sum + (z.debit - z.credit), 0);
   if (aufwand.size === 1) add([...aufwand.keys()][0]!, privat);
   else if (privat !== 0) {
     // Erwerb zu 19 % und 7 % mit Privatanteil: Aus dem Journal allein lässt sich der private Teil keinem Satz centgenau
