@@ -22,6 +22,8 @@ function OrderConfirmationsPage() {
   const { data, total, alle, limit, offset } = Route.useLoaderData();
   const { suche, seite = 1 } = Route.useSearch();
   const navigate = Route.useNavigate();
+  // Gesucht wird mit dem gekürzten Text, nicht mit dem rohen aus der Adresse
+  const { suche: gesucht } = Route.useLoaderDeps();
   // Gesucht wird auf dem Server; die Adresse bekommt den Text nach einer kurzen Pause, eine neue Suche beginnt auf Seite 1
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche }, replace: true, resetScroll: false }), "suche", 100);
   return (
@@ -61,9 +63,9 @@ function OrderConfirmationsPage() {
               Neue Auftragsbestätigung
             </Link>
           </>
-        ) : data.length === 0 && suche ? (
+        ) : total === 0 && gesucht ? (
           <p className="muted" style={{ margin: 0 }}>
-            Keine Auftragsbestätigung passt zu „{suche}“.{" "}
+            Keine Auftragsbestätigung passt zu „{gesucht}“.{" "}
             <Link
               to="/auftragsbestaetigungen"
               onClick={(event) => {
