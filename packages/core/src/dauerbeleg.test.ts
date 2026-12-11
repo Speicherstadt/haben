@@ -5,6 +5,7 @@ import {
   dauerbelegPositionen,
   dauerbelegProbleme,
   dauerbelegSummen,
+  dauerbelegText,
   faelligeTermine,
   folgeTermin,
   KLEINBETRAG_AUFTEILUNG,
@@ -139,6 +140,19 @@ describe("Dauerbelege: Verweis des Privatanteils in der Vorlage (#1975)", () => 
     const ohne = { ...entnahme, parentKey: undefined };
     expect(dauerbelegProbleme({ ...vorlage, amounts: [telefon, ohne] })).toEqual([]);
     expect(dauerbelegPositionen({ category: "telefon", amounts: [telefon, ohne] }).map((p) => p.parentId)).toEqual([undefined, undefined]);
+  });
+});
+
+describe("Dauerbelege: Platzhalter (#2855)", () => {
+  it("Bezug ist der Termin: Quartal, Monat und Jahr des Belegs", () => {
+    expect(dauerbelegText("Prämie {quartal} {jahr}", "2026-12-10")).toBe("Prämie Q4 2026");
+    expect(dauerbelegText("Miete {monat} {jahr}", "2026-03-31")).toBe("Miete März 2026");
+    expect(dauerbelegText("{zeitraum}", "2027-01-15")).toBe("Januar 2027");
+  });
+
+  it("ein Text ohne Platzhalter bleibt, wie er ist", () => {
+    expect(dauerbelegText("MV-2026-17", "2026-08-31")).toBe("MV-2026-17");
+    expect(dauerbelegText("", "2026-08-31")).toBe("");
   });
 });
 

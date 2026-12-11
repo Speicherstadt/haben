@@ -1,4 +1,4 @@
-import { type Allocation, flaecheMoeglich, flaechenSatz, formatQuantity, type Millis, parseQuantity, prozentText } from "@haben/core";
+import { type Allocation, flaecheMoeglich, flaechenSatz, flaechenTeile, formatQuantity, type Millis, parseQuantity, prozentText } from "@haben/core";
 
 /*
  * Fläche einer Position (#2721, #2812, docs/adr/positionen-allocation.md): Die Unterzeile trägt statt eines
@@ -48,6 +48,12 @@ export function flaecheAendern(f: FlaecheText): { flaeche: FlaecheText; prozent:
 export function flaecheAlsAllocation(f: FlaecheText): Allocation | null {
   const gelesen = flaecheFehler(f) ? null : flaecheLesen(f);
   return gelesen ? { kind: "area", ...gelesen } : null;
+}
+
+/** Die Entnahme aus der Fläche, aus dem ganzen Betrag der Position (flaechenTeile, B2); null, solange etwas fehlt */
+export function entnahmeAusFlaeche(netto: { net: number; tax: number } | undefined, f: FlaecheText): { net: number; tax: number } | null {
+  const allocation = flaecheAlsAllocation(f);
+  return allocation && netto ? (flaechenTeile(netto, allocation)?.private ?? null) : null;
 }
 
 /** Aus der gespeicherten Angabe; null bei einer anderen Art */

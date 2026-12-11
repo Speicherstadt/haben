@@ -23,7 +23,8 @@
     "./scripts/felder/keine-nackte-auswahl.grit",
     "./scripts/tabellen/keine-nackte-tabelle.grit",
     "./scripts/einheiten/kein-as-einheit.grit",
-    "./scripts/warten/keine-feste-wartezeit.grit"
+    "./scripts/warten/keine-feste-wartezeit.grit",
+    "./scripts/karten/keine-eigene-breite.grit"
   ],
   "linter": {
     "enabled": true,

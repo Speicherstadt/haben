@@ -49,7 +49,7 @@ export function ForeignInvoiceImport({
   }
 
   return (
-    <section className="card form-card" aria-labelledby="fremdrechnung-heading" style={{ maxWidth: 720 }}>
+    <section className="card form-card" aria-labelledby="fremdrechnung-heading">
       <div className="form-card-head">
         <h2 id="fremdrechnung-heading">Ausgangsrechnung hochladen</h2>
         <p className="muted">

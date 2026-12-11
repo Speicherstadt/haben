@@ -8,7 +8,7 @@ import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategor
 import { flaecheIssues, type Allocation } from "./privatanteil-flaeche.ts";
 import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
-import { recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
+import { fillPlaceholders, recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
 
 /** aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = endgültig (Enddatum erreicht oder von Hand) */
 export const DAUERBELEG_STATUS = {
@@ -129,6 +129,15 @@ function verweisProbleme(amounts: readonly DauerbelegBetrag[]): string[] {
  */
 export function dauerbelegPeriode(termin: string, recurrence: Recurrence): string {
   return recurrenceParts(recurrence).weeks === null ? `${termin.slice(0, 7)}-01` : termin;
+}
+
+/**
+ * Platzhalter in Vertragsnummer, Notiz und Beschreibung der Positionen (#2855), dieselben wie bei wiederkehrenden Rechnungen
+ * (RECURRING_PLACEHOLDERS). Bezug ist der Termin, wie das Rechnungsdatum einer wiederkehrenden Rechnung ohne
+ * Leistungszeitraum: Ob ein Abo den Monat davor oder danach abdeckt, weiß die Vorlage nicht.
+ */
+export function dauerbelegText(text: string, termin: string): string {
+  return fillPlaceholders(text, { from: termin, to: termin });
 }
 
 /** Alle fälligen Termine bis einschließlich heute, höchstens bis zum Enddatum; verpasste werden nachgeholt */

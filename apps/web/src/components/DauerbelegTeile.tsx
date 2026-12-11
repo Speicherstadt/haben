@@ -1,10 +1,10 @@
 import {
   flaecheMoeglich,
-  flaechenTeile,
   formatEuro,
   ownerLabels,
   PRIVATENTNAHME,
   RECURRENCE_KEYS,
+  RECURRING_PLACEHOLDERS,
   RECURRENCES,
   type Recurrence,
   recurrenceParts,
@@ -14,7 +14,7 @@ import {
 import type { RefObject } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
 import { satzVergeben, zeilenKategorie } from "../lib/dauerbeleg.ts";
-import { flaecheAendern, flaecheAlsAllocation } from "../lib/flaeche.ts";
+import { entnahmeAusFlaeche, flaecheAendern, LEERE_FLAECHE } from "../lib/flaeche.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { DauerbelegFlaeche, DauerbelegFlaechePunkt } from "./DauerbelegFlaeche.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
@@ -41,6 +41,9 @@ type TeilProps = { v: DauerbelegState; set: (patch: Partial<DauerbelegState>) =>
 /** Aus eigenem Geld bezahlt heißt je nach Rechtsform Privateinlage oder Verrechnungskonto des Gesellschafters */
 const paymentLabels = (rechtsform: Rechtsform) =>
   ({ bank: "Über das Geschäftskonto (Bankabgleich)", privat: ownerLabels(rechtsform).documentPaid, kasse: "Bar aus der Kasse" }) as const;
+
+/** Wie bei wiederkehrenden Rechnungen (#2855); Haben ersetzt sie beim Anlegen jedes Belegs mit dessen Termin */
+const PLATZHALTER_HINWEIS = `Platzhalter: ${Object.keys(RECURRING_PLACEHOLDERS).join(", ")}, bezogen auf den Termin des Belegs.`;
 
 export function DauerbelegAllgemein({
   v,
@@ -127,7 +130,7 @@ export function DauerbelegAllgemein({
           )}
         </Field>
       </div>
-      <Field label="Vertrags- oder Kundennummer (optional)" hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich.">
+      <Field label="Vertrags- oder Kundennummer (optional)" hint={`Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich. ${PLATZHALTER_HINWEIS}`}>
         {(control) => <input {...control} value={v.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={100} />}
       </Field>
     </section>
@@ -272,13 +275,7 @@ export function DauerbelegBetraege(props: {
   // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Zeile hinzufügen (#2816)
   const satzFrei = RATES.some((r) => !satzVergeben(amounts, v.category, r));
   /** Die Entnahme, die aus der Fläche folgt: aus dem ganzen Betrag der Position (flaechenTeile, B2) */
-  const entnahmeVon = (ausgang: Betragszeile, anteil: Betragszeile) => {
-    const i = amounts.indexOf(ausgang);
-    const allocation = anteil.flaeche ? flaecheAlsAllocation(anteil.flaeche) : null;
-    const ganz = parsed[i];
-    if (!allocation || !ganz) return null;
-    return flaechenTeile({ net: ganz.net, tax: ganz.tax }, allocation)?.private ?? null;
-  };
+  const entnahmeVon = (ausgang: Betragszeile, anteil: Betragszeile) => entnahmeAusFlaeche(parsed[amounts.indexOf(ausgang)], anteil.flaeche ?? LEERE_FLAECHE);
   return (
     <section className="form-section" aria-labelledby="dauerbeleg-betraege">
       <h2 id="dauerbeleg-betraege">Beträge je Termin</h2>
@@ -392,7 +389,7 @@ export function DauerbelegBetraege(props: {
         Je Termin: {formatEuro(sums.net)} netto{nachweis !== "keine" ? ` + ${formatEuro(sums.tax)} Umsatzsteuer` : ""} ={" "}
         <strong>{formatEuro(sums.gross)}</strong>
       </p>
-      <Field label="Notiz an jedem Beleg (optional)">
+      <Field label="Notiz an jedem Beleg (optional)" hint="Platzhalter wie bei der Vertragsnummer.">
         {(control) => <textarea {...control} value={v.note} onChange={(e) => set({ note: e.target.value })} maxLength={2000} rows={2} />}
       </Field>
     </section>

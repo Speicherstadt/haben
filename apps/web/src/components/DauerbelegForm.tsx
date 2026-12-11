@@ -11,6 +11,7 @@ import {
 } from "@haben/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
+import { DauerbelegVorschau } from "./DauerbelegVorschau.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import {
   aendereBetragszeile,
@@ -155,7 +156,7 @@ export function DauerbelegForm({
 
   return (
     <>
-      <form ref={form} className="card form-card form-narrow" onSubmit={submit} aria-label="Dauerbeleg" noValidate>
+      <form ref={form} className="card form-card" onSubmit={submit} aria-label="Dauerbeleg" noValidate>
         {/* Gesperrt, solange gespeichert oder pausiert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im
             `key` neu auf, und was man bis dahin tippt, ginge verloren (#1793) */}
         <fieldset className="fieldset-plain" disabled={busy}>
@@ -201,6 +202,7 @@ export function DauerbelegForm({
             addRate={addRate}
             addFlaeche={addFlaeche}
           />
+          <DauerbelegVorschau v={v} gross={sums.gross} />
         </fieldset>
         <div className="actions form-footer">
           <button type="submit" className="btn btn-primary" disabled={busy}>

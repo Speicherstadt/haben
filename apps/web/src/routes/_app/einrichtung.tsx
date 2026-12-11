@@ -83,7 +83,7 @@ function EinrichtungPage() {
           <h1>{erneut ? "Fragen zur Einrichtung" : "Haben einrichten"}</h1>
         </div>
       </div>
-      <form className="card form-card form-narrow einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
+      <form className="card form-card einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
         <div className="form-card-head">
           <div className="small muted">
             Schritt {schritt + 1} von {SCHRITTE.length}

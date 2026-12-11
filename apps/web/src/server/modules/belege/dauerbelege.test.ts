@@ -486,6 +486,33 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     }
   });
 
+  it("Platzhalter in Vertragsnummer, Beschreibung und Notiz: jeder Beleg mit dem Zeitraum seines Termins, die Vorlage behält sie (#2855)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      miete({
+        reference: "VS-4711 {quartal}/{jahr}",
+        recurrence: "P3M",
+        nextDate: "2026-09-10",
+        note: "Abschlag für {zeitraum}",
+        amounts: [{ taxRate: 1900, net: 30_000, tax: 5_700, description: "Wartung {quartal} {jahr} ({monat})" }],
+      }),
+      vertrag(),
+    );
+    expect(await lauf.runDueDauerbelege("2026-12-15")).toEqual({ created: 2, errors: [] });
+    const erzeugt = await sql<{ invoice_number: string; description: string; note: string }[]>`select d.invoice_number, s.description, d.note
+      from documents d join document_splits s on s.document_id = d.id where d.recurring_document_id = ${vorlage.id} order by d.recurring_period`;
+    expect(erzeugt.map(({ invoice_number, description }) => ({ invoice_number, description }))).toEqual([
+      { invoice_number: "VS-4711 Q3/2026", description: "Wartung Q3 2026 (September)" },
+      { invoice_number: "VS-4711 Q4/2026", description: "Wartung Q4 2026 (Dezember)" },
+    ]);
+    expect(erzeugt.map((b) => b.note.split("\n").at(-1))).toEqual(["Abschlag für September 2026", "Abschlag für Dezember 2026"]);
+    const [gespeichert] = await sql`select reference, note, amounts from recurring_documents where id = ${vorlage.id}`;
+    expect(gespeichert!.reference).toBe("VS-4711 {quartal}/{jahr}");
+    expect(gespeichert!.note).toBe("Abschlag für {zeitraum}");
+    expect(gespeichert!.amounts[0].description).toBe("Wartung {quartal} {jahr} ({monat})");
+  });
+
   it("Dauerbeleg mit Entnahmezeile: die Entnahme ist eine Position, kein Prozentwert am Beleg (#1975)", async () => {
     await reset();
     const vorlage = await dauer.createDauerbeleg(
