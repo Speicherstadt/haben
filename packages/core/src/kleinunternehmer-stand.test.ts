@@ -195,7 +195,7 @@ describe("Kleinunternehmer am Leistungstag einer Rechnung (#2014)", () => {
 });
 
 // Maintainer-Entscheidung zu #2851: Mitten im Jahr unterliegt auch ein vorher ausgeführter, danach vereinnahmter Umsatz der
-// Regelbesteuerung (§ 19 Abs. 1 Satz 2 und 3 UStG); § 19 nach dem Wechsel nur für Leistungen aus einem früheren Kalenderjahr
+// Regelbesteuerung (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE); § 19 nach dem Wechsel nur für Leistungen aus einem früheren Kalenderjahr
 describe("Wechsel mitten im Jahr (#2014)", () => {
   // Kleinunternehmer, am 10.06.2026 umgestellt mit „Regelbesteuerung ab 01.06.2026“
   const mitten: KleinunternehmerStand = {

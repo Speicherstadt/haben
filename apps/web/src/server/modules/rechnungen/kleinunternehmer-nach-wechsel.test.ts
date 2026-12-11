@@ -158,7 +158,7 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
   });
 
   // Maintainer-Entscheidung zu #2851: Mitten im Jahr unterliegt auch ein vorher ausgeführter Umsatz der Regelbesteuerung
-  // (§ 19 Abs. 1 Satz 2 und 3 UStG). Im Vorjahr, damit der Wechseltag nie in der Zukunft liegt
+  // (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE). Im Vorjahr, damit der Wechseltag nie in der Zukunft liegt
   it("Wechsel mitten im Jahr: eine Leistung vor dem Wechseltag desselben Jahres lässt sich nicht nach § 19 festschreiben", async () => {
     const kunde = await nachDemWechsel("SKR03", "ist", `${year - 1}-06-01`);
     const draft = await entwurf(kunde, { serviceFrom: null, serviceTo: `${year - 1}-05-20` });

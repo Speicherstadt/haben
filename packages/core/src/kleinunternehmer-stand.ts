@@ -75,7 +75,7 @@ export function kleinunternehmerAm(stand: KleinunternehmerStand, date: string): 
  * Fällt eine Leistung vom `leistungstag` unter § 19 UStG (#2014)? Ja, wenn die Firma an dem Tag Kleinunternehmer war und es
  * bis zum Ende dieses Kalenderjahres blieb: Umsätze vor dem Übergang zur Regelbesteuerung bleiben nach § 19 (Abschn. 19.7
  * Abs. 1 Satz 1 UStAE), aber nur bei einem Wechsel zum Jahresbeginn. Mitten im Jahr unterliegt auch ein vorher
- * ausgeführter, danach vereinnahmter Umsatz der Regelbesteuerung (§ 19 Abs. 1 Satz 2 und 3 UStG); das bildet Haben nicht
+ * ausgeführter, danach vereinnahmter Umsatz der Regelbesteuerung (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE); das bildet Haben nicht
  * ab, § 19 bleibt dann gesperrt (Entscheidung in #2851).
  */
 export function kleinunternehmerFuerLeistungstag(stand: KleinunternehmerStand, leistungstag: string): boolean {
