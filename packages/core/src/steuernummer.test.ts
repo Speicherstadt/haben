@@ -122,6 +122,13 @@ describe("toElsterSteuernummer", () => {
     expect(() => toElsterSteuernummer("2013081508153", "HE")).toThrow(SteuernummerError);
   });
 
+  it("lässt in Hessen keine andere erste Ziffer als 0 still weg (0FF BBB UUUUP)", () => {
+    expect(() => toElsterSteuernummer("153 815 08158", "HE")).toThrow(SteuernummerError);
+    expect(() => toElsterSteuernummer("953 815 08158", "HE")).toThrow(SteuernummerError);
+    expect(toElsterSteuernummer("053 815 08158", "HE")).toBe("2653081508158");
+    expect(toElsterSteuernummer("53 815 08158", "HE")).toBe("2653081508158");
+  });
+
   it("verlangt in Bayern die Finanzamtsnummer, die Bescheide zunehmend weglassen", () => {
     expect(erkenneSteuernummer("815/08152", "BY")).toEqual({ fehler: expect.stringMatching(/dreistellige Nummer des Finanzamts davor/) });
   });

@@ -157,6 +157,10 @@ function umrechnen(eingabe: string, land: Bundesland): string {
   const name = BUNDESLAENDER[land];
   // Die führende 0 des hessischen Finanzamts lassen viele weg (ELSTER Abschnitt 4)
   const ziffern = land === "HE" && nurZiffern.length === 10 ? `0${nurZiffern}` : nurZiffern;
+  // Hessen druckt das Finanzamt als 0FF; zuElster nimmt nur FF, eine andere erste Ziffer fiele sonst still weg
+  if (land === "HE" && ziffern.length === 11 && !ziffern.startsWith("0")) {
+    throw new SteuernummerError(`Steuernummer für ${name} beginnt mit 0 (${FORMAT[land].bescheid}); stimmt die erste Ziffer?`);
+  }
   // Bayern verzichtet zunehmend auf die Finanzamtsnummer auf dem Bescheid (ELSTER Abschnitt 4); ohne sie gibt es kein Finanzamt
   if (land === "BY" && ziffern.length === 8) {
     throw new SteuernummerError("In Bayern gehört die dreistellige Nummer des Finanzamts davor (FFF/BBB/UUUUP); sie steht im Kopf des Bescheids.");
@@ -178,11 +182,6 @@ function umrechnen(eingabe: string, land: Bundesland): string {
 function pruefe(eingabe: string, land: Bundesland): Steuernummer {
   const elster = umrechnen(eingabe, land);
   const name = BUNDESLAENDER[land];
-  // Hessen druckt das Finanzamt als 0FF; umrechnen nimmt nur FF, eine andere erste Ziffer fiele sonst still weg
-  const ziffern = eingabe.replace(/\D/g, "");
-  if (land === "HE" && ziffern.length === 11 && !ziffern.startsWith("0")) {
-    throw new SteuernummerError(`Steuernummer für ${name} beginnt mit 0 (${FORMAT[land].bescheid}); stimmt die erste Ziffer?`);
-  }
   const bufa = elster.slice(0, 4);
   const finanzamt = finanzamtName(bufa);
   if (!finanzamt || landVonFinanzamt(bufa) !== land) throw new SteuernummerError(`Ein Finanzamt ${bufa} gibt es in ${name} nicht; stimmen die ersten Ziffern?`);
