@@ -32,6 +32,11 @@ export function outgoingTaxIssues(
       : [];
   }
   const issues: string[] = [];
+  // Der Vorsteuerabzug bleibt nur bei § 4 Nr. 2 bis 7 (§ 15 Abs. 3 Nr. 1 Buchst. a UStG); ohne Zuordnung gilt der Hinweis
+  const vorschrift = treatment === "steuerfrei_vorsteuer" ? details?.exemption : null;
+  if (vorschrift && !/^[2-7][a-z]?$/.test(vorschrift.number)) {
+    issues.push("Steuerfrei mit Vorsteuerabzug gilt nur für § 4 Nr. 2 bis 7 UStG; für andere Befreiungen bitte „Steuerfreie Leistung“ wählen");
+  }
   const place = details?.foreignPlace;
   // Nur der ausdrücklich erfasste tatsächliche Ort zählt hier, niemals die Anschrift des Kunden.
   const territory = vatTerritory(place?.country, place?.postalCode);

@@ -75,6 +75,17 @@ describe("Behandlung „steuerfrei mit Vorsteuerabzug“", () => {
     expect(outgoingTaxIssues(T, null, false)).toEqual([]);
   });
 
+  it("nimmt nur eine Vorschrift aus § 4 Nr. 2 bis 7 an, auch über die API (§ 15 Abs. 3 Nr. 1 Buchst. a UStG)", () => {
+    const mit = (number: string, letter?: string) => ({ exemption: { number, letter }, ancillary: null, foreignPlace: null, assetDisposal: false });
+    expect(outgoingTaxIssues(T, mit("2"), false)).toEqual([]);
+    expect(outgoingTaxIssues(T, mit("7"), false)).toEqual([]);
+    expect(outgoingTaxIssues(T, mit("4b"), false)).toEqual([]);
+    expect(outgoingTaxIssues(T, mit("14", "a"), false)).toEqual([
+      "Steuerfrei mit Vorsteuerabzug gilt nur für § 4 Nr. 2 bis 7 UStG; für andere Befreiungen bitte „Steuerfreie Leistung“ wählen",
+    ]);
+    expect(outgoingTaxIssues(T, mit("1", "a"), false)).not.toEqual([]);
+  });
+
   it("Gesamtumsatz: § 4 Nr. 2 zählt mit, auch ohne Zuordnung", () => {
     const details = { exemption: { number: "2" }, ancillary: null, foreignPlace: null, assetDisposal: false };
     expect(classifyTurnover(outgoingTaxClassification(T, details)).decision).toBe("included");
