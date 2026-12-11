@@ -1,7 +1,34 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Ziel des Links sichtbar machen: Pfad, Bereich und Anker wie im Browser
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, search, hash, children }: { to: string; search?: { bereich?: string }; hash?: string; children: unknown }) =>
+    createElement("a", { href: `${to}${search?.bereich ? `?bereich=${search.bereich}` : ""}${hash ? `#${hash}` : ""}` }, children as never),
+}));
+
 import { KleinunternehmerHinweise } from "./KleinunternehmerHinweise.tsx";
+
+function vorjahr(netto: number) {
+  return renderToStaticMarkup(
+    createElement(KleinunternehmerHinweise, {
+      stand: {
+        jahr: 2027,
+        gruendungsjahr: false,
+        aktuell: { netto: 0, ungeklaert: false },
+        vorjahr: { netto, ungeklaert: false },
+        naheAktuell: false,
+        vorjahresgrenzeUeberschritten: netto > 2_500_000,
+        jahresgrenze: 10_000_000,
+        vorjahresgrenze: 2_500_000,
+      },
+    }),
+  );
+}
+
+/** Sichtbarer Text ohne Tags, geschützte Leerzeichen als Leerzeichen */
+const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s/g, " ");
 
 function hinweise(netto: number, ungeklaert = false) {
   return renderToStaticMarkup(
@@ -38,5 +65,24 @@ describe("Kleinunternehmerhinweise für das Folgejahr (#717)", () => {
   it("zeigt ungeklärte Buchungen nur zusammen mit einer Grenzwarnung an", () => {
     expect(hinweise(1_999_999, true)).toBe("");
     expect(hinweise(2_000_000, true)).toContain("uneindeutige Importzahlungen");
+  });
+});
+
+describe("Kleinunternehmerhinweis zur Vorjahresgrenze (#2844)", () => {
+  it("nennt über 25.000 Euro im Vorjahr den Schritt und verlinkt die Steuern in den Firmendaten", () => {
+    const html = vorjahr(2_500_001);
+    expect(html).toContain('href="/einstellungen?bereich=firma#company-tax"');
+    expect(text(html)).toContain(
+      "Dann nimm in den Firmendaten den Haken „Kleinunternehmer nach § 19 UStG“ heraus und gib als Regelbesteuerung ab den 1. Januar 2027 an.",
+    );
+    expect(text(html)).toContain("Das geht nur, solange ab dem 1. Januar 2027 nichts gebucht, festgeschrieben oder gemeldet ist.");
+  });
+
+  it("zeigt bei höchstens 25.000 Euro im Vorjahr weder Hinweis noch Link", () => {
+    expect(vorjahr(2_500_000)).toBe("");
+  });
+
+  it("verlinkt die Firmendaten nicht, wenn nur das laufende Jahr nahe an der Grenze liegt", () => {
+    expect(hinweise(2_500_001)).not.toContain("<a ");
   });
 });
