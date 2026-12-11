@@ -229,7 +229,7 @@ function AppLayout() {
   const main = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstPath = useRef(resolvedPathname);
-  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet });
+  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet: inhaber ? ausgeblendet : [] });
   usePageHeadHeight(main);
   const scrolled = useScrolled();
 

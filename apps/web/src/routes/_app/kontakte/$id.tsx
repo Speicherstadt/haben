@@ -72,7 +72,7 @@ function ContactPage() {
   // Nach dem Anlegen (Suchparameter) oder Speichern einmal beim BZSt nachfragen
   const [pruefen, setPruefen] = useState(false);
   const schreiben = useBereichAktiv("rechnungserstellung");
-  const zeiteintraege = useBereichAktiv("zeiteintraege");
+  const zeiteintraege = useBereichAktiv("/leistungen");
   // Den Suchparameter gleich nehmen, solange die Seite den Kontakt zeigt; später träfe die Navigation die Seite, auf der man dann ist
   useEffect(() => {
     if (!bestaetigen) return;

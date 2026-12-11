@@ -228,12 +228,12 @@ export function StartFrage({
   );
 }
 
-/** Schritt 2: Bereiche. „Nein“ blendet den Menüpunkt aus, „weiß ich noch nicht“ lässt ihn stehen */
+/** Schritt 2: Bereiche. „Nein“ blendet die Menüpunkte aus, „Ja“ zeigt sie, „weiß ich noch nicht“ lässt sie, wie sie sind */
 export function BereichFragen({ bereiche, setzen }: { bereiche: Antworten["bereiche"]; setzen: (id: BereichId, wert: boolean | null) => void }) {
   return (
     <>
       <p className="small muted" style={{ margin: 0 }}>
-        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleibt der Punkt stehen. Daten, Auswertungen und Links bleiben,
+        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleibt es, wie es ist. Daten, Auswertungen und Links bleiben,
         und unter Einstellungen › Bereiche schaltest du es jederzeit wieder ein.
       </p>
       {BEREICHE.map((bereich) => (

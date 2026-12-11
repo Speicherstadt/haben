@@ -2444,6 +2444,14 @@ summary { cursor: pointer; min-height: 24px; }
 .frage > .field-hint { margin-bottom: 4px; }
 /* Einstellungen › Bereiche */
 .bereiche-liste { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Die Gruppen der Navigation nebeneinander, je so breit wie ihr längster Punkt; die Punkte unter dem Schalter der Gruppe eingerückt */
+.bereiche-gruppen { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px 32px; align-items: start; }
+.bereiche-gruppe { display: flex; flex-direction: column; gap: 8px; }
+.bereiche-gruppe-kopf { font-weight: 600; min-height: 0; }
+.bereiche-gruppe .bereiche-liste { gap: 8px; padding-left: 28px; }
+.bereiche-gruppe .checkbox-hinted > .field-hint { padding-left: 56px; }
+.bereiche-gruppe .checkbox svg { color: var(--muted); }
+@media (pointer: coarse) { .bereiche-gruppe-kopf { min-height: 44px; } .bereiche-gruppe .bereiche-liste { gap: 0; } }
 @media (max-width: 720px) {
   .plan-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .plan-amount { grid-column: 1 / -1; }
