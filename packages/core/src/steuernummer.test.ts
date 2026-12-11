@@ -76,6 +76,11 @@ describe("erkenneSteuernummer", () => {
   it("ergänzt die führende 0 in Hessen", () => {
     expect(erkenneSteuernummer("53 815 08158", "HE")).toMatchObject({ elster: "2653081508158", bescheid: "053 815 08158" });
   });
+
+  it("nimmt in Hessen vorn nur die 0 an, keine andere Ziffer (0FF BBB UUUUP)", () => {
+    expect(erkenneSteuernummer("153 815 08158", "HE").fehler).toBeDefined();
+    expect(erkenneSteuernummer("953 815 08158", "HE").fehler).toBeDefined();
+  });
 });
 
 describe("formatiereSteuernummer", () => {

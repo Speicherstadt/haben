@@ -178,6 +178,11 @@ function umrechnen(eingabe: string, land: Bundesland): string {
 function pruefe(eingabe: string, land: Bundesland): Steuernummer {
   const elster = umrechnen(eingabe, land);
   const name = BUNDESLAENDER[land];
+  // Hessen druckt das Finanzamt als 0FF; umrechnen nimmt nur FF, eine andere erste Ziffer fiele sonst still weg
+  const ziffern = eingabe.replace(/\D/g, "");
+  if (land === "HE" && ziffern.length === 11 && !ziffern.startsWith("0")) {
+    throw new SteuernummerError(`Steuernummer für ${name} beginnt mit 0 (${FORMAT[land].bescheid}); stimmt die erste Ziffer?`);
+  }
   const bufa = elster.slice(0, 4);
   const finanzamt = finanzamtName(bufa);
   if (!finanzamt || landVonFinanzamt(bufa) !== land) throw new SteuernummerError(`Ein Finanzamt ${bufa} gibt es in ${name} nicht; stimmen die ersten Ziffern?`);
