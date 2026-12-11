@@ -63,10 +63,10 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/ab dem 31\.12\.2027/);
   });
 
-  // Die Gegenbuchung traegt die Herkunft der aufgehobenen Buchung. Mit "pauschale" boege kontenaenderungen.ts sie
-  // zu 4287 um: Die EÜR bekaeme -1.260 € in E6006405 (ERiC lehnt das Vorzeichen ab), waehrend das Arbeitszimmer in
+  // Die Gegenbuchung trägt die Herkunft der aufgehobenen Buchung. Mit "pauschale" böge kontenaenderungen.ts sie
+  // zu 4287 um: Die EÜR bekäme -1.260 € in E6006405 (ERiC lehnt das Vorzeichen ab), während das Arbeitszimmer in
   // E6003101 stehen bliebe.
-  it("nimmt die Herkunft der Jahrespauschale in die Gegenbuchung und in die EÜR zurueck (#2391)", async () => {
+  it("nimmt die Herkunft der Jahrespauschale in die Gegenbuchung und in die EÜR zurück (#2391)", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today);
     expect((await annual.euerYear(2025)).figures.arbeitszimmer).toBe(126_000);
 
@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
       { date: "2025-12-31", locked: true, account: "4288", debit: 0, credit: 126_000 },
     ]);
 
-    // Nach dem Storno steht keine der beiden Figuren mehr da; `figures` laesst Nullwerte weg
+    // Nach dem Storno steht keine der beiden Figuren mehr da; `figures` lässt Nullwerte weg
     const euer = await annual.euerYear(2025);
     expect(euer.figures.arbeitszimmer ?? 0).toBe(0);
     expect(euer.figures.tagespauschale ?? 0).toBe(0);
