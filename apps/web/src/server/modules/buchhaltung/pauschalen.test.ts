@@ -63,6 +63,29 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/Zukunft/);
   });
 
+  // Die Gegenbuchung traegt die Herkunft der aufgehobenen Buchung. Mit "pauschale" boege kontenaenderungen.ts sie
+  // zu 4287 um: Die EÜR bekaeme -1.260 € in E6006405 (ERiC lehnt das Vorzeichen ab), waehrend das Arbeitszimmer in
+  // E6003101 stehen bliebe.
+  it("nimmt die Herkunft der Jahrespauschale in die Gegenbuchung und in die EÜR zurueck (#2391)", async () => {
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2026, monate: alleMonate }, today);
+    expect((await annual.euerYear(2026)).figures.arbeitszimmer).toBe(126_000);
+
+    await pauschalen.reversePauschale(actor, row.id);
+    const [storno] = await sql`select * from pauschalen where reverses_id = ${row.id}`;
+    // Die Herkunft steht an der Gegenbuchung, nicht die Vorgabe "pauschale"
+    const [gegen] = await sql`select source_type from journal_entries where id = ${storno!.journal_entry_id}`;
+    expect(gegen!.source_type).toBe("pauschaleArbeitszimmer");
+    expect(await linesOf(storno!.journal_entry_id)).toEqual([
+      { date: "2026-12-31", locked: true, account: "1890", debit: 126_000, credit: 0 },
+      { date: "2026-12-31", locked: true, account: "4288", debit: 0, credit: 126_000 },
+    ]);
+
+    // Nach dem Storno steht keine der beiden Figuren mehr da; `figures` laesst Nullwerte weg
+    const euer = await annual.euerYear(2026);
+    expect(euer.figures.arbeitszimmer ?? 0).toBe(0);
+    expect(euer.figures.tagespauschale ?? 0).toBe(0);
+  });
+
   // Der Buchungstext steht im Journal, im DATEV-Export und in der Liste: Monatsnamen mit echtem Umlaut
   it("nennt die Monate der Jahrespauschale im Buchungstext mit ihrem Namen (#2391)", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [3, 4] }, today);
