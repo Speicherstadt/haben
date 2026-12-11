@@ -1,4 +1,14 @@
-import { bruttoDerEntnahme, type Allocation, formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
+import {
+  bruttoDerEntnahme,
+  verteileSteuerLautBeleg,
+  type Allocation,
+  formatDecimal,
+  PRIVATENTNAHME,
+  taxOf,
+  type BasisPoints,
+  type Cents,
+  type ExpenseCategory,
+} from "@haben/core";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import { neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
 
@@ -30,16 +40,6 @@ export interface GespeicherterSatz {
   originalTax: Cents | null;
 }
 
-/** Verteilt `summe` nach `anteile` auf den Cent; ohne Grundlage (Summe der Anteile 0) null */
-function verteile(summe: Cents, anteile: readonly Cents[]): Cents[] | null {
-  const basis = anteile.reduce((a, b) => a + b, 0);
-  if (basis === 0) return null;
-  const roh = anteile.map((a) => Math.trunc((summe * a) / basis));
-  const groesste = anteile.reduce((best, a, i) => (Math.abs(a) > Math.abs(anteile[best]!) ? i : best), 0);
-  roh[groesste]! += summe - roh.reduce((a, b) => a + b, 0);
-  return roh;
-}
-
 /**
  * Netto und Anteil an der gespeicherten Steuer des Satzes je Position, in Belegwährung (`fremd`) oder Euro. In Euro
  * verteilt der Server die Steuer schon (`tax`); in Belegwährung verteilt Haben die des Satzes nach Netto. Ein
@@ -56,7 +56,7 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
     const verteilt =
       a.originalTax === null
         ? null
-        : verteile(
+        : verteileSteuerLautBeleg(
             a.originalTax,
             idx.map((i) => netto[i]!),
           );
