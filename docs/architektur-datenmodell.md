@@ -20,7 +20,7 @@ Hier steht je Tabelle ihr Zweck und ihr Schutz. Die Spalten stehen in `apps/web/
 | gesperrt mit … | Abhängige Zeilen: Einfügen, Ändern und Löschen abgelehnt, wenn der Kopf festgeschrieben ist; Teil seines Siegels | `journal_lines`, `invoice_lines`, `invoice_taxes`, `document_amounts`, `document_splits` |
 | nur anhängen | `UPDATE` und `DELETE` immer abgelehnt; Korrektur per Gegenzeile; manche mit eigenem Siegel | `audit_log`, `seals`, `bank_transactions`, `allocations`, `cash_entries`, `vat_return_submissions` |
 | versioniert, nicht löschbar | Löschen abgelehnt, jede Änderung als neue Version | `contacts` mit `contact_versions` |
-| teilweise fest | Einzelne Spalten ab einem Ereignis fest | `company` (Kontenrahmen, Versteuerung, Rechtsform, Beginn des Wirtschaftsjahres ab der ersten Buchung), `assets` (ab der ersten AfA), Nummernkreise (Zähler darf nicht sinken) |
+| teilweise fest | Einzelne Spalten ab einem Ereignis fest | `company` (Kontenrahmen, Versteuerung, Rechtsform, Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss), `assets` (ab der ersten AfA), Nummernkreise (Zähler darf nicht sinken) |
 | Audit | Änderbar, jede Änderung im Audit-Log | Einstellungen, Artikel, Vorlagen |
 | ohne Audit | Abgeleitete Daten oder Zugangsdaten | Sitzungen, Protokolle der API-Aufrufe |
 
@@ -30,8 +30,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
-| `year_closings` | Abgeschlossene Geschäftsjahre (GmbH, UG) mit Zahl und Prüfwert der Buchungen; `year` ist das Kalenderjahr, in dem das Wirtschaftsjahr endet (`company.wirtschaftsjahr_beginn`) | Nur anhängen; Buchungen mit Datum in einem abgeschlossenen Jahr abgelehnt; Audit |
-| `company` | Firmendaten mit Gläubiger-ID für Lastschriften, Rechtsform, Versteuerungsart, Kontenrahmen, Zahlungsziel, Rechnungsformat, Vorgabe ohne Vorsteuerabzug, Zeichen in der Navigation, abweichende Postanschrift für die Belege, eigener Satz unter der Summe | Kontenrahmen, Versteuerung und Einschalten von § 19 gesperrt, sobald im laufenden Jahr gebucht ist; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss |
+| `year_closings` | Abgeschlossene Geschäftsjahre (GmbH, UG) mit Zahl und Prüfwert der Buchungen; `year` ist das Kalenderjahr, in dem das Wirtschaftsjahr endet (`company.wirtschaftsjahr_beginn`) | Nur anhängen; Buchungen mit Datum in einem abgeschlossenen Wirtschaftsjahr abgelehnt; Audit |
+| `company` | Firmendaten mit Gläubiger-ID für Lastschriften, Rechtsform, Versteuerungsart, Kontenrahmen, Zahlungsziel, Rechnungsformat, Vorgabe ohne Vorsteuerabzug, Zeichen in der Navigation, abweichende Postanschrift für die Belege, eigener Satz unter der Summe | Kontenrahmen, Versteuerung und Einschalten von § 19 gesperrt, sobald im laufenden Kalenderjahr gebucht ist; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss |
 | `einrichtung` | [Fragen zur Einrichtung](einrichtung.md#fragen-zur-einrichtung): ausgeblendete Bereiche, wann die Fragen zuletzt durchgegangen sind und ob Rechtsform oder Kleinunternehmer mit „weiß ich nicht“ offen sind | Audit, kein `TRUNCATE` |
 | `elster_certificates` | ELSTER-Zertifikatsdatei, verschlüsselt | Audit ohne Chiffrat und PIN |
 | `contacts` | Kunden und Lieferanten, mit Herkunft aus Lexoffice | nicht löschbar, versioniert, Audit |
