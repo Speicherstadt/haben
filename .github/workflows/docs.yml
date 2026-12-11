@@ -116,10 +116,12 @@ jobs:
       - run: "grep -qxF \"Sitemap: ${DOKU_URL}sitemap.xml\" site/robots.txt"
       # Sprachmodelle und Agenten: llms.txt und jede Seite ohne noindex auch als Markdown, im Kopf verlinkt (scripts/doku-llms)
       - run: python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"
-      - run: grep -qF "](${DOKU_URL}rechnungen.md): " site/llms.txt
+      - run: |
+          grep -qF "](${DOKU_URL}rechnungen.md): " site/llms.txt
       - run: grep -qF "<link rel=\"alternate\" type=\"text/markdown\" href=\"${DOKU_URL}rechnungen.md\">" site/rechnungen.html
       - run: test "$(ls site/*.md site/adr/*.md | wc -l)" = "$(grep -L 'name="robots" content="noindex"' site/*.html site/adr/*.html | wc -l)"
-      - run: grep -qx 'Content-Signal: search=yes, ai-input=yes, ai-train=yes' site/robots.txt
+      - run: |
+          grep -qx 'Content-Signal: search=yes, ai-input=yes, ai-train=yes' site/robots.txt
       # Datenschutz: Schriften kommen von haben.app selbst (privacy-Plugin), nicht von Google Fonts;
       # Impressum und Datenschutzerklärung stehen im Fuß jeder Seite (copyright in mkdocs.yml)
       - run: "! grep -rlE '//fonts\\.(googleapis|gstatic)\\.com' site --include='*.html'"

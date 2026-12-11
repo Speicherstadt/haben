@@ -121,7 +121,7 @@ def nav_lesen(mkdocs: str) -> list:
             continue
         if not in_nav or not zeile.strip():
             continue
-        if not zeile.startswith(" "):
+        if not zeile.startswith((" ", "-")):
             break
         treffer = _NAV_ZEILE.match(zeile)
         if not treffer:
@@ -173,6 +173,8 @@ def site_name_lesen(mkdocs: str) -> str:
 
 if __name__ == "__main__":
     docs, site, mkdocs_datei, adresse = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+    # Wie site_url in mkdocs.yml: ohne DOKU_URL gilt haben.app
+    adresse = adresse or "https://haben.app/"
     mkdocs = mkdocs_datei.read_text(encoding="utf-8")
     nav = nav_lesen(mkdocs)
     fehlend = [datei for _, datei in nav if not (docs / datei).is_file()]

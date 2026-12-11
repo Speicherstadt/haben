@@ -104,9 +104,7 @@ Die Doku baut ein Container mit Python, wie in der CI mit Zensical. Er läuft un
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/docs -w /docs python:3.15-slim sh -c 'pip install -q --user -r requirements-docs.txt && python -m zensical build --strict && python scripts/doku-listen/haben_doku_listen.py site'
 ```
 
-Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `DOKU_URL=… zensical build --strict`; danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"`.
-
-Für Sprachmodelle und Agenten legt `python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"` jede Seite als Markdown neben ihre HTML-Fassung und schreibt `llms.txt` mit allen Seiten in der Reihenfolge der Navigation.
+Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `DOKU_URL=… zensical build --strict`; danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"` und `python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"`. Der zweite legt für Sprachmodelle und Agenten jede Seite im Index als Markdown neben ihre HTML-Fassung und schreibt `llms.txt`.
 
 ### Mehrere Umgebungen nebeneinander
 

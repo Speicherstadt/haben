@@ -63,6 +63,9 @@ class Navigation(unittest.TestCase):
             ],
         )
 
+    def test_ohne_einrueckung(self):
+        self.assertEqual(nav_lesen("nav:\n- Bank:\n  - Abgleich: bank.md\ntheme:\n"), [(("Bank",), "bank.md")])
+
     def test_unbekannte_zeile_bricht_ab(self):
         with self.assertRaises(ValueError):
             nav_lesen("nav:\n  - index.md\n")
