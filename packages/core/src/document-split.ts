@@ -1,6 +1,6 @@
 import { bruttoAnteile } from "./beleg-anteile.ts";
 import type { InvoiceTotals } from "./invoice.ts";
-import { formatEuro, roundHalfAwayFromZero, type BasisPoints, type Cents, type Prozent } from "./money.ts";
+import { formatEuro, prozentText, roundHalfAwayFromZero, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 import {
   ACCOUNTS,
   EXPENSE_CATEGORIES,
@@ -242,12 +242,14 @@ export function privatanteilAbspalten(positionen: readonly AbspaltbarePosition[]
   if (!line) throw new RangeError(`Position ${platz} gibt es auf diesem Beleg nicht`);
   if (istEntnahmezeile(line)) throw new RangeError("Von einer Privatentnahme lässt sich kein Anteil abspalten");
   if (positionen.some((p) => p.parentId === platz)) throw new RangeError(`Position ${platz} hat schon einen Privatanteil; ändere ihn dort`);
-  if (!Number.isInteger(prozent) || prozent <= 0 || prozent >= 100)
-    throw new RangeError("Der Privatanteil muss ein ganzer Prozentsatz über 0 und unter 100 sein");
+  // Nachkommastellen gehören dazu: Der Flächenweg liefert 81,63 (#2391), und die Ansicht rechnet mit derselben Funktion
+  if (!Number.isFinite(prozent) || prozent <= 0 || prozent >= 100) throw new RangeError("Der Privatanteil muss über 0 und unter 100 % liegen");
   const { business, private: privat } = bruttoAnteile(line, prozent);
   // Eine Zeile mit Netto 0 meldete splitIssues erst beim Buchen als fehlenden Nettobetrag
   if (privat.net === 0 || business.net === 0) {
-    throw new RangeError(`${prozent} % von ${formatEuro(line.net + line.tax)} ergeben gerundet eine Zeile mit 0 Cent; dafür lässt sich nichts abspalten`);
+    throw new RangeError(
+      `${prozentText(prozent)} % von ${formatEuro(line.net + line.tax)} ergeben gerundet eine Zeile mit 0 Cent; dafür lässt sich nichts abspalten`,
+    );
   }
   const { account: _konto, parentId: _von, ...ohneKonto } = line;
   const nachher = (p: AbspaltbarePosition): AbspaltbarePosition =>
