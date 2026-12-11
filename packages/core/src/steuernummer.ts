@@ -157,6 +157,10 @@ function umrechnen(eingabe: string, land: Bundesland): string {
   const name = BUNDESLAENDER[land];
   // Die führende 0 des hessischen Finanzamts lassen viele weg (ELSTER Abschnitt 4)
   const ziffern = land === "HE" && nurZiffern.length === 10 ? `0${nurZiffern}` : nurZiffern;
+  // Bayern verzichtet zunehmend auf die Finanzamtsnummer auf dem Bescheid (ELSTER Abschnitt 4); ohne sie gibt es kein Finanzamt
+  if (land === "BY" && ziffern.length === 8) {
+    throw new SteuernummerError("In Bayern gehört die dreistellige Nummer des Finanzamts davor (FFF/BBB/UUUUP); sie steht im Kopf des Bescheids.");
+  }
   if (ziffern.length !== 13 && ziffern.length !== laenge(land)) {
     throw new SteuernummerError(
       `Steuernummer für ${name} hat ${laenge(land)} Ziffern (${FORMAT[land].bescheid}) oder 13 wie in ELSTER, nicht ${ziffern.length}.`,

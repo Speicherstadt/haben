@@ -117,6 +117,10 @@ describe("toElsterSteuernummer", () => {
     expect(() => toElsterSteuernummer("2013081508153", "HE")).toThrow(SteuernummerError);
   });
 
+  it("verlangt in Bayern die Finanzamtsnummer, die Bescheide zunehmend weglassen", () => {
+    expect(erkenneSteuernummer("815/08152", "BY")).toEqual({ fehler: expect.stringMatching(/dreistellige Nummer des Finanzamts davor/) });
+  });
+
   it("meldet falsche Länge", () => {
     expect(() => toElsterSteuernummer("12/345", "BY")).toThrow(SteuernummerError);
   });
