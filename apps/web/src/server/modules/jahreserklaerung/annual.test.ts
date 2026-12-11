@@ -686,6 +686,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const { loadCompany } = await import("../stammdaten/index.ts");
     const fehler = annual.euerIssues(await loadCompany(), euer).filter((i) => i.tone === "fehler" && /Jahrespauschale/.test(i.text));
     expect(fehler).toHaveLength(1);
+    // Die Meldung nennt die Erstattung als solche, nicht als negativen Betrag „aus Belegen“
+    expect(fehler[0]?.text).toMatch(/^Auf dem Arbeitszimmer liegt eine Erstattung von 126,05\u00a0€ aus Belegen und zusätzlich die Jahrespauschale von 1.260,00\u00a0€\./);
   });
 
   // Der Hinweis allein reicht nicht: Der Ausschluss muss auch in die Summe und in die Übermittlung gehen.
