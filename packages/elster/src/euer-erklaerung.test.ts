@@ -359,6 +359,19 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(euerTotals({ ...withPauschalen, arbeitszimmer: 60_000 }).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
   });
 
+  // 2023 hatte die Tagespauschale kein eigenes Feld, sie stand mit dem Arbeitszimmer in E6003101. Fällt nur ein Teil
+  // der Monate zusammen (Nr. 6c Satz 3: „soweit“), bleibt der Rest der Tagespauschale abziehbar und gehört in dieselbe
+  // Zeile; sonst steht er in der Summe E6005301, aber in keiner Zeile der Erklärung.
+  it("trägt 2023 bei teilweisem Ausschluss den Rest der Tagespauschale mit dem Arbeitszimmer in E6003101 (#2391)", () => {
+    // Arbeitszimmer Juli bis Dezember = 6 × 105 € = 630 €; Tagespauschale im März und September je 72 €, der September
+    // fällt zusammen, der März (72 €) bleibt: 630 € + 72 € = 702 €
+    const mitBeiden = { ...figures, tagespauschale: 14_400, arbeitszimmer: 63_000 };
+    const xml = buildEuerXml({ ...base, year: 2023, allgemein, figures: mitBeiden, tagespauschaleAusschluss: 7_200, anlagen: [] });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>702,00<\/E6003101>/);
+    expect(tag(xml, "E6005301")).toBe(elsterDecimal(2_600_000 + 63_000 + 7_200));
+  });
+
   it("übermittelt die Entfernungspauschale in Zeile 73 hinter den Fahrtkosten, nicht als Nutzungseinlage (#895)", () => {
     // Formularfeld „Abziehbare Aufwendungen für Wege zwischen Wohnung und Betriebsstätte“ (Zeile 73):
     // EUER/BAus/KFZ_u_Fahrtkosten/Entfernungspausch_Familienheimfahrt/Sum/E6003702, Pfad und Reihenfolge wie im Schema
