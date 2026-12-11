@@ -74,10 +74,10 @@ const monatName = (monat: string) => monthFormat.format(new Date(`${monat}-01T00
 
 /**
  * Fehler eines Datumsfelds (JJJJ-MM-TT) mit Grenzen wie `min` und `max`; die prüft der Browser mit `noValidate` nicht mehr.
- * Leer gilt als fehlend.
+ * Leer gilt als fehlend. `feld` ist der Name über dem Feld, wie in jeder Meldung (DESIGN.md: Gesperrte Knöpfe).
  */
-export function datumFehler(value: string, min: string, max: string): string | null {
-  return value === "" ? "Wähle das Datum." : boundsError(value, min, max);
+export function datumFehler(value: string, min: string, max: string, feld = "Datum"): string | null {
+  return value === "" ? `${feld} fehlt.` : boundsError(value, min, max, feld);
 }
 
 /**
@@ -92,14 +92,14 @@ export function feldMitEigenemFehler(scope: HTMLElement | null): HTMLInputElemen
 }
 
 /** Wie datumFehler für ein Monatsfeld (JJJJ-MM) */
-export function monatFehler(value: string, min: string, max: string): string | null {
-  if (value === "") return "Wähle den Monat.";
+export function monatFehler(value: string, min: string, max: string, feld = "Monat"): string | null {
+  if (value === "") return `${feld} fehlt.`;
   if (value >= min && value <= max) return null;
-  return min === max ? `Wähle ${monatName(min)}.` : `Wähle einen Monat von ${monatName(min)} bis ${monatName(max)}.`;
+  return min === max ? `${feld} muss ${monatName(min)} sein.` : `${feld} muss zwischen ${monatName(min)} und ${monatName(max)} liegen.`;
 }
 
 /** Fehler einer E-Mail-Adresse wie im Schema des Servers (z.email()); leer ist erlaubt */
-export function emailFehler(value: string): string | null {
+export function emailFehler(value: string, feld = "E-Mail-Adresse"): string | null {
   const adresse = value.trim();
-  return adresse === "" || z.email().safeParse(adresse).success ? null : "Trag eine gültige E-Mail-Adresse ein, etwa rechnung@firma.de.";
+  return adresse === "" || z.email().safeParse(adresse).success ? null : `${feld} ist ungültig.`;
 }

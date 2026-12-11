@@ -120,9 +120,9 @@ export function parseEuro(input: string): Cents | null {
 const AMOUNT_EXAMPLE: Cents = 123456;
 
 /**
- * Die Meldung, wenn ein Betragsfeld eine Eingabe nicht annimmt (#1242), in einer Form für Formulare und Importe:
- * amountError("den Preis", 12050) → „Trag den Preis ein, etwa 120,50.“ Eine Grenze gehört in subject („einen Betrag
- * über 0“), das Beispiel zum Feld. optional sagt dazu, dass das Feld leer bleiben darf.
+ * Alte Form der Meldung an einem Betragsfeld (#1242): amountError("den Preis", 12050) → „Trag den Preis ein, etwa 120,50.“
+ * Nur noch für die Positionen im Editor (`editor-lines.ts`), bis #355 sie umstellt; dann fällt sie weg. Neue Meldungen
+ * nennen das Feld ohne Anrede und Beispiel („Preis ist kein gültiger Betrag.“, DESIGN.md: Gesperrte Knöpfe).
  */
 export function amountError(subject = "den Betrag", example: Cents = AMOUNT_EXAMPLE, { optional = false } = {}): string {
   return `Trag ${subject} ein, etwa ${formatDecimal(example)}${optional ? ", oder lass das Feld leer" : ""}.`;
