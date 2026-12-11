@@ -251,7 +251,10 @@ export function editorFieldErrors(
     kind: kindIssue,
     plan: planIssue ? "Zahlungsplan" : null,
     tax: taxIssues[0] ?? null,
-    exemption: taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption:
+      (taxTreatment === "steuerfrei" || taxTreatment === "steuerfrei_vorsteuer") && !taxNote.trim()
+        ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG."
+        : null,
     ...deliveryErrors(delivery),
   };
 }

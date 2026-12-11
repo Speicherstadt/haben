@@ -242,7 +242,10 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
         ? `${RECURRING_DUE_DATE_ERROR} Wähle ein kürzeres Zahlungsziel oder einen früheren Termin.`
         : null,
     tax: taxIssues[0] ?? null,
-    exemption: v.taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption:
+      (v.taxTreatment === "steuerfrei" || v.taxTreatment === "steuerfrei_vorsteuer") && !taxNote.trim()
+        ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG."
+        : null,
   };
 }
 
