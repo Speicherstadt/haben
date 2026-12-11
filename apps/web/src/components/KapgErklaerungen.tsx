@@ -10,6 +10,7 @@ import { teileHinweise } from "../lib/hinweise.ts";
 import { Icon } from "./Icon.tsx";
 import { Status } from "./Status.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
+import { useElsterAuftrag } from "../lib/use-elster-auftrag.ts";
 
 /*
  * GmbH und UG auf der Seite Jahreserklärung: Körperschaftsteuer- und Gewerbesteuererklärung mit den Werten aus der
@@ -138,6 +139,7 @@ function Senden({ form, data, blocked, sent }: { form: "kst" | "gewst"; data: Da
 function SendenKarte({ form, data, blocked, sent }: { form: "kst" | "gewst"; data: Data; blocked: boolean; sent: boolean }) {
   const router = useRouter();
   const submit = useServerFn(submitKapgReturn);
+  const abwarten = useElsterAuftrag();
   const { busy, notice, setNotice, run } = useAction();
   const name = form === "kst" ? "Körperschaftsteuererklärung" : "Gewerbesteuererklärung";
   const kapg = data.kapg!;
@@ -165,7 +167,7 @@ function SendenKarte({ form, data, blocked, sent }: { form: "kst" | "gewst"; dat
       footer="„Nur prüfen“ lässt ERiC die Erklärung gegen die Vorgaben des Jahres prüfen, ohne zu senden. Die PIN wird nicht gespeichert."
       onSubmit={(kind, pin) =>
         run(async () => {
-          const result = await submit({ data: { form, year: data.year, kind, pin, berichtigung } });
+          const result = await abwarten(submit({ data: { form, year: data.year, kind, pin, berichtigung } }));
           setNotice(elsterNotice(kind, result, "Übermittelt."));
           await router.invalidate();
         })

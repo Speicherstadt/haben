@@ -1,3 +1,10 @@
+{
+	# Kein 0-RTT über HTTP/3: Early Data ließen sich wiederholen, und Haben ändert mit einer Anfrage Daten (#1302)
+	servers {
+		0rtt off
+	}
+}
+
 haben.example.de {
 	encode zstd gzip
 	header {

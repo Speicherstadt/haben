@@ -173,6 +173,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # HTTP/3 (QUIC); ohne fällt der Browser auf HTTP/2 zurück
+      - "443:443/udp"
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
@@ -182,6 +184,13 @@ services:
 configs:
   caddyfile:
     content: |
+      {
+        # Kein 0-RTT über HTTP/3: Early Data ließen sich wiederholen, und Haben ändert mit einer Anfrage Daten (#1302)
+        servers {
+          0rtt off
+        }
+      }
+
       ${DOMAIN} {
         encode zstd gzip
         header {

@@ -44,6 +44,7 @@ Kategorie und Zahlungsstatus kommen aus dem Sheet „Ausgaben“ in `Daten.xlsx`
 | 0490 | Elektronik/IT | Hardware (GWG bis 800 € netto); darüber je Buchung Anlagegut (wird abgeschrieben) |
 | 0420, 4280, 4930 | Büroeinrichtung, Dekoration, Büromaterial | Bürobedarf (Haben hat keine eigene für Möbel) |
 | 4288 | Miete/Nebenkosten häusliches Arbeitszimmer | Miete für Geschäftsräume, siehe unten |
+| 4635 | | Geschenke an Geschäftspartner über 50 €, nicht abziehbar ([Kategorien](belege.md#kategorien)) |
 | 4670 | Öffentliche Verkehrsmittel | Reisekosten: Fahrten |
 | 4806 | Hosting | Hosting und IT-Dienste |
 | 4909 | Fremdleistungen | Fremdleistungen |

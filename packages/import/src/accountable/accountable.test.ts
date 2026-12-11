@@ -436,7 +436,7 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
   });
 
   it("bildet jeden Buchungscode auf eine Kategorie ab, die Haben kennt", () => {
-    const codes = ["0420", "4280", "4288", "4670", "4806", "4909", "4910", "4920", "4925", "4930", "4964", "4970", "0480", "0490"];
+    const codes = ["0420", "4280", "4288", "4670", "4806", "4909", "4910", "4920", "4925", "4930", "4964", "4970", "4635", "0480", "0490"];
     for (const code of codes) {
       const category = categoryForCode(code, 1000);
       expect(category, code).not.toBeNull();
@@ -446,6 +446,24 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
     expect(categoryForCode("4910", 1000)).toBe("porto");
     expect(categoryForCode("4970", 1000)).toBe("geldverkehr");
     expect(categoryForCode("9999", 1000)).toBeNull();
+  });
+
+  it("bildet den Buchungscode 4635 auf nicht abziehbare Geschenke ab, nicht auf „sonstiges“ (#2474)", () => {
+    expect(categoryForCode("4635", 1000)).toBe("geschenkeNichtAbziehbar");
+    const geschenk = ausgabe({
+      datum: "12.03.2025",
+      lieferant: "Feinkost Müller",
+      brutto: "119.00",
+      netto: "100.00",
+      steuer: "19.00",
+      satz: "0.19",
+      code: "4635",
+      name: "Geschenke über 50 €",
+    });
+    const bookings = [zeile("119,00", "H", "4635", "9", "1203", "12032025_11900", "12032025", "ER Feinkost Müller")];
+    const mapping = mapAccountableExport(readAccountableExport(export_(XML, xlsx([AUSGABEN_KOPF, geschenk]), bookings)));
+    expect(mapping.vouchers[0]?.category).toBe("geschenkeNichtAbziehbar");
+    expect(mapping.warnings).toEqual([]);
   });
 
   it("entscheidet bei 0490 über den Netto-Betrag: GWG oder Anlagegut", () => {

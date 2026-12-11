@@ -3249,6 +3249,20 @@
       "when": 1796908413986,
       "tag": "0463_vermerk_alte_buchhaltung",
       "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796974212585,
+      "tag": "0464_elster_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1796974219473,
+      "tag": "0465_elster_jobs_trigger",
+      "breakpoints": true
     }
   ]
 }

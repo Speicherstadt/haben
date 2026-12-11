@@ -8,17 +8,37 @@ import { THEMES } from "../src/lib/theme.ts";
  * 3 : 1 von --nav ab (WCAG 2.2, 1.4.11). Mit dem CSS der App in einer eigenen Seite, braucht keinen Server.
  */
 
-const links = Array.from({ length: 40 }, (_, i) => `<a class="nav-link" href="#">Punkt ${i + 1}</a>`).join("");
+/** Ein Menüpunkt wie in NavMenu.tsx: 18px-Symbol vor dem Text, auf Wunsch der aktive */
+const punkt = (text: string, aktiv = false) =>
+  `<a class="nav-link" href="#"${aktiv ? ' data-status="active"' : ""}><svg width="18" height="18" style="flex-shrink: 0"></svg>${text}</a>`;
+const punkte = (anzahl: number) => Array.from({ length: anzahl }, (_, i) => punkt(`Punkt ${i + 1}`)).join("");
 
-async function navigationLaden(page: Page, theme = "wald", mode = "light", eingeklappt = false): Promise<void> {
+async function navigationLaden(page: Page, theme = "wald", mode = "light", eingeklappt = false, links = punkte(40)): Promise<void> {
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+  // Beide Fassungen wie in NavMenu.tsx (NavVarianten), CSS zeigt eine
+  const variante = eingeklappt ? "nav-variante-rail" : "nav-variante-voll";
   await page.setContent(
-    `<html data-theme="${theme}" data-mode="${mode}"${eingeklappt ? ' data-nav="collapsed"' : ""}><style>${css}</style><body><div class="shell"><nav class="nav">
+    `<html data-theme="${theme}" data-mode="${mode}"${eingeklappt ? ' data-nav="collapsed"' : ""}><head><style>${css}</style><style>${await schrift()}</style></head><body><div class="shell"><nav class="nav">
       <a class="brand" href="#"><span class="brand-text">Haben<span class="brand-firma">Muster GmbH</span></span></a>
       <button type="button" class="btn btn-icon nav-search-btn"><span class="nav-search-label">Suche</span><span class="kuerzel nav-kbd"><kbd>Strg</kbd><kbd>K</kbd></span></button>
-      <div class="nav-body">${links}<div class="nav-spacer"></div><div class="nav-foot${eingeklappt ? " nav-foot-rail" : ""}"><a class="nav-link" href="#">Abmelden</a></div></div>
+      <div class="nav-body"><div class="nav-variante ${variante}">${links}<div class="nav-spacer"></div><div class="nav-foot${eingeklappt ? " nav-foot-rail" : ""}"><a class="nav-link" href="#">Abmelden</a></div>
+        <button type="button" class="nav-link nav-collapse-btn"><span class="nav-collapse-label">Einklappen</span><span class="kuerzel nav-kbd"><kbd>Strg</kbd><kbd>B</kbd></span></button></div></div>
     </nav><main class="main"></main></div></body></html>`,
   );
+  await page.evaluate(() => Promise.all(["14px", "500 14px", "13px"].map((font) => document.fonts.load(`${font} "IBM Plex Probe"`))));
+}
+
+/**
+ * IBM Plex Sans als data-URL: Die Adressen in styles.css (@fontsource/…) löst erst Vite auf. Ohne die echte Schrift
+ * misst der Test die Ersatzschrift, und ob „Auftragsbestätigungen“ in eine Zeile passt, hängt an der Schrift
+ */
+async function schrift(): Promise<string> {
+  const datei = (gewicht: number) =>
+    readFile(new URL(`../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-${gewicht}-normal.woff2`, import.meta.url), "base64");
+  const [normal, mittel] = await Promise.all([datei(400), datei(500)]);
+  return `@font-face { font-family: "IBM Plex Probe"; font-weight: 400; src: url(data:font/woff2;base64,${normal}) format("woff2"); }
+    @font-face { font-family: "IBM Plex Probe"; font-weight: 500; src: url(data:font/woff2;base64,${mittel}) format("woff2"); }
+    :root { --sans: "IBM Plex Probe"; }`;
 }
 
 for (const eingeklappt of [false, true]) {
@@ -66,6 +86,48 @@ test("die eingeklappte Desktop-Navigation zeigt nur die senkrechte Bildlaufleist
     }));
     expect(leisten.senkrecht).toBeGreaterThan(0);
     expect(leisten.waagrecht).toBe(0);
+  } finally {
+    await browser.close();
+  }
+});
+
+// Ohne --hide-scrollbars hat Chromium eine echte Leiste. Sie steht im freien Rand der Navigation: Die Menüpunkte sind
+// gleich breit, ob die Navigation rollt oder nicht, und schließen bündig mit der Schnellsuche ab. Der aktive Punkt
+// „Auftragsbestätigungen“ (mittel, das längste Wort im Menü) steht in einer Zeile, rechts bleiben 4px für den
+// Fokusring (2px Linie, 2px Abstand), und die Kürzel von Suche und Einklappen bilden eine Kante
+test("die Leiste nimmt den Menüpunkten keine Breite", async ({ playwright }, testInfo) => {
+  const browser = await playwright.chromium.launch({ ...testInfo.project.use.launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
+    const messen = () =>
+      page.evaluate(() => {
+        const body = document.querySelector<HTMLElement>(".nav-body")!;
+        const suche = document.querySelector<HTMLElement>(".nav-search-btn")!.getBoundingClientRect();
+        const aktiv = body.querySelector<HTMLElement>(".nav-link[data-status='active']")!;
+        const punkt = aktiv.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(aktiv.lastChild!);
+        const kuerzelRechts = (selektor: string) => document.querySelector(`${selektor} .nav-kbd`)!.getBoundingClientRect().right;
+        return {
+          leiste: body.offsetWidth - body.clientWidth,
+          rollt: body.scrollHeight > body.clientHeight,
+          links: punkt.left - suche.left,
+          rechts: punkt.right - suche.right,
+          zeilen: new Set([...text.getClientRects()].map((zeile) => Math.round(zeile.top))).size,
+          fokusRaum: body.getBoundingClientRect().left + body.clientLeft + body.clientWidth - punkt.right >= 4,
+          kuerzelVersatz: kuerzelRechts(".nav-collapse-btn") - kuerzelRechts(".nav-search-btn"),
+        };
+      });
+    const erwartet = { links: 0, rechts: 0, zeilen: 1, fokusRaum: true, kuerzelVersatz: 0 };
+    // Dunkel hat die Navigation rechts eine Kante, die Zeilen werden um sie schmaler
+    for (const mode of ["light", "dark"]) {
+      await navigationLaden(page, "wald", mode, false, punkt("Auftragsbestätigungen", true) + punkte(40));
+      const rollend = await messen();
+      expect(rollend.leiste, mode).toBeGreaterThan(0);
+      expect(rollend, mode).toMatchObject({ rollt: true, ...erwartet });
+      await navigationLaden(page, "wald", mode, false, punkt("Auftragsbestätigungen", true));
+      expect(await messen(), mode).toMatchObject({ rollt: false, ...erwartet });
+    }
   } finally {
     await browser.close();
   }
