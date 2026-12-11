@@ -541,6 +541,46 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     expect(Number(balance!.saldo)).toBe(0);
   });
 
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("übernimmt ein nicht abziehbares Geschenk brutto ohne Vorsteuer in die EÜR (#2474, %s, %s)", async (kontenrahmen, versteuerung) => {
+    await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+    const id = await legacyVoucher({
+      type: "purchaseinvoice",
+      direction: "ausgabe",
+      number: "G-50",
+      date: "2026-09-25",
+      net: 10_000,
+      tax: 1_900,
+      file: JPEG,
+      mime: "image/jpeg",
+      category: "Geschenke über 50 €",
+    });
+    expect(await legacy.takeOverAll(actor)).toEqual([{ number: "G-50" }]);
+    const [doc] = await sql`select id from documents where lexoffice_voucher_id = ${id}`;
+    await bank.importStatement(
+      actor,
+      {
+        bytes: dkbCsv([
+          ["30.09.26", "30.09.26", "Gebucht", "Testfirma", "Bürobedarf Schmidt KG", "G-50", "Ausgang", "DE02100100100006820101", "-119,00", "", "", ""],
+        ]),
+        filename: "g.csv",
+      },
+      null,
+    );
+    const [tx] = await sql`select id from bank_transactions`;
+    await bank.allocate(actor, { kind: "document", transactionId: tx!.id, documentId: doc!.id, amount: -11_900 });
+    // Ohne Vorsteuerabzug (§ 15 Abs. 1a UStG) brutto, nur nachrichtlich: Der Gewinn bleibt, keine gezahlte Vorsteuer
+    const zeilen = await reports.euerForYear(2026);
+    const zeile = (key: string) => [...zeilen.einnahmen, ...zeilen.ausgaben].find((l) => l.key === key)?.amount ?? 0;
+    expect([zeile("vorsteuer"), zeilen.geschenkeNichtAbziehbar, zeilen.gewinn]).toEqual([0, 11_900, 0]);
+    const abgleich = await import("../auswertungen/abgleich.ts");
+    const euer = await abgleich.euerAbgleich(2026);
+    expect(euer.hinweise).toEqual([]);
+    expect(abgleich.abweichungen(euer.zeilen)).toEqual([]);
+  });
+
   describe("zum Stichtag: offen am Ende der alten Buchhaltung, gebucht am ersten Tag in Haben", () => {
     // Echte Daten: Die alte Buchhaltung endet am 31.12. des Vorjahres, Haben beginnt am 1.1.
     const year = Number(heute().slice(0, 4));
