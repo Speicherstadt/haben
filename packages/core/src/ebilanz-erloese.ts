@@ -1,4 +1,4 @@
-import type { EbilanzZiel } from "./ebilanz.ts";
+import type { EbilanzZiel } from "./ebilanz-kategorien.ts";
 import type { ACCOUNTS, Kontenrahmen } from "./posting.ts";
 
 /** Erlöskonten nach Umsatzsteuertatbestand (Umsatzerlöse der E-Bilanz unter `gs`, den grossSales) */
