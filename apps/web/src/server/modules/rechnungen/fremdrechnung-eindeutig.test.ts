@@ -4,7 +4,7 @@ import type { ForeignInvoiceProposal, ForeignRead } from "./fremdrechnung.ts";
 
 /*
  * „Alle eindeutigen übernehmen“ (#2628): Eindeutig ist eine Datei nur, wenn das Formular nichts zu entscheiden hätte. Die
- * Steuerkategorien nach EN 16931 (UNCL 5305): S zu 19 % oder 7 % ist regulär, E und O beim Kleinunternehmer § 19 UStG; alles
+ * Steuerkategorien nach EN 16931 (UNCL 5305): S zu 19 % oder 7 % ist regulär, E beim Kleinunternehmer § 19 UStG; alles
  * andere bleibt beim Formular. Gebucht wird mit denselben Prüfungen wie im Formular (inbox-ausgang-eindeutig.test.ts).
  */
 
@@ -154,6 +154,19 @@ describe("Eindeutige Ausgangsrechnung aus dem Fremdsystem", () => {
     expect(eindeutigeAngaben(vorschlag(), datei([{ category: "S", rate: 1900 }]), { kleinunternehmer: false, faelligkeitGenannt: false })).toEqual({
       grund: "Die Rechnung nennt kein Fälligkeitsdatum.",
     });
+  });
+
+  // Ohne Leistungsdatum gälte das Rechnungsdatum als Monat der Leistung (leistungsdatum.ts), eine Annahme für den Menschen (§ 13 Abs. 1 Nr. 1 a UStG)
+  it("ohne Leistungsdatum oder -zeitraum in Datei und Angaben (BT-72, BG-14): Formular", () => {
+    expect(eindeutigeAngaben(vorschlag({ serviceFrom: null, serviceTo: null }), datei([{ category: "S", rate: 1900 }]), regulaer)).toEqual({
+      grund: "Die Rechnung nennt kein Leistungsdatum und keinen Leistungszeitraum.",
+    });
+  });
+
+  it("nur Beginn oder nur Ende des Leistungszeitraums reicht", () => {
+    for (const zeitraum of [{ serviceTo: null }, { serviceFrom: null }]) {
+      expect(eindeutigeAngaben(vorschlag(zeitraum), datei([{ category: "S", rate: 1900 }]), regulaer)).toHaveProperty("angaben");
+    }
   });
 
   describe("steuerText", () => {

@@ -45,6 +45,7 @@ export function steuerText(angaben: Pick<ForeignInvoiceInput, "taxTreatment" | "
 /**
  * Die Angaben, mit denen das Formular die Datei unverändert übernähme, oder der Grund, warum es etwas zu entscheiden gäbe.
  * `faelligkeitGenannt`: Ohne Fälligkeit in Datei oder Angaben schlägt der Vorschlag 14 Tage vor, eine Annahme, die der Mensch bestätigt.
+ * Ebenso ohne Leistungsdatum: Dann gälte das Rechnungsdatum als Monat der Leistung (§ 13 Abs. 1 Nr. 1 a UStG, leistungsdatum.ts).
  */
 export function eindeutigeAngaben(
   proposal: ForeignInvoiceProposal,
@@ -63,6 +64,8 @@ export function eindeutigeAngaben(
     };
   }
   if (!faelligkeitGenannt) return { grund: "Die Rechnung nennt kein Fälligkeitsdatum." };
+  // Ohne Leistungsdatum (BT-72) oder -zeitraum (BG-14) in Datei oder Angaben gälte das Rechnungsdatum als Monat der Leistung
+  if (proposal.serviceFrom === null && proposal.serviceTo === null) return { grund: "Die Rechnung nennt kein Leistungsdatum und keinen Leistungszeitraum." };
   const steuer = behandlung(read, kleinunternehmer);
   if ("grund" in steuer) return steuer;
   return {

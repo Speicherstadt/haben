@@ -4,6 +4,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sampleDocument } from "../../../../../../packages/dokumente/src/samples.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { pdfOhneEInvoice, pdfWithXml } from "../../test-pdf.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
@@ -262,6 +263,27 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     expect(await sql`select number, due_date::text from invoices`).toEqual([{ number: "SHOP-PP1", due_date: "2026-10-30" }]);
   }, 30_000);
 
+  it("E-Rechnung ohne Leistungsdatum (BT-72, BG-14): nur mit dem Leistungszeitraum aus den Angaben der REST-API eindeutig", async () => {
+    await firma("SKR04", "soll");
+    // Ohne Datum gälte bei Soll das Rechnungsdatum (02.10.2026) als Monat der Steuer, auch wenn die Leistung im September lag
+    // Haben selbst schreibt immer ein Datum (BT-72, sonst das Rechnungsdatum); ein Shop lässt es oft weg
+    const { xml } = await buildEInvoice(sampleDocument({ number: "SHOP-LZ1", buyer: webshop }));
+    const ohneDatum = xml
+      .replace(/<ram:BillingSpecifiedPeriod>[\s\S]*?<\/ram:BillingSpecifiedPeriod>/, "")
+      .replace(/<ram:ActualDeliverySupplyChainEvent>[\s\S]*?<\/ram:ActualDeliverySupplyChainEvent>/, "");
+    expect(ohneDatum).not.toMatch(/BillingSpecifiedPeriod|ActualDeliverySupplyChainEvent/);
+    const pdf = pdfWithXml(ohneDatum);
+    const ohneAngaben = await einliefern(pdf, "SHOP-LZ1.pdf");
+    expect(await belege.eindeutigePruefen([ohneAngaben])).toEqual([
+      { id: ohneAngaben, eindeutig: false, nummer: "SHOP-LZ1", grund: "Die Rechnung nennt kein Leistungsdatum und keinen Leistungszeitraum." },
+    ]);
+
+    await sql`delete from inbox_outgoing`;
+    const mitAngaben = await einliefern(pdf, "SHOP-LZ1.pdf", { serviceFrom: "2026-09-01", serviceTo: "2026-09-30" });
+    expect(await belege.eindeutigeUebernehmen(actor, [mitAngaben], kleinunternehmerStand)).toMatchObject([{ id: mitAngaben, invoiceId: expect.any(String) }]);
+    expect(await sql`select number, service_date::text from invoices`).toEqual([{ number: "SHOP-LZ1", service_date: "2026-09-30" }]);
+  }, 30_000);
+
   it("zwei Kontakte mit dem Namen von der Rechnung: kein eindeutiger Kunde, außer die Angaben der REST-API nennen ihn", async () => {
     const webshopId = await firma("SKR03", "ist");
     await kunde("Webshop-Kunden");
@@ -291,18 +313,3 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     expect(await sql`select count(*)::int as n from invoices`).toEqual([{ n: 0 }]);
   }, 30_000);
 });
-
-/** Kleinstes gültiges PDF mit einer leeren Seite und ohne eingebettete E-Rechnung, mit Querverweistabelle */
-function pdfOhneEInvoice(): Uint8Array {
-  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>"];
-  let text = "%PDF-1.7\n";
-  const offsets = objects.map((body, i) => {
-    const offset = text.length;
-    text += `${i + 1} 0 obj\n${body}\nendobj\n`;
-    return offset;
-  });
-  const xref = text.length;
-  text += `xref\n0 4\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
-  text += `trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new TextEncoder().encode(text);
-}
