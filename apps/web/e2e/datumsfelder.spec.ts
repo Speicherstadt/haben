@@ -121,3 +121,56 @@ test("der Monatstitel springt über das Monatsraster zu Jahr und Monat", async (
   await expect(blatt).toBeHidden();
   await expect(feld).toHaveValue("15.01.2026");
 });
+
+test("Enter im Feld mit einem Text, der kein Datum ist, übernimmt nicht das Datum davor", async ({ page }) => {
+  await gehe(page, "/belege?von=2026-11-03&bis=2026-12-24");
+  await page.getByRole("button", { name: /bis/ }).click();
+  const von = page.getByLabel("Von", { exact: true });
+  await von.fill("31.04.2026");
+  // Ohne das Feld zu verlassen: Enter schickt das Formular ab
+  await von.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Zeitraum wählen" })).toBeVisible();
+  await expect(von).toBeFocused();
+  await expect(von).toHaveValue("31.04.2026");
+  await expect(von).toHaveAttribute("aria-invalid", "true");
+  await expect(von).toHaveAccessibleDescription(/^Trag ein gültiges Datum als TT\.MM\.JJJJ ein/);
+});
+
+test("Enter im Feld eines Formulars mit Prüfung beim Absenden zeigt den Fehler am Datum", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  const feld = page.getByLabel("Rechnungsdatum");
+  await feld.fill("31.04.2026");
+  await feld.press("Enter");
+  // Das Datum steht vor den Positionen: Es ist das erste Feld mit Fehler und bekommt den Fokus
+  await expect(feld).toBeFocused();
+  await expect(feld).toHaveAttribute("aria-invalid", "true");
+  await expect(feld).toHaveAccessibleDescription(/Trag ein gültiges Datum als TT\.MM\.JJJJ ein/);
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+});
+
+test("Weiter in den Fragen zur Einrichtung hält bei einem Text an, der kein Datum ist", async ({ page }) => {
+  await gehe(page, "/einrichtung");
+  const kleinunternehmer = page.getByRole("group", { name: "Bist du Kleinunternehmer?" });
+  await kleinunternehmer.getByRole("radio", { name: "Nein" }).check();
+  const ab = page.getByLabel(/Warst du vorher Kleinunternehmer\? Regelbesteuerung ab/);
+  await ab.fill("31.04.2026");
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(page.getByText("Schritt 1 von", { exact: false })).toBeVisible();
+  await expect(ab).toBeFocused();
+  await expect(ab).toHaveAttribute("aria-invalid", "true");
+});
+
+test("der Kalender behält den Fokus, wenn der Pfeil zum Monat an der Grenze gesperrt wird", async ({ page }) => {
+  await gehe(page, "/buchungen/neu");
+  const feld = page.getByLabel("Datum", { exact: true });
+  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+  const kalender = page.getByRole("dialog", { name: "Datum wählen" });
+  await kalender.getByRole("button", { name: "Vorheriger Monat" }).press("Enter");
+  // Zurück in den Monat von heute: Weiter geht es nicht (max heute), der Pfeil sperrt sich
+  await kalender.getByRole("button", { name: "Nächster Monat" }).press("Enter");
+  await expect(kalender.getByRole("button", { name: "Nächster Monat" })).toBeDisabled();
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(kalender).toBeHidden();
+  await expect(feld).toBeFocused();
+});
