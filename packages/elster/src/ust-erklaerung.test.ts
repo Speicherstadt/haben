@@ -158,6 +158,51 @@ describe("Umsatzsteuererklärung (E50)", () => {
     expect(weit! < sum!).toBe(true);
   });
 
+  it("schreibt Umsätze nach § 4 Nr. 2 bis 7 in die eigene Zeile, getrennt von der Ausfuhr (#2883)", () => {
+    // Vordruck USt 2 A 2025, Zeile 41 (Ausfuhr, Kz 752) und 42 („Umsätze nach § ___ UStG“); Feldkennungen E3103901 (Text)
+    // und E3103902 (Betrag) aus der Feldliste des PwC Tax Filing Service zur Umsatzsteuererklärung 2023
+    const xml = buildUstErklaerungXml({
+      ...base,
+      year: 2025,
+      versteuerung: "soll",
+      figures: {
+        base19: 0,
+        tax19: 0,
+        base7: 0,
+        tax7: 0,
+        vorsteuer: 10_000,
+        vorauszahlungen: 0,
+        kz43: 30_000,
+        kz43Nr2bis7: 20_000,
+        kz43Nr2bis7Vorschrift: "4 Nr. 2",
+      },
+    });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(tag(xml, "E3103801")).toBe("100");
+    expect(tag(xml, "E3103901")).toBe("4 Nr. 2");
+    expect(tag(xml, "E3103902")).toBe("200");
+    const reihenfolge = order(xml, ["E3103801", "E3103901", "E3103902"]);
+    expect(reihenfolge).toEqual([...reihenfolge].sort((a, b) => a! - b!));
+    const nurLuftfahrt = buildUstErklaerungXml({
+      ...base,
+      year: 2025,
+      versteuerung: "soll",
+      figures: {
+        base19: 0,
+        tax19: 0,
+        base7: 0,
+        tax7: 0,
+        vorsteuer: 0,
+        vorauszahlungen: 0,
+        kz43: 20_000,
+        kz43Nr2bis7: 20_000,
+        kz43Nr2bis7Vorschrift: "4 Nr. 2",
+      },
+    });
+    expect(nurLuftfahrt).not.toContain("<E3103801>");
+    expect(tag(nurLuftfahrt, "E3103902")).toBe("200");
+  });
+
   it("schreibt steuerfreie Umsätze ohne Vorsteuerabzug in die Zeilen 46 und 47, 2024 mit Summenzeile", () => {
     const xml = buildUstErklaerungXml({
       ...base,

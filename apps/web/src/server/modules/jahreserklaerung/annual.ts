@@ -56,6 +56,7 @@ import {
   type ZehnTageKennzeichen,
 } from "../auswertungen/index.ts";
 import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
+import { kz43Nr2bis7 } from "./kz43.ts";
 import { kz48Einordnen, type Kz48Gesperrt } from "./kz48.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
 
@@ -137,6 +138,7 @@ export async function ustYear(year: number): Promise<UstYear> {
 
   // Steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) aus den Befreiungsgründen aller Monatsquellen
   const kz48 = kz48Einordnen(months, year);
+  const nr2bis7 = kz43Nr2bis7(months);
 
   // Je Monat zählt die zuletzt gesendete Anmeldung (bei Berichtigungen die berichtigte)
   const latest = await zuletztGesendet(year);
@@ -159,6 +161,8 @@ export async function ustYear(year: number): Promise<UstYear> {
     kz50: toWholeEuros(await kz50DerVoranmeldungen(year, months, frequencies)),
     kz41: toWholeEuros(total("kz41")),
     kz43: toWholeEuros(total("kz43")),
+    kz43Nr2bis7: toWholeEuros(nr2bis7.betrag),
+    kz43Nr2bis7Vorschrift: nr2bis7.vorschrift,
     kz89: base89,
     // Erwerbsteuer wie Kz 81 aus der vollen Bemessungsgrundlage, nicht als Summe der Belegsteuern
     tax89: taxOf(base89, 1900),
