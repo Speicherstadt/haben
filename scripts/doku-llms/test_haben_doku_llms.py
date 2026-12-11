@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from haben_doku_llms import ERKLAERUNG, llms_txt, markdown_schreiben, nav_lesen, ohne_front_matter, seite_lesen
+from haben_doku_llms import ERKLAERUNG, adresse_oder_vorgabe, llms_txt, markdown_schreiben, nav_lesen, ohne_front_matter, seite_lesen
 
 URL = "https://haben.app/"
 
@@ -25,6 +25,12 @@ class SeiteLesen(unittest.TestCase):
 
     def test_noindex(self):
         self.assertTrue(seite_lesen(html("Alt", "", noindex=True))["noindex"])
+
+
+class Adresse(unittest.TestCase):
+    def test_ohne_doku_url_gilt_haben_app(self):
+        self.assertEqual(adresse_oder_vorgabe(""), "https://haben.app/")
+        self.assertEqual(adresse_oder_vorgabe("https://haben.at/"), "https://haben.at/")
 
 
 class FrontMatter(unittest.TestCase):

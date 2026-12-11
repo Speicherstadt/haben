@@ -166,6 +166,11 @@ def llms_txt(nav: list, seiten: dict, site_url: str, site_name: str) -> str:
     return "\n".join(teile)
 
 
+def adresse_oder_vorgabe(adresse: str) -> str:
+    """Wie site_url in mkdocs.yml: ohne DOKU_URL (leeres Argument) gilt haben.app."""
+    return adresse or "https://haben.app/"
+
+
 def site_name_lesen(mkdocs: str) -> str:
     treffer = re.search(r"^site_name:\s*(.+?)\s*$", mkdocs, flags=re.M)
     return treffer.group(1) if treffer else ""
@@ -173,8 +178,7 @@ def site_name_lesen(mkdocs: str) -> str:
 
 if __name__ == "__main__":
     docs, site, mkdocs_datei, adresse = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
-    # Wie site_url in mkdocs.yml: ohne DOKU_URL gilt haben.app
-    adresse = adresse or "https://haben.app/"
+    adresse = adresse_oder_vorgabe(adresse)
     mkdocs = mkdocs_datei.read_text(encoding="utf-8")
     nav = nav_lesen(mkdocs)
     fehlend = [datei for _, datei in nav if not (docs / datei).is_file()]

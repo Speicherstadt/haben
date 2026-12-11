@@ -118,7 +118,7 @@ Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT.
 
 ## Die Doku für Assistenten
 
-Damit ein Assistent Fragen zur Bedienung aus dieser Doku beantwortet: In [llms.txt](llms.txt) stehen alle Seiten mit einer kurzen Beschreibung. Jede Seite gibt es auch als Markdown, mit `.md` statt `.html` in der Adresse.
+Damit ein Assistent Fragen zur Bedienung aus dieser Doku beantwortet: In `llms.txt` direkt unter der Adresse dieser Doku stehen alle Seiten mit einer kurzen Beschreibung. Jede Seite gibt es auch als Markdown, mit `.md` statt `.html` in der Adresse.
 
 ## Protokoll und Grenzen
 
