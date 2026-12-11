@@ -64,6 +64,25 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     expect(positionenInEuro(erneut, saetze)[1]).toMatchObject({ net: 23, tax: 4 });
   });
 
+  it("behält beim Speichern einer ausgelesenen Entnahme den privaten Euro-Steuerbetrag", () => {
+    const eltern = { ...telefonBetrieblich, originalNet: 15 };
+    const privat = { ...telefonEntnahme, originalNet: 60 };
+    const weitere = { ...internet, originalNet: 60 };
+    const saetze = [{ taxRate: 1900, net: 123, tax: 24, originalNet: 135, originalTax: 26 }];
+    // Die Auslesung hängt Entnahmen hinten an, das Formular setzt sie unter ihre Position.
+    const euro = positionenInEuro([eltern, weitere, privat], saetze);
+    const formular = positionenAusDetail(euro, saetze, true, "brutto");
+    const erneut = positionenFuerSpeichern(formular, "brutto").map((p) => ({ ...p, originalNet: p.net }));
+    const nachSpeichern = positionenInEuro(erneut, saetze);
+    // Auf Telefon entfallen 68 + 13 Euro-Cent. 80 % davon sind privat 65 Cent brutto mit 10 Cent Steuer.
+    for (const zeilen of [euro, nachSpeichern]) {
+      expect(zeilen.find((p) => p.category === "privatentnahme")).toMatchObject({ net: 55, tax: 10 });
+      expect(zeilen.find((p) => p.category === "telefon")).toMatchObject({ net: 13, tax: 3 });
+    }
+    expect(formular[1]?.prozent).toBe("80");
+    expect(positionenAusDetail(nachSpeichern, saetze, true, "brutto")[1]?.prozent).toBe("80");
+  });
+
   it("eine Entnahme, die kein ganzer Prozentsatz ist, öffnet als Betrag und behält ihn", () => {
     // 13,99 € (alte Netto-Rundung) ergibt nach B2 keinen ganzen Prozentsatz
     const p = positionenAusDetail(
