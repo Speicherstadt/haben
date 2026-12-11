@@ -319,7 +319,7 @@ Ein Storno bucht das eigene Konto zurück, **Neu erfassen** übernimmt es. Ein e
 
 Unter **Einstellungen › Eigene Konten › Kostenstellen** wählst du KOST1 oder KOST2 und legst Kennung und Namen an, etwa `KFZ_A` für Fahrzeug A.
 Die Kennung ist je DATEV-Feld eindeutig und hat 1 bis 36 Zeichen aus `A–Z`, `0–9`, Unterstrichen oder Leerzeichen
-([DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-format/details/datev-format/format-description/booking-batch)).
+([DATEV-Buchungsstapel, Felder 37 und 38](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch)).
 DATEV-Feld und Kennung bleiben fest. Den Namen kannst du ändern. Archivierte Kostenstellen bleiben in alten Buchungen sichtbar und stehen für neue Zuordnungen nicht zur Auswahl.
 
 Wähle die Kostenstelle am Eingangsbeleg in der Spalte **Kostenstelle** jeder Position (eine neue Position übernimmt die der vorigen) oder an der Anlage. So können zwei Positionen mit demselben
@@ -327,7 +327,7 @@ Sachkonto auf verschiedene Fahrzeuge entfallen. Haben verteilt die ausgewiesene 
 Bei einer Rechnung über 119 € mit 19 % Vorsteuer ergeben 60 € und 40 € netto zwei Bruttoteile von 71,40 € und 47,60 €.
 Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenbuchung übernimmt die Kennungen ihrer ursprünglichen Buchung.
 
-Eigene Kostenstellen stehen im Journal und im DATEV-Buchungsstapel. Die Zuordnung an Eingangsbelegen und Anlagen verwendet KOST1.
+Bei Eingangsbelegen kannst du je Position KOST1 und KOST2 wählen, sobald Kostenstellen für diese Felder angelegt sind. Im Anlagenformular wählst du KOST1. Wird die Anlage aus einem Eingangsbeleg angelegt, übernimmt sie auch KOST2 der Belegposition. Beide DATEV-Felder stehen im Journal und im DATEV-Buchungsstapel.
 Wenn entgegengesetzte Beträge für einen DATEV-Satz unterschiedliche Kostenstellen tragen würden, bleibt der Beleg
 als Entwurf offen. Korrigiere in diesem Fall die Zuordnung vor dem Buchen.
 

@@ -245,9 +245,15 @@ Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/e
 | --- | --- | --- |
 | Zugang | `zugang` | mit ERiC jeder Vorgang nur mit eigener Hersteller-ID, auch Prüfen und Test; der simulierte Client prüft und testet ohne sie mit der Test-ID und sendet nie echt, weil er sonst festschreiben würde, ohne dass etwas beim Finanzamt ist |
 | Signatur | `signatur` | aktives Zertifikat und PIN; die gespeicherte PIN nur beim Postfach |
-| Sendesperre | `underSendLock` | eine Echtübermittlung desselben Vorgangs nie zweimal gleichzeitig; Voranmeldung und Jahreserklärung sehen beim zweiten Aufruf danach „bereits gesendet“, Nachrichten und Anträge ohne Status laufen nacheinander und gehen dann zweimal raus. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen |
+| Sendesperre | `underSendLock` | eine Echtübermittlung desselben Vorgangs nie zweimal gleichzeitig; Voranmeldung und Jahreserklärung sehen beim zweiten Aufruf danach „bereits gesendet“. Die Sperre allein würde Nachrichten und Anträge ohne Status nacheinander zweimal senden; die vorgeschaltete Auftragsschicht führt gleichzeitige identische Starts zusammen. Nach Abschluss bleibt ein erneuter Start möglich. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen |
 | Protokoll | `protocolSubmission` | jeder Versuch wird gespeichert; scheitert das nach erfolgter Echtübermittlung, stehen Transferticket und XML im Server-Log (IBANs darin maskiert), und die Meldung sagt, dass nicht erneut gesendet werden soll |
 | Ablauf | `uebermitteln` | Sperre, Zugang, XML bauen, prüfen oder senden, protokollieren, in dieser Reihenfolge |
+
+Die Server-Funktionen warten nicht auf ERiC (`auftrag.ts`, #1300): Sie legen einen Auftrag in `elster_jobs` an, antworten mit seiner ID, und die Oberfläche fragt den Stand jede Sekunde ab (`useElsterAuftrag`). Je Abgabe läuft höchstens ein Auftrag; ein zweiter Klick bekommt den laufenden. Der Schlüssel ist ein SHA-256-Hash, damit Nachrichtentexte nicht im Auftrag oder Audit-Log landen und die Indexgrenze nicht überschreiten. Je Serverprozess laufen höchstens zwei Aufträge, damit Sperren den Datenbankpool nicht füllen; weitere Starts werden sofort abgelehnt.
+
+Wer einen Auftrag ausführt, hält eine Advisory-Sperre in einer offenen Transaktion, gesetzt vor dem Anlegen und gelöst nach dem Abschließen. Ein lokales Register hält laufende Arbeit auch bei Verlust dieser Verbindung fest. Ohne lokalen Ausführer und ohne Sperre schließen Abfrage, nächster Start derselben Abgabe und Serverstart den Auftrag ab: Echtübermittlungen als „unklar“ (ERiC kann sie schon übergeben haben), alles andere als Fehler.
+
+Wiederholt wird nichts; der nächste Sendeversuch nach „unklar“ meldet das einmal, statt zu senden. Das gilt für den vorgesehenen Betrieb mit einem App-Container; mehrere gleichzeitig aktive App-Prozesse sind nicht abgesichert (#766).
 
 Die Bestätigung der Datenschutzhinweise prüft der Client selbst vor jedem Aufruf (`elster.ts`). Ein Test (`elster-gateway.test.ts`) schlägt fehl, sobald eine andere Datei Test-Hersteller-ID, simulierten Client, Zertifikat oder PIN selbst behandelt.
 

@@ -30,6 +30,9 @@ export async function lieferscheine({ jahr, suche, limit, offset }: { jahr?: num
       lieferdatum: n.deliveryDate,
       kunde: n.customer,
       auftragsbestaetigung: n.confirmationNumber,
+      // Storno oder Korrektur (#2711): stornierte und ersetzte zählen nicht mehr als geliefert
+      storniert: n.cancelled,
+      ersetztDurch: n.replacedBy,
       link: link(`/lieferscheine/${n.id}`),
     })),
   };
@@ -47,6 +50,10 @@ export async function lieferschein({ id }: { id: string }, link: Link) {
     lieferdatum: note.deliveryDate,
     kunde: note.confirmation.customer,
     auftragsbestaetigung: note.confirmation.number,
+    // Storno und Korrektur (#2711): ersetzt nennt den Vorgänger, ersetztDurch den neueren Lieferschein
+    storniert: note.status === "final" ? note.cancelled : null,
+    ersetztDurch: note.status === "final" ? (note.replacedBy?.number ?? null) : null,
+    ersetzt: note.replaces?.number ?? null,
     hinweis: note.note,
     positionen: note.lines.map((line) => ({
       position: line.position,

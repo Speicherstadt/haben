@@ -2166,12 +2166,12 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
   }
 }
 
-test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975)", async ({ browser }) => {
+test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975, #2521)", async ({ browser }) => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e-kostenstelle', true)`;
-      await tx`insert into cost_centers (dimension, code, name, created_by) values ('kost1', '210', 'Vertrieb E2E', 'e2e-kostenstelle')`;
+      await tx`insert into cost_centers (dimension, code, name, created_by) values ('kost1', '210', 'Vertrieb E2E', 'e2e-kostenstelle'), ('kost2', '210', 'Standort E2E', 'e2e-kostenstelle')`;
     });
   } finally {
     await sql.end();
@@ -2188,17 +2188,21 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.locator("#beleg-form").waitFor();
   // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
-  const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
+  const kost = (n: number) => page.getByRole("combobox", { name: `KOST1 Position ${n}`, exact: true });
+  const kost2 = (n: number) => page.getByRole("combobox", { name: `KOST2 Position ${n}`, exact: true });
   await expect(kost(1)).toHaveCount(0);
   // Eine Position: nichts zu verschieben, kein Griff, der Knopf steht bündig unter ihr
   await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(0);
   expect(await knopfVersatz(page)).toBe(0);
   await waehleKategorie(kategorieFeld(page, 1), "buero");
   await pickOption(kost(1), "210 Vertrieb E2E");
+  await expect(kost2(1)).toBeVisible();
+  await pickOption(kost2(1), "210 Standort E2E");
   await nettoEintragen(page, "50,00");
   // Die neue Position übernimmt die Kostenstelle der vorigen
   await positionHinzufuegen(page);
   await expect(kost(2)).toHaveText("210 Vertrieb E2E");
+  await expect(kost2(2)).toHaveText("210 Standort E2E");
   // Ab zwei Positionen je ein Griff
   await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(2);
   await pickOption(kost(2), "Ohne Kostenstelle");
@@ -2210,10 +2214,13 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await warteAufHydrierung(page);
   await expect(kost(1)).toHaveText("210 Vertrieb E2E");
   await expect(kost(2)).toHaveText("Ohne Kostenstelle");
+  await expect(kost2(1)).toHaveText("210 Standort E2E");
+  await expect(kost2(2)).toHaveText("210 Standort E2E");
   // Ganz privat: Eine Position mit Kategorie Privatentnahme bleibt eine Position mit Kategorie, ohne Kostenstelle, auch
   // nach dem Neuladen (Entnahme ohne Verweis, docs/adr/positionen-parent-id.md)
   await waehleKategorie(kategorieFeld(page, 2), "privatentnahme");
   await expect(kost(2)).toHaveCount(0);
+  await expect(kost2(2)).toHaveCount(0);
   // Position 1 mit „davon privat“: Die Unterzeile muss am Handy ebenso in die Karte passen
   await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
   await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();

@@ -18,8 +18,20 @@ export function PaymentTermField({
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label="Zahlungsziel in Tagen" hint={<>fällig {formatDate(dueDate)}</>} error={error}>
-      {(control) => <input {...control} inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!valid} />}
+    <Field label="Zahlungsziel in Tagen" hint={dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."} error={error}>
+      {(control) => (
+        <input
+          {...control}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={120}
+          step={1}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={!valid}
+        />
+      )}
     </Field>
   );
 }

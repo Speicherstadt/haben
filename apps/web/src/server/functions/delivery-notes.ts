@@ -3,6 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
 import {
+  cancelDeliveryNote,
+  correctDeliveryNote,
   createDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
   deliveryNoteDraftSchema,
@@ -54,3 +56,15 @@ export const finalizeDeliveryNoteDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(({ data, context }) => finalizeDeliveryNote(context.user.id, data));
+
+/** Storno eines festgeschriebenen Lieferscheins (#2711) */
+export const cancelDeliveryNoteFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data, context }) => cancelDeliveryNote(context.user.id, data, today()));
+
+/** Korrektur eines festgeschriebenen Lieferscheins (#2711): öffnet den Entwurf, der ihn ersetzt */
+export const correctDeliveryNoteFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data, context }) => correctDeliveryNote(context.user.id, data, today()));

@@ -390,11 +390,11 @@ Hast du die Voranmeldung außerhalb von Haben abgegeben, vermerkst du das unter 
 
 ### Verlauf und Protokoll
 
-Der Bereich **Verlauf** listet für den Zeitraum jede Prüfung, Testübermittlung und Übermittlung mit „OK“ oder „Fehler <Code>“, Zeitpunkt, Transfer-Ticket und Fehlermeldung, dazu jeden Abgabevermerk. **Protokoll** öffnet das PDF. Darunter stehen die zuletzt abgegebenen Voranmeldungen aller Zeiträume mit ihrer Zahllast. Im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle unter `umsatzsteuer/<JJJJ-MM>/`.
+Der Bereich **Verlauf** listet für den Zeitraum jede Prüfung, Testübermittlung und Übermittlung mit „OK“ oder „Fehler <Code>“, Zeitpunkt, Transfer-Ticket und Fehlermeldung, dazu jeden Abgabevermerk, gegebenenfalls mit „bezahlt in der alten Buchhaltung“. **Protokoll** öffnet das PDF. Darunter stehen die zuletzt abgegebenen Voranmeldungen aller Zeiträume mit ihrer Zahllast. Im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle unter `umsatzsteuer/<JJJJ-MM>/`.
 
 ## Zahlung an das Finanzamt
 
-Jede abgegebene Voranmeldung, gesendet oder vermerkt, ist ein offener Posten über ihre Zahllast (Kz 83): eine Lastschrift bzw. bei einem Überschuss eine Erstattung. Der Bereich **Zahlung an das Finanzamt** zeigt Betrag, Fälligkeit, die zugeordneten Zahlungen und was offen ist. Offene Posten stehen außerdem unter [Auswertungen](auswertungen.md) in **Umsatzsteuer gegenüber dem Finanzamt** und in der Übersicht; eine überfällige Zahllast erscheint dort als Aufgabe.
+Jede abgegebene Voranmeldung, gesendet oder vermerkt, ist ein offener Posten über ihre Zahllast (Kz 83): eine Lastschrift bzw. bei einem Überschuss eine Erstattung, für [bereits in der alten Buchhaltung bezahlte Anmeldungen](#in-der-alten-buchhaltung-bezahlt) erst bei einer Zahlung mit Bezug. Der Bereich **Zahlung an das Finanzamt** zeigt Betrag, Fälligkeit, die zugeordneten Zahlungen und was offen ist. Offene Posten stehen außerdem unter [Auswertungen](auswertungen.md) in **Umsatzsteuer gegenüber dem Finanzamt** und in der Übersicht; eine überfällige Zahllast erscheint dort als Aufgabe.
 
 | Fall | Posten | Fällig |
 | --- | --- | --- |
@@ -404,6 +404,14 @@ Jede abgegebene Voranmeldung, gesendet oder vermerkt, ist ein offener Posten üb
 | Letzter Zeitraum des Jahres mit Sondervorauszahlung | Kz 83 nach Abzug von Kz 39, oft ein Überschuss | mit Dauerfristverlängerung am 10. Februar |
 
 Die Sondervorauszahlung selbst ist kein Posten der Voranmeldung (siehe [Buchen](#buchen)).
+
+### In der alten Buchhaltung bezahlt
+
+Nach einem Umzug über den [JSON-Eingang](belegimport.md#zahlungen-journal-und-eür), etwa aus den DATEV-Stapeln der Kanzlei, stehen die Zahlungen an das Finanzamt und seine Erstattungen schon im Journal. Vermerkst du eine solche Voranmeldung, setzt du im Bereich **Außerhalb von Haben abgegeben** den Haken **In der alten Buchhaltung bezahlt (Zahlung im übernommenen Journal)**. Solange keine Zahlung mit Bezug zugeordnet ist, entfällt die Aufgabe „nicht bezahlt“ und die Anmeldung bleibt auch zum 31.12. aus den [offenen Posten der Auswertungen](auswertungen.md#offene-posten). Ordnest du später eine Zahlung mit Bezug zu, zählt der verbleibende Betrag wieder als offen.
+
+Der Haken gilt je Voranmeldung. Liegt die Zahlung nach dem [Stichtag](umzug.md#stichtag), etwa für Dezember oder das 4. Quartal (mit Dauerfristverlängerung auch für November), steht sie nicht im übernommenen Journal: Diese Voranmeldung vermerkst du ohne Haken und ordnest die Zahlung im Bankabgleich zu.
+
+Der Haken wird mit dem Vermerk festgeschrieben und gehört zum Siegel. Vermerkst du die Berichtigung einer so vermerkten Anmeldung, ist er vorbelegt; ohne Haken, vermerkt oder über ERiC gesendet, ist die Berichtigung ein Posten über die Differenz.
 
 ### Zuordnen im Bankabgleich
 

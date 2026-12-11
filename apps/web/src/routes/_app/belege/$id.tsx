@@ -24,6 +24,7 @@ import { BelegActionBar, BelegHead, type BelegHeadState } from "./-beleg-head.ts
 import { BelegGirocode } from "./-beleg-girocode.tsx";
 import { BelegZahlungen } from "./-beleg-zahlungen.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
+import { BelegWortVorschau } from "./-beleg-wort-vorschau.tsx";
 
 const ladeFundstellen = (id: string) => getBelegFundstellen({ data: id });
 
@@ -45,6 +46,8 @@ function DocumentPage() {
   const rolle = Route.useRouteContext().user.role;
   const inhaber = rolle === "inhaber";
   const { document: doc, navigation } = data;
+  // Wie im Formular: Die Steuerberatung und gebuchte Belege sehen die Vorschau nur, ohne Wort-Eintragen (#2289)
+  const editierbar = inhaber && doc.status !== "gebucht";
   const running = doc.extractionStatus === "laeuft" || doc.extractionStatus === "wartet";
   // Das Formular meldet ungespeicherte Änderungen
   const [dirty, setDirty] = useState(false);
@@ -76,6 +79,8 @@ function DocumentPage() {
   // Der Beleg steht links neben dem Formular wie die Vorschau im Rechnungseditor, mit eigener Wahl je Gerät (#1975)
   const preview = useDocumentPreview(FILE_PREVIEW);
   const api = useRef<BelegFormApi>(null);
+  // Die Steuersätze des Formulars, für die Feldwahl der Vorschau (#2289)
+  const [saetze, setSaetze] = useState<number[]>([]);
   const headState: BelegHeadState = { inhaber, dirty, busy, api, duplizieren };
 
   return (
@@ -101,7 +106,13 @@ function DocumentPage() {
         pdf={doc.mimeType === "application/pdf" && !running}
         stand={doc.updatedAt.toISOString()}
       >
-        <PreviewLayout preview={preview} file label="Beleg" caption={doc.filename} sheet={<BelegVorschau beleg={doc} />}>
+        <PreviewLayout
+          preview={preview}
+          file
+          label="Beleg"
+          caption={doc.filename}
+          sheet={editierbar ? <BelegWortVorschau key={doc.id} beleg={doc} saetze={saetze} api={api} /> : <BelegVorschau beleg={doc} />}
+        >
           <FundFormular className="stack">
             {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}
             {data.girocode && <BelegGirocode code={data.girocode} contactId={doc.supplierContactId} />}
@@ -114,6 +125,7 @@ function DocumentPage() {
               api={api}
               onDirtyChange={setDirty}
               onBusyChange={setBusy}
+              onSaetzeChange={setSaetze}
               soWirdGebucht={soWirdGebucht}
             />
             <BelegZahlungen documentId={data.document.id} payments={data.payments} rolle={rolle} zahlungVonHand={data.zahlungVonHand} />
