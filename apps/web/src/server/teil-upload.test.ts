@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -203,6 +203,19 @@ describe("Uploads in Teilen (#1301)", () => {
     expect(readdirSync(join(dir, "teil-uploads"))).toEqual([neu]);
     // Später ist auch der zweite abgelaufen; DOCUMENTS_DIR enthält danach nichts mehr davon
     expect(await ablage.abgelaufeneUploadsEntfernen(jetzt + ablage.TEIL_UPLOAD_FRIST + 1000)).toBe(1);
+    expect(readdirSync(join(dir, "teil-uploads"))).toEqual([]);
+  });
+
+  it("räumt auch einen abgelaufenen Ordner ohne Daten weg und die übrigen trotzdem", async () => {
+    const alt = await ablage.uploadBeginnen("inhaber", { name: "alt.zip", type: "", size: 10, sha256: sha(muster(10)) });
+    // Absturz zwischen Anlegen des Ordners und der Datei: nur der Ordner bleibt
+    const halb = join(dir, "teil-uploads", "11111111-1111-4111-8111-111111111111");
+    mkdirSync(halb);
+    const vorher = new Date(Date.now() - ablage.TEIL_UPLOAD_FRIST - 1000);
+    utimesSync(join(dir, "teil-uploads", alt, "daten"), vorher, vorher);
+    utimesSync(halb, vorher, vorher);
+
+    expect(await ablage.abgelaufeneUploadsEntfernen()).toBe(2);
     expect(readdirSync(join(dir, "teil-uploads"))).toEqual([]);
   });
 
