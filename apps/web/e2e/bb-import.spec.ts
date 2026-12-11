@@ -243,3 +243,63 @@ test("Archiv: 100 MB hinter einem Proxy mit Grenze 100 MB, keine Anfrage über d
     await schliessen();
   }
 });
+
+test("Teilen-Ziel: Formular einer fremden Seite legt über den Service Worker keine Belege an", async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await gehe(page, "/login");
+    await page.getByRole("button", { name: "Passwort verwenden" }).click();
+    await page.getByLabel("E-Mail").fill(USER.email);
+    await page.getByLabel("Passwort").fill(USER.password);
+    await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
+    await page.waitForURL((url) => url.pathname !== "/login");
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+    // Eine fremde Seite (anderer Host, also andere Site) schickt beim Laden ein Formular an das Teilen-Ziel
+    const ziel = new URL("/api/belege/teilen", page.url()).href;
+    const fremd = new URL("/angriff", page.url().replace("localhost", "127.0.0.1")).href;
+    await context.route(fremd, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><form method="post" enctype="multipart/form-data" action="${ziel}"><input type="file" name="files"></form>
+<script>
+const dateien = new DataTransfer();
+dateien.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], "untergeschoben.jpg", { type: "image/jpeg" }));
+document.querySelector("input").files = dateien.files;
+document.querySelector("form").submit();
+</script>`,
+      }),
+    );
+    await page.goto(fremd);
+    // Ohne Service Worker lehnt der Server ab (Sec-Fetch-Site: cross-site); der Worker darf das Formular nicht als eigenes weiterschicken
+    await page.waitForURL((url) => url.origin === new URL(ziel).origin);
+    const sql = testClient(databaseUrlFuer("bb-import"), { max: 1, onnotice: () => {} });
+    try {
+      expect(await sql`select filename from documents where filename = 'untergeschoben.jpg'`).toEqual([]);
+    } finally {
+      await sql.end();
+    }
+    await expect(page.locator("body")).toHaveText("Fremde Herkunft");
+  } finally {
+    await context.close();
+  }
+});
+
+test("Service Worker: Seiten gehen an ihm vorbei direkt ins Netz, nur das Teilen-Ziel weckt ihn", async ({ browser }) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await gehe(page, "/login");
+    await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+    await page.reload();
+    // Statische Routen (Service Workers, „addRoutes(rules)“); ohne sie liefe jede Navigation durch den fetch-Handler
+    const quelle = await page.evaluate(() => {
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming & { workerMatchedRouterSource?: string };
+      return navigation.workerMatchedRouterSource;
+    });
+    expect(quelle).toBe("network");
+  } finally {
+    await context.close();
+  }
+});
