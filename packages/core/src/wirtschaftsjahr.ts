@@ -134,6 +134,8 @@ export function wirtschaftsjahr(jahr: number, einstellung: WirtschaftsjahrEinste
 
 /** Das Wirtschaftsjahr mit diesem Abschlussstichtag; null, wenn an dem Tag keines endet */
 export function wirtschaftsjahrBis(stichtag: string, einstellung: WirtschaftsjahrEinstellung): Wirtschaftsjahr | null {
+  pruefeWirtschaftsjahrEinstellung(einstellung);
+  if (!istDatum(stichtag)) throw new RangeError(`${stichtag} ist kein Datum.`);
   if (einstellung.gruendung && stichtag < einstellung.gruendung) return null;
   const wj = wirtschaftsjahrZu(stichtag, einstellung);
   return wj.bis === stichtag ? wj : null;
