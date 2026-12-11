@@ -46,7 +46,7 @@ test("Fälligkeit und Skontofrist folgen dem sichtbaren Rechnungsdatum", async (
 
 test("der Angebotskalender öffnet im getippten Monat und übernimmt erst die Wahl", async ({ page }) => {
   await gehe(page, "/angebote/neu");
-  const feld = page.getByLabel("Angebotsdatum");
+  const feld = page.getByLabel("Angebotsdatum", { exact: true });
   await feld.fill("08.12.2026");
   await feld.fill("31.04.2026");
   await feld.press("Alt+ArrowDown");

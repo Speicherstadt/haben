@@ -13,6 +13,8 @@ type FeldEigenschaften = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" 
   defaultValue?: string;
   /** Der neue Wert; nach dem Leeren "" */
   onChange?: (wert: string) => void;
+  /** Meldet auch während des Tippens, ob der Text einen Fehler hat */
+  onUngueltig?: (ungueltig: boolean) => void;
   /**
    * Grenzen als JJJJ-MM-TT: Tage davor bzw. danach sind im Kalender gesperrt, ein getippter meldet sich beim Verlassen am
    * Feld; prüfen muss das Formular trotzdem (`datumFehler`), denn ein Wert kann auch ungetippt außerhalb liegen
@@ -40,6 +42,7 @@ export function DatumFeld({
   value,
   defaultValue,
   onChange,
+  onUngueltig,
   required,
   disabled,
   readOnly,
@@ -64,7 +67,7 @@ export function DatumFeld({
   const icons: ReactNode[] = leerbar && wert ? [<FieldIcon key="leeren" label="Datum leeren" icon="close" onClick={leeren} />] : [];
   // Liest das Dokument: nur bei offenem Kalender, nie auf dem Server
   const kalenderName = offen ? fieldNameOf(feld.id, feld["aria-label"]) || "Datum" : "";
-  const eingabe = useEigenerFehler(eingabeRef, wert, min, max, feld["aria-invalid"]);
+  const eingabe = useEigenerFehler(eingabeRef, wert, min, max, feld["aria-invalid"], onUngueltig);
 
   useBeimZuruecksetzen(eingabeRef, () => {
     setStand(null);
@@ -92,19 +95,6 @@ export function DatumFeld({
     setOffen(false);
     if (fokusZurueck) eingabeRef.current?.focus();
   }
-
-  const kalender = (
-    <Kalender
-      wert={wert}
-      min={min}
-      max={max}
-      tagRef={tagRef}
-      waehle={(tag) => {
-        waehle(tag);
-        schliessen(true);
-      }}
-    />
-  );
 
   return (
     <>
@@ -144,7 +134,17 @@ export function DatumFeld({
         />
         {offen && (
           <KalenderRahmen blatt={blatt} id={kalenderId} name={kalenderName} tagRef={tagRef} eingabeRef={eingabeRef} schliessen={() => setOffen(false)}>
-            {kalender}
+            <Kalender
+              wert={wert}
+              entwurf={eingabe.entwurf}
+              min={min}
+              max={max}
+              tagRef={tagRef}
+              waehle={(tag) => {
+                waehle(tag);
+                schliessen(true);
+              }}
+            />
           </KalenderRahmen>
         )}
       </div>
@@ -208,6 +208,7 @@ function useEigenerFehler(
   min: string | undefined,
   max: string | undefined,
   formularMeldet: InputHTMLAttributes<HTMLInputElement>["aria-invalid"],
+  onUngueltig?: (ungueltig: boolean) => void,
 ) {
   /** Getippter Text, solange das Feld ihn hat oder er kein Datum ist */
   const [entwurf, setEntwurf] = useState<string | null>(null);
@@ -221,7 +222,8 @@ function useEigenerFehler(
   // Hält das Absenden schon vor dem Verlassen auf: Enter im Feld schickt ab, ohne es zu verlassen
   useEffect(() => {
     eingabeRef.current?.setCustomValidity(eigener ?? "");
-  }, [eingabeRef, eigener]);
+    onUngueltig?.(eigener !== null);
+  }, [eingabeRef, eigener, onUngueltig]);
 
   return {
     entwurf,

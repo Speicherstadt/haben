@@ -156,11 +156,16 @@ export function monthWeeks(year: number, month: number): (string | null)[][] {
 }
 
 /**
- * Der Tag, auf dem der Kalender beim Öffnen steht: der gewählte, sonst heute, beides in die Grenzen gerückt
+ * Der Starttag im Kalender: beim getippten Datum höchstens der Monatsletzte, sonst der gewählte Tag oder heute, in die Grenzen gerückt
  * (ein Kalender, der auf einem gesperrten Tag öffnet, böte nichts zum Wählen).
  */
-export function initialDay(value: string, today: string, min?: string, max?: string): string {
-  const start = parseIso(value) ? value : today;
+export function initialDay(value: string, today: string, min?: string, max?: string, draft?: string | null): string {
+  const parts = draft ? dateShape(draft.trim()) : null;
+  const fallback = parseIso(value) ? value : today;
+  const start =
+    parts && isCalendarDate(parts.year, parts.month, 1)
+      ? isoDate(parts.year, parts.month, Math.max(1, Math.min(parts.day, daysInMonth(parts.year, parts.month))))
+      : fallback;
   if (min && parseIso(min) && start < min) return min;
   if (max && parseIso(max) && start > max) return max;
   return start;

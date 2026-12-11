@@ -28,6 +28,15 @@ function nameDesTags(tag: string): string {
 /** Was der Kalender zeigt: die Tage, die zwölf Monate eines Jahres oder zwölf Jahre ab `start` mit `jahr` gewählt */
 type Ansicht = { art: "tage" } | { art: "monate"; jahr: number } | { art: "jahre"; start: number; jahr: number };
 
+type KalenderEigenschaften = {
+  wert: string;
+  min?: string;
+  max?: string;
+  tagRef: RefObject<HTMLButtonElement | null>;
+  waehle: (tag: string) => void;
+  entwurf: string | null;
+};
+
 /**
  * Monat mit Wechsel und Tagesraster (Montag zuerst). Der Fokus steht auf einem Tag (wandernder `tabIndex`): dem gewählten,
  * sonst heute, in die Grenzen gerückt. Tasten nach `keyStep`; Enter und Leertaste wählen über den Knopf selbst. Der
@@ -35,21 +44,9 @@ type Ansicht = { art: "tage" } | { art: "monate"; jahr: number } | { art: "jahre
  * Ein Jahr führt zurück zu den Monaten, ein Monat mit demselben Tag zurück zu den Tagen, Esc ohne Wechsel eine Stufe
  * zurück zum Knopf, der sie geöffnet hat.
  */
-export function Kalender({
-  wert,
-  min,
-  max,
-  tagRef,
-  waehle,
-}: {
-  wert: string;
-  min?: string;
-  max?: string;
-  tagRef: RefObject<HTMLButtonElement | null>;
-  waehle: (tag: string) => void;
-}) {
+export function Kalender({ wert, entwurf, min, max, tagRef, waehle }: KalenderEigenschaften) {
   const heute = germanDay(new Date());
-  const [fokus, setFokus] = useState(() => initialDay(wert, heute, min, max));
+  const [fokus, setFokus] = useState(() => initialDay(wert, heute, min, max, entwurf));
   const [ansicht, setAnsicht] = useState<Ansicht>({ art: "tage" });
   // Wohin der Fokus nach dem nächsten Rendern geht: nach einer Taste im Raster oder einem Wechsel der Ansicht. Der
   // Monatswechsel per Pfeilknopf lässt ihn auf dem Knopf
