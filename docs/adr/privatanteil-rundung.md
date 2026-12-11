@@ -65,7 +65,7 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 
 **Belege in Fremdwährung (#2470)**
 
-Beim Speichern und bei einem später veröffentlichten Kurs verteilt Haben die Eurobeträge je Steuersatz zunächst auf die Positionen einschließlich ihrer Unterzeilen. Einen verknüpften Privatanteil rechnet es mit B2 aus Brutto und Steuer der zugehörigen Position in Euro. Ohne Verweis bleibt die Entnahme eine eigene Position mit einer Verteilung nach Netto. Offene Belege werden beim nächsten Speichern oder bei einem neuen Kurs berechnet. Festgeschriebene Belege behalten ihre Beträge.
+Beim nächsten Speichern eines offenen Belegs verteilt Haben die Eurobeträge je Steuersatz zunächst auf die Positionen einschließlich ihrer Unterzeilen. Dasselbe gilt, wenn Haben für den Beleg einen später veröffentlichten Tabellenkurs übernimmt. Ein am Beleg eingetragener eigener Kurs bleibt dabei erhalten. Einen verknüpften Privatanteil rechnet Haben mit B2 aus Brutto und Steuer der zugehörigen Position in Euro. Ohne Verweis bleibt die Entnahme eine eigene Position mit einer Verteilung nach Netto. Festgeschriebene Belege behalten ihre Beträge.
 
 In Belegwährung ist je Unterzeile nur das Netto gespeichert. Bei einem Flächenschlüssel gilt dessen Prozentsatz. Sonst verwendet Haben den passenden ganzen Prozentsatz nach der bestehenden Regel. Gibt es keinen, verwendet es den rekonstruierten privaten Bruttobetrag im Verhältnis zum Brutto der Position, ohne den Anteil auf Prozent zu runden.
 
