@@ -116,6 +116,10 @@ Den Abruf selbst und das Hochladen der Exporte machst du in Haben. PDFs im Archi
 
 Beträge kommen in Euro, Datumsangaben als JJJJ-MM-TT.
 
+## Die Doku für Assistenten
+
+Fragen zur Bedienung beantwortet ein Assistent am besten aus dieser Doku. Unter [haben.app/llms.txt](https://haben.app/llms.txt) stehen alle Seiten mit einer kurzen Beschreibung. Jede Seite gibt es auch als Markdown, mit `.md` statt `.html` in der Adresse, etwa [haben.app/rechnungen.md](https://haben.app/rechnungen.md).
+
 ## Protokoll und Grenzen
 
 Unter **Letzte Aufrufe** steht, welcher Assistent wann welches Werkzeug benutzt hat und ob es geklappt hat, ohne Eingaben und Ergebnisse. Haben hebt das 90 Tage auf. Je Token sind 120 Anfragen pro Minute erlaubt, zusammen mit Aufrufen der REST-API; schickt ein Client mehrere Nachrichten in einer Anfrage (Batch), zählt jede einzeln.
