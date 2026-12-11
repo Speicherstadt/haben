@@ -167,13 +167,16 @@ export function unterstuetzt(capabilities: Map<string, unknown>, afterFetch: Inb
  * der Server es anbietet, und meldet sich andernfalls im Klartext an. Wer auf dem Netzweg „STARTTLS“ aus der Antwort
  * des Servers streicht, läse dann das Postfachpasswort mit.
  */
-export function imapOptions(settings: Pick<InboxSettings, "host" | "port" | "secure" | "username">, password: string) {
+export function imapOptions(settings: { host: string; port: number; secure: boolean; username: string }, password: string) {
   const security = settings.secure ? ("tls" as const) : ("starttls" as const);
   return buildImapOptions({ host: settings.host, port: settings.port, security, user: settings.username, password });
 }
 
 export async function imapConnect(settings: InboxSettings, password: string, folder: string): Promise<InboxConnection> {
-  const client = new ImapFlow(imapOptions(settings, password));
+  const { host, port, secure, username } = settings;
+  // Die Tabelle erzwingt das für `imap` (CHECK inbox_settings_transport); die Prüfung ist für die Typen
+  if (host === null || port === null || secure === null) throw new InboxError("Der IMAP-Zugang ist unvollständig.");
+  const client = new ImapFlow(imapOptions({ host, port, secure, username }, password));
   await client.connect();
   try {
     unterstuetzt(client.capabilities, settings.afterFetch);

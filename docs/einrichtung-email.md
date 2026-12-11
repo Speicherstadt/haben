@@ -104,4 +104,22 @@ Dann **Speichern** und **Test-Mail senden**; sie geht an die Adresse für Erinne
 | „Microsoft 365 ist überlastet“ (429) | Haben hat nach der Wartezeit von Microsoft dreimal versucht (höchstens 30 Sekunden). Später erneut senden. |
 | „Keine Verbindung zu Microsoft 365“ | Netzwerk oder Zeitüberschreitung. Haben wiederholt dann **nicht** von selbst: Die Mail ist vielleicht doch angekommen, prüfe „Gesendete Elemente“, bevor du erneut sendest |
 
+### Belege aus Microsoft 365 abholen
+
+Dieselbe App holt auch [Belege per E-Mail](belege.md#postfach-in-microsoft-365) aus einem Postfach im Tenant. Dafür bekommt sie zusätzlich die Rolle `Application Mail.ReadWrite`, beschränkt auf das Postfach für Rechnungen:
+
+```powershell
+New-ManagementScope -Name "Haben Rechnungseingang" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'rechnungen@firma.example'"
+New-ManagementRoleAssignment -App <Objekt-ID der Unternehmensanwendung> -Role "Application Mail.ReadWrite" -CustomResourceScope "Haben Rechnungseingang"
+Test-ServicePrincipalAuthorization -Identity <Objekt-ID der Unternehmensanwendung> -Resource rechnungen@firma.example
+```
+
+Ein eigener Bereich hält das Lesen vom Senden getrennt: Die App liest dann nur dieses Postfach, auch wenn sie aus anderen sendet. Tenantweit ginge es mit der Graph-Berechtigung `Mail.ReadWrite` (Application); dann liest die App jedes Postfach. Wie beim Versand ist der Abruf gegen einen nachgebauten Endpunkt getestet, nicht gegen einen echten Tenant. Quellen: [RBAC for Applications in Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), [List messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0), [Get MIME content of a message](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message).
+
+| Meldung beim Abruf | Ursache und Abhilfe |
+| --- | --- |
+| „Die App darf das Postfach … nicht lesen“ (403) | Die Rolle `Application Mail.ReadWrite` fehlt für dieses Postfach, oder die Änderung ist noch nicht wirksam (bis zu 2 Stunden) |
+| „Den Ordner … gibt es im Postfach … nicht“ | Ordnername falsch geschrieben; Unterordner mit „/“ angeben |
+| „Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand“ | Der Versand läuft über SMTP; für den Abruf muss er über Microsoft 365 laufen |
+
 SMTP-Passwort, Client Secret und privater Schlüssel liegen verschlüsselt in der Datenbank; sie stehen nicht im Audit-Log und werden nie angezeigt. Tenant, Client, Fingerabdruck und Postfach stehen im Audit-Log, sie sind keine Geheimnisse. Sichere `HABEN_ENCRYPTION_KEY` wie sonst getrennt vom Backup.

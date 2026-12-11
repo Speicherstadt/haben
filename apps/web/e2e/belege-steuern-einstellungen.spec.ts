@@ -282,6 +282,22 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await expect(page.getByText("Belege per E-Mail: Server nicht erreichbar.")).toBeVisible();
 });
 
+test("Belege per E-Mail: Microsoft 365 braucht zuerst den Versand über Microsoft 365", async () => {
+  await go("/einstellungen?bereich=email");
+  const card = page.getByRole("form", { name: "Belege per E-Mail" });
+  await card.getByLabel("Zugang", { exact: true }).selectOption("graph");
+  // Statt Server und Passwort nur die Adresse des Postfachs
+  await expect(card.getByLabel("IMAP-Server")).toHaveCount(0);
+  await expect(card.getByRole("status")).toContainText("Richte zuerst unter E-Mail-Versand den Versand über Microsoft 365 ein.");
+  await card.getByLabel("Postfach", { exact: true }).fill("rechnungen@mustermann.example");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  // Der Fehler des letzten Abrufs aus dem Test davor steht ebenfalls als Meldung in der Karte
+  await expect(card.getByRole("alert").filter({ hasText: "Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand." })).toBeVisible();
+  // Zurück zu IMAP: die Felder für Server und Passwort sind wieder da
+  await card.getByLabel("Zugang", { exact: true }).selectOption("imap");
+  await expect(card.getByLabel("IMAP-Server")).toBeVisible();
+});
+
 test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel wird abgelehnt", async () => {
   await go("/bank");
   // Ohne Zugang zu Enable Banking steht der Weg im Dialog ausgegraut, mit Grund und Link zu den Einstellungen (#1951)
