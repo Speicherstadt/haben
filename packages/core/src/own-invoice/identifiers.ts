@@ -21,23 +21,17 @@ export function digitsOf(value: string): string {
 /** Startstellen (im Original) aller Vorkommen der kompakten Kennung in der Zeile */
 export function occurrences(line: string, compactNeedle: string): number[] {
   if (compactNeedle.length < 5) return [];
-  let compact = "";
-  const origin: number[] = [];
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]!;
-    if (SEPARATOR.test(char)) continue;
-    compact += char.toUpperCase();
-    origin.push(i);
-  }
-  const found: number[] = [];
-  for (let at = compact.indexOf(compactNeedle); at >= 0; at = compact.indexOf(compactNeedle, at + 1)) {
+  // Stelle im Original je Zeichen der kompakten Form
+  const origin = Array.from({ length: line.length }, (_, i) => i).filter((i) => !SEPARATOR.test(line[i]!));
+  const compact = origin.map((i) => line[i]!.toUpperCase()).join("");
+  // Jede Stelle, auch überlappend
+  const matches = Array.from({ length: compact.length }, (_, at) => at).filter((at) => compact.startsWith(compactNeedle, at));
+  return matches.flatMap((at) => {
     // Mitten in einem längeren Wort oder einer längeren Ziffernfolge zählt es nicht; Trennzeichen davor und danach schon
     const start = origin[at]!;
     const end = origin[at + compactNeedle.length - 1]!;
-    if (/[\p{L}\p{N}]/u.test(line[start - 1] ?? "") || /[\p{L}\p{N}]/u.test(line[end + 1] ?? "")) continue;
-    found.push(start);
-  }
-  return found;
+    return /[\p{L}\p{N}]/u.test(line[start - 1] ?? "") || /[\p{L}\p{N}]/u.test(line[end + 1] ?? "") ? [] : [start];
+  });
 }
 
 /** Länderkennungen der USt-IdNr. in der EU, dazu XI für Nordirland */

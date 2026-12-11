@@ -1,5 +1,6 @@
 // Gliederung der Positionen auf dem Blatt (#2084): Überschrift über einer Position, Zwischensumme danach
 import { alternativeMain, chosenLines, type QuoteLineKind } from "./angebotspositionen.ts";
+import { listBlocks } from "./reihenfolge.ts";
 
 /** Was eine Position zur Gliederung trägt; ausgeblendete Preise brauchen hier nichts */
 export interface LineLayout {
@@ -10,6 +11,9 @@ export interface LineLayout {
   /** Art im Angebot; die Überschrift einer Alternative beginnt keine Gruppe, sie gehört zu ihrer Hauptposition (2.1a) */
   kind?: string | null;
 }
+
+/** Eine Überschrift beginnt eine Gruppe, die einer Alternative nicht: Die gehört zur Gruppe ihrer Hauptposition (2.1a) */
+const startsGroup = (line: LineLayout): boolean => Boolean(line.heading?.trim()) && line.kind !== "alternative";
 
 /**
  * Zwischensummen: nach jeder Position mit subtotalAfter die Summe ihrer Beträge seit der vorigen Zwischensumme, sonst
@@ -23,14 +27,12 @@ export function lineSubtotals<L extends LineLayout>(
   counts: (line: L) => boolean = () => true,
   grouped = false,
 ): (number | null)[] {
-  let sum = 0;
-  return lines.map((line) => {
-    if (grouped && line.heading?.trim() && line.kind !== "alternative") sum = 0;
-    if (counts(line)) sum += amount(line);
-    if (!line.subtotalAfter) return null;
-    const subtotal = sum;
-    sum = 0;
-    return subtotal;
+  // Ein Block endet mit seiner Zwischensumme, gegliedert beginnt auch eine Überschrift einen neuen
+  const blocks = listBlocks(lines.length, (i) => !lines[i - 1]!.subtotalAfter && !(grouped && startsGroup(lines[i]!)));
+  return blocks.flatMap(({ start, length }) => {
+    const block = lines.slice(start, start + length);
+    const sum = block.reduce((total, line) => (counts(line) ? total + amount(line) : total), 0);
+    return block.map((line) => (line.subtotalAfter ? sum : null));
   });
 }
 
@@ -74,27 +76,48 @@ export function priceBundles<L extends LineLayout & { taxRate: number; unitPrice
  * bleibende Position ihres Blocks (seit der vorigen Zwischensumme). Bleibt dort keine, fällt sie mit weg.
  */
 export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean): L[] {
-  const result: L[] = [];
-  let pendingHeading: string | null = null;
-  // Letzte bleibende Position des laufenden Blocks; null nach einer Zwischensumme
-  let lastInBlock: number | null = null;
-  for (const line of lines) {
-    const heading = line.heading?.trim() ?? "";
-    // Eine neue Überschrift beginnt einen Abschnitt; eine noch nicht vergebene aus dem alten fällt weg
-    if (heading) pendingHeading = null;
-    if (kept(line)) {
-      result.push(!heading && pendingHeading ? { ...line, heading: pendingHeading } : { ...line });
-      pendingHeading = null;
-      lastInBlock = line.subtotalAfter ? null : result.length - 1;
-      continue;
-    }
-    if (heading) pendingHeading = heading;
-    if (line.subtotalAfter) {
-      if (lastInBlock !== null) result[lastInBlock] = { ...result[lastInBlock]!, subtotalAfter: true };
-      lastInBlock = null;
-    }
-  }
-  return result;
+  const isKept = lines.map((line) => kept(line));
+  const headings = passedHeadings(lines, isKept);
+  const subtotals = passedSubtotals(lines, isKept);
+  return lines.flatMap((line, i) => {
+    if (!isKept[i]) return [];
+    const heading = headings.get(i);
+    const withHeading = heading === undefined ? { ...line } : { ...line, heading };
+    return [subtotals.has(i) ? { ...withHeading, subtotalAfter: true } : withHeading];
+  });
+}
+
+/**
+ * Index der ersten bleibenden Position eines Abschnitts → Überschrift, die ihr die weggefallene erste Position des
+ * Abschnitts weitergibt. Ein Abschnitt reicht bis vor die nächste Überschrift; bleibt in ihm keine Position, fällt seine
+ * Überschrift weg.
+ */
+function passedHeadings(lines: readonly LineLayout[], isKept: readonly boolean[]): Map<number, string> {
+  const sections = listBlocks(lines.length, (i) => !lines[i]!.heading?.trim());
+  return new Map(
+    sections.flatMap(({ start, length }) => {
+      const heading = lines[start]!.heading?.trim();
+      if (!heading || isKept[start]) return [];
+      const receiver = isKept.slice(start + 1, start + length).indexOf(true);
+      return receiver < 0 ? [] : [[start + 1 + receiver, heading] as const];
+    }),
+  );
+}
+
+/**
+ * Indizes der letzten bleibenden Position eines Blocks, dessen Zwischensumme an einer weggefallenen Position stand. Ein
+ * Block endet mit seiner Zwischensumme; bleibt davor keine Position, fällt sie weg.
+ */
+function passedSubtotals(lines: readonly LineLayout[], isKept: readonly boolean[]): Set<number> {
+  const blocks = listBlocks(lines.length, (i) => !lines[i - 1]!.subtotalAfter);
+  return new Set(
+    blocks.flatMap(({ start, length }) => {
+      const last = start + length - 1;
+      if (!lines[last]!.subtotalAfter || isKept[last]) return [];
+      const receiver = isKept.slice(start, last).lastIndexOf(true);
+      return receiver < 0 ? [] : [start + receiver];
+    }),
+  );
 }
 
 /**

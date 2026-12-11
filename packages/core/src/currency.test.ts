@@ -160,6 +160,11 @@ describe("parseBmfRates", () => {
     ).toEqual([]);
   });
 
+  it("verdoppelte Anführungszeichen in einer Zelle stehen für eines, ein Trennzeichen dazwischen trennt nicht", () => {
+    const csv = ["Land;Währung;Januar", '"Kongo ""Kinshasa; DR""";1 Euro;2.900,5 CDF'].join("\n");
+    expect(parseBmfRates(csv, 2026)).toEqual([{ currency: "CDF", month: "2026-01", rate: "2900.5" }]);
+  });
+
   it("Eigenschaften von Object.prototype gelten nicht als Monat", () => {
     expect(parseBmfRates("Land;Währung;constructor\nUSA;USD;1,0812", 2026)).toEqual([]);
   });

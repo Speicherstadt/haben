@@ -123,25 +123,24 @@ const MONTH_NAMES: Record<string, number> = {
   dez: 12,
 };
 
+/**
+ * Teil einer CSV-Zeile: ein Abschnitt in Anführungszeichen, in dem "" für ein Anführungszeichen steht und dem am
+ * Zeilenende das schließende fehlen darf, oder ein einzelnes Zeichen außerhalb
+ */
+const CSV_PART = /"((?:[^"]|"")*)"?|[^"]/g;
+
+/** Einfache CSV-Zellen; Anführungszeichen um Zellen (auch mit Trennzeichen darin) werden entfernt */
 function cells(line: string, delimiter: string): string[] {
-  // Einfache CSV-Zellen; Anführungszeichen um Zellen (auch mit Trennzeichen darin) werden entfernt
-  const result: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i]!;
-    if (c === '"') {
-      if (quoted && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (c === delimiter && !quoted) {
-      result.push(current.trim());
-      current = "";
-    } else current += c;
-  }
-  result.push(current.trim());
-  return result;
+  const parts = [...line.matchAll(CSV_PART)];
+  // Ein Trennzeichen in Anführungszeichen gehört zum Abschnitt, trennt also nicht
+  const cuts = parts.flatMap((part, i) => (part[0] === delimiter ? [i] : []));
+  return [-1, ...cuts].map((cut, k) =>
+    parts
+      .slice(cut + 1, cuts[k] ?? parts.length)
+      .map((part) => part[1]?.replaceAll('""', '"') ?? part[0])
+      .join("")
+      .trim(),
+  );
 }
 
 /** Länger ist keine Kopfzelle eines Monats; die Grenze hält auch die Laufzeit der Regexe bei fremden Dateien klein */

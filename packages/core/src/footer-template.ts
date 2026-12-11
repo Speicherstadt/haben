@@ -180,10 +180,10 @@ function columnLines(text: string, alignValues: boolean): FormattedTextRun[][] {
 }
 
 function sliceRuns(line: readonly FormattedTextRun[], start: number, end = Infinity): FormattedTextRun[] {
-  let offset = 0;
-  return line.flatMap((run) => {
+  return line.flatMap((run, i) => {
+    // Beginn des Laufs im Text der ganzen Zeile; eine Zeile hat nur wenige Läufe
+    const offset = line.slice(0, i).reduce((sum, before) => sum + before.text.length, 0);
     const text = run.text.slice(Math.max(0, start - offset), Math.max(0, end - offset));
-    offset += run.text.length;
     return text ? [{ ...run, text }] : [];
   });
 }
@@ -198,13 +198,10 @@ const ESCAPED_PIPE = "\uE000";
  * als Pfad behielte. In Backticks bleibt `\|` wörtlich (#2102), dort setzt parseTextFormatting den Strich selbst als Text.
  */
 function protectEscapedPipes(text: string): string {
-  let protectedText = "";
-  let from = 0;
-  for (const [start, end] of literalSpans(text, { separator: VALUE_SEPARATOR })) {
-    protectedText += text.slice(from, start).replaceAll("\\|", ESCAPED_PIPE) + text.slice(start, end);
-    from = end;
-  }
-  return protectedText + text.slice(from).replaceAll("\\|", ESCAPED_PIPE);
+  const protect = (part: string) => part.replaceAll("\\|", ESCAPED_PIPE);
+  const spans = literalSpans(text, { separator: VALUE_SEPARATOR });
+  const parts = spans.map(([start, end], i) => protect(text.slice(spans[i - 1]?.[1] ?? 0, start)) + text.slice(start, end));
+  return parts.join("") + protect(text.slice(spans.at(-1)?.[1] ?? 0));
 }
 
 const restorePipes = (runs: readonly FormattedTextRun[]): FormattedTextRun[] => runs.map((run) => ({ ...run, text: run.text.replaceAll(ESCAPED_PIPE, "|") }));
