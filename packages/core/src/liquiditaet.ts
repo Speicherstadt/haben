@@ -99,15 +99,14 @@ function zeitraumEnde(datum: string, raster: "woche" | "monat"): string {
 
 /** Zeiträume der Tabelle: erste Woche bzw. erster Monat ab heute, der letzte bis zum Ende des Horizonts, beide angeschnitten */
 export function vorschauZeitraeume(heute: string, horizont: Horizont): { von: string; bis: string }[] {
-  const ende = horizontEnde(heute, horizont);
-  const raster = HORIZONTE[horizont].raster;
-  const zeitraeume: { von: string; bis: string }[] = [];
-  for (let von = heute; von <= ende; ) {
-    const bis = zeitraumEnde(von, raster);
-    zeitraeume.push({ von, bis: [bis, ende].sort()[0]! });
-    von = addDays(bis, 1);
-  }
-  return zeitraeume;
+  return zeitraeumeAb(heute, horizontEnde(heute, horizont), HORIZONTE[horizont].raster);
+}
+
+/** Zeiträume ab `von` bis `ende`, der letzte angeschnitten; höchstens 14 (13 Wochen), so bleibt die Tiefe klein */
+function zeitraeumeAb(von: string, ende: string, raster: "woche" | "monat"): { von: string; bis: string }[] {
+  if (von > ende) return [];
+  const bis = zeitraumEnde(von, raster);
+  return [{ von, bis: [bis, ende].sort()[0]! }, ...zeitraeumeAb(addDays(bis, 1), ende, raster)];
 }
 
 export interface Stand {
@@ -159,19 +158,33 @@ export function imHorizont(posten: readonly LiquiditaetsPosten[], heute: string,
 
 /** Tagesendstände: Start plus alle Posten bis einschließlich des Tages, je Tag mit Posten ein Stand */
 function tagesstaende(start: Cents, posten: readonly LiquiditaetsPosten[]): Stand[] {
-  const verlauf: Stand[] = [];
-  let stand = start;
-  for (const p of posten) {
-    stand += wirkung(p);
-    const letzter = verlauf.at(-1);
-    if (letzter?.datum === p.datum) letzter.stand = stand;
-    else verlauf.push({ datum: p.datum, stand });
-  }
-  return verlauf;
+  const staende = laufendeStaende(start, posten);
+  // Der Stand eines Tages ist der nach seinem letzten Posten
+  return posten.flatMap((p, i) => (posten[i + 1]?.datum === p.datum ? [] : [{ datum: p.datum, stand: staende[i]! }]));
+}
+
+/** Stand nach jedem Posten, in ihrer Reihenfolge (linear, ohne Spread im Akkumulator) */
+function laufendeStaende(start: Cents, posten: readonly LiquiditaetsPosten[]): Cents[] {
+  const staende: Cents[] = [];
+  for (const p of posten) staende.push((staende.at(-1) ?? start) + wirkung(p));
+  return staende;
 }
 
 /** Niedrigster Stand; bei Gleichstand der frühere Tag */
 const tiefster = (staende: readonly Stand[], ohne: Stand): Stand => staende.reduce((min, s) => (s.stand < min.stand ? s : min), ohne);
+
+/** Ein Zeitraum der Tabelle ab dem Stand `anfang`: seine Posten, Summen, Ende und Tiefpunkt */
+function zeitraumStand(von: string, bis: string, anfang: Cents, posten: readonly LiquiditaetsPosten[], verlauf: readonly Stand[]): ZeitraumStand {
+  const darin = posten.filter((p) => p.datum >= von && p.datum <= bis);
+  const eingaenge = darin.filter((p) => p.richtung === "ein").reduce((s, p) => s + p.betrag, 0);
+  const ausgaenge = darin.filter((p) => p.richtung === "aus").reduce((s, p) => s + p.betrag, 0);
+  const ende = anfang + eingaenge - ausgaenge;
+  const tiefpunkt = tiefster(
+    verlauf.filter((s) => s.datum >= von && s.datum <= bis),
+    { datum: von, stand: anfang },
+  );
+  return { von, bis, anfang, eingaenge, ausgaenge, ende, tiefpunkt, posten: darin };
+}
 
 /**
  * Vorschau über den Horizont: Verlauf je Tag, Zeiträume je Woche oder Monat und der Tiefpunkt. Der Stand eines Tages ist
@@ -183,20 +196,10 @@ export function liquiditaetsVorschau(input: { heute: string; horizont: Horizont;
   const bis = horizontEnde(heute, horizont);
   const posten = imHorizont(input.posten, heute, bis);
   const verlauf = tagesstaende(start, posten);
-  let anfang = start;
-  const zeitraeume = vorschauZeitraeume(heute, horizont).map(({ von, bis: zbis }): ZeitraumStand => {
-    const darin = posten.filter((p) => p.datum >= von && p.datum <= zbis);
-    const eingaenge = darin.filter((p) => p.richtung === "ein").reduce((s, p) => s + p.betrag, 0);
-    const ausgaenge = darin.filter((p) => p.richtung === "aus").reduce((s, p) => s + p.betrag, 0);
-    const ende = anfang + eingaenge - ausgaenge;
-    const tiefpunkt = tiefster(
-      verlauf.filter((s) => s.datum >= von && s.datum <= zbis),
-      { datum: von, stand: anfang },
-    );
-    const stand: ZeitraumStand = { von, bis: zbis, anfang, eingaenge, ausgaenge, ende, tiefpunkt, posten: darin };
-    anfang = ende;
-    return stand;
-  });
+  const zeitraeume: ZeitraumStand[] = [];
+  // Jeder Zeitraum beginnt mit dem Stand am Ende des vorigen
+  for (const { von, bis: zbis } of vorschauZeitraeume(heute, horizont))
+    zeitraeume.push(zeitraumStand(von, zbis, zeitraeume.at(-1)?.ende ?? start, posten, verlauf));
   const eingaenge = zeitraeume.reduce((s, z) => s + z.eingaenge, 0);
   const ausgaenge = zeitraeume.reduce((s, z) => s + z.ausgaenge, 0);
   return {

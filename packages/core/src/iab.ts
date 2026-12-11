@@ -56,19 +56,16 @@ export interface IabTeilzuordnung {
 /** Die 50-%-Grenze nach § 7g Abs. 2 EStG gilt pro Wirtschaftsgut über alle IAB hinweg. */
 export function iabAnlagenbasis(investitionsjahr: number, kosten: number, zuordnungen: readonly IabTeilzuordnung[]): number {
   const verwendet = new Set<string>();
-  let hinzurechnung = 0;
-  let herabsetzung = 0;
   for (const teil of zuordnungen) {
     if (verwendet.has(teil.iabId)) throw new RangeError("Ein IAB darf je Anlage nur einmal zugeordnet werden.");
     verwendet.add(teil.iabId);
     iabHinzurechnung(teil.abzugsjahr, investitionsjahr, teil.verfuegbar, kosten, teil.hinzurechnung, teil.herabsetzung);
-    hinzurechnung += teil.hinzurechnung;
-    herabsetzung += teil.herabsetzung;
   }
+  const hinzurechnung = zuordnungen.reduce((summe, teil) => summe + teil.hinzurechnung, 0);
   if (hinzurechnung > Math.floor(kosten / 2)) {
     throw new RangeError("Die Hinzurechnungen überschreiten zusammen 50 % der Kosten.");
   }
-  return kosten - herabsetzung;
+  return kosten - zuordnungen.reduce((summe, teil) => summe + teil.herabsetzung, 0);
 }
 
 export interface IabGewinnbetraege {
