@@ -4894,6 +4894,7 @@
     { "table": "public.seals", "column": "id", "expression": "nextval('public.seals_id_seq'::regclass)" },
     { "table": "public.vat_return_filings", "column": "created_at", "expression": "now()" },
     { "table": "public.vat_return_filings", "column": "id", "expression": "gen_random_uuid()" },
+    { "table": "public.vat_return_filings", "column": "paid_in_previous_books", "expression": "false" },
     { "table": "public.vat_returns", "column": "berichtigt", "expression": "false" },
     { "table": "public.vat_returns", "column": "created_at", "expression": "now()" },
     { "table": "public.vat_returns", "column": "id", "expression": "gen_random_uuid()" },

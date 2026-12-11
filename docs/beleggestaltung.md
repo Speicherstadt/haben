@@ -40,6 +40,8 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 | Artikelnummer | Spalte „Art.-Nr.“, sobald eine Position eine Nummer hat; nur auf dem Blatt, das XML der E-Rechnung nennt sie weiter (bei einer Position ohne Preis in der Beschreibung ihrer Pauschale) |
 | Spalte USt je Position | Entfällt nur, wenn alle Positionen denselben Steuersatz haben; bei mehreren Sätzen bleibt sie stehen |
 
+In den eingebauten Layouts bleiben lange Bezeichnungen und Beschreibungen in der Positionsspalte. URLs und Dateinamen brechen bevorzugt nach Punkten, Schrägstrichen, Bindestrichen oder dem @-Zeichen um. Nur wenn ein Teil allein zu breit ist, wird er innerhalb des Teils umgebrochen.
+
 Pflichtangaben und Summen lassen sich hier nicht ausblenden; zur Fußzeile auf dem Briefpapier siehe [Briefpapier](#briefpapier).
 
 ## Briefpapier

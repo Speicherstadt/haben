@@ -3,8 +3,8 @@
 // sys.inputs.data (Feldvertrag v1, packages/dokumente/src/layout-schema.ts). Hier wird nichts berechnet.
 
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
-#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar
-#import "text-bloecke.typ": textbloecke
+#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext
+#import "text-bloecke.typ": textbloecke, zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 
@@ -390,12 +390,12 @@
       let detail = l.at("detail", default: none)
       let tag = l.at("kindLabel", default: none)
       let discount = l.at("discount", default: none)
-      let desc = if detail == none and tag == none and discount == none { l.description } else {
+      let desc = if detail == none and tag == none and discount == none { zellentext(l.description) } else {
         let parts = ()
-        if tag != none { parts.push(medium(text(size: 8pt, fill: muted, tag))) }
-        parts.push(if detail == none and tag == none { l.description } else { medium(l.description) })
-        if detail != none { parts.push(text(size: 0.9em, fill: muted, textbloecke(l.detailBlocks, formatted))) }
-        if discount != none { parts.push(text(size: 0.9em, fill: muted, discount)) }
+        if tag != none { parts.push(medium(text(size: 8pt, fill: muted, zellentext(tag)))) }
+        parts.push(if detail == none and tag == none { zellentext(l.description) } else { medium(zellentext(l.description)) })
+        if detail != none { parts.push(text(size: 0.9em, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
+        if discount != none { parts.push(text(size: 0.9em, fill: muted, zellentext(discount))) }
         stack(spacing: 1.4mm, ..parts)
       }
       let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: "")), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })

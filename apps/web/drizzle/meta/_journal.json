@@ -3242,6 +3242,13 @@
       "when": 1796905898010,
       "tag": "0462_lieferschein_storno_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796908413986,
+      "tag": "0463_vermerk_alte_buchhaltung",
+      "breakpoints": true
     }
   ]
 }
