@@ -1,5 +1,5 @@
 import { MONTHS } from "@haben/core";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { formatMonthLabel, formatMonthValue, initialViewYear, isMonthDisabled, yearBounds } from "../lib/month-picker.ts";
 import { Icon } from "./Icon.tsx";
 
@@ -118,13 +118,8 @@ export function MonthPicker({
 }
 
 function MonthPopup({
-  value,
-  viewYear,
-  min,
-  max,
-  onYearChange,
-  onPick,
   onClose,
+  ...raster
 }: {
   value: string;
   viewYear: number;
@@ -134,7 +129,6 @@ function MonthPopup({
   onPick: (ym: string) => void;
   onClose: () => void;
 }) {
-  const { minYear, maxYear } = yearBounds(min, max);
   return (
     <div
       role="dialog"
@@ -147,6 +141,35 @@ function MonthPopup({
         onClose();
       }}
     >
+      <MonthGrid {...raster} />
+    </div>
+  );
+}
+
+/**
+ * Jahr zwischen zwei Pfeilen und das 3×4-Raster der Monate; auch im Kalender von `DatumFeld` für den Sprung zu Monat und
+ * Jahr. `selectedRef` hängt am gewählten Monat, damit der Aufrufer ihm den Fokus geben kann.
+ */
+export function MonthGrid({
+  value,
+  viewYear,
+  min,
+  max,
+  onYearChange,
+  onPick,
+  selectedRef,
+}: {
+  value: string;
+  viewYear: number;
+  min?: string;
+  max?: string;
+  onYearChange: (year: number) => void;
+  onPick: (ym: string) => void;
+  selectedRef?: RefObject<HTMLButtonElement | null>;
+}) {
+  const { minYear, maxYear } = yearBounds(min, max);
+  return (
+    <>
       <div className="month-picker-header">
         <button
           type="button"
@@ -175,6 +198,7 @@ function MonthPopup({
           return (
             <button
               key={ym}
+              ref={selected ? selectedRef : undefined}
               type="button"
               className={selected ? "month-picker-cell active" : "month-picker-cell"}
               aria-label={`${fullName} ${viewYear}`}
@@ -187,6 +211,6 @@ function MonthPopup({
           );
         })}
       </div>
-    </div>
+    </>
   );
 }

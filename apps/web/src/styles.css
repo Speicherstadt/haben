@@ -773,6 +773,10 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 /* Kalender: am Desktop als Popover am Feld (.combobox-popup), am Handy im Blatt. Feste Breite statt der des Felds */
 .combobox-popup.datumfeld-popup { width: 296px; min-width: 296px; max-width: calc(100vw - 16px); max-height: none; padding: 8px; overflow-y: auto; }
 .datumfeld-kalender-inhalt { display: flex; flex-direction: column; gap: 4px; }
+.datumfeld-titel { gap: 4px; padding: 0 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.datumfeld-titel svg { color: var(--muted); }
+.datumfeld-monate { gap: 8px; }
+.option-sheet .datumfeld-monate .month-picker-cell { font-size: 16px; }
 .datumfeld-raster { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .datumfeld-raster th { padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--muted); text-align: center; }
 .datumfeld-raster td { padding: 0; text-align: center; }

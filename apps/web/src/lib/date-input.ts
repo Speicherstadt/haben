@@ -94,6 +94,14 @@ export function addMonths(value: string, months: number): string {
   return isoDate(year, month, Math.min(date.day, daysInMonth(year, month)));
 }
 
+/** Der Tag nach dem Sprung zu Jahr und Monat (1–12): derselbe Tag, höchstens der letzte des Monats, in die Grenzen gerückt */
+export function monthJump(day: string, year: number, month: number, min?: string, max?: string): string {
+  const next = isoDate(year, month, Math.min(parseIso(day)?.day ?? 1, daysInMonth(year, month)));
+  if (min && next < min) return min;
+  if (max && next > max) return max;
+  return next;
+}
+
 /** Wochentag mit Montag = 0 bis Sonntag = 6 */
 export function weekday(value: string): number {
   const date = parseIso(value);

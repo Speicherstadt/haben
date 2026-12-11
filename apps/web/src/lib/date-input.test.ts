@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, inputError, formatDateInput, boundsError, initialDay, keyStep, monthWeeks, parseDateInput } from "./date-input.ts";
+import { addMonths, inputError, formatDateInput, boundsError, initialDay, keyStep, monthWeeks, monthJump, parseDateInput } from "./date-input.ts";
 
 describe("parseDateInput", () => {
   it("liest deutsche Eingaben mit und ohne Nullen, Trenner der Zifferntastatur und ISO", () => {
@@ -69,5 +69,17 @@ describe("Fehler am Feld", () => {
     expect(inputError(null, "2027-01-01", "2026-01-01", "2026-12-31", "2026-11-03")).toBe("Wähle einen Tag vom 01.01.2026 bis 31.12.2026.");
     expect(inputError(null, "2026-05-01", "2026-01-01", "2026-12-31", "2026-11-03")).toBeNull();
     expect(inputError("", "", "2026-01-01", "2026-12-31", "2026-11-03")).toBeNull();
+  });
+});
+
+describe("Sprung zu Monat und Jahr", () => {
+  it("behält den Tag, höchstens den letzten des Monats", () => {
+    expect(monthJump("2026-01-31", 2028, 2)).toBe("2028-02-29");
+    expect(monthJump("2026-11-03", 2019, 4)).toBe("2019-04-03");
+  });
+
+  it("rückt in die Grenzen", () => {
+    expect(monthJump("2026-11-20", 2026, 1, "2026-01-25")).toBe("2026-01-25");
+    expect(monthJump("2026-11-03", 2026, 12, undefined, "2026-12-01")).toBe("2026-12-01");
   });
 });

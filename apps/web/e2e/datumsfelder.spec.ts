@@ -83,3 +83,41 @@ test("ein getippter Tag außerhalb der Grenzen meldet sich beim Verlassen am Fel
   await expect(feld).toHaveAttribute("aria-invalid", "true");
   await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
 });
+
+test("der Monatstitel springt über das Monatsraster zu Jahr und Monat", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  const feld = page.getByLabel("Rechnungsdatum");
+  await feld.fill("15.06.2026");
+  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+  const kalender = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
+  await expect(kalender.getByRole("button", { name: "Montag, 15. Juni 2026" })).toBeFocused();
+  const titel = kalender.getByRole("button", { name: "Juni 2026, Monat und Jahr wählen" });
+  await titel.focus();
+  await page.keyboard.press("Enter");
+  // Das Raster der Monatsauswahl: der gezeigte Monat gewählt und im Fokus, das Jahr mit Pfeilen
+  const monate = kalender.getByRole("group", { name: "Monat und Jahr wählen" });
+  await expect(monate.getByRole("button", { name: "Juni 2026", exact: true })).toBeFocused();
+  await expect(monate.getByRole("button", { name: "Juni 2026", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // Esc führt zurück zu den Tagen, nicht aus dem Kalender
+  await page.keyboard.press("Escape");
+  await expect(kalender).toBeVisible();
+  await expect(titel).toBeFocused();
+  await page.keyboard.press("Enter");
+  await monate.getByRole("button", { name: "Vorheriges Jahr" }).click();
+  await monate.getByRole("button", { name: "März 2025", exact: true }).click();
+  await expect(kalender.getByRole("button", { name: "Samstag, 15. März 2025" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(kalender).toBeHidden();
+  await expect(feld).toHaveValue("15.03.2025");
+
+  // Am Handy im Blatt, mit derselben Bedienung
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator(".datumfeld", { has: feld }).getByRole("button", { name: "Kalender öffnen" }).click();
+  const blatt = page.getByRole("dialog", { name: "Rechnungsdatum wählen" });
+  await blatt.getByRole("button", { name: "März 2025, Monat und Jahr wählen" }).click();
+  await blatt.getByRole("button", { name: "Nächstes Jahr" }).click();
+  await blatt.getByRole("button", { name: "Januar 2026", exact: true }).click();
+  await blatt.getByRole("button", { name: "Donnerstag, 15. Januar 2026" }).click();
+  await expect(blatt).toBeHidden();
+  await expect(feld).toHaveValue("15.01.2026");
+});
