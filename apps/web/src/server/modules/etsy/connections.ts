@@ -114,10 +114,10 @@ export async function storeEtsySecret(actor: string, secret: EtsySecret, values:
   );
 }
 
-const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat als JJJJ-MM");
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Abruf ab Monat ist ungültig.");
 
 export const etsySettingsSchema = z.object({
-  keystring: z.string().trim().min(1, "Der App-Schlüssel (keystring) fehlt.").max(200),
+  keystring: z.string().trim().min(1, "App-Schlüssel fehlt.").max(200),
   /** leer: das gespeicherte Geheimnis behalten */
   sharedSecret: z.string().max(200).optional(),
   /** Erster Monat, den der Abruf holt */

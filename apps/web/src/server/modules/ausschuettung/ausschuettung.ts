@@ -31,19 +31,17 @@ import { companyIssues, loadCompany, type Company } from "../stammdaten/index.ts
 
 export class AusschuettungError extends UserError {}
 
-const isoDate = z.iso.date("Datum im Format JJJJ-MM-TT");
-
 export const ausschuettungSchema = z.object({
-  beschluss: isoDate,
+  beschluss: z.iso.date("Datum des Beschlusses fehlt."),
   /** Im Beschluss bestimmter Tag der Auszahlung; leer: Zufluss am Tag nach dem Beschluss */
-  auszahlungstag: isoDate.nullable().default(null),
+  auszahlungstag: z.iso.date("Auszahlungstag laut Beschluss ist kein gültiges Datum.").nullable().default(null),
   /** Geschäftsjahr, dessen Gewinn ausgeschüttet wird; steht in der Steuerbescheinigung als Zeitraum (Muster II) */
   geschaeftsjahr: z
-    .number({ error: "Geschäftsjahr der Ausschüttung fehlt" })
-    .int("Geschäftsjahr der Ausschüttung ist kein gültiges Jahr")
-    .min(1900, "Geschäftsjahr der Ausschüttung ist kein gültiges Jahr")
-    .max(2999, "Geschäftsjahr der Ausschüttung ist kein gültiges Jahr"),
-  brutto: inCents(z.number().int().min(1, "Betrag der Ausschüttung fehlt").max(100_000_000_000_00)),
+    .number({ error: "Geschäftsjahr fehlt." })
+    .int("Geschäftsjahr ist kein gültiges Jahr.")
+    .min(1900, "Geschäftsjahr ist kein gültiges Jahr.")
+    .max(2999, "Geschäftsjahr ist kein gültiges Jahr."),
+  brutto: inCents(z.number().int().min(1, "Ausschüttung brutto fehlt.").max(100_000_000_000_00)),
 });
 
 export type AusschuettungInput = z.input<typeof ausschuettungSchema>;

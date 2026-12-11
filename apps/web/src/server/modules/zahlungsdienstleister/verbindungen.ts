@@ -58,13 +58,13 @@ export async function alleVerbindungen(): Promise<Row[]> {
   return db.select().from(schema.pspConnections).orderBy(asc(schema.pspConnections.createdAt), asc(schema.pspConnections.id));
 }
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tag als JJJJ-MM-TT");
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Abruf ab ist kein gültiges Datum.");
 
 export const verbindungSchema = z.object({
   /** fehlt: neue Verbindung */
   id: z.uuid().optional(),
   provider: z.string().trim().min(1).max(40),
-  name: z.string().trim().min(1, "Name fehlt").max(100),
+  name: z.string().trim().min(1, "Name fehlt.").max(100),
   /** Konto des Zahlungsdienstleisters in Haben; leer: das älteste noch freie Konto des Anbieters */
   bankAccountId: z.uuid().nullable().default(null),
   /** Geheime Felder des Adapters; leer: gespeicherte behalten */
@@ -121,12 +121,9 @@ async function ohneFremdeQuelle(adapter: PspAdapter, bankAccountId: string, acco
     .from(schema.bankAccounts)
     .where(and(eq(schema.bankAccounts.id, bankAccountId), inArray(schema.bankAccounts.id, fremdeQuellen(db, adapter.provider, accountId))));
   if (fremd) {
-    throw new ZahlungsdienstleisterError(
-      `Das Konto ${fremd.name} bekommt schon die Umsätze eines anderen ${adapter.name}-Kontos; wähle ein anderes oder „Automatisch“.`,
-      {
-        felder: ["bankAccountId"],
-      },
-    );
+    throw new ZahlungsdienstleisterError(`Das Konto ${fremd.name} bekommt schon die Umsätze eines anderen ${adapter.name}-Kontos.`, {
+      felder: ["bankAccountId"],
+    });
   }
 }
 
@@ -201,7 +198,7 @@ async function gebundenesKonto(adapter: PspAdapter, accountId: string, id: strin
 export async function speichereVerbindung(actor: string, input: z.input<typeof verbindungSchema>): Promise<{ id: string; hinweise: string[] }> {
   const data = verbindungSchema.parse(input);
   const adapter = adapterOderFehler(data.provider);
-  if (data.fetchFrom > today()) throw new ZahlungsdienstleisterError("Der erste Tag des Abrufs liegt in der Zukunft.", { felder: ["fetchFrom"] });
+  if (data.fetchFrom > today()) throw new ZahlungsdienstleisterError("Abruf ab darf nicht in der Zukunft liegen.", { felder: ["fetchFrom"] });
   const config = configLesen(adapter, data.config);
   const fehler = adapter.einstellungFehler?.({ fetchFrom: data.fetchFrom, config }, today());
   if (fehler) throw new ZahlungsdienstleisterError(fehler, { felder: ["fetchFrom"] });

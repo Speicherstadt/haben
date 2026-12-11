@@ -2614,8 +2614,8 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
   await anlegen.click();
   await expect(neu.getByLabel("Elternkategorie")).toBeFocused();
   await expect(neu.getByLabel("Elternkategorie")).toHaveAccessibleDescription(/Elternkategorie fehlt\./);
-  await expect(neu.getByLabel("Kontonummer")).toHaveAccessibleDescription(/vier Ziffern/);
-  await expect(neu.getByLabel("Name", { exact: true })).toHaveAccessibleDescription(/Der Name fehlt/);
+  await expect(neu.getByLabel("Kontonummer")).toHaveAccessibleDescription(/Kontonummer muss 4 Ziffern haben\./);
+  await expect(neu.getByLabel("Name", { exact: true })).toHaveAccessibleDescription(/Name fehlt\./);
   // Dieselbe Regel wie im Server: eine Nummer, die Haben schon belegt, wird vor dem Anlegen abgelehnt, am Feld der Nummer
   await neu.getByLabel("Elternkategorie").selectOption("software");
   await neu.getByLabel("Kontonummer").fill("4964");

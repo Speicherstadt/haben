@@ -522,7 +522,7 @@ test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu
   await page.getByLabel("Mahngebühr (€)").fill("5€00");
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
   await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
-  await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription("Trag die Mahngebühr ein, etwa 5,00, oder lass das Feld leer.");
+  await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription("Mahngebühr ist kein gültiger Betrag.");
   await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
 });
 

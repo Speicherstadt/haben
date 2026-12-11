@@ -112,9 +112,9 @@ export const quoteDraftSchema = z
     /** Zahlungsplan auch in der Auftragsbestätigung */
     paymentPlanInConfirmation: z.boolean().default(false),
   })
-  .refine((d) => d.validUntil >= d.issueDate, { message: "Das Angebot muss mindestens bis zum Angebotsdatum gelten", path: ["validUntil"] })
+  .refine((d) => d.validUntil >= d.issueDate, { message: "Gültig bis darf nicht vor dem Angebotsdatum liegen.", path: ["validUntil"] })
   .refine((d) => !d.serviceFrom || !d.serviceTo || d.serviceFrom <= d.serviceTo, {
-    message: "Leistungszeitraum endet vor seinem Beginn",
+    message: "Leistung bis darf nicht vor dem Beginn der Leistung liegen.",
     path: ["serviceTo"],
   })
   .superRefine((d, ctx) => {

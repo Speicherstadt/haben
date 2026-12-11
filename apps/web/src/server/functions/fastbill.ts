@@ -22,8 +22,8 @@ export const saveFastbillLogin = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      email: z.string().trim().min(3, "Login-E-Mail fehlt").max(200),
-      apiKey: z.string().trim().min(1, "API-Schlüssel fehlt").max(200),
+      email: z.string().trim().min(3, "Login-E-Mail von FastBill fehlt.").max(200),
+      apiKey: z.string().trim().min(1, "API-Schlüssel fehlt.").max(200),
       callsPerHour: z.number().int(),
     }),
   )

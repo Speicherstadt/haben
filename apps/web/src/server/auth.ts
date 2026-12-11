@@ -100,7 +100,7 @@ function checkPasswordChange(ctx: GenericEndpointContext) {
   const { currentPassword, newPassword } = ctx.body;
   // Better Auth normalisiert beide Passwörter vor dem Hashen: https://github.com/better-auth/utils/blob/v0.5.1/src/password.node.ts
   if (typeof currentPassword === "string" && typeof newPassword === "string" && currentPassword.normalize("NFKC") === newPassword.normalize("NFKC")) {
-    throw new APIError("BAD_REQUEST", { code: "PASSWORD_UNCHANGED", message: "Wähle ein anderes neues Passwort." });
+    throw new APIError("BAD_REQUEST", { code: "PASSWORD_UNCHANGED", message: "Neues Passwort muss sich vom bisherigen unterscheiden." });
   }
 }
 

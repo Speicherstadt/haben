@@ -121,9 +121,9 @@ export const directDebitFileSchema = z.object({
   bankAccountId: z.uuid(),
   invoiceIds: z
     .array(z.uuid())
-    .min(1, "Keine Rechnung ausgewählt")
+    .min(1, "Mindestens eine Rechnung muss gewählt sein.")
     .max(500)
-    .refine((ids) => new Set(ids).size === ids.length, "Eine Rechnung ist doppelt ausgewählt"),
+    .refine((ids) => new Set(ids).size === ids.length, "Eine Rechnung ist doppelt ausgewählt."),
 });
 
 export type DirectDebitFileInput = z.infer<typeof directDebitFileSchema>;

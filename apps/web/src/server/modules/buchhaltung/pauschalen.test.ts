@@ -444,8 +444,8 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
   });
 
   it("lehnt leere Angaben ab: keine Tage, unter einem Kilometer, keine Betriebsstätte", async () => {
-    await expect(pauschalen.createPauschale(actor, wege("2026-03", 0, 12), today)).rejects.toThrow(/Mindestens ein Tag/);
-    await expect(pauschalen.createPauschale(actor, wege("2026-03", 5, 0.5), today)).rejects.toThrow(/Mindestens ein voller Kilometer/);
+    await expect(pauschalen.createPauschale(actor, wege("2026-03", 0, 12), today)).rejects.toThrow("Tage an der Betriebsstätte müssen eine Zahl über 0 sein.");
+    await expect(pauschalen.createPauschale(actor, wege("2026-03", 5, 0.5), today)).rejects.toThrow("Kilometer einfach müssen mindestens 1 sein.");
     await expect(pauschalen.createPauschale(actor, wege("2026-03", 5, 12, "  "), today)).rejects.toThrow(/Betriebsstätte fehlt/);
     expect((await pauschalen.listPauschalen(2026)).entries).toHaveLength(0);
   });

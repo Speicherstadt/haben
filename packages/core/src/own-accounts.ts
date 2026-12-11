@@ -25,7 +25,7 @@ import { VORTRAG_ACCOUNTS } from "./vortrag.ts";
  * entscheidet die Elternkategorie (ownAccountProblem).
  */
 const CLASS_PREFIX: Record<Kontenrahmen, string> = { SKR03: "4", SKR04: "6" };
-const CLASS_RANGE: Record<Kontenrahmen, string> = { SKR03: "4000 bis 4999", SKR04: "6000 bis 6999" };
+const CLASS_RANGE: Record<Kontenrahmen, string> = { SKR03: "4000 und 4999", SKR04: "6000 und 6999" };
 
 /** Elternkategorien, die ein eigenes Konto im Kontenrahmen haben darf: Aufwand mit Konto in der Aufwandsklasse */
 export function ownAccountParents(kontenrahmen: Kontenrahmen): ExpenseCategory[] {
@@ -174,15 +174,15 @@ export function ownAccountNumberProblem({
   account: string;
   parentCategory: ExpenseCategory | null;
 }): string | null {
-  if (!/^\d{4}$/.test(account)) return "Die Kontonummer hat genau vier Ziffern.";
-  if (!account.startsWith(CLASS_PREFIX[kontenrahmen])) return `Im ${kontenrahmen} liegen Aufwandskonten von ${CLASS_RANGE[kontenrahmen]}.`;
+  if (!/^\d{4}$/.test(account)) return "Kontonummer muss 4 Ziffern haben.";
+  if (!account.startsWith(CLASS_PREFIX[kontenrahmen])) return `Kontonummer muss im ${kontenrahmen} zwischen ${CLASS_RANGE[kontenrahmen]} liegen.`;
   if (ownAccountNumberReserved(kontenrahmen, account, parentCategory)) {
     const konflikt = ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory);
-    if (!konflikt) return `Das Konto ${account} ist in Haben schon belegt.`;
-    return `Das Konto ${account} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (${konflikt.gruppe}), die Elternkategorie ${konflikt.kategorie} nicht dorthin. Wähle eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`;
+    if (!konflikt) return `Kontonummer ${account} ist in Haben schon belegt.`;
+    return `Das Konto ${account} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (${konflikt.gruppe}), die Elternkategorie ${konflikt.kategorie} nicht dorthin. Passend ist eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`;
   }
   if (parentCategory === null) return null;
-  if (!ownAccountParents(kontenrahmen).includes(parentCategory)) return "Diese Elternkategorie kann kein eigenes Konto haben.";
+  if (!ownAccountParents(kontenrahmen).includes(parentCategory)) return "Elternkategorie kann kein eigenes Konto haben.";
   // Die Steuerberatung bekommt im DATEV-Stapel die eigene Nummer und legt sie nach dem Kontenrahmen aus: Liegt sie in einem
   // anderen Bereich als das Konto der Kategorie, zählt das Konto dort als andere Art Aufwand als in Haben (#270)
   const eigen = bereichPosten(kontenrahmen, account);
@@ -215,7 +215,8 @@ export function ownAccountHinzurechnungKonflikt(
 export function ownAccountNameProblem(name: string): string | null {
   // Zeichen wie die Datenbank zählt (length), nicht UTF-16-Einheiten
   const nameLength = Array.from(name.trim()).length;
-  return nameLength === 0 || nameLength > OWN_ACCOUNT_NAME_MAX ? `Der Name fehlt oder ist länger als ${OWN_ACCOUNT_NAME_MAX} Zeichen.` : null;
+  if (nameLength === 0) return "Name fehlt.";
+  return nameLength > OWN_ACCOUNT_NAME_MAX ? `Name darf höchstens ${OWN_ACCOUNT_NAME_MAX} Zeichen lang sein.` : null;
 }
 
 /** Das Konto, mit dem Steuer, EÜR und E-Bilanz rechnen: bei einem eigenen Konto das seiner Elternkategorie, sonst unverändert */

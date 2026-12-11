@@ -250,12 +250,18 @@ describe.skipIf(!testDatabaseUrl)("GbR: Kapitalkonten je Gesellschafter (Postgre
         { partnerNumber: 1, amount: 1 },
         { partnerNumber: 1, amount: 2 },
       ]),
-    ).rejects.toThrow("Jeden Gesellschafter einmal eintragen.");
+    ).rejects.toThrow("Jeder Gesellschafter darf nur einmal vorkommen.");
     await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 1999, [{ partnerNumber: 1, amount: 1 }])).rejects.toThrow("Jahr ungültig.");
     // Meldungen auf Deutsch, auch für Grenzen des Schemas
-    await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 1, amount: 100_000_000_001 }])).rejects.toThrow("Betrag zu groß.");
-    await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 1, amount: 1.5 }])).rejects.toThrow("Betrag in ganzen Cent.");
-    await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 0, amount: 1 }])).rejects.toThrow("Beteiligtennummer von 1 bis 9999.");
+    await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 1, amount: 100_000_000_001 }])).rejects.toThrow(
+      "Anfangsstand darf höchstens 1.000.000.000,00 € sein.",
+    );
+    await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 1, amount: 1.5 }])).rejects.toThrow(
+      "Anfangsstand ist kein gültiger Betrag.",
+    );
+    await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 0, amount: 1 }])).rejects.toThrow(
+      "Beteiligtennummer muss zwischen 1 und 9999 liegen.",
+    );
     await sql`update company set rechtsform = 'einzelunternehmen'`;
     await expect(jahreserklaerung.saveGbrCapitalOpenings(actor, 2025, [{ partnerNumber: 1, amount: 1 }])).rejects.toThrow(
       "Kapitalkonten je Gesellschafter gibt es nur in der GbR.",

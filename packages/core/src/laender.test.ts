@@ -29,8 +29,8 @@ describe("Länder nach ISO 3166-1 alpha-2 (#914)", () => {
   it("PLZ: in Deutschland fünf Ziffern, sonst frei, leer immer erlaubt", () => {
     expect(plzProblem("DE", "93047")).toBeNull();
     expect(plzProblem("DE", "")).toBeNull();
-    expect(plzProblem("DE", "9304")).toMatch(/fünf Ziffern/);
-    expect(plzProblem("DE", "93047a")).toMatch(/fünf Ziffern/);
+    expect(plzProblem("DE", "9304")).toBe("PLZ muss 5 Ziffern haben.");
+    expect(plzProblem("DE", "93047a")).toBe("PLZ muss 5 Ziffern haben.");
     expect(plzProblem("NL", "1015 CJ")).toBeNull();
     expect(plzProblem("GB", "SW1A 1AA")).toBeNull();
   });

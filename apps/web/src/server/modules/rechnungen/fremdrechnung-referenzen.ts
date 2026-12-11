@@ -9,23 +9,23 @@ import { z } from "zod";
  * Verwendungszweck darf so lang sein wie der unstrukturierte einer SEPA-Überweisung (EPC SCT Rulebook, AT-05: 140 Zeichen).
  */
 
-const nummer = z.string().trim().max(100, "Höchstens 100 Zeichen");
-const zweck = z.string().trim().max(140, "Höchstens 140 Zeichen");
+const nummer = (feld: string) => z.string().trim().max(100, `${feld} darf höchstens 100 Zeichen lang sein.`);
+const zweck = z.string().trim().max(140, "Verwendungszweck darf höchstens 140 Zeichen lang sein.");
 
 /** Felder für das Formular zum Übernehmen; leer = keine */
 export const fremdReferenzFelder = {
   /** Bestellnummer des Kunden (BT-13) */
-  buyerOrderReference: nummer.default(""),
+  buyerOrderReference: nummer("Bestellnummer").default(""),
   /** Auftragsnummer im Fremdsystem (BT-14) */
-  sellerOrderReference: nummer.default(""),
+  sellerOrderReference: nummer("Auftragsnummer").default(""),
   /** Verwendungszweck der Rechnung (BT-83) */
   paymentReference: zweck.default(""),
 };
 
 /** Dieselben Felder in den Angaben der REST-API, alle optional */
 export const fremdReferenzAngaben = {
-  buyerOrderReference: nummer.optional().describe("Bestellnummer des Kunden, in der E-Rechnung BT-13"),
-  sellerOrderReference: nummer.optional().describe("Auftragsnummer im Fremdsystem, in der E-Rechnung BT-14"),
+  buyerOrderReference: nummer("Bestellnummer").optional().describe("Bestellnummer des Kunden, in der E-Rechnung BT-13"),
+  sellerOrderReference: nummer("Auftragsnummer").optional().describe("Auftragsnummer im Fremdsystem, in der E-Rechnung BT-14"),
   paymentReference: zweck.optional().describe("Verwendungszweck, mit dem der Kunde überweist, in der E-Rechnung BT-83; der Bankabgleich sucht ihn im Umsatz"),
 };
 

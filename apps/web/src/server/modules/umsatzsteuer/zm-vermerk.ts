@@ -37,10 +37,10 @@ export function zmVermerkProblem(input: ZmVermerkInput, period: VatPeriod, heute
   const tagProblem = abgabetagProblem(input.filedOn, period, heute);
   if (tagProblem) return tagProblem;
   const kennung = input.kennung.trim();
-  if (!kennung) return "Bitte das Transferticket oder die Vorgangsnummer angeben.";
+  if (!kennung) return "Transferticket oder Vorgangsnummer fehlt.";
   // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen gehören nicht in eine Kennung
   if (kennung.length > ZM_KENNUNG_MAX || /[\u0000-\u001f\u007f]/.test(kennung)) {
-    return `Transferticket oder Vorgangsnummer: höchstens ${ZM_KENNUNG_MAX} Zeichen in einer Zeile.`;
+    return `Transferticket oder Vorgangsnummer darf höchstens ${ZM_KENNUNG_MAX} Zeichen in einer Zeile haben.`;
   }
   return protokollProblem(input.file.bytes);
 }

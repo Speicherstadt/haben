@@ -169,7 +169,7 @@ test("Ein Schlüssel des Testmodus wird beim Prüfen abgelehnt, ohne Stripe zu f
   // Die Meldung steht am Feld, das sie betrifft, und das Feld bekommt den Fokus (DESIGN.md, Felder)
   const feld = zugang().getByLabel("API-Schlüssel");
   await expect(feld).toHaveAttribute("aria-invalid", "true");
-  await expect(feld).toHaveAccessibleDescription(/Haben ruft nur Live-Umsätze ab; bitte einen Live-Schlüssel mit Leserechten eintragen\./);
+  await expect(feld).toHaveAccessibleDescription(/API-Schlüssel muss ein Live-Schlüssel sein; Haben ruft nur Live-Umsätze ab\./);
   await expect(feld).toBeFocused();
   await expect(zugang().locator(".banner")).toHaveCount(0);
   await expect(zugang().getByRole("button", { name: "Weiter" })).toHaveCount(0);
@@ -184,7 +184,7 @@ test("Mit Enter im Feld abgeschickt, bleibt der Fokus dort: Der Fehler am Feld w
   await expect(feld).toHaveAttribute("aria-invalid", "true");
   await expect(feld).toBeFocused();
   // Der Fokus wandert nicht ins Feld, der Screenreader liest den Fehler also nur über role="alert" (DESIGN.md, Field: announceError)
-  await expect(zugang().getByRole("alert")).toHaveText("Haben ruft nur Live-Umsätze ab; bitte einen Live-Schlüssel mit Leserechten eintragen.");
+  await expect(zugang().getByRole("alert")).toHaveText("API-Schlüssel muss ein Live-Schlüssel sein; Haben ruft nur Live-Umsätze ab.");
   await feld.press("Backspace");
   await expect(feld).not.toHaveAttribute("aria-invalid");
   await expect(zugang().getByRole("alert")).toHaveCount(0);

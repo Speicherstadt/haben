@@ -374,7 +374,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
 
   it("nimmt nur https an, http allein zur eigenen Maschine", async () => {
     await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), url: "http://bank.example/fints" }, "2026-10-29")).rejects.toThrow(/https/);
-    await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), blz: "1203" }, "2026-10-29")).rejects.toThrow(/acht Ziffern/);
+    await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), blz: "1203" }, "2026-10-29")).rejects.toThrow("Bankleitzahl muss 8 Ziffern haben.");
     await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), fetchFrom: "2026-11-01" }, "2026-10-29")).rejects.toThrow(/Zukunft/);
   });
 

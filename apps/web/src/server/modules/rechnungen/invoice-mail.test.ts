@@ -210,8 +210,8 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
   it("lehnt im Kontakt mehr als fünf oder ungültige Adressen ab", () => {
     const base = { kundennummer: "", name: "Viele GmbH", strasse: "", plz: "", ort: "", land: "DE", ustId: "", iban: "", leitwegId: "", defaultFormat: null };
     const issue = (email: string) => contacts.contactSchema.safeParse({ ...base, email }).error?.issues[0]?.message;
-    expect(issue("a@x.de, b@x.de, c@x.de, d@x.de, e@x.de, f@x.de")).toMatch(/Höchstens 5/);
-    expect(issue("a@x.de, kein-at")).toMatch(/gültige E-Mail/);
+    expect(issue("a@x.de, b@x.de, c@x.de, d@x.de, e@x.de, f@x.de")).toBe("E-Mail darf höchstens 5 Adressen enthalten.");
+    expect(issue("a@x.de, kein-at")).toBe("E-Mail-Adresse ist ungültig.");
     expect(contacts.contactSchema.parse({ ...base, email: " a@x.de ;b@x.de " }).email).toBe("a@x.de, b@x.de");
   });
 

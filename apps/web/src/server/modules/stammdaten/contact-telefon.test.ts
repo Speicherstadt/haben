@@ -51,6 +51,6 @@ describe.skipIf(!testDatabaseUrl)("Telefonnummer am Kontakt (Postgres, #322)", (
   it("lehnt eine Nummer mit Buchstaben ab", () => {
     const parsed = contacts.contactSchema.safeParse(input("Zentrale 0941"));
     expect(parsed.success).toBe(false);
-    expect(parsed.error!.issues[0]!.message).toBe("Telefon: nur Ziffern, Leerzeichen und + ( ) / - .");
+    expect(parsed.error!.issues[0]!.message).toBe("Telefon darf nur Ziffern, Leerzeichen und + ( ) / - . enthalten.");
   });
 });

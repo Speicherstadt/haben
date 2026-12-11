@@ -66,8 +66,8 @@ export type SkontoStufe = Pick<SkontoTerm, "days" | "percent">;
 export const MAX_SKONTO_STUFEN = 3;
 
 export const skontoStufeSchema = z.object({
-  days: z.int().check(z.minimum(1, "Skontofrist mindestens 1 Tag"), z.maximum(120, "Skontofrist höchstens 120 Tage")),
-  percent: inBasisPoints(z.int().check(z.minimum(1, "Skonto mindestens 0,01 %"), z.maximum(9_999, "Skonto unter 100 %"))),
+  days: z.int().check(z.minimum(1, "Skontofrist muss mindestens 1 Tag sein."), z.maximum(120, "Skontofrist darf höchstens 120 Tage sein.")),
+  percent: inBasisPoints(z.int().check(z.minimum(1, "Skonto muss mindestens 0,01 % sein."), z.maximum(9_999, "Skonto muss unter 100 % liegen."))),
 });
 
 export const SKONTO_STUFEN_MAX_MESSAGE = `Höchstens ${MAX_SKONTO_STUFEN} Skontostufen`;

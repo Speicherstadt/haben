@@ -98,8 +98,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
   });
 
   it("prüft Tenant und Client", async () => {
-    expect(await reason(mail.saveMailSettings(actor, { ...graph, graphClientId: "keine-guid" }))).toContain("Client-ID");
-    expect(await reason(mail.saveMailSettings(actor, { ...graph, graphTenantId: "" }))).toContain("Tenant-ID");
+    expect(await reason(mail.saveMailSettings(actor, { ...graph, graphClientId: "keine-guid" }))).toContain("Anwendungs-ID muss eine GUID sein.");
+    expect(await reason(mail.saveMailSettings(actor, { ...graph, graphTenantId: "" }))).toContain("Verzeichnis-ID fehlt oder ist ungültig.");
   });
 
   it.skipIf(!certificate)("speichert nur den privaten Schlüssel des Zertifikats verschlüsselt und den Fingerabdruck im Klartext", async () => {
@@ -133,9 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     await mail.saveMailSettings(actor, { ...smtp, replyTo: " antworten@testfirma.example " });
     expect((await row()).reply_to).toBe("antworten@testfirma.example");
     expect((await mail.mailSettingsSummary())!.replyTo).toBe("antworten@testfirma.example");
-    expect(await reason(mail.saveMailSettings(actor, { ...smtp, replyTo: "keine-adresse" }))).toContain("Keine gültige E-Mail-Adresse");
+    expect(await reason(mail.saveMailSettings(actor, { ...smtp, replyTo: "keine-adresse" }))).toContain("Antworten an ist ungültig.");
     expect(await reason(mail.saveMailSettings(actor, { ...smtp, replyTo: "a@testfirma.example, b@testfirma.example" }))).toContain(
-      "Keine gültige E-Mail-Adresse",
+      "Antworten an ist ungültig.",
     );
     expect((await row()).reply_to).toBe("antworten@testfirma.example");
     await mail.saveMailSettings(actor, { ...smtp, replyTo: "" });
@@ -151,9 +151,11 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     expect(await row()).toMatchObject({ sent_folder: "Rechnungen gesendet", imap_host: "imap.example.com" });
     expect(await mail.mailSettingsSummary()).toMatchObject({ sentFolder: "Rechnungen gesendet", imapHost: "imap.example.com" });
     for (const ordner of ['Rechnung "neu"', "Ordner\\Unterordner", "Zeile\nzwei"]) {
-      expect(await reason(mail.saveMailSettings(actor, { ...smtp, sentFolder: ordner }))).toContain("Der Ordnername darf keine");
+      expect(await reason(mail.saveMailSettings(actor, { ...smtp, sentFolder: ordner }))).toContain("Ordnername darf keine");
     }
-    expect(await reason(mail.saveMailSettings(actor, { ...smtp, imapHost: "imaps://imap.example.com" }))).toContain("Nur der Servername");
+    expect(await reason(mail.saveMailSettings(actor, { ...smtp, imapHost: "imaps://imap.example.com" }))).toContain(
+      "IMAP-Server darf nur den Servernamen enthalten.",
+    );
     expect((await row()).sent_folder).toBe("Rechnungen gesendet");
     // Microsoft 365 legt selbst ab: Beim Wechsel fallen Ordner und IMAP-Server weg
     await mail.saveMailSettings(actor, graph);
@@ -201,7 +203,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     it("prüft Name, Art, Sprache und doppelte Namen", async () => {
       const bad = (named: unknown[]) => reason(mail.saveMailTemplates(actor, { templates: {}, namedTemplates: named as never }));
       expect(await bad([{ ...wartung, name: " " }])).toMatch(/Name/);
-      expect(await bad([{ ...wartung, kind: "mahnung", language: "en" }])).toMatch(/Mahnungen nur auf Deutsch/);
+      expect(await bad([{ ...wartung, kind: "mahnung", language: "en" }])).toMatch(/Sprache der Vorlage muss bei Mahnungen Deutsch sein\./);
       expect(await bad([wartung, { ...wartung, id: "w2", name: "wartung" }])).toMatch(/schon/);
       // Beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl: dort derselbe Name nicht
       expect(await bad([wartung, { ...wartung, id: "w4", kind: "abschlag" }])).toMatch(/schon/);

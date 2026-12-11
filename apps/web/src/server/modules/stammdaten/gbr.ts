@@ -8,20 +8,20 @@ import { loadCompany } from "./company.ts";
 
 export const gbrPartnerNumberSchema = z
   .number("Beteiligtennummer fehlt.")
-  .int("Beteiligtennummer von 1 bis 9999.")
-  .min(1, "Beteiligtennummer von 1 bis 9999.")
-  .max(9999, "Beteiligtennummer von 1 bis 9999.");
+  .int("Beteiligtennummer muss zwischen 1 und 9999 liegen.")
+  .min(1, "Beteiligtennummer muss zwischen 1 und 9999 liegen.")
+  .max(9999, "Beteiligtennummer muss zwischen 1 und 9999 liegen.");
 export const gbrPartnerSchema = z.object({
   number: gbrPartnerNumberSchema,
-  name: z.string().trim().min(1, "Name fehlt").max(200),
+  name: z.string().trim().min(1, "Name fehlt.").max(200),
   /** Bestätigt, dass ein anderer Name unter einer vergebenen Nummer den bisherigen ersetzt (#639) */
   umbenennen: z.boolean().optional(),
 });
 export const gbrSharesSchema = z
   .array(z.object({ partnerNumber: gbrPartnerNumberSchema, weight: z.number().int().min(0).max(1_000_000) }))
-  .min(2, "Mindestens zwei Gesellschafter für das Jahr eintragen.")
+  .min(2, "Mindestens zwei Gesellschafter müssen für das Jahr eingetragen sein.")
   .max(9999)
-  .refine((rows) => new Set(rows.map((row) => row.partnerNumber)).size === rows.length, "Jeden Gesellschafter einmal eintragen.")
+  .refine((rows) => new Set(rows.map((row) => row.partnerNumber)).size === rows.length, "Jeder Gesellschafter darf nur einmal vorkommen.")
   .refine((rows) => rows.some((row) => row.weight > 0), "Mindestens ein Anteil muss größer als null sein.");
 
 export function listGbrPartners(q: Db | Tx = db) {

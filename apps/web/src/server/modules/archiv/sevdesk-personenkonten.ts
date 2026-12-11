@@ -48,7 +48,7 @@ export async function importSevdeskPersonenkonten(actor: string, client: Sevdesk
           };
           if (current === nr) counts.vorhanden += 1;
           else if (current !== null) hinweis(`${label} ${nr} aus sevDesk nicht übernommen: Der Kontakt hat in Haben schon ${current}.`);
-          else if (personenkontoProblem(rolle, nr)) hinweis(`${label} ${nr} aus sevDesk nicht übernommen: ${personenkontoProblem(rolle, nr)}.`);
+          else if (personenkontoProblem(rolle, nr)) hinweis(`${label} ${nr} aus sevDesk nicht übernommen: ${personenkontoProblem(rolle, nr)}`);
           else {
             const andere = await personenkontoBelegtVon(tx, rolle, nr, contact.id);
             if (andere) hinweis(`${label} ${nr} aus sevDesk nicht übernommen: Die Nummer gehört in Haben zu ${andere}.`);

@@ -28,20 +28,19 @@ export class LohnError extends UserError {}
 
 export type Employee = typeof schema.employees.$inferSelect;
 
-const isoDate = z.iso.date("Datum im Format JJJJ-MM-TT");
 const cents = (label: string) =>
   inCents(
     z
-      .number({ error: `${label} fehlt` })
-      .int(`${label} in Cent`)
-      .min(0, `${label} darf nicht negativ sein`)
+      .number({ error: `${label} fehlt.` })
+      .int(`${label} ist kein gültiger Betrag.`)
+      .min(0, `${label} darf nicht negativ sein.`)
       .max(10_000_000_00),
   );
 const basisPoints = (label: string) =>
   inBasisPoints(
     z
-      .number({ error: `${label} fehlt` })
-      .int(`${label} in Basispunkten`)
+      .number({ error: `${label} fehlt.` })
+      .int(`${label} muss eine Zahl mit höchstens zwei Nachkommastellen sein.`)
       .min(0)
       .max(10_000),
   );
@@ -49,70 +48,70 @@ const digits = (n: number, label: string) =>
   z
     .string()
     .trim()
-    .refine((s) => s === "" || new RegExp(`^\\d{${n}}$`).test(s), `${label} hat ${n} Ziffern`);
+    .refine((s) => s === "" || new RegExp(`^\\d{${n}}$`).test(s), `${label} muss ${n} Ziffern haben.`);
 
 export const employeeSchema = z
   .object({
-    vorname: z.string().trim().min(1, "Vorname fehlt").max(100),
-    nachname: z.string().trim().min(1, "Nachname fehlt").max(100),
+    vorname: z.string().trim().min(1, "Vorname fehlt.").max(100),
+    nachname: z.string().trim().min(1, "Nachname fehlt.").max(100),
     strasse: z.string().trim().max(200).default(""),
     plz: z.string().trim().max(10).default(""),
     ort: z.string().trim().max(100).default(""),
-    geburtsdatum: isoDate,
+    geburtsdatum: z.iso.date("Geburtsdatum fehlt."),
     steuerId: z
       .string()
       .trim()
-      .refine((s) => s === "" || isValidIdnr(s), "Die Steuer-ID ist ungültig (11 Ziffern mit Prüfziffer)")
+      .refine((s) => s === "" || isValidIdnr(s), "Steuer-ID stimmt nicht (11 Ziffern mit Prüfziffer).")
       .default(""),
-    steuerklasse: z.number().int().min(1, "Steuerklasse 1 bis 6").max(6, "Steuerklasse 1 bis 6"),
-    faktor: z.number().int().min(1, "Faktor größer 0").max(1000, "Faktor höchstens 1,000").default(1000),
+    steuerklasse: z.number().int().min(1, "Steuerklasse muss zwischen 1 und 6 liegen.").max(6, "Steuerklasse muss zwischen 1 und 6 liegen."),
+    faktor: z.number().int().min(1, "Faktor muss eine Zahl über 0 sein.").max(1000, "Faktor darf höchstens 1,000 sein.").default(1000),
     kinderfreibetraege: z
       .number()
       .int()
       .min(0)
       .max(20_000)
-      .refine((n) => n % 500 === 0, "Kinderfreibeträge in Schritten von 0,5")
+      .refine((n) => n % 500 === 0, "Kinderfreibeträge müssen ein Vielfaches von 0,5 sein.")
       .default(0),
     konfession: z
       .enum(Object.keys(KONFESSIONEN) as [Konfession, ...Konfession[]])
       .nullable()
       .default(null),
     art: z.enum(Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]]),
-    monatsgehalt: cents("Monatsgehalt").min(1, "Monatsgehalt fehlt"),
+    monatsgehalt: cents("Monatsgehalt brutto").min(1, "Monatsgehalt brutto fehlt."),
     krankenversicherung: z.enum(["gesetzlich", "privat"]).default("gesetzlich"),
     krankenkasse: z.string().trim().max(100).default(""),
-    krankenkasseBetriebsnummer: digits(8, "Die Betriebsnummer der Krankenkasse").default(""),
-    zusatzbeitrag: basisPoints("Zusatzbeitrag").default(0),
-    pkvBasisbeitrag: cents("Beitrag zur privaten Basisabsicherung").default(0),
-    pkvZuschuss: cents("Zuschuss zur privaten Versicherung").default(0),
+    krankenkasseBetriebsnummer: digits(8, "Betriebsnummer der Krankenkasse").default(""),
+    zusatzbeitrag: basisPoints("Zusatzbeitrag der Kasse").default(0),
+    pkvBasisbeitrag: cents("Basisbeitrag im Monat").default(0),
+    pkvZuschuss: cents("Zuschuss des Arbeitgebers im Monat").default(0),
     kinderlosenzuschlag: z.boolean().default(false),
     kinderUnter25: z.number().int().min(0).max(20).default(0),
-    u1Satz: basisPoints("U1").nullable().default(null),
-    u2Satz: basisPoints("U2").default(0),
+    u1Satz: basisPoints("Umlage U1").nullable().default(null),
+    u2Satz: basisPoints("Umlage U2").default(0),
     rvBefreit: z.boolean().default(false),
     pauschsteuer: z.boolean().default(true),
-    personengruppe: digits(3, "Der Personengruppenschlüssel").default(""),
-    beitragsgruppen: digits(4, "Der Beitragsgruppenschlüssel").default(""),
-    taetigkeitsschluessel: digits(9, "Der Tätigkeitsschlüssel").default(""),
+    personengruppe: digits(3, "Personengruppe").default(""),
+    beitragsgruppen: digits(4, "Beitragsgruppenschlüssel").default(""),
+    taetigkeitsschluessel: digits(9, "Tätigkeitsschlüssel").default(""),
     svNummer: z
       .string()
       .trim()
       .toUpperCase()
-      .refine((s) => s === "" || /^\d{8}[A-Z]\d{3}$/.test(s), "Die Versicherungsnummer hat 12 Stellen (8 Ziffern, Buchstabe, 3 Ziffern)")
+      .refine((s) => s === "" || /^\d{8}[A-Z]\d{3}$/.test(s), "Versicherungsnummer muss 12 Stellen haben: 8 Ziffern, ein Buchstabe, 3 Ziffern.")
       .default(""),
     statusfeststellung: z.enum(["", "beantragt", "versicherungsfrei", "versicherungspflichtig"]).default(""),
-    eintritt: isoDate,
-    austritt: isoDate.nullable().default(null),
+    eintritt: z.iso.date("Eintritt fehlt."),
+    austritt: z.iso.date("Austritt ist kein gültiges Datum.").nullable().default(null),
     iban: z
       .string()
       .transform((s) => s.replace(/\s+/g, "").toUpperCase())
-      .refine((s) => s === "" || isValidIban(s), "Die IBAN ist ungültig")
+      .refine((s) => s === "" || isValidIban(s), "IBAN für die Auszahlung stimmt nicht (Prüfziffer oder Länge).")
       .default(""),
   })
-  .refine((e) => e.austritt === null || e.austritt >= e.eintritt, { message: "Der Austritt liegt vor dem Eintritt", path: ["austritt"] })
-  .refine((e) => e.steuerklasse === 4 || e.faktor === 1000, { message: "Einen Faktor gibt es nur in Steuerklasse IV", path: ["faktor"] })
+  .refine((e) => e.austritt === null || e.austritt >= e.eintritt, { message: "Austritt darf nicht vor dem Eintritt liegen.", path: ["austritt"] })
+  .refine((e) => e.steuerklasse === 4 || e.faktor === 1000, { message: "Einen Faktor gibt es nur in Steuerklasse IV.", path: ["faktor"] })
   .refine((e) => !(e.kinderlosenzuschlag && e.kinderUnter25 > 0), {
-    message: "Mit Kindern fällt kein Zuschlag für Kinderlose an",
+    message: "Mit Kindern fällt kein Zuschlag für Kinderlose an.",
     path: ["kinderlosenzuschlag"],
   });
 
@@ -162,19 +161,19 @@ export async function saveEmployee(actor: string, id: string | null, input: Empl
   });
 }
 
-const monat = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat im Format JJJJ-MM");
+const monat = (feld: string) => z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, `${feld} ist kein gültiger Monat.`);
 
 /** Zeiträume ohne Lohn in Haben (#2100); geordnet nach Beginn, ohne Überschneidung, damit jeder Monat einen Grund hat */
 export const lohnVermerkeSchema = z
   .array(
     z
-      .object({ von: monat, bis: monat.nullable(), grund: z.enum(["extern", "ruhend"]) })
-      .refine((v) => v.bis === null || v.bis >= v.von, { message: "Das Ende liegt vor dem Beginn", path: ["bis"] }),
+      .object({ von: monat("Von"), bis: monat("Bis").nullable(), grund: z.enum(["extern", "ruhend"]) })
+      .refine((v) => v.bis === null || v.bis >= v.von, { message: "Bis darf nicht vor Von liegen.", path: ["bis"] }),
   )
   .max(50)
   .transform((vermerke) => vermerke.toSorted((a, b) => a.von.localeCompare(b.von)))
   .refine((vermerke) => vermerke.every((v, i) => i === 0 || (vermerke[i - 1]!.bis !== null && vermerke[i - 1]!.bis! < v.von)), {
-    message: "Die Zeiträume überschneiden sich",
+    message: "Die Zeiträume überschneiden sich.",
   });
 
 /** Ersetzt die Vermerke „kein Lohn in Haben“ einer Person */

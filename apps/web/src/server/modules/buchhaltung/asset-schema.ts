@@ -14,7 +14,7 @@ const withdrawalSchema = z.object({
  * Neue Anschaffungen entstehen beim Buchen eines Belegs mit Kategorie „Anlagegut“.
  */
 export const assetInputSchema = z.object({
-  name: z.string().trim().min(1, "Bezeichnung fehlt").max(200),
+  name: z.string().trim().min(1, "Bezeichnung fehlt.").max(200),
   kind: z.enum(ASSET_KIND_KEYS),
   method: z.enum(ASSET_METHOD_KEYS),
   acquisitionDate: isoDate,

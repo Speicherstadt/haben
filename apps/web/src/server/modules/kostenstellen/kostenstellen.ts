@@ -34,7 +34,7 @@ export function listCostCenters(q: Db | Tx = db): Promise<CostCenter[]> {
 
 function costCenterName(value: string): string {
   const name = value.trim();
-  if (!name || [...name].length > 80) throw new CostCenterError("Der Name der Kostenstelle braucht 1 bis 80 Zeichen.", { felder: ["name"] });
+  if (!name || [...name].length > 80) throw new CostCenterError("Name muss 1 bis 80 Zeichen lang sein.", { felder: ["name"] });
   return name;
 }
 
@@ -45,7 +45,7 @@ export async function createCostCenter(
   const code = requestedCode.trim();
   // DATEV-Buchungsstapel: KOST1/KOST2, bis zu 36 Zeichen (Buchstaben, Ziffern, Unterstriche und Leerzeichen).
   if (!/^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$/.test(code))
-    throw new CostCenterError("Die Kennung braucht 1 bis 36 Zeichen aus A–Z, 0–9, Unterstrichen oder Leerzeichen.", { felder: ["code"] });
+    throw new CostCenterError("Kennung muss 1 bis 36 Zeichen lang sein und darf nur A–Z, 0–9, Unterstriche oder Leerzeichen enthalten.", { felder: ["code"] });
   const name = costCenterName(requestedName);
   return withActor(actor, async (tx) => {
     const [created] = await tx

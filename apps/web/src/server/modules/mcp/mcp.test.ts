@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Zugang für KI-Assistenten (Postgres)", (
     const [row] = await sql`select scopes from mcp_tokens`;
     expect(row!.scopes).toEqual(["kontakte:lesen", "rechnungen:entwuerfe"]);
     expect((await mcp.listMcpTokens())[0]!.scopes).toEqual(["kontakte:lesen", "rechnungen:entwuerfe"]);
-    await expect(mcp.createMcpToken({ name: "leer", days: 30, scopes: [] }, new Date(), actor)).rejects.toThrow(/mindestens ein Recht/);
+    await expect(mcp.createMcpToken({ name: "leer", days: 30, scopes: [] }, new Date(), actor)).rejects.toThrow("Mindestens ein Recht muss gewählt sein.");
     await expect(mcp.createMcpToken({ name: "falsch", days: 30, scopes: ["haben:alles" as never] }, new Date(), actor)).rejects.toThrow();
   });
 

@@ -48,12 +48,15 @@ describe.each(KR)("Prüfung beim Anlegen (%s)", (kr) => {
   });
 
   it("verlangt genau vier Ziffern", () => {
-    for (const account of ["", "499", "49999", "49a9", " 4999", "4,99"]) expect(ownAccountProblem({ ...ok, account }), account).toMatch(/vier Ziffern/);
+    for (const account of ["", "499", "49999", "49a9", " 4999", "4,99"])
+      expect(ownAccountProblem({ ...ok, account }), account).toBe("Kontonummer muss 4 Ziffern haben.");
   });
 
   it("verlangt die Aufwandsklasse des Kontenrahmens", () => {
     const falsch = kr === "SKR03" ? "8999" : "4999";
-    expect(ownAccountProblem({ ...ok, account: falsch })).toMatch(kr === "SKR03" ? /4000 bis 4999/ : /6000 bis 6999/);
+    expect(ownAccountProblem({ ...ok, account: falsch })).toBe(
+      `Kontonummer muss im ${kr} zwischen ${kr === "SKR03" ? "4000 und 4999" : "6000 und 6999"} liegen.`,
+    );
   });
 
   it("lehnt die Nummer eines Systemkontos ab, auch die der Kategorien selbst", () => {
@@ -77,7 +80,7 @@ describe.each(KR)("Prüfung beim Anlegen (%s)", (kr) => {
   it("trennt die Fehler der Nummer von denen des Namens", () => {
     expect(ownAccountNumberProblem(ok)).toBeNull();
     expect(ownAccountNameProblem("")).toMatch(/Name/);
-    expect(ownAccountNumberProblem({ kontenrahmen: kr, account: "49", parentCategory: null })).toMatch(/vier Ziffern/);
+    expect(ownAccountNumberProblem({ kontenrahmen: kr, account: "49", parentCategory: null })).toBe("Kontonummer muss 4 Ziffern haben.");
     expect(ownAccountNumberProblem({ kontenrahmen: kr, account: EXPENSE_CATEGORIES.software[kr], parentCategory: null })).toMatch(/belegt/);
     // Den Bereich der Kategorie prüft die Nummer erst mit Kategorie
     expect(ownAccountNumberProblem({ kontenrahmen: kr, account: frei[kr], parentCategory: null })).toBeNull();
@@ -253,7 +256,7 @@ describe("Unterkonten der Gewerbesteuer-Hinzurechnung (#1348)", () => {
   ] as const)("%s: %s unter „Kfz: Laden, Tanken, Wartung“ abgelehnt, mit Gruppe und Elternkategorie im Grund", (kr, nummer) => {
     expect(hinzurechnungArt(kr, nummer)).toBe("beweglich");
     expect(anlegen(kr, nummer, "kfzBetrieb")).toBe(
-      `Das Konto ${nummer} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (Miete, Pacht und Leasing beweglicher Wirtschaftsgüter (§ 8 Nr. 1 d)), die Elternkategorie ${EXPENSE_CATEGORIES.kfzBetrieb.label} (${EXPENSE_CATEGORIES.kfzBetrieb[kr]}) nicht dorthin. Wähle eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`,
+      `Das Konto ${nummer} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (Miete, Pacht und Leasing beweglicher Wirtschaftsgüter (§ 8 Nr. 1 d)), die Elternkategorie ${EXPENSE_CATEGORIES.kfzBetrieb.label} (${EXPENSE_CATEGORIES.kfzBetrieb[kr]}) nicht dorthin. Passend ist eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`,
     );
   });
 

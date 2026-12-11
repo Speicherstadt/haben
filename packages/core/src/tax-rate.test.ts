@@ -42,11 +42,11 @@ describe("parseTaxRate", () => {
   });
 
   it.each(["25,01", "26", "100"])("„%s“ liegt über 25 %%", (text) => {
-    expect(parseTaxRate(text)).toEqual({ error: "Höchstens 25 %." });
+    expect(parseTaxRate(text)).toEqual({ error: "Steuersatz darf höchstens 25 % sein." });
   });
 
   it.each(["7,825", "-7", "7,8,1", "abc", "1.000", "7 8"])("„%s“ ist keine Zahl mit höchstens zwei Nachkommastellen", (text) => {
-    expect(parseTaxRate(text)).toEqual({ error: "Eine Zahl wie 7,8 mit höchstens zwei Nachkommastellen." });
+    expect(parseTaxRate(text)).toEqual({ error: "Steuersatz muss eine Zahl mit höchstens zwei Nachkommastellen sein." });
   });
 });
 

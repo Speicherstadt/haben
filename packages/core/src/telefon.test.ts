@@ -9,10 +9,10 @@ describe("Telefonnummer am Kontakt", () => {
   });
 
   it("lehnt Buchstaben, E-Mail-Adressen und zu lange Nummern ab", () => {
-    expect(telefonProblem("Zentrale 0941 1234")).toBe("Telefon: nur Ziffern, Leerzeichen und + ( ) / - .");
-    expect(telefonProblem("info@example.com")).toBe("Telefon: nur Ziffern, Leerzeichen und + ( ) / - .");
-    expect(telefonProblem("1".repeat(MAX_TELEFON_LENGTH + 1))).toBe(`Telefon: höchstens ${MAX_TELEFON_LENGTH} Zeichen`);
-    expect(telefonProblem("+ - /")).toBe("Telefon: ohne Ziffern");
+    expect(telefonProblem("Zentrale 0941 1234")).toBe("Telefon darf nur Ziffern, Leerzeichen und + ( ) / - . enthalten.");
+    expect(telefonProblem("info@example.com")).toBe("Telefon darf nur Ziffern, Leerzeichen und + ( ) / - . enthalten.");
+    expect(telefonProblem("1".repeat(MAX_TELEFON_LENGTH + 1))).toBe(`Telefon darf höchstens ${MAX_TELEFON_LENGTH} Zeichen lang sein.`);
+    expect(telefonProblem("+ - /")).toBe("Telefon muss Ziffern enthalten.");
   });
 
   it("schreibt die Nummer, wie sie eingegeben wurde, ohne Leerzeichen am Rand und doppelte Leerzeichen", () => {

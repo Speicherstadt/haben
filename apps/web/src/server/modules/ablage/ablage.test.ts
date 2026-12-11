@@ -343,7 +343,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await expect(fehler({ headerName: "Content-Type" })).rejects.toThrow(/setzt Haben selbst/);
     await expect(fehler({ headerName: "Authorization: Bearer" })).rejects.toThrow(/Kopfzeile/);
     await expect(fehler({ headerValue: "Bearer a\r\nX-Evil: 1" })).rejects.toThrow(/einer Zeile/);
-    await expect(fehler({ fields: [{ name: "datei", value: "x" }] })).rejects.toThrow(/wie das Dateifeld/);
+    await expect(fehler({ fields: [{ name: "datei", value: "x" }] })).rejects.toThrow("Ein Zusatzfeld heißt wie das Feld für die Datei.");
     await expect(fehler({ linkTemplate: "https://archiv.example/dokumente/" })).rejects.toThrow(/\{id\}/);
     await expect(fehler({ headerValue: undefined })).rejects.toThrow(/Wert der Kopfzeile fehlt/);
     expect(await sql`select * from archive_target`).toHaveLength(0);

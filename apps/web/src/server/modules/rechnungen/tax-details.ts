@@ -18,7 +18,7 @@ export const outgoingTaxDetailsSchema = z
     ancillary: z.boolean().nullable(),
     foreignPlace: z
       .object({
-        country: z.string().refine((value) => LAENDERCODES.has(value), "Leistungsort: gültigen Ländercode wählen"),
+        country: z.string().refine((value) => LAENDERCODES.has(value), "Land des tatsächlichen Leistungsorts ist ungültig."),
         postalCode: z.string().trim().max(20).optional(),
         noForeignVat: z.boolean(),
       })

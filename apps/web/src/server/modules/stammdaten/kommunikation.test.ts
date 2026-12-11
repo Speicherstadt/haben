@@ -22,7 +22,7 @@ describe("Kontaktwege (Eingabe)", () => {
   it("lehnt eine ungültige Adresse, eine Webseite mit Leerzeichen und eine falsche Nummer ab", () => {
     const adresse = kommunikationSchema.safeParse([eintrag("email", "allgemein", "keine-adresse")]);
     expect(adresse.success).toBe(false);
-    expect(adresse.error?.issues[0]?.message).toBe("Keine gültige E-Mail-Adresse");
+    expect(adresse.error?.issues[0]?.message).toBe("E-Mail ist ungültig.");
     expect(kommunikationSchema.safeParse([eintrag("webseite", "allgemein", "www.kunde de")]).success).toBe(false);
     expect(kommunikationSchema.safeParse([eintrag("telefon", "arbeit", "keine Nummer")]).success).toBe(false);
   });

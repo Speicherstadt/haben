@@ -89,7 +89,7 @@ describe("namedMailTemplateProblem (#2501)", () => {
     body: "",
   });
   it("verlangt einen Namen, nicht „Standard“, und je Gruppe und Sprache jeden Namen einmal", () => {
-    expect(namedMailTemplateProblem(t("a", " "), [])).toMatch(/Namen/);
+    expect(namedMailTemplateProblem(t("a", " "), [])).toBe("Name fehlt.");
     expect(namedMailTemplateProblem(t("a", "standard"), [])).toMatch(/Standard/);
     expect(namedMailTemplateProblem(t("a", "Wartung", "abschlag"), [t("b", "wartung")])).toMatch(/schon/);
     expect(namedMailTemplateProblem(t("a", "Wartung", "angebot"), [t("b", "Wartung")])).toBeNull();

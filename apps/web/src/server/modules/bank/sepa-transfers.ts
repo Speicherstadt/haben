@@ -177,9 +177,9 @@ export const sepaTransferSchema = z.object({
   executionDate: z.iso.date(),
   items: z
     .array(z.object({ documentId: z.uuid(), skonto: z.boolean().default(false) }))
-    .min(1, "Keinen Beleg ausgewählt")
+    .min(1, "Mindestens ein Beleg muss gewählt sein.")
     .max(500)
-    .refine((items) => new Set(items.map((i) => i.documentId)).size === items.length, "Ein Beleg ist doppelt ausgewählt"),
+    .refine((items) => new Set(items.map((i) => i.documentId)).size === items.length, "Ein Beleg ist doppelt ausgewählt."),
 });
 
 export type SepaTransferInput = z.infer<typeof sepaTransferSchema>;

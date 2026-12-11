@@ -27,7 +27,7 @@ export class HinterlegungError extends UserError {}
 export const hinterlegungAngabenSchema = z.object({
   haftungsverhaeltnisse: z.string().trim().max(2000).default(""),
   organkredite: z.string().trim().max(2000).default(""),
-  festgestelltAm: z.iso.date("Tag der Feststellung fehlt").optional(),
+  festgestelltAm: z.iso.date("Tag der Feststellung fehlt.").optional(),
 });
 type HinterlegungEingaben = z.infer<typeof hinterlegungAngabenSchema>;
 

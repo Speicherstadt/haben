@@ -22,7 +22,7 @@ export const cashInvoiceInputSchema = z.object({
   invoiceId: z.uuid(),
   date: z.iso.date(),
   /** Cent, immer positiv: Geld kommt in die Kasse */
-  amount: inCents(z.number().int().min(1, "Betrag fehlt").max(100_000_000)),
+  amount: inCents(z.number().int().min(1, "Betrag fehlt.").max(100_000_000)),
   text: z.string().trim().max(300).default(""),
   /** Rest der Rechnung als gewährtes Skonto ausbuchen, mit Datum der Bareinnahme (wie „Rest als Skonto“ im Bankabgleich) */
   skonto: z.boolean().default(false),
@@ -32,7 +32,7 @@ export const cashInvoiceInputSchema = z.object({
    */
   extra: z
     .object({
-      amount: inCents(z.number().int().min(1, "Betrag der weiteren Einnahme fehlt").max(100_000_000)),
+      amount: inCents(z.number().int().min(1, "Betrag der weiteren Einnahme fehlt.").max(100_000_000)),
       steuer: bareinnahmeSteuerSchema,
       text: z.string().trim().max(250).default(""),
     })

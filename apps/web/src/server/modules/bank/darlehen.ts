@@ -30,7 +30,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 export class DarlehenError extends UserError {}
 
 export const loanSchema = z.object({
-  name: z.string().trim().min(1, "Der Name fehlt.").max(100),
+  name: z.string().trim().min(1, "Name fehlt.").max(100),
   lender: z.enum(DARLEHENSGEBER_KEYS),
   term: z.enum(DARLEHEN_LAUFZEIT_KEYS),
   purpose: z.enum(DARLEHEN_ZWECK_KEYS),

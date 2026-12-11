@@ -3,15 +3,15 @@ import { z } from "zod";
 import { draftLineSchema } from "./draft-line.ts";
 import { outgoingTaxDetailsSchema } from "./tax-details.ts";
 
-const isoDate = z.iso.date().refine(isRecurringCalendarDate, "Wähle ein Datum mit einem Jahr von 0001 bis 9999.");
+const isoDate = (feld: string) => z.iso.date().refine(isRecurringCalendarDate, `${feld} muss ein Jahr von 0001 bis 9999 haben.`);
 
 export const recurringIntervalSchema = z
   .string()
-  .regex(INVOICE_RECURRENCE_PATTERN, "Intervall nicht unterstützt.")
+  .regex(INVOICE_RECURRENCE_PATTERN, "Intervall wird nicht unterstützt.")
   .describe("Abstand als Dauer nach ISO 8601: P1W, P2W, P4W oder PnM bzw. PnY mit positiver ganzer Anzahl n.");
 
 export const recurringInputSchema = z.object({
-  name: z.string().trim().min(1, "Bezeichnung fehlt").max(200),
+  name: z.string().trim().min(1, "Bezeichnung fehlt.").max(200),
   active: z.boolean(),
   contactId: z.uuid(),
   format: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
@@ -27,11 +27,11 @@ export const recurringInputSchema = z.object({
   taxDetails: outgoingTaxDetailsSchema,
   /** Einzelpreise netto oder brutto inkl. USt */
   priceMode: z.enum(PRICE_MODES).default("netto"),
-  lines: z.array(draftLineSchema).min(1, "Mindestens eine Position").max(200),
+  lines: z.array(draftLineSchema).min(1, "Mindestens eine Position muss eingetragen sein.").max(200),
   /** Abstand als Dauer nach ISO 8601, etwa P1W oder P3M (#1691) */
   recurrence: recurringIntervalSchema,
-  nextDate: isoDate,
-  endDate: isoDate.nullable(),
+  nextDate: isoDate("Nächste Rechnung am"),
+  endDate: isoDate("Endet nach dem").nullable(),
   servicePeriod: z.enum(SERVICE_PERIOD_KEYS),
   mode: z.enum(["entwurf", "festschreiben"]),
   /** Nur mit festschreiben wirksam */

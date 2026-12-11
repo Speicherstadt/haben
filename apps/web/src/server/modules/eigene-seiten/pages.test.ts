@@ -45,8 +45,10 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
   });
 
   it("weist ungültige Eingaben mit deutscher Meldung ab", async () => {
-    await expect(pages.createCustomPage(actor, { name: " ", url: "https://n8n.example.de/" })).rejects.toThrow(/Name fehlt/);
-    await expect(pages.createCustomPage(actor, { name: "x".repeat(41), url: "https://n8n.example.de/" })).rejects.toThrow(/40 Zeichen/);
+    await expect(pages.createCustomPage(actor, { name: " ", url: "https://n8n.example.de/" })).rejects.toThrow("Name im Menü fehlt.");
+    await expect(pages.createCustomPage(actor, { name: "x".repeat(41), url: "https://n8n.example.de/" })).rejects.toThrow(
+      "Name im Menü darf höchstens 40 Zeichen lang sein.",
+    );
     await expect(pages.createCustomPage(actor, { name: "Skript", url: "javascript:alert(1)" })).rejects.toThrow(pages.CustomPageError);
     // test-db.ts setzt BETTER_AUTH_URL auf http://localhost:3000
     await expect(pages.createCustomPage(actor, { name: "Haben", url: "http://localhost:3000/bank" })).rejects.toThrow(/anderen Adresse/);

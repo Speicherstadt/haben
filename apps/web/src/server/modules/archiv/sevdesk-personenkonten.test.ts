@@ -115,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk-Personenkonten (Postgres)", () => {
     expect(byId["301"]).toMatchObject({ debitor_nr: 10001, kreditor_nr: null });
     expect(byId["303"]).toMatchObject({ debitor_nr: 10007, kreditor_nr: 70001 });
     expect(latest.progress.failed.filter((f) => f.lexofficeId === "personenkonto/301/kreditor").map((f) => f.message)).toEqual([
-      "Kreditor 5000 aus sevDesk nicht übernommen: Kreditor: 70000 bis 99999 (fünfstellig, nach DATEV-Kontenrahmen).",
+      "Kreditor 5000 aus sevDesk nicht übernommen: DATEV-Kreditor muss zwischen 70000 und 99999 liegen.",
     ]);
   });
 

@@ -62,7 +62,7 @@ test("MOCO: Subdomain und Schlüssel prüfen, danach verbunden mit dem Stand des
   await verbindung.getByLabel("Subdomain").fill("firma");
   await verbindung.getByLabel("API-Schlüssel").fill("zu-kurz");
   await verbindung.getByRole("button", { name: "Prüfen und speichern" }).click();
-  await expect(verbindung.getByText("Der API-Schlüssel ist zu kurz.")).toBeVisible();
+  await expect(verbindung.getByText("API-Schlüssel muss mindestens 20 Zeichen lang sein.")).toBeVisible();
 
   await abrufNachstellen();
   await gehe(page, "/archiv");

@@ -12,8 +12,8 @@ export function normalizeTelefon(value: string): string {
 export function telefonProblem(value: string): string | null {
   const nummer = normalizeTelefon(value);
   if (!nummer) return null;
-  if (nummer.length > MAX_TELEFON_LENGTH) return `Telefon: höchstens ${MAX_TELEFON_LENGTH} Zeichen`;
-  if (!/^[0-9+()/.\- ]+$/.test(nummer)) return "Telefon: nur Ziffern, Leerzeichen und + ( ) / - .";
-  if (!/\d/.test(nummer)) return "Telefon: ohne Ziffern";
+  if (nummer.length > MAX_TELEFON_LENGTH) return `Telefon darf höchstens ${MAX_TELEFON_LENGTH} Zeichen lang sein.`;
+  if (!/^[0-9+()/.\- ]+$/.test(nummer)) return "Telefon darf nur Ziffern, Leerzeichen und + ( ) / - . enthalten.";
+  if (!/\d/.test(nummer)) return "Telefon muss Ziffern enthalten.";
   return null;
 }

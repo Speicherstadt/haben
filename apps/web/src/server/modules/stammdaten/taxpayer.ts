@@ -6,18 +6,16 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { TaxpayerData } from "../../db/schema.ts";
 
-const isoDate = z.iso.date("Gültiges Datum im Format JJJJ-MM-TT");
-
 export const personSchema = z.object({
   idnr: z
     .string()
     .trim()
     .transform((v) => v.replace(/\s+/g, ""))
-    .refine(isValidIdnr, "Die Identifikationsnummer ist ungültig (11 Ziffern mit Prüfziffer)"),
+    .refine(isValidIdnr, "Steuer-ID stimmt nicht (11 Ziffern mit Prüfziffer)."),
   anrede: z.enum(["Herrn", "Frau"]),
-  vorname: z.string().trim().min(1, "Vorname fehlt").max(100),
-  name: z.string().trim().min(1, "Name fehlt").max(100),
-  geburtsdatum: isoDate,
+  vorname: z.string().trim().min(1, "Vorname fehlt.").max(100),
+  name: z.string().trim().min(1, "Nachname fehlt.").max(100),
+  geburtsdatum: z.iso.date("Geburtsdatum fehlt."),
 });
 
 export const taxpayerSchema = z.object({

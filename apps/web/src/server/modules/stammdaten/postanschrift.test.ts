@@ -47,9 +47,9 @@ describe.skipIf(!testDatabaseUrl)("Abweichende Postanschrift speichern (Postgres
     expect(await pruefe(ganz)).toBeUndefined();
     expect(await pruefe({ postanschriftAdresszusatz: "c/o Musterbüro#12" })).toBeUndefined();
     expect(await pruefe({ postanschriftStrasse: "Postfach 12 34", postanschriftOrt: "Hamburg" })).toEqual([
-      "Abweichende Postanschrift: Straße, PLZ und Ort angeben oder alle drei leer lassen",
+      "Abweichende Postanschrift braucht Straße, PLZ und Ort oder keines davon.",
     ]);
-    expect(await pruefe({ ...ganz, postanschriftPlz: "2045" })).toEqual(["PLZ hat fünf Ziffern"]);
+    expect(await pruefe({ ...ganz, postanschriftPlz: "2045" })).toEqual(["PLZ muss 5 Ziffern haben."]);
   });
 
   it("lehnt eine halbe Anschrift auch an der Datenbank ab, an Zod vorbei", async () => {

@@ -47,23 +47,23 @@ const description = z.string().trim().max(300);
 export const pauschaleInputSchema = z.discriminatedUnion("art", [
   z.object({
     art: z.literal("homeoffice"),
-    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat fehlt"),
-    tage: z.number().int().min(1, "Mindestens ein Tag").max(31),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat fehlt."),
+    tage: z.number().int().min(1, "Tage im Homeoffice müssen eine Zahl über 0 sein.").max(31),
     description: description.default(""),
   }),
   z.object({
     art: z.literal("fahrt"),
     date: isoDate,
-    description: description.min(1, "Anlass und Ziel fehlen"),
-    km: z.number().positive("Kilometer fehlen").max(5000),
+    description: description.min(1, "Anlass und Ziel fehlen."),
+    km: z.number().positive("Kilometer einfach fehlen.").max(5000),
     // Die Fahrzeugarten kommen vom Kilometergeld des Landes (#2359); ob es einen Satz gibt, prüft prepare
-    fahrzeug: z.string().trim().min(1, "Fahrzeug fehlt").max(40),
+    fahrzeug: z.string().trim().min(1, "Fahrzeug fehlt.").max(40),
     hinUndZurueck: z.boolean().default(true),
   }),
   z.object({
     art: z.literal("verpflegung"),
     date: isoDate,
-    description: description.min(1, "Anlass und Ort fehlen"),
+    description: description.min(1, "Anlass und Ort fehlen."),
     tag: z.enum(["eintaegig", "anreise", "abreise", "ganztag"]),
     // Land oder Ort aus dem BMF-Schreiben des Jahres (auslandsorte), leer im Inland; ob es ihn gibt, prüft prepare
     ausland: z.string().trim().max(120).default(""),
@@ -71,19 +71,19 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
   z.object({
     art: z.literal("arbeitszimmer"),
     // Einmal je Jahr, nicht je Monat: die Pauschale ersetzt zwölf Monatsbeträge (§ 4 Abs. 5 Satz 1 Nr. 6b EStG)
-    jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023").max(2100),
+    jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023.").max(2100),
     // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur für die Monate mit
     // Mittelpunkt (Nr. 6c Satz 3 sagt "soweit"), dafür muss Haben wissen, welche es sind.
-    monate: z.array(z.number().int().min(1).max(12)).min(1, "Mindestens ein Monat").max(12),
+    monate: z.array(z.number().int().min(1).max(12)).min(1, "Mindestens ein Monat mit Mittelpunkt muss gewählt sein.").max(12),
     description: description.default(""),
   }),
   z.object({
     art: z.literal("entfernung"),
-    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat fehlt"),
-    tage: z.number().int().min(1, "Mindestens ein Tag").max(31),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat fehlt."),
+    tage: z.number().int().min(1, "Tage an der Betriebsstätte müssen eine Zahl über 0 sein.").max(31),
     // Nur volle Kilometer der einfachen Strecke zählen (§ 9 Abs. 1 Satz 3 Nr. 4 Satz 1 EStG)
-    km: z.number().min(1, "Mindestens ein voller Kilometer").max(5000),
-    betriebsstaette: z.string().trim().min(1, "Betriebsstätte fehlt").max(300),
+    km: z.number().min(1, "Kilometer einfach müssen mindestens 1 sein.").max(5000),
+    betriebsstaette: z.string().trim().min(1, "Betriebsstätte fehlt.").max(300),
   }),
 ]);
 

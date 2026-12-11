@@ -77,7 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Vermerke zum Jahresabschluss (Postgres)", () 
       "vor dem Ende des Geschäftsjahres 2025",
     );
     await expect(vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "2026-11-30" }, heute)).rejects.toThrow("in der Zukunft");
-    await expect(vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "kein Datum" }, heute)).rejects.toThrow("Bitte den Tag angeben.");
+    await expect(vermerke.vermerkeAbschluss(actor, 2025, "hinterlegung", { datum: "kein Datum" }, heute)).rejects.toThrow("Tag fehlt.");
     expect(await vermerke.abschlussVermerke(2025)).toEqual({ ebilanz: null, hinterlegung: null });
   });
 

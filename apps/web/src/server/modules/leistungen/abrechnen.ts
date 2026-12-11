@@ -18,10 +18,10 @@ import { onActiveInvoice, ServiceEntryError } from "./service-entries.ts";
  */
 
 export const billingSchema = z.object({
-  contactId: z.uuid("Kunde fehlt"),
+  contactId: z.uuid("Kunde fehlt."),
   entryIds: z
-    .array(z.uuid("Eintrag ungültig"))
-    .min(1, "Wähle mindestens einen Eintrag")
+    .array(z.uuid("Eintrag ist ungültig."))
+    .min(1, "Mindestens ein Eintrag muss gewählt sein.")
     .transform((ids) => [...new Set(ids)]),
 });
 
@@ -167,7 +167,7 @@ export async function billServiceEntries(actor: string, input: BillingInput, tod
   });
 }
 
-export const billManySchema = z.object({ kunden: z.array(billingSchema).min(1, "Wähle mindestens einen Kunden").max(500) });
+export const billManySchema = z.object({ kunden: z.array(billingSchema).min(1, "Mindestens ein Kunde muss gewählt sein.").max(500) });
 
 export type BillManyResult = { contactId: string; invoiceId: string } | { contactId: string; error: string };
 

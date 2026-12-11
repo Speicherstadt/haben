@@ -15,14 +15,14 @@ export class ArticleError extends UserError {}
 
 export const articleInputSchema = z.object({
   number: z.string().trim().max(ITEM_NUMBER_MAX).default(""),
-  description: z.string().trim().min(1, "Bezeichnung fehlt").max(500),
+  description: z.string().trim().min(1, "Bezeichnung fehlt.").max(500),
   /** Text unter der Bezeichnung, mehrzeilig; geht beim Einfügen in den Text der Position */
   detail: z.string().trim().max(LINE_DETAIL_MAX).default(""),
   /** Texte für Belege auf Englisch (#2150); leer = die deutschen */
   descriptionEn: z.string().trim().max(500).default(""),
   detailEn: z.string().trim().max(LINE_DETAIL_MAX).default(""),
   /** Feste oder eigene Einheit (#748); ob es sie gibt, prüft assertKnownUnit beim Speichern */
-  unit: z.string().trim().min(1, "Einheit fehlt").max(UNIT_LABEL_MAX),
+  unit: z.string().trim().min(1, "Einheit fehlt.").max(UNIT_LABEL_MAX),
   unitPrice: inCents(z.int()),
   taxRate: inBasisPoints(z.union([z.literal(1900), z.literal(700), z.literal(0)])),
   /** Preis inklusive Umsatzsteuer; beim Einfügen in eine Rechnung mit anderem Preismodus umgerechnet */

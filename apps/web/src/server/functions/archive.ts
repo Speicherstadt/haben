@@ -152,7 +152,7 @@ export const getMigration = createServerFn({ method: "GET" })
 
 export const saveLexofficeKey = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ apiKey: z.string().trim().min(1, "Schlüssel fehlt").max(200) }))
+  .validator(z.object({ apiKey: z.string().trim().min(1, "API-Schlüssel fehlt.").max(200) }))
   .handler(async ({ data, context }) => saveApiKey(context.user.id, data.apiKey));
 
 export const removeLexofficeKey = createServerFn({ method: "POST" })
@@ -189,7 +189,7 @@ export const cancelLexofficeImport = createServerFn({ method: "POST" })
 
 export const saveSevdeskToken = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ apiKey: z.string().trim().min(1, "Token fehlt").max(200) }))
+  .validator(z.object({ apiKey: z.string().trim().min(1, "API-Token fehlt.").max(200) }))
   .handler(async ({ data, context }) => saveSevdeskKey(context.user.id, data.apiKey));
 
 export const removeSevdeskToken = createServerFn({ method: "POST" })

@@ -185,8 +185,12 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await setup();
     await expect(mod.erstelleBeschluss("test-user", eingabe, heute)).rejects.toThrow(/zuerst ab/);
     await abschluss.closeYear("test-user", 2025, heute);
-    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, geprueft: false as true }, heute)).rejects.toThrow(/prüfen/);
-    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, alleinigerGesellschafter: false as true }, heute)).rejects.toThrow(/alleiniger/);
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, geprueft: false as true }, heute)).rejects.toThrow(
+      "Bestätigung der Prüfung von Jahresabschluss und Ergebnisvortrag fehlt.",
+    );
+    await expect(mod.erstelleBeschluss("test-user", { ...eingabe, alleinigerGesellschafter: false as true }, heute)).rejects.toThrow(
+      "Bestätigung der alleinigen Beteiligung fehlt.",
+    );
     await expect(mod.erstelleBeschluss("test-user", { ...eingabe, datum: "2027-01-01" }, heute)).rejects.toThrow(/Zukunft/);
     await expect(mod.erstelleBeschluss("test-user", { ...eingabe, fassungDatum: "2026-07-01" }, heute)).rejects.toThrow(/Abschlussfassung/);
     expect(await sql`select id from shareholder_resolutions`).toHaveLength(0);

@@ -24,8 +24,8 @@ export type AbschlussVermerkArt = "ebilanz" | "hinterlegung";
 const LABEL: Record<AbschlussVermerkArt, string> = { ebilanz: "Die Übermittlung der E-Bilanz", hinterlegung: "Die Hinterlegung" };
 
 export const abschlussVermerkSchema = z.object({
-  datum: z.iso.date("Bitte den Tag angeben."),
-  note: z.string().trim().max(500, "Die Notiz ist zu lang.").optional(),
+  datum: z.iso.date("Tag fehlt."),
+  note: z.string().trim().max(500, "Notiz darf höchstens 500 Zeichen lang sein.").optional(),
 });
 
 export interface AbschlussVermerk {
@@ -36,8 +36,8 @@ export interface AbschlussVermerk {
 
 /** Was gegen den Tag spricht, ohne Datenbank: frühestens am 1. Januar nach dem Stichtag, nicht in der Zukunft */
 export function abschlussVermerkProblem(year: number, datum: string, heute: string): string | null {
-  if (datum > heute) return "Der Tag liegt in der Zukunft.";
-  if (datum < `${year + 1}-01-01`) return `Der Tag liegt vor dem Ende des Geschäftsjahres ${year}.`;
+  if (datum > heute) return "Tag darf nicht in der Zukunft liegen.";
+  if (datum < `${year + 1}-01-01`) return `Tag darf nicht vor dem Ende des Geschäftsjahres ${year} liegen.`;
   return null;
 }
 

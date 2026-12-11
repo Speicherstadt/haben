@@ -118,11 +118,11 @@ export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
   zugangAusEingabe(eingabe, config, bisher) {
     const clientId = eingabe.clientId?.trim();
     const clientSecret = eingabe.clientSecret?.trim();
-    if (Boolean(clientId) !== Boolean(clientSecret)) throw new PayPalError("Client-ID und Secret gehören zusammen: Trage beide ein oder keines.", AM_ZUGANG);
+    if (Boolean(clientId) !== Boolean(clientSecret)) throw new PayPalError("Client-ID und Secret gehören zusammen; eines davon fehlt.", AM_ZUGANG);
     if (!clientId || !clientSecret) {
       if (!bisher) throw new PayPalError("Client-ID und Secret der PayPal-App fehlen.", AM_ZUGANG);
       if (bisher.config.sandbox !== config.sandbox) {
-        throw new PayPalError("Live und Sandbox haben verschiedene Zugangsdaten: Trage die Client-ID und das Secret der gewählten Umgebung ein.", AM_ZUGANG);
+        throw new PayPalError("Client-ID und Secret der gewählten Umgebung fehlen; Live und Sandbox haben verschiedene Zugangsdaten.", AM_ZUGANG);
       }
       return null;
     }
@@ -139,7 +139,7 @@ export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
   },
   einstellungFehler({ fetchFrom }, heute) {
     if (fetchFrom < minusDays(heute, MAX_RUECKBLICK_TAGE)) {
-      return "PayPal liefert Transaktionen nur für die letzten drei Jahre. Ältere Umsätze kommen über den Aktivitätenexport (CSV).";
+      return "Abruf ab darf höchstens drei Jahre zurückliegen. Ältere Umsätze kommen über den Aktivitätenexport (CSV).";
     }
     return null;
   },

@@ -29,16 +29,16 @@ export async function lastCollections(mandateIds: string[], q: Db | Tx = db): Pr
 }
 
 /** Kalendertag JJJJ-MM-TT; das Muster allein ließe den 30. Februar bis zur Datenbank durch */
-const datum = z.iso.date("Datum fehlt oder gibt es nicht");
+const datum = (meldung: string) => z.iso.date(meldung);
 
 export const mandateInputSchema = z.object({
   reference: z.string().trim(),
-  signedOn: datum,
+  signedOn: datum("Unterschrieben am fehlt."),
   scheme: z.enum(["CORE", "B2B"]),
   firstSequence: z.enum(["FRST", "RCUR"]),
   /** Letzter Einzug vor Haben, nur bei übernommenen Mandaten */
-  lastCollectionBefore: datum.nullable().default(null),
-  debtorName: z.string().trim().min(1, "Kontoinhaber fehlt").max(70),
+  lastCollectionBefore: datum("Letzter Einzug ist kein gültiges Datum.").nullable().default(null),
+  debtorName: z.string().trim().min(1, "Kontoinhaber fehlt.").max(70),
   debtorIban: z.string().trim().max(42),
   debtorBic: z.string().trim().max(11).default(""),
 });
@@ -46,7 +46,7 @@ export const mandateInputSchema = z.object({
 export type MandateInput = z.input<typeof mandateInputSchema>;
 
 export const revocationInputSchema = z.object({
-  revokedOn: datum,
+  revokedOn: datum("Tag des Widerrufs ist kein gültiges Datum."),
   reason: z.string().trim().max(500).default(""),
 });
 

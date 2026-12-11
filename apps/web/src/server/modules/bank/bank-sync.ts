@@ -97,9 +97,9 @@ export const enableBankingSettingsSchema = z.object({
   applicationId: z
     .string()
     .trim()
-    .min(1, "Application ID fehlt")
+    .min(1, "Application ID fehlt.")
     .max(100)
-    .regex(/^[A-Za-z0-9-]+$/, "Nur die Application ID, z. B. aus dem Dateinamen der .pem"),
+    .regex(/^[A-Za-z0-9-]+$/, "Application ID darf nur Buchstaben, Ziffern und Bindestriche enthalten."),
   /** leer: den gespeicherten Schlüssel behalten */
   privateKey: z.string().max(20_000).optional(),
 });

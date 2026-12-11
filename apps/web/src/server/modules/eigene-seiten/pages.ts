@@ -18,8 +18,8 @@ export class CustomPageError extends UserError {}
 
 export const customPageInputSchema = z.object({
   /** Kurz, er steht im Menü */
-  name: z.string().trim().min(1, "Name fehlt").max(40, "Der Name darf höchstens 40 Zeichen lang sein."),
-  url: z.string().trim().min(1, "Adresse fehlt").max(2000, "Die Adresse ist zu lang."),
+  name: z.string().trim().min(1, "Name im Menü fehlt.").max(40, "Name im Menü darf höchstens 40 Zeichen lang sein."),
+  url: z.string().trim().min(1, "Adresse fehlt.").max(2000, "Adresse darf höchstens 2000 Zeichen lang sein."),
   /** Im Menü in einem neuen Tab öffnen statt im Rahmen (#636) */
   openInNewTab: z.boolean().default(false),
 });

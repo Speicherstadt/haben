@@ -41,7 +41,7 @@ export const manualEntrySchema = z.object({
   kind: z.enum(["umbuchung", "eroeffnung"]).default("umbuchung"),
   date: z.iso.date(),
   /** Buchungstext; bei einer Umbuchung ohne fremden Beleg ist er der Eigenbeleg */
-  description: z.string().trim().min(3, "Buchungstext fehlt").max(300),
+  description: z.string().trim().min(3, "Buchungstext muss mindestens 3 Zeichen lang sein.").max(300),
   lines: z
     .array(
       z.object({

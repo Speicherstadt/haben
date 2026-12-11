@@ -26,7 +26,7 @@ export const FORMAT_VON_HAND = "hand";
 
 const STORNO_NOTIZ = "Storno eines von Hand eingetragenen Umsatzes";
 
-const referenceSchema = z.string().trim().max(200, "Die Fundstelle hat höchstens 200 Zeichen.");
+const referenceSchema = z.string().trim().max(200, "Fundstelle auf dem Kontoauszug darf höchstens 200 Zeichen lang sein.");
 
 export const umsatzEintragenSchema = z.object({
   /** Vergibt die Oberfläche je geöffnetem Dialog: derselbe Klick zweimal legt nichts doppelt an */
@@ -40,9 +40,9 @@ export const umsatzEintragenSchema = z.object({
       .int()
       .min(-100_000_000)
       .max(100_000_000)
-      .refine((cent) => cent !== 0, "Betrag fehlt"),
+      .refine((cent) => cent !== 0, "Betrag fehlt."),
   ),
-  counterpartyName: z.string().trim().min(1, "Gegenpartei fehlt").max(200),
+  counterpartyName: z.string().trim().min(1, "Gegenpartei fehlt.").max(200),
   purpose: z.string().trim().max(500).default(""),
   counterpartyIban: z
     .string()

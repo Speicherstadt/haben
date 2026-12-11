@@ -17,14 +17,14 @@ export const documentReferenceSchema = z.object({
     .trim()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Quelle in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. archiv"),
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Quelle darf nur Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich enthalten."),
   /** Kennung des Dokuments in der Quelle */
   externalId: z
     .string()
     .trim()
-    .min(1, "Kennung fehlt")
+    .min(1, "Kennung fehlt.")
     .max(100)
-    .regex(/^[^\p{Cc}]+$/u, "Kennung ohne Steuerzeichen"),
+    .regex(/^[^\p{Cc}]+$/u, "Kennung darf keine Steuerzeichen enthalten."),
 });
 
 export type DocumentReference = z.infer<typeof documentReferenceSchema>;

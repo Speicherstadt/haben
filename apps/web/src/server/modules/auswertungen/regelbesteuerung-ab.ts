@@ -50,7 +50,7 @@ function tagDanach(date: string): string {
 /** Warum der Tag nicht geht, mit dem frühesten möglichen, wo es einen gibt; null = frei */
 export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: string | null, today: string): Promise<string | null> {
   if (ab === null || (!bisher.kleinunternehmer && ab === bisher.regelbesteuerungAb)) return null;
-  if (ab > today) return `Regelbesteuerung ab: Der ${formatDate(ab)} liegt in der Zukunft.`;
+  if (ab > today) return "Regelbesteuerung ab darf nicht in der Zukunft liegen.";
   // Unter der Sperre der Hash-Kette, die auch jede Buchung nimmt: Sonst sähe die Prüfung eine gleichzeitige Buchung nicht,
   // und erst die Datenbank lehnte ab, ohne den frühesten möglichen Tag zu nennen (drizzle/0457)
   await tx.execute(sql`select haben_lock_audit_chain()`);
@@ -59,7 +59,7 @@ export async function regelbesteuerungAbProblem(tx: Tx, bisher: Bisher, ab: stri
   if (eingeschaltet !== null && ab <= eingeschaltet) {
     const fruehestens = tagDanach(eingeschaltet);
     const dann = fruehestens <= today ? `Frühestens möglich ist der ${formatDate(fruehestens)}.` : "Ohne Angabe gilt die Regelbesteuerung ab heute.";
-    return `Regelbesteuerung ab: Der ${formatDate(ab)} liegt nicht nach dem letzten Wechsel zum Kleinunternehmer am ${formatDate(eingeschaltet)}. ${dann}`;
+    return `Regelbesteuerung ab muss nach dem letzten Wechsel zum Kleinunternehmer am ${formatDate(eingeschaltet)} liegen. ${dann}`;
   }
   const alterTag = bisher.kleinunternehmer ? null : bisher.regelbesteuerungAb;
   const von = alterTag !== null && alterTag < ab ? alterTag : ab;

@@ -292,5 +292,5 @@ export function laenderAuswahl(gespeichert?: string, sprache = "de"): { code: st
 export function plzProblem(land: string, plz: string): string | null {
   const wert = plz.trim();
   if (wert === "" || land !== "DE") return null;
-  return /^\d{5}$/.test(wert) ? null : "Eine deutsche PLZ hat fünf Ziffern, etwa 93047.";
+  return /^\d{5}$/.test(wert) ? null : "PLZ muss 5 Ziffern haben.";
 }

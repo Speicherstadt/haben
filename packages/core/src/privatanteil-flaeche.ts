@@ -45,7 +45,7 @@ const millis = inMillis(z.number().int().min(1).max(FLAECHE_MAX));
 export const allocationSchema = z
   .discriminatedUnion("kind", [z.object({ kind: z.literal("area"), business: millis, total: millis })])
   .refine((a) => a.business < a.total && flaechenSatz(a).privat > 0, {
-    message: "Die betriebliche Fläche ist kleiner als die ganze und lässt einen privaten Anteil",
+    message: "Betriebliche Fläche muss kleiner als die ganze sein und einen privaten Anteil lassen.",
   });
 
 export type Allocation = z.output<typeof allocationSchema>;

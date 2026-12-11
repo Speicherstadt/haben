@@ -854,10 +854,10 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   // Der Vorschlag ist markiert, Tippen ersetzt ihn
   await expect(vorlagen.getByLabel("Name")).toBeFocused();
   await expect(vorlagen.getByLabel("Name")).toHaveValue("Vorlage 1");
-  // „Standard“ heißt schon die Vorgabe: der Fehler steht am Feld
+  // „Standard“ ist für die Vorgabe vergeben: der Fehler steht am Feld
   await vorlagen.getByLabel("Name").fill("Standard");
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
-  await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/heißt schon die Vorgabe/);
+  await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/ist für die Vorgabe vergeben/);
   await vorlagen.getByLabel("Name").fill("Wartung");
   await vorlagen.getByLabel("Text").fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();

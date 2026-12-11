@@ -16,8 +16,8 @@ export const saveMocoLogin = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
     z.object({
-      domain: z.string().trim().min(1, "Subdomain fehlt").max(200),
-      apiKey: z.string().trim().min(1, "API-Schlüssel fehlt").max(200),
+      domain: z.string().trim().min(1, "Subdomain fehlt.").max(200),
+      apiKey: z.string().trim().min(1, "API-Schlüssel fehlt.").max(200),
     }),
   )
   .handler(async ({ data, context }) => saveMocoKey(context.user.id, data));

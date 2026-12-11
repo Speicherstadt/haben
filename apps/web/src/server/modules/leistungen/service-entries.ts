@@ -21,38 +21,44 @@ export const isRealDate = (v: string) => {
 };
 
 export const serviceEntrySchema = z.object({
-  contactId: z.string().uuid("Kunde fehlt"),
+  contactId: z.string().uuid("Kunde fehlt."),
   workedOn: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Datum hat die Form JJJJ-MM-TT")
-    .refine(isRealDate, "Datum ungültig"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Arbeitstag ist kein gültiges Datum.")
+    .refine(isRealDate, "Arbeitstag ist kein gültiges Datum."),
   minutes: z
     .number()
-    .int("Dauer in ganzen Minuten")
-    .min(1, "Dauer fehlt")
-    .max(24 * 60, "Dauer höchstens 24 Stunden"),
+    .int("Dauer muss eine ganze Zahl von Minuten sein.")
+    .min(1, "Dauer fehlt.")
+    .max(24 * 60, "Dauer darf höchstens 24 Stunden sein."),
   description: z.string().trim().max(2000).default(""),
   /** Stundensatz in Cent; fehlt = der Satz des Kunden (beim Anlegen) bzw. unverändert (beim Ändern) */
-  hourlyRateCents: inCents(z.number().int("Stundensatz in ganzen Cent").min(0, "Stundensatz nicht negativ").max(100_000_00, "Stundensatz zu hoch")).optional(),
+  hourlyRateCents: inCents(
+    z
+      .number()
+      .int("Stundensatz ist kein gültiger Betrag.")
+      .min(0, "Stundensatz darf nicht negativ sein.")
+      .max(100_000_00, "Stundensatz darf höchstens 100.000,00 € sein."),
+  ).optional(),
   /** Erfasst, aber nie in einem Rechnungsentwurf; fehlt = nein (beim Anlegen) bzw. unverändert (beim Ändern) */
   nonBillable: z.boolean().optional(),
   /** Abrechenbare Dauer in Minuten; null = die erfasste, fehlt = unverändert */
   billableMinutes: z
     .number()
-    .int("Abrechenbare Dauer in ganzen Minuten")
-    .min(1, "Abrechenbare Dauer fehlt")
-    .max(24 * 60, "Abrechenbare Dauer höchstens 24 Stunden")
+    .int("Abrechenbare Dauer muss eine ganze Zahl von Minuten sein.")
+    .min(1, "Abrechenbare Dauer muss über 0 Minuten liegen.")
+    .max(24 * 60, "Abrechenbare Dauer darf höchstens 24 Stunden sein.")
     .nullable()
     .optional(),
   /** Projekt als freier Text; keine Projektverwaltung */
-  project: z.string().trim().max(200, "Projekt höchstens 200 Zeichen").optional(),
+  project: z.string().trim().max(200, "Projekt darf höchstens 200 Zeichen lang sein.").optional(),
 });
 
 export type ServiceEntryInput = z.input<typeof serviceEntrySchema>;
 
 const externalSchema = serviceEntrySchema.extend({
-  source: z.string().trim().min(1, "Quelle fehlt").max(40),
-  externalId: z.string().trim().min(1, "Kennung fehlt").max(200),
+  source: z.string().trim().min(1, "Quelle fehlt.").max(40),
+  externalId: z.string().trim().min(1, "Kennung fehlt.").max(200),
 });
 
 export type ExternalServiceEntryInput = z.input<typeof externalSchema>;

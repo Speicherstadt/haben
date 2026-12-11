@@ -62,8 +62,8 @@ export async function mocoConnectionStatus() {
 export async function saveMocoKey(actor: string, input: { domain: string; apiKey: string }): Promise<{ domain: string }> {
   const domain = mocoDomain(input.domain);
   const apiKey = input.apiKey.trim();
-  if (!domain) throw new MocoError("Die Subdomain fehlt oder ist ungültig, etwa „firma“ für firma.mocoapp.com.", { felder: ["domain"] });
-  if (apiKey.length < 20) throw new MocoError("Der API-Schlüssel ist zu kurz.", { felder: ["apiKey"] });
+  if (!domain) throw new MocoError("Subdomain fehlt oder ist ungültig.", { felder: ["domain"] });
+  if (apiKey.length < 20) throw new MocoError("API-Schlüssel muss mindestens 20 Zeichen lang sein.", { felder: ["apiKey"] });
   try {
     await clientFactory({ domain, apiKey }).session();
   } catch (error) {

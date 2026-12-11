@@ -178,9 +178,9 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung: Abgabe vermerken (P
   it("lehnt unvollständige Angaben, andere Zeilen als die bestätigten und ein Quartal ohne Meldezeilen ab", async () => {
     await firma("SKR04", "soll");
     await rechnung("2026-07-10", 100_000);
-    await expect(vermerken({ filedOn: "2026-10-21" })).rejects.toThrow("Der Tag der Abgabe liegt in der Zukunft.");
-    await expect(vermerken({ filedOn: "2026-06-30" })).rejects.toThrow("Der Tag der Abgabe liegt vor Beginn des Zeitraums.");
-    await expect(vermerken({ kennung: "  " })).rejects.toThrow("Bitte das Transferticket oder die Vorgangsnummer angeben.");
+    await expect(vermerken({ filedOn: "2026-10-21" })).rejects.toThrow("Tag der Abgabe darf nicht in der Zukunft liegen.");
+    await expect(vermerken({ filedOn: "2026-06-30" })).rejects.toThrow("Tag der Abgabe darf nicht vor Beginn des Zeitraums liegen.");
+    await expect(vermerken({ kennung: "  " })).rejects.toThrow("Transferticket oder Vorgangsnummer fehlt.");
     await expect(vermerken({ kennung: "x".repeat(65) })).rejects.toThrow("höchstens 64 Zeichen");
     await expect(vermerken({ file: { bytes: new Uint8Array([0xff, 0xd8, 0xff]), filename: "foto.jpg" } })).rejects.toThrow(/PDF/);
     // Bestätigt wurde ein Stand, den die Rechnungen nicht mehr hergeben

@@ -23,7 +23,7 @@ export function requireLocalManagement(): void {
 }
 
 export const invitationInputSchema = z.object({
-  label: z.string().trim().min(1, "Bezeichnung fehlt").max(80, "Die Bezeichnung darf höchstens 80 Zeichen lang sein."),
+  label: z.string().trim().min(1, "Bezeichnung fehlt.").max(80, "Bezeichnung darf höchstens 80 Zeichen lang sein."),
 });
 
 export type InvitationStatus = "offen" | "eingeloest" | "zurueckgezogen" | "abgelaufen";

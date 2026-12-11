@@ -530,7 +530,7 @@ test("Kontakt: Land aus der Liste, Adresszusatz und PLZ je Land (#914)", async (
   await expect(plz).toHaveAttribute("inputmode", "numeric");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(plz).toBeFocused();
-  await expect(plz).toHaveAccessibleDescription("Eine deutsche PLZ hat fünf Ziffern, etwa 93047.");
+  await expect(plz).toHaveAccessibleDescription("PLZ muss 5 Ziffern haben.");
 
   // Nach Name gesucht; mit den Niederlanden ist die PLZ frei und der Fehler verschwindet
   const land = page.getByRole("combobox", { name: "Land", exact: true });
@@ -577,7 +577,7 @@ test("Kontakt mit beiden Rollen trägt DATEV-Debitor und -Kreditor, eine vergebe
   await weitereAngabenOeffnen(page);
   await page.getByLabel("DATEV-Debitor").fill("70087");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-  await expect(page.getByText("Debitor: 10000 bis 69999 (fünfstellig, nach DATEV-Kontenrahmen)")).toBeVisible();
+  await expect(page.getByText("DATEV-Debitor muss zwischen 10000 und 69999 liegen.")).toBeVisible();
   await page.getByLabel("DATEV-Debitor").fill("10042");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByText("Debitor 10042 hat schon „Musterpartner GmbH“.")).toBeVisible();
@@ -598,7 +598,7 @@ test("Kontakt: Weitere Angaben sind zu und zeigen Gesetztes, ein Fehler darin kl
 
   // Der Fehler steht im zugeklappten Bereich: Er klappt auf
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-  await expect(page.getByText("Debitor: 10000 bis 69999 (fünfstellig, nach DATEV-Kontenrahmen)")).toBeVisible();
+  await expect(page.getByText("DATEV-Debitor muss zwischen 10000 und 69999 liegen.")).toBeVisible();
   await expect(bereich).toHaveJSProperty("open", true);
 
   // Zugeklappt gespeichert, sind die Werte da

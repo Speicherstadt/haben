@@ -25,7 +25,7 @@ const OHNE_STEUERZEICHEN = /^[^\u0000-\u001f\u007f]*$/;
 const adresse = z
   .string()
   .trim()
-  .min(1, "Adresse fehlt")
+  .min(1, "Adresse fehlt.")
   .max(2000)
   .refine((value) => {
     try {
@@ -34,28 +34,29 @@ const adresse = z
     } catch {
       return false;
     }
-  }, "Eine vollständige Adresse mit http:// oder https://, ohne Zugangsdaten und ohne #");
+  }, "Adresse muss vollständig mit http:// oder https:// beginnen und darf keine Zugangsdaten und kein # enthalten.");
 
-const feldname = z.string().trim().min(1, "Feldname fehlt").max(100).regex(TOKEN, "Feldname nur aus Buchstaben, Ziffern und - _ . ohne Leerzeichen");
+const feldname = (feld: string) =>
+  z.string().trim().min(1, `${feld} fehlt.`).max(100).regex(TOKEN, `${feld} darf nur Buchstaben, Ziffern und - _ . enthalten, ohne Leerzeichen.`);
 
 export const archiveTargetSchema = z
   .object({
     url: adresse,
-    fileField: feldname,
+    fileField: feldname("Feld für die Datei"),
     /** leer: ohne Kopfzeile */
     headerName: z
       .string()
       .trim()
       .max(100)
-      .regex(new RegExp(`^$|${TOKEN.source}`), "Name der Kopfzeile ohne Leerzeichen und Doppelpunkt, z. B. Authorization")
-      .refine((name) => !RESERVIERT.has(name.toLowerCase()), "Diese Kopfzeile setzt Haben selbst"),
+      .regex(new RegExp(`^$|${TOKEN.source}`), "Kopfzeile darf keine Leerzeichen und keinen Doppelpunkt enthalten.")
+      .refine((name) => !RESERVIERT.has(name.toLowerCase()), "Diese Kopfzeile setzt Haben selbst."),
     /** leer: den gespeicherten Wert behalten */
-    headerValue: z.string().max(4000).regex(OHNE_STEUERZEICHEN, "Wert der Kopfzeile in einer Zeile").optional(),
+    headerValue: z.string().max(4000).regex(OHNE_STEUERZEICHEN, "Wert der Kopfzeile muss in einer Zeile stehen.").optional(),
     fields: z
       .array(
         z.object({
-          name: feldname,
-          value: z.string().max(500).regex(OHNE_STEUERZEICHEN, "Wert in einer Zeile"),
+          name: feldname("Name des Zusatzfelds"),
+          value: z.string().max(500).regex(OHNE_STEUERZEICHEN, "Wert des Zusatzfelds muss in einer Zeile stehen."),
         }),
       )
       .max(10),
@@ -66,13 +67,16 @@ export const archiveTargetSchema = z
       .max(2000)
       .refine(
         (value) => value === "" || (adresse.safeParse(value.replaceAll("{id}", "1")).success && value.includes("{id}")),
-        "Link mit {id}, z. B. https://archiv.example/dokumente/{id}",
+        "Link zum Dokument muss eine vollständige Adresse mit {id} sein.",
       ),
     enabled: z.boolean(),
   })
-  .refine((input) => !input.fields.some((field) => field.name === input.fileField), { message: "Ein Zusatzfeld heißt wie das Dateifeld", path: ["fields"] })
+  .refine((input) => !input.fields.some((field) => field.name === input.fileField), {
+    message: "Ein Zusatzfeld heißt wie das Feld für die Datei.",
+    path: ["fields"],
+  })
   .refine((input) => new Set(input.fields.map((field) => field.name)).size === input.fields.length, {
-    message: "Zwei Zusatzfelder heißen gleich",
+    message: "Zwei Zusatzfelder heißen gleich.",
     path: ["fields"],
   });
 

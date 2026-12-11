@@ -5,15 +5,15 @@ import { z } from "zod";
  * Bestellnummer des Kunden (BT-13), eigene Auftragsnummer (BT-14) und Lieferschein (BT-16) an Rechnung und Angebot
  * (#389). EN 16931 kennt für die drei Kennungen keine Höchstlänge; 100 Zeichen reichen für jede Bestellnummer.
  */
-const reference = z.string().trim().max(100, "Höchstens 100 Zeichen").default("");
+const reference = (feld: string) => z.string().trim().max(100, `${feld} darf höchstens 100 Zeichen lang sein.`).default("");
 
 export const referenceFieldsSchema = {
   /** Bestellnummer des Kunden (BT-13) */
-  buyerOrderReference: reference,
+  buyerOrderReference: reference("Bestellnummer"),
   /** Eigene Auftragsnummer (BT-14) */
-  sellerOrderReference: reference,
+  sellerOrderReference: reference("Eigene Auftragsnummer"),
   /** Lieferscheinnummer (BT-16) */
-  despatchAdviceReference: reference,
+  despatchAdviceReference: reference("Lieferscheinnummer"),
 };
 
 export interface ReferenceColumns {

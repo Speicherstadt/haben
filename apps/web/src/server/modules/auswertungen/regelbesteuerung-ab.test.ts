@@ -171,7 +171,9 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
   it("eine gesendete Voranmeldung und ein Tag in der Zukunft sperren ihn", async () => {
     const input = await alsKleinunternehmer();
     const morgen = new Date(Date.UTC(year, Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)) + 1)).toISOString().slice(0, 10);
-    await expect(guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: morgen }, today)).rejects.toThrow("liegt in der Zukunft");
+    await expect(guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: morgen }, today)).rejects.toThrow(
+      "Regelbesteuerung ab darf nicht in der Zukunft liegen.",
+    );
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', ${actor}, true)`;
       await tx`insert into vat_returns (year, month, status) values (${year}, 1, 'sent')`;
@@ -238,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     await guard.saveCompany(actor, { ...regel, kleinunternehmer: true }, today);
     const ku = company.companySchema.parse({ ...(await company.loadCompany()), kleinunternehmer: true });
     await expect(guard.saveCompany(actor, { ...ku, kleinunternehmer: false, regelbesteuerungAb: januar }, today)).rejects.toThrow(
-      `nach dem letzten Wechsel zum Kleinunternehmer am ${today.slice(8, 10)}.${today.slice(5, 7)}.${year}. Ohne Angabe gilt die Regelbesteuerung ab heute.`,
+      `Regelbesteuerung ab muss nach dem letzten Wechsel zum Kleinunternehmer am ${today.slice(8, 10)}.${today.slice(5, 7)}.${year} liegen. Ohne Angabe gilt die Regelbesteuerung ab heute.`,
     );
     await expect(
       sql.begin(async (tx) => {

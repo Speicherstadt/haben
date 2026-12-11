@@ -14,10 +14,10 @@ export type PageUrlResult = { ok: true; url: string } | { ok: false; message: st
 export function checkPageUrl(raw: string, habenUrl: string): PageUrlResult {
   const url = URL.parse(raw.trim());
   if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) {
-    return { ok: false, message: "Bitte eine vollständige Adresse mit https:// oder http:// angeben." };
+    return { ok: false, message: "Adresse muss vollständig sein und mit https:// oder http:// beginnen." };
   }
   if (url.username || url.password) {
-    return { ok: false, message: "Die Adresse darf keinen Benutzernamen und kein Passwort enthalten." };
+    return { ok: false, message: "Adresse darf keinen Benutzernamen und kein Passwort enthalten." };
   }
   if (url.origin === new URL(habenUrl).origin) {
     return { ok: false, message: "Die Seite muss unter einer anderen Adresse laufen als Haben, etwa einer eigenen Subdomain oder einem anderen Port." };

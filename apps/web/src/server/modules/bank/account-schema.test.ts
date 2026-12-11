@@ -18,7 +18,7 @@ describe("Konto-Schema: IBAN-Prüfziffer", () => {
   });
 
   it("lehnt eine IBAN mit falscher Prüfziffer ab, eine gültige nimmt es und normalisiert sie", () => {
-    expect(() => bank.accountSchema.parse({ name: "Girokonto", iban: "DE00370400440532013000" })).toThrow(/IBAN ist ungültig \(Prüfziffer oder Länge\)/);
+    expect(() => bank.accountSchema.parse({ name: "Girokonto", iban: "DE00370400440532013000" })).toThrow("IBAN stimmt nicht (Prüfziffer oder Länge).");
     expect(bank.accountSchema.parse({ name: "Girokonto", iban: "de89 3704 0044 0532 0130 00" }).iban).toBe("DE89370400440532013000");
   });
 });

@@ -46,7 +46,7 @@ export const ebayAdapter: PspAdapter<EbayZugang, Config> = {
   zugangAusEingabe(eingabe, config, bisher) {
     if (eingabe._oauthZugang) return ebayZugangSchema.parse(JSON.parse(eingabe._oauthZugang));
     if (bisher && !eingabe.clientId && !eingabe.clientSecret && !eingabe.ruName && bisher.config.sandbox === config.sandbox) return null;
-    throw new EbayError("Bitte den Zugang zuerst mit eBay verbinden.", { felder: ["clientId"] });
+    throw new EbayError("Zugang ist noch nicht mit eBay verbunden.", { felder: ["clientId"] });
   },
   oauth: {
     adresse(eingabe, config, state) {
@@ -76,9 +76,9 @@ export const ebayAdapter: PspAdapter<EbayZugang, Config> = {
     return { accountId: await client(config).accountId(zugang), keyHint: zugang.clientId.slice(-4), gueltigBis: new Date(zugang.gueltigBis) };
   },
   einstellungFehler({ fetchFrom }, heute) {
-    const grenze = new Date(heute + "T00:00:00Z");
+    const grenze = new Date(`${heute}T00:00:00Z`);
     grenze.setUTCFullYear(grenze.getUTCFullYear() - 5);
-    return fetchFrom < grenze.toISOString().slice(0, 10) ? "eBay liefert Finanzdaten höchstens fünf Jahre rückwirkend." : null;
+    return fetchFrom < grenze.toISOString().slice(0, 10) ? "Abruf ab darf höchstens fünf Jahre zurückliegen." : null;
   },
   fenster(fetchFrom, now) {
     const dateFrom = [fetchFrom, utcDay(now)].sort()[0]!;
@@ -91,7 +91,7 @@ export const ebayAdapter: PspAdapter<EbayZugang, Config> = {
     let start = fenster.dateFrom;
     // Der erste Abruf holt auch lange Historien vollständig. Teilfenster erfüllen zugleich die engeren Grenzen der Auszahlungs-API.
     while (start <= fenster.dateTo) {
-      const ende = new Date(start + "T00:00:00Z");
+      const ende = new Date(`${start}T00:00:00Z`);
       ende.setUTCDate(ende.getUTCDate() + 30);
       const bis = [ende.toISOString().slice(0, 10), fenster.dateTo].sort()[0]!;
       transactions.push(...(await api.transaktionen(zugang, start, bis)));

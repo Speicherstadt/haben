@@ -140,10 +140,10 @@ test("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 % stehe
   await field.fill("1,275");
   await speichern.click();
   await expect(field).toBeFocused();
-  await expect(field).toHaveAccessibleDescription(/etwa 1,27 oder -0,88/);
+  await expect(field).toHaveAccessibleDescription("Basiszinssatz muss eine Zahl mit höchstens zwei Nachkommastellen sein.");
   await field.fill("25 %");
   await speichern.click();
-  await expect(field).toHaveAccessibleDescription(/von -10\s% bis 20\s%/);
+  await expect(field).toHaveAccessibleDescription(/^Basiszinssatz muss zwischen -10\s% und 20\s% liegen\.$/);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page);
   await expect(page.getByLabel("Basiszinssatz in %")).toHaveValue(vorher);

@@ -35,7 +35,7 @@ export function nurEinzelunternehmen(rechtsform: Rechtsform, was: string): void 
   if (isKapitalgesellschaft(rechtsform)) throw new FinanzamtError(`${was} gibt es nur im Einzelunternehmen; eine GmbH oder UG zahlt keine Einkommensteuer.`);
 }
 
-const textSchema = z.string().trim().min(1, "Text fehlt").max(NACHRICHT_TEXT_MAX, `Der Text hat höchstens ${NACHRICHT_TEXT_MAX} Zeichen`);
+const textSchema = z.string().trim().min(1, "Text fehlt.").max(NACHRICHT_TEXT_MAX, `Text darf höchstens ${NACHRICHT_TEXT_MAX} Zeichen lang sein.`);
 /** Zahlen aus der Oberfläche, die mit der Nachricht festgehalten werden; klein halten, sie landen im Audit-Log */
 const figuresSchema = z
   .record(z.string().max(40), z.unknown())
@@ -50,7 +50,7 @@ const figuresSchema = z
 export const messageSchema = z.discriminatedUnion("topic", [
   z.object({
     topic: z.literal("nachricht"),
-    betreff: z.string().trim().min(1, "Betreff fehlt").max(NACHRICHT_BETREFF_MAX, `Der Betreff hat höchstens ${NACHRICHT_BETREFF_MAX} Zeichen`),
+    betreff: z.string().trim().min(1, "Betreff fehlt.").max(NACHRICHT_BETREFF_MAX, `Betreff darf höchstens ${NACHRICHT_BETREFF_MAX} Zeichen lang sein.`),
     text: textSchema,
     figures: figuresSchema,
   }),
@@ -186,7 +186,7 @@ export const bankChangeSchema = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\s+/g, "").toUpperCase())
-    .refine(isValidIban, "Die IBAN ist ungültig"),
+    .refine(isValidIban, "IBAN stimmt nicht (Prüfziffer oder Länge)."),
 });
 
 /** Was fehlt, bevor die Bankverbindung geändert werden kann */

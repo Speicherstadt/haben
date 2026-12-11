@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
       [2, "dublette", "Gibt es schon (Kundennummer 10001)"],
       [3, "neu", null],
       [4, "neu", null],
-      [5, "fehler", "E-Mail: Keine gültige E-Mail-Adresse"],
+      [5, "fehler", "E-Mail: E-Mail-Adresse ist ungültig."],
       // Zeile 2 wird nicht übernommen, ihre E-Mail zählt deshalb nicht als schon in der Datei
       [6, "neu", null],
     ]);

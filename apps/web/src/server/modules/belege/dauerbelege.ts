@@ -46,8 +46,8 @@ const POSITION_KATEGORIEN: [ExpenseCategory, ...ExpenseCategory[]] = (() => {
 })();
 
 export const dauerbelegInputSchema = z.object({
-  name: z.string().trim().min(1, "Bezeichnung fehlt").max(200),
-  supplierName: z.string().trim().min(1, "Lieferant fehlt").max(200),
+  name: z.string().trim().min(1, "Bezeichnung fehlt.").max(200),
+  supplierName: z.string().trim().min(1, "Lieferant fehlt.").max(200),
   supplierUstId: z.string().trim().max(20).default(""),
   supplierContactId: z.uuid().nullable().default(null),
   reference: z.string().trim().max(100).default(""),
@@ -73,14 +73,14 @@ export const dauerbelegInputSchema = z.object({
         allocation: allocationSchema.nullable().optional(),
       }),
     )
-    .min(1, "Beträge fehlen")
+    .min(1, "Mindestens ein Betrag muss eingetragen sein.")
     .max(20),
   taxShown: z.boolean(),
   /** Kleinbetragsrechnung: Endbetrag mit Steuersatz, höchstens 250 € je Termin (§ 33 UStDV, #1101) */
   kleinbetrag: z.boolean().default(false),
   note: z.string().max(2000).default(""),
   /** Abstand als Dauer nach ISO 8601, etwa P1W oder P1M (#1691) */
-  recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall nicht unterstützt." }),
+  recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall wird nicht unterstützt." }),
   nextDate: isoDate,
   endDate: isoDate.nullable(),
   dueDays: z.number().int().min(0).max(120).default(0),
