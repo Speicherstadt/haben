@@ -148,7 +148,7 @@ export function korrekturText(korrekturen: readonly Korrektur[]): string {
  * Was nach der Zuordnung an einen Posten übrig bliebe und wie es sich ausbuchen lässt; `konto.ueberzahlung` ist falsch, wenn das
  * Konto keine Überzahlung anbietet (privates Konto, `aufKontoAngeboten`)
  */
-export function restAngebot(target: Posten | undefined, tx: Detail["transaction"], konto = { ueberzahlung: true }) {
+export function restAngebot(target: Posten | undefined, tx: Detail["transaction"], konto: { ueberzahlung: boolean }) {
   // Gleichen offene Korrekturen den Rest aus, ist er weder Gebühr noch Skonto noch Forderungsausfall (#1398): Die
   // Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 UStG); eine Ausbuchung minderte Erlös und Umsatzsteuer doppelt.
   // Bleibt nach den Korrekturen genau ein Skonto, ist nur dieses Skonto (auf den geminderten Betrag) auszubuchen.

@@ -11,8 +11,19 @@ import { gehe } from "./warten.ts";
 const DURCHLAUF = "ueberzahlung";
 const ACTOR = "system:ueberzahlung-e2e";
 
-/** Eine offene Rechnung über 100,00 € an Nordwerk, dann ein Auszug mit dem Eingang über 120,00 € und der Rückzahlung */
-async function datenAnlegen(): Promise<{ kontoId: string; nummer: string }> {
+const KOPF = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+
+/** Kontoauszug im Format der DKB */
+function auszug(iban: string, zeilen: string[][], filename: string) {
+  const csv = zeilen.map((z) => `${z.map((c) => `"${c}"`).join(";")}\n`).join("");
+  return { bytes: new TextEncoder().encode(`\uFEFF"Girokonto";"${iban}"\n""\n${KOPF}${csv}`), filename };
+}
+
+/**
+ * Zwei offene Rechnungen über je 100,00 € an Nordwerk. Auf dem Geschäftskonto der Eingang über 120,00 € auf die erste und
+ * die Rückzahlung, auf einem privaten Konto ein Eingang über 120,00 € auf die zweite
+ */
+async function datenAnlegen(): Promise<{ kontoId: string; nummer: string; privatKontoId: string; privatNummer: string }> {
   const url = databaseUrlFuer(DURCHLAUF);
   if (!new URL(url).pathname.endsWith("ueberzahlung_e2e")) throw new Error("Eigene E2E-Datenbank fehlt.");
   Object.assign(process.env, {
@@ -42,40 +53,61 @@ async function datenAnlegen(): Promise<{ kontoId: string; nummer: string }> {
       defaultFormat: null,
     });
     // 84,03 € netto und 15,97 € Umsatzsteuer: 100,00 € brutto
-    const entwurf = await invoices.createDraft(ACTOR, {
-      contactId: kunde.id,
-      issueDate: "2026-10-01",
-      serviceFrom: null,
-      serviceTo: null,
-      paymentTermDays: 14,
-      format: "zugferd",
-      note: "",
-      lines: [{ description: "Wartung September", quantity: 1000, unit: "Psch.", unitPrice: 8_403, taxRate: 1900 }],
-    });
-    const rechnung = await invoices.finalizeInvoice(ACTOR, entwurf.id, kleinunternehmerStand);
-    const nummer = rechnung.number ?? "";
-    const kopf = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
-    const zeilen = [
-      ["05.10.26", "05.10.26", "Gebucht", "Nordwerk Software GmbH", "Mustermann IT", `Rechnung ${nummer}`, "Eingang", "", "120,00", "", "", ""],
+    const rechnung = async (issueDate: string, description: string) => {
+      const entwurf = await invoices.createDraft(ACTOR, {
+        contactId: kunde.id,
+        issueDate,
+        serviceFrom: null,
+        serviceTo: null,
+        paymentTermDays: 14,
+        format: "zugferd",
+        note: "",
+        lines: [{ description, quantity: 1000, unit: "Psch.", unitPrice: 8_403, taxRate: 1900 }],
+      });
+      return (await invoices.finalizeInvoice(ACTOR, entwurf.id, kleinunternehmerStand)).number ?? "";
+    };
+    const nummer = await rechnung("2026-10-01", "Wartung September");
+    const privatNummer = await rechnung("2026-10-02", "Wartung Oktober");
+    const geschaeft = auszug(
+      "DE12 1203 0000 1234 5678 90",
       [
-        "09.10.26",
-        "09.10.26",
-        "Gebucht",
-        "Mustermann IT",
-        "Nordwerk Software GmbH",
-        `Rückzahlung zu viel gezahlt ${nummer}`,
-        "Ausgang",
-        "",
-        "-20,00",
-        "",
-        "",
-        "",
+        ["05.10.26", "05.10.26", "Gebucht", "Nordwerk Software GmbH", "Mustermann IT", `Rechnung ${nummer}`, "Eingang", "", "120,00", "", "", ""],
+        [
+          "09.10.26",
+          "09.10.26",
+          "Gebucht",
+          "Mustermann IT",
+          "Nordwerk Software GmbH",
+          `Rückzahlung zu viel gezahlt ${nummer}`,
+          "Ausgang",
+          "",
+          "-20,00",
+          "",
+          "",
+          "",
+        ],
       ],
+      "auszug-oktober.csv",
+    );
+    const { accountId } = await bank.importStatement(ACTOR, geschaeft, null);
+    // Auf ein privates Konto zahlt kein Kunde: dort gibt es keine Überzahlung (PRIVAT_NICHT_ANGEBOTEN)
+    const privat = await bank.createAccount(ACTOR, { name: "Privatkonto", iban: "DE02120300000000202051", purpose: "privat" });
+    const privatZeile = [
+      "12.10.26",
+      "12.10.26",
+      "Gebucht",
+      "Nordwerk Software GmbH",
+      "Max Mustermann",
+      `Rechnung ${privatNummer}`,
+      "Eingang",
+      "",
+      "120,00",
+      "",
+      "",
+      "",
     ];
-    const csv = zeilen.map((z) => `${z.map((c) => `"${c}"`).join(";")}\n`).join("");
-    const bytes = new TextEncoder().encode(`﻿${kopf}${csv}`);
-    const { accountId } = await bank.importStatement(ACTOR, { bytes, filename: "auszug-oktober.csv" }, null);
-    return { kontoId: accountId, nummer };
+    await bank.importStatement(ACTOR, auszug("DE02 1203 0000 0000 2020 51", [privatZeile], "auszug-privat.csv"), null);
+    return { kontoId: accountId, nummer, privatKontoId: privat.id, privatNummer };
   } finally {
     await closeDatabase();
   }
@@ -83,7 +115,7 @@ async function datenAnlegen(): Promise<{ kontoId: string; nummer: string }> {
 
 test("Rest einer Zahlung als Überzahlung zuordnen und die Rückzahlung genau dieser Überzahlung", async ({ page }) => {
   await einrichten(page);
-  const { kontoId, nummer } = await datenAnlegen();
+  const { kontoId, nummer, privatKontoId, privatNummer } = await datenAnlegen();
   const umsaetze = page.getByRole("region", { name: "Umsätze", exact: true });
   const zuordnung = page.getByRole("complementary", { name: "Zuordnung" });
 
@@ -110,5 +142,12 @@ test("Rest einer Zahlung als Überzahlung zuordnen und die Rückzahlung genau di
   await test.step("Danach ist keine Überzahlung mehr offen", async () => {
     await gehe(page, `/bank?konto=${kontoId}&filter=offen`);
     await expect(umsaetze.locator(".tx-row")).toHaveCount(0);
+  });
+
+  await test.step("Auf einem privaten Konto kein Knopf „Rest als Überzahlung“", async () => {
+    await gehe(page, `/bank?konto=${privatKontoId}`);
+    await umsaetze.locator(".tx-row", { hasText: "+120,00" }).click();
+    await expect(zuordnung).toContainText(privatNummer);
+    await expect(zuordnung.getByRole("button", { name: /als Überzahlung/ })).toHaveCount(0);
   });
 });
