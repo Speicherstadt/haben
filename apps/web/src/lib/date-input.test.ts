@@ -68,6 +68,13 @@ describe("Kalender", () => {
     expect(start("abc")).toBe("2026-12-08");
   });
 
+  it("behält beim Tippen den erkennbaren einstelligen Monat, wenn der Tag zweistellig wird", () => {
+    const start = (text: string) => initialDay("2026-12-08", "2026-12-11", undefined, undefined, text);
+    expect(start("2026-4-3")).toBe("2026-04-03");
+    expect(start("2026-4-30")).toBe("2026-04-30");
+    expect(parseDateInput("2026-4-30")).toBeNull();
+  });
+
   it.each(["2026-04", "2026-04-", "04.2026", ".04.2026"])("öffnet bei %s im erkennbaren Monat, ohne einen Tag zu übernehmen", (text) => {
     expect(parseDateInput(text)).toBeNull();
     expect(initialDay("2026-12-08", "2026-12-11", undefined, undefined, text)).toBe("2026-04-01");
