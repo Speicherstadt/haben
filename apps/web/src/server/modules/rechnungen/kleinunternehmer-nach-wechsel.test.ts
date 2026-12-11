@@ -171,13 +171,31 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
     await expect(invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).resolves.toMatchObject({ status: "final" });
   });
 
-  it("Storno einer solchen Rechnung läuft nach § 19 (Abschn. 19.7 Abs. 3 UStAE)", async () => {
-    const kunde = await nachDemWechsel();
-    const draft = await entwurf(kunde, { serviceFrom: null, serviceTo: dezember });
-    const final = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
-    const storno = await invoices.cancelInvoice(actor, final.id, today);
-    expect(storno).toMatchObject({ kind: "storno", taxTreatment: "kleinunternehmer", tax: 0 });
-    expect(await salden()).toEqual({});
+  // Storno und Korrektur zählen in Kz 48 nach dem Zeitraum der ursprünglichen Leistung, wie bei Leistungen vor 2025
+  // (Entscheidung in #2851): Für die Zeit als Kleinunternehmer gab es keine Voranmeldung, ein negatives Kz 48 im
+  // regelbesteuerten Zeitraum hätte kein Gegenstück
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)(
+    "%s, %s: Storno einer solchen Rechnung läuft nach § 19 (Abschn. 19.7 Abs. 3 UStAE), ohne Kz 48 im Monat des Stornos",
+    async (kontenrahmen, versteuerung) => {
+      const kunde = await nachDemWechsel(kontenrahmen, versteuerung);
+      const draft = await entwurf(kunde, { serviceFrom: null, serviceTo: dezember });
+      const final = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+      const storno = await invoices.cancelInvoice(actor, final.id, today);
+      expect(storno).toMatchObject({ kind: "storno", taxTreatment: "kleinunternehmer", tax: 0 });
+      expect(await salden()).toEqual({});
+      expect(await vat.computeVatFigures({ year, month })).toMatchObject({ kz81: 0, tax81: 0, kz86: 0, kz48: 0 });
+    },
+  );
+
+  // Wie Storno und Korrektur, und wie die Ausbuchung einer Leistung vor 2025 (umsaetze-nach-leistung.ts)
+  it("Forderungsausfall nach dem Wechsel mindert Kz 48 nicht", async () => {
+    const kunde = await nachDemWechsel("SKR04", "ist");
+    const final = await invoices.finalizeInvoice(actor, (await entwurf(kunde, { serviceFrom: null, serviceTo: dezember })).id, kleinunternehmerStand);
+    await cash.writeOff(actor, { kind: "forderungsausfall", invoiceId: final.id, date: today });
+    expect(await vat.computeVatFigures({ year, month })).toMatchObject({ kz81: 0, tax81: 0, kz86: 0, kz48: 0, kz50: 0 });
   });
 
   it.each([
@@ -195,6 +213,7 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
     const konten = Object.keys(await salden()).sort();
     expect(konten).toEqual([a.forderungen, a.erloeseSonder.kleinunternehmer].sort());
     expect((await salden())[a.forderungen]).toBeLessThan(1_500_00);
+    expect(await vat.computeVatFigures({ year, month })).toMatchObject({ kz81: 0, tax81: 0, kz86: 0, kz48: 0 });
   });
 
   // Rechnungsaustausch einer § 19-Rechnung aus der Kleinunternehmerzeit ohne Leistungszeitraum; Leistungstag des
@@ -342,9 +361,9 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
         { kind: "storno", tax_treatment: "kleinunternehmer", net: -800_00, tax: 0, service_to: dezember },
       ]);
       expect(await salden()).toEqual({});
-      // Die Rechnung zählt im Dezember (keine Voranmeldung), das Storno als Entgeltminderung im Monat seines Datums
-      // (§ 17 Abs. 1 UStG, umsaetze-nach-leistung.ts): Kz 48 sinkt, Kz 81 und 86 bleiben ohne Steuer
-      expect(await vat.computeVatFigures({ year, month })).toMatchObject({ kz81: 0, tax81: 0, kz86: 0, kz48: -800_00 });
+      // Die Rechnung zählt im Dezember (keine Voranmeldung), das Storno nach dem Zeitraum der ursprünglichen Leistung
+      // (Entscheidung in #2851): Kz 48 bleibt im Monat des Stornos unberührt, Kz 81 und 86 ohne Steuer
+      expect(await vat.computeVatFigures({ year, month })).toMatchObject({ kz81: 0, tax81: 0, kz86: 0, kz48: 0 });
     });
 
     it("Leistung nach dem Wechsel wird nicht nach § 19 übernommen", async () => {
