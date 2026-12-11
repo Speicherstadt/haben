@@ -31,6 +31,7 @@ import { cancellationProposal } from "./fremdstorno.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben } from "./fremdrechnung-angaben.ts";
 import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
+import { passtZumKaeufer, ustIdOf } from "./passt-zum-kaeufer.ts";
 
 /*
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): Die Rechnung ist dort geschrieben und verschickt worden und
@@ -277,16 +278,6 @@ export async function proposalOfRead(read: ForeignRead, angaben: Record<string, 
   const parsed = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben) : null;
   const ohneFaelligkeit = read !== null && read !== "unlesbar" && !read.invoice.dueDate;
   return mitAngaben(await proposalOfFile(read), parsed?.success ? parsed.data : null, { ohneFaelligkeit });
-}
-
-const ustIdOf = (vatId: string | null | undefined) => vatId?.replace(/\s/g, "").toUpperCase() || undefined;
-
-/** Ob ein Kontakt der Käufer der E-Rechnung ist: über die USt-IdNr., ohne sie über den Namen (BT-44, BT-48) */
-export function passtZumKaeufer(invoice: Pick<IncomingInvoice, "buyer">, kontakt: { name: string; ustId: string }): boolean {
-  const buyerUst = ustIdOf(invoice.buyer?.vatId);
-  const buyerName = invoice.buyer?.name?.trim().toLowerCase();
-  if (buyerUst) return ustIdOf(kontakt.ustId) === buyerUst;
-  return Boolean(buyerName) && kontakt.name.trim().toLowerCase() === buyerName;
 }
 
 async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal> {

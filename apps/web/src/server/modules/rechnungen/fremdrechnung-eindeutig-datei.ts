@@ -4,7 +4,8 @@ import { geprueft as nachSchema, UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { foreignInvoiceAngabenSchema } from "./fremdrechnung-angaben.ts";
 import { eindeutigeAngaben, type Eindeutig, steuerText } from "./fremdrechnung-eindeutig.ts";
-import { foreignInvoiceSchema, passtZumKaeufer, proposalOfRead, readForeignFile } from "./fremdrechnung.ts";
+import { foreignInvoiceSchema, proposalOfRead, readForeignFile } from "./fremdrechnung.ts";
+import { passtZumKaeufer } from "./passt-zum-kaeufer.ts";
 
 /** Liest die Datei wie das Formular, samt den Angaben, die ein Fremdsystem über die REST-API mitgeschickt hat, und entscheidet */
 export async function eindeutigeFremdrechnung(
