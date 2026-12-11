@@ -236,13 +236,18 @@ export interface AbspaltbarePosition extends AllocatedSplitLine {
  * (`parentId`) und trägt ihre Steuer mit, damit allocateSplitTax sie ihr lässt; spätere Verweise rücken mit. Gespeichert
  * wird so der Betrag, kein Prozentsatz; den rechnet die Ansicht aus Anteil / (Position + Anteil). Wer korrigieren will,
  * löscht den Anteil, stellt den Betrag richtig und spaltet neu ab. Das eigene Konto bleibt an der Position.
+ *
+ * Einen Produktionsaufruf hat die Funktion derzeit nicht: Der Editor spaltet über `privatSatz` und `bruttoAnteile` ab
+ * (-beleg-privatanteil.ts). Sie steht als exportierter Helfer des Kerns, und ihr Vertrag soll derselbe sein wie der Weg der
+ * Ansicht — deshalb Nachkommastellen (#2391).
  */
 export function privatanteilAbspalten(positionen: readonly AbspaltbarePosition[], platz: number, prozent: Prozent): AbspaltbarePosition[] {
   const line = Number.isInteger(platz) ? positionen[platz - 1] : undefined;
   if (!line) throw new RangeError(`Position ${platz} gibt es auf diesem Beleg nicht`);
   if (istEntnahmezeile(line)) throw new RangeError("Von einer Privatentnahme lässt sich kein Anteil abspalten");
   if (positionen.some((p) => p.parentId === platz)) throw new RangeError(`Position ${platz} hat schon einen Privatanteil; ändere ihn dort`);
-  // Nachkommastellen gehören dazu: Der Flächenweg liefert 81,63 (#2391), und die Ansicht rechnet mit derselben Funktion
+  // Nachkommastellen gehören dazu: Der Editor rechnet über privatSatz und bruttoAnteile ohnehin mit 81,63 (#2623), nur diese
+  // Sperre stand auf ganzen Prozenten. Sie hielt die exportierte Funktion enger als den Weg, den die Ansicht nimmt (#2391).
   if (!Number.isFinite(prozent) || prozent <= 0 || prozent >= 100) throw new RangeError("Der Privatanteil muss über 0 und unter 100 % liegen");
   const { business, private: privat } = bruttoAnteile(line, prozent);
   // Eine Zeile mit Netto 0 meldete splitIssues erst beim Buchen als fehlenden Nettobetrag
