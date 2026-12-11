@@ -1,4 +1,5 @@
 import { count, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 
 /*
@@ -9,6 +10,8 @@ import { db, schema } from "../../db/index.ts";
 const drafts = schema.deliveryNoteDrafts;
 const finals = schema.deliveryNotes;
 const confirmations = schema.orderConfirmations;
+/** Der Lieferschein, den ein Korrekturentwurf ersetzt */
+const vorgaenger = alias(finals, "vorgaenger");
 
 /**
  * Storno und Ersatz dieser festgeschriebenen Lieferscheine: Datum des Stornos, Nummer des Lieferscheins, der sie ersetzt.
@@ -33,17 +36,23 @@ const enthaelt = (fields: SQL[], term: string) => or(...fields.map((field) => sq
 
 /**
  * Seite aller Lieferscheine (#2927): Entwürfe zuerst, neueste vorn, dann die festgeschriebenen absteigend nach Nummer, wie
- * an der Auftragsbestätigung. Die Suche nimmt einen Teil von Nummer, Kunde oder Nummer der Auftragsbestätigung.
+ * an der Auftragsbestätigung. Die Suche nimmt einen Teil von Nummer, Kunde oder Nummer der Auftragsbestätigung, beim
+ * Korrekturentwurf auch der Nummer, die er ersetzt („Korrektur zu …“).
  */
 export async function listAllDeliveryNotes(query: { search?: string; limit: number; offset: number }) {
   const term = query.search?.trim();
   const draftCustomer = sql<string>`${confirmations.document} #>> '{buyer,name}'`;
   const finalCustomer = sql<string>`${finals.document} #>> '{buyer,name}'`;
   const finalConfirmation = sql<string>`${finals.document} #>> '{reference,number}'`;
-  const draftWhere = term ? enthaelt([draftCustomer, sql`${confirmations.number}`], term) : undefined;
+  const draftWhere = term ? enthaelt([draftCustomer, sql`${confirmations.number}`, sql`${vorgaenger.number}`], term) : undefined;
   const finalWhere = term ? enthaelt([sql`${finals.number}`, finalCustomer, finalConfirmation], term) : undefined;
   const [[draftCount], [finalCount]] = await Promise.all([
-    db.select({ n: count() }).from(drafts).innerJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId)).where(draftWhere),
+    db
+      .select({ n: count() })
+      .from(drafts)
+      .innerJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId))
+      .leftJoin(vorgaenger, eq(vorgaenger.id, drafts.replacesId))
+      .where(draftWhere),
     db.select({ n: count() }).from(finals).where(finalWhere),
   ]);
   const draftTotal = draftCount!.n;
@@ -56,10 +65,12 @@ export async function listAllDeliveryNotes(query: { search?: string; limit: numb
       customer: draftCustomer,
       confirmationId: drafts.orderConfirmationId,
       confirmationNumber: confirmations.number,
-      replacesId: drafts.replacesId,
+      /** Nur beim Korrekturentwurf: der Lieferschein, den er beim Festschreiben ersetzt */
+      replacesNumber: vorgaenger.number,
     })
     .from(drafts)
     .innerJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId))
+    .leftJoin(vorgaenger, eq(vorgaenger.id, drafts.replacesId))
     .where(draftWhere)
     .orderBy(desc(drafts.createdAt), desc(drafts.id))
     .limit(query.limit)
@@ -84,22 +95,9 @@ export async function listAllDeliveryNotes(query: { search?: string; limit: numb
           .limit(rest)
           .offset(Math.max(0, query.offset - draftTotal))
       : [];
-  const korrigiert = [...new Set(open.flatMap((d) => (d.replacesId ? [d.replacesId] : [])))];
-  const [{ cancelled, replacedBy }, vorgaenger] = await Promise.all([
-    stornoUndErsatz(done.map((n) => n.id)),
-    korrigiert.length ? db.select({ id: finals.id, number: finals.number }).from(finals).where(inArray(finals.id, korrigiert)) : [],
-  ]);
-  const vorgaengerOf = new Map(vorgaenger.map((row) => [row.id, row.number]));
+  const { cancelled, replacedBy } = await stornoUndErsatz(done.map((n) => n.id));
   const data = [
-    ...open.map(({ replacesId, ...d }) => ({
-      ...d,
-      number: null,
-      status: "draft" as const,
-      cancelled: null,
-      replacedBy: null,
-      /** Nur beim Korrekturentwurf: der Lieferschein, den er beim Festschreiben ersetzt */
-      replacesNumber: replacesId ? (vorgaengerOf.get(replacesId) ?? null) : null,
-    })),
+    ...open.map((d) => ({ ...d, number: null, status: "draft" as const, cancelled: null, replacedBy: null })),
     ...done.map(({ replacesId: _, ...n }) => ({
       ...n,
       status: "final" as const,
