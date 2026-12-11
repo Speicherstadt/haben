@@ -84,7 +84,7 @@ Welches Land für einen Tag zählt, regelt das Schreiben:
 - Zwischentage: in der Regel der Ort, den du vor 24 Uhr Ortszeit erreichst.
 - Ein Land, das nicht in der Liste steht: der Satz für Luxemburg; Übersee- und Außengebiete: der Satz des Mutterlands. Die Sätze der Philippinen gelten auch für Mikronesien, die von Trinidad und Tobago auch für Antigua und Barbuda, Dominica, Grenada, Guyana, St. Kitts und Nevis, St. Lucia, St. Vincent und die Grenadinen sowie Suriname.
 
-Für einen vollen Reisetag in Bern 2026 bleiben es auch bei kostenlosem Kundenfrühstück 82 €. An der Pauschale stehen Land und Fundstelle des Schreibens. Haben kennt die Schreiben ab 2020; für 2022 gelten nach dem BMF-Schreiben vom 27. September 2021 die Sätze von 2021. Für ein Jahr ohne Schreiben in Haben bietet das Feld nur das Inland an.
+An der Pauschale stehen Land und Fundstelle des Schreibens. Haben kennt die Schreiben ab 2020; für 2022 gelten nach dem BMF-Schreiben vom 27. September 2021 die Sätze von 2021. Für ein Jahr ohne Schreiben in Haben bietet das Feld nur das Inland an.
 
 Die Übernachtungspauschalen aus demselben Schreiben gelten nur, wenn ein Arbeitgeber erstattet. Als Selbständiger setzt du die tatsächlichen Kosten an (R 4.12 Abs. 2 und 3 EStR): Die Hotelrechnung buchst du als [Beleg](belege.md). Enthält der Gesamtpreis Verpflegung ohne gesonderten Preis, kürzt du die Übernachtungs- und Reisenebenkosten um 20 % des vollen Verpflegungssatzes für Frühstück bzw. 40 % für Mittag- oder Abendessen ([BMF-Schreiben vom 23. Dezember 2014, Rn. 11](https://esth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/XVII/inhalt.html)). Die Verpflegungspauschale bleibt davon unberührt.
 
