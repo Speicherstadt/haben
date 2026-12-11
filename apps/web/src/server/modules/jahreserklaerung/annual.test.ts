@@ -637,6 +637,26 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(hinweise({ ...euer, figures: { ...euer.figures, tagespauschale: 126_000 } })).toHaveLength(0);
   });
 
+  // Nr. 6b Satz 3: Die Jahrespauschale tritt „anstelle der Aufwendungen“. Die Anleitung zur Anlage EÜR 2025, Zeile 65,
+  // verlangt die tatsächlichen Aufwendungen dann als nicht abziehbar; Haben übermittelt sie als abziehbar und sperrt
+  // deshalb, bis eine der beiden Buchungen aufgehoben ist (#2391).
+  it("Anlage EÜR: Belege auf dem Arbeitszimmer neben der Jahrespauschale sperren die Übermittlung (#2391)", async () => {
+    await year2025();
+    const euer = await annual.euerYear(2025);
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    const company = await loadCompany();
+    const doppelt = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => /anstelle der tatsächlichen Aufwendungen/.test(i.text));
+    const [fehler] = doppelt({ ...euer, jahrespauschale: 126_000, figures: { ...euer.figures, arbeitszimmer: 186_000 } });
+    expect(fehler?.tone).toBe("fehler");
+    expect(fehler?.text).toContain("600,00");
+    expect(fehler?.text).toContain("1.260,00");
+    expect(fehler?.text).toContain("Zeile 65");
+    expect(fehler?.text).toContain("Hebe eine der beiden Buchungen auf");
+    // Nur die Pauschale oder nur Belege: nichts zu sperren
+    expect(doppelt({ ...euer, jahrespauschale: 126_000, figures: { ...euer.figures, arbeitszimmer: 126_000 } })).toHaveLength(0);
+    expect(doppelt({ ...euer, jahrespauschale: 0, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
+  });
+
   // Der Hinweis allein reicht nicht: Der Ausschluss muss auch in die Summe und in die Übermittlung gehen.
   // Ohne diesen Test bliebe `euerTotals(figures, ausschluss.betrag)` in annual.ts und der durchgereichte Betrag
   // in annualXml ungeprüft — man könnte beide streichen, ohne dass ein Test rot wird (#2391).
