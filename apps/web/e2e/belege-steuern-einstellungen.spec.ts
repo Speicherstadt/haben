@@ -612,7 +612,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(fahrt.getByLabel("Datum", { exact: true })).toBeFocused();
   await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveAccessibleDescription(/^Datum muss zwischen dem 01\.01\.\d{4} und dem/);
   await expect(fahrt.getByLabel("Anlass und Ziel", { exact: true })).toHaveAccessibleDescription("Anlass und Ziel fehlen.");
-  await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Kilometer fehlen.");
+  await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Kilometer einfach fehlen.");
   // Der Knopf nennt den Betrag, den der Server bucht: 12,34 km zählen wie dort als 12,3 km, hin und zurück 24,6 km × 0,30 € (#2359)
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("12,34");
   await expect(fahrt.getByRole("button", { name: "7,38 € buchen" })).toBeVisible();

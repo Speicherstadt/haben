@@ -563,7 +563,7 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   // Der Restbuchwert zum 31.12. gehört zum 01.01.; sonst zählte der Dezember doppelt
   await expect(tag).toBeFocused();
-  await expect(tag).toHaveAccessibleDescription(/Der 31\.12\.2025 ist der letzte Tag des Jahres: Nimm den 01\.01\.2026/);
+  await expect(tag).toHaveAccessibleDescription(/Erster Tag in Haben muss der 01\.01\.2026 sein, nicht der 31\.12\.2025/);
   await tag.fill("2026-01-01");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);

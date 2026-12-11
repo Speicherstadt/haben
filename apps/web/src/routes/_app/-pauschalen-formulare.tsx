@@ -196,7 +196,7 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
   const { form, error, check } = useSubmitCheck({
     date: datumFehler(date, `${data.year}-01-01`, data.today),
     anlass: anlass.trim() === "" ? "Anlass und Ziel fehlen." : null,
-    km: km === "" ? "Kilometer fehlen." : strecke > 0 ? null : "Kilometer müssen eine Zahl über 0 sein.",
+    km: km === "" ? "Kilometer einfach fehlen." : strecke > 0 ? null : "Kilometer einfach müssen eine Zahl über 0 sein.",
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

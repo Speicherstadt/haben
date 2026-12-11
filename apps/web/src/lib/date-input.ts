@@ -95,6 +95,11 @@ export function boundsError(value: string, min?: string, max?: string, feld = "D
   return min ? `${feld} darf nicht vor dem ${formatDateInput(min)} liegen.` : `${feld} darf nicht nach dem ${formatDateInput(max ?? "")} liegen.`;
 }
 
+/** Feldname ohne Zusatz in Klammern am Ende: „Endet nach dem (optional)“ → „Endet nach dem“ */
+export function ohneZusatz(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+}
+
 /**
  * Was das Datumsfeld selbst am Feld meldet: getippter Text (`draft`), der kein Kalendertag ist (bei der Form eines Datums
  * mit dem Grund), sonst ein Wert außerhalb der Grenzen. Ohne Beispiel: Das Feld zeigt die Form TT.MM.JJJJ schon.

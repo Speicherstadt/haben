@@ -92,9 +92,7 @@ describe.skipIf(!testDatabaseUrl)("Bank-CSV mit eigener Spaltenzuordnung (Postgr
 
   it("verlangt ein Konto und lehnt den Zahlungsdienstleister ab", async () => {
     const v = vorschlag();
-    await expect(zuordnung.importCsvZuordnung(actor, file, { accountId: null, headerRow: v.headerRow, mapping: v.mapping })).rejects.toThrow(
-      "Konto fehlt.",
-    );
+    await expect(zuordnung.importCsvZuordnung(actor, file, { accountId: null, headerRow: v.headerRow, mapping: v.mapping })).rejects.toThrow("Konto fehlt.");
     const paypal = await bank.createProviderAccount(actor, { name: "PayPal", provider: "paypal" });
     await expect(zuordnung.importCsvZuordnung(actor, file, { accountId: paypal.id, headerRow: v.headerRow, mapping: v.mapping })).rejects.toThrow(
       "ist ein Zahlungsdienstleister",

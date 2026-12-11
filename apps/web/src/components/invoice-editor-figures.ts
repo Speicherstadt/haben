@@ -186,7 +186,9 @@ export function editorPayment(
   // Optionale und alternative Positionen zählen nicht zur Summe, auch nicht für den Gesamtrabatt und den Zahlungsplan
   const counted = [...parsed.filter((l) => !quote || l.kind === null), ...deductionPreview].filter((l) => l.valid);
   const discountIssue =
-    parsedDiscount === "ungültig" ? "Gesamtrabatt muss ein Prozentsatz bis 100 % oder ein Betrag sein." : documentDiscountProblem(counted, discount);
+    parsedDiscount === "ungültig"
+      ? "Gesamtrabatt muss ein Prozentsatz über 0 bis 100 % oder ein Betrag über 0 sein."
+      : documentDiscountProblem(counted, discount);
   const previewTotals = previewTotalsOf(counted, grossPrices ? "brutto" : "netto", discountIssue ? null : discount, correctionBasis);
   const previewGross = previewTotals.gross;
   const kindIssue = quote ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind }))) : null;

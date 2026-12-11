@@ -100,7 +100,7 @@ async function reserveDeleted(tx: Tx, entries: readonly SevPersonenkontoOhneKont
         progress.failed.push({
           lexofficeId: `personenkonto/geloescht/${rolle}/${nr}`,
           number: entry.name ?? "Gelöschter Kontakt",
-          message: `${label} ${nr} eines gelöschten Kontakts aus sevDesk nicht freigehalten: ${problem}.`,
+          message: `${label} ${nr} eines gelöschten Kontakts aus sevDesk nicht freigehalten: ${problem}`,
         });
         continue;
       }

@@ -42,7 +42,7 @@ describe("readAsset", () => {
     const falsch = readAsset(uebernahme, true);
     expect(falsch.values).toBeNull();
     expect(falsch.errors.openingDate).toBe(
-      "Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss der 01.01.2026 sein, nicht der 31.12.2025 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag.",
     );
     // Der Anschaffungstag gilt beim Wechsel unter dem Jahr; ein gesperrter Tag hält das Speichern nicht auf
     expect(readAsset({ ...uebernahme, openingDate: "2025-10-01" }, true).values).not.toBeNull();

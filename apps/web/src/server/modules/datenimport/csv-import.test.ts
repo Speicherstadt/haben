@@ -395,8 +395,8 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     await expect(csv.previewCsvImport(bytes(ANLAGEN), options("anlagen"))).rejects.toThrow("erste Tag in Haben");
     const silvester = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }));
     expect(silvester.problem).toBe(
-      "Der 31.12.2024 ist der letzte Tag des Jahres: Nimm den 01.01.2025 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss der 01.01.2025 sein, nicht der 31.12.2024 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag.",
     );
-    await expect(csv.runCsvImport(actor, bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }))).rejects.toThrow("letzte Tag des Jahres");
+    await expect(csv.runCsvImport(actor, bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }))).rejects.toThrow("letzter Tag des Jahres");
   });
 });

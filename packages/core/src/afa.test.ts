@@ -74,16 +74,16 @@ describe("openingDateIssue", () => {
 
   it("fragt beim 31.12. nach dem 01.01., sonst nach einem Monatsersten (#2714)", () => {
     expect(openingDateIssue("2025-12-31")).toBe(
-      "Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss der 01.01.2026 sein, nicht der 31.12.2025 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag.",
     );
     expect(openingDateIssue("2026-06-30")).toBe(
-      "Der 30.06.2026 ist der letzte Tag des Monats: Nimm den 01.07.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss der 01.07.2026 sein, nicht der 30.06.2026 als letzter Tag des Monats; der Restbuchwert gilt zum Vortag.",
     );
     expect(openingDateIssue("2026-03-15", "2024-05-02")).toBe(
-      "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss ein Monatserster oder der Anschaffungstag sein; der Restbuchwert gilt zum Vortag.",
     );
     // Ein Datum für eine ganze Datei kann nie der Anschaffungstag sein
-    expect(openingDateIssue("2026-03-15")).toBe("Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.");
+    expect(openingDateIssue("2026-03-15")).toBe("Erster Tag in Haben muss ein Monatserster sein; der Restbuchwert gilt zum Vortag.");
   });
 });
 

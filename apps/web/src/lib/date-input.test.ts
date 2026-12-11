@@ -8,6 +8,7 @@ import {
   keyStep,
   monthJump,
   monthWeeks,
+  ohneZusatz,
   parseDateInput,
   yearPageStart,
 } from "./date-input.ts";
@@ -116,6 +117,14 @@ describe("Fehler am Feld", () => {
     expect(fehler("12.13.2026")).toBe("Den 12.13.2026 gibt es nicht, ein Jahr hat 12 Monate.");
     expect(fehler("00.04.2026")).toBe("Den 00.04.2026 gibt es nicht.");
     expect(fehler("31.04.26")).toBe("Datum ist kein gültiges Datum.");
+  });
+});
+
+describe("ohneZusatz", () => {
+  it("nimmt den Zusatz in Klammern am Ende vom Feldnamen", () => {
+    expect(ohneZusatz("Endet nach dem (optional)")).toBe("Endet nach dem");
+    expect(ohneZusatz("Gegründet am (nur im Gründungsjahr)")).toBe("Gegründet am");
+    expect(ohneZusatz("Rechnungsdatum")).toBe("Rechnungsdatum");
   });
 });
 

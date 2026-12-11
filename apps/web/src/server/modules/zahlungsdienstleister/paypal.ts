@@ -4,8 +4,7 @@ import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { eventKey } from "../bank/index.ts";
 import type { PspAdapter } from "./adapter.ts";
-import { MAX_RUECKBLICK_TAGE, paypalFenster, paypalNaechsterStart } from "./paypal-regeln.ts";
-import { minusDays } from "./regeln.ts";
+import { paypalAbrufAbFehler, paypalFenster, paypalNaechsterStart } from "./paypal-regeln.ts";
 
 /*
  * Adapter für die Transaction Search von PayPal (#1512, #1729).
@@ -137,12 +136,7 @@ export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
       throw new PayPalError(`PayPal nimmt die Zugangsdaten nicht an: ${error instanceof Error ? error.message : String(error)}`, amZugang ? AM_ZUGANG : {});
     }
   },
-  einstellungFehler({ fetchFrom }, heute) {
-    if (fetchFrom < minusDays(heute, MAX_RUECKBLICK_TAGE)) {
-      return "Abruf ab darf höchstens drei Jahre zurückliegen. Ältere Umsätze kommen über den Aktivitätenexport (CSV).";
-    }
-    return null;
-  },
+  einstellungFehler: ({ fetchFrom }, heute) => paypalAbrufAbFehler(fetchFrom, heute),
   fenster: paypalFenster,
   async holen(zugang, config, { accountId, dateFrom, dateTo, now }) {
     const transactions = await clientFor(zugang, config).transactions(dateFrom, dateTo);
