@@ -23,25 +23,22 @@ function maskSpans(text: string): { masked: string; contents: string[] } | null 
   const spans = literalSpans(text);
   if (spans.length === 0) return { masked: text, contents: [] };
   if (text.includes(SPAN_CONTENT) || text.includes(SPAN_EDGE) || text.includes(LONE_TICK)) return null;
-  const contents: string[] = [];
-  let masked = "";
-  let from = 0;
-  for (const [start, end] of spans) {
-    contents.push(text.slice(start + 1, end - 1));
-    masked += withLoneTicks(text.slice(from, start)) + SPAN_EDGE + SPAN_CONTENT.repeat(end - start - 2) + SPAN_EDGE;
-    from = end;
-  }
-  return { masked: masked + withLoneTicks(text.slice(from)), contents };
+  const contents = spans.map(([start, end]) => text.slice(start + 1, end - 1));
+  // Je Bereich der Text seit dem Ende des vorigen und der Bereich als Platzhalter
+  const masked = spans
+    .map(([start, end], index) => withLoneTicks(text.slice(spans[index - 1]?.[1] ?? 0, start)) + SPAN_EDGE + SPAN_CONTENT.repeat(end - start - 2) + SPAN_EDGE)
+    .join("");
+  return { masked: masked + withLoneTicks(text.slice(spans.at(-1)![1])), contents };
 }
 
 /** Setzt die Bereiche der Reihe nach wieder ein, im gelesenen Text ohne Backticks, und die einzelnen Backticks; null, wenn einer fehlt, geteilt oder anders lang ist */
 function unmaskSpans(text: string, contents: readonly string[], tick = "`"): string | null {
-  let index = 0;
-  const restored = text.replace(MASKED_SPAN, (masked) => {
-    const content = contents[index++];
-    return content?.length === masked.length - 2 ? `${tick}${content}${tick}` : masked;
-  });
-  return index === contents.length && !restored.includes(SPAN_CONTENT) ? restored.replaceAll(LONE_TICK, "`") : null;
+  const masks = text.match(MASKED_SPAN) ?? [];
+  if (masks.length !== contents.length || masks.some((masked, index) => contents[index]!.length !== masked.length - 2)) return null;
+  // Zwischen den Platzhaltern steht der übrige Text, in derselben Reihenfolge, wie match sie findet
+  const [first, ...gaps] = text.split(MASKED_SPAN);
+  const restored = first + gaps.map((gap, index) => `${tick}${contents[index]}${tick}${gap}`).join("");
+  return restored.includes(SPAN_CONTENT) ? null : restored.replaceAll(LONE_TICK, "`");
 }
 
 /**

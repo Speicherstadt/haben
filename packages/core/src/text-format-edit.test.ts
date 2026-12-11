@@ -112,6 +112,13 @@ describe("Auszeichnung per Knopf", () => {
     expect(toggle("*eins _[zwei]_*", "bold")).toBe("*eins* _zwei_");
   });
 
+  it("gibt ein inneres Paar am Anfang nur beiden Hälften, wenn es auch vor dem Schlusszeichen steht", () => {
+    // `_x_` endet vor der Auswahl und bleibt in der ersten Hälfte
+    expect(toggle("*_x_ [y]*", "bold")).toBe("*_x_* y");
+    // `_` reicht bis ans Ende und gehört zu beiden Hälften, `**` dahinter nur zur ersten
+    expect(toggle("*_**x** [y]_*", "bold")).toBe("*_x_* _y_");
+  });
+
   it("markiert nach dem Herauslösen das Wort ohne Zeichen", () => {
     expect(toggleTextStyle("*eins zwei*", 6, 10, "bold")).toEqual({ text: "*eins* zwei", start: 7, end: 11 });
   });
@@ -264,6 +271,13 @@ describe("Auszeichnung per Knopf", () => {
     // So liefert macOS Text aus Dateinamen: u + U+0308 statt ü
     expect(toggle("Herr Mül[]ler kommt", "bold")).toBe("Herr *Müller* kommt");
     expect(toggle("Herr [Mu]̈ller kommt", "italic")).toBe("Herr _Müller_ kommt");
+  });
+
+  it("lässt den Text bei verkehrt herum übergebener Auswahl, die vor dem umgebenden Paar endet, unverändert", () => {
+    // Das Ende liegt vor dem Paar und damit vor jedem Zeichen, das der Parser darin liest
+    expect(toggleTextStyle(" *))/*", 5, 0, "bold")).toBeNull();
+    expect(toggleTextStyle(" \\_*1.000,50* http://a.b/c!„ba\\* ", 7, 2, "bold")).toBeNull();
+    expect(toggleTextStyle('{x} ä ._datei.zip::"_', 12, 5, "italic")).toBeNull();
   });
 
   it("ändert nie den lesbaren Text, ganz gleich, was im Feld steht", () => {

@@ -1,4 +1,5 @@
 import { appendTextRun, type FormattedTextRun, LIST_LINE, parseTextFormatting } from "./text-format.ts";
+import { runsBetween } from "./text-runs.ts";
 
 /** Ein Punkt einer Liste: das fertige Zeichen (• oder die getippte Nummer mit Punkt) und der Text dahinter */
 export interface TextListItem {
@@ -23,16 +24,7 @@ function lineRuns(runs: readonly FormattedTextRun[]): FormattedTextRun[][] {
 
 /** Abschnitte ohne die ersten `from` Zeichen und ohne einen Umbruch am Ende */
 function sliceRuns(runs: readonly FormattedTextRun[], from: number): FormattedTextRun[] {
-  const result: FormattedTextRun[] = [];
-  let skip = from;
-  for (const run of runs) {
-    if (skip >= run.text.length) {
-      skip -= run.text.length;
-      continue;
-    }
-    appendTextRun(result, { ...run, text: run.text.slice(skip) });
-    skip = 0;
-  }
+  const result = runsBetween(runs, from, Number.POSITIVE_INFINITY);
   const last = result.at(-1);
   if (last?.text.endsWith("\n")) {
     last.text = last.text.slice(0, -1);
@@ -56,27 +48,21 @@ export function parseTextBlocks(text: string): TextBlock[] {
   if (!raw.some((line) => LIST_LINE.test(line))) return [{ kind: "paragraph", runs }];
   const lines = lineRuns(runs);
   const blocks: TextBlock[] = [];
-  // Abschnitte des offenen Absatzes; null, solange keiner offen ist
-  let paragraph: FormattedTextRun[] | null = null;
-  const endParagraph = () => {
-    if (paragraph) blocks.push({ kind: "paragraph", runs: sliceRuns(paragraph, 0) });
-    paragraph = null;
-  };
   raw.forEach((line, index) => {
     const match = LIST_LINE.exec(line);
+    const last = blocks.at(-1);
     if (!match) {
-      const open: FormattedTextRun[] = paragraph ?? [];
-      for (const run of lines[index]!) appendTextRun(open, run);
-      paragraph = open;
+      // Ein Absatz am Ende ist offen: Bis zur nächsten Listenzeile kommen die Zeilen dazu, samt Umbruch
+      const paragraph = last?.kind === "paragraph" ? last : { kind: "paragraph" as const, runs: [] };
+      if (paragraph !== last) blocks.push(paragraph);
+      for (const run of lines[index]!) appendTextRun(paragraph.runs, run);
       return;
     }
-    endParagraph();
     const ordered = match[2] !== undefined;
     const item = { marker: ordered ? `${match[2]}.` : "•", runs: sliceRuns(lines[index]!, match[0].length) };
-    const last = blocks.at(-1);
     if (last?.kind === "list" && last.ordered === ordered) last.items.push(item);
     else blocks.push({ kind: "list", ordered, items: [item] });
   });
-  endParagraph();
-  return blocks;
+  // Erst fertig gelesen verliert ein Absatz den Umbruch an seinem Ende
+  return blocks.map((block) => (block.kind === "paragraph" ? { kind: "paragraph", runs: sliceRuns(block.runs, 0) } : block));
 }
