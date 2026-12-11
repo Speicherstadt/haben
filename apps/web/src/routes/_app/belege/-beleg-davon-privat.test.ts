@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AnteilZeile, arbeitszimmerStellen } from "./-beleg-davon-privat.tsx";
+import { FlaecheZeile } from "./-beleg-flaeche-zeile.tsx";
 import { positionenAusDetail } from "./-beleg-laden.ts";
 import { aenderePositionen, type PositionState } from "./-beleg-positionen.ts";
 import { neuerAnteil, prozentAnzeige } from "./-beleg-privatanteil.ts";
@@ -129,6 +130,24 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
     const html = unterKategorie("miete", true);
     expect(html).not.toContain(ARBEITSZIMMER_FRAGE);
     expect(html).not.toContain(ARBEITSZIMMER_KNOPF);
+  });
+
+  it("steht auch am Anteil nach Fläche, dem Regelfall der Wohnungsmiete", () => {
+    const [position] = positionenAusDetail([miete], [], false, "brutto");
+    const anteil = { ...neuerAnteil(position!.key, 96, ""), flaeche: { business: "14,77", total: "80,42" } };
+    const f = {
+      readOnly: false,
+      error: () => undefined,
+      updatePosition: () => {},
+      positionen: [position!, anteil],
+      reverseCharge: null,
+      basis: "brutto",
+      foreign: false,
+      currencyCode: "EUR",
+    } as never;
+    const html = renderToStaticMarkup(createElement(FlaecheZeile, { f, p: anteil, nummer: 1, entfernen: () => {} }));
+    expect(html).toContain(ARBEITSZIMMER_FRAGE);
+    expect(html).toContain(ARBEITSZIMMER_KNOPF);
   });
 
   it("der Knopf stellt die Kategorie der betrieblichen Position, nicht die des Anteils", () => {
