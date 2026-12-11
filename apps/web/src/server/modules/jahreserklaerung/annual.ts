@@ -556,7 +556,7 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
   if (data.jahrespauschale > 0 && beleganteil !== 0) {
     issues.push({
       tone: "fehler",
-      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale gibt es nur anstelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); die Anleitung zur Anlage EÜR ${data.year} (Zeile ${data.year <= 2023 ? 63 : 65}) führt die Aufwendungen dann als nicht abziehbar, das kann Haben für das Arbeitszimmer noch nicht. Hebe eine der beiden Buchungen auf: die Jahrespauschale unter Pauschalen oder die Belege mit der Kategorie Arbeitszimmer.`,
+      text: `Auf dem Arbeitszimmer ${beleganteil > 0 ? `liegen ${formatEuro(beleganteil)}` : `liegt eine Erstattung von ${formatEuro(-beleganteil)}`} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale gibt es nur anstelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); die Anleitung zur Anlage EÜR ${data.year} (Zeile ${data.year <= 2023 ? 63 : 65}) führt die Aufwendungen dann als nicht abziehbar, das kann Haben für das Arbeitszimmer noch nicht. Hebe eine der beiden Buchungen auf: die Jahrespauschale unter Pauschalen oder die Belege mit der Kategorie Arbeitszimmer.`,
       link: "/pauschalen",
     });
   }
