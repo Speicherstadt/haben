@@ -167,7 +167,7 @@ export async function importCsvZuordnung(
   file: { bytes: Uint8Array; filename: string },
   input: z.infer<typeof csvZuordnungSchema>,
 ): Promise<CsvImportResult> {
-  if (!input.accountId) throw new BankError("Wähle das Konto, zu dem die Datei gehört.");
+  if (!input.accountId) throw new BankError("Konto fehlt.");
   // Eine Datei mit eigenem Parser nie über eine Zuordnung, sonst fehlten dessen Prüfungen (etwa die IBAN des Kontos)
   if (detectStatementFormat(file.bytes) !== null) throw new BankError(`${file.filename}: Haben kennt das Format dieser Datei; importiere sie ohne Zuordnung.`);
   const csv = readOrFail(file.bytes, file.filename);

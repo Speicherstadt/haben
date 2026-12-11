@@ -114,7 +114,7 @@ export async function gbrPartnerForPosting(tx: Tx, isGbrMovement: boolean, numbe
     if (number !== undefined) throw new UserError("Die Gesellschafterauswahl gilt für Einlagen und Entnahmen einer GbR.");
     return null;
   }
-  if (!gbrPartnerNumberSchema.safeParse(number).success) throw new UserError("Wähle einen Gesellschafter für die Einlage oder Entnahme.");
+  if (!gbrPartnerNumberSchema.safeParse(number).success) throw new UserError("Gesellschafter der Einlage oder Entnahme fehlt.");
   const [partner] = await tx.select({ number: schema.gbrPartners.id }).from(schema.gbrPartners).where(eq(schema.gbrPartners.id, number!));
   if (!partner) throw new UserError("Gesellschafter nicht gefunden.");
   return partner.number;
