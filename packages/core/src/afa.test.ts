@@ -45,6 +45,21 @@ describe("depreciationSchedule", () => {
     expect(rows[0]).toMatchObject({ year: 2026, opening: 2_400_000, addition: 0 });
   });
 
+  it("übernommener Sammelposten: Restbuchwert über die übrigen der fünf Jahre", () => {
+    const rows = depreciationSchedule({
+      acquisitionDate: "2024-03-01",
+      cost: 100_000,
+      method: "sammelposten",
+      usefulLifeMonths: null,
+      opening: { date: "2026-01-01", bookValue: 40_000 },
+    });
+    expect(rows).toEqual([
+      { year: 2026, opening: 40_000, addition: 0, depreciation: 13_333, disposal: 0, closing: 26_667 },
+      { year: 2027, opening: 26_667, addition: 0, depreciation: 13_334, disposal: 0, closing: 13_333 },
+      { year: 2028, opening: 13_333, addition: 0, depreciation: 13_333, disposal: 0, closing: 0 },
+    ]);
+  });
+
   it("Abgang: Abschreibung bis zum Monat des Abgangs, Rest als Restbuchwert", () => {
     const rows = depreciationSchedule({
       acquisitionDate: "2026-01-05",

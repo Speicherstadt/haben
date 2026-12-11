@@ -78,9 +78,13 @@ const tagImMonat = (datum: string) => (monatsende(datum) ? 31 : Number(datum.sli
 
 /** Tage, für die eine Abbuchung am Tag `datum` fällig gewesen sein kann: er selbst und die arbeitsfreien Tage direkt davor */
 function moeglicheTermine(datum: string, bundesland: Bundesland | null): string[] {
-  const tage = [datum];
-  for (let tag = addDays(datum, -1); isNonWorkingDay(tag, bundesland); tag = addDays(tag, -1)) tage.push(tag);
-  return tage;
+  return [datum, ...freieTageDavor(datum, bundesland)];
+}
+
+/** Die arbeitsfreien Tage direkt vor dem Tag, rückwärts; selten mehr als vier hintereinander, so bleibt die Tiefe klein */
+function freieTageDavor(datum: string, bundesland: Bundesland | null): string[] {
+  const tag = addDays(datum, -1);
+  return isNonWorkingDay(tag, bundesland) ? [tag, ...freieTageDavor(tag, bundesland)] : [];
 }
 
 /**
@@ -127,7 +131,7 @@ interface Rahmen {
 }
 
 /** Künftige und überfällige Termine eines Teils bis `rahmen.bis`; ihre Summe endet bei `rest` (Tilgung am Bestand) */
-function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Number.POSITIVE_INFINITY) {
+function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Number.POSITIVE_INFINITY): (Abbuchung & { geschaetzt: boolean })[] {
   if (liste.length === 0) return [];
   const anker = ankerAus(
     liste.map((a) => a.datum),
@@ -139,16 +143,21 @@ function fortschreiben(liste: readonly Abbuchung[], rahmen: Rahmen, rest = Numbe
   const letzter = terminDer(raten.at(-1)!.datum, anker);
   if (addDays(addMonthsAnchored(letzter, RUHEND_INTERVALLE * rhythmus, anker), RUHEND_TAGE) < rahmen.heute) return [];
   const betrag = ueblich(raten.map((r) => r.betrag));
-  const termine: (Abbuchung & { geschaetzt: boolean })[] = [];
-  for (let k = 1; rest > 0; k++) {
-    const datum = naechsterWerktag(addMonthsAnchored(letzter, k * rhythmus, anker), rahmen.bundesland);
-    if (datum > rahmen.bis) break;
-    if (datum < rahmen.heute && !nachBankdatenBeginn(datum, rahmen.bankdatenAb)) continue;
-    const teil = Math.min(betrag, rest);
-    rest -= teil;
-    termine.push({ datum, betrag: teil, geschaetzt: raten.length === 1 });
-  }
-  return termine;
+  const termine = termineNach(letzter, rhythmus, anker, rahmen).filter((datum) => datum >= rahmen.heute || nachBankdatenBeginn(datum, rahmen.bankdatenAb));
+  // Vor dem i-ten Termin sind i volle Raten getilgt (der Betrag ist positiv); die letzte tilgt nur, was dann noch offen ist
+  return termine.flatMap((datum, i) => {
+    const offen = rest - i * betrag;
+    return offen > 0 ? [{ datum, betrag: Math.min(betrag, offen), geschaetzt: raten.length === 1 }] : [];
+  });
+}
+
+/**
+ * Termine nach `letzter` im Rhythmus, je am nächsten Werktag, bis `rahmen.bis`. `letzter` liegt höchstens zwei Intervalle
+ * und 30 Tage vor heute (sonst ruht der Teil), so bleibt die Tiefe klein.
+ */
+function termineNach(letzter: string, rhythmus: DarlehenRhythmus, anker: number, rahmen: Rahmen, k = 1): string[] {
+  const datum = naechsterWerktag(addMonthsAnchored(letzter, k * rhythmus, anker), rahmen.bundesland);
+  return datum > rahmen.bis ? [] : [datum, ...termineNach(letzter, rhythmus, anker, rahmen, k + 1)];
 }
 
 /**
