@@ -131,6 +131,11 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     const lang = mitNummern("K".repeat(60), "B".repeat(60));
     const rechts = ((layout?.optionen?.fuss === "rechts" ? 200 : 190) * 72) / 25.4;
     for (const zeichen of ["K", "B"]) kennung(lang, zeichen, 60, rechts);
+    if (name === "Elegant unten") {
+      const bestellnummer = lang.filter((w) => /^B+$/.test(w.text));
+      const betreff = lang.find((w) => w.text === "Rechnung")!;
+      expect(Math.max(...bestellnummer.map((w) => w.unten))).toBeLessThan(betreff.oben);
+    }
   });
 
   it("hält im zweispaltigen Mahnkopf von Elegant die Kundennummer frei", () => {
