@@ -186,19 +186,17 @@ describe("Uploads in Teilen (#1301)", () => {
   it("nimmt von zwei gleichzeitig gesendeten Teilen an derselben Stelle nur einen an", async () => {
     const id = await ablage.uploadBeginnen("inhaber", { name: "x.zip", type: "", size: 12, sha256: sha(muster(12)) });
     const teil = muster(6);
-    // Wer zuerst schreibt, wartet, bis der andere abgelehnt ist oder selbst schreibt. So trifft der andere sicher auf die
-    // Sperre, egal wie lange das Lesen des Uploads dauert (#2945); fehlt sie, schreiben beide und der Test wird rot.
-    let weiter!: () => void;
-    const freigabe = new Promise<void>((resolve) => {
-      weiter = resolve;
-    });
+    const senden = () => ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes: teil, sha256: sha(teil) });
+    // Der zweite Teil kommt, während der erste geschrieben wird, und der erste schreibt erst, wenn der zweite durch ist.
+    // So trifft der zweite sicher auf die Sperre, egal wie lange das Lesen des Uploads dauert (#2945). Fehlt sie oder
+    // endet sie vor dem Schreiben, schreiben beide.
+    const zweiter: Promise<void>[] = [];
     vorDemSchreiben.warten = async () => {
-      vorDemSchreiben.warten = async () => weiter();
-      await freigabe;
+      vorDemSchreiben.warten = async () => {};
+      zweiter.push(senden());
+      await Promise.allSettled(zweiter);
     };
-    const aufrufe = [0, 1].map(() => ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes: teil, sha256: sha(teil) }));
-    for (const aufruf of aufrufe) aufruf.catch(() => weiter());
-    const ergebnisse = await Promise.allSettled(aufrufe);
+    const ergebnisse = [...(await Promise.allSettled([senden()])), ...(await Promise.allSettled(zweiter))];
     expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
     expect(String((ergebnisse.find((e) => e.status === "rejected") as PromiseRejectedResult).reason)).toContain("kommt gerade schon ein Teil an");
     expect(statSync(join(dir, "teil-uploads", id, "daten")).size).toBe(6);
