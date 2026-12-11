@@ -1,5 +1,5 @@
 /**
- * Logik des Datumsfelds (`DateInput`) ohne React: Werte sind ISO-Daten (`JJJJ-MM-TT`) wie bei `<input type="date">`, das
+ * Logik des Datumsfelds (`DatumFeld`) ohne React: Werte sind ISO-Daten (`JJJJ-MM-TT`) wie bei `<input type="date">`, das
  * Feld zeigt sie deutsch (`TT.MM.JJJJ`). Gerechnet wird in UTC, damit keine Zeitzone einen Tag verschiebt.
  */
 
