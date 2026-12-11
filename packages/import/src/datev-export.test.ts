@@ -105,9 +105,10 @@ describe("DATEV-Buchungsstapel", () => {
         { account: "70001", debit: 0, credit: 11_900 },
       ],
     };
-    const storno = { ...beleg, lines: beleg.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })) };
+    const storno = { ...beleg, reversesId: "ursprung", lines: beleg.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })) };
     const { bytes } = buildDatevBuchungsstapel(header, [beleg, storno]);
     const stack = parseDatevBuchungsstapel(bytes);
+    expect(stack.bookings.map((b) => b.raw["Generalumkehr (GU)"] ?? "")).toEqual(["", "", "", "1", "1", "1"]);
     expect(stack.bookings.map((b) => [b.amount, b.account, b.contraAccount, b.costCenter1, b.costCenter2])).toEqual([
       [6_000, "4530", "70001", "0001", "KFZ A"],
       [4_000, "4530", "70001", "0002", "B".repeat(36)],
