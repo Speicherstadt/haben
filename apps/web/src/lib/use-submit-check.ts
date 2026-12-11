@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { z } from "zod";
 import { boundsError } from "./date-input.ts";
 
-/** Je Feld der Fehler als Satz, der sagt, was zu tun ist, oder null, wenn die Angabe stimmt */
+/** Je Feld der Fehler als Satz, der das Feld nennt und sagt, was fehlt oder nicht stimmt, oder null, wenn die Angabe stimmt */
 export type FieldErrors<K extends string> = Record<K, string | null>;
 
 /**
