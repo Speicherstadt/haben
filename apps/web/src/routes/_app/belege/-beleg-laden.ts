@@ -1,6 +1,6 @@
-import { type Allocation, formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
+import { bruttoDerEntnahme, type Allocation, formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { bruttoDerEntnahme, neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
+import { neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
 
 // Gespeicherte Positionen und Beträge je Satz eines Belegs ins Belegformular (#1975): Beträge in Belegwährung, ein
 // Privatanteil als Unterzeile „davon privat“ unter seiner Position, und welche Steuer als „laut Beleg“ kommt

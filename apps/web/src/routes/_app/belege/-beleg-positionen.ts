@@ -1,4 +1,5 @@
 import {
+  bruttoDerEntnahme,
   betraegeAusPositionen,
   formatDecimal,
   parseEuro,
@@ -11,7 +12,7 @@ import {
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
 import { flaecheAlsAllocation, type FlaecheText } from "./-beleg-flaeche.ts";
-import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, nettoSteuer } from "./-beleg-privatanteil.ts";
+import { anteilVon, entnahme, festAusBetrag, nettoSteuer } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und

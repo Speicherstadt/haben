@@ -388,8 +388,12 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     await reset(rahmen, art);
     const daten = {
       currency: "USD",
-      supplierName: "Telekom Deutschland GmbH", supplierUstId: "", documentDate: "2026-09-15",
-      payment: "bank", dueDate: null, note: "",
+      supplierName: "Telekom Deutschland GmbH",
+      supplierUstId: "",
+      documentDate: "2026-09-15",
+      payment: "bank",
+      dueDate: null,
+      note: "",
       amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 502, originalTax: 95 }],
       positions: [
         { category: "telefon", taxRate: 1900, net: 301, description: "Telefon" },
@@ -403,7 +407,10 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     // 40 % von 5,42 € brutto = 2,17 €, von 0,86 € Steuer = 0,34 €. Für den Betrieb bleiben 0,52 € Vorsteuer.
     for (const id of [sofort, wartend]) {
       const betraege = await positionen(id);
-      expect(betraege.map(({ net, tax }) => [net, tax])).toEqual([[273, 52], [183, 34]]);
+      expect(betraege.map(({ net, tax }) => [net, tax])).toEqual([
+        [273, 52],
+        [183, 34],
+      ]);
       const { invoiceNumber } = (await documents.getDocument(id))!.document;
       await documents.updateDocument(actor, id, { ...daten, invoiceNumber } as Parameters<typeof documents.updateDocument>[2]);
       expect(await positionen(id)).toEqual(betraege);
@@ -424,7 +431,10 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       ],
     });
     // 39,90 % und 40 % ergeben dieselben USD-Cent. In Euro runden 40 % von 1,09 € auf 0,44 €.
-    expect((await positionen(id)).map(({ net, tax }) => [net, tax])).toEqual([[345, 65], [229, 44]]);
+    expect((await positionen(id)).map(({ net, tax }) => [net, tax])).toEqual([
+      [345, 65],
+      [229, 44],
+    ]);
   });
 
   it("in Fremdwährung zählt eine mitgeschickte Steuer der Entnahme nicht, ihre Steuer folgt dem Euro-Netto", async () => {

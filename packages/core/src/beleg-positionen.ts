@@ -45,20 +45,19 @@ const istEntnahme = (zeile: { category: string | null }) => zeile.category === P
 export function positionenAusSaetzen(
   category: ExpenseCategory | null,
   privateShare: Prozent,
-  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null }[],
+  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents; originalNet?: Cents | null; originalTax?: Cents | null }[],
 ): Satzposition[] {
   if (amounts.length === 0) return category ? [{ category, taxRate: SATZ_OHNE_BETRAEGE, net: 0, tax: 0 }] : [];
   const result: Satzposition[] = [];
-  for (const { taxRate, net, tax, originalNet } of amounts) {
+  for (const { taxRate, net, tax, originalNet, originalTax } of amounts) {
     const { business, private: privat } = bruttoAnteile({ net, tax }, privateShare);
-    // Das Netto laut Beleg gewichtet nur die Verteilung des Euro-Nettos, wenn der Kurs da ist; ohne Steuer daneben
-    const original = originalNet === undefined || originalNet === null ? null : belegAnteile(originalNet, privateShare);
-    const mitOriginal = (betrag: Cents | undefined) => (original ? { originalNet: betrag! } : {});
-    result.push({ category, taxRate, ...business, ...mitOriginal(original?.business) });
-    if (privat.net === 0 && privat.tax === 0 && (original?.private ?? 0) === 0) continue;
+    const original = originalNet == null ? null : bruttoAnteile({ net: originalNet, tax: originalTax ?? 0 }, privateShare);
+    const mitOriginal = (teil: "business" | "private") => (original ? { originalNet: original[teil].net } : {});
+    result.push({ category, taxRate, ...business, ...mitOriginal("business") });
+    if (privat.net === 0 && privat.tax === 0 && (original?.private.net ?? 0) === 0) continue;
     // Altbestand mit Kategorie privatentnahme am Beleg: eine Entnahme gehört zu keiner Entnahme (verweisIssues)
     const verweis = category === PRIVATENTNAHME ? {} : { parentId: result.length };
-    result.push({ category: PRIVATENTNAHME, taxRate, ...privat, ...mitOriginal(original?.private), ...verweis });
+    result.push({ category: PRIVATENTNAHME, taxRate, ...privat, ...mitOriginal("private"), ...verweis });
   }
   return result;
 }
