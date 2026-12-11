@@ -268,6 +268,12 @@ export async function listOrderConfirmations(query: { limit: number; offset: num
   return { data: rows, total: total!.count, limit: query.limit, offset: query.offset };
 }
 
+/** Alle Bestätigungen ohne Suche: Die Liste entscheidet damit zwischen Leerzustand und „Kein Treffer“ */
+export async function orderConfirmationCount() {
+  const [row] = await db.select({ count: count() }).from(table);
+  return row!.count;
+}
+
 export async function loadOrderConfirmationPdf(id: string) {
   const [row] = await db
     .select({ pdf: table.pdf, number: table.number, language: sql<string>`${table.document} ->> 'language'` })
