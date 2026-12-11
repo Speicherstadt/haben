@@ -39,6 +39,7 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 | ab 2023 | 1.260 € | 105 € je vollem Kalendermonat ohne Mittelpunkt | Monate, in denen das Arbeitszimmer den Mittelpunkt deiner gesamten betrieblichen Tätigkeit bildet | § 4 Abs. 5 Satz 1 Nr. 6b EStG |
 
 - Du wählst die Monate mit Mittelpunkt einzeln aus, nicht Tage: Die Pauschale gilt fürs Jahr und wird einmal gebucht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €. Die Monate selbst sind nötig, weil sie bestimmen, für welchen Zeitraum die Tagespauschale ausfällt.
+- Buchen kannst du sie ab dem 31.12. des Jahres; Haben bucht sie auf diesen Tag. Vorher steht nicht fest, in wie vielen vollen Monaten der Mittelpunkt fehlte (Nr. 6b Satz 4).
 - Konto: SKR03 4288, SKR04 6348 („Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)“).
 - Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und, was von der Tagespauschale nach dem Ausschluss bleibt.
 - Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
