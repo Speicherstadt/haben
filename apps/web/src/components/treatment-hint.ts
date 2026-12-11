@@ -14,7 +14,7 @@ export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean
         ? "Kleinunternehmerregelung nach § 19 UStG, in den Einstellungen eingetragen. Eigene Befreiungen und geklärte Auslandsleistungen wählst du je Beleg."
         : amLeistungstag
           ? KU_NACH_WECHSEL_HINT
-          : "Kleinunternehmerregelung nach § 19 UStG; gilt nur, wenn sie in den Einstellungen eingeschaltet ist oder am Leistungstag galt.";
+          : "Kleinunternehmerregelung nach § 19 UStG; gilt nur, wenn sie in den Einstellungen eingeschaltet ist, oder für eine Leistung aus einem Jahr vor Beginn der Regelbesteuerung.";
     case "reverse_charge":
       return "Nur für Dienstleistungen und Nutzungsrechte (sonstige Leistungen, § 3 Abs. 9 UStG) an Unternehmen im EU-Ausland mit USt\u2011IdNr.; der Leistungsort liegt beim Kunden (§ 3a Abs. 2 UStG). Zusätzlich in der Zusammenfassenden Meldung angeben. Nicht für Privatkunden.";
     case "bauleistung_13b":

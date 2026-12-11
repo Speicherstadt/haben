@@ -76,12 +76,12 @@ test("Rechnung über eine Leistung vor dem Wechsel: § 19 wählbar, mit Hinweis,
   await expect(durchlauf.page.getByText("1.500,00 €").first()).toBeVisible();
 });
 
-test("Rechnung über eine Leistung nach dem Wechsel: § 19 gesperrt, der Grund nennt den Leistungstag", async () => {
+test("Rechnung über eine Leistung nach dem Wechsel: § 19 gesperrt, der Grund nennt das Jahr vor Beginn der Regelbesteuerung", async () => {
   await editorMitLeistung(`${YEAR}-01-01`, `${YEAR}-01-02`);
   await durchlauf.page.getByLabel("Umsatzsteuer", { exact: true }).click();
   const option = durchlauf.page.getByRole("option", { name: KU });
   await expect(option).toHaveAttribute("aria-disabled", "true");
-  await expect(option).toHaveAccessibleDescription(/galt auch am Leistungstag nicht/);
+  await expect(option).toHaveAccessibleDescription(/Jahr vor Beginn der Regelbesteuerung/);
   await durchlauf.page.keyboard.press("Escape");
 });
 

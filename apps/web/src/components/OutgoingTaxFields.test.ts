@@ -272,13 +272,13 @@ describe("§ 19 nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
     expect(html).not.toMatch(/aria-invalid="true"/);
   });
 
-  it("sperrt § 19 für eine Leistung nach dem Wechsel und nennt den Leistungstag als Grund", () => {
+  it("sperrt § 19 für eine Leistung nach dem Wechsel und nennt als Grund das Jahr vor Beginn der Regelbesteuerung", () => {
     const reason = outgoingTaxIssues("kleinunternehmer", null, false, false)[0]!;
-    expect(reason).toContain("galt auch am Leistungstag nicht");
+    expect(reason).toContain("Jahr vor Beginn der Regelbesteuerung");
     expect(ku(false).disabledReason).toBe(reason);
     const html = render({ treatment: "kleinunternehmer", kleinunternehmer: false, kleinunternehmerAmLeistungstag: false });
     expect(html.split(reason)).toHaveLength(2);
-    expect(treatmentHint("kleinunternehmer", false, false)).toContain("am Leistungstag galt");
+    expect(treatmentHint("kleinunternehmer", false, false)).toContain("Jahr vor Beginn der Regelbesteuerung");
   });
 
   it("lässt die anderen Behandlungen und die Reihenfolge der Regelbesteuerung, wie sie sind", () => {

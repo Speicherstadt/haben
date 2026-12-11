@@ -24,7 +24,7 @@ Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich
 | EU: Ware, steuerfrei (innergemeinschaftliche Lieferung) | Steuerfrei: Ware, die zu einem Kunden mit USt-IdNr. in einem anderen EU-Land gelangt (§ 4 Nr. 1 Buchst. b, § 6a UStG) | Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG). |
 | Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung) | Steuerfrei: Ware, die ins Drittland gelangt, etwa in die Schweiz oder die USA (§ 4 Nr. 1 Buchst. a, § 6 UStG) | Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG). |
 | Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht | Steuerbefreiung nach § 4 UStG, etwa nach Nr. 14 | die Befreiungsvorschrift, die du einträgst |
-| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du in den Einstellungen als Kleinunternehmer eingetragen bist oder es am Tag der Leistung warst | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
+| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du in den Einstellungen als Kleinunternehmer eingetragen bist oder es vom Tag der Leistung bis zum Ende ihres Jahres warst | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
 
 Außer bei „Regulär“ gilt:
 

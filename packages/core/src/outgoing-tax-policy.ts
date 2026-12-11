@@ -67,7 +67,7 @@ export function outgoingTaxIssues(
     issues.push(
       kleinunternehmerAmLeistungstag === undefined
         ? "Die Kleinunternehmerregelung ist in den Einstellungen nicht eingeschaltet; bitte eine andere Behandlung wählen"
-        : "Die Kleinunternehmerregelung ist nicht eingeschaltet und galt auch am Leistungstag nicht; bitte eine andere Behandlung wählen",
+        : "Die Kleinunternehmerregelung ist nicht eingeschaltet und gilt nur für Leistungen aus einem Jahr vor Beginn der Regelbesteuerung; bitte eine andere Behandlung wählen",
     );
   }
   return issues;

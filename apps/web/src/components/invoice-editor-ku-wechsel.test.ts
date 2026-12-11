@@ -53,7 +53,7 @@ describe("Editor: § 19 nach dem Wechsel beim Rechnungsaustausch (#2014, Review 
   it("ohne Original zählt das Rechnungsdatum nach dem Wechsel: § 19 mit Fehler", () => {
     const figures = editorPayment(state({}), lines, 14, true);
     expect(figures.kleinunternehmerAmLeistungstag).toBe(false);
-    expect(figures.taxIssues[0]).toContain("galt auch am Leistungstag nicht");
+    expect(figures.taxIssues[0]).toContain("Jahr vor Beginn der Regelbesteuerung");
   });
 
   it("Angebot: kein Leistungstag, Prüfung wie bisher nach dem Stand heute", () => {

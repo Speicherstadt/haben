@@ -86,9 +86,9 @@ describe("§ 19 nach dem Wechsel zur Regelbesteuerung", () => {
     expect(outgoingTaxIssues("regulaer", null, false, true)).toEqual([]);
   });
 
-  it("lehnt § 19 für eine Leistung nach dem Wechsel ab und nennt den Leistungstag", () => {
+  it("lehnt § 19 für eine Leistung nach dem Wechsel ab und nennt die Regel", () => {
     expect(outgoingTaxIssues("kleinunternehmer", null, false, false)).toEqual([
-      "Die Kleinunternehmerregelung ist nicht eingeschaltet und galt auch am Leistungstag nicht; bitte eine andere Behandlung wählen",
+      "Die Kleinunternehmerregelung ist nicht eingeschaltet und gilt nur für Leistungen aus einem Jahr vor Beginn der Regelbesteuerung; bitte eine andere Behandlung wählen",
     ]);
   });
 

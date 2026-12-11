@@ -139,19 +139,19 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
   it("Leistung nach dem Wechsel: § 19 lässt sich nicht festschreiben", async ({ t }) => {
     const kunde = await nachDemWechsel(t);
     const draft = await entwurf(t, kunde, { serviceFrom: `${year}-01-02`, serviceTo: null });
-    await expect(t.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/galt auch am Leistungstag nicht/);
+    await expect(t.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/Jahr vor Beginn der Regelbesteuerung/);
   });
 
   it("ohne Leistungsangabe zählt das Rechnungsdatum nach dem Wechsel", async ({ t }) => {
     const kunde = await nachDemWechsel(t);
     const draft = await entwurf(t, kunde, { serviceFrom: null, serviceTo: null });
-    await expect(t.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/galt auch am Leistungstag nicht/);
+    await expect(t.invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/Jahr vor Beginn der Regelbesteuerung/);
   });
 
   it("der Tag des Wechsels selbst ist schon regelbesteuert, der Vortag nicht", async ({ t }) => {
     const kunde = await nachDemWechsel(t);
     const amTag = await entwurf(t, kunde, { serviceFrom: null, serviceTo: wechsel });
-    await expect(t.invoices.finalizeInvoice(actor, amTag.id, kleinunternehmerStand)).rejects.toThrow(/galt auch am Leistungstag nicht/);
+    await expect(t.invoices.finalizeInvoice(actor, amTag.id, kleinunternehmerStand)).rejects.toThrow(/Jahr vor Beginn der Regelbesteuerung/);
     const vortag = await entwurf(t, kunde, { serviceFrom: null, serviceTo: `${year - 1}-12-31` });
     await expect(t.invoices.finalizeInvoice(actor, vortag.id, kleinunternehmerStand)).resolves.toMatchObject({ status: "final" });
   });
@@ -375,7 +375,7 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
       const kunde = await nachDemWechsel(t);
       await expect(
         t.foreign.adoptForeignInvoice(actor, fremd(kunde, { serviceFrom: `${year}-01-05`, serviceTo: null }), pdf, kleinunternehmerStand),
-      ).rejects.toThrow(/galt auch am Leistungstag nicht/);
+      ).rejects.toThrow(/Jahr vor Beginn der Regelbesteuerung/);
     });
   });
 });

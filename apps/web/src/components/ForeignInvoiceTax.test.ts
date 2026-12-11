@@ -133,7 +133,7 @@ describe("Fremdrechnung nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
       }),
     );
     expect(html).toContain('value="kleinunternehmer" selected=""');
-    expect(html).toContain("am Leistungstag galt");
+    expect(html).toContain("Jahr vor Beginn der Regelbesteuerung");
   });
 
   it("erklärt im Hinweis, warum § 19 nach dem Wechsel noch gilt", () => {
