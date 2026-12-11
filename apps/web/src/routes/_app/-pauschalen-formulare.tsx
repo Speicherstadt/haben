@@ -4,6 +4,7 @@ import {
   formatEuro,
   homeofficeSatz,
   jahrespauschaleArbeitszimmer,
+  jahrespauschaleNochNicht,
   MONTHS,
   REISETAG_LABEL,
   verpflegungBetrag,
@@ -129,6 +130,14 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
     return (
       <p className="muted" style={{ margin: 0 }}>
         Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.
+      </p>
+    );
+  }
+  const zuFrueh = jahrespauschaleNochNicht(jahr, data.today);
+  if (zuFrueh) {
+    return (
+      <p className="muted" style={{ margin: 0 }}>
+        {zuFrueh}
       </p>
     );
   }

@@ -9,6 +9,7 @@ import {
   fahrzeugLabel,
   homeofficeSatz,
   jahrespauschaleArbeitszimmer,
+  jahrespauschaleNochNicht,
   MONTHS,
   PAUSCHALE_KONTEN,
   REISETAG_LABEL,
@@ -134,7 +135,8 @@ interface Prepared {
 
 /** Jahrespauschale Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): einmal je Jahr, am 31.12. gebucht */
 async function prepareArbeitszimmer(tx: Tx, input: Extract<z.output<typeof pauschaleInputSchema>, { art: "arbeitszimmer" }>, today: string): Promise<Prepared> {
-  if (input.jahr > Number(today.slice(0, 4))) throw new PauschaleError("Das Jahr liegt in der Zukunft.");
+  const zuFrueh = jahrespauschaleNochNicht(input.jahr, today);
+  if (zuFrueh) throw new PauschaleError(zuFrueh);
   const monate = [...new Set(input.monate)].sort((a, b) => a - b);
   const betrag = jahrespauschaleArbeitszimmer(input.jahr, monate);
   if (betrag === 0) throw new PauschaleError("Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.");

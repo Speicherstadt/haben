@@ -47,6 +47,16 @@ export function jahrespauschaleArbeitszimmer(year: number, monate: readonly numb
   return 10_500 * gueltigeMonate(monate).length;
 }
 
+/**
+ * Meldung, solange die Jahrespauschale eines Jahres noch nicht gebucht werden kann, sonst null. Sie ermäßigt sich je
+ * vollem Kalendermonat ohne Mittelpunkt (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 4 EStG); welche Monate das sind, steht erst am
+ * Jahresende fest. Deshalb ab dem 31.12., dem Tag, an dem sie gebucht wird (#2391).
+ */
+export function jahrespauschaleNochNicht(jahr: number, heute: string): string | null {
+  if (heute >= `${jahr}-12-31`) return null;
+  return `Die Jahrespauschale ${jahr} kannst du ab dem 31.12.${jahr} buchen. Erst dann steht fest, in welchen Monaten das Arbeitszimmer der Mittelpunkt deiner Arbeit war.`;
+}
+
 /** Jeder Kalendermonat 1 bis 12 einmal, in Reihenfolge */
 const gueltigeMonate = (monate: readonly unknown[]): number[] =>
   [...new Set(monate.filter((m): m is number => typeof m === "number" && Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b);

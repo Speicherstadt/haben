@@ -58,17 +58,17 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     const neu = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today);
     expect(neu.amount).toBe(126_000);
 
-    // Vor 2023 gibt es die Pauschale nicht, und ein Zukunftsjahr auch nicht
+    // Vor 2023 gibt es die Pauschale nicht, und vor dem 31.12. des Jahres auch nicht
     await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2022, monate: alleMonate }, today)).rejects.toThrow(/erst ab 2023/);
-    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/Zukunft/);
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/ab dem 31\.12\.2027/);
   });
 
   // Die Gegenbuchung traegt die Herkunft der aufgehobenen Buchung. Mit "pauschale" boege kontenaenderungen.ts sie
   // zu 4287 um: Die EÜR bekaeme -1.260 € in E6006405 (ERiC lehnt das Vorzeichen ab), waehrend das Arbeitszimmer in
   // E6003101 stehen bliebe.
   it("nimmt die Herkunft der Jahrespauschale in die Gegenbuchung und in die EÜR zurueck (#2391)", async () => {
-    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2026, monate: alleMonate }, today);
-    expect((await annual.euerYear(2026)).figures.arbeitszimmer).toBe(126_000);
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today);
+    expect((await annual.euerYear(2025)).figures.arbeitszimmer).toBe(126_000);
 
     await pauschalen.reversePauschale(actor, row.id);
     const [storno] = await sql`select * from pauschalen where reverses_id = ${row.id}`;
@@ -76,12 +76,12 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     const [gegen] = await sql`select source_type from journal_entries where id = ${storno!.journal_entry_id}`;
     expect(gegen!.source_type).toBe("pauschaleArbeitszimmer");
     expect(await linesOf(storno!.journal_entry_id)).toEqual([
-      { date: "2026-12-31", locked: true, account: "1890", debit: 126_000, credit: 0 },
-      { date: "2026-12-31", locked: true, account: "4288", debit: 0, credit: 126_000 },
+      { date: "2025-12-31", locked: true, account: "1890", debit: 126_000, credit: 0 },
+      { date: "2025-12-31", locked: true, account: "4288", debit: 0, credit: 126_000 },
     ]);
 
     // Nach dem Storno steht keine der beiden Figuren mehr da; `figures` laesst Nullwerte weg
-    const euer = await annual.euerYear(2026);
+    const euer = await annual.euerYear(2025);
     expect(euer.figures.arbeitszimmer ?? 0).toBe(0);
     expect(euer.figures.tagespauschale ?? 0).toBe(0);
   });
