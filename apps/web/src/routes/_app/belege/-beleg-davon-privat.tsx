@@ -79,10 +79,15 @@ export function arbeitszimmerStattMiete(positionen: readonly PositionState[], an
   return positionVon(positionen, anteil)?.category === "miete" ? ARBEITSZIMMER_HINWEIS : null;
 }
 
-/** Der Knopf unter dem Hinweis: Die betriebliche Position wird zum Arbeitszimmer, der Anteil darunter bleibt stehen (#2391) */
+/**
+ * Der Knopf unter dem Hinweis: Die betriebliche Position wird zum Arbeitszimmer, der Anteil darunter bleibt stehen (#2391).
+ * `ownAccountId` geht mit, wie bei jeder Kategorieauswahl (`ausWahl`): Ein eigenes Konto der Miete bliebe sonst an der
+ * Position stehen, obwohl `arbeitszimmer` keins kennt (kontenplan.ts, `nicht: ["direkt", "eigenesKonto"]`). Der betriebliche
+ * Anteil buchte dann weiter auf das Konto der Miete statt auf 4288.
+ */
 export function arbeitszimmerStellen(f: DocumentFormState, anteil: PositionState) {
   const position = positionVon(f.positionen, anteil);
-  if (position) f.updatePosition(position.key, { category: "arbeitszimmer" });
+  if (position) f.updatePosition(position.key, { category: "arbeitszimmer", ownAccountId: "" });
 }
 
 /**

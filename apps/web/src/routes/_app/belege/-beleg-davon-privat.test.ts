@@ -159,6 +159,21 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
       updatePosition: (key: number, patch: Partial<PositionState>) => rufe.push([key, patch]),
     } as unknown as DocumentFormState;
     arbeitszimmerStellen(f, anteil);
-    expect(rufe).toEqual([[position!.key, { category: "arbeitszimmer" }]]);
+    expect(rufe).toEqual([[position!.key, { category: "arbeitszimmer", ownAccountId: "" }]]);
+  });
+
+  // Wer an der Miete ein eigenes Konto gewählt hat, buchte den betrieblichen Anteil sonst weiter dorthin: kontenplan.ts
+  // schließt `eigenesKonto` für arbeitszimmer aus (nicht: ["direkt", "eigenesKonto"])
+  it("lässt kein eigenes Konto der Miete stehen", () => {
+    const [position] = positionenAusDetail([{ ...miete, ownAccountId: "konto-miete-1" }], [], false, "brutto");
+    const anteil = neuerAnteil(position!.key, 95, "81,63");
+    const rufe: Array<[number, Partial<PositionState>]> = [];
+    const f = {
+      positionen: [position!, anteil],
+      updatePosition: (key: number, patch: Partial<PositionState>) => rufe.push([key, patch]),
+    } as unknown as DocumentFormState;
+    expect(position!.ownAccountId).toBe("konto-miete-1");
+    arbeitszimmerStellen(f, anteil);
+    expect(rufe).toEqual([[position!.key, { category: "arbeitszimmer", ownAccountId: "" }]]);
   });
 });
