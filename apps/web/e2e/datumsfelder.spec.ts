@@ -221,9 +221,7 @@ test("mit Touch sind Tage und Pfeile im Kalender 44px groß, auch über 640px Br
   };
   expect(await kleinste(/^(Vorheriger|Nächster) Monat$/)).toBeGreaterThanOrEqual(44);
   expect(await kleinste(/Juni 2026, Monat und Jahr wählen/)).toBeGreaterThanOrEqual(44);
-  // Die Tage füllen die Breite (sieben Spalten in 296px), hoch sind sie 44px
-  const tag = await kalender.getByRole("button", { name: "Montag, 15. Juni 2026" }).boundingBox();
-  expect(tag?.height).toBeGreaterThanOrEqual(44);
+  expect(await kleinste(/^\w+, \d+\. Juni 2026$/)).toBeGreaterThanOrEqual(44);
   await kalender.getByRole("button", { name: /Monat und Jahr wählen/ }).click();
   expect(await kleinste(/^(Vorheriges|Nächstes) Jahr$|^2026, Jahr wählen$/)).toBeGreaterThanOrEqual(44);
   await kalender.getByRole("button", { name: "2026, Jahr wählen" }).click();
