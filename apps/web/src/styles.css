@@ -207,7 +207,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Navigation bleibt am Fenster stehen: sonst wächst sie mit langen Seiten mit und der Fuß rutscht nach unten */
 /* Innenabstand der Zeilen in der Navigation (Menüpunkte, Schnellsuche, Darstellung), gemessen von der Außenkante:
    links 12px, damit die Symbole untereinander stehen; rechts 8px, damit Kürzel und Pfeile eine Kante bilden und das
-   halbfette „Auftragsbestätigungen“ mit dem 18px-Symbol in eine Zeile passt (146px Text, 150px Platz). Zeilen mit
+   aktive „Auftragsbestätigungen“ (mittel, 500) mit dem 18px-Symbol in eine Zeile passt (146px Text, 150px Platz). Zeilen mit
    Rahmen (--nav-rahmen) ziehen ihn ab */
 .nav { --nav-zeile-links: 12px; --nav-zeile-rechts: 8px; --nav-rahmen: 1px; width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
 /* Rechts ohne Innenabstand: Der Platz geht an den Namen, die 40px große Kachel kostet ihn so nicht (#504) */

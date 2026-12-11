@@ -93,7 +93,7 @@ test("die eingeklappte Desktop-Navigation zeigt nur die senkrechte Bildlaufleist
 
 // Ohne --hide-scrollbars hat Chromium eine echte Leiste. Sie steht im freien Rand der Navigation: Die Menüpunkte sind
 // gleich breit, ob die Navigation rollt oder nicht, und schließen bündig mit der Schnellsuche ab. Der aktive Punkt
-// „Auftragsbestätigungen“ (halbfett, das längste Wort im Menü) steht in einer Zeile, rechts bleiben 4px für den
+// „Auftragsbestätigungen“ (mittel, das längste Wort im Menü) steht in einer Zeile, rechts bleiben 4px für den
 // Fokusring (2px Linie, 2px Abstand), und die Kürzel von Suche und Einklappen bilden eine Kante
 test("die Leiste nimmt den Menüpunkten keine Breite", async ({ playwright }, testInfo) => {
   const browser = await playwright.chromium.launch({ ...testInfo.project.use.launchOptions, ignoreDefaultArgs: ["--hide-scrollbars"] });
