@@ -23,7 +23,8 @@ function SourceLink({ entry, rolle }: { entry: Entry; rolle: string }) {
         {label}
       </VorgangLink>
     );
-  if (entry.sourceType === "pauschale")
+  // Die Jahrespauschale Arbeitszimmer hat eine eigene Herkunft (#2391), steht aber auf derselben Seite
+  if (entry.sourceType === "pauschale" || entry.sourceType === "pauschaleArbeitszimmer")
     return (
       <Link to="/pauschalen" search={{ jahr: Number(entry.date.slice(0, 4)) }} className="journal-source">
         {label}
