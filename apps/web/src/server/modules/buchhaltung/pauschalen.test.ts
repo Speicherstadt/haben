@@ -86,6 +86,21 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     expect(euer.figures.tagespauschale ?? 0).toBe(0);
   });
 
+  // Die Gegenbuchung trägt die Herkunft der aufgehobenen Buchung. Mit „pauschale“ läse die EÜR ihr 4288/6348 als
+  // Tagespauschale (kontenaenderungen.ts): Die Jahrespauschale bliebe in E6003101 stehen und die Tagespauschale würde
+  // negativ. Von Hand: Tagespauschale März 10 × 6 € = 60 €, Jahrespauschale 12 × 105 € = 1.260 €, nach dem Storno 0 €.
+  it.each(["SKR03", "SKR04"] as const)("%s: ein Storno der Jahrespauschale nimmt sie aus E6003101, die Tagespauschale bleibt (#2391)", async (kontenrahmen) => {
+    await sql`update company set kontenrahmen = ${kontenrahmen}`;
+    await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-03", tage: 10 }, today);
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: alleMonate }, today);
+    await pauschalen.reversePauschale(actor, row.id);
+    const [storno] = await sql`select source_type from journal_entries where reverses_id = ${row.journalEntryId}`;
+    expect(storno!.source_type).toBe("pauschaleArbeitszimmer");
+    const euer = await annual.euerYear(2025);
+    expect(euer.figures.arbeitszimmer ?? 0).toBe(0);
+    expect(euer.figures.tagespauschale).toBe(6_000);
+  });
+
   // Der Buchungstext steht im Journal, im DATEV-Export und in der Liste: Monatsnamen mit echtem Umlaut
   it("nennt die Monate der Jahrespauschale im Buchungstext mit ihrem Namen (#2391)", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [3, 4] }, today);
