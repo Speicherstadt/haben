@@ -11,12 +11,12 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 const sha256 = (inhalt: Buffer) => createHash("sha256").update(inhalt).digest("hex");
 
 /*
- * Migration 0464 (#2835): Erzeugte Dokumente liegen im Dokumentenspeicher, `pdf` wird bei Mahnung, Auftragsbestätigung
+ * Migration 0466 (#2835): Erzeugte Dokumente liegen im Dokumentenspeicher, `pdf` wird bei Mahnung, Auftragsbestätigung
  * und Lieferschein nullable, die beiden letzten bekommen `pdf_sha256`. Der Bestand hier entsteht vor der Migration, mit
  * dem PDF in der Spalte, versiegelt und im Audit-Log; danach müssen Siegel, Hash-Kette und der Abgleich der nur
  * anhängbaren Tabellen (0339, 0358) dasselbe ergeben, und neue Zeilen ohne `pdf` dürfen keinen Befund auslösen.
  */
-describe.skipIf(!testDatabaseUrl)("Migration 0464: erzeugte Dokumente im Dokumentenspeicher (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0466: erzeugte Dokumente im Dokumentenspeicher (Postgres)", () => {
   let sql: postgres.Sql;
   let vorher: { siegel: { row_id: string; digest: string }[]; kette: { seq: number; row_hash: string }[] };
   const pdf = Buffer.from("%PDF-1.7 Bestand");
@@ -38,7 +38,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0464: erzeugte Dokumente im Dokumen
     const vorherFolder = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     cpSync(MIGRATIONS, vorherFolder, { recursive: true });
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0464_erzeugte_dokumente_im_speicher");
+    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0466_erzeugte_dokumente_im_speicher");
     writeFileSync(join(vorherFolder, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");

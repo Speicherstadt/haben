@@ -196,7 +196,7 @@ Was sich sicher entscheiden lässt, prüft ein Skript; was nicht, erscheint als 
 
 - **Vor dem Push** meldet `bun scripts/pr-regeln/pruefen.ts --titel "…" --beschreibung <datei>` dasselbe wie der Workflow „PR-Regeln“, nur mit git und in unter einer Sekunde; verglichen wird mit `origin/main` (`--basis` für einen anderen Stand). Den Hinweis auf Selbstprüfung und Review gibt es nur im Workflow.
 - **Im Pull Request** steht, was „PR-Regeln“ meldet, als ein Kommentar, bei jedem Push aktualisiert (Workflow „PR-Regeln Kommentar“; er startet aus der Fassung auf `main`, eine Änderung an ihm wirkt also erst nach dem Merge).
-- **`checks`** ist das gemeinsame Paket [`@firsttris/checks`](https://github.com/firsttris/workflows#checks), eingestellt in `checks.json`. Nennt `bun run lint` einen Befehl mit `--clean` (`.checks/large-files.txt`) oder `--aufraeumen` (`altstellen.json`), läuft er im selben Pull Request, und die geänderte Liste wird mitcommittet.
+- **`checks`** ist das gemeinsame Paket [`@firsttris/checks`](https://github.com/firsttris/workflows#checks), eingestellt in `checks.json`. Nennt `bun run lint` einen Befehl mit `--clean` (`.checks/large-files.txt`, `.checks/let.txt`) oder `--aufraeumen` (`altstellen.json`), läuft er im selben Pull Request, und die geänderte Liste wird mitcommittet.
 
 ??? info "Alle Regeln, die ein Skript prüft"
 
@@ -207,7 +207,8 @@ Was sich sicher entscheiden lässt, prüft ein Skript; was nicht, erscheint als 
     | Pakete importieren nichts aus `apps/` | `scripts/modulgrenzen/` in `bun run lint` | Fehler |
     | Jede Seite in `e2e/seiten.spec.ts` und `e2e/barrierefreiheit.spec.ts`, außer den Ausnahmen in `.checks/pages.txt` | `checks pages` in `bun run lint` | Fehler |
     | Höchstens 400 Zeilen je Datei, außer den alten in `.checks/large-files.txt` | `checks file-size` in `bun run lint` | Fehler |
-    | `padding*`, `margin*`, `gap`, `row-gap` und `column-gap` in `apps/web/src/**/*.css` und in `style={…}` der TSX-Dateien auf dem 4px-Raster ([DESIGN.md](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md#schrift-und-abstände)), außer den alten Stellen in `altstellen.json` | `scripts/raster/` in `bun run lint` | Fehler |
+    | `padding*`, `margin*`, `gap`, `row-gap` und `column-gap` in `apps/web/src/**/*.css` und in `style={…}` der TSX-Dateien auf dem 4px-Raster ([DESIGN.md](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md#schrift-und-abstände)), außer den alten Stellen in `scripts/raster/altstellen.json` | `scripts/raster/` in `bun run lint` | Fehler |
+    | Kein `let` in `.ts`, `.tsx`, `.js` und `.mjs` ohne Tests ([Konventionen](entwicklung.md#konventionen), „Funktional statt objektorientiert“), außer den alten Stellen in `.checks/let.txt` | `checks let` in `bun run lint` | Fehler |
     | Höchstens 80 Zeilen je Funktion ohne Leerzeilen, außer in Tests | Biome-Regel `noExcessiveLinesPerFunction` im Editor und in `bun run lint` | Hinweis |
     | Formularfelder über `Field`, kein eigenes Element mit der Klasse `field` (außer `<fieldset className="field">` für eine Gruppe) | `scripts/felder/` (Biome-Regel) in `bun run lint`; dazu die Prüfung `fieldsOffComponent` im Test „Ohne axe-Verstöße (WCAG 2.2 AA), Felder und Kontrollkästchen“ in `e2e/barrierefreiheit.spec.ts` | Fehler |
     | Auswahllisten über `Field`, kein `<select>` außerhalb | `scripts/felder/keine-nackte-auswahl.grit` (Biome-Regel) in `bun run lint`; Ausnahmen mit `// biome-ignore lint/plugin: Grund` | Fehler |

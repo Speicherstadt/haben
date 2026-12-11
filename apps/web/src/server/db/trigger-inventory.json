@@ -1331,6 +1331,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_audit AFTER INSERT OR DELETE OR UPDATE ON public.elster_jobs FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_no_truncate BEFORE TRUNCATE ON public.elster_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.elster_messages",
       "name": "elster_messages_append_only",
       "enabled": "O",

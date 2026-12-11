@@ -11,11 +11,13 @@ import { Field } from "../../components/Field.tsx";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { Status } from "../../components/Status.tsx";
 import { DATENART_LABEL, type Data, STATUS_LABEL } from "./-finanzamt-daten.ts";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 /** Bescheide und Mitteilungen aus dem ELSTER-Postfach */
 export function Postfach({ data }: { data: Data }) {
   const router = useRouter();
   const fetchPostfach = useServerFn(fetchFinanzamtPostfach);
+  const abwarten = useElsterAuftrag();
   const enableAuto = useServerFn(enablePostfachAutoFetch);
   const disableAuto = useServerFn(disablePostfachAutoFetch);
   const [savePin, setSavePin] = useState(false);
@@ -37,7 +39,7 @@ export function Postfach({ data }: { data: Data }) {
     event.preventDefault();
     if (!check()) return;
     void run(async () => {
-      const result = live && savePin ? await enableAuto({ data: { pin } }) : await fetchPostfach({ data: { kind: live ? "send" : "test", pin } });
+      const result = await abwarten(live && savePin ? enableAuto({ data: { pin } }) : fetchPostfach({ data: { kind: live ? "send" : "test", pin } }));
       if (live && savePin) setSavePin(false);
       const parts = [result.message];
       if (result.fehler.length > 0) parts.push(`${result.fehler.length} Anhang/Anhänge nicht abgeholt: ${result.fehler.map((f) => f.fehler).join("; ")}.`);

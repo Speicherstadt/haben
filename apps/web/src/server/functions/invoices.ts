@@ -174,7 +174,12 @@ export const getNewInvoice = createServerFn({ method: "GET" })
 async function replacementReferences({ invoice, correctedBy }: NonNullable<Awaited<ReturnType<typeof getInvoice>>>) {
   if (invoice.kind !== "rechnung" || invoice.variant !== null) return { replaces: null, replacedBy: null };
   const { id, number, replacesInvoiceId, status, kind, variant } = schema.invoices;
-  const [replaces] = invoice.replacesInvoiceId ? await db.select({ id, number }).from(schema.invoices).where(eq(id, invoice.replacesInvoiceId)).limit(1) : [];
+  const { issueDate, serviceDate } = schema.invoices;
+  const [ersetzt] = invoice.replacesInvoiceId
+    ? await db.select({ id, number, issueDate, serviceDate }).from(schema.invoices).where(eq(id, invoice.replacesInvoiceId)).limit(1)
+    : [];
+  // Leistungstag des Originals: Er gilt für den Ersatz weiter, auch für § 19 nach dem Wechsel (#2014, replacementPerformanceDate)
+  const replaces = ersetzt && { id: ersetzt.id, number: ersetzt.number, leistungstag: ersetzt.serviceDate ?? ersetzt.issueDate };
   const [replacedBy] = correctedBy.some((row) => row.kind === "storno" && row.status === "final")
     ? await db
         .select({ id, number })
