@@ -13,6 +13,7 @@ import { ZmVermerkAbschnitt } from "../../../components/umsatzsteuer/ZmAbgabeVer
 import { ZmBestaetigung } from "../../../components/umsatzsteuer/ZmBestaetigung.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 export const Route = createFileRoute("/_app/umsatzsteuer/zm/$quartal")({
   loader: ({ params }) => {
@@ -167,6 +168,7 @@ function ZeilenTable({ zeilen, caption }: { zeilen: readonly Zeile[]; caption: s
 function ZmSenden({ data }: { data: Data }) {
   const router = useRouter();
   const submit = useServerFn(submitZmMeldung);
+  const abwarten = useElsterAuftrag();
   const action = useAction();
   const { naechste } = data;
   const fehler = data.issues.some((i) => i.tone === "error");
@@ -174,7 +176,7 @@ function ZmSenden({ data }: { data: Data }) {
 
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await submit({ data: { period: data.period, kind, pin } });
+      const result = await abwarten(submit({ data: { period: data.period, kind, pin } }));
       await router.invalidate();
       action.setNotice(elsterNotice(kind, result, naechste.berichtigt ? "Berichtigung an das BZSt übermittelt." : "Meldung an das BZSt übermittelt."));
     });

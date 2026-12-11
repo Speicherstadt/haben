@@ -271,7 +271,7 @@ test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in
   // Ausschalten schlägt den 1. Januar vor; ein Tag in der Zukunft geht nicht
   await gehe(page, "/einstellungen?bereich=firma");
   await kleinunternehmer.uncheck();
-  await expect(ab).toHaveValue(`${jahr}-01-01`);
+  await expect(ab).toHaveValue(`01.01.${jahr}`);
   const zukunft = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString("sv-SE");
   await ab.fill(zukunft);
   await firma.getByRole("button", { name: "Speichern" }).click();
@@ -282,7 +282,7 @@ test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in
   // Gespeichert: der Tag steht da und lässt sich nicht leeren
   await gehe(page, "/einstellungen?bereich=firma");
   await expect(kleinunternehmer).not.toBeChecked();
-  await expect(ab).toHaveValue(`${jahr}-01-01`);
+  await expect(ab).toHaveValue(`01.01.${jahr}`);
   await expect(ab).toHaveAttribute("required", "");
 
   // Die Fragen zeigen ihn vorausgefüllt; verschoben fragt Haben vor dem Speichern nach
@@ -291,7 +291,7 @@ test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in
   await page.waitForURL("**/einrichtung");
   await expect(frage("Bist du Kleinunternehmer?").getByRole("radio", { name: "Nein" })).toBeChecked();
   const vorher = page.getByLabel(/Warst du vorher Kleinunternehmer\? Regelbesteuerung ab/);
-  await expect(vorher).toHaveValue(`${jahr}-01-01`);
+  await expect(vorher).toHaveValue(`01.01.${jahr}`);
   await vorher.fill(`${jahr - 1}-12-01`);
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Fertig" }).click();
@@ -301,7 +301,7 @@ test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in
   await expect(page).toHaveURL(/\/einstellungen\?bereich=bereiche$/);
 
   await gehe(page, "/einstellungen?bereich=firma");
-  await expect(ab).toHaveValue(`${jahr - 1}-12-01`);
+  await expect(ab).toHaveValue(`01.12.${jahr - 1}`);
 });
 
 test("Leere Belegliste: Satz mit Beispiel, Weg zum Postfach, kein Filter und keine doppelte Postfach-Zeile (#1253)", async () => {

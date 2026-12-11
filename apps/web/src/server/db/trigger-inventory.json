@@ -1303,6 +1303,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.ebay_deletion_settings",
+      "name": "ebay_deletion_settings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ebay_deletion_settings_audit AFTER INSERT OR DELETE OR UPDATE ON public.ebay_deletion_settings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.ebay_deletion_settings",
+      "name": "ebay_deletion_settings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ebay_deletion_settings_no_truncate BEFORE TRUNCATE ON public.ebay_deletion_settings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.einrichtung",
       "name": "einrichtung_audit",
       "enabled": "O",
@@ -1328,6 +1342,20 @@
       "name": "elster_certificates_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER elster_certificates_no_truncate BEFORE TRUNCATE ON public.elster_certificates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_audit AFTER INSERT OR DELETE OR UPDATE ON public.elster_jobs FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_no_truncate BEFORE TRUNCATE ON public.elster_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {

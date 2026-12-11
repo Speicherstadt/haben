@@ -15,6 +15,7 @@ import type { Notice } from "../../../lib/use-action.ts";
 import { createVatCorrection, getMeinElsterUstvaWerte, saveVatDraft, submitVatReturn } from "../../../server/functions/vat.ts";
 import type { FieldKey } from "./-zeitraum-kennzahlen.tsx";
 import { History, type PageData } from "./-zeitraum-quellen.tsx";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 /** Speichern, Senden und Berichtigen der Anmeldung; `busy`, solange eine davon läuft */
 export function useVoranmeldungAktionen(
@@ -31,6 +32,7 @@ export function useVoranmeldungAktionen(
   const router = useRouter();
   const save = useServerFn(saveVatDraft);
   const submit = useServerFn(submitVatReturn);
+  const abwarten = useElsterAuftrag();
   const correct = useServerFn(createVatCorrection);
   const current = data.current;
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function useVoranmeldungAktionen(
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     run(async () => {
       const id = dirty || !current ? await persist() : current.id;
-      const result = await submit({ data: { id, kind, pin } });
+      const result = await abwarten(submit({ data: { id, kind, pin } }));
       await router.invalidate({ sync: true });
       setNotice(elsterNotice(kind, result, "Voranmeldung übermittelt und festgeschrieben."));
     });

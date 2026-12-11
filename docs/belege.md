@@ -102,7 +102,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 1. **Neuer Dauerbeleg** öffnen.
 2. **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), optional **USt-IdNr.** und **Vertrags- oder Kundennummer**, **Kategorie** und **Bezahlung** eintragen.
 3. Unter **Termine** das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Erster Beleg am**, optional **Endet nach dem** und **Fällig Tage nach dem Termin** wählen.
-4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** die Beträge je Steuersatz eintragen.
+4. Unter **Dokument** den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und angeben, was es zur Umsatzsteuer sagt (siehe unten); unter **Beträge je Termin** je Position **Kategorie**, **Steuersatz** und Betrag eintragen.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
@@ -110,8 +110,19 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. Die folgenden Termine liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen). |
 | Endet nach dem | optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
 | Fällig Tage nach dem Termin | **Fällig am** des Belegs: 0 am Termin, 3 etwa für eine Miete bis zum dritten des Monats. |
-| Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. |
+| Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
+
+Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Bei Miete für Geschäftsräume legt **⋯ › Privatanteil nach Fläche** darunter eine Entnahme an, dieselbe Zeile wie am Beleg; steht dort schon ein Privatanteil, ersetzt der Punkt ihn. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
+
+### Platzhalter
+
+In **Vertrags- oder Kundennummer** und **Notiz an jedem Beleg** ersetzt Haben beim Anlegen jedes Belegs die Platzhalter `{monat}`, `{jahr}`, `{quartal}` und `{zeitraum}` aus den [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen).
+
+- Bezug ist der Termin des Belegs: „Prämie {quartal} {jahr}“ wird beim Termin am 10.12.2026 zu „Prämie Q4 2026“, `{zeitraum}` zu „Dezember 2026“, auch bei wöchentlichen Terminen der Monat, nicht die Woche.
+- Die Vorlage behält die Platzhalter; unter **Nächster Beleg** zeigt das Formular Termin, Betrag, Rechnungsnummer und deine Notiz zum nächsten Termin.
+- Deckt eine Zahlung einen anderen Zeitraum ab als den des Termins, etwa ein Abo für den Folgemonat, schreib ihn ohne Platzhalter.
+- Der Bankabgleich findet die Rechnungsnummer im Verwendungszweck nur ganz, samt Zeitraum. Nennt eine Lastschrift nur die Vertragsnummer, schreib den Zeitraum in die Notiz statt in die Nummer.
 
 ### Was zu jedem Termin entsteht
 
@@ -263,6 +274,7 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Beiträge | 4380 | 6420 |
 | Sonstiger Aufwand | 4900 | 6300 |
 | Miete für Geschäftsräume | 4210 | 6310 |
+| Arbeitszimmer (häuslich) | 4288 | 6348 |
 | Miete für Geräte und Ausstattung (ohne Kfz) | 4960 | 6835 |
 | Leasing für Geräte und Ausstattung (ohne Kfz) | 4965 | 6840 |
 | Sonstiger Betriebsbedarf | 4980 | 6850 |
@@ -393,7 +405,7 @@ Nutzt du einen Raum deiner Wohnung betrieblich, etwa als Lager oder Werkstatt, t
 
 Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist der Rest. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Die Entnahme rechnet Haben daraus wie bei einem Satz und zeigt sie nur an. Gespeichert werden beide Flächen, wieder geöffnet steht die Zeile mit ihnen da. **Position hinzufügen** übernimmt die Flächen der vorigen Position. Das Kreuz entfernt die Zeile.
 
-Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeilen 39 bis 42). Diese Zeile kennt Haben noch nicht ([Anlage EÜR](jahreserklaerung.md#anlage-eür), geplant in [#2391](https://github.com/Speicherstadt/haben/issues/2391)): Gebucht als Miete für Geschäftsräume stünde der betriebliche Teil in der Zeile der Miete. Für die Tagespauschale (Nr. 6c) brauchst du keine Fläche.
+Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeile 65). Dorthin bringt ihn die Kategorie **Häusliches Arbeitszimmer (abziehbarer Anteil)** ([Anlage EÜR](jahreserklaerung.md#anlage-eür)). Den Privatanteil nach Fläche gibt es für sie noch nicht ([#2853](https://github.com/Speicherstadt/haben/issues/2853)); bei **Miete für Geschäftsräume** stünde der betriebliche Teil in der Zeile der Miete. Lege den Anteil des Arbeitszimmers deshalb als eigene Position mit dieser Kategorie an. Hast du für das Jahr die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) gebucht, gehören die Belege nicht zusätzlich dorthin. Für die Tagespauschale (Nr. 6c) brauchst du keine Fläche.
 
 ## Buchen
 
@@ -556,4 +568,4 @@ Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück
 - Nicht abziehbare Geschenke: auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position außer einer Privatentnahme, wenn du Vorsteuer abziehst; kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - Die Kategorie Hardware ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).
 - HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
-- Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Aufteilung auf mehrere Kategorien, Anlagegut oder nicht abziehbare Geschenke. Einen Privatanteil legt das Formular der Dauerbelege nicht an. Eine Vorlage, die schon vor den Positionen einen Privatanteil hatte, behält ihre Entnahmezeile, und der erzeugte Beleg bekommt diese Entnahme.
+- Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Anlagegut oder nicht abziehbare Geschenke. Ihre Positionen dürfen verschiedene Kategorien tragen; einen Privatanteil gibt es nur als eigene Entnahme, bei Miete auch nach Fläche.

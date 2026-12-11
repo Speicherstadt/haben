@@ -132,6 +132,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `vat_items_since` | Stichtag der offenen Posten aus Voranmeldungen; vorher gesendete sind nur mit einer Zahlung mit Bezug ein Posten | eine Zeile, nur anhängen, Audit |
 | `vat_return_submissions` | Jede Prüfung und Übermittlung mit XML und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `elster_messages` | Nachrichten an das Finanzamt (Sonstige Nachricht, Antrag auf Anpassung der Vorauszahlungen, Änderung der Bankverbindung) mit Text, Werten und XML | nur anhängen, Audit mit SHA-256 statt XML |
+| `elster_jobs` | Übermittlungen an ELSTER im Hintergrund: Hash der Abgabe, Vorgang, Stand (läuft, fertig, Fehler, unklar) und die Antwort für die Oberfläche, ohne PIN und XML; je Abgabe höchstens ein laufender | Audit, TRUNCATE gesperrt |
 | `postfach_requests` | Abrufe des ELSTER-Postfachs und Bestätigungen der Abholung mit XML | nur anhängen, Audit mit SHA-256 statt XML |
 | `postfach_documents` | Abgeholte Bescheide und Mitteilungen, Datei im Dokumentenspeicher | nur anhängen, Audit |
 | `postfach_erledigt` | Erledigt-Vermerke zu Bescheiden: geprüft oder wieder offen, je Ereignis mit Zeitpunkt im Audit-Log | nur anhängen, Audit, TRUNCATE gesperrt |
@@ -142,6 +143,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `psp_connections` | Verbindungen zu Zahlungsdienstleistern über ihre API (Stripe, PayPal …), eine Zeile je Verbindung | Audit ohne `ciphertext`, TRUNCATE gesperrt |
 | `psp_oauth` | Kurzlebige OAuth-Anmeldung und abgeschlossenes Einrichtungsticket eines Zahlungsdienstleisters, an Inhaber, Anbieter und Ablaufzeit gebunden. Zugangsdaten und Token liegen in `ciphertext`. Der Zeitplan entfernt abgelaufene Einträge. | Audit ohne `ciphertext`, TRUNCATE gesperrt |
 | `ebay_deletion_notifications` | Verifizierte eBay-Kontolöschungs-Meldungen: Kennung, Zeitpunkte und Ergebnis für den Finanzabruf | append-only; Audit und TRUNCATE-Schutz |
+| `ebay_deletion_settings` | Empfangszugang für die eBay-Kontolöschungen (eine Zeile): die ausgewählte Verbindung aus `psp_connections`, leer nach dem Trennen; ohne Zeile ordnet Haben eine einzelne eBay-Verbindung automatisch zu | Audit und TRUNCATE-Schutz |
 | `mail_settings` | Zugang für E-Mails (eine Zeile): Versandweg `smtp` (Server, Port, Benutzer) oder `graph` (Tenant, Client, Anmeldeart, Fingerabdruck des Zertifikats, Postfach) | Audit ohne Geheimnis |
 | `inbox_settings` | IMAP-Zugang für Belege per E-Mail (Passwort verschlüsselt), Ordner für Eingang und Ausgangsrechnungen, freigegebene Absender, was nach dem Abruf mit der Mail geschieht (gelesen, verschoben, gelöscht) samt Zielordner, letzter Abruf mit der Zahl abgelehnter Mails und Fehler | Audit bei Änderungen an Zugang, Ordnern, Absenderfreigabe, Verhalten nach dem Abruf und „Stündlich abrufen“, ohne Passwort |
 | `inbox_outgoing` | Ausgangsrechnungen aus dem Ausgangsordner des Postfachs oder über die REST-API, die auf „Übernehmen“ warten (Status offen, übernommen oder verworfen | Audit, TRUNCATE gesperrt |
@@ -161,7 +163,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `shareholder_resolutions` | Unveränderliche Beschlussvorlagen einer Einpersonen-GmbH je abgeschlossenem Jahr: Abschlusszahlen und bezeichnete Fassung als JSON, Jahresprüfwert, PDF-Dateiverweis | nur anhängen, Audit, TRUNCATE gesperrt |
 | `shareholder_resolution_files` | Vom Nutzer als unterschrieben bestätigte PDFs zur Beschlussvorlage, mit Notiz | nur anhängen, Audit, TRUNCATE gesperrt |
 | `annual_submissions` | Prüfungen und Übermittlungen der Jahreserklärungen und der E-Bilanz mit Werten, XML und Protokoll-PDF, dazu Vermerke einer Abgabe außerhalb von Haben (nicht für die E-Bilanz) | nur anhängen, Audit mit SHA-256 statt PDF und XML |
-| `pauschalen` | Pauschalen ohne Beleg (Homeoffice, Fahrt, Verpflegung, Wege zur Betriebsstätte) mit Angaben, Betrag und Buchung | nur anhängen, Audit |
+| `pauschalen` | Pauschalen ohne Beleg (Homeoffice, Arbeitszimmer-Jahrespauschale, Fahrt, Verpflegung, Wege zur Betriebsstätte) mit Angaben, Betrag und Buchung | nur anhängen, Audit |
 | `assets` | Anlagenverzeichnis: Art, Abschreibung, Anlagekonto, Kostenstellen, Anschaffung, Nutzungsdauer, degressiver Satz, Wechsel zur linearen AfA, Erinnerungswert, Übernahme, Sonder-AfA, Abgang samt Entnahme | Grundlagen samt Kostenstellen fest und versiegelt nach der ersten Buchung (Wechsel zur linearen AfA, Sonder-AfA und Abgang nur für noch nicht gebuchte Jahre), Audit |
 | `asset_depreciations` | Gebuchte AfA je Anlage und Jahr mit Verweis auf die Buchung | nur anhängen, Audit |
 

@@ -34,6 +34,7 @@ import { Route as AppUeberweisungenRouteImport } from './routes/_app/ueberweisun
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiHochladenRouteImport } from './routes/api/hochladen'
 import { Route as ApiKennzeichenRouteImport } from './routes/api/kennzeichen'
 import { Route as ApiLogoRouteImport } from './routes/api/logo'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
@@ -273,6 +274,11 @@ const ApiBriefpapierRoute = ApiBriefpapierRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHochladenRoute = ApiHochladenRouteImport.update({
+  id: '/api/hochladen',
+  path: '/api/hochladen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiKennzeichenRoute = ApiKennzeichenRouteImport.update({
@@ -899,6 +905,7 @@ export interface FileRoutesByFullPath {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -1038,6 +1045,7 @@ export interface FileRoutesByTo {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -1180,6 +1188,7 @@ export interface FileRoutesById {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -1323,6 +1332,7 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
@@ -1462,6 +1472,7 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
@@ -1603,6 +1614,7 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
@@ -1729,6 +1741,7 @@ export interface RootRouteChildren {
   ApiBelegvorlagenRoute: typeof ApiBelegvorlagenRoute
   ApiBriefpapierRoute: typeof ApiBriefpapierRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiHochladenRoute: typeof ApiHochladenRoute
   ApiKennzeichenRoute: typeof ApiKennzeichenRoute
   ApiLogoRoute: typeof ApiLogoRoute
   ApiMcpRoute: typeof ApiMcpRoute
@@ -1965,6 +1978,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/hochladen': {
+      id: '/api/hochladen'
+      path: '/api/hochladen'
+      fullPath: '/api/hochladen'
+      preLoaderRoute: typeof ApiHochladenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/kennzeichen': {
@@ -2945,6 +2965,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBelegvorlagenRoute: ApiBelegvorlagenRoute,
   ApiBriefpapierRoute: ApiBriefpapierRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiHochladenRoute: ApiHochladenRoute,
   ApiKennzeichenRoute: ApiKennzeichenRoute,
   ApiLogoRoute: ApiLogoRoute,
   ApiMcpRoute: ApiMcpRoute,

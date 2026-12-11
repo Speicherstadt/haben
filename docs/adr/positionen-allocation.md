@@ -26,5 +26,17 @@ description: >-
 - Bestehende Entnahmen haben keine Fläche und öffnen wie bisher. Die Spalte ist ohne Standardwert, alte Siegel bleiben gültig.
 - Duplizieren und erneut Erfassen nach einem Storno übernehmen die Flächen.
 - REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben die Fläche nicht aus.
-- Ein häusliches Arbeitszimmer gehört in der Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeilen 39 bis 42), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
+- Ein häusliches Arbeitszimmer gehört in die Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeile 65), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
 - Dauerbelege tragen keine Fläche; das folgt mit [#2812](https://github.com/Speicherstadt/haben/issues/2812).
+
+### Nachtrag: Fläche an der Position der Vorlage (10.12.2026)
+
+Mit [#2812](https://github.com/Speicherstadt/haben/issues/2812) trägt auch die Vorlage eines Dauerbelegs die Fläche an ihrer Position; der letzte Punkt unter **Folgen** gilt damit nicht mehr. Die Entscheidung selbst bleibt, wie sie oben steht.
+
+- **Anderer Speicherort.** Die Positionen einer Vorlage liegen nicht in `document_splits`, sondern als jsonb in `recurring_documents.amounts` ([Datenmodell](../architektur-datenmodell.md)). Dort trägt die Zeile der Entnahme `allocation` in derselben Form wie die Spalte am Beleg (`{"kind":"area","business":14770,"total":80420}`), neben `key` und `parentKey`. Die Prüfung ist dieselbe (`flaecheIssues` in `packages/core`), sie läuft über alle Zeilen der Vorlage — auch über eine Zeile ohne Betrag, die der Lauf nicht mitnimmt. Sie prüft den Verweis der Fläche auf ihre Ausgangsposition, die Kategorie dieser Position und die Beträge gegen die Fläche; eine Position mit 0,00 € passiert sie und wird trotzdem gespeichert.
+- **Zwei Zeilen gespeichert, eine im Formular.** Gespeichert trägt die Position den betrieblichen Rest und die Entnahme den privaten Teil, zusammen den ganzen Betrag. Das Formular führt beide beim Öffnen zu einer Zeile zusammen (`zeilenAusVorlage`) und spaltet sie beim Speichern erneut (`formularBetraege`); ohne das teilte jedes unveränderte Speichern nur den Rest ein zweites Mal, und die Beträge schrumpften bei jedem Öffnen.
+- **Der Beleg bleibt, wie er ist.** Der Lauf gibt die Fläche an die Entnahmeposition des erzeugten Belegs weiter; dort steht sie in `document_splits.allocation`. Schon erzeugte Belege behalten ihre Fläche und ihre Beträge.
+
+### Nachtrag (11. Dezember 2026)
+
+Die Zeile gibt es inzwischen. Mit [#2391](https://github.com/Speicherstadt/haben/issues/2391) bekommt das häusliche Arbeitszimmer eine eigene Kategorie und bringt seinen Betrag nach `E6003101`; ein Arbeitszimmer, das als `miete` gebucht ist, steht weiterhin in der Zeile der Miete, das Umhängen bleibt Handarbeit. Der Satz oben beschreibt den Stand vor #2391. Für die Kategorie soll der Flächenrechner mit [#2853](https://github.com/Speicherstadt/haben/issues/2853) ebenfalls gelten — eine Zeile in `FLAECHE_KATEGORIEN`, so vom Maintainer am 11. Dezember entschieden. Auf diesem Stand enthält die Liste nur `miete`; freigeschaltet wird sie mit #2853.

@@ -234,6 +234,10 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // Häusliches Arbeitszimmer nach § 4 Abs. 5 Satz 1 Nr. 6b EStG (#2391): 4288/6348 sind die DATEV-Konten dafür.
+  // Kein direkter Aufwand, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht; kein eigenes Konto, weil
+  // 4288 und 6348 die einzigen Konten für diesen Zweck sind (ADR arbeitszimmer-eine-kategorie)
+  arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] },
   // Miete und Leasing beweglicher Wirtschaftsgüter ohne Fahrzeuge (#2363), getrennt wie im DATEV-Kontenrahmen 2026 (G K):
   // „Mieten für Einrichtungen (bewegliche Wirtschaftsgüter)“ und „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und
   // Geschäftsausstattung“. Die E-Bilanz trennt sie ebenso (leaseMoveable, leasingAll.moveable); Anlage EÜR und Hinzurechnung

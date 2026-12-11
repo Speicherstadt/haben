@@ -27,6 +27,7 @@ export const JOBS = [
   "deadline_mails",
   "document_texts",
   "amazon_reports",
+  "upload_cleanup",
   "file_check",
   "audit_checksum_mail",
 ] as const;

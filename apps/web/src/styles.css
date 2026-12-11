@@ -205,7 +205,11 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Shell */
 .shell { display: flex; min-height: 100vh; }
 /* Navigation bleibt am Fenster stehen: sonst wächst sie mit langen Seiten mit und der Fuß rutscht nach unten */
-.nav { width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
+/* Innenabstand der Zeilen in der Navigation (Menüpunkte, Schnellsuche, Darstellung), gemessen von der Außenkante:
+   links 12px, damit die Symbole untereinander stehen; rechts 8px, damit Kürzel und Pfeile eine Kante bilden und das
+   aktive „Auftragsbestätigungen“ (mittel, 500) mit dem 18px-Symbol in eine Zeile passt (146px Text, 150px Platz). Zeilen mit
+   Rahmen (--nav-rahmen) ziehen ihn ab */
+.nav { --nav-zeile-links: 12px; --nav-zeile-rechts: 8px; --nav-rahmen: 1px; width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
 /* Rechts ohne Innenabstand: Der Platz geht an den Namen, die 40px große Kachel kostet ihn so nicht (#504) */
 .brand { position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 0 28px 12px; color: #fff; font-weight: 600; font-size: 18px; text-decoration: none; }
 .brand:hover { color: #fff; }
@@ -225,7 +229,9 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Alle drei Optionen gleich hoch, auch die mit Hinweis darunter */
 .nav-mark-choice .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; }
 .nav-mark-preview { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--nav); color: #fff; font-weight: 600; font-size: 18px; }
-.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
+/* geometricPrecision: Chromium unter Linux hintet sonst jede Stärke von IBM Plex Sans eigen, das „R“ war aktiv (500)
+   1px niedriger als nicht aktiv (400), der angeklickte Punkt wirkte kleiner. Ohne Hinting stehen beide gleich hoch */
+.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--nav-zeile-rechts) 0 var(--nav-zeile-links); border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; text-rendering: geometricPrecision; }
 .nav-link:hover { color: #fff; }
 .nav-link[data-status="active"] { background: var(--nav-active); color: #fff; font-weight: 500; }
 .nav-link[aria-disabled="true"] { opacity: 0.5; cursor: default; }
@@ -244,7 +250,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 /* Farbschema (ThemePicker.tsx): ein Feld „Darstellung“, die Liste hat zwei Spalten, Farbe und Modus */
 .nav-theme { display: flex; flex-direction: column; gap: 4px; margin: 10px 12px 0; font-size: 12px; }
-.nav-theme-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nav-theme-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 calc(var(--nav-zeile-rechts) - var(--nav-rahmen)) 0 calc(var(--nav-zeile-links) - var(--nav-rahmen)); border: var(--nav-rahmen) solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .nav-theme-button:hover { border-color: var(--nav-ink); }
 .nav-theme-button:focus-visible, .nav-theme-button[aria-expanded="true"] { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* Offen liegt der Ring innen, sonst stünde das Feld 4px unter der Unterkante der Liste daneben */
@@ -301,7 +307,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .tastenkuerzel dd { margin-bottom: 8px; }
 }
 /* Suche / Befehlspalette (#617) oben in der Navigation */
-.nav .nav-search-btn { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 0 10px 0 12px; border: 1px solid var(--nav-active); border-radius: 8px; background: color-mix(in srgb, var(--nav-active) 55%, transparent); color: var(--nav-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.nav .nav-search-btn { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 0 calc(var(--nav-zeile-rechts) - var(--nav-rahmen)) 0 calc(var(--nav-zeile-links) - var(--nav-rahmen)); border: var(--nav-rahmen) solid var(--nav-active); border-radius: 8px; background: color-mix(in srgb, var(--nav-active) 55%, transparent); color: var(--nav-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 /* Mit :not(:disabled) wie .btn:hover, sonst gewinnt dessen helle Fläche, weil sie später steht */
 .nav .nav-search-btn:hover:not(:disabled) { color: var(--nav-ink-strong); border-color: color-mix(in srgb, var(--nav-ink) 45%, transparent); background: var(--nav-active); }
 .nav .nav-search-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -367,15 +373,19 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-flyout .nav-version { margin: 8px 8px 4px; }
 .nav-flyout-user { padding: 8px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--nav-active); }
 /* Im dunklen Modus hat die Navigation den Ton des Grunds; die Linie trennt sie vom Inhalt, am Handy unten statt rechts */
-[data-mode="dark"] .nav { border-right: 1px solid var(--line); }
+[data-mode="dark"] .nav { --nav-kante: 1px; border-right: var(--nav-kante) solid var(--line); }
 @media (max-width: 860px) { [data-mode="dark"] .nav { border-right: 0; border-bottom: 1px solid var(--line); } }
 .nav-toggle { display: none; }
 
 /* Unter der Marke rollt nur .nav-body, so bleibt der Firmenname stehen. Der Rand reicht bis an die Kanten der
    Navigation, damit die Leiste außen sitzt und der Fokusring nicht abgeschnitten wird. Als Gegenstück zur Handy-Regel
-   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben */
+   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben. Ausgeklappt sind die Zeilen so
+   breit wie die Navigation ohne ihren Rand (232 − 2 × 16px, im dunklen Modus ohne die Kante), rechts ist .nav-body ohne Innenabstand: Die Leiste steht
+   im freien Rand daneben und nimmt den Menüpunkten keine Breite, ob die Navigation rollt oder nicht. Bis 12px Breite
+   bleiben rechts 4px für den Fokusring. Eingeklappt sind die Symbole schmal genug */
 @media not all and (max-width: 860px) {
-  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
+  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 0 24px 16px; }
+  .nav-variante-voll > * { width: calc(232px - 32px - var(--nav-kante, 0px)); }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
 /* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
@@ -743,27 +753,56 @@ html:has(:is(.option-sheet, .position-blatt)[open]) body { padding-right: var(--
 .field input { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 /* Jede Auswahlliste sieht so aus, auch eine ohne `Field` (Positionszeilen, Tabellen); ein eigenes Aussehen setzt eine spezifischere Regel */
 select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
-/* iOS Safari zeichnet Datumsfelder sonst als Menüknopf und überschreibt dabei min-height und box-sizing
-   (WebKit, RenderThemeIOS: adjustMenuListButtonStyle, adjustInputElementButtonStyle); den Wert zentriert es (html.css) */
-.field input[type="date"] { appearance: none; }
-.field input[type="date"]::-webkit-date-and-time-value { text-align: start; }
-/* DatumFeld (DatumFeld.tsx): Datum mit × zum Leeren, nur bei optionalen Feldern. Platz rechts wie im Endbereich
-   von Combobox und Auswahl (--field-icons von der Komponente), damit kein Datum darunter läuft; das × steht am
-   rechten Rand, ein Pfeil gibt es hier nicht */
-.datumfeld { position: relative; --field-icon: 28px; --field-end: calc(12px + var(--field-icons, 0) * var(--field-icon)); }
-.datumfeld input { width: 100%; padding-right: var(--field-end); }
+/* DatumFeld (DatumFeld.tsx) statt <input type="date">: ein Textfeld, rechts darin das × zum Leeren (nur bei optionalen
+   Feldern mit Wert) und der Knopf „Kalender öffnen“. Platz rechts wie im Endbereich von Combobox und Auswahl
+   (--field-icons von der Komponente, das Kalendersymbol zählt mit), damit kein Datum darunter läuft */
+.datumfeld { position: relative; min-width: 0; --field-icon: 28px; --field-end: calc(8px + var(--field-icons, 0) * var(--field-icon)); }
+.datumfeld input { width: 100%; padding-right: var(--field-end); font-variant-numeric: tabular-nums; }
 .datumfeld .field-end { right: 4px; }
+.datumfeld input[aria-invalid="true"] { border-color: var(--danger-ink); }
+.datumfeld-kalender:disabled { cursor: not-allowed; opacity: 0.5; }
+.datumfeld-kalender:disabled:hover { color: var(--muted); background: transparent; }
 /* Das × als runder Knopf: der Kreis ist die Sichtfläche (::before), der Knopf selbst bleibt die Klickfläche */
-.datumfeld .field-icon { position: relative; color: var(--surface); background: transparent; }
-.datumfeld .field-icon::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--muted); transition: background-color var(--fade); }
-.datumfeld .field-icon:hover { color: var(--surface); background: transparent; }
-.datumfeld .field-icon:hover::before { background: var(--ink); }
-.datumfeld .field-icon svg { position: relative; width: 12px; height: 12px; stroke-width: 2.4; }
+.datumfeld .field-icon:not(.datumfeld-kalender) { position: relative; color: var(--surface); background: transparent; }
+.datumfeld .field-icon:not(.datumfeld-kalender)::before { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--muted); transition: background-color var(--fade); }
+.datumfeld .field-icon:not(.datumfeld-kalender):hover { color: var(--surface); background: transparent; }
+.datumfeld .field-icon:not(.datumfeld-kalender):hover::before { background: var(--ink); }
+.datumfeld .field-icon:not(.datumfeld-kalender) svg { position: relative; width: 12px; height: 12px; stroke-width: 2.4; }
 @media (pointer: coarse) {
-  .datumfeld { --field-icon: 44px; }
+  .datumfeld { --field-icon: 44px; --field-end: calc(var(--field-icons, 0) * var(--field-icon)); }
   .datumfeld .field-end { right: 0; gap: 0; }
-  .datumfeld .field-icon::before { inset: 11px; }
+  .datumfeld .field-icon:not(.datumfeld-kalender)::before { inset: 11px; }
 }
+/* Kalender: am Desktop als Popover am Feld (.combobox-popup), am Handy im Blatt. Feste Breite statt der des Felds */
+.combobox-popup.datumfeld-popup { width: 296px; min-width: 296px; max-width: calc(100vw - 16px); max-height: none; padding: 8px; overflow-y: auto; }
+.datumfeld-kalender-inhalt { display: flex; flex-direction: column; gap: 4px; }
+.datumfeld-titel, .month-picker-year-button { gap: 4px; padding: 0 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.datumfeld-titel svg, .month-picker-year-button svg { color: var(--muted); }
+.datumfeld-monate { gap: 8px; }
+.option-sheet .datumfeld-monate .month-picker-cell { font-size: 16px; }
+.datumfeld-raster { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.datumfeld-raster th { padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--muted); text-align: center; }
+.datumfeld-raster td { padding: 0; text-align: center; }
+.datumfeld-tag { width: 100%; height: 32px; padding: 0; border: 0; border-radius: 6px; font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); background: transparent; cursor: pointer; transition: background-color var(--fade), color var(--fade); }
+@media (hover: hover) { .datumfeld-tag:hover:not(:disabled) { background: var(--accent-tint); } }
+/* Heute: fett und unterstrichen, damit der Ring allein den Fokus zeigt; gewählt: gefüllt und fett */
+.datumfeld-tag[aria-current="date"] { font-weight: 600; text-decoration: underline 2px; text-underline-offset: 4px; }
+.datumfeld-tag[aria-pressed="true"], .datumfeld-tag[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.datumfeld-tag:disabled { opacity: 0.4; cursor: not-allowed; }
+.datumfeld-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Auf dem gefüllten Tag trennt ein Ring in der Fläche den Fokusring von der Füllung */
+.datumfeld-tag[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 4px var(--surface); }
+.option-sheet .datumfeld-tag { height: 44px; font-size: 16px; }
+/* Mit Touch auch im Popover (Tablet über 640px) 44×44px große Tage und 44px große Knöpfe im Kopf */
+@media (pointer: coarse) {
+  /* Sieben Spalten zu 44px, dazu je Seite 8px Innenabstand und 1px Rahmen */
+  .combobox-popup.datumfeld-popup { width: 326px; min-width: 326px; }
+  .datumfeld-tag { height: 44px; }
+  .datumfeld-kalender-inhalt .month-picker-header .btn { min-height: 44px; }
+  .datumfeld-kalender-inhalt .month-picker-header .btn-icon { width: 44px; }
+}
+.option-sheet .datumfeld-raster th { font-size: 13px; }
+@media (forced-colors: active) { .datumfeld-tag[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* Monatsauswahl (MonthPicker.tsx): einheitlich in allen Browsern */
 .month-picker { position: relative; min-width: 0; }
 .month-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); cursor: pointer; text-align: left; transition: border-color var(--fade), box-shadow var(--fade); }
@@ -786,7 +825,7 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 .zeitraum-popup { width: 300px; }
 .zeitraum-raster { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .zeitraum-monate { padding-top: 8px; border-top: 1px solid var(--line); }
-.zeitraum-eigener { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.zeitraum-eigener { display: grid; grid-template-columns: 1fr; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .zeitraum-eigener > .field { min-width: 0; }
 .zeitraum-eigener-aktionen { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
 /* Lange Texte wachsen mit dem Inhalt, wo der Browser das kann */
@@ -867,7 +906,6 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 
 /* Formular in Abschnitten (Kontakt, Firmendaten, Persönliche Angaben) */
 .form-card { gap: 0; padding: 0; }
-.contact-form, .form-narrow { max-width: 760px; }
 .form-card-head { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 0; }
 .form-card-head p { margin: 0; }
 .form-section { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; border: 0; border-top: 1px solid var(--line); margin: 0; min-width: 0; }
@@ -911,6 +949,16 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-amount.ohne-steuer { grid-template-columns: 120px minmax(0, 1fr) var(--control-h); }
 /* Dauerbeleg mit ausgewiesener Steuer: dazu das Brutto (#1059) */
 .form-row.cols-amount.mit-brutto { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-h); }
+/* Dauerbeleg: je Position Kategorie und Betrag (#2816), die Fläche als Unterzeile darunter (#2812) */
+.dauerbeleg-positionen { display: flex; flex-direction: column; gap: 12px; }
+.dauerbeleg-zeile { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.dauerbeleg-zeile > .field { flex: 1 1 9rem; min-width: 0; }
+.dauerbeleg-zeile > .field:first-child { flex: 1 1 15rem; }
+.dauerbeleg-zeile > .field:nth-child(2) { flex: 0 0 7.5rem; }
+.dauerbeleg-zeile > .zeilen-aktionen { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.dauerbeleg-flaeche { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dauerbeleg-flaeche > .flaeche-block { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+.dauerbeleg-entnahme { display: flex; align-items: baseline; gap: 8px; margin-left: auto; font-variant-numeric: tabular-nums; }
 .dauerbeleg-summe { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
@@ -983,7 +1031,9 @@ section.elster-zu { gap: 4px; }
   .form-section-zu > details > summary { padding-left: 16px; padding-right: 16px; }
   .form-section-inhalt { padding-left: 16px; padding-right: 16px; }
 }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+/* Ein Raster für die Felder jedes Formulars (DESIGN.md, Seitenbreite): so viele Spalten zu mindestens 220px, wie passen, aber höchstens
+   drei, damit Felder auf breiten Bildschirmen nicht schmal werden; ein langes Feld mit gridColumn 1 / -1 über alle */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(220px, calc((100% - 32px) / 3)), 1fr)); gap: 16px; }
 .checkbox { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .checkbox input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
 /* Kontrollkästchen mit Hinweis: Der Hinweis steht außerhalb des Labels (sonst zählte er zum Namen) und gehört per aria-describedby dazu.
@@ -1419,11 +1469,28 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    (.line-zahlen) in den Spalten des Kopfs: Menge, Einheit, Einzelpreis, USt, Rabatt, Betrag, dann Als Artikel speichern,
    Entfernen und ⋯ (#2084). Die Breite der Karte entscheidet, nicht die des Fensters, weil die angeheftete Vorschau sie
    schmal macht: breit steht beides in einer Reihe, sonst untereinander, schmal die Zahlen beschriftet in zwei Reihen.
-   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; unter 740px passten sie mit der Einrückung
+   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; bis 840px passten sie mit Vorspalte, Einrückung und Rahmen einer Gruppe
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
 .positionen-beleg-rahmen, .positionen-liste { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Klare Kanten (#358): Griff und Nummer stehen in einer Vorspalte fester Breite, auch ohne Griff (eine Position) und an
+   einer eingerückten Alternative, deren Vorspalte um den Einzug schmaler ist. Art.-Nr., Beschreibung, „Beschreibung
+   ergänzen“, Zahlen, Meldungen und der Spaltenkopf beginnen so in jeder Position an derselben Kante (--inhalt) */
+/* Feste Pixel statt em: Der Spaltenkopf hat eine kleinere Schrift als die Positionen und braucht dieselbe Kante */
+.positionen-beleg-rahmen { --nummer-breite: 42px; --vorspalte-voll: calc(var(--control-h) + 8px + var(--nummer-breite)); --einzug: 32px; }
+.positionen-beleg-rahmen .line-row.with-discount { --vorspalte: var(--vorspalte-voll); --inhalt: calc(var(--vorspalte) + 8px); }
+.positionen-beleg-rahmen .line-row.line-alternative { --vorspalte: calc(var(--vorspalte-voll) - var(--einzug)); margin-left: var(--einzug); }
+.line-vorspalte { display: grid; grid-template-columns: minmax(0, 1fr) var(--nummer-breite, 3em); gap: 8px; align-items: center; justify-items: start; }
+.line-vorspalte > .line-number { grid-column: 2; }
+.line-row.with-discount .line-title { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr); align-items: center; }
+.line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr) minmax(11em, 16em); }
+.positionen-beleg-rahmen .line-main > :not(.line-title),
+.positionen-beleg-rahmen .line-row.with-discount > :not(.line-main, .line-zahlen),
+.positionen-beleg-rahmen:not([data-breite="breit"]) .line-row.with-discount > .line-zahlen { margin-left: var(--inhalt); }
+/* Das „+“ steht wie bei „Beschreibung ergänzen“ 8 px innerhalb der Kante */
+.positionen-beleg-rahmen .line-add-alternative { margin-left: calc(12px + var(--vorspalte-voll) + 8px); padding-inline: 8px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-add-alternative { margin-left: var(--einzug); }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .line-row.head > .line-main { display: none; }
@@ -1437,10 +1504,15 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-karte-beleg ::placeholder { color: var(--muted); opacity: 1; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
-.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 8px; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 0 0 calc(var(--inhalt) + 8px); }
 .positionen-beleg-rahmen[data-breite="breit"] .line-zahlen { grid-template-columns: 64px 96px 124px 84px 88px 110px var(--line-actions-w); }
-/* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt (oder sein leerer Platz), Betrag und die
-   Knöpfe. Der Betrag steht so immer in der dritten Spalte rechtsbündig unter dem Einzelpreis, mit oder ohne Rabatt */
+/* Breit und mittel stehen die Felder oben bündig, auch wenn der Betrag einer Alternative zwei Zeilen Hinweis trägt: Der
+   Betrag sitzt in der Höhe eines Felds, der Hinweis darunter */
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-zahlen { align-items: start; }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { line-height: var(--control-h); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-not-in-total { margin-top: -8px; line-height: 1.3; }
+/* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt, Betrag und die Knöpfe. Der Betrag steht
+   so in der dritten Spalte rechtsbündig unter dem Einzelpreis */
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row.with-discount.head { display: none; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--line-actions-w); row-gap: 12px; align-items: end; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-cell-label { display: block; }
@@ -1453,7 +1525,16 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    steht über der Bezeichnung, die so die ganze Breite hat (Reihenfolge wie beim Tabben) */
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-actions { grid-column: 1 / -1; }
-.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(0, 1fr); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(0, 1fr); }
+/* Am Handy nimmt die Vorspalte nur die Reihe der Bezeichnung ein; darunter haben Beschreibung und Zahlen die ganze Breite */
+.positionen-beleg-rahmen[data-breite="handy"] { --nummer-breite: 40px; --vorspalte-voll: calc(var(--control-h) + 4px + var(--nummer-breite)); --einzug: 16px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { gap: 4px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount { --inhalt: 0px; }
+/* Die Überschrift einer Gruppe steht am Handy bündig mit der Art.-Nr.: Nummer und Lücken wie in der schmaleren Vorspalte */
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head { column-gap: 4px; }
+.positionen-beleg-rahmen .line-row.line-group-head > .line-number { width: var(--nummer-breite); }
+.positionen-beleg-rahmen .line-row.line-group-head > .griff-platz { width: var(--control-h); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head > .line-number { margin-right: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
 /* Artikelnummer (BT-155) als schmales Feld vor der Bezeichnung, wie die Spalte „Art.-Nr.“ im PDF; mit § 35a EStG die Kosten der Position dahinter */
@@ -1506,7 +1587,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block.gruppe-ganz { margin-block: 12px; padding-block: 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .line-row:is(.line-optional, .line-alternative) .line-net { font-style: italic; color: var(--muted); text-align: right; }
-.line-not-in-total { display: block; white-space: normal; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }
+.line-not-in-total { display: block; white-space: normal; hyphens: auto; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }
 .line-add-alternative { align-self: flex-start; margin: 0 0 8px 32px; }
 .split-btn-dashed > .more-actions-menu > .btn { border-style: dashed; background: transparent; box-shadow: none; }
 .line-row > .line-subtotal { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; padding: 8px calc(var(--line-actions-w) + 16px) 0 8px; border-top: 1px dashed var(--line-soft); font-size: 14px; font-weight: 600; }
@@ -1548,7 +1629,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
   .sortable-block.gruppe { padding-inline: 8px; }
   .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
   .line-row:is(.line-optional, .line-alternative) > .line-net, .line-not-in-total { text-align: left; }
-  .line-add-alternative { margin-left: 16px; }
+  /* Mit dem kleineren Innenabstand der Position (8 statt 12 px) bleibt das „+“ bündig mit „Beschreibung ergänzen“ */
+  .positionen-beleg-rahmen:not([data-breite="handy"]) .line-add-alternative { margin-left: calc(8px + var(--vorspalte-voll) + 8px); }
   .line-row > .line-title, .line-row > .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) 6.5em minmax(0, 1fr); }
   .line-row > .line-title.with-kind > .line-kind { grid-column: 1 / -1; }
 }
@@ -2697,4 +2779,18 @@ summary { cursor: pointer; min-height: 24px; }
   .postfach-aktion .btn-primary {
     padding-inline: 12px;
   }
+}
+
+/* Zwölf Monatshäkchen der Arbeitszimmer-Jahrespauschale; die Monate müssen einzeln wählbar sein (#2391) */
+.monats-haken {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px 12px;
+}
+
+.monats-haken-feld {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bruttoAnteile, type NettoSteuer } from "./beleg-anteile.ts";
 import { inMillis } from "./einheit-schema.ts";
 import { PRIVATENTNAHME } from "./kontenplan.ts";
 import { prozentText, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
@@ -39,6 +40,16 @@ export function flaechenSatz(f: { business: number; total: number }): { betriebl
   const betrieblich = Math.ceil((f.business * 10_000) / f.total);
   const privat: Prozent = (10_000 - betrieblich) / 100;
   return { betrieblich, privat };
+}
+
+/**
+ * Eine Zeile an ihrer Fläche aufgeteilt (#2812): die Entnahme aus dem Satz der Fläche (B2, wie jede Unterzeile am Beleg)
+ * und der betriebliche Rest. Der Dauerbeleg speichert beide Hälften als eigene Position, damit der erzeugte Beleg sie
+ * ohne Nachrechnen trägt; zusammen ergeben sie centgenau die eingegebene Zeile.
+ */
+export function flaechenTeile(gesamt: NettoSteuer, allocation: Allocation): { business: NettoSteuer; private: NettoSteuer } | null {
+  if (allocation.kind !== "area") return null;
+  return bruttoAnteile(gesamt, flaechenSatz(allocation).privat);
 }
 
 /**

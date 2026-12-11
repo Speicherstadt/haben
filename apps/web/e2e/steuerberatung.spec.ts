@@ -9,7 +9,8 @@ import { gehe } from "./warten.ts";
  * vorbei. Danach sperrt der Inhaber den Zugang.
  */
 
-test.use({ storageState: SESSION });
+// Der Test fängt Serveranfragen ab und wiederholt sie mit fremder Sitzung; Service Worker umgehen Playwrights page.route.
+test.use({ storageState: SESSION, serviceWorkers: "block" });
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const KANZLEI = { name: "Kanzlei Muster", email: "kanzlei@example.com", password: "kanzlei-passwort-e2e" };

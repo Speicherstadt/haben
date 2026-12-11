@@ -1,5 +1,5 @@
 {
-  "id": "3722cbdb-10ae-44a0-a718-ddd48b8de1f5",
+  "id": "e8b39e84-1cda-4759-a140-243c2878b23c",
   "prevId": "c4e10e27-68a1-45b2-8115-4746bbe4e8ab",
   "version": "7",
   "dialect": "postgresql",
@@ -8412,6 +8412,107 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.elster_jobs": {
+      "name": "elster_jobs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acknowledged_at": {
+          "name": "acknowledged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "elster_jobs_running": {
+          "name": "elster_jobs_running",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"elster_jobs\".\"status\" = 'running'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "elster_jobs_key": {
+          "name": "elster_jobs_key",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.elster_messages": {
       "name": "elster_messages",
       "schema": "",
@@ -12339,12 +12440,6 @@
         "ig_delivery_report_date": {
           "name": "ig_delivery_report_date",
           "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ig_advance_on_delivery": {
-          "name": "ig_advance_on_delivery",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },

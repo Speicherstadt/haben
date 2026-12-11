@@ -635,7 +635,7 @@ test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", a
   await firma.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   await gehe(page, "/einstellungen?bereich=firma");
-  await expect(gruendungsdatum).toHaveValue(date);
+  await expect(gruendungsdatum).toHaveValue(date.split("-").reverse().join("."));
 
   await createCashIncome("e2e-import", { date, amount: 2_400_000, text: "Testumsatz", steuer: { behandlung: "kleinunternehmer", steuersatz: 0 } }, date);
   await gehe(page, "/");

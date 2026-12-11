@@ -48,7 +48,11 @@ Der Bereich zum Senden steht auf der Seite der Voranmeldung, der Jahreserklärun
 | **Prüfen und testweise senden** (Haken **Nur Testübermittlung** gesetzt) | dazu Zertifikat und PIN | Der ELSTER-Server nimmt die Daten an, leitet sie aber nicht ans Finanzamt weiter. Der Entwurf bleibt ein Entwurf. |
 | **Prüfen und senden** (Haken entfernt) | wie oben | Echte Übermittlung nach der Rückfrage **Verbindlich senden**. Der Dialog nennt, was gesendet wird: Steuerart, Zeitraum und, wo es ihn gibt, den Betrag. |
 
-Vor jedem Prüfen oder Senden speichert Haben den Entwurf und rechnet einen aus den Buchungen berechneten Entwurf neu. Die PIN fragt Haben bei jeder Übermittlung ab und speichert sie nicht; nur für den [automatischen Postfachabruf](finanzamt.md#automatisch-abrufen) kannst du sie verschlüsselt hinterlegen.
+Vor jedem Prüfen oder Senden speichert Haben den Entwurf und rechnet einen aus den Buchungen berechneten Entwurf neu. Danach arbeitet ERiC auf dem Server, je nach Vorgang Sekunden bis zwei Minuten. Währenddessen sind die Knöpfe gesperrt; der Sendeknopf zeigt **Läuft …**. Schließt du die Seite, läuft die Übermittlung trotzdem zu Ende und steht danach im **Verlauf**. Ein zweiter Klick, auch in einem anderen Tab, startet keine zweite.
+
+Die PIN fragt Haben bei jeder Übermittlung ab und speichert sie nicht; nur für den [automatischen Postfachabruf](finanzamt.md#automatisch-abrufen) kannst du sie verschlüsselt hinterlegen.
+
+Je Serverprozess laufen höchstens zwei ELSTER-Vorgänge gleichzeitig. Sind beide Plätze belegt, weist Haben dich darauf hin; warte ein Ergebnis ab und versuche es erneut.
 
 Nach einer echten Übermittlung:
 
@@ -85,6 +89,7 @@ Eine echte Übermittlung lehnt Haben ab, solange kein ERiC eingerichtet ist; der
 | „Firmendaten unvollständig: …“ | Name, Anschrift, Bundesland und eine zum Bundesland passende Steuernummer in den [Firmendaten](einrichtung.md) ergänzen; bis dahin sind Prüfen und Senden gesperrt. |
 | **Fehler** mit Code im Verlauf, „Antwort des ELSTER-Servers: …“ | Hinter dem Text von ERiC steht, was der Server bemängelt. Daten korrigieren, erneut **Nur prüfen**. |
 | ERiC meldet ein unbekanntes Feld oder eine verletzte Regel | Die Vordrucke ändern sich jedes Jahr ein wenig. Die Meldung aus dem Verlauf [als Issue melden](https://github.com/Speicherstadt/haben/issues); bis dahin über Mein ELSTER abgeben. |
+| „Der Server wurde während der Übermittlung neu gestartet …“ oder „Die Übermittlung vom … brach mit einem Neustart des Servers ab …“ | Haben wiederholt eine abgebrochene Übermittlung nie von selbst: ERiC kann die Daten schon an ELSTER gegeben haben. Frag beim Finanzamt nach, ob sie angekommen ist. Wenn nicht, sende erneut; der erste Versuch danach zeigt nur diesen Hinweis, erst der nächste sendet. Prüfen, Testübermittlung und Postfachabruf kannst du einfach wiederholen. |
 | Zertifikat abgelaufen | Neues Zertifikat unter **Einstellungen › ELSTER** hochladen ([ELSTER einrichten](einrichtung-elster.md#schritte)). |
 
 ## Über Mein ELSTER

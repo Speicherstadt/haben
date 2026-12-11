@@ -109,6 +109,7 @@ export * from "./einspruch.ts";
 export * from "./ledger.ts";
 export * from "./fristen.ts";
 export * from "./pauschalen.ts";
+export * from "./auslandspauschalen.ts";
 export * from "./kilometergeld.ts";
 export * from "./laenderpaket.ts";
 export * from "./girocode.ts";

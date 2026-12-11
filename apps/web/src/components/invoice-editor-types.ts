@@ -4,6 +4,7 @@ import type {
   PlanTemplate,
   FinalizedCircleRef,
   Bundesland,
+  KleinunternehmerStand,
   PriceMode,
   SkontoStufe,
   TaxTreatment,
@@ -109,10 +110,12 @@ export type InvoiceEditorProps = {
   lastFinalized?: Record<string, FinalizedCircleRef>;
   corrects: { number: string | null; issueDate: string; buyer?: { kundennummer?: string } | null } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
-  replaces?: { id: string; number: string | null } | null;
+  replaces?: { id: string; number: string | null; leistungstag?: string } | null;
   /** Für die Fälligkeit: Feiertage im Bundesland */
   bundesland: Bundesland | null;
   kleinunternehmer: boolean;
+  /** Verlauf der Kleinunternehmerregelung, damit eine Rechnung nach dem Wechsel § 19 für frühere Leistungen wählt (#2014) */
+  kleinunternehmerStand?: KleinunternehmerStand;
   /** Artikelkatalog zum Einfügen von Positionen */
   articles?: ArticleOption[];
   /** Kopf- und Fußtexte zum Einfügen */

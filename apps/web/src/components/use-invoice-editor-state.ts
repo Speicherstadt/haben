@@ -146,6 +146,8 @@ function editorProps({
   corrects,
   bundesland,
   kleinunternehmer,
+  kleinunternehmerStand,
+  replaces = null,
   articles = [],
   textBlocks = [],
   units = [],
@@ -179,6 +181,8 @@ function editorProps({
     corrects,
     bundesland,
     kleinunternehmer,
+    kleinunternehmerStand,
+    replaces,
     articles,
     textBlocks,
     units,
@@ -209,6 +213,7 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Invoice
   /** Offener Dialog „Neuer Artikel“ und die Position, die ihn danach übernimmt */
   const [newArticle, setNewArticle] = useState<{ lineKey: number; prefill: ArticlePrefill } | null>(null);
   const [issueDate, setIssueDate] = useState(initial.issueDate);
+  const [dateInvalid, setDateInvalid] = useState(false);
   const [serviceFrom, setServiceFrom] = useState(initial.serviceFrom ?? "");
   const [serviceTo, setServiceTo] = useState(initial.serviceTo ?? "");
   const [paymentTermDays, setPaymentTermDays] = useState(String(initial.paymentTermDays));
@@ -234,6 +239,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Invoice
     setNewArticle,
     issueDate,
     setIssueDate,
+    hasIssueDate: Boolean(issueDate) && !dateInvalid,
+    setDateInvalid,
     serviceFrom,
     setServiceFrom,
     serviceTo,

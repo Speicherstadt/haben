@@ -8,6 +8,7 @@ import { elsterNotice, jahresergebnisFakt } from "../../../lib/elster.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getMeinElsterWerte, submitAnnualReturn } from "../../../server/functions/annual.ts";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 export type Form = "ust" | "euer";
 
@@ -36,6 +37,7 @@ export function SubmitPanel({
 }) {
   const router = useRouter();
   const submit = useServerFn(submitAnnualReturn);
+  const abwarten = useElsterAuftrag();
   const loadWerte = useServerFn(getMeinElsterWerte);
   const { busy, notice, setNotice, run } = useAction();
   const blocked = Boolean(sperrgrund);
@@ -63,7 +65,7 @@ export function SubmitPanel({
       footer="Erst mit „Nur prüfen“ oder einer Testübermittlung prüft ERiC die Daten gegen die Vorgaben des Jahres. Die PIN wird nicht gespeichert."
       onSubmit={(kind, pin) =>
         run(async () => {
-          const result = await submit({ data: { form, year: data.year, kind, pin, berichtigung } });
+          const result = await abwarten(submit({ data: { form, year: data.year, kind, pin, berichtigung } }));
           setNotice(elsterNotice(kind, result, "Übermittelt."));
           await router.invalidate();
         })
