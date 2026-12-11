@@ -990,7 +990,9 @@ section.elster-zu { gap: 4px; }
   .form-section-zu > details > summary { padding-left: 16px; padding-right: 16px; }
   .form-section-inhalt { padding-left: 16px; padding-right: 16px; }
 }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+/* Felder stehen auf jeder Breite in zwei Spalten wie .form-row.cols-2 (DESIGN.md, Seitenbreite); ein langes Feld mit gridColumn 1 / -1 über beide */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .form-grid { grid-template-columns: minmax(0, 1fr); } }
 .checkbox { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .checkbox input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
 /* Kontrollkästchen mit Hinweis: Der Hinweis steht außerhalb des Labels (sonst zählte er zum Namen) und gehört per aria-describedby dazu.
