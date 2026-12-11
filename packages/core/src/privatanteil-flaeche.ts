@@ -26,7 +26,7 @@ export const flaecheMoeglich = (category: string | null | undefined) => category
 
 /** Wie die Kategorie in der Meldung heißt: die Kontobezeichnung aus kontenplan.ts, sonst der Schlüssel */
 const kategorieName = (category: string | null) =>
-  (EXPENSE_CATEGORIES as Partial<Record<string, { label: string }>>)[category ?? ""]?.label ?? category ?? "dieser Kategorie";
+  category ? ((EXPENSE_CATEGORIES as Partial<Record<string, { label: string }>>)[category]?.label ?? category) : "diese Kategorie";
 
 /** Warum es bei dieser Kategorie keinen Privatanteil nach Fläche gibt; der Satz nennt die Kategorie, um die es geht (#2853) */
 export const flaecheZeileText = (category: string | null): string =>
