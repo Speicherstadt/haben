@@ -156,7 +156,7 @@ test("Auftragsbestätigungen lassen sich ohne die Angebote ausblenden", async ()
   const karte = page.getByRole("region", { name: "Bereiche im Menü" });
   const verkauf = karte.getByRole("checkbox", { name: "Verkauf", exact: true });
   const auftragsbestaetigungen = karte.getByRole("checkbox", { name: "Auftragsbestätigungen", exact: true });
-  await expect(auftragsbestaetigungen).toHaveAccessibleDescription("Mit den Lieferscheinen und dem Knopf am Angebot");
+  await expect(auftragsbestaetigungen).toHaveAccessibleDescription("Blendet auch die Lieferscheine und die Knöpfe am Angebot aus");
   await auftragsbestaetigungen.uncheck();
   await expect(page.getByText("Auftragsbestätigungen ist ausgeblendet.")).toBeVisible();
   // Nur ein Teil der Gruppe ist ausgeblendet: Der Schalter der Gruppe steht halb
@@ -191,7 +191,8 @@ test("Einstellungen › Bereiche schaltet die Archivsuche der Schnellsuche (#211
 
 test("Die fünf neuen Bereiche sind sichtbar und lassen sich ein- und ausblenden", async () => {
   await gehe(page, "/einstellungen?bereich=bereiche");
-  const karte = page.getByRole("region", { name: "Bereiche im Menü" });
+  // Rechnungen schreiben und Mahnwesen stehen in der Karte „Funktionen“, die übrigen bei den Menüpunkten
+  const karte = page.getByRole("main");
   const seiten = [
     ["Artikel", "/artikel"],
     ["Zeiteinträge", "/leistungen"],
@@ -236,8 +237,9 @@ test("Die fünf neuen Bereiche sind sichtbar und lassen sich ein- und ausblenden
     const schalter = karte.getByRole("checkbox", { name, exact: true });
     await expect(schalter).not.toBeChecked();
     await schalter.check();
-    await expect(schalter).toBeEnabled();
   }
+  // Gespeichert wird nacheinander; die Meldung des letzten Klicks kommt erst, wenn alles gespeichert ist
+  await expect(page.getByText("Textbausteine steht wieder im Menü.")).toBeVisible();
   await gehe(page, "/rechnungen");
   await expect(page.getByRole("link", { name: "Neue Rechnung" })).toHaveCount(2);
   await expect(reiter.getByRole("link", { name: "Mahnwesen" })).toBeVisible();

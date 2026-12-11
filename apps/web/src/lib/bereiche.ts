@@ -17,9 +17,9 @@ export type FunktionId = (typeof FUNKTIONEN)[number]["id"];
 
 /** Was ein Menüpunkt außer sich selbst ausblendet */
 export const MENUEPUNKT_WIRKUNG: Readonly<Record<string, string>> = {
-  "/auftragsbestaetigungen": "Mit den Lieferscheinen und dem Knopf am Angebot",
-  "/leistungen": "Mit dem Knopf am Kontakt",
-  "/textbausteine": "Mit dem Link in den Firmendaten",
+  "/auftragsbestaetigungen": "Blendet auch die Lieferscheine und die Knöpfe am Angebot aus",
+  "/leistungen": "Blendet auch den Knopf am Kontakt aus",
+  "/textbausteine": "Blendet auch den Link in den Firmendaten aus",
 };
 
 /** Alles, was sich ausblenden lässt: die Funktionen und jeder Menüpunkt ohne `fest` */

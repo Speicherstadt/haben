@@ -233,8 +233,8 @@ export function BereichFragen({ bereiche, setzen }: { bereiche: Antworten["berei
   return (
     <>
       <p className="small muted" style={{ margin: 0 }}>
-        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleibt es, wie es ist. Daten, Auswertungen und Links bleiben,
-        und unter Einstellungen › Bereiche schaltest du es jederzeit wieder ein.
+        Was du mit „Nein“ beantwortest, verschwindet nur aus dem Menü; bei „Weiß ich noch nicht“ bleiben die Menüpunkte, wie sie sind. Daten, Auswertungen und
+        Links bleiben, und unter Einstellungen › Bereiche schaltest du es jederzeit wieder ein.
       </p>
       {BEREICHE.map((bereich) => (
         <Frage

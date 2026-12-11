@@ -23,7 +23,7 @@ Seiten erscheinen sofort, Daten ab zwei Zeichen. Je Bereich stehen bis zu fünf 
 
 | Gruppe | Gesucht wird in |
 | --- | --- |
-| Seiten | Name der Seite und ihrer Gruppe, auch die Bereiche der Einstellungen (mit Untertext und Fachwörtern wie ERiC, DATEV, MCP oder Handelsregister) und [eigene Seiten](eigene-seiten.md), ohne [ausgeblendete Bereiche](einrichtung.md#bereiche-ausblenden) |
+| Seiten | Name der Seite und ihrer Gruppe, auch die Bereiche der Einstellungen (mit Untertext und Fachwörtern wie ERiC, DATEV, MCP oder Handelsregister) und [eigene Seiten](eigene-seiten.md), ohne [ausgeblendete Menüpunkte](einrichtung.md#bereiche-ausblenden) |
 | Kontakte, ohne archivierte | Name, Kunden- und Lieferantennummer, E-Mail, Ort, USt-IdNr., DATEV-Debitor und -Kreditor, Ende der IBAN ab vier Ziffern, Name und E-Mail der Ansprechpartner |
 | Rechnungen | Nummer, Kunde, Bestellnummer, eigene Auftragsnummer, Betrag, Datum; Positionen (Bezeichnung, Beschreibung, Artikelnummer), Einleitung, Hinweis, Lieferscheinnummer, Text im Original-PDF einer [übernommenen Rechnung](umzug.md#schritt-3-offene-posten-übernehmen) |
 | Angebote | Nummer, Kunde, Betrag, Datum; Positionen, Einleitung, Hinweis |
@@ -64,7 +64,7 @@ Eine Aktion öffnet nur das Formular, gespeichert oder gesendet wird nichts:
 
 **Tastenkürzel anzeigen** öffnet die [Übersicht der Tastenkürzel](barrierefreiheit.md#mit-der-tastatur-bedienen), am Handy der einzige Weg dorthin.
 
-Aktionen für [ausgeblendete Bereiche](einrichtung.md#bereiche-ausblenden) fehlen; ohne „Rechnungen schreiben“ auch **Neue Rechnung**. Ist die Seite schon offen, fallen bei Belegen, Bankumsätzen und Zeiteinträgen die gesetzten Filter weg; ein Formular, das du gerade ausfüllst, bleibt stehen.
+Aktionen für [ausgeblendete Menüpunkte](einrichtung.md#bereiche-ausblenden) fehlen; ohne „Rechnungen schreiben“ auch **Neue Rechnung**. Ist die Seite schon offen, fallen bei Belegen, Bankumsätzen und Zeiteinträgen die gesetzten Filter weg; ein Formular, das du gerade ausfüllst, bleibt stehen.
 
 ## Zuletzt angesehen
 

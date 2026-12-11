@@ -284,6 +284,15 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     },
   );
 
+  it("übersetzt die Fragen einer Datei älterer Versionen in ihre Menüpunkte, feste und unbekannte fallen weg", async () => {
+    const { einrichtungUebernehmen } = await import("../stammdaten/uebernahme.ts");
+    const { withActor } = await import("../../db/actor.ts");
+    await withActor(actor, (tx) =>
+      einrichtungUebernehmen(tx, { ausgeblendeteBereiche: ["anlagen", "mahnwesen", "/rechnungen", "gibtsnicht"], fragenAt: null, offen: [] }),
+    );
+    expect((await sql`select ausgeblendete_bereiche from einrichtung`)[0]!.ausgeblendete_bereiche).toEqual(["/anlagen", "/darlehen", "mahnwesen"]);
+  });
+
   it("wartet auf eine gleichzeitige Änderung der Fußzeile, damit zusammengeführt keine fünfte Spalte entsteht (#1651)", async () => {
     await testinstanz();
     const zip = await exportierenUndNeu();
