@@ -203,6 +203,26 @@ describe("Umsatzsteuererklärung (E50)", () => {
     expect(tag(nurLuftfahrt, "E3103902")).toBe("200");
   });
 
+  it("verliert § 4 Nr. 2 bis 7 nicht, wenn eine Gutschrift zur Ausfuhr Kz 43 auf 0 bringt (#2883)", () => {
+    // Ausfuhr −100,30 € (Gutschrift) und Luftfahrt 100,50 €: Kz 43 der Voranmeldungen 0 €, die Zeilen der Erklärung nicht
+    const figures = {
+      base19: 0,
+      tax19: 0,
+      base7: 0,
+      tax7: 0,
+      vorsteuer: 0,
+      vorauszahlungen: 0,
+      kz43: 0,
+      kz43Nr2bis7: 10_000,
+      kz43Nr2bis7Vorschrift: "4 Nr. 2",
+    };
+    expect(ustErklaerungLeer(figures)).toBe(false);
+    const xml = buildUstErklaerungXml({ ...base, year: 2025, versteuerung: "soll", figures });
+    expect(checkXml(xml)).toBeUndefined();
+    expect(tag(xml, "E3103801")).toBe("-100");
+    expect(tag(xml, "E3103902")).toBe("100");
+  });
+
   it("schreibt steuerfreie Umsätze ohne Vorsteuerabzug in die Zeilen 46 und 47, 2024 mit Summenzeile", () => {
     const xml = buildUstErklaerungXml({
       ...base,
