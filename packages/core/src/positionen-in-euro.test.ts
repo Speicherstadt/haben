@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { positionenInEuro } from "./positionen-in-euro.ts";
-import type { Belegposition } from "./positionen.ts";
 
-const zeile = (position: number, category: string, originalNet: number, parentId: number | null = null): Belegposition => ({
+const zeile = (position: number, category: string, originalNet: number, parentId: number | null = null) => ({
   position,
   category,
   originalNet,
@@ -29,6 +28,17 @@ describe("Eurobeträge der Entnahme bei einem späteren Kurs", () => {
     expect(neu.map(({ net, tax }) => [net, tax])).toEqual([
       [v * 7014, v * 1332],
       [v * 986, v * 188],
+    ]);
+  });
+
+  it("verwendet bei mehrdeutigem Netto den gespeicherten Flächenschlüssel", () => {
+    const miete = zeile(1, "miete", 379);
+    const entnahme = { ...zeile(2, "privatentnahme", 252, 1), allocation: { kind: "area", business: 60_100, total: 100_000 } as const };
+    const neu = positionenInEuro([miete, entnahme], [satz(574, 109, 631, 120)]);
+    // 39,90 % und 40 % ergeben dieselben USD-Cent. Die Fläche entscheidet hier für 39,90 % von 1,09 € Steuer.
+    expect(neu.map(({ net, tax }) => [net, tax])).toEqual([
+      [344, 66],
+      [230, 43],
     ]);
   });
 

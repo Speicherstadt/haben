@@ -1,5 +1,7 @@
 import {
   betraegeAusPositionen,
+  mitSatzsteuer,
+  positionenInEuro,
   privatanteilDerPositionen,
   type BasisPoints,
   type Cents,
@@ -7,7 +9,6 @@ import {
   PRIVATENTNAHME,
   type Prozent,
 } from "@haben/core";
-import { mitSteuer, positionenInEuro } from "./positionen-in-euro.ts";
 import { UserError } from "../../errors.ts";
 import { einzigePosition, ohnePlatz, positionenAusBeleg, type Belegposition, type NeuePosition } from "./positionen.ts";
 import type { PositionInput, SplitInput } from "./splits.ts";
@@ -68,6 +69,14 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
       ? { taxRate, net: 0, tax: 0, vorsteuerAnteil, originalNet: net, originalTax: tax }
       : { taxRate, net, tax, vorsteuerAnteil, originalNet: null, originalTax: null };
   });
+}
+
+/** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */
+function mitSteuer(positionen: readonly (Omit<NeuePosition, "tax"> & { tax?: Cents | null })[], euro: readonly Satzzeile[]): NeuePosition[] {
+  if (positionen.some((p) => p.tax != null && p.category !== PRIVATENTNAHME)) {
+    throw new UserError("Eine eigene Steuer gibt es nur an einer Privatentnahme; die Steuer der übrigen Positionen verteilt Haben.");
+  }
+  return mitSatzsteuer(positionen, euro);
 }
 
 /** Positionen der Eingabe mit den Euro-Beträgen je Satz (euroAmounts) */

@@ -1,42 +1,32 @@
-import {
-  allocateSplitTax,
-  bruttoAnteile,
-  bruttoAnteileNachBetrag,
-  bruttoDerEntnahme,
-  distribute,
-  flaechenSatz,
-  privatanteilInProzent,
-  roundHalfAwayFromZero,
-  type NettoSteuer,
-  type Cents,
-  type BasisPoints,
-  type ExpenseCategory,
-  PRIVATENTNAHME,
-} from "@haben/core";
-import { UserError } from "../../errors.ts";
-import type { NeuePosition } from "./positionen.ts";
+import { bruttoAnteile, bruttoAnteileNachBetrag, type NettoSteuer } from "./beleg-anteile.ts";
+import { allocateSplitTax } from "./document-split.ts";
+import { PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
+import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
+import { flaechenSatz, type Allocation } from "./privatanteil-flaeche.ts";
+import { bruttoDerEntnahme, privatanteilInProzent } from "./privatanteile.ts";
+import { distribute } from "./rabatt.ts";
 
-/**
- * Positionen mit Euro-Netto: die Steuer des Satzes verteilt allocateSplitTax nach Netto (#1976). Eine Entnahme mit eigener
- * Steuer (`tax`, vom Brutto abgespalten, #1975) behält sie, der Betrieb trägt den Rest.
- */
-export function mitSteuer(
-  positionen: readonly PositionMitOptionalerSteuer[],
-  euro: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
-): NeuePosition[] {
-  if (positionen.some((p) => p.tax != null && p.category !== PRIVATENTNAHME)) {
-    throw new UserError("Eine eigene Steuer gibt es nur an einer Privatentnahme; die Steuer der übrigen Positionen verteilt Haben.");
-  }
+type Position = {
+  category: string | null;
+  taxRate: BasisPoints;
+  net: Cents;
+  tax?: Cents | null;
+  originalNet?: Cents | null;
+  parentId?: number | null;
+  allocation?: Allocation | null;
+};
+type Satz = NettoSteuer & { taxRate: BasisPoints };
+
+/** Eine abgespaltene Entnahme behält ihre eigene Steuer, die übrigen Positionen teilen sich den Rest (#1976). */
+export function mitSatzsteuer<P extends Position>(positionen: readonly P[], saetze: readonly Satz[]): (Omit<P, "tax"> & { tax: Cents })[] {
   const verteilt = allocateSplitTax(
     positionen.map((p) => ({ category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, ...(p.tax != null ? { tax: p.tax } : {}) })),
-    euro.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
+    [...saetze],
   );
   return positionen.map((p, i) => ({ ...p, tax: verteilt[i]!.tax }));
 }
 
-type PositionMitOptionalerSteuer = Omit<NeuePosition, "tax"> & { tax?: Cents | null };
-
-function privateEuro(position: PositionMitOptionalerSteuer, original: NettoSteuer, euro: NettoSteuer): NettoSteuer {
+function privatanteilInEuro(position: Position, original: NettoSteuer, euro: NettoSteuer): NettoSteuer {
   const net = position.originalNet ?? position.net;
   if (!original.net || net === original.net) return net === 0 ? { net: 0, tax: 0 } : euro;
   const tax = roundHalfAwayFromZero((original.tax * net) / original.net);
@@ -45,12 +35,12 @@ function privateEuro(position: PositionMitOptionalerSteuer, original: NettoSteue
   return bruttoAnteileNachBetrag(euro, bruttoDerEntnahme(original, net), original.net + original.tax).private;
 }
 
-/** Erst die Beträge des Satzes auf ganze Positionen verteilen, dann eine verknüpfte Entnahme vom Euro-Brutto abspalten. */
-export function positionenInEuro(
-  positionen: readonly PositionMitOptionalerSteuer[],
-  saetze: readonly (NettoSteuer & { taxRate: BasisPoints; originalTax: Cents | null })[],
-): NeuePosition[] {
-  const ergebnis = positionen.map((p): PositionMitOptionalerSteuer => ({ ...p, net: 0, tax: null }));
+/**
+ * Erst die Beträge des Satzes auf die ganzen Positionen verteilen, dann eine verknüpfte Entnahme nach B2 vom Euro-Brutto
+ * abspalten. Für freie Entnahmen gilt weiter die Verteilung nach Netto (#2470, docs/adr/privatanteil-rundung.md).
+ */
+export function positionenInEuro<P extends Position>(positionen: readonly P[], saetze: readonly (Satz & { originalTax: Cents | null })[]) {
+  const ergebnis = positionen.map((p): Omit<P, "net" | "tax"> & { net: Cents; tax: Cents | null } => ({ ...p, net: 0, tax: null }));
   const lautBeleg = (i: number) => positionen[i]!.originalNet ?? positionen[i]!.net;
   for (const satz of saetze) {
     const indices = positionen.flatMap((p, i) => (p.taxRate === satz.taxRate ? [i] : []));
@@ -72,10 +62,10 @@ export function positionenInEuro(
       ergebnis[i]!.net = netto[k]!;
       const kind = kinder.get(i);
       if (kind === undefined) continue;
-      const privat = privateEuro(positionen[kind]!, { net: gewichte[k]!, tax: belegsteuer[k]! }, { net: netto[k]!, tax: steuer[k]! });
+      const privat = privatanteilInEuro(positionen[kind]!, { net: gewichte[k]!, tax: belegsteuer[k]! }, { net: netto[k]!, tax: steuer[k]! });
       ergebnis[i]!.net -= privat.net;
       Object.assign(ergebnis[kind]!, privat);
     }
   }
-  return mitSteuer(ergebnis, saetze);
+  return mitSatzsteuer(ergebnis, saetze);
 }
