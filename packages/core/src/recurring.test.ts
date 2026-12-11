@@ -71,6 +71,12 @@ describe("wiederkehrende Rechnungen", () => {
     expect(fillPlaceholders("Hosting {zeitraum}", { from: "2026-10-01", to: "2026-12-31" })).toBe("Hosting Oktober – Dezember 2026");
     expect(fillPlaceholders("{zeitraum}", { from: "2026-11-01", to: "2027-01-31" })).toBe("November 2026 – Januar 2027");
   });
+
+  it("höchstens 120 fällige Termine (TDD-Review #2966)", () => {
+    const termine = recurrenceDueDates("2010-01-15", "P1M", 15, "2026-12-11", null);
+    expect(termine).toHaveLength(120);
+    expect(termine.at(-1)).toBe("2019-12-15");
+  });
 });
 
 describe("wiederkehrende Rechnungen mit Dauer nach ISO 8601 (#1691)", () => {

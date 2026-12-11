@@ -99,6 +99,23 @@ describe("Vorschau", () => {
     ]);
   });
 
+  it("mehrere Posten an einem Tag ergeben einen Stand, den nach dem letzten (TDD-Review #2966)", () => {
+    const vorschau = liquiditaetsVorschau({
+      heute: HEUTE,
+      horizont: "4w",
+      start: 1_000_000,
+      posten: [
+        posten("2026-11-23", 300_000, "aus"),
+        posten("2026-11-23", 100_000, "ein", { quelle: { art: "rechnung", id: "zweiter" } }),
+        posten("2026-11-24", 50_000, "aus"),
+      ],
+    });
+    expect(vorschau.verlauf).toEqual([
+      { datum: "2026-11-23", stand: 800_000 },
+      { datum: "2026-11-24", stand: 750_000 },
+    ]);
+  });
+
   it("summiert je Woche, trägt den Stand weiter und findet den Tiefpunkt", () => {
     const vorschau = liquiditaetsVorschau({
       heute: HEUTE,

@@ -181,6 +181,14 @@ describe("Auszeichnung per Knopf", () => {
     expect(fertig("{jahr}[Nachtrag] offen", "bold")).toBe("2026Nachtrag offen");
   });
 
+  it("nimmt mehrere Platzhalter direkt hinter dem Wort alle in die Auszeichnung (TDD-Review #2966)", () => {
+    // Ohne den zweiten stünde `*Wartung{monat}*{jahr}` nach dem Ersetzen als `*WartungNovember*2026` da; vor der Ziffer schließt nichts
+    expect(toggle("[Wartung]{monat}{jahr}", "bold")).toBe("*Wartung{monat}{jahr}*");
+    expect(plainFormattedText(fillPlaceholders(toggle("[Wartung]{monat}{jahr}", "bold") ?? "", { from: "2026-11-01", to: "2026-11-30" }))).toBe(
+      "WartungNovember2026",
+    );
+  });
+
   it("hält auch einen Punkt neben dem Platzhalter zusammen, sonst stehen nach dem Ersetzen die Zeichen auf dem Beleg", () => {
     const november = { from: "2026-11-01", to: "2026-11-30" };
     const fertig = (text: string, style: TextStyle) => plainFormattedText(fillPlaceholders(toggle(text, style) ?? "", november));
