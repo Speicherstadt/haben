@@ -1,0 +1,64 @@
+/*
+ * Kein `let` (docs/entwicklung.md, Konventionen, „Funktional statt objektorientiert“): Werte entstehen mit `const` aus
+ * Ausdrücken. Gesucht wird im Syntaxbaum von oxc-parser, nicht im Text, damit `let` in Zeichenketten und Kommentaren
+ * nicht zählt; jede Form zählt: `let x`, `for (let …)`, `let [a] =`, `let { a } =`. Der TypeScript-Compiler ab Version 7
+ * parst nur noch in seinem Go-Prozess, oxc-parser läuft im selben Prozess und prüft schon scripts/einheiten/.
+ * Ältere Stellen stehen in altstellen.json, je Datei die Deklaration (`let` und die Namen) mit ihrer Anzahl; ein
+ * Biome-Plugin (GritQL) kennt keine solche Liste.
+ */
+
+import { parseSync } from "oxc-parser";
+import { type Allowed, excessFindings, type Finding, removableEntries } from "../altstellen/altstellen.ts";
+
+export type Report = { file: string; message: string };
+
+type Knoten = { start: number; end: number; typeAnnotation?: { start: number } | null };
+type Deklaration = { kind: string; start: number; declarations: { id: Knoten }[] };
+
+/** Die Namen ohne Typangabe, Leerraum zusammengefasst: `let x: number = 1, [a, b] = l` → `x, [a, b]` */
+const namen = (code: string, deklaration: Deklaration) =>
+  deklaration.declarations
+    .map(({ id }) =>
+      code
+        .slice(id.start, id.typeAnnotation?.start ?? id.end)
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .join(", ");
+
+const istLet = (wert: object): wert is Deklaration => (wert as { type?: unknown }).type === "VariableDeclaration" && (wert as Deklaration).kind === "let";
+
+/** Alle `let`-Deklarationen unter einem Knoten des Syntaxbaums, auch verschachtelte */
+const letKnoten = (wert: unknown): Deklaration[] => {
+  if (Array.isArray(wert)) return wert.flatMap(letKnoten);
+  if (wert === null || typeof wert !== "object") return [];
+  return [...(istLet(wert) ? [wert] : []), ...Object.values(wert).flatMap(letKnoten)];
+};
+
+/** Jede `let`-Deklaration mit Zeile, nach ihrer Stelle im Code; `datei` bestimmt nur die Sprache (TS, TSX, JS) */
+export function letDeklarationen(datei: string, code: string): Finding[] {
+  return letKnoten(parseSync(datei, code).program)
+    .sort((a, b) => a.start - b.start)
+    .map((deklaration) => ({
+      line: code.slice(0, deklaration.start).split("\n").length,
+      declaration: `let ${namen(code, deklaration)}`,
+    }));
+}
+
+const WEG = "`const`, Ausdrücke, map/filter/reduce/Array.from oder eine Funktion, die den Wert zurückgibt";
+
+/** Fehler: `let`, die in ihrer Datei öfter vorkommen, als altstellen.json erlaubt */
+export function neueLet(found: Record<string, Finding[]>, allowed: Allowed): Report[] {
+  return excessFindings(found, allowed).map(({ file, line, declaration, count, allowed: limit }) => ({
+    file: `${file}:${line}`,
+    message: `\`${declaration}\`: kein \`let\` (${count}× in der Datei, erlaubt ${limit}). Stattdessen ${WEG}.`,
+  }));
+}
+
+/** Hinweis: Einträge in altstellen.json, die seltener oder nicht mehr vorkommen */
+export function entbehrlicheAltstellen(found: Record<string, Finding[]>, allowed: Allowed): Report[] {
+  return removableEntries(found, allowed).map(({ file, declaration, count, allowed: limit }) => ({
+    file,
+    message: `\`${declaration}\` noch ${count}× statt ${limit}×: kann mit \`bun scripts/kein-let/pruefen.ts --aufraeumen\` aus altstellen.json.`,
+  }));
+}
