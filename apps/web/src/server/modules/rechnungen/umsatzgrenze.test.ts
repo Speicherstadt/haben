@@ -34,24 +34,28 @@ describe("Kleinunternehmergrenze beim Festschreiben", () => {
 
   // #2014: Heute regelbesteuert, rechnet eine Rechnung nach § 19 eine Leistung von vor dem Wechsel ab
   const vorjahr = `${Number(today().slice(0, 4)) - 1}-12-15`;
+  const ausDemVorjahr = { ...rechnung, serviceFrom: vorjahr, serviceTo: vorjahr };
   const regel = { ...ku, kleinunternehmer: false };
 
   it("fragt nicht, wenn die Firma heute regelbesteuert ist und die Leistung im Vorjahr lag", async () => {
     const nieGefragt = vi.fn(stand);
-    await expect(pruefeUmsatzgrenze(tx, { ...rechnung, serviceFrom: vorjahr, serviceTo: vorjahr }, 200_000, regel, nieGefragt)).resolves.toBeUndefined();
+    await expect(pruefeUmsatzgrenze(tx, ausDemVorjahr, 200_000, regel, nieGefragt)).resolves.toBeUndefined();
     expect(nieGefragt).not.toHaveBeenCalled();
   });
 
-  // Wechsel mitten im Jahr: Die Grenze des laufenden Jahres gilt für die Leistung davor weiter (Abschn. 19.7 Abs. 1 Satz 2 UStAE)
-  it("fragt weiter, wenn die Leistung im laufenden Jahr lag", async () => {
-    await expect(pruefeUmsatzgrenze(tx, { ...rechnung, serviceFrom: null, serviceTo: null }, 200_000, regel, stand)).rejects.toThrow(UmsatzgrenzeError);
+  // Eine Leistung aus dem Jahr des Wechsels lehnt schon die Prüfung der Behandlung ab (kleinunternehmerFuerLeistungstag,
+  // Entscheidung in #2851; Postgres-Test „Wechsel mitten im Jahr“); bis hierher kommt nur eine aus einem Vorjahr
+  it("fragt nicht, wenn die Firma heute regelbesteuert ist, auch ohne Leistungsangabe", async () => {
+    const nieGefragt = vi.fn(stand);
+    await expect(pruefeUmsatzgrenze(tx, rechnung, 200_000, regel, nieGefragt)).resolves.toBeUndefined();
+    expect(nieGefragt).not.toHaveBeenCalled();
   });
 
   // Wer heute noch Kleinunternehmer ist, wird auch für eine Leistung aus dem Vorjahr gefragt: Das Entgelt fließt im
   // laufenden Jahr zu und zählt zu dessen Gesamtumsatz (Abschn. 19.1 Abs. 2, 19.3 UStAE); die Rückfrage entfällt nur bei
   // heute regelbesteuerter Firma (#2014, Vorgabe im Issue)
   it("fragt weiter, wenn die Firma heute Kleinunternehmer ist und die Leistung im Vorjahr lag", async () => {
-    await expect(pruefeUmsatzgrenze(tx, { ...rechnung, serviceFrom: vorjahr, serviceTo: vorjahr }, 200_000, ku, stand)).rejects.toThrow(UmsatzgrenzeError);
+    await expect(pruefeUmsatzgrenze(tx, ausDemVorjahr, 200_000, ku, stand)).rejects.toThrow(UmsatzgrenzeError);
   });
 
   // Im Build bündelt Nitro Plugins und Server Functions getrennt, jedes mit einer eigenen Kopie dieses Moduls; ein beim
