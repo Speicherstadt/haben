@@ -10,11 +10,11 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { KleinunternehmerHinweise } from "./KleinunternehmerHinweise.tsx";
 
-function vorjahr(netto: number) {
+function vorjahr(netto: number, jahr = 2027) {
   return renderToStaticMarkup(
     createElement(KleinunternehmerHinweise, {
       stand: {
-        jahr: 2027,
+        jahr,
         gruendungsjahr: false,
         aktuell: { netto: 0, ungeklaert: false },
         vorjahr: { netto, ungeklaert: false },
@@ -73,12 +73,16 @@ describe("Kleinunternehmerhinweis zur Vorjahresgrenze (#2844)", () => {
     const html = vorjahr(2_500_001);
     expect(html).toContain('href="/einstellungen?bereich=firma#company-tax"');
     expect(text(html)).toContain(
-      "Dann nimm in den Firmendaten den Haken „Kleinunternehmer nach § 19 UStG“ heraus und gib als Regelbesteuerung ab den 1. Januar 2027 an.",
+      "Dann nimm in den Firmendaten den Haken „Kleinunternehmer nach § 19 UStG“ heraus und trage bei „Regelbesteuerung ab“ den 1. Januar 2027 ein.",
     );
     expect(text(html)).toContain("Das geht nur, solange ab dem 1. Januar 2027 nichts gebucht, festgeschrieben oder gemeldet ist.");
+    // Das Jahr kommt aus dem Stand, nicht aus dem Text
+    const spaeter = text(vorjahr(2_500_001, 2028));
+    expect(spaeter).toContain("den 1. Januar 2028 ein.");
+    expect(spaeter).toContain("solange ab dem 1. Januar 2028 nichts gebucht");
   });
 
-  it("zeigt bei höchstens 25.000 Euro im Vorjahr weder Hinweis noch Link", () => {
+  it("zeigt ohne überschrittene Vorjahresgrenze weder Hinweis noch Link (die Grenze rechnet kleinunternehmerStand)", () => {
     expect(vorjahr(2_500_000)).toBe("");
   });
 

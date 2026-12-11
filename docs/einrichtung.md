@@ -350,7 +350,7 @@ Trage in den **Firmendaten** unter **Unternehmen** das **Gründungsdatum** ein. 
 | danach, wenn der Gesamtumsatz im Vorjahr höchstens 25.000 € betrug | 100.000 € im laufenden Jahr | 80.000 € (80 %) |
 | ohne Gründungsdatum | Haben rechnet mit 100.000 € für das laufende Jahr | 80.000 € (80 %) |
 
-Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er nennt den nächsten Schritt und verlinkt die Firmendaten: den Haken herausnehmen und als **Regelbesteuerung ab** den 1. Januar angeben. Das geht nur, solange ab dem 1. Januar nichts gebucht, festgeschrieben oder gemeldet ist ([Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung)).
+Ab 20.000 € weist die **Übersicht** auch auf die 25.000-€-Grenze für das Folgejahr hin. Liegt der erfasste Vorjahresumsatz über 25.000 €, erscheint ein Hinweis für das laufende Jahr. Er nennt den nächsten Schritt und verlinkt die Firmendaten: den Haken herausnehmen und bei **Regelbesteuerung ab** den 1. Januar eintragen. Das geht nur, solange ab dem 1. Januar nichts gebucht, festgeschrieben oder gemeldet ist ([Wechsel zur Regelbesteuerung](#wechsel-zur-regelbesteuerung)).
 
 Was zum Gesamtumsatz zählt ([§ 19 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)), steht unter [Gesamtumsatz nach § 19 UStG](auswertungen.md#gesamtumsatz-nach--19-ustg). Anlagenverkäufe, die du als normale Rechnung erfasst hast, erkennt Haben nicht; prüfe den Betrag dann selbst.
 
