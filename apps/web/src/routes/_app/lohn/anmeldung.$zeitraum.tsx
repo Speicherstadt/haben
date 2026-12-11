@@ -26,6 +26,7 @@ import { getLsta, saveLstaTurnusFn, submitLstaFn } from "../../../server/functio
 import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { zeitraumSchritt } from "../../../lib/jahre.ts";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 export const Route = createFileRoute("/_app/lohn/anmeldung/$zeitraum")({
   loader: ({ params }) => {
@@ -286,13 +287,14 @@ function Turnus({ data }: { data: Data }) {
 function Senden({ data }: { data: Data }) {
   const router = useRouter();
   const submit = useServerFn(submitLstaFn);
+  const abwarten = useElsterAuftrag();
   const action = useAction();
   const { naechste } = data;
   const fehler = data.issues.some((i) => i.tone === "error");
 
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await submit({ data: { zeitraum: data.zeitraum, kind, pin } });
+      const result = await abwarten(submit({ data: { zeitraum: data.zeitraum, kind, pin } }));
       await router.invalidate();
       action.setNotice(elsterNotice(kind, result, naechste?.berichtigt ? "Berichtigte Anmeldung übermittelt." : "Anmeldung an das Finanzamt übermittelt."));
     });

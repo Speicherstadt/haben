@@ -3,7 +3,7 @@ import { filePickerPruefen } from "./dateiauswahl.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { periodKey, periodLabel } from "@haben/core";
 import { naechsterTermin } from "@haben/elster/vorauszahlung-zeitraum";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -817,6 +817,60 @@ test("Voranmeldung außerhalb von Haben abgegeben: Kz 83 laut Protokoll aus der 
   );
   await expect(page.getByRole("region", { name: `Verlauf August ${year}` })).toContainText("Kz 83 190,17");
   await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toContainText("Offen 190,17");
+});
+
+test("Voranmeldung außerhalb von Haben abgegeben: in der alten Buchhaltung bezahlt, auch die Berichtigung (#2649)", async () => {
+  // September vor zwei Jahren, Werte von Hand wie aus der alten Buchhaltung; die Zahlung steht im übernommenen Journal
+  const year = YEAR - 2;
+  const vermerken = async (tag: string, ticket: string, kz83: string, datei: string) => {
+    const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
+    await vermerk.getByLabel("Tag der Abgabe").fill(tag);
+    await vermerk.getByLabel("Transferticket").fill(ticket);
+    await vermerk.getByLabel("Kz 83 laut Protokoll").fill(kz83);
+    await vermerk
+      .locator('input[type="file"]')
+      .setInputFiles({ name: datei, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% ${datei}\n%%EOF\n`) });
+    return vermerk;
+  };
+  const haken = (vermerk: Locator) => vermerk.getByRole("checkbox", { name: "In der alten Buchhaltung bezahlt (Zahlung im übernommenen Journal)" });
+
+  await go(`/umsatzsteuer/${year}-09`);
+  await page.getByRole("button", { name: /^Werte von Hand ändern/ }).click();
+  await page.getByLabel("Steuerpflichtige Umsätze 19 %").fill("500,00");
+  await page.getByLabel("Begründung der Abweichung (Pflicht)").fill("Werte laut Übermittlungsprotokoll der alten Buchhaltung");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+
+  const vermerk = await vermerken(`${year}-10-12`, "et2649altbuch0926", "95,00", "Protokoll_September.pdf");
+  await expect(haken(vermerk)).not.toBeChecked();
+  await expect(haken(vermerk)).toHaveAccessibleDescription(/Die Voranmeldung wird dann kein offener Posten\./);
+  await haken(vermerk).check();
+  await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await faktenZeigen(page, "Tag der Abgabe", "Transferticket", "Kz 83", "Zahlung");
+  await expect(page.getByRole("dialog", { name: "Voranmeldung als abgegeben vermerken?" })).toContainText("in der alten Buchhaltung");
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText("Bezahlt in der alten Buchhaltung, daher kein offener Posten.")).toBeVisible();
+  await expect(page.getByText(`Abgegeben 12.10.${year} (vermerkt)`)).toBeVisible();
+  // Kein offener Posten: Die Seite zeigt keine Zahlung, die Übersicht keine Aufgabe
+  await expect(page.getByRole("region", { name: `Verlauf September ${year}` })).toContainText("Kz 83 95,00\u00a0€ · bezahlt in der alten Buchhaltung");
+  await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toHaveCount(0);
+
+  // Die Berichtigung, ebenfalls aus der alten Buchhaltung: Der Haken ist vorbelegt
+  await page.getByRole("button", { name: "Berichtigte Anmeldung anlegen", exact: true }).click();
+  await expect(page.getByText("Berichtigte Anmeldung angelegt.")).toBeVisible();
+  await page.getByLabel("Steuerpflichtige Umsätze 19 %").fill("600,00");
+  await page.getByLabel("Begründung der Abweichung (Pflicht)").fill("Berichtigt laut Übermittlungsprotokoll der alten Buchhaltung");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  const berichtigung = await vermerken(`${year}-11-05`, "et2649altbuch0926b", "114,00", "Protokoll_September_berichtigt.pdf");
+  await expect(haken(berichtigung)).toBeChecked();
+  await berichtigung.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText(`Abgegeben 05.11.${year} (vermerkt)`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toHaveCount(0);
+
+  await go("/");
+  await expect(page.getByText(new RegExp(`Umsatzsteuer September ${year}.* nicht bezahlt`))).toHaveCount(0);
 });
 
 test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungültiger Betrag meldet sich beim Speichern am Feld", async () => {

@@ -178,6 +178,7 @@ describe("mitAnlagenverzeichnis", () => {
     kontenrahmen: "SKR03",
     zeilen,
     bewirtungNichtAbziehbar: 0,
+    geschenkeNichtAbziehbar: 0,
     gewerbesteuerNichtAbziehbar: 0,
     quelle: quelle(sourceType, sourceId),
   });

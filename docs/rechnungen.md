@@ -27,7 +27,7 @@ Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellunge
 
 1. Unter **Rechnungen** auf **Neue Rechnung** klicken.
 2. **Kunde** wählen, nach Name, Kundennummer oder Ort suchen. Fehlt er, legst du ihn unten in der Liste mit **Neuen Kunden anlegen** an, ohne den Entwurf zu verlassen. Format und Skonto kommen vom Kontakt; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um.
-3. **Rechnungsdatum** und **Zahlungsziel in Tagen** (0 bis 120) eintragen; darunter steht die [Fälligkeit](rechnungen-zahlung.md#fälligkeit). Optional **Skonto** (siehe [Skonto](rechnungen-zahlung.md#skonto)).
+3. **Rechnungsdatum** und **Zahlungsziel in Tagen** (ganze Tage von 0 bis 120) eintragen; darunter steht die [Fälligkeit](rechnungen-zahlung.md#fälligkeit). Bei ungültiger Eingabe bleibt sie auch in der Blattvorschau leer, bis du den Wert korrigierst. Optional **Skonto** (siehe [Skonto](rechnungen-zahlung.md#skonto)).
 4. Unter **Umsatzsteuer** die steuerliche Behandlung wählen, im Normalfall „Regulär“ (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md)).
 5. Unter **Preise** netto oder brutto wählen (siehe [Netto- oder Bruttopreise](#nettopreise-oder-bruttopreise)). Vorgabe ist netto.
 6. Optional unter **Weitere Angaben**, eingeklappt:

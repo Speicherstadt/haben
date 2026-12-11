@@ -4,7 +4,15 @@ import { addDocumentEffects, documentEuer } from "./euer-beleg.ts";
 import { steuerEuerWirkung } from "./steuerzahlung.ts";
 import { darlehenEuerZeile } from "./darlehen.ts";
 import { istNichtSteuerbareDirekteinnahme, kategorieAnteil, kategorieArt, type DirektKategorie } from "./direkt-kategorie.ts";
-import { euerErgebnis, type EuerDepreciation, type EuerLineKey, type EuerPayment, type EuerResult, type EuerWithdrawals } from "./euer.ts";
+import {
+  euerErgebnis,
+  type EuerDepreciation,
+  type EuerLineKey,
+  type EuerNichtAbziehbar,
+  type EuerPayment,
+  type EuerResult,
+  type EuerWithdrawals,
+} from "./euer.ts";
 
 /* Die EÜR aus normalisierten Zahlungen (computeEuer); Typen, Ergebnis und CSV in euer.ts */
 
@@ -59,8 +67,7 @@ interface Sammlung {
   sums: Map<EuerLineKey, Cents>;
   monthlyIn: Cents[];
   monthlyOut: Cents[];
-  bewirtungNichtAbziehbar: Cents;
-  gewerbesteuerNichtAbziehbar: Cents;
+  nichtAbziehbar: EuerNichtAbziehbar;
   add: (key: EuerLineKey, amount: Cents) => void;
 }
 
@@ -70,8 +77,7 @@ function sammlung(): Sammlung {
     sums,
     monthlyIn: Array.from({ length: 12 }, () => 0),
     monthlyOut: Array.from({ length: 12 }, () => 0),
-    bewirtungNichtAbziehbar: 0,
-    gewerbesteuerNichtAbziehbar: 0,
+    nichtAbziehbar: { bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0 },
     add: (key, amount) => sums.set(key, (sums.get(key) ?? 0) + amount),
   };
 }
@@ -85,7 +91,8 @@ function belegZahlung(s: Sammlung, p: Netted & { kind: "document" }, month: numb
   }
   s.add("vorsteuer", beleg.vorsteuer);
   s.add("vereinnahmteUst", beleg.privateUst);
-  s.bewirtungNichtAbziehbar += beleg.bewirtungNichtAbziehbar;
+  s.nichtAbziehbar.bewirtungNichtAbziehbar += beleg.bewirtungNichtAbziehbar;
+  s.nichtAbziehbar.geschenkeNichtAbziehbar += beleg.geschenkeNichtAbziehbar;
 }
 
 /** Steuerzahlung oder -erstattung nach ihrer Wirkung in der EÜR */
@@ -107,7 +114,7 @@ function steuerZahlung(s: Sammlung, p: Netted & { kind: "steuer" }, month: numbe
       s.monthlyOut[month]! -= p.sum;
       break;
     case "nichtAbziehbar":
-      s.gewerbesteuerNichtAbziehbar -= p.sum;
+      s.nichtAbziehbar.gewerbesteuerNichtAbziehbar -= p.sum;
       break;
     // Private Steuern sind Entnahmen bzw. Einlagen; die zählt die Anlage EÜR aus den Privatkonten
     case "privat":
@@ -223,13 +230,5 @@ export function computeEuer(
     }
   }
 
-  return euerErgebnis(
-    year,
-    s.sums,
-    { einnahmen: s.monthlyIn, ausgaben: s.monthlyOut },
-    s.bewirtungNichtAbziehbar,
-    s.gewerbesteuerNichtAbziehbar,
-    depreciation,
-    withdrawals,
-  );
+  return euerErgebnis(year, s.sums, { einnahmen: s.monthlyIn, ausgaben: s.monthlyOut }, s.nichtAbziehbar, depreciation, withdrawals);
 }

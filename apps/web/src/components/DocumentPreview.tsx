@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
+import { scrollleisteMerken } from "../lib/seitensperre.ts";
 import { type PreviewConfig, type PreviewMode, INVOICE_PREVIEW, previewLayout, readPreviewMode, writePreviewMode } from "../lib/vorschau.ts";
 import { Icon } from "./Icon.tsx";
 import { PreviewDialog } from "./PreviewDialog.tsx";
@@ -91,8 +92,8 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
     // Safari und Firefox auf dem Mac fokussieren Knöpfe beim Klick nicht: Dann steht der Fokus auf <body>
     const active = document.activeElement;
     returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : triggerRef.current;
-    // Vor der Sperre messen, solange die Scrollleiste noch steht; fährt die Leiste gerade hinaus, ist sie schon weg
-    if (!overlayOpen) document.documentElement.style.setProperty("--page-scrollbar", `${window.innerWidth - document.documentElement.clientWidth}px`);
+    // Vor der Sperre messen, solange die Scrollleiste noch steht
+    scrollleisteMerken();
     setDesignOpen(withDesign);
     setOverlayRun((run) => run + 1);
     setOverlayOpen(true);

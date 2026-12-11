@@ -221,6 +221,7 @@ const alleEuerFelder: EuerFigures = {
   geschenke: 12_000,
   bewirtung: 21_000,
   bewirtungNichtAbziehbar: 9_000,
+  geschenkeNichtAbziehbar: 11_900,
   // Gewerbesteuer samt Nebenleistungen, Spalte „nicht abziehbar“ (§ 4 Abs. 5b EStG)
   gewerbesteuerNichtAbziehbar: 154_300,
   verpflegung: 4_200,

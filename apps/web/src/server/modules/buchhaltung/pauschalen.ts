@@ -2,6 +2,8 @@ import { isEinzelunternehmen } from "@haben/core";
 import { UserError } from "../../errors.ts";
 import {
   ACCOUNTS,
+  auslandsorte,
+  auslandsSaetze,
   entfernungspauschale,
   fahrtKilometergeld,
   fahrzeugLabel,
@@ -9,6 +11,7 @@ import {
   PAUSCHALE_KONTEN,
   REISETAG_LABEL,
   verpflegungBetrag,
+  verpflegungSaetze,
   type Cents,
   type Kontenrahmen,
   type PauschaleArt,
@@ -59,9 +62,8 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     date: isoDate,
     description: description.min(1, "Anlass und Ort fehlen"),
     tag: z.enum(["eintaegig", "anreise", "abreise", "ganztag"]),
-    fruehstueck: z.boolean().default(false),
-    mittag: z.boolean().default(false),
-    abend: z.boolean().default(false),
+    // Land oder Ort aus dem BMF-Schreiben des Jahres (auslandsorte), leer im Inland; ob es ihn gibt, prüft prepare
+    ausland: z.string().trim().max(120).default(""),
   }),
   z.object({
     art: z.literal("entfernung"),
@@ -170,16 +172,18 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
     }
     case "verpflegung": {
       if (input.date > today) throw new PauschaleError("Das Datum liegt in der Zukunft.");
-      const mahlzeiten = { fruehstueck: input.fruehstueck, mittag: input.mittag, abend: input.abend };
-      const amount = verpflegungBetrag(Number(input.date.slice(0, 4)), input.tag, mahlzeiten);
-      if (amount === 0) throw new PauschaleError("Nach Abzug der gestellten Mahlzeiten bleibt keine Pauschale.");
+      const year = Number(input.date.slice(0, 4));
+      const ausland = input.ausland ? auslandsSaetze(year, input.ausland) : null;
+      if (input.ausland && !ausland) throw new PauschaleError(`Für „${input.ausland}“ kennt Haben ${year} keinen Satz aus dem BMF-Schreiben.`);
+      const amount = verpflegungBetrag(ausland ?? verpflegungSaetze(year), input.tag);
       return {
         art: "verpflegung",
         date: input.date,
         description: input.description,
-        details: { tag: input.tag, ...mahlzeiten },
+        // Land und Fundstelle bleiben am Eigenbeleg (Archiv, pauschalen.csv)
+        details: { tag: input.tag, ...(ausland && { ausland: ausland.name, quelle: ausland.quelle }) },
         amount,
-        text: `Verpflegung ${input.description}: ${REISETAG_LABEL[input.tag]}`,
+        text: `Verpflegung ${input.description}: ${REISETAG_LABEL[input.tag]}${ausland ? `, ${ausland.name}` : ""}`,
       };
     }
   }
@@ -279,7 +283,7 @@ export async function reversePauschale(actor: string, id: string): Promise<void>
   });
 }
 
-/** Pauschalen eines Jahres, neueste zuerst, mit Summen je Art und den Homeoffice-Tagen */
+/** Pauschalen eines Jahres, neueste zuerst, mit Summen je Art, den Homeoffice-Tagen und den Auslandssätzen des Jahres */
 export async function listPauschalen(year: number) {
   const rows = await db
     .select()
@@ -302,5 +306,7 @@ export async function listPauschalen(year: number) {
       maxTage: satz?.maxTage ?? 0,
       proTag: satz?.proTag ?? 0,
     },
+    // Die Länder kommen mit den Daten statt aus @haben/core, damit nicht jedes Jahr im Bundle des Browsers steht
+    auslandsorte: auslandsorte(year),
   };
 }

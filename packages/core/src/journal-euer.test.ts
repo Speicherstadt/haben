@@ -42,7 +42,12 @@ function totals(...taxes: { rate: 1900 | 700 | 0; base: number }[]): InvoiceTota
 /** Die Zeilen der EÜR ungleich null, dazu die nachrichtlichen Beträge, wie euerAusZeilen sie liefert */
 function ausEuer(result: EuerResult): EuerAusJournal {
   const zeilen = Object.fromEntries([...result.einnahmen, ...result.ausgaben].filter((l) => l.amount !== 0).map((l) => [l.key, l.amount]));
-  return { zeilen, bewirtungNichtAbziehbar: result.bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar: result.gewerbesteuerNichtAbziehbar };
+  return {
+    zeilen,
+    bewirtungNichtAbziehbar: result.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: result.geschenkeNichtAbziehbar,
+    gewerbesteuerNichtAbziehbar: result.gewerbesteuerNichtAbziehbar,
+  };
 }
 
 const erwartet = (payments: EuerPayment[], depreciation?: EuerDepreciation, withdrawals?: EuerWithdrawals) =>

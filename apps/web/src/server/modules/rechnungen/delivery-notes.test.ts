@@ -17,7 +17,8 @@ vi.mock("@haben/dokumente", async (importOriginal) => {
 
 /** Lieferschein als eigener Beleg zur festgeschriebenen Auftragsbestätigung (#2479, Entscheidungen in #1572) */
 describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
-  let notes: typeof import("./delivery-notes.ts") & typeof import("./delivery-notes-read.ts");
+  let notes: typeof import("./delivery-notes.ts") & typeof import("./delivery-notes-read.ts") & typeof import("./delivery-note-error.ts");
+  let changes: typeof import("./delivery-note-changes.ts");
   let quotes: typeof import("./quotes.ts");
   let confirmations: typeof import("./order-confirmations.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
@@ -32,7 +33,12 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    notes = { ...(await import("./delivery-notes.ts")), ...(await import("./delivery-notes-read.ts")) };
+    notes = {
+      ...(await import("./delivery-notes.ts")),
+      ...(await import("./delivery-notes-read.ts")),
+      ...(await import("./delivery-note-error.ts")),
+    };
+    changes = await import("./delivery-note-changes.ts");
     quotes = await import("./quotes.ts");
     confirmations = await import("./order-confirmations.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -330,5 +336,188 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     await expect(notes.updateDeliveryNoteDraft(actor, id, input)).rejects.toBeInstanceOf(notes.DeliveryNoteLockedError);
     await expect(notes.deleteDeliveryNoteDraft(actor, id)).rejects.toBeInstanceOf(notes.DeliveryNoteLockedError);
     await expect(notes.deleteDeliveryNoteDraft(actor, crypto.randomUUID())).rejects.not.toBeInstanceOf(notes.DeliveryNoteLockedError);
+  });
+
+  it("übernimmt Lieferanschrift, Hinweis und Positionstext in die Korrektur", async () => {
+    const confirmation = await bestaetigung();
+    const address = { name: "Baustelle Nord", strasse: "Feldweg 1", plz: "24103", ort: "Kiel", land: "DE" };
+    const original = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", {
+      deliveryDate: "2026-10-07",
+      deliveryAddress: address,
+      note: "Bitte am Tor abgeben",
+      lines: [{ position: 2, quantity: 1_000, detail: "S/N 4711" }],
+    });
+    await notes.finalizeDeliveryNote(actor, original.id);
+    const correction = await changes.correctDeliveryNote(actor, original.id, "2026-10-08");
+    const draft = (await notes.getDeliveryNote(correction.id))!;
+    expect(draft).toMatchObject({ deliveryDate: "2026-10-07", deliveryAddress: address, note: "Bitte am Tor abgeben" });
+    expect(draft.lines.map((line) => [line.position, line.quantity, line.addedDetail])).toEqual([
+      [1, 0, ""],
+      [2, 1_000, "S/N 4711"],
+    ]);
+  });
+
+  it("Storno: der Lieferschein bleibt, seine Mengen zählen wieder als offen", async () => {
+    const { confirmation } = await ausAngebot();
+    const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.updateDeliveryNoteDraft(actor, first.id, {
+      issueDate: "2026-10-06",
+      deliveryDate: "2026-10-06",
+      note: "",
+      lines: [
+        { position: 1, quantity: 10_000 },
+        { position: 2, quantity: 4_000 },
+      ],
+    });
+    await notes.finalizeDeliveryNote(actor, first.id);
+
+    expect(await changes.cancelDeliveryNote(actor, first.id, "2026-10-10")).toEqual({ date: "2026-10-10" });
+    expect(await notes.getDeliveryNote(first.id)).toMatchObject({
+      status: "final",
+      number: "LS-2026-001",
+      cancelled: "2026-10-10",
+      replacedBy: null,
+    });
+    // Das PDF bleibt, die Stornozeile ist nur anhängbar
+    expect((await notes.deliveryNoteFile(first.id)).filename).toBe("Lieferschein-LS-2026-001.pdf");
+    await expect(sql`update delivery_note_cancellations set date = '2026-10-12'`).rejects.toThrow();
+    await expect(sql`delete from delivery_note_cancellations`).rejects.toThrow();
+
+    // Ein neuer Entwurf schlägt wieder die ganze Menge vor
+    const next = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-11");
+    expect(await mengen(next.id)).toEqual([
+      [1, "Steuergerät SG-200", 10_000, 0, 10_000],
+      [2, "Montagesatz", 4_000, 0, 4_000],
+    ]);
+    await expect(changes.cancelDeliveryNote(actor, first.id, "2026-10-11")).rejects.toThrow(/schon storniert/);
+    await expect(changes.correctDeliveryNote(actor, first.id, "2026-10-11")).rejects.toThrow(/schon storniert/);
+    expect((await notes.listDeliveryNotes({ confirmationId: confirmation.id })).map((n) => [n.number, n.status, n.cancelled])).toEqual([
+      [null, "draft", null],
+      ["LS-2026-001", "final", "2026-10-10"],
+    ]);
+  });
+
+  it("Korrektur ersetzt den alten Lieferschein; offene Mengen folgen dem neuen", async () => {
+    const { quote, confirmation } = await ausAngebot();
+    const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.updateDeliveryNoteDraft(actor, first.id, {
+      issueDate: "2026-10-06",
+      deliveryDate: "2026-10-06",
+      note: "Teillieferung",
+      lines: [{ position: 1, quantity: 10_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, first.id);
+
+    // Der Entwurf übernimmt die Mengen des alten; der ersetzte zählt dabei noch nicht als geliefert
+    const { id } = await changes.correctDeliveryNote(actor, first.id, "2026-10-08");
+    expect(await notes.getDeliveryNote(id)).toMatchObject({
+      status: "draft",
+      replaces: { id: first.id, number: "LS-2026-001" },
+    });
+    expect(await mengen(id)).toEqual([
+      [1, "Steuergerät SG-200", 10_000, 0, 10_000],
+      [2, "Montagesatz", 4_000, 0, 0],
+    ]);
+    // Ein zweiter Aufruf öffnet denselben Entwurf; stornieren geht erst, wenn er weg ist
+    expect(await changes.correctDeliveryNote(actor, first.id, "2026-10-09")).toEqual({ id });
+    await expect(changes.cancelDeliveryNote(actor, first.id, "2026-10-09")).rejects.toThrow(/Korrekturentwurf/);
+
+    await notes.updateDeliveryNoteDraft(actor, id, {
+      issueDate: "2026-10-09",
+      deliveryDate: "2026-10-06",
+      note: "",
+      lines: [{ position: 1, quantity: 6_000 }],
+    });
+    expect(await notes.finalizeDeliveryNote(actor, id)).toEqual({ id, number: "LS-2026-002" });
+    // Der Korrekturbezug steht im gespeicherten Dokument und damit im PDF
+    expect(seen.notes.at(-1)).toMatchObject({ replaces: { number: "LS-2026-001", date: "2026-10-06" } });
+    expect(await notes.getDeliveryNote(first.id)).toMatchObject({
+      status: "final",
+      number: "LS-2026-001",
+      cancelled: null,
+      replacedBy: { id, number: "LS-2026-002" },
+    });
+    expect(await notes.getDeliveryNote(id)).toMatchObject({ status: "final", number: "LS-2026-002", replaces: { id: first.id, number: "LS-2026-001" } });
+    // Nur der neue zählt als geliefert
+    const next = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-12");
+    expect((await mengen(next.id)).map((l) => [l[3], l[4]])).toEqual([
+      [6_000, 4_000],
+      [0, 4_000],
+    ]);
+    // Der neue hält die Antwort des Angebots fest, der ersetzte lässt sich nicht mehr ändern
+    await expect(quotes.setQuoteDecision(actor, quote.id, null)).rejects.toThrow(/Lieferschein LS-2026-002/);
+    await expect(changes.cancelDeliveryNote(actor, first.id, "2026-10-12")).rejects.toThrow(/ersetzt/);
+    await expect(changes.correctDeliveryNote(actor, first.id, "2026-10-12")).rejects.toThrow(/ersetzt/);
+    // Der neue lässt sich selbst korrigieren
+    expect((await notes.getDeliveryNote((await changes.correctDeliveryNote(actor, id, "2026-10-13")).id))!.replaces).toEqual({
+      id,
+      number: "LS-2026-002",
+    });
+    expect((await notes.listDeliveryNotes({ confirmationId: confirmation.id })).map((n) => [n.number, n.status, n.replacedBy, n.replacesNumber])).toEqual([
+      [null, "draft", null, "LS-2026-002"],
+      [null, "draft", null, null],
+      ["LS-2026-002", "final", null, "LS-2026-001"],
+      ["LS-2026-001", "final", "LS-2026-002", null],
+    ]);
+  });
+
+  it("Lieferstand zählt einen Korrekturentwurf nicht zusätzlich als Entwurf", async () => {
+    const confirmation = await bestaetigung();
+    const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.updateDeliveryNoteDraft(actor, first.id, {
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 6_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, first.id);
+    await changes.correctDeliveryNote(actor, first.id, "2026-10-06");
+    const state = (await notes.confirmationDeliveryState(confirmation.id))!;
+    expect(state.lines[0]).toMatchObject({ confirmed: 10_000, delivered: 6_000, inDrafts: 0, open: 4_000 });
+    expect(state.deliveryNotes).toEqual([
+      expect.objectContaining({ number: null, status: "draft" }),
+      expect.objectContaining({ number: "LS-2026-001", status: "final" }),
+    ]);
+  });
+
+  it("storniert gibt die Antwort des Angebots wieder frei", async () => {
+    const { quote, confirmation } = await ausAngebot();
+    const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.finalizeDeliveryNote(actor, id);
+    await expect(quotes.setQuoteDecision(actor, quote.id, null)).rejects.toThrow(/Lieferschein LS-2026-001/);
+    await changes.cancelDeliveryNote(actor, id, "2026-10-10");
+    await quotes.setQuoteDecision(actor, quote.id, null);
+    expect((await quotes.getQuote(quote.id))!.quote.decision).toBeNull();
+  });
+
+  it("Storno der Korrektur reaktiviert den ersetzten Lieferschein nicht", async () => {
+    const confirmation = await bestaetigung();
+    const original = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await notes.updateDeliveryNoteDraft(actor, original.id, {
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 10_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, original.id);
+
+    const correction = await changes.correctDeliveryNote(actor, original.id, "2026-10-06");
+    await notes.updateDeliveryNoteDraft(actor, correction.id, {
+      issueDate: "2026-10-06",
+      deliveryDate: "2026-10-05",
+      note: "",
+      lines: [{ position: 1, quantity: 6_000 }],
+    });
+    await notes.finalizeDeliveryNote(actor, correction.id);
+    await changes.cancelDeliveryNote(actor, correction.id, "2026-10-07");
+
+    const state = (await notes.confirmationDeliveryState(confirmation.id))!;
+    expect(state.lines[0]).toMatchObject({ confirmed: 10_000, delivered: 0, inDrafts: 0, open: 10_000 });
+    expect(state.deliveryNotes.map(({ number, status }) => [number, status])).toEqual([
+      ["LS-2026-002", "final"],
+      ["LS-2026-001", "final"],
+    ]);
+    expect(await notes.getDeliveryNote(correction.id)).toMatchObject({ cancelled: "2026-10-07" });
+    expect(await notes.getDeliveryNote(original.id)).toMatchObject({ replacedBy: { number: "LS-2026-002" } });
   });
 });
