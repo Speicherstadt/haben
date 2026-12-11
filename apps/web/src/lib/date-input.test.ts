@@ -68,6 +68,11 @@ describe("Kalender", () => {
     expect(start("abc")).toBe("2026-12-08");
   });
 
+  it.each(["2026-04", "2026-04-", "04.2026", ".04.2026"])("öffnet bei %s im erkennbaren Monat, ohne einen Tag zu übernehmen", (text) => {
+    expect(parseDateInput(text)).toBeNull();
+    expect(initialDay("2026-12-08", "2026-12-11", undefined, undefined, text)).toBe("2026-04-01");
+  });
+
   it("öffnet auf dem gewählten Tag, sonst heute, in die Grenzen gerückt", () => {
     expect(initialDay("2026-03-01", "2026-12-09")).toBe("2026-03-01");
     expect(initialDay("", "2026-12-09", undefined, "2026-11-14")).toBe("2026-11-14");
