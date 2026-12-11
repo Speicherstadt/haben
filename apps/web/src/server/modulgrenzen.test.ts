@@ -186,6 +186,7 @@ describe("Struktur der Module", () => {
         "pdf-anhang.ts",
         "crypto.ts",
         "csrf.ts",
+        "datei-entfernen.ts",
         "hot-reload.ts",
         "env.ts",
         "errors.ts",
