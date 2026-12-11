@@ -238,8 +238,9 @@ export interface AbspaltbarePosition extends AllocatedSplitLine {
  * löscht den Anteil, stellt den Betrag richtig und spaltet neu ab. Das eigene Konto bleibt an der Position.
  *
  * Einen Produktionsaufruf hat die Funktion derzeit nicht: Der Editor spaltet über `privatSatz` und `bruttoAnteile` ab
- * (-beleg-privatanteil.ts). Sie steht als exportierter Helfer des Kerns, und ihr Vertrag soll derselbe sein wie der Weg der
- * Ansicht — deshalb Nachkommastellen (#2391).
+ * (-beleg-privatanteil.ts). Beide Wege rechnen damit über dieselbe Regel (ADR `privatanteil-rundung.md`: Brutto der
+ * Entnahme kaufmännisch gerundet, betrieblich der Rest), deshalb derselbe Vertrag einschließlich der Nachkommastellen
+ * (#2391).
  */
 export function privatanteilAbspalten(positionen: readonly AbspaltbarePosition[], platz: number, prozent: Prozent): AbspaltbarePosition[] {
   const line = Number.isInteger(platz) ? positionen[platz - 1] : undefined;
