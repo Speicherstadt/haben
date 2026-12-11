@@ -157,6 +157,14 @@ describe.skipIf(!testDatabaseUrl)("§ 19 UStG nach dem Wechsel zur Regelbesteuer
     await expect(invoices.finalizeInvoice(actor, vortag.id, kleinunternehmerStand)).resolves.toMatchObject({ status: "final" });
   });
 
+  // Maintainer-Entscheidung zu #2851: Mitten im Jahr unterliegt auch ein vorher ausgeführter Umsatz der Regelbesteuerung
+  // (§ 19 Abs. 1 Satz 2 und 3 UStG). Im Vorjahr, damit der Wechseltag nie in der Zukunft liegt
+  it("Wechsel mitten im Jahr: eine Leistung vor dem Wechseltag desselben Jahres lässt sich nicht nach § 19 festschreiben", async () => {
+    const kunde = await nachDemWechsel("SKR03", "ist", `${year - 1}-06-01`);
+    const draft = await entwurf(kunde, { serviceFrom: null, serviceTo: `${year - 1}-05-20` });
+    await expect(invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand)).rejects.toThrow(/Kleinunternehmerregelung ist nicht eingeschaltet/);
+  });
+
   it("keine Rückfrage zur Kleinunternehmergrenze, wenn die Firma heute regelbesteuert ist", async () => {
     const kunde = await nachDemWechsel();
     const draft = await entwurf(kunde, { serviceFrom: null, serviceTo: dezember }, 30_000_00);

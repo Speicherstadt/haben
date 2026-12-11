@@ -193,3 +193,30 @@ describe("Kleinunternehmer am Leistungstag einer Rechnung (#2014)", () => {
     expect(kleinunternehmerNachWechsel({ ...stand, aktuell: true }, { belegdatum: "2027-01-08", leistungVon: "2026-12-15" })).toBeUndefined();
   });
 });
+
+// Maintainer-Entscheidung zu #2851: Mitten im Jahr unterliegt auch ein vorher ausgeführter, danach vereinnahmter Umsatz der
+// Regelbesteuerung (§ 19 Abs. 1 Satz 2 und 3 UStG); § 19 nach dem Wechsel nur für Leistungen aus einem früheren Kalenderjahr
+describe("Wechsel mitten im Jahr (#2014)", () => {
+  // Kleinunternehmer, am 10.06.2026 umgestellt mit „Regelbesteuerung ab 01.06.2026“
+  const mitten: KleinunternehmerStand = {
+    aenderungen: [
+      { date: "2025-03-01", value: true },
+      { date: "2026-06-01", value: false, ab: true },
+    ],
+    aktuell: false,
+  };
+
+  it("eine Leistung im Jahr des Wechsels fällt nicht mehr unter § 19, auch vor dem Wechseltag", () => {
+    expect(kleinunternehmerBeiLeistung(mitten, { belegdatum: "2026-06-20", leistungVon: null, leistungBis: "2026-05-20" })).toBe(false);
+    expect(kleinunternehmerNachWechsel(mitten, { belegdatum: "2026-06-20", leistungBis: "2026-05-20" })).toBe(false);
+  });
+
+  it("eine Leistung aus dem Vorjahr schon", () => {
+    expect(kleinunternehmerBeiLeistung(mitten, { belegdatum: "2026-06-20", leistungBis: "2025-12-15" })).toBe(true);
+  });
+
+  it("Wechsel zum 1. Januar: die Leistung vom 15.12. des Vorjahres bleibt nach § 19", () => {
+    const januar: KleinunternehmerStand = { ...mitten, aenderungen: [mitten.aenderungen[0]!, { date: "2026-01-01", value: false, ab: true }] };
+    expect(kleinunternehmerBeiLeistung(januar, { belegdatum: "2026-01-08", leistungBis: "2025-12-15" })).toBe(true);
+  });
+});
