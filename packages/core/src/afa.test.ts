@@ -60,6 +60,23 @@ describe("depreciationSchedule", () => {
     ]);
   });
 
+  it("Abgang eines Wirtschaftsguts mindert den Sammelposten nicht (§ 6 Abs. 2a Satz 3 EStG, TDD-Review #2966)", () => {
+    const rows = depreciationSchedule({
+      acquisitionDate: "2026-03-01",
+      cost: 100_000,
+      method: "sammelposten",
+      usefulLifeMonths: null,
+      disposalDate: "2027-06-30",
+    });
+    expect(rows.map(({ year, depreciation, disposal, closing }) => [year, depreciation, disposal, closing])).toEqual([
+      [2026, 20_000, 0, 80_000],
+      [2027, 20_000, 0, 60_000],
+      [2028, 20_000, 0, 40_000],
+      [2029, 20_000, 0, 20_000],
+      [2030, 20_000, 0, 0],
+    ]);
+  });
+
   it("Abgang: Abschreibung bis zum Monat des Abgangs, Rest als Restbuchwert", () => {
     const rows = depreciationSchedule({
       acquisitionDate: "2026-01-05",
