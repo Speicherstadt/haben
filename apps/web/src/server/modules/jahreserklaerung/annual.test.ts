@@ -90,7 +90,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     fields: {
       supplierName: string;
       documentDate: string;
-      category: "telefon" | "buero" | "software" | "wareneinkauf";
+      category: "telefon" | "buero" | "software" | "wareneinkauf" | "arbeitszimmer";
       payment: "bank" | "privat";
       net: number;
       tax: number;
@@ -658,6 +658,27 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     // Nur die Pauschale oder nur Belege: nichts zu sperren
     expect(doppelt({ ...euer, jahrespauschale: 126_000, figures: { ...euer.figures, arbeitszimmer: 126_000 } })).toHaveLength(0);
     expect(doppelt({ ...euer, jahrespauschale: 0, figures: { ...euer.figures, arbeitszimmer: 60_000 } })).toHaveLength(0);
+  });
+
+  // Entscheidung des Maintainers zu #2391: Belege auf dem Arbeitszimmer und die Jahrespauschale im selben Jahr sperren die
+  // Übermittlung. Auch eine Erstattung (Gutschrift über Nebenkosten) ist ein Beleg auf dem Arbeitszimmer: Neben der
+  // Pauschale ist sie so wenig abziehbar wie eine Rechnung (Nr. 6b Satz 3 „anstelle der Aufwendungen“), sonst minderte sie
+  // still die Pauschale in E6003101. Gerechnet: 1.260,00 € Pauschale − 150,00 € Erstattung = 1.110,00 € in E6003101.
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("%s, %s: eine Erstattung auf dem Arbeitszimmer neben der Jahrespauschale sperrt ebenso (#2391)", async (kontenrahmen, versteuerung) => {
+    await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+    await year2025();
+    const pauschalen = await import("../buchhaltung/pauschalen.ts");
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, TODAY);
+    await bookedDocument(41, { supplierName: "Stadtwerke", documentDate: "2025-06-10", category: "arbeitszimmer", payment: "privat", net: -12_605, tax: -2_395 });
+    const euer = await annual.euerYear(2025);
+    expect(euer.jahrespauschale).toBe(126_000);
+    expect(euer.figures.arbeitszimmer).toBe(126_000 - 12_605);
+    const { loadCompany } = await import("../stammdaten/index.ts");
+    const fehler = annual.euerIssues(await loadCompany(), euer).filter((i) => i.tone === "fehler" && /Jahrespauschale/.test(i.text));
+    expect(fehler).toHaveLength(1);
   });
 
   // Der Hinweis allein reicht nicht: Der Ausschluss muss auch in die Summe und in die Übermittlung gehen.
