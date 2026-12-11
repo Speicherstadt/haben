@@ -175,6 +175,7 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   expect(answer.status).toBe(403);
   expect(answer.text).toContain("Lesezugriff");
   await owner.reload();
+  await warteAufHydrierung(owner);
   await expect(owner.getByRole("button", { name: "Zurückziehen" }).first()).toBeVisible();
 
   // Der Inhaber sieht die Anmeldung und sperrt den Zugang; die Sitzung endet sofort

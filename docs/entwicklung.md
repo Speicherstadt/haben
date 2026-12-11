@@ -298,7 +298,7 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
 
 Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
 
-Den Service Worker der App blockieren beide Playwright-Konfigurationen, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
+Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
 In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 
