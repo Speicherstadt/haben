@@ -63,6 +63,13 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/Zukunft/);
   });
 
+  // Der Buchungstext steht im Journal, im DATEV-Export und in der Liste: Monatsnamen mit echtem Umlaut
+  it("nennt die Monate der Jahrespauschale im Buchungstext mit ihrem Namen (#2391)", async () => {
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [3, 4] }, today);
+    const [eintrag] = await sql`select description from journal_entries where id = ${row.journalEntryId}`;
+    expect(eintrag!.description).toBe("Arbeitszimmer 2025: Jahrespauschale, 2 Monate (März, April)");
+  });
+
   // Nr. 6c Satz 3 sagt "soweit": Nur die Monate mit Mittelpunkt nehmen die Tagespauschale heraus. Wer ab Juli den
   // Mittelpunkt hat, verliert die Tagespauschale fuer Januar bis Juni nicht (BMF 15.8.2023, Rn. 21).
   // Die Rechnung haengt nicht an der Datenbank, deshalb steht sie hier ohne Postgres.
