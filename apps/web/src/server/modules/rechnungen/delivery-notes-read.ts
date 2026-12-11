@@ -1,11 +1,11 @@
 import { deliveryRemainder, overDeliveries } from "@haben/core";
 import { buildDeliveryNoteDraftPdf } from "@haben/dokumente";
-import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { byReference, deliveredByConfirmation, draftContent, orderState, withDetail } from "./delivery-notes.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
-import { stornoUndErsatz } from "./delivery-notes-list.ts";
+import { enthaelt, stornoUndErsatz } from "./delivery-notes-list.ts";
 import type { ExternalReference } from "./external-reference.ts";
 
 /*
@@ -254,7 +254,7 @@ export async function listFinalDeliveryNotes(filter: { year?: number; search?: s
     .where(
       and(
         filter.year ? eq(finals.numberYear, filter.year) : undefined,
-        term ? or(...[finals.number, customer, confirmationNumber].map((field) => sql`strpos(lower(${field}), lower(${term})) > 0`)) : undefined,
+        term ? enthaelt([sql`${finals.number}`, customer, confirmationNumber], term) : undefined,
       ),
     )
     .orderBy(desc(finals.numberYear), desc(finals.numberCounter));

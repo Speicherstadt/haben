@@ -32,7 +32,8 @@ export async function stornoUndErsatz(ids: string[]) {
   return { cancelled: (id: string) => stornoAm.get(id) ?? null, replacedBy: (id: string) => ersatzOf.get(id) ?? null };
 }
 
-const enthaelt = (fields: SQL[], term: string) => or(...fields.map((field) => sql`strpos(lower(${field}), lower(${term})) > 0`));
+/** Ein Teil von einem der Felder, ohne Platzhalter wie bei LIKE */
+export const enthaelt = (fields: SQL[], term: string) => or(...fields.map((field) => sql`strpos(lower(${field}), lower(${term})) > 0`));
 
 /**
  * Seite aller Lieferscheine (#2927): Entwürfe zuerst, neueste vorn, dann die festgeschriebenen absteigend nach Nummer, wie
