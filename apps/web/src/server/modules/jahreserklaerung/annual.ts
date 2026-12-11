@@ -548,14 +548,15 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
       });
     }
   }
-  // Nr. 6b Satz 3 stellt die Pauschale „anstelle der Aufwendungen": Wer seinen Kostenanteil auf der Kategorie bucht
-  // UND die Pauschale, zaehlt beides als Betriebsausgabe. Die Anlage EÜR will die tatsaechlichen Aufwendungen dann in
-  // Zeile 65 in der Spalte „nicht abziehbar"; fuer das Arbeitszimmer fuehrt Haben sie nicht und muss wenigstens warnen.
+  // Nr. 6b Satz 3 stellt die Pauschale „anstelle der Aufwendungen“: Wer seinen Kostenanteil auf der Kategorie bucht
+  // UND die Pauschale, zählt beides als Betriebsausgabe. Die Anleitung zur Anlage EÜR 2025 (Zeile 65) will die
+  // tatsächlichen Aufwendungen dann als nicht abziehbar; diesen Ausweis führt Haben für das Arbeitszimmer nicht,
+  // deshalb sperrt es die Übermittlung, bis eine der beiden Buchungen aufgehoben ist.
   const beleganteil = arbeitszimmer - data.jahrespauschale;
   if (data.jahrespauschale > 0 && beleganteil > 0) {
     issues.push({
-      tone: "hinweis",
-      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale tritt an die Stelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); beides zusammen zählt die Kosten doppelt. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein; für das Arbeitszimmer führt Haben diese Spalte nicht. Prüfe mit der Steuerberatung, welcher der beiden Wege gilt, oder hebe eine der beiden Buchungen auf.`,
+      tone: "fehler",
+      text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale gibt es nur anstelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); die Anleitung zur Anlage EÜR (Zeile 65) führt die Aufwendungen dann als nicht abziehbar, das kann Haben für das Arbeitszimmer noch nicht. Hebe eine der beiden Buchungen auf: die Jahrespauschale unter Pauschalen oder die Belege mit der Kategorie Arbeitszimmer.`,
       link: "/pauschalen",
     });
   }

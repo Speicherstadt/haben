@@ -45,7 +45,7 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 
 Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für dieselben Monate: Nr. 6c Satz 3 EStG sagt „soweit". Das BMF-Schreiben vom 15.8.2023 grenzt den Ausschluss in Rn. 39 auf die Zeiträume ab, für die Nr. 6b abgezogen wird, und rechnet in Rn. 21 vor (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Beides darf gebucht sein; in die Anlage EÜR geht das Arbeitszimmer, und von der Tagespauschale fallen nur die Monate weg, in denen du den Mittelpunkt hattest. Die übrigen Monate bleiben. Die Jahreserklärung nennt dir die betroffenen Monate und den Betrag.
 
-Wer die tatsächlichen Kosten auf der Kategorie bucht und zusätzlich die Jahrespauschale, zählt seine Kosten doppelt: Nr. 6b Satz 3 stellt die Pauschale an die Stelle der Aufwendungen. Die Anlage EÜR trägt die Aufwendungen in diesem Fall in Zeile 65 in der Spalte „nicht abziehbar" ein; für das Arbeitszimmer führt Haben diese Spalte nicht und weist dich in der Jahreserklärung darauf hin.
+Tatsächliche Kosten auf der Kategorie Arbeitszimmer und die Jahrespauschale im selben Jahr gehen nicht zusammen: Nr. 6b Satz 3 gibt die Pauschale nur anstelle der Aufwendungen, und die Anleitung zur Anlage EÜR (Zeile 65) führt die Aufwendungen dann als nicht abziehbar. Diesen Ausweis kann Haben noch nicht; die Jahreserklärung sperrt deshalb die Übermittlung, bis du eine der beiden Buchungen aufhebst.
 
 ## Fahrten mit dem Privatfahrzeug
 
