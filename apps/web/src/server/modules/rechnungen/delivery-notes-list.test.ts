@@ -110,4 +110,28 @@ describe.skipIf(!testDatabaseUrl)("Liste der Lieferscheine (Postgres)", () => {
     expect(await gesucht("AB-2026-001")).toEqual([["LS-2026-001", "final", "Nordwerk Software GmbH"]]);
     expect((await list.listAllDeliveryNotes({ search: "gibt-es-nicht", limit: 50, offset: 0 })).total).toBe(0);
   });
+
+  it("findet einen Entwurf über die Nummer seiner Auftragsbestätigung", async () => {
+    await bestaetigung("Nordwerk Software GmbH");
+    const rheinpixel = await bestaetigung("Rheinpixel GmbH");
+    await notes.createDeliveryNoteDraft(actor, rheinpixel.id, "2026-10-07");
+
+    const seite = await list.listAllDeliveryNotes({ search: "ab-2026-002", limit: 50, offset: 0 });
+    expect(zeilen(seite).map((z) => z.slice(0, 3))).toEqual([[null, "draft", "Rheinpixel GmbH"]]);
+    expect(seite.total).toBe(1);
+  });
+
+  it("findet einen Korrekturentwurf über die Nummer, die er ersetzt, wie die Liste ihn nennt", async () => {
+    const nordwerk = await bestaetigung("Nordwerk Software GmbH");
+    const erster = await festgeschrieben(nordwerk.id, "2026-10-05");
+    await festgeschrieben((await bestaetigung("Rheinpixel GmbH")).id, "2026-10-06");
+    await changes.correctDeliveryNote(actor, erster, "2026-10-08");
+
+    const seite = await list.listAllDeliveryNotes({ search: "LS-2026-001", limit: 50, offset: 0 });
+    expect(zeilen(seite).map((z) => z.slice(0, 2))).toEqual([
+      ["LS-2026-001", "draft"],
+      ["LS-2026-001", "final"],
+    ]);
+    expect(seite.total).toBe(2);
+  });
 });
