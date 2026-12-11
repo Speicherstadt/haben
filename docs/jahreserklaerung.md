@@ -125,7 +125,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 
 [Investitionsabzugsbeträge](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) erfasst du im Anlagenverzeichnis. Haben übernimmt Abzug, Hinzurechnung und Herabsetzung in die Anlage EÜR.
 
-Nicht abgebildet sind Verpflegung im Ausland, Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen, nicht abziehbare Schuldzinsen (Anlage SZ, § 4 Abs. 4a EStG) und Rücklagen. Brauchst du davon etwas, gib die Anlage im ELSTER-Portal ab statt aus Haben.
+Nicht abgebildet sind Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen, nicht abziehbare Schuldzinsen (Anlage SZ, § 4 Abs. 4a EStG) und Rücklagen. Brauchst du davon etwas, gib die Anlage im ELSTER-Portal ab statt aus Haben.
 
 ### Anlage AVEÜR
 
