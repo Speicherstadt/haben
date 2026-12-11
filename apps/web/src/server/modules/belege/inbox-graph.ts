@@ -175,7 +175,8 @@ async function headers({ base, json }: Client, id: string): Promise<Buffer> {
   const sender = message.from?.emailAddress;
   const fallback: [string, string | undefined][] = [
     ["Message-ID", message.internetMessageId],
-    ["From", sender?.address ? (sender.name ? `${sender.name} <${sender.address}>` : sender.address) : undefined],
+    // Name in Anführungszeichen (RFC 5322, quoted-string): sonst läse mailparser „Shop: Buchhaltung“ als Gruppe ohne Adresse
+    ["From", sender?.address ? (sender.name ? `"${sender.name.replace(/["\\]/g, "\\$&")}" <${sender.address}>` : sender.address) : undefined],
     ["Subject", message.subject],
     ["Date", message.receivedDateTime ? new Date(message.receivedDateTime).toUTCString() : undefined],
   ];

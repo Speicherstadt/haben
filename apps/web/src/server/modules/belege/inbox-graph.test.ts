@@ -1,3 +1,4 @@
+import { simpleParser } from "mailparser";
 import { describe, expect, it } from "vitest";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
 import { graphConnector } from "./inbox-graph.ts";
@@ -176,7 +177,7 @@ describe("Belege per E-Mail über Microsoft Graph", () => {
     expect(source.tooLarge).toBe(true);
     // Vorhandene Kopfzeilen bleiben, fehlende kommen aus den Feldern der Mail, ohne Inhalt
     expect(source.bytes.toString()).toBe(
-      "Subject: Groß\r\nMessage-ID: <m/1@firma.example>\r\nFrom: Buchhaltung <stb@kanzlei.example>\r\nDate: Fri, 11 Dec 2026 09:00:00 GMT\r\n\r\n",
+      'Subject: Groß\r\nMessage-ID: <m/1@firma.example>\r\nFrom: "Buchhaltung" <stb@kanzlei.example>\r\nDate: Fri, 11 Dec 2026 09:00:00 GMT\r\n\r\n',
     );
   });
 
@@ -192,7 +193,7 @@ describe("Belege per E-Mail über Microsoft Graph", () => {
     const [a, b] = [await connection.source(1), await connection.source(2)];
     expect(a.tooLarge).toBe(true);
     expect(a.bytes.toString()).toContain("Message-ID: <m/1@firma.example>\r\n");
-    expect(a.bytes.toString()).toContain("From: Buchhaltung <intern@firma.example>\r\n");
+    expect(a.bytes.toString()).toContain('From: "Buchhaltung" <intern@firma.example>\r\n');
     expect(a.bytes.toString()).toContain("Subject: Groß\r\n");
     expect(a.bytes.toString()).toMatch(/\r\n\r\n$/);
     expect(b.bytes.toString()).toContain("Message-ID: <m2@firma.example>");
@@ -207,5 +208,27 @@ describe("Belege per E-Mail über Microsoft Graph", () => {
     await expect(forbidden.connect("Abgeholt")).rejects.toThrow(
       /Die App darf das Postfach rechnungen@firma\.example nicht lesen\. Prüfe die Berechtigung Mail\.ReadWrite .*\(TooManyRequests: throttled\)/,
     );
+  });
+
+  it("setzt den Namen des Absenders in Anführungszeichen, damit ein Doppelpunkt die Adresse nicht verschluckt", async () => {
+    const fetchFn = (async (input: string | URL | Request) => {
+      const path = decodeURIComponent(new URL(String(input)).pathname);
+      if (path.endsWith("/messages"))
+        return Response.json({ value: [{ id: "m1", from: { emailAddress: { address: "r@shop.example" } }, hasAttachments: true }] });
+      if (path.endsWith("/$value")) return new Response(`Subject: x\r\n\r\n${"x".repeat(MAX_MAIL_SIZE)}`);
+      if (path.endsWith("/messages/m1"))
+        return Response.json({
+          internetMessageHeaders: [],
+          internetMessageId: "<m1@firma.example>",
+          subject: "Rechnung",
+          from: { emailAddress: { name: 'Shop: "Buchhaltung"', address: "r@shop.example" } },
+          receivedDateTime: "2026-12-11T09:00:00Z",
+        });
+      throw new Error(`unerwartet ${String(input)}`);
+    }) as typeof fetch;
+    const connection = await graphConnector("rechnungen@firma.example", { tokenProvider: async () => "t", fetchFn })("INBOX");
+    await connection.unseen();
+    const mail = await simpleParser((await connection.source(1)).bytes);
+    expect(mail.from?.value[0]).toMatchObject({ address: "r@shop.example", name: 'Shop: "Buchhaltung"' });
   });
 });
