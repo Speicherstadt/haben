@@ -1,5 +1,5 @@
 /*
- * Altstellen je Datei, gemeinsam für die Prüfungen in scripts/raster/ und scripts/kein-let/: altstellen.json erlaubt je
+ * Altstellen je Datei, für die Prüfung in scripts/raster/: altstellen.json erlaubt je
  * Datei eine Stelle (etwa eine Deklaration) so oft, wie sie beim Erfassen vorkam. Gezählt wird je Datei, damit Verschieben
  * innerhalb der Datei kein Fehler ist; weniger als erlaubt ist ein Hinweis, `--aufraeumen` senkt dann die Zahl.
  */
