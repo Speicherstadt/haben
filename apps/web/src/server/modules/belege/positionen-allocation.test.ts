@@ -106,6 +106,27 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     });
   }
 
+  it("verwendet beim späteren Kurs die gespeicherte Fläche auch bei gerundet ganz privatem Netto in GBP", async () => {
+    await reset("SKR03");
+    const allocation = { kind: "area", business: 10_000, total: 100_000 } as const;
+    const fall = {
+      currency: "GBP",
+      amounts: [{ taxRate: 0, net: 0, tax: 0, originalNet: 5, originalTax: 0 }],
+      positions: [{ ...miete, net: 0 }, { ...entnahme, net: 5, allocation }],
+    } as Partial<Eingabe>;
+    const wartend = await beleg(fall);
+    const { storeExchangeRates } = await import("../stammdaten/index.ts");
+    await storeExchangeRates(actor, [{ currency: "GBP", month: "2026-12", rate: "0.80" }], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    // 0,05 GBP ergeben 0,06 €. Auf 90 % privat entfallen gerundet 0,05 €, auf die betriebliche Fläche 0,01 €.
+    for (const id of [wartend, await beleg(fall)]) {
+      expect(await geladen(id)).toEqual([
+        ["miete", 1, null, null],
+        ["privatentnahme", 5, 1, allocation],
+      ]);
+    }
+  });
+
   it("Duplikat einer Miete ohne Beschreibung mit glattem Satz behält die Fläche", async () => {
     // 20 von 80 qm sind 75 % privat: Ohne Fläche ließe sich das als Kategorie mit Privatanteil schreiben (bisherigeForm)
     await reset("SKR03");
