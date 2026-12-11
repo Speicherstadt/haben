@@ -42,6 +42,11 @@ describe("letDeklarationen", () => {
     expect(letDeklarationen("a.tsx", 'const ä = "😀";\nconst A = () => <div>let</div>;\nlet b = <A />;')).toEqual([{ line: 3, declaration: "let b" }]);
     expect(letDeklarationen("a.mjs", "export default function () {\n  let z = 1;\n}")).toEqual([{ line: 2, declaration: "let z" }]);
   });
+
+  it("bricht bei einer Datei ab, die sich nicht parsen lässt, statt sie als frei von let zu melden", () => {
+    // JSX in einer .js-Datei: oxc liefert sonst ein leeres Programm, und die Datei ginge ungeprüft durch
+    expect(() => letDeklarationen("a.js", "let x = <div />;")).toThrow(/a\.js/);
+  });
 });
 
 describe("neueLet", () => {

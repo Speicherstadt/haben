@@ -42,9 +42,16 @@ const letKnoten = (wert: unknown): Deklaration[] => {
   return [...(istLet(wert) ? [wert] : []), ...Object.values(wert).flatMap(letKnoten)];
 };
 
+/** Der Syntaxbaum; bei einem Parse-Fehler wäre er leer oder unvollständig, und die Datei ginge ungeprüft durch */
+function programm(datei: string, code: string) {
+  const { program, errors } = parseSync(datei, code);
+  if (errors.length > 0) throw new Error(`${datei}: nicht lesbar (${errors[0]?.message}), kein-let prüft sie nicht`);
+  return program;
+}
+
 /** Jede `let`-Deklaration mit Zeile, nach ihrer Stelle im Code; `datei` bestimmt nur die Sprache (TS, TSX, JS) */
 export function letDeklarationen(datei: string, code: string): Finding[] {
-  return letKnoten(parseSync(datei, code).program)
+  return letKnoten(programm(datei, code))
     .sort((a, b) => a.start - b.start)
     .map((deklaration) => ({
       line: code.slice(0, deklaration.start).split("\n").length,
