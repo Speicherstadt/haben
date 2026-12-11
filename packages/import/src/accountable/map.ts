@@ -65,6 +65,7 @@ export const ACCOUNTABLE_CATEGORY_BY_CODE: Readonly<Record<string, ExpenseCatego
   "4288": "miete", // Miete/Nebenkosten häusliches Arbeitszimmer
   "4670": "fahrtkosten", // Öffentliche Verkehrsmittel
   "4806": "edv", // Hosting
+  "4635": "geschenkeNichtAbziehbar", // Geschenke über 50 € je Empfänger und Jahr (#2474)
   "4909": "fremdleistung", // Fremdleistungen
   "4910": "porto", // Briefmarken & Porto
   "4920": "telefon", // Telefon
