@@ -62,4 +62,9 @@ describe("Fehler am Hinweis zur Steuerbefreiung im Editor (#2883)", () => {
     expect(fehler("steuerfrei_vorsteuer", "")).not.toBeNull();
     expect(fehler("steuerfrei_vorsteuer", "Steuerfrei nach § 4 Nr. 3 UStG.")).toBeNull();
   });
+
+  it("schlägt bei „steuerfrei mit Vorsteuerabzug“ eine Vorschrift aus § 4 Nr. 2 bis 7 vor, nicht § 4 Nr. 14", () => {
+    expect(fehler("steuerfrei", "")).toContain("§ 4 Nr. 14 UStG");
+    expect(fehler("steuerfrei_vorsteuer", "")).toContain("§ 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG");
+  });
 });
