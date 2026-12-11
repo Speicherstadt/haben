@@ -5,7 +5,7 @@ import { gehe } from "./warten.ts";
 
 /**
  * Überzahlung eines Kunden (#2333): Der Kunde überweist auf eine Rechnung über 100,00 € insgesamt 120,00 €. Der Rest
- * geht als Überzahlung auf Durchlaufende Posten, die Rückzahlung von 20,00 € wird genau dieser Überzahlung zugeordnet.
+ * geht als Überzahlung auf das Verrechnungskonto (durchlaufende Posten), die Rückzahlung von 20,00 € wird genau dieser Überzahlung zugeordnet.
  */
 
 const DURCHLAUF = "ueberzahlung";

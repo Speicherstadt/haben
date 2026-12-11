@@ -31,8 +31,8 @@ export function UeberzahlungFelder({
   if (!ausgabe) {
     return (
       <span className="small muted">
-        Erfolgsneutral: Bank an Durchlaufende Posten, ohne Umsatzsteuer. Gehört der Eingang zu einer Rechnung, ordne zuerst die Rechnung zu; der Rest bleibt
-        offen.
+        Erfolgsneutral: Bank an Verrechnungskonto (durchlaufende Posten), ohne Umsatzsteuer. Gehört der Eingang zu einer Rechnung, ordne zuerst die Rechnung zu;
+        der Rest bleibt offen.
       </span>
     );
   }
@@ -50,7 +50,7 @@ export function UeberzahlungFelder({
           </select>
         )}
       </Field>
-      <span className="small muted">Erfolgsneutral: Durchlaufende Posten an Bank, höchstens bis zum offenen Rest der Überzahlung.</span>
+      <span className="small muted">Erfolgsneutral: Verrechnungskonto (durchlaufende Posten) an Bank, höchstens bis zum offenen Rest der Überzahlung.</span>
     </div>
   );
 }

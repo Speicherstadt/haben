@@ -202,6 +202,7 @@ function useRestQuellen(detail: Detail, payment: number, rest: number) {
 /** Ausbuchen dessen, was nach der Zuordnung an den Posten übrig bliebe */
 function useRestBuchungen(
   wahl: Wahl,
+  ueberzahlungAngeboten: boolean,
   detail: Detail,
   aufrufe: Aufrufe,
   run: (work: () => Promise<unknown>) => unknown,
@@ -211,7 +212,7 @@ function useRestBuchungen(
   const tx = detail.transaction;
   // Posten, der gerade zugeordnet würde; ist er höher als der Umsatz, bietet sich „Rest als Gebühr“ an
   const target = wahl.mode === "best" && wahl.best ? wahl.best.item : wahl.mode === "other" ? wahl.selectedCandidate : undefined;
-  const angebot = restAngebot(target, tx);
+  const angebot = restAngebot(target, tx, { ueberzahlung: ueberzahlungAngeboten });
   const open = target?.open ?? 0;
   const splitFx = angebot.exchangeDifference !== 0 && Math.abs(tx.open) > Math.abs(open);
   const quellen = useRestQuellen(detail, open, splitFx ? angebot.exchangeDifference : angebot.feeRest || angebot.ueberzahlung);
@@ -312,7 +313,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     : mode === "best" && best?.skonto && best.item.type === "invoice" && signedAmount === tx.open && !passendeKorrektur(best.item, tx)
       ? best.skonto
       : 0;
-  const rest = useRestBuchungen(wahl, detail, aufrufe, ausfuehren.run, reassignsId, partnerNumber);
+  const rest = useRestBuchungen(wahl, optionen.ueberzahlungOptionen.angeboten, detail, aufrufe, ausfuehren.run, reassignsId, partnerNumber);
   // Zahlung mit der Gebühr ihrer Bewegung: ganze Zahlung auf eine Rechnung oder einen Beleg, die Gebühr gleich mit
   // Beim Treffer mit Korrektur bucht Zuordnen die Aufteilung; eine Gebühr der Bewegung käme dort nicht mit (#1398)
   const gebuehrWahl = useGebuehrWahl(

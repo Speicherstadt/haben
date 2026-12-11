@@ -136,8 +136,11 @@ export function korrekturText(korrekturen: readonly Korrektur[]): string {
   return `${korrekturen.length === 1 ? "Korrektur" : "Korrekturen"} ${korrekturen.map((k) => k.number).join(", ")}`;
 }
 
-/** Was nach der Zuordnung an einen Posten übrig bliebe und wie es sich ausbuchen lässt */
-export function restAngebot(target: Posten | undefined, tx: Detail["transaction"]) {
+/**
+ * Was nach der Zuordnung an einen Posten übrig bliebe und wie es sich ausbuchen lässt; `konto.ueberzahlung` ist falsch, wenn das
+ * Konto keine Überzahlung anbietet (privates Konto, `aufKontoAngeboten`)
+ */
+export function restAngebot(target: Posten | undefined, tx: Detail["transaction"], konto = { ueberzahlung: true }) {
   // Gleichen offene Korrekturen den Rest aus, ist er weder Gebühr noch Skonto noch Forderungsausfall (#1398): Die
   // Korrektur hat das Entgelt schon gemindert (§ 17 Abs. 1 UStG); eine Ausbuchung minderte Erlös und Umsatzsteuer doppelt.
   // Bleibt nach den Korrekturen genau ein Skonto, ist nur dieses Skonto (auf den geminderten Betrag) auszubuchen.
@@ -163,7 +166,7 @@ export function restAngebot(target: Posten | undefined, tx: Detail["transaction"
       : 0;
   // Eingang über dem offenen Betrag einer Rechnung in Euro: der Rest als Überzahlung des Kunden (#2333)
   const ueberzahlung =
-    target?.type === "invoice" && !korrektur && exchangeDifference === 0 && tx.amount > 0 && target.open > 0 && tx.open > target.open
+    konto.ueberzahlung && target?.type === "invoice" && !korrektur && exchangeDifference === 0 && tx.amount > 0 && target.open > 0 && tx.open > target.open
       ? tx.open - target.open
       : 0;
   return { feeRest, rest, restKinds, exchangeDifference, korrektur, ueberzahlung };

@@ -39,6 +39,10 @@ describe("Eingang über dem offenen Betrag einer Rechnung (#2333)", () => {
     const usd = restAngebot({ ...rechnung(), currency: "USD" } as Posten, zahlung(14_280));
     expect([usd.ueberzahlung, usd.exchangeDifference]).toEqual([0, 2_380]);
   });
+
+  it("nicht, wenn das Konto keine Überzahlung anbietet (privates Konto)", () => {
+    expect(restAngebot(rechnung(), zahlung(14_280), { ueberzahlung: false }).ueberzahlung).toBe(0);
+  });
 });
 
 describe("Rest einer Zahlung mit offener Korrektur (#1398)", () => {

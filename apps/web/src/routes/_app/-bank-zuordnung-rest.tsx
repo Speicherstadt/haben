@@ -95,8 +95,8 @@ export function RestAktionen({
             Voll zuordnen, Rest {formatEuro(ueberzahlung)} als Überzahlung
           </button>
           <span className="small muted">
-            Der Kunde hat mehr überwiesen, als offen ist: Die Rechnung gilt als bezahlt, der Rest steht bis zur Rückzahlung auf Durchlaufende Posten, ohne
-            Umsatzsteuer. Die Rückzahlung ordnest du später dieser Überzahlung zu.
+            Der Kunde hat mehr überwiesen, als offen ist: Die Rechnung gilt als bezahlt, der Rest steht bis zur Rückzahlung auf dem Verrechnungskonto
+            (durchlaufende Posten), ohne Umsatzsteuer. Die Rückzahlung ordnest du später dieser Überzahlung zu.
           </span>
         </div>
       )}
