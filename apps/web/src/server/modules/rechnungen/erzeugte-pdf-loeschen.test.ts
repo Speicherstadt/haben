@@ -7,7 +7,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 // Das Fenster zwischen „nutzt noch jemand die Datei?“ und dem Entfernen lässt sich nur an der Ablage selbst anhalten
 vi.mock("../../storage.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../storage.ts")>();
-  return { ...original, removeFile: vi.fn(original.removeFile) };
+  return { ...original, removeFile: vi.fn(original.removeFile), storeFile: vi.fn(original.storeFile) };
 });
 
 /** Kleinste Datei, die Haben am Inhalt als PDF erkennt; der Text macht jede Datei eindeutig */
@@ -125,6 +125,41 @@ describe.skipIf(!testDatabaseUrl)("Erzeugte Dokumente: Löschen derselben Datei 
     expect(invoice.pdfSha256).toBe(storage.sha256Of(original));
     expect(await pdfOf(invoice)).toEqual(Buffer.from(original));
     expect((await fileCheck.runFileCheck()).problems).toEqual([]);
+  });
+
+  it("Beleg löschen: die Datei bleibt, wenn die Rechnung mit derselben Datei erst nach der Prüfung des Löschens festgeschrieben ist", async () => {
+    const original = pdf("Ausgangsrechnung, deren Übernahme beim Löschen des Belegs noch läuft");
+    const beleg = await belege.uploadDocument(actor, { bytes: original, filename: "ausgang.pdf" });
+    // Die Übernahme hält an der Ablage an: Sie hat die Sperre auf den Hash, ihre Zeile sieht noch niemand
+    const ablegen = vi.mocked(storage.storeFile).getMockImplementation()!;
+    let erreicht!: () => void;
+    const anDerAblage = new Promise<void>((r) => {
+      erreicht = r;
+    });
+    let freigeben!: () => void;
+    const frei = new Promise<void>((r) => {
+      freigeben = r;
+    });
+    vi.mocked(storage.storeFile).mockImplementationOnce(async (bytes) => {
+      erreicht();
+      await frei;
+      return ablegen(bytes);
+    });
+    try {
+      const uebernommen = uebernehmen("RE-2026-0044", original);
+      await anDerAblage;
+      // Das Löschen sieht die Rechnung nicht, hält die Datei für ungenutzt und wartet vor dem Entfernen auf die Sperre
+      const geloescht = belege.deleteDocument(actor, beleg.id);
+      await Promise.race([geloescht, someoneWaitsForLock()]);
+      freigeben();
+      const { id } = await uebernommen;
+      await geloescht;
+      const { invoice } = (await invoices.getInvoice(id))!;
+      expect(await pdfOf(invoice)).toEqual(Buffer.from(original));
+      expect((await fileCheck.runFileCheck()).problems).toEqual([]);
+    } finally {
+      freigeben();
+    }
   });
 
   it("Dauerbeleg löschen: das Original einer gleichzeitig übernommenen Rechnung mit derselben Datei bleibt im Speicher", async () => {
