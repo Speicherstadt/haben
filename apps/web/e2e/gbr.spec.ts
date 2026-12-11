@@ -139,7 +139,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const anfang = kapital.getByRole("form", { name: "Anfangsstand speichern" });
   await anfang.getByLabel("1 · Testperson A").fill("zehn");
   await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
-  await expect(anfang.getByLabel("1 · Testperson A")).toHaveAccessibleDescription(/Betrag in Euro/);
+  await expect(anfang.getByLabel("1 · Testperson A")).toHaveAccessibleDescription("Anfangsstand ist kein gültiger Betrag.");
   await anfang.getByLabel("1 · Testperson A").fill("1.000,00");
   await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
   await expect(anfang.getByText("Anfangsstand gespeichert.")).toBeVisible();
