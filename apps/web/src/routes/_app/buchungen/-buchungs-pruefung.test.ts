@@ -36,7 +36,7 @@ describe("Prüfung der manuellen Buchung je Feld", () => {
   it("meldet Konto und nicht lesbaren Betrag am Feld der Zeile, die Summe erst danach", () => {
     const rows = [zeile(1, { account: "12", debit: "100,00" }), zeile(2, { account: "2900", credit: "zehn" })];
     expect(pruefen(rows)).toEqual({
-      fehler: { "1.account": "Konto hat vier Ziffern.", "2.credit": "Trag den Betrag im Haben ein, etwa 100,00, oder lass das Feld leer." },
+      fehler: { "1.account": "Konto hat vier Ziffern.", "2.credit": "Haben ist kein gültiger Betrag." },
       buchung: [],
     });
   });
@@ -49,10 +49,10 @@ describe("Prüfung der manuellen Buchung je Feld", () => {
   it("meldet einen Betrag außerhalb der Grenzen mit Seite und Grenze, „Betrag entweder …“ am Soll", () => {
     expect(pruefen([zeile(1, { account: "3510" }), zeile(2, { account: "2900", credit: "-5,00" })]).fehler).toEqual({
       "1.debit": "Betrag entweder im Soll oder im Haben.",
-      "2.credit": "Trag einen Betrag von 0,00 bis 100.000.000,00 im Haben ein, etwa 100,00, oder lass das Feld leer.",
+      "2.credit": "Haben muss zwischen 0,00 und 100.000.000,00 liegen.",
     });
     expect(pruefen([zeile(1, { account: "3510", debit: "100.000.000,01" }), zeile(2, { account: "2900", credit: "1,00" })]).fehler).toEqual({
-      "1.debit": "Trag einen Betrag von 0,00 bis 100.000.000,00 im Soll ein, etwa 100,00, oder lass das Feld leer.",
+      "1.debit": "Soll muss zwischen 0,00 und 100.000.000,00 liegen.",
     });
   });
 

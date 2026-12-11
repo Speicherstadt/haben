@@ -66,7 +66,7 @@ export function HomeofficeForm({ data, onNotice }: { data: Data; onNotice: (n: N
   const rest = data.homeoffice.maxTage - data.homeoffice.tage;
   const { form, error, check } = useSubmitCheck({
     month: monatFehler(month, `${data.year}-01`, defaultDate(data).slice(0, 7)),
-    tage: tage === "" ? "Trag die Tage ein." : n === 0 ? "Mindestens ein Tag." : null,
+    tage: tage === "" ? "Tage im Homeoffice fehlen." : n === 0 ? "Tage im Homeoffice müssen eine Zahl über 0 sein." : null,
   });
 
   if (!satz) {
@@ -123,7 +123,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
   const n = monate.length;
   const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
   const { form, error, check } = useSubmitCheck({
-    monate: n === 0 ? "Wähl mindestens einen Monat mit Mittelpunkt." : null,
+    monate: n === 0 ? "Mindestens ein Monat mit Mittelpunkt muss gewählt sein." : null,
   });
   const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
 
@@ -195,8 +195,8 @@ export function FahrtForm({ data, onNotice }: { data: Data; onNotice: (n: Notice
   const betrag = fahrtKilometergeld(land.kilometergeld, { datum: date, km: strecke, fahrzeug, hinUndZurueck })?.betrag ?? 0;
   const { form, error, check } = useSubmitCheck({
     date: datumFehler(date, `${data.year}-01-01`, data.today),
-    anlass: anlass.trim() === "" ? "Trag Anlass und Ziel ein." : null,
-    km: km === "" ? "Trag die Kilometer ein." : strecke > 0 ? null : "Trag mehr als 0 Kilometer ein.",
+    anlass: anlass.trim() === "" ? "Anlass und Ziel fehlen." : null,
+    km: km === "" ? "Kilometer fehlen." : strecke > 0 ? null : "Kilometer müssen eine Zahl über 0 sein.",
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -286,7 +286,7 @@ export function VerpflegungForm({ data, onNotice }: { data: Data; onNotice: (n: 
   const betrag = verpflegungBetrag(ort, tag);
   const { form, error, check } = useSubmitCheck({
     date: datumFehler(date, `${data.year}-01-01`, defaultDate(data)),
-    anlass: anlass.trim() === "" ? "Trag Anlass und Ort ein." : null,
+    anlass: anlass.trim() === "" ? "Anlass und Ort fehlen." : null,
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

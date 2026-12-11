@@ -162,7 +162,7 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
 
   it("meldet einen ungültigen Prozentsatz, gerundete 0 Cent und einen Privatanteil an einer Anlage", () => {
     const [position] = positionenAusDetail([telefon], [], false, "brutto");
-    expect(anteilFehler(position, neuerAnteil(position!.key, 1, "150"), "brutto")).toMatch(/Wert von 0,01 bis 99,99/);
+    expect(anteilFehler(position, neuerAnteil(position!.key, 1, "150"), "brutto")).toBe("Privatanteil muss zwischen 0,01 und 99,99 liegen.");
     // Mehr als zwei Nachkommastellen nennt das Ergebnis, statt selbst zu runden (#2623)
     expect(anteilFehler(position, neuerAnteil(position!.key, 1, "81,6339"), "brutto")).toMatch(/Betrieblich 18,37 %, privat 81,63 %/);
     for (const gut of ["12,5", "81,63", "0,5"]) expect(anteilFehler(position, neuerAnteil(position!.key, 1, gut), "brutto"), gut).toBeNull();
@@ -335,7 +335,7 @@ describe("Privatanteil als Betrag (Entwurf R3)", () => {
     }
     const ganz = aenderePositionen(telefonZeile(), 98, { privatBetrag: "34,99" }, "brutto");
     expect(privatBetragFehler(ganz[0], ganz[1]!, "brutto")).toMatch(
-      /^Der Privatanteil liegt über 0 und unter 34,99\s€ brutto\. Ganz privat\? Wähle als Kategorie Privatentnahme\.$/,
+      /^Privatanteil muss über 0 und unter 34,99\s€ brutto liegen\. Ist alles privat, gehört die Position in die Kategorie Privatentnahme\.$/,
     );
   });
 });

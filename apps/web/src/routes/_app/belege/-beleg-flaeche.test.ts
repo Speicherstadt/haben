@@ -93,11 +93,14 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
   });
 
   it.each([
-    [{ business: "", total: "80,42" }, "Trag beide Flächen in qm ein, etwa 14,77 von 80,42."],
-    [{ business: "14,77", total: "abc" }, "Trag beide Flächen in qm ein, etwa 14,77 von 80,42."],
-    [{ business: "0", total: "80,42" }, "Ohne betriebliche Fläche ist alles privat. Wähle dann als Kategorie Privatentnahme."],
-    [{ business: "80,42", total: "80,42" }, "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile."],
-    [{ business: "99,999", total: "100" }, "Aufgerundet ist die Fläche ganz betrieblich. Entferne dann den Privatanteil."],
+    [{ business: "", total: "80,42" }, "Betriebliche und ganze Fläche müssen Zahlen sein."],
+    [{ business: "14,77", total: "abc" }, "Betriebliche und ganze Fläche müssen Zahlen sein."],
+    [{ business: "0", total: "80,42" }, "Betriebliche Fläche muss über 0 sein. Ist alles privat, gehört die Position in die Kategorie Privatentnahme."],
+    [
+      { business: "80,42", total: "80,42" },
+      "Betriebliche Fläche muss kleiner als die ganze sein. Ist alles betrieblich, gibt es keinen Privatanteil nach Fläche.",
+    ],
+    [{ business: "99,999", total: "100" }, "Aufgerundet ist die Fläche ganz betrieblich; es bleibt kein Privatanteil."],
   ])("meldet %o", (f, meldung) => {
     expect(flaecheFehler(f)).toBe(meldung);
     const [position, anteil] = mitFlaeche(f);
@@ -108,7 +111,7 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
   it("meldet eine beschriebene Position ohne Betrag, statt die Flächen beim Speichern zu verlieren", () => {
     const [position, anteil] = mitFlaeche();
     const ohne = { ...position!, betrag: "", net: null, tax: null };
-    expect(anteilFehler(ohne, anteil!, "brutto")).toBe("Trag den Betrag der Position ein, dann rechnet die Fläche die Entnahme.");
+    expect(anteilFehler(ohne, anteil!, "brutto")).toBe("Betrag der Position darüber fehlt.");
     // Eine leere, von „Position hinzufügen“ angelegte Position bleibt still
     expect(anteilFehler({ ...ohne, description: "" }, anteil!, "brutto")).toBeNull();
   });
@@ -116,7 +119,7 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
   it("meldet die Fläche unter einer Kategorie ohne Anteil nach Fläche und nennt sie (#2853)", () => {
     const [position, anteil] = mitFlaeche();
     expect(anteilFehler({ ...position!, category: "telefon" }, anteil!, "brutto")).toBe(
-      "Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer. Entferne die Zeile.",
+      "Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer.",
     );
   });
 

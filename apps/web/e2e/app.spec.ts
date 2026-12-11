@@ -397,7 +397,7 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   await einleitung.fill("");
   await page.getByRole("button", { name: "Entwurf als PDF" }).click();
   await expect(einleitung).toBeFocused();
-  await expect(einleitung).toHaveAccessibleDescription(/^Trag eine Einleitung ein\./);
+  await expect(einleitung).toHaveAccessibleDescription(/^Einleitung fehlt\./);
   await einleitung.fill(text);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Entwurf als PDF" }).click();

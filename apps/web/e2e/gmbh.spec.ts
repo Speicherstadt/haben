@@ -110,7 +110,7 @@ test("Manuelle Buchung: Fehler einer Zeile am Feld, was die ganze Buchung betrif
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(form.getByLabel("Konto Zeile 1")).toBeFocused();
   await expect(form.getByLabel("Konto Zeile 1")).toHaveAccessibleDescription("Konto hat vier Ziffern.");
-  await expect(form.getByLabel("Haben Zeile 2")).toHaveAccessibleDescription("Trag den Betrag im Haben ein, etwa 100,00, oder lass das Feld leer.");
+  await expect(form.getByLabel("Haben Zeile 2")).toHaveAccessibleDescription("Haben ist kein gültiger Betrag.");
   await expect(form.getByLabel("Soll Zeile 1")).not.toHaveAttribute("aria-invalid");
   // „Soll und Haben sind nicht gleich“ wäre hier nur eine Folge des Betrags
   await expect(liste).toHaveCount(0);
@@ -161,7 +161,7 @@ test("Eröffnung nicht am 1. Januar: der Fehler steht am Datum und der Fokus dor
   await expect(form.getByLabel("Datum")).toHaveAccessibleDescription(/1\. Januar/);
 });
 
-test("Eröffnung nach geleertem Datum: „Wähle das Datum.“ steht am Feld, nicht als Meldung des Servers (Review #1608)", async () => {
+test("Eröffnung nach geleertem Datum: „Datum fehlt.“ steht am Feld, nicht als Meldung des Servers (Review #1608)", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Datum").fill("");
@@ -173,7 +173,7 @@ test("Eröffnung nach geleertem Datum: „Wähle das Datum.“ steht am Feld, ni
   await form.getByLabel("Haben Zeile 2").fill("100,00");
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(form.getByLabel("Datum")).toBeFocused();
-  await expect(form.getByLabel("Datum")).toHaveAccessibleDescription(/Wähle das Datum/);
+  await expect(form.getByLabel("Datum")).toHaveAccessibleDescription(/Datum fehlt\./);
 });
 
 test("Manuelle Buchung: Stammkapital erfassen, prüfen, stornieren", async () => {
@@ -453,7 +453,7 @@ test("Ausschüttungen: Steuerabzug berechnen, ohne Gewinnvortrag nicht buchbar",
   const brutto = form.getByLabel("Ausschüttung brutto");
   await brutto.fill("12€50");
   await form.getByRole("button", { name: "Steuerabzug berechnen" }).click();
-  await expect(form.getByText("Trag einen Betrag über 0 ein, etwa 30.000,00.")).toBeVisible();
+  await expect(form.getByText("Ausschüttung brutto ist kein gültiger Betrag.")).toBeVisible();
   await expect(brutto).toBeFocused();
   await expect(page.getByRole("region", { name: "Berechnung der Ausschüttung" })).toHaveCount(0);
   await brutto.fill("1.000,00");
@@ -461,7 +461,7 @@ test("Ausschüttungen: Steuerabzug berechnen, ohne Gewinnvortrag nicht buchbar",
   const auszahlung = form.getByLabel("Auszahlungstag laut Beschluss (optional)");
   await auszahlung.fill(`${year}-01-01`);
   await form.getByRole("button", { name: "Steuerabzug berechnen" }).click();
-  await expect(form.getByText("Wähle einen Tag ab dem Beschluss.")).toBeVisible();
+  await expect(form.getByText("Auszahlungstag darf nicht vor dem Beschluss liegen.")).toBeVisible();
   await expect(auszahlung).toBeFocused();
   await expect(page.getByRole("region", { name: "Berechnung der Ausschüttung" })).toHaveCount(0);
   await auszahlung.fill("");

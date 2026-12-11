@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, parseEuro, type DirectBooking } from "@haben/core";
+import { formatDecimal, parseEuro, type DirectBooking } from "@haben/core";
 import { useState } from "react";
 import { BEZUGSJAHR_FEHLER, SteuerFelder, steuerangabe, steuerWahlFuer, type SteuerOptionen, type SteuerWahl } from "../../components/SteuerFelder.tsx";
 import { DarlehenFelder, darlehenWahlFuer, type DarlehenOptionen, type DarlehenWahl } from "../../components/DarlehenFelder.tsx";
@@ -96,16 +96,13 @@ export function teilFehler(
 ): Record<string, string | null> {
   return Object.fromEntries(
     rows.flatMap((r, i) => [
-      [
-        `ziel-${r.key}`,
-        !r.target ? "Wähle, wohin der Teil gebucht wird." : r.target === "darlehen" && !r.darlehen.loanId ? "Noch kein Darlehen angelegt." : null,
-      ],
+      [`ziel-${r.key}`, !r.target ? `Teil ${i + 1} fehlt.` : r.target === "darlehen" && !r.darlehen.loanId ? "Noch kein Darlehen angelegt." : null],
       [
         `betrag-${r.key}`,
         parsed[i] === null
-          ? amountError("den Betrag", -12_050)
+          ? "Betrag ist ungültig."
           : parsed[i] === 0
-            ? "Der Betrag darf nicht 0 sein."
+            ? "Betrag darf nicht 0 sein."
             : i === rows.length - 1 && rest !== 0
               ? // rest mit dem Vorzeichen des Umsatzes fehlt noch, mit dem anderen ist zu viel verteilt
                 Math.sign(rest) === Math.sign(open)
@@ -113,7 +110,7 @@ export function teilFehler(
                 : `Zusammen sind ${formatDecimal(Math.abs(rest))} € zu viel verteilt.`
               : null,
       ],
-      [`partner-${r.key}`, gbr && privatJeTeil(privatKonto, r) && !r.partnerNumber ? "Wähle einen Gesellschafter." : null],
+      [`partner-${r.key}`, gbr && privatJeTeil(privatKonto, r) && !r.partnerNumber ? "Gesellschafter fehlt." : null],
       [`jahr-${r.key}`, r.target === "steuer" && !steuerangabe(r.steuer) ? BEZUGSJAHR_FEHLER : null],
       [`herkunft-${r.key}`, reassignmentError(sources, parsed[i] ?? null, r.reassignment)],
     ]),

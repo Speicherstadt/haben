@@ -36,7 +36,7 @@ function SetupPage() {
     error: fieldError,
     check,
   } = useSubmitCheck({
-    setupCode: setupCode.trim() === "" ? "Gib den Einrichtungscode ein." : null,
+    setupCode: setupCode.trim() === "" ? "Einrichtungscode fehlt." : null,
     ...kontoFehler(konto),
   });
 

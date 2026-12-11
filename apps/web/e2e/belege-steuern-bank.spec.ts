@@ -535,7 +535,7 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   const bestaetigung = angaben.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
   await sonderAfA.click();
   await expect(bestaetigung).toBeFocused();
-  await expect(bestaetigung).toHaveAccessibleDescription("Bestätige die Voraussetzungen für die Sonder-AfA.");
+  await expect(bestaetigung).toHaveAccessibleDescription("Bestätigung der Voraussetzungen für die Sonder-AfA fehlt.");
   await bestaetigung.check();
   await sonderAfA.click();
   await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
@@ -909,13 +909,13 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   const restschuld = neu.getByLabel(/Restschuld bei Übernahme/);
   await restschuld.fill("12€50");
   await neu.getByRole("button", { name: "Darlehen anlegen" }).click();
-  await expect(neu.getByText("Trag die Restschuld ein, etwa 25.000,00, oder lass das Feld leer.")).toBeVisible();
+  await expect(neu.getByText("Restschuld ist kein gültiger Betrag.")).toBeVisible();
   await expect(restschuld).toBeFocused();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toHaveCount(0);
   // Restschuld ohne Stichtag: Meldung am Stichtag statt der Ablehnung durch den Server
   await restschuld.fill("25.000,00");
   await neu.getByRole("button", { name: "Darlehen anlegen" }).click();
-  await expect(neu.getByText("Wähle den Stichtag der Restschuld.")).toBeVisible();
+  await expect(neu.getByText("Stichtag der Restschuld fehlt.")).toBeVisible();
   await expect(neu.getByLabel("Stichtag der Restschuld")).toBeFocused();
   await restschuld.fill("");
   await neu.getByRole("button", { name: "Darlehen anlegen" }).click();
@@ -1722,7 +1722,7 @@ test("Wiederzuordnung: je Teil die aufgehobene Zuordnung wählen (#1454)", async
     await expect(bezuege).toHaveCount(2);
     await form.getByRole("button", { name: "Aufteilen und buchen" }).click();
     await expect(bezuege.first()).toBeFocused();
-    await expect(bezuege.first()).toHaveAccessibleDescription("Wähle die aufgehobene Zuordnung, zu der der Betrag gehört.");
+    await expect(bezuege.first()).toHaveAccessibleDescription("Aufgehobene Zuordnung fehlt.");
     for (const [i, datum] of aufhebungen.entries()) {
       const aufgehobenAm = datum.split("-").reverse().join(".");
       const auswahl = bezuege.nth(i);

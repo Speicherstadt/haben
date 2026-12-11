@@ -234,11 +234,14 @@ function SpecialDepreciationForm({
   }));
   const needsConfirmation = amounts.some(({ locked, amount }) => !locked && (amount ?? 0) > 0);
   const errors = Object.fromEntries(
-    amounts.map(({ year, amount }) => [String(year), amount === null || amount < 0 ? "Trag einen Betrag ab 0 € in vollen Cent ein." : null]),
+    amounts.map(({ year, amount }) => [
+      String(year),
+      amount === null ? `Betrag für ${year} ist ungültig.` : amount < 0 ? `Betrag für ${year} darf nicht negativ sein.` : null,
+    ]),
   );
   const { form, error, check } = useSubmitCheck<string>({
     ...errors,
-    confirmed: needsConfirmation && !confirmed ? "Bestätige die Voraussetzungen für die Sonder-AfA." : null,
+    confirmed: needsConfirmation && !confirmed ? "Bestätigung der Voraussetzungen für die Sonder-AfA fehlt." : null,
   });
   return (
     <form

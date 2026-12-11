@@ -1,5 +1,4 @@
 import {
-  amountError,
   formatDecimal,
   freieBuchungFindings,
   isKapitalgesellschaft,
@@ -23,9 +22,6 @@ import type { Data } from "./neu.tsx";
 
 /** Felder einer Zeile in der Reihenfolge der Zellen; danach sucht der Fokus das erste mit Fehler */
 export const ZEILEN_FELDER: readonly ManualField[] = ["account", "debit", "credit", "taxCode"];
-
-/** Beispiel in der Meldung eines Betrags, der sich nicht lesen lässt */
-const BEISPIEL = 10_000;
 
 const SEITE: Record<"debit" | "credit", string> = { debit: "Soll", credit: "Haben" };
 
@@ -57,18 +53,16 @@ export const zellenSchluessel = (rowKey: number, field: ManualField) => `${rowKe
 
 const satz = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
-/** Fehler eines Betragsfelds mit amountError: nicht lesbar oder außerhalb der Grenzen der Prüfung (MANUAL_MAX_AMOUNT) */
+/** Fehler eines Betragsfelds, benannt nach seiner Spalte: nicht lesbar oder außerhalb der Grenzen der Prüfung (MANUAL_MAX_AMOUNT) */
 function betragFehler(text: string, field: "debit" | "credit"): string | null {
   if (text.trim() === "") return null;
   const cents = parseEuro(text);
-  if (cents === null) return amountError(`den Betrag im ${SEITE[field]}`, BEISPIEL, { optional: true });
-  if (cents < 0 || cents > MANUAL_MAX_AMOUNT) {
-    return amountError(`einen Betrag von 0,00 bis ${formatDecimal(MANUAL_MAX_AMOUNT)} im ${SEITE[field]}`, BEISPIEL, { optional: true });
-  }
+  if (cents === null) return `${SEITE[field]} ist kein gültiger Betrag.`;
+  if (cents < 0 || cents > MANUAL_MAX_AMOUNT) return `${SEITE[field]} muss zwischen 0,00 und ${formatDecimal(MANUAL_MAX_AMOUNT)} liegen.`;
   return null;
 }
 
-/** Fehler eines Felds: ein Betrag mit amountError, sonst die erste Meldung der Prüfung für dieses Feld */
+/** Fehler eines Felds: erst der Betrag, sonst die erste Meldung der Prüfung für dieses Feld */
 function zellenFehler(row: Row, index: number, field: ManualField, findings: readonly ManualFinding[]): string | null {
   if (field === "debit" || field === "credit") {
     const betrag = betragFehler(row[field], field);

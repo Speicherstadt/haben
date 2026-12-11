@@ -28,7 +28,7 @@ export function protokollText(eintrag: Buchung["protokoll"][number], partners: r
 
 /** Fehler am Auswahlfeld: nichts gewählt oder derselbe Gesellschafter wie bisher */
 export function zuordnungFehler(gewaehlt: number | undefined, bisher: number | null): string | null {
-  if (gewaehlt === undefined) return "Wähle den Gesellschafter der Einlage oder Entnahme.";
+  if (gewaehlt === undefined) return "Gesellschafter fehlt.";
   return gewaehlt === bisher ? "Die Buchung ist diesem Gesellschafter schon zugeordnet." : null;
 }
 

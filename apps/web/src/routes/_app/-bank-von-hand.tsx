@@ -1,5 +1,5 @@
 import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
-import { amountError, formatDecimal, formatEuro, parseEuro } from "@haben/core";
+import { formatDecimal, formatEuro, parseEuro } from "@haben/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
@@ -84,7 +84,7 @@ function UmsatzEintragenDialog({
     if (!partner.check() || !event.currentTarget.reportValidity()) return;
     const form = new FormData(event.currentTarget);
     const betrag = parseEuro(String(form.get("betrag")));
-    if (betrag === null || betrag <= 0) return setFehler({ betrag: amountError("den Betrag ohne Vorzeichen", 119_00) });
+    if (betrag === null || betrag <= 0) return setFehler({ betrag: betrag === null ? "Betrag ist ungültig." : "Betrag muss über 0 sein." });
     setBusy(true);
     setFehler({});
     try {

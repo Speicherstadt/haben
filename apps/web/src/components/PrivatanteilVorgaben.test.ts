@@ -15,7 +15,7 @@ describe("Vorgaben für den Privatanteil (#1221)", () => {
   it("meldet am Feld, was nicht 0 bis 100 mit höchstens zwei Nachkommastellen ist, statt es still zu verwerfen (#2623)", () => {
     for (const text of ["20,555", "101", "abc", "-5"]) {
       expect(privatanteilFehler({ telefon: text, internet: "" }, false)["privateShare-telefon"], text).toBe(
-        "Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein.",
+        "Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen.",
       );
     }
   });

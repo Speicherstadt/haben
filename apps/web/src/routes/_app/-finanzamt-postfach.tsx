@@ -24,7 +24,7 @@ export function Postfach({ data }: { data: Data }) {
   const [pin, setPin] = useState("");
   const [testOnly, setTestOnly] = useState(true);
   const { busy, notice, setNotice, run } = useAction();
-  const { form, error, check } = useSubmitCheck({ pin: pin.length === 0 ? "Trag die PIN des Zertifikats ein." : null });
+  const { form, error, check } = useSubmitCheck({ pin: pin.length === 0 ? "Zertifikats-PIN fehlt." : null });
   const live = !testOnly && data.herstellerIdConfigured;
   const pending = live ? data.pendingConfirmations.live : data.pendingConfirmations.test;
   const auto = data.autoFetch;

@@ -77,17 +77,17 @@ const summeDerPosition = (gesamt: NettoSteuer, basis: Basis) => (basis === "brut
 export function privatBetragFehler(position: PositionState | undefined, anteil: PositionState, basis: Basis): string | null {
   if (!position || anteil.privatBetrag === null) return null;
   const betrag = parseEuro(anteil.privatBetrag.trim());
-  if (betrag === null) return "Trag den Privatanteil als Betrag ein, etwa 14,00.";
+  if (betrag === null) return "Privatanteil ist kein gültiger Betrag.";
   const gesamt = nettoSteuer(position, basis);
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null) return null;
   const summe = summeDerPosition(gesamt, basis);
-  if (summe === 0) return "Trag zuerst den Betrag der Position darüber ein.";
+  if (summe === 0) return "Betrag der Position darüber fehlt.";
   const privat = entnahmeAusBetrag(gesamt, betrag, basis);
   const zulaessig = summe > 0 ? betrag > 0 && betrag < summe : betrag < 0 && betrag > summe;
   if (!zulaessig || privat.net === 0 || gesamt.net === privat.net) {
     const grenze = summe > 0 ? `über 0 und unter ${formatEuro(summe)}` : `bei einer Gutschrift zwischen 0 und ${formatEuro(summe)}`;
-    return `Der Privatanteil liegt ${grenze} ${basis}. Ganz privat? Wähle als Kategorie Privatentnahme.`;
+    return `Privatanteil muss ${grenze} ${basis} liegen. Ist alles privat, gehört die Position in die Kategorie Privatentnahme.`;
   }
   return null;
 }
@@ -148,7 +148,7 @@ export function neuerAnteil(parentKey: number, key: number, prozent: string, tax
 /** Fehler der Unterzeile; null, wenn sie sich so abspalten lässt */
 export function anteilFehler(position: PositionState | undefined, anteil: PositionState, basis: Basis): string | null {
   if (!position) return null;
-  if (!privatanteilMoeglich(position.category)) return "Zu einer Anlage oder Einfuhrumsatzsteuer gibt es keinen Privatanteil. Entferne ihn.";
+  if (!privatanteilMoeglich(position.category)) return "Zu einer Anlage oder Einfuhrumsatzsteuer gibt es keinen Privatanteil.";
   if (anteil.flaeche) {
     const fehler = flaecheZeileFehler(position.category, anteil.flaeche);
     if (fehler) return fehler;
@@ -157,13 +157,14 @@ export function anteilFehler(position: PositionState | undefined, anteil: Positi
   const prozent = privatSatz(anteil.prozent);
   if (prozent === null) {
     // 100 % ist keine Unterzeile: Die ganze Position ist dann eine Entnahme
-    if (Number(anteilRoh(anteil.prozent).replace(",", ".")) === 100) return "Ganz privat? Wähle als Kategorie Privatentnahme; der Anteil geht darin auf.";
-    return privatSatzHinweis(anteil.prozent) ?? "Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.";
+    if (Number(anteilRoh(anteil.prozent).replace(",", ".")) === 100)
+      return "Privatanteil muss unter 100 % liegen. Ist alles privat, gehört die Position in die Kategorie Privatentnahme.";
+    return privatSatzHinweis(anteil.prozent) ?? "Privatanteil muss zwischen 0,01 und 99,99 liegen.";
   }
   const gesamt = nettoSteuer(position, basis);
   const ohneBetrag = position.betrag.trim() === "" || (gesamt !== null && gesamt.net === 0 && gesamt.tax === 0);
   // Gespeichert würde die beschriebene Position ohne Entnahme, die Flächen gingen verloren
-  if (anteil.flaeche && ohneBetrag && position.description.trim() !== "") return "Trag den Betrag der Position ein, dann rechnet die Fläche die Entnahme.";
+  if (anteil.flaeche && ohneBetrag && position.description.trim() !== "") return "Betrag der Position darüber fehlt.";
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null || (gesamt.net === 0 && gesamt.tax === 0)) return null;
   const privat = bruttoAnteile(gesamt, prozent).private;

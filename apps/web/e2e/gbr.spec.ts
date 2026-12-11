@@ -124,7 +124,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await buchung.getByRole("button", { name: "Buchen" }).click();
   const gesellschafter = buchung.getByLabel("Gesellschafter");
   await expect(gesellschafter).toBeFocused();
-  await expect(gesellschafter).toHaveAccessibleDescription(/Wähle den Gesellschafter der Einlage oder Entnahme\./);
+  await expect(gesellschafter).toHaveAccessibleDescription(/Gesellschafter fehlt\./);
   await gesellschafter.selectOption("1");
   await buchung.getByRole("button", { name: "Buchen" }).click();
   await expect(page).toHaveURL(/\/buchungen\?/);
@@ -155,7 +155,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   await zuordnen.click();
   const wahl = zuordnung.getByLabel("Gesellschafter");
   await expect(wahl).toBeFocused();
-  await expect(wahl).toHaveAccessibleDescription(/Wähle den Gesellschafter der Einlage oder Entnahme\./);
+  await expect(wahl).toHaveAccessibleDescription(/Gesellschafter fehlt\./);
   await wahl.selectOption("2");
   await zuordnen.click();
   const abschnitt = page.locator("#zuordnung");
@@ -199,7 +199,7 @@ async function privatkontoBuchen(page: Page, feststellung: Locator) {
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   const wahl = panel.getByLabel("Gesellschafter");
   await expect(wahl).toBeFocused();
-  await expect(wahl).toHaveAccessibleDescription(/Wähle einen Gesellschafter\./);
+  await expect(wahl).toHaveAccessibleDescription(/Gesellschafter fehlt\./);
   await wahl.selectOption("2");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(panel.getByRole("button", { name: "Buchen", exact: true })).toBeHidden();

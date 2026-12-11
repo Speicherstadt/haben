@@ -156,7 +156,7 @@ test("Nach der Freigabe bei der Bank: Konten wählen, nur die gewählten legt Ha
   // Ohne Haken sagt das Feld, was fehlt
   for (const name of ["Girokonto …9890", "Tagesgeld …2051", "Rücklage …6199"]) await konto(name).uncheck();
   await wahl().getByRole("button", { name: "Übernehmen" }).click();
-  await expect(konto("Girokonto …9890")).toHaveAccessibleDescription(/Wähle mindestens ein Konto\./);
+  await expect(konto("Girokonto …9890")).toHaveAccessibleDescription(/Mindestens ein Konto muss gewählt sein\./);
 
   await konto("Girokonto …9890").check();
   await konto("Rücklage …6199").check();

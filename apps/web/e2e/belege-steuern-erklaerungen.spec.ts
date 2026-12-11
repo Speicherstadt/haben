@@ -173,15 +173,15 @@ test("Auswertungen, Umsatzsteuer und Jahreserklärung laden", async () => {
   const bisher = vorauszahlung.getByLabel("Bisherige Vorauszahlung je Quartal (€)");
   const antrag = page.getByRole("region", { name: "Herabsetzung der Vorauszahlungen" }).getByLabel("Begründung", { exact: true });
   await bisher.fill("12€50");
-  await expect(vorauszahlung.getByText("Trag die Vorauszahlung je Quartal ein, etwa 1.500,00, oder lass das Feld leer.")).toBeVisible();
+  await expect(vorauszahlung.getByText("Vorauszahlung je Quartal ist kein gültiger Betrag.")).toBeVisible();
   await expect(bisher).toHaveAttribute("aria-invalid", "true");
   // Der Antrag nennt den Betrag erst, wenn er lesbar ist; ein negativer Betrag stand bisher darin
   await expect(antrag).not.toHaveValue(/bisher festgesetzten Vorauszahlungen/);
   await bisher.fill("-100");
-  await expect(vorauszahlung.getByText("Trag die Vorauszahlung je Quartal ein, etwa 1.500,00, oder lass das Feld leer.")).toBeVisible();
+  await expect(vorauszahlung.getByText("Vorauszahlung je Quartal darf nicht negativ sein.")).toBeVisible();
   await expect(antrag).not.toHaveValue(/bisher festgesetzten Vorauszahlungen/);
   await bisher.fill("1.500,00");
-  await expect(vorauszahlung.getByText("Trag die Vorauszahlung je Quartal ein")).toHaveCount(0);
+  await expect(vorauszahlung.getByText(/^Vorauszahlung je Quartal (ist kein gültiger Betrag|darf nicht negativ sein)\.$/)).toHaveCount(0);
   await expect(antrag).toHaveValue(/bisher festgesetzten Vorauszahlungen von 1\.500,00\s€ je Quartal/);
 });
 
@@ -907,18 +907,18 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
     // Höchstens 1.000 Zeichen wie im Schema von saveVatDraft
     await expect(begruendung).toHaveAttribute("maxlength", "1000");
     await speichern.click();
-    await expect(formular.getByText("Begründe die Abweichung mit mindestens 10 Zeichen", { exact: false })).toBeVisible();
+    await expect(formular.getByText("Begründung der Abweichung muss mindestens 10 Zeichen lang sein.")).toBeVisible();
     await expect(begruendung).toBeFocused();
     await begruendung.fill("Werte aus der alten Buchhaltung übernommen");
     const kz66 = formular.getByLabel("Vorsteuer aus Rechnungen anderer Unternehmer", { exact: true });
     await kz66.fill("dreißig");
     // „Nur prüfen“ im ELSTER-Kasten ist nicht gesperrt, sondern prüft dieselben Felder: Meldung und Fokus am Feld, kein Aufruf
     await (await ericSenden(page, "An ELSTER übermitteln")).getByRole("button", { name: "Nur prüfen" }).click();
-    await expect(formular.getByText("Trag den Betrag der Kennzahl ein, etwa 1.234,56.")).toBeVisible();
+    await expect(formular.getByText("Kz 66 ist kein gültiger Betrag.")).toBeVisible();
     await expect(kz66).toBeFocused();
     await expect(page.getByText("ERiC hat die Daten geprüft", { exact: false })).toHaveCount(0);
     await speichern.click();
-    await expect(formular.getByText("Trag den Betrag der Kennzahl ein, etwa 1.234,56.")).toBeVisible();
+    await expect(formular.getByText("Kz 66 ist kein gültiger Betrag.")).toBeVisible();
     await expect(kz66).toBeFocused();
     await expect(kz66).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByText("Entwurf gespeichert.")).toHaveCount(0);

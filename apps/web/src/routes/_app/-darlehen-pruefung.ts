@@ -1,4 +1,4 @@
-import { amountError, parseEuro } from "@haben/core";
+import { parseEuro } from "@haben/core";
 import type { FieldErrors } from "../../lib/use-submit-check.ts";
 
 /** Fehler beim Anlegen eines Darlehens (#1270): Name, Restschuld bei Übernahme (leer bei einem neuen Darlehen) und ihr Stichtag */
@@ -13,9 +13,9 @@ export function darlehenFehler({
 }): FieldErrors<"name" | "restschuld" | "stichtag"> {
   const cents = restschuld.trim() === "" ? 0 : parseEuro(restschuld);
   return {
-    name: name.trim() ? null : "Trag einen Namen für das Darlehen ein, etwa „Hausbank Investitionskredit“.",
+    name: name.trim() ? null : "Name fehlt.",
     // Der Server nimmt keine negative Restschuld an und zu einer Restschuld nur mit Stichtag (bank/darlehen.ts)
-    restschuld: cents !== null && cents >= 0 ? null : amountError("die Restschuld", 2_500_000, { optional: true }),
-    stichtag: cents !== null && cents > 0 && stichtag === "" ? "Wähle den Stichtag der Restschuld." : null,
+    restschuld: cents === null ? "Restschuld ist kein gültiger Betrag." : cents < 0 ? "Restschuld darf nicht negativ sein." : null,
+    stichtag: cents !== null && cents > 0 && stichtag === "" ? "Stichtag der Restschuld fehlt." : null,
   };
 }

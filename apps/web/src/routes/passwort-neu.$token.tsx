@@ -41,13 +41,13 @@ function NeuesPasswortSeite() {
   } = useSubmitCheck({
     password:
       werte.password === ""
-        ? "Gib ein neues Passwort ein."
+        ? "Neues Passwort fehlt."
         : werte.password.length < PASSWORT_MIN
-          ? `Das Passwort braucht mindestens ${PASSWORT_MIN} Zeichen.`
+          ? `Neues Passwort muss mindestens ${PASSWORT_MIN} Zeichen lang sein.`
           : null,
     confirm:
       werte.confirm === ""
-        ? "Gib das neue Passwort noch einmal ein."
+        ? "Bestätigung des neuen Passworts fehlt."
         : werte.confirm !== werte.password
           ? "Die beiden Passwörter stimmen nicht überein."
           : null,

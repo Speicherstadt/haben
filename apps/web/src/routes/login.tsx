@@ -41,8 +41,8 @@ function LoginPage() {
     error: fieldError,
     check,
   } = useSubmitCheck({
-    email: email.trim() === "" ? "Gib deine E-Mail-Adresse ein." : emailFehler(email),
-    password: password === "" ? "Gib dein Passwort ein." : null,
+    email: email.trim() === "" ? "E-Mail fehlt." : emailFehler(email, "E-Mail"),
+    password: password === "" ? "Passwort fehlt." : null,
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Autofill nur einmal beim Öffnen des Formulars anbieten

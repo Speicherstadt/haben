@@ -28,7 +28,7 @@ describe("Zuordnung von Einlagen und Entnahmen", () => {
   });
 
   it("meldet am Feld, wenn kein oder derselbe Gesellschafter gewählt ist", () => {
-    expect(zuordnungFehler(undefined, null)).toBe("Wähle den Gesellschafter der Einlage oder Entnahme.");
+    expect(zuordnungFehler(undefined, null)).toBe("Gesellschafter fehlt.");
     expect(zuordnungFehler(2, 2)).toBe("Die Buchung ist diesem Gesellschafter schon zugeordnet.");
     expect(zuordnungFehler(1, 2)).toBeNull();
     expect(zuordnungFehler(1, null)).toBeNull();

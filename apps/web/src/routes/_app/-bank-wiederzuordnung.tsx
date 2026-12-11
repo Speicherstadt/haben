@@ -14,8 +14,8 @@ export function reassignmentError(sources: Sources, amount: number | null, value
   const candidates = eligible(sources, amount);
   if (value === "neu") return null;
   const selected = value ? candidates.find((candidate) => candidate.id === value) : candidates.length === 1 ? candidates[0] : undefined;
-  if (candidates.length > 0 && !selected) return "Wähle die aufgehobene Zuordnung, zu der der Betrag gehört.";
-  if (selected && Math.abs(amount) > Math.abs(selected.remaining)) return "Der Betrag ist größer als der verfügbare Teil dieser Zuordnung.";
+  if (candidates.length > 0 && !selected) return "Aufgehobene Zuordnung fehlt.";
+  if (selected && Math.abs(amount) > Math.abs(selected.remaining)) return "Betrag darf nicht größer als der verfügbare Teil dieser Zuordnung sein.";
   return null;
 }
 

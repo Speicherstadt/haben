@@ -369,7 +369,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
     await expect(banken.getByRole("option")).toHaveCount(0);
     await weiter.click();
     await expect(banken).toBeFocused();
-    await expect(banken).toHaveAccessibleDescription("Keine Bank passt zu „Sparkasse“. Ändere die Suche.");
+    await expect(banken).toHaveAccessibleDescription("Keine Bank passt zu „Sparkasse“.");
     await page.getByRole("button", { name: "Abbrechen" }).click();
 
     // Zugang wieder entfernen, damit die folgenden Tests die Bankseite wie zuvor sehen
@@ -558,7 +558,7 @@ test("Pauschalen: Verpflegung im Ausland mit dem Satz des Ortes aus dem BMF-Schr
   await altesFormular.getByLabel("Anlass und Ort", { exact: true }).fill("Jahresgrenze");
   await altesFormular.getByRole("button", { name: /buchen$/ }).click();
   await expect(altesFormular.getByLabel("Datum", { exact: true })).toHaveAttribute("aria-invalid", "true");
-  await expect(altesFormular.getByText("Wähle einen Tag vom 01.01.2025 bis 31.12.2025.")).toBeVisible();
+  await expect(altesFormular.getByText("Datum muss zwischen dem 01.01.2025 und dem 31.12.2025 liegen.")).toBeVisible();
 
   await go("/pauschalen?jahr=2026");
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
@@ -600,9 +600,9 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await expect(tage).not.toHaveAttribute("aria-invalid");
   await homeoffice.getByRole("button", { name: "Buchen" }).click();
   await expect(tage).toBeFocused();
-  await expect(tage).toHaveAccessibleDescription("Trag die Tage ein.");
+  await expect(tage).toHaveAccessibleDescription("Tage im Homeoffice fehlen.");
   await tage.fill("0");
-  await expect(tage).toHaveAccessibleDescription("Mindestens ein Tag.");
+  await expect(tage).toHaveAccessibleDescription("Tage im Homeoffice müssen eine Zahl über 0 sein.");
 
   // Mehrere Fehler: alle am Feld, der Fokus im ersten
   await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
@@ -610,9 +610,9 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await fahrt.getByLabel("Datum", { exact: true }).fill(`${YEAR - 1}-12-31`);
   await fahrt.getByRole("button", { name: "Buchen" }).click();
   await expect(fahrt.getByLabel("Datum", { exact: true })).toBeFocused();
-  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveAccessibleDescription(/^Wähle einen Tag vom 01\.01\.\d{4} bis/);
-  await expect(fahrt.getByLabel("Anlass und Ziel", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ziel ein.");
-  await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Trag die Kilometer ein.");
+  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveAccessibleDescription(/^Datum muss zwischen dem 01\.01\.\d{4} und dem/);
+  await expect(fahrt.getByLabel("Anlass und Ziel", { exact: true })).toHaveAccessibleDescription("Anlass und Ziel fehlen.");
+  await expect(fahrt.getByLabel("Kilometer einfach", { exact: true })).toHaveAccessibleDescription("Kilometer fehlen.");
   // Der Knopf nennt den Betrag, den der Server bucht: 12,34 km zählen wie dort als 12,3 km, hin und zurück 24,6 km × 0,30 € (#2359)
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("12,34");
   await expect(fahrt.getByRole("button", { name: "7,38 € buchen" })).toBeVisible();
@@ -622,7 +622,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByRole("button", { name: /buchen$/ }).click();
   await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toBeFocused();
-  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ort ein.");
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toHaveAccessibleDescription("Anlass und Ort fehlen.");
 
   await expect(neu.getByRole("status")).toHaveCount(0);
   await expect(liste.getByRole("row")).toHaveCount(zeilen);

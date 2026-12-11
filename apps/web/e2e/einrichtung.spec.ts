@@ -36,7 +36,7 @@ test("Ersteinrichtung leer abgeschickt: Fehler an jedem Feld statt der Blase des
   await page.getByRole("button", { name: "Konto anlegen" }).click();
   await expect(page.getByLabel("Einrichtungscode")).toBeFocused();
   for (const [feld, fehler] of [
-    ["Einrichtungscode", /Gib den Einrichtungscode ein\.$/],
+    ["Einrichtungscode", /Einrichtungscode fehlt\.$/],
     ["Name", /^Name fehlt\.$/],
     ["E-Mail", /^E-Mail fehlt\.$/],
     ["Passwort", /^Mindestens 12 Zeichen Passwort fehlt\.$/],

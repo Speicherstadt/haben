@@ -8,10 +8,10 @@ export const PASSKEY_NAME_MAX = 60;
 export function passkeyNameError(name: unknown): string | null {
   const trimmed = typeof name === "string" ? name.trim() : "";
   // Nur unsichtbare Zeichen (Leerraum, Formatzeichen wie U+200B) gälten sonst als Name und stünden als leere Zeile da
-  if (trimmed.replace(/[\p{Z}\p{Cf}\s]/gu, "") === "") return "Gib dem Passkey einen Namen.";
+  if (trimmed.replace(/[\p{Z}\p{Cf}\s]/gu, "") === "") return "Name fehlt.";
   // Steuerzeichen, darunter NUL, das Postgres in text ablehnt (sonst 503 statt einer Meldung)
-  if (/\p{Cc}/u.test(trimmed)) return "Der Name darf keine Steuerzeichen enthalten.";
-  if (trimmed.length > PASSKEY_NAME_MAX) return `Der Name hat höchstens ${PASSKEY_NAME_MAX} Zeichen.`;
+  if (/\p{Cc}/u.test(trimmed)) return "Name darf keine Steuerzeichen enthalten.";
+  if (trimmed.length > PASSKEY_NAME_MAX) return `Name darf höchstens ${PASSKEY_NAME_MAX} Zeichen lang sein.`;
   return null;
 }
 

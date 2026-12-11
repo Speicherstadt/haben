@@ -116,7 +116,7 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
     const z = zeilen([telefon!, neuerAnteil(telefon!.key, 999, "150", 1900)]);
     const zahlen = documentFigures(felder(), z, data, false);
     expect(privatanteilDerVorschau(zahlen)).toBeNull();
-    expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toMatch(/0,01 bis 99,99/);
+    expect(documentFieldErrors(felder(), z, zahlen)["position-privat-999"]).toBe("Privatanteil muss zwischen 0,01 und 99,99 liegen.");
     const anlage = zeilen([{ ...telefon!, category: "anlage" }, neuerAnteil(telefon!.key, 998, "40", 1900)]);
     expect(privatanteilDerVorschau(documentFigures(felder(), anlage, data, false))).toBeNull();
   });

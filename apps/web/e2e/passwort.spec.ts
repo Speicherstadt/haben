@@ -281,10 +281,10 @@ test("Link für neues Passwort: der Inhaber erzeugt ihn, die Steuerberatung setz
     expect(await axeVerstoesse(neuSeite), "Neues Passwort").toEqual([]);
     await neuSeite.getByRole("button", { name: "Passwort setzen" }).click();
     await expect(neuSeite.getByLabel("Neues Passwort", { exact: true })).toBeFocused();
-    await expect(neuSeite.getByLabel("Neues Passwort", { exact: true })).toHaveAccessibleDescription("Mindestens 12 Zeichen Gib ein neues Passwort ein.");
+    await expect(neuSeite.getByLabel("Neues Passwort", { exact: true })).toHaveAccessibleDescription("Mindestens 12 Zeichen Neues Passwort fehlt.");
     await neuSeite.getByLabel("Neues Passwort", { exact: true }).fill(neuesKanzleiPasswort);
     await neuSeite.getByRole("button", { name: "Passwort setzen" }).click();
-    await expect(neuSeite.getByLabel("Neues Passwort bestätigen")).toHaveAccessibleDescription("Gib das neue Passwort noch einmal ein.");
+    await expect(neuSeite.getByLabel("Neues Passwort bestätigen")).toHaveAccessibleDescription("Bestätigung des neuen Passworts fehlt.");
     await neuSeite.getByLabel("Neues Passwort bestätigen").fill("etwas-anderes-passwort");
     await neuSeite.getByRole("button", { name: "Passwort setzen" }).click();
     await expect(neuSeite.getByLabel("Neues Passwort bestätigen")).toHaveAccessibleDescription("Die beiden Passwörter stimmen nicht überein.");
@@ -381,7 +381,7 @@ test("Passkey beim Hinzufügen benennen und später umbenennen (#2301)", async (
     await name.fill("  ");
     await hinzufuegen.getByRole("button", { name: "Hinzufügen" }).click();
     await expect(name).toBeFocused();
-    await expect(name).toHaveAccessibleDescription(/Gib dem Passkey einen Namen\./);
+    await expect(name).toHaveAccessibleDescription(/Name fehlt\./);
     await name.fill("Laptop im Büro");
     await hinzufuegen.getByRole("button", { name: "Hinzufügen" }).click();
     await expect(passkeys.getByText("Passkey hinzugefügt.")).toBeVisible();

@@ -108,8 +108,8 @@ export function EricCard() {
   const [version, setVersion] = useState(eric.vorschlag);
   const [accepted, setAccepted] = useState(false);
   const { form, error, check } = useSubmitCheck({
-    version: version.trim() === "" ? `Trag die Version ein, etwa ${eric.defaultVersion}.` : null,
-    accepted: accepted ? null : "Stimm den Nutzungsbedingungen von ERiC zu, sonst lädt Haben es nicht.",
+    version: version.trim() === "" ? "Version fehlt." : null,
+    accepted: accepted ? null : "Zustimmung zu den Nutzungsbedingungen von ERiC fehlt; ohne sie lädt Haben ERiC nicht.",
   });
   const zustimmungFehlerId = useId();
   const { busy, notice, run } = useAction();

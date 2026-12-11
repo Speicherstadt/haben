@@ -71,6 +71,6 @@ describe("Sätze laut Beleg ohne Position", () => {
   it("ohne Betrag zählt die Zeile nicht, mit Betrag hält sie das Buchen an, Unlesbares nennt sie", () => {
     expect(ohnePositionFehler(700, "")).toBeNull();
     expect(ohnePositionFehler(700, "7,33")).toMatch(/^7\s%\shat keine Position/);
-    expect(ohnePositionFehler(700, "sieben")).toBe("Trag einen Betrag ein, etwa 7,33.");
+    expect(ohnePositionFehler(700, "sieben")).toBe("Umsatzsteuer laut Beleg ist kein gültiger Betrag.");
   });
 });

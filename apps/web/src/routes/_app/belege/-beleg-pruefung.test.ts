@@ -94,7 +94,7 @@ describe("Belegformular mit Positionen (#1975)", () => {
     const anteil = { ...neuerAnteil(777, 778, "", 1900), privatBetrag: "15,00" };
     const z = { ...zeilen("45,90"), positionen: [...positionen, leer, anteil] } as DocumentRows;
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
-    expect(fehler["position-privat-betrag-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(fehler["position-privat-betrag-778"]).toBe("Betrag der Position darüber fehlt.");
     expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-betrag-778");
     // Ein Prozentsatz aus „Position hinzufügen“ unter einer leeren Position hält nichts an
     const nurProzent = { ...z, positionen: [...positionen, leer, neuerAnteil(777, 778, "40", 1900)] } as DocumentRows;
@@ -106,7 +106,7 @@ describe("Belegformular mit Positionen (#1975)", () => {
     const flaeche = { ...neuerAnteil(777, 778, "", 1900), flaeche: { business: "14,77", total: "80,42" } };
     const z = { ...zeilen("45,90"), positionen: [...positionen, leer, flaeche] } as DocumentRows;
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
-    expect(fehler["position-privat-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(fehler["position-privat-778"]).toBe("Betrag der Position darüber fehlt.");
     expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-778");
     // Leer aus dem Menü gewählt hält nichts an
     const unberuehrt = { ...z, positionen: [...positionen, leer, { ...flaeche, flaeche: { business: "", total: "" } }] } as DocumentRows;
@@ -116,8 +116,8 @@ describe("Belegformular mit Positionen (#1975)", () => {
   it("Kategorie und Rest halten nur das Buchen an", () => {
     const z = zeilen("45,90");
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
-    expect(fehler[`position-kategorie-${positionen[1]!.key}`]).toBe("Wähle die Kategorie.");
-    expect(fehler.rest).toMatch(/1,01\s€ sind noch nicht verteilt/);
+    expect(fehler[`position-kategorie-${positionen[1]!.key}`]).toBe("Kategorie fehlt.");
+    expect(fehler.rest).toMatch(/1,01\s€ sind noch nicht auf Positionen verteilt/);
     const offen = Object.entries(fehler).filter(([key, text]) => text && !NUR_BEIM_BUCHEN(positionen).includes(key));
     expect(offen).toEqual([]);
   });
@@ -140,8 +140,8 @@ describe("Belegformular mit Positionen (#1975)", () => {
       } as unknown as DocumentRows;
       return documentFieldErrors(felder, z, documentFigures(felder, z, data, false)).rest;
     };
-    expect(rest("-119,00")).toMatch(/59,50\s€ sind noch nicht verteilt/);
-    expect(rest("-50,00")).toMatch(/9,50\s€ zu viel verteilt/);
+    expect(rest("-119,00")).toMatch(/59,50\s€ sind noch nicht auf Positionen verteilt/);
+    expect(rest("-50,00")).toMatch(/9,50\s€ sind zu viel verteilt/);
   });
 
   it("ohne Gesamt laut Beleg kein Abgleich, ein unlesbares hält an", () => {

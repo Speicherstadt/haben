@@ -137,7 +137,7 @@ export function OhnePositionHinweise({ f }: { f: DocumentFormState }) {
         <span>
           <strong>{formatTaxRate(satz)} hat keine Position</strong>
           <br />
-          {parseEuro(f.steuerLautBeleg[satz] ?? "") === null ? "Trag die Steuer als Betrag ein, etwa 7,33." : ohnePositionWege(satz)}
+          {parseEuro(f.steuerLautBeleg[satz] ?? "") === null ? "Umsatzsteuer laut Beleg ist kein gültiger Betrag." : ohnePositionWege(satz)}
         </span>
       </div>
     ));

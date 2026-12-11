@@ -77,7 +77,7 @@ function useGesellschafter(data: Data, lines: readonly ManualLine[]) {
     partners: noetig ? data.gbrPartners : null,
     partnerNumber: noetig ? partnerNumber : undefined,
     setPartnerNumber,
-    fehler: noetig && partnerNumber === undefined ? "Wähle den Gesellschafter der Einlage oder Entnahme." : null,
+    fehler: noetig && partnerNumber === undefined ? "Gesellschafter fehlt." : null,
   };
 }
 
@@ -213,7 +213,7 @@ function ManualEntryForm({ data }: { data: Data }) {
   // Schlüssel der Zellen je Zeile (`<key>.<feld>`), daher string
   const { form, error, check } = useSubmitCheck<string>({
     date: buchungsdatumFehler(date, data.today, kind),
-    description: description.trim().length < 3 ? "Trag einen Buchungstext mit mindestens 3 Zeichen ein." : null,
+    description: description.trim().length < 3 ? "Buchungstext muss mindestens 3 Zeichen lang sein." : null,
     ...zellen,
     buchung: buchung.length > 0 ? buchung.join(" ") : null,
     partnerNumber: gesellschafter.fehler,

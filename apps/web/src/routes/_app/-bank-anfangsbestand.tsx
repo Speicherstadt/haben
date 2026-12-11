@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, parseEuro } from "@haben/core";
+import { formatDecimal, parseEuro } from "@haben/core";
 import { useState } from "react";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { Field } from "../../components/Field.tsx";
@@ -24,8 +24,8 @@ export function useAnfangsbestand(konto: Konto) {
   const leer = betrag.trim() === "";
   const cents = leer ? null : parseEuro(betrag);
   const fehler = {
-    anfangsbestand: !leer && cents === null ? amountError("den Stand am Stichtag", 12000, { optional: true }) : null,
-    stichtag: leer ? null : stichtag === "" ? "Wähl den Tag, zu dessen Ende der Stand gilt." : stichtag > heute ? "Der Stichtag liegt in der Zukunft." : null,
+    anfangsbestand: !leer && cents === null ? "Anfangsbestand ist kein gültiger Betrag." : null,
+    stichtag: leer ? null : stichtag === "" ? "Stichtag fehlt." : stichtag > heute ? "Stichtag darf nicht in der Zukunft liegen." : null,
   };
   return {
     betrag,

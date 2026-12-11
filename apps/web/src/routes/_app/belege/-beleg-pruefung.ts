@@ -1,5 +1,4 @@
 import {
-  amountError,
   convertForeignAmounts,
   CURRENCY_CODE,
   formatDecimal,
@@ -169,12 +168,11 @@ export const NUR_BEIM_BUCHEN = (positionen: readonly { key: number }[], gelesenO
 export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, figures: DocumentFigures): Record<string, string | null> {
   const { currencyCode, foreign, rate, rest } = figures;
   const { positionen, steuerLautBeleg, vorsteuerAnteile, gesamt } = rowState;
-  const BETRAG_FEHLER = amountError("den Betrag", 12_050);
   const zaehlen = new Set(gefuellt(positionen).map((p) => p.key));
   const basis = f.reverseCharge ? "netto" : rowState.basis;
   return {
-    currency: CURRENCY_CODE.test(currencyCode) ? null : "Trag den Code der Währung mit drei Buchstaben ein, etwa USD.",
-    exchangeRate: foreign && f.exchangeRate.trim() && rate === null ? "Trag den Kurs als Zahl ein, etwa 1,0812." : null,
+    currency: CURRENCY_CODE.test(currencyCode) ? null : "Währung muss ein Code aus drei Buchstaben sein.",
+    exchangeRate: foreign && f.exchangeRate.trim() && rate === null ? "Kurs ist keine gültige Zahl." : null,
     serviceTo: leistungsendeFehler(f.serviceFrom, f.serviceTo),
     // Wie das Schema des Servers; zu sehen ist das Häkchen nur, wo es gilt, offen bleibt die Grenze von 60 Teilleistungen
     teilleistungen13b:
@@ -183,9 +181,9 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         : null,
     ...Object.fromEntries(
       positionen.flatMap((p) => [
-        [`position-betrag-${p.key}`, p.net === null ? BETRAG_FEHLER : null],
+        [`position-betrag-${p.key}`, p.net === null ? `${basis === "netto" ? "Netto" : "Brutto"} ist kein gültiger Betrag.` : null],
         [`position-satz-${p.key}`, taxRateFieldError(p.taxRate) ?? customRateError(p.taxRate, f.reverseCharge, foreign, taxRateDate(f))],
-        [`position-kategorie-${p.key}`, zaehlen.has(p.key) && p.category === "" ? "Wähle die Kategorie." : null],
+        [`position-kategorie-${p.key}`, zaehlen.has(p.key) && p.category === "" ? "Kategorie fehlt." : null],
         // Die Unterzeile „davon privat“ einer Position, die zählt (#1975)
         ...(p.parentKey === null
           ? []
@@ -196,7 +194,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
                   ? anteilFehler(positionVon(positionen, p), p, basis)
                   : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
                     p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
-                    ? "Trag zuerst den Betrag der Position darüber ein."
+                    ? "Betrag der Position darüber fehlt."
                     : null,
               ],
               [
@@ -205,7 +203,7 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
                   ? privatBetragFehler(positionVon(positionen, p), p, basis)
                   : // Ein eingegebener Betrag unter einer leeren Position ginge beim Speichern still verloren
                     p.privatBetrag?.trim()
-                    ? "Trag zuerst den Betrag der Position darüber ein."
+                    ? "Betrag der Position darüber fehlt."
                     : null,
               ],
             ]),
@@ -214,21 +212,22 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
     ...Object.fromEntries(
       Object.entries(steuerDerSaetze(positionen, steuerLautBeleg, Boolean(f.reverseCharge))).map(([satz, text]) => [
         `steuer-${satz}`,
-        !text.trim() || parseEuro(text) !== null ? null : BETRAG_FEHLER,
+        !text.trim() || parseEuro(text) !== null ? null : "Umsatzsteuer laut Beleg ist kein gültiger Betrag.",
       ]),
     ),
     ...Object.fromEntries(
       Object.entries(nurSaetzeDerPositionen(positionen, vorsteuerAnteile)).map(([satz, text]) => [
         `vorsteuer-${satz}`,
-        text.trim() === "" || parseVorsteuerAnteil(text) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
+        text.trim() === "" || parseVorsteuerAnteil(text) !== null ? null : "Vorsteueranteil muss zwischen 0 und 100 % liegen.",
       ]),
     ),
     ...Object.fromEntries(
       saetzeOhnePosition(rowState, Boolean(f.reverseCharge)).map((satz) => [ohnePositionSchluessel(satz), ohnePositionFehler(satz, steuerLautBeleg[satz])]),
     ),
-    gesamt: gesamtLautBeleg(gesamt) === undefined ? BETRAG_FEHLER : null,
+    gesamt: gesamtLautBeleg(gesamt) === undefined ? "Gesamt laut Beleg ist kein gültiger Betrag." : null,
     rest: restFehler(rest, gesamtLautBeleg(gesamt) ?? 0, figures.foreign ? figures.currencyCode : null),
-    vorsteuer: f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Trag einen Vorsteueranteil von 0 bis 100 % ein.",
+    vorsteuer:
+      f.vorsteuerAnteil.trim() === "" || parseVorsteuerAnteil(f.vorsteuerAnteil) !== null ? null : "Abziehbare Vorsteuer muss zwischen 0 und 100 % liegen.",
   };
 }
 
@@ -237,8 +236,8 @@ function restFehler(rest: Cents | null, gesamt: Cents, waehrung: string | null):
   if (rest === null || rest === 0) return null;
   const betrag = waehrung ? `${formatDecimal(Math.abs(rest))} ${waehrung}` : formatEuro(Math.abs(rest));
   return restFehlt(rest, gesamt)
-    ? `${betrag} sind noch nicht verteilt. Trag eine Position dafür ein oder korrigiere das Gesamt laut Beleg.`
-    : `${betrag} zu viel verteilt. Korrigiere die Positionen oder das Gesamt laut Beleg.`;
+    ? `${betrag} sind noch nicht auf Positionen verteilt, oder das Gesamt laut Beleg stimmt nicht.`
+    : `${betrag} sind zu viel verteilt: Positionen oder Gesamt laut Beleg stimmen nicht.`;
 }
 
 /**

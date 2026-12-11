@@ -156,7 +156,7 @@ test("Privatanteil: mehr als zwei Nachkommastellen stehen am Feld, gespeichert w
   await telefon.fill("20,555");
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
+  await expect(telefon).toHaveAccessibleDescription(/Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen\./);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);
@@ -183,7 +183,7 @@ test("Zugeklappter Abschnitt: Ein Fehler darin klappt ihn auf, der Fokus geht in
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(telefon).toBeVisible();
   await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
+  await expect(telefon).toHaveAccessibleDescription(/Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen\./);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);

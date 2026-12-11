@@ -17,8 +17,7 @@ vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAus
 
 const MIETE = "aaaaaaaa-1111-4111-8111-111111111111";
 const ENTNAHME = "bbbbbbbb-2222-4222-8222-222222222222";
-const HINWEIS =
-  "Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer. Entferne die Zeile.";
+const HINWEIS = "Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer.";
 
 const zustand = (category: string): DauerbelegState => ({
   name: "Büromiete Hafenstraße",

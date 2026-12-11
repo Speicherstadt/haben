@@ -39,30 +39,30 @@ describe("Privatanteil am Beleg und in den Firmendaten", () => {
 
   it("weist mehr als zwei Nachkommastellen, mehr als 100 und Negatives zurück", () => {
     for (const text of ["20,555", "101", "-5", "abc", "1.000"]) expect(anteilVorgabe(text), text).toBeNull();
-    expect(PRIVATANTEIL_FEHLER).toBe("Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein.");
+    expect(PRIVATANTEIL_FEHLER).toBe("Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen.");
   });
 });
 
 describe("Hinweis am Feld bei mehr als zwei Nachkommastellen (#2623)", () => {
   it("nennt das Ergebnis, bei Komma wie bei Punkt", () => {
-    const hinweis = "Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.";
+    const hinweis = "Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 18,37 %, privat 81,63 %.";
     expect(privatSatzHinweis("81,6339")).toBe(hinweis);
     expect(privatSatzHinweis("81.6339")).toBe(hinweis);
     expect(privatSatzHinweis(" 81,6339 %")).toBe(hinweis);
     // „1.000“ sind drei Nachkommastellen, kein Tausenderpunkt
-    expect(privatSatzHinweis("1.000")).toBe("Höchstens zwei Nachkommastellen. Betrieblich 99 %, privat 1 %.");
+    expect(privatSatzHinweis("1.000")).toBe("Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 99 %, privat 1 %.");
   });
 
   it("rundet betrieblich auf, privat bleibt der Rest (#2623)", () => {
     // Kaufmännisch wären es betrieblich 13,33 und privat 86,67; die Festlegung im Issue verlangt 13,34 und 86,66
-    expect(privatSatzHinweis("86,6667")).toBe("Höchstens zwei Nachkommastellen. Betrieblich 13,34 %, privat 86,66 %.");
+    expect(privatSatzHinweis("86,6667")).toBe("Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 13,34 %, privat 86,66 %.");
     // Ein exakt aufgehender Satz bleibt stehen, die Gleitkommazahl entscheidet nicht
-    expect(privatSatzHinweis("81,6300")).toBe("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    expect(privatSatzHinweis("81,6300")).toBe("Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 18,37 %, privat 81,63 %.");
   });
 
   it("nennt keine Zahl, die das Feld nicht annimmt: 99,9999 bleibt unter 100 % (#2623)", () => {
     const hinweis = privatSatzHinweis("99,9999");
-    expect(hinweis).toBe("Höchstens zwei Nachkommastellen. Betrieblich 0,01 %, privat 99,99 %.");
+    expect(hinweis).toBe("Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 0,01 %, privat 99,99 %.");
     const zahlen = [...(hinweis ?? "").matchAll(/(\d+(?:,\d+)?) %/g)].map((m) => m[1]!);
     expect(zahlen).toEqual(["0,01", "99,99"]);
     for (const zahl of zahlen) expect(privatSatz(zahl), zahl).not.toBeNull();
@@ -70,7 +70,7 @@ describe("Hinweis am Feld bei mehr als zwei Nachkommastellen (#2623)", () => {
 
   it("bleibt ohne Zahlen, wo der Rest 0 % oder 100 % wäre (#2623)", () => {
     const hinweis = privatSatzHinweis("0,0001");
-    expect(hinweis).toBe("Höchstens zwei Nachkommastellen. Trag einen Wert von 0,01 bis 99,99 ein.");
+    expect(hinweis).toBe("Privatanteil darf höchstens zwei Nachkommastellen haben und muss zwischen 0,01 und 99,99 liegen.");
     expect(privatSatzHinweis("100,0001")).toBe(hinweis);
   });
 

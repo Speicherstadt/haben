@@ -148,7 +148,7 @@ describe("Fremdwährung und Gutschrift: der eingegebene Betrag kommt beim Öffne
     const minus = aenderePositionen(zeile, 600, { privatBetrag: "-15,00" }, "brutto");
     expect(entnahme(minus[0]!, minus[1]!, "brutto")).toEqual({ net: -1_260, tax: -240 });
     const plus = aenderePositionen(zeile, 600, { privatBetrag: "15,00" }, "brutto");
-    expect(privatBetragFehler(plus[0], plus[1]!, "brutto")).toMatch(/^Der Privatanteil liegt bei einer Gutschrift zwischen 0 und -34,99\s€ brutto\./);
+    expect(privatBetragFehler(plus[0], plus[1]!, "brutto")).toMatch(/^Privatanteil muss bei einer Gutschrift zwischen 0 und -34,99\s€ brutto liegen\./);
   });
 
   it("Review #2467: Betrag unter einer 0,00-€-Position meldet den fehlenden Positionsbetrag statt einer Gutschrift", () => {

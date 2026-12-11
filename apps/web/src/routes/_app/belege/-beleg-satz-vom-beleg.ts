@@ -82,7 +82,7 @@ export const zielFrei = (steuer: SteuerLautBeleg, satz: BasisPoints) => !steuer[
 /** Fehler einer Zeile ohne Position; ohne Betrag keiner, sie zählt dann nicht */
 export function ohnePositionFehler(satz: BasisPoints, text: string | undefined): string | null {
   if (!text?.trim()) return null;
-  if (parseEuro(text) === null) return "Trag einen Betrag ein, etwa 7,33.";
+  if (parseEuro(text) === null) return "Umsatzsteuer laut Beleg ist kein gültiger Betrag.";
   return `${formatTaxRate(satz)} hat keine Position. ${ohnePositionWege(satz)}`;
 }
 

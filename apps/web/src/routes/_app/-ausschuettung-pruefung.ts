@@ -1,4 +1,4 @@
-import { amountError, parseEuro } from "@haben/core";
+import { formatDecimal, parseEuro } from "@haben/core";
 import type { FieldErrors } from "../../lib/use-submit-check.ts";
 
 /** Höchstbetrag einer Ausschüttung wie im Schema des Servers (`ausschuettungSchema`) */
@@ -24,13 +24,20 @@ export function ausschuettungFehler({
   const brutto = parseEuro(betrag);
   const jahrGueltig = /^\d{4}$/.test(geschaeftsjahr.trim()) && jahr >= 1900 && jahr <= 2999;
   return {
-    beschluss: beschluss ? null : "Wähle das Datum des Beschlusses.",
-    auszahlungstag: auszahlungstag && beschluss && auszahlungstag < beschluss ? "Wähle einen Tag ab dem Beschluss." : null,
+    beschluss: beschluss ? null : "Datum des Beschlusses fehlt.",
+    auszahlungstag: auszahlungstag && beschluss && auszahlungstag < beschluss ? "Auszahlungstag darf nicht vor dem Beschluss liegen." : null,
     geschaeftsjahr: !jahrGueltig
-      ? "Trag das Geschäftsjahr vierstellig ein, etwa 2025."
+      ? "Geschäftsjahr muss vierstellig sein."
       : beschluss && jahr > beschlussjahr
-        ? `Trag ein Geschäftsjahr bis ${beschlussjahr} ein, etwa ${beschlussjahr - 1}.`
+        ? `Geschäftsjahr darf höchstens ${beschlussjahr} sein.`
         : null,
-    betrag: brutto !== null && brutto > 0 && brutto <= HOECHSTBETRAG ? null : amountError("einen Betrag über 0", 3_000_000),
+    betrag: betragFehler(brutto),
   };
+}
+
+/** Fehler am Feld „Ausschüttung brutto“: nicht lesbar, nicht über 0 oder über dem Höchstbetrag */
+function betragFehler(brutto: number | null): string | null {
+  if (brutto === null) return "Ausschüttung brutto ist kein gültiger Betrag.";
+  if (brutto <= 0) return "Ausschüttung brutto muss über 0 sein.";
+  return brutto > HOECHSTBETRAG ? `Ausschüttung brutto darf höchstens ${formatDecimal(HOECHSTBETRAG)} sein.` : null;
 }

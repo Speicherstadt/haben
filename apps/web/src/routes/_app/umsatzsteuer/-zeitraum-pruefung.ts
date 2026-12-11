@@ -1,16 +1,16 @@
-import { amountError, formatDecimal, KENNZAHL_GRENZE } from "@haben/core";
+import { formatDecimal, KENNZAHL_GRENZE } from "@haben/core";
 import type { FormEvent } from "react";
 import { type FieldErrors, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 
-const NICHT_LESBAR = amountError("den Betrag der Kennzahl", 123_456);
-const ZU_GROSS = amountError(`einen Betrag von ${formatDecimal(-KENNZAHL_GRENZE)} bis ${formatDecimal(KENNZAHL_GRENZE)}`, 123_456);
-const NICHT_NEGATIV = amountError(`einen Betrag von ${formatDecimal(0)} bis ${formatDecimal(KENNZAHL_GRENZE)}`, 123_456);
-
+/** Fehler einer Kennzahl; die Meldung nennt sie, wie die Zeile sie zeigt („kz81“ → „Kz 81“) */
 function kennzahlFehler(feld: string, cents: number | null): string | null {
-  if (cents === null) return NICHT_LESBAR;
+  const name = feld.replace(/^kz/, "Kz ");
+  if (cents === null) return `${name} ist kein gültiger Betrag.`;
   // Kz 50 ist im ERiC-Schema nie negativ (GanzzahlNichtNeg), wie in `saveVatDraft` (#1267)
-  if (feld === "kz50") return cents < 0 || cents > KENNZAHL_GRENZE ? NICHT_NEGATIV : null;
-  return Math.abs(cents) > KENNZAHL_GRENZE ? ZU_GROSS : null;
+  const untergrenze = feld === "kz50" ? 0 : -KENNZAHL_GRENZE;
+  return cents < untergrenze || cents > KENNZAHL_GRENZE
+    ? `${name} muss zwischen ${formatDecimal(untergrenze)} und ${formatDecimal(KENNZAHL_GRENZE)} liegen.`
+    : null;
 }
 
 /**
@@ -22,8 +22,7 @@ export function manuellFehler<K extends string>(parsed: Readonly<Record<K, numbe
   const fehler = Object.fromEntries(
     (Object.entries(parsed) as [K, number | null][]).map(([feld, cents]) => [feld, kennzahlFehler(feld, cents)]),
   ) as FieldErrors<K | "reason">;
-  fehler.reason =
-    reason.trim().length >= 10 ? null : "Begründe die Abweichung mit mindestens 10 Zeichen, etwa „Zahlung vom 30.09. erst im Oktober zugeordnet“.";
+  fehler.reason = reason.trim().length >= 10 ? null : "Begründung der Abweichung muss mindestens 10 Zeichen lang sein.";
   return fehler;
 }
 
