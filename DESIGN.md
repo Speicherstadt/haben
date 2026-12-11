@@ -339,7 +339,7 @@ Hinweise (`.banner`) als direkte Kinder von `<main>` stehen 24px von ihren Nachb
 
 ### Seitenbreite
 
-Der Inhalt jeder Seite nutzt die ganze Breite neben der Navigation: Seitenkopf, Kennzahlen, Formulare und Listen enden an derselben Kante. Ein Formular hat keine eigene Breite, weder als Klasse noch im `style`; es ist so breit wie die Karten daneben, lange Felder teilt `form-row` oder `form-grid` in Spalten. Schmaler wird nur Fließtext (`maxWidth: 760` am Absatz), damit die Zeilen lesbar bleiben.
+Der Inhalt jeder Seite nutzt die ganze Breite neben der Navigation: Seitenkopf, Kennzahlen, Formulare und Listen enden an derselben Kante. Eine Karte, auch ein Formular als Karte (`card form-card`), hat keine eigene Breite, weder als Klasse noch im `style`; lange Felder teilt `form-row` oder `form-grid` in Spalten. Schmaler wird nur Inhalt in der Karte, etwa Fließtext (`maxWidth: 760` am Absatz), damit die Zeilen lesbar bleiben.
 
 ### Kartenleiste der Konten
 
