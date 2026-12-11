@@ -238,6 +238,19 @@ test("Verbindungen: leer starten und nur den gewählten Dienst einrichten", asyn
   await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
 });
 
+test("Review 2908: Hover-Hilfe lässt sich ohne Fokuswechsel mit Escape schließen", async () => {
+  await go("/einstellungen?bereich=bank");
+  const sync = page.getByRole("button", { name: "Alle abrufen", exact: true });
+  const hilfe = page.getByRole("button", { name: "Was ist der automatische Kontoabruf?" });
+  await sync.focus();
+  await hilfe.hover();
+  await expect(hilfe).toHaveAttribute("aria-expanded", "true");
+  await expect(sync).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(hilfe).toHaveAttribute("aria-expanded", "false");
+  await expect(sync).toBeFocused();
+});
+
 test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });

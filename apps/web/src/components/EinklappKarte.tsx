@@ -12,12 +12,20 @@ export function HilfeTipp({ name, children }: { name: string; children: ReactNod
   const ref = useRef<HTMLSpanElement>(null);
   const id = useId();
   useEffect(() => {
-    if (offen !== "fest") return;
+    if (!offen) return;
     const daneben = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOffen(null);
+      if (offen === "fest" && !ref.current?.contains(event.target as Node)) setOffen(null);
+    };
+    // Auch ohne Fokus im Tipp, etwa nur per Zeiger geöffnet (WCAG 1.4.13); mit Fokus darin schließt schon onKeyDown
+    const taste = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOffen(null);
     };
     document.addEventListener("pointerdown", daneben);
-    return () => document.removeEventListener("pointerdown", daneben);
+    document.addEventListener("keydown", taste);
+    return () => {
+      document.removeEventListener("pointerdown", daneben);
+      document.removeEventListener("keydown", taste);
+    };
   }, [offen]);
   return (
     <span
