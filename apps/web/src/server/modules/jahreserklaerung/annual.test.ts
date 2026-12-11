@@ -650,7 +650,10 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(fehler?.tone).toBe("fehler");
     expect(fehler?.text).toContain("600,00");
     expect(fehler?.text).toContain("1.260,00");
-    expect(fehler?.text).toContain("Zeile 65");
+    expect(fehler?.text).toContain("Anlage EÜR 2025 (Zeile 65)");
+    // 2023 stand E6003101 in Zeile 63; Zeile 65 war dort der Leasing-Anteil. Die Meldung nennt deshalb das Jahr.
+    const [alt] = doppelt({ ...euer, year: 2023, jahrespauschale: 126_000, figures: { ...euer.figures, arbeitszimmer: 186_000 } });
+    expect(alt?.text).toContain("Anlage EÜR 2023 (Zeile 63)");
     expect(fehler?.text).toContain("Hebe eine der beiden Buchungen auf");
     // Nur die Pauschale oder nur Belege: nichts zu sperren
     expect(doppelt({ ...euer, jahrespauschale: 126_000, figures: { ...euer.figures, arbeitszimmer: 126_000 } })).toHaveLength(0);
