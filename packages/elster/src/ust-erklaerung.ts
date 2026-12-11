@@ -26,12 +26,12 @@ export interface UstErklaerungFigures {
   vorauszahlungen: Cents;
   /** Steuerfreie innergemeinschaftliche Lieferungen (Kz 41, E3103301) */
   kz41?: Cents;
-  /** Weitere steuerfreie Umsätze mit Vorsteuerabzug: Ausfuhr, § 4 Nr. 2 bis 7 (Kz 43, E3103801; bis 2024 zählt E3104201 mit) */
+  /** Weitere steuerfreie Umsätze mit Vorsteuerabzug: Ausfuhr, § 4 Nr. 2 bis 7 (Kz 43, E3103801; bis 2024 zählt die Summenzeile E3104201 sie mit) */
   kz43?: Cents;
   /**
    * Darin die Umsätze nach § 4 Nr. 2 bis 7 UStG, in der Erklärung in eigener Zeile „Umsätze nach § ___ UStG“ (Vordruck
    * 2025 Zeile 42, 2026 Zeile 46): Vorschrift als Text (E3103901, etwa „4 Nr. 2“) und Betrag (E3103902); die Ausfuhr bleibt
-   * in E3103801. Feldkennungen aus der Feldliste des PwC Tax Filing Service zur Umsatzsteuererklärung 2023 (#2883).
+   * in E3103801. Feldkennungen nach der ERiC-Jahresdokumentation E50 2025 und 2026 (ERiC 44.3.6.0, #2883).
    */
   kz43Nr2bis7?: Cents;
   kz43Nr2bis7Vorschrift?: string;
