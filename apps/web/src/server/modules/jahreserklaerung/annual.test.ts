@@ -672,7 +672,14 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await year2025();
     const pauschalen = await import("../buchhaltung/pauschalen.ts");
     await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, TODAY);
-    await bookedDocument(41, { supplierName: "Stadtwerke", documentDate: "2025-06-10", category: "arbeitszimmer", payment: "privat", net: -12_605, tax: -2_395 });
+    await bookedDocument(41, {
+      supplierName: "Stadtwerke",
+      documentDate: "2025-06-10",
+      category: "arbeitszimmer",
+      payment: "privat",
+      net: -12_605,
+      tax: -2_395,
+    });
     const euer = await annual.euerYear(2025);
     expect(euer.jahrespauschale).toBe(126_000);
     expect(euer.figures.arbeitszimmer).toBe(126_000 - 12_605);
