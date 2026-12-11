@@ -16,6 +16,7 @@ import {
   TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
+  befreiungFehlt,
 } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
@@ -242,10 +243,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
         ? `${RECURRING_DUE_DATE_ERROR} Wähle ein kürzeres Zahlungsziel oder einen früheren Termin.`
         : null,
     tax: taxIssues[0] ?? null,
-    exemption:
-      (v.taxTreatment === "steuerfrei" || v.taxTreatment === "steuerfrei_vorsteuer") && !taxNote.trim()
-        ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG."
-        : null,
+    exemption: befreiungFehlt(v.taxTreatment, taxNote),
   };
 }
 

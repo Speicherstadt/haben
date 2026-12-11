@@ -24,6 +24,7 @@ import {
   type TaxBreakdown,
   type UnitLabel,
   usesCustomerNumber,
+  befreiungFehlt,
 } from "@haben/core";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
@@ -251,10 +252,7 @@ export function editorFieldErrors(
     kind: kindIssue,
     plan: planIssue ? "Zahlungsplan" : null,
     tax: taxIssues[0] ?? null,
-    exemption:
-      (taxTreatment === "steuerfrei" || taxTreatment === "steuerfrei_vorsteuer") && !taxNote.trim()
-        ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG."
-        : null,
+    exemption: befreiungFehlt(taxTreatment, taxNote),
     ...deliveryErrors(delivery),
   };
 }

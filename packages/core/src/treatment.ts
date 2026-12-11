@@ -293,13 +293,24 @@ export function treatmentIssues(
   if (treatment === "drittland" && country === "DE" && !territory && !actualForeignPlace) {
     issues.push("Der Kunde sitzt in Deutschland; die Leistung ist im Inland steuerbar");
   }
-  if (treatment === "steuerfrei" && !input.exemptionReason?.trim()) {
-    issues.push("Bei steuerfreien Umsätzen bitte die Vorschrift angeben, z. B. „Steuerfrei nach § 4 Nr. 14 UStG“");
-  }
-  if (treatment === "steuerfrei_vorsteuer" && !input.exemptionReason?.trim()) {
-    issues.push("Bei steuerfreien Umsätzen bitte die Vorschrift angeben, z. B. „Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG“");
+  const beispiel = befreiungBeispiel(treatment);
+  if (beispiel && !input.exemptionReason?.trim()) {
+    issues.push(`Bei steuerfreien Umsätzen bitte die Vorschrift angeben, z. B. „Steuerfrei nach ${beispiel}“`);
   }
   return issues;
+}
+
+/** Beispiel für den Pflichthinweis zur Befreiung; null, wo die Behandlung keinen Hinweis verlangt */
+export function befreiungBeispiel(treatment: string): string | null {
+  if (treatment === "steuerfrei") return "§ 4 Nr. 14 UStG";
+  if (treatment === "steuerfrei_vorsteuer") return "§ 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG";
+  return null;
+}
+
+/** Fehler im Editor, solange der Pflichthinweis zur Befreiung fehlt */
+export function befreiungFehlt(treatment: string, note: string): string | null {
+  const beispiel = befreiungBeispiel(treatment);
+  return beispiel && !note.trim() ? `Trag die Befreiungsvorschrift ein, etwa ${beispiel}.` : null;
 }
 
 /** § 14a UStG: Bei Reverse Charge und innergemeinschaftlicher Lieferung muss die USt-IdNr. des Leistenden auf der Rechnung stehen */
