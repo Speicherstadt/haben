@@ -759,6 +759,7 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 .datumfeld { position: relative; min-width: 0; --field-icon: 28px; --field-end: calc(8px + var(--field-icons, 0) * var(--field-icon)); }
 .datumfeld input { width: 100%; padding-right: var(--field-end); font-variant-numeric: tabular-nums; }
 .datumfeld .field-end { right: 4px; }
+.datumfeld input[aria-invalid="true"] { border-color: var(--danger-ink); }
 .datumfeld-kalender:disabled { cursor: not-allowed; opacity: 0.5; }
 .datumfeld-kalender:disabled:hover { color: var(--muted); background: transparent; }
 /* Das × als runder Knopf: der Kreis ist die Sichtfläche (::before), der Knopf selbst bleibt die Klickfläche */
@@ -775,8 +776,8 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 /* Kalender: am Desktop als Popover am Feld (.combobox-popup), am Handy im Blatt. Feste Breite statt der des Felds */
 .combobox-popup.datumfeld-popup { width: 296px; min-width: 296px; max-width: calc(100vw - 16px); max-height: none; padding: 8px; overflow-y: auto; }
 .datumfeld-kalender-inhalt { display: flex; flex-direction: column; gap: 4px; }
-.datumfeld-titel { gap: 4px; padding: 0 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.datumfeld-titel svg { color: var(--muted); }
+.datumfeld-titel, .month-picker-year-button { gap: 4px; padding: 0 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.datumfeld-titel svg, .month-picker-year-button svg { color: var(--muted); }
 .datumfeld-monate { gap: 8px; }
 .option-sheet .datumfeld-monate .month-picker-cell { font-size: 16px; }
 .datumfeld-raster { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -792,6 +793,12 @@ select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--
 /* Auf dem gefüllten Tag trennt ein Ring in der Fläche den Fokusring von der Füllung */
 .datumfeld-tag[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 4px var(--surface); }
 .option-sheet .datumfeld-tag { height: 44px; font-size: 16px; }
+/* Mit Touch auch im Popover (Tablet über 640px) 44px hohe Tage und 44px große Knöpfe im Kopf */
+@media (pointer: coarse) {
+  .datumfeld-tag { height: 44px; }
+  .datumfeld-kalender-inhalt .month-picker-header .btn { min-height: 44px; }
+  .datumfeld-kalender-inhalt .month-picker-header .btn-icon { width: 44px; }
+}
 .option-sheet .datumfeld-raster th { font-size: 13px; }
 @media (forced-colors: active) { .datumfeld-tag[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
 /* Monatsauswahl (MonthPicker.tsx): einheitlich in allen Browsern */

@@ -1,3 +1,5 @@
+import { MONTHS } from "@haben/core";
+
 /**
  * Logik des Datumsfelds (`DatumFeld`) ohne React: Werte sind ISO-Daten (`JJJJ-MM-TT`) wie bei `<input type="date">`, das
  * Feld zeigt sie deutsch (`TT.MM.JJJJ`). Gerechnet wird in UTC, damit keine Zeitzone einen Tag verschiebt.
@@ -47,11 +49,35 @@ export function formatDateInput(value: string): string {
 export function parseDateInput(text: string): string | null {
   const trimmed = text.trim();
   if (trimmed === "") return "";
-  if (parseIso(trimmed)) return trimmed;
-  const match = /^(\d{1,2})[.,/\- ](\d{1,2})[.,/\- ](\d{4,6})$/.exec(trimmed) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed);
-  if (!match) return null;
-  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const teile = dateShape(trimmed);
+  if (!teile) return null;
+  const { year, month, day } = teile;
   return isCalendarDate(year, month, day) ? isoDate(year, month, day) : null;
+}
+
+/** Tag, Monat und Jahr aus einem Text in einer der Formen von `parseDateInput`, ob es den Tag gibt oder nicht; sonst null */
+function dateShape(text: string): { year: number; month: number; day: number } | null {
+  const iso = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(text);
+  if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) };
+  const match = /^(\d{1,2})[.,/\- ](\d{1,2})[.,/\- ](\d{4,6})$/.exec(text) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(text);
+  return match ? { year: Number(match[3]), month: Number(match[2]), day: Number(match[1]) } : null;
+}
+
+/**
+ * Meldung für einen Text in der Form eines Datums, den es nicht gibt („31.04.2026“), mit dem Grund, wo es einen kurzen
+ * gibt; null für ein Datum, das es gibt, und für Text in anderer Form.
+ */
+function nonexistentDate(text: string): string | null {
+  const teile = dateShape(text.trim());
+  if (!teile) return null;
+  const { year, month, day } = teile;
+  if (isCalendarDate(year, month, day)) return null;
+  const datum = `Den ${pad(day)}.${pad(month)}.${pad(year, 4)} gibt es nicht`;
+  if (month < 1 || month > 12) return `${datum}, ein Jahr hat 12 Monate.`;
+  if (year < 1 || year > MAX_YEAR || day < 1) return `${datum}.`;
+  // Nur beim Februar hängt die Zahl der Tage vom Jahr ab
+  const monat = month === 2 ? `Februar ${year}` : MONTHS[month - 1];
+  return `${datum}, der ${monat} hat ${daysInMonth(year, month)} Tage.`;
 }
 
 /** Liegt der Tag außerhalb von `min` und `max`? ISO-Daten vergleichen sich als Text, solange das Jahr vierstellig ist */
@@ -67,11 +93,12 @@ export function boundsError(value: string, min?: string, max?: string): string |
 }
 
 /**
- * Was das Datumsfeld selbst am Feld meldet: getippter Text (`draft`), der kein Kalendertag ist, sonst ein Wert außerhalb
- * der Grenzen; `today` steht als Beispiel in der Meldung.
+ * Was das Datumsfeld selbst am Feld meldet: getippter Text (`draft`), der kein Kalendertag ist (bei der Form eines Datums
+ * mit dem Grund), sonst ein Wert außerhalb der Grenzen; `today` steht als Beispiel in der Meldung.
  */
 export function inputError(draft: string | null, value: string, min: string | undefined, max: string | undefined, today: string): string | null {
-  if (draft !== null && parseDateInput(draft) === null) return `Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa ${formatDateInput(today)}.`;
+  if (draft !== null && parseDateInput(draft) === null)
+    return nonexistentDate(draft) ?? `Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa ${formatDateInput(today)}.`;
   return boundsError(value, min, max);
 }
 
@@ -100,6 +127,11 @@ export function monthJump(day: string, year: number, month: number, min?: string
   if (min && next < min) return min;
   if (max && next > max) return max;
   return next;
+}
+
+/** Erstes der zwölf Jahre im Jahresraster des Kalenders, das `year` zeigt: ein Vielfaches von zwölf (2016 bis 2027) */
+export function yearPageStart(year: number): number {
+  return Math.floor(year / 12) * 12;
 }
 
 /** Wochentag mit Montag = 0 bis Sonntag = 6 */

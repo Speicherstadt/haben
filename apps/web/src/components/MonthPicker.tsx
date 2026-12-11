@@ -148,7 +148,8 @@ function MonthPopup({
 
 /**
  * Jahr zwischen zwei Pfeilen und das 3×4-Raster der Monate; auch im Kalender von `DatumFeld` für den Sprung zu Monat und
- * Jahr. `selectedRef` hängt am gewählten Monat, damit der Aufrufer ihm den Fokus geben kann.
+ * Jahr. `selectedRef` hängt am gewählten Monat, damit der Aufrufer ihm den Fokus geben kann. Mit `onYearClick` ist das
+ * Jahr ein Knopf (`yearRef`), der zur Wahl des Jahres führt.
  */
 export function MonthGrid({
   value,
@@ -158,6 +159,8 @@ export function MonthGrid({
   onYearChange,
   onPick,
   selectedRef,
+  onYearClick,
+  yearRef,
 }: {
   value: string;
   viewYear: number;
@@ -166,6 +169,8 @@ export function MonthGrid({
   onYearChange: (year: number) => void;
   onPick: (ym: string) => void;
   selectedRef?: RefObject<HTMLButtonElement | null>;
+  onYearClick?: () => void;
+  yearRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const { minYear, maxYear } = yearBounds(min, max);
   return (
@@ -180,7 +185,20 @@ export function MonthGrid({
         >
           <Icon name="chevron-left" size={16} />
         </button>
-        <span className="month-picker-year">{viewYear}</span>
+        {onYearClick ? (
+          <button
+            ref={yearRef}
+            type="button"
+            className="btn btn-ghost btn-sm month-picker-year-button"
+            aria-label={`${viewYear}, Jahr wählen`}
+            onClick={onYearClick}
+          >
+            {viewYear}
+            <Icon name="chevron-down" size={14} />
+          </button>
+        ) : (
+          <span className="month-picker-year">{viewYear}</span>
+        )}
         <button
           type="button"
           className="btn btn-ghost btn-icon btn-sm"
