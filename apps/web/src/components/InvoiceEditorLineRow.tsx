@@ -131,7 +131,7 @@ function LineZahlen(props: { editor: InvoiceEditorModel; line: LineState; index:
         <input
           className="num"
           value={line.discount}
-          placeholder="–"
+          placeholder="z. B. 10 %"
           autoComplete="off"
           aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
           {...zelle("rabatt")}

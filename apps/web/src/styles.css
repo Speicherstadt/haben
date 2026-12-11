@@ -1427,7 +1427,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    (.line-zahlen) in den Spalten des Kopfs: Menge, Einheit, Einzelpreis, USt, Rabatt, Betrag, dann Als Artikel speichern,
    Entfernen und ⋯ (#2084). Die Breite der Karte entscheidet, nicht die des Fensters, weil die angeheftete Vorschau sie
    schmal macht: breit steht beides in einer Reihe, sonst untereinander, schmal die Zahlen beschriftet in zwei Reihen.
-   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; unter 800px passten sie mit Vorspalte und Einrückung
+   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; bis 840px passten sie mit Vorspalte, Einrückung und Rahmen einer Gruppe
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
@@ -1436,7 +1436,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    einer eingerückten Alternative, deren Vorspalte um den Einzug schmaler ist. Art.-Nr., Beschreibung, „Beschreibung
    ergänzen“, Zahlen, Meldungen und der Spaltenkopf beginnen so in jeder Position an derselben Kante (--inhalt) */
 /* Feste Pixel statt em: Der Spaltenkopf hat eine kleinere Schrift als die Positionen und braucht dieselbe Kante */
-.positionen-beleg-rahmen { --nummer-breite: 42px; --vorspalte-voll: calc(40px + 8px + var(--nummer-breite)); --einzug: 32px; }
+.positionen-beleg-rahmen { --nummer-breite: 42px; --vorspalte-voll: calc(var(--control-h) + 8px + var(--nummer-breite)); --einzug: 32px; }
 .positionen-beleg-rahmen .line-row.with-discount { --vorspalte: var(--vorspalte-voll); --inhalt: calc(var(--vorspalte) + 8px); }
 .positionen-beleg-rahmen .line-row.line-alternative { --vorspalte: calc(var(--vorspalte-voll) - var(--einzug)); margin-left: var(--einzug); }
 .line-vorspalte { display: grid; grid-template-columns: minmax(0, 1fr) var(--nummer-breite, 3em); gap: 8px; align-items: center; justify-items: start; }
@@ -1446,7 +1446,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-main > :not(.line-title),
 .positionen-beleg-rahmen .line-row.with-discount > :not(.line-main, .line-zahlen),
 .positionen-beleg-rahmen:not([data-breite="breit"]) .line-row.with-discount > .line-zahlen { margin-left: var(--inhalt); }
-.positionen-beleg-rahmen .line-add-alternative { margin-left: calc(12px + var(--vorspalte-voll) + 8px); }
+/* Das „+“ steht wie bei „Beschreibung ergänzen“ 8 px innerhalb der Kante */
+.positionen-beleg-rahmen .line-add-alternative { margin-left: calc(12px + var(--vorspalte-voll) + 8px); padding-inline: 8px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-add-alternative { margin-left: var(--einzug); }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -1484,12 +1485,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-actions { grid-column: 1 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(0, 1fr); }
 /* Am Handy nimmt die Vorspalte nur die Reihe der Bezeichnung ein; darunter haben Beschreibung und Zahlen die ganze Breite */
-.positionen-beleg-rahmen[data-breite="handy"] { --nummer-breite: 36px; --vorspalte-voll: calc(40px + 4px + var(--nummer-breite)); --einzug: 16px; }
+.positionen-beleg-rahmen[data-breite="handy"] { --nummer-breite: 40px; --vorspalte-voll: calc(var(--control-h) + 4px + var(--nummer-breite)); --einzug: 16px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { gap: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount { --inhalt: 0px; }
 /* Die Überschrift einer Gruppe steht am Handy bündig mit der Art.-Nr.: Nummer und Lücken wie in der schmaleren Vorspalte */
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head { column-gap: 4px; }
 .positionen-beleg-rahmen .line-row.line-group-head > .line-number { width: var(--nummer-breite); }
+.positionen-beleg-rahmen .line-row.line-group-head > .griff-platz { width: var(--control-h); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head > .line-number { margin-right: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
@@ -1543,7 +1545,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block.gruppe-ganz { margin-block: 12px; padding-block: 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .line-row:is(.line-optional, .line-alternative) .line-net { font-style: italic; color: var(--muted); text-align: right; }
-.line-not-in-total { display: block; white-space: normal; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }
+.line-not-in-total { display: block; white-space: normal; hyphens: auto; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }
 .line-add-alternative { align-self: flex-start; margin: 0 0 8px 32px; }
 .split-btn-dashed > .more-actions-menu > .btn { border-style: dashed; background: transparent; box-shadow: none; }
 .line-row > .line-subtotal { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; padding: 8px calc(var(--line-actions-w) + 16px) 0 8px; border-top: 1px dashed var(--line-soft); font-size: 14px; font-weight: 600; }
