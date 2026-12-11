@@ -42,6 +42,8 @@ export default defineConfig({
   use: {
     baseURL,
     locale: "de-DE",
+    // Wie in playwright.config.ts: page.route sieht keine Anfragen, die der Service Worker der App abfängt
+    serviceWorkers: "block",
     screenshot: "only-on-failure",
     ignoreHTTPSErrors: production,
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE

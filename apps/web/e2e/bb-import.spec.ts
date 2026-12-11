@@ -119,6 +119,8 @@ function exportFiles() {
 
 // Der Upload hinter dem Proxy meldet sich mit dem Konto aus dem ersten Test an
 test.describe.configure({ mode: "serial" });
+// Teilen-Ziel und statische Routen brauchen den Service Worker, den playwright.config.ts sonst blockiert
+test.use({ serviceWorkers: "allow" });
 
 test("BuchhaltungsButler: Testlauf, Import und PDF im Archiv", async ({ browser }) => {
   const { page, pageErrors } = await durchlaufSeite(browser);

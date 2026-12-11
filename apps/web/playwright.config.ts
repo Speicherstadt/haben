@@ -209,6 +209,10 @@ export default defineConfig({
     baseURL,
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
+    // Anfragen, die ein Service Worker abfängt, sieht page.route nicht (Playwright-Doku zu page.route); der der App hat in
+    // Chromium einen fetch-Handler fürs Teilen-Ziel (src/share-worker.ts). Specs, die ihn selbst prüfen, erlauben ihn mit
+    // test.use({ serviceWorkers: "allow" })
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {
