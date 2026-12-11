@@ -291,6 +291,8 @@ Ist die Bank nur nicht erreichbar, bleibt die Verbindung aktiv, und Haben versuc
 
 Die Adresse nennt die Bank, meist auf ihren Seiten zu HBCI oder FinTS oder in der Anleitung für Banking-Programme; sie beginnt mit `https://`. Eine Liste der Adressen bringt Haben nicht mit.
 
+Manche Banken laufen über den Zugang einer anderen. **FYRST** nutzt den der Postbank: Bankleitzahl `10010010`, auch wenn deine IBAN eine andere enthält, FinTS-Adresse `https://hbci.postbank.de/banking/hbci.do`, als Anmeldename die PostbankID, als PIN ihr Passwort, Kunden-ID leer. Als TAN-Verfahren BestSign oder BestSign Push wählen, danach das BestSign-Gerät. So klappt der Abruf der Umsätze ([Erfahrung aus #2502](https://github.com/Speicherstadt/haben/issues/2502#issuecomment-7413285527)).
+
 <a id="produkt-registrieren"></a>
 
 ### Eigene Nummer
