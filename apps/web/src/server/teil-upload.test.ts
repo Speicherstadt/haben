@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -168,6 +168,15 @@ describe("Uploads in Teilen (#1301)", () => {
     // Derselbe Teil noch einmal, etwa nach einem Netzfehler erneut gesendet
     await expect(ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes: teil, sha256: sha(teil) })).rejects.toThrow("Byte 6");
     await expect(ablage.teilAnhaengen("inhaber", id, { offset: 6, bytes: teil, sha256: sha(teil) })).rejects.toThrow("angekündigten Größe");
+  });
+
+  it("nimmt von zwei gleichzeitig gesendeten Teilen an derselben Stelle nur einen an", async () => {
+    const id = await ablage.uploadBeginnen("inhaber", { name: "x.zip", type: "", size: 12, sha256: sha(muster(12)) });
+    const teil = muster(6);
+    const ergebnisse = await Promise.allSettled([0, 1].map(() => ablage.teilAnhaengen("inhaber", id, { offset: 0, bytes: teil, sha256: sha(teil) })));
+    expect(ergebnisse.map((e) => e.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(String((ergebnisse.find((e) => e.status === "rejected") as PromiseRejectedResult).reason)).toContain("kommt gerade schon ein Teil an");
+    expect(statSync(join(dir, "teil-uploads", id, "daten")).size).toBe(6);
   });
 
   it("setzt keinen halben und keinen fremden Upload ein", async () => {
