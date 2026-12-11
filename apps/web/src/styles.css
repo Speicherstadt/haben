@@ -1427,7 +1427,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    (.line-zahlen) in den Spalten des Kopfs: Menge, Einheit, Einzelpreis, USt, Rabatt, Betrag, dann Als Artikel speichern,
    Entfernen und ⋯ (#2084). Die Breite der Karte entscheidet, nicht die des Fensters, weil die angeheftete Vorschau sie
    schmal macht: breit steht beides in einer Reihe, sonst untereinander, schmal die Zahlen beschriftet in zwei Reihen.
-   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; unter 740px passten sie mit der Einrückung
+   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; unter 800px passten sie mit Vorspalte und Einrückung
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
@@ -1486,6 +1486,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] { --vorspalte-voll: calc(40px + 4px + 2.5em); --einzug: 16px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { grid-template-columns: minmax(0, 1fr) 2.5em; gap: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount { --inhalt: 0px; }
+/* Die Überschrift einer Gruppe steht am Handy bündig mit der Art.-Nr.: Nummer und Lücken wie in der schmaleren Vorspalte */
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head { column-gap: 4px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head > .line-number { width: 2.5em; margin-right: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
 /* Artikelnummer (BT-155) als schmales Feld vor der Bezeichnung, wie die Spalte „Art.-Nr.“ im PDF; mit § 35a EStG die Kosten der Position dahinter */

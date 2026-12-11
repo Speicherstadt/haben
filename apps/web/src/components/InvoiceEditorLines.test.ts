@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 import { positionenBreite } from "./InvoiceEditorLines.tsx";
 
 describe("Positionskarte im Belegeditor (#2611)", () => {
-  it("ordnet die Breitenstufen an den Grenzen 520, 740 und 1180 px exakt zu", () => {
+  it("ordnet die Breitenstufen an den Grenzen 520, 800 und 1180 px exakt zu", () => {
     expect(positionenBreite(375)).toBe("handy");
     expect(positionenBreite(520)).toBe("handy");
     expect(positionenBreite(521)).toBe("schmal");
-    expect(positionenBreite(740)).toBe("schmal");
-    expect(positionenBreite(741)).toBe("mittel");
+    // Mittel braucht die Zahlenreihe (670 px) plus Vorspalte (98 px) und Innenabstand (24 px): darunter ragten die Knöpfe heraus
+    expect(positionenBreite(741)).toBe("schmal");
+    expect(positionenBreite(800)).toBe("schmal");
+    expect(positionenBreite(801)).toBe("mittel");
     expect(positionenBreite(1179)).toBe("mittel");
     expect(positionenBreite(1180)).toBe("breit");
     expect(positionenBreite(1400)).toBe("breit");
