@@ -269,6 +269,8 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
 | Fremdleistungen | 3100 | 5900 |
+| Verpackungsmaterial | 4710 | 6710 |
+| Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
 | Kontoführung und Gebühren | 4970 | 6855 |
 | Versicherungen | 4360 | 6400 |
 | Beiträge | 4380 | 6420 |
@@ -289,6 +291,8 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Kfz: sonstige Kosten (was nicht Laden, Tanken, Versicherung, Steuer, Reparatur oder Leasing ist) | 4580 | 6570 |
 | Anlagegut (wird abgeschrieben) | Anlagekonto je Art | Anlagekonto je Art |
 | Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand, siehe [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer) | 1588 | 1433 |
+
+**Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung. Eingangsfrachten für Handelsware buchst du beim **Wareneinkauf**.
 
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 

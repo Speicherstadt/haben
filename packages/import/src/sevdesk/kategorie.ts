@@ -140,13 +140,14 @@ type StandardAufwand = { SKR03: string; SKR04: string } & ({ kategorie: ExpenseC
 const STANDARD_AUFWAND: Record<string, StandardAufwand> = {
   abschluss: { SKR03: "4957", SKR04: "6827", kategorie: "buchfuehrung" },
   werkzeuge: { SKR03: "4985", SKR04: "6845", kategorie: "betriebsbedarf" },
+  // Kosten der Warenabgabe (#2918): Versand an Kunden, Anlage EÜR wie Betriebsbedarf
+  ausgangsfrachten: { SKR03: "4730", SKR04: "6740", kategorie: "ausgangsfrachten" },
   rohstoffe: { SKR03: "3000", SKR04: "5100", kategorie: "wareneinkauf" },
   garage: { SKR03: "4550", SKR04: "6550", kategorie: "kfzSonstige" },
   zinsenKurz: { SKR03: "2110", SKR04: "7310", name: "Zinsaufwendungen für kurzfristige Verbindlichkeiten" },
   zinsenLang: { SKR03: "2120", SKR04: "7320", name: "Zinsaufwendungen für langfristige Verbindlichkeiten" },
   minijobLohn: { SKR03: "4195", SKR04: "6035", name: "Löhne für Minijobs" },
   minijobPauschal: { SKR03: "4194", SKR04: "6036", name: "Pauschale Steuer für Minijobber" },
-  ausgangsfrachten: { SKR03: "4730", SKR04: "6740", name: "Ausgangsfrachten" },
   abgaben: { SKR03: "4390", SKR04: "6430", name: "Sonstige Abgaben" },
 };
 

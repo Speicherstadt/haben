@@ -253,6 +253,9 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   porto: "arbeitsmittel",
   // Anlage EÜR 2025, Zeile 60 „Übrige unbeschränkt abziehbare Betriebsausgaben“
   betriebsbedarf: "uebrige",
+  // Wie Betriebsbedarf (#2918): die Zeile 60 bleibt, bis die Steuerberatung die Zuordnung bestätigt
+  verpackung: "uebrige",
+  ausgangsfrachten: "uebrige",
   fortbildung: "fortbildung",
   fahrtkosten: "kfzSonstige",
   uebernachtung: "reisekosten",

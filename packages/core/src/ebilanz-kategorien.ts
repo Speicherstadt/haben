@@ -39,6 +39,9 @@ export const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> 
   buero: `${OC}.administration`,
   literatur: `${OC}.administration`,
   betriebsbedarf: `${OC}.miscellaneous`,
+  // Position offen (#2918): wie Betriebsbedarf, bis die Taxonomie und der Steuerberater entschieden haben
+  verpackung: `${OC}.miscellaneous`,
+  ausgangsfrachten: `${OC}.miscellaneous`,
   fortbildung: `${OC}.training`,
   // Reisekosten Unternehmer: die Taxonomie kennt nur Reisekosten Arbeitnehmer
   fahrtkosten: `${OC}.miscellaneous`,

@@ -19,6 +19,9 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     "2200": "Körperschaftsteuer",
     "2208": "Solidaritätszuschlag",
     "4320": "Gewerbesteuer",
+    // Kosten der Warenabgabe (#2918)
+    "4710": "Verpackungsmaterial",
+    "4730": "Ausgangsfrachten",
     "0860": "Gewinnvortrag vor Verwendung",
     "0868": "Verlustvortrag vor Verwendung",
     "1000": "Kasse",
@@ -61,6 +64,9 @@ export const ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
   SKR04: {
     // Frühere Konten mit ihrem letzten Namen (kontenaenderungen.ts)
     ...fruehereKontoNamen("SKR04"),
+    // Kosten der Warenabgabe (#2918)
+    "6710": "Verpackungsmaterial",
+    "6740": "Ausgangsfrachten",
     "1200": "Forderungen aus Lieferungen und Leistungen",
     "1600": "Kasse",
     "1800": "Bank",
