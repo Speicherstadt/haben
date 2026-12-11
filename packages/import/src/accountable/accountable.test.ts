@@ -437,7 +437,27 @@ describe("Buchung und Daten.xlsx-Zeile verknüpfen", () => {
   });
 
   it("bildet jeden Buchungscode auf eine Kategorie ab, die Haben kennt", () => {
-    const codes = ["0420", "4280", "4288", "4670", "4806", "4909", "4910", "4920", "4925", "4930", "4964", "4970", "4635", "4710", "4730", "6710", "6740", "0480", "0490"];
+    const codes = [
+      "0420",
+      "4280",
+      "4288",
+      "4670",
+      "4806",
+      "4909",
+      "4910",
+      "4920",
+      "4925",
+      "4930",
+      "4964",
+      "4970",
+      "4635",
+      "4710",
+      "4730",
+      "6710",
+      "6740",
+      "0480",
+      "0490",
+    ];
     for (const code of codes) {
       const category = categoryForCode(code, 1000);
       expect(category, code).not.toBeNull();
