@@ -4,6 +4,7 @@ import { db, schema } from "../../db/index.ts";
 import { csv, type CsvValue } from "./csv.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
+import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
 /**
  * Festgeschriebene Lieferscheine des Jahres (#2479) als gespeichertes PDF, dazu eine Übersicht wie bei den
@@ -33,7 +34,9 @@ export async function* deliveryNoteFiles(year: number, problems: string[]): Asyn
   const rows: CsvValue[][] = [];
   const folder = "lieferscheine";
   for (const { id, number, issueDate, document } of notes) {
-    const [file] = await db.select({ pdf: table.pdf }).from(table).where(eq(table.id, id));
+    const [row] = await db.select({ pdf: table.pdf, sha256: table.pdfSha256 }).from(table).where(eq(table.id, id));
+    const pdf = row && (await generatedPdf(row.pdf, row.sha256));
+    const file = pdf ? { pdf } : null;
     const path = file ? uniquePath(paths, `${folder}/${safeName(number, 60)}.pdf`) : "";
     if (file) yield { path, content: file.pdf, compress: false };
     else problems.push(`Lieferschein ${number}: PDF fehlt.`);

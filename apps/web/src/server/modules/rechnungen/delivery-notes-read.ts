@@ -6,6 +6,7 @@ import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { byReference, deliveredByConfirmation, draftContent, orderState, withDetail } from "./delivery-notes.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
 import type { ExternalReference } from "./external-reference.ts";
+import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
 /*
  * Lieferscheine lesen (#2479, #2433): einzeln mit Mengen, als Listen und als PDF, dazu der Lieferstand je Position einer
@@ -373,10 +374,11 @@ export async function confirmationDeliveryState(confirmationId: string) {
 /** PDF: gespeichert, beim Entwurf frisch gesetzt mit „ENTWURF“ */
 export async function deliveryNoteFile(id: string): Promise<{ pdf: Uint8Array; filename: string }> {
   const [row] = await db
-    .select({ pdf: finals.pdf, number: finals.number, language: sql<string>`${finals.document} ->> 'language'` })
+    .select({ pdf: finals.pdf, sha256: finals.pdfSha256, number: finals.number, language: sql<string>`${finals.document} ->> 'language'` })
     .from(finals)
     .where(eq(finals.id, id));
-  if (row) return { pdf: row.pdf, filename: `${row.language === "en" ? "Delivery-note" : "Lieferschein"}-${row.number}.pdf` };
+  if (row)
+    return { pdf: (await generatedPdf(row.pdf, row.sha256))!, filename: `${row.language === "en" ? "Delivery-note" : "Lieferschein"}-${row.number}.pdf` };
   const [draft] = await db.select().from(drafts).where(eq(drafts.id, id));
   if (!draft) throw new DeliveryNoteError("Lieferschein nicht gefunden.");
   const { content } = await draftContent(db, draft);

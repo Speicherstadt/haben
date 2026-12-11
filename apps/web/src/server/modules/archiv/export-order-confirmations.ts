@@ -4,6 +4,7 @@ import { db, schema } from "../../db/index.ts";
 import { csv, type CsvValue, money } from "./csv.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
+import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
 export async function* orderConfirmationFiles(year: number): AsyncGenerator<ArchiveFile> {
   const table = schema.orderConfirmations;
@@ -19,9 +20,9 @@ export async function* orderConfirmationFiles(year: number): AsyncGenerator<Arch
   const folder = "auftragsbestaetigungen";
   for (const { id, number, issueDate, document } of confirmations) {
     // Je Zeile geladen wie bei Rechnungen und Angeboten, damit nicht alle PDFs eines Jahres zugleich im Speicher liegen;
-    // die Zeile gibt es, denn die Tabelle ist nur anhängbar, und pdf ist Pflicht
-    const [file] = await db.select({ pdf: table.pdf }).from(table).where(eq(table.id, id));
-    const { pdf } = file!;
+    // die Zeile gibt es, denn die Tabelle ist nur anhängbar, und ein PDF ist Pflicht (order_confirmations_has_pdf)
+    const [file] = await db.select({ pdf: table.pdf, sha256: table.pdfSha256 }).from(table).where(eq(table.id, id));
+    const pdf = (await generatedPdf(file!.pdf, file!.sha256))!;
     const path = uniquePath(paths, `${folder}/${safeName(number, 60)}.pdf`);
     yield { path, content: pdf, compress: false };
     const { buyer, quoteReference, totals } = document;

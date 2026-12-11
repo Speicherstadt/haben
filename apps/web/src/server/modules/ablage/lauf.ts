@@ -4,6 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { archiveTargetSummary, headerOf, loadArchiveTarget, type ArchiveTarget } from "./einstellungen.ts";
 import { fillPlaceholders, sendFile } from "./senden.ts";
+import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
 /*
  * Ablage festgeschriebener Rechnungen: Haben schickt jede ab `since` festgeschriebene Rechnung, Stornorechnung und
@@ -38,7 +39,7 @@ type Kandidat = {
 };
 
 /** Datei, die an das Archiv geht: die E-Rechnung wie festgeschrieben oder auf Wunsch immer das PDF */
-export function fileFor(invoice: Kandidat, choice: ArchiveTarget["file"]) {
+export async function fileFor(invoice: Kandidat, choice: ArchiveTarget["file"]) {
   // Bleibt „Rechnung-“ in jeder Sprache: Regeln im Archiv können am Namen hängen (#2400)
   const name = `Rechnung-${fileSafe(invoice.number)}`;
   const xmlOriginal = invoice.format !== "zugferd" && choice === "original";
@@ -46,8 +47,8 @@ export function fileFor(invoice: Kandidat, choice: ArchiveTarget["file"]) {
     const suffix = invoice.format === "xrechnung-ubl" ? "ubl" : "cii";
     return { bytes: new TextEncoder().encode(invoice.xml), filename: `${name}-${suffix}.xml`, mimeType: "application/xml", sha256: invoice.xmlSha256 };
   }
-  if (invoice.pdf && invoice.pdfSha256)
-    return { bytes: new Uint8Array(invoice.pdf), filename: `${name}.pdf`, mimeType: "application/pdf", sha256: invoice.pdfSha256 };
+  const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
+  if (pdf && invoice.pdfSha256) return { bytes: new Uint8Array(pdf), filename: `${name}.pdf`, mimeType: "application/pdf", sha256: invoice.pdfSha256 };
   return null;
 }
 
@@ -125,7 +126,12 @@ async function lauf(actor: string, alle: boolean): Promise<AblageErgebnis> {
   if (!target?.enabled) return ergebnis;
   const header = headerOf(target);
   for (const invoice of await kandidaten(target, alle)) {
-    const file = fileFor(invoice, target.file);
+    // Ein PDF, das im Dokumentenspeicher fehlt oder beschädigt ist, hält die übrigen Rechnungen nicht auf (#2835)
+    const file = await fileFor(invoice, target.file).catch((error: unknown) => {
+      console.error(`Ablage im Archiv: Datei der Rechnung ${invoice.number} nicht lesbar`, error);
+      ergebnis.fehler++;
+      return null;
+    });
     if (!file) continue;
     const werte = { nummer: invoice.number, art: artVon(invoice), datum: invoice.issueDate, kunde: invoice.buyer?.name ?? "", dateiname: file.filename };
     const gesendet = await sendFile({

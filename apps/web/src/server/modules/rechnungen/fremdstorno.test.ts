@@ -7,6 +7,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kuerzeKorrektur } from "./test-korrektur.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { cancellationMismatch } from "./fremdstorno-pruefung.ts";
+import { loadFile } from "../../storage.ts";
 
 /*
  * Storno einer aus dem Fremdsystem übernommenen Rechnung (#1900): Rechnung 2026-034 und Storno 2026-035 kommen als
@@ -148,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       const { id: rechnungId } = await rechnungUebernehmen(contactId);
       const { id } = await stornoUebernehmen();
 
-      const [row] = await sql`select kind, status, number, corrects_id, external_source, external_id, issue_date::text, net, tax, gross, pdf, xml
+      const [row] = await sql`select kind, status, number, corrects_id, external_source, external_id, issue_date::text, net, tax, gross, pdf, pdf_sha256, xml
       from invoices where id = ${id}`;
       expect(row).toMatchObject({
         kind: "storno",
@@ -162,7 +163,9 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
         tax: -277_968,
         gross: -1_740_958,
       });
-      expect(Buffer.from(row!.pdf as Uint8Array).equals(Buffer.from(stornoPdf))).toBe(true);
+      // Das Original liegt im Dokumentenspeicher, nicht in der Zeile (#2835)
+      expect(row!.pdf).toBeNull();
+      expect((await loadFile(row!.pdf_sha256)).equals(Buffer.from(stornoPdf))).toBe(true);
       expect(row!.xml).toContain("2026-034");
       // Rechnung und Storno tragen Nummern im eigenen Format {JJJJ}-{NNN}: Der eigene Zähler springt dahinter (#2569)
       expect(await sql`select year, contact_id, last from invoice_number_counters`).toEqual([{ year: 2026, contact_id: null, last: 35 }]);
