@@ -65,7 +65,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
     await page.getByLabel("Name oder Firma").fill(name);
     if (!kunde) await page.getByLabel("Kunde", { exact: true }).uncheck();
     if (lieferant) await page.getByLabel("Lieferant", { exact: true }).check();
-    await page.getByLabel("USt-IdNr.").fill("DE100000020");
+    await page.getByLabel("USt-IdNr.").fill("DE100000024");
     await page.getByRole("button", { name: "Kontakt anlegen" }).click();
     await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   }
@@ -73,7 +73,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
   await go("/dauerbelege/neu");
   await neuenLieferantenOeffnen(page, "Probe Neu");
   const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
-  await dialog.getByLabel("USt-IdNr.").fill("DE100000020");
+  await dialog.getByLabel("USt-IdNr.").fill("DE100000024");
   // Der Server nennt beide; der Hinweis nimmt den, den man als Lieferanten wählen kann, nicht den Kunden davor
   await expect(dialog.getByRole("status")).toContainText("gibt es schon „ZZZ Wahl Lieferant GmbH“ (Lieferant)");
   await expect(dialog.getByRole("button", { name: "„ZZZ Wahl Lieferant GmbH“ wählen" })).toBeVisible();
@@ -90,7 +90,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
 test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten Kontakt; der eigene Kontakt meldet sich nicht", async () => {
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Altbestand USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await page.getByRole("button", { name: "Archivieren" }).click();
@@ -100,12 +100,12 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Beides USt GmbH");
   await page.getByLabel("Lieferant", { exact: true }).check();
-  await page.getByLabel("USt-IdNr.").fill("DE777777777");
+  await page.getByLabel("USt-IdNr.").fill("DE777777773");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Dritter USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE777777777");
+  await page.getByLabel("USt-IdNr.").fill("DE777777773");
   const beides = page.getByRole("status").filter({ hasText: "gibt es schon" });
   await expect(beides).toContainText("gibt es schon „Beides USt GmbH“ (Kunde, Lieferant)");
   await expect(beides).not.toContainText("Ergänze dort die Rolle");
@@ -114,18 +114,18 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   // Im normalen Formular, nicht nur im Dialog: Der archivierte Kontakt kann man nicht wählen, nur wiederherstellen
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Neubestand USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   const hinweis = page.getByRole("status").filter({ hasText: "gibt es schon" });
   await expect(hinweis).toContainText("gibt es schon „Altbestand USt GmbH“ (Kunde, archiviert)");
   await expect(hinweis).toContainText("Stelle ihn unter Kontakte wieder her");
   await expect(hinweis).not.toContainText("Ergänze dort die Rolle");
   await expect(hinweis.getByRole("link", { name: "„Altbestand USt GmbH“ öffnen" })).toBeVisible();
-  await page.getByLabel("USt-IdNr.").fill("DE666666666");
+  await page.getByLabel("USt-IdNr.").fill("DE666666660");
   await expect(hinweis).toHaveCount(0);
   // Die Abfrage, die das Formular beim Bearbeiten nach dem Anlegen stellt: mit excludeId, also nicht schon die beim Anlegen
   const eigeneAbfrage = page.waitForResponse((antwort) => {
     const url = new URL(antwort.url());
-    return url.pathname.startsWith("/_serverFn/") && url.search.includes("DE666666666") && url.search.includes("excludeId");
+    return url.pathname.startsWith("/_serverFn/") && url.search.includes("DE666666660") && url.search.includes("excludeId");
   });
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
@@ -134,9 +134,9 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   await (await eigeneAbfrage).finished();
   await abgearbeitet(page);
   await expect(hinweis).toHaveCount(0);
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   await expect(hinweis).toContainText("gibt es schon „Altbestand USt GmbH“");
-  await page.getByLabel("USt-IdNr.").fill("DE666666666");
+  await page.getByLabel("USt-IdNr.").fill("DE666666660");
   await expect(hinweis).toHaveCount(0);
 
   // Nicht speichern; den neuen Kontakt und den mit beiden Rollen archivieren, damit die folgenden Tests unverändert rechnen

@@ -1851,7 +1851,7 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   // Ein Kunde mit USt-IdNr.: Wer ihn als Lieferanten anlegen will, bekommt einen Hinweis, aber keine Wahl
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Kundenfirma Ost AG");
-  await page.getByLabel("USt-IdNr.").fill("DE123456789");
+  await page.getByLabel("USt-IdNr.").fill("DE234567894");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
 
@@ -1877,7 +1877,7 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   await expect(dialog.getByLabel("Kunde", { exact: true })).not.toBeChecked();
   // Gleiche USt-IdNr. wie bei einem Kunden, auch mit Leerzeichen: Der Server findet ihn unter allen Kontakten. Er ist kein
   // Lieferant, also nur der Hinweis mit Link; ihn als Lieferanten zu wählen gäbe es nicht
-  await dialog.getByLabel("USt-IdNr.").fill("de 123 456 789");
+  await dialog.getByLabel("USt-IdNr.").fill("de 234 567 894");
   await expect(dialog.getByRole("status")).toContainText("gibt es schon „Kundenfirma Ost AG“ (Kunde)");
   await expect(dialog.getByRole("link", { name: "„Kundenfirma Ost AG“ öffnen" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "„Kundenfirma Ost AG“ wählen" })).toHaveCount(0);
