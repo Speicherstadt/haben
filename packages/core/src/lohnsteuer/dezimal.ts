@@ -85,11 +85,14 @@ export function geteilt(a: Dezimal, b: Dezimal, stellen: number, rundung: Rundun
  * abbricht. Der PAP teilt so nur durch 2, 12 (bei Versorgungsbezügen) und 100.
  */
 export function geteiltExakt(a: Dezimal, b: Dezimal): Dezimal {
-  for (let stellen = a.stellen; stellen <= a.stellen + 40; stellen++) {
-    const ab = geteilt(a, b, stellen, "ab");
-    if (ab.wert === geteilt(a, b, stellen, "auf").wert) return ab;
-  }
-  throw new RangeError("Die Division bricht nicht ab");
+  return geteiltAbbrechend(a, b, a.stellen);
+}
+
+/** Der Quotient mit der ersten Stellenzahl ab `stellen`, bei der er abbricht (ab- und aufgerundet gleich); höchstens 40 mehr als a */
+function geteiltAbbrechend(a: Dezimal, b: Dezimal, stellen: number): Dezimal {
+  if (stellen > a.stellen + 40) throw new RangeError("Die Division bricht nicht ab");
+  const ab = geteilt(a, b, stellen, "ab");
+  return ab.wert === geteilt(a, b, stellen, "auf").wert ? ab : geteiltAbbrechend(a, b, stellen + 1);
 }
 
 /** `compareTo`: −1, 0 oder 1 */
