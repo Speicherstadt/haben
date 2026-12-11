@@ -484,7 +484,7 @@ In GmbH und UG gibt es die Aufladung nicht: Dort bleibt der gezahlte Betrag bis 
 
 Zahlt ein Kunde mehr, als die Rechnung offen hat, etwa doppelt oder auf eine schon bezahlte Rechnung, gehört der Mehrbetrag nicht zum Entgelt für die Leistung ([§ 10 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)). Haben bucht ihn erfolgsneutral auf das Verrechnungskonto (durchlaufende Posten), bis du ihn zurückzahlst.
 
-1. Den Eingang anklicken und die Rechnung wählen. Ist der Eingang höher als ihr offener Betrag (Rechnung in Euro), steht **Voll zuordnen, Rest … als Überzahlung** da. Gebucht wird eine [Aufteilung](#aufteilen-splitbuchung), die du nur gemeinsam aufhebst. Ein Eingang ganz ohne Rechnung geht über **Direkt buchen** und **Überzahlung eines Kunden**.
+1. Den Eingang anklicken und die Rechnung wählen. Ist der Eingang höher als ihr offener Betrag (Rechnung in Euro, ohne offene Korrektur), steht **Voll zuordnen, Rest … als Überzahlung** da. Gebucht wird eine [Aufteilung](#aufteilen-splitbuchung), die du nur gemeinsam aufhebst. Ein Eingang ganz ohne Rechnung geht über **Direkt buchen** und **Überzahlung eines Kunden**.
 2. Zahlst du zurück, den Ausgang anklicken, **Direkt buchen** und **Rückzahlung einer Überzahlung** wählen. Unter **Überzahlung** steht jede mit offenem Rest; vorbelegt ist die derselben Gegenpartei, deren Rest genau zum Ausgang passt, sonst ihre älteste, ohne eine dieser Gegenpartei die älteste überhaupt. **Buchen** klicken.
 
 Beispiel: Rechnung über 100,00 €, der Kunde überweist 120,00 €. Die 100,00 € bucht Haben wie jede Zahlung, die 20,00 €:

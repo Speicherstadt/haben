@@ -1,4 +1,12 @@
-import { AUFLADUNG, UEBERZAHLUNG, type DirectBooking, type OffeneKorrektur, zahlungMitKorrektur, type ZahlungMitKorrektur } from "@haben/core";
+import {
+  AUFLADUNG,
+  UEBERZAHLUNG,
+  type DirectBooking,
+  ueberzahlungLabel,
+  type OffeneKorrektur,
+  zahlungMitKorrektur,
+  type ZahlungMitKorrektur,
+} from "@haben/core";
 import { aufladungWahl, type KategorieWahl } from "../../components/KategorieFelder.tsx";
 import { grenzeText, zaehlerText } from "../../components/ListenFilter.tsx";
 import { formatDate } from "../../lib/format.ts";
@@ -47,7 +55,7 @@ export const DIRECT_HINT = "Bankumsatz einer Buchungsart zuordnen, ohne einen se
 /** Wie die Zuordnung in der Liste und in der Rückfrage heißt */
 export function zuordnungText(a: Allocation, gesellschaft: boolean): string {
   return [
-    a.kind === "privat" && gesellschaft ? "Gesellschafter" : a.kind === "ueberzahlung" && a.amount < 0 ? "Rückzahlung Überzahlung" : KIND_LABEL[a.kind],
+    a.kind === "privat" && gesellschaft ? "Gesellschafter" : a.kind === "ueberzahlung" ? ueberzahlungLabel(a.overpaymentId) : KIND_LABEL[a.kind],
     a.invoiceNumber ? ` ${a.invoiceNumber}` : "",
     a.documentSupplier ? ` ${a.documentSupplier}${a.documentNumber ? ` (${a.documentNumber})` : ""}` : "",
     a.vatReturnLabel ? ` ${a.vatReturnLabel}` : "",
@@ -164,9 +172,16 @@ export function restAngebot(target: Posten | undefined, tx: Detail["transaction"
     !korrektur && target?.currency && target.currency !== "EUR" && Math.sign(target.open) === Math.sign(tx.open) && target.open !== tx.open
       ? tx.open - target.open
       : 0;
-  // Eingang über dem offenen Betrag einer Rechnung in Euro: der Rest als Überzahlung des Kunden (#2333)
+  // Eingang über dem offenen Betrag einer Rechnung in Euro ohne offene Korrektur: der Rest als Überzahlung des Kunden (#2333).
+  // Eine offene Korrektur, die den Rest nicht ausgleicht, verrechnest du zuerst an der Rechnung
   const ueberzahlung =
-    konto.ueberzahlung && target?.type === "invoice" && !korrektur && exchangeDifference === 0 && tx.amount > 0 && target.open > 0 && tx.open > target.open
+    konto.ueberzahlung &&
+    target?.type === "invoice" &&
+    (target.openCorrections?.length ?? 0) === 0 &&
+    exchangeDifference === 0 &&
+    tx.amount > 0 &&
+    target.open > 0 &&
+    tx.open > target.open
       ? tx.open - target.open
       : 0;
   return { feeRest, rest, restKinds, exchangeDifference, korrektur, ueberzahlung };

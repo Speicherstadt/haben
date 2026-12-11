@@ -13,16 +13,16 @@ import { BankError } from "./bank-error.ts";
 const a = schema.allocations;
 
 /** Noch nicht zurückgezahlter Betrag einer Überzahlung (positiv) oder null, wenn die ID keine Überzahlung ist */
-async function offenerBetrag(q: Db | Tx, ueberzahlungId: string): Promise<Cents | null> {
+async function offenerBetrag(q: Db | Tx, overpaymentId: string): Promise<Cents | null> {
   const [row] = await q
     .select({ id: a.id })
     .from(a)
-    .where(and(eq(a.id, ueberzahlungId), eq(a.kind, "ueberzahlung"), isNull(a.overpaymentId), isNull(a.reversesId)));
+    .where(and(eq(a.id, overpaymentId), eq(a.kind, "ueberzahlung"), isNull(a.overpaymentId), isNull(a.reversesId)));
   if (!row) return null;
   const [summe] = await q
     .select({ offen: sql<number>`coalesce(sum(${a.amount}), 0)`.mapWith(Number) })
     .from(a)
-    .where(sql`${a.id} = ${ueberzahlungId} or ${a.reversesId} = ${ueberzahlungId} or ${a.overpaymentId} = ${ueberzahlungId}`);
+    .where(sql`${a.id} = ${overpaymentId} or ${a.reversesId} = ${overpaymentId} or ${a.overpaymentId} = ${overpaymentId}`);
   return summe?.offen ?? 0;
 }
 
@@ -34,17 +34,17 @@ export async function ueberzahlungBuchung(
   tx: Tx,
   kontenrahmen: Kontenrahmen,
   bank: { counterpartyName: string },
-  ueberzahlungId: string | null | undefined,
+  overpaymentId: string | null | undefined,
   amount: Cents,
 ): Promise<{ lines: PostingLine[]; description: string; target: { overpaymentId?: string } }> {
-  if (amount < 0 && ueberzahlungId) await tx.select({ id: a.id }).from(a).where(eq(a.id, ueberzahlungId)).for("update");
-  const offen = amount < 0 && ueberzahlungId ? await offenerBetrag(tx, ueberzahlungId) : null;
-  const fehler = ueberzahlungFehler(amount, ueberzahlungId, offen);
+  if (amount < 0 && overpaymentId) await tx.select({ id: a.id }).from(a).where(eq(a.id, overpaymentId)).for("update");
+  const offen = amount < 0 && overpaymentId ? await offenerBetrag(tx, overpaymentId) : null;
+  const fehler = ueberzahlungFehler(amount, overpaymentId, offen);
   if (fehler) throw new BankError(fehler);
   return {
     lines: ueberzahlungPosting(amount, kontenrahmen),
     description: ueberzahlungText(amount, bank.counterpartyName),
-    target: amount < 0 && ueberzahlungId ? { overpaymentId: ueberzahlungId } : {},
+    target: amount < 0 && overpaymentId ? { overpaymentId } : {},
   };
 }
 

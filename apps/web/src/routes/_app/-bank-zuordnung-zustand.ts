@@ -5,7 +5,8 @@ import { BANK_ZUORDNEN_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
 import { type DarlehenOptionen, type DarlehenWahl, darlehenWahlFuer } from "../../components/DarlehenFelder.tsx";
 import { type KategorieOptionen, type KategorieWahl, kategorieWahlFuer } from "../../components/KategorieFelder.tsx";
-import { type OffeneUeberzahlung, ueberzahlungFuer } from "../../components/UeberzahlungFelder.tsx";
+import { ueberzahlungFuer } from "../../components/UeberzahlungFelder.tsx";
+import type { OffeneUeberzahlung } from "../../server/modules/bank/index.ts";
 import { BEZUGSJAHR_FEHLER, type SteuerOptionen, type SteuerWahl, steuerangabe, steuerWahlFuer } from "../../components/SteuerFelder.tsx";
 import type { AufzuhebendeZuordnung } from "../../components/ZuordnungAufheben.tsx";
 import { useAction } from "../../lib/use-action.ts";
@@ -76,7 +77,7 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
   const [partnerNumber, setPartnerNumber] = useState<number>();
   const [steuer, setSteuer] = useState<SteuerWahl>(() => steuerWahlFuer(steuerOptionen, tx.bookingDate));
   const [darlehen, setDarlehen] = useState<DarlehenWahl>(() => darlehenWahlFuer(darlehenOptionen, tx.amount));
-  const [ueberzahlungId, setUeberzahlungId] = useState(() => ueberzahlungFuer(ueberzahlungOptionen.offen, tx));
+  const [overpaymentId, setOverpaymentId] = useState(() => ueberzahlungFuer(ueberzahlungOptionen.offen, tx));
   // Aus früheren Direktbuchungen derselben Gegenpartei gelernt (#295), sonst nach Richtung
   // Ein gelernter Vorschlag bringt sein eigenes Aufwandskonto aufgelöst mit (#270); die Wahl führt es als ID
   const [kategorie, setKategorie] = useState<KategorieWahl>(() => {
@@ -103,8 +104,8 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
     setSteuer,
     darlehen,
     setDarlehen,
-    ueberzahlungId,
-    setUeberzahlungId,
+    overpaymentId,
+    setOverpaymentId,
     kategorie,
     setKategorie,
     amount,
@@ -142,7 +143,7 @@ function zuordnung(
   reassignsId?: string | null,
   partnerNumber?: number,
 ): (() => Promise<unknown>) | undefined {
-  const { mode, directKind, darlehen, kategorie, steuer, best, candidate, ueberzahlungId } = wahl;
+  const { mode, directKind, darlehen, kategorie, steuer, best, candidate, overpaymentId } = wahl;
   const base = { transactionId: tx.id, amount, reassignsId, partnerNumber };
   if (mode === "direct") {
     if (directKind === "darlehen") {
@@ -150,7 +151,7 @@ function zuordnung(
     }
     if (directKind === "ueberzahlung") {
       if (amount > 0) return () => allocateFn({ data: { ...base, kind: "ueberzahlung" } });
-      return ueberzahlungId ? () => allocateFn({ data: { ...base, kind: "ueberzahlung", ueberzahlungId } }) : undefined;
+      return overpaymentId ? () => allocateFn({ data: { ...base, kind: "ueberzahlung", overpaymentId } }) : undefined;
     }
     if (directKind === "kategorie" || directKind === "aufladung") {
       return () => allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), reassignsId, partnerNumber } });

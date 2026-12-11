@@ -128,14 +128,21 @@ describe.skipIf(!testDatabaseUrl)("Überzahlung eines Kunden (Postgres)", () => 
     await expect(bank.allocate(actor, { kind: "ueberzahlung", transactionId: rueck, amount: -20_00 })).rejects.toThrow(
       "Wähle die Überzahlung, die zurückgezahlt wird.",
     );
-    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: rueck, amount: -20_00, ueberzahlungId: ueberzahlung!.id });
+    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: rueck, amount: -20_00, overpaymentId: ueberzahlung!.id });
     expect(await salden()).toEqual({ [k.bank]: 100_00, [k.erloese]: -84_03, [k.ust]: -15_97 });
     expect(await bank.offeneUeberzahlungen()).toEqual([]);
     await expect(
-      bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-5_00), amount: -5_00, ueberzahlungId: ueberzahlung!.id }),
+      bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-5_00), amount: -5_00, overpaymentId: ueberzahlung!.id }),
     ).rejects.toThrow("Diese Überzahlung ist schon ganz zurückgezahlt.");
     const rueckzahlung = (await bank.transactionDetail(rueck))?.allocations[0];
     expect(rueckzahlung).toMatchObject({ kind: "ueberzahlung", amount: -20_00, overpaymentId: ueberzahlung!.id, ueberzahlungVom: "2026-10-05" });
+    // Im Jahresexport stehen Überzahlung und Rückzahlung unterscheidbar
+    const { bankFiles } = await import("../archiv/export-bank.ts");
+    const dateien = new Map<string, Uint8Array | AsyncIterable<Uint8Array>>();
+    for await (const datei of bankFiles(2026, new Map(), new Map())) dateien.set(datei.path, datei.content);
+    const zuordnungen = new TextDecoder().decode(dateien.get("bank/zuordnungen.csv") as Uint8Array);
+    expect(zuordnungen).toContain(";Überzahlung;;;20,00;");
+    expect(zuordnungen).toContain(";Rückzahlung Überzahlung;;;-20,00;");
 
     // Nur die 100,00 € der Rechnung: weder Umsatz noch Einnahme aus Überzahlung und Rückzahlung
     const oktober = await figures.computeVatFigures({ year: 2026, month: 10 });
@@ -143,6 +150,26 @@ describe.skipIf(!testDatabaseUrl)("Überzahlung eines Kunden (Postgres)", () => 
     const euer = await reports.euerForYear(2026);
     expect([euer.totalEinnahmen, euer.totalAusgaben]).toEqual([100_00, 0]);
     expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
+  });
+
+  it("SKR04, Soll: Rechnung und Rest als Überzahlung aufgeteilt; die Forderung ist ausgeglichen, Kz 81 bleibt beim Rechnungsmonat", async () => {
+    const k = KONTEN.SKR04;
+    await firma("SKR04", "soll");
+    const re = await rechnung();
+    await bank.importStatement(actor, dkbCsv([["05.11.26", `Rechnung ${re.number}`, "120,00"]]), null);
+    await bank.allocateSplit(actor, {
+      transactionId: await umsatz(120_00),
+      parts: [
+        { kind: "invoice", invoiceId: re.id, amount: 100_00 },
+        { kind: "ueberzahlung", amount: 20_00 },
+      ],
+    });
+    // Forderungen (1200) ausgeglichen, der Rest auf dem Verrechnungskonto
+    expect(await salden()).toEqual({ [k.bank]: 120_00, [k.durchlaufend]: -20_00, [k.erloese]: -84_03, [k.ust]: -15_97 });
+    const oktober = await figures.computeVatFigures({ year: 2026, month: 10 });
+    const november = await figures.computeVatFigures({ year: 2026, month: 11 });
+    expect([oktober.kz81, oktober.tax81, november.kz81, november.tax81]).toEqual([84_03, 15_97, 0, 0]);
+    expect(await bank.offeneUeberzahlungen()).toMatchObject([{ betrag: 20_00, offen: 20_00 }]);
   });
 
   it("SKR04, Soll: Teilrückzahlungen bis zum offenen Rest; aufgehoben wird erst die Rückzahlung, dann die Überzahlung", async () => {
@@ -162,9 +189,9 @@ describe.skipIf(!testDatabaseUrl)("Überzahlung eines Kunden (Postgres)", () => 
     const offen = await bank.offeneUeberzahlungen();
     expect(offen).toHaveLength(1);
     const id = offen[0]?.id ?? "";
-    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-30_00), amount: -30_00, ueberzahlungId: id });
+    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-30_00), amount: -30_00, overpaymentId: id });
     expect(await bank.offeneUeberzahlungen()).toMatchObject([{ id, offen: 20_00 }]);
-    await expect(bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-25_00), amount: -25_00, ueberzahlungId: id })).rejects.toThrow(
+    await expect(bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-25_00), amount: -25_00, overpaymentId: id })).rejects.toThrow(
       "Von dieser Überzahlung sind nur noch 20,00 € offen; mehr kann eine Rückzahlung nicht ausgleichen.",
     );
     expect(await salden()).toEqual({ [k.bank]: 20_00, [k.durchlaufend]: -20_00 });
@@ -205,7 +232,69 @@ describe.skipIf(!testDatabaseUrl)("Überzahlung eines Kunden (Postgres)", () => 
     const { accountId } = await bank.importStatement(actor, dkbCsv([["05.10.26", "Zu viel", "20,00"]]), null);
     await sql`update bank_accounts set purpose = 'privat' where id = ${accountId}`;
     await expect(bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(20_00), amount: 20_00 })).rejects.toThrow(
-      /auf einem privaten Konto/i,
+      /Privat, Geldtransit und Überzahlung keinen Geschäftsvorfall/,
     );
+  });
+
+  it("Eine Rückzahlung verweist nur auf eine Überzahlung, nicht auf eine Zahlung oder die Gegenzeile einer Rückzahlung", async () => {
+    await firma("SKR03", "ist");
+    const re = await rechnung();
+    await bank.importStatement(
+      actor,
+      dkbCsv([
+        ["05.10.26", `Rechnung ${re.number}`, "100,00"],
+        ["06.10.26", "zu viel", "30,00"],
+        ["09.10.26", "Rück 1", "-10,00"],
+        ["10.10.26", "Rück 2", "-15,00"],
+      ]),
+      null,
+    );
+    await bank.allocate(actor, { kind: "invoice", invoiceId: re.id, transactionId: await umsatz(100_00), amount: 100_00 });
+    const zahlung = await zuordnung(await umsatz(100_00));
+    await expect(bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-15_00), amount: -15_00, overpaymentId: zahlung })).rejects.toThrow(
+      "Wähle die Überzahlung, die zurückgezahlt wird.",
+    );
+    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(30_00), amount: 30_00 });
+    const [u] = await bank.offeneUeberzahlungen();
+    const rueck1 = await umsatz(-10_00);
+    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: rueck1, amount: -10_00, overpaymentId: u!.id });
+    await bank.reverseAllocation(actor, await zuordnung(rueck1), "2026-10-20");
+    const [gegenzeile] = await sql<{ id: string }[]>`select id from allocations where reverses_id is not null`;
+    await expect(
+      bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(-15_00), amount: -15_00, overpaymentId: gegenzeile!.id }),
+    ).rejects.toThrow("Wähle die Überzahlung, die zurückgezahlt wird.");
+    expect(await sql`select count(*)::int as n from allocations where amount = -1500`).toEqual([{ n: 0 }]);
+  });
+
+  it("Zwei Rückzahlungen zugleich überziehen die Überzahlung nicht (Sperre)", async () => {
+    await firma("SKR04", "ist");
+    await bank.importStatement(
+      actor,
+      dkbCsv([
+        ["05.10.26", "zu viel", "20,00"],
+        ["09.10.26", "Rück A", "-10,00"],
+        ["10.10.26", "Rück B", "-15,00"],
+      ]),
+      null,
+    );
+    await bank.allocate(actor, { kind: "ueberzahlung", transactionId: await umsatz(20_00), amount: 20_00 });
+    const [u] = await bank.offeneUeberzahlungen();
+    const rueckA = await umsatz(-10_00);
+    const rueckB = await umsatz(-15_00);
+    let b: Promise<unknown> | undefined;
+    await sql.begin(async (t) => {
+      await t`select set_config('haben.actor', ${actor}, true)`;
+      await t`select id from allocations where id = ${u!.id} for update`;
+      // Rückzahlung B startet, während A die Überzahlung hält und erst danach ihre Rückzahlung schreibt
+      b = bank.allocate(actor, { kind: "ueberzahlung", transactionId: rueckB, amount: -15_00, overpaymentId: u!.id }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      await new Promise((r) => setTimeout(r, 500));
+      await t`insert into allocations (transaction_id, kind, amount, overpayment_id) values (${rueckA}, 'ueberzahlung', ${-10_00}, ${u!.id})`;
+    });
+    const fehler = await b;
+    expect(String(fehler)).toMatch(/Von dieser Überzahlung sind nur noch 10,00\s€ offen/);
+    expect(await sql`select coalesce(sum(amount), 0)::int as summe from allocations where overpayment_id = ${u!.id}`).toEqual([{ summe: -10_00 }]);
   });
 });

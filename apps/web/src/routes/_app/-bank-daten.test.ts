@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bankStand,
+  type Allocation,
   type Data,
   filterGesetzt,
   fortschrittText,
@@ -16,6 +17,7 @@ import {
   restAngebot,
   umsatzGrenzeText,
   umsatzZaehler,
+  zuordnungText,
 } from "./-bank-daten.ts";
 
 // Rechnung über 119,00 €, Korrektur über −23,80 €, der Kunde zahlt 95,20 € (#1398)
@@ -40,8 +42,26 @@ describe("Eingang über dem offenen Betrag einer Rechnung (#2333)", () => {
     expect([usd.ueberzahlung, usd.exchangeDifference]).toEqual([0, 2_380]);
   });
 
+  it("nicht bei einer offenen Korrektur, die den Rest nicht ausgleicht: zuerst die Korrektur verrechnen", () => {
+    const andere = { id: "k0", number: "RE-2026-0003", open: -1_000 };
+    const angebot = restAngebot(rechnung([andere]), zahlung(14_280));
+    expect([angebot.korrektur, angebot.ueberzahlung]).toEqual([undefined, 0]);
+  });
+
   it("nicht, wenn das Konto keine Überzahlung anbietet (privates Konto)", () => {
     expect(restAngebot(rechnung(), zahlung(14_280), { ueberzahlung: false }).ueberzahlung).toBe(0);
+  });
+});
+
+describe("Zuordnung einer Überzahlung in der Liste (#2333)", () => {
+  const zeile = (amount: number, overpaymentId: string | null, ueberzahlungVom: string | null) =>
+    ({ kind: "ueberzahlung", amount, overpaymentId, ueberzahlungVom }) as Allocation;
+
+  it("nennt Überzahlung und Rückzahlung, auch die Gegenzeile einer aufgehobenen Rückzahlung", () => {
+    expect(zuordnungText(zeile(20_00, null, null), false)).toBe("Überzahlung");
+    expect(zuordnungText(zeile(-20_00, null, null), false)).toBe("Überzahlung");
+    expect(zuordnungText(zeile(-20_00, "u1", "2026-10-05"), false)).toBe("Rückzahlung Überzahlung vom 05.10.2026");
+    expect(zuordnungText(zeile(20_00, "u1", "2026-10-05"), false)).toBe("Rückzahlung Überzahlung vom 05.10.2026");
   });
 });
 

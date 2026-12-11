@@ -12,7 +12,15 @@ import { side, type PostingLine } from "./posting.ts";
  */
 
 /** Bezeichnung der Zuordnungsart in Auswahl und Liste */
-export const UEBERZAHLUNG = { eingang: "Überzahlung eines Kunden", ausgang: "Rückzahlung einer Überzahlung", kurz: "Überzahlung" } as const;
+export const UEBERZAHLUNG = {
+  eingang: "Überzahlung eines Kunden",
+  ausgang: "Rückzahlung einer Überzahlung",
+  kurz: "Überzahlung",
+  rueckzahlung: "Rückzahlung Überzahlung",
+} as const;
+
+/** Bezeichnung einer Zuordnung dieser Art: Rückzahlung ist, was auf eine Überzahlung verweist, auch die Gegenzeile einer aufgehobenen */
+export const ueberzahlungLabel = (overpaymentId: string | null) => (overpaymentId ? UEBERZAHLUNG.rueckzahlung : UEBERZAHLUNG.kurz);
 
 /** Bank an Durchlaufende Posten bei der Überzahlung (Eingang, positiv), umgekehrt bei der Rückzahlung (Ausgang, negativ) */
 export function ueberzahlungPosting(amount: Cents, kontenrahmen: Kontenrahmen): PostingLine[] {
@@ -29,9 +37,9 @@ export function ueberzahlungText(amount: Cents, counterparty: string): string {
  * Fehler einer Zuordnung als Überzahlung oder Rückzahlung, sonst null. `offen` ist der noch nicht zurückgezahlte Betrag
  * der gewählten Überzahlung (positiv), nur bei einer Rückzahlung.
  */
-export function ueberzahlungFehler(amount: Cents, ueberzahlungId: string | null | undefined, offen: Cents | null): string | null {
-  if (amount > 0) return ueberzahlungId ? "Ein Eingang ist selbst die Überzahlung; eine Rückzahlung ist ein Ausgang." : null;
-  if (!ueberzahlungId || offen === null) return "Wähle die Überzahlung, die zurückgezahlt wird.";
+export function ueberzahlungFehler(amount: Cents, overpaymentId: string | null | undefined, offen: Cents | null): string | null {
+  if (amount > 0) return overpaymentId ? "Ein Eingang ist selbst die Überzahlung; eine Rückzahlung ist ein Ausgang." : null;
+  if (!overpaymentId || offen === null) return "Wähle die Überzahlung, die zurückgezahlt wird.";
   if (offen <= 0) return "Diese Überzahlung ist schon ganz zurückgezahlt.";
   if (-amount > offen) return `Von dieser Überzahlung sind nur noch ${formatEuro(offen)} offen; mehr kann eine Rückzahlung nicht ausgleichen.`;
   return null;

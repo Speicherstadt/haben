@@ -217,8 +217,8 @@ function Auswahl({ z }: { z: Zuordnung }) {
         <UeberzahlungFelder
           ausgabe={tx.amount < 0}
           ueberzahlungen={optionen.ueberzahlungOptionen.offen}
-          value={wahl.ueberzahlungId}
-          onChange={wahl.setUeberzahlungId}
+          value={wahl.overpaymentId}
+          onChange={wahl.setOverpaymentId}
         />
       )}
       {mode === "direct" && (directKind === "kategorie" || directKind === "aufladung") && (
@@ -290,7 +290,7 @@ function Knoepfe({ z }: { z: Zuordnung }) {
           disabled={
             busy ||
             (mode === "direct" && wahl.directKind === "darlehen" && !wahl.darlehen.loanId) ||
-            (mode === "direct" && wahl.directKind === "ueberzahlung" && z.tx.amount < 0 && !wahl.ueberzahlungId)
+            (mode === "direct" && wahl.directKind === "ueberzahlung" && z.tx.amount < 0 && !wahl.overpaymentId)
           }
           onClick={() => void z.submitAllocation()}
         >

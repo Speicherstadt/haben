@@ -1,9 +1,7 @@
 import { formatEuro, UEBERZAHLUNG } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
+import type { OffeneUeberzahlung } from "../server/modules/bank/index.ts";
 import { Field } from "./Field.tsx";
-
-/** Überzahlung eines Kunden mit offenem Rest, wie getBankOverview sie liefert (#2333) */
-export type OffeneUeberzahlung = { id: string; datum: string; gegenpartei: string; betrag: number; offen: number };
 
 /** Eintrag unter „Buchen als“: Beim Eingang die Überzahlung selbst, beim Ausgang ihre Rückzahlung */
 export const ueberzahlungOption = (ausgabe: boolean) => ({ value: "ueberzahlung", label: ausgabe ? UEBERZAHLUNG.ausgang : UEBERZAHLUNG.eingang }) as const;
