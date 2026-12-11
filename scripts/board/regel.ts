@@ -91,8 +91,8 @@ export function istFertigeVersion(tag: string): boolean {
 export function vorigeFertigeVersion(tags: string[], tag: string): string | null {
   const zahl = (t: string) => (FERTIG.exec(t)?.slice(1) ?? []).map(Number);
   const kleiner = (a: number[], b: number[]) => {
-    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
-    return false;
+    const stelle = [0, 1, 2].find((i) => a[i] !== b[i]);
+    return stelle !== undefined && a[stelle]! < b[stelle]!;
   };
   const aktuell = zahl(tag);
   const vorher = tags.filter((t) => istFertigeVersion(t) && kleiner(zahl(t), aktuell));

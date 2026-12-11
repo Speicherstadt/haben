@@ -30,14 +30,11 @@ type Knoten = {
 
 /** Der Aufruf, mit dem die Kette beginnt: `integer("x").notNull().$type<Cents>()` → `integer("x")` */
 function wurzelAufruf(knoten: Knoten): Knoten | null {
-  let aktuell: Knoten = knoten;
-  while (aktuell.type === "CallExpression") {
-    const callee = aktuell.callee;
-    if (callee?.type === "Identifier") return aktuell;
-    if (callee?.type !== "MemberExpression" || !callee.object) return null;
-    aktuell = callee.object;
-  }
-  return null;
+  if (knoten.type !== "CallExpression") return null;
+  const callee = knoten.callee;
+  if (callee?.type === "Identifier") return knoten;
+  if (callee?.type !== "MemberExpression" || !callee.object) return null;
+  return wurzelAufruf(callee.object);
 }
 
 /** `{ mode: "number" }` im Optionsobjekt des Spaltenaufrufs? */
