@@ -54,6 +54,24 @@ export function startZeilen(taxes: { rate: number; net: number; tax: number }[],
 /** Nur der Nettobetrag, wenn ohne deutsche Umsatzsteuer eine Zeile zu 0 % bleibt; sonst Satz, Netto und Steuer je Zeile */
 const nurNettoFeld = (treatment: TaxTreatment, rows: TaxRow[]) => fixedRate(treatment) === 0 && rows.length === 1 && rows[0]!.rate === "0";
 
+/** Der erste Betrag, der nicht stimmt, mit dem Namen seines Felds („Netto 2“, allein nur „Netto“); null, wenn alle stimmen */
+export function steuerzeilenFehler(treatment: TaxTreatment, rows: TaxRow[]): string | null {
+  const einzeln = nurNettoFeld(treatment, rows);
+  for (const [i, row] of rows.entries()) {
+    for (const [feld, text] of [
+      ["Netto", row.net],
+      ["Steuer", row.tax],
+    ] as const) {
+      const name = einzeln ? feld : `${feld} ${i + 1}`;
+      const cents = parseEuro(text);
+      if (text.trim() === "") return `${name} fehlt.`;
+      if (cents === null) return `${name} ist kein gültiger Betrag.`;
+      if (cents < 0) return `${name} darf nicht negativ sein.`;
+    }
+  }
+  return null;
+}
+
 export function TaxSection({
   treatment,
   onTreatment,

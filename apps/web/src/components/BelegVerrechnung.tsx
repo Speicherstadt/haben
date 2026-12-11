@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, germanDay, parseEuro } from "@haben/core";
+import { formatDecimal, formatEuro, germanDay, parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
@@ -98,10 +98,10 @@ function useVerrechnen({
   const moeglich = daten && kandidat ? Math.min(Math.abs(daten.open), Math.abs(kandidat.rest)) : 0;
   const cents = parseEuro(betrag);
   const pruefung = useSubmitCheck({
-    counter: counterId ? null : "Wähle den Gegenbeleg.",
-    betrag: cents !== null && cents > 0 ? null : amountError("einen Betrag über 0", 4_990),
-    datum: datum ? null : "Wähle den Tag der Aufrechnung.",
-    grund: grund.trim() ? null : "Trag den Grund der Verrechnung ein, etwa „Gutschrift Rechnung 12345“.",
+    counter: counterId ? null : "Gegenbeleg fehlt.",
+    betrag: betrag.trim() === "" ? "Betrag fehlt." : cents === null ? "Betrag ist kein gültiger Betrag." : cents > 0 ? null : "Betrag muss über 0 sein.",
+    datum: datum ? null : "Tag der Aufrechnung fehlt.",
+    grund: grund.trim() ? null : "Grund fehlt.",
   });
 
   const speichern = () =>
@@ -130,7 +130,7 @@ function useAufheben({ daten, action, holen }: { daten: Daten | null; action: Ak
   // Die Aufhebung wirkt frühestens am Tag der Verrechnung
   const ab = daten?.settlements.find((s) => s.id === id)?.date ?? "";
   const pruefung = useSubmitCheck({
-    datum: !datum ? "Wähle den Tag der Aufhebung." : datum < ab ? `Wähle einen Tag ab dem ${tag(ab)}, dem Tag der Verrechnung.` : null,
+    datum: !datum ? "Tag der Aufhebung fehlt." : datum < ab ? `Tag der Aufhebung darf nicht vor dem ${tag(ab)} liegen.` : null,
   });
 
   const oeffnen = (settlementId: string) => {

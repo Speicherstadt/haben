@@ -2,7 +2,8 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { defaultFetchFrom, fetchFromForConnect } from "../lib/bank-connect.ts";
-import { errorMessage, formatDate } from "../lib/format.ts";
+import { boundsError } from "../lib/date-input.ts";
+import { errorMessage } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { getBankOverview } from "../server/functions/bank.ts";
 import { connectFints, disconnectFints, syncFints } from "../server/functions/fints.ts";
@@ -114,6 +115,22 @@ const meldungenAus = (s: Extract<Schritt, { art: "fertig" }>): Meldung[] => [
   ...s.hinweise.map((text) => ({ tone: "info" as const, text })),
 ];
 
+/** Acht Ziffern, Leerzeichen zählen nicht */
+function blzFehler(blz: string): string | null {
+  const ziffern = blz.replace(/\s/g, "");
+  if (ziffern === "") return "Bankleitzahl fehlt.";
+  return /^\d{8}$/.test(ziffern) ? null : "Bankleitzahl muss 8 Ziffern haben.";
+}
+
+/** https, zum Testen auch http auf dem eigenen Rechner */
+function urlFehler(url: string): string | null {
+  const adresse = url.trim();
+  if (adresse === "") return "FinTS-Adresse der Bank fehlt.";
+  return /^https:\/\/\S+$/i.test(adresse) || /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(adresse)
+    ? null
+    : "FinTS-Adresse der Bank muss mit https:// beginnen.";
+}
+
 /** Zugang zum Online-Banking; mit vorlage für „Zugang ändern“ schon ausgefüllt, nur die PIN fehlt */
 function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindung | null; onSchritt: (s: Schritt) => Promise<void>; onAbbrechen: () => void }) {
   const connect = useServerFn(connectFints);
@@ -132,11 +149,11 @@ function VerbindenForm({ vorlage, onSchritt, onAbbrechen }: { vorlage: Verbindun
     error: fehler,
     check,
   } = useSubmitCheck({
-    blz: /^\d{8}$/.test(blz.replace(/\s/g, "")) ? null : "Die Bankleitzahl hat acht Ziffern.",
-    url: /^https:\/\/\S+$/i.test(url.trim()) || /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url.trim()) ? null : "Die FinTS-Adresse beginnt mit https://.",
-    benutzer: benutzer.trim() ? null : "Der Anmeldename fehlt.",
-    pin: pin ? null : "Die PIN fehlt.",
-    fetchFrom: fetchFrom > today ? `Wähle einen Tag bis ${formatDate(today)} oder lass das Feld leer.` : null,
+    blz: blzFehler(blz),
+    url: urlFehler(url),
+    benutzer: benutzer.trim() ? null : "Anmeldename fehlt.",
+    pin: pin ? null : "PIN fehlt.",
+    fetchFrom: boundsError(fetchFrom, undefined, today, "Umsätze abrufen ab"),
   });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {

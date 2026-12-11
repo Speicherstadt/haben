@@ -654,7 +654,7 @@ test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno 
   await wege.getByRole("button", { name: "68,40 € buchen" }).click();
   await expect(betriebsstaette).toBeFocused();
   await expect(betriebsstaette).toHaveAttribute("aria-invalid", "true");
-  await expect(betriebsstaette).toHaveAccessibleDescription("Trag die Betriebsstätte ein.");
+  await expect(betriebsstaette).toHaveAccessibleDescription("Betriebsstätte fehlt.");
   await betriebsstaette.fill("Praxis Musterstadt");
   await expect(betriebsstaette).not.toHaveAttribute("aria-invalid");
   // ab 2026 0,38 € je Kilometer: 15 Tage × 12 km

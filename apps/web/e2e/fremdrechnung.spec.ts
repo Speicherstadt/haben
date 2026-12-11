@@ -248,7 +248,7 @@ test("Ein negativer Betrag wird schon im Formular abgefangen", async () => {
   await page.getByLabel("Netto 1 (€)").fill("-100,00");
   await kundeWaehlen(page, KUNDE);
   await page.getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.getByRole("alert")).toContainText("Trag Netto und Steuer als Betrag ab 0 ein, etwa 1.000,00.");
+  await expect(page.getByRole("alert")).toHaveText("Netto 1 darf nicht negativ sein.");
   await expect(page).toHaveURL(/\/rechnungen$/);
 });
 

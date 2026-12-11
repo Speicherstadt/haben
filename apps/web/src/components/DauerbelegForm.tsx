@@ -1,5 +1,4 @@
 import {
-  amountError,
   type Allocation,
   dauerbelegSummen,
   KLEINBETRAG_GRENZE,
@@ -33,6 +32,7 @@ import {
   zeilenAusVorlage,
   zeilenKategorie,
 } from "../lib/dauerbeleg.ts";
+import { formatDateInput } from "../lib/date-input.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -126,7 +126,7 @@ export function DauerbelegForm({
   // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
   const sums = dauerbelegSummen(flaechenBetraege(parsed, amounts).betraege);
   const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
-  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile, initial.category));
+  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile, initial.category, isNew));
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
   // Ob die Steuer von Hand kam und welcher Betrag zuletzt eingegeben wurde, speichert Haben nicht: Zurückgetippt ist nichts offen
@@ -236,7 +236,8 @@ function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: 
 
 /**
  * Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt. `geladen` ist die Kategorie, mit der die Vorlage
- * geladen wurde: Eine Fläche gilt nur an einer Position, die auch gespeichert Miete bleibt (#2875).
+ * geladen wurde: Eine Fläche gilt nur an einer Position, die auch gespeichert Miete bleibt (#2875). `isNew` wählt den Namen
+ * des Datumsfelds („Erster Beleg am“ oder „Nächster Beleg am“).
  */
 export function dauerbelegErrors(
   v: DauerbelegState,
@@ -246,12 +247,19 @@ export function dauerbelegErrors(
   gross: number,
   fileMissing: boolean,
   geladen: string,
+  isNew = true,
 ): Record<string, string | null> {
-  const BETRAG = amountError("den Betrag", 85_000);
   const due = Number(v.dueDays);
   const taxShown = nachweis === "ausweis";
   const nurBrutto = nachweis === "kleinbetrag";
-  const kein = (text: string) => parseEuro(text) === null || parseEuro(text)! < 0;
+  // Die Nummer im Namen der Betragsfelder („Netto 2“) zählt nur die sichtbaren Zeilen, nicht die Entnahmen nach Fläche darunter
+  const nummer = (i: number) => amounts.slice(0, i + 1).filter((z) => !(z.flaeche !== undefined && z.parentKey != null)).length;
+  const betragFehler = (feld: string, text: string) => {
+    const cents = parseEuro(text);
+    if (text.trim() === "") return `${feld} fehlt.`;
+    if (cents === null) return `${feld} ist kein gültiger Betrag.`;
+    return cents < 0 ? `${feld} darf nicht negativ sein.` : null;
+  };
   /**
    * Kategorie, nach der eine Unterzeile an ihrer Position hängt: ohne eigene die der Vorlage, und eine Zeile mit der geladenen
    * folgt einem Wechsel (#2875). Dieselbe Regel wie beim Speichern (`zeilenKategorie`), sonst stünde der Fehler erst nach dem
@@ -268,22 +276,29 @@ export function dauerbelegErrors(
         ...(a.flaeche
           ? [[`flaeche-${a.key}`, flaecheZeileFehler(kategorieVon(a), a.flaeche)]]
           : [
-              [`netto-${a.key}`, !nurBrutto && kein(a.net) ? BETRAG : null],
-              [`steuer-${a.key}`, taxShown && kein(a.tax) ? BETRAG : null],
+              [`netto-${a.key}`, nurBrutto ? null : betragFehler(`Netto ${nummer(i)}`, a.net)],
+              [`steuer-${a.key}`, taxShown ? betragFehler(`Umsatzsteuer ${nummer(i)}`, a.tax) : null],
               // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
-              [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
+              [
+                `brutto-${a.key}`,
+                nurBrutto
+                  ? betragFehler(`Brutto ${nummer(i)}`, a.gross)
+                  : taxShown && !bruttoLesbar(a)
+                    ? `Brutto ${nummer(i)} ist kein gültiger Betrag.`
+                    : null,
+              ],
             ]),
         [`satz-${a.key}`, satzSchonDarueber(amounts, i, v.category) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
       ]),
     ),
-    summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
-    name: v.name.trim() === "" ? "Trag eine Bezeichnung ein, etwa Büromiete Hafenstraße." : null,
-    supplier: v.supplierName.trim() === "" ? "Trag den Lieferanten ein." : null,
-    category: v.category === "" ? "Wähle die Kategorie." : null,
-    nextDate: v.nextDate ? null : "Wähle den Tag des ersten Belegs.",
-    endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab dem ersten Beleg." : null,
-    due: Number.isInteger(due) && due >= 0 && due <= 120 ? null : "Trag ganze Tage von 0 bis 120 ein.",
-    file: fileMissing ? "Wähle den Vertrag oder die Dauerrechnung." : null,
+    summe: ungueltig ? null : gross <= 0 ? "Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
+    name: v.name.trim() === "" ? "Bezeichnung fehlt." : null,
+    supplier: v.supplierName.trim() === "" ? "Lieferant fehlt." : null,
+    category: v.category === "" ? "Kategorie fehlt." : null,
+    nextDate: v.nextDate ? null : `${isNew ? "Erster" : "Nächster"} Beleg am fehlt.`,
+    endDate: v.endDate && v.endDate < v.nextDate ? `Endet nach dem darf nicht vor dem ${formatDateInput(v.nextDate)} liegen.` : null,
+    due: Number.isInteger(due) && due >= 0 && due <= 120 ? null : "Fällig Tage nach dem Termin muss eine ganze Zahl zwischen 0 und 120 sein.",
+    file: fileMissing ? "Vertrag oder Dauerrechnung fehlt." : null,
   };
 }
 

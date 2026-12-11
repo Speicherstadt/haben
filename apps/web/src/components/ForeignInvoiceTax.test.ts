@@ -2,7 +2,7 @@ import type { TaxTreatment } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { nurNetto, offeredTreatments, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
+import { nurNetto, offeredTreatments, startZeilen, steuerzeilenFehler, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 
 const render = (treatment: TaxTreatment, rows: TaxRow[], kleinunternehmer = treatment === "kleinunternehmer") =>
   renderToStaticMarkup(
@@ -152,5 +152,22 @@ describe("Fremdrechnung nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
       }),
     );
     expect(html).toContain("Abschn. 19.7 Abs. 1 UStAE");
+  });
+});
+
+describe("steuerzeilenFehler: Meldung mit dem Namen des Felds", () => {
+  it("nennt das erste Feld, das nicht stimmt, mit seiner Nummer", () => {
+    const zeilen: TaxRow[] = [
+      { rate: "1900", net: "100,00", tax: "19,00" },
+      { rate: "700", net: "-5,00", tax: "abc" },
+    ];
+    expect(steuerzeilenFehler("regulaer", zeilen)).toBe("Netto 2 darf nicht negativ sein.");
+    expect(steuerzeilenFehler("regulaer", [{ rate: "1900", net: "100,00", tax: "abc" }])).toBe("Steuer 1 ist kein gültiger Betrag.");
+    expect(steuerzeilenFehler("regulaer", [{ rate: "1900", net: "", tax: "0,00" }])).toBe("Netto 1 fehlt.");
+    expect(steuerzeilenFehler("regulaer", zeilen.slice(0, 1))).toBeNull();
+  });
+
+  it("nennt allein das Netto ohne Nummer, wenn nur dieses Feld zu sehen ist", () => {
+    expect(steuerzeilenFehler("kleinunternehmer", [{ rate: "0", net: "", tax: "0,00" }])).toBe("Netto fehlt.");
   });
 });

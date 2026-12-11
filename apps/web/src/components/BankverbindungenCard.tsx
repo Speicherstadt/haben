@@ -41,8 +41,8 @@ export function BankverbindungenCard({ bankverbindungen }: { bankverbindungen: R
   const [eingabe, setEingabe] = useState<Eingabe>(LEER);
   const iban = eingabe.iban.replace(/\s+/g, "");
   const { form, error, check } = useSubmitCheck({
-    bezeichnung: eingabe.bezeichnung.trim() === "" ? "Gib eine Bezeichnung ein, etwa „Objekt Nord“." : null,
-    iban: iban === "" ? "Gib die IBAN ein." : isValidIban(iban) ? null : "Die IBAN stimmt nicht (Prüfziffer oder Länge).",
+    bezeichnung: eingabe.bezeichnung.trim() === "" ? "Bezeichnung fehlt." : null,
+    iban: iban === "" ? "IBAN fehlt." : isValidIban(iban) ? null : "Die IBAN stimmt nicht (Prüfziffer oder Länge).",
   });
   const setze = (feld: keyof Eingabe) => (value: string) => setEingabe((e) => ({ ...e, [feld]: value }));
 

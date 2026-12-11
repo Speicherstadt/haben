@@ -1,4 +1,3 @@
-import { amountError } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import type { Person } from "./KapgAnteilseigner.tsx";
 import { type AngabenFormular, kapgAngabenFehler } from "./kapg-angaben-pruefung.ts";
@@ -20,7 +19,7 @@ describe("Prüfung der Angaben zu den Erklärungen der GmbH", () => {
   const vertrag = { art: "Geschäftsführervertrag", datum: "2025-01-01", partner: "Erika Muster", verguetung: "60.000,00" };
   const gut: AngabenFormular = { year: 2025, gruendung: "", einlagekonto: "", rechte: "", personen: [person], vertraege: [vertrag] };
   const fehler = (f: Partial<AngabenFormular>) => Object.fromEntries(Object.entries(kapgAngabenFehler({ ...gut, ...f })).filter(([, e]) => e !== null));
-  const bereich = "Trag einen Betrag von 0,00 bis 100.000.000.000,00 ein";
+  const bereich = "muss zwischen 0,00 und 100.000.000.000,00 liegen.";
 
   it("nimmt gültige Angaben an, leere Beträge oben gelten als 0", () => {
     expect(fehler({})).toEqual({});
@@ -36,63 +35,67 @@ describe("Prüfung der Angaben zu den Erklärungen der GmbH", () => {
   it("Pflichtfelder eines Anteilseigners, die vorher der Browser meldete; nur Leerzeichen gilt als leer", () => {
     const leer = { ...person, name: " ", strasse: "", plzOrt: "", nummer: "", beteiligung: "", anteil: "" };
     expect(fehler({ personen: [person, leer] })).toEqual({
-      "anteilseigner.1.name": "Trag den Namen ein.",
-      "anteilseigner.1.strasse": "Trag Straße und Hausnummer ein.",
-      "anteilseigner.1.plzOrt": "Trag PLZ und Ort ein.",
-      "anteilseigner.1.nummer": "Trag die Identifikationsnummer mit 11 Ziffern oder die Steuernummer mit 13 Ziffern ein.",
-      "anteilseigner.1.beteiligung": amountError("die Beteiligung", 2_500_000),
-      "anteilseigner.1.anteil": "Trag den Anteil in Prozent ein, etwa 50 oder 33,33.",
+      "anteilseigner.1.name": "Name fehlt.",
+      "anteilseigner.1.strasse": "Straße und Hausnummer fehlen.",
+      "anteilseigner.1.plzOrt": "PLZ und Ort fehlen.",
+      "anteilseigner.1.nummer": "Identifikationsnummer oder Steuernummer fehlt.",
+      "anteilseigner.1.beteiligung": "Beteiligung in Euro fehlt.",
+      "anteilseigner.1.anteil": "Anteil in Prozent fehlt.",
     });
   });
 
   it("Anteil: über 0 bis 100 % mit höchstens zwei Nachkommastellen", () => {
     for (const anteil of ["33,333", "0", "100,01", "-5", "abc"])
-      expect(fehler({ personen: [{ ...person, anteil }] }), anteil).toHaveProperty(["anteilseigner.0.anteil"]);
+      expect(fehler({ personen: [{ ...person, anteil }] }), anteil).toEqual({ "anteilseigner.0.anteil": "Anteil in Prozent ist ungültig." });
     for (const anteil of ["0,01", "33,33", "100", "50 %"]) expect(fehler({ personen: [{ ...person, anteil }] }), anteil).toEqual({});
   });
 
   it("Nummer: 11 Ziffern als Identifikationsnummer oder 13 als Steuernummer, Trennzeichen zählen nicht", () => {
     for (const nummer of ["8609574271", "860957427190", "12345678901234"])
-      expect(fehler({ personen: [{ ...person, nummer }] }), nummer).toHaveProperty(["anteilseigner.0.nummer"]);
+      expect(fehler({ personen: [{ ...person, nummer }] }), nummer).toEqual({
+        "anteilseigner.0.nummer": "Identifikationsnummer oder Steuernummer muss 11 oder 13 Ziffern haben.",
+      });
     for (const nummer of ["86 095 742 719", "2181/508/150678", "2181508150678"]) expect(fehler({ personen: [{ ...person, nummer }] }), nummer).toEqual({});
   });
 
   it("Religionsschlüssel mit sechs Ziffern nur bei Kirchensteuer", () => {
     const mit = { ...person, kirchensteuer: 9 as const };
     expect(fehler({ personen: [{ ...mit, religionsschluessel: "" }] })).toEqual({
-      "anteilseigner.0.religionsschluessel": "Trag den Religionsschlüssel mit sechs Ziffern ein, etwa 010100.",
+      "anteilseigner.0.religionsschluessel": "Religionsschlüssel fehlt.",
     });
-    expect(fehler({ personen: [{ ...mit, religionsschluessel: "01010" }] })).toHaveProperty(["anteilseigner.0.religionsschluessel"]);
+    expect(fehler({ personen: [{ ...mit, religionsschluessel: "01010" }] })).toEqual({
+      "anteilseigner.0.religionsschluessel": "Religionsschlüssel muss 6 Ziffern haben.",
+    });
     expect(fehler({ personen: [{ ...mit, religionsschluessel: " 010100 " }] })).toEqual({});
     expect(fehler({ personen: [{ ...person, religionsschluessel: "x" }] })).toEqual({});
   });
 
-  it("Beträge mit der Meldung aus amountError und den Grenzen des Servers", () => {
+  it("Beträge mit dem Namen des Felds und den Grenzen des Servers", () => {
     expect(fehler({ einlagekonto: "12€50", rechte: "-1,00" })).toEqual({
-      einlagekonto: amountError("den Betrag", 2_500_000, { optional: true }),
-      rechte: `${bereich}, etwa 1.000,00, oder lass das Feld leer.`,
+      einlagekonto: "Steuerliches Einlagekonto zum 31.12.2024 ist kein gültiger Betrag.",
+      rechte: "Lizenzen an beschränkt Steuerpflichtige müssen zwischen 0,00 und 100.000.000.000,00 liegen.",
     });
     expect(fehler({ einlagekonto: "100.000.000.000,01" })).toEqual({
-      einlagekonto: "Trag einen Betrag von -100.000.000.000,00 bis 100.000.000.000,00 ein, etwa 25.000,00, oder lass das Feld leer.",
+      einlagekonto: "Steuerliches Einlagekonto zum 31.12.2024 muss zwischen -100.000.000.000,00 und 100.000.000.000,00 liegen.",
     });
     expect(fehler({ einlagekonto: "-100.000.000.000,00", rechte: "100.000.000.000,00" })).toEqual({});
-    expect(fehler({ personen: [{ ...person, beteiligung: "-1" }] })).toEqual({ "anteilseigner.0.beteiligung": `${bereich}, etwa 25.000,00.` });
+    expect(fehler({ personen: [{ ...person, beteiligung: "-1" }] })).toEqual({ "anteilseigner.0.beteiligung": `Beteiligung in Euro ${bereich}` });
     expect(fehler({ personen: [{ ...person, beteiligung: "0" }] })).toEqual({});
   });
 
   it("Vertrag: Art, Datum, Partner und Vergütung je Zeile", () => {
     const leer = { art: "", datum: "", partner: " ", verguetung: "" };
     expect(fehler({ vertraege: [vertrag, leer] })).toEqual({
-      "vertrag.1.art": "Trag die Vertragsart ein, etwa Geschäftsführervertrag.",
-      "vertrag.1.datum": "Wähle das Datum.",
-      "vertrag.1.partner": "Trag den Vertragspartner ein.",
-      "vertrag.1.verguetung": amountError("die Vergütung", 6_000_000),
+      "vertrag.1.art": "Vertragsart fehlt.",
+      "vertrag.1.datum": "Abschluss oder letzte Änderung fehlt.",
+      "vertrag.1.partner": "Vertragspartner fehlt.",
+      "vertrag.1.verguetung": "Vergütung im Jahr fehlt.",
     });
-    expect(fehler({ vertraege: [{ ...vertrag, verguetung: "100.000.000.000,01" }] })).toEqual({ "vertrag.0.verguetung": `${bereich}, etwa 60.000,00.` });
+    expect(fehler({ vertraege: [{ ...vertrag, verguetung: "100.000.000.000,01" }] })).toEqual({ "vertrag.0.verguetung": `Vergütung im Jahr ${bereich}` });
   });
 
   it("Gründung nur im Jahr der Erklärung, wie saveKapgErklaerungAngaben", () => {
-    expect(fehler({ gruendung: "2024-12-31" })).toEqual({ gruendung: "Wähle einen Tag vom 01.01.2025 bis 31.12.2025." });
+    expect(fehler({ gruendung: "2024-12-31" })).toEqual({ gruendung: "Gegründet am muss zwischen dem 01.01.2025 und dem 31.12.2025 liegen." });
     expect(fehler({ gruendung: "2025-12-31" })).toEqual({});
   });
 });

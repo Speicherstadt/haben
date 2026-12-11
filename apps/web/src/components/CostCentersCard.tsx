@@ -10,7 +10,15 @@ import { Select } from "./Select.tsx";
 
 type CostCenter = Awaited<ReturnType<typeof getCostCenters>>[number];
 type Action = Pick<ReturnType<typeof useAction>, "busy" | "run">;
-const nameError = (name: string) => (!name.trim() ? "Gib einen Namen ein." : null);
+const nameError = (name: string) => (!name.trim() ? "Name fehlt." : null);
+
+/** Kennung wie im Server (kostenstellen.ts): bis 36 Zeichen aus Buchstaben, Ziffern, Unterstrichen und Leerzeichen */
+function codeError(code: string): string | null {
+  const kennung = code.trim();
+  if (kennung === "") return "Kennung fehlt.";
+  if (kennung.length > 36) return "Kennung darf höchstens 36 Zeichen lang sein.";
+  return /^[A-Za-z0-9_][A-Za-z0-9_ ]*$/.test(kennung) ? null : "Kennung darf nur Buchstaben, Ziffern, Unterstriche und Leerzeichen enthalten.";
+}
 
 export function CostCentersCard({ costCenters }: { costCenters: CostCenter[] }) {
   const { busy, notice, run } = useAction();
@@ -47,7 +55,7 @@ function NewCostCenterForm({ busy, run }: Action) {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const { form, check, error } = useSubmitCheck({
-    code: /^[A-Za-z0-9_][A-Za-z0-9_ ]{0,35}$/.test(code.trim()) ? null : "Gib eine Kennung mit Buchstaben, Ziffern, Unterstrichen oder Leerzeichen ein.",
+    code: codeError(code),
     name: nameError(name),
   });
 

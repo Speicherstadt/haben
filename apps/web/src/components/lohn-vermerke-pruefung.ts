@@ -17,21 +17,15 @@ export const vermerkAusZeile = (z: VermerkZeile): Vermerk => ({ von: z.von, bis:
 export function lohnVermerkeFehler(zeilen: readonly VermerkZeile[]): Record<string, string | null> {
   const fehler: Record<string, string | null> = {};
   zeilen.forEach((z, i) => {
-    fehler[`${i}.von`] = z.von === "" ? "Wähle den ersten Monat." : null;
-    fehler[`${i}.bis`] = z.offen
-      ? null
-      : z.bis === ""
-        ? "Wähle den letzten Monat oder setz den Haken „Ohne Ende“."
-        : z.von && z.bis < z.von
-          ? "Das Ende liegt vor dem Beginn."
-          : null;
+    fehler[`${i}.von`] = z.von === "" ? "Von fehlt." : null;
+    fehler[`${i}.bis`] = z.offen ? null : z.bis === "" ? "Bis fehlt." : z.von && z.bis < z.von ? "Bis darf nicht vor dem Beginn liegen." : null;
   });
   // Überschneidung erst, wenn jede Zeile für sich stimmt; gemeldet am Beginn des späteren Zeitraums
   if (Object.values(fehler).every((f) => f === null)) {
     const geordnet = zeilen.map((z, i) => ({ ...z, i })).toSorted((a, b) => a.von.localeCompare(b.von));
     geordnet.forEach((z, j) => {
       const vorher = geordnet[j - 1];
-      if (vorher && (vorher.offen || vorher.bis >= z.von)) fehler[`${z.i}.von`] = `Überschneidet sich mit Zeitraum ${vorher.i + 1}.`;
+      if (vorher && (vorher.offen || vorher.bis >= z.von)) fehler[`${z.i}.von`] = `Zeitraum ${z.i + 1} überschneidet sich mit Zeitraum ${vorher.i + 1}.`;
     });
   }
   return fehler;

@@ -20,9 +20,9 @@ describe("Prüfung der Vermerke „kein Lohn in Haben“", () => {
         { von: "2026-05", bis: "2026-04", offen: false, grund: "ruhend" },
       ]),
     ).toEqual({
-      "0.von": "Wähle den ersten Monat.",
-      "0.bis": "Wähle den letzten Monat oder setz den Haken „Ohne Ende“.",
-      "1.bis": "Das Ende liegt vor dem Beginn.",
+      "0.von": "Von fehlt.",
+      "0.bis": "Bis fehlt.",
+      "1.bis": "Bis darf nicht vor dem Beginn liegen.",
     });
   });
 
@@ -32,12 +32,12 @@ describe("Prüfung der Vermerke „kein Lohn in Haben“", () => {
         { von: "2026-03", bis: "2026-04", offen: false, grund: "ruhend" },
         { von: "2026-01", bis: "", offen: true, grund: "extern" },
       ]),
-    ).toEqual({ "0.von": "Überschneidet sich mit Zeitraum 2." });
+    ).toEqual({ "0.von": "Zeitraum 1 überschneidet sich mit Zeitraum 2." });
     expect(
       gesetzt([
         { von: "2026-03", bis: "2026-04", offen: false, grund: "ruhend" },
         { von: "2026-04", bis: "2026-06", offen: false, grund: "extern" },
       ]),
-    ).toEqual({ "1.von": "Überschneidet sich mit Zeitraum 1." });
+    ).toEqual({ "1.von": "Zeitraum 2 überschneidet sich mit Zeitraum 1." });
   });
 });

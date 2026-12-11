@@ -293,8 +293,8 @@ test("Jahresabschluss: Bilanz und GuV der Kleinst-GmbH, Vorjahr abschließen", a
   await vortragKst.fill("zehntausend");
   await steuern.getByRole("button", { name: "Angaben speichern" }).click();
   await expect(hebesatz).toBeFocused();
-  await expect(hebesatz).toHaveAccessibleDescription(/In ganzen Prozent, \d{4} mindestens \d+ %\..*Trag den Hebesatz der Gemeinde in ganzen Prozent ein/);
-  await expect(vortragKst).toHaveAccessibleDescription("Trag den Betrag ein, etwa 10.000,00, oder lass das Feld leer.");
+  await expect(hebesatz).toHaveAccessibleDescription(/In ganzen Prozent, \d{4} mindestens \d+ %\..*Hebesatz der Gemeinde muss eine ganze Zahl sein\./);
+  await expect(vortragKst).toHaveAccessibleDescription(/^Verlustvortrag Körperschaftsteuer zum 31\.12\.\d{4} ist kein gültiger Betrag\.$/);
   await expect(page.getByText("Angaben gespeichert.")).toHaveCount(0);
   await hebesatz.fill("400");
   await vortragKst.fill("");
@@ -405,7 +405,7 @@ test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner
   // Leere Pflichtfelder meldet Haben am Feld statt mit der Blase des Browsers, der Fokus geht aufs erste (#1277)
   await form.getByRole("button", { name: "Angaben speichern" }).click();
   const name = form.getByLabel("Name Anteilseigner 1");
-  await expect(name).toHaveAccessibleDescription("Trag den Namen ein.");
+  await expect(name).toHaveAccessibleDescription("Name fehlt.");
   await expect(name).toBeFocused();
   await name.fill(USER.name);
   await form.getByLabel("Straße und Hausnummer Anteilseigner 1").fill("Hafenallee 3");
@@ -419,9 +419,7 @@ test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner
   const anteil = form.getByLabel("Anteil in Prozent Anteilseigner 1");
   await anteil.fill("33,333");
   await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(anteil).toHaveAccessibleDescription(
-    /^Über 0 bis 100 %, höchstens zwei Nachkommastellen\s+Trag den Anteil in Prozent ein, etwa 50 oder 33,33\.$/,
-  );
+  await expect(anteil).toHaveAccessibleDescription(/^Über 0 bis 100 %, höchstens zwei Nachkommastellen\s+Anteil in Prozent ist ungültig\.$/);
   await expect(anteil).toBeFocused();
   await expect(page.getByText("Angaben gespeichert.")).toHaveCount(0);
   // Hinweis und Fehler unter dem Anteil verschieben die Zeile nicht, die Eingaben stehen auf einer Höhe (DESIGN.md, Felder)

@@ -1,7 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  amountError,
   compactIban,
   emailText,
   evatrPruefbar,
@@ -356,8 +355,9 @@ function kontaktEingaben(form: FormData, ownSkonto: boolean, skontoRows: SkontoR
   if (!isCustomer && !isSupplier) return new Error("Ein Kontakt ist Kunde oder Lieferant oder beides.");
   if (!debitor.ok) return feldFehler("debitorNr", debitor.error);
   if (!kreditor.ok) return feldFehler("kreditorNr", kreditor.error);
-  if (text("hourlyRateCents") !== "" && (rate === null || rate < 0)) return feldFehler("hourlyRateCents", amountError("den Stundensatz", 9_500));
-  if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
+  if (text("hourlyRateCents") !== "" && rate === null) return feldFehler("hourlyRateCents", "Stundensatz ist kein gültiger Betrag.");
+  if (rate !== null && rate < 0) return feldFehler("hourlyRateCents", "Stundensatz darf nicht negativ sein.");
+  if (ownSkonto && !skonto.valid) return feldFehler("skonto", "Skonto braucht je Stufe einen Satz und eine Frist in Tagen.");
   return {
     ...textFields(text),
     kommunikation,

@@ -1,6 +1,5 @@
 import {
   allowsMemoValue,
-  amountError,
   type AssetKind,
   type AssetMethod,
   type CarDrive,
@@ -82,6 +81,9 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
   };
 }
 
+/** Name des Felds für den Satz der degressiven AfA, wie er über dem Feld steht (ohne „(degressiv)“) */
+const SATZ = "Abschreibungssatz in %";
+
 export type AssetErrorKey = "name" | "acquisitionDate" | "cost" | "years" | "rate" | "linearFrom" | "openingDate" | "opening" | "listPrice" | "withdrawalValue";
 
 function privateUseOf(v: AssetState) {
@@ -93,6 +95,18 @@ function privateUseOf(v: AssetState) {
     v.kind === "kfz" && v.privateUsed && parsedListPrice ? { listPrice: parsedListPrice, drive: v.drive, rate: effectiveRate, vat: v.vat } : null;
   const privateUseValid = v.kind !== "kfz" || !v.privateUsed || (parsedListPrice !== null && parsedListPrice > 0);
   return { suggestion, effectiveRate, privateUse, privateUseValid, monthly: privateUse ? privateUseMonth(privateUse) : null };
+}
+
+/**
+ * Meldung an einem Betragsfeld mit dem Namen über ihm (ohne „(€)“); `ueberNull` verlangt mehr als 0, sonst reicht 0.
+ * `mehrzahl` für Namen wie „Anschaffungskosten“.
+ */
+function betragFehler(feld: string, text: string, { ueberNull = false, mehrzahl = false } = {}): string | null {
+  const cents = parseEuro(text);
+  if (text.trim() === "") return `${feld} ${mehrzahl ? "fehlen" : "fehlt"}.`;
+  if (cents === null) return `${feld} ${mehrzahl ? "sind" : "ist"} kein gültiger Betrag.`;
+  if (ueberNull && cents <= 0) return `${feld} ${mehrzahl ? "müssen" : "muss"} über 0 sein.`;
+  return !ueberNull && cents < 0 ? `${feld} ${mehrzahl ? "dürfen" : "darf"} nicht negativ sein.` : null;
 }
 
 /** Entnahme nur mit Abgangsdatum; `valid` ist false, solange der Entnahmewert fehlt */
@@ -123,19 +137,18 @@ export function readAsset(v: AssetState, showOpening: boolean, openingLocked = f
     (Boolean(v.openingDate) && parsedOpening !== null && parsedOpening >= 0 && openingDateIssue(v.openingDate, v.acquisitionDate) === null);
   // Über dem Höchstsatz (§ 7 Abs. 2 EStG) ist ein Fehler am Satz, wie der Hinweis darunter sagt
   const maxRate = v.method === "degressiv" && v.acquisitionDate && lifeMonths ? maxDegressiveRate(v.acquisitionDate, lifeMonths) : null;
-  const rateAboveMax =
-    parsedRate !== null && maxRate !== null && parsedRate > maxRate ? `Höchstens ${formatDegressiveRate(maxRate)}; leer lassen für den Höchstsatz.` : null;
+  const rateAboveMax = parsedRate !== null && maxRate !== null && parsedRate > maxRate ? `${SATZ} darf höchstens ${formatDegressiveRate(maxRate)} sein.` : null;
   const errors: Record<AssetErrorKey, string | null> = {
-    name: v.name.trim() === "" ? "Trag eine Bezeichnung ein." : null,
-    acquisitionDate: v.acquisitionDate ? null : "Wähle das Anschaffungsdatum.",
-    cost: parsedCost !== null && parsedCost > 0 ? null : amountError("die Anschaffungskosten netto", 120_000),
-    years: lifeValid ? null : "Trag die Nutzungsdauer in Jahren ein, etwa 3 oder 2,5.",
-    rate: v.method !== "degressiv" ? null : Number.isNaN(parsedRate) ? "Trag den Satz als Zahl ein, etwa 20 oder 23,07." : rateAboveMax,
-    linearFrom: v.method === "degressiv" && Number.isNaN(parsedLinearFrom) ? "Trag das Jahr vierstellig ein, etwa 2027." : null,
-    openingDate: !showOpening || openingLocked ? null : !v.openingDate ? "Wähle den ersten Tag in Haben." : openingDateIssue(v.openingDate, v.acquisitionDate),
-    opening: showOpening && (parsedOpening === null || parsedOpening < 0) ? amountError("den Restbuchwert", 85_000) : null,
-    listPrice: privat.privateUseValid ? null : amountError("den Bruttolistenpreis", 4_500_000),
-    withdrawalValue: entnahme.valid ? null : amountError("den Entnahmewert netto", 80_000),
+    name: v.name.trim() === "" ? "Bezeichnung fehlt." : null,
+    acquisitionDate: v.acquisitionDate ? null : "Anschaffungsdatum fehlt.",
+    cost: betragFehler("Anschaffungskosten netto", v.cost, { ueberNull: true, mehrzahl: true }),
+    years: lifeValid ? null : v.years.trim() === "" ? "Nutzungsdauer in Jahren fehlt." : "Nutzungsdauer in Jahren muss über 0 liegen und ganze Monate ergeben.",
+    rate: v.method !== "degressiv" ? null : Number.isNaN(parsedRate) ? `${SATZ} muss eine Zahl sein.` : rateAboveMax,
+    linearFrom: v.method === "degressiv" && Number.isNaN(parsedLinearFrom) ? "Linear ab Jahr muss vierstellig sein." : null,
+    openingDate: !showOpening || openingLocked ? null : !v.openingDate ? "Erster Tag in Haben fehlt." : openingDateIssue(v.openingDate, v.acquisitionDate),
+    opening: showOpening ? betragFehler("Restbuchwert zum Vortag", v.openingBookValue) : null,
+    listPrice: privat.privateUseValid ? null : betragFehler("Bruttolistenpreis", v.listPrice, { ueberNull: true }),
+    withdrawalValue: entnahme.valid ? null : betragFehler("Entnahmewert netto", v.withdrawalValue),
   };
   const degressiveValid = v.method !== "degressiv" || (!Number.isNaN(parsedRate) && !Number.isNaN(parsedLinearFrom));
   const valid =

@@ -73,10 +73,10 @@ export function deliveryAddressInput(value: DeliveryValues): DeliveryAddress | n
 export function anschriftFehler(value: AnschriftWerte) {
   const fehlt = (text: string, satz: string) => (text.trim() ? null : satz);
   return {
-    deliveryName: fehlt(value.name, "Trag ein, an wen geliefert wird."),
-    deliveryStrasse: fehlt(value.strasse, "Trag Straße und Hausnummer der Lieferanschrift ein."),
-    deliveryPlz: fehlt(value.plz, "Trag die PLZ der Lieferanschrift ein.") ?? plzProblem(value.land, value.plz),
-    deliveryOrt: fehlt(value.ort, "Trag den Ort der Lieferanschrift ein."),
+    deliveryName: fehlt(value.name, "Empfänger fehlt."),
+    deliveryStrasse: fehlt(value.strasse, "Straße und Hausnummer fehlen."),
+    deliveryPlz: fehlt(value.plz, "PLZ fehlt.") ?? plzProblem(value.land, value.plz),
+    deliveryOrt: fehlt(value.ort, "Ort fehlt."),
   };
 }
 
@@ -88,9 +88,7 @@ export function deliveryErrors(value: DeliveryValues) {
   return {
     ...(value.art === "abweichend" ? felder : keine),
     deliveryGespeichert:
-      value.art === "gespeichert" && unvollstaendig
-        ? "Die gespeicherte Lieferanschrift ist unvollständig. Ergänze sie am Kontakt oder wähle „Nur für diesen Beleg“."
-        : null,
+      value.art === "gespeichert" && unvollstaendig ? "Gespeicherte Lieferanschrift ist unvollständig. Ergänzen lässt sie sich am Kontakt." : null,
   };
 }
 

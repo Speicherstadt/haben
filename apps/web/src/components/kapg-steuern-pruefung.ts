@@ -12,19 +12,20 @@ export type SteuernFeld = "hebesatz" | "vortragKst" | "vortragGewst" | "ruecktra
 export type SteuernFormular = { year: number } & Record<SteuernFeld, string>;
 
 function hebesatzFehler(text: string, year: number): string | null {
+  if (text.trim() === "") return "Hebesatz der Gemeinde fehlt.";
   const satz = parseWholePercent(text);
-  if (satz === null) return "Trag den Hebesatz der Gemeinde in ganzen Prozent ein, etwa 400.";
+  if (satz === null) return "Hebesatz der Gemeinde muss eine ganze Zahl sein.";
   const mindest = mindestHebesatz(year);
-  if (satz < mindest) return `Der Hebesatz beträgt ${year} mindestens ${mindest} %.`;
-  return satz > HOECHSTER_HEBESATZ ? `Trag einen Hebesatz bis ${HOECHSTER_HEBESATZ.toLocaleString("de-DE")} % ein.` : null;
+  if (satz < mindest) return `Hebesatz der Gemeinde muss ${year} mindestens ${mindest} % sein.`;
+  return satz > HOECHSTER_HEBESATZ ? `Hebesatz der Gemeinde darf höchstens ${HOECHSTER_HEBESATZ.toLocaleString("de-DE")} % sein.` : null;
 }
 
 /** Fehler der Angaben je Feld, oder null, wo die Angabe stimmt; leere Verlustvorträge gelten als 0 */
 export function kapgSteuernFehler(f: SteuernFormular): FieldErrors<SteuernFeld> {
   return {
     hebesatz: hebesatzFehler(f.hebesatz, f.year),
-    vortragKst: betragFehler(f.vortragKst, 1_000_000),
-    vortragGewst: betragFehler(f.vortragGewst, 1_000_000),
-    ruecktrag: betragFehler(f.ruecktrag, 500_000),
+    vortragKst: betragFehler(f.vortragKst, `Verlustvortrag Körperschaftsteuer zum 31.12.${f.year - 1}`),
+    vortragGewst: betragFehler(f.vortragGewst, `Gewerbeverlust zum 31.12.${f.year - 1}`),
+    ruecktrag: betragFehler(f.ruecktrag, "Verlustrücktrag in die Vorjahre"),
   };
 }

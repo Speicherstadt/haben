@@ -571,7 +571,7 @@ test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wi
   await vorlageKategorie.fill("");
   await vorlageKategorie.press("Enter");
   await vorlageKategorie.press("Enter");
-  await expect(vorlageKategorie).toHaveAccessibleDescription("Wähle die Kategorie.");
+  await expect(vorlageKategorie).toHaveAccessibleDescription("Kategorie fehlt.");
   await expect(page).toHaveURL(/\/dauerbelege\/neu$/);
 });
 
@@ -1212,7 +1212,7 @@ test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne aus
   // Ein vertipptes Brutto sperrt das Anlegen wie ein vertipptes Netto
   await page.getByLabel("Brutto 1", { exact: true }).fill("119,005");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
-  await expect(page.getByLabel("Brutto 1", { exact: true })).toHaveAccessibleDescription("Trag den Betrag ein, etwa 850,00.");
+  await expect(page.getByLabel("Brutto 1", { exact: true })).toHaveAccessibleDescription("Brutto 1 ist kein gültiger Betrag.");
   await expect(page).toHaveURL(/\/dauerbelege\/neu$/);
   // Haken aus nach einem Brutto: Grundlage ist wieder das Netto; ein anderer Satz rechnet es nicht aus dem verborgenen Brutto neu
   await page.getByLabel("Brutto 1", { exact: true }).fill("119,00");

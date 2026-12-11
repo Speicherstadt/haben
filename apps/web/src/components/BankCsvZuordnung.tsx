@@ -59,7 +59,7 @@ export function BankCsvZuordnung({
   const [csv, setCsv] = useState<BankCsvFile | { error: string } | null>(null);
   const [start, setStart] = useState<ZuordnungStart | null>(null);
   const [bearbeitet, setBearbeitet] = useState(false);
-  const { form, error, check } = useSubmitCheck({ konto: konto ? null : "Wähle das Konto, zu dem die Datei gehört." });
+  const { form, error, check } = useSubmitCheck({ konto: konto ? null : "Konto fehlt." });
   const stored = accounts.find((a) => a.id === konto)?.csvMapping ?? null;
 
   // Die Datei einmal lesen; danach rechnet jede Änderung nur noch im Browser

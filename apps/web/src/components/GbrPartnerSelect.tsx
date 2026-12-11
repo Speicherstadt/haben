@@ -9,7 +9,7 @@ type Partners = readonly { number: number; name: string }[];
 /** Gesellschafterwahl in den Bankformularen, die genau eine Person für die Buchung brauchen. */
 export function useGbrPartnerFeld(partners: Partners | null | undefined) {
   const [partnerNumber, setPartnerNumber] = useState<number>();
-  const { form, check, error } = useSubmitCheck({ partner: partners && !partnerNumber ? "Wähle einen Gesellschafter." : null });
+  const { form, check, error } = useSubmitCheck({ partner: partners && !partnerNumber ? "Gesellschafter fehlt." : null });
   return {
     form,
     check,
