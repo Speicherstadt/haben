@@ -236,7 +236,7 @@ function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: 
 
 /**
  * Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt. `geladen` ist die Kategorie, mit der die Vorlage
- * geladen wurde: Eine Fläche gilt nur an einer Position, die auch gespeichert Miete bleibt (#2875).
+ * geladen wurde: Eine Fläche gilt nur an einer Position, deren gespeicherte Kategorie Miete oder häusliches Arbeitszimmer ist (#2875).
  */
 export function dauerbelegErrors(
   v: DauerbelegState,
@@ -252,6 +252,7 @@ export function dauerbelegErrors(
   const taxShown = nachweis === "ausweis";
   const nurBrutto = nachweis === "kleinbetrag";
   const kein = (text: string) => parseEuro(text) === null || parseEuro(text)! < 0;
+  const vorlage = { gewaehlt: v.category, geladen };
   /**
    * Kategorie, nach der eine Unterzeile an ihrer Position hängt: ohne eigene die der Vorlage, und eine Zeile mit der geladenen
    * folgt einem Wechsel (#2875). Dieselbe Regel wie beim Speichern (`zeilenKategorie`), sonst stünde der Fehler erst nach dem
@@ -259,7 +260,7 @@ export function dauerbelegErrors(
    */
   const kategorieVon = (zeile: Betragszeile) => {
     const ausgang = zeile.parentKey ? amounts.find((z) => z.zeilenKey === zeile.parentKey) : undefined;
-    return ausgang ? zeilenKategorie(ausgang.category, { gewaehlt: v.category, geladen }) : v.category;
+    return ausgang ? zeilenKategorie(ausgang.category, vorlage) : v.category;
   };
   return {
     ...Object.fromEntries(
@@ -273,7 +274,7 @@ export function dauerbelegErrors(
               // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
               [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
             ]),
-        [`satz-${a.key}`, satzSchonDarueber(amounts, i, v.category) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
+        [`satz-${a.key}`, satzSchonDarueber(amounts, i, vorlage) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
       ]),
     ),
     summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
@@ -340,7 +341,7 @@ function useBetraege(initial: DauerbelegValues) {
 
   function addRate(kategorie: string) {
     // Der neue Satz muss in die Kategorie der Vorlage passen: Dort landet die neue Zeile (#2816)
-    const rate = RATES.find((r) => !satzVergeben(amounts, kategorie, r));
+    const rate = RATES.find((r) => !satzVergeben(amounts, { gewaehlt: kategorie, geladen: initial.category }, r));
     if (rate !== undefined) setAmounts((prev) => [...prev, { ...betragszeileAus(nextKey++, rate, 0, 0, true, false), zeilenKey: crypto.randomUUID() }]);
   }
 

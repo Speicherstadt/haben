@@ -273,7 +273,8 @@ export function DauerbelegBetraege(props: {
   const unterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey != null;
   const sichtbar = amounts.filter((a) => !unterzeile(a));
   // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Zeile hinzufügen (#2816)
-  const satzFrei = RATES.some((r) => !satzVergeben(amounts, v.category, r));
+  const vorlage = { gewaehlt: v.category, geladen };
+  const satzFrei = RATES.some((r) => !satzVergeben(amounts, vorlage, r));
   /** Die Entnahme, die aus der Fläche folgt: aus dem ganzen Betrag der Position (flaechenTeile, B2) */
   const entnahmeVon = (ausgang: Betragszeile, anteil: Betragszeile) => entnahmeAusFlaeche(parsed[amounts.indexOf(ausgang)], anteil.flaeche ?? LEERE_FLAECHE);
   return (
@@ -284,7 +285,7 @@ export function DauerbelegBetraege(props: {
           const nummer = nr + 1;
           // Ohne eigene Kategorie gilt die der Vorlage, eine Zeile mit der geladenen folgt ihrem Wechsel; die Auswahl zeigt, was
           // gebucht wird (#2816, #2875)
-          const eigene = zeilenKategorie(a.category, { gewaehlt: v.category, geladen });
+          const eigene = zeilenKategorie(a.category, vorlage);
           const anteile = amounts.filter((x) => unterzeile(x) && a.zeilenKey !== undefined && x.parentKey === a.zeilenKey);
           // Eine Entnahme unter der Position, auch eine nach Prozent aus #1975: Sie wird zur Zeile nach Fläche, nicht verdoppelt
           const entnahmeDa = amounts.find((x) => a.zeilenKey !== undefined && x.category === PRIVATENTNAHME && x.parentKey === a.zeilenKey);
@@ -305,7 +306,7 @@ export function DauerbelegBetraege(props: {
                 {(control) => (
                   <select {...control} value={a.taxRate} onChange={(e) => updateAmount(a.key, { taxRate: Number(e.target.value) as Rate })}>
                     {/* Je Kategorie einmal: Eine Position in einer anderen Kategorie darf denselben Satz tragen (#2816) */}
-                    {RATES.filter((r) => r === a.taxRate || !satzVergeben(amounts, eigene, r, amounts.indexOf(a))).map((r) => (
+                    {RATES.filter((r) => r === a.taxRate || !satzVergeben(amounts, vorlage, r, eigene, amounts.indexOf(a))).map((r) => (
                       <option key={r} value={r}>
                         {r / 100} %
                       </option>
