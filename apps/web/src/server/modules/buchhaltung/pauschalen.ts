@@ -7,6 +7,7 @@ import {
   fahrzeugLabel,
   homeofficeSatz,
   jahrespauschaleArbeitszimmer,
+  MONTHS,
   PAUSCHALE_KONTEN,
   REISETAG_LABEL,
   verpflegungBetrag,
@@ -85,8 +86,7 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
 
 export type PauschaleInput = z.input<typeof pauschaleInputSchema>;
 
-const MONATSNAMEN = ["Januar", "Februar", "Maerz", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
-const monatsName = (monat: number): string => MONATSNAMEN[monat - 1] ?? String(monat);
+const monatsName = (monat: number): string => MONTHS[monat - 1] ?? String(monat);
 
 const lastDayOfMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number) as [number, number];
