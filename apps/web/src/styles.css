@@ -229,7 +229,9 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Alle drei Optionen gleich hoch, auch die mit Hinweis darunter */
 .nav-mark-choice .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; }
 .nav-mark-preview { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--nav); color: #fff; font-weight: 600; font-size: 18px; }
-.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--nav-zeile-rechts) 0 var(--nav-zeile-links); border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
+/* geometricPrecision: Chromium unter Linux hintet sonst jede Stärke von IBM Plex Sans eigen, das „R“ war aktiv (500)
+   1px niedriger als nicht aktiv (400), der angeklickte Punkt wirkte kleiner. Ohne Hinting stehen beide gleich hoch */
+.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--nav-zeile-rechts) 0 var(--nav-zeile-links); border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; text-rendering: geometricPrecision; }
 .nav-link:hover { color: #fff; }
 .nav-link[data-status="active"] { background: var(--nav-active); color: #fff; font-weight: 500; }
 .nav-link[aria-disabled="true"] { opacity: 0.5; cursor: default; }
