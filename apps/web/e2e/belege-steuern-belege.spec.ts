@@ -556,6 +556,27 @@ test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert
   await page.waitForURL(/\/belege$/);
 });
 
+test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien Steuersatz hinzu (#2952)", async () => {
+  await go("/dauerbelege/neu");
+  await page.getByLabel("Bezeichnung").fill("Mietvertrag Steuersätze");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
+  const kategorie = page.getByLabel("Kategorie", { exact: true });
+  await waehleKategorie(kategorie, "miete");
+  await page.getByLabel(/^Weist die Umsatzsteuer gesondert aus/).check();
+  await page.getByLabel("Netto 1").fill("100,00");
+  await page.locator("input[type=file]").setInputFiles({ name: "miete.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+
+  await waehleKategorie(kategorie, "telefon");
+  await page.getByRole("button", { name: "Steuersatz hinzufügen" }).click();
+  const zweiterSatz = page.getByLabel("Steuersatz 2", { exact: true });
+  await expect(zweiterSatz).toHaveValue("700");
+  await expect(zweiterSatz.locator('option[value="1900"]')).toHaveCount(0);
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2" }), "internet");
+  await expect(zweiterSatz.locator('option[value="1900"]')).toHaveCount(1);
+});
+
 test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
   await go("/dauerbelege/neu");
   // Alles andere ist ausgefüllt: Nur die Kategorie hält das Anlegen auf
