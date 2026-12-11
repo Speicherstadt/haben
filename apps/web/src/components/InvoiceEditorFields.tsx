@@ -1,5 +1,4 @@
 import { formatEuro, skontoFristen, type PriceMode } from "@haben/core";
-import { useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { BankverbindungField } from "./BankverbindungField.tsx";
 import { ContactCombobox } from "./ContactCombobox.tsx";
@@ -81,10 +80,12 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
     alreadyPaid,
     dueDate,
     error,
+    hasIssueDate,
     issueDate,
     kind,
     paymentTermDays,
     quote,
+    setDateInvalid,
     setIssueDate,
     setPaymentTermDays,
     setValidUntil,
@@ -93,8 +94,6 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
     validUntil,
     validUntilOk,
   } = editor;
-  const [dateInvalid, setDateInvalid] = useState(false);
-  const hasDate = Boolean(issueDate) && !dateInvalid;
   return (
     <>
       <Field label={quote ? "Angebotsdatum" : "Rechnungsdatum"} error={error("issueDate")}>
@@ -109,7 +108,7 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
       ) : alreadyPaid ? null : (
         <PaymentTermField
           value={paymentTermDays}
-          dueDate={hasDate ? dueDate : null}
+          dueDate={hasIssueDate ? dueDate : null}
           valid={termValid}
           error={error("term")}
           onChange={touch(setPaymentTermDays)}
@@ -124,7 +123,7 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
           onChange={touch(editor.setSkontoRows)}
           problem={editor.attempted || editor.skonto.valid ? editor.skontoIssue : null}
           describe={(stufe) => {
-            if (!hasDate) return "–";
+            if (!hasIssueDate) return "–";
             const [frist] = skontoFristen([stufe], issueDate, editor.previewGross);
             return frist ? `bis ${formatDate(frist.until)}: ${formatEuro(frist.amount)} Skonto, zu zahlen ${formatEuro(frist.payable)}` : null;
           }}
