@@ -72,15 +72,26 @@ export function kleinunternehmerAm(stand: KleinunternehmerStand, date: string): 
 }
 
 /**
- * Status am Tag, an dem die Leistung einer Rechnung ausgeführt wurde (`leistungsdatum`): Danach richtet sich, ob sie nach
- * dem Wechsel zur Regelbesteuerung noch unter § 19 UStG fällt (#2014, Abschn. 19.7 Abs. 1 Satz 1 UStAE).
+ * Fällt eine Leistung vom `leistungstag` unter § 19 UStG (#2014)? Ja, wenn die Firma an dem Tag Kleinunternehmer war und es
+ * bis zum Ende dieses Kalenderjahres blieb: Umsätze vor dem Übergang zur Regelbesteuerung bleiben nach § 19 (Abschn. 19.7
+ * Abs. 1 Satz 1 UStAE), aber nur bei einem Wechsel zum Jahresbeginn. Mitten im Jahr unterliegt auch ein vorher
+ * ausgeführter, danach vereinnahmter Umsatz der Regelbesteuerung (§ 19 Abs. 1 Satz 2 und 3 UStG); das bildet Haben nicht
+ * ab, § 19 bleibt dann gesperrt (Entscheidung in #2851).
  */
+export function kleinunternehmerFuerLeistungstag(stand: KleinunternehmerStand, leistungstag: string): boolean {
+  const abschnitte = kleinunternehmerVerlauf(stand);
+  const abschnitt = standIn(abschnitte, leistungstag);
+  const danach = abschnitte[abschnitte.indexOf(abschnitt) + 1];
+  return abschnitt.value && (!danach?.von || danach.von > `${leistungstag.slice(0, 4)}-12-31`);
+}
+
+/** `kleinunternehmerFuerLeistungstag` für den Tag, an dem die Leistung einer Rechnung ausgeführt wurde (`leistungsdatum`) */
 export function kleinunternehmerBeiLeistung(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
-  return kleinunternehmerAm(stand, leistungsdatum(leistung));
+  return kleinunternehmerFuerLeistungstag(stand, leistungsdatum(leistung));
 }
 
 /**
- * Für die Formulare: Ist die Firma heute regelbesteuert, ob sie am Leistungstag Kleinunternehmer war; ist sie es heute
+ * Für die Formulare: Ist die Firma heute regelbesteuert, ob die Leistung noch unter § 19 fällt; ist sie es heute
  * noch oder fehlt jedes Datum, undefined. Das Ergebnis geht als `kleinunternehmerAmLeistungstag` an outgoingTaxIssues (#2014).
  */
 export function kleinunternehmerNachWechsel(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean | undefined {

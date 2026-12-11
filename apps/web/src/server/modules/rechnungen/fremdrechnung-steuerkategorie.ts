@@ -24,8 +24,7 @@ export const TREATMENTS_OF_CATEGORY: Record<string, readonly TaxTreatment[]> = {
 /**
  * Vorschlag für die Behandlung aus der E-Rechnung. Ein Kleinunternehmer wählt eine Auslandsleistung selbst, weil der
  * Leistungsort ausdrücklich zu bestätigen ist; vorgeschlagen ist § 19 UStG. Kategorie E bei einer heute regelbesteuerten
- * Firma ist § 19, wenn sie am Leistungstag noch Kleinunternehmer war (#2014, Abschn. 19.7 Abs. 1 Satz 1 UStAE), sonst
- * steuerfrei nach § 4. AE mit deutscher USt-IdNr. des Kunden ist eine Bauleistung im Inland (§ 13b Abs. 5 UStG, #1934).
+ * Firma ist § 19, wenn die Leistung noch darunter fällt (#2014, `kleinunternehmerBeiLeistung`), sonst steuerfrei nach § 4. AE mit deutscher USt-IdNr. des Kunden ist eine Bauleistung im Inland (§ 13b Abs. 5 UStG, #1934).
  */
 export async function proposedTreatment(invoice: IncomingInvoice, kleinunternehmer: boolean): Promise<TaxTreatment> {
   if (kleinunternehmer) return "kleinunternehmer";
