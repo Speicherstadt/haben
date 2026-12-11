@@ -60,6 +60,9 @@ export type JournalSource = keyof typeof JOURNAL_SOURCE;
  */
 export type Vorgang = { to: "/rechnungen/$id" | "/belege/$id" | "/anlagen/$id" | "/archiv/beleg/$id"; id: string } | { to: "/bank"; umsatz: string };
 
+/** Herkunft einer Pauschale; die Jahrespauschale Arbeitszimmer hat eine eigene (#2391), steht aber auf derselben Seite */
+export const istPauschale = (sourceType: string): boolean => sourceType === "pauschale" || sourceType === "pauschaleArbeitszimmer";
+
 /**
  * Vorgang zur Herkunft einer Buchung, wenn er eine eigene Detailseite hat (Journal und Kontenblatt); sonst null, dann
  * führt die Seite auf die Übersicht (Bank, Kasse, Lohn, …) oder zeigt nur die Herkunft.
