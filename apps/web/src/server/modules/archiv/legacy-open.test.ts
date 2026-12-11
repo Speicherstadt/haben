@@ -21,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
   let invoices: typeof import("../rechnungen/index.ts");
   let figures: typeof import("../umsatzsteuer/vat-figures.ts");
   let reports: typeof import("../auswertungen/reports.ts");
+  let abgleich: typeof import("../auswertungen/abgleich.ts");
   let storage: typeof import("../../storage.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -33,6 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     invoices = await import("../rechnungen/index.ts");
     figures = await import("../umsatzsteuer/vat-figures.ts");
     reports = await import("../auswertungen/reports.ts");
+    abgleich = await import("../auswertungen/abgleich.ts");
     storage = await import("../../storage.ts");
   }, 30_000);
 
@@ -295,11 +297,9 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     expect(september.kz81).toBe(0);
     // EÜR aus dem Journal (#542): Die übernommene Rechnung steht gegen den Saldenvortrag ohne Erlöszeile; die Zahlung
     // verteilt sich auf die Zeilen, die Haben für die Rechnung gebucht hätte. Der Gewinn nach der DATEV-Formel stimmt damit
-    const { euerForYear } = await import("../auswertungen/reports.ts");
-    const zeilen = await euerForYear(2026);
+    const zeilen = await reports.euerForYear(2026);
     const zeile = (key: string) => [...zeilen.einnahmen, ...zeilen.ausgaben].find((l) => l.key === key)?.amount;
     expect([zeile("einnahmenSteuerpflichtig"), zeile("vereinnahmteUst"), zeilen.gewinn]).toEqual([400_000, 76_000, 476_000]);
-    const abgleich = await import("../auswertungen/abgleich.ts");
     const euer = await abgleich.euerAbgleich(2026);
     expect(euer.hinweise).toEqual([]);
     expect(euer.zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ journal: 476_000, quelle: 476_000 });
@@ -345,7 +345,6 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
       });
       const { id: invoiceId } = await legacy.takeOverLegacyItem(actor, id);
       await invoices.cancelInvoice(actor, invoiceId, "2026-10-10");
-      const abgleich = await import("../auswertungen/abgleich.ts");
       const jahr = await abgleich.abgleichJahr(2026, "2026-11-15");
       expect(abgleich.abweichungen(jahr.zeilen.filter((z) => z.bereich === "beleg"))).toEqual([]);
     });
@@ -410,7 +409,6 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     });
     const { id: invoiceId } = await legacy.takeOverLegacyItem(actor, id);
     await invoices.cancelInvoice(actor, invoiceId, "2026-10-10");
-    const abgleich = await import("../auswertungen/abgleich.ts");
     const found = abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month: 10 })).zeilen);
     expect(found).toEqual([]);
   });
@@ -575,7 +573,6 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     const zeilen = await reports.euerForYear(2026);
     const zeile = (key: string) => [...zeilen.einnahmen, ...zeilen.ausgaben].find((l) => l.key === key)?.amount ?? 0;
     expect([zeile("vorsteuer"), zeilen.geschenkeNichtAbziehbar, zeilen.gewinn]).toEqual([0, 11_900, 0]);
-    const abgleich = await import("../auswertungen/abgleich.ts");
     const euer = await abgleich.euerAbgleich(2026);
     expect(euer.hinweise).toEqual([]);
     expect(abgleich.abweichungen(euer.zeilen)).toEqual([]);
