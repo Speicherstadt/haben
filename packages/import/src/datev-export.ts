@@ -17,6 +17,8 @@ export interface DatevExportLine {
 }
 
 export interface DatevExportEntry {
+  /** Verweis der Gegenbuchung auf die Ursprungsbuchung */
+  reversesId?: string | null;
   /** JJJJ-MM-TT */
   date: string;
   description: string;
@@ -41,6 +43,7 @@ export interface DatevExportHeader {
 }
 
 export interface DatevBookingRow {
+  generalReversal: boolean;
   amount: Cents;
   side: "S" | "H";
   account: string;
@@ -120,6 +123,7 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
       voucher: entry.voucher,
       text: entry.description,
       locked: entry.locked,
+      generalReversal: entry.reversesId != null,
     });
     debit.rest -= amount;
     credit.rest -= amount;
@@ -302,6 +306,8 @@ function bookingLine(row: DatevBookingRow): string {
   if (row.kost1) set("KOST1 - Kostenstelle", text(row.kost1));
   if (row.kost2) set("KOST2 - Kostenstelle", text(row.kost2));
   set("Festschreibung", row.locked ? "1" : "0");
+  // DATEV-Format, Buchungsstapel, Feld 118: Kennzeichen zur bereits getauschten Buchungsrichtung (#2582, Kanzleistapel in #2602).
+  if (row.generalReversal) set("Generalumkehr (GU)", text("1"));
   return fields.join(";");
 }
 

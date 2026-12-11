@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -18,6 +19,42 @@ test("Datumsfeld ist so hoch wie sein Nachbar und zeigt das Datum deutsch", asyn
   await feld.blur();
   await expect(feld).toHaveValue("03.11.2026");
   expect((await feld.boundingBox())?.height).toBe(nachbar?.height);
+});
+
+test("Fälligkeit und Skontofrist folgen dem sichtbaren Rechnungsdatum", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  const feld = page.getByLabel("Rechnungsdatum");
+  const ziel = page.getByLabel("Zahlungsziel in Tagen");
+  await feld.fill("08.12.2026");
+  await ziel.fill("20");
+  await expect(ziel).toHaveAccessibleDescription("fällig 28.12.2026");
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
+  await page.getByRole("button", { name: "Skontostufe hinzufügen" }).click();
+  const skonto = page.getByRole("group", { name: "Skonto", exact: true });
+  await skonto.getByLabel("Stufe 1: Skonto in %").fill("2");
+  await skonto.getByLabel("Stufe 1: Frist in Tagen").fill("5");
+  await expect(skonto.getByText(/^bis /)).toBeVisible();
+
+  await feld.fill("31.04.2026");
+  await expect(ziel).toHaveAccessibleDescription("–");
+  await expect(skonto.getByText("–", { exact: true })).toBeVisible();
+  await feld.fill("01.04.2026");
+  await expect(ziel).toHaveAccessibleDescription("fällig 21.04.2026");
+  await expect(skonto.getByText(/^bis 06.04.2026/)).toBeVisible();
+});
+
+test("der Angebotskalender öffnet im getippten Monat und übernimmt erst die Wahl", async ({ page }) => {
+  await gehe(page, "/angebote/neu");
+  const feld = page.getByLabel("Angebotsdatum", { exact: true });
+  await feld.fill("08.12.2026");
+  await feld.fill("31.04.2026");
+  await feld.press("Alt+ArrowDown");
+  const kalender = page.getByRole("dialog", { name: "Angebotsdatum wählen" });
+  await expect(kalender.getByRole("button", { name: "April 2026, Monat und Jahr wählen" })).toBeVisible();
+  await expect(feld).toHaveValue("31.04.2026");
+  await kalender.getByRole("button", { name: "Donnerstag, 30. April 2026" }).click();
+  await expect(feld).toHaveValue("30.04.2026");
 });
 
 test("bei 320px steht das ganze Datum im Zeitraum, der Kalender wählt per Tastatur", async ({ page }) => {

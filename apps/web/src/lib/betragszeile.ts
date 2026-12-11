@@ -1,4 +1,5 @@
-import { formatDecimal, parseEuro, taxIncluded, taxOf, type BasisPoints, type Cents } from "@haben/core";
+import { formatDecimal, parseEuro, taxIncluded, taxOf, type Allocation, type BasisPoints, type Cents } from "@haben/core";
+import { flaecheAusAllocation, type FlaecheText } from "./flaeche.ts";
 
 /** 19, 7 oder 0 %, am Eingangsbeleg auch ein eigener Satz (#696) */
 export type BetragsSatz = BasisPoints;
@@ -25,6 +26,8 @@ export interface Betragszeile {
   parentKey?: string | null;
   /** Nur am Dauerbeleg: gespeicherte Beträge beim Laden, damit ein unverändertes Brutto seine Teilung behält (kleinbetraegeAus) */
   gespeichert?: { taxRate: BetragsSatz; gross: string; net: Cents; tax: Cents };
+  /** Nur am Dauerbeleg an einer Entnahme: die Fläche, aus der ihr Betrag entsteht (#2812); beim Speichern `allocation` */
+  flaeche?: FlaecheText;
 }
 
 /**
@@ -113,7 +116,16 @@ export function betragszeileGespeichert(key: number, taxRate: BetragsSatz, net: 
  */
 export function betragszeileAusVorlage(
   key: number,
-  a: { taxRate: BetragsSatz; net: Cents; tax: Cents; category?: string | null; description?: string; key?: string; parentKey?: string | null },
+  a: {
+    taxRate: BetragsSatz;
+    net: Cents;
+    tax: Cents;
+    category?: string | null;
+    description?: string;
+    key?: string;
+    parentKey?: string | null;
+    allocation?: Allocation | null;
+  },
   steuerAusgewiesen: boolean,
   /** Eine Zeile ohne Betrag mit 0,00 zeigen statt leer, etwa die betriebliche Zeile neben einer Entnahme bei 100 % privat */
   nullZeigen = false,
@@ -123,12 +135,14 @@ export function betragszeileAusVorlage(
     ? betragszeileAus(key, a.taxRate, a.net, taxOf(a.net, a.taxRate), leer, false)
     : betragszeileGespeichert(key, a.taxRate, a.net, a.tax, leer);
   // Kategorie, Beschreibung, Schlüssel und Verweis gehören zur Position und müssen ein Speichern überstehen (#1975)
+  const flaeche = flaecheAusAllocation(a.allocation);
   return {
     ...zeile,
     ...(a.category === undefined ? {} : { category: a.category }),
     ...(a.description === undefined ? {} : { description: a.description }),
     ...(a.key === undefined ? {} : { zeilenKey: a.key }),
     ...(a.parentKey === undefined || a.parentKey === null ? {} : { parentKey: a.parentKey }),
+    ...(flaeche === null ? {} : { flaeche }),
     gespeichert: { taxRate: a.taxRate, gross: zeile.gross, net: a.net, tax: a.tax },
   };
 }

@@ -97,7 +97,7 @@ Der Beleg speichert die Lieferanschrift als Kopie und zeigt sie im PDF und in de
 | Menge | Bis zu drei Nachkommastellen, z. B. `0,5` oder `152`. Größer als null. |
 | Einheit | `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten) |
 | Einzelpreis | z. B. `95,00`. Auch `0,00` geht, etwa für eine kostenlose Lieferung; der Editor weist darauf hin, falls der Preis vergessen ist. Für einen Nachlass nimm den [Rabatt](#rabatte). |
-| Rabatt | Optional, über **Rabatt hinzufügen**, als Prozent oder Betrag. |
+| Rabatt | Optional, als Prozent oder Betrag. |
 | Steuersatz | 19 %, 7 % oder 0 % |
 | Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
 
@@ -213,7 +213,7 @@ Eine früher ohne Leistungstag festgeschriebene Rechnung stornierst du im Monat 
 
 Einen Nachlass gibst du in Rechnungen und Angeboten als **Positionsrabatt** oder **Gesamtrabatt** ein, jeweils als Prozent (`10 %`) oder Betrag (`50,00`).
 
-- **Positionsrabatt:** an der Position **Rabatt hinzufügen**. Der Zeilenbetrag ist Menge × Einzelpreis abzüglich Rabatt; ein Betrag darf die Position nicht übersteigen.
+- **Positionsrabatt:** im Feld **Rabatt** der Position. Der Zeilenbetrag ist Menge × Einzelpreis abzüglich Rabatt; ein Betrag darf die Position nicht übersteigen.
 - **Gesamtrabatt:** unter den Positionen im eingeklappten Abschnitt **Gesamtrabatt**, dessen Überschrift den Rabatt nennt; ein gespeicherter ist beim Öffnen aufgeklappt. Er gilt für die Summe nach den Positionsrabatten und teilt sich bei mehreren Steuersätzen im Verhältnis der Summen auf.
 - Ein Betrag gilt im Preismodus der Rechnung, bei Bruttopreisen also brutto.
 - In der Schlussrechnung gilt der Gesamtrabatt nur für die Leistung, nicht für die Abzüge der Abschlagsrechnungen.

@@ -906,7 +906,6 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 
 /* Formular in Abschnitten (Kontakt, Firmendaten, Persönliche Angaben) */
 .form-card { gap: 0; padding: 0; }
-.contact-form, .form-narrow { max-width: 760px; }
 .form-card-head { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 0; }
 .form-card-head p { margin: 0; }
 .form-section { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; border: 0; border-top: 1px solid var(--line); margin: 0; min-width: 0; }
@@ -950,6 +949,16 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row.cols-amount.ohne-steuer { grid-template-columns: 120px minmax(0, 1fr) var(--control-h); }
 /* Dauerbeleg mit ausgewiesener Steuer: dazu das Brutto (#1059) */
 .form-row.cols-amount.mit-brutto { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-h); }
+/* Dauerbeleg: je Position Kategorie und Betrag (#2816), die Fläche als Unterzeile darunter (#2812) */
+.dauerbeleg-positionen { display: flex; flex-direction: column; gap: 12px; }
+.dauerbeleg-zeile { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.dauerbeleg-zeile > .field { flex: 1 1 9rem; min-width: 0; }
+.dauerbeleg-zeile > .field:first-child { flex: 1 1 15rem; }
+.dauerbeleg-zeile > .field:nth-child(2) { flex: 0 0 7.5rem; }
+.dauerbeleg-zeile > .zeilen-aktionen { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.dauerbeleg-flaeche { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dauerbeleg-flaeche > .flaeche-block { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+.dauerbeleg-entnahme { display: flex; align-items: baseline; gap: 8px; margin-left: auto; font-variant-numeric: tabular-nums; }
 .dauerbeleg-summe { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
@@ -1022,7 +1031,9 @@ section.elster-zu { gap: 4px; }
   .form-section-zu > details > summary { padding-left: 16px; padding-right: 16px; }
   .form-section-inhalt { padding-left: 16px; padding-right: 16px; }
 }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+/* Ein Raster für die Felder jedes Formulars (DESIGN.md, Seitenbreite): so viele Spalten zu mindestens 220px, wie passen, aber höchstens
+   drei, damit Felder auf breiten Bildschirmen nicht schmal werden; ein langes Feld mit gridColumn 1 / -1 über alle */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(220px, calc((100% - 32px) / 3)), 1fr)); gap: 16px; }
 .checkbox { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .checkbox input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent); }
 /* Kontrollkästchen mit Hinweis: Der Hinweis steht außerhalb des Labels (sonst zählte er zum Namen) und gehört per aria-describedby dazu.
@@ -1458,11 +1469,28 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    (.line-zahlen) in den Spalten des Kopfs: Menge, Einheit, Einzelpreis, USt, Rabatt, Betrag, dann Als Artikel speichern,
    Entfernen und ⋯ (#2084). Die Breite der Karte entscheidet, nicht die des Fensters, weil die angeheftete Vorschau sie
    schmal macht: breit steht beides in einer Reihe, sonst untereinander, schmal die Zahlen beschriftet in zwei Reihen.
-   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; unter 740px passten sie mit der Einrückung
+   Die Mindestbreiten der Spalten zeigen „Monat“, „19 %“ und „1.100,00 €“ ganz; bis 840px passten sie mit Vorspalte, Einrückung und Rahmen einer Gruppe
    einer Alternative nicht mehr nebeneinander, darum dort die zwei Reihen. */
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
 .positionen-beleg-rahmen, .positionen-liste { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Klare Kanten (#358): Griff und Nummer stehen in einer Vorspalte fester Breite, auch ohne Griff (eine Position) und an
+   einer eingerückten Alternative, deren Vorspalte um den Einzug schmaler ist. Art.-Nr., Beschreibung, „Beschreibung
+   ergänzen“, Zahlen, Meldungen und der Spaltenkopf beginnen so in jeder Position an derselben Kante (--inhalt) */
+/* Feste Pixel statt em: Der Spaltenkopf hat eine kleinere Schrift als die Positionen und braucht dieselbe Kante */
+.positionen-beleg-rahmen { --nummer-breite: 42px; --vorspalte-voll: calc(var(--control-h) + 8px + var(--nummer-breite)); --einzug: 32px; }
+.positionen-beleg-rahmen .line-row.with-discount { --vorspalte: var(--vorspalte-voll); --inhalt: calc(var(--vorspalte) + 8px); }
+.positionen-beleg-rahmen .line-row.line-alternative { --vorspalte: calc(var(--vorspalte-voll) - var(--einzug)); margin-left: var(--einzug); }
+.line-vorspalte { display: grid; grid-template-columns: minmax(0, 1fr) var(--nummer-breite, 3em); gap: 8px; align-items: center; justify-items: start; }
+.line-vorspalte > .line-number { grid-column: 2; }
+.line-row.with-discount .line-title { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr); align-items: center; }
+.line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr) minmax(11em, 16em); }
+.positionen-beleg-rahmen .line-main > :not(.line-title),
+.positionen-beleg-rahmen .line-row.with-discount > :not(.line-main, .line-zahlen),
+.positionen-beleg-rahmen:not([data-breite="breit"]) .line-row.with-discount > .line-zahlen { margin-left: var(--inhalt); }
+/* Das „+“ steht wie bei „Beschreibung ergänzen“ 8 px innerhalb der Kante */
+.positionen-beleg-rahmen .line-add-alternative { margin-left: calc(12px + var(--vorspalte-voll) + 8px); padding-inline: 8px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-add-alternative { margin-left: var(--einzug); }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .line-row.head > .line-main { display: none; }
@@ -1476,10 +1504,15 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-karte-beleg ::placeholder { color: var(--muted); opacity: 1; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
-.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 8px; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 0 0 calc(var(--inhalt) + 8px); }
 .positionen-beleg-rahmen[data-breite="breit"] .line-zahlen { grid-template-columns: 64px 96px 124px 84px 88px 110px var(--line-actions-w); }
-/* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt (oder sein leerer Platz), Betrag und die
-   Knöpfe. Der Betrag steht so immer in der dritten Spalte rechtsbündig unter dem Einzelpreis, mit oder ohne Rabatt */
+/* Breit und mittel stehen die Felder oben bündig, auch wenn der Betrag einer Alternative zwei Zeilen Hinweis trägt: Der
+   Betrag sitzt in der Höhe eines Felds, der Hinweis darunter */
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-zahlen { align-items: start; }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { line-height: var(--control-h); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-not-in-total { margin-top: -8px; line-height: 1.3; }
+/* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt, Betrag und die Knöpfe. Der Betrag steht
+   so in der dritten Spalte rechtsbündig unter dem Einzelpreis */
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row.with-discount.head { display: none; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--line-actions-w); row-gap: 12px; align-items: end; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-cell-label { display: block; }
@@ -1492,7 +1525,16 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    steht über der Bezeichnung, die so die ganze Breite hat (Reihenfolge wie beim Tabben) */
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-actions { grid-column: 1 / -1; }
-.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(0, 1fr); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(0, 1fr); }
+/* Am Handy nimmt die Vorspalte nur die Reihe der Bezeichnung ein; darunter haben Beschreibung und Zahlen die ganze Breite */
+.positionen-beleg-rahmen[data-breite="handy"] { --nummer-breite: 40px; --vorspalte-voll: calc(var(--control-h) + 4px + var(--nummer-breite)); --einzug: 16px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { gap: 4px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount { --inhalt: 0px; }
+/* Die Überschrift einer Gruppe steht am Handy bündig mit der Art.-Nr.: Nummer und Lücken wie in der schmaleren Vorspalte */
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head { column-gap: 4px; }
+.positionen-beleg-rahmen .line-row.line-group-head > .line-number { width: var(--nummer-breite); }
+.positionen-beleg-rahmen .line-row.line-group-head > .griff-platz { width: var(--control-h); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head > .line-number { margin-right: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
 /* Artikelnummer (BT-155) als schmales Feld vor der Bezeichnung, wie die Spalte „Art.-Nr.“ im PDF; mit § 35a EStG die Kosten der Position dahinter */
@@ -1545,7 +1587,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block.gruppe-ganz { margin-block: 12px; padding-block: 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .line-row:is(.line-optional, .line-alternative) .line-net { font-style: italic; color: var(--muted); text-align: right; }
-.line-not-in-total { display: block; white-space: normal; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }
+.line-not-in-total { display: block; white-space: normal; hyphens: auto; text-align: right; font-size: 12px; font-weight: 400; font-style: normal; }
 .line-add-alternative { align-self: flex-start; margin: 0 0 8px 32px; }
 .split-btn-dashed > .more-actions-menu > .btn { border-style: dashed; background: transparent; box-shadow: none; }
 .line-row > .line-subtotal { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; padding: 8px calc(var(--line-actions-w) + 16px) 0 8px; border-top: 1px dashed var(--line-soft); font-size: 14px; font-weight: 600; }
@@ -1587,7 +1629,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
   .sortable-block.gruppe { padding-inline: 8px; }
   .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
   .line-row:is(.line-optional, .line-alternative) > .line-net, .line-not-in-total { text-align: left; }
-  .line-add-alternative { margin-left: 16px; }
+  /* Mit dem kleineren Innenabstand der Position (8 statt 12 px) bleibt das „+“ bündig mit „Beschreibung ergänzen“ */
+  .positionen-beleg-rahmen:not([data-breite="handy"]) .line-add-alternative { margin-left: calc(8px + var(--vorspalte-voll) + 8px); }
   .line-row > .line-title, .line-row > .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) 6.5em minmax(0, 1fr); }
   .line-row > .line-title.with-kind > .line-kind { grid-column: 1 / -1; }
 }

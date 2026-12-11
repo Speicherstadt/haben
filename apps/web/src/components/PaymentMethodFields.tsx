@@ -13,13 +13,17 @@ export function PaymentTermField({
   onChange,
 }: {
   value: string;
-  dueDate: string;
+  dueDate: string | null;
   valid: boolean;
   error: string | null | undefined;
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label="Zahlungsziel in Tagen" hint={dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."} error={error}>
+    <Field
+      label="Zahlungsziel in Tagen"
+      hint={dueDate === null ? "–" : dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."}
+      error={error}
+    >
       {(control) => (
         <input
           {...control}

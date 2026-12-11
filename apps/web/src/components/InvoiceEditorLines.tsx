@@ -22,7 +22,9 @@ export type PositionenBreite = "breit" | "mittel" | "schmal" | "handy";
 export function positionenBreite(px: number): PositionenBreite {
   if (px >= 1180) return "breit";
   if (px <= 520) return "handy";
-  if (px <= 740) return "schmal";
+  // Bis 840 px: Die Zahlenreihe von mittel (670 px) passt mit Vorspalte, Innenabstand, Rahmen einer Gruppe und
+  // Touch-Knöpfen nicht in eine Reihe
+  if (px <= 840) return "schmal";
   return "mittel";
 }
 
