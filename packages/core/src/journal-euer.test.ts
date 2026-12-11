@@ -266,7 +266,7 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
   });
 
   describe("Ohne Zahlung: Pauschalen, Privatnutzung, AfA", () => {
-    // Die Jahrespauschale fuer das Arbeitszimmer bucht mit eigener Herkunft; mit `pauschale` waere eine Buchung auf
+    // Die Jahrespauschale für das Arbeitszimmer bucht mit eigener Herkunft; mit `pauschale` wäre eine Buchung auf
     // 4288 die Tagespauschale (kontenaenderungen.ts), deshalb steht sie unten als eigener Fall.
     const mitHerkunftPauschale = (Object.keys(PAUSCHALE_KONTEN) as PauschaleArt[]).filter((art) => art !== "arbeitszimmer");
     it.each(mitHerkunftPauschale)("Pauschale %s (Herkunft Pauschale)", (art) => {
@@ -284,8 +284,8 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
         { account: PAUSCHALE_KONTEN.arbeitszimmer[kr].konto, debit: 126_000, credit: 0, taxCode: null },
         { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 126_000, taxCode: null },
       ];
-      // Sie laeuft ueber die Kategorie ihres Kontos (ausgabe:arbeitszimmer), nicht ueber den pauschale-Zweig: Die
-      // Herkunft pauschaleArbeitszimmer ist keine Tagespauschale, und 4288 traegt seit #2391 die Kategorie selbst.
+      // Sie läuft über die Kategorie ihres Kontos (ausgabe:arbeitszimmer), nicht über den pauschale-Zweig: Die
+      // Herkunft pauschaleArbeitszimmer ist keine Tagespauschale, und 4288 trägt seit #2391 die Kategorie selbst.
       // Die Zeile rechnet deshalb wie eine Ausgabe auf dieses Konto, und landet in E6003101.
       expect(ausJournal(kr, lines, "pauschaleArbeitszimmer").zeilen).toEqual({ "ausgabe:arbeitszimmer": 126_000 });
     });

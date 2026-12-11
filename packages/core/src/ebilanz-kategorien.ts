@@ -1,6 +1,6 @@
 /*
  * Konten-Konstanten und Zuordnung der Ausgabenkategorien zur E-Bilanz (§ 5b EStG, HGB-Taxonomien 6.9
- * und 6.10, de-gaap-ci). Ausgelagert aus ebilanz.ts: Die Datei steht an der Grenze der Dateigroesse.
+ * und 6.10, de-gaap-ci). Ausgelagert aus ebilanz.ts: Die Datei steht an der Grenze der Dateigröße.
  */
 import type { Aufwandskategorie } from "./posting.ts";
 

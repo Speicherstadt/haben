@@ -450,8 +450,8 @@ test("Kennzahlen am Handy: Bei ungerader Zahl füllt die letzte Karte die Zeile"
   // Zwei Spalten am Handy (DESIGN.md, Karten): Die fünfte Karte der Pauschalen und die dritte der Kasse standen allein in halber Breite
   const vorher = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  // Seit #2391 hat /pauschalen fuenf Arten und die Summe, also sechs Karten und eine gerade Zahl: Dort bleibt die
-  // letzte Karte in halber Breite. Bei ungerader Zahl fuellt sie die Zeile.
+  // Seit #2391 hat /pauschalen fünf Arten und die Summe, also sechs Karten und eine gerade Zahl: Dort bleibt die
+  // letzte Karte in halber Breite. Bei ungerader Zahl füllt sie die Zeile.
   for (const [pfad, anzahl, voll] of [
     ["/pauschalen", 6, false],
     ["/kasse", 3, true],

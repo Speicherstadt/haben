@@ -25,7 +25,7 @@ describe("Steckbrief der Ausgabenkategorien", () => {
 
   it("lässt unter „Direkt buchen“ dieselben Kategorien zu wie bisher (NUR_MIT_BELEG und SCHON_DIREKT)", () => {
     // arbeitszimmer ist seit #2391 eine eigene Kategorie mit `nicht: direkt`: Die Jahrespauschale wird gebucht, nicht
-    // die einzelne Zahlung, deshalb gehoert sie hierher wie Anlage und Hardware
+    // die einzelne Zahlung, deshalb gehört sie hierher wie Anlage und Hardware
     const bisher = ohne(
       "anlage",
       "hardware",

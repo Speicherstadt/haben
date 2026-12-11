@@ -69,8 +69,8 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     art: z.literal("arbeitszimmer"),
     // Einmal je Jahr, nicht je Monat: die Pauschale ersetzt zwölf Monatsbeträge (§ 4 Abs. 5 Satz 1 Nr. 6b EStG)
     jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023").max(2100),
-    // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur fuer die Monate mit
-    // Mittelpunkt (Nr. 6c Satz 3 sagt "soweit"), dafuer muss Haben wissen, welche es sind.
+    // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur für die Monate mit
+    // Mittelpunkt (Nr. 6c Satz 3 sagt "soweit"), dafür muss Haben wissen, welche es sind.
     monate: z.array(z.number().int().min(1).max(12)).min(1, "Mindestens ein Monat").max(12),
     description: description.default(""),
   }),
@@ -115,15 +115,15 @@ async function tageEinerArt(tx: Tx, art: "homeoffice" | "entfernung", from: stri
 }
 
 export type { PauschaleZeile } from "./pauschalen-ausschluss.ts";
-// Die Ausschlussrechnung liegt in einem eigenen Modul, damit diese Datei unter der Groessengrenze bleibt.
-// Der Re-Export haelt Aufrufer und Tests beim alten Pfad.
+// Die Ausschlussrechnung liegt in einem eigenen Modul, damit diese Datei unter der Größengrenze bleibt.
+// Der Re-Export hält Aufrufer und Tests beim alten Pfad.
 export { jahrespauschaleBetrag, tagespauschaleAusschluss, tagespauschaleAusschlussAus } from "./pauschalen-ausschluss.ts";
 
 interface Prepared {
   art: PauschaleArt;
   date: string;
   description: string;
-  // Die Monate der Jahrespauschale stehen als Liste darin, die uebrigen Arten als einzelne Werte
+  // Die Monate der Jahrespauschale stehen als Liste darin, die übrigen Arten als einzelne Werte
   details: Record<string, string | number | boolean | number[]>;
   amount: Cents;
   /** Buchungstext */

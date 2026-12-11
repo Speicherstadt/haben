@@ -2707,7 +2707,7 @@ summary { cursor: pointer; min-height: 24px; }
   }
 }
 
-/* Zwoelf Monatshaekchen der Arbeitszimmer-Jahrespauschale; die Monate muessen einzeln waehlbar sein (#2391) */
+/* Zwölf Monatshäkchen der Arbeitszimmer-Jahrespauschale; die Monate müssen einzeln wählbar sein (#2391) */
 .monats-haken {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
