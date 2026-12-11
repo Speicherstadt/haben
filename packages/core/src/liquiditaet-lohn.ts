@@ -183,17 +183,15 @@ export function kuenftigerZahltag(laeufe: readonly LohnLauf[], jahr: number, mon
  * was nach allen übrig bleibt. Ein überzahlter Saldo (negativ) lässt nichts offen.
  */
 export function offenVonNeu(saldo: Cents, betraege: readonly Cents[]): { offen: Cents[]; rest: Cents } {
-  const offen: Cents[] = [];
-  // Ohne Spread im Akkumulator: Über die Jahre kommen viele gebuchte Abrechnungen zusammen
-  const rest = betraege.reduce(
-    (vorher, betrag) => {
-      const teil = Math.min(vorher, betrag);
+  // Der Akkumulator wächst per push statt Spread: Über die Jahre kommen viele gebuchte Abrechnungen zusammen
+  return betraege.reduce<{ offen: Cents[]; rest: Cents }>(
+    ({ offen, rest }, betrag) => {
+      const teil = Math.min(rest, betrag);
       offen.push(teil);
-      return vorher - teil;
+      return { offen, rest: rest - teil };
     },
-    Math.max(0, saldo),
+    { offen: [], rest: Math.max(0, saldo) },
   );
-  return { offen, rest };
 }
 
 const STAERKE: Record<Sicherheit, number> = { fest: 2, erwartet: 1, geschaetzt: 0 };
