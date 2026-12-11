@@ -1432,6 +1432,21 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Breite der Positionskarte über ResizeObserver (data-breite) statt CSS container-type: inline-size, das in Chromium 159
    die Elemente innerhalb des Containers vereinzelt unsichtbar machte (#2611) */
 .positionen-beleg-rahmen, .positionen-liste { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Klare Kanten (#358): Griff und Nummer stehen in einer Vorspalte fester Breite, auch ohne Griff (eine Position) und an
+   einer eingerückten Alternative, deren Vorspalte um den Einzug schmaler ist. Art.-Nr., Beschreibung, „Beschreibung
+   ergänzen“, Zahlen, Meldungen und der Spaltenkopf beginnen so in jeder Position an derselben Kante (--inhalt) */
+.positionen-beleg-rahmen { --vorspalte-voll: calc(40px + 8px + 3em); --einzug: 32px; }
+.positionen-beleg-rahmen .line-row.with-discount { --vorspalte: var(--vorspalte-voll); --inhalt: calc(var(--vorspalte) + 8px); }
+.positionen-beleg-rahmen .line-row.line-alternative { --vorspalte: calc(var(--vorspalte-voll) - var(--einzug)); margin-left: var(--einzug); }
+.line-vorspalte { display: grid; grid-template-columns: minmax(0, 1fr) 3em; gap: 8px; align-items: center; justify-items: start; }
+.line-vorspalte > .line-number { grid-column: 2; }
+.line-row.with-discount .line-title { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr); align-items: center; }
+.line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr) minmax(11em, 16em); }
+.positionen-beleg-rahmen .line-main > :not(.line-title),
+.positionen-beleg-rahmen .line-row.with-discount > :not(.line-main, .line-zahlen),
+.positionen-beleg-rahmen:not([data-breite="breit"]) .line-row.with-discount > .line-zahlen { margin-left: var(--inhalt); }
+.positionen-beleg-rahmen .line-add-alternative { margin-left: calc(12px + var(--vorspalte-voll) + 8px); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-add-alternative { margin-left: var(--einzug); }
 .line-row.with-discount { --line-actions-w: calc(3 * var(--control-h) + 16px); grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .line-row.head > .line-main { display: none; }
@@ -1445,10 +1460,15 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-karte-beleg ::placeholder { color: var(--muted); opacity: 1; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
-.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 8px; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-row.head > .line-main { display: block; padding: 0 0 0 calc(var(--inhalt) + 8px); }
 .positionen-beleg-rahmen[data-breite="breit"] .line-zahlen { grid-template-columns: 64px 96px 124px 84px 88px 110px var(--line-actions-w); }
-/* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt (oder sein leerer Platz), Betrag und die
-   Knöpfe. Der Betrag steht so immer in der dritten Spalte rechtsbündig unter dem Einzelpreis, mit oder ohne Rabatt */
+/* Breit und mittel stehen die Felder oben bündig, auch wenn der Betrag einer Alternative zwei Zeilen Hinweis trägt: Der
+   Betrag sitzt in der Höhe eines Felds, der Hinweis darunter */
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-zahlen { align-items: start; }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { line-height: var(--control-h); }
+.positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-not-in-total { margin-top: -8px; line-height: 1.3; }
+/* Schmal zwei Reihen mit Namen: Menge, Einheit, Einzelpreis; darunter USt, Rabatt, Betrag und die Knöpfe. Der Betrag steht
+   so in der dritten Spalte rechtsbündig unter dem Einzelpreis */
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row.with-discount.head { display: none; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)) var(--line-actions-w); row-gap: 12px; align-items: end; }
 .positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-zahlen .line-cell-label { display: block; }
@@ -1461,7 +1481,11 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    steht über der Bezeichnung, die so die ganze Breite hat (Reihenfolge wie beim Tabben) */
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-actions { grid-column: 1 / -1; }
-.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) minmax(0, 1fr); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(0, 1fr); }
+/* Am Handy nimmt die Vorspalte nur die Reihe der Bezeichnung ein; darunter haben Beschreibung und Zahlen die ganze Breite */
+.positionen-beleg-rahmen[data-breite="handy"] { --vorspalte-voll: calc(40px + 4px + 2.5em); --einzug: 16px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { grid-template-columns: minmax(0, 1fr) 2.5em; gap: 4px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount { --inhalt: 0px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
 /* Artikelnummer (BT-155) als schmales Feld vor der Bezeichnung, wie die Spalte „Art.-Nr.“ im PDF; mit § 35a EStG die Kosten der Position dahinter */
