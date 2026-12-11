@@ -26,6 +26,12 @@ describe("kz43Nr2bis7", () => {
     });
   });
 
+  it("ein Hinweis mit einem Bereich nennt den ganzen Bereich, nicht nur seine erste Nummer", () => {
+    for (const hinweis of ["Steuerfrei nach § 4 Nr. 2 bis 7 UStG.", "Steuerfrei nach § 4 Nr. 2-7 UStG."]) {
+      expect(kz43Nr2bis7([{ revenue: [quelle("steuerfrei_vorsteuer", 10_000, hinweis)] }]).vorschrift).toBe("4 Nr. 2 bis 7");
+    }
+  });
+
   it("ohne solche Umsätze nichts", () => {
     expect(kz43Nr2bis7([{ revenue: [quelle("ausfuhr", 50_000)] }])).toEqual({ betrag: 0, vorschrift: "" });
   });
