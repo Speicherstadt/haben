@@ -17,6 +17,15 @@ const toggle = (mitKlammern: string, style: TextStyle) => {
 };
 
 describe("Auszeichnung per Knopf", () => {
+  it("nimmt um die Auswahl nur gültige Paare, die links und rechts zusammenpassen (TDD-Review #2966)", () => {
+    // `***` ist kein Zeichenpaar in Haben: Kursiv kommt innen dazu
+    expect(toggle("Text ***[fett und kursiv]*** Ende", "italic")).toBe("Text ***_fett und kursiv_*** Ende");
+    // `*` links und `_` rechts sind kein Paar
+    expect(toggle("x *[Wort]_ y", "italic")).toBe("x *_Wort__ y");
+    // `___` schließt mehr als das innere `__`: Das `*` davor ist keine weitere Schicht um die Auswahl
+    expect(toggle("x *__[Wort]___* y", "italic")).toBe("x *___Wort____* y");
+  });
+
   it("setzt die drei Auszeichnungen um die Auswahl", () => {
     expect(toggle("Ein [Wort] hier", "bold")).toBe("Ein *Wort* hier");
     expect(toggle("Ein [Wort] hier", "italic")).toBe("Ein _Wort_ hier");
