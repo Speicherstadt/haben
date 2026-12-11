@@ -1,5 +1,5 @@
 import { germanDay } from "@haben/core";
-import { type InputHTMLAttributes, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { formatDateInput, inputError, parseDateInput } from "../lib/date-input.ts";
 import { useTopLayer } from "../lib/use-top-layer.ts";
 import { FieldEnd, FieldIcon, fieldEndStyle } from "./FieldEnd.tsx";
@@ -113,20 +113,7 @@ export function DatumFeld({
         className="datumfeld"
         // Platz für × und Kalender: --field-icons zählt beide
         style={{ ...fieldEndStyle([...icons, "kalender"]), ...style }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !offen) return;
-          // Esc schließt nur den Kalender, nicht den Dialog, in dem das Feld steht. Im Blatt schließt es über dessen
-          // cancel-Ereignis, das preventDefault verhindern würde
-          event.stopPropagation();
-          if (blatt) return;
-          event.preventDefault();
-          schliessen(true);
-        }}
-        onBlur={(event) => {
-          // Tab aus dem Kalender hinaus schließt ihn wie die Monatsauswahl
-          const ziel = event.relatedTarget as Node | null;
-          if (offen && !blatt && ziel && !wurzelRef.current?.contains(ziel)) setOffen(false);
-        }}
+        {...kalenderSchliessen(wurzelRef, offen && !blatt, offen, schliessen)}
       >
         {name && <input type="hidden" name={name} value={wert} />}
         <DatumText
@@ -168,6 +155,27 @@ export function DatumFeld({
       )}
     </>
   );
+}
+
+/**
+ * Esc und Tab hinaus schließen den Kalender. Esc schließt nur ihn, nicht den Dialog, in dem das Feld steht; das Blatt
+ * schließt dabei über sein cancel-Ereignis, das preventDefault verhindern würde. Tab aus dem Popover hinaus schließt es
+ * wie die Monatsauswahl.
+ */
+function kalenderSchliessen(wurzelRef: RefObject<HTMLDivElement | null>, popover: boolean, offen: boolean, schliessen: (fokusZurueck: boolean) => void) {
+  return {
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !offen) return;
+      event.stopPropagation();
+      if (!popover) return;
+      event.preventDefault();
+      schliessen(true);
+    },
+    onBlur: (event: FocusEvent) => {
+      const ziel = event.relatedTarget as Node | null;
+      if (popover && ziel && !wurzelRef.current?.contains(ziel)) schliessen(false);
+    },
+  };
 }
 
 /** Der Knopf rechts im Feld, der den Kalender öffnet und schließt */
