@@ -52,10 +52,7 @@ export const inboxSettingsSchema = z
       .max(200)
       .default([])
       .transform(normalizeSenders)
-      .refine(
-        (list) => list.every((entry) => /^[^\s,;<>]+$/.test(entry)),
-        "Freigegebene Absender dürfen je Eintrag nur eine Adresse oder Domain ohne Leerzeichen enthalten.",
-      ),
+      .refine((list) => list.every((entry) => /^[^\s,;<>]+$/.test(entry)), "Jeder Absender muss eine Adresse oder Domain ohne Leerzeichen sein."),
     /** Was nach dem Ablegen mit der Mail im Postfach geschieht */
     afterFetch: z.enum(["seen", "move", "delete"]).default("seen"),
     /** Zielordner bei „move“ */
