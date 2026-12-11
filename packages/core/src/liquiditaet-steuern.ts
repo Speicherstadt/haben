@@ -3,7 +3,7 @@ import { gewerbesteuertermine, vorauszahlungstermine } from "./fristen.ts";
 import { addDays } from "./holidays.ts";
 import { postenAus, type LiquiditaetsPosten } from "./liquiditaet.ts";
 import type { Cents } from "./money.ts";
-import { dueDate, periodKey, periodLabel, periodRange, type VatPeriod } from "./period.ts";
+import { dueDate, monthOfDate, monthsBetween, periodKey, periodLabel, periodRange, type VatPeriod } from "./period.ts";
 import type { Steuerart } from "./steuerzahlung.ts";
 import type { Bundesland } from "./steuernummer.ts";
 import { filingPeriodOfMonth, frequencyAt, type VatFrequencySetting } from "./voranmeldungszeitraum.ts";
@@ -113,7 +113,7 @@ export function offeneUstZeitraeume(input: {
   const erledigt = new Set(input.abgegeben.map(periodKey));
   const zeitraeume = new Map<string, UstZeitraum>();
   // Ein Zeitraum ist frühestens einen Monat nach seinem Ende fällig: Monate bis zum Ende des Horizonts genügen
-  for (const { year, month } of monateAb(input.ab, input.bis.slice(0, 7))) {
+  for (const { year, month } of monthsBetween(input.ab, monthOfDate(input.bis))) {
     const zeitraum = filingPeriodOfMonth({ year, month }, frequencyAt(input.frequencies, { year, month }));
     const key = zeitraum && periodKey(zeitraum);
     if (zeitraum && key && !erledigt.has(key) && !zeitraeume.has(key)) {
@@ -123,15 +123,6 @@ export function offeneUstZeitraeume(input: {
     }
   }
   return [...zeitraeume.values()];
-}
-
-/**
- * Monate ab `ab`, solange ihr JJJJ-MM nicht nach `bis` liegt. Die Tiefe bleibt klein: ab dem ältesten noch nicht
- * abgegebenen Zeitraum bis zum Ende des Horizonts.
- */
-function monateAb({ year, month }: VatPeriod, bis: string): VatPeriod[] {
-  if (`${year}-${String(month).padStart(2, "0")}` > bis) return [];
-  return [{ year, month }, ...monateAb(month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 }, bis)];
 }
 
 /**

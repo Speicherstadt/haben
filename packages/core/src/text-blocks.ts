@@ -1,4 +1,5 @@
 import { appendTextRun, type FormattedTextRun, LIST_LINE, parseTextFormatting } from "./text-format.ts";
+import { listBlocks } from "./reihenfolge.ts";
 import { runsBetween } from "./text-runs.ts";
 
 /** Ein Punkt einer Liste: das fertige Zeichen (• oder die getippte Nummer mit Punkt) und der Text dahinter */
@@ -33,6 +34,24 @@ function sliceRuns(runs: readonly FormattedTextRun[], from: number): FormattedTe
   return result;
 }
 
+/** Art einer Zeile: nummerierte Listenzeile, Aufzählung oder Text */
+function lineKind(line: string): "ordered" | "bullet" | "paragraph" {
+  const match = LIST_LINE.exec(line);
+  if (!match) return "paragraph";
+  return match[2] === undefined ? "bullet" : "ordered";
+}
+
+/** Block aus aufeinanderfolgenden Zeilen einer Art: `raw` ihr Text, `rows` ihre Abschnitte samt Umbruch */
+function textBlock(raw: readonly string[], rows: readonly FormattedTextRun[][]): TextBlock {
+  const kind = lineKind(raw[0]!);
+  if (kind === "paragraph") return { kind: "paragraph", runs: sliceRuns(rows.flat(), 0) };
+  const items = raw.map((line, i) => {
+    const match = LIST_LINE.exec(line)!;
+    return { marker: kind === "ordered" ? `${match[2]}.` : "•", runs: sliceRuns(rows[i]!, match[0].length) };
+  });
+  return { kind: "list", ordered: kind === "ordered", items };
+}
+
 /**
  * Belegtext in Absätze und Listen (#1977): `- ` und `* ` am Zeilenanfang ergeben eine Aufzählung, `1. ` eine nummerierte
  * Liste mit der getippten Nummer. Ein Wechsel der Art oder eine andere Zeile beendet die Liste. Die Auszeichnung liest
@@ -47,22 +66,8 @@ export function parseTextBlocks(text: string): TextBlock[] {
   // Ohne Liste genau die Abschnitte wie bisher
   if (!raw.some((line) => LIST_LINE.test(line))) return [{ kind: "paragraph", runs }];
   const lines = lineRuns(runs);
-  const blocks: TextBlock[] = [];
-  raw.forEach((line, index) => {
-    const match = LIST_LINE.exec(line);
-    const last = blocks.at(-1);
-    if (!match) {
-      // Ein Absatz am Ende ist offen: Bis zur nächsten Listenzeile kommen die Zeilen dazu, samt Umbruch
-      const paragraph = last?.kind === "paragraph" ? last : { kind: "paragraph" as const, runs: [] };
-      if (paragraph !== last) blocks.push(paragraph);
-      for (const run of lines[index]!) appendTextRun(paragraph.runs, run);
-      return;
-    }
-    const ordered = match[2] !== undefined;
-    const item = { marker: ordered ? `${match[2]}.` : "•", runs: sliceRuns(lines[index]!, match[0].length) };
-    if (last?.kind === "list" && last.ordered === ordered) last.items.push(item);
-    else blocks.push({ kind: "list", ordered, items: [item] });
-  });
-  // Erst fertig gelesen verliert ein Absatz den Umbruch an seinem Ende
-  return blocks.map((block) => (block.kind === "paragraph" ? { kind: "paragraph", runs: sliceRuns(block.runs, 0) } : block));
+  // Aufeinanderfolgende Zeilen einer Art bilden einen Block; Leerzeilen bleiben im Absatz
+  return listBlocks(raw.length, (i) => lineKind(raw[i]!) === lineKind(raw[i - 1]!)).map(({ start, length }) =>
+    textBlock(raw.slice(start, start + length), lines.slice(start, start + length)),
+  );
 }

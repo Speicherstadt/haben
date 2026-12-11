@@ -1,5 +1,5 @@
 import type { Cents } from "./money.ts";
-import { isQuarter, lastMonthOfPeriod, monthsOfPeriod, previousPeriod, quarterOfMonth, type VatPeriod } from "./period.ts";
+import { isQuarter, lastMonthOfPeriod, monthIndex, monthsBack, monthsFrom, monthsOfPeriod, previousPeriod, quarterOfMonth, type VatPeriod } from "./period.ts";
 
 /**
  * Voranmeldungszeitraum nach § 18 Abs. 2 UStG: das Kalendervierteljahr, der Kalendermonat bei mehr als 9.000 € Steuer im
@@ -27,18 +27,6 @@ export interface VatFrequencySetting {
 export const DEFAULT_VAT_FREQUENCY: VatFrequency = "monatlich";
 
 const order = (s: Pick<VatFrequencySetting, "year" | "fromMonth">) => s.year * 100 + s.fromMonth;
-
-/** Monate (1–12) als fortlaufende Zahl, damit sich über den Jahreswechsel zählen und verschieben lässt */
-const monthIndex = ({ year, month }: VatPeriod) => year * 12 + month - 1;
-
-function monthOfIndex(index: number): VatPeriod {
-  const year = Math.floor(index / 12);
-  return { year, month: index - year * 12 + 1 };
-}
-
-/** `count` Monate ab `start` vorwärts bzw. rückwärts, `start` zuerst */
-const monthsFrom = (start: VatPeriod, count: number): VatPeriod[] => Array.from({ length: count }, (_, i) => monthOfIndex(monthIndex(start) + i));
-const monthsBack = (start: VatPeriod, count: number): VatPeriod[] => Array.from({ length: count }, (_, i) => monthOfIndex(monthIndex(start) - i));
 
 /**
  * Zeitraum, der in einem Monat gilt: die letzte Einstellung bis dahin. Ein Jahr ohne eigene Einstellung übernimmt die des
@@ -68,7 +56,7 @@ export function periodMatchesFrequency(settings: readonly VatFrequencySetting[],
 /** Alle Voranmeldungszeiträume eines Jahres nach der Einstellung, in zeitlicher Reihenfolge */
 export function filingPeriodsOfYear(settings: readonly VatFrequencySetting[], year: number): VatPeriod[] {
   const periods: VatPeriod[] = [];
-  for (const month of Array.from({ length: 12 }, (_, i) => ({ year, month: i + 1 }))) {
+  for (const month of monthsFrom({ year, month: 1 }, 12)) {
     const period = filingPeriodOfMonth(month, frequencyAt(settings, month));
     if (period && !periods.some((p) => p.month === period.month)) periods.push(period);
   }

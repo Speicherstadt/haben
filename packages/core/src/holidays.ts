@@ -83,6 +83,18 @@ export function naechsterWerktag(isoDate: string, bundesland: Bundesland | null)
   return isNonWorkingDay(isoDate, bundesland) ? naechsterWerktag(addDays(isoDate, 1), bundesland) : isoDate;
 }
 
+/** Das Datum selbst oder, wenn es auf Samstag, Sonntag oder einen Feiertag fällt, der Werktag davor */
+export function vorigerWerktag(isoDate: string, bundesland: Bundesland | null): string {
+  // Flach wie bei naechsterWerktag
+  return isNonWorkingDay(isoDate, bundesland) ? vorigerWerktag(addDays(isoDate, -1), bundesland) : isoDate;
+}
+
+/** Die arbeitsfreien Tage direkt nach (`richtung` 1) oder vor (−1) dem Datum, vom Datum weg; höchstens vier in Folge */
+export function freieTageInFolge(isoDate: string, bundesland: Bundesland | null, richtung: 1 | -1): string[] {
+  const tag = addDays(isoDate, richtung);
+  return isNonWorkingDay(tag, bundesland) ? [tag, ...freieTageInFolge(tag, bundesland, richtung)] : [];
+}
+
 /**
  * Fälligkeit: Rechnungsdatum plus Zahlungsziel. Fällt das Ende auf ein Wochenende oder einen
  * Feiertag, gilt der nächste Werktag (§ 193 BGB).

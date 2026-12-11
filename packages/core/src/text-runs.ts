@@ -4,11 +4,11 @@ import { appendTextRun, type FormattedTextRun } from "./text-format.ts";
 export function runsBetween(runs: readonly FormattedTextRun[], from: number, to: number): FormattedTextRun[] {
   // `start`: Stelle, an der ein Abschnitt beginnt, die Länge aller davor. appendTextRun fasst gleich ausgezeichnete Nachbarn
   // im Ergebnis zusammen, das der Akkumulator trägt
-  return runs.reduce(
+  return runs.reduce<{ start: number; result: FormattedTextRun[] }>(
     ({ start, result }, run) => {
       appendTextRun(result, { ...run, text: run.text.slice(Math.max(from - start, 0), Math.max(to - start, 0)) });
       return { start: start + run.text.length, result };
     },
-    { start: 0, result: [] as FormattedTextRun[] },
+    { start: 0, result: [] },
   ).result;
 }
