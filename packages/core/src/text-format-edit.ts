@@ -36,12 +36,14 @@ function surroundingLayers(text: string, start: number, end: number): string[] {
   const escaped = /\\*$/.exec(before.slice(0, before.length - markers.length))![0].length % 2 === 1;
   const left = ((escaped ? markers.slice(1) : markers).match(/\*+|_+/g) ?? []).reverse();
   const right = /^[*_]*/.exec(text.slice(end))?.[0].match(/\*+|_+/g) ?? [];
-  const pairs = left.slice(0, right.length).map((l, index) => [l, right[index]!] as const);
-  const unmatched = pairs.findIndex(([l, r]) => !TEXT_MARKERS[l] || !r.startsWith(l));
-  const matched = unmatched < 0 ? pairs : pairs.slice(0, unmatched);
-  // In `_a __b___` schließt der längere Block auch die äußere Auszeichnung; innen gilt nur das kürzere Paar
-  const longer = matched.findIndex(([l, r]) => l !== r);
-  return (longer < 0 ? matched : matched.slice(0, longer + 1)).map(([l]) => l);
+  const layers: string[] = [];
+  for (const [l, r] of left.slice(0, right.length).map((marker, index) => [marker, right[index]!] as const)) {
+    if (!TEXT_MARKERS[l] || !r.startsWith(l)) break;
+    layers.push(l);
+    // In `_a __b___` schließt der längere Block auch die äußere Auszeichnung; innen gilt nur das kürzere Paar
+    if (l !== r) break;
+  }
+  return layers;
 }
 
 /**

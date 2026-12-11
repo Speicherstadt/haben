@@ -1,6 +1,6 @@
 import type { BwaForm } from "./bwa-kennzahlen.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
-import { addDays, isNonWorkingDay } from "./holidays.ts";
+import { addDays, vorigerWerktag } from "./holidays.ts";
 import { addMonthsAnchored } from "./recurring.ts";
 
 /*
@@ -48,13 +48,8 @@ export interface UnvollstaendigHinweis {
  * Konto, dessen letzter Auszug am Freitag endet. null, wenn davon nichts im Zeitraum liegt.
  */
 export function stichtag(zeitraum: Zeitraum, heute: string): string | null {
-  const tag = letzterBankarbeitstag([zeitraum.bis, addDays(heute, -1)].sort()[0]!);
+  const tag = vorigerWerktag([zeitraum.bis, addDays(heute, -1)].sort()[0]!, null);
   return tag < zeitraum.von ? null : tag;
-}
-
-/** Der Tag selbst oder der Bankarbeitstag davor; zurück geht es nur über Wochenende und Feiertage, also wenige Tage */
-function letzterBankarbeitstag(tag: string): string {
-  return isNonWorkingDay(tag, null) ? letzterBankarbeitstag(addDays(tag, -1)) : tag;
 }
 
 /** Ohne Umsätze so lange vor dem Zeitraum gilt ein Konto als stillgelegt */

@@ -1,8 +1,9 @@
 import { addDays } from "../holidays.ts";
 import type { Cents } from "../money.ts";
+import { monthOfDate, monthsBetween } from "../period.ts";
 import { einzugsstelle, schluesselHinweise } from "./beitragsnachweis.ts";
 import { abmeldungFrist, anmeldungFrist, jahresmeldungFrist } from "./termine.ts";
-import { type Abschnitt, datumText, type Feld, monatsschluessel, type SvAbrechnung, type SvPerson } from "./typen.ts";
+import { type Abschnitt, datumText, type Feld, type SvAbrechnung, type SvPerson } from "./typen.ts";
 
 /*
  * DEÜV-Meldungen je Person zum Abtippen im SV-Meldeportal, Bereich „SV-Meldungen (Allgemein, Knappschaft, See)“
@@ -86,14 +87,7 @@ function empfaengerAbschnitt(p: SvPerson): Abschnitt {
 
 /** Monate von `von` bis `bis` (JJJJ-MM-TT), je als [jahr, monat] */
 function monate(von: string, bis: string): [number, number][] {
-  return monateAb(Number(von.slice(0, 4)), Number(von.slice(5, 7)), bis.slice(0, 7));
-}
-
-/** Monate ab `j`-`m`, solange ihr Schlüssel nicht nach `ende` (JJJJ-MM) liegt; ein Meldezeitraum hat höchstens zwölf */
-function monateAb(j: number, m: number, ende: string): [number, number][] {
-  if (monatsschluessel(j, m) > ende) return [];
-  const [nj, nm] = m === 12 ? [j + 1, 1] : [j, m + 1];
-  return [[j, m], ...monateAb(nj, nm, ende)];
+  return monthsBetween(monthOfDate(von), monthOfDate(bis)).map(({ year, month }): [number, number] => [year, month]);
 }
 
 /**

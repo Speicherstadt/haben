@@ -1,4 +1,4 @@
-import { addDays, isNonWorkingDay, naechsterWerktag } from "./holidays.ts";
+import { addDays, freieTageInFolge, naechsterWerktag, vorigerWerktag } from "./holidays.ts";
 import type { LiquiditaetsPosten, Sicherheit } from "./liquiditaet.ts";
 import { nachBankdatenBeginn } from "./liquiditaet-steuern.ts";
 import { monatsname } from "./lohnabrechnung/index.ts";
@@ -97,17 +97,6 @@ export interface LohnVorschauEingabe {
 const monatsnummer = (jahr: number, monat: number) => jahr * 12 + monat - 1;
 const monatsende = (datum: string) => addDays(addMonthsAnchored(`${datum.slice(0, 7)}-01`, 1, 1), -1);
 
-/** Die arbeitsfreien Tage direkt nach dem Tag, aufsteigend; selten mehr als vier hintereinander, so bleibt die Tiefe klein */
-function freieTageDanach(datum: string, bundesland: Bundesland | null): string[] {
-  const tag = addDays(datum, 1);
-  return isNonWorkingDay(tag, bundesland) ? [tag, ...freieTageDanach(tag, bundesland)] : [];
-}
-
-/** Der Tag selbst oder, wenn er arbeitsfrei ist, der Werktag davor (Gegenstück zu `naechsterWerktag`) */
-function vorigerWerktag(datum: string, bundesland: Bundesland | null): string {
-  return isNonWorkingDay(datum, bundesland) ? vorigerWerktag(addDays(datum, -1), bundesland) : datum;
-}
-
 /** Nach dem Tag bis zum Monatsende nur Wochenende und Feiertage: Der Lohn geht am Monatsende */
 function letzterWerktag(datum: string, bundesland: Bundesland | null): boolean {
   return naechsterWerktag(addDays(datum, 1), bundesland) > monatsende(datum);
@@ -119,7 +108,7 @@ function letzterWerktag(datum: string, bundesland: Bundesland | null): boolean {
  */
 function moeglicheTage(zahltag: string, bundesland: Bundesland | null): Set<number> {
   const ende = monatsende(zahltag);
-  const tage = [zahltag, ...freieTageDanach(zahltag, bundesland).filter((d) => d <= ende)].map((d) => Number(d.slice(8, 10)));
+  const tage = [zahltag, ...freieTageInFolge(zahltag, bundesland, 1).filter((d) => d <= ende)].map((d) => Number(d.slice(8, 10)));
   return new Set(letzterWerktag(zahltag, bundesland) ? [...tage, 31] : tage);
 }
 
@@ -139,7 +128,7 @@ const schluessel = (t: Termin) => `${t.versatz}|${t.tag}`;
  * (Lohn zum 1. am 30.10., weil der 01.11. ein Sonntag ist)
  */
 function termineDanach(lauf: LohnLauf, bundesland: Bundesland | null): Termin[] {
-  return [lauf.zahltag, ...freieTageDanach(lauf.zahltag, bundesland)].map((d) => termin(d, lauf));
+  return [lauf.zahltag, ...freieTageInFolge(lauf.zahltag, bundesland, 1)].map((d) => termin(d, lauf));
 }
 
 /**

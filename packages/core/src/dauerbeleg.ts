@@ -166,7 +166,7 @@ function termineAb(termin: string, vorlage: DauerbelegTermine, anzahl: number): 
  * Haben nicht an (etwa mietfreie Monate); wer sie doch will, setzt den nächsten Termin zurück.
  */
 export function terminAbStichtag(vorlage: Pick<DauerbelegTermine, "nextDate" | "recurrence" | "anchorDay">, stichtag: string): string {
-  // Höchstens 1200 Folgetermine (monatlich 100 Jahre), falls der Stichtag nie erreicht wird
+  // Höchstens 1200 Folgetermine (monatlich 100 Jahre), falls der Stichtag nie erreicht wird; ab dem Stichtag bleibt der Termin stehen
   return Array.from({ length: 1200 }).reduce<string>((termin) => (termin < stichtag ? folgeTermin(termin, vorlage) : termin), vorlage.nextDate);
 }
 
