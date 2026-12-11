@@ -39,7 +39,7 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
     expect(html).not.toContain(ungueltig);
   });
 
-  it("Zahlungsplan mit leerer Bezeichnung: nicht ungültig, die Bezeichnung darf leer sein", () => {
+  it("Zahlungsplan mit leerer Bezeichnung: nicht ungültig, die Meldung steht unter dem Plan", () => {
     const rows = toPlanRows([
       { label: "", share: { kind: "prozent", value: 3000 }, due: "Auftrag" },
       { label: "Schlussrechnung", share: { kind: "rest" }, due: "Abnahme" },
