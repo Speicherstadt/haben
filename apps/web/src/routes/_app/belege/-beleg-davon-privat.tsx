@@ -68,11 +68,13 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
 }
 
 /**
- * Der betriebliche Anteil einer Wohnungsmiete gehört nicht in die Zeile der Miete (#2391): Die Kategorie `miete` bucht nach
- * `E6003201` (Miete und Pacht für Geschäftsräume), ein häusliches Arbeitszimmer nach `E6003101`. Ob die Miete eine Wohnung
- * oder ein Laden ist, weiß nur, wer den Beleg liest — deshalb ein Hinweis mit Knopf, nie eine stille Umstellung der Kategorie.
+ * Der betriebliche Anteil eines häuslichen Arbeitszimmers gehört nicht in die Zeile der Miete (#2391): Die Kategorie `miete`
+ * bucht nach `E6003201` (Miete und Pacht für Geschäftsräume), ein häusliches Arbeitszimmer nach `E6003101`. Ob ein Raum der
+ * Wohnung ein Arbeitszimmer ist, weiß nur, wer den Beleg liest — deshalb ein Hinweis mit Knopf, nie eine stille Umstellung der
+ * Kategorie. Ein Lager oder eine Werkstatt in der Wohnung ist kein Arbeitszimmer; die Position bleibt `miete` und damit in
+ * `E6003201`.
  */
-const ARBEITSZIMMER_HINWEIS = "Miete einer Wohnung? Dann gehört der betriebliche Anteil in die Kategorie Häusliches Arbeitszimmer.";
+const ARBEITSZIMMER_HINWEIS = "Arbeitszimmer in der Wohnung? Dann gehört der betriebliche Anteil in die Kategorie Häusliches Arbeitszimmer.";
 
 /** Der Hinweis unter „davon privat“: nur, wenn die betriebliche Position `miete` ist */
 export function arbeitszimmerStattMiete(positionen: readonly PositionState[], anteil: PositionState): string | null {
@@ -90,7 +92,6 @@ export function arbeitszimmerStellen(f: DocumentFormState, anteil: PositionState
   if (position) f.updatePosition(position.key, { category: "arbeitszimmer", ownAccountId: "" });
 }
 
-/**
 /**
  * Der Hinweis samt Knopf unter einem Anteil: an „davon privat“ und an der Zeile nach Fläche dieselbe Stelle (#2391).
  */

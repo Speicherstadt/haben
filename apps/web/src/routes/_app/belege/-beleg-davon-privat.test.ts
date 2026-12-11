@@ -110,7 +110,7 @@ function unterKategorie(category: string, readOnly = false) {
   return renderToStaticMarkup(createElement(AnteilZeile, { f, p: anteil, nummer: 1, entfernen: () => {} }));
 }
 
-const ARBEITSZIMMER_FRAGE = "Miete einer Wohnung?";
+const ARBEITSZIMMER_FRAGE = "Arbeitszimmer in der Wohnung?";
 const ARBEITSZIMMER_KNOPF = "Kategorie auf Häusliches Arbeitszimmer stellen";
 
 describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", () => {
@@ -132,7 +132,7 @@ describe("Hinweis auf die Kategorie des Arbeitszimmers an einer Miete (#2391)", 
     expect(html).not.toContain(ARBEITSZIMMER_KNOPF);
   });
 
-  it("steht auch am Anteil nach Fläche, dem Regelfall der Wohnungsmiete", () => {
+  it("steht auch am Anteil nach Fläche, dem Regelfall des häuslichen Arbeitszimmers", () => {
     const [position] = positionenAusDetail([miete], [], false, "brutto");
     const anteil = { ...neuerAnteil(position!.key, 96, ""), flaeche: { business: "14,77", total: "80,42" } };
     const f = {
