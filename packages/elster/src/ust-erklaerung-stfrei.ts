@@ -11,7 +11,8 @@ const kz = (wert: Cents | undefined) => wert ?? 0;
  * (E3104901/02, zum Gesamtumsatz gehörende) übermittelt Haben nicht.
  */
 export function ust2aStfrei(f: UstErklaerungFigures, year: number): XmlNode | false {
-  const mit = kz(f.kz41) !== 0 || kz(f.kz43) !== 0;
+  const weitere = kz(f.kz43) !== 0 || kz(f.kz43Nr2bis7) !== 0;
+  const mit = kz(f.kz41) !== 0 || weitere;
   const ohne = kz(f.kz48Zeile46) !== 0 || kz(f.kz48Zeile47) !== 0;
   return (
     (mit || ohne) && [
@@ -24,7 +25,7 @@ export function ust2aStfrei(f: UstErklaerungFigures, year: number): XmlNode | fa
               "Mit_VoSt_Abz",
               [
                 kz(f.kz41) !== 0 && ["Ig_Lfg", [["E3103301", wholeEuros(f.kz41!)]]],
-                kz(f.kz43) !== 0 && [
+                weitere && [
                   "Ums_stfrei_weit",
                   [
                     kz(f.kz43) !== kz(f.kz43Nr2bis7) && ["E3103801", wholeEuros(kz(f.kz43) - kz(f.kz43Nr2bis7))],

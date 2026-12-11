@@ -101,6 +101,7 @@ export function ustErklaerungLeer(f: UstErklaerungFigures): boolean {
     f.vorsteuer,
     f.kz41,
     f.kz43,
+    f.kz43Nr2bis7,
     f.kz89,
     f.tax89,
     f.kz93,
