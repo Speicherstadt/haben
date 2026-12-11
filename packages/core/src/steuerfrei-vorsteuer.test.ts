@@ -84,6 +84,13 @@ describe("Behandlung „steuerfrei mit Vorsteuerabzug“", () => {
       "Steuerfrei mit Vorsteuerabzug gilt nur für § 4 Nr. 2 bis 7 UStG; für andere Befreiungen bitte „Steuerfreie Leistung“ wählen",
     ]);
     expect(outgoingTaxIssues(T, mit("1", "a"), false)).not.toEqual([]);
+    expect(outgoingTaxIssues(T, mit("8", "a"), false)).not.toEqual([]);
+  });
+
+  it("Gesamtumsatz: auch § 4 Nr. 4a (Umsatzsteuerlager) zählt mit, § 19 Abs. 2 Satz 1 zieht es nicht ab", () => {
+    const details = { exemption: { number: "4a" }, ancillary: null, foreignPlace: null, assetDisposal: false };
+    expect(outgoingTaxIssues(T, details, false)).toEqual([]);
+    expect(classifyTurnover(outgoingTaxClassification(T, details)).decision).toBe("included");
   });
 
   it("Gesamtumsatz: § 4 Nr. 2 zählt mit, auch ohne Zuordnung", () => {
