@@ -21,7 +21,8 @@ export function PaymentTermField({
   return (
     <Field
       label="Zahlungsziel in Tagen"
-      hint={dueDate === null ? "–" : dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."}
+      // Ungültig steht die Regel da, solange die Meldung fehlt: rot nie ohne Text am Feld (DESIGN.md › Felder)
+      hint={dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : valid ? "–" : "Ganze Tage von 0 bis 120."}
       error={error}
     >
       {(control) => (

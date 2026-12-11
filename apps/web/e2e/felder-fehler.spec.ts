@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /**
- * Ein Feld mit Fehler (`aria-invalid`) trägt den Rahmen in --danger-ink, gleich welches Bauteil; mit Fokus der Ring in
- * --accent, gesperrt der blasse Rahmen (DESIGN.md › Felder, #2917). Braucht keinen Server: die Regeln kommen direkt aus
+ * Ein Feld mit Fehler (`aria-invalid`) trägt den Rahmen in --danger-ink, gleich welches Bauteil; mit Fokus den Ring in
+ * --accent auf dem eigenen Rahmen, gesperrt den blassen Rahmen (DESIGN.md › Felder, #2917). Braucht keinen Server: die Regeln kommen direkt aus
  * styles.css wie in knoepfe.spec.ts, das Markup so, wie die Bauteile es ausgeben.
  */
-const FELDER: { name: string; html: string; rahmen?: string }[] = [
+const FELDER: { name: string; html: string }[] = [
   { name: "Textfeld", html: `<div class="field"><label for="f">Name</label><input id="f" data-ziel></div>` },
   { name: "Auswahlliste", html: `<div class="field"><label for="f">Art</label><select id="f" data-ziel><option>Rechnung</option></select></div>` },
   { name: "mehrzeiliges Feld", html: `<div class="field"><label for="f">Text</label><textarea id="f" data-ziel></textarea></div>` },
@@ -57,11 +57,13 @@ for (const mode of ["light", "dark"]) {
       // Mit der Tastatur, damit :focus-visible sicher greift
       await page.keyboard.press("Tab");
       expect(await feld.evaluate((el) => el === document.activeElement && el.matches(":focus-visible")), `${name}: Fokus`).toBe(true);
+      // Der Ring liegt auf dem Rahmen, der dabei --accent annimmt, statt als zweiter Rahmen neben dem roten (DESIGN.md › Knöpfe)
       const ring = await feld.evaluate((el) => {
         const stil = getComputedStyle(el);
-        return { farbe: stil.outlineColor, art: stil.outlineStyle, breite: stil.outlineWidth };
+        return { farbe: stil.outlineColor, art: stil.outlineStyle, breite: stil.outlineWidth, abstand: stil.outlineOffset, rahmen: stil.borderTopColor };
       });
-      expect(ring, `${name}: Ring mit Fokus`).toEqual({ farbe: await tokenFarbe(feld, "--accent"), art: "solid", breite: "2px" });
+      const akzent = await tokenFarbe(feld, "--accent");
+      expect(ring, `${name}: Ring mit Fokus`).toEqual({ farbe: akzent, art: "solid", breite: "2px", abstand: "-1px", rahmen: akzent });
 
       await feld.evaluate((el) => el.setAttribute("disabled", ""));
       expect(await rahmen(feld), `${name}: gesperrt mit Fehler`).toBe(await tokenFarbe(feld, "--line"));
@@ -69,7 +71,7 @@ for (const mode of ["light", "dark"]) {
   });
 }
 
-test("ausgelesener Wert mit Fehler: durchgezogen in --danger-ink statt gestrichelt", async ({ page }) => {
+test("ausgelesener Wert mit Fehler: durchgezogen in --danger-ink statt gestrichelt, gesperrt wie ohne Fehler", async ({ page }) => {
   const css = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
   const feld = await zeigen(
     page,
@@ -81,4 +83,10 @@ test("ausgelesener Wert mit Fehler: durchgezogen in --danger-ink statt gestriche
   expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--ausgelesen-line"), art: "dashed" });
   await feld.evaluate((el) => el.setAttribute("aria-invalid", "true"));
   expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--danger-ink"), art: "solid" });
+  // Gesperrt, etwa während „Neu auslesen“ nach einem Rest beim Buchen: blass wie jedes gesperrte Feld mit Fehler
+  await feld.evaluate((el) => el.removeAttribute("aria-invalid"));
+  await feld.evaluate((el) => el.setAttribute("disabled", ""));
+  const gesperrt = await stil();
+  await feld.evaluate((el) => el.setAttribute("aria-invalid", "true"));
+  expect(await stil(), "gesperrt mit Fehler").toEqual(gesperrt);
 });

@@ -55,7 +55,8 @@ export function SkontoFields({
       <legend style={{ padding: 0, marginBottom: 8, fontWeight: 600 }}>Skonto</legend>
       {rows.map((row, index) => {
         const stufe = parseRow(row);
-        const filled = row.percent.trim() !== "" || row.days.trim() !== "";
+        // Ungültig erst mit der Meldung darunter (`problem`), sonst wäre das Feld rot ohne Text (DESIGN.md › Felder)
+        const zeigtFehler = Boolean(problem) && (row.percent.trim() !== "" || row.days.trim() !== "");
         const detail = stufe && describe ? describe(stufe) : null;
         return (
           <div key={row.key} className="stack" style={{ gap: 4 }}>
@@ -68,7 +69,7 @@ export function SkontoFields({
                     value={row.percent}
                     placeholder="z. B. 2"
                     onChange={(e) => update(row.key, { percent: e.target.value })}
-                    aria-invalid={filled && parsePercent(row.percent) === null}
+                    aria-invalid={zeigtFehler && parsePercent(row.percent) === null}
                     disabled={disabled}
                   />
                 )}
@@ -81,7 +82,7 @@ export function SkontoFields({
                     value={row.days}
                     placeholder="z. B. 10"
                     onChange={(e) => update(row.key, { days: e.target.value })}
-                    aria-invalid={filled && !/^\d{1,3}$/.test(row.days.trim())}
+                    aria-invalid={zeigtFehler && !/^\d{1,3}$/.test(row.days.trim())}
                     disabled={disabled}
                   />
                 )}

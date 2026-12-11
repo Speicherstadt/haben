@@ -135,15 +135,7 @@ export function PaymentPlanFields({
               <fieldset key={row.key} className="plan-row">
                 <legend className="visually-hidden">Zahlung {n}</legend>
                 <Field label="Bezeichnung">
-                  {(control) => (
-                    <input
-                      {...control}
-                      value={row.label}
-                      maxLength={100}
-                      onChange={(e) => update(row.key, { label: e.target.value })}
-                      aria-invalid={!row.label.trim()}
-                    />
-                  )}
+                  {(control) => <input {...control} value={row.label} maxLength={100} onChange={(e) => update(row.key, { label: e.target.value })} />}
                 </Field>
                 {/* Ein Feldname für den Wert; die Auswahl „%“ oder „€“ daneben hat ihren eigenen aria-label */}
                 <Field label="Anteil" describedBy={rest ? `${id}-rest` : undefined}>

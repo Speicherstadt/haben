@@ -1,4 +1,4 @@
-import { advanceUsesPayments, CURRENCY_CODE, parseExchangeRate, TAX_TREATMENTS, vatTerritory } from "@haben/core";
+import { advanceUsesPayments, CURRENCY_CODE, TAX_TREATMENTS, vatTerritory } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { FORMAT_LABEL, FORMATS } from "../lib/invoice.ts";
@@ -204,7 +204,6 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
               list="invoice-currency-codes"
               maxLength={3}
               className="mono"
-              aria-invalid={!CURRENCY_CODE.test(currencyCode)}
             />
             <datalist id="invoice-currency-codes">
               {["EUR", "USD", "GBP", "CHF", "PLN", "SEK", "DKK", "JPY"].map((c) => (
@@ -225,7 +224,6 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
               value={exchangeRate}
               placeholder="leer = USt-Umrechnungskurs"
               onChange={(e) => touch(setExchangeRate)(e.target.value)}
-              aria-invalid={exchangeRate.trim() !== "" && parseExchangeRate(exchangeRate) === null}
             />
           )}
         </Field>
