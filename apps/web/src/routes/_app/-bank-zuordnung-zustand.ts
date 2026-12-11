@@ -5,6 +5,7 @@ import { BANK_ZUORDNEN_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
 import { type DarlehenOptionen, type DarlehenWahl, darlehenWahlFuer } from "../../components/DarlehenFelder.tsx";
 import { type KategorieOptionen, type KategorieWahl, kategorieWahlFuer } from "../../components/KategorieFelder.tsx";
+import { type OffeneUeberzahlung, ueberzahlungFuer } from "../../components/UeberzahlungFelder.tsx";
 import { BEZUGSJAHR_FEHLER, type SteuerOptionen, type SteuerWahl, steuerangabe, steuerWahlFuer } from "../../components/SteuerFelder.tsx";
 import type { AufzuhebendeZuordnung } from "../../components/ZuordnungAufheben.tsx";
 import { useAction } from "../../lib/use-action.ts";
@@ -36,6 +37,8 @@ export type Optionen = {
   steuerOptionen: SteuerOptionen;
   darlehenOptionen: DarlehenOptionen;
   kategorieOptionen: KategorieOptionen;
+  /** Überzahlung eines Kunden und ihre Rückzahlung (#2333); auf einem privaten Konto nicht angeboten */
+  ueberzahlungOptionen: { angeboten: boolean; offen: OffeneUeberzahlung[] };
 };
 
 type Modus = "best" | "other" | "direct" | "split";
@@ -60,7 +63,7 @@ function useAusfuehren(nextOpenId: string | undefined) {
 }
 
 /** Was gewählt ist: Art der Zuordnung, Rechnung oder Beleg, Buchungsart mit ihren Angaben und Betrag */
-function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen, kategorieOptionen }: Optionen) {
+function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen, kategorieOptionen, ueberzahlungOptionen }: Optionen) {
   const { transaction: tx, suggestions, candidates, direct } = detail;
   const best = suggestions[0];
   // Ein Treffer mit Rechnung geht vor; sonst der Vorschlag aus dem Zweck der Konten (Geldtransit, Umsatzsteuer, Privat)
@@ -73,6 +76,7 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
   const [partnerNumber, setPartnerNumber] = useState<number>();
   const [steuer, setSteuer] = useState<SteuerWahl>(() => steuerWahlFuer(steuerOptionen, tx.bookingDate));
   const [darlehen, setDarlehen] = useState<DarlehenWahl>(() => darlehenWahlFuer(darlehenOptionen, tx.amount));
+  const [ueberzahlungId, setUeberzahlungId] = useState(() => ueberzahlungFuer(ueberzahlungOptionen.offen, tx));
   // Aus früheren Direktbuchungen derselben Gegenpartei gelernt (#295), sonst nach Richtung
   // Ein gelernter Vorschlag bringt sein eigenes Aufwandskonto aufgelöst mit (#270); die Wahl führt es als ID
   const [kategorie, setKategorie] = useState<KategorieWahl>(() => {
@@ -99,6 +103,8 @@ function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen
     setSteuer,
     darlehen,
     setDarlehen,
+    ueberzahlungId,
+    setUeberzahlungId,
     kategorie,
     setKategorie,
     amount,
@@ -136,11 +142,15 @@ function zuordnung(
   reassignsId?: string | null,
   partnerNumber?: number,
 ): (() => Promise<unknown>) | undefined {
-  const { mode, directKind, darlehen, kategorie, steuer, best, candidate } = wahl;
+  const { mode, directKind, darlehen, kategorie, steuer, best, candidate, ueberzahlungId } = wahl;
   const base = { transactionId: tx.id, amount, reassignsId, partnerNumber };
   if (mode === "direct") {
     if (directKind === "darlehen") {
       return darlehen.loanId ? () => allocateFn({ data: { ...base, kind: "darlehen", darlehen } }) : undefined;
+    }
+    if (directKind === "ueberzahlung") {
+      if (amount > 0) return () => allocateFn({ data: { ...base, kind: "ueberzahlung" } });
+      return ueberzahlungId ? () => allocateFn({ data: { ...base, kind: "ueberzahlung", ueberzahlungId } }) : undefined;
     }
     if (directKind === "kategorie" || directKind === "aufladung") {
       return () => allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), reassignsId, partnerNumber } });
@@ -204,7 +214,7 @@ function useRestBuchungen(
   const angebot = restAngebot(target, tx);
   const open = target?.open ?? 0;
   const splitFx = angebot.exchangeDifference !== 0 && Math.abs(tx.open) > Math.abs(open);
-  const quellen = useRestQuellen(detail, open, splitFx ? angebot.exchangeDifference : angebot.feeRest);
+  const quellen = useRestQuellen(detail, open, splitFx ? angebot.exchangeDifference : angebot.feeRest || angebot.ueberzahlung);
   function bookRest(kind: RestArt | "kursdifferenz") {
     if (!target) return;
     const refs = kind === "kursdifferenz" && splitFx ? quellen.auswahl() : { reassignsId };
@@ -212,8 +222,10 @@ function useRestBuchungen(
     const t = target.type === "invoice" ? { kind: "invoice" as const, invoiceId: target.id } : { kind: "document" as const, documentId: target.id };
     return run(() => aufrufe.restFn({ data: { transactionId: tx.id, target: t, rest: kind, ...refs, partnerNumber } }));
   }
-  function bookRestAsFee() {
-    if (!target || angebot.feeRest === 0) return;
+  /** Posten voll zuordnen, den Rest als Gebühr bzw. als Überzahlung des Kunden (#2333); als Aufteilung, aufgehoben wird beides */
+  function bookRestAs(kind: "gebuehren" | "ueberzahlung") {
+    const restBetrag = kind === "gebuehren" ? angebot.feeRest : angebot.ueberzahlung;
+    if (!target || restBetrag === 0) return;
     const refs = quellen.auswahl();
     if (!refs) return;
     const first = itemTarget(target.type, target.id, target.open);
@@ -223,7 +235,7 @@ function useRestBuchungen(
           transactionId: tx.id,
           parts: [
             { ...first, reassignsId: refs.reassignsId },
-            { kind: "gebuehren", amount: angebot.feeRest, reassignsId: refs.restReassignsId },
+            { kind, amount: restBetrag, reassignsId: refs.restReassignsId },
           ],
         },
       }),
@@ -235,7 +247,7 @@ function useRestBuchungen(
     const work = korrekturBuchung(tx, target, angebot.korrektur, aufrufe, reassignsId, partnerNumber);
     return run(work);
   }
-  return { target, angebot, quellen, bookRest, bookRestAsFee, bookKorrekturSkonto };
+  return { target, angebot, quellen, bookRest, bookRestAs, bookKorrekturSkonto };
 }
 
 /**

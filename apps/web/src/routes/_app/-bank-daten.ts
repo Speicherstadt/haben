@@ -1,6 +1,7 @@
-import { AUFLADUNG, type DirectBooking, type OffeneKorrektur, zahlungMitKorrektur, type ZahlungMitKorrektur } from "@haben/core";
+import { AUFLADUNG, UEBERZAHLUNG, type DirectBooking, type OffeneKorrektur, zahlungMitKorrektur, type ZahlungMitKorrektur } from "@haben/core";
 import { aufladungWahl, type KategorieWahl } from "../../components/KategorieFelder.tsx";
 import { grenzeText, zaehlerText } from "../../components/ListenFilter.tsx";
+import { formatDate } from "../../lib/format.ts";
 import { type ListenZeitraum, zeitraumGesetzt } from "../../lib/listen-zeitraum.ts";
 import type { getBankOverview } from "../../server/functions/bank.ts";
 import { today as todayInGermany } from "../../server/today.ts";
@@ -34,6 +35,7 @@ export const KIND_LABEL = {
   darlehen: "Darlehen",
   kategorie: "Direkt",
   aufladung: AUFLADUNG.text,
+  ueberzahlung: UEBERZAHLUNG.kurz,
 } as const;
 
 /**
@@ -45,12 +47,13 @@ export const DIRECT_HINT = "Bankumsatz einer Buchungsart zuordnen, ohne einen se
 /** Wie die Zuordnung in der Liste und in der Rückfrage heißt */
 export function zuordnungText(a: Allocation, gesellschaft: boolean): string {
   return [
-    a.kind === "privat" && gesellschaft ? "Gesellschafter" : KIND_LABEL[a.kind],
+    a.kind === "privat" && gesellschaft ? "Gesellschafter" : a.kind === "ueberzahlung" && a.amount < 0 ? "Rückzahlung Überzahlung" : KIND_LABEL[a.kind],
     a.invoiceNumber ? ` ${a.invoiceNumber}` : "",
     a.documentSupplier ? ` ${a.documentSupplier}${a.documentNumber ? ` (${a.documentNumber})` : ""}` : "",
     a.vatReturnLabel ? ` ${a.vatReturnLabel}` : "",
     a.steuerLabel ? `: ${a.steuerLabel}` : "",
     a.darlehenLabel ? `: ${a.darlehenLabel}` : "",
+    a.ueberzahlungVom ? ` vom ${formatDate(a.ueberzahlungVom)}` : "",
     a.kategorieLabel ? `: ${a.kategorieLabel}` : "",
     a.gbrPartner ? ` · ${a.gbrPartner}` : "",
   ].join("");
@@ -81,7 +84,7 @@ export function zuAufhebendeZuordnung(
 }
 
 /** „Direkt buchen“: Buchungsarten ohne Beleg, Kategorie mit Steuersatz, Steuerzahlung mit Steuerart, Bezugsjahr und Teil, Darlehen */
-export type DirectChoice = DirectBooking | "kategorie" | "aufladung" | "steuer" | "darlehen";
+export type DirectChoice = DirectBooking | "kategorie" | "aufladung" | "steuer" | "darlehen" | "ueberzahlung";
 
 /**
  * Nutzlast einer Direktbuchung auf eine Kategorie: Die Aufladung trägt dieselben Felder, aber nie einen Steuersatz
@@ -158,7 +161,12 @@ export function restAngebot(target: Posten | undefined, tx: Detail["transaction"
     !korrektur && target?.currency && target.currency !== "EUR" && Math.sign(target.open) === Math.sign(tx.open) && target.open !== tx.open
       ? tx.open - target.open
       : 0;
-  return { feeRest, rest, restKinds, exchangeDifference, korrektur };
+  // Eingang über dem offenen Betrag einer Rechnung in Euro: der Rest als Überzahlung des Kunden (#2333)
+  const ueberzahlung =
+    target?.type === "invoice" && !korrektur && exchangeDifference === 0 && tx.amount > 0 && target.open > 0 && tx.open > target.open
+      ? tx.open - target.open
+      : 0;
+  return { feeRest, rest, restKinds, exchangeDifference, korrektur, ueberzahlung };
 }
 
 /** Die Konten, deren Umsätze die Seite zeigt: alle („Alle Konten“) oder das gewählte */

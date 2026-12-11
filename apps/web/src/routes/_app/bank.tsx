@@ -318,6 +318,7 @@ function UmsatzListe({
           directKinds={data.directKinds}
           steuerOptionen={{ steuerarten: data.steuerarten, steuerPosten: data.steuerPosten }}
           darlehenOptionen={{ loans: data.loans, loanParts: data.loanParts }}
+          ueberzahlungOptionen={{ angeboten: data.ueberzahlungAngeboten, offen: data.ueberzahlungen }}
           kategorieOptionen={{ kategorien: data.kategorien, kleinunternehmer: data.kleinunternehmer, ownAccounts: data.ownAccounts }}
           nextOpenId={nextOpenAfter(sichtbar, data.detail.transaction.id)}
           gebuehr={zeilen.find((z) => z.umsatz.id === selectedId)?.gebuehr ?? null}

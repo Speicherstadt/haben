@@ -1,4 +1,4 @@
-import { AUFLADUNG, DIRECT_BOOKING_TEXT, WRITE_OFF_KINDS } from "@haben/core";
+import { AUFLADUNG, DIRECT_BOOKING_TEXT, UEBERZAHLUNG, WRITE_OFF_KINDS } from "@haben/core";
 import { and, asc, eq, getTableColumns, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { bankAccountIncludedSql, bankDuplicateConfirmedSql, bankNeutralizedSql, bankOpenAmountSql } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
@@ -20,6 +20,7 @@ const ALLOCATION_LABELS: Record<(typeof schema.allocationKindEnum.enumValues)[nu
   kategorie: "Direkt auf Kategorie",
   aufladung: AUFLADUNG.label,
   kursdifferenz: "Kursdifferenz",
+  ueberzahlung: UEBERZAHLUNG.kurz,
 };
 
 type Account = typeof schema.bankAccounts.$inferSelect;

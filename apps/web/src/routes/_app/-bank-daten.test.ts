@@ -24,6 +24,23 @@ const rechnung = (openCorrections?: (typeof korrektur)[]) =>
   ({ type: "invoice", id: "r1", number: "RE-2026-0001", date: "2026-11-02", open: 11_900, partyName: "Kunde", partyIbans: [], openCorrections }) as Posten;
 const zahlung = (open: number) => ({ id: "t1", amount: open, open, bookingDate: "2026-11-06" }) as Detail["transaction"];
 
+describe("Eingang über dem offenen Betrag einer Rechnung (#2333)", () => {
+  it("bietet den Rest als Überzahlung an, nicht als Skonto oder Gebühr", () => {
+    const angebot = restAngebot(rechnung(), zahlung(14_280));
+    expect(angebot.ueberzahlung).toBe(2_380);
+    expect([angebot.feeRest, angebot.restKinds, angebot.exchangeDifference]).toEqual([0, [], 0]);
+  });
+
+  it("nicht bei genauer Zahlung, Teilzahlung, einem Ausgang, einem Beleg oder einer Rechnung in Fremdwährung", () => {
+    expect(restAngebot(rechnung(), zahlung(11_900)).ueberzahlung).toBe(0);
+    expect(restAngebot(rechnung(), zahlung(9_520)).ueberzahlung).toBe(0);
+    expect(restAngebot(rechnung(), zahlung(-14_280)).ueberzahlung).toBe(0);
+    expect(restAngebot({ ...rechnung(), type: "document" } as Posten, zahlung(14_280)).ueberzahlung).toBe(0);
+    const usd = restAngebot({ ...rechnung(), currency: "USD" } as Posten, zahlung(14_280));
+    expect([usd.ueberzahlung, usd.exchangeDifference]).toEqual([0, 2_380]);
+  });
+});
+
 describe("Rest einer Zahlung mit offener Korrektur (#1398)", () => {
   it("bietet bei „Rechnung minus Korrektur“ die Korrektur an statt Skonto, Forderungsausfall oder Gebühr", () => {
     const angebot = restAngebot(rechnung([korrektur]), zahlung(9520));

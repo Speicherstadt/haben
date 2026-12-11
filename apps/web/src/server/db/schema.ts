@@ -3747,6 +3747,8 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
   // An Lieferanten gezahlte Mahngebühren und Verzugszinsen: Aufwand ohne Vorsteuer (#610)
   "mahngebuehrGezahlt",
   "verzugszinsGezahlt",
+  // Überzahlung eines Kunden auf Durchlaufende Posten und ihre Rückzahlung (#2333)
+  "ueberzahlung",
 ]);
 
 /**
@@ -3836,9 +3838,20 @@ export const allocations = pgTable(
      * sie wieder; die Gegenzeile beim Aufheben trägt denselben Bezug. Nur an Zuordnungen auf eine Rechnung.
      */
     directDebitItemId: uuid("direct_debit_item_id").references((): AnyPgColumn => sepaDirectDebitItems.id),
+    /**
+     * Rückzahlung einer Überzahlung (#2333): die Zuordnung, mit der der Kunde zu viel gezahlt hat (kind „ueberzahlung“,
+     * Eingang). Die Gegenzeile beim Aufheben trägt denselben Bezug; die Überzahlung selbst trägt keinen.
+     */
+    overpaymentId: uuid("overpayment_id").references((): AnyPgColumn => allocations.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Als Text verglichen wie allocations_tax: Ohne Bezug ist sie die Überzahlung (Eingang), mit Bezug die Rückzahlung (Ausgang)
+    check(
+      "allocations_overpayment",
+      sql`case when ${t.kind}::text = 'ueberzahlung' then ${t.reversesId} is not null or (${t.amount} > 0) = (${t.overpaymentId} is null) else ${t.overpaymentId} is null end`,
+    ),
+    index("allocations_overpayment").on(t.overpaymentId),
     check("allocations_direct_debit", sql`${t.directDebitItemId} is null or ${t.kind}::text = 'invoice'`),
     index("allocations_direct_debit").on(t.directDebitItemId),
     check("allocations_target", sql`(${t.kind} <> 'invoice' or ${t.invoiceId} is not null) and (${t.kind} <> 'document' or ${t.documentId} is not null)`),

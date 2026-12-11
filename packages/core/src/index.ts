@@ -141,6 +141,7 @@ export * from "./number-format.ts";
 export * from "./steuerbescheinigung.ts";
 export * from "./steuerzahlung.ts";
 export * from "./darlehen.ts";
+export * from "./ueberzahlung.ts";
 export * from "./direkt-kategorie.ts";
 export * from "./konto-angebot.ts";
 export * from "./bareinnahme.ts";
