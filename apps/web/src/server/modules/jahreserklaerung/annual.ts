@@ -551,8 +551,9 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
   // Aufwendungen dann als nicht abziehbar; diesen Ausweis führt Haben für das Arbeitszimmer nicht, deshalb sperrt es
   // die Übermittlung, bis eine der beiden Buchungen aufgehoben ist. Die Zeilennummer hängt am Jahr: Der Vordruck 2023
   // führt E6003101 unter Zeile 63 (Zeile 65 war dort der Leasing-Anteil), die Anleitung 2025 unter Zeile 65.
+  // Auch eine Erstattung (negativer Beleganteil) sperrt: Sie minderte sonst still die Pauschale in E6003101.
   const beleganteil = arbeitszimmer - data.jahrespauschale;
-  if (data.jahrespauschale > 0 && beleganteil > 0) {
+  if (data.jahrespauschale > 0 && beleganteil !== 0) {
     issues.push({
       tone: "fehler",
       text: `Auf dem Arbeitszimmer liegen ${formatEuro(beleganteil)} aus Belegen und zusätzlich die Jahrespauschale von ${formatEuro(data.jahrespauschale)}. Die Pauschale gibt es nur anstelle der tatsächlichen Aufwendungen (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG); die Anleitung zur Anlage EÜR ${data.year} (Zeile ${data.year <= 2023 ? 63 : 65}) führt die Aufwendungen dann als nicht abziehbar, das kann Haben für das Arbeitszimmer noch nicht. Hebe eine der beiden Buchungen auf: die Jahrespauschale unter Pauschalen oder die Belege mit der Kategorie Arbeitszimmer.`,
