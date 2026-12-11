@@ -12,6 +12,7 @@ import {
   vorlagenBetraege,
   type VorlagenBetrag,
   zeilenAusVorlage,
+  zeilenKategorie,
 } from "./dauerbeleg.ts";
 
 /* Beträge einer Dauerbeleg-Vorlage beim Speichern (#1975): Was das Formular schickt, entscheidet, welche Positionen der
@@ -491,5 +492,26 @@ describe("Entnahme nach Fläche ersetzt die Entnahme nach Prozent (#2812)", () =
     ]);
     const mitFlaeche = anteilMitFlaeche([position, anteil], 1, 99).map((z, i) => (i === 1 ? { ...z, flaeche: { business: "40,00", total: "80,00" } } : z));
     expect(anteilMitFlaeche(mitFlaeche, 1, 99)).toEqual(mitFlaeche);
+  });
+});
+
+/*
+ * Kategorie einer Zeile nach einem Wechsel der Vorlage (#2875): Eine Zeile ohne eigene Kategorie und eine, die die geladene
+ * trägt, zieht mit. Das Formular zeigt und prüft je Zeile dieselbe Kategorie; sonst stünde nach einem Wechsel „Miete“ an einer
+ * Zeile, die als Telefon gespeichert würde, und die Fläche daran ließe sich nicht mehr speichern.
+ */
+describe("Kategorie einer Zeile nach einem Wechsel der Vorlage (#2875)", () => {
+  const vorlage = { gewaehlt: "telefon", geladen: "miete" };
+
+  it("ohne eigene Kategorie und mit der geladenen folgt sie der Vorlage, eine eigene bleibt", () => {
+    expect(zeilenKategorie(undefined, vorlage)).toBe("telefon");
+    expect(zeilenKategorie(null, vorlage)).toBe("telefon");
+    expect(zeilenKategorie("miete", vorlage)).toBe("telefon");
+    expect(zeilenKategorie("internet", vorlage)).toBe("internet");
+  });
+
+  it("ohne Wechsel bleibt die Kategorie der Zeile, wie sie geladen wurde", () => {
+    expect(zeilenKategorie("miete", { gewaehlt: "miete", geladen: "miete" })).toBe("miete");
+    expect(zeilenKategorie("internet", { gewaehlt: "miete", geladen: "miete" })).toBe("internet");
   });
 });

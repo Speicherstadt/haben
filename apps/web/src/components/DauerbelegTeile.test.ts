@@ -44,10 +44,10 @@ const zeile = (patch: Partial<Betragszeile>): Betragszeile => ({
   ...patch,
 });
 
-const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[]) =>
+const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[], state: DauerbelegState = v, geladen = state.category) =>
   renderToStaticMarkup(
     createElement(DauerbelegBetraege, {
-      v,
+      v: state,
       set: () => {},
       error: () => undefined,
       categories: [
@@ -55,6 +55,7 @@ const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[])
         { value: "telefon", label: "Telefon" },
         { value: "internet", label: "Internet" },
       ],
+      geladen,
       amounts,
       parsed,
       nachweis: "ausweis" as const,
@@ -173,5 +174,24 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
     // Derselbe Satz zweimal in derselben Kategorie bleibt gesperrt: hier bietet die Telefonzeile 19 % als eigenen Satz an,
     // eine dritte Zeile in Telefon bekäme ihn nicht
     expect(html.split('value="700"').length - 1).toBe(2);
+  });
+});
+
+/*
+ * Kategorie der Vorlage gewechselt (#2875): Eine Zeile, die die geladene Kategorie trägt, zieht mit — gespeichert wird sie als
+ * die gewählte (vorlagenBetraege). Die Auswahl muss zeigen, was gespeichert würde; sonst stünde „Miete“ an einer Zeile, die als
+ * Telefon gebucht wird, und die Fläche darunter ließe sich nicht mehr speichern.
+ */
+describe("Kategorie der Vorlage gewechselt (#2875)", () => {
+  it("die Zeile zeigt die Kategorie, die gespeichert würde", () => {
+    const html = render([zeile({ category: "miete", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }], { ...v, category: "telefon" }, "miete");
+    expect(html).toContain('aria-label="Kategorie Position 1"');
+    expect(html).toContain('value="Telefon"');
+    expect(html).not.toContain('value="Miete"');
+  });
+
+  it("eine eigene Position bleibt bei ihrer Kategorie", () => {
+    const html = render([zeile({ category: "internet", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }], { ...v, category: "telefon" }, "miete");
+    expect(html).toContain('value="Internet"');
   });
 });

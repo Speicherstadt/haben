@@ -13,7 +13,7 @@ import {
 } from "@haben/core";
 import type { RefObject } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
-import { satzVergeben } from "../lib/dauerbeleg.ts";
+import { satzVergeben, zeilenKategorie } from "../lib/dauerbeleg.ts";
 import { flaecheAendern, flaecheAlsAllocation } from "../lib/flaeche.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { DauerbelegFlaeche, DauerbelegFlaechePunkt } from "./DauerbelegFlaeche.tsx";
@@ -249,6 +249,8 @@ export function DauerbelegBetraege(props: {
   set: (patch: Partial<DauerbelegState>) => void;
   error: Fehler;
   categories: { value: string; label: string }[];
+  /** Kategorie, mit der die Vorlage geladen wurde: Eine Zeile, die sie trägt, folgt einem Wechsel (#2875) */
+  geladen: string;
   amounts: Betragszeile[];
   /** Netto und Steuer je Zeile in Cent, wie eingegeben: daraus folgt die Entnahme an einer Fläche */
   parsed: readonly { net: number; tax: number }[];
@@ -260,7 +262,7 @@ export function DauerbelegBetraege(props: {
   addRate: (kategorie: string) => void;
   addFlaeche: (key: number) => void;
 }) {
-  const { v, set, error, categories, amounts, parsed, nachweis, sums, updateAmount, addRate, removeAmount, addFlaeche } = props;
+  const { v, set, error, categories, geladen, amounts, parsed, nachweis, sums, updateAmount, addRate, removeAmount, addFlaeche } = props;
   const taxShown = nachweis === "ausweis";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
@@ -283,8 +285,9 @@ export function DauerbelegBetraege(props: {
       <div className="dauerbeleg-positionen">
         {sichtbar.map((a, nr) => {
           const nummer = nr + 1;
-          // Ohne eigene Kategorie gilt die der Vorlage; die Auswahl zeigt sie, damit sichtbar ist, was gebucht wird (#2816)
-          const eigene = a.category ?? v.category;
+          // Ohne eigene Kategorie gilt die der Vorlage, eine Zeile mit der geladenen folgt ihrem Wechsel; die Auswahl zeigt, was
+          // gebucht wird (#2816, #2875)
+          const eigene = zeilenKategorie(a.category, { gewaehlt: v.category, geladen });
           const anteile = amounts.filter((x) => unterzeile(x) && a.zeilenKey !== undefined && x.parentKey === a.zeilenKey);
           // Eine Entnahme unter der Position, auch eine nach Prozent aus #1975: Sie wird zur Zeile nach Fläche, nicht verdoppelt
           const entnahmeDa = amounts.find((x) => a.zeilenKey !== undefined && x.category === PRIVATENTNAHME && x.parentKey === a.zeilenKey);

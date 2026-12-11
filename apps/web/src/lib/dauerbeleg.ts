@@ -16,6 +16,16 @@ export function dauerbelegFormData(id: string | null, values: DauerbelegValues, 
 export type VorlagenBetrag = DauerbelegValues["amounts"][number];
 
 /**
+ * Die Kategorie, die eine Zeile der Vorlage beim Speichern trägt (#2816, #2875): Eine eigene Position bleibt; eine Zeile ohne
+ * eigene Kategorie und eine, die noch die geladene Kategorie trägt, folgt der gewählten. Das Formular zeigt und prüft je Zeile
+ * dieselbe Kategorie — sonst stünde an einer Zeile „Miete“, die als etwas anderes gespeichert würde, und eine Fläche dort ließe
+ * sich nicht mehr speichern.
+ */
+export function zeilenKategorie<Kategorie extends string>(eigene: Kategorie | null | undefined, vorlage: { gewaehlt: Kategorie; geladen: string }): Kategorie {
+  return eigene === null || eigene === undefined || eigene === vorlage.geladen ? vorlage.gewaehlt : eigene;
+}
+
+/**
  * Beträge einer Vorlage beim Speichern (#1975). Jede Zeile ist eine Position mit Kategorie: Eine Zeile ohne eigene
  * Kategorie (neu angelegt oder „+ Steuersatz“) bekommt die Kategorie der Vorlage. Wechselt die Kategorie der Vorlage,
  * ziehen die Zeilen mit, die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme)
@@ -53,7 +63,7 @@ export function vorlagenBetraege<Kategorie extends string>(
     const eigene = category ?? null;
     return {
       ...betrag,
-      category: eigene === null || eigene === vorlage.geladen ? vorlage.gewaehlt : eigene,
+      category: zeilenKategorie(eigene, vorlage),
       description: description ?? "",
       ...(zeilenKey ? { key: zeilenKey } : {}),
       ...(allocation ? { allocation } : {}),

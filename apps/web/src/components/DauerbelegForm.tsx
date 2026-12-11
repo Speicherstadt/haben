@@ -30,6 +30,7 @@ import {
   satzSchonDarueber,
   satzVergeben,
   zeilenAusVorlage,
+  zeilenKategorie,
 } from "../lib/dauerbeleg.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -124,7 +125,7 @@ export function DauerbelegForm({
   // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
   const sums = dauerbelegSummen(flaechenBetraege(parsed, amounts).betraege);
   const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
-  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile));
+  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile, initial.category));
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
   // Ob die Steuer von Hand kam und welcher Betrag zuletzt eingegeben wurde, speichert Haben nicht: Zurückgetippt ist nichts offen
@@ -184,6 +185,7 @@ export function DauerbelegForm({
             set={set}
             error={error}
             categories={categories}
+            geladen={initial.category}
             amounts={amounts}
             parsed={parsed}
             nachweis={nachweis}
@@ -230,24 +232,32 @@ function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: 
   return { ...values, endDate: values.endDate ?? "", dueDays: String(values.dueDays) };
 }
 
-/** Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt */
-function dauerbelegErrors(
+/**
+ * Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt. `geladen` ist die Kategorie, mit der die Vorlage
+ * geladen wurde: Eine Fläche gilt nur an einer Position, die auch gespeichert Miete bleibt (#2875).
+ */
+export function dauerbelegErrors(
   v: DauerbelegState,
   amounts: Betragszeile[],
   nachweis: SteuerNachweis,
   ungueltig: boolean,
   gross: number,
   fileMissing: boolean,
+  geladen: string,
 ): Record<string, string | null> {
   const BETRAG = amountError("den Betrag", 85_000);
   const due = Number(v.dueDays);
   const taxShown = nachweis === "ausweis";
   const nurBrutto = nachweis === "kleinbetrag";
   const kein = (text: string) => parseEuro(text) === null || parseEuro(text)! < 0;
-  /** Kategorie, nach der eine Unterzeile an ihrer Position hängt; ohne eigene gilt die der Vorlage */
+  /**
+   * Kategorie, nach der eine Unterzeile an ihrer Position hängt: ohne eigene die der Vorlage, und eine Zeile mit der geladenen
+   * folgt einem Wechsel (#2875). Dieselbe Regel wie beim Speichern (`zeilenKategorie`), sonst stünde der Fehler erst nach dem
+   * Speichern und an der ausgeblendeten Entnahme.
+   */
   const kategorieVon = (zeile: Betragszeile) => {
     const ausgang = zeile.parentKey ? amounts.find((z) => z.zeilenKey === zeile.parentKey) : undefined;
-    return ausgang ? (ausgang.category ?? v.category) : v.category;
+    return ausgang ? zeilenKategorie(ausgang.category, { gewaehlt: v.category, geladen }) : v.category;
   };
   return {
     ...Object.fromEntries(
