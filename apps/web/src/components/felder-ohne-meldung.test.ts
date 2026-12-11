@@ -4,19 +4,26 @@ import { describe, expect, it, vi } from "vitest";
 import type { Cents } from "@haben/core";
 
 vi.mock("../server/functions/company.ts", () => ({ savePlanTemplateSettings: vi.fn() }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+// Der Rest bleibt echt: Die Felder des Rechnungseditors laden Server-Funktionen, die createMiddleware brauchen
+vi.mock("@tanstack/react-start", async (importOriginal) => ({ ...(await importOriginal<object>()), useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => createElement("a", null, children),
   useRouter: () => ({ invalidate: vi.fn() }),
 }));
-// Die übrigen Felder der Karte laden Server-Funktionen; die Felder der Währung brauchen sie nicht
-vi.mock("./InvoiceEditorFields.tsx", () => ({ InvoiceCustomerFields: () => null, InvoiceDatePaymentFields: () => null, InvoiceTaxFields: () => null }));
+// Die Felder des Rechnungseditors laden Server-Funktionen, die beim Import die Umgebung prüfen (wie in csrf.test.ts)
+Object.assign(process.env, {
+  DATABASE_URL: "postgres://localhost/haben",
+  BETTER_AUTH_SECRET: "x".repeat(32),
+  BETTER_AUTH_URL: "https://haben.example.de",
+  HABEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+});
 const { PlanTemplatesCard } = await import("./PlanTemplatesCard.tsx");
 const { PaymentPlanFields, toPlanRows } = await import("./PaymentPlanFields.tsx");
 const { PaymentTermField } = await import("./PaymentMethodFields.tsx");
 const { SkontoFields } = await import("./SkontoFields.tsx");
 const { CashInvoiceFields } = await import("./CashInvoiceFields.tsx");
 const { InvoiceCurrencyFields } = await import("./InvoiceEditorDetails.tsx");
+const { InvoiceDatePaymentFields } = await import("./InvoiceEditorFields.tsx");
 
 /*
  * Ein Feld mit aria-invalid trägt den Rahmen in --danger-ink (styles.css, #2917); rot ohne Text am Feld hieße, den Fehler
@@ -64,6 +71,20 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
     expect(mit).toContain(meldung);
   });
 
+  it("Skonto 0 % oder 0 Tage: mit der Meldung ist das Feld markiert, damit der Fokus nach dem Speichern es findet", () => {
+    const meldung = "Je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.";
+    const satzNull = renderToStaticMarkup(
+      createElement(SkontoFields, { id: "skonto", rows: [{ key: "1", percent: "0", days: "10" }], onChange: () => {}, problem: meldung }),
+    );
+    expect(satzNull).toMatch(/<input[^>]*aria-invalid="true"[^>]*value="0"/);
+    expect(satzNull).not.toMatch(/<input[^>]*aria-invalid="true"[^>]*value="10"/);
+    const fristNull = renderToStaticMarkup(
+      createElement(SkontoFields, { id: "skonto", rows: [{ key: "1", percent: "2", days: "0" }], onChange: () => {}, problem: meldung }),
+    );
+    expect(fristNull).toMatch(/<input[^>]*aria-invalid="true"[^>]*value="0"/);
+    expect(fristNull).not.toMatch(/<input[^>]*aria-invalid="true"[^>]*value="2"/);
+  });
+
   it("bar kassieren mit 0,00: nicht ungültig, das Formular meldet den Betrag beim Absenden", () => {
     const offen: Cents = 0;
     const rechnung = { id: "r1", number: "RE-2026-001", date: "2026-11-02", customer: "Muster GmbH", open: offen, skonto: [], offeneKorrektur: false };
@@ -89,5 +110,36 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
     const html = renderToStaticMarkup(createElement(InvoiceCurrencyFields, { editor: editor as never }));
     expect(html).toContain('name="exchangeRate"');
     expect(html).not.toContain(ungueltig);
+  });
+
+  it("Angebot mit „Gültig bis“ vor dem Angebotsdatum: ungültig erst mit der Meldung nach dem Speichern", () => {
+    const meldung = "Wähle, bis wann das Angebot gilt, frühestens ab seinem Datum.";
+    const editor = (error: (feld: string) => string | undefined) =>
+      ({
+        alreadyPaid: false,
+        dueDate: "",
+        error,
+        hasIssueDate: true,
+        issueDate: "2026-11-10",
+        kind: "angebot",
+        paymentTermDays: "14",
+        quote: true,
+        setDateInvalid: () => {},
+        setIssueDate: () => {},
+        setPaymentTermDays: () => {},
+        setValidUntil: () => {},
+        termValid: true,
+        touch: (set: unknown) => set,
+        validUntil: "2026-11-01",
+        validUntilOk: false,
+        bankverbindungen: [],
+        skontoAllowed: false,
+      }) as never;
+    const vorher = renderToStaticMarkup(createElement(InvoiceDatePaymentFields, { editor: editor(() => undefined) }));
+    expect(vorher).toContain('value="01.11.2026"');
+    expect(vorher).not.toContain(ungueltig);
+    const nachher = renderToStaticMarkup(createElement(InvoiceDatePaymentFields, { editor: editor((feld) => (feld === "validUntil" ? meldung : undefined)) }));
+    expect(nachher).toMatch(/<input[^>]*aria-invalid="true"[^>]*value="01.11.2026"/);
+    expect(nachher).toContain(meldung);
   });
 });

@@ -83,7 +83,7 @@ test("ausgelesener Wert mit Fehler: durchgezogen in --danger-ink statt gestriche
   expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--ausgelesen-line"), art: "dashed" });
   await feld.evaluate((el) => el.setAttribute("aria-invalid", "true"));
   expect(await stil()).toEqual({ farbe: await tokenFarbe(feld, "--danger-ink"), art: "solid" });
-  // Gesperrt, etwa während „Neu auslesen“ nach einem Rest beim Buchen: blass wie jedes gesperrte Feld mit Fehler
+  // Gesperrt, etwa während „Neu auslesen“ nach einem Rest beim Buchen: wie gesperrt ohne Fehler, getönt und gestrichelt
   await feld.evaluate((el) => el.removeAttribute("aria-invalid"));
   await feld.evaluate((el) => el.setAttribute("disabled", ""));
   const gesperrt = await stil();

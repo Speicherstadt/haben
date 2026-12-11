@@ -13,10 +13,21 @@ export function toSkontoRows(stufen: readonly SkontoStufe[]): SkontoRow[] {
   return stufen.map((s) => ({ key: crypto.randomUUID(), percent: formatHundredths(s.percent).replace(/,00$/, ""), days: String(s.days) }));
 }
 
+/** Satz in Basispunkten, über 0 und unter 100 %; sonst null */
+function satz(text: string): number | null {
+  const percent = parsePercent(text);
+  return percent !== null && percent > 0 && percent < 10_000 ? percent : null;
+}
+
+/** Frist in ganzen Tagen, 1 bis 999; sonst null */
+function frist(text: string): number | null {
+  return /^\d{1,3}$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null;
+}
+
 function parseRow(row: SkontoRow): SkontoStufe | null {
-  const percent = parsePercent(row.percent);
-  const days = /^\d{1,3}$/.test(row.days.trim()) ? Number(row.days) : null;
-  return percent !== null && percent > 0 && percent < 10_000 && days !== null && days > 0 ? { days, percent } : null;
+  const percent = satz(row.percent);
+  const days = frist(row.days);
+  return percent !== null && days !== null ? { days, percent } : null;
 }
 
 /** Stufen aus dem Formular; ganz leere Zeilen zählen nicht, eine halb ausgefüllte macht das Ganze ungültig */
@@ -69,7 +80,7 @@ export function SkontoFields({
                     value={row.percent}
                     placeholder="z. B. 2"
                     onChange={(e) => update(row.key, { percent: e.target.value })}
-                    aria-invalid={zeigtFehler && parsePercent(row.percent) === null}
+                    aria-invalid={zeigtFehler && satz(row.percent) === null}
                     disabled={disabled}
                   />
                 )}
@@ -82,7 +93,7 @@ export function SkontoFields({
                     value={row.days}
                     placeholder="z. B. 10"
                     onChange={(e) => update(row.key, { days: e.target.value })}
-                    aria-invalid={zeigtFehler && !/^\d{1,3}$/.test(row.days.trim())}
+                    aria-invalid={zeigtFehler && frist(row.days) === null}
                     disabled={disabled}
                   />
                 )}

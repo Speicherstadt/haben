@@ -92,7 +92,6 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
     termValid,
     touch,
     validUntil,
-    validUntilOk,
   } = editor;
   return (
     <>
@@ -101,9 +100,7 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
       </Field>
       {quote ? (
         <Field label="Gültig bis" error={error("validUntil")}>
-          {(control) => (
-            <DatumFeld {...control} value={validUntil} min={issueDate || undefined} onChange={touch(setValidUntil)} aria-invalid={!validUntilOk} required />
-          )}
+          {(control) => <DatumFeld {...control} value={validUntil} min={issueDate || undefined} onChange={touch(setValidUntil)} required />}
         </Field>
       ) : alreadyPaid ? null : (
         <PaymentTermField

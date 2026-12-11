@@ -1626,9 +1626,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 }
 textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--control-border); border-radius: 8px; color: var(--ink); background-color: var(--surface); resize: vertical; min-height: 72px; }
 /* Ein Feld mit Fehler hat den Rahmen in --danger-ink, gleich welches Bauteil (DESIGN.md › Felder); die Meldung am Feld
-   sagt den Fehler, die Farbe ergänzt sie. Fehler, Fokus und Sperre nennen dieselben Felder; jeder Selektor ist mindestens
-   so spezifisch wie die Grundregel seines Felds und steht nach ihr, Fokus und Sperre folgen und gehen bei gleicher
-   Spezifität vor (felder-fehler.spec.ts) */
+   sagt den Fehler, die Farbe ergänzt sie. Fehler, Fokus und Sperre nennen dieselben Felder; jeder Selektor ist
+   spezifischer als die Grundregel seines Felds oder steht bei gleicher Spezifität (select in einer Position) nach ihr.
+   Fokus und Sperre folgen und gehen bei gleicher Spezifität vor (felder-fehler.spec.ts) */
 .field input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], .combobox input[aria-invalid="true"], .month-picker-trigger[aria-invalid="true"], .select-button[aria-invalid="true"], .line-row input[aria-invalid="true"], .line-row .line-detail[aria-invalid="true"], .delivery-lines .line-detail[aria-invalid="true"], .zeilen-feld[aria-invalid="true"], .kz-row input[aria-invalid="true"] { border-color: var(--danger-ink); }
 /* Bei Feldern liegt der Fokusring auf dem eigenen Rahmen statt als zweiter Rahmen daneben, auch bei einem Fehler */
 .field input:focus-visible, select:focus-visible, textarea:focus-visible, .combobox input:focus-visible, .month-picker-trigger:focus-visible, .select-button:focus-visible, .line-row input:focus-visible, .line-row .line-detail:focus-visible, .delivery-lines .line-detail:focus-visible, .zeilen-feld:focus-visible, .kz-row input:focus-visible, .select-button[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
@@ -2015,7 +2015,7 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-tabelle .summen-feld { width: 112px; }
 .summen-tabelle .summen-feld.ausgelesen { background-color: var(--ausgelesen-soft); border-style: dashed; border-color: var(--ausgelesen-line); }
 /* Mit Fehler durchgezogen in --danger-ink: Die gemeinsame Regel der Felder mit Fehler verliert gegen die Farbe hier oben.
-   Gesperrt bleibt der Wert wie ohne Fehler, so wie jedes gesperrte Feld mit Fehler */
+   Gesperrt bleibt er getönt und gestrichelt wie ohne Fehler (:enabled) */
 .summen-tabelle .summen-feld.ausgelesen[aria-invalid="true"]:enabled { border-style: solid; border-color: var(--danger-ink); }
 .summen-legende { align-self: flex-end; width: min(100%, 420px); margin: 0; }
 .summen-legende .muster { display: inline-block; width: 16px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 1px dashed var(--ausgelesen-line); border-radius: 3px; background: var(--ausgelesen-soft); }
