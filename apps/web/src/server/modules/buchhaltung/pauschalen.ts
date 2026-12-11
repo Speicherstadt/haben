@@ -130,6 +130,38 @@ interface Prepared {
   text: string;
 }
 
+/** Jahrespauschale Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): einmal je Jahr, am 31.12. gebucht */
+async function prepareArbeitszimmer(tx: Tx, input: Extract<z.output<typeof pauschaleInputSchema>, { art: "arbeitszimmer" }>, today: string): Promise<Prepared> {
+  if (input.jahr > Number(today.slice(0, 4))) throw new PauschaleError("Das Jahr liegt in der Zukunft.");
+  const monate = [...new Set(input.monate)].sort((a, b) => a - b);
+  const betrag = jahrespauschaleArbeitszimmer(input.jahr, monate);
+  if (betrag === 0) throw new PauschaleError("Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.");
+  // Nur einmal je Jahr, und nach einem Storno wieder: Ein Storno ist eine eigene Zeile mit reversesId,
+  // die aufgehobene zählt nicht mehr
+  const zeilen = await tx
+    .select({ id: schema.pauschalen.id, reversesId: schema.pauschalen.reversesId })
+    .from(schema.pauschalen)
+    .where(
+      and(
+        eq(schema.pauschalen.art, "arbeitszimmer"),
+        gte(schema.pauschalen.date, `${input.jahr}-01-01`),
+        lt(schema.pauschalen.date, `${input.jahr + 1}-01-01`),
+      ),
+    );
+  const aufgehoben = new Set(zeilen.flatMap((z) => (z.reversesId ? [z.reversesId] : [])));
+  if (zeilen.some((z) => !z.reversesId && !aufgehoben.has(z.id))) {
+    throw new PauschaleError(`Für ${input.jahr} ist die Jahrespauschale schon gebucht. Hebe sie auf, statt sie ein zweites Mal zu buchen.`);
+  }
+  return {
+    art: "arbeitszimmer",
+    date: `${input.jahr}-12-31`,
+    description: input.description,
+    details: { jahr: input.jahr, monate },
+    amount: betrag,
+    text: `Arbeitszimmer ${input.jahr}: Jahrespauschale, ${monate.length} Monat${monate.length === 1 ? "" : "e"} (${monate.map(monatsName).join(", ")})`,
+  };
+}
+
 async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, today: string): Promise<Prepared> {
   switch (input.art) {
     case "homeoffice": {
@@ -187,36 +219,8 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
         text: `Wege zur Betriebsstätte ${germanMonth(input.month)}: ${input.tage} Tag${input.tage === 1 ? "" : "e"} × ${km} km, ${input.betriebsstaette}`,
       };
     }
-    case "arbeitszimmer": {
-      if (input.jahr > Number(today.slice(0, 4))) throw new PauschaleError("Das Jahr liegt in der Zukunft.");
-      const monate = [...new Set(input.monate)].sort((a, b) => a - b);
-      const betrag = jahrespauschaleArbeitszimmer(input.jahr, monate);
-      if (betrag === 0) throw new PauschaleError("Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.");
-      // Nur einmal je Jahr, und nach einem Storno wieder: Ein Storno ist eine eigene Zeile mit reversesId,
-      // die aufgehobene zählt nicht mehr
-      const zeilen = await tx
-        .select({ id: schema.pauschalen.id, reversesId: schema.pauschalen.reversesId })
-        .from(schema.pauschalen)
-        .where(
-          and(
-            eq(schema.pauschalen.art, "arbeitszimmer"),
-            gte(schema.pauschalen.date, `${input.jahr}-01-01`),
-            lt(schema.pauschalen.date, `${input.jahr + 1}-01-01`),
-          ),
-        );
-      const aufgehoben = new Set(zeilen.flatMap((z) => (z.reversesId ? [z.reversesId] : [])));
-      if (zeilen.some((z) => !z.reversesId && !aufgehoben.has(z.id))) {
-        throw new PauschaleError(`Für ${input.jahr} ist die Jahrespauschale schon gebucht. Hebe sie auf, statt sie ein zweites Mal zu buchen.`);
-      }
-      return {
-        art: "arbeitszimmer",
-        date: `${input.jahr}-12-31`,
-        description: input.description,
-        details: { jahr: input.jahr, monate },
-        amount: betrag,
-        text: `Arbeitszimmer ${input.jahr}: Jahrespauschale, ${monate.length} Monat${monate.length === 1 ? "" : "e"} (${monate.map(monatsName).join(", ")})`,
-      };
-    }
+    case "arbeitszimmer":
+      return prepareArbeitszimmer(tx, input, today);
     case "verpflegung": {
       if (input.date > today) throw new PauschaleError("Das Datum liegt in der Zukunft.");
       const mahlzeiten = { fruehstueck: input.fruehstueck, mittag: input.mittag, abend: input.abend };
