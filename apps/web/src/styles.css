@@ -1435,10 +1435,11 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Klare Kanten (#358): Griff und Nummer stehen in einer Vorspalte fester Breite, auch ohne Griff (eine Position) und an
    einer eingerückten Alternative, deren Vorspalte um den Einzug schmaler ist. Art.-Nr., Beschreibung, „Beschreibung
    ergänzen“, Zahlen, Meldungen und der Spaltenkopf beginnen so in jeder Position an derselben Kante (--inhalt) */
-.positionen-beleg-rahmen { --vorspalte-voll: calc(40px + 8px + 3em); --einzug: 32px; }
+/* Feste Pixel statt em: Der Spaltenkopf hat eine kleinere Schrift als die Positionen und braucht dieselbe Kante */
+.positionen-beleg-rahmen { --nummer-breite: 42px; --vorspalte-voll: calc(40px + 8px + var(--nummer-breite)); --einzug: 32px; }
 .positionen-beleg-rahmen .line-row.with-discount { --vorspalte: var(--vorspalte-voll); --inhalt: calc(var(--vorspalte) + 8px); }
 .positionen-beleg-rahmen .line-row.line-alternative { --vorspalte: calc(var(--vorspalte-voll) - var(--einzug)); margin-left: var(--einzug); }
-.line-vorspalte { display: grid; grid-template-columns: minmax(0, 1fr) 3em; gap: 8px; align-items: center; justify-items: start; }
+.line-vorspalte { display: grid; grid-template-columns: minmax(0, 1fr) var(--nummer-breite, 3em); gap: 8px; align-items: center; justify-items: start; }
 .line-vorspalte > .line-number { grid-column: 2; }
 .line-row.with-discount .line-title { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr); align-items: center; }
 .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(6.5em, 9em) minmax(0, 1fr) minmax(11em, 16em); }
@@ -1483,12 +1484,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-actions { grid-column: 1 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title, .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--vorspalte) minmax(0, 1fr); }
 /* Am Handy nimmt die Vorspalte nur die Reihe der Bezeichnung ein; darunter haben Beschreibung und Zahlen die ganze Breite */
-.positionen-beleg-rahmen[data-breite="handy"] { --vorspalte-voll: calc(40px + 4px + 2.5em); --einzug: 16px; }
-.positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { grid-template-columns: minmax(0, 1fr) 2.5em; gap: 4px; }
+.positionen-beleg-rahmen[data-breite="handy"] { --nummer-breite: 36px; --vorspalte-voll: calc(40px + 4px + var(--nummer-breite)); --einzug: 16px; }
+.positionen-beleg-rahmen[data-breite="handy"] .line-vorspalte { gap: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount { --inhalt: 0px; }
 /* Die Überschrift einer Gruppe steht am Handy bündig mit der Art.-Nr.: Nummer und Lücken wie in der schmaleren Vorspalte */
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head { column-gap: 4px; }
-.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head > .line-number { width: 2.5em; margin-right: 4px; }
+.positionen-beleg-rahmen .line-row.line-group-head > .line-number { width: var(--nummer-breite); }
+.positionen-beleg-rahmen[data-breite="handy"] .line-row.line-group-head > .line-number { margin-right: 4px; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > :is(.line-item, .combobox, .line-kind) { grid-column: -2 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-item { justify-self: start; max-width: 9em; }
 /* Artikelnummer (BT-155) als schmales Feld vor der Bezeichnung, wie die Spalte „Art.-Nr.“ im PDF; mit § 35a EStG die Kosten der Position dahinter */
