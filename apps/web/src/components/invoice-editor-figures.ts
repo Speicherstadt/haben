@@ -110,8 +110,9 @@ export function editorNumber(state: InvoiceEditorState, contact: InvoiceEditorPr
   } = state;
   const { contactId, kind, taxTreatment } = state;
   const term = Number(paymentTermDays);
-  const termValid = Number.isInteger(term) && term >= 0 && term <= 120;
-  const dueDate = invoiceDueDate(issueDate || initial.issueDate, termValid ? term : 0, bundesland);
+  const termValid = paymentTermDays.trim() !== "" && Number.isInteger(term) && term >= 0 && term <= 120;
+  // Bei ungültigem Zahlungsziel keine Fälligkeit statt des Rechnungsdatums (#2849)
+  const dueDate = termValid ? invoiceDueDate(issueDate || initial.issueDate, term, bundesland) : "";
   // Wie beim Festschreiben: Jahr und Monat aus dem Rechnungsdatum, nicht aus dem heutigen Tag
   const numberDate = issueDate || initial.issueDate;
   const circle = counterCircle(numberRunning, numberDate);
