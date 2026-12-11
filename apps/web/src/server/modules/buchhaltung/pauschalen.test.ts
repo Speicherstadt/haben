@@ -56,7 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     await expect(pauschalen.createPauschale(actor, { art: "homeoffice", month: "2019-05", tage: 1 }, today)).rejects.toThrow(/erst ab 2020/);
   });
 
-  it("rechnet Fahrten hin und zurück und Verpflegung mit gestellten Mahlzeiten", async () => {
+  it("rechnet Fahrten hin und zurück und kürzt Unternehmerverpflegung nicht um gestellte Mahlzeiten", async () => {
     const fahrt = await pauschalen.createPauschale(
       actor,
       { art: "fahrt", date: "2026-04-14", description: "Workshop Kunde, Karlsruhe", km: 42.5, fahrzeug: "pkw", hinUndZurueck: true },
@@ -73,13 +73,77 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
 
     const verpflegung = await pauschalen.createPauschale(
       actor,
-      { art: "verpflegung", date: "2026-04-15", description: "Kundenprojekt München", tag: "ganztag", fruehstueck: true },
+      { art: "verpflegung", date: "2026-04-15", description: "Kundenprojekt München", tag: "ganztag", ...{ fruehstueck: true } },
       today,
     );
-    expect(verpflegung.amount).toBe(2240);
-    await expect(
-      pauschalen.createPauschale(actor, { art: "verpflegung", date: "2026-04-16", description: "München", tag: "abreise", mittag: true, abend: true }, today),
-    ).rejects.toThrow(/keine Pauschale/);
+    expect(verpflegung.amount).toBe(2800);
+    const abreise = await pauschalen.createPauschale(
+      actor,
+      { art: "verpflegung", date: "2026-04-16", description: "München", tag: "abreise", ...{ mittag: true, abend: true } },
+      today,
+    );
+    expect(abreise.amount).toBe(1400);
+  });
+
+  // #676: Sätze aus dem BMF-Schreiben des Jahres; Beispiel und Beträge aus dem Schreiben vom 5. Dezember 2025 (BStBl I 2025 S. 2078)
+  it.each([
+    { kontenrahmen: "SKR04", versteuerung: "ist", aufwand: "6674", einlage: "2180" },
+    { kontenrahmen: "SKR03", versteuerung: "soll", aufwand: "4674", einlage: "1890" },
+  ])(
+    "bucht den ungekürzten Unternehmersatz auch bei Kundenfrühstück ($kontenrahmen/$versteuerung)",
+    async ({ kontenrahmen, versteuerung, aufwand, einlage }) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+      // Anreisetag Kopenhagen: 50 €, keine Arbeitnehmerkürzung (BMF 23.12.2014, Rn. 12).
+      const anreise = await pauschalen.createPauschale(
+        actor,
+        { art: "verpflegung", date: "2026-04-20", description: "Workshop, Kopenhagen", tag: "anreise", ausland: "Dänemark", ...{ fruehstueck: true } },
+        today,
+      );
+      expect(anreise.amount).toBe(5000);
+      expect(anreise.details).toMatchObject({ tag: "anreise", ausland: "Dänemark", quelle: expect.stringContaining("5. Dezember 2025") });
+      expect((await linesOf(anreise.journalEntryId)).map((l) => [l.account, l.debit, l.credit])).toEqual([
+        [aufwand, 5000, 0],
+        [einlage, 0, 5000],
+      ]);
+      const steuer = await sql`select count(*)::int as n from journal_lines where entry_id = ${anreise.journalEntryId} and tax_code is not null`;
+      expect(steuer[0]!.n).toBe(0);
+      const bern = await pauschalen.createPauschale(
+        actor,
+        // BMF 23.12.2014 Rn. 12 (EStH 2025, Anhang 16 XVII): kostenloses Kundenfrühstück kürzt die Pauschale des Unternehmers nicht.
+        { art: "verpflegung", date: "2026-04-21", description: "Workshop", tag: "ganztag", ausland: "Schweiz – Bern", ...{ fruehstueck: true } },
+        today,
+      );
+      expect(bern.amount).toBe(8200);
+      expect(bern.details).not.toHaveProperty("fruehstueck");
+      expect((await linesOf(bern.journalEntryId)).map((l) => [l.account, l.debit, l.credit])).toEqual([
+        [aufwand, 8200, 0],
+        [einlage, 0, 8200],
+      ]);
+      expect(await sql`select description from journal_entries where id = ${bern.journalEntryId}`).toEqual([
+        { description: "Verpflegung Workshop: Voller Tag (24 Stunden unterwegs), Schweiz – Bern" },
+      ]);
+      // Ein Ort, den das Schreiben des Jahres nicht nennt, und ein Jahr ohne Schreiben in Haben werden nicht gebucht
+      await expect(
+        pauschalen.createPauschale(actor, { art: "verpflegung", date: "2026-04-22", description: "Kunde", tag: "ganztag", ausland: "China – Chengdu" }, today),
+      ).rejects.toThrow(/keinen Satz aus dem BMF-Schreiben/);
+      await expect(
+        pauschalen.createPauschale(actor, { art: "verpflegung", date: "2019-04-22", description: "Kunde", tag: "ganztag", ausland: "Dänemark" }, today),
+      ).rejects.toThrow(/2019 keinen Satz/);
+      expect((await pauschalen.listPauschalen(2026)).auslandsorte).toContainEqual({ name: "Schweiz – Genf", gross: 7000, klein: 4700 });
+    },
+  );
+
+  it.each([
+    { ausland: "Mikronesien", amount: 4100 },
+    { ausland: "Grenada", amount: 6600 },
+  ])("bucht den im BMF-Fließtext zugeordneten Satz für $ausland", async ({ ausland, amount }) => {
+    const row = await pauschalen.createPauschale(
+      actor,
+      { art: "verpflegung", date: "2026-04-20", description: "Kundenprojekt", tag: "ganztag", ausland },
+      today,
+    );
+    expect(row.amount).toBe(amount);
+    expect(row.details).toMatchObject({ ausland });
   });
 
   it("storniert per Gegenzeile und Gegenbuchung, nur einmal", async () => {
