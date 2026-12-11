@@ -59,6 +59,22 @@ export function outsideBounds(value: string, min?: string, max?: string): boolea
   return Boolean((min && value < min) || (max && value > max));
 }
 
+/** Meldung für einen Tag außerhalb von `min` und `max`, mit den Grenzen, die gesetzt sind; sonst null */
+export function boundsError(value: string, min?: string, max?: string): string | null {
+  if (!parseIso(value) || !outsideBounds(value, min, max)) return null;
+  if (min && max) return `Wähle einen Tag vom ${formatDateInput(min)} bis ${formatDateInput(max)}.`;
+  return min ? `Wähle einen Tag ab dem ${formatDateInput(min)}.` : `Wähle einen Tag bis zum ${formatDateInput(max ?? "")}.`;
+}
+
+/**
+ * Was das Datumsfeld selbst am Feld meldet: getippter Text (`draft`), der kein Kalendertag ist, sonst ein Wert außerhalb
+ * der Grenzen; `today` steht als Beispiel in der Meldung.
+ */
+export function inputError(draft: string | null, value: string, min: string | undefined, max: string | undefined, today: string): string | null {
+  if (draft !== null && parseDateInput(draft) === null) return `Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa ${formatDateInput(today)}.`;
+  return boundsError(value, min, max);
+}
+
 /** Verschiebt ein ISO-Datum um Tage */
 export function addDays(value: string, days: number): string {
   const date = parseIso(value);

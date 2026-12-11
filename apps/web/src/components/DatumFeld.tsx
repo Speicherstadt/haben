@@ -1,9 +1,10 @@
-import { germanDay, MONTHS } from "@haben/core";
+import { germanDay } from "@haben/core";
 import { type InputHTMLAttributes, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { addMonths, formatDateInput, initialDay, keyStep, monthWeeks, outsideBounds, parseDateInput, parseIso } from "../lib/date-input.ts";
+import { formatDateInput, inputError, parseDateInput } from "../lib/date-input.ts";
 import { useTopLayer } from "../lib/use-top-layer.ts";
 import { FieldEnd, FieldIcon, fieldEndStyle } from "./FieldEnd.tsx";
 import { Icon } from "./Icon.tsx";
+import { Kalender } from "./DatumKalender.tsx";
 import { fieldNameOf, OptionSheet, useSheet } from "./OptionSheet.tsx";
 
 type FeldEigenschaften = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "defaultValue" | "type" | "min" | "max"> & {
@@ -12,30 +13,13 @@ type FeldEigenschaften = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" 
   defaultValue?: string;
   /** Der neue Wert; nach dem Leeren "" */
   onChange?: (wert: string) => void;
-  /** Grenzen als JJJJ-MM-TT: Tage davor bzw. danach sind im Kalender gesperrt; prüfen muss das Formular (`datumFehler`) */
+  /**
+   * Grenzen als JJJJ-MM-TT: Tage davor bzw. danach sind im Kalender gesperrt, ein getippter meldet sich beim Verlassen am
+   * Feld; prüfen muss das Formular trotzdem (`datumFehler`), denn ein Wert kann auch ungetippt außerhalb liegen
+   */
   min?: string;
   max?: string;
 };
-
-const tagesName = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const WOCHENTAGE = [
-  ["Mo", "Montag"],
-  ["Di", "Dienstag"],
-  ["Mi", "Mittwoch"],
-  ["Do", "Donnerstag"],
-  ["Fr", "Freitag"],
-  ["Sa", "Samstag"],
-  ["So", "Sonntag"],
-] as const;
-
-/** „Dienstag, 3. November 2026“: Name eines Tags im Kalender, enthält die sichtbare Zahl (WCAG 2.5.3) */
-function nameDesTags(tag: string): string {
-  const datum = parseIso(tag);
-  if (!datum) return tag;
-  const d = new Date(0);
-  d.setUTCFullYear(datum.year, datum.month - 1, datum.day);
-  return tagesName.format(d);
-}
 
 /**
  * Eingabefeld für ein Datum (JJJJ-MM-TT), als Kind von `Field` oder mit eigenem `aria-label`, im Aussehen von Haben statt
@@ -44,8 +28,10 @@ function nameDesTags(tag: string): string {
  *
  * Ein Textfeld mit TT.MM.JJJJ („3.11.2026“ und „03112026“ gehen auch), rechts darin der Knopf „Kalender öffnen“ nach
  * WAI-ARIA APG „Date Picker Dialog“: am Desktop ein Popover am Feld (`useTopLayer` wie die Auswahllisten), am Handy ein
- * Blatt von unten (`OptionSheet`). Gilt ein getippter Text als Datum, übernimmt das Feld ihn sofort; beim Verlassen zeigt
- * es wieder den Wert, ein unlesbarer Text fällt weg. Mit `name` geht der Wert in einem versteckten Feld mit dem Formular.
+ * Blatt von unten (`OptionSheet`). Gilt ein getippter Text als Datum, übernimmt das Feld ihn sofort. Ist er beim Verlassen
+ * kein Tag oder liegt der Tag außerhalb von `min` und `max`, bleibt der Text stehen, und das Feld meldet den Fehler selbst:
+ * Text darunter, `aria-invalid` und `setCustomValidity`, damit `useSubmitCheck` (und ohne `noValidate` der Browser) das
+ * Absenden aufhält. Mit `name` geht der Wert in einem versteckten Feld mit dem Formular.
  *
  * Solange ein Wert steht, zeigt es ein × zum Leeren (#2472). Pflicht-, gesperrte und schreibgeschützte Felder bleiben
  * ohne das ×.
@@ -78,8 +64,12 @@ export function DatumFeld({
   const icons: ReactNode[] = leerbar && wert ? [<FieldIcon key="leeren" label="Datum leeren" icon="close" onClick={leeren} />] : [];
   // Liest das Dokument: nur bei offenem Kalender, nie auf dem Server
   const kalenderName = offen ? fieldNameOf(feld.id, feld["aria-label"]) || "Datum" : "";
+  const eingabe = useEigenerFehler(eingabeRef, wert, min, max, feld["aria-invalid"]);
 
-  useBeimZuruecksetzen(eingabeRef, () => setStand(null));
+  useBeimZuruecksetzen(eingabeRef, () => {
+    setStand(null);
+    eingabe.verwerfen();
+  });
   useSchliesstDaneben(wurzelRef, offen && !blatt, () => setOffen(false));
 
   function setze(neu: string) {
@@ -87,8 +77,14 @@ export function DatumFeld({
     onChange?.(neu);
   }
 
+  /** Ein Wert aus Kalender oder × ersetzt, was getippt war, samt Fehler */
+  function waehle(neu: string) {
+    eingabe.verwerfen();
+    setze(neu);
+  }
+
   function leeren() {
-    setze("");
+    waehle("");
     eingabeRef.current?.focus();
   }
 
@@ -104,75 +100,126 @@ export function DatumFeld({
       max={max}
       tagRef={tagRef}
       waehle={(tag) => {
-        setze(tag);
+        waehle(tag);
         schliessen(true);
       }}
     />
   );
 
   return (
-    <div
-      ref={wurzelRef}
-      className="datumfeld"
-      // Platz für × und Kalender: --field-icons zählt beide
-      style={{ ...fieldEndStyle([...icons, "kalender"]), ...style }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !offen) return;
-        // Esc schließt nur den Kalender, nicht den Dialog, in dem das Feld steht. Im Blatt schließt es über dessen
-        // cancel-Ereignis, das preventDefault verhindern würde
-        event.stopPropagation();
-        if (blatt) return;
-        event.preventDefault();
-        schliessen(true);
-      }}
-      onBlur={(event) => {
-        // Tab aus dem Kalender hinaus schließt ihn wie die Monatsauswahl
-        const ziel = event.relatedTarget as Node | null;
-        if (offen && !blatt && ziel && !wurzelRef.current?.contains(ziel)) setOffen(false);
-      }}
-    >
-      {name && <input type="hidden" name={name} value={wert} />}
-      <DatumText
-        {...feld}
-        eingabeRef={eingabeRef}
-        wert={wert}
-        setze={setze}
-        placeholder={placeholder}
-        required={required}
-        disabled={disabled}
-        readOnly={readOnly}
-        oeffnen={() => setOffen(true)}
-      />
-      <FieldEnd
-        icons={[
-          ...icons,
-          <button
-            key="kalender"
-            type="button"
-            className="field-icon datumfeld-kalender"
-            aria-label="Kalender öffnen"
-            aria-haspopup="dialog"
-            aria-expanded={offen}
-            aria-controls={offen ? kalenderId : undefined}
-            disabled={disabled || readOnly}
-            onClick={() => setOffen(!offen)}
-          >
-            <Icon name="calendar" size={16} />
-          </button>,
-        ]}
-      />
-      {offen &&
-        (blatt ? (
-          <OptionSheet id={kalenderId} title={kalenderName} initialFocus={tagRef} returnFocus={eingabeRef} onClose={() => setOffen(false)}>
-            <div className="option-sheet-content">{kalender}</div>
-          </OptionSheet>
-        ) : (
-          <KalenderPopover id={kalenderId} label={`${kalenderName} wählen`} schliessen={() => setOffen(false)}>
+    <>
+      <div
+        ref={wurzelRef}
+        className="datumfeld"
+        // Platz für × und Kalender: --field-icons zählt beide
+        style={{ ...fieldEndStyle([...icons, "kalender"]), ...style }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !offen) return;
+          // Esc schließt nur den Kalender, nicht den Dialog, in dem das Feld steht. Im Blatt schließt es über dessen
+          // cancel-Ereignis, das preventDefault verhindern würde
+          event.stopPropagation();
+          if (blatt) return;
+          event.preventDefault();
+          schliessen(true);
+        }}
+        onBlur={(event) => {
+          // Tab aus dem Kalender hinaus schließt ihn wie die Monatsauswahl
+          const ziel = event.relatedTarget as Node | null;
+          if (offen && !blatt && ziel && !wurzelRef.current?.contains(ziel)) setOffen(false);
+        }}
+      >
+        {name && <input type="hidden" name={name} value={wert} />}
+        <DatumText
+          {...feld}
+          aria-invalid={eingabe.fehler ? true : feld["aria-invalid"]}
+          aria-describedby={[eingabe.fehler ? eingabe.fehlerId : undefined, feld["aria-describedby"]].filter(Boolean).join(" ") || undefined}
+          eingabeRef={eingabeRef}
+          wert={wert}
+          entwurf={eingabe.entwurf}
+          setEntwurf={eingabe.setEntwurf}
+          verlassen={eingabe.verlassen}
+          setze={setze}
+          placeholder={placeholder}
+          required={required}
+          disabled={disabled}
+          readOnly={readOnly}
+          oeffnen={() => setOffen(true)}
+        />
+        <FieldEnd
+          icons={[
+            ...icons,
+            <KalenderKnopf key="kalender" offen={offen} kalenderId={kalenderId} gesperrt={disabled || readOnly} umschalten={() => setOffen(!offen)} />,
+          ]}
+        />
+        {offen && (
+          <KalenderRahmen blatt={blatt} id={kalenderId} name={kalenderName} tagRef={tagRef} eingabeRef={eingabeRef} schliessen={() => setOffen(false)}>
             {kalender}
-          </KalenderPopover>
-        ))}
-    </div>
+          </KalenderRahmen>
+        )}
+      </div>
+      {eingabe.fehler && (
+        <span id={eingabe.fehlerId} className="field-error">
+          {eingabe.fehler}
+        </span>
+      )}
+    </>
   );
+}
+
+/** Der Knopf rechts im Feld, der den Kalender öffnet und schließt */
+function KalenderKnopf({ offen, kalenderId, gesperrt, umschalten }: { offen: boolean; kalenderId: string; gesperrt?: boolean; umschalten: () => void }) {
+  return (
+    <button
+      type="button"
+      className="field-icon datumfeld-kalender"
+      aria-label="Kalender öffnen"
+      aria-haspopup="dialog"
+      aria-expanded={offen}
+      aria-controls={offen ? kalenderId : undefined}
+      disabled={gesperrt}
+      onClick={umschalten}
+    >
+      <Icon name="calendar" size={16} />
+    </button>
+  );
+}
+
+/**
+ * Getippter Text und der Fehler, den das Feld selbst meldet (`inputError`): erst nach dem Verlassen, nicht schon beim
+ * Tippen, und als `setCustomValidity`, damit das Formular nicht mit dem Wert davor absendet. Die Grenzen meldet ein
+ * Formular nach dem Absenden selbst (`aria-invalid` von `Field`), dann nicht doppelt.
+ */
+function useEigenerFehler(
+  eingabeRef: RefObject<HTMLInputElement | null>,
+  wert: string,
+  min: string | undefined,
+  max: string | undefined,
+  formularMeldet: InputHTMLAttributes<HTMLInputElement>["aria-invalid"],
+) {
+  /** Getippter Text, solange das Feld ihn hat oder er kein Datum ist */
+  const [entwurf, setEntwurf] = useState<string | null>(null);
+  const [verlassen, setVerlassen] = useState(false);
+  const fehlerId = useId();
+  const eigener = verlassen ? inputError(entwurf, wert, min, max, germanDay(new Date())) : null;
+  const fehler = eigener && (entwurf !== null || !formularMeldet || formularMeldet === "false") ? eigener : null;
+
+  useEffect(() => {
+    eingabeRef.current?.setCustomValidity(fehler ?? "");
+  }, [eingabeRef, fehler]);
+
+  return {
+    entwurf,
+    setEntwurf,
+    fehler,
+    fehlerId,
+    /** Beim Verlassen: Fehler zeigen, wenn getippt wurde */
+    verlassen: () => setVerlassen(entwurf !== null || verlassen),
+    /** Ein Wert aus Kalender, × oder reset ersetzt den Text samt Fehler */
+    verwerfen: () => {
+      setEntwurf(null);
+      setVerlassen(false);
+    },
+  };
 }
 
 /** form.reset() setzt das Feld zurück, ohne ein Ereignis am Feld auszulösen: Dann zählt wieder defaultValue */
@@ -203,22 +250,26 @@ function useSchliesstDaneben(wurzelRef: RefObject<HTMLElement | null>, aktiv: bo
 
 /**
  * Das Textfeld: zeigt den Wert als TT.MM.JJJJ, solange nicht getippt wird. Gilt der getippte Text als Datum, übernimmt es
- * ihn sofort; beim Verlassen zeigt es wieder den Wert, ein unlesbarer Text fällt weg. Alt+Pfeil runter öffnet den Kalender
+ * ihn sofort; beim Verlassen zeigt es wieder den Wert, ein unlesbarer Text bleibt stehen. Alt+Pfeil runter öffnet den Kalender
  */
 function DatumText({
   eingabeRef,
   wert,
+  entwurf,
+  setEntwurf,
+  verlassen,
   setze,
   oeffnen,
   ...feld
 }: InputHTMLAttributes<HTMLInputElement> & {
   eingabeRef: RefObject<HTMLInputElement | null>;
   wert: string;
+  entwurf: string | null;
+  setEntwurf: (text: string | null) => void;
+  verlassen: () => void;
   setze: (wert: string) => void;
   oeffnen: () => void;
 }) {
-  /** Getippter Text, solange das Feld ihn hat */
-  const [entwurf, setEntwurf] = useState<string | null>(null);
   return (
     <input
       {...feld}
@@ -235,7 +286,10 @@ function DatumText({
         const gelesen = parseDateInput(text);
         if (gelesen !== null && gelesen !== wert) setze(gelesen);
       }}
-      onBlur={() => setEntwurf(null)}
+      onBlur={() => {
+        verlassen();
+        if (entwurf !== null && parseDateInput(entwurf) !== null) setEntwurf(null);
+      }}
       onKeyDown={(event) => {
         if (event.key === "ArrowDown" && event.altKey && !feld.disabled && !feld.readOnly) {
           event.preventDefault();
@@ -246,127 +300,41 @@ function DatumText({
   );
 }
 
+/** Am Handy ein Blatt von unten, sonst ein Popover am Feld */
+function KalenderRahmen({
+  blatt,
+  id,
+  name,
+  tagRef,
+  eingabeRef,
+  schliessen,
+  children,
+}: {
+  blatt: boolean;
+  id: string;
+  name: string;
+  tagRef: RefObject<HTMLButtonElement | null>;
+  eingabeRef: RefObject<HTMLInputElement | null>;
+  schliessen: () => void;
+  children: ReactNode;
+}) {
+  return blatt ? (
+    <OptionSheet id={id} title={name} initialFocus={tagRef} returnFocus={eingabeRef} onClose={schliessen}>
+      <div className="option-sheet-content">{children}</div>
+    </OptionSheet>
+  ) : (
+    <KalenderPopover id={id} label={`${name} wählen`} schliessen={schliessen}>
+      {children}
+    </KalenderPopover>
+  );
+}
+
 /** Der Kalender am Desktop: Popover in der obersten Ebene am Feld; ist das Feld aus dem Bild gerollt, schließt er */
 function KalenderPopover({ id, label, schliessen, children }: { id: string; label: string; schliessen: () => void; children: ReactNode }) {
   const ref = useTopLayer(schliessen);
   return (
     <div ref={ref} id={id} popover="manual" role="dialog" aria-label={label} className="combobox-popup datumfeld-popup">
       {children}
-    </div>
-  );
-}
-
-/**
- * Monat mit Wechsel und Tagesraster (Montag zuerst). Der Fokus steht auf einem Tag (wandernder `tabIndex`): dem gewählten,
- * sonst heute, in die Grenzen gerückt. Tasten nach `keyStep`; Enter und Leertaste wählen über den Knopf selbst.
- */
-function Kalender({
-  wert,
-  min,
-  max,
-  tagRef,
-  waehle,
-}: {
-  wert: string;
-  min?: string;
-  max?: string;
-  tagRef: RefObject<HTMLButtonElement | null>;
-  waehle: (tag: string) => void;
-}) {
-  const heute = germanDay(new Date());
-  const [fokus, setFokus] = useState(() => initialDay(wert, heute, min, max));
-  // Nur nach einer Taste im Raster wandert der Fokus mit; der Monatswechsel per Knopf lässt ihn auf dem Knopf
-  const fokusFolgt = useRef(false);
-  const titelId = useId();
-  const { year, month } = parseIso(fokus) ?? { year: 0, month: 1 };
-  const monatsErster = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-01`;
-
-  useEffect(() => {
-    tagRef.current?.focus({ preventScroll: true });
-  }, [tagRef]);
-
-  useEffect(() => {
-    if (!fokusFolgt.current) return;
-    fokusFolgt.current = false;
-    tagRef.current?.focus({ preventScroll: true });
-  });
-
-  function blaettern(schritt: number) {
-    const neu = addMonths(fokus, schritt);
-    setFokus(min && neu < min ? min : max && neu > max ? max : neu);
-  }
-
-  return (
-    <div className="datumfeld-kalender-inhalt">
-      <div className="month-picker-header">
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon btn-sm"
-          aria-label="Vorheriger Monat"
-          disabled={Boolean(min && monatsErster <= min)}
-          onClick={() => blaettern(-1)}
-        >
-          <Icon name="chevron-left" size={16} />
-        </button>
-        <span id={titelId} className="month-picker-year" aria-live="polite">
-          {MONTHS[month - 1]} {year}
-        </span>
-        <button
-          type="button"
-          className="btn btn-ghost btn-icon btn-sm"
-          aria-label="Nächster Monat"
-          disabled={Boolean(max && addMonths(monatsErster, 1) > max)}
-          onClick={() => blaettern(1)}
-        >
-          <Icon name="chevron-right" size={16} />
-        </button>
-      </div>
-      <table className="datumfeld-raster" aria-labelledby={titelId}>
-        <thead>
-          <tr>
-            {WOCHENTAGE.map(([kurz, lang]) => (
-              <th key={kurz} scope="col" abbr={lang}>
-                {kurz}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody
-          onKeyDown={(event) => {
-            const neu = keyStep(fokus, event.key, event.shiftKey, min, max);
-            if (neu === null) return;
-            event.preventDefault();
-            fokusFolgt.current = true;
-            setFokus(neu);
-          }}
-        >
-          {monthWeeks(year, month).map((woche) => (
-            <tr key={woche.find(Boolean)}>
-              {woche.map((tag, stelle) =>
-                tag === null ? (
-                  <td key={stelle} />
-                ) : (
-                  <td key={tag}>
-                    <button
-                      ref={tag === fokus ? tagRef : undefined}
-                      type="button"
-                      className="datumfeld-tag"
-                      tabIndex={tag === fokus ? 0 : -1}
-                      aria-label={nameDesTags(tag)}
-                      aria-pressed={tag === wert}
-                      aria-current={tag === heute ? "date" : undefined}
-                      disabled={outsideBounds(tag, min, max)}
-                      onClick={() => waehle(tag)}
-                    >
-                      {Number(tag.slice(-2))}
-                    </button>
-                  </td>
-                ),
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, formatDateInput, initialDay, keyStep, monthWeeks, parseDateInput } from "./date-input.ts";
+import { addMonths, inputError, formatDateInput, boundsError, initialDay, keyStep, monthWeeks, parseDateInput } from "./date-input.ts";
 
 describe("parseDateInput", () => {
   it("liest deutsche Eingaben mit und ohne Nullen, Trenner der Zifferntastatur und ISO", () => {
@@ -50,5 +50,24 @@ describe("Kalender", () => {
   it("öffnet auf dem gewählten Tag, sonst heute, in die Grenzen gerückt", () => {
     expect(initialDay("2026-03-01", "2026-12-09")).toBe("2026-03-01");
     expect(initialDay("", "2026-12-09", undefined, "2026-11-14")).toBe("2026-11-14");
+  });
+});
+
+describe("Fehler am Feld", () => {
+  it("nennt die Grenzen, die gesetzt sind", () => {
+    expect(boundsError("2025-12-31", "2026-01-01", "2026-11-14")).toBe("Wähle einen Tag vom 01.01.2026 bis 14.11.2026.");
+    expect(boundsError("2025-12-31", "2026-01-01")).toBe("Wähle einen Tag ab dem 01.01.2026.");
+    expect(boundsError("2026-11-15", undefined, "2026-11-14")).toBe("Wähle einen Tag bis zum 14.11.2026.");
+    expect(boundsError("2026-11-14", "2026-01-01", "2026-11-14")).toBeNull();
+    expect(boundsError("", "2026-01-01", "2026-11-14")).toBeNull();
+  });
+
+  it("meldet getippten Text, der kein Tag ist, vor den Grenzen", () => {
+    const kein = "Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa 03.11.2026.";
+    expect(inputError("31.04.2026", "2026-05-01", undefined, undefined, "2026-11-03")).toBe(kein);
+    expect(inputError("abc", "", "2026-01-01", "2026-12-31", "2026-11-03")).toBe(kein);
+    expect(inputError(null, "2027-01-01", "2026-01-01", "2026-12-31", "2026-11-03")).toBe("Wähle einen Tag vom 01.01.2026 bis 31.12.2026.");
+    expect(inputError(null, "2026-05-01", "2026-01-01", "2026-12-31", "2026-11-03")).toBeNull();
+    expect(inputError("", "", "2026-01-01", "2026-12-31", "2026-11-03")).toBeNull();
   });
 });

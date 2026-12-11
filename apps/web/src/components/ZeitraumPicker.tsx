@@ -1,6 +1,7 @@
 import { currentYear, MONTHS, type Zeitraum } from "@haben/core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { istZeitraum, jahrZeitraum, type ListenZeitraum, monatZeitraum, quartalZeitraum, zeitraumText } from "../lib/listen-zeitraum.ts";
+import { feldMitEigenemFehler } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -129,6 +130,12 @@ function EigenerZeitraum({ zeitraum, waehle }: { zeitraum: ListenZeitraum; waehl
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        // Ein getippter Text, der kein Datum ist, meldet sich am Feld; hier gälte sonst der Wert davor
+        const eigenerFehler = feldMitEigenemFehler(event.currentTarget);
+        if (eigenerFehler) {
+          eigenerFehler.focus();
+          return;
+        }
         const daten = new FormData(event.currentTarget);
         const von = String(daten.get("von") ?? "") || undefined;
         const bis = String(daten.get("bis") ?? "") || undefined;

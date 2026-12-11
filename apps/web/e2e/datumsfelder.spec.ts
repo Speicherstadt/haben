@@ -44,3 +44,42 @@ test("bei 320px steht das ganze Datum im Zeitraum, der Kalender wählt per Tasta
   await expect(von).toHaveValue("04.11.2026");
   await expect(von).toBeFocused();
 });
+
+test("ein Text, der kein Datum ist, bleibt stehen, meldet sich am Feld und hält das Absenden auf", async ({ page }) => {
+  await gehe(page, "/belege?von=2026-11-03&bis=2026-12-24");
+  await page.getByRole("button", { name: /bis/ }).click();
+  const von = page.getByLabel("Von", { exact: true });
+  await von.fill("31.04.2026");
+  await von.press("Tab");
+  await expect(von).toHaveValue("31.04.2026");
+  await expect(von).toHaveAttribute("aria-invalid", "true");
+  await expect(von).toHaveAccessibleDescription(/^Trag ein gültiges Datum als TT\.MM\.JJJJ ein/);
+  await page.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(von).toBeFocused();
+  expect(new URL(page.url()).searchParams.get("von")).toBe("2026-11-03");
+  // Sobald der Text ein Tag ist, verschwindet die Meldung
+  await von.fill("01.11.2026");
+  await expect(von).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/Trag ein gültiges Datum/)).toHaveCount(0);
+});
+
+test("Formular mit Prüfung beim Absenden speichert nicht mit dem alten Datum", async ({ page }) => {
+  await gehe(page, "/rechnungen/neu");
+  const feld = page.getByLabel("Rechnungsdatum");
+  await feld.fill("abc");
+  await page.getByLabel("Zahlungsziel in Tagen").fill("21");
+  await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
+  await expect(feld).toBeFocused();
+  await expect(feld).toHaveValue("abc");
+  await expect(feld).toHaveAccessibleDescription(/Trag ein gültiges Datum als TT\.MM\.JJJJ ein/);
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+});
+
+test("ein getippter Tag außerhalb der Grenzen meldet sich beim Verlassen am Feld", async ({ page }) => {
+  await gehe(page, "/buchungen/neu");
+  const feld = page.getByLabel("Datum", { exact: true });
+  await feld.fill("31.12.2099");
+  await feld.press("Tab");
+  await expect(feld).toHaveAttribute("aria-invalid", "true");
+  await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
+});
