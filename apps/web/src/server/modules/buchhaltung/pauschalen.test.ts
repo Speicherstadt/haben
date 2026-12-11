@@ -101,6 +101,29 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     expect(euer.figures.tagespauschale).toBe(6_000);
   });
 
+  // Entscheidung des Maintainers zu #2391: Die Jahrespauschale gibt es erst ab dem 31.12. des Jahres. Vorher steht nicht
+  // fest, in welchen Monaten das Arbeitszimmer der Mittelpunkt war (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 4 EStG: Kürzung je
+  // vollem Kalendermonat), und gebucht wird sie ohnehin zum 31.12.
+  it.each([
+    ["SKR03", "4288"],
+    ["SKR04", "6348"],
+  ] as const)("%s: bucht die Jahrespauschale erst ab dem 31.12. des Jahres, auf %s (#2391)", async (kontenrahmen, konto) => {
+    await sql`update company set kontenrahmen = ${kontenrahmen}`;
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2026, monate: alleMonate }, "2026-12-30")).rejects.toThrow(
+      "Die Jahrespauschale 2026 kannst du ab dem 31.12.2026 buchen. Erst dann steht fest, in welchen Monaten das Arbeitszimmer der Mittelpunkt deiner Arbeit war.",
+    );
+    await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, "2026-12-31")).rejects.toThrow(
+      /ab dem 31\.12\.2027/,
+    );
+    expect(await sql`select 1 from pauschalen`).toHaveLength(0);
+
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2026, monate: alleMonate }, "2026-12-31");
+    expect(await linesOf(row.journalEntryId!)).toEqual([
+      { date: "2026-12-31", locked: true, account: konto, debit: 126_000, credit: 0 },
+      { date: "2026-12-31", locked: true, account: kontenrahmen === "SKR03" ? "1890" : "2180", debit: 0, credit: 126_000 },
+    ]);
+  });
+
   // Der Buchungstext steht im Journal, im DATEV-Export und in der Liste: Monatsnamen mit echtem Umlaut
   it("nennt die Monate der Jahrespauschale im Buchungstext mit ihrem Namen (#2391)", async () => {
     const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [3, 4] }, today);
