@@ -24,7 +24,7 @@ export function ohneCode(text: string): string {
  */
 function nummernNach(text: string, stichwort: string): number[] {
   const muster = new RegExp(`(?<!\\bnicht(?:\\s+[\\p{L}-]+){0,2}\\s+)\\b${stichwort}:?\\s+(#\\d+(?:\\s*(?:,|und|&)\\s*#\\d+)*)`, "giu");
-  const nummern = [...text.matchAll(muster)].flatMap((treffer) => [...treffer[1].matchAll(/#(\d+)/g)].map((nummer) => Number(nummer[1])));
+  const nummern = [...text.matchAll(muster)].flatMap((treffer) => [...treffer[1]!.matchAll(/#(\d+)/g)].map((nummer) => Number(nummer[1])));
   return [...new Set(nummern)];
 }
 
@@ -91,7 +91,7 @@ export function istFertigeVersion(tag: string): boolean {
 export function vorigeFertigeVersion(tags: string[], tag: string): string | null {
   const zahl = (t: string) => (FERTIG.exec(t)?.slice(1) ?? []).map(Number);
   const kleiner = (a: number[], b: number[]) => {
-    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i];
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
     return false;
   };
   const aktuell = zahl(tag);
@@ -102,7 +102,7 @@ export function vorigeFertigeVersion(tags: string[], tag: string): string | null
 
 /** Nummer des Pull Requests aus der ersten Zeile eines Squash-Commits („… (#1441)“), sonst null */
 export function prNummer(nachricht: string): number | null {
-  const pr = /\(#(\d+)\)\s*$/.exec(nachricht.split("\n")[0])?.[1];
+  const pr = /\(#(\d+)\)\s*$/.exec(nachricht.split("\n")[0]!)?.[1];
   return pr ? Number(pr) : null;
 }
 
