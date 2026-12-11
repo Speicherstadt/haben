@@ -81,4 +81,11 @@ describe("Behandlung „steuerfrei mit Vorsteuerabzug“", () => {
     expect(classifyTurnover(outgoingTaxClassification(T, null)).decision).toBe("unknown");
     expect(outgoingTaxDetailConflict(T, details, { ...details, exemption: { number: "3" } })).toBe("exemption");
   });
+
+  it("Gesamtumsatz: § 4 Nr. 3 bis 7 mit eigenem Hinweis zählt auch ohne Zuordnung mit (§ 19 Abs. 2 Satz 1 zieht Nr. 2 bis 7 nie ab)", () => {
+    // https://www.gesetze-im-internet.de/ustg_1980/__19.html: abgezogen werden nur § 4 Nr. 8 Buchst. i, Nr. 9 Buchst. b, Nr. 11 bis 29
+    // und Hilfsumsätze nach Nr. 8 Buchst. a bis h, Nr. 9 Buchst. a und Nr. 10. „Andere Vorschrift“ im Editor setzt keine Zuordnung.
+    const eigenerHinweis = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
+    expect(classifyTurnover(outgoingTaxClassification(T, eigenerHinweis)).decision).toBe("included");
+  });
 });
