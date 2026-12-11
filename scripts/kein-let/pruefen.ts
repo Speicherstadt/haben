@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Allowed, allowedList } from "../altstellen/altstellen.ts";
-import { entbehrlicheAltstellen, letDeklarationen, neueLet } from "./regel.ts";
+import { entbehrlicheAltstellen, istTestcode, letDeklarationen, neueLet } from "./regel.ts";
 
 /*
- * Prüft alle .ts, .tsx, .js und .mjs im Repository auf `let` (regel.ts). Läuft mit `bun run lint`: Fehler für neue
+ * Prüft alle .ts, .tsx, .js und .mjs im Repository außer Testcode auf `let` (regel.ts). Läuft mit `bun run lint`: Fehler für neue
  * Stellen, die nicht in altstellen.json stehen, Hinweise ohne Abbruch.
  * `--aufraeumen` nimmt geräumte Stellen aus altstellen.json; `--erfassen` nimmt alle heutigen auf (nur bei der Einführung).
  */
@@ -44,10 +44,10 @@ function sourceFiles(dir: string): string[] {
 }
 
 const found = Object.fromEntries(
-  sourceFiles(root).map((file) => {
-    const path = relative(root, file);
-    return [path, letDeklarationen(path, readFileSync(file, "utf8"))];
-  }),
+  sourceFiles(root)
+    .map((file) => relative(root, file).split(sep).join("/"))
+    .filter((path) => !istTestcode(path))
+    .map((path) => [path, letDeklarationen(path, readFileSync(join(root, path), "utf8"))]),
 );
 const allowed: Allowed = JSON.parse(readFileSync(listFile, "utf8"));
 

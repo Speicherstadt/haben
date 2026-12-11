@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entbehrlicheAltstellen, letDeklarationen, neueLet } from "./regel.ts";
+import { entbehrlicheAltstellen, istTestcode, letDeklarationen, neueLet } from "./regel.ts";
 
 describe("letDeklarationen", () => {
   it("findet let in jeder Form, mit Zeile und den Namen ohne Typangabe", () => {
@@ -62,7 +62,7 @@ describe("neueLet", () => {
     const reports = neueLet(found, { "a.ts": { "let i": 1 } });
     expect(reports.map((r) => r.file)).toEqual(["a.ts:1", "a.ts:5", "a.ts:9"]);
     expect(reports[2]?.message).toContain("`let summe`");
-    expect(reports[2]?.message).toContain("map/filter/reduce/Array.from");
+    expect(reports[2]?.message).toContain("zuerst eine Funktion extrahieren, die den Wert zurückgibt");
   });
 
   it("meldet let in einer Datei, die nicht in der Liste steht", () => {
@@ -75,5 +75,38 @@ describe("entbehrlicheAltstellen", () => {
     const reports = entbehrlicheAltstellen({ "a.ts": [{ line: 1, declaration: "let i" }] }, { "a.ts": { "let i": 2 }, "weg.ts": { "let x": 1 } });
     expect(reports.map((r) => r.file)).toEqual(["a.ts", "weg.ts"]);
     expect(reports[0]?.message).toContain("scripts/kein-let/pruefen.ts --aufraeumen");
+  });
+});
+
+describe("istTestcode", () => {
+  it("lässt Tests, Testhelfer, Testdaten und die Konfiguration von Vitest und Playwright aus", () => {
+    const testcode = [
+      "apps/web/src/lib/geld.test.ts",
+      "deploy/instanzen/basis.review.test.ts",
+      "apps/web/src/components/Feld.test.tsx",
+      "apps/web/e2e/rechnungen.spec.ts",
+      "apps/web/e2e/durchlaeufe.ts",
+      "apps/web/src/test-fixtures/gesamtumsatz.ts",
+      "packages/elster/test-fixtures/worker-crash.mjs",
+      "apps/web/src/server/test-db.ts",
+      "packages/import/src/fints/testbank-auszuege.ts",
+      "apps/web/src/server/modules/belege/own-invoice-fixtures.ts",
+      "apps/web/src/server/modules/mail/graph/zertifikat-testhilfe.ts",
+      "packages/elster/src/lstb.testdaten.ts",
+      "vitest.config.ts",
+      "apps/web/playwright.sso-only.config.ts",
+    ];
+    expect(testcode.filter((pfad) => !istTestcode(pfad))).toEqual([]);
+  });
+
+  it("prüft Produktionscode, auch mit „test“ mitten im Namen", () => {
+    const produktion = [
+      "apps/web/src/server/modules/stammdaten/layout-test-pdf.ts",
+      "packages/elster/src/fake-client.ts",
+      "apps/web/src/routes/_app/rechnungen/index.tsx",
+      "scripts/kein-let/pruefen.ts",
+      "apps/web/src/lib/attestiert.ts",
+    ];
+    expect(produktion.filter(istTestcode)).toEqual([]);
   });
 });
