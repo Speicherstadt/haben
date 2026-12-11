@@ -72,16 +72,11 @@ export function istDatevSteuerkonto(kontenrahmen: Kontenrahmen, account: string)
   return DATEV_STEUERKONTEN[kontenrahmen].some(([von, bis]) => n >= von && n <= bis);
 }
 
-/** Verrechnungskonten je Kontenrahmen, einmal gebaut */
-const KONTEN = new Map<Kontenrahmen, ReadonlySet<string>>();
-function verrechnungskonten(kontenrahmen: Kontenrahmen) {
-  let k = KONTEN.get(kontenrahmen);
-  if (!k) {
-    k = new Set(ustVerrechnungskonten(kontenrahmen));
-    KONTEN.set(kontenrahmen, k);
-  }
-  return k;
-}
+/** Verrechnungskonten je Kontenrahmen */
+const VERRECHNUNG: Readonly<Record<Kontenrahmen, ReadonlySet<string>>> = {
+  SKR03: new Set(ustVerrechnungskonten("SKR03")),
+  SKR04: new Set(ustVerrechnungskonten("SKR04")),
+};
 
 /**
  * Ob eine Buchung nur Steuersalden verrechnet: Alle Zeilen stehen auf Steuer- oder Verrechnungskonten, mindestens eine auf
@@ -90,6 +85,6 @@ function verrechnungskonten(kontenrahmen: Kontenrahmen) {
  * haben.
  */
 export function istUstVerrechnung(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[]): boolean {
-  const verrechnung = verrechnungskonten(kontenrahmen);
+  const verrechnung = VERRECHNUNG[kontenrahmen];
   return zeilen.some((z) => verrechnung.has(z.account)) && zeilen.every((z) => verrechnung.has(z.account) || istDatevSteuerkonto(kontenrahmen, z.account));
 }
