@@ -69,7 +69,11 @@ export function Kalender({
 
   function blaettern(schritt: number) {
     const neu = addMonths(fokus, schritt);
-    setFokus(min && neu < min ? min : max && neu > max ? max : neu);
+    const ziel = min && neu < min ? min : max && neu > max ? max : neu;
+    // Sperrt sich der Pfeil an der Grenze, verlöre er den Fokus (und Esc das Feld): dann auf den Tag
+    const erster = `${ziel.slice(0, 7)}-01`;
+    if ((schritt < 0 && min && erster <= min) || (schritt > 0 && max && addMonths(erster, 1) > max)) fokusNach.current = tagRef;
+    setFokus(ziel);
   }
 
   function zeigeTage(neu: string | null) {
