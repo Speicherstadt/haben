@@ -1,4 +1,4 @@
-import { lastMonthOfPeriod, periodRange, type Cents, type JournalKennzahlen, type VatPeriod, type Versteuerung } from "@haben/core";
+import { isQuarter, lastMonthOfPeriod, periodRange, quarterOfMonth, type Cents, type JournalKennzahlen, type VatPeriod, type Versteuerung } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
 import { leistungstag, nachLeistungBisZurRueckzahlung } from "../rechnungen/index.ts";
 import { kleinunternehmerHistory, lastDayOfMonth } from "../stammdaten/index.ts";
@@ -36,14 +36,15 @@ const STEUERFREI_AB = "2025-01-01";
 /**
  * Kleinunternehmer: Entscheidend ist der Anfang der Kette. Anzahlungen zählen nicht, auch nicht ihr Storno, ihre Korrektur
  * und deren Storno, das auf die Korrektur verweist (cancelInvoice), und Leistungen vor 2025 nicht. Eine Minderung (Storno,
- * Korrektur, Ausbuchung) in einem regelbesteuerten Zeitraum zählt nicht, wenn die Leistung in die Zeit als Kleinunternehmer
- * fiel (`kleinunternehmerAm`, Stand am Ende des Tages).
+ * Korrektur, Ausbuchung) in einem regelbesteuerten Zeitraum zählt nicht, wenn der Zeitraum der Leistung ohne Voranmeldung
+ * blieb (`ohneVoranmeldung`: am Ende als Kleinunternehmer). Stand die Leistung in einer, etwa im Monat des Wechsels, mindert
+ * sie Kz 48 wie sonst (Review #2851).
  */
-function kleinunternehmerZaehlt(regelbesteuert: boolean, kleinunternehmerAm: (date: string) => boolean): { rechnung: Zaehlt; minderung: Zaehlt } {
+function kleinunternehmerZaehlt(regelbesteuert: boolean, ohneVoranmeldung: (leistungstag: string) => boolean): { rechnung: Zaehlt; minderung: Zaehlt } {
   const anfangZaehlt = async (r: Rechnung, taxes: Taxes, minderung: boolean) => {
     const anfang = await taxes.original(r);
     if (anfang.advanceType === "anzahlung" || leistungstag(anfang) < STEUERFREI_AB) return false;
-    return !(minderung && regelbesteuert && kleinunternehmerAm(leistungstag(anfang)));
+    return !(minderung && regelbesteuert && ohneVoranmeldung(leistungstag(anfang)));
   };
   return {
     rechnung: (r, taxes) => anfangZaehlt(r, taxes, r.kind !== "rechnung"),
@@ -59,7 +60,13 @@ async function kleinunternehmerUmsaetze(period: VatPeriod, revenue: readonly Rev
   // Stand am Ende des Zeitraums, wie die Voranmeldung ihn liest (vat-figures.ts)
   const am = await kleinunternehmerHistory(q);
   const { year, month } = lastMonthOfPeriod(period);
-  const zaehlt = kleinunternehmerZaehlt(!am(lastDayOfMonth(year, month)), am);
+  // Der Zeitraum der Leistung in derselben Länge (Monat oder Quartal), mit seinem Stand am Ende
+  const ende = (date: string) => {
+    const monat = { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
+    const letzter = lastMonthOfPeriod(isQuarter(period) ? { ...monat, month: quarterOfMonth(monat.month) } : monat);
+    return lastDayOfMonth(letzter.year, letzter.month);
+  };
+  const zaehlt = kleinunternehmerZaehlt(!am(lastDayOfMonth(year, month)), (leistungstag) => am(ende(leistungstag)));
   return [
     ...ohneRechnung,
     ...(await rechnungenNachLeistung(period, ["kleinunternehmer"], zaehlt.rechnung, q)),
