@@ -139,8 +139,8 @@ export function KontoSchritt({
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (neu && !werte.name.trim()) return setFehler("Gib dem Konto einen Namen.");
-    if (neu && provider === "amazon" && !werte.marketplace) return setFehler("Wähle den Marktplatz.");
+    if (neu && !werte.name.trim()) return setFehler("Name fehlt.");
+    if (neu && provider === "amazon" && !werte.marketplace) return setFehler("Marktplatz fehlt.");
     if (neu && hatMarktplatzKonto(daten.alleKonten, provider, werte.marketplace)) return setRueckfrage(true);
     void weiter();
   }

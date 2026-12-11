@@ -215,9 +215,9 @@ function zahlenLesen(w: MitarbeiterWerte, t: Texte) {
     kinderfreibetraege: lesen(
       freibetraege !== null && freibetraege <= 20_000 && freibetraege % 500 === 0 ? freibetraege : null,
       w.kinderfreibetraege,
-      "Kinderfreibeträge muss eine Zahl zwischen 0 und 20 in Schritten von 0,5 sein.",
+      "Zahl der Kinderfreibeträge muss zwischen 0 und 20 liegen, in Schritten von 0,5.",
     ),
-    kinderUnter25: lesen(kinder, w.kinderUnter25, "Kinder unter 25 muss eine ganze Zahl zwischen 0 und 20 sein."),
+    kinderUnter25: lesen(kinder, w.kinderUnter25, "Zahl der Kinder unter 25 muss eine ganze Zahl zwischen 0 und 20 sein."),
   };
 }
 

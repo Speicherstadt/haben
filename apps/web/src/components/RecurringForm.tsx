@@ -232,9 +232,9 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
     endDate: !v.endDate
       ? null
       : !isRecurringCalendarDate(v.endDate)
-        ? calendarDateError("Endet nach dem")
+        ? calendarDateError("Ende")
         : v.endDate < v.nextDate
-          ? "Endet nach dem darf nicht vor der nächsten Rechnung liegen."
+          ? "Ende darf nicht vor der nächsten Rechnung liegen."
           : null,
     term: !validTerm
       ? "Zahlungsziel in Tagen muss eine ganze Zahl zwischen 0 und 120 sein."

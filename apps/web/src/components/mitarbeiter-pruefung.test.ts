@@ -94,7 +94,7 @@ describe("Prüfung des Mitarbeiterformulars", () => {
   });
 
   it("Kinderfreibeträge von 0 bis 20 in Schritten von 0,5", () => {
-    const meldung = "Kinderfreibeträge muss eine Zahl zwischen 0 und 20 in Schritten von 0,5 sein.";
+    const meldung = "Zahl der Kinderfreibeträge muss zwischen 0 und 20 liegen, in Schritten von 0,5.";
     for (const kinderfreibetraege of ["0,3", "20,5", "-1", "eins"])
       expect(pruefen({}, { kinderfreibetraege }).fehler.kinderfreibetraege, kinderfreibetraege).toBe(meldung);
     expect(pruefen({}, { kinderfreibetraege: "1,5" }).werte.kinderfreibetraege).toBe(1500);
@@ -103,7 +103,7 @@ describe("Prüfung des Mitarbeiterformulars", () => {
 
   it("Kinder unter 25 als ganze Zahl bis 20, nicht zusammen mit dem Zuschlag für Kinderlose", () => {
     for (const kinderUnter25 of ["21", "2,5", "-1", "zwei"])
-      expect(pruefen({}, { kinderUnter25 }).fehler.kinderUnter25, kinderUnter25).toBe("Kinder unter 25 muss eine ganze Zahl zwischen 0 und 20 sein.");
+      expect(pruefen({}, { kinderUnter25 }).fehler.kinderUnter25, kinderUnter25).toBe("Zahl der Kinder unter 25 muss eine ganze Zahl zwischen 0 und 20 sein.");
     expect(pruefen({}, { kinderUnter25: "" }).werte.kinderUnter25).toBe(0);
     expect(pruefen({}, { kinderUnter25: " 3 " }).werte.kinderUnter25).toBe(3);
     expect(pruefen({ kinderlosenzuschlag: true }, { kinderUnter25: "1" }).fehler.kinderlosenzuschlag).toBe(

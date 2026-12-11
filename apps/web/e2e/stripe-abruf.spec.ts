@@ -397,7 +397,7 @@ test("Amazon mit Datei: Konto mit Marktplatz, Anleitung, Import, Ergebnis und zu
   const konto = page.getByRole("form", { name: "Konto" });
   // Ohne Marktplatz geht es nicht weiter
   await konto.getByRole("button", { name: "Weiter" }).click();
-  await expect(konto.getByRole("alert")).toHaveText("Wähle den Marktplatz.");
+  await expect(konto.getByRole("alert")).toHaveText("Marktplatz fehlt.");
   await konto.getByLabel("Marktplatz").selectOption("Amazon.de");
   await expect(konto.getByLabel("Name", { exact: true })).toHaveValue("Amazon.de");
   expect(await axeVerstoesse(page), "Einrichtung mit Datei, Schritt Konto").toEqual([]);

@@ -10,7 +10,7 @@ const errorMessages: Partial<Record<string, string>> = {
   INVALID_PASSWORD: "Das bisherige Passwort stimmt nicht.",
   PASSWORD_TOO_SHORT: `Das neue Passwort muss mindestens ${PASSWORT_MIN} Zeichen lang sein.`,
   PASSWORD_TOO_LONG: "Das neue Passwort darf höchstens 128 Zeichen lang sein.",
-  PASSWORD_UNCHANGED: "Wähle ein anderes neues Passwort.",
+  PASSWORD_UNCHANGED: "Das neue Passwort muss sich vom bisherigen unterscheiden.",
   CREDENTIAL_ACCOUNT_NOT_FOUND: "Für dieses Konto ist kein Passwort hinterlegt.",
 };
 

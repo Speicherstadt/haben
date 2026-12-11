@@ -296,8 +296,8 @@ export function dauerbelegErrors(
     supplier: v.supplierName.trim() === "" ? "Lieferant fehlt." : null,
     category: v.category === "" ? "Kategorie fehlt." : null,
     nextDate: v.nextDate ? null : `${isNew ? "Erster" : "Nächster"} Beleg am fehlt.`,
-    endDate: v.endDate && v.endDate < v.nextDate ? `Endet nach dem darf nicht vor dem ${formatDateInput(v.nextDate)} liegen.` : null,
-    due: Number.isInteger(due) && due >= 0 && due <= 120 ? null : "Fällig Tage nach dem Termin muss eine ganze Zahl zwischen 0 und 120 sein.",
+    endDate: v.endDate && v.endDate < v.nextDate ? `Ende darf nicht vor dem ${formatDateInput(v.nextDate)} liegen.` : null,
+    due: Number.isInteger(due) && due >= 0 && due <= 120 ? null : "Fälligkeit muss eine ganze Zahl von 0 bis 120 Tagen sein.",
     file: fileMissing ? "Vertrag oder Dauerrechnung fehlt." : null,
   };
 }
