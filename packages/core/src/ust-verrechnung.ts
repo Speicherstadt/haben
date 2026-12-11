@@ -1,4 +1,4 @@
-import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./kontenplan.ts";
+import { ACCOUNTS, type Kontenrahmen } from "./kontenplan.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 
 /*
@@ -34,34 +34,50 @@ export const DATEV_13B_OHNE_SATZ: Readonly<Record<Kontenrahmen, { vorsteuer: str
   SKR04: { vorsteuer: "1408", ust: "3835" },
 };
 
-/**
- * Konten, auf denen Haben Umsatz- oder Vorsteuer bucht, auch noch nicht fällig oder abziehbar, § 13b, Erwerb und Einfuhr,
- * dazu § 13b ohne Satz aus DATEV
- */
-function ustSteuerkonten(kontenrahmen: Kontenrahmen): readonly string[] {
-  const a = ACCOUNTS[kontenrahmen];
-  return [
-    ...Object.values(a.ust),
-    ...Object.values(a.ustNichtFaellig),
-    ...Object.values(a.vorsteuer),
-    a.vorsteuerNochNichtAbziehbar,
-    a.ustRc,
-    a.ustRcNochNichtEntstanden,
-    a.vorsteuerRc,
-    ...Object.values(a.ustIge),
-    ...Object.values(a.vorsteuerIge),
-    EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
-    DATEV_13B_OHNE_SATZ[kontenrahmen].vorsteuer,
-    DATEV_13B_OHNE_SATZ[kontenrahmen].ust,
-  ];
+/** Kontenbereiche „von-bis“ oder einzelne Konten, durch Leerzeichen getrennt */
+function bereiche(text: string): [number, number][] {
+  return text.split(" ").map((teil) => {
+    const [von, bis = von] = teil.split("-").map(Number);
+    return [von!, bis!];
+  });
 }
 
-/** Verrechnungs- und Steuerkonten je Kontenrahmen, einmal gebaut */
-const KONTEN = new Map<Kontenrahmen, { verrechnung: ReadonlySet<string>; steuer: ReadonlySet<string> }>();
-function konten(kontenrahmen: Kontenrahmen) {
+/**
+ * Umsatz- und Vorsteuerkonten nach dem DATEV-Kontenrahmen 2026, Grenzen einschließlich: alle Konten, deren Bezeichnung eine
+ * Umsatz- oder Vorsteuer nennt, auch die, die Haben selbst nicht bebucht, eine Kanzlei aber auf „Umsatzsteuer laufendes
+ * Jahr“ umbucht (Review #2786). Reservierte Nummern dazwischen gehören zum Bereich; auf einigen davon stehen ältere Buchungen
+ * von Haben (SKR03 1568 und 1575, SKR04 1403 und 1405).
+ * - SKR03 (Art.-Nr. 11174, S. 9–12): 1528–1529 und 1556–1559 Vorsteuer nach § 15a UStG, 1548 Vorsteuer im Folgejahr
+ *   abziehbar, 1560–1569 aufzuteilende Vorsteuer, 1570–1579 abziehbare Vorsteuer, 1584–1588 Vorsteuer aus Neufahrzeugen und
+ *   Umsatzsteuerlager und Einfuhrumsatzsteuer, 1725 Umsatzsteuer in Folgeperiode fällig, 1728 Umsatzsteuer aus im anderen
+ *   EU-Land steuerpflichtigen elektronischen Dienstleistungen, 1760–1788 Umsatzsteuer (nicht fällig, je Satz, EU, Nachsteuer
+ *   Kz 65, Kz 69, § 13b), 1794 Dreiecksgeschäft, 1798 OSS.
+ * - SKR04 (Art.-Nr. 11175, S. 5 und 13–14): 1376–1377 und 1396–1399 Vorsteuer nach § 15a UStG, 1400–1409 abziehbare und
+ *   1410–1419 aufzuteilende Vorsteuer, 1431–1434 Vorsteuer aus Umsatzsteuerlager und Neufahrzeugen, Einfuhrumsatzsteuer und
+ *   Vorsteuer im Folgejahr abziehbar, 1436 Dreiecksgeschäft, 3798 wie SKR03 1728, 3800–3839 Umsatzsteuer, 3851 Kz 69, 3865
+ *   Umsatzsteuer in Folgeperiode fällig.
+ * Nicht dazu: Gegenkonten für § 4 Abs. 3 EStG (SKR03 1580–1582, SKR04 1480–1482), Steuerzahlungen an andere Länder,
+ * Forderungen und Verbindlichkeiten aus Vorauszahlungen. datevAccountKind in @haben/import grenzt enger ab (nur 1570–1579
+ * und 1770–1779 bzw. 1400–1409 und 3800–3809): Es teilt die Jahressummen in Netto und Steuer.
+ */
+const DATEV_STEUERKONTEN: Readonly<Record<Kontenrahmen, readonly (readonly [number, number])[]>> = {
+  SKR03: bereiche("1528-1529 1548 1556-1579 1584-1588 1725 1728 1760-1788 1794 1798"),
+  SKR04: bereiche("1376-1377 1396-1419 1431-1434 1436 3798 3800-3839 3851 3865"),
+};
+
+/** Ob ein Sachkonto ein Umsatz- oder Vorsteuerkonto des DATEV-Kontenrahmens ist (DATEV_STEUERKONTEN) */
+export function istDatevSteuerkonto(kontenrahmen: Kontenrahmen, account: string): boolean {
+  if (!/^\d{4}$/.test(account)) return false;
+  const n = Number(account);
+  return DATEV_STEUERKONTEN[kontenrahmen].some(([von, bis]) => n >= von && n <= bis);
+}
+
+/** Verrechnungskonten je Kontenrahmen, einmal gebaut */
+const KONTEN = new Map<Kontenrahmen, ReadonlySet<string>>();
+function verrechnungskonten(kontenrahmen: Kontenrahmen) {
   let k = KONTEN.get(kontenrahmen);
   if (!k) {
-    k = { verrechnung: new Set(ustVerrechnungskonten(kontenrahmen)), steuer: new Set(ustSteuerkonten(kontenrahmen)) };
+    k = new Set(ustVerrechnungskonten(kontenrahmen));
     KONTEN.set(kontenrahmen, k);
   }
   return k;
@@ -74,6 +90,6 @@ function konten(kontenrahmen: Kontenrahmen) {
  * haben.
  */
 export function istUstVerrechnung(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[]): boolean {
-  const { verrechnung, steuer } = konten(kontenrahmen);
-  return zeilen.some((z) => verrechnung.has(z.account)) && zeilen.every((z) => verrechnung.has(z.account) || steuer.has(z.account));
+  const verrechnung = verrechnungskonten(kontenrahmen);
+  return zeilen.some((z) => verrechnung.has(z.account)) && zeilen.every((z) => verrechnung.has(z.account) || istDatevSteuerkonto(kontenrahmen, z.account));
 }

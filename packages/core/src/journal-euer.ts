@@ -13,7 +13,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
-import { ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542, Schritt 5a). Die EÜR rechnet heute aus den Nebenbüchern
@@ -362,29 +362,17 @@ export function zahlungsAnteil(
 
 /**
  * Konten, aus denen die DATEV-Formel den Gewinn der EÜR rechnet (#542, Schritt 5c; DATEV-Hilfe-Center, Dok.-Nr. 1036819,
- * 1029628, 1036906): Erfolgskonten, Umsatz- und Vorsteuer samt „nicht fällig“, Umsatzsteuer an das Finanzamt, Forderungen,
+ * 1029628, 1036906): Erfolgskonten, Umsatz- und Vorsteuer samt „nicht fällig“ (alle Steuerkonten des DATEV-Kontenrahmens,
+ * istDatevSteuerkonto), Umsatzsteuer an das Finanzamt, Forderungen,
  * Verbindlichkeiten und die Verbindlichkeiten der Lohnabrechnung. Der Gewinn ist der negative Saldo dieser Konten im
  * Jahr: Erlöse und Aufwand nach Rechnungs- bzw. Belegdatum, korrigiert um die Veränderung von Forderungen und
  * Verbindlichkeiten, also nach Zahlung. Bank, Kasse, Privat, Anlagen und Darlehen gehören nicht dazu.
  */
 export function datevFormelKonto(kontenrahmen: Kontenrahmen, account: string): boolean {
-  if (kontoart(kontenrahmen, account) !== "bestand") return true;
+  if (kontoart(kontenrahmen, account) !== "bestand" || istDatevSteuerkonto(kontenrahmen, account)) return true;
   const a = ACCOUNTS[kontenrahmen];
   const lohn = LOHN_KONTEN[kontenrahmen];
-  return [
-    ...Object.values(a.ust),
-    ...Object.values(a.ustNichtFaellig),
-    ...Object.values(a.vorsteuer),
-    a.ustRc,
-    a.vorsteuerRc,
-    ...Object.values(a.ustIge),
-    ...Object.values(a.vorsteuerIge),
-    ...ustVerrechnungskonten(kontenrahmen),
-    EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
-    a.forderungen,
-    a.verbindlichkeiten,
-    lohn.verbLohn,
-    lohn.verbLohnsteuer,
-    lohn.verbSv,
-  ].includes(account as never);
+  return [...ustVerrechnungskonten(kontenrahmen), a.forderungen, a.verbindlichkeiten, lohn.verbLohn, lohn.verbLohnsteuer, lohn.verbSv].includes(
+    account as never,
+  );
 }
