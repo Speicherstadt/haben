@@ -4,8 +4,9 @@ import { markOutgoingAdopted, outgoingFile } from "./inbox-ausgang.ts";
 
 /*
  * „Alle eindeutigen übernehmen“ unter „Zu übernehmen“ (#2628): erst prüfen, welche wartenden Ausgangsrechnungen eindeutig sind
- * (für die Rückfrage mit Nummer, Kunde und Betrag), dann nach der Bestätigung übernehmen. Beim Übernehmen wird jede Datei noch
- * einmal geprüft, die Prüfung vorher ist nur die Anzeige. Jede Rechnung bucht in ihrer eigenen Transaktion, mit dem Eintrag als
+ * (für die Rückfrage mit Nummer, Kunde, Steuerbehandlung und Betrag, ohne Nummern, die es schon gibt oder die die Auswahl doppelt
+ * enthält), dann nach der Bestätigung übernehmen. Beim Übernehmen wird jede Datei unmittelbar vorher noch einmal geprüft, auch
+ * die Nummer, und das Buchen lehnt eine vergebene Nummer ohnehin ab. Jede Rechnung bucht in ihrer eigenen Transaktion, mit dem Eintrag als
  * erledigt; was dabei scheitert, bleibt mit Grund unter „Zu übernehmen“ und hält die übrigen nicht auf.
  */
 
@@ -32,13 +33,19 @@ async function pruefen(id: string) {
 /** Welche der wartenden Einträge eindeutig sind; bucht nichts */
 export async function eindeutigePruefen(ids: readonly string[]): Promise<EindeutigGeprueft[]> {
   const ergebnis: EindeutigGeprueft[] = [];
+  /** Nummern, die schon ein eindeutiger Eintrag dieser Auswahl trägt: Übernommen würde nur der erste */
+  const nummern = new Set<string>();
   for (const id of ids) {
     const geprueft = await pruefen(id);
-    ergebnis.push(
-      geprueft.eindeutig
-        ? { id, eindeutig: true, nummer: geprueft.nummer, kunde: geprueft.kunde, steuer: geprueft.steuer, brutto: geprueft.brutto }
-        : { id, eindeutig: false, nummer: geprueft.nummer, grund: geprueft.grund },
-    );
+    if (!geprueft.eindeutig) {
+      ergebnis.push({ id, eindeutig: false, nummer: geprueft.nummer, grund: geprueft.grund });
+    } else if (nummern.has(geprueft.nummer)) {
+      const grund = `Die Rechnungsnummer ${geprueft.nummer} tragen mehrere Rechnungen; die weiteren übernimmst du im Formular.`;
+      ergebnis.push({ id, eindeutig: false, nummer: geprueft.nummer, grund });
+    } else {
+      nummern.add(geprueft.nummer);
+      ergebnis.push({ id, eindeutig: true, nummer: geprueft.nummer, kunde: geprueft.kunde, steuer: geprueft.steuer, brutto: geprueft.brutto });
+    }
   }
   return ergebnis;
 }

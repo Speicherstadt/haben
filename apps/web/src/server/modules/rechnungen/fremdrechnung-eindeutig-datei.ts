@@ -25,6 +25,9 @@ export async function eindeutigeFremdrechnung(
     if (error instanceof UserError) return { eindeutig: false, nummer, grund: error.message };
     throw error;
   }
+  // Dieselbe Prüfung wie beim Buchen (createTakenOverInvoice), schon für die Rückfrage; das Buchen prüft sie erneut
+  const [vergeben] = await db.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.number, ergebnis.angaben.number));
+  if (vergeben) return { eindeutig: false, nummer, grund: `Die Rechnungsnummer ${ergebnis.angaben.number} gibt es in Haben schon.` };
   const [kontakt] = await db
     .select({ name: schema.contacts.name, ustId: schema.contacts.ustId, archivedAt: schema.contacts.archivedAt })
     .from(schema.contacts)

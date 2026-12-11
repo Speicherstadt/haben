@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     await firma("SKR03", "ist");
     const ohneXml = await einliefern(pdfOhneEInvoice(), "PDF-1.pdf");
     const erste = await einliefern(await bestellung("SHOP-1"), "SHOP-1.pdf");
-    // Dieselbe Nummer in einer anderen Datei: gibt es nach der ersten schon
+    // Dieselbe Nummer in einer anderen Datei: schon die Rückfrage nennt sie nicht als eindeutig, beim Übernehmen gibt es sie nach der ersten schon
     const doppelt = await einliefern(
       (await buildEInvoice({ ...sampleDocument({ number: "SHOP-1", buyer: webshop }), issueDate: "2026-10-03" })).pdf,
       "SHOP-1-nochmal.pdf",
@@ -195,7 +195,12 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
     expect(await belege.eindeutigePruefen(ids)).toEqual([
       { id: ohneXml, eindeutig: false, nummer: null, grund: "Das PDF enthält keine E-Rechnung." },
       { id: erste, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 2_990 },
-      { id: doppelt, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 1_740_958 },
+      {
+        id: doppelt,
+        eindeutig: false,
+        nummer: "SHOP-1",
+        grund: "Die Rechnungsnummer SHOP-1 tragen mehrere Rechnungen; die weiteren übernimmst du im Formular.",
+      },
       { id: storno, eindeutig: false, nummer: "SHOP-S1", grund: expect.any(String) },
       { id: zweite, eindeutig: true, nummer: "SHOP-2", kunde: "Webshop-Kunden", steuer: "19 % USt", brutto: 2_990 },
     ]);
@@ -228,6 +233,32 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
       { id: zweite, nummer: null, grund: "Diese Ausgangsrechnung wartet nicht mehr auf das Übernehmen." },
     ]);
     expect((await salden())[ACCOUNTS.SKR03.forderungen]).toBe(5_980);
+  }, 60_000);
+
+  it("Nummer, die es in Haben schon gibt: schon vor der Rückfrage nicht eindeutig, beim Übernehmen erneut geprüft", async () => {
+    await firma("SKR03", "ist");
+    const erste = await einliefern(await bestellung("SHOP-5"), "SHOP-5.pdf");
+    expect(await belege.eindeutigeUebernehmen(actor, [erste], kleinunternehmerStand)).toMatchObject([{ id: erste, invoiceId: expect.any(String) }]);
+
+    const grund = "Die Rechnungsnummer SHOP-5 gibt es in Haben schon.";
+    const nochmal = await einliefern(
+      (await buildEInvoice({ ...sampleDocument({ number: "SHOP-5", buyer: webshop }), issueDate: "2026-10-03" })).pdf,
+      "SHOP-5-b.pdf",
+    );
+    expect(await belege.eindeutigePruefen([nochmal])).toEqual([{ id: nochmal, eindeutig: false, nummer: "SHOP-5", grund }]);
+
+    // Vergeben zwischen Rückfrage und Übernehmen (etwa in einem zweiten Fenster): Das Übernehmen prüft erneut und bucht nicht
+    const spaeter = await einliefern(await bestellung("SHOP-6"), "SHOP-6.pdf");
+    expect(await belege.eindeutigePruefen([spaeter])).toMatchObject([{ id: spaeter, eindeutig: true }]);
+    const anders = await einliefern(
+      (await buildEInvoice({ ...sampleDocument({ number: "SHOP-6", buyer: webshop }), issueDate: "2026-10-03" })).pdf,
+      "SHOP-6-b.pdf",
+    );
+    await belege.eindeutigeUebernehmen(actor, [anders], kleinunternehmerStand);
+    expect(await belege.eindeutigeUebernehmen(actor, [spaeter], kleinunternehmerStand)).toEqual([
+      { id: spaeter, nummer: "SHOP-6", grund: "Die Rechnungsnummer SHOP-6 gibt es in Haben schon." },
+    ]);
+    expect((await sql`select number from invoices order by number`).map((r) => r.number)).toEqual(["SHOP-5", "SHOP-6"]);
   }, 60_000);
 
   it("Rechnungsnummer mit Schrägstrich, die Haben nicht übernimmt: bleibt mit Grund offen, die übrigen werden übernommen", async () => {
