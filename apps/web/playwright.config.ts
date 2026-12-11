@@ -167,6 +167,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "datumsfelder.spec.ts",
       "firmenname.spec.ts",
       "gestaltung.spec.ts",
+      "ankerziele.spec.ts",
       "kopfzeile.spec.ts",
       "liquiditaet.spec.ts",
       "rechtsform.spec.ts",
