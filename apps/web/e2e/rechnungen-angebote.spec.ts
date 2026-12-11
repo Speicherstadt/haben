@@ -550,6 +550,22 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
   }
 });
 
+test("Angebot: „Alternative hinzufügen“ steht bündig mit „Beschreibung ergänzen“, auch im schmalen Fenster (#358)", async () => {
+  const vorher = page.viewportSize();
+  const links = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.x;
+  try {
+    // 700 px: Fenster unter 720 px (weniger Innenabstand der Position), die Karte aber noch „schmal“, nicht „handy“
+    for (const width of [1470, 700]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/angebote/neu");
+      await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "schmal");
+      expect(Math.round(await links("Alternative hinzufügen zu Position 1"))).toBe(Math.round(await links("Beschreibung ergänzen zu Position 1")));
+    }
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
+});
+
 test("Lange Positionsliste: Spaltenkopf bleibt unter dem Seitenkopf stehen, verdeckt kein Feld mit Fokus und endet mit den Positionen (#2644)", async () => {
   const vorher = page.viewportSize();
   try {
