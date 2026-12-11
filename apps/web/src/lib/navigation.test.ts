@@ -181,12 +181,13 @@ describe("sichtbareNavSeiten", () => {
     expect(pfade).toContain("/lohn");
   });
 
-  it("blendet mit den Angeboten auch die Auftragsbestätigungen aus", () => {
+  it("blendet mit den Angeboten auch Auftragsbestätigungen und Lieferscheine aus", () => {
     const pfade = sichtbareNavSeiten({ inhaber: true, gesellschaft: false, hatMitarbeiter: false, ausgeblendet: ["angebote"], eigeneSeiten: [] }).map(
       (s) => s.to,
     );
     expect(pfade).not.toContain("/angebote");
     expect(pfade).not.toContain("/auftragsbestaetigungen");
+    expect(pfade).not.toContain("/lieferscheine");
     expect(pfade).toContain("/rechnungen");
   });
 
@@ -288,8 +289,8 @@ describe("aktiverNavLink", () => {
 
   it("nimmt Unterseiten zum Link darüber und ohne passenden Link keinen", () => {
     expect(aktiverNavLink("/rechnungen/abc", NAV_GROUPS)).toBe("/rechnungen");
-    // Lieferscheine gehören zu ihrer Auftragsbestätigung (#2479)
-    expect(aktiverNavLink("/lieferscheine/abc", NAV_GROUPS)).toBe("/auftragsbestaetigungen");
+    // Lieferscheine haben einen eigenen Menüpunkt (#2927)
+    expect(aktiverNavLink("/lieferscheine/abc", NAV_GROUPS)).toBe("/lieferscheine");
     expect(aktiverNavLink("/einstellungen", NAV_GROUPS)).toBeNull();
   });
 

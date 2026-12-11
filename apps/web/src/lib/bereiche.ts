@@ -20,8 +20,8 @@ export const BEREICHE = [
     id: "angebote",
     label: "Angebote",
     frage: "Schreibst du Angebote?",
-    wirkung: "Im Menü: Angebote, Auftragsbestätigungen",
-    seiten: ["/angebote", "/auftragsbestaetigungen"],
+    wirkung: "Im Menü: Angebote, Auftragsbestätigungen, Lieferscheine",
+    seiten: ["/angebote", "/auftragsbestaetigungen", "/lieferscheine"],
   },
   {
     id: "personal",
