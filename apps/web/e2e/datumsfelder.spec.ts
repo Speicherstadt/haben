@@ -247,8 +247,9 @@ test("ein Tag, den es nicht gibt, nennt den Grund, und das Feld trägt einen rot
   await feld.fill("29.02.2026");
   await feld.press("Tab");
   await expect(feld).toHaveAccessibleDescription("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
-  expect(await rahmen()).toBe(rot);
+  // Der Rahmen wechselt mit einem Übergang (--fade): warten, bis er steht
+  await expect.poll(rahmen).toBe(rot);
   await feld.fill("28.02.2026");
   await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-  expect(await rahmen()).not.toBe(rot);
+  await expect.poll(rahmen).not.toBe(rot);
 });
