@@ -6,7 +6,7 @@ import { csv, type CsvValue, iso, money } from "./csv.ts";
 import { safeName, uniquePath } from "./export-paths.ts";
 import type { ArchiveFile } from "./export-zip.ts";
 import { yearEnd, yearStart } from "./jahr.ts";
-import { generatedPdf } from "../../erzeugtes-pdf.ts";
+import { archivePdf } from "./export-erzeugte-pdf.ts";
 
 // Rechnungen und Angebote des Jahresarchivs, jeweils mit ihren Anhängen
 
@@ -43,7 +43,7 @@ export async function* invoiceFiles(year: number, problems: string[]): AsyncGene
       .select({ pdf: schema.invoices.pdf, sha256: schema.invoices.pdfSha256, xml: schema.invoices.xml })
       .from(schema.invoices)
       .where(eq(schema.invoices.id, invoice.id));
-    const pdf = files && (await generatedPdf(files.pdf, files.sha256));
+    const pdf = await archivePdf(files, `Rechnung ${invoice.number ?? invoice.id}`, problems);
     const stem = `rechnungen/${safeName(invoice.number ?? invoice.id, 60)}`;
     let pdfPath = "";
     let xmlPath = "";
@@ -175,7 +175,7 @@ export async function* quoteFiles(year: number, problems: string[]): AsyncGenera
     const quoteRows: CsvValue[][] = [];
     for (const quote of quotes) {
       const [file] = await db.select({ pdf: schema.quotes.pdf, sha256: schema.quotes.pdfSha256 }).from(schema.quotes).where(eq(schema.quotes.id, quote.id));
-      const pdf = file && (await generatedPdf(file.pdf, file.sha256));
+      const pdf = await archivePdf(file, `Angebot ${quote.number ?? quote.id}`, problems);
       let pdfPath = "";
       if (pdf) {
         pdfPath = uniquePath(usedQuotePaths, `angebote/${safeName(quote.number ?? quote.id, 60)}.pdf`);
