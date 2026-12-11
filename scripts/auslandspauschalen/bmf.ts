@@ -37,53 +37,56 @@ const name = (s: string) => s.replace(/\s+/g, " ").trim();
 export function parseUebersicht(text: string): { ab: number; zeilen: AuslandsZeile[] } {
   const ab = Number(/Übersicht über die ab 1\. Januar (\d{4}) geltenden/.exec(text)?.[1]);
   if (!ab) throw new Error("Titel „Übersicht über die ab 1. Januar <Jahr> geltenden …“ nicht gefunden");
-  const zeilen: AuslandsZeile[] = [];
-  const lines = text.split("\n").map((l) => l.trim());
-  let inTabelle = false;
-  let offen = ""; // Name ohne Beträge: ein Land mit Orten oder der Anfang eines umgebrochenen Namens
-  let land = ""; // Land der Orte mit Gedankenstrich
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (line.startsWith("Übersicht über die ab")) inTabelle = false;
-    else if (/^€\s+€\s+€$/.test(line)) inTabelle = true;
-    else if (!inTabelle || line === "" || /^\d+$/.test(line)) continue;
-    else {
-      const m = ZEILE.exec(line);
-      const letzte = zeilen.at(-1);
-      if (m) {
-        const [, text, g, t] = m as unknown as [string, string, string, string];
-        if (STRICH.test(text)) {
-          if (offen) [land, offen] = [offen, ""];
-          if (!land) throw new Error(`Ort ohne Land: ${line}`);
-          zeilen.push({ land, ort: name(text.replace(STRICH, "")), ganztag: Number(g) * 100, teil: Number(t) * 100 });
-        } else {
-          zeilen.push({ land: name(`${offen} ${text}`), ganztag: Number(g) * 100, teil: Number(t) * 100 });
-          [land, offen] = ["", ""];
-        }
-      } else if (STRICH.test(line)) throw new Error(`Ort ohne Beträge: ${line}`);
-      else if (offen) offen = `${offen} ${line}`;
-      else if (letzte?.ort && letzte.ort !== "im Übrigen") letzte.ort = name(`${letzte.ort} ${line}`);
-      else if (letzte && !letzte.ort && istLand(naechsteZeile(lines, i))) letzte.land = name(`${letzte.land} ${line}`);
-      else offen = line;
-    }
-  }
+  const tabelle = tabellenZeilen(text.split("\n").map((l) => l.trim()));
+  const { zeilen, offen } = tabelle.reduce<Stand>((stand, line, i) => zeileLesen(stand, line, tabelle[i + 1] ?? ""), { zeilen: [], offen: "", land: "" });
   if (offen) throw new Error(`Name ohne Beträge am Ende: ${offen}`);
   for (const z of zeilen) if (!(z.ganztag > z.teil && z.teil > 0)) throw new Error(`Unplausible Beträge: ${JSON.stringify(z)}`);
   return { ab, zeilen };
 }
 
+interface Stand {
+  zeilen: AuslandsZeile[];
+  /** Name ohne Beträge: ein Land mit Orten oder der Anfang eines umgebrochenen Namens */
+  offen: string;
+  /** Land der Orte mit Gedankenstrich */
+  land: string;
+}
+
+/** Eine Zeile der Tabelle; `naechste` entscheidet, ob eine Zeile ohne Beträge den Namen davor fortsetzt */
+function zeileLesen(stand: Stand, line: string, naechste: string): Stand {
+  const { zeilen, offen, land } = stand;
+  const m = ZEILE.exec(line);
+  const letzte = zeilen.at(-1);
+  const davor = zeilen.slice(0, -1);
+  if (m) {
+    const [, text, g, t] = m as unknown as [string, string, string, string];
+    const betraege = { ganztag: Number(g) * 100, teil: Number(t) * 100 };
+    if (!STRICH.test(text)) return { zeilen: [...zeilen, { land: name(`${offen} ${text}`), ...betraege }], offen: "", land: "" };
+    const ortLand = offen || land;
+    if (!ortLand) throw new Error(`Ort ohne Land: ${line}`);
+    return { zeilen: [...zeilen, { land: ortLand, ort: name(text.replace(STRICH, "")), ...betraege }], offen: "", land: ortLand };
+  }
+  if (STRICH.test(line)) throw new Error(`Ort ohne Beträge: ${line}`);
+  if (offen) return { ...stand, offen: `${offen} ${line}` };
+  if (letzte?.ort && letzte.ort !== "im Übrigen") return { ...stand, zeilen: [...davor, { ...letzte, ort: name(`${letzte.ort} ${line}`) }] };
+  if (letzte && !letzte.ort && istLand(naechste)) return { ...stand, zeilen: [...davor, { ...letzte, land: name(`${letzte.land} ${line}`) }] };
+  return { ...stand, offen: line };
+}
+
 /** Ein Land mit Beträgen: Folgt es auf eine Zeile ohne Beträge, gehört diese zum Namen davor */
 const istLand = (line: string) => ZEILE.test(line) && !STRICH.test(line);
 
-/** Die nächste Zeile der Tabelle mit Inhalt, über Seitenkopf und Seitenzahl hinweg */
-function naechsteZeile(lines: string[], i: number): string {
-  let inTabelle = true;
-  for (const line of lines.slice(i + 1)) {
-    if (line.startsWith("Übersicht über die ab")) inTabelle = false;
-    else if (/^€\s+€\s+€$/.test(line)) inTabelle = true;
-    else if (inTabelle && line !== "" && !/^\d+$/.test(line)) return line;
-  }
-  return "";
+/** Die Zeilen der Tabelle mit Inhalt, ohne Seitenkopf, Leerzeilen und Seitenzahlen */
+function tabellenZeilen(lines: string[]): string[] {
+  return lines.reduce<{ inTabelle: boolean; zeilen: string[] }>(
+    (stand, line) => {
+      if (line.startsWith("Übersicht über die ab")) return { inTabelle: false, zeilen: stand.zeilen };
+      if (/^€\s+€\s+€$/.test(line)) return { inTabelle: true, zeilen: stand.zeilen };
+      if (!stand.inTabelle || line === "" || /^\d+$/.test(line)) return stand;
+      return { inTabelle: true, zeilen: stand.zeilen.concat(line) };
+    },
+    { inTabelle: false, zeilen: [] },
+  ).zeilen;
 }
 
 if (import.meta.main) {
