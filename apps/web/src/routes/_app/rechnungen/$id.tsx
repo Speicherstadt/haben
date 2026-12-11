@@ -46,6 +46,7 @@ function InvoicePage() {
           replaces={data.replaces}
           bundesland={data.bundesland}
           kleinunternehmer={data.kleinunternehmer}
+          kleinunternehmerStand={data.kleinunternehmerStand}
           companySkonto={data.companySkonto}
           mandates={data.mandates}
           contactPersons={data.contactPersons}
@@ -60,7 +61,7 @@ function InvoicePage() {
           rateInfo={
             invoice.exchangeRate ? describeExchangeRate(invoice.currency, invoice.exchangeRate, invoice.exchangeRateSource, invoice.exchangeRateDate) : null
           }
-          attachments={<InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable />}
+          attachments={(aufklappen) => <InvoiceAttachments ownerId={invoice.id} attachments={data.attachments} editable aufklappen={aufklappen} />}
           // Korrektur einer Schlussrechnung: Ihre Abzüge bleiben fest und außerhalb der Grundlage des Gesamtrabatts
           keptDeductions={keptDeductions(data, invoice)}
           correctionBasis={data.correctionBasis}

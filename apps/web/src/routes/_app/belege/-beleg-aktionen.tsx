@@ -7,6 +7,7 @@ import { bookDocumentFn, deleteDocumentFn, reextractDocument } from "../../../se
 import { belegVerlangtGesellschafter } from "./-beleg-gesellschafter.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import { eintragenWort, type WortZiel } from "./-beleg-wort.ts";
 
 // Buchen, Löschen und neu Auslesen eines Belegs: Abläufe und Tastenkürzel; die Knöpfe stehen im Seitenkopf (-beleg-head.tsx)
 
@@ -106,7 +107,13 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
  * Was der Seitenkopf am Formular auslöst. Das Formular baut sich nach dem Speichern mit `key` neu auf (#1824), der Kopf
  * und der Beleg daneben nicht: Sonst lüde das PDF bei jedem Speichern neu. Speichern geht über `form="beleg-form"`.
  */
-export type BelegFormApi = { book: () => void; delete: () => void; reextract: () => void };
+export type BelegFormApi = {
+  book: () => void;
+  delete: () => void;
+  reextract: () => void;
+  /** Ein angeklicktes Wort der Vorschau in das Feld; false, wenn es dort nicht hineinpasst (#2289) */
+  einfuegen: (ziel: WortZiel, wort: string) => boolean;
+};
 
 export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentFormState, aktionen: ReturnType<typeof useBelegAktionen>) {
   const { pruefen } = f;
@@ -118,5 +125,6 @@ export function useBelegFormApi(api: Ref<BelegFormApi> | undefined, f: DocumentF
     },
     delete: () => setConfirmingDelete(true),
     reextract: () => void onReextract(),
+    einfuegen: (ziel, wort) => eintragenWort(f, ziel, wort),
   }));
 }

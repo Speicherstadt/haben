@@ -19,6 +19,8 @@ export interface DocumentEuerEffect {
   expenses: { category: ExpenseCategory; amount: Cents }[];
   vorsteuer: Cents;
   bewirtungNichtAbziehbar: Cents;
+  /** Nicht abziehbare Geschenke, brutto (#2474) */
+  geschenkeNichtAbziehbar: Cents;
   privateUst: Cents;
 }
 
@@ -37,6 +39,7 @@ export function addDocumentEffects(a: DocumentEuerEffect, b: DocumentEuerEffect,
     expenses: [...expenses].map(([category, amount]) => ({ category, amount })),
     vorsteuer: a.vorsteuer + sign * b.vorsteuer,
     bewirtungNichtAbziehbar: a.bewirtungNichtAbziehbar + sign * b.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: a.geschenkeNichtAbziehbar + sign * b.geschenkeNichtAbziehbar,
     privateUst: a.privateUst + sign * b.privateUst,
   };
 }
@@ -140,6 +143,7 @@ function documentTarget(p: DocumentPayment, paid: Cents): DocumentEuerEffect {
   const expenses: { category: ExpenseCategory; amount: Cents }[] = [];
   let vorsteuer = 0;
   let bewirtungNichtAbziehbar = 0;
+  let geschenkeNichtAbziehbar = 0;
   // Bewirtung je Journalzeile: Fasst das Journal Zeilen gleichen Kontos und Schlüssels zusammen, gilt die 70-%-Grenze
   // für die Summe, nicht je Zeile der Aufteilung (§ 4 Abs. 5 Satz 1 Nr. 2 EStG)
   const bewirtung = new Map<string, Cents>();
@@ -158,6 +162,12 @@ function documentTarget(p: DocumentPayment, paid: Cents): DocumentEuerEffect {
     // Der nicht abziehbare Teil einer Anlage gehört in die Anschaffungskosten und wirkt über die AfA.
     if (category === "anlage") continue;
     const ausgabe = base + tax - deductible;
+    // Geschenke über der Freigrenze mindern den Gewinn nicht (§ 4 Abs. 5 Satz 1 Nr. 1 EStG); ihr Satz trägt keine
+    // Vorsteuer (wirksameVorsteuer beim Buchen), die Ausgabe ist also brutto
+    if (category === "geschenkeNichtAbziehbar") {
+      geschenkeNichtAbziehbar += ausgabe;
+      continue;
+    }
     if (category === "bewirtung" && journal) {
       for (const { key, amount } of journal) bewirtung.set(key, (bewirtung.get(key) ?? 0) + amount);
       continue;
@@ -180,7 +190,7 @@ function documentTarget(p: DocumentPayment, paid: Cents): DocumentEuerEffect {
     : 0;
   const privat = (p.selbstGeschuldet ?? []).reduce((sum, steuer) => sum + privaterAnteil(steuer, p.privateShare ?? 0), 0) + entnahmeSteuer;
   const privateUst = p.totals.gross === 0 ? 0 : roundHalfAwayFromZero((privat * paid) / p.totals.gross);
-  return { expenses, vorsteuer, bewirtungNichtAbziehbar, privateUst };
+  return { expenses, vorsteuer, bewirtungNichtAbziehbar, geschenkeNichtAbziehbar, privateUst };
 }
 
 /** Teilabzüge mit Zahlstand werden kumuliert gerundet; alte 100-/0-%-Wege rechnen weiter je Zahlung. */
@@ -209,7 +219,7 @@ export function documentEuerEffects(p: DocumentPayment, events: readonly Documen
   return result;
 }
 
-const LEERE_WIRKUNG: DocumentEuerEffect = { expenses: [], vorsteuer: 0, bewirtungNichtAbziehbar: 0, privateUst: 0 };
+const LEERE_WIRKUNG: DocumentEuerEffect = { expenses: [], vorsteuer: 0, bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, privateUst: 0 };
 
 function effectAusJournal(euer: EuerAusJournal): DocumentEuerEffect {
   return {
@@ -218,6 +228,7 @@ function effectAusJournal(euer: EuerAusJournal): DocumentEuerEffect {
       .map(([key, betrag]) => ({ category: key.slice("ausgabe:".length) as ExpenseCategory, amount: betrag! })),
     vorsteuer: euer.zeilen.vorsteuer ?? 0,
     bewirtungNichtAbziehbar: euer.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: euer.geschenkeNichtAbziehbar,
     privateUst: euer.zeilen.vereinnahmteUst ?? 0,
   };
 }

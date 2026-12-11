@@ -31,6 +31,7 @@ export {
   getOrderConfirmation,
   listOrderConfirmations,
   loadOrderConfirmationPdf,
+  orderConfirmationCount,
   orderConfirmationInputSchema,
   orderConfirmationsForQuote,
 } from "./order-confirmations.ts";
@@ -79,6 +80,7 @@ export {
   invoiceTaxYear,
   invoicePaymentPostingMode,
   invoiceVatDate,
+  igMinderungVorLieferung,
   invoicePostingMode,
   leistungstag,
   paymentProcedure,
@@ -106,11 +108,11 @@ export { finalizeExternalDraft, type ExternalFinalizeResult, type Versand } from
 export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.ts";
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";
 export { confirmationPdf, deliveryNotePdf, OrderDocumentError } from "./order-documents.ts";
+export { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
+export { cancelDeliveryNote, correctDeliveryNote } from "./delivery-note-changes.ts";
 export {
   createDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
-  DeliveryNoteError,
-  DeliveryNoteLockedError,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
   findDeliveryNoteByReference,

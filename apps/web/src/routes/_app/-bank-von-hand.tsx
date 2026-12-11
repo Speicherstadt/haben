@@ -12,6 +12,7 @@ import { fundstelleSetzenFn, umsatzEintragenFn, umsatzStornierenFn } from "../..
 import { today } from "../../server/today.ts";
 import type { Data, Detail } from "./-bank-daten.ts";
 import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 /*
  * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Bankkonto ohne Abruf und ohne externe Quelle, auch als
@@ -196,7 +197,7 @@ function UmsatzFelder({ vorlage, betragFehler }: { vorlage: Vorlage | null; betr
   return (
     <>
       <Field label="Buchungstag">
-        {(control) => <input {...control} name="datum" type="date" required max={today()} defaultValue={vorlage ? today() : undefined} />}
+        {(control) => <DatumFeld {...control} name="datum" required max={today()} defaultValue={vorlage ? today() : undefined} />}
       </Field>
       <Field
         label="Betrag in €"

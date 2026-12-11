@@ -7,11 +7,12 @@
  * Gewinn). Ein Fehler ist eine Deklaration, die in ihrer Datei öfter vorkommt als erlaubt.
  */
 
+import { type Allowed, allowedList, excessFindings, type Finding, removableEntries as removableAltstellen } from "../altstellen/altstellen.ts";
+
 export const GRID = 4;
 
-export type Finding = { line: number; declaration: string };
-/** Datei → Deklaration → Anzahl */
-export type Allowed = Record<string, Record<string, number>>;
+export type { Allowed, Finding };
+export { allowedList };
 export type Report = { file: string; message: string };
 
 const PROPERTY = /(?<=^|[{;\s])((?:padding|margin)(?:-[a-z-]+)?|gap|row-gap|column-gap)\s*:\s*([^;{}]+)/g;
@@ -77,47 +78,18 @@ export function offGridInlineStyles(tsx: string): Finding[] {
   );
 }
 
-function count(findings: Finding[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const { declaration } of findings) counts[declaration] = (counts[declaration] ?? 0) + 1;
-  return counts;
-}
-
 /** Fehler: Deklarationen, die in einer Datei öfter vorkommen, als altstellen.json erlaubt */
 export function newOffGrid(found: Record<string, Finding[]>, allowed: Allowed): Report[] {
-  return Object.entries(found).flatMap(([file, findings]) => {
-    const counts = count(findings);
-    return findings
-      .filter(({ declaration }) => counts[declaration] > (allowed[file]?.[declaration] ?? 0))
-      .map(({ line, declaration }) => ({
-        file: `${file}:${line}`,
-        message: `\`${declaration}\` liegt neben dem 4px-Raster (${counts[declaration]}× in der Datei, erlaubt ${allowed[file]?.[declaration] ?? 0}): Wert durch 4 teilbar wählen.`,
-      }));
-  });
+  return excessFindings(found, allowed).map(({ file, line, declaration, count, allowed: limit }) => ({
+    file: `${file}:${line}`,
+    message: `\`${declaration}\` liegt neben dem 4px-Raster (${count}× in der Datei, erlaubt ${limit}): Wert durch 4 teilbar wählen.`,
+  }));
 }
 
 /** Hinweis: Einträge in altstellen.json, die seltener oder nicht mehr vorkommen */
 export function removableEntries(found: Record<string, Finding[]>, allowed: Allowed): Report[] {
-  return Object.entries(allowed).flatMap(([file, declarations]) => {
-    const counts = count(found[file] ?? []);
-    return Object.entries(declarations)
-      .filter(([declaration, allowedCount]) => (counts[declaration] ?? 0) < allowedCount)
-      .map(([declaration, allowedCount]) => ({
-        file,
-        message: `\`${declaration}\` noch ${counts[declaration] ?? 0}× statt ${allowedCount}×: kann mit \`bun scripts/raster/pruefen.ts --aufraeumen\` aus altstellen.json.`,
-      }));
-  });
-}
-
-const sortedKeys = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b))) as Record<string, T>;
-
-/** Liste nach --erfassen (alles, was es gibt) oder --aufraeumen (höchstens die bisherige Anzahl), sortiert */
-export function allowedList(found: Record<string, Finding[]>, previous?: Allowed): Allowed {
-  const entries = Object.entries(found).flatMap(([file, findings]) => {
-    const counts = Object.entries(count(findings))
-      .map(([declaration, n]) => [declaration, previous ? Math.min(n, previous[file]?.[declaration] ?? 0) : n] as const)
-      .filter(([, n]) => n > 0);
-    return counts.length > 0 ? [[file, sortedKeys(Object.fromEntries(counts))] as const] : [];
-  });
-  return sortedKeys(Object.fromEntries(entries));
+  return removableAltstellen(found, allowed).map(({ file, declaration, count, allowed: limit }) => ({
+    file,
+    message: `\`${declaration}\` noch ${count}× statt ${limit}×: kann mit \`bun scripts/raster/pruefen.ts --aufraeumen\` aus altstellen.json.`,
+  }));
 }

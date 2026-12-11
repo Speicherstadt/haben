@@ -8,6 +8,7 @@ import { useAction } from "../../lib/use-action.ts";
 import { createSepaTransferFn, getTransferPage } from "../../server/functions/sepa.ts";
 import { Field } from "../../components/Field.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 export const Route = createFileRoute("/_app/ueberweisungen")({
   loader: () => getTransferPage(),
@@ -126,7 +127,7 @@ function TransferForm({ data }: { data: Data }) {
           )}
         </Field>
         <Field label="Ausführungsdatum">
-          {(control) => <input {...control} type="date" value={executionDate} min={data.today} required onChange={(e) => setExecutionDate(e.target.value)} />}
+          {(control) => <DatumFeld {...control} value={executionDate} min={data.today} required onChange={(wert) => setExecutionDate(wert)} />}
         </Field>
       </div>
       {data.candidates.length === 0 ? (

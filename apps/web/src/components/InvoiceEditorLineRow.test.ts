@@ -5,7 +5,7 @@ import { emptyLine, parseLine } from "../lib/editor-lines.ts";
 import { EditorLineRow } from "./InvoiceEditorLineRow.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
-// Eine Position im Editor (#358): gespeicherte Beschreibung und Rabatt stehen ohne Klick da, der Einzelpreis nennt netto/brutto
+// Eine Position im Editor (#358): eine gespeicherte Beschreibung steht ohne Klick da, der Rabatt immer, der Einzelpreis nennt netto/brutto
 
 const render = (patch: Partial<ReturnType<typeof emptyLine>>, grossPrices = false) => {
   const line = { ...emptyLine("Std.", 1900), description: "Beratung", quantity: "1", unitPrice: "100", ...patch };
@@ -47,11 +47,12 @@ describe("Position im Editor", () => {
     expect(html).toContain('aria-label="Beschreibung zu Position 1 (optional)"');
   });
 
-  it("zeigt ohne Werte die Knöpfe statt der Felder", () => {
+  it("zeigt ohne Beschreibung den Knopf und den leeren Rabatt als Feld", () => {
     const html = render({});
-    expect(html).toContain("Rabatt hinzufügen");
     expect(html).toContain("Beschreibung ergänzen");
-    expect(html).not.toContain("Rabatt Position 1");
+    expect(html).not.toContain("Beschreibung zu Position 1");
+    expect(html).toContain('aria-label="Rabatt Position 1, Prozent oder Betrag"');
+    expect(html).not.toContain("Rabatt hinzufügen");
   });
 
   it("nennt am Einzelpreis netto oder brutto wie der Spaltenkopf", () => {

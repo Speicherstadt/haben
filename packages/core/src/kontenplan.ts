@@ -201,15 +201,16 @@ export function ownerAccount(kontenrahmen: Kontenrahmen, rechtsform: Rechtsform,
  *   § 12 Nr. 1 EStG).
  * - `direkt`: unter „Direkt buchen“ ohne Beleg wählbar. Nicht, wo es den Beleg braucht: Anlagegut und geringwertiges
  *   Wirtschaftsgut für das Anlagenverzeichnis, Einfuhrumsatzsteuer für den Bescheid des Zolls, Bewirtung für den
- *   Bewirtungsbeleg (§ 4 Abs. 5 Satz 1 Nr. 2 Satz 2 EStG), Geschenke für die Empfänger (§ 4 Abs. 7 EStG); und nicht bei
- *   Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der Privatentnahme: Sie
- *   entsteht nur in einer Aufteilung.
+ *   Bewirtungsbeleg (§ 4 Abs. 5 Satz 1 Nr. 2 Satz 2 EStG), Geschenke beider Kategorien für die Empfänger (§ 4 Abs. 7
+ *   EStG); und nicht bei Kontoführung und Gebühren, die „Direkt buchen“ schon als eigenen Eintrag hat, und bei der
+ *   Privatentnahme: Sie entsteht nur in einer Aufteilung.
  * - `eigenesKonto`: Elternkategorie eines eigenen Sachkontos (#270). Nicht bei Kategorien ohne Aufwandsbuchung, mit eigener
  *   Behandlung oder als Wareneinsatz: Anlagegut, Hardware, Einfuhrumsatzsteuer, Kontoführung, Wareneinkauf, Fremdleistungen,
- *   Kfz-Steuer und Privatentnahme, für die niemand ein Sachkonto anlegt. Zusätzlich muss das Konto in der Aufwandsklasse
- *   liegen (ownAccountParents).
+ *   Kfz-Steuer, Privatentnahme und nicht abziehbare Geschenke, für die niemand ein Sachkonto anlegt. Zusätzlich muss
+ *   das Konto in der Aufwandsklasse liegen (ownAccountParents).
  * - `dauerbeleg`: Vorlage für wiederkehrende Belege. Nicht beim Anlagegut, das je Anschaffung eine eigene Anlage wird, und
- *   nicht bei der Privatentnahme: Eine wiederkehrende Entnahme ist keine Vorlage.
+ *   nicht bei der Privatentnahme: Eine wiederkehrende Entnahme ist keine Vorlage. Ebenso nicht bei nicht abziehbaren
+ *   Geschenken, die einzeln mit ihrem Empfänger aufzuzeichnen sind (§ 4 Abs. 7 EStG).
  */
 export type KategorieEigenschaft = "aufwand" | "direkt" | "eigenesKonto" | "dauerbeleg";
 
@@ -233,6 +234,10 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // Häusliches Arbeitszimmer nach § 4 Abs. 5 Satz 1 Nr. 6b EStG (#2391): 4288/6348 sind die DATEV-Konten dafür.
+  // Kein direkter Aufwand, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht; kein eigenes Konto, weil
+  // 4288 und 6348 die einzigen Konten für diesen Zweck sind (ADR arbeitszimmer-eine-kategorie)
+  arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] },
   // Miete und Leasing beweglicher Wirtschaftsgüter ohne Fahrzeuge (#2363), getrennt wie im DATEV-Kontenrahmen 2026 (G K):
   // „Mieten für Einrichtungen (bewegliche Wirtschaftsgüter)“ und „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und
   // Geschäftsausstattung“. Die E-Bilanz trennt sie ebenso (leaseMoveable, leasingAll.moveable); Anlage EÜR und Hinzurechnung
@@ -254,6 +259,16 @@ export const EXPENSE_CATEGORIES = {
   // Bewirtung: 70 % Betriebsausgabe, die Vorsteuer voll (§ 4 Abs. 5 Nr. 2 EStG); die Aufteilung macht die EÜR
   bewirtung: { label: "Bewirtung von Geschäftspartnern (70 % abziehbar)", SKR03: "4650", SKR04: "6640", nicht: ["direkt"] },
   geschenke: { label: "Geschenke an Geschäftspartner (bis 50 € je Empfänger und Jahr)", SKR03: "4630", SKR04: "6610", nicht: ["direkt"] },
+  // Über der Freigrenze von 50 € je Empfänger und Jahr: Betriebsausgabe, die den Gewinn nicht mindern darf (§ 4 Abs. 5
+  // Satz 1 Nr. 1 EStG), keine Entnahme (§ 4 Abs. 1 Satz 2 EStG). Die Vorsteuer ist nicht abziehbar (§ 15 Abs. 1a UStG),
+  // gebucht wird brutto (KEIN_VORSTEUERABZUG); in der Anlage EÜR steht der Betrag nur in Zeile 62 „nicht abziehbar“
+  // (#2474). DATEV „Geschenke nicht abzugsfähig ohne § 37b EStG“; die Pauschalsteuer nach § 37b EStG ist nicht abgebildet.
+  geschenkeNichtAbziehbar: {
+    label: "Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)",
+    SKR03: "4635",
+    SKR04: "6620",
+    nicht: ["direkt", "eigenesKonto", "dauerbeleg"],
+  },
   beratung: { label: "Rechts- und Beratungskosten", SKR03: "4950", SKR04: "6825", nicht: [] },
   buchfuehrung: { label: "Buchführung und Steuerberatung", SKR03: "4955", SKR04: "6830", nicht: [] },
   // Waren zum Weiterverkauf; DATEV „Wareneingang“, Vorsteuer je nach Beleg
@@ -295,6 +310,13 @@ export const EXPENSE_CATEGORY_KEYS = Object.keys(EXPENSE_CATEGORIES) as [Expense
  * Die Kategorie der Privatentnahme (#1975); sie steht nur als Zeile einer Aufteilung, nie am ganzen Beleg
  */
 export const PRIVATENTNAHME = "privatentnahme" as const satisfies ExpenseCategory;
+
+/**
+ * Kategorien ohne Vorsteuerabzug, unabhängig von Firmendaten und Angabe am Beleg: Geschenke über der Freigrenze
+ * (§ 15 Abs. 1a UStG). Beim Buchen wird der Abzugsanteil ihres Steuersatzes 0 (belegbuchung.ts); so gilt er in Buchung,
+ * Voranmeldung und EÜR wie jeder gespeicherte Anteil.
+ */
+export const KEIN_VORSTEUERABZUG: ReadonlySet<ExpenseCategory> = new Set<ExpenseCategory>(["geschenkeNichtAbziehbar"]);
 
 /** Ob eine Kategorie die Privatentnahme ist; die eine Stelle, an der das entschieden wird */
 export function istPrivatentnahme(kategorie: string): boolean {

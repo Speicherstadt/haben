@@ -50,12 +50,21 @@ export function QuoteStatus({ quote, inline = false }: { quote: QuoteStatusFacts
   );
 }
 
-/** Status einer Rechnung zum Angebot (Abschläge, Schlussrechnung): Entwurf, festgeschrieben oder storniert */
-export function BillingStatus({ cancelled, final }: { cancelled: boolean; final: boolean }) {
+/**
+ * Status einer Rechnung zum Angebot (Abschläge, Schlussrechnung) und eines Lieferscheins: Entwurf, festgeschrieben,
+ * storniert oder durch eine Korrektur ersetzt (#2711).
+ */
+export function BillingStatus({ cancelled, replaced = false, final }: { cancelled: boolean; replaced?: boolean; final: boolean }) {
   if (cancelled)
     return (
       <Status tone="danger" inline>
         Storniert
+      </Status>
+    );
+  if (replaced)
+    return (
+      <Status tone="info" inline>
+        Ersetzt
       </Status>
     );
   return final ? (

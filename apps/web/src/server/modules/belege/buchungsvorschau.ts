@@ -84,7 +84,7 @@ export async function buchungsvorschau(id: string, input: DocumentInput): Promis
         const tag = await belegBuchungstagIn(tx, doc, firma);
         // Was das Buchen ablehnt, nennt die Vorschau als Grund; in derselben Reihenfolge wie bookDocumentIn
         const satzzeilen = amounts.map((a) => ({ ...a, id: "", documentId: id, vorsteuerAnteil: a.vorsteuerAnteil ?? null }));
-        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameVorsteuer(firma, doc, satzzeilen).wirksameBetraege, tag);
+        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameVorsteuer(firma, doc, satzzeilen, positionen).wirksameBetraege, tag);
         const buchungstag = tag!;
         const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { sperren: false });
         const problem =

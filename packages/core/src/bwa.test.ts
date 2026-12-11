@@ -57,6 +57,7 @@ const posten = (datum: string, zeilen: BwaEuerPosten["zeilen"], kr: Kontenrahmen
   kontenrahmen: kr,
   zeilen,
   bewirtungNichtAbziehbar: 0,
+  geschenkeNichtAbziehbar: 0,
   gewerbesteuerNichtAbziehbar: 0,
   quelle,
   ...extra,
@@ -103,11 +104,12 @@ describe("Einnahmen-Ausgaben-BWA (DATEV-Form 43)", () => {
     // Je Zeile ein anderer Betrag, damit eine falsch zugeordnete Zeile auffällt
     const zeilen = Object.fromEntries(ALLE.map((key, i) => [key, (i + 1) * 1_001])) as Record<EuerLineKey, number>;
     for (const kr of ["SKR03", "SKR04"] as const) {
-      const w = form43(form43Anteile(posten("2027-05-01", zeilen, kr, { bewirtungNichtAbziehbar: 3_000, gewerbesteuerNichtAbziehbar: 500 })), JAHR);
-      const euer = euerErgebnis(2027, new Map(Object.entries(zeilen) as [EuerLineKey, number][]), { einnahmen: [], ausgaben: [] }, 3_000, 500);
+      const nichtAbziehbar = { bewirtungNichtAbziehbar: 3_000, geschenkeNichtAbziehbar: 700, gewerbesteuerNichtAbziehbar: 500 };
+      const w = form43(form43Anteile(posten("2027-05-01", zeilen, kr, nichtAbziehbar)), JAHR);
+      const euer = euerErgebnis(2027, new Map(Object.entries(zeilen) as [EuerLineKey, number][]), { einnahmen: [], ausgaben: [] }, nichtAbziehbar);
       expect(w.gewinnEuer, kr).toBe(euer.gewinn);
-      expect(w.nichtAbziehbar).toBe(3_500);
-      expect(w.ergebnis).toBe(euer.gewinn - 3_500);
+      expect(w.nichtAbziehbar).toBe(4_200);
+      expect(w.ergebnis).toBe(euer.gewinn - 4_200);
     }
   });
 
@@ -173,6 +175,8 @@ describe("Form 43 bleibt für Kategorien und Pauschalen, wie sie vor der Form 01
     "ausgabe:werbung": "werbeReise",
     "ausgabe:bewirtung": "werbeReise",
     "ausgabe:geschenke": "werbeReise",
+    // Neu mit #2474: wie die abziehbaren Geschenke bei Werbe- und Reisekosten
+    "ausgabe:geschenkeNichtAbziehbar": "werbeReise",
     "ausgabe:beratung": "verschiedeneKosten",
     "ausgabe:buchfuehrung": "verschiedeneKosten",
     "ausgabe:wareneinkauf": "material",
@@ -196,6 +200,9 @@ describe("Form 43 bleibt für Kategorien und Pauschalen, wie sie vor der Form 01
     "ausgabe:einfuhrumsatzsteuer": "verschiedeneKosten",
     // Die Entnahme steht nie in der EÜR (journal-euer.ts); als Kategorie fällt sie unter die verschiedenen Kosten (#1975)
     "ausgabe:privatentnahme": "verschiedeneKosten",
+    // Seit #2391: das Arbeitszimmer ist eine Raumkostenart, die Jahrespauschale ebenso
+    "ausgabe:arbeitszimmer": "raum",
+    "pauschale:arbeitszimmer": "raum",
     "pauschale:homeoffice": "raum",
     "pauschale:fahrt": "werbeReise",
     "pauschale:verpflegung": "werbeReise",
@@ -285,6 +292,14 @@ describe("Konto, in dessen Kontenblatt die BWA eine Buchung zeigt (#1635)", () =
     it(`Lohn- und Umsatzsteuerzahlung: das Gegenkonto der Bank (${kr})`, () => {
       expect(kontenblattKonto(kr, [soll(LOHN_KONTEN[kr].verbLohn, 2_195_50), haben(a.bank, 2_195_50)])).toBe(LOHN_KONTEN[kr].verbLohn);
       expect(kontenblattKonto(kr, [haben(a.bank, 1_234_00), soll(a.ustVorauszahlung, 1_234_00)])).toBe(a.ustVorauszahlung);
+    });
+
+    it(`Arbeitszimmer-Pauschale: das Aufwandskonto statt des Gegenkontos (#2391, ${kr})`, () => {
+      // Seit #2391 hat das Arbeitszimmer ein eigenes Konto mit Wirkung in der EÜR. Ohne die Ausnahme fände der
+      // Rückfall unten nur noch das Gegenkonto der Privateinlage, und die Pauschale stünde im falschen Kontenblatt.
+      const az = EXPENSE_CATEGORIES.arbeitszimmer[kr];
+      expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)], "pauschaleArbeitszimmer")).toBe(az);
+      expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)])).toBe(a.privateinlagen);
     });
 
     it(`sonst das Konto ohne Wirkung in der EÜR, etwa die Bank: Hinter einer Kategorie kann ein eigenes Konto stehen (${kr})`, () => {

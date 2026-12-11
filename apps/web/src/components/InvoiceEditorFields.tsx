@@ -9,6 +9,7 @@ import { PaymentMethodFields, PaymentTermField } from "./PaymentMethodFields.tsx
 import { SkontoFields } from "./SkontoFields.tsx";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 // Felder der Karte „Rechnungsdaten“ bzw. „Angebotsdaten“ (InvoiceEditorDetails): Kunde, Daten und Zahlung, Steuer und Preise
 
@@ -77,33 +78,17 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
 export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorModel }) {
   const {
     alreadyPaid,
-    attempted,
-    contactId,
     dueDate,
     error,
-    initial,
+    hasIssueDate,
     issueDate,
     kind,
-    mandateId,
-    mandates,
-    paidOn,
-    paidVia,
-    paymentMethod,
     paymentTermDays,
-    previewGross,
     quote,
+    setDateInvalid,
     setIssueDate,
-    setMandateId,
-    setPaidOn,
-    setPaidVia,
-    setPaymentMethod,
     setPaymentTermDays,
-    setSkontoRows,
     setValidUntil,
-    skonto,
-    skontoAllowed,
-    skontoIssue,
-    skontoRows,
     termValid,
     touch,
     validUntil,
@@ -112,58 +97,62 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
   return (
     <>
       <Field label={quote ? "Angebotsdatum" : "Rechnungsdatum"} error={error("issueDate")}>
-        {(control) => <input {...control} type="date" value={issueDate} onChange={(e) => touch(setIssueDate)(e.target.value)} required />}
+        {(control) => <DatumFeld {...control} value={issueDate} onChange={touch(setIssueDate)} onUngueltig={setDateInvalid} required />}
       </Field>
       {quote ? (
         <Field label="Gültig bis" error={error("validUntil")}>
           {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={validUntil}
-              min={issueDate || undefined}
-              onChange={(e) => touch(setValidUntil)(e.target.value)}
-              aria-invalid={!validUntilOk}
-              required
-            />
+            <DatumFeld {...control} value={validUntil} min={issueDate || undefined} onChange={touch(setValidUntil)} aria-invalid={!validUntilOk} required />
           )}
         </Field>
       ) : alreadyPaid ? null : (
-        <PaymentTermField value={paymentTermDays} dueDate={dueDate} valid={termValid} error={error("term")} onChange={touch(setPaymentTermDays)} />
-      )}
-      {kind === "rechnung" && (
-        <PaymentMethodFields
-          id="invoice-payment"
-          method={paymentMethod}
-          mandateId={mandateId}
-          mandates={mandates.filter((m) => m.contactId === contactId || m.id === mandateId)}
-          contactId={contactId}
-          paidVia={paidVia}
-          paidOn={paidOn}
-          paidViaError={error("paidVia") ?? null}
-          paidOnError={error("paidOn") ?? null}
-          onPaidVia={touch(setPaidVia)}
-          onPaidOn={touch(setPaidOn)}
-          onChange={(method, mandate) => {
-            touch(setPaymentMethod)(method);
-            setMandateId(mandate);
-          }}
+        <PaymentTermField
+          value={paymentTermDays}
+          dueDate={hasIssueDate ? dueDate : null}
+          valid={termValid}
+          error={error("term")}
+          onChange={touch(setPaymentTermDays)}
         />
       )}
+      {kind === "rechnung" && <InvoicePaymentMethod editor={editor} />}
       <InvoiceBankverbindungField editor={editor} />
-      {skontoAllowed && (
+      {editor.skontoAllowed && (
         <SkontoFields
           id="invoice-skonto"
-          rows={skontoRows}
-          onChange={touch(setSkontoRows)}
-          problem={attempted || skonto.valid ? skontoIssue : null}
+          rows={editor.skontoRows}
+          onChange={touch(editor.setSkontoRows)}
+          problem={editor.attempted || editor.skonto.valid ? editor.skontoIssue : null}
           describe={(stufe) => {
-            const [frist] = skontoFristen([stufe], issueDate || initial.issueDate, previewGross);
+            if (!hasIssueDate) return "–";
+            const [frist] = skontoFristen([stufe], issueDate, editor.previewGross);
             return frist ? `bis ${formatDate(frist.until)}: ${formatEuro(frist.amount)} Skonto, zu zahlen ${formatEuro(frist.payable)}` : null;
           }}
         />
       )}
     </>
+  );
+}
+
+function InvoicePaymentMethod({ editor }: { editor: InvoiceEditorModel }) {
+  const { paymentMethod, mandateId, mandates, contactId, paidVia, paidOn, error, touch, setPaidVia, setPaidOn, setPaymentMethod, setMandateId } = editor;
+  return (
+    <PaymentMethodFields
+      id="invoice-payment"
+      method={paymentMethod}
+      mandateId={mandateId}
+      mandates={mandates.filter((m) => m.contactId === contactId || m.id === mandateId)}
+      contactId={contactId}
+      paidVia={paidVia}
+      paidOn={paidOn}
+      paidViaError={error("paidVia") ?? null}
+      paidOnError={error("paidOn") ?? null}
+      onPaidVia={touch(setPaidVia)}
+      onPaidOn={touch(setPaidOn)}
+      onChange={(method, mandate) => {
+        touch(setPaymentMethod)(method);
+        setMandateId(mandate);
+      }}
+    />
   );
 }
 
@@ -201,6 +190,7 @@ export function InvoiceTaxFields({ editor, territoryDescription }: { editor: Inv
     exemptionReason,
     grossPrices,
     kleinunternehmer,
+    kleinunternehmerAmLeistungstag,
     priceMode,
     setExemptionReason,
     setPriceMode,
@@ -219,6 +209,7 @@ export function InvoiceTaxFields({ editor, territoryDescription }: { editor: Inv
         details={taxDetails}
         exemptionReason={exemptionReason}
         kleinunternehmer={kleinunternehmer}
+        kleinunternehmerAmLeistungstag={kleinunternehmerAmLeistungstag}
         disabled={!editable}
         error={error("tax")}
         reasonError={error("exemption")}

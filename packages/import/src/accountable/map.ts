@@ -51,8 +51,9 @@ export const ACCOUNTABLE_UNKNOWN_BU_KEYS: ReadonlySet<string> = new Set(["506", 
  *   abschreiben, was hier als Aufwand gebucht ist.
  * - `4280` Dekoration (im Export 2026 eine Position vom Baumarkt): ebenfalls `buero`, weil es
  *   Ausstattung fürs Büro ist und kein Raumkostenanteil wie `4288`.
- * - `4288` Miete und Nebenkosten des häuslichen Arbeitsplatzes: `miete` ist der einzige
- *   Raumkosten-Topf; eine eigene Kategorie fürs Arbeitszimmer gibt es nicht.
+ * - `4288` Miete und Nebenkosten des häuslichen Arbeitsplatzes: seit #2391 gibt es dafür die
+ *   eigene Kategorie `arbeitszimmer`; sie landet in Zeile E6003101 der Anlage EÜR, während `miete`
+ *   dort als Miete für Geschäftsräume steht. Zwei verschiedene Zeilen, also zwei Kategorien.
  * - `4910` Briefmarken & Porto und `4970` Bankgebühren heißen in Haben `porto` und `geldverkehr`.
  *
  * `0490` Elektronik/IT steht hier nicht: ob das Gerät ein GWG oder ein Anlagegut ist, entscheidet
@@ -62,7 +63,8 @@ export const ACCOUNTABLE_UNKNOWN_BU_KEYS: ReadonlySet<string> = new Set(["506", 
 export const ACCOUNTABLE_CATEGORY_BY_CODE: Readonly<Record<string, ExpenseCategory>> = {
   "0420": "buero", // Büroeinrichtung: kein eigener Topf, nächster ist Bürobedarf
   "4280": "buero", // Dekoration fürs Büro
-  "4288": "miete", // Miete/Nebenkosten häusliches Arbeitszimmer
+  "4288": "arbeitszimmer", // Miete/Nebenkosten häusliches Arbeitszimmer, eigene EÜR-Zeile (#2391)
+  "4635": "geschenkeNichtAbziehbar", // Geschenke über 50 € je Empfänger und Jahr (#2474)
   "4670": "fahrtkosten", // Öffentliche Verkehrsmittel
   "4806": "edv", // Hosting
   "4909": "fremdleistung", // Fremdleistungen

@@ -164,7 +164,7 @@ export function ContactForm({
         if (element) ausgangsstand.current ??= formularStand(element);
         pruefung.form(element);
       }}
-      className="card form-card contact-form"
+      className="card form-card"
       onSubmit={onSubmit}
       aria-label="Kontakt"
     >

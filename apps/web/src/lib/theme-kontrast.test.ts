@@ -117,7 +117,7 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
       });
 
   // Platzhalter in den Positionen des Belegeditors stehen in --muted ohne Deckkraft, also gelten die 4,5 : 1 von --muted auf
-  // der Fläche der Felder; „Beschreibung ergänzen“ und „Rabatt hinzufügen“ stehen in --muted auf der getönten Position (#358)
+  // der Fläche der Felder; „Beschreibung ergänzen“ steht in --muted auf der getönten Position (#358)
   it("Platzhalter in den Positionen in --muted ohne Deckkraft", () => {
     expect(block(".positionen-karte-beleg ::placeholder")).toEqual({ color: "var(--muted)", opacity: "1" });
     expect(block(".line-row input, .line-row select")["background-color"]).toBe("var(--surface)");

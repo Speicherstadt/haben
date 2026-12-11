@@ -11,6 +11,7 @@ import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 
 type Angaben = { period: VatPeriod; zeilen: readonly ZmZeile[]; today: string };
 
@@ -79,7 +80,7 @@ function ZmAbgabeVermerken({ period, zeilen, today }: Angaben) {
         Rechnungen oder Kontakte.
       </p>
       <Field label="Tag der Abgabe" hint="Bei Monatsmeldungen der Tag der letzten." error={error("filedOn")}>
-        {(control) => <input {...control} type="date" value={filedOn} max={today} onChange={(event) => setFiledOn(event.target.value)} required />}
+        {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
       </Field>
       <Field label="Transferticket oder Vorgangsnummer" error={error("kennung")}>
         {(control) => (

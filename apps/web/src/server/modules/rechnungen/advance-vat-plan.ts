@@ -274,6 +274,7 @@ export async function advanceVatPlans(q: Db | Tx, year: number, taxes = invoiceT
       left join invoices c on c.corrects_id = i.id and c.kind = 'storno' and c.status = 'final'
       where (coalesce(i.service_to, i.service_from, i.issue_date) >= ${start} and coalesce(i.service_to, i.service_from, i.issue_date) < ${end})
         or (i.issue_date >= ${start} and i.issue_date < ${end})
+        or (i.ig_delivery_report_date >= ${start} and i.ig_delivery_report_date < ${end})
         or (c.issue_date >= ${start} and c.issue_date < ${end})
   ) select distinct root_id as id from relevant`);
   if (!candidates.length) return [];

@@ -1023,6 +1023,27 @@
       "function": "public.haben_datev_personenkonto_passt()"
     },
     {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_append_only BEFORE DELETE OR UPDATE ON public.delivery_note_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_audit AFTER INSERT ON public.delivery_note_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_no_truncate BEFORE TRUNCATE ON public.delivery_note_cancellations FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.delivery_note_drafts",
       "name": "delivery_note_drafts_audit",
       "enabled": "O",
@@ -1282,6 +1303,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.ebay_deletion_settings",
+      "name": "ebay_deletion_settings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ebay_deletion_settings_audit AFTER INSERT OR DELETE OR UPDATE ON public.ebay_deletion_settings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.ebay_deletion_settings",
+      "name": "ebay_deletion_settings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ebay_deletion_settings_no_truncate BEFORE TRUNCATE ON public.ebay_deletion_settings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.einrichtung",
       "name": "einrichtung_audit",
       "enabled": "O",
@@ -1307,6 +1342,20 @@
       "name": "elster_certificates_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER elster_certificates_no_truncate BEFORE TRUNCATE ON public.elster_certificates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_audit AFTER INSERT OR DELETE OR UPDATE ON public.elster_jobs FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_no_truncate BEFORE TRUNCATE ON public.elster_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -4079,8 +4128,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "9359dc19a728c1ba6f70f197c45326c527798bdc8e117dbd7aaa7d8861c8bb5f",
-      "definitionHash": "ed364a74e6328d4346cf1b69acbe502b6861b4c4e8cbc606fa611674c258a6b4"
+      "sourceHash": "97409c4f147487e4076497be848864c23dec4092c5d3468b2d7062942909c351",
+      "definitionHash": "5220cfd1ea01c90f8ebbbbf80f0a75e7dcdf7157a01f3dc5a4ad24c31cca75ec"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4873,6 +4922,7 @@
     { "table": "public.seals", "column": "id", "expression": "nextval('public.seals_id_seq'::regclass)" },
     { "table": "public.vat_return_filings", "column": "created_at", "expression": "now()" },
     { "table": "public.vat_return_filings", "column": "id", "expression": "gen_random_uuid()" },
+    { "table": "public.vat_return_filings", "column": "paid_in_previous_books", "expression": "false" },
     { "table": "public.vat_returns", "column": "berichtigt", "expression": "false" },
     { "table": "public.vat_returns", "column": "created_at", "expression": "now()" },
     { "table": "public.vat_returns", "column": "id", "expression": "gen_random_uuid()" },

@@ -20,6 +20,8 @@ Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Ni
 
 Die Angebotssumme muss positiv sein. Was du hier einträgst, übernimmt die Rechnung aus dem Angebot (siehe [Antwort und Rechnung](#antwort-und-rechnung)).
 
+Unter **Weitere Angaben** stehen eingeklappt Leistungszeitraum, Bestellnummer, Eigene Auftragsnummer, Lieferscheinnummer, Lieferanschrift und Sprache; die Überschrift nennt das Gesetzte, etwa „Deutsch · Bestellnr. 4500012345“. **Zahlungsplan**, **Gesamtrabatt** und **Anhänge** stehen ebenfalls eingeklappt, mit der Zahl der Teile, dem Rabatt und der Zahl der Dateien in der Überschrift. Ein gesetzter Leistungszeitraum, ein gespeicherter Plan und ein gespeicherter Rabatt sind beim Öffnen aufgeklappt; ein Fehler an einem Feld in einem zugeklappten Abschnitt klappt ihn auf.
+
 - **Vorschau** und **Entwurf als PDF** funktionieren [wie bei der Rechnung](rechnungen.md#vorschau).
 - **Kopieren** im Menü **⋯** legt aus einem gespeicherten Entwurf einen neuen an; so hebst du einen Entwurf als Vorlage für ähnliche Angebote auf.
 - Bei [ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach, wie bei der Rechnung.
@@ -131,9 +133,10 @@ Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, belie
 
 - **Entwurf:** Er übernimmt die Positionen mit der noch offenen Menge und als Hinweis den [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart). Datum, Lieferdatum, Lieferanschrift (ab Werk die der Bestätigung), Mengen, je Position einen Zusatztext wie Seriennummern und den Hinweis änderst du bis zum Festschreiben; eine Position mit Menge 0 steht nicht darauf. Mehr als offen geht, mit einem Hinweis.
 - **Festschreiben** gibt die nächste Nummer, ab Werk `LS-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und speichert das PDF.
-- Als **geliefert** zählt nur, was auf festgeschriebenen Lieferscheinen steht. Ist zu einem Angebot ein Lieferschein festgeschrieben, lässt sich „angenommen“ nicht mehr zurücknehmen.
+- **Stornieren** hebt die Lieferung auf: Der Lieferschein bleibt mit seinem PDF erhalten, ist als storniert erkennbar und zählt nicht mehr als geliefert. **Korrigieren** legt einen neuen Lieferschein mit denselben Mengen an, den du vor dem Festschreiben änderst; festgeschrieben verweist er auf den alten und zählt statt seiner. Wird eine Korrektur storniert, bleibt auch der ersetzte Lieferschein unwirksam; die Mengen sind offen und für eine neue Lieferung legst du einen neuen Lieferschein an.
+- Als **geliefert** zählt nur, was auf festgeschriebenen Lieferscheinen steht, die weder storniert noch ersetzt sind. Ist zu einem Angebot ein solcher Lieferschein festgeschrieben, lässt sich „angenommen“ nicht mehr zurücknehmen.
 
-Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auftragsbestätigung, Bestell- und Auftragsnummer, der [Lieferanschrift](rechnungen.md#lieferanschrift) und einem Feld für die Empfangsbestätigung. Lieferscheine buchen nichts.
+Das PDF zeigt Positionen mit Menge und Text, ohne Preise, mit Bezug auf die Auftragsbestätigung, Bestell- und Auftragsnummer, der [Lieferanschrift](rechnungen.md#lieferanschrift) und einem Feld für die Empfangsbestätigung; eine Korrektur nennt dort zusätzlich den ersetzten Lieferschein. Lieferscheine buchen nichts.
 
 Einen Lieferschein ohne eigene Nummer gibt es auch zu jeder festgeschriebenen Rechnung (**Lieferschein** auf der Rechnung). Er entsteht bei jedem Abruf neu, mit dem Leistungsdatum der Rechnung als Lieferdatum.
 
@@ -143,4 +146,4 @@ Angebote sind Handelsbriefe (§ 257 HGB, § 147 AO) und werden sechs Jahre aufbe
 
 - Nach dem Festschreiben sind sie unveränderlich und samt Positionen, Anhängen und PDF [versiegelt](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel); nur Antwort des Kunden, Auswahl und Rechnungsbezug ändern sich noch, mit Änderungsprotokoll.
 - Im [Jahresarchiv](exporte.md#jahresexport) liegen sie unter `angebote/`, mit `angebote.csv` und den Anhängen.
-- Festgeschriebene Auftragsbestätigungen und Lieferscheine lassen sich weder ändern noch löschen.
+- Festgeschriebene Auftragsbestätigungen und Lieferscheine lassen sich weder ändern noch löschen; einen Lieferschein stornierst oder korrigierst du wie oben, das Original bleibt.

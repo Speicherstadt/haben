@@ -20,13 +20,12 @@ import {
 } from "../modules/jahreserklaerung/index.ts";
 import { zeilenForm } from "../../lib/zeilenwerte.ts";
 import { loadCompany } from "../modules/stammdaten/index.ts";
-import { elsterClient, elsterMode } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { kapgErklaerungSchema, saveKapgErklaerungAngaben } from "../modules/koerperschaft/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { reportYears } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
-import { loadActiveCertificate } from "../modules/elster/index.ts";
 import { yearSchema } from "./schemas.ts";
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
@@ -62,9 +61,9 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),
         korrekturen: euerRows(overview.euer.figures, EUER_IAB_KORREKTUREN),
-        // Nach dem Gewinn: nachrichtlich die nicht abziehbare Bewirtung, dann Entnahmen und Einlagen
+        // Nach dem Gewinn: nachrichtlich die nicht abziehbaren Ausgaben, dann Entnahmen und Einlagen
         privat: [
-          ...euerRows(overview.euer.figures, ["kleinunternehmerAbzuege", "bewirtungNichtAbziehbar", "gewerbesteuerNichtAbziehbar"]),
+          ...euerRows(overview.euer.figures, ["kleinunternehmerAbzuege", "geschenkeNichtAbziehbar", "bewirtungNichtAbziehbar", "gewerbesteuerNichtAbziehbar"]),
           ...(["entnahmen", "einlagen"] as const).map((key) => ({ key, ...EUER_FIELDS[key], amount: overview.euer.figures[key] ?? 0 })),
         ],
       },
@@ -88,16 +87,23 @@ export const submitAnnualReturn = createServerFn({ method: "POST" })
       pin: z.string().max(64).optional(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitAnnual(context.user.id, data.form, data.year, elsterClient(), {
-      kind: data.kind,
-      berichtigung: data.berichtigung,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-      today: today(),
-    });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.${data.form}.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitAnnual(context.user.id, data.form, data.year, elsterClient(), {
+          kind: data.kind,
+          berichtigung: data.berichtigung,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+          today: today(),
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 /**
  * Abgabe außerhalb von Haben vermerken (WISO, Accountable, ELSTER-Portal): Tag, Transferticket, Betrag, Begründung und
@@ -188,16 +194,23 @@ export const submitKapgReturn = createServerFn({ method: "POST" })
       berichtigung: z.boolean().optional(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitKapg(context.user.id, data.form, data.year, elsterClient(), {
-      kind: data.kind,
-      berichtigung: data.berichtigung,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-      today: today(),
-    });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.${data.form}.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitKapg(context.user.id, data.form, data.year, elsterClient(), {
+          kind: data.kind,
+          berichtigung: data.berichtigung,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+          today: today(),
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 export const saveKapgErklaerung = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

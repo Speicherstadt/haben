@@ -3221,6 +3221,62 @@
       "when": 1796884445907,
       "tag": "0459_positionen_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796889544907,
+      "tag": "0460_meldezeitpunkt_ig_lieferung",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1796905888202,
+      "tag": "0461_lieferschein_storno",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1796905898010,
+      "tag": "0462_lieferschein_storno_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796908413986,
+      "tag": "0463_vermerk_alte_buchhaltung",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796974212585,
+      "tag": "0464_elster_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1796974219473,
+      "tag": "0465_elster_jobs_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 466,
+      "version": "7",
+      "when": 1796975581559,
+      "tag": "0466_ebay_empfang_einrichtung",
+      "breakpoints": true
+    },
+    {
+      "idx": 467,
+      "version": "7",
+      "when": 1796975589948,
+      "tag": "0467_ebay_empfang_einrichtung_trigger",
+      "breakpoints": true
     }
   ]
 }

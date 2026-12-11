@@ -40,30 +40,34 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
   const { editor, line, index, nummer, alone, griff } = props;
   const { editable, quote, updateLine } = editor;
   const { meldung, zelle } = zellenFehler(editor, line);
-  // Leere Beschreibung und leerer Rabatt stehen als Knopf da (#358). Einmal gezeigt, bleibt das Feld, auch wieder geleert:
-  // Jede Eingabe hält es offen, sonst verschwände ein vorbelegtes Feld (Artikel, gespeicherter Entwurf) unter dem Fokus
-  const [offen, setOffen] = useState<Offen>({ beschreibung: false, rabatt: false });
-  const oeffnen = (feld: keyof Offen) => setOffen((o) => (o[feld] ? o : { ...o, [feld]: true }));
-  const zeigt: Offen = { beschreibung: line.detail !== "" || offen.beschreibung, rabatt: line.discount !== "" || offen.rabatt };
+  // Eine leere Beschreibung steht als Knopf da (#358). Einmal gezeigt, bleibt das Feld, auch wieder geleert: Jede Eingabe
+  // hält es offen, sonst verschwände ein vorbelegtes Feld (Artikel, gespeicherter Entwurf) unter dem Fokus
+  const [offen, setOffen] = useState(false);
+  const oeffnen = () => setOffen(true);
+  const zeigt = line.detail !== "" || offen;
   return (
     <div className={quote && line.kind ? `line-row with-discount line-${line.kind}` : "line-row with-discount"} data-line-key={line.key}>
       {quote && <KindTag kind={line.kind} mainNumber={line.kind === "alternative" ? mainNumberOf(nummer) : null} />}
       <div className="line-main">
         <LineTitle editor={editor} line={line} nummer={nummer} beschreibung={zelle("beschreibung")} griff={griff} />
-        {zeigt.beschreibung && (
+        {zeigt && (
           <LineBeschreibung
             nummer={nummer}
             value={line.detail}
-            fokus={offen.beschreibung && line.detail === ""}
+            fokus={offen && line.detail === ""}
             onChange={(detail) => {
-              oeffnen("beschreibung");
+              oeffnen();
               updateLine(line.key, { detail });
             }}
           />
         )}
-        {editable && <LineErgaenzen nummer={nummer} zeigt={zeigt} oeffnen={oeffnen} />}
+        {editable && !zeigt && (
+          <div className="line-ergaenzen">
+            <BeschreibungErgaenzen nummer={nummer} onClick={oeffnen} />
+          </div>
+        )}
       </div>
-      <LineZahlen {...props} zelle={zelle} rabatt={zeigt.rabatt} rabattFokus={offen.rabatt && line.discount === ""} rabattOffen={() => oeffnen("rabatt")} />
+      <LineZahlen {...props} zelle={zelle} />
       {line.hidePrice && <LineHiddenPrice quote={quote} alone={alone} />}
       {nullPosition(editor.parsed[index]!) && <NullHinweis lineKey={line.key} />}
       <PositionsMeldungen meldung={meldung} lineKey={line.key} />
@@ -71,39 +75,9 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
   );
 }
 
-/** Beschreibung und Rabatt, die die Position (noch) nicht hat */
-interface Offen {
-  beschreibung: boolean;
-  rabatt: boolean;
-}
-
-/** „Beschreibung ergänzen“ und „Rabatt hinzufügen“ statt dauerhaft leerer Felder (#358) */
-function LineErgaenzen({ nummer, zeigt, oeffnen }: { nummer: string; zeigt: Offen; oeffnen: (feld: keyof Offen) => void }) {
-  if (zeigt.beschreibung && zeigt.rabatt) return null;
-  return (
-    <div className="line-ergaenzen">
-      {!zeigt.beschreibung && <BeschreibungErgaenzen nummer={nummer} onClick={() => oeffnen("beschreibung")} />}
-      {!zeigt.rabatt && (
-        <button type="button" className="btn btn-ghost btn-sm" aria-label={`Rabatt hinzufügen zu Position ${nummer}`} onClick={() => oeffnen("rabatt")}>
-          <Icon name="plus" size={16} /> Rabatt hinzufügen
-        </button>
-      )}
-    </div>
-  );
-}
-
 /** Zahlen der Position in der Folge des Spaltenkopfs: Menge, Einheit, Einzelpreis, USt, Rabatt, Betrag, dann die Knöpfe */
-function LineZahlen(props: {
-  editor: InvoiceEditorModel;
-  line: LineState;
-  index: number;
-  nummer: string;
-  zelle: ReturnType<typeof zellenFehler>["zelle"];
-  rabatt: boolean;
-  rabattFokus: boolean;
-  rabattOffen: () => void;
-}) {
-  const { editor, line, index, nummer, zelle, rabatt, rabattFokus, rabattOffen } = props;
+function LineZahlen(props: { editor: InvoiceEditorModel; line: LineState; index: number; nummer: string; zelle: ReturnType<typeof zellenFehler>["zelle"] }) {
+  const { editor, line, index, nummer, zelle } = props;
   const { amountLabel, fixedRate, grossPrices, markTouched, parsed, quote, units, updateLine } = editor;
   const p = parsed[index]!;
   return (
@@ -152,27 +126,19 @@ function LineZahlen(props: {
           <option value={0}>0 %</option>
         </select>
       </LineCell>
-      {rabatt ? (
-        <LineCell label="Rabatt">
-          <input
-            className="num"
-            value={line.discount}
-            placeholder="z. B. 10 %"
-            autoComplete="off"
-            autoFocus={rabattFokus}
-            aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
-            {...zelle("rabatt")}
-            onChange={(e) => {
-              rabattOffen();
-              updateLine(line.key, { discount: e.target.value });
-            }}
-            onBlur={() => markTouched(line.key)}
-          />
-        </LineCell>
-      ) : (
-        // Die Spalte bleibt, damit Betrag und Knöpfe unter ihrem Kopf stehen
-        <span className="line-cell line-cell-leer" aria-hidden="true" />
-      )}
+      {/* Immer da statt hinter „Rabatt hinzufügen“: Die Spalte steht so in jeder Position gleich */}
+      <LineCell label="Rabatt">
+        <input
+          className="num"
+          value={line.discount}
+          placeholder="z. B. 10 %"
+          autoComplete="off"
+          aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
+          {...zelle("rabatt")}
+          onChange={(e) => updateLine(line.key, { discount: e.target.value })}
+          onBlur={() => markTouched(line.key)}
+        />
+      </LineCell>
       <LineAmount label={amountLabel}>
         {p.valid ? formatEuro(discountedLineAmount(p)) : "–"}
         {quote && line.kind && <span className="line-not-in-total">nicht in der Angebotssumme</span>}
@@ -197,12 +163,14 @@ function LineTitle({
   griff: ReactNode;
 }) {
   const { arbeitskostenAusweisen, articles, markTouched, openNewArticle, pickArticle, updateLine } = editor;
-  // Nummer wie in der Spalte „Pos.“ auf dem Blatt: 3, im Angebot 1a, gegliedert 2.1 (#2259)
-  const selects = ["with-nummer", arbeitskostenAusweisen && "with-kind", griff && "with-griff"].filter(Boolean).join(" ");
   return (
-    <div className={selects ? `line-title ${selects}` : "line-title"}>
-      {griff}
-      <PositionsNummer nummer={nummer} />
+    <div className={arbeitskostenAusweisen ? "line-title with-kind" : "line-title"}>
+      {/* Griff und Nummer (wie die Spalte „Pos.“ auf dem Blatt: 3, im Angebot 1a, gegliedert 2.1, #2259) in einer Vorspalte
+          fester Breite: Art.-Nr., Beschreibung und Zahlen beginnen so in jeder Position an derselben Kante */}
+      <span className="line-vorspalte">
+        {griff}
+        <PositionsNummer nummer={nummer} />
+      </span>
       <input
         className="line-item"
         placeholder="Art.-Nr."

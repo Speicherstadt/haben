@@ -81,6 +81,8 @@ const envSchema = z
     PDF_WORKER_PATH: z.string().optional(),
     /** Befehl für den ERiC-Worker statt der eigenen Laufzeit, z. B. ein Skript, das ihn unter QEMU als x86_64 startet (arm64) */
     ERIC_WORKER_COMMAND: z.string().optional(),
+    /** Ohne ERiC: So lange braucht der simulierte Client für jede Antwort, etwa um im E2E-Test ein langsames ERiC nachzustellen */
+    ELSTER_SIMULIERT_DAUER_MS: z.coerce.number().int().min(0).max(600_000).optional(),
     /** Ziel für ERiC, das Haben selbst herunterlädt; gilt, wenn ERIC_HOME nicht gesetzt ist. Im Image ein Volume */
     ERIC_DIR: z.string().default("data/eric"),
     /** Andere Download-Adresse für ERiC, nur zum Testen */

@@ -9,6 +9,8 @@ export interface ElsterEnv {
   ERIC_WORKER_PATH?: string;
   /** Befehl für den Worker statt der eigenen Laufzeit, durch Leerzeichen getrennt; siehe parseWorkerCommand */
   ERIC_WORKER_COMMAND?: string;
+  /** Ohne ERiC: Antwortzeit des simulierten Clients in Millisekunden, für Tests mit langsamem ERiC */
+  ELSTER_SIMULIERT_DAUER_MS?: number;
 }
 
 /**
@@ -23,7 +25,7 @@ export function parseWorkerCommand(value: string | undefined): string[] | undefi
 /** Echter ERiC-Client, wenn ERIC_HOME gesetzt ist, sonst der Fake. */
 export function createElsterClient(env: ElsterEnv): ElsterClient {
   const ericHome = env.ERIC_HOME?.trim();
-  if (!ericHome) return new FakeElsterClient();
+  if (!ericHome) return new FakeElsterClient(env.ELSTER_SIMULIERT_DAUER_MS);
   const logDir = env.ERIC_LOG_DIR?.trim();
   const workerPath = env.ERIC_WORKER_PATH?.trim();
   const workerCommand = parseWorkerCommand(env.ERIC_WORKER_COMMAND);

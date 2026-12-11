@@ -1,5 +1,5 @@
 import { ASSET_ACCOUNTS } from "./afa.ts";
-import type { EbilanzZiel } from "./ebilanz.ts";
+import type { EbilanzZiel } from "./ebilanz-kategorien.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
 /*

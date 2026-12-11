@@ -52,7 +52,7 @@ export function leistungsmonatHinweis(
   const label = zeitraumLabel(zeitraum);
   const abgabe = zeitraum.sentAt ? `, übermittelt am ${deutsch(zeitraum.sentAt.toISOString().slice(0, 10))}` : "";
   return (
-    `Die Leistung vom ${deutsch(tag)} gehört in die Voranmeldung ${label}${abgabe}. Dort fehlt diese Rechnung ` +
+    `Diese Rechnung mit Meldetag ${deutsch(tag)} gehört in die Voranmeldung ${label}${abgabe}. Dort fehlt der Betrag ` +
     `(netto ${formatEuro(betrag.net)}, Umsatzsteuer ${formatEuro(betrag.tax)}), und keine spätere Voranmeldung enthält sie. ` +
     `Lege unter Umsatzsteuer für ${label} eine berichtigte Anmeldung an.`
   );

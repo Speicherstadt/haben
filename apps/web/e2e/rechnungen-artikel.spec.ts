@@ -16,6 +16,7 @@ import {
   randImDialog,
   searchCombobox,
 } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { footerAction } from "./pick-option.ts";
 import { gehe, mitServerAufrufen, serverAufrufe, warteAufSeite } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
@@ -256,6 +257,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   // Sprache danach wechseln: die unveränderte Position wechselt mit, eine geänderte bleibt
   await artikelEinfuegen(page, "Schulung");
   await page.getByLabel("Beschreibung zu Position 2 (optional)").fill("Zwei Tage vor Ort");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("One day on site");
@@ -265,6 +267,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
 
   // Englische Rechnung: die englischen Texte, über den Katalog wie über die Suche in der Position
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
@@ -279,6 +282,7 @@ test("Artikel auf Englisch: Rechnung und Angebot auf Englisch nehmen die englisc
   await expect(bezeichnungFeld(page, 3)).toHaveValue("Beratung Softwarearchitektur");
 
   await go("/angebote/neu");
+  await editorAbschnittOeffnen(page, "Weitere Angaben");
   await page.getByLabel("Sprache").selectOption("en");
   await artikelEinfuegen(page, "Schulung");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Training");
@@ -564,6 +568,16 @@ test("Spaltenkopf steht über den Feldern der Positionen, auch mit Fläche um je
   await expect
     .poll(async () => Math.round(await links(kopf.getByText("USt", { exact: true }))))
     .toBe(Math.round(await links(page.getByLabel("Steuersatz Position 1"))));
+  // Klare Kanten: Art.-Nr., „Beschreibung ergänzen“ und Beschreibung beginnen in jeder Position an derselben Stelle, mit
+  // und ohne Griff; der Rabatt steht in jeder Position
+  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  const kante = Math.round(await links(page.getByLabel("Artikelnummer Position 1 (optional)")));
+  expect(Math.round(await links(page.getByLabel("Artikelnummer Position 2 (optional)")))).toBe(kante);
+  expect(Math.round(await links(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 2" })))).toBe(kante);
+  await expect(page.getByLabel("Rabatt Position 2, Prozent oder Betrag")).toBeVisible();
+  await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  expect(Math.round(await links(page.getByLabel("Beschreibung zu Position 1 (optional)")))).toBe(kante);
+  await page.getByRole("button", { name: "Position 2 entfernen" }).click();
 });
 
 test("Textknöpfe: Esc auf einem Knopf schließt die Leiste und führt zurück ins Feld", async () => {
@@ -1123,7 +1137,7 @@ test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#3
 
   await expect(kunde).toHaveValue("Kieler Neukunde KG · Kiel");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Workshop Suche");
-  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-3));
+  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-3).split("-").reverse().join("."));
 
   // Nicht speichern; den Kunden archivieren, damit die folgenden Tests mit den bisherigen Kunden rechnen
   await go("/kontakte");

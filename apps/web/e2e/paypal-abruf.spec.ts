@@ -193,7 +193,7 @@ test("Anfangsbestand (#2503): ohne ihn steht „Summe seit“ am Saldo, mit ihm 
   await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
   const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
   // Vorgefüllt ist der Tag vor dem ersten Umsatz: Bis dahin ändert sich der Stand nicht
-  await expect(dialog.getByLabel("Stichtag")).toHaveValue(tagDavor);
+  await expect(dialog.getByLabel("Stichtag")).toHaveValue(tagDavor.split("-").reverse().join("."));
   await dialog.getByLabel("Anfangsbestand").fill("12x");
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Trag den Stand am Stichtag ein, etwa 120,00/);

@@ -317,6 +317,9 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(feldHinweis).toHaveCount(0);
     // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
     await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    // Auch mit der Meldung am Feld barrierefrei (#2623)
+    const mitMeldung = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    expect(mitMeldung.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
     await privat.fill("81,6339x");
     await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
@@ -352,6 +355,45 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await warteAufHydrierung(page);
     await expect(privatBetrag).toHaveValue("15,00");
     await expect(privat).toHaveValue("42,87");
+    // Barrierefrei mit der geladenen Privatanteil-Zeile und ihrem Hinweis „Gilt als Betrag“: hell und dunkel, am Desktop und am Handy (#2623)
+    const breiteVorher = page.viewportSize();
+    // Breite und Modus kommen auch nach einem Verstoß zurück: Sonst hängt das Aufräumen unten am Handy in den
+    // Firmendaten fest, und statt des Verstoßes meldet der Test nur die Zeitgrenze
+    try {
+      for (const modus of ["hell", "dunkel"] as const) {
+        if (breiteVorher) await page.setViewportSize(breiteVorher);
+        await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+        await page.reload();
+        await warteAufHydrierung(page);
+        await expect(privat).toHaveValue("42,87");
+        await expect(karte.getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
+        for (const width of [1280, 375]) {
+          await page.setViewportSize({ width, height: 900 });
+          // Am Handy steht die Zeile im Blatt der Position (#1975)
+          const handy = width < 640;
+          if (handy) {
+            await positionOeffnen(page, 1);
+            await expect(positionBlatt(page).getByText("Gilt als Betrag, kein ganzer Prozentsatz. Ein Prozentsatz rechnet ihn neu.")).toBeVisible();
+          }
+          // Nur die Positionskarte bzw. das Blatt: Ein Verstoß irgendwo sonst auf der Belegseite soll diesen Test nicht mit
+          // derselben Meldung fallen lassen
+          const { violations } = await new AxeBuilder({ page })
+            .include(handy ? ".position-blatt" : ".positionen-karte")
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+            .analyze();
+          expect(
+            violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+            `Privatanteil-Zeile, ${modus}, ${width} px`,
+          ).toEqual([]);
+          if (handy) await blattFertig(page);
+        }
+      }
+    } finally {
+      if (breiteVorher) await page.setViewportSize(breiteVorher);
+      await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
+      await page.reload();
+      await warteAufHydrierung(page);
+    }
     // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
     await belegLoeschen(page);
     await page.waitForURL(/\/belege$/);
@@ -361,7 +403,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
   }
 });
 
-test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeichert und wieder geöffnet (#2721)", async ({ browser }) => {
+test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespeichert und wieder geöffnet (#2721)", async ({ browser }) => {
   await go("/belege");
   await page
     .locator("input[type=file][multiple]")
@@ -376,7 +418,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   const karte = positionsKarte(page);
   const menue = karte.getByRole("button", { name: "Mehr zu Position 1", exact: true });
   const nachFlaeche = page.getByRole("menuitem", { name: /^Privatanteil nach Fläche/ });
-  // Die Fläche ist ein Sonderfall der Miete: Beim Telefon steht sie nicht im Menü (DESIGN.md, Sonderfälle auf Abruf)
+  // Die Fläche gibt es nur bei Räumen, Miete und Arbeitszimmer: Beim Telefon steht sie nicht im Menü (DESIGN.md, Sonderfälle auf Abruf)
   await waehleKategorie(kategorieFeld(page), "telefon");
   await menue.click();
   await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toBeVisible();
@@ -524,7 +566,7 @@ test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wi
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
   await page.getByLabel("Netto 1").fill("80,00");
-  const vorlageKategorie = page.getByLabel("Kategorie");
+  const vorlageKategorie = page.getByLabel("Kategorie", { exact: true });
   await waehleKategorie(vorlageKategorie, "miete");
   await vorlageKategorie.fill("");
   await vorlageKategorie.press("Enter");
@@ -538,7 +580,7 @@ test("Dauerbeleg: Eingaben direkt nach dem Speichern und nach Pausieren bleiben 
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Sperre");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -589,7 +631,7 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Rückfrage");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -1061,7 +1103,7 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
   await page.getByLabel("Netto 1").fill("80,00");
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
 
@@ -1206,7 +1248,7 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
   await go("/dauerbelege/neu");
   await page.getByLabel("Bezeichnung").fill("Fachzeitschrift Abo");
   await page.getByLabel("Lieferant", { exact: true }).fill("Fachverlag GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie"), "software");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "software");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -2124,12 +2166,12 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
   }
 }
 
-test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975)", async ({ browser }) => {
+test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, gespeichert (#313, #1975, #2521)", async ({ browser }) => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e-kostenstelle', true)`;
-      await tx`insert into cost_centers (dimension, code, name, created_by) values ('kost1', '210', 'Vertrieb E2E', 'e2e-kostenstelle')`;
+      await tx`insert into cost_centers (dimension, code, name, created_by) values ('kost1', '210', 'Vertrieb E2E', 'e2e-kostenstelle'), ('kost2', '210', 'Standort E2E', 'e2e-kostenstelle')`;
     });
   } finally {
     await sql.end();
@@ -2146,17 +2188,21 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.locator("#beleg-form").waitFor();
   // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
-  const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle Position ${n}`, exact: true });
+  const kost = (n: number) => page.getByRole("combobox", { name: `KOST1 Position ${n}`, exact: true });
+  const kost2 = (n: number) => page.getByRole("combobox", { name: `KOST2 Position ${n}`, exact: true });
   await expect(kost(1)).toHaveCount(0);
   // Eine Position: nichts zu verschieben, kein Griff, der Knopf steht bündig unter ihr
   await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(0);
   expect(await knopfVersatz(page)).toBe(0);
   await waehleKategorie(kategorieFeld(page, 1), "buero");
   await pickOption(kost(1), "210 Vertrieb E2E");
+  await expect(kost2(1)).toBeVisible();
+  await pickOption(kost2(1), "210 Standort E2E");
   await nettoEintragen(page, "50,00");
   // Die neue Position übernimmt die Kostenstelle der vorigen
   await positionHinzufuegen(page);
   await expect(kost(2)).toHaveText("210 Vertrieb E2E");
+  await expect(kost2(2)).toHaveText("210 Standort E2E");
   // Ab zwei Positionen je ein Griff
   await expect(page.getByRole("button", { name: /^Position \d verschieben$/ })).toHaveCount(2);
   await pickOption(kost(2), "Ohne Kostenstelle");
@@ -2168,10 +2214,13 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await warteAufHydrierung(page);
   await expect(kost(1)).toHaveText("210 Vertrieb E2E");
   await expect(kost(2)).toHaveText("Ohne Kostenstelle");
+  await expect(kost2(1)).toHaveText("210 Standort E2E");
+  await expect(kost2(2)).toHaveText("210 Standort E2E");
   // Ganz privat: Eine Position mit Kategorie Privatentnahme bleibt eine Position mit Kategorie, ohne Kostenstelle, auch
   // nach dem Neuladen (Entnahme ohne Verweis, docs/adr/positionen-parent-id.md)
   await waehleKategorie(kategorieFeld(page, 2), "privatentnahme");
   await expect(kost(2)).toHaveCount(0);
+  await expect(kost2(2)).toHaveCount(0);
   // Position 1 mit „davon privat“: Die Unterzeile muss am Handy ebenso in die Karte passen
   await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
   await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
@@ -2529,6 +2578,30 @@ test("Position mit Kostenstelle: 8 px zwischen Kostenstelle und Brutto sowie Pro
   await belegLoeschen(page);
 });
 
+test("Kostenstellen: gleiche Kennung in KOST1 und KOST2 getrennt verwalten (#2521)", async () => {
+  await go("/einstellungen?bereich=konten");
+  const karte = page.getByRole("region", { name: "Kostenstellen", exact: true });
+  const neu = karte.getByRole("form", { name: "Neue Kostenstelle" });
+  const dimension = neu.getByRole("combobox", { name: "DATEV-Feld" });
+  await expect(dimension).toHaveText("KOST1");
+
+  for (const [feld, name] of [
+    ["KOST1", "Projekt Nord"],
+    ["KOST2", "Standort Nord"],
+  ] as const) {
+    if (feld === "KOST2") await pickOption(dimension, feld);
+    await neu.getByLabel("Kennung").fill("K2521");
+    await neu.getByLabel("Name", { exact: true }).fill(name);
+    await neu.getByRole("button", { name: "Kostenstelle anlegen" }).click();
+    await expect(karte.getByText(`${feld} · K2521`, { exact: true })).toBeVisible();
+  }
+  await karte.getByRole("button", { name: "Kostenstelle KOST2 K2521 archivieren" }).click();
+  await expect(karte.getByRole("button", { name: "Kostenstelle KOST2 K2521 wieder aktivieren" })).toBeVisible();
+  await page.reload();
+  await expect(karte.getByRole("button", { name: "Kostenstelle KOST2 K2521 wieder aktivieren" })).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Kostenstelle KOST1 K2521 archivieren" })).toBeVisible();
+});
+
 test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", async ({ browser }) => {
   await go("/einstellungen?bereich=konten");
   const karte = page.getByRole("region", { name: "Eigene Konten", exact: true });
@@ -2649,8 +2722,8 @@ test("Leistungszeitraum: zwei Felder am Beleg, gespeichert und wieder angezeigt 
 
   await page.reload();
   await belegdatum.waitFor({ state: "visible", timeout: 30_000 });
-  await expect(page.getByLabel("Leistung von")).toHaveValue(day(-24));
-  await expect(page.getByLabel("Leistung bis")).toHaveValue(day(-9));
+  await expect(page.getByLabel("Leistung von")).toHaveValue(day(-24).split("-").reverse().join("."));
+  await expect(page.getByLabel("Leistung bis")).toHaveValue(day(-9).split("-").reverse().join("."));
 });
 
 /**
@@ -2804,17 +2877,21 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   await kategorie.click();
   // Alle Kategorien eines Belegs, in Gruppen geordnet; jeder Eintrag nennt seine Gruppe. Miete und Leasing von Geräten
   // stehen neben der Miete für Geschäftsräume (#2363). Dazu im Einzelunternehmen „Privatentnahme“ für eine ganz private
-  // Position, als letzte Gruppe
+  // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
-  await expect(liste).toHaveCount(38);
+  // Seit #2391 mit dem häuslichen Arbeitszimmer eine Kategorie mehr, seit #2474 zusätzlich
+  // „Geschenke über 50 EUR (nicht abziehbar)“ — die Zählung steigt dadurch auf 40
+  await expect(liste).toHaveCount(40);
   await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
     /Miete für Geschäftsräume/,
+    /Arbeitszimmer/,
     /Miete für Geräte/,
     /Leasing für Geräte/,
     /Reparatur/,
   ]);
+  await expect(liste.filter({ hasText: "Geschenke an Geschäftspartner" })).toHaveText([/bis 50 €.*Werbung und Bewirtung/, /über 50 €.*Werbung und Bewirtung/]);
   await expect(liste.first()).toContainText("Büro und IT");
   await expect(page.getByText("Z. B. Hosting oder Software unter „Büro und IT“")).toBeVisible();
   await kategorie.press("Escape");

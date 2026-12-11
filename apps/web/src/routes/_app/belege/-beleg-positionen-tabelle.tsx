@@ -5,7 +5,6 @@ import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { ausWahl, gruppeMitKonten, kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
-import { kost1Auswahl } from "../../../components/KostenstelleWahl.tsx";
 import { PositionGriff } from "../../../components/PositionGriff.tsx";
 import { Segmented } from "../../../components/Segmented.tsx";
 import { TaxRateField } from "../../../components/TaxRateField.tsx";
@@ -152,7 +151,7 @@ function PositionsListe({
   // Verschieben erst ab zwei Positionen; ein Anteil zählt nicht mit
   const mitGriff = list.blocks.length > 1 && !f.readOnly && (!handy || bearbeitbar);
   // Spalte Kostenstelle nur, wenn die Firma welche angelegt hat oder eine Position noch eine archivierte trägt (#313)
-  const mitKost = kost1Auswahl(data.kostenstellen, "").length > 0 || positionen.some((p) => p.kost1Id !== "");
+  const mitKost = data.kostenstellen.some((k) => !k.archivedAt) || positionen.some((p) => p.kost1Id || p.kost2Id);
   const klassen = (...weitere: (string | false)[]) => ["positionen", ...weitere, mitKost && "mit-kost"].filter(Boolean).join(" ");
   if (handy) {
     const start = offen === null ? -1 : positionen.findIndex((p) => p.key === offen && !istAnteil(p));

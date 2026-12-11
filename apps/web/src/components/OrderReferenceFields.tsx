@@ -1,4 +1,6 @@
-import { Field } from "./Field.tsx"; /** Bestellnummer des Kunden, eigene Auftragsnummer und Lieferschein (BT-13, BT-14, BT-16; #389) */
+import { Field } from "./Field.tsx";
+
+/** Bestellnummer des Kunden, eigene Auftragsnummer und Lieferschein (BT-13, BT-14, BT-16; #389) */
 export interface OrderReferenceValues {
   buyerOrderReference: string;
   sellerOrderReference: string;
@@ -32,13 +34,22 @@ export function OrderReferenceFields({
         style={{ gridColumn: "1 / -1" }}
       >
         {(control) => (
-          <input {...control} value={value.buyerOrderReference} onChange={set("buyerOrderReference")} maxLength={100} disabled={disabled} autoComplete="off" />
+          <input
+            {...control}
+            name="buyerOrderReference"
+            value={value.buyerOrderReference}
+            onChange={set("buyerOrderReference")}
+            maxLength={100}
+            disabled={disabled}
+            autoComplete="off"
+          />
         )}
       </Field>
       <Field label="Eigene Auftragsnummer (optional)">
         {(control) => (
           <input
             {...control}
+            name="sellerOrderReference"
             value={value.sellerOrderReference}
             onChange={set("sellerOrderReference")}
             maxLength={100}
@@ -51,6 +62,7 @@ export function OrderReferenceFields({
         {(control) => (
           <input
             {...control}
+            name="despatchAdviceReference"
             value={value.despatchAdviceReference}
             onChange={set("despatchAdviceReference")}
             maxLength={100}

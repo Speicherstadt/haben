@@ -89,6 +89,10 @@ export const DURCHLAEUFE = {
   "kontakte-ort": 66,
   // Positionen eines Belegs am Handy (#1975): Knöpfe, Blatt und Zustände, Abschnitt von belege-steuern
   "belege-steuern-handy": 67,
+  // Übermittlung an ELSTER im Hintergrund (#1300): nur dieser Server hat ein langsames simuliertes ERiC
+  "elster-hintergrund": 68,
+  // Rechnung nach § 19 UStG nach dem Wechsel zur Regelbesteuerung (#2014): Kleinunternehmer ausschalten geht nur in einer eigenen Firma
+  "kleinunternehmer-wechsel": 69,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -144,6 +148,8 @@ export const TEILE = {
     "ebay-abruf",
     "eb-kontenwahl",
     "kontakte-ort",
+    "elster-hintergrund",
+    "kleinunternehmer-wechsel",
   ],
   "mit-daten": ["abzug", "mit-daten"],
   "mit-daten-2": ["abzug", "mit-daten-2"],

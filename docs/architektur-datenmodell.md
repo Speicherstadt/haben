@@ -71,8 +71,9 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `quote_default_attachments` | Standardanhänge für Angebote aus den Einstellungen: Dateiname, Größe, SHA-256 | änderbar, Audit |
 | `order_confirmations` | Festgeschriebene Auftragsbestätigungen: Nummer je Belegjahr, Belegdatum, Kunde, Angebot, externe Referenz aus der REST-API, Belegdaten als JSON und PDF | nur anhängen, TRUNCATE gesperrt, Audit mit SHA-256 statt PDF |
 | `quote_choices` | Auswahl des Kunden: gewählte optionale und alternative Positionen eines festgeschriebenen Angebots | nur anlegen und löschen, fest ab der ersten festgeschriebenen, nicht stornierten Rechnung zum Angebot, Audit |
-| `delivery_note_drafts` | Lieferscheine im Entwurf zu einer festgeschriebenen Auftragsbestätigung: Datum, Lieferdatum, Hinweis, Lieferanschrift, Mengen und Zusatztext je Position der Bestätigung, externe Referenz aus der REST-API | änderbar, Audit, TRUNCATE gesperrt |
-| `delivery_notes` | Festgeschriebene Lieferscheine: Nummer im Format `company.delivery_note_number_format` mit Zähler je Jahr, Kunde, Auftragsbestätigung, Inhalt wie gesetzt, PDF und externe Referenz des Entwurfs | nur anhängen, Audit, TRUNCATE gesperrt |
+| `delivery_note_drafts` | Lieferscheine im Entwurf zu einer festgeschriebenen Auftragsbestätigung: Datum, Lieferdatum, Hinweis, Lieferanschrift, Mengen und Zusatztext je Position der Bestätigung, externe Referenz aus der REST-API; bei einer Korrektur der ersetzte Lieferschein | änderbar, Audit, TRUNCATE gesperrt |
+| `delivery_notes` | Festgeschriebene Lieferscheine: Nummer im Format `company.delivery_note_number_format` mit Zähler je Jahr, Kunde, Auftragsbestätigung, Inhalt wie gesetzt, PDF und externe Referenz des Entwurfs; bei einer Korrektur der ersetzte Lieferschein | nur anhängen, Audit, TRUNCATE gesperrt |
+| `delivery_note_cancellations` | Storno eines festgeschriebenen Lieferscheins: Lieferschein und Tag des Stornos | nur anhängen, Audit, TRUNCATE gesperrt |
 | `quote_number_counters` | Letzte Angebotsnummer je Jahr | darf nicht sinken, Audit |
 | `documents` | Eingangsbelege | gesperrt ab Buchung, Teil des Siegels, Audit |
 | `document_amounts` | Beträge eines Belegs je Steuersatz | gesperrt mit dem Beleg, Audit |
@@ -122,7 +123,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `invoice_settlements` | Verrechnung einer Ausgangsrechnung mit ihrer Kundenkorrektur ohne Zahlung: zwei Zeilen je Verrechnung mit gemeinsamer `settlement_id`, Betrag mit Vorzeichen, ein Tag der Aufrechnung, Aufhebung per Gegenzeilpaar | nur anhängen, Audit, TRUNCATE gesperrt, Betrag ungleich null, zwei verschiedene Belege, Aufhebung höchstens einmal je Zeile |
 | `loans` | Aufgenommene Darlehen: Name, Geber, Restlaufzeit, Verwendung, Restschuld zum Stichtag bei Übernahme | Geber, Restlaufzeit, Verwendung und Restschuld fest nach der ersten Zuordnung (Trigger), Audit |
 | `vat_returns` | Voranmeldungen je Monat oder Quartal mit Kennzahlen, berechnet oder überschrieben | gesperrt nach Echtübermittlung oder Abgabevermerk, Audit |
-| `vat_return_filings` | Abgabevermerk einer außerhalb von Haben abgegebenen Voranmeldung: Tag, Transferticket, Kz 83 laut Protokoll, Protokoll-PDF im Dokumentenspeicher (SHA-256) | nur anhängen, nur zusammen mit der Festschreibung der Anmeldung in derselben Transaktion, mit deren Transferticket und Kz 83 (beim Commit geprüft), im Siegel der Voranmeldung, Audit |
+| `vat_return_filings` | Abgabevermerk einer außerhalb von Haben abgegebenen Voranmeldung: Tag, Transferticket, Kz 83 laut Protokoll, Protokoll-PDF im Dokumentenspeicher (SHA-256), Haken „In der alten Buchhaltung bezahlt“ (`paid_in_previous_books`: ohne Zahlung mit Bezug kein offener Posten) | nur anhängen, nur zusammen mit der Festschreibung der Anmeldung in derselben Transaktion, mit deren Transferticket und Kz 83 (beim Commit geprüft), im Siegel der Voranmeldung, Audit |
 | `vat_frequencies` | Voranmeldungszeitraum ab Jahr und Quartalsbeginn: monatlich, vierteljährlich oder keine Voranmeldung | Audit |
 | `vat_extensions` | Dauerfristverlängerung je Jahr mit angemeldeter Sondervorauszahlung, aus der Echtübermittlung oder von Hand | Audit |
 | `vat_extension_submissions` | Prüfungen und Übermittlungen des Antrags auf Dauerfristverlängerung (USt 1 H) mit XML und Protokoll | nur anhängen, Audit mit SHA-256 statt PDF und XML |
@@ -131,6 +132,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `vat_items_since` | Stichtag der offenen Posten aus Voranmeldungen; vorher gesendete sind nur mit einer Zahlung mit Bezug ein Posten | eine Zeile, nur anhängen, Audit |
 | `vat_return_submissions` | Jede Prüfung und Übermittlung mit XML und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `elster_messages` | Nachrichten an das Finanzamt (Sonstige Nachricht, Antrag auf Anpassung der Vorauszahlungen, Änderung der Bankverbindung) mit Text, Werten und XML | nur anhängen, Audit mit SHA-256 statt XML |
+| `elster_jobs` | Übermittlungen an ELSTER im Hintergrund: Hash der Abgabe, Vorgang, Stand (läuft, fertig, Fehler, unklar) und die Antwort für die Oberfläche, ohne PIN und XML; je Abgabe höchstens ein laufender | Audit, TRUNCATE gesperrt |
 | `postfach_requests` | Abrufe des ELSTER-Postfachs und Bestätigungen der Abholung mit XML | nur anhängen, Audit mit SHA-256 statt XML |
 | `postfach_documents` | Abgeholte Bescheide und Mitteilungen, Datei im Dokumentenspeicher | nur anhängen, Audit |
 | `postfach_erledigt` | Erledigt-Vermerke zu Bescheiden: geprüft oder wieder offen, je Ereignis mit Zeitpunkt im Audit-Log | nur anhängen, Audit, TRUNCATE gesperrt |
@@ -141,6 +143,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `psp_connections` | Verbindungen zu Zahlungsdienstleistern über ihre API (Stripe, PayPal …), eine Zeile je Verbindung | Audit ohne `ciphertext`, TRUNCATE gesperrt |
 | `psp_oauth` | Kurzlebige OAuth-Anmeldung und abgeschlossenes Einrichtungsticket eines Zahlungsdienstleisters, an Inhaber, Anbieter und Ablaufzeit gebunden. Zugangsdaten und Token liegen in `ciphertext`. Der Zeitplan entfernt abgelaufene Einträge. | Audit ohne `ciphertext`, TRUNCATE gesperrt |
 | `ebay_deletion_notifications` | Verifizierte eBay-Kontolöschungs-Meldungen: Kennung, Zeitpunkte und Ergebnis für den Finanzabruf | append-only; Audit und TRUNCATE-Schutz |
+| `ebay_deletion_settings` | Empfangszugang für die eBay-Kontolöschungen (eine Zeile): die ausgewählte Verbindung aus `psp_connections`, leer nach dem Trennen; ohne Zeile ordnet Haben eine einzelne eBay-Verbindung automatisch zu | Audit und TRUNCATE-Schutz |
 | `mail_settings` | Zugang für E-Mails (eine Zeile): Versandweg `smtp` (Server, Port, Benutzer) oder `graph` (Tenant, Client, Anmeldeart, Fingerabdruck des Zertifikats, Postfach) | Audit ohne Geheimnis |
 | `inbox_settings` | IMAP-Zugang für Belege per E-Mail (Passwort verschlüsselt), Ordner für Eingang und Ausgangsrechnungen, freigegebene Absender, was nach dem Abruf mit der Mail geschieht (gelesen, verschoben, gelöscht) samt Zielordner, letzter Abruf mit der Zahl abgelehnter Mails und Fehler | Audit bei Änderungen an Zugang, Ordnern, Absenderfreigabe, Verhalten nach dem Abruf und „Stündlich abrufen“, ohne Passwort |
 | `inbox_outgoing` | Ausgangsrechnungen aus dem Ausgangsordner des Postfachs oder über die REST-API, die auf „Übernehmen“ warten (Status offen, übernommen oder verworfen | Audit, TRUNCATE gesperrt |
@@ -160,7 +163,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `shareholder_resolutions` | Unveränderliche Beschlussvorlagen einer Einpersonen-GmbH je abgeschlossenem Jahr: Abschlusszahlen und bezeichnete Fassung als JSON, Jahresprüfwert, PDF-Dateiverweis | nur anhängen, Audit, TRUNCATE gesperrt |
 | `shareholder_resolution_files` | Vom Nutzer als unterschrieben bestätigte PDFs zur Beschlussvorlage, mit Notiz | nur anhängen, Audit, TRUNCATE gesperrt |
 | `annual_submissions` | Prüfungen und Übermittlungen der Jahreserklärungen und der E-Bilanz mit Werten, XML und Protokoll-PDF, dazu Vermerke einer Abgabe außerhalb von Haben (nicht für die E-Bilanz) | nur anhängen, Audit mit SHA-256 statt PDF und XML |
-| `pauschalen` | Pauschalen ohne Beleg (Homeoffice, Fahrt, Verpflegung, Wege zur Betriebsstätte) mit Angaben, Betrag und Buchung | nur anhängen, Audit |
+| `pauschalen` | Pauschalen ohne Beleg (Homeoffice, Arbeitszimmer-Jahrespauschale, Fahrt, Verpflegung, Wege zur Betriebsstätte) mit Angaben, Betrag und Buchung | nur anhängen, Audit |
 | `assets` | Anlagenverzeichnis: Art, Abschreibung, Anlagekonto, Kostenstellen, Anschaffung, Nutzungsdauer, degressiver Satz, Wechsel zur linearen AfA, Erinnerungswert, Übernahme, Sonder-AfA, Abgang samt Entnahme | Grundlagen samt Kostenstellen fest und versiegelt nach der ersten Buchung (Wechsel zur linearen AfA, Sonder-AfA und Abgang nur für noch nicht gebuchte Jahre), Audit |
 | `asset_depreciations` | Gebuchte AfA je Anlage und Jahr mit Verweis auf die Buchung | nur anhängen, Audit |
 

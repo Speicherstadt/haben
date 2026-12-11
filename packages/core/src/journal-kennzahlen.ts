@@ -1,16 +1,14 @@
 import type { Cents } from "./money.ts";
 import { ACCOUNTS, REVERSE_CHARGE_IN, type Kontenrahmen, type Versteuerung } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
+import { istUstVerrechnung } from "./ust-verrechnung.ts";
 
 /*
- * Kennzahlen der Umsatzsteuer-Voranmeldung aus Konto und Steuerschlüssel der Journalzeilen (#542, Schritt 2). Heute
- * rechnet die Voranmeldung aus den Nebenbüchern (vat-figures.ts); diese Zuordnung ist die Grundlage, sie aus dem Journal
- * nachzurechnen und mit dem Nebenbuch abzugleichen. Die Felder heißen wie in VatFigures.
- *
- * Gemessen an allen Postgres-Tests (1364 Voranmeldungen): bei Soll-Versteuerung stimmen 98,5 % in allen Kennzahlen
- * überein. Was das Journal nicht trägt, steht in #542 unter „Messung“: die Privatnutzung von Fahrzeugen im Monat der
- * Nutzung und, nur in älteren Buchungen, die Bemessungsgrundlage an der Zahlung bei Ist-Versteuerung sowie § 13b bzw.
- * Erwerb ohne Vorsteuerabzug oder mit Privatanteil (seit #551 trägt das Journal sie voll).
+ * Kennzahlen der Umsatzsteuer-Voranmeldung aus Konto und Steuerschlüssel der Journalzeilen (#542): die Quelle der
+ * Voranmeldung (vat-journal.ts, docs/adr/journal-als-quelle.md). Die Felder heißen wie in VatFigures. Was das Journal nicht
+ * trägt, etwa die Privatnutzung von Fahrzeugen im Monat der Nutzung, ergänzt die Voranmeldung aus Anlagenverzeichnis und
+ * Nebenbüchern (vat-figures.ts); ältere Buchungen ohne Bemessungsgrundlage rechnet sie wie heute nach (beleg-alte-version.ts,
+ * zahlung-alte-version.ts).
  */
 
 export const JOURNAL_KENNZAHLEN = [
@@ -169,7 +167,7 @@ export function leereJournalKennzahlen(): JournalKennzahlen {
  * Bemessungsgrundlagen, die das Journal bei Ist-Versteuerung erst mit der Zahlung bucht: steuerpflichtige und steuerfreie
  * inländische Umsätze (Kz 81, 86, 43, 48, 0 %), dazu Kz 50: Ein ausgefallener Rest war bei Ist nie gemeldet. Reverse
  * Charge (auch § 13b im Inland, Kz 60), innergemeinschaftliche Lieferung und Drittland zählen auch bei Ist mit der Rechnung (DATEV-Dok. 1080673;
- * NACH_RECHNUNGSDATUM in umsatz-quellen-kontext.ts). Kz 43 und 48 meldet die Voranmeldung trotzdem im Zeitraum der Leistung
+ * AUCH_BEI_IST_NACH_RECHNUNG in umsatz-quellen-kontext.ts). Kz 43 und 48 meldet die Voranmeldung trotzdem im Zeitraum der Leistung
  * (IST_NACH_LEISTUNG).
  */
 export const IST_NACH_ZAHLUNG: ReadonlySet<JournalKennzahl> = new Set(["kz81", "kz86", "kz43", "kz48", "kz50", "steuerfrei"]);
@@ -203,7 +201,9 @@ export function bemessungAnZahlungen(
  * Summe der Kennzahlen über die Buchungen eines Zeitraums, je Buchung ihre Zeilen. Bei Ist-Versteuerung zählt wie bei
  * DATEV ein Verkauf auf Ziel (Buchung mit dem Forderungskonto, also Rechnung, Storno, Skonto, Forderungsausfall) mit
  * seiner Bemessungsgrundlage noch nicht; erst die Zahlung meldet sie mit der Bemessungsgrundlage an ihren Zeilen (`basis`,
- * seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe direkt über Bank oder Kasse zählen sofort.
+ * seit #542 Schritt 4; ältere Zahlungen tragen sie nicht). Verkäufe direkt über Bank oder Kasse zählen sofort. Eine
+ * Umbuchung der Steuersalden auf die Verrechnungskonten, etwa auf „Umsatzsteuer laufendes Jahr“ im Abschluss, meldet nichts
+ * (istUstVerrechnung, #2647).
  */
 export function kennzahlenAusJournal(
   kontenrahmen: Kontenrahmen,
@@ -213,6 +213,7 @@ export function kennzahlenAusJournal(
   const forderungen = ACCOUNTS[kontenrahmen].forderungen;
   const summe = leereJournalKennzahlen();
   for (const zeilen of buchungen) {
+    if (istUstVerrechnung(kontenrahmen, zeilen)) continue;
     const aufZiel = versteuerung === "ist" && zeilen.some((z) => z.account === forderungen);
     for (const zeile of zeilen) {
       // Eine ausdrückliche Bemessungsgrundlage (an der Zahlung) zählt immer
