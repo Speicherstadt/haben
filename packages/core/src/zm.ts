@@ -140,12 +140,14 @@ export function ustIdEingabeProblem(raw: string): string | null {
 export function isValidGermanUstId(ustId: string): boolean {
   const match = /^DE(\d{8})(\d)$/.exec(ustId);
   if (!match) return false;
-  let product = 10;
-  for (const digit of match[1]!) {
-    const sum = (Number(digit) + product) % 10 || 10;
-    product = (2 * sum) % 11;
-  }
+  const product = [...match[1]!].reduce(mod1110Schritt, 10);
   return (11 - product) % 10 === Number(match[2]);
+}
+
+/** Ein Schritt von MOD 11,10: aus dem Produkt bis hier und der nächsten Ziffer das nächste Produkt */
+function mod1110Schritt(product: number, digit: string): number {
+  const sum = (Number(digit) + product) % 10 || 10;
+  return (2 * sum) % 11;
 }
 
 /** Volle Euro der Meldung: Cent fallen weg wie bei den Bemessungsgrundlagen der Voranmeldung */

@@ -48,10 +48,13 @@ export interface UnvollstaendigHinweis {
  * Konto, dessen letzter Auszug am Freitag endet. null, wenn davon nichts im Zeitraum liegt.
  */
 export function stichtag(zeitraum: Zeitraum, heute: string): string | null {
-  let tag = addDays(heute, -1);
-  if (zeitraum.bis < tag) tag = zeitraum.bis;
-  while (isNonWorkingDay(tag, null)) tag = addDays(tag, -1);
+  const tag = letzterBankarbeitstag([zeitraum.bis, addDays(heute, -1)].sort()[0]!);
   return tag < zeitraum.von ? null : tag;
+}
+
+/** Der Tag selbst oder der Bankarbeitstag davor; zurück geht es nur über Wochenende und Feiertage, also wenige Tage */
+function letzterBankarbeitstag(tag: string): string {
+  return isNonWorkingDay(tag, null) ? letzterBankarbeitstag(addDays(tag, -1)) : tag;
 }
 
 /** Ohne Umsätze so lange vor dem Zeitraum gilt ein Konto als stillgelegt */

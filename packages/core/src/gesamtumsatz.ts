@@ -145,11 +145,11 @@ export function turnoverForYear(year: number, sourceItems: readonly TurnoverItem
     seen.add(key);
     return { ...item, ...evaluate(item, year, throughDate) };
   });
-  let included = 0;
-  for (const item of items) {
-    if (item.decision !== "included") continue;
-    included += item.net!;
-    if (!Number.isSafeInteger(included)) throw new RangeError("Der Gesamtumsatz überschreitet den sicheren ganzzahligen Centbereich.");
-  }
+  const included = items.reduce((sum, item) => {
+    if (item.decision !== "included") return sum;
+    const next = sum + item.net!;
+    if (!Number.isSafeInteger(next)) throw new RangeError("Der Gesamtumsatz überschreitet den sicheren ganzzahligen Centbereich.");
+    return next;
+  }, 0);
   return { year, included, complete: items.every((item) => item.decision !== "unknown"), items };
 }

@@ -211,9 +211,16 @@ export function schonfristEnde(faellig: string, bundesland: Bundesland | null): 
  */
 export function saeumnisMonate(faellig: string, zahltag: string, schonfrist = schonfristEnde(faellig, null)): number {
   if (zahltag <= schonfrist) return 0;
-  let monate = 1;
-  while (zahltag > addMonths(faellig, monate)) monate++;
-  return monate;
+  // Der n-te Monat ab der Fälligkeit endet im n-ten Kalendermonat danach (addMonths kappt am Monatsende). Angefangen sind
+  // also so viele Monate, wie Kalendermonate bis zum Zahltag liegen; endet der letzte davon vor dem Zahltag, einer mehr.
+  // Nach der Schonfrist mindestens einer.
+  const monate = Math.max(1, monatsAbstand(faellig, zahltag));
+  return zahltag > addMonths(faellig, monate) ? monate + 1 : monate;
+}
+
+/** Kalendermonate von `von` bis `bis`, ohne die Tage */
+function monatsAbstand(von: string, bis: string): number {
+  return (Number(bis.slice(0, 4)) - Number(von.slice(0, 4))) * 12 + Number(bis.slice(5, 7)) - Number(von.slice(5, 7));
 }
 
 /**
