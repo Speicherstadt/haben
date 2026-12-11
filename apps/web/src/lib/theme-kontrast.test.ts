@@ -22,7 +22,15 @@ function block(selektor: string): Record<string, string> {
 
 /** Gesperrte Felder sehen überall gleich aus, gebucht wie kurz beim Speichern (DESIGN.md › Felder) */
 const GESPERRTE_FELDER =
-  ".field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .zeilen-feld:disabled, .kz-row input:disabled";
+  ".field input:disabled, select:disabled, textarea:disabled, .combobox input:disabled, .month-picker-trigger:disabled, .select-button:disabled, .line-row input:disabled, .line-row .line-detail:disabled, .delivery-lines .line-detail:disabled, .zeilen-feld:disabled, .kz-row input:disabled";
+
+/** Ein Feld mit Fehler trägt überall denselben Rahmen, gleich welches Bauteil (DESIGN.md › Felder, #2917) */
+const FELDER_MIT_FEHLER =
+  '.field input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], .combobox input[aria-invalid="true"], .month-picker-trigger[aria-invalid="true"], .select-button[aria-invalid="true"], .line-row input[aria-invalid="true"], .line-row .line-detail[aria-invalid="true"], .delivery-lines .line-detail[aria-invalid="true"], .zeilen-feld[aria-invalid="true"], .kz-row input[aria-invalid="true"]';
+
+/** Fokusring der Felder auf ihrem eigenen Rahmen (DESIGN.md › Felder) */
+const FELDER_MIT_FOKUS =
+  '.field input:focus-visible, .zeilen-feld:focus-visible, select:focus-visible, textarea:focus-visible, .combobox input:focus-visible, .select-button:focus-visible, .select-button[aria-expanded="true"], .month-picker-trigger:focus-visible';
 
 /** Tokens einer Farbe in einem Modus, in der Reihenfolge der Kaskade, var() aufgelöst */
 function tokens(farbe: (typeof FARBEN)[number], dunkel: boolean): Record<string, string> {
@@ -228,6 +236,9 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     ["--brand", ["--nav", "--nav-active"]],
     // Ausgelesene Werte „laut Beleg“ (#1975): gestrichelter Rahmen auf der Karte und auf der eigenen Tönung
     ["--ausgelesen-line", ["--surface", "--ausgelesen-soft"]],
+    // Rahmen eines Felds mit Fehler (#2917), auch ausgelesen auf dessen Tönung; die Meldung am Feld sagt den Fehler,
+    // die Farbe ergänzt sie (WCAG 1.4.1)
+    ["--danger-ink", [...FLAECHEN, "--ausgelesen-soft"]],
   ];
   for (const farbe of FARBEN)
     for (const dunkel of [false, true])
@@ -260,9 +271,12 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
         const t = tokens(farbe, dunkel);
         const rahmen = mischen(t["--ink"]!, t["--control-border"]!, RAHMEN_AUF_FLAECHE);
         const flaechen = { Position: mischen(t["--ink"]!, t["--surface"]!, FLAECHE_POSITION), "Kopf der Gruppe": t["--accent-soft"]! };
-        const zuWenig = Object.entries(flaechen)
-          .map(([name, flaeche]) => ({ name, wert: Math.round(kontrast(rahmen, flaeche) * 1000) / 1000 }))
-          .filter(({ wert }) => wert < 3);
+        // Ein Feld mit Fehler behält dort sein --danger-ink, ungemischt
+        const zuWenig = Object.entries({ Rahmen: rahmen, "Rahmen mit Fehler": t["--danger-ink"]! }).flatMap(([art, farbe]) =>
+          Object.entries(flaechen)
+            .map(([name, flaeche]) => ({ name: `${art} auf ${name}`, wert: Math.round(kontrast(farbe, flaeche) * 1000) / 1000 }))
+            .filter(({ wert }) => wert < 3),
+        );
         expect(zuWenig).toEqual([]);
       });
   // Rollbare Listen (Combobox, Blatt am Handy) und die Navigation zeigen eine schmale Leiste, deren Daumen in der
@@ -320,6 +334,23 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
 
   it("gesperrte Felder bleiben blasser (1.4.11 nimmt sie aus)", () => {
     expect(block(GESPERRTE_FELDER)["border-color"]).toBe("var(--line)");
+  });
+
+  // Eine Regel für alle Felder statt einer je Bauteil (#2917). In der Kaskade danach der Fokus, damit der Ring in --accent
+  // bleibt, und die gesperrten Felder, die auch mit Fehler blass bleiben; die Kaskade im Browser prüft felder-fehler.spec.ts
+  it("Felder mit Fehler tragen den Rahmen aus --danger-ink, vor Fokus und Sperre", () => {
+    expect(block(FELDER_MIT_FEHLER)["border-color"]).toBe("var(--danger-ink)");
+    expect(block(FELDER_MIT_FOKUS)).toEqual({ outline: "2px solid var(--accent)", "outline-offset": "-1px", "border-color": "var(--accent)" });
+    const stelle = (selektor: string) => css.indexOf(`\n${selektor} {`);
+    expect(stelle(FELDER_MIT_FEHLER)).toBeLessThan(stelle(FELDER_MIT_FOKUS));
+    expect(stelle(FELDER_MIT_FOKUS)).toBeLessThan(stelle(GESPERRTE_FELDER));
+    // Keine zweite Regel je Bauteil neben der gemeinsamen
+    const eigene = css.match(/\n[^\n{]*\[aria-invalid="true"\][^\n{]*\{ border-color: var\(--danger-ink\); \}/g) ?? [];
+    expect(eigene.map((regel) => regel.trim())).toEqual([`${FELDER_MIT_FEHLER} { border-color: var(--danger-ink); }`]);
+  });
+
+  it("ausgelesene Werte mit Fehler: durchgezogener Rahmen in --danger-ink statt gestrichelt", () => {
+    expect(block('.summen-tabelle .summen-feld.ausgelesen[aria-invalid="true"]')).toEqual({ "border-style": "solid", "border-color": "var(--danger-ink)" });
   });
 });
 
