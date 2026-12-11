@@ -13,8 +13,9 @@ import { vatTerritory } from "./vat-territories.ts";
  * `kleinunternehmer` ist der Stand heute. `kleinunternehmerAmLeistungstag` geben nur Rechnungen an, die eine Leistung
  * abrechnen (#2014): Umsätze, die vor dem Übergang zur Regelbesteuerung ausgeführt wurden, fallen weiter unter § 19 Abs. 1
  * UStG, auch wenn die Rechnung danach kommt (Abschn. 19.7 Abs. 1 Satz 1 UStAE, BMF-Schreiben vom 18.03.2025). Dann bleibt
- * auch die Regelbesteuerung wählbar: Wird die Grenze im laufenden Jahr überschritten, gilt sie schon für den Umsatz, der
- * sie überschreitet (Satz 2 und 3); das prüft Haben nicht.
+ * auch die Regelbesteuerung wählbar. Wird die Grenze im laufenden Jahr überschritten, gilt sie schon für den Umsatz, der
+ * sie überschreitet (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE): Nach einem Wechsel mitten im Jahr ist § 19 deshalb für jede
+ * Leistung dieses Jahres gesperrt (`kleinunternehmerFuerLeistungstag`).
  * https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf
  */
 export function outgoingTaxIssues(
