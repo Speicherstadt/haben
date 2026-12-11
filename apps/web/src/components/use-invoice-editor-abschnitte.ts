@@ -12,10 +12,16 @@ type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolea
 
 type Fokus = { abschnitt: keyof typeof ABSCHNITT_ID; feld: string };
 
-/** Das Feld im Abschnitt: das mit dem Namen des Fehlers (`name`), sonst das erste im Abschnitt */
+/**
+ * Das Feld im Abschnitt: das mit dem Namen des Fehlers (`name`), sonst das erste im Abschnitt. `DatumFeld` schickt den Wert
+ * in einem versteckten Feld mit dem Namen; den Fokus nimmt das Textfeld daneben.
+ */
 function fokussiere({ abschnitt, feld }: Fokus) {
   const inhalt = document.getElementById(ABSCHNITT_ID[abschnitt])?.closest("section")?.querySelector(".form-section-inhalt");
-  (inhalt?.querySelector<HTMLElement>(`[name="${feld}"]`) ?? inhalt?.querySelector<HTMLElement>("input, select, textarea"))?.focus();
+  const benannt = inhalt?.querySelector<HTMLElement>(`[name="${feld}"]`);
+  const sichtbar =
+    benannt instanceof HTMLInputElement && benannt.type === "hidden" ? benannt.parentElement?.querySelector<HTMLElement>("input:not([type=hidden])") : benannt;
+  (sichtbar ?? inhalt?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea"))?.focus();
 }
 
 /**
