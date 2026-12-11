@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { FlaecheBlock } from "../../../components/FlaecheBlock.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
-import { arbeitszimmerStattMiete, arbeitszimmerStellen, privatErlaubt } from "./-beleg-davon-privat.tsx";
+import { ArbeitszimmerHinweis, arbeitszimmerStattMiete, privatErlaubt } from "./-beleg-davon-privat.tsx";
 import { flaecheAendern, LEERE_FLAECHE, type FlaecheText } from "./-beleg-flaeche.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import { ZellenName } from "./-beleg-positionen-zellen.tsx";
@@ -102,17 +102,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
           )}
         </div>
       </div>
-      {arbeitszimmer && (
-        <div className="position-vorschlag" role="group" aria-label="Kategorie für den betrieblichen Anteil">
-          <Icon name="info" size={16} />
-          <span className="position-vorschlag-text">{arbeitszimmer}</span>
-          <span className="position-vorschlag-knoepfe">
-            <button type="button" className="btn btn-sm" onClick={() => arbeitszimmerStellen(f, p)}>
-              Kategorie auf Häusliches Arbeitszimmer stellen
-            </button>
-          </span>
-        </div>
-      )}
+      {arbeitszimmer && <ArbeitszimmerHinweis f={f} p={p} text={arbeitszimmer} />}
     </>
   );
 }

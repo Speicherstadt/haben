@@ -91,6 +91,24 @@ export function arbeitszimmerStellen(f: DocumentFormState, anteil: PositionState
 }
 
 /**
+/**
+ * Der Hinweis samt Knopf unter einem Anteil: an „davon privat“ und an der Zeile nach Fläche dieselbe Stelle (#2391).
+ */
+export function ArbeitszimmerHinweis({ f, p, text }: { f: DocumentFormState; p: PositionState; text: string }) {
+  return (
+    <div className="position-vorschlag" role="group" aria-label="Kategorie für den betrieblichen Anteil">
+      <Icon name="info" size={16} />
+      <span className="position-vorschlag-text">{text}</span>
+      <span className="position-vorschlag-knoepfe">
+        <button type="button" className="btn btn-sm" onClick={() => arbeitszimmerStellen(f, p)}>
+          Kategorie auf Häusliches Arbeitszimmer stellen
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/**
  * Vorschlag unter einer Position, deren Kategorie gerade gewählt wurde und laut Firmendaten auch privat genutzt wird.
  * „Nur betrieblich“ blendet ihn für diese Position aus, der Fokus geht in ihren Betrag.
  */
@@ -242,17 +260,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           )}
         </div>
       )}
-      {arbeitszimmer && (
-        <div className="position-vorschlag" role="group" aria-label="Kategorie für den betrieblichen Anteil">
-          <Icon name="info" size={16} />
-          <span className="position-vorschlag-text">{arbeitszimmer}</span>
-          <span className="position-vorschlag-knoepfe">
-            <button type="button" className="btn btn-sm" onClick={() => arbeitszimmerStellen(f, p)}>
-              Kategorie auf Häusliches Arbeitszimmer stellen
-            </button>
-          </span>
-        </div>
-      )}
+      {arbeitszimmer && <ArbeitszimmerHinweis f={f} p={p} text={arbeitszimmer} />}
     </>
   );
 }
