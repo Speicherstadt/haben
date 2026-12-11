@@ -1587,7 +1587,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
   .sortable-block.gruppe { padding-inline: 8px; }
   .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
   .line-row:is(.line-optional, .line-alternative) > .line-net, .line-not-in-total { text-align: left; }
-  .line-add-alternative { margin-left: 16px; }
+  /* Mit dem kleineren Innenabstand der Position (8 statt 12 px) bleibt das „+“ bündig mit „Beschreibung ergänzen“ */
+  .positionen-beleg-rahmen:not([data-breite="handy"]) .line-add-alternative { margin-left: calc(8px + var(--vorspalte-voll) + 8px); }
   .line-row > .line-title, .line-row > .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) 6.5em minmax(0, 1fr); }
   .line-row > .line-title.with-kind > .line-kind { grid-column: 1 / -1; }
 }
