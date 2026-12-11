@@ -34,7 +34,9 @@ async function inTeilenHochladen(datei: File, senden: typeof fetch): Promise<str
     }),
   );
   const { id } = (await beginn.json()) as { id: string };
-  for (let offset = 0; offset < datei.size; offset += TEIL_GROESSE) {
+  const offsets = Array.from({ length: Math.ceil(datei.size / TEIL_GROESSE) }, (_, i) => i * TEIL_GROESSE);
+  // Nacheinander: Der Server hängt jeden Teil an seinen Vorgänger an
+  for (const offset of offsets) {
     const teil = await datei.slice(offset, offset + TEIL_GROESSE).arrayBuffer();
     await geprueft(
       await senden(`/api/hochladen?id=${id}&offset=${offset}`, { method: "PUT", headers: { "x-teil-sha256": await sha256Hex(teil) }, body: teil }),

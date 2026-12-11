@@ -120,14 +120,10 @@ export async function uploadsEntfernen(ids: string[]): Promise<void> {
 /** Entfernt Uploads, an die seit TEIL_UPLOAD_FRIST kein Teil mehr kam; gibt ihre Zahl zurück */
 export async function abgelaufeneUploadsEntfernen(jetzt = Date.now()): Promise<number> {
   const eintraege = await readdir(wurzel()).catch(() => []);
-  let entfernt = 0;
-  for (const name of eintraege) {
-    const pfad = join(wurzel(), name);
-    // Zuletzt geschrieben hat der letzte Teil; fehlt die Datei (Absturz beim Anlegen), zählt der Ordner
-    const zuletzt = await stat(join(pfad, "daten")).catch(() => stat(pfad));
-    if (jetzt - zuletzt.mtimeMs < TEIL_UPLOAD_FRIST) continue;
-    await rm(pfad, { recursive: true, force: true });
-    entfernt++;
-  }
-  return entfernt;
+  const pfade = eintraege.map((name) => join(wurzel(), name));
+  // Zuletzt geschrieben hat der letzte Teil; fehlt die Datei (Absturz beim Anlegen), zählt der Ordner
+  const zuletzt = await Promise.all(pfade.map((pfad) => stat(join(pfad, "daten")).catch(() => stat(pfad))));
+  const abgelaufen = pfade.filter((_, i) => jetzt - zuletzt[i]!.mtimeMs >= TEIL_UPLOAD_FRIST);
+  await Promise.all(abgelaufen.map((pfad) => rm(pfad, { recursive: true, force: true })));
+  return abgelaufen.length;
 }

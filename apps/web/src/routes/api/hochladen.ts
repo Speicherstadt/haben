@@ -23,6 +23,15 @@ async function alsAntwort(arbeit: () => Promise<Response>): Promise<Response> {
   }
 }
 
+/** Die Angaben zur Datei aus der Ankündigung; uploadBeginnen prüft sie */
+function angabenLesen(body: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    throw new UserError("Ungültige Angaben zur Datei.");
+  }
+}
+
 /** Uploads in Teilen (#1301): POST kündigt eine Datei an, PUT hängt einen Teil an; die Server Function bekommt dann den Verweis */
 export const Route = createFileRoute("/api/hochladen")({
   server: {
@@ -32,15 +41,7 @@ export const Route = createFileRoute("/api/hochladen")({
         if (user instanceof Response) return uploadAblehnung(request, user);
         const body = await readBodyLimited(request, 4096);
         if (!body) return new Response("Anfrage zu groß", { status: 413 });
-        return alsAntwort(async () => {
-          let eingabe: unknown;
-          try {
-            eingabe = JSON.parse(new TextDecoder().decode(body));
-          } catch {
-            throw new UserError("Ungültige Angaben zur Datei.");
-          }
-          return Response.json({ id: await uploadBeginnen(user.id, eingabe) });
-        });
+        return alsAntwort(async () => Response.json({ id: await uploadBeginnen(user.id, angabenLesen(body)) }));
       },
       PUT: async ({ request }) => {
         const user = await requireUser(request, "inhaber");

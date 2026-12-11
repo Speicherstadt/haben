@@ -15,6 +15,23 @@ function trustedSource(request: Request): boolean {
 /** Mit relativem Ziel: Hinter dem Reverse Proxy kennt request.url nur die interne Adresse der App, http://app:3000 */
 const seeOther = (path: string) => new Response(null, { status: 303, headers: { location: path } });
 
+/** Legt die Datei als Beleg an und gibt seine ID zurück; ohne ID, wenn die Datei kein Beleg sein kann */
+async function belegAnlegen(userId: string, file: File): Promise<string | undefined> {
+  // Zu große Dateien gar nicht erst einlesen
+  if (file.size > MAX_DOCUMENT_SIZE) return undefined;
+  try {
+    const result = await uploadDocument(
+      userId,
+      { bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name },
+      { background: (work) => void work.catch((error) => console.error("Belegauslesung", error)) },
+    );
+    return result.id;
+  } catch (error) {
+    if (!(error instanceof DocumentError)) throw error;
+    return undefined;
+  }
+}
+
 /** Ziel des Teilen-Menüs der installierten App (Web Share Target, siehe manifest.webmanifest) */
 export const Route = createFileRoute("/api/belege/teilen")({
   server: {
@@ -31,21 +48,9 @@ export const Route = createFileRoute("/api/belege/teilen")({
             .getAll("files")
             .filter((f): f is File => f instanceof File)
             .slice(0, 20);
-          let last: string | undefined;
-          for (const file of files) {
-            // Zu große Dateien gar nicht erst einlesen
-            if (file.size > MAX_DOCUMENT_SIZE) continue;
-            try {
-              const result = await uploadDocument(
-                user.id,
-                { bytes: new Uint8Array(await file.arrayBuffer()), filename: file.name },
-                { background: (work) => void work.catch((error) => console.error("Belegauslesung", error)) },
-              );
-              last = result.id;
-            } catch (error) {
-              if (!(error instanceof DocumentError)) throw error;
-            }
-          }
+          const ids: (string | undefined)[] = [];
+          for (const file of files) ids.push(await belegAnlegen(user.id, file));
+          const last = ids.findLast(Boolean);
           const target = files.length === 1 && last ? `/belege/${last}` : "/belege";
           return seeOther(target);
         } finally {
