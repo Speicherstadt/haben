@@ -93,10 +93,10 @@ export function weekday(value: string): number {
  */
 export function monthWeeks(year: number, month: number): (string | null)[][] {
   const first = isoDate(year, month, 1);
-  const cells: (string | null)[] = Array.from({ length: weekday(first) }, () => null);
-  for (let day = 1; day <= daysInMonth(year, month); day++) cells.push(isoDate(year, month, day));
-  while (cells.length % 7 !== 0) cells.push(null);
-  return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
+  const days = Array.from({ length: daysInMonth(year, month) }, (_, index) => isoDate(year, month, index + 1));
+  const weeks = Math.ceil((weekday(first) + days.length) / 7);
+  const cells = [...Array.from({ length: weekday(first) }, () => null), ...days];
+  return Array.from({ length: weeks }, (_, week) => Array.from({ length: 7 }, (_, column) => cells[week * 7 + column] ?? null));
 }
 
 /**
@@ -116,17 +116,22 @@ export function initialDay(value: string, today: string, min?: string, max?: str
  * auf einen gesperrten zu springen. Andere Tasten: null.
  */
 export function keyStep(day: string, key: string, shift: boolean, min?: string, max?: string): string | null {
-  let next: string;
-  if (key === "ArrowLeft") next = addDays(day, -1);
-  else if (key === "ArrowRight") next = addDays(day, 1);
-  else if (key === "ArrowUp") next = addDays(day, -7);
-  else if (key === "ArrowDown") next = addDays(day, 7);
-  else if (key === "Home") next = addDays(day, -weekday(day));
-  else if (key === "End") next = addDays(day, 6 - weekday(day));
-  else if (key === "PageUp") next = addMonths(day, shift ? -12 : -1);
-  else if (key === "PageDown") next = addMonths(day, shift ? 12 : 1);
-  else return null;
+  const next = unboundedStep(day, key, shift);
+  if (next === null) return null;
   if (min && next < min) return min;
   if (max && next > max) return max;
   return next;
+}
+
+/** Ziel einer Taste nach `keyStep`, ohne Grenzen; andere Tasten: null */
+function unboundedStep(day: string, key: string, shift: boolean): string | null {
+  if (key === "ArrowLeft") return addDays(day, -1);
+  if (key === "ArrowRight") return addDays(day, 1);
+  if (key === "ArrowUp") return addDays(day, -7);
+  if (key === "ArrowDown") return addDays(day, 7);
+  if (key === "Home") return addDays(day, -weekday(day));
+  if (key === "End") return addDays(day, 6 - weekday(day));
+  if (key === "PageUp") return addMonths(day, shift ? -12 : -1);
+  if (key === "PageDown") return addMonths(day, shift ? 12 : 1);
+  return null;
 }
