@@ -1,3 +1,4 @@
+import { gueltigesZahlungsziel } from "../lib/invoice.ts";
 import {
   amountError,
   type Allocation,
@@ -248,7 +249,6 @@ export function dauerbelegErrors(
   geladen: string,
 ): Record<string, string | null> {
   const BETRAG = amountError("den Betrag", 85_000);
-  const due = Number(v.dueDays);
   const taxShown = nachweis === "ausweis";
   const nurBrutto = nachweis === "kleinbetrag";
   const kein = (text: string) => parseEuro(text) === null || parseEuro(text)! < 0;
@@ -282,7 +282,7 @@ export function dauerbelegErrors(
     category: v.category === "" ? "Wähle die Kategorie." : null,
     nextDate: v.nextDate ? null : "Wähle den Tag des ersten Belegs.",
     endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab dem ersten Beleg." : null,
-    due: Number.isInteger(due) && due >= 0 && due <= 120 ? null : "Trag ganze Tage von 0 bis 120 ein.",
+    due: gueltigesZahlungsziel(v.dueDays) ? null : "Trag ganze Tage von 0 bis 120 ein.",
     file: fileMissing ? "Wähle den Vertrag oder die Dauerrechnung." : null,
   };
 }
