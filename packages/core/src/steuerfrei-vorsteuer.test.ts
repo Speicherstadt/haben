@@ -29,7 +29,7 @@ describe.each(["SKR03", "SKR04"] as const)("Steuerfrei mit Vorsteuerabzug (%s)",
     const lines = invoicePosting(t, kr, "soll", T);
     expect(lines[1]).toMatchObject({ account: KONTO[kr], credit: 1_200_000, taxCode: "SteuerfreiVSt" });
     expect(ACCOUNTS[kr].erloeseSonder[T]).toBe(KONTO[kr]);
-    expect(ACCOUNT_NAMES[kr][KONTO[kr]]).toBe("Sonstige steuerfreie Umsätze § 4 Nr. 2 bis 7 UStG");
+    expect(ACCOUNT_NAMES[kr][KONTO[kr]]).toBe("Sonstige steuerfreie Umsätze (z. B. § 4 Nr. 2 bis 7 UStG)");
     expect(ohneNull(kennzahlenAusJournal(kr, "soll", [lines]))).toEqual({ kz43: 1_200_000 });
   });
 
