@@ -42,7 +42,7 @@ Compose und Quadlets holen die Dateien per `curl`; das Repository brauchst du nu
 ## Voraussetzungen
 
 - Ein Linux-Server (x86_64, wenn du ERiC nutzen willst; auf arm64 geht ELSTER emuliert, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64)) mit Docker und Compose 2.23 oder neuer, oder mit Podman und systemd. Die Quadlets sind für den Betrieb als normaler Nutzer (rootless) geschrieben, die Pfade nutzen `%h` bzw. `~/.config`.
-- Eine Domain, die auf den Server zeigt, und erreichbare Ports 80 und 443. Caddy holt das TLS-Zertifikat selbst. Gib Port 443 in der Firewall auch für UDP frei: Darüber spricht Caddy HTTP/3, das auf dem Handy und in schlechten Netzen schneller lädt. Ist UDP gesperrt, bleibt es ohne Fehler bei HTTP/2. Hast du schon einen Reverse Proxy (Apache, nginx, Nginx Proxy Manager, Traefik, HAProxy, Caddy), nutzt du den, siehe [Eigener Reverse Proxy](#eigener-reverse-proxy).
+- Eine Domain, die auf den Server zeigt, und erreichbare Ports 80 und 443. Caddy holt das TLS-Zertifikat selbst. Gib Port 443 in der Firewall auch für UDP frei: Darüber spricht Caddy HTTP/3, das auf dem Handy und in schlechten Netzen schneller lädt. Ist UDP gesperrt, bleibt es ohne Fehler bei HTTP/2. 0-RTT von HTTP/3 schaltet der mitgelieferte Caddy ab (`servers { 0rtt off }`, ab Caddy 2.11): Solche Anfragen ließen sich wiederholen, und eine Anfrage an Haben kann buchen oder an ELSTER senden. Hast du schon einen Reverse Proxy (Apache, nginx, Nginx Proxy Manager, Traefik, HAProxy, Caddy), nutzt du den, siehe [Eigener Reverse Proxy](#eigener-reverse-proxy).
 - HTTPS ist Pflicht: Passkeys und die [Installation als App](einrichtung.md#als-app-installieren) funktionieren nur über eine sichere Verbindung. <a id="passkeys-und-domain"></a>Passkeys hängen an der Domain aus `BETTER_AUTH_URL`; nach einem Umzug auf eine andere Domain siehe [Häufige Probleme](installation-probleme.md#passkeys-und-domain).
 - Für ELSTER ERiC für Linux x86_64; Haben lädt es auf Wunsch selbst herunter (siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden)). Auf arm64 (Raspberry Pi, Ampere, Jetson) zusätzlich ein statisches QEMU ab Version 9 und rund 750 MB Platz, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
 
@@ -201,7 +201,7 @@ In `~/.config/haben/haben.env` stehen die Werte, die nicht geheim sind. Mindeste
 BETTER_AUTH_URL=https://haben.example.de
 ```
 
-Im `Caddyfile` dieselbe Domain eintragen (erste Zeile `haben.example.de {`). Was es sonst einstellt (Weiterleitung an `haben-app:3000`, Sicherheits-Header, Upload-Grenze), steht in der oben heruntergeladenen Datei; `X-Frame-Options` bleibt dort `SAMEORIGIN`, nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer.
+Im `Caddyfile` dieselbe Domain eintragen (Zeile `haben.example.de {` unter den globalen Optionen). Was es sonst einstellt (Weiterleitung an `haben-app:3000`, Sicherheits-Header, Upload-Grenze), steht in der oben heruntergeladenen Datei; `X-Frame-Options` bleibt dort `SAMEORIGIN`, nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer.
 
 > [!NOTE]
 > Leere Zeilen wie `ELSTER_HERSTELLER_ID=` gelten als nicht gesetzt. Trag die Hersteller-ID erst ein, wenn du sie hast; sie muss dann genau fünf Ziffern haben.
@@ -299,7 +299,7 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
 </VirtualHost>
 ```
 
-**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen.
+**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen. Die globale Option `servers { 0rtt off }` vom Anfang der Datei gehört in den globalen Block deines Caddyfile, falls es schon einen hat.
 
 **nginx:** Zertifikat wie für deine anderen Seiten (etwa certbot). Wichtig sind `client_max_body_size` (Standard ist 1 MB) und die `proxy_set_header`-Zeilen:
 

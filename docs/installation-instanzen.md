@@ -80,10 +80,10 @@ TAG=${RELEASE##*/}
 git fetch --depth 1 origin "refs/tags/$TAG" && git switch --detach FETCH_HEAD
 ```
 
-Auch der gemeinsame Caddy behält seine `proxy/compose.yml`. Fehlt dort unter `ports` die Zeile `- "443:443/udp"`, bleibt der Browser bei HTTP/2. Für HTTP/3 trägst du sie ein und baust den Caddy einmal neu auf; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
+Auch der gemeinsame Caddy behält seine `proxy/compose.yml` und sein `proxy/Caddyfile`. Fehlt in `compose.yml` unter `ports` die Zeile `- "443:443/udp"`, bleibt der Browser bei HTTP/2. Für HTTP/3 trägst du sie ein, setzt in `Caddyfile` vor `import sites/*.caddy` die globalen Optionen vom Anfang von `deploy/Caddyfile` (`servers { 0rtt off }`, braucht Caddy 2.11) und baust den Caddy einmal mit neuem Image auf; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
 
 ```sh
-cd ~/haben/proxy && docker compose up -d
+cd ~/haben/proxy && docker compose pull && docker compose up -d
 ```
 
 ### Mit SSO
