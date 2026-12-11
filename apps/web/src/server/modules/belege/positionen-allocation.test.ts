@@ -112,7 +112,10 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
     const fall = {
       currency: "GBP",
       amounts: [{ taxRate: 0, net: 0, tax: 0, originalNet: 5, originalTax: 0 }],
-      positions: [{ ...miete, net: 0 }, { ...entnahme, net: 5, allocation }],
+      positions: [
+        { ...miete, net: 0 },
+        { ...entnahme, net: 5, allocation },
+      ],
     } as Partial<Eingabe>;
     const wartend = await beleg(fall);
     const { storeExchangeRates } = await import("../stammdaten/index.ts");

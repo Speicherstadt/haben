@@ -249,10 +249,10 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     if (zugeordnet.has(i) || weg.has(i)) return [];
     if (beschreibung.has(i)) return [{ position: { ...p, description: beschreibung.get(i)! }, anteil: null }];
     const e = anteilVonPlatz.has(i) ? positionen[anteilVonPlatz.get(i)!]! : undefined;
-    if (!e || ohneBetrag(e)) return [{ position: p, anteil: null }];
+    if (!e || (!e.allocation && ohneBetrag(e))) return [{ position: p, anteil: null }];
     const gesamt = { net: p.net + e.net, tax: p.tax + e.tax };
     // 100 % privat (Auslesung und frühere Form ließen die Position mit 0,00 € stehen): eine Position Privatentnahme
-    if (ohneBetrag(p)) {
+    if (!e.allocation && ohneBetrag(p)) {
       const ganz = { ...p, ...gesamt, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, originalNet: e.originalNet ?? p.originalNet };
       return [{ position: ganz, anteil: null }];
     }

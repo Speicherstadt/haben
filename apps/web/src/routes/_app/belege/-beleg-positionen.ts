@@ -373,7 +373,9 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
       key: p.key,
       von: null as number | null,
     };
-    if (!privat || (privat.net === 0 && privat.tax === 0)) return [position];
+    // Ein gespeicherter Flächenschlüssel gilt auch dann, wenn sein Teil in Belegwährung auf null rundet.
+    const gespeicherteFlaeche = anteil?.flaeche && anteil.fest;
+    if (!privat || (privat.net === 0 && privat.tax === 0 && !gespeicherteFlaeche)) return [position];
     const teil = {
       category: PRIVATENTNAHME as ExpenseCategory,
       ownAccountId: null,

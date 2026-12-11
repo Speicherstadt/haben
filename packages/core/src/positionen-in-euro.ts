@@ -38,8 +38,9 @@ export function mitSatzsteuer<P extends Position>(positionen: readonly P[], saet
 
 function privatanteilInEuro(position: Position, original: NettoSteuer, privateSteuer: Cents, euro: NettoSteuer): NettoSteuer {
   const net = position.originalNet ?? position.net;
+  if (position.allocation) return bruttoAnteile(euro, flaechenSatz(position.allocation).privat).private;
   if (!original.net || net === original.net) return net === 0 ? { net: 0, tax: 0 } : euro;
-  const prozent = position.allocation ? flaechenSatz(position.allocation).privat : privatanteilInProzent(original, { net, tax: privateSteuer }, true);
+  const prozent = privatanteilInProzent(original, { net, tax: privateSteuer }, true);
   if (prozent !== null) return bruttoAnteile(euro, prozent).private;
   return bruttoAnteileNachBetrag(euro, bruttoDerEntnahme(original, net), original.net + original.tax).private;
 }
