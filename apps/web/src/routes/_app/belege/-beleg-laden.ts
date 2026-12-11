@@ -58,7 +58,7 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
         ? null
         : verteileSteuerLautBeleg(
             a.originalTax,
-            idx.map((i) => netto[i]!),
+            idx.map((i) => ({ net: netto[i]!, platz: i + 1, parentId: positionen[i]!.parentId })),
           );
     if (!verteilt) continue;
     for (const [j, i] of idx.entries()) steuer[i] = verteilt[j]!;

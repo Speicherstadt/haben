@@ -17,12 +17,21 @@ type Position = {
 };
 type Satz = NettoSteuer & { taxRate: BasisPoints };
 
+type Steuerzeile = { net: Cents; platz: number; parentId?: number | null | undefined };
+
+/** Für Gleichstände gilt die Formularreihenfolge: jede Entnahme direkt hinter ihrer Ausgangsposition. */
+const formularplatz = (z: Steuerzeile) => (z.parentId == null ? 2 * z.platz : 2 * z.parentId + 1);
+
 /** Steuer in Belegwährung je gespeicherter Zeile. Der Rest nach dem Abschneiden geht an den größten Nettobetrag. */
-export function verteileSteuerLautBeleg(summe: Cents, anteile: readonly Cents[]): Cents[] | null {
-  const basis = anteile.reduce((a, b) => a + b, 0);
+export function verteileSteuerLautBeleg(summe: Cents, zeilen: readonly Steuerzeile[]): Cents[] | null {
+  const basis = zeilen.reduce((summe, z) => summe + z.net, 0);
   if (basis === 0) return null;
-  const roh = anteile.map((a) => Math.trunc((summe * a) / basis));
-  const groesste = anteile.reduce((best, a, i) => (Math.abs(a) > Math.abs(anteile[best]!) ? i : best), 0);
+  const roh = zeilen.map((z) => Math.trunc((summe * z.net) / basis));
+  const groesste = zeilen.reduce((best, z, i) => {
+    const bisher = zeilen[best]!;
+    if (Math.abs(z.net) === Math.abs(bisher.net)) return formularplatz(z) < formularplatz(bisher) ? i : best;
+    return Math.abs(z.net) > Math.abs(bisher.net) ? i : best;
+  }, 0);
   roh[groesste]! += summe - roh.reduce((a, b) => a + b, 0);
   return roh;
 }
@@ -67,7 +76,10 @@ export function positionenInEuro<P extends Position>(positionen: readonly P[], s
     const gewichte = gruppen.map((i) => lautBeleg(i) + (kinder.has(i) ? lautBeleg(kinder.get(i)!) : 0));
     const netto = distribute(satz.net, gewichte);
     const steuer = distribute(satz.tax, gewichte);
-    const belegsteuer = verteileSteuerLautBeleg(satz.originalTax ?? 0, indices.map(lautBeleg));
+    const belegsteuer = verteileSteuerLautBeleg(
+      satz.originalTax ?? 0,
+      indices.map((i) => ({ net: lautBeleg(i), platz: i + 1, parentId: positionen[i]!.parentId })),
+    );
     const steuerDerZeile = new Map(indices.map((i, k) => [i, belegsteuer?.[k] ?? 0]));
     for (const [k, i] of gruppen.entries()) {
       ergebnis[i]!.net = netto[k]!;
