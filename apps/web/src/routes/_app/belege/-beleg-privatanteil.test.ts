@@ -1,3 +1,4 @@
+import { positionenInEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { aenderePositionen, neuePosition, type PositionState, positionenFuerSpeichern, saetzeDerPositionen, wechsleBasis } from "./-beleg-positionen.ts";
 import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
@@ -45,6 +46,22 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
       ["privatentnahme", 1_176, 224, 1],
       ["internet", 832, null, null],
     ]);
+  });
+
+  it("verwendet bei 0,74 USD brutto denselben Privatanteil wie das Formular (#2470)", () => {
+    const positionen = [
+      { ...telefonBetrieblich, net: 0, tax: 0, originalNet: 37 },
+      { ...telefonEntnahme, net: 0, tax: 0, originalNet: 25 },
+    ];
+    const saetze = [{ taxRate: 1900, net: 56, tax: 11, originalNet: 62, originalTax: 12 }];
+    const formular = positionenAusDetail(positionen, saetze, true, "brutto");
+    expect(formular[1]?.prozent).toBe("40");
+    // 40 % von 0,67 € brutto sind 27 Cent, von 11 Cent Steuer sind es 4 Cent.
+    const euro = positionenInEuro(positionen, saetze);
+    expect(euro[1]).toMatchObject({ net: 23, tax: 4 });
+    const geladen = positionenAusDetail(euro, saetze, true, "brutto");
+    const erneut = positionenFuerSpeichern(geladen, "brutto").map((p) => ({ ...p, originalNet: p.net }));
+    expect(positionenInEuro(erneut, saetze)[1]).toMatchObject({ net: 23, tax: 4 });
   });
 
   it("eine Entnahme, die kein ganzer Prozentsatz ist, öffnet als Betrag und behält ihn", () => {
