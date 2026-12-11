@@ -721,6 +721,46 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>630,00<\/E6003101>/);
   });
 
+  // Entscheidung des Maintainers zu #2391: Belege auf dem Arbeitszimmer und die Tagespauschale im selben Jahr sperren
+  // nicht. Nr. 6c Satz 3 schließt die Tagespauschale nur aus, „soweit“ ein Abzug nach Nr. 6b vorgenommen wird; ein Beleg
+  // trägt keinen Zeitraum, deshalb nennt Haben die Regel als Hinweis und übermittelt beide Beträge.
+  // Von Hand: Beleg 300,00 € netto (Vorsteuer 57,00 €) nach E6003101, Tagespauschale März 10 × 6 € = 60,00 € nach E6006405.
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)(
+    "%s, %s: Belege auf dem Arbeitszimmer neben der Tagespauschale geben nur einen Hinweis und sperren nicht (#2391)",
+    async (kontenrahmen, versteuerung) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+      await year2025();
+      const pauschalen = await import("../buchhaltung/pauschalen.ts");
+      const { loadCompany } = await import("../stammdaten/index.ts");
+      await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-03", tage: 10 }, TODAY);
+      await bookedDocument(42, {
+        supplierName: "Stadtwerke",
+        documentDate: "2025-03-14",
+        category: "arbeitszimmer",
+        payment: "privat",
+        net: 30_000,
+        tax: 5_700,
+      });
+
+      const euer = await annual.euerYear(2025);
+      expect(euer.figures.arbeitszimmer).toBe(30_000);
+      expect(euer.figures.tagespauschale).toBe(6_000);
+      expect(euer.jahrespauschale).toBe(0);
+      expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 0, monate: [] });
+      const company = await loadCompany();
+      const issues = annual.euerIssues(company, euer).filter((i) => /Arbeitszimmer|Tagespauschale/.test(i.text));
+      expect(issues.map((i) => i.tone)).toEqual(["hinweis"]);
+      expect(issues[0]?.text).toContain("Prüfe, ob sich die Zeiträume decken");
+
+      const { xml } = await annual.annualXml("euer", 2025, { company, data: euer }, true, "00000");
+      expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>300,00<\/E6003101>/);
+      expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>60,00<\/E6006405>/);
+    },
+  );
+
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],
