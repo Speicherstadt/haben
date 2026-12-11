@@ -299,7 +299,7 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
 </VirtualHost>
 ```
 
-**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen. Die globale Option `servers { 0rtt off }` vom Anfang der Datei gehört in den globalen Block deines Caddyfile, falls es schon einen hat.
+**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen. Die globale Option `servers { 0rtt off }` vom Anfang der Datei gehört in den globalen Block deines Caddyfile, falls es schon einen hat. Sie braucht Caddy 2.11; ein älterer startet mit ihr nicht. Sie wirkt erst nach einem Neustart von Caddy, `caddy reload` behält den laufenden HTTP/3-Listener samt 0-RTT.
 
 **nginx:** Zertifikat wie für deine anderen Seiten (etwa certbot). Wichtig sind `client_max_body_size` (Standard ist 1 MB) und die `proxy_set_header`-Zeilen:
 
