@@ -1,4 +1,4 @@
-import { amountError, billableAmount, formatDecimal, formatDuration, parseDuration, parseEuro } from "@haben/core";
+import { billableAmount, formatDecimal, formatDuration, parseDuration, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -40,12 +40,13 @@ export function ServiceEntryForm({
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "").trim();
     const minutes = parseDuration(text("duration"));
-    if (minutes === null) return setError("Die Dauer ist nicht lesbar. Schreibe sie als 1:30, 1,5 oder 90 min (höchstens 24 Stunden).");
+    if (minutes === null) return setError("Dauer ist ungültig oder länger als 24 Stunden.");
     const billableText = text("billable");
     const billable = billableText === "" ? null : parseDuration(billableText);
-    if (billableText !== "" && billable === null) return setError("Die abrechenbare Dauer ist nicht lesbar. Schreibe sie als 1:30, 1,5 oder 90 min.");
+    if (billableText !== "" && billable === null) return setError("Abrechenbare Dauer ist ungültig oder länger als 24 Stunden.");
     const rate = text("rate") === "" ? undefined : parseEuro(text("rate"));
-    if (rate === null || (rate !== undefined && rate < 0)) return setError(amountError("den Stundensatz", 9_500));
+    if (rate === null) return setError("Stundensatz ist kein gültiger Betrag.");
+    if (rate !== undefined && rate < 0) return setError("Stundensatz darf nicht negativ sein.");
     setBusy(true);
     setError(null);
     try {

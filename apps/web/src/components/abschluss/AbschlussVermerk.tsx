@@ -109,7 +109,7 @@ function VermerkenKnopf({ art, year, today }: { art: AbschlussVermerkArt; year: 
   const [note, setNote] = useState("");
   const text = TEXT[art];
   // Frühestens am 1. Januar nach dem Stichtag, nicht in der Zukunft; der Server prüft dasselbe (abschluss-vermerke.ts)
-  const { form, error, check } = useSubmitCheck({ datum: datumFehler(datum, `${year + 1}-01-01`, today) });
+  const { form, error, check } = useSubmitCheck({ datum: datumFehler(datum, `${year + 1}-01-01`, today, text.tag) });
 
   async function absenden(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

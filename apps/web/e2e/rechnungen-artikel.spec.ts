@@ -137,7 +137,7 @@ test("Eigene Einheiten: in den Einstellungen anlegen, im Artikel und in der Rech
   await karte.getByLabel("Bezeichnung").fill("UE");
   await karte.getByRole("button", { name: "Einheit anlegen" }).click();
   await expect(karte.getByLabel("Code (UN/ECE Rec. 20)")).toBeFocused();
-  await expect(karte.getByText("Gib den Code ein, ohne passenden C62.")).toBeVisible();
+  await expect(karte.getByText("Code fehlt.", { exact: true })).toBeVisible();
   await karte.getByLabel("Code (UN/ECE Rec. 20)").fill("c62");
   await karte.getByRole("button", { name: "Einheit anlegen" }).click();
   await expect(karte.getByRole("status").filter({ hasText: "Einheit „UE“ angelegt." })).toBeVisible();

@@ -863,7 +863,7 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await panel.getByLabel("Bezugsjahr").fill("");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(panel.getByLabel("Bezugsjahr")).toBeFocused();
-  await expect(panel.getByLabel("Bezugsjahr")).toHaveAccessibleDescription("Trag das Bezugsjahr vierstellig ein, etwa 2025.");
+  await expect(panel.getByLabel("Bezugsjahr")).toHaveAccessibleDescription("Bezugsjahr muss vierstellig sein.");
   await expect(panel.getByText("Zugeordnet")).toHaveCount(0);
 
   // Eine Zahlung, zwei Teile: die Steuer für ein Vorjahr und der Verspätungszuschlag, beide zur Gewerbesteuer

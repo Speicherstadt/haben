@@ -1,4 +1,4 @@
-import { amountError, formatEuro, parseEuro } from "@haben/core";
+import { formatEuro, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -86,7 +86,7 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
           event.preventDefault();
           const betrag = entgelt.trim() ? parseEuro(entgelt) : null;
           if (entgelt.trim() && !betrag) {
-            setNotice({ tone: "danger", text: amountError("das Entgelt") });
+            setNotice({ tone: "danger", text: betrag === 0 ? "Entgelt dieses Monats darf nicht 0 sein." : "Entgelt dieses Monats ist kein gültiger Betrag." });
             return;
           }
           void run(async () => {

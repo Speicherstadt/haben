@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, parseEuro, periodLabel } from "@haben/core";
+import { formatDecimal, formatEuro, parseEuro, periodLabel } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -17,6 +17,14 @@ type Overview = Awaited<ReturnType<typeof getVatPeriod>>["dauerfrist"];
 function wholeEuros(value: string): number | null {
   const cents = parseEuro(value);
   return cents !== null && cents >= 0 && cents % 100 === 0 ? cents : null;
+}
+
+/** Was an der Sondervorauszahlung nicht stimmt, solange wholeEuros null liefert */
+function wholeEurosError(value: string): string {
+  if (value.trim() === "") return "Sondervorauszahlung fehlt.";
+  const cents = parseEuro(value);
+  if (cents === null) return "Sondervorauszahlung ist kein gültiger Betrag.";
+  return cents < 0 ? "Sondervorauszahlung darf nicht negativ sein." : "Sondervorauszahlung muss ein Betrag in vollen Euro sein.";
 }
 
 /**
@@ -92,7 +100,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
           </p>
           <Field
             label="Sondervorauszahlung (Kz 38, volle Euro)"
-            error={parsed === null ? amountError("die Sondervorauszahlung in vollen Euro", 400_000) : undefined}
+            error={parsed === null ? wholeEurosError(amount) : undefined}
             hint={
               parsed === null
                 ? undefined

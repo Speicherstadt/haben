@@ -923,7 +923,7 @@ test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen
   expect(await kunde.evaluate((feld: HTMLInputElement) => feld.validity.valueMissing)).toBe(true);
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(kunde).toBeFocused();
-  await expect(kunde).toHaveAccessibleDescription(/Wähle den Kunden\./);
+  await expect(kunde).toHaveAccessibleDescription(/Kunde fehlt\./);
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend\/neu$/);
 
   // Suche nach Name; nur Kunden stehen zur Auswahl

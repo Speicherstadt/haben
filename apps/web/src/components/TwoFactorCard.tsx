@@ -119,7 +119,7 @@ function FactorPassword(props: PasswordProps) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState(false);
   const { busy, notice, run } = useAction();
-  const { form, error, check } = useSubmitCheck({ password: password ? null : "Gib dein Passwort ein." });
+  const { form, error, check } = useSubmitCheck({ password: password ? null : "Passwort fehlt." });
   const label = action === "enable" ? "Einrichtung beginnen" : action === "codes" ? "Codes ersetzen" : "Authenticator entfernen";
   async function execute() {
     await run(async () => {

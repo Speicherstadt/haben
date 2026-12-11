@@ -69,13 +69,13 @@ function BeschlussForm({ year, today, stand, report, kontenrahmen, onClose }: Pr
   const [geprueft, setGeprueft] = useState(false);
   const min = `${year + 1}-01-01`;
   const { form, error, check } = useSubmitCheck({
-    gesellschafter: werte.gesellschafter.trim() ? null : "Trag den Alleingesellschafter ein.",
-    ort: werte.ort.trim() ? null : "Trag den Ort ein.",
-    datum: datumFehler(werte.datum, min, today),
-    fassungDatum: datumFehler(werte.fassungDatum, min, werte.datum),
-    fassungBezeichnung: werte.fassungBezeichnung.trim() ? null : "Bezeichne die vollständige Abschlussfassung.",
-    allein: allein ? null : "Bestätige die alleinige Beteiligung.",
-    geprueft: geprueft ? null : "Prüfe den vollständigen Abschluss und den Vortrag.",
+    gesellschafter: werte.gesellschafter.trim() ? null : "Alleingesellschafter fehlt.",
+    ort: werte.ort.trim() ? null : "Ort der Beschlussfassung fehlt.",
+    datum: datumFehler(werte.datum, min, today, "Beschlusstag"),
+    fassungDatum: datumFehler(werte.fassungDatum, min, werte.datum, "Abschlussfassung vom"),
+    fassungBezeichnung: werte.fassungBezeichnung.trim() ? null : "Bezeichnung der Abschlussfassung fehlt.",
+    allein: allein ? null : "Bestätigung fehlt.",
+    geprueft: geprueft ? null : "Bestätigung fehlt.",
   });
   const ergebnis = beschlussErgebnis(report, kontenrahmen);
   async function speichern(e: FormEvent) {
@@ -180,9 +180,9 @@ function UnterschriftForm({ vorlage, weitere, onClose }: { vorlage: Stand["vorla
   const [note, setNote] = useState("");
   const [bestatigt, setBestaetigt] = useState(false);
   const { form, error, check } = useSubmitCheck({
-    file: file ? null : "Wähle das unterschriebene PDF.",
-    note: weitere && !note.trim() ? "Erläutere die weitere Fassung." : null,
-    bestaetigt: bestatigt ? null : "Prüfe und bestätige die Datei.",
+    file: file ? null : "Unterschriebenes PDF fehlt.",
+    note: weitere && !note.trim() ? "Grund der weiteren Fassung fehlt." : null,
+    bestaetigt: bestatigt ? null : "Bestätigung fehlt.",
   });
   async function speichern(e: FormEvent) {
     e.preventDefault();

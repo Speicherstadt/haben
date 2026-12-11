@@ -1156,7 +1156,7 @@ test("Lohn: Minijob anlegen und den laufenden Monat abrechnen", async ({ browser
   await form.getByLabel("Beitragsgruppenschlüssel").fill("6100");
   // Ein nicht lesbarer Betrag: Meldung an genau diesem Feld, Fokus dort, nichts angelegt (#1277)
   await form.getByRole("button", { name: "Mitarbeiter anlegen" }).click();
-  await expect(form.getByText("Trag den Betrag ein, etwa 1.234,56.")).toBeVisible();
+  await expect(form.getByText("Monatsgehalt brutto in Euro ist kein gültiger Betrag.")).toBeVisible();
   await expect(gehalt).toBeFocused();
   await expect(gehalt).toHaveAttribute("aria-invalid", "true");
   await expect(page).toHaveURL(/\/lohn\/mitarbeiter\/neu$/);

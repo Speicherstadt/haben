@@ -2611,7 +2611,7 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
   const anlegen = neu.getByRole("button", { name: "Konto anlegen" });
   await anlegen.click();
   await expect(neu.getByLabel("Elternkategorie")).toBeFocused();
-  await expect(neu.getByLabel("Elternkategorie")).toHaveAccessibleDescription(/Wähle die Elternkategorie\./);
+  await expect(neu.getByLabel("Elternkategorie")).toHaveAccessibleDescription(/Elternkategorie fehlt\./);
   await expect(neu.getByLabel("Kontonummer")).toHaveAccessibleDescription(/vier Ziffern/);
   await expect(neu.getByLabel("Name", { exact: true })).toHaveAccessibleDescription(/Der Name fehlt/);
   // Dieselbe Regel wie im Server: eine Nummer, die Haben schon belegt, wird vor dem Anlegen abgelehnt, am Feld der Nummer

@@ -38,8 +38,8 @@ export type Einstellungen = { name: string; bankAccountId: string; fetchFrom: st
 
 /** Fehler der Einstellungen für useSubmitCheck */
 export const einstellungFehler = (e: Einstellungen, heute: string) => ({
-  name: e.name.trim() ? null : "Gib der Verbindung einen Namen.",
-  fetchFrom: datumFehler(e.fetchFrom, "2000-01-01", heute),
+  name: e.name.trim() ? null : "Name fehlt.",
+  fetchFrom: datumFehler(e.fetchFrom, "2000-01-01", heute, "Abruf ab"),
 });
 
 /**

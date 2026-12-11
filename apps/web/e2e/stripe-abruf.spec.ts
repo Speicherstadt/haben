@@ -210,7 +210,7 @@ test("Zugang prüfen nennt das Konto bei Stripe und speichert nichts; Name und Z
   // Ohne Namen: Fehler am Feld, der Fokus steht im Feld (DESIGN.md, Gesperrte Knöpfe)
   await einstellungen.getByLabel("Name").fill("");
   await einstellungen.getByRole("button", { name: "Speichern und abrufen" }).click();
-  await expect(einstellungen.getByText("Gib der Verbindung einen Namen.")).toBeVisible();
+  await expect(einstellungen.getByText("Name fehlt.", { exact: true })).toBeVisible();
   await expect(einstellungen.getByLabel("Name")).toBeFocused();
   await einstellungen.getByLabel("Name").fill("Shop DE");
   // Kein Konto des Anbieters: Haben sagt, welches entsteht

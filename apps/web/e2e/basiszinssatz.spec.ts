@@ -169,7 +169,7 @@ test("Firmendaten: Fehler stehen am Feld statt in der Blase des Browsers, der Fo
   await page.getByLabel("Gebühr Zahlungserinnerung (€)").fill("1.500,00");
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(email).toBeFocused();
-  await expect(email).toHaveAccessibleDescription(/gültige E-Mail-Adresse/);
+  await expect(email).toHaveAccessibleDescription("E-Mail ist ungültig.");
   await expect(page.getByLabel("Gebühr Zahlungserinnerung (€)")).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
 });
 

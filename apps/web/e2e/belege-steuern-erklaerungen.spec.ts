@@ -315,7 +315,7 @@ test("Dauerfristverlängerung: Sondervorauszahlung prüfen und testweise senden,
   await expect(card).toContainText("Nicht eingetragen");
   const amount = card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" });
   await amount.fill("1.234,56");
-  await expect(card.getByText("Trag die Sondervorauszahlung in vollen Euro ein, etwa 4.000,00.")).toBeVisible();
+  await expect(card.getByText("Sondervorauszahlung muss ein Betrag in vollen Euro sein.")).toBeVisible();
   await amount.fill("1.234");
   const submit = await ericSenden(card, "Sondervorauszahlung an ELSTER");
   await submit.getByRole("button", { name: "Nur prüfen" }).click();
@@ -630,9 +630,7 @@ test("Zusammenfassende Meldung außerhalb von Haben abgegeben: Abgabe vermerken,
   // Der Knopf sagt am Feld, was fehlt, statt gesperrt zu sein
   await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
   await expect(vermerk.getByLabel("Transferticket oder Vorgangsnummer")).toBeFocused();
-  await expect(vermerk.getByLabel("Transferticket oder Vorgangsnummer")).toHaveAccessibleDescription(
-    "Trag das Transferticket oder die Vorgangsnummer aus dem Protokoll ein.",
-  );
+  await expect(vermerk.getByLabel("Transferticket oder Vorgangsnummer")).toHaveAccessibleDescription("Transferticket oder Vorgangsnummer fehlt.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await vermerk.getByLabel("Tag der Abgabe").fill(`${year}-10-20`);
   await vermerk.getByLabel("Transferticket oder Vorgangsnummer").fill("BZSt-0815-4711");
@@ -684,7 +682,7 @@ test("Voranmeldung außerhalb von Haben abgegeben: Abgabe vermerken, Zahllast im
   await vermerk.getByLabel("Tag der Abgabe").fill("");
   await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
   await expect(vermerk.getByLabel("Tag der Abgabe")).toBeFocused();
-  await expect(vermerk.getByLabel("Tag der Abgabe")).toHaveAccessibleDescription("Wähle den Tag der Abgabe.");
+  await expect(vermerk.getByLabel("Tag der Abgabe")).toHaveAccessibleDescription("Tag der Abgabe fehlt.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await vermerk.getByLabel("Tag der Abgabe").fill(`${year}-07-09`);
   await vermerk.getByLabel("Transferticket").fill("et7f3k9m2q8w4x1z");

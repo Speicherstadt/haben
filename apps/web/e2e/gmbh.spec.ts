@@ -1646,7 +1646,7 @@ test("Vermerke (#2174): E-Bilanz außerhalb übermittelt und Bilanz hinterlegt, 
   await dialog.getByLabel("Tag der Übermittlung").fill(`${year}-12-31`);
   await dialog.getByRole("button", { name: "Vermerken" }).click();
   // Der Fehler steht am Feld, nicht als Meldung des Servers
-  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveAccessibleDescription(/Wähle einen Tag vom 01\.01\.\d{4}/);
+  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveAccessibleDescription(/^Tag der Übermittlung muss zwischen dem 01\.01\.\d{4} und dem /);
   await dialog.getByLabel("Tag der Übermittlung").fill(heute);
   await dialog.getByLabel("Notiz (optional)").fill("Steuerberatung über DATEV");
   await dialog.getByRole("button", { name: "Vermerken" }).click();

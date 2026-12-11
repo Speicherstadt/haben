@@ -44,9 +44,9 @@ export function Connection({
     error: fehler,
     check,
   } = useSubmitCheck({
-    key: key.trim() === "" ? `Trag den ${config.keyLabel} ein.` : null,
-    email: fastbill && email.trim() === "" ? "Trag die E-Mail ein, mit der du dich bei FastBill anmeldest." : null,
-    domain: moco && domain.trim() === "" ? "Trag die Subdomain deines MOCO-Kontos ein." : null,
+    key: key.trim() === "" ? `${config.keyLabel} fehlt.` : null,
+    email: fastbill && email.trim() === "" ? "Login-E-Mail von FastBill fehlt." : null,
+    domain: moco && domain.trim() === "" ? "Subdomain fehlt." : null,
   });
 
   function onSubmit(event: FormEvent) {

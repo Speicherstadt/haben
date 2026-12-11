@@ -136,7 +136,7 @@ function Festlegen({ bestand, onClose }: { bestand: Bestand; onClose: () => void
   const [notiz, setNotiz] = useState("");
   const cents = parseEuro(betrag);
   const { form, error, check } = useSubmitCheck({
-    betrag: cents === null ? "Trag den Stand vom Kontoauszug ein, etwa 1.234,56 oder -50,00." : null,
+    betrag: betrag.trim() === "" ? "Stand am Stichtag fehlt." : cents === null ? "Stand am Stichtag ist kein gültiger Betrag." : null,
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

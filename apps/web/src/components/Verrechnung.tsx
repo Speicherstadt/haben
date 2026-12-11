@@ -77,7 +77,7 @@ export function VerrechnenFormular({
   const [offen, setOffen] = useState(false);
   const [gegenumsatz, setGegenumsatz] = useState(candidates[0]?.id ?? "");
   const [notiz, setNotiz] = useState("");
-  const { form, error, check } = useSubmitCheck({ notiz: notiz.trim() === "" ? "Trag eine Notiz ein, warum sich die Umsätze aufheben." : null });
+  const { form, error, check } = useSubmitCheck({ notiz: notiz.trim() === "" ? "Notiz fehlt." : null });
   if (candidates.length === 0) return null;
   if (!offen) {
     return (

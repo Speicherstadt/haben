@@ -1199,7 +1199,7 @@ test("Leistungen: Eintrag mit eigenem Stundensatz anlegen, ändern, nach Kunde f
   const aendern = page.getByRole("form", { name: "Eintrag ändern" });
   await aendern.getByLabel("Dauer", { exact: true }).fill("abc");
   await aendern.getByRole("button", { name: "Speichern" }).click();
-  await expect(aendern.getByRole("alert")).toContainText("Die Dauer ist nicht lesbar");
+  await expect(aendern.getByRole("alert")).toContainText("Dauer ist ungültig oder länger als 24 Stunden.");
   await aendern.getByLabel("Dauer", { exact: true }).fill("2");
   await aendern.getByLabel(/Abrechenbare Dauer/).fill("");
   await aendern.getByRole("button", { name: "Speichern" }).click();
