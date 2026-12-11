@@ -12,7 +12,7 @@ import { gehe } from "./warten.ts";
  */
 test.describe.configure({ mode: "serial" });
 let page: Page;
-let sql: ReturnType<typeof postgres>;
+let sql: ReturnType<typeof testClient>;
 const errors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {

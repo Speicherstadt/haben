@@ -154,7 +154,7 @@ test("gesperrte Summe: füllt die freie Einzelposten-Zeile und markiert „Eintr
 test("Formular und Jahr aus dem Pfad, Prüfung der eingefügten Werte", async ({ page }) => {
   await seite(page);
   const r = await page.evaluate((werte) => {
-    const h = (globalThis as unknown as { HabenElster: Record<string, (x: unknown) => unknown> }).HabenElster;
+    const h = (globalThis as unknown as { HabenElster: { formularAusPfad: (pfad: string) => unknown; pruefeWerte: (werte: unknown) => unknown } }).HabenElster;
     return {
       pfad: h.formularAusPfad("/eportal/interpreter/eingabe/euer-2025/Startseite/VAnlageEUER/Betriebseinnahmen"),
       ust: h.formularAusPfad("/eportal/interpreter/eingabe/ust-2025/Startseite"),

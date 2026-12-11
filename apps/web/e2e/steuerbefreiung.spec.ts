@@ -749,7 +749,7 @@ test("Handy: neue Steuerfelder per Tastatur, Speichern und Vorschau ohne horizon
 });
 
 test("Verkauf aus dem Anlagevermögen: sichtbar bei den Steuerangaben, gespeichert und auf dem Verkaufskonto gebucht (#2022)", async () => {
-  const [{ kontenrahmen }] = await sql`select kontenrahmen from company`;
+  const { kontenrahmen } = (await sql`select kontenrahmen from company`)[0]!;
   for (const editor of editors) {
     await test.step(editor.kind, async () => {
       await newDraft(editor);

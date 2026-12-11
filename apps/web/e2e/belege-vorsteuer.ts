@@ -157,7 +157,7 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   });
 }
 
-async function firmenvorgabe(sql: ReturnType<typeof postgres>, value: boolean) {
+async function firmenvorgabe(sql: ReturnType<typeof testClient>, value: boolean) {
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e-vorsteuer', true)`;
     await tx`update company set ohne_vorsteuerabzug=${value}`;

@@ -8,7 +8,7 @@ import { gehe } from "./warten.ts";
 /** #652: Hinweis nach dem Speichern; echte Bankzuordnung und übermittelte Jahreserklärung in eigener Datenbank. */
 test.describe.configure({ mode: "serial" });
 let page: Page;
-let sql: ReturnType<typeof postgres>;
+let sql: ReturnType<typeof testClient>;
 let dauerfrist: typeof import("../src/server/modules/umsatzsteuer/index.ts");
 let closeDatabase: () => Promise<void>;
 let originalFiling: unknown;
