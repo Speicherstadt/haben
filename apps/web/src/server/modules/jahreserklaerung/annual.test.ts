@@ -674,6 +674,12 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(euer.tagespauschaleAusschluss).toMatchObject({ betrag: 7_200, monate: [9] });
     expect(euer.figures.tagespauschale).toBe(13_200);
     expect(euer.figures.arbeitszimmer).toBe(63_000);
+    // jahrespauschaleBetrag() liest die gebuchten Zeilen und rechnet das Storno heraus. Ohne diesen Wert bliebe die
+    // Sperre in euerIssues (data.jahrespauschale > 0 und ein Beleganteil > 0) ungetestet: Die Fälle dort setzen ihn
+    // als Literal, und keine Zusicherung las bisher, was die Datenbank liefert.
+    expect(euer.jahrespauschale).toBe(63_000);
+    // Ein Jahr ohne gebuchte Jahrespauschale trägt 0, nicht den Betrag des Nachbarjahres
+    expect((await annual.euerYear(2024)).jahrespauschale).toBe(0);
     // Die Summe der Jahresauswertung ist die Summe mit dem Ausschlussbetrag, nicht die mit dem ganzjährigen Abzug
     expect(euer.ausgaben).toBe(elster.euerTotals(euer.figures, 7_200).ausgaben);
     expect(euer.ausgaben).not.toBe(elster.euerTotals(euer.figures).ausgaben);
