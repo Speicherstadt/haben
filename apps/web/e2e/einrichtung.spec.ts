@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
 import { testClient } from "../src/server/test-db-client.ts";
 import { USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { durchlaufSeite, SETUP_CODE } from "./einrichtung.ts";
-import { gehe } from "./warten.ts";
+import { abgearbeitet, gehe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #266: Fragen zur Einrichtung nach dem ersten Konto, ausgeblendete Bereiche in Navigation und
@@ -245,57 +245,144 @@ test("Die fünf neuen Bereiche sind sichtbar und lassen sich ein- und ausblenden
   await expect(reiter.getByRole("link", { name: "Mahnwesen" })).toBeVisible();
 });
 
-test("Zwei schnell gesetzte Haken bleiben stehen, auch wenn der Stand nach dem ersten Speichern später kommt (#2964)", async () => {
-  await gehe(page, "/einstellungen?bereich=bereiche");
-  const funktionen = page.getByRole("region", { name: "Funktionen" });
-  const mahnwesen = funktionen.getByRole("checkbox", { name: "Mahnwesen", exact: true });
-  const schreiben = funktionen.getByRole("checkbox", { name: "Rechnungen schreiben", exact: true });
-  await expect(mahnwesen).toBeChecked();
-  await expect(schreiben).toBeChecked();
+/*
+ * Schnell hintereinander gesetzte Haken (#2964): Die Tests halten „Bereiche speichern“ an, damit der Stand nach einem
+ * Speichern erst ankommt, wenn der nächste Haken schon gesetzt ist.
+ */
+const funktion = (name: string) => page.getByRole("region", { name: "Funktionen" }).getByRole("checkbox", { name, exact: true });
+const serverFunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+const halbeSekunde = () => new Promise((weiter) => setTimeout(weiter, 500));
 
-  // Das erste Speichern geht erst nach dem zweiten Klick hinaus, das zweite eine halbe Sekunde später: Der neu geladene
-  // Stand mit nur dem ersten Bereich kommt so sicher an, während der zweite Haken noch auf sein Speichern wartet
-  const serverFunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+/** Fängt „Bereiche speichern“ ab; `weiter` entscheidet je Anfrage (ab 1 gezählt), wann und wie sie weitergeht. Liefert die Rümpfe. */
+async function speichernAnhalten(weiter: (nummer: number, route: Route) => Promise<void>): Promise<string[]> {
   const gespeichert: string[] = [];
-  const freigabe = Promise.withResolvers<void>();
   await page.route(serverFunktion, async (route) => {
     const anfrage = route.request().postData() ?? "";
     if (route.request().method() !== "POST" || !anfrage.includes("ausgeblendet")) return route.fallback();
     gespeichert.push(anfrage);
-    if (gespeichert.length === 1) await freigabe.promise;
-    else await new Promise((weiter) => setTimeout(weiter, 500));
-    await route.fallback();
+    await weiter(gespeichert.length, route);
   });
-  await mahnwesen.uncheck();
-  await schreiben.uncheck();
-  // Springt der zweite Haken zurück, auch nur für ein Bild, merkt sich das die Seite
-  await schreiben.evaluate((element: HTMLInputElement) => {
+  return gespeichert;
+}
+
+/** Merkt sich ab jetzt bei jedem Bild, ob einer der Haken wieder gesetzt ist, auch nur für ein Bild */
+async function ruecksprungMerken(haken: Locator): Promise<void> {
+  await haken.evaluateAll((elemente: HTMLInputElement[]) => {
     const fenster = window as unknown as { zurueckgesprungen?: boolean };
     fenster.zurueckgesprungen = false;
     const nachsehen = () => {
-      if (!element.isConnected) return;
-      if (element.checked) fenster.zurueckgesprungen = true;
+      if (!elemente.every((element) => element.isConnected)) return;
+      if (elemente.some((element) => element.checked)) fenster.zurueckgesprungen = true;
       requestAnimationFrame(nachsehen);
     };
     requestAnimationFrame(nachsehen);
   });
+}
+const zurueckgesprungen = () => page.evaluate(() => (window as unknown as { zurueckgesprungen?: boolean }).zurueckgesprungen);
+
+/** Blendet ohne Verzögerung wieder ein und prüft nach dem Neuladen, dass es gespeichert ist; die folgenden Tests brauchen alles sichtbar */
+async function wiederEinblenden(haken: Locator[], letzteMeldung: string): Promise<void> {
+  for (const schalter of haken) await schalter.check();
+  await expect(page.getByText(letzteMeldung)).toBeVisible();
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  for (const schalter of haken) await expect(schalter).toBeChecked();
+}
+
+test("Schnell gesetzte Haken bleiben stehen und sind alle gespeichert, auch wenn der Stand nach dem ersten Speichern später kommt (#2964)", async () => {
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const mahnwesen = funktion("Mahnwesen");
+  const schreiben = funktion("Rechnungen schreiben");
+  const artikel = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Artikel", exact: true });
+  for (const haken of [mahnwesen, schreiben, artikel]) await expect(haken).toBeChecked();
+
+  // Das erste Speichern geht erst nach dem zweiten Klick hinaus, jedes weitere eine halbe Sekunde später: Der neu geladene
+  // Stand mit nur dem ersten Bereich kommt so sicher an, während der zweite Haken noch auf sein Speichern wartet
+  const freigabe = Promise.withResolvers<void>();
+  const gespeichert = await speichernAnhalten(async (nummer, route) => {
+    await (nummer === 1 ? freigabe.promise : halbeSekunde());
+    await route.fallback();
+  });
+  await mahnwesen.uncheck();
+  await schreiben.uncheck();
+  await ruecksprungMerken(mahnwesen.or(schreiben));
+  freigabe.resolve();
+  // Der dritte Klick kommt, während das zweite Speichern wartet; ginge er vom Stand nach dem ersten aus, fehlte „Rechnungen schreiben“
+  await expect.poll(() => gespeichert.length).toBe(2);
+  await abgearbeitet(page);
+  await artikel.uncheck();
+  await expect(page.getByText("Artikel ist ausgeblendet.")).toBeVisible();
+  expect(gespeichert).toHaveLength(3);
+  const sprang = await zurueckgesprungen();
+  await page.unroute(serverFunktion);
+
+  // Erst der gespeicherte Stand, dann der Rücksprung: So zeigt ein Fehlschlag zuerst, ob ein Klick verloren ging
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  for (const haken of [mahnwesen, schreiben, artikel]) await expect(haken).not.toBeChecked();
+  expect(sprang).toBe(false);
+  await wiederEinblenden([mahnwesen, schreiben, artikel], "Artikel steht wieder im Menü.");
+});
+
+test("Scheitert das zweite von zwei schnellen Speichern, gilt wieder der nach dem ersten geladene Stand (#2964)", async () => {
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const mahnwesen = funktion("Mahnwesen");
+  const schreiben = funktion("Rechnungen schreiben");
+  await expect(mahnwesen).toBeChecked();
+  await expect(schreiben).toBeChecked();
+
+  // Das erste Speichern geht erst nach dem zweiten Klick hinaus und klappt, das zweite bricht ab
+  const freigabe = Promise.withResolvers<void>();
+  const gespeichert = await speichernAnhalten(async (nummer, route) => {
+    if (nummer > 1) return route.abort();
+    await freigabe.promise;
+    await route.fallback();
+  });
+  await mahnwesen.uncheck();
+  await schreiben.uncheck();
+  freigabe.resolve();
+  await expect(page.getByRole("region", { name: "Funktionen" }).getByRole("alert")).toBeVisible();
+  expect(gespeichert).toHaveLength(2);
+  // Mahnwesen ist gespeichert und bleibt aus, nur der Haken mit dem gescheiterten Speichern springt zurück
+  await expect(mahnwesen).not.toBeChecked();
+  await expect(schreiben).toBeChecked();
+  await page.unroute(serverFunktion);
+
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  await expect(mahnwesen).not.toBeChecked();
+  await expect(schreiben).toBeChecked();
+  await wiederEinblenden([mahnwesen], "Mahnwesen ist wieder sichtbar.");
+});
+
+test("Scheitert das erste von zwei schnellen Speichern, springt kein Haken zurück und das zweite speichert beide (#2964)", async () => {
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const mahnwesen = funktion("Mahnwesen");
+  const schreiben = funktion("Rechnungen schreiben");
+  await expect(mahnwesen).toBeChecked();
+  await expect(schreiben).toBeChecked();
+
+  // Das erste Speichern bricht erst nach dem zweiten Klick ab, das zweite geht eine halbe Sekunde später durch
+  const freigabe = Promise.withResolvers<void>();
+  const gespeichert = await speichernAnhalten(async (nummer, route) => {
+    if (nummer > 1) {
+      await halbeSekunde();
+      return route.fallback();
+    }
+    await freigabe.promise;
+    await route.abort();
+  });
+  await mahnwesen.uncheck();
+  await schreiben.uncheck();
+  await ruecksprungMerken(mahnwesen.or(schreiben));
   freigabe.resolve();
   await expect(page.getByText("Rechnungen schreiben ist ausgeblendet.")).toBeVisible();
   expect(gespeichert).toHaveLength(2);
-  expect(await page.evaluate(() => (window as unknown as { zurueckgesprungen?: boolean }).zurueckgesprungen)).toBe(false);
-  await expect(schreiben).not.toBeChecked();
+  expect(await zurueckgesprungen()).toBe(false);
   await page.unroute(serverFunktion);
 
-  // Beide sind gespeichert; ohne Verzögerung zurück, damit die folgenden Tests alles sichtbar vorfinden
+  // Das zweite Speichern hat den ganzen Stand gespeichert, also auch Mahnwesen
   await gehe(page, "/einstellungen?bereich=bereiche");
   await expect(mahnwesen).not.toBeChecked();
   await expect(schreiben).not.toBeChecked();
-  await mahnwesen.check();
-  await schreiben.check();
-  await expect(page.getByText("Rechnungen schreiben ist wieder sichtbar.")).toBeVisible();
-  await gehe(page, "/einstellungen?bereich=bereiche");
-  await expect(mahnwesen).toBeChecked();
-  await expect(schreiben).toBeChecked();
+  await wiederEinblenden([mahnwesen, schreiben], "Rechnungen schreiben ist wieder sichtbar.");
 });
 
 test("Fragen erneut durchgehen: vorausgefüllt, geänderte Rechtsform erst nach Rückfrage", async () => {
