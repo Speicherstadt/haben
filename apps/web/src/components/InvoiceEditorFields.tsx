@@ -9,6 +9,7 @@ import { PaymentMethodFields, PaymentTermField } from "./PaymentMethodFields.tsx
 import { SkontoFields } from "./SkontoFields.tsx";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 // Felder der Karte „Rechnungsdaten“ bzw. „Angebotsdaten“ (InvoiceEditorDetails): Kunde, Daten und Zahlung, Steuer und Preise
 
@@ -112,17 +113,16 @@ export function InvoiceDatePaymentFields({ editor }: { editor: InvoiceEditorMode
   return (
     <>
       <Field label={quote ? "Angebotsdatum" : "Rechnungsdatum"} error={error("issueDate")}>
-        {(control) => <input {...control} type="date" value={issueDate} onChange={(e) => touch(setIssueDate)(e.target.value)} required />}
+        {(control) => <DatumFeld {...control} value={issueDate} onChange={(wert) => touch(setIssueDate)(wert)} required />}
       </Field>
       {quote ? (
         <Field label="Gültig bis" error={error("validUntil")}>
           {(control) => (
-            <input
+            <DatumFeld
               {...control}
-              type="date"
               value={validUntil}
               min={issueDate || undefined}
-              onChange={(e) => touch(setValidUntil)(e.target.value)}
+              onChange={(wert) => touch(setValidUntil)(wert)}
               aria-invalid={!validUntilOk}
               required
             />
@@ -201,6 +201,7 @@ export function InvoiceTaxFields({ editor, territoryDescription }: { editor: Inv
     exemptionReason,
     grossPrices,
     kleinunternehmer,
+    kleinunternehmerAmLeistungstag,
     priceMode,
     setExemptionReason,
     setPriceMode,
@@ -219,6 +220,7 @@ export function InvoiceTaxFields({ editor, territoryDescription }: { editor: Inv
         details={taxDetails}
         exemptionReason={exemptionReason}
         kleinunternehmer={kleinunternehmer}
+        kleinunternehmerAmLeistungstag={kleinunternehmerAmLeistungstag}
         disabled={!editable}
         error={error("tax")}
         reasonError={error("exemption")}

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
-import { formatDate } from "./format.ts";
+import { boundsError } from "./date-input.ts";
 
 /** Je Feld der Fehler als Satz, der sagt, was zu tun ist, oder null, wenn die Angabe stimmt */
 export type FieldErrors<K extends string> = Record<K, string | null>;
@@ -11,7 +11,8 @@ export type FieldErrors<K extends string> = Record<K, string | null>;
  * Rendern aus, zu sehen sind sie erst nach dem ersten Druck auf den Knopf und verschwinden dann, sobald die Angabe stimmt.
  * `check` steht zuerst im onSubmit: false heißt abbrechen; dann bekommt das erste Feld mit `aria-invalid` den Fokus, und der
  * Screenreader liest dabei dessen Fehler über `aria-describedby`. Geht die Prüfung durch, verschwinden die Fehler wieder,
- * damit ein Formular, das sich nach dem Buchen leert, nicht sofort „fehlt“ meldet. `form` gehört an das `<form>`, das
+ * damit ein Formular, das sich nach dem Buchen leert, nicht sofort „fehlt“ meldet. Ein Feld, das selbst einen Fehler meldet
+ * (`feldMitEigenemFehler`), hält das Absenden ebenso auf. `form` gehört an das `<form>`, das
  * `noValidate` trägt, oder, wo es kein Formular gibt (Zuordnung im Bankabgleich), an das Element um die Felder.
  */
 export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
@@ -28,7 +29,8 @@ export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
      * erscheint nicht, bis eine Aktion ihn braucht
      */
     check(ohne: readonly K[] = []): boolean {
-      if ((Object.entries(errors) as [K, string | null][]).every(([key, e]) => e === null || ohne.includes(key))) {
+      const eigenerFehler = feldMitEigenemFehler(scope.current);
+      if (!eigenerFehler && (Object.entries(errors) as [K, string | null][]).every(([key, e]) => e === null || ohne.includes(key))) {
         setShown(false);
         return true;
       }
@@ -75,8 +77,18 @@ const monatName = (monat: string) => monthFormat.format(new Date(`${monat}-01T00
  * Leer gilt als fehlend.
  */
 export function datumFehler(value: string, min: string, max: string): string | null {
-  if (value === "") return "Wähle das Datum.";
-  return value < min || value > max ? `Wähle einen Tag vom ${formatDate(min)} bis ${formatDate(max)}.` : null;
+  return value === "" ? "Wähle das Datum." : boundsError(value, min, max);
+}
+
+/**
+ * Das erste Feld in `scope`, das selbst einen Fehler meldet (`setCustomValidity`), etwa `DatumFeld` mit einem Text, der
+ * kein Datum ist: Das Formular kennt den Text nicht, nur den letzten gültigen Wert. `checkValidity` löst an ihm `invalid`
+ * aus, damit es seine Meldung auch zeigt, wenn es noch nicht verlassen wurde (Enter im Feld).
+ */
+export function feldMitEigenemFehler(scope: HTMLElement | null): HTMLInputElement | undefined {
+  const feld = [...(scope?.querySelectorAll("input") ?? [])].find((f) => f.validity.customError);
+  feld?.checkValidity();
+  return feld;
 }
 
 /** Wie datumFehler für ein Monatsfeld (JJJJ-MM) */

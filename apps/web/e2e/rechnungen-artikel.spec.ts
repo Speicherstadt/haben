@@ -1127,7 +1127,7 @@ test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#3
 
   await expect(kunde).toHaveValue("Kieler Neukunde KG · Kiel");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Workshop Suche");
-  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-3));
+  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(day(-3).split("-").reverse().join("."));
 
   // Nicht speichern; den Kunden archivieren, damit die folgenden Tests mit den bisherigen Kunden rechnen
   await go("/kontakte");

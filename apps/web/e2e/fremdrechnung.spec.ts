@@ -152,7 +152,7 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   await formularOeffnen(page);
   await datei(page, "eigene-zugferd.pdf", pdf);
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue(nummer);
-  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date);
+  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date.split("-").reverse().join("."));
   await expect(page.getByLabel("Steuer 1 (€)")).not.toHaveValue("");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(KUNDE);
   await expect(page.getByRole("form", { name: "Angaben zur Rechnung" }).getByRole("status")).toHaveCount(0);

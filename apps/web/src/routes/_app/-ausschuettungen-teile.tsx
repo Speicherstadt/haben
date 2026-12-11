@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { OutcomeStatus } from "../../components/Status.tsx";
 import { Status } from "../../components/Status.tsx";
 import { EmpfaengerTabelle, faelligkeit } from "./-ausschuettungen-neu.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 export type Data = Awaited<ReturnType<typeof getAusschuettungen>>;
 
@@ -52,6 +53,7 @@ export function Steuerbescheinigungen({ a }: { a: Ausschuettung }) {
 export function AusschuettungCard({ data, a }: { data: Data; a: Ausschuettung }) {
   const router = useRouter();
   const submit = useServerFn(submitKapEStFn);
+  const abwarten = useElsterAuftrag();
   const reverse = useServerFn(reverseAusschuettungFn);
   const { busy, notice, setNotice, run } = useAction();
   const [confirming, setConfirming] = useState(false);
@@ -101,7 +103,7 @@ export function AusschuettungCard({ data, a }: { data: Data; a: Ausschuettung })
             footer="Die einbehaltenen Steuern überweist du bis zum 10. des Folgemonats; im Bankabgleich ordnest du die Zahlung „Kapitalertragsteuer an das Finanzamt“ zu."
             onSubmit={(kind, pin) =>
               run(async () => {
-                const result = await submit({ data: { id: a.id, kind, pin } });
+                const result = await abwarten(submit({ data: { id: a.id, kind, pin } }));
                 setNotice(elsterNotice(kind, result, "Übermittelt."));
                 await router.invalidate();
               })

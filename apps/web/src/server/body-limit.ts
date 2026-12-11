@@ -11,7 +11,7 @@ type HasSession = (headers: Headers) => Promise<boolean>;
 
 /**
  * Lehnt große schreibende Anfragen an Server Functions ohne gültige Sitzung mit 413 ab, bevor der Body gelesen wird.
- * Sonst puffert der Server bis zu 250 MB (Grenze in Caddy) je Anfrage im Speicher, bevor die Funktion „nicht angemeldet“
+ * Sonst puffert der Server bis zur Grenze des Proxys (50 MB im mitgelieferten Caddy) je Anfrage im Speicher, bevor die Funktion „nicht angemeldet“
  * antwortet. Die Sitzung wird wirklich geprüft und nicht nur das Cookie gesucht, denn ein Cookie-Name lässt sich
  * mitschicken. Anmeldung und Einrichtung sind klein und bleiben unberührt, ebenso Uploads angemeldeter Konten.
  * Fehlt die Größenangabe, gilt die Anfrage als groß.
@@ -66,7 +66,7 @@ export async function readBodyLimited(request: Request, limit: number): Promise<
 /**
  * /api/auth ist ohne Anmeldung erreichbar, und Better Auth liest den Body jeder POST-Route vollständig (request.json()).
  * Anmeldung, Einrichtung und Passkeys senden wenige KB; mehr wird nicht gelesen, auch ohne Content-Length (chunked).
- * Sonst puffert der Server je Anfrage bis zur Grenze des Proxys (250 MB).
+ * Sonst puffert der Server je Anfrage bis zur Grenze des Proxys (50 MB im mitgelieferten Caddy).
  */
 export const AUTH_BODY_LIMIT = 128 * 1024;
 

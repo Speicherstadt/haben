@@ -65,7 +65,15 @@ export type EuerZuordnung = EuerLineKey | "ustZahlung" | "nichtAbziehbar";
  * des Anlagenverzeichnisses, „darlehenAnlagevermoegen“ eine Zahlung auf ein Darlehen für Anlagevermögen, „anlagenverkauf“
  * eine Rechnung mit „Verkauf aus dem Anlagevermögen“ (#2022)
  */
-export type EuerHerkunft = "pauschale" | "asset" | "anlage" | "darlehenAnlagevermoegen" | "anlagenverkauf" | "kartenCashback" | "sonst";
+export type EuerHerkunft =
+  | "pauschale"
+  | "pauschaleArbeitszimmer"
+  | "asset"
+  | "anlage"
+  | "darlehenAnlagevermoegen"
+  | "anlagenverkauf"
+  | "kartenCashback"
+  | "sonst";
 
 /**
  * Die EÜR-Zeile eines Kontos, oder null, wenn es in der EÜR nicht wirkt (Bank, Kasse, Forderungen, Verbindlichkeiten,

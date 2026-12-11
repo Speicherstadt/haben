@@ -283,13 +283,13 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
     expect(container(pod, "restore").envFrom?.map((e) => e.secretRef.name)).toEqual(["haben-backup"]);
   });
 
-  test("setzt am HTTPRoute dieselben Sicherheits-Header wie das Caddyfile und wartet 300 Sekunden", () => {
+  test("setzt am HTTPRoute dieselben Sicherheits-Header wie das Caddyfile und wartet 60 Sekunden", () => {
     const route = finde(manifeste({ ...basis, httpRoute: { enabled: true, parentRefs: [{ name: "gw" }] } }), "HTTPRoute", "haben");
     const header = Object.fromEntries(route.spec.rules[0].filters[0].responseHeaderModifier.set.map((h) => [h.name, h.value]));
     const caddy = readFileSync(join(root, "deploy/Caddyfile"), "utf8");
     for (const [name, wert] of Object.entries(header)) expect(caddy).toContain(`${name} ${wert.includes(" ") ? `"${wert}"` : wert}`);
     expect(header["X-Frame-Options"]).toBe("SAMEORIGIN");
-    expect(route.spec.rules[0].timeouts.request).toBe("300s");
+    expect(route.spec.rules[0].timeouts.request).toBe("60s");
   });
 
   test("nimmt mit externer Datenbank die Zugänge aus den Werten und legt keine Datenbank an", () => {

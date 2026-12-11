@@ -27,7 +27,7 @@ Um eine Rechnung anzulegen, schalte **Rechnungen schreiben** unter [Einstellunge
 
 1. Unter **Rechnungen** auf **Neue Rechnung** klicken.
 2. **Kunde** wählen, nach Name, Kundennummer oder Ort suchen. Fehlt er, legst du ihn unten in der Liste mit **Neuen Kunden anlegen** an, ohne den Entwurf zu verlassen. Format und Skonto kommen vom Kontakt; hat er eine Leitweg-ID und kein Standardformat, stellt Haben auf XRechnung 3.0 (CII) um.
-3. **Rechnungsdatum** und **Zahlungsziel in Tagen** (0 bis 120) eintragen; darunter steht die [Fälligkeit](rechnungen-zahlung.md#fälligkeit). Optional **Skonto** (siehe [Skonto](rechnungen-zahlung.md#skonto)).
+3. **Rechnungsdatum** und **Zahlungsziel in Tagen** (ganze Tage von 0 bis 120) eintragen; darunter steht die [Fälligkeit](rechnungen-zahlung.md#fälligkeit). Bei ungültiger Eingabe bleibt sie auch in der Blattvorschau leer, bis du den Wert korrigierst. Optional **Skonto** (siehe [Skonto](rechnungen-zahlung.md#skonto)).
 4. Unter **Umsatzsteuer** die steuerliche Behandlung wählen, im Normalfall „Regulär“ (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md)).
 5. Unter **Preise** netto oder brutto wählen (siehe [Netto- oder Bruttopreise](#nettopreise-oder-bruttopreise)). Vorgabe ist netto.
 6. Optional unter **Weitere Angaben**, eingeklappt:
@@ -397,7 +397,7 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank.md#vorschläge) die Zahlung.
 5. **Übernehmen**. Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-umsatzsteuer.md#buchungen)). Trägt sie eine Nummer in deinem [Nummernformat](einrichtung.md#rechnungsnummern) über deinem Zähler, bekommt deine nächste eigene Rechnung eine höhere Nummer; sonst bleibt dein Nummernkreis unberührt.
 
-Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
+Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
 | Geht nicht | was du tust |
 | --- | --- |

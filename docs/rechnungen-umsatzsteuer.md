@@ -24,7 +24,7 @@ Das Feld **Umsatzsteuer** im Editor legt fest, wie die Rechnung umsatzsteuerlich
 | EU: Ware, steuerfrei (innergemeinschaftliche Lieferung) | Steuerfrei: Ware, die zu einem Kunden mit USt-IdNr. in einem anderen EU-Land gelangt (§ 4 Nr. 1 Buchst. b, § 6a UStG) | Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG). |
 | Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung) | Steuerfrei: Ware, die ins Drittland gelangt, etwa in die Schweiz oder die USA (§ 4 Nr. 1 Buchst. a, § 6 UStG) | Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG). |
 | Inland: Steuerfreie Leistung, z. B. Heilbehandlung oder Unterricht | Steuerbefreiung nach § 4 UStG, etwa nach Nr. 14 | die Befreiungsvorschrift, die du einträgst |
-| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du in den Einstellungen als Kleinunternehmer eingetragen bist | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
+| Inland: Kleinunternehmer, ohne Umsatzsteuer | Kleinunternehmerregelung (§ 19 UStG); nur wählbar, wenn du in den Einstellungen als Kleinunternehmer eingetragen bist oder es vom Tag der Leistung bis zum Ende ihres Jahres warst | Gemäß § 19 UStG wird keine Umsatzsteuer berechnet. |
 
 Außer bei „Regulär“ gilt:
 
@@ -52,6 +52,8 @@ Außer bei „Regulär“ gilt:
 **Bestätigung beim BZSt.** Bei Reverse Charge und innergemeinschaftlicher Lieferung fragt Haben vor dem Festschreiben das BZSt, wenn die letzte Antwort zur USt-IdNr. des Kunden älter als 30 Tage oder nicht gültig ist; ein negatives Ergebnis ist nur ein Hinweis. Bestätige neue Kunden vor der Leistung am [Kontakt](kontakte.md#ust-idnr-beim-bzst-bestätigen): Eine Bestätigung erst nach dem Umsatz genügt nicht für den Vertrauensschutz (UStAE 6a.8 Abs. 6, [§ 18e UStG](https://www.gesetze-im-internet.de/ustg_1980/__18e.html)).
 
 **Kleinunternehmer.** Neue Rechnungen bekommen „Kleinunternehmer, ohne Umsatzsteuer“. Stattdessen gehen die eigene Befreiung nach § 4 Nr. 14 Buchst. a oder Nr. 21 UStG und ein geklärter ausländischer Leistungsort, nicht die innergemeinschaftliche Lieferung ([§ 19 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)) und nicht die Bauleistung (§ 13b erfasst nur steuerpflichtige Umsätze). Ausländische Steuersätze, OSS und das EU-Kleinunternehmerverfahren nach § 19a wickelt Haben nicht ab. Angebote, Serienvorlagen und die API folgen denselben Regeln.
+
+**Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung)** bleibt § 19 für eine Rechnung wählbar, wenn du vom Tag der Leistung bis zum Ende ihres Jahres Kleinunternehmer warst ([Abschn. 19.7 Abs. 1 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)); nach einem Wechsel mitten im Jahr also nur für Leistungen aus den Vorjahren ([Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Es zählt der [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), auch bei Ist; ein Zeitraum über den Wechsel hinweg fällt also unter die Regelbesteuerung. Storno und Korrektur folgen der Rechnung; Angebote und Serienvorlagen folgen dem Stand heute.
 
 ### Verkauf aus dem Anlagevermögen
 

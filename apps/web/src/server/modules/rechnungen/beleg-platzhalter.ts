@@ -40,7 +40,7 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
     ...gemeinsameWerte(doc, t),
     art: invoiceKindTitle(t, doc),
     betrag: t.money(doc.totals.gross),
-    faellig: t.date(doc.dueDate),
+    faellig: doc.dueDate ? t.date(doc.dueDate) : "",
     gueltig: "",
   };
 }

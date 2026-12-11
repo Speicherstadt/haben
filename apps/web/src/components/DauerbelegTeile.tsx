@@ -142,7 +142,7 @@ export function DauerbelegTermine({ v, set, error, isNew }: TeilProps & { isNew:
       {/* Die Hinweise stehen unter der Zeile, damit beide Felder einer Zeile auf einer Höhe bleiben */}
       <div className="form-row cols-2">
         <Field label={isNew ? "Erster Beleg am" : "Nächster Beleg am"} describedBy="dauer-next-hint" error={error("nextDate")}>
-          {(control) => <input {...control} type="date" value={v.nextDate} onChange={(e) => set({ nextDate: e.target.value })} required />}
+          {(control) => <DatumFeld {...control} value={v.nextDate} onChange={(wert) => set({ nextDate: wert })} required />}
         </Field>
         <Field label="Intervall">
           {(control) => (

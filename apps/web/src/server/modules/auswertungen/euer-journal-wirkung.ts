@@ -38,15 +38,17 @@ export interface Ziel {
  */
 const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: ReadonlySet<string>, anlagen: ReadonlySet<string>): EuerHerkunft => {
   if (b.sourceType === "allocation" && ziel?.kategorie === "kartenCashback") return "kartenCashback";
-  return b.sourceType === "pauschale"
-    ? "pauschale"
-    : b.sourceType === "asset"
-      ? "asset"
-      : b.sourceType === "document" && anlagen.has(b.sourceId)
-        ? "anlage"
-        : ziel?.loanId && anlageDarlehen.has(ziel.loanId)
-          ? "darlehenAnlagevermoegen"
-          : "sonst";
+  return b.sourceType === "pauschaleArbeitszimmer"
+    ? "pauschaleArbeitszimmer"
+    : b.sourceType === "pauschale"
+      ? "pauschale"
+      : b.sourceType === "asset"
+        ? "asset"
+        : b.sourceType === "document" && anlagen.has(b.sourceId)
+          ? "anlage"
+          : ziel?.loanId && anlageDarlehen.has(ziel.loanId)
+            ? "darlehenAnlagevermoegen"
+            : "sonst";
 };
 
 /**

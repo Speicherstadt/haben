@@ -200,6 +200,9 @@ describe("Form 43 bleibt für Kategorien und Pauschalen, wie sie vor der Form 01
     "ausgabe:einfuhrumsatzsteuer": "verschiedeneKosten",
     // Die Entnahme steht nie in der EÜR (journal-euer.ts); als Kategorie fällt sie unter die verschiedenen Kosten (#1975)
     "ausgabe:privatentnahme": "verschiedeneKosten",
+    // Seit #2391: das Arbeitszimmer ist eine Raumkostenart, die Jahrespauschale ebenso
+    "ausgabe:arbeitszimmer": "raum",
+    "pauschale:arbeitszimmer": "raum",
     "pauschale:homeoffice": "raum",
     "pauschale:fahrt": "werbeReise",
     "pauschale:verpflegung": "werbeReise",
@@ -289,6 +292,14 @@ describe("Konto, in dessen Kontenblatt die BWA eine Buchung zeigt (#1635)", () =
     it(`Lohn- und Umsatzsteuerzahlung: das Gegenkonto der Bank (${kr})`, () => {
       expect(kontenblattKonto(kr, [soll(LOHN_KONTEN[kr].verbLohn, 2_195_50), haben(a.bank, 2_195_50)])).toBe(LOHN_KONTEN[kr].verbLohn);
       expect(kontenblattKonto(kr, [haben(a.bank, 1_234_00), soll(a.ustVorauszahlung, 1_234_00)])).toBe(a.ustVorauszahlung);
+    });
+
+    it(`Arbeitszimmer-Pauschale: das Aufwandskonto statt des Gegenkontos (#2391, ${kr})`, () => {
+      // Seit #2391 hat das Arbeitszimmer ein eigenes Konto mit Wirkung in der EÜR. Ohne die Ausnahme fände der
+      // Rückfall unten nur noch das Gegenkonto der Privateinlage, und die Pauschale stünde im falschen Kontenblatt.
+      const az = EXPENSE_CATEGORIES.arbeitszimmer[kr];
+      expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)], "pauschaleArbeitszimmer")).toBe(az);
+      expect(kontenblattKonto(kr, [haben(a.privateinlagen, 1_260_00), soll(az, 1_260_00)])).toBe(a.privateinlagen);
     });
 
     it(`sonst das Konto ohne Wirkung in der EÜR, etwa die Bank: Hinter einer Kategorie kann ein eigenes Konto stehen (${kr})`, () => {

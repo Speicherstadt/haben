@@ -237,7 +237,7 @@ test("Eröffnungsbuchung: Bestände zum 1. Januar, in der Saldenliste als Eröff
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Eröffnungsbuchung").check();
-  await expect(form.getByLabel("Datum")).toHaveValue(`${year}-01-01`);
+  await expect(form.getByLabel("Datum")).toHaveValue(`01.01.${year}`);
   await form.getByLabel("Buchungstext").fill("Eröffnungsbilanz");
   // In der Eröffnung sind Bank und 9000 erlaubt, Erfolgskonten nicht
   await form.getByLabel("Konto Zeile 1").fill("6300");
@@ -1644,7 +1644,7 @@ test("Vermerke (#2174): E-Bilanz außerhalb übermittelt und Bilanz hinterlegt, 
   const ebilanzVermerk = page.getByRole("region", { name: "Außerhalb von Haben übermittelt" });
   await ebilanzVermerk.getByRole("button", { name: "Übermittlung vermerken" }).click();
   const dialog = page.getByRole("dialog", { name: `E-Bilanz ${year} als übermittelt vermerken` });
-  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveValue(heute);
+  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveValue(heute.split("-").reverse().join("."));
   await dialog.getByLabel("Tag der Übermittlung").fill(`${year}-12-31`);
   await dialog.getByRole("button", { name: "Vermerken" }).click();
   // Der Fehler steht am Feld, nicht als Meldung des Servers
