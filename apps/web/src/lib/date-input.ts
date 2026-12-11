@@ -159,7 +159,7 @@ export function monthWeeks(year: number, month: number): (string | null)[][] {
 function calendarDateShape(text: string) {
   const full = dateShape(text);
   if (full) return full;
-  const iso = /^(\d{4,6})-(\d{1,2})(?:-(\d?))?$/.exec(text);
+  const iso = /^(\d{4,6})-(\d{1,2})(?:-(\d{0,2}))?$/.exec(text);
   if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) || 1 };
   const german = /^[.,/\- ]?(\d{1,2})[.,/\- ](\d{4,6})$/.exec(text);
   return german ? { year: Number(german[2]), month: Number(german[1]), day: 1 } : null;
