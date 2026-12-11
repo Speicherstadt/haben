@@ -230,7 +230,7 @@ Läuft auf dem Server schon ein Reverse Proxy, etwa Apache, nginx, Nginx Proxy M
 - HTTPS für die Domain bereitstellen. Die Domain ist dieselbe wie `DOMAIN` in `.env` bzw. `BETTER_AUTH_URL`; sonst funktionieren Passkeys nicht.
 - die ganze Domain oder Subdomain an Haben geben. Unter einem Unterpfad wie `example.de/haben` läuft Haben nicht: Die Seite lädt ihre Skripte von `/assets/…` und leitet auf `/login` um, jeweils ab der Wurzel der Domain.
 - an `haben-app:3000` weiterleiten (Proxy im selben Container-Netz) oder an `127.0.0.1:3000` (Proxy direkt auf dem Host).
-- Anfragen bis 250 MB annehmen (Archivdateien bis 100 MB, mehrere Belege auf einmal), auch auf einer langsamen Leitung. Der mitgelieferte Caddy hat diese Grenze; für größere Mengen erhöhst du `max_size` oder lädst in mehreren Schritten hoch.
+- Anfragen bis 50 MB annehmen, auch auf einer langsamen Leitung. Haben sendet Dateien einzeln und große Dateien in Teilen bis 32 MiB (rund 34 MB), auch aus dem Teilen-Menü der installierten App. Deshalb reicht diese Grenze auch für Archivdateien bis 100 MB und hinter Cloudflare.
 - `X-Forwarded-For` setzen, siehe [unten](#x-forwarded-for). Apache, Caddy, Nginx Proxy Manager und Traefik setzen den Header von selbst, bei nginx und HAProxy trägst du ihn ein.
 - die Sicherheits-Header setzen wie in den Beispielen: HSTS, `X-Content-Type-Options`, `Referrer-Policy` und `X-Frame-Options: SAMEORIGIN` (nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer).
 - nichts cachen und den `Cache-Control` von Haben nicht überschreiben, also kein „Cache Everything“ bei Cloudflare und kein `proxy_cache` in nginx.
@@ -307,7 +307,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/haben.example.de/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/haben.example.de/privkey.pem;
 
-    client_max_body_size 250M;
+    client_max_body_size 50M;
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy same-origin always;
@@ -341,7 +341,7 @@ more_set_headers "X-Frame-Options: SAMEORIGIN";
 
 `add_header` wirkt hier nicht, deshalb `more_set_headers`.
 
-**Traefik:** Router für die Domain mit TLS auf den Service `haben-app:3000`. Traefik begrenzt die Größe von Anfragen nur mit der Middleware `buffering` (`maxRequestBodyBytes`); nutzt du sie, dann mit mindestens 250 MB. Wichtig ist das Zeitlimit des Entrypoints in der statischen Konfiguration: Standard sind 60 Sekunden für die ganze Anfrage, ein längerer Upload bricht mit 502 ab.
+**Traefik:** Router für die Domain mit TLS auf den Service `haben-app:3000`. Traefik begrenzt die Größe von Anfragen nur mit der Middleware `buffering` (`maxRequestBodyBytes`); nutzt du sie, dann mit mindestens 50 MB. Wichtig ist das Zeitlimit des Entrypoints in der statischen Konfiguration: Standard sind 60 Sekunden für die ganze Anfrage, ein längerer Upload bricht mit 502 ab.
 
 ```yaml
 # traefik.yml

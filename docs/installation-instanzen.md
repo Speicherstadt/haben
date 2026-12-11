@@ -152,13 +152,13 @@ Der mitgelieferte Caddy belegt Port 80 und 443 und kann nur einmal laufen. Jede 
 ```
 firma1.example.de {
 	request_body {
-		max_size 250MB
+		max_size 50MB
 	}
 	reverse_proxy haben-firma1:3000
 }
 firma2.example.de {
 	request_body {
-		max_size 250MB
+		max_size 50MB
 	}
 	reverse_proxy haben-firma2:3000
 }

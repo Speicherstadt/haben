@@ -61,7 +61,7 @@ describe("Caddy-Block einer Instanz", () => {
     const zeilen = inhalt(ausCompose());
     expect(zeilen[0]).toBe("<domain> {");
     expect(zeilen).toContain("X-Frame-Options SAMEORIGIN");
-    expect(zeilen).toContain("max_size 250MB");
+    expect(zeilen).toContain("max_size 50MB");
     expect(zeilen).toContain("reverse_proxy <ziel>");
   });
 

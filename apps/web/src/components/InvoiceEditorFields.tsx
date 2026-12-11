@@ -201,6 +201,7 @@ export function InvoiceTaxFields({ editor, territoryDescription }: { editor: Inv
     exemptionReason,
     grossPrices,
     kleinunternehmer,
+    kleinunternehmerAmLeistungstag,
     priceMode,
     setExemptionReason,
     setPriceMode,
@@ -219,6 +220,7 @@ export function InvoiceTaxFields({ editor, territoryDescription }: { editor: Inv
         details={taxDetails}
         exemptionReason={exemptionReason}
         kleinunternehmer={kleinunternehmer}
+        kleinunternehmerAmLeistungstag={kleinunternehmerAmLeistungstag}
         disabled={!editable}
         error={error("tax")}
         reasonError={error("exemption")}

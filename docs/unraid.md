@@ -61,7 +61,7 @@ Optional richtest du [getrennte Datenbankrollen](installation-konfiguration.md#g
 ## Reverse Proxy
 
 Der Proxy leitet deine Domain an `haben` weiter: an `haben:3000`, wenn er im Netzwerk `haben` hängt, sonst an
-`IP-DES-SERVERS:3000`. Er muss Uploads bis 250 MB annehmen; die Einträge
+`IP-DES-SERVERS:3000`. Er muss Uploads bis 50 MB annehmen; die Einträge
 für Nginx Proxy Manager, Traefik und andere stehen unter [Eigener Reverse Proxy](installation.md#beispiele). Port 3000
 gibst du im Router nicht frei.
 

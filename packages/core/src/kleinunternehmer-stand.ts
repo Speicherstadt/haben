@@ -1,3 +1,5 @@
+import { leistungsdatum, type Leistungsangabe } from "./leistungsdatum.ts";
+
 /*
  * Kleinunternehmer (§ 19 UStG) an einem Tag, aus den Änderungen im Protokoll der Firmendaten. Als Daten, damit Server
  * und Formulare denselben Stand lesen: Der Server prüft eine Bareinnahme gegen den Stand am Ende ihres Monats
@@ -67,6 +69,34 @@ export function kleinunternehmerVerlauf(stand: KleinunternehmerStand): Kleinunte
 /** Status am Ende des Tages */
 export function kleinunternehmerAm(stand: KleinunternehmerStand, date: string): boolean {
   return standIn(kleinunternehmerVerlauf(stand), date).value;
+}
+
+/**
+ * Fällt eine Leistung vom `leistungstag` unter § 19 UStG (#2014)? Ja, wenn die Firma an dem Tag Kleinunternehmer war und es
+ * bis zum Ende dieses Kalenderjahres blieb: Umsätze vor dem Übergang zur Regelbesteuerung bleiben nach § 19 (Abschn. 19.7
+ * Abs. 1 Satz 1 UStAE), aber nur bei einem Wechsel zum Jahresbeginn. Mitten im Jahr unterliegt auch ein vorher
+ * ausgeführter, danach vereinnahmter Umsatz der Regelbesteuerung (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE); das bildet Haben nicht
+ * ab, § 19 bleibt dann gesperrt (Entscheidung in #2851).
+ */
+export function kleinunternehmerFuerLeistungstag(stand: KleinunternehmerStand, leistungstag: string): boolean {
+  const abschnitte = kleinunternehmerVerlauf(stand);
+  const abschnitt = standIn(abschnitte, leistungstag);
+  const danach = abschnitte[abschnitte.indexOf(abschnitt) + 1];
+  return abschnitt.value && (!danach?.von || danach.von > `${leistungstag.slice(0, 4)}-12-31`);
+}
+
+/** `kleinunternehmerFuerLeistungstag` für den Tag, an dem die Leistung einer Rechnung ausgeführt wurde (`leistungsdatum`) */
+export function kleinunternehmerBeiLeistung(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean {
+  return kleinunternehmerFuerLeistungstag(stand, leistungsdatum(leistung));
+}
+
+/**
+ * Für die Formulare: Ist die Firma heute regelbesteuert, ob die Leistung noch unter § 19 fällt; ist sie es heute
+ * noch oder fehlt jedes Datum, undefined. Das Ergebnis geht als `kleinunternehmerAmLeistungstag` an outgoingTaxIssues (#2014).
+ */
+export function kleinunternehmerNachWechsel(stand: KleinunternehmerStand, leistung: Leistungsangabe): boolean | undefined {
+  if (stand.aktuell || !leistungsdatum(leistung)) return undefined;
+  return kleinunternehmerBeiLeistung(stand, leistung);
 }
 
 /** Status am Ende des Monats, in dem `date` liegt, wie die Voranmeldung ihn liest */

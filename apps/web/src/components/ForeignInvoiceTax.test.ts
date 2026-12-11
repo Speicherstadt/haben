@@ -2,7 +2,7 @@ import type { TaxTreatment } from "@haben/core";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
+import { nurNetto, offeredTreatments, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 
 const render = (treatment: TaxTreatment, rows: TaxRow[], kleinunternehmer = treatment === "kleinunternehmer") =>
   renderToStaticMarkup(
@@ -104,5 +104,53 @@ describe("hochgeladene Ausgangsrechnung, regulär zu 0 %", () => {
       }),
     );
     for (const text of ["Steuersatz 1", "Netto 1 (€)", "Steuer 1 (€)", "Weiteren Steuersatz"]) expect(html).toContain(text);
+  });
+});
+
+// #2014: Eine Fremdrechnung nach § 19 für eine Leistung aus der Kleinunternehmerzeit, übernommen nach dem Wechsel
+describe("Fremdrechnung nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
+  it("bietet § 19 an, wenn die Leistung in die Kleinunternehmerzeit fällt, sonst nicht", () => {
+    expect(offeredTreatments(false, true)).toContain("kleinunternehmer");
+    expect(offeredTreatments(false, false)).not.toContain("kleinunternehmer");
+    expect(offeredTreatments(false)).not.toContain("kleinunternehmer");
+    expect(offeredTreatments(false, true)).toContain("regulaer");
+  });
+
+  it("lässt gewähltes § 19 stehen, wenn das Datum nicht mehr passt, und nennt im Hinweis den Grund", () => {
+    expect(offeredTreatments(false, false, "kleinunternehmer")).toContain("kleinunternehmer");
+    const html = renderToStaticMarkup(
+      createElement(TaxSection, {
+        treatment: "kleinunternehmer",
+        onTreatment: () => {},
+        kleinunternehmer: false,
+        kleinunternehmerAmLeistungstag: false,
+        exemptionReason: "",
+        onExemptionReason: () => {},
+        foreignPlace: null,
+        onForeignPlace: () => {},
+        rows: [{ rate: "0", net: "500,00", tax: "0,00" }],
+        onRows: () => {},
+      }),
+    );
+    expect(html).toContain('value="kleinunternehmer" selected=""');
+    expect(html).toContain("Jahr vor Beginn der Regelbesteuerung");
+  });
+
+  it("erklärt im Hinweis, warum § 19 nach dem Wechsel noch gilt", () => {
+    const html = renderToStaticMarkup(
+      createElement(TaxSection, {
+        treatment: "kleinunternehmer",
+        onTreatment: () => {},
+        kleinunternehmer: false,
+        kleinunternehmerAmLeistungstag: true,
+        exemptionReason: "",
+        onExemptionReason: () => {},
+        foreignPlace: null,
+        onForeignPlace: () => {},
+        rows: [{ rate: "0", net: "500,00", tax: "0,00" }],
+        onRows: () => {},
+      }),
+    );
+    expect(html).toContain("Abschn. 19.7 Abs. 1 UStAE");
   });
 });
