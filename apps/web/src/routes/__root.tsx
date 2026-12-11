@@ -1,7 +1,7 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { syncThemeColor, THEME_SCRIPT } from "../lib/theme.ts";
-import { LEISTEN_SCRIPT, NAV_SCRIPT } from "../lib/nav-rail.ts";
+import { NAV_SCRIPT } from "../lib/nav-rail.ts";
 import styles from "../styles.css?url";
 
 export const Route = createRootRoute({
@@ -42,7 +42,7 @@ function Document({ children }: { children: ReactNode }) {
       <head>
         {/* Theme und Seitenleisten-Breite vor dem ersten Zeichnen setzen, sonst blitzt oder springt die Oberfläche */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: feste Skripte aus dem Quelltext, keine Eingaben */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + NAV_SCRIPT + LEISTEN_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + NAV_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LEISTEN_SCRIPT, NAV_COLLAPSED_VALUE, NAV_KEY, NAV_SCRIPT, readNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "./nav-rail.ts";
+import { NAV_COLLAPSED_VALUE, NAV_KEY, NAV_SCRIPT, readNavCollapsed, saveNavCollapsed, subscribeNavCollapsed } from "./nav-rail.ts";
 
 /** Führt das Inline-Skript mit nachgebautem Speicher aus und liefert data-nav */
 function run(value: string | null): string | undefined {
@@ -30,23 +30,6 @@ describe("NAV_SCRIPT", () => {
     };
     expect(() => new Function("document", "localStorage", NAV_SCRIPT)({ documentElement: { dataset } }, localStorage)).not.toThrow();
     expect(dataset.nav).toBeUndefined();
-  });
-});
-
-describe("LEISTEN_SCRIPT", () => {
-  it("legt die Breite einer schmalen Leiste als --leiste-schmal an <html> und räumt die Probe wieder weg", () => {
-    const eigenschaften: Record<string, string> = {};
-    const kinder: object[] = [];
-    const probe = { style: { cssText: "" }, offsetWidth: 50, clientWidth: 40 };
-    const documentElement = {
-      style: { setProperty: (name: string, wert: string) => (eigenschaften[name] = wert) },
-      appendChild: (kind: object) => kinder.push(kind),
-      removeChild: (kind: object) => kinder.splice(kinder.indexOf(kind), 1),
-    };
-    new Function("document", LEISTEN_SCRIPT)({ documentElement, createElement: () => probe });
-    expect(eigenschaften).toEqual({ "--leiste-schmal": "10px" });
-    expect(probe.style.cssText).toContain("scrollbar-width:thin");
-    expect(kinder).toEqual([]);
   });
 });
 

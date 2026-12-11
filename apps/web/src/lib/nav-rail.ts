@@ -10,13 +10,6 @@ const NAV_EVENT = "haben:nav";
  */
 export const NAV_SCRIPT = `(function(){try{var v=localStorage.getItem(${JSON.stringify(NAV_KEY)});if(v===${JSON.stringify(NAV_COLLAPSED_VALUE)}||v==="collapsed"){document.documentElement.dataset.nav="collapsed";}}catch(e){}})();`;
 
-/**
- * Misst vor dem ersten Zeichnen, wie breit eine schmale Scrollleiste (`scrollbar-width: thin`) ist, und legt das als
- * `--leiste-schmal` an `<html>`: Chromium unter Windows und Linux 10 px, Firefox 8 px, schwebende Leisten (macOS,
- * Handy) 0 px. `.nav-body` zieht das vom rechten Innenabstand ab, sonst nimmt die Leiste den Menüpunkten die Breite.
- */
-export const LEISTEN_SCRIPT = `(function(){var d=document.documentElement,p=document.createElement("div");p.style.cssText="position:absolute;visibility:hidden;width:50px;overflow-y:scroll;scrollbar-width:thin";d.appendChild(p);d.style.setProperty("--leiste-schmal",p.offsetWidth-p.clientWidth+"px");d.removeChild(p);})();`;
-
 export function readNavCollapsed(): boolean {
   if (typeof document === "undefined") return false;
   return document.documentElement.dataset.nav === "collapsed";
