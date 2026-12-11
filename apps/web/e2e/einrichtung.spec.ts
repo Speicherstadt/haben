@@ -245,6 +245,59 @@ test("Die fünf neuen Bereiche sind sichtbar und lassen sich ein- und ausblenden
   await expect(reiter.getByRole("link", { name: "Mahnwesen" })).toBeVisible();
 });
 
+test("Zwei schnell gesetzte Haken bleiben stehen, auch wenn der Stand nach dem ersten Speichern später kommt (#2964)", async () => {
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const funktionen = page.getByRole("region", { name: "Funktionen" });
+  const mahnwesen = funktionen.getByRole("checkbox", { name: "Mahnwesen", exact: true });
+  const schreiben = funktionen.getByRole("checkbox", { name: "Rechnungen schreiben", exact: true });
+  await expect(mahnwesen).toBeChecked();
+  await expect(schreiben).toBeChecked();
+
+  // Das erste Speichern geht erst nach dem zweiten Klick hinaus, das zweite eine halbe Sekunde später: Der neu geladene
+  // Stand mit nur dem ersten Bereich kommt so sicher an, während der zweite Haken noch auf sein Speichern wartet
+  const serverFunktion = (url: URL) => url.pathname.startsWith("/_serverFn/");
+  const gespeichert: string[] = [];
+  const freigabe = Promise.withResolvers<void>();
+  await page.route(serverFunktion, async (route) => {
+    const anfrage = route.request().postData() ?? "";
+    if (route.request().method() !== "POST" || !anfrage.includes("ausgeblendet")) return route.fallback();
+    gespeichert.push(anfrage);
+    if (gespeichert.length === 1) await freigabe.promise;
+    else await new Promise((weiter) => setTimeout(weiter, 500));
+    await route.fallback();
+  });
+  await mahnwesen.uncheck();
+  await schreiben.uncheck();
+  // Springt der zweite Haken zurück, auch nur für ein Bild, merkt sich das die Seite
+  await schreiben.evaluate((element: HTMLInputElement) => {
+    const fenster = window as unknown as { zurueckgesprungen?: boolean };
+    fenster.zurueckgesprungen = false;
+    const nachsehen = () => {
+      if (!element.isConnected) return;
+      if (element.checked) fenster.zurueckgesprungen = true;
+      requestAnimationFrame(nachsehen);
+    };
+    requestAnimationFrame(nachsehen);
+  });
+  freigabe.resolve();
+  await expect(page.getByText("Rechnungen schreiben ist ausgeblendet.")).toBeVisible();
+  expect(gespeichert).toHaveLength(2);
+  expect(await page.evaluate(() => (window as unknown as { zurueckgesprungen?: boolean }).zurueckgesprungen)).toBe(false);
+  await expect(schreiben).not.toBeChecked();
+  await page.unroute(serverFunktion);
+
+  // Beide sind gespeichert; ohne Verzögerung zurück, damit die folgenden Tests alles sichtbar vorfinden
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  await expect(mahnwesen).not.toBeChecked();
+  await expect(schreiben).not.toBeChecked();
+  await mahnwesen.check();
+  await schreiben.check();
+  await expect(page.getByText("Rechnungen schreiben ist wieder sichtbar.")).toBeVisible();
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  await expect(mahnwesen).toBeChecked();
+  await expect(schreiben).toBeChecked();
+});
+
 test("Fragen erneut durchgehen: vorausgefüllt, geänderte Rechtsform erst nach Rückfrage", async () => {
   await gehe(page, "/einstellungen?bereich=bereiche");
   await page.getByRole("link", { name: "Fragen erneut durchgehen" }).click();
