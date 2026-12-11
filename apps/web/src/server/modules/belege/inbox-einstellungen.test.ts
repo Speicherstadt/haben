@@ -27,22 +27,25 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail über Microsoft 365 (Postgr
       reminderDays: [],
     });
 
+  /** Leeres Postfach, das sich merkt, welcher Ordner mit welchem Passwort geöffnet wurde */
+  const stub: Parameters<typeof import("./inbox.ts").setInboxConnectorForTests>[0] = async (_settings, password, folder) => {
+    opened.push({ folder, password });
+    return {
+      unseen: async () => [],
+      envelopes: async function* () {},
+      source: async () => ({ bytes: Buffer.alloc(0), tooLarge: false }),
+      markSeen: async () => {},
+      move: async () => {},
+      remove: async () => {},
+      close: async () => {},
+    };
+  };
+
   beforeAll(async () => {
     sql = await setupTestDb();
     inbox = await import("./inbox.ts");
     mail = await import("../mail/index.ts");
-    inbox.setInboxConnectorForTests(async (_settings, password, folder) => {
-      opened.push({ folder, password });
-      return {
-        unseen: async () => [],
-        envelopes: async function* () {},
-        source: async () => ({ bytes: Buffer.alloc(0), tooLarge: false }),
-        markSeen: async () => {},
-        move: async () => {},
-        remove: async () => {},
-        close: async () => {},
-      };
-    });
+    inbox.setInboxConnectorForTests(stub);
   }, 30_000);
 
   afterAll(async () => {
@@ -89,6 +92,34 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail über Microsoft 365 (Postgr
     // Eingaben ohne Zugangsweg bleiben IMAP, wie vor Microsoft 365
     const [row] = await sql`select transport, host from inbox_settings`;
     expect(row).toEqual({ transport: "imap", host: "imap.example.com" });
+  });
+
+  it("lässt eine Mail ungelesen, wenn die genauere Prüfung der Anhänge keinen möglichen Beleg findet", async () => {
+    await versandUeberGraph();
+    await inbox.saveInboxSettings(actor, graph);
+    const touched: string[] = [];
+    inbox.setInboxConnectorForTests(async () => ({
+      unseen: async () => [1],
+      envelopes: async function* () {
+        yield { uid: 1, sender: "stb@kanzlei.example", receiptAttachment: true };
+      },
+      receipt: async () => false,
+      source: async () => {
+        touched.push("source");
+        return { bytes: Buffer.alloc(0), tooLarge: false };
+      },
+      markSeen: async () => void touched.push("markSeen"),
+      move: async () => void touched.push("move"),
+      remove: async () => void touched.push("remove"),
+      close: async () => {},
+    }));
+    try {
+      const result = await inbox.fetchInbox(actor);
+      expect(result).toMatchObject({ messages: 0, withoutReceipt: 1 });
+      expect(touched).toEqual([]);
+    } finally {
+      inbox.setInboxConnectorForTests(stub);
+    }
   });
 
   it("lässt die Datenbank keinen halben Zugang speichern und protokolliert den Wechsel des Wegs", async () => {

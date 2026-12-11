@@ -243,7 +243,7 @@ async function fetchFolder(
         continue;
       }
       // Ohne möglichen Beleg bleibt die Mail ungelesen und unverändert, wie die eines nicht freigegebenen Absenders
-      if (!receiptAttachment) {
+      if (!(receiptAttachment && (await (connection.receipt?.(uid) ?? true)))) {
         result.withoutReceipt = (result.withoutReceipt ?? 0) + 1;
         continue;
       }

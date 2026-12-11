@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
 import type { TokenProvider } from "../mail/index.ts";
-import { type InboxConnection, InboxError, type MailHead } from "./inbox-imap.ts";
+import { type InboxConnection, InboxError, type MailHead, mayCarryReceipt } from "./inbox-imap.ts";
 
 /**
  * Der Abruf aus einem Postfach in Microsoft 365 über Graph, mit derselben Schnittstelle wie IMAP. Die App meldet sich
@@ -22,8 +22,8 @@ const GRAPH_URL = "https://graph.microsoft.com/v1.0";
 const TIMEOUT_MS = 60_000;
 const MAX_ATTEMPTS = 3;
 const MAX_WAIT_MS = 30_000;
-/** Mails je Seite der Liste; Graph liefert höchstens 1000 */
-const PAGE_SIZE = 100;
+/** Mails je Seite der Liste, der Höchstwert von Graph: Mails ohne Beleg und fremder Absender bleiben ungelesen liegen, jede Seite ist eine Anfrage je Lauf */
+const PAGE_SIZE = 1000;
 
 /** Ordnernamen, die Graph ohne Suche kennt; „INBOX“ ist der Name aus IMAP und die Vorgabe im Formular */
 const WELL_KNOWN: Record<string, string> = {
@@ -153,13 +153,48 @@ async function mime({ base, request }: Client, id: string): Promise<Buffer | nul
   return reader ? readLimited(reader) : Buffer.from(await response.arrayBuffer());
 }
 
-/** Nur die Kopfzeilen, als Quelltext ohne Inhalt; so wie IMAP sie bei einer zu großen Mail liefert */
+type HeadersOnly = {
+  internetMessageHeaders?: { name: string; value: string }[];
+  internetMessageId?: string;
+  subject?: string;
+  from?: { emailAddress?: { name?: string; address?: string } };
+  receivedDateTime?: string;
+};
+
+/**
+ * Nur die Kopfzeilen, als Quelltext ohne Inhalt; so wie IMAP sie bei einer zu großen Mail liefert. Mails aus der eigenen
+ * Organisation haben in Exchange keine Transport-Kopfzeilen: Dann ergänzt Haben Message-ID, Absender, Betreff und Datum aus
+ * den Feldern der Mail, sonst bekämen alle solchen Mails denselben Schlüssel im Abrufprotokoll.
+ */
 async function headers({ base, json }: Client, id: string): Promise<Buffer> {
-  const message = await json<{ internetMessageHeaders?: { name: string; value: string }[] }>(
-    `${base}/messages/${encodeURIComponent(id)}?$select=internetMessageHeaders`,
+  const message = await json<HeadersOnly>(
+    `${base}/messages/${encodeURIComponent(id)}?$select=internetMessageHeaders,internetMessageId,subject,from,receivedDateTime`,
   );
-  const lines = (message.internetMessageHeaders ?? []).map((header) => `${header.name}: ${header.value}\r\n`).join("");
-  return Buffer.from(`${lines}\r\n`);
+  const lines = message.internetMessageHeaders ?? [];
+  const has = (name: string) => lines.some((header) => header.name.toLowerCase() === name.toLowerCase());
+  const sender = message.from?.emailAddress;
+  const fallback: [string, string | undefined][] = [
+    ["Message-ID", message.internetMessageId],
+    ["From", sender?.address ? (sender.name ? `${sender.name} <${sender.address}>` : sender.address) : undefined],
+    ["Subject", message.subject],
+    ["Date", message.receivedDateTime ? new Date(message.receivedDateTime).toUTCString() : undefined],
+  ];
+  const added = fallback.filter((entry): entry is [string, string] => !!entry[1] && !has(entry[0])).map(([name, value]) => ({ name, value }));
+  return Buffer.from(`${[...lines, ...added].map((header) => `${header.name}: ${header.value.replace(/[\r\n]+/g, " ")}\r\n`).join("")}\r\n`);
+}
+
+/**
+ * Kann die Mail laut ihren Anhängen einen Beleg enthalten? Dieselbe Regel wie bei IMAP (`mayCarryReceipt`): Typ und „inline“ jedes
+ * Anhangs, ohne Inhalt. Eine angehängte Mail (itemAttachment) hat keinen Typ und gilt wie eine weitergeleitete als möglich.
+ */
+async function receiptAttachments({ base, json }: Client, id: string): Promise<boolean> {
+  const list = await json<{ value: { contentType?: string | null; isInline?: boolean }[] }>(
+    `${base}/messages/${encodeURIComponent(id)}/attachments?$select=contentType,isInline`,
+  );
+  return mayCarryReceipt({
+    type: "multipart/mixed",
+    childNodes: list.value.map((a) => ({ type: (a.contentType || "message/rfc822").toLowerCase(), disposition: a.isInline ? "inline" : "attachment" })),
+  });
 }
 
 type ListPage = {
@@ -198,7 +233,7 @@ export function graphConnector(mailbox: string, deps: GraphInboxDeps) {
         messages.clear();
         for (const [index, message] of (await unreadMessages(client, source)).entries()) {
           const uid = index + 1;
-          // hasAttachments zählt nur echte Anhänge, keine eingebetteten Bilder; im Zweifel lädt der Abruf die Mail
+          // hasAttachments zählt keine Anhänge mit isInline, auch kein PDF, das so verschickt wurde: solche Mails bleiben liegen (belege.md)
           messages.set(uid, {
             id: message.id,
             head: { uid, sender: message.from?.emailAddress?.address ?? "", receiptAttachment: message.hasAttachments !== false },
@@ -212,6 +247,7 @@ export function graphConnector(mailbox: string, deps: GraphInboxDeps) {
           if (entry) yield entry.head;
         }
       },
+      receipt: (uid) => receiptAttachments(client, idOf(uid)),
       source: async (uid) => {
         const id = idOf(uid);
         const bytes = await mime(client, id);
@@ -225,9 +261,9 @@ export function graphConnector(mailbox: string, deps: GraphInboxDeps) {
         targets.set(destination, target);
         await request(`${base}/messages/${encodeURIComponent(idOf(uid))}/move`, { method: "POST", body: { destinationId: target } });
       },
-      // Exchange legt die Mail dabei in „Gelöschte Elemente“
+      // Ausdrücklich nach „Gelöschte Elemente“ wie beim Löschen in Outlook; wohin ein DELETE führt, lässt die Doku von Graph offen
       remove: async (uid) => {
-        await request(`${base}/messages/${encodeURIComponent(idOf(uid))}`, { method: "DELETE" });
+        await request(`${base}/messages/${encodeURIComponent(idOf(uid))}/move`, { method: "POST", body: { destinationId: "deleteditems" } });
       },
       close: async () => {},
     };

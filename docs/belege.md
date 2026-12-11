@@ -93,14 +93,15 @@ Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als 
 
 ### Postfach in Microsoft 365
 
-Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an. Haben holt die Mails dort über Microsoft Graph ab und meldet sich mit derselben App an wie beim [Versand über Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365); der muss also zuerst eingerichtet sein. Unter **Zugang** wählst du **Microsoft 365 (Graph)** und trägst die Adresse des Postfachs ein.
+Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an ([Microsoft](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online)). Haben holt die Mails dort über Microsoft Graph ab und meldet sich mit derselben App an wie beim [Versand über Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365); der muss also zuerst eingerichtet sein. Unter **Zugang** wählst du **Microsoft 365 (Graph)** und trägst die Adresse des Postfachs ein.
 
 - **Freigegebenes Postfach:** Am besten ein eigenes wie `rechnungen@…` ohne Lizenz. Wer nicht Mitglied ist, sieht es nicht in Outlook; Haben braucht keine Mitgliedschaft.
 - **Berechtigung:** Die App braucht `Mail.ReadWrite` für dieses Postfach, damit sie Mails lesen, als gelesen markieren, verschieben und löschen kann ([Einrichtung](einrichtung-email.md#belege-aus-microsoft-365-abholen)).
 - **Ordner:** „INBOX“ oder „Posteingang“ ist der Posteingang, Unterordner trennst du mit „/“, etwa „Posteingang/Rechnungen“. Ein anderer Name oben ist ein Ordner neben dem Posteingang.
 - **Löschen** legt die Mail in „Gelöschte Elemente“.
+- **Mails ohne möglichen Beleg:** Haben prüft die Typen der Anhänge wie bei IMAP. Ein PDF, das nur „inline“ an der Mail hängt (manche Mailprogramme schicken es so), zählt Microsoft 365 nicht als Anhang; solche Mails bleiben ungelesen liegen.
 
-Alles andere gilt wie oben. Stellst du den Versand später auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
+Sonst gilt alles wie oben. Stellst du den Versand später auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
 
 ## Belege aus der REST-API
 

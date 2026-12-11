@@ -91,6 +91,11 @@ export interface InboxConnection {
   unseen(): Promise<number[]>;
   /** Absender und Struktur dieser Mails in Blöcken zu `ENVELOPE_BATCH`, je Block ein Abruf; Mails, die es nicht mehr gibt, fehlen */
   envelopes(uids: number[]): AsyncIterable<MailHead>;
+  /**
+   * Genauere Prüfung auf einen möglichen Beleg, erst nach der Absenderfreigabe; fehlt sie, gilt `receiptAttachment`. Graph meldet
+   * in der Liste nur, ob eine Mail Anhänge hat, und fragt deren Typen hier einzeln nach.
+   */
+  receipt?(uid: number): Promise<boolean>;
   /** Quelltext der Mail; ist sie größer als MAX_MAIL_SIZE, nur die Kopfzeilen */
   source(uid: number): Promise<{ bytes: Buffer; tooLarge: boolean }>;
   markSeen(uid: number): Promise<void>;

@@ -2,7 +2,7 @@
 title: "E-Mail-Versand in Haben einrichten: SMTP oder Microsoft 365"
 description: >-
   Rechnungen, Angebote, Mahnungen und Fristerinnerungen per E-Mail versenden: Zugang über SMTP
-  oder für Microsoft 365 über Microsoft Graph einrichten.
+  oder für Microsoft 365 über Microsoft Graph einrichten, auch für den Abruf von Belegen aus Microsoft 365.
 ---
 
 # E-Mail-Versand
@@ -114,11 +114,14 @@ New-ManagementRoleAssignment -App <Objekt-ID der Unternehmensanwendung> -Role "A
 Test-ServicePrincipalAuthorization -Identity <Objekt-ID der Unternehmensanwendung> -Resource rechnungen@firma.example
 ```
 
-Ein eigener Bereich hält das Lesen vom Senden getrennt: Die App liest dann nur dieses Postfach, auch wenn sie aus anderen sendet. Tenantweit ginge es mit der Graph-Berechtigung `Mail.ReadWrite` (Application); dann liest die App jedes Postfach. Wie beim Versand ist der Abruf gegen einen nachgebauten Endpunkt getestet, nicht gegen einen echten Tenant. Quellen: [RBAC for Applications in Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), [List messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0), [Get MIME content of a message](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message).
+Fehlt der Dienstprinzipal, weil du in Schritt 3 den tenantweiten Weg gewählt hast, legst du ihn zuerst nach Schritt 4 an.
+
+Ein eigener Bereich hält das Lesen vom Senden getrennt: Die App liest dann nur dieses Postfach, auch wenn sie aus anderen sendet. Tenantweit ginge es mit der Graph-Berechtigung `Mail.ReadWrite` (Application); dann liest die App jedes Postfach, und der Bereich oben wirkt nicht mehr, weil Microsoft die Rechte aus Entra ID und Exchange vereinigt. Wie beim Versand ist der Abruf gegen einen nachgebauten Endpunkt getestet, nicht gegen einen echten Tenant. Quellen: [RBAC for Applications in Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), [List messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0), [Get MIME content of a message](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message).
 
 | Meldung beim Abruf | Ursache und Abhilfe |
 | --- | --- |
 | „Die App darf das Postfach … nicht lesen“ (403) | Die Rolle `Application Mail.ReadWrite` fehlt für dieses Postfach, oder die Änderung ist noch nicht wirksam (bis zu 2 Stunden) |
+| „Das Postfach … oder der Ordner wurde nicht gefunden“ (404) | Adresse des Postfachs falsch; bei einer Alias-Adresse den Benutzerprinzipalnamen eintragen |
 | „Den Ordner … gibt es im Postfach … nicht“ | Ordnername falsch geschrieben; Unterordner mit „/“ angeben |
 | „Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand“ | Der Versand läuft über SMTP; für den Abruf muss er über Microsoft 365 laufen |
 

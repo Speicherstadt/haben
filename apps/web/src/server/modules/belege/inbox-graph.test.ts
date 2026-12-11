@@ -10,8 +10,18 @@ function exchange(options: { pageSize?: number; failFirst?: { status: number; re
     { id: "f-abgeholt", parent: null, name: "Abgeholt" },
     { id: "f-o-reilly", parent: null, name: "O'Reilly" },
   ];
-  const mails = [
-    { id: "m/1", folder: "f-rechnungen", from: "stb@kanzlei.example", hasAttachments: true, isRead: false, mime: "Subject: Rechnung\r\n\r\nPDF" },
+  type Anhang = { contentType: string | null; isInline: boolean };
+  const pdf: Anhang[] = [{ contentType: "application/pdf", isInline: false }];
+  const mails: { id: string; folder: string; from: string; hasAttachments: boolean; isRead: boolean; mime: string; attachments?: Anhang[] }[] = [
+    {
+      id: "m/1",
+      folder: "f-rechnungen",
+      from: "stb@kanzlei.example",
+      hasAttachments: true,
+      isRead: false,
+      mime: "Subject: Rechnung\r\n\r\nPDF",
+      attachments: pdf,
+    },
     { id: "m2", folder: "f-rechnungen", from: "news@shop.example", hasAttachments: false, isRead: false, mime: "Subject: News\r\n\r\nText" },
     { id: "m3", folder: "f-rechnungen", from: "alt@kanzlei.example", hasAttachments: true, isRead: true, mime: "Subject: Alt\r\n\r\nPDF" },
   ];
@@ -33,7 +43,7 @@ function exchange(options: { pageSize?: number; failFirst?: { status: number; re
     const filter = new URL(url).searchParams.get("$filter") ?? "";
     const folderList = path.match(/^\/mailFolders(?:\/([^/?]+)\/childFolders)?\?/);
     const messageList = path.match(/^\/mailFolders\/([^/?]+)\/messages\?/);
-    const message = path.match(/^\/messages\/([^?]+?)(\/\$value|\/move)?(\?.*)?$/);
+    const message = path.match(/^\/messages\/([^?]+?)(\/\$value|\/move|\/attachments)?(\?.*)?$/);
     if (folderList) {
       const name = filter.match(/^displayName eq '(.*)'$/)![1]!.replaceAll("''", "'");
       const value = folders.filter((f) => f.parent === (folderList[1] ?? null) && f.name === name).map((f) => ({ id: f.id }));
@@ -52,11 +62,25 @@ function exchange(options: { pageSize?: number; failFirst?: { status: number; re
       const mail = mails.find((m) => m.id === message[1]);
       if (!mail) return Response.json({ error: { code: "ErrorItemNotFound" } }, { status: 404 });
       if (message[2] === "/$value") return new Response(mail.mime);
+      if (message[2] === "/attachments") {
+        expect(new URL(url).searchParams.get("$select")).toBe("contentType,isInline");
+        return Response.json({ value: mail.attachments ?? [] });
+      }
       if (message[2] === "/move") {
         mail.folder = (JSON.parse(String(init!.body)) as { destinationId: string }).destinationId;
         return Response.json({ id: mail.id }, { status: 201 });
       }
-      if (message[3]?.includes("internetMessageHeaders")) return Response.json({ internetMessageHeaders: [{ name: "Subject", value: "Groß" }] });
+      if (message[3]?.includes("internetMessageHeaders")) {
+        // Mails aus der eigenen Organisation haben in Exchange keine Transport-Kopfzeilen
+        const intern = mail.from.endsWith("@firma.example");
+        return Response.json({
+          internetMessageHeaders: intern ? [] : [{ name: "Subject", value: "Groß" }],
+          internetMessageId: `<${mail.id}@firma.example>`,
+          subject: "Groß",
+          from: { emailAddress: { name: "Buchhaltung", address: mail.from } },
+          receivedDateTime: "2026-12-11T09:00:00Z",
+        });
+      }
       if (method === "PATCH") {
         mail.isRead = (JSON.parse(String(init!.body)) as { isRead: boolean }).isRead;
         return Response.json({ id: mail.id });
@@ -116,9 +140,31 @@ describe("Belege per E-Mail über Microsoft Graph", () => {
     await connection.move(1, "Abgeholt");
     expect(mails.find((m) => m.id === "m/1")!.folder).toBe("f-abgeholt");
     expect(calls.at(-1)).toMatchObject({ method: "POST", body: { destinationId: "f-abgeholt" } });
+    // Löschen legt die Mail ausdrücklich in „Gelöschte Elemente“
     await connection.remove(2);
-    expect(mails.map((m) => m.id)).toEqual(["m/1", "m3"]);
+    expect(mails.find((m) => m.id === "m2")!.folder).toBe("deleteditems");
+    expect(calls.at(-1)).toMatchObject({ method: "POST", body: { destinationId: "deleteditems" } });
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await expect(connection.markSeen(9)).rejects.toThrow("Mail 9 ist nicht bekannt.");
+  });
+
+  it("prüft die Anhänge wie bei IMAP: Word, ZIP und eingebettete Bilder sind kein möglicher Beleg, eine angehängte Mail schon", async () => {
+    const { connect, mails } = exchange();
+    const connection = await connect("INBOX/Rechnungen");
+    await connection.unseen();
+    expect(await connection.receipt!(1)).toBe(true);
+    const mail = mails[0]!;
+    mail.attachments = [
+      { contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", isInline: false },
+      { contentType: "application/zip", isInline: false },
+      { contentType: "image/png", isInline: true },
+    ];
+    expect(await connection.receipt!(1)).toBe(false);
+    mail.attachments = [{ contentType: null, isInline: false }];
+    expect(await connection.receipt!(1)).toBe(true);
+    // Unbekannter Typ, etwa ein PDF als application/octet-stream: möglich, das Format erkennt Haben beim Ablegen
+    mail.attachments = [{ contentType: "Application/Octet-Stream", isInline: false }];
+    expect(await connection.receipt!(1)).toBe(true);
   });
 
   it("lädt eine zu große Mail nicht ganz, sondern nur ihre Kopfzeilen", async () => {
@@ -126,7 +172,30 @@ describe("Belege per E-Mail über Microsoft Graph", () => {
     mails[0]!.mime = `Subject: Groß\r\n\r\n${"x".repeat(MAX_MAIL_SIZE)}`;
     const connection = await connect("INBOX/Rechnungen");
     await connection.unseen();
-    expect(await connection.source(1)).toEqual({ bytes: Buffer.from("Subject: Groß\r\n\r\n"), tooLarge: true });
+    const source = await connection.source(1);
+    expect(source.tooLarge).toBe(true);
+    // Vorhandene Kopfzeilen bleiben, fehlende kommen aus den Feldern der Mail, ohne Inhalt
+    expect(source.bytes.toString()).toBe(
+      "Subject: Groß\r\nMessage-ID: <m/1@firma.example>\r\nFrom: Buchhaltung <stb@kanzlei.example>\r\nDate: Fri, 11 Dec 2026 09:00:00 GMT\r\n\r\n",
+    );
+  });
+
+  it("ergänzt bei zu großen Mails ohne Kopfzeilen Message-ID, Absender und Betreff, damit jede ihren eigenen Eintrag bekommt", async () => {
+    const { connect, mails } = exchange();
+    for (const mail of mails) {
+      mail.from = "intern@firma.example";
+      mail.isRead = false;
+      mail.mime = `Subject: Groß\r\n\r\n${"x".repeat(MAX_MAIL_SIZE)}`;
+    }
+    const connection = await connect("INBOX/Rechnungen");
+    await connection.unseen();
+    const [a, b] = [await connection.source(1), await connection.source(2)];
+    expect(a.tooLarge).toBe(true);
+    expect(a.bytes.toString()).toContain("Message-ID: <m/1@firma.example>\r\n");
+    expect(a.bytes.toString()).toContain("From: Buchhaltung <intern@firma.example>\r\n");
+    expect(a.bytes.toString()).toContain("Subject: Groß\r\n");
+    expect(a.bytes.toString()).toMatch(/\r\n\r\n$/);
+    expect(b.bytes.toString()).toContain("Message-ID: <m2@firma.example>");
   });
 
   it("wartet bei Überlastung, was Microsoft verlangt, und erklärt fehlende Rechte auf Deutsch", async () => {
