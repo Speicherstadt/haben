@@ -40,7 +40,7 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 
 - Du wählst die Monate mit Mittelpunkt einzeln aus, nicht Tage: Die Pauschale gilt fürs Jahr und wird einmal gebucht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €. Die Monate selbst sind nötig, weil sie bestimmen, für welchen Zeitraum die Tagespauschale ausfällt.
 - Konto: SKR03 4288, SKR04 6348 („Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)“).
-- Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und ohne Arbeitszimmer die Tagespauschale.
+- Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und, was von der Tagespauschale nach dem Ausschluss bleibt.
 - Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
 
 Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für dieselben Monate: Nr. 6c Satz 3 EStG sagt „soweit". Das BMF-Schreiben vom 15.8.2023 grenzt den Ausschluss in Rn. 39 auf die Zeiträume ab, für die Nr. 6b abgezogen wird, und rechnet in Rn. 21 vor (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Beides darf gebucht sein; in die Anlage EÜR geht das Arbeitszimmer, und von der Tagespauschale fallen nur die Monate weg, in denen du den Mittelpunkt hattest. Die übrigen Monate bleiben. Die Jahreserklärung nennt dir die betroffenen Monate und den Betrag.
