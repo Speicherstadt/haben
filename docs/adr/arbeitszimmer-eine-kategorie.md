@@ -42,6 +42,10 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 ## Folgen
 
 - Die Kategorie bringt das sächliche Konto mit; ein eigenes Konto je Kategorie (`eigenesKonto`, #270) ist für sie nicht nötig und wird ausgeschlossen.
+- Wohnungsmiete und Arbeitszimmer bleiben zwei Kategorien. Wer den Anteil eines Zimmers seiner Wohnung bucht, wählt für die
+  betriebliche Position die Kategorie des Arbeitszimmers; der Editor weist bei `miete` mit „davon privat“ darauf hin
+  (#2391, Baustein 8). Automatisch umgestellt wird nichts: Betriebsmiete bleibt `miete`, der betriebliche Anteil einer
+  Wohnungsmiete steht in `E6003101`.
 - Die Buchung ohne Beleg (`direkt`) wird ausgeschlossen, weil der Arbeitszimmer-Anteil aus einem Beleg über den Gesamtbetrag entsteht. Die Jahrespauschale ist die benannte Ausnahme: Sie läuft als fünfte `PauschaleArt` mit dem Konto der Kategorie (4288/6348) und der Herkunft `pauschaleArbeitszimmer`.
 - In der EÜR braucht es dafür keine eigene Verzweigung. 4288 ist das Konto der Kategorie, die Schleife in `journal-euer.ts:149-152` liefert `ausgabe:arbeitszimmer`, und `EUER_CATEGORY_FIELDS` bildet das auf die Figur `arbeitszimmer` und damit auf `E6003101` ab. Das gilt für Belegbuchungen und für die Pauschale gleich.
 - Eine Buchung auf 4288 mit der Herkunft `pauschale` bleibt der Tagespauschale vorbehalten. Sie wird beim Auswerten zu 4287 umgebogen und landet in `E6006405`. Deshalb trägt die neue Art die eigene Herkunft, im Journal und im Storno.
