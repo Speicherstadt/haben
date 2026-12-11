@@ -126,7 +126,7 @@ function LineZahlen(props: { editor: InvoiceEditorModel; line: LineState; index:
           <option value={0}>0 %</option>
         </select>
       </LineCell>
-      {/* Immer da statt hinter „Rabatt hinzufügen“: Die Spalte steht so in jeder Position gleich, und ein Rabatt lässt sich wieder leeren */}
+      {/* Immer da statt hinter „Rabatt hinzufügen“: Die Spalte steht so in jeder Position gleich */}
       <LineCell label="Rabatt">
         <input
           className="num"

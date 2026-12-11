@@ -97,7 +97,7 @@ Der Beleg speichert die Lieferanschrift als Kopie und zeigt sie im PDF und in de
 | Menge | Bis zu drei Nachkommastellen, z. B. `0,5` oder `152`. Größer als null. |
 | Einheit | `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-texte.md#eigene-einheiten) |
 | Einzelpreis | z. B. `95,00`. Auch `0,00` geht, etwa für eine kostenlose Lieferung; der Editor weist darauf hin, falls der Preis vergessen ist. Für einen Nachlass nimm den [Rabatt](#rabatte). |
-| Rabatt | Optional, als Prozent oder Betrag; leer gilt kein Rabatt. |
+| Rabatt | Optional, als Prozent oder Betrag. |
 | Steuersatz | 19 %, 7 % oder 0 % |
 | Kosten für § 35a EStG | Nur mit dem Haken **Anteil der Arbeits-, Maschinen- und Fahrtkosten ausweisen**, siehe [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg). |
 
