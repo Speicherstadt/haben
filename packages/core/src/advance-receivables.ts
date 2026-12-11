@@ -52,27 +52,21 @@ export interface AdvanceReceivables {
   netAdvances: Cents;
 }
 
-function origin(invoice: DeferredInvoice, byId: ReadonlyMap<string, DeferredInvoice>): DeferredInvoice {
-  const seen = new Set<string>();
-  let current = invoice;
-  while (current.correctsId || current.replacesInvoiceId) {
-    if (seen.has(current.id)) throw new RangeError("Die Rechnungskette ist nicht eindeutig.");
-    seen.add(current.id);
-    const parent = byId.get((current.correctsId ?? current.replacesInvoiceId)!);
-    if (!parent) throw new RangeError("Der Ursprung der Rechnungskette fehlt.");
-    current = parent;
-  }
-  return current;
+/**
+ * Anfang der Kette aus Korrekturen und Ersatz. Rekursiv, denn eine Kette ist kurz, und `seen` bricht einen Kreis ab,
+ * bevor die Tiefe über die Zahl der Rechnungen wächst.
+ */
+function origin(invoice: DeferredInvoice, byId: ReadonlyMap<string, DeferredInvoice>, seen: ReadonlySet<string> = new Set()): DeferredInvoice {
+  if (!invoice.correctsId && !invoice.replacesInvoiceId) return invoice;
+  if (seen.has(invoice.id)) throw new RangeError("Die Rechnungskette ist nicht eindeutig.");
+  const parent = byId.get((invoice.correctsId ?? invoice.replacesInvoiceId)!);
+  if (!parent) throw new RangeError("Der Ursprung der Rechnungskette fehlt.");
+  return origin(parent, byId, new Set([...seen, invoice.id]));
 }
 
+/** Zahl der Ersetzungen bis zum ersten Beleg; die Kette ist durch origin schon ohne Kreis und vollständig. */
 function replacementDepth(invoice: DeferredInvoice, byId: ReadonlyMap<string, DeferredInvoice>): number {
-  let depth = 0;
-  let current = invoice;
-  while (current.replacesInvoiceId) {
-    current = byId.get(current.replacesInvoiceId)!;
-    depth++;
-  }
-  return depth;
+  return invoice.replacesInvoiceId ? 1 + replacementDepth(byId.get(invoice.replacesInvoiceId)!, byId) : 0;
 }
 
 function paperAt(members: readonly DeferredInvoice[], cutoff: string, byId: ReadonlyMap<string, DeferredInvoice>) {
