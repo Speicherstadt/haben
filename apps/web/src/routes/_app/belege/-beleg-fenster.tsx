@@ -66,6 +66,7 @@ function BelegAngaben({ doc, kontenrahmen, rolle }: { doc: Beleg; kontenrahmen: 
           lockedAt={doc.lockedAt}
           uploadedAt={doc.uploadedAt}
           zahlung={doc.zahlung}
+          kursMonat={doc.kursMonat}
         />
         <Link to="/belege/$id" params={{ id: doc.id }} className="btn">
           Zum Beleg

@@ -63,6 +63,7 @@ export const ACCOUNTABLE_CATEGORY_BY_CODE: Readonly<Record<string, ExpenseCatego
   "0420": "buero", // Büroeinrichtung: kein eigener Topf, nächster ist Bürobedarf
   "4280": "buero", // Dekoration fürs Büro
   "4288": "miete", // Miete/Nebenkosten häusliches Arbeitszimmer
+  "4635": "geschenkeNichtAbziehbar", // Geschenke über 50 € je Empfänger und Jahr (#2474)
   "4670": "fahrtkosten", // Öffentliche Verkehrsmittel
   "4806": "edv", // Hosting
   "4909": "fremdleistung", // Fremdleistungen

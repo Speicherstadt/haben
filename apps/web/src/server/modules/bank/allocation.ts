@@ -174,7 +174,8 @@ export async function bookPart(
   // Eine Aufladung gibt es nur im Einzelunternehmen (#1356): Eine Gesellschaft mit Bilanz weist den Betrag bis zur
   // Rechnung als Forderung aus (§ 246 Abs. 1 HGB), nicht als Aufwand; die Auswahl bietet sie dort auch nicht an
   if (!aufRechtsformAngeboten(part.kind, company.rechtsform)) throw new BankError(AUFLADUNG_NICHT_BUCHBAR);
-  const gbrPartnerNumber = await gbrPartnerForPosting(tx, company.rechtsform === "gbr" && part.kind === "privat", part.partnerNumber);
+  const privat = company.rechtsform === "gbr" && (bank.purpose === "privat" || part.kind === "privat");
+  const gbrPartnerNumber = await gbrPartnerForPosting(tx, privat, part.partnerNumber);
   const source = await reassignmentSource(tx, bank.id, part.amount, part.reassignsId);
   const date = source?.date ?? bank.bookingDate;
   let lines: PostingLine[];

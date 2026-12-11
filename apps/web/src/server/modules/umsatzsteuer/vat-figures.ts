@@ -8,6 +8,7 @@ import { bareinnahmeQuellen, direktKategorieQuellen } from "./umsatz-quellen-ohn
 import { anzahlungsQuellen, zahlungsQuellenBeiIst } from "./umsatz-quellen-zahlungen.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { offeneVorgaenge } from "../vollstaendigkeit/index.ts";
+import { wartendeBelegeText } from "./wartende-belege.ts";
 import { advanceVatPlans, invoiceTaxReader } from "../rechnungen/index.ts";
 
 export interface RevenueSource {
@@ -201,6 +202,8 @@ export async function preflight(period: VatPeriod, figures: VatFigures): Promise
   if (offen.belege > 0) {
     issues.push({ tone: "warn", text: `${offen.belege} ${offen.belege === 1 ? "Beleg ist" : "Belege sind"} noch nicht gebucht.`, link: "/belege" });
   }
+  const wartend = await wartendeBelegeText(period);
+  if (wartend) issues.push({ tone: "warn", text: `${wartend} Gesendet wird erst danach.`, link: "/belege" });
   if (offen.rechnungsentwuerfe > 0) {
     const n = offen.rechnungsentwuerfe;
     issues.push({ tone: "info", text: `${n} ${n === 1 ? "Rechnungsentwurf" : "Rechnungsentwürfe"} mit Datum im Zeitraum.`, link: "/rechnungen" });

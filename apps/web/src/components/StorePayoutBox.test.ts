@@ -3,23 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * Die Verdrahtung der Komponente, nicht nur die Logik in store-payout-auswahl.ts (#1851, aus dem TDD-Review).
- * Ohne DOM: useState wird durch eine Zelle ersetzt, die Komponente als Funktion aufgerufen und der Elementbaum gelesen.
+ * Ohne DOM: useState wird durch Zellen je Hook ersetzt, die Komponente als Funktion aufgerufen und der Elementbaum gelesen.
  */
 
-const zelle = vi.hoisted(() => ({ gesetzt: false, wert: undefined as unknown }));
-const gesendet = vi.hoisted(() => [] as { transactionId: string; monthIds: string[] }[]);
+const zustand = vi.hoisted(() => ({ index: 0, zellen: [] as unknown[] }));
+const gesendet = vi.hoisted(() => [] as { transactionId: string; monthIds: string[]; partnerNumber?: number }[]);
 
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
+  useRef: () => ({ current: null }),
   useState: (start: unknown) => {
-    if (!zelle.gesetzt) {
-      zelle.wert = typeof start === "function" ? (start as () => unknown)() : start;
-      zelle.gesetzt = true;
-    }
+    const index = zustand.index++;
+    if (index >= zustand.zellen.length) zustand.zellen.push(typeof start === "function" ? (start as () => unknown)() : start);
     const setzen = (neu: unknown) => {
-      zelle.wert = typeof neu === "function" ? (neu as (alt: unknown) => unknown)(zelle.wert) : neu;
+      zustand.zellen[index] = typeof neu === "function" ? (neu as (alt: unknown) => unknown)(zustand.zellen[index]) : neu;
     };
-    return [zelle.wert, setzen];
+    return [zustand.zellen[index], setzen];
   },
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -29,6 +28,7 @@ vi.mock("../server/functions/stores.ts", () => ({
   },
 }));
 
+const { GbrPartnerSelect } = await import("./GbrPartnerSelect.tsx");
 const { StorePayoutBox } = await import("./StorePayoutBox.tsx");
 
 type Monat = { id: string; bookingDate: string; amount: number; purpose: string; suggested: boolean };
@@ -41,7 +41,7 @@ const angebot = (months: Monat[], store: "appstore" | "googleplay" = "appstore")
   months,
 });
 
-function elemente(knoten: ReactNode, typ: string, treffer: ReactElement<Record<string, unknown>>[] = []) {
+function elemente(knoten: ReactNode, typ: ReactElement["type"], treffer: ReactElement<Record<string, unknown>>[] = []) {
   if (Array.isArray(knoten)) for (const kind of knoten) elemente(kind, typ, treffer);
   else if (knoten && typeof knoten === "object" && "props" in knoten) {
     const element = knoten as ReactElement<Record<string, unknown>>;
@@ -59,15 +59,17 @@ function text(knoten: ReactNode): string {
   return "";
 }
 
-function box(view: ReturnType<typeof angebot>, amount = 1000) {
-  const baum = StorePayoutBox({ view, amount, transactionId: "tx", busy: false, run: (work) => void work() });
+function box(view: ReturnType<typeof angebot>, amount = 1000, partners: { number: number; name: string }[] | null = null) {
+  zustand.index = 0;
+  const baum = StorePayoutBox({ partners, view, amount, transactionId: "tx", busy: false, run: (work) => void work() });
   const haken = elemente(baum, "input");
   const knopf = elemente(baum, "button")[0]!;
   return {
+    partner: elemente(baum, GbrPartnerSelect)[0]?.props,
     gewaehlt: view.months.filter((_, i) => haken[i]!.props.checked).map((m) => m.id),
     umschalten: (id: string) => (haken[view.months.findIndex((m) => m.id === id)]!.props.onChange as () => void)(),
     gesperrt: knopf.props.disabled as boolean,
-    buchen: () => (knopf.props.onClick as () => void)(),
+    buchen: () => (elemente(baum, "form")[0]!.props.onSubmit as (event: { preventDefault(): void }) => void)({ preventDefault() {} }),
   };
 }
 
@@ -76,8 +78,7 @@ const frisch = () => angebot([monat("c", 700, true), monat("d", 300)]);
 
 describe("StorePayoutBox: Auswahl folgt dem Angebot (#1851)", () => {
   beforeEach(() => {
-    zelle.gesetzt = false;
-    zelle.wert = undefined;
+    zustand.zellen.length = 0;
     gesendet.length = 0;
   });
 
@@ -137,14 +138,27 @@ describe("StorePayoutBox: Auswahl folgt dem Angebot (#1851)", () => {
     expect(b.gesperrt).toBe(false);
   });
 
+  it("zeigt beim Absenden den fehlenden Gesellschafter am Feld und sendet nach der Auswahl seine Nummer", () => {
+    const eingang = () => box({ ...angebot([monat("c", 1000, true)]), privat: true }, 1000, [{ number: 2, name: "Mira" }]);
+    expect(eingang().partner?.error).toBeUndefined();
+    eingang().buchen();
+    expect(gesendet).toEqual([]);
+    const feld = eingang().partner!;
+    expect(feld.error).toBe("Wähle einen Gesellschafter.");
+    (feld.onChange as (nummer: number) => void)(2);
+    expect(eingang().partner?.error).toBeUndefined();
+    eingang().buchen();
+    expect(gesendet).toEqual([{ transactionId: "tx", monthIds: ["c"], partnerNumber: 2 }]);
+  });
+
   it("Angebot ohne Monate und ohne Konto wirft nicht", () => {
-    expect(() => StorePayoutBox({ view: angebot([]), amount: 1, transactionId: "tx", busy: false, run: () => undefined })).not.toThrow();
+    expect(() => StorePayoutBox({ partners: null, view: angebot([]), amount: 1, transactionId: "tx", busy: false, run: () => undefined })).not.toThrow();
   });
 });
 
 describe("StorePayoutBox: Hinweis auf die Buchung (#2461)", () => {
   const hinweis = (view: ReturnType<typeof angebot>) =>
-    elemente(StorePayoutBox({ view, amount: 1200, transactionId: "tx", busy: false, run: () => undefined }), "p")
+    elemente(StorePayoutBox({ partners: null, view, amount: 1200, transactionId: "tx", busy: false, run: () => undefined }), "p")
       .map((p) => text(p.props.children as ReactNode))
       .join(" ");
 

@@ -54,6 +54,8 @@ export interface EuerFigures {
   bewirtung?: Cents;
   /** Nicht abziehbare 30 % der Bewirtung; nur zur Information, nicht in den Betriebsausgaben */
   bewirtungNichtAbziehbar?: Cents;
+  /** Geschenke über 50 € je Empfänger und Jahr, brutto; nur zur Information, nicht in den Betriebsausgaben (#2474) */
+  geschenkeNichtAbziehbar?: Cents;
   /**
    * Gewerbesteuer und Nebenleistungen darauf, abzüglich Erstattungen, und Hinterziehungszinsen: keine Betriebsausgabe (§ 4
    * Abs. 5b, Abs. 5 Satz 1 Nr. 8a EStG); nach der
@@ -136,6 +138,7 @@ export const EUER_FIELDS: Record<
   | (typeof EUER_IAB_KORREKTUREN)[number]
   | "kleinunternehmerAbzuege"
   | "bewirtungNichtAbziehbar"
+  | "geschenkeNichtAbziehbar"
   | "gewerbesteuerNichtAbziehbar"
   | "entnahmen"
   | "einlagen",
@@ -204,6 +207,9 @@ export const EUER_FIELDS: Record<
   geschenke: { kz: "E6004002", label: "Geschenke (abziehbar)" },
   bewirtung: { kz: "E6004102", label: "Bewirtungsaufwendungen (abziehbar)" },
   bewirtungNichtAbziehbar: { kz: "E6004101", label: "Bewirtungsaufwendungen (nicht abziehbar)" },
+  // Schema E77-2023 bis E77-2026 im Dokumentationspaket von ERiC 45.2.6.0: /EUER/BAus/Beschr_abziehbar/Nicht_abziehbar/
+  // Geschenke/Sum/E6004001, Kz 164, Zeile 62, ohne Vorzeichen; Plausibilitätsregel 600614 zählt es nicht zur Summe (#2474)
+  geschenkeNichtAbziehbar: { kz: "E6004001", label: "Geschenke (nicht abziehbar)" },
   // Schema E77-2023 bis E77-2026: /EUER/BAus/Beschr_abziehbar/Nicht_abziehbar/Sonst/Sum/E6004301, darf negativ sein
   gewerbesteuerNichtAbziehbar: {
     kz: "E6004301",

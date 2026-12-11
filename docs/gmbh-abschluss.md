@@ -60,7 +60,7 @@ Oben auf der Seite steht der Ablauf in fünf Schritten, darunter der nächste Sc
 
 1. **Offene Punkte klären:** was unter **Offene Punkte** den Abschluss sperrt.
 2. **Steuern:** Hebesatz und Verlustvorträge speichern, dann die [Steuerrückstellungen](#körperschaft--und-gewerbesteuer-gmbh-und-ug) buchen.
-3. **Abschließen**, sobald die Steuerberatung den Abschluss freigegeben hat.
+3. **Abschließen**, sobald die Steuerberatung den Abschluss freigegeben hat. Eine außerhalb abgegebene Umsatzsteuererklärung könnt ihr auch danach [vermerken](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken).
 4. **E-Bilanz senden** ([unten](#e-bilanz-gmbh-und-ug)) oder als [außerhalb von Haben übermittelt](#e-bilanz-außerhalb-von-haben-übermittelt) vermerken.
 5. **Hinterlegen** beim Unternehmensregister ([unten](#hinterlegung-beim-unternehmensregister-gmbh-und-ug)) und [vermerken](#hinterlegung-vermerken).
 

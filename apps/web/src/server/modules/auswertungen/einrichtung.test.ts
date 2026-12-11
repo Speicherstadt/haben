@@ -97,6 +97,11 @@ describe.skipIf(!testDatabaseUrl)("Fragen zur Einrichtung (Postgres, #266)", () 
     expect((await company.loadEinrichtung())?.offen).toEqual([]);
   });
 
+  it("Regelbesteuerung ab: ein Jahr 0 ist ungültig, wie in den Firmendaten (#2772)", () => {
+    expect(einrichtung.einrichtungSchema.safeParse({ ...nichts, kleinunternehmer: false, regelbesteuerungAb: "0000-01-01" }).success).toBe(false);
+    expect(einrichtung.einrichtungSchema.safeParse({ ...nichts, kleinunternehmer: false, regelbesteuerungAb: "2026-01-01" }).success).toBe(true);
+  });
+
   it("Kleinunternehmer: kein Voranmeldungszeitraum, Versteuerung bleibt", async () => {
     await einrichtung.einrichtungSpeichern(
       actor,

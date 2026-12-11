@@ -169,7 +169,9 @@ export function Combobox<T>({
       {sheet && hitList ? (
         <ComboboxSheet
           id={sheetId}
-          {...{ fieldName, searchRef, field, value, placeholder, activeId, inputMode, describedBy, invalid }}
+          {...{ fieldName, searchRef, field, value, activeId, inputMode, describedBy, invalid }}
+          // Mit freiem Text sagt das Blatt, dass auch Getipptes gilt, statt nur zum Suchen aufzufordern
+          placeholder={placeholder ?? (freeText ? `${fieldName} eingeben oder wählen` : "Suchen")}
           onKeyDown={list.onKeyDown}
           listId={expanded ? listIds(listId, options.length, visibleActions.length) : undefined}
           selectOnFocus={!freeText && !list.typed}
@@ -212,7 +214,7 @@ function ComboboxSheet({
   listId: string | undefined;
   activeId: string | undefined;
   value: string;
-  placeholder: string | undefined;
+  placeholder: string;
   /** Die Tastatur des Felds auf der Seite, etwa `decimal` für einen Steuersatz; sonst die zum Suchen */
   inputMode: "text" | "decimal" | "numeric" | undefined;
   /** Fehler und Hinweis des Felds: Im Blatt steht der Fokus im Suchfeld, dort sagt der Screenreader sie beim Korrigieren an */
@@ -242,7 +244,7 @@ function ComboboxSheet({
       autoComplete="off"
       enterKeyHint="done"
       value={value}
-      placeholder={placeholder ?? "Suchen"}
+      placeholder={placeholder}
       onChange={onChange}
       onKeyDown={onKeyDown}
       onFocus={(event) => {

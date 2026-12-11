@@ -13,6 +13,7 @@ import {
   type Privatteil,
   type Prozent,
   verweisIssues,
+  flaecheIssues,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -41,6 +42,8 @@ export type Belegposition = Pick<DocumentSplit, "position" | "category" | "ownAc
   kost1Id?: string | null;
   kost2Id?: string | null;
   parentId?: number | null;
+  /** Nur an einem Privatanteil (#2721): wie sein Betrag entstand, heute die Fläche */
+  allocation?: DocumentSplit["allocation"];
 };
 
 type Altbeleg = Pick<typeof schema.documents.$inferSelect, "category" | "ownAccountId"> & Pick<Belegposition, "kost1Id" | "kost2Id">;
@@ -206,7 +209,7 @@ export async function sperreKostenstellen(tx: Tx, positionen: readonly Pick<Bele
  */
 export async function schreibePositionen(tx: Tx, documentId: string, positionen: readonly NeuePosition[]): Promise<void> {
   // Vor dem Löschen, das ins Audit-Log schreibt
-  const [verweisProblem] = verweisIssues(positionen);
+  const [verweisProblem] = [...verweisIssues(positionen), ...flaecheIssues(positionen)];
   if (verweisProblem) throw new UserError(verweisProblem);
   // Das Löschen der alten Positionen schreibt ins Audit-Log
   await sperreEigeneKonten(tx, positionen);

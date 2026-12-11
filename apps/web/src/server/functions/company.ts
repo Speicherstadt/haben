@@ -2,7 +2,7 @@ import { PLAN_TEMPLATES_MAX, parseBmfRates, planTemplateSchema } from "@haben/co
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
-import { applyPublishedRates } from "../modules/belege/index.ts";
+import { applyPublishedRates, wartendeKurse } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
   companyIssues,
@@ -15,6 +15,7 @@ import {
   loadCompany,
   navMarkSchema,
   refreshExchangeRates,
+  regelbesteuerungAngaben,
   saveNavMark,
   setTageskurs,
   storeExchangeRates,
@@ -28,7 +29,13 @@ export const getCompany = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const company = await loadCompany();
-    return { company, issues: companyIssues(company), letterIssues: letterIssues(company), locks: await settingsLocks(today()) };
+    return {
+      company,
+      issues: companyIssues(company),
+      letterIssues: letterIssues(company),
+      locks: await settingsLocks(today()),
+      regelbesteuerung: await regelbesteuerungAngaben(today()),
+    };
   });
 
 export const saveCompany = createServerFn({ method: "POST" })
@@ -113,7 +120,7 @@ async function applyRates(actor: string): Promise<number> {
 
 export const getExchangeRates = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({ rates: await listExchangeRates() }));
+  .handler(async () => ({ rates: await listExchangeRates(), wartend: await wartendeKurse(today()) }));
 
 export const saveExchangeRateFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

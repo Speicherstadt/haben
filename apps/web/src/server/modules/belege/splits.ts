@@ -1,4 +1,5 @@
 import {
+  allocationSchema,
   CUSTOM_RATE_MAX,
   EXPENSE_CATEGORIES,
   EXPENSE_CATEGORY_KEYS,
@@ -49,6 +50,8 @@ export const splitInputSchema = z.object({
   description: z.string().trim().max(200).default(""),
   /** Nur an einem Privatanteil (#1975): Platz (ab 1) seiner Ausgangsposition in derselben Liste; null = kein Verweis */
   parentId: z.number().int().min(1).max(MAX_POSITIONEN).nullable().default(null),
+  /** Nur an einem Privatanteil (#2721): wie sein Betrag entstand, heute die Fläche; null = als Prozentsatz oder Betrag */
+  allocation: allocationSchema.nullable().default(null),
 });
 
 export type SplitInput = z.output<typeof splitInputSchema>;

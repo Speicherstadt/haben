@@ -1,5 +1,5 @@
 import { abschluss, isKapitalgesellschaft, offeneVortragskonten, type Abschluss, type Bundesland } from "@haben/core";
-import { and, count, eq, gte, lt, sql } from "drizzle-orm";
+import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -34,7 +34,7 @@ async function openWork(year: number, q: Db | Tx, land: Bundesland | null): Prom
     .select({ n: count() })
     .from(schema.documents)
     .where(
-      and(eq(schema.documents.status, "neu"), gte(schema.documents.documentDate, `${year}-01-01`), lt(schema.documents.documentDate, `${year + 1}-01-01`)),
+      and(ne(schema.documents.status, "gebucht"), gte(schema.documents.documentDate, `${year}-01-01`), lt(schema.documents.documentDate, `${year + 1}-01-01`)),
     );
   const unbooked = documents?.n ?? 0;
   const issues: AbschlussHinweis[] = [];

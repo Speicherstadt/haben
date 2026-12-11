@@ -42,7 +42,7 @@ Compose und Quadlets holen die Dateien per `curl`; das Repository brauchst du nu
 ## Voraussetzungen
 
 - Ein Linux-Server (x86_64, wenn du ERiC nutzen willst; auf arm64 geht ELSTER emuliert, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64)) mit Docker und Compose 2.23 oder neuer, oder mit Podman und systemd. Die Quadlets sind für den Betrieb als normaler Nutzer (rootless) geschrieben, die Pfade nutzen `%h` bzw. `~/.config`.
-- Eine Domain, die auf den Server zeigt, und erreichbare Ports 80 und 443. Caddy holt das TLS-Zertifikat selbst. Hast du schon einen Reverse Proxy (Apache, nginx, Nginx Proxy Manager, Traefik, HAProxy, Caddy), nutzt du den, siehe [Eigener Reverse Proxy](#eigener-reverse-proxy).
+- Eine Domain, die auf den Server zeigt, und erreichbare Ports 80 und 443. Caddy holt das TLS-Zertifikat selbst. Gib Port 443 in der Firewall auch für UDP frei: Darüber spricht Caddy HTTP/3, das auf dem Handy und in schlechten Netzen schneller lädt. Ist UDP gesperrt, bleibt es ohne Fehler bei HTTP/2. 0-RTT von HTTP/3 schaltet der mitgelieferte Caddy ab (`servers { 0rtt off }`, ab Caddy 2.11): Solche Anfragen ließen sich wiederholen, und eine Anfrage an Haben kann buchen oder an ELSTER senden. Hast du schon einen Reverse Proxy (Apache, nginx, Nginx Proxy Manager, Traefik, HAProxy, Caddy), nutzt du den, siehe [Eigener Reverse Proxy](#eigener-reverse-proxy).
 - HTTPS ist Pflicht: Passkeys und die [Installation als App](einrichtung.md#als-app-installieren) funktionieren nur über eine sichere Verbindung. <a id="passkeys-und-domain"></a>Passkeys hängen an der Domain aus `BETTER_AUTH_URL`; nach einem Umzug auf eine andere Domain siehe [Häufige Probleme](installation-probleme.md#passkeys-und-domain).
 - Für ELSTER ERiC für Linux x86_64; Haben lädt es auf Wunsch selbst herunter (siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden)). Auf arm64 (Raspberry Pi, Ampere, Jetson) zusätzlich ein statisches QEMU ab Version 9 und rund 750 MB Platz, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
 
@@ -201,7 +201,7 @@ In `~/.config/haben/haben.env` stehen die Werte, die nicht geheim sind. Mindeste
 BETTER_AUTH_URL=https://haben.example.de
 ```
 
-Im `Caddyfile` dieselbe Domain eintragen (erste Zeile `haben.example.de {`). Was es sonst einstellt (Weiterleitung an `haben-app:3000`, Sicherheits-Header, Upload-Grenze), steht in der oben heruntergeladenen Datei; `X-Frame-Options` bleibt dort `SAMEORIGIN`, nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer.
+Im `Caddyfile` dieselbe Domain eintragen (Zeile `haben.example.de {` unter den globalen Optionen). Was es sonst einstellt (Weiterleitung an `haben-app:3000`, Sicherheits-Header, Upload-Grenze), steht in der oben heruntergeladenen Datei; `X-Frame-Options` bleibt dort `SAMEORIGIN`, nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer.
 
 > [!NOTE]
 > Leere Zeilen wie `ELSTER_HERSTELLER_ID=` gelten als nicht gesetzt. Trag die Hersteller-ID erst ein, wenn du sie hast; sie muss dann genau fünf Ziffern haben.
@@ -231,7 +231,6 @@ Läuft auf dem Server schon ein Reverse Proxy, etwa Apache, nginx, Nginx Proxy M
 - die ganze Domain oder Subdomain an Haben geben. Unter einem Unterpfad wie `example.de/haben` läuft Haben nicht: Die Seite lädt ihre Skripte von `/assets/…` und leitet auf `/login` um, jeweils ab der Wurzel der Domain.
 - an `haben-app:3000` weiterleiten (Proxy im selben Container-Netz) oder an `127.0.0.1:3000` (Proxy direkt auf dem Host).
 - Anfragen bis 250 MB annehmen (Archivdateien bis 100 MB, mehrere Belege auf einmal), auch auf einer langsamen Leitung. Der mitgelieferte Caddy hat diese Grenze; für größere Mengen erhöhst du `max_size` oder lädst in mehreren Schritten hoch.
-- bis zu 300 Sekunden auf eine Antwort warten. Eine Übermittlung an ELSTER wartet in der Anfrage auf ERiC, und ein Lauf darf bis zu 120 Sekunden dauern. Die Belegerkennung läuft dagegen im Hintergrund. Der Standard liegt bei nginx und Apache bei 60 Sekunden (im Apache-Paket von Debian bei 300), bei Nginx Proxy Manager bei 90; danach sieht der Browser einen Fehler 502 oder 504.
 - `X-Forwarded-For` setzen, siehe [unten](#x-forwarded-for). Apache, Caddy, Nginx Proxy Manager und Traefik setzen den Header von selbst, bei nginx und HAProxy trägst du ihn ein.
 - die Sicherheits-Header setzen wie in den Beispielen: HSTS, `X-Content-Type-Options`, `Referrer-Policy` und `X-Frame-Options: SAMEORIGIN` (nicht `DENY`, sonst bleiben die eingebetteten Vorschauen leer).
 - nichts cachen und den `Cache-Control` von Haben nicht überschreiben, also kein „Cache Everything“ bei Cloudflare und kein `proxy_cache` in nginx.
@@ -289,8 +288,6 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
     Header always set X-Frame-Options SAMEORIGIN
 
     ProxyPreserveHost On
-    # Ohne die Zeile gilt Timeout: 60 Sekunden, im Debian-Paket 300
-    ProxyTimeout 300
     RequestHeader set X-Forwarded-Proto "https"
     # Apache hängt die Client-Adresse an; ein mitgeschickter Wert soll nicht davorstehen
     RequestHeader unset X-Forwarded-For
@@ -299,7 +296,7 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
 </VirtualHost>
 ```
 
-**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen.
+**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen. Die globale Option `servers { 0rtt off }` vom Anfang der Datei gehört in den globalen Block deines Caddyfile, falls es schon einen hat. Sie braucht Caddy 2.11; ein älterer startet mit ihr nicht. Sie wirkt erst nach einem Neustart von Caddy, `caddy reload` behält den laufenden HTTP/3-Listener samt 0-RTT.
 
 **nginx:** Zertifikat wie für deine anderen Seiten (etwa certbot). Wichtig sind `client_max_body_size` (Standard ist 1 MB) und die `proxy_set_header`-Zeilen:
 
@@ -322,7 +319,6 @@ server {
         # Nur die echte Client-Adresse: $proxy_add_x_forwarded_for hängt an, was der Client mitschickt
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300s;
     }
 }
 ```
@@ -338,7 +334,6 @@ proxy_pass $haben;
 **Nginx Proxy Manager:** Neuer Proxy Host mit deiner Domain, Scheme `http`, Forward Hostname `haben-app`, Forward Port `3000`. Unter SSL ein Let's-Encrypt-Zertifikat anfordern und „Force SSL“ und „HSTS“ einschalten, unter Advanced diese Zeilen eintragen:
 
 ```nginx
-proxy_read_timeout 300s;
 more_set_headers "X-Content-Type-Options: nosniff";
 more_set_headers "Referrer-Policy: same-origin";
 more_set_headers "X-Frame-Options: SAMEORIGIN";
@@ -382,7 +377,7 @@ defaults
     mode http
     timeout connect 5s
     timeout client 60s
-    timeout server 300s
+    timeout server 60s
 
 frontend haben
     bind :443 ssl crt /etc/haproxy/certs/haben.pem alpn h2,http/1.1
@@ -402,8 +397,8 @@ backend haben-app
 
 Läuft Haben auf einem Server im Internet, liegen Rechnungen, Belege und Bankdaten hinter einer einzigen Anmeldung. Diese Schritte gehören dazu, sie ändern nichts an Haben selbst:
 
-- **Einrichtung sofort abschließen.** Bis das erste Konto angelegt ist, steht `/setup` jedem offen, der den Einrichtungscode kennt, und der steht im Log. Beschränke den Zugriff auf Port 443 bis dahin auf deine Adresse (Firewall des Anbieters, etwa die Cloud Firewall bei Hetzner, oder eine Regel im Reverse Proxy), und öffne ihn erst danach für alle.
-- **Nur 80 und 443 freigeben.** Datenbank und App veröffentlichen keine Ports; das sollte so bleiben. SSH nur mit Schlüssel, Anmeldung per Passwort abschalten, Sicherheitsupdates des Betriebssystems automatisch einspielen.
+- **Einrichtung sofort abschließen.** Bis das erste Konto angelegt ist, steht `/setup` jedem offen, der den Einrichtungscode kennt, und der steht im Log. Beschränke den Zugriff auf Port 443 (TCP und UDP) bis dahin auf deine Adresse (Firewall des Anbieters, etwa die Cloud Firewall bei Hetzner, oder eine Regel im Reverse Proxy), und öffne ihn erst danach für alle.
+- **Nur 80 und 443 freigeben** (443 auch über UDP für HTTP/3). Datenbank und App veröffentlichen keine Ports; das sollte so bleiben. SSH nur mit Schlüssel, Anmeldung per Passwort abschalten, Sicherheitsupdates des Betriebssystems automatisch einspielen.
 - **Ein langes, nur hier verwendetes Passwort und Passkeys.** Solange die Anmeldung mit Passwort offen ist, entscheidet ihre Güte; sichere sie zusätzlich mit einer [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app) ab (Passkeys benötigen keinen weiteren Code), oder schalte die Passwort-Anmeldung ab zwei Passkeys je Zugang ab ([Nur mit Passkey anmelden](einrichtung.md#konto-anlegen)). Fehlversuche begrenzt Haben je IP-Adresse. Für den Dauerbetrieb im Internet lohnt zusätzlich ein Werkzeug wie fail2ban oder CrowdSec, das wiederholte Fehlschläge auf `/api/auth/sign-in/` am Proxy sperrt.
 - **Getrennte Datenbankrollen** einrichten, falls die Installation noch mit einer einzigen Rolle läuft: Dann kann die App selbst die GoBD-Sperren nicht abschalten, auch nicht nach einer Lücke im Code. Siehe [Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen).
 - **Speicher begrenzen**, damit eine Überlast nur die App trifft und nicht die Datenbank auf demselben Rechner. Mit Compose etwa in einer `compose.override.yml` neben der `compose.yml`:

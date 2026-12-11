@@ -1,0 +1,30 @@
+---
+title: "Entscheidung: Fläche an der Entnahme"
+description: >-
+  Entscheidung zu #2721: Eine Entnahme trägt in document_splits.allocation, wie ihr Betrag entstand, heute
+  betriebliche und ganze Fläche in Tausendsteln. Betrieblich wird auf zwei Nachkommastellen aufgerundet, privat
+  ist der Rest; maßgeblich bleibt der gespeicherte Betrag.
+---
+
+# Entscheidung: Fläche an der Entnahme
+
+**Status:** umgesetzt mit dem Pull Request zu [#2721](https://github.com/Speicherstadt/haben/issues/2721), Entscheidung des Maintainers vom 08.12.2026.
+**Bezug:** [Position gehört zu einer Position](positionen-parent-id.md), [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md), [Rundung des Privatanteils](privatanteil-rundung.md), [Belege: Nach Fläche](../belege.md#nach-fläche), [#2721](https://github.com/Speicherstadt/haben/issues/2721).
+
+**Anlass:** Wer ein häusliches Arbeitszimmer absetzen darf (§ 4 Abs. 5 Satz 1 Nr. 6b EStG), teilt die Miete der Wohnung nach der Fläche, etwa 14,77 von 80,42 qm. Das ergibt 18,3661 % betrieblich. Mit einem Satz von zwei Nachkommastellen ([#2623](https://github.com/Speicherstadt/haben/issues/2623)) musste man selbst runden, und nach dem Speichern öffnete die Entnahme als Betrag. Woraus der Satz entstand, ging verloren.
+
+**Entscheidung:**
+
+- **Eine Spalte an der Entnahme.** `document_splits.allocation` (jsonb, nullable, ohne Standardwert) trägt `{"kind":"area","business":14770,"total":80420}`, die Flächen in Tausendsteln wie Mengen. Ein CHECK lässt sie nur an einer Zeile `privatentnahme` mit bekanntem `kind` zu. Maßgeblich bleibt der gespeicherte Betrag ([Position gehört zu einer Position](positionen-parent-id.md)); die Flächen sagen, woraus er entstand.
+- **Allgemeiner Name.** Die Spalte heißt nach der Aufteilung, nicht nach der Fläche. Ein weiterer Schlüssel, etwa nach Kilometern, wird ein neues `kind`, und eine neue Migration erweitert den CHECK; anders als im ersten Entwurf in [#2721](https://github.com/Speicherstadt/haben/issues/2721) vom Maintainer so bestätigt. Wie bei `parent_id` lässt sich eine versiegelte Spalte nicht umbenennen.
+- **Rundung:** betrieblich = Fläche betrieblich / Fläche ganz, auf zwei Nachkommastellen aufgerundet, privat der Rest bis 100 %. Die Entnahme entsteht aus diesem Satz nach B2 ([Rundung des Privatanteils](privatanteil-rundung.md)). Aufgerundet wird zugunsten des Betriebs. Das ist eine Festlegung von Haben: UStAE 15.17 Abs. 3 Satz 6 rundet bei der Vorsteueraufteilung nach § 15 Abs. 4 UStG auf zwei Nachkommastellen auf und taugt als Beleg dafür so wenig wie für die zwei Nachkommastellen ([Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md)).
+- **Prüfung vor dem Schreiben.** `flaecheIssues` in `packages/core` lehnt ab: die Fläche an einer Zeile, die keine Entnahme einer Position ist; die Fläche an der Entnahme einer Position, deren Kategorie nicht `miete` ist; eine Entnahme, deren Netto mehr als einen Cent oder deren Steuer mehr als zwei Cent vom Satz der Fläche abweicht. Die Steuer zählt gegen die aus dem Netto gerechnete, nicht gegen die laut Rechnung: Eine Abweichung davon trägt der Betrieb. Bei Fremdwährung zählt nur das Netto in der Währung des Belegs.
+- **Nur bei Miete.** Im Menü **⋯** steht **Privatanteil nach Fläche** nur bei `miete` ([DESIGN.md](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md): Sonderfälle auf Abruf). Eine Einstellung in den Firmendaten gibt es nicht; das Exportformat der Firmendaten bleibt.
+
+**Folgen:**
+
+- Bestehende Entnahmen haben keine Fläche und öffnen wie bisher. Die Spalte ist ohne Standardwert, alte Siegel bleiben gültig.
+- Duplizieren und erneut Erfassen nach einem Storno übernehmen die Flächen.
+- REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben die Fläche nicht aus.
+- Ein häusliches Arbeitszimmer gehört in der Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeilen 39 bis 42), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
+- Dauerbelege tragen keine Fläche; das folgt mit [#2812](https://github.com/Speicherstadt/haben/issues/2812).

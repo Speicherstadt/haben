@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { privatanteilInProzent, verweisIssues } from "@haben/core";
+import { formatDecimal, privatanteilInProzent, verweisIssues } from "@haben/core";
 
 /*
  * Belege aus Positionen (#1975, docs/adr/belege-positionen.md): Jeder Beleg speichert seine Kontierung als Positionen,
@@ -335,6 +335,54 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       ["privatentnahme", 700, 35],
     ]);
   }, 60_000);
+
+  // Beide Eingabearten, Kontenrahmen und Versteuerungsarten je einmal (docs/mitwirken.md)
+  const varianten = [
+    ["brutto", "SKR03", "soll"],
+    ["netto", "SKR04", "ist"],
+  ] as const;
+  it.each(varianten)("Fremdwährung: angezeigter Privatanteil %s erneut eingegeben bucht gleich (%s, %s, #2782)", async (basis, kontenrahmen, versteuerung) => {
+    await reset(kontenrahmen, versteuerung);
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1" }], "bmf");
+    const { positionenAusDetail } = await import("../../../routes/_app/belege/-beleg-laden.ts");
+    const { aenderePositionen, positionenFuerSpeichern } = await import("../../../routes/_app/belege/-beleg-positionen.ts");
+    const { entnahme } = await import("../../../routes/_app/belege/-beleg-privatanteil.ts");
+    const daten = {
+      supplierUstId: "",
+      dueDate: null,
+      note: "",
+      currency: "USD",
+      statedGross: 1006,
+      documentDate: "2026-09-15",
+      supplierName: "Telekom Deutschland GmbH",
+      payment: "bank" as const,
+      amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 845, originalTax: 161 }],
+    };
+    const id = await beleg({
+      ...daten,
+      positions: [
+        { category: "telefon", taxRate: 1900, net: 211, description: "" },
+        { category: "privatentnahme", taxRate: 1900, net: 634, description: "", parentId: 1 },
+      ],
+    });
+    const detail = (await documents.getDocument(id))!;
+    const zeilen = positionenAusDetail(detail.positionen, detail.amounts, true, basis);
+    const anteil = zeilen[1]!;
+    const privat = entnahme(zeilen[0]!, anteil, basis)!;
+    const anzeige = anteil.privatBetrag ?? formatDecimal(basis === "brutto" ? privat.net + privat.tax : privat.net);
+    const vorher = await positionen(id);
+    const wieder = aenderePositionen(zeilen, anteil.key, { privatBetrag: anzeige }, basis);
+    await documents.updateDocument(actor, id, {
+      ...daten,
+      invoiceNumber: detail.document.invoiceNumber,
+      positions: positionenFuerSpeichern(wieder, basis),
+    } as Parameters<typeof documents.updateDocument>[2]);
+    expect.soft(anzeige).toBe(basis === "brutto" ? "7,55" : "6,34");
+    expect.soft(await positionen(id)).toEqual(vorher);
+    expect((await documents.getDocument(id))!.document.statedGross).toBe(1006);
+    await documents.bookDocument(actor, id);
+    expect.soft((await salden(id))[KONTEN[kontenrahmen].entnahme]).toBe(755);
+  });
 
   it("in Fremdwährung zählt eine mitgeschickte Steuer der Entnahme nicht, ihre Steuer folgt dem Euro-Netto", async () => {
     await reset("SKR03", "soll");

@@ -137,16 +137,15 @@ function zuordnung(
   partnerNumber?: number,
 ): (() => Promise<unknown>) | undefined {
   const { mode, directKind, darlehen, kategorie, steuer, best, candidate } = wahl;
-  const base = { transactionId: tx.id, amount, reassignsId };
+  const base = { transactionId: tx.id, amount, reassignsId, partnerNumber };
   if (mode === "direct") {
     if (directKind === "darlehen") {
       return darlehen.loanId ? () => allocateFn({ data: { ...base, kind: "darlehen", darlehen } }) : undefined;
     }
     if (directKind === "kategorie" || directKind === "aufladung") {
-      return () => allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), reassignsId } });
+      return () => allocateFn({ data: { ...direktKategorie(directKind, tx.id, amount, kategorie), reassignsId, partnerNumber } });
     }
-    if (directKind !== "steuer")
-      return () => allocateFn({ data: { ...base, kind: directKind, partnerNumber: directKind === "privat" ? partnerNumber : undefined } });
+    if (directKind !== "steuer") return () => allocateFn({ data: { ...base, kind: directKind } });
     const angabe = steuerangabe(steuer);
     return angabe ? () => allocateFn({ data: { ...base, kind: "steuer", steuer: angabe } }) : undefined;
   }
@@ -191,7 +190,14 @@ function useRestQuellen(detail: Detail, payment: number, rest: number) {
 }
 
 /** Ausbuchen dessen, was nach der Zuordnung an den Posten übrig bliebe */
-function useRestBuchungen(wahl: Wahl, detail: Detail, aufrufe: Aufrufe, run: (work: () => Promise<unknown>) => unknown, reassignsId?: string | null) {
+function useRestBuchungen(
+  wahl: Wahl,
+  detail: Detail,
+  aufrufe: Aufrufe,
+  run: (work: () => Promise<unknown>) => unknown,
+  reassignsId?: string | null,
+  partnerNumber?: number,
+) {
   const tx = detail.transaction;
   // Posten, der gerade zugeordnet würde; ist er höher als der Umsatz, bietet sich „Rest als Gebühr“ an
   const target = wahl.mode === "best" && wahl.best ? wahl.best.item : wahl.mode === "other" ? wahl.selectedCandidate : undefined;
@@ -204,7 +210,7 @@ function useRestBuchungen(wahl: Wahl, detail: Detail, aufrufe: Aufrufe, run: (wo
     const refs = kind === "kursdifferenz" && splitFx ? quellen.auswahl() : { reassignsId };
     if (!refs) return;
     const t = target.type === "invoice" ? { kind: "invoice" as const, invoiceId: target.id } : { kind: "document" as const, documentId: target.id };
-    return run(() => aufrufe.restFn({ data: { transactionId: tx.id, target: t, rest: kind, ...refs } }));
+    return run(() => aufrufe.restFn({ data: { transactionId: tx.id, target: t, rest: kind, ...refs, partnerNumber } }));
   }
   function bookRestAsFee() {
     if (!target || angebot.feeRest === 0) return;
@@ -226,7 +232,7 @@ function useRestBuchungen(wahl: Wahl, detail: Detail, aufrufe: Aufrufe, run: (wo
   // Rechnung mit Korrekturen und Skonto auf den geminderten Betrag (#1398), wenn nicht schon der Hauptknopf das bucht
   function bookKorrekturSkonto() {
     if (target?.type !== "invoice" || !angebot.korrektur) return;
-    const work = korrekturBuchung(tx, target, angebot.korrektur, aufrufe, reassignsId);
+    const work = korrekturBuchung(tx, target, angebot.korrektur, aufrufe, reassignsId, partnerNumber);
     return run(work);
   }
   return { target, angebot, quellen, bookRest, bookRestAsFee, bookKorrekturSkonto };
@@ -242,13 +248,16 @@ function korrekturBuchung(
   zahlung: ZahlungMitKorrektur,
   aufrufe: Aufrufe,
   reassignsId?: string | null,
+  partnerNumber?: number,
 ) {
   if (zahlung.skonto !== 0) {
     const korrekturen = zahlung.corrections.map((k) => k.id);
     return () =>
-      aufrufe.restFn({ data: { transactionId: tx.id, target: { kind: "invoice", invoiceId: rechnung.id }, rest: "skonto", korrekturen, reassignsId } });
+      aufrufe.restFn({
+        data: { transactionId: tx.id, target: { kind: "invoice", invoiceId: rechnung.id }, rest: "skonto", korrekturen, reassignsId, partnerNumber },
+      });
   }
-  const parts = [rechnung, ...zahlung.corrections].map((p) => ({ kind: "invoice" as const, invoiceId: p.id, amount: p.open }));
+  const parts = [rechnung, ...zahlung.corrections].map((p) => ({ kind: "invoice" as const, invoiceId: p.id, amount: p.open, partnerNumber }));
   return () => aufrufe.splitFn({ data: { transactionId: tx.id, parts } });
 }
 
@@ -268,13 +277,15 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
   const [reversing, setReversing] = useState<AufzuhebendeZuordnung | null>(null);
   const primaryButton = useRef<HTMLButtonElement>(null);
   const { best, mode, signedAmount } = wahl;
+  const partnerWahl = gbrPartners && (detail.privatKonto || (mode === "direct" && wahl.directKind === "privat")) ? gbrPartners : null;
+  const partnerNumber = partnerWahl ? wahl.partnerNumber : undefined;
   const {
     form: panel,
     error,
     check,
   } = useSubmitCheck({
     ...fehler(wahl, detail.candidates),
-    partnerNumber: gbrPartners && mode === "direct" && wahl.directKind === "privat" && !wahl.partnerNumber ? "Wähle einen Gesellschafter." : null,
+    partnerNumber: partnerWahl && !partnerNumber ? "Wähle einen Gesellschafter." : null,
     reassignment: reassignmentError(detail.reassignment, signedAmount, reassignment),
   });
   const reassignsId = signedAmount === null ? undefined : reassignmentId(reassignment, detail.reassignment, signedAmount);
@@ -289,7 +300,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     : mode === "best" && best?.skonto && best.item.type === "invoice" && signedAmount === tx.open && !passendeKorrektur(best.item, tx)
       ? best.skonto
       : 0;
-  const rest = useRestBuchungen(wahl, detail, aufrufe, ausfuehren.run, reassignsId);
+  const rest = useRestBuchungen(wahl, detail, aufrufe, ausfuehren.run, reassignsId, partnerNumber);
   // Zahlung mit der Gebühr ihrer Bewegung: ganze Zahlung auf eine Rechnung oder einen Beleg, die Gebühr gleich mit
   // Beim Treffer mit Korrektur bucht Zuordnen die Aufteilung; eine Gebühr der Bewegung käme dort nicht mit (#1398)
   const gebuehrWahl = useGebuehrWahl(
@@ -302,14 +313,15 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
 
   function submitAllocation() {
     if (!check() || signedAmount === null) return;
-    if (korrekturTreffer && best) return ausfuehren.runAndAdvance(korrekturBuchung(tx, best.item, korrekturTreffer, aufrufe), true);
+    if (korrekturTreffer && best) return ausfuehren.runAndAdvance(korrekturBuchung(tx, best.item, korrekturTreffer, aufrufe, reassignsId, partnerNumber), true);
     if (skontoRest !== 0 && best) {
-      const work = () => aufrufe.restFn({ data: { transactionId: tx.id, target: { kind: "invoice", invoiceId: best.item.id }, rest: "skonto", reassignsId } });
+      const work = () =>
+        aufrufe.restFn({ data: { transactionId: tx.id, target: { kind: "invoice", invoiceId: best.item.id }, rest: "skonto", reassignsId, partnerNumber } });
       return ausfuehren.runAndAdvance(work, true);
     }
     const paar = gebuehrWahl.mitbuchen && rest.target ? gebuehrPaar(rest.target.type, rest.target.id, signedAmount, gebuehrWahl.beleg) : null;
     if (paar) return ausfuehren.runAndAdvance(() => aufrufe.paymentFeeFn({ data: { transactionId: tx.id, ...paar } }), true);
-    const work = zuordnung(wahl, tx, signedAmount, aufrufe, reassignsId, gbrPartners ? wahl.partnerNumber : undefined);
+    const work = zuordnung(wahl, tx, signedAmount, aufrufe, reassignsId, partnerNumber);
     if (work) return ausfuehren.runAndAdvance(work, signedAmount === tx.open);
   }
 
@@ -322,6 +334,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     gesellschaft,
     gemeldeteMonate,
     gbrPartners,
+    partnerWahl,
     wahl,
     reassignment,
     setReassignment,

@@ -7,7 +7,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): fremde Nummer und Original-PDF bleiben, gebucht wird wie beim
- * Festschreiben einer eigenen Rechnung, der eigene Nummernkreis bleibt unberührt, Zahlung und Storno laufen wie sonst.
+ * Festschreiben einer eigenen Rechnung, eine Nummer außerhalb des eigenen Formats lässt den Nummernkreis unberührt
+ * (sonst nummernkreis-fremdrechnung.test.ts), Zahlung und Storno laufen wie sonst.
  * In SKR03 und SKR04, Ist und Soll.
  */
 describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres)", () => {
@@ -81,6 +82,18 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     );
   }
 
+  it("bucht die übernommene innergemeinschaftliche Lieferung spätestens im Folgemonat", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer("AT", "ATU12345678");
+    const { id } = await foreign.adoptForeignInvoice(
+      actor,
+      input(contactId, { taxTreatment: "ig_lieferung", serviceFrom: "2026-05-13", taxes: [{ rate: 0, net: 40_000, tax: 0 }] }),
+      pdf,
+      kleinunternehmerStand,
+    );
+    expect(await sql`select date::text from journal_entries where source_id = ${id}`).toEqual([{ date: "2026-06-30" }]);
+  });
+
   // #2587: Die Cent-Spalten der Rechnung sind bigint; der Übernahmeweg kürzte den Betrag noch auf int4
   it("übernimmt eine Fremdrechnung über 25 Mio. €", async () => {
     await company("SKR03", "ist");
@@ -136,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         // Dieselbe Rechnung kein zweites Mal, und die Nummer ist belegt
         await expect(foreign.adoptForeignInvoice(actor, input(contactId), pdf, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
 
-        // Der eigene Nummernkreis ist unberührt: die erste eigene Rechnung bekommt die erste Nummer
+        // RE-2026-0042 passt nicht zum Format {JJJJ}-{NNN}: Der eigene Nummernkreis ist unberührt, die erste eigene Rechnung bekommt die erste Nummer
         const draft = await invoices.createDraft(actor, {
           ...(await invoices.newDraftDefaults("2026-09-26")),
           contactId,

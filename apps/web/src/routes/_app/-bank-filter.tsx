@@ -1,7 +1,6 @@
-import { getRouteApi, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { FilterLeiste, FilterSuche, useTextInAdresse } from "../../components/ListenFilter.tsx";
 import { ZeitraumPicker } from "../../components/ZeitraumPicker.tsx";
-import { suchziel } from "../../lib/suchziel.ts";
 import { bankStand, type Data, gezeigteKonten, umsatzZaehler } from "./-bank-daten.ts";
 
 const bankRoute = getRouteApi("/_app/bank");
@@ -64,16 +63,13 @@ export function UmsatzFilter({ data, zeilen }: { data: Data; zeilen: number }) {
   );
 }
 
-/**
- * Suchfeld der Umsätze: Der Server sucht, die Suche kommt nach einer Pause in die Adresse. Das Feld folgt der Adresse, zu der
- * der Router gerade geht (`suchziel`), damit Getipptes nicht verschwindet, solange die Liste lädt; „Filter zurücksetzen“ und
- * „Nächsten offenen“ leeren es, auch wenn Getipptes noch auf die Pause wartet, aber nur, wenn die Adresse schon eine Suche hatte
- * (`useTextInAdresse` verwirft den Entwurf nur, wenn sich die Suche der Adresse ändert).
- */
+/** Der Server sucht nach der Tipp-Pause. Der Filterwechsel verwirft eine noch ausstehende Suche. */
 function UmsatzSuche({ initial }: { initial: string }) {
   const navigate = useNavigate({ from: "/bank" });
-  const suche = useRouterState({ select: (state) => suchziel(state, initial) });
-  const [wert, setWert] = useTextInAdresse(suche, (neu) => void navigate({ search: (prev) => ({ ...prev, suche: neu, umsatz: undefined }), replace: true }));
+  const [wert, setWert] = useTextInAdresse(
+    initial,
+    (neu) => void navigate({ search: (prev) => ({ ...prev, suche: neu, umsatz: undefined }), replace: true, resetScroll: false }),
+  );
   return (
     <FilterSuche
       label="Umsätze durchsuchen"

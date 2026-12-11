@@ -1,4 +1,4 @@
-import type { Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
+import type { Allocation, Gesellschafterbeschluss, KommunikationEintrag } from "@haben/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -171,6 +171,12 @@ export const company = pgTable(
     paymentPlanTemplates: jsonb("payment_plan_templates").$type<PlanTemplate[]>().notNull().default(DEFAULT_PLAN_TEMPLATES),
     /** Kleinunternehmer nach § 19 UStG: Rechnungen ohne Umsatzsteuer, keine Voranmeldung, kein Vorsteuerabzug */
     kleinunternehmer: boolean("kleinunternehmer").notNull().default(false),
+    /**
+     * Regelbesteuerung ab (#2772): Tag, ab dem nach dem Kleinunternehmer die Regelbesteuerung gilt, für die Einrichtung
+     * nach dem Wechsel auch ohne Kleinunternehmer in Haben. Steht im Snapshot des Protokolls (kleinunternehmerStand);
+     * null = ab dem Tag der Umstellung bzw. nie Kleinunternehmer. Sperre: haben_check_company_settings
+     */
+    regelbesteuerungAb: date("regelbesteuerung_ab", { mode: "string" }),
     foundedOn: date("founded_on", { mode: "string" }),
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
@@ -277,6 +283,8 @@ export const company = pgTable(
     ),
     check("company_extraction_max_parallel", sql`${t.extractionMaxParallel} between 1 and 20`),
     check("company_mindestbestand", sql`${t.mindestbestand} >= 0`),
+    // Als Kleinunternehmer gilt keine Regelbesteuerung; ein alter Tag ritte sonst im Protokoll mit (#2772)
+    check("company_regelbesteuerung_ab", sql`not ${t.kleinunternehmer} or ${t.regelbesteuerungAb} is null`),
     check(
       "company_extraction_limits",
       sql`coalesce(${t.extractionMaxTokensPerRequest}, 1) > 0 and coalesce(${t.extractionRequestsPerMinute}, 1) > 0 and coalesce(${t.extractionTokensPerMinute}, 1) > 0`,
@@ -592,6 +600,11 @@ export const vatReturnFilings = pgTable(
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * „In der alten Buchhaltung bezahlt“ (#2649): Die Zahlung steht im übernommenen Journal, die Voranmeldung zählt wie
+     * Altbestand (zahlung.ts). Fest mit dem Vermerk, im Siegel der Voranmeldung
+     */
+    paidInPreviousBooks: boolean("paid_in_previous_books").notNull().default(false),
   },
   (t) => [uniqueIndex("vat_return_filings_return").on(t.vatReturnId), index("vat_return_filings_sha256").on(t.sha256)],
 );
@@ -694,6 +707,35 @@ export const elsterMessages = pgTable("elster_messages", {
   serverResponseXml: text("server_response_xml").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Übermittlungen an ELSTER, die im Hintergrund laufen (#1300): Die Anfrage legt den Auftrag an und antwortet sofort, die
+ * Oberfläche fragt den Stand ab. Je Abgabe (`schluessel`) läuft höchstens einer. Das Ergebnis steht zusätzlich wie bisher
+ * im Protokoll der Abgabe; PIN und XML stehen hier nie.
+ */
+export const elsterJobs = pgTable(
+  "elster_jobs",
+  {
+    id: uuid("id").primaryKey(),
+    /** SHA-256 der Abgabe, z. B. ustva.<id>; ohne PIN oder Nachrichtentext */
+    key: text("key").notNull(),
+    /** abruf: Postfach, wiederholen schadet nicht */
+    operation: text("operation", { enum: ["validate", "test", "send", "fetch"] }).notNull(),
+    /** unklar: Der Server lief während einer Echtübermittlung nicht zu Ende; ob ELSTER sie erhalten hat, ist unbekannt */
+    status: text("status", { enum: ["running", "completed", "error", "unknown"] })
+      .notNull()
+      .default("running"),
+    /** fertig: die Antwort der Server-Funktion, wie sie früher direkt zurückkam */
+    result: jsonb("result").$type<unknown>(),
+    /** fehler und unklar: die Meldung für den Nutzer */
+    message: text("message"),
+    /** unklar: Wann ein neuer Sendeversuch derselben Abgabe einmal darauf hingewiesen hat */
+    acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`), index("elster_jobs_key").on(t.key)],
+);
 
 /** Angaben einer GmbH oder UG zu Körperschaft- und Gewerbesteuer je Jahr (Hebesatz, Verlustvorträge); änderbar, mit Audit */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
@@ -1578,6 +1620,8 @@ export const invoices = pgTable(
      * in welchem Zeitraum die Umsatzsteuer gemeldet wird. Altrechnungen ohne Angabe zählen nach Rechnungsdatum.
      */
     serviceDate: date("service_date", { mode: "string" }),
+    /** Meldezeitpunkt für Kz 41 und ZM, beim Festschreiben bestimmt. Bestandsrechnungen zählen weiterhin nach Rechnungsdatum. */
+    igDeliveryReportDate: date("ig_delivery_report_date", { mode: "string" }),
     paymentTermDays: smallint("payment_term_days").notNull().default(14),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     /**
@@ -1865,7 +1909,7 @@ export const invoiceAttachments = pgTable(
 /**
  * Letzte vergebene laufende Nummer je Nummernkreis: Jahr des Belegdatums (0 = durchlaufender Zähler) mal Kreis;
  * `contact_id` NULL ist der gemeinsame Kreis wie bisher, sonst der Kundenkreis eines Kontakts (#1426). Lückenlos,
- * weil nur beim Festschreiben gezogen.
+ * weil nur beim Festschreiben gezogen; vorspringen lassen ihn die von Hand gesetzte nächste Nummer und eine Fremdrechnung im eigenen Format (#2569).
  */
 export const invoiceNumberCounters = pgTable(
   "invoice_number_counters",
@@ -2024,7 +2068,8 @@ export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "
 
 /**
  * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
- * Festschreiben entsteht unter derselben id die Zeile in `delivery_notes`, der Entwurf fällt weg.
+ * Festschreiben entsteht unter derselben id die Zeile in `delivery_notes`, der Entwurf fällt weg. `replacesId` macht ihn
+ * zur Korrektur eines festgeschriebenen Lieferscheins (#2711): Er übernimmt dessen Mengen und ersetzt ihn beim Festschreiben.
  */
 export const deliveryNoteDrafts = pgTable(
   "delivery_note_drafts",
@@ -2033,6 +2078,7 @@ export const deliveryNoteDrafts = pgTable(
     orderConfirmationId: uuid("order_confirmation_id")
       .notNull()
       .references(() => orderConfirmations.id),
+    replacesId: uuid("replaces_id").references((): AnyPgColumn => deliveryNotes.id),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
     note: text("note").notNull().default(""),
@@ -2047,6 +2093,7 @@ export const deliveryNoteDrafts = pgTable(
   },
   (t) => [
     index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    index("delivery_note_drafts_replaces").on(t.replacesId),
     uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
     check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
   ],
@@ -2054,7 +2101,8 @@ export const deliveryNoteDrafts = pgTable(
 
 /**
  * Festgeschriebene Lieferscheine (#2479), nur anhängbar wie `order_confirmations`: Nummer und PDF entstehen gemeinsam,
- * der Inhalt steht in `document`. Als geliefert zählen nur diese Zeilen (#1572).
+ * der Inhalt steht in `document`. Als geliefert zählen nur diese Zeilen (#1572). `replacesId` verweist bei einer
+ * Korrektur auf den ersetzten Lieferschein (#2711); er zählt dann nicht mehr als geliefert.
  */
 export const deliveryNotes = pgTable(
   "delivery_notes",
@@ -2068,6 +2116,7 @@ export const deliveryNotes = pgTable(
     orderConfirmationId: uuid("order_confirmation_id")
       .notNull()
       .references(() => orderConfirmations.id),
+    replacesId: uuid("replaces_id"),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
     /** Vorgang im Quellsystem der REST-API (#2433), vom Entwurf übernommen */
@@ -2080,11 +2129,34 @@ export const deliveryNotes = pgTable(
     uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
     check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
+    // Je Lieferschein höchstens eine Korrektur; mehrere NULL sind erlaubt
+    uniqueIndex("delivery_notes_replaces").on(t.replacesId),
+    foreignKey({ name: "delivery_notes_replaces_fk", columns: [t.replacesId], foreignColumns: [t.id] }),
+    check("delivery_notes_replaces_self", sql`${t.replacesId} is null or ${t.replacesId} <> ${t.id}`),
     // Schnellsuche (#2479): Nummer und Kunde als Teilstring
     index("delivery_notes_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("delivery_notes_customer_trgm_idx").using("gin", sql`haben_unaccent(${t.document} #>> '{buyer,name}') gin_trgm_ops`),
     check("delivery_notes_number_year", sql`${t.numberYear} = extract(year from ${t.issueDate}) and ${t.numberCounter} > 0`),
   ],
+);
+
+/**
+ * Storno eines festgeschriebenen Lieferscheins (#2711): eigene Zeile, damit `delivery_notes` nur anhängbar bleibt. Der
+ * Lieferschein samt PDF bleibt erhalten und zählt nicht mehr als geliefert; den Zeitpunkt nennt `created_at`.
+ */
+export const deliveryNoteCancellations = pgTable(
+  "delivery_note_cancellations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    deliveryNoteId: uuid("delivery_note_id")
+      .notNull()
+      .unique()
+      .references(() => deliveryNotes.id),
+    /** Tag des Stornos */
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("delivery_note_cancellations_date").on(t.date)],
 );
 
 export const quoteLines = pgTable(
@@ -2615,11 +2687,6 @@ export const recurringDocuments = pgTable(
       .notNull()
       .default("bank"),
     /**
-     * Privatanteil in Prozent aus der Zeit vor den Positionen (#1975). Seit der Datenmigration in dauerbelege-positionen.ts
-     * 0 und nicht mehr gelesen: Den Privatanteil trägt eine Zeile `privatentnahme` in `amounts`.
-     */
-    privateShare: smallint("private_share").$type<Prozent>().notNull().default(0),
-    /**
      * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu Kategorie und Beschreibung. Ohne Kategorie
      * gilt die Kategorie der Vorlage.
      */
@@ -2662,7 +2729,6 @@ export const recurringDocuments = pgTable(
   (t) => [
     check("recurring_documents_recurrence", sql`${t.recurrence} in ('P1W', 'P2W', 'P4W', 'P1M', 'P2M', 'P3M', 'P6M', 'P1Y')`),
     check("recurring_documents_anchor_day", sql`${t.anchorDay} between 1 and 31`),
-    check("recurring_documents_private_share", sql`${t.privateShare} between 0 and 100`),
     check("recurring_documents_due_days", sql`${t.dueDays} between 0 and 120`),
     check(
       "recurring_documents_file",
@@ -2676,7 +2742,11 @@ export const recurringDocuments = pgTable(
   ],
 );
 
-export const documentStatusEnum = pgEnum("document_status", ["neu", "gebucht"]);
+/**
+ * wartend: in Fremdwährung gebucht, bevor der USt-Umrechnungskurs des Monats veröffentlicht ist; Haben bucht den Beleg,
+ * sobald der Kurs da ist (applyPublishedRates). Bis dahin ungesperrt wie „neu“
+ */
+export const documentStatusEnum = pgEnum("document_status", ["neu", "gebucht", "wartend"]);
 /** wartet: in der Warteschlange der KI-Auslesung (#1735) */
 export const extractionStatusEnum = pgEnum("extraction_status", ["keine", "laeuft", "fertig", "fehler", "wartet"]);
 
@@ -2811,6 +2881,15 @@ export const documents = pgTable(
      */
     recurringDocumentId: uuid("recurring_document_id").references(() => recurringDocuments.id),
     recurringPeriod: date("recurring_period", { mode: "string" }),
+    /**
+     * Wartet der Beleg auf den Kurs (Status „wartend“): der beim Buchen gewählte Gesellschafter der GbR (#2540), mit dem
+     * Haben ihn bucht, sobald der Kurs da ist. Sonst leer.
+     */
+    gbrPartnerNumber: integer("gbr_partner_number").references(() => gbrPartners.id),
+    /** Wartet der Beleg auf den Kurs: der Nutzer, der ihn zum Buchen freigegeben hat; Akteur der späteren Buchung (GoBD). Sonst leer. */
+    wartendVon: text("wartend_von"),
+    /** Grund, weshalb eine freigegebene automatische Buchung abgelehnt wurde. */
+    wartendFehler: text("wartend_fehler"),
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -2934,6 +3013,13 @@ export const documentSplits = pgTable(
      * Beträge mitnehmen. Ohne Standardwert, damit ältere Siegel gültig bleiben.
      */
     parentId: uuid("parent_id").references((): AnyPgColumn => documentSplits.id, { onDelete: "set null" }),
+    /**
+     * Nur an einer Entnahme: wie ihr Betrag entstand (#2721, docs/adr/positionen-allocation.md), heute die Fläche
+     * `{ kind: "area", business, total }` in Tausendstel. Gebucht und ausgewertet werden weiter nur `net` und `tax`; die
+     * Angabe ist der Nachweis und bringt die Zeile beim Öffnen wieder als „nach Fläche“. Geprüft je Art mit
+     * allocationSchema (core); der CHECK kennt die Arten. Ohne Standardwert, damit ältere Siegel gültig bleiben.
+     */
+    allocation: jsonb("allocation").$type<Allocation>(),
   },
   (t) => [
     uniqueIndex("document_splits_position").on(t.documentId, t.position),
@@ -2942,6 +3028,10 @@ export const documentSplits = pgTable(
     check(
       "document_splits_parent_id_entnahme",
       sql`${t.parentId} is null or (${t.category} is not distinct from 'privatentnahme' and ${t.parentId} <> ${t.id})`,
+    ),
+    check(
+      "document_splits_allocation_entnahme",
+      sql`${t.allocation} is null or coalesce(${t.category} = 'privatentnahme' and ${t.allocation} ->> 'kind' = 'area' and jsonb_typeof(${t.allocation} -> 'business') = 'number' and jsonb_typeof(${t.allocation} -> 'total') = 'number', false)`,
     ),
   ],
 );

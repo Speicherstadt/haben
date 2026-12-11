@@ -53,6 +53,8 @@ export const TEXTS = {
     deliveryNote: "Lieferschein",
     deliveryNoteNumber: "Lieferscheinnummer",
     confirmationRef: "Zu Auftragsbestätigung",
+    /** Korrektur eines Lieferscheins (#2711); der Wert nennt Nummer und Datum des ersetzten */
+    correctionRef: "Korrektur zu",
     /** Zeile im Empfängerblock: der Ansprechpartner des Kunden (#424) */
     attention: (name: string) => `z. Hd. ${name}`,
     date_: "Datum",
@@ -180,6 +182,7 @@ export const TEXTS = {
     deliveryNote: "Delivery note",
     deliveryNoteNumber: "Delivery note number",
     confirmationRef: "Order confirmation",
+    correctionRef: "Correction to",
     attention: (name: string) => `FAO ${name}`,
     date_: "Date",
     quoteRef: "Quote",

@@ -27,6 +27,7 @@ export {
 } from "./documents.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau, type VorschauZeile } from "./buchungsvorschau.ts";
+export { belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
 export { zeigtZahlungen } from "./zahlungen-karte.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";

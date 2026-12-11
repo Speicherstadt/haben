@@ -8,6 +8,7 @@ import {
   parseEuro,
   parseExchangeRate,
   PRIVATENTNAHME,
+  saetzeOhneVorsteuerabzug,
   teilleistungenProblem,
   usesUsefulLife,
   type BasisPoints,
@@ -70,6 +71,8 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     booked: locked,
     storedDeduction: data.document.vorsteuerAbzug,
     prozentAmBeleg: data.privatanteilAmBeleg,
+    // Wie beim Buchen nur aus Positionen mit Betrag (positionenFuerSpeichern)
+    saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(gefuellt(positionen))],
   };
   // Privatanteil in Prozent am festgeschriebenen Altbestand (vor den Positionen); neue Belege tragen ihn als Entnahme
   const privateShareAmBeleg = data.privatanteilAmBeleg ? data.document.privateShare : 0;
@@ -182,7 +185,15 @@ export function documentFieldErrors(f: DocumentFields, rowState: DocumentRows, f
         ...(p.parentKey === null
           ? []
           : [
-              [`position-privat-${p.key}`, zaehlen.has(p.parentKey) ? anteilFehler(positionVon(positionen, p), p, basis) : null],
+              [
+                `position-privat-${p.key}`,
+                zaehlen.has(p.parentKey)
+                  ? anteilFehler(positionVon(positionen, p), p, basis)
+                  : // Eingegebene Flächen unter einer leeren Position gingen beim Speichern still verloren
+                    p.flaeche && (p.flaeche.business.trim() || p.flaeche.total.trim())
+                    ? "Trag zuerst den Betrag der Position darüber ein."
+                    : null,
+              ],
               [
                 `position-privat-betrag-${p.key}`,
                 zaehlen.has(p.parentKey)

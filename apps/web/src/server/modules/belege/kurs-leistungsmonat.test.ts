@@ -84,7 +84,9 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
         const id = await beleg(eingabe());
         // Ohne Kurse wartet der Beleg auf den Oktober, nicht auf den November
         expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: null, net: 0 });
-        expect(await hinweise(id)).toEqual(["Umrechnungskurs für USD 10/2026 fehlt"]);
+        expect(await hinweise(id)).toEqual([
+          "Kurs für USD 10/2026 fehlt weiterhin; buchst du jetzt, wartet der Beleg darauf. Ruf die BMF-Kurse ab oder lade die BMF-Datei hoch (Einstellungen › Fremdwährung)",
+        ]);
 
         await stammdaten.storeExchangeRates(actor, [OKTOBER, NOVEMBER], "bmf");
         expect(await documents.applyPublishedRates(actor)).toBe(1);
@@ -126,22 +128,33 @@ describe.skipIf(!testDatabaseUrl)("Belege: Kurs nach dem Monat der Leistung (Pos
     expect((await documents.getDocument(amTag))!.document).toMatchObject({ exchangeRateDate: "2026-11-01" });
   });
 
-  it("ungebuchter Beleg mit dem Kurs des Belegmonats von vor dem Update: nicht damit gebucht, ohne Zutun umgestellt", async () => {
+  it("ungebuchter Beleg mit dem Kurs des Belegmonats von vor dem Update: nicht damit gebucht, wartet und wird ohne Zutun umgestellt", async () => {
     await reset();
     await stammdaten.storeExchangeRates(actor, [NOVEMBER], "bmf");
     // So hat Haben bisher gespeichert: Leistungszeitraum im Oktober, Kurs des Novembers
     const id = await beleg(eingabe({ serviceFrom: null, serviceTo: null }));
     await sql`update documents set service_from = '2026-10-07', service_to = '2026-10-19' where id = ${id}`;
     expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.150000", exchangeRateDate: "2026-11-01" });
-    expect(await hinweise(id)).toEqual(["Umrechnungskurs für USD 10/2026 fehlt (Monat der Leistung; der Kurs am Beleg ist der für 11/2026)"]);
-    await expect(documents.bookDocument(actor, id)).rejects.toThrow(/Umrechnungskurs für USD 10\/2026 fehlt/);
+    expect(await hinweise(id)).toEqual([
+      "Kurs für USD 10/2026 fehlt weiterhin; buchst du jetzt, wartet der Beleg darauf. Ruf die BMF-Kurse ab oder lade die BMF-Datei hoch (Einstellungen › Fremdwährung) (Monat der Leistung; der Kurs am Beleg ist der für 11/2026)",
+    ]);
+    // Der falsche Kurs des Novembers wird nicht benutzt: Der Beleg wartet auf den Oktober
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document).toMatchObject({ status: "wartend", lockedAt: null });
 
-    // Ohne neuen Abruf: Der nächste Lauf nimmt den Oktober, sobald er in der Tabelle steht, auch von Hand eingetragen
+    // Ein manuell eingetragener Kurs rechnet um; erst der BMF-Kurs löst die Buchung aus
     await stammdaten.storeExchangeRates(actor, [OKTOBER], "manuell");
     expect(await documents.applyPublishedRates(actor)).toBe(1);
-    expect((await documents.getDocument(id))!.document).toMatchObject({ exchangeRate: "1.120200", exchangeRateDate: "2026-10-01", net: NETTO_OKTOBER });
+    expect((await documents.getDocument(id))!.document).toMatchObject({
+      exchangeRate: "1.120200",
+      exchangeRateDate: "2026-10-01",
+      net: NETTO_OKTOBER,
+      status: "wartend",
+    });
+    await stammdaten.storeExchangeRates(actor, [OKTOBER], "bmf");
+    expect(await documents.applyPublishedRates(actor)).toBe(1);
+    expect((await documents.getDocument(id))!.document.status).toBe("gebucht");
     expect(await documents.applyPublishedRates(actor)).toBe(0);
-    await documents.bookDocument(actor, id);
   });
 
   it("Formular von vor dem Umstellen gespeichert: ohne Kurs bleibt der neue USt-Kurs, mit altem Kurs würde er eigener (#2138)", async () => {

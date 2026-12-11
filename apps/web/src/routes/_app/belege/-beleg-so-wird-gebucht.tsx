@@ -23,8 +23,14 @@ type Buchung = Extract<Ergebnis, { buchungen: unknown }>["buchungen"][number];
 /** Wartezeit nach einer Eingabe, bevor neu gerechnet wird */
 const NACH_EINGABE_MS = 300;
 
-export function SoWirdGebucht({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const [offen, setOffen] = useState(false);
+/** Ob der Abschnitt offen ist; die Seite hält es, damit er das Neuaufsetzen des Formulars nach dem Speichern übersteht */
+export interface Aufgeklappt {
+  offen: boolean;
+  setOffen: (offen: boolean) => void;
+}
+
+export function SoWirdGebucht({ f, data, aufgeklappt }: { f: DocumentFormState; data: Detail; aufgeklappt: Aufgeklappt }) {
+  const { offen, setOffen } = aufgeklappt;
   // Das Ergebnis mit der Eingabe, für die es gerechnet ist: Weicht sie ab, ist es veraltet
   const [stand, setStand] = useState<{ fuer: string; ergebnis: Ergebnis } | null>(null);
   const [ausgefallen, setAusgefallen] = useState(false);

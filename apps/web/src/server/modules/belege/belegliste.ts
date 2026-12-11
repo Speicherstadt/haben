@@ -4,6 +4,7 @@ import { belegAufteilungSql, belegKategorieSql, belegKontoSql } from "../../db/b
 import { db, schema } from "../../db/index.ts";
 import { belegeImZeitraum, filterBelege, sortiere, sucheBelege, type BelegAuswahl } from "../../../lib/belegliste.ts";
 import { keinBelegSql } from "./kein-beleg.ts";
+import { belegKursMonat } from "./kurs.ts";
 import { documentIdsByText } from "./search.ts";
 import { mitZahlungsstand } from "./zahlungsstand-liste.ts";
 
@@ -12,7 +13,7 @@ export const BELEGLISTE_GRENZE = 500;
 
 /** Auswahl der REST-API und des KI-Assistenten; jede Angabe muss genau passen */
 export interface DocumentListFilter {
-  status?: "neu" | "gebucht";
+  status?: "neu" | "gebucht" | "wartend";
   externalSource?: string;
   externalId?: string;
 }
@@ -54,6 +55,10 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
       recurringDocumentId: schema.documents.recurringDocumentId,
       /** Storniert am (#237); der Beleg bleibt gebucht */
       cancelledOn: schema.documentCancellations.date,
+      /** Was den Monat des Kurses bestimmt, für den Status „wartend“ */
+      serviceFrom: schema.documents.serviceFrom,
+      serviceTo: schema.documents.serviceTo,
+      reverseCharge: schema.documents.reverseCharge,
     })
     .from(schema.documents)
     .leftJoin(schema.documentCancellations, eq(schema.documentCancellations.documentId, schema.documents.id))
@@ -61,7 +66,12 @@ export async function listDocuments(filter: DocumentListFilter = {}, seite?: { l
     // Nur nach dem Hochladen, der neueste oben: Ändert sich der Status (ausgelesen, gebucht), bleibt die Zeile, wo sie ist (#1735)
     .orderBy(desc(schema.documents.uploadedAt), desc(schema.documents.id))
     .$dynamic();
-  return seite ? query.limit(seite.limit).offset(seite.offset) : query;
+  const rows = await (seite ? query.limit(seite.limit).offset(seite.offset) : query);
+  // Wartend: der Monat, auf dessen Kurs der Beleg wartet, für den Hinweis am Status
+  return rows.map(({ serviceFrom, serviceTo, reverseCharge, ...row }) => ({
+    ...row,
+    kursMonat: row.status === "wartend" ? belegKursMonat({ documentDate: row.documentDate, serviceFrom, serviceTo, reverseCharge }) : null,
+  }));
 }
 
 /** Zahl der Belege zur Auswahl, wie `listDocuments` ohne Seite sie lieferte */

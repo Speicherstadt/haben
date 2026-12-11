@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
+import { textfilterWechsel } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { Abrechnen } from "../../components/ServiceBillingOverview.tsx";
 import { AlleWaehlen, LeistungsFilter, LeistungsKopf, LeistungsSumme, LeistungsZeile, useAbrechnenAuswahl } from "../../components/ServiceEntryList.tsx";
@@ -79,9 +80,9 @@ function ServiceEntriesPage() {
     customers.find((c) => c.id === search.kunde),
     entries,
   );
-  const filter = (patch: Partial<Search>, replace = false) => {
+  const filter = (patch: Partial<Search>, texteingabe = false) => {
     auswahl.zuruecksetzen();
-    void navigate({ search: (prev) => ({ ...prev, ...patch }), replace, resetScroll: false });
+    void navigate({ search: (prev) => ({ ...prev, ...patch }), replace: texteingabe, resetScroll: false, state: texteingabe ? textfilterWechsel : undefined });
   };
 
   return (

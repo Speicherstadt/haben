@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   aktuelleSeite,
   type Drehung,
@@ -193,7 +193,7 @@ function Ersatz({
         {SEITEN_MELDUNG[grund]}
       </p>
       <div className="actions">
-        {grund === "stoerung" && (
+        {(grund === "stoerung" || grund === "ausgelastet") && (
           <button ref={erneut} type="button" className="btn" onClick={onErneut}>
             Erneut versuchen
           </button>
@@ -219,11 +219,14 @@ export function Seitenansicht({
   quelle,
   oeffnen,
   onWort,
+  wahl,
 }: {
   quelle: Seitenquelle;
   /** Adresse der Originaldatei */
   oeffnen: string;
   onWort?: WortKlick;
+  /** Zeile unter der Leiste, etwa die Wahl des Feldes für ein angeklicktes Wort */
+  wahl?: ReactNode;
 }) {
   const { rollen, setzen, innenbreite } = useRollbereich();
   const [versuch, setVersuch] = useState(0);
@@ -254,6 +257,7 @@ export function Seitenansicht({
   return (
     <div className="seitenansicht">
       <Leiste stand={seiten ? { aktuell: Math.min(aktuell, seiten.groessen.length), seiten: seiten.seiten } : null} ansicht={ansicht} oeffnen={oeffnen} />
+      {wahl && <div className="seiten-wahl">{wahl}</div>}
       <div
         ref={setzen}
         className="seiten-rollen"

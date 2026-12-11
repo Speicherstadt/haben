@@ -50,6 +50,7 @@ import { bankverbindungFuerEntwurf, uebernommeneBankverbindung } from "./beleg-b
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
+import { activeDeliveryNote } from "./delivery-note-changes.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
 import type { Invoice } from "./invoices.ts";
@@ -572,14 +573,18 @@ async function lockQuote(tx: Tx, id: string): Promise<Quote> {
   return quote;
 }
 
-/** Nummer eines festgeschriebenen Lieferscheins zu einer Auftragsbestätigung des Angebots (#2479), sonst null */
+/**
+ * Nummer eines festgeschriebenen Lieferscheins zu einer Auftragsbestätigung des Angebots (#2479), sonst null. Ein stornierter
+ * oder ersetzter hält die Antwort nicht mehr fest (#2711): Er zählt auch nicht mehr als geliefert.
+ */
 async function deliveredNote(tx: Tx, quoteId: string): Promise<string | null> {
+  const notes = schema.deliveryNotes;
   const [row] = await tx
-    .select({ number: schema.deliveryNotes.number })
-    .from(schema.deliveryNotes)
-    .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, schema.deliveryNotes.orderConfirmationId))
-    .where(eq(schema.orderConfirmations.quoteId, quoteId))
-    .orderBy(asc(schema.deliveryNotes.createdAt))
+    .select({ number: notes.number })
+    .from(notes)
+    .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, notes.orderConfirmationId))
+    .where(and(eq(schema.orderConfirmations.quoteId, quoteId), activeDeliveryNote("delivery_notes")))
+    .orderBy(asc(notes.createdAt))
     .limit(1);
   return row?.number ?? null;
 }

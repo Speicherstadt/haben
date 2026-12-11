@@ -3179,6 +3179,90 @@
       "when": 1796795904257,
       "tag": "0453_cent_bigint",
       "breakpoints": true
+    },
+    {
+      "idx": 454,
+      "version": "7",
+      "when": 1796824917721,
+      "tag": "0454_belege_wartend",
+      "breakpoints": true
+    },
+    {
+      "idx": 455,
+      "version": "7",
+      "when": 1796832544636,
+      "tag": "0455_audit_nur_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 456,
+      "version": "7",
+      "when": 1796850933128,
+      "tag": "0456_regelbesteuerung_ab",
+      "breakpoints": true
+    },
+    {
+      "idx": 457,
+      "version": "7",
+      "when": 1796850939015,
+      "tag": "0457_regelbesteuerung_ab_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1796881260188,
+      "tag": "0458_dauerbelege_ohne_prozent",
+      "breakpoints": true
+    },
+    {
+      "idx": 459,
+      "version": "7",
+      "when": 1796884445907,
+      "tag": "0459_positionen_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796889544907,
+      "tag": "0460_meldezeitpunkt_ig_lieferung",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1796905888202,
+      "tag": "0461_lieferschein_storno",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1796905898010,
+      "tag": "0462_lieferschein_storno_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796908413986,
+      "tag": "0463_vermerk_alte_buchhaltung",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796974212585,
+      "tag": "0464_elster_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1796974219473,
+      "tag": "0465_elster_jobs_trigger",
+      "breakpoints": true
     }
   ]
 }

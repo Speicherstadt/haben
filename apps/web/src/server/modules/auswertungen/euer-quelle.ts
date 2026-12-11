@@ -38,8 +38,11 @@ export async function euerAusDemJournal(year: number, q: Db | Tx, { ohneManuelle
     year,
     summen,
     { einnahmen: monate.map((m) => monat(m, true)), ausgaben: monate.map((m) => monat(m, false)) },
-    summe.bewirtungNichtAbziehbar,
-    summe.gewerbesteuerNichtAbziehbar,
+    {
+      bewirtungNichtAbziehbar: summe.bewirtungNichtAbziehbar,
+      geschenkeNichtAbziehbar: summe.geschenkeNichtAbziehbar,
+      gewerbesteuerNichtAbziehbar: summe.gewerbesteuerNichtAbziehbar,
+    },
     offen ? await depreciationForEuer(year, q) : undefined,
     offen ? await withdrawalsForEuer(year, q) : undefined,
   );

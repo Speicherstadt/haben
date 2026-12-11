@@ -15,11 +15,10 @@ import { hinzurechnungStandardkonto } from "./koerperschaft.ts";
  * Taxonomie verlangt mehr Gliederung als der Kleinst-Abschluss (hgb.ts): Umsatzerlöse nach Umsatzsteuertatbestand,
  * sonstige Aufwendungen nach Art, Anlagen nach Bilanzposition für den Anlagenspiegel.
  *
- * Die Konten, die Haben selbst bucht, und die der Gewerbesteuer-Hinzurechnung (ebilanz-hinzurechnung.ts) haben eine feste
- * Position (KONTEN). Für alle anderen gilt die Auffangposition des Kleinst-Postens, den der DATEV-Kontenrahmen dem Konto
- * gibt („nicht zuordenbar“ bzw. „übrige“, AUFFANG); für Anlagen,
- * Eigenkapital und Steuern gibt es keine, dort muss das Konto zugeordnet sein. Die Positionen sind Blätter der
- * Rechenregeln der Taxonomie; das prüft packages/elster/src/ebilanz/zuordnung.test.ts gegen den Taxonomie-Auszug.
+ * Die Konten, die Haben selbst bucht, und die der Gewerbesteuer-Hinzurechnung (ebilanz-hinzurechnung.ts) haben eine feste Position
+ * (KONTEN). Für alle anderen gilt die Auffangposition des Kleinst-Postens, den der DATEV-Kontenrahmen dem Konto gibt („nicht zuordenbar“
+ * bzw. „übrige“, AUFFANG); für Anlagen, Eigenkapital und Steuern gibt es keine, dort muss das Konto zugeordnet sein. Die Positionen sind
+ * Blätter der Rechenregeln der Taxonomie; das prüft packages/elster/src/ebilanz/zuordnung.test.ts gegen den Taxonomie-Auszug.
  */
 
 const IS = "is.netIncome.regular.operatingTC";
@@ -64,6 +63,7 @@ const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> = {
   bewirtung: `${OC}.limitedDeductible.entertainment.other`,
   // Bis 50 € je Empfänger und Jahr abziehbar (§ 4 Abs. 5 Nr. 1 EStG), so die Kategorie
   geschenke: `${OC}.limitedDeductible.gifts.deductible`,
+  geschenkeNichtAbziehbar: `${OC}.limitedDeductible.gifts.nondeductible`, // wie 4635/6620 in ERTRAGSTEUERN (#2474)
   beratung: `${OC}.legalConsulting`,
   buchfuehrung: `${OC}.legalConsulting`,
   // Mit oder ohne Vorsteuer, je nach Beleg

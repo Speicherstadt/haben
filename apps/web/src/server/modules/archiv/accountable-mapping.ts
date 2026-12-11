@@ -35,6 +35,9 @@ const CATEGORY_BY_ACCOUNT: Record<string, ExpenseCategory> = {
   "4676": "uebernachtung",
   "4910": "porto",
   "4600": "werbung",
+  "4635": "geschenkeNichtAbziehbar",
+  // SKR04 (die übrigen Konten hier sind SKR03); Vorrang hat ohnehin die Kategorie aus Daten.xlsx
+  "6620": "geschenkeNichtAbziehbar",
   "4945": "fortbildung",
   "4940": "literatur",
   "4805": "reparatur",
@@ -45,8 +48,9 @@ const CATEGORY_BY_ACCOUNT: Record<string, ExpenseCategory> = {
 /** Aus dem Buchungstext grob ableiten, wenn das Konto unbekannt ist (wie legacy-open.ts für Lexoffice) */
 const CATEGORY_HINTS: [RegExp, ExpenseCategory][] = [
   [/bewirtung/i, "bewirtung"],
-  // Nur abziehbare Geschenke; „Geschenke über 50 €“ bzw. „nicht abzugsfähig“ fallen nicht darunter
+  // Nur abziehbare Geschenke; „Geschenke über 50 €“ bzw. „nicht abzugsfähig“ sind nicht abziehbar (#2474)
   [/^(?!.*(über|nicht abz)).*geschenk/i, "geschenke"],
+  [/geschenk/i, "geschenkeNichtAbziehbar"],
   [/software|lizenz/i, "software"],
   [/hosting|server|cloud|edv|it-/i, "edv"],
   [/hardware|gwg|geringwertig/i, "hardware"],

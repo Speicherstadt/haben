@@ -9,7 +9,7 @@ import { documentLastSettledOn, paidByTarget } from "../rechnungen/index.ts";
  * Für alle Zeilen vor dem Sortieren, weil die Liste nach dem angezeigten Wort sortiert: drei Abfragen über alle Bankbelege
  * (welche es sind, Erledigtes, letzter Tag), ohne Liste von IDs als Parameter, damit auch sehr viele Belege gehen.
  */
-export async function mitZahlungsstand<T extends { id: string; status: "neu" | "gebucht"; cancelledOn: string | null; gross: number | null }>(
+export async function mitZahlungsstand<T extends { id: string; status: "neu" | "gebucht" | "wartend"; cancelledOn: string | null; gross: number | null }>(
   rows: T[],
 ): Promise<(T & { zahlung: BelegZahlung | null })[]> {
   const gebucht = new Set(rows.filter((r) => r.status === "gebucht" && r.cancelledOn === null).map((r) => r.id));

@@ -129,6 +129,18 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen (Postgres)", () => {
     expect((await invoices.createDraft(actor, draft())).intro).toBe("");
   });
 
+  it("Entwurf übernimmt bei gleichem Kurswert die BMF-Herkunft", async () => {
+    const stammdaten = await import("../stammdaten/index.ts");
+    const kurs = { currency: "USD", month: "2026-09", rate: "1.25" };
+    await stammdaten.storeExchangeRates(actor, [kurs], "manuell");
+    const entwurf = await invoices.createDraft(actor, { ...draft(), currency: "USD" });
+    expect(entwurf).toMatchObject({ exchangeRateSource: "ust_vorlaeufig", net: 76_000, tax: 14_440 });
+    await stammdaten.storeExchangeRates(actor, [kurs], "bmf");
+    expect(await invoices.applyPublishedRatesToDrafts(actor)).toBe(1);
+    const geladen = (await invoices.getInvoice(entwurf.id))!.invoice;
+    expect(geladen).toMatchObject({ exchangeRateSource: "ust", exchangeRate: "1.250000", net: 76_000, tax: 14_440 });
+  });
+
   it("Fremdwährung: USt-Kurs des Leistungsmonats, Steuer in Euro in PDF und XML, gebucht in Euro; Storno mit demselben Kurs", async () => {
     // Mit deutscher Umsatzsteuer nur bei Soll-Versteuerung (siehe nächster Test)
     await sql`update company set versteuerung = 'soll'`;

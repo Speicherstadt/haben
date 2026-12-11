@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ABZUG_AUS, AMAZON_PORT, DURCHLAEUFE, HAUPTPROJEKTE, MIT_DATEN, NACHTLAUF_TEILE, portFuer, projekteFuerTeil, TEILE } from "../../e2e/durchlaeufe.ts";
+import * as durchlaeufe from "../../e2e/durchlaeufe.ts";
 
 // Feste Verteilung der Ende-zu-Ende-Tests auf die Teile der CI (#1742)
 describe("TEILE", () => {
@@ -16,6 +17,18 @@ describe("TEILE", () => {
   it("trennt Abschlussserver, Amazonserver und nachgebauten Amazon-Dienst", () => {
     const ports = [portFuer("abschlusskontrollen"), portFuer("amazon-abruf"), AMAZON_PORT];
     expect(new Set(ports).size).toBe(ports.length);
+  });
+
+  it("belegt über E2E_PORT nicht mehr Ports, als Skill checks parallelen Agenten zuteilt", () => {
+    // Agenten nehmen je ein Hundert ab 4100 und verlassen sich auf die Zahl im Skill: Ein Port darüber trifft den nächsten
+    const skill = readFileSync(new URL("../../../../.agents/skills/checks/SKILL.md", import.meta.url), "utf8");
+    const bis = Number(skill.match(/`E2E_PORT` belegt bis zu (\d+) Ports darüber/)?.[1]);
+    const nachgebaut = Object.entries(durchlaeufe).flatMap(([name, port]) =>
+      name.endsWith("_PORT") && typeof port === "number" ? [port - durchlaeufe.PORT] : [],
+    );
+    expect(nachgebaut.length).toBeGreaterThan(0);
+    expect(Math.max(...Object.values(DURCHLAEUFE), ...nachgebaut)).toBe(bis);
+    expect(bis).toBeLessThan(100);
   });
 
   it("ordnet jedes Kernprojekt genau einem Teil zu, „ablauf“ einmal im Vorlauf, „abzug“ im Vorlauf und jedem mit-daten-Teil", () => {

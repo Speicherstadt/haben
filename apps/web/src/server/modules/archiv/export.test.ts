@@ -92,6 +92,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
     await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, contact_id, order_confirmation_id, document, pdf) values
       ('LS-2026-001', 2026, 1, '2026-09-10', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Lieferschein")}),
       ('LS-2027-001', 2027, 1, '2027-01-04', ${contact.id}, ${ab!.id}, ${lieferschein}::jsonb, ${Buffer.from("%PDF-Folgejahr")})`;
+    // Ersatz und Storno (#2711): Beide bleiben im Archiv, die Übersicht nennt Ersatz und Tag
+    await sql`insert into delivery_notes (number, number_year, number_counter, issue_date, contact_id, order_confirmation_id, replaces_id, document, pdf)
+      values ('LS-2026-002', 2026, 2, '2026-09-11', ${contact.id}, ${ab!.id},
+        (select id from delivery_notes where number = 'LS-2026-001'), ${lieferschein}::jsonb, ${Buffer.from("%PDF-Ersatz")})`;
+    await sql`insert into delivery_note_cancellations (delivery_note_id, date)
+      select id, '2026-09-13' from delivery_notes where number = 'LS-2026-002'`;
 
     const upload = async (bytes: Uint8Array, supplierName: string, documentDate: string) => {
       const { id } = await documents.uploadDocument(actor, { bytes, filename: "quittung foto.jpg" });
@@ -215,11 +221,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
 
   it("nimmt die festgeschriebenen Lieferscheine des gewählten Jahres auf (#2479)", () => {
     const pdf = files["lieferscheine/LS-2026-001.pdf"];
+    const ersatz = files["lieferscheine/LS-2026-002.pdf"];
     expect(text(pdf)).toBe("%PDF-Lieferschein");
+    expect(text(ersatz)).toBe("%PDF-Ersatz");
     expect(files["lieferscheine/LS-2027-001.pdf"]).toBeUndefined();
-    expect(text(files["lieferscheine/lieferscheine.csv"])).toContain(
-      `LS-2026-001;2026-09-10;2026-09-10;Nordwerk Software GmbH;AB-2026-001;${sha256(pdf!)};LS-2026-001.pdf;`,
-    );
+    const csv = text(files["lieferscheine/lieferscheine.csv"]);
+    expect(csv).toContain(`LS-2026-001;2026-09-10;2026-09-10;Nordwerk Software GmbH;AB-2026-001;;LS-2026-002;${sha256(pdf!)};LS-2026-001.pdf;`);
+    expect(csv).toContain(`LS-2026-002;2026-09-11;2026-09-10;Nordwerk Software GmbH;AB-2026-001;2026-09-13;;${sha256(ersatz!)};LS-2026-002.pdf;`);
   });
 
   it("enthält die erwartete Dateistruktur", () => {
@@ -231,6 +239,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
         "auftragsbestaetigungen/AB-2026-001.pdf",
         "auftragsbestaetigungen/auftragsbestaetigungen.csv",
         "lieferscheine/LS-2026-001.pdf",
+        "lieferscheine/LS-2026-002.pdf",
         "lieferscheine/lieferscheine.csv",
         `rechnungen/${invoice.number}.pdf`,
         `rechnungen/${invoice.number}.xml`,

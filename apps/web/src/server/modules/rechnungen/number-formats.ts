@@ -4,6 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
+import { seedCustomerCirclesFromForeign } from "./fremdnummer-kreis.ts";
 import { counterContacts, lockNumbering, seedCustomerCircles, startRunning, type NumberKind } from "./number-counter.ts";
 
 /** Nummernformate für Rechnungen und Angebote; sie gelten für alles, was ab dann festgeschrieben wird */
@@ -77,6 +78,8 @@ export async function putNumberFormats(
     await lockNumbering(tx, "angebot", 0, null);
   }
   if (seedInvoices) await seedCustomerCircles(tx, "rechnung", invoiceRunning);
+  // Fremdrechnungen, deren Nummer im neuen Format eine Kundennummer trägt, gehören ab jetzt deren Kundenkreis (#2569)
+  if (invoicePerCustomer && !current.invoiceCounterPerCustomer) await seedCustomerCirclesFromForeign(tx, invoice, invoiceRunning);
   if (seedQuotes) await seedCustomerCircles(tx, "angebot", quoteRunning);
   // Läuft der Zähler durch, bekommt jeder Kreis eine Zeile für den Kreis 0: neu eingeschaltet oder der Kundenkreis
   // neu dazu, je hinter der letzten Nummer des jüngsten Jahres desselben Kreises (startRunning, #1426). Kontakte

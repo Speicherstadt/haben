@@ -19,5 +19,13 @@
 - **Geld und Zahlen:** ganze Cent, Basispunkte, Tausendstel; keine `parseFloat`, `toFixed`, `Number(…)`, `/ 100` oder `* 1.19` an Beträgen.
 - **GoBD:** keine bestehende Migration geändert (`git diff --name-status origin/main...pr-<nr> -- apps/web/drizzle`: nur `A`), `drizzle/meta/` nicht von Hand, keine Spalte einer versiegelten Tabelle umbenannt/gelöscht/neu berechnet, kein Trigger gelockert; neue Tabellen mit Audit-Trigger und wo nötig `TRUNCATE`-Trigger; Schreiben über `withActor`; Korrekturen als neue Datensätze; vorhandene GoBD-Bausteine nutzen (`grep` im Diff nach `audit_log`, `sha256`/`createHash`, neuen Trigger-Funktionen; `docs/entwicklung.md`, „GoBD-Bausteine gibt es einmal“).
 - **Doku & Belegvorlagen:** neue Seiten mit `description:` und in `mkdocs.yml`; bei neuen Feldern der Belegvorlagen Feldvertrag und `bun scripts/feldvertrag/schreiben.ts` gelaufen, kein Feld einer veröffentlichten Version entfernt, umbenannt oder umgetypt.
-- **Übrige Konventionen:** Geheimnisse nur in `ciphertext`, ERiC nur im Kindprozess, Server-Funktionen dünn, neue Namen nach ihren Nachbarn (`docs/entwicklung.md`, Konventionen, „Namen“).
+- **Übrige Konventionen:** Geheimnisse nur in `ciphertext`, ERiC nur im Kindprozess, Server-Funktionen dünn.
+- **Namen** (`docs/entwicklung.md`, Konventionen, „Namen“): Neue Namen in Haben besonders hier ansehen:
+    - Spalten in `apps/web/src/server/db/schema.ts` und `auth-schema.ts`
+    - Werte in `pgEnum(`, `enum: [`, `check(… in (…))` und `z.enum([`, dazu die Konstante hinter `enum: KONSTANTE` oder `z.enum(KONSTANTE)` (etwa `PRICE_MODES` in `packages/core`): Ein neuer Wert dort ändert Schema und REST-API, ohne dass diese Dateien im Diff stehen
+    - REST-API unter `apps/web/src/server/modules/api/`
+    - MCP-Werkzeuge in `apps/web/src/server/modules/mcp/tools.ts`
+    - Feldvertrag in `packages/dokumente/src/layout-schema.ts`
+
+  Schema, REST-API, MCP und Feldvertrag sind in Haben die Schnittstellen nach `references/regeln.md`, „Namen“. MCP hat anders als die REST-API keine Version: Ein umbenanntes Werkzeug bricht bestehende Aufrufe, der alte Name bliebe nur als zweiter Name.
 - **Roadmap:** Ablehnungsgründe nach `docs/roadmap.md` („Bewusst nicht“).

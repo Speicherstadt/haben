@@ -17,6 +17,8 @@ import {
   usesUsefulLife,
   ustIdAufbauProblem,
   ustIdProblem,
+  saetzeOhneVorsteuerabzug,
+  vorsteuerabzugProblem,
   type AssetKind,
   type AssetMethod,
   type BasisPoints,
@@ -112,7 +114,7 @@ export function bookingIssues(
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  company?: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">,
+  company?: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean },
 ): string[] {
   // Mit der Firma wie die Belegseite: Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung § 24 (#696)
   const issues = company ? pageBookingIssues(doc, amounts, todayDate, positionen, company) : bookingIssueList(doc, amounts, todayDate, positionen);
@@ -137,18 +139,29 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
 
 /**
  * Hinweise „Vor dem Buchen“ für die Belegseite: wie bookingIssueList, der Vorsteuerabzug zum eigenen Satz aber nach der Firma
- * wie beim Buchen (abziehbarerAnteil). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
+ * wie beim Buchen (abziehbarerAnteil, wirksameVorsteuer: ein Satz mit nicht abziehbaren Geschenken nie). Ein Kleinunternehmer braucht für 7,8 % keine Bestätigung, also zeigt die Seite keine
  */
 export function pageBookingIssues(
   doc: Document,
   amounts: DocumentAmount[],
   todayDate: string,
   positionen: readonly Belegposition[],
-  company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug">,
+  company: Pick<Company, "rechtsform" | "kleinunternehmer" | "ohneVorsteuerabzug"> & { tageskurs?: boolean },
 ): BookingIssue[] {
   const customAmount = amounts.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, todayDate), Boolean(doc.reverseCharge)));
-  const deductible = customAmount ? abziehbarerAnteil(company, customAmount.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil)) > 0 : false;
-  return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible);
+  const anteil = anteilNachFirma(company, doc, amounts);
+  const deductible = customAmount && !saetzeOhneVorsteuerabzug(positionen).has(customAmount.taxRate) ? anteil(customAmount.taxRate) > 0 : false;
+  return bookingIssueList(doc, amounts, todayDate, positionen, company.rechtsform, undefined, deductible, company.tageskurs, anteil);
+}
+
+/** Anteil je Satz nach Firma und Angabe am Beleg, wie wirksameVorsteuer ihn ohne nicht abziehbare Geschenke setzt */
+function anteilNachFirma(
+  company: Pick<Company, "kleinunternehmer" | "ohneVorsteuerabzug">,
+  doc: Pick<Document, "vorsteuerAnteil">,
+  amounts: readonly Pick<DocumentAmount, "taxRate" | "vorsteuerAnteil">[],
+): (taxRate: BasisPoints) => BasisPoints {
+  return (taxRate) =>
+    abziehbarerAnteil(company, amounts.find((a) => a.taxRate === taxRate)?.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil));
 }
 
 /**
@@ -167,6 +180,11 @@ export function bookingIssueList(
    * Vorgabe ohne Abzug) weiß es erst, wer sie kennt
    */
   vorsteuerAbzug?: boolean,
+  /** Gestatteter Tageskurs: Auf den Monatskurs des BMF wartet kein Beleg, er braucht seinen eigenen Kurs */
+  tageskurs = false,
+  /** Abziehbarer Anteil je Satz ohne die Geschenke (anteilNachFirma); ohne Firma nach der Angabe am Beleg, sonst voll */
+  anteil: (taxRate: BasisPoints) => BasisPoints = (taxRate) =>
+    amounts.find((a) => a.taxRate === taxRate)?.vorsteuerAnteil ?? doc.vorsteuerAnteil ?? VOLLER_ABZUG,
 ): BookingIssue[] {
   const issues: BookingIssue[] = [];
   const add = (...texts: string[]) => issues.push(...texts.map((text) => ({ text })));
@@ -191,8 +209,11 @@ export function bookingIssueList(
   if (!doc.supplierName) add("Lieferant fehlt");
   if (!doc.documentDate) add("Belegdatum fehlt");
   add(...kontierungIssues(doc, amounts, positionen, rechtsform));
+  // Nicht abziehbare Geschenke (#2474): ohne Vorsteuer zu ihrem Satz, nicht mit § 13b oder Erwerb
+  const ohneAbzug = vorsteuerabzugProblem(positionen, doc.reverseCharge, anteil);
+  if (ohneAbzug) add(ohneAbzug);
   const foreign = doc.currency !== "EUR";
-  const kurs = foreign ? kursHinweis(doc, todayDate) : null;
+  const kurs = foreign ? kursHinweis(doc, todayDate, tageskurs) : null;
   if (kurs) issues.push({ text: kurs, feld: "exchangeRate" });
   if (foreign && amounts.some((a) => a.originalNet === null || a.originalTax === null)) add(`Beträge in ${doc.currency} fehlen`);
   // Bei Fremdwährung zählen die Beträge laut Beleg; ohne Kurs stehen die Euro-Beträge noch auf 0
@@ -218,6 +239,8 @@ export function bookingIssueList(
     const net = amounts.reduce((s, a) => s + a.net, 0);
     if (!doc.asset) add("Angaben zur Anlage fehlen");
     else if (doc.privateShare > 0 || positionen.some(istEntnahme)) add("Ein Privatanteil bei Anlagegütern wird nicht unterstützt");
+    // In Fremdwährung ohne Kurs stehen die Euro-Beträge noch auf 0: Betrag und AfA prüft erst die Buchung mit Kurs
+    else if (foreign && !doc.exchangeRate) return issues;
     else if (net <= 0) add("Gutschriften zu Anlagen werden nicht unterstützt");
     // Am Tag, an dem Haben die Anlage anschafft: beim Erwerb mit später Rechnung nicht das Belegdatum (#2139)
     else if (doc.documentDate) add(...assetIssues(documentScheduleAsset(doc.asset, buchungstag ?? belegBuchungstag(doc), net)));
@@ -265,9 +288,22 @@ export async function pruefeBuchungsreife(
   company: Company,
   wirksameBetraege: readonly { taxRate: BasisPoints; vorsteuerAnteil: number }[],
   buchungstag: string | null,
+  /** Der Beleg soll auf den noch nicht veröffentlichten Kurs warten: Hinweise zum Kurs halten nicht an */
+  kursAbwarten = false,
 ): Promise<void> {
   const customAmount = wirksameBetraege.find((a) => isCustomRate(a.taxRate, taxRateDate(doc, today()), Boolean(doc.reverseCharge)));
-  const vorab = bookingIssueList(doc, amounts, today(), positionen, company.rechtsform, buchungstag, (customAmount?.vorsteuerAnteil ?? 0) > 0);
+  const alle = bookingIssueList(
+    doc,
+    amounts,
+    today(),
+    positionen,
+    company.rechtsform,
+    buchungstag,
+    (customAmount?.vorsteuerAnteil ?? 0) > 0,
+    company.tageskurs,
+    anteilNachFirma(company, doc, amounts),
+  );
+  const vorab = kursAbwarten ? alle.filter((issue) => issue.feld !== "exchangeRate") : alle;
   const issues = vorab.map((issue) => issue.text);
   const eine = einzigePosition(positionen);
   const category = belegKategorie(positionen);

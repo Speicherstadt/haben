@@ -121,6 +121,7 @@ export const ERKLAERTE_ZEILEN = {
     // Im Vordruck steht das Arbeitszimmer vor der Tagespauschale
     ...EUER_AUSGABEN.flatMap((field) => (field === "tagespauschale" ? [EUER_ARBEITSZIMMER, euerZeile(field)] : [euerZeile(field)])),
     // Die nicht abziehbaren Teile stehen im Vordruck bei den beschränkt abziehbaren Ausgaben und zählen nicht zur Summe
+    euerZeile("geschenkeNichtAbziehbar"),
     euerZeile("bewirtungNichtAbziehbar"),
     euerZeile("gewerbesteuerNichtAbziehbar"),
     ...EUER_IAB_KORREKTUREN.map(euerZeile),

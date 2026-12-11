@@ -53,6 +53,7 @@ export const FELDER = {
       "bundesland",
       "versteuerung",
       "kleinunternehmer",
+      "regelbesteuerungAb",
       "ohneVorsteuerabzug",
       "kontenrahmen",
       "rechtsform",

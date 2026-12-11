@@ -12,6 +12,7 @@ import { orderReferenceValues } from "./OrderReferenceFields.tsx";
 import { toPlanRows } from "./PaymentPlanFields.tsx";
 import { toSkontoRows } from "./SkontoFields.tsx";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
+import { useEditorAbschnitte } from "./use-invoice-editor-abschnitte.ts";
 
 // Eingabestand des Editors: Props mit Vorgaben, Felder, Dialoge und die Markierung „geändert“
 
@@ -47,7 +48,9 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const showError = (key: number) => attempted || touched.has(key);
   const markTouched = (key: number) => setTouched((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   const ownAction = useAction();
-  const { busy, notice, setNotice, run } = sharedAction ?? ownAction;
+  const { busy, notice, setNotice, run: runAction } = sharedAction ?? ownAction;
+  /** Eingeklappte Abschnitte (#2457), dazu `run`, das bei einem Feldfehler vom Server den Abschnitt des Felds aufklappt */
+  const abschnitte = useEditorAbschnitte({ initial, kind, steuer, busy, runAction });
   // Die Felder sind gesperrt, solange `busy` gilt (InvoiceEditor); nach einem Fehler steht der Fokus wieder im Feld
   useFokusNachSperre(busy);
   const [confirming, setConfirming] = useState(false);
@@ -107,7 +110,6 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     busy,
     notice,
     setNotice,
-    run,
     confirming,
     setConfirming,
     umsatzwarnung,
@@ -121,6 +123,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     setArbeitskostenAusweisen,
     groupedNumbering,
     setGroupedNumbering,
+    ...abschnitte,
   };
 }
 
@@ -151,7 +154,7 @@ function editorProps({
   tageskurs = false,
   rateInfo = null,
   companySkonto = [],
-  attachments = null,
+  attachments,
   planTemplates = [],
   mandates = [],
   contactPersons = [],

@@ -83,7 +83,7 @@ export const documentPreviewSchema = z.object({
   validUntil: date.nullable(),
   serviceFrom: date.nullable(),
   serviceTo: date.nullable(),
-  // Beim Tippen steht hier auch „14 Tage“ oder „-“; dann zählt das Rechnungsdatum, wie im Editor
+  // Unfertige Feldtexte kommen als 0 an; ein leeres dueDate hält ihre Fälligkeit in der Vorschau leer
   paymentTermDays: z.number().int().min(0).max(1000).catch(0),
   contactId: z.uuid().nullable(),
   /** Ansprechpartner des Kunden (#424), für die Zeile „z. Hd.“ in der Vorschau */
@@ -197,7 +197,7 @@ function invoiceDocument(
     format: "zugferd",
     number: input.number,
     issueDate: input.issueDate,
-    dueDate: input.dueDate || input.issueDate,
+    dueDate: input.dueDate,
     paymentTermDays: input.paymentTermDays,
     ...(input.kind === "rechnung" && input.skonto.length > 0 ? { skonto: input.skonto } : {}),
     ...(input.serviceFrom ? { serviceFrom: input.serviceFrom } : {}),
@@ -290,20 +290,21 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
 export async function documentPreview(input: Input): Promise<DocumentPreview> {
   const [company, stored, buyer] = await Promise.all([loadCompany(), loadLetterhead(), previewBuyer(input.contactId, input.contactPersonId)]);
   const letterhead = withDesign(stored, input.design);
-  const dueDate = input.dueDate || input.issueDate;
-  const directDebit = await directDebitFor(
-    {
-      kind: input.kind,
-      contactId: input.contactId,
-      currency: input.currency,
-      dueDate,
-      skonto: input.skonto,
-      paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
-      sepaMandateId: input.sepaMandateId,
-    },
-    company,
-    db,
-  );
+  const directDebit = input.dueDate
+    ? await directDebitFor(
+        {
+          kind: input.kind,
+          contactId: input.contactId,
+          currency: input.currency,
+          dueDate: input.dueDate,
+          skonto: input.skonto,
+          paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",
+          sepaMandateId: input.sepaMandateId,
+        },
+        company,
+        db,
+      )
+    : undefined;
   const seller = await draftSeller(db, company, {
     bankverbindungId: input.bankverbindungId,
     paymentMethod: input.sepaMandateId ? "lastschrift" : "ueberweisung",

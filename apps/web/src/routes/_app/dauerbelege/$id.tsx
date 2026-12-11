@@ -9,6 +9,7 @@ import { formatDate, formatDateTime, formatSize } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { changeDauerbelegStatus, getDauerbelegDetail, removeDauerbeleg, saveDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { HistorieAngaben } from "./-historie.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/$id")({
   loader: ({ params }) => getDauerbelegDetail({ data: params.id }),
@@ -145,8 +146,7 @@ function DauerbelegDetailPage() {
                 {belege.map((beleg) => (
                   <Link key={beleg.id} to="/belege/$id" params={{ id: beleg.id }} className="table-row recurring-history-cols">
                     <div className="small">{beleg.documentDate ? formatDate(beleg.documentDate) : "–"}</div>
-                    <div className="small">{beleg.cancelledOn ? "Storniert" : beleg.status === "gebucht" ? "Gebucht" : "Zu prüfen"}</div>
-                    <div className="num">{formatEuro(beleg.gross)}</div>
+                    <HistorieAngaben {...beleg} />
                   </Link>
                 ))}
               </div>

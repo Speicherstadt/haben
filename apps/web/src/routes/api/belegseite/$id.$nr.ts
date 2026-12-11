@@ -20,10 +20,11 @@ const nichtGefunden = () => new Response("Nicht gefunden", { status: 404 });
 export const Route = createFileRoute("/api/belegseite/$id/$nr")({
   server: {
     handlers: {
-      GET: lesend<"id" | "nr">(async ({ request, params }) => {
+      GET: lesend<"id" | "nr">(async ({ request, params }, user) => {
         const angaben = eingabe.safeParse({ ...params, breite: new URL(request.url).searchParams.get("breite") ?? BILDBREITEN[0] });
         if (!angaben.success) return nichtGefunden();
-        const bild = await belegSeitenbild(angaben.data.id, angaben.data.nr, angaben.data.breite);
+        const bild = await belegSeitenbild(user.id, angaben.data.id, angaben.data.nr, angaben.data.breite);
+        if (bild === "ausgelastet") return new Response("Vorschau ausgelastet", { status: 429, headers: { "Cache-Control": "no-store" } });
         if (!bild) return nichtGefunden();
         return new Response(new Uint8Array(bild.bytes), {
           headers: {

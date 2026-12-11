@@ -175,8 +175,7 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
 async function bestandPruefen(form: VermerkForm, year: number, transferTicket: string): Promise<void> {
   const [closed] = await db.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   if (KAPG_FORMS.has(form) && !closed) throw new AnnualError(`Die ${FORM_LABEL[form]} lässt sich erst vermerken, wenn ${year} abgeschlossen ist.`);
-  if (closed && !KAPG_FORMS.has(form))
-    throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
+  if (closed && form === "euer") throw new AnnualError(`Das Jahr ${year} ist abgeschlossen; eine Abgabe außerhalb von Haben lässt sich nicht mehr vermerken.`);
   const [schonVermerkt] = await db
     .select({ id: schema.annualSubmissions.id })
     .from(schema.annualSubmissions)
@@ -200,9 +199,11 @@ async function bestandPruefen(form: VermerkForm, year: number, transferTicket: s
 /**
  * Vermerkt die Abgabe außerhalb von Haben. Unter derselben Sendesperre wie die Übermittlung über ERiC, damit nicht beide
  * zugleich festschreiben. Je Formular und Jahr ist nur ein Vermerk möglich; ein Transferticket gehört zu genau einer
- * Erklärung, nur Anlage EÜR und ein älterer Vermerk der Einkommensteuererklärung desselben Jahres teilen sich eins. Ein abgeschlossenes Jahr bleibt unverändert und nimmt keinen Vermerk mehr auf.
- * Ausnahme sind Körperschaft- und Gewerbesteuer: Sie bauen auf dem Jahresabschluss auf und lassen sich wie die Übermittlung
- * (submitKapg) erst vermerken, wenn das Jahr abgeschlossen ist; der Vermerk ändert daran nichts.
+ * Erklärung, nur Anlage EÜR und ein älterer Vermerk der Einkommensteuererklärung desselben Jahres teilen sich eins.
+ * Die Umsatzsteuererklärung lässt sich auch nach dem Jahresabschluss vermerken (#2232), Körperschaft- und
+ * Gewerbesteuer wie bei der Übermittlung erst danach. Der Abschluss schreibt die Buchungen des Jahres fest
+ * (Migration 0098, § 146 Abs. 4 AO); der Vermerk ändert keine, er hängt nur eine unveränderliche Zeile an. Die
+ * Erklärung nach § 18 Abs. 3 UStG gibt eine beratene GmbH oft erst nach dem Abschluss ab (§ 149 Abs. 3 AO).
  *
  * Der Betrag laut Protokoll bleibt maßgeblich und wird unverändert gespeichert. Weicht er vom in Haben gerechneten Wert ab,
  * verlangt der Vermerk eine ausdrückliche Bestätigung; die Abweichung bleibt an der Zeile festgehalten. Eine harte Sperre

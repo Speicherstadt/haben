@@ -34,7 +34,7 @@ function EditorDesignPanel({ kind, lines, ...rest }: EditorDesignPanelProps) {
 
 export function InvoiceEditor(props: InvoiceEditorProps) {
   const editor = useInvoiceEditor(props);
-  const { alreadyPaid, attachments, busy, copySource, form, format, kind, onSave, parsed, prepareCopy, quote, run, schluss, seller } = editor;
+  const { abschnitt, alreadyPaid, attachments, busy, copySource, form, format, kind, onSave, parsed, prepareCopy, quote, run, schluss, seller } = editor;
   const onCopy = useInvoiceCopy(copySource, { busy, run }, prepareCopy);
   const preview = useDocumentPreview();
   const designDraft = useDesignDraft(seller.design);
@@ -69,7 +69,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
 
             {quote && <InvoiceEditorPlan editor={editor} />}
 
-            {attachments}
+            {attachments?.(abschnitt("anhaenge"))}
 
             <div className="banner banner-info" id={FINALIZE_HINT_ID}>
               <Icon name="info" />

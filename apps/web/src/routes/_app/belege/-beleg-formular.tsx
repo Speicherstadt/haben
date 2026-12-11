@@ -8,12 +8,14 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
+import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
-import { SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
+import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
 
@@ -24,17 +26,25 @@ export function DocumentForm({
   api,
   onDirtyChange,
   onBusyChange,
+  onSaetzeChange,
+  soWirdGebucht,
 }: {
   data: Detail;
   inhaber: boolean;
   api?: Ref<BelegFormApi>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
+  /** Die Steuersätze, für die das Formular „Umsatzsteuer laut Beleg“ hat (#2289) */
+  onSaetzeChange: (saetze: number[]) => void;
+  soWirdGebucht: Aufgeklappt;
 }) {
   const f = useDocumentForm({ data, inhaber, onDirtyChange });
   const aktionen = useBelegAktionen(f, data);
   useBelegFormApi(api, f, aktionen);
   useEffect(() => onBusyChange(f.busy), [f.busy, onBusyChange]);
+  // Als Text, damit der Effekt nur bei einer echten Änderung läuft: die Liste wird bei jedem Rendern neu gebaut
+  const satzSchluessel = steuerSaetze(f).join(",");
+  useEffect(() => onSaetzeChange(satzSchluessel ? satzSchluessel.split(",").map(Number) : []), [satzSchluessel, onSaetzeChange]);
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
@@ -44,15 +54,22 @@ export function DocumentForm({
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
       <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      {data.document.wartendFehler && (
+        <div className="banner" role="status">
+          <Icon name="alert" />
+          <span>Die Freigabe ist verfallen. Der Beleg wurde nicht automatisch gebucht: {data.document.wartendFehler} Bitte prüfe und buche ihn erneut.</span>
+        </div>
+      )}
 
       <Belegdaten f={f} data={data} />
 
       <Positionen f={f} data={data} />
       {/* Am gebuchten Beleg führt der Link zur Buchung ins Journal */}
-      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} />}
+      {!readOnly && !f.locked && <SoWirdGebucht f={f} data={data} aufgeklappt={soWirdGebucht} />}
 
       {/* Bleibt auch bei Änderungen stehen; beim Speichern oder Buchen prüft der Server neu */}
-      {!readOnly && issues.length > 0 && (
+      {/* Wartend: Alles andere war beim Buchen in Ordnung; worauf er wartet, sagt der Hinweis oben */}
+      {!readOnly && issues.length > 0 && data.document.status !== "wartend" && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>
@@ -79,7 +96,13 @@ export function DocumentForm({
         onClose={() => aktionen.setConfirming(false)}
         gesperrt={aktionen.buchenGesperrt}
       >
-        <p>Der Beleg wird gebucht und festgeschrieben; danach ist er nicht mehr änderbar.</p>
+        {data.kursAusstehend ? (
+          <p>
+            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet; sobald der Kurs da ist, versucht Haben ihn zu buchen.
+          </p>
+        ) : (
+          <p>Der Beleg wird gebucht und festgeschrieben; danach ist er nicht mehr änderbar.</p>
+        )}
         {aktionen.gesellschafter && (
           <>
             <p>Privat bezahlt oder mit Privatanteil: Die Einlage bzw. Entnahme gehört dem Gesellschafter, den du hier wählst.</p>
@@ -139,6 +162,29 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
           </Link>{" "}
           angelegt; die Datei ist der dort hinterlegte Vertrag.{!locked && " Bitte prüfen und buchen."}
         </p>
+      )}
+      {doc.status === "wartend" && data.kursUeberfaellig && data.kursMonat && (
+        <div className="banner banner-warn" role="status">
+          <Icon name="alert" />
+          <span>
+            Der Kurs für {doc.currency} {kursMonatKurz(data.kursMonat)} fehlt noch. Der Beleg wartet darauf, und die Voranmeldung für den Zeitraum lässt sich
+            nicht senden, solange er offen ist. Ruf die Kurse unter{" "}
+            <Link to="/einstellungen" search={{ bereich: "waehrung" }}>
+              Einstellungen › Fremdwährung
+            </Link>{" "}
+            erneut ab oder lade dort die BMF-Datei hoch; Haben bucht den Beleg danach. Ein dort von Hand eingetragener Kurs rechnet ihn nur um; buchen musst du
+            ihn dann selbst.
+          </span>
+        </div>
+      )}
+      {doc.status === "wartend" && (
+        <div className="banner banner-info" role="status">
+          <Icon name="info" />
+          <span>
+            {wartendHinweis(data.kursMonat)} Haben bucht ihn dann so, wie du ihn freigegeben hast. Speicherst du eine Änderung, nimmt das die Freigabe zurück,
+            und der Beleg ist wieder zu prüfen.
+          </span>
+        </div>
       )}
       {locked && !data.cancellation && (
         <div className="banner banner-ok" role="status">

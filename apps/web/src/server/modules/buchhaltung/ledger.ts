@@ -25,8 +25,9 @@ import { UserError } from "../../errors.ts";
 
 export class LedgerError extends UserError {}
 
-/** Was eine Buchung von den Firmendaten braucht: Kontenrahmen, Rechtsform, Versteuerung und Kleinunternehmer */
-export type Books = Pick<Company, "kontenrahmen" | "rechtsform" | "versteuerung" | "kleinunternehmer">;
+/** Was eine Buchung von den Firmendaten braucht; der Tag der Regelbesteuerung bestimmt den Stand am Buchungstag mit (#2772) */
+const BOOKS = ["kontenrahmen", "rechtsform", "versteuerung", "kleinunternehmer", "regelbesteuerungAb"] as const;
+export type Books = Pick<Company, (typeof BOOKS)[number]>;
 
 /** Firmendaten für Buchungen, gelesen in der buchenden Transaktion */
 export async function openBooks(tx: Tx): Promise<Company> {
@@ -112,12 +113,7 @@ export async function post(tx: Tx, books: Books, posting: Posting): Promise<stri
     })
     .returning({ id: schema.journalEntries.id });
   const current = await loadCompany(tx);
-  if (
-    current.kontenrahmen !== books.kontenrahmen ||
-    current.rechtsform !== books.rechtsform ||
-    current.versteuerung !== books.versteuerung ||
-    current.kleinunternehmer !== books.kleinunternehmer
-  ) {
+  if (BOOKS.some((feld) => current[feld] !== books[feld])) {
     throw new LedgerError("Kontenrahmen, Rechtsform, Versteuerung oder Kleinunternehmer wurden gerade geändert. Bitte noch einmal buchen.");
   }
   // Noch einmal unter der Sperre der Hash-Kette, die das Einfügen genommen hat: Erst jetzt sieht die Prüfung eine Eröffnung

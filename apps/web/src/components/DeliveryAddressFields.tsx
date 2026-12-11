@@ -101,7 +101,7 @@ export function anschriftZeile(a: AnschriftWerte): string {
 
 type FehlerSchluessel = keyof ReturnType<typeof anschriftFehler>;
 
-/** Empfänger, Adresszusatz, Straße, PLZ, Ort und Land; im Editor und in der Karte am Kontakt */
+/** Empfänger, Adresszusatz, Straße, PLZ, Ort und Land; im Editor und in der Karte am Kontakt. „Empfänger“ heißt `deliveryAddress` wie der Pfad eines Fehlers vom Server: Dorthin setzt der Editor den Fokus */
 export function AnschriftFelder({
   value,
   onChange,
@@ -129,7 +129,7 @@ export function AnschriftFelder({
         error={error("deliveryName")}
         style={{ gridColumn: "1 / -1" }}
       >
-        {(control) => <input {...control} {...text("name")} maxLength={200} autoFocus={autoFocus} />}
+        {(control) => <input {...control} {...text("name")} name="deliveryAddress" maxLength={200} autoFocus={autoFocus} />}
       </Field>
       <Field label="Adresszusatz (optional)" hint="Abteilung, c/o, Tor, Gebäude" style={{ gridColumn: "1 / -1" }}>
         {(control) => <input {...control} {...text("adresszusatz")} maxLength={100} />}

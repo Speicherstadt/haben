@@ -133,17 +133,21 @@ function useRailState() {
   return { collapsed, openFlyout, setOpenFlyout };
 }
 
-/** Esc blendet den Hinweis unter Zeiger oder Fokus aus, bis beides weiterzieht (WCAG 1.4.13, „dismissible“) */
+/**
+ * Esc blendet den Hinweis unter Zeiger oder Fokus aus, bis beides weiterzieht (WCAG 1.4.13, „dismissible“): die Namen der
+ * eingeklappten Leiste und die Hinweise am Status (components/Status.tsx, .status-tip)
+ */
 function useNavTipEscape() {
   useEffect(() => {
     const root = document.documentElement;
-    // Hinweise gibt es nur eingeklappt am Desktop (styles.css); schmal bleibt Esc für die Seite
+    // Namen der Leiste gibt es nur eingeklappt am Desktop (styles.css); schmal bleibt Esc dort für die Seite
     const desktop = window.matchMedia("not all and (max-width: 860px)");
     // Die Symbole, deren Hinweis Esc ausgeblendet hat
     let ausgeblendet: Element[] = [];
     const taste = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || root.dataset.navTip === "aus" || !root.dataset.nav || !desktop.matches) return;
-      const anker = [...document.querySelectorAll(".nav-tip-anker:is(:hover, :focus-visible)")];
+      if (event.key !== "Escape" || root.dataset.navTip === "aus") return;
+      const leiste = root.dataset.nav && desktop.matches ? ".nav-tip-anker:is(:hover, :focus-visible), " : "";
+      const anker = [...document.querySelectorAll(`${leiste}.status:hover:has(> .status-tip), a:focus-visible:has(.status-tip)`)];
       if (anker.length === 0) return;
       // Vor den Tasten der Seite (Esc in der Belegansicht geht sonst zurück zur Liste)
       event.preventDefault();

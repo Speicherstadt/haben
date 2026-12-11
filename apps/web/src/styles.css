@@ -205,7 +205,11 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Shell */
 .shell { display: flex; min-height: 100vh; }
 /* Navigation bleibt am Fenster stehen: sonst wächst sie mit langen Seiten mit und der Fuß rutscht nach unten */
-.nav { width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
+/* Innenabstand der Zeilen in der Navigation (Menüpunkte, Schnellsuche, Darstellung), gemessen von der Außenkante:
+   links 12px, damit die Symbole untereinander stehen; rechts 8px, damit Kürzel und Pfeile eine Kante bilden und das
+   aktive „Auftragsbestätigungen“ (mittel, 500) mit dem 18px-Symbol in eine Zeile passt (146px Text, 150px Platz). Zeilen mit
+   Rahmen (--nav-rahmen) ziehen ihn ab */
+.nav { --nav-zeile-links: 12px; --nav-zeile-rechts: 8px; --nav-rahmen: 1px; width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
 /* Rechts ohne Innenabstand: Der Platz geht an den Namen, die 40px große Kachel kostet ihn so nicht (#504) */
 .brand { position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 0 28px 12px; color: #fff; font-weight: 600; font-size: 18px; text-decoration: none; }
 .brand:hover { color: #fff; }
@@ -225,7 +229,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Alle drei Optionen gleich hoch, auch die mit Hinweis darunter */
 .nav-mark-choice .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; }
 .nav-mark-preview { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--nav); color: #fff; font-weight: 600; font-size: 18px; }
-.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
+.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--nav-zeile-rechts) 0 var(--nav-zeile-links); border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
 .nav-link:hover { color: #fff; }
 .nav-link[data-status="active"] { background: var(--nav-active); color: #fff; font-weight: 500; }
 .nav-link[aria-disabled="true"] { opacity: 0.5; cursor: default; }
@@ -244,7 +248,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 /* Farbschema (ThemePicker.tsx): ein Feld „Darstellung“, die Liste hat zwei Spalten, Farbe und Modus */
 .nav-theme { display: flex; flex-direction: column; gap: 4px; margin: 10px 12px 0; font-size: 12px; }
-.nav-theme-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nav-theme-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 calc(var(--nav-zeile-rechts) - var(--nav-rahmen)) 0 calc(var(--nav-zeile-links) - var(--nav-rahmen)); border: var(--nav-rahmen) solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .nav-theme-button:hover { border-color: var(--nav-ink); }
 .nav-theme-button:focus-visible, .nav-theme-button[aria-expanded="true"] { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* Offen liegt der Ring innen, sonst stünde das Feld 4px unter der Unterkante der Liste daneben */
@@ -301,7 +305,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .tastenkuerzel dd { margin-bottom: 8px; }
 }
 /* Suche / Befehlspalette (#617) oben in der Navigation */
-.nav .nav-search-btn { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 0 10px 0 12px; border: 1px solid var(--nav-active); border-radius: 8px; background: color-mix(in srgb, var(--nav-active) 55%, transparent); color: var(--nav-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.nav .nav-search-btn { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 0 calc(var(--nav-zeile-rechts) - var(--nav-rahmen)) 0 calc(var(--nav-zeile-links) - var(--nav-rahmen)); border: var(--nav-rahmen) solid var(--nav-active); border-radius: 8px; background: color-mix(in srgb, var(--nav-active) 55%, transparent); color: var(--nav-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 /* Mit :not(:disabled) wie .btn:hover, sonst gewinnt dessen helle Fläche, weil sie später steht */
 .nav .nav-search-btn:hover:not(:disabled) { color: var(--nav-ink-strong); border-color: color-mix(in srgb, var(--nav-ink) 45%, transparent); background: var(--nav-active); }
 .nav .nav-search-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -367,15 +371,19 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-flyout .nav-version { margin: 8px 8px 4px; }
 .nav-flyout-user { padding: 8px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--nav-active); }
 /* Im dunklen Modus hat die Navigation den Ton des Grunds; die Linie trennt sie vom Inhalt, am Handy unten statt rechts */
-[data-mode="dark"] .nav { border-right: 1px solid var(--line); }
+[data-mode="dark"] .nav { --nav-kante: 1px; border-right: var(--nav-kante) solid var(--line); }
 @media (max-width: 860px) { [data-mode="dark"] .nav { border-right: 0; border-bottom: 1px solid var(--line); } }
 .nav-toggle { display: none; }
 
 /* Unter der Marke rollt nur .nav-body, so bleibt der Firmenname stehen. Der Rand reicht bis an die Kanten der
    Navigation, damit die Leiste außen sitzt und der Fokusring nicht abgeschnitten wird. Als Gegenstück zur Handy-Regel
-   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben */
+   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben. Ausgeklappt sind die Zeilen so
+   breit wie die Navigation ohne ihren Rand (232 − 2 × 16px, im dunklen Modus ohne die Kante), rechts ist .nav-body ohne Innenabstand: Die Leiste steht
+   im freien Rand daneben und nimmt den Menüpunkten keine Breite, ob die Navigation rollt oder nicht. Bis 12px Breite
+   bleiben rechts 4px für den Fokusring. Eingeklappt sind die Symbole schmal genug */
 @media not all and (max-width: 860px) {
-  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
+  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 0 24px 16px; }
+  .nav-variante-voll > * { width: calc(232px - 32px - var(--nav-kante, 0px)); }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
 /* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
@@ -557,6 +565,9 @@ code { overflow-wrap: anywhere; }
 /* .field input (padding 0 12px) steht später mit derselben Spezifität und nähme dem Pfeil sonst den Platz */
 .combobox input[role="combobox"] { padding-right: var(--field-end); }
 .combobox input::placeholder { text-overflow: ellipsis; }
+/* Freier Text mit Vorschlägen (Ort zur PLZ): ohne Pfeil, sonst wirkte das Feld wie eine feste Auswahl; ohne Symbole im Feld */
+.combobox.combobox-no-arrow { --field-end: 12px; }
+.combobox.combobox-no-arrow input { background-image: none; }
 .line-row .combobox input { padding: 0 var(--field-end) 0 8px; }
 .catalog-combobox { flex: 0 1 360px; }
 /* Kontofeld der manuellen Buchung: enge Zelle, die Liste breiter als das Feld, aber nie breiter als der Bildschirm */
@@ -654,14 +665,16 @@ html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 .combobox-popup { max-width: calc(100vw - 16px); }
 /* Blatt von unten am Handy (OptionSheet.tsx, bis 640px wie der ConfirmDialog): Es steht im DOM im Feld und erbt dessen
    Schrift, darum setzt es Farbe und Größe selbst. Unten endet es über der Bildschirmtastatur (--sheet-bottom, --sheet-height) */
-.option-sheet { position: fixed; inset: auto 0 var(--sheet-bottom, 0) 0; width: 100%; max-width: none; max-height: calc(var(--sheet-height, 100dvh) - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; font-size: 16px; font-weight: 400; line-height: normal; letter-spacing: normal; text-align: start; white-space: normal; font-variant-numeric: normal; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
-.option-sheet[open] { display: flex; flex-direction: column; }
+/* Blatt von unten: die Auswahl und das Blatt einer Position im Beleg (Positionen eines Belegs) */
+.option-sheet, .position-blatt { position: fixed; inset: auto 0 var(--sheet-bottom, 0) 0; width: 100%; max-width: none; max-height: calc(var(--sheet-height, 100dvh) - 24px); margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; color: var(--ink); background: var(--surface); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2); overflow: hidden; }
+.option-sheet { font-size: 16px; font-weight: 400; line-height: normal; letter-spacing: normal; text-align: start; white-space: normal; font-variant-numeric: normal; }
+:is(.option-sheet, .position-blatt)[open] { display: flex; flex-direction: column; }
 /* Mit Suche so hoch wie der Inhalt beim Öffnen und danach höchstens mehr (OptionSheet.tsx, useSearchSheetHeight), nie
    höher als der sichtbare Bereich über der Tastatur: Bei wenigen Treffern bleibt die Seite darüber zu sehen. Suchfeld oben
    und Aktionen unten stehen, nur die Liste rollt */
 .option-sheet.with-search { height: min(calc(var(--sheet-height, 100dvh) - 24px), var(--sheet-content-height, 100dvh)); }
-.option-sheet::backdrop { background: rgb(0 0 0 / 0.4); }
-.option-sheet .sheet-grip { display: flex; }
+:is(.option-sheet, .position-blatt)::backdrop { background: rgb(0 0 0 / 0.4); }
+:is(.option-sheet, .position-blatt) .sheet-grip { display: flex; }
 .option-sheet-head { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 0 16px 8px; }
 .option-sheet-head > h2 { margin: 0; font-size: 18px; color: var(--ink); touch-action: none; user-select: none; }
 .option-sheet.with-search .option-sheet-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -712,8 +725,8 @@ html:has(.combobox-popup:popover-open) { scroll-padding-block: 0; }
 .theme-sheet-note { margin: 8px 4px 0; font-size: 13px; color: var(--muted); }
 .theme-sheet-segment:has(input:focus-visible), .theme-sheet-row:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* Die Seite hinter dem Blatt rollt nicht mit; der Rand hält die Breite der weggefallenen Scrollleiste wie beim PreviewDialog */
-html:has(.option-sheet[open]) { overflow: hidden; }
-html:has(.option-sheet[open]) body { padding-right: var(--page-scrollbar, 0px); }
+html:has(:is(.option-sheet, .position-blatt)[open]) { overflow: hidden; }
+html:has(:is(.option-sheet, .position-blatt)[open]) body { padding-right: var(--page-scrollbar, 0px); }
 /* Schrift der Belege: jeder Eintrag mit Name und Probezeile in seiner Schrift (letterhead-font.ts); 16px, damit sich die
    Schriften ohne Serifen sichtbar unterscheiden; feste Zeilenhöhen, damit jede Zeile gleich hoch ist, wie hoch die Schrift auch
    setzt. Feld und „Wie im Layout“ bleiben in der Schrift der Oberfläche */
@@ -952,12 +965,23 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-section-zu > details[open] > summary::before { transform: rotate(90deg); }
 .form-section-zu > details > summary > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
 .form-section-kurz { font-size: 13px; color: var(--ink); }
-/* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
+/* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253) oder in einer Karte des Rechnungs- und Angebotseditors (`.card-editor`: Weitere Angaben, und im Rahmen der Positionen: Gesamtrabatt, #2457): bündig mit den Karten, ohne Einzug des Formulars */
 .main > .form-section-zu > details > summary, .main > .form-section-zu .form-section-inhalt,
-.stack > .form-section-zu > details > summary, .stack > .form-section-zu .form-section-inhalt { padding-left: 0; padding-right: 0; }
-.stack > .form-section-zu { border-top: 0; }
-/* In der schmalen Spalte steht die Auskunft unter der Überschrift, bündig mit ihr (12px Pfeil plus 12px Abstand) */
-.stack > .form-section-zu > details > summary > .form-section-kurz { flex-basis: 100%; padding-left: 24px; }
+.stack > .form-section-zu > details > summary, .stack > .form-section-zu .form-section-inhalt,
+.card-editor > .form-section-zu > details > summary, .card-editor > .form-section-zu .form-section-inhalt,
+.positionen-beleg-rahmen > .form-section-zu > details > summary, .positionen-beleg-rahmen > .form-section-zu .form-section-inhalt { padding-left: 0; padding-right: 0; }
+.stack > .form-section-zu, .card-editor > .form-section-zu, .positionen-beleg-rahmen > .form-section-zu { border-top: 0; }
+/* Im Rechnungs- und Angebotseditor steht der Inhalt 12px unter der Zeile zum Aufklappen, nicht an ihr (4-px-Raster); Zahlungsplan und Anhänge sind `.card.form-card.form-card-editor`; andere `.card` und `.form-card` bleiben, wie sie sind */
+.card-editor > .form-section-zu .form-section-inhalt, .positionen-beleg-rahmen > .form-section-zu .form-section-inhalt { padding-top: 12px; padding-bottom: 4px; }
+.form-card-editor > .form-section-zu .form-section-inhalt { padding-top: 12px; }
+/* Zahlungsplan und Anhänge füllen ihre Karte ganz: seitlich das Polster der übrigen Editor-Karten (20px, auch am Handy), damit Pfeil und Felder bündig mit „Positionen“ stehen; der Fokusring der Zeile bleibt in der Karte */
+.form-card-editor > .form-section-zu > details > summary, .form-card-editor > .form-section-zu .form-section-inhalt { padding-left: 20px; padding-right: 20px; }
+.form-card-editor > .form-section-zu > details > summary { outline-offset: -2px; }
+/* In der schmalen Spalte und in den Karten des Editors steht die Auskunft unter der Überschrift, bündig mit ihr (12px Pfeil plus 12px Abstand) */
+.stack > .form-section-zu > details > summary > .form-section-kurz,
+.card-editor > .form-section-zu > details > summary > .form-section-kurz,
+.positionen-beleg-rahmen > .form-section-zu > details > summary > .form-section-kurz,
+.form-card-editor > .form-section-zu > details > summary > .form-section-kurz { flex-basis: 100%; padding-left: 24px; }
 /* Senden über ERiC, solange es nicht eingerichtet ist (ElsterSubmit, #2114): eine Zeile statt der Sendekarte, der Satz
    darunter bündig mit der Auskunft des Abschnitts bzw., ohne Pfeil, mit der Überschrift. Der Link „ERiC einrichten“ steht
    allein in seiner Zeile und ist deshalb mindestens 24px hoch (WCAG 2.5.8), direkt unter der Zeile zum Aufklappen */
@@ -1016,6 +1040,17 @@ section.elster-zu { gap: 4px; }
 }
 .status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status-detail { padding-left: 16px; font-size: 12px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Hinweis am Status (hinweis in Status.tsx), etwa worauf ein Beleg „Wartend“ wartet: wie der Hinweis der Navigation
+   (.nav-tip) versteckt, aber für Screenreader da; beim Überfahren und mit Fokus auf der Zeile unter dem Status */
+.status:has(> .status-tip) { position: relative; }
+.status-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root:not([data-nav-tip="aus"]) :is(.status:hover, a:focus-visible .status) > .status-tip {
+  top: calc(100% + 4px); left: 0; z-index: 20; width: max-content; max-width: 280px; height: auto; overflow: visible; clip: auto; padding: 4px 8px;
+  border-radius: 8px; background: var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink-strong); font-size: 13px; font-weight: 500;
+  line-height: 20px; white-space: normal;
+}
+/* In Listen steht der Status an der rechten Kante: Der Hinweis öffnet nach links */
+:root:not([data-nav-tip="aus"]) .table-row :is(.status:hover, a:focus-visible .status) > .status-tip { left: auto; right: 0; }
 .status-notice .status-label { color: var(--status-ink); }
 .status-urgent .status-label { padding: 2px 8px 2px 6px; line-height: 16px; border-radius: 6px; background: var(--status-soft); color: var(--status-ink); font-weight: 500; }
 /* In Listen ragt die Fläche nach links in den Spaltenabstand, damit der Punkt mit den ruhigen Punkten darüber fluchtet;
@@ -1658,7 +1693,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
    benennen die Felder. Bereiche je Zelle über ihre Klasse. Breit eine Zeile; neben dem Beleg (schmaler als 640 px) zwei:
    oben Kategorie und Beschreibung, darunter rechtsbündig Betrag, Satz und Aktionen; ganz schmal (Handy) untereinander */
 /* clear: Die Überschrift der Karte schwebt (`.card-legend`); steht ein Hinweis davor, fiele die Liste sonst neben sie auf Breite 0 */
-.positionen { container-type: inline-size; clear: both; width: 100%; display: flex; flex-direction: column; --position-einzug: 48px; }
+.positionen { container-type: inline-size; clear: both; width: 100%; display: flex; flex-direction: column; --position-einzug: 48px; --anteil-einzug: 24px; --anteil-linie: 2px; }
 .position-row { --aktionen-w: calc(2 * var(--control-h) + 4px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px 92px var(--aktionen-w); grid-template-areas: "kategorie text betrag satz weg"; gap: 8px; align-items: start; padding: 4px 0; }
 .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 104px 92px var(--aktionen-w); grid-template-areas: "griff kategorie text betrag satz weg"; }
 /* --name-h: Höhe des Feldnamens über dem Feld (zweizeilig und am Handy); Griff und Aktionen stehen um sie tiefer, mittig zum Feld */
@@ -1669,6 +1704,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Felder füllen ihre Zelle über das Strecken des Rasters, nicht über width: 100 %; sonst ragt ein Feld mit Abstand links (schmal) um diesen hinaus */
 /* Feldname je Zelle, sobald die Zeile umbricht (zweizeilig und am Handy): Der Kopf der Spalten stünde dann über anderen Feldern */
 .zellen-name { display: none; }
+/* Name der zweiten Auswahl unter der ersten (#2521): Die erste bleibt auf der Höhe von Brutto (#2818), unter dem Spaltenkopf bzw. .zellen-name „Kostenstelle“ */
+.kost2-name { display: block; margin: 8px 0 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
 .position-betrag { grid-area: betrag; }
 .position-satz { grid-area: satz; gap: 4px; }
 .position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; padding-top: var(--name-h, 0px); }
@@ -1696,17 +1733,54 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Unterzeile „davon privat“ (#1975): eingerückt unter ihrer Position, Prozentfeld (96 px) rechts in der Spalte der
    Beschreibung, das Feld der Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie vorn verbindet sie mit ihrer
    Position wie im Entwurf; sie ist keine Markierung für aktiv oder gewählt */
-.position-anteil { min-height: var(--control-h); }
-/* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen auf 0 setzen. Stehen Namen über den Feldern
+/* Die Linie zeichnet die Zeile selbst (::before, als Rand, damit sie mit erzwungenen Farben bleibt), 8 px hinter dem Beginn
+   der Spalte Kategorie (--kategorie-x, siehe .anteil-meldungen), über die Höhe ihres Inhalts; die Meldungen darunter setzen
+   sie fort. So läuft sie am Handy auch an Prozent und Entnahme in der zweiten Zeile vorbei */
+.position-anteil { min-height: var(--control-h); position: relative; }
+.position-anteil::before { content: ""; position: absolute; left: calc(var(--kategorie-x) + 8px); top: 4px; bottom: 4px; border-left: var(--anteil-linie) solid var(--line-strong); }
+/* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen setzen. Stehen Namen über den Feldern
    (--name-h), stehen „davon privat“ und „wie oben“ mittig zu den Feldern, nicht zu deren Namen */
-.positionen .position-row.position-anteil > .anteil-name { margin-left: 8px; padding-left: 16px; padding-top: var(--name-h, 0px); border-left: 2px solid var(--line-strong); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
-.position-anteil > .position-satz { align-self: stretch; display: flex; align-items: center; padding-top: var(--name-h, 0px); }
+.positionen .position-row.position-anteil > .anteil-name { margin-left: 0; padding-left: calc(var(--anteil-einzug) + var(--anteil-linie)); padding-top: var(--name-h, 0px); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+/* „wie oben“ steht wie der Kopf „Satz“ über dem Text im Feld, nicht über dessen Rand */
+.position-anteil > .position-satz { align-self: stretch; display: flex; align-items: center; padding: var(--name-h, 0px) 0 0 12px; }
 .anteil-name > .small { white-space: nowrap; }
 .anteil-mitte { display: flex; justify-content: flex-end; min-width: 0; }
 .prozent-feld { position: relative; flex: 0 0 96px; }
 .anteil-mitte > .zellen-name { width: 96px; }
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+/* Nach Fläche (#2721, Entwurf im Issue): Name, Felder und Rechnung grau hinterlegt über Kategorie und Beschreibung, vorn die
+   Linie wie bei „davon privat“. Entnahme, „wie oben“ und × stehen in ihren Spalten wie dort, die Entnahme nur zum Lesen */
+.position-row.position-flaeche { grid-template-areas: "flaeche flaeche betrag satz weg"; }
+.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche betrag satz weg"; }
+.mit-kost > * > .position-row.position-flaeche { grid-template-areas: "flaeche flaeche flaeche betrag satz weg"; }
+.mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche betrag satz weg"; }
+/* Getönt wie eine Zeile im Rechnungseditor: hell etwas dunkler, dunkel etwas heller als die Karte */
+.position-flaeche > .flaeche-block { grid-area: flaeche; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: var(--name-h, 0px) 0 0 8px; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+/* Der Name steht allein in der ersten Zeile. Darunter brechen nur die beiden Teile „[14,77 qm] betrieblich“ und
+   „von [80,42 qm]“ als Ganzes um, nie ein Wort allein; wird es noch enger, werden die Felder schmaler */
+.flaeche-felder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.flaeche-name { flex-basis: 100%; }
+.flaeche-teil { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+/* „qm“ steht im Feld wie „%“ im Feld von „davon privat“ */
+.flaeche-feld { position: relative; flex: 0 1 96px; min-width: 72px; }
+.flaeche-feld > input { width: 100%; padding-right: 36px; }
+.flaeche-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+/* Mit Touch gilt 16-px-Schrift: „123,45 qm“ braucht dann mehr Platz */
+@media (pointer: coarse) { .flaeche-feld { flex-basis: 104px; } }
+/* Nur zum Lesen: getönt wie die Fläche, Rahmen blass wie ein gesperrtes Feld, damit es nicht wie das Feld von „davon privat“ wirkt */
+.flaeche-entnahme > input[readonly] { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+.flaeche-rechnung strong { color: var(--ink); }
+/* Entnahme, „wie oben“ und × auf der Höhe der Felder, nicht mittig über Felder und Rechnung */
+/* Entnahme, „wie oben“ und × fluchten mit den Feldern, nicht mit dem Namen darüber: Abstand oben in der Fläche, Zeile des
+   Namens (20 px) und Lücke (4 px) */
+.position-flaeche { --flaeche-kopf: 32px; }
+.flaeche-name { line-height: 20px; }
+.position-flaeche > .flaeche-entnahme { margin-top: var(--flaeche-kopf); }
+.position-flaeche > .position-aktionen { margin-top: var(--flaeche-kopf); height: var(--control-h); align-items: center; }
+.positionen .position-row.position-flaeche > .position-satz { align-self: start; height: var(--control-h); padding-top: 0; margin-top: calc(var(--flaeche-kopf) + var(--name-h, 0px)); }
+/* Die Linie zieht hier die getönte Fläche selbst (border-left), nicht die Zeile wie bei „davon privat“ */
+.position-row.position-flaeche::before { content: none; }
 /* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
 .positionen:not(.mit-griff) .position-vorschlag { margin-left: 8px; }
@@ -1717,6 +1791,13 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
 .position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
 .positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .position-hinweis, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
+/* Hinweis und Fehler unter „davon privat“ setzen dessen Linie ohne Lücke fort (-4 px über den Rand der Zeile) und stehen
+   bündig mit dessen Text: Beginn der Spalte Kategorie (--kategorie-x, mit Griff dahinter), 8 px, die Linie (--anteil-linie),
+   16 px; zusammen --anteil-einzug und --anteil-linie wie bei .anteil-name. Die Container-Abfragen unten setzen nur
+   --kategorie-x, wo sich die Spalte verschiebt, an der Zeile und an den Meldungen */
+.positionen { --kategorie-x: 0px; }
+.positionen.mit-griff { --kategorie-x: 40px; }
+.positionen .position-meldungen.anteil-meldungen { margin: -4px 0 8px calc(var(--kategorie-x) + 8px); padding: 4px 0 0 calc(var(--anteil-einzug) - 8px); border-left: var(--anteil-linie) solid var(--line-strong); }
 /* „Position hinzufügen“ steht in der Liste und fluchtet mit der Spalte Kategorie: mit Griff hinter dessen Spalte, sonst links */
 .positionen-hinzufuegen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
 .mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
@@ -1727,12 +1808,19 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .mit-kost .position-row > .position-kategorie, .mit-kost .position-row > .position-kost { margin-left: 0; }
   .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 48px; }
   .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 48px; }
+  .mit-kost.mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 48px; }
   .mit-kost > .position-row.head { display: none; }
   .mit-kost .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
   .mit-kost .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
   .mit-kost .position-row { --name-h: 20px; }
   /* „davon privat“ bleibt einzeilig: Prozent rechts in der Spalte der Beschreibung, sein Name darüber, die Entnahme unter dem Betrag */
   .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
+  /* Nach Fläche wie die Position darüber: oben die graue Fläche mit dem Kreuz, darunter Entnahme und „wie oben“ unter Brutto und Satz */
+  .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
+  .mit-kost .position-flaeche > .flaeche-block, .mit-kost .position-flaeche > .flaeche-entnahme { margin-top: 0; }
+  /* Über der Fläche steht kein Feldname: das Kreuz auf der Höhe der Felder */
+  .mit-kost .position-flaeche > .position-aktionen { --name-h: 0px; margin-top: 8px; }
+  .positionen.mit-kost .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
   .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-end; }
   .mit-kost .prozent-feld { flex: none; width: 96px; }
 }
@@ -1740,8 +1828,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
   .position-row > * + * { margin-left: 8px; }
   .position-row > .position-kategorie, .position-row > .position-betrag { margin-left: 0; }
+  /* Mit Kostenstelle stünde der Betrag ohne seinen Abstand links an ihr: Sie endet 8 px davor */
+  .mit-kost .position-row > .position-kost { margin-right: 8px; }
   .mit-griff > * > .position-row, .mit-griff > .position-row { --griff: 48px; }
   .mit-griff > .positionen-hinzufuegen { margin-left: 48px; }
+  .mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 48px; }
   .position-row.head { display: none; }
   .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
   /* Der Abstand zum Feld kommt aus dem gap von .position-satz; ein eigener Rand setzte den Satz 4 px tiefer als den Betrag */
@@ -1749,43 +1840,94 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
   /* Name 16 px und 4 px Abstand zum Feld */
   .position-row { --name-h: 20px; }
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
+  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
+  .position-flaeche > .flaeche-block, .position-flaeche > .flaeche-entnahme { margin-top: 0; }
+  .position-flaeche > .position-aktionen { --name-h: 0px; margin-top: 8px; }
+  .positionen .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
   .anteil-mitte { flex-direction: column; align-items: flex-end; }
+  /* Die Entnahme beginnt wie der Betrag darüber ohne Abstand links: Prozent endet 8 px davor */
+  .position-anteil > .anteil-mitte { padding-right: 8px; }
   .prozent-feld { flex: none; width: 96px; }
 }
 /* Handy: je Feld eine Zeile, mit Namen wie zweizeilig; die Aktionen neben der Beschreibung, damit Betrag und Satz
    die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
    und mit den 44 px der Touch-Knöpfe (WCAG 1.4.10) */
 @container (max-width: 460px) {
-  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) auto; grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
+  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
   .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag satz satz"; }
   /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und ließe sonst 48 px stehen */
   .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 32px; }
   .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
+  .mit-griff :is(.position-anteil, .anteil-meldungen), .mit-kost.mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 40px; }
+  /* Ohne Griff rückt die Zeile 8 px nach links (unten), ihre Spalte Kategorie beginnt darin also bei 8 px */
+  .positionen:not(.mit-griff) .position-anteil { --kategorie-x: 8px; }
   /* Ohne Griff ist dessen Spalte leer, der Abstand dahinter bliebe: Die Zeile rückt ihn nach links, so fluchten Feld und Knopf */
   .positionen:not(.mit-griff) .position-row { margin-left: -8px; }
   .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
   .position-kost.leer { display: none; }
+  .mit-kost .position-row > .position-kost { margin-right: 0; }
   /* „davon privat“ in zwei Zeilen: Name und Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
   .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
   .position-anteil > .position-satz { display: none; }
   /* Oben stehen nur „davon privat“ und das Kreuz, ohne Feld und Namen darüber */
   .positionen .position-row.position-anteil { --name-h: 0px; }
   /* Feldname über Prozent und Entnahme wie an den übrigen Feldern */
-  .anteil-mitte { flex-direction: column; align-items: flex-start; }
-  .prozent-feld { flex: none; width: 96px; }
+  /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und stellte Prozent sonst rechtsbündig */
+  .anteil-mitte, .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-start; }
+  /* Prozent und sein Name fluchten mit „davon privat“, rechts der Linie. Das Feld reicht bis an die Kante von Brutto darüber,
+     die Entnahme steht unter dem Satz: Die Spalte der Aktionen ist dafür fest zwei Knöpfe breit, auch wo nur das Kreuz steht */
+  .positionen .position-row.position-anteil > .anteil-mitte { padding: 0 0 0 calc(var(--anteil-einzug) + var(--anteil-linie)); }
+  .prozent-feld { flex: none; width: 100%; }
   .anteil-betrag { align-self: end; }
+  /* Nach Fläche wie „davon privat“: oben die graue Fläche mit dem Kreuz, darunter die Entnahme unter dem Betrag */
+  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff . betrag betrag"; }
+  .position-flaeche > .flaeche-entnahme { margin-top: 0; }
 }
 /* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
 @media (pointer: coarse) {
   @container (max-width: 460px) {
     .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 44px; }
     .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 52px; }
+    .mit-griff :is(.position-anteil, .anteil-meldungen), .mit-kost.mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 52px; }
   }
 }
-/* Sehr schmal (Handy mit 320 px): Betrag und Satz untereinander, sonst bliebe dem Betrag kaum Platz für 10.000,00 */
+/* Am Handy (#1975, bis 640 px wie das Blatt): jede Position ein Knopf mit `›`, ihre Felder im Blatt von unten (PositionBlatt).
+   Links Kategorie, Beschreibung und Privatanteil, rechts bündig Betrag, Satz und Entnahme; gebucht dieselbe Übersicht ohne Knopf */
+/* Kein Container: Die Knöpfe fragen keine Breite ab, und als Container ließ Chromium die Liste nach dem Schließen eines
+   Auswahlblatts darüber verschwinden (wie #2611) */
+.positionen.positionen-handy { container-type: normal; }
+.position-knopf-zeile { display: flex; align-items: center; gap: 4px; }
+.position-knopf-zeile > .position-griff { flex: none; padding-top: 0; }
+.position-knopf { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 56px; margin: 0; padding: 8px 4px 8px 8px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--ink); background: transparent; }
+button.position-knopf { cursor: pointer; }
+@media (hover: hover) { button.position-knopf:hover:not(:disabled) { background: var(--hover); } }
+button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
+/* Ungültig nicht nur über die Farbe: Die Meldung steht darunter */
+.position-knopf[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--danger-ink); }
+.knopf-inhalt { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: baseline; }
+.knopf-inhalt > :is(.knopf-kategorie, .knopf-text) { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
+.knopf-inhalt > :is(.knopf-betrag, .knopf-satz) { grid-column: 2; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.knopf-kategorie { font-weight: 500; }
+.positionen-handy .position-meldungen { margin-left: 8px; }
+.positionen-handy.mit-griff .position-meldungen { margin-left: calc(var(--control-h) + 12px); }
+/* „Position hinzufügen“ über die ganze Breite, unter Griff und Knopf */
+.positionen.positionen-handy > .positionen-hinzufuegen { margin-left: 0; }
+.positionen-handy .positionen-neu { width: 100%; }
+/* Formular-Blatt: Kopf mit Linie, ohne Kreuz; Griff und Titel nehmen die Geste an */
+.position-blatt > h2 { flex: none; margin: 0; padding: 0 16px 12px; border-bottom: 1px solid var(--line); font-size: 18px; touch-action: none; }
+.position-blatt-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
+.position-blatt-knoepfe { flex: none; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.position-blatt-knoepfe > .btn { width: 100%; min-height: 48px; }
+/* Sehr schmal (Handy mit 320 px): Betrag und Satz untereinander, sonst bliebe dem Betrag kaum Platz für 10.000,00. Die Regel
+   der Positionen schließt „davon privat“ aus: Im Blatt am Handy stehen die Zeilen ohne Block darum, dort gewönne sie sonst */
 @container (max-width: 300px) {
-  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag betrag betrag" "griff satz satz satz"; }
-  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag betrag betrag" "griff satz satz satz"; }
+  .position-row:not(.position-anteil), .mit-griff > * > .position-row:not(.position-anteil), .mit-griff > .position-row:not(.position-anteil) { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag betrag betrag" "griff satz satz satz"; }
+  .mit-kost > * > .position-row:not(.position-anteil), .mit-kost > .position-row:not(.position-anteil), .mit-kost.mit-griff > * > .position-row:not(.position-anteil), .mit-kost.mit-griff > .position-row:not(.position-anteil) { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag betrag betrag" "griff satz satz satz"; }
+  /* „davon privat“: Prozent und Entnahme ebenso untereinander, beide rechts der Linie; nebeneinander ragte Prozent mit Griff in die Entnahme */
+  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text text text" "griff betrag betrag betrag"; }
+  .positionen .position-row.position-anteil > .anteil-betrag { padding-left: calc(var(--anteil-einzug) + var(--anteil-linie)); }
+  /* Nach Fläche: die Fläche mit dem Kreuz, darunter die Entnahme wie unter 460 px; die Regel darüber gilt nur „davon privat“ */
+  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff betrag betrag betrag"; }
 }
 /* Belegdaten (#1975): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die Umsatzsteuer;
    schmal (Beleg daneben, Handy) untereinander */
@@ -1849,7 +1991,13 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
   .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
   .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
   .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
+}
+/* Mit Maus schmal 32 px wie in den Positionen, mit Touch bleibt der Mülleimer 44 px groß (--control-h) */
+@media (max-width: 640px) and (pointer: fine) {
   .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
+}
+@media (max-width: 640px) and (pointer: coarse) {
+  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 48px; }
 }
 /* 320 px (docs/barrierefreiheit.md): Auswahl, Felder und Abstände noch eine Stufe schmaler */
 @media (max-width: 360px) {
@@ -2057,6 +2205,9 @@ fieldset.card > legend + * { clear: both; }
 .preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.seiten-wahl { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.beleg-wort-wahl p { margin: 4px 0 0; }
+.beleg-wort-wahl p:empty { margin: 0; }
 .seiten-stand { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seiten-stand-kurz { display: none; }
 .seiten-werkzeuge { flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -2082,7 +2233,7 @@ fieldset.card > legend + * { clear: both; }
 /* Bild, dessen Größe der Browser noch nicht kennt: fließt in voller Breite */
 .seite-fliessend > .seite-blatt { position: static; }
 .seite-fliessend > .seite-blatt > img { height: auto; }
-.seite-hinweis { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 160px; margin: 0; padding: 16px; text-align: center; color: #5b6b63; font-size: 14px; }
+.seite-hinweis { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; height: 100%; min-height: 160px; margin: 0; padding: 16px; text-align: center; color: #5b6b63; font-size: 14px; }
 /* Die Wörter liegen unsichtbar über dem Seitenbild (Textebene aus @speicherstadt/pdf); markiert bleibt die Schrift des Bildes
    lesbar. Ein festes Blau wie in pdf.js (web/text_layer_builder.css), weder --accent noch die Systemfarbe: Der Akzent mancher
    Farbe ist im dunklen Modus fast weiß wie das Papier, und macOS liefert SelectedItem schon so blass, dass davon nichts bleibt */

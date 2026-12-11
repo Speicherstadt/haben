@@ -8,6 +8,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
 import { today } from "../../today.ts";
 import { gebundeneKonten } from "./abruf-bindung.ts";
+import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { allocateIn } from "./allocation.ts";
 import { BankError } from "./bank-error.ts";
 import { vonHandVorlage, type ZahlungsZiel, zahlungsZielSchema, zielPruefen } from "./von-hand-zahlung.ts";
@@ -51,6 +52,7 @@ export const umsatzEintragenSchema = z.object({
   reference: referenceSchema.default(""),
   /** Von Rechnung oder Beleg aus: der Umsatz wird ihm gleich zugeordnet, über den ganzen Betrag */
   ziel: zahlungsZielSchema.optional(),
+  partnerNumber: gbrPartnerNumberSchema.optional(),
 });
 
 export type UmsatzEintragenInput = z.input<typeof umsatzEintragenSchema>;
@@ -125,7 +127,7 @@ export async function umsatzEintragen(actor: string, input: UmsatzEintragenInput
     await tx.insert(schema.bankManualEntries).values({ id: data.id, transactionId, createdBy: actor });
     if (data.reference) await tx.insert(schema.bankManualEntryReferences).values({ entryId: data.id, reference: data.reference, createdBy: actor });
     // Scheitert die Zuordnung (offener Betrag, abgegebene Voranmeldung), bleibt auch der Umsatz nicht stehen
-    if (data.ziel) await allocateIn(tx, { ...data.ziel, transactionId, amount: data.amount });
+    if (data.ziel) await allocateIn(tx, { ...data.ziel, transactionId, amount: data.amount, partnerNumber: data.partnerNumber });
     return { transactionId };
   });
 }

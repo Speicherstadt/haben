@@ -8,7 +8,7 @@ description: >-
 
 ## Getrennte Datenbankrollen
 
-`DATABASE_URL` ist die Anmeldung des laufenden Servers, `MIGRATION_DATABASE_URL` der Eigentümerzugang für Migrationen und Rechtevergabe; der Server erhält diese Adresse nicht. So kann die App lesen und schreiben, aber die GoBD-Sperren nicht abschalten, auch nicht nach einer Lücke im Code. Die Rollenverwaltung bleibt beim Betreiber: Der App-Start legt keine Rolle an und ändert kein Passwort.
+`DATABASE_URL` ist die Anmeldung des laufenden Servers, `MIGRATION_DATABASE_URL` der Eigentümerzugang für Migrationen und Rechtevergabe; der Server erhält diese Adresse nicht. So kann die App lesen und schreiben, aber die GoBD-Sperren nicht abschalten und nichts an den Triggern vorbei ins Audit-Log oder in die Siegel schreiben, auch nicht nach einer Lücke im Code. Die Rollenverwaltung bleibt beim Betreiber: Der App-Start legt keine Rolle an und ändert kein Passwort.
 
 Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`createuser`](https://www.postgresql.org/docs/18/app-createuser.html) fragt das Passwort der App-Rolle verdeckt ab; nimm ein eigenes Passwort aus Buchstaben und Ziffern, dasselbe wie in `DATABASE_URL`. Der Datenbanknutzer `haben` bleibt Eigentümer und Betreiberzugang für Backup, Restore und PostgreSQL-Upgrade.
 
@@ -25,7 +25,7 @@ Neue Installationen verwenden die beiden Verbindungen aus den Vorlagen. [`create
 **Extern verwaltete Datenbank, etwa CloudNativePG:**
 
 - Der Operator stellt beide Anmeldungen für dieselbe Datenbank bereit, die nur Haben nutzt. Die Eigentümerrolle braucht weder Superuser noch `CREATEROLE`, muss aber Eigentümer der Haben-Objekte sein und Schema- und Datenbankrechte vergeben können; die App-Rolle ist nicht Mitglied in ihr.
-- Unsichere Rechte, die die App-Rolle direkt oder geerbt hat, entfernt der Operator vorher, auch Ausführungsrechte auf [Serverdateifunktionen wie `lo_import` und `lo_export`](https://www.postgresql.org/docs/18/lo-funcs.html). Die übrigen Tabellen-, Sequenz- und Funktionsrechte vergibt Haben nach jeder Migration selbst.
+- Unsichere Rechte, die die App-Rolle direkt oder geerbt hat, entfernt der Operator vorher, auch Ausführungsrechte auf [Serverdateifunktionen wie `lo_import` und `lo_export`](https://www.postgresql.org/docs/18/lo-funcs.html), Schreibrechte auf `audit_log`, `audit_chain` und `seals` über `PUBLIC` oder eine andere Rolle und Ausführungsrechte auf Triggerfunktionen über eine andere Rolle. Die übrigen Tabellen-, Sequenz- und Funktionsrechte vergibt Haben nach jeder Migration selbst.
 - Ein Eigentümer ohne `CREATEDB` reicht zum Migrieren, aber nicht für die eingebauten Restore-Werkzeuge, die Wegwerf-Datenbanken anlegen. Dafür einen berechtigten Zugang bereitstellen oder Sicherung und Wiederherstellung des Operators verwenden.
 - Ein Pooler wie PgBouncer muss im Sitzungsmodus laufen (`pool_mode = session`); im Transaktionsmodus scheitern Migration und Server.
 
