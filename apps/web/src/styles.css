@@ -875,7 +875,6 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 
 /* Formular in Abschnitten (Kontakt, Firmendaten, Persönliche Angaben) */
 .form-card { gap: 0; padding: 0; }
-.contact-form, .form-narrow { max-width: 760px; }
 .form-card-head { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 0; }
 .form-card-head p { margin: 0; }
 .form-section { display: flex; flex-direction: column; gap: 16px; padding: 20px 24px; border: 0; border-top: 1px solid var(--line); margin: 0; min-width: 0; }

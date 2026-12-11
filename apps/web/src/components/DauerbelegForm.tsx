@@ -121,7 +121,7 @@ export function DauerbelegForm({
 
   return (
     <>
-      <form ref={form} className="card form-card form-narrow" onSubmit={submit} aria-label="Dauerbeleg" noValidate>
+      <form ref={form} className="card form-card" onSubmit={submit} aria-label="Dauerbeleg" noValidate>
         {/* Gesperrt, solange gespeichert oder pausiert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im
             `key` neu auf, und was man bis dahin tippt, ginge verloren (#1793) */}
         <fieldset className="fieldset-plain" disabled={busy}>
