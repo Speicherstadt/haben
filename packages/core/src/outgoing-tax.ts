@@ -44,8 +44,10 @@ export function outgoingTaxClassification(treatment: TaxTreatment, details: Outg
   if (treatment === "nicht_steuerbar") return { kind: "not_turnover" };
   switch (treatment) {
     case "steuerfrei":
-    case "steuerfrei_vorsteuer":
       return { kind: "section4", provision: details?.exemption ?? null, ancillary: details?.ancillary ?? null };
+    case "steuerfrei_vorsteuer":
+      // § 4 Nr. 2 bis 7 zieht § 19 Abs. 2 Satz 1 nie ab; auch ohne Zuordnung (eigener Hinweis zu Nr. 3 bis 7) im Gesamtumsatz
+      return details?.exemption ? { kind: "section4", provision: details.exemption, ancillary: null } : { kind: "domestic" };
     case "reverse_charge":
     case "drittland":
     case "eu_sonstige": {

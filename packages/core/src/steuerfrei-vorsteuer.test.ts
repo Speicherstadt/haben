@@ -75,10 +75,10 @@ describe("Behandlung „steuerfrei mit Vorsteuerabzug“", () => {
     expect(outgoingTaxIssues(T, null, false)).toEqual([]);
   });
 
-  it("Gesamtumsatz: § 4 Nr. 2 zählt mit, ohne Zuordnung bleibt es ungeklärt", () => {
+  it("Gesamtumsatz: § 4 Nr. 2 zählt mit, auch ohne Zuordnung", () => {
     const details = { exemption: { number: "2" }, ancillary: null, foreignPlace: null, assetDisposal: false };
     expect(classifyTurnover(outgoingTaxClassification(T, details)).decision).toBe("included");
-    expect(classifyTurnover(outgoingTaxClassification(T, null)).decision).toBe("unknown");
+    expect(classifyTurnover(outgoingTaxClassification(T, null)).decision).toBe("included");
     expect(outgoingTaxDetailConflict(T, details, { ...details, exemption: { number: "3" } })).toBe("exemption");
   });
 
