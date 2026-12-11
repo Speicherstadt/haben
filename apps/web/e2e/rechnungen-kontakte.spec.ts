@@ -863,7 +863,31 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
+  await page.getByLabel("Rechnungsdatum", { exact: true }).fill("2026-12-10");
+  await expect(ziel).toHaveAttribute("type", "number");
+  await expect(ziel).toHaveAttribute("min", "0");
+  await expect(ziel).toHaveAttribute("max", "120");
+  await expect(ziel).toHaveAttribute("step", "1");
+  const vorschau = page.getByLabel("Vorschau der Rechnung");
+  await ziel.fill("0");
+  await expect(ziel).toHaveAccessibleDescription("fällig 10.12.2026");
+  await expect(vorschau).toContainText("bis zum 10.12.2026");
+  await ziel.fill("120");
+  await expect(ziel).toHaveAccessibleDescription("fällig 09.04.2027");
+  await expect(vorschau).toContainText("bis zum 09.04.2027");
+  for (const wert of ["121", "-5", "1.5"]) {
+    await ziel.fill(wert);
+    await expect(ziel).toHaveAttribute("aria-invalid", "true");
+    await expect(ziel).not.toHaveAccessibleDescription(/fällig/);
+    await expect(ziel).toHaveAccessibleDescription("Ganze Tage von 0 bis 120.");
+    await expect(vorschau).not.toContainText("Bitte überweisen");
+  }
+  await ziel.fill("14");
+  await expect(ziel).toHaveAccessibleDescription("fällig 24.12.2026");
+  await expect(vorschau).toContainText("bis zum 24.12.2026");
   await ziel.fill("200");
+  // Über 120 Tage bleibt die Fälligkeit leer, statt auf das Rechnungsdatum zu springen (#2849)
+  await expect(ziel).not.toHaveAccessibleDescription(/fällig/);
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   // Ein Entwurf darf ohne Kunden gespeichert werden: der Kunde ist dabei kein Fehler, nur das Zahlungsziel
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
@@ -875,6 +899,20 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
   await expect(kunde).toHaveAccessibleDescription("Wähle den Kunden.");
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+});
+
+test("Zahlungsziel mit unvollständiger negativer Zahl bleibt ungültig", async () => {
+  await go("/rechnungen/neu");
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
+  await ziel.fill("");
+  await ziel.pressSequentially("-");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
 });
 
 test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen Kunden direkt anlegen", async () => {

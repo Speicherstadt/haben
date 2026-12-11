@@ -205,7 +205,11 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Shell */
 .shell { display: flex; min-height: 100vh; }
 /* Navigation bleibt am Fenster stehen: sonst wächst sie mit langen Seiten mit und der Fuß rutscht nach unten */
-.nav { width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
+/* Innenabstand der Zeilen in der Navigation (Menüpunkte, Schnellsuche, Darstellung), gemessen von der Außenkante:
+   links 12px, damit die Symbole untereinander stehen; rechts 8px, damit Kürzel und Pfeile eine Kante bilden und das
+   aktive „Auftragsbestätigungen“ (mittel, 500) mit dem 18px-Symbol in eine Zeile passt (146px Text, 150px Platz). Zeilen mit
+   Rahmen (--nav-rahmen) ziehen ihn ab */
+.nav { --nav-zeile-links: 12px; --nav-zeile-rechts: 8px; --nav-rahmen: 1px; width: 232px; flex-shrink: 0; background: var(--nav); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; overflow: hidden; }
 /* Rechts ohne Innenabstand: Der Platz geht an den Namen, die 40px große Kachel kostet ihn so nicht (#504) */
 .brand { position: relative; display: flex; align-items: center; gap: 8px; padding: 4px 0 28px 12px; color: #fff; font-weight: 600; font-size: 18px; text-decoration: none; }
 .brand:hover { color: #fff; }
@@ -225,7 +229,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 /* Alle drei Optionen gleich hoch, auch die mit Hinweis darunter */
 .nav-mark-choice .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; }
 .nav-mark-preview { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--nav); color: #fff; font-weight: 600; font-size: 18px; }
-.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
+.nav-link { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 var(--nav-zeile-rechts) 0 var(--nav-zeile-links); border-radius: 8px; color: var(--nav-ink); text-decoration: none; font-size: 14px; hyphens: auto; overflow-wrap: anywhere; }
 .nav-link:hover { color: #fff; }
 .nav-link[data-status="active"] { background: var(--nav-active); color: #fff; font-weight: 500; }
 .nav-link[aria-disabled="true"] { opacity: 0.5; cursor: default; }
@@ -244,7 +248,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 600; }
 button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 /* Farbschema (ThemePicker.tsx): ein Feld „Darstellung“, die Liste hat zwei Spalten, Farbe und Modus */
 .nav-theme { display: flex; flex-direction: column; gap: 4px; margin: 10px 12px 0; font-size: 12px; }
-.nav-theme-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 8px 0 12px; border: 1px solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nav-theme-button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 calc(var(--nav-zeile-rechts) - var(--nav-rahmen)) 0 calc(var(--nav-zeile-links) - var(--nav-rahmen)); border: var(--nav-rahmen) solid var(--nav-control-border); border-radius: 8px; background: var(--nav-active); color: var(--nav-ink-strong); font: inherit; font-size: 13px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .nav-theme-button:hover { border-color: var(--nav-ink); }
 .nav-theme-button:focus-visible, .nav-theme-button[aria-expanded="true"] { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* Offen liegt der Ring innen, sonst stünde das Feld 4px unter der Unterkante der Liste daneben */
@@ -301,7 +305,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .tastenkuerzel dd { margin-bottom: 8px; }
 }
 /* Suche / Befehlspalette (#617) oben in der Navigation */
-.nav .nav-search-btn { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 0 10px 0 12px; border: 1px solid var(--nav-active); border-radius: 8px; background: color-mix(in srgb, var(--nav-active) 55%, transparent); color: var(--nav-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.nav .nav-search-btn { display: flex; flex: none; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 4px; padding: 0 calc(var(--nav-zeile-rechts) - var(--nav-rahmen)) 0 calc(var(--nav-zeile-links) - var(--nav-rahmen)); border: var(--nav-rahmen) solid var(--nav-active); border-radius: 8px; background: color-mix(in srgb, var(--nav-active) 55%, transparent); color: var(--nav-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 /* Mit :not(:disabled) wie .btn:hover, sonst gewinnt dessen helle Fläche, weil sie später steht */
 .nav .nav-search-btn:hover:not(:disabled) { color: var(--nav-ink-strong); border-color: color-mix(in srgb, var(--nav-ink) 45%, transparent); background: var(--nav-active); }
 .nav .nav-search-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
@@ -367,15 +371,19 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 .nav-flyout .nav-version { margin: 8px 8px 4px; }
 .nav-flyout-user { padding: 8px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--nav-active); }
 /* Im dunklen Modus hat die Navigation den Ton des Grunds; die Linie trennt sie vom Inhalt, am Handy unten statt rechts */
-[data-mode="dark"] .nav { border-right: 1px solid var(--line); }
+[data-mode="dark"] .nav { --nav-kante: 1px; border-right: var(--nav-kante) solid var(--line); }
 @media (max-width: 860px) { [data-mode="dark"] .nav { border-right: 0; border-bottom: 1px solid var(--line); } }
 .nav-toggle { display: none; }
 
 /* Unter der Marke rollt nur .nav-body, so bleibt der Firmenname stehen. Der Rand reicht bis an die Kanten der
    Navigation, damit die Leiste außen sitzt und der Fokusring nicht abgeschnitten wird. Als Gegenstück zur Handy-Regel
-   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben */
+   formuliert, damit bei Zoom auch Breiten zwischen 860 und 861 Pixel eine Regel haben. Ausgeklappt sind die Zeilen so
+   breit wie die Navigation ohne ihren Rand (232 − 2 × 16px, im dunklen Modus ohne die Kante), rechts ist .nav-body ohne Innenabstand: Die Leiste steht
+   im freien Rand daneben und nimmt den Menüpunkten keine Breite, ob die Navigation rollt oder nicht. Bis 12px Breite
+   bleiben rechts 4px für den Fokusring. Eingeklappt sind die Symbole schmal genug */
 @media not all and (max-width: 860px) {
-  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 16px 24px; }
+  .nav-body { min-height: 0; overflow: hidden auto; margin: -4px -16px -24px; padding: 4px 0 24px 16px; }
+  .nav-variante-voll > * { width: calc(232px - 32px - var(--nav-kante, 0px)); }
   [data-nav="collapsed"] .nav-body { align-self: stretch; width: auto; align-items: center; margin: -4px -12px -20px; padding: 4px 12px 20px; }
 }
 /* Der Daumen hat mindestens 3 : 1 gegen --nav (WCAG 1.4.11); die Breite kommt aus der Regel am Anfang von styles.css.
