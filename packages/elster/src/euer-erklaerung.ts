@@ -191,9 +191,11 @@ function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
           sumNode("Bewirtung", kz("bewirtung"), f.bewirtung),
           sumNode("Verpflegung", kz("verpflegung"), f.verpflegung),
           // Ab 2024 eigene Tagespauschale ohne Sum-Ebene, 2023 noch unter „Tätigkeit in der häuslichen Wohnung“
-          // Die Pauschale nach Nr. 6b steht in E6003101, für 2024 wie für 2023. Bis 2023 trug diese Zeile
-          // ersatzweise die Tagespauschale, weil es für sie kein eigenes Feld gab.
-          year >= 2024 ? sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer) : sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer ?? f.tagespauschale),
+          // Die Pauschale nach Nr. 6b steht in E6003101, für 2024 wie für 2023. 2023 trägt diese Zeile auch, was von der
+          // Tagespauschale nach dem Ausschluss bleibt, weil es für sie noch kein eigenes Feld gab.
+          year >= 2024
+            ? sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer)
+            : sumNode("Arbeitszimmer", "E6003101", (f.arbeitszimmer ?? 0) + (f.tagespauschale ?? 0)),
           // Ab 2024 hat die Tagespauschale ein eigenes Feld ohne Sum-Ebene. Ist ein Arbeitszimmer gebucht, steht sie
           // durch ohneAusgeschlosseneTagespauschale auf 0, es entsteht kein Knoten, und die Zeile nennt nichts, was
           // nicht abgezogen wird.
