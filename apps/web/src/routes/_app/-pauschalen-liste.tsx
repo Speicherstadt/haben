@@ -28,7 +28,7 @@ export const monatlich = (art: string) => art === "homeoffice" || art === "entfe
 
 /** Ohne Jahr in der Liste unter der Überschrift mit dem Jahr, mit Jahr im Storno-Dialog */
 export function pauschaleDatum(e: { art: string; date: string }, mitJahr = false): string {
-  // Die Jahrespauschale gilt fuer ein Jahr, nicht fuer einen Tag: weder Monat noch Tagesdatum ergeben hier Sinn (#2391)
+  // Die Jahrespauschale gilt für ein Jahr, nicht für einen Tag: weder Monat noch Tagesdatum ergeben hier Sinn (#2391)
   if (e.art === "arbeitszimmer") {
     return new Intl.DateTimeFormat("de-DE", { year: "numeric", timeZone: "UTC" }).format(new Date(`${e.date}T00:00:00Z`));
   }
@@ -59,9 +59,8 @@ export function detailText(entry: Entry): string {
   const d = entry.details;
   if (entry.art === "homeoffice") return `${d.tage} Tag${d.tage === 1 ? "" : "e"}`;
   if (entry.art === "entfernung") return `${d.tage} Tag${d.tage === 1 ? "" : "e"} × ${d.km} km einfache Entfernung`;
-  // Ohne eigenen Zweig faellt die Jahresart in den Verpflegungszweig und rendert REISETAG_LABEL[undefined]
+  // Ohne eigenen Zweig fällt die Jahresart in den Verpflegungszweig und rendert REISETAG_LABEL[undefined]
   if (entry.art === "arbeitszimmer") {
-    // Aeltere Buchungen speichern nur die Anzahl, neue die Monate. Die Zahl bleibt lesbar, die Monate sagen mehr.
     const monate = pauschaleMonateAusDetails(d);
     return `${monate.length} Monat${monate.length === 1 ? "" : "e"} mit Mittelpunkt`;
   }

@@ -304,7 +304,8 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     // Bewusst ein anderer Betrag als die Tagespauschale: Bei gleichem Betrag wäre die Summe in beiden Fassungen
     // dieselbe, und der Test bewiese nichts über den Ausschluss.
     const mitBeiden = { ...pauschalen, arbeitszimmer: 60_000 };
-    const xml = buildEuerXml({ ...base, year: 2024, allgemein, figures: mitBeiden, anlagen: [] });
+    // Mittelpunkt das ganze Jahr: Die gebuchte Tagespauschale fällt ganz zusammen
+    const xml = buildEuerXml({ ...base, year: 2024, allgemein, figures: mitBeiden, tagespauschaleAusschluss: 126_000, anlagen: [] });
     expect(checkXml(xml)).toBeUndefined();
     // Die Pauschale steht in ihrer Zeile, ab 2024 wie 2023
     expect(xml).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>600,00<\/E6003101>/);
@@ -313,8 +314,8 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(xml).not.toContain("<Tagespauschale_1>");
     // Die Summe trägt das Arbeitszimmer, aber nicht die Tagespauschale; mit ihr wären es 28.274,00 €
     expect(tag(xml, "E6005301")).toBe("27014,00");
-    expect(tag(xml, "E6007002")).toBe(elsterDecimal(euerTotals(mitBeiden).gewinn));
-    expect(euerTotals(mitBeiden).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
+    expect(tag(xml, "E6007002")).toBe(elsterDecimal(euerTotals(mitBeiden, 126_000).gewinn));
+    expect(euerTotals(mitBeiden, 126_000).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
     // Die Figuren bleiben, wie sie gebucht wurden; nur die Übermittlung nimmt die Tagespauschale aus
     expect(mitBeiden.tagespauschale).toBe(126_000);
     expect(mitBeiden.arbeitszimmer).toBe(60_000);
@@ -333,11 +334,11 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     expect(xml).toMatch(/<Tagespauschale_1>\s*<E6006405>72,00<\/E6006405>\s*<\/Tagespauschale_1>/);
     // Die Figuren selbst bleiben die gebuchte Wahrheit
     expect(mitBeiden.tagespauschale).toBe(14_400);
-    // Ohne den Parameter gilt die ganzjährige Fassung und die Tagespauschale fällt ganz heraus
-    const ganz = buildEuerXml({ ...base, year: 2025, allgemein, figures: mitBeiden, anlagen: [] });
-    expect(ganz).not.toContain("E6006405");
+    // Ohne Ausschluss bleibt die ganze Tagespauschale stehen
+    const ohneAusschluss = buildEuerXml({ ...base, year: 2025, allgemein, figures: mitBeiden, anlagen: [] });
+    expect(ohneAusschluss).toMatch(/<Tagespauschale_1>\s*<E6006405>144,00<\/E6006405>/);
     // Die Differenz der beiden Fassungen ist genau der übergebene Betrag
-    expect(euerTotals(mitBeiden, 7_200).ausgaben - euerTotals(mitBeiden).ausgaben).toBe(7_200);
+    expect(euerTotals(mitBeiden).ausgaben - euerTotals(mitBeiden, 7_200).ausgaben).toBe(7_200);
     // Die Summe der Ausgaben trägt das Arbeitszimmer und die verbliebene Tagespauschale
     expect(tag(xml, "E6005301")).toBe(elsterDecimal(euerTotals(mitBeiden, 7_200).ausgaben));
     expect(tag(xml, "E6007002")).toBe(elsterDecimal(euerTotals(mitBeiden, 7_200).gewinn));
@@ -353,10 +354,17 @@ describe("Anlage EÜR (E77) mit AVEÜR", () => {
     const alt2023 = buildEuerXml({ ...base, year: 2023, allgemein, figures: withPauschalen, anlagen: [] });
     expect(alt2023).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>1260,00<\/E6003101>/);
     expect(alt2023).not.toContain("E6006405");
-    // 2023 mit Arbeitszimmer: dieselbe Zeile, keine Addition
-    const mit2023 = buildEuerXml({ ...base, year: 2023, allgemein, figures: { ...withPauschalen, arbeitszimmer: 60_000 }, anlagen: [] });
+    // 2023 mit Arbeitszimmer das ganze Jahr: dieselbe Zeile, die Tagespauschale fällt ganz weg
+    const mit2023 = buildEuerXml({
+      ...base,
+      year: 2023,
+      allgemein,
+      figures: { ...withPauschalen, arbeitszimmer: 60_000 },
+      tagespauschaleAusschluss: 126_000,
+      anlagen: [],
+    });
     expect(mit2023).toMatch(/<Arbeitszimmer>\s*<Sum>\s*<E6003101>600,00<\/E6003101>/);
-    expect(euerTotals({ ...withPauschalen, arbeitszimmer: 60_000 }).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
+    expect(euerTotals({ ...withPauschalen, arbeitszimmer: 60_000 }, 126_000).ausgaben).toBe(2_600_000 + 4_200 + 37_200 + 60_000);
   });
 
   // 2023 hatte die Tagespauschale kein eigenes Feld, sie stand mit dem Arbeitszimmer in E6003101. Fällt nur ein Teil

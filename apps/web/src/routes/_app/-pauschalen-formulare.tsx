@@ -3,6 +3,7 @@ import {
   formatEuro,
   homeofficeSatz,
   jahrespauschaleArbeitszimmer,
+  MONTHS,
   REISETAG_LABEL,
   verpflegungBetrag,
   verpflegungSaetze,
@@ -109,14 +110,12 @@ export function HomeofficeForm({ data, onNotice }: { data: Data; onNotice: (n: N
 /**
  * Jahrespauschale für das häusliche Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): einmal je Jahr, 1.260 €, um 105 € je
  * vollem Kalendermonat ohne Mittelpunkt gekürzt. Kein Tag, kein Monat: die Pauschale gilt für das Jahr und wird einmal
- * gebucht; die Monatszahl ist die Angabe, die den Betrag bestimmt.
+ * gebucht; die Zahl der gewählten Monate bestimmt den Betrag.
  */
-const MONATSNAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
-
 export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => void }) {
   const { busy, submit } = useSubmit(onNotice);
   const jahr = data.year;
-  // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur fuer sie (Nr. 6c Satz 3)
+  // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur für sie (Nr. 6c Satz 3)
   const [monate, setMonate] = useState<number[]>([]);
   const n = monate.length;
   const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
@@ -152,7 +151,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         <Field label="Monate mit Mittelpunkt" error={error("monate")}>
           {(control) => (
             <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
-              {MONATSNAMEN.map((name, i) => (
+              {MONTHS.map((name, i) => (
                 <label key={name} className="monats-haken-feld">
                   <input type="checkbox" id={i === 0 ? control.id : undefined} checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
                   <span>{name}</span>

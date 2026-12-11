@@ -3,7 +3,7 @@ import { and, eq, gte, lt } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 
 export interface PauschaleZeile {
-  // id und reversesId braucht nur die Storno-Aufloesung; die reine Rechnung kommt ohne sie aus.
+  // id und reversesId braucht nur die Storno-Auflösung; die reine Rechnung kommt ohne sie aus.
   id?: string;
   art: PauschaleArt;
   date: string;
@@ -12,62 +12,39 @@ export interface PauschaleZeile {
   reversesId?: string | null;
 }
 
-/**
- * Die Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfaellt. Nr. 6c Satz 3 sagt "soweit": Wer den
- * Mittelpunkt nur einen Teil des Jahres hat, verliert die Tagespauschale nur fuer diese Monate. Ohne Arbeitszimmer
- * gibt es nichts auszuschliessen. Hat eine alte Buchung nur die Anzahl der Monate gespeichert, gilt sie ganzjaehrig,
- * weil Haben dann nicht weiss, welche Monate es sind.
- *
- * Die Rechnung steht ohne Datenbank da, damit sie ohne Postgres geprueft werden kann.
- */
-export function tagespauschaleAusschlussAus(rows: readonly PauschaleZeile[]): {
+/** Tagespauschale im Jahr, die mit dem Arbeitszimmer zusammenfällt, und die Monate dazu */
+export interface TagespauschaleAusschluss {
   betrag: Cents;
   monate: number[];
-  ganzjaehrig: boolean;
-} {
-  // Ein Storno ist eine eigene Zeile mit reversesId (reversePauschale). Die aufgehobene Buchung zaehlt damit so
+}
+
+/**
+ * Die Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfällt. Nr. 6c Satz 3 sagt „soweit“: Wer den
+ * Mittelpunkt nur einen Teil des Jahres hat, verliert die Tagespauschale nur für diese Monate. Ohne Arbeitszimmer
+ * gibt es nichts auszuschließen.
+ *
+ * Die Rechnung steht ohne Datenbank da, damit sie ohne Postgres geprüft werden kann.
+ */
+export function tagespauschaleAusschlussAus(rows: readonly PauschaleZeile[]): TagespauschaleAusschluss {
+  // Ein Storno ist eine eigene Zeile mit reversesId (reversePauschale). Die aufgehobene Buchung zählt damit so
   // wenig wie ihre Gegenzeile; sonst bliebe ein aufgehobenes Arbeitszimmer im Ausschluss stehen.
   const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
   const aktiv = rows.filter((r) => !r.reversesId && !(r.id !== undefined && aufgehoben.has(r.id)));
-  const arbeitszimmer = aktiv.filter((r) => r.art === "arbeitszimmer");
-  if (arbeitszimmer.length === 0) return { betrag: 0, monate: [], ganzjaehrig: false };
-  const monate = new Set<number>();
-  let ganzjaehrig = false;
-  for (const r of arbeitszimmer) {
-    if (Array.isArray(r.details.monate)) {
-      for (const m of pauschaleMonateAusDetails(r.details)) monate.add(m);
-    } else {
-      ganzjaehrig = true;
-    }
-  }
-  const betragImMonat = new Map<number, Cents>();
-  for (const r of aktiv.filter((x) => x.art === "homeoffice")) {
-    const monat = Number(r.date.slice(5, 7));
-    betragImMonat.set(monat, (betragImMonat.get(monat) ?? 0) + r.amount);
-  }
-  // Was sich je Monat aufhebt, nimmt nichts heraus
-  for (const [monat, betrag] of betragImMonat) {
-    if (betrag <= 0) betragImMonat.delete(monat);
-  }
+  const mittelpunkt = new Set(aktiv.filter((r) => r.art === "arbeitszimmer").flatMap((r) => pauschaleMonateAusDetails(r.details)));
+  const betragImMonat = aktiv
+    .filter((r) => r.art === "homeoffice")
+    .reduce((summen, r) => {
+      const monat = Number(r.date.slice(5, 7));
+      return summen.set(monat, (summen.get(monat) ?? 0) + r.amount);
+    }, new Map<number, Cents>());
   // Nur die Monate, die wirklich zusammenfallen: Ein Arbeitszimmer-Monat ohne Tagespauschale nimmt nichts heraus
-  // und gehoert deshalb nicht in die Liste, die der Hinweis nennt.
-  const betroffen: number[] = [];
-  let ausschluss = 0;
-  for (const [monat, betrag] of betragImMonat) {
-    if (ganzjaehrig || monate.has(monat)) {
-      ausschluss += betrag;
-      betroffen.push(monat);
-    }
-  }
-  return { betrag: ausschluss, monate: betroffen.sort((a, b) => a - b), ganzjaehrig };
+  // und gehört deshalb nicht in die Liste, die der Hinweis nennt.
+  const betroffen = [...betragImMonat].filter(([monat, betrag]) => betrag > 0 && mittelpunkt.has(monat)).sort(([a], [b]) => a - b);
+  return { betrag: betroffen.reduce((summe, [, betrag]) => summe + betrag, 0), monate: betroffen.map(([monat]) => monat) };
 }
 
 /** Liest die Pauschalen des Jahres und rechnet den Ausschluss */
-export async function tagespauschaleAusschluss(year: number): Promise<{
-  betrag: Cents;
-  monate: number[];
-  ganzjaehrig: boolean;
-}> {
+export async function tagespauschaleAusschluss(year: number): Promise<TagespauschaleAusschluss> {
   const rows = await db
     .select({
       id: schema.pauschalen.id,

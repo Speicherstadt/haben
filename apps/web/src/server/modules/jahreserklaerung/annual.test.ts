@@ -614,20 +614,20 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(belege?.text).toContain("aus Belegen");
     expect(belege?.text).toContain("lässt sich aus ihnen nicht ablesen");
     expect(belege?.link).toBe("/pauschalen");
-    // Mit gebuchter Jahrespauschale und ohne Ueberschneidung steht jede Pauschale fuer sich
+    // Mit gebuchter Jahrespauschale und ohne Überschneidung steht jede Pauschale für sich
     const [pauschale] = hinweise({
       ...euer,
       jahrespauschale: 126_000,
-      tagespauschaleAusschluss: { betrag: 0, monate: [], ganzjaehrig: false },
+      tagespauschaleAusschluss: { betrag: 0, monate: [] },
       figures: { ...euer.figures, arbeitszimmer: 126_000, tagespauschale: 72_000 },
     });
     expect(pauschale?.text).toContain("in verschiedenen Monaten");
     expect(pauschale?.text).toContain("jede der beiden Pauschalen");
-    // Mit Ueberschneidung nennt er die Monate und den Betrag
+    // Mit Überschneidung nennt er die Monate und den Betrag
     const [treffer] = hinweise({
       ...euer,
       jahrespauschale: 126_000,
-      tagespauschaleAusschluss: { betrag: 7_200, monate: [9], ganzjaehrig: false },
+      tagespauschaleAusschluss: { betrag: 7_200, monate: [9] },
       figures: { ...euer.figures, arbeitszimmer: 126_000, tagespauschale: 72_000 },
     });
     expect(treffer?.text).toContain("Betroffen sind September");
@@ -671,7 +671,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     await pauschalen.createPauschale(actor, { art: "homeoffice", month: "2025-09", tage: 12 }, TODAY);
 
     const euer = await annual.euerYear(2025);
-    expect(euer.tagespauschaleAusschluss).toMatchObject({ betrag: 7_200, monate: [9], ganzjaehrig: false });
+    expect(euer.tagespauschaleAusschluss).toMatchObject({ betrag: 7_200, monate: [9] });
     expect(euer.figures.tagespauschale).toBe(13_200);
     expect(euer.figures.arbeitszimmer).toBe(63_000);
     // Die Summe der Jahresauswertung ist die Summe mit dem Ausschlussbetrag, nicht die mit dem ganzjährigen Abzug
