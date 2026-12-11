@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { Erklaerung } from "../../../components/Erklaerung.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { Status } from "../../../components/Status.tsx";
+import { Status, Tag } from "../../../components/Status.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { assignIabFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
 import { type IabErfassung, IabErfassungsformular } from "./-iab-erfassen.tsx";
@@ -105,7 +105,7 @@ export function IabAnlagen({ daten, anlagen, jahr, kapitalgesellschaft }: { date
 
 type Aendern = (aktion: () => Promise<unknown>, meldung: string, fertig?: () => void) => void;
 
-/** Je Abzug eine Zeile: links Jahr und Betrag, rechts der Stand als Status und danach der Knopf, der ihn löst */
+/** Je Abzug eine Zeile: Jahr und Betrag, der Stand als Status in der letzten Spalte, danach der Knopf, der ihn löst (DESIGN.md › Status) */
 function IabAbzuege({ bestand, busy, ergaenzen, aendern }: { bestand: Position[]; busy: boolean; ergaenzen: (row: Position) => void; aendern: Aendern }) {
   const korrigieren = useServerFn(correctIabFn);
   const [rest, setRest] = useState<Position | null>(null);
@@ -118,37 +118,50 @@ function IabAbzuege({ bestand, busy, ergaenzen, aendern }: { bestand: Position[]
   }
   return (
     <>
-      <ul className="iab-liste" aria-label="Abzüge">
-        {bestand.map((row) => (
-          <li key={row.id} className="history-row">
-            <div>
-              <div>
-                Abzug {row.jahr} · <span className="amount">{formatEuro(row.betrag)}</span>
-              </div>
-              {(row.art === "altbestand" || row.korrektur > 0) && (
-                <div className="small muted">
-                  {[row.art === "altbestand" && "übernommener Altbestand", row.korrektur > 0 && `zurückgenommen ${formatEuro(row.korrektur)}`]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </div>
-              )}
-            </div>
-            <div className="actions" style={{ alignItems: "center" }}>
-              <IabStatus row={row} />
-              {!row.geprueft && (
-                <button type="button" className="btn btn-sm" onClick={() => ergaenzen(row)} aria-label={`Angaben ergänzen, Abzug ${row.jahr}`}>
-                  Angaben ergänzen
-                </button>
-              )}
-              {row.geprueft && row.offen > 0 && (
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRest(row)} aria-label={`Rest zurücknehmen, Abzug ${row.jahr}`}>
-                  Rest zurücknehmen
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <table className="report-table stack-table iab-abzuege" aria-label="Abzüge">
+        <thead>
+          <tr>
+            <th scope="col">Abzugsjahr</th>
+            <th scope="col" className="num" style={{ width: 130 }}>
+              Betrag
+            </th>
+            <th scope="col" className="iab-status" style={{ width: 200 }}>
+              Status
+            </th>
+            <th scope="col" style={{ width: 180 }}>
+              <span className="visually-hidden">Aktion</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {bestand.map((row) => (
+            <tr key={row.id}>
+              <td data-label="Abzugsjahr">
+                {row.jahr} {row.art === "altbestand" && <Tag>Altbestand</Tag>}
+                {row.korrektur > 0 && <div className="small muted">zurückgenommen {formatEuro(row.korrektur)}</div>}
+              </td>
+              <td data-label="Betrag" className="num">
+                {formatEuro(row.betrag)}
+              </td>
+              <td data-label="Status" className="iab-status">
+                <IabStatus row={row} />
+              </td>
+              <td className="iab-aktion">
+                {!row.geprueft && (
+                  <button type="button" className="btn btn-sm" onClick={() => ergaenzen(row)} aria-label={`Angaben ergänzen, Abzug ${row.jahr}`}>
+                    Angaben ergänzen
+                  </button>
+                )}
+                {row.geprueft && row.offen > 0 && (
+                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setRest(row)} aria-label={`Rest zurücknehmen, Abzug ${row.jahr}`}>
+                    Rest zurücknehmen
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <ConfirmDialog
         open={rest !== null}
         title={`IAB ${rest?.jahr ?? ""} zurücknehmen?`}
@@ -179,30 +192,22 @@ function IabAbzuege({ bestand, busy, ergaenzen, aendern }: { bestand: Position[]
 function IabStatus({ row }: { row: Position }) {
   if (!row.geprueft) {
     return (
-      <Status tone="warn" emphasis="notice" inline detail="Angaben fehlen">
+      <Status tone="warn" emphasis="notice" detail="Angaben fehlen">
         Zu prüfen
       </Status>
     );
   }
   if (row.offen <= 0) {
-    return (
-      <Status tone="ok" inline>
-        Erledigt
-      </Status>
-    );
+    return <Status tone="ok">Erledigt</Status>;
   }
   if (fristAbgelaufen(row)) {
     return (
-      <Status tone="warn" emphasis="urgent" inline detail={`${formatEuro(row.offen)} offen`}>
+      <Status tone="warn" emphasis="urgent" detail={`${formatEuro(row.offen)} offen`}>
         Frist abgelaufen
       </Status>
     );
   }
-  return (
-    <Status inline detail={`${formatEuro(row.offen)} · bis ${row.jahr + 3}`}>
-      Offen
-    </Status>
-  );
+  return <Status detail={`${formatEuro(row.offen)} · bis ${row.jahr + 3}`}>Offen</Status>;
 }
 
 /** Zugeordnete Anlagen; Zurücknehmen löscht die Zuordnung und bucht eine Korrektur, deshalb erst nach Rückfrage */
@@ -213,25 +218,49 @@ function IabZuordnungen({ zuordnungen, busy, aendern }: { zuordnungen: Zuordnung
   if (zuordnungen.length === 0) return null;
   return (
     <div>
-      <h3 id={`${ids}-titel`} style={{ margin: 0, fontSize: 14 }}>
+      <h3 id={`${ids}-titel`} style={{ margin: "0 0 8px", fontSize: 14 }}>
         Zugeordnete Anlagen
       </h3>
-      <ul className="iab-liste" aria-labelledby={`${ids}-titel`}>
-        {zuordnungen.map((row) => (
-          <li className="history-row" key={`${row.assetId}-${row.iabId}`}>
-            <div>
-              <div>{row.name}</div>
-              <div className="small muted">
-                Hinzurechnung <span className="amount">{formatEuro(row.hinzurechnung)}</span> · Herabsetzung{" "}
-                <span className="amount">{formatEuro(row.herabsetzung)}</span>
-              </div>
-            </div>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setGewaehlt(row)} aria-label={`Zuordnung zurücknehmen, ${row.name}`}>
-              Zuordnung zurücknehmen
-            </button>
-          </li>
-        ))}
-      </ul>
+      <table className="report-table stack-table" aria-labelledby={`${ids}-titel`}>
+        <thead>
+          <tr>
+            <th scope="col">Anlage</th>
+            <th scope="col" className="num" style={{ width: 130 }}>
+              Hinzurechnung
+            </th>
+            <th scope="col" className="num" style={{ width: 200 }}>
+              Herabsetzung
+            </th>
+            <th scope="col" style={{ width: 180 }}>
+              <span className="visually-hidden">Aktion</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {zuordnungen.map((row) => (
+            <tr key={`${row.assetId}-${row.iabId}`}>
+              <td data-label="Anlage">{row.name}</td>
+              <td data-label="Hinzurechnung" className="num">
+                {formatEuro(row.hinzurechnung)}
+              </td>
+              <td data-label="Herabsetzung" className="num">
+                {formatEuro(row.herabsetzung)}
+              </td>
+              <td className="iab-aktion">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => setGewaehlt(row)}
+                  aria-label={`Zuordnung zurücknehmen, ${row.name}`}
+                >
+                  Zuordnung zurücknehmen
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <ConfirmDialog
         open={gewaehlt !== null}
         title={`Zuordnung von ${gewaehlt?.name ?? ""} zurücknehmen?`}
