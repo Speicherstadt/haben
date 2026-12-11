@@ -138,6 +138,10 @@ export function DatumFeld({
           entwurf={eingabe.entwurf}
           setEntwurf={eingabe.setEntwurf}
           verlassen={eingabe.verlassen}
+          onInvalid={(event) => {
+            eingabe.verlassen();
+            feld.onInvalid?.(event);
+          }}
           setze={setze}
           placeholder={placeholder}
           required={required}
@@ -185,8 +189,9 @@ function KalenderKnopf({ offen, kalenderId, gesperrt, umschalten }: { offen: boo
 }
 
 /**
- * Getippter Text und der Fehler, den das Feld selbst meldet (`inputError`): erst nach dem Verlassen, nicht schon beim
- * Tippen, und als `setCustomValidity`, damit das Formular nicht mit dem Wert davor absendet. Die Grenzen meldet ein
+ * Getippter Text und der Fehler, den das Feld selbst meldet (`inputError`): zu sehen erst nach dem Verlassen oder beim
+ * Absenden (Ereignis `invalid`), nicht schon beim Tippen; als `setCustomValidity` aber schon während des Tippens, damit das
+ * Formular nicht mit dem Wert davor absendet. Die Grenzen meldet ein
  * Formular nach dem Absenden selbst (`aria-invalid` von `Field`), dann nicht doppelt.
  */
 function useEigenerFehler(
@@ -198,26 +203,41 @@ function useEigenerFehler(
 ) {
   /** Getippter Text, solange das Feld ihn hat oder er kein Datum ist */
   const [entwurf, setEntwurf] = useState<string | null>(null);
-  const [verlassen, setVerlassen] = useState(false);
+  /** Seit dem letzten Wert aus Kalender, × oder reset getippt */
+  const [getippt, setGetippt] = useState(false);
+  const [zeigen, setZeigen] = useState(false);
   const fehlerId = useId();
-  const eigener = verlassen ? inputError(entwurf, wert, min, max, germanDay(new Date())) : null;
-  const fehler = eigener && (entwurf !== null || !formularMeldet || formularMeldet === "false") ? eigener : null;
+  const eigener = getippt ? inputError(entwurf, wert, min, max, germanDay(new Date())) : null;
+  const fehler = zeigen && eigener && (entwurf !== null || !formularMeldet || formularMeldet === "false") ? eigener : null;
 
+  // Hält das Absenden schon vor dem Verlassen auf: Enter im Feld schickt ab, ohne es zu verlassen
   useEffect(() => {
-    eingabeRef.current?.setCustomValidity(fehler ?? "");
-  }, [eingabeRef, fehler]);
+    eingabeRef.current?.setCustomValidity(eigener ?? "");
+  }, [eingabeRef, eigener]);
 
   return {
     entwurf,
-    setEntwurf,
+    setEntwurf: (text: string | null) => {
+      setEntwurf(text);
+      setGetippt(true);
+    },
     fehler,
     fehlerId,
-    /** Beim Verlassen: Fehler zeigen, wenn getippt wurde */
-    verlassen: () => setVerlassen(entwurf !== null || verlassen),
+    /**
+     * Beim Verlassen und beim Absenden (invalid) den Fehler zeigen, wenn getippt wurde. Geht der Fokus an den Knopf, der das Formular abschickt,
+     * erst beim Absenden: Die Meldung unter dem Feld schöbe den Knopf sonst zwischen Drücken und Loslassen weg, und der
+     * Klick ginge ins Leere.
+     */
+    verlassen: (ziel?: EventTarget | null) => {
+      const form = eingabeRef.current?.form;
+      if (!getippt || (form && ziel instanceof HTMLButtonElement && ziel.type === "submit" && ziel.form === form)) return;
+      setZeigen(true);
+    },
     /** Ein Wert aus Kalender, × oder reset ersetzt den Text samt Fehler */
     verwerfen: () => {
       setEntwurf(null);
-      setVerlassen(false);
+      setGetippt(false);
+      setZeigen(false);
     },
   };
 }
@@ -266,7 +286,7 @@ function DatumText({
   wert: string;
   entwurf: string | null;
   setEntwurf: (text: string | null) => void;
-  verlassen: () => void;
+  verlassen: (ziel: EventTarget | null) => void;
   setze: (wert: string) => void;
   oeffnen: () => void;
 }) {
@@ -286,8 +306,8 @@ function DatumText({
         const gelesen = parseDateInput(text);
         if (gelesen !== null && gelesen !== wert) setze(gelesen);
       }}
-      onBlur={() => {
-        verlassen();
+      onBlur={(event) => {
+        verlassen(event.relatedTarget);
         if (entwurf !== null && parseDateInput(entwurf) !== null) setEntwurf(null);
       }}
       onKeyDown={(event) => {

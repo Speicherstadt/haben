@@ -82,10 +82,13 @@ export function datumFehler(value: string, min: string, max: string): string | n
 
 /**
  * Das erste Feld in `scope`, das selbst einen Fehler meldet (`setCustomValidity`), etwa `DatumFeld` mit einem Text, der
- * kein Datum ist: Das Formular kennt den Text nicht, nur den letzten gültigen Wert.
+ * kein Datum ist: Das Formular kennt den Text nicht, nur den letzten gültigen Wert. `checkValidity` löst an ihm `invalid`
+ * aus, damit es seine Meldung auch zeigt, wenn es noch nicht verlassen wurde (Enter im Feld).
  */
 export function feldMitEigenemFehler(scope: HTMLElement | null): HTMLInputElement | undefined {
-  return [...(scope?.querySelectorAll("input") ?? [])].find((feld) => feld.validity.customError);
+  const feld = [...(scope?.querySelectorAll("input") ?? [])].find((f) => f.validity.customError);
+  feld?.checkValidity();
+  return feld;
 }
 
 /** Wie datumFehler für ein Monatsfeld (JJJJ-MM) */
