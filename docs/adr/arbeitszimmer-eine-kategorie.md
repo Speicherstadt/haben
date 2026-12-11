@@ -23,7 +23,7 @@ Eine Kategorie „Häusliches Arbeitszimmer (abziehbarer Anteil)" auf SKR03 4288
 
 ## Begründung
 
-**Die Steuer hängt nicht am Konto.** `schema.ts:2923` beschreibt die Belegposition mit Kategorie, Steuersatz, Netto und dem Anteil an der Steuer des Satzes. `schema.ts:2764` hält `vorsteuer_abzug` je Buchung fest. Die Umsatzsteuer-Voranmeldung wird aus den Buchungen gerechnet, nie aus Kontensalden. Aus dem Konto 4288 ist die Vorsteuer nicht ableitbar, aus den Buchungen darauf ist sie es vollständig.
+**Die Steuer hängt nicht am Konto.** `schema.ts:2974-2977` beschreibt die Belegposition mit Kategorie, Steuersatz, Netto und dem Anteil an der Steuer des Satzes. `schema.ts:2831` hält `vorsteuer_abzug` je Buchung fest. Die Umsatzsteuer-Voranmeldung wird aus den Buchungen gerechnet, nie aus Kontensalden. Aus dem Konto 4288 ist die Vorsteuer nicht ableitbar, aus den Buchungen darauf ist sie es vollständig.
 
 **Der Kontenrahmen kennt das Konto als eines.** SKR03 führt 4288, SKR04 führt 6348. Unterkonten sind im DATEV-Standard nicht vorgesehen. Der Wechsel zwischen den Rahmen müsste sie mitnehmen, und ein Steuerberater, der 4288 liest, erwartet eine Summe.
 

@@ -26,9 +26,9 @@ description: >-
 - Bestehende Entnahmen haben keine Fläche und öffnen wie bisher. Die Spalte ist ohne Standardwert, alte Siegel bleiben gültig.
 - Duplizieren und erneut Erfassen nach einem Storno übernehmen die Flächen.
 - REST-API, `belege.csv` und der Feldvertrag der Belegvorlagen geben die Fläche nicht aus.
-- Ein häusliches Arbeitszimmer gehört in der Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeilen 39 bis 42), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
+- Ein häusliches Arbeitszimmer gehört in der Anlage EÜR „ausschließlich“ in seine eigene Zeile (Anleitung zur Anlage EÜR 2025, Zeile 65), die Haben noch nicht kennt ([#2391](https://github.com/Speicherstadt/haben/issues/2391)); gebucht als `miete` steht es in der Zeile der Miete ([Belege: Nach Fläche](../belege.md#nach-fläche)).
 - Dauerbelege tragen keine Fläche; das folgt mit [#2812](https://github.com/Speicherstadt/haben/issues/2812).
 
 ### Nachtrag (11. Dezember 2026)
 
-Die Zeile gibt es inzwischen. Mit [#2391](https://github.com/Speicherstadt/haben/issues/2391) bekommt das häusliche Arbeitszimmer eine eigene Kategorie und bringt seinen Betrag nach `E6003101`; ein Arbeitszimmer, das als `miete` gebucht ist, steht weiterhin in der Zeile der Miete, das Umhängen bleibt Handarbeit. Der Satz oben beschreibt den Stand vor #2391. Für die Kategorie gilt der Flächenrechner mit [#2853](https://github.com/Speicherstadt/haben/issues/2853) ebenfalls — eine Zeile in `FLAECHE_KATEGORIEN`, so vom Maintainer am 11. Dezember entschieden.
+Die Zeile gibt es inzwischen. Mit [#2391](https://github.com/Speicherstadt/haben/issues/2391) bekommt das häusliche Arbeitszimmer eine eigene Kategorie und bringt seinen Betrag nach `E6003101`; ein Arbeitszimmer, das als `miete` gebucht ist, steht weiterhin in der Zeile der Miete, das Umhängen bleibt Handarbeit. Der Satz oben beschreibt den Stand vor #2391. Für die Kategorie soll der Flächenrechner mit [#2853](https://github.com/Speicherstadt/haben/issues/2853) ebenfalls gelten — eine Zeile in `FLAECHE_KATEGORIEN`, so vom Maintainer am 11. Dezember entschieden. Auf diesem Stand enthält die Liste nur `miete`; freigeschaltet wird sie mit #2853.
