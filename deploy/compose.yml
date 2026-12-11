@@ -200,9 +200,9 @@ configs:
           X-Frame-Options SAMEORIGIN
           X-Robots-Tag "noindex, nofollow"
         }
-        # Uploads: Archivdateien bis 100 MB, Belege bis 20 MB je Datei; mehrere Dateien gehen in einer Anfrage
+        # Uploads: Teile bis 32 MiB; 50 MB lassen Platz für Formular-Overhead (#1301)
         request_body {
-          max_size 250MB
+          max_size 50MB
         }
         reverse_proxy app:3000
       }

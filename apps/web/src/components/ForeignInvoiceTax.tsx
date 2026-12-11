@@ -1,6 +1,7 @@
 import { fixedRate, formatDecimal, type OutgoingTaxDetails, parseEuro, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
 import { Field } from "./Field.tsx";
-import { EMPTY_DETAILS, ForeignTaxFields, treatmentHint } from "./OutgoingTaxFields.tsx";
+import { EMPTY_DETAILS, ForeignTaxFields } from "./OutgoingTaxFields.tsx";
+import { treatmentHint } from "./treatment-hint.ts";
 
 /** Steuer der übernommenen Fremdrechnung (#660): Behandlung, Leistungsort im Ausland (#1392), Netto und Steuer je Satz */
 
@@ -18,13 +19,15 @@ export const FOREIGN = new Set<TaxTreatment>(["reverse_charge", "drittland", "eu
 /**
  * Behandlungen, die die Übernahme annimmt: Ein Kleinunternehmer übernimmt Rechnungen nach § 19 UStG und Auslandsleistungen mit
  * bestätigtem Leistungsort (wie im Editor), alle anderen nicht § 19. Die eigenen Befreiungen von Kleinunternehmern brauchen eine
- * strukturierte Vorschrift, die das Formular nicht abfragt; der Server lehnt sie ab, also werden sie nicht angeboten.
+ * strukturierte Vorschrift, die das Formular nicht abfragt; der Server lehnt sie ab, also werden sie nicht angeboten. Nach dem
+ * Wechsel zur Regelbesteuerung steht § 19 da, wenn die Leistung in die Kleinunternehmerzeit fällt (#2014), und bleibt sichtbar,
+ * solange er gewählt ist: Passt das Datum nicht mehr, nennt der Hinweis den Grund, statt dass die Auswahl still springt.
  */
-function offeredTreatments(kleinunternehmer: boolean): TaxTreatment[] {
+export function offeredTreatments(kleinunternehmer: boolean, amLeistungstag?: boolean, gewaehlt?: TaxTreatment): TaxTreatment[] {
   const all = Object.keys(TAX_TREATMENTS) as TaxTreatment[];
   return kleinunternehmer
     ? all.filter((key) => key === "kleinunternehmer" || key === "nicht_steuerbar" || FOREIGN.has(key))
-    : all.filter((key) => key !== "kleinunternehmer");
+    : all.filter((key) => key !== "kleinunternehmer" || amLeistungstag === true || gewaehlt === "kleinunternehmer");
 }
 
 /**
@@ -55,6 +58,7 @@ export function TaxSection({
   treatment,
   onTreatment,
   kleinunternehmer,
+  kleinunternehmerAmLeistungstag,
   exemptionReason,
   onExemptionReason,
   foreignPlace,
@@ -64,6 +68,8 @@ export function TaxSection({
 }: {
   treatment: TaxTreatment;
   kleinunternehmer: boolean;
+  /** Firma heute regelbesteuert: War sie am Leistungstag Kleinunternehmer? Sonst undefined (#2014) */
+  kleinunternehmerAmLeistungstag?: boolean | undefined;
   onTreatment: (treatment: TaxTreatment) => void;
   foreignPlace: OutgoingTaxDetails["foreignPlace"];
   onForeignPlace: (place: OutgoingTaxDetails["foreignPlace"]) => void;
@@ -80,12 +86,12 @@ export function TaxSection({
         hint={
           kleinunternehmer && treatment === "kleinunternehmer"
             ? "Als Kleinunternehmer übernimmt Haben hier Rechnungen nach § 19 UStG und Auslandsleistungen mit geklärtem Leistungsort."
-            : treatmentHint(treatment, false)
+            : treatmentHint(treatment, false, kleinunternehmerAmLeistungstag)
         }
       >
         {(control) => (
           <select {...control} value={treatment} onChange={(e) => onTreatment(e.target.value as TaxTreatment)}>
-            {offeredTreatments(kleinunternehmer).map((key) => (
+            {offeredTreatments(kleinunternehmer, kleinunternehmerAmLeistungstag, treatment).map((key) => (
               <option key={key} value={key}>
                 {TAX_TREATMENTS[key].kurz}
               </option>

@@ -196,6 +196,8 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigungen festschreiben (Postgre
     expect(await ids("belegtest delta")).toEqual([byCustomer.id]);
     expect(await ids("shop-4711")).toEqual([byOrder.id]);
     expect(await ids("gibt-es-nicht")).toEqual([]);
+    // Die Liste unterscheidet mit der Zahl ohne Suche den Leerzustand von „Keine passt“
+    expect(await rechnungen.orderConfirmationCount()).toBe((await rechnungen.listOrderConfirmations({ limit: 1, offset: 0 })).total);
   });
 
   it("nennt das PDF einer englischen Bestätigung auf Englisch", async () => {

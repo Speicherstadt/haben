@@ -78,8 +78,8 @@ Bei der Subdomain unter **Einstellungen für Apache & nginx**:
 
 1. Im Abschnitt **Einstellungen für nginx** den **Proxymodus** ausschalten. nginx gibt die Anfragen dann selbst an die
    App weiter, ohne Umweg über Apache.
-2. **Maximale Größe einer Client-Anforderung** auf `250m` setzen, für Archivdateien bis 100 MB und mehrere Belege auf
-   einmal. Plesk schreibt daraus `client_max_body_size`; die Zeile gehört deshalb nicht unten dazu.
+2. **Maximale Größe einer Client-Anforderung** auf `50m` setzen; größere Dateien sendet Haben in Teilen. Plesk schreibt
+   daraus `client_max_body_size`; die Zeile gehört deshalb nicht unten dazu.
 3. In **Zusätzliche nginx-Anweisungen** eintragen:
 
     ```nginx

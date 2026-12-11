@@ -1,4 +1,4 @@
-import { amountError, fixedRate, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
+import { amountError, fixedRate, kleinunternehmerNachWechsel, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -139,6 +139,14 @@ function useAdopt(file: File, postfach?: string, onAdopted?: () => void) {
   return { error, setError, busy, pending, setPending, adopt };
 }
 
+/** § 19 nach dem Wechsel zur Regelbesteuerung (#2014): War die Firma am Tag der eingetragenen Leistung Kleinunternehmer? */
+const kuAmLeistungstag = (read: Read, basics: Basics) =>
+  kleinunternehmerNachWechsel(read.kleinunternehmerStand, {
+    belegdatum: basics.issueDate,
+    leistungVon: basics.serviceFrom || null,
+    leistungBis: basics.serviceTo || null,
+  });
+
 function ForeignInvoiceForm({
   file,
   read,
@@ -228,6 +236,7 @@ function ForeignInvoiceForm({
           foreignPlace={foreignPlace}
           onForeignPlace={setForeignPlace}
           kleinunternehmer={read.kleinunternehmer}
+          kleinunternehmerAmLeistungstag={kuAmLeistungstag(read, basics)}
           exemptionReason={exemptionReason}
           onExemptionReason={setExemptionReason}
           rows={rows}

@@ -46,7 +46,7 @@ Sichere dort auch `BETTER_AUTH_SECRET`: In einer Shell des laufenden App-Contain
 ## Reverse Proxy
 
 Im Proxy einen Eintrag für deine Domain anlegen, Ziel `IP-DES-SERVERS`, Port `3000`, mit einem Let's-Encrypt-Zertifikat.
-Er muss Uploads bis 250 MB annehmen; die Einträge für Nginx Proxy Manager
+Er muss Uploads bis 50 MB annehmen; die Einträge für Nginx Proxy Manager
 und andere stehen unter [Eigener Reverse Proxy](installation.md#beispiele). Port 3000 gibst du im Router nicht frei.
 
 ## Konto anlegen

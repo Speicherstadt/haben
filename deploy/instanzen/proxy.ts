@@ -29,9 +29,9 @@ export function caddyBlock(domain: string, name: string): string {
 \t\tX-Frame-Options SAMEORIGIN
 \t\tX-Robots-Tag "noindex, nofollow"
 \t}
-\t# Uploads: Archivdateien bis 100 MB, Belege bis 20 MB je Datei; mehrere Dateien gehen in einer Anfrage
+\t# Uploads: Teile bis 32 MiB; 50 MB lassen Platz für Formular-Overhead (#1301)
 \trequest_body {
-\t\tmax_size 250MB
+\t\tmax_size 50MB
 \t}
 \treverse_proxy haben-${name}:3000
 }

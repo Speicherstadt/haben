@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { THEMES } from "../src/lib/theme.ts";
 
@@ -128,6 +128,48 @@ test("die Leiste nimmt den Menüpunkten keine Breite", async ({ playwright }, te
       await navigationLaden(page, "wald", mode, false, punkt("Auftragsbestätigungen", true));
       expect(await messen(), mode).toMatchObject({ rollt: false, ...erwartet });
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+/** Schriftglättung wie die meisten Linux-Desktops (fontconfig: hintslight, Graustufen); Chromium hintet damit die Schrift */
+const HINTSLIGHT = `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <match target="font"><edit name="antialias" mode="assign"><bool>true</bool></edit><edit name="hinting" mode="assign"><bool>true</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit><edit name="rgba" mode="assign"><const>none</const></edit></match>
+</fontconfig>`;
+
+// IBM Plex Sans hat für 400 und 500 je eine Datei mit eigenen Hinting-Anweisungen. Unter Linux mit hintslight rundete
+// Chromium die Versalhöhe bei 14px verschieden (400: 11px, 500: 10px): Der angeklickte Menüpunkt wurde fetter und
+// zugleich kleiner. Erste und letzte Pixelzeile des „R“ stehen aktiv wie nicht aktiv an derselben Stelle
+test("der aktive Menüpunkt wird nur fetter, nicht kleiner (Linux, hintslight)", async ({ playwright }, testInfo) => {
+  const fontconfig = testInfo.outputPath("fonts.conf");
+  await writeFile(fontconfig, HINTSLIGHT);
+  const browser = await playwright.chromium.launch({ ...testInfo.project.use.launchOptions, env: { ...process.env, FONTCONFIG_FILE: fontconfig } });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 600 }, deviceScaleFactor: 1 });
+    await navigationLaden(page, "wald", "dark", false, punkt("Rechnungen") + punkt("Rechnungen", true));
+    const zeilen = async (index: number) => {
+      const box = (await page.locator(".nav-body .nav-link").nth(index).boundingBox())!;
+      // Nur das „R“: 12px Innenabstand, 18px Symbol und 12px Abstand vor dem Text, das „h“ reicht in beiden Stärken gleich hoch
+      const bild = await page.screenshot({ clip: { x: box.x + 42, y: box.y, width: 8, height: box.height } });
+      // Pixelzeilen mit Schrift: heller als die Mitte zwischen Fläche (links oben) und hellstem Pixel, so zählt die graue
+      // Schrift auf --nav wie die weiße auf --nav-active
+      return page.evaluate(async (png) => {
+        const pixel = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const leinwand = new OffscreenCanvas(pixel.width, pixel.height).getContext("2d")!;
+        leinwand.drawImage(pixel, 0, 0);
+        const { data, width, height } = leinwand.getImageData(0, 0, pixel.width, pixel.height);
+        const rot = (x: number, y: number) => data[(y * width + x) * 4]!;
+        const flaeche = rot(0, 0);
+        const schwelle = (flaeche + Math.max(...data.filter((_, i) => i % 4 === 0))) / 2;
+        const ys = Array.from({ length: height }, (_, y) => y);
+        const mitSchrift = ys.filter((y) => Array.from({ length: width }, (_, x) => rot(x, y)).some((wert) => wert > schwelle));
+        return { oben: mitSchrift[0], unten: mitSchrift.at(-1) };
+      }, bild.toString("base64"));
+    };
+    expect(await zeilen(1)).toEqual(await zeilen(0));
   } finally {
     await browser.close();
   }

@@ -170,6 +170,16 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
     expect(response.ok()).toBe(true);
     expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
   }
+  // Suche wie über den anderen Listen: ohne Knopf, mit Zähler und „Filter zurücksetzen“
+  const filter = page.getByRole("search", { name: "Auftragsbestätigungen filtern" });
+  const dritte = (await page.getByRole("link", { name: /^AB-\d{4}-003$/ }).textContent())!;
+  await filter.getByRole("searchbox", { name: "Auftragsbestätigungen durchsuchen" }).fill(dritte);
+  await expect(filter.getByRole("status")).toHaveText(/^1 von \d+ Auftragsbestätigungen$/);
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002$/ })).toBeHidden();
+  await filter.getByRole("searchbox").fill("gibt-es-nicht");
+  await expect(page.getByText("Keine Auftragsbestätigung passt zu „gibt-es-nicht“.")).toBeVisible();
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002$/ })).toBeVisible();
 });
 
 test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermenge als Hinweis (#2479)", async () => {
