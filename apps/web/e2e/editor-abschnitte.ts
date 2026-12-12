@@ -13,7 +13,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /**
  * Klappt einen eingeklappten Abschnitt des Rechnungs- und Angebotseditors auf, wenn er zu ist („Zahlung“, „Steuer und Währung“,
  * „Bestellung und Lieferung“, „Rechnungsart, E-Rechnung und Sprache“, im Angebot „Steuer“ und „Sprache“, dazu „Zahlungsplan“ und „Anhänge“),
- * und gibt den Bereich zurück
+ * und gibt den Bereich zurück, erst wenn er ganz aufgeklappt ist (`aufgeklappt`)
  */
 export async function editorAbschnittOeffnen(page: Page, name: string): Promise<Locator> {
   const bereich = page.getByRole("region", { name, exact: true });
@@ -21,8 +21,19 @@ export async function editorAbschnittOeffnen(page: Page, name: string): Promise<
   if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
     await details.locator(":scope > summary").click();
     await expect(details).toHaveJSProperty("open", true);
+    await aufgeklappt(details);
   }
   return bereich;
+}
+
+/**
+ * Wartet, bis der Inhalt eines `<details>` fertig aufgeklappt ist. Er wächst 0,2 s lang (`::details-content` in styles.css,
+ * `.form-section-zu`) und schneidet bis dahin unten ab. Die Felder darin stehen dabei schon an ihrem Platz: Playwright hält
+ * sie für sichtbar und ruhig, ein Klick auf die Mitte eines noch abgeschnittenen Felds träfe den Abschnitt darunter. Fertig
+ * ist der Übergang, wenn `overflow-y` wieder `visible` ist; ohne `::details-content` ist es das gleich.
+ */
+async function aufgeklappt(details: Locator): Promise<void> {
+  await expect.poll(() => details.evaluate((el) => getComputedStyle(el, "::details-content").overflowY)).toBe("visible");
 }
 
 /** Die Zeile eines eingeklappten Abschnitts mit Überschrift und Kurztext des Gesetzten, etwa „Überweisung, 14 Tage, fällig …“ */
