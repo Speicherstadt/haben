@@ -9,6 +9,7 @@ describe("Kein natives Aufklappen", () => {
     ["<button>▶ Abspielen</button>", "Dreieck ▶", 1],
     ["<p>Siehe https://example.org</p><details>", "<details>", 1],
     ["<p>Geht's weiter?</p><details>", "<details>", 1],
+    ['const a = "/*";\nconst b = <details />;\nconst c = "*/";', "<details>", 2],
   ])("meldet %s", (code, declaration, line) => {
     expect(nativesAufklappen(code)[0]).toEqual({ line, declaration });
   });
@@ -26,6 +27,7 @@ describe("Kein natives Aufklappen", () => {
     ['<span className="pfeil">›</span>', "der gewollte Pfeil"],
     ["<DetailsCard />", "Komponente mit Details im Namen"],
     ["<details-panel />", "eigenes Element mit details im Namen"],
+    ["const a = [1]// früher <details>", "Zeilenkommentar direkt nach ]"],
     ['const url = "https://example.org//x";', "zwei Schrägstriche in einer Zeichenkette"],
   ])("lässt %s zu (%s)", (code) => {
     expect(nativesAufklappen(code)).toEqual([]);

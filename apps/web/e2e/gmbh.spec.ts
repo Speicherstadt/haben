@@ -1268,7 +1268,8 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   // Fristen: die Anmeldung ist offen, der Beitragsnachweis erledigt
   await go("/fristen");
   await expect(page.getByRole("row", { name: new RegExp(`Anmeldung Mia Aushilfe \\(Beginn 01\\.${mm}\\.${lohnJahr}\\)`) })).toBeVisible();
-  await page.getByText(/^Erledigt \(/).click();
+  // „Erledigt“ ist eine Zeile eines Accordions (#355), die Zahl steht als Auskunft dahinter
+  await page.locator("summary", { hasText: "Erledigt" }).click();
   await expect(page.getByRole("row", { name: new RegExp(`Beitragsnachweis ${lohnMonatsname} ${lohnJahr} · Minijob-Zentrale`) })).toBeVisible();
 });
 

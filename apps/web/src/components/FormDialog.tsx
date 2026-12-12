@@ -38,7 +38,11 @@ function OpenFormDialog({ title, onClose, children }: { title: string; onClose: 
       ref={ref}
       className="form-dialog"
       aria-labelledby={titleId}
-      onClose={onClose}
+      // React reicht `close` über das Portal an einen Dialog weiter, in dem dieser im Baum steht (Nachricht aus „Alle n
+      // Nachrichten“); nur das eigene Schließen zählt, sonst ginge der äußere mit zu
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
       onFocus={fokusSichtbarHalten}
       // React reicht das Absenden über das Portal an ein Formular weiter, in dem der Dialog im Baum steht (etwa der Stift der
       // Kontaktauswahl im Beleg oder in der Fremdrechnung); dieses schickte sonst mit ab

@@ -15,12 +15,14 @@ const DETAILS = /<details(?![\w-])/g;
 const DREIECK = /[▶▸▾▼►▴▲◂◀]/g;
 
 /**
- * Kommentare durch Leerzeichen ersetzen, Zeilenumbrüche bleiben für die Zeilennummer. Ein `//` ist nur am Zeilenanfang oder
- * nach Leerraum oder Satzzeichen des Codes ein Kommentar, nicht in `https://` oder `a//b`; Zeichenketten erkennt die Regel
- * nicht eigens, weil ein Apostroph im JSX-Text („Geht's“) sonst als Anfang einer gälte und den Rest der Zeile verschluckte
+ * Kommentare durch Leerzeichen ersetzen, Zeilenumbrüche bleiben für die Zeilennummer. Zeichenketten in `"` und `` ` ``
+ * bleiben stehen, damit `"/*"` keinen Kommentar beginnt; `'` nicht, weil ein Apostroph im JSX-Text („Geht's“) sonst als
+ * Anfang einer gälte und den Rest der Zeile verschluckte. Ein `//` ist nur am Zeilenanfang oder nach Leerraum oder
+ * Satzzeichen des Codes ein Kommentar, nicht in `https://` oder `a//b`.
  */
 const ohneKommentare = (code: string) =>
-  code.replace(/\/\*[\s\S]*?\*\/|(^|[\s;{}(),])\/\/[^\n]*/gm, (treffer, davor?: string) => {
+  code.replace(/("(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|(^|[\s;{}()[\],])\/\/[^\n]*/gm, (treffer, zeichenkette?: string, davor?: string) => {
+    if (zeichenkette !== undefined) return zeichenkette;
     const leer = (text: string) => text.replace(/[^\n]/g, " ");
     return davor === undefined ? leer(treffer) : davor + leer(treffer.slice(davor.length));
   });

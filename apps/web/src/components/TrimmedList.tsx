@@ -32,22 +32,37 @@ export function TrimmedList<T>({ items, renderItem, noun, title }: { items: read
   const [restOpen, setRestOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const mode = trimMode(items.length);
+  const anchor = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Verschwindet im Dialog die Zeile mit dem Fokus (Aufgabe erledigt), bleibt der Fokus im Dialog, auf „Schließen“
+  // biome-ignore lint/correctness/useExhaustiveDependencies: läuft bewusst, wenn sich die Zahl der Einträge ändert
+  useEffect(() => {
+    const close = closeRef.current;
+    if (dialogOpen && close && !close.closest("dialog")?.contains(document.activeElement)) close.focus();
+  }, [dialogOpen, items.length]);
+  function closeDialog() {
+    setDialogOpen(false);
+    // Gibt es den Auslöser nicht mehr (unter 21 gefallen), fiele der Fokus auf den Seitenanfang: dann auf „n weitere“
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-trimmed="${anchor}"]`)?.focus();
+    });
+  }
   return (
     <>
       {mode === "all" ? items.map(renderItem) : items.slice(0, LEADING).map(renderItem)}
-      {mode === "inline" && <InlineRest rest={items.slice(LEADING)} renderItem={renderItem} open={restOpen} onOpen={setRestOpen} />}
+      {mode === "inline" && <InlineRest rest={items.slice(LEADING)} renderItem={renderItem} open={restOpen} onOpen={setRestOpen} anchor={anchor} />}
       {mode === "dialog" && (
-        <button type="button" className="link-button trimmed-all" aria-haspopup="dialog" onClick={() => setDialogOpen(true)}>
+        <button type="button" className="link-button trimmed-all" aria-haspopup="dialog" data-trimmed={anchor} onClick={() => setDialogOpen(true)}>
           Alle {items.length} {noun}
         </button>
       )}
       {/* Immer an derselben Stelle: Fällt die Liste bei offenem Dialog unter 21 (Aufgabe darin erledigt), bleibt er offen, bis
           ihn jemand schließt, statt samt Fokus aus dem Dokument zu fallen */}
-      <FormDialog open={dialogOpen} title={title} onClose={() => setDialogOpen(false)}>
+      <FormDialog open={dialogOpen} title={title} onClose={closeDialog}>
         <form method="dialog" className="trimmed-dialog">
           <div className="trimmed-dialog-items">{items.map(renderItem)}</div>
           <div className="actions">
-            <button type="submit" className="btn">
+            <button ref={closeRef} type="submit" className="btn">
               Schließen
             </button>
           </div>
@@ -67,11 +82,14 @@ function InlineRest<T>({
   renderItem,
   open,
   onOpen,
+  anchor,
 }: {
   rest: readonly T[];
   renderItem: (item: T) => ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
+  /** Ziel für den Fokus, wenn der Dialog ohne Auslöser schließt */
+  anchor: string;
 }) {
   const restId = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -85,7 +103,7 @@ function InlineRest<T>({
   }, [open, onOpen]);
   return (
     <>
-      <button type="button" className="trimmed-more" aria-expanded={open} aria-controls={restId} onClick={() => onOpen(!open)}>
+      <button type="button" className="trimmed-more" data-trimmed={anchor} aria-expanded={open} aria-controls={restId} onClick={() => onOpen(!open)}>
         {rest.length} weitere
       </button>
       <div ref={ref} id={restId} className="trimmed-rest" hidden={!open}>

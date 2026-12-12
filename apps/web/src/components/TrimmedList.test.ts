@@ -57,7 +57,7 @@ describe("TrimmedList", () => {
   it("zeigt bei 21 die ersten 5 und den Link zum Dialog, der Dialog steht geschlossen nicht im Dokument", () => {
     const html = liste(21);
     expect(eintraege(html)).toBe(5);
-    expect(html).toContain('aria-haspopup="dialog">Alle 21 Aufgaben</button>');
+    expect(html).toMatch(/aria-haspopup="dialog"[^>]*>Alle 21 Aufgaben<\/button>/);
     expect(html).not.toContain("<dialog");
   });
 
