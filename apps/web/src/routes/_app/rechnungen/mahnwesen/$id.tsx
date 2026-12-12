@@ -41,18 +41,33 @@ export const Route = createFileRoute("/_app/rechnungen/mahnwesen/$id")({
 /** Basispunkte als Prozent: 127 → „1,27 %“ */
 const percent = (basisPoints: BasisPoints) => `${formatHundredths(basisPoints)} %`;
 
+function useDunningTexts(draft: ReturnType<typeof Route.useLoaderData>) {
+  const [level, setLevel] = useState<DunningLevel>(draft.level);
+  const [intro, setIntro] = useState(draft.texts[draft.level].intro);
+  const [closing, setClosing] = useState(draft.texts[draft.level].closing);
+  const { ansprechpartner } = draft.invoice;
+  const placeholders = placeholderGroups(MAHNUNG_PLATZHALTER, { ansprechpartner });
+  const introLeer = !mahnText(intro, ansprechpartner).trim();
+
+  function chooseLevel(next: DunningLevel) {
+    setLevel(next);
+    setIntro(draft.texts[next].intro);
+    setClosing(draft.texts[next].closing);
+  }
+
+  return { level, chooseLevel, intro, setIntro, closing, setClosing, placeholders, introLeer };
+}
+
 function NewDunningPage() {
   const draft = Route.useLoaderData();
   const navigate = useNavigate();
   const create = useServerFn(createDunningFn);
   const draftPdf = useServerFn(dunningDraftPdfFn);
-  const [level, setLevel] = useState<DunningLevel>(draft.level);
+  const { level, chooseLevel, intro, setIntro, closing, setClosing, placeholders, introLeer } = useDunningTexts(draft);
   const [dueDate, setDueDate] = useState(draft.dueDate);
   const [fee, setFee] = useState(draft.fee ? formatDecimal(draft.fee) : "");
   const [flatFee, setFlatFee] = useState(false);
   const [interest, setInterest] = useState<CustomerType | "">("");
-  const [intro, setIntro] = useState(draft.texts[draft.level].intro);
-  const [closing, setClosing] = useState(draft.texts[draft.level].closing);
   const { busy, notice, run } = useAction();
   const preview = useDocumentPreview();
   const designDraft = useDesignDraft(draft.design);
@@ -71,21 +86,12 @@ function NewDunningPage() {
     flatFee,
     interestRate,
   });
-  const { ansprechpartner } = draft.invoice;
-  const placeholders = placeholderGroups(MAHNUNG_PLATZHALTER, { ansprechpartner });
-  const introLeer = !mahnText(intro, ansprechpartner).trim();
   const valid = feeError === null && dueDate > draft.date && !introLeer;
   const { form, error, check } = useSubmitCheck({
     dueDate: dueDate > draft.date ? null : `Wähle einen Tag nach dem ${formatDate(draft.date)}.`,
     fee: feeError,
     intro: introLeer ? "Trag eine Einleitung ein." : null,
   });
-
-  function chooseLevel(next: DunningLevel) {
-    setLevel(next);
-    setIntro(draft.texts[next].intro);
-    setClosing(draft.texts[next].closing);
-  }
 
   const input = () => ({ invoiceId: draft.invoice.id, level, dueDate, fee: validFee, flatFee, interest: interest || null, intro, closing });
 
