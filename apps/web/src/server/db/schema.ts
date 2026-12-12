@@ -28,6 +28,7 @@ import {
 import type { Buyer, DeliveryAddress, DeliveryNoteDocument, Letterhead, NumberedConfirmationDocument, Seller } from "@haben/dokumente";
 import type { BankCsvMapping, ImportMovement, ParsedTransaction, WebOmittedCounts } from "@haben/import";
 import type { LetterheadDesign, OutgoingTaxDetails, Section4Provision } from "@haben/core";
+import { ABRUF_ANBIETER, ABRUF_AUSLOESER, ABRUF_ERGEBNISSE, type AbrufBezug } from "../../lib/abrufprotokoll.ts";
 import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
@@ -3220,6 +3221,48 @@ export const amazonSettlementReports = pgTable(
     check("amazon_settlement_reports_quelle", sql`${t.quelle} in ('api', 'datei')`),
     check("amazon_settlement_reports_api", sql`(${t.quelle} = 'api') = (${t.reportId} is not null)`),
     check("amazon_settlement_reports_import", sql`(${t.ergebnis} = 'uebernommen') = (${t.bankImportId} is not null and ${t.bankAccountId} is not null)`),
+  ],
+);
+
+/**
+ * Protokoll der Abrufe von Amazon, Etsy, PayPal, Stripe, eBay, Bankverbindungen und Wechselkursen (#2874): je Lauf eine
+ * Zeile, auch ohne Neues und bei einem Fehler. Nur anhängen; die Verbindung steht als Momentaufnahme darin, damit ein
+ * späteres Löschen der Verbindung den Verlauf nicht mitnimmt.
+ */
+export const abrufLaeufe = pgTable(
+  "abruf_laeufe",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    anbieter: text("anbieter", { enum: ABRUF_ANBIETER }).notNull(),
+    verbindungId: text("verbindung_id"),
+    verbindungName: text("verbindung_name"),
+    ausloeser: text("ausloeser", { enum: ABRUF_AUSLOESER }).notNull(),
+    gestartetAm: timestamp("gestartet_am", { withTimezone: true }).notNull(),
+    beendetAm: timestamp("beendet_am", { withTimezone: true }).notNull(),
+    ergebnis: text("ergebnis", { enum: ABRUF_ERGEBNISSE }).notNull(),
+    /** Neue Umsatzzeilen des Laufs, Zahlung und Gebühr getrennt; die Bankseite zeigt beide in einer Zeile */
+    neueUmsaetze: integer("neue_umsaetze").notNull().default(0),
+    /** Nur Wechselkurse: vom BMF neu übernommene und geänderte Kurse */
+    neueKurse: integer("neue_kurse").notNull().default(0),
+    geaenderteKurse: integer("geaenderte_kurse").notNull().default(0),
+    /** Fehlertext im Wortlaut, vor dem Schreiben von Zugangsdaten befreit und gekürzt */
+    meldung: text("meldung"),
+    /** Betroffene Konten bzw. Amazon-Reports, damit die Anzeige ohne Nachladen auskommt */
+    bezug: jsonb("bezug").$type<AbrufBezug[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("abruf_laeufe_zeit").on(t.gestartetAm, t.id),
+    check("abruf_laeufe_anbieter", sql`${t.anbieter} in ('amazon', 'etsy', 'paypal', 'stripe', 'ebay', 'bank', 'wechselkurse')`),
+    check("abruf_laeufe_ausloeser", sql`${t.ausloeser} in ('zeitplan', 'hand')`),
+    check("abruf_laeufe_ergebnis", sql`${t.ergebnis} in ('ok', 'nichts_neu', 'teilweise', 'fehler')`),
+    check("abruf_laeufe_zeit", sql`${t.beendetAm} >= ${t.gestartetAm}`),
+    check("abruf_laeufe_zahlen", sql`${t.neueUmsaetze} >= 0 and ${t.neueKurse} >= 0 and ${t.geaenderteKurse} >= 0`),
+    check("abruf_laeufe_umsaetze_nur_umsatz", sql`${t.anbieter} <> 'wechselkurse' or ${t.neueUmsaetze} = 0`),
+    check("abruf_laeufe_kurse_nur_kurse", sql`${t.anbieter} = 'wechselkurse' or (${t.neueKurse} = 0 and ${t.geaenderteKurse} = 0)`),
+    check("abruf_laeufe_meldung", sql`${t.ergebnis} not in ('teilweise', 'fehler') or ${t.meldung} is not null`),
+    check("abruf_laeufe_verbindung", sql`${t.anbieter} = 'wechselkurse' or ${t.verbindungName} is not null`),
+    check("abruf_laeufe_bezug", sql`jsonb_typeof(${t.bezug}) = 'array'`),
   ],
 );
 

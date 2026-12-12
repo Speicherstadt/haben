@@ -35,6 +35,9 @@ export interface ImportResult {
   accountName: string;
   added: number;
   skipped: number;
+  /** Zeitraum des Auszugs, für den Bezug im Abrufprotokoll (#2874) */
+  periodFrom: string | null;
+  periodTo: string | null;
   abrufAusgelassen?: AbrufAusgelassen;
   /** Umsätze der Datei bis zum letzten von Hand eingetragenen Tag (#1867), nicht übernommen */
   vonHandAusgelassen?: VonHandAusgelassen;
@@ -86,7 +89,18 @@ export async function storeStatement(
   const statement = handTeil?.statement ?? vorAbruf;
   const ausgelassen = { abrufAusgelassen: teil?.abrufAusgelassen, vonHandAusgelassen: handTeil?.vonHandAusgelassen };
   if ((teil || handTeil) && !statement.transactions.length) {
-    return { accountId: account.id, accountName: account.name, added: 0, skipped: 0, warnings: statement.warnings, gap: null, quelle: null, ...ausgelassen };
+    return {
+      accountId: account.id,
+      accountName: account.name,
+      added: 0,
+      skipped: 0,
+      periodFrom: statement.periodFrom ?? null,
+      periodTo: statement.periodTo ?? null,
+      warnings: statement.warnings,
+      gap: null,
+      quelle: null,
+      ...ausgelassen,
+    };
   }
   const continuity = await statementContinuity(tx, account.id, statement);
   const transactions = withDedupHashes(statement.transactions);
@@ -249,6 +263,8 @@ export async function statementResult(
     accountName: account.name,
     added,
     skipped: transactions.length - added,
+    periodFrom: statement.periodFrom ?? null,
+    periodTo: statement.periodTo ?? null,
     warnings: [...statement.warnings, ...(continuity.hinweis ? [continuity.hinweis] : [])],
     gap: continuity.ok ? null : (continuity.message ?? "Lücke zum vorigen Import"),
     quelle: await quellenHinweis(tx, account.id, statement.format, added, statement.periodFrom, statement.periodTo, transactions),

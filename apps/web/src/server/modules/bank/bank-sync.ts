@@ -20,6 +20,8 @@ import type { BankConnectionAccount } from "../../db/schema.ts";
 import { env } from "../../env.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
+import type { AbrufAusloeser } from "../abrufprotokoll/index.ts";
+import { protokolliereBankSync } from "./bank-sync-protokoll.ts";
 
 /** Urheber im Protokoll für den nächtlichen Abruf */
 export const BANK_SYNC_ACTOR = "system:bankabruf";
@@ -385,14 +387,25 @@ export const OHNE_KONTOKENNUNG = "Die Bank nennt keine Kennung des Kontos (ident
 export interface SyncResult {
   added: number;
   /** Je Konto mit den Hinweisen aus dem Importvertrag (#306), die nicht im Importprotokoll stehen */
-  accounts: (ImportResult & { iban: string; vertragHinweise: string[] })[];
+  accounts: (ImportResult & { iban: string; vertragHinweise: string[]; complete?: boolean })[];
   error: string | null;
+  /** Nur ein Teil scheiterte (Konflikt eines Kontos), der Abruf selbst lief: das Protokoll sagt teilweise (#2874) */
+  konflikt?: boolean;
 }
 
 /** Ruft die Umsätze aller Konten einer Verbindung ab. Fehler stehen im Ergebnis und an der Verbindung. */
-export async function syncConnection(actor: string, connectionId: string, today = todayInGermany()): Promise<SyncResult> {
+export async function syncConnection(actor: string, connectionId: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<SyncResult> {
   const [connection] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, connectionId));
   if (!connection) throw new BankError("Verbindung nicht gefunden.");
+  return protokolliereBankSync(actor, connection, connectionId, ausloeser, () => syncConnectionMitVerbindung(actor, connection, connectionId, today));
+}
+
+async function syncConnectionMitVerbindung(
+  actor: string,
+  connection: typeof schema.bankConnections.$inferSelect,
+  connectionId: string,
+  today: string,
+): Promise<SyncResult> {
   if (connection.status !== "aktiv" || !connection.ciphertext) throw new BankError("Die Verbindung ist nicht aktiv. Bitte die Zustimmung erneuern.");
 
   if (abgelaufen(connection.validUntil)) {
@@ -486,12 +499,17 @@ export async function syncConnection(actor: string, connectionId: string, today 
       }
     }
     await abrufstandSchreiben(actor, connectionId, stand, { lastSyncAt: new Date(), lastError: konflikte.length > 0 ? konflikte.join(" ") : null });
-    if (konflikte.length > 0) result.error = konflikte.join(" ");
+    if (konflikte.length > 0) {
+      result.error = konflikte.join(" ");
+      result.konflikt = true;
+    }
   } catch (error) {
     const message = `Abruf fehlgeschlagen: ${apiMessage(error)}`;
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
     result.error = expired ? `${message}. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;
+    // Ein harter Fehler wiegt schwerer als vorherige Konflikte einzelner Konten
+    result.konflikt = false;
   }
   return result;
 }
@@ -504,7 +522,7 @@ export async function runDueBankSyncs(now = new Date()): Promise<{ synced: numbe
   for (const connection of connections) {
     if (connection.lastSyncAt && now.getTime() - connection.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
     try {
-      const result = await syncConnection(BANK_SYNC_ACTOR, connection.id, todayInGermany(now));
+      const result = await syncConnection(BANK_SYNC_ACTOR, connection.id, todayInGermany(now), "zeitplan");
       summary.synced++;
       summary.added += result.added;
       if (result.error) {

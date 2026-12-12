@@ -252,6 +252,9 @@ async function speichern(v: Verbindung, { fremdwaehrung, ohneIban }: ReturnType<
     accounts,
     einleitung: `${bankName} verbunden`,
     hinweise: hinweiseZuKonten(neu, abgewaehlt, ohneIban, fremdwaehrung),
+    ausloeser: "hand",
+    gestartetAm: new Date(),
+    bezug: [],
   });
 }
 

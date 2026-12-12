@@ -172,6 +172,8 @@ async function replayResult(tx: Tx, account: { id: string; name: string }, previ
     accountName: account.name,
     added: 0,
     skipped: (imported?.added ?? 0) + (imported?.skipped ?? 0),
+    periodFrom: imported?.periodFrom ?? null,
+    periodTo: imported?.periodTo ?? null,
     warnings: imported?.warnings ?? [],
     gap: null,
     quelle: null,

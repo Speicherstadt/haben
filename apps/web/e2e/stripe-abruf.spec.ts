@@ -356,6 +356,19 @@ test("Verbindungen: Jetzt abrufen an der Zeile, Bearbeiten im Dialog zeigt den S
   expect(anfragen.map((a) => a.pfad)).toEqual(["GET /v1/account", "GET /v1/charges?limit=1"]);
 });
 
+test("Abrufprotokoll: jeder Lauf steht aufklappbar unter der Tabelle (#2874)", async () => {
+  await gehe(page, "/bank/verbindungen");
+  const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Abrufprotokoll" }) });
+  if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").click();
+  const lauf = abschnitt.locator("details.abrufprotokoll-zeile").filter({ hasText: "10 neue Transaktionen" }).first();
+  await expect(lauf).toContainText("Stripe");
+  await expect(lauf).toContainText("Von Hand");
+  await expect(lauf).toContainText("OK");
+  await lauf.locator("summary").click();
+  await expect(lauf).toContainText("Umsätze ansehen");
+  expect(await axeVerstoesse(page), "Abrufprotokoll geöffnet").toEqual([]);
+});
+
 test("Verbindung entfernen löscht den Schlüssel, die Umsätze bleiben", async () => {
   await zeile().getByRole("button", { name: "Weitere Aktionen für Shop DE" }).click();
   await page.getByRole("menuitem", { name: "Verbindung entfernen" }).click();

@@ -1,6 +1,27 @@
 {
   "triggers": [
     {
+      "table": "public.abruf_laeufe",
+      "name": "abruf_laeufe_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER abruf_laeufe_append_only BEFORE DELETE OR UPDATE ON public.abruf_laeufe FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.abruf_laeufe",
+      "name": "abruf_laeufe_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER abruf_laeufe_audit AFTER INSERT ON public.abruf_laeufe FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.abruf_laeufe",
+      "name": "abruf_laeufe_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER abruf_laeufe_no_truncate BEFORE TRUNCATE ON public.abruf_laeufe FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.abschluss_vermerke",
       "name": "abschluss_vermerke_audit",
       "enabled": "O",
@@ -4128,8 +4149,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "97409c4f147487e4076497be848864c23dec4092c5d3468b2d7062942909c351",
-      "definitionHash": "5220cfd1ea01c90f8ebbbbf80f0a75e7dcdf7157a01f3dc5a4ad24c31cca75ec"
+      "sourceHash": "db29c60221d7c7843394ca6f4d416a2f62c06bc0514b6c1e6bf8ab90794693be",
+      "definitionHash": "df307442968a50f4e380ee2fdd732cbdd0de5272bba85ef88b183487f527b3ff"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",

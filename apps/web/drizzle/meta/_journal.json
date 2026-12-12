@@ -3312,6 +3312,20 @@
       "when": 1797060112666,
       "tag": "0472_quotes_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1797069600893,
+      "tag": "0473_abruf_laeufe",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797069606961,
+      "tag": "0474_abruf_laeufe_trigger",
+      "breakpoints": true
     }
   ]
 }
