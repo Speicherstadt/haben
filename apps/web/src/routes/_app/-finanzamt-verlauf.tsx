@@ -42,7 +42,8 @@ function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
       </span>
       <FormDialog open={offen} title={m.betreff} onClose={() => setOffen(false)}>
         <form method="dialog" className="stack">
-          <p className="small muted" style={{ margin: 0 }}>
+          {/* Oben hält der Abstand des Dialogs (.form-dialog > form > :first-child) die Zeile von der Linie fern */}
+          <p className="small muted" style={{ marginBottom: 0 }}>
             <NachrichtStatus nachricht={m} /> {formatDateTime(m.createdAt)}
             {m.transferTicket ? `, Ticket ${m.transferTicket}` : ""}
           </p>

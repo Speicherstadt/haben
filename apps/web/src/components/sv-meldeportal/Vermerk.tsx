@@ -91,8 +91,9 @@ function VermerkZeile({ v, titel }: { v: VermerkStandDaten["vermerke"][number]; 
     event.preventDefault();
     void run(async () => {
       await zuruecknehmen({ data: { id: v.id, grund } });
-      setFragen(false);
+      // Erst neu laden, dann schließen: Scheitert das Laden, steht die Meldung im noch offenen Dialog
       await router.invalidate();
+      setFragen(false);
     });
   }
 
@@ -113,9 +114,9 @@ function VermerkZeile({ v, titel }: { v: VermerkStandDaten["vermerke"][number]; 
           </>
         )}
       </p>
-      {/* Knopf und Dialog statt eines Formulars zum Aufklappen (#355), wie jede Rücknahme */}
+      {/* Knopf und Dialog statt eines Formulars zum Aufklappen (#355), rot wie die Rücknahme in AbschlussVermerk */}
       <div className="actions">
-        <button type="button" className="btn btn-sm" onClick={() => setFragen(true)}>
+        <button type="button" className="btn btn-danger" onClick={() => setFragen(true)}>
           Vermerk zurücknehmen
         </button>
       </div>
@@ -131,7 +132,7 @@ function VermerkZeile({ v, titel }: { v: VermerkStandDaten["vermerke"][number]; 
               Abbrechen
             </button>
             <button type="submit" className="btn btn-danger" disabled={busy}>
-              Zurücknehmen
+              Vermerk zurücknehmen
             </button>
           </div>
         </form>

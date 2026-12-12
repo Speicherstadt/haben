@@ -10,15 +10,20 @@ import type { Finding } from "../altstellen/altstellen.ts";
 /** Die eine Datei, die `<details>` nutzen darf: der Baustein für alles Aufklappbare */
 export const ERLAUBT = "apps/web/src/components/firma/EinklappAbschnitt.tsx";
 
-const DETAILS = /<details\b/g;
+// Der ganze Name: `<details-panel>` ist ein anderes Element
+const DETAILS = /<details(?![\w-])/g;
 const DREIECK = /[▶▸▾▼►▴▲◂◀]/g;
 
-/** Kommentare durch Leerzeichen ersetzen, Zeilenumbrüche bleiben für die Zeilennummer; `//` in einer Zeichenkette bleibt */
+/**
+ * Kommentare durch Leerzeichen ersetzen, Zeilenumbrüche bleiben für die Zeilennummer. Ein `//` ist nur am Zeilenanfang oder
+ * nach Leerraum oder Satzzeichen des Codes ein Kommentar, nicht in `https://` oder `a//b`; Zeichenketten erkennt die Regel
+ * nicht eigens, weil ein Apostroph im JSX-Text („Geht's“) sonst als Anfang einer gälte und den Rest der Zeile verschluckte
+ */
 const ohneKommentare = (code: string) =>
-  code.replace(
-    /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
-    (kommentar, zeichenkette?: string) => zeichenkette ?? kommentar.replace(/[^\n]/g, " "),
-  );
+  code.replace(/\/\*[\s\S]*?\*\/|(^|[\s;{}(),])\/\/[^\n]*/gm, (treffer, davor?: string) => {
+    const leer = (text: string) => text.replace(/[^\n]/g, " ");
+    return davor === undefined ? leer(treffer) : davor + leer(treffer.slice(davor.length));
+  });
 
 const zeile = (code: string, index: number) => code.slice(0, index).split("\n").length;
 

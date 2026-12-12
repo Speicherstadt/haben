@@ -1141,7 +1141,9 @@ section.elster-zu { gap: 4px; }
 .trimmed-more::before { content: "›"; content: "›" / ""; display: inline-block; width: 12px; color: var(--muted); transition: transform var(--fade); }
 .trimmed-more[aria-expanded="true"]::before { transform: rotate(90deg); }
 .trimmed-all { align-self: flex-start; min-height: 24px; margin: 8px 12px; font-size: 13px; font-weight: 500; }
-.trimmed-dialog-items { display: flex; flex-direction: column; margin-top: 8px; }
+/* Der Rest und die Liste im Dialog halten den Abstand der Liste, in der sie stehen (Karte: 12px) */
+.trimmed-rest:not([hidden]) { display: flex; flex-direction: column; gap: inherit; }
+.trimmed-dialog-items { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 
 /* Kennzahlentabelle */
 .kz-table { display: flex; flex-direction: column; }
@@ -1187,6 +1189,9 @@ section.elster-zu { gap: 4px; }
 .history-row:first-of-type { border-top: 0; }
 /* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
 .trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
+/* Im Verlauf stehen die Zeilen bündig mit dem Kartentext und mit Linie: „n weitere“ und „Alle n …“ ebenso */
+.history-row ~ .trimmed-more { padding-inline: 0; border-top: 1px solid var(--line-soft); border-radius: 0; }
+.history-row ~ .trimmed-all { margin-inline: 0; }
 
 .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .auth-card { width: 100%; max-width: 420px; }
@@ -2139,8 +2144,8 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .accordion.accordion-in-karte .form-section-inhalt { padding: 4px 0 16px 24px; }
 /* Ein langer Titel bricht in seiner Zeile um, statt den Pfeil allein in einer Zeile stehen zu lassen (am Handy „Zeilenwerte aus dem Übermittlungsprotokoll“) */
 .accordion-in-karte > .form-section-zu > details > summary > :is(h2, h3) { max-width: 100%; }
-/* Am Handy braucht eine Tabelle darin die ganze Breite */
-@media (max-width: 640px) { .accordion.accordion-in-karte .form-section-inhalt { padding-left: 0; } }
+/* Am Handy braucht eine Tabelle darin die ganze Breite; Formulare behalten den Einzug unter dem Titel */
+@media (max-width: 640px) { .accordion.accordion-in-karte .form-section-inhalt:has(> .table-scroll, > table) { padding-left: 0; } }
 .editor-rabatt { display: inline-flex; align-items: center; gap: 4px; }
 .editor-rabatt > .zeilen-feld { width: 144px; padding-inline: 8px; }
 .editor-summe td[colspan].small { padding-top: 0; padding-bottom: 8px; }
@@ -2353,6 +2358,9 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
   .tx-cols { grid-template-columns: minmax(0, 1fr) 110px; }
   .tx-cols > :nth-child(1), .tx-cols > :nth-child(4) { display: none; }
 }
+
+/* Überschrift der Rechnungen zur Zusammenfassenden Meldung, offen über ihrer Tabelle (#355) */
+.zm-rechnungen-titel { margin: 0; font-size: 14px; }
 
 /* Voranmeldung: Herkunft und Quellen der Kennzahlen */
 .kz-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

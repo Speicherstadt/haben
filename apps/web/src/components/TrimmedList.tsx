@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { FormDialog } from "./FormDialog.tsx";
 
 /** Bis zu so vielen Einträgen steht die Liste ganz da */
@@ -29,41 +29,68 @@ export const shownAtFirst = (count: number) => (trimMode(count) === "all" ? coun
  * `title` die Überschrift des Dialogs.
  */
 export function TrimmedList<T>({ items, renderItem, noun, title }: { items: readonly T[]; renderItem: (item: T) => ReactNode; noun: string; title: string }) {
-  const [open, setOpen] = useState(false);
-  const restId = useId();
+  const [restOpen, setRestOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const mode = trimMode(items.length);
-  if (mode === "all") return <>{items.map(renderItem)}</>;
-  const rest = items.slice(LEADING);
   return (
     <>
-      {items.slice(0, LEADING).map(renderItem)}
-      {mode === "inline" ? (
-        <>
-          <button type="button" className="trimmed-more" aria-expanded={open} aria-controls={restId} onClick={() => setOpen(!open)}>
-            {rest.length} weitere
-          </button>
-          {/* Zugeklappt steht der Rest verborgen im Dokument, wie im Abschnitt zum Aufklappen: Die Suche der Seite findet ihn */}
-          <div id={restId} className="trimmed-rest" hidden={!open}>
-            {rest.map(renderItem)}
-          </div>
-        </>
-      ) : (
-        <>
-          <button type="button" className="link-button trimmed-all" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-            Alle {items.length} {noun}
-          </button>
-          <FormDialog open={open} title={title} onClose={() => setOpen(false)}>
-            <form method="dialog" className="trimmed-dialog">
-              <div className="trimmed-dialog-items">{items.map(renderItem)}</div>
-              <div className="actions">
-                <button type="submit" className="btn">
-                  Schließen
-                </button>
-              </div>
-            </form>
-          </FormDialog>
-        </>
+      {mode === "all" ? items.map(renderItem) : items.slice(0, LEADING).map(renderItem)}
+      {mode === "inline" && <InlineRest rest={items.slice(LEADING)} renderItem={renderItem} open={restOpen} onOpen={setRestOpen} />}
+      {mode === "dialog" && (
+        <button type="button" className="link-button trimmed-all" aria-haspopup="dialog" onClick={() => setDialogOpen(true)}>
+          Alle {items.length} {noun}
+        </button>
       )}
+      {/* Immer an derselben Stelle: Fällt die Liste bei offenem Dialog unter 21 (Aufgabe darin erledigt), bleibt er offen, bis
+          ihn jemand schließt, statt samt Fokus aus dem Dokument zu fallen */}
+      <FormDialog open={dialogOpen} title={title} onClose={() => setDialogOpen(false)}>
+        <form method="dialog" className="trimmed-dialog">
+          <div className="trimmed-dialog-items">{items.map(renderItem)}</div>
+          <div className="actions">
+            <button type="submit" className="btn">
+              Schließen
+            </button>
+          </div>
+        </form>
+      </FormDialog>
+    </>
+  );
+}
+
+/**
+ * Der Rest unter „n weitere“. Zugeklappt steht er als `hidden="until-found"` im Dokument: Die Suche der Seite findet ihn
+ * und klappt ihn auf (`beforematch`), wie einen Abschnitt zum Aufklappen. Der Server liefert ein schlichtes `hidden`,
+ * React kennt den Wert `until-found` noch nicht; nach dem Laden setzt ihn der Effekt.
+ */
+function InlineRest<T>({
+  rest,
+  renderItem,
+  open,
+  onOpen,
+}: {
+  rest: readonly T[];
+  renderItem: (item: T) => ReactNode;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  const restId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || open) return;
+    element.setAttribute("hidden", "until-found");
+    const found = () => onOpen(true);
+    element.addEventListener("beforematch", found);
+    return () => element.removeEventListener("beforematch", found);
+  }, [open, onOpen]);
+  return (
+    <>
+      <button type="button" className="trimmed-more" aria-expanded={open} aria-controls={restId} onClick={() => onOpen(!open)}>
+        {rest.length} weitere
+      </button>
+      <div ref={ref} id={restId} className="trimmed-rest" hidden={!open}>
+        {rest.map(renderItem)}
+      </div>
     </>
   );
 }

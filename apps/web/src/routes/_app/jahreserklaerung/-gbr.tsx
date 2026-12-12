@@ -68,7 +68,7 @@ export function GbrSection({ report, vermerkt }: { report: Report; vermerkt: boo
       <NoticeBanner notice={notice} />
       <Accordion inKarte>
         <PartnerForm partner={report.rows} />
-        {report.rows.length >= 2 && <SharesForm report={report} />}
+        {report.rows.length >= 2 && <SharesForm key={report.year} report={report} />}
       </Accordion>
     </section>
   );
@@ -156,8 +156,8 @@ function PartnerForm({ partner }: { partner: Report["rows"] }) {
   const { run, notice, busy, setNotice } = useAction();
   // Eine vergebene Nummer mit anderem Namen fragt erst nach, damit Enter keinen vorhandenen Gesellschafter ersetzt (#639)
   const [rueckfrage, setRueckfrage] = useState<(Eingabe & { bisher: string }) | null>(null);
-  // Offen, solange niemand erfasst ist: Ohne Gesellschafter gibt es keine Feststellung
-  const [offen, setOffen] = useState(partner.length === 0);
+  // Offen, solange weniger als zwei erfasst sind: Erst ab zwei gibt es eine Feststellung und einen Verteilungsschlüssel
+  const [offen, setOffen] = useState(partner.length < 2);
   function speichern({ form, number, name }: Eingabe, umbenennen = false) {
     void run(async () => {
       await save({ data: { number, name, umbenennen } });

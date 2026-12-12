@@ -1257,6 +1257,13 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   const protokoll = await page.request.get((await nachweis.getByRole("link", { name: "Protokoll protokoll.pdf" }).getAttribute("href"))!);
   expect((await protokoll.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   expect(await axe(), "/sv-meldeportal mit Vermerk").toEqual([]);
+  // Zurücknehmen fragt in einem Dialog nach dem Grund (#355, statt eines Formulars zum Aufklappen); Abbrechen lässt den Vermerk stehen
+  await nachweis.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
+  const ruecknahme = page.getByRole("dialog", { name: /^Vermerk zurücknehmen: / });
+  await expect(ruecknahme.getByLabel("Grund")).toBeFocused();
+  await ruecknahme.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ruecknahme).toBeHidden();
+  await expect(nachweis.getByText("Abgegeben", { exact: true })).toBeVisible();
 
   // Fristen: die Anmeldung ist offen, der Beitragsnachweis erledigt
   await go("/fristen");

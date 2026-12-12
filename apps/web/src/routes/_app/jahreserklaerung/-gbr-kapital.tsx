@@ -64,7 +64,7 @@ export function GbrKapitalSection({ kapital }: { kapital: Kapital }) {
       )}
       {kapital.konten.length > 0 && (
         <Accordion inKarte>
-          <AnfangsstandForm kapital={kapital} />
+          <AnfangsstandForm key={kapital.year} kapital={kapital} />
         </Accordion>
       )}
     </section>
@@ -143,7 +143,7 @@ function AnfangsstandForm({ kapital }: { kapital: Kapital }) {
     <EinklappAbschnitt
       id="gbr-anfangsstand"
       titel={`Anfangsstand am 1. Januar ${kapital.year}`}
-      kurz={kapital.konten.some((k) => k.anfangGespeichert) ? "eingetragen" : "aus dem Vorjahr"}
+      kurz={kapital.konten.some((k) => k.anfangGespeichert) ? "eingetragen" : "nicht eingetragen"}
       offen={offen}
       onOffen={setOffen}
     >

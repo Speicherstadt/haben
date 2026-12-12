@@ -105,7 +105,7 @@ function ZmPage() {
           {data.quellen.length > 0 && (
             // Offen, nicht eingeklappt (#355): Die Rechnungen braucht der Abgleich mit den Meldezeilen
             <>
-              <h3 id="zm-rechnungen-heading" style={{ margin: 0, fontSize: 14 }}>
+              <h3 id="zm-rechnungen-heading" className="zm-rechnungen-titel">
                 Rechnungen dazu <span className="small muted">({data.quellen.length})</span>
               </h3>
               <table aria-labelledby="zm-rechnungen-heading">

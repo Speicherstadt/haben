@@ -160,7 +160,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         </div>
       </div>
 
-      {gesamtumsatz && <Gesamtumsatz result={gesamtumsatz} />}
+      {gesamtumsatz && <Gesamtumsatz key={gesamtumsatz.year} result={gesamtumsatz} />}
 
       <section className="card" aria-labelledby="monthly-heading">
         <div className="chart-head">
