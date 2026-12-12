@@ -2,6 +2,8 @@ import {
   ACCOUNTS,
   euerAusZeilen,
   isExternalSettlementPayment,
+  istAusbuchung,
+  istUstVerrechnung,
   kontenAnteilig,
   leereEuerAusJournal,
   zahlungsAnteil,
@@ -20,11 +22,6 @@ import type { importAnteile } from "./euer-import.ts";
  * Daten, die euerAusJournal für das Jahr einmal lädt (EuerLauf).
  */
 
-const ausbuchungOhneZahlung = (b: Buchung) => {
-  const a = ACCOUNTS[b.kontenrahmen];
-  return b.zeilen.some((z) => z.account === a.skontiGewaehrt || z.account === a.skontiErhalten || z.account === a.forderungsverluste);
-};
-
 export interface Ziel {
   invoiceId: string | null;
   documentId: string | null;
@@ -38,15 +35,17 @@ export interface Ziel {
  */
 const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: ReadonlySet<string>, anlagen: ReadonlySet<string>): EuerHerkunft => {
   if (b.sourceType === "allocation" && ziel?.kategorie === "kartenCashback") return "kartenCashback";
-  return b.sourceType === "pauschale"
-    ? "pauschale"
-    : b.sourceType === "asset"
-      ? "asset"
-      : b.sourceType === "document" && anlagen.has(b.sourceId)
-        ? "anlage"
-        : ziel?.loanId && anlageDarlehen.has(ziel.loanId)
-          ? "darlehenAnlagevermoegen"
-          : "sonst";
+  return b.sourceType === "pauschaleArbeitszimmer"
+    ? "pauschaleArbeitszimmer"
+    : b.sourceType === "pauschale"
+      ? "pauschale"
+      : b.sourceType === "asset"
+        ? "asset"
+        : b.sourceType === "document" && anlagen.has(b.sourceId)
+          ? "anlage"
+          : ziel?.loanId && anlageDarlehen.has(ziel.loanId)
+            ? "darlehenAnlagevermoegen"
+            : "sonst";
 };
 
 /**
@@ -89,6 +88,8 @@ export interface EuerLauf {
   /** Rechnungen mit „Verkauf aus dem Anlagevermögen“ (#2022) */
   anlagenverkaeufe: Set<string>;
   zaehler: { ungeklaerteImporte: number };
+  /** GmbH und UG: Importe auf Erfolgskonten ohne Zeile zählen nach dem GuV-Posten des Kontos (#2650, sonstigeNachKontoart) */
+  nachKontoart: boolean;
   ursprung: Map<string, Ursprung>;
   /** Für die BWA (#1635): die Wirkungen mit ihren Konten (EuerAusJournal.konten) */
   mitKonten?: boolean;
@@ -201,7 +202,10 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
     (b.sourceType === "invoice" || b.sourceType === "document" || b.sourceType === "asset" || (b.sourceType === "import" && !importAnteil))
   )
     return summe;
-  if (ausbuchungOhneZahlung(b)) return summe;
+  if (istAusbuchung(kr, b.zeilen)) return summe;
+  // Umbuchung der Steuersalden auf die Verrechnungskonten, etwa im Abschluss der Kanzlei (#2647): Es fließt kein Geld
+  // (§ 11 EStG). Hier und nicht in euerAusZeilen: Der Anteil einer Zahlung an einer Verbindlichkeit auf 1780 sähe genauso aus.
+  if (istUstVerrechnung(kr, b.zeilen)) return summe;
   // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
   const eigene = zwischenkontoAlsVorsteuer(kr, b.zeilen);
   const umkehr = b.sourceType === "allocation" && b.reversesId !== null;
@@ -220,11 +224,13 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
       herkunft,
       leereEuerAusJournal(l.mitKonten),
       kleinunternehmer,
+      l.nachKontoart && b.sourceType === "import",
     ),
     umkehr ? -1 : 1,
   );
   if (importAnteil) {
-    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "sonst", summe, kleinunternehmer);
+    // Der Anteil an einer importierten Buchung auf Ziel (euer-import.ts)
+    euerAusZeilen(importAnteil.kontenrahmen, alsZeilen(importAnteil.zeilen, importAnteil.anteil), "sonst", summe, kleinunternehmer, l.nachKontoart);
     return summe;
   }
   if (!hatOffenenPosten || ausgeglichen === 0) return summe;

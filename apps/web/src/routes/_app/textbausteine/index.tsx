@@ -78,7 +78,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
 
   const title = block ? "Textbaustein bearbeiten" : "Neuer Textbaustein";
   return (
-    <form className="card" style={{ maxWidth: 720 }} onSubmit={onSubmit} aria-label={title}>
+    <form className="card" onSubmit={onSubmit} aria-label={title}>
       <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
       <div className="form-grid">
         <Field label="Bezeichnung" hint="Nur für die Auswahl, erscheint nicht auf dem Beleg.">

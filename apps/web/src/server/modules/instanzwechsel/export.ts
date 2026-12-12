@@ -1,4 +1,5 @@
 import { asc } from "drizzle-orm";
+import { ausblendungLesen } from "../../../lib/bereiche.ts";
 import { readAppVersion } from "../../db/app-version.ts";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
@@ -81,7 +82,8 @@ export async function exportSettings(now = new Date()) {
         exportedAt: now.toISOString(),
         appVersion: readAppVersion(),
         company: firma ?? null,
-        einrichtung: einrichtung ?? null,
+        // Wie es gilt, auch wenn die Zeile noch die Namen eines älteren Stands trägt (lib/bereiche.ts)
+        einrichtung: einrichtung ? { ...einrichtung, ausgeblendeteBereiche: ausblendungLesen(einrichtung.ausgeblendeteBereiche) } : null,
         letterheadProfiles: profile,
         logo: logo ? { format: logo.format, ...ablegen(`logo.${logo.format}`, logo.logo) } : null,
         background: briefpapier ? { format: briefpapier.format, ...ablegen(`briefpapier.${briefpapier.format}`, briefpapier.background) } : null,

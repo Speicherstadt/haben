@@ -47,7 +47,7 @@ import {
 import { UserError } from "../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../modules/belege/index.ts";
 import { abgleichIssues, kleinunternehmerStand, vatAbgleich } from "../modules/auswertungen/index.ts";
-import { elsterClient, elsterMode } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
 import { openAppealDeadlines, ueberfaelligeFristen } from "../modules/finanzamt/index.ts";
@@ -63,7 +63,6 @@ import {
   submissionsFor,
   submitReturn,
 } from "../modules/umsatzsteuer/index.ts";
-import { loadActiveCertificate } from "../modules/elster/index.ts";
 import { transitBalance } from "../modules/buchhaltung/index.ts";
 
 // Negativ möglich, etwa wenn Gutschriften im Monat überwiegen
@@ -272,19 +271,21 @@ export const submitVatReturn = createServerFn({ method: "POST" })
       pin: z.string().max(64).optional(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitReturn(context.user.id, data.id, elsterClient(), {
-      kind: data.kind,
-      pin: data.pin,
-      herstellerId: env().ELSTER_HERSTELLER_ID,
-    });
-    return {
-      ok: result.ok,
-      code: result.code,
-      message: result.message,
-      transferTicket: result.transferTicket ?? null,
-    };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `ustva.${data.id}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitReturn(context.user.id, data.id, elsterClient(), {
+          kind: data.kind,
+          pin: data.pin,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 /** Werte der gespeicherten Voranmeldung für die Erweiterung, die Mein ELSTER ausfüllt */
 export const getMeinElsterUstvaWerte = createServerFn({ method: "GET" })
@@ -320,10 +321,17 @@ export const submitVatDauerfrist = createServerFn({ method: "POST" })
       berichtigt: z.boolean(),
     }),
   )
-  .handler(async ({ data, context }) => {
-    const result = await submitDauerfrist(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null, euerHinweis: result.euerHinweis };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `dauerfrist.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitDauerfrist(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null, euerHinweis: result.euerHinweis };
+      },
+    }),
+  );
 
 /** Stand der Dauerfristverlängerung von Hand: außerhalb von Haben beantragt oder beendet */
 export const saveVatDauerfrist = createServerFn({ method: "POST" })

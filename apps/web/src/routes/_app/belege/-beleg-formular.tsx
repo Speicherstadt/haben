@@ -15,6 +15,7 @@ import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-a
 import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
+import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
 import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
@@ -54,12 +55,16 @@ export function DocumentForm({
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
       <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
       {data.document.wartendFehler && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>Die Freigabe ist verfallen. Der Beleg wurde nicht automatisch gebucht: {data.document.wartendFehler} Bitte prüfe und buche ihn erneut.</span>
         </div>
       )}
+
+      {/* Passt die ausgewiesene Steuer nicht zu Netto × Satz (#2790): Hinweis, keine Sperre */}
+      <SteuerSatzHinweis hinweise={steuerHinweiseAmBeleg(f, f.locked)} />
 
       <Belegdaten f={f} data={data} />
 

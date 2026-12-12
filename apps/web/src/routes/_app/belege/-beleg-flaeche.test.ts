@@ -55,6 +55,26 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
     expect(entnahme(geladen[0]!, geladen[1]!, "brutto")).toEqual({ net: 93_875, tax: 0 });
   });
 
+  it.each([
+    { business: 10_000, betrieb: 0, privat: 5 },
+    { business: 91_000, betrieb: 5, privat: 0 },
+  ])("behält die gespeicherte Fläche beim erneuten Speichern von 0,05 GBP ($business)", ({ business, betrieb, privat }) => {
+    const allocation = { kind: "area", business, total: 100_000 } as const;
+    const geladen = positionenAusDetail(
+      [
+        { ...miete, net: 0, originalNet: betrieb },
+        { ...miete, category: "privatentnahme", net: 0, originalNet: privat, parentId: 1, allocation },
+      ],
+      [{ taxRate: 0, net: 0, tax: 0, originalNet: 5, originalTax: 0 }],
+      true,
+      "brutto",
+    );
+    expect(positionenFuerSpeichern(geladen, "brutto")).toEqual([
+      expect.objectContaining({ category: "miete", net: betrieb, parentId: null }),
+      expect.objectContaining({ category: "privatentnahme", net: privat, parentId: 1, allocation }),
+    ]);
+  });
+
   it("eine andere Fläche rechnet die Entnahme neu, statt die gespeicherten Beträge zu behalten", () => {
     const allocation = { kind: "area" as const, business: 14_770, total: 80_420 };
     const geladen = positionenAusDetail(
@@ -93,11 +113,16 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
     expect(anteilFehler({ ...ohne, description: "" }, anteil!, "brutto")).toBeNull();
   });
 
-  it("meldet die Fläche unter einer anderen Kategorie als der Miete", () => {
+  it("meldet die Fläche unter einer Kategorie ohne Anteil nach Fläche und nennt sie (#2853)", () => {
     const [position, anteil] = mitFlaeche();
     expect(anteilFehler({ ...position!, category: "telefon" }, anteil!, "brutto")).toBe(
-      "Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume. Entferne die Zeile.",
+      "Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer. Entferne die Zeile.",
     );
+  });
+
+  it("nimmt die Fläche unter dem Arbeitszimmer (#2853)", () => {
+    const [position, anteil] = mitFlaeche();
+    expect(anteilFehler({ ...position!, category: "arbeitszimmer" }, anteil!, "brutto")).toBeNull();
   });
 
   it("Position hinzufügen übernimmt die Fläche der vorigen", () => {

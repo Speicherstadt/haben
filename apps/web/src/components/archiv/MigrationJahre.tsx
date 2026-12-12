@@ -13,7 +13,7 @@ type VatMonth = MigrationData["years"][number]["vat"][number];
 const SPECIAL_COLUMNS = [
   { key: "kz21", label: "Kz 21", title: "Sonstige Leistungen ins EU-Ausland (Reverse Charge)" },
   { key: "kz41", label: "Kz 41", title: "Innergemeinschaftliche Lieferungen" },
-  { key: "kz43", label: "Kz 43", title: "Steuerfreie Ausfuhrlieferungen" },
+  { key: "kz43", label: "Kz 43", title: "Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhr, § 4 Nr. 2 bis 7)" },
   { key: "kz45", label: "Kz 45", title: "Nicht steuerbare Leistungen ins Drittland" },
   { key: "kz60", label: "Kz 60", title: "Umsätze, für die der Empfänger die Steuer nach § 13b UStG schuldet" },
   { key: "kz87", label: "Kz 87", title: "Umsätze zu 0 % nach § 12 Abs. 3 UStG (Photovoltaik)" },

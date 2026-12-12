@@ -12,13 +12,18 @@ const ERIC_GLOBAL_PRUEF_FEHLER = 610001002;
 export class FakeElsterClient implements ElsterClient {
   readonly isFake = true;
 
+  /** dauerMs: So lange braucht jede Antwort, wie ein langsames ERiC (Tests) */
+  constructor(private readonly dauerMs = 0) {}
+
   async validate(xml: string): Promise<ElsterResult> {
+    if (this.dauerMs > 0) await new Promise((resolve) => setTimeout(resolve, this.dauerMs));
     const fehler = checkXml(xml);
     if (fehler) return { ...failure(fehler, ERIC_GLOBAL_PRUEF_FEHLER), responseXml: fakeResponse(fehler) };
     return { ok: true, code: 0, message: "Validierung erfolgreich (Fake, ohne ERiC).", responseXml: fakeResponse(), serverResponseXml: "" };
   }
 
   async send(xml: string, certificate: Uint8Array, pin: string, options: SendOptions): Promise<ElsterResult> {
+    // validate wartet schon dauerMs
     const validation = await this.validate(xml);
     if (!validation.ok) return validation;
     const mismatch = testmerkerMismatch(xml, options.test);

@@ -8,14 +8,14 @@ import type { ExpenseCategory } from "@haben/core";
  */
 export const KATEGORIE_GRUPPEN: { label: string; kategorien: readonly ExpenseCategory[] }[] = [
   { label: "Büro und IT", kategorien: ["buero", "porto", "telefon", "internet", "software", "edv", "hardware", "betriebsbedarf"] },
-  { label: "Räume und Ausstattung", kategorien: ["miete", "geraeteMiete", "geraeteLeasing", "reparatur"] },
+  { label: "Räume und Ausstattung", kategorien: ["miete", "arbeitszimmer", "geraeteMiete", "geraeteLeasing", "reparatur"] },
   { label: "Reisen", kategorien: ["fahrtkosten", "uebernachtung"] },
   { label: "Fahrzeug", kategorien: ["kfzBetrieb", "kfzReparatur", "kfzVersicherung", "kfzSteuer", "kfzLeasing", "kfzSonstige"] },
   { label: "Werbung und Bewirtung", kategorien: ["werbung", "bewirtung", "geschenke", "geschenkeNichtAbziehbar"] },
   { label: "Beratung und Weiterbildung", kategorien: ["beratung", "buchfuehrung", "fortbildung", "literatur"] },
   { label: "Versicherungen und Beiträge", kategorien: ["versicherung", "beitraege"] },
   { label: "Personal", kategorien: ["berufsgenossenschaft", "versorgungskassen"] },
-  { label: "Waren und Fremdleistungen", kategorien: ["wareneinkauf", "fremdleistung"] },
+  { label: "Waren und Fremdleistungen", kategorien: ["wareneinkauf", "fremdleistung", "verpackung", "ausgangsfrachten"] },
   { label: "Sonstiges", kategorien: ["geldverkehr", "sonstiges"] },
   { label: "Anlagegut und Zoll", kategorien: ["anlage", "einfuhrumsatzsteuer"] },
   // Nur in einer Aufteilung wählbar: die Entnahme entsteht beim Abspalten eines Privatanteils (#1975)

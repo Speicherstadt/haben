@@ -44,7 +44,7 @@ function MitarbeiterPage() {
           </a>
         </div>
       </div>
-      <div className="contact-form stack">
+      <div className="stack">
         <p className="muted small" style={{ margin: 0 }}>
           Änderungen gelten für neue Abrechnungen. Festgeschriebene Abrechnungen behalten den Stand, mit dem sie gerechnet sind; Entwürfe rechnest du nach einer
           Änderung neu.

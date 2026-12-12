@@ -16,10 +16,11 @@ import {
   TAX_TREATMENTS,
   type TaxTreatment,
   lineAmount,
+  befreiungFehlt,
 } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
-import type { InvoiceFormat } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -222,7 +223,7 @@ function formRecurrence({ interval, intervalCount }: FormState): string | null {
 function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], taxNote: string): Record<string, string | null> {
   const term = Number(v.paymentTermDays);
   const validDate = isRecurringCalendarDate(v.nextDate);
-  const validTerm = Number.isInteger(term) && term >= 0 && term <= 120;
+  const validTerm = gueltigesZahlungsziel(v.paymentTermDays);
   const calendarDateError = "Wähle einen Tag zwischen dem 01.01.0001 und dem 31.12.9999.";
   return {
     ...positionenFehler(lines),
@@ -242,7 +243,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
         ? `${RECURRING_DUE_DATE_ERROR} Wähle ein kürzeres Zahlungsziel oder einen früheren Termin.`
         : null,
     tax: taxIssues[0] ?? null,
-    exemption: v.taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption: befreiungFehlt(v.taxTreatment, taxNote),
   };
 }
 

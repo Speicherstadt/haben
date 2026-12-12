@@ -6,6 +6,7 @@ import { useAction } from "../lib/use-action.ts";
 import { getInvoiceSettlements, reverseInvoiceSettlementFn, settleInvoiceFn } from "../server/functions/invoices.ts";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 type Daten = Awaited<ReturnType<typeof getInvoiceSettlements>>;
 type Aktion = ReturnType<typeof useAction>;
@@ -179,7 +180,7 @@ function VerrechnungZeile({
           style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap", flexBasis: "100%" }}
         >
           <Field label="Tag der Aufhebung" hint="die Aufhebung wirkt an diesem Tag, nicht rückwirkend">
-            {(control) => <input {...control} type="date" required min={s.date} value={aufheben.datum} onChange={(e) => aufheben.setDatum(e.target.value)} />}
+            {(control) => <DatumFeld {...control} required min={s.date} value={aufheben.datum} onChange={(wert) => aufheben.setDatum(wert)} />}
           </Field>
           <Field label="Grund (optional)">
             {(control) => <input {...control} value={aufheben.grund} onChange={(e) => aufheben.setGrund(e.target.value)} />}
@@ -232,7 +233,7 @@ function VerrechnenFormular({ daten, v, action, abbrechen }: { daten: Daten; v: 
         )}
       </Field>
       <Field label="Tag der Aufrechnung" hint="verrechnet wird an diesem Tag, nicht rückwirkend">
-        {(control) => <input {...control} type="date" required value={v.datum} onChange={(e) => v.setDatum(e.target.value)} />}
+        {(control) => <DatumFeld {...control} required value={v.datum} onChange={(wert) => v.setDatum(wert)} />}
       </Field>
       <Field label="Grund" hint="etwa die Nummer der Korrektur">
         {(control) => <input {...control} required value={v.grund} onChange={(e) => v.setGrund(e.target.value)} />}

@@ -9,10 +9,12 @@ import { useAction } from "../../lib/use-action.ts";
 import { sendFinanzamtBankChange, sendFinanzamtMessage } from "../../server/functions/finanzamt.ts";
 import { Field } from "../../components/Field.tsx";
 import { type Data, type SendResult, TOPIC_LABEL } from "./-finanzamt-daten.ts";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 /** Freie Nachricht mit Betreff (SonstigeNachrichten) */
 export function MessageForm({ data }: { data: Data }) {
   const send = useServerFn(sendFinanzamtMessage);
+  const abwarten = useElsterAuftrag();
   const [betreff, setBetreff] = useState("");
   const [text, setText] = useState("");
   const ready = data.issues.length === 0 && betreff.trim() !== "" && text.trim() !== "";
@@ -25,7 +27,7 @@ export function MessageForm({ data }: { data: Data }) {
       confirmText="Die Nachricht geht an das Finanzamt."
       confirmFacts={[...finanzamtFakten(data.company.finanzamt, data.company.steuernummer), { label: "Betreff", value: betreff }]}
       footer="Die Antwort des Finanzamts kommt als Brief oder in dein ELSTER-Postfach. Die PIN wird nicht gespeichert."
-      send={(kind, pin) => send({ data: { topic: "nachricht", betreff, text, figures: null, kind, pin } })}
+      send={(kind, pin) => abwarten(send({ data: { topic: "nachricht", betreff, text, figures: null, kind, pin } }))}
     >
       <section className="card" aria-label={TOPIC_LABEL.nachricht}>
         <h2>Nachricht an das Finanzamt</h2>
@@ -55,6 +57,7 @@ export function AnFinanzamt({ data }: { data: Data }) {
 
 export function BankChangeForm({ data }: { data: Data }) {
   const send = useServerFn(sendFinanzamtBankChange);
+  const abwarten = useElsterAuftrag();
   // Vorbelegung: das Konto mit dem Zweck "steuer", sonst die IBAN aus den Firmendaten.
   const vorbelegt = data.taxAccount?.iban ?? data.company.iban ?? "";
   // Welches gepflegte Konto ist vorbelegt? Vergleich ohne Leerzeichen und Gross-/Kleinschreibung,
@@ -89,7 +92,7 @@ export function BankChangeForm({ data }: { data: Data }) {
         { label: "IBAN", value: compact, strong: true },
       ]}
       footer="Gilt für Erstattungen und, falls du eine Lastschrift erteilt hast, für den Einzug. Die PIN wird nicht gespeichert."
-      send={(kind, pin) => send({ data: { iban: compact, kind, pin } })}
+      send={(kind, pin) => abwarten(send({ data: { iban: compact, kind, pin } }))}
     >
       <section className="card" aria-label={TOPIC_LABEL.bankverbindung}>
         <h2>Bankverbindung beim Finanzamt ändern</h2>

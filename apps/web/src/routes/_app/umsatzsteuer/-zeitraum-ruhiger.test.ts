@@ -6,6 +6,7 @@ import { Route } from "./$zeitraum.tsx";
 import { ZeitraumAblauf } from "./-zeitraum-abgabe.tsx";
 import type { PageData } from "./-zeitraum-quellen.tsx";
 
+vi.mock("../../../server/functions/eric.ts", () => ({ getElsterAuftrag: {} }));
 vi.mock("@tanstack/react-router", async (original) => {
   const router = await original<typeof import("@tanstack/react-router")>();
   const { createElement } = await import("react");

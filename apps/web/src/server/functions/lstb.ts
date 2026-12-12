@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { elsterClient, elsterMode, loadActiveCertificate } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { lstbStornoSchema, lstbSubmitSchema, lstbUebersicht, lstbVermerkSchema, stornoLstb, submitLstb, vermerkeLstb } from "../modules/lohn/index.ts";
 import { env } from "../env.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -52,16 +52,26 @@ const ergebnis = (r: { ok: boolean; code: number; message: string; transferTicke
 export const submitLstbFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(lstbSubmitSchema)
-  .handler(async ({ data, context }) =>
-    ergebnis(await submitLstb(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID, heute: today() })),
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `lstb.${data.employeeId}.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => ergebnis(await submitLstb(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID, heute: today() })),
+    }),
   );
 
 /** Übermittelte Bescheinigung über ERiC stornieren */
 export const stornoLstbFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(lstbStornoSchema)
-  .handler(async ({ data, context }) =>
-    ergebnis(await stornoLstb(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID, heute: today() })),
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `lstb.storno.${data.employeeId}.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => ergebnis(await stornoLstb(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID, heute: today() })),
+    }),
   );
 
 /** Im ELSTER-Portal übermittelte Bescheinigung, Korrektur oder Stornierung vermerken */

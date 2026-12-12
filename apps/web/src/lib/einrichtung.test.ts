@@ -58,7 +58,7 @@ describe("antwortenAus", () => {
       kontenrahmen: "SKR04",
       eingerichtet: true,
       firmendatenGespeichert: true,
-      ausgeblendet: ["kasse", "personal"],
+      ausgeblendet: ["/kasse", "/lohn", "/sv-meldeportal"],
     };
     expect(antwortenAus(stand)).toEqual({
       selbstaendig: "freiberufler",
@@ -81,6 +81,14 @@ describe("antwortenAus", () => {
         anlagen: true,
       },
     });
+  });
+
+  it("lässt eine Frage offen, wenn nur ein Teil ihrer Menüpunkte ausgeblendet ist", () => {
+    const stand: Stand = { ...neu, eingerichtet: true, firmendatenGespeichert: true, ausgeblendet: ["/darlehen", "/angebote", "/auftragsbestaetigungen"] };
+    const { bereiche } = antwortenAus(stand);
+    expect(bereiche.angebote).toBe(false);
+    expect(bereiche).not.toHaveProperty("anlagen");
+    expect(bereiche.kasse).toBe(true);
   });
 
   it("lässt offen, was mit „weiß ich nicht“ beantwortet ist", () => {

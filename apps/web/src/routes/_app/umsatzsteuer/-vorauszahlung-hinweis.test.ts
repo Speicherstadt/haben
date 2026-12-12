@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Route } from "./$zeitraum.tsx";
 
+vi.mock("../../../server/functions/eric.ts", () => ({ getElsterAuftrag: {} }));
 vi.mock("@tanstack/react-router", async (original) => {
   const router = await original<typeof import("@tanstack/react-router")>();
   const { createElement } = await import("react");
