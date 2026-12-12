@@ -921,6 +921,28 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await expect(block.locator(".line-alternative")).toHaveCount(2);
 });
 
+test("Fristen-Erinnerung: leeres Pflichtfeld meldet sich am Feld, der Fokus steht dort, keine Blase des Browsers", async () => {
+  await go("/einstellungen?bereich=email");
+  const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
+  await zugang.getByLabel("SMTP-Server", { exact: true }).fill("127.0.0.1");
+  await zugang.getByLabel("Benutzername", { exact: true }).fill("max");
+  await zugang.getByLabel("Passwort", { exact: true }).fill("geheim");
+  await zugang.getByLabel("Absender", { exact: true }).fill("rechnung@mustermann.example");
+  const erinnerung = zugang.getByLabel("Erinnerungen an", { exact: true });
+  await zugang.getByRole("button", { name: "Speichern" }).click();
+  await expect(erinnerung).toBeFocused();
+  await expect(erinnerung).toHaveAttribute("aria-invalid", "true");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an fehlt.");
+  await expect(erinnerung).toHaveAttribute("required", "");
+  expect(await zugang.evaluate((f: HTMLFormElement) => f.noValidate)).toBe(true);
+  await expect(zugang.getByRole("status")).toHaveCount(0);
+  // Die Meldung folgt der Eingabe: erst die Form, dann verschwindet sie
+  await erinnerung.fill("max");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an ist ungültig.");
+  await erinnerung.fill("max@mustermann.example");
+  await expect(erinnerung).not.toHaveAttribute("aria-invalid");
+});
+
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
@@ -965,7 +987,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await page.keyboard.press("Escape");
   // Eine weitere Vorlage je Leistung, mit eigenem Hinweis; der leere Betreff nimmt den der Vorgabe
   await sprache.getByRole("radio", { name: "Deutsch" }).check();
-  await vorlagen.getByRole("button", { name: "+ Vorlage hinzufügen" }).click();
+  await vorlagen.getByRole("button", { name: "Vorlage hinzufügen" }).click();
   // Der Vorschlag ist markiert, Tippen ersetzt ihn
   await expect(vorlagen.getByLabel("Name")).toBeFocused();
   await expect(vorlagen.getByLabel("Name")).toHaveValue("Vorlage 1");

@@ -11,6 +11,7 @@ import { errorMessage } from "../../lib/format.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { addBankAccount } from "../../server/functions/bank.ts";
 import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /**
  * Dialog „Konto hinzufügen“: ein Bankkonto ohne Abruf; über „Bank hinzufügen › Kontoauszüge als Datei“ (datei) mit dem
@@ -67,7 +68,7 @@ export function NeuesKontoForm({
   return (
     // Als Dialog, damit das Formular den Seitenkopf nicht aufschiebt (DESIGN.md, Dialoge)
     <FormDialog open title={datei ? "Konto für Kontoauszüge anlegen" : "Konto ohne Abruf anlegen"} onClose={onClose}>
-      <form onSubmit={onSubmit} ref={pruefung.form} aria-label="Konto hinzufügen">
+      <form noValidate onSubmit={nachPruefung(onSubmit)} ref={pruefung.form} aria-label="Konto hinzufügen">
         {datei && (
           <p className="small muted" style={{ marginBottom: 0 }}>
             Danach importierst du die Kontoauszüge mit „Datei importieren“. DKB-Dateien und CAMT nennen die IBAN; dafür legt der Import das Konto auch selbst

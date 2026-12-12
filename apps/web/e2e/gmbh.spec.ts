@@ -210,7 +210,7 @@ test("Manuelle Buchung: Stammkapital erfassen, prüfen, stornieren", async () =>
   await form.getByLabel("Konto Zeile 2").fill("2900");
   await form.getByLabel("Haben Zeile 2").fill("20.000,00");
   await expect(form).toContainText("Differenz 5.000,00");
-  await form.getByRole("button", { name: "+ Zeile" }).click();
+  await form.getByRole("button", { name: "Zeile hinzufügen" }).click();
   await form.getByLabel("Konto Zeile 3").fill("2900");
   await form.getByLabel("Haben Zeile 3").fill("5.000,00");
   await form.getByRole("button", { name: "Zeile 3 entfernen" }).click();

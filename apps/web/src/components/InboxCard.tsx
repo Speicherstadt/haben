@@ -10,6 +10,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { fetchInboxNow, removeInbox, saveInbox, type getInbox } from "../server/functions/inbox.ts";
 import { Field } from "./Field.tsx";
 import { Status, type StatusTone } from "./Status.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getInbox>>;
 type Settings = Data["settings"];
@@ -96,7 +97,7 @@ export function InboxCard({ data }: { data: Data }) {
           nicht zurückholen, bei manchen Anbietern liegen sie zunächst im Papierkorb.
         </p>
       </ConfirmDialog>
-      <form className="card form-card" onSubmit={onSubmit} aria-labelledby="inbox-heading">
+      <form noValidate className="card form-card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="inbox-heading">
         <div className="form-card-head">
           <h2 id="inbox-heading">Belege per E-Mail</h2>
           <p className="small muted">Haben holt die Anhänge ungelesener Mails aus einem IMAP-Postfach (PDF, Fotos, E-Rechnungen) und legt sie als Belege ab.</p>

@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { eingabeFehler } from "../lib/felder-pruefen.ts";
 
 /** Gehört aufs Eingabefeld, damit Feldname, Hinweis und Fehler mit ihm verbunden sind */
 export interface FieldControlProps {
@@ -20,7 +21,8 @@ export interface FieldControlProps {
  * beim Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit. className und style
  * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
  * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
- * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`.
+ * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`. Ohne `error` zeigt das Feld selbst, was eine Regel am
+ * Eingabefeld meldet (`required`, `pattern`, `min` …), sobald `felderPruefen` sie beim Absenden prüft (`useConstraintError`).
  */
 export function Field({
   label,
@@ -47,18 +49,21 @@ export function Field({
 }) {
   const generatedId = useId();
   const id = idProp ?? generatedId;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const constraintError = useConstraintError(wrapper);
+  const shownError = error ?? constraintError ?? undefined;
   const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = error ? `${id}-error` : undefined;
+  const errorId = shownError ? `${id}-error` : undefined;
   const description = [describedBy, hintId, errorId].filter(Boolean).join(" ");
   return (
-    <div className={className ? `field ${className}` : "field"} style={style}>
+    <div ref={wrapper} className={className ? `field ${className}` : "field"} style={style}>
       <label id={`${id}-label`} className={hideLabel ? "field-label visually-hidden" : "field-label"} htmlFor={id}>
         {label}
       </label>
-      {children({ id, "aria-describedby": description || undefined, "aria-invalid": error ? true : undefined })}
+      {children({ id, "aria-describedby": description || undefined, "aria-invalid": shownError ? true : undefined })}
       {errorId && (
         <span id={errorId} className="field-error" role={announceError ? "alert" : undefined}>
-          {error}
+          {shownError}
         </span>
       )}
       {hintId && (
@@ -68,4 +73,36 @@ export function Field({
       )}
     </div>
   );
+}
+
+/**
+ * Fehler aus den Regeln am Eingabefeld, statt der Blase des Browsers: `invalid` (von `felderPruefen`) zeigt ihn, danach
+ * folgt er der Eingabe und verschwindet, sobald die Angabe stimmt. `invalid` steigt nicht auf, deshalb in der Capture-Phase.
+ */
+function useConstraintError(wrapper: RefObject<HTMLDivElement | null>): string | null {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const element = wrapper.current;
+    if (!element) return;
+    // Der Name über dem Feld ohne Zusatz in Klammern: „Betrag“ statt „Betrag (€)“, „Text“ statt „Text (optional)“
+    const fieldName = () => (element.querySelector(":scope > .field-label")?.textContent ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim() || "Feld";
+    const check = (event: Event) => {
+      const control = event.target;
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)
+        return eingabeFehler(control, fieldName());
+      return null;
+    };
+    const onInvalid = (event: Event) => setError(check(event));
+    // Nach dem ersten Fehler folgt er der Eingabe; vorher meldet Tippen nichts
+    const onInput = (event: Event) => setError((previous) => (previous === null ? null : check(event)));
+    element.addEventListener("invalid", onInvalid, true);
+    element.addEventListener("input", onInput);
+    element.addEventListener("change", onInput);
+    return () => {
+      element.removeEventListener("invalid", onInvalid, true);
+      element.removeEventListener("input", onInput);
+      element.removeEventListener("change", onInput);
+    };
+  }, [wrapper]);
+  return error;
 }

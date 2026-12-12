@@ -790,13 +790,13 @@ test("Aufteilen mit zu viel verteilt: der Fehler am Betrag sagt, wie viel zu vie
   const teilEntfernen = form.getByRole("button", { name: /^Teil \d+ entfernen$/ });
   await expect(rows).toHaveCount(2);
   await expect(teilEntfernen).toHaveCount(0);
-  await form.getByRole("button", { name: "+ Teil" }).click();
+  await form.getByRole("button", { name: "Teil hinzufügen" }).click();
   await expect(teilEntfernen).toHaveCount(3);
   await form.getByRole("button", { name: "Teil 3 entfernen" }).click();
   await expect(rows).toHaveCount(2);
   await expect(teilEntfernen).toHaveCount(0);
-  // Bei 20 Teilen fehlt „+ Teil“, an seiner Stelle steht die Grenze; nach dem Entfernen eines Teils ist er wieder da (#2233)
-  const teil = form.getByRole("button", { name: "+ Teil" });
+  // Bei 20 Teilen fehlt „Teil hinzufügen“, an seiner Stelle steht die Grenze; nach dem Entfernen eines Teils ist er wieder da (#2233)
+  const teil = form.getByRole("button", { name: "Teil hinzufügen" });
   const grund = form.getByText("Höchstens 20 Teile.");
   await expect(grund).toHaveCount(0);
   for (let n = 2; n < 20; n++) await teil.click();

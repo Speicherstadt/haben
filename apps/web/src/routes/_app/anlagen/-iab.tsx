@@ -6,6 +6,7 @@ import { Field } from "../../../components/Field.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { assignIabFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 type IabDaten = Awaited<ReturnType<typeof getIabFn>>;
 type Position = IabDaten["bestand"][number];
@@ -150,7 +151,7 @@ function IabZuordnungsformular({
   return (
     <details>
       <summary>IAB einer Anlage zuordnen</summary>
-      <form className="stack" onSubmit={speichern}>
+      <form noValidate className="stack" onSubmit={nachPruefung(speichern)}>
         <Field label="Investitionsabzugsbetrag">
           {(control) => (
             <select {...control} value={quelle} onChange={(event) => setQuelle(event.currentTarget.value)} required>
@@ -215,7 +216,7 @@ function IabErfassungsformular({
   return (
     <details open={entwurf ? true : undefined}>
       <summary>IAB erfassen</summary>
-      <form className="stack" onSubmit={speichern} key={entwurf?.id ?? String(jahr)}>
+      <form noValidate className="stack" onSubmit={nachPruefung(speichern)} key={entwurf?.id ?? String(jahr)}>
         {!entwurf && (
           <Field label="Erfassung">
             {(control) => (

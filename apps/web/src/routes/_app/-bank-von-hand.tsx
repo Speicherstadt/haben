@@ -13,6 +13,7 @@ import { today } from "../../server/today.ts";
 import type { Data, Detail } from "./-bank-daten.ts";
 import type { VonHandAktion } from "./-bank-kartenleiste.tsx";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /*
  * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Bankkonto ohne Abruf und ohne externe Quelle, auch als
@@ -249,11 +250,12 @@ function FundstelleFormular({
 }) {
   return (
     <form
+      noValidate
       aria-label="Fundstelle ändern"
-      onSubmit={(e) => {
+      onSubmit={nachPruefung((e) => {
         e.preventDefault();
         onSave(String(new FormData(e.currentTarget).get("fundstelle")));
-      }}
+      })}
     >
       <Field label="Fundstelle auf dem Kontoauszug">
         {(control) => <input {...control} name="fundstelle" defaultValue={fundstelle} maxLength={200} autoFocus />}

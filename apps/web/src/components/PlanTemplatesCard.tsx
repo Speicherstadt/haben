@@ -7,6 +7,8 @@ import { savePlanTemplateSettings } from "../server/functions/company.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { parsePlanRows, PaymentPlanFields, toPlanRows, type PlanRowState } from "./PaymentPlanFields.tsx";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { AddButton } from "./AddButton.tsx";
 
 interface TemplateState {
   key: number;
@@ -37,7 +39,7 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} aria-labelledby="plan-templates-heading">
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="plan-templates-heading">
       <h2 id="plan-templates-heading">Vorlagen für den Zahlungsplan</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Häufige Zahlungspläne für Angebote, je Zahlung ein Prozentsatz oder fester Betrag; die letzte ist immer der Rest. Im Angebot übernimmst du sie unter
@@ -64,12 +66,12 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
           Höchstens {PLAN_TEMPLATES_MAX} Vorlagen.
         </p>
       )}
+      {items.length < PLAN_TEMPLATES_MAX && (
+        <AddButton flush onClick={() => setItems((prev) => [...prev, { key: nextKey++, name: "", rows: [] }])}>
+          Vorlage hinzufügen
+        </AddButton>
+      )}
       <div className="actions" style={{ flexWrap: "wrap" }}>
-        {items.length < PLAN_TEMPLATES_MAX && (
-          <button type="button" className="btn btn-dashed" onClick={() => setItems((prev) => [...prev, { key: nextKey++, name: "", rows: [] }])}>
-            + Vorlage hinzufügen
-          </button>
-        )}
         <button type="submit" className="btn" disabled={busy || !valid}>
           Vorlagen speichern
         </button>

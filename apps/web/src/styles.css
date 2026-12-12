@@ -544,8 +544,6 @@ code { overflow-wrap: anywhere; }
 /* Quadratisch, nur mit Symbol; der Name steht in aria-label */
 .btn-icon { width: var(--control-h); padding: 0; }
 .btn-icon.btn-sm { width: 36px; }
-/* Nur für „+ Zeile hinzufügen“ */
-.btn-dashed { border-style: dashed; background: transparent; box-shadow: none; }
 /* Suchfeld mit Trefferliste (Combobox.tsx); die Pfeile und Maße wie bei den Auswahlfeldern */
 .field-label { align-self: flex-start; }
 /* Feldname links neben dem Feld statt darüber, etwa „Konto“ neben der Auswahl */

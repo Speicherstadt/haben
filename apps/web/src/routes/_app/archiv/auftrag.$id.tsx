@@ -7,6 +7,7 @@ import { errorMessage, formatDate, formatDateTime } from "../../../lib/format.ts
 import { getOrderDocument, uploadOrderPdf } from "../../../server/functions/archive.ts";
 import styles from "../../../styles/archiv.css?url";
 import { Field } from "../../../components/Field.tsx";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/archiv/auftrag/$id")({
   loader: ({ params }) => getOrderDocument({ data: { id: params.id } }),
@@ -77,7 +78,7 @@ function OrderPdfUpload({ id }: { id: string }) {
     }
   }
   return (
-    <form onSubmit={upload} className="stack">
+    <form noValidate onSubmit={nachPruefung(upload)} className="stack">
       <input type="hidden" name="id" value={id} />
       <fieldset className="fieldset-plain" disabled={busy}>
         <Field label="Original-PDF ergänzen">

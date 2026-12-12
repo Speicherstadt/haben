@@ -10,6 +10,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatDauerfrist, submitVatDauerfrist, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
 import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Overview = Awaited<ReturnType<typeof getVatPeriod>>["dauerfrist"];
 
@@ -133,7 +134,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
         footer="Antrag auf Dauerfristverlängerung (USt 1 H) über ERiC. Das Übertragungsprotokoll wird als PDF abgelegt."
         onSubmit={onSubmit}
       />
-      <form className="stack" onSubmit={onManual} aria-labelledby="dauerfrist-manual-heading">
+      <form noValidate className="stack" onSubmit={nachPruefung(onManual)} aria-labelledby="dauerfrist-manual-heading">
         <h3 id="dauerfrist-manual-heading">Außerhalb von Haben</h3>
         <label className="checkbox">
           <input type="checkbox" checked={manualActive} onChange={(e) => setManualActive(e.target.checked)} />

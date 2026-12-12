@@ -20,6 +20,7 @@ import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 import { useDateiMeldungen } from "./-bank-datei-import.ts";
 import { type BankWeg, KontoVerbinden, type VerbindenDialog } from "./-bank-verbinden.tsx";
 import type { Data } from "./-bank-daten.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /**
  * Name und Zweck eines Kontos im Dialog (#1951), etwa „Geschäftskonto“ und „Steuerkonto“ bei derselben Bank, dazu das
@@ -173,7 +174,7 @@ function DateiMitAnleitung({
   return (
     <FormDialog open title={`Datei importieren: ${name}`} onClose={onClose}>
       {/* Ein Formular, damit der Dialog Abstände und Fußzeile wie die übrigen bekommt; abgeschickt wird über die Dateiwahl */}
-      <form aria-label={`Datei importieren: ${name}`} onSubmit={(e) => e.preventDefault()}>
+      <form noValidate aria-label={`Datei importieren: ${name}`} onSubmit={nachPruefung((e) => e.preventDefault())}>
         <p className="small muted" style={{ marginBottom: 0 }}>
           {weg.datei}. Schon importierte Zeilen erkennt Haben wieder; eine Datei zweimal schadet nicht.
         </p>

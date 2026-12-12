@@ -15,6 +15,7 @@ import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { z } from "zod/mini";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 export const Route = createFileRoute("/_app/textbausteine/")({
   // neu=1: „Neuer Textbaustein“ aus der Schnellsuche (#1052)
@@ -78,7 +79,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
 
   const title = block ? "Textbaustein bearbeiten" : "Neuer Textbaustein";
   return (
-    <form className="card" onSubmit={onSubmit} aria-label={title}>
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-label={title}>
       <h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>
       <div className="form-grid">
         <Field label="Bezeichnung" hint="Nur für die Auswahl, erscheint nicht auf dem Beleg.">

@@ -10,6 +10,7 @@ import { FilePicker } from "../FilePicker.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { Status } from "../Status.tsx";
 import { DatumFeld } from "../DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 export interface VermerkStandDaten {
   vermerke: { id: string; datum: string; notiz: string; protokollDateiname: string | null; protokollGroesse: number | null; geaendert: boolean }[];
@@ -63,7 +64,13 @@ export function Vermerk({ gegenstand, titel, stand, heute }: { gegenstand: strin
           Die Liste hat sich seit dem Vermerk geändert, etwa durch ein Storno. Im Portal korrigieren und danach neu vermerken.
         </div>
       )}
-      <form className="actions" style={{ alignItems: "end", flexWrap: "wrap" }} onSubmit={absenden} aria-label={`Abgabe vermerken: ${titel}`}>
+      <form
+        noValidate
+        className="actions"
+        style={{ alignItems: "end", flexWrap: "wrap" }}
+        onSubmit={nachPruefung(absenden)}
+        aria-label={`Abgabe vermerken: ${titel}`}
+      >
         <Field label="Abgegeben am">{(control) => <DatumFeld {...control} value={datum} max={heute} onChange={(wert) => setDatum(wert)} required />}</Field>
         <Field label="Protokoll (PDF oder Bild, optional)">
           {(control) => <FilePicker key={vermerkt} {...control} inputRef={datei} accept="application/pdf,image/png,image/jpeg" />}
@@ -121,7 +128,7 @@ function VermerkZeile({ v, titel }: { v: VermerkStandDaten["vermerke"][number]; 
         </button>
       </div>
       <FormDialog open={fragen} title={`Vermerk zurücknehmen: ${titel}`} onClose={() => setFragen(false)}>
-        <form onSubmit={absenden}>
+        <form noValidate onSubmit={nachPruefung(absenden)}>
           <p style={{ margin: 0 }}>Der Vermerk bleibt mit dem Grund im Verlauf stehen; gelöscht wird nichts.</p>
           <Field label="Grund">
             {(control) => <input {...control} type="text" value={grund} maxLength={500} onChange={(e) => setGrund(e.target.value)} required />}
