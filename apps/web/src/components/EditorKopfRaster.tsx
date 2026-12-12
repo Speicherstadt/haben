@@ -5,13 +5,15 @@ import { useBreitenstufe } from "../lib/use-breitenstufe.ts";
 export const kopfBreite = (px: number) => (px >= 520 ? "breit" : "schmal");
 
 /**
- * Raster der Kopfkarte eines Editors (Kunde, Datum, Leistung; die Felder tragen `ek-kunde`, `ek-datum`). Es misst seine Breite
- * selbst und setzt `data-breite` erst nach der ersten Messung; bis dahin richtet styles.css es nach dem Fenster aus (#2991).
+ * Raster der ersten Karte eines Editors: in Rechnung und Angebot Kunde, Datum und Leistung (`editor-kopf-grid`, die Felder
+ * tragen `ek-kunde`, `ek-datum`), im Eingangsbeleg die Belegdaten (`belegdaten-grid`, die Felder tragen `bd-…`). Es misst seine
+ * Breite selbst und setzt `data-breite` erst nach der ersten Messung; bis dahin richtet styles.css es nach dem Fenster aus
+ * (#2991, #3008).
  */
-export function EditorKopfRaster({ children }: { children: ReactNode }) {
+export function EditorKopfRaster({ klasse = "editor-kopf-grid", children }: { klasse?: "editor-kopf-grid" | "belegdaten-grid"; children: ReactNode }) {
   const raster = useBreitenstufe(kopfBreite);
   return (
-    <div className="editor-kopf-grid" ref={raster.ref} data-breite={raster.breite}>
+    <div className={klasse} ref={raster.ref} data-breite={raster.breite}>
       {children}
     </div>
   );

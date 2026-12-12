@@ -2,6 +2,7 @@ import { ContactCombobox, savedAsChoice } from "../../../components/ContactCombo
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { formatDayMonth } from "../../../lib/format.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { EditorKopfRaster } from "../../../components/EditorKopfRaster.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -22,7 +23,7 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
         <span>Belegdaten</span>
         <ExtractionSource data={data} running={f.running} />
       </legend>
-      <div className="belegdaten-grid">
+      <EditorKopfRaster klasse="belegdaten-grid">
         <Lieferant f={f} data={data} />
         <Field
           label={
@@ -67,7 +68,7 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
         <Bezahlung f={f} data={data} />
         <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
         <BelegWeitereAngaben f={f} data={data} />
-      </div>
+      </EditorKopfRaster>
     </fieldset>
   );
 }
