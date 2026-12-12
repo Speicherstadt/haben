@@ -201,6 +201,7 @@ test("vierteljährlich, ab April monatlich: Sondervorauszahlung eintragen, Kz 39
 async function verlaufZeile(zeile: Locator) {
   return zeile.evaluate((e) => {
     const rahmen = e.getBoundingClientRect();
+    const betreff = e.querySelector(".verlauf-betreff")!;
     const titel = e.querySelector(".verlauf-betreff > :first-child")!;
     const status = e.querySelector(".status")!.getBoundingClientRect();
     const wort = e.querySelector(".status-text")!.getBoundingClientRect();
@@ -210,12 +211,14 @@ async function verlaufZeile(zeile: Locator) {
     bereich.selectNodeContents(titel);
     const zeile = bereich.getClientRects()[0]!;
     const ersteZeile = (zeile.top + zeile.bottom) / 2;
+    // Am Handy ragt die Fläche von .status-edge.status-urgent 8 px in den Kartenrand (styles.css), damit das Wort fluchtet
+    const rand = e.querySelector(".status-urgent") ? 8 : 0;
     return {
       statusRechts: rahmen.right - status.right,
       wortRechts: rahmen.right - wort.right,
       wortZuerst: wort.left < auskunft.left,
       grundlinie: Math.abs((wort.top + wort.bottom) / 2 - ersteZeile),
-      ueberlauf: e.scrollWidth - e.clientWidth,
+      ueberlauf: Math.max(betreff.scrollWidth - betreff.clientWidth, e.scrollWidth - e.clientWidth - rand),
     };
   });
 }
