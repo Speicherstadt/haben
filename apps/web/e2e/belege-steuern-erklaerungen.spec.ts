@@ -30,6 +30,7 @@ import { TAX_TREATMENTS } from "@haben/core";
 import { pickOption } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { nettoEintragen, positionsKarte, steuerLautBeleg, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -65,7 +66,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
     await page.getByLabel("Name oder Firma").fill(name);
     if (!kunde) await page.getByLabel("Kunde", { exact: true }).uncheck();
     if (lieferant) await page.getByLabel("Lieferant", { exact: true }).check();
-    await page.getByLabel("USt-IdNr.").fill("DE100000020");
+    await page.getByLabel("USt-IdNr.").fill("DE100000024");
     await page.getByRole("button", { name: "Kontakt anlegen" }).click();
     await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   }
@@ -73,7 +74,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
   await go("/dauerbelege/neu");
   await neuenLieferantenOeffnen(page, "Probe Neu");
   const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
-  await dialog.getByLabel("USt-IdNr.").fill("DE100000020");
+  await dialog.getByLabel("USt-IdNr.").fill("DE100000024");
   // Der Server nennt beide; der Hinweis nimmt den, den man als Lieferanten wählen kann, nicht den Kunden davor
   await expect(dialog.getByRole("status")).toContainText("gibt es schon „ZZZ Wahl Lieferant GmbH“ (Lieferant)");
   await expect(dialog.getByRole("button", { name: "„ZZZ Wahl Lieferant GmbH“ wählen" })).toBeVisible();
@@ -90,7 +91,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
 test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten Kontakt; der eigene Kontakt meldet sich nicht", async () => {
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Altbestand USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await page.getByRole("button", { name: "Archivieren" }).click();
@@ -100,12 +101,12 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Beides USt GmbH");
   await page.getByLabel("Lieferant", { exact: true }).check();
-  await page.getByLabel("USt-IdNr.").fill("DE777777777");
+  await page.getByLabel("USt-IdNr.").fill("DE777777773");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Dritter USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE777777777");
+  await page.getByLabel("USt-IdNr.").fill("DE777777773");
   const beides = page.getByRole("status").filter({ hasText: "gibt es schon" });
   await expect(beides).toContainText("gibt es schon „Beides USt GmbH“ (Kunde, Lieferant)");
   await expect(beides).not.toContainText("Ergänze dort die Rolle");
@@ -114,18 +115,18 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   // Im normalen Formular, nicht nur im Dialog: Der archivierte Kontakt kann man nicht wählen, nur wiederherstellen
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Neubestand USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   const hinweis = page.getByRole("status").filter({ hasText: "gibt es schon" });
   await expect(hinweis).toContainText("gibt es schon „Altbestand USt GmbH“ (Kunde, archiviert)");
   await expect(hinweis).toContainText("Stelle ihn unter Kontakte wieder her");
   await expect(hinweis).not.toContainText("Ergänze dort die Rolle");
   await expect(hinweis.getByRole("link", { name: "„Altbestand USt GmbH“ öffnen" })).toBeVisible();
-  await page.getByLabel("USt-IdNr.").fill("DE666666666");
+  await page.getByLabel("USt-IdNr.").fill("DE666666660");
   await expect(hinweis).toHaveCount(0);
   // Die Abfrage, die das Formular beim Bearbeiten nach dem Anlegen stellt: mit excludeId, also nicht schon die beim Anlegen
   const eigeneAbfrage = page.waitForResponse((antwort) => {
     const url = new URL(antwort.url());
-    return url.pathname.startsWith("/_serverFn/") && url.search.includes("DE666666666") && url.search.includes("excludeId");
+    return url.pathname.startsWith("/_serverFn/") && url.search.includes("DE666666660") && url.search.includes("excludeId");
   });
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
@@ -134,9 +135,9 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   await (await eigeneAbfrage).finished();
   await abgearbeitet(page);
   await expect(hinweis).toHaveCount(0);
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   await expect(hinweis).toContainText("gibt es schon „Altbestand USt GmbH“");
-  await page.getByLabel("USt-IdNr.").fill("DE666666666");
+  await page.getByLabel("USt-IdNr.").fill("DE666666660");
   await expect(hinweis).toHaveCount(0);
 
   // Nicht speichern; den neuen Kontakt und den mit beiden Rollen archivieren, damit die folgenden Tests unverändert rechnen
@@ -369,6 +370,7 @@ test("Zusammenfassende Meldung: Leistung ins EU-Ausland, Quartal prüfen und tes
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${next}-02-10`);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
   // Der Paragraf steht im Hinweis unter der Auswahl, nicht im Namen der Auswahl
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/sonstige Leistungen, § 3 Abs\. 9 UStG/);
@@ -411,6 +413,7 @@ test("Innergemeinschaftliche Lieferung: Kz 41 in der Voranmeldung und Umsatzart 
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${next}-05-12`);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.ig_lieferung.label);
   await expect(page.getByText(/Gelangensnachweis \(§ 17a UStDV\)/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/§ 4 Nr\. 1 Buchst\. b, § 6a UStG/);
@@ -502,6 +505,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   // Neue Rechnung: erst die Vorgabe der Firma, mit dem Kunden dessen Skonto; Datum und Betrag stehen daneben
   const issueDate = day(-2);
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
   await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("2");
   await kundeWaehlen(page, "Kontor Lindner KG · Hamburg");
   await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
@@ -544,7 +548,10 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const invoicePath = new URL(page.url()).pathname;
-  await axe(invoicePath, (p) => expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3"));
+  await axe(invoicePath, async (p) => {
+    await editorAbschnittOeffnen(p, "Zahlung");
+    await expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
+  });
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -611,6 +618,7 @@ test("Zusammenfassende Meldung außerhalb von Haben abgegeben: Abgabe vermerken,
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${year}-08-10`);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
   await bezeichnungFeld(page, 1).fill("Beratung Datenmigration");
   await page.getByLabel("Menge Position 1").fill("1");
@@ -889,7 +897,7 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
       ["Übrige nicht steuerbare Umsätze (Leistungsort nicht im Inland)", "50,00"],
       ["Steuerfreie Umsätze ohne Vorsteuerabzug", "40,00"],
       ["Steuerfreie innergemeinschaftliche Lieferungen an Abnehmer mit USt-IdNr.", "500,00"],
-      ["Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhrlieferungen)", "60,00"],
+      ["Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhr, § 4 Nr. 2 bis 7)", "60,00"],
       ["Steuerpflichtige innergemeinschaftliche Erwerbe 19 %", "100,00"],
       ["Steuerpflichtige innergemeinschaftliche Erwerbe 7 %", "10,00"],
       ["Vorsteuer aus Rechnungen anderer Unternehmer", "30,00"],

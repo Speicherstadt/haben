@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { FlaecheBlock } from "../../../components/FlaecheBlock.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
-import { privatErlaubt } from "./-beleg-davon-privat.tsx";
+import { ArbeitszimmerHinweis, arbeitszimmerStattMiete, privatErlaubt } from "./-beleg-davon-privat.tsx";
 import { flaecheAendern, LEERE_FLAECHE, type FlaecheText } from "./-beleg-flaeche.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
 import { ZellenName } from "./-beleg-positionen-zellen.tsx";
@@ -55,6 +55,8 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const basis = f.reverseCharge ? "netto" : f.basis;
   const position = positionVon(positionen, p);
   if (!position || !p.flaeche) return null;
+  // Dieselbe Frage wie an „davon privat“: Eine Miete mit Flächenanteil ist der Regelfall der Wohnungsmiete (#2391)
+  const arbeitszimmer = !readOnly ? arbeitszimmerStattMiete(positionen, p) : null;
   const flaeche = p.flaeche;
   const id = `position-privat-${p.key}`;
   const ausgefuellt = flaeche.business.trim() !== "" && flaeche.total.trim() !== "";
@@ -66,38 +68,41 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const aendern = (teil: Partial<FlaecheText>) => updatePosition(p.key, flaecheAendern({ ...flaeche, ...teil }));
   const leer = flaeche.business.trim() === "" && flaeche.total.trim() === "";
   return (
-    <div className="position-row position-anteil position-flaeche" data-position={p.key}>
-      <div className="position-griff" />
-      <FlaecheBlock
-        id={id}
-        flaeche={flaeche}
-        nummer={nummer}
-        fehler={error(id)}
-        fehlerBeimVerlassen={fehlerBeimVerlassen}
-        verlassen={verlassen}
-        onVerlassen={setVerlassen}
-        readOnly={readOnly}
-        onAendern={aendern}
-      />
-      <div className="position-betrag flaeche-entnahme">
-        <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
-        <input
-          className="zeilen-feld num"
-          aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
-          value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
-          placeholder="–"
-          aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
-          readOnly
+    <>
+      <div className="position-row position-anteil position-flaeche" data-position={p.key}>
+        <div className="position-griff" />
+        <FlaecheBlock
+          id={id}
+          flaeche={flaeche}
+          nummer={nummer}
+          fehler={error(id)}
+          fehlerBeimVerlassen={fehlerBeimVerlassen}
+          verlassen={verlassen}
+          onVerlassen={setVerlassen}
+          readOnly={readOnly}
+          onAendern={aendern}
         />
+        <div className="position-betrag flaeche-entnahme">
+          <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
+          <input
+            className="zeilen-feld num"
+            aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+            value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
+            placeholder="–"
+            aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
+            readOnly
+          />
+        </div>
+        <div className="position-satz small muted">wie oben</div>
+        <div className="position-aktionen">
+          {!readOnly && (
+            <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil nach Fläche Position ${nummer} entfernen`} onClick={entfernen}>
+              <Icon name="close" size={16} />
+            </button>
+          )}
+        </div>
       </div>
-      <div className="position-satz small muted">wie oben</div>
-      <div className="position-aktionen">
-        {!readOnly && (
-          <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil nach Fläche Position ${nummer} entfernen`} onClick={entfernen}>
-            <Icon name="close" size={16} />
-          </button>
-        )}
-      </div>
-    </div>
+      {arbeitszimmer && <ArbeitszimmerHinweis f={f} p={p} text={arbeitszimmer} />}
+    </>
   );
 }

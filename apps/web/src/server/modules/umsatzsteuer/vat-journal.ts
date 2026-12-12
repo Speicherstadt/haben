@@ -5,6 +5,7 @@ import {
   kennzahlenAusJournal,
   leereJournalKennzahlen,
   periodRange,
+  STEUERFREI_NACH_LEISTUNG,
   type Cents,
   type JournalKennzahlen,
   type JournalZeile,
@@ -109,7 +110,7 @@ export async function kennzahlenAusDemJournal(
         : null;
       const mode = rechnung ? await taxes.postingMode(rechnung) : versteuerung;
       const anfang = rechnung ? await taxes.original(rechnung) : r.zahlungFuer ? await kette(r.zahlungFuer) : null;
-      const steuerfrei = anfang?.taxTreatment === "steuerfrei" || anfang?.taxTreatment === "ausfuhr";
+      const steuerfrei = !!anfang?.taxTreatment && STEUERFREI_NACH_LEISTUNG.includes(anfang.taxTreatment);
       b = {
         id: r.id,
         sourceType: r.sourceType,

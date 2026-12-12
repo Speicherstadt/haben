@@ -65,7 +65,7 @@ const deductedNumbers = new Set([
   "28",
   "29",
 ]);
-const includedNumbers = new Set(["1", "2", "3", "4", "4b", "4c", "5", "6", "7"]);
+const includedNumbers = new Set(["1", "2", "3", "4", "4a", "4b", "4c", "5", "6", "7"]);
 const outcome = (decision: TurnoverDecision, reason: string): TurnoverOutcome => ({ decision, reason });
 
 /**

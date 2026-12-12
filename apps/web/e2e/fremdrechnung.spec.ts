@@ -10,6 +10,7 @@ import { day } from "./daten.ts";
 import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { datei, formularOeffnen, fremdesPdf } from "./fremdrechnung-formular.ts";
+import { pickOption } from "./pick-option.ts";
 import { gehe, serverAufrufe } from "./warten.ts";
 
 /**
@@ -222,7 +223,8 @@ test("Auslandsleistung: Leistungsort wie im Rechnungseditor, bei der sonstigen E
   await datei(page, "FS-1005.pdf", await fremdesPdf(page, "FS-1005"));
   const behandlung = page.getByLabel("Steuerbehandlung");
   const land = page.getByLabel("Land des tatsächlichen Leistungsorts");
-  const auslandsSteuer = page.getByLabel("Ausländische Umsatzsteuer");
+  // Die Auswahl, nicht ihre offene Liste („… Einträge“)
+  const auslandsSteuer = page.getByRole("combobox", { name: "Ausländische Umsatzsteuer", exact: true });
   await expect(land).toHaveCount(0);
   await behandlung.selectOption("drittland");
   await expect(land).toHaveValue("");
@@ -230,13 +232,14 @@ test("Auslandsleistung: Leistungsort wie im Rechnungseditor, bei der sonstigen E
   await expect(page.getByText("Gesamtumsatz: Leistungsort ungeklärt.")).toBeVisible();
   await land.fill("ch");
   await expect(land).toHaveValue("CH");
-  await auslandsSteuer.selectOption("bestaetigt");
+  await pickOption(auslandsSteuer, "Geprüft");
   await expect(page.getByText("Gesamtumsatz: Leistungsort ungeklärt.")).toHaveCount(0);
   // Eine andere Behandlung verlangt eine neue Bestätigung
   await behandlung.selectOption("eu_sonstige");
   await expect(land).toHaveValue("");
   await expect(land).toHaveJSProperty("required", true);
-  await expect(auslandsSteuer).toHaveJSProperty("required", true);
+  // Eine Auswahl wie die übrigen Felder der Steuer (#355): Pflicht über aria-required
+  await expect(auslandsSteuer).toHaveAttribute("aria-required", "true");
   await behandlung.selectOption("regulaer");
   await expect(land).toHaveCount(0);
 });

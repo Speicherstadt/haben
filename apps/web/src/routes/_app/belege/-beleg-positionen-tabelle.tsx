@@ -5,7 +5,7 @@ import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { ausWahl, gruppeMitKonten, kategorienMitKonten, wahlWert } from "../../../components/KategorieMitKonten.ts";
-import { PositionGriff } from "../../../components/PositionGriff.tsx";
+import { LineHandle } from "../../../components/LineHandle.tsx";
 import { Segmented } from "../../../components/Segmented.tsx";
 import { TaxRateField } from "../../../components/TaxRateField.tsx";
 import { taxRateDate } from "../../../lib/tax-rate-field.ts";
@@ -173,7 +173,7 @@ function PositionsListe({
                       nummer={nummer}
                       betragKopf={betragKopf(f)}
                       // Am Handy nur das Menü des Griffs: Ziehen stieße sich mit dem Rollen der Seite
-                      griff={mitGriff ? <PositionGriff list={list} block={b} griff={{ ref: griff.ref }} name={`Position ${nummer}`} /> : null}
+                      griff={mitGriff ? <LineHandle list={list} block={b} griff={{ ref: griff.ref }} name={`Position ${nummer}`} /> : null}
                       oeffnen={bearbeitbar ? () => oeffnen(p.key) : null}
                     />
                   )}
@@ -213,9 +213,7 @@ function PositionsListe({
                 data={data}
                 zeilen={positionen.slice(block.start, block.start + block.length)}
                 mitKost={mitKost}
-                griff={
-                  mitGriff ? <PositionGriff list={list} block={block} griff={griff} name={`Position ${nummern.get(positionen[block.start]!.key)}`} /> : null
-                }
+                griff={mitGriff ? <LineHandle list={list} block={block} griff={griff} name={`Position ${nummern.get(positionen[block.start]!.key)}`} /> : null}
               />
             )}
           </SortableBlock>

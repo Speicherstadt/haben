@@ -31,6 +31,12 @@ export async function transactionAllocations(id: string) {
       loanName: schema.loans.name,
       loanPart: schema.allocations.loanPart,
       category: schema.allocations.category,
+      /** Rückzahlung einer Überzahlung (#2333): Buchungstag der Überzahlung */
+      overpaymentId: schema.allocations.overpaymentId,
+      ueberzahlungVom: sql<string | null>`(
+        select coalesce(u.date, t.booking_date)::text from allocations u join bank_transactions t on t.id = u.transaction_id
+        where u.id = ${schema.allocations.overpaymentId}
+      )`,
       gbrPartner: sql<string | null>`(
         select p.id || ' ' || p.name
         from journal_entries e join gbr_partners p on p.id = ${gbrPartnerDerBuchung(sql.raw("e"))}

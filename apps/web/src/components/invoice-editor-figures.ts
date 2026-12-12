@@ -24,11 +24,12 @@ import {
   type TaxBreakdown,
   type UnitLabel,
   usesCustomerNumber,
+  befreiungFehlt,
 } from "@haben/core";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
 import { parseLine, positionenFehler } from "../lib/editor-lines.ts";
-import { invoiceTitle } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
 import { parsePlanRows } from "./PaymentPlanFields.tsx";
 import { parseSkontoRows } from "./SkontoFields.tsx";
@@ -56,7 +57,8 @@ export function editorLines(state: InvoiceEditorState) {
   const grossPrices = showsVat && priceMode === "brutto";
   const currencyCode = currency.trim().toUpperCase();
   const foreign = kind === "rechnung" && currencyCode !== "EUR";
-  const amountLabel = grossPrices ? "Brutto" : "Netto";
+  // Gegenstück zu „Einzelpreis netto“: der Betrag der ganzen Position
+  const amountLabel = grossPrices ? "Gesamt brutto" : "Gesamt netto";
   // Vorschau: je Abschlagsrechnung und Steuersatz eine negative Position, wie beim Speichern
   const deductionPreview = [
     ...deducted.flatMap((a) =>
@@ -111,7 +113,7 @@ export function editorNumber(state: InvoiceEditorState, contact: InvoiceEditorPr
   } = state;
   const { contactId, kind, taxTreatment } = state;
   const term = Number(paymentTermDays);
-  const termValid = paymentTermDays.trim() !== "" && Number.isInteger(term) && term >= 0 && term <= 120;
+  const termValid = gueltigesZahlungsziel(paymentTermDays);
   // Bei ungültigem Zahlungsziel keine Fälligkeit statt des Rechnungsdatums (#2849)
   const dueDate = termValid ? invoiceDueDate(issueDate || initial.issueDate, term, bundesland) : "";
   // Wie beim Festschreiben: Jahr und Monat aus dem Rechnungsdatum, nicht aus dem heutigen Tag
@@ -186,7 +188,7 @@ export function editorPayment(
   // Optionale und alternative Positionen zählen nicht zur Summe, auch nicht für den Gesamtrabatt und den Zahlungsplan
   const counted = [...parsed.filter((l) => !quote || l.kind === null), ...deductionPreview].filter((l) => l.valid);
   const discountIssue =
-    parsedDiscount === "ungültig" ? "Rabatt als Prozent (z. B. 5 %) oder Betrag (z. B. 100,00)" : documentDiscountProblem(counted, discount);
+    parsedDiscount === "ungültig" ? "Rabatt muss ein Prozentsatz bis 100 % oder ein Betrag sein" : documentDiscountProblem(counted, discount);
   const previewTotals = previewTotalsOf(counted, grossPrices ? "brutto" : "netto", discountIssue ? null : discount, correctionBasis);
   const previewGross = previewTotals.gross;
   const kindIssue = quote ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind }))) : null;
@@ -214,6 +216,7 @@ export function editorPayment(
     discountIssue,
     previewGross,
     previewNet: previewTotals.net,
+    previewTaxes: previewTotals.taxes,
     kindIssue,
     plan,
     planAmounts,
@@ -251,7 +254,7 @@ export function editorFieldErrors(
     kind: kindIssue,
     plan: planIssue ? "Zahlungsplan" : null,
     tax: taxIssues[0] ?? null,
-    exemption: taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption: befreiungFehlt(taxTreatment, taxNote),
     ...deliveryErrors(delivery),
   };
 }

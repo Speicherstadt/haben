@@ -19,11 +19,11 @@ Object.assign(process.env, {
 });
 const { PlanTemplatesCard } = await import("./PlanTemplatesCard.tsx");
 const { PaymentPlanFields, toPlanRows } = await import("./PaymentPlanFields.tsx");
-const { PaymentTermField } = await import("./PaymentMethodFields.tsx");
+const { OHNE_RECHNUNGSDATUM, PaymentTermField } = await import("./PaymentMethodFields.tsx");
 const { SkontoFields } = await import("./SkontoFields.tsx");
 const { CashInvoiceFields } = await import("./CashInvoiceFields.tsx");
 const { InvoiceCurrencyFields } = await import("./InvoiceEditorDetails.tsx");
-const { InvoiceDatePaymentFields } = await import("./InvoiceEditorFields.tsx");
+const { InvoiceDateFields } = await import("./InvoiceEditorFields.tsx");
 
 /*
  * Ein Feld mit aria-invalid trägt den Rahmen in --danger-ink (styles.css, #2917); rot ohne Text am Feld hieße, den Fehler
@@ -54,9 +54,9 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
       expect(html, `Fälligkeit ${JSON.stringify(dueDate)}`).toContain(ungueltig);
       expect(html, `Fälligkeit ${JSON.stringify(dueDate)}`).toContain(">Ganze Tage von 0 bis 120.</span>");
     }
-    // Ohne Rechnungsdatum und mit gültigem Ziel bleibt der Strich
+    // Ohne Rechnungsdatum und mit gültigem Ziel sagt der Hinweis, woraus die Fälligkeit folgt
     const ohneDatum = renderToStaticMarkup(createElement(PaymentTermField, { value: "14", dueDate: null, valid: true, error: undefined, onChange: () => {} }));
-    expect(ohneDatum).toContain(">–</span>");
+    expect(ohneDatum).toContain(`>${OHNE_RECHNUNGSDATUM.faellig}</span>`);
     expect(ohneDatum).not.toContain(ungueltig);
   });
 
@@ -116,29 +116,20 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
     const meldung = "Wähle, bis wann das Angebot gilt, frühestens ab seinem Datum.";
     const editor = (error: (feld: string) => string | undefined) =>
       ({
-        alreadyPaid: false,
-        dueDate: "",
         error,
-        hasIssueDate: true,
         issueDate: "2026-11-10",
-        kind: "angebot",
-        paymentTermDays: "14",
         quote: true,
         setDateInvalid: () => {},
         setIssueDate: () => {},
-        setPaymentTermDays: () => {},
         setValidUntil: () => {},
-        termValid: true,
         touch: (set: unknown) => set,
         validUntil: "2026-11-01",
         validUntilOk: false,
-        bankverbindungen: [],
-        skontoAllowed: false,
       }) as never;
-    const vorher = renderToStaticMarkup(createElement(InvoiceDatePaymentFields, { editor: editor(() => undefined) }));
+    const vorher = renderToStaticMarkup(createElement(InvoiceDateFields, { editor: editor(() => undefined) }));
     expect(vorher).toContain('value="01.11.2026"');
     expect(vorher).not.toContain(ungueltig);
-    const nachher = renderToStaticMarkup(createElement(InvoiceDatePaymentFields, { editor: editor((feld) => (feld === "validUntil" ? meldung : undefined)) }));
+    const nachher = renderToStaticMarkup(createElement(InvoiceDateFields, { editor: editor((feld) => (feld === "validUntil" ? meldung : undefined)) }));
     expect(nachher).toMatch(/<input[^>]*aria-invalid="true"[^>]*value="01.11.2026"/);
     expect(nachher).toContain(meldung);
   });

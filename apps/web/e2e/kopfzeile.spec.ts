@@ -175,7 +175,7 @@ test("Rechnungsentwurf am Handy: Weitere Aktionen in der Aktionsleiste per Tasta
   await page.keyboard.press("Enter");
   await expect(weitere).toHaveAttribute("aria-expanded", "true");
   const menu = page.getByRole("menu");
-  const pdf = page.getByRole("menuitem", { name: "Speichern und als PDF" });
+  const pdf = page.getByRole("menuitem", { name: "Speichern und PDF herunterladen" });
   await expect(pdf).toBeFocused();
   const menuBox = await menu.boundingBox();
   const weitereBox = await weitere.boundingBox();
@@ -345,7 +345,7 @@ for (const [geraet, viewport] of [
   ["Laptop", LAPTOP],
   ["Handy", HANDY],
 ] as const) {
-  for (const knopf of ["Speichern", "Speichern und als PDF"]) {
+  for (const knopf of ["Speichern", "Speichern und PDF herunterladen"]) {
     test(`Entwurf am ${geraet}: Fehler nach „${knopf}“ erscheint im Fenster`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await entwurfAusfuellen(page);

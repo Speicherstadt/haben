@@ -3,7 +3,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { currentDay, day, firstLink, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
-import { kopfUnterkante, sichtbar, statusBleibtSichtbar } from "./kopfzeile.ts";
+import { statusBleibtSichtbar } from "./kopfzeile.ts";
 import {
   axeVerstoesse,
   bestaetigen,
@@ -14,9 +14,9 @@ import {
   rechnungFestschreiben,
   ueberSchnellsuche,
 } from "./einrichtung.ts";
-import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { editorAbschnittKopf, editorAbschnittOeffnen, gesamtrabattEintragen, gesamtrabattFeld, preiseWaehlen } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
-import { optionList, pickOption } from "./pick-option.ts";
+import { optionList, pickAndClear, pickOption } from "./pick-option.ts";
 import { sondergebietePruefen, sondergebietsLeistungsortPruefen } from "./sondergebiete.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { bezeichnungFeld, alleBezeichnungsfelder } from "./positionen.ts";
@@ -59,7 +59,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await page.getByLabel("Menge Position 1").fill("16");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("110");
   // Bestellnummer des Kunden (BT-13) als eigenes Feld; geht in die Rechnung aus dem Angebot über (#389)
-  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
   // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
   await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
@@ -82,8 +82,10 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   const angebotUrl = page.url();
   await antwort.getByRole("button", { name: "Abschlagsrechnung erstellen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await expect(page.getByLabel("Rechnungsart")).toHaveValue("abschlag");
-  await expect(page.getByRole("combobox", { name: /^Angebot\b/ }).locator("option:checked")).toHaveText(/^Angebot AN-\d{4}-001 vom/);
+  // Die Rechnungsart steht eingeklappt, die Überschrift nennt sie
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Abschlagsrechnung");
+  await expect(page.getByLabel("Rechnungsart", { exact: true })).toContainText("Abschlagsrechnung");
+  await expect(page.getByRole("combobox", { name: /^Angebot\b/ })).toHaveText(/^Angebot AN-\d{4}-001 vom/);
   await expect(bezeichnungFeld(page, 1)).toHaveValue(/^Abschlag gemäß Angebot AN-\d{4}-001 vom/);
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
@@ -95,8 +97,10 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Workshop Softwarearchitektur");
   // Der Text zur Position geht aus dem Angebot in die Rechnung über
   await expect(page.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Agenda nach Abstimmung\nzwei Tage vor Ort");
-  await expect(page.getByLabel(/Hinweis auf der Rechnung/)).toHaveValue(/^Gemäß unserem Angebot AN-\d{4}-001 vom/);
+  await expect(page.getByLabel("Fußtext unter den Summen", { exact: true })).toHaveValue(/^Gemäß unserem Angebot AN-\d{4}-001 vom/);
   // Bestellnummer aus dem Angebot, als eigene Auftragsnummer (BT-14) dessen Nummer
+  await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText(/Bestellnr\. 4500012345, Auftragsnr\. AN-\d{4}-001, Lieferanschrift/);
+  await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
   await expect(page.getByLabel("Eigene Auftragsnummer (optional)")).toHaveValue(/^AN-\d{4}-001$/);
   await expect(page.getByLabel("Nur für diesen Beleg", { exact: true })).toBeChecked();
@@ -304,8 +308,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await optionalePositionHinzufuegen();
   await bezeichnungFeld(page, 2).fill("Schulung");
   await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("1000");
-  await editorAbschnittOeffnen(page, "Gesamtrabatt");
-  await page.getByLabel("Gesamtrabatt (optional)").fill("500");
+  await gesamtrabattEintragen(page, "500");
   const vorschau = page.getByLabel("Vorschau des Angebots");
   // 10.000 € − 10 % = 9.000 €, Gesamtrabatt 500 € → 8.500 € netto, 10.115 € brutto; Alternative und Schulung zählen nicht
   // Alternative mit der Nummer ihrer Hauptposition, der Hinweis unter dem Betrag (#358)
@@ -316,7 +319,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await expect(vorschau).toContainText("10.115,00 €");
 
   const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
-  await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
+  await pickAndClear(plan.getByLabel("Vorlage übernehmen", { exact: true }), "30/40/30");
   await expect(plan.getByText("2.550,00 € netto · 3.034,50 € brutto").first()).toBeVisible();
   await expect(plan.getByText("3.400,00 € netto · 4.046,00 € brutto")).toBeVisible();
   await expect(vorschau.locator('[data-teil="hinweise"]')).toContainText("2. Abschlag");
@@ -337,7 +340,7 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await expect(zahlungsplan).toContainText("Abgerechnet 0,00 € von 10.115,00 €");
   await zahlungsplan.getByRole("button", { name: "Abschlagsrechnung erstellen: Zahlung 1" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await expect(page.getByLabel("Rechnungsart")).toHaveValue("abschlag");
+  await expect(page.getByLabel("Rechnungsart", { exact: true })).toContainText("Abschlagsrechnung");
   // 30 % des Auftrags nach der Auswahl: 12.000 € + 1.000 € − 500 € = 12.500 € netto → 3.750 €
   await expect(bezeichnungFeld(page, 1)).toHaveValue(/^1\. Anzahlung 30 % gemäß Angebot AN-\d{4}-002 vom/);
   await expect(page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true })).toHaveValue("3.750,00");
@@ -363,18 +366,17 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
   await page.getByLabel("Menge Position 1").fill("10");
   await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("50");
-  await editorAbschnittOeffnen(page, "Gesamtrabatt");
-  await page.getByLabel("Gesamtrabatt (optional)").fill("10 %");
+  await gesamtrabattEintragen(page, "10 %");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
   // 1.000 € − 50 € = 950 €, abzüglich 10 % = 855 € netto, 1.017,45 € brutto
   await expect(vorschau).toContainText("abzüglich 50,00 € Rabatt");
   await expect(vorschau).toContainText("Gesamtrabatt 10 %");
   await expect(vorschau).toContainText("1.017,45 €");
-  await page.getByLabel("Gesamtrabatt (optional)").fill("2000");
+  await gesamtrabattFeld(page).fill("2000");
   await expect(page.getByText("Der Gesamtrabatt ist höher als die Summe der Positionen")).toBeVisible();
   // „Speichern“ speichert nicht, sondern setzt den Fokus auf den Rabatt (DESIGN.md, Gesperrte Knöpfe)
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(page.getByLabel("Gesamtrabatt (optional)")).toBeFocused();
+  await expect(gesamtrabattFeld(page)).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
@@ -399,10 +401,49 @@ async function ziehen(griff: string, ziel: string): Promise<void> {
 /** Im Angebot: optionale Position über den Pfeil an „Position hinzufügen“ (#358) */
 async function optionalePositionHinzufuegen() {
   await page.getByRole("button", { name: "Weitere Arten von Positionen" }).click();
-  await page.getByRole("menuitem", { name: "Optionale Position hinzufügen" }).click();
+  await page.getByRole("menuitem", { name: "Optionale Position", exact: true }).click();
 }
 
 const positionen = () => page.locator('section[aria-labelledby="lines-heading"]');
+
+test("Abschnitte am Handy: Auskunft bündig unter dem Titel, nichts steht bei 320 px über die Karte (#355)", async () => {
+  await go("/rechnungen/neu");
+  const bezug = await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
+  await bezug.getByLabel("Bestellnummer (optional)").fill("BESTELLUNG-0000000000000000000000000001");
+  await bezug.locator(":scope > details > summary").click();
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 720 });
+  const karte = page.locator(".card.accordion");
+  for (const name of ["Zahlung", "Bestellung und Lieferung", "Rechnungsart, E-Rechnung und Sprache"]) {
+    const kopf = karte.getByRole("region", { name, exact: true }).locator(":scope > details > summary");
+    const [titel, auskunft, rand] = await Promise.all([
+      kopf.getByRole("heading").boundingBox(),
+      kopf.locator(".form-section-kurz").boundingBox(),
+      karte.boundingBox(),
+    ]);
+    expect(Math.round(auskunft!.x), name).toBe(Math.round(titel!.x));
+    expect(titel!.x + titel!.width, name).toBeLessThanOrEqual(rand!.x + rand!.width);
+    expect(auskunft!.x + auskunft!.width, name).toBeLessThanOrEqual(rand!.x + rand!.width);
+  }
+  await page.setViewportSize(vorher);
+});
+
+test("Fokus nach Entfernen und Hinzufügen bleibt in der Liste statt auf der Seite (#355, barrierefreiheit.md)", async () => {
+  await go("/rechnungen/neu");
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await bezeichnungFeld(page, 2).fill("Reise");
+  // „Überschrift“ legt den Fokus ins neue Feld, „Zwischensumme“ auf den Mülleimer der neuen, weil der Knopf danach fehlt
+  await page.getByRole("button", { name: "Position mit Überschrift hinzufügen" }).click();
+  await expect(page.locator("input.line-heading").last()).toBeFocused();
+  await page.getByRole("button", { name: "Zwischensumme nach der letzten Position hinzufügen" }).click();
+  await expect(page.getByRole("button", { name: "Zwischensumme nach Position 3 entfernen" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  // Den Fokus nimmt der nächste Knopf davor: der Mülleimer von Position 3 in ihrer Linie
+  await expect(page.getByRole("button", { name: "Position 3 entfernen", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Position 1 entfernen", exact: true })).toBeFocused();
+});
 
 test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptposition löschen (#358)", async () => {
   await go("/angebote/neu");
@@ -422,8 +463,8 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
 
   // 1a in die Summe, hinter die Gruppe: 1b bleibt Alternative zu Pos. 1 und heißt jetzt 1a
   await page.getByRole("button", { name: "Mehr zu Position 1a", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Als eigene Position, mit 1b als Alternative" })).toBeVisible();
-  await page.getByRole("menuitem", { name: "Als eigene Position hinter Pos. 1" }).click();
+  await expect(page.getByRole("menuitem", { name: "Als feste Position anbieten, mit 1b als Alternative" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Als feste Position hinter Pos. 1 anbieten" }).click();
   await expect(bezeichnungFeld(page, "1a")).toHaveValue("Website mit Blog");
   await expect(bezeichnungFeld(page, 2)).toHaveValue("Website mit Shop");
   // Die Zeile ist neu eingehängt, der Fokus steht wieder auf ihrem Menü
@@ -433,7 +474,7 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await bezeichnungFeld(page, "1b").fill("Website mit App");
   await page.getByRole("button", { name: "Mehr zu Position 1a", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Als eigene Position, mit 1b als Alternative" }).click();
+  await page.getByRole("menuitem", { name: "Als feste Position anbieten, mit 1b als Alternative" }).click();
   await expect(bezeichnungFeld(page, 2)).toHaveValue("Website mit Blog");
   await expect(bezeichnungFeld(page, "2a")).toHaveValue("Website mit App");
   await expect(positionen().getByText("Alternative zu Pos. 2")).toHaveCount(1);
@@ -443,7 +484,7 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
     await page.getByRole("button", { name: `Mehr zu Position ${nummer}`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Als optional anbieten" }).click();
   }
-  await expect(positionen().getByText("Optional", { exact: true })).toHaveCount(3);
+  await expect(positionen().getByText("Optional, nicht in der Angebotssumme", { exact: true })).toHaveCount(3);
   await page.getByRole("button", { name: "Mehr zu Position 2", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Als optional anbieten" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -490,67 +531,82 @@ test("Angebot: Beschreibung per Knopf, Rabatt immer da, Einzelpreis netto/brutto
   await page.getByLabel("Menge Position 1").fill("10");
   await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
 
-  // Angebotssumme nach dem Rabatt; der Hinweis erst, wenn etwas nicht zählt
-  const summe = positionen().locator(".angebotssumme");
-  await expect(summe).toContainText("Angebotssumme (netto)900,00 €");
+  // Summen wie auf dem Blatt nach dem Rabatt: netto, Umsatzsteuer, Angebotssumme; der Hinweis erst, wenn etwas nicht zählt
+  const summe = positionen().locator("table.summen-tabelle.editor-summe");
+  const zeile = (name: string | RegExp) => summe.getByRole("row", { name });
+  await expect(zeile("Summe netto")).toContainText("900,00 €");
+  await expect(zeile("Umsatzsteuer 19 %")).toContainText("171,00 €");
+  await expect(zeile("Angebotssumme")).toContainText("1.071,00 €");
   await expect(summe).not.toContainText("zählen nicht mit");
   await optionalePositionHinzufuegen();
   await bezeichnungFeld(page, 2).fill("Wartung");
   await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("500");
-  await expect(summe).toContainText("900,00 €");
+  await expect(zeile("Angebotssumme")).toContainText("1.071,00 €");
   await expect(summe).toContainText("Optionale Positionen und Alternativen zählen nicht mit");
   // Die Position mit Beschreibung zeigt das Feld, die neue den Knopf; den Rabatt haben beide
   await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 2" })).toBeVisible();
   await expect(page.getByLabel("Rabatt Position 2, Prozent oder Betrag")).toBeVisible();
+  await expect(page.getByLabel("Rabatt Position 2, Prozent oder Betrag")).toHaveAttribute("placeholder", "5 % / 30 €");
   // Ein Rabatt lässt sich wieder leeren, das Feld bleibt
   await rabatt.fill("");
-  await expect(summe).toContainText("Angebotssumme (netto)1.000,00 €");
+  await expect(zeile("Summe netto")).toContainText("1.000,00 €");
+  await expect(zeile("Angebotssumme")).toContainText("1.190,00 €");
   await expect(rabatt).toBeVisible();
   await rabatt.fill("10 %");
 
-  const kopf = positionen().locator(".line-row.head");
-  await expect(kopf).toContainText("Einzelpreis netto");
-  await page.getByLabel("Preise", { exact: true }).selectOption("brutto");
-  await expect(kopf).toContainText("Einzelpreis brutto");
-  // Der Name für Screenreader sagt dasselbe wie der Kopf
+  // Jedes Feld nennt seinen Namen darüber, einen Spaltenkopf gibt es nicht (#355)
+  const feldnamen = positionen().locator(".line-row.with-discount").first().locator(".field-label");
+  await expect(feldnamen.getByText("Einzelpreis netto", { exact: true })).toBeVisible();
+  // Netto oder Brutto wählt der Schalter im Kopf der Positionen
+  await preiseWaehlen(page, "Brutto");
+  await expect(feldnamen.getByText("Einzelpreis brutto", { exact: true })).toBeVisible();
+  // Der Name für Screenreader sagt dasselbe wie der Name über dem Feld
   await expect(positionen().locator('input[placeholder="0,00"]').first()).toHaveAccessibleName("Einzelpreis brutto Position 1 in Euro");
-  await expect(summe).toContainText("Angebotssumme (brutto)900,00 €");
-  await page.getByLabel("Preise", { exact: true }).selectOption("netto");
+  // Brutto: 1.000 € − 10 % = 900 € inklusive Umsatzsteuer
+  await expect(zeile("Angebotssumme")).toContainText("900,00 €");
+  await preiseWaehlen(page, "Netto");
   expect(await axeVerstoesse(page)).toEqual([]);
 });
 
-test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschriftet in zwei Reihen (#358)", async () => {
+test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal mit dem Betrag darunter, Feldnamen immer darüber (#358, #355)", async () => {
   const vorher = page.viewportSize();
   const oben = async (label: string) => (await page.getByLabel(label, { exact: true }).boundingBox())!.y;
   try {
-    // Breit, Vorschau ausgeblendet: Bezeichnung und Zahlen in einer Reihe, der Kopf nennt die Position. Die Durchläufe
-    // heften die Vorschau beim Laden an (vorschauAnheften in daten.ts)
+    // Breit, Vorschau ausgeblendet: Bezeichnung und Zahlen in einer Reihe, jedes Feld mit seinem Namen darüber. Die
+    // Durchläufe heften die Vorschau beim Laden an (vorschauAnheften in daten.ts)
     await page.setViewportSize({ width: 1920, height: 1080 });
     await go("/angebote/neu");
     await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
-    const kopf = positionen().locator(".line-row.head");
-    await expect(kopf.getByText("Position", { exact: true })).toBeVisible();
+    // Erst messen, wenn die Karte nach dem Ausblenden breit gemessen ist
+    await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
+    const zeile = positionen().locator(".line-row.with-discount").first();
+    await expect(positionen().locator(".line-row.head")).toHaveCount(0);
+    for (const name of ["Art.-Nr.", "Bezeichnung", "Menge", "USt", "Rabatt"]) {
+      await expect(zeile.locator(".field-label").getByText(name, { exact: true })).toBeVisible();
+    }
     expect(Math.abs((await oben("Menge Position 1")) - (await oben("Bezeichnung Position 1")))).toBeLessThanOrEqual(2);
 
     // Laptop mit angehefteter Vorschau: die Karte ist schmal, die Zahlen stehen beschriftet unter der Bezeichnung,
     // nichts ragt über die Position hinaus (#355: USt zeigte dort nur „1…“)
     await page.setViewportSize({ width: 1470, height: 900 });
     await go("/angebote/neu");
-    await expect(kopf).toBeHidden();
-    const zeile = positionen().locator(".line-row.with-discount:not(.head)").first();
-    await expect(zeile.locator(".line-cell-label").getByText("Menge", { exact: true })).toBeVisible();
+    await expect(zeile.locator(".field-label").getByText("Menge", { exact: true })).toBeVisible();
     expect(await oben("Menge Position 1")).toBeGreaterThan(await oben("Bezeichnung Position 1"));
-    const ust = page.getByLabel("Steuersatz Position 1");
+    const ust = page.getByLabel("Steuersatz Position 1", { exact: true });
     expect(await ust.evaluate((feld) => feld.getBoundingClientRect().width)).toBeGreaterThanOrEqual(80);
-    // Der Betrag steht rechtsbündig unter dem Einzelpreis, mit und ohne Rabatt; die Knöpfe in derselben Reihe dahinter
+    // Menge mit Einheit, Einzelpreis, USt und Rabatt in einer Reihe, darunter der Betrag rechtsbündig unter dem Rabatt
+    // (#355: Griff, Nummer, ⋯ und Mülleimer stehen in der Linie über der Position, das gibt den Platz)
     const rechts = async (locator: Locator) => {
       const box = (await locator.boundingBox())!;
       return box.x + box.width;
     };
     const betrag = zeile.locator(".line-net-value");
-    const preis = page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true });
-    expect(Math.abs((await rechts(betrag)) - (await rechts(preis)))).toBeLessThanOrEqual(2);
-    expect(Math.abs((await oben("Mehr zu Position 1")) - (await oben("Steuersatz Position 1")))).toBeLessThanOrEqual(2);
+    expect(Math.abs((await oben("Einzelpreis netto Position 1 in Euro")) - (await oben("Steuersatz Position 1")))).toBeLessThanOrEqual(2);
+    const rabatt = page.getByLabel("Rabatt Position 1, Prozent oder Betrag", { exact: true });
+    expect(Math.abs((await rechts(betrag)) - (await rechts(rabatt)))).toBeLessThanOrEqual(2);
+    expect(Math.abs((await oben("Rabatt Position 1, Prozent oder Betrag")) - (await oben("Steuersatz Position 1")))).toBeLessThanOrEqual(2);
+    expect(await oben("Mehr zu Position 1")).toBeLessThan(await oben("Artikelnummer Position 1 (optional)"));
+    expect((await betrag.boundingBox())!.y).toBeGreaterThan(await oben("Rabatt Position 1, Prozent oder Betrag"));
     // Artikelnummer vor der Bezeichnung wie beim Tabben, nicht darunter
     expect(await oben("Artikelnummer Position 1 (optional)")).toBeLessThanOrEqual(await oben("Bezeichnung Position 1"));
     expect(await zeile.evaluate((z) => z.scrollWidth <= z.clientWidth)).toBe(true);
@@ -560,58 +616,20 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
   }
 });
 
-test("Angebot: „Alternative hinzufügen“ steht bündig mit „Beschreibung ergänzen“, auch im schmalen Fenster (#358)", async () => {
+test("Angebot: „Alternative hinzufügen“ steht an der Kante der Position wie Art.-Nr., auch im schmalen Fenster (#358, #355)", async () => {
   const vorher = page.viewportSize();
-  const links = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.x;
+  // Das „+“ des stillen Knopfs steht an der Kante (das Symbol hat 1 px Luft im Rahmen)
+  const plus = async (name: string) => (await page.getByRole("button", { name }).locator("svg").boundingBox())!.x;
+  const artNr = async () => (await page.getByLabel("Artikelnummer Position 1 (optional)").boundingBox())!.x;
   try {
     // 700 px: Fenster unter 720 px (weniger Innenabstand der Position), die Karte aber noch „schmal“, nicht „handy“
     for (const width of [1470, 700]) {
       await page.setViewportSize({ width, height: 900 });
       await go("/angebote/neu");
       await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "schmal");
-      expect(Math.round(await links("Alternative hinzufügen zu Position 1"))).toBe(Math.round(await links("Beschreibung ergänzen zu Position 1")));
+      // Alternative und optionale Position gehören zur ganzen Position, nicht zur Bezeichnung
+      expect(Math.abs((await plus("Alternative hinzufügen zu Position 1")) - (await artNr()))).toBeLessThanOrEqual(1);
     }
-  } finally {
-    if (vorher) await page.setViewportSize(vorher);
-  }
-});
-
-test("Lange Positionsliste: Spaltenkopf bleibt unter dem Seitenkopf stehen, verdeckt kein Feld mit Fokus und endet mit den Positionen (#2644)", async () => {
-  const vorher = page.viewportSize();
-  try {
-    await page.setViewportSize({ width: 1920, height: 900 });
-    await go("/angebote/neu");
-    await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
-    for (let n = 2; n <= 12; n++) {
-      await positionen().getByRole("button", { name: "Position hinzufügen" }).click();
-      await expect(page.getByLabel(`Menge Position ${n}`, { exact: true })).toBeVisible();
-    }
-    const kopf = positionen().locator(".line-row.head");
-    const liste = positionen().locator(".positionen-liste");
-    const summe = positionen().locator(".angebotssumme");
-    const oben = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().top);
-    const unten = (locator: Locator) => locator.evaluate((el) => el.getBoundingClientRect().bottom);
-
-    // Mitten in der Liste: Der Kopf steht direkt unter dem Seitenkopf, statt mit hinausgescrollt zu sein
-    const menge8 = page.getByLabel("Menge Position 8", { exact: true });
-    await page.evaluate((y) => window.scrollBy(0, y), (await oben(menge8)) - 300);
-    await expect.poll(() => oben(kopf)).toBeCloseTo(await kopfUnterkante(page), 0);
-    await sichtbar(kopf.getByText("Menge", { exact: true }));
-
-    // Ein Feld knapp unter dem Seitenkopf, also hinter dem Spaltenkopf, rückt beim Fokus darunter
-    const menge10 = page.getByLabel("Menge Position 10", { exact: true });
-    await page.evaluate((y) => window.scrollBy(0, y), (await oben(menge10)) - (await kopfUnterkante(page)) - 4);
-    await menge10.focus();
-    await expect.poll(async () => (await oben(menge10)) - (await unten(kopf))).toBeGreaterThanOrEqual(0);
-    await sichtbar(menge10);
-
-    // Verlassen die Positionen oben das Bild, geht der Kopf mit der letzten Position und liegt nicht über Gesamtrabatt
-    // und Angebotssumme darunter; im niedrigen Fenster, damit die Seite so weit scrollt
-    await page.setViewportSize({ width: 1920, height: 400 });
-    await page.evaluate((y) => window.scrollBy(0, y), (await unten(liste)) - (await kopfUnterkante(page)) - 10);
-    await expect.poll(() => unten(liste)).toBeCloseTo((await kopfUnterkante(page)) + 10, 0);
-    expect(await unten(kopf)).toBeLessThanOrEqual(await unten(liste));
-    expect(await oben(summe)).toBeGreaterThanOrEqual(await unten(kopf));
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
@@ -671,7 +689,7 @@ test("Positionen verschieben in der Rechnung und der wiederkehrenden Rechnung (#
   for (const pfad of ["/rechnungen/neu", "/rechnungen/wiederkehrend/neu"]) {
     await go(pfad);
     for (const [n, text] of ["Konzept", "Umsetzung", "Schulung"].entries()) {
-      if (n > 0) await page.getByRole("button", { name: "Position hinzufügen" }).click();
+      if (n > 0) await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
       await bezeichnungFeld(page, n + 1).fill(text);
     }
     await page.getByRole("button", { name: "Position 3 verschieben" }).click();
@@ -696,22 +714,25 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   const schalter = page.getByLabel("Positionen nach Überschriften nummerieren (1, 2.1, 2.2)");
   for (const [i, [text, preis, ueberschrift, zwischensumme]] of positionen.entries()) {
     const n = i + 1;
-    if (n > 1) await page.getByRole("button", { name: "Position hinzufügen" }).click();
+    if (n > 1) await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
     await bezeichnungFeld(page, n).fill(text);
     await page.getByLabel(new RegExp(`Einzelpreis (?:netto |brutto )?Position ${n}`)).fill(preis);
     if (ueberschrift) {
       // Der Haken erscheint erst mit einer Überschrift
       if (n === 2) await expect(schalter).toHaveCount(0);
       await page.getByRole("button", { name: `Mehr zu Position ${n}` }).click();
-      await page.getByRole("menuitem", { name: "Überschrift davor" }).click();
-      await page.getByLabel(`Überschrift über Position ${n}`).fill(ueberschrift);
+      await page.getByRole("menuitem", { name: "Überschrift darüber einfügen" }).click();
+      await page.getByLabel(`Überschrift über Position ${n}`, { exact: true }).fill(ueberschrift);
     }
     if (zwischensumme) {
       await page.getByRole("button", { name: `Mehr zu Position ${n}` }).click();
-      await page.getByRole("menuitem", { name: "Zwischensumme danach" }).click();
+      await page.getByRole("menuitem", { name: "Zwischensumme darunter einfügen" }).click();
     }
   }
-  const nummern = () => page.locator(".line-title .line-number").allTextContents();
+  // Vor der Nummer steht „Pos.“ (#355); verglichen wird die Nummer selbst
+  const nummern = async () =>
+    (await page.locator(".line-row.with-discount > .line-header .line-number").allTextContents()).map((text) => text.replace(/^Pos\. /, ""));
+  await expect(page.locator(".line-row.with-discount > .line-header .line-number").first()).toHaveText("Pos. 1");
   // Ohne Haken durchgezählt wie die Spalte „Pos.“ auf dem Blatt
   expect(await nummern()).toEqual(["1", "2", "3", "4", "5"]);
   await schalter.check();
@@ -721,25 +742,38 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   // Die Zwischensumme zählt ab der Überschrift: 800 + 1.300
   await expect(vorschau).toContainText(/Zwischensumme:\s*2\.100,00\s€/);
 
+  // Der Rahmen um eine Gruppe erscheint erst beim Zeigen auf ihre Überschrift oder mit Fokus darin (#355)
+  const rahmen = page.locator(".sortable-block.gruppe");
+  await expect(rahmen).toHaveCount(0);
+  await page.getByLabel("Überschrift über Position 2.1", { exact: true }).hover();
+  // Überschrift, Konzept, Design und Zwischensumme: je ein Block im Rahmen
+  await expect(rahmen).toHaveCount(4);
+  await expect(rahmen.last().locator(".line-subtotal")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(rahmen).toHaveCount(0);
+  await page.getByLabel("Überschrift über Position 4.1", { exact: true }).focus();
+  await expect(rahmen).toHaveCount(2);
+  await page.getByLabel("Überschrift über Position 4.1", { exact: true }).blur();
+
   // Die Gruppe Hosting springt am Griff ihrer Überschrift über Reisekosten, als Ganzes. Ohne Zwischensumme reicht sie
   // bis zur nächsten Überschrift: Reisekosten steht jetzt unter ihr und gehört dazu
   await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
-  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  await page.getByRole("menuitem", { name: "Gruppe nach oben" }).click();
   expect(await reihenfolge()).toEqual(["Anfahrt", "Konzept", "Design", "Server", "Reisekosten"]);
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "3.2"]);
   await expect(page.getByText("Gruppe verschoben, beginnt jetzt bei Position 4 von 5")).toHaveAttribute("aria-live", "polite");
   // Ein zweites Mal nach oben springt sie über die ganze Gruppe Website, nicht in sie hinein
   await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
-  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  await page.getByRole("menuitem", { name: "Gruppe nach oben" }).click();
   expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
   expect(await nummern()).toEqual(["1", "2.1", "2.2", "3.1", "3.2"]);
-  // Und zurück mit „Nach unten“: wieder über die ganze Gruppe Website; als letzte Gruppe geht es nicht weiter nach unten
+  // Und zurück mit „Gruppe nach unten“: wieder über die ganze Gruppe Website; als letzte Gruppe geht es nicht weiter nach unten
   await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
-  await page.getByRole("menuitem", { name: "Nach unten" }).click();
+  await page.getByRole("menuitem", { name: "Gruppe nach unten" }).click();
   expect(await reihenfolge()).toEqual(["Anfahrt", "Konzept", "Design", "Server", "Reisekosten"]);
   await page.getByRole("button", { name: "Gruppe „Hosting“ verschieben" }).click();
-  await expect(page.getByRole("menuitem", { name: "Nach unten" })).toBeDisabled();
-  await page.getByRole("menuitem", { name: "Nach oben" }).click();
+  await expect(page.getByRole("menuitem", { name: "Gruppe nach unten" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Gruppe nach oben" }).click();
   expect(await reihenfolge()).toEqual(["Anfahrt", "Server", "Reisekosten", "Konzept", "Design"]);
 
   // Design hinter die Zwischensumme: steht wieder oben, die Zwischensumme bleibt am Ende der Gruppe Website. Der Griff
@@ -779,7 +813,8 @@ test("Positionsgruppen: Gruppe am Griff der Überschrift verschieben, Zwischensu
   await warteAufHydrierung(page);
   await expect(schalter).toBeChecked();
   expect(await nummern()).toEqual(["1", "2.1", "3.1", "3.2", "3.3"]);
-  await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+  // Ganz unten steht die Aktionsleiste am Handy an ihrem Platz und deckt kein Feld halb zu (wie der Test mit Alternativen)
+  await ohneAxeVerstoesse(page, [new URL(page.url()).pathname], { unten: true });
   await editorMenue(page, "Entwurf löschen");
   await bestaetigen(page, "Entwurf löschen");
 });
@@ -790,11 +825,11 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await bezeichnungFeld(page, 1).fill("Website");
   await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("800");
   await page.getByRole("button", { name: "Mehr zu Position 1" }).click();
-  await page.getByRole("menuitem", { name: "Zwischensumme danach" }).click();
+  await page.getByRole("menuitem", { name: "Zwischensumme darunter einfügen" }).click();
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await bezeichnungFeld(page, "1a").fill("Website günstig");
   await page.getByLabel("Einzelpreis netto Position 1a in Euro", { exact: true }).fill("500");
-  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Hosting");
   await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("300");
   expect(await reihenfolge()).toEqual(["Website", "Website günstig", "Hosting"]);
@@ -804,6 +839,31 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await page.getByRole("button", { name: "Position 2 verschieben" }).click();
   await page.getByRole("menuitem", { name: "Nach oben" }).click();
   expect(await reihenfolge()).toEqual(["Hosting", "Website", "Website günstig"]);
+
+  // Eine einzelne Alternative hat keinen eigenen Griff; ab zwei tauschen sie untereinander, ohne die Hauptposition (#355)
+  await expect(page.getByRole("button", { name: /^Alternative .* verschieben$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Alternative hinzufügen zu Position 2" }).click();
+  await bezeichnungFeld(page, "2b").fill("Website mit Shop");
+  await page.getByRole("button", { name: "Alternative 2a verschieben" }).click();
+  await expect(page.getByRole("menuitem", { name: "Nach oben" })).toBeDisabled();
+  await page.getByRole("menuitem", { name: "Nach unten" }).click();
+  expect(await reihenfolge()).toEqual(["Hosting", "Website", "Website mit Shop", "Website günstig"]);
+  await expect(page.getByRole("button", { name: "Alternative 2b verschieben" })).toBeFocused();
+  await expect(page.getByText("Verschoben, jetzt Alternative 2 von 2")).toHaveAttribute("aria-live", "polite");
+  // Das Symbol des Griffs steht bündig mit dem Feld wie bei der Hauptposition, „2a“ dahinter
+  const nummer = (await positionen().locator(".line-alternative .line-number").first().boundingBox())!;
+  const griff = (await page.getByRole("button", { name: "Alternative 2a verschieben" }).locator("svg").boundingBox())!;
+  const feld = (await page.getByLabel("Artikelnummer Position 2a (optional)", { exact: true }).boundingBox())!;
+  expect(Math.abs(griff.x - feld.x)).toBeLessThanOrEqual(1);
+  expect(nummer.x).toBeGreaterThan(griff.x + griff.width - 1);
+  // Zeigt man auf den Griff der Hauptposition, umrahmt ein Rahmen alles, was er mitnimmt, die Alternativen eingeschlossen
+  const hauptGriff = page.getByRole("button", { name: "Positionen 2 bis 2b verschieben" });
+  const block = positionen().locator(".sortable-block", { has: hauptGriff }).first();
+  const rahmen = () => block.evaluate((el) => getComputedStyle(el, "::before").borderTopStyle);
+  expect(await rahmen()).not.toBe("solid");
+  await hauptGriff.hover();
+  await expect.poll(rahmen).toBe("solid");
+  await expect(block.locator(".line-alternative")).toHaveCount(2);
 });
 
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
@@ -1003,9 +1063,9 @@ test("Anhänge in die E-Rechnung: im Entwurf einschalten, beim Festschreiben ste
   await bezeichnungFeld(page, 1).fill("Prüfung der Anlage");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500");
-  // Steht mit dem E-Rechnungsformat unter „Weitere Angaben“ (#2457)
-  const weitere = await editorAbschnittOeffnen(page, "Weitere Angaben");
-  const schalter = weitere.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" });
+  // Steht mit dem E-Rechnungsformat unter „Rechnungsart, E-Rechnung und Sprache“ (#2457, #355)
+  const dokument = await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  const schalter = dokument.getByRole("checkbox", { name: "Anhänge in die E-Rechnung" });
   await expect(schalter).not.toBeChecked();
   await expect(schalter).toHaveAccessibleDescription(/höchstens 10 MB/);
   await schalter.check();
@@ -1013,8 +1073,10 @@ test("Anhänge in die E-Rechnung: im Entwurf einschalten, beim Festschreiben ste
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   // Eingeschaltet steht es zugeklappt in der Überschrift
-  await expect(page.getByRole("region", { name: "Weitere Angaben", exact: true }).locator("summary")).toContainText("ZUGFeRD · Anhänge in der E-Rechnung");
-  await expect((await editorAbschnittOeffnen(page, "Weitere Angaben")).getByRole("checkbox", { name: "Anhänge in die E-Rechnung" })).toBeChecked();
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Rechnung, ZUGFeRD, Anhänge in der E-Rechnung, Deutsch");
+  await expect(
+    (await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache")).getByRole("checkbox", { name: "Anhänge in die E-Rechnung" }),
+  ).toBeChecked();
 
   const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
   await page
@@ -1126,7 +1188,8 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
 
 test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async () => {
   await go("/rechnungen/neu");
-  await page.getByRole("combobox", { name: /^Rechnungsart/ }).selectOption("abschlag");
+  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  await pickOption(page.getByRole("combobox", { name: /^Rechnungsart/ }), "Abschlagsrechnung");
   await expect(page.getByRole("heading", { name: /^Abschlagsrechnung \d{4}-\d{3}$/, level: 1 })).toBeVisible();
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
   await bezeichnungFeld(page, 1).fill("1. Abschlag Relaunch Website");
@@ -1525,8 +1588,9 @@ test("Bereits bezahlt speichert Zahlungsdienst und Datum und lässt die Rechnung
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Marktplatzbestellung");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("49,99");
+  await editorAbschnittOeffnen(page, "Zahlung");
   const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
-  await zahlungsart.selectOption("bereits_bezahlt");
+  await pickOption(zahlungsart, "Bereits bezahlt");
   await expect(page.getByLabel("Zahlungsziel in Tagen")).toHaveCount(0);
   const vorschau = page.getByRole("button", { name: "Vorschau", exact: true });
   const vorschauDialog = page.getByRole("dialog", { name: "Vorschau" });
@@ -1541,7 +1605,8 @@ test("Bereits bezahlt speichert Zahlungsdienst und Datum und lässt die Rechnung
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
-  await expect(zahlungsart).toHaveValue("bereits_bezahlt");
+  await expect(editorAbschnittKopf(page, "Zahlung")).toContainText("Bereits bezahlt");
+  await expect(zahlungsart).toHaveText("Bereits bezahlt");
   await expect(page.getByLabel("Bezahlt über")).toHaveValue("eBay");
   await expect(page.getByLabel("Bezahlt am")).toHaveValue(paidOn.split("-").reverse().join("."));
   await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
@@ -1595,7 +1660,7 @@ test("Position zu 0,00 €: bleibt nach dem Neuladen mit 0,00 stehen, mit Hinwei
   await bezeichnungFeld(page, 1).fill("Wartung Feuerlöscher");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("50,00");
-  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Anfahrt");
   await page.getByLabel("Menge Position 2").fill("1");
   const preis = page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/);
@@ -1801,9 +1866,8 @@ test("Kopieren mit Fehler im Entwurf: der Fokus steht auf dem Feld mit Fehler, n
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
-  await editorAbschnittOeffnen(page, "Gesamtrabatt");
-  const rabatt = page.getByLabel("Gesamtrabatt (optional)");
-  await rabatt.fill("2000");
+  await gesamtrabattEintragen(page, "2000");
+  const rabatt = gesamtrabattFeld(page);
   // Kopieren prüft vorher die Angaben; während die Aktion läuft, sind die Felder gesperrt und nehmen keinen Fokus an
   await editorMenue(page, "Kopieren");
   await expect(page.getByText("Der Gesamtrabatt ist höher als die Summe der Positionen")).toBeVisible();
@@ -2043,7 +2107,7 @@ test("Stornierte Rechnung als Ersatz erneut ausstellen, Leistungszeitraum und Be
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
   await page.getByLabel("Rechnungsdatum").fill(currentDay());
-  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  // Der Leistungszeitraum steht oben in den Rechnungsdaten, nicht eingeklappt (#355)
   await page.getByLabel("Leistung von").fill(day(-24));
   await page.getByLabel("Leistung bis").fill(day(-23));
   await bezeichnungFeld(page, 1).fill("Beratung zur Website");
@@ -2208,6 +2272,15 @@ test("Vorschaufenster eines Stornos: keine Karte „Zahlungen“ mit dem Weg in 
 /** Der Abschnitt zum Aufklappen, nicht sein Inhalt */
 const abschnittKopf = (name: string) => page.getByRole("region", { name, exact: true }).locator(":scope > details");
 const abschnittOffen = (name: string, offen: boolean) => expect(abschnittKopf(name)).toHaveJSProperty("open", offen);
+/** Zuklappen per Klick auf die Zeile, wie die Nutzerin es tut */
+const zuklappen = async (name: string) => {
+  await abschnittKopf(name).locator(":scope > summary").click();
+  await abschnittOffen(name, false);
+};
+
+/** Die eingeklappten Abschnitte unter den Positionen (#355) */
+const RECHNUNG_ABSCHNITTE = ["Zahlung", "Steuer und Währung", "Bestellung und Lieferung", "Rechnungsart, E-Rechnung und Sprache"];
+const ANGEBOT_ABSCHNITTE = ["Steuer", "Bestellung und Lieferung", "Sprache"];
 
 async function einePositionAusfuellen() {
   await kundeWaehlen(page);
@@ -2222,65 +2295,89 @@ async function entwurfLoeschen() {
   await expect(page).toHaveURL(/\/(rechnungen|angebote)(?:\?.*)?$/);
 }
 
-test("Rechnungseditor: Seltenes steht unter „Weitere Angaben“, die Überschrift nennt das Gesetzte (#2457)", async () => {
+test("Rechnungseditor: was eine Vorgabe hat, steht eingeklappt unter den Positionen, die Überschriften nennen das Gesetzte (#2457, #355)", async () => {
   await go("/rechnungen/neu");
-  const kopf = page.getByRole("region", { name: "Weitere Angaben", exact: true }).locator(":scope > details > summary");
-  await expect(kopf).toContainText("Deutsch · EUR · ZUGFeRD");
-  await abschnittOffen("Weitere Angaben", false);
-  // Offen bleibt, was fast jeder Beleg braucht
-  for (const feld of ["Rechnungsart", "Rechnungsdatum", "Zahlungsziel in Tagen", "Umsatzsteuer", "Preise"]) {
+  // Alle Abschnitte starten zu; die Überschrift nennt die Vorgaben, Teile mit Komma getrennt
+  for (const name of RECHNUNG_ABSCHNITTE) await abschnittOffen(name, false);
+  await expect(editorAbschnittKopf(page, "Zahlung")).toContainText(/Überweisung, \d+ Tage, fällig \d{2}\.\d{2}\.\d{4}/);
+  await expect(editorAbschnittKopf(page, "Steuer und Währung")).toContainText("Inland: Regulär (19 %, 7 % oder 0 %)");
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Rechnung, ZUGFeRD, Deutsch");
+  await expect(editorAbschnittKopf(page, "Bestellung und Lieferung").locator(".form-section-kurz")).toHaveCount(0);
+  // Oben steht, was jeder Beleg braucht, auch der Leistungszeitraum; Netto oder Brutto im Kopf der Positionen
+  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeVisible();
+  for (const feld of ["Rechnungsdatum", "Leistung von", "Leistung bis"]) {
     await expect(page.getByLabel(feld, { exact: true }), feld).toBeVisible();
   }
-  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeVisible();
-  // Zu steht, was die wenigsten brauchen
+  await expect(page.getByRole("group", { name: "Preise der Positionen" })).toBeVisible();
+  // Zu steht, was eine Vorgabe hat oder die wenigsten brauchen
   for (const feld of [
-    "Leistung von",
-    "Leistung bis",
+    "Zahlungsziel in Tagen",
+    "Zahlungsart",
+    "Umsatzsteuer",
+    "Währung",
     "Bestellnummer (optional)",
     "Eigene Auftragsnummer (optional)",
     "Lieferscheinnummer (optional)",
-    "Sprache",
-    "Währung",
+    "Rechnungsart",
     "E-Rechnungsformat",
+    "Sprache",
   ]) {
     await expect(page.getByLabel(feld, { exact: true }), feld).toBeHidden();
   }
 
-  await editorAbschnittOeffnen(page, "Weitere Angaben");
-  await page.getByLabel("Bestellnummer (optional)", { exact: true }).fill("4500-2457");
-  await expect(kopf).toContainText("Bestellnr. 4500-2457");
+  // Erst Kunde und Position: Die Wahl des Kunden setzt Sprache und Zahlungsziel aus dem Kontakt
   await einePositionAusfuellen();
+  // Gesetztes steht in der Überschrift, auch zugeklappt
+  await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
+  await page.getByLabel("Bestellnummer (optional)", { exact: true }).fill("4500-2457");
+  await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText("Bestellnr. 4500-2457");
+  await zuklappen("Bestellung und Lieferung");
+  await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText("Bestellnr. 4500-2457");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  await page.getByLabel("Zahlungsziel in Tagen", { exact: true }).fill("30");
+  await expect(editorAbschnittKopf(page, "Zahlung").locator(".form-section-kurz")).toHaveText(/^Überweisung, 30 Tage, fällig \d{2}\.\d{2}\.\d{4}$/);
+  await zuklappen("Zahlung");
+  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  await pickOption(page.getByLabel("Sprache", { exact: true }), "Englisch");
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Rechnung, ZUGFeRD, Englisch");
+  await zuklappen("Rechnungsart, E-Rechnung und Sprache");
+
+  // Zugeklappt Gesetztes geht beim Speichern mit; danach stehen die Abschnitte wieder zu, die Überschrift nennt es
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await go(page.url());
-  // Die gespeicherte Bestellnummer steht in der Überschrift, klappt den Bereich aber nicht von selbst auf
-  await expect(kopf).toContainText("Bestellnr. 4500-2457");
-  await abschnittOffen("Weitere Angaben", false);
+  for (const name of RECHNUNG_ABSCHNITTE) await abschnittOffen(name, false);
+  await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText("Bestellnr. 4500-2457");
+  await expect(editorAbschnittKopf(page, "Zahlung")).toContainText("Überweisung, 30 Tage");
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Rechnung, ZUGFeRD, Englisch");
+  await expect((await editorAbschnittOeffnen(page, "Bestellung und Lieferung")).getByLabel("Bestellnummer (optional)", { exact: true })).toHaveValue(
+    "4500-2457",
+  );
+  await expect((await editorAbschnittOeffnen(page, "Zahlung")).getByLabel("Zahlungsziel in Tagen", { exact: true })).toHaveValue("30");
   await entwurfLoeschen();
 });
 
-test("Aufgeklappte Abschnitte im Editor: 12 px unter der Zeile, bündig mit den Karten, Auskunft unter der Überschrift (#2457)", async () => {
-  // Das Angebot hat alle Abschnitte; die Anhänge gibt es erst am gespeicherten Entwurf
+test("Aufgeklappte Abschnitte im Editor: unter den Positionen je eine Zeile über die Karte, auch Zahlungsplan und Anhänge (#2457, #355)", async () => {
+  // Die Anhänge gibt es erst am gespeicherten Entwurf
   await go("/angebote/neu");
   const vorher = page.viewportSize()!;
-  // Messwerte in px: Abstand zwischen der Unterkante der Überschriftenzeile und dem ersten Element des Inhalts, Pfeil und erstes
-  // Feld von der Kante der Karte (wie die Überschrift „Positionen“, 21 px: Rand plus Polster), die Auskunft von der Überschrift
+  // Messwerte in px: Abstand zwischen der Unterkante der Überschriftenzeile und dem ersten Element des Inhalts, die Auskunft von
+  // der Überschrift, die Breite der Zeile gegen die der Karte
   const messen = (name: string) =>
     abschnittKopf(name).evaluate((details) => {
       const links = (element: Element) => element.getBoundingClientRect().left;
+      const mitte = (element: Element) => (element.getBoundingClientRect().top + element.getBoundingClientRect().bottom) / 2;
       const zeile = details.querySelector(":scope > summary")!;
-      const karte = links(details.closest(".card")!);
+      const karte = details.closest(".card")!;
       const ueberschrift = zeile.querySelector(":scope > :is(h2, h3)")!;
       const auskunft = zeile.querySelector(":scope > .form-section-kurz");
       const erstes = details.querySelector(".form-section-inhalt")!.firstElementChild!;
       return {
         abstand: erstes.getBoundingClientRect().top - zeile.getBoundingClientRect().bottom,
-        pfeil: links(zeile) + parseFloat(getComputedStyle(zeile).paddingLeft) - karte,
-        feld: links(erstes) - karte,
         auskunft: auskunft ? links(auskunft) + parseFloat(getComputedStyle(auskunft).paddingLeft) - links(ueberschrift) : null,
-        fokusring: getComputedStyle(zeile).outlineOffset,
-        inKarteMitSeitenpolster: Boolean(details.closest(".form-card-editor")),
-        positionen: links(document.getElementById("lines-heading")!) - links(document.getElementById("lines-heading")!.closest(".card")!),
+        auskunftVersatz: auskunft ? mitte(auskunft) - mitte(ueberschrift) : null,
+        zeileBreite: zeile.getBoundingClientRect().width,
+        karteInnen: karte.clientWidth,
       };
     });
   const pruefen = async (namen: string[]) => {
@@ -2289,87 +2386,116 @@ test("Aufgeklappte Abschnitte im Editor: 12 px unter der Zeile, bündig mit den 
       { width: 375, height: 800 },
     ]) {
       await page.setViewportSize(viewport);
+      const spalten = new Set<number>();
       for (const name of namen) {
         await editorAbschnittOeffnen(page, name);
         const wo = `${name} bei ${viewport.width} px`;
         const m = await messen(name);
-        expect(m.abstand, `${wo}: Abstand zur Zeile`).toBeGreaterThanOrEqual(12);
-        expect(m.pfeil, `${wo}: Pfeil`).toBeCloseTo(m.positionen, 0);
-        expect(m.feld, `${wo}: erstes Feld`).toBeCloseTo(m.positionen, 0);
-        if (m.auskunft !== null) expect(m.auskunft, `${wo}: Auskunft bündig unter der Überschrift`).toBeCloseTo(0, 0);
-        // Der Fokusring der Zeile liegt in der Karte, nicht über ihrem Rand
-        if (m.inKarteMitSeitenpolster) expect(m.fokusring, `${wo}: Fokusring`).toBe("-2px");
+        expect(m.abstand, `${wo}: Inhalt unter der Zeile`).toBeGreaterThanOrEqual(0);
+        // In der Karte unter den Positionen ist jeder Abschnitt eine Zeile über die ganze Karte, Zahlungsplan und Anhänge auch (#355);
+        // breit steht die Auskunft in derselben Zeile hinter dem Titel fester Breite, bei allen Abschnitten an derselben Stelle (DESIGN.md)
+        expect(Math.abs(m.zeileBreite - m.karteInnen), `${wo}: Zeile über die ganze Karte`).toBeLessThanOrEqual(1);
+        if (viewport.width === 1440 && m.auskunft !== null) {
+          expect(Math.abs(m.auskunftVersatz!), `${wo}: Auskunft in der Zeile des Titels`).toBeLessThanOrEqual(2);
+          expect(m.auskunft, `${wo}: Auskunft hinter dem Titel`).toBeGreaterThanOrEqual(184);
+          spalten.add(Math.round(m.auskunft));
+        }
       }
+      expect(spalten.size, `Auskunft bei ${viewport.width} px in einer Spalte`).toBeLessThanOrEqual(1);
     }
   };
   try {
     const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
-    await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
-    await pruefen(["Weitere Angaben", "Gesamtrabatt", "Zahlungsplan"]);
+    await pickAndClear(plan.getByLabel("Vorlage übernehmen", { exact: true }), "30/40/30");
+    await pruefen([...ANGEBOT_ABSCHNITTE, "Zahlungsplan"]);
     await page.setViewportSize(vorher);
     await einePositionAusfuellen();
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
     await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
     await warteAufSeite(page);
-    await pruefen(["Anhänge"]);
+    await pruefen([...ANGEBOT_ABSCHNITTE, "Zahlungsplan", "Anhänge"]);
     await page.setViewportSize(vorher);
     await entwurfLoeschen();
+    // Die Rechnung hat dazu „Zahlung“ und „Rechnungsart, E-Rechnung und Sprache“
+    await go("/rechnungen/neu");
+    await pruefen(RECHNUNG_ABSCHNITTE);
   } finally {
     await page.setViewportSize(vorher);
   }
 });
 
-test("Rechnungseditor: ein gesetzter Leistungszeitraum und die Teilleistung klappen „Weitere Angaben“ auf (#2457)", async () => {
+test("Rechnungseditor: Leistungszeitraum steht oben, auch als Pflicht bei einer Teilleistung, und klappt nichts auf (#2457, #355)", async () => {
   await go("/rechnungen/neu");
-  await abschnittOffen("Weitere Angaben", false);
-  await page.getByLabel("Rechnungsart", { exact: true }).selectOption("abschlag");
-  await abschnittOffen("Weitere Angaben", false);
-  await page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" }).check();
-  await abschnittOffen("Weitere Angaben", true);
-  await expect(page.getByLabel("Leistung von", { exact: true })).toBeVisible();
-  // Danach gewinnt die Wahl der Nutzerin
-  await page.getByRole("region", { name: "Weitere Angaben", exact: true }).locator(":scope > details > summary").click();
-  await abschnittOffen("Weitere Angaben", false);
+  const von = page.getByLabel("Leistung von", { exact: true });
+  const bis = page.getByLabel("Leistung bis", { exact: true });
+  await expect(von).toBeVisible();
+  await expect(bis).toBeVisible();
+  await expect(von).not.toHaveAttribute("required");
 
-  await page.getByLabel("Rechnungsart", { exact: true }).selectOption("");
-  await editorAbschnittOeffnen(page, "Weitere Angaben");
-  await page.getByLabel("Leistung von", { exact: true }).fill(day(-5));
-  await page.getByLabel("Leistung bis", { exact: true }).fill(day(-2));
-  await expect(page.getByRole("region", { name: "Weitere Angaben", exact: true })).toContainText("Leistung");
+  // Abschlagsrechnung mit Teilleistung: „Leistung von“ wird Pflicht und steht schon oben
+  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  await pickOption(page.getByLabel("Rechnungsart", { exact: true }), "Abschlagsrechnung");
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Abschlagsrechnung, ZUGFeRD, Deutsch");
+  await page.getByRole("checkbox", { name: "Teilleistung bereits erbracht" }).check();
+  await expect(von).toHaveAttribute("required");
+  // Die Wahl der Nutzerin gilt: Zugeklappt bleibt zu, die Leistung bleibt sichtbar
+  await zuklappen("Rechnungsart, E-Rechnung und Sprache");
+  await expect(von).toBeVisible();
+  await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Abschlagsrechnung");
+
+  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  await pickOption(page.getByLabel("Rechnungsart", { exact: true }), "Rechnung");
+  await expect(von).not.toHaveAttribute("required");
+  await zuklappen("Rechnungsart, E-Rechnung und Sprache");
+  await von.fill(day(-5));
+  await bis.fill(day(-2));
   await einePositionAusfuellen();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await go(page.url());
-  await abschnittOffen("Weitere Angaben", true);
+  // Ein gespeicherter Leistungszeitraum steht oben; kein Abschnitt klappt deswegen auf
+  await expect(von).toBeVisible();
+  await expect(von).toHaveValue(day(-5).split("-").reverse().join("."));
+  await expect(bis).toHaveValue(day(-2).split("-").reverse().join("."));
+  for (const name of RECHNUNG_ABSCHNITTE) await abschnittOffen(name, false);
   await entwurfLoeschen();
 });
 
-test("Angebotseditor: Zahlungsplan, Gesamtrabatt und Anhänge stehen zu, die Überschrift nennt das Gesetzte (#2457)", async () => {
+test("Angebotseditor: Abschnitte und Zahlungsplan stehen zu, der Gesamtrabatt in den Summen, die Überschrift nennt das Gesetzte (#2457, #355)", async () => {
   await go("/angebote/neu");
-  const weitere = page.getByRole("region", { name: "Weitere Angaben", exact: true });
-  await expect(weitere).toContainText("Deutsch");
-  // Ein Angebot hat weder Währung noch E-Rechnungsformat
-  await expect(weitere.locator(":scope > details > summary")).not.toContainText(/EUR|ZUGFeRD/);
-  for (const name of ["Weitere Angaben", "Zahlungsplan", "Gesamtrabatt"]) await abschnittOffen(name, false);
-  await expect(page.getByLabel("Gesamtrabatt (optional)")).toBeHidden();
+  for (const name of [...ANGEBOT_ABSCHNITTE, "Zahlungsplan"]) await abschnittOffen(name, false);
+  await expect(editorAbschnittKopf(page, "Sprache")).toContainText("Deutsch");
+  await expect(editorAbschnittKopf(page, "Steuer")).toContainText("Inland: Regulär (19 %, 7 % oder 0 %)");
+  // Ein Angebot hat weder Währung noch E-Rechnungsformat, auch keine Rechnungsart
+  for (const name of ANGEBOT_ABSCHNITTE) await expect(editorAbschnittKopf(page, name)).not.toContainText(/EUR|ZUGFeRD|Rechnung/);
+  await expect(page.getByRole("region", { name: "Steuer und Währung" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Rechnungsart, E-Rechnung und Sprache" })).toHaveCount(0);
+  // Der Gesamtrabatt ist erst ein Knopf unter den Positionen
+  await expect(gesamtrabattFeld(page)).toHaveCount(0);
+  const rabattKnopf = page.getByRole("button", { name: "Gesamtrabatt hinzufügen", exact: true });
+  await expect(rabattKnopf).toBeVisible();
   // Anhänge gibt es erst am gespeicherten Entwurf
   await expect(page.getByRole("region", { name: "Anhänge" })).toHaveCount(0);
 
   await einePositionAusfuellen();
-  const rabatt = await editorAbschnittOeffnen(page, "Gesamtrabatt");
-  await page.getByLabel("Gesamtrabatt (optional)").fill("5 %");
-  await expect(rabatt.locator(":scope > details > summary")).toContainText("5 %");
+  // „Gesamtrabatt hinzufügen“ legt die Zeile in den Summen an und setzt den Fokus hinein; der Knopf verschwindet
+  await rabattKnopf.click();
+  await expect(gesamtrabattFeld(page)).toBeFocused();
+  await expect(rabattKnopf).toHaveCount(0);
+  await gesamtrabattFeld(page).fill("5 %");
+  const summe = page.locator("table.summen-tabelle.editor-summe");
+  await expect(summe.getByRole("row", { name: "Summe netto" })).toContainText("95,00 €");
   const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
-  await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
+  await pickAndClear(plan.getByLabel("Vorlage übernehmen", { exact: true }), "30/40/30");
   await expect(plan.locator(":scope > details > summary")).toContainText("3 Teile");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
 
-  // Ein gespeicherter Plan und Rabatt stehen offen, was leer ist, bleibt zu
+  // Ein gespeicherter Plan steht offen, der gespeicherte Rabatt in den Summen; was nur Vorgaben hat, bleibt zu
   await abschnittOffen("Zahlungsplan", true);
-  await abschnittOffen("Gesamtrabatt", true);
-  await abschnittOffen("Weitere Angaben", false);
+  await expect(gesamtrabattFeld(page)).toHaveValue("5 %");
+  for (const name of ANGEBOT_ABSCHNITTE) await abschnittOffen(name, false);
   await abschnittOffen("Anhänge", false);
   await expect(abschnittKopf("Anhänge").locator(":scope > summary")).not.toContainText("Datei");
   await editorAbschnittOeffnen(page, "Anhänge");
@@ -2378,79 +2504,105 @@ test("Angebotseditor: Zahlungsplan, Gesamtrabatt und Anhänge stehen zu, die Üb
     { name: "leistung.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Leistung") },
   ]);
   await expect(abschnittKopf("Anhänge").locator(":scope > summary")).toContainText("2 Dateien");
+
+  // Der Mülleimer entfernt den Gesamtrabatt, der Knopf steht wieder da
+  await page.getByRole("button", { name: "Gesamtrabatt entfernen", exact: true }).click();
+  await expect(gesamtrabattFeld(page)).toHaveCount(0);
+  await expect(rabattKnopf).toBeVisible();
+  await expect(summe.getByRole("row", { name: "Summe netto" })).toContainText("100,00 €");
   await entwurfLoeschen();
 });
 
-test("Rechnungseditor: ein Fehler im zugeklappten Bereich klappt ihn auf und setzt den Fokus, im Browser und vom Server (#2457)", async () => {
+test("Rechnungseditor: ein Fehler im zugeklappten Abschnitt klappt ihn auf und setzt den Fokus, im Browser und vom Server (#2457, #355)", async () => {
   const speichern = page.getByRole("button", { name: "Speichern", exact: true });
-  const zuklappen = (name: string) => abschnittKopf(name).locator(":scope > summary").click();
   await go("/rechnungen/neu");
   await einePositionAusfuellen();
 
   // Prüfung im Browser: Die Lieferanschrift „Nur für diesen Beleg“ ist unvollständig
-  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
-  await zuklappen("Weitere Angaben");
-  await abschnittOffen("Weitere Angaben", false);
+  await zuklappen("Bestellung und Lieferung");
   await speichern.click();
-  await abschnittOffen("Weitere Angaben", true);
+  await abschnittOffen("Bestellung und Lieferung", true);
   await expect(page.getByLabel("Empfänger", { exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await page.getByLabel("Wie Rechnungsanschrift", { exact: true }).check();
+  await zuklappen("Bestellung und Lieferung");
+
+  // Ebenso das Zahlungsziel außerhalb von 0 bis 120 Tagen
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
+  await zahlungsziel.fill("121");
+  await zuklappen("Zahlung");
+  await speichern.click();
+  await abschnittOffen("Zahlung", true);
+  await expect(zahlungsziel).toBeFocused();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await zahlungsziel.fill("14");
+  await zuklappen("Zahlung");
 
   // Fehler vom Server: Der Browser prüft die Währung nicht, das Schema des Servers lehnt „US“ ab
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   const waehrung = page.getByLabel("Währung", { exact: true });
   await waehrung.fill("US");
-  await zuklappen("Weitere Angaben");
-  await abschnittOffen("Weitere Angaben", false);
+  await zuklappen("Steuer und Währung");
   await speichern.click();
   await expect(page.getByText(/Währung als dreistelliger Code/).first()).toBeVisible();
-  await abschnittOffen("Weitere Angaben", true);
+  await abschnittOffen("Steuer und Währung", true);
   await expect(waehrung).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await waehrung.fill("EUR");
+  await zuklappen("Steuer und Währung");
 
-  // Leistung bis vor Leistung von lehnt ebenfalls erst der Server ab
+  // Leistung bis vor Leistung von lehnt erst der Server ab; die Felder stehen oben, kein Abschnitt klappt dafür auf
   await page.getByLabel("Leistung von", { exact: true }).fill(day(-2));
   await page.getByLabel("Leistung bis", { exact: true }).fill(day(-9));
-  await zuklappen("Weitere Angaben");
   await speichern.click();
-  await abschnittOffen("Weitere Angaben", true);
+  await expect(page.getByText("Leistungszeitraum endet vor seinem Beginn").first()).toBeVisible();
   await expect(page.getByLabel("Leistung bis", { exact: true })).toBeFocused();
+  for (const name of RECHNUNG_ABSCHNITTE) await abschnittOffen(name, false);
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
-test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder vom Server klappt den Bereich auf (#2457)", async () => {
+test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem zugeklappten Abschnitt setzt den Fokus dorthin (#2457, #355)", async () => {
   const speichern = page.getByRole("button", { name: "Speichern", exact: true });
-  const zuklappen = (name: string) => abschnittKopf(name).locator(":scope > summary").click();
   await go("/angebote/neu");
   await einePositionAusfuellen();
 
-  await editorAbschnittOeffnen(page, "Gesamtrabatt");
-  await page.getByLabel("Gesamtrabatt (optional)").fill("2000");
-  await zuklappen("Gesamtrabatt");
-  await abschnittOffen("Gesamtrabatt", false);
+  // Der Gesamtrabatt steht in den Summen und lässt sich nicht zuklappen: Der Fokus springt vom Knopf zurück ins Feld
+  await gesamtrabattEintragen(page, "2000");
+  await page.getByLabel("Menge Position 1").focus();
   await speichern.click();
-  await abschnittOffen("Gesamtrabatt", true);
-  await expect(page.getByLabel("Gesamtrabatt (optional)")).toBeFocused();
-  await page.getByLabel("Gesamtrabatt (optional)").fill("");
+  await expect(page.getByText("Der Gesamtrabatt ist höher als die Summe der Positionen")).toBeVisible();
+  await expect(gesamtrabattFeld(page)).toBeFocused();
+  await gesamtrabattFeld(page).fill("");
 
   const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
-  await plan.getByLabel("Vorlage übernehmen").selectOption("30/40/30");
+  await pickAndClear(plan.getByLabel("Vorlage übernehmen", { exact: true }), "30/40/30");
   await plan.getByLabel("Anteil Zahlung 1 in Prozent").fill("");
   await zuklappen("Zahlungsplan");
-  await abschnittOffen("Zahlungsplan", false);
   await speichern.click();
   await abschnittOffen("Zahlungsplan", true);
   await expect(plan.getByText("Je Zeile einen Anteil angeben")).toBeVisible();
   await plan.getByLabel("Anteil Zahlung 1 in Prozent").fill("30");
 
-  await editorAbschnittOeffnen(page, "Weitere Angaben");
+  // Die Lieferanschrift steht im Angebot ebenso eingeklappt
+  await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
+  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await zuklappen("Bestellung und Lieferung");
+  await speichern.click();
+  await abschnittOffen("Bestellung und Lieferung", true);
+  await expect(page.getByLabel("Empfänger", { exact: true })).toBeFocused();
+  await page.getByLabel("Wie Rechnungsanschrift", { exact: true }).check();
+
+  // Leistung bis vor Leistung von meldet der Server; die Felder stehen oben, kein Abschnitt klappt dafür auf
+  await zuklappen("Bestellung und Lieferung");
   await page.getByLabel("Leistung von", { exact: true }).fill(day(-2));
   await page.getByLabel("Leistung bis", { exact: true }).fill(day(-9));
-  await zuklappen("Weitere Angaben");
   await speichern.click();
-  await abschnittOffen("Weitere Angaben", true);
+  await expect(page.getByText("Leistungszeitraum endet vor seinem Beginn").first()).toBeVisible();
   await expect(page.getByLabel("Leistung bis", { exact: true })).toBeFocused();
+  for (const name of ANGEBOT_ABSCHNITTE) await abschnittOffen(name, false);
   await expect(page).toHaveURL(/\/angebote\/neu$/);
 });
 
