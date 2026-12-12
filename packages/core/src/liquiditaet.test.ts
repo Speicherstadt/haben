@@ -203,3 +203,16 @@ describe("Unterschreitung des Mindestbestands", () => {
     });
   });
 });
+
+describe("Letzter Tag allein in seiner Woche oder seinem Monat (TDD-Review #2966, Gegenprobe)", () => {
+  it("gibt ihm einen eigenen Zeitraum, und seine Posten zählen in Summe und Endstand", () => {
+    // Dienstag, 24.11.2026: 4 Wochen enden am Montag, dem 21.12.
+    expect(vorschauZeitraeume("2026-11-24", "4w").at(-1)).toEqual({ von: "2026-12-21", bis: "2026-12-21" });
+    // Vom 2. aus enden 6 Monate am 1. des sechsten Folgemonats
+    expect(vorschauZeitraeume("2026-11-02", "6m").at(-1)).toEqual({ von: "2027-05-01", bis: "2027-05-01" });
+    const vorschau = liquiditaetsVorschau({ heute: "2026-11-24", horizont: "4w", start: 1000, posten: [posten("2026-12-21", 500, "ein")] });
+    expect(vorschau.zeitraeume.at(-1)).toMatchObject({ von: "2026-12-21", anfang: 1000, eingaenge: 500, ende: 1500 });
+    expect(vorschau.eingaenge).toBe(500);
+    expect(vorschau.ende).toBe(1500);
+  });
+});

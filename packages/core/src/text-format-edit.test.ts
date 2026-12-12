@@ -510,3 +510,13 @@ describe("Knöpfe und Text in Backticks (#2102)", () => {
     expect(toggle("ein ` [Backtick]", "bold")).toBe("ein ` *Backtick*");
   });
 });
+
+describe("Drei Sternchen innen an einer Auszeichnung (TDD-Review #2966, Gegenprobe)", () => {
+  it("liest `***` nicht als inneres Paar und stürzt beim Teilen nicht ab", () => {
+    // `***` ist keine Auszeichnung (TEXT_MARKERS): Der Parser liest die Sternchen als Text in der kursiven Auszeichnung
+    const edit = toggleTextStyle("_***eins zwei***_", 4, 8, "underline");
+    expect(plainFormattedText(edit!.text)).toBe("***eins zwei***");
+    expect(parseTextFormatting(edit!.text).find((run) => run.text === "eins")).toMatchObject({ italic: true, underline: true });
+    expect(() => toggleTextStyle("__***eins zwei***__", 10, 14, "underline")).not.toThrow();
+  });
+});
