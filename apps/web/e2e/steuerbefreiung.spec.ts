@@ -12,7 +12,7 @@ import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /** Name der Befreiungsvorschrift in der Auswahl, nach ihrem Schlüssel */
-const BEFREIUNG: Record<string, string> = { "14a": "Heilbehandlung", "21": "Unterricht und Bildung" };
+const BEFREIUNG = { "14a": "Heilbehandlung", "21": "Unterricht und Bildung" } as const;
 
 /** Ein Handy mit Touch und ohne Maus: `hover: none` wie auf echten Geräten */
 const MOBILE_CONTEXT = { viewport: HANDY, isMobile: true, hasTouch: true };
@@ -749,7 +749,7 @@ test("Handy: neue Steuerfelder per Tastatur, Speichern und Vorschau ohne horizon
 });
 
 test("Verkauf aus dem Anlagevermögen: sichtbar bei den Steuerangaben, gespeichert und auf dem Verkaufskonto gebucht (#2022)", async () => {
-  const [{ kontenrahmen }] = await sql`select kontenrahmen from company`;
+  const { kontenrahmen } = (await sql`select kontenrahmen from company`)[0]!;
   for (const editor of editors) {
     await test.step(editor.kind, async () => {
       await newDraft(editor);

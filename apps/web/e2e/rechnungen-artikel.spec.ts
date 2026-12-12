@@ -581,6 +581,9 @@ test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in
 test("Feldnamen stehen über den Feldern der Positionen, bündig mit ihnen (#2343, #355)", async () => {
   await go("/rechnungen/neu");
   await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
+  // Gemessen wird in der breiten Stufe, für die der Test die Vorschau ausblendet: Erst wenn sie hinausgefahren ist,
+  // misst die Karte ihre volle Breite und stellt die Zahlen neben die Bezeichnung (DocumentPreview, usePositionenBreite)
+  await expect(page.locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
   // Kein Spaltenkopf: Jede Position nennt die Namen über ihren Feldern, wie im Beleg (#355)
   const kopf = page.locator(".line-row.with-discount").first().locator(".field-label");
   await expect(kopf.getByText("Menge", { exact: true })).toBeVisible();

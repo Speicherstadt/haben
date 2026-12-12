@@ -1045,10 +1045,10 @@ test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen 
       const boxen = kinder.map((k) => k.getBoundingClientRect());
       for (let i = 0; i < boxen.length; i++)
         for (let j = i + 1; j < boxen.length; j++) {
-          const a = boxen[i];
-          const b = boxen[j];
+          const a = boxen[i]!;
+          const b = boxen[j]!;
           if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
-            probleme.push(`${kinder[i].textContent} überlappt ${kinder[j].textContent}`);
+            probleme.push(`${kinder[i]!.textContent} überlappt ${kinder[j]!.textContent}`);
         }
       return probleme;
     }),
