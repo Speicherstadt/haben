@@ -2098,8 +2098,9 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
-/* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster: Ohne angeheftete Vorschau ist die Karte ab rund
-   600 px Fensterbreite 520 px breit, am Handy stehen die Felder so gleich untereinander */
+/* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
+   stehen. Die Karte ist so breit wie das Fenster minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Bei 594 bis 599 und
+   861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr) springt sie nach der Messung um */
 @media (min-width: 600px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }

@@ -11,7 +11,7 @@ describe("Kopfraster der Editoren (#355, #2991)", () => {
     expect(kopfBreite(1200)).toBe("breit");
   });
 
-  it("steht nur über EditorKopfRaster im Code: ohne dessen Messung fehlt data-breite, Kunde und Datum stünden immer untereinander", () => {
+  it("steht nur über EditorKopfRaster im Code: ohne dessen Messung richteten sich Kunde und Datum dauerhaft nach dem Fenster", () => {
     const src = resolve(import.meta.dirname, "..");
     const roh = readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((datei) => datei.endsWith(".tsx") && !datei.endsWith("EditorKopfRaster.tsx"))

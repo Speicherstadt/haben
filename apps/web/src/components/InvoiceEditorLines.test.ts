@@ -44,7 +44,7 @@ describe("Karten im Editor für Rechnung und Angebot (#2991)", () => {
 /** Size-Container in Bauteilen des Editors, die (noch) bleiben dürfen, mit Grund */
 const AUSNAHMEN = new Map([
   ["delivery-address", "Lieferanschrift, in DESIGN.md unter „Bekannte Abweichungen“"],
-  ["preview-layout-file", "Vorschau einer Datei (Eingangsbeleg); nicht im Editor für Rechnung und Angebot"],
+  ["preview-layout-file", "Karte mit dem Beleg im Eingangsbeleg, in DESIGN.md unter „Bekannte Abweichungen“"],
   ["preview-pane", "Size-Container nur unter .preview-layout-file"],
 ]);
 
