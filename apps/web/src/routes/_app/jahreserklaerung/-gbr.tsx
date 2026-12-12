@@ -13,6 +13,7 @@ import { saveBase64File } from "../../../lib/download.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getGbrReportCsv, saveGbrPartnerFn, saveGbrSharesFn } from "../../../server/functions/gbr.ts";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 type Report = NonNullable<Data["gbr"]>;
 
@@ -182,7 +183,7 @@ function PartnerForm({ partner }: { partner: Report["rows"] }) {
       offen={offen}
       onOffen={setOffen}
     >
-      <form className="stack" aria-label="Gesellschafter speichern" onSubmit={submit}>
+      <form className="stack" noValidate aria-label="Gesellschafter speichern" onSubmit={nachPruefung(submit)}>
         <div className="form-grid">
           <Field
             label="Beteiligtennummer"
@@ -242,7 +243,7 @@ function SharesForm({ report }: { report: Report }) {
   }
   return (
     <EinklappAbschnitt id="gbr-schluessel" titel={`Verteilungsschlüssel ${report.year}`} kurz={schluesselKurz(report.rows)} offen={offen} onOffen={setOffen}>
-      <form className="stack" aria-label="Verteilungsschlüssel speichern" onSubmit={submit}>
+      <form className="stack" noValidate aria-label="Verteilungsschlüssel speichern" onSubmit={nachPruefung(submit)}>
         <p className="small muted" style={{ margin: 0 }}>
           Gib ganze Verhältniszahlen an, etwa 1 und 1 für gleiche Anteile oder 60 und 40 für 60 zu 40. Lass das Feld frei, wenn jemand in diesem Jahr
           unbeteiligt war.

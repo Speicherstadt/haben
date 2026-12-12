@@ -34,6 +34,7 @@ export {
   missingAnnualFields,
   missingCompanyFields,
   companyIssueSentences,
+  companyIssuesWithField,
   COMPANY_FIELD_LABEL,
   taxNumberIssue,
   type CompanyField,

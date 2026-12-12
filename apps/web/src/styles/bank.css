@@ -49,10 +49,10 @@
 .tx-filter-zeile { padding: 8px var(--card-pad) 12px; }
 /* Richtung und Duplikatsverdacht (#2589) stehen ab 641px in einer eigenen Zeile unter den Chips des Status; am Handy gilt die Regel darunter */
 @media (min-width: 641px) {
-  .tx-filter-zeile .filter-leiste > .chip-row + .chip-row { flex-basis: 100%; }
+  .tx-filter-zeile .filter-leiste > .chip-row + .chip-row { flex-basis: calc(100% + 8px); }
 }
 @media (max-width: 640px) {
-  .tx-filter-zeile .filter-leiste > .chip-row { flex-basis: calc(100% + 2 * var(--card-pad)); margin: 0 calc(-1 * var(--card-pad)); padding: 0 var(--card-pad); }
+  .tx-filter-zeile .filter-leiste > .chip-row { flex-basis: calc(100% + 2 * var(--card-pad)); margin-inline: calc(-1 * var(--card-pad)); padding-inline: var(--card-pad); }
 }
 .nur-schmal { display: none; }
 

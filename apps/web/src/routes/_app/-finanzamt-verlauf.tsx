@@ -56,7 +56,7 @@ function Betreff({ nachricht: m }: { nachricht: Nachricht }) {
         {m.betreff}
       </button>
       <FormDialog open={offen} title={m.betreff} onClose={() => setOffen(false)}>
-        <form method="dialog" className="stack">
+        <form method="dialog" noValidate className="stack">
           {/* Oben hält der Abstand des Dialogs (.form-dialog > form > :first-child) die Zeile von der Linie fern */}
           <p className="small muted verlauf-dialog-kopf">
             <Status tone={status.tone} emphasis={status.emphasis} detail={status.detail} inline>

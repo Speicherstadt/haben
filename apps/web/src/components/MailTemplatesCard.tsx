@@ -27,6 +27,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Optionsfelder } from "./Optionsfelder.tsx";
 import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 import { Select } from "./Select.tsx";
+import { AddButton } from "./AddButton.tsx";
 
 type Data = Awaited<ReturnType<typeof getMailSettings>>;
 
@@ -253,15 +254,15 @@ function TemplateActions({
           Höchstens {MAX_NAMED_MAIL_TEMPLATES} weitere Vorlagen.
         </p>
       )}
+      {count < MAX_NAMED_MAIL_TEMPLATES && (
+        <AddButton flush disabled={busy} onClick={onAdd}>
+          Vorlage hinzufügen
+        </AddButton>
+      )}
       <div className="actions" style={{ flexWrap: "wrap" }}>
         {activeName !== null && (
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setRemoving(true)}>
             Vorlage entfernen
-          </button>
-        )}
-        {count < MAX_NAMED_MAIL_TEMPLATES && (
-          <button type="button" className="btn btn-dashed" disabled={busy} onClick={onAdd}>
-            + Vorlage hinzufügen
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>

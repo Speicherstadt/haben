@@ -347,6 +347,8 @@ describe.skipIf(!testDatabaseUrl)("Erklärungen der GmbH (Postgres)", () => {
     const firma = (issues: { bereich?: string; text: string }[] = []) => issues.filter((i) => i.bereich === "firma").map((i) => i.text);
     expect(firma(stand?.kst.issues)).toEqual(["In den Firmendaten fehlt Steuernummer."]);
     expect(firma(stand?.gewst.issues)).toEqual(["In den Firmendaten fehlen Steuernummer und Art des Betriebs."]);
+    // „Zu den Firmendaten“ springt ins erste leere Feld
+    expect(stand?.gewst.issues.find((i) => i.bereich === "firma")?.feld).toBe("steuernummer");
   });
 
   it("Einzelunternehmen haben diese Erklärungen nicht", async () => {
