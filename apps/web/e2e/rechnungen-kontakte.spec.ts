@@ -148,6 +148,7 @@ test("Steuerfrei mit Vorsteuerabzug: die Vorschrift aus der Liste setzt den Hinw
   await bezeichnungFeld(page, 1).fill("Bordmagazin, Druck");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1200");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei_vorsteuer.label);
   const vorschrift = page.getByLabel("Befreiungsvorschrift", { exact: true });
   const hinweis = page.getByLabel("Hinweis zur Steuerbefreiung", { exact: true });
@@ -159,6 +160,7 @@ test("Steuerfrei mit Vorsteuerabzug: die Vorschrift aus der Liste setzt den Hinw
   await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
   await page.reload();
   await warteAufHydrierung(page);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await expect(vorschrift).toHaveValue("luftfahrt");
   await expect(hinweis).toHaveValue("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
   // Eine andere Vorschrift (§ 4 Nr. 3 bis 7) trägt man selbst ein

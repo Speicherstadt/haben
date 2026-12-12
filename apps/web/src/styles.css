@@ -992,7 +992,7 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
    Browser ohne ::details-content klappen ohne Bewegung; prefers-reduced-motion schaltet die Übergänge unten ab */
 .form-section-zu > details { interpolate-size: allow-keywords; }
 .form-section-zu > details::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete, overflow-y 0s allow-discrete; }
-.form-section-zu > details[open]::details-content { block-size: auto; overflow-y: visible; transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete, overflow-y 0s 0.2s allow-discrete; }
+.form-section-zu > details[open]::details-content { block-size: auto; overflow-y: visible; transition: block-size 0.2s ease, overflow-y 0s 0.2s allow-discrete; }
 .form-section-zu > details > summary > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
 .form-section-kurz { font-size: 13px; color: var(--ink); }
 /* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
