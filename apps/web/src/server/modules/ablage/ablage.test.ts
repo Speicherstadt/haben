@@ -183,7 +183,8 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
       http_status: null,
       attempts: 1,
     });
-    expect(await ablage.deliveryForInvoice(ohneDatei)).toMatchObject({ status: "fehler", error: expect.stringContaining("Dokumentenspeicher") });
+    // Fester Text: die Meldung des Speichers nennt Pfade des Servers
+    expect(await ablage.deliveryForInvoice(ohneDatei)).toMatchObject({ status: "fehler", error: "PDF fehlt im Dokumentenspeicher oder ist beschädigt" });
     expect((await ablage.archiveTargetOverview()).failed).toMatchObject([{ invoiceId: ohneDatei.id }]);
     await ablage.deliverInvoices(actor);
     expect(await zeile(ohneDatei.id)).toMatchObject({ attempts: 2 });
