@@ -3,13 +3,14 @@ import { Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-ro
 import { Fragment } from "react";
 import { z } from "zod/mini";
 import { BalanceChart } from "../../../components/BalanceChart.tsx";
-import { JOURNAL_SOURCE, SaldoBetrag, VorgangLink, ZEITRAEUME, lastDayBefore, shortDate, vorgangZurHerkunft } from "../../../components/Ledger.tsx";
+import { SaldoBetrag, ZEITRAEUME, lastDayBefore, shortDate } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useZielzeile, zielzeile } from "../../../lib/use-zielzeile.ts";
 import { getKontenblatt } from "../../../server/functions/ledger.ts";
 import styles from "../../../styles/auswertungen.css?url";
 import { JahrAuswahl, ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { artZuCode, codeZuArt, naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
+import { SourceLink } from "./-kontenblatt-herkunft.tsx";
 
 const datum = z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/));
 
@@ -35,27 +36,6 @@ export const Route = createFileRoute("/_app/konten/$konto")({
   head: ({ params }) => ({ meta: [{ title: `Konto ${params.konto} · Haben` }], links: [{ rel: "stylesheet", href: styles }] }),
   component: KontenblattPage,
 });
-
-/** Eine Buchungszeile des Kontenblatts mit den Vorgängen hinter ihrer Herkunft (herkunftVerweise) */
-type Zeile = Awaited<ReturnType<typeof getKontenblatt>>["zeilen"][number];
-
-/** Herkunft wie im Journal (vorgangZurHerkunft); Bank, Pauschalen, Kasse und Lohn ohne Vorgang führen auf ihre Seite */
-function SourceLink({ zeile, rolle }: { zeile: Zeile; rolle: string }) {
-  const type = zeile.sourceType;
-  const label = zeile.reversal ? "Gegenbuchung" : (JOURNAL_SOURCE[type as keyof typeof JOURNAL_SOURCE] ?? type);
-  const vorgang = vorgangZurHerkunft(zeile);
-  if (vorgang)
-    return (
-      <VorgangLink vorgang={vorgang} rolle={rolle}>
-        {label}
-      </VorgangLink>
-    );
-  if (type === "allocation") return <Link to="/bank">{label}</Link>;
-  if (type === "pauschale") return <Link to="/pauschalen">{label}</Link>;
-  if (type === "kasse") return <Link to="/kasse">{label}</Link>;
-  if (type === "lohn") return <Link to="/lohn">{label}</Link>;
-  return <>{label}</>;
-}
 
 /**
  * Zeitraum und Jahr im Seitenkopf wie in der Saldenliste; die Pfeile blättern um den gewählten Zeitraum. Ein freier

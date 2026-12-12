@@ -14,6 +14,7 @@ import { checkElsterFormats, confirmElsterPrivacy, getEricStatus, installEricLib
 import { Icon } from "../../components/Icon.tsx";
 import { Field } from "../../components/Field.tsx";
 import { Status } from "../../components/Status.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 const route = getRouteApi("/_app/einstellungen");
 
@@ -300,8 +301,9 @@ export function DatenschutzBestaetigung({ bestaetigt }: { bestaetigt: string | n
 /** ERiC prüft die Nachrichten des Postfachs gegen seine Schemas, ohne zu senden */
 export function FormatCheck({ simuliert }: { simuliert: boolean }) {
   const check = useServerFn(checkElsterFormats);
+  const abwarten = useElsterAuftrag();
   const { busy, notice, run } = useAction();
-  const [result, setResult] = useState<Awaited<ReturnType<typeof checkElsterFormats>> | null>(null);
+  const [result, setResult] = useState<NonNullable<Awaited<ReturnType<typeof checkElsterFormats>>["ergebnis"]> | null>(null);
 
   const failed = result?.results.filter((r) => !r.ok).length ?? 0;
   return (
@@ -312,7 +314,7 @@ export function FormatCheck({ simuliert }: { simuliert: boolean }) {
         {simuliert ? " Ohne ERiC ist die Prüfung nur simuliert." : ""}
       </p>
       <div className="actions">
-        <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => setResult(await check()))}>
+        <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => setResult(await abwarten(check())))}>
           {busy ? "Prüft …" : "Formate mit ERiC prüfen"}
         </button>
       </div>

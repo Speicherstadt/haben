@@ -1,7 +1,7 @@
 import {
-  allocateSplitTax,
   betraegeAusPositionen,
-  distribute,
+  mitSatzsteuer,
+  positionenInEuro,
   privatanteilDerPositionen,
   type BasisPoints,
   type Cents,
@@ -71,59 +71,24 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
   });
 }
 
-/** Euro-Netto je Position: in Euro wie eingegeben, bei Fremdwährung das Euro-Netto des Satzes nach dem Netto laut Beleg */
-function inEuro<P extends { taxRate: BasisPoints; net: Cents }>(positionen: readonly P[], euro: readonly { taxRate: BasisPoints; net: Cents }[]): Cents[] {
-  const result = positionen.map(() => 0);
-  for (const satz of euro) {
-    const idx = positionen.flatMap((p, i) => (p.taxRate === satz.taxRate ? [i] : []));
-    const teile = distribute(
-      satz.net,
-      idx.map((i) => positionen[i]!.net),
-    );
-    idx.forEach((i, k) => {
-      result[i] = teile[k]!;
-    });
-  }
-  return result;
-}
-
-/**
- * Positionen mit Euro-Netto: die Steuer des Satzes verteilt allocateSplitTax nach Netto (#1976). Eine Entnahme mit eigener
- * Steuer (`tax`, vom Brutto abgespalten, #1975) behält sie, der Betrieb trägt den Rest.
- */
-function mitSteuer(
-  positionen: readonly (Omit<NeuePosition, "tax"> & { tax?: Cents | null })[],
-  euro: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
-): NeuePosition[] {
+/** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */
+function mitSteuer(positionen: readonly (Omit<NeuePosition, "tax"> & { tax?: Cents | null })[], euro: readonly Satzzeile[]): NeuePosition[] {
   if (positionen.some((p) => p.tax != null && p.category !== PRIVATENTNAHME)) {
     throw new UserError("Eine eigene Steuer gibt es nur an einer Privatentnahme; die Steuer der übrigen Positionen verteilt Haben.");
   }
-  const verteilt = allocateSplitTax(
-    positionen.map((p) => ({ category: p.category as ExpenseCategory, taxRate: p.taxRate, net: p.net, ...(p.tax != null ? { tax: p.tax } : {}) })),
-    euro.map(({ taxRate, net, tax }) => ({ taxRate, net, tax })),
-  );
-  return positionen.map((p, i) => ({ ...p, tax: verteilt[i]!.tax }));
+  return mitSatzsteuer(positionen, euro);
 }
 
 /** Positionen der Eingabe mit den Euro-Beträgen je Satz (euroAmounts) */
 export function positionenDerEingabe(eingabe: Kontierungseingabe, euro: readonly Satzzeile[]): NeuePosition[] {
   if (eingabe.positions.length > 0) {
-    const netto = fremd(eingabe) ? inEuro(eingabe.positions, euro) : eingabe.positions.map((p) => p.net);
+    if (fremd(eingabe))
+      return positionenInEuro(
+        eingabe.positions.map((p) => ({ ...p, originalNet: p.net })),
+        euro,
+      );
     return mitSteuer(
-      eingabe.positions.map((p, i) => ({
-        category: p.category,
-        ownAccountId: p.ownAccountId,
-        kost1Id: p.kost1Id,
-        kost2Id: p.kost2Id,
-        taxRate: p.taxRate,
-        net: netto[i]!,
-        // In Fremdwährung steht die Steuer der Entnahme erst mit dem Kurs fest; bis dahin zählt ihr Netto
-        tax: fremd(eingabe) ? null : p.tax,
-        description: p.description,
-        originalNet: fremd(eingabe) ? p.net : null,
-        parentId: p.parentId,
-        allocation: p.allocation,
-      })),
+      eingabe.positions.map((p) => ({ ...p, originalNet: null })),
       euro,
     );
   }
@@ -175,20 +140,9 @@ export function bisherigeForm(
   };
 }
 
-/**
- * Positionen eines offenen Belegs nach einem neuen Kurs (applyPublishedRates): in der bisherigen Form neu aus den Euro-
- * Beträgen, der Privatanteil vom Brutto gerundet; sonst je Satz nach dem Netto laut Beleg verteilt.
- */
+/** Offene Belege mit späterem Kurs verwenden dieselbe Aufteilung wie beim Speichern mit bekanntem Kurs. */
 export function positionenZumKurs(positionen: readonly Belegposition[], euro: readonly Satzzeile[]): NeuePosition[] {
-  const form = bisherigeForm(positionen, true);
-  if (form) return ohnePlatz(positionenAusBeleg({ ...form, fremd: true }, euro));
-  // Ohne Netto laut Beleg (Aufteilung des bisherigen Formulars) zählt das Verhältnis der gespeicherten Beträge
-  const nachBeleg = positionen.map((p) => ({ ...p, net: p.originalNet ?? p.net }));
-  const netto = inEuro(nachBeleg, euro);
-  return mitSteuer(
-    positionen.map(({ position: _position, tax: _tax, ...p }, i) => ({ ...p, net: netto[i]! })),
-    euro,
-  );
+  return positionenInEuro(ohnePlatz(positionen), euro);
 }
 
 /**

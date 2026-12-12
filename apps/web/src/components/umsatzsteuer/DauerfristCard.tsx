@@ -9,6 +9,7 @@ import { ElsterSubmit, type ElsterSetup } from "../ElsterSubmit.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatDauerfrist, submitVatDauerfrist, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 type Overview = Awaited<ReturnType<typeof getVatPeriod>>["dauerfrist"];
 
@@ -28,6 +29,7 @@ function wholeEuros(value: string): number | null {
 export function DauerfristCard({ overview, setup }: { overview: Overview; setup: ElsterSetup & { companyIssues: string[] } }) {
   const router = useRouter();
   const submit = useServerFn(submitVatDauerfrist);
+  const abwarten = useElsterAuftrag();
   const save = useServerFn(saveVatDauerfrist);
   const action = useAction();
   const manual = useAction();
@@ -55,7 +57,7 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
 
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await submit({ data: { year, kind, pin, sondervorauszahlung: monthly ? parsed : null, berichtigt: monthly && berichtigt } });
+      const result = await abwarten(submit({ data: { year, kind, pin, sondervorauszahlung: monthly ? parsed : null, berichtigt: monthly && berichtigt } }));
       await router.invalidate();
       const notice = elsterNotice(
         kind,

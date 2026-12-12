@@ -45,14 +45,16 @@ import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
 import { lineLayout, quoteDraftLineSchema } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
-import { effectivePriceMode, type DraftInput } from "./draft-schema.ts";
+import { currencyFieldSchema, effectivePriceMode, type DraftInput } from "./draft-schema.ts";
 import { bankverbindungFuerEntwurf, uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf, lineLayoutOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
 import { activeDeliveryNote } from "./delivery-note-changes.ts";
+import { invoiceDocumentTotalsById } from "./invoice-taxes.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
+import { quoteCurrencyIssues, quotePlanCurrencyIssue } from "./quote-currency.ts";
 import type { Invoice } from "./invoices.ts";
 import { removeFiles, unusedFiles } from "./attachment-store.ts";
 import { attachStoredToQuote, copyQuoteAttachments, quoteAttachmentFiles } from "./quote-attachments.ts";
@@ -104,6 +106,8 @@ export const quoteDraftSchema = z
     ...deliveryAddressField,
     /** Sprache des PDFs für den Kunden */
     language: z.enum(["de", "en"]).default("de"),
+    /** Währung des Angebots (#2063): Beträge und Zahlungsplan in dieser Währung, ohne Kurs; die Rechnung daraus bekommt ihn */
+    currency: currencyFieldSchema,
     lines: z.array(quoteDraftLineSchema).max(200),
     /** Gesamtrabatt auf die Positionen, die zählen; null = keiner */
     discount: z.nullable(discountSchema).default(null),
@@ -129,6 +133,13 @@ export const quoteDraftSchema = z
     const discountProblem = documentDiscountProblem(counted, d.discount);
     if (discountProblem) ctx.addIssue({ code: "custom", message: discountProblem, path: ["discount"] });
     if (kindProblem || discountProblem) return;
+    // Aus jeder Zeile des Plans entsteht eine Abschlagsrechnung; als Anzahlung mit deutscher Umsatzsteuer gibt es sie
+    // in Fremdwährung nicht (#516)
+    const planCurrency = quotePlanCurrencyIssue(d, counted);
+    if (planCurrency) {
+      ctx.addIssue({ code: "custom", message: `${planCurrency}.`, path: ["paymentPlan"] });
+      return;
+    }
     const priceMode = effectivePriceMode(d);
     const { totals } = computeInvoice(counted, priceMode, d.discount);
     const problem = planProblem(
@@ -206,6 +217,7 @@ function draftValues(input: QuoteDraftInput, bankverbindungId: string | null) {
     groupedNumbering: input.groupedNumbering ?? false,
     deliveryAddress: deliveryAddressColumn(input.deliveryAddress),
     language: input.language ?? "de",
+    currency: input.currency ?? "EUR",
     ...discountColumns(input.discount),
     paymentPlan: input.paymentPlan ?? [],
     paymentPlanInConfirmation: (input.paymentPlan ?? []).length > 0 && (input.paymentPlanInConfirmation ?? false),
@@ -312,6 +324,7 @@ export async function newQuoteDefaults(today: string) {
     groupedNumbering: false,
     deliveryAddress: null,
     language: "de" as const,
+    currency: "EUR",
     lines: [{ description: "", quantity: 1000, unit: "Std." as UnitLabel, unitPrice: 0, taxRate: (company.kleinunternehmer ? 0 : 1900) as 1900 | 0 }],
     discount: null,
     paymentPlan: [],
@@ -364,7 +377,12 @@ async function quoteBilling(quoteId: string, invoiceId: string | null, q: Db | T
       ),
     )
     .orderBy(asc(schema.invoices.issueDate), asc(schema.invoices.createdAt));
-  return rows;
+  // Beträge in der Währung des Angebots: Die Rechnungen daraus stehen in derselben Währung (#516)
+  const totals = await invoiceDocumentTotalsById(
+    rows.map((r) => r.id),
+    q,
+  );
+  return rows.map((r) => ({ ...r, gross: totals.get(r.id)?.gross ?? r.gross }));
 }
 
 /** Status für die Liste; Regeln in @haben/core (lebenszyklus.ts) */
@@ -384,6 +402,7 @@ export async function listQuotes(today: string, id?: string) {
       validUntil: schema.quotes.validUntil,
       net: schema.quotes.net,
       gross: schema.quotes.gross,
+      currency: schema.quotes.currency,
       decision: schema.quotes.decision,
       invoiceId: schema.quotes.invoiceId,
       invoiceNumber: sql<string | null>`(select i.number from invoices i where i.id = ${schema.quotes.invoiceId})`,
@@ -474,6 +493,7 @@ export function quoteDocumentFor(
     ...(quote.groupedNumbering ? { groupedNumbering: true } : {}),
     ...documentDeliveryAddress(quote),
     language: quote.language,
+    currency: quote.currency,
   };
 }
 
@@ -502,6 +522,8 @@ export async function quoteIssues(id: string): Promise<string[]> {
   if (quote.gross <= 0) issues.push("Angebotssumme muss positiv sein");
   const kindProblem = quoteLineKindProblem(lines);
   if (kindProblem) issues.push(kindProblem);
+  // Nur die Positionen, die zur Summe zählen: Aus ihnen entsteht der Zahlungsplan (#516)
+  issues.push(...quoteCurrencyIssues(quote, lines.filter(countsInTotal), company));
   const planIssue = planProblem(quote.paymentPlan, quote.priceMode === "brutto" ? quote.gross : quote.net);
   if (planIssue) issues.push(planIssue);
   return issues;
@@ -721,6 +743,7 @@ export async function quoteToInvoice(
         groupedNumbering: locked.groupedNumbering,
         deliveryAddress: options.deliveryAddress === undefined ? locked.deliveryAddress : options.deliveryAddress,
         language: locked.language,
+        currency: locked.currency,
         variant,
         deducts,
         quoteId: id,
@@ -765,6 +788,7 @@ export async function copyQuote(actor: string, id: string, today: string): Promi
     groupedNumbering: quote.groupedNumbering,
     deliveryAddress: quote.deliveryAddress,
     language: quote.language,
+    currency: quote.currency,
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,

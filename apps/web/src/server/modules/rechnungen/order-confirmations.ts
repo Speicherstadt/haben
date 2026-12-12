@@ -156,6 +156,8 @@ const summaryColumns = {
   externalId: table.externalId,
   createdAt: table.createdAt,
   customer: sql<string>`${table.document} #>> '{buyer,name}'`,
+  // Beträge stehen in der Währung des Belegs; alte Bestätigungen ohne Feld sind in Euro (#516)
+  currency: sql<string>`coalesce(${table.document} #>> '{currency}', 'EUR')`,
   net: sql<number>`(${table.document} #>> '{totals,net}')::bigint`.mapWith(Number),
   gross: sql<number>`(${table.document} #>> '{totals,gross}')::bigint`.mapWith(Number),
 };
@@ -246,6 +248,7 @@ export async function confirmationQuotePreview(id: string) {
     id,
     number: quote.number,
     customer: doc.buyer.name,
+    currency: doc.currency ?? "EUR",
     gross: doc.totals.gross,
     lines: doc.lines,
     selection: choices,
@@ -266,6 +269,12 @@ export async function listOrderConfirmations(query: { limit: number; offset: num
     db.select({ count: count() }).from(table).where(filter),
   ]);
   return { data: rows, total: total!.count, limit: query.limit, offset: query.offset };
+}
+
+/** Alle Bestätigungen ohne Suche: Die Liste entscheidet damit zwischen Leerzustand und „Kein Treffer“ */
+export async function orderConfirmationCount() {
+  const [row] = await db.select({ count: count() }).from(table);
+  return row!.count;
 }
 
 export async function loadOrderConfirmationPdf(id: string) {

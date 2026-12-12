@@ -450,9 +450,11 @@ test("Kennzahlen am Handy: Bei ungerader Zahl füllt die letzte Karte die Zeile"
   // Zwei Spalten am Handy (DESIGN.md, Karten): Die fünfte Karte der Pauschalen und die dritte der Kasse standen allein in halber Breite
   const vorher = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [pfad, anzahl] of [
-    ["/pauschalen", 5],
-    ["/kasse", 3],
+  // Seit #2391 hat /pauschalen fünf Arten und die Summe, also sechs Karten und eine gerade Zahl: Dort bleibt die
+  // letzte Karte in halber Breite. Bei ungerader Zahl füllt sie die Zeile.
+  for (const [pfad, anzahl, voll] of [
+    ["/pauschalen", 6, false],
+    ["/kasse", 3, true],
   ] as const) {
     await go(pfad);
     const raster = page.locator(".grid-3, .grid-4, .grid-5").first();
@@ -463,7 +465,8 @@ test("Kennzahlen am Handy: Bei ungerader Zahl füllt die letzte Karte die Zeile"
       letzte: (r.lastElementChild as HTMLElement).getBoundingClientRect().width,
     }));
     expect(breiten.erste, `${pfad}: zwei Spalten`).toBeLessThan(breiten.raster / 2);
-    expect(breiten.letzte, `${pfad}: letzte Karte über die ganze Breite`).toBeCloseTo(breiten.raster, 0);
+    if (voll) expect(breiten.letzte, `${pfad}: letzte Karte über die ganze Breite`).toBeCloseTo(breiten.raster, 0);
+    else expect(breiten.letzte, `${pfad}: letzte Karte in halber Breite`).toBeLessThan(breiten.raster / 2);
   }
   if (vorher) await page.setViewportSize(vorher);
 });
@@ -1167,6 +1170,68 @@ test("Direkt buchen als nicht steuerbare Einnahme: ohne Steuersatz, auch nach We
   await expect(panel.getByRole("combobox", { name: "Steuersatz", exact: true })).toBeHidden();
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen", exact: true }).click());
   await expect(panel.getByText("Direkt: Nicht steuerbare Einnahme")).toBeVisible();
+});
+
+test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buchen (#1216)", async () => {
+  const zahlungstag = day(0);
+  const leistungstag = day(-1);
+  const csv =
+    "\ufeff" +
+    `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
+    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+    `"${dkb(zahlungstag)}";"${dkb(zahlungstag)}";"Gebucht";"Erika Beispiel";"Max Mustermann";"Heilbehandlung Praxis 1216";"Eingang";"";"150,00";"";"";""\n`;
+  await go("/bank");
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([{ name: "heilbehandlung.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+  const umsatz = page.getByRole("region", { name: "Umsätze", exact: true }).getByRole("link", { name: /Heilbehandlung Praxis 1216/ });
+  await umsatz.click();
+  await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
+  await gehe(page, page.url());
+
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "steuerfrei");
+  await expect(panel.getByRole("combobox", { name: "Steuersatz" })).toHaveCount(0);
+
+  const befreien = panel.getByLabel("Befreiungsvorschrift (§ 4 Nr.)", { exact: true });
+  const buchstabe = panel.getByLabel("Buchstabe (falls vorhanden)");
+  const leistungsdatum = panel.getByLabel("Leistungsdatum", { exact: true });
+  const buchen = panel.getByRole("button", { name: "Buchen", exact: true });
+  await buchen.click();
+  await expect(befreien).toBeFocused();
+  await befreien.fill("8");
+  await buchstabe.fill("a");
+  await buchen.click();
+  await expect(leistungsdatum).toBeFocused();
+  await leistungsdatum.fill(leistungstag);
+  await buchen.click();
+  const hilfsumsatz = panel.getByLabel("Hilfsumsatz (§ 19 Abs. 2 UStG)", { exact: true });
+  await expect(hilfsumsatz).toBeFocused();
+  await expect(hilfsumsatz).toHaveAttribute("aria-invalid", "true");
+  await hilfsumsatz.click();
+  await panel.getByRole("option", { name: "Nein", exact: true }).click();
+  await befreien.fill("14");
+  const vorschlag = panel.getByRole("table", { name: "Buchungsvorschlag" });
+  await expect(vorschlag.getByRole("row")).toHaveCount(2);
+  await expect(vorschlag).toContainText(/8100|4100/);
+  await expect(vorschlag).toContainText("150,00");
+  const vollzahlung = panel.getByRole("checkbox", { name: "Mit diesem Betrag vollständig bezahlt" });
+  await buchen.click();
+  await expect(vollzahlung).toBeFocused();
+  await vollzahlung.check();
+  const betrag = panel.getByLabel("Betrag", { exact: true });
+  await betrag.fill("75,00");
+  await expect(vollzahlung).not.toBeChecked();
+  await buchen.click();
+  await expect(vollzahlung).toBeFocused();
+  await betrag.fill("150,00");
+  await vollzahlung.check();
+  await buchen.click();
+  await gehe(page, "/bank?filter=alle");
+  await umsatz.click();
+  await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
 });
 
 /** Beleg mit abweichender IBAN aus dem Test unten, für die Prüfung mit axe */

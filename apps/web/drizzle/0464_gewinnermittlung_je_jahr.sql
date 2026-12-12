@@ -1,3 +1,0 @@
-ALTER TABLE "company" ADD COLUMN "bilanz_ab_jahr" smallint;--> statement-breakpoint
-ALTER TABLE "company" ADD COLUMN "bilanz_einstieg" text;--> statement-breakpoint
-ALTER TABLE "company" ADD CONSTRAINT "company_bilanz_ab_jahr" CHECK (("company"."bilanz_ab_jahr" is null and "company"."bilanz_einstieg" is null) or ("company"."rechtsform" in ('einzelunternehmen', 'ek') and "company"."bilanz_ab_jahr" is not null and "company"."bilanz_ab_jahr" between 2000 and 2100 and "company"."bilanz_einstieg" is not null and "company"."bilanz_einstieg" in ('wechsel', 'direkt')));

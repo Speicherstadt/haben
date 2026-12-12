@@ -139,6 +139,30 @@ describe.skipIf(!testDatabaseUrl)("Aufhebung einer Zuordnung am Tag der Aufhebun
     }, 30_000);
   }
 
+  it.each([
+    ["SKR03", "ist", "1200"],
+    ["SKR04", "soll", "1800"],
+  ] as const)(
+    "%s, %s: Aufheben im Folgemonat mindert den Soll-Umsatz der Bank und gleicht die Jahreswerte aus",
+    async (kontenrahmen, versteuerung, konto) => {
+      await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}`;
+      const { saldenliste, ledgerRange } = await import("../buchhaltung/index.ts");
+      const rechnung = await marchInvoice();
+      const { allocationId } = await marchPayment(rechnung.id);
+      await bank.reverseAllocation(actor, allocationId, "2026-04-02");
+      const april = await saldenliste(ledgerRange(2026, "m4"));
+      expect(april.find((r) => r.account === konto)).toMatchObject({
+        eroeffnung: 119_000,
+        soll: -119_000,
+        haben: 0,
+        saldo: 0,
+        sollJahr: 0,
+        habenJahr: 0,
+      });
+    },
+    30_000,
+  );
+
   it("Voranmeldung und Nebenbücher bleiben im Monat der Zahlung gleich, die Gegenzeile steht im Juli", async () => {
     const invoice = await marchInvoice();
     const { allocationId } = await marchPayment(invoice.id);

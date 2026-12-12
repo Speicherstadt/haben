@@ -71,4 +71,4 @@ Ergänze je Geschäftsjahr noch den Datenexport für die Betriebsprüfung, ELSTE
 
 ## Dateigröße
 
-Der BB-Import nimmt einzelne Exportdateien bis 500 MB an, andere Archivdateien bis 100 MB. Der mitgelieferte Caddy begrenzt Anfragen auf 250 MB; bei größeren Archiven teile den Belegexport auf oder hebe die Grenze an ([Konfiguration](installation-konfiguration.md)).
+Der BB-Import nimmt einzelne Exportdateien bis 500 MB an, andere Archivdateien bis 100 MB.

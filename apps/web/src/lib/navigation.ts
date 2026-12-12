@@ -2,7 +2,6 @@ import { type SettingsArea, settingsAreas } from "./settings-areas.ts";
 import { ACCENT_PATTERN, gewinnermittlungImJahr, isKapitalgesellschaft, inkOnAccent, needsEdgeOnNav, type Gewinnermittlungsbeginn } from "@haben/core";
 import type { IconName } from "../components/Icon.tsx";
 import { STEUERBERATUNG_START } from "./rollen.ts";
-import { ausgeblendeteSeiten } from "./bereiche.ts";
 
 /** Bedingungen, unter denen ein Menüpunkt der Hauptnavigation erscheint */
 export interface NavBedingung {
@@ -20,7 +19,7 @@ export interface NavKontext {
   /** GbR (#639): wie ein Einzelunternehmen mit EÜR, aber ohne Pauschalen */
   gbr?: boolean;
   hatMitarbeiter: boolean;
-  /** Ausgeblendete Bereiche (#266, lib/bereiche.ts); fehlt = alle sichtbar */
+  /** Ausgeblendete Menüpunkte und Funktionen (#266, lib/bereiche.ts); fehlt = alle sichtbar */
   ausgeblendet?: readonly string[];
 }
 
@@ -29,8 +28,11 @@ export function navRechtsform(firma: Gewinnermittlungsbeginn, jahr: number): Pic
   return { gesellschaft: isKapitalgesellschaft(firma.rechtsform), bilanz: gewinnermittlungImJahr(firma, jahr) === "bilanz", gbr: firma.rechtsform === "gbr" };
 }
 
-export function navLinkSichtbar(link: NavBedingung & { to?: string }, { gesellschaft, bilanz, gbr, hatMitarbeiter, ausgeblendet = [] }: NavKontext): boolean {
-  if (link.to && ausgeblendeteSeiten(ausgeblendet).has(link.to)) return false;
+export function navLinkSichtbar(
+  link: NavBedingung & { to?: string; fest?: true },
+  { gesellschaft, bilanz, gbr, hatMitarbeiter, ausgeblendet = [] }: NavKontext,
+): boolean {
+  if (link.to && !link.fest && ausgeblendet.includes(link.to)) return false;
   if ((gesellschaft || gbr) && link.nurEinzelunternehmen) return false;
   if (!gesellschaft && link.nurKapitalgesellschaft) return false;
   if (!bilanz && link.nurBilanz) return false;
@@ -68,6 +70,8 @@ export interface NavLink extends NavBedingung {
   label: string;
   /** Weitere Pfade, unter denen der Link als aktiv gilt, etwa eine Seite, die zu ihm gehört, aber nicht unter ihm liegt */
   auch?: readonly string[];
+  /** Steht immer im Menü, Einstellungen › Bereiche blendet ihn nicht aus: Ohne ihn geht keine Buchhaltung (#266) */
+  fest?: true;
 }
 
 const liegtUnter = (pathname: string, pfad: string) => pathname === pfad || pathname.startsWith(`${pfad}/`);
@@ -110,7 +114,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     links: [
       { to: "/angebote", icon: "quote", label: "Angebote" },
       { to: "/auftragsbestaetigungen", icon: "order-confirmation", label: "Auftragsbestätigungen", auch: ["/lieferscheine"] },
-      { to: "/rechnungen", icon: "invoice", label: "Rechnungen" },
+      { to: "/rechnungen", icon: "invoice", label: "Rechnungen", fest: true },
       { to: "/lastschriften", icon: "debit", label: "Lastschriften" },
       { to: "/kontakte", icon: "contacts", label: "Kontakte" },
       { to: "/artikel", icon: "article", label: "Artikel" },
@@ -123,7 +127,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     icon: "cart",
     hinweis: "Was du ausgibst, belegst und überweist",
     links: [
-      { to: "/belege", icon: "receipt", label: "Belege" },
+      { to: "/belege", icon: "receipt", label: "Belege", fest: true },
       { to: "/dauerbelege", icon: "repeat", label: "Dauerbelege" },
       { to: "/ueberweisungen", icon: "transfer", label: "Überweisungen" },
       // Pauschalen ersetzen Ausgaben des Inhabers, eine GmbH oder UG hat sie nicht
@@ -136,7 +140,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     icon: "wallet",
     hinweis: "Wo dein Geld liegt, auf der Bank und in der Kasse, und was du als Darlehen schuldest",
     links: [
-      { to: "/bank", icon: "bank", label: "Bank" },
+      { to: "/bank", icon: "bank", label: "Bank", fest: true },
       // Abruf, Zugänge und Konten der Banken und Zahlungsdienstleister (#1951)
       // Die geführte Einrichtung (/bank/verbinden/…) gehört zu den Verbindungen, ihr Kopf nennt sie auch so
       { to: "/bank/verbindungen", icon: "link", label: "Verbindungen", auch: ["/bank/verbinden"] },
@@ -159,8 +163,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     icon: "calculator",
     hinweis: "Was du dem Finanzamt meldest, was es dir schickt und bis wann",
     links: [
-      { to: "/umsatzsteuer", icon: "vat", label: "Umsatzsteuer" },
-      { to: "/jahreserklaerung", icon: "annual", label: "Jahreserklärung" },
+      { to: "/umsatzsteuer", icon: "vat", label: "Umsatzsteuer", fest: true },
+      { to: "/jahreserklaerung", icon: "annual", label: "Jahreserklärung", fest: true },
       // Gewinnausschüttung und Kapitalertragsteuer gibt es nur für GmbH und UG
       { to: "/ausschuettungen", icon: "cash", label: "Ausschüttungen", nurKapitalgesellschaft: true },
       { to: "/finanzamt", icon: "mail", label: "Finanzamt" },
@@ -176,7 +180,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: "/buchungen", icon: "journal", label: "Buchungen" },
       { to: "/konten", icon: "ledger", label: "Konten" },
       // Abschluss folgt der Gewinnermittlung, Ausschüttungen dagegen der Rechtsform (#418).
-      { to: "/abschluss", icon: "annual", label: "Jahresabschluss", nurBilanz: true },
+      { to: "/abschluss", icon: "annual", label: "Jahresabschluss", fest: true, nurBilanz: true },
       { to: "/archiv", icon: "archive", label: "Archiv" },
     ],
   },
@@ -242,7 +246,8 @@ export function sichtbareNavSeiten({
   ];
   for (const group of gruppen) {
     for (const link of group.links) {
-      if (!navLinkSichtbar(link, { gesellschaft, bilanz, gbr, hatMitarbeiter, ausgeblendet })) continue;
+      // Ausgeblendetes gilt nur für die Navigation der Firma, die Steuerberatung hat ihre eigene
+      if (!navLinkSichtbar(link, { gesellschaft, bilanz, gbr, hatMitarbeiter, ausgeblendet: inhaber ? ausgeblendet : [] })) continue;
       seiten.push({ key: link.to, label: link.label, group: group.label, icon: link.icon, to: link.to, hinweis: group.hinweis });
     }
   }

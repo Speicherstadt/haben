@@ -31,6 +31,7 @@ import { Select } from "../../components/Select.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR, naheJahre } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 export const Route = createFileRoute("/_app/kasse")({
   validateSearch: z.object({
@@ -194,7 +195,7 @@ function CashForm({ data, onNotice }: { data: Data; onNotice: (n: Notice) => voi
           {(control) => <Select {...control} value={kind} options={kindOptions} onChange={(k) => setKind(k as Mode)} />}
         </Field>
         <Field label="Datum">
-          {(control) => <input {...control} type="date" name="date" value={date} onChange={(e) => setDate(e.target.value)} max={data.today} required />}
+          {(control) => <DatumFeld {...control} name="date" value={date} onChange={(wert) => setDate(wert)} max={data.today} required />}
         </Field>
         {kind === "rechnung" ? (
           <CashInvoiceFields key={round} invoices={data.openInvoices} preselected={rechnung} date={date} kleinunternehmer={kleinunternehmer} />

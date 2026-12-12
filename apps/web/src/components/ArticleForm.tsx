@@ -175,7 +175,7 @@ export function ArticleForm({
     );
   }
   return (
-    <form className="card" style={{ maxWidth: 720 }} onSubmit={onSubmit} aria-label={name}>
+    <form className="card" onSubmit={onSubmit} aria-label={name}>
       <h2 style={{ margin: 0, fontSize: 16 }}>{name}</h2>
       {fields}
       <div className="actions">{buttons}</div>

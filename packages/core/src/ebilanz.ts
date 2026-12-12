@@ -1,6 +1,6 @@
-import { KATEGORIEN } from "./ebilanz-kategorien.ts";
 import { einzelkapitalPosition } from "./ebilanz-privatkapital.ts";
 import { anlagenKonten } from "./ebilanz-anlagen.ts";
+import { erloesZiele } from "./ebilanz-erloese.ts";
 import { bankSachkonten } from "./bank-sachkonto.ts";
 import { postenForSaldo, type Posten } from "./hgb.ts";
 import { LOHN_KONTEN } from "./lohn-buchung.ts";
@@ -11,33 +11,18 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { hinzurechnungPositionen } from "./ebilanz-hinzurechnung.ts";
 import { hinzurechnungStandardkonto } from "./koerperschaft.ts";
+import type { EbilanzZiel } from "./ebilanz-kategorien.ts";
+import { GESELLSCHAFTER, GS, IS, KATEGORIEN, MAT, OC, SALES, UMSATZSTEUER, VAT_RECEIVABLE } from "./ebilanz-kategorien.ts";
 
 /*
- * Zuordnung der Konten zu den Positionen der E-Bilanz (§ 5b EStG, HGB-Taxonomien 6.9 und 6.10, Kerntaxonomie de-gaap-ci). Die
- * Taxonomie verlangt mehr Gliederung als der Kleinst-Abschluss (hgb.ts): Umsatzerlöse nach Umsatzsteuertatbestand,
- * sonstige Aufwendungen nach Art, Anlagen nach Bilanzposition für den Anlagenspiegel.
+ * Zuordnung der Konten zu den Positionen der E-Bilanz (§ 5b EStG, HGB-Taxonomien 6.9 und 6.10, de-gaap-ci), feiner
+ * als der Kleinst-Abschluss (hgb.ts): Umsatzerlöse nach USt-Tatbestand, Aufwendungen nach Art, Anlagen nach Bilanzposition.
  *
  * Die Konten, die Haben selbst bucht, und die der Gewerbesteuer-Hinzurechnung (ebilanz-hinzurechnung.ts) haben eine feste Position
  * (KONTEN). Für alle anderen gilt die Auffangposition des Kleinst-Postens, den der DATEV-Kontenrahmen dem Konto gibt („nicht zuordenbar“
  * bzw. „übrige“, AUFFANG); für Anlagen, Eigenkapital und Steuern gibt es keine, dort muss das Konto zugeordnet sein. Die Positionen sind
  * Blätter der Rechenregeln der Taxonomie; das prüft packages/elster/src/ebilanz/zuordnung.test.ts gegen den Taxonomie-Auszug.
  */
-
-const IS = "is.netIncome.regular.operatingTC";
-const SALES = `${IS}.grossTradingProfit.totalOutput.netSales`;
-const GS = `${SALES}.grossSales`;
-const MAT = `${IS}.grossTradingProfit.materialServices`;
-const OC = `${IS}.otherCost`;
-
-/** Position bei Soll-Saldo, Position bei Haben-Saldo; fehlt die zweite, gilt die erste mit negativem Wert */
-export type EbilanzZiel = readonly [soll: string, haben?: string];
-
-const VAT_RECEIVABLE = "bs.ass.currAss.receiv.other.vat";
-const TAX_LIABILITY = "bs.eqLiab.liab.other.theroffTax.vat";
-const UMSATZSTEUER: EbilanzZiel = [VAT_RECEIVABLE, TAX_LIABILITY];
-const GESELLSCHAFTER: EbilanzZiel = ["bs.ass.currAss.receiv.other.shareholders", "bs.eqLiab.liab.shareholders.gmbh"];
-
-/** Aufwand der Ausgabenkategorien; Anlagen (hardware, anlage) stehen bei den Anlagekonten */
 
 /**
  * Steuern vom Einkommen und Ertrag, ihre Rückstellungen und die nicht abziehbaren Betriebsausgaben (DATEV-Kontenrahmen
@@ -249,17 +234,7 @@ function kontenOf(kontenrahmen: Kontenrahmen): Record<string, EbilanzZiel> {
     // Umsatzsteuer nicht fällig (Ist-Versteuerung): im DATEV-Kontenrahmen unter den Rückstellungen
     ...Object.values(a.ustNichtFaellig).map((k): [string, EbilanzZiel] => [k, [VAT_RECEIVABLE, "bs.eqLiab.accruals.tax.other"]]),
     [a.gesellschafter, GESELLSCHAFTER],
-    [a.erloese[1900], [`${GS}.generalRateVAT`]],
-    [a.erloese[700], [`${GS}.reducedRateVAT`]],
-    [a.erloese[0], [`${GS}.unknownVAT`]],
-    // Leistungsort im Ausland: in Deutschland nicht steuerbar; Bauleistung im Inland, der Kunde schuldet die Steuer (§ 13b UStG)
-    ...(["reverse_charge", "drittland", "eu_sonstige"] as const).map((k): [string, EbilanzZiel] => [a.erloeseSonder[k], [`${GS}.untaxable`]]),
-    [a.erloeseSonder.bauleistung_13b, [`${GS}.UStG13b`]],
-    // Steuerfreie Lieferungen mit Vorsteuerabzug: innergemeinschaftlich an Abnehmer mit USt-IdNr. und Ausfuhr
-    [a.erloeseSonder.ig_lieferung, [`${GS}.taxExemptUStG4_1b.VIES_ID`]],
-    [a.erloeseSonder.ausfuhr, [`${GS}.taxExemptUStG4_1a`]],
-    [a.erloeseSonder.steuerfrei, [`${GS}.taxExemptUStG4_8.other`]],
-    [a.erloeseSonder.kleinunternehmer, [`${GS}.taxExemptUStG19_1`]],
+    ...erloesZiele(a, GS),
     [a.skontiGewaehrt, [`${SALES}.reductionsFromGrossSales.unknownVAT`]],
     [a.skontiErhalten, [`${MAT}.misc`]],
     [a.mahnerloes, ["is.netIncome.regular.fin.netInterest.income.other"]],

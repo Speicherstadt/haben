@@ -213,7 +213,7 @@ test("WISO: Testlauf, Import und Beleg im Archiv", async ({ browser }) => {
   expect(download.suggestedFilename()).toBe("WISO-Anlagen-2023-Entwurf.csv");
   const csv = await readFile((await download.path())!, "utf8");
   await assets.getByRole("link", { name: "Zum Anlagenimport" }).click();
-  await expect(page.getByLabel("Erster Tag in Haben")).toHaveValue("2024-01-01");
+  await expect(page.getByLabel("Erster Tag in Haben")).toHaveValue("01.01.2024");
 
   const datei = page.getByLabel("CSV-Datei");
   const vorschau = page.getByRole("button", { name: "Vorschau", exact: true });

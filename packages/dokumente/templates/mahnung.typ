@@ -3,8 +3,8 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
-#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar
-#import "text-bloecke.typ": textbloecke
+#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext
+#import "text-bloecke.typ": zellenbloecke
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 // Pflichtangaben einer GmbH oder UG (§ 35a GmbHG); ohne sie bleibt der Fuß wie bisher. Hier ab Werk als Zeile unter den
 // Spalten, mit look.legalPosition „spalte“ als eigene Spalte daneben, je Angabe eine Zeile
@@ -37,9 +37,6 @@
 #let legal-spalte = legal != none and d.at("look", default: (:)).at("legalPosition", default: "layout") == "spalte"
 #let fuss-spalten-zahl = d.footer.len() + if legal-spalte { 1 } else { 0 }
 #let foot-breite = (165mm - 6mm * calc.max(fuss-spalten-zahl - 1, 0)) / calc.max(fuss-spalten-zahl, 1)
-#let formatted(runs) = {
-  for run in runs { run-style(run, text(run.text)) }
-}
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9.5pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
 #set par(leading: 0.55em, spacing: 0.9em)
@@ -161,7 +158,7 @@
   columns: (auto, 1fr),
   column-gutter: 4mm,
   row-gutter: 2.2mm,
-  ..zeilen.map(m => (text(fill: muted, m.label), align(right, m.value))).flatten()
+  ..zeilen.map(m => (text(fill: muted, m.label), align(right, zellentext(m.value)))).flatten()
 )
 #let ist-referenz(m) = m.at("group", default: none) == "referenz"
 #let info-passt() = measure(box(width: 65mm, { set text(size: 8.5pt); info-grid(d.meta) })).height <= 98.46mm - 58mm - 6mm
@@ -185,14 +182,14 @@
 #titel-h1(groesse: 16pt, semibold(d.title))
 #if d.reference != none {
   v(-1mm)
-  text(fill: muted, d.reference)
+  text(fill: muted, zellentext(d.reference))
 }
 
 #v(5mm)
 
 #d.salutation
 
-#textbloecke(d.introBlocks, formatted)
+#zellenbloecke(d.introBlocks, footer-wrap, run-style)
 
 #v(3mm)
 
@@ -203,7 +200,7 @@
   stroke: (x, y) => if y == 0 { (bottom: 0.6pt + accent) } else { (bottom: 0.4pt + rule) },
   inset: (x: 1.6mm, y: 2.2mm),
   table.header(head[Rechnung], head[Rechnungsdatum], head[Fällig seit], head[Offen]),
-  ..d.invoices.map(i => (i.number, i.date, i.due, i.open)).flatten()
+  ..d.invoices.map(i => (zellentext(i.number), i.date, i.due, i.open)).flatten()
 )
 
 #v(3mm)
@@ -238,14 +235,14 @@
     columns: (1fr, 24mm),
     column-gutter: 8mm,
     align: (left + top, right + top),
-    semibold(d.payment),
+    semibold(zellentext(d.payment)),
     girocode,
   ))
 } else {
-  block(breakable: false, semibold(d.payment))
+  block(breakable: false, semibold(zellentext(d.payment)))
 }
 #v(2mm)
-#textbloecke(d.closingBlocks, formatted)
+#zellenbloecke(d.closingBlocks, footer-wrap, run-style)
 
 #v(4mm)
 #d.greeting.split("\n").join(linebreak())

@@ -1,5 +1,6 @@
 import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { Field } from "./Field.tsx";
+import { Select } from "./Select.tsx";
 
 /** Textbaustein zum Einfügen: Kopftext (Einleitung) oder Fußtext (Hinweis) */
 export interface TextBlockOption {
@@ -52,12 +53,13 @@ export function TextBlockField({
 }) {
   const { customer, general, other } = blocksFor(blocks, kind, contactId);
   const any = customer.length + general.length + other.length > 0;
-  const options = (list: TextBlockOption[]) =>
-    list.map((b) => (
-      <option key={b.id} value={b.id}>
-        {b.name}
-      </option>
-    ));
+  const gruppen = [
+    { title: "Für diesen Kunden", options: customer },
+    { title: "Für alle Kunden", options: general },
+    { title: "Andere Kunden", options: other },
+  ]
+    .filter((gruppe) => gruppe.options.length > 0)
+    .map((gruppe) => ({ ...gruppe, options: gruppe.options.map((b) => ({ value: b.id, label: b.name })) }));
   return (
     <div className="field-group">
       <Field label={label} hint={hint}>
@@ -70,20 +72,17 @@ export function TextBlockField({
           style={{ alignSelf: "flex-start", maxWidth: "100%" }}
         >
           {(control) => (
-            <select
+            // Wählen fügt den Baustein ein; das Feld bleibt danach leer für den nächsten
+            <Select
               {...control}
-              value=""
-              onChange={(e) => {
-                const block = blocks.find((b) => b.id === e.target.value);
+              value={null}
+              placeholder="Textbaustein einfügen …"
+              groups={gruppen}
+              onChange={(id) => {
+                const block = blocks.find((b) => b.id === id);
                 if (block) onChange(insertBlock(value, block.text));
-                e.target.value = "";
               }}
-            >
-              <option value="">Textbaustein einfügen …</option>
-              {customer.length > 0 && <optgroup label="Für diesen Kunden">{options(customer)}</optgroup>}
-              {general.length > 0 && <optgroup label="Für alle Kunden">{options(general)}</optgroup>}
-              {other.length > 0 && <optgroup label="Andere Kunden">{options(other)}</optgroup>}
-            </select>
+            />
           )}
         </Field>
       )}

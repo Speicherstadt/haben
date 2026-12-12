@@ -1,6 +1,6 @@
 {
-  "id": "0dc64b07-f814-4617-a677-37c056dd0021",
-  "prevId": "a71a7849-728c-4f9b-80a4-039186618273",
+  "id": "46eb51e7-3d20-4166-9282-3a53ecabc4b8",
+  "prevId": "86978d93-6856-4a67-bf8d-6ecd5bae091d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -225,110 +225,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.accounting_transitions": {
-      "name": "accounting_transitions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "opening_entry_id": {
-          "name": "opening_entry_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "balances": {
-          "name": "balances",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "corrections": {
-          "name": "corrections",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "accounting_transitions_einmal": {
-          "name": "accounting_transitions_einmal",
-          "columns": [
-            {
-              "expression": "(true)",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "accounting_transitions_opening_entry_id_journal_entries_id_fk": {
-          "name": "accounting_transitions_opening_entry_id_journal_entries_id_fk",
-          "tableFrom": "accounting_transitions",
-          "columnsFrom": [
-            "opening_entry_id"
-          ],
-          "tableTo": "journal_entries",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "restrict"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "accounting_transitions_year": {
-          "name": "accounting_transitions_year",
-          "value": "\"accounting_transitions\".\"year\" between 2000 and 2100"
-        },
-        "accounting_transitions_kind": {
-          "name": "accounting_transitions_kind",
-          "value": "\"accounting_transitions\".\"kind\" in ('wechsel','direkt')"
-        },
-        "accounting_transitions_arrays": {
-          "name": "accounting_transitions_arrays",
-          "value": "jsonb_typeof(\"accounting_transitions\".\"balances\") = 'array' and jsonb_typeof(\"accounting_transitions\".\"corrections\") = 'array'"
-        },
-        "accounting_transitions_direct": {
-          "name": "accounting_transitions_direct",
-          "value": "\"accounting_transitions\".\"kind\" <> 'direkt' or \"accounting_transitions\".\"corrections\" = '[]'::jsonb"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -4605,18 +4501,6 @@
           "notNull": true,
           "default": "'einzelunternehmen'"
         },
-        "bilanz_ab_jahr": {
-          "name": "bilanz_ab_jahr",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bilanz_einstieg": {
-          "name": "bilanz_einstieg",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "sitz": {
           "name": "sitz",
           "type": "text",
@@ -4985,10 +4869,6 @@
         "company_rechtsform": {
           "name": "company_rechtsform",
           "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug')"
-        },
-        "company_bilanz_ab_jahr": {
-          "name": "company_bilanz_ab_jahr",
-          "value": "(\"company\".\"bilanz_ab_jahr\" is null and \"company\".\"bilanz_einstieg\" is null) or (\"company\".\"rechtsform\" in ('einzelunternehmen', 'ek') and \"company\".\"bilanz_ab_jahr\" is not null and \"company\".\"bilanz_ab_jahr\" between 2000 and 2100 and \"company\".\"bilanz_einstieg\" is not null and \"company\".\"bilanz_einstieg\" in ('wechsel', 'direkt'))"
         },
         "company_nav_color": {
           "name": "company_nav_color",
@@ -8416,6 +8296,51 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.ebay_deletion_settings": {
+      "name": "ebay_deletion_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ebay_deletion_settings_connection_id_psp_connections_id_fk": {
+          "name": "ebay_deletion_settings_connection_id_psp_connections_id_fk",
+          "tableFrom": "ebay_deletion_settings",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "tableTo": "psp_connections",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ebay_deletion_settings_single_row": {
+          "name": "ebay_deletion_settings_single_row",
+          "value": "\"ebay_deletion_settings\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.einrichtung": {
       "name": "einrichtung",
       "schema": "",
@@ -8525,6 +8450,107 @@
         }
       },
       "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.elster_jobs": {
+      "name": "elster_jobs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operation": {
+          "name": "operation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'running'"
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message": {
+          "name": "message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acknowledged_at": {
+          "name": "acknowledged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "elster_jobs_running": {
+          "name": "elster_jobs_running",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"elster_jobs\".\"status\" = 'running'",
+          "concurrently": false
+        },
+        "elster_jobs_key": {
+          "name": "elster_jobs_key",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -13290,7 +13316,7 @@
         },
         "invoices_exempt_rule": {
           "name": "invoices_exempt_rule",
-          "value": "\"invoices\".\"exempt_rule\" is null or (\"invoices\".\"exempt_rule\" = 'leistung' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"tax_treatment\" in ('steuerfrei', 'ausfuhr'))"
+          "value": "\"invoices\".\"exempt_rule\" is null or (\"invoices\".\"exempt_rule\" = 'leistung' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"tax_treatment\" in ('steuerfrei', 'ausfuhr', 'steuerfrei_vorsteuer'))"
         },
         "invoices_replaces_invoice": {
           "name": "invoices_replaces_invoice",

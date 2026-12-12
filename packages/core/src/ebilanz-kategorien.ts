@@ -1,10 +1,24 @@
+/*
+ * Konten-Konstanten und Zuordnung der Ausgabenkategorien zur E-Bilanz (§ 5b EStG, HGB-Taxonomien 6.9
+ * und 6.10, de-gaap-ci). Ausgelagert aus ebilanz.ts: Die Datei steht an der Grenze der Dateigröße.
+ */
 import type { Aufwandskategorie } from "./posting.ts";
 
-const IS = "is.netIncome.regular.operatingTC";
-const MAT = `${IS}.grossTradingProfit.materialServices`;
-const OC = `${IS}.otherCost`;
+export const IS = "is.netIncome.regular.operatingTC";
+export const SALES = `${IS}.grossTradingProfit.totalOutput.netSales`;
+export const GS = `${SALES}.grossSales`;
+export const MAT = `${IS}.grossTradingProfit.materialServices`;
+export const OC = `${IS}.otherCost`;
 
-/** E-Bilanzpositionen der Ausgabenkategorien, unverändert für beide Gewinnermittlungsarten. */
+/** Position bei Soll-Saldo, Position bei Haben-Saldo; fehlt die zweite, gilt die erste mit negativem Wert */
+export type EbilanzZiel = readonly [soll: string, haben?: string];
+
+export const VAT_RECEIVABLE = "bs.ass.currAss.receiv.other.vat";
+export const TAX_LIABILITY = "bs.eqLiab.liab.other.theroffTax.vat";
+export const UMSATZSTEUER: EbilanzZiel = [VAT_RECEIVABLE, TAX_LIABILITY];
+export const GESELLSCHAFTER: EbilanzZiel = ["bs.ass.currAss.receiv.other.shareholders", "bs.eqLiab.liab.shareholders.gmbh"];
+
+/** Aufwand der Ausgabenkategorien; Anlagen (hardware, anlage) stehen bei den Anlagekonten */
 export const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> = {
   // DATEV „Aufwendungen für die zeitlich befristete Überlassung von Rechten (Lizenzen)“; der Empfänger kann im Ausland sitzen
   software: `${OC}.concessLicenses.nonallocable`,
@@ -14,6 +28,8 @@ export const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> 
   reparatur: `${OC}.fixing`,
   // Miete für unbewegliche Wirtschaftsgüter an Dritte (DATEV 4210/6310); an Gesellschafter wäre leaseFix.shareholders
   miete: `${OC}.leaseFix.other`,
+  // Häusliches Arbeitszimmer (#2391): sonstige betriebliche Aufwendungen, nicht leaseFix.other (Begründung im ADR).
+  arbeitszimmer: `${OC}.otherOrdinary`,
   // Miete bzw. Mietleasing beweglicher Wirtschaftsgüter (DATEV 4960/6835, 4965/6840), wie in ebilanz-hinzurechnung.ts
   geraeteMiete: `${OC}.leaseMoveable.other`,
   geraeteLeasing: `${OC}.leasingAll.moveable.other`,
@@ -23,6 +39,9 @@ export const KATEGORIEN: Record<Exclude<Aufwandskategorie, "hardware">, string> 
   buero: `${OC}.administration`,
   literatur: `${OC}.administration`,
   betriebsbedarf: `${OC}.miscellaneous`,
+  // Frachten / Verpackung (#2918): DATEV-E-Bilanz-Kontenrahmen SKR03 4700-4730, SKR04 6700-6740
+  verpackung: `${OC}.freight`,
+  ausgangsfrachten: `${OC}.freight`,
   fortbildung: `${OC}.training`,
   // Reisekosten Unternehmer: die Taxonomie kennt nur Reisekosten Arbeitnehmer
   fahrtkosten: `${OC}.miscellaneous`,

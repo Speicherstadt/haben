@@ -9,6 +9,7 @@ import { ElsterSubmit, type ElsterSetup } from "./ElsterSubmit.tsx";
 import { OutcomeStatus } from "./Status.tsx";
 import { AbschlussVermerk, type AbschlussVermerkStand } from "./abschluss/AbschlussVermerk.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { useElsterAuftrag } from "../lib/use-elster-auftrag.ts";
 
 interface EbilanzEntry {
   id: string;
@@ -40,6 +41,7 @@ export interface EbilanzData {
 export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number; today: string; ebilanz: EbilanzData; setup: ElsterSetup; closed: boolean }) {
   const router = useRouter();
   const submit = useServerFn(submitEbilanzFn);
+  const abwarten = useElsterAuftrag();
   const { busy, notice, setNotice, run } = useAction();
   const blocking = ebilanz.issues.some((i) => i.tone === "fehler");
   const lockedHint =
@@ -88,7 +90,7 @@ export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number;
             footer="„Nur prüfen“ lässt ERiC die E-Bilanz gegen die Taxonomie und die Plausibilitätsregeln prüfen, ohne zu senden. Die PIN wird nicht gespeichert."
             onSubmit={(kind, pin) =>
               run(async () => {
-                const result = await submit({ data: { year, kind, pin, berichtigung: ebilanz.iabBerichtigung } });
+                const result = await abwarten(submit({ data: { year, kind, pin, berichtigung: ebilanz.iabBerichtigung } }));
                 setNotice(elsterNotice(kind, result, "Übermittelt."));
                 await router.invalidate();
               })

@@ -17,6 +17,7 @@ import { Handelsregister } from "./Handelsregister.tsx";
 import { dunningErrors, Mahnwesen } from "./Mahnwesen.tsx";
 import { RechnungenAngebote } from "./RechnungenAngebote.tsx";
 import { Anschrift, Postanschrift, postanschriftAus, postanschriftFehler, Unternehmen } from "./Stammdaten.tsx";
+import { useSteuerangaben } from "./steuerangaben.ts";
 import { Steuern, useRegelbesteuerung } from "./Steuern.tsx";
 
 const route = getRouteApi("/_app/einstellungen");
@@ -44,16 +45,16 @@ export function CompanyForm() {
   const fee = (level: "1" | "2" | "3") => (company.dunning.fees[level] ? formatDecimal(company.dunning.fees[level]) : "");
   const [fees, setFees] = useState({ "1": fee("1"), "2": fee("2"), "3": fee("3") });
   const [email, setEmail] = useState(company.email);
-  // USt-IdNr. und IBAN hier, weil die Prüfung beim Speichern sie braucht und das Feld die IBAN formatiert
-  const [ustId, setUstId] = useState(company.ustId);
+  // IBAN hier, weil die Prüfung beim Speichern sie braucht und das Feld sie formatiert; Steuernummer und USt-IdNr. in useSteuerangaben
   const [iban, setIban] = useState(ibanAnzeige(company.iban));
   const [privatanteile, setPrivatanteile] = useState(() => privatanteilTexte(company.privateShares));
   const [postanschrift, setPostanschrift] = useState(() => postanschriftAus(company));
+  const steuer = useSteuerangaben(company);
   const { abschnitt, aufklappen } = useOffeneAbschnitte(letterIssues.length > 0);
   const regel = useRegelbesteuerung(company, regelbesteuerung);
   const fehler = {
+    ...steuer.fehler,
     email: emailFehler(email),
-    ustId: ustIdFehler(company.ustId, ustId),
     iban: ibanFehler(company.iban, iban),
     ...dunningErrors(baseRate, fees),
     ...privatanteilFehler(privatanteile, gesellschaft),
@@ -75,6 +76,7 @@ export function CompanyForm() {
     if (mitFehler.length > 0) flushSync(() => aufklappen(mitFehler));
     if (!check()) return;
     const form = new FormData(event.currentTarget);
+    steuer.insFormular(form);
     const skonto = parseSkontoRows(skontoRows);
     void run(async () => {
       if (!skonto.valid) throw new Error("Skonto: je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben.");
@@ -92,14 +94,14 @@ export function CompanyForm() {
 
       <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} />
 
-      <Anschrift company={company} />
+      <Anschrift company={company} {...steuer.anschrift} />
       <Postanschrift company={company} werte={postanschrift} onWerte={setPostanschrift} error={error} {...abschnitt("company-postanschrift")} />
 
       {(gesellschaft || rechtsform === "ek") && (
         <Handelsregister company={company} einzelkaufmann={rechtsform === "ek"} letterIssues={letterIssues} {...abschnitt("company-register")} />
       )}
 
-      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} ustId={ustId} onUstId={setUstId} regel={regel} error={error} />
+      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} {...steuer.felder(error)} regel={regel} error={error} />
 
       <Bankverbindung company={company} iban={iban} onIban={setIban} error={error} />
 
@@ -125,18 +127,6 @@ export function CompanyForm() {
       </div>
     </form>
   );
-}
-
-/**
- * Wie der Server (firma-daten.ts sendet die Nummer nur ohne Leerzeichen, companySchema prüft sie): Die eigene
- * USt-IdNr. vergibt das Bundeszentralamt für Steuern, immer DE und neun Ziffern. Eine gespeicherte, die nicht
- * passt, hält das Speichern anderer Felder nicht auf (#914).
- */
-function ustIdFehler(bisher: string, ustId: string): string | null {
-  const wieGesendet = (nummer: string) => nummer.trim().toUpperCase().replace(/\s/g, "");
-  if (wieGesendet(bisher) === wieGesendet(ustId)) return null;
-  const nummer = wieGesendet(ustId);
-  return nummer === "" || /^DE\d{9}$/.test(nummer) ? null : "Die eigene USt-IdNr. hat die Form DE123456789.";
 }
 
 /** Wie der Server (saveCompanyIn): Prüfziffer und Länge, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */
