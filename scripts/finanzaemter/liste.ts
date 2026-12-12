@@ -36,16 +36,18 @@ function blaetter(lesen: (pfad: string) => string): { pfad: string; zeilen: stri
   return sheets.map((pfad) => ({ pfad, zeilen: rows(lesen(pfad)) }));
 }
 
-const KOPFZEILE = ["Finanzamtsnummer", "Finanzamtsname", "ÄnderungsInformationen"];
+const KOPFZEILE = ["Finanzamtsnummer", "Finanzamtsname", "ÄnderungsInformationen"] as const;
 
 /**
  * Die Zeilen eines Blatts, die ein Finanzamt sind (Nummer mit vier Ziffern vorn). Nummer, Name und Änderung stehen nach
- * der Kopfzeile in den ersten drei Spalten; steht dort etwas anderes, ein Fehler statt falscher Namen.
+ * der Kopfzeile in den ersten drei Spalten. Jede Zeile mit „Finanzamtsnummer“ in einer Spalte muss genau diese Kopfzeile
+ * sein, und ein Blatt mit Finanzämtern braucht eine; sonst ein Fehler statt falscher Namen oder still fehlender Blätter.
  */
 function finanzaemterDesBlatts({ pfad, zeilen }: { pfad: string; zeilen: string[][] }): string[][] {
   const finanzaemter = zeilen.filter(([nummer]) => /^\d{4}$/.test(nummer ?? ""));
-  const kopf = zeilen.find(([erste]) => erste === KOPFZEILE[0]);
-  if (finanzaemter.length > 0 && KOPFZEILE.some((spalte, i) => kopf?.[i] !== spalte)) {
+  const koepfe = zeilen.filter((zeile) => zeile.includes(KOPFZEILE[0]));
+  const passt = (kopf: string[]) => KOPFZEILE.every((spalte, i) => kopf[i] === spalte);
+  if ((finanzaemter.length > 0 && koepfe.length === 0) || !koepfe.every(passt)) {
     throw new Error(`Kopfzeile in ${pfad} ist nicht ${KOPFZEILE.join(", ")}`);
   }
   return finanzaemter;

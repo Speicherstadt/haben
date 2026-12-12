@@ -90,6 +90,14 @@ describe("Finanzamtsliste von ELSTER", () => {
     expect(() => leseFinanzamtsliste(xlsx)).toThrow("Kopfzeile");
   });
 
+  it("bricht ab, wenn im selben Blatt eine zweite Tabelle mit anderer Kopfzeile folgt", () => {
+    const xlsx = finanzamtsdaten(
+      [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"], ["Finanzamtsnummer", "Bundesland", ...KOPF.slice(1)], ["1020", "Saarland", "Merzig", "KEIN_DELTA"]],
+      allgemein("01.09.2026"),
+    );
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow("Kopfzeile");
+  });
+
   it("schreibt finanzaemter.json im bisherigen Format", () => {
     const datei = readFileSync(new URL("../../packages/core/src/finanzaemter.json", import.meta.url), "utf8");
     expect(finanzamtslisteJson(JSON.parse(datei))).toBe(datei);
