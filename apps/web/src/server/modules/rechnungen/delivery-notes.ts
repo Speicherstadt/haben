@@ -150,11 +150,8 @@ export async function createDeliveryNoteDraft(
   reference?: ExternalReference,
 ): Promise<{ id: string; created: boolean }> {
   return withActor(actor, async (tx) => {
-    if (reference) {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`haben.lieferscheine.${reference.externalSource}.${reference.externalId}`}))`);
-      const existing = await findDeliveryNoteByReference(reference, tx);
-      if (existing) return { id: existing, created: false };
-    }
+    const existing = await vorhandenZurReferenz(tx, reference);
+    if (existing) return { id: existing, created: false };
     const { confirmation, order } = await orderState(tx, confirmationId);
     if (input.lines) checkLines(order, input.lines);
     const { fuss } = await standardTexte("lieferschein", tx);
@@ -189,12 +186,52 @@ export async function updateDeliveryNoteDraft(actor: string, id: string, input: 
   });
 }
 
-/** Freier Entwurf ohne Bestätigung (#390): heute geliefert, ohne Empfänger und Positionen, mit dem Standard-Hinweis */
-export async function createFreeDeliveryNoteDraft(actor: string, today: string): Promise<{ id: string }> {
+/**
+ * Sperre je externer Referenz, dann der Lieferschein dazu, falls es ihn schon gibt: Ein zweiter Aufruf, auch gleichzeitig,
+ * liefert den vorhandenen; der eindeutige Index fängt den Rest
+ */
+async function vorhandenZurReferenz(tx: Tx, reference: ExternalReference | undefined): Promise<string | null> {
+  if (!reference) return null;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`haben.lieferscheine.${reference.externalSource}.${reference.externalId}`}))`);
+  return findDeliveryNoteByReference(reference, tx);
+}
+
+async function pruefeKontakt(tx: Tx, contactId: string | null) {
+  if (!contactId) return;
+  const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
+  if (!contact) throw new DeliveryNoteError("Kontakt nicht gefunden.", { felder: ["contactId"] });
+}
+
+/**
+ * Freier Entwurf ohne Bestätigung (#390). Ohne Angaben (Oberfläche) heute geliefert, ohne Empfänger und Positionen, mit
+ * dem Standard-Hinweis; die REST-API gibt Empfänger und Positionen gleich mit, dazu wahlweise eine externe Referenz.
+ */
+export async function createFreeDeliveryNoteDraft(
+  actor: string,
+  today: string,
+  input: Partial<FreeDeliveryNoteDraftInput> = {},
+  reference?: ExternalReference,
+): Promise<{ id: string; created: boolean }> {
   return withActor(actor, async (tx) => {
+    const existing = await vorhandenZurReferenz(tx, reference);
+    if (existing) return { id: existing, created: false };
     const { fuss } = await standardTexte("lieferschein", tx);
-    const [row] = await tx.insert(drafts).values({ issueDate: today, deliveryDate: today, note: fuss, lines: [] }).returning({ id: drafts.id });
-    return row!;
+    const { lines, ...values } = freeDeliveryNoteDraftSchema.parse({
+      issueDate: today,
+      deliveryDate: today,
+      note: fuss,
+      deliveryAddress: null,
+      contactId: null,
+      recipient: null,
+      lines: [],
+      ...input,
+    });
+    await pruefeKontakt(tx, values.contactId);
+    const [row] = await tx
+      .insert(drafts)
+      .values({ ...values, lines: await freieZeilen(tx, lines), ...(reference ?? {}) })
+      .returning({ id: drafts.id });
+    return { id: row!.id, created: true };
   });
 }
 
@@ -204,10 +241,7 @@ export async function updateFreeDeliveryNoteDraft(actor: string, id: string, inp
   await withActor(actor, async (tx) => {
     const draft = await lockDraft(tx, id);
     if (draft.orderConfirmationId) throw new DeliveryNoteError("Der Lieferschein gehört zu einer Auftragsbestätigung; ihre Positionen bleiben.");
-    if (values.contactId) {
-      const [contact] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, values.contactId));
-      if (!contact) throw new DeliveryNoteError("Kontakt nicht gefunden.", { felder: ["contactId"] });
-    }
+    await pruefeKontakt(tx, values.contactId);
     await tx
       .update(drafts)
       .set({ ...values, lines: await freieZeilen(tx, lines), updatedAt: new Date() })

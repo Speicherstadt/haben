@@ -116,21 +116,91 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       paymentTermDays: 14,
       format: "zugferd",
       note: "",
-      lines: [{ description: "Bausatz Alpha", quantity: 2_000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 }],
+      lines: [{ description: "Bausatz Alpha", quantity: 2_000, unit: "Stk.", unitPrice: 2500, taxRate: 1900, heading: "Lieferung", subtotalAfter: true }],
     });
     const invoice = await rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
     const { id } = await rechnungen.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-05");
     const erwartet = { orderConfirmationId: null, orderConfirmationNumber: null, invoiceId: invoice.id, invoiceNumber: invoice.number };
     expect(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json()).toMatchObject({ status: "draft", ...erwartet });
+    // PATCH ohne lines behält die Positionen samt Gliederung aus der Rechnung
+    const vorher = await sql`select lines from delivery_note_drafts where id = ${id}`;
+    expect((await call("PATCH", `/lieferscheine/${id}`, { note: "Teillieferung" })).status).toBe(200);
+    expect(await sql`select lines from delivery_note_drafts where id = ${id}`).toEqual(vorher);
+    expect(vorher[0]!.lines).toMatchObject([{ heading: "Lieferung", subtotalAfter: true }]);
     await rechnungen.finalizeDeliveryNote(actor, id);
     expect(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json()).toMatchObject({ status: "final", ...erwartet });
   });
 
-  it("ändert einen freien Entwurf nicht (422) und löscht ihn wie jeden anderen (#390)", async () => {
+  const leihgeraet = { description: "Messgerät MX-3", itemNumber: "MX-3", detail: "Leihgerät, Rückgabe bis 30.10.", quantity: 1_000, unit: "Stk." };
+  const gamma = { name: "Lieferung Gamma", strasse: "Prüfweg 3", plz: "00003", ort: "Testort", land: "DE" };
+
+  it("legt einen Lieferschein ohne Auftragsbestätigung an (#390): Empfänger, eigene Positionen, externe Referenz", async () => {
+    const neu = { recipient: gamma, lines: [leihgeraet], issueDate: "2026-10-05", externalSource: "lager", externalId: "paket-7" };
+    const response = await call("POST", "/lieferscheine", neu);
+    expect(response.status).toBe(201);
+    const note = await response.json();
+    expect(note).toMatchObject({
+      status: "draft",
+      orderConfirmationId: null,
+      invoiceId: null,
+      contactId: null,
+      recipient: { ...gamma, adresszusatz: "" },
+      customer: "Lieferung Gamma",
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      deliveryAddress: null,
+      lines: [{ position: 1, description: "Messgerät MX-3", itemNumber: "MX-3", detail: "Leihgerät, Rückgabe bis 30.10.", quantity: 1_000, unit: "Stk." }],
+      warnings: [],
+    });
+    expect(response.headers.get("Location")).toBe(`/api/v1/lieferscheine/${note.id}`);
+    // Dieselbe Referenz liefert den vorhandenen, unverändert
+    const wieder = await call("POST", "/lieferscheine", { ...neu, lines: [{ ...leihgeraet, quantity: 2_000 }] });
+    expect(wieder.status).toBe(200);
+    expect(await wieder.json()).toMatchObject({ id: note.id, lines: [{ quantity: 1_000 }] });
+  });
+
+  it("ändert einen freien Entwurf (#390): nur die genannten Felder, Kontakt ersetzt Empfänger; festgeschrieben 409", async () => {
+    const { id } = await (await call("POST", "/lieferscheine", { recipient: gamma, lines: [leihgeraet] })).json();
+    const hinweis = await call("PATCH", `/lieferscheine/${id}`, { note: "Bitte zurückschicken" });
+    expect(hinweis.status).toBe(200);
+    expect(await hinweis.json()).toMatchObject({
+      note: "Bitte zurückschicken",
+      recipient: { name: "Lieferung Gamma" },
+      lines: [{ itemNumber: "MX-3", detail: leihgeraet.detail }],
+    });
+    const kunde = await call("PATCH", `/lieferscheine/${id}`, { contactId, lines: [{ description: "Netzteil", quantity: 2_000, unit: "Stk." }] });
+    expect(await kunde.json()).toMatchObject({
+      contactId,
+      recipient: null,
+      customer: "Lieferung Beta",
+      lines: [{ position: 1, description: "Netzteil", itemNumber: "", detail: "" }],
+    });
+    await rechnungen.finalizeDeliveryNote(actor, id);
+    expect((await call("PATCH", `/lieferscheine/${id}`, { note: "Zu spät" })).status).toBe(409);
+  });
+
+  it("422 ohne Auftragsbestätigung: Empfänger, Positionen, Einheit und Kontakt geprüft; Felder der Arten nicht vermischt", async () => {
+    const issues = async (body: unknown) => {
+      const response = await call("POST", "/lieferscheine", body);
+      expect(response.status).toBe(422);
+      return ((await response.json()).error.issues as { path: string }[]).map((i) => i.path);
+    };
+    expect(await issues({ lines: [leihgeraet] })).toEqual(["contactId"]);
+    expect(await issues({ contactId, recipient: gamma, lines: [leihgeraet] })).toEqual(["contactId"]);
+    expect(await issues({ contactId })).toEqual(["lines"]);
+    expect(await issues({ contactId, lines: [{ position: 1, quantity: 1_000 }] })).toEqual(["lines.0.position", "lines.0.description", "lines.0.unit"]);
+    expect(await issues({ contactId: crypto.randomUUID(), lines: [leihgeraet] })).toEqual(["contactId"]);
+    const einheit = await call("POST", "/lieferscheine", { contactId, lines: [{ ...leihgeraet, unit: "Fass" }] });
+    expect(einheit.status).toBe(422);
+    expect(await einheit.text()).toMatch(/Einheit „Fass“ gibt es nicht/);
+    const ab = await bestaetigung();
+    expect(await issues({ orderConfirmationId: ab.id, contactId, lines: [{ position: 1, quantity: 1_000, unit: "Stk." }] })).toEqual(["contactId"]);
+    expect(await issues({ orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 1_000, unit: "Stk." }] })).toEqual(["lines.0.unit"]);
+    expect(await sql`select count(*)::int as n from delivery_note_drafts`).toEqual([{ n: 0 }]);
+  });
+
+  it("löscht einen freien Entwurf wie jeden anderen (#390)", async () => {
     const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
-    const patch = await call("PATCH", `/lieferscheine/${id}`, { note: "Neu" });
-    expect(patch.status).toBe(422);
-    expect(await patch.text()).toMatch(/keine Auftragsbestätigung/);
     expect((await call("DELETE", `/lieferscheine/${id}`)).status).toBe(204);
     expect((await call("GET", `/lieferscheine/${id}`, undefined, reader)).status).toBe(404);
   });
