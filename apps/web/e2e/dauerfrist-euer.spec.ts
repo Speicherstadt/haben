@@ -237,7 +237,7 @@ test("Verlauf der Voranmeldung: Art links, kurzes Statuswort mit Zeitpunkt recht
   const fehler = zeilen.filter({ hasText: "610001050" });
   await expect(fehler.locator(".status-text")).toHaveText("Fehler");
   await expect(fehler.locator(".status-detail")).toHaveText("08.01.2027, 09:16");
-  await expect(fehler.locator(".verlauf-fehler")).toHaveText(`Fehler 610001050: ${meldung}`);
+  await expect(fehler.locator(".verlauf-fehler")).toHaveText(`${meldung} Code 610001050`);
   const gesendet = zeilen.filter({ hasText: "et4f8a2b19c7d04e5f6a7b8c9d0e" });
   await expect(gesendet.locator(".status-text")).toHaveText("OK");
   // Das Protokoll steht immer am Ende der Angaben

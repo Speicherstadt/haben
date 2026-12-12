@@ -59,8 +59,8 @@ describe("HistoryList", () => {
     expect(html).toContain("status-edge");
     expect(html).toContain("status-urgent");
     expect(html).toMatch(/<span class="status-text">Fehler<\/span>/);
-    expect(html).toContain('<span class="small verlauf-fehler">Fehler 610101292: Das Zertifikat ist abgelaufen.</span>');
-    expect(text(html)).toBe("Übermittlung Kz 83 474,75 € Fehler 610101292: Das Zertifikat ist abgelaufen. Fehler 09.12.2026, 08:31");
+    expect(html).toContain('<span class="small verlauf-fehler">Das Zertifikat ist abgelaufen. <span class="muted">Code 610101292</span></span>');
+    expect(text(html)).toBe("Übermittlung Kz 83 474,75 € Das Zertifikat ist abgelaufen. Code 610101292 Fehler 09.12.2026, 08:31");
   });
 
   it("stellt das Protokoll ans Ende der Angaben und zeigt bei Erfolg keine Fehlerzeile", () => {

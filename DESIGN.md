@@ -305,7 +305,7 @@ Was mit einer Abgabe oder einer Nachricht ans Finanzamt geschah, steht als Verla
 
 - Links die Art („Übermittlung“, „Prüfung“), das Formular, wenn ein Verlauf mehrere mischt (Jahreserklärung, Lohnsteuerbescheinigung), oder der Betreff, darunter klein die Angaben mit Komma getrennt („2 Zeilen, Ticket …“). Der Link „Protokoll“ steht immer am Ende dieser Zeile.
 - Rechts an der Kante der Status (`edge`) mit dem Zeitpunkt als Auskunft. Das Wort ist kurz: „OK“ oder „Fehler“, beim Vermerk einer Abgabe außerhalb von Haben „Abgegeben“ mit dem Tag laut Protokoll. Im Finanzamt nennt das Wort bei Erfolg den Vorgang („Gesendet“, „Prüfung“).
-- Bei einem Fehler steht „Fehler <Code>: <Meldung>“ in einer eigenen Zeile unter den Angaben, nicht im Wort. Im Finanzamt steht er im Dialog der Nachricht.
+- Bei einem Fehler steht die Meldung in einer eigenen Zeile unter den Angaben, der Code leise dahinter (Klartext zuerst), nicht im Wort. Im Finanzamt steht sie im Dialog der Nachricht.
 
 Alle Teile stehen auf der ersten Grundlinie, so liegt das Wort auf der Zeile der Art. Am Desktop bricht der Betreff um, nicht die Zeile: Der Status bleibt auch in schmalen Karten rechts. Am Handy rückt er bei Bedarf in eine eigene Zeile, das Wort am Ende (Status, Anordnung). Der neueste Eintrag steht oben, ein Vermerk einer Abgabe außerhalb von Haben ganz oben: Lange Verläufe kürzt `TrimmedList` (Aufklappen) auf die ersten. Steht keine eindeutige Überschrift über dem Verlauf, benennt ihn `label`.
 

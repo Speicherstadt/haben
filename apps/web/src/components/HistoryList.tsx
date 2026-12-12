@@ -87,7 +87,8 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
         )}{" "}
         {entry.error && (
           <span className="small verlauf-fehler">
-            Fehler {entry.error.code}: {entry.error.message}
+            {/* Klartext zuerst, der Code dahinter (DESIGN.md, Verlauf); „Fehler“ sagt schon das Wort rechts */}
+            {entry.error.message} <span className="muted">Code {entry.error.code}</span>
           </span>
         )}
       </div>{" "}

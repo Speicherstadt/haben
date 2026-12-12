@@ -397,7 +397,7 @@ Hast du die Voranmeldung außerhalb von Haben abgegeben, vermerkst du das unter 
 
 ### Verlauf und Protokoll
 
-Der Bereich **Verlauf** listet für den Zeitraum jede Prüfung, Testübermittlung und Übermittlung, rechts „OK“ oder „Fehler“ mit dem Zeitpunkt. Darunter stehen Transfer-Ticket und bei einem Fehler Code und Meldung. Dazu kommt jeder Abgabevermerk als „Abgegeben“ mit dem Tag der Abgabe, gegebenenfalls mit „bezahlt in der alten Buchhaltung“. **Protokoll** öffnet das PDF. Darunter stehen die zuletzt abgegebenen Voranmeldungen aller Zeiträume mit ihrer Zahllast. Im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle unter `umsatzsteuer/<JJJJ-MM>/`.
+Der Bereich **Verlauf** listet für den Zeitraum jede Prüfung, Testübermittlung und Übermittlung, rechts „OK“ oder „Fehler“ mit dem Zeitpunkt. Darunter stehen Transfer-Ticket und bei einem Fehler die Meldung mit dem Code. Dazu kommt jeder Abgabevermerk als „Abgegeben“ mit dem Tag der Abgabe, gegebenenfalls mit „bezahlt in der alten Buchhaltung“. **Protokoll** öffnet das PDF. Darunter stehen die zuletzt abgegebenen Voranmeldungen aller Zeiträume mit ihrer Zahllast. Im [Jahresexport](exporte.md#jahresexport) liegen die Protokolle unter `umsatzsteuer/<JJJJ-MM>/`.
 
 ## Zahlung an das Finanzamt
 
