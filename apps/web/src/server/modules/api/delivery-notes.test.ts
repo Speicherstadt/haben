@@ -199,11 +199,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     expect(await sql`select count(*)::int as n from delivery_note_drafts`).toEqual([{ n: 0 }]);
   });
 
-  it("PATCH eines freien Entwurfs: recipient ersetzt den Kontakt (#390)", async () => {
+  it("PATCH eines freien Entwurfs: recipient ersetzt den Kontakt, beide zugleich 400, position 422 (#390)", async () => {
     const { id } = await (await call("POST", "/lieferscheine", { contactId, lines: [leihgeraet] })).json();
     const response = await call("PATCH", `/lieferscheine/${id}`, { recipient: gamma });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ contactId: null, recipient: { name: "Lieferung Gamma" }, customer: "Lieferung Gamma" });
+    const beide = await call("PATCH", `/lieferscheine/${id}`, { contactId, recipient: gamma });
+    expect(beide.status).toBe(400);
+    expect((await beide.json()).error.issues).toMatchObject([{ path: "recipient" }]);
+    const position = await call("PATCH", `/lieferscheine/${id}`, { lines: [{ ...leihgeraet, position: 1 }] });
+    expect(position.status).toBe(422);
+    expect((await position.json()).error.issues).toMatchObject([{ path: "lines.0.position" }]);
   });
 
   it("PATCH eines Entwurfs zur Bestätigung: contactId und recipient ergeben 422 statt still übergangen (#390)", async () => {

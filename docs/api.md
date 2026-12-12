@@ -387,7 +387,7 @@ Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert no
 
 Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein](angebote.md#lieferscheine) zu einer festgeschriebenen Auftragsbestätigung an. `POST /lieferscheine` legt einen Entwurf an; festgeschrieben wird er in Haben.
 
-- `orderConfirmationId`: die Auftragsbestätigung.
+- `orderConfirmationId`: die Auftragsbestätigung (ohne sie siehe [Ohne Auftragsbestätigung](#ohne-auftragsbestätigung)).
 - `lines`: je Position `position` (wie `lines[].position` aus `GET /auftragsbestaetigungen/{id}`), `quantity` in Tausendsteln und optional `detail`, ein Text, den Haben in einer neuen Zeile an den Positionstext der Bestätigung hängt, etwa Seriennummern. Nicht genannte Positionen stehen nicht auf dem Lieferschein. Ohne `lines` nimmt der Entwurf jede Position mit ihrer offenen Menge.
 - `deliveryDate`, `issueDate` und `note`; ohne Angabe wie beim Anlegen in Haben.
 - `deliveryAddress` wie bei Rechnungsentwürfen; fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
@@ -401,9 +401,9 @@ Für ein Leih- oder Vorführgerät legt `POST /lieferscheine` ohne `orderConfirm
 
 - `contactId` (Kunde aus den Kontakten) oder `recipient` (Empfänger nur für diesen Lieferschein, Felder wie `deliveryAddress`), genau eins davon;
 - `lines`, Pflicht: je Position `description`, `quantity` in Tausendsteln, `unit` (eine Einheit aus Haben, siehe [Beispiele](#beispiele)), optional `itemNumber` (etwa aus `GET /artikel`) und `detail` als zweite Zeile, ohne `position`;
-- optional `issueDate` (fehlt = heute), `deliveryDate` (fehlt = `issueDate`), `note`, `deliveryAddress` (fehlt = die des Empfängers) und die externe Referenz wie oben.
+- optional `issueDate` (fehlt = heute), `deliveryDate` (fehlt = `issueDate`), `note` (fehlt = der Standard-Textbaustein), `deliveryAddress` (fehlt = die des Empfängers) und die externe Referenz wie oben.
 
-Felder der einen Art bei der anderen (`contactId` zur Auftragsbestätigung, `unit` an einer Position mit `position`) ergeben `422`, ebenso eine unbekannte Einheit oder ein unbekannter Kontakt. `PATCH` ändert auch hier nur die genannten Felder; `contactId` ersetzt `recipient` und umgekehrt, `lines` ersetzt alle Positionen, ohne `lines` bleiben sie samt Gliederung eines Lieferscheins aus einer Rechnung. Die Antwort nennt `orderConfirmationId` als `null`, `contactId` oder `recipient` und je Position `itemNumber` und `detail`; kommt der Lieferschein aus einer Rechnung, stehen sie unter `invoiceId` und `invoiceNumber`, sonst `null`.
+Felder der einen Art bei der anderen (`contactId` zur Auftragsbestätigung, `unit` an einer Position mit `position`) ergeben `422`, ebenso eine unbekannte Einheit oder ein unbekannter Kontakt. Beim `PATCH` ersetzt `contactId` den `recipient` und umgekehrt; ohne `lines` bleiben die Positionen samt Gliederung eines Lieferscheins aus einer Rechnung. Die Antwort nennt `orderConfirmationId` als `null` und je Position `itemNumber` und `detail`. Im Entwurf steht der Empfänger unter `contactId` oder `recipient`, festgeschrieben ist `recipient` immer `null` und der Name steht unter `customer`. Kommt der Lieferschein aus einer Rechnung, nennen `invoiceId` und `invoiceNumber` sie, sonst sind beide `null`.
 
 ## Artikelkatalog
 

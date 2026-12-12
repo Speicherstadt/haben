@@ -230,14 +230,10 @@ async function remove(request: ApiRequest): Promise<ApiResult> {
   const current = await getDeliveryNote(request.params.id!);
   if (!current) return notFound(NOT_FOUND);
   if (current.status !== "draft") return fail("conflict", LOCKED);
-  try {
+  return abfangen(async () => {
     await deleteDeliveryNoteDraft(request.actor, current.id);
-  } catch (error) {
-    const result = rejected(error);
-    if (result) return result;
-    throw error;
-  }
-  return noContent();
+    return noContent();
+  });
 }
 
 async function list(request: ApiRequest): Promise<ApiResult> {
@@ -285,7 +281,7 @@ export const DELIVERY_NOTE_ROUTES: ApiRoute[] = [
     scope: scopes.write,
     summary: "Lieferscheinentwurf anlegen",
     description:
-      "Entwurf zu einer festgeschriebenen Auftragsbestätigung; festgeschrieben wird in Haben. Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind. " +
+      "Entwurf zu einer festgeschriebenen Auftragsbestätigung oder ohne sie an contactId oder recipient mit eigenen Positionen; festgeschrieben wird in Haben. Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind. " +
       "Mehr als offen ist erlaubt: Die Antwort nennt es unter warnings. Dieselbe externe Referenz liefert den vorhandenen Lieferschein, auch festgeschrieben.",
     requestBody: "DeliveryNoteCreate",
     responses: {
@@ -293,7 +289,7 @@ export const DELIVERY_NOTE_ROUTES: ApiRoute[] = [
       200: { schema: "DeliveryNote", description: "Lieferschein zur externen Referenz vorhanden, unverändert" },
     },
     errors: {
-      422: "Die Auftragsbestätigung gibt es nicht, oder eine Position gehört nicht zu ihr, steht doppelt oder ihr Text würde zu lang (issues nennt das Feld)",
+      422: "Die Auftragsbestätigung oder der Kontakt fehlt oder ist unbekannt, eine Position gehört nicht zur Bestätigung, steht doppelt, ihr Text würde zu lang, ihre Einheit ist unbekannt oder Felder beider Arten sind gemischt (issues nennt das Feld)",
     },
     handler: create,
   },
@@ -312,12 +308,13 @@ export const DELIVERY_NOTE_ROUTES: ApiRoute[] = [
     tag,
     scope: scopes.write,
     summary: "Lieferscheinentwurf ändern",
-    description: "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen.",
+    description:
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen. Ohne Auftragsbestätigung ersetzt contactId den recipient und umgekehrt.",
     requestBody: "DeliveryNotePatch",
     responses: { 200: { schema: "DeliveryNote", description: "Der geänderte Entwurf" } },
     errors: {
       409: "Der Lieferschein ist festgeschrieben",
-      422: "Eine Position gehört nicht zur Auftragsbestätigung, steht doppelt oder ihr Text würde zu lang",
+      422: "Eine Position gehört nicht zur Auftragsbestätigung, steht doppelt, ihr Text würde zu lang, ihre Einheit oder der Kontakt ist unbekannt oder Felder beider Arten sind gemischt (issues nennt das Feld)",
     },
     handler: update,
   },
