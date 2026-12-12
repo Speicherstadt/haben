@@ -1,4 +1,12 @@
-import { advanceUsesPayments, isKapitalgesellschaft, meldetagIgLieferung, type Versteuerung } from "@haben/core";
+import {
+  advanceUsesPayments,
+  isEinzelunternehmen,
+  isKapitalgesellschaft,
+  meldetagIgLieferung,
+  STEUERFREI_NACH_LEISTUNG,
+  type Rechtsform,
+  type Versteuerung,
+} from "@haben/core";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
@@ -33,12 +41,22 @@ export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoic
   r.kind === "rechnung" ? (r.serviceDate ?? r.issueDate) : r.issueDate;
 
 /**
- * Kennzeichen beim Festschreiben (#1312, Trigger invoices_exempt_rule): Rechnungen über § 4 und Ausfuhr zählen in Kz 48
+ * Kennzeichen beim Festschreiben (#1312, Trigger invoices_exempt_rule): Rechnungen über § 4 und Ausfuhr (STEUERFREI_NACH_LEISTUNG) zählen in Kz 48
  * bzw. 43 auch bei Ist im Zeitraum der Leistung, Anzahlungen darauf nicht. Aus Lexoffice übernommene meldet die
  * Voranmeldung nicht. Ohne Kennzeichen (vorher festgeschrieben) zählt die Kette weiter wie Kz 81.
  */
 export const exemptRule = (r: Pick<Invoice, "kind" | "taxTreatment"> & Partial<Pick<Invoice, "lexofficeVoucherId">>) =>
-  r.kind === "rechnung" && (r.taxTreatment === "steuerfrei" || r.taxTreatment === "ausfuhr") && !r.lexofficeVoucherId ? ("leistung" as const) : null;
+  r.kind === "rechnung" && STEUERFREI_NACH_LEISTUNG.includes(r.taxTreatment) && !r.lexofficeVoucherId ? ("leistung" as const) : null;
+
+/** Neue EU-Anforderungen eines Einzelunternehmens melden erst die Lieferung. Korrekturen folgen dem Original. */
+export function igAdvanceOnDelivery(
+  invoice: Pick<Invoice, "taxTreatment" | "advanceType">,
+  rechtsform: Rechtsform,
+  corrects?: Pick<Invoice, "igAdvanceOnDelivery">,
+) {
+  if (corrects) return corrects.igAdvanceOnDelivery;
+  return (isEinzelunternehmen(rechtsform) && invoice.taxTreatment === "ig_lieferung" && invoice.advanceType === "anzahlung") || null;
+}
 
 /** Beim Festschreiben gelten Leistungsdatum und Folgemonatsfrist auch für übernommene Fremdrechnungen. */
 export function igDeliveryReportDate(

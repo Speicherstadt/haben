@@ -22,7 +22,7 @@ Ein angeklicktes Wort trägt Haben in ein Feld des Formulars: Unter der Vorschau
 Haben umrahmt im PDF jeden gespeicherten Wert, den es dort findet: Lieferant, Rechnungsnummer, Belegdatum, Leistung, Fällig am, USt-IdNr., die Positionen mit Beschreibung und Betrag, die Steuer je Satz und das Gesamt. Box und Feld tragen dieselbe Nummer.
 
 - Zeigst du auf ein Feld oder eine Nummer, hebt Haben beide hervor.
-- Klickst du in ein Feld, rollt seine Box ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Weitere Angaben**. Liegt der Beleg über dem Formular, schließt er sich dabei.
+- Klickst du in ein Feld, rollt seine Box ins Bild; ein Klick auf die Nummer an der Box springt ins Feld, auch in **Steuer und Währung**. Liegt der Beleg über dem Formular, schließt er sich dabei.
 - Am Handy und im vergrößerten Beleg stehen unter dem Beleg die gefundenen Werte als Knöpfe (ein Klick rollt zur Box) und die Einträge mit „!“ als Hinweiszeilen.
 - Das Auge in der Leiste blendet die Boxen aus und wieder ein. Haben merkt sich die Wahl auf diesem Gerät, auch für die nächsten Belege.
 
@@ -36,10 +36,10 @@ Bei einem ausgelesenen Beleg (E-Rechnung oder KI) steht an Rechnungsnummer, Bele
 2. Den Beleg in der Liste öffnen. Ist er aus einer E-Rechnung oder von der KI vorbefüllt, steht neben **Belegdaten**, woher und wann, etwa „mit KI ausgelesen am 05.11.“.
 3. Unter **Belegdaten** **Lieferant**, **Rechnungsnummer**, **Belegdatum**, **Leistung** (von und bis, leer gilt das Belegdatum), **Fällig am**, [**Bezahlung**](belege-bezahlen.md#bezahlung) und **Umsatzsteuer** prüfen oder eintragen.
     - Liegt die Leistung nach dem Belegdatum, zählt die Vorsteuer eines über die Bank bezahlten Belegs erst später ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
-    - Unter **Weitere Angaben** liegen **USt-IdNr. des Lieferanten**, **Teilleistungen je Monat** (§ 13b), **Währung**, der [abziehbare Anteil der Vorsteuer](#anteiliger-vorsteuerabzug) und **Notiz**; der Bereich klappt von selbst auf, wenn eines davon gebraucht wird.
-4. Unter **Positionen** je Zeile **Kategorie**, Betrag und **Satz** prüfen oder eintragen, dazu wahlweise eine **Beschreibung** (siehe [Beträge](#beträge)).
+4. Unter **Positionen** je Position **Kategorie**, Betrag und **Satz** prüfen oder eintragen, dazu wahlweise eine **Beschreibung** (siehe [Beträge](#beträge)).
     - Die **Kategorie** findest du beim Tippen über Nummer, Name oder Gruppe, auch ohne Umlaute („burobedarf“ findet Bürobedarf).
     - Gehören Teile der Rechnung in verschiedene Kategorien, bekommt jeder Teil seine Position (siehe [Mehrere Kategorien auf einem Beleg](#mehrere-kategorien-auf-einem-beleg)).
+    - Darunter klappst du Seltenes auf: Unter **Steuer und Währung** liegen **USt-IdNr. des Lieferanten**, **Teilleistungen je Monat** (§ 13b), **Währung** und der [abziehbare Anteil der Vorsteuer](#anteiliger-vorsteuerabzug). Der Abschnitt klappt von selbst auf, wenn eines davon gebraucht wird. Unter **Notiz** steht dein eigener Text zum Beleg.
 5. **Buchen**, dann im Dialog **Buchen und weiter** oder **Buchen** (siehe [Belege nacheinander prüfen](#belege-nacheinander-prüfen)). Ungespeicherte Änderungen werden vorher gespeichert. Danach steht am Beleg „Gebucht …“ mit Links auf seine Buchungen im [Journal](buchhaltung.md#die-seite-buchungen).
 
 **Speichern** und **Buchen** stehen im Seitenkopf, am Handy in der Leiste unten. Mit **Speichern** sicherst du Zwischenstände, ohne zu buchen. Fehlt vor dem Buchen etwas, springt Haben zum ersten Feld, das es braucht. Das Menü **⋯** hinter **Buchen** bietet **Zur Anlage**, **Original herunterladen**, **Beleg duplizieren**, **Mit KI neu auslesen** und **Löschen**.
@@ -109,11 +109,13 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 | --- | --- |
 | Erster Beleg am, später Nächster Beleg am | Belegdatum des nächsten Belegs, etwa der Zahlungsbeginn laut Vertrag. Die folgenden Termine liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen). |
 | Endet nach dem | optional. Der letzte Beleg entsteht am letzten Termin bis zu diesem Tag, danach ist der Dauerbeleg beendet. |
-| Fällig Tage nach dem Termin | **Fällig am** des Belegs: 0 am Termin, 3 etwa für eine Miete bis zum dritten des Monats. |
+| Fällig Tage nach dem Termin | Trag ganze Tage von 0 bis 120 ein. Für Fälligkeit am Termin trägst du 0 ein. Ein leeres Feld verhindert das Speichern. |
 | Vertrags- oder Kundennummer | steht als Rechnungsnummer an jedem Beleg, im Verwendungszweck einer [SEPA-Überweisung](belege-bezahlen.md#überweisen-sepa-datei) und des [GiroCodes](belege-bezahlen.md#überweisen-per-girocode) und hilft dem Bankabgleich. Mit [Platzhaltern](#platzhalter) steht der Zeitraum des Termins darin. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
 
-Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Bei Miete für Geschäftsräume legt **⋯ › Privatanteil nach Fläche** darunter eine Entnahme an, dieselbe Zeile wie am Beleg; steht dort schon ein Privatanteil, ersetzt der Punkt ihn. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
+Jede Zeile unter **Beträge je Termin** ist eine Position mit eigener **Kategorie**; ohne eigene gilt die der Vorlage. Jeder Steuersatz ist je Kategorie einmal möglich. Wechselst du die Kategorie der Vorlage, folgen ihr die Positionen, die zur Vorlagenkategorie vom Öffnen des Formulars gehören.
+
+Mit [**⋯ › Privatanteil nach Fläche**](#nach-fläche) legst du unter der Position eine Entnahme an oder ersetzt ihren bisherigen Privatanteil. Die folgenden Belege tragen sie, schon erzeugte bleiben, wie sie sind. Unter **Brutto** steht in der Liste der ganze Betrag je Termin, betrieblicher Teil und Entnahme zusammen.
 
 ### Platzhalter
 
@@ -244,7 +246,7 @@ Gelöscht oder gebucht wird nichts von selbst: Du [löschst](#löschen) den Bele
 
 Die Kategorie bestimmt das Aufwandskonto.
 
-- **Kontonummer:** Hinter der Bezeichnung steht in Klammern die Nummer im Kontenrahmen der Firma, etwa „Telefon (6805)“ in SKR04 und „Telefon (4920)“ in SKR03; „6805“ oder „Telefon“ finden die Kategorie. Bei „Anlagegut“ steht keine, gebucht wird auf das Anlagekonto der Art.
+- **Kontonummer:** Hinter der Bezeichnung steht in Klammern die Nummer im Kontenrahmen der Firma, etwa „Telefon (6805)“ in SKR04 und „Telefon (4920)“ in SKR03; „6805“ oder „Telefon“ finden die Kategorie, ebenso ein Stichwort wie „Karton“ für Verpackungsmaterial. Bei „Anlagegut“ steht keine, gebucht wird auf das Anlagekonto der Art.
 - **Eigenes Konto:** Ein [eigenes Konto](buchhaltung.md#eigene-konten) steht direkt unter seiner Kategorie, etwa „Telefon: Mobilfunk (4926)“. Wählst du es, gilt seine Kategorie mit, und Haben bucht auf seine Nummer.
 - **Gruppe:** Jede Kategorie gehört zu einer Gruppe (Büro und IT, Räume und Ausstattung, Reisen, Fahrzeug, Werbung und Bewirtung, Beratung und Weiterbildung, Versicherungen und Beiträge, Personal, Waren und Fremdleistungen, Sonstiges, Anlagegut und Zoll). Sie ordnet nur die Liste.
 
@@ -269,6 +271,8 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
 | Fremdleistungen | 3100 | 5900 |
+| Verpackungsmaterial | 4710 | 6710 |
+| Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
 | Kontoführung und Gebühren | 4970 | 6855 |
 | Versicherungen | 4360 | 6400 |
 | Beiträge | 4380 | 6420 |
@@ -290,6 +294,8 @@ Die Kategorie bestimmt das Aufwandskonto.
 | Anlagegut (wird abgeschrieben) | Anlagekonto je Art | Anlagekonto je Art |
 | Einfuhrumsatzsteuer (Bescheid des Zolls), kein Aufwand, siehe [Einfuhrumsatzsteuer](belege-ausland.md#einfuhrumsatzsteuer) | 1588 | 1433 |
 
+**Verpackungsmaterial** und **Ausgangsfrachten** gehören zu den Kosten der Warenabgabe. **Ausgangsfrachten** ist der Versand der Ware an deine Kunden, **Porto** die Post deiner Verwaltung. Eingangsfrachten für Handelsware buchst du beim **Wareneinkauf**.
+
 **Berufsgenossenschaft** und **Versorgungskassen** sind Personalaufwand: Beiträge und betriebliche Altersversorgung für deine Arbeitnehmer (§ 4c EStG). Deine eigene Altersvorsorge als Inhaber ist keine Betriebsausgabe (§ 12 Nr. 1 EStG), sondern privat; buche sie als Position mit der Kategorie **Privatentnahme** oder gar nicht. Die Beiträge zu einer freiwilligen Unternehmerversicherung bei der Berufsgenossenschaft für dich selbst gehören zu **Beiträge**.
 
 **Bewirtung** von Geschäftspartnern zählt zu 70 % als Betriebsausgabe, die Vorsteuer voll; die Aufteilung macht die EÜR.
@@ -307,10 +313,10 @@ Mit **Anlagegut** wird der Beleg nicht zum Aufwand, sondern legt beim Buchen ein
 
 ## Beträge
 
-Unter **Positionen** steht je Zeile, was auf dem Beleg steht: **Kategorie**, **Beschreibung**, Betrag und **Satz**; hat die Firma [Kostenstellen](buchhaltung.md#kostenstellen), dazu die Spalte **Kostenstelle**.
+Unter **Positionen** steht je Position, was auf dem Beleg steht: **Kategorie**, **Beschreibung**, Betrag und **Satz**; hat die Firma [Kostenstellen](buchhaltung.md#kostenstellen), dazu das Feld **Kostenstelle**.
 
-- **Brutto oder netto:** Die Beträge trägst du brutto ein, wie sie meist auf dem Beleg stehen, oder schaltest oben rechts auf **Netto**. Das Umschalten ändert keinen Betrag. Von netto auf brutto teilt Haben die Steuer des Satzes auf die Positionen auf, sodass ein Brutto um einen Cent von Netto plus Steuer der Position allein abweichen kann. Wechselst du den Satz, bleibt der eingegebene Betrag, und Steuer und der andere Betrag ändern sich. Bei § 13b und beim innergemeinschaftlichen Erwerb stehen die Beträge netto. Hat die Auslesung (KI oder E-Rechnung) die Zeilen des Belegs gelesen, öffnet er auf **Netto**.
-- **Zeilen:** **Position hinzufügen** legt eine Zeile mit Kategorie, Satz und Privatanteil der vorigen an. Der Mülleimer entfernt eine Zeile, **⋯** daneben fügt eine darunter ein oder spaltet ihren [Privatanteil](#privatanteil) ab, bei Miete auch [nach Fläche](#nach-fläche). Am Griff vorn verschiebst du eine Position.
+- **Brutto oder netto:** Du gibst die Beträge brutto ein oder schaltest oben rechts auf **Netto**. Das Umschalten ändert keinen Betrag. Beim Wechsel auf Brutto verteilt Haben Rundungscent je Steuersatz auf die Positionen. Bei Eurobelegen bleibt diese Verteilung beim Speichern erhalten, soweit sie zur Steuer laut Beleg und zu den Privatanteilen passt. Wechselst du den Satz, bleibt der eingegebene Betrag, und Steuer und der andere Betrag ändern sich. Bei § 13b und beim innergemeinschaftlichen Erwerb stehen die Beträge netto. Hat die Auslesung (KI oder E-Rechnung) die Zeilen des Belegs gelesen, öffnet er auf **Netto**.
+- **Positionen:** **Position hinzufügen** legt eine Position mit Kategorie, Satz und Privatanteil der vorigen an. In der Linie über jeder Position entfernt der Mülleimer sie, **⋯** daneben fügt eine darunter ein oder spaltet ihren [Privatanteil](#privatanteil) ab, bei Miete und beim Arbeitszimmer auch [nach Fläche](#nach-fläche). Am Griff vorn in der Linie verschiebst du eine Position.
 - **Am Handy** ist jede Position ein Knopf mit Kategorie, Betrag und Satz. Tippen öffnet ihre Felder von unten, **Fertig** schließt sie wieder. Verschieben geht dort über das Menü des Griffs.
 - **Ganz privat:** Im Einzelunternehmen und in der GbR wählst du die Kategorie **Privatentnahme**. Sind alle Positionen privat, bucht Haben den ganzen Beleg brutto als Entnahme ohne Vorsteuer; bei § 13b schuldest du die Umsatzsteuer trotzdem ([§ 13b Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)). Zum Privatkauf aus dem EU-Ausland siehe [Erwerb](belege-ausland.md#innergemeinschaftlicher-erwerb--1a-ustg).
 - **Gutschriften** gibst du mit Minus ein.
@@ -320,6 +326,8 @@ Darunter stehen die Summen wie auf einer Rechnung: je Satz Netto und Umsatzsteue
 - **Umsatzsteuer je Satz:** Leer folgt sie den Positionen. Weicht die Rechnung ab, etwa um einen Cent, trägst du ihren Betrag ein. Gebucht wird die Steuer je Satz genau so: maßgeblich ist der ausgewiesene Betrag (UStAE 14c.1 Abs. 9), höchstens aber die gesetzlich geschuldete Steuer. Was der Lieferant nur wegen des Ausweises schuldet (§ 14c UStG), weil er zu viel ausweist oder als Kleinunternehmer gar keine Steuer ausweisen darf, ist keine Vorsteuer (§ 15 Abs. 1 Satz 1 Nr. 1 UStG, UStAE 15.2 Abs. 1 Satz 1 und 2).
 - **Gesamt:** Haben gleicht die Positionen dagegen ab. Darunter steht „Stimmt mit dem Beleg“ oder was fehlt („10,91 € nicht verteilt“, mit **Rest als Position**) oder zu viel ist. **Buchen** springt zum Gesamt, bis es stimmt; leer prüft Haben nichts. Gebucht wird immer die Summe der Positionen. Ausgelesene Werte sind getönt und gestrichelt umrandet, zum Vergleich mit dem Beleg.
 - **Satz ohne Position:** Hat die Auslesung einen Satz gelesen, zu dem keine Position gehört (etwa 7 %, wo die Positionen 19 % haben), steht er als eigene Zeile mit seiner Steuer da. In ihrer Auswahl änderst du den Satz, die Steuer zieht mit. Der Mülleimer entfernt die Zeile. Der gelesene Satz kommt nach dem Speichern nicht wieder, auch nicht, wenn du seine Steuer leerst. Änderst du den Satz einer Position, steht ein gelesener Satz ohne Position gleich als eigene Zeile da. **Steuersatz vom Beleg** legt eine solche Zeile von Hand an. Solange sie einen Betrag trägt, hält **Buchen** an ihr an.
+
+Passt eine Umsatzsteuer in **laut Beleg**, ausgelesen oder von Hand, nicht zu Netto × Satz, erscheint über dem Formular ein Hinweis, solange der Beleg nicht gebucht ist. Er nennt die ausgewiesene Steuer und zum Vergleich den gerechneten Wert, der nicht vom Beleg stammt. Die Toleranz ist etwa ein halber Cent je Position. Rechnet Haben die Steuer selbst, gibt es keinen Hinweis. Die Prüfung nennt nur den Satz, nicht die Position, die falsch sitzt.
 
 Auf einer Kleinbetragsrechnung bis 250 € stehen oft nur Endbetrag und Steuersatz (§ 33 UStDV). Den Endbetrag trägst du als Brutto der Position ein: Haben teilt ihn in Netto und Steuer auf (§ 35 Abs. 1 UStDV), kaufmännisch gerundet (11,90 € zu 19 % ergeben 10,00 € und 1,90 €).
 
@@ -397,7 +405,7 @@ Vorgaben je Kategorie stellst du in den [Einstellungen](einrichtung.md#privatant
 
 ### Nach Fläche
 
-Nutzt du einen Raum deiner Wohnung betrieblich, etwa als Lager oder Werkstatt, teilt sich die Miete der Wohnung nach der Fläche. Bei der Kategorie **Miete für Geschäftsräume** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 qm betrieblich von 80,42 qm. Darunter steht die Rechnung:
+Nutzt du einen Raum deiner Wohnung betrieblich, etwa als Lager oder Werkstatt, teilt sich die Miete der Wohnung nach der Fläche. Bei **Miete für Geschäftsräume** und beim **Häuslichen Arbeitszimmer** steht dafür im Menü **⋯** der Punkt **Privatanteil nach Fläche**. Statt des Satzes trägst du zwei Flächen in qm ein, etwa 14,77 qm betrieblich von 80,42 qm. Darunter steht die Rechnung:
 
 ```
 = 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %
@@ -405,7 +413,13 @@ Nutzt du einen Raum deiner Wohnung betrieblich, etwa als Lager oder Werkstatt, t
 
 Der betriebliche Anteil wird auf zwei Nachkommastellen aufgerundet, privat ist der Rest. Das ist eine Festlegung von Haben, keine gesetzliche Regel. Die Entnahme rechnet Haben daraus wie bei einem Satz und zeigt sie nur an. Gespeichert werden beide Flächen, wieder geöffnet steht die Zeile mit ihnen da. **Position hinzufügen** übernimmt die Flächen der vorigen Position. Das Kreuz entfernt die Zeile.
 
-Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeile 65). Dorthin bringt ihn die Kategorie **Häusliches Arbeitszimmer (abziehbarer Anteil)** ([Anlage EÜR](jahreserklaerung.md#anlage-eür)). Den Privatanteil nach Fläche gibt es für sie noch nicht ([#2853](https://github.com/Speicherstadt/haben/issues/2853)); bei **Miete für Geschäftsräume** stünde der betriebliche Teil in der Zeile der Miete. Lege den Anteil des Arbeitszimmers deshalb als eigene Position mit dieser Kategorie an. Hast du für das Jahr die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) gebucht, gehören die Belege nicht zusätzlich dorthin. Für die Tagespauschale (Nr. 6c) brauchst du keine Fläche.
+Ein häusliches Arbeitszimmer ([§ 4 Abs. 5 Satz 1 Nr. 6b EStG](https://www.gesetze-im-internet.de/estg/__4.html)) gehört in der Anlage EÜR nicht zur Miete, sondern „ausschließlich“ in die eigene Zeile des Arbeitszimmers ([Anleitung zur Anlage EÜR 2025](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025), Zeile 65). Dorthin bringt ihn die Kategorie **Häusliches Arbeitszimmer (abziehbarer Anteil)** ([Anlage EÜR](jahreserklaerung.md#anlage-eür)). Den Privatanteil nach Fläche gibt es seit [#2853](https://github.com/Speicherstadt/haben/issues/2853) auch für sie; bei **Miete für Geschäftsräume** steht der betriebliche Teil in der Zeile der Miete. Lege den Anteil des Arbeitszimmers deshalb als eigene Position mit dieser Kategorie an. Hast du für das Jahr die [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale) gebucht, gehören die Belege nicht zusätzlich dorthin. Für die Tagespauschale (Nr. 6c) brauchst du keine Fläche.
+
+Erfasst jemand eine Wohnungsmiete als **Miete für Geschäftsräume** und setzt darunter „davon privat“ oder „Privatanteil nach Fläche“, steht unter dem Anteil der
+Hinweis *Arbeitszimmer in der Wohnung?* mit dem Knopf **Kategorie auf Häusliches Arbeitszimmer stellen**. Er stellt die Kategorie der
+Position um, der Anteil bleibt stehen; ohne Klick ändert sich nichts. Ein Lager oder eine Werkstatt in der Wohnung ist kein
+häusliches Arbeitszimmer: Die Kategorie bleibt **Miete für Geschäftsräume**, der betriebliche Anteil bleibt in der Zeile der
+Miete, und den Hinweis gibt es nur für ein Arbeitszimmer.
 
 ## Buchen
 
@@ -447,7 +461,7 @@ Vier Wege führen dorthin:
 
 ### Anteiliger Vorsteuerabzug
 
-Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfasst du unter **Weitere Angaben** im Feld **Abziehbare Vorsteuer in %** den **abziehbaren Anteil** zwischen 0 und 100 %, mit bis zu zwei Nachkommastellen, für den Beleg oder je Steuersatz. Ohne eigene Angabe gilt die Firmenvorgabe. Den wirtschaftlich passenden Schlüssel bestimmst du nach [§ 15 Abs. 2–4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html); Haben leitet ihn nicht aus deinem Umsatzverhältnis ab.
+Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfasst du unter **Steuer und Währung** im Feld **Abziehbare Vorsteuer in %** den **abziehbaren Anteil** zwischen 0 und 100 %, mit bis zu zwei Nachkommastellen, für den Beleg oder je Steuersatz. Ohne eigene Angabe gilt die Firmenvorgabe. Den wirtschaftlich passenden Schlüssel bestimmst du nach [§ 15 Abs. 2–4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html); Haben leitet ihn nicht aus deinem Umsatzverhältnis ab.
 
 Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit. Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
@@ -568,4 +582,4 @@ Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück
 - Nicht abziehbare Geschenke: auf demselben Beleg zum selben Steuersatz über 0 % keine andere Position außer einer Privatentnahme, wenn du Vorsteuer abziehst; kein § 13b oder innergemeinschaftlicher Erwerb, keine Pauschalsteuer nach [§ 37b EStG](https://www.gesetze-im-internet.de/estg/__37b.html).
 - Die Kategorie Hardware ist für geringwertige Wirtschaftsgüter gedacht; was über mehrere Jahre abgeschrieben wird, buchst du als **Anlagegut** (siehe [Anlagen und AfA](anlagen.md)).
 - HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
-- Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Anlagegut oder nicht abziehbare Geschenke. Ihre Positionen dürfen verschiedene Kategorien tragen; einen Privatanteil gibt es nur als eigene Entnahme, bei Miete auch nach Fläche.
+- Dauerbelege nur für Ausgaben in Euro mit festen Beträgen, ohne § 13b, innergemeinschaftlichen Erwerb, Anlagegut oder nicht abziehbare Geschenke. Ihre Positionen dürfen verschiedene Kategorien tragen; einen Privatanteil gibt es nur als eigene Entnahme, bei Miete und beim Arbeitszimmer auch nach Fläche.

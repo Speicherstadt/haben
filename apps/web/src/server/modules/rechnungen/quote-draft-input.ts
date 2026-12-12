@@ -28,6 +28,7 @@ export function quoteDraftInputOf(quote: Quote, lines: QuoteLine[]): QuoteDraftI
     groupedNumbering: quote.groupedNumbering,
     deliveryAddress: quote.deliveryAddress,
     language: quote.language,
+    currency: quote.currency,
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,

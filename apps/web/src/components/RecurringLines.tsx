@@ -14,13 +14,13 @@ import { nullPosition, positionsSchluessel, preisEingabe } from "../lib/editor-l
 import { unitOptions } from "../lib/units.ts";
 import { ArbeitskostenField, LineArbeitskosten, useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
 import { Icon } from "./Icon.tsx";
-import { BeschreibungErgaenzen, LineBeschreibung } from "./LineBeschreibung.tsx";
+import { AddDescription, LineDescription } from "./LineDescription.tsx";
 import { LineAmount, LineCell } from "./LineCell.tsx";
 import { aloneInBundle, GroupedNumberingField, LineHiddenPrice, lineLayoutActions, type LineLayoutState } from "./LineLayout.tsx";
-import { PositionsNummer } from "./AngebotsPositionen.tsx";
+import { LineNumber } from "./LineHeader.tsx";
 import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
-import { NullHinweis, nullHinweisId, type PositionsMeldung, PositionsMeldungen, zellenAttribute } from "./PositionsFehler.tsx";
-import { PositionsZeilen } from "./PositionsZeilen.tsx";
+import { ZeroHint, zeroHintId, type LineMessage, LineMessages, cellAttributes } from "./LineErrors.tsx";
+import { LineRows } from "./LineRows.tsx";
 
 /* Positionen einer Vorlage für wiederkehrende Rechnungen (RecurringForm.tsx) */
 
@@ -131,7 +131,7 @@ type RowProps = {
   descriptionPlaceholder?: string;
   units: readonly string[];
   /** Fehler je Feld der Position aus der Prüfung beim Speichern */
-  meldung: PositionsMeldung;
+  meldung: LineMessage;
   /** Ohne weitere Position fehlt „Entfernen“, eine Vorlage braucht eine (DESIGN.md, Gesperrte Knöpfe) */
   removable: boolean;
   /** Griff zum Verschieben vorn in der Zeile (#358); null, solange es nur eine Position gibt */
@@ -157,7 +157,7 @@ function LineTitle({
   return (
     <div className={klassen}>
       {griff}
-      <PositionsNummer nummer={nummer} />
+      <LineNumber nummer={nummer} />
       <input
         className="line-item"
         placeholder="Art.-Nr."
@@ -173,7 +173,7 @@ function LineTitle({
         aria-label={`Bezeichnung Position ${nummer}`}
         value={line.description}
         onChange={(e) => update({ description: e.target.value })}
-        {...zellenAttribute(meldung, line.key, "beschreibung")}
+        {...cellAttributes(meldung, line.key, "bezeichnung")}
       />
       {arbeitskosten && <LineArbeitskosten nummer={nummer} value={line.arbeitskosten} onChange={(value) => update({ arbeitskosten: value })} />}
     </div>
@@ -198,7 +198,7 @@ function LineNumbers({
           aria-label={`Menge Position ${nummer}`}
           value={line.quantity}
           onChange={(e) => update({ quantity: e.target.value })}
-          {...zellenAttribute(meldung, line.key, "menge")}
+          {...cellAttributes(meldung, line.key, "menge")}
         />
       </LineCell>
       <LineCell label="Einheit">
@@ -217,7 +217,7 @@ function LineNumbers({
           value={line.unitPrice}
           placeholder="0,00"
           onChange={(e) => update({ unitPrice: e.target.value })}
-          {...zellenAttribute(meldung, line.key, "einzelpreis", false, nullPosition(parsed) ? nullHinweisId(line.key) : undefined)}
+          {...cellAttributes(meldung, line.key, "einzelpreis", nullPosition(parsed) ? zeroHintId(line.key) : undefined)}
         />
       </LineCell>
       <LineCell label="USt">
@@ -245,7 +245,7 @@ export function RecurringLineRow(props: RowProps) {
     <div className="line-row">
       <LineTitle {...props} />
       {line.detail !== "" || offen ? (
-        <LineBeschreibung
+        <LineDescription
           nummer={nummer}
           value={line.detail}
           fokus={offen && line.detail === ""}
@@ -255,8 +255,8 @@ export function RecurringLineRow(props: RowProps) {
           }}
         />
       ) : (
-        <div className="line-ergaenzen">
-          <BeschreibungErgaenzen nummer={nummer} onClick={() => setOffen(true)} />
+        <div className="line-add">
+          <AddDescription nummer={nummer} onClick={() => setOffen(true)} />
         </div>
       )}
       <LineNumbers {...props} />
@@ -267,11 +267,11 @@ export function RecurringLineRow(props: RowProps) {
             <Icon name="close" size={16} />
           </button>
         )}
-        <MoreActionsMenu label={`Mehr zu Position ${nummer}`} items={lineLayoutActions(line, update)} ghost />
+        <MoreActionsMenu label={`Mehr zu Position ${nummer}`} items={lineLayoutActions(line, update)} ghost schwebend />
       </div>
       {line.hidePrice && <LineHiddenPrice quote={false} alone={alone ?? false} />}
-      {nullPosition(p) && <NullHinweis lineKey={line.key} />}
-      <PositionsMeldungen meldung={meldung} lineKey={line.key} />
+      {nullPosition(p) && <ZeroHint lineKey={line.key} />}
+      <LineMessages meldung={meldung} lineKey={line.key} />
     </div>
   );
 }
@@ -312,13 +312,14 @@ export function RecurringPositions(props: {
         <div className="num">{props.amountLabel}</div>
         <div />
       </div>
-      <PositionsZeilen
+      <LineRows
         lines={lines}
         setLines={setLines}
         nummern={nummern}
         grouped={props.grouped}
         subtotals={subtotals}
         updateHeading={(key, heading) => updateLine(key, { heading })}
+        removeLayout={(key, was) => updateLine(key, was === "ueberschrift" ? { heading: null } : { subtotalAfter: false })}
         renderLine={(line, index, griff) => (
           <RecurringLineRow
             key={line.key}

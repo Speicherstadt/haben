@@ -306,7 +306,7 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
-    "@firsttris/checks": ["@firsttris/checks@github:firsttris/workflows#020f333", { "dependencies": { "oxc-parser": "^0.156.0" }, "bin": { "checks": "checks/cli.ts" } }, "firsttris-workflows-020f333", "sha512-Uw8XDGG4zIvU74s/aL9geASlZJ99YeLGfGOHRarrDpiY3Dt/sZN2cOKr/uF71P7DOnv+XcRvYuDM2cfXEf3MCA=="],
+    "@firsttris/checks": ["@firsttris/checks@github:firsttris/workflows#4d00e48", { "dependencies": { "oxc-parser": "^0.156.0" }, "bin": { "checks": "checks/cli.ts" } }, "firsttris-workflows-4d00e48", "sha512-OYUIYsO45Axs/XiEwxT9DzpYZxz/8fOixQrAeew1KgBgyo5TBw/rI2MH8lADHWrhREnGH1KD8ySLUBhb1ftukg=="],
 
     "@fontsource/ibm-plex-mono": ["@fontsource/ibm-plex-mono@5.3.0", "", {}, "sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q=="],
 

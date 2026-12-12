@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { footerAction } from "./pick-option.ts";
+import { footerAction, pickOption } from "./pick-option.ts";
 import { fristenOeffnen } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
 
@@ -31,6 +32,7 @@ const PAGES = [
   "/angebote/neu",
   "/auftragsbestaetigungen",
   "/auftragsbestaetigungen/neu",
+  "/lieferscheine",
   "/artikel",
   "/leistungen",
   "/kontakte",
@@ -825,10 +827,12 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
 
 test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung, nicht bei der normalen Rechnung", async ({ page }) => {
   await open(page, "/rechnungen/neu");
-  const art = page.getByLabel("Rechnungsart");
-  await expect(art).toHaveValue("");
+  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  // Eine Auswahl wie die übrigen Felder des Editors (#355), kein natives select mehr
+  const art = page.getByLabel("Rechnungsart", { exact: true });
+  await expect(art).toHaveText("Rechnung");
   await expect(art).toHaveAccessibleDescription("");
-  await art.selectOption("abschlag");
+  await pickOption(art, "Abschlagsrechnung");
   await expect(art).toHaveAccessibleDescription("Anzahlung vor Leistung oder Rechnung über eine bereits erbrachte Teilleistung.");
   const teilleistung = page.getByRole("checkbox", { name: "Teilleistung bereits erbracht", exact: true });
   await expect(teilleistung).not.toBeChecked();
@@ -837,10 +841,10 @@ test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung
   );
   await teilleistung.check();
   await expect(teilleistung).toHaveAccessibleDescription("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.");
-  await art.selectOption("schluss");
+  await pickOption(art, "Schlussrechnung");
   await expect(teilleistung).toBeHidden();
   await expect(art).toHaveAccessibleDescription(/^Über die gesamte Leistung/);
-  await art.selectOption("");
+  await pickOption(art, "Rechnung");
   await expect(art).toHaveAccessibleDescription("");
 });
 
@@ -1028,13 +1032,13 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   expect(await axe(page), "Befehlspalette mit Aktionen am Handy").toEqual([]);
 });
 
-/* Review #1470: Die Aufklappköpfe (`.est-block > summary`) der Jahreserklärung am Handy: Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
+/* Review #1470: Die Aufklappköpfe der Jahreserklärung am Handy (seit #355 Zeilen eines Accordions in der Karte): Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
 test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen nicht", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/jahreserklaerung/${YEAR}`);
   await warteAufHydrierung(page);
   const fehler = await page.evaluate(() =>
-    [...document.querySelectorAll(".est-block > summary")].flatMap((summary) => {
+    [...document.querySelectorAll(".form-section-zu > details > summary")].flatMap((summary) => {
       const kinder = [...summary.children] as HTMLElement[];
       const probleme: string[] = [];
       for (const kind of kinder)
@@ -1042,10 +1046,10 @@ test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen 
       const boxen = kinder.map((k) => k.getBoundingClientRect());
       for (let i = 0; i < boxen.length; i++)
         for (let j = i + 1; j < boxen.length; j++) {
-          const a = boxen[i];
-          const b = boxen[j];
+          const a = boxen[i]!;
+          const b = boxen[j]!;
           if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
-            probleme.push(`${kinder[i].textContent} überlappt ${kinder[j].textContent}`);
+            probleme.push(`${kinder[i]!.textContent} überlappt ${kinder[j]!.textContent}`);
         }
       return probleme;
     }),

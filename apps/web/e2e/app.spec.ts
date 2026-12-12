@@ -343,7 +343,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   // Der Entwurf trägt seinen Status neben dem Titel wie die festgeschriebene Rechnung (DESIGN.md, Seitenkopf)
   await expect(page.locator(".main > .page-head .title-with-status .status-draft")).toHaveText("Entwurf");
   // Ohne Kunden gibt es noch kein Dokument: der Knopf sagt es am Feld Kunde (DESIGN.md, Gesperrte Knöpfe)
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
@@ -352,7 +352,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   let file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(
@@ -365,11 +365,11 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
 
   // Gespeichert: der Knopf lädt direkt; nach einer Änderung speichert er wieder zuerst
   await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF", exact: true })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF herunterladen", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.getByLabel("Menge Position 1").fill("3");
   download = page.waitForEvent("download");
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-/);
   await expect(page.getByText("Entwurf gespeichert, das PDF ist heruntergeladen.")).toBeVisible();
@@ -598,10 +598,9 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   const schalter = (name: string) => page.getByRole("checkbox", { name, exact: true });
   const aendern = async (sichtbar: boolean) => {
     await go(bereiche);
-    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) {
-      await schalter(name).setChecked(sichtbar);
-      await expect(schalter(name)).toBeEnabled();
-    }
+    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) await schalter(name).setChecked(sichtbar);
+    // Gespeichert wird nacheinander; die Meldung des letzten Klicks kommt erst, wenn beides gespeichert ist
+    await expect(page.getByText(`Rechnungen schreiben ist ${sichtbar ? "wieder sichtbar" : "ausgeblendet"}.`)).toBeVisible();
   };
   await aendern(false);
   try {
@@ -1375,10 +1374,10 @@ test("sevDesk-Gutschrift auf Buchungskonto: Ausgabe-Gutschrift, Hinweis „Buchu
       for (const [id, number, accountingTypeId] of [
         ["901", "GS-E2E-1", "E2E-1"],
         ["902", "GS-E2E-2", "E2E-2"],
-      ])
+      ] as const)
         await tx`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, payment, raw)
           values (${`creditnote/${id}`}, 'sevdesk', ${runId}, 'creditnote', 'einnahme', ${number}, '2019-03-10', 'open', 'Erfundene Agentur', -10000, -1900, -11900,
-          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id!, accountingTypeId!))})`;
+          '[{"rate":1900,"net":-10000,"tax":-1900}]', '[]', '{"status":"open","openAmount":-11900,"paidDate":null,"items":[]}', ${tx.json(note(id, accountingTypeId))})`;
     });
     await go("/archiv?ansicht=belege&jahr=2019");
     await expect(page.getByRole("link", { name: /GS-E2E-1/ })).toContainText("Ausgabe-Gutschrift");

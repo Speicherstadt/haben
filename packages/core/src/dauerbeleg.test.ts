@@ -351,7 +351,7 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
       "Position 1: Eine Fläche gibt es nur an einem Privatanteil",
     );
     expect(dauerbelegProbleme({ ...vorlage, amounts: [{ ...miete, category: "telefon" }, entnahme] })).toContain(
-      "Position 2: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume",
+      "Position 2: Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
     );
   });
 

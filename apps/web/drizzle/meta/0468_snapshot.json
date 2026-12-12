@@ -1,5 +1,5 @@
 {
-  "id": "7c30f404-f199-4a8c-ae3b-c5d79d5ef8c0",
+  "id": "86978d93-6856-4a67-bf8d-6ecd5bae091d",
   "prevId": "f7b26bb6-5a05-40a1-b38d-e5894fd1eb53",
   "version": "7",
   "dialect": "postgresql",
@@ -12488,12 +12488,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "ig_advance_on_delivery": {
-          "name": "ig_advance_on_delivery",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
         "payment_term_days": {
           "name": "payment_term_days",
           "type": "smallint",
@@ -13322,7 +13316,7 @@
         },
         "invoices_exempt_rule": {
           "name": "invoices_exempt_rule",
-          "value": "\"invoices\".\"exempt_rule\" is null or (\"invoices\".\"exempt_rule\" = 'leistung' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"tax_treatment\" in ('steuerfrei', 'ausfuhr'))"
+          "value": "\"invoices\".\"exempt_rule\" is null or (\"invoices\".\"exempt_rule\" = 'leistung' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"tax_treatment\" in ('steuerfrei', 'ausfuhr', 'steuerfrei_vorsteuer'))"
         },
         "invoices_replaces_invoice": {
           "name": "invoices_replaces_invoice",

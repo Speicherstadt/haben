@@ -1172,6 +1172,68 @@ test("Direkt buchen als nicht steuerbare Einnahme: ohne Steuersatz, auch nach We
   await expect(panel.getByText("Direkt: Nicht steuerbare Einnahme")).toBeVisible();
 });
 
+test("Steuerfreie Erlöse mit Befreiungsvorschrift und Leistungsdatum direkt buchen (#1216)", async () => {
+  const zahlungstag = day(0);
+  const leistungstag = day(-1);
+  const csv =
+    "\ufeff" +
+    `"Girokonto";"DE45 1203 0000 1234 5678 90"\n""\n` +
+    `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
+    `"${dkb(zahlungstag)}";"${dkb(zahlungstag)}";"Gebucht";"Erika Beispiel";"Max Mustermann";"Heilbehandlung Praxis 1216";"Eingang";"";"150,00";"";"";""\n`;
+  await go("/bank");
+  await page
+    .locator('input[type=file][aria-label="Kontoauszugsdateien"]')
+    .setInputFiles([{ name: "heilbehandlung.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+  const umsatz = page.getByRole("region", { name: "Umsätze", exact: true }).getByRole("link", { name: /Heilbehandlung Praxis 1216/ });
+  await umsatz.click();
+  await expect(page).toHaveURL(/[?&]umsatz=[0-9a-f-]{36}/);
+  await gehe(page, page.url());
+
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  if (await panel.getByRole("button", { name: "Direkt buchen" }).isVisible()) await panel.getByRole("button", { name: "Direkt buchen" }).click();
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  await waehleKategorie(panel.getByRole("combobox", { name: "Kategorie", exact: true }), "steuerfrei");
+  await expect(panel.getByRole("combobox", { name: "Steuersatz" })).toHaveCount(0);
+
+  const befreien = panel.getByLabel("Befreiungsvorschrift (§ 4 Nr.)", { exact: true });
+  const buchstabe = panel.getByLabel("Buchstabe (falls vorhanden)");
+  const leistungsdatum = panel.getByLabel("Leistungsdatum", { exact: true });
+  const buchen = panel.getByRole("button", { name: "Buchen", exact: true });
+  await buchen.click();
+  await expect(befreien).toBeFocused();
+  await befreien.fill("8");
+  await buchstabe.fill("a");
+  await buchen.click();
+  await expect(leistungsdatum).toBeFocused();
+  await leistungsdatum.fill(leistungstag);
+  await buchen.click();
+  const hilfsumsatz = panel.getByLabel("Hilfsumsatz (§ 19 Abs. 2 UStG)", { exact: true });
+  await expect(hilfsumsatz).toBeFocused();
+  await expect(hilfsumsatz).toHaveAttribute("aria-invalid", "true");
+  await hilfsumsatz.click();
+  await panel.getByRole("option", { name: "Nein", exact: true }).click();
+  await befreien.fill("14");
+  const vorschlag = panel.getByRole("table", { name: "Buchungsvorschlag" });
+  await expect(vorschlag.getByRole("row")).toHaveCount(2);
+  await expect(vorschlag).toContainText(/8100|4100/);
+  await expect(vorschlag).toContainText("150,00");
+  const vollzahlung = panel.getByRole("checkbox", { name: "Mit diesem Betrag vollständig bezahlt" });
+  await buchen.click();
+  await expect(vollzahlung).toBeFocused();
+  await vollzahlung.check();
+  const betrag = panel.getByLabel("Betrag", { exact: true });
+  await betrag.fill("75,00");
+  await expect(vollzahlung).not.toBeChecked();
+  await buchen.click();
+  await expect(vollzahlung).toBeFocused();
+  await betrag.fill("150,00");
+  await vollzahlung.check();
+  await buchen.click();
+  await gehe(page, "/bank?filter=alle");
+  await umsatz.click();
+  await expect(panel.getByText(/Steuerfreie Erlöse \(§ 4 Nr\. 14 a\).*Leistung am/)).toBeVisible();
+});
+
 /** Beleg mit abweichender IBAN aus dem Test unten, für die Prüfung mit axe */
 let ibanBeleg = "";
 
@@ -1402,15 +1464,15 @@ test("Neuer Lieferant aus der E-Rechnung: Anschrift vorbelegt, IBAN nur als Vors
   // Rücktaste und Entf auf dem Leerzeichen einer Gruppe nähmen nur es weg, und die Umformung stellte es sofort
   // wieder her: Stattdessen fällt die Ziffer davor (Rücktaste) beziehungsweise dahinter (Entf). Getippt bleibt
   // die Schreibmarke hinter der neuen Ziffer, obwohl ein Leerzeichen in die Gruppe rückt.
-  await iban.evaluate((el) => el.setSelectionRange(5, 5));
+  await iban.evaluate((el: HTMLInputElement) => el.setSelectionRange(5, 5));
   await iban.press("Backspace");
   await expect(iban).toHaveValue("DE01 2030 0000 0002 0205 1");
   await expect(iban).toHaveJSProperty("selectionStart", 3);
-  await iban.evaluate((el) => el.setSelectionRange(4, 4));
+  await iban.evaluate((el: HTMLInputElement) => el.setSelectionRange(4, 4));
   await iban.press("Delete");
   await expect(iban).toHaveValue("DE01 0300 0000 0020 2051");
   await expect(iban).toHaveJSProperty("selectionStart", 5);
-  await iban.evaluate((el) => el.setSelectionRange(5, 5));
+  await iban.evaluate((el: HTMLInputElement) => el.setSelectionRange(5, 5));
   await iban.press("5");
   await expect(iban).toHaveValue("DE01 5030 0000 0002 0205 1");
   await expect(iban).toHaveJSProperty("selectionStart", 6);
@@ -1779,7 +1841,7 @@ test("Direkt buchen: Mahngebühren an Lieferanten (gezahlt) sind Aufwand ohne Vo
 test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und Name, gebucht wird darauf (#270)", async () => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    const [{ kontenrahmen }] = await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`;
+    const { kontenrahmen } = (await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`)[0]!;
     // 4950 ist im SKR03 das Systemkonto für Rechts- und Beratungskosten; 4985 ist frei
     const nummer = kontenrahmen === "SKR03" ? "4985" : "6985";
     // Das Anlegen eigener Konten ist in belege-steuern-belege.spec.ts im Browser geprüft; hier zählt der Bankdialog
@@ -1831,7 +1893,7 @@ test("Direkt buchen auf ein eigenes Aufwandskonto: die Auswahl nennt Nummer und 
 
 test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung steht im Kontenblatt, danach ist es fest (#1853)", async () => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const [{ kontenrahmen }] = await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`.finally(() => sql.end());
+  const { kontenrahmen } = (await sql<{ kontenrahmen: string }[]>`select kontenrahmen from company`.finally(() => sql.end()))[0]!;
   const sachkonto = kontenrahmen === "SKR03" ? "1201" : "1801";
   await go("/bank");
   await kontoVerbinden(page, "Konto ohne Abruf anlegen");

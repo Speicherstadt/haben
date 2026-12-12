@@ -203,9 +203,12 @@ export async function neuenLieferantenOeffnen(page: Page, text?: string): Promis
   await footerAction(page, text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen`).click();
 }
 
-/** Klappt „Weitere Angaben“ am Beleg (USt-IdNr., Fällig am, Leistung, Währung, Notiz) oder am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind */
+/**
+ * Klappt „Steuer und Währung“ am Beleg (USt-IdNr., Währung, Vorsteueranteil; ein Abschnitt im Accordion unter den
+ * Positionen) oder „Weitere Angaben“ am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind
+ */
 export async function weitereAngabenOeffnen(page: Page): Promise<void> {
-  const bereich = page.locator("details.weitere-angaben");
+  const bereich = page.locator("details.weitere-angaben, details:has(> summary > #steuer-und-waehrung)");
   if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
   // Nur die eigene Überschrift: Darin steht etwa „Abweichend je Steuersatz“ mit eigenem <summary>
   await bereich.locator(":scope > summary").click();
@@ -249,7 +252,7 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
   await kundeWaehlen(page, rechnung.customer);
   await page.getByLabel("Rechnungsdatum").fill(rechnung.date);
   for (const [i, [description, quantity, price]] of rechnung.lines.entries()) {
-    if (i > 0) await page.getByRole("button", { name: "Position hinzufügen" }).click();
+    if (i > 0) await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
     await enterFreeText(bezeichnungFeld(page, i + 1), description);
     await page.getByLabel(`Menge Position ${i + 1}`).fill(quantity);
     await page.getByLabel(new RegExp(`Einzelpreis (?:netto |brutto )?Position ${i + 1}`)).fill(price);
@@ -325,14 +328,21 @@ export async function axeVerstoesse(page: Page, rules?: string[]): Promise<strin
 /**
  * Prüft Seiten mit den Daten eines Durchlaufs wie barrierefreiheit.spec.ts und seiten.spec.ts: WCAG 2.2 AA am Desktop
  * und am Handy, auf dem Handy kein waagrechtes Scrollen. Die beiden sehen nur die Daten von app.spec.ts, also leere
- * Listen für alles, was die übrigen Durchläufe anlegen.
+ * Listen für alles, was die übrigen Durchläufe anlegen. `unten` prüft jede Ansicht ganz unten gerollt: Auf langen Seiten
+ * stellt der Router nach dem Neuladen sonst die alte Lage wieder her, und was dann halb unter dem Seitenkopf oder der
+ * Aktionsleiste am Handy liegt, meldet axe als zu kleines Ziel (target-size), je nach Lage ein anderes.
  */
-export async function ohneAxeVerstoesse(page: Page, paths: string[]): Promise<void> {
+export async function ohneAxeVerstoesse(page: Page, paths: string[], { unten = false }: { unten?: boolean } = {}): Promise<void> {
+  const rollen = async () => {
+    if (unten) await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  };
   for (const path of paths) {
     await page.setViewportSize(DESKTOP);
     await gehe(page, path);
+    await rollen();
     expect.soft(await axeVerstoesse(page), `Desktop ${path}`).toEqual([]);
     await page.setViewportSize(HANDY_AXE);
+    await rollen();
     expect.soft(await axeVerstoesse(page), `Handy ${path}`).toEqual([]);
     await page.setViewportSize(HANDY_BREITE);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

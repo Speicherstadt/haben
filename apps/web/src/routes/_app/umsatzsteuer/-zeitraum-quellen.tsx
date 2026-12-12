@@ -39,7 +39,7 @@ export function SourcesToggle({
         ].join(", ");
   return (
     <button type="button" className="kz-sources-toggle" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
-      <span aria-hidden="true">{open ? "▾" : "▸"}</span> {summary}
+      {summary}
     </button>
   );
 }

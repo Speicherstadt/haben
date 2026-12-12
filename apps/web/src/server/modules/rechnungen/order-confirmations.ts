@@ -156,6 +156,8 @@ const summaryColumns = {
   externalId: table.externalId,
   createdAt: table.createdAt,
   customer: sql<string>`${table.document} #>> '{buyer,name}'`,
+  // Beträge stehen in der Währung des Belegs; alte Bestätigungen ohne Feld sind in Euro (#516)
+  currency: sql<string>`coalesce(${table.document} #>> '{currency}', 'EUR')`,
   net: sql<number>`(${table.document} #>> '{totals,net}')::bigint`.mapWith(Number),
   gross: sql<number>`(${table.document} #>> '{totals,gross}')::bigint`.mapWith(Number),
 };
@@ -246,6 +248,7 @@ export async function confirmationQuotePreview(id: string) {
     id,
     number: quote.number,
     customer: doc.buyer.name,
+    currency: doc.currency ?? "EUR",
     gross: doc.totals.gross,
     lines: doc.lines,
     selection: choices,

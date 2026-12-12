@@ -18,7 +18,7 @@ Den Menüpunkt **Artikel** blendest du unter [Einstellungen › Bereiche](einric
 - **Aus dem Katalog einfügen** im Editor sucht nach Bezeichnung und Artikelnummer und fügt den Artikel mit Menge 1 ein.
 - Ein Klick in die Bezeichnung einer Position zeigt den Katalog. Wählst du einen Treffer, übernimmt die Position Text, Artikelnummer, Einheit, Preis und Steuersatz; die Menge bleibt. Ohne Auswahl bleibt die Bezeichnung freier Text.
 - Unten in der Liste legst du mit **Neuen Artikel anlegen** bzw. **„…“ als neuen Artikel anlegen** einen Artikel an, ohne den Entwurf zu verlassen.
-- Das Lesezeichen-Symbol neben einer Position speichert sie als Artikel.
+- **Als Artikel speichern** im Menü `⋯` einer Position legt sie im Katalog an.
 - **CSV importieren** übernimmt Artikel aus einer Datei, etwa aus Lexware Office ([CSV-Import](csv-import.md#artikel)).
 - Änderungen am Katalog wirken nur auf neue Positionen. Nicht mehr gebrauchte Artikel archivierst du. Über der Liste suchst du nach Bezeichnung, Nummer oder Text. **Archiviert** zeigt die abgelegten Artikel.
 
@@ -36,7 +36,7 @@ Unter **Einstellungen › Rechnungen › Einheiten** legst du weitere Einheiten 
 
 ## Fett, kursiv, unterstrichen und Listen
 
-In der Einleitung, im Text zu einer Position und im Hinweis, ebenso bei Artikeln, Textbausteinen und in Einleitung und Schluss einer Mahnung, gibt es einfache Auszeichnungen:
+Im Kopftext, im Text zu einer Position und im Fußtext, ebenso bei Artikeln, Textbausteinen und in Einleitung und Schluss einer Mahnung, gibt es einfache Auszeichnungen:
 
 | Eingabe | Darstellung |
 | --- | --- |
@@ -69,7 +69,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 | Belegart | Kopftext | Fußtext |
 | --- | --- | --- |
-| Rechnung, Angebot | Einleitung des neuen Entwurfs | Hinweis des neuen Entwurfs |
+| Rechnung, Angebot | Kopftext des neuen Entwurfs | Fußtext des neuen Entwurfs |
 | Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe | Schluss der Stufe |
 | Auftragsbestätigung | Einleitung im Formular; aus einem Angebot, wenn es keine hat | Hinweis im Formular; aus einem Angebot, wenn es keinen hat |
 | Lieferschein | – | Hinweis |
@@ -80,7 +80,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 ### Platzhalter
 
-Haben setzt Platzhalter in Einleitung und Hinweis von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Mahnung und Lieferschein gibt es im Belegtext keine Platzhalter.
+Haben setzt Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen.md#per-e-mail-versenden). In Mahnung und Lieferschein gibt es im Belegtext keine Platzhalter.
 
 | Platzhalter | Wert | gilt in |
 | --- | --- | --- |

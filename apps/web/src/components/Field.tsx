@@ -19,7 +19,8 @@ export interface FieldControlProps {
  * einen Fehler sofort vor, wenn er erst nach einer Aktion erscheint und der Fokus bleibt, etwa eine Antwort des Servers;
  * beim Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit. className und style
  * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
- * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung).
+ * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
+ * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`.
  */
 export function Field({
   label,
@@ -30,6 +31,7 @@ export function Field({
   hideLabel = false,
   className,
   style,
+  id: idProp,
   children,
 }: {
   label: ReactNode;
@@ -40,9 +42,11 @@ export function Field({
   hideLabel?: boolean;
   className?: string;
   style?: CSSProperties;
+  id?: string;
   children: (control: FieldControlProps) => ReactNode;
 }) {
-  const id = useId();
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const description = [describedBy, hintId, errorId].filter(Boolean).join(" ");

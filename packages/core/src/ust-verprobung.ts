@@ -1,6 +1,7 @@
 import { kennzahlenAusJournal, type JournalKennzahl, type JournalZeile } from "./journal-kennzahlen.ts";
 import type { BasisPoints, Cents } from "./money.ts";
 import { ACCOUNTS, inputTaxCode, inputTaxAccount, type Kontenrahmen, type Versteuerung } from "./posting.ts";
+import { istUstVerrechnung } from "./ust-verrechnung.ts";
 
 /*
  * Umsatzsteuer-Verprobung im Journal (#1116): Je Buchung muss die Steuer auf den Steuerkonten zur Bemessungsgrundlage aus
@@ -53,6 +54,8 @@ const PAARE: { art: VerprobungsAbweichung["art"]; satz: BasisPoints & (1900 | 70
 
 /** Was an einer Buchung nicht zur Bemessungsgrundlage passt; leer, wenn alles stimmt */
 export function verprobeBuchung(kontenrahmen: Kontenrahmen, versteuerung: Versteuerung, zeilen: readonly JournalZeile[]): VerprobungsAbweichung[] {
+  // Umbuchung der Steuersalden im Abschluss (#2647): Sie meldet nichts, die Vorsteuer darin hat keine Bemessungsgrundlage
+  if (istUstVerrechnung(kontenrahmen, zeilen)) return [];
   const k = kennzahlenAusJournal(kontenrahmen, versteuerung, [zeilen]);
   const result: VerprobungsAbweichung[] = [];
   for (const { art, satz, bemessung, steuer } of PAARE) {
