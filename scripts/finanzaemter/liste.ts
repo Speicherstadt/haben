@@ -51,6 +51,8 @@ export function leseFinanzamtsliste(xlsx: Uint8Array): Finanzamtsliste {
     .map(([nummer, name]) => [nummer!, name!.replace(/\s+/g, " ").trim()] as const);
   const doppelt = eintraege.map(([nummer]) => nummer).find((nummer, i, alle) => alle.indexOf(nummer) !== i);
   if (doppelt) throw new Error(`Finanzamt ${doppelt} steht doppelt in der Liste`);
+  // Sonst meldete die Prüfung bei einem anderen Aufbau alle Finanzämter als entfallen, und auszug.ts schriebe eine leere Liste
+  if (eintraege.length === 0) throw new Error("Keine Finanzämter in der Liste gefunden (Spalten Finanzamtsnummer, Finanzamtsname)");
   if (!stand) throw new Error("Datenstand der Liste nicht gefunden (Blatt „Allg. Information“)");
   return { stand, finanzaemter: Object.fromEntries([...eintraege].sort(([a], [b]) => a.localeCompare(b))) };
 }
