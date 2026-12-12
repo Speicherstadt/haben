@@ -702,7 +702,8 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
       // sie nach Netto (1.685 × 3.360 / 4.213 = 1.344,03 → 1.344 und 1.685 × 853 / 4.213 = 341,97 → 341), was nach B2
       // 40 % ergibt — oder, wenn der Rest anders fällt, gar keinen Wert. Mit Verweis je Zeile trägt jede Entnahme ihre
       // eigene Rechnung: 3.360 + 638 = 3.998 brutto zu 40 % = 1.599 − 255 Steuer = 1.344; 853 + 162 = 1.015 zu 40 %
-      // = 406 − 65 = 341. Beide ergeben genau 40 %.
+      // = 406 − 65 = 341. Beide ergeben genau 40 %. Seit #3035 rundet der Auslesepfad je Steuersatz aus der Summe
+      // (bruttoAnteileGruppe); hier fällt der Cent wie bisher, jede Zeile rechnet weiter auf 40 % zurück.
       const ergebnis = positionenModul.positionenAusZeilen(
         [
           { description: "Internet", taxRate: 1900 as const, net: 3360 },
@@ -723,6 +724,25 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
         ["Telefon", 853, 162],
       ]);
       expect(gesamt.map((z, i) => privatanteilInProzent(z, entnahmen[i]!))).toEqual([40, 40]);
+    });
+
+    it("rundet den Privatanteil im Auslesepfad je Steuersatz, nicht je Zeile (#3035)", () => {
+      // 11 Zeilen à 117,03 € (98,34 + 18,69) und 2 à 117,01 € (98,33 + 18,68) zu 19 %, zusammen 1.521,35 €; 81,25 % privat
+      // sind 81,25 % von 1.521,35 € = 1.236,0968… → 1.236,10 €. Je Zeile gerundet ergäben die 13 Entnahmen 1.236,13 €.
+      const zeilen = [
+        ...Array.from({ length: 11 }, (_, i) => ({ description: `Miete ${i + 1}`, taxRate: 1900 as const, net: 9_834 })),
+        ...Array.from({ length: 2 }, (_, i) => ({ description: `Miete ${i + 12}`, taxRate: 1900 as const, net: 9_833 })),
+      ];
+      const ergebnis = positionenModul.positionenAusZeilen(zeilen, { ...altbeleg(81.25), category: "miete" as const }, [
+        { taxRate: 1900 as const, net: 127_840, tax: 24_295 },
+      ]);
+      const entnahmen = ergebnis.filter((p) => p.category === "privatentnahme");
+      const summe = (feld: "net" | "tax") => entnahmen.reduce((s, p) => s + p[feld], 0);
+      expect(entnahmen).toHaveLength(13);
+      // Einmal aus der Summe: 1.038,70 € Netto und 197,40 € Steuer, zusammen 1.236,10 € (je Zeile 1.038,68 / 197,45)
+      expect([summe("net"), summe("tax")]).toEqual([103_870, 19_740]);
+      // Jede Zeile bleibt höchstens einen Cent neben ihrem genauen Anteil von 9.508,69 cent
+      expect(entnahmen.map((p) => p.net + p.tax)).toEqual([9_507, ...Array.from({ length: 7 }, () => 9_509), ...Array.from({ length: 5 }, () => 9_508)]);
     });
 
     it("50 erkannte Zeilen mit Privatanteil ergeben 100 Positionen, die sich wieder speichern lassen (Review #2467)", async () => {

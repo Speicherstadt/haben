@@ -352,11 +352,15 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
     expect(jeZeile).toEqual([null, allocation]);
   });
 
-  it("rundet zwei Positionen desselben Satzes einmal aus der Summe (#3035)", () => {
+  // Funktionsprobe, keine speicherbare Vorlage: Zwei Zeilen desselben Satzes weist das Formular ab („Jeder Steuersatz nur
+  // einmal je Kategorie.", dauerbelegProbleme) — zwei Flächenzeilen sind beide `privatentnahme|1900`. Ein Dauerbeleg bleibt
+  // deshalb eine Zeile je Satz, und die Gruppenrundung ist dort folgenlos. Geprüft wird hier `flaechenBetraege` selbst: Seine
+  // `flaechenTeile` tragen dieselbe Gruppenregel wie der Beleg (docs/adr/privatanteil-rundung.md).
+  it("rundet zwei Flächenzeilen desselben Satzes einmal aus der Summe (#3035, Funktionsprobe)", () => {
     const ZWEITE = "cccccccc-3333-4333-8333-333333333333";
     const DRITTE = "dddddddd-4444-4444-8444-444444444444";
     const achtel = { business: "12", total: "64" };
-    // Zwei Mieten à 12,08 € brutto zu 19 %, jede zu 81,25 % privat: je Position 9,815 € = 9,82 €, über die Summe 9,81 €
+    // Zwei Zeilen à 12,08 € brutto zu 19 %, jede zu 81,25 % privat: je Position 9,815 € = 9,82 €, über die Summe 9,81 €
     const { betraege } = flaechenBetraege(
       [
         { taxRate: 1900 as const, net: 1_015, tax: 193 },

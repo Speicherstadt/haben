@@ -7,7 +7,8 @@ description: >-
 
 # Entscheidung: Rundung des Privatanteils
 
-**Status:** umgesetzt, Entscheidung des Maintainers vom 30.11.2026 nach Vorgabe der Steuerberatung.
+**Status:** umgesetzt, Entscheidung des Maintainers vom 30.11.2026 nach Vorgabe der Steuerberatung. Die Rundungsgruppe
+aus dem Nachtrag (12.12.2026) ist eine Festlegung von Haben; die Steuerberatung hat sie nicht vorgegeben.
 **Bezug:** [Belege aus Positionen](belege-positionen.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [#1975](https://github.com/Speicherstadt/haben/issues/1975).
 **Fortsetzung:** [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md) (08.12.2026) ändert, welchen Satz ein Feld annimmt, und ersetzt den Punkt zu UStAE 15.17 Abs. 3 Satz 6 unter „Offen“. Die Rundung B2 und die Cent-Regeln hier bleiben.
 **Nachtrag:** Die Rundungsgruppe ist seit [#3035](https://github.com/Speicherstadt/haben/issues/3035) der Steuersatz, nicht die Zeile (unten).
@@ -17,7 +18,7 @@ description: >-
 **Entscheidung (Weg B2):**
 
 - **Brutto der Entnahme** = kaufmännisch gerundeter Anteil am Brutto der Position — seit #3035 am Brutto der Gruppe, das sind die Positionen eines Steuersatzes (Nachtrag unten).
-- **Steuer der Entnahme** = kaufmännisch gerundeter Anteil an der Steuer der Position.
+- **Steuer der Entnahme** = kaufmännisch gerundeter Anteil an der Steuer der Gruppe (bei einer Position: ihrer Steuer).
 - **Netto der Entnahme** = Brutto minus Steuer.
 - **Betrieblich** ist jeweils der Rest; abziehbar ist die Steuer laut Rechnung minus die Steuer der Entnahme.
 - Beide Wege rechnen so: der Prozentsatz je Satz (`positionenAusSaetzen`, `positionenAusZeilen`) und das Abspalten einer Position (`privatanteilAbspalten`). Die Regel steht einmal in `bruttoAnteile` (`packages/core/src/beleg-anteile.ts`).
@@ -75,13 +76,15 @@ Beispiel für die Mehrdeutigkeit: Bei 6,31 USD netto und 1,20 USD Steuer ergeben
 **Nachtrag vom 12.12.2026: Die Rundungsgruppe ist der Steuersatz, nicht die Zeile (#3035)**
 
 Oben steht das Brutto „der Position“, gerechnet hat Haben je Zeile. An einem Beleg mit mehreren Positionen desselben Satzes
-hängt die EÜR-Zeile damit davon ab, in wie viele Zeilen der Beleg geschnitten ist. Nachbau der Abnahme (13 Positionen à
-117,03 € brutto zu 19 %, Fläche 12 von 64 qm, also 81,25 % privat): je Position 1.236,13 € private Entnahme, über die Summe
-1.236,10 € — 2 Cent im Netto der Entnahme und 5 Cent in der Vorsteuer. Über einen Prozentwert am Beleg gerechnet ändert sich
-nichts: `documentPosting` teilt je Satz und trifft die Summe.
+hängt die EÜR-Zeile damit davon ab, in wie viele Zeilen der Beleg geschnitten ist. Nachbau der Abnahme (11 Positionen à
+117,03 € und 2 à 117,01 € brutto zu 19 %, zusammen 1.521,35 €, Fläche 12 von 64 qm, also 81,25 % privat): je Position
+gerundet 1.236,13 € private Entnahme (1.038,68 € Netto, 197,45 € Steuer), über die Summe 1.236,10 € (1.038,70 € und
+197,40 €) — 2 Cent mehr Netto und 5 Cent weniger Vorsteuer. Über einen Prozentwert am Beleg gerechnet ändert sich nichts:
+`documentPosting` teilt je Satz und trifft die Summe.
 
 **Entscheidung:** Die Rundungsgruppe ist der Steuersatz. Gerundet wird einmal aus der Summe der Gruppe — Brutto der Entnahme
-round(Summe Brutto × p), Steuer round(Summe Steuer × p), Netto die Differenz —, dann verteilt Haben nach dem größten Rest:
+round(Summe der genauen Anteile am Brutto: je Zeile `prozent` × Brutto oder `teil/gesamt` × Brutto, als Bruch addiert),
+Steuer round(Summe der genauen Anteile an der Steuer), Netto die Differenz —, dann verteilt Haben nach dem größten Rest:
 Jede Position bekommt ihren abgerundeten Anteil, die fehlenden Cent die Positionen mit dem größten Rest, bei Gleichstand die
 betragsmäßig größere, dann die frühere. Die Summe trifft den Anteil des Gesamtbetrags, und keine Position weicht mehr als
 einen Cent ab. Eine Gruppe mit einer Position ist die bisherige Rechnung; gemischte Vorzeichen in einem Satz rechnet weiter
@@ -91,14 +94,16 @@ jede Zeile für sich.
 und 8 verlangen eine sachgerechte, überprüfbare Schätzung des nichtunternehmerischen Teils. Maßstab ist der Anteil am
 Gesamtbetrag — die Fläche oder der Prozentsatz —, nicht die Zeilenzahl der Abrechnung: 81,25 % von 1.521,35 € sind
 1.236,10 €, nicht 1.236,13 €, nur weil die Miete in 13 Zeilen abgerechnet ist. Eine gesetzliche Rundungsregel für den Betrag
-gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben; GoBD verlangt
-Nachvollziehbarkeit und eine einheitliche Methode, und die Zahl folgt so aus Betrag und Schlüssel statt aus dem Zuschnitt des
-Belegs.
+gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben. Die GoBD verlangen,
+dass Buchungen für einen sachverständigen Dritten nachvollziehbar und nachprüfbar sind (BMF-Schreiben vom 28.11.2019,
+BStBl I S. 1269, Abschnitt 3.1); eine einheitliche Methode ist Habens Weg dorthin. Die Zahl folgt so aus Betrag und Schlüssel
+statt aus dem Zuschnitt des Belegs.
 
 **Wo die Regel steht:** `bruttoAnteileGruppe` (`packages/core/src/beleg-anteile.ts`), `bruttoAnteile` ist die Gruppe mit
 einer Position. Sie rechnen `flaechenTeile` (Fläche, Dauerbeleg-Vorlage), `positionenInEuro` (Fremdwährung), das Belegformular
-(`entnahmenVon` in `-beleg-privatanteil.ts`, gespeichert über `positionenFuerSpeichern`) und die Anzeige der Unterzeilen, die
-damit zeigt, was gespeichert wird.
+(`entnahmenVon` in `-beleg-privatanteil.ts`, gespeichert über `positionenFuerSpeichern`), die Anzeige der Unterzeilen, die
+damit zeigt, was gespeichert wird, und der Auslesepfad (`positionenAusZeilen` in `positionen.ts`, der die Entnahmen je
+Steuersatz aus der Summe rundet).
 
 **Folgen:**
 
@@ -113,8 +118,18 @@ damit zeigt, was gespeichert wird.
   dem Punkt abgelöst, dass der Cent der Entnahme aus ihrer Position folgt: Er folgt der Gruppe; der Rundungscent der Steuer
   einer Position bleibt gespeichert.
 
-**Bekannte Grenze:** Eine Zeile, deren Anteil einzeln auf 0 Cent rundet, kann in einer Gruppe einen Cent bekommen;
-`anteilFehler` (`-beleg-privatanteil.ts`) prüft weiter je Zeile und weist sie mit „ergeben gerundet 0 Cent“ ab.
+**Bekannte Grenzen:**
+
+- Eine Zeile, deren Anteil einzeln auf 0 Cent rundet, kann in einer Gruppe einen Cent bekommen; `anteilFehler`
+  (`-beleg-privatanteil.ts`) prüft weiter je Zeile und weist sie mit „ergeben gerundet 0 Cent“ ab. Umgekehrt kann eine
+  Zeile, die einzeln 1 Cent trägt, in der Gruppe auf 0 Cent kommen, ohne dass die Prüfung das meldet. Beides bleibt
+  innerhalb der Zusage von einem Cent je Zeile.
+- Die Unterzeile nennt den Prozentsatz ihrer eigenen Zeile (`prozentAnzeige`) und den Betrag den der Gruppe. Weicht der
+  Gruppen-Cent ab, stehen dort ein Prozentsatz und ein Betrag, die zusammen einen Cent neben dem genauen Anteil der Zeile
+  liegen.
+- Ein Dauerbeleg bleibt eine Zeile je Satz und Kategorie: `dauerbelegProbleme` weist „Jeder Steuersatz nur einmal je
+  Kategorie.“ ab, und zwei Flächenzeilen desselben Satzes sind beide `privatentnahme|1900`. Eine Vorlage trägt je Gruppe
+  also eine Zeile; `flaechenBetraege` ist für mehrere gerüstet, über das Formular ist der Fall nicht erreichbar.
 
 **Offen:**
 

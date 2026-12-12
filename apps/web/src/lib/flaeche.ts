@@ -61,16 +61,6 @@ export function flaecheAlsAllocation(f: FlaecheText): Allocation | null {
 }
 
 /**
- * Die Entnahme aus der Fläche, aus dem ganzen Betrag der Position (flaechenTeile, B2); null, solange etwas fehlt.
- * Eine Zeile allein ist eine Rundungsgruppe von einer (#3035); wo mehrere Zeilen eines Steuersatzes zusammenkommen, rechnet
- * `entnahmenAusFlaeche` sie gemeinsam.
- */
-export function entnahmeAusFlaeche(netto: { net: number; tax: number } | undefined, f: FlaecheText): { net: number; tax: number } | null {
-  const allocation = flaecheAlsAllocation(f);
-  return allocation && netto ? (flaechenTeile([{ betrag: netto, allocation }])[0]?.private ?? null) : null;
-}
-
-/**
  * Die Zeilen einer Vorlage, wie `entnahmenAusFlaeche` sie braucht: der ganze Betrag der Ausgangsposition und ihr Satz.
  * Eine Unterzeile ohne Ausgangsposition bleibt ohne Betrag.
  */

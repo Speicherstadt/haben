@@ -98,32 +98,58 @@ interface Restzeile {
  * fehlenden Cent die Zeilen mit dem größten Rest — bei Gleichstand die betragsmäßig größere, dann die frühere. `von` und
  * `bis` halten jede Zeile in ihrem Bereich; was über den Bereich hinausgeht, tragen die übrigen.
  */
+function reiheNachRest(richtung: Cents, teile: readonly Cents[], reste: readonly bigint[], zeilen: readonly Restzeile[]): number[] {
+  return zeilen
+    .map((_, i) => i)
+    .filter((i) => (richtung > 0 ? teile[i]! < zeilen[i]!.bis : teile[i]! > zeilen[i]!.von))
+    .sort((a, b) => {
+      const rest = richtung > 0 ? reste[b]! - reste[a]! : reste[a]! - reste[b]!;
+      if (rest !== 0n) return rest > 0n ? 1 : -1;
+      const nachBetrag = Math.abs(zeilen[b]!.betrag) - Math.abs(zeilen[a]!.betrag);
+      return nachBetrag !== 0 ? nachBetrag : a - b;
+    });
+}
+
+const platz = (richtung: Cents, teile: readonly Cents[], zeilen: readonly Restzeile[], i: number): Cents =>
+  richtung > 0 ? zeilen[i]!.bis - teile[i]! : teile[i]! - zeilen[i]!.von;
+
+/**
+ * Gibt den Rest aus (#3035): Innerhalb einer Runde bekommt jede Zeile mit Platz einen Cent, danach entscheidet die neue
+ * Lage die Reihenfolge neu. Volle Runden, in denen keine Zeile an ihre Grenze stößt, gehen auf einmal; so endet der
+ * Aufruf, sobald keine Zeile mehr Platz hat.
+ */
+function verteileRest(offen: Cents, teile: readonly Cents[], reste: readonly bigint[], zeilen: readonly Restzeile[]): Cents[] {
+  if (offen === 0) return [...teile];
+  const richtung = Math.sign(offen);
+  const reihe = reiheNachRest(richtung, teile, reste, zeilen);
+  // Keine Zeile hat mehr Platz: der Rest bleibt, wo er ist
+  if (reihe.length === 0) return [...teile];
+  const voll = Math.min(Math.floor(Math.abs(offen) / reihe.length), Math.min(...reihe.map((i) => platz(richtung, teile, zeilen, i))));
+  const zwischen = [...teile];
+  reihe.forEach((i) => {
+    zwischen[i] = zwischen[i]! + richtung * voll;
+  });
+  const uebrig = offen - richtung * voll * reihe.length;
+  if (uebrig === 0) return zwischen;
+  // Ein Rest, der kürzer ist als die Reihe, geht an die ersten Zeilen mit Platz und ist damit aufgebraucht
+  const naechste = reiheNachRest(richtung, zwischen, reste, zeilen).slice(0, Math.abs(uebrig));
+  naechste.forEach((i) => {
+    zwischen[i] = zwischen[i]! + richtung;
+  });
+  return verteileRest(uebrig - richtung * naechste.length, zwischen, reste, zeilen);
+}
+
+/**
+ * Verteilt `ziel` Cent auf Zeilen nach ihren genauen Anteilen (#3035): Jede bekommt ihren abgerundeten Anteil, die
+ * fehlenden Cent die Zeilen mit dem größten Rest — bei Gleichstand die betragsmäßig größere, dann die frühere. `von` und
+ * `bis` halten jede Zeile in ihrem Bereich; was über den Bereich hinausgeht, tragen die übrigen.
+ */
 function verteileNachRest(ziel: Cents, zeilen: readonly Restzeile[]): Cents[] {
   const nenner = zeilen.reduce((d, z) => (d / ggt(d, z.bruch.nenner)) * z.bruch.nenner, 1n);
   const zaehler = zeilen.map((z) => z.bruch.zaehler * (nenner / z.bruch.nenner));
   const reste = zaehler.map((z) => z % nenner);
   const teile = zaehler.map((z, i) => Math.min(Math.max(Number((z - reste[i]!) / nenner), zeilen[i]!.von), zeilen[i]!.bis));
-  let offen = ziel - teile.reduce((summe, teil) => summe + teil, 0);
-  while (offen !== 0) {
-    const richtung = Math.sign(offen);
-    const reihe = zeilen
-      .map((_, i) => i)
-      .filter((i) => (richtung > 0 ? teile[i]! < zeilen[i]!.bis : teile[i]! > zeilen[i]!.von))
-      .sort((a, b) => {
-        const rest = richtung > 0 ? reste[b]! - reste[a]! : reste[a]! - reste[b]!;
-        if (rest !== 0n) return rest > 0n ? 1 : -1;
-        const nachBetrag = Math.abs(zeilen[b]!.betrag) - Math.abs(zeilen[a]!.betrag);
-        return nachBetrag !== 0 ? nachBetrag : a - b;
-      });
-    // Keine Zeile hat mehr Platz: der Rest bleibt, wo er ist
-    if (reihe.length === 0) break;
-    for (const i of reihe) {
-      if (offen === 0) break;
-      teile[i] = teile[i]! + richtung;
-      offen -= richtung;
-    }
-  }
-  return teile;
+  return verteileRest(ziel - teile.reduce((summe, teil) => summe + teil, 0), teile, reste, zeilen);
 }
 
 /** B2 mit dem Verhältnis zweier Bruttobeträge in Belegwährung, ohne Zwischenrundung auf Prozent. */
