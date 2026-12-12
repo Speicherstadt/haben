@@ -98,7 +98,7 @@ test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an 
   await expect(rabatt).toHaveValue("");
 });
 
-test("Betrag und Rabatt der direkten Bestätigung bleiben nebeneinander lesbar", async () => {
+test("Betrag und Rabatt der direkten Bestätigung stehen breit nebeneinander und schmal untereinander", async () => {
   await go("/auftragsbestaetigungen/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
   await artikelInPosition(page, 1, "Katalograbatt Wartung");
@@ -108,9 +108,19 @@ test("Betrag und Rabatt der direkten Bestätigung bleiben nebeneinander lesbar",
   const betrag = page.locator(".line-row .line-net-value").first();
   await expect(betrag).toHaveText("540,00 €");
   const vorher = page.viewportSize()!;
-  await page.setViewportSize({ width: 900, height: 900 });
-  const feld = (await rabatt.boundingBox())!;
-  expect(feld.x + feld.width).toBeLessThanOrEqual((await betrag.boundingBox())!.x);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const breit = (await rabatt.boundingBox())!;
+  expect(breit.x + breit.width).toBeLessThanOrEqual((await betrag.boundingBox())!.x);
+  for (const width of [900, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(async () => {
+        const feld = (await rabatt.boundingBox())!;
+        return (await betrag.boundingBox())!.y - (feld.y + feld.height);
+      })
+      .toBeGreaterThanOrEqual(0);
+    await expect(betrag).toHaveText("540,00 €");
+  }
   await page.setViewportSize(vorher);
 });
 

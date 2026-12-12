@@ -1,5 +1,5 @@
 import { computeInvoiceTotals, formatEuro, groupedQuoteLineNumbers, discountedLineAmount, lineSubtotals, type PriceMode } from "@haben/core";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { insertCatalogLine, lineWithArticle, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
 import { type ArticleOption, CatalogCombobox } from "./ArticleCombobox.tsx";
@@ -20,7 +20,7 @@ import type { TextBlockOption } from "./TextBlockField.tsx";
  * Positionsrabatte, die Serie nicht.
  */
 
-export function LinesCard(props: {
+type LinesCardProps = {
   lines: LineState[];
   setLines: (update: (prev: LineState[]) => LineState[]) => void;
   parsed: ParsedLine[];
@@ -55,10 +55,27 @@ export function LinesCard(props: {
   preisHinweis?: string;
   /** Name der letzten Summe, etwa „Gesamtbetrag“ */
   summe: string;
-}) {
-  const { lines, setLines, parsed, priceMode, texte, catalog } = props;
-  const fromCatalog = (line: LineState, article: ArticleOption) =>
-    lineWithArticle(line, article, texte.contactId ?? "", catalog?.language ?? "de", priceMode, props.special ? 0 : null);
+};
+
+/** Einfügen in eine bestehende Position oder über den Knopf unter der Liste. Die Serie hat keinen Katalog. */
+function catalogSelection({ catalog, setLines, texte, priceMode, special }: LinesCardProps, key?: number) {
+  if (!catalog) return undefined;
+  return {
+    articles: catalog.articles,
+    onPick(article: ArticleOption) {
+      const fill = (line: LineState) => lineWithArticle(line, article, texte.contactId ?? "", catalog.language, priceMode, special ? 0 : null);
+      if (key !== undefined) {
+        setLines((prev) => prev.map((line) => (line.key === key ? fill(line) : line)));
+      } else {
+        const line = fill(newLine(undefined));
+        setLines((prev) => insertCatalogLine(prev, line));
+      }
+    },
+  };
+}
+
+export function LinesCard(props: LinesCardProps) {
+  const { lines, setLines, parsed, priceMode, texte } = props;
   const grossPrices = priceMode === "brutto";
   const rahmen = usePositionenBreite(props.arbeitskosten ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB);
   // Seltenes steht als leiser Knopf da, bis es gebraucht wird; was einen Wert hat, bleibt stehen
@@ -114,12 +131,7 @@ export function LinesCard(props: {
             <RecurringLineRow
               key={line.key}
               line={line}
-              catalog={
-                catalog && {
-                  articles: catalog.articles,
-                  onPick: (article) => setLines((prev) => prev.map((current) => (current.key === line.key ? fromCatalog(current, article) : current))),
-                }
-              }
+              catalog={catalogSelection(props, line.key)}
               parsed={parsed[index]!}
               nummer={nummern[index]!}
               special={props.special}
@@ -136,22 +148,7 @@ export function LinesCard(props: {
             />
           )}
         />
-        <Aktionen
-          lines={lines}
-          setLines={setLines}
-          updateLine={updateLine}
-          catalog={
-            catalog?.articles.length ? (
-              <CatalogCombobox
-                articles={catalog.articles}
-                onPick={(article) => {
-                  const line = fromCatalog(newLine(undefined), article);
-                  setLines((prev) => insertCatalogLine(prev, line));
-                }}
-              />
-            ) : null
-          }
-        />
+        <Aktionen lines={lines} setLines={setLines} updateLine={updateLine} catalog={catalogSelection(props)} />
         {props.gegliedert && <GroupedNumberingField lines={lines} checked={grouped} onChange={props.gegliedert.setAn} />}
         <Summen
           geld={formatEuro}
@@ -173,7 +170,7 @@ const MAX_POSITIONEN = 200;
 
 /** Unter den Positionen: neue Position, Überschrift, Zwischensumme; wie im Rechnungseditor (PositionenAktionen) */
 function Aktionen(props: {
-  catalog: ReactNode;
+  catalog: ReturnType<typeof catalogSelection>;
   lines: LineState[];
   setLines: (update: (prev: LineState[]) => LineState[]) => void;
   updateLine: (key: number, patch: Partial<LineState>) => void;
@@ -189,7 +186,7 @@ function Aktionen(props: {
           <Icon name="plus" size={16} /> Position hinzufügen
         </button>
       )}
-      {!voll && props.catalog}
+      {!voll && !!props.catalog?.articles.length && <CatalogCombobox {...props.catalog} />}
       {!voll && (
         <AddButton
           name="Position mit Überschrift hinzufügen"
