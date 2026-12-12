@@ -1,0 +1,1 @@
+ALTER TABLE "invoices" ADD COLUMN "ig_delivery_report_date" date;

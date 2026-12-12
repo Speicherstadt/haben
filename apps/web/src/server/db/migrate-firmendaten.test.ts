@@ -62,10 +62,10 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       expect(await sql`select firmendaten_gespeichert_at from company`).toEqual([{ firmendaten_gespeichert_at: null }]);
       // Spätere Migrationen ergänzen Spalten für Navigation (#504), Vorsteuerabzug (#852), Archivsuche (#617),
       // Gründungsdatum (#717), den Zähler je Kunde (#1426), den Mindestbestand (#1381), die abweichende Postanschrift (#923),
-      // den eigenen Satz unter der Summe (#1211), den Lohn in der Liquiditätsvorschau (#1381), die WEEE-Reg.-Nr. (#1986) und das Nummernformat der Lieferscheine (#2479);
+      // den eigenen Satz unter der Summe (#1211), den Lohn in der Liquiditätsvorschau (#1381), die WEEE-Reg.-Nr. (#1986), das Nummernformat der Lieferscheine (#2479) und „Regelbesteuerung ab“ (#2772);
       // sonst bleibt alles gleich.
       expect(
-        await sql`select nav_color, nav_logo, ohne_vorsteuerabzug, archive_search, founded_on, mindestbestand, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn, weee_nummer, delivery_note_number_format from company`,
+        await sql`select nav_color, nav_logo, ohne_vorsteuerabzug, archive_search, founded_on, mindestbestand, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn, weee_nummer, delivery_note_number_format, regelbesteuerung_ab from company`,
       ).toEqual([
         {
           nav_color: null,
@@ -83,6 +83,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           liquiditaet_lohn: null,
           weee_nummer: "",
           delivery_note_number_format: "LS-{JJJJ}-{NNN}",
+          regelbesteuerung_ab: null,
         },
       ]);
       expect(
@@ -90,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
           - 'archive_search' - 'founded_on' - 'invoice_counter_per_customer' - 'quote_counter_per_customer'
           - 'extraction_paused' - 'extraction_max_tokens_per_request' - 'extraction_requests_per_minute' - 'extraction_tokens_per_minute' - 'extraction_max_parallel'
           - 'mindestbestand' - 'postanschrift_adresszusatz' - 'postanschrift_strasse' - 'postanschrift_plz' - 'postanschrift_ort'
-          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' as value from company`,
+          - 'zahlungssatz' - 'schlusssatz_angebot' - 'liquiditaet_lohn' - 'weee_nummer' - 'delivery_note_number_format' - 'regelbesteuerung_ab' as value from company`,
       ).toEqual(before.company);
       // Bisherige Einträge unverändert; neu sind nur die Zeile der Prüfung beim Update (Migration 0275, #1116) und das
       // Briefkopf-Profil mit dem bisherigen Layout für die eingerichtete Firma (Migration 0312, #113)
@@ -110,13 +111,14 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines`).toEqual([{ kost1: null, kost2: null, euer_gruppierung: null }]);
 
       const company = await import("../modules/stammdaten/company.ts");
+      const verlauf = await import("../modules/stammdaten/kleinunternehmer-verlauf.ts");
       const guard = await import("../modules/auswertungen/settings-guard.ts");
-      expect(await company.kleinunternehmerForYear(previousYear)).toBe(false);
-      expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+      expect(await verlauf.kleinunternehmerForYear(previousYear)).toBe(false);
+      expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
       const input = company.companySchema.parse(await company.loadCompany());
       await guard.saveCompany("neuer:inhaber", input, today);
-      expect(await company.kleinunternehmerForYear(previousYear)).toBe(false);
-      expect((await company.kleinunternehmerHistory())(today)).toBe(true);
+      expect(await verlauf.kleinunternehmerForYear(previousYear)).toBe(false);
+      expect((await verlauf.kleinunternehmerHistory())(today)).toBe(true);
       expect(await sql`select * from audit_log where seq <= ${before.audit.at(-1)!.seq} order by seq`).toEqual(before.audit);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     } finally {

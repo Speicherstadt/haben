@@ -16,7 +16,6 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
   let wiederkehrend: typeof import("./wiederkehrend.ts");
   let kontext: typeof import("./kontext.ts");
   let vorschau: typeof import("./vorschau.ts");
-  let umstellung: typeof import("../../db/dauerbelege-positionen.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -25,7 +24,6 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
     wiederkehrend = await import("./wiederkehrend.ts");
     kontext = await import("./kontext.ts");
     vorschau = await import("./vorschau.ts");
-    umstellung = await import("../../db/dauerbelege-positionen.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -39,29 +37,28 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
       payment?: string;
       taxShown?: boolean;
       kleinbetrag?: boolean;
-      privateShare?: number;
       category?: string;
       amounts: object[];
     } & Record<string, unknown>,
   ) {
-    const [row] = await sql<{ id: string }[]>`insert into recurring_documents (name, status, supplier_name, category, payment, private_share,
+    const [row] = await sql<{ id: string }[]>`insert into recurring_documents (name, status, supplier_name, category, payment,
         amounts, tax_shown, kleinbetrag, recurrence, anchor_day, start_date, next_date, end_date, due_days, sha256, filename, mime_type, size)
-      values (${name}, ${felder.status ?? "aktiv"}, 'Vermieter', ${felder.category ?? "miete"}, ${felder.payment ?? "bank"}, ${felder.privateShare ?? 0},
+      values (${name}, ${felder.status ?? "aktiv"}, 'Vermieter', ${felder.category ?? "miete"}, ${felder.payment ?? "bank"},
               ${JSON.stringify(felder.amounts)}::jsonb, ${felder.taxShown ?? false}, ${felder.kleinbetrag ?? false}, ${String(felder.recurrence ?? "P1M")}, ${Number(felder.anchor ?? 1)},
               '2026-01-01', ${String(felder.next ?? "2026-12-01")}, ${(felder.end as string | undefined) ?? null}, ${Number(felder.dueDays ?? 0)},
               ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)
       returning id`;
-    // Mit `privateShare` eine Vorlage aus der Zeit vor den Positionen: so, wie sie nach dem Update liegt (#1975)
-    await umstellung.dauerbelegeAufPositionen(sql);
     return row!.id;
   }
 
   it("Dauerbelege mit Zahlung Bank je Termin; Vorsteuer nur ausgewiesen und ohne Privatanteil; privat, Kasse und pausiert fehlen", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     const miete = await dauerbeleg("Miete", {
-      amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+      amounts: [
+        { taxRate: 1900, net: 80000, tax: 15200, category: "miete" },
+        { taxRate: 1900, net: 20000, tax: 3800, category: "privatentnahme" },
+      ],
       taxShown: true,
-      privateShare: 20,
       dueDays: 3,
       end: "2027-01-31",
     });
@@ -120,15 +117,15 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
     const einmal = { taxShown: true, next: "2026-12-01", end: "2026-12-31" };
     // Gebucht wird je Satz der private Teil gerundet, der betriebliche ist der Rest (splitPrivateShare in documentRatePosting):
     // 10 ct zu 25 % privat sind 3 ct privat und 7 ct abziehbar, nicht 7,5 ct auf 8 gerundet
-    const halb = await dauerbeleg("Halber Cent", { ...einmal, privateShare: 25, amounts: [{ taxRate: 1900, net: 53, tax: 10 }] });
+    const zu19 = [
+      { taxRate: 1900, net: 40, tax: 7, category: "miete" },
+      { taxRate: 1900, net: 13, tax: 3, category: "privatentnahme" },
+    ];
+    const halb = await dauerbeleg("Halber Cent", { ...einmal, amounts: zu19 });
     // Zwei Sätze zu je 10 ct: je Satz 7 ct, zusammen 14 ct, nicht 75 % der Summe von 20 ct
     const zwei = await dauerbeleg("Zwei Sätze", {
       ...einmal,
-      privateShare: 25,
-      amounts: [
-        { taxRate: 1900, net: 53, tax: 10 },
-        { taxRate: 700, net: 143, tax: 10 },
-      ],
+      amounts: [...zu19, { taxRate: 700, net: 108, tax: 7, category: "miete" }, { taxRate: 700, net: 35, tax: 3, category: "privatentnahme" }],
     });
     // Zollbescheid: der ganze Betrag ist Vorsteuer (Kz 62), auch ohne Steuerausweis (einfuhrumsatzsteuerPosting)
     const zoll = await dauerbeleg("Zoll", {

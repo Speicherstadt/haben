@@ -1,4 +1,4 @@
-import { compactIban, ibanProblem, isKapitalgesellschaft, rechtsformBuchungsgleich } from "@haben/core";
+import { compactIban, ibanProblem, isKapitalgesellschaft, rechtsformBuchungsgleich, regelbesteuerungAbNach } from "@haben/core";
 import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { listAssets } from "../buchhaltung/index.ts";
 import { listInvoices } from "../rechnungen/index.ts";
@@ -7,6 +7,7 @@ import { wartendeVorsteuer } from "../umsatzsteuer/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
 
 /** Warum sich Kontenrahmen, Versteuerung, Kleinunternehmer oder Rechtsform gerade nicht ändern lassen; null = frei */
 export interface SettingsLocks {
@@ -168,10 +169,14 @@ export async function saveCompanyIn(
   }
   const locked = lockedChange(current!, input, await settingsLocks(today, tx));
   if (locked) throw new UserError(locked);
+  const regelbesteuerungAb = regelbesteuerungAbNach(current!, input);
+  const problem = await regelbesteuerungAbProblem(tx, current!, regelbesteuerungAb, today);
+  if (problem) throw new UserError(problem, { felder: ["regelbesteuerungAb"] });
   await tx
     .update(schema.company)
     .set({
       ...input,
+      regelbesteuerungAb,
       dunning: keptBaseRateState(current!, input),
       ...(bewusst ? { companySavedAt: sql`clock_timestamp()` } : {}),
       updatedAt: new Date(),

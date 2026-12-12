@@ -7,20 +7,23 @@ import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { fileVatReturnElsewhere } from "../../server/functions/vat.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
-import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { NoticeBanner } from "../NoticeBanner.tsx";
 
 /**
  * Abgabe außerhalb von Haben vermerken (XML-Import in Mein ELSTER, Erweiterung, KI-Assistent): Tag, Transferticket,
  * Kz 83 und Protokoll aus Mein ELSTER. Danach ist die Anmeldung festgeschrieben wie nach einer Übermittlung über ERiC.
  * Bei einer berechneten Anmeldung nimmt Haben auch Kz 83 aus der gebuchten Steuer an, wie DATEV sie meldet (#2646).
+ * Mit dem Haken „In der alten Buchhaltung bezahlt“ zählt die Anmeldung als Altbestand (#2649).
  */
 export function AbgabeVermerken({
   returnId,
   kz83,
   kz83WieGebucht,
   source,
+  paidInPreviousBooks,
   blocked,
   today,
   onFiled,
@@ -30,19 +33,23 @@ export function AbgabeVermerken({
   /** Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro */
   kz83WieGebucht: number;
   source: "berechnet" | "manuell";
+  /** Vorbelegung des Hakens: bei einer Berichtigung wie beim Vermerk der berichtigten Anmeldung */
+  paidInPreviousBooks: boolean;
   blocked: boolean;
   today: string;
-  onFiled: () => void;
+  onFiled: (paidInPreviousBooks: boolean) => void;
 }) {
   const router = useRouter();
   const vermerken = useServerFn(fileVatReturnElsewhere);
   const action = useAction();
   const headingId = useId();
+  const altHintId = useId();
   const [filedOn, setFiledOn] = useState(today);
   const [ticket, setTicket] = useState("");
   // Bewusst leer: abgetippt aus dem Protokoll, damit eine Abweichung auffällt
   const [zahllast, setZahllast] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [altBezahlt, setAltBezahlt] = useState(paidInPreviousBooks);
   const [confirming, setConfirming] = useState(false);
   const parsed = parseEuro(zahllast);
   // Trifft Kz 83 laut Protokoll die gebuchte Steuer, sagt die Bestätigung, welcher Wert gilt
@@ -70,9 +77,10 @@ export function AbgabeVermerken({
       form.append("transferTicket", ticket.trim());
       form.append("kz83", String(parsed));
       form.append("protokoll", file);
+      if (altBezahlt) form.append("paidInPreviousBooks", "1");
       const result = await vermerken({ data: form });
       if (!result.ok) throw new Error(result.message);
-      onFiled();
+      onFiled(altBezahlt);
       await router.invalidate();
     });
   };
@@ -82,10 +90,11 @@ export function AbgabeVermerken({
       <h2 id={headingId}>Außerhalb von Haben abgegeben</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Hast du die Voranmeldung in Mein ELSTER abgegeben (XML-Import, Erweiterung oder KI-Assistent), trägst du hier die Angaben aus dem Übermittlungsprotokoll
-        ein. Haben schreibt die Anmeldung dann fest wie nach einer Übermittlung über ERiC; die Frist ist erledigt, und die Zahllast erscheint im Bankabgleich.
+        ein. Haben schreibt die Anmeldung dann fest wie nach einer Übermittlung über ERiC; die Frist ist erledigt, und die Zahllast erscheint im Bankabgleich,
+        außer sie ist schon in der alten Buchhaltung bezahlt.
       </p>
       <Field label="Tag der Abgabe" error={error("filedOn")}>
-        {(control) => <input {...control} type="date" value={filedOn} max={today} onChange={(event) => setFiledOn(event.target.value)} required />}
+        {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
       </Field>
       <Field label="Transferticket" error={error("ticket")}>
         {(control) => <input {...control} value={ticket} onChange={(event) => setTicket(event.target.value)} autoComplete="off" spellCheck={false} required />}
@@ -109,6 +118,16 @@ export function AbgabeVermerken({
       <Field label="Übermittlungsprotokoll (PDF)" error={error("file")}>
         {(control) => <FilePicker {...control} accept="application/pdf,.pdf" onChange={(event) => setFile(event.target.files?.[0] ?? null)} required />}
       </Field>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input type="checkbox" checked={altBezahlt} onChange={(event) => setAltBezahlt(event.target.checked)} aria-describedby={altHintId} />
+          In der alten Buchhaltung bezahlt (Zahlung im übernommenen Journal)
+        </label>
+        <span id={altHintId} className="field-hint">
+          Nach einem Umzug: Zahlung oder Erstattung stehen schon als Buchung im übernommenen Journal. Die Voranmeldung wird dann kein offener Posten. Der Haken
+          wird mit dem Vermerk festgeschrieben.
+        </span>
+      </div>
       {blocked && <p className="small muted">Erst den Entwurf speichern; vermerkt wird die gespeicherte Anmeldung.</p>}
       <div className="actions">
         <button type="submit" className="btn" disabled={action.busy || blocked}>
@@ -127,6 +146,7 @@ export function AbgabeVermerken({
                 { label: "Tag der Abgabe", value: formatDate(filedOn) },
                 { label: "Transferticket", value: ticket.trim() },
                 { label: "Kz 83", value: formatEuro(parsed ?? 0), strong: true },
+                ...(altBezahlt ? [{ label: "Zahlung", value: "in der alten Buchhaltung" }] : []),
               ]
             : []
         }

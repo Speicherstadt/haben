@@ -13,6 +13,8 @@ import { getLstb, stornoLstbFn, submitLstbFn, vermerkeLstbFn } from "../../../se
 import { Field } from "../../../components/Field.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 /*
  * Personal › Lohnsteuerbescheinigung (§ 41b EStG): je Mitarbeiter und Jahr die Werte aus den festgeschriebenen
@@ -220,11 +222,12 @@ function bescheinigungFakten(year: number, name: string) {
 function EricSenden({ data, m }: { data: Data; m: Mitarbeiter }) {
   const router = useRouter();
   const submit = useServerFn(submitLstbFn);
+  const abwarten = useElsterAuftrag();
   const action = useAction();
   const korrektur = m.naechste === "korrektur";
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await submit({ data: { employeeId: m.id, year: data.year, kind, pin } });
+      const result = await abwarten(submit({ data: { employeeId: m.id, year: data.year, kind, pin } }));
       await router.invalidate();
       action.setNotice(elsterNotice(kind, result, korrektur ? "Korrektur übermittelt." : "Lohnsteuerbescheinigung übermittelt."));
     });
@@ -248,10 +251,11 @@ function EricSenden({ data, m }: { data: Data; m: Mitarbeiter }) {
 function EricStorno({ data, m }: { data: Data; m: Mitarbeiter }) {
   const router = useRouter();
   const storno = useServerFn(stornoLstbFn);
+  const abwarten = useElsterAuftrag();
   const action = useAction();
   const onSubmit = (kind: ElsterKind, pin?: string) =>
     action.run(async () => {
-      const result = await storno({ data: { employeeId: m.id, year: data.year, kind, pin, grund: "" } });
+      const result = await abwarten(storno({ data: { employeeId: m.id, year: data.year, kind, pin, grund: "" } }));
       await router.invalidate();
       action.setNotice(elsterNotice(kind, result, "Stornierung übermittelt."));
     });
@@ -302,7 +306,7 @@ function Vermerk({ data, m, art }: { data: Data; m: Mitarbeiter; art: "neu" | "k
       </p>
       <div className="actions" style={{ alignItems: "end" }}>
         <Field label="Übermittelt am">
-          {(control) => <input {...control} type="date" value={datum} max={data.heute} onChange={(e) => setDatum(e.target.value)} required />}
+          {(control) => <DatumFeld {...control} value={datum} max={data.heute} onChange={(wert) => setDatum(wert)} required />}
         </Field>
         <Field label="Transferticket">
           {(control) => <input {...control} value={ticket} onChange={(e) => setTicket(e.target.value)} required maxLength={100} />}

@@ -50,6 +50,23 @@ export const steuerLautBeleg = (page: Page, satz: string): Locator =>
 
 export const gesamtLautBeleg = (page: Page, waehrung = "Euro"): Locator => positionsKarte(page).getByLabel(`Gesamt laut Beleg in ${waehrung}`, { exact: true });
 
+/** Am Handy ist jede Position ein Knopf („Position 2: Telefon …“); er öffnet ein Blatt mit ihren Feldern */
+export const positionKnopf = (page: Page, n = 1): Locator => positionsKarte(page).getByRole("button", { name: new RegExp(`^Position ${n}: `) });
+
+export const positionBlatt = (page: Page): Locator => page.getByRole("dialog", { name: /^Position \d+$/ });
+
+/** Am Handy: das Blatt der Position n öffnen */
+export async function positionOeffnen(page: Page, n = 1): Promise<void> {
+  await positionKnopf(page, n).click();
+  await expect(positionBlatt(page)).toBeVisible();
+}
+
+/** Am Handy: das Blatt mit „Fertig“ schließen */
+export async function blattFertig(page: Page): Promise<void> {
+  await positionBlatt(page).getByRole("button", { name: "Fertig", exact: true }).click();
+  await expect(positionBlatt(page)).toHaveCount(0);
+}
+
 export async function positionHinzufuegen(page: Page): Promise<void> {
   await positionsKarte(page).getByRole("button", { name: "Position hinzufügen" }).click();
 }

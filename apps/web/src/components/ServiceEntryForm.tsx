@@ -7,6 +7,7 @@ import type { Notice } from "../lib/use-action.ts";
 import { serviceEntrySource } from "../lib/zeiteintrag.ts";
 import { saveServiceEntry, type getServiceEntries } from "../server/functions/leistungen.ts";
 import { Field } from "./Field.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 type Data = Awaited<ReturnType<typeof getServiceEntries>>;
 export type ServiceEntryRow = Data["entries"][number];
@@ -95,7 +96,7 @@ export function ServiceEntryForm({
             </select>
           )}
         </Field>
-        <Field label="Arbeitstag">{(control) => <input {...control} name="workedOn" type="date" defaultValue={entry?.workedOn ?? today} required />}</Field>
+        <Field label="Arbeitstag">{(control) => <DatumFeld {...control} name="workedOn" defaultValue={entry?.workedOn ?? today} required />}</Field>
         <Field label="Dauer" hint="Stunden:Minuten (1:30), Stunden dezimal (1,5) oder Minuten (90 min).">
           {(control) => <input {...control} name="duration" defaultValue={entry ? formatDuration(entry.minutes) : ""} placeholder="1:30" required />}
         </Field>

@@ -1,12 +1,14 @@
 import { formatDateTime } from "../lib/format.ts";
 import type { getEbayLoeschmeldungen } from "../server/functions/ebay-loeschung.ts";
 import { Status } from "./Status.tsx";
+import { EbayEmpfangEinrichtung } from "./EbayEmpfangEinrichtung.tsx";
 
 export function EbayLoeschmeldungen({ stand }: { stand: Awaited<ReturnType<typeof getEbayLoeschmeldungen>> }) {
-  if (!stand.eingerichtet && !stand.anzahl) return null;
+  if (!stand.sichtbar && !stand.anzahl) return null;
   return (
     <section className="card" id="ebay-loeschmeldungen" aria-labelledby="ebay-loeschmeldungen-titel">
       <h2 id="ebay-loeschmeldungen-titel">eBay-Kontolöschungen</h2>
+      <EbayEmpfangEinrichtung stand={stand} />
       <p>
         Der Finanzabruf importiert keine Käuferdaten. Haben dokumentiert deshalb die Meldung und bewahrt die zugehörigen Finanzdaten nach § 147 AO auf.
         Buchungen werden nicht verändert.

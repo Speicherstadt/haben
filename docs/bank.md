@@ -94,7 +94,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 ### FinTS und Vivid
 
-<a id="abruf-über-fints"></a>Über FinTS holt Haben die Umsätze mit PIN und TAN direkt bei der Bank, ohne Enable Banking; die Registrierungsnummer bringt das offizielle Image mit ([Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints)). Unter **Banken** steht auch [Vivid Business](installation-anbindungen.md#kontoabruf-über-vivid), eingerichtet per API-Schlüssel.
+<a id="abruf-über-fints"></a>Über FinTS holt Haben die Umsätze mit PIN und TAN direkt bei der Bank, ohne Enable Banking; die Registrierungsnummer bringt das offizielle Image mit ([Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints)). FYRST meldest du mit dem [Zugang der Postbank](installation-anbindungen.md#die-fints-adresse-der-bank) an. Unter **Banken** steht auch [Vivid Business](installation-anbindungen.md#kontoabruf-über-vivid), eingerichtet per API-Schlüssel.
 
 ### Externe Quelle
 
@@ -153,7 +153,7 @@ Der Zweck sagt Haben, wofür ein Konto dient, etwa ein Steuerkonto, auf das du d
 | Rücklagen- oder Sparkonto | Überträge zu und von eigenen Konten bekommen „Geldtransit“ als Vorschlag |
 | Privatkonto | Geschäftsvorfälle dort bucht Haben gegen Entnahme bzw. Einlage ([Privates Konto](#privates-konto-geschäftsvorfälle-gegen-entnahme-und-einlage)); Überweisungen deiner anderen Konten dorthin oder von dort bekommen „Privat“ als Vorschlag. Umsätze importierst du nur, wenn du sie buchen willst, denn ungebuchte stehen unter „offen“, bis du sie [kennzeichnest](#privates-konto-umsätze-ohne-buchungsart). |
 
-Auf einem Privatkonto bietet der Abgleich Kontoführung und Bankgebühren, Zinserträge, Privat, Spende und Geldtransit nicht an. Gebühren und Zinsen eines privaten Kontos sind privat: kein Betriebsaufwand (§ 12 Nr. 1 EStG) und keine Betriebseinnahme (§ 20 EStG); „Privat“ und „Spende“ buchten privat gegen privat, und Geldtransit wäre Entnahme gegen Entnahme. Die Auszahlung eines Zahlungsdienstleisters bucht Haben auch auf einem Privatkonto, als Privatentnahme gegen den Geldtransit ([Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen)).
+Auf einem Privatkonto bietet der Abgleich Kontoführung und Bankgebühren, Zinserträge, Privat, Spende, Geldtransit und Überzahlung nicht an. Gebühren und Zinsen eines privaten Kontos sind privat: kein Betriebsaufwand (§ 12 Nr. 1 EStG) und keine Betriebseinnahme (§ 20 EStG); „Privat“ und „Spende“ buchten privat gegen privat, Geldtransit wäre Entnahme gegen Entnahme, und auf ein privates Konto zahlt kein Kunde. Die Auszahlung eines Zahlungsdienstleisters bucht Haben auch auf einem Privatkonto, als Privatentnahme gegen den Geldtransit ([Zahlungsdienstleister](bank-zahlungsdienstleister.md#auszahlungen)).
 
 Welche IBAN auf Rechnungen steht, bestimmen die Firmendaten oder ein [weiteres Zahlungskonto](rechnungen-zahlung.md#zahlungskonto).
 
@@ -173,7 +173,7 @@ Geschäftsvorfälle darfst du auf einem Konto mit dem Zweck **privat** buchen. A
 - ein Ausgang als Privateinlage (SKR03 1890, SKR04 2180, § 4 Abs. 1 Satz 8 EStG),
 - in GmbH und UG in beiden Richtungen das Gesellschafter-Verrechnungskonto (SKR03 0730, SKR04 3510), weil § 4 EStG die Buchung dort nicht trägt.
 
-Das gilt für jede Buchungsart, von Voranmeldung und Steuerzahlungen des Betriebs über Rechnung, Beleg und Kategorie bis zu Lohn und Darlehen. Der Vorgang selbst bleibt richtig gebucht, nur das Geld kam nicht über das Geschäftskonto.
+Das gilt für jede Buchungsart, von Voranmeldung und Steuerzahlungen des Betriebs über Rechnung, Beleg und Kategorie bis zu Lohn und Darlehen. Der Vorgang selbst bleibt richtig gebucht, nur das Geld kam nicht über das Geschäftskonto. In der GbR wählst du dazu den [Gesellschafter](gbr-kapitalkonten.md#gesellschafter-wählen).
 
 Ausgenommen sind die Arten, die der Abgleich auf einem privaten Konto nicht anbietet ([Name und Zweck](#name-und-zweck)), und die Steuern des Inhabers ([Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen)). Ältere Zuordnungen auf einem privaten Konto bucht Haben nicht um; wer eine umgestellt haben will, hebt sie auf und ordnet neu zu.
 
@@ -247,7 +247,7 @@ Ab zwei Konten zeigt die erste Karte, **Alle Konten**, die Umsätze aller Konten
 
 Rechts steht, wie viele Umsätze die Liste zeigt, etwa „9 von 10 Umsätzen“. Es stehen höchstens 500 Treffer da; der Zähler nennt alle. Passt nichts, führt **Filter zurücksetzen** zurück zu **Offen**.
 
-**Nächsten offenen** über der Liste wählt den nächsten offenen Umsatz. Ist alles zugeordnet, steht dort „Alles zugeordnet.“ mit den Links **Belege prüfen** und **Voranmeldung prüfen**.
+**Nächsten offenen** über der Liste wählt den nächsten offenen Umsatz. Gerade getippter Suchtext, der noch nicht in der Adresse steht, wird dabei verworfen. Ist alles zugeordnet, steht dort „Alles zugeordnet.“ mit den Links **Belege prüfen** und **Voranmeldung prüfen**.
 
 Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz oben, nach Status zuerst, was zu tun ist.
 
@@ -298,7 +298,7 @@ Rechts erscheint der beste Treffer als **Bester Treffer** mit allen Gründen; be
 
 ### Voranmeldung: Zahllast und Erstattung
 
-Jede gesendete oder [vermerkte](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) Voranmeldung ist ein offener Posten, die Zahllast als Ausgang, ein Überschuss als Eingang ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)). Vorgeschlagen wird sie nur, wenn die Gegenpartei das Finanzamt ist (Finanzamt, Finanzkasse, Landeshauptkasse …) oder der Verwendungszweck die Umsatzsteuer nennt, und nie, wenn er eine andere Steuer oder die Sondervorauszahlung nennt. Gründe:
+Jede gesendete oder [vermerkte](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) Voranmeldung ist ein offener Posten, die Zahllast als Ausgang, ein Überschuss als Eingang ([Zahlung an das Finanzamt](umsatzsteuer.md#zahlung-an-das-finanzamt)), bei einer [in der alten Buchhaltung bezahlten Anmeldung](umsatzsteuer.md#in-der-alten-buchhaltung-bezahlt) erst ab der ersten zugeordneten Zahlung mit Bezug. Vorgeschlagen wird sie nur, wenn die Gegenpartei das Finanzamt ist (Finanzamt, Finanzkasse, Landeshauptkasse …) oder der Verwendungszweck die Umsatzsteuer nennt, und nie, wenn er eine andere Steuer oder die Sondervorauszahlung nennt. Gründe:
 
 - **Betrag stimmt exakt**;
 - **Zahllast und … Säumniszuschlag** (§ 240 AO): Der Umsatz ist um genau den Säumniszuschlag höher; zugeordnet wird nur die Zahllast;
@@ -458,6 +458,7 @@ Für Umsätze ohne Rechnung oder Beleg klickst du **Direkt buchen**, wählst unt
 - **Steuerzahlung oder Erstattung** an Finanzamt oder Gemeinde: [Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen).
 - **Einnahme oder Ausgabe (Kategorie, Steuersatz):** [Auf eine Kategorie buchen](#auf-eine-kategorie-buchen).
 - **Aufladung Guthaben** (nicht in GmbH und UG): [Aufladung eines Guthabens](#aufladung-eines-guthabens).
+- **Überzahlung eines Kunden** und **Rückzahlung einer Überzahlung**: [Überzahlung eines Kunden](#überzahlung-eines-kunden).
 - **Darlehen:** Auszahlung, Tilgung, Zinsen oder Gebühren, siehe [Darlehen](bank-steuern-darlehen.md#darlehen).
 - **Kapitalertragsteuer an das Finanzamt (Ausschüttung)**, nur GmbH und UG.
 - **Lohn/Gehalt an Mitarbeiter**, **Lohnsteuer an das Finanzamt**, **SV-Beiträge an Krankenkasse oder Minijob-Zentrale**: bezahlen eine festgeschriebene [Lohnabrechnung](lohn.md#buchung). Eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten [Lohnsteuer-Anmeldung](lohn.md#lohnsteuer-anmeldung) schlägt Haben als „Lohnsteuer an das Finanzamt“ vor.
@@ -479,11 +480,31 @@ Gebucht wird das Konto der Kategorie gegen die Bank, ohne Vorsteuer und ohne Bel
 
 In GmbH und UG gibt es die Aufladung nicht: Dort bleibt der gezahlte Betrag bis zur Rechnung ein Vermögensgegenstand (§ 246 Abs. 1 Satz 1 HGB).
 
+### Überzahlung eines Kunden
+
+Zahlt ein Kunde mehr, als die Rechnung offen hat, etwa doppelt oder auf eine schon bezahlte Rechnung, gehört der Mehrbetrag nicht zum Entgelt für die Leistung ([§ 10 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html)). Haben bucht ihn erfolgsneutral auf das Verrechnungskonto (durchlaufende Posten), bis du ihn zurückzahlst.
+
+1. Den Eingang anklicken und die Rechnung wählen. Ist der Eingang höher als ihr offener Betrag (Rechnung in Euro, ohne offene Korrektur), steht **Voll zuordnen, Rest … als Überzahlung** da. Gebucht wird eine [Aufteilung](#aufteilen-splitbuchung), die du nur gemeinsam aufhebst. Ein Eingang ganz ohne Rechnung geht über **Direkt buchen** und **Überzahlung eines Kunden**.
+2. Zahlst du zurück, den Ausgang anklicken, **Direkt buchen** und **Rückzahlung einer Überzahlung** wählen. Unter **Überzahlung** steht jede mit offenem Rest; vorbelegt ist die derselben Gegenpartei, deren Rest genau zum Ausgang passt, sonst ihre älteste, ohne eine dieser Gegenpartei die älteste überhaupt. **Buchen** klicken.
+
+Beispiel: Rechnung über 100,00 €, der Kunde überweist 120,00 €. Die 100,00 € bucht Haben wie jede Zahlung, die 20,00 €:
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | ---: | ---: |
+| 1200 Bank | 1800 Bank | 20,00 | |
+| 1590 Verrechnungskonto (durchlaufende Posten) | 1370 Verrechnungskonto (durchlaufende Posten) | | 20,00 |
+
+Die Rückzahlung bucht dieselben Konten mit vertauschten Seiten. Voranmeldung und EÜR ändern sich nicht; in der Bilanz von GmbH und UG steht ein offener Rest unter den sonstigen Verbindlichkeiten.
+
+- Eine Überzahlung kann in Teilen zurückgezahlt werden, zusammen höchstens bis zu ihrem Betrag. Unter **Zugeordnet** steht bei der Rückzahlung, von welchem Tag die Überzahlung stammt.
+- Eine Überzahlung hebst du erst auf, wenn ihre Rückzahlungen aufgehoben sind.
+- Soll der Mehrbetrag eine spätere Rechnung bezahlen, ordnest du nur den Betrag der Rechnung zu und den offenen Rest später der neuen Rechnung ([Teilzahlungen](#teilzahlungen-und-mehrere-zuordnungen)).
+
 ### Auf eine Kategorie buchen
 
 Eine Einnahme ohne Rechnung, etwa die Zahlung eines Privatkunden, oder eine kleine Ausgabe ohne Beleg buchst du unter **Direkt buchen** als **Einnahme oder Ausgabe (Kategorie, Steuersatz)**. Das geht auch als Teil einer Aufteilung.
 
-- **Kategorie:** in einem Suchfeld wählen; die Nummer des Kontos („Telefon (6805)“ in SKR04), die Bezeichnung oder die Gruppe finden sie.
+- **Kategorie:** in einem Suchfeld wählen; die Nummer des Kontos („Telefon (6805)“ in SKR04), die Bezeichnung, die Gruppe oder ein Stichwort („Karton“ für Verpackungsmaterial) finden sie.
 - **Steuersatz:** bei Erlösen außerdem 19 % oder 7 %.
 - **Eigenes Konto:** Hast du zu einer Ausgabekategorie ein [eigenes Aufwandskonto](buchhaltung.md#eigene-konten) angelegt, wählst du es hier; leer heißt das Konto der Kategorie. In EÜR, BWA und Voranmeldung zählt es wie seine Kategorie.
 

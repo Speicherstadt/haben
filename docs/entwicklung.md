@@ -104,7 +104,7 @@ Die Doku baut ein Container mit Python, wie in der CI mit Zensical. Er läuft un
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/docs -w /docs python:3.15-slim sh -c 'pip install -q --user -r requirements-docs.txt && python -m zensical build --strict && python scripts/doku-listen/haben_doku_listen.py site'
 ```
 
-Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `DOKU_URL=… zensical build --strict`; danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"`.
+Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `export DOKU_URL=…` und `zensical build --strict`, danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"` und `python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"`. Der zweite legt für Sprachmodelle und Agenten jede Seite im Index als Markdown neben ihre HTML-Fassung und schreibt `llms.txt`.
 
 ### Mehrere Umgebungen nebeneinander
 
@@ -124,7 +124,7 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | --- | --- |
 | `bun run dev` | Dev-Server der Web-App auf Port 3000 (Vite) |
 | `bun run build` | Baut die Web-App (`apps/web/.output`) |
-| `bun run typecheck` | `tsc -p .` in jedem Paket (TypeScript 7, der Compiler in Go), danach `tsc -p deploy` für das Werkzeug in `deploy/instanzen` (kein Workspace, Gründe in `deploy/tsconfig.json`) und den [Compose-Generator](compose-generator.md) |
+| `bun run typecheck` | `tsc -p .` in jedem Paket (TypeScript 7, der Compiler in Go), danach `tsc -p deploy` für das Werkzeug in `deploy/instanzen` (kein Workspace, Gründe in `deploy/tsconfig.json`) und den [Compose-Generator](compose-generator.md), zuletzt `tsc -p scripts` für die Skripte unter `scripts/` |
 | `bun run lint` | Biome über das ganze Repository (Lint und Formatierung), danach Modulgrenzen, Seitenabdeckung, Dateigröße und 4px-Raster ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)) |
 | `bun run format` | Formatiert JavaScript, TypeScript und JSON mit Biome |
 | `bunx knip@5.88.1 --include files,dependencies,unlisted` | Unbenutzte Dateien und Abhängigkeiten (Einstiegspunkte in `knip.jsonc`); nicht in der CI, vor dem Löschen mit `git grep` gegenprüfen |
@@ -232,6 +232,7 @@ Für Betreiber nicht gedacht, deshalb nicht in [Konfiguration](installation-konf
 | `ENABLE_BANKING_API_URL`, `STRIPE_API_URL`, `PAYPAL_API_URL` (Live und Sandbox), `AMAZON_SP_API_URL`, `AMAZON_LWA_TOKEN_URL`, `ETSY_API_URL`, `ETSY_TOKEN_URL`, `ETSY_AUTH_URL`, `EBAY_API_URL`, `EBAY_TOKEN_URL`, `EBAY_AUTH_URL`, `GOOGLE_PLAY_TOKEN_URL`, `GOOGLE_PLAY_STORAGE_URL`, `APP_STORE_CONNECT_URL`, `EVATR_API_URL`, `FASTBILL_API_URL`, `MOCO_API_URL`, `ERIC_DOWNLOAD_URL` | andere Adresse des Anbieters, etwa ein Nachbau auf `localhost` in Tests; ohne Angabe die echte |
 | `PDF_WORKER_PATH` | Prozess für die Vorschau von PDF-Belegen; im Image gesetzt, nötig für jeden gebauten Server (`bun run --cwd apps/web start`), nicht für den Entwicklungsserver |
 | `ERIC_WORKER_PATH`, `HABEN_EINVOICE_DIR` | Pfad zum ERiC-Worker bzw. zu `packages/dokumente` (Typst-Vorlage, Schriften); im Image gesetzt |
+| `ELSTER_SIMULIERT_DAUER_MS` | ohne ERiC: so viele Millisekunden braucht jede Antwort des simulierten Clients, für Tests mit langsamem ERiC |
 | `PORT` | Port des App-Servers, im Image `3000` |
 | `HABEN_COMMIT` | Commit des Images aus dem gleichnamigen Build-Argument, `haben status` zeigt ihn |
 
@@ -297,6 +298,8 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
 
 Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
 
+Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
+
 In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 
 - **`e2e-vorlauf`** baut die App, spielt `app.spec.ts` einmal durch, sichert Build und Abzug als Artefakt `e2e-abzug` (`E2E_ABZUG_EXPORT=1`) und nutzt die übrigen Worker parallel für kurze Durchläufe.
@@ -339,25 +342,31 @@ Trigger und Funktionen (Festschreibung, Versionierung, Audit-Log) kann drizzle-k
 cd apps/web && bun --bun drizzle-kit generate --custom --name=mein_trigger
 ```
 
+Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain` oder `seals`, auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen.
+
 Ändert eine Migration Trigger, `haben_*`-Funktionen, Erweiterungen oder den Standardwert einer Spalte in einer Tabelle, die in ein Siegel eingeht (auch mit einer neuen Spalte), oder in `audit_log`, `audit_chain` oder `seals`, muss auch der ausgelieferte Sollbestand zur [Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) aktualisiert werden. `TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun apps/web/src/server/db/write-trigger-inventory.ts` erzeugt ihn ausschließlich aus einer dafür neu angelegten und frisch migrierten Testdatenbank. Der Test `apps/web/src/server/db/trigger-inventory.test.ts` schlägt fehl, solange `trigger-inventory.json` daneben abweicht. Zeilensicherheit, Policies und Regeln in `public` meldet die Prüfung immer; eine Migration legt keine an. Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie. Erzeuge den Sollbestand auch beim Wechsel der PostgreSQL-Hauptversion neu, weil sich die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung ändern kann und der Sollbestand die eingebauten Funktionen dieser Version enthält, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
 
 Pull Requests mit Migration werden einzeln gemergt; deine Migration erzeugst du erst kurz vor dem Merge auf dem aktuellen `main` neu, wenn der Maintainer sagt, dass du dran bist.
 
 Bestehende Migrationen änderst du nicht; sie sind auf laufenden Installationen schon angewendet.
 
-Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts` (Beispiel: `dauerbelege-positionen.ts`):
+Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts`:
 
 - nach den SQL-Migrationen, unter derselben Sperre;
 - in einer Transaktion mit dem Akteur `system:migration`;
 - so, dass ein weiterer Start nichts mehr findet.
 
-Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann.
+Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann. Braucht ein Versionssprung eine Zwischenversion, prüft die SQL-Migration die betroffenen Daten vor der Änderung und nennt im Fehlerfall den Updateweg.
 
 Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor er den Server startet (`deploy/entrypoint.sh`, in der Entwicklung `deploy/dev/start.sh`), und jeder Weg in `deploy/` beendet beim Update den alten Container vor dem neuen, Helm mit `strategy: Recreate`; ein neuer Weg muss das ebenso halten. Zwei gleichzeitig startende Container migrieren über eine Sperre in `migrate.ts` nacheinander. Eine Migration darf deshalb Tabellen sperren (`LOCK TABLE`), ohne die Reihenfolge auf die App abzustimmen, deren Schreibzugriffe selbst verschieden sperren (die Kette im Audit-Log mal vor, mal nach der Tabelle, die sie schreiben). Ein Update, das den neuen startet, solange der alte noch läuft (Rolling Update), ist nicht vorgesehen, schon weil die Migrationen nur vorwärts gehen ([Kubernetes](kubernetes.md)). Lokal kann `bun run db:migrate` neben dem Dev-Server an einer solchen Sperre abbrechen; dann den Server kurz anhalten.
 
 ## Jahreswerte
 
-Lohnsteuer und Sozialversicherung rechnen mit den amtlichen Werten eines Kalenderjahres: dem Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und den Rechengrößen und Beitragssätzen in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`). Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren: Am 1. Dezember sind sie amtlich oft noch nicht vollständig, den Faktor F für 2026 etwa machte der Bundesanzeiger erst am 18.12.2025 bekannt ([BAnz AT 18.12.2025 B5](https://www.bundesanzeiger.de/pub/publication/tEVvKJtcxc4VdUgfyAg/content/tEVvKJtcxc4VdUgfyAg/BAnz%20AT%2018.12.2025%20B5.pdf)). Ebenso hängen die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
+Lohnsteuer und Sozialversicherung rechnen mit den amtlichen Werten eines Kalenderjahres: dem Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und den Rechengrößen und Beitragssätzen in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`).
+
+Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren: Am 1. Dezember sind sie amtlich oft noch nicht vollständig, den Faktor F für 2026 etwa machte der Bundesanzeiger erst am 18.12.2025 bekannt ([BAnz AT 18.12.2025 B5](https://www.bundesanzeiger.de/pub/publication/tEVvKJtcxc4VdUgfyAg/content/tEVvKJtcxc4VdUgfyAg/BAnz%20AT%2018.12.2025%20B5.pdf)).
+
+Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
 
 Was davon neu erscheint, beobachtet der Workflow **Jahreswerte prüfen** (`.github/workflows/jahreswerte.yml`, montags, am 1. Dezember und auf Knopfdruck). Je Befund öffnet er ein Issue mit dem Label `jahreswerte` und einer Kennung im Titel, etwa `[jahreswerte:pap-2027]`; ein zweites zur selben Kennung gibt es nicht, ein geänderter Befund kommt als Kommentar. Eine Quelle, die nicht antwortet, ist nur eine Warnung; bei den Normen merkt sich der Lauf das im Artefakt `jahreswerte-stand` für den nächsten. Die Schritte zum Nachziehen stehen im Skill [`jahreswerte`](https://github.com/Speicherstadt/haben/blob/main/.agents/skills/jahreswerte/SKILL.md).
 
@@ -366,6 +375,7 @@ Was davon neu erscheint, beobachtet der Workflow **Jahreswerte prüfen** (`.gith
 | `pap-<Jahr>`, `pap-<Jahr>-geaendert` | Der [BMF-Steuerrechner](https://www.bmf-steuerrechner.de/) hat einen PAP für ein Jahr ohne PAP in Haben oder eine geänderte Fassung (anderer SHA-256) |
 | `sv-<Jahr>` | Die Sozialversicherungsrechengrößen-Verordnung eines Jahres ohne Werte in Haben steht auf gesetze-im-internet.de |
 | `pap-<Jahr>-fehlt`, `sv-<Jahr>-fehlt` | Im Dezember fehlen in Haben PAP oder Sozialversicherungswerte des nächsten Jahres, ob schon veröffentlicht oder nicht |
+| `ausland-<Jahr>-fehlt` | Im Dezember fehlen in Haben die Auslandspauschalen des nächsten Jahres, ob schon veröffentlicht oder nicht |
 | `eric`, `eric-<Version>-entfernt` | Auf download.elster.de gibt es eine neuere Version als `DEFAULT_ERIC_VERSION`, die keine BETA ist, oder die eingestellte ist weg; mit ihr kommen auch neue Taxonomien der E-Bilanz |
 | `datev-skr03`, `datev-skr04` | Der Stand im DATEV-Shop ist ein anderer als `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` |
 | `norm-<id>` | Der Text einer Norm aus `scripts/jahreswerte/normen.json` hat einen anderen SHA-256, oder die Seite ist weg (Gesetzeswächter) |
@@ -416,7 +426,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 
 ### Code und Werkzeuge
 
-- **Funktional statt objektorientiert:** reine Funktionen, die Daten nehmen und Daten zurückgeben, Seiteneffekte am Rand; Abhängigkeiten werden übergeben. Funktionskomponenten und Hooks, keine Klassen (außer den Unterklassen von `UserError`), Fehler als Werte, wo der Code das schon so macht. Klare Namen, keine Doppelungen und kein toter Code, Kommentare sagen warum.
+- **Funktional statt objektorientiert:** reine Funktionen, die Daten nehmen und Daten zurückgeben, Seiteneffekte am Rand; Abhängigkeiten werden übergeben. Funktionskomponenten und Hooks, keine Klassen (außer den Unterklassen von `UserError`), Fehler als Werte, wo der Code das schon so macht. Klare Namen, keine Doppelungen und kein toter Code, Kommentare sagen warum. Kein `let` im Produktionscode (Tests ausgenommen): zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst `const` mit Ausdrücken, `map`/`filter`/`reduce` oder `Array.from`; `bun run lint` meldet jedes neue. Mutation über Umwege, etwa ein leeres `{} as …`, das später `Object.assign` oder Zuweisungen füllen, ersetzt `const` nicht.
 - **Eine Datei tut eine Sache:** ab etwa 400 Zeilen teilen, eine Funktion über 80 Zeilen ohne Leerzeilen (Tests ausgenommen). Ältere größere Dateien stehen in `.checks/large-files.txt`; Neues kommt möglichst in eine eigene Datei; wer eine davon berührt, teilt sie gleich mit, wo es ohne großen Umbau geht (Pfadfinder-Regel in [Mitwirken](mitwirken.md), [Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)). Ein Refactor ändert kein Verhalten.
 - **Formatierung mit Biome:** `bun run format` formatiert JavaScript, TypeScript und JSON (160 Zeichen breit, doppelte Anführungszeichen); `bun run lint` und die CI prüfen das. CSS und Markdown formatiert Biome nicht. Reine Formatier-Commits stehen in `.git-blame-ignore-revs`; damit `git blame` sie lokal überspringt, einmal `git config blame.ignoreRevsFile .git-blame-ignore-revs` und `git config blame.markIgnoredLines true`.
 - **Lint mit Biome:** Abgeschaltete Regeln stehen mit Grund in `biome.jsonc`. Eine Ausnahme an einer Stelle steht direkt davor als `// biome-ignore lint/<gruppe>/<regel>: <Grund>`.
@@ -432,7 +442,15 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
     - Sind die Nachbarn gemischt, zählen die fachlich nächsten: ein neuer Schalter an Kontakten wie `is_customer`, eine neue Anschrift wie `strasse`.
     - Ohne Nachbarn, etwa bei einer neuen Tabelle oder Ressource, ist der Name englisch. Deutsche Fachbegriffe bleiben erlaubt, wo der englische ungenau wäre (`belegAnteile`, `kirchensteuer`).
     - Innerhalb einer Datei hat ein eigener neuer Begriff eine Sprache: nicht `BelegKopf` neben `DocumentHeader`. Namen aus Schema und Schnittstelle bleiben, wie sie sind.
-    - Bestehende Namen werden nicht nur wegen der Sprache umbenannt.
+    - Die Sprache kommt von den Nachbarn, die Schreibweise ist die übliche, auch wenn ein Nachbar davon abweicht:
+        - Tabellen, Spalten, Enum-Werte und MCP-Werkzeuge in `snake_case` (`wieder_offen`).
+        - Variablen, Funktionen und die Felder von REST-API, MCP und Feldvertrag in `camelCase` (`isCustomer`, `unitPrice`), Komponenten und Typen in `PascalCase`, feste Werte auf oberster Ebene in `UPPER_SNAKE_CASE` (`PAYMENT_PROVIDERS`).
+        - Dateien und CSS-Klassen in `kebab-case`; eine Datei in `components/` heißt wie ihre Komponente.
+        - Ein Wahrheitswert liest sich als Aussage (`active`, `geprueft`, `isCustomer`).
+        - Umlaute werden umschrieben (`uebernommen`).
+        - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
+        - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
+    - Bestehende Namen werden nicht nur wegen der Sprache oder Schreibweise umbenannt.
 
 ### Oberfläche und Belegvorlagen
 
@@ -489,6 +507,7 @@ Pakete, Apps und Module im Server mit ihren Grenzen stehen unter [Architektur: M
 | --- | --- |
 | `scripts/modulgrenzen/` | Prüfung der Modulgrenzen, läuft mit `bun run lint` |
 | `scripts/jahreswerte/` | Prüfung der amtlichen Jahreswerte, Normen und ERiC-Version für den Workflow „Jahreswerte prüfen“ |
+| `scripts/auslandspauschalen/` | Liest die Auslandspauschalen aus dem PDF des BMF-Schreibens (Skill `jahreswerte`) |
 | `deploy` | Compose, Quadlets, Caddyfile, Startskript, Befehl `haben` im Image (`haben.sh`); `deploy/backup`: Backup-Image auf dem gemeinsamen Image aus Bausteine, mit Habens Skripten `ablegen`, `einspielen`, `pruefen` und `melden`; `deploy/instanzen`: Werkzeug für mehrere Instanzen (TypeScript, läuft mit Bun ohne `bun install`, nur `node:`-Module und Bun) |
 | `docs`, `mkdocs.yml` | Diese Dokumentation; auf `main` baut `.github/workflows/docs.yml` sie nach `DOKU_URL`, ohne die Variable nach https://haben.app/ |
 
@@ -528,6 +547,8 @@ Ein Tag `vX.Y.Z` veröffentlicht eine Version über `.github/workflows/release.y
 2. Die reguläre CI (`ci.yml`) läuft, außer die CI auf `main` hat denselben Code schon geprüft; die Vollprüfung (`ci-voll.yml`) läuft vor jedem Release immer.
 3. Das Image geht für `linux/amd64` und `linux/arm64` als `:x.y.z`, `:x.y` und `:latest` nach Docker Hub (`tristanteu/haben`) und GHCR (`ghcr.io/speicherstadt/haben`).
 4. Danach entsteht das GitHub-Release mit erzeugten Notizen und der Erweiterung „Haben für Mein ELSTER“ als ZIP. Der Job `sollbestand` hängt den Sollbestand der Sperren als `haben-sollbestand-X.Y.Z.json` an und schreibt seine Prüfsumme in die Notizen ([Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel)). Über die Notizen kommen von Hand die [Hinweise für das Release](mitwirken.md#branches-titel-und-commits) aus den Pull Requests. Eine fertige Version schließt die umgesetzten Issues (siehe [Branches, Titel und Commits](mitwirken.md#branches-titel-und-commits)).
+
+Vor dem Tag erzeugt `bun scripts/plz-orte/erzeugen.ts` (mit Netz) die Orte zur PLZ für das Kontaktformular neu aus GeoNames ([Kontakte](kontakte.md)) und schreibt Datenstand und SHA-256 der Quelle nach `scripts/plz-orte/quelle.json`; die geänderten Dateien kommen per Pull Request auf `main`. Entfallene PLZ nennt das Skript; sie sieht der Maintainer vor dem Merge an.
 
 Den Tag legt Actions › *Bump version* (`bump.yml`) mit patch, minor oder major an: Er committet `Release vX.Y.Z` auf den Branch, auf dem er gestartet wird (sonst `main`), und taggt, mit dem Deploy Key aus `BUMP_DEPLOY_KEY`, der auf der Bypass-Liste des Rulesets steht ([firsttris/workflows](https://github.com/firsttris/workflows#bump-version)). Wer selbst auf der Bypass-Liste steht, kann lokal `bun run release:patch` (oder `:minor`, `:major`) nehmen. Von Hand gestartet (Actions › Release › Run workflow) veröffentlicht der Workflow nur `:edge`, ohne Release.
 

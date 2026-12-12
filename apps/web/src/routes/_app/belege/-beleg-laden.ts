@@ -1,6 +1,16 @@
-import { formatDecimal, PRIVATENTNAHME, taxOf, type BasisPoints, type Cents, type ExpenseCategory } from "@haben/core";
+import {
+  bruttoDerEntnahme,
+  verteileSteuerLautBeleg,
+  type Allocation,
+  formatDecimal,
+  PRIVATENTNAHME,
+  taxOf,
+  type BasisPoints,
+  type Cents,
+  type ExpenseCategory,
+} from "@haben/core";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { bruttoDerEntnahme, neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
+import { neuerAnteil, zeilenAusGespeichert } from "./-beleg-privatanteil.ts";
 
 // Gespeicherte Positionen und Beträge je Satz eines Belegs ins Belegformular (#1975): Beträge in Belegwährung, ein
 // Privatanteil als Unterzeile „davon privat“ unter seiner Position, und welche Steuer als „laut Beleg“ kommt
@@ -17,6 +27,8 @@ export interface GespeichertePosition {
   tax: Cents;
   originalNet: Cents | null;
   parentId?: number | null;
+  /** Nur an einer Entnahme (#2721): wie ihr Betrag entstand, heute die Fläche */
+  allocation?: Allocation | null;
 }
 
 /** Gespeicherte Beträge je Satz, in Euro und in Belegwährung */
@@ -26,16 +38,6 @@ export interface GespeicherterSatz {
   tax: Cents;
   originalNet: Cents | null;
   originalTax: Cents | null;
-}
-
-/** Verteilt `summe` nach `anteile` auf den Cent; ohne Grundlage (Summe der Anteile 0) null */
-function verteile(summe: Cents, anteile: readonly Cents[]): Cents[] | null {
-  const basis = anteile.reduce((a, b) => a + b, 0);
-  if (basis === 0) return null;
-  const roh = anteile.map((a) => Math.trunc((summe * a) / basis));
-  const groesste = anteile.reduce((best, a, i) => (Math.abs(a) > Math.abs(anteile[best]!) ? i : best), 0);
-  roh[groesste]! += summe - roh.reduce((a, b) => a + b, 0);
-  return roh;
 }
 
 /**
@@ -54,9 +56,9 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
     const verteilt =
       a.originalTax === null
         ? null
-        : verteile(
+        : verteileSteuerLautBeleg(
             a.originalTax,
-            idx.map((i) => netto[i]!),
+            idx.map((i) => ({ net: netto[i]!, platz: i + 1, parentId: positionen[i]!.parentId })),
           );
     if (!verteilt) continue;
     for (const [j, i] of idx.entries()) steuer[i] = verteilt[j]!;
@@ -101,10 +103,10 @@ export function positionenAusDetail(
     if (!anteil) return [position];
     const unterzeile = neuerAnteil(position.key, nextPositionKey(), anteil.prozent, p.taxRate);
     // Ohne ganzen Prozentsatz gilt die Entnahme als Betrag: Er steht im Feld und bleibt, auch wenn sich die Position ändert
-    // In Fremdwährung hat der Server die Steuer nach Netto verteilt: das Brutto aus dem Netto, wie es eingegeben war
+    // In Belegwährung ist je Unterzeile nur das Netto gespeichert. Daraus ergibt sich der eingegebene Bruttobetrag.
     const brutto = fremd ? bruttoDerEntnahme({ net: p.net, tax: p.tax }, anteil.fest.net) : anteil.fest.net + anteil.fest.tax;
     const privatBetrag = anteil.prozent ? null : formatDecimal(basis === "brutto" ? brutto : anteil.fest.net);
-    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag }];
+    return [position, { ...unterzeile, fest: fremd ? { net: anteil.fest.net, tax: null } : anteil.fest, privatBetrag, flaeche: anteil.flaeche }];
   });
 }
 

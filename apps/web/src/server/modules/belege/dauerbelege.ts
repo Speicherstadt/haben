@@ -19,6 +19,7 @@ import {
   recurrenceParts,
   inCents,
   inBasisPoints,
+  allocationSchema,
 } from "@haben/core";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
@@ -68,6 +69,8 @@ export const dauerbelegInputSchema = z.object({
         key: z.uuid().optional(),
         /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
         parentKey: z.uuid().nullable().optional(),
+        /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entstand (#2812, wie `document_splits.allocation`) */
+        allocation: allocationSchema.nullable().optional(),
       }),
     )
     .min(1, "Beträge fehlen")
@@ -140,14 +143,13 @@ export async function listDauerbelege() {
     .leftJoin(schema.documents, eq(schema.documents.recurringDocumentId, schema.recurringDocuments.id))
     .groupBy(schema.recurringDocuments.id)
     .orderBy(sql`${schema.recurringDocuments.status} = 'beendet'`, asc(schema.recurringDocuments.nextDate));
-  // Der Prozentwert der Zeit vor den Positionen ist umgestellt und gilt nicht mehr (dauerbelege-positionen.ts, #1975)
-  return rows.map(({ vorlage: { sevdeskRaw: _raw, privateShare: _privat, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
+  return rows.map(({ vorlage: { sevdeskRaw: _raw, ...vorlage }, ...rest }) => ({ vorlage, ...rest }));
 }
 
 export async function getDauerbeleg(id: string) {
   const [row] = await db.select().from(schema.recurringDocuments).where(eq(schema.recurringDocuments.id, id));
   if (!row) return null;
-  const { sevdeskRaw: _raw, privateShare: _privat, ...vorlage } = row;
+  const { sevdeskRaw: _raw, ...vorlage } = row;
   /** Übernommen aus sevDesk: was der Nutzer prüfen muss; null bei eigenen Dauerbelegen */
   const sevdesk = row.sevdeskId ? { id: row.sevdeskId, hinweise: sevdeskHinweise(row) } : null;
   const belege = await db

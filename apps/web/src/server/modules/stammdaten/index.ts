@@ -33,10 +33,6 @@ export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-c
 export {
   companyIssues,
   companySchema,
-  kleinunternehmerForMonth,
-  kleinunternehmerForYear,
-  kleinunternehmerHistory,
-  kleinunternehmerStand,
   lastDayOfMonth,
   letterIssues,
   loadCompany,
@@ -54,6 +50,13 @@ export {
   type Company,
   type CompanyInput,
 } from "./company.ts";
+export {
+  kleinunternehmerForMonth,
+  kleinunternehmerForYear,
+  kleinunternehmerHistory,
+  kleinunternehmerStand,
+  regelbesteuerungAngaben,
+} from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
 export { editorContext } from "./editor-context.ts";

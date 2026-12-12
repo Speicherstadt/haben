@@ -1,5 +1,4 @@
-import { ZellenName } from "./-beleg-positionen-zellen.tsx";
-import { formatDecimal, formatEuro, privatZulaessig, prozentText, type Prozent } from "@haben/core";
+import { formatDecimal, privatZulaessig, prozentText, type Prozent } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../../../components/Icon.tsx";
@@ -19,6 +18,7 @@ import {
 } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
+import { mitWaehrung, ZellenName } from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Unterzeile „davon privat“ unter einer Position (#1975, #2274; DESIGN.md, Positionen eines Belegs): Prozentfeld, die
@@ -38,9 +38,6 @@ const vorgabeText = (wert: Prozent | null) => (wert === null ? "" : prozentText(
 
 /** Ob die Firma überhaupt einen Privatanteil haben kann */
 export const privatErlaubt = (data: Detail) => privatZulaessig(data.rechtsform);
-
-/** Betrag mit Währung für den betrieblichen Rest; im Betragsfeld steht er wie die Positionen ohne Zeichen */
-const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
 
 /** Unterzeile mit Prozentsatz anlegen; der Fokus geht in ihr Prozentfeld */
 export function anteilAnlegen(f: DocumentFormState, key: number, prozent: string) {
@@ -68,6 +65,48 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
     hinweis: schon ? "Steht schon als Zeile darunter" : moeglich ? undefined : "Nicht bei Anlage oder Einfuhrumsatzsteuer",
     onSelect: () => anteilAnlegen(f, p.key, vorgabeText(vorgabe(data, p.category))),
   };
+}
+
+/**
+ * Der betriebliche Anteil eines häuslichen Arbeitszimmers gehört nicht in die Zeile der Miete (#2391): Die Kategorie `miete`
+ * bucht nach `E6003201` (Miete und Pacht für Geschäftsräume), ein häusliches Arbeitszimmer nach `E6003101`. Ob ein Raum der
+ * Wohnung ein Arbeitszimmer ist, weiß nur, wer den Beleg liest — deshalb ein Hinweis mit Knopf, nie eine stille Umstellung der
+ * Kategorie. Ein Lager oder eine Werkstatt in der Wohnung ist kein Arbeitszimmer; die Position bleibt `miete` und damit in
+ * `E6003201`.
+ */
+const ARBEITSZIMMER_HINWEIS = "Arbeitszimmer in der Wohnung? Dann gehört der betriebliche Anteil in die Kategorie Häusliches Arbeitszimmer.";
+
+/** Der Hinweis unter „davon privat“: nur, wenn die betriebliche Position `miete` ist */
+export function arbeitszimmerStattMiete(positionen: readonly PositionState[], anteil: PositionState): string | null {
+  return positionVon(positionen, anteil)?.category === "miete" ? ARBEITSZIMMER_HINWEIS : null;
+}
+
+/**
+ * Der Knopf unter dem Hinweis: Die betriebliche Position wird zum Arbeitszimmer, der Anteil darunter bleibt stehen (#2391).
+ * `ownAccountId` geht mit, wie bei jeder Kategorieauswahl (`ausWahl`): Ein eigenes Konto der Miete bliebe sonst an der
+ * Position stehen, obwohl `arbeitszimmer` keins kennt (kontenplan.ts, `nicht: ["direkt", "eigenesKonto"]`). Der betriebliche
+ * Anteil buchte dann weiter auf das Konto der Miete statt auf 4288.
+ */
+export function arbeitszimmerStellen(f: DocumentFormState, anteil: PositionState) {
+  const position = positionVon(f.positionen, anteil);
+  if (position) f.updatePosition(position.key, { category: "arbeitszimmer", ownAccountId: "" });
+}
+
+/**
+ * Der Hinweis samt Knopf unter einem Anteil: an „davon privat“ und an der Zeile nach Fläche dieselbe Stelle (#2391).
+ */
+export function ArbeitszimmerHinweis({ f, p, text }: { f: DocumentFormState; p: PositionState; text: string }) {
+  return (
+    <div className="position-vorschlag" role="group" aria-label="Kategorie für den betrieblichen Anteil">
+      <Icon name="info" size={16} />
+      <span className="position-vorschlag-text">{text}</span>
+      <span className="position-vorschlag-knoepfe">
+        <button type="button" className="btn btn-sm" onClick={() => arbeitszimmerStellen(f, p)}>
+          Kategorie auf Häusliches Arbeitszimmer stellen
+        </button>
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -129,11 +168,13 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const fehler = prozentFehler ?? betragFehler;
   const privat = entnahme(position, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
-  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet
-  const hinweis = !fehler && !anzeige.ganz;
-  // Leer sagt das Feld darunter, was hineingehört (#2623)
+  // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet; gebucht ändert nichts mehr
+  const hinweis = !readOnly && !fehler && !anzeige.ganz;
+  // Leer sagt das Feld darunter, was hineingehört (#2623); leer ist es nur, solange man es ausfüllen kann
   const feldHinweis = !fehler && leer;
   const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
+  // Der Hinweis steht nur im offenen Beleg: Gebucht ändert ihn niemand mehr (#2391)
+  const arbeitszimmer = !readOnly ? arbeitszimmerStattMiete(positionen, p) : null;
   const gesamt = nettoSteuer(position, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
@@ -198,7 +239,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
         </div>
       </div>
       {(fehler || hinweis || feldHinweis) && (
-        <div className="position-meldungen">
+        <div className="position-meldungen anteil-meldungen">
           {fehler ? (
             // Die Meldung beim Verlassen sagt der Screenreader an: Der Schlüssel fügt sie beim Verlassen neu ein, im Feld bleibt sie still
             <span
@@ -220,6 +261,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           )}
         </div>
       )}
+      {arbeitszimmer && <ArbeitszimmerHinweis f={f} p={p} text={arbeitszimmer} />}
     </>
   );
 }

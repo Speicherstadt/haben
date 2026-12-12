@@ -28,6 +28,15 @@ describe("Bestätigen einer Privatbuchung je Rechtsform", () => {
     expect(bestaetigungFuer(zeile, undefined, null, privat, "gbr", "SKR04", geschaeft)).toBeNull();
   });
 
+  it("eine gezahlte Mahngebühr auf dem Privatkonto einer GbR braucht die Gesellschafterwahl in der Detailansicht", () => {
+    const gelernt = { kind: "mahngebuehrGezahlt" as const, reasons: ["gelernt"] };
+    const konto = { purpose: "privat" as const, provider: null };
+    expect(bestaetigungFuer(zeile, undefined, null, gelernt, "gbr", "SKR03", konto)).toBeNull();
+    expect(bestaetigungFuer(zeile, undefined, null, gelernt, "einzelunternehmen", "SKR03", konto)).toMatchObject({
+      input: { kind: "mahngebuehrGezahlt", transactionId: "tx-1", amount: -50_00 },
+    });
+  });
+
   it("Einzelunternehmen: Privat bestätigen wie bisher", () => {
     expect(bestaetigungFuer(zeile, undefined, privat, undefined, "einzelunternehmen", "SKR03", geschaeft)).toMatchObject({
       input: { kind: "privat", transactionId: "tx-1", amount: -50_00 },

@@ -78,7 +78,7 @@ Ein [eigener Steuersatz](belege.md#eigener-steuersatz) und 16 % oder 5 % aus dem
 
 Ein privat oder bar aus der [Kasse](kasse.md) bezahlter Beleg ist damit erledigt, außer bei der [Zahlung zum Beleg](#zahlung-zum-beleg). Ein über die Bank zu zahlender bleibt als Verbindlichkeit offen, bis die Zahlung im Bankabgleich zugeordnet ist. Gutschriften (negative Beträge) drehen die Seiten.
 
-Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG oder am Beleg gewählt) entfällt die Vorsteuerzeile: Der Bruttobetrag je Satz geht mit dem Steuerschlüssel `keineVSt` auf das Aufwandskonto. Ob mit oder ohne Vorsteuerabzug gebucht wurde, speichert Haben am Beleg (`documents.vorsteuer_abzug`, den angewandten Anteil in `documents.vorsteuer_anteil`), damit Voranmeldung und EÜR auch nach einem späteren Wechsel stimmen.
+Ohne Vorsteuerabzug (Kleinunternehmer, steuerfreie Umsätze nach § 4 UStG, am Beleg gewählt oder beim Steuersatz nicht abziehbarer Geschenke) entfällt die Vorsteuerzeile: Der Bruttobetrag je Satz geht mit dem Steuerschlüssel `keineVSt` auf das Aufwandskonto. Ob mit oder ohne Vorsteuerabzug gebucht wurde, speichert Haben am Beleg (`documents.vorsteuer_abzug`, den angewandten Anteil in `documents.vorsteuer_anteil`), damit Voranmeldung und EÜR auch nach einem späteren Wechsel stimmen.
 
 ### Zahlung zum Beleg
 
@@ -146,6 +146,7 @@ Im Bankabgleich lassen sich Umsätze ohne Rechnung oder Beleg einer dieser Arten
 | Steuerzahlung oder Erstattung | nach Steuerart, Bezugsjahr und Teil, siehe [Steuerzahlungen](bank-steuern-darlehen.md#steuerzahlungen) | ebenso | Steuerkonto an Bank | Bank an Steuerkonto |
 | Einnahme oder Ausgabe (Kategorie, Steuersatz) | Erlöse 8400/8300 mit Umsatzsteuer 1776/1771, Kleinunternehmer 8192, nicht steuerbare Einnahme 2742, Karten-Cashback 8603, Ausgaben auf das Konto der Kategorie, siehe [Auf eine Kategorie buchen](bank.md#auf-eine-kategorie-buchen) | 4400/4300 mit 3806/3801, 4184, 4970, 4830, Konto der Kategorie | Aufwand an Bank (ohne Vorsteuer), Erlösminderung | Bank an Erlöse und Umsatzsteuer bzw. an Versicherungsentschädigungen und Schadenersatzleistungen oder Sonstige betriebliche Erträge (ohne Umsatzsteuer) |
 | Aufladung Guthaben (Aufwand ohne Vorsteuer) | Konto der gewählten Ausgabekategorie, siehe [Aufladung eines Guthabens](bank.md#aufladung-eines-guthabens) | Konto der Kategorie | Aufwand an Bank | – |
+| Überzahlung eines Kunden und ihre Rückzahlung, siehe [Überzahlung eines Kunden](bank.md#überzahlung-eines-kunden) | 1590 Verrechnungskonto (durchlaufende Posten) | 1370 | Verrechnungskonto an Bank (Rückzahlung) | Bank an Verrechnungskonto, ohne Umsatzsteuer |
 | Darlehen: Auszahlung, Tilgung, Zinsen, Gebühren | Darlehenskonto (0630–0650, 1705–1708), Zinsen 2110/2120/2126, Gebühren 2141, siehe [Darlehen](bank-steuern-darlehen.md#darlehen) | 3150–3170, 3560–3567, 7310/7320/7326, 7355 | Tilgung, Zinsen, Gebühren an Bank | Bank an Darlehen (Auszahlung) |
 | Lohn/Gehalt an Mitarbeiter | 1740 Verbindlichkeiten aus Lohn und Gehalt | 3720 | Verbindlichkeit an Bank | Bank an Verbindlichkeit (Rückzahlung) |
 | Lohnsteuer an das Finanzamt | 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | 3730 | Verbindlichkeit an Bank | Bank an Verbindlichkeit (Erstattung) |
@@ -172,7 +173,9 @@ Beispiel Bankgebühr von 9,90 € in SKR03:
 
 ## Zuordnung aufheben
 
-Eine Zuordnung wird nicht gelöscht. Haben legt eine Gegenzeile mit negativem Betrag an (`allocations.reverses_id`) und bucht eine Gegenbuchung mit allen Zeilen der ursprünglichen Buchung, Soll und Haben vertauscht. Sie verweist über `reverses_id` auf die ursprüngliche Buchung, trägt die Beschreibung `Storno: …` und das Datum des Bankumsatzes. Danach ist der Umsatz wieder offen und kann neu zugeordnet werden.
+Eine Zuordnung wird nicht gelöscht. Haben legt eine Gegenzeile mit negativem Betrag an (`allocations.reverses_id`) und bucht eine Gegenbuchung mit allen Zeilen der ursprünglichen Buchung, Soll und Haben vertauscht. Sie verweist über `reverses_id` auf die ursprüngliche Buchung, trägt die Beschreibung `Storno: …` und das Datum der Aufhebung. Danach ist der Umsatz wieder offen und kann neu zugeordnet werden.
+
+Im Kontenblatt stehen Gegenbuchungen auf den gebuchten Seiten. Die [Saldenliste](buchhaltung.md) rechnet sie als Generalumkehr. Im DATEV-Buchungsstapel trägt jede Zeile der Gegenbuchung eine „1“ im [Feld 118 „Generalumkehr (GU)“](https://developer.datev.de/de/file-formats/details/datev-format/format-description/booking-batch).
 
 ## Eröffnungsbuchungen für offene Posten aus Lexoffice
 
@@ -215,11 +218,12 @@ Konten und Beispiele stehen unter [Anlagen und AfA](anlagen.md).
 
 ## Pauschalen ohne Beleg
 
-Homeoffice-Tage, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand und Wege zur Betriebsstätte bucht Haben beim Eintragen als Aufwand an Privateinlage (1890 bzw. 2180):
+Homeoffice-Tage, die Jahrespauschale für das Arbeitszimmer, Fahrten mit dem Privatfahrzeug, Verpflegungsmehraufwand und Wege zur Betriebsstätte bucht Haben beim Eintragen als Aufwand an Privateinlage (1890 bzw. 2180):
 
 | Pauschale | SKR03 | SKR04 |
 | --- | --- | --- |
 | Homeoffice-Tagespauschale | 4287 | 6347 |
+| Arbeitszimmer-Jahrespauschale (Buchung zum 31.12.) | 4288 | 6348 |
 | Fahrten mit dem Privatfahrzeug | 4673 | 6673 |
 | Verpflegungsmehraufwand | 4674 | 6674 |
 | Wege zwischen Wohnung und Betriebsstätte (Entfernungspauschale) | 4678 | 6688 |

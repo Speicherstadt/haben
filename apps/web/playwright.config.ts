@@ -79,6 +79,8 @@ function webServer(durchlauf?: Durchlauf) {
       HABEN_EINVOICE_DIR: fileURLToPath(new URL("../../packages/dokumente", import.meta.url)),
       ERIC_HOME: "",
       ELSTER_HERSTELLER_ID: "",
+      // Langsames ERiC (#1300), muss zu ERIC_DAUER_MS in elster-hintergrund.spec.ts passen
+      ELSTER_SIMULIERT_DAUER_MS: durchlauf === "elster-hintergrund" ? "4000" : "",
       ANTHROPIC_API_KEY: "",
       EXTRACTION_PROVIDER: "",
       // KI-Auslesung (#1735) nur im Durchlauf „ki-warteschlange“ gegen den nachgebauten Dienst; sonst ist sie aus
@@ -118,8 +120,7 @@ function webServer(durchlauf?: Durchlauf) {
             EBAY_TOKEN_URL: `http://127.0.0.1:${EBAY_PORT}/token`,
             EBAY_AUTH_URL: `http://127.0.0.1:${EBAY_PORT}/authorize`,
             EBAY_DELETION_URL: "https://meldungen.example/api/eingang/ebay-kontoloeschung",
-            EBAY_DELETION_TOKEN: "e2e-" + "t".repeat(32),
-            EBAY_DELETION_CONNECTION_ID: "00000000-0000-4000-8000-000000000001",
+            EBAY_DELETION_TOKEN: `e2e-${"t".repeat(32)}`,
           }
         : {}),
       // Stripe (#1280) nur im Durchlauf „stripe-abruf“ gegen die nachgebaute API; sonst die echte, die ohne gespeicherten
@@ -166,11 +167,13 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "datumsfelder.spec.ts",
       "firmenname.spec.ts",
       "gestaltung.spec.ts",
+      "ankerziele.spec.ts",
       "kopfzeile.spec.ts",
       "liquiditaet.spec.ts",
       "rechtsform.spec.ts",
       "status-anordnung.spec.ts",
       "vorschau.spec.ts",
+      "zahlungsziel-vorlagen.spec.ts",
     ],
   },
   "mit-daten-3": {
@@ -178,6 +181,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "auswahl-blatt.spec.ts",
       "bank-sortierung.spec.ts",
       "basiszinssatz.spec.ts",
+      "beleg-wort.spec.ts",
       "knopfreihenfolge.spec.ts",
       "fundstellen.spec.ts",
       "layouts.spec.ts",
@@ -207,6 +211,10 @@ export default defineConfig({
     baseURL,
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
+    // Anfragen, die ein Service Worker abfängt, sieht page.route nicht (Playwright-Doku zu page.route); der Service Worker
+    // der App fängt in Chromium das Teilen-Ziel ab (src/share-worker.ts). Specs, die ihn selbst prüfen, erlauben ihn mit
+    // test.use({ serviceWorkers: "allow" })
+    serviceWorkers: "block",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: {

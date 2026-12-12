@@ -1,5 +1,7 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { deliveryAddressInput, deliveryErrors, deliveryValues, deliveryVorgabe, gespeicherteIndex } from "./DeliveryAddressFields.tsx";
+import { deliveryAddressInput, DeliveryAddressFields, deliveryErrors, deliveryValues, deliveryVorgabe, gespeicherteIndex } from "./DeliveryAddressFields.tsx";
 
 /* Lieferanschrift im Editor (#913): Art aus der Kopie am Beleg, Vorgabe des Kunden, Fehler je Art */
 
@@ -42,5 +44,15 @@ describe("deliveryAddressInput und deliveryErrors", () => {
     expect(deliveryErrors(leer)).toMatchObject({ deliveryOrt: expect.any(String), deliveryGespeichert: null });
     expect(deliveryErrors({ ...leer, art: "gespeichert" })).toMatchObject({ deliveryOrt: null, deliveryGespeichert: expect.stringMatching(/unvollständig/) });
     expect(Object.values(deliveryErrors({ ...leer, art: "kunde" })).every((e) => e === null)).toBe(true);
+  });
+});
+
+describe("DeliveryAddressFields: Fokus bei einem Fehler vom Server (#2457)", () => {
+  it("benennt das erste Feld `deliveryAddress`, wie der Server den Pfad des Fehlers nennt, damit der Fokus dorthin springt", () => {
+    const html = renderToStaticMarkup(
+      createElement(DeliveryAddressFields, { value: deliveryValues(LAGER), onChange: () => {}, customerLand: "DE", saved: [], error: () => undefined }),
+    );
+    expect(html.match(/<input[^>]*value="Lager Süd"[^>]*>/)?.[0]).toContain('name="deliveryAddress"');
+    expect(html.match(/name="deliveryAddress"/g)).toHaveLength(1);
   });
 });

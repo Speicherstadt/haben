@@ -3,11 +3,12 @@
  * im Intervall Eingangsbelege an. Termine wie bei wiederkehrenden Rechnungen (recurring.ts): Ankertag, der 31. wird in
  * kürzeren Monaten zum Monatsende und springt danach zurück, verpasste Termine werden nachgeholt.
  */
-import { positionenAusSaetzen, verweisIssues } from "./beleg-positionen.ts";
+import { verweisIssues } from "./beleg-positionen.ts";
 import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
-import { taxIncluded, type BasisPoints, type Cents, type Prozent } from "./money.ts";
+import { flaecheIssues, type Allocation } from "./privatanteil-flaeche.ts";
+import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
-import { recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
+import { fillPlaceholders, recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
 
 /** aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = endgültig (Enddatum erreicht oder von Hand) */
 export const DAUERBELEG_STATUS = {
@@ -44,6 +45,11 @@ export interface DauerbelegBetrag {
   key?: string;
   /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
   parentKey?: string | null;
+  /**
+   * Nur an einer Entnahme: wie ihr Betrag entstand (#2812), gleiche Form wie `document_splits.allocation` (#2796). Der Lauf
+   * gibt sie an die Position des Belegs weiter; fehlt sie, ist der Privatanteil wie bisher ein Betrag ohne Herkunft.
+   */
+  allocation?: Allocation | null;
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
@@ -55,6 +61,8 @@ export interface DauerbelegPosition {
   tax: Cents;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Position in derselben Liste (schreibePositionen, verweisIssues) */
   parentId?: number;
+  /** Nur an einem Privatanteil: die Fläche, aus der ihr Betrag entstand (#2812) */
+  allocation?: Allocation | null;
 }
 
 const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
@@ -72,6 +80,18 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
   const zeilen = vorlage.amounts.some(mitBetrag)
     ? vorlage.amounts.filter((a) => mitBetrag(a) || (a.key !== undefined && mitVerweis.has(a.key)))
     : vorlage.amounts;
+  return alsPositionen(vorlage, zeilen);
+}
+
+/**
+ * Alle Zeilen als Positionen, auch die ohne Betrag (#2812): Was der Lauf nicht mitnimmt, wird trotzdem geprüft — sonst
+ * hinge eine Fläche an einer Zeile, die gespeichert wird, aber auf keinem Beleg steht.
+ */
+export function alleDauerbelegPositionen(vorlage: { category: string; amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
+  return alsPositionen(vorlage, vorlage.amounts);
+}
+
+function alsPositionen(vorlage: { category: string }, zeilen: readonly DauerbelegBetrag[]): DauerbelegPosition[] {
   const kategorie = vorlagenKategorie(vorlage.category);
   const platz = new Map(zeilen.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
   return zeilen.map((a) => {
@@ -83,6 +103,7 @@ export function dauerbelegPositionen(vorlage: { category: string; amounts: reado
       net: a.net,
       tax: a.tax,
       ...(parentId === undefined ? {} : { parentId }),
+      ...(a.allocation ? { allocation: a.allocation } : {}),
     };
   });
 }
@@ -102,45 +123,21 @@ function verweisProbleme(amounts: readonly DauerbelegBetrag[]): string[] {
 }
 
 /**
- * Stellt eine Vorlage aus der Zeit vor den Positionen um (#1975): Zeilen ohne eigene Kategorie, der Privatanteil in
- * Prozent an der Vorlage. Der Lauf teilte jeden Satz mit Betrag in eine Position mit der Kategorie der Vorlage und eine
- * Entnahme (positionenAusSaetzen), den höchsten Satz zuerst. Genau diese Positionen werden die Zeilen der Vorlage, so
- * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). Jede Zeile bekommt einen Schlüssel, die Entnahme
- * verweist auf die Zeile, aus der sie abgeteilt ist. null, wenn eine Zeile mit Betrag schon eine Kategorie trägt (dann
- * galt der Prozentsatz schon vorher nicht mehr) oder eine Zeile einen Schlüssel hat.
- */
-export function dauerbelegAlsPositionen(
-  vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] },
-  neuerSchluessel: () => string,
-): DauerbelegBetrag[] | null {
-  // Wie der Lauf bisher: Zeilen ohne Betrag fielen vor der Frage weg, ob eine Zeile eine eigene Kategorie trägt. Ein
-  // Schlüssel heißt: schon umgestellt oder im Formular gespeichert, auch mit unbekannter Kategorie der Vorlage
-  if (vorlage.amounts.some((a) => a.key !== undefined)) return null;
-  const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
-  if (saetze.some((a) => a.category != null)) return null;
-  const positionen = positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze);
-  // Unbekannte Kategorie ohne jeden Betrag: Der Lauf legte keine Position an; die Zeilen bleiben, nur der Prozentwert geht
-  if (positionen.length === 0) return null;
-  const keys = positionen.map(() => neuerSchluessel());
-  // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
-  return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
-    taxRate,
-    net,
-    tax,
-    category,
-    description: "",
-    key: keys[i]!,
-    ...(parentId ? { parentKey: keys[parentId - 1]! } : {}),
-  }));
-}
-
-/**
  * Periode eines Termins: bei Monaten der Monatserste. Je Vorlage und Periode entsteht höchstens ein Beleg (eindeutiger
  * Index), auch wenn der nächste Termin von Hand auf einen anderen Tag im selben Monat verschoben wird. Bei Wochen liegen
  * mehrere Termine in einem Monat; dort ist die Periode der Termin selbst.
  */
 export function dauerbelegPeriode(termin: string, recurrence: Recurrence): string {
   return recurrenceParts(recurrence).weeks === null ? `${termin.slice(0, 7)}-01` : termin;
+}
+
+/**
+ * Platzhalter in Vertragsnummer, Notiz und Beschreibung der Positionen (#2855), dieselben wie bei wiederkehrenden Rechnungen
+ * (RECURRING_PLACEHOLDERS). Bezug ist der Termin, wie das Rechnungsdatum einer wiederkehrenden Rechnung ohne
+ * Leistungszeitraum: Ob ein Abo den Monat davor oder danach abdeckt, weiß die Vorlage nicht.
+ */
+export function dauerbelegText(text: string, termin: string): string {
+  return fillPlaceholders(text, { from: termin, to: termin });
 }
 
 /** Alle fälligen Termine bis einschließlich heute, höchstens bis zum Enddatum; verpasste werden nachgeholt */
@@ -221,6 +218,9 @@ export function dauerbelegProbleme(vorlage: {
   if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== undefined && a.category !== PRIVATENTNAHME))
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
   probleme.push(...verweisProbleme(vorlage.amounts));
+  // Die Fläche gehört an die Entnahme und muss zu ihrer Ausgangsposition passen (#2812); dieselbe Prüfung wie am Beleg.
+  // Geprüft wird jede Zeile, auch eine ohne Betrag: Der Lauf nimmt die zwar nicht mit, gespeichert würde sie trotzdem
+  probleme.push(...flaecheIssues(alleDauerbelegPositionen(vorlage)));
   if (vorlage.kleinbetrag) {
     probleme.push(...kleinbetragProbleme(vorlage));
     return probleme;

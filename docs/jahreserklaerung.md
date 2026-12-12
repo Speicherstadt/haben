@@ -25,7 +25,7 @@ Je Erklärung und Jahr gibt es eine Erstübermittlung. Eine aus Haben übermitte
 
 ## Abgabe außerhalb von Haben vermerken
 
-Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
+Hast du eine Erklärung außerhalb von Haben abgegeben, etwa mit WISO, über Mein ELSTER oder bei einer GmbH über die Steuerberatung, vermerkst du das je Erklärung unter **Schon anders abgegeben?** ([Abgabe vermerken](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken)). Die Umsatzsteuererklärung kannst du auch nach dem Jahresabschluss vermerken und ihre Zeilen aus dem Übermittlungsprotokoll nachtragen. Bei Körperschaft- und Gewerbesteuererklärung fragt der Dialog nach keinem Betrag.
 
 Mit dem Vermerk treten Meldungen zurück, die Haben aus seinen eigenen Daten ableitet und die dem Vermerk widersprächen: die Nullerklärung, „Keine Betriebseinnahmen und -ausgaben im Jahr“ und der Hinweis auf fehlende Voranmeldungen.
 
@@ -35,14 +35,14 @@ Ein Vermerk hält nicht die einzelnen Zeilen der Erklärung fest. Rechnet Haben 
 
 - Leere Felder bleiben Habens Rechnung, ein eingetragenes 0 gilt.
 - Erklärte Zeilen stehen über Habens Rechnung, mit dem Hinweis, dass sie aus dem Protokoll stammen; bei der Umsatzsteuererklärung auch Abschluss und Vorauszahlungssoll („laut Vermerk“).
-- Fehlende Zeilen lassen sich später nachtragen; gespeicherte lassen sich nicht ändern und stehen wie der Vermerk im Änderungsprotokoll. Ein abgeschlossenes Jahr nimmt keine Zeilen mehr auf.
+- Fehlende Zeilen kannst du nachtragen, bei der Anlage EÜR nur vor dem Jahresabschluss. Gespeicherte Zeilen sind unveränderlich und stehen wie der Vermerk im Änderungsprotokoll.
 
 ## Umsatzsteuererklärung
 
 | Zeile | Woher |
 | --- | --- |
 | Umsätze zu 19 % und 7 % | Summe der zwölf Monate aus den Buchungen, wie in der Voranmeldung: Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung.md#ist--und-soll-versteuerung)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Kfz-Nutzung ist in den 19 % enthalten |
-| Steuerfreie innergemeinschaftliche Lieferungen (Kz 41) und Ausfuhrlieferungen (Kz 43) | Summe der zwölf Monate, in vollen Euro |
+| Steuerfreie innergemeinschaftliche Lieferungen (Kz 41) und weitere steuerfreie Umsätze mit Vorsteuerabzug (Kz 43 der Voranmeldung) | Summe der zwölf Monate, in vollen Euro. Die Erklärung trennt Kz 43: Ausfuhrlieferungen in ihrer Zeile, „Steuerfrei mit Vorsteuerabzug“ in der Zeile „Umsätze nach § ___ UStG“ mit der Nummer aus dem Hinweis der Rechnung, etwa „4 Nr. 2“ ([Vordruck und Anleitung USt 2 A](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf)) |
 | Innergemeinschaftliche Erwerbe zu 19 % (Kz 89) und 7 % (Kz 93) | Bemessungsgrundlage in vollen Euro und die Erwerbsteuer daraus |
 | Steuerfreie Umsätze ohne Vorsteuerabzug: Vermietung nach § 4 Nr. 12 UStG und übrige nicht zum Gesamtumsatz gehörende (mit den Nummern als Text) | Summe der zwölf Monate je Zeile; die Nummer liest Haben aus dem Befreiungsgrund der Rechnung. Umsätze als Kleinunternehmer gehören nicht hierher |
 | §-13b-Leistungen aus dem EU-Ausland (Kz 46/47) sowie aus dem Drittland und Bauleistungen im Inland (Kz 84/85) | Bemessungsgrundlage in vollen Euro und die Steuer, die du als Leistungsempfänger schuldest, nur gemeinsam |
@@ -82,19 +82,21 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Rechts- und Beratungskosten, Buchführung und Steuerberatung | Rechts- und Steuerberatung, Buchführung |
 | Versicherungen, Beiträge | Beiträge, Gebühren, Abgaben und Versicherungen |
 | Werbung | Werbekosten |
-| Geschenke an Geschäftspartner | Geschenke (beschränkt abziehbar, Spalte „abziehbar“) |
+| Geschenke an Geschäftspartner (bis 50 €) | Geschenke (beschränkt abziehbar, Spalte „abziehbar“) |
+| Geschenke an Geschäftspartner (über 50 €, nicht abziehbar) | Geschenke, Spalte „nicht abziehbar“ (Kz 164), brutto mit der Umsatzsteuer; mindert den Gewinn nicht |
 | Bewirtung von Geschäftspartnern | Bewirtungsaufwendungen: 70 % „abziehbar“, 30 % „nicht abziehbar“. Die Vorsteuer bleibt voll abziehbar. |
 | Wareneinkauf (Handelsware) | Waren, Rohstoffe und Hilfsstoffe einschließlich der Nebenkosten |
 | Fremdleistungen | Bezogene Fremdleistungen |
 | Lohn, Lohnsteuer und SV-Beiträge aus dem Bankabgleich ([Lohn](lohn.md#buchung)) | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge). Lohnzahlungen zwischen 22. Dezember und 10. Januar zeigt die Vorprüfung als Hinweis (§ 11 Abs. 2 Satz 2 EStG) |
-| Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf | Übrige Betriebsausgaben |
+| Kontoführung und Gebühren, Sonstiger Aufwand, Sonstiger Betriebsbedarf, Verpackungsmaterial, Ausgangsfrachten (vorläufig, bis Haben die Zeile „Kosten für Verpackung und Transport“, Kz 227, füllt) | Übrige Betriebsausgaben |
 | Miete für Geschäftsräume | Miete/Pacht für Geschäftsräume und betrieblich genutzte Grundstücke (Kz 150) |
+| Arbeitszimmer (Belege und [Jahrespauschale](pauschalen.md#arbeitszimmer-jahrespauschale)) | Aufwendungen für ein häusliches Arbeitszimmer (Kz E6003101) |
 | Miete für Geräte und Ausstattung, Leasing für Geräte und Ausstattung | Miete/Leasing für bewegliche Wirtschaftsgüter, ohne Kfz (Kz 222) |
 | Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz) | Erhaltungsaufwendungen, ohne solche für Gebäude und Kfz (Kz 225) |
 | Beiträge zur Berufsgenossenschaft, Versorgungskassen | Ausgaben für eigenes Personal (Gehälter, Löhne und Versicherungsbeiträge für Arbeitnehmer) |
 | [Direkt gebuchte](bank.md#auf-eine-kategorie-buchen) Einnahme bzw. Ausgabe auf eine Kategorie | Steuerpflichtige Erlöse und vereinnahmte Umsatzsteuer. [Nicht steuerbare Betriebseinnahmen und Angaben für Kleinunternehmer](auswertungen.md#bruttomethode). Ausgaben stehen wie bei einem Beleg in der Zeile der gewählten Kategorie. |
 | AfA aus dem Anlagenverzeichnis, linear, degressiv und für Elektrofahrzeuge (§ 7 Abs. 2a EStG) sowie Sonder-AfA nach § 7g EStG | AfA auf bewegliche Wirtschaftsgüter, Sonderabschreibungen nach § 7g EStG, Auflösung Sammelposten, Restbuchwert ausgeschiedener Anlagen |
-| [Pauschale](pauschalen.md): Homeoffice-Tage | Tagespauschale für die Arbeit in der Wohnung |
+| [Pauschale](pauschalen.md): Homeoffice-Tage | Tagespauschale für die Arbeit in der Wohnung (Kz E6006405 ab 2024, für 2023 in E6003101). Ist ein Arbeitszimmer gebucht, fällt sie nur für die Monate mit Mittelpunkt aus der Summe; die Erklärung nennt die Monate und den Betrag als Hinweis |
 | [Pauschale](pauschalen.md): Fahrten mit dem Privatfahrzeug | Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage) |
 | [Pauschale](pauschalen.md): Verpflegungsmehraufwand | Verpflegungsmehraufwendungen (beschränkt abziehbar) |
 | [Pauschale](pauschalen.md#wege-zwischen-wohnung-und-betriebsstätte): Wege zwischen Wohnung und Betriebsstätte | Mindestens abziehbare Kraftfahrzeugkosten für Wege zwischen Wohnung und Betriebsstätte, Familienheimfahrten (Entfernungspauschale) |
@@ -123,7 +125,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 
 [Investitionsabzugsbeträge](anlagen.md#investitionsabzugsbetrag-nach--7g-estg) erfasst du im Anlagenverzeichnis. Haben übernimmt Abzug, Hinzurechnung und Herabsetzung in die Anlage EÜR.
 
-Nicht abgebildet sind das häusliche Arbeitszimmer als Mittelpunkt (die Tagespauschale schon), Verpflegung im Ausland, Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen, nicht abziehbare Schuldzinsen (Anlage SZ, § 4 Abs. 4a EStG) und Rücklagen. Brauchst du davon etwas, gib die Anlage im ELSTER-Portal ab statt aus Haben.
+Nicht abgebildet sind Wege zwischen Wohnung und Betriebsstätte mit einem Fahrzeug im Betriebsvermögen, nicht abziehbare Schuldzinsen (Anlage SZ, § 4 Abs. 4a EStG) und Rücklagen. Brauchst du davon etwas, gib die Anlage im ELSTER-Portal ab statt aus Haben.
 
 ### Anlage AVEÜR
 

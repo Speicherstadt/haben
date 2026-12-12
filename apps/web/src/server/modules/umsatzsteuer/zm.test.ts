@@ -41,8 +41,8 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
   });
 
   async function setCompany(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", ustId = "DE136695976") {
-    await leeren(sql)`truncate zm_submissions, vat_return_submissions, vat_returns, elster_certificates, write_offs, allocations, bank_transactions,
-      bank_imports, bank_accounts, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
+    await leeren(sql)`truncate seals, audit_log, zm_submissions, vat_return_submissions, vat_returns, elster_certificates,
+      write_offs, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
       company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
@@ -75,14 +75,21 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
   async function rechnung(
     issueDate: string,
     net: number,
-    options: { name?: string; land?: string; ustId?: string; treatment?: "reverse_charge" | "regulaer" | "ig_lieferung" } = {},
+    options: {
+      name?: string;
+      land?: string;
+      ustId?: string;
+      serviceFrom?: string;
+      serviceTo?: string;
+      treatment?: "reverse_charge" | "regulaer" | "ig_lieferung" | "drittland";
+    } = {},
   ) {
     const { name = "Alpenblick GmbH", land = "AT", ustId = "ATU12345678", treatment = "reverse_charge" } = options;
     const draft = await invoices.createDraft(actor, {
       contactId: await kunde(name, land, ustId),
       issueDate,
-      serviceFrom: null,
-      serviceTo: null,
+      serviceFrom: options.serviceFrom ?? null,
+      serviceTo: options.serviceTo ?? null,
       paymentTermDays: 14,
       format: "zugferd",
       note: "",
@@ -128,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
     ["SKR04", "soll"],
     ["SKR04", "ist"],
   ] as const)(
-    "%s, %s: je USt-IdNr. summiert wie Kz 21, nach Rechnungsdatum auch bei Ist",
+    "%s, %s: summiert EU-Dienstleistungen je USt-IdNr. wie Kz 21",
     async (kontenrahmen, versteuerung) => {
       await setCompany(kontenrahmen, versteuerung);
       kunden.clear();
@@ -156,6 +163,97 @@ describe.skipIf(!testDatabaseUrl)("Zusammenfassende Meldung (Postgres)", () => {
     },
     60_000,
   );
+
+  it.each(["soll", "ist"] as const)(
+    "%s: Leistungsmonat, Lieferfrist und Rechnungsmonat in Voranmeldung und ZM",
+    async (modus) => {
+      await setCompany(modus === "soll" ? "SKR03" : "SKR04", modus);
+      kunden.clear();
+      // Lieferung im März, Rechnung erst im Oktober. Für April und Q2 gibt es keinen anderen Beleg.
+      const lieferung = await rechnung("2026-10-12", 40_000, { treatment: "ig_lieferung", serviceFrom: "2026-02-25", serviceTo: "2026-03-03" });
+      await rechnung("2026-10-13", 21_000, { serviceFrom: "2026-03-20" });
+      await rechnung("2026-10-14", 45_000, { treatment: "drittland", land: "CH", ustId: "", serviceFrom: "2026-03-20" });
+
+      expect(await figures.computeVatFigures({ year: 2026, month: 3 })).toMatchObject({ kz21: 21_000, kz41: 0, kz45: 0 });
+      expect(await figures.computeVatFigures({ year: 2026, month: 4 })).toMatchObject({ kz21: 0, kz41: 40_000, kz45: 0 });
+      expect(await figures.computeVatFigures({ year: 2026, month: 10 })).toMatchObject({ kz21: 0, kz41: 0, kz45: 45_000 });
+      expect(await sql`select date::text from journal_entries where source_id = ${lieferung.id}`).toEqual([{ date: "2026-04-30" }]);
+      expect((await zm.zmOverview({ year: 2026, month: 41 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "S", betrag: 21_000 }]);
+      expect((await zm.zmOverview({ year: 2026, month: 42 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: 40_000 }]);
+      expect((await zm.zmQuartale()).map((q) => q.month)).toEqual([41, 42]);
+    },
+    60_000,
+  );
+
+  it("Storno vor der vereinbarten Lieferung meldet in keinem Quartal eine Lieferung", async () => {
+    await setCompany("SKR03", "soll");
+    kunden.clear();
+    const beleg = await rechnung("2026-02-13", 40_000, { treatment: "ig_lieferung", serviceFrom: "2026-04-20" });
+    await invoices.cancelInvoice(actor, beleg.id, "2026-03-05");
+    expect((await figures.computeVatFigures({ year: 2026, month: 41 })).kz41).toBe(0);
+    expect((await zm.zmOverview({ year: 2026, month: 41 })).zeilen).toEqual([]);
+    expect((await figures.computeVatFigures({ year: 2026, month: 42 })).kz41).toBe(0);
+    expect((await zm.zmOverview({ year: 2026, month: 42 })).zeilen).toEqual([]);
+  });
+
+  it.each([
+    ["2026-03-05", "SKR03", "soll", 40_000, 0],
+    ["2026-07-05", "SKR04", "ist", 39_200, 800],
+  ] as const)("Skonto auf eine Vorausrechnung und seine Aufhebung am %s (%s/%s)", async (aufhebung, rahmen, modus, q2, q3) => {
+    await setCompany(rahmen, modus);
+    kunden.clear();
+    const beleg = await rechnung("2026-02-13", 40_000, { treatment: "ig_lieferung", serviceFrom: "2026-04-20" });
+    await bank.createCashInvoiceEntry(actor, { invoiceId: beleg.id, date: "2026-02-20", amount: 39_200, skonto: true }, "2026-02-20");
+    expect((await figures.computeVatFigures({ year: 2026, month: 41 })).kz41).toBe(0);
+    expect((await zm.zmOverview({ year: 2026, month: 41 })).zeilen).toEqual([]);
+    expect((await figures.computeVatFigures({ year: 2026, month: 42 })).kz41).toBe(39_200);
+    expect((await zm.zmOverview({ year: 2026, month: 42 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: 39_200 }]);
+    const [bar] = await sql`select id from cash_entries where invoice_id = ${beleg.id}`;
+    await bank.reverseCashEntry(actor, bar!.id, aufhebung);
+    expect((await figures.computeVatFigures({ year: 2026, month: 41 })).kz41).toBe(0);
+    expect((await figures.computeVatFigures({ year: 2026, month: 42 })).kz41).toBe(q2);
+    expect((await zm.zmOverview({ year: 2026, month: 42 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: q2 }]);
+    expect((await figures.computeVatFigures({ year: 2026, month: 43 })).kz41).toBe(q3);
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+  });
+
+  it("vor dem Update festgeschriebene Lieferung mit Leistungsdatum behält ihr Rechnungsquartal", async () => {
+    await setCompany("SKR03", "soll");
+    kunden.clear();
+    const alt = await rechnung("2026-10-12", 40_000, { treatment: "ig_lieferung" });
+    // Altstand nach #694: Leistungstag gespeichert, Journalbuchung im Oktober, kein eingefrorener Meldetag.
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update invoices set service_from = '2026-03-03', service_date = '2026-03-03', ig_delivery_report_date = null where id = ${alt.id}`;
+    });
+    expect((await figures.computeVatFigures({ year: 2026, month: 4 })).kz41).toBe(0);
+    expect((await figures.computeVatFigures({ year: 2026, month: 10 })).kz41).toBe(40_000);
+    expect((await zm.zmOverview(q4)).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: 40_000 }]);
+    expect(await zm.zmQuartale()).toEqual([{ ...q4, sent: false }]);
+  });
+
+  it.each([
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+  ] as const)("Prüfung %s/%s: Lieferung im November, Rechnung im Februar zählt zum Dezember; Storno danach im eigenen Monat", async (rahmen, modus) => {
+    await setCompany(rahmen, modus);
+    kunden.clear();
+    // § 18b Satz 2 UStG: Lieferung 20.11.2026, Frist endet 31.12.2026; Rechnung erst am 10.02.2027
+    const beleg = await rechnung("2027-02-10", 50_000, { treatment: "ig_lieferung", serviceFrom: "2026-11-20" });
+    expect((await figures.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(50_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 2 })).kz41).toBe(0);
+    expect((await zm.zmOverview(q4)).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: 50_000 }]);
+    // § 18b Satz 4 mit § 17 UStG: das Storno nach der Lieferung mindert im Monat seiner Ausstellung
+    await invoices.cancelInvoice(actor, beleg.id, "2027-03-02");
+    expect((await figures.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(50_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 3 })).kz41).toBe(-50_000);
+    expect((await zm.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: -50_000 }]);
+    // Vorausrechnung über den Jahreswechsel: Rechnung 15.12.2026, Lieferung 20.01.2027
+    await rechnung("2026-12-15", 30_000, { treatment: "ig_lieferung", serviceFrom: "2027-01-20" });
+    expect((await figures.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(50_000);
+    expect((await figures.computeVatFigures({ year: 2027, month: 1 })).kz41).toBe(30_000);
+    expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+  });
 
   it("Storno und Gutschrift mindern im Quartal, in dem sie ausgestellt sind; Skonto im Quartal der Ausbuchung", async () => {
     await setCompany("SKR03", "soll");

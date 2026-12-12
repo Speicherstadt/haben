@@ -103,7 +103,8 @@ export function useComboboxList<T>({
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     setKeyboard(true);
-    const step = listKey(event.key, event.altKey, { open, active, rows, actionsFrom: options.length, commitOnTab });
+    // Eine offene, aber leere Liste ohne Vorschläge (freier Text) ist nicht zu sehen: Enter und Esc gehören dann dem Feld bzw. dem Formular
+    const step = listKey(event.key, event.altKey, { open: view.popup, active, rows, actionsFrom: options.length, commitOnTab });
     // Im Blatt führt Tab hinaus: Es schließt, und der Fokus geht vom Feld aus weiter
     if (sheet && event.key === "Tab" && step?.action !== "commit") {
       close();

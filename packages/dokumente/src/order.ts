@@ -85,6 +85,8 @@ export interface DeliveryNoteDocument extends Letterhead {
   references?: OrderReferences;
   /** Abweichende Lieferanschrift aus Rechnung bzw. Angebot (#913); fehlt = die des Käufers */
   deliveryAddress?: DeliveryAddress;
+  /** Korrektur eines festgeschriebenen Lieferscheins (#2711): Nummer und Datum des ersetzten */
+  replaces?: { number: string; date: string };
 }
 
 /** Lieferschein: Positionen mit Menge, ohne Preise, mit Feld für die Empfangsbestätigung */
@@ -101,6 +103,10 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
       ? { label: t.servicePeriod, value: t.period(doc.serviceFrom, doc.deliveryDate) }
       : { label: t.deliveryDate, value: t.date(doc.deliveryDate) },
     { label: refLabel, value: `${doc.reference.number} (${t.date(doc.reference.issueDate)})` },
+    // Korrektur: Sie ersetzt einen früheren Lieferschein; der Bezug steht wie die übrigen Referenzen im Infoblock (#2711)
+    ...(doc.replaces
+      ? [{ label: t.correctionRef, value: `${t.deliveryNote} ${doc.replaces.number} (${t.date(doc.replaces.date)})`, group: "referenz" as const }]
+      : []),
   ];
   if (showsCustomerNumber(doc)) meta.push({ label: t.customerNumber, value: buyer.kundennummer! });
   meta.push(...referenceMeta(doc.references, t));

@@ -101,6 +101,18 @@ describe("Belegformular mit Positionen (#1975)", () => {
     expect(documentFieldErrors(felder, nurProzent, documentFigures(felder, nurProzent, data, false))["position-privat-betrag-778"]).toBeNull();
   });
 
+  it("eingegebene Flächen unter einer leeren Position halten das Speichern an, statt still zu verschwinden (Codex #2796)", () => {
+    const leer = { ...positionen[1]!, key: 777, category: "miete" as const, description: "", betrag: "", net: 0 };
+    const flaeche = { ...neuerAnteil(777, 778, "", 1900), flaeche: { business: "14,77", total: "80,42" } };
+    const z = { ...zeilen("45,90"), positionen: [...positionen, leer, flaeche] } as DocumentRows;
+    const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
+    expect(fehler["position-privat-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-778");
+    // Leer aus dem Menü gewählt hält nichts an
+    const unberuehrt = { ...z, positionen: [...positionen, leer, { ...flaeche, flaeche: { business: "", total: "" } }] } as DocumentRows;
+    expect(documentFieldErrors(felder, unberuehrt, documentFigures(felder, unberuehrt, data, false))["position-privat-778"]).toBeNull();
+  });
+
   it("Kategorie und Rest halten nur das Buchen an", () => {
     const z = zeilen("45,90");
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));

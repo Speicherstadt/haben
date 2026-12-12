@@ -192,6 +192,15 @@ describe.skipIf(!testDatabaseUrl)("Hauptbuch, Transaktionen und Sperre der Firme
             return ledger.post(tx, books, { date: `${year}-03-01`, description: "Alt", sourceType: "kasse", sourceId: crypto.randomUUID(), lines: lines(100) });
           }),
         ).rejects.toThrow(/gerade geändert/);
+        // Regelbesteuerung ab (#2772): Der Stand am Buchungstag hängt am Tag des Wechsels, nicht nur am Haken
+        await expect(
+          withActor(actor, async (tx) => {
+            const books = await ledger.openBooks(tx);
+            await other`select set_config('haben.actor', ${actor}, false)`;
+            await other`update company set kleinunternehmer = false, regelbesteuerung_ab = ${`${year}-01-01`}`;
+            return ledger.post(tx, books, { date: `${year}-03-01`, description: "Alt", sourceType: "kasse", sourceId: crypto.randomUUID(), lines: lines(100) });
+          }),
+        ).rejects.toThrow(/gerade geändert/);
         // Kontenrahmen: schon die Datenbank lehnt ab
         expect(
           await failure(

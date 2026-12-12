@@ -1,6 +1,11 @@
 import type postgres from "postgres";
 
 type Reader = postgres.Sql | postgres.TransactionSql;
+/**
+ * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0455_audit_nur_trigger.sql).
+ * Mit Schreibrecht hängte die App erfundene Einträge als gültige Glieder an die Kette.
+ */
+export const AUDIT_TABLES = ["audit_log", "audit_chain", "seals"];
 const REPLICA_PROBLEM = "Der Replikationsmodus dieser App-Sitzung ist replica; die normalen Sperr- und Audit-Trigger sind ausgeschaltet.";
 
 export interface DatabaseAccessInfo {
@@ -50,6 +55,8 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
       replication: boolean;
       files: boolean;
       triggers: boolean;
+      auditWrite: boolean;
+      definerTriggers: boolean;
     }[]
   >`with reachable as (
       select r.* from pg_roles r join pg_roles login on login.rolname = ${who.loginRole}
@@ -77,7 +84,13 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
             and p.proname in ('lo_import', 'lo_export', 'pg_read_file', 'pg_read_binary_file')
             and has_function_privilege(r.oid, p.oid, 'EXECUTE')) as files,
       exists(select 1 from reachable r cross join pg_class c where c.relnamespace = 'public'::regnamespace
-        and c.relkind in ('r', 'p', 'v', 'f') and has_table_privilege(r.oid, c.oid, 'TRIGGER')) as triggers`;
+        and c.relkind in ('r', 'p', 'v', 'f') and has_table_privilege(r.oid, c.oid, 'TRIGGER')) as triggers,
+      exists(select 1 from reachable r cross join pg_class c where c.relnamespace = 'public'::regnamespace
+        and c.relname = any(${AUDIT_TABLES}::text[])
+        and (has_table_privilege(r.oid, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
+          or has_any_column_privilege(r.oid, c.oid, 'INSERT, UPDATE'))) as "auditWrite",
+      exists(select 1 from reachable r cross join pg_proc p where p.pronamespace = 'public'::regnamespace
+        and p.prorettype = 'trigger'::regtype and p.prosecdef and has_function_privilege(r.oid, p.oid, 'EXECUTE')) as "definerTriggers"`;
   const problems: string[] = [];
   if (who.role !== who.loginRole) problems.push("Die Sitzung verwendet einen Rollenwechsel statt einer eigenen App-Anmeldung.");
   if (who.replicationMode === "replica") problems.push(REPLICA_PROBLEM);
@@ -87,10 +100,12 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
     problems.push("Die Anmeldung hat Eigentümerrechte an der Datenbank oder an Anwendungsobjekten.");
   } else {
     if (rights!.createObjects) problems.push("Die Anmeldung kann Datenbankobjekte anlegen.");
-    if (rights!.temporary) problems.push("Die Anmeldung kann temporäre Tabellen anlegen und damit Namen in Triggerfunktionen überdecken.");
+    if (rights!.temporary) problems.push("Die Anmeldung kann temporäre Tabellen anlegen und damit Namen in Prüffunktionen überdecken.");
     if (rights!.replication) problems.push("Die Anmeldung kann den Replikationsmodus und damit die Ausführung von Triggern ändern.");
     if (rights!.files) problems.push("Die Anmeldung hat Zugriff auf Serverdateien oder externe Programme.");
     if (rights!.triggers) problems.push("Die Anmeldung kann Trigger anlegen.");
+    if (rights!.auditWrite) problems.push("Die Anmeldung kann Audit-Log, Kopf der Kette oder Siegel direkt schreiben.");
+    if (rights!.definerTriggers) problems.push("Die Anmeldung kann Triggerfunktionen mit den Rechten des Eigentümers an eigene Tabellen hängen.");
   }
   return { role: who.role, loginRole: who.loginRole, restricted: problems.length === 0, problems };
 }
@@ -122,8 +137,9 @@ export async function checkApplicationConnection(owner: postgres.Sql, applicatio
 
 /**
  * Nach jeder Migration unter deren Sitzungssperre; Rollen und Kennwörter verwaltet der Betreiber.
- * TEMP/CREATE aus PUBLIC würden unqualifizierte Triggernamen überdecken, auch ohne Eigentümerrechte:
- * https://www.postgresql.org/docs/18/ddl-schemas.html
+ * TEMP/CREATE aus PUBLIC würden unqualifizierte Namen in Funktionen ohne festen Suchpfad überdecken (etwa der Prüfung)
+ * und eigene Tabellen für Trigger erlauben, auch ohne Eigentümerrechte:
+ * https://www.postgresql.org/docs/18/runtime-config-client.html#GUC-SEARCH-PATH
  * https://www.postgresql.org/docs/18/sql-grant.html
  */
 export async function grantApplicationAccess(owner: postgres.Sql, app: Identity): Promise<void> {
@@ -133,16 +149,25 @@ export async function grantApplicationAccess(owner: postgres.Sql, app: Identity)
     await tx`grant connect on database ${tx(app.database)} to ${tx(app.loginRole)}`;
     await tx`grant usage on schema public to ${tx(app.loginRole)}`;
     await tx`grant select, insert, update, delete on all tables in schema public to ${tx(app.loginRole)}`;
+    const [revoke] = await tx<{ statement: string }[]>`select format('revoke insert, update, delete, truncate on %s from %I',
+      string_agg(format('public.%I', t), ', '), ${app.loginRole}::text) as statement from unnest(${AUDIT_TABLES}::text[]) t`;
+    await tx.unsafe(revoke!.statement);
     await tx`grant usage on all sequences in schema public to ${tx(app.loginRole)}`;
     // Für den Healthcheck reicht der Zeitstempel, ohne Zugriff auf die übrigen Spalten oder Schreibrechte.
     await tx`grant usage on schema drizzle to ${tx(app.loginRole)}`;
     await tx`grant select (created_at) on drizzle.__drizzle_migrations to ${tx(app.loginRole)}`;
     // Ein externer, nicht privilegierter Eigentümer darf nur seine Funktionen freigeben, nicht z.B. pgcrypto ändern.
-    const grants = await tx<
-      { statement: string }[]
-    >`select format('grant execute on function %s to %I', p.oid::regprocedure, ${app.loginRole}::text) as statement
+    // Triggerfunktionen feuern ohne EXECUTE; geprüft wird es nur bei CREATE TRIGGER (CreateTriggerFiringOn, nicht in
+    // ExecCallTriggerFunc). Mit dem Recht hinge die App sie an eigene Tabellen, und haben_audit oder haben_seal liefen
+    // für sie mit den Rechten des Eigentümers (0455). Auch von PUBLIC, das es beim Anlegen jeder Funktion bekommt:
+    // https://www.postgresql.org/docs/18/sql-createtrigger.html
+    // https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/commands/trigger.c
+    // https://www.postgresql.org/docs/18/ddl-priv.html
+    const statements = await tx<{ statement: string }[]>`select case when p.prorettype = 'trigger'::regtype
+        then format('revoke execute on function %s from public, %I', p.oid::regprocedure, ${app.loginRole}::text)
+        else format('grant execute on function %s to %I', p.oid::regprocedure, ${app.loginRole}::text) end as statement
       from pg_proc p where p.pronamespace = 'public'::regnamespace and pg_has_role(current_user, p.proowner, 'USAGE')`;
-    for (const grant of grants) await tx.unsafe(grant.statement);
+    for (const statement of statements) await tx.unsafe(statement.statement);
     const access = await accessFor(tx, app);
     if (!access.restricted) throw new Error(`Die App-Anmeldung ist nicht eingeschränkt: ${access.problems.join(" ")}`);
   });

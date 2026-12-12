@@ -42,7 +42,12 @@ function totals(...taxes: { rate: 1900 | 700 | 0; base: number }[]): InvoiceTota
 /** Die Zeilen der EÜR ungleich null, dazu die nachrichtlichen Beträge, wie euerAusZeilen sie liefert */
 function ausEuer(result: EuerResult): EuerAusJournal {
   const zeilen = Object.fromEntries([...result.einnahmen, ...result.ausgaben].filter((l) => l.amount !== 0).map((l) => [l.key, l.amount]));
-  return { zeilen, bewirtungNichtAbziehbar: result.bewirtungNichtAbziehbar, gewerbesteuerNichtAbziehbar: result.gewerbesteuerNichtAbziehbar };
+  return {
+    zeilen,
+    bewirtungNichtAbziehbar: result.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: result.geschenkeNichtAbziehbar,
+    gewerbesteuerNichtAbziehbar: result.gewerbesteuerNichtAbziehbar,
+  };
 }
 
 const erwartet = (payments: EuerPayment[], depreciation?: EuerDepreciation, withdrawals?: EuerWithdrawals) =>
@@ -261,12 +266,28 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
   });
 
   describe("Ohne Zahlung: Pauschalen, Privatnutzung, AfA", () => {
-    it.each(Object.keys(PAUSCHALE_KONTEN) as PauschaleArt[])("Pauschale %s (Herkunft Pauschale)", (art) => {
+    // Die Jahrespauschale für das Arbeitszimmer bucht mit eigener Herkunft; mit `pauschale` wäre eine Buchung auf
+    // 4288 die Tagespauschale (kontenaenderungen.ts), deshalb steht sie unten als eigener Fall.
+    const mitHerkunftPauschale = (Object.keys(PAUSCHALE_KONTEN) as PauschaleArt[]).filter((art) => art !== "arbeitszimmer");
+    it.each(mitHerkunftPauschale)("Pauschale %s (Herkunft Pauschale)", (art) => {
       const lines: PostingLine[] = [
         { account: PAUSCHALE_KONTEN[art][kr].konto, debit: 4_560, credit: 0, taxCode: null },
         { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 4_560, taxCode: null },
       ];
       expect(ausJournal(kr, lines, "pauschale")).toEqual(erwartet([{ kind: "pauschale", date: DATUM, amount: 4_560, art }]));
+    });
+
+    it("Jahrespauschale Arbeitszimmer (eigene Herkunft, #2391)", () => {
+      // Dieselbe Zeile wie oben, aber eine andere Herkunft: Nur sie macht aus 4288/6348 das Arbeitszimmer. Ohne die
+      // eigene Herkunft böge kontenaenderungen.ts die Buchung auf 4287 um, und sie landete in der Tagespauschale.
+      const lines: PostingLine[] = [
+        { account: PAUSCHALE_KONTEN.arbeitszimmer[kr].konto, debit: 126_000, credit: 0, taxCode: null },
+        { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 126_000, taxCode: null },
+      ];
+      // Sie läuft über die Kategorie ihres Kontos (ausgabe:arbeitszimmer), nicht über den pauschale-Zweig: Die
+      // Herkunft pauschaleArbeitszimmer ist keine Tagespauschale, und 4288 trägt seit #2391 die Kategorie selbst.
+      // Die Zeile rechnet deshalb wie eine Ausgabe auf dieses Konto, und landet in E6003101.
+      expect(ausJournal(kr, lines, "pauschaleArbeitszimmer").zeilen).toEqual({ "ausgabe:arbeitszimmer": 126_000 });
     });
 
     it("Homeoffice-Pauschale auf dem früheren Konto des Arbeitszimmers zählt weiter als Tagespauschale (#2015)", () => {
@@ -277,8 +298,10 @@ describe.each(KONTENRAHMEN)("EÜR-Zeilen aus dem Journal wie computeEuer (%s)", 
         { account: ACCOUNTS[kr].privateinlagen, debit: 0, credit: 6_000, taxCode: null },
       ];
       expect(ausJournal(kr, lines, "pauschale")).toEqual(erwartet([{ kind: "pauschale", date: DATUM, amount: 6_000, art: "homeoffice" }]));
-      // Eine andere Buchung auf dem Konto, etwa eine manuelle für das Arbeitszimmer, bleibt, wie sie war
-      expect(euerZuordnung(kr, frueher)).toBeNull();
+      // Seit #2391 ist 4288/6348 das Konto des häuslichen Arbeitszimmers: Eine Buchung dort ohne Pauschale gehört
+      // jetzt in E6003101 (ausgabe:arbeitszimmer) statt ins Nichts. Bis dahin lieferte die Zuordnung null, und der
+      // Betrag fehlte in der EÜR ganz — das war der Anlass für die Kategorie.
+      expect(euerZuordnung(kr, frueher)).toBe("ausgabe:arbeitszimmer");
     });
 
     it("Privatnutzung eines Firmenwagens mit Umsatzsteuer (Herkunft Anlage)", () => {

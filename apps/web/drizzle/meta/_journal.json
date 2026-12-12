@@ -3190,8 +3190,120 @@
     {
       "idx": 455,
       "version": "7",
-      "when": 1796832993318,
-      "tag": "0455_steuerfreie_bankzuordnungen",
+      "when": 1796832544636,
+      "tag": "0455_audit_nur_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 456,
+      "version": "7",
+      "when": 1796850933128,
+      "tag": "0456_regelbesteuerung_ab",
+      "breakpoints": true
+    },
+    {
+      "idx": 457,
+      "version": "7",
+      "when": 1796850939015,
+      "tag": "0457_regelbesteuerung_ab_sperre",
+      "breakpoints": true
+    },
+    {
+      "idx": 458,
+      "version": "7",
+      "when": 1796881260188,
+      "tag": "0458_dauerbelege_ohne_prozent",
+      "breakpoints": true
+    },
+    {
+      "idx": 459,
+      "version": "7",
+      "when": 1796884445907,
+      "tag": "0459_positionen_allocation",
+      "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796889544907,
+      "tag": "0460_meldezeitpunkt_ig_lieferung",
+      "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1796905888202,
+      "tag": "0461_lieferschein_storno",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1796905898010,
+      "tag": "0462_lieferschein_storno_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 463,
+      "version": "7",
+      "when": 1796908413986,
+      "tag": "0463_vermerk_alte_buchhaltung",
+      "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796974212585,
+      "tag": "0464_elster_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 465,
+      "version": "7",
+      "when": 1796974219473,
+      "tag": "0465_elster_jobs_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 466,
+      "version": "7",
+      "when": 1796975581559,
+      "tag": "0466_ebay_empfang_einrichtung",
+      "breakpoints": true
+    },
+    {
+      "idx": 467,
+      "version": "7",
+      "when": 1796975589948,
+      "tag": "0467_ebay_empfang_einrichtung_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 468,
+      "version": "7",
+      "when": 1797011251323,
+      "tag": "0468_steuerfrei_vorsteuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 469,
+      "version": "7",
+      "when": 1797011253591,
+      "tag": "0469_steuerfrei_vorsteuer_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 470,
+      "version": "7",
+      "when": 1797055517004,
+      "tag": "0470_ueberzahlung",
+      "breakpoints": true
+    },
+    {
+      "idx": 471,
+      "version": "7",
+      "when": 1797057316557,
+      "tag": "0471_steuerfreie_bankzuordnungen",
       "breakpoints": true
     }
   ]

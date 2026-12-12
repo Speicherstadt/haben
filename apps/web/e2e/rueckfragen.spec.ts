@@ -93,7 +93,7 @@ test("Einrichtung als GmbH, eine Rechnung im Vorjahr und zwei im laufenden", asy
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("PLZ").fill("28217");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Ort").fill("Bremen");
   await firma.getByLabel("Bundesland").selectOption("HB");
-  await firma.getByLabel(/^Steuernummer/).fill("60/145/12345");
+  await firma.getByLabel(/^Steuernummer/).fill("60/145/12347");
   await firma.getByLabel("IBAN").fill("DE89370400440532013000");
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
   await firma.getByLabel(/^Kontenrahmen/).selectOption("SKR04");

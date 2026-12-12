@@ -450,9 +450,11 @@ test("Kennzahlen am Handy: Bei ungerader Zahl füllt die letzte Karte die Zeile"
   // Zwei Spalten am Handy (DESIGN.md, Karten): Die fünfte Karte der Pauschalen und die dritte der Kasse standen allein in halber Breite
   const vorher = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [pfad, anzahl] of [
-    ["/pauschalen", 5],
-    ["/kasse", 3],
+  // Seit #2391 hat /pauschalen fünf Arten und die Summe, also sechs Karten und eine gerade Zahl: Dort bleibt die
+  // letzte Karte in halber Breite. Bei ungerader Zahl füllt sie die Zeile.
+  for (const [pfad, anzahl, voll] of [
+    ["/pauschalen", 6, false],
+    ["/kasse", 3, true],
   ] as const) {
     await go(pfad);
     const raster = page.locator(".grid-3, .grid-4, .grid-5").first();
@@ -463,7 +465,8 @@ test("Kennzahlen am Handy: Bei ungerader Zahl füllt die letzte Karte die Zeile"
       letzte: (r.lastElementChild as HTMLElement).getBoundingClientRect().width,
     }));
     expect(breiten.erste, `${pfad}: zwei Spalten`).toBeLessThan(breiten.raster / 2);
-    expect(breiten.letzte, `${pfad}: letzte Karte über die ganze Breite`).toBeCloseTo(breiten.raster, 0);
+    if (voll) expect(breiten.letzte, `${pfad}: letzte Karte über die ganze Breite`).toBeCloseTo(breiten.raster, 0);
+    else expect(breiten.letzte, `${pfad}: letzte Karte in halber Breite`).toBeLessThan(breiten.raster / 2);
   }
   if (vorher) await page.setViewportSize(vorher);
 });

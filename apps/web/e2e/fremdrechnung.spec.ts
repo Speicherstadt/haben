@@ -152,7 +152,7 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   await formularOeffnen(page);
   await datei(page, "eigene-zugferd.pdf", pdf);
   await expect(page.getByLabel("Rechnungsnummer")).toHaveValue(nummer);
-  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date);
+  await expect(page.getByLabel("Rechnungsdatum")).toHaveValue(INVOICES[0]!.date.split("-").reverse().join("."));
   await expect(page.getByLabel("Steuer 1 (€)")).not.toHaveValue("");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue(KUNDE);
   await expect(page.getByRole("form", { name: "Angaben zur Rechnung" }).getByRole("status")).toHaveCount(0);
@@ -162,6 +162,23 @@ test("E-Rechnung im PDF: Nummer, Datum, Betrag und Kunde kommen aus der Datei", 
   // Es ist die eigene Rechnung: die Nummer gibt es schon
   await page.getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("alert")).toContainText("gibt es in Haben schon");
+});
+
+test("Fremde Nummer im eigenen Format: die nächste eigene Rechnung bekommt eine höhere Nummer (#2569)", async () => {
+  // Die eigene Rechnung aus dem Test davor trägt das Format ab Werk, {JJJJ}-{NNN}
+  const jahr = INVOICES[0]!.date.slice(0, 4);
+  await formularOeffnen(page);
+  await datei(page, `${jahr}-050.pdf`, await fremdesPdf(page, `${jahr}-050`));
+  await angabenEintragen(`${jahr}-050`);
+  await page.getByLabel("Rechnungsdatum").fill(INVOICES[0]!.date);
+  await page.getByLabel("Fällig am").fill(INVOICES[0]!.date);
+  await kundeWaehlen(page, KUNDE);
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: `Rechnung ${jahr}-050` })).toBeVisible();
+
+  await rechnungFestschreiben(page, INVOICES[0]!);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Rechnung ${jahr}-051`);
 });
 
 test("Steuerbehandlung: nur, was die Übernahme annimmt; die Befreiungsvorschrift ist nur bei „steuerfrei“ Pflicht", async () => {

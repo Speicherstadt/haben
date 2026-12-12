@@ -15,6 +15,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { AUSLANDSPAUSCHALEN_JAHRE } from "../../packages/core/src/auslandspauschalen.ts";
 import { LOHNSTEUER_JAHRE, lohnsteuerPapQuelle } from "../../packages/core/src/lohnsteuer/index.ts";
 import { SOZIALVERSICHERUNG_JAHRE } from "../../packages/core/src/sozialversicherung/index.ts";
 import { DEFAULT_ERIC_VERSION } from "../../packages/elster/src/install.ts";
@@ -49,7 +50,12 @@ export async function pruefeAlles(
     pruefeKontenrahmen(holen),
     pruefeNormen(normen, holen),
   ]);
-  const jahresbeginn = checkYearStart({ today: heute, papYears: LOHNSTEUER_JAHRE, svYears: SOZIALVERSICHERUNG_JAHRE });
+  const jahresbeginn = checkYearStart({
+    today: heute,
+    papYears: LOHNSTEUER_JAHRE,
+    svYears: SOZIALVERSICHERUNG_JAHRE,
+    auslandYears: AUSLANDSPAUSCHALEN_JAHRE,
+  });
   const unerreichbar = unerreichbarBefund(vorherNichtErreichbar, gesetze.nichtErreichbar, normen);
   return {
     ergebnis: zusammen([lohnsteuer, sv, jahresbeginn, eric, datev, gesetze.ergebnis, unerreichbar ? befund(unerreichbar) : LEER]),

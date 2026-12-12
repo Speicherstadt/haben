@@ -15,6 +15,7 @@ import {
   loadCompany,
   navMarkSchema,
   refreshExchangeRates,
+  regelbesteuerungAngaben,
   saveNavMark,
   setTageskurs,
   storeExchangeRates,
@@ -28,7 +29,13 @@ export const getCompany = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const company = await loadCompany();
-    return { company, issues: companyIssues(company), letterIssues: letterIssues(company), locks: await settingsLocks(today()) };
+    return {
+      company,
+      issues: companyIssues(company),
+      letterIssues: letterIssues(company),
+      locks: await settingsLocks(today()),
+      regelbesteuerung: await regelbesteuerungAngaben(today()),
+    };
   });
 
 export const saveCompany = createServerFn({ method: "POST" })

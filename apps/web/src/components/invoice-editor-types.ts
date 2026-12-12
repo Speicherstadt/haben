@@ -4,6 +4,7 @@ import type {
   PlanTemplate,
   FinalizedCircleRef,
   Bundesland,
+  KleinunternehmerStand,
   PriceMode,
   SkontoStufe,
   TaxTreatment,
@@ -19,6 +20,7 @@ import type { Lieferanschrift, MandateOption } from "../server/modules/stammdate
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import type { ContactPersonOption } from "./ContactPersonField.tsx";
+import type { Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 
 // Typen des Editors für Rechnung und Angebot (InvoiceEditor.tsx)
@@ -108,10 +110,12 @@ export type InvoiceEditorProps = {
   lastFinalized?: Record<string, FinalizedCircleRef>;
   corrects: { number: string | null; issueDate: string; buyer?: { kundennummer?: string } | null } | null;
   /** Die frühere Rechnung, deren Leistung dieser Ersatz mit demselben Bezug abrechnet. */
-  replaces?: { id: string; number: string | null } | null;
+  replaces?: { id: string; number: string | null; leistungstag?: string } | null;
   /** Für die Fälligkeit: Feiertage im Bundesland */
   bundesland: Bundesland | null;
   kleinunternehmer: boolean;
+  /** Verlauf der Kleinunternehmerregelung, damit eine Rechnung nach dem Wechsel § 19 für frühere Leistungen wählt (#2014) */
+  kleinunternehmerStand?: KleinunternehmerStand;
   /** Artikelkatalog zum Einfügen von Positionen */
   articles?: ArticleOption[];
   /** Kopf- und Fußtexte zum Einfügen */
@@ -128,8 +132,8 @@ export type InvoiceEditorProps = {
   rateInfo?: string | null;
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
-  /** Abschnitt für zusätzliche Anhänge (#272); nur bei einem gespeicherten Rechnungsentwurf */
-  attachments?: ReactNode;
+  /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
+  attachments?: (aufklappen: Aufklappen) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */

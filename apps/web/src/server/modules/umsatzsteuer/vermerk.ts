@@ -1,4 +1,4 @@
-import { formatEuro, kz83LautProtokollPasst, periodKey, vatReturnSendProblem, type Cents } from "@haben/core";
+import { formatEuro, kz83LautProtokollPasst, periodKey, vatReturnSendProblem, type Cents, type VatPeriod } from "@haben/core";
 import { transferticketProblem } from "@haben/elster";
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -15,7 +15,7 @@ import { loadFrequencies, periodProblem } from "./zeitraum.ts";
  * Abgabe vermerken: Eine Voranmeldung, die außerhalb von Haben abgegeben wurde (XML-Import in Mein ELSTER, Erweiterung
  * „Haben für Mein ELSTER“, KI-Assistent), wird mit Tag der Abgabe, Transferticket und Übermittlungsprotokoll an der
  * Anmeldung festgehalten und festgeschrieben wie nach einer Übermittlung über ERiC (submitReturn). Die Frist ist damit
- * erledigt, und die Zahllast wird ein offener Posten (zahlung.ts).
+ * erledigt, und die Zahllast wird ein offener Posten (zahlung.ts), außer mit dem Haken „In der alten Buchhaltung bezahlt“.
  */
 
 export interface VermerkInput {
@@ -26,10 +26,12 @@ export interface VermerkInput {
   kz83: Cents;
   /** Übermittlungsprotokoll aus Mein ELSTER (PDF) */
   file: { bytes: Uint8Array; filename: string };
+  /** „In der alten Buchhaltung bezahlt“ (#2649): kein offener Posten wie Altbestand (zahlung.ts) */
+  paidInPreviousBooks?: boolean;
 }
 
 /** Was gegen die Eingaben spricht, die ohne Datenbank prüfbar sind, oder null */
-export function vermerkProblem(input: VermerkInput, period: { year: number; month: number }, heute: string): string | null {
+function vermerkProblem(input: VermerkInput, period: VatPeriod, heute: string): string | null {
   const tagProblem = abgabetagProblem(input.filedOn, period, heute);
   if (tagProblem) return tagProblem;
   // Dasselbe Muster wie im Jahresvermerk aus @haben/elster; die Meldung nennen beide gleich
@@ -46,6 +48,7 @@ export function vermerkProblem(input: VermerkInput, period: { year: number; mont
  * Kz 83 aus der gebuchten Steuer statt aus den Bemessungsgrundlagen in vollen Euro (`kz83LautProtokollPasst`, #2646): Dann
  * gilt Kz 83 laut Protokoll und wird mit der Anmeldung festgeschrieben; Posten und Abgleich laufen über sie. Die gebuchte
  * Steuer wird unter der Sperre gelesen und gilt nur, wenn die Kennzahlen dort noch dem Entwurf entsprechen.
+ * Der Haken „In der alten Buchhaltung bezahlt“ wird mit dem Vermerk festgeschrieben (#2649).
  */
 export function vermerkeAbgabe(actor: string, returnId: string, input: VermerkInput, heute = today()): Promise<VatReturn> {
   return underSendLock(`haben.ustva.${returnId}`, "send", async () => {
@@ -91,6 +94,7 @@ export function vermerkeAbgabe(actor: string, returnId: string, input: VermerkIn
         filename: protocolFilename(input.file.filename),
         sha256,
         size: input.file.bytes.byteLength,
+        paidInPreviousBooks: input.paidInPreviousBooks ?? false,
       });
       // now() ist der Beginn der Transaktion: Daran erkennt der Trigger beim Commit, dass Vermerk und Festschreibung zusammengehören
       const now = sql`now()`;
@@ -120,6 +124,7 @@ export async function filingsFor(returnIds: string[]): Promise<VatReturnFiling[]
       filename: f.filename,
       size: f.size,
       createdAt: f.createdAt,
+      paidInPreviousBooks: f.paidInPreviousBooks,
     })
     .from(f)
     .where(inArray(f.vatReturnId, returnIds))

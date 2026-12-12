@@ -13,6 +13,10 @@ const BILDER_BYTES = 64 * 1024 * 1024;
 const FEHLSCHLAG_BYTES = 1024;
 const TEXTE_HOECHSTENS = 300;
 const ANGABEN_HOECHSTENS = 500;
+/** Genug für die Fundstellen der ersten zehn Seiten und die sichtbaren Blätter. Der Leser hat insgesamt 100 Warteplätze. */
+const AUFTRAEGE_JE_NUTZER = 16;
+
+type Seitenergebnis<T> = T | null | "ausgelastet";
 /** So lange gilt, dass eine Seite die Zeitgrenze reißt. Danach ein neuer Versuch: Der Rechner kann nur beschäftigt gewesen sein */
 const ZEITGRENZE_GEMERKT_MS = 10 * 60_000;
 
@@ -101,12 +105,12 @@ function merker<T>(grenze: number, gewicht: (wert: T) => number = () => 1) {
 export interface Belegseiten {
   angaben: (sha256: string, laden: Laden) => Promise<SeitenAngaben>;
   /** Bild der Seite in einer der BILDBREITEN; null, wenn sich die Seite nicht darstellen lässt */
-  bild: (sha256: string, laden: Laden, seite: number, breite: number) => Promise<Seitenbild | null>;
+  bild: (sha256: string, laden: Laden, seite: number, breite: number) => Promise<Seitenergebnis<Seitenbild>>;
   /** Null, wenn sich die Seite nicht lesen lässt; eine Seite ohne Text (Scan) hat keine Zeilen */
-  text: (sha256: string, laden: Laden, seite: number) => Promise<Seitentext | null>;
+  text: (sha256: string, laden: Laden, seite: number) => Promise<Seitenergebnis<Seitentext>>;
 }
 
-export function belegseiten(leser: Leser): Belegseiten {
+export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
   const angaben = merker<SeitenAngaben>(ANGABEN_HOECHSTENS);
   // Auch was sich nicht darstellen ließ (null): Ein PDF, das an einer Grenze scheitert, scheitert wieder daran
   const bilder = merker<Seitenbild | null>(BILDER_BYTES, (bild) => bild?.bytes.byteLength ?? FEHLSCHLAG_BYTES);
@@ -114,18 +118,32 @@ export function belegseiten(leser: Leser): Belegseiten {
   /** Was gerade läuft; eine zweite Anfrage nach demselben wartet mit, statt den Prozess noch einmal zu beschäftigen */
   const unterwegs = new Map<string, Promise<unknown>>();
 
-  function einmal<T>(schluessel: string, arbeit: () => Promise<T>): Promise<T> {
+  const anzahl = new Map<string, number>();
+  function einmal<T>(nutzer: string, schluessel: string, beiAuslastung: T, arbeit: () => Promise<T>): Promise<T> {
     const laeuft = unterwegs.get(schluessel) as Promise<T> | undefined;
     if (laeuft) return laeuft;
-    const neu = arbeit().finally(() => unterwegs.delete(schluessel));
+    const offen = anzahl.get(nutzer) ?? 0;
+    if (offen >= AUFTRAEGE_JE_NUTZER) return Promise.resolve(beiAuslastung);
+    anzahl.set(nutzer, offen + 1);
+    const neu = arbeit().finally(() => {
+      unterwegs.delete(schluessel);
+      const rest = anzahl.get(nutzer)! - 1;
+      if (rest === 0) anzahl.delete(nutzer);
+      else anzahl.set(nutzer, rest);
+    });
     unterwegs.set(schluessel, neu);
     return neu;
   }
 
   /** Eine Seite: aus dem Merker, sonst vom Leser. Eine Störung merkt sich niemand, der nächste Aufruf versucht es neu */
-  async function seite<T>(gemerkt: ReturnType<typeof merker<T | null>>, schluessel: string, lesen: () => Promise<T>): Promise<T | null> {
+  async function seite<T>(
+    nutzer: string,
+    gemerkt: ReturnType<typeof merker<T | null>>,
+    schluessel: string,
+    lesen: () => Promise<T>,
+  ): Promise<Seitenergebnis<T>> {
     if (gemerkt.hat(schluessel)) return gemerkt.lesen(schluessel) ?? null;
-    return einmal(schluessel, async () => {
+    return einmal<Seitenergebnis<T>>(nutzer, schluessel, "ausgelastet", async () => {
       try {
         const wert = await lesen();
         gemerkt.merken(schluessel, wert);
@@ -134,34 +152,35 @@ export function belegseiten(leser: Leser): Belegseiten {
         if (grundVon(fehler) !== "stoerung") gemerkt.merken(schluessel, null, gemerktBis(fehler));
         // Der Schlüssel nennt Art, Prüfsumme und Seite
         meldeStoerung(fehler, { seite: schluessel });
-        return null;
+        return fehler instanceof PdfError && fehler.code === "busy" ? "ausgelastet" : null;
       }
     });
   }
 
-  return {
+  return (nutzer) => ({
     async angaben(sha256, laden) {
       const gemerkt = angaben.lesen(sha256);
       if (gemerkt) return gemerkt;
-      return einmal(`angaben:${sha256}`, async (): Promise<SeitenAngaben> => {
+      return einmal<SeitenAngaben>(nutzer, `angaben:${sha256}`, { ok: false, grund: "ausgelastet" }, async (): Promise<SeitenAngaben> => {
         try {
           const { pages, sizes } = await leser.info({ key: sha256, load: laden });
           const ergebnis: SeitenAngaben = { ok: true, seiten: pages, groessen: sizes.map((s) => ({ breite: s.width, hoehe: s.height })) };
           angaben.merken(sha256, ergebnis);
           return ergebnis;
         } catch (fehler) {
+          meldeStoerung(fehler, { seite: `angaben:${sha256}` });
+          if (fehler instanceof PdfError && fehler.code === "busy") return { ok: false, grund: "ausgelastet" };
           const ergebnis: SeitenAngaben = { ok: false, grund: grundVon(fehler) };
           if (ergebnis.grund !== "stoerung") angaben.merken(sha256, ergebnis, gemerktBis(fehler));
-          meldeStoerung(fehler, { seite: `angaben:${sha256}` });
           return ergebnis;
         }
       });
     },
     bild: (sha256, laden, nr, breite) =>
-      seite(bilder, `bild:${sha256}:${nr}:${bildbreite(breite)}`, async () => {
+      seite(nutzer, bilder, `bild:${sha256}:${nr}:${bildbreite(breite)}`, async () => {
         const { bytes, type } = await leser.pageImage({ key: sha256, load: laden }, nr, bildbreite(breite));
         return { bytes, typ: type };
       }),
-    text: (sha256, laden, nr) => seite(texte, `text:${sha256}:${nr}`, () => leser.pageText({ key: sha256, load: laden }, nr)),
-  };
+    text: (sha256, laden, nr) => seite(nutzer, texte, `text:${sha256}:${nr}`, () => leser.pageText({ key: sha256, load: laden }, nr)),
+  });
 }

@@ -35,10 +35,29 @@ export function euerVorzeichenMeldungen(f: EuerFigures, year: number): string[] 
     );
 }
 
-export function euerTotals(f: EuerFigures): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
-  const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (f[k] ?? 0), 0);
-  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(f) };
+/**
+ * § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG: „Der Abzug der Tagespauschale ist nicht zulässig, soweit … ein Abzug nach
+ * Nummer 6b vorgenommen wird." Der Ausschluss trifft also nur die Zeiträume, für die Nr. 6b tatsächlich abgezogen
+ * wird. Das BMF-Schreiben vom 15.8.2023 grenzt ihn in Rn. 39 auf diese Zeiträume ab und rechnet in Rn. 21 vor
+ * (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Wer den Mittelpunkt nur einen Teil des Jahres hat,
+ * behält die Tagespauschale für die übrigen Monate.
+ *
+ * Die Funktion liefert deshalb die Fassung für die Übermittlung, in der die ausgeschlossene Tagespauschale fehlt.
+ * `figures` bleiben unverändert, weil Anzeige und Hinweis beide Beträge zeigen müssen. Es wird nichts addiert und
+ * nichts umgebucht, nur die eine Zeile ausgenommen, die das Gesetz ausnimmt.
+ *
+ * Der zweite Parameter ist der Betrag, der wirklich zusammenfällt; der Aufrufer kennt die Monate und rechnet ihn.
+ */
+export function ohneAusgeschlosseneTagespauschale(f: EuerFigures, ausschluss: Cents): EuerFigures {
+  if (ausschluss === 0) return f;
+  return { ...f, tagespauschale: Math.max(0, (f.tagespauschale ?? 0) - ausschluss) };
+}
+
+export function euerTotals(f: EuerFigures, ausschluss: Cents = 0): { einnahmen: Cents; ausgaben: Cents; gewinn: Cents } {
+  const summen = ohneAusgeschlosseneTagespauschale(f, ausschluss);
+  const einnahmen = EUER_EINNAHMEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
+  const ausgaben = EUER_AUSGABEN.reduce((s, k) => s + (summen[k] ?? 0), 0);
+  return { einnahmen, ausgaben, gewinn: einnahmen - ausgaben + iabGewinnkorrektur(summen) };
 }
 
 export interface EuerAllgemein {
@@ -49,6 +68,8 @@ export interface EuerAllgemein {
 
 export interface EuerXmlInput extends Omit<Envelope, "datenArt"> {
   allgemein: EuerAllgemein;
+  /** Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfällt (Nr. 6c Satz 3); ohne Angabe nichts */
+  tagespauschaleAusschluss?: Cents;
   figures: EuerFigures;
   anlagen: AveuerAnlage[];
 }
@@ -147,11 +168,12 @@ function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
   return [
     "Beschr_abziehbar",
     [
-      // Nicht abziehbare Beträge stehen nur nachrichtlich in der Anlage: die Bewirtung muss positiv sein, die
-      // Gewerbesteuer ist nach Erstattungen auch negativ möglich
-      ((f.bewirtungNichtAbziehbar ?? 0) > 0 || (f.gewerbesteuerNichtAbziehbar ?? 0) !== 0) && [
+      // Nicht abziehbare Beträge stehen nur nachrichtlich in der Anlage: Geschenke und Bewirtung müssen positiv sein
+      // (E6004001, E6004101 ohne Vorzeichen), die Gewerbesteuer ist nach Erstattungen auch negativ möglich
+      ((f.geschenkeNichtAbziehbar ?? 0) > 0 || (f.bewirtungNichtAbziehbar ?? 0) > 0 || (f.gewerbesteuerNichtAbziehbar ?? 0) !== 0) && [
         "Nicht_abziehbar",
         [
+          (f.geschenkeNichtAbziehbar ?? 0) > 0 ? sumNode("Geschenke", EUER_FIELDS.geschenkeNichtAbziehbar.kz, f.geschenkeNichtAbziehbar) : null,
           (f.bewirtungNichtAbziehbar ?? 0) > 0 ? sumNode("Bewirtung", EUER_FIELDS.bewirtungNichtAbziehbar.kz, f.bewirtungNichtAbziehbar) : null,
           sumNode("Sonst", EUER_FIELDS.gewerbesteuerNichtAbziehbar.kz, f.gewerbesteuerNichtAbziehbar),
         ],
@@ -163,11 +185,14 @@ function beschraenktAbziehbar(f: EuerFigures, year: number): XmlNode {
           sumNode("Bewirtung", kz("bewirtung"), f.bewirtung),
           sumNode("Verpflegung", kz("verpflegung"), f.verpflegung),
           // Ab 2024 eigene Tagespauschale ohne Sum-Ebene, 2023 noch unter „Tätigkeit in der häuslichen Wohnung“
+          // Die Pauschale nach Nr. 6b steht in E6003101, für 2024 wie für 2023. 2023 trägt diese Zeile auch, was von der
+          // Tagespauschale nach dem Ausschluss bleibt, weil es für sie noch kein eigenes Feld gab.
           year >= 2024
-            ? f.tagespauschale
-              ? ["Tagespauschale_1", [[kz("tagespauschale"), elsterDecimal(f.tagespauschale)]]]
-              : null
-            : sumNode("Arbeitszimmer", "E6003101", f.tagespauschale),
+            ? sumNode("Arbeitszimmer", "E6003101", f.arbeitszimmer)
+            : sumNode("Arbeitszimmer", "E6003101", (f.arbeitszimmer ?? 0) + (f.tagespauschale ?? 0)),
+          // Ab 2024 hat die Tagespauschale ein eigenes Feld ohne Sum-Ebene. Fällt sie nach ohneAusgeschlosseneTagespauschale
+          // ganz weg, entsteht kein Knoten, und die Zeile nennt nichts, was nicht abgezogen wird.
+          year >= 2024 && f.tagespauschale ? ["Tagespauschale_1", [[kz("tagespauschale"), elsterDecimal(f.tagespauschale)]]] : null,
         ],
       ],
     ],
@@ -254,10 +279,14 @@ export function buildEuerXml(input: EuerXmlInput): string {
   const envelopeInput: Envelope = { ...input, datenArt: "EUER" };
   checkEnvelope(envelopeInput);
   // Ein negativer Saldo aus Zeile 58 oder 18 wird umgegliedert, nicht mit Vorzeichen gesendet (#933, Vorgabe aus #708)
-  const { figures: f } = euerUstUmgliedern(input.figures, input.year);
+  const { figures: gegliedert } = euerUstUmgliedern(input.figures, input.year);
+  // Alle Knoten und die Summen kommen aus derselben Fassung. Sonst stünde die Tagespauschale als Abzug in
+  // Tagespauschale_1 und fehlte gleichzeitig in E6005301 und E6007002, eine Erklärung, die sich selbst widerspricht.
+  const f = ohneAusgeschlosseneTagespauschale(gegliedert, input.tagespauschaleAusschluss ?? 0);
   // Rückfall: bliebe danach ein negativer Betrag übrig, nimmt ihn die Anlage EÜR nicht an
   const vorzeichen = euerVorzeichenMeldungen(f, input.year);
   if (vorzeichen.length > 0) throw new ElsterEingabeError(vorzeichen.join(" "));
+  // `f` ist schon die Fassung ohne den Ausschluss
   const { einnahmen, ausgaben, gewinn } = euerTotals(f);
 
   const euer: XmlNode = [

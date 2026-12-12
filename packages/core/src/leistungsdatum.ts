@@ -59,6 +59,14 @@ function monatsende(datum: string, monate = 0): string {
   return ende.toISOString().slice(0, 10);
 }
 
+/** Rechnung über eine innergemeinschaftliche Lieferung, spätestens das Ende des Folgemonats (§ 18b Satz 2,
+ * § 18a Abs. 8 UStG). Eine vorab ausgestellte Rechnung meldet die Lieferung erst bei ihrer Ausführung. */
+export function meldetagIgLieferung(rechnungsdatum: string, lieferdatum: string): string {
+  if (rechnungsdatum < lieferdatum) return lieferdatum;
+  const frist = monatsende(lieferdatum, 1);
+  return rechnungsdatum > frist ? frist : rechnungsdatum;
+}
+
 /**
  * Buchungstag eines Eingangsbelegs: der Tag, an dem seine Steuer entsteht. Meist das Belegdatum; bei § 13b als
  * Leistungsempfänger (#2137) für eine sonstige Leistung aus dem übrigen Gemeinschaftsgebiet der Ablauf des Monats der

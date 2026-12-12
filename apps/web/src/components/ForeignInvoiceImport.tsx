@@ -1,4 +1,4 @@
-import { amountError, fixedRate, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
+import { amountError, fixedRate, kleinunternehmerNachWechsel, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -49,7 +49,7 @@ export function ForeignInvoiceImport({
   }
 
   return (
-    <section className="card form-card" aria-labelledby="fremdrechnung-heading" style={{ maxWidth: 720 }}>
+    <section className="card form-card" aria-labelledby="fremdrechnung-heading">
       <div className="form-card-head">
         <h2 id="fremdrechnung-heading">Ausgangsrechnung hochladen</h2>
         <p className="muted">
@@ -138,6 +138,14 @@ function useAdopt(file: File, postfach?: string, onAdopted?: () => void) {
   }
   return { error, setError, busy, pending, setPending, adopt };
 }
+
+/** § 19 nach dem Wechsel zur Regelbesteuerung (#2014): War die Firma am Tag der eingetragenen Leistung Kleinunternehmer? */
+const kuAmLeistungstag = (read: Read, basics: Basics) =>
+  kleinunternehmerNachWechsel(read.kleinunternehmerStand, {
+    belegdatum: basics.issueDate,
+    leistungVon: basics.serviceFrom || null,
+    leistungBis: basics.serviceTo || null,
+  });
 
 function ForeignInvoiceForm({
   file,
@@ -228,6 +236,7 @@ function ForeignInvoiceForm({
           foreignPlace={foreignPlace}
           onForeignPlace={setForeignPlace}
           kleinunternehmer={read.kleinunternehmer}
+          kleinunternehmerAmLeistungstag={kuAmLeistungstag(read, basics)}
           exemptionReason={exemptionReason}
           onExemptionReason={setExemptionReason}
           rows={rows}
@@ -345,11 +354,9 @@ function BasicsSection({ value, onChange }: { value: Basics; onChange: (value: B
           {(control) => <input {...control} value={value.number} onChange={(e) => set({ number: e.target.value })} required />}
         </Field>
         <Field label="Rechnungsdatum">
-          {(control) => <input {...control} type="date" value={value.issueDate} onChange={(e) => set({ issueDate: e.target.value })} required />}
+          {(control) => <DatumFeld {...control} value={value.issueDate} onChange={(wert) => set({ issueDate: wert })} required />}
         </Field>
-        <Field label="Fällig am">
-          {(control) => <input {...control} type="date" value={value.dueDate} onChange={(e) => set({ dueDate: e.target.value })} required />}
-        </Field>
+        <Field label="Fällig am">{(control) => <DatumFeld {...control} value={value.dueDate} onChange={(wert) => set({ dueDate: wert })} required />}</Field>
         <Field
           label="Leistung von"
           hint="Nur wenn die Leistung in einem anderen Monat liegt als das Rechnungsdatum: Bei Soll-Versteuerung zählt der Monat der Leistung"

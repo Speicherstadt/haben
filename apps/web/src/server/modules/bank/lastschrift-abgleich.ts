@@ -147,12 +147,12 @@ async function transactionFor(transactionId: string) {
 }
 
 /** Teilt die Sammelgutschrift auf die Rechnungen des Sammlers auf (Aufteilung, nur gemeinsam aufzuheben) */
-export async function allocateDirectDebitBatch(actor: string, transactionId: string): Promise<void> {
+export async function allocateDirectDebitBatch(actor: string, transactionId: string, partnerNumber?: number): Promise<void> {
   const match = await directDebitMatch(await transactionFor(transactionId));
   if (match?.kind !== "sammler") throw new BankError("Zu diesem Umsatz passt kein Sammler einer Lastschriftdatei.");
   await allocateSplit(actor, {
     transactionId,
-    parts: match.parts.map((p) => ({ kind: "invoice" as const, invoiceId: p.invoiceId, amount: p.amount })),
+    parts: match.parts.map((p) => ({ kind: "invoice" as const, invoiceId: p.invoiceId, amount: p.amount, partnerNumber })),
   });
 }
 
@@ -160,7 +160,7 @@ export async function allocateDirectDebitBatch(actor: string, transactionId: str
  * Ordnet eine Rücklastschrift ihrer Lastschrift zu: die Rechnung wieder offen, das Entgelt der Bank als Kontoführung und
  * Bankgebühren (SKR03 4970, SKR04 6855). Beide Teile bilden eine Aufteilung und werden nur zusammen aufgehoben.
  */
-export async function allocateDirectDebitReturn(actor: string, transactionId: string): Promise<void> {
+export async function allocateDirectDebitReturn(actor: string, transactionId: string, partnerNumber?: number): Promise<void> {
   const match = await directDebitMatch(await transactionFor(transactionId));
   if (match?.kind !== "ruecklastschrift") throw new BankError("Zu diesem Umsatz passt keine zurückgegebene Lastschrift.");
   await withActor(actor, async (tx) => {
@@ -168,7 +168,7 @@ export async function allocateDirectDebitReturn(actor: string, transactionId: st
     const bank = await lockTransaction(tx, transactionId);
     if (bank.open !== -(match.amount + match.fee)) throw new BankError("Der Umsatz ist schon zugeordnet.");
     const splitId = match.fee > 0 ? randomUUID() : null;
-    const part = { kind: "ruecklastschrift" as const, invoiceId: match.invoiceId, directDebitItemId: match.itemId, amount: -match.amount };
+    const part = { kind: "ruecklastschrift" as const, invoiceId: match.invoiceId, directDebitItemId: match.itemId, amount: -match.amount, partnerNumber };
     await bookPart(tx, company, bank, part, splitId);
     if (match.fee > 0) await bookPart(tx, company, bank, { kind: "gebuehren", amount: -match.fee }, splitId);
   });

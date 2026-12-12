@@ -5,8 +5,9 @@ import { z } from "zod";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { UserError } from "../../errors.ts";
 import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
+import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
+import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { deliveryNoteContent } from "./order-documents.ts";
@@ -17,12 +18,11 @@ import { deliveryNoteContent } from "./order-documents.ts";
  * anhängbar wie die Bestätigung selbst. Bezug je Position ist (Bestätigung, `position` aus ihrem gespeicherten Dokument):
  * Das Dokument ist unveränderlich, die Nummer also fest. Als geliefert zählen nur festgeschriebene Lieferscheine, mehr als
  * offen zu liefern ist ein Hinweis, keine Sperre (Entscheidungen in #1572).
+ *
+ * Storno und Korrektur (#2711): Ein Storno ist eine eigene Zeile in `delivery_note_cancellations`, der Lieferschein bleibt
+ * samt PDF stehen. Eine Korrektur ist ein Entwurf mit `replacesId`; festgeschrieben ersetzt er den alten, dessen Mengen dann
+ * nicht mehr zählen. Geliefert zählt nur ein Lieferschein ohne Storno und ohne festgeschriebene Korrektur.
  */
-
-export class DeliveryNoteError extends UserError {}
-
-/** Der Lieferschein ist schon festgeschrieben; die REST-API antwortet darauf mit 409 */
-export class DeliveryNoteLockedError extends DeliveryNoteError {}
 
 const date = z.iso.date().refine((value) => {
   const year = Number(value.slice(0, 4));
@@ -51,29 +51,40 @@ const confirmations = schema.orderConfirmations;
 
 /**
  * Geliefert je (Bestätigung, Position) auf festgeschriebenen Lieferscheinen, für eine oder mehrere Bestätigungen in einer
- * Abfrage; Schlüssel `${bestätigung}:${position}`
+ * Abfrage; Schlüssel `${bestätigung}:${position}`. Stornierte und ersetzte zählen nicht; `excludeId` lässt zusätzlich den
+ * Lieferschein aus, den ein Korrekturentwurf gerade ersetzen will (#2711).
  */
-export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: string[]): Promise<Map<string, number>> {
+export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: string[], excludeId?: string): Promise<Map<string, number>> {
   if (confirmationIds.length === 0) return new Map();
+  const ohne = excludeId ? sql`and n.id <> ${excludeId}` : sql``;
   const rows = await q.execute<{ confirmation: string; position: number; delivered: string }>(sql`
-    select ${finals.orderConfirmationId} as confirmation, (l ->> 'position')::int as position, sum((l ->> 'quantity')::bigint) as delivered
-      from ${finals}, jsonb_array_elements(${finals.document} -> 'lines') l
-     where ${finals.orderConfirmationId} in (${sql.join(
+    select n.order_confirmation_id as confirmation, (l ->> 'position')::int as position, sum((l ->> 'quantity')::bigint) as delivered
+      from ${finals} n, jsonb_array_elements(n.document -> 'lines') l
+     where n.order_confirmation_id in (${sql.join(
        confirmationIds.map((id) => sql`${id}`),
        sql`, `,
      )})
+       ${ohne}
+       and ${activeDeliveryNote("n")}
      group by 1, 2`);
   return new Map(rows.map((r) => [`${r.confirmation}:${r.position}`, Number(r.delivered)]));
 }
 
 /** Bestätigung mit ihren Positionen und der schon gelieferten Menge je Position */
-export async function orderState(q: Db | Tx, confirmationId: string) {
+export async function orderState(q: Db | Tx, confirmationId: string, excludeId?: string) {
   const [confirmation] = await q.select().from(confirmations).where(eq(confirmations.id, confirmationId));
   if (!confirmation) throw new DeliveryNoteError("Auftragsbestätigung nicht gefunden.");
-  const delivered = await deliveredByConfirmation(q, [confirmationId]);
+  const delivered = await deliveredByConfirmation(q, [confirmationId], excludeId);
   // Optionale und alternative Positionen hat eine Bestätigung nicht, sie übernimmt nur die gewählten
   const order = confirmation.document.lines.map((line) => ({ ...line, delivered: delivered.get(`${confirmationId}:${line.position}`) ?? 0 }));
   return { confirmation, order };
+}
+
+/** Nummer und Datum eines Lieferscheins für den Bezug „Korrektur zu …“; null ohne id */
+async function noteReference(q: Db | Tx, id: string | null | undefined) {
+  if (!id) return null;
+  const [row] = await q.select({ id: finals.id, number: finals.number, issueDate: finals.issueDate }).from(finals).where(eq(finals.id, id));
+  return row ?? null;
 }
 
 async function lockDraft(tx: Tx, id: string) {
@@ -193,7 +204,9 @@ type Draft = typeof drafts.$inferSelect;
 
 /** Inhalt des Lieferscheins aus dem Entwurf: Positionen der Bestätigung mit ihrer Nummer, ohne die ohne Menge */
 export async function draftContent(q: Db | Tx, draft: Draft) {
+  // Die offenen Mengen eines Korrekturentwurfs zeigt erst das Lesen (delivery-notes-read.ts); der Inhalt hier braucht sie nicht
   const { confirmation, order } = await orderState(q, draft.orderConfirmationId);
+  const replaces = await noteReference(q, draft.replacesId);
   const quantities = new Map(draft.lines.map((line) => [line.position, line.quantity]));
   const added = new Map(draft.lines.map((line) => [line.position, line.detail]));
   const doc = confirmation.document;
@@ -231,7 +244,14 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
     const addedDetail = added.get(position);
     return { position, ...(addedDetail ? { addedDetail } : {}) };
   };
-  return { confirmation, content: { ...content, lines: content.lines.map((line, i) => ({ ...line, ...lineOf(i) })) } };
+  return {
+    confirmation,
+    content: {
+      ...content,
+      ...(replaces ? { replaces: { number: replaces.number, date: replaces.issueDate } } : {}),
+      lines: content.lines.map((line, i) => ({ ...line, ...lineOf(i) })),
+    },
+  };
 }
 
 /**
@@ -243,6 +263,8 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
   return withActor(actor, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.lieferscheine'))`);
     const draft = await lockDraft(tx, id);
+    // Eine Korrektur ersetzt nur einen Lieferschein, der inzwischen weder storniert noch selbst ersetzt ist (#2711)
+    if (draft.replacesId) await changeableNote(tx, draft.replacesId);
     const { confirmation, content } = await draftContent(tx, draft);
     // Mit dem Lieferschein bleibt die Annahme des Angebots fest (setQuoteDecision); bis zum Commit ändert sie niemand
     // Nach zurückgenommener Annahme entsteht kein Lieferschein mehr, sonst hielte er eine Antwort fest, die es nicht mehr gibt
@@ -262,6 +284,7 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
       issueDate: draft.issueDate,
       contactId: confirmation.contactId,
       orderConfirmationId: confirmation.id,
+      replacesId: draft.replacesId,
       document,
       pdf: Buffer.from(pdf),
       externalSource: draft.externalSource,

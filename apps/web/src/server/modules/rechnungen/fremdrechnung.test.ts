@@ -7,7 +7,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): fremde Nummer und Original-PDF bleiben, gebucht wird wie beim
- * Festschreiben einer eigenen Rechnung, der eigene Nummernkreis bleibt unberührt, Zahlung und Storno laufen wie sonst.
+ * Festschreiben einer eigenen Rechnung, eine Nummer außerhalb des eigenen Formats lässt den Nummernkreis unberührt
+ * (sonst nummernkreis-fremdrechnung.test.ts), Zahlung und Storno laufen wie sonst.
  * In SKR03 und SKR04, Ist und Soll.
  */
 describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres)", () => {
@@ -81,6 +82,18 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     );
   }
 
+  it("bucht die übernommene innergemeinschaftliche Lieferung spätestens im Folgemonat", async () => {
+    await company("SKR03", "ist");
+    const contactId = await customer("AT", "ATU12345678");
+    const { id } = await foreign.adoptForeignInvoice(
+      actor,
+      input(contactId, { taxTreatment: "ig_lieferung", serviceFrom: "2026-05-13", taxes: [{ rate: 0, net: 40_000, tax: 0 }] }),
+      pdf,
+      kleinunternehmerStand,
+    );
+    expect(await sql`select date::text from journal_entries where source_id = ${id}`).toEqual([{ date: "2026-06-30" }]);
+  });
+
   // #2587: Die Cent-Spalten der Rechnung sind bigint; der Übernahmeweg kürzte den Betrag noch auf int4
   it("übernimmt eine Fremdrechnung über 25 Mio. €", async () => {
     await company("SKR03", "ist");
@@ -136,7 +149,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         // Dieselbe Rechnung kein zweites Mal, und die Nummer ist belegt
         await expect(foreign.adoptForeignInvoice(actor, input(contactId), pdf, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
 
-        // Der eigene Nummernkreis ist unberührt: die erste eigene Rechnung bekommt die erste Nummer
+        // RE-2026-0042 passt nicht zum Format {JJJJ}-{NNN}: Der eigene Nummernkreis ist unberührt, die erste eigene Rechnung bekommt die erste Nummer
         const draft = await invoices.createDraft(actor, {
           ...(await invoices.newDraftDefaults("2026-09-26")),
           contactId,
@@ -724,6 +737,31 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
       kleinunternehmerStand,
     );
     expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz48: 10_000 });
+  }, 30_000);
+
+  it("übernimmt eine E-Rechnung mit Kategorie E als steuerfrei mit Vorsteuerabzug nach § 4 Nr. 2 mit Kz 43 (#2883)", async () => {
+    // Haben selbst schreibt für § 4 Nr. 2 bis 7 Kategorie E (treatment.ts); dieselbe Rechnung aus dem Fremdsystem muss so übernommen werden
+    const hinweis = "Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.";
+    await company("SKR04", "soll");
+    const own = await invoices.finalizeInvoice(
+      actor,
+      (
+        await invoices.createDraft(actor, {
+          ...(await invoices.newDraftDefaults("2026-09-26")),
+          contactId: await customer(),
+          taxTreatment: "steuerfrei_vorsteuer",
+          exemptionReason: hinweis,
+          lines: [{ description: "Bordmagazin, Druck", quantity: 1000, unit: "Psch.", unitPrice: 12_000, taxRate: 0 }],
+        })
+      ).id,
+      kleinunternehmerStand,
+    );
+    await company("SKR04", "soll");
+    const contactId = await customer();
+    const file = { bytes: new Uint8Array(own.pdf!), filename: "re.pdf", mimeType: "application/pdf" };
+    const base = { number: own.number!, issueDate: "2026-09-26", dueDate: "2026-10-10", contactId, taxes: [{ rate: 0, net: 12_000, tax: 0 }] };
+    await foreign.adoptForeignInvoiceFile(actor, { ...base, taxTreatment: "steuerfrei_vorsteuer", exemptionReason: hinweis }, file, kleinunternehmerStand);
+    expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz43: 12_000, kz48: 0 });
   }, 30_000);
 
   it("lehnt eine E-Rechnung mit steuerpflichtigen und steuerfreien Zeilen (S und E) ab, statt den steuerfreien Teil ohne Kennzahl zu buchen", async () => {

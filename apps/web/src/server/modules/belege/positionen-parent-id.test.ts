@@ -264,19 +264,18 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
     });
   });
 
-  it("Dauerbeleg aus der Zeit vor den Positionen mit Privatanteil: nach der Umstellung legt der Lauf den Anteil mit Verweis auf seine Position an", async () => {
+  it("Dauerbeleg mit Privatanteil: der Lauf legt den Anteil mit Verweis auf seine Position an", async () => {
     await reset("SKR04");
-    // Vorlagen tragen den Privatanteil in Prozent nur noch aus der Zeit vor den Positionen (#2088); neu wird er nicht eingegeben
     const [vorlage] = await sql<{ id: string }[]>`insert into recurring_documents
-        (name, supplier_name, reference, category, payment, private_share, amounts, tax_shown, kleinbetrag, recurrence, anchor_day,
+        (name, supplier_name, reference, category, payment, amounts, tax_shown, kleinbetrag, recurrence, anchor_day,
          start_date, next_date, end_date, due_days, sha256, filename, mime_type, size)
-      values ('Mobilfunk', 'Telekom Deutschland GmbH', 'MF-1', 'telefon', 'bank', 25,
-              ${JSON.stringify([{ taxRate: 1900, net: 4_000, tax: 760 }])}::jsonb, true, false, 'P1M', 30, '2026-09-30', '2026-09-30', null,
+      values ('Mobilfunk', 'Telekom Deutschland GmbH', 'MF-1', 'telefon', 'bank',
+              ${JSON.stringify([
+                { key: "a", category: "telefon", taxRate: 1900, net: 3000, tax: 570 },
+                { parentKey: "a", category: "privatentnahme", taxRate: 1900, net: 1000, tax: 190 },
+              ])}::jsonb, true, false, 'P1M', 30, '2026-09-30', '2026-09-30', null,
               3, ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)
       returning id`;
-    // Die Datenmigration beim Start macht daraus eine Entnahmezeile mit Verweis (dauerbelege-positionen.ts)
-    const { dauerbelegeAufPositionen } = await import("../../db/dauerbelege-positionen.ts");
-    expect(await dauerbelegeAufPositionen(sql)).toBe(1);
     expect(await lauf.runDueDauerbelege("2026-09-30")).toEqual({ created: 1, errors: [] });
     const [doc] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage!.id}`;
     expect((await positionen.loadPositionen(doc!.id)).map(({ category, net, tax, parentId }) => [category, net, tax, parentId])).toEqual([

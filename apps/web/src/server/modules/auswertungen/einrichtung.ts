@@ -1,7 +1,7 @@
 import { frequencyAt, privatZulaessig } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { BEREICH_IDS } from "../../../lib/bereiche.ts";
+import { ausblendungLesen, ausblendungNachAntworten, BEREICH_IDS } from "../../../lib/bereiche.ts";
 import { type Antworten, offeneFragen, SELBSTAENDIG, type Selbstaendig, type Stand, type Steuerangaben, steuerangabenNach } from "../../../lib/einrichtung.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -9,6 +9,7 @@ import { UserError } from "../../errors.ts";
 import { hasEmployees } from "../lohn/index.ts";
 import { type Company, loadCompany, loadEinrichtung, setEinrichtung } from "../stammdaten/index.ts";
 import { loadFrequencies, saveFrequencyIn } from "../umsatzsteuer/index.ts";
+import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
 import { lockedChange, settingsLocks, type SettingsLocks } from "./settings-guard.ts";
 
 /*
@@ -20,6 +21,11 @@ import { lockedChange, settingsLocks, type SettingsLocks } from "./settings-guar
 export const einrichtungSchema = z.object({
   selbstaendig: z.enum(Object.keys(SELBSTAENDIG) as [Selbstaendig, ...Selbstaendig[]]).nullable(),
   kleinunternehmer: z.boolean().nullable(),
+  regelbesteuerungAb: z.iso
+    .date()
+    .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
+    .nullable()
+    .optional(),
   versteuerung: z.enum(["ist", "soll"]).nullable(),
   voranmeldung: z.enum(["monatlich", "vierteljaehrlich"]).nullable(),
   ohneVorsteuerabzug: z.boolean().nullable(),
@@ -30,8 +36,8 @@ export const einrichtungSchema = z.object({
 const monat = (today: string) => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) });
 
 function steuerangaben(company: Company, voranmeldung: Steuerangaben["voranmeldung"]): Steuerangaben {
-  const { rechtsform, einkunftsart, kleinunternehmer, versteuerung, ohneVorsteuerabzug, kontenrahmen } = company;
-  return { rechtsform, einkunftsart, kleinunternehmer, versteuerung, ohneVorsteuerabzug, kontenrahmen, voranmeldung };
+  const { rechtsform, einkunftsart, kleinunternehmer, regelbesteuerungAb, versteuerung, ohneVorsteuerabzug, kontenrahmen } = company;
+  return { rechtsform, einkunftsart, kleinunternehmer, regelbesteuerungAb, versteuerung, ohneVorsteuerabzug, kontenrahmen, voranmeldung };
 }
 
 async function standIn(today: string, q: Db | Tx): Promise<Stand> {
@@ -44,7 +50,7 @@ async function standIn(today: string, q: Db | Tx): Promise<Stand> {
     // Firmendaten, wie bei fragenFehlen
     firmendatenGespeichert: company.companySavedAt !== null || company.name.trim() !== "",
     einrichtungOffen: einrichtung?.offen ?? [],
-    ausgeblendet: einrichtung?.ausgeblendeteBereiche ?? [],
+    ausgeblendet: ausblendungLesen(einrichtung?.ausgeblendeteBereiche ?? []),
     hatMitarbeiter: await hasEmployees(q),
   };
 }
@@ -65,13 +71,15 @@ export async function einrichtungSpeichern(actor: string, antworten: Antworten, 
     const current = await loadCompany(tx);
     const locked = lockedChange(current, nachher, await settingsLocks(today, tx));
     if (locked) throw new UserError(locked);
+    const problem = await regelbesteuerungAbProblem(tx, current, nachher.regelbesteuerungAb, today);
+    if (problem) throw new UserError(problem);
     if (!privatZulaessig(nachher.rechtsform) && Object.values(current.privateShares).some(Boolean)) {
       throw new UserError("Privatanteile gibt es nur im Einzelunternehmen. Erst in den Firmendaten entfernen, dann die Rechtsform ändern.");
     }
     const { voranmeldung, ...firma } = nachher;
     const geaendert = (Object.keys(firma) as (keyof typeof firma)[]).some((key) => firma[key] !== current[key]);
     // Wie bewusst gespeicherte Firmendaten erst, wenn Kleinunternehmer beantwortet ist: Die Vorgabe „nein“ bestätigt sonst
-    // eine Regelbesteuerung, die niemand gewählt hat (stammdaten/company.ts, kleinunternehmerStand)
+    // eine Regelbesteuerung, die niemand gewählt hat (stammdaten/kleinunternehmer-verlauf.ts, kleinunternehmerStand)
     if (geaendert || antworten.kleinunternehmer !== null) {
       await tx
         .update(schema.company)
@@ -79,8 +87,7 @@ export async function einrichtungSpeichern(actor: string, antworten: Antworten, 
         .where(eq(schema.company.id, 1));
     }
     await setEinrichtung(tx, {
-      // Nur „nein“ blendet aus; „ja“ und „weiß ich noch nicht“ zeigen den Bereich
-      ausgeblendeteBereiche: BEREICH_IDS.filter((id) => antworten.bereiche[id] === false).sort(),
+      ausgeblendeteBereiche: ausblendungNachAntworten(stand.ausgeblendet, antworten.bereiche),
       fragenAt: new Date(),
       offen: offeneFragen(antworten),
     });

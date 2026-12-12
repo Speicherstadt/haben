@@ -107,6 +107,7 @@ export function History({ data }: { data: PageData }) {
             <span className="small muted" style={{ overflowWrap: "anywhere" }}>
               abgegeben {formatDate(filing.filedOn)} · vermerkt {formatDateTime(filing.createdAt)} · Ticket {filing.transferTicket} · Kz 83{" "}
               {formatEuro(filing.kz83)}
+              {filing.paidInPreviousBooks && " · bezahlt in der alten Buchhaltung"}
             </span>
           </div>
           <a href={`/api/protokoll/${filing.id}`} target="_blank" rel="noreferrer" className="small">

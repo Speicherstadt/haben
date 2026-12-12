@@ -13,6 +13,7 @@ import { FilePicker } from "../FilePicker.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 
 type Stand = Awaited<ReturnType<typeof beschlussStand>>;
 type Props = { year: number; today: string; stand: Stand; report: Abschluss; kontenrahmen: Kontenrahmen; blockiert: string | null };
@@ -301,13 +302,12 @@ function BeschlussFelder({
       ).map(([key, label]) => (
         <Field key={key} label={label} error={error(key)}>
           {(c) => (
-            <input
+            <DatumFeld
               {...c}
-              type="date"
               min={min}
               max={key === "datum" ? today : werte.datum}
               value={werte[key]}
-              onChange={(e) => setWerte({ ...werte, [key]: e.target.value })}
+              onChange={(wert) => setWerte({ ...werte, [key]: wert })}
               required
             />
           )}

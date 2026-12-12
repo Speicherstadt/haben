@@ -1,7 +1,8 @@
 import {
   anteilRoh,
   bruttoAnteile,
-  type Cents,
+  bruttoDerEntnahme,
+  entnahmeAusBetrag,
   formatEuro,
   formatHundredths,
   parseEuro,
@@ -17,6 +18,7 @@ import {
   type Prozent,
 } from "@haben/core";
 import { privatSatzHinweis } from "../../../lib/anteil.ts";
+import { flaecheAendern, flaecheAusAllocation, flaecheZeileFehler, type FlaecheText } from "./-beleg-flaeche.ts";
 import type { Basis, PositionState } from "./-beleg-positionen.ts";
 import type { GespeichertePosition } from "./-beleg-laden.ts";
 
@@ -57,38 +59,19 @@ export function nettoSteuer(p: PositionState, basis: Basis): NettoSteuer | null 
 /** Die Entnahme einer Unterzeile; null, solange Prozentsatz, eingegebener Privatanteil oder Betrag der Position nicht gelten */
 export function entnahme(position: PositionState, anteil: PositionState, basis: Basis): NettoSteuer | null {
   if (anteil.privatBetrag !== null && !anteil.fest) return null;
-  if (anteil.fest) return { net: anteil.fest.net, tax: anteil.fest.tax ?? taxOf(anteil.fest.net, position.taxRate) };
-  const prozent = privatSatz(anteil.prozent);
   const gesamt = nettoSteuer(position, basis);
+  if (anteil.fest) {
+    const { net, tax } = anteil.fest;
+    // In Belegwährung ist nur das Netto der Entnahme gespeichert. Das Brutto muss bei erneuter Eingabe wieder dieses Netto ergeben.
+    return { net, tax: tax ?? (gesamt ? bruttoDerEntnahme(gesamt, net, privatSatz(anteil.prozent)) - net : taxOf(net, position.taxRate)) };
+  }
+  const prozent = privatSatz(anteil.prozent);
   if (prozent === null || gesamt === null) return null;
   return bruttoAnteile(gesamt, prozent).private;
 }
 
 /** Brutto bzw. netto der Position, gegen das ein eingegebener Privatanteil steht */
 const summeDerPosition = (gesamt: NettoSteuer, basis: Basis) => (basis === "brutto" ? gesamt.net + gesamt.tax : gesamt.net);
-
-/**
- * Entnahme aus einem eingegebenen Betrag: brutto die Steuer als gerundeter Anteil an der Steuer der Position (wie B2, nur
- * vom Betrag statt vom Prozentsatz aus), netto der Betrag als Netto mit seinem Anteil an der Steuer
- */
-export function entnahmeAusBetrag(gesamt: NettoSteuer, betrag: Cents, basis: Basis): NettoSteuer {
-  const summe = summeDerPosition(gesamt, basis);
-  // Ergibt ein ganzer Prozentsatz nach B2 genau diesen Betrag, gilt dessen Aufteilung: Wer den angezeigten Betrag eines
-  // Prozentsatzes noch einmal eintippt, verschiebt keinen Cent zwischen Netto und Steuer
-  const mitte = roundHalfAwayFromZero((Math.abs(betrag) * 100) / Math.abs(summe));
-  for (const k of [mitte, mitte - 1, mitte + 1]) {
-    if (k <= 0 || k >= 100) continue;
-    const b2 = bruttoAnteile(gesamt, k).private;
-    if ((basis === "brutto" ? b2.net + b2.tax : b2.net) === betrag) return b2;
-  }
-  const steuer = roundHalfAwayFromZero((betrag * gesamt.tax) / summe);
-  if (basis === "netto") return { net: betrag, tax: steuer };
-  // Wie bruttoAnteile: ohne Vorzeichen gerechnet, die Steuer reicht nie über den Betrag und lässt der Position kein negatives Netto
-  const vorzeichen = summe < 0 ? -1 : 1;
-  const [b, n, t] = [Math.abs(betrag), Math.abs(gesamt.net), Math.abs(gesamt.tax)];
-  const tax = vorzeichen * Math.min(Math.max(Math.abs(steuer), b - n, 0), t, b) + 0;
-  return { net: betrag - tax, tax };
-}
 
 /** Fehler eines eingegebenen Privatanteils; null, wenn er sich so abspalten lässt oder die Position keinen lesbaren Betrag hat */
 export function privatBetragFehler(position: PositionState | undefined, anteil: PositionState, basis: Basis): string | null {
@@ -107,16 +90,6 @@ export function privatBetragFehler(position: PositionState | undefined, anteil: 
     return `Der Privatanteil liegt ${grenze} ${basis}. Ganz privat? Wähle als Kategorie Privatentnahme.`;
   }
   return null;
-}
-
-/**
- * Brutto einer Entnahme, von der nur das Netto feststeht (Fremdwährung: Der Server verteilt die Steuer des Satzes nach
- * Netto neu): der Betrag, den entnahmeAusBetrag zu diesem Netto zerlegt, sonst das Netto mit seinem Anteil an der Steuer
- */
-export function bruttoDerEntnahme(gesamt: NettoSteuer, net: Cents): Cents {
-  const schaetzung = gesamt.net === 0 ? net : net + roundHalfAwayFromZero((net * gesamt.tax) / gesamt.net);
-  const passt = [0, -1, 1, -2, 2].map((d) => schaetzung + d).find((b) => b !== 0 && entnahmeAusBetrag(gesamt, b, "brutto").net === net);
-  return passt ?? schaetzung;
 }
 
 /** Beträge eines eingegebenen Privatanteils für `fest`; null, solange er nicht gilt (privatBetragFehler) */
@@ -167,6 +140,7 @@ export function neuerAnteil(parentKey: number, key: number, prozent: string, tax
     prozent,
     fest: null,
     privatBetrag: null,
+    flaeche: null,
     vorschlag: false,
   };
 }
@@ -175,6 +149,10 @@ export function neuerAnteil(parentKey: number, key: number, prozent: string, tax
 export function anteilFehler(position: PositionState | undefined, anteil: PositionState, basis: Basis): string | null {
   if (!position) return null;
   if (!privatanteilMoeglich(position.category)) return "Zu einer Anlage oder Einfuhrumsatzsteuer gibt es keinen Privatanteil. Entferne ihn.";
+  if (anteil.flaeche) {
+    const fehler = flaecheZeileFehler(position.category, anteil.flaeche);
+    if (fehler) return fehler;
+  }
   if (anteil.fest || anteil.privatBetrag !== null) return null;
   const prozent = privatSatz(anteil.prozent);
   if (prozent === null) {
@@ -183,6 +161,9 @@ export function anteilFehler(position: PositionState | undefined, anteil: Positi
     return privatSatzHinweis(anteil.prozent) ?? "Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.";
   }
   const gesamt = nettoSteuer(position, basis);
+  const ohneBetrag = position.betrag.trim() === "" || (gesamt !== null && gesamt.net === 0 && gesamt.tax === 0);
+  // Gespeichert würde die beschriebene Position ohne Entnahme, die Flächen gingen verloren
+  if (anteil.flaeche && ohneBetrag && position.description.trim() !== "") return "Trag den Betrag der Position ein, dann rechnet die Fläche die Entnahme.";
   // Ohne lesbaren Betrag meldet die Position selbst den Fehler
   if (gesamt === null || (gesamt.net === 0 && gesamt.tax === 0)) return null;
   const privat = bruttoAnteile(gesamt, prozent).private;
@@ -224,7 +205,7 @@ export function entnahmenJeSatz(
 /** Beschreibung des Vorschlags aus den Firmendaten, etwa „Telefon nutzt man oft auch privat, laut Firmendaten zu 40 %.“ */
 export const vorschlagText = (kategorie: string, prozent: Prozent) => `${kategorie} nutzt man oft auch privat, laut Firmendaten zu ${prozentText(prozent)} %.`;
 
-type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string; fest: NettoSteuer } | null };
+type Formularzeile = { position: GespeichertePosition; anteil: { prozent: string; fest: NettoSteuer; flaeche: FlaecheText | null } | null };
 
 /**
  * Gespeicherte Positionen fürs Formular, mit Netto und Steuer in Belegwährung: jede Entnahme mit Verweis zurück an ihre
@@ -268,15 +249,19 @@ export function zeilenAusGespeichert(positionen: readonly GespeichertePosition[]
     if (zugeordnet.has(i) || weg.has(i)) return [];
     if (beschreibung.has(i)) return [{ position: { ...p, description: beschreibung.get(i)! }, anteil: null }];
     const e = anteilVonPlatz.has(i) ? positionen[anteilVonPlatz.get(i)!]! : undefined;
-    if (!e || ohneBetrag(e)) return [{ position: p, anteil: null }];
+    if (!e || (!e.allocation && ohneBetrag(e))) return [{ position: p, anteil: null }];
     const gesamt = { net: p.net + e.net, tax: p.tax + e.tax };
     // 100 % privat (Auslesung und frühere Form ließen die Position mit 0,00 € stehen): eine Position Privatentnahme
-    if (ohneBetrag(p)) {
+    if (!e.allocation && ohneBetrag(p)) {
       const ganz = { ...p, ...gesamt, category: PRIVATENTNAHME, ownAccountId: null, kost1Id: null, kost2Id: null, originalNet: e.originalNet ?? p.originalNet };
       return [{ position: ganz, anteil: null }];
     }
-    // In Fremdwährung verteilt Haben die Steuer des Satzes erst mit dem Kurs nach Netto; dort zählt nur das Netto
+    // Nach Fläche (#2721) gilt der Satz der Fläche, die gespeicherten Beträge bleiben, bis sich etwas ändert
+    const flaeche = flaecheAusAllocation(e.allocation);
+    const satz = flaeche ? flaecheAendern(flaeche).prozent : null;
+    // In Fremdwährung ist nur das Netto der Entnahme in Belegwährung gespeichert
     const prozent = privatanteilInProzent(gesamt, { net: e.net, tax: e.tax }, fremd);
-    return [{ position: { ...p, ...gesamt }, anteil: { prozent: prozent ? prozentText(prozent) : "", fest: { net: e.net, tax: e.tax } } }];
+    const text = satz ?? (prozent ? prozentText(prozent) : "");
+    return [{ position: { ...p, ...gesamt }, anteil: { prozent: text, fest: { net: e.net, tax: e.tax }, flaeche } }];
   });
 }

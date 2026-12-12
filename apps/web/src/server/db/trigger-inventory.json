@@ -800,6 +800,13 @@
     },
     {
       "table": "public.company",
+      "name": "company_regelbesteuerung_insert",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER company_regelbesteuerung_insert BEFORE INSERT ON public.company FOR EACH ROW EXECUTE FUNCTION public.haben_check_company_regelbesteuerung_insert()",
+      "function": "public.haben_check_company_regelbesteuerung_insert()"
+    },
+    {
+      "table": "public.company",
       "name": "company_settings_lock",
       "enabled": "O",
       "definition": "CREATE TRIGGER company_settings_lock BEFORE UPDATE ON public.company FOR EACH ROW EXECUTE FUNCTION public.haben_check_company_settings()",
@@ -1014,6 +1021,27 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER datev_personenkonten_passt BEFORE INSERT ON public.datev_personenkonten FOR EACH ROW EXECUTE FUNCTION public.haben_datev_personenkonto_passt()",
       "function": "public.haben_datev_personenkonto_passt()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_append_only BEFORE DELETE OR UPDATE ON public.delivery_note_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_append_only()",
+      "function": "public.haben_append_only()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_audit AFTER INSERT ON public.delivery_note_cancellations FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.delivery_note_cancellations",
+      "name": "delivery_note_cancellations_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER delivery_note_cancellations_no_truncate BEFORE TRUNCATE ON public.delivery_note_cancellations FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
     },
     {
       "table": "public.delivery_note_drafts",
@@ -1275,6 +1303,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.ebay_deletion_settings",
+      "name": "ebay_deletion_settings_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ebay_deletion_settings_audit AFTER INSERT OR DELETE OR UPDATE ON public.ebay_deletion_settings FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.ebay_deletion_settings",
+      "name": "ebay_deletion_settings_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ebay_deletion_settings_no_truncate BEFORE TRUNCATE ON public.ebay_deletion_settings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.einrichtung",
       "name": "einrichtung_audit",
       "enabled": "O",
@@ -1300,6 +1342,20 @@
       "name": "elster_certificates_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER elster_certificates_no_truncate BEFORE TRUNCATE ON public.elster_certificates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_audit AFTER INSERT OR DELETE OR UPDATE ON public.elster_jobs FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.elster_jobs",
+      "name": "elster_jobs_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER elster_jobs_no_truncate BEFORE TRUNCATE ON public.elster_jobs FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -1894,14 +1950,14 @@
       "table": "public.invoices",
       "name": "invoices_exempt_rule",
       "enabled": "O",
-      "definition": "CREATE TRIGGER invoices_exempt_rule BEFORE UPDATE OF locked_at ON public.invoices FOR EACH ROW WHEN (((old.locked_at IS NULL) AND (new.locked_at IS NOT NULL) AND (new.kind = 'rechnung'::public.invoice_kind) AND (new.tax_treatment = ANY (ARRAY['steuerfrei'::text, 'ausfuhr'::text])) AND (new.lexoffice_voucher_id IS NULL))) EXECUTE FUNCTION public.haben_check_exempt_rule()",
+      "definition": "CREATE TRIGGER invoices_exempt_rule BEFORE UPDATE OF locked_at ON public.invoices FOR EACH ROW WHEN (((old.locked_at IS NULL) AND (new.locked_at IS NOT NULL) AND (new.kind = 'rechnung'::public.invoice_kind) AND (new.tax_treatment = ANY (ARRAY['steuerfrei'::text, 'ausfuhr'::text, 'steuerfrei_vorsteuer'::text])) AND (new.lexoffice_voucher_id IS NULL))) EXECUTE FUNCTION public.haben_check_exempt_rule()",
       "function": "public.haben_check_exempt_rule()"
     },
     {
       "table": "public.invoices",
       "name": "invoices_exempt_rule_insert",
       "enabled": "O",
-      "definition": "CREATE TRIGGER invoices_exempt_rule_insert BEFORE INSERT ON public.invoices FOR EACH ROW WHEN (((new.locked_at IS NOT NULL) AND (new.kind = 'rechnung'::public.invoice_kind) AND (new.tax_treatment = ANY (ARRAY['steuerfrei'::text, 'ausfuhr'::text])) AND (new.lexoffice_voucher_id IS NULL))) EXECUTE FUNCTION public.haben_check_exempt_rule()",
+      "definition": "CREATE TRIGGER invoices_exempt_rule_insert BEFORE INSERT ON public.invoices FOR EACH ROW WHEN (((new.locked_at IS NOT NULL) AND (new.kind = 'rechnung'::public.invoice_kind) AND (new.tax_treatment = ANY (ARRAY['steuerfrei'::text, 'ausfuhr'::text, 'steuerfrei_vorsteuer'::text])) AND (new.lexoffice_voucher_id IS NULL))) EXECUTE FUNCTION public.haben_check_exempt_rule()",
       "function": "public.haben_check_exempt_rule()"
     },
     {
@@ -3981,19 +4037,19 @@
     },
     {
       "name": "public.haben_allocation_vat_return()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "1e550c14dc9b5157874a314a526274fa4b9aa483adff4d5fdb66ccb9a138e958",
-      "definitionHash": "5a4a6cd70c3f463a5b074782f24851996705f853c96ab48b2bc96f6a721fe6f2"
+      "definitionHash": "b3b1950bcdbb177ea16c0a41ed98535fd276714acbbf502e13d5d08ffedaf35f"
     },
     {
       "name": "public.haben_append_only()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "4c561fd55a101b48fb2664c3df09ef05d917d8cfcfeb15ee098ba6404fac6a20",
-      "definitionHash": "4f7325bd8acafb9bf3652c807b77981f2bd344fad035efe47a82f75054cac615"
+      "definitionHash": "e5abd439152aabb41c5dd663dbf3c7c1c4f7ef749f5105e9ecabf0e65153e2bd"
     },
     {
       "name": "public.haben_append_only_problems(max_rows integer)",
@@ -4005,35 +4061,35 @@
     },
     {
       "name": "public.haben_audit()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
-      "securityDefiner": false,
+      "securityDefiner": true,
       "sourceHash": "2756c0dfa9d15b31215553870289f5a35b88c5200e4d9819ea2dfc6e22596fe5",
-      "definitionHash": "100a9d1b915df82ee045a4dddddd1fc99ba575da4ffced6200ba3d4568736cd8"
+      "definitionHash": "a735b81378c51c006fdbabe4ea8a7d7d21bca0cafdd58ba44dec900243921e43"
     },
     {
       "name": "public.haben_audit_chain()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "8e93d8eb9a0c17d86c62a8a25e45386984ef68d8a14a6acaeae40bc5cccb5218",
-      "definitionHash": "d3b420122e3a3b7a8fecd8d03d80480249bf82a3e88da2d043b3db259c962330"
+      "definitionHash": "0baafd5d404869f278768b3167b8ba35d6d64b3a4ef5410bdbf2c40c745774ac"
     },
     {
       "name": "public.haben_audit_chain_guard()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "276b13c28a4646200834d958312655234f27a23b0a845cc21fcd3ed55cbc2025",
-      "definitionHash": "335c62c571f5ef6585e0935ca9d36787410361ff69980968e834eeb85e132c22"
+      "definitionHash": "330c337fcc33bc26f97d19171a23b0a0f1531d08b6b64733a7d2b3ee24fe94e2"
     },
     {
       "name": "public.haben_audit_chain_head()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
-      "securityDefiner": false,
+      "securityDefiner": true,
       "sourceHash": "697a110aad7b820d2aee2f401c5a3fbac568bf58e79e75fc5250aa8fa4b83277",
-      "definitionHash": "4e118782cd92fb8ac0ddf4d3b4b8ce777cd12039532de191caaf82d453d5ec05"
+      "definitionHash": "b4f208f09844d3b6e89eb7d040c2b0b11c89481cfad0c24041a733e164989df6"
     },
     {
       "name": "public.haben_audit_genesis()",
@@ -4072,8 +4128,8 @@
       "config": [],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "9359dc19a728c1ba6f70f197c45326c527798bdc8e117dbd7aaa7d8861c8bb5f",
-      "definitionHash": "ed364a74e6328d4346cf1b69acbe502b6861b4c4e8cbc606fa611674c258a6b4"
+      "sourceHash": "97409c4f147487e4076497be848864c23dec4092c5d3468b2d7062942909c351",
+      "definitionHash": "5220cfd1ea01c90f8ebbbbf80f0a75e7dcdf7157a01f3dc5a4ad24c31cca75ec"
     },
     {
       "name": "public.haben_bank_duplicate(umsatz_id uuid)",
@@ -4125,259 +4181,267 @@
     },
     {
       "name": "public.haben_cash_entry_invoice()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "29ac3ff34d4e461b1dae002f8e55b9ab0bb7293015303efbb018729be2dfe8a8",
-      "definitionHash": "e499e47bf35844ce8d534b0907bbb8f8e41eb5c0eb86541154387345bf070464"
+      "definitionHash": "d082bc2c3d95566b4e6a121dc5c1bf4598477fa125722dba37f424407ddece12"
     },
     {
       "name": "public.haben_check_account_included_for_import()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "be7aa50ae2bcf861fa3dfc99d25047d1bad184ce08c529ceda43f139be58505f",
-      "definitionHash": "b90f6f6949fbcfe2180b154f90d9499a79083156bb99f549662aa48a64441301"
+      "definitionHash": "76dd2f34c7ef85a2ece0f6a2630da4d0bed2bc983aed6e80a80a055bda1f9ef0"
     },
     {
       "name": "public.haben_check_account_included_for_transaction()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "c8b79a409b2ac87e7b5335d552eac31608802e98ff30c9955e534406f7b9544f",
-      "definitionHash": "83ad96d541f4c323f1138692083876e0aa748638fd4619b212e17c19cf821aad"
+      "definitionHash": "98508651b345fcadc67e1e371aef61211f0378a65175417b6d8e80d17e2e96b6"
     },
     {
       "name": "public.haben_check_advance_rechtsform()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "cff0b008af389a3a81bd118099f89f99590e9ca2896adfcfcfea767f5d499f8e",
-      "definitionHash": "3622b9e96ffb1e26928d8c7dab5cbe6ee9ca32b0639142e70212d849401821d1"
+      "definitionHash": "ed9bda0c0844108c5c8a6f2226d97d3b0009fd5d3bca2bcd27b98def58728395"
     },
     {
       "name": "public.haben_check_allocation()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "1da61478a1d8b8d813f797912e98594bc4c7bee80c17fea34e5d80e9e935c999",
-      "definitionHash": "f4a1c3102f530b534eb3c3894276d906cdc342cea2bc589504ee1bd602d0171c"
+      "definitionHash": "8c4ac45ac4c79823871b6df9380a67aeebffc6c281993863e0cf2ccb0149be37"
     },
     {
       "name": "public.haben_check_allocation_not_neutralized()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "95c6ce8f02ab5fca919c108e6f9d70b02be135fc9b7d97dc31581da981aeb031",
-      "definitionHash": "75b2f5c93b7dfb0f07e56282ea5bb6fd981e7320323b23c2700369ced077a944"
+      "definitionHash": "58dc80f3c4625e1bc83f08eea114edb24ff52d3971527f92563277a46ed88894"
     },
     {
       "name": "public.haben_check_bank_account_exclusion()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "484c2ac361974179c9ac5f84e4a2f5d6b993e6e086b7e5de494b198fd19b2f1a",
-      "definitionHash": "ab9fc84e458daa36b2a310f69d6684d8f31e3c84edc3a77e798b0657f770829a"
+      "definitionHash": "64f1608e4a5d7c65fcf65f127cef792fd792e831bb5f1379e40839418e35536a"
     },
     {
       "name": "public.haben_check_bank_account_ledger()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "9310856da68c0a49c66650767e60dea2ec74d66602d810aa1464b4ac420b0ffb",
-      "definitionHash": "92d1a59517e7ad463d54fad7f284e5157dc138878afdeef8733b8fc9bf9973dc"
+      "definitionHash": "fd3ce5713eaef683293b6a84bd16f03d3bbddc5321b2536d4d39a2d45b6a96ba"
     },
     {
       "name": "public.haben_check_bank_duplicate_decision()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "fa3642762b70152fcb19f853864bdfd5182f3310673a60a7921eb035d63de4da",
-      "definitionHash": "67abbb844cc5a097436103fdb4eb89f8359b4da28d237c9ab08e86fdaba88e84"
+      "definitionHash": "623a046697cc107a109c80e72029e33408941cbfe067c8b690ab340d50dfcd85"
     },
     {
       "name": "public.haben_check_bank_neutralization()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "9bd083a02bb4bc714e7d5d5574fbd9286ab885b9b59acf45136a71cf7ab38fe4",
-      "definitionHash": "f0075f1aead27bd4ade54070158c6ed102cab4660b96d2b2e00a2afc82e58b74"
+      "definitionHash": "37cd69f91a27c97c41370993ecc0cf4de9e3db79552cb8041f1188f42a8634ca"
     },
     {
       "name": "public.haben_check_bank_operation_not_duplicate()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "8a4e468b95373f420e0c1ba88ad5b21257b996844e62aa74da4ec4f7fc586c3a",
-      "definitionHash": "dd814ab105ac2990b72f7192e56aacc9bb438f8c460496cf96c269b0da9fee6a"
+      "definitionHash": "a99eed72b60ab9042c40dd2c8602ecfc3731e8e9d03c5ec049256a3888e0cb65"
     },
     {
       "name": "public.haben_check_bank_storno_neutralization()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "7aa3f940397eea8d20c87bfb716f412247930b779d2903439b1c2b0e06ea4e35",
-      "definitionHash": "c8cab3e5aca7dc50606e373d5cf4a9b3f19200fb792ecb81d74395c4c6b9f6a4"
+      "definitionHash": "e73f9296cc6821c7b4ea8e36900acdf1883b10db4c9cb662c42cf0a523888efe"
     },
     {
       "name": "public.haben_check_company_delete()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "390f8318086c7f8958424484d56e1ed18993a4960cd0b4dcd2a3bd15e37e21e6",
-      "definitionHash": "79ae9b514650479f9e1356fa194f4d17bf3bcf70997a391727e848d540f7450f"
+      "definitionHash": "c1aabbd86039d00a46ea9718b2c8594359e04d3be3729c345d5c8137ac4ba691"
     },
     {
       "name": "public.haben_check_company_kontenrahmen_kapg()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "05c76c9b08a792a4abd86dec7b3446ca29b06d6f9450edc6f2ca43f19b595773",
-      "definitionHash": "cd5968b20d62d0cb61df91722bb64c88880afbebcdfe7790a6d4aa3343a8641f"
+      "definitionHash": "e0f3bc26b4c13f2c1f329f14b3eef511ee4b89a8516896e05c9be8fd37cbf858"
     },
     {
       "name": "public.haben_check_company_rechtsform()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "d41f93a507c4914d42b75198e111f7a157499940fafddcc66abdcb98ad061d66",
-      "definitionHash": "75b8becbfb22b341f9dc24f6ecf60591f2a3c21f75ede5d0f721906ac71777e2"
+      "definitionHash": "10ce4c698cb4083f96adf1bdafba45ca6f337c601d1cd638792993e0c392f589"
+    },
+    {
+      "name": "public.haben_check_company_regelbesteuerung_insert()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "88dc5fc2d6639d77a0a60ea794a7893acb8ffa2fdba659779dec85523e72eb44",
+      "definitionHash": "8b6d76beda0cc0bc46441e9fa15fb88561ad6ee13005e795082291f7f9ac158d"
     },
     {
       "name": "public.haben_check_company_settings()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "55c0e96a90ffe8fd32d50d8bad8aa44e862a16900fd21af6b5f062ff0d91418c",
-      "definitionHash": "859ac306980612815603d6dd420998f598e0814e8a9763f1b4f02759b5c0727f"
+      "sourceHash": "e9228d23cd231c0520cfff51ed8bc2b3e2ee3a31681a7502a02259842570cba4",
+      "definitionHash": "69ca6b8acda4ff79e99e2f9268e95d9b2e238cb59a26a4381bd68ecdf8d4d7e8"
     },
     {
       "name": "public.haben_check_document_cancellation()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "6e029ef57991891cc052038fa7e66ffa9e85628a4b5af63968954d3efcd2c230",
-      "definitionHash": "c20757950e7ff86547bbf787b35e755e795be458f9cfab3bf7297f2bb6c25a1e"
+      "definitionHash": "4571abbe9883f80312009b07746c41b0d3df5b7e4475527740b643a93379f18d"
     },
     {
       "name": "public.haben_check_entry_kontenrahmen()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "2ebeaccb71b9e005af0fc3b39525b131ca9dd5f661d05a80be7decdf6dee8555",
-      "definitionHash": "4c1b6cc32d7f1f8355622c9fa8f651333efa9cbb40703fb9a366df44c36b695f"
+      "definitionHash": "2166b9965a13ae461d9afc87281b7ffe8f262ac8355f28475f8fb5f7f46474a6"
     },
     {
       "name": "public.haben_check_exempt_rule()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "6f9d1996872d0f5d92979512e97e32f906b22081ad0f357401a9907d59b979c1",
-      "definitionHash": "186b5fb6c167bef7615fda7919400ab0a164b837bb1582dc626a06ab21c7d9b0"
+      "definitionHash": "da472c2a510a54776dcd88a3c2d0522ff2c990ea0b4f809b09d530a02647261d"
     },
     {
       "name": "public.haben_check_invitation_update()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "9c6c336bc7ffccd30bc7d04321f364ef794375af5ce8848c440373e2688c33dc",
-      "definitionHash": "7ff94390936dd39de5000802a66ed629d6b61116a128c9eee311f72652c0f1f3"
+      "definitionHash": "1fe3996d6a93e9381714d6d329fe9c0c8cc14fe3bee990d74a92725e9143a4e7"
     },
     {
       "name": "public.haben_check_journal_balance()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "3814e74385b661d352d694c23dd0c3d001898023382972a4724fb18de602e602",
-      "definitionHash": "90e1d736e45199e07225c78c44f870d91d32b024a35df4ff9d572bd227f67d8b"
+      "definitionHash": "3a21169d402472a53c114b2f46a10055a1e3be0f9055e6ec1c9ccf6acdcdd83e"
     },
     {
       "name": "public.haben_check_new_bank_duplicate_review()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "862d64e11e8f9b9457546be44d90fdd0571156049433740ac2c5ac59d1fc28d6",
-      "definitionHash": "7561a6448cc2ad8776818e186f540f904279ff77fa5f99f12e0b5a9ad544ec94"
+      "definitionHash": "de03f1f485be175566d9c0432d8918948715be0f2b3ebf3c0854f6f0643946dc"
     },
     {
       "name": "public.haben_check_new_bank_manual_entry()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "0ab908262ab3135038aca9e4b23d7e6eb9d45ed373835771f9acf6c2f70f6d22",
-      "definitionHash": "9769ff948a9587087d0487d8a27d89f37538f9560d47e12d2787ea8b48f30651"
+      "definitionHash": "1257cee0c75e6adc1d618e8838ce01787e24754bde6cf09dbd32ae22a7644c65"
     },
     {
       "name": "public.haben_check_new_zm_filing()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "2e7f243f0d4a03e163fca467eb4343033ea0d7f04326e8f81b9c9b4ac1e46945",
-      "definitionHash": "5c7b6c168436f3060e58dac829224e378df2f45a983a1079c7355216507bef48"
+      "definitionHash": "10722a260448c5fd8acc6aeb03cb1d60a1758a422c0d7cca1628e4e935f1c685"
     },
     {
       "name": "public.haben_check_password_reset_link()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "396d52bdb4560952bba29c773b6b265464a49af76813115390e38b1e52c96253",
-      "definitionHash": "7dd54e2b9941225f933a34ea4154715d8b483833b3c9f0a243c63aec7ca2bd5b"
+      "definitionHash": "8ad58f265076a3414080e5f7c4f9a85f4fb11b6c81e411fd743d62b070528822"
     },
     {
       "name": "public.haben_check_payslip()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "8639955ac1f13e04880d7c5b8d7524150f77a6b6340597708b92e51341c90d8d",
-      "definitionHash": "905c5c74a56910f256d8b5c835cd3110693426158cd6e2fd39044faf34094329"
+      "definitionHash": "c7f95118ebeb8b573d1c4543c11ed87c47a15455d22a5446b485cdb5cc5e3a0a"
     },
     {
       "name": "public.haben_check_payslip_cancellation()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "629638a3c97173dcbff9498658862a61c0a52427be5990e96533ed1bae6dc519",
-      "definitionHash": "8381e1372b105f5fdf467aeccdf49be18b1f080f78656d9a0f61acc6800e2252"
+      "definitionHash": "88b9f04486f7d0588f4fed749e26d8b7beb0a1f95b545da65b257fe4927be491"
     },
     {
       "name": "public.haben_check_reduction_rule()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "cf0de834d0b3194cfcd02d7d574114efa2f85f60c2d992bee71b2c2b37425309",
-      "definitionHash": "334c47f192d2b1561097061519d48f2b4e387779bb9ea78a496a29297d00e398"
+      "definitionHash": "592700be4b3941035cbbb945c37e4ac23f0684cb98cec6c479441959ede0c87d"
     },
     {
       "name": "public.haben_check_split_parent_id()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "9acbb40a531dd01c3942677b9ca3d07a7b3dc5ed233fbb3f7f966c50ca1432c8",
-      "definitionHash": "4f64fbe3da8378c5594063ce522a738219fc350ff653ac33fd4686a8acb2d927"
+      "definitionHash": "882f4d19cb26c0fc0eb7537d20c0235f73658e674cb3f68cca612dfeb6c37a40"
     },
     {
       "name": "public.haben_check_sv_portal_filing()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "86462ecb414d36cf35a587eb235f4e74809ce9e82347ef82353781bbc716ad19",
-      "definitionHash": "dce0d19e3e5190820cbc41c9b7cf01951254234a965c0545dcc4911f4b44fc35"
+      "definitionHash": "cce6d92be80bfe6f119d424e381067e806f3cae9bf5efdf4a715afeed440cb18"
     },
     {
       "name": "public.haben_check_year_open()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "164f9d1c221bdd779b1a89dbd2ee69f0d3a6a788264fb2ff0aab212ec8071bb6",
-      "definitionHash": "fcbe38a442042c172f030f41b61f37606b47f9fe4ffa249023c4943eea5a5f04"
+      "definitionHash": "7b7e231253359a45273ec22970c05b227c236a95d39c265b27d25ec4d95bd7cb"
     },
     {
       "name": "public.haben_close_year()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "baf0f164572ac0df3141419cbf9d4f12b666251e6bee9cd31d0ac2b8f7b7232d",
-      "definitionHash": "34415f19d13ad1e68980a64c3d9dea227c570664515eab39f45af5504af6752a"
+      "definitionHash": "3823c978bc661d6f964f7be01155619eb506ac8294d7238560cb928af2ea58ca"
     },
     {
       "name": "public.haben_columns(tbl regclass)",
@@ -4389,59 +4453,59 @@
     },
     {
       "name": "public.haben_contact_personenkonto_fest()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "51f164ba3434612a48c74cbe488d9c174d84f8cdbf4033c002d846697c7bc8ea",
-      "definitionHash": "3481fc561737286a0d553a51fd2d4b82f2c234b76f2c974615dcc1a9131bd4a2"
+      "definitionHash": "63794418512aca7ab9024f9a91f945e4345778bb82ae359ad1f9f5b0d424bd18"
     },
     {
       "name": "public.haben_contact_snapshot()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "8192a1ad1f9bcab43097e9ff07c19293a57049c64252dd9d897c5612cc347b92",
-      "definitionHash": "b6d2a2d452d0019413dd388637a5171e12d76def0d2cc5abf5f3965233efbdb1"
+      "definitionHash": "d03a78a04dae1920dca2d5cb35aa019caf962176f153e97519f07b2bbd3922c2"
     },
     {
       "name": "public.haben_contact_version()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "acb9de27f8d43361009fb8dc53e05972302cc13a9456605e151d2ed1d72f1915",
-      "definitionHash": "286d2e9bbc22c7476d850865f0ba5e566c6280148b8caeb2e94b8eae2bd933e2"
+      "definitionHash": "5c0ce4546e5541889b3e424ec1670f4b9b7f0f469fb734c7c181efef52d898e1"
     },
     {
       "name": "public.haben_cost_centers_fest()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "cbf76fe7b4bbd70c28f79a9cfa756a301f98fd3e789eb70ddb9bc8323f97b53f",
-      "definitionHash": "9365f82685945e3ffa82a6b43bebbbf72f3793a93d9c2f1a11306e38131782d0"
+      "definitionHash": "6bf286f5889f80637847dd78e0b0a6881bfe45c3f59a40a6b14a7c25cbca39b7"
     },
     {
       "name": "public.haben_counter_monotonic()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "6a0692cddb3921614ccd938317fa2bb4d0ab29731d5f45d81281c7493f4ed0a6",
-      "definitionHash": "08b0d3adf14a6c213336cf53d97f2aa3cc322ad545f8d8d8ce1a0900b9020ce8"
+      "definitionHash": "c2cc7f20d2297b135e675e3e739f97e54f84de2f310f58808abd7b44dcb19c65"
     },
     {
       "name": "public.haben_datev_personenkonto_passt()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "8faa7f498225c08ea61f4d5bcc39db0a2fa0fdaa85a976ed820449c922f167f1",
-      "definitionHash": "e90e7f1211b8da7e249d8f991f85280969a32e2264c79b2faa68a94aeb1b52ab"
+      "definitionHash": "b006b1305fc1a5083167bcd5a039ea9155072caeafb9f2de89452f7e18cc88f7"
     },
     {
       "name": "public.haben_external_imports_no_truncate()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "20d8bd3a81ca3f8423cff14608dcc12c4449ffe157ff9bc239ba814012f35abd",
-      "definitionHash": "9f22d28e7fb4f43f27021f362327357fa3389c7bc54a9a17c054c9b8fd799bb3"
+      "definitionHash": "2b1f60bcd5f0ac3ed6621d589fc91314a8f7eb34a53ef218fee57fd784c81976"
     },
     {
       "name": "public.haben_integrity_problems(max_rows integer)",
@@ -4452,12 +4516,20 @@
       "definitionHash": "fd6c820b676a5d9b32d11a0aa9f188972c9c4492e73d80c0ae7d6077b013bbeb"
     },
     {
-      "name": "public.haben_loan_fixed()",
+      "name": "public.haben_kleinunternehmer_eintrag(aktion text, akteur text, alt jsonb, neu jsonb)",
       "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "b2957d080b554d6e496f81bd1f3042e0cab0e43514ba6254d88426b77d0a4954",
+      "definitionHash": "43b56c882c18b2c3361184f8a86dc44cc48a56e453adb00073e82258b8959bb6"
+    },
+    {
+      "name": "public.haben_loan_fixed()",
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "87cf9aa76da8cf313fd65aa8e4fec0189de85aa61bdea1b1c5b47e927f4573d5",
-      "definitionHash": "172fd06e11e616ab876f84aed7a10715a061476aaca199353cffde8df5eed1c2"
+      "definitionHash": "a150063fba1b2c7b84f875248ecad3156858f9462f96c53aed708ce634eb18b9"
     },
     {
       "name": "public.haben_lock_audit_chain()",
@@ -4469,19 +4541,19 @@
     },
     {
       "name": "public.haben_own_accounts_fest()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "aaceea3615683b020bdab2811eca8848bd9829813320ad8e4aa790f418513151",
-      "definitionHash": "277763b02f9fb9ae62398deb63ae4b0f34dd44af76d2a292f0f30378e90bf2ea"
+      "definitionHash": "d45564a1b740c2dd5e582e67d852cfaf776b0313077cf039e37f923165358987"
     },
     {
       "name": "public.haben_passkey_minimum()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "a0c6639102e84c1259dac73a1c7e4c52fe8e26acb20676679fea48909046faae",
-      "definitionHash": "af6e5145161370a1f07c2f7f72f0a8acb6b6781d587b415740d3e35befa37aba"
+      "definitionHash": "00ca9af7b3df4b1d785ddba32527fa4e63f8694e420fa89a026674e00b47b01d"
     },
     {
       "name": "public.haben_pick(row_json jsonb, cols jsonb)",
@@ -4501,131 +4573,139 @@
     },
     {
       "name": "public.haben_quote_choice_guard()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "7de1bff1651db2c595ece84d701b5c423f83817e625b49a070d0316220db2adf",
-      "definitionHash": "d711cd17399e2396f1329de6c8e93ebab7862964d4615051ae9bfdae3096b7b8"
+      "definitionHash": "bf620762819490a9ec7ff0a9aeedc6e25307606443e64bf9b7f752081db0fd62"
+    },
+    {
+      "name": "public.haben_regelbesteuerung_festgehalten(lo date, hi date)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "5a9d2f3d639aa9d71108ab46fcefa6479f67ec79c10872e5067edeefc4d07a8f",
+      "definitionHash": "fc399515b51ba7ed3dde5e960a31502ceeb94559fd4b49c7256893453acae728"
     },
     {
       "name": "public.haben_reject_billed_service_entry()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "9c9cf7e3db2c2152d2add07267924aeccde0fe1a8e3298c7c53e38ac60a03797",
-      "definitionHash": "ff70e8a3e3721b261a0a60bfaba5e7a4346fe6ca51f38bb8c8e6568c925bc6d7"
+      "definitionHash": "10feb868e2c58d19e8b6a85cd2d258f7e50980ec810a42410b8eff94553d901f"
     },
     {
       "name": "public.haben_reject_booked_asset()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "69af4aa011e9ab579a62cb8583ec592305a42d0e2bf4498c9ccdd27cf2d47065",
-      "definitionHash": "4d1fd066834f4a2a4d79c0bac24ae0762e616a71f705facf5c58bf2ee4c21e13"
+      "definitionHash": "c97543f44403752f398955f30e3ea4256bf01a8fa93e69a182932032453d7374"
     },
     {
       "name": "public.haben_reject_locked()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "319aecbf6f9c6016b2f191ba7bc648d3b100447607ee91b93cdeb0edae551fc5",
-      "definitionHash": "03ffa49d6599eeef391c215404ec53b300ee72436a5ff6538845fe80769dbaac"
+      "definitionHash": "9aa37a8f199cc7f592d4b0234c31f605e1c2c8497cac84f189fa7d8a340e4340"
     },
     {
       "name": "public.haben_reject_locked_document_amount()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "5be73a9410e90512703e87fd70a8da59a039d478fdfe1c4cd18e7f91f3bb66fa",
-      "definitionHash": "3ba1b3cb53729f5fff9067d142a0d507582e69fe7327fffb97538b286089e900"
+      "definitionHash": "b76bc650a0815b65a4f00eec96fce6b70ed14fd11d63c218b3e435d714f02743"
     },
     {
       "name": "public.haben_reject_locked_invoice_attachment()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "3692648d5094e00e87230c625d0afd0ff798a6792d4f8b3966853206c5b09a8b",
-      "definitionHash": "b095fe16729466d771d6e5b1f10d9c4a117d2ce990eb6c4759daf2b3094c3fde"
+      "definitionHash": "8a1f7d87e92c607e5a27ffd1155f13d71d8a15ad94214bfe09e0f05185ad6bef"
     },
     {
       "name": "public.haben_reject_locked_invoice_line()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "8fa3f7c854dc654876fae402937d4c6553358b974856189c868408cbfb85c378",
-      "definitionHash": "a5a888632968d6badb5896db53588f24f20cfb776399839f81249a6f16fc44f0"
+      "definitionHash": "37af7c0ac952dcd1af1a6fd98978060ce95869672704066edc7278b7713b7a0c"
     },
     {
       "name": "public.haben_reject_locked_invoice_tax()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "0587e466d46a748914d1ec408f39f550b10ad32f4380c11179cab5c40872da77",
-      "definitionHash": "e9b997072f713daf5378771d8d1a0065dbde8bee0d0eae07730cd05c2e808263"
+      "definitionHash": "8d33594fb4761405bf60e1c16f011741c8006ab0529f0f3c160fac37f81f2e4b"
     },
     {
       "name": "public.haben_reject_locked_journal_line()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "b414acd4b0b48ff111a6b6a2c2ec8a5c8bb7394f6c5801e2adb80db4fdb4cb5e",
-      "definitionHash": "ef8064a58d5b0dca3230904f786639b2aca97ee6abb35c197942831cc65ea49f"
+      "definitionHash": "61ee4bc4b7fef859a58a800d8a8771bba82a8dd18dbe130550f0fd31fa0beb26"
     },
     {
       "name": "public.haben_reject_locked_quote()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "11cd84471bd3695f1b7ef9a5bfebc1814f1520d871ce5b14f3944ce3be9a5300",
-      "definitionHash": "d1a2cdf5f72e759fa92cff8bf5368df7dd151c61fd89d22c0d787d6a0f1b10af"
+      "definitionHash": "3062a9a3ade3bc240c8d372fdf961d7d4b8b6915b953c6d910d6516339314f6b"
     },
     {
       "name": "public.haben_reject_locked_quote_attachment()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "caaf9e44e920a9224c0de84f5ec7f36e7f8db44b4d9edead0b3bcf25e773cd1b",
-      "definitionHash": "a793886bc773b29c913fa5a97c3145913a85d273fc776b3e898608c18f5241cb"
+      "definitionHash": "f86e5a07544a57a97c32507f93b72cf876c9c8ecfc21c762e0499b6c5378c3da"
     },
     {
       "name": "public.haben_reject_locked_quote_line()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "5096c89b5233cfdbf7accefe50a90200fe797aad12d2a1c7165af9d3745bc9ab",
-      "definitionHash": "de4d271e36a325424168a31ac4cc586c1d95aed08b2ccf8aa89721ace742dc63"
+      "definitionHash": "610c3344f6019845fb7fd7f6fbd5767b029accaf1a63ddd623e0b261043b930c"
     },
     {
       "name": "public.haben_reject_truncate()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "303e96a95b4c33bef276779be7651063b09d39256bad689730c972d6bddb2706",
-      "definitionHash": "fd9bd236363f79c2d6d245b617e3b56927aaa3902065881d18d3428742b9191e"
+      "definitionHash": "0c2364e59a9065d106e8d885d7603d1c0ae59245e2b215a3683ec46e279f518e"
     },
     {
       "name": "public.haben_require_locked_entry()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "da9ce1c3dee14331d21d615d8558213e7ab571438f8ce243bef3be34a9326c3d",
-      "definitionHash": "b3789ddae2dbedba752d38549b3f00a8108eb73a61b9e1e4d0a6f2abe5562466"
+      "definitionHash": "52bdf2c99b5b25ce6ce35d429cd4de4aaf4d47ee310c435c2dc153cd645a64ab"
     },
     {
       "name": "public.haben_seal()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
-      "securityDefiner": false,
+      "securityDefiner": true,
       "sourceHash": "0f1a04cd9ff718b8553371a938ab6a2f1669781aea647b3a16c3ba2d95ab3ddb",
-      "definitionHash": "b4d63da65aecd4c73ed883199ef67182e30ab92ff9df03e8cca25700c21c6ea8"
+      "definitionHash": "5ca140892d2035eb325261335bc37561fa58cc803de1be430929e27a543fbb80"
     },
     {
       "name": "public.haben_seal_asset()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
-      "securityDefiner": false,
+      "securityDefiner": true,
       "sourceHash": "7d82abec66474fd6d12e617a5a326570dfd3e5c34ac8da0f06a5c35ac6fd8764",
-      "definitionHash": "6e3f079ad63801931bde64b98ae6f54c7912071b4fba2e1a77944270861dc1e3"
+      "definitionHash": "5c9be3aa26781cd4df1d5b63b2861a40971a72963b7b0e0034b060d1e28531c3"
     },
     {
       "name": "public.haben_seal_columns(tbl text)",
@@ -4653,27 +4733,27 @@
     },
     {
       "name": "public.haben_units_guard()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "e6c52ac0e7b93c906805e09ac12eb4c680f21ae5906d1b59f2835ce7ba7a3e12",
-      "definitionHash": "72ae26689a413f55d4e89ec8335e33dd50cde3605bd92ebe83c245dc105c3f9b"
+      "definitionHash": "5fa38b17ccadae90693e4075770b1b7af1c33fe5ae2945fb4070e6dd75c79812"
     },
     {
       "name": "public.haben_user_role_fixed()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "0a8d05597e08afd0b2e79488064f0416fce361db5f00f78289963d80b04b815d",
-      "definitionHash": "fadf7fd0df0e43aa3b0c8447b85174f8ee6040d13e2b316f260bac1a46ee46e0"
+      "definitionHash": "de8afe8436665b7500688c0e799b7c4bcf772e7e58f35b0e4302461a3df97ed8"
     },
     {
       "name": "public.haben_vat_return_filed()",
-      "config": [],
+      "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
       "sourceHash": "c9981f4736df8aa52e63dda641fab0de1ebf0291ca4b4b0a630c42b2d7051601",
-      "definitionHash": "da5fac318a459a750b33ff7570eae2b65d661c3cd89f2495fdb60ed451e6daf1"
+      "definitionHash": "595c50b7004e722932f5145ffba2a906e0c6a5260fa50dffd8d923230c892c1a"
     },
     {
       "name": "public.haben_year_digest(y integer, OUT entries integer, OUT digest text)",
@@ -4842,6 +4922,7 @@
     { "table": "public.seals", "column": "id", "expression": "nextval('public.seals_id_seq'::regclass)" },
     { "table": "public.vat_return_filings", "column": "created_at", "expression": "now()" },
     { "table": "public.vat_return_filings", "column": "id", "expression": "gen_random_uuid()" },
+    { "table": "public.vat_return_filings", "column": "paid_in_previous_books", "expression": "false" },
     { "table": "public.vat_returns", "column": "berichtigt", "expression": "false" },
     { "table": "public.vat_returns", "column": "created_at", "expression": "now()" },
     { "table": "public.vat_returns", "column": "id", "expression": "gen_random_uuid()" },

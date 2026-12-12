@@ -1,6 +1,12 @@
 import type { DeliveryAddress } from "@haben/dokumente";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
 
+/** Zahlungsziel aus einem Formularfeld, einschließlich sofortiger Fälligkeit bei ausdrücklich eingetragener Null. */
+export function gueltigesZahlungsziel(eingabe: string): boolean {
+  const tage = Number(eingabe);
+  return eingabe.trim() !== "" && Number.isInteger(tage) && tage >= 0 && tage <= 120;
+}
+
 export type InvoiceFormat = DraftInput["format"];
 
 export const FORMAT_LABEL: Record<InvoiceFormat, string> = {
