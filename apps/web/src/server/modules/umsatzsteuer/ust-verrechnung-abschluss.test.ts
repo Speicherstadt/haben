@@ -123,7 +123,15 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
         version: 2,
         source: "kanzlei-vortrag",
         kontenrahmen: "SKR03",
-        entries: [satz("vortrag", a.forderungen, "9008", 8_500), satz("zahlung", a.bank, a.forderungen, 8_500)],
+        entries: [
+          buchung("vortrag", "2026-01-01", [
+            { account: a.forderungen, debit: 8_500, credit: 0 },
+            { account: "9008", debit: 0, credit: 8_500 },
+            { account: "1545", debit: 3_000, credit: 0 },
+            { account: "9000", debit: 0, credit: 3_000 },
+          ]),
+          satz("zahlung", a.bank, a.forderungen, 8_500),
+        ],
         settlements: [{ paymentExternalId: "zahlung", originalExternalId: "vortrag" }],
       },
       async () => new Uint8Array(),
