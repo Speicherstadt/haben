@@ -32,6 +32,7 @@ const PAGES = [
   "/angebote/neu",
   "/auftragsbestaetigungen",
   "/auftragsbestaetigungen/neu",
+  "/lieferscheine",
   "/artikel",
   "/leistungen",
   "/kontakte",

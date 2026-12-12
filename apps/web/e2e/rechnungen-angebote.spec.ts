@@ -168,29 +168,32 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
     await page.getByRole("button", { name: "Festschreiben" }).click();
     await bestaetigen(page, "Festschreiben");
     await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
-    const row = page.getByRole("row").filter({ hasText: new RegExp(`AB-\\d{4}-00${counter}`) });
-    const file = row.getByRole("link", { name: /PDF herunterladen/ });
+    // Die ganze Zeile führt zur Bestätigung, dort liegt das gespeicherte PDF
+    await page.getByRole("link", { name: new RegExp(`^AB-\\d{4}-00${counter}(?!\\d)`) }).click();
+    await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+    const file = page.getByRole("link", { name: "PDF herunterladen" });
     const response = await page.request.get((await file.getAttribute("href"))!);
     expect(response.ok()).toBe(true);
     expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    await go("/auftragsbestaetigungen");
   }
   // Suche wie über den anderen Listen: ohne Knopf, mit Zähler und „Filter zurücksetzen“
   const filter = page.getByRole("search", { name: "Auftragsbestätigungen filtern" });
-  const dritte = (await page.getByRole("link", { name: /^AB-\d{4}-003$/ }).textContent())!;
+  const dritte = (await page.getByText(/^AB-\d{4}-003$/).textContent())!;
   await filter.getByRole("searchbox", { name: "Auftragsbestätigungen durchsuchen" }).fill(dritte);
   await expect(filter.getByRole("status")).toHaveText(/^1 von \d+ Auftragsbestätigungen$/);
-  await expect(page.getByRole("link", { name: /^AB-\d{4}-002$/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ })).toBeHidden();
   await filter.getByRole("searchbox").fill("gibt-es-nicht");
   await expect(page.getByText("Keine Auftragsbestätigung passt zu „gibt-es-nicht“.")).toBeVisible();
   await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
-  await expect(page.getByRole("link", { name: /^AB-\d{4}-002$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ })).toBeVisible();
 });
 
 test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermenge als Hinweis (#2479)", async () => {
   // axe an Bestätigung, Entwurf und festgeschriebenem Lieferschein, am Desktop und am Handy
   test.slow();
   await go("/auftragsbestaetigungen");
-  await page.getByRole("link", { name: /^AB-\d{4}-001$/ }).click();
+  await page.getByRole("link", { name: /^AB-\d{4}-001(?!\d)/ }).click();
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
   const bestaetigung = new URL(page.url()).pathname;
   const karte = page.getByRole("region", { name: "Lieferscheine" });
@@ -288,6 +291,54 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await karte.getByRole("button", { name: "Lieferschein anlegen" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   await expect(page.getByLabel("Diese Lieferung Position 1")).toHaveValue("16");
+});
+
+test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse (#2927)", async () => {
+  // Stand aus dem Test davor: LS-001 ersetzt, LS-002 storniert, ein Entwurf zu AB-001
+  await go("/");
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await nav.getByRole("link", { name: "Lieferscheine", exact: true }).click();
+  await page.waitForURL(/\/lieferscheine$/);
+  await expect(nav.getByRole("link", { name: "Lieferscheine", exact: true })).toHaveAttribute("aria-current", "page");
+  // Jede Zeile ist ein Link auf den Lieferschein, wie bei Rechnungen und Angeboten
+  const liste = page.getByRole("region", { name: "Liste der Lieferscheine" });
+  const zeilen = liste.getByRole("link");
+  // Der Entwurf zuerst, dann absteigend nach Nummer
+  await expect(zeilen).toHaveText([/^–.*AB-\d{4}-001.*Entwurf/, /^LS-\d{4}-002.*Storniert/, /^LS-\d{4}-001.*AB-\d{4}-001.*Ersetzt/]);
+
+  const filter = page.getByRole("search", { name: "Lieferscheine filtern" });
+  await filter.getByRole("searchbox", { name: "Lieferscheine durchsuchen" }).fill("002");
+  await expect(filter.getByRole("status")).toHaveText("1 von 3 Lieferscheinen");
+  await expect(page).toHaveURL(/[?&]suche=002/);
+  // Neu geladen bleibt die Suche aus der Adresse
+  await gehe(page, new URL(page.url()).pathname + new URL(page.url()).search);
+  await expect(zeilen).toHaveText([/^LS-\d{4}-002/]);
+  await zeilen.first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-002$/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Lieferscheine", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Ausgeblendet (Einstellungen › Bereiche) entfällt der Knopf an der Bestätigung; vorhandene Lieferscheine bleiben sichtbar
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const lieferscheine = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
+  await expect(lieferscheine).toHaveAccessibleDescription("Blendet auch den Knopf an der Auftragsbestätigung aus");
+  await lieferscheine.uncheck();
+  await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-001(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  const karte = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(karte.getByRole("link", { name: /^Lieferschein LS-\d{4}-001$/ })).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Lieferschein anlegen" })).toHaveCount(0);
+  // Ohne Lieferscheine fehlt die Karte ganz
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^Auftragsbestätigung AB-\d{4}-002$/ })).toBeVisible();
+  await expect(karte).toHaveCount(0);
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  await lieferscheine.check();
+  await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
 });
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
@@ -405,6 +456,8 @@ async function optionalePositionHinzufuegen() {
 }
 
 const positionen = () => page.locator('section[aria-labelledby="lines-heading"]');
+/** Die Karte der Positionen; ihr `data-breite` nennt die Breitenstufe (usePositionenBreite) */
+const positionenKarte = () => positionen().locator(".positionen-beleg-rahmen");
 
 test("Abschnitte am Handy: Auskunft bündig unter dem Titel, nichts steht bei 320 px über die Karte (#355)", async () => {
   await go("/rechnungen/neu");
@@ -578,7 +631,7 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal mit dem
     await go("/angebote/neu");
     await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
     // Erst messen, wenn die Karte nach dem Ausblenden breit gemessen ist
-    await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
+    await expect(positionenKarte()).toHaveAttribute("data-breite", "breit");
     const zeile = positionen().locator(".line-row.with-discount").first();
     await expect(positionen().locator(".line-row.head")).toHaveCount(0);
     for (const name of ["Art.-Nr.", "Bezeichnung", "Menge", "USt", "Rabatt"]) {
@@ -590,6 +643,8 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal mit dem
     // nichts ragt über die Position hinaus (#355: USt zeigte dort nur „1…“)
     await page.setViewportSize({ width: 1470, height: 900 });
     await go("/angebote/neu");
+    // Angeheftet wird die Vorschau erst im Browser: Bis dahin misst die Karte die volle Breite und steht breit
+    await expect(positionenKarte()).toHaveAttribute("data-breite", "schmal");
     await expect(zeile.locator(".field-label").getByText("Menge", { exact: true })).toBeVisible();
     expect(await oben("Menge Position 1")).toBeGreaterThan(await oben("Bezeichnung Position 1"));
     const ust = page.getByLabel("Steuersatz Position 1", { exact: true });
@@ -626,7 +681,7 @@ test("Angebot: „Alternative hinzufügen“ steht an der Kante der Position wie
     for (const width of [1470, 700]) {
       await page.setViewportSize({ width, height: 900 });
       await go("/angebote/neu");
-      await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "schmal");
+      await expect(positionenKarte()).toHaveAttribute("data-breite", "schmal");
       // Alternative und optionale Position gehören zur ganzen Position, nicht zur Bezeichnung
       expect(Math.abs((await plus("Alternative hinzufügen zu Position 1")) - (await artNr()))).toBeLessThanOrEqual(1);
     }
@@ -1202,7 +1257,7 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
-  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein" }).getAttribute("href"))!);
+  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein", exact: true }).getAttribute("href"))!);
   expect(lieferschein.headers()["content-type"]).toBe("application/pdf");
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
