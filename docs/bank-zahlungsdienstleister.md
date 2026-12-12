@@ -149,7 +149,7 @@ PayPal, Stripe und eBay ruft Haben über deren Schnittstelle ab. Verbunden wird 
 
 Danach steht die Verbindung als Zeile unter **Geld › Verbindungen**: der Pfeil (**Jetzt abrufen**) holt die Umsätze sofort, **⋯ › Bearbeiten …** ändert Zugang und Einstellungen, **⋯ › Verbindung entfernen** löscht den Zugang. Übernommene Umsätze bleiben im Konto stehen. Schlägt ein Abruf fehl, steht **Zugang ändern** an der Zeile und im Hinweis unter den Karten.
 
-Jeder Abruf – nach Zeitplan oder mit **Jetzt abrufen** – steht danach im **Abrufprotokoll** unter der Tabelle, auch wenn er nichts Neues fand. Ein Fehler vom Vortag bleibt dort sichtbar, wenn der nächste Lauf gelingt.
+Jeder Abruf – nach Zeitplan oder mit **Jetzt abrufen** – steht danach im [Abrufprotokoll](bank.md#verbindungen), auch wenn er nichts Neues fand.
 
 Zugangsdaten aller Anbieter liegen verschlüsselt in der Datenbank. Schon Übernommenes erkennt Haben bei jedem Abruf wieder.
 
@@ -216,7 +216,7 @@ Statt der Monatsabrechnung kann Haben den Zahlungsverlauf von Etsy Payments selb
 1. Unter **Geld › Verbindungen** in der Karte **Etsy Payments** App-Schlüssel und Geheimnis eintragen, **Abruf ab Monat** und unter **Automatischer Abruf** stündlich, täglich (Vorgabe), wöchentlich oder monatlich wählen, dann **Speichern**.
 2. **Verbinden** wählen und bei Etsy freigeben.
 
-Danach steht in der Karte „Verbunden mit“ und der Name des Shops. Gibt es noch kein Etsy-Konto, legt Haben eines mit dem Namen „Etsy“ an. Jeder Abruf steht im **Abrufprotokoll** unter der Tabelle.
+Danach steht in der Karte „Verbunden mit“ und der Name des Shops. Gibt es noch kein Etsy-Konto, legt Haben eines mit dem Namen „Etsy“ an.
 
 **Trennen** hebt die Verbindung auf und behält den Schlüssel, **Zugang entfernen** löscht beides.
 
@@ -279,7 +279,7 @@ Amazon schaltet eine Autorisierung ab, wenn sie länger als 365 Tage weder genut
 
 Haben prüft den Zugang beim Speichern und nennt, wenn Amazon ihn ablehnt oder die Rolle fehlt. Leer gelassene Felder behalten den gespeicherten Wert. Übernommen werden Abrechnungen in Euro, GBP, PLN und SEK (Amazon.co.uk, .pl, .se, umgerechnet wie oben); andere Währungen meldet Haben als Fremdwährung.
 
-**Automatischer Abruf:** Im Abschnitt **Amazon-Abrechnungen** stellst du ein, ob Haben **täglich** (Vorgabe), **wöchentlich** oder **alle 14 Tage** nachsieht, und ab welcher Stunde. Der Zeitplan ist nach dem Einrichten **aus**; erst **Zeitplan aktiv** schaltet ihn ein. Amazon erzeugt die Reports selbst; anfordern lässt sich keiner. Der Abschnitt zeigt letzten und nächsten Abruf sowie den letzten Fehler. Jeder Lauf steht im **Abrufprotokoll** unter der Tabelle, auch ohne neue Abrechnungen und bei einem Fehler.
+**Automatischer Abruf:** Im Abschnitt **Amazon-Abrechnungen** stellst du ein, ob Haben **täglich** (Vorgabe), **wöchentlich** oder **alle 14 Tage** nachsieht, und ab welcher Stunde. Der Zeitplan ist nach dem Einrichten **aus**; erst **Zeitplan aktiv** schaltet ihn ein. Amazon erzeugt die Reports selbst; anfordern lässt sich keiner. Der Abschnitt zeigt letzten und nächsten Abruf sowie den letzten Fehler.
 
 **Was ein Abruf tut:**
 

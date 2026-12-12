@@ -229,4 +229,17 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über FinTS (Po
       await sql`update bank_accounts set excluded_at = null where iban = ${TAGESGELD}`;
     }
   });
+
+  it("zählt eine Lücke im Zeitraum als teilweise, nicht als ok (#2874)", async () => {
+    const [v] = await sql`select id, accounts from fints_connections where bank_code = ${BLZ}`;
+    // Append-only: ein voriger Import mit abweichendem Endsaldo; der Abrufstand springt darüber
+    await sql`
+      insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, closing_balance, added, skipped)
+      values ((select id from bank_accounts where iban = ${GIRO}), 'Testlücke', 'luecke', 'fints', '2026-10-25', '2026-10-26', 123456, 0, 0)`;
+    await sql`update fints_connections set accounts = ${JSON.stringify(v!.accounts.map((a: { iban: string }) => (a.iban === GIRO ? { ...a, syncedTo: "2026-11-20" } : a)))}::jsonb where id = ${v!.id}`;
+    expect(await abruf.fintsAbrufen(ACTOR, v!.id, "2026-11-20")).toMatchObject({ art: "fertig", ok: true });
+    const [lauf] = await sql`select ergebnis, meldung from abruf_laeufe order by id desc limit 1`;
+    expect(lauf!.ergebnis).toBe("teilweise");
+    expect(lauf!.meldung).toMatch(/^Lücke: /);
+  });
 });

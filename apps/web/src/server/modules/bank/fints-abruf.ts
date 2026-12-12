@@ -35,6 +35,10 @@ export interface Abruf {
   einleitung?: string;
   hinweise: string[];
   neu?: number;
+  /** Ein Konto hat eine Lücke im Zeitraum: der Lauf ist teilweise, nicht ok (#2874) */
+  unvollstaendig?: boolean;
+  /** Schon eine Zeile geschrieben: ein aufsteigender Fehler schreibt keine zweite (#2874) */
+  protokolliert?: boolean;
   /** Auslöser, Start und Bezug für das Abrufprotokoll (#2874) */
   ausloeser: AbrufAusloeser;
   gestartetAm: Date;
@@ -64,6 +68,7 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
       .where(eq(schema.fintsConnections.id, a.id)),
   );
   const neu = a.neu ?? 0;
+  a.protokolliert = true;
   await schreibeAbrufLauf(a.actor, {
     anbieter: "bank",
     verbindungId: a.id,
@@ -74,7 +79,7 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
     ...bewerteUmsatzlauf({
       neu,
       fehler: fehler !== null,
-      unvollstaendig: false,
+      unvollstaendig: a.unvollstaendig === true,
       meldung: [fehler, ...a.hinweise].filter(Boolean).join("\n") || null,
     }),
     bezug: a.bezug,
@@ -108,13 +113,42 @@ async function speichern(a: Abruf, index: number, konto: FintsKonto, statements:
     bis: stored.periodTo,
     neu: stored.added,
   });
-  if (stored.gap) a.hinweise.push(stored.gap);
+  if (stored.gap) {
+    a.hinweise.push(stored.gap);
+    a.unvollstaendig = true;
+  }
   if (stored.quelle) a.hinweise.push(stored.quelle);
   a.accounts[index] = { ...account, syncedTo: a.today };
 }
 
 /** Ruft die Konten ab index ab, eines nach dem anderen; nach einer TAN geht es beim selben Konto weiter */
 export async function kontenAbrufen(a: Abruf, index = 0): Promise<FintsSchritt> {
+  try {
+    return await kontenAbrufenEinmal(a, index);
+  } catch (error) {
+    await schreibeFehlerzeile(a, error);
+    throw error;
+  }
+}
+
+/** Schreibt einen abgebrochenen Lauf, sofern nicht `abschliessen` schon eine Zeile geschrieben hat */
+async function schreibeFehlerzeile(a: Abruf, error: unknown): Promise<void> {
+  if (a.protokolliert) return;
+  a.protokolliert = true;
+  await schreibeAbrufLauf(a.actor, {
+    anbieter: "bank",
+    verbindungId: a.id,
+    verbindungName: `${a.bankName} · FinTS`,
+    ausloeser: a.ausloeser,
+    gestartetAm: a.gestartetAm,
+    beendetAm: new Date(),
+    ergebnis: "fehler",
+    meldung: text(error),
+    bezug: a.bezug,
+  });
+}
+
+async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
   const ausgeschlossen = new Set(
     (await db.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(isNotNull(schema.bankAccounts.excludedAt))).map((r) => r.id),
   );
@@ -150,24 +184,45 @@ export async function kontenAbrufen(a: Abruf, index = 0): Promise<FintsSchritt> 
 async function abrufStarten(actor: string, id: string, today: string, interaktiv: boolean, ausloeser: AbrufAusloeser): Promise<FintsSchritt> {
   const [c] = await db.select().from(schema.fintsConnections).where(eq(schema.fintsConnections.id, id));
   if (!c) throw new BankError("Verbindung nicht gefunden.");
-  const { pin, bankdaten } = fintsGeheimnisLesen(c.ciphertext);
+  const gestartetAm = new Date();
+  // let: PIN und Bankdaten entstehen vor dem Lauf; scheitert das, gehört es noch als Zeile ins Protokoll
+  let start: ReturnType<typeof fintsGeheimnisLesen>;
+  try {
+    const { pin, bankdaten } = fintsGeheimnisLesen(c.ciphertext);
+    // Produkt und Client entstehen vor dem Lauf; ein Fehler hier gehört noch als Zeile ins Protokoll (#2874)
+    fintsProduktOderFehler();
+    start = { pin, bankdaten };
+  } catch (error) {
+    await schreibeAbrufLauf(actor, {
+      anbieter: "bank",
+      verbindungId: id,
+      verbindungName: `${c.bankName} · FinTS`,
+      ausloeser,
+      gestartetAm,
+      beendetAm: new Date(),
+      ergebnis: "fehler",
+      meldung: text(error),
+      bezug: [],
+    });
+    throw error;
+  }
   const client = fintsClient(
     fintsProduktOderFehler(),
-    { url: c.url, blz: c.bankCode, benutzer: c.login, kundenId: c.customerId, pin },
-    { bankingInformation: bankdaten, tanVerfahren: c.tanMethod, tanMedium: c.tanMedium },
+    { url: c.url, blz: c.bankCode, benutzer: c.login, kundenId: c.customerId, pin: start.pin },
+    { bankingInformation: start.bankdaten, tanVerfahren: c.tanMethod, tanMedium: c.tanMedium },
   );
   return kontenAbrufen({
     actor,
     id,
     client,
-    pin,
+    pin: start.pin,
     today,
     interaktiv,
     bankName: c.bankName,
     accounts: [...c.accounts],
     hinweise: [],
     ausloeser,
-    gestartetAm: new Date(),
+    gestartetAm,
     bezug: [],
   });
 }

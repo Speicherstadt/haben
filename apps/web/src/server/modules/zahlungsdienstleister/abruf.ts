@@ -42,6 +42,8 @@ export interface AbrufErgebnis {
   complete: boolean;
   messages: string[];
   error: string | null;
+  /** Der Abruf lief, ein Konto wurde aber wegen eines Konflikts angehalten: teilweise (#2874) */
+  konflikt?: boolean;
 }
 
 const laufend = new Map<string, Promise<AbrufErgebnis>>();
@@ -78,8 +80,8 @@ async function abrufenEinmal(actor: string, id: string, now: Date, ausloeser: Ab
     (result) =>
       bewerteUmsatzlauf({
         neu: result.added,
-        fehler: result.error !== null,
-        unvollstaendig: !result.complete || result.accountName === null,
+        fehler: result.error !== null && !result.konflikt,
+        unvollstaendig: !result.complete || result.accountName === null || result.konflikt === true,
         meldung: [...new Set([result.error, ...result.messages].filter((m): m is string => Boolean(m)))].join("\n") || null,
         bezug: result.accountId
           ? [
@@ -131,6 +133,8 @@ async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: s
     await update(actor, id, { lastSyncAt: now, lastError: null, fetchFrom: neuerStart });
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
+    result.konflikt = error instanceof BankError;
     await update(actor, id, { lastError: meldung, fetchFrom: neuerStart });
     result.error = meldung;
   }

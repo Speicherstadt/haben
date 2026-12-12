@@ -463,6 +463,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(after!.lastError).toContain("Konflikt mit schon übernommenen Umsätzen");
     const [gebuehr] = await sql`select count(*)::int as n, min(amount) as amount from bank_transactions where purpose = 'Gebühr aktuell'`;
     expect([gebuehr!.n, gebuehr!.amount]).toEqual([1, -500]);
+    // Der Abruf lief, nur ein Konto wurde angehalten: teilweise, nicht fehlgeschlagen (#2874)
+    const [lauf] = await sql`select ergebnis from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ ergebnis: "teilweise" });
   });
 
   it("übernimmt einen Abruf mit mehrfach vergebener Referenz und meldet die Inhaltsprüfung (#865)", async () => {

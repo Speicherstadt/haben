@@ -1,7 +1,7 @@
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod/mini";
-import { AbrufprotokollAbschnitt } from "./-abrufprotokoll.tsx";
+import { AbrufprotokollAbschnitt, ERSTE_SEITE } from "./-abrufprotokoll.tsx";
 import { useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { AmazonAbrufOben, AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
 import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
@@ -16,6 +16,8 @@ import { useFintsZustand } from "../../components/FintsAbruf.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { StoreReportsCard } from "../../components/StoreReportsCard.tsx";
 import { VividAbschnitt } from "../../components/VividCard.tsx";
+import { ABRUF_ANBIETER, ABRUF_ERGEBNISSE } from "../../lib/abrufprotokoll.ts";
+import { isoDatum } from "../../lib/listen-zeitraum.ts";
 import type { Notice } from "../../lib/use-action.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { getAbrufprotokoll } from "../../server/functions/abrufprotokoll.ts";
@@ -44,19 +46,30 @@ export const Route = createFileRoute("/_app/bank_/verbindungen")({
     meldung: z.optional(z.string().check(z.maxLength(500))),
     /** Zustimmung, deren Konten noch zu wählen sind (#2168) */
     wahl: z.optional(z.uuid()),
+    /** Filter des Abrufprotokolls (#2874): wie über allen Listen stehen sie in der Adresse */
+    anbieter: z.optional(z.enum(ABRUF_ANBIETER)),
+    ergebnis: z.optional(z.enum(ABRUF_ERGEBNISSE)),
+    von: z.optional(isoDatum),
+    bis: z.optional(isoDatum),
   }),
-  loader: async () => {
-    const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll] = await Promise.all([
-      getBankVerbindungen(),
-      getExternalBankSources(),
-      getStoreConnections(),
-      getEtsySettings(),
-      getAmazonSpSettings(),
-      getVividSettings(),
-      getEbayLoeschmeldungen(),
-      getAbrufprotokoll({ data: { limit: 25 } }),
-    ]);
-    return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll };
+  // Der Server filtert das Protokoll; die erste Seite kommt deshalb mit den Filtern der Adresse
+  loaderDeps: ({ search: { anbieter, ergebnis, von, bis } }) => ({ anbieter, ergebnis, von, bis }),
+  loader: {
+    handler: async ({ deps }) => {
+      const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll] = await Promise.all([
+        getBankVerbindungen(),
+        getExternalBankSources(),
+        getStoreConnections(),
+        getEtsySettings(),
+        getAmazonSpSettings(),
+        getVividSettings(),
+        getEbayLoeschmeldungen(),
+        getAbrufprotokoll({ data: { limit: ERSTE_SEITE, ...deps } }),
+      ]);
+      return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll };
+    },
+    // Beim Filterwechsel keine alte Liste unter den neuen Filtern zeigen
+    staleReloadMode: "blocking",
   },
   head: () => ({
     meta: [{ title: "Verbindungen · Haben" }],

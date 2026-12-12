@@ -313,6 +313,9 @@ describe.skipIf(!testDatabaseUrl)("Etsy-Zahlungsverlauf (Postgres)", () => {
     imAbruf = [{ ...verlauf[7]!, amount: -3500 }];
     try {
       expect((await etsy.syncEtsy(actor, new Date("2023-07-09T10:00:00Z"))).error).toMatch(/Konflikt/);
+      // Der Abruf lief, nur der Konflikt hielt ihn an: teilweise, nicht fehlgeschlagen (#2874)
+      const [lauf] = await sql`select ergebnis from abruf_laeufe order by id desc limit 1`;
+      expect(lauf).toEqual({ ergebnis: "teilweise" });
       const { konflikte } = await etsy.etsySummary();
       expect(konflikte).toMatchObject([{ sourceEventId: "8", previous: { amount: -3490 }, delivered: { amount: -3500 } }]);
 

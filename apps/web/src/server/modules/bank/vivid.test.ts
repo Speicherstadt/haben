@@ -137,7 +137,11 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     expect(ergebnis).toEqual({
       ok: true,
       meldung: "Vivid verbunden: 2 neue Umsätze.",
-      hinweise: ["1 Konten ohne IBAN ruft Haben nicht ab.", "1 Konten in Fremdwährung (USD) werden nicht abgerufen, Haben bucht nur in Euro."],
+      hinweise: [
+        "1 Konten ohne IBAN ruft Haben nicht ab.",
+        "1 Konten in Fremdwährung (USD) werden nicht abgerufen, Haben bucht nur in Euro.",
+        "1 Ereignis ist nicht übernommen (fremde Währung oder vom Connector nicht eingeordnet); der Zeitraum bleibt offen.",
+      ],
       neu: 2,
     });
     expect(await umsaetze(IBAN_HAUPT)).toEqual([
@@ -246,6 +250,9 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     expect(await umsaetze(IBAN_RUECKLAGE)).toEqual([{ tag: "2026-11-02", betrag: 100000, purpose: "Überweisung", name: "", format: "vivid" }]);
     // Ohne „Umsätze abrufen ab“ wäre der Jahresbeginn der Start. Vivid liefert nur 90 Tage.
     expect(ergebnis.hinweise).toContain("Vivid Rücklage …2051: Umsätze vom 2026-01-01 bis vor dem 2026-08-31 liegen außerhalb des 90-Tage-Fensters von Vivid.");
+    // Der gekappte Zeitraum macht den Lauf teilweise, nicht ok, obwohl neue Umsätze kamen (#2874)
+    const [lauf] = await sql`select ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ ergebnis: "teilweise", neue_umsaetze: 1 });
   });
 
   it("meldet eine später gebuchte Kartenzahlung vor dem Stichtag, ohne den Datei-Zeitraum zu verändern", async () => {
@@ -306,6 +313,15 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     );
     expect(await verbindungen()).toEqual(vorher);
     await expect(vivid.vividVerbinden(ACTOR, { apiKey: "Bearer vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toThrow("ohne „Bearer“");
+  });
+
+  it("zählt eine abgelehnte Fremdwährungsbuchung als teilweise, nicht als ok (#2874)", async () => {
+    const [v] = await verbindungen();
+    api.state.transactions["konto-haupt"] = [...api.state.transactions["konto-haupt"]!, umsatz("u-usd", "2026-11-28", "-5.00", { currency: "USD" })];
+    expect(await abruf.vividAbrufen(ACTOR, v!.id, zeit("2026-11-28"))).toMatchObject({ ok: true });
+    const [lauf] = await sql`select ergebnis, meldung from abruf_laeufe order by id desc limit 1`;
+    expect(lauf!.ergebnis).toBe("teilweise");
+    expect(lauf!.meldung).toMatch(/fremde Währung oder vom Connector nicht eingeordnet/);
   });
 
   it("listet die Verbindung ohne Schlüssel und trennt sie, die Umsätze bleiben", async () => {

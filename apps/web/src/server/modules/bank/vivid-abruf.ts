@@ -41,9 +41,13 @@ export interface VividErgebnis {
   neu: number;
 }
 
-/** Intern: der Bezug fürs Abrufprotokoll (#2874) bleibt aus der öffentlichen Antwort heraus */
+/** Intern: der Bezug und die Lücke fürs Abrufprotokoll (#2874) bleiben aus der öffentlichen Antwort heraus */
 interface VividLaufErgebnis extends VividErgebnis {
   bezug: AbrufBezug[];
+  /** Ein Zeitraum ist gekappt oder lückenhaft: der Lauf ist teilweise, nicht ok */
+  unvollstaendig: boolean;
+  /** Der Abruf lief, ein Konto wurde aber wegen eines Konflikts angehalten */
+  konflikt: boolean;
 }
 
 const umsaetze = (n: number) => `${n} ${n === 1 ? "neuer Umsatz" : "neue Umsätze"}`;
@@ -65,14 +69,14 @@ export async function vividAbrufen(
     (result) => ({
       ...bewerteUmsatzlauf({
         neu: result.neu,
-        fehler: !result.ok,
-        unvollstaendig: false,
+        fehler: !result.ok && !result.konflikt,
+        unvollstaendig: result.unvollstaendig || result.konflikt,
         meldung: [result.meldung, ...result.hinweise].filter(Boolean).join("\n") || null,
       }),
       bezug: result.bezug,
     }),
   );
-  const { bezug: _bezug, ...rest } = ergebnis;
+  const { bezug: _bezug, unvollstaendig: _unvollstaendig, konflikt: _konflikt, ...rest } = ergebnis;
   return rest;
 }
 
@@ -96,6 +100,8 @@ async function vividAbrufenMitVerbindung(
   const konflikte: string[] = [];
   const bezug: AbrufBezug[] = [];
   let neu = 0;
+  // let: Ein Konto kann den Zeitraum offen lassen, während spätere Konten weiterlaufen
+  let unvollstaendig = false;
   try {
     const bekannt = new Map((await api.accounts()).map((a) => [a.id, a]));
     for (const [i, account] of accounts.entries()) {
@@ -106,7 +112,10 @@ async function vividAbrufenMitVerbindung(
         continue;
       }
       const { from, gekappt } = vividStart(account, await lastOtherBooking(db, account.bankAccountId, "vivid"), today);
-      if (gekappt) hinweise.push(`${account.name}: Umsätze vom ${gekappt} bis vor dem ${from} liegen außerhalb des 90-Tage-Fensters von Vivid.`);
+      if (gekappt) {
+        hinweise.push(`${account.name}: Umsätze vom ${gekappt} bis vor dem ${from} liegen außerhalb des 90-Tage-Fensters von Vivid.`);
+        unvollstaendig = true;
+      }
       let transactions: Awaited<ReturnType<VividClient["transactions"]>>;
       try {
         transactions = await api.transactions(account.uid);
@@ -135,7 +144,15 @@ async function vividAbrufenMitVerbindung(
           bis: stored.periodTo,
           neu: stored.added,
         });
-        if (stored.gap) hinweise.push(stored.gap);
+        if (stored.gap) {
+          hinweise.push(stored.gap);
+          unvollstaendig = true;
+        }
+        // Offener Zeitraum, etwa eine abgelehnte Fremdwährungsbuchung: der Lauf ist teilweise (#2874)
+        if (!stored.complete) {
+          if (stored.reason && !hinweise.includes(stored.reason)) hinweise.push(stored.reason);
+          unvollstaendig = true;
+        }
         if (stored.quelle) hinweise.push(stored.quelle);
         accounts[i] = { ...account, syncedTo: today };
       } catch (error) {
@@ -149,11 +166,11 @@ async function vividAbrufenMitVerbindung(
     const meldung = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
     // Abgelehnter Schlüssel: Der Hintergrund versucht es nicht wieder, bis jemand einen neuen einträgt
     await update({ accounts, lastError: meldung, ...(vividZugangAbgelehnt(error) ? { status: "fehler" as const } : {}) });
-    return { ok: false, meldung, hinweise, neu, bezug };
+    return { ok: false, meldung, hinweise, neu, bezug, unvollstaendig, konflikt: false };
   }
   const fehler = konflikte.length > 0 ? konflikte.join(" ") : null;
   await update({ accounts, lastSyncAt: now, lastError: fehler, status: "aktiv" });
-  return { ok: fehler === null, meldung: fehler ?? `${einleitung}: ${umsaetze(neu)}.`, hinweise, neu, bezug };
+  return { ok: fehler === null, meldung: fehler ?? `${einleitung}: ${umsaetze(neu)}.`, hinweise, neu, bezug, unvollstaendig, konflikt: konflikte.length > 0 };
 }
 
 /**
