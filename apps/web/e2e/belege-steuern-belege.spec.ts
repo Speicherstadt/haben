@@ -267,7 +267,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     const karte = positionsKarte(page);
     const kategorie = kategorieFeld(page);
     const vorschlag = karte.getByRole("group", { name: /^Vorschlag Privatanteil/ });
-    const privat = karte.getByLabel("Privatanteil Position 1 in Prozent", { exact: true });
+    const privat = karte.getByLabel("Prozent privat Position 1", { exact: true });
     // Bürobedarf hat keine Vorgabe, Telefon eine: Haben schlägt sie vor, eingetragen ist sie damit noch nicht
     await waehleKategorie(kategorie, "buero");
     await expect(vorschlag).toHaveCount(0);
@@ -303,7 +303,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     // „Position hinzufügen“ übernimmt Kategorie und Privatanteil der vorigen Position (Wunsch aus #2275)
     await positionHinzufuegen(page);
     await expect(kategorieFeld(page, 2)).toHaveValue(kategorieName("telefon"));
-    await expect(karte.getByLabel("Privatanteil Position 2 in Prozent", { exact: true })).toHaveValue("20");
+    await expect(karte.getByLabel("Prozent privat Position 2", { exact: true })).toHaveValue("20");
     // Das Kreuz entfernt nur den Privatanteil; der Fokus geht auf das Menü der Position, dort lässt er sich wieder abspalten
     await karte.getByRole("button", { name: "Privatanteil Position 1 entfernen", exact: true }).click();
     await expect(privat).toHaveCount(0);
@@ -2250,7 +2250,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   // Position 1 mit „davon privat“: Die Unterzeile muss am Handy ebenso in die Karte passen
   await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
   await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
-  await page.getByLabel("Privatanteil Position 1 in Prozent", { exact: true }).fill("30");
+  await page.getByLabel("Prozent privat Position 1", { exact: true }).fill("30");
   const privat = page.waitForResponse((r) => r.url().includes("/_serverFn/") && r.request().method() === "POST");
   await page.getByRole("button", { name: "Speichern" }).click();
   expect((await privat).ok()).toBe(true);
@@ -2462,7 +2462,7 @@ async function anteilMeldungenGeprueft(browser: Browser, url: string, mitGriff: 
         await expect(meldungen.getByText("Gilt als Betrag", { exact: false })).toBeVisible();
         const hinweis = await anteilLage(seite, imBlatt);
         // Hinweis am leeren Prozentfeld (#2623)
-        const prozent = seite.getByLabel("Privatanteil Position 1 in Prozent", { exact: true });
+        const prozent = seite.getByLabel("Prozent privat Position 1", { exact: true });
         await prozent.fill("");
         await expect(meldungen.getByText("Der private Anteil mit höchstens zwei Nachkommastellen", { exact: false })).toBeVisible();
         const feldHinweis = await anteilLage(seite, imBlatt);
@@ -2517,7 +2517,7 @@ test("Privatanteil: Hinweis und Fehler stehen bündig mit „davon privat“, re
   await nettoEintragen(page, "50,00");
   await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
   await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
-  await page.getByLabel("Privatanteil Position 1 in Prozent", { exact: true }).fill("30");
+  await page.getByLabel("Prozent privat Position 1", { exact: true }).fill("30");
   await speichern();
   // Eine Position mit „davon privat“: kein Griff, die Linie liegt am Rand der Spalte Kategorie
   await expect(page.getByRole("button", { name: "Position 1 verschieben", exact: true })).toHaveCount(0);
@@ -2582,7 +2582,7 @@ test("Position mit Kostenstelle: 8 px zwischen Kostenstelle und Brutto sowie Pro
         await page.setViewportSize({ width: breite, height: 900 });
         const kost = liste.locator(".position-kost").locator("button, select, input").first();
         const privat = page.getByLabel("Privat brutto Position 1 in Euro");
-        const prozent = page.getByLabel("Privatanteil Position 1 in Prozent");
+        const prozent = page.getByLabel("Prozent privat Position 1");
         const karte = (await liste.boundingBox())!.width;
         expect(karte).toBeGreaterThan(breite === 1280 ? 460 : 640);
         expect(karte).toBeLessThanOrEqual(breite === 1280 ? 640 : 760);
@@ -2750,6 +2750,13 @@ test("Leistungszeitraum: zwei Felder am Beleg, gespeichert und wieder angezeigt 
   await belegdatum.waitFor({ state: "visible", timeout: 30_000 });
   await expect(page.getByLabel("Leistung von")).toHaveValue(day(-24).split("-").reverse().join("."));
   await expect(page.getByLabel("Leistung bis")).toHaveValue(day(-9).split("-").reverse().join("."));
+  // Darunter steht wie in der Rechnung, was gilt; bei einem Text, der kein Tag ist, die Regel statt des alten Tags (#355)
+  const hinweis = page.locator("#leistung-hint");
+  const tt = (iso: string) => iso.split("-").reverse().join(".");
+  await expect(hinweis).toHaveText(`Leistungszeitraum ${tt(day(-24))} bis ${tt(day(-9))}.`);
+  await page.getByLabel("Leistung von").fill("31.04.2026");
+  await page.getByLabel("Leistung von").press("Tab");
+  await expect(hinweis).toHaveText("Leer gilt das Belegdatum.");
 });
 
 /**

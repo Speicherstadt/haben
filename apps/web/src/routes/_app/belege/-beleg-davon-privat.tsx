@@ -195,7 +195,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
                 className="zeilen-feld num"
                 inputMode="decimal"
                 autoComplete="off"
-                aria-label={`Privatanteil Position ${nummer} in Prozent`}
+                aria-label={`Prozent privat Position ${nummer}`}
                 value={anzeige.text}
                 readOnly={readOnly}
                 aria-invalid={prozentFehler ? true : undefined}

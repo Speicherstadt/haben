@@ -109,7 +109,7 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   await bruttoFeld(page, 1).fill("34,99");
   await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
   await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
-  await karte.getByLabel("Privatanteil Position 1 in Prozent", { exact: true }).fill("40");
+  await karte.getByLabel("Prozent privat Position 1", { exact: true }).fill("40");
   await positionHinzufuegen(page);
   await waehleKategorie(kategorieFeld(page, 2), "internet");
   await beschreibungFeld(page, 2).fill("Datenoption 10 GB");
@@ -141,7 +141,7 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   // Die Seite dahinter rollt nicht mit
   expect(await handy.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe("hidden");
   await expect(kategorieFeld(handy, 1)).toHaveValue(kategorieName("telefon"));
-  await expect(handy.getByLabel("Privatanteil Position 1 in Prozent", { exact: true })).toHaveValue("40");
+  await expect(handy.getByLabel("Prozent privat Position 1", { exact: true })).toHaveValue("40");
   // Die Symbolknöpfe im Blatt haben 44 px Tippfläche
   for (const name of ["Position 1 entfernen", "Mehr zu Position 1"])
     expect(await hoehe(blatt.getByRole("button", { name, exact: true })), name).toBeGreaterThanOrEqual(44);

@@ -45,8 +45,10 @@ export function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState
   const kost2 = kostenstellenEintraege(data.kostenstellen, p.kost2Id, "kost2");
   const mitKost1 = kost1.length > 1;
   const mitKost2 = kost2.length > 1;
+  // Ohne Auswahl (etwa nur eine archivierte Kostenstelle an einer anderen Position) kein Name ohne Feld
+  if (!mitKost1 && !mitKost2) return <div className="position-kost leer" />;
   return (
-    // Der Name „Kostenstelle“ gehört zur ersten Auswahl; ihr `label` nennt dazu die Position
+    // Der Name „Kostenstelle“ gehört zur ersten Auswahl; ihr zugänglicher Name beginnt mit ihm und nennt die Position
     <Field className="feld-zelle position-kost" label="Kostenstelle">
       {(control) => (
         <>
@@ -68,7 +70,7 @@ export function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState
           {mitKost2 && (
             <Select
               id={mitKost1 ? undefined : control.id}
-              label={`KOST2 Position ${nummer}`}
+              label={mitKost1 ? `KOST2 Position ${nummer}` : `Kostenstelle KOST2 Position ${nummer}`}
               value={p.kost2Id}
               options={kost2}
               disabled={f.readOnly}

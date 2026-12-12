@@ -33,6 +33,8 @@ describe("Beleg Leistungszeitraum", () => {
     expect(leistungHinweis({ ...leer, serviceFrom: "2026-11-30", serviceTo: "2026-11-30" })).toBe("Leistungsdatum 30.11.2026.");
     expect(leistungHinweis({ ...leer, serviceFrom: "2026-11-01", serviceTo: "2026-11-30" })).toBe("Leistungszeitraum 01.11.2026 bis 30.11.2026.");
     expect(leistungHinweis({ ...leer, serviceFrom: "2026-11" })).toBe("Leer gilt das Belegdatum (03.12.2026).");
+    // Ein Text, der kein Tag ist (31.04.2026): die Regel statt des zuletzt gültigen Tags im Formular
+    expect(leistungHinweis({ ...leer, serviceFrom: "2026-04-30" }, true)).toBe("Leer gilt das Belegdatum.");
   });
 });
 

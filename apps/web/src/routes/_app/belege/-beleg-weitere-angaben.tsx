@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CURRENCY_CODE, describeExchangeRate, parseExchangeRate } from "@haben/core";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -186,9 +187,11 @@ const tag = (value: string) => (ISO_TAG.test(value) ? value : null);
 
 /**
  * Hinweis unter dem Leistungszeitraum (#355): wie in der Rechnung (`serviceHintText`) das Datum, das gerade gilt, statt der
- * Regel. Leer gilt das Belegdatum, ist nur ein Tag eingetragen, ist er das Leistungsdatum
+ * Regel. Leer gilt das Belegdatum, ist nur ein Tag eingetragen, ist er das Leistungsdatum. Steht in einem Feld ein Text, der
+ * kein Tag ist, nennt er die Regel statt des zuletzt gültigen Tags, den das Formular noch hält (DESIGN.md, Datumsfeld)
  */
-export function leistungHinweis(dates: { documentDate: string; serviceFrom: string; serviceTo: string }): string {
+export function leistungHinweis(dates: { documentDate: string; serviceFrom: string; serviceTo: string }, ungueltig = false): string {
+  if (ungueltig) return "Leer gilt das Belegdatum.";
   const von = tag(dates.serviceFrom);
   const bis = tag(dates.serviceTo);
   const beleg = tag(dates.documentDate);
@@ -204,13 +207,22 @@ export function leistungHinweis(dates: { documentDate: string; serviceFrom: stri
 export function Leistung({ f }: { f: DocumentFormState }) {
   const { fieldsDisabled, documentDate, serviceFrom, setServiceFrom, serviceTo, setServiceTo, error, touch } = f;
   const fehler = error("serviceTo");
+  const [vonUngueltig, setVonUngueltig] = useState(false);
+  const [bisUngueltig, setBisUngueltig] = useState(false);
   return (
     <fieldset className="field beleg-leistung" aria-describedby={fehler ? "leistung-hint leistung-fehler" : "leistung-hint"}>
       <legend className="field-label">
         Leistung <FundMarke feld="serviceFrom" /> <FundMarke feld="serviceTo" />
       </legend>
       <div className="beleg-leistung-felder">
-        <DatumFeld data-fund="serviceFrom" aria-label="Leistung von" value={serviceFrom} onChange={touch(setServiceFrom)} disabled={fieldsDisabled} />
+        <DatumFeld
+          data-fund="serviceFrom"
+          aria-label="Leistung von"
+          value={serviceFrom}
+          onChange={touch(setServiceFrom)}
+          onUngueltig={setVonUngueltig}
+          disabled={fieldsDisabled}
+        />
         <span className="beleg-leistung-bis" aria-hidden="true">
           bis
         </span>
@@ -222,10 +234,11 @@ export function Leistung({ f }: { f: DocumentFormState }) {
           aria-invalid={fehler ? true : undefined}
           aria-describedby={fehler ? "leistung-fehler" : undefined}
           onChange={touch(setServiceTo)}
+          onUngueltig={setBisUngueltig}
         />
       </div>
       <span id="leistung-hint" className="field-hint">
-        {leistungHinweis({ documentDate, serviceFrom, serviceTo })}
+        {leistungHinweis({ documentDate, serviceFrom, serviceTo }, vonUngueltig || bisUngueltig)}
       </span>
       {fehler && (
         <span id="leistung-fehler" className="field-error">
