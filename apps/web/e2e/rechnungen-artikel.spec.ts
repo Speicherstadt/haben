@@ -585,13 +585,12 @@ test("Feldnamen stehen über den Feldern der Positionen, bündig mit ihnen (#234
   const kopf = page.locator(".line-row.with-discount").first().locator(".field-label");
   await expect(kopf.getByText("Menge", { exact: true })).toBeVisible();
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
+  // Abstand zwischen Name und Feld, beide in derselben Abfrage gemessen: Nach dem Ausblenden der Vorschau wird
+  // der Editor breiter und die Positionen ordnen sich neu an; ein einmal vorab gemessenes Feld stünde noch am alten Platz
+  const versatz = async (name: string, feld: Locator) => Math.round(await links(kopf.getByText(name, { exact: true }))) - Math.round(await links(feld));
   // „Menge“ beginnt dort, wo das Feld Menge beginnt
-  await expect
-    .poll(async () => Math.round(await links(kopf.getByText("Menge", { exact: true }))))
-    .toBe(Math.round(await links(page.getByLabel("Menge Position 1"))));
-  await expect
-    .poll(async () => Math.round(await links(kopf.getByText("USt", { exact: true }))))
-    .toBe(Math.round(await links(page.getByLabel("Steuersatz Position 1", { exact: true }))));
+  await expect.poll(() => versatz("Menge", page.getByLabel("Menge Position 1"))).toBe(0);
+  await expect.poll(() => versatz("USt", page.getByLabel("Steuersatz Position 1", { exact: true }))).toBe(0);
   // Der Name ist ein <label> nur so breit wie er selbst (Field): Ein Klick daneben trifft nicht das Feld
   const name1 = kopf.getByText("Bezeichnung", { exact: true });
   expect((await name1.boundingBox())!.width).toBeLessThan((await bezeichnungFeld(page, 1).boundingBox())!.width / 2);
