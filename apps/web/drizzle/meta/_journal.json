@@ -3312,6 +3312,13 @@
       "when": 1797060112666,
       "tag": "0472_quotes_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1797075452870,
+      "tag": "0473_belege_graph",
+      "breakpoints": true
     }
   ]
 }

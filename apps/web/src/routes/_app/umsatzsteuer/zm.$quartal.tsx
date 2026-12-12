@@ -103,10 +103,12 @@ function ZmPage() {
             <ZeilenTable zeilen={data.zeilen} caption={`Meldezeilen ${periodLabel(data.period)}`} />
           )}
           {data.quellen.length > 0 && (
-            <details>
-              <summary>Rechnungen dazu ({data.quellen.length})</summary>
-              <table>
-                <caption className="visually-hidden">Rechnungen der Meldung</caption>
+            // Offen, nicht eingeklappt (#355): Die Rechnungen braucht der Abgleich mit den Meldezeilen
+            <>
+              <h3 id="zm-rechnungen-heading" className="zm-rechnungen-titel">
+                Rechnungen dazu <span className="small muted">({data.quellen.length})</span>
+              </h3>
+              <table aria-labelledby="zm-rechnungen-heading">
                 <thead>
                   <tr>
                     <th>Datum</th>
@@ -131,7 +133,7 @@ function ZmPage() {
                   ))}
                 </tbody>
               </table>
-            </details>
+            </>
           )}
           {data.bestaetigung.moeglich && data.zeilen.length > 0 && <ZmBestaetigung period={data.period} offen={data.bestaetigung.offen} />}
         </section>

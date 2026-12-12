@@ -173,11 +173,12 @@ function scanText(text: string, { separator, literalSeparator }: ParseOptions): 
         let end = at + path.length;
         // Äußere Auszeichnungen dürfen den ganzen Pfad umschließen. Ihre
         // Schlusszeichen gehören zum Parser, Zeichen im Pfad bleiben wörtlich.
+        // Nur Schlusszeichen im Pfad zählen: Vor ihm stehen schon gelesene, die Stelle liefe zurück.
         const punctuation = /[.,;:!?)}\]“”"'’‘»›]*$/u.exec(path)![0].length;
         let boundary = end - punctuation;
         for (const open of frames.slice(1)) {
           const closer = boundary - open.marker.length;
-          if (text.startsWith(open.marker, closer) && canClose(text, closer, open.marker.length)) boundary = closer;
+          if (closer > at && text.startsWith(open.marker, closer) && canClose(text, closer, open.marker.length)) boundary = closer;
         }
         if (boundary < end - punctuation) end = boundary;
         literal(frame, text.slice(at, end));

@@ -82,4 +82,11 @@ describe("Finanzamt: Bankverbindung aus den gepflegten Konten (#969)", () => {
     expect(html).not.toContain("Anderes Konto (IBAN eintippen)");
     expect(html).toMatch(/<input[^>]*value="DE89370400440532013000"[^>]*placeholder="DE.."/);
   });
+
+  it("eine IBAN, die nicht passt, macht das freie Feld nicht ungültig: rot hieße ohne Meldung am Feld nur Farbe (#2917)", () => {
+    state.data = { ...fixture([]), company: { ...fixture([]).company, iban: "DE12" } };
+    const html = render();
+    expect(html).toMatch(/<input[^>]*value="DE12"[^>]*placeholder="DE.."/);
+    expect(html).not.toMatch(/<input[^>]*aria-invalid="true"[^>]*placeholder="DE.."/);
+  });
 });

@@ -5,6 +5,8 @@
  * zurück, eine Vorlage nur mit eigenem Betreff behält also den Standardtext.
  */
 
+import type { PlaceholderCatalog } from "./placeholders.ts";
+
 export type MailLanguage = "de" | "en";
 
 export const MAIL_LANGUAGES: Record<MailLanguage, string> = { de: "Deutsch", en: "Englisch" };
@@ -25,6 +27,46 @@ export const MAIL_TEMPLATE_KINDS = {
 } as const satisfies Record<string, { label: string; group: "rechnung" | "angebot" | "mahnung"; general: string | null; languages: readonly MailLanguage[] }>;
 
 export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
+
+/**
+ * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues und dunningValues in
+ * apps/web, rechnungen/invoice-mail.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
+ * kennt kein {art}.
+ */
+const BELEG = "Beleg";
+const PARTEIEN = "Kunde und Firma";
+const RECHNUNG_MAIL_PLACEHOLDERS = {
+  art: { label: "Art des Belegs", group: BELEG, description: "Rechnung, Abschlagsrechnung, Stornorechnung …" },
+  nummer: { label: "Nummer", group: BELEG },
+  datum: { label: "Rechnungsdatum", group: BELEG },
+  betrag: { label: "Gesamtbetrag", group: BELEG },
+  faellig: { label: "Fälligkeit", group: BELEG },
+  zahlbar: {
+    label: "Zahlungsfrist samt Skonto",
+    group: BELEG,
+    description: "nur bei Überweisung und einem Betrag, bei Lastschrift und „Bereits bezahlt“ leer",
+  },
+  kunde: { label: "Name des Kunden", group: PARTEIEN },
+  firma: { label: "Dein Firmenname", group: PARTEIEN },
+} as const satisfies PlaceholderCatalog;
+
+export const MAIL_PLACEHOLDERS = {
+  rechnung: RECHNUNG_MAIL_PLACEHOLDERS,
+  angebot: {
+    nummer: { label: "Nummer", group: BELEG },
+    datum: { label: "Angebotsdatum", group: BELEG },
+    gueltig: { label: "Gültig bis", group: BELEG },
+    betrag: { label: "Gesamtbetrag", group: BELEG },
+    kunde: { label: "Name des Kunden", group: PARTEIEN },
+    firma: { label: "Dein Firmenname", group: PARTEIEN },
+  },
+  mahnung: {
+    ...RECHNUNG_MAIL_PLACEHOLDERS,
+    betrag: { label: "Offener Gesamtbetrag", group: BELEG },
+    stufe: { label: "Mahnstufe", group: "Mahnung", description: "Zahlungserinnerung, 1. Mahnung oder Letzte Mahnung" },
+    frist: { label: "Neue Zahlungsfrist", group: "Mahnung" },
+  },
+} as const satisfies Record<(typeof MAIL_TEMPLATE_KINDS)[MailTemplateKind]["group"], PlaceholderCatalog>;
 
 export interface MailTemplate {
   subject: string;

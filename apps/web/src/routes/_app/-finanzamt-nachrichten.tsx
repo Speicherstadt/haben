@@ -161,7 +161,6 @@ export function BankChangeForm({ data }: { data: Data }) {
                 spellCheck={false}
                 autoCapitalize="off"
                 placeholder="DE.."
-                aria-invalid={frei.trim() !== "" && !plausible}
               />
             )}
           </Field>

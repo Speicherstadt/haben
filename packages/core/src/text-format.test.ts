@@ -140,3 +140,14 @@ describe("Text in Backticks und Rückstriche (#2102)", () => {
     }
   });
 });
+
+describe("Pfad hinter Schlusszeichen, die vor ihm stehen", () => {
+  // `.` hinter `__` ist ein Pfad, `\\*` sein Ende; das `__` davor schließt keine Auszeichnung um den Pfad
+  it("verdoppelt keinen Text", () => {
+    expect(plainFormattedText("__`_2 ___.\\\\*")).toBe("__`_2 ___.\\*");
+  });
+
+  it("kommt zum Ende des Texts", () => {
+    expect(parseTextFormatting("__`_2 t__.\\\\*")).toEqual([run("__`"), run("2 t", { italic: true }), run("_.\\*")]);
+  });
+});

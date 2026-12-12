@@ -20,9 +20,9 @@ export function ericSenden(bereich: Page | Locator, titel: string): Promise<Loca
   return aufklappen(abschnitt, bereich.getByRole("form", { name: titel, exact: true }));
 }
 
-/** Klappt auf der Jahreserklärung „Schon anders abgegeben?“ bei allen drei Erklärungen auf, damit jeder „Abgabe vermerken“ zu sehen ist */
+/** Klappt auf der Jahreserklärung „Schon anders abgegeben?“ bei beiden Erklärungen auf, damit jeder „Abgabe vermerken“ zu sehen ist */
 export async function vermerkeAufklappen(page: Page, jahr: number): Promise<void> {
-  for (const art of ["ust", "euer", "est"] as const) await vermerkKarte(page, art, jahr);
+  for (const art of ["ust", "euer"] as const) await vermerkKarte(page, art, jahr);
 }
 
 /**
