@@ -10,7 +10,10 @@ import { allgemein, finanzamtsdaten, KOPF } from "../finanzaemter/testdaten.ts";
 import type { Ergebnis, Holen } from "./abruf.ts";
 import { pruefeFinanzaemter } from "./finanzaemter.ts";
 import { nachgestellt } from "./nachgestellt.ts";
-import { ausgabe } from "./pruefen.ts";
+import { KONTENRAHMEN } from "./datev.ts";
+import { papUrl } from "./lohnsteuer.ts";
+import { ausgabe, ohneBefehle, pruefeAlles } from "./pruefen.ts";
+import { ausSpiegel } from "./spiegel.ts";
 
 const HINTERLEGT = { stand: "01.09.2026", finanzaemter: { "1010": "Saarlouis" } };
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -66,8 +69,13 @@ function runnerBefehl(zeile: string, bekannt: readonly string[]): RunnerBefehl |
  * `stop-commands` nur noch das Stopp-Wort, das wieder einschaltet (ActionCommandManager.cs, `TryProcessCommand`).
  */
 function runnerBefehle(e: Ergebnis): string[] {
+  return befehleIn(ausgabe(e, true));
+}
+
+/** Wie `runnerBefehle`, für beliebige Zeilen, die pruefen.ts im Workflow mit console.log ausgibt */
+function befehleIn(eintraege: string[]): string[] {
   const stand: { ausgefuehrt: string[]; stopp?: string } = { ausgefuehrt: [] };
-  for (const zeile of ausgabe(e, true).flatMap((eintrag) => eintrag.split(/\r\n|\r|\n/))) {
+  for (const zeile of eintraege.flatMap((eintrag) => eintrag.split(/\r\n|\r|\n/))) {
     const befehl = runnerBefehl(zeile, stand.stopp ? [...RUNNER_BEFEHLE, stand.stopp] : RUNNER_BEFEHLE);
     if (!befehl) continue;
     if (stand.stopp) {
@@ -152,5 +160,64 @@ describe("Finanzamtsliste aus fremder Hand", () => {
     const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));
     expect(e.warnungen).toHaveLength(1);
     expect(runnerBefehle(e)).toEqual(["warning"]);
+  });
+});
+
+describe("Alle Quellen des Laufs aus fremder Hand (Sicherheitsprüfung Runde 3)", () => {
+  const ANGRIFF = "##[error title=Angriff]eingeschleust";
+  const HEUTE = new Date(Date.UTC(2026, 11, 7, 4));
+  const URL_13B = "https://www.gesetze-im-internet.de/ustg_1980/__13b.html";
+  const ausserBefehlen = (e: Ergebnis) => runnerBefehle(e).filter((befehl) => befehl !== "warning");
+
+  it("schleust über Finanzamtsliste, DATEV-Shop und PAP keine Workflow-Befehle in die Ausgabe des Laufs", async () => {
+    const datev = `<span class="attributes-list__table__row--label">Stand</span><span>Januar 2027 ${ANGRIFF} ##[add-mask]Januar</span>`;
+    const pap = (jahr: number) => `<PAP name="Lohnsteuer${jahr}" version="1.0"><!-- Stand: ${jahr} ${ANGRIFF} --></PAP>`;
+    const xlsx = finanzamtsdaten(
+      [KOPF, ["1010", "Saarlouis ##[stop-commands]boese", "KEIN_DELTA"], ["1075", "Homburg ##[boese]", "NEU"], ["1076", `Neu ${ANGRIFF}`, "NEU"]],
+      allgemein("01.12.2026"),
+    );
+    const holen = nachgestellt({
+      [FINANZAMTSDATEN_URL]: ok(xlsx),
+      ...Object.fromEntries(KONTENRAHMEN.map((k) => [k.url, { status: 200, text: datev, headers: { "content-type": "text/html;charset=UTF-8" } }])),
+      [papUrl(2026)]: { status: 200, text: pap(2026) },
+      [papUrl(2027)]: { status: 200, text: pap(2027) },
+    });
+    const { ergebnis } = await pruefeAlles(HEUTE, [], holen);
+    expect(ergebnis.befunde.map((b) => b.schluessel)).toEqual(expect.arrayContaining(["finanzaemter", "datev-skr03", "datev-skr04"]));
+    expect(ergebnis.befunde.filter((b) => b.schluessel.startsWith("pap-") && b.text.includes(ANGRIFF))).toHaveLength(2);
+    expect(ergebnis.befunde.find((b) => b.schluessel === "datev-skr03")?.titel).toContain(ANGRIFF);
+    expect(ausserBefehlen(ergebnis)).toEqual([]);
+  });
+
+  it("schleust über einen Fehler im Spiegel keinen Befehl neben die Warnung", async () => {
+    const norm = { id: "ustg-13b", norm: "§ 13b UStG", url: URL_13B, zweck: "x", stellen: [], sha256: "0" };
+    const stand = JSON.stringify({
+      version: 1,
+      abgerufen: "2026-12-06T04:00:00Z",
+      seiten: { [URL_13B]: { fehler: `x\n::error title=Angriff::eingeschleust ${ANGRIFF}\r##[add-mask]y` } },
+    });
+    const lesen = (pfad: string) => (pfad === "stand.json" ? bytes(stand) : null);
+    const { ergebnis } = await pruefeAlles(HEUTE, [norm], ausSpiegel(lesen, HEUTE, nachgestellt({})));
+    expect(ergebnis.warnungen.filter((w) => w.includes(ANGRIFF))).toHaveLength(1);
+    expect(ausserBefehlen(ergebnis)).toEqual([]);
+  });
+
+  it("schleust über den Pfad eines Blatts mit falscher Kopfzeile keinen Befehl neben die Warnung", async () => {
+    const pfad = `worksheets/x\n::error title=Angriff::eingeschleust ${ANGRIFF}`;
+    const xlsx = zip({
+      "xl/sharedStrings.xml": bytes("<sst><si><t>1010</t></si><si><t>Saarlouis</t></si></sst>"),
+      "xl/_rels/workbook.xml.rels": bytes(`<Relationships><Relationship Id="rId1" Target="${pfad}"/></Relationships>`),
+      [`xl/${pfad}`]: bytes('<worksheet><sheetData><row r="1"><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row></sheetData></worksheet>'),
+    });
+    const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));
+    expect(e.warnungen).toEqual([expect.stringContaining(`Kopfzeile in xl/${pfad}`)]);
+    expect(ausserBefehlen(e)).toEqual([]);
+  });
+
+  it("schleust über einen Titel aus dem DATEV-Shop keinen Befehl in die Liste der Issues", () => {
+    // So gibt main() die Liste aus (pruefen.ts, nach issuesAbgleichen); main selbst ist nicht exportiert
+    const zeilen = [`DATEV-Kontenrahmen SKR03: neue Ausgabe (Januar 2027 ${ANGRIFF}) [jahreswerte:datev-skr03]: Issue angelegt`];
+    expect(befehleIn(ohneBefehle(zeilen, true))).toEqual([]);
+    expect(befehleIn(zeilen)).toEqual(["error"]);
   });
 });
