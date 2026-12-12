@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { getRouteApi, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
@@ -24,23 +24,28 @@ import { formatDate, formatDateTime } from "../../lib/format.ts";
 import type { ListenZeitraum } from "../../lib/listen-zeitraum.ts";
 import { getAbrufprotokoll } from "../../server/functions/abrufprotokoll.ts";
 
-/** Erste Seite und Filter stehen in der Komponente; „Mehr anzeigen“ lädt ältere Läufe über `before` nach */
-const ERSTE_SEITE = 25;
+/** Erste Seite für den Loader; „Mehr anzeigen“ lädt ältere Läufe über `before` nach */
+export const ERSTE_SEITE = 25;
 const NAECHSTE_SEITE = 50;
 
 type Lauf = Awaited<ReturnType<typeof getAbrufprotokoll>>["eintraege"][number];
 
+const verbindungenRoute = getRouteApi("/_app/bank_/verbindungen");
+
 /**
  * Abrufprotokoll (#2874): je Lauf eine aufklappbare Zeile mit Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen
  * Transaktionen bzw. Kurse. Zugeklappt bleibt der Verlauf selten Gebrauchtes; der letzte Lauf steht in der Überschrift.
+ * Die Filter stehen in der Adresse (DESIGN.md › Filter über Listen), der Loader der Seite holt die erste Seite damit.
  */
 export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<ReturnType<typeof getAbrufprotokoll>> }) {
   const laden = useServerFn(getAbrufprotokoll);
+  const navigate = useNavigate({ from: "/bank/verbindungen" });
+  const search = verbindungenRoute.useSearch();
+  const { anbieter, ergebnis } = search;
+  const zeitraum: ListenZeitraum = { von: search.von, bis: search.bis };
+  const gefiltert = Boolean(anbieter || ergebnis || search.von || search.bis);
   const liste = useRef<HTMLDivElement>(null);
   const [offen, setOffen] = useState(false);
-  const [anbieter, setAnbieter] = useState<AbrufAnbieter | undefined>();
-  const [ergebnis, setErgebnis] = useState<AbrufErgebnis | undefined>();
-  const [zeitraum, setZeitraum] = useState<ListenZeitraum>({});
   const [eintraege, setEintraege] = useState(protokoll.eintraege);
   const [gesamt, setGesamt] = useState(protokoll.gesamt);
   const [busy, setBusy] = useState(false);
@@ -49,11 +54,8 @@ export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<Retu
   useEffect(() => {
     if (anker === "abrufprotokoll") setOffen(true);
   }, [anker]);
-  // Nach einem Abruf lädt die Seite neu; die frische erste Seite ersetzt den Stand, ein Filter beginnt wieder oben
+  // Nach einem Abruf oder einer Filteränderung liefert der Loader die erste Seite; sie ersetzt den Stand
   useEffect(() => {
-    setAnbieter(undefined);
-    setErgebnis(undefined);
-    setZeitraum({});
     setEintraege(protokoll.eintraege);
     setGesamt(protokoll.gesamt);
     liste.current?.scrollTo({ top: 0 });
@@ -63,25 +65,14 @@ export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<Retu
     ? `Letzter Lauf: ${formatDateTime(protokoll.letzter.gestartetAm)} · ${ERGEBNIS_LABEL[protokoll.letzter.ergebnis]}`
     : "Noch keine Läufe";
 
-  async function ladenSeite(werte: { anbieter?: AbrufAnbieter; ergebnis?: AbrufErgebnis; von?: string; bis?: string; before?: number }) {
+  async function mehrLaden() {
     setBusy(true);
     setFehler(null);
     try {
       const seite = await laden({
-        data: {
-          anbieter: werte.anbieter,
-          ergebnis: werte.ergebnis,
-          von: werte.von,
-          bis: werte.bis,
-          before: werte.before,
-          limit: werte.before ? NAECHSTE_SEITE : ERSTE_SEITE,
-        },
+        data: { anbieter, ergebnis, von: search.von, bis: search.bis, before: eintraege.at(-1)?.id, limit: NAECHSTE_SEITE },
       });
-      if (werte.before) setEintraege((alt) => [...alt, ...seite.eintraege]);
-      else {
-        setEintraege(seite.eintraege);
-        liste.current?.scrollTo({ top: 0 });
-      }
+      setEintraege((alt) => [...alt, ...seite.eintraege]);
       setGesamt(seite.gesamt);
     } catch {
       setFehler("Das Abrufprotokoll konnte nicht geladen werden.");
@@ -90,46 +81,41 @@ export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<Retu
     }
   }
 
-  const filtern = (naechsterAnbieter: AbrufAnbieter | undefined, naechstesErgebnis: AbrufErgebnis | undefined) => {
-    setAnbieter(naechsterAnbieter);
-    setErgebnis(naechstesErgebnis);
-    void ladenSeite({ anbieter: naechsterAnbieter, ergebnis: naechstesErgebnis, von: zeitraum.von, bis: zeitraum.bis });
-  };
-  const waehleZeitraum = (neu: ListenZeitraum) => {
-    setZeitraum(neu);
-    void ladenSeite({ anbieter, ergebnis, von: neu.von, bis: neu.bis });
-  };
-  const zuruecksetzen = () => {
-    setAnbieter(undefined);
-    setErgebnis(undefined);
-    setZeitraum({});
-    void ladenSeite({});
-  };
-  const mehr = () => void ladenSeite({ anbieter, ergebnis, von: zeitraum.von, bis: zeitraum.bis, before: eintraege.at(-1)?.id });
+  const filtern = (aenderung: {
+    anbieter?: AbrufAnbieter | undefined;
+    ergebnis?: AbrufErgebnis | undefined;
+    von?: string | undefined;
+    bis?: string | undefined;
+  }) => void navigate({ search: (prev) => ({ ...prev, ...aenderung }), resetScroll: false });
+  const zuruecksetzen = () =>
+    void navigate({ search: (prev) => ({ ...prev, anbieter: undefined, ergebnis: undefined, von: undefined, bis: undefined }), resetScroll: false });
 
   return (
     <div className="card verbindungen-weitere">
       <EinklappAbschnitt id="abrufprotokoll" titel="Abrufprotokoll" kurz={kurz} offen={offen} onOffen={setOffen} ebene={2}>
-        <AbrufprotokollFilter
-          anbieter={anbieter}
-          ergebnis={ergebnis}
-          zeitraum={zeitraum}
-          busy={busy}
-          gezeigt={eintraege.length}
-          gesamt={gesamt}
-          onAnbieter={(wert) => filtern(wert, ergebnis)}
-          onErgebnis={(wert) => filtern(anbieter, wert)}
-          onZeitraum={waehleZeitraum}
-        />
+        {/* Ist das Protokoll schon ohne Filter leer, fehlt die Leiste (DESIGN.md › Filter über Listen) */}
+        {(gefiltert || eintraege.length > 0) && (
+          <AbrufprotokollFilter
+            anbieter={anbieter}
+            ergebnis={ergebnis}
+            zeitraum={zeitraum}
+            busy={busy}
+            gezeigt={eintraege.length}
+            gesamt={gesamt}
+            onAnbieter={(wert) => filtern({ anbieter: wert })}
+            onErgebnis={(wert) => filtern({ ergebnis: wert })}
+            onZeitraum={(neu) => filtern({ von: neu.von, bis: neu.bis })}
+          />
+        )}
         <AbrufprotokollInhalt
           eintraege={eintraege}
           gesamt={gesamt}
           busy={busy}
           fehler={fehler}
-          gefiltert={Boolean(anbieter || ergebnis || zeitraum.von || zeitraum.bis)}
+          gefiltert={gefiltert}
           liste={liste}
           onReset={zuruecksetzen}
-          onMehr={mehr}
+          onMehr={mehrLaden}
         />
       </EinklappAbschnitt>
     </div>

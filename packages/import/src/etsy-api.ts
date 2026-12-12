@@ -122,6 +122,12 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
   const apiKey = apiKeyHeader(options.keystring, options.sharedSecret);
   let tokens = options.tokens;
 
+  /** Bekannte Geheimnisse der Verbindung: gibt Etsy sie im Fehlertext wieder, ersetzt sie die Meldung (#2874) */
+  const ohneGeheimnis = (text: string) =>
+    [options.sharedSecret, apiKey, tokens.accessToken, tokens.refreshToken]
+      .filter((wert): wert is string => typeof wert === "string" && wert.length >= 4)
+      .reduce((sauber, geheimnis) => sauber.split(geheimnis).join("[entfernt]"), text);
+
   /** Erneuert das Zugangstoken, wenn es abgelaufen ist oder bald abläuft (60 Sekunden Vorlauf) */
   async function freshToken(): Promise<string> {
     if (tokens.expiresAt - 60 > runtime.now() / 1000) return tokens.accessToken;
@@ -136,9 +142,11 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
     });
     if (!response.ok) {
       throw new EtsyApiError(
-        response.status === 400 || response.status === 401
-          ? "Etsy lehnt die Erneuerung ab; die Verbindung muss neu hergestellt werden."
-          : `Etsy antwortet auf die Erneuerung mit ${response.status}.`,
+        ohneGeheimnis(
+          response.status === 400 || response.status === 401
+            ? "Etsy lehnt die Erneuerung ab; die Verbindung muss neu hergestellt werden."
+            : `Etsy antwortet auf die Erneuerung mit ${response.status}.`,
+        ),
         response.status,
         "/oauth/token",
       );
@@ -169,7 +177,7 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
         await runtime.sleep(parseRetryAfter(response.headers.get("retry-after"), runtime.now()) ?? backoff(versuch));
         continue;
       }
-      throw new EtsyApiError(await errorText(response, path), response.status, path);
+      throw new EtsyApiError(ohneGeheimnis(await errorText(response, path)), response.status, path);
     }
   }
 

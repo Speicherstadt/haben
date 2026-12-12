@@ -16,8 +16,8 @@ export function protokolliereBankSync(
   return mitAbrufprotokoll(actor, { anbieter: "bank", verbindungId: connectionId, verbindungName: connection.aspspName, ausloeser }, lauf, (result) =>
     bewerteUmsatzlauf({
       neu: result.added,
-      fehler: result.error !== null,
-      unvollstaendig: result.accounts.some((a) => a.gap !== null),
+      fehler: result.error !== null && !result.konflikt,
+      unvollstaendig: result.konflikt === true || result.accounts.some((a) => a.gap !== null || a.complete === false),
       meldung: [result.error, ...result.accounts.flatMap((a) => [a.quelle, ...a.warnings, a.gap])].filter(Boolean).join("\n") || null,
       bezug: result.accounts.map((a) => ({
         art: "konto" as const,

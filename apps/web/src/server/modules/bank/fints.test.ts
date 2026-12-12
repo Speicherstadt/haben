@@ -374,6 +374,18 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
     }
   });
 
+  it("schreibt eine Fehlerzeile, wenn die gespeicherten Zugangsdaten nicht lesbar sind (#2874)", async () => {
+    expect(await neuVerbinden("2026-10-21")).toMatchObject({ art: "fertig", ok: true });
+    const { id } = await verbindung();
+    const zeilen = async () => (await sql`select count(*)::int as n from abruf_laeufe`)[0]!.n;
+    const vorher = await zeilen();
+    await sql`update fints_connections set ciphertext = ${Buffer.from("kaputt")} where id = ${id}`;
+    await expect(abruf.fintsAbrufen(ACTOR, id, "2026-10-22")).rejects.toThrow();
+    expect(await zeilen()).toBe(vorher + 1);
+    const [lauf] = await sql`select ergebnis, verbindung_name from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ ergebnis: "fehler", verbindung_name: "Testbank · FinTS" });
+  });
+
   it("nimmt nur https an, http allein zur eigenen Maschine", async () => {
     await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), url: "http://bank.example/fints" }, "2026-10-29")).rejects.toThrow(/https/);
     await expect(fints.fintsVerbinden(ACTOR, { ...zugang(), blz: "1203" }, "2026-10-29")).rejects.toThrow(/acht Ziffern/);

@@ -92,6 +92,22 @@ describe.skipIf(!testDatabaseUrl)("Abrufprotokoll (Postgres)", () => {
     expect(zeitraum.eintraege[0]?.anbieter).toBe("etsy");
   });
 
+  it("filtert den Tag in deutscher Zeit, nicht in UTC (#2874)", async () => {
+    // 01.12. 23:30 UTC ist in Berlin schon der 02.12.
+    await protokoll.schreibeAbrufLauf("test-user", {
+      anbieter: "bank",
+      verbindungId: VERBINDUNG,
+      verbindungName: "Sparkasse",
+      ausloeser: "hand",
+      gestartetAm: new Date("2026-12-01T23:30:00Z"),
+      beendetAm: new Date("2026-12-01T23:31:00Z"),
+      ergebnis: "ok",
+      neueUmsaetze: 1,
+    });
+    expect((await protokoll.listAbrufLaeufe({ von: "2026-12-02", bis: "2026-12-02" })).gesamt).toBe(1);
+    expect((await protokoll.listAbrufLaeufe({ von: "2026-12-01", bis: "2026-12-01" })).gesamt).toBe(0);
+  });
+
   it("schreibt auch bei einer Ausnahme einen Fehler und reicht sie weiter", async () => {
     await expect(
       protokoll.mitAbrufprotokoll(
@@ -112,6 +128,20 @@ describe.skipIf(!testDatabaseUrl)("Abrufprotokoll (Postgres)", () => {
     expect(protokoll.bereinigeMeldung("api_key=sk_live_12345678")).toContain("[entfernt]");
     expect(protokoll.bereinigeMeldung("https://example.test?access_token=geheim&x=1")).not.toContain("geheim");
     expect(protokoll.bereinigeMeldung("x".repeat(5000))).toHaveLength(protokoll.MELDUNG_MAX);
+  });
+
+  it("bereinigt Geheimnisse aus JSON-Antworten und Anbieterformen", () => {
+    const faelle: [string, string][] = [
+      ['{"error":"invalid_request","client_secret":"EL-9a8b7c6d5e4f3a2b1c0d"}', "EL-9a8b7c6d5e4f3a2b1c0d"],
+      ['{"error":"invalid_request","api_key":"1234567890abcdef1234567890abcdef"}', "1234567890abcdef1234567890abcdef"],
+      ["Authorization: token abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"],
+      ["secret_key=s3cr3t-key-abcdef", "s3cr3t-key-abcdef"],
+      ["Vivid lehnt den Schlüssel vivid_sk_v1_live_7f3a9c2e1b4d4a5f9c8e7d6a5b4c3d2e ab.", "vivid_sk_v1_live_7f3a9c2e1b4d4a5f9c8e7d6a5b4c3d2e"],
+      ['{"message":"Atzr|IwEBIabcdefghijklmnopqrstuvwxyz0123456789 is invalid"}', "Atzr|IwEBIabcdefghijklmnopqrstuvwxyz0123456789"],
+      ["PIN 12345678 falsch, TAN 987654 verbraucht.", "12345678"],
+    ];
+    for (const [text, geheimnis] of faelle) expect(protokoll.bereinigeMeldung(text), text).not.toContain(geheimnis);
+    expect(protokoll.bereinigeMeldung("PIN 12345678 falsch, TAN 987654 verbraucht.")).not.toContain("987654");
   });
 
   it("bewertet Umsätze und Kurse", () => {

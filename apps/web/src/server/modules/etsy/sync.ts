@@ -3,6 +3,7 @@ import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
+import { BankError } from "../bank/index.ts";
 import { abrufFaellig, dayOf, type EtsyRhythmus, gebuehrenBisAm, naechsterAbrufStart } from "./abruf-regeln.ts";
 import { etsyClientFor, EtsyError, loadEtsyConnection, storeEtsySecret } from "./connections.ts";
 import { importEtsyLedger, type EtsyImportResult } from "./import.ts";
@@ -36,6 +37,8 @@ export interface EtsySyncResult {
   complete: boolean;
   messages: string[];
   error: string | null;
+  /** Der Abruf lief, ein Konflikt hielt aber das Konto an: teilweise (#2874) */
+  konflikt?: boolean;
 }
 
 let laufend: Promise<EtsySyncResult> | null = null;
@@ -53,8 +56,8 @@ export function syncEtsy(actor: string, now = new Date(), ausloeser: AbrufAusloe
     (result) =>
       bewerteUmsatzlauf({
         neu: result.added,
-        fehler: result.error !== null,
-        unvollstaendig: !result.complete || result.accountName === null,
+        fehler: result.error !== null && !result.konflikt,
+        unvollstaendig: !result.complete || result.accountName === null || result.konflikt === true,
         meldung: [...new Set([result.error, ...result.messages].filter((m): m is string => Boolean(m)))].join("\n") || null,
         bezug: result.accountId
           ? [
@@ -134,6 +137,8 @@ async function syncEtsyEinmal(actor: string, now: Date): Promise<EtsySyncResult>
     await update(actor, { lastSyncAt: now, lastError: null, fetchFrom: neuerStart });
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${error instanceof Error ? error.message : String(error)}`;
+    // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
+    result.konflikt = error instanceof BankError;
     await update(actor, { lastError: meldung, fetchFrom: neuerStart });
     result.error = meldung;
   }

@@ -8,17 +8,23 @@ export const MELDUNG_MAX = 4000;
  * dem Haben sie aufgerufen hat. Ersetzt wird, was wie ein Geheimnis aussieht; der übrige Wortlaut bleibt stehen.
  */
 const ERSETZUNGEN: readonly (readonly [RegExp, string])[] = [
-  // Authorization-Header und Basic/Bearer-Werte
+  // Authorization-Header mit Schema, auch „Authorization: token …“ und in JSON: "authorization":"Bearer …"
+  [/\b(authorization|proxy-authorization)\s*[:=]\s*["']?(?:bearer|basic|token|bot|digest)\s+[^\s"',;&]+/gi, "$1: [entfernt]"],
+  // Bearer- und Basic-Werte, die ohne Kopfzeile im Text stehen
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [entfernt]"],
-  // Schlüsselname mit Wert, etwa api_key=…, client_secret: …, token=…
+  // Schlüsselname mit Wert, auch mit Anführungszeichen wie in JSON: "client_secret":"…", api_key=…
   [
-    /\b(authorization|api[-_ ]?key|client[-_ ]?secret|access[-_ ]?token|refresh[-_ ]?token|id[-_ ]?token|token|secret|password|passwort|pin|signatur|signature)\b\s*[:=]\s*["']?[^\s"',;&]+/gi,
-    "$1: [entfernt]",
+    /(["']?)(api[-_ ]?(?:key|secret)|client[-_ ]?secret|access[-_ ]?token|refresh[-_ ]?token|id[-_ ]?token|secret[-_ ]?key|authorization|token|secret|password|passwort|pin|signatur|signature)\1\s*[:=]\s*["']?[^\s"',;&]+["']?/gi,
+    "$2: [entfernt]",
   ],
   // Geheimnis in einer Adresse, etwa ?access_token=… oder &code=…
-  [/([?&](?:access_token|refresh_token|id_token|code)=)[^&\s]+/gi, "$1[entfernt]"],
+  [/([?&](?:access_token|refresh_token|id_token|code|api_key|secret)=)[^&\s]+/gi, "$1[entfernt]"],
+  // PIN und TAN ohne Doppelpunkt, wie FinTS sie nennt
+  [/\b(PIN|TAN)\s+\d{4,}\b/gi, "$1 [entfernt]"],
   // Typische Schlüsselformen ohne Namen
   [/\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}\b/g, "[entfernt]"],
+  [/\bvivid_sk_v1_[A-Za-z0-9_]{8,}\b/g, "[entfernt]"],
+  [/\bAtzr\|[A-Za-z0-9._~+/=-]{8,}/g, "[entfernt]"],
   [/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, "[entfernt]"],
   [/\bAKIA[0-9A-Z]{16}\b/g, "[entfernt]"],
   [/\bAIza[0-9A-Za-z_-]{30,}\b/g, "[entfernt]"],
