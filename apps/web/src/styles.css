@@ -100,6 +100,9 @@
   /* Seitenrand neben dem Inhalt und Innenabstand der Karten (DESIGN.md, Karten); am Handy kleiner, siehe unten */
   --main-pad-x: 40px;
   --card-pad: 20px;
+  /* Markierfeld vorn in einer Liste (.tx-check, .doc-check): Kästchen (18px) und 6px bis zur Zeile, die so 15px rechts seiner
+     Mitte beginnt (WCAG 2.2, 2.5.8). Rücken die Zeilen selbst ein (Umsätze), kommt --card-pad davor */
+  --check-spalte: 24px;
   /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
   /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
@@ -398,11 +401,12 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
-  .nav { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 4px; position: sticky; top: 0; z-index: 20; align-self: stretch; height: auto; overflow: visible; }
+  /* Links und rechts wie die Arbeitsfläche (`--main-pad-x`): Marke und Menüknopf fluchten mit den Karten darunter */
+  .nav { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 8px var(--main-pad-x); gap: 4px; position: sticky; top: 0; z-index: 20; align-self: stretch; height: auto; overflow: visible; }
   /* Am Handy nimmt der Firmenname eine Zeile unter „Haben“ (22 + 16px), damit die Leiste --nav-height hoch bleibt;
      er wird gekürzt */
   /* Rechts 8px Abstand zum Menüknopf */
-  .brand { padding: 0 8px 0 12px; flex: 1 1 0; min-width: 0; }
+  .brand { padding: 0 8px 0 0; flex: 1 1 0; min-width: 0; }
   .brand-mark, .brand-logo { width: 36px; height: 36px; border-radius: 9px; }
   .brand-mark { font-size: 21px; }
   .brand-text { line-height: 22px; }
@@ -1123,7 +1127,7 @@ section.elster-zu { gap: 4px; }
 .banner-warn { background: var(--warn-soft); color: var(--warn-ink); }
 .banner-ok { background: var(--accent-soft); color: var(--accent-ink); }
 .banner-danger { background: var(--danger-soft); color: var(--danger-ink); }
-.banner a:not(.btn) { color: inherit; font-weight: 500; }
+.banner a:not(.btn), .banner .link-button { color: inherit; font-weight: 500; }
 /* Hinweis mit Aktion (#1951): der Text links, der Knopf rechts daneben, auch am Handy; der Text bricht um, der Knopf nicht */
 .banner-aktion { align-items: center; }
 .banner-aktion > :not(svg, .btn) { flex: 1; min-width: 0; }
@@ -1146,6 +1150,14 @@ section.elster-zu { gap: 4px; }
 .todo-body { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; }
 .todo-title { font-weight: 500; }
 .todo-action { font-size: 13px; color: var(--link); font-weight: 500; }
+/* Am Handy steht der Punkt an der Innenkante der Karte wie ihr Titel, „n weitere“ und „Alle n …“ darunter ebenso; die Fläche beim
+   Überfahren reicht 8px in den Innenabstand */
+@media (max-width: 640px) {
+  .todo { margin-inline: -8px; padding-inline: 8px; }
+  .todo-zeile .todo { margin-right: 0; }
+  .card:has(.todo) .trimmed-more { width: calc(100% + 16px); margin-inline: -8px; padding-inline: 8px; }
+  .card:has(.todo) .trimmed-all { margin-inline: 0; }
+}
 /* Gekürzte Liste (TrimmedList, DESIGN.md, Aufklappen): „n weitere“ als Zeile der Liste mit Pfeil wie EinklappAbschnitt,
    „Alle n …“ als Link, der den Dialog öffnet */
 .trimmed-more { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--link); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
@@ -1396,6 +1408,12 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   :where([data-nav="collapsed"]) .editor-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   :where([data-nav="collapsed"]) .editor-grid > :is(.pdf-vorschau, .doc-image) { position: sticky; top: calc(var(--below-head) + 16px); }
 }
+/* Serie: keine Belegansicht, neben dem Formular nur die nächste Rechnung und die erzeugten Rechnungen, und das erst, wenn
+   die Positionen daneben noch in einer Reihe stehen (Karte ab EINZEILIG_AB); schmaler stehen sie unter dem Formular */
+@media (min-width: 1201px) { .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1033px) { :where([data-nav="collapsed"]) .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1440px) { :where([data-nav="collapsed"]) .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (min-width: 1600px) { .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
 /* Vorschau der Belegeditoren (#357): angeheftet als zweite Spalte, sonst hat das Formular die volle Breite. Die
    Mindestbreiten sind FORM_MIN_WIDTH und PREVIEW_MIN_WIDTH aus lib/vorschau.ts; darunter bietet der Editor kein Anheften an */
 /* clip statt hidden: kein Scrollbereich, die Vorschau bleibt sticky; die Fahrt von rechts zieht die Seite nicht in die Breite */
@@ -1571,7 +1589,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 :is(.positionen-beleg-rahmen, .positionen) .line-header > .griff-platz { display: none; }
 /* Ohne Fläche kein Innenabstand: Art.-Nr., Überschrift und „Position hinzufügen“ stehen in einer Flucht mit „Positionen“,
    die Punkte des Griffs wie das „+“ der leisen Knöpfe auf derselben Kante, die Mülleimer am rechten Rand der Karte (#355) */
-.positionen-beleg-rahmen .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 0; }
+.positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) { padding: 0; border-top: 0; }
 :is(.positionen-beleg-rahmen, .positionen) .line-header > :first-child:not(:empty, .line-number) { margin-left: calc((16px - var(--control-h)) / 2); margin-right: calc((24px - var(--control-h)) / 2); }
 .line-row.with-discount .line-title { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr); align-items: start; }
 .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr) minmax(11em, 16em); }
@@ -1583,7 +1601,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Knöpfe der Position: ⋯, dann der Mülleimer */
 .line-row.with-discount { grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.line-row.head > .line-main { display: none; }
 .line-zahlen { display: grid; grid-template-columns: minmax(132px, 1.3fr) minmax(96px, 1fr) minmax(84px, 0.7fr) minmax(80px, 0.8fr) minmax(96px, 1fr); gap: 8px; align-items: center; }
 /* Zwei Felder in einem Rahmen (ComboField), etwa Menge und Einheit: Die innere Kante teilen sie, das Feld mit Fokus liegt oben */
 .combo-field { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
@@ -1632,9 +1649,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-row.line-subtotal-row > .line-subtotal { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--betrag-einzug) 0 0; border-top: 0; }
 @media (pointer: fine) { .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { --control-h: 28px; } }
 .positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { display: flex; flex-direction: column; align-items: flex-end; }
-/* Rechnung und Angebot: Eine Position hat keine Fläche, die Linie mit ihrer Nummer trennt sie von der vorigen. Breit steht
-   sie in einer Reihe; die Beschreibung reicht dort unter den Zahlen bis zum Betrag, wie auf dem Blatt, aber nicht unter die Knöpfe */
-.positionen-beleg-rahmen .line-row.with-discount:not(.head, .line-group-head, .line-subtotal-row) { padding: 0 0 4px; border-radius: 0; background: none; --control-border: inherit; }
+/* Eine Position hat keine Fläche, die Linie mit ihrer Nummer trennt sie von der vorigen. Breit steht sie in einer Reihe;
+   die Beschreibung reicht dort unter den Zahlen bis zum Betrag, wie auf dem Blatt, aber nicht unter die Knöpfe */
+.positionen-beleg-rahmen .line-row.with-discount:not(.line-group-head, .line-subtotal-row) { padding: 0 0 4px; border-top: 0; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-title > .line-unter-name { margin-right: calc(-1 * (var(--zahlen-ohne-knoepfe) + 16px)); }
 /* Schmal mit Namen: Menge mit Einheit, Einzelpreis, USt und Rabatt in einer Reihe, dahinter die Knöpfe; der Betrag
    darunter rechtsbündig unter dem Rabatt */
@@ -1654,6 +1671,12 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(2) { grid-column: span 2; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(3) { grid-column: 1 / span 3; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(4) { grid-column: span 3; }
+/* Serie und Auftragsbestätigung haben keinen Rabatt: eine Spalte weniger, der Betrag schmal und am Handy in eigener Zeile */
+.positionen-beleg-rahmen[data-breite="breit"]:has(.line-zahlen-ohne-rabatt) { --zahlen-ohne-knoepfe: 508px; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-zahlen-ohne-rabatt { grid-template-columns: 160px 120px 84px 120px; }
+.positionen-beleg-rahmen[data-breite="mittel"] .line-zahlen-ohne-rabatt { grid-template-columns: minmax(160px, 184px) minmax(96px, 1fr) minmax(84px, 0.7fr) minmax(120px, 1fr); }
+.positionen-beleg-rahmen[data-breite="schmal"] .line-zahlen-ohne-rabatt { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.8fr); }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row .line-zahlen-ohne-rabatt > .line-net { grid-row: auto; grid-column: 1 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-net { grid-column: 1 / -1; }
 /* Fremde Währung: Der Code im Preisfeld („CHF“) nimmt 44 px; ein Drittel der Reihe bliebe bei 320 px für den Betrag zu
    schmal. Menge und Einheit dann allein in der ersten Reihe, Preis und USt halb, Rabatt darunter */
@@ -1676,10 +1699,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-unter-name { grid-column: -2 / -1; }
 .line-row .line-title > .line-unter-name:empty { display: none; }
 .line-unter-name > .line-add { margin-left: -8px; }
-/* Griff zum Verschieben vorn in der Zeile (#358): Ziehen verschiebt, ein Klick öffnet „Nach oben“/„Nach unten“ (useSortableList) */
-.line-row .line-title.with-griff { --griff-spalte: 40px; }
-/* Nummer im Angebot (1, 1a) und gegliedert (2.1a, #2259), wie die Spalte „Pos.“ im PDF (#358) */
-.line-row .line-title.with-nummer { --nummer-spalte: 3em; }
 .line-number { align-self: center; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Kopfzeile einer Gruppe (#2259): Griff, Nummer und Überschrift in einer Reihe; die Zwischensumme als letzte Zeile der Gruppe */
 .line-row.line-group-head { display: flex; align-items: center; gap: 8px; }
@@ -1701,8 +1720,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
-/* Fehler je Feld der Position untereinander unter der Zeile (LineMessages) */
-.line-row > .line-errors { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
 /* Gliederung (#2084): Überschrift als Feld über der Position, Hinweis und Zwischensumme darunter; der Betrag der
    Zwischensumme steht unter dem Betrag der Position */
 .line-row > .line-heading { grid-column: 1 / -1; font-weight: 600; }
@@ -1710,12 +1727,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Angebot (#358): Alternativen eingerückt unter ihrer Hauptposition; was nicht zur Summe zählt, gedämpft und kursiv,
    dazu ein Text, damit es nicht nur an der Farbe hängt (WCAG 1.4.1) */
 .line-row.line-alternative { margin-left: 32px; }
-/* Jede Position als leicht getönte Fläche (#2343), aus Schrift und Karte gemischt: hell etwas dunkler, dunkel etwas heller
-   als die Karte. Auf der Fläche und dem Kopf einer Gruppe mischt sich Schrift in den Rahmen der Felder, damit er 3 : 1 hält
-   (theme-kontrast.test.ts). Überschrift, Zwischensumme und Spaltenkopf stehen ohne Fläche und Linie auf der Karte. */
-.line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 12px; border-top: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
-.line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 12px; border-top: 0; }
-.line-row.line-group-head, .line-row.line-subtotal-row { padding-block: 0; }
 /* Gruppe (#2259): Der Rahmen von der Überschrift bis zur Zwischensumme zeigt, was der Griff der Überschrift mitnimmt. Er
    erscheint erst beim Zeigen auf die Überschrift, bei Fokus darin und beim Ziehen (LineRows, #355); als Linie
    außerhalb der Blöcke, damit dabei nichts springt. Die Blöcke stehen 12px auseinander: je Seite 6px Linie dazwischen */
@@ -1747,30 +1758,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Rand (1 px) und Innenabstand (8 px) eines Felds: Beträge stehen bündig mit dem Text in den Feldern darüber */
 .line-row { --betrag-einzug: 9px; }
 .line-row .line-net { align-items: flex-end; padding: 0 var(--betrag-einzug); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.line-row.head { padding: 0 0 6px; padding-inline: 12px; border-top: 0; font-size: 13px; color: var(--muted); }
-/* Kopfzeile bündig mit dem Text in den Feldern: Rand (1px) und Innenabstand (8px) */
-.line-row.head > div:not(.line-main, .line-zahlen), .line-row.head .line-zahlen > div { padding: 0 var(--betrag-einzug); }
-.line-row.head .num { text-align: right; font-family: var(--sans); font-size: 13px; }
 .line-actions { display: flex; gap: 8px; justify-content: flex-end; }
 /* Unvollständige Position: Ihr Betrag zählt noch nicht zur Summe */
 .line-row .line-net.line-net-offen { font-weight: 400; color: var(--muted); }
 @media (max-width: 720px) {
-  /* Handy: zwei Spalten, jedes Feld mit seinem Namen darüber; der Betrag sieht aus wie die Felder daneben */
-  .line-row:not(.with-discount) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 10px; }
-  .line-row.head:not(.with-discount) { display: none; }
-  .line-row:not(.with-discount) .line-cell-label { display: block; }
-  .line-row:not(.with-discount) > .line-net { align-items: stretch; padding: 0; }
-  .line-row:not(.with-discount) .line-net-value { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-height: var(--control-h); }
-  .line-row > .line-actions { align-self: end; }
   .line-row > .line-subtotal { padding-right: 0; padding-left: 0; }
   .line-row.line-alternative { margin-left: 16px; }
-  /* Am Handy weniger Innenabstand, damit die Bezeichnung in Fläche und Rahmen lesbar breit bleibt */
-  .line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 8px; }
   .sortable-block { --gruppe-rand: 8px; }
-  .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
-  .line-row:is(.line-optional, .line-alternative) > .line-net { text-align: left; }
-  .line-row > .line-title, .line-row > .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) 6.5em minmax(0, 1fr); }
-  .line-row > .line-title.with-kind > .line-kind { grid-column: 1 / -1; }
 }
 textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--control-border); border-radius: 8px; color: var(--ink); background-color: var(--surface); resize: vertical; min-height: 72px; }
 /* Ein Feld mit Fehler hat den Rahmen in --danger-ink, gleich welches Bauteil (DESIGN.md › Felder); die Meldung am Feld
@@ -1837,6 +1831,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Belege */
 .dropzone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--line-strong); border-radius: 12px; color: var(--ink-2); background: var(--ground); }
 .dropzone.dragging { border-color: var(--accent); background: var(--accent-tint); }
+/* Am Handy zieht niemand Dateien hinein: ohne gestrichelte Fläche in der Karte, der Text nimmt deren ganze Breite */
+@media (max-width: 640px) and (pointer: coarse) { .dropzone { padding: 4px 0 0; border: 0; background: none; } }
 .upload-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .bank-abruf-ausnahme { flex-direction: column; gap: 8px; }
 /* Vorschau der Spaltenzuordnung (BankCsvZuordnung): Liste statt Tabelle, damit sie am Handy nicht seitlich scrollt */
@@ -1849,16 +1845,18 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .document-cols .status, .document-cols .status-label { max-width: 100%; }
 .document-cols .status-detail { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Belege neu auslesen (#1735): Markierfelder wie bei den Vorschlägen der Bankliste (#1440), links eine Spalte von 28 px; Linie
-   und Hover liegen auf dem Umschlag, der Link beginnt rechts der Spalte */
-.card:has(.doc-check) .doc-wrap { display: grid; grid-template-columns: 28px minmax(0, 1fr); border-top: 1px solid var(--line-soft); }
+.nowrap { white-space: nowrap; }
+/* Belege neu auslesen (#1735): Markierfelder wie bei den Vorschlägen der Bankliste (#1440); die Karte hat ihren Innenabstand,
+   das Kästchen steht vorn in `--check-spalte` an der Innenkante. Linie und Hover liegen auf dem Umschlag, der Link beginnt
+   rechts der Spalte */
+.card:has(.doc-check) .doc-wrap { display: grid; grid-template-columns: var(--check-spalte) minmax(0, 1fr); border-top: 1px solid var(--line-soft); }
 .card:has(.doc-check) .doc-wrap:hover { background: var(--ground); }
-.doc-wrap > .doc-check { grid-column: 1; grid-row: 1; align-self: start; display: flex; justify-content: center; padding-top: 12px; }
+.doc-wrap > .doc-check { grid-column: 1; grid-row: 1; align-self: start; display: flex; padding-top: 12px; }
 .doc-check input { margin: 0; }
 .doc-wrap > .table-row { grid-column: 2; grid-row: 1; }
 .card:has(.doc-check) .doc-wrap > .table-row { border-top: 0; padding-left: 8px; }
 .card:has(.doc-check) .doc-wrap > a.table-row:hover { background: none; }
-.card:has(.doc-check) .table-row.head.document-cols { padding-left: 36px; }
+.card:has(.doc-check) .table-row.head.document-cols { padding-left: calc(var(--check-spalte) + 8px); }
 .auslesung-leiste { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .auslesung-leiste > .banner { flex-basis: 100%; }
 .camera-only { display: none; }
@@ -2039,6 +2037,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
+.editor-kopf-grid[data-breite="breit"] > .ek-halb { grid-column: span 3; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
    stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
    minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
@@ -2046,6 +2045,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 @media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
+  .editor-kopf-grid:not([data-breite]) > .ek-halb { grid-column: span 3; }
 }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
@@ -2059,6 +2059,11 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* Der Pfeil steht im Innenabstand: Titel und eine umgebrochene Auskunft beginnen an derselben Kante (24px = Pfeil 12 + Abstand 12) */
 .accordion > .form-section-zu > details > summary { padding-left: 48px; }
 .accordion > .form-section-zu > details > summary::before { margin-left: -24px; }
+/* Die Zeile reicht bis an die Linie der Karte: Fokusring nach innen, sonst schneidet ihn die Karte oder `.preview-layout` (overflow-x: clip)
+   ab. Die erste und eine eingeklappte letzte Zeile runden ihre Ecken wie die Karte innen (12px minus 1px Linie), der Ring folgt ihnen */
+.card.accordion > .form-section-zu > details > summary:focus-visible { outline-offset: -2px; }
+.card.accordion > .form-section-zu:first-child > details > summary { border-radius: 11px 11px 0 0; }
+.card.accordion > .form-section-zu:last-child > details:not([open]) > summary { border-bottom-left-radius: 11px; border-bottom-right-radius: 11px; }
 .accordion .form-section-kurz { color: var(--muted); }
 .accordion .form-section-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 20px; }
 /* Am Handy wie jeder eingeklappte Abschnitt der Innenabstand der Karte (`--card-pad`): Pfeil und Felder an derselben Kante */
@@ -2219,13 +2224,14 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .main > .filter-leiste { margin-bottom: -8px; }
 .filter-leiste > .filter-suche { flex: 1 1 240px; max-width: 360px; }
 .filter-leiste > .filter-konto { width: 160px; }
-.filter-leiste > .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+/* Die Chips rollen in ihrer Reihe; 4px Rand rundum, damit der Fokusring (2px Abstand, 2px breit) nicht abgeschnitten wird */
+.filter-leiste > .chip-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px; padding: 4px; }
 .filter-leiste > .chip-row > .chip { flex: none; min-height: 32px; padding: 0 12px; }
 .filter-zaehler { margin: 0 0 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
 @media (max-width: 640px) {
   .filter-leiste > .filter-suche { flex-basis: 100%; max-width: none; }
   .filter-leiste > .field:not(.filter-suche) { flex: 1 1 0; min-width: 0; }
-  .filter-leiste > .chip-row { flex-basis: 100%; }
+  .filter-leiste > .chip-row { flex-basis: calc(100% + 8px); }
   .filter-leiste > .zeitraum-picker { flex-basis: 100%; width: auto; }
   .filter-zaehler { flex-basis: 100%; text-align: right; white-space: normal; }
 }
@@ -2238,25 +2244,29 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .sort-head.num { justify-content: flex-end; }
 .sort-head:hover { color: var(--ink); }
 .sort-head.aktiv { color: var(--ink); font-weight: 500; }
-/* Vorschläge bestätigen (#1440): Mit Markierfeldern hat jede Zeile links eine Spalte von 28 px für das Kästchen (`.row-check` wie
-   in den anderen Listen). Zeilenlinie, Hover und die Markierung der gewählten Zeile liegen auf dem Umschlag, der Link beginnt
-   rechts der Spalte: Keine Fläche reicht näher als 14 px an die Mitte des Kästchens, das erfüllt WCAG 2.2 (2.5.8) über den
-   Abstand. Kopf und Zeilen bleiben bündig. Die gewählte Zeile trägt Tönung und Kontur auf dem Umschlag, die Kontur umschließt
+/* Vorschläge bestätigen (#1440): Mit Markierfeldern hat jede Zeile links eine Spalte für das Kästchen (`.row-check` wie in den
+   anderen Listen). Die Karte hat keinen Innenabstand, die Zeilen rücken um `--card-pad` ein; die Spalte ist deshalb
+   `--card-pad` plus `--check-spalte` breit, das Kästchen steht an der Innenkante. Zeilenlinie, Hover und die Markierung der
+   gewählten Zeile liegen auf dem Umschlag, der Link beginnt rechts der Spalte: Keine Fläche reicht näher als 15 px an die Mitte
+   des Kästchens, das erfüllt WCAG 2.2 (2.5.8) über den Abstand. Kopf und Zeilen bleiben bündig. Die gewählte Zeile trägt Tönung und Kontur auf dem Umschlag, die Kontur umschließt
    das Kästchen; der Link trägt sie dann nicht noch einmal. */
-.card:has(.tx-check) .tx-wrap { display: grid; grid-template-columns: 28px minmax(0, 1fr); border-top: 1px solid var(--line-soft); }
+.card:has(.tx-check) .tx-wrap { display: grid; grid-template-columns: calc(var(--card-pad) + var(--check-spalte)) minmax(0, 1fr); border-top: 1px solid var(--line-soft); }
 .card:has(.tx-check) .tx-wrap:hover { background: var(--ground); }
 .card:has(.tx-check) .tx-wrap:has(> .tx-row.selected) { background: var(--accent-tint); outline: 1px solid var(--accent); outline-offset: -1px; }
-.tx-wrap > .tx-check { grid-column: 1; grid-row: 1; align-self: start; display: flex; justify-content: center; padding-top: 12px; }
+.tx-wrap > .tx-check { grid-column: 1; grid-row: 1; align-self: start; display: flex; padding: 12px 0 0 var(--card-pad); }
 .tx-check input { margin: 0; }
 .tx-wrap > .tx-row { grid-column: 2; grid-row: 1; }
 .card:has(.tx-check) .tx-wrap > .tx-row { border-top: 0; }
 .card:has(.tx-check) .tx-wrap > .tx-row:is(:hover, .selected) { background: none; }
 .card:has(.tx-check) .tx-wrap > .tx-row.selected:not(:focus-visible) { outline: none; }
-.card:has(.tx-check) .tx-wrap .tx-cols { padding-left: 8px; }
-.card:has(.tx-check) .table-row.head.tx-cols { padding-left: 36px; }
+/* 4px nach der Spalte: Der Text der Zeilen beginnt wie „alle markieren“ darüber 28px hinter der Kante des Kästchens (18 + 10) */
+.card:has(.tx-check) .tx-wrap .tx-cols { padding-left: 4px; }
+.card:has(.tx-check) .table-row.head.tx-cols { padding-left: calc(var(--card-pad) + var(--check-spalte) + 4px); }
 @media (min-width: 761px) {
   .card:has(.tx-check) .tx-cols { grid-template-columns: 84px minmax(0, 1fr) 112px 112px; }
 }
+/* Das Kästchen „alle markieren“ ohne den Rand des Browsers: an der Innenkante wie die Kästchen der Zeilen darunter */
+.tx-confirm-bar > .checkbox input { margin-inline: 0; }
 .tx-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px var(--card-pad) 8px; }
 .tx-fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; padding: 4px var(--card-pad) 8px; }
 /* Im Filter „Offen“ steht „Nächsten offenen“ allein, weiter rechts */
@@ -2471,6 +2481,7 @@ button.fund-eintrag { cursor: pointer; }
 /* Knopf, der wie ein Link aussieht (z. B. „per E-Mail“ in Listen) */
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); text-decoration: underline; cursor: pointer; }
 .link-button:hover { color: var(--link-hover); }
+.banner .link-button:hover { color: inherit; }
 
 /* Zwischenüberschrift in Formularen (Fieldset-Legenden), gleiche Rolle überall gleich groß */
 .subhead { font-size: 14px; font-weight: 600; padding: 0; margin: 8px 0 8px; color: var(--ink); }

@@ -109,3 +109,157 @@ test("Bei 320 px rollt keine Seite mit Karten seitlich", async ({ page }) => {
     expect(breite, `${pfad} rollt seitlich`).toBeLessThanOrEqual(0);
   }
 });
+
+/** Innenkante der Karte um `el`: linker Rand plus Linie und `--card-pad`, auch in Listenkarten ohne eigenen Innenabstand, deren
+ * Zeilen selbst einrücken. Als Skript für page.evaluate */
+const INNENKANTE = `window.innenkante = (el) => {
+  const karte = el.closest(".card");
+  const stil = getComputedStyle(karte);
+  return karte.getBoundingClientRect().left + parseFloat(stil.borderLeftWidth) + parseFloat(stil.getPropertyValue("--card-pad"));
+}`;
+type MitKante = Window & { innenkante: (el: Element) => number };
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(INNENKANTE);
+});
+
+for (const breite of [375, 700]) {
+  test(`Navigationsleiste bei ${breite} px: Marke und Menüknopf fluchten mit den Karten`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 812 });
+    await oeffnen(page, "/bank");
+    const m = await page.evaluate(() => {
+      const karte = document.querySelector(".main .card")!.getBoundingClientRect();
+      const marke = document.querySelector(".nav .brand :is(.brand-mark, .brand-logo)")!.getBoundingClientRect();
+      const menue = document.querySelector(".nav .nav-toggle")!.getBoundingClientRect();
+      return { links: Math.round(marke.left - karte.left), rechts: Math.round(menue.right - karte.right) };
+    });
+    expect(m, "Marke links und Menüknopf rechts an der Kante der Karte").toEqual({ links: 0, rechts: 0 });
+  });
+}
+
+for (const breite of [375, 1280]) {
+  test(`Umsätze bei ${breite} px: Kästchen der Vorschläge und „alle markieren“ an der Innenkante, Kopf bündig mit den Zeilen`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 812 });
+    await oeffnen(page, "/bank");
+    const kaestchen = page.locator(".tx-wrap > .tx-check input").first();
+    await expect(kaestchen).toBeVisible();
+    const m = await kaestchen.evaluate((input) => {
+      const karte = input.closest(".card")!;
+      const zeile = input.closest(".tx-wrap")!.querySelector(".tx-row > *")!;
+      const kopf = karte.querySelector(".table-row.head.tx-cols > *")!;
+      const box = input.getBoundingClientRect();
+      const ziel = input.closest(".tx-wrap")!.querySelector(".tx-row")!.getBoundingClientRect();
+      const alle = karte.querySelector(".tx-confirm-bar > .checkbox input")!.getBoundingClientRect();
+      const alleText = karte.querySelector(".tx-confirm-bar > .checkbox span")!.getBoundingClientRect();
+      return {
+        kaestchen: Math.round(box.left - (window as unknown as MitKante).innenkante(input)),
+        alle: Math.round(alle.left - box.left),
+        // Der Text der Zeile beginnt wie der von „alle markieren“
+        text: Math.round(ziel.left + Number.parseFloat(getComputedStyle(input.closest(".tx-wrap")!.querySelector(".tx-row")!).paddingLeft) - alleText.left),
+        kopf: Math.round(kopf.getBoundingClientRect().left - zeile.getBoundingClientRect().left),
+        // WCAG 2.2 (2.5.8): die Zeile beginnt mindestens 12 px rechts der Mitte des Kästchens
+        abstand: ziel.left - (box.left + box.width / 2) >= 12,
+      };
+    });
+    expect(m).toEqual({ kaestchen: 0, alle: 0, text: 0, kopf: 0, abstand: true });
+  });
+}
+
+test("Am Handy: Referenz der Überweisung in Monospace auf einer Zeile, Punkte in „Zu erledigen“ und Ablage an der Innenkante", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await oeffnen(page, "/belege");
+  const ablage = await page.locator(".dropzone").evaluate((zone) => {
+    const wort = [...zone.querySelectorAll(".nowrap")].find((el) => el.textContent === "E-Rechnungen")!;
+    return {
+      links: Math.round(zone.getBoundingClientRect().left - (window as unknown as MitKante).innenkante(zone)),
+      linie: getComputedStyle(zone).borderTopStyle,
+      zeilen: wort.getClientRects().length,
+    };
+  });
+  expect(ablage, "ohne gestrichelte Fläche, „E-Rechnungen“ ungetrennt").toEqual({ links: 0, linie: "none", zeilen: 1 });
+
+  await page
+    .getByRole("link", { name: /Funknetz Mobil/ })
+    .first()
+    .click();
+  const referenz = page.locator(".banner").filter({ hasText: "Überweisung erzeugt" }).locator(".mono");
+  await expect(referenz).toHaveText(/^HABEN-/);
+  const r = await referenz.evaluate((el) => ({
+    zeilen: el.getClientRects().length,
+    schrift: getComputedStyle(el).fontFamily === getComputedStyle(document.documentElement).getPropertyValue("--mono").trim(),
+  }));
+  expect(r, "Referenz ohne Umbruch in --mono").toEqual({ zeilen: 1, schrift: true });
+
+  // Die Nummer im Vorschlag einer Umsatzzeile bricht nicht am Bindestrich um („Rechnung 2026-“ / „003“)
+  await oeffnen(page, "/bank");
+  const vorschlag = page.locator(".tx-row").filter({ hasText: "Vorschlag: Rechnung" }).first();
+  await expect(vorschlag).toBeVisible();
+  const nummerZeilen = await vorschlag.evaluate((zeile) => {
+    const text = zeile.textContent ?? "";
+    const nummer = /Rechnung (\d{4}-\d+)/.exec(text)?.[1];
+    if (!nummer) return -1;
+    const lauf = document.createTreeWalker(zeile, NodeFilter.SHOW_TEXT);
+    for (let knoten = lauf.nextNode(); knoten; knoten = lauf.nextNode()) {
+      const stelle = knoten.textContent!.indexOf(nummer);
+      if (stelle < 0) continue;
+      const bereich = document.createRange();
+      bereich.setStart(knoten, stelle);
+      bereich.setEnd(knoten, stelle + nummer.length);
+      return new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size;
+    }
+    return -1;
+  });
+  expect(nummerZeilen, "Nummer im Vorschlag auf einer Zeile").toBe(1);
+
+  await oeffnen(page, "/");
+  const punkte = await page
+    .locator('section[aria-labelledby="todo-heading"] .todo-dot')
+    .evaluateAll((dots) => dots.map((dot) => Math.round(dot.getBoundingClientRect().left - (window as unknown as MitKante).innenkante(dot))));
+  expect(punkte.length).toBeGreaterThan(0);
+  expect(punkte, "Punkte an der Innenkante").toEqual(punkte.map(() => 0));
+});
+
+/** Der Fokusring (Rahmen plus Abstand und Breite der Kontur) liegt ganz in dem Vorfahren, der seitlich abschneidet */
+async function ringSichtbar(page: Page) {
+  return page.evaluate(() => {
+    const el = document.activeElement!;
+    const stil = getComputedStyle(el);
+    const aussen = Number.parseFloat(stil.outlineOffset) + Number.parseFloat(stil.outlineWidth);
+    const ring = el.getBoundingClientRect();
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX === "visible") continue;
+      const r = p.getBoundingClientRect();
+      return (
+        ring.left - aussen >= r.left - 0.5 && ring.right + aussen <= r.right + 0.5 && ring.top - aussen >= r.top - 0.5 && ring.bottom + aussen <= r.bottom + 0.5
+      );
+    }
+    return true;
+  });
+}
+
+test("Am Handy schneidet nichts den Fokusring der Chips und der Zeilen im Accordion ab", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const pfad of ["/belege", "/bank"]) {
+    await oeffnen(page, pfad);
+    const chip = page.locator(".filter-leiste .chip-row .chip").first();
+    await chip.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(chip).toBeFocused();
+    expect(await ringSichtbar(page), `${pfad}: Ring des ersten Chips`).toBe(true);
+  }
+  await oeffnen(page, "/rechnungen/neu");
+  const zeile = page.locator(".card.accordion > .form-section-zu > details > summary").first();
+  await zeile.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(zeile).toBeFocused();
+  expect(await ringSichtbar(page), "Ring der Zeile im Accordion").toBe(true);
+  // Die erste Zeile rundet oben wie die Karte innen, damit der Ring nach innen nicht eckig in ihrer Ecke steht
+  const ecken = await zeile.evaluate((el) => {
+    const karte = getComputedStyle(el.closest(".card")!);
+    const innen = Number.parseFloat(karte.borderTopLeftRadius) - Number.parseFloat(karte.borderTopWidth);
+    const stil = getComputedStyle(el);
+    return [stil.borderTopLeftRadius, stil.borderTopRightRadius].map((r) => Number.parseFloat(r) - innen);
+  });
+  expect(ecken, "Ecken der ersten Zeile wie die Karte innen").toEqual([0, 0]);
+});
