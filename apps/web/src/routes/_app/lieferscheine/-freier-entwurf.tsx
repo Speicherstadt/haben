@@ -2,7 +2,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
-import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
+import { ContactCombobox, savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import {
   AnschriftFelder,
@@ -14,6 +14,7 @@ import {
   deliveryValues,
 } from "../../../components/DeliveryAddressFields.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { formatDate } from "../../../lib/format.ts";
@@ -40,7 +41,7 @@ const ARTEN = [
   { value: "eingetippt", label: "Empfänger nur für diesen Lieferschein" },
 ] as const;
 
-function useFreierEntwurf(data: Detail) {
+function useFreierEntwurf(data: Detail, frei: Auswahl) {
   const [issueDate, setIssueDate] = useState(data.issueDate);
   const [deliveryDate, setDeliveryDate] = useState(data.deliveryDate);
   const [note, setNote] = useState(data.note);
@@ -48,6 +49,8 @@ function useFreierEntwurf(data: Detail) {
   const [contactId, setContactId] = useState(data.contactId ?? "");
   const [anschrift, setAnschrift] = useState(anschriftWerte(data.recipient));
   const [delivery, setDelivery] = useState(deliveryValues(data.deliveryAddress, data.lieferanschriften));
+  const [neue, setNeue] = useState<ReturnType<typeof savedAsChoice>[]>([]);
+  const contacts = [...frei.contacts, ...neue.filter((n) => !frei.contacts.some((c) => c.id === n.id))];
   const [lines, setLines] = useState(() => (data.lines.length ? data.lines.map(freieZeile) : [freieZeile()]));
   const min = `${ERSTES_JAHR}-01-01`;
   const max = `${LETZTES_JAHR}-12-31`;
@@ -72,7 +75,7 @@ function useFreierEntwurf(data: Detail) {
   });
   return {
     ...{ issueDate, setIssueDate, deliveryDate, setDeliveryDate, note, setNote, art, setArt, contactId, setContactId },
-    ...{ anschrift, setAnschrift, delivery, setDelivery, lines, setLines, min, max, fehler, draft },
+    ...{ anschrift, setAnschrift, delivery, setDelivery, lines, setLines, min, max, fehler, draft, contacts, setNeue },
   };
 }
 
@@ -86,7 +89,7 @@ export function FreierEntwurf({ data, frei }: { data: Detail; frei: Auswahl }) {
   const finalize = useServerFn(finalizeDeliveryNoteDraft);
   const { busy, notice, run } = useAction();
   useFokusNachSperre(busy);
-  const form = useFreierEntwurf(data);
+  const form = useFreierEntwurf(data, frei);
   const check = useSubmitCheck<string>(form.fehler);
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
   // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
@@ -110,7 +113,7 @@ export function FreierEntwurf({ data, frei }: { data: Detail; frei: Auswahl }) {
       await remove({ data: data.id });
       await navigate({ to: "/lieferscheine" });
     });
-  const kunde = form.art === "eingetippt" ? form.anschrift.name : (frei.contacts.find((c) => c.id === form.contactId)?.name ?? "");
+  const kunde = form.art === "eingetippt" ? form.anschrift.name : (form.contacts.find((c) => c.id === form.contactId)?.name ?? "");
   return (
     <form
       ref={check.form}
@@ -124,7 +127,7 @@ export function FreierEntwurf({ data, frei }: { data: Detail; frei: Auswahl }) {
     >
       <NoticeBanner notice={notice} />
       <fieldset className="fieldset-plain stack" disabled={busy}>
-        <Empfaenger form={form} frei={frei} data={data} error={(key) => check.error(key)} />
+        <Empfaenger form={form} data={data} error={(key) => check.error(key)} />
         <div className="form-grid">
           <Field label="Datum" error={check.error("issueDate")}>
             {(control) => <DatumFeld {...control} min={form.min} max={form.max} value={form.issueDate} onChange={form.setIssueDate} required />}
@@ -182,7 +185,9 @@ export function FreierEntwurf({ data, frei }: { data: Detail; frei: Auswahl }) {
 }
 
 /** Kunde aus den Kontakten mit seiner Lieferanschrift, oder Empfänger nur für diesen Lieferschein */
-function Empfaenger({ form, frei, data, error }: { form: Form; frei: Auswahl; data: Detail; error: (key: string) => string | undefined }) {
+function Empfaenger({ form, data, error }: { form: Form; data: Detail; error: (key: string) => string | undefined }) {
+  // Neuer Kontakt im selben Schritt, wie bei der Auftragsbestätigung; er steht danach in der Auswahl
+  const [newName, setNewName] = useState<string | null>(null);
   return (
     <>
       <Optionsfelder label="Lieferschein an" options={ARTEN} value={form.art} onChange={form.setArt} />
@@ -190,7 +195,15 @@ function Empfaenger({ form, frei, data, error }: { form: Form; frei: Auswahl; da
         <>
           <Field label="Kunde" error={error("contact")}>
             {(control) => (
-              <ContactCombobox {...control} rolle="kunde" contacts={frei.contacts} contactId={form.contactId} onChoose={form.setContactId} required />
+              <ContactCombobox
+                {...control}
+                rolle="kunde"
+                contacts={form.contacts}
+                contactId={form.contactId}
+                onChoose={form.setContactId}
+                onCreate={setNewName}
+                required
+              />
             )}
           </Field>
           <DeliveryAddressFields
@@ -207,6 +220,16 @@ function Empfaenger({ form, frei, data, error }: { form: Form; frei: Auswahl; da
           <AnschriftFelder value={form.anschrift} onChange={(patch) => form.setAnschrift((a) => ({ ...a, ...patch }))} error={(key) => error(key)} />
         </div>
       )}
+      <NewContactDialog
+        rolle="kunde"
+        name={newName}
+        onClose={() => setNewName(null)}
+        onPickExisting={form.setContactId}
+        onSaved={(contact) => {
+          form.setNeue((bisher) => [...bisher, savedAsChoice(contact)]);
+          form.setContactId(contact.id);
+        }}
+      />
     </>
   );
 }

@@ -18,7 +18,7 @@ import {
   updateDeliveryNoteDraft,
   updateFreeDeliveryNoteDraft,
 } from "../modules/rechnungen/index.ts";
-import { getContact, listArticles, listContactChoices, listUnits } from "../modules/stammdaten/index.ts";
+import { activeUnitLabels, articleOptions, getContact, listArticles, listContactChoices, listUnits } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -59,23 +59,7 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
 /** Was der Entwurf eines freien Lieferscheins (#390) zur Wahl braucht: Kunden, Einheiten und Artikel */
 async function freiAuswahl() {
   const [contacts, units, articles] = await Promise.all([listContactChoices("kunde"), listUnits(), listArticles()]);
-  return {
-    contacts,
-    units: units.filter((u) => !u.archivedAt).map((u) => u.label),
-    articles: articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten }) => ({
-      id,
-      number,
-      description,
-      detail,
-      descriptionEn,
-      detailEn,
-      unit,
-      unitPrice,
-      taxRate,
-      priceIncludesTax,
-      arbeitskosten,
-    })),
-  };
+  return { contacts, units: activeUnitLabels(units), articles: articleOptions(articles) };
 }
 
 /** Neuer freier Lieferschein ohne Auftragsbestätigung (#390) */

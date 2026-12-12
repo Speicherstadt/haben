@@ -24,8 +24,6 @@ import { deliveryNoteContent } from "./order-documents.ts";
  * nicht mehr zählen. Geliefert zählt nur ein Lieferschein ohne Storno und ohne festgeschriebene Korrektur.
  */
 
-const date = datum;
-
 const lineSchema = z.strictObject({
   position: z.int().min(1).max(10_000).describe("Nummer der Position in der Auftragsbestätigung"),
   quantity: inMillis(z.number().int().min(0).max(1_000_000_000)).describe("Menge dieser Lieferung in Tausendsteln: 1 Stück = 1000"),
@@ -33,8 +31,8 @@ const lineSchema = z.strictObject({
 });
 
 export const deliveryNoteDraftSchema = z.strictObject({
-  issueDate: date,
-  deliveryDate: date,
+  issueDate: datum,
+  deliveryDate: datum,
   note: z.string().max(5000),
   /** fehlt = bleibt, null = die des Kunden */
   deliveryAddress: deliveryAddressSchema.nullable().optional(),

@@ -10,6 +10,7 @@ import {
   durchlaufSeite,
   editorMenue,
   kundeWaehlen,
+  neuenKontaktOeffnen,
   ohneAxeVerstoesse,
   rechnungFestschreiben,
   ueberSchnellsuche,
@@ -375,13 +376,20 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-003$/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("link", { name: "Lieferscheine", exact: true }).first()).toBeVisible();
 
-  // Mit Kunde aus den Kontakten; in der Liste ohne Auftragsbestätigung
+  // Mit einem Kunden, im selben Schritt angelegt; „Z“, damit er in der Auswahl der folgenden Tests hinten steht
   await go("/lieferscheine");
   await page.getByRole("button", { name: "Neuer Lieferschein" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
-  await kundeWaehlen(page);
+  await neuenKontaktOeffnen(page);
+  const kontaktDialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+  await kontaktDialog.getByLabel("Name oder Firma").fill("Zeltverleih Süd GmbH");
+  await kontaktDialog.getByLabel("Ort").fill("Passau");
+  await kontaktDialog.getByRole("button", { name: "Kunden anlegen" }).click();
+  await expect(kontaktDialog).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue("Zeltverleih Süd GmbH · Passau");
   await bezeichnungUndMenge(entwurf, "Vorführgerät", "2");
   await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Zeltverleih Süd GmbH");
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-004$/ })).toBeVisible({ timeout: 30_000 });
   await go("/lieferscheine");

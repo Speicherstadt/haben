@@ -106,6 +106,15 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     });
   });
 
+  it("ändert einen freien Entwurf nicht (422) und löscht ihn wie jeden anderen (#390)", async () => {
+    const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    const patch = await call("PATCH", `/lieferscheine/${id}`, { note: "Neu" });
+    expect(patch.status).toBe(422);
+    expect(await patch.text()).toMatch(/keine Auftragsbestätigung/);
+    expect((await call("DELETE", `/lieferscheine/${id}`)).status).toBe(204);
+    expect((await call("GET", `/lieferscheine/${id}`, undefined, reader)).status).toBe(404);
+  });
+
   it("Akzeptanz: zwei Entwürfe über 5 und 15 von 20, nach dem Festschreiben 20 geliefert und 0 offen", async () => {
     const ab = await bestaetigung();
     const erster = await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 5_000 }] });
