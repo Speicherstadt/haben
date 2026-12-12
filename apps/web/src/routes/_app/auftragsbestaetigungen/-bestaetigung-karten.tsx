@@ -4,6 +4,7 @@ import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.ts
 import { BELEG_PLATZHALTER_LISTE, PlatzhalterListe } from "../../../components/BelegText.tsx";
 import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { bezugKurz } from "../../../components/invoice-editor-abschnitte.ts";
@@ -28,7 +29,7 @@ export function ConfirmationDetails({ form }: { form: ConfirmationFormState }) {
   return (
     <section className="card card-editor" aria-labelledby="auftrag">
       <h2 id="auftrag">Auftragsdaten</h2>
-      <div className="editor-kopf-grid">
+      <EditorHeaderGrid>
         {quote ? (
           <p className="ek-kunde" style={{ margin: 0 }}>
             Aus Angebot{" "}
@@ -67,7 +68,7 @@ export function ConfirmationDetails({ form }: { form: ConfirmationFormState }) {
             </Field>
           </>
         )}
-      </div>
+      </EditorHeaderGrid>
     </section>
   );
 }

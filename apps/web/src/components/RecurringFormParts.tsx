@@ -19,6 +19,7 @@ import { formatDate } from "../lib/format.ts";
 import type { InvoiceFormat } from "../lib/invoice.ts";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
+import { EditorHeaderGrid } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
 import { FormattedText } from "./FormattedText.tsx";
 import type { ParsedLine } from "./RecurringLines.tsx";
@@ -69,7 +70,7 @@ export function RecurringDetails({
   return (
     <section className="card card-editor" aria-labelledby="recurring-basics">
       <h2 id="recurring-basics">Vorlagedaten</h2>
-      <div className="editor-kopf-grid">
+      <EditorHeaderGrid>
         <Field label="Name der Vorlage" error={error("name")} className="ek-halb">
           {(control) => (
             <input
@@ -96,7 +97,7 @@ export function RecurringDetails({
             />
           )}
         </Field>
-      </div>
+      </EditorHeaderGrid>
     </section>
   );
 }
@@ -110,7 +111,7 @@ export function RecurringSchedule({ v, set, error, intervalProblem }: TeilProps 
   return (
     <section className="card card-editor" aria-labelledby="recurring-schedule">
       <h2 id="recurring-schedule">Termine</h2>
-      <div className="editor-kopf-grid">
+      <EditorHeaderGrid>
         <Field
           label="Nächste Rechnung am"
           className="ek-datum"
@@ -178,7 +179,7 @@ export function RecurringSchedule({ v, set, error, intervalProblem }: TeilProps 
             />
           )}
         </Field>
-      </div>
+      </EditorHeaderGrid>
     </section>
   );
 }
