@@ -1,4 +1,4 @@
-import { advanceUsesPayments, CURRENCY_CODE, parseExchangeRate, TAX_TREATMENTS, vatTerritory } from "@haben/core";
+import { advanceUsesPayments, CURRENCY_CODE, TAX_TREATMENTS, vatTerritory } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { searchOptions } from "../lib/combobox.ts";
@@ -166,14 +166,12 @@ const waehrungsName = (code: string) => new Intl.DisplayNames("de", { type: "cur
  */
 function WaehrungFeld({
   value,
-  invalid,
   onChange,
   ...control
 }: {
   id?: string;
   "aria-describedby"?: string | undefined;
   value: string;
-  invalid: boolean;
   onChange: (code: string) => void;
 }) {
   const [getippt, setGetippt] = useState(false);
@@ -185,7 +183,6 @@ function WaehrungFeld({
       name="currency"
       className="combobox-no-arrow waehrung-feld"
       value={value}
-      aria-invalid={invalid}
       onInput={(text) => {
         setGetippt(true);
         onChange(text.toUpperCase().slice(0, 3));
@@ -220,7 +217,7 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
   return (
     <>
       <Field label="Währung" describedBy={foreign ? "invoice-currency-hint" : undefined}>
-        {(control) => <WaehrungFeld {...control} value={currency} invalid={!CURRENCY_CODE.test(currencyCode)} onChange={touch(setCurrency)} />}
+        {(control) => <WaehrungFeld {...control} value={currency} onChange={touch(setCurrency)} />}
       </Field>
       {foreign && withRate && (
         <Field label={<>Kurs: 1 EUR = … {CURRENCY_CODE.test(currencyCode) ? currencyCode : ""}</>} describedBy="invoice-currency-hint">
@@ -233,7 +230,6 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
               value={exchangeRate}
               placeholder="leer = USt-Umrechnungskurs"
               onChange={(e) => touch(setExchangeRate)(e.target.value)}
-              aria-invalid={exchangeRate.trim() !== "" && parseExchangeRate(exchangeRate) === null}
             />
           )}
         </Field>
