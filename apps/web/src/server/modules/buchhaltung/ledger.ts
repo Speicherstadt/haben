@@ -19,7 +19,7 @@ import { loadOwnAccountParents, refreshOwnAccountNames } from "../eigene-konten/
 import { openingAfter } from "./eroeffnung.ts";
 import { accountName, herkunftVerweise } from "./journal.ts";
 import { UserError } from "../../errors.ts";
-import type { Books, Posting } from "./ledger-typen.ts";
+import { BOOKS, type Books, type Posting } from "./ledger-typen.ts";
 
 /*
  * Hauptbuch: einzige Stelle, die ins Journal schreibt (post), dazu Saldenliste und Kontenblatt.
