@@ -13,6 +13,7 @@
  * Eine Quelle, die nicht antwortet oder sich nicht lesen lässt, ist eine Warnung; der Lauf schlägt deshalb nicht fehl. Bleibt eine Norm zwei Läufe
  * hintereinander unerreichbar, wird daraus ein Befund (unerreichbar.ts).
  */
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AUSLANDSPAUSCHALEN_JAHRE } from "../../packages/core/src/auslandspauschalen.ts";
@@ -73,12 +74,22 @@ export async function pruefeAlles(
  */
 const befehlsDaten = (text: string) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 
+/**
+ * Zeilen mit Text von außen, etwa Namen aus der Finanzamtsliste, ohne dass der Runner darin Workflow-Befehle liest: Er
+ * liest außer `::befehl::` am Zeilenanfang auch `##[befehl]` an jeder Stelle einer Zeile. Dazwischen schaltet
+ * `stop-commands` mit einem Wort je Aufruf, das niemand vorher kennt, die Befehle ab (GitHub-Doku, „Stopping and starting
+ * workflow commands“).
+ */
+export function ohneBefehle(zeilen: string[], imWorkflow: boolean): string[] {
+  const wort = randomUUID();
+  return imWorkflow ? [`::stop-commands::${wort}`, ...zeilen, `::${wort}::`] : zeilen;
+}
+
 /** Was der Lauf ausgibt, je Eintrag ein console.log; im Workflow sind Warnungen Workflow-Befehle (`::warning::`) */
 export function ausgabe({ befunde, warnungen }: Ergebnis, imWorkflow: boolean): string[] {
   return [
     ...warnungen.map((w) => (imWorkflow ? `::warning::${befehlsDaten(w)}` : `Warnung: ${w}`)),
-    `\n${befunde.length} Befund(e), ${warnungen.length} Warnung(en)`,
-    ...befunde.map((b) => `\n## ${issueTitel(b)}\n\n${b.text}`),
+    ...ohneBefehle([`\n${befunde.length} Befund(e), ${warnungen.length} Warnung(en)`, ...befunde.map((b) => `\n## ${issueTitel(b)}\n\n${b.text}`)], imWorkflow),
   ];
 }
 
@@ -96,7 +107,8 @@ async function main(argv: readonly string[]): Promise<void> {
   const spiegel = wert(argv, "--spiegel");
   const holen = spiegel ? ausSpiegel(spiegelLeser(spiegel), new Date(), mitWiederholung(fetch)) : mitWiederholung(fetch);
   const { ergebnis, normen: stand, nichtErreichbar } = await pruefeAlles(new Date(), normen, holen, vorher);
-  for (const zeile of ausgabe(ergebnis, process.env.GITHUB_ACTIONS === "true")) console.log(zeile);
+  const imWorkflow = process.env.GITHUB_ACTIONS === "true";
+  for (const zeile of ausgabe(ergebnis, imWorkflow)) console.log(zeile);
 
   // Vor den Issues: Scheitert die GitHub-API, hat der nächste Lauf trotzdem den Stand
   const standDatei = wert(argv, "--stand");
@@ -114,7 +126,9 @@ async function main(argv: readonly string[]): Promise<void> {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY;
   if (!token || !repo) throw new Error("GITHUB_TOKEN und GITHUB_REPOSITORY fehlen; ohne Issues: --trocken");
-  for (const a of await issuesAbgleichen(githubApi(token), repo, ergebnis.befunde)) console.log(`${issueTitel(a.befund)}: ${beschreibeAktion(a)}`);
+  const aktionen = await issuesAbgleichen(githubApi(token), repo, ergebnis.befunde);
+  const zeilen = aktionen.map((a) => `${issueTitel(a.befund)}: ${beschreibeAktion(a)}`);
+  for (const zeile of ohneBefehle(zeilen, imWorkflow)) console.log(zeile);
 }
 
 if (import.meta.main) await main(process.argv.slice(2));

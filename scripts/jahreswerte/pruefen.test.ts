@@ -41,4 +41,15 @@ describe("ausgabe", () => {
     expect(ausgabe(e, true)[0]).toBe("::warning::50 %25 von%0D%0A::error::x");
     expect(ausgabe(e, false)[0]).toBe("Warnung: 50 % von\r\n::error::x");
   });
+
+  it("schaltet die Befehle im Workflow für die Befunde ab, mit einem neuen Wort je Aufruf", () => {
+    const e = { befunde: [{ schluessel: "x", titel: "Titel", text: "Name ##[error]x" }], warnungen: ["kurz weg"] };
+    const zeilen = ausgabe(e, true);
+    const wort = /^::stop-commands::([0-9a-f-]{36})$/.exec(zeilen[1]!)?.[1];
+    expect(zeilen[0]).toBe("::warning::kurz weg");
+    expect(wort).toBeDefined();
+    expect(zeilen.at(-1)).toBe(`::${wort}::`);
+    expect(ausgabe(e, true)[1]).not.toBe(zeilen[1]);
+    expect(ausgabe(e, false).join("\n")).not.toContain("::");
+  });
 });
