@@ -46,10 +46,10 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
 
   it("lässt Kleinunternehmer § 19, eigene Befreiungen und geklärte Auslandsfälle wählen; was die Einstellung ausschließt, steht gesperrt mit Grund darunter", () => {
     expect(selectable(true).sort()).toEqual(["drittland", "eu_sonstige", "kleinunternehmer", "nicht_steuerbar", "reverse_charge", "steuerfrei"]);
-    expect(disabledReason(true).sort()).toEqual(["ausfuhr", "bauleistung_13b", "ig_lieferung", "regulaer"]);
+    expect(disabledReason(true).sort()).toEqual(["ausfuhr", "bauleistung_13b", "ig_lieferung", "regulaer", "steuerfrei_vorsteuer"]);
     // Der Normalfall zuerst, Gesperrtes am Ende seiner Gruppe
     expect(treatmentGroups(true).map((group) => group.options.map((option) => option.value))).toEqual([
-      ["kleinunternehmer", "nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b"],
+      ["kleinunternehmer", "nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b", "steuerfrei_vorsteuer"],
       ["reverse_charge", "eu_sonstige", "ig_lieferung"],
       ["drittland", "ausfuhr"],
     ]);
@@ -160,8 +160,20 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       "regulaer",
       "reverse_charge",
       "steuerfrei",
+      "steuerfrei_vorsteuer",
     ]);
     expect(disabledReason(false)).toEqual(["kleinunternehmer"]);
+  });
+
+  it("Steuerfrei mit Vorsteuerabzug: die Vorschrift aus der Liste setzt einen festen Hinweis, sonst bleibt er frei (#2883)", () => {
+    const hinweis = "Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.";
+    const gewaehlt = render({ treatment: "steuerfrei_vorsteuer", details, exemptionReason: hinweis, kleinunternehmer: false });
+    expect(gewaehlt).toContain('<option value="luftfahrt" selected="">Luftfahrt (§ 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG)</option>');
+    expect(gewaehlt).toContain(`value="${hinweis}"`);
+    expect(gewaehlt).toMatch(/readonly=""/i);
+    const eigen = render({ treatment: "steuerfrei_vorsteuer", details, exemptionReason: "Steuerfrei nach § 4 Nr. 3 UStG.", kleinunternehmer: false });
+    expect(eigen).toContain('<option value="" selected="">Andere Vorschrift (Hinweis selbst eintragen)</option>');
+    expect(eigen).not.toMatch(/readonly/i);
   });
 
   it("nennt in der Auswahl der Befreiungsvorschrift zuerst die Sache, dann den Paragrafen (#1253)", () => {

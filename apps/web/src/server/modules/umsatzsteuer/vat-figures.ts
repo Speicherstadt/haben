@@ -88,7 +88,7 @@ export interface VatFigures {
   kz84: Cents;
   kz85: Cents;
   kz67: Cents;
-  /** Steuerfreie Lieferungen mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr (43) */
+  /** Steuerfreie Umsätze mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr und § 4 Nr. 2 bis 7 (43) */
   kz41: Cents;
   kz43: Cents;
   /** Innergemeinschaftlicher Erwerb: Bemessungsgrundlagen 19 % (89) und 7 % (93) mit der Erwerbsteuer laut Beleg, Vorsteuer (61) */

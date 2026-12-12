@@ -76,6 +76,7 @@ const BEMESSUNG: Record<string, Ziel> = {
   Steuerfrei: { feld: "kz48", seite: "haben" },
   IGL: { feld: "kz41", seite: "haben" },
   Ausfuhr: { feld: "kz43", seite: "haben" },
+  SteuerfreiVSt: { feld: "kz43", seite: "haben" },
   frei: { feld: "steuerfrei", seite: "haben" },
   RC13bEU: { feld: "kz46", seite: "soll" },
   RC13bDrittland: { feld: "kz84", seite: "soll" },

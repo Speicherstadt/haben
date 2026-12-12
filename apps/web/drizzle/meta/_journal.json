@@ -3277,6 +3277,20 @@
       "when": 1796975589948,
       "tag": "0467_ebay_empfang_einrichtung_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 468,
+      "version": "7",
+      "when": 1797011251323,
+      "tag": "0468_steuerfrei_vorsteuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 469,
+      "version": "7",
+      "when": 1797011253591,
+      "tag": "0469_steuerfrei_vorsteuer_trigger",
+      "breakpoints": true
     }
   ]
 }

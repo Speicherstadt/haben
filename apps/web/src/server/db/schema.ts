@@ -374,7 +374,7 @@ export const vatReturns = pgTable(
     kz84: bigint("kz84", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz85: bigint("kz85", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz67: bigint("kz67", { mode: "number" }).$type<Cents>().notNull().default(0),
-    /** Steuerfreie Lieferungen mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr (43) */
+    /** Steuerfreie Umsätze mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr und § 4 Nr. 2 bis 7 (43) */
     kz41: bigint("kz41", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz43: bigint("kz43", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Innergemeinschaftlicher Erwerb: Bemessungsgrundlagen 89/93, Vorsteuer daraus 61 */
@@ -1695,7 +1695,7 @@ export const invoices = pgTable(
      */
     reductionRule: text("reduction_rule", { enum: ["rueckgewaehr"] }),
     /**
-     * Rechnung über § 4 UStG oder Ausfuhr: „leistung“ heißt, Kz 48 bzw. 43 der Voranmeldung zählen sie auch bei Ist im
+     * Rechnung über § 4 UStG (auch Nr. 2 bis 7) oder Ausfuhr: „leistung“ heißt, Kz 48 bzw. 43 der Voranmeldung zählen sie auch bei Ist im
      * Zeitraum der Leistung, Anzahlungen darauf nicht (#1312, Anleitung zur UStVA 2026). Gesetzt beim Festschreiben (Trigger
      * invoices_exempt_rule); leer heißt bisherige Zuordnung wie Kz 81, die vorher festgeschriebene Ketten behalten.
      */
@@ -1773,7 +1773,7 @@ export const invoices = pgTable(
     check("invoices_reduction_rule", sql`${t.reductionRule} is null or (${t.reductionRule} = 'rueckgewaehr' and ${t.kind} <> 'rechnung')`),
     check(
       "invoices_exempt_rule",
-      sql`${t.exemptRule} is null or (${t.exemptRule} = 'leistung' and ${t.kind} = 'rechnung' and ${t.taxTreatment} in ('steuerfrei', 'ausfuhr'))`,
+      sql`${t.exemptRule} is null or (${t.exemptRule} = 'leistung' and ${t.kind} = 'rechnung' and ${t.taxTreatment} in ('steuerfrei', 'ausfuhr', 'steuerfrei_vorsteuer'))`,
     ),
     check(
       "invoices_replaces_invoice",

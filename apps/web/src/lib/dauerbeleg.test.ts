@@ -174,7 +174,7 @@ type Gespeichert = {
 
 function ladenUndSpeichern(gespeichert: Gespeichert[], nachweis: "ausweis" | "kleinbetrag") {
   const formular = gespeichert.map((a, i) => betragszeileAusVorlage(i + 1, a, true, nullNebenBetrag(gespeichert, i)));
-  const fehler = formular.map((_, i) => satzSchonDarueber(formular, i, "telefon"));
+  const fehler = formular.map((_, i) => satzSchonDarueber(formular, i, { gewaehlt: "telefon", geladen: "telefon" }));
   const klein = kleinbetraegeAus(formular);
   // Die Betragszeile kennt am Beleg auch einen eigenen Satz (#696); die Vorlage nimmt wie DauerbelegForm nur 19, 7 und 0 %
   const betraege = formular.map((z, i) => {
@@ -309,18 +309,20 @@ describe("Umgestellte Vorlage laden und unverändert speichern (#1975)", () => {
 
   it("derselbe Satz zweimal in derselben Kategorie bleibt ein Fehler", () => {
     const zeilen = [{ taxRate: 1900, category: "telefon" }, { taxRate: 1900 }];
-    expect(satzSchonDarueber(zeilen, 1, "telefon")).toBe(true);
-    expect(satzSchonDarueber(zeilen, 1, "internet")).toBe(false);
+    expect(satzSchonDarueber(zeilen, 1, { gewaehlt: "telefon", geladen: "telefon" })).toBe(true);
+    expect(satzSchonDarueber(zeilen, 1, { gewaehlt: "internet", geladen: "internet" })).toBe(false);
   });
 
   it("ein Satz ist je Kategorie vergeben, nicht im ganzen Formular (#2816)", () => {
     const zeilen = [{ taxRate: 1900, category: "telefon" }, { taxRate: 1900, category: "internet" }, { taxRate: 700 }];
     // Telefon 19 % und Internet 19 % stehen nebeneinander; eine Zeile ohne eigene Kategorie trägt die der Vorlage
-    expect(satzVergeben(zeilen, "telefon", 1900)).toBe(true);
-    expect(satzVergeben([{ taxRate: 1900, category: "telefon" }], "internet", 1900)).toBe(false);
-    expect(satzVergeben([{ taxRate: 1900 }], "miete", 1900)).toBe(true);
+    expect(satzVergeben(zeilen, { gewaehlt: "telefon", geladen: "telefon" }, 1900)).toBe(true);
+    expect(satzVergeben([{ taxRate: 1900, category: "telefon" }], { gewaehlt: "internet", geladen: "internet" }, 1900)).toBe(false);
+    expect(satzVergeben([{ taxRate: 1900 }], { gewaehlt: "miete", geladen: "miete" }, 1900)).toBe(true);
+    // Die Zeile ohne Kategorie gehört weiter zur Vorlage, auch wenn gerade eine Internetzeile ihren Satz wählt.
+    expect(satzVergeben(zeilen, { gewaehlt: "telefon", geladen: "miete" }, 700, "internet")).toBe(false);
     // Die Zeile selbst zählt nicht: Ihre eigene Auswahl bleibt stehen
-    expect(satzVergeben(zeilen, "telefon", 1900, 0)).toBe(false);
+    expect(satzVergeben(zeilen, { gewaehlt: "telefon", geladen: "telefon" }, 1900, "telefon", 0)).toBe(false);
   });
 });
 
