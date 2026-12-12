@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { literalSpans, parseTextFormatting } from "./text-format.ts";
 
-const elapsed = (f: () => unknown) => {
-  const start = performance.now();
-  f();
-  return performance.now() - start;
-};
+/** Die kürzeste von drei Messungen: Last auf dem Rechner und das erste Übersetzen machen eine Messung nur länger */
+const elapsed = (f: () => unknown) =>
+  Math.min(
+    ...[1, 2, 3].map(() => {
+      const start = performance.now();
+      f();
+      return performance.now() - start;
+    }),
+  );
 const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 const LONG = 100_000;
 
-// Wer jedes Wort einmal liest, braucht für jeden Fall unter 40 ms; die Grenze lässt mehr als Faktor 10 Luft. Wer ein Wort an
-// jeder Stelle bis zu seinem Ende liest, braucht bei diesen Längen mehr als das Doppelte der Grenze.
+// Wer jedes Wort einmal liest, braucht für jeden Fall unter 50 ms, auch neben den übrigen Tests von packages/core; die Grenze
+// lässt Faktor 10 Luft. Wer ein Wort an jeder Stelle bis zu seinem Ende liest, braucht bei diesen Längen mehr als das Doppelte.
 describe("Laufzeit bei langen Wörtern", () => {
   it.each([
     ["Satzzeichen in einem Pfad", `/${".".repeat(LONG - 2)}x`, {}],
