@@ -9,6 +9,171 @@ import { gehe } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 
+test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ page }) => {
+  await page.goto("/bank?filter=alle");
+  await page.waitForLoadState("networkidle");
+  const offen = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
+  const zugeordnet = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const listenAbrufe: string[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"')),
+    (route) => {
+      listenAbrufe.push(route.request().url());
+      return route.abort();
+    },
+  );
+  const details = page.getByRole("region", { name: "Umsatzdetails" });
+  // Per Tastatur, damit kein Überfahren anderer Zeilen etwas vorlädt
+  await offen.focus();
+  await offen.press("Enter");
+  await expect(details.getByRole("heading", { name: "Rheinpixel GmbH", exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const abfragen: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_serverFn/")) abfragen.push(request.url());
+  });
+  for (const [zeile, name] of [
+    [zugeordnet, "Nordwerk Software GmbH"],
+    [offen, "Rheinpixel GmbH"],
+    [zugeordnet, "Nordwerk Software GmbH"],
+  ] as const) {
+    const vorher = abfragen.length;
+    await zeile.focus();
+    await zeile.press("Enter");
+    await expect(details.getByRole("heading", { name, exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    // Höchstens die Details; der Umsatz aus dem Loader braucht keine Abfrage
+    expect(abfragen.length - vorher).toBeLessThanOrEqual(1);
+  }
+  expect(abfragen.length).toBeGreaterThan(0);
+  expect(listenAbrufe).toEqual([]);
+});
+
+/** Hält alle Serverfunktionen an, bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
+async function serverAnhalten(page: import("@playwright/test").Page) {
+  const wartend: import("@playwright/test").Route[] = [];
+  let halten = false;
+  await page.route(
+    (url) => url.pathname.startsWith("/_serverFn/"),
+    (route) => (halten ? void wartend.push(route) : route.continue()),
+  );
+  return {
+    anhalten: () => {
+      halten = true;
+    },
+    freigeben: async () => {
+      halten = false;
+      for (const route of wartend.splice(0)) await route.continue().catch(() => undefined);
+    },
+  };
+}
+
+/** Die ersten vier Umsätze unter „Alle“, der erste aus dem Loader; `gewaehlt` nennt die Stelle des markierten (-1: keiner) */
+async function vierUmsaetze(page: import("@playwright/test").Page) {
+  await page.goto("/bank?filter=alle");
+  await page.waitForLoadState("networkidle");
+  const zeilen = page.locator(".tx-row");
+  expect(await zeilen.count()).toBeGreaterThanOrEqual(4);
+  const ids = await zeilen.evaluateAll((els) => els.slice(0, 4).map((el) => el.id.slice("tx-".length)));
+  await page.goto(`/bank?filter=alle&umsatz=${ids[0]}`);
+  await page.waitForLoadState("networkidle");
+  const gewaehlt = async () => ids.indexOf((await page.locator(".tx-row.selected").getAttribute("id"))?.slice("tx-".length) ?? "");
+  await expect.poll(gewaehlt).toBe(0);
+  await page.locator(`#tx-${ids[0]}`).focus();
+  return { gewaehlt, zeile: (i: number) => page.locator(`#tx-${ids[i]}`) };
+}
+
+test("Review: Während ein zweiter Wechsel lädt, bleibt der zuletzt gewählte Umsatz stehen, nicht der aus dem Loader", async ({ page }) => {
+  const { gewaehlt } = await vierUmsaetze(page);
+  const server = await serverAnhalten(page);
+  await page.keyboard.press("j");
+  await expect.poll(gewaehlt).toBe(1);
+  server.anhalten();
+  await page.keyboard.press("j");
+  // Die Antwort zum dritten Umsatz steht aus: Markiert bleibt der zweite, nicht der erste aus dem Loader
+  await expect.poll(gewaehlt, { timeout: 2_000 }).toBe(1);
+  await server.freigeben();
+  await expect.poll(gewaehlt).toBe(2);
+});
+
+test("Review: Schnelles J springt nicht hinter den zuletzt gewählten Umsatz zurück", async ({ page }) => {
+  const { gewaehlt } = await vierUmsaetze(page);
+  const server = await serverAnhalten(page);
+  await page.keyboard.press("j");
+  await expect.poll(gewaehlt).toBe(1);
+  server.anhalten();
+  // Zweimal J, bevor die Details des dritten Umsatzes da sind: Danach steht mindestens der dritte da, nie wieder der zweite
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await server.freigeben();
+  await page.waitForLoadState("networkidle");
+  await expect.poll(gewaehlt).toBeGreaterThanOrEqual(2);
+});
+
+test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {
+  for (const [breite, hoehe] of [
+    [426, 900],
+    [1100, 900],
+    [1101, 900],
+    [1111, 1218],
+    [1280, 680],
+  ] as const) {
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await page.goto("/bank?filter=alle");
+    if (breite > 1100) {
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(hoehe);
+    }
+    const zeile = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+    const details = page.getByRole("region", { name: "Umsatzdetails" });
+    await zeile.click();
+    await expect(details.getByLabel("Sender", { exact: true })).toHaveValue("Nordwerk Software GmbH");
+    if (breite <= 1100) {
+      // Auch ein erneuter Klick auf denselben Umsatz führt wieder zu den Details.
+      for (const erneut of [false, true]) {
+        if (erneut) await zeile.click();
+        await expect
+          .poll(() =>
+            details.evaluate((element) => {
+              const top = element.getBoundingClientRect().top;
+              const leiste = document.querySelector(".konten-klein")!.getBoundingClientRect().bottom;
+              // Eine kurze Detailkarte kann am Seitenende nicht weiter nach oben scrollen.
+              const amEnde = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+              return top >= leiste && top < window.innerHeight && (top < leiste + 100 || amEnde);
+            }),
+          )
+          .toBe(true);
+      }
+    } else {
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(hoehe);
+      if (hoehe === 680) {
+        const liste = page.getByRole("region", { name: "Umsätze", exact: true });
+        await liste.hover();
+        await page.mouse.wheel(0, 500);
+        await expect.poll(() => liste.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      }
+    }
+  }
+});
+
+test("Ausgewählter Umsatz zeigt seine Angaben in deaktivierten Textfeldern", async ({ page }) => {
+  await page.goto("/bank?filter=alle");
+  const details = page.getByRole("region", { name: "Umsatzdetails" });
+  for (const umsatz of [
+    { name: "Nordwerk Software GmbH", rolle: "Sender", zweck: "Rechnung Softwareentwicklung" },
+    { name: "Funknetz Mobil GmbH", rolle: "Empfänger", zweck: "Mobilfunk MF-0815" },
+  ]) {
+    await page.locator(".tx-row").filter({ hasText: umsatz.name }).click();
+    await expect(details.getByLabel(umsatz.rolle, { exact: true })).toHaveValue(umsatz.name);
+    await expect(details.getByLabel("Verwendungszweck")).toHaveValue(umsatz.zweck);
+    await expect(details.getByLabel("IBAN der Gegenpartei")).toHaveValue("DE02 1001 0010 0006 8201 01");
+    for (const feld of [umsatz.rolle, "Verwendungszweck", "IBAN der Gegenpartei", "Buchungsdatum", "Wertstellung"]) {
+      await expect(details.getByLabel(feld, { exact: true })).toBeDisabled();
+    }
+  }
+});
+
 test("Spaltenköpfe sortieren die Umsatzliste, das Datum steht mit Jahr", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
   const zeilen = page.locator(".tx-row");
@@ -123,12 +288,16 @@ test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adres
   await richtung.getByRole("link", { name: "Abgänge" }).click();
   await expect(page).toHaveURL(/bewegung=abgang/);
   await expect(richtung.getByRole("link", { name: "Abgänge" })).toHaveAttribute("aria-current", "page");
+  await expect(richtung.locator("a.active")).toHaveText(["Abgänge"]);
+  await expect(richtung.locator('a[aria-current="page"]')).toHaveText(["Abgänge"]);
   await expect.poll(() => zeilen.count()).toBeLessThan(alle);
   expect(await zeilen.count()).toBeGreaterThan(0);
   await expect(zeilen.filter({ hasText: zugang })).toHaveCount(0);
 
   await richtung.getByRole("link", { name: "Zugänge" }).click();
   await expect(page).toHaveURL(/bewegung=zugang/);
+  await expect(richtung.locator("a.active")).toHaveText(["Zugänge"]);
+  await expect(richtung.locator('a[aria-current="page"]')).toHaveText(["Zugänge"]);
   await expect(zeilen.first()).toContainText(zugang);
   await expect(zeilen.filter({ hasNotText: zugang })).toHaveCount(0);
 
@@ -138,6 +307,8 @@ test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adres
   await expect(page.getByText("Keine Umsätze.")).toBeVisible();
   await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
   await expect(page).not.toHaveURL(/bewegung=|dublette=/);
+  await expect(richtung.locator("a.active")).toHaveText(["Alle"]);
+  await expect(richtung.locator('a[aria-current="page"]')).toHaveText(["Alle"]);
 });
 
 test("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die Fehlerseite zu zeigen (#1974)", async ({ page }) => {
