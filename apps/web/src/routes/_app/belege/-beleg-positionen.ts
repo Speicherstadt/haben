@@ -1,4 +1,5 @@
 import {
+  bruttoDerEntnahme,
   betraegeAusPositionen,
   formatDecimal,
   parseEuro,
@@ -11,7 +12,7 @@ import {
 } from "@haben/core";
 import { bruttoZerlegen } from "../../../lib/betragszeile.ts";
 import { flaecheAlsAllocation, type FlaecheText } from "./-beleg-flaeche.ts";
-import { anteilVon, bruttoDerEntnahme, entnahme, festAusBetrag, nettoSteuer } from "./-beleg-privatanteil.ts";
+import { anteilVon, entnahme, festAusBetrag, nettoSteuer } from "./-beleg-privatanteil.ts";
 
 /*
  * Positionen des Belegformulars (#1975, docs/adr/belege-positionen.md): je Zeile Kategorie, Beschreibung, Betrag und
@@ -372,7 +373,9 @@ export function positionenFuerSpeichern(positionen: readonly PositionState[], ba
       key: p.key,
       von: null as number | null,
     };
-    if (!privat || (privat.net === 0 && privat.tax === 0)) return [position];
+    // Ein gespeicherter Flächenschlüssel gilt auch dann, wenn sein Teil in Belegwährung auf null rundet.
+    const gespeicherteFlaeche = anteil?.flaeche && anteil.fest;
+    if (!privat || (privat.net === 0 && privat.tax === 0 && !gespeicherteFlaeche)) return [position];
     const teil = {
       category: PRIVATENTNAHME as ExpenseCategory,
       ownAccountId: null,

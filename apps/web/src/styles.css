@@ -91,7 +91,7 @@
   /* Einheitliche Höhe für Eingabefelder, Auswahllisten und Buttons; auf Touch-Geräten 44px als Tippfläche */
   --control-h: 40px;
   /* Fester Seitenkopf: Höhe der Navigation darüber (nur auf dem Handy oben) und des Kopfs selbst.
-     --page-head-height misst usePageHeadHeight; der Wert hier gilt nur, bis die Seite im Browser läuft */
+     --page-head-height misst usePageHeadHeight; der Vorgabewert gilt, bis der Kopf der Seite gemessen ist */
   --nav-height: 0px;
   --page-head-height: 80px;
   --action-bar-height: 0px;
@@ -2444,6 +2444,17 @@ summary { cursor: pointer; min-height: 24px; }
 .frage > .field-hint { margin-bottom: 4px; }
 /* Einstellungen › Bereiche */
 .bereiche-liste { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Die Gruppen der Navigation nebeneinander, gleich breit und so breit, dass „Auftragsbestätigungen“ passt; die Punkte unter dem
+   Schalter der Gruppe eingerückt, feste Punkte (gesperrt) blass wie jedes gesperrte Feld */
+.bereiche-gruppen { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px 32px; align-items: start; }
+.bereiche-gruppe { display: flex; flex-direction: column; gap: 8px; }
+.bereiche-gruppe-kopf { font-weight: 600; min-height: 0; }
+.bereiche-gruppe .bereiche-liste { gap: 8px; padding-left: 28px; }
+/* Der Hinweis rückt auf die Textkante ein: wie bei .checkbox-hinted (35px), dazu das Symbol (15px, BereicheCard) und sein Abstand (10px) */
+.bereiche-gruppe .checkbox-hinted > .field-hint { padding-left: 60px; }
+.bereiche-gruppe .checkbox svg { color: var(--muted); }
+.bereiche-gruppe .checkbox:has(input:disabled) { color: var(--muted); }
+@media (pointer: coarse) { .bereiche-gruppe-kopf { min-height: 44px; } .bereiche-gruppe .bereiche-liste { gap: 0; } }
 @media (max-width: 720px) {
   .plan-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .plan-amount { grid-column: 1 / -1; }

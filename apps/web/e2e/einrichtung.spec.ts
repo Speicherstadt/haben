@@ -125,18 +125,58 @@ test("Ausgeblendete Bereiche bleiben über direkte Links erreichbar", async () =
   }
 });
 
-test("Einstellungen › Bereiche schaltet sofort wieder ein", async () => {
+test("Einstellungen › Bereiche schaltet sofort wieder ein, je Menüpunkt oder je Gruppe", async () => {
   await gehe(page, "/einstellungen?bereich=bereiche");
   const karte = page.getByRole("region", { name: "Bereiche im Menü" });
-  await expect(karte.getByRole("checkbox", { name: /Kasse/ })).not.toBeChecked();
-  // Der Name bleibt gleich, der Zustand steht in der Beschreibung (WCAG 4.1.2: der Haken trägt ihn schon)
-  await expect(karte.getByRole("checkbox", { name: "Kasse", exact: true })).toHaveAccessibleDescription(/^Ausgeblendet · Im Menü: Kasse$/);
-  await karte.getByRole("checkbox", { name: /Kasse/ }).check();
+  // Dieselben Gruppen wie in der Navigation; feste Menüpunkte stehen gesperrt da
+  for (const gruppe of ["Verkauf", "Ausgaben", "Geld", "Personal", "Steuern", "Buchhaltung"])
+    await expect(karte.getByRole("group", { name: gruppe })).toBeVisible();
+  const rechnungen = karte.getByRole("group", { name: "Verkauf" }).getByRole("checkbox", { name: "Rechnungen", exact: true });
+  await expect(rechnungen).toBeChecked();
+  await expect(rechnungen).toBeDisabled();
+  await expect(rechnungen).toHaveAccessibleDescription("Immer im Menü");
+
+  const kasse = karte.getByRole("checkbox", { name: "Kasse", exact: true });
+  await expect(kasse).not.toBeChecked();
+  await kasse.check();
   await expect(page.getByText("Kasse steht wieder im Menü.")).toBeVisible();
   await expect(menue().getByRole("link", { name: "Kasse", exact: true })).toBeVisible();
-  await karte.getByRole("checkbox", { name: /Personal/ }).check();
+
+  // Personal ist mit „Nein“ ganz ausgeblendet; der Schalter der Gruppe holt alles zurück
+  const personal = karte.getByRole("checkbox", { name: "Personal", exact: true });
+  await expect(personal).not.toBeChecked();
+  await personal.check();
+  await expect(page.getByText("Personal steht wieder ganz im Menü.")).toBeVisible();
   await expect(menue().getByRole("link", { name: "Lohn", exact: true })).toBeVisible();
-  await expect(karte.getByRole("checkbox", { name: /Personal/ })).toBeChecked();
+  await expect(karte.getByRole("checkbox", { name: "Lohn", exact: true })).toBeChecked();
+});
+
+test("Auftragsbestätigungen lassen sich ohne die Angebote ausblenden", async () => {
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const karte = page.getByRole("region", { name: "Bereiche im Menü" });
+  const verkauf = karte.getByRole("checkbox", { name: "Verkauf", exact: true });
+  const auftragsbestaetigungen = karte.getByRole("checkbox", { name: "Auftragsbestätigungen", exact: true });
+  await expect(auftragsbestaetigungen).toHaveAccessibleDescription("Blendet auch die Lieferscheine und die Knöpfe am Angebot aus");
+  await auftragsbestaetigungen.uncheck();
+  await expect(page.getByText("Auftragsbestätigungen ist ausgeblendet.")).toBeVisible();
+  // Nur ein Teil der Gruppe ist ausgeblendet: Der Schalter der Gruppe steht halb
+  expect(await verkauf.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
+  await expect(menue().getByRole("link", { name: "Auftragsbestätigungen", exact: true })).toHaveCount(0);
+  await expect(menue().getByRole("link", { name: "Angebote", exact: true })).toBeVisible();
+
+  // Die Fragen lassen die Auswahl stehen: Angebote bleibt offen, solange nur ein Teil ausgeblendet ist
+  await page.getByRole("link", { name: "Fragen erneut durchgehen" }).click();
+  await page.waitForURL("**/einrichtung");
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(frage("Schreibst du Angebote?").getByRole("radio", { name: "Weiß ich noch nicht" })).toBeChecked();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bereiche$/);
+  await expect(menue().getByRole("link", { name: "Auftragsbestätigungen", exact: true })).toHaveCount(0);
+
+  await auftragsbestaetigungen.check();
+  await expect(menue().getByRole("link", { name: "Auftragsbestätigungen", exact: true })).toBeVisible();
+  expect(await verkauf.evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(false);
+  await expect(verkauf).toBeChecked();
 });
 
 test("Einstellungen › Bereiche schaltet die Archivsuche der Schnellsuche (#2116)", async () => {
@@ -151,7 +191,8 @@ test("Einstellungen › Bereiche schaltet die Archivsuche der Schnellsuche (#211
 
 test("Die fünf neuen Bereiche sind sichtbar und lassen sich ein- und ausblenden", async () => {
   await gehe(page, "/einstellungen?bereich=bereiche");
-  const karte = page.getByRole("region", { name: "Bereiche im Menü" });
+  // Rechnungen schreiben und Mahnwesen stehen in der Karte „Funktionen“, die übrigen bei den Menüpunkten
+  const karte = page.getByRole("main");
   const seiten = [
     ["Artikel", "/artikel"],
     ["Zeiteinträge", "/leistungen"],
@@ -196,8 +237,9 @@ test("Die fünf neuen Bereiche sind sichtbar und lassen sich ein- und ausblenden
     const schalter = karte.getByRole("checkbox", { name, exact: true });
     await expect(schalter).not.toBeChecked();
     await schalter.check();
-    await expect(schalter).toBeEnabled();
   }
+  // Gespeichert wird nacheinander; die Meldung des letzten Klicks kommt erst, wenn alles gespeichert ist
+  await expect(page.getByText("Textbausteine steht wieder im Menü.")).toBeVisible();
   await gehe(page, "/rechnungen");
   await expect(page.getByRole("link", { name: "Neue Rechnung" })).toHaveCount(2);
   await expect(reiter.getByRole("link", { name: "Mahnwesen" })).toBeVisible();

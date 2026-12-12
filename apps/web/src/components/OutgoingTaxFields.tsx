@@ -1,9 +1,10 @@
-import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
+import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, VORSTEUER_BEFREIUNGEN, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useId } from "react";
 import { Select, type SelectGroup } from "./Select.tsx";
 import { Field } from "./Field.tsx";
 import { treatmentHint } from "./treatment-hint.ts";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
+import { ExemptionFields, VorsteuerBefreiungField } from "./BefreiungFelder.tsx";
 
 export const EMPTY_DETAILS: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
 const KU_TREATMENTS: TaxTreatment[] = ["kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "nicht_steuerbar"];
@@ -17,6 +18,10 @@ const TREATMENT_GROUPS: { title: string; treatments: [TaxTreatment, string][] }[
       ["nicht_steuerbar", "Schadensersatz oder nachgewiesene Mahnkosten ohne Leistungsaustausch."],
       ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst abführt."],
       ["steuerfrei", "Ohne Umsatzsteuer, etwa für Heilbehandlung oder Unterricht; den Grund wählst du darunter."],
+      [
+        "steuerfrei_vorsteuer",
+        "Ohne Umsatzsteuer, der Vorsteuerabzug bleibt, etwa für Ausrüstung oder Versorgung von Flugzeugen; den Grund wählst du darunter.",
+      ],
       ["kleinunternehmer", "Die Rechnung weist keine Umsatzsteuer aus, weil du die Kleinunternehmerregelung nutzt."],
     ],
   },
@@ -77,7 +82,7 @@ export function treatmentGroups(kleinunternehmer: boolean, amLeistungstag?: bool
   });
 }
 
-interface TaxFieldsProps {
+export interface TaxFieldsProps {
   treatment: TaxTreatment;
   details: OutgoingTaxDetails | null;
   exemptionReason: string;
@@ -93,7 +98,7 @@ interface TaxFieldsProps {
   onReasonChange: (value: string) => void;
 }
 
-interface DetailsProps {
+export interface DetailsProps {
   values: OutgoingTaxDetails;
   disabled: boolean;
   update: (patch: Partial<OutgoingTaxDetails>) => void;
@@ -116,7 +121,13 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     onReasonChange,
   } = props;
   const values = details ?? EMPTY_DETAILS;
-  const canonicalNote = treatment === "steuerfrei" ? section4Note(values.exemption) : null;
+  const canonicalNote =
+    treatment === "steuerfrei"
+      ? section4Note(values.exemption)
+      : treatment === "steuerfrei_vorsteuer"
+        ? (VORSTEUER_BEFREIUNGEN.find((b) => b.note === exemptionReason)?.note ?? null)
+        : null;
+  const exempt = treatment === "steuerfrei" || treatment === "steuerfrei_vorsteuer";
   const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige";
   const problems = disabled ? [] : outgoingTaxIssues(treatment, details, kleinunternehmer, kleinunternehmerAmLeistungstag);
   // Passt die Behandlung nicht zur Firma (alter Entwurf), zeigt das schon das geschlossene Feld: als Fehler direkt darunter
@@ -150,10 +161,11 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
         )}
       </Field>
       {treatment === "steuerfrei" && <ExemptionFields {...detailsProps} kleinunternehmer={kleinunternehmer} onReasonChange={onReasonChange} />}
+      {treatment === "steuerfrei_vorsteuer" && <VorsteuerBefreiungField {...detailsProps} exemptionReason={exemptionReason} onReasonChange={onReasonChange} />}
       {foreign && <ForeignTaxFields {...detailsProps} treatment={treatment} kleinunternehmer={kleinunternehmer} />}
       {TAX_TREATMENTS[treatment].note !== null && (
         <Field
-          label={treatment === "steuerfrei" ? "Hinweis zur Steuerbefreiung" : "Hinweis zur Umsatzsteuer (optional)"}
+          label={exempt ? "Hinweis zur Steuerbefreiung" : "Hinweis zur Umsatzsteuer (optional)"}
           hint={canonicalNote ? "Aus der zugeordneten Vorschrift; steht auf dem Beleg." : undefined}
           error={reasonError}
         >
@@ -165,7 +177,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
               maxLength={300}
               placeholder={TAX_TREATMENTS[treatment].note ?? ""}
               readOnly={disabled || Boolean(canonicalNote)}
-              required={treatment === "steuerfrei"}
+              required={exempt}
             />
           )}
         </Field>
@@ -180,54 +192,6 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
           </p>
         ))}
     </div>
-  );
-}
-
-function ExemptionFields({
-  values,
-  disabled,
-  update,
-  kleinunternehmer,
-  onReasonChange,
-}: DetailsProps & Pick<TaxFieldsProps, "kleinunternehmer" | "onReasonChange">) {
-  const provision = values.exemption;
-  const provisionKey = provision ? `${provision.number}${provision.letter ?? ""}` : "";
-  return (
-    <>
-      <Field
-        label="Befreiungsvorschrift"
-        hint="Wähle die für diese Leistung geprüfte Vorschrift. Die Auswahl gilt für den ganzen Beleg und setzt die gesetzlichen Voraussetzungen voraus."
-      >
-        {(control) => (
-          <select
-            {...control}
-            value={provisionKey}
-            disabled={disabled}
-            required={kleinunternehmer}
-            onChange={(event) => {
-              const exemption = event.target.value === "14a" ? { number: "14", letter: "a" } : event.target.value === "21" ? { number: "21" } : null;
-              update({ exemption });
-              if (exemption) onReasonChange(section4Note(exemption)!);
-            }}
-          >
-            <option value="">Nicht zugeordnet (ungeklärt)</option>
-            <option value="14a">Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)</option>
-            <option value="21">Unterricht und Bildung (§ 4 Nr. 21 UStG)</option>
-            {provision && provisionKey !== "14a" && provisionKey !== "21" && (
-              <option value={provisionKey} disabled>
-                Bisherige Vorschrift: § 4 Nr. {provision.number}
-                {provision.letter ? ` Buchst. ${provision.letter}` : ""} UStG
-              </option>
-            )}
-          </select>
-        )}
-      </Field>
-      {!provision && (
-        <p className="field-hint" style={{ margin: 0 }}>
-          Gesamtumsatz: Vorschrift ungeklärt. Ein bisheriger Befreiungstext wird nicht automatisch zugeordnet.
-        </p>
-      )}
-    </>
   );
 }
 

@@ -739,6 +739,31 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz48: 10_000 });
   }, 30_000);
 
+  it("übernimmt eine E-Rechnung mit Kategorie E als steuerfrei mit Vorsteuerabzug nach § 4 Nr. 2 mit Kz 43 (#2883)", async () => {
+    // Haben selbst schreibt für § 4 Nr. 2 bis 7 Kategorie E (treatment.ts); dieselbe Rechnung aus dem Fremdsystem muss so übernommen werden
+    const hinweis = "Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.";
+    await company("SKR04", "soll");
+    const own = await invoices.finalizeInvoice(
+      actor,
+      (
+        await invoices.createDraft(actor, {
+          ...(await invoices.newDraftDefaults("2026-09-26")),
+          contactId: await customer(),
+          taxTreatment: "steuerfrei_vorsteuer",
+          exemptionReason: hinweis,
+          lines: [{ description: "Bordmagazin, Druck", quantity: 1000, unit: "Psch.", unitPrice: 12_000, taxRate: 0 }],
+        })
+      ).id,
+      kleinunternehmerStand,
+    );
+    await company("SKR04", "soll");
+    const contactId = await customer();
+    const file = { bytes: new Uint8Array(own.pdf!), filename: "re.pdf", mimeType: "application/pdf" };
+    const base = { number: own.number!, issueDate: "2026-09-26", dueDate: "2026-10-10", contactId, taxes: [{ rate: 0, net: 12_000, tax: 0 }] };
+    await foreign.adoptForeignInvoiceFile(actor, { ...base, taxTreatment: "steuerfrei_vorsteuer", exemptionReason: hinweis }, file, kleinunternehmerStand);
+    expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz43: 12_000, kz48: 0 });
+  }, 30_000);
+
   it("lehnt eine E-Rechnung mit steuerpflichtigen und steuerfreien Zeilen (S und E) ab, statt den steuerfreien Teil ohne Kennzahl zu buchen", async () => {
     await company("SKR03", "soll");
     const contactId = await customer("DE", "DE811128135");

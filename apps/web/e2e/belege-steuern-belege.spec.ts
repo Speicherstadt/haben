@@ -217,6 +217,12 @@ test("Beleg prüfen: Kategorie per Suche wählen, auch ohne Umlaute, mit Tastatu
   await kategorie.fill("telefon");
   await kategorie.press("Tab");
   await expect(kategorie).toHaveValue(kategorieName("telefon"));
+  // Kosten der Warenabgabe (#2918): „Karton“ steht nicht im Namen und findet doch Verpackungsmaterial
+  await kategorie.fill("karton");
+  await expect(trefferliste(page).getByRole("option")).toHaveText([/^Verpackungsmaterial \([0-9]{4}\)\s*Waren und Fremdleistungen$/]);
+  await kategorie.press("Enter");
+  await expect(kategorie).toHaveValue(kategorieName("verpackung"));
+  await waehleKategorie(kategorie, "ausgangsfrachten");
   // Mehrere Wörter in beliebiger Reihenfolge, gewählt per Klick
   await kategorie.fill("leasing kfz");
   await trefferliste(page).getByRole("option", { name: "Kfz: Leasing" }).click();
@@ -403,7 +409,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
   }
 });
 
-test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeichert und wieder geöffnet (#2721)", async ({ browser }) => {
+test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespeichert und wieder geöffnet (#2721)", async ({ browser }) => {
   await go("/belege");
   await page
     .locator("input[type=file][multiple]")
@@ -418,7 +424,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Miete, gespeich
   const karte = positionsKarte(page);
   const menue = karte.getByRole("button", { name: "Mehr zu Position 1", exact: true });
   const nachFlaeche = page.getByRole("menuitem", { name: /^Privatanteil nach Fläche/ });
-  // Die Fläche ist ein Sonderfall der Miete: Beim Telefon steht sie nicht im Menü (DESIGN.md, Sonderfälle auf Abruf)
+  // Die Fläche gibt es nur bei Räumen, Miete und Arbeitszimmer: Beim Telefon steht sie nicht im Menü (DESIGN.md, Sonderfälle auf Abruf)
   await waehleKategorie(kategorieFeld(page), "telefon");
   await menue.click();
   await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toBeVisible();
@@ -554,6 +560,27 @@ test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert
   // Der Beleg gehört nur diesem Test: die folgenden zählen die offenen Belege
   await belegLoeschen(page);
   await page.waitForURL(/\/belege$/);
+});
+
+test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien Steuersatz hinzu (#2952)", async () => {
+  await go("/dauerbelege/neu");
+  await page.getByLabel("Bezeichnung").fill("Mietvertrag Steuersätze");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
+  const kategorie = page.getByLabel("Kategorie", { exact: true });
+  await waehleKategorie(kategorie, "miete");
+  await page.getByLabel(/^Weist die Umsatzsteuer gesondert aus/).check();
+  await page.getByLabel("Netto 1").fill("100,00");
+  await page.locator("input[type=file]").setInputFiles({ name: "miete.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+
+  await waehleKategorie(kategorie, "telefon");
+  await page.getByRole("button", { name: "Steuersatz hinzufügen" }).click();
+  const zweiterSatz = page.getByLabel("Steuersatz 2", { exact: true });
+  await expect(zweiterSatz).toHaveValue("700");
+  await expect(zweiterSatz.locator('option[value="1900"]')).toHaveCount(0);
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2" }), "internet");
+  await expect(zweiterSatz.locator('option[value="1900"]')).toHaveCount(1);
 });
 
 test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
@@ -1851,7 +1878,7 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   // Ein Kunde mit USt-IdNr.: Wer ihn als Lieferanten anlegen will, bekommt einen Hinweis, aber keine Wahl
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Kundenfirma Ost AG");
-  await page.getByLabel("USt-IdNr.").fill("DE123456789");
+  await page.getByLabel("USt-IdNr.").fill("DE234567894");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
 
@@ -1877,7 +1904,7 @@ test("Dauerbeleg: Lieferanten suchen und direkt anlegen, ohne die Eingaben zu ve
   await expect(dialog.getByLabel("Kunde", { exact: true })).not.toBeChecked();
   // Gleiche USt-IdNr. wie bei einem Kunden, auch mit Leerzeichen: Der Server findet ihn unter allen Kontakten. Er ist kein
   // Lieferant, also nur der Hinweis mit Link; ihn als Lieferanten zu wählen gäbe es nicht
-  await dialog.getByLabel("USt-IdNr.").fill("de 123 456 789");
+  await dialog.getByLabel("USt-IdNr.").fill("de 234 567 894");
   await expect(dialog.getByRole("status")).toContainText("gibt es schon „Kundenfirma Ost AG“ (Kunde)");
   await expect(dialog.getByRole("link", { name: "„Kundenfirma Ost AG“ öffnen" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "„Kundenfirma Ost AG“ wählen" })).toHaveCount(0);
@@ -2880,8 +2907,14 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
   // Seit #2391 mit dem häuslichen Arbeitszimmer eine Kategorie mehr, seit #2474 zusätzlich
-  // „Geschenke über 50 EUR (nicht abziehbar)“ — die Zählung steigt dadurch auf 40
-  await expect(liste).toHaveCount(40);
+  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten — die Zählung steigt auf 42
+  await expect(liste).toHaveCount(42);
+  await expect(liste.filter({ hasText: "Waren und Fremdleistungen" })).toHaveText([
+    /Wareneinkauf/,
+    /Fremdleistungen \(/,
+    /Verpackungsmaterial/,
+    /Ausgangsfrachten/,
+  ]);
   await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
