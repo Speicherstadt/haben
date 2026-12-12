@@ -1,11 +1,13 @@
-import { isEinzelunternehmen } from "@haben/core";
-import { currentFilingPeriod } from "@haben/core";
+import { currentFilingPeriod, isEinzelunternehmen } from "@haben/core";
 import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { BackupCard } from "../../components/BackupCard.tsx";
 import { BankverbindungenCard } from "../../components/BankverbindungenCard.tsx";
 import { BereicheCard } from "../../components/BereicheCard.tsx";
 import { ArchiveSearchCard } from "../../components/ArchiveSearchCard.tsx";
+import { ImportBereich } from "../../components/ImportBereich.tsx";
+import { getMigration } from "../../server/functions/archive.ts";
+import archiveStyles from "../../styles/archiv.css?url";
 import { ArchiveTargetCard } from "../../components/ArchiveTargetCard.tsx";
 import { DatevCard } from "../../components/DatevCard.tsx";
 import { KontoabrufKarten } from "../../components/FintsCard.tsx";
@@ -99,7 +101,9 @@ export const Route = createFileRoute("/_app/einstellungen")({
     if (context.oidc.only && search.bereich === "sicherheit") throw redirect({ to: "/einstellungen", search: { bereich: "zugaenge" }, replace: true });
     if (!context.oidc.only && search.bereich === "zugaenge") throw redirect({ to: "/einstellungen", search: { bereich: "sicherheit" }, replace: true });
   },
-  loader: async () => {
+  // Den Umzug lädt nur der Bereich Import; ein Wechsel zwischen den übrigen Bereichen lädt nichts neu
+  loaderDeps: ({ search }) => ({ umzug: search.bereich === "import", stichtag: search.stichtag }),
+  loader: async ({ deps }) => {
     const [
       company,
       vat,
@@ -124,6 +128,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       costCenters,
       units,
       bankverbindungen,
+      migration,
     ] = await Promise.all([
       getCompany(),
       getVatPeriod({ data: currentFilingPeriod(new Date()) }),
@@ -148,6 +153,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getCostCenters(),
       getUnits(),
       getBankverbindungen(),
+      deps.umzug ? getMigration({ data: { stichtag: deps.stichtag } }) : null,
     ]);
     return {
       ...company,
@@ -174,11 +180,19 @@ export const Route = createFileRoute("/_app/einstellungen")({
       costCenters,
       units,
       bankverbindungen,
+      migration,
     };
   },
-  head: () => ({ meta: [{ title: "Einstellungen · Haben" }], links: [{ rel: "stylesheet", href: reportStyles }] }),
-  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea } =>
-    search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {},
+  head: () => ({
+    meta: [{ title: "Einstellungen · Haben" }],
+    links: [reportStyles, archiveStyles].map((href) => ({ rel: "stylesheet", href })),
+  }),
+  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea; stichtag?: string } => {
+    const bereich = search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? (search.bereich as SettingsArea) : undefined;
+    // Stichtag der Übernahme offener Posten im Umzug (letzter Tag der alten Buchhaltung)
+    const stichtag = bereich === "import" && typeof search.stichtag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.stichtag) ? search.stichtag : undefined;
+    return { ...(bereich && { bereich }), ...(stichtag && { stichtag }) };
+  },
   component: SettingsPage,
 });
 
@@ -242,6 +256,7 @@ function SettingsPage() {
     footerPreview,
     ablage,
     neueInstanz,
+    migration,
   } = Route.useLoaderData();
   const search = Route.useSearch();
   const bereich = search.bereich ?? "firma";
@@ -351,6 +366,7 @@ function SettingsPage() {
               <ExchangeRatesCard data={rates} />
             </>
           )}
+          {bereich === "import" && <ImportBereich migration={migration} stichtag={search.stichtag} />}
           {bereich === "export" && (
             <>
               <SettingsImportCard neueInstanz={neueInstanz} />

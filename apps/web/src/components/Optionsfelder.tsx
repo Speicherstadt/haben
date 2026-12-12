@@ -2,7 +2,7 @@ import { useId } from "react";
 
 /**
  * Schalter im Formular, der zwischen Arten mit eigenen Feldern wechselt (Art der Nachricht ans Finanzamt, der Buchung
- * in der manuellen Buchung, der bisherigen Buchhaltung im Umzug): Optionsfelder mit sichtbarem Feldnamen, nebeneinander,
+ * in der manuellen Buchung, des Zugangs im Umzug): Optionsfelder mit sichtbarem Feldnamen, nebeneinander,
  * am Handy umbrechend (DESIGN.md › Felder, #2112). Chips bleiben den Filtern über Listen. describedBy nennt einen Satz
  * zur gewählten Art.
  */
@@ -15,7 +15,8 @@ export function Optionsfelder<T extends string>({
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** null: noch nichts gewählt, etwa wenn die Antwort erst entscheidet, was folgt */
+  value: T | null;
   onChange: (value: T) => void;
   describedBy?: string | undefined;
 }) {

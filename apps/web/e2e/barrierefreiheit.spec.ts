@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { footerAction } from "./pick-option.ts";
-import { fristenOeffnen } from "./einrichtung.ts";
+import { footerAction, pickOption } from "./pick-option.ts";
+import { fristenOeffnen, umzugSchritt } from "./einrichtung.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
 
@@ -74,7 +74,7 @@ const PAGES = [
   `/lohn/anmeldung/${YEAR}`,
   `/konten?jahr=${YEAR}`,
   `/konten/1200?jahr=${YEAR}`,
-  "/archiv",
+  "/einstellungen?bereich=import",
   // Altbelege aus der Web-Sicherung in app.spec.ts, mit den Filtern Richtung und „Ohne Datei“
   "/archiv?ansicht=belege",
   "/archiv?ansicht=auftraege",
@@ -132,6 +132,7 @@ const KERNSEITEN = [
   "/lohn",
   `/konten/1200?jahr=${YEAR}`,
   "/archiv",
+  "/einstellungen?bereich=import",
   "/einstellungen",
   "/einstellungen?bereich=elster",
   "/einstellungen?bereich=email",
@@ -157,6 +158,7 @@ const THEME_PAGES = [
   "/auswertungen/liquiditaet",
   `/jahreserklaerung/${YEAR}`,
   "/archiv",
+  "/einstellungen?bereich=import",
   "/einstellungen?bereich=elster",
   "/einstellungen?bereich=export",
   "/einstellungen?bereich=betrieb",
@@ -396,9 +398,9 @@ test.describe("Handy", () => {
   });
 
   test("Archiv: Der gewählte Reiter steht im Bild, auch per Link geöffnet", async ({ page }) => {
-    // Die sechs Reiter brechen um; ein hinterer gewählter stünde sonst rechts außerhalb (#2112)
-    for (const ansicht of ["buchungen", "dateien", "umzug"]) {
-      await open(page, ansicht === "umzug" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
+    // Die fünf Reiter brechen um; ein hinterer gewählter stünde sonst rechts außerhalb (#2112)
+    for (const ansicht of ["buchungen", "dateien", "belege"]) {
+      await open(page, ansicht === "belege" ? "/archiv" : `/archiv?ansicht=${ansicht}`);
       const gewaehlt = page.getByRole("navigation", { name: "Bereich wählen" }).locator('[aria-current="page"]');
       // Seitlich ganz im Bild; senkrecht schneidet die Leiste den Unterstrich um 1px (margin-bottom: -1px)
       await expect(async () => {
@@ -501,7 +503,7 @@ test.describe("Handy", () => {
   });
 });
 
-// Über 520 px reicht die Breite für die sechs Reiter des Archivs noch nicht überall: bis gut 760 px ohne und bis gut 1050 px mit
+// Über 520 px reicht die Breite für die fünf Reiter des Archivs noch nicht überall: bis gut 760 px ohne und bis gut 1050 px mit
 // Seitenleiste. Ohne Nachrücken (#2112) muss die Leiste auch dort alle zeigen
 for (const breite of [600, 1024]) {
   test(`Archiv bei ${breite} px: Die Reiter rollen nicht seitlich, der gewählte steht im Bild (#2112)`, async ({ page }) => {
@@ -858,7 +860,6 @@ const FILE_PICKER_PAGES = [
   // Google Play und App Store (#1951 aus den Einstellungen hierher)
   "/bank/verbindungen",
   "/einstellungen?bereich=elster",
-  "/archiv",
   "/archiv/auftrag/723bf34b-f8ab-48f0-b391-656af4b72a96",
 ];
 
@@ -874,6 +875,17 @@ test("Dateiwähler: Ein Klick auf „Datei wählen“ öffnet an jeder Stelle de
       const input = pickers.nth(i).locator("input[type=file]");
       expect(await input.evaluate((el: HTMLInputElement) => el.labels?.length ?? 0), `${path} Nr. ${i + 1}: Feldname`).toBeGreaterThan(0);
     }
+  }
+  // Die Dateiwähler des Umzugs stehen erst im Dialog nach „Import starten“, die Exporte im Schritt „Exporte ablegen“
+  await open(page, "/einstellungen?bereich=import");
+  await page.getByRole("button", { name: "Import starten" }).click();
+  await umzugSchritt(page, "Exporte ablegen");
+
+  const imDialog = page.getByRole("dialog").locator(".file-picker");
+  expect(await imDialog.count(), "Umzug hat einen Dateiwähler").toBeGreaterThan(0);
+  for (let i = 0; i < (await imDialog.count()); i++) {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5_000 }), imDialog.nth(i).locator(".btn").click()]);
+    expect(chooser, `Umzug Nr. ${i + 1}`).toBeTruthy();
   }
 });
 
@@ -893,12 +905,13 @@ test("Dateiwähler: Der zugängliche Name enthält den sichtbaren Feldnamen (Lab
     await alleAufklappen(page);
     await pruefen(path);
   }
-  // Accountable hat einen eigenen Upload, den die Seite erst nach der Wahl der Quelle zeigt
-  await open(page, "/archiv");
-  await page.getByRole("radio", { name: "Accountable", exact: true }).check();
+  // Accountable hat einen eigenen Upload, den der Dialog des Umzugs erst nach der Wahl der Quelle zeigt
+  await open(page, "/einstellungen?bereich=import");
+  await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), "Accountable");
+  await page.getByRole("button", { name: "Import starten" }).click();
   // Der Upload dieser Quelle muss da sein; der andere Dateiwähler der Seite (Archiv) stünde sonst für ihn
   await expect(page.getByLabel("Exportdatei (ZIP)")).toBeAttached();
-  await pruefen("/archiv (Accountable)");
+  await pruefen("Einstellungen › Import (Accountable)");
 });
 
 test("Dateiwähler im Graph-Versand: Klick öffnet den Dialog, Hinweis gehört zum Eingabefeld", async ({ page }) => {
@@ -1051,4 +1064,52 @@ test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen 
     }),
   );
   expect(fehler).toEqual([]);
+});
+
+test("Import: CSV-Auswahl und alte Umzugslinks führen zum passenden Einstieg", async ({ page }) => {
+  await open(page, "/archiv?ansicht=umzug&stichtag=2025-12-30");
+  await expect(page).toHaveURL(/einstellungen\?bereich=import&stichtag=2025-12-30/);
+  const dialog = page.getByRole("dialog", { name: /Umzug aus/ });
+  await expect(dialog.getByRole("region", { name: "Offene Posten übernehmen" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  for (const [art, label] of [
+    ["artikel", "Artikel"],
+    ["anlagen", "Anlagen"],
+    ["kontakte", "Kontakte"],
+  ]) {
+    await pickOption(page.getByRole("combobox", { name: "Was importieren?" }), label!);
+    await expect(page.getByRole("link", { name: "CSV importieren", exact: true })).toHaveAttribute("href", `/csv-import?art=${art}`);
+  }
+});
+
+test("Import: API-Fragen führen Schritt für Schritt, Escape gibt den Fokus zurück", async ({ page }) => {
+  await open(page, "/einstellungen?bereich=import");
+  for (const produkt of ["Lexware Office", "sevDesk"]) {
+    await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), produkt);
+    const starten = page.getByRole("button", { name: "Import starten", exact: true });
+    await starten.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: `Umzug aus ${produkt}`, exact: true });
+    await expect(dialog.getByRole("heading", { name: `Umzug aus ${produkt}`, exact: true })).toBeFocused();
+    const frage = dialog.getByRole("region", { name: `Zugang zu ${produkt}`, exact: true });
+    for (const api of [true, false]) {
+      await umzugSchritt(page, `Zugang zu ${produkt}`);
+      await frage
+        .getByRole("radio")
+        .nth(api ? 0 : 1)
+        .check();
+      await expect(frage).toBeVisible();
+      const titel = api ? `Verbindung zu ${produkt}` : produkt === "sevDesk" ? "DATEV-Export übernehmen" : "Sicherung aus der Web-Oberfläche";
+      await dialog.getByRole("button", { name: `Weiter: ${titel}`, exact: true }).click();
+      await expect(frage).toHaveCount(0);
+      await expect(dialog.getByRole("group", { name: new RegExp(`Schritt .*: ${titel}`) })).toBeFocused();
+      expect(await axe(page), `${produkt}, ${api ? "API" : "ohne API"}`).toEqual([]);
+      await dialog.getByRole("button", { name: "Zurück", exact: true }).click();
+      await expect(frage).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(starten).toBeFocused();
+  }
 });

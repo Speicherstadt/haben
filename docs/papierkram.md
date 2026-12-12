@@ -9,7 +9,7 @@ description: >-
 
 Diese Seite beschreibt nur den **Jahres-ZIP** (CSV + PDFs) — ohne API-Schlüssel. Der Umzug über die Papierkram-API ist eine **eigene Funktion** (eigenes Issue), nicht Teil dieses Exports. Den allgemeinen Ablauf (Stichtag, offene Posten, Exporte, Abgleich) beschreibt [Umzug nach Haben](umzug.md). Hier: Format, Erkennung und Abbildung.
 
-Unter **Archiv › Umzug** → **Bisherige Buchhaltung** → **Papierkram-Export**.
+Unter **Einstellungen › Import** bei **Bisherige Buchhaltung** „Papierkram-Export“ wählen und **Import starten** öffnen.
 
 Export in Papierkram: **Einstellungen › Export** (eine ZIP je Geschäftsjahr). [Datenexport aus Papierkram](https://www.papierkram.de/hilfe/datenexport/)
 

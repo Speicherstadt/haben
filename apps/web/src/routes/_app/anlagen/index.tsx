@@ -70,9 +70,6 @@ function AssetsPage() {
           >
             <JahrAuswahl jahr={year} jahre={years} onWahl={(jahr) => void navigate({ to: "/anlagen", search: { jahr } })} />
           </Zeitraumwahl>
-          <Link to="/csv-import" search={{ art: "anlagen" }} className="btn">
-            CSV importieren
-          </Link>
           <Link to="/anlagen/neu" className="btn">
             Anlage übernehmen
           </Link>
