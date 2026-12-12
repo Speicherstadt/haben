@@ -1402,16 +1402,15 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 @media (max-width: 1312px) { :where(:root:not([data-nav="collapsed"])) .preview-layout-file[data-pinned] { grid-template-columns: 300px minmax(0, 1fr); } }
 @media (max-width: 1144px) { :where([data-nav="collapsed"]) .preview-layout-file[data-pinned] { grid-template-columns: 300px minmax(0, 1fr); } }
 /* So hoch wie das Fenster unter dem Kopf; die Seiten rollen in der Seitenansicht darin */
-.preview-layout-file > .preview-pane { height: var(--viewer-height); container-type: inline-size; gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.preview-layout-file > .preview-pane { height: var(--viewer-height); gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .preview-layout-file .preview-pane-head { flex-wrap: nowrap; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); }
 .preview-layout-file .preview-pane-head > .small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-layout-file .preview-pane-actions { flex-shrink: 0; gap: 4px; }
 .preview-pane-file { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-/* Bis 480 px Spalte (1440 px Fenster mit Leiste) nur die Symbole, damit der Dateiname Platz hat; der Text bleibt der Name des Knopfs */
-@container (max-width: 480px) {
-  .preview-pane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .preview-pane-actions > .btn { padding-inline: 8px; }
-}
+/* Bis 480 px Spalte (1440 px Fenster mit Leiste) nur die Symbole, damit der Dateiname Platz hat; der Text bleibt der Name des Knopfs.
+   Die Breite misst ein ResizeObserver (data-breite, DocumentPreview.tsx), kein container-type (#3008) */
+.preview-pane[data-breite="schmal"] .preview-pane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.preview-pane[data-breite="schmal"] .preview-pane-actions > .btn { padding-inline: 8px; }
 /* Neben dem Beleg kompakter: Kontrollkästchen nur mit Maus niedriger, das Tablet quer behält 44 px (#2111) */
 @media (pointer: fine) { .preview-layout-file[data-pinned] .checkbox { min-height: 28px; } }
 /* Links angeheftet fährt der Beleg von links herein und hinaus */
@@ -2003,15 +2002,18 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .position-blatt-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .position-blatt-knoepfe { flex: none; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .position-blatt-knoepfe > .btn { width: 100%; min-height: 48px; }
-/* Belegdaten (#1975): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die Umsatzsteuer;
-   schmal (Beleg daneben, Handy) untereinander */
-.belegdaten-grid { container-type: inline-size; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+/* Belegdaten (#1975, EditorHeaderGrid): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die
+   Umsatzsteuer; schmal (Beleg daneben, Handy) untereinander. Breite per ResizeObserver (data-breite) wie beim Kopfraster (#3008) */
+.belegdaten-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .belegdaten-grid > * { grid-column: 1 / -1; min-width: 0; }
-@container (min-width: 520px) {
-  .belegdaten-grid > .bd-lieferant, .belegdaten-grid > .beleg-leistung, .belegdaten-grid > .beleg-bezahlung { grid-column: span 4; }
-  .belegdaten-grid > .bd-nummer, .belegdaten-grid > .bd-datum, .belegdaten-grid > .bd-faellig { grid-column: span 2; }
-  .belegdaten-grid > .bd-datum { grid-column: 1 / span 2; }
-  .belegdaten-grid > .bd-faellig { grid-column: 1 / span 2; }
+.belegdaten-grid[data-breite="breit"] > :is(.bd-lieferant, .beleg-leistung, .beleg-bezahlung) { grid-column: span 4; }
+.belegdaten-grid[data-breite="breit"] > .bd-nummer { grid-column: span 2; }
+.belegdaten-grid[data-breite="breit"] > :is(.bd-datum, .bd-faellig) { grid-column: 1 / span 2; }
+/* Vor der ersten Messung nach dem Fenster wie beim Kopfraster: Ohne angehefteten Beleg ist die Karte so breit wie dort */
+@media (min-width: 600px) {
+  .belegdaten-grid:not([data-breite]) > :is(.bd-lieferant, .beleg-leistung, .beleg-bezahlung) { grid-column: span 4; }
+  .belegdaten-grid:not([data-breite]) > .bd-nummer { grid-column: span 2; }
+  .belegdaten-grid:not([data-breite]) > :is(.bd-datum, .bd-faellig) { grid-column: 1 / span 2; }
 }
 /* Kopfkarte von Rechnung und Angebot (#355, EditorHeaderGrid): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
    Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
@@ -2340,7 +2342,7 @@ fieldset.card > legend + * { clear: both; }
 
 /* Seitenansicht eines Belegs (Seitenansicht.tsx, #2155): oben die Leiste, darunter rollen die Seiten als weiße Blätter auf
    dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung füllt sie die Fläche */
-.seitenansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; container-type: inline-size; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
+.seitenansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
 .preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
@@ -2414,12 +2416,11 @@ button.fund-eintrag { cursor: pointer; }
 .seiten-ersatz > p { margin: 0; }
 /* Die Spalte ist schon die Karte: Eine Meldung statt der Ansicht steht darin ohne eigenen Rahmen (DESIGN.md, Karten) */
 .preview-pane-file > .card { border: 0; border-radius: 0; box-shadow: none; }
-/* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand */
-@container (max-width: 400px) {
-  :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .seiten-stand-kurz { display: inline; }
-  .seiten-werkzeuge > a.btn { padding-inline: 8px; }
-}
+/* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand.
+   Die Breite misst ein ResizeObserver (data-breite, Seitenansicht.tsx), kein container-type (#3008) */
+.seitenansicht[data-breite="schmal"] :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.seitenansicht[data-breite="schmal"] .seiten-stand-kurz { display: inline; }
+.seitenansicht[data-breite="schmal"] .seiten-werkzeuge > a.btn { padding-inline: 8px; }
 
 @media (max-width: 640px) {
   .kz-row.total > :nth-child(3) { display: none; }
