@@ -253,25 +253,22 @@ export function taxNumberIssue(company: Company): string | null {
   }
 }
 
-/** Was fehlt, bevor eine Voranmeldung gesendet werden kann. */
-export function companyIssues(company: Company): string[] {
-  const text = {
-    name: "Name fehlt",
-    anschrift: "Anschrift unvollständig",
-    bundesland: "Bundesland fehlt",
-    steuernummer: "Steuernummer fehlt",
-  } as const;
-  const fehler = taxNumberIssue(company);
-  return [...missingCompanyFields(company).map((feld) => text[feld]), ...(fehler ? [fehler] : [])];
-}
-
 /**
  * Was in den Firmendaten fehlt, als ganze Sätze: einer für alle leeren Felder, einer für eine Steuernummer, die nicht
  * passt. Eine Seite zeigt so einen Hinweis mit einem Link statt einer Zeile je Feld. `weitere` sind leere Felder,
- * die nur die jeweilige Erklärung braucht, etwa Einkunftsart und Art des Betriebs für die Anlage EÜR.
+ * die nur die jeweilige Erklärung braucht, etwa Einkunftsart und Art des Betriebs für die Anlage EÜR. `ohne` lässt
+ * Felder weg, die ein Vorgang nicht braucht (die Anschrift beim Ändern der Bankverbindung), `zusaetzlich` nennt leere
+ * Angaben ohne eigenen Sprung ins Feld mit ihrer Beschriftung, etwa das Finanzamt für die Lohnsteuerbescheinigung.
  */
-export function companyIssueSentences(company: Company, weitere: CompanyField[] = []): string[] {
-  const felder = [...missingCompanyFields(company), ...weitere].map((feld) => COMPANY_FIELD_LABEL[feld]);
+export function companyIssueSentences(
+  company: Company,
+  weitere: CompanyField[] = [],
+  { ohne = [], zusaetzlich = [] }: { ohne?: CompanyField[]; zusaetzlich?: string[] } = {},
+): string[] {
+  const felder = [
+    ...[...missingCompanyFields(company), ...weitere].filter((feld) => !ohne.includes(feld)).map((feld) => COMPANY_FIELD_LABEL[feld]),
+    ...zusaetzlich,
+  ];
   const fehler = taxNumberIssue(company);
   return [...(felder.length > 0 ? [missingSentence(felder)] : []), ...(fehler ? [`Steuernummer in den Firmendaten: ${fehler}`] : [])];
 }

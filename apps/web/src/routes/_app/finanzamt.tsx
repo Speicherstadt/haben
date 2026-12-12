@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Icon } from "../../components/Icon.tsx";
 import { EricHinweis } from "../../components/EricHinweis.tsx";
@@ -11,6 +11,7 @@ import { History, Postfach } from "./-finanzamt-postfach.tsx";
 import { BankChangeForm, MessageForm } from "./-finanzamt-nachrichten.tsx";
 import { PrepaymentForm } from "./-finanzamt-vorauszahlung.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { FirmendatenFehlen } from "../../components/FirmendatenFehlen.tsx";
 
 export const Route = createFileRoute("/_app/finanzamt")({
   // Datum in Deutschland, nicht UTC; kommt beim ersten Aufruf mit den Loader-Daten vom Server
@@ -41,14 +42,12 @@ function FinanzamtPage() {
       </p>
 
       {data.mode === "simuliert" && <EricHinweis />}
-      {data.issues.length > 0 && (
+      {/* Die Bankverbindung braucht andere Angaben (keine Anschrift); ihr Reiter nennt sie selbst */}
+      {data.issues.length > 0 && tab !== "bankverbindung" && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>
-            Firmendaten unvollständig: {data.issues.join(", ")}.{" "}
-            <Link to="/einstellungen" search={{ bereich: "firma" }}>
-              In den Einstellungen ergänzen
-            </Link>
+            <FirmendatenFehlen saetze={data.issues} />
           </span>
         </div>
       )}
