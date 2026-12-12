@@ -172,16 +172,17 @@ function splitParsedRuns(text: string, open: MarkerGroup, close: MarkerGroup, fr
  * vor `close` stehen und nicht in die Auswahl von `from` bis `to` reichen.
  */
 function nestedMarkers(text: string, open: MarkerGroup, close: MarkerGroup, from: number, to: number): string[] {
-  const start = open.at + open.marker.length;
-  // Nur die Gruppen lückenlos ab `start` (Flag `y`): `before`, die Länge der Gruppen davor, rückt beide Enden nach innen
-  const groups = [...text.slice(start).matchAll(/\*+|_+/gy)].map((match) => ({ inner: match[0], before: match.index }));
-  const fits = ({ inner, before }: { inner: string; before: number }) =>
-    !!TEXT_MARKERS[inner] &&
-    text.slice(0, close.at - before).endsWith(inner) &&
-    start + before + inner.length <= from &&
-    close.at - before - inner.length >= to;
-  const count = groups.findIndex((group) => !fits(group));
-  return (count < 0 ? groups : groups.slice(0, count)).map(({ inner }) => inner);
+  const nested: string[] = [];
+  let innerStart = open.at + open.marker.length;
+  let innerEnd = close.at;
+  for (;;) {
+    const inner = /^(\*+|_+)/.exec(text.slice(innerStart))?.[0];
+    if (!inner || !TEXT_MARKERS[inner] || !text.slice(0, innerEnd).endsWith(inner) || innerStart + inner.length > from || innerEnd - inner.length < to)
+      return nested;
+    nested.push(inner);
+    innerStart += inner.length;
+    innerEnd -= inner.length;
+  }
 }
 
 /**

@@ -99,14 +99,15 @@ function zeitraumEnde(datum: string, raster: "woche" | "monat"): string {
 
 /** Zeiträume der Tabelle: erste Woche bzw. erster Monat ab heute, der letzte bis zum Ende des Horizonts, beide angeschnitten */
 export function vorschauZeitraeume(heute: string, horizont: Horizont): { von: string; bis: string }[] {
-  return zeitraeumeAb(heute, horizontEnde(heute, horizont), HORIZONTE[horizont].raster);
-}
-
-/** Zeiträume ab `von` bis `ende`, der letzte angeschnitten; höchstens 14 (13 Wochen), so bleibt die Tiefe klein */
-function zeitraeumeAb(von: string, ende: string, raster: "woche" | "monat"): { von: string; bis: string }[] {
-  if (von > ende) return [];
-  const bis = zeitraumEnde(von, raster);
-  return [{ von, bis: [bis, ende].sort()[0]! }, ...zeitraeumeAb(addDays(bis, 1), ende, raster)];
+  const ende = horizontEnde(heute, horizont);
+  const raster = HORIZONTE[horizont].raster;
+  const zeitraeume: { von: string; bis: string }[] = [];
+  for (let von = heute; von <= ende; ) {
+    const bis = zeitraumEnde(von, raster);
+    zeitraeume.push({ von, bis: [bis, ende].sort()[0]! });
+    von = addDays(bis, 1);
+  }
+  return zeitraeume;
 }
 
 export interface Stand {

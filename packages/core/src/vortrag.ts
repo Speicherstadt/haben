@@ -31,8 +31,11 @@ export interface KontoSaldo {
 export function carryForward(kontenrahmen: Kontenrahmen, prior: readonly KontoSaldo[]): Map<string, Cents> {
   const result = new Map<string, Cents>();
   const add = (account: string, saldo: Cents) => result.set(account, (result.get(account) ?? 0) + saldo);
-  for (const { account, saldo } of prior) if (carriesForward(kontenrahmen, account)) add(account, saldo);
-  const ergebnis = prior.filter(({ account }) => !carriesForward(kontenrahmen, account)).reduce((sum, { saldo }) => sum + saldo, 0);
+  let ergebnis = 0;
+  for (const { account, saldo } of prior) {
+    if (carriesForward(kontenrahmen, account)) add(account, saldo);
+    else ergebnis += saldo;
+  }
   if (ergebnis !== 0) add(ergebnis < 0 ? VORTRAG_ACCOUNTS[kontenrahmen].gewinn : VORTRAG_ACCOUNTS[kontenrahmen].verlust, ergebnis);
   for (const [account, saldo] of result) if (saldo === 0) result.delete(account);
   return result;

@@ -124,12 +124,13 @@ export function invoiceRecurrenceSchedule(date: string, recurrence: string, mode
 
 /** Alle fälligen Termine einer Vorlage bis einschließlich heute, höchstens bis zum Enddatum */
 export function recurrenceDueDates(nextDate: string, recurrence: string, anchorDay: number, today: string, endDate: string | null): string[] {
-  // Höchstens 120 Termine, so bleibt auch die Tiefe klein
-  const dueFrom = (date: string, count: number): string[] =>
-    date <= today && (!endDate || date <= endDate) && count < 120 && isRecurringCalendarDate(date)
-      ? [date, ...dueFrom(nextRecurrenceDate(date, recurrence, anchorDay), count + 1)]
-      : [];
-  return dueFrom(nextDate, 0);
+  const dates: string[] = [];
+  let date = nextDate;
+  while (date <= today && (!endDate || date <= endDate) && dates.length < 120 && isRecurringCalendarDate(date)) {
+    dates.push(date);
+    date = nextRecurrenceDate(date, recurrence, anchorDay);
+  }
+  return dates;
 }
 
 const monthName = (date: string) => new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
