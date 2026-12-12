@@ -1,9 +1,13 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import type { ComponentProps } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { InvoiceCopyButton } from "../../../components/InvoiceCopyButton.tsx";
 import { InvoiceReplacementNotice } from "../../../components/InvoiceReplacementNotice.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
+import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
+import { useAction } from "../../../lib/use-action.ts";
+import { newInvoiceDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import { type Detail, titleOf } from "./-rechnung-daten.ts";
 
 /** Kopf einer festgeschriebenen Rechnung: Titel mit Status, Downloads, Kopieren und die Hinweise zu Storno und Leistungsmonat */
@@ -43,11 +47,7 @@ export function RechnungKopf({
               XML herunterladen
             </a>
           )}
-          {inhaber && invoice.kind === "rechnung" && (
-            <a className="btn" href={`/api/dokument/lieferschein-rechnung/${invoice.id}`} target="_blank" rel="noreferrer">
-              Lieferschein
-            </a>
-          )}
+          {inhaber && invoice.kind === "rechnung" && <LieferscheinKnopf invoiceId={invoice.id} />}
           {inhaber && <InvoiceCopyButton invoice={invoice} action={action} />}
         </div>
       </div>
@@ -77,6 +77,26 @@ export function RechnungKopf({
           <span>{data.leistungsmonat}</span>
         </div>
       )}
+    </>
+  );
+}
+
+/** Legt einen Lieferschein-Entwurf mit den Positionen der Rechnung an und öffnet ihn (#390); mehrere je Rechnung sind erlaubt */
+function LieferscheinKnopf({ invoiceId }: { invoiceId: string }) {
+  const neu = useServerFn(newInvoiceDeliveryNote);
+  const navigate = useNavigate();
+  const { busy, notice, run } = useAction();
+  const onClick = () =>
+    run(async () => {
+      const draft = await neu({ data: invoiceId });
+      await navigate({ to: "/lieferscheine/$id", params: { id: draft.id } });
+    });
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => void onClick()} disabled={busy}>
+        Lieferschein anlegen
+      </button>
+      <NoticeBanner notice={notice} />
     </>
   );
 }
