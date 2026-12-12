@@ -63,6 +63,21 @@ describe.skipIf(!testDatabaseUrl)("Pauschalen (Postgres)", () => {
     await expect(pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2027, monate: alleMonate }, today)).rejects.toThrow(/ab dem 31\.12\.2027/);
   });
 
+  // Schritt 3 zu #2934: Der Block in der Jahreserklaerung braucht die Monate der gebuchten Pauschale. null heisst
+  // "keine Pauschale gebucht" (der Hauptfall, gegen die gesetzliche Pauschale gestellt); die leere Liste kann es
+  // nicht geben, weil createPauschale bei Betrag 0 wirft. Ohne diese Quelle rechnet der Block im Hauptfall mit
+  // null Monaten und zeigt 0,00 EUR statt 1.260,00 EUR Pauschale.
+  it("gibt die Monate der gebuchten Jahrespauschale als null ohne Buchung und sonst als Liste (#2934)", async () => {
+    expect(await pauschalen.jahrespauschaleMonate(2025)).toBeNull();
+    const row = await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [2, 1, 2, 7] }, today);
+    expect(await pauschalen.jahrespauschaleMonate(2025)).toEqual([1, 2, 7]);
+    // Die Jahreserklaerung reicht sie im Payload an den Block durch
+    expect((await annual.euerYear(2025)).jahrespauschaleMonate).toEqual([1, 2, 7]);
+    await pauschalen.reversePauschale(actor, row.id);
+    expect(await pauschalen.jahrespauschaleMonate(2025)).toBeNull();
+    expect((await annual.euerYear(2025)).jahrespauschaleMonate).toBeNull();
+  });
+
   // Die Gegenbuchung trägt die Herkunft der aufgehobenen Buchung. Mit "pauschale" böge kontenaenderungen.ts sie
   // zu 4287 um: Die EÜR bekäme -1.260 € in E6006405 (ERiC lehnt das Vorzeichen ab), während das Arbeitszimmer in
   // E6003101 stehen bliebe.

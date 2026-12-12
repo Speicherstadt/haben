@@ -42,7 +42,7 @@ import {
   type UstErklaerungFigures,
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
+import { iabEuerWerte, jahrespauschaleBetrag, jahrespauschaleMonate, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -428,6 +428,11 @@ export interface EuerYear {
   tagespauschaleAusschluss: { betrag: Cents; monate: number[] };
   /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthält sie zusammen mit den Belegen */
   jahrespauschale: Cents;
+  /**
+   * Monate mit Mittelpunkt aus der gebuchten Jahrespauschale; `null`, wenn keine gebucht ist. Damit unterscheidet die
+   * Gegenüberstellung den Hauptfall „nur Belege“ von der gebuchten Pauschale (#2934).
+   */
+  jahrespauschaleMonate: number[] | null;
 }
 
 export async function euerYear(year: number): Promise<EuerYear> {
@@ -444,6 +449,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
   ]);
   // figures.arbeitszimmer trägt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide für den Hinweis
   const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
+  const monateArbeitszimmer = await jahrespauschaleMonate(year);
   // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year);
@@ -474,6 +480,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
     ...euerTotals(figures, ausschluss.betrag),
     tagespauschaleAusschluss: ausschluss,
     jahrespauschale: pauschaleArbeitszimmer,
+    jahrespauschaleMonate: monateArbeitszimmer,
     anlagen,
     pendingAssets,
     offeneIabPruefungen: iab.offeneIabPruefungen,

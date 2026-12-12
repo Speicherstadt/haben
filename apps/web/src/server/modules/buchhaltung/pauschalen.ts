@@ -120,7 +120,7 @@ async function tageEinerArt(tx: Tx, art: "homeoffice" | "entfernung", from: stri
 export type { PauschaleZeile } from "./pauschalen-ausschluss.ts";
 // Die Ausschlussrechnung liegt in einem eigenen Modul, damit diese Datei unter der Größengrenze bleibt.
 // Der Re-Export hält Aufrufer und Tests beim alten Pfad.
-export { jahrespauschaleBetrag, tagespauschaleAusschluss, tagespauschaleAusschlussAus } from "./pauschalen-ausschluss.ts";
+export { jahrespauschaleBetrag, jahrespauschaleMonate, tagespauschaleAusschluss, tagespauschaleAusschlussAus } from "./pauschalen-ausschluss.ts";
 
 interface Prepared {
   art: PauschaleArt;

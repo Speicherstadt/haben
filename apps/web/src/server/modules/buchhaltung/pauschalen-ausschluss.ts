@@ -59,12 +59,37 @@ export async function tagespauschaleAusschluss(year: number): Promise<Tagespausc
   return tagespauschaleAusschlussAus(rows);
 }
 
-/** Betrag der gebuchten Jahrespauschale eines Jahres nach Storno (0, wenn keine gebucht ist) */
-export async function jahrespauschaleBetrag(year: number): Promise<Cents> {
+/**
+ * Die nicht aufgehobenen Zeilen der Jahrespauschale eines Jahres. Ein Storno ist eine eigene Zeile mit reversesId
+ * (reversePauschale); die aufgehobene Buchung zählt damit so wenig wie ihre Gegenzeile.
+ */
+async function aktiveJahrespauschalen(year: number) {
   const rows = await db
-    .select({ id: schema.pauschalen.id, amount: schema.pauschalen.amount, reversesId: schema.pauschalen.reversesId })
+    .select({
+      id: schema.pauschalen.id,
+      amount: schema.pauschalen.amount,
+      details: schema.pauschalen.details,
+      reversesId: schema.pauschalen.reversesId,
+    })
     .from(schema.pauschalen)
     .where(and(eq(schema.pauschalen.art, "arbeitszimmer"), gte(schema.pauschalen.date, `${year}-01-01`), lt(schema.pauschalen.date, `${year + 1}-01-01`)));
   const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
-  return rows.filter((r) => !r.reversesId && !(r.id !== undefined && aufgehoben.has(r.id))).reduce((sum, r) => sum + r.amount, 0);
+  return rows.filter((r) => !r.reversesId && !(r.id !== undefined && aufgehoben.has(r.id)));
+}
+
+/** Betrag der gebuchten Jahrespauschale eines Jahres nach Storno (0, wenn keine gebucht ist) */
+export async function jahrespauschaleBetrag(year: number): Promise<Cents> {
+  const rows = await aktiveJahrespauschalen(year);
+  return rows.reduce((sum, r) => sum + r.amount, 0);
+}
+
+/**
+ * Die Monate mit Mittelpunkt aus der gebuchten Jahrespauschale, 1 bis 12 (#2934). `null` heißt: keine Pauschale
+ * gebucht — die Gegenüberstellung in der Jahreserklärung rechnet dann mit der gesetzlichen Pauschale. Eine leere Liste
+ * entsteht nicht, weil createPauschale bei Betrag 0 wirft.
+ */
+export async function jahrespauschaleMonate(year: number): Promise<number[] | null> {
+  const rows = await aktiveJahrespauschalen(year);
+  if (rows.length === 0) return null;
+  return [...new Set(rows.flatMap((r) => pauschaleMonateAusDetails(r.details)))].sort((a, b) => a - b);
 }
