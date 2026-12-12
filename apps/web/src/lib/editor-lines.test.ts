@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   articleDiscount,
   articleTexts,
+  insertCatalogLine,
   updateEditorLine,
   emptyLine,
   linesInLanguage,
@@ -29,6 +30,17 @@ it("rechnet den Betrag je Einheit in die Preisart des Belegs um und lässt einen
   expect(updateEditorLine(zeileA, { quantity: "1,5" }).discount).toBe("7,50");
   for (const discount of ["", "3,00", "10 %"]) {
     expect(updateEditorLine(updateEditorLine(zeileA, { discount }), { quantity: "3" }).discount).toBe(discount);
+  }
+});
+
+it("behält beim Einfügen aus dem Katalog die Gliederung der leeren Position und hängt bei eigenen Eingaben an", () => {
+  const artikel = zeile(gueltig);
+  const gliederung = { heading: "Montagekosten", subtotalAfter: true, hidePrice: true };
+  expect(insertCatalogLine([zeile({})], artikel)).toEqual([artikel]);
+  expect(insertCatalogLine([zeile(gliederung)], artikel)).toEqual([{ ...artikel, ...gliederung }]);
+  for (const eingabe of [{ quantity: "3" }, { detail: "Anfahrt" }, { itemNumber: "A1" }, { discount: "5 %" }]) {
+    const erste = zeile(eingabe);
+    expect(insertCatalogLine([erste], artikel)).toEqual([erste, artikel]);
   }
 });
 
