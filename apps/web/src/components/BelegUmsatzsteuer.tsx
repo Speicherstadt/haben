@@ -19,7 +19,7 @@ const ERKLAERUNG: Record<SelfAssessedTax, { kurz: string; details: string }> = {
   drittland: {
     kurz: REVERSE_CHARGE_KURZ,
     details:
-      "Voranmeldung: Netto in Kz 84, Steuer in Kz 85, Vorsteuer in Kz 67, im Monat der Rechnung, spätestens im Monat nach der Leistung nach § 13b Abs. 2 UStG. Den Leistungszeitraum trägst du unter „Leistung“ ein. Nicht abziehbare Steuer wird Teil der Ausgabe.",
+      "Voranmeldung: Netto in Kz 84, Steuer in Kz 85, Vorsteuer in Kz 67, im Monat der Rechnung, spätestens im Monat nach der Leistung, nach § 13b Abs. 2 UStG. Den Leistungszeitraum trägst du unter „Leistung“ ein. Nicht abziehbare Steuer wird Teil der Ausgabe.",
   },
   bau: {
     kurz: "Ein Unternehmer aus Deutschland erbringt dir eine Bauleistung, und du erbringst selbst nachhaltig Bauleistungen, etwa mit der Bescheinigung USt 1 TG deines Finanzamts. Die Rechnung weist keine Umsatzsteuer aus und nennt die Steuerschuldnerschaft des Leistungsempfängers. Die Steuer schuldest du selbst. Haben rechnet sie aus dem Netto und zieht sie, soweit abziehbar, als Vorsteuer wieder ab. Bezahlt wird nur der Nettobetrag.",
@@ -29,7 +29,7 @@ const ERKLAERUNG: Record<SelfAssessedTax, { kurz: string; details: string }> = {
   ig_erwerb: {
     kurz: "Ein Unternehmer aus einem anderen EU-Land liefert dir Ware ohne Umsatzsteuer, mit seiner und deiner USt-IdNr. auf der Rechnung. Die Erwerbsteuer schuldest du selbst. Haben rechnet sie aus dem Netto und zieht sie, soweit abziehbar, als Vorsteuer wieder ab. Bezahlt wird nur der Nettobetrag. Weist der Händler deutsche Umsatzsteuer aus, bleibt es ein gewöhnlicher Beleg.",
     details:
-      "Voranmeldung: Netto in Kz 89 (19 %) bzw. Kz 93 (7 %), Vorsteuer in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, auch bei Ist-Versteuerung nach § 13 Abs. 1 Nr. 6 UStG. Das Lieferdatum trägst du unter „Leistung“ ein. Nicht abziehbare Steuer wird Teil der Ausgabe.",
+      "Voranmeldung: Netto in Kz 89 (19 %) bzw. Kz 93 (7 %), Vorsteuer in Kz 61, im Monat der Rechnung, spätestens im Monat nach der Lieferung, nach § 13 Abs. 1 Nr. 6 UStG. Das gilt auch bei Ist-Versteuerung. Das Lieferdatum trägst du unter „Leistung“ ein. Nicht abziehbare Steuer wird Teil der Ausgabe.",
   },
 };
 

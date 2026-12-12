@@ -31,7 +31,7 @@ export function Field({
   hideLabel = false,
   className,
   style,
-  id: eigeneId,
+  id: idProp,
   children,
 }: {
   label: ReactNode;
@@ -45,8 +45,8 @@ export function Field({
   id?: string;
   children: (control: FieldControlProps) => ReactNode;
 }) {
-  const erzeugt = useId();
-  const id = eigeneId ?? erzeugt;
+  const generatedId = useId();
+  const id = idProp ?? generatedId;
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const description = [describedBy, hintId, errorId].filter(Boolean).join(" ");

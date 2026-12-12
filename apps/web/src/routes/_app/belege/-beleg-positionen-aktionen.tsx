@@ -92,7 +92,6 @@ export function PositionAktionen({ f, data, p, nummer }: { f: DocumentFormState;
       menue={[darunterPunkt(f, blatt, p.key, betrieblich), ...privat.map((item, i) => (i === 0 ? { ...item, trenner: true } : item))]}
       // Mit der Position geht ihr Privatanteil
       entfernen={betrieblich > 1 ? () => entfernenUndFokus(f, blatt, (x) => x.key === p.key || x.parentKey === p.key) : null}
-      platzHalten={betrieblich > 1}
     />
   );
 }

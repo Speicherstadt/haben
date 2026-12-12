@@ -384,7 +384,7 @@ function AverageRateConfirmation({ f, issueText }: { f: DocumentFormState; issue
       )}
       <span id="durchschnittssatz-hinweis" className="field-hint">
         Ohne Haken bucht Haben den Beleg nicht. Ausländische Umsatzsteuer, etwa 20 % aus Österreich, ist keine Vorsteuer: Wähle dort 0 % und lass die Steuer im
-        Aufwand lassen.
+        Aufwand.
       </span>
     </div>
   );

@@ -219,7 +219,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             className="zeilen-feld num"
             inputMode="decimal"
             autoComplete="off"
-            aria-label={`Privatanteil Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+            aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
             value={p.privatBetrag ?? (entnahmeBetrag !== null && !fehler ? formatDecimal(entnahmeBetrag) : "")}
             readOnly={readOnly}
             aria-invalid={betragFehler ? true : undefined}

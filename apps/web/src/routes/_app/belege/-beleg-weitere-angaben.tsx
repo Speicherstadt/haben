@@ -133,7 +133,7 @@ export function Notiz({ f }: { f: DocumentFormState }) {
   return (
     <EinklappAbschnitt id="beleg-notiz" titel="Notiz" kurz={notizKurz(note)} offen={notizOffen} onOffen={setNotizOffen} ebene={2}>
       <fieldset className="form-grid beleg-weitere-felder" disabled={fieldsDisabled}>
-        <Field label="Notiz" style={{ gridColumn: "1 / -1" }}>
+        <Field label="Notiz" hideLabel style={{ gridColumn: "1 / -1" }}>
           {(control) => <textarea {...control} value={note} onChange={(e) => touch(setNote)(e.target.value)} maxLength={2000} />}
         </Field>
       </fieldset>

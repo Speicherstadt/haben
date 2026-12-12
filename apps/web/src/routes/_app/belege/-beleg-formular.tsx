@@ -110,7 +110,7 @@ export function DocumentForm({
       >
         {data.kursAusstehend ? (
           <p>
-            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet; sobald der Kurs da ist, versucht Haben ihn zu buchen.
+            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet. Sobald der Kurs da ist, versucht Haben ihn zu buchen.
           </p>
         ) : (
           <p>Der Beleg wird gebucht und festgeschrieben. Danach ist er nicht mehr änderbar.</p>
@@ -172,7 +172,7 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
           <Link to="/dauerbelege/$id" params={{ id: data.dauerbeleg.id }}>
             {data.dauerbeleg.name ?? "Vorlage"}
           </Link>{" "}
-          angelegt; die Datei ist der dort hinterlegte Vertrag.{!locked && " Bitte prüfen und buchen."}
+          angelegt. Die Datei ist der dort hinterlegte Vertrag.{!locked && " Prüf ihn und buche ihn."}
         </p>
       )}
       {doc.status === "wartend" && data.kursUeberfaellig && data.kursMonat && (
@@ -184,7 +184,7 @@ function BelegHinweise({ data, locked, running }: { data: Detail; locked: boolea
             <Link to="/einstellungen" search={{ bereich: "waehrung" }}>
               Einstellungen › Fremdwährung
             </Link>{" "}
-            erneut ab oder lade dort die BMF-Datei hoch; Haben bucht den Beleg danach. Ein dort von Hand eingetragener Kurs rechnet ihn nur um; buchen musst du
+            erneut ab oder lade dort die BMF-Datei hoch. Haben bucht den Beleg danach. Ein dort von Hand eingetragener Kurs rechnet ihn nur um, buchen musst du
             ihn dann selbst.
           </span>
         </div>

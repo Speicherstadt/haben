@@ -103,7 +103,7 @@ export function Positionen({ f, data }: { f: DocumentFormState; data: Detail }) 
               )}
               <span className="small muted">
                 {nurEineKategorie(f) && (
-                  <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht. </span>
+                  <span id="nur-eine-kategorie">Mit {nurEineKategorie(f)} bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht. </span>
                 )}
                 Gutschriften gibst du mit Minus ein.
               </span>
@@ -220,12 +220,12 @@ function PositionsListe({
 }
 
 /**
- * Ab dieser Breite der Liste steht eine Position in einer Reihe: Kategorie und Beschreibung je mindestens 180 px, Betrag 120 px,
- * Satz 96 px. Mit Kostenstelle (120 px) braucht die Reihe mehr. Darunter Kategorie und Beschreibung oben, die Zahlen darunter;
+ * Ab dieser Breite der Liste steht eine Position in einer Reihe: Kategorie und Beschreibung je rund 250 px, damit lange Kategorien
+ * samt Konto lesbar bleiben, Betrag 120 px, Satz 96 px. Mit Kostenstelle (120 px) braucht die Reihe mehr. Darunter Kategorie und Beschreibung oben, die Zahlen darunter;
  * bis 460 px (Handy, Blatt) je Feld eine Reihe, Betrag und Satz zusammen
  */
-export const BELEG_EINZEILIG_AB = 600;
-export const BELEG_EINZEILIG_AB_MIT_KOST = 740;
+export const BELEG_EINZEILIG_AB = 760;
+export const BELEG_EINZEILIG_AB_MIT_KOST = 900;
 
 export type BelegPositionenBreite = "breit" | "schmal" | "handy";
 

@@ -57,7 +57,7 @@ export function weitereAngabenKurz(werte: WeitereAngabenWerte): string {
 }
 
 /**
- * Aufklappbarer Bereich für Seltenes am Beleg (#1253). `offen` und `onOffen` hält die Seite selbst, damit sie den Bereich
+ * Aufklappbarer Bereich für Seltenes am Kontakt (#1253). `offen` und `onOffen` hält die Seite selbst, damit sie den Bereich
  * aufklappen kann, wenn ein Feld darin einen Fehler hat oder gebraucht wird: Ein Fehler im zugeklappten Bereich fände
  * weder Fokus noch Auge. Die gesetzten Werte stehen in der Überschrift, nichts fällt weg.
  */

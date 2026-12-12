@@ -288,7 +288,7 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await expect(privat).toBeFocused();
     await bruttoFeld(page).fill("34,99");
     // 20 % von 34,99 € sind 7,00 € (6,998 kaufmännisch gerundet)
-    const privatBetrag = karte.getByLabel("Privatanteil Position 1 brutto in Euro", { exact: true });
+    const privatBetrag = karte.getByLabel("Privat brutto Position 1 in Euro", { exact: true });
     await expect(privatBetrag).toHaveValue("7,00");
     // Abspalten geht nur einmal: Im Menü ist der Punkt gesperrt und sagt warum
     await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
@@ -443,7 +443,7 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespei
   // Betrieblich aufgerundet, privat der Rest, die Entnahme nach B2 vom Brutto
   const rechnung = karte.getByText("= 18,3661 % betrieblich, aufgerundet auf 18,37 %, privat 81,63 %", { exact: true });
   await expect(rechnung).toBeVisible();
-  const entnahmeFeld = karte.getByLabel("Entnahme Position 1 brutto in Euro", { exact: true });
+  const entnahmeFeld = karte.getByLabel("Privat brutto Position 1 in Euro", { exact: true });
   await expect(entnahmeFeld).toHaveValue("938,75");
   await expect(entnahmeFeld).toHaveAttribute("readonly", "");
   // Nur eine Zeile je Position: beide Punkte gesperrt mit Grund
@@ -1595,7 +1595,7 @@ test("Beleg mit § 13b und zwei Kategorien: Steuer aus dem Netto, Erwerb nur mit
 
   // Erwerb bucht nur eine Kategorie: Das steht am Knopf
   await umsatzsteuerWaehlen(page, "ig_erwerb");
-  await expect(page.getByText("Mit innergemeinschaftlichem Erwerb bucht Haben alle Positionen auf eine Kategorie; mehrere gehen noch nicht.")).toBeVisible();
+  await expect(page.getByText("Mit innergemeinschaftlichem Erwerb bucht Haben alle Positionen auf eine Kategorie. Mehrere gehen noch nicht.")).toBeVisible();
 
   await umsatzsteuerWaehlen(page, "eu");
   const steuer13b = summenWert(page, /von dir geschuldet/);
@@ -2056,6 +2056,17 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
                 return mitte(".anteil-ende button") - mitte(".anteil-name > :first-child");
               });
               expect(mitten, `Kreuz der Unterzeile ${name}`).toBe(0);
+              // Ein großer Privatbetrag passt ganz ins Feld, auch bei 320 px (#355)
+              const passt = await anteil
+                .first()
+                .locator(".anteil-betrag input")
+                .evaluate((el) => {
+                  const stil = getComputedStyle(el);
+                  const text = document.createElement("canvas").getContext("2d")!;
+                  text.font = `${stil.fontWeight} ${stil.fontSize} ${stil.fontFamily}`;
+                  return text.measureText("125.000,00").width <= el.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+                });
+              expect(passt, `Privatbetrag 125.000,00 im Feld, ${name}`).toBe(true);
             }
           } else {
             // Neben dem Beleg wird die Zeile mit Kostenstelle zweizeilig; „davon privat“ bleibt eine Zeile. Mit den Namen über den
@@ -2198,7 +2209,7 @@ test("Kostenstelle je Position: wählbar, an die neue Position weitergegeben, ge
   await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
   await page.locator("#beleg-form").waitFor();
   // Spalte „Kostenstelle“ in der Zeile; ohne Kategorie keine Wahl
-  const kost = (n: number) => page.getByRole("combobox", { name: `KOST1 Position ${n}`, exact: true });
+  const kost = (n: number) => page.getByRole("combobox", { name: `Kostenstelle KOST1 Position ${n}`, exact: true });
   const kost2 = (n: number) => page.getByRole("combobox", { name: `KOST2 Position ${n}`, exact: true });
   await expect(kost(1)).toHaveCount(0);
   // Eine Position: nichts zu verschieben, kein Griff, der Knopf steht bündig unter ihr
@@ -2442,7 +2453,7 @@ async function anteilMeldungenGeprueft(browser: Browser, url: string, mitGriff: 
         if (imBlatt) await positionOeffnen(seite, 1);
         const meldungen = seite.locator(".position-anteil + .position-meldungen");
         // Hinweis: ein Betrag, der kein ganzer Prozentsatz ist
-        await seite.getByLabel(/^Privatanteil Position 1 (netto|brutto)/).fill("7,77");
+        await seite.getByLabel(/^Privat (netto|brutto) Position 1/).fill("7,77");
         await expect(meldungen.getByText("Gilt als Betrag", { exact: false })).toBeVisible();
         const hinweis = await anteilLage(seite, imBlatt);
         // Hinweis am leeren Prozentfeld (#2623)
@@ -2565,7 +2576,7 @@ test("Position mit Kostenstelle: 8 px zwischen Kostenstelle und Brutto sowie Pro
       for (const breite of [1280, 1440]) {
         await page.setViewportSize({ width: breite, height: 900 });
         const kost = liste.locator(".position-kost").locator("button, select, input").first();
-        const privat = page.getByLabel("Privatanteil Position 1 brutto in Euro");
+        const privat = page.getByLabel("Privat brutto Position 1 in Euro");
         const prozent = page.getByLabel("Privatanteil Position 1 in Prozent");
         const karte = (await liste.boundingBox())!.width;
         expect(karte).toBeGreaterThan(breite === 1280 ? 460 : 640);
@@ -2835,6 +2846,15 @@ test("Beleg prüfen: Seltenes ist eingeklappt, zeigt Gesetztes in der Überschri
   await ueberschrift.click();
   await expect(bereich).toHaveJSProperty("open", false);
   await expect(ueberschrift).toContainText("USt-IdNr. DE123456789");
+
+  // Die Notiz hat ihren eigenen Abschnitt (#355): zu, zugeklappt mit ihrer ersten Zeile im Titel
+  const notiz = page.locator("details:has(> summary > #beleg-notiz)");
+  await expect(notiz).toHaveJSProperty("open", false);
+  await notiz.locator(":scope > summary").click();
+  await page.getByRole("textbox", { name: "Notiz", exact: true }).fill("Für das Projekt Lindenhof\nzweite Zeile");
+  await notiz.locator(":scope > summary").click();
+  await expect(notiz).toHaveJSProperty("open", false);
+  await expect(notiz.locator(":scope > summary")).toHaveText("NotizFür das Projekt Lindenhof");
 
   // Pflicht: Der Erwerb braucht die USt-IdNr. des Lieferanten aus der EU, das Feld liegt dann offen
   await umsatzsteuerWaehlen(page, "ig_erwerb");

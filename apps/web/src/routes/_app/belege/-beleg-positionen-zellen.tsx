@@ -43,8 +43,7 @@ export const ZellenName = ({ children }: { children: ReactNode }) => (
 export const betragName = (f: DocumentFormState) => (f.reverseCharge || f.basis === "netto" ? "Netto" : "Brutto");
 
 /** Brutto oder netto mit dem Code einer Fremdwährung, für die Übersicht am Handy, wo kein Feld die Währung zeigt */
-export const betragKopf = (f: DocumentFormState) =>
-  `${f.reverseCharge || f.basis === "netto" ? "Netto" : "Brutto"}${f.foreign ? `\u00a0${f.currencyCode}` : ""}`;
+export const betragKopf = (f: DocumentFormState) => `${betragName(f)}${f.foreign ? `\u00a0${f.currencyCode}` : ""}`;
 
 /**
  * Die vorhandenen DATEV-Felder teilen sich eine Spalte, auch wenn beide belegt sind. Die erste Auswahl steht auf der Höhe
@@ -61,7 +60,7 @@ export function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState
       <ZellenName>Kostenstelle</ZellenName>
       {mitKost1 && (
         <Select
-          label={`${mitKost2 ? "KOST1" : "Kostenstelle"} Position ${nummer}`}
+          label={`Kostenstelle${mitKost2 ? " KOST1" : ""} Position ${nummer}`}
           value={p.kost1Id}
           options={kost1}
           disabled={f.readOnly}

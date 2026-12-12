@@ -176,6 +176,8 @@ test("Steuersatz: Tippen, Pfeile, Esc, Enter und Tab; Verlassen nur mit Eindeuti
   await expect(second).toHaveValue("0 %");
   await expect(positionsKarte(page).getByRole("button", { name: "Position hinzufügen", exact: true })).toBeFocused();
   await positionsKarte(page).getByRole("button", { name: "Position 2 entfernen" }).click();
+  // Den Fokus nimmt der nächste Knopf davor in der Linie: ⋯ von Position 1, ihr Mülleimer fällt mit der letzten Position weg
+  await expect(positionsKarte(page).getByRole("button", { name: "Mehr zu Position 1", exact: true })).toBeFocused();
 });
 
 test("Steuersatz: Bestätigung § 24, sonst bucht Haben nicht; gebucht auf „Abziehbare Vorsteuer“ (Kz 66)", async () => {

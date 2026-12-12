@@ -41,7 +41,7 @@ export function LineHeader(props: { griff: ReactNode; nummer?: string | null; po
  * der Liste (⋯ oder Mülleimer einer Linie), sonst der danach (docs/barrierefreiheit.md: das nächste sinnvolle Element)
  */
 function fokusNachEntfernen(knopf: HTMLElement, danach?: () => HTMLElement | null | undefined): () => void {
-  const zeile = knopf.closest(".line-row");
+  const zeile = knopf.closest(".line-row, .position-row");
   // Rechnung und Angebot (.positionen-beleg-rahmen), Eingangsbeleg (.positionen)
   const liste = knopf.closest(".positionen-beleg-rahmen, .positionen") ?? document;
   const knoepfe = [...liste.querySelectorAll<HTMLElement>(".line-header button, .line-row > .btn-danger")].filter((b) => b !== knopf && !zeile?.contains(b));

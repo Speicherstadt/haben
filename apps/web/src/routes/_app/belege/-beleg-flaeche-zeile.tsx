@@ -84,7 +84,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
           <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
           <input
             className="zeilen-feld num"
-            aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+            aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
             value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
             placeholder="–"
             aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
