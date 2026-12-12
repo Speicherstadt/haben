@@ -227,7 +227,7 @@ test("Auswahl in einem eben aufgeklappten Abschnitt: Der erste Klick öffnet sie
   // Playwright hält die Auswahl trotzdem für stabil, sie bewegt sich ja nicht. Der Test verlangsamt den Übergang zehnmal und
   // klickt gleich nach editorAbschnittOeffnen mit page.mouse, ohne Playwrights Trefferprüfung: Wartet der Helfer nicht, bis
   // der Inhalt ganz offen ist, fällt der Klick auch auf einem langsamen Runner ins Aufgleiten. Den Weg aus der CI in #3001
-  // (Trefferprüfung bestanden, Klick trotzdem verloren) stellt er nicht nach
+  // (Trefferprüfung bestanden, Klick trotzdem verloren) stellt der Test nicht nach
   await gehe(page, "/angebote/neu");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Animation.enable");

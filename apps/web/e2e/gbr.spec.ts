@@ -6,7 +6,7 @@ import { currentDay, currentYear } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe, warteAufSeite } from "./warten.ts";
+import { aufgeklappt, gehe, warteAufSeite } from "./warten.ts";
 
 test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung ausweisen", async ({ page }) => {
   await einrichten(page);
@@ -138,6 +138,7 @@ test("GbR einrichten, Schlüssel speichern und eine Einlage in der Feststellung 
   const zeileA = kapital.getByRole("row", { name: /Testperson A/ });
   await expect(zeileA).toContainText("119,00");
   await kapital.locator("summary", { hasText: `Anfangsstand am 1. Januar ${year}` }).click();
+  await aufgeklappt(kapital.locator("details:has(> summary > #gbr-anfangsstand)"));
   const anfang = kapital.getByRole("form", { name: "Anfangsstand speichern" });
   await anfang.getByLabel("1 · Testperson A").fill("zehn");
   await anfang.getByRole("button", { name: "Anfangsstand speichern" }).click();
