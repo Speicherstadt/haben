@@ -94,10 +94,10 @@ jede Zeile für sich.
 und 8 verlangen eine sachgerechte, überprüfbare Schätzung des nichtunternehmerischen Teils. Maßstab ist der Anteil am
 Gesamtbetrag — die Fläche oder der Prozentsatz —, nicht die Zeilenzahl der Abrechnung: 81,25 % von 1.521,35 € sind
 1.236,10 €, nicht 1.236,13 €, nur weil die Miete in 13 Zeilen abgerechnet ist. Eine gesetzliche Rundungsregel für den Betrag
-gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben. Die GoBD verlangen,
-dass Buchungen für einen sachverständigen Dritten nachvollziehbar und nachprüfbar sind (BMF-Schreiben vom 28.11.2019,
-BStBl I S. 1269, Abschnitt 3.1); eine einheitliche Methode ist Habens Weg dorthin. Die Zahl folgt so aus Betrag und Schlüssel
-statt aus dem Zuschnitt des Belegs.
+gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben. Die GoBD führen den
+Grundsatz der Nachvollziehbarkeit und Nachprüfbarkeit (BMF-Schreiben vom 28.11.2019, BStBl I S. 1269, Rz. 30–32); damit die
+Buchung für einen sachverständigen Dritten nachprüfbar bleibt, hält Haben die Methode einheitlich. Die Zahl folgt so aus
+Betrag und Schlüssel statt aus dem Zuschnitt des Belegs.
 
 **Wo die Regel steht:** `bruttoAnteileGruppe` (`packages/core/src/beleg-anteile.ts`), `bruttoAnteile` ist die Gruppe mit
 einer Position. Sie rechnen `flaechenTeile` (Fläche, Dauerbeleg-Vorlage), `positionenInEuro` (Fremdwährung), das Belegformular
@@ -111,8 +111,10 @@ Steuersatz aus der Summe rundet).
   (938,75 € Entnahme, 18.370 und 81.630 Cent in der Dauerbeleg-Vorlage) sind unverändert.
 - Neu gesplittete Belege mit mehreren Positionen eines Satzes liegen in der Summe um bis zu n/2 Cent anders als bisher, je
   Position höchstens einen Cent.
-- Gespeicherte Entnahmen (`fest`) behalten ihre Beträge und stehen außerhalb der Gruppe; gebuchte und versiegelte Belege
-  werden nicht neu gerechnet, es gibt keine Migration.
+- Gespeicherte Entnahmen (`fest`) und ein eingetippter Betrag (`privatBetrag`) behalten ihre Beträge und stehen außerhalb
+  der Gruppe; gebuchte und versiegelte Belege werden nicht neu gerechnet, es gibt keine Migration.
+- Die Unterzeile nennt den Betrag der Gruppe, daneben aber den Prozentsatz ihrer eigenen Zeile. Betrag und gespeicherter
+  Wert stimmen überein; der Satz ist der Schlüssel der Zeile, nicht die Rechnung aus dem Gruppen-Cent.
 - [#2887](https://github.com/Speicherstadt/haben/issues/2887) („Rundungscent je Position beim Speichern erhalten“) hat
   `beleg-anteile.ts` und `privatanteil-flaeche.ts` nicht angefasst und ist nicht die Ursache. Mit diesem Nachtrag ist er in
   dem Punkt abgelöst, dass der Cent der Entnahme aus ihrer Position folgt: Er folgt der Gruppe; der Rundungscent der Steuer

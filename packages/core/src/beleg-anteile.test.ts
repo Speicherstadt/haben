@@ -128,7 +128,7 @@ describe("bruttoAnteile: Privatanteil vom Brutto (Regel der Steuerberatung, #197
 });
 
 describe("bruttoAnteileGruppe: Rundung je Steuersatz (#3035)", () => {
-  // Aus der Abnahme: 13 Positionen à 117,03 € brutto zu 19 %, zusammen 1.521,35 €; Fläche 12 von 64 qm = 81,25 % privat
+  // Aus der Abnahme: 11 Positionen à 117,03 € und 2 à 117,01 € brutto zu 19 %, zusammen 1.521,35 €; 12 von 64 qm = 81,25 % privat
   const abrechnung = [...Array.from({ length: 11 }, () => 11_703), 11_701, 11_701];
   const zeilen = (brutti: readonly number[], prozent = 81.25) =>
     brutti.map((brutto) => {
