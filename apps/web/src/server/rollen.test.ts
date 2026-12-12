@@ -58,6 +58,7 @@ const STEUERBERATUNG_LAEDT = [
   "belegseite/$id.$nr.ts",
   "datev/$jahr.ts",
   "export/$jahr.ts",
+  "jahreserklaerung/arbeitszimmer.$jahr.ts",
   "kennzeichen.ts",
   "konten/$jahr.ts",
   "mahnung/$id.ts",

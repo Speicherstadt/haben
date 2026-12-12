@@ -178,6 +178,59 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     return id;
   }
 
+  /**
+   * Ein Beleg mit zwei Arbeitszimmer-Positionen zu verschiedenen Steuersätzen (19 % und 7 %), je mit ihrer Entnahme und
+   * derselben Fläche: Das Journal bucht ihn in zwei Aufwandszeilen, eine je Satz.
+   */
+  async function arbeitszimmerBelegZweiSaetze(datum: string) {
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `arbeitszimmer-saetze-${fileSeq}.jpg` });
+    const steuer = (net: number, rate: number) => Math.round((net * rate) / 10_000);
+    // Der Privatanteil folgt der Fläche (33,34 % betrieblich): Entnahme und Steuer je Satz
+    const satz = (rate: number, netto: number) => {
+      const privat = Math.round((netto * 66_660) / 33_340);
+      return {
+        position: { category: "arbeitszimmer" as const, ownAccountId: null, taxRate: rate, net: netto, description: `Aufwand ${rate}`, parentId: null },
+        entnahme: {
+          category: "privatentnahme" as const,
+          ownAccountId: null,
+          taxRate: rate,
+          net: privat,
+          tax: steuer(privat, rate),
+          description: "",
+          parentId: 0,
+          allocation: flaeche,
+        },
+        net: netto + privat,
+        tax: steuer(netto, rate) + steuer(privat, rate),
+      };
+    };
+    const neunzehn = satz(1900, 20_000);
+    const sieben = satz(700, 10_000);
+    await documents.updateDocument(actor, id, {
+      supplierName: "Hausverwaltung Muster",
+      supplierUstId: "",
+      invoiceNumber: `AZ-${fileSeq}`,
+      documentDate: datum,
+      dueDate: null,
+      category: null,
+      payment: "privat",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [
+        { taxRate: 1900, net: neunzehn.net, tax: neunzehn.tax },
+        { taxRate: 700, net: sieben.net, tax: sieben.tax },
+      ],
+      positions: [neunzehn.position, { ...neunzehn.entnahme, parentId: 1 }, sieben.position, { ...sieben.entnahme, parentId: 3 }],
+    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
   it("führt einen Beleg mit zwei Räumen auf eine Zeile ohne Fläche zusammen", async () => {
     await arbeitszimmerBelegZweiRaeume("2025-02-10");
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
@@ -185,6 +238,42 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     // eine Fläche je Beleg ist die Zusage des ADR; die Zeile bleibt deshalb ohne Fläche statt eine zu raten
     expect(a.zeitraeume[0]!.zeilen).toHaveLength(1);
     expect(a.zeitraeume[0]!.zeilen[0]).toMatchObject({ netto: 300, steuer: 57, betrieblich: 300, privat: 900, flaeche: null });
+  });
+
+  it("setzt Netto, Steuer und Privatanteil je Buchungszeile, nicht je Beleg", async () => {
+    await arbeitszimmerBelegZweiSaetze("2025-02-10");
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const block = a.zeitraeume[0]!;
+    // Zwei Steuersätze, zwei Aufwandszeilen: Netto, Steuer und die Entnahme gehören zum Satz der Zeile. Vorher stand an
+    // jeder Zeile der ganze Beleg, der Privatanteil zählte also doppelt
+    expect(block.zeilen).toHaveLength(2);
+    expect(block.zeilen.map((z) => [z.netto, z.steuer, z.betrieblich, z.privat]).sort((x, y) => x[0]! - y[0]!)).toEqual([
+      [10_000, 700, 10_000, 19_994],
+      [20_000, 3_800, 20_000, 39_988],
+    ]);
+    expect(block.summeBetrieblich).toBe(30_000);
+    // 599,82 EUR privat auf dem Beleg, nicht 1.199,64 EUR
+    expect(block.summePrivat).toBe(59_982);
+    expect(block.zeilen[0]!.flaeche).toEqual({ arbeitszimmer: 16, wohnung: 48, prozent: 3_334 });
+  });
+
+  it("gibt der Stornozeile ihr Vorzeichen auch in Netto und Steuer mit", async () => {
+    const storniert = await arbeitszimmerBeleg("2025-02-10", 25_000, "privat");
+    await cancellation.cancelDocument(actor, storniert, { reason: "Doppelt erfasst" }, TODAY);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const zeilen = a.zeitraeume[0]!.zeilen;
+    expect(zeilen).toHaveLength(2);
+    // Die Stornozeile ist eine Buchung mit getauschten Seiten: Ihr Vorzeichen gilt für alle Beträge der Zeile, nicht nur
+    // für den betrieblichen Anteil
+    const storno = zeilen.find((z) => z.betrieblich < 0)!;
+    expect(storno.netto).toBe(-25_000);
+    expect(storno.steuer).toBe(-4_750);
+    expect(storno.privat).toBeLessThan(0);
+    // Zusammen mit der Ausgangsbuchung steht die Zeile auf null, auch in der Summe des Zeitraums
+    expect(zeilen.reduce((summe, z) => summe + z.netto, 0)).toBe(0);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
+    expect(a.zeitraeume[0]!.summePrivat).toBe(0);
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
   });
 
   it("lässt die gebuchte Pauschale nicht als Aufwand durchgehen", async () => {
