@@ -2,7 +2,8 @@
  * Kleine Finanzamtsdaten.xlsx für die Tests, im Aufbau der Datei von ELSTER (Stand 01.09.2026): je Land ein Blatt mit
  * Kopfzeile und den Spalten Finanzamtsnummer, Finanzamtsname, ÄnderungsInformationen, alle Zellen als Verweis auf
  * xl/sharedStrings.xml; die alte Fassung eines geänderten Finanzamts trägt „(alt)“ an der Nummer. Das letzte Blatt
- * „Allg. Information“ nennt den Datenstand.
+ * „Allg. Information“ nennt den Datenstand. Das Zip baut die Testhilfe aus packages/import: scripts/ ist kein Workspace,
+ * und mit `linker = "isolated"` (bunfig.toml) sieht es fflate nur über ein Paket, das es mitbringt.
  */
 import { zip } from "../../packages/import/src/sevdesk/export/testzip.ts";
 

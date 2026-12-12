@@ -68,7 +68,7 @@ const geaendert = (bisher: string, stand: string, anzahl: number, { neu, entfall
       "Umbenannt",
       umbenannt.map(([nummer, alt, jetzt]) => `${nummer} ${alt} → ${jetzt}`),
     ),
-    "Haben nennt das Finanzamt aus der Steuernummer nach dieser Liste und nimmt Steuernummern eines Finanzamts, das darin fehlt, nicht an (`packages/core/src/steuernummer.ts`).",
+    "Haben nennt das Finanzamt aus der Steuernummer nach dieser Liste und nimmt eine neu eingegebene Steuernummer eines Finanzamts, das darin fehlt, nicht an (`packages/core/src/steuernummer.ts`).",
     "",
     `Zu tun: \`finanzaemter.json\` mit \`scripts/finanzaemter/auszug.ts\` neu erzeugen und die Tests der Steuernummer laufen lassen. Schritte in [Skill jahreswerte, „Finanzamtsliste“](${SKILL_JAHRESWERTE}#finanzamtsliste).`,
   ].join("\n"),
