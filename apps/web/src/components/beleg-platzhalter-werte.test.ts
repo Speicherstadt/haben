@@ -51,6 +51,12 @@ describe("belegPlatzhalter", () => {
     expect(w).not.toHaveProperty("faellig");
   });
 
+  it("setzt den Betrag in der Währung des Belegs", () => {
+    const usd = (sprache: "de" | "en") => werte({ ...editor(sprache), currencyCode: "USD" } as InvoiceEditorModel).betrag;
+    expect(usd("de")).toBe("1.190,00\u00a0USD");
+    expect(usd("en")).toBe("USD\u00a01,190.00");
+  });
+
   it("übersteht eine halb getippte Währung: Der Betrag bleibt ohne Wert, der Rest steht", () => {
     const w = werte({ ...editor("de"), currencyCode: "US" } as InvoiceEditorModel);
     expect(w).toMatchObject({ art: "Rechnung", datum: "02.11.2026" });
