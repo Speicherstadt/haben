@@ -20,8 +20,8 @@ export interface Finanzamtsliste {
 
 const entities = (text: string) => text.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!);
 
-/** Zeilen aller Blätter, je Zeile die Werte der Zellen; Verweise auf sharedStrings sind aufgelöst */
-function zeilenDerBlaetter(lesen: (pfad: string) => string): string[][] {
+/** Zeilen je Blatt, je Zeile die Werte der Zellen; Verweise auf sharedStrings sind aufgelöst */
+function blaetter(lesen: (pfad: string) => string): { pfad: string; zeilen: string[][] }[] {
   const strings = [...lesen("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
     entities([...m[1]!.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((t) => t[1]).join("")),
   );
@@ -33,7 +33,22 @@ function zeilenDerBlaetter(lesen: (pfad: string) => string): string[][] {
       }),
     );
   const sheets = [...lesen("xl/_rels/workbook.xml.rels").matchAll(/Target="\/?(?:xl\/)?(worksheets\/[^"]+)"/g)].map((m) => `xl/${m[1]}`);
-  return sheets.flatMap((sheet) => rows(lesen(sheet)));
+  return sheets.map((pfad) => ({ pfad, zeilen: rows(lesen(pfad)) }));
+}
+
+const KOPFZEILE = ["Finanzamtsnummer", "Finanzamtsname", "ÄnderungsInformationen"];
+
+/**
+ * Die Zeilen eines Blatts, die ein Finanzamt sind (Nummer mit vier Ziffern vorn). Nummer, Name und Änderung stehen nach
+ * der Kopfzeile in den ersten drei Spalten; steht dort etwas anderes, ein Fehler statt falscher Namen.
+ */
+function finanzaemterDesBlatts({ pfad, zeilen }: { pfad: string; zeilen: string[][] }): string[][] {
+  const finanzaemter = zeilen.filter(([nummer]) => /^\d{4}$/.test(nummer ?? ""));
+  const kopf = zeilen.find(([erste]) => erste === KOPFZEILE[0]);
+  if (finanzaemter.length > 0 && KOPFZEILE.some((spalte, i) => kopf?.[i] !== spalte)) {
+    throw new Error(`Kopfzeile in ${pfad} ist nicht ${KOPFZEILE.join(", ")}`);
+  }
+  return finanzaemter;
 }
 
 /** Die Liste aus den Bytes der xlsx; passt der Aufbau nicht mehr, ein Fehler */
@@ -44,10 +59,15 @@ export function leseFinanzamtsliste(xlsx: Uint8Array): Finanzamtsliste {
     if (!datei) throw new Error(`${pfad} fehlt in der Finanzamtsliste`);
     return new TextDecoder().decode(datei);
   };
-  const zeilen = zeilenDerBlaetter(lesen);
-  const stand = zeilen.map(([zelle]) => /^Dokumentation erzeugt mit Daten vom (\d{2}\.\d{2}\.\d{4})/.exec(zelle ?? "")?.[1]).find(Boolean) ?? "";
-  const eintraege = zeilen
-    .filter(([nummer, name, aenderung]) => /^\d{4}$/.test(nummer ?? "") && name && aenderung !== "GELOESCHT")
+  const gelesen = blaetter(lesen);
+  const stand =
+    gelesen
+      .flatMap(({ zeilen }) => zeilen)
+      .map(([zelle]) => /^Dokumentation erzeugt mit Daten vom (\d{2}\.\d{2}\.\d{4})/.exec(zelle ?? "")?.[1])
+      .find(Boolean) ?? "";
+  const eintraege = gelesen
+    .flatMap(finanzaemterDesBlatts)
+    .filter(([, name, aenderung]) => name && aenderung !== "GELOESCHT")
     .map(([nummer, name]) => [nummer!, name!.replace(/\s+/g, " ").trim()] as const);
   const doppelt = eintraege.map(([nummer]) => nummer).find((nummer, i, alle) => alle.indexOf(nummer) !== i);
   if (doppelt) throw new Error(`Finanzamt ${doppelt} steht doppelt in der Liste`);
