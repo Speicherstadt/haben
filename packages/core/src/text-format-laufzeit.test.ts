@@ -18,9 +18,13 @@ describe("Laufzeit bei langen Wörtern", () => {
     ["Pfade, die vor `\\\\*` enden, in einem Wort", fill("b/a\\\\*.*", 3 * LANG), {}],
     ["Backslashes ab Laufwerkswurzel, die Escapes sind", fill("*\\_*.", 3 * LANG), {}],
     ["Escapes über den Trenner hinweg", fill("\\_a\\b|", 3 * LANG), { separator: "|" }],
-  ])("%s", (_, text, options) => {
-    expect(dauer(() => parseTextFormatting(text, options))).toBeLessThan(500);
-  }, 30_000);
+  ])(
+    "%s",
+    (_, text, options) => {
+      expect(dauer(() => parseTextFormatting(text, options))).toBeLessThan(500);
+    },
+    30_000,
+  );
 
   it("Fußzeile mit Trenner", () => {
     const text = fill("|\\_", 2 * LANG);
