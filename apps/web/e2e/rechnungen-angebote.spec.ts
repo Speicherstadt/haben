@@ -2482,6 +2482,29 @@ test("Rechnungseditor: Kunde und Datum stehen nebeneinander, im schmalen Fenster
   }
 });
 
+test("Rechnungseditor: Kunde und Datum stehen schon vor der Hydrierung richtig, am Handy untereinander (#2991)", async ({ browser }) => {
+  // Ohne JavaScript zeigt die Seite das HTML vom Server, also den Stand vor der ersten Messung der Kopfkarte
+  const storageState = await page.context().storageState();
+  for (const [width, nebeneinander] of [
+    [375, false],
+    [1440, true],
+  ] as const) {
+    const context = await browser.newContext({ storageState, javaScriptEnabled: false, viewport: { width, height: 800 } });
+    try {
+      const seite = await context.newPage();
+      await seite.goto("/rechnungen/neu");
+      const kopf = seite.getByRole("region", { name: "Rechnungsdaten", exact: true });
+      const kunde = kopf.getByRole("combobox", { name: "Kunde", exact: true });
+      const datum = kopf.getByLabel("Rechnungsdatum", { exact: true });
+      await expect(kunde).toBeVisible();
+      const versatz = Math.round((await datum.boundingBox())!.y - (await kunde.boundingBox())!.y);
+      expect(versatz === 0, `${width} px, Versatz ${versatz}`).toBe(nebeneinander);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("Angebotseditor: Abschnitte und Zahlungsplan stehen zu, der Gesamtrabatt in den Summen, die Überschrift nennt das Gesetzte (#2457, #355)", async () => {
   await go("/angebote/neu");
   for (const name of [...ANGEBOT_ABSCHNITTE, "Zahlungsplan"]) await abschnittOffen(name, false);

@@ -31,18 +31,33 @@ describe("Positionskarte im Belegeditor (#2611)", () => {
 });
 
 describe("Karten im Editor für Rechnung und Angebot (#2991)", () => {
-  it("nutzen keinen CSS-Size-Container: Chromium 159 ließ Felder darin vereinzelt weg", () => {
+  it("nutzen keinen CSS-Size-Container, auch nicht in den Bauteilen, die sie direkt einbinden: Chromium 159 ließ Felder darin weg", () => {
     const imEditor = klassenImEditor();
     expect(imEditor).toContain("editor-kopf-grid");
     expect(imEditor).toContain("positionen-beleg-rahmen");
-    expect([...klassenMitSizeContainer()].filter((klasse) => imEditor.has(klasse))).toEqual([]);
+    expect(imEditor).toContain("line-row");
+    const verboten = [...klassenMitSizeContainer()].filter((klasse) => imEditor.has(klasse) && !AUSNAHMEN.has(klasse));
+    expect(verboten).toEqual([]);
   });
 });
 
-/** Klassen, die die Karten des Editors (InvoiceEditor*.tsx) in `className` setzen */
+/** Size-Container in Bauteilen des Editors, die (noch) bleiben dürfen, mit Grund */
+const AUSNAHMEN = new Map([
+  ["delivery-address", "Lieferanschrift, in DESIGN.md unter „Bekannte Abweichungen“"],
+  ["preview-layout-file", "Vorschau einer Datei (Eingangsbeleg); nicht im Editor für Rechnung und Angebot"],
+  ["preview-pane", "Size-Container nur unter .preview-layout-file"],
+]);
+
+/** Klassen, die die Karten des Editors (InvoiceEditor*.tsx) und die Bauteile, die sie direkt einbinden, in `className` setzen */
 function klassenImEditor(): Set<string> {
+  const editor = readdirSync(import.meta.dirname).filter((name) => /^InvoiceEditor\w*\.tsx$/.test(name));
+  const dateien = new Set(editor);
+  for (const datei of editor) {
+    const quelle = readFileSync(resolve(import.meta.dirname, datei), "utf8");
+    for (const [, bauteil] of quelle.matchAll(/^import (?!type )[^;]*? from "\.\/(\w+\.tsx)";$/gm)) dateien.add(bauteil!);
+  }
   const klassen = new Set<string>();
-  for (const datei of readdirSync(import.meta.dirname).filter((name) => /^InvoiceEditor\w*\.tsx$/.test(name))) {
+  for (const datei of dateien) {
     const quelle = readFileSync(resolve(import.meta.dirname, datei), "utf8");
     for (const [, text, ausdruck] of quelle.matchAll(/className=(?:"([^"]*)"|\{([^}]*)\})/g)) {
       for (const [wort] of (text ?? ausdruck ?? "").matchAll(/[a-z][a-z0-9-]+/g)) klassen.add(wort);
@@ -51,13 +66,22 @@ function klassenImEditor(): Set<string> {
   return klassen;
 }
 
-/** Klassen aus den Selektoren der Regeln in styles.css, die ein Element zum Size-Container machen (`container-type`, `container: … / …`) */
+/** Klassen aus den Selektoren der Regeln in styles.css und styles/*.css, die ein Element zum Size-Container machen (`container-type`, `container: … / …`) */
 function klassenMitSizeContainer(): Set<string> {
-  const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const ordner = resolve(import.meta.dirname, "../styles");
+  const dateien = [
+    resolve(import.meta.dirname, "../styles.css"),
+    ...readdirSync(ordner)
+      .filter((n) => n.endsWith(".css"))
+      .map((n) => resolve(ordner, n)),
+  ];
   const klassen = new Set<string>();
-  for (const [, selektor, deklarationen] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!/container-type\s*:\s*(inline-)?size\b|(^|[;\s])container\s*:[^;]*\/\s*(inline-)?size\b/.test(deklarationen ?? "")) continue;
-    for (const [, klasse] of (selektor ?? "").matchAll(/\.([\w-]+)/g)) klassen.add(klasse!);
+  for (const datei of dateien) {
+    const css = readFileSync(datei, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, selektor, deklarationen] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/container-type\s*:\s*(inline-)?size\b|(^|[;\s])container\s*:[^;]*\/\s*(inline-)?size\b/.test(deklarationen ?? "")) continue;
+      for (const [, klasse] of (selektor ?? "").matchAll(/\.([\w-]+)/g)) klassen.add(klasse!);
+    }
   }
   return klassen;
 }

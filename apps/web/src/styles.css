@@ -2095,12 +2095,19 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .belegdaten-grid > .bd-datum { grid-column: 1 / span 2; }
   .belegdaten-grid > .bd-faellig { grid-column: 1 / span 2; }
 }
-/* Kopfkarte von Rechnung und Angebot (#355): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben, Handy) untereinander.
-   Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin vereinzelt weg (#2991) */
+/* Kopfkarte von Rechnung und Angebot (#355, EditorKopfRaster): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
+   Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
+   vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
+/* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster: Ohne angeheftete Vorschau ist die Karte ab rund
+   600 px Fensterbreite 520 px breit, am Handy stehen die Felder so gleich untereinander */
+@media (min-width: 600px) {
+  .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
+  .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
+}
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .editor-karten-kopf > h2 { margin: 0; }

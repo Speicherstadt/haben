@@ -45,6 +45,12 @@ export function positionenBreite(px: number, einzeiligAb = EINZEILIG_AB): Positi
   return "mittel";
 }
 
+/** Misst die Breite der Positionskarte; `ref` und `breite` gehören an `.positionen-beleg-rahmen` (`data-breite`) */
+export function usePositionenBreite(einzeiligAb: number) {
+  const stufe = useCallback((px: number) => positionenBreite(px, einzeiligAb), [einzeiligAb]);
+  return useBreitenstufe(stufe, "mittel");
+}
+
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
   const {
     abschnitt,
@@ -70,9 +76,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     showsVat,
     touch,
   } = editor;
-  const einzeiligAb = arbeitskostenAusweisen ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB;
-  const stufe = useCallback((px: number) => positionenBreite(px, einzeiligAb), [einzeiligAb]);
-  const rahmen = useBreitenstufe(stufe, "mittel");
+  const rahmen = usePositionenBreite(arbeitskostenAusweisen ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB);
   // Seltenes steht als stiller Knopf da, bis es gebraucht wird; was einen Wert hat, bleibt stehen (DESIGN.md, Positionen im Editor)
   const [zeigt, setZeigt] = useState({ einleitung: intro.trim() !== "", hinweis: note.trim() !== "" });
   const oeffnen = (feld: keyof typeof zeigt) => setZeigt((aktuell) => ({ ...aktuell, [feld]: true }));
