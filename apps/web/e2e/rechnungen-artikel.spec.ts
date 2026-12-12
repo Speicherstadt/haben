@@ -71,8 +71,10 @@ test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an 
   await form.getByLabel("Preis (€)").fill("200,00");
   await form.getByRole("button", { name: "Rabatt hinzufügen" }).click();
   await form.getByRole("combobox", { name: "Kunde 1" }).fill("Nordwerk");
-  await trefferliste(page).getByRole("option", { name: /Nordwerk Software GmbH/ }).click();
-  await form.getByLabel("Rabatt 1").fill("10 %");
+  await trefferliste(page)
+    .getByRole("option", { name: /Nordwerk Software GmbH/ })
+    .click();
+  await form.getByRole("textbox", { name: "Rabatt 1", exact: true }).fill("10 %");
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
 
@@ -89,6 +91,57 @@ test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an 
   await expect(page.getByLabel("Rabatt Position 2, Prozent oder Betrag")).toHaveValue("");
   await rabatt.fill("");
   await expect(rabatt).toHaveValue("");
+});
+
+test("Rabatt je Kunde im Angebot und in der direkten Auftragsbestätigung", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelInPosition(page, 1, "Katalograbatt Wartung");
+  await expect(page.getByLabel("Rabatt Position 1, Prozent oder Betrag")).toHaveValue("10 %");
+
+  await go("/auftragsbestaetigungen/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelEinfuegen(page, "Katalograbatt Wartung");
+  await expect(page.getByLabel("Rabatt Position 1, Prozent oder Betrag")).toHaveValue("10 %");
+  await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Auftragsbestätigung festschreiben?" });
+  await expect(dialog).toContainText("214,20");
+  await dialog.getByRole("button", { name: "Festschreiben", exact: true }).click();
+  await expect(page).toHaveURL(/\/auftragsbestaetigungen\?suche=/);
+});
+
+test("Rabatt je Kunde am Kontakt öffnen, als Betrag je Stunde bearbeiten und entfernen", async () => {
+  await go("/kontakte");
+  const kontakt = page.getByRole("link", { name: /Nordwerk Software GmbH/ }).first();
+  await kontakt.click();
+  const link = page.getByRole("link", { name: "Katalograbatt Wartung" });
+  await expect(page.getByRole("region", { name: "Artikel mit Rabatt" })).toContainText("10 %");
+  await link.click();
+  const form = page.getByRole("form", { name: "Artikel bearbeiten" });
+  const rabatt = form.getByRole("textbox", { name: "Rabatt 1", exact: true });
+  await expect(rabatt).toHaveValue("10 %");
+  await rabatt.fill("5,00");
+  await page.getByRole("link", { name: "Archiviert", exact: true }).click();
+  await expect(rabatt).toHaveValue("5,00");
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(rabatt).toHaveValue("5,00");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(form).toHaveCount(0);
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelInPosition(page, 1, "Katalograbatt Wartung");
+  await page.getByLabel("Menge Position 1").fill("3");
+  await expect(page.getByLabel("Rabatt Position 1, Prozent oder Betrag")).toHaveValue("15,00");
+
+  await go("/artikel");
+  await page.getByRole("button", { name: "Katalograbatt Wartung bearbeiten" }).click();
+  await form.getByRole("button", { name: "Rabatt 1 entfernen" }).click();
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(form).toHaveCount(0);
+  await go("/kontakte");
+  await kontakt.click();
+  await expect(page.getByRole("heading", { name: "Nordwerk Software GmbH" })).toBeVisible();
+  await expect(link).toHaveCount(0);
 });
 
 test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {

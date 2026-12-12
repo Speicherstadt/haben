@@ -2433,6 +2433,29 @@ export const articles = pgTable(
   ],
 );
 
+/** Rabatt je Kunde und Artikel. Ein fester Betrag gilt je Einheit in der Preisart des Artikels. */
+export const articleDiscounts = pgTable(
+  "article_discounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    articleId: uuid("article_id")
+      .notNull()
+      .references(() => articles.id),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    discountPercent: integer("discount_percent").$type<BasisPoints>(),
+    discountAmount: bigint("discount_amount", { mode: "number" }).$type<Cents>(),
+  },
+  (t) => [
+    unique("article_discounts_pair").on(t.articleId, t.contactId),
+    index("article_discounts_contact_idx").on(t.contactId),
+    check("article_discounts_one", sql`num_nonnulls(${t.discountPercent}, ${t.discountAmount}) = 1`),
+    check("article_discounts_percent", sql`${t.discountPercent} between 1 and 10000`),
+    check("article_discounts_amount", sql`${t.discountAmount} > 0`),
+  ],
+);
+
 export const textBlockKinds = ["kopf", "fuss"] as const;
 export type TextBlockKind = (typeof textBlockKinds)[number];
 /** Belegarten, für die ein Textbaustein Standard sein kann (#1494), die Mahnung je Stufe (#1678, mahnstufeStandard) */

@@ -18,7 +18,7 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate articles`;
+    await leeren(sql)`truncate article_discounts, articles`;
   });
 
   it("pflegt genau einen Rabatt je Kunde und Artikel und protokolliert nur Änderungen", async () => {
@@ -46,8 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
   it("weist ungültige Rabatte zurück und legt den Artikel bei einem falschen Kunden nicht an", async () => {
     const [lieferant] = await sql`insert into contacts (name, is_customer, is_supplier) values ('Beispiel KG', false, true) returning id`;
     const artikel = { description: "Wartung", unit: "Std.", unitPrice: 20_000, taxRate: 1900 as const };
-    const anlegen = (value: number) =>
-      articles.createArticle(actor, artikel, [{ contactId: String(lieferant!.id), discount: { kind: "betrag", value } }]);
+    const anlegen = (value: number) => articles.createArticle(actor, artikel, [{ contactId: String(lieferant!.id), discount: { kind: "betrag", value } }]);
     await expect(anlegen(0)).rejects.toThrow(/positiv/);
     await expect(anlegen(-500)).rejects.toThrow(/positiv/);
     await expect(anlegen(500)).rejects.toThrow(/Kunde/);

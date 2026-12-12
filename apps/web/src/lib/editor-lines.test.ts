@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { articleDiscount, articleTexts, updateEditorLine, emptyLine, linesInLanguage, nullPosition, parseLine, positionenFehler, positionsFehler, toLineState } from "./editor-lines.ts";
+import {
+  articleDiscount,
+  articleTexts,
+  updateEditorLine,
+  emptyLine,
+  linesInLanguage,
+  nullPosition,
+  parseLine,
+  positionenFehler,
+  positionsFehler,
+  toLineState,
+} from "./editor-lines.ts";
 
 const zeile = (patch: Partial<ReturnType<typeof emptyLine>>) => ({ ...emptyLine("Std.", 1900), ...patch });
 const gueltig = { description: "Beratung", quantity: "2", unitPrice: "95,00" };

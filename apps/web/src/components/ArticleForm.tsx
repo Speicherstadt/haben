@@ -1,5 +1,5 @@
 import { ARBEITSKOSTEN_OPTIONEN } from "./ArbeitskostenField.tsx";
-import { amountError, formatDecimal, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, parseEuro } from "@haben/core";
+import { discountInput, amountError, formatDecimal, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -9,6 +9,8 @@ import { saveArticle, type getArticles } from "../server/functions/articles.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { unitOptions } from "../lib/units.ts";
+import { ArticleDiscountFields, parseArticleDiscounts } from "./ArticleDiscountFields.tsx";
+import type { ContactChoice } from "./ContactCombobox.tsx";
 import { Field } from "./Field.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 
@@ -27,12 +29,14 @@ const RATES = [
 
 export function ArticleForm({
   article,
+  customers,
   prefill,
   inDialog = false,
   units = [],
   onDone,
 }: {
   article: Article | null;
+  customers?: ContactChoice[];
   prefill?: ArticlePrefill;
   /** Im Dialog steht der Titel im Dialogkopf und die Knöpfe stehen im Fuß */
   inDialog?: boolean;
@@ -46,6 +50,9 @@ export function ArticleForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const initial = article ?? prefill;
+  const [rows, setRows] = useState(() =>
+    (article?.discounts ?? []).map(({ contactId, discount }) => ({ key: contactId, contactId, text: discountInput(discount) })),
+  );
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,7 +79,8 @@ export function ArticleForm({
         arbeitskosten: text("arbeitskosten") === "ja",
         note: text("note"),
       };
-      const { id } = await save({ data: { id: article?.id ?? null, article: values } });
+      const discounts = parseArticleDiscounts(rows, price);
+      const { id } = await save({ data: { id: article?.id ?? null, article: values, discounts } });
       await router.invalidate();
       onDone({ tone: "ok", text: article ? "Artikel gespeichert." : "Artikel angelegt." }, { ...values, id });
     } catch (e) {
@@ -148,6 +156,7 @@ export function ArticleForm({
           {(control) => <input {...control} name="note" defaultValue={article?.note ?? ""} maxLength={1000} />}
         </Field>
       </div>
+      {customers && <ArticleDiscountFields rows={rows} onChange={setRows} customers={customers} />}
       {error && (
         <div className="banner banner-danger" role="alert">
           {error}

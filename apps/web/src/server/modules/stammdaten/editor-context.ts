@@ -2,7 +2,7 @@ import { circleKey, legalInfo } from "@haben/core";
 import { legalLine } from "@haben/dokumente";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
-import { type Article, listArticles } from "./articles.ts";
+import { type Article, listCatalogArticles } from "./articles.ts";
 import { listBankverbindungen } from "./bankverbindungen.ts";
 import { backgroundInfo } from "./background.ts";
 import { letterIssues, loadCompany, sellerIssues } from "./company.ts";
@@ -16,21 +16,22 @@ import { mandateOptions } from "./sepa-mandate.ts";
 import { listTextBlocks } from "./text-blocks.ts";
 import { listUnits, type Unit } from "./units.ts";
 
+const articleOption = ({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten }: Article) => ({
+  id,
+  number,
+  description,
+  detail,
+  descriptionEn,
+  detailEn,
+  unit,
+  unitPrice,
+  taxRate,
+  priceIncludesTax,
+  arbeitskosten,
+});
+
 /** Artikel für die Auswahl in den Positionen: in Editoren von Rechnung und Angebot und im freien Lieferschein (#390) */
-export const articleOptions = (articles: Article[]) =>
-  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten }) => ({
-    id,
-    number,
-    description,
-    detail,
-    descriptionEn,
-    detailEn,
-    unit,
-    unitPrice,
-    taxRate,
-    priceIncludesTax,
-    arbeitskosten,
-  }));
+export const articleOptions = (articles: Article[]) => articles.map(articleOption);
 
 /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
 export const activeUnitLabels = (units: Unit[]) => units.filter((unit) => !unit.archivedAt).map((unit) => unit.label);
@@ -43,7 +44,7 @@ export async function editorContext(kind: "rechnung" | "angebot") {
       kind === "rechnung" ? db.select().from(schema.invoiceNumberCounters) : db.select().from(schema.quoteNumberCounters),
       listContacts(),
       contactsLastUsed("kunde"),
-      listArticles(),
+      editorArticles(),
       listTextBlocks(),
       logoInfo(),
       backgroundInfo(),
@@ -65,7 +66,7 @@ export async function editorContext(kind: "rechnung" | "angebot") {
     /** Weitere Zahlungskonten (#1887) und die IBAN des Standards */
     bankverbindungen: bankverbindungen.map(({ id, bezeichnung, iban: kontoIban }) => ({ id, bezeichnung, iban: kontoIban })),
     standardIban: iban,
-    articles: articleOptions(articles),
+    articles,
     textBlocks: textBlocks.map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })),
     /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
     units: activeUnitLabels(units),
@@ -106,4 +107,10 @@ export async function editorContext(kind: "rechnung" | "angebot") {
     /** Zähler kreist je Kunde (#1426): der Editor zeigt den Kreis des gewählten Kontakts */
     numberPerCustomer: kind === "rechnung" ? company.invoiceCounterPerCustomer : company.quoteCounterPerCustomer,
   };
+}
+
+/** Katalog für Rechnung, Angebot und direkte Auftragsbestätigung, ohne interne Notizen. */
+export async function editorArticles() {
+  const articles = await listCatalogArticles();
+  return articles.map((article) => ({ ...articleOption(article), discounts: article.discounts }));
 }

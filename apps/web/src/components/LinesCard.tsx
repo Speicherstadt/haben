@@ -1,7 +1,8 @@
-import { computeInvoiceTotals, formatEuro, groupedQuoteLineNumbers, lineAmount, lineSubtotals, type PriceMode } from "@haben/core";
-import { useState } from "react";
+import { computeInvoiceTotals, formatEuro, groupedQuoteLineNumbers, discountedLineAmount, lineSubtotals, type PriceMode } from "@haben/core";
+import { type ReactNode, useState } from "react";
 import type { PlaceholderGroup } from "../lib/placeholders.ts";
-import { positionsSchluessel } from "../lib/editor-lines.ts";
+import { lineWithArticle, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
+import { type ArticleOption, CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
 import { Icon } from "./Icon.tsx";
@@ -15,14 +16,15 @@ import type { TextBlockOption } from "./TextBlockField.tsx";
 /*
  * Karte „Positionen“ der Serie und der Auftragsbestätigung, aufgebaut wie im Rechnungseditor (InvoiceEditorLines.tsx,
  * DESIGN.md, Beleg-Editoren): im Kopf Netto oder Brutto, Kopftext, die Positionen, darunter „Position hinzufügen“,
- * „Überschrift“ und „Zwischensumme“, die Summen wie auf dem Blatt und der Fußtext. Ohne Rabatt und Gesamtrabatt, die
- * Vorlage und Bestätigung nicht kennen
+ * „Überschrift“ und „Zwischensumme“, die Summen wie auf dem Blatt und der Fußtext. Die direkte Bestätigung kennt
+ * Positionsrabatte, die Serie nicht.
  */
 
 export function LinesCard(props: {
   lines: LineState[];
   setLines: (update: (prev: LineState[]) => LineState[]) => void;
   parsed: ParsedLine[];
+  catalog?: { articles: ArticleOption[]; language: "de" | "en" };
   /** Die Behandlung lässt nur 0 % zu, die USt steht gesperrt */
   special: boolean;
   /** Netto oder Brutto; null, wenn die Behandlung keine Umsatzsteuer ausweist und die Preise netto gelten */
@@ -54,16 +56,19 @@ export function LinesCard(props: {
   /** Name der letzten Summe, etwa „Gesamtbetrag“ */
   summe: string;
 }) {
-  const { lines, setLines, parsed, priceMode, texte } = props;
+  const { lines, setLines, parsed, priceMode, texte, catalog } = props;
+  const fromCatalog = (line: LineState, article: ArticleOption) =>
+    lineWithArticle(line, article, texte.contactId ?? "", catalog?.language ?? "de", priceMode, props.special ? 0 : null);
   const grossPrices = priceMode === "brutto";
   const rahmen = usePositionenBreite(props.arbeitskosten ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB);
   // Seltenes steht als leiser Knopf da, bis es gebraucht wird; was einen Wert hat, bleibt stehen
   const [zeigt, setZeigt] = useState({ kopf: texte.intro.trim() !== "", fuss: texte.note.trim() !== "" });
   const grouped = props.gegliedert?.an ?? false;
   const nummern = groupedQuoteLineNumbers(lines, grouped);
-  const updateLine = (key: number, patch: Partial<LineState>) => setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+  const updateLine = (key: number, patch: Partial<LineState>) =>
+    setLines((prev) => prev.map((line) => (line.key === key ? updateEditorLine(line, patch) : line)));
   // Zwischensummen wie auf dem Blatt (#2084); eine unvollständige Position zählt wie in der Summe noch nicht mit
-  const subtotals = lineSubtotals(parsed, (p) => (p.valid ? lineAmount(p.quantity, p.unitPrice) : 0), undefined, grouped);
+  const subtotals = lineSubtotals(parsed, (p) => (p.valid ? discountedLineAmount(p) : 0), undefined, grouped);
   const totals = computeInvoiceTotals(
     parsed.filter((p) => p.valid),
     priceMode ?? "netto",
@@ -109,6 +114,12 @@ export function LinesCard(props: {
             <RecurringLineRow
               key={line.key}
               line={line}
+              catalog={
+                catalog && {
+                  articles: catalog.articles,
+                  onPick: (article) => setLines((prev) => prev.map((current) => (current.key === line.key ? fromCatalog(current, article) : current))),
+                }
+              }
               parsed={parsed[index]!}
               nummer={nummern[index]!}
               special={props.special}
@@ -125,7 +136,22 @@ export function LinesCard(props: {
             />
           )}
         />
-        <Aktionen lines={lines} setLines={setLines} updateLine={updateLine} />
+        <Aktionen
+          lines={lines}
+          setLines={setLines}
+          updateLine={updateLine}
+          catalog={
+            catalog?.articles.length ? (
+              <CatalogCombobox
+                articles={catalog.articles}
+                onPick={(article) => {
+                  const line = fromCatalog(newLine(undefined), article);
+                  setLines((prev) => (prev.length === 1 && !prev[0]!.description.trim() && !prev[0]!.unitPrice.trim() ? [line] : [...prev, line]));
+                }}
+              />
+            ) : null
+          }
+        />
         {props.gegliedert && <GroupedNumberingField lines={lines} checked={grouped} onChange={props.gegliedert.setAn} />}
         <Summen
           geld={formatEuro}
@@ -147,6 +173,7 @@ const MAX_POSITIONEN = 200;
 
 /** Unter den Positionen: neue Position, Überschrift, Zwischensumme; wie im Rechnungseditor (PositionenAktionen) */
 function Aktionen(props: {
+  catalog: ReactNode;
   lines: LineState[];
   setLines: (update: (prev: LineState[]) => LineState[]) => void;
   updateLine: (key: number, patch: Partial<LineState>) => void;
@@ -162,6 +189,7 @@ function Aktionen(props: {
           <Icon name="plus" size={16} /> Position hinzufügen
         </button>
       )}
+      {!voll && props.catalog}
       {!voll && (
         <AddButton
           name="Position mit Überschrift hinzufügen"
