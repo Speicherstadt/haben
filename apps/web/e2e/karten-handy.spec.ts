@@ -230,4 +230,12 @@ test("Am Handy schneidet nichts den Fokusring der Chips und der Zeilen im Accord
   await page.keyboard.press("Tab");
   await expect(zeile).toBeFocused();
   expect(await ringSichtbar(page), "Ring der Zeile im Accordion").toBe(true);
+  // Die erste Zeile rundet oben wie die Karte innen, damit der Ring nach innen nicht eckig in ihrer Ecke steht
+  const ecken = await zeile.evaluate((el) => {
+    const karte = getComputedStyle(el.closest(".card")!);
+    const innen = Number.parseFloat(karte.borderTopLeftRadius) - Number.parseFloat(karte.borderTopWidth);
+    const stil = getComputedStyle(el);
+    return [stil.borderTopLeftRadius, stil.borderTopRightRadius].map((r) => Number.parseFloat(r) - innen);
+  });
+  expect(ecken, "Ecken der ersten Zeile wie die Karte innen").toEqual([0, 0]);
 });
