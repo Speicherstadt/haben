@@ -18,14 +18,20 @@ export type EindeutigGeprueft =
 /** Ergebnis je Eintrag nach dem Übernehmen */
 export type EindeutigUebernommen = { id: string; nummer: string; invoiceId: string } | { id: string; nummer: string | null; grund: string };
 
-async function pruefen(id: string) {
-  let datei: Awaited<ReturnType<typeof outgoingFile>>;
+/** Die wartende Datei oder, wenn es den Eintrag nicht mehr gibt, der Grund */
+async function wartendeDatei(id: string): Promise<{ datei: Awaited<ReturnType<typeof outgoingFile>> } | { grund: string }> {
   try {
-    datei = await outgoingFile(id);
+    return { datei: await outgoingFile(id) };
   } catch (error) {
-    if (error instanceof UserError) return { eindeutig: false as const, nummer: null, grund: error.message };
+    if (error instanceof UserError) return { grund: error.message };
     throw error;
   }
+}
+
+async function pruefen(id: string) {
+  const geladen = await wartendeDatei(id);
+  if ("grund" in geladen) return { eindeutig: false as const, nummer: null, grund: geladen.grund };
+  const { datei } = geladen;
   const file = { bytes: datei.bytes, filename: datei.row.filename, mimeType: datei.row.mimeType };
   return { file, ...(await eindeutigeFremdrechnung(file, datei.row.angaben)) };
 }

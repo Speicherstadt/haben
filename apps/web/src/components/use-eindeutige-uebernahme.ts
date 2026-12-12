@@ -50,26 +50,30 @@ export function useEindeutigeUebernahme({
     }
   }
 
-  /** Nach der Bestätigung: übernehmen, dann öffnen die übrigen Einträge nacheinander im Formular */
-  async function eindeutigeBestaetigt() {
-    const geprueft = eindeutige ?? [];
-    setEindeutige(null);
-    setBusy(true);
-    setError(null);
-    let rest: string[] = [];
+  /** Übernimmt die eindeutigen und gibt die IDs zurück, die danach im Formular öffnen */
+  async function uebernehmen(geprueft: Geprueft[]): Promise<string[]> {
     try {
       const eindeutig = geprueft.filter((g) => g.eindeutig).map((g) => g.id);
       const ergebnis = await inPaketen(eindeutig, (teil) => adoptInboxOutgoingUnambiguous({ data: { ids: teil } }));
       const erledigt = new Set(ergebnis.flatMap((e) => ("invoiceId" in e ? [e.id] : [])));
       const offen = [...offenOf(geprueft), ...offenOf(ergebnis)];
       setUebernahme({ uebernommen: erledigt.size, offen });
-      rest = offen.map((e) => e.id);
+      return offen.map((e) => e.id);
     } catch (e) {
       setError(meldung(e, "Die Ausgangsrechnungen ließen sich nicht übernehmen."));
+      return [];
     } finally {
       setBusy(false);
     }
-    await danach(rest);
+  }
+
+  /** Nach der Bestätigung: übernehmen, dann öffnen die übrigen Einträge nacheinander im Formular */
+  async function eindeutigeBestaetigt() {
+    const geprueft = eindeutige ?? [];
+    setEindeutige(null);
+    setBusy(true);
+    setError(null);
+    await danach(await uebernehmen(geprueft));
   }
 
   return { eindeutige, setEindeutige, uebernahme, eindeutigePruefen, eindeutigeBestaetigt };
