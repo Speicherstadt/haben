@@ -51,6 +51,12 @@ describe("belegPlatzhalter", () => {
     expect(w).not.toHaveProperty("faellig");
   });
 
+  it("übersteht eine halb getippte Währung: Der Betrag bleibt ohne Wert, der Rest steht", () => {
+    const w = werte({ ...editor("de"), currencyCode: "US" } as InvoiceEditorModel);
+    expect(w).toMatchObject({ art: "Rechnung", datum: "02.11.2026" });
+    expect(w.betrag).toBeUndefined();
+  });
+
   it("lässt die IBAN ohne gewähltes Zahlungskonto weg", () => {
     expect(werte(editor("de")).iban).toBeUndefined();
   });

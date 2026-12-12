@@ -36,6 +36,15 @@ export const BESTAETIGUNG_PLATZHALTER = placeholderGroups({
   datum: { ...BELEG_PLATZHALTER.datum, label: "Datum der Bestätigung" },
 });
 
+/** Eine halb getippte Währung wie „US“ wirft in Intl.NumberFormat: Dann bleibt der Betrag ohne Wert, statt den Editor abstürzen zu lassen */
+function belegTexte(sprache: InvoiceEditorModel["language"], waehrung: string) {
+  try {
+    return { t: texts(sprache, waehrung), mitBetrag: true };
+  } catch {
+    return { t: texts(sprache), mitBetrag: false };
+  }
+}
+
 /**
  * Platzhalter für Kopf- und Fußtext mit ihren Werten im Editor, so wie Vorschau und Festschreiben sie setzen
  * (rechnungsWerte und angebotsWerte in server/modules/rechnungen/beleg-platzhalter.ts): in der Sprache und Währung des
@@ -44,14 +53,14 @@ export const BESTAETIGUNG_PLATZHALTER = placeholderGroups({
  */
 export function belegPlatzhalter(editor: InvoiceEditorModel, firma: string | null): PlaceholderGroup[] {
   const { quote, serviceFrom: von, serviceTo: bis } = editor;
-  const t = texts(editor.language, editor.currencyCode);
+  const { t, mitBetrag } = belegTexte(editor.language, editor.currencyCode);
   const datum = (iso: string) => (iso ? t.date(iso) : "");
   const konto = editor.bankverbindungen.find((b) => b.id === editor.bankverbindungId);
   const values: Record<string, string | undefined> = {
     art: editor.kind === "angebot" ? t.titles.angebot : invoiceKindTitle(t, { kind: editor.kind, variant: editor.variant }),
     nummer: editor.nextNumber,
     datum: datum(editor.issueDate),
-    betrag: t.money(editor.previewGross),
+    betrag: mitBetrag ? t.money(editor.previewGross) : undefined,
     faellig: datum(editor.dueDate),
     gueltig: datum(editor.validUntil),
     leistungszeitraum: von && bis && von !== bis ? `${datum(von)} – ${datum(bis)}` : datum(von || bis),
