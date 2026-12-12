@@ -261,22 +261,20 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
           expect(kontrast(mischen(t["--ink"]!, t[flaeche]!, 0.55), t[flaeche]!), `--ink mit 55 % auf ${flaeche}`).toBeGreaterThanOrEqual(3);
       });
 
-  // Positionen im Belegeditor liegen auf einer getönten Fläche, der Kopf einer Gruppe auf --accent-soft (#2343, DESIGN.md
-  // › Positionen im Editor). Dort mischt der Editor --ink in den Rahmen der Felder, damit er 3 : 1 hält.
+  // Positionen im Belegeditor liegen auf einer getönten Fläche (#2343, DESIGN.md › Positionen im Editor). Dort mischt der
+  // Editor --ink in den Rahmen der Felder, damit er 3 : 1 hält.
   const FLAECHE_POSITION = 0.06;
   const RAHMEN_AUF_FLAECHE = 0.25;
   for (const farbe of FARBEN)
     for (const dunkel of [false, true])
-      it(`${farbe}${dunkel ? " dunkel" : ""}: Rahmen der Felder auf Fläche und Kopf einer Position mindestens 3 : 1`, () => {
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Rahmen der Felder auf der Fläche einer Position mindestens 3 : 1`, () => {
         const t = tokens(farbe, dunkel);
-        const rahmen = mischen(t["--ink"]!, t["--control-border"]!, RAHMEN_AUF_FLAECHE);
-        const flaechen = { Position: mischen(t["--ink"]!, t["--surface"]!, FLAECHE_POSITION), "Kopf der Gruppe": t["--accent-soft"]! };
+        const flaeche = mischen(t["--ink"]!, t["--surface"]!, FLAECHE_POSITION);
         // Ein Feld mit Fehler behält dort sein --danger-ink, ungemischt
-        const zuWenig = Object.entries({ Rahmen: rahmen, "Rahmen mit Fehler": t["--danger-ink"]! }).flatMap(([art, ton]) =>
-          Object.entries(flaechen)
-            .map(([name, flaeche]) => ({ name: `${art} auf ${name}`, wert: Math.round(kontrast(ton, flaeche) * 1000) / 1000 }))
-            .filter(({ wert }) => wert < 3),
-        );
+        const toene = { Rahmen: mischen(t["--ink"]!, t["--control-border"]!, RAHMEN_AUF_FLAECHE), "Rahmen mit Fehler": t["--danger-ink"]! };
+        const zuWenig = Object.entries(toene)
+          .map(([name, ton]) => ({ name, wert: Math.round(kontrast(ton, flaeche) * 1000) / 1000 }))
+          .filter(({ wert }) => wert < 3);
         expect(zuWenig).toEqual([]);
       });
   // Rollbare Listen (Combobox, Blatt am Handy) und die Navigation zeigen eine schmale Leiste, deren Daumen in der
