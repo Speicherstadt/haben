@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { scrollleisteMerken } from "../lib/seitensperre.ts";
-import { useBreitenstufe } from "../lib/use-breitenstufe.ts";
+import { useWidthStep } from "../lib/use-width-step.ts";
 import { type PreviewConfig, type PreviewMode, INVOICE_PREVIEW, previewLayout, readPreviewMode, writePreviewMode } from "../lib/vorschau.ts";
 import { Icon } from "./Icon.tsx";
 import { PreviewDialog } from "./PreviewDialog.tsx";
@@ -134,7 +134,7 @@ export function useDocumentPreview(config: PreviewConfig = INVOICE_PREVIEW): Doc
 }
 
 /** Spalte mit einer Originaldatei: Bis 480 px Breite zeigen „Vergrößern“ und „Ausblenden“ nur das Symbol */
-const spaltenBreite = (px: number) => (px > 480 ? "breit" : "schmal");
+const paneStep = (px: number) => (px > 480 ? "breit" : "schmal");
 
 /**
  * Container für Formular (children) und Vorschau (sheet); angeheftet zwei Spalten, sonst hat das Formular die volle Breite.
@@ -162,15 +162,15 @@ export function PreviewLayout({
   // Hinausfahrend bleibt die Spalte bis zum Schluss: So springt das Formular einmal auf volle Breite, statt mitzufließen
   const leaving = preview.paneMotion === "out";
   const showPane = preview.pinned || leaving;
-  const spalte = useBreitenstufe(spaltenBreite);
+  const pane = useWidthStep(paneStep);
   return (
     <div ref={preview.layoutRef} className={file ? "preview-layout preview-layout-file" : "preview-layout"} data-pinned={showPane || undefined}>
       {!file && children}
       {showPane && (
         <section
           className="preview-pane"
-          ref={file ? spalte.ref : undefined}
-          data-breite={file ? spalte.breite : undefined}
+          ref={file ? pane.ref : undefined}
+          data-breite={file ? pane.step : undefined}
           aria-label={label}
           data-motion={preview.paneMotion ?? undefined}
           inert={leaving}

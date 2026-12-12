@@ -12,7 +12,7 @@ import {
 } from "../lib/belegseiten.ts";
 import { getBelegSeiten } from "../server/functions/belegseiten.ts";
 import { FundListe, FundSchalter } from "./Fundstellen.tsx";
-import { useBreitenstufe } from "../lib/use-breitenstufe.ts";
+import { useWidthStep } from "../lib/use-width-step.ts";
 import { Icon } from "./Icon.tsx";
 import { BildSeite, PdfSeite, type Seitenrahmen, type WortKlick } from "./SeitenansichtSeite.tsx";
 
@@ -233,7 +233,7 @@ export function Seitenansicht({
   wahl?: ReactNode;
 }) {
   const { rollen, setzen, innenbreite } = useRollbereich();
-  const leiste = useBreitenstufe(leistenBreite);
+  const leiste = useWidthStep(leistenBreite);
   const [versuch, setVersuch] = useState(0);
   const angaben = useSeitenAngaben(quelle, versuch);
   const ansicht = useAnsicht(rollen);
@@ -260,7 +260,7 @@ export function Seitenansicht({
     setAktuell(aktuelleSeite(oben, el.scrollTop, el.clientHeight));
   };
   return (
-    <div className="seitenansicht" ref={leiste.ref} data-breite={leiste.breite}>
+    <div className="seitenansicht" ref={leiste.ref} data-breite={leiste.step}>
       <Leiste stand={seiten ? { aktuell: Math.min(aktuell, seiten.groessen.length), seiten: seiten.seiten } : null} ansicht={ansicht} oeffnen={oeffnen} />
       {wahl && <div className="seiten-wahl">{wahl}</div>}
       <div

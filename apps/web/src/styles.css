@@ -2080,7 +2080,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   /* Nach Fläche: die Fläche mit dem Kreuz, darunter die Entnahme wie unter 460 px; die Regel darüber gilt nur „davon privat“ */
   .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff betrag betrag betrag"; }
 }
-/* Belegdaten (#1975, EditorKopfRaster): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die
+/* Belegdaten (#1975, EditorHeaderGrid): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die
    Umsatzsteuer; schmal (Beleg daneben, Handy) untereinander. Breite per ResizeObserver (data-breite) wie beim Kopfraster (#3008) */
 .belegdaten-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .belegdaten-grid > * { grid-column: 1 / -1; min-width: 0; }
@@ -2093,7 +2093,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .belegdaten-grid:not([data-breite]) > .bd-nummer { grid-column: span 2; }
   .belegdaten-grid:not([data-breite]) > :is(.bd-datum, .bd-faellig) { grid-column: 1 / span 2; }
 }
-/* Kopfkarte von Rechnung und Angebot (#355, EditorKopfRaster): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
+/* Kopfkarte von Rechnung und Angebot (#355, EditorHeaderGrid): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
    Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
    vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }

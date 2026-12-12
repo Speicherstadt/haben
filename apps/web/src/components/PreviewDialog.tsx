@@ -43,7 +43,7 @@ export function PreviewDialog({
   const designSheet = useRef<HTMLDivElement>(null);
   const designSwipe = useSwipeToClose(designSheet, onToggleDesign, SHEET_MEDIA);
 
-  // Vor dem ersten Bild öffnen: useBreitenstufe misst erst nach diesem Commit (Callback-Ref) und läse im geschlossenen Dialog 0 (#3008)
+  // Vor dem ersten Bild öffnen: useWidthStep misst erst nach diesem Commit (Callback-Ref) und läse im geschlossenen Dialog 0 (#3008)
   useLayoutEffect(() => {
     replaced.current = false;
     const dialog = ref.current;
