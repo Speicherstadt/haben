@@ -1,13 +1,13 @@
 import { flaecheMoeglich, formatDecimal } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
+import { Field } from "../../../components/Field.tsx";
 import { FlaecheBlock } from "../../../components/FlaecheBlock.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { ArbeitszimmerHinweis, arbeitszimmerStattMiete, privatErlaubt } from "./-beleg-davon-privat.tsx";
 import { flaecheAendern, LEERE_FLAECHE, type FlaecheText } from "./-beleg-flaeche.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { ZellenName } from "./-beleg-positionen-zellen.tsx";
 import { anteilFehler, anteilVon, entnahme, neuerAnteil, positionVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -29,7 +29,6 @@ export function flaechePunkt(f: DocumentFormState, data: Detail, p: PositionStat
   return {
     key: "flaeche",
     label: "Privatanteil nach Fläche",
-    icon: "wallet",
     disabled: Boolean(anteil?.flaeche),
     hinweis: anteil?.flaeche ? "Steht schon als Zeile darunter" : anteil ? "Ersetzt den Privatanteil darunter" : undefined,
     onSelect: () => {
@@ -69,8 +68,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const leer = flaeche.business.trim() === "" && flaeche.total.trim() === "";
   return (
     <>
-      <div className="position-row position-anteil position-flaeche" data-position={p.key}>
-        <div className="position-griff" />
+      <div className="position-anteil position-flaeche" data-position={p.key}>
         <FlaecheBlock
           id={id}
           flaeche={flaeche}
@@ -82,19 +80,21 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
           readOnly={readOnly}
           onAendern={aendern}
         />
-        <div className="position-betrag flaeche-entnahme">
-          <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
-          <input
-            className="zeilen-feld num"
-            aria-label={`Entnahme Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
-            value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
-            placeholder="–"
-            aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
-            readOnly
-          />
-        </div>
-        <div className="position-satz small muted">wie oben</div>
-        <div className="position-aktionen">
+        <Field className="feld-zelle anteil-betrag flaeche-entnahme" label={`Privat ${brutto ? "brutto" : "netto"}`}>
+          {(control) => (
+            <input
+              id={control.id}
+              className="zeilen-feld num"
+              aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+              value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
+              placeholder="–"
+              aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
+              readOnly
+            />
+          )}
+        </Field>
+        <div className="anteil-ende">
+          <span className="small muted">wie oben</span>
           {!readOnly && (
             <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil nach Fläche Position ${nummer} entfernen`} onClick={entfernen}>
               <Icon name="close" size={16} />

@@ -1,6 +1,7 @@
 import { formatDecimal, privatZulaessig, prozentText, type Prozent } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
+import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
@@ -18,7 +19,7 @@ import {
 } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
-import { mitWaehrung, ZellenName } from "./-beleg-positionen-zellen.tsx";
+import { mitWaehrung } from "./-beleg-positionen-zellen.tsx";
 
 /*
  * Unterzeile „davon privat“ unter einer Position (#1975, #2274; DESIGN.md, Positionen eines Belegs): Prozentfeld, die
@@ -60,7 +61,6 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
   return {
     key: "privat",
     label: "Privatanteil abspalten",
-    icon: "wallet",
     disabled: schon || !moeglich,
     hinweis: schon ? "Steht schon als Zeile darunter" : moeglich ? undefined : "Nicht bei Anlage oder Einfuhrumsatzsteuer",
     onSelect: () => anteilAnlegen(f, p.key, vorgabeText(vorgabe(data, p.category))),
@@ -181,56 +181,59 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const restBetrag = privat && gesamt && (brutto ? gesamt.net + gesamt.tax - privat.net - privat.tax : gesamt.net - privat.net);
   return (
     <>
-      <div className="position-row position-anteil" data-position={p.key}>
-        <div className="position-griff" />
-        <div className="position-kategorie anteil-name">
+      <div className="position-anteil" data-position={p.key}>
+        <div className="anteil-name">
           <span>davon privat</span>
           {restBetrag !== null && !fehler && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
         </div>
-        <div className="position-text anteil-mitte">
-          <ZellenName>Prozent</ZellenName>
-          <span className="prozent-feld">
+        {/* Field nur für den Namen darüber (`<label>`), Beschreibung und Fehler setzt das Feld selbst */}
+        <Field id={id} className="feld-zelle anteil-mitte" label="Prozent">
+          {() => (
+            <span className="prozent-feld">
+              <input
+                id={id}
+                className="zeilen-feld num"
+                inputMode="decimal"
+                autoComplete="off"
+                aria-label={`Prozent privat Position ${nummer}`}
+                value={anzeige.text}
+                readOnly={readOnly}
+                aria-invalid={prozentFehler ? true : undefined}
+                aria-describedby={prozentFehler ? `${id}-fehler` : hinweisId}
+                onChange={(e) => {
+                  // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
+                  if (!prozentFehler) setVerlassen(false);
+                  updatePosition(p.key, { prozent: e.target.value });
+                }}
+                onFocus={() => setImFeld(true)}
+                onBlur={() => {
+                  setImFeld(false);
+                  setVerlassen(true);
+                }}
+              />
+              <span aria-hidden="true">%</span>
+            </span>
+          )}
+        </Field>
+        <Field id={betragId} className="feld-zelle anteil-betrag" label={`Privat ${brutto ? "brutto" : "netto"}`}>
+          {() => (
             <input
-              id={id}
+              id={betragId}
               className="zeilen-feld num"
               inputMode="decimal"
               autoComplete="off"
-              aria-label={`Privatanteil Position ${nummer} in Prozent`}
-              value={anzeige.text}
+              aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+              value={p.privatBetrag ?? (entnahmeBetrag !== null && !fehler ? formatDecimal(entnahmeBetrag) : "")}
               readOnly={readOnly}
-              aria-invalid={prozentFehler ? true : undefined}
-              aria-describedby={prozentFehler ? `${id}-fehler` : hinweisId}
-              onChange={(e) => {
-                // Steht kein Fehler da, meldet eine neue Eingabe erst das nächste Verlassen; einen Fehler räumt die Korrektur gleich ab
-                if (!prozentFehler) setVerlassen(false);
-                updatePosition(p.key, { prozent: e.target.value });
-              }}
-              onFocus={() => setImFeld(true)}
-              onBlur={() => {
-                setImFeld(false);
-                setVerlassen(true);
-              }}
+              aria-invalid={betragFehler ? true : undefined}
+              aria-describedby={betragFehler ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
+              onChange={(e) => updatePosition(p.key, { privatBetrag: e.target.value })}
             />
-            <span aria-hidden="true">%</span>
-          </span>
-        </div>
-        <div className="position-betrag anteil-betrag">
-          <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
-          <input
-            id={betragId}
-            className="zeilen-feld num"
-            inputMode="decimal"
-            autoComplete="off"
-            aria-label={`Privatanteil Position ${nummer} ${brutto ? "brutto" : "netto"}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
-            value={p.privatBetrag ?? (entnahmeBetrag !== null && !fehler ? formatDecimal(entnahmeBetrag) : "")}
-            readOnly={readOnly}
-            aria-invalid={betragFehler ? true : undefined}
-            aria-describedby={betragFehler ? `${id}-fehler` : hinweis ? `${id}-hinweis` : undefined}
-            onChange={(e) => updatePosition(p.key, { privatBetrag: e.target.value })}
-          />
-        </div>
-        <div className="position-satz small muted">wie oben</div>
-        <div className="position-aktionen">
+          )}
+        </Field>
+        {/* Unter dem Satz: „wie oben“ und das Kreuz, weil nur der Anteil geht, nicht die Position */}
+        <div className="anteil-ende">
+          <span className="small muted">wie oben</span>
           {!readOnly && (
             <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil Position ${nummer} entfernen`} onClick={entfernen}>
               <Icon name="close" size={16} />
