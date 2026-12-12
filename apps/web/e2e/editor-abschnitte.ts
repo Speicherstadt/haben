@@ -30,10 +30,11 @@ export async function editorAbschnittOeffnen(page: Page, name: string): Promise<
  * Wartet, bis der Inhalt eines `<details>` fertig aufgeklappt ist. Er wächst 0,2 s lang (`::details-content` in styles.css,
  * `.form-section-zu`) und schneidet bis dahin unten ab. Die Felder darin stehen dabei schon an ihrem Platz: Playwright hält
  * sie für sichtbar und ruhig, ein Klick auf die Mitte eines noch abgeschnittenen Felds träfe den Abschnitt darunter. Fertig
- * ist der Übergang, wenn `overflow-y` wieder `visible` ist; ohne `::details-content` ist es das gleich.
+ * ist der Übergang, wenn `overflow-y` nicht mehr `clip` ist. Ein Browser ohne `::details-content` meldet `visible` oder gar
+ * nichts und wartet nicht.
  */
 async function aufgeklappt(details: Locator): Promise<void> {
-  await expect.poll(() => details.evaluate((el) => getComputedStyle(el, "::details-content").overflowY)).toBe("visible");
+  await expect.poll(() => details.evaluate((el) => getComputedStyle(el, "::details-content").overflowY)).not.toBe("clip");
 }
 
 /** Die Zeile eines eingeklappten Abschnitts mit Überschrift und Kurztext des Gesetzten, etwa „Überweisung, 14 Tage, fällig …“ */
