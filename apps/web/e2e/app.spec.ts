@@ -1186,7 +1186,7 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await warteAufSeite(page);
   await page.getByLabel("Bezeichnung").fill("Büromiete Hafenstraße");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await page.getByLabel("Vertrags- oder Kundennummer (optional)").fill("MV-2026-17");
+  await page.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
   // Eigene Kategorie für Miete (#312): DATEV 4210 bzw. 6310
   await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(termin);

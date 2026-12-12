@@ -53,7 +53,7 @@ function narrow(text: string, from: number, to: number): [number, number] {
   return complete ? [start, end] : trimRange(text, start, end, EDGE);
 }
 
-const PLACEHOLDERS = Object.keys(RECURRING_PLACEHOLDERS);
+const PLACEHOLDERS = Object.keys(RECURRING_PLACEHOLDERS).map((name) => `{${name}}`);
 
 function joinsWord(text: string, at: number): boolean {
   const char = text[at] ?? "";
