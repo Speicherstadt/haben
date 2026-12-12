@@ -49,6 +49,67 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   expect(listenAbrufe).toEqual([]);
 });
 
+/** Hält alle Serverfunktionen an, bis `freigeben` sie weiterlaufen lässt: So steht ein Wechsel, bis seine Antwort kommt */
+async function serverAnhalten(page: import("@playwright/test").Page) {
+  const wartend: import("@playwright/test").Route[] = [];
+  let halten = false;
+  await page.route(
+    (url) => url.pathname.startsWith("/_serverFn/"),
+    (route) => (halten ? void wartend.push(route) : route.continue()),
+  );
+  return {
+    anhalten: () => {
+      halten = true;
+    },
+    freigeben: async () => {
+      halten = false;
+      for (const route of wartend.splice(0)) await route.continue().catch(() => undefined);
+    },
+  };
+}
+
+/** Die ersten vier Umsätze unter „Alle“, der erste aus dem Loader; `gewaehlt` nennt die Stelle des markierten (-1: keiner) */
+async function vierUmsaetze(page: import("@playwright/test").Page) {
+  await page.goto("/bank?filter=alle");
+  await page.waitForLoadState("networkidle");
+  const zeilen = page.locator(".tx-row");
+  expect(await zeilen.count()).toBeGreaterThanOrEqual(4);
+  const ids = await zeilen.evaluateAll((els) => els.slice(0, 4).map((el) => el.id.slice("tx-".length)));
+  await page.goto(`/bank?filter=alle&umsatz=${ids[0]}`);
+  await page.waitForLoadState("networkidle");
+  const gewaehlt = async () => ids.indexOf((await page.locator(".tx-row.selected").getAttribute("id"))?.slice("tx-".length) ?? "");
+  await expect.poll(gewaehlt).toBe(0);
+  await page.locator(`#tx-${ids[0]}`).focus();
+  return { gewaehlt, zeile: (i: number) => page.locator(`#tx-${ids[i]}`) };
+}
+
+test("Review: Während ein zweiter Wechsel lädt, bleibt der zuletzt gewählte Umsatz stehen, nicht der aus dem Loader", async ({ page }) => {
+  const { gewaehlt } = await vierUmsaetze(page);
+  const server = await serverAnhalten(page);
+  await page.keyboard.press("j");
+  await expect.poll(gewaehlt).toBe(1);
+  server.anhalten();
+  await page.keyboard.press("j");
+  // Die Antwort zum dritten Umsatz steht aus: Markiert bleibt der zweite, nicht der erste aus dem Loader
+  await expect.poll(gewaehlt, { timeout: 2_000 }).toBe(1);
+  await server.freigeben();
+  await expect.poll(gewaehlt).toBe(2);
+});
+
+test("Review: Schnelles J springt nicht hinter den zuletzt gewählten Umsatz zurück", async ({ page }) => {
+  const { gewaehlt } = await vierUmsaetze(page);
+  const server = await serverAnhalten(page);
+  await page.keyboard.press("j");
+  await expect.poll(gewaehlt).toBe(1);
+  server.anhalten();
+  // Zweimal J, bevor die Details des dritten Umsatzes da sind: Danach steht mindestens der dritte da, nie wieder der zweite
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await server.freigeben();
+  await page.waitForLoadState("networkidle");
+  await expect.poll(gewaehlt).toBeGreaterThanOrEqual(2);
+});
+
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {
   for (const [breite, hoehe] of [
     [426, 900],
