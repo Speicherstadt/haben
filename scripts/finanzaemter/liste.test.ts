@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { finanzamtslisteJson, leseFinanzamtsliste } from "./liste.ts";
+import { allgemein, finanzamtsdaten, KOPF } from "./testdaten.ts";
+
+describe("Finanzamtsliste von ELSTER", () => {
+  it("liest Nummer und Name aus allen Blättern, nach Nummer sortiert, und den Stand", () => {
+    const xlsx = finanzamtsdaten(
+      [KOPF, ["5215", "Neue Bezeichnung", "GEAENDERT"], ["5215 (alt)", "Alte Bezeichnung", "GEAENDERT_ALTE_VERSION"], ["5201", "Aachen-Stadt", "KEIN_DELTA"]],
+      [
+        KOPF,
+        ["1010", "Saarlouis", "NEU"],
+        ["1020", "Merzig", "GELOESCHT"],
+        ["1085", "Homburg  -\n Außenst. St. Ingbert", "KEIN_DELTA"],
+        ["1096", "A & B <Test>", "KEIN_DELTA"],
+      ],
+      allgemein("01.09.2026"),
+    );
+    expect(leseFinanzamtsliste(xlsx)).toEqual({
+      stand: "01.09.2026",
+      finanzaemter: {
+        "1010": "Saarlouis",
+        "1085": "Homburg - Außenst. St. Ingbert",
+        "1096": "A & B <Test>",
+        "5201": "Aachen-Stadt",
+        "5215": "Neue Bezeichnung",
+      },
+    });
+  });
+
+  it("bricht ab, wenn der Aufbau nicht passt", () => {
+    expect(() => leseFinanzamtsliste(finanzamtsdaten([KOPF, ["1010", "Saarlouis", "KEIN_DELTA"]]))).toThrow("Datenstand der Liste nicht gefunden");
+    expect(() => leseFinanzamtsliste(finanzamtsdaten([KOPF, ["1010", "Saarlouis", "KEIN_DELTA"], ["1010", "Merzig", "NEU"]], allgemein("01.09.2026")))).toThrow(
+      "Finanzamt 1010 steht doppelt in der Liste",
+    );
+    expect(() => leseFinanzamtsliste(new TextEncoder().encode("<html>Wartung</html>"))).toThrow();
+  });
+
+  it("schreibt finanzaemter.json im bisherigen Format", () => {
+    const datei = readFileSync(new URL("../../packages/core/src/finanzaemter.json", import.meta.url), "utf8");
+    expect(finanzamtslisteJson(JSON.parse(datei))).toBe(datei);
+  });
+});

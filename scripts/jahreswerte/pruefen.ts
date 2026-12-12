@@ -1,7 +1,7 @@
 /*
  * Jahreswerte prüfen: beobachtet amtliche Quellen und meldet, was Haben aktualisieren muss – wie Renovate für
- * Abhängigkeiten, aber für Lohnsteuer-PAP, Sozialversicherungswerte, ERiC, DATEV-Kontenrahmen
- * und die Normen, auf die Haben sich stützt. Im Dezember meldet er außerdem, wenn Haben die Werte des nächsten Jahres
+ * Abhängigkeiten, aber für Lohnsteuer-PAP, Sozialversicherungswerte, ERiC, DATEV-Kontenrahmen, die Finanzamtsliste
+ * von ELSTER und die Normen, auf die Haben sich stützt. Im Dezember meldet er außerdem, wenn Haben die Werte des nächsten Jahres
  * noch fehlen (jahresbeginn.ts). Läuft wöchentlich und am 1. Dezember in .github/workflows/jahreswerte.yml.
  *
  *   bun scripts/jahreswerte/pruefen.ts                    Befunde als Issues (GITHUB_TOKEN, GITHUB_REPOSITORY)
@@ -17,11 +17,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AUSLANDSPAUSCHALEN_JAHRE } from "../../packages/core/src/auslandspauschalen.ts";
 import { LOHNSTEUER_JAHRE, lohnsteuerPapQuelle } from "../../packages/core/src/lohnsteuer/index.ts";
+import finanzamtsliste from "../../packages/core/src/finanzaemter.json" with { type: "json" };
 import { SOZIALVERSICHERUNG_JAHRE } from "../../packages/core/src/sozialversicherung/index.ts";
 import { DEFAULT_ERIC_VERSION } from "../../packages/elster/src/install.ts";
 import { befund, type Ergebnis, type Holen, LEER, mitWiederholung, zusammen } from "./abruf.ts";
 import { pruefeKontenrahmen } from "./datev.ts";
 import { pruefeEric } from "./eric.ts";
+import { pruefeFinanzaemter } from "./finanzaemter.ts";
 import { beschreibeAktion, githubApi, issuesAbgleichen, issueTitel } from "./issues.ts";
 import { checkYearStart } from "./jahresbeginn.ts";
 import { pruefeLohnsteuer } from "./lohnsteuer.ts";
@@ -43,11 +45,12 @@ export async function pruefeAlles(
   holen: Holen,
   vorherNichtErreichbar: readonly string[] = [],
 ): Promise<{ ergebnis: Ergebnis; normen: NormStand[]; nichtErreichbar: string[] }> {
-  const [lohnsteuer, sv, eric, datev, gesetze] = await Promise.all([
+  const [lohnsteuer, sv, eric, datev, finanzaemter, gesetze] = await Promise.all([
     pruefeLohnsteuer({ heute, papSha256: (j) => lohnsteuerPapQuelle(j)?.sha256 ?? null }, holen),
     pruefeSozialversicherung({ heute, hinterlegt: SOZIALVERSICHERUNG_JAHRE }, holen),
     pruefeEric(DEFAULT_ERIC_VERSION, holen),
     pruefeKontenrahmen(holen),
+    pruefeFinanzaemter(finanzamtsliste, holen),
     pruefeNormen(normen, holen),
   ]);
   const jahresbeginn = checkYearStart({
@@ -58,7 +61,7 @@ export async function pruefeAlles(
   });
   const unerreichbar = unerreichbarBefund(vorherNichtErreichbar, gesetze.nichtErreichbar, normen);
   return {
-    ergebnis: zusammen([lohnsteuer, sv, jahresbeginn, eric, datev, gesetze.ergebnis, unerreichbar ? befund(unerreichbar) : LEER]),
+    ergebnis: zusammen([lohnsteuer, sv, jahresbeginn, eric, datev, finanzaemter, gesetze.ergebnis, unerreichbar ? befund(unerreichbar) : LEER]),
     normen: gesetze.stand,
     nichtErreichbar: gesetze.nichtErreichbar,
   };

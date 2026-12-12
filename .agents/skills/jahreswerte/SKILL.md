@@ -1,6 +1,6 @@
 ---
 name: "jahreswerte"
-description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, Auslandspauschalen der Verpflegung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Steuersätze nach § 12/§ 28 UStG). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
+description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, Auslandspauschalen der Verpflegung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Finanzamtsliste, Steuersätze nach § 12/§ 28 UStG). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
 ---
 
 # Jahreswerte nachziehen
@@ -79,6 +79,20 @@ Befunde `datev-skr03`, `datev-skr04`. Widerspricht eine Kontenfunktion dem Geset
 7. `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` anheben, auch wenn sich für Haben nichts ändert, und die Quellenangaben („DATEV-Kontenrahmen 2026“) nachziehen.
 
 Neu genutzte Nummern können mit bestehenden eigenen Konten kollidieren (Konvention [„Neue Systemkonten“](../../../docs/entwicklung.md#konventionen)).
+
+## Finanzamtsliste
+
+Befund `finanzaemter`. Haben nennt das Finanzamt zur Steuernummer nach `packages/core/src/finanzaemter.json`, einem Auszug aus „Finanzamtsdaten.xlsx“ von ELSTER.
+
+1. Die Datei neu erzeugen:
+
+   ```sh
+   curl -sSO https://download.elster.de/download/schnittstellen/Finanzamtsdaten.xlsx
+   bun scripts/finanzaemter/auszug.ts Finanzamtsdaten.xlsx packages/core/src/finanzaemter.json
+   ```
+
+2. Ein neues Finanzamt in Berlin (`11…`) in `berlinVerfahren` (`packages/core/src/steuernummer.ts`) Verfahren A oder B zuordnen, nach ELSTER, „Prüfung der Steuer- und Steueridentifikationsnummer“, Abschnitt 7.2; ohne Eintrag prüft Haben nach Verfahren B.
+3. `steuernummer.test.ts` laufen lassen. Nutzt ein Test oder eine E2E-Spec die Steuernummer eines entfallenen Finanzamts, eine Nummer eines bestehenden mit passender Prüfziffer nehmen.
 
 ## Auslandspauschalen
 
