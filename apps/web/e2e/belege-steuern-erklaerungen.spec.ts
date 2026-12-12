@@ -23,7 +23,7 @@ import {
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { ustIdBestaetigungPruefen, zmBestaetigungPruefen } from "./ustid-bestaetigung.ts";
-import { abgearbeitet, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
+import { abgearbeitet, aufgeklappt, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 import { ericSenden } from "./elster-senden.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, gesperrtBisNeuGeladen, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
 import { TAX_TREATMENTS } from "@haben/core";
@@ -687,6 +687,8 @@ test("Voranmeldung außerhalb von Haben abgegeben: Abgabe vermerken, Zahllast im
   await expect(abschnitt).toHaveJSProperty("open", false);
   await expect(vermerk).toBeHidden();
   await abschnitt.locator("summary").click();
+  // „Abgabe vermerken“ steht unten im Formular: erst klicken, wenn der Inhalt ganz aufgeglitten ist
+  await aufgeklappt(abschnitt);
   await expect(vermerk.getByLabel("Tag der Abgabe")).toBeVisible();
   // Ein geleertes Datum ist eine unfertige Eingabe, die Seite bleibt stehen (Codex-Review #443); der Knopf sagt am Feld, was fehlt
   await vermerk.getByLabel("Tag der Abgabe").fill("");

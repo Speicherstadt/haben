@@ -222,18 +222,24 @@ test("Ohne Anchor Positioning: Die Messung legt die Liste neu, wenn sich die Tre
   expect(p.y).toBeGreaterThanOrEqual(0);
 });
 
-test("Auswahl in einem eben aufgeklappten Abschnitt: Der erste Klick öffnet sie, nicht die Zeile darunter (#3001)", async ({ page }) => {
-  // Der Inhalt gleitet nach dem Aufklappen noch auf, bis dahin liegt über der Auswahl die nächste Zeile der Karte. Playwright
-  // hält die Auswahl trotzdem für stabil, sie bewegt sich ja nicht. page.mouse klickt ohne Playwrights Trefferprüfung, wie ein
-  // Klick, der sie besteht und erst danach im Browser ankommt: editorAbschnittOeffnen wartet, bis der Inhalt ganz offen ist
+test("Auswahl in einem eben aufgeklappten Abschnitt: Der erste Klick öffnet sie, keine Zeile darunter (#3001)", async ({ page }) => {
+  // Der Inhalt gleitet nach dem Aufklappen noch auf, bis dahin liegt über der Auswahl eine der folgenden Zeilen der Karte.
+  // Playwright hält die Auswahl trotzdem für stabil, sie bewegt sich ja nicht. Der Test klickt während des Aufgleitens, zehnmal
+  // verlangsamt, damit der Klick auch auf einem langsamen Runner hineinfällt, und mit page.mouse ohne Playwrights
+  // Trefferprüfung: editorAbschnittOeffnen muss warten, bis der Inhalt ganz offen ist. Den Weg aus der CI in #3001
+  // (Trefferprüfung bestanden, Klick trotzdem verloren) stellt er nicht nach
   await gehe(page, "/angebote/neu");
-  await page.getByRole("region", { name: "Zahlungsplan", exact: true }).evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 });
   const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
   const auswahl = plan.getByLabel("Vorlage übernehmen", { exact: true });
+  await auswahl.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await auswahl.boundingBox())!;
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(auswahl).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("region", { name: "Steuer und Währung", exact: true }).locator(":scope > details")).toHaveJSProperty("open", false);
+  // Ein Fehlklick hätte eine der folgenden Zeilen aufgeklappt
+  await expect(page.locator(".card.accordion > section > details[open]")).toHaveCount(1);
 });
 
 test("Esc schließt erst die Liste, dann den Dialog; Klick daneben schließt die Liste, der Dialog bleibt", async ({ page }) => {

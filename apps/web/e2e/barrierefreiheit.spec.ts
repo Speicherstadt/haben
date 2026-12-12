@@ -825,7 +825,7 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
   }
 });
 
-test("Weniger Bewegung: Abschnitte klappen ohne Übergang auf und zu (DESIGN.md, Formular)", async ({ page }) => {
+test("Weniger Bewegung: Abschnitte klappen ohne Übergang auf und zu (DESIGN.md, Felder)", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, "/angebote/neu");
   const details = page.getByRole("region", { name: "Zahlungsplan", exact: true }).locator(":scope > details");
