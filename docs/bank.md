@@ -253,6 +253,8 @@ Ab zwei Konten zeigt die erste Karte, **Alle Konten**, die Umsätze aller Konten
 
 Rechts steht, wie viele Umsätze die Liste zeigt, etwa „9 von 10 Umsätzen“. Es stehen höchstens 500 Treffer da; der Zähler nennt alle. Passt nichts, führt **Filter zurücksetzen** zurück zu **Offen**.
 
+Wählst du einen anderen Umsatz, lädt Haben nur dessen Angaben; die Liste bleibt stehen. Nach einer Zuordnung, einem Abruf oder einem Import lädt die Seite Liste und Angaben neu.
+
 **Nächsten offenen** über der Liste wählt den nächsten offenen Umsatz. Gerade getippter Suchtext, der noch nicht in der Adresse steht, wird dabei verworfen. Ist alles zugeordnet, steht dort „Alles zugeordnet.“ mit den Links **Belege prüfen** und **Voranmeldung prüfen**.
 
 Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz oben, nach Status zuerst, was zu tun ist.

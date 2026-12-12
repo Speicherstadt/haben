@@ -9,6 +9,46 @@ import { gehe } from "./warten.ts";
 
 test.use({ storageState: SESSION });
 
+test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ page }) => {
+  await page.goto("/bank?filter=alle");
+  await page.waitForLoadState("networkidle");
+  const offen = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
+  const zugeordnet = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
+  const listenAbrufe: string[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith("/_serverFn/") && Boolean(url.searchParams.get("payload")?.includes('"sort"')),
+    (route) => {
+      listenAbrufe.push(route.request().url());
+      return route.abort();
+    },
+  );
+  const details = page.getByRole("region", { name: "Umsatzdetails" });
+  // Per Tastatur, damit kein Überfahren anderer Zeilen etwas vorlädt
+  await offen.focus();
+  await offen.press("Enter");
+  await expect(details.getByRole("heading", { name: "Rheinpixel GmbH", exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const abfragen: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/_serverFn/")) abfragen.push(request.url());
+  });
+  for (const [zeile, name] of [
+    [zugeordnet, "Nordwerk Software GmbH"],
+    [offen, "Rheinpixel GmbH"],
+    [zugeordnet, "Nordwerk Software GmbH"],
+  ] as const) {
+    const vorher = abfragen.length;
+    await zeile.focus();
+    await zeile.press("Enter");
+    await expect(details.getByRole("heading", { name, exact: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    // Höchstens die Details; der Umsatz aus dem Loader braucht keine Abfrage
+    expect(abfragen.length - vorher).toBeLessThanOrEqual(1);
+  }
+  expect(abfragen.length).toBeGreaterThan(0);
+  expect(listenAbrufe).toEqual([]);
+});
+
 test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste nicht", async ({ page }) => {
   for (const [breite, hoehe] of [
     [426, 900],

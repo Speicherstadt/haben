@@ -58,7 +58,8 @@ function useAusfuehren(nextOpenId: string | undefined) {
     action.run(async () => {
       await work();
       if (completes && nextOpenId) await navigate({ search: (prev) => ({ ...prev, umsatz: nextOpenId }), replace: true });
-      else await router.invalidate();
+      // Der Wechsel allein lädt die Liste nicht neu (bank.tsx, loaderDeps); nach der Buchung braucht sie den neuen Stand
+      await router.invalidate();
     });
   return { busy: action.busy, notice: action.notice, run, runAndAdvance };
 }
