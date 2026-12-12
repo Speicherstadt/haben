@@ -2,6 +2,7 @@ import {
   ACCOUNTS,
   euerAusZeilen,
   isExternalSettlementPayment,
+  istImportGeldkonto,
   istAusbuchung,
   istUstVerrechnung,
   kontenAnteilig,
@@ -41,6 +42,8 @@ export interface Ziel {
  * bezahlt; sein GWG-Konto ist Anlagevermögen, #1397), Zahlung auf ein Darlehen für Anlagevermögen oder sonst
  */
 const herkunftVon = (b: Buchung, ziel: Ziel | undefined, anlageDarlehen: ReadonlySet<string>, anlagen: ReadonlySet<string>): EuerHerkunft => {
+  if (b.sourceType === "import" && b.zeilen.reduce((saldo, z) => saldo + (istImportGeldkonto(b.kontenrahmen, z.account) ? z.debit - z.credit : 0), 0) !== 0)
+    return "importZahlung";
   if (b.sourceType === "allocation" && ziel?.kategorie === "kartenCashback") return "kartenCashback";
   return b.sourceType === "pauschaleArbeitszimmer"
     ? "pauschaleArbeitszimmer"

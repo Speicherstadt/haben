@@ -156,6 +156,39 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
     expect(await abweichungenDezember()).toEqual([]);
   }, 30_000);
 
+  for (const [kr, mode, ust, lieferung, eust, nachbar] of [
+    ["SKR03", "soll", "1770", "1777", "1588", "1792"],
+    ["SKR04", "ist", "3800", "3807", "1433", "1370"],
+  ] as const)
+    it(`${kr}/${mode}: direkte Zahlung auf DATEV-Steuerkonten stimmt mit der Gewinnformel überein`, async () => {
+      const bank = ACCOUNTS[kr].bank;
+      await reset(kr, mode, "einzelunternehmen");
+      await importieren(kr, "kanzlei-zahlungen", [
+        satz("ust-korrektur", ust, bank, 1_900),
+        satz("ust-lieferung", bank, lieferung, 700),
+        satz("einfuhrumsatzsteuer", eust, bank, 500),
+        satz("konto-ohne-steuer", nachbar, bank, 300),
+      ]);
+      const euer = await reports.euerForYear(2026);
+      expect(euer.einnahmen.find((z) => z.key === "vereinnahmteUst")?.amount).toBe(-1_200);
+      expect(euer.ausgaben.find((z) => z.key === "vorsteuer")?.amount).toBe(500);
+      expect(euer.gewinn).toBe(-1_700);
+      const { zeilen } = await abgleich.euerAbgleich(2026);
+      expect(zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ journal: -1_700, quelle: -1_700 });
+      expect(abgleich.abweichungen(zeilen)).toEqual([]);
+
+      await importieren(kr, "kanzlei-vortrag", [
+        satz("vortrag", "9000", ust, 8_500),
+        buchung("vortrag-mit-bank", "2026-01-01", [
+          { account: bank, debit: 1_500, credit: 0 },
+          { account: ust, debit: 8_500, credit: 0 },
+          { account: "9000", debit: 0, credit: 10_000 },
+        ]),
+      ]);
+      expect((await reports.euerForYear(2026)).gewinn).toBe(-1_700);
+      expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
+    }, 30_000);
+
   /** § 13b zu 7 % bucht DATEV auf die Konten ohne Satz (DATEV-Kontenrahmen 2026, Review #2786) */
   const OHNE_SATZ_13B = { SKR03: { vorsteuer: "1578", ust: "1785" }, SKR04: { vorsteuer: "1408", ust: "3835" } } as const;
 

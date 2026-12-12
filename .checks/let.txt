@@ -608,7 +608,6 @@
 2 packages/core/src/euer-beleg.ts let paid
 2 packages/core/src/euer-beleg.ts let recorded
 1 packages/core/src/euer-beleg.ts let vorsteuer
-1 packages/core/src/external-settlements.ts let index
 1 packages/core/src/footer-template.ts let from
 1 packages/core/src/footer-template.ts let offset
 1 packages/core/src/footer-template.ts let protectedText

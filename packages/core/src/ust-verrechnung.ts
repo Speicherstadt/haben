@@ -43,6 +43,16 @@ export const DATEV_13B_OHNE_SATZ: Readonly<Record<Kontenrahmen, { vorsteuer: str
   SKR04: { vorsteuer: "1408", ust: "3835" },
 };
 
+/**
+ * Umsatzsteuer aus inländischen Umsätzen in übernommenen Journalen, einschließlich im Inland steuerpflichtiger
+ * EU-Lieferungen und noch nicht fälliger Steuer (DATEV EÜR 2026, Art. 11079 S. 8–9, Art. 11080 S. 10–11).
+ * Mit der Zahlung des Kunden oder der Rückzahlung an ihn wirkt sie in der Anlage EÜR, Kennzahl 140.
+ */
+export const DATEV_UST_AUS_UMSAETZEN: Record<Kontenrahmen, ReadonlySet<string>> = {
+  SKR03: new Set(["1760", "1762", "1764", "1770", "1777", "1778", "1798"]),
+  SKR04: new Set(["3800", "3807", "3808", "3810", "3812", "3814", "3831"]),
+};
+
 /** Kontenbereiche „von-bis“ oder einzelne Konten, durch Leerzeichen getrennt */
 function bereiche(text: string): [number, number][] {
   return text.split(" ").map((teil) => {

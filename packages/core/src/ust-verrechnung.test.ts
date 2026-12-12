@@ -257,6 +257,14 @@ describe.each(KONTENRAHMEN)("Umbuchung von DATEV-Steuerkonten, die Haben nicht b
     }
   });
 
+  it("ordnet Zahlungen und Rückzahlungen auf inländischen Umsatzsteuerkonten der vereinnahmten Steuer zu", () => {
+    const konten = kr === "SKR03" ? ["1760", "1762", "1764", "1770", "1777", "1778", "1798"] : ["3800", "3807", "3808", "3810", "3812", "3814", "3831"];
+    for (const konto of konten) {
+      expect(euerAusZeilen(kr, satz(a.bank, konto, 700), "importZahlung").zeilen, konto).toEqual({ vereinnahmteUst: 700 });
+      expect(euerAusZeilen(kr, satz(konto, a.bank, 300), "importZahlung").zeilen, konto).toEqual({ vereinnahmteUst: -300 });
+    }
+  });
+
   it("Konten ohne Steuer daneben bleiben außen vor, auch gegen die Bank", () => {
     for (const konto of KEINE_STEUER[kr]) expect(istUstVerrechnung(kr, satz(konto, laufend, 1_000)), konto).toBe(false);
     for (const konto of ust) expect(istUstVerrechnung(kr, satz(konto, a.bank, 1_000)), konto).toBe(false);
