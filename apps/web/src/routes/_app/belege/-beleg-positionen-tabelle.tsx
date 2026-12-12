@@ -1,5 +1,5 @@
 import { isCustomRate, MAX_BELEG_POSITIONEN, PRIVATENTNAHME } from "@haben/core";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { CategoryCombobox } from "../../../components/CategoryCombobox.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -11,8 +11,8 @@ import { LineHeader } from "../../../components/LineHeader.tsx";
 import { Segmented } from "../../../components/Segmented.tsx";
 import { TaxRateField } from "../../../components/TaxRateField.tsx";
 import { taxRateDate } from "../../../lib/tax-rate-field.ts";
-import { useBreite } from "../../../lib/use-breite.ts";
 import { SortableBlock, SortableList, useSortableList } from "../../../lib/use-sortable-list.tsx";
+import { useWidthStep } from "../../../lib/use-width-step.ts";
 import { AnlageFelder } from "./-beleg-anlage.tsx";
 import { BelegSummen } from "./-beleg-summen.tsx";
 import { type Basis, istAnteil, type PositionState } from "./-beleg-positionen.ts";
@@ -236,9 +236,10 @@ export function belegPositionenBreite(px: number, mitKost: boolean): BelegPositi
 
 /** Die Liste mit ihrer Breitenstufe (`data-breite`, gemessen wie in Rechnung und Angebot), in der Karte und im Blatt am Handy */
 function PositionenRahmen({ mitKost, children }: { mitKost: boolean; children: ReactNode }) {
-  const rahmen = useBreite((px) => belegPositionenBreite(px, mitKost), "schmal", mitKost);
+  const stufe = useCallback((px: number) => belegPositionenBreite(px, mitKost), [mitKost]);
+  const rahmen = useWidthStep(stufe, "schmal");
   return (
-    <div className={mitKost ? "positionen mit-kost" : "positionen"} ref={rahmen.ref} data-breite={rahmen.breite}>
+    <div className={mitKost ? "positionen mit-kost" : "positionen"} ref={rahmen.ref} data-breite={rahmen.step}>
       {children}
     </div>
   );
