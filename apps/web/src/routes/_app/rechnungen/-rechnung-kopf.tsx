@@ -5,8 +5,6 @@ import { Icon } from "../../../components/Icon.tsx";
 import { InvoiceCopyButton } from "../../../components/InvoiceCopyButton.tsx";
 import { InvoiceReplacementNotice } from "../../../components/InvoiceReplacementNotice.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
-import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { useAction } from "../../../lib/use-action.ts";
 import { newInvoiceDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import { type Detail, titleOf } from "./-rechnung-daten.ts";
 
@@ -47,7 +45,7 @@ export function RechnungKopf({
               XML herunterladen
             </a>
           )}
-          {inhaber && invoice.kind === "rechnung" && <LieferscheinKnopf invoiceId={invoice.id} />}
+          {inhaber && invoice.kind === "rechnung" && <LieferscheinKnopf invoiceId={invoice.id} action={action} />}
           {inhaber && <InvoiceCopyButton invoice={invoice} action={action} />}
         </div>
       </div>
@@ -82,21 +80,17 @@ export function RechnungKopf({
 }
 
 /** Legt einen Lieferschein-Entwurf mit den Positionen der Rechnung an und öffnet ihn (#390); mehrere je Rechnung sind erlaubt */
-function LieferscheinKnopf({ invoiceId }: { invoiceId: string }) {
+function LieferscheinKnopf({ invoiceId, action }: { invoiceId: string; action: ComponentProps<typeof InvoiceCopyButton>["action"] }) {
   const neu = useServerFn(newInvoiceDeliveryNote);
   const navigate = useNavigate();
-  const { busy, notice, run } = useAction();
   const onClick = () =>
-    run(async () => {
+    action.run(async () => {
       const draft = await neu({ data: invoiceId });
       await navigate({ to: "/lieferscheine/$id", params: { id: draft.id } });
     });
   return (
-    <>
-      <button type="button" className="btn" onClick={() => void onClick()} disabled={busy}>
-        Lieferschein anlegen
-      </button>
-      <NoticeBanner notice={notice} />
-    </>
+    <button type="button" className="btn" onClick={() => void onClick()} disabled={action.busy}>
+      Lieferschein anlegen
+    </button>
   );
 }

@@ -199,7 +199,7 @@ Haben nimmt die Angaben aus den [Firmendaten](einrichtung.md#firmendaten) und se
 
 **Hinweis, keine Sperre:** Fehlt etwas, zeigen Firmendaten und Editor einen Hinweis; festschreiben bleibt möglich, etwa für eine Gesellschaft in Gründung ohne Registernummer. Die Rechnung bleibt umsatzsteuerlich gültig, denn § 14 Abs. 4 UStG verlangt die Angaben nicht; fehlende Angaben kann das Registergericht mit Zwangsgeld durchsetzen ([§ 79 Abs. 1 GmbHG](https://www.gesetze-im-internet.de/gmbhg/__79.html)).
 
-**Festgeschriebene Belege bleiben, wie sie sind.** Mahnung, ein neuer Lieferschein zur Rechnung und die Auftragsbestätigung auf Abruf entstehen dagegen neu, mit Namen, Anschrift und Pflichtangaben aus den aktuellen Firmendaten und dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
+**Festgeschriebene Belege bleiben, wie sie sind.** Mahnung und Auftragsbestätigung auf Abruf entstehen dagegen bei jedem Abruf neu, ein Lieferschein zur Rechnung beim Anlegen, mit Namen, Anschrift und Pflichtangaben aus den aktuellen Firmendaten und dem aktuellen Kontakt, auch zu einer älteren Rechnung. Bankverbindung, Steuernummer und Kundennummer bleiben wie auf der Rechnung.
 
 ## Vorauszahlung auf normale Rechnungen
 

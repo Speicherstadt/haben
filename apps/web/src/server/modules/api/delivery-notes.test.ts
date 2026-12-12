@@ -106,6 +106,26 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     });
   });
 
+  it("Lieferschein aus der Rechnung (#390): invoiceId und invoiceNumber, Bestätigung null", async () => {
+    const { kleinunternehmerStand } = await import("../auswertungen/test-umsatz-stand.ts");
+    const draft = await rechnungen.createDraft(actor, {
+      contactId,
+      issueDate: "2026-10-02",
+      serviceFrom: "2026-10-02",
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Bausatz Alpha", quantity: 2_000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 }],
+    });
+    const invoice = await rechnungen.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const { id } = await rechnungen.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-05");
+    const erwartet = { orderConfirmationId: null, orderConfirmationNumber: null, invoiceId: invoice.id, invoiceNumber: invoice.number };
+    expect(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json()).toMatchObject({ status: "draft", ...erwartet });
+    await rechnungen.finalizeDeliveryNote(actor, id);
+    expect(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json()).toMatchObject({ status: "final", ...erwartet });
+  });
+
   it("ändert einen freien Entwurf nicht (422) und löscht ihn wie jeden anderen (#390)", async () => {
     const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
     const patch = await call("PATCH", `/lieferscheine/${id}`, { note: "Neu" });

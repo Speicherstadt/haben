@@ -105,7 +105,7 @@ async function lieferRechnung(q: Db | Tx, id: string) {
 
 /**
  * Entwurf aus der Rechnung: ihre Positionen ohne Abzüge einer Schlussrechnung, ihr Kunde (sonst der Käufer als
- * eingetippter Empfänger), ihre Lieferanschrift, geliefert am Ende ihres Leistungszeitraums wie bisher auf Abruf (#1865)
+ * eingetippter Empfänger), ihre Lieferanschrift, geliefert am Ende ihres Leistungszeitraums (#1865)
  */
 export async function createInvoiceDeliveryNoteDraft(actor: string, invoiceId: string, today: string): Promise<{ id: string }> {
   return withActor(actor, async (tx) => {

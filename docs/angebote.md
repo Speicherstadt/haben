@@ -147,7 +147,7 @@ Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, belie
 
 **Ohne Auftragsbestätigung**, etwa für ein Leih- oder Vorführgerät, legst du einen Lieferschein mit **Neuer Lieferschein** unter **Verkauf › Lieferscheine** an. Er geht an einen Kunden aus den Kontakten, mit seiner Lieferanschrift, oder an einen Empfänger nur für diesen Lieferschein. Die Positionen trägst du frei ein oder wählst einen Artikel; eine Rückgabe vermerkst du in der Beschreibung der Position oder im Hinweis. Nummer, Festschreiben, Stornieren und Korrigieren sind wie oben, nur zählt keine Menge als geliefert.
 
-**Aus einer Rechnung** legt **Lieferschein anlegen** auf der festgeschriebenen Rechnung einen solchen Entwurf an, mit ihren Positionen ohne Preise und ihrer Gliederung, ihrem Kunden und ihrer Lieferanschrift; Lieferdatum ist das Leistungsdatum der Rechnung. Die Positionen änderst du wie beim Lieferschein ohne Bestätigung, auch hier zählt keine Menge als geliefert. Zu einer Rechnung kann es mehrere geben; das PDF nennt sie als Bezug.
+**Aus einer Rechnung** legt **Lieferschein anlegen** auf der festgeschriebenen Rechnung einen solchen Entwurf an, mit ihren Positionen ohne Preise und ihrer Gliederung, ihrem Kunden und ihrer Lieferanschrift; Lieferdatum ist das Leistungsdatum der Rechnung. Die Positionen änderst du wie beim Lieferschein ohne Bestätigung, auch hier zählt keine Menge als geliefert. Zu einer Rechnung kann es mehrere geben.
 
 Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst, dann die festgeschriebenen absteigend nach Nummer, jeder mit Kunde, Lieferdatum, Bezug (Auftragsbestätigung oder Rechnung) und Status. Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
 

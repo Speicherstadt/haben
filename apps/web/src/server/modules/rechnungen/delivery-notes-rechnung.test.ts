@@ -175,6 +175,18 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     expect((await notes.getDeliveryNote(id))!.lines.map((line) => line.description)).toEqual(["Dichtungssatz", "Montage vor Ort"]);
   });
 
+  it("KI-Assistent: Liste und Lieferschein nennen die Rechnung, die Suche findet ihre Nummer", async () => {
+    const mcp = await import("../mcp/lieferscheine.ts");
+    const link = (path: string) => `https://haben.example${path}`;
+    const invoice = await rechnung();
+    const { id } = await notes.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-05");
+    expect(await mcp.lieferschein({ id }, link)).toMatchObject({ status: "entwurf", auftragsbestaetigung: null, rechnung: invoice.number });
+    await notes.finalizeDeliveryNote(actor, id);
+    expect((await mcp.lieferscheine({ suche: invoice.number!, limit: 20, offset: 0 }, link)).lieferscheine).toEqual([
+      expect.objectContaining({ nummer: "LS-2026-001", auftragsbestaetigung: null, rechnung: invoice.number }),
+    ]);
+  });
+
   it("die Datenbank lässt keinen Lieferschein mit Bestätigung und Rechnung zugleich zu", async () => {
     const invoice = await rechnung();
     await expect(

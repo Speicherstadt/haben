@@ -76,7 +76,7 @@ Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er
 
 - Je Belegart und Art gibt es einen Standard, bei der Mahnung je Stufe. Ein neuer Standard löst den bisherigen ab; ein archivierter Baustein ist keiner mehr.
 - Ein Standard gilt für alle Kunden; ein Baustein für einen bestimmten Kunden kann keiner sein.
-- Auftragsbestätigung auf Abruf und Lieferschein zur Rechnung nehmen den Standard bei jedem Erzeugen.
+- Die Auftragsbestätigung auf Abruf nimmt den Standard bei jedem Erzeugen.
 
 ### Platzhalter
 

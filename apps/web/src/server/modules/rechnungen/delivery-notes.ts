@@ -138,7 +138,7 @@ export async function findDeliveryNoteByReference(reference: ExternalReference, 
 
 /**
  * Neuer Entwurf zur Bestätigung, ohne Angaben jede Position mit ihrer Restmenge. Geliefert wird am Ende des
- * Leistungszeitraums der Bestätigung wie beim Lieferschein auf Abruf (#1865), mit nur „Leistung ab“ an diesem Tag, ohne
+ * Leistungszeitraums der Bestätigung wie beim Lieferschein zur Rechnung (#1865), mit nur „Leistung ab“ an diesem Tag, ohne
  * Leistungsdatum heute. Mit externer Referenz (REST-API) liefert ein zweiter Aufruf den vorhandenen, auch gleichzeitig:
  * Die Sperre je Referenz reiht beide hintereinander, der eindeutige Index fängt den Rest.
  */
