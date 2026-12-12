@@ -73,7 +73,7 @@ function DeliveryNotesPage() {
               <div>Nummer</div>
               <div>Kunde</div>
               <div>Lieferdatum</div>
-              <div>Auftrag</div>
+              <div>Auftrags&shy;bestätigung</div>
               <div>Status</div>
             </div>
             {data.map((row) => (
