@@ -231,8 +231,10 @@ function useMenuLevels(menu: React.RefObject<HTMLDivElement | null>, menuId: str
   const [group, setGroup] = useState<number | null>(null);
   const focusNext = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
-    focusNext.current?.();
+    // Erst leeren, dann ausführen: Ein Schritt darf den nächsten für die folgende Darstellung vormerken (noRoom)
+    const next = focusNext.current;
     focusNext.current = null;
+    next?.();
   });
   const byKey = useRef(false);
 
@@ -240,9 +242,12 @@ function useMenuLevels(menu: React.RefObject<HTMLDivElement | null>, menuId: str
     group,
     drill,
     setGroup,
+    /** Zur Gruppenliste zurück; stand der Fokus in einer Gruppe, geht er auf deren Eintrag, statt mit ihr zu verschwinden */
     reset: () => {
+      const inGroup = group !== null && menu.current?.contains(document.activeElement) && !document.activeElement?.hasAttribute("data-group");
       setGroup(null);
       setEng(false);
+      if (inGroup) focusNext.current = () => document.getElementById(groupItemId(menuId, group))?.focus();
     },
     /** Gruppe öffnen; mit der Tastatur steht der Fokus danach auf ihrem ersten Platzhalter (am Handy nach „Zurück“) */
     openGroup: (index: number, focus: boolean) => {
@@ -257,7 +262,10 @@ function useMenuLevels(menu: React.RefObject<HTMLDivElement | null>, menuId: str
     noRoom: () => {
       setEng(true);
       if (!byKey.current) return setGroup(null);
-      focusNext.current = () => itemsOf(menu.current)[1]?.focus();
+      // Die Gruppe steht erst nach der nächsten Darstellung als Ebene da; jetzt fokussiert, verschwände der Eintrag mit der Liste
+      focusNext.current = () => {
+        focusNext.current = () => itemsOf(menu.current)[1]?.focus();
+      };
     },
     back: (index: number) => {
       setGroup(null);

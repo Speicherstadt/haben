@@ -85,7 +85,8 @@ export function PlaceholderField({
 }) {
   const id = useId();
   const [typed, setTyped] = useState<string | null>(null);
-  const [tooLong, setTooLong] = useState<string | null>(null);
+  // Der Hinweis gilt dem Text, bei dem der Platzhalter nicht mehr passte; ändert er sich, auch von außen, ist er fort
+  const [refused, setRefused] = useState<{ message: string; text: string } | null>(null);
   const touched = useRef(false);
   const field = () => document.getElementById(id) as TextField | null;
   const suggest = useBraceSuggestions({ placeholders, field, apply: (edit) => applyEdit(edit) });
@@ -95,6 +96,7 @@ export function PlaceholderField({
     if (value === undefined) setTyped(field()?.value ?? null);
   }, []);
   const text = value ?? typed ?? "";
+  const tooLong = refused?.text === text ? refused.message : null;
   // Ohne eigene Menge kennt das Feld noch keine Platzhalter; dann warnt es auch vor keinem
   const unknown = warnUnknown && placeholders.length > 0 ? unknownPlaceholderHint(unknownPlaceholders(text, known ?? placeholderKeys(placeholders))) : null;
 
@@ -102,7 +104,9 @@ export function PlaceholderField({
     const element = field();
     if (!element) return;
     const fits = replaceInField(element, edit);
-    setTooLong(fits ? null : `{${edit.insert.slice(1, -1)}} passt nicht mehr, das Feld hat höchstens ${element.maxLength} Zeichen.`);
+    setRefused(
+      fits ? null : { message: `{${edit.insert.slice(1, -1)}} passt nicht mehr, das Feld hat höchstens ${element.maxLength} Zeichen.`, text: element.value },
+    );
     if (!fits) element.focus();
     touched.current = true;
   }
@@ -126,7 +130,6 @@ export function PlaceholderField({
       onInput={(event: FormEvent<HTMLDivElement>) => {
         if (!fromField(event)) return;
         setTyped((event.target as TextField).value);
-        setTooLong(null);
         suggest.onInput(event.nativeEvent as InputEvent);
       }}
       onFocus={(event) => {

@@ -153,6 +153,32 @@ test("Knapp über der Handy-Breite bleibt jedes Menü im Fenster, notfalls mit E
   }
 });
 
+test("Passt das Untermenü nicht ins Fenster, steht der Fokus nach Pfeil rechts auf dem ersten Platzhalter der Ebene", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await fusstext(page, "Rechnung ");
+  await page.getByRole("button", { name: KNOPF }).click();
+  const menue = page.getByRole("menu", { name: KNOPF });
+  await expect(menue.getByRole("menuitem", { name: /^Beleg/ })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(menue.getByRole("menuitem").first()).toContainText("Zurück");
+  await expect(menue.getByRole("menuitem").nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menue.getByRole("menuitem").nth(2)).toBeFocused();
+});
+
+test("Ändert sich die Fenstergröße, geht der Fokus aus der Gruppe auf ihren Eintrag, und Esc schließt weiter", async ({ page }) => {
+  await fusstext(page, "Rechnung ");
+  await page.getByRole("button", { name: KNOPF }).click();
+  const menue = page.getByRole("menu", { name: KNOPF });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menu", { name: "Beleg", exact: true }).getByRole("menuitem").first()).toBeFocused();
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await expect(menue.getByRole("menuitem", { name: /^Beleg/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menue).toBeHidden();
+  await expect(page.getByRole("button", { name: KNOPF })).toBeFocused();
+});
+
 test("Ein Platzhalter, den das Feld nicht kennt, steht als Hinweis unter dem Feld, ohne das Speichern zu sperren", async ({ page }) => {
   const feld = await fusstext(page, "Danke, {foo} und {nummer}");
   await expect(page.getByText("{foo} kennt Haben hier nicht und lässt ihn als Text stehen.")).toBeVisible();
