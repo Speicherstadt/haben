@@ -26,7 +26,7 @@ export interface AufstellungKostenzeile {
   /** Buchungsdatum im Journal (YYYY-MM-DD); danach richtet sich der Zeitraum */
   datum: string;
   netto: Cents;
-  /** Umsatzsteuer des Belegs für diese Position; nicht der nach § 15 Abs. 4 UStG abziehbare Teil */
+  /** Umsatzsteuer der Position; nicht der nach § 15 Abs. 4 UStG abziehbare Teil */
   steuer: Cents;
   /** Anteil, der in der Anlage EÜR steht (E6003101); negativ bei einem Storno */
   betrieblich: Cents;

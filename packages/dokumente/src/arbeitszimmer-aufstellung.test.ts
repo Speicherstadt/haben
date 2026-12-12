@@ -56,7 +56,7 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(d.bloecke[0]!.summeBetrieblich).toBe("453,40");
     expect(d.bloecke[0]!.summePrivat).toBe("1.026,60");
     expect(d.bloecke[0]!.zeilen[0]!.vermerk).toBe("4288 · E6003101 · 333,40 € netto · 63,35 € USt");
-    expect(d.unterzeile).toContain("Die USt im Vermerk ist die Umsatzsteuer des Belegs, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)");
+    expect(d.unterzeile).toContain("Die USt ist die Umsatzsteuer der Position, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)");
     expect(d.pauschale?.betrag).toBe("630,00");
     expect(d.pauschale?.monate).toBe("1, 2, 3, 4, 5, 6");
     expect(d.erstellt).toBe("Erstellt am 31.12.2026");

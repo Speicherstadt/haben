@@ -308,9 +308,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(blatt).not.toContain("steht nicht fest, welche Position");
   });
 
-  it("nennt im Vermerk die Steuer des Belegs, nicht den abziehbaren Teil", async () => {
+  it("nennt im Vermerk die Steuer der Position, nicht den abziehbaren Teil", async () => {
     // Teilabzug 50 % (§ 15 Abs. 4 UStG): 19 % auf 100,00 € netto sind 19,00 € USt, davon sind 9,50 € abziehbar und 9,50 €
-    // stehen als eigene Aufwandszeile. Der Vermerk nennt die Steuer des Belegs, denn Netto und Steuer gehören zu einer
+    // stehen als eigene Aufwandszeile. Der Vermerk nennt die Steuer der Position, denn Netto und Steuer gehören zu einer
     // Position: Mit dem abziehbaren Teil stünde auf dem Blatt ein Beleg mit 109,50 € brutto, den es nicht gibt. Die
     // Fußzeile sagt deshalb, wovon die Spalten sprechen (#3000)
     await beleg("2025-02-10", [betrieblich(1900, 10_000, null)], 5_000);
@@ -328,7 +328,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(zeilen.filter((z) => z.includes("AZ-1") && /\s9,50\s+0,00$/.test(z.trimEnd()))).toHaveLength(1);
     // Die Unterzeile sagt, wovon die Spalte spricht; die Fußzeile behauptet nur noch für betrieblich und privat,
     // dass sie so im Journal stehen
-    expect(blatt).toContain("Die USt im Vermerk ist die Umsatzsteuer des Belegs, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)");
+    expect(blatt).toContain("Die USt ist die Umsatzsteuer der Position, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)");
     expect(blatt).toContain("Betrieblich und privat stehen so im Journal");
     expect(blatt).not.toContain("Die Beträge stehen so im Journal");
   });
