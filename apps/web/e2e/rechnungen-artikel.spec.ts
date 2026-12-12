@@ -581,16 +581,17 @@ test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in
 test("Feldnamen stehen über den Feldern der Positionen, bündig mit ihnen (#2343, #355)", async () => {
   await go("/rechnungen/neu");
   await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
-  // Erst wenn die Vorschau hinausgefahren ist, misst die Karte ihre volle Breite und stellt die Zahlen neben die
-  // Bezeichnung (DocumentPreview, usePositionenBreite); vorher gemessen, verschiebt sich danach alles
+  // Gemessen wird in der breiten Stufe, für die der Test die Vorschau ausblendet: Erst wenn sie hinausgefahren ist,
+  // misst die Karte ihre volle Breite und stellt die Zahlen neben die Bezeichnung (DocumentPreview, usePositionenBreite)
   await expect(page.locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
   // Kein Spaltenkopf: Jede Position nennt die Namen über ihren Feldern, wie im Beleg (#355)
   const kopf = page.locator(".line-row.with-discount").first().locator(".field-label");
   await expect(kopf.getByText("Menge", { exact: true })).toBeVisible();
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
-  // Name und Feld im selben Durchgang: Ein vorher gemessenes Feld hielte einen alten Stand fest
+  // Abstand zwischen Name und Feld, beide in derselben Abfrage gemessen: Nach dem Ausblenden der Vorschau wird
+  // der Editor breiter und die Positionen ordnen sich neu an; ein einmal vorab gemessenes Feld stünde noch am alten Platz
   const versatz = async (name: string, feld: Locator) => Math.round(await links(kopf.getByText(name, { exact: true }))) - Math.round(await links(feld));
-  // „Menge“ beginnt dort, wo das Feld Menge beginnt, „USt“ dort, wo der Steuersatz beginnt
+  // „Menge“ beginnt dort, wo das Feld Menge beginnt
   await expect.poll(() => versatz("Menge", page.getByLabel("Menge Position 1"))).toBe(0);
   await expect.poll(() => versatz("USt", page.getByLabel("Steuersatz Position 1", { exact: true }))).toBe(0);
   // Der Name ist ein <label> nur so breit wie er selbst (Field): Ein Klick daneben trifft nicht das Feld
