@@ -5,7 +5,7 @@ import { formatDate, formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
-import { KonfliktKlaeren } from "./ImportKonflikt.tsx";
+import { KONFLIKT_GEKLAERT, KonfliktKlaeren } from "./ImportKonflikt.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { connectEtsyFn, disconnectEtsyFn, type getEtsySettings, removeEtsyConnectionFn, saveEtsyConnectionFn, syncEtsyNow } from "../server/functions/etsy.ts";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
@@ -70,10 +70,19 @@ export function EtsyPaymentsCard({ data }: { data: Data }) {
           {data.lastError}
         </div>
       )}
-      {(data.konflikte.length > 0 || geklaert) && (
+      {data.konflikte.length > 0 ? (
         <div className="actions">
           <KonfliktKlaeren konflikte={data.konflikte} disabled={busy} quelle="etsy" onGeklaert={() => setGeklaert(true)} />
         </div>
+      ) : (
+        // Die Karte hält die Bestätigung selbst: Nach dem Neuladen verschwindet die Zeile der geklärten Konflikte
+        geklaert && (
+          <div className="actions">
+            <span role="status" className="small muted" style={{ alignSelf: "center" }}>
+              {KONFLIKT_GEKLAERT}
+            </span>
+          </div>
+        )
       )}
 
       <form noValidate className="stack" onSubmit={nachPruefung(onSubmit)}>

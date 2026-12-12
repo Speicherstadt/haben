@@ -359,7 +359,8 @@ test("Verbindungen: Jetzt abrufen an der Zeile, Bearbeiten im Dialog zeigt den S
 test("Abrufprotokoll: jeder Lauf steht aufklappbar unter der Tabelle (#2874)", async () => {
   await gehe(page, "/bank/verbindungen");
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Abrufprotokoll" }) });
-  if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").click();
+  // Nur die Kopfzeile des Abschnitts; die Zeilen der Läufe sind selbst <details> mit eigenem summary
+  if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").first().click();
   const lauf = abschnitt.locator("details.abrufprotokoll-zeile").filter({ hasText: "10 neue Transaktionen" }).first();
   await expect(lauf).toContainText("Stripe");
   await expect(lauf).toContainText("Von Hand");
