@@ -13,7 +13,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
       keinBeleg: false,
       kuenftigeForderung: true,
       rechnungsnummer: null,
-      vertragsnummer: "408 416 568",
+      vertragsnummer: "731 908 244",
     });
     expect(einordnung.keinBeleg).toBe(true);
     expect(einordnung.rechnungsnummer).toBe("");
@@ -23,8 +23,8 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
-      rechnungsnummer: "408 416 568 579 201 50",
-      vertragsnummer: "40841656857920150",
+      rechnungsnummer: "731 908 244 660 417 28",
+      vertragsnummer: "73190824466041728",
     });
     expect(einordnung.keinBeleg).toBe(true);
     expect(einordnung.rechnungsnummer).toBe("");
@@ -34,8 +34,8 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
-      rechnungsnummer: "408-416-568 579 201 50",
-      vertragsnummer: "408 416 568 579 201 50",
+      rechnungsnummer: "731-908-244 660 417 28",
+      vertragsnummer: "731 908 244 660 417 28",
     });
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "" });
   });
@@ -45,10 +45,10 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: false,
-      rechnungsnummer: "408416568",
-      vertragsnummer: "408 416 568",
+      rechnungsnummer: "731908244",
+      vertragsnummer: "731 908 244",
     });
-    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "408416568" });
+    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "731908244" });
   });
 
   it("eine Abschlagsrechnung mit eigener Rechnungsnummer bleibt ein Beleg", () => {
@@ -56,7 +56,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
       keinBeleg: false,
       kuenftigeForderung: true,
       rechnungsnummer: "2026-0815",
-      vertragsnummer: "408 416 568",
+      vertragsnummer: "731 908 244",
     });
     expect(einordnung.keinBeleg).toBe(false);
     expect(einordnung.rechnungsnummer).toBe("2026-0815");
@@ -69,8 +69,8 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
-      rechnungsnummer: "408416568",
-      vertragsnummer: "408 416 568",
+      rechnungsnummer: "731908244",
+      vertragsnummer: "731 908 244",
     });
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "" });
   });
@@ -81,7 +81,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
       keinBeleg: false,
       kuenftigeForderung: true,
       rechnungsnummer: "4711-0815",
-      vertragsnummer: "408 416 568",
+      vertragsnummer: "731 908 244",
     });
     expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "4711-0815" });
   });
@@ -91,8 +91,8 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: true,
       kuenftigeForderung: false,
-      rechnungsnummer: "408 416 568",
-      vertragsnummer: "408-416-568",
+      rechnungsnummer: "731 908 244",
+      vertragsnummer: "731-908-244",
     });
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "" });
   });
@@ -108,7 +108,7 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007)", () => {
   });
 
   it("eine echte Rechnungsnummer bleibt neben einer anderen Vertragsnummer stehen", () => {
-    const einordnung = belegEinordnung({ kuenftigeForderung: false, rechnungsnummer: "R-1042", vertragsnummer: "408 416 568" });
+    const einordnung = belegEinordnung({ kuenftigeForderung: false, rechnungsnummer: "R-1042", vertragsnummer: "731 908 244" });
     expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "R-1042" });
   });
 });
