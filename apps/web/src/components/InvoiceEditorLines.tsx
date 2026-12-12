@@ -10,7 +10,7 @@ import {
 } from "@haben/core";
 import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
-import { useBreitenstufe } from "../lib/use-breitenstufe.ts";
+import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
 import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
@@ -45,10 +45,10 @@ export function positionenBreite(px: number, einzeiligAb = EINZEILIG_AB): Positi
   return "mittel";
 }
 
-/** Misst die Breite der Positionskarte; `ref` und `breite` gehören an `.positionen-beleg-rahmen` (`data-breite`) */
+/** Misst die Breite der Positionskarte; `ref` und `step` gehören an `.positionen-beleg-rahmen` (`data-breite`) */
 export function usePositionenBreite(einzeiligAb: number) {
   const stufe = useCallback((px: number) => positionenBreite(px, einzeiligAb), [einzeiligAb]);
-  return useBreitenstufe(stufe, "mittel");
+  return useWidthStep(stufe, "mittel");
 }
 
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
@@ -98,7 +98,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         )}
       </div>
       <BelegText editor={editor} art="kopf" offen={zeigt.einleitung} onOeffnen={() => oeffnen("einleitung")} />
-      <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.breite}>
+      <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.step}>
         {/* Kein Spaltenkopf: Jedes Feld nennt seinen Namen darüber, wie im Beleg (#355) */}
         <SortierbarePositionen editor={editor} />
         {kindIssue && (

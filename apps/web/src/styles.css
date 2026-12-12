@@ -2091,7 +2091,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .belegdaten-grid > .bd-datum { grid-column: 1 / span 2; }
   .belegdaten-grid > .bd-faellig { grid-column: 1 / span 2; }
 }
-/* Kopfkarte von Rechnung und Angebot (#355, EditorKopfRaster): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
+/* Kopfkarte von Rechnung und Angebot (#355, EditorHeaderGrid): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
    Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
    vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
