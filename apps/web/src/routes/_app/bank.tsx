@@ -7,7 +7,7 @@ import { formatDate } from "../../lib/format.ts";
 import { getBankOverview } from "../../server/functions/bank.ts";
 import { BANK_WECHSEL_GRUPPE } from "../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../lib/use-tastenkuerzel.ts";
-import { BestaetigenLeiste, useBestaetigen, useLeertasteMarkiert, ZeilenMarkierung } from "../../components/BankBestaetigen.tsx";
+import { BestaetigenLeiste, useBestaetigen, useLeertasteMarkiert, VorschlagText, ZeilenMarkierung } from "../../components/BankBestaetigen.tsx";
 import { BankSortierKopf } from "../../components/BankSortierKopf.tsx";
 import { type Data, nextOpenAfter, umsatzGrenzeText } from "./-bank-daten.ts";
 import { Fortschritt, LeereListe } from "./-bank-fortschritt.tsx";
@@ -292,11 +292,7 @@ function UmsatzListe({
                 <span className="small muted ellipsis">
                   {[data.allAccounts && accountName.get(tx.bankAccountId), tx.vonHand && "von Hand", tx.purpose].filter(Boolean).join(" · ")}
                 </span>
-                {tx.bestaetigung && (
-                  <span className="small" style={{ color: "var(--accent-ink)" }}>
-                    Vorschlag: {tx.bestaetigung.text}
-                  </span>
-                )}
+                {tx.bestaetigung && <VorschlagText text={tx.bestaetigung.text} />}
               </div>
               <UmsatzBetrag betrag={tx.amount} gebuehr={gebuehr?.amount ?? null} />
               <div>

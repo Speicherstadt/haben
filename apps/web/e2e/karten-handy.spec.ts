@@ -149,15 +149,18 @@ for (const breite of [375, 1280]) {
       const box = input.getBoundingClientRect();
       const ziel = input.closest(".tx-wrap")!.querySelector(".tx-row")!.getBoundingClientRect();
       const alle = karte.querySelector(".tx-confirm-bar > .checkbox input")!.getBoundingClientRect();
+      const alleText = karte.querySelector(".tx-confirm-bar > .checkbox span")!.getBoundingClientRect();
       return {
         kaestchen: Math.round(box.left - (window as unknown as MitKante).innenkante(input)),
         alle: Math.round(alle.left - box.left),
+        // Der Text der Zeile beginnt wie der von „alle markieren“
+        text: Math.round(ziel.left + Number.parseFloat(getComputedStyle(input.closest(".tx-wrap")!.querySelector(".tx-row")!).paddingLeft) - alleText.left),
         kopf: Math.round(kopf.getBoundingClientRect().left - zeile.getBoundingClientRect().left),
         // WCAG 2.2 (2.5.8): die Zeile beginnt mindestens 12 px rechts der Mitte des Kästchens
         abstand: ziel.left - (box.left + box.width / 2) >= 12,
       };
     });
-    expect(m).toEqual({ kaestchen: 0, alle: 0, kopf: 0, abstand: true });
+    expect(m).toEqual({ kaestchen: 0, alle: 0, text: 0, kopf: 0, abstand: true });
   });
 }
 
@@ -185,6 +188,27 @@ test("Am Handy: Referenz der Überweisung in Monospace auf einer Zeile, Punkte i
     schrift: getComputedStyle(el).fontFamily === getComputedStyle(document.documentElement).getPropertyValue("--mono").trim(),
   }));
   expect(r, "Referenz ohne Umbruch in --mono").toEqual({ zeilen: 1, schrift: true });
+
+  // Die Nummer im Vorschlag einer Umsatzzeile bricht nicht am Bindestrich um („Rechnung 2026-“ / „003“)
+  await oeffnen(page, "/bank");
+  const vorschlag = page.locator(".tx-row").filter({ hasText: "Vorschlag: Rechnung" }).first();
+  await expect(vorschlag).toBeVisible();
+  const nummerZeilen = await vorschlag.evaluate((zeile) => {
+    const text = zeile.textContent ?? "";
+    const nummer = /Rechnung (\d{4}-\d+)/.exec(text)?.[1];
+    if (!nummer) return -1;
+    const lauf = document.createTreeWalker(zeile, NodeFilter.SHOW_TEXT);
+    for (let knoten = lauf.nextNode(); knoten; knoten = lauf.nextNode()) {
+      const stelle = knoten.textContent!.indexOf(nummer);
+      if (stelle < 0) continue;
+      const bereich = document.createRange();
+      bereich.setStart(knoten, stelle);
+      bereich.setEnd(knoten, stelle + nummer.length);
+      return new Set([...bereich.getClientRects()].map((r) => Math.round(r.top))).size;
+    }
+    return -1;
+  });
+  expect(nummerZeilen, "Nummer im Vorschlag auf einer Zeile").toBe(1);
 
   await oeffnen(page, "/");
   const punkte = await page
