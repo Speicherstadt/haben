@@ -43,6 +43,18 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     expect(log).toEqual(["INSERT", "UPDATE", "DELETE"].map((action) => ({ action, actor })));
   });
 
+  it("liefert beide Kundenrabatte am selben Artikel und entfernt sie einzeln", async () => {
+    const [a, b] = await sql`insert into contacts (name, is_customer) values ('Kunde A', true), ('Kunde B', true) returning id`;
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 20_000, taxRate: 1900 as const };
+    const prozent = { contactId: String(a!.id), discount: { kind: "prozent" as const, value: 1000 } };
+    const betrag = { contactId: String(b!.id), discount: { kind: "betrag" as const, value: 500 } };
+    const { id } = await articles.createArticle(actor, artikel, [prozent, betrag]);
+    const rabatte = async () => (await articles.listCatalogArticles())[0]!.discounts;
+    expect(await rabatte()).toEqual(expect.arrayContaining([prozent, betrag]));
+    await articles.updateArticle(actor, id, artikel, [betrag]);
+    expect(await rabatte()).toEqual([betrag]);
+  });
+
   it("lässt den Preis auch über PATCH und CSV nicht unter einen bestehenden Rabatt fallen", async () => {
     const { withActor } = await import("../../db/actor.ts");
     const [kunde] = await sql`insert into contacts (name, is_customer) values ('Rabatt GmbH', true) returning id`;
