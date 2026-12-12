@@ -255,11 +255,11 @@ Die Rechtsform bestimmt, wohin Geld zwischen dem Unternehmen und dir gebucht wir
 | [Gesellschafter-Geschäftsführer](lohn.md#was-haben-abrechnet) im Lohn | nein | nein | ja |
 | Voranmeldung, Umsatzsteuererklärung, DATEV-Export | ja | ja | ja |
 | [Manuelle und freie Buchungen](buchhaltung.md#manuelle-und-freie-buchungen) | ja | ja | ja |
-| [Saldenvortrag, Eröffnungsbuchung](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) | ab Bilanzbeginn, vorher ohne Vortrag | nein | ja |
-| [Jahresabschluss](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug): Bilanz und GuV (Entwurf), Jahr abschließen | ab Bilanzbeginn | nein | ja |
+| Saldenvortrag, Eröffnungsbuchung | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#kapital-und-saldenvortrag), vorher ohne Vortrag | nein | [ja](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug) |
+| Jahresabschluss: Bilanz und GuV (Entwurf), Jahr abschließen | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#jahresabschluss) | nein | [ja](gmbh-abschluss.md#jahresabschluss-gmbh-und-ug) |
 | [Körperschaft- und Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug) rechnen, Rückstellungen buchen | nein | nein | ja |
 | [Körperschaft- und Gewerbesteuererklärung](jahreserklaerung.md#körperschaft--und-gewerbesteuererklärung-gmbh-und-ug) an das Finanzamt | nein | nein | ja |
-| [E-Bilanz](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) an das Finanzamt | ab Bilanzbeginn | nein | ja |
+| E-Bilanz an das Finanzamt | [ab Bilanzbeginn](einzelunternehmen-bilanz.md#e-bilanz) | nein | [ja](gmbh-abschluss.md#e-bilanz-gmbh-und-ug) |
 | [Gewinnausschüttung](gmbh-abschluss.md#gewinnausschüttung-gmbh-und-ug) mit Kapitalertragsteuer-Anmeldung | nein | nein | ja |
 
 > [!WARNING]
@@ -271,16 +271,7 @@ Die Rechtsform lässt sich nur vor der ersten Buchung festlegen ([Sperren](#wann
 
 ### Gewinnermittlung: EÜR oder Bilanz
 
-Einzelunternehmen und e.K. beginnen in Haben mit EÜR. Unter **Einstellungen › Firma › Gewinnermittlung › Bilanzbeginn vorbereiten** kannst du zum 1. Januar eines Jahres auf Bilanz umstellen. Die Rechtsform und Privatkonten bleiben erhalten. Ergebnis, Einlagen und Entnahmen werden im Inhaberkapital vorgetragen; Körperschaftsteuer, Ausschüttung und Hinterlegung werden dadurch nicht freigeschaltet.
-
-1. **Ausgangslage wählen:** „Bisher EÜR“ für einen Wechsel; „Ich bilanziere bereits / starte direkt mit Bilanz“ für die Übernahme geprüfter Anfangssalden. Der direkte Einstieg erzeugt keinen EÜR-Übergangsgewinn und darf frühere EÜR-Buchungen in Haben nicht umdeuten.
-2. **Entwurf erzeugen und prüfen:** Bestände anhand von Kontoauszügen, Inventur und Unterlagen ergänzen. Vermögen positiv, Schulden negativ; Inhaberkapital berechnet Haben. Beim EÜR-Wechsel jede Zu- und Abrechnung mit ihrem bisherigen steuerlichen Ansatz begründen. Offene Bruttobeträge und Umsatzsteuer getrennt prüfen; nicht pauschal Forderungen minus Verbindlichkeiten übernehmen.
-3. **Vorjahr abschließen:** Beim EÜR-Wechsel muss die EÜR-Abgabe des Vorjahres vermerkt oder das Jahr gesperrt sein. Bis dahin bleibt der Entwurf neu erzeugbar. Im ersten Bilanzjahr dürfen noch keine Buchungen stehen.
-4. **Ausdrücklich festschreiben:** Nach der Prüfung speichert Haben Eröffnung, Übergangsrechnung und Methodenbeginn gemeinsam und unveränderlich. Ändert sich der Datenstand vor dem Bestätigen, musst du den Entwurf neu erzeugen. Eingaben im Entwurf sind bis dahin nicht gespeichert. Ein isoliertes Storno oder ein Rückwechsel zur EÜR ist nicht vorgesehen.
-
-Frühere Jahre bleiben beim EÜR-Wechsel EÜR. Ab dem Bilanzjahr findest du Bilanz, GuV und E-Bilanz unter **Jahresabschluss**. Die Einkommensteuer und die E-Bilanz verwenden denselben steuerlichen Gewinn. Haben weist den Übergangsgewinn im Wechseljahr gesondert aus und verteilt ihn nicht; einen Antrag auf Verteilung über zwei oder drei Jahre nach [R 4.6 EStR](https://amtliche-handbuecher.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-4/r-4-6.html) stellst du selbst in Mein ELSTER.
-
-Erhaltene und geleistete Anzahlungen gehören mit ihrem Bestand in die Eröffnung und mit ihrer bisherigen EÜR-Wirkung in die Übergangsrechnung. Für geleistete Anzahlungen ohne eigenes Nebenbuch ergänzt du Bestand und Begründung anhand deiner Unterlagen. Alte Rechnungsketten behalten ihre gespeicherten Verfahren. Ein BWA-Zeitraum darf nicht beide Gewinnermittlungen umfassen; ein Vergleich mit einem anders ermittelten Vorjahr entfällt mit Hinweis.
+Einzelunternehmen und e.K. beginnen mit EÜR. Unter **Einstellungen › Firma › Gewinnermittlung › Bilanzbeginn vorbereiten** kannst du zum 1. Januar eines Jahres auf Bilanz umstellen oder mit geprüften Anfangssalden einsteigen. Die Anleitung [Bilanzierung im Einzelunternehmen](einzelunternehmen-bilanz.md) beschreibt Eröffnungsentwurf, Übergangsrechnung, Saldenvortrag, Jahresabschluss und E-Bilanz.
 
 ### Eingetragene Kaufleute (e.K.)
 

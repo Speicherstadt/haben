@@ -5,7 +5,7 @@ description: "Vorbereitung der Bilanzierung für Einzelunternehmen: Bilanz, Anla
 
 # Entscheidung: Gewinnermittlung und Rechtsform trennen
 
-**Status:** lokale Umsetzung; geprüfter Einstieg über die Oberfläche, noch kein veröffentlichter Pull Request.
+**Status:** umgesetzt in [PR #2978](https://github.com/Speicherstadt/haben/pull/2978), noch nicht gemergt.
 **Bezug:** [#418](https://github.com/Speicherstadt/haben/issues/418), [Freigabe der Aufteilung](https://github.com/Speicherstadt/haben/issues/418#issuecomment-7580198296).
 
 ## Getrennte Fragen
