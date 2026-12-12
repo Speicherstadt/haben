@@ -31,6 +31,8 @@ Die Verbindungen unter **Einstellungen › Bank** zeigen nur vorhandene Konten u
 
 Banken und Zahlungsdienstleister stehen in Tabellen mit Konto, Abruf, offenen Umsätzen und Status; Konten mit Problem stehen oben. Kontostände und Dateiimport findest du nur unter **Bank** am jeweiligen Konto. Eingerichtete **Stores und Marktplätze** stehen darunter eingeklappt, danach die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter den Verbindungen steht dort der Zugang der Installation zu Enable Banking und FinTS. Alte Links auf Geld › Verbindungen führen hierher.
 
+Unter den Tabellen steht eingeklappt das **Abrufprotokoll**: je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen Transaktionen bzw. Kurse, filterbar nach Zeitraum, Anbieter und Ergebnis, mit **Mehr anzeigen** für ältere Läufe. Aufgeklappt nennt es den Fehlertext im Wortlaut und die betroffenen Konten bzw. Amazon-Reports. Es ersetzt die Statuszeile nicht: Ein Fehler vom Vortag bleibt sichtbar, auch wenn der nächste Lauf gelingt.
+
 <img src="screenshot-bank.png#only-light" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem besten Treffer Rechnung 2026-034 und den Gründen Betrag stimmt exakt und Rechnungsnummer im Verwendungszweck" width="900">
 <img src="screenshot-bank-dunkel.png#only-dark" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem besten Treffer Rechnung 2026-034 und den Gründen Betrag stimmt exakt und Rechnungsnummer im Verwendungszweck" width="900">
 

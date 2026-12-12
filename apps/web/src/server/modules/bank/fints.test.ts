@@ -271,6 +271,8 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS (Postgres)", () => {
     await sql`update bank_accounts set excluded_at = now() where iban = ${IBAN_B}`;
     const vorher = bank.zustand.anfragen.length;
     expect(await abruf.fintsAbrufen(ACTOR, (await verbindung()).id, "2026-10-29")).toMatchObject({ art: "fertig", ok: true });
+    const [lauf] = await sql`select anbieter, verbindung_name, ausloeser, ergebnis from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ anbieter: "bank", verbindung_name: "Testbank · FinTS", ausloeser: "hand", ergebnis: "nichts_neu" });
     const ibans = bank.zustand.anfragen.slice(vorher).flatMap((a) => (a.iban ? [a.iban] : []));
     expect(ibans).toEqual([IBAN_A]);
     await sql`update bank_accounts set excluded_at = null where iban = ${IBAN_B}`;

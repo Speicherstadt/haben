@@ -174,7 +174,11 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     );
     // Gebucht erst Tage später: Der Tag bleibt der der Kartenzahlung, der Abruf findet sie trotzdem
     expect(await abruf.vividAbrufen(ACTOR, v!.id, zeit("2026-11-25"))).toMatchObject({ ok: true, neu: 1, meldung: "Vivid: 1 neuer Umsatz." });
+    const [lauf] = await sql`select anbieter, verbindung_name, ausloeser, ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ anbieter: "bank", verbindung_name: "Vivid", ausloeser: "hand", ergebnis: "ok", neue_umsaetze: 1 });
     expect(await abruf.vividAbrufen(ACTOR, v!.id, zeit("2026-11-25"))).toMatchObject({ ok: true, neu: 0 });
+    const [leer] = await sql`select ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(leer).toEqual({ ergebnis: "nichts_neu", neue_umsaetze: 0 });
     const tage = (await umsaetze(IBAN_HAUPT)).filter((u) => u.format === "vivid").map((u) => [u.tag, u.betrag]);
     expect(tage).toEqual([
       ["2026-10-15", 30000],
