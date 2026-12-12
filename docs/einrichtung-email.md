@@ -124,5 +124,6 @@ Ein eigener Bereich hält das Lesen vom Senden getrennt: Die App liest dann nur 
 | „Das Postfach … oder der Ordner wurde nicht gefunden“ (404) | Adresse des Postfachs falsch, bei einer Alias-Adresse den Benutzerprinzipalnamen eintragen. Kommt sie nur einmal, wurde wohl eine Mail während des Abrufs in Outlook verschoben; der nächste Abruf holt den Rest |
 | „Den Ordner … gibt es im Postfach … nicht“ | Ordnername falsch geschrieben; Unterordner mit „/“ angeben |
 | „Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand“ | Der Versand läuft über SMTP; für den Abruf muss er über Microsoft 365 laufen |
+| „Die Liste aus dem Postfach … hat mehr als 50 Seiten“ | Mehr als 50.000 ungelesene Mails im Ordner. Alte Mails als gelesen markieren oder einen eigenen Ordner für Belege nehmen |
 
 SMTP-Passwort, Client Secret und privater Schlüssel liegen verschlüsselt in der Datenbank; sie stehen nicht im Audit-Log und werden nie angezeigt. Tenant, Client, Fingerabdruck und Postfach stehen im Audit-Log, sie sind keine Geheimnisse. Sichere `HABEN_ENCRYPTION_KEY` wie sonst getrennt vom Backup.

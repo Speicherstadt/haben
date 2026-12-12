@@ -231,4 +231,103 @@ describe("Belege per E-Mail über Microsoft Graph", () => {
     const mail = await simpleParser((await connection.source(1)).bytes);
     expect(mail.from?.value[0]).toMatchObject({ address: "r@shop.example", name: 'Shop: "Buchhaltung"' });
   });
+
+  describe("Härtung", () => {
+    const GRAPH = "https://graph.microsoft.com/v1.0/users/rechnungen%40firma.example";
+    /** Verbindung mit eigener Antwort je Anfrage; jede Anfrage landet mit ihrer Anmeldung im Protokoll */
+    function graph(answer: (url: string) => Response) {
+      const calls: { url: string; authorization: string | null }[] = [];
+      const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+        return answer(url);
+      }) as typeof fetch;
+      const waits: number[] = [];
+      const connect = graphConnector("rechnungen@firma.example", { tokenProvider: async () => "t", fetchFn, sleep: async (ms) => void waits.push(ms) });
+      return { connect, calls, waits };
+    }
+
+    it("folgt @odata.nextLink nur zu Microsoft Graph und schickt die Anmeldung an keinen anderen Server", async () => {
+      const { connect, calls } = graph((url) =>
+        url.startsWith("https://evil.example")
+          ? Response.json({ value: [] })
+          : Response.json({ value: [], "@odata.nextLink": "https://evil.example/v1.0/users/x/messages?$skip=1" }),
+      );
+      const connection = await connect("INBOX");
+      await expect(connection.unseen()).rejects.toThrow(/Microsoft 365 hat auf einen anderen Server verwiesen/);
+      expect(calls.some((c) => c.url.startsWith("https://evil.example"))).toBe(false);
+
+      const http = graph(() => Response.json({ value: [], "@odata.nextLink": `${GRAPH.replace("https:", "http:")}/messages?$skip=1` }));
+      await expect((await http.connect("INBOX")).unseen()).rejects.toThrow(/anderen Server/);
+      expect(http.calls).toHaveLength(1);
+    });
+
+    it("bricht eine Liste ab, die nicht endet", async () => {
+      const { connect, calls } = graph((url) => Response.json({ value: [], "@odata.nextLink": `${url.replace(/&\$skip=\d+$/, "")}&$skip=${calls.length}` }));
+      await expect((await connect("INBOX")).unseen()).rejects.toThrow(/mehr als 50 Seiten/);
+      expect(calls).toHaveLength(50);
+    });
+
+    it("sucht Ordner wie „constructor“ oder „__proto__“ im Postfach, statt sie als bekannte Namen zu nehmen", async () => {
+      const { connect, calls } = exchange();
+      await expect(connect("constructor")).rejects.toThrow("Den Ordner „constructor“ gibt es im Postfach rechnungen@firma.example nicht.");
+      await expect(connect("__proto__")).rejects.toThrow("Den Ordner „__proto__“ gibt es");
+      expect(calls.map((c) => new URL(c.url).searchParams.get("$filter"))).toEqual(["displayName eq 'constructor'", "displayName eq '__proto__'"]);
+    });
+
+    it("begrenzt die Mail auch ohne lesbaren Datenstrom auf MAX_MAIL_SIZE", async () => {
+      const { connect } = graph((url) => {
+        if (url.includes("/messages?"))
+          return Response.json({ value: [{ id: "m1", from: { emailAddress: { address: "r@shop.example" } }, hasAttachments: true }] });
+        if (url.endsWith("/$value"))
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers(),
+            body: null,
+            arrayBuffer: async () => new ArrayBuffer(MAX_MAIL_SIZE + 1),
+          } as unknown as Response;
+        return Response.json({ internetMessageHeaders: [{ name: "Subject", value: "Groß" }] });
+      });
+      const connection = await connect("INBOX");
+      await connection.unseen();
+      const result = await connection.source(1);
+      expect(result.tooLarge).toBe(true);
+      expect(result.bytes.toString()).toBe("Subject: Groß\r\n\r\n");
+    });
+
+    it("liest Retry-After auch als Datum und mit Leerzeichen", async () => {
+      const throttled = (retryAfter: string) =>
+        graph((url) =>
+          url.includes("$filter") && !url.includes("retry")
+            ? new Response("", { status: 429, headers: { "retry-after": retryAfter } })
+            : Response.json({ value: [{ id: "f" }] }),
+        );
+      const datum = throttled(new Date(Date.now() + 5000).toUTCString());
+      // nach dem ersten 429 kommt dieselbe Anfrage noch einmal; der Server antwortet ihr erst, wenn sie wiederholt wurde
+      await datum.connect("Abgeholt").catch(() => {});
+      expect(datum.waits[0]).toBeGreaterThan(3000);
+      expect(datum.waits[0]).toBeLessThanOrEqual(5000);
+
+      const leer = throttled("  ");
+      await leer.connect("Abgeholt").catch(() => {});
+      expect(leer.waits[0]).toBe(1000);
+      const zahl = throttled(" 2 ");
+      await zahl.connect("Abgeholt").catch(() => {});
+      expect(zahl.waits[0]).toBe(2000);
+    });
+
+    it("liest alle Seiten der Anhänge, bevor eine Mail ohne Beleg liegen bleibt", async () => {
+      const { connect } = graph((url) => {
+        if (url.includes("/messages?"))
+          return Response.json({ value: [{ id: "m1", from: { emailAddress: { address: "r@shop.example" } }, hasAttachments: true }] });
+        if (url.includes("/attachments?") && !url.includes("$skip"))
+          return Response.json({ value: [{ contentType: "application/msword", isInline: false }], "@odata.nextLink": `${url}&$skip=1` });
+        return Response.json({ value: [{ contentType: "application/pdf", isInline: false }] });
+      });
+      const connection = await connect("INBOX");
+      await connection.unseen();
+      expect(await connection.receipt?.(1)).toBe(true);
+    });
+  });
 });

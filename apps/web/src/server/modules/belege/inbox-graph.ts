@@ -24,18 +24,20 @@ const MAX_ATTEMPTS = 3;
 const MAX_WAIT_MS = 30_000;
 /** Mails je Seite der Liste, der Höchstwert von Graph: Mails ohne Beleg und fremder Absender bleiben ungelesen liegen, jede Seite ist eine Anfrage je Lauf */
 const PAGE_SIZE = 1000;
+/** Höchstens so viele Seiten je Liste: 50.000 ungelesene Mails, eine Liste, die nicht endet, bricht ab */
+const MAX_PAGES = 50;
 
 /** Ordnernamen, die Graph ohne Suche kennt; „INBOX“ ist der Name aus IMAP und die Vorgabe im Formular */
-const WELL_KNOWN: Record<string, string> = {
-  inbox: "inbox",
-  posteingang: "inbox",
-  archive: "archive",
-  archiv: "archive",
-  deleteditems: "deleteditems",
-  "gelöschte elemente": "deleteditems",
-  junkemail: "junkemail",
-  "junk-e-mail": "junkemail",
-};
+const WELL_KNOWN = new Map([
+  ["inbox", "inbox"],
+  ["posteingang", "inbox"],
+  ["archive", "archive"],
+  ["archiv", "archive"],
+  ["deleteditems", "deleteditems"],
+  ["gelöschte elemente", "deleteditems"],
+  ["junkemail", "junkemail"],
+  ["junk-e-mail", "junkemail"],
+]);
 
 /** Code und Text aus dem Fehlerkörper von Graph: `{ "error": { "code": "...", "message": "..." } }` */
 function errorDetail(text: string): string {
@@ -64,11 +66,15 @@ function graphInboxError(status: number, text: string, mailbox: string, requestI
   return new InboxError(info ? `${reason} (${info})` : reason);
 }
 
-/** `Retry-After` in Sekunden; ohne Angabe wartet der nächste Versuch eine, dann zwei Sekunden */
-const retryAfterMs = (header: string | null, attempt: number) => {
-  const seconds = Number(header);
-  return header && Number.isFinite(seconds) ? Math.max(0, seconds) * 1000 : 1000 * 2 ** (attempt - 1);
-};
+/** `Retry-After` als Sekunden oder Datum (wie in mail/graph/send.ts); ohne lesbare Angabe wartet der nächste Versuch eine, dann zwei Sekunden */
+function retryAfterMs(header: string | null, attempt: number, now = Date.now()): number {
+  const value = header?.trim();
+  if (!value) return 1000 * 2 ** (attempt - 1);
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds) * 1000;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? 1000 * 2 ** (attempt - 1) : Math.max(0, date - now);
+}
 
 /** OData-Text in einfachen Anführungszeichen: ein Apostroph wird verdoppelt */
 const odataString = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -109,7 +115,21 @@ function graphClient(mailbox: string, deps: GraphInboxDeps) {
   }
 
   const json = async <T>(url: string): Promise<T> => (await (await request(url)).json()) as T;
-  return { mailbox, base, request, json };
+
+  /**
+   * Alle Einträge einer Liste, Seite für Seite über `@odata.nextLink`. Die Anmeldung geht nur an Graph selbst (feste Hosts,
+   * docs/adr/mail-graph.md): Zeigt der Link woandershin, bricht der Abruf ab, ebenso nach MAX_PAGES Seiten.
+   */
+  async function all<T>(url: string, pages = 1): Promise<T[]> {
+    const page = await json<{ value: T[]; "@odata.nextLink"?: string }>(url);
+    const next = page["@odata.nextLink"];
+    if (!next) return page.value;
+    if (URL.parse(next)?.origin !== new URL(GRAPH_URL).origin)
+      throw new InboxError("Microsoft 365 hat auf einen anderen Server verwiesen; der Abruf bricht ab.");
+    if (pages >= MAX_PAGES) throw new InboxError(`Die Liste aus dem Postfach ${mailbox} hat mehr als ${MAX_PAGES} Seiten; der Abruf bricht ab.`);
+    return [...page.value, ...(await all<T>(next, pages + 1))];
+  }
+  return { mailbox, base, request, json, all };
 }
 
 type Client = ReturnType<typeof graphClient>;
@@ -122,7 +142,7 @@ async function folderId({ mailbox, base, json }: Client, path: string): Promise<
     .filter(Boolean);
   const id = await parts.reduce<Promise<string | null>>(async (previous, name, index) => {
     const parent = await previous;
-    const known = index === 0 ? WELL_KNOWN[name.toLowerCase()] : undefined;
+    const known = index === 0 ? WELL_KNOWN.get(name.toLowerCase()) : undefined;
     if (known) return known;
     const list = parent === null ? `${base}/mailFolders` : `${base}/mailFolders/${encodeURIComponent(parent)}/childFolders`;
     const found = await json<{ value: { id: string }[] }>(`${list}?$filter=${encodeURIComponent(`displayName eq ${odataString(name)}`)}&$select=id`);
@@ -150,7 +170,9 @@ async function readLimited(reader: ReadableStreamDefaultReader<Uint8Array>, chun
 async function mime({ base, request }: Client, id: string): Promise<Buffer | null> {
   const response = await request(`${base}/messages/${encodeURIComponent(id)}/$value`);
   const reader = response.body?.getReader();
-  return reader ? readLimited(reader) : Buffer.from(await response.arrayBuffer());
+  if (reader) return readLimited(reader);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return bytes.byteLength > MAX_MAIL_SIZE ? null : bytes;
 }
 
 type HeadersOnly = {
@@ -188,32 +210,24 @@ async function headers({ base, json }: Client, id: string): Promise<Buffer> {
  * Kann die Mail laut ihren Anhängen einen Beleg enthalten? Dieselbe Regel wie bei IMAP (`mayCarryReceipt`): Typ und „inline“ jedes
  * Anhangs, ohne Inhalt. Eine angehängte Mail (itemAttachment) hat keinen Typ und gilt wie eine weitergeleitete als möglich.
  */
-async function receiptAttachments({ base, json }: Client, id: string): Promise<boolean> {
-  const list = await json<{ value: { contentType?: string | null; isInline?: boolean }[] }>(
+async function receiptAttachments({ base, all }: Client, id: string): Promise<boolean> {
+  const list = await all<{ contentType?: string | null; isInline?: boolean }>(
     `${base}/messages/${encodeURIComponent(id)}/attachments?$select=contentType,isInline`,
   );
   return mayCarryReceipt({
     type: "multipart/mixed",
-    childNodes: list.value.map((a) => ({ type: (a.contentType || "message/rfc822").toLowerCase(), disposition: a.isInline ? "inline" : "attachment" })),
+    childNodes: list.map((a) => ({ type: (a.contentType || "message/rfc822").toLowerCase(), disposition: a.isInline ? "inline" : "attachment" })),
   });
 }
 
-type ListPage = {
-  value: { id: string; from?: { emailAddress?: { address?: string } }; hasAttachments?: boolean }[];
-  "@odata.nextLink"?: string;
-};
+type ListEntry = { id: string; from?: { emailAddress?: { address?: string } }; hasAttachments?: boolean };
 
-/** Alle ungelesenen Mails des Ordners, älteste zuerst, Seite für Seite über `@odata.nextLink` */
-async function unreadMessages({ base, json }: Client, folder: string): Promise<ListPage["value"]> {
+/** Alle ungelesenen Mails des Ordners, älteste zuerst */
+async function unreadMessages({ base, all }: Client, folder: string): Promise<ListEntry[]> {
   // Graph verlangt, dass ein Feld in $orderby auch in $filter steht, und zwar zuerst
   const filter = encodeURIComponent("receivedDateTime ge 1900-01-01T00:00:00Z and isRead eq false");
   const first = `${base}/mailFolders/${encodeURIComponent(folder)}/messages?$filter=${filter}&$orderby=receivedDateTime%20asc&$select=id,from,hasAttachments&$top=${PAGE_SIZE}`;
-  const pages = async (url: string): Promise<ListPage["value"]> => {
-    const page = await json<ListPage>(url);
-    const next = page["@odata.nextLink"];
-    return next ? [...page.value, ...(await pages(next))] : page.value;
-  };
-  return pages(first);
+  return all<ListEntry>(first);
 }
 
 export function graphConnector(mailbox: string, deps: GraphInboxDeps) {
