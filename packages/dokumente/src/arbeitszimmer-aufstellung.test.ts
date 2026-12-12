@@ -22,17 +22,17 @@ function pdfText(pdf: Uint8Array): string {
   }
 }
 
-const flaeche = { arbeitszimmer: 14.77, wohnung: 80.42, prozent: 1_837 };
+const flaeche = { arbeitszimmer: 16, wohnung: 48, prozent: 3_334 };
 
 function zeile(over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzeile {
   return {
     bezeichnung: "Miete Arbeitszimmer",
     beleg: "MB-1",
     datum: "2026-02-10",
-    netto: 18_370,
-    steuer: 3_490,
-    betrieblich: 18_370,
-    privat: 81_630,
+    netto: 33_340,
+    steuer: 6_335,
+    betrieblich: 33_340,
+    privat: 66_660,
     konto: "4288",
     zeile: "E6003101",
     flaeche,
@@ -51,11 +51,11 @@ const aufstellung = () =>
 describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
   it("formatiert Fläche je Zeile, Summen und die Pauschale aus den gelieferten Zahlen", () => {
     const d = arbeitszimmerAufstellungPdfData(aufstellung(), "Testfirma", "2026-12-31");
-    expect(d.bloecke[0]!.zeilen[0]!.flaeche).toBe("14,77 von 80,42 qm");
-    expect(d.bloecke[0]!.zeilen[0]!.prozent).toBe("18,37 %");
-    expect(d.bloecke[0]!.summeBetrieblich).toBe("303,70");
-    expect(d.bloecke[0]!.summePrivat).toBe("1.176,30");
-    expect(d.bloecke[0]!.zeilen[0]!.vermerk).toContain("183,70 € netto");
+    expect(d.bloecke[0]!.zeilen[0]!.flaeche).toBe("16,00 von 48,00 qm");
+    expect(d.bloecke[0]!.zeilen[0]!.prozent).toBe("33,34 %");
+    expect(d.bloecke[0]!.summeBetrieblich).toBe("453,40");
+    expect(d.bloecke[0]!.summePrivat).toBe("1.026,60");
+    expect(d.bloecke[0]!.zeilen[0]!.vermerk).toContain("333,40 € netto");
     expect(d.pauschale?.betrag).toBe("630,00");
     expect(d.pauschale?.monate).toBe("1, 2, 3, 4, 5, 6");
     expect(d.erstellt).toBe("Erstellt am 31.12.2026");
@@ -74,13 +74,13 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2026");
     expect(text).toContain("Januar bis Juni");
     expect(text).toContain("Summe Januar bis Juni");
-    expect(text).toContain("303,70");
-    expect(text).toContain("1.176,30");
-    expect(text).toContain("14,77 von 80,42 qm");
+    expect(text).toContain("453,40");
+    expect(text).toContain("1.026,60");
+    expect(text).toContain("16,00 von 48,00 qm");
     expect(text).toContain("630,00");
     expect(text).toContain("E6003101");
-    // Die zwei Wege stehen nie addiert da: 303,70 + 630,00 = 933,70 gibt es auf dem Blatt nicht
-    expect(text).not.toContain("933,70");
+    // Die zwei Wege stehen nie addiert da: 453,40 + 630,00 = 1.083,40 gibt es auf dem Blatt nicht
+    expect(text).not.toContain("1.083,40");
   });
 
   it("druckt den Pauschalenblock nur, wenn eine Pauschale gebucht ist", async () => {

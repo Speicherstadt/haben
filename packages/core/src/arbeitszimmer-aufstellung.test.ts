@@ -21,13 +21,13 @@ function zeile(over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzei
     bezeichnung: "Miete Arbeitszimmer",
     beleg: "MB-1",
     datum: "2026-02-10",
-    netto: 18_370,
-    steuer: 3_490,
-    betrieblich: 18_370,
-    privat: 81_630,
+    netto: 33_340,
+    steuer: 6_335,
+    betrieblich: 33_340,
+    privat: 66_660,
     konto: "4288",
     zeile: "E6003101",
-    flaeche: flaeche(14_770, 80_420, 1_837),
+    flaeche: flaeche(16_000, 48_000, 3_334),
     ...over,
   };
 }
@@ -45,12 +45,12 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       zeitraeume: zweiZeitraeume,
-      kosten: [zeile(), zeile({ datum: "2026-03-10", betrieblich: 18_370 }), zeile({ datum: "2026-10-10", betrieblich: 12_000 })],
+      kosten: [zeile(), zeile({ datum: "2026-03-10", betrieblich: 33_340 }), zeile({ datum: "2026-10-10", betrieblich: 12_000 })],
       pauschale: pauschale630,
     });
     // Beide Blöcke stehen da, getrennt
     expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar bis Juni", "September bis Dezember"]);
-    expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([36_740, 12_000]);
+    expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([66_680, 12_000]);
     expect(a.pauschale).toMatchObject({ betrag: 63_000 });
     // Kein Feld der Rückgabe addiert 36.740 + 12.000 mit 63.000: Die Rückgabe trägt überhaupt keine Gesamtsumme
     const schluessel = [...Object.keys(a), ...a.zeitraeume.flatMap((z) => Object.keys(z))];
@@ -67,7 +67,7 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     expect(a.zeitraeume).toHaveLength(1);
     expect(a.zeitraeume[0]!.titel).toBe("Jahr");
     expect(a.zeitraeume[0]!.zeilen).toHaveLength(2);
-    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(36_740);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(66_680);
     expect(a.pauschale).toBeNull();
     expect(a.hinweise.join(" ")).toContain("keine Monate mit Mittelpunkt gebucht");
   });
@@ -78,13 +78,13 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
       jahr: 2026,
       zeitraeume: [{ von: 1, bis: 12, monate: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
       kosten: [
-        zeile({ bezeichnung: "Zimmer vorn", flaeche: flaeche(14_770, 80_420, 1_837) }),
-        zeile({ bezeichnung: "Kammer hinten", flaeche: flaeche(6_000, 80_420, 746) }),
+        zeile({ bezeichnung: "Zimmer vorn", flaeche: flaeche(16_000, 48_000, 3_334) }),
+        zeile({ bezeichnung: "Kammer hinten", flaeche: flaeche(8_000, 48_000, 1_667) }),
       ],
       pauschale: null,
     });
-    expect(a.zeitraeume[0]!.zeilen.map((z) => z.flaeche?.prozent)).toEqual([1_837, 746]);
-    expect(a.zeitraeume[0]!.zeilen.map((z) => z.flaeche?.arbeitszimmer)).toEqual([14_770, 6_000]);
+    expect(a.zeitraeume[0]!.zeilen.map((z) => z.flaeche?.prozent)).toEqual([3_334, 1_667]);
+    expect(a.zeitraeume[0]!.zeilen.map((z) => z.flaeche?.arbeitszimmer)).toEqual([16_000, 8_000]);
     expect(JSON.stringify(a.kopf)).not.toMatch(/flaeche|prozent|qm/i);
     // Eine Zeile ohne Fläche bleibt ohne, sie erbt keine vom Kopf
     const ohne = arbeitszimmerAufstellung({ jahr: 2026, zeitraeume: [], kosten: [zeile({ flaeche: null })], pauschale: null });
@@ -102,7 +102,7 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     expect(a.zeitraeume[1]!.summeBetrieblich).toBe(5_000);
     expect(a.hinweise.join(" ")).toContain("Juli");
     // Keine Zeile fällt weg: die Summe aller Blöcke ist die Summe der Zeilen
-    expect(a.zeitraeume.reduce((s, z) => s + z.summeBetrieblich, 0)).toBe(23_370);
+    expect(a.zeitraeume.reduce((s, z) => s + z.summeBetrieblich, 0)).toBe(38_340);
   });
 
   it("sortiert die Zeilen eines Zeitraums nach Datum und die Blöcke nach Monat", () => {
@@ -120,7 +120,7 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       zeitraeume: [{ von: 1, bis: 6, monate: [1, 2, 3, 4, 5, 6] }],
-      kosten: [zeile({ betrieblich: 18_370, privat: 81_630 }), zeile({ betrieblich: -18_370, privat: -81_630, datum: "2026-05-01" })],
+      kosten: [zeile({ betrieblich: 33_340, privat: 66_660 }), zeile({ betrieblich: -33_340, privat: -66_660, datum: "2026-05-01" })],
       pauschale: null,
     });
     expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
