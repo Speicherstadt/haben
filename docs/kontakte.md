@@ -41,7 +41,7 @@ Sie beruht auf dem Postal-Codes-Export von [GeoNames](https://www.geonames.org/)
 
 **Kundennummern automatisch.** Unter **Einstellungen › Rechnungen › Kundennummern** trägst du ein Format wie `K-{NNNN}` und die nächste laufende Nummer ein. Legst du dann einen Kontakt ohne Kundennummer an, vergibt Haben die nächste (`K-0001`, `K-0002` …); das Formular zeigt sie vorab an. Welche Platzhalter gehen, steht unter [Kundennummern](einrichtung.md#kundennummern). Eine eingetragene Nummer bleibt, wie sie ist; einem reinen Lieferanten vergibt Haben keine. Leeres Format schaltet die automatische Vergabe ab.
 
-Unter **Artikel mit Rabatt** siehst du die [Rabatte je Kunde](rechnungen-texte.md#rabatte-je-kunde). Der Link am Artikel öffnet ihn zum Bearbeiten.
+Ist der Bereich **Artikel** eingeblendet, zeigt die Karte **Artikel mit Rabatt** die [Rabatte dieses Kunden](rechnungen-texte.md#rabatte-je-kunde). Ein Klick auf den Artikel öffnet ihn zum Bearbeiten.
 
 ## Die Liste sortieren
 
