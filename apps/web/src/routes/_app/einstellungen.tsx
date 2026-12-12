@@ -49,6 +49,7 @@ import { getBackupStatus } from "../../server/functions/backup.ts";
 import { getEnableBankingSettings } from "../../server/functions/bank.ts";
 import { getPspSettings } from "../../server/functions/zahlungsdienstleister.ts";
 import { anbieterAufzaehlung } from "../../lib/zahlungsdienstleister-text.ts";
+import { COMPANY_FIELD_LABEL, type CompanyField } from "../../lib/company-fields.ts";
 import { SETTINGS_AREAS, settingsAreas, type SettingsArea } from "../../lib/settings-areas.ts";
 import { getCompany, getExchangeRates } from "../../server/functions/company.ts";
 import reportStyles from "../../styles/auswertungen.css?url";
@@ -177,8 +178,11 @@ export const Route = createFileRoute("/_app/einstellungen")({
     };
   },
   head: () => ({ meta: [{ title: "Einstellungen · Haben" }], links: [{ rel: "stylesheet", href: reportStyles }] }),
-  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea } =>
-    search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {},
+  // feld: In dieses Feld der Firmendaten geht der Fokus beim Laden, etwa vom Hinweis „In den Firmendaten fehlen …“
+  validateSearch: (search: Record<string, unknown>): { bereich?: SettingsArea; feld?: CompanyField } => ({
+    ...(search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {}),
+    ...(typeof search.feld === "string" && Object.hasOwn(COMPANY_FIELD_LABEL, search.feld) ? { feld: search.feld as CompanyField } : {}),
+  }),
   component: SettingsPage,
 });
 

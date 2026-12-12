@@ -1,7 +1,7 @@
 import { abziehbarerAnteil, compactIban, formatDecimal, formatHundredths, ibanProblem, isKapitalgesellschaft, type Rechtsform } from "@haben/core";
 import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { useAction } from "../../lib/use-action.ts";
 import { emailFehler, useSubmitCheck } from "../../lib/use-submit-check.ts";
@@ -12,7 +12,7 @@ import { PrivatanteilVorgaben, privatanteilFehler, privatanteilTexte } from "../
 import { parseSkontoRows, toSkontoRows } from "../SkontoFields.tsx";
 import { type FirmaAbschnitt, useOffeneAbschnitte } from "./EinklappAbschnitt.tsx";
 import { Bankverbindung } from "./Bankverbindung.tsx";
-import { ElsterLuecken } from "./ElsterLuecken.tsx";
+import { ElsterLuecken, insFeld, useLeereElsterFelder } from "./ElsterLuecken.tsx";
 import { firmaDaten } from "./firma-daten.ts";
 import { Handelsregister } from "./Handelsregister.tsx";
 import { dunningErrors, Mahnwesen } from "./Mahnwesen.tsx";
@@ -63,6 +63,7 @@ export function CompanyForm() {
     ...regel.fehler,
   };
   const { form: checkScope, error, check } = useSubmitCheck(fehler);
+  const elster = useElsterFormular(checkScope, company);
 
   // Wer zur GmbH oder UG wechselt, hat die Pflichtangaben noch nicht eingetragen: Das Handelsregister steht dann offen
   function wechseln(neu: Rechtsform) {
@@ -87,22 +88,39 @@ export function CompanyForm() {
   }
 
   return (
-    <form ref={checkScope} className="card form-card" onSubmit={onSubmit} aria-labelledby="company-heading" noValidate>
+    <form
+      ref={elster.ref}
+      className="card form-card"
+      onSubmit={onSubmit}
+      onInput={elster.pruefen}
+      onChange={elster.pruefen}
+      aria-labelledby="company-heading"
+      noValidate
+    >
       <div className="form-card-head">
         <h2 id="company-heading">Firmendaten</h2>
         <ElsterLuecken missingFields={missingFields} taxNumberIssue={taxNumberIssue} />
       </div>
 
-      <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} />
+      <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} elsterLeer={elster.leer} />
 
-      <Anschrift company={company} {...steuer.anschrift} />
+      <Anschrift company={company} {...steuer.anschrift} elsterLeer={elster.leer} />
       <Postanschrift company={company} werte={postanschrift} onWerte={setPostanschrift} error={error} {...abschnitt("company-postanschrift")} />
 
       {(gesellschaft || rechtsform === "ek") && (
         <Handelsregister company={company} einzelkaufmann={rechtsform === "ek"} letterIssues={letterIssues} {...abschnitt("company-register")} />
       )}
 
-      <Steuern company={company} locks={locks} rechtsform={rechtsform} onRechtsform={wechseln} {...steuer.felder(error)} regel={regel} error={error} />
+      <Steuern
+        company={company}
+        locks={locks}
+        rechtsform={rechtsform}
+        onRechtsform={wechseln}
+        {...steuer.felder(error)}
+        regel={regel}
+        error={error}
+        elsterLeer={elster.leer}
+      />
 
       <Bankverbindung company={company} iban={iban} onIban={setIban} error={error} />
 
@@ -128,6 +146,26 @@ export function CompanyForm() {
       </div>
     </form>
   );
+}
+
+/**
+ * Was das Formular für ELSTER braucht: welche Felder leer sind (useLeereElsterFelder) und, kommt man über „Zu den
+ * Firmendaten“ mit `feld` (Jahreserklärung, E-Bilanz), den Fokus in dieses Feld beim Laden, wie beim Klick im Hinweis
+ * oben. `ref` gehört ans Formular und gibt es auch an useSubmitCheck weiter.
+ */
+function useElsterFormular(checkScope: (element: HTMLElement | null) => void, company: Parameters<typeof useLeereElsterFelder>[1]) {
+  const form = useRef<HTMLFormElement | null>(null);
+  // Stabil, sonst riefe React den Ref bei jedem Rendern neu auf; checkScope setzt nur einen eigenen Ref und bleibt gleich
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checkScope ist je Rendern neu, wirkt aber gleich
+  const ref = useCallback((element: HTMLFormElement | null) => {
+    form.current = element;
+    checkScope(element);
+  }, []);
+  const { feld } = route.useSearch();
+  useEffect(() => {
+    if (feld) insFeld(form.current, feld);
+  }, [feld]);
+  return { ref, ...useLeereElsterFelder(form, company) };
 }
 
 /** Wie der Server (saveCompanyIn): Prüfziffer und Länge, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */

@@ -263,14 +263,27 @@ export function taxNumberIssue(company: Company): string | null {
 export function companyIssueSentences(
   company: Company,
   weitere: CompanyField[] = [],
-  { ohne = [], zusaetzlich = [] }: { ohne?: CompanyField[]; zusaetzlich?: string[] } = {},
+  optionen: { ohne?: CompanyField[]; zusaetzlich?: string[] } = {},
 ): string[] {
-  const felder = [
-    ...[...missingCompanyFields(company), ...weitere].filter((feld) => !ohne.includes(feld)).map((feld) => COMPANY_FIELD_LABEL[feld]),
-    ...zusaetzlich,
-  ];
+  return companyIssuesWithField(company, weitere, optionen).map(({ text }) => text);
+}
+
+/**
+ * Wie `companyIssueSentences`, dazu je Satz das Feld, in das ein Link springt: das erste leere, bei der Steuernummer
+ * sie selbst. Nennt der Satz nur Angaben aus `zusaetzlich`, gibt es kein Feld.
+ */
+export function companyIssuesWithField(
+  company: Company,
+  weitere: CompanyField[] = [],
+  { ohne = [], zusaetzlich = [] }: { ohne?: CompanyField[]; zusaetzlich?: string[] } = {},
+): { text: string; feld?: CompanyField }[] {
+  const felder = [...missingCompanyFields(company), ...weitere].filter((feld) => !ohne.includes(feld));
+  const namen = [...felder.map((feld) => COMPANY_FIELD_LABEL[feld]), ...zusaetzlich];
   const fehler = taxNumberIssue(company);
-  return [...(felder.length > 0 ? [missingSentence(felder)] : []), ...(fehler ? [`Steuernummer in den Firmendaten: ${fehler}`] : [])];
+  return [
+    ...(namen.length > 0 ? [{ text: missingSentence(namen), ...(felder[0] && { feld: felder[0] }) }] : []),
+    ...(fehler ? [{ text: `Steuernummer in den Firmendaten: ${fehler}`, feld: "steuernummer" as const }] : []),
+  ];
 }
 
 /** „In den Firmendaten fehlen Firmenname, Anschrift und Steuernummer.“ */
