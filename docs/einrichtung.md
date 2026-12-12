@@ -165,7 +165,7 @@ Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zw
 
 ## Firmendaten
 
-Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, zeigt das Formular oben „Für ELSTER fehlt noch: …“.
+Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, nennt das Formular oben die Felder; ein Klick auf eins springt hinein. Die Seiten der Jahreserklärung fassen dasselbe in einem Hinweis „In den Firmendaten fehlen …“ mit Link hierher zusammen.
 
 Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder gehen auch zugeklappt mit, wenn du speicherst.
 

@@ -12,6 +12,7 @@ import { PrivatanteilVorgaben, privatanteilFehler, privatanteilTexte } from "../
 import { parseSkontoRows, toSkontoRows } from "../SkontoFields.tsx";
 import { type FirmaAbschnitt, useOffeneAbschnitte } from "./EinklappAbschnitt.tsx";
 import { Bankverbindung } from "./Bankverbindung.tsx";
+import { ElsterLuecken } from "./ElsterLuecken.tsx";
 import { firmaDaten } from "./firma-daten.ts";
 import { Handelsregister } from "./Handelsregister.tsx";
 import { dunningErrors, Mahnwesen } from "./Mahnwesen.tsx";
@@ -33,7 +34,7 @@ const abschnittVonFeld = (feld: string): FirmaAbschnitt | null =>
         : null;
 
 export function CompanyForm() {
-  const { company, issues, letterIssues, locks, regelbesteuerung } = route.useLoaderData();
+  const { company, missingFields, taxNumberIssue, letterIssues, locks, regelbesteuerung } = route.useLoaderData();
   const router = useRouter();
   const save = useServerFn(saveCompany);
   const { busy, notice, run } = useAction();
@@ -89,7 +90,7 @@ export function CompanyForm() {
     <form ref={checkScope} className="card form-card" onSubmit={onSubmit} aria-labelledby="company-heading" noValidate>
       <div className="form-card-head">
         <h2 id="company-heading">Firmendaten</h2>
-        {issues.length > 0 && <div className="banner">Für ELSTER fehlt noch: {issues.join(", ")}.</div>}
+        <ElsterLuecken missingFields={missingFields} taxNumberIssue={taxNumberIssue} />
       </div>
 
       <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} />

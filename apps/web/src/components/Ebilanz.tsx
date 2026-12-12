@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ELSTER_KIND_LABEL, elsterNotice } from "../lib/elster.ts";
@@ -26,7 +26,7 @@ interface EbilanzEntry {
 export interface EbilanzData {
   /** HGB-Taxonomie des Wirtschaftsjahres, 6.9 oder 6.10 */
   taxonomie: string;
-  issues: { tone: "fehler" | "hinweis"; text: string }[];
+  issues: { tone: "fehler" | "hinweis"; text: string; companyData?: true }[];
   history: EbilanzEntry[];
   sent: EbilanzEntry | null;
   iabBerichtigung?: boolean;
@@ -66,7 +66,17 @@ export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number;
         {ebilanz.issues.length > 0 && (
           <ul className="stack" style={{ gap: 4 }} aria-label="Offene Punkte der E-Bilanz">
             {ebilanz.issues.map((i) => (
-              <li key={i.text}>{i.text}</li>
+              <li key={i.text}>
+                {i.text}
+                {i.companyData && (
+                  <>
+                    {" "}
+                    <Link to="/einstellungen" search={{ bereich: "firma" }}>
+                      Zu den Firmendaten
+                    </Link>
+                  </>
+                )}
+              </li>
             ))}
           </ul>
         )}
