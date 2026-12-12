@@ -78,3 +78,90 @@ describe("Finanzamtsliste aus fremder Hand", () => {
     expect(e.warnungen).toEqual([expect.stringContaining("entpackt viel größer als gepackt")]);
   });
 });
+
+/**
+ * Befehle, die der Runner von GitHub kennt (actions/runner, src/Runner.Worker/ActionCommandManager.cs: `stop-commands`
+ * und die Erweiterungen mit `Command => …`); Groß- und Kleinschreibung zählt dort nicht.
+ */
+const RUNNER_BEFEHLE = [
+  "stop-commands",
+  "set-env",
+  "set-output",
+  "save-state",
+  "add-mask",
+  "add-path",
+  "add-matcher",
+  "remove-matcher",
+  "debug",
+  "warning",
+  "error",
+  "notice",
+  "group",
+  "endgroup",
+  "echo",
+];
+
+type RunnerBefehl = { name: string; daten: string };
+
+/**
+ * Der Befehl, den der Runner in einer Zeile der Ausgabe liest, nach actions/runner, src/Runner.Common/ActionCommand.cs:
+ * erst `::befehl …::daten` am Anfang nach Leerraum (`TryParseV2`), sonst `##[befehl …]daten` an beliebiger Stelle der
+ * Zeile (`TryParse`). OutputManager.cs gibt jede Zeile mit `##[` oder `::` an diese Prüfung. Nach `stop-commands` zählt
+ * das Stopp-Wort als weiterer Befehl.
+ */
+function runnerBefehl(zeile: string, bekannt: readonly string[]): RunnerBefehl | undefined {
+  const name = (info: string) => {
+    const befehl = info.split(" ")[0]!.toLowerCase();
+    return bekannt.includes(befehl) ? befehl : undefined;
+  };
+  const z = zeile.trimStart();
+  const ende = z.startsWith("::") ? z.indexOf("::", 2) : -1;
+  const v2 = ende < 0 ? undefined : name(z.slice(2, ende));
+  if (v2) return { name: v2, daten: z.slice(ende + 2) };
+  const anfang = zeile.indexOf("##[");
+  const schluss = anfang < 0 ? -1 : zeile.indexOf("]", anfang);
+  const v1 = schluss < 0 ? undefined : name(zeile.slice(anfang + 3, schluss));
+  return v1 ? { name: v1, daten: zeile.slice(schluss + 1) } : undefined;
+}
+
+/**
+ * Die Befehle, die der Runner ausführt, während er liest, was pruefen.ts im Workflow auf stdout schreibt; nach
+ * `stop-commands` nur noch das Stopp-Wort, das wieder einschaltet (ActionCommandManager.cs, `TryProcessCommand`).
+ */
+function runnerBefehle(e: Ergebnis): string[] {
+  const stand: { ausgefuehrt: string[]; stopp?: string } = { ausgefuehrt: [] };
+  for (const zeile of ausgabe(e, true).flatMap((eintrag) => eintrag.split(/\r\n|\r|\n/))) {
+    const befehl = runnerBefehl(zeile, stand.stopp ? [...RUNNER_BEFEHLE, stand.stopp] : RUNNER_BEFEHLE);
+    if (!befehl) continue;
+    if (stand.stopp) {
+      if (befehl.name === stand.stopp) stand.stopp = undefined;
+    } else if (befehl.name === "stop-commands") stand.stopp = befehl.daten.toLowerCase();
+    else stand.ausgefuehrt.push(befehl.name);
+  }
+  return stand.ausgefuehrt;
+}
+
+describe("Finanzamtsliste aus fremder Hand, Befehle in der alten Form ##[…]", () => {
+  it("schleust über Namen keine Workflow-Befehle der Form ##[…] in die Ausgabe des Befunds", async () => {
+    const xlsx = finanzamtsdaten(
+      [KOPF, ["1010", "Saarlouis ##[error title=Angriff]eingeschleust", "KEIN_DELTA"], ["1075", "Homburg ##[add-matcher]/fehlt/matcher.json", "NEU"]],
+      allgemein("01.12.2026"),
+    );
+    const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));
+    expect(e.befunde).toHaveLength(1);
+    expect(e.warnungen).toEqual([]);
+    expect(runnerBefehle(e)).toEqual([]);
+  });
+
+  it("schleust über den Pfad eines Blatts keinen Befehl der Form ##[…] neben die Warnung", async () => {
+    const xlsx = zip({
+      "xl/sharedStrings.xml": bytes("<sst></sst>"),
+      "xl/_rels/workbook.xml.rels": bytes(
+        '<Relationships><Relationship Id="rId1" Target="worksheets/x ##[error title=Angriff]eingeschleust"/></Relationships>',
+      ),
+    });
+    const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));
+    expect(e.warnungen).toHaveLength(1);
+    expect(runnerBefehle(e)).toEqual(["warning"]);
+  });
+});
