@@ -217,14 +217,19 @@ Mehrere Dateien lädt der Browser einzeln hoch, Dateien über 32 MiB in Teilen (
 
 Die Gesamtprüfung liest die Dateien gestreamt; im Formular bleiben dateibasierte `File`-Objekte. „Ins Archiv legen“ liest einzeln hochgeladene Originale nacheinander und behält für die gemeinsame Prüfung deren Buchungsdaten statt sämtlicher Originalbytes im Arbeitsspeicher. Aus DATEV-ZIPs entpackte Einträge bleiben dagegen bis zur Übernahme im Speicher. Vor der Übernahme ins Archiv wird der Hash erneut verglichen; die gemeinsame Transaktion und das Entpack-Budget bleiben erhalten.
 
-Erzeugte Dokumente (Rechnung, Angebot, Auftragsbestätigung, Lieferschein, Mahnung, Lohnabrechnung):
+Erzeugte Dokumente:
 
 - `storeGeneratedPdf` (`server/erzeugtes-pdf.ts`) legt das PDF ab, bevor die Zeile geschrieben wird; die Zeile trägt nur den SHA-256 (`pdf_sha256`, bei `payslips` `sha256`), `pdf` bleibt leer. Scheitert die Ablage, wird nichts festgeschrieben und keine Nummer vergeben.
-- Zeilen von vor Migration 0466 behalten das PDF in `pdf`: Festgeschriebene und nur anhängbare Zeilen lassen sich nicht ändern. Gelesen wird deshalb überall mit `generatedPdf`, aus der Spalte, sonst aus dem Speicher.
+- Ältere Zeilen behalten das PDF in `pdf`: Festgeschriebene und nur anhängbare Zeilen lassen sich nicht ändern. Gelesen wird deshalb überall mit `generatedPdf`, aus der Spalte, sonst aus dem Speicher.
 - In `FILE_REFERENCES` nennt `inlineColumn` die Spalte. Ist sie gefüllt, gehört zum SHA-256 keine Datei; die Zeile zählt dann weder als Nutzung noch für Vollprüfung und Test-Restore.
 - Der Hash steht im Siegel (`invoices`, `quotes`, `payslips`) und im Audit-Log. Bei den nur anhängbaren Tabellen (`dunnings`, `order_confirmations`, `delivery_notes`) vergleicht „Kette prüfen“ `pdf_sha256` mit dem ersten Eintrag und meldet auch ein nachträglich in `pdf` gelegtes PDF.
 
-Rechnungs-XML, ERiC-Protokolle, Logo, Briefpapier und eigene Schriften liegen weiter direkt in der Datenbank (`text` bzw. `bytea`). Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`): Ohne das Belegverzeichnis fehlen die PDFs aller seit 0466 festgeschriebenen Dokumente.
+Erzeugte Binärdateien gehören in den Dokumentenspeicher, Text bleibt in der Datenbank (Rechnungs-XML, SEPA-Dateien, abgerufene VaSt-Belege, ELSTER-Anfragen und -Antworten). Ausnahmen in der Datenbank (`bytea`):
+
+- das ERiC-Protokoll, weil es erst nach der Abgabe entsteht: Scheiterte dann die Ablage, wäre die Erklärung beim Finanzamt, ihr Nachweis aber nicht gespeichert;
+- Logo, Briefpapier, eigene Schriften und Belegvorlagen, weil sie Einstellungen sind.
+
+Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`): Ohne das Belegverzeichnis fehlen die PDFs aller seit der Ablage im Speicher festgeschriebenen Dokumente.
 
 ## ERiC-Worker
 

@@ -114,7 +114,7 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 
 Aus sevDesk liegen unter `sevdesk/` außerdem die [Auftragsdokumente](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine) (`auftraege.csv` mit Spalte „Tags“, `auftraege/`), die [Mahnungen](sevdesk.md#mahnungen) (`mahnungen.csv`), die [übermittelten Voranmeldungen](sevdesk.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`) sowie der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und die eigenen Kontaktfelder beim Export (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk.md#tags-kontaktfelder-und-verlauf).
 
-PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Fehlt eine Belegdatei im Speicher oder passt ihr Inhalt nicht mehr zum Hash, bricht der Export nicht ab: Die Zeile in `belege.csv` trägt dann „FEHLT“, und `FEHLER.txt` nennt den Beleg. Beim PDF einer Rechnung, eines Angebots, einer Auftragsbestätigung oder eines Lieferscheins bleibt in der Übersicht die Spalte „Datei PDF“ leer, und `FEHLER.txt` nennt das Dokument.
+PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Fehlt eine Belegdatei im Speicher oder passt ihr Inhalt nicht mehr zum Hash, bricht der Export nicht ab: Die Zeile in `belege.csv` trägt dann „FEHLT“, und `FEHLER.txt` nennt den Beleg. Fehlt das PDF einer Rechnung, eines Angebots, einer Auftragsbestätigung oder eines Lieferscheins oder passt es nicht zum Hash, bleibt die Spalte „Datei PDF“ in `rechnungen.csv`, `angebote.csv`, `auftragsbestaetigungen.csv` bzw. `lieferscheine.csv` leer, und `FEHLER.txt` nennt das Dokument.
 
 ### CSV-Format
 
