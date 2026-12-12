@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Weitere Ausgabekategorien (Postgres)", () => 
 
     // Anlage EÜR: Berufsgenossenschaft und Versorgungskassen beim Personal, sonstige Kfz-Kosten bei den Fahrtkosten, Miete in
     // Zeile 39, Miete und Leasing von Geräten zusammen in Zeile 47 (2025), Reparatur in Zeile 48, Betriebsbedarf, Verpackung
-    // und Ausgangsfrachten bei den übrigen Betriebsausgaben (Zeile 60, #2918)
+    // und Ausgangsfrachten vorläufig bei den übrigen Betriebsausgaben (#2918)
     const { figures: anlage } = await annual.euerYear(2026);
     expect(anlage.personal).toBe(200_00);
     expect(anlage.kfzSonstige).toBe(100_00);
