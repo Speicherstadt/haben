@@ -1335,7 +1335,10 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ })).toBeVisible({ timeout: 30_000 });
   await go("/lieferscheine");
-  await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
+  // Die Spalte Bezug nennt die Rechnung
+  await expect(page.getByRole("region", { name: "Liste der Lieferscheine" }).getByRole("link").filter({ hasText: number })).toHaveText(
+    /^LS-\d{4}-\d{3}Rheinpixel GmbH/,
+  );
   await go(new URL(rechnungUrl).pathname);
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
