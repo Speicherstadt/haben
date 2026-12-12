@@ -494,12 +494,30 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     expect(annual.lastFilingPeriodKey([{ year: 2025, fromMonth: 1, frequency: "keine" }], 2025)).toBeNull();
   });
 
-  it("Meldungen zu Habens leerem Jahr treten hinter dem Vermerk zurück (#869)", async () => {
+  it("Firmendaten: ein Hinweis mit Link für alle leeren Felder statt einer Zeile je Feld", async () => {
     const { loadCompany } = await import("../stammdaten/index.ts");
-    const company = await loadCompany();
+    await sql`update company set name = '', strasse = '', plz = '', ort = '', bundesland = null, steuernummer = '', einkunftsart = null, taetigkeit = ''`;
+    const overview = await annual.annualOverview(2025, TODAY);
+    const firma = (issues: { bereich?: string; text: string }[]) => issues.filter((i) => i.bereich === "firma");
+    expect(firma(overview.ust.issues)).toEqual([
+      { tone: "fehler", text: "In den Firmendaten fehlen Name, Anschrift, Bundesland und Steuernummer.", link: "/einstellungen", bereich: "firma" },
+    ]);
+    // Die Anlage EÜR nennt Einkunftsart und Art des Betriebs im selben Satz
+    expect(firma(overview.euer.issues).map((i) => i.text)).toEqual([
+      "In den Firmendaten fehlen Name, Anschrift, Bundesland, Steuernummer, Einkunftsart und Art des Betriebs.",
+    ]);
+    // Eine Steuernummer, die nicht passt, ist kein leeres Feld: ein eigener Satz mit dem Grund
+    const company = { ...(await loadCompany()), name: "Muster", strasse: "Weg 1", plz: "20095", ort: "Hamburg", bundesland: "HH" as const, steuernummer: "1" };
+    expect(annual.firmendatenIssues(company, ["einkunftsart"]).map((i) => i.text)).toEqual([
+      "In den Firmendaten fehlt Einkunftsart.",
+      expect.stringMatching(/^Steuernummer in den Firmendaten: /),
+    ]);
+  });
+
+  it("Meldungen zu Habens leerem Jahr treten hinter dem Vermerk zurück (#869)", async () => {
     const ust = await annual.ustYear(2025);
     const euer = await annual.euerYear(2025);
-    const ohneVermerk = [...annual.ustIssues(false, ust, 2025), ...annual.euerIssues(company, euer)].map((i) => i.text);
+    const ohneVermerk = [...annual.ustIssues(false, ust, 2025), ...annual.euerIssues(euer)].map((i) => i.text);
     expect(ohneVermerk).toContain("Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal.");
     expect(ohneVermerk).toContain("Keine Betriebseinnahmen und -ausgaben im Jahr.");
 
@@ -571,17 +589,15 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
   it("Anlage EÜR: negative Umsatzsteuer in Zeile 18 oder 58 wird vor dem Senden umgegliedert (#708, #933)", async () => {
     await year2025();
     const euer = await annual.euerYear(2025);
-    const { loadCompany } = await import("../stammdaten/index.ts");
-    const company = await loadCompany();
     const texte = (data: typeof euer) =>
       annual
-        .euerIssues(company, data)
+        .euerIssues(data)
         .map((i) => i.text)
         .join(" ");
     // Der Grund muss tone fehler tragen: checkAnnual bricht nur darauf ab und würde sonst weiter senden.
-    // euerIssues meldet auch anderes (fehlende Einkunftsart, Kontenrahmen), deshalb grenzt der Filter auf Zeile 18 und 58 ein.
-    const fehler = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "fehler" && /Zeile (58|18) \(Kz/.test(i.text));
-    const hinweis = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "hinweis" && /Zeile (58|18) \(Kz/.test(i.text));
+    // euerIssues meldet auch anderes (Anlagen, Kontenrahmen), deshalb grenzt der Filter auf Zeile 18 und 58 ein.
+    const fehler = (data: typeof euer) => annual.euerIssues(data).filter((i) => i.tone === "fehler" && /Zeile (58|18) \(Kz/.test(i.text));
+    const hinweis = (data: typeof euer) => annual.euerIssues(data).filter((i) => i.tone === "hinweis" && /Zeile (58|18) \(Kz/.test(i.text));
     // Ein negativer Saldo wird umgegliedert statt mit Vorzeichen gesendet: Hinweis, kein Fehler (#933)
     const umgliederung = [
       "In Zeile 58 (Kz E6005101, „An das Finanzamt gezahlte und ggf. verrechnete Umsatzsteuer“) standen 190,00: im Jahr wurde mehr Umsatzsteuer erstattet als gezahlt. Der Gewinn bleibt gleich, gebuchte Daten ändern sich nicht.",
@@ -602,9 +618,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
   it("Anlage EÜR: Arbeitszimmer neben der Tagespauschale wird als Hinweis erklärt (#2391)", async () => {
     await year2025();
     const euer = await annual.euerYear(2025);
-    const { loadCompany } = await import("../stammdaten/index.ts");
-    const company = await loadCompany();
-    const hinweise = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => i.tone === "hinweis" && /Tagespauschale/.test(i.text));
+    const hinweise = (data: typeof euer) => annual.euerIssues(data).filter((i) => i.tone === "hinweis" && /Tagespauschale/.test(i.text));
     expect(hinweise(euer)).toHaveLength(0);
     // Der Betrag auf dem Arbeitszimmer kommt hier aus Belegen: keine Pauschale gebucht, also kein Monatsvergleich
     const [belege] = hinweise({ ...euer, figures: { ...euer.figures, arbeitszimmer: 60_000, tagespauschale: 126_000 } });
@@ -643,9 +657,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
   it("Anlage EÜR: Belege auf dem Arbeitszimmer neben der Jahrespauschale sperren die Übermittlung (#2391)", async () => {
     await year2025();
     const euer = await annual.euerYear(2025);
-    const { loadCompany } = await import("../stammdaten/index.ts");
-    const company = await loadCompany();
-    const doppelt = (data: typeof euer) => annual.euerIssues(company, data).filter((i) => /anstelle der tatsächlichen Aufwendungen/.test(i.text));
+    const doppelt = (data: typeof euer) => annual.euerIssues(data).filter((i) => /anstelle der tatsächlichen Aufwendungen/.test(i.text));
     const [fehler] = doppelt({ ...euer, jahrespauschale: 126_000, figures: { ...euer.figures, arbeitszimmer: 186_000 } });
     expect(fehler?.tone).toBe("fehler");
     expect(fehler?.text).toContain("600,00");
@@ -683,8 +695,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const euer = await annual.euerYear(2025);
     expect(euer.jahrespauschale).toBe(126_000);
     expect(euer.figures.arbeitszimmer).toBe(126_000 - 12_605);
-    const { loadCompany } = await import("../stammdaten/index.ts");
-    const fehler = annual.euerIssues(await loadCompany(), euer).filter((i) => i.tone === "fehler" && /Jahrespauschale/.test(i.text));
+    const fehler = annual.euerIssues(euer).filter((i) => i.tone === "fehler" && /Jahrespauschale/.test(i.text));
     expect(fehler).toHaveLength(1);
     // Die Meldung nennt die Erstattung als solche, nicht als negativen Betrag „aus Belegen“
     expect(fehler[0]?.text).toMatch(
@@ -755,7 +766,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
       expect(euer.jahrespauschale).toBe(0);
       expect(euer.tagespauschaleAusschluss).toEqual({ betrag: 0, monate: [] });
       const company = await loadCompany();
-      const issues = annual.euerIssues(company, euer).filter((i) => /Arbeitszimmer|Tagespauschale/.test(i.text));
+      const issues = annual.euerIssues(euer).filter((i) => /Arbeitszimmer|Tagespauschale/.test(i.text));
       expect(issues.map((i) => i.tone)).toEqual(["hinweis"]);
       expect(issues[0]?.text).toContain("Prüfe, ob sich die Zeiträume decken");
 

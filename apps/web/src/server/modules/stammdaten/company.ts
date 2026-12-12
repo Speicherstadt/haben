@@ -23,6 +23,7 @@ import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { aufzaehlung, FIRMENFELD, type Firmenfeld } from "../../../lib/firmenfelder.ts";
 
 /**
  * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
@@ -216,23 +217,56 @@ export function lastDayOfMonth(year: number, month: number): string {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
+export { FIRMENFELD, type Firmenfeld };
+
+/** Leere Felder, ohne die keine Voranmeldung und keine Erklärung an das Finanzamt geht */
+export function fehlendeFirmenfelder(company: Company): Exclude<Firmenfeld, "einkunftsart" | "taetigkeit">[] {
+  const felder: Exclude<Firmenfeld, "einkunftsart" | "taetigkeit">[] = [];
+  if (!company.name) felder.push("name");
+  if (!company.strasse || !company.plz || !company.ort) felder.push("anschrift");
+  if (!company.bundesland) felder.push("bundesland");
+  if (!company.steuernummer) felder.push("steuernummer");
+  return felder;
+}
+
+/** Was an einer eingetragenen Steuernummer nicht stimmt; null, solange sie fehlt oder das Bundesland fehlt */
+export function steuernummerFehler(company: Company): string | null {
+  if (!company.steuernummer || !company.bundesland) return null;
+  try {
+    toElsterSteuernummer(company.steuernummer, company.bundesland);
+    return null;
+  } catch (error) {
+    if (error instanceof SteuernummerError) return error.message;
+    throw error;
+  }
+}
+
 /** Was fehlt, bevor eine Voranmeldung gesendet werden kann. */
 export function companyIssues(company: Company): string[] {
-  const issues: string[] = [];
-  if (!company.name) issues.push("Name fehlt");
-  if (!company.strasse || !company.plz || !company.ort) issues.push("Anschrift unvollständig");
-  if (!company.bundesland) issues.push("Bundesland fehlt");
-  if (!company.steuernummer) {
-    issues.push("Steuernummer fehlt");
-  } else if (company.bundesland) {
-    try {
-      toElsterSteuernummer(company.steuernummer, company.bundesland);
-    } catch (error) {
-      if (error instanceof SteuernummerError) issues.push(error.message);
-      else throw error;
-    }
-  }
-  return issues;
+  const text = {
+    name: "Name fehlt",
+    anschrift: "Anschrift unvollständig",
+    bundesland: "Bundesland fehlt",
+    steuernummer: "Steuernummer fehlt",
+  } as const;
+  const fehler = steuernummerFehler(company);
+  return [...fehlendeFirmenfelder(company).map((feld) => text[feld]), ...(fehler ? [fehler] : [])];
+}
+
+/**
+ * Was in den Firmendaten fehlt, als ganze Sätze: einer für alle leeren Felder, einer für eine Steuernummer, die nicht
+ * passt. Eine Seite zeigt so einen Hinweis mit einem Link statt einer Zeile je Feld. `weitere` sind leere Felder,
+ * die nur die jeweilige Erklärung braucht, etwa Einkunftsart und Art des Betriebs für die Anlage EÜR.
+ */
+export function firmendatenLuecken(company: Company, weitere: Firmenfeld[] = []): string[] {
+  const felder = [...fehlendeFirmenfelder(company), ...weitere].map((feld) => FIRMENFELD[feld]);
+  const fehler = steuernummerFehler(company);
+  return [...(felder.length > 0 ? [fehlenSatz(felder)] : []), ...(fehler ? [`Steuernummer in den Firmendaten: ${fehler}`] : [])];
+}
+
+/** „In den Firmendaten fehlen Name, Anschrift und Steuernummer.“ */
+function fehlenSatz(felder: string[]): string {
+  return `In den Firmendaten ${felder.length === 1 ? "fehlt" : "fehlen"} ${aufzaehlung(felder)}.`;
 }
 
 /** Was auf einer Rechnung als Absender fehlt (§ 14 UStG und Zahlungsangaben). */

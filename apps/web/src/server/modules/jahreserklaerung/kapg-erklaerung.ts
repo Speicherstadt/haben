@@ -18,7 +18,7 @@ import { einlagekontoJahr } from "../ausschuettung/index.ts";
 import { iabAnlagenGewinn, iabEuerWerte } from "../buchhaltung/index.ts";
 import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
-import { companyIssues, loadCompany, type Company } from "../stammdaten/index.ts";
+import { firmendatenLuecken, loadCompany, type Company } from "../stammdaten/index.ts";
 import { kapgErklaerungAngaben, kapgSteuernJahr, KoerperschaftError, type KapgErklaerungAngaben } from "../koerperschaft/index.ts";
 import { jahresvermerke } from "./vermerk.ts";
 
@@ -92,9 +92,9 @@ function issuesFor(form: KapgForm, year: number, g: Grundlagen): KapgHinweis[] {
     ...(JAHRE[form].includes(year)
       ? []
       : [{ tone: "fehler" as const, text: `Die ${FORM_NAME[form]} kennt Haben für ${JAHRE[form].join(" und ")}, nicht für ${year}.` }]),
-    ...companyIssues(g.company).map((text) => ({
+    ...firmendatenLuecken(g.company).map((text) => ({
       tone: "fehler" as const,
-      text: `Firmendaten: ${text}`,
+      text,
       link: "/einstellungen" as const,
       bereich: "firma" as const,
     })),
