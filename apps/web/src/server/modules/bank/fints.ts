@@ -33,11 +33,11 @@ export const fintsVerbindenSchema = z.object({
   blz: z
     .string()
     .trim()
-    .regex(/^\d{8}$/, "Die Bankleitzahl hat acht Ziffern."),
-  url: z.string().trim().max(500).refine(fintsAdresseErlaubt, "Die FinTS-Adresse der Bank beginnt mit https://."),
-  benutzer: z.string().trim().min(1, "Der Anmeldename fehlt.").max(100),
+    .regex(/^\d{8}$/, "Bankleitzahl muss 8 Ziffern haben."),
+  url: z.string().trim().max(500).refine(fintsAdresseErlaubt, "FinTS-Adresse der Bank muss mit https:// beginnen."),
+  benutzer: z.string().trim().min(1, "Anmeldename fehlt.").max(100),
   kundenId: z.string().trim().max(100).optional(),
-  pin: z.string().min(1, "Die PIN fehlt.").max(100),
+  pin: z.string().min(1, "PIN fehlt.").max(100),
   /** Erster Abruf neuer Konten ab diesem Tag; fehlt = ab Jahresbeginn */
   fetchFrom: z.iso.date().nullish(),
 });

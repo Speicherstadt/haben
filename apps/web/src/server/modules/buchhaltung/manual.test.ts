@@ -165,7 +165,9 @@ describe.skipIf(!testDatabaseUrl)("Manuelle Buchungen (Postgres)", () => {
     await setup("gmbh", "SKR03");
     await expect(manual.createManualEntry(actor, input("2026-10-05"), today)).rejects.toThrow("Zukunft");
     await expect(manual.createManualEntry(actor, input("2026-10-01", 90), today)).rejects.toThrow("Soll und Haben sind nicht gleich");
-    await expect(manual.createManualEntry(actor, { ...input("2026-10-01"), description: " x " }, today)).rejects.toThrow("Buchungstext fehlt");
+    await expect(manual.createManualEntry(actor, { ...input("2026-10-01"), description: " x " }, today)).rejects.toThrow(
+      "Buchungstext muss mindestens 3 Zeichen lang sein.",
+    );
     expect(await sql`select id from journal_entries`).toEqual([]);
     // Andere Buchungen lassen sich hier nicht stornieren
     await expect(manual.reverseManualEntry(actor, crypto.randomUUID())).rejects.toThrow("nicht gefunden");

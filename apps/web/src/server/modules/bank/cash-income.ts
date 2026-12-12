@@ -30,9 +30,9 @@ export const bareinnahmeSteuerSchema = z.object({
 export const cashIncomeInputSchema = z.object({
   date: z.iso.date(),
   /** Cent, immer positiv: Geld kommt in die Kasse */
-  amount: inCents(z.number().int().min(1, "Betrag fehlt").max(100_000_000)),
+  amount: inCents(z.number().int().min(1, "Betrag fehlt.").max(100_000_000)),
   /** Pflicht: Ohne Rechnung ist die Notiz der Nachweis, etwa „Weihnachtsmarkt 28.11., Tagessumme“ */
-  text: z.string().trim().min(1, "Notiz fehlt: Wofür ist die Einnahme?").max(300),
+  text: z.string().trim().min(1, "Notiz fehlt.").max(300),
   steuer: bareinnahmeSteuerSchema,
 });
 

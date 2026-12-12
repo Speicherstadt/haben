@@ -1,4 +1,4 @@
-import { amountError, type Cents, formatDecimal, parseEuro } from "@haben/core";
+import { type Cents, formatDecimal, parseEuro } from "@haben/core";
 import { parseAnteil } from "../lib/anteil.ts";
 import { datumFehler, type FieldErrors } from "../lib/use-submit-check.ts";
 import type { Person } from "./KapgAnteilseigner.tsx";
@@ -19,14 +19,21 @@ export const HOECHSTZAHL = 20;
 /** Größter Betrag in Cent wie im Schema des Servers */
 const HOECHSTBETRAG: Cents = 100_000_000_000_00;
 
-/** Fehler eines Betragsfelds: Mit `subject` ist es Pflicht, und die Meldung nennt es; ohne ist leer 0 */
-export function betragFehler(text: string, beispiel: Cents, { subject, min = 0 }: { subject?: string; min?: Cents } = {}): string | null {
-  const optional = subject === undefined;
-  if (text.trim() === "") return optional ? null : amountError(subject, beispiel);
+/**
+ * Fehler eines Betragsfelds mit dem Namen über ihm (`feld`); mit `pflicht` fehlt ein leeres, sonst gilt leer als 0.
+ * `mehrzahl` für Namen wie „Lizenzen …“.
+ */
+export function betragFehler(
+  text: string,
+  feld: string,
+  { pflicht = false, min = 0, mehrzahl = false }: { pflicht?: boolean; min?: Cents; mehrzahl?: boolean } = {},
+): string | null {
+  const verb = (einzahl: string, plural: string) => (mehrzahl ? plural : einzahl);
+  if (text.trim() === "") return pflicht ? `${feld} ${verb("fehlt", "fehlen")}.` : null;
   const cents = parseEuro(text);
-  if (cents === null) return amountError(subject ?? "den Betrag", beispiel, { optional });
+  if (cents === null) return `${feld} ${verb("ist", "sind")} kein gültiger Betrag.`;
   if (cents < min || cents > HOECHSTBETRAG)
-    return amountError(`einen Betrag von ${formatDecimal(min)} bis ${formatDecimal(HOECHSTBETRAG)}`, beispiel, { optional });
+    return `${feld} ${verb("muss", "müssen")} zwischen ${formatDecimal(min)} und ${formatDecimal(HOECHSTBETRAG)} liegen.`;
   return null;
 }
 
@@ -37,23 +44,29 @@ const nummerGueltig = (nummer: string) => [11, 13].includes(nummer.replace(/\D/g
 
 function anteilseignerFehler(p: Person): Record<string, string | null> {
   return {
-    name: pflicht(p.name, "Trag den Namen ein."),
-    strasse: pflicht(p.strasse, "Trag Straße und Hausnummer ein."),
-    plzOrt: pflicht(p.plzOrt, "Trag PLZ und Ort ein."),
-    nummer: nummerGueltig(p.nummer) ? null : "Trag die Identifikationsnummer mit 11 Ziffern oder die Steuernummer mit 13 Ziffern ein.",
-    beteiligung: betragFehler(p.beteiligung, 2_500_000, { subject: "die Beteiligung" }),
-    anteil: parseAnteil(p.anteil) === null ? "Trag den Anteil in Prozent ein, etwa 50 oder 33,33." : null,
+    name: pflicht(p.name, "Name fehlt."),
+    strasse: pflicht(p.strasse, "Straße und Hausnummer fehlen."),
+    plzOrt: pflicht(p.plzOrt, "PLZ und Ort fehlen."),
+    nummer:
+      pflicht(p.nummer, "Identifikationsnummer oder Steuernummer fehlt.") ??
+      (nummerGueltig(p.nummer) ? null : "Identifikationsnummer oder Steuernummer muss 11 oder 13 Ziffern haben."),
+    beteiligung: betragFehler(p.beteiligung, "Beteiligung in Euro", { pflicht: true }),
+    // Die Form (über 0 bis 100, zwei Nachkommastellen) steht im Hinweis am Feld
+    anteil: pflicht(p.anteil, "Anteil in Prozent fehlt.") ?? (parseAnteil(p.anteil) === null ? "Anteil in Prozent ist ungültig." : null),
     religionsschluessel:
-      p.kirchensteuer === 0 || /^\d{6}$/.test(p.religionsschluessel.trim()) ? null : "Trag den Religionsschlüssel mit sechs Ziffern ein, etwa 010100.",
+      p.kirchensteuer === 0
+        ? null
+        : (pflicht(p.religionsschluessel, "Religionsschlüssel fehlt.") ??
+          (/^\d{6}$/.test(p.religionsschluessel.trim()) ? null : "Religionsschlüssel muss 6 Ziffern haben.")),
   };
 }
 
 function vertragFehler(v: Vertrag): Record<string, string | null> {
   return {
-    art: pflicht(v.art, "Trag die Vertragsart ein, etwa Geschäftsführervertrag."),
-    datum: v.datum === "" ? "Wähle das Datum." : null,
-    partner: pflicht(v.partner, "Trag den Vertragspartner ein."),
-    verguetung: betragFehler(v.verguetung, 6_000_000, { subject: "die Vergütung" }),
+    art: pflicht(v.art, "Vertragsart fehlt."),
+    datum: v.datum === "" ? "Abschluss oder letzte Änderung fehlt." : null,
+    partner: pflicht(v.partner, "Vertragspartner fehlt."),
+    verguetung: betragFehler(v.verguetung, "Vergütung im Jahr", { pflicht: true }),
   };
 }
 
@@ -64,9 +77,9 @@ const zeilen = <T>(gruppe: string, liste: readonly T[], fehler: (zeile: T) => Re
 /** Fehler der Angaben je Feld und Zeile, oder null, wo die Angabe stimmt */
 export function kapgAngabenFehler(f: AngabenFormular): FieldErrors<string> {
   return {
-    gruendung: f.gruendung === "" ? null : datumFehler(f.gruendung, `${f.year}-01-01`, `${f.year}-12-31`),
-    einlagekonto: betragFehler(f.einlagekonto, 2_500_000, { min: -HOECHSTBETRAG }),
-    rechte: betragFehler(f.rechte, 100_000),
+    gruendung: f.gruendung === "" ? null : datumFehler(f.gruendung, `${f.year}-01-01`, `${f.year}-12-31`, "Gegründet am"),
+    einlagekonto: betragFehler(f.einlagekonto, `Steuerliches Einlagekonto zum 31.12.${f.year - 1}`, { min: -HOECHSTBETRAG }),
+    rechte: betragFehler(f.rechte, "Lizenzen an beschränkt Steuerpflichtige", { mehrzahl: true }),
     ...Object.fromEntries(zeilen("anteilseigner", f.personen, anteilseignerFehler)),
     ...Object.fromEntries(zeilen("vertrag", f.vertraege, vertragFehler)),
   };

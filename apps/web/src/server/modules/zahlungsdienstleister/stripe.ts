@@ -126,17 +126,13 @@ export const stripeAdapter: PspAdapter<StripeZugang, StripeConfig> = {
   zugangAusEingabe(eingabe, _config, bisher) {
     const apiKey = eingabe.apiKey?.trim();
     if (!apiKey) {
-      if (!bisher) throw new StripeError("Der API-Schlüssel von Stripe fehlt.", AM_SCHLUESSEL);
+      if (!bisher) throw new StripeError("API-Schlüssel fehlt.", AM_SCHLUESSEL);
       return null;
     }
     // Testdaten kämen sonst ins Konto des Zahlungsdienstleisters und in den Bankabgleich (Entscheidung des Maintainers in #1237)
-    if (/^(rk|sk)_test_/.test(apiKey))
-      throw new StripeError("Haben ruft nur Live-Umsätze ab; bitte einen Live-Schlüssel mit Leserechten eintragen.", AM_SCHLUESSEL);
+    if (/^(rk|sk)_test_/.test(apiKey)) throw new StripeError("API-Schlüssel muss ein Live-Schlüssel sein; Haben ruft nur Live-Umsätze ab.", AM_SCHLUESSEL);
     if (!KEY.test(apiKey)) {
-      throw new StripeError(
-        "Das ist kein API-Schlüssel von Stripe (er beginnt mit rk_live_ oder sk_live_). Der öffentliche Schlüssel pk_ reicht nicht.",
-        AM_SCHLUESSEL,
-      );
+      throw new StripeError("API-Schlüssel muss mit rk_live_ oder sk_live_ beginnen. Der öffentliche Schlüssel pk_ reicht nicht.", AM_SCHLUESSEL);
     }
     return { art: "schluessel", apiKey };
   },

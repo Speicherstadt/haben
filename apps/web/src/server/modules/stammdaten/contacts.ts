@@ -42,7 +42,7 @@ function personenkonto(rolle: PersonenkontoRolle) {
 
 export const contactSchema = z.object({
   kundennummer: z.string().trim().max(40),
-  name: z.string().trim().min(1, "Name fehlt").max(200),
+  name: z.string().trim().min(1, "Name oder Firma fehlt.").max(200),
   /** Abteilung, c/o, Gebäude oder Stockwerk (#914); fehlt = leer */
   adresszusatz: z.string().trim().max(100).default(""),
   strasse: z.string().trim().max(200),
@@ -51,7 +51,7 @@ export const contactSchema = z.object({
   land: z
     .string()
     .trim()
-    .regex(/^[A-Z]{2}$/, "Ländercode wie DE"),
+    .regex(/^[A-Z]{2}$/, "Land ist ungültig."),
   /**
    * Eine oder mehrere Adressen als Text, durch Komma getrennt (API, Import); gespeichert mit „, “. Das Formular schickt
    * kommunikation, dann gilt die Liste (unten).
@@ -61,8 +61,8 @@ export const contactSchema = z.object({
     .trim()
     .max(1000)
     .default("")
-    .refine((value) => splitEmails(value).length <= MAX_EMAIL_RECIPIENTS, `Höchstens ${MAX_EMAIL_RECIPIENTS} E-Mail-Adressen`)
-    .refine((value) => splitEmails(value).every((v) => z.email().safeParse(v).success), "Keine gültige E-Mail-Adresse")
+    .refine((value) => splitEmails(value).length <= MAX_EMAIL_RECIPIENTS, `E-Mail darf höchstens ${MAX_EMAIL_RECIPIENTS} Adressen enthalten.`)
+    .refine((value) => splitEmails(value).every((v) => z.email().safeParse(v).success), "E-Mail-Adresse ist ungültig.")
     .transform((value) => joinEmails(splitEmails(value))),
   /** Fehlt = leer, wie bei Kontakten von vor #322; wie email, solange keine Liste kommt */
   telefon: z
@@ -78,18 +78,18 @@ export const contactSchema = z.object({
     z
       .string()
       .trim()
-      .regex(/^[A-Z]{2}[0-9A-Z+*.]{2,12}$/, "USt-IdNr. hat die Form DE123456789"),
+      .regex(/^[A-Z]{2}[0-9A-Z+*.]{2,12}$/, "USt-IdNr. muss mit dem Länderkennzeichen beginnen, danach 2 bis 12 Zeichen."),
   ]),
   iban: z.union([
     z.literal(""),
     z
       .string()
       .trim()
-      .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ohne Leerzeichen"),
+      .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ist ungültig."),
   ]),
-  leitwegId: z.string().trim().max(46, "Leitweg-ID: höchstens 46 Zeichen"),
+  leitwegId: z.string().trim().max(46, "Leitweg-ID darf höchstens 46 Zeichen lang sein."),
   /** Unsere Lieferantennummer beim Kunden (#711), im XML Verkäuferkennung BT-29; fehlt = leer */
-  unsereLieferantennummer: z.string().trim().max(40, "Unsere Lieferantennummer: höchstens 40 Zeichen").default(""),
+  unsereLieferantennummer: z.string().trim().max(40, "Unsere Lieferantennummer darf höchstens 40 Zeichen lang sein.").default(""),
   defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]).nullable(),
   /**
    * Skonto für Rechnungen an diesen Kunden; null = Vorgabe aus den Firmendaten, leer = kein Skonto, fehlt = unverändert.
@@ -113,7 +113,15 @@ export const contactSchema = z.object({
   kreditorNr: personenkonto("kreditor"),
   /** Stundensatz in Cent für Leistungseinträge (#417); null = keiner, fehlt = unverändert */
   hourlyRateCents: z.optional(
-    z.nullable(inCents(z.number().int("Stundensatz in ganzen Cent").min(0, "Stundensatz nicht negativ").max(100_000_00, "Stundensatz: höchstens 100.000 €"))),
+    z.nullable(
+      inCents(
+        z
+          .number()
+          .int("Stundensatz ist kein gültiger Betrag.")
+          .min(0, "Stundensatz darf nicht negativ sein.")
+          .max(100_000_00, "Stundensatz darf höchstens 100.000,00 € sein."),
+      ),
+    ),
   ),
   /** Bankverbindung für neue Rechnungen und Angebote (#1887); null = Standard, fehlt = unverändert */
   bankverbindungId: z.optional(z.nullable(z.uuid())),

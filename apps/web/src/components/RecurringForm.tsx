@@ -223,27 +223,34 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
   const term = Number(v.paymentTermDays);
   const validDate = isRecurringCalendarDate(v.nextDate);
   const validTerm = Number.isInteger(term) && term >= 0 && term <= 120;
-  const calendarDateError = "Wähle einen Tag zwischen dem 01.01.0001 und dem 31.12.9999.";
+  const calendarDateError = (feld: string) => `${feld} muss zwischen dem 01.01.0001 und dem 31.12.9999 liegen.`;
   return {
     ...positionenFehler(lines),
-    name: v.name.trim() === "" ? "Trag eine Bezeichnung ein, etwa Wartungsvertrag Nordwerk." : null,
-    contact: v.contactId === "" ? "Wähle den Kunden." : null,
-    nextDate: validDate ? null : v.nextDate ? calendarDateError : "Wähle den Tag der nächsten Rechnung.",
+    name: v.name.trim() === "" ? "Bezeichnung fehlt." : null,
+    contact: v.contactId === "" ? "Kunde fehlt." : null,
+    nextDate: validDate ? null : v.nextDate ? calendarDateError("Nächste Rechnung am") : "Nächste Rechnung am fehlt.",
     endDate: !v.endDate
       ? null
       : !isRecurringCalendarDate(v.endDate)
-        ? calendarDateError
+        ? calendarDateError("Ende")
         : v.endDate < v.nextDate
-          ? "Wähle einen Tag ab der nächsten Rechnung."
+          ? "Ende darf nicht vor der nächsten Rechnung liegen."
           : null,
     term: !validTerm
-      ? "Trag das Zahlungsziel in ganzen Tagen von 0 bis 120 ein."
+      ? "Zahlungsziel in Tagen muss eine ganze Zahl zwischen 0 und 120 sein."
       : validDate && !invoiceRecurrenceDueDate(v.nextDate, term, null)
-        ? `${RECURRING_DUE_DATE_ERROR} Wähle ein kürzeres Zahlungsziel oder einen früheren Termin.`
+        ? RECURRING_DUE_DATE_ERROR
         : null,
     tax: taxIssues[0] ?? null,
-    exemption: v.taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption: v.taxTreatment === "steuerfrei" && !taxNote.trim() ? "Hinweis zur Steuerbefreiung fehlt." : null,
   };
+}
+
+/** Fehler der Anzahl bei „Alle X Monate/Jahre“; die Grenzen sind die von INVOICE_RECURRENCE_PATTERN (bis 9999-12) */
+function anzahlFehler(v: FormState): string {
+  const feld = v.interval === "years" ? "Anzahl Jahre" : "Anzahl Monate";
+  if (v.intervalCount.trim() === "") return `${feld} fehlt.`;
+  return `${feld} muss eine ganze Zahl zwischen 1 und ${v.interval === "years" ? "9.998" : "119.987"} sein.`;
 }
 
 /** Intervall, Terminvorschau und zugehörige Feldfehler der Vorlage */
@@ -253,12 +260,7 @@ function recurringScheduleState(v: FormState, lines: LineState[], kleinunternehm
   const schedule = recurrence && validDate ? invoiceRecurrenceSchedule(v.nextDate, recurrence, v.servicePeriod) : null;
   const fehler: Record<string, string | null> = {
     ...recurringErrors(v, lines, outgoingTaxIssues(v.taxTreatment, v.taxDetails, kleinunternehmer), taxNote),
-    recurrence:
-      recurrence === null
-        ? "Trag eine positive ganze Anzahl ein, die in den Kalender passt."
-        : validDate && !schedule?.nextDate
-          ? `${RECURRING_CALENDAR_ERROR} Wähle ein anderes Intervall oder Datum.`
-          : null,
+    recurrence: recurrence === null ? anzahlFehler(v) : validDate && !schedule?.nextDate ? RECURRING_CALENDAR_ERROR : null,
   };
   return { recurrence, schedule, fehler };
 }

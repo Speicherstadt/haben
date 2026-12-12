@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, MINDESTBESTAND_MAX, parseEuro, unterschreitung, type Cents, type Vorschau } from "@haben/core";
+import { formatDecimal, formatEuro, MINDESTBESTAND_MAX, parseEuro, unterschreitung, type Cents, type Vorschau } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useMemo, useState } from "react";
@@ -47,14 +47,14 @@ export function speicherMeldung(betrag: Cents | null, vorschau: Verlauf | null):
     : "Mindestbestand gespeichert. Der Kontostand bleibt im gewählten Horizont darüber.";
 }
 
-/** Eingabe des Felds: leer heißt kein Mindestbestand (betrag null); fehler sagt, was zu tun ist */
+/** Eingabe des Felds: leer heißt kein Mindestbestand (betrag null); fehler sagt, was nicht stimmt */
 export function mindestbestandEingabe(wert: string): { betrag: Cents | null; fehler: string | null } {
   if (wert.trim() === "") return { betrag: null, fehler: null };
   const betrag = parseEuro(wert);
-  if (betrag === null || betrag < 0) return { betrag: null, fehler: amountError("einen Betrag ab 0 €", 500_000, { optional: true }) };
+  if (betrag === null) return { betrag: null, fehler: "Mindestbestand ist kein gültiger Betrag." };
+  if (betrag < 0) return { betrag: null, fehler: "Mindestbestand darf nicht negativ sein." };
   // Dieselbe Grenze wie die Server-Funktion, damit die Meldung am Feld steht
-  if (betrag > MINDESTBESTAND_MAX)
-    return { betrag: null, fehler: amountError(`einen Betrag von 0 bis ${formatEuro(MINDESTBESTAND_MAX)}`, 500_000, { optional: true }) };
+  if (betrag > MINDESTBESTAND_MAX) return { betrag: null, fehler: `Mindestbestand darf höchstens ${formatEuro(MINDESTBESTAND_MAX)} sein.` };
   return { betrag, fehler: null };
 }
 

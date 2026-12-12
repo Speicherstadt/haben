@@ -17,7 +17,7 @@ export const kommunikationSchema = z
     z.object({
       art: z.enum(["email", "telefon", "webseite"]),
       zweck: z.string().trim(),
-      wert: z.string().trim().max(200, "Höchstens 200 Zeichen"),
+      wert: z.string().trim().max(200, "E-Mail, Telefon oder Webseite darf höchstens 200 Zeichen lang sein."),
     }),
   )
   .transform((liste) =>
@@ -39,15 +39,15 @@ export const kommunikationSchema = z
     });
     for (const art of Object.keys(KOMMUNIKATION_ZWECKE) as KommunikationArt[]) {
       if (liste.filter((eintrag) => eintrag.art === art).length > MAX_KOMMUNIKATION_JE_ART) {
-        ctx.addIssue({ code: "custom", message: `Höchstens ${MAX_KOMMUNIKATION_JE_ART} Einträge je Art` });
+        ctx.addIssue({ code: "custom", message: `Höchstens ${MAX_KOMMUNIKATION_JE_ART} Einträge je Art sind möglich.` });
       }
     }
   });
 
 function eintragProblem(eintrag: KommunikationEintrag): string | null {
   if (!Object.hasOwn(KOMMUNIKATION_ZWECKE[eintrag.art], eintrag.zweck)) return "Der Zweck passt nicht zur Art.";
-  if (eintrag.art === "email" && !z.email().safeParse(eintrag.wert).success) return "Keine gültige E-Mail-Adresse";
+  if (eintrag.art === "email" && !z.email().safeParse(eintrag.wert).success) return "E-Mail ist ungültig.";
   if (eintrag.art === "telefon") return telefonProblem(eintrag.wert);
-  if (eintrag.art === "webseite" && /\s/.test(eintrag.wert)) return "Die Webseite steht ohne Leerzeichen da, etwa www.beispiel.de";
+  if (eintrag.art === "webseite" && /\s/.test(eintrag.wert)) return "Webseite darf keine Leerzeichen enthalten.";
   return null;
 }

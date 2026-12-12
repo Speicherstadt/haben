@@ -196,7 +196,7 @@ test("Anfangsbestand (#2503): ohne ihn steht „Summe seit“ am Saldo, mit ihm 
   await expect(dialog.getByLabel("Stichtag")).toHaveValue(tagDavor.split("-").reverse().join("."));
   await dialog.getByLabel("Anfangsbestand").fill("12x");
   await dialog.getByRole("button", { name: "Speichern" }).click();
-  await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Trag den Stand am Stichtag ein, etwa 120,00/);
+  await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Anfangsbestand ist kein gültiger Betrag\./);
   await dialog.getByLabel("Anfangsbestand").fill("120,00");
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toBeHidden();

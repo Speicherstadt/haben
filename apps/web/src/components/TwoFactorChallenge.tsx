@@ -11,7 +11,11 @@ export function TwoFactorChallenge({ onSuccess, onBack }: { onSuccess: () => Pro
   const [code, setCode] = useState("");
   const { busy, notice, setNotice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
-    code: !code.trim() ? "Gib deinen Code ein." : !recovery && !/^\d{6}$/.test(code.trim()) ? "Gib den sechsstelligen Code ein." : null,
+    code: !code.trim()
+      ? `${recovery ? "Wiederherstellungscode" : "Authenticator-Code"} fehlt.`
+      : !recovery && !/^\d{6}$/.test(code.trim())
+        ? "Authenticator-Code muss 6 Ziffern haben."
+        : null,
   });
   async function submit(event: FormEvent) {
     event.preventDefault();

@@ -180,13 +180,15 @@ export function editorPayment(
   // Skonto kommt bei Überweisung in Euro in Frage.
   const skontoAllowed = kind === "rechnung" && !foreign && paymentMethod === "ueberweisung";
   const skonto = parseSkontoRows(skontoAllowed ? skontoRows : []);
-  const skontoIssue = !skonto.valid ? "Je Stufe einen Satz (z. B. 2) und eine Frist in Tagen angeben." : termValid ? skontoProblem(skonto.stufen, term) : null;
+  const skontoIssue = !skonto.valid ? "Skonto braucht je Stufe einen Satz und eine Frist in Tagen." : termValid ? skontoProblem(skonto.stufen, term) : null;
   const parsedDiscount = parseDiscount(discountText);
   const discount = parsedDiscount === "ungültig" ? null : parsedDiscount;
   // Optionale und alternative Positionen zählen nicht zur Summe, auch nicht für den Gesamtrabatt und den Zahlungsplan
   const counted = [...parsed.filter((l) => !quote || l.kind === null), ...deductionPreview].filter((l) => l.valid);
   const discountIssue =
-    parsedDiscount === "ungültig" ? "Rabatt als Prozent (z. B. 5 %) oder Betrag (z. B. 100,00)" : documentDiscountProblem(counted, discount);
+    parsedDiscount === "ungültig"
+      ? "Gesamtrabatt muss ein Prozentsatz über 0 bis 100 % oder ein Betrag über 0 sein."
+      : documentDiscountProblem(counted, discount);
   const previewTotals = previewTotalsOf(counted, grossPrices ? "brutto" : "netto", discountIssue ? null : discount, correctionBasis);
   const previewGross = previewTotals.gross;
   const kindIssue = quote ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind }))) : null;
@@ -230,28 +232,25 @@ export function editorFieldErrors(
   { validUntilOk, termValid }: ReturnType<typeof editorNumber>,
   payment: ReturnType<typeof editorPayment>,
 ): Record<string, string | null> {
-  const { advanceType, contactId, delivery, issueDate, kind, lines, paidOn, paidVia, quote, serviceFrom, taxTreatment, variant } = state;
+  const { advanceType, contactId, delivery, issueDate, kind, lines, paidOn, paidVia, quote, serviceFrom, taxTreatment, validUntil, variant } = state;
   const { alreadyPaid, skontoIssue, discountIssue, kindIssue, planIssue, taxIssues, taxNote } = payment;
   return {
     ...positionenFehler(lines),
-    issueDate: issueDate ? null : "Wähle das Datum.",
+    issueDate: issueDate ? null : `${quote ? "Angebotsdatum" : "Rechnungsdatum"} fehlt.`,
     // Ohne Kunden lässt sich ein Entwurf speichern, aber nicht festschreiben und nicht als PDF ausgeben
-    contact: contactId ? null : "Wähle den Kunden.",
+    contact: contactId ? null : "Kunde fehlt.",
     // Die Prüfung, ob die Teilleistung am Rechnungsdatum erbracht ist, bleibt beim Festschreiben am Server
-    serviceFrom:
-      kind === "rechnung" && variant === "abschlag" && advanceType === "teilleistung" && !serviceFrom
-        ? "Wähle den Tag, an dem die Teilleistung erbracht wurde."
-        : null,
-    validUntil: quote && !validUntilOk ? "Wähle, bis wann das Angebot gilt, frühestens ab seinem Datum." : null,
-    term: !quote && !alreadyPaid && !termValid ? "Trag das Zahlungsziel in ganzen Tagen von 0 bis 120 ein." : null,
-    paidVia: alreadyPaid && !paidVia.trim() ? "Gib den Zahlungsdienstleister oder „bar“ an." : null,
-    paidOn: alreadyPaid && !paidOn ? "Gib das Zahlungsdatum an." : null,
+    serviceFrom: kind === "rechnung" && variant === "abschlag" && advanceType === "teilleistung" && !serviceFrom ? "Leistung von fehlt." : null,
+    validUntil: quote && !validUntilOk ? (validUntil ? "Gültig bis darf nicht vor dem Angebotsdatum liegen." : "Gültig bis fehlt.") : null,
+    term: !quote && !alreadyPaid && !termValid ? "Zahlungsziel in Tagen muss eine ganze Zahl zwischen 0 und 120 sein." : null,
+    paidVia: alreadyPaid && !paidVia.trim() ? "Bezahlt über fehlt." : null,
+    paidOn: alreadyPaid && !paidOn ? "Bezahlt am fehlt." : null,
     skonto: skontoIssue,
     discount: discountIssue,
     kind: kindIssue,
     plan: planIssue ? "Zahlungsplan" : null,
     tax: taxIssues[0] ?? null,
-    exemption: taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption: taxTreatment === "steuerfrei" && !taxNote.trim() ? "Hinweis zur Steuerbefreiung fehlt." : null,
     ...deliveryErrors(delivery),
   };
 }

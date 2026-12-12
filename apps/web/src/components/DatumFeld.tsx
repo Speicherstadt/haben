@@ -1,6 +1,5 @@
-import { germanDay } from "@haben/core";
 import { type FocusEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { formatDateInput, inputError, parseDateInput } from "../lib/date-input.ts";
+import { formatDateInput, inputError, ohneZusatz, parseDateInput } from "../lib/date-input.ts";
 import { useTopLayer } from "../lib/use-top-layer.ts";
 import { FieldEnd, FieldIcon, fieldEndStyle } from "./FieldEnd.tsx";
 import { Icon } from "./Icon.tsx";
@@ -67,7 +66,7 @@ export function DatumFeld({
   const icons: ReactNode[] = leerbar && wert ? [<FieldIcon key="leeren" label="Datum leeren" icon="close" onClick={leeren} />] : [];
   // Liest das Dokument: nur bei offenem Kalender, nie auf dem Server
   const kalenderName = offen ? fieldNameOf(feld.id, feld["aria-label"]) || "Datum" : "";
-  const eingabe = useEigenerFehler(eingabeRef, wert, min, max, feld["aria-invalid"], onUngueltig);
+  const eingabe = useEigenerFehler(eingabeRef, wert, min, max, feld["aria-invalid"], onUngueltig, () => meldungsName(feld.id, feld["aria-label"]));
 
   useBeimZuruecksetzen(eingabeRef, () => {
     setStand(null);
@@ -209,6 +208,8 @@ function useEigenerFehler(
   max: string | undefined,
   formularMeldet: InputHTMLAttributes<HTMLInputElement>["aria-invalid"],
   onUngueltig?: (ungueltig: boolean) => void,
+  /** Name über dem Feld für die Meldung; liest das Dokument, deshalb erst, wenn die Meldung zu sehen ist */
+  feldName?: () => string,
 ) {
   /** Getippter Text, solange das Feld ihn hat oder er kein Datum ist */
   const [entwurf, setEntwurf] = useState<string | null>(null);
@@ -216,7 +217,7 @@ function useEigenerFehler(
   const [getippt, setGetippt] = useState(false);
   const [zeigen, setZeigen] = useState(false);
   const fehlerId = useId();
-  const eigener = getippt ? inputError(entwurf, wert, min, max, germanDay(new Date())) : null;
+  const eigener = getippt ? inputError(entwurf, wert, min, max, (zeigen && feldName?.()) || "Datum") : null;
   const fehler = zeigen && eigener && (entwurf !== null || !formularMeldet || formularMeldet === "false") ? eigener : null;
 
   // Hält das Absenden schon vor dem Verlassen auf: Enter im Feld schickt ab, ohne es zu verlassen
@@ -250,6 +251,17 @@ function useEigenerFehler(
       setZeigen(false);
     },
   };
+}
+
+/**
+ * Name über dem Feld für seine Meldung (DESIGN.md: Gesperrte Knöpfe): der sichtbare Text des Labels ohne Zusatz in
+ * Klammern wie „(optional)“; versteckter Text für Screenreader („Vertrag 2“) gehört nicht zum Namen
+ */
+function meldungsName(id: string | undefined, ariaLabel: string | undefined): string {
+  const label = ariaLabel === undefined && id ? document.getElementById(`${id}-label`) : null;
+  const kopie = label?.cloneNode(true) as HTMLElement | undefined;
+  for (const versteckt of kopie?.querySelectorAll(".visually-hidden") ?? []) versteckt.remove();
+  return ohneZusatz(kopie?.textContent ?? ariaLabel ?? "");
 }
 
 /** form.reset() setzt das Feld zurück, ohne ein Ereignis am Feld auszulösen: Dann zählt wieder defaultValue */

@@ -301,7 +301,9 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
       "Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig.",
     );
     expect(await verbindungen()).toEqual(vorher);
-    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "Bearer vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toThrow("ohne „Bearer“");
+    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "Bearer vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toThrow(
+      "API-Schlüssel darf kein „Bearer“ und keine Leerzeichen enthalten.",
+    );
   });
 
   it("listet die Verbindung ohne Schlüssel und trennt sie, die Umsätze bleiben", async () => {

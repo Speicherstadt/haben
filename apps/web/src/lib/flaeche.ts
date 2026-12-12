@@ -35,16 +35,17 @@ export function flaecheLesen(f: FlaecheText): { business: Millis; total: Millis 
 /** Fehler der Flächen; null, wenn sich daraus ein Privatanteil ergibt */
 export function flaecheFehler(f: FlaecheText): string | null {
   const gelesen = flaecheLesen(f);
-  if (!gelesen) return "Trag beide Flächen in qm ein, etwa 14,77 von 80,42.";
-  if (gelesen.business <= 0) return "Ohne betriebliche Fläche ist alles privat. Wähle dann als Kategorie Privatentnahme.";
-  if (gelesen.business >= gelesen.total) return "Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.";
-  if (flaechenSatz(gelesen).privat <= 0) return "Aufgerundet ist die Fläche ganz betrieblich. Entferne dann den Privatanteil.";
+  if (!gelesen) return "Betriebliche und ganze Fläche müssen Zahlen sein.";
+  if (gelesen.business <= 0) return "Betriebliche Fläche muss über 0 sein. Ist alles privat, gehört die Position in die Kategorie Privatentnahme.";
+  if (gelesen.business >= gelesen.total)
+    return "Betriebliche Fläche muss kleiner als die ganze sein. Ist alles betrieblich, gibt es keinen Privatanteil nach Fläche.";
+  if (flaechenSatz(gelesen).privat <= 0) return "Aufgerundet ist die Fläche ganz betrieblich; es bleibt kein Privatanteil.";
   return null;
 }
 
 /** Fehler der Unterzeile nach Fläche an ihrer Position: erst die Kategorie, dann die Flächen */
 export function flaecheZeileFehler(category: string, f: FlaecheText): string | null {
-  if (!flaecheMoeglich(category)) return `${flaecheZeileText(category)}. Entferne die Zeile.`;
+  if (!flaecheMoeglich(category)) return `${flaecheZeileText(category)}.`;
   return flaecheFehler(f);
 }
 

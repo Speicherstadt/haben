@@ -129,11 +129,11 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
   it("nimmt als ersten Tag in Haben nur einen Monatsersten oder den Anschaffungstag (#2714)", async () => {
     await expect(
       assets.createAsset(actor, { ...takeover, acquisitionDate: "2025-10-01", openingDate: "2025-12-31", openingBookValue: 114_000 }),
-    ).rejects.toThrow("Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.");
+    ).rejects.toThrow("Erster Tag in Haben muss der 01.01.2026 sein, nicht der 31.12.2025 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag.");
     // Beim Wechsel unter dem Jahr ist der Anschaffungstag der erste Tag in Haben
     const asset = await assets.createAsset(actor, { ...takeover, acquisitionDate: "2026-08-14", openingDate: "2026-08-14", openingBookValue: 1_200_000 });
     expect(asset.openingDate).toBe("2026-08-14");
-    await expect(assets.updateAsset(actor, asset.id, { name: "Passat", openingDate: "2026-12-31" })).rejects.toThrow("letzte Tag des Jahres");
+    await expect(assets.updateAsset(actor, asset.id, { name: "Passat", openingDate: "2026-12-31" })).rejects.toThrow("letzter Tag des Jahres");
   });
 
   it("gebuchte Anlage mit altem 31.12. bleibt in Bezeichnung und Notiz änderbar", async () => {
@@ -148,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
   it("Meldungen mit mehreren Gründen stehen ohne doppelten Punkt nebeneinander", async () => {
     const asset = await assets.createAsset(actor, { ...takeover, method: "sammelposten", cost: 90_000, usefulLifeMonths: null, openingBookValue: 60_000 });
     await expect(assets.updateAsset(actor, asset.id, { name: "Passat", cost: 120_000, openingDate: "2026-12-31" })).rejects.toThrow(
-      "Der 31.12.2026 ist der letzte Tag des Jahres: Nimm den 01.01.2027 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag, Sammelposten nur von 250,01 € bis 1.000 € netto.",
+      "Erster Tag in Haben muss der 01.01.2027 sein, nicht der 31.12.2026 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag, Sammelposten nur von 250,01 € bis 1.000 € netto.",
     );
   });
 

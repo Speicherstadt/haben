@@ -183,7 +183,7 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
       ]);
     // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
-    await expect(schriften().getByText("Bestätige die Lizenz")).toBeVisible();
+    await expect(schriften().getByText("Bestätigung der Lizenz fehlt.", { exact: true })).toBeVisible();
     await schriften().getByLabel("Die Lizenz der Schriften erlaubt das Einbetten in PDF-Dokumente").check();
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf

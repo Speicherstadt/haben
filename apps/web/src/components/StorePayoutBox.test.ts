@@ -144,7 +144,7 @@ describe("StorePayoutBox: Auswahl folgt dem Angebot (#1851)", () => {
     eingang().buchen();
     expect(gesendet).toEqual([]);
     const feld = eingang().partner!;
-    expect(feld.error).toBe("Wähle einen Gesellschafter.");
+    expect(feld.error).toBe("Gesellschafter fehlt.");
     (feld.onChange as (nummer: number) => void)(2);
     expect(eingang().partner?.error).toBeUndefined();
     eingang().buchen();

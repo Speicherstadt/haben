@@ -54,8 +54,8 @@ export function SchrittForm({ schritt, onSchritt, onAbbrechen }: { schritt: Offe
     error: fehler,
     check,
   } = useSubmitCheck({
-    tan: schritt.art === "tan" && !schritt.entkoppelt && !tan.trim() ? "Bitte die TAN eingeben." : null,
-    konten: schritt.art === "konten" && auswahl.length === 0 ? "Wähle mindestens ein Konto." : null,
+    tan: schritt.art === "tan" && !schritt.entkoppelt && !tan.trim() ? "TAN fehlt." : null,
+    konten: schritt.art === "konten" && auswahl.length === 0 ? "Mindestens ein Konto muss gewählt sein." : null,
   });
 
   /** Die Antwort an die Bank für diesen Schritt */

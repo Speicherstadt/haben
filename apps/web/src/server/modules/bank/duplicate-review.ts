@@ -63,11 +63,11 @@ export async function decideDuplicate(actor: string, input: DuplicateDecisionInp
 
 export async function markiereManuelleDublette(actor: string, input: ManuelleDubletteInput) {
   const { transactionId, originalId, requestId } = manuelleDubletteSchema.parse(input);
-  if (transactionId === originalId) throw new UserError("Wähle einen anderen Umsatz als Original.");
+  if (transactionId === originalId) throw new UserError("Original muss ein anderer Umsatz sein.");
   await withActor(actor, async (tx) => {
     const paare = await sperreUmsatzpaar(tx, transactionId, originalId);
     if (paare.length !== 2 || paare[0]!.accountId !== paare[1]!.accountId) {
-      throw new UserError("Wähle zwei Umsätze desselben Kontos.");
+      throw new UserError("Beide Umsätze müssen zum selben Konto gehören.");
     }
     const vorhandene = await tx
       .select({

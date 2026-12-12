@@ -22,11 +22,11 @@ export type Payslip = typeof schema.payslips.$inferSelect;
 
 const monthSchema = z.object({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) });
 
-export const abrechnenSchema = monthSchema.extend({ zahltag: z.iso.date("Zahltag im Format JJJJ-MM-TT") });
+export const abrechnenSchema = monthSchema.extend({ zahltag: z.iso.date("Zahltag fehlt.") });
 export const entwurfSchema = z.object({
   id: z.uuid(),
   /** Entgelt dieses Monats in Cent; ohne Angabe das Monatsgehalt aus den Stammdaten */
-  entgelt: inCents(z.number().int().min(1, "Entgelt fehlt").max(10_000_000_00)).nullable().default(null),
+  entgelt: inCents(z.number().int().min(1, "Entgelt dieses Monats fehlt.").max(10_000_000_00)).nullable().default(null),
 });
 export const festschreibenSchema = z.object({ id: z.uuid(), gegengeprueft: z.boolean().default(false) });
 export const stornoSchema = z.object({ id: z.uuid(), grund: z.string().trim().max(500).default("") });

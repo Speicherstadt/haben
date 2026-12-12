@@ -51,7 +51,7 @@ export const paymentPlanSchema = z.array(paymentPlanRowSchema).check(z.maxLength
 export const PLAN_TEMPLATES_MAX = 20;
 
 export const planTemplateSchema = z.object({
-  name: z.string().check(z.trim(), z.minLength(1, "Name der Vorlage fehlt"), z.maxLength(60)),
+  name: z.string().check(z.trim(), z.minLength(1, "Name der Vorlage fehlt."), z.maxLength(60)),
   rows: paymentPlanSchema,
 });
 

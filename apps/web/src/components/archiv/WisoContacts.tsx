@@ -14,7 +14,7 @@ export function WisoContacts() {
       id="wiso-contacts"
       title="WISO-Kontaktliste als PDF prüfen"
       label="WISO-Kontaktliste"
-      missing="Bitte eine WISO-Kontaktliste auswählen."
+      missing="WISO-Kontaktliste fehlt."
       submitLabel="Kontakte prüfen"
       read={read}
     >

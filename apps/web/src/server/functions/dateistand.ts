@@ -20,7 +20,7 @@ export const confirmLegacyWithoutFile = createServerFn({ method: "POST" })
 /** Rücknahme einer Bestätigung „ohne Datei“: neue Zeile mit Pflichtgrund, die Bestätigung bleibt stehen (#1317) */
 export const revokeLegacyConfirmation = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), reason: z.string().trim().min(1, "Bitte den Grund der Rücknahme angeben.").max(500) }))
+  .validator(z.object({ id: z.uuid(), reason: z.string().trim().min(1, "Grund der Rücknahme fehlt.").max(500) }))
   .handler(async ({ data, context }) => {
     await revokeFileConfirmation(context.user.id, data.id, data.reason);
     return { ok: true };

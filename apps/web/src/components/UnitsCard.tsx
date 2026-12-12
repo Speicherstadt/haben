@@ -28,14 +28,9 @@ export function UnitsCard({ units }: { units: UnitRow[] }) {
   // Dubletten und Zeichen ohne Belegschrift zeigt das Feld schon beim Tippen, Fehlendes erst beim Anlegen
   const issues = label.trim() ? unitLabelIssues(label, labels) : [];
   const { form, error, check } = useSubmitCheck({
-    label: label.trim() === "" ? "Gib die Bezeichnung ein." : issues.join(" · ") || null,
+    label: label.trim() === "" ? "Bezeichnung fehlt." : issues.join(" ") || null,
     // Codes nach UN/ECE Rec. 20/21 haben zwei oder drei Zeichen; ob es ihn gibt, prüft der Server gegen die Liste
-    code:
-      code.trim() === ""
-        ? "Gib den Code ein, ohne passenden C62."
-        : /^[A-Z0-9]{2,3}$/.test(code.trim())
-          ? null
-          : "Der Code hat zwei oder drei Zeichen, etwa MTK.",
+    code: code.trim() === "" ? "Code fehlt." : /^[A-Z0-9]{2,3}$/.test(code.trim()) ? null : "Code muss zwei oder drei Zeichen haben.",
   });
 
   const onSubmit = (event: FormEvent) => {

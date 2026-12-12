@@ -84,8 +84,8 @@ export type TaxRateInput = { empty: true } | { rate: BasisPoints } | { error: st
 export function parseTaxRate(text: string): TaxRateInput {
   if (text.trim().replace(/\s*%$/, "") === "") return { empty: true };
   const rate = parsePercent(text);
-  if (rate === null) return { error: "Eine Zahl wie 7,8 mit höchstens zwei Nachkommastellen." };
-  if (rate > CUSTOM_RATE_MAX) return { error: "Höchstens 25 %." };
+  if (rate === null) return { error: "Steuersatz muss eine Zahl mit höchstens zwei Nachkommastellen sein." };
+  if (rate > CUSTOM_RATE_MAX) return { error: "Steuersatz darf höchstens 25 % sein." };
   return { rate };
 }
 

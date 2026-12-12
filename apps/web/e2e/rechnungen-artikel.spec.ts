@@ -131,20 +131,20 @@ test("Eigene Einheiten: in den Einstellungen anlegen, im Artikel und in der Rech
   await expect(karte.getByLabel("Bezeichnung")).toHaveValue("");
   // Groß- und Kleinschreibung zählen nicht: neben m² kein M²
   await karte.getByLabel("Bezeichnung").fill("M²");
-  await expect(karte.getByText("Die Einheit „M²“ gibt es schon")).toBeVisible();
+  await expect(karte.getByText("Einheit „M²“ gibt es schon.")).toBeVisible();
   await karte.getByLabel("Bezeichnung").fill("");
   // Ohne Code nennt das Feld, was fehlt, statt den Knopf zu sperren (DESIGN.md, Gesperrte Knöpfe)
   await karte.getByLabel("Bezeichnung").fill("UE");
   await karte.getByRole("button", { name: "Einheit anlegen" }).click();
   await expect(karte.getByLabel("Code (UN/ECE Rec. 20)")).toBeFocused();
-  await expect(karte.getByText("Gib den Code ein, ohne passenden C62.")).toBeVisible();
+  await expect(karte.getByText("Code fehlt.", { exact: true })).toBeVisible();
   await karte.getByLabel("Code (UN/ECE Rec. 20)").fill("c62");
   await karte.getByRole("button", { name: "Einheit anlegen" }).click();
   await expect(karte.getByRole("status").filter({ hasText: "Einheit „UE“ angelegt." })).toBeVisible();
   await expect(karte.getByRole("row", { name: /UE\s+C62/ })).toBeVisible();
   // Eine feste Einheit lässt sich nicht noch einmal anlegen
   await karte.getByLabel("Bezeichnung").fill("std.");
-  await expect(karte.getByText("Die Einheit „std.“ gibt es schon")).toBeVisible();
+  await expect(karte.getByText("Einheit „std.“ gibt es schon.")).toBeVisible();
   await karte.getByLabel("Bezeichnung").fill("");
   // Archiviert steht m² nicht mehr zur Auswahl
   await karte.getByRole("row", { name: /m²/ }).getByRole("button", { name: "Archivieren" }).click();

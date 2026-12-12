@@ -26,8 +26,11 @@ export const externalSourceSchema = z.object({
   provider: z
     .string()
     .trim()
-    .regex(/^[a-z0-9][a-z0-9._-]{1,49}$/, "Anbieter: 2 bis 50 Zeichen, Kleinbuchstaben, Ziffern, Punkt, Binde- und Unterstrich, z. B. haben-ebay."),
-  externalAccountId: z.string().trim().min(1, "Trag die Kennung des Kontos beim Anbieter ein.").max(200),
+    .regex(
+      /^[a-z0-9][a-z0-9._-]{1,49}$/,
+      "Anbieter muss 2 bis 50 Zeichen lang sein und darf nur Kleinbuchstaben, Ziffern, Punkt, Binde- und Unterstrich enthalten.",
+    ),
+  externalAccountId: z.string().trim().min(1, "Kennung des Kontos beim Anbieter fehlt.").max(200),
   /** Erster Tag, den die Quelle liefert; ohne Angabe der Tag nach dem letzten Umsatz des Kontos, ohne Umsatz heute */
   cutoverDate: z.iso.date().optional(),
 });

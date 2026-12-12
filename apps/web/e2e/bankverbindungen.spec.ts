@@ -46,7 +46,7 @@ test("Zahlungskonto anlegen, am Kontakt bevorzugen, im Rechnungsentwurf wählen 
   await gehe(page, "/einstellungen?bereich=firma");
   await karte(page).getByRole("button", { name: "+ Zahlungskonto" }).click();
   await karte(page).getByRole("button", { name: "Zahlungskonto anlegen" }).click();
-  await expect(karte(page).getByLabel("IBAN")).toHaveAccessibleDescription(/Gib die IBAN ein/);
+  await expect(karte(page).getByLabel("IBAN")).toHaveAccessibleDescription(/IBAN fehlt\./);
   await karte(page).getByLabel("Bezeichnung").fill(BEZEICHNUNG);
   await karte(page).getByLabel("IBAN").fill("de02 1203 0000 0000 2020 51");
   await karte(page).getByLabel("Bank", { exact: true }).fill("Deutsche Kreditbank");

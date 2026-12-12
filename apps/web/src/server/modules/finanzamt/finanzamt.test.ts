@@ -133,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Nachrichten an das Finanzamt (Postgres)", () 
 
     it("prüft die Identifikationsnummer und speichert nur die Angaben, die ELSTER außerhalb der ESt braucht (#2739)", async () => {
       const a = { idnr: "86095742719", anrede: "Frau" as const, vorname: "Erika", name: "Muster", geburtsdatum: "1985-01-02" };
-      await expect(taxpayer.saveTaxpayer(actor, { a: { ...a, idnr: "12345678901" } })).rejects.toThrow(/Identifikationsnummer/);
+      await expect(taxpayer.saveTaxpayer(actor, { a: { ...a, idnr: "12345678901" } })).rejects.toThrow("Steuer-ID stimmt nicht (11 Ziffern mit Prüfziffer).");
       // Felder der Einkommensteuererklärung, die ein älterer Client noch schickt, fallen weg
       await taxpayer.saveTaxpayer(actor, { a: { ...a, idnr: "86 095 742 719", religion: "02" }, veranlagung: "zusammen" } as never);
       expect(await taxpayer.loadTaxpayer()).toEqual({ a });

@@ -70,7 +70,7 @@ export function AccentField({
           </button>
         ))}
       </div>
-      <Field label="Hex-Wert" hint="Form #RRGGBB" error={text.trim() && !hexAusEingabe(text) ? "Unvollständig, etwa #1D4E89" : undefined}>
+      <Field label="Hex-Wert" hint="Form #RRGGBB" error={text.trim() && !hexAusEingabe(text) ? "Hex-Wert ist unvollständig." : undefined}>
         {(control) => (
           <input
             {...control}

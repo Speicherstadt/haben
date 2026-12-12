@@ -23,14 +23,14 @@ export const externalReferenceSchema = z.object({
     .trim()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy"),
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform darf nur Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich enthalten."),
   /** Bestell- oder Vorgangsnummer auf der Plattform */
   externalId: z
     .string()
     .trim()
-    .min(1, "Bestellnummer fehlt")
+    .min(1, "Bestellnummer fehlt.")
     .max(100)
-    .regex(/^[^\p{Cc}]+$/u, "Bestellnummer ohne Steuerzeichen"),
+    .regex(/^[^\p{Cc}]+$/u, "Bestellnummer darf keine Steuerzeichen enthalten."),
 });
 
 export type ExternalReference = z.infer<typeof externalReferenceSchema>;

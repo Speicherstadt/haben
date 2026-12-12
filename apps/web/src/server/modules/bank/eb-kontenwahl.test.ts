@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
     await kontoAnlegen(GIRO, "Hausbank Giro");
     const r = await verbinden([giro, tagesgeld, ruecklage]);
     await expect(sync.chooseConnectionAccounts(ACTOR, r.connectionId, ["fremd-1"])).rejects.toThrow("Dieses Konto hat die Bank nicht freigegeben.");
-    await expect(sync.chooseConnectionAccounts(ACTOR, r.connectionId, [])).rejects.toThrow("Wähle mindestens ein Konto.");
+    await expect(sync.chooseConnectionAccounts(ACTOR, r.connectionId, [])).rejects.toThrow("Mindestens ein Konto muss gewählt sein.");
 
     const vorher = api.calls.length;
     const fertig = await sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(ruecklage)]);

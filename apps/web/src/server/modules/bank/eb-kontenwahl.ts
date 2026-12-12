@@ -133,7 +133,7 @@ export type Gespeichert = {
 export async function kontenSpeichern(tx: Tx, z: Zustimmung, uids: string[]): Promise<Gespeichert> {
   if (uids.some((uid) => !z.releasedAccounts.some((k) => k.uid === uid))) throw new BankError("Dieses Konto hat die Bank nicht freigegeben.");
   const gewaehlt = z.releasedAccounts.filter((k) => uids.includes(k.uid));
-  if (gewaehlt.length === 0) throw new BankError("Wähle mindestens ein Konto.");
+  if (gewaehlt.length === 0) throw new BankError("Mindestens ein Konto muss gewählt sein.");
   // Auch abgelaufene Zustimmungen ablösen, sonst stünde das Konto doppelt in der Liste
   const andere = await tx
     .select()

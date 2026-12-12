@@ -29,7 +29,7 @@ export function KontenwahlForm({
   const [auswahl, setAuswahl] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { form, error: fehler, check } = useSubmitCheck({ konten: auswahl.length === 0 ? "Wähle mindestens ein Konto." : null });
+  const { form, error: fehler, check } = useSubmitCheck({ konten: auswahl.length === 0 ? "Mindestens ein Konto muss gewählt sein." : null });
 
   useEffect(() => {
     laden({ data: id })

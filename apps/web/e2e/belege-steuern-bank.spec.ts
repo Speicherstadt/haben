@@ -99,8 +99,8 @@ test("Fremdwährung: Kurs von Hand mit der Monatsauswahl, fehlende Angaben stehe
   const monat = form.getByLabel("Monat", { exact: true });
   await form.getByRole("button", { name: "Kurs speichern" }).click();
   await expect(waehrung).toBeFocused();
-  await expect(waehrung).toHaveAccessibleDescription("Trag die Währung ein.");
-  await expect(monat).toHaveAccessibleDescription("Wähle den Monat.");
+  await expect(waehrung).toHaveAccessibleDescription("Währung fehlt.");
+  await expect(monat).toHaveAccessibleDescription("Monat fehlt.");
   await waehrung.fill("ISK");
   await monat.click();
   await page
@@ -488,8 +488,8 @@ test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus g
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   // Erstes Feld mit Fehler ist der Satz, und er sagt warum; der Restbuchwert darunter trägt seinen eigenen Fehler
   await expect(form.getByLabel("Abschreibungssatz in % (degressiv)")).toBeFocused();
-  await expect(form.getByLabel("Abschreibungssatz in % (degressiv)")).toHaveAccessibleDescription(/Höchstens 20 %/);
-  await expect(form.getByLabel("Restbuchwert zum Vortag (€)")).toHaveAccessibleDescription(/Trag den Restbuchwert ein/);
+  await expect(form.getByLabel("Abschreibungssatz in % (degressiv)")).toHaveAccessibleDescription(/Abschreibungssatz in % darf höchstens 20 % sein\./);
+  await expect(form.getByLabel("Restbuchwert zum Vortag (€)")).toHaveAccessibleDescription(/Restbuchwert zum Vortag fehlt\./);
 });
 
 test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft, Wechsel zur linearen", async () => {
@@ -498,8 +498,8 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   // Leer abgeschickt: die Fehler stehen an den Feldern, der Fokus in der Bezeichnung (DESIGN.md, Gesperrte Knöpfe)
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await expect(form.getByLabel("Bezeichnung")).toBeFocused();
-  await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription("Trag eine Bezeichnung ein.");
-  await expect(form.getByLabel("Anschaffungskosten netto (€)")).toHaveAccessibleDescription("Trag die Anschaffungskosten netto ein, etwa 1.200,00.");
+  await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription("Bezeichnung fehlt.");
+  await expect(form.getByLabel("Anschaffungskosten netto (€)")).toHaveAccessibleDescription("Anschaffungskosten netto fehlen.");
   await form.getByLabel("Bezeichnung").fill("Drehbank degressiv");
   await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
@@ -535,7 +535,7 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   const bestaetigung = angaben.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
   await sonderAfA.click();
   await expect(bestaetigung).toBeFocused();
-  await expect(bestaetigung).toHaveAccessibleDescription("Bestätige die Voraussetzungen für die Sonder-AfA.");
+  await expect(bestaetigung).toHaveAccessibleDescription("Bestätigung der Voraussetzungen für die Sonder-AfA fehlt.");
   await bestaetigung.check();
   await sonderAfA.click();
   await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
@@ -563,7 +563,7 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   // Der Restbuchwert zum 31.12. gehört zum 01.01.; sonst zählte der Dezember doppelt
   await expect(tag).toBeFocused();
-  await expect(tag).toHaveAccessibleDescription(/Der 31\.12\.2025 ist der letzte Tag des Jahres: Nimm den 01\.01\.2026/);
+  await expect(tag).toHaveAccessibleDescription(/Erster Tag in Haben muss der 01\.01\.2026 sein, nicht der 31\.12\.2025/);
   await tag.fill("2026-01-01");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
@@ -677,7 +677,7 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   const wert = form.getByLabel("Entnahmewert netto (€)");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await expect(wert).toBeFocused();
-  await expect(wert).toHaveAccessibleDescription(/Trag den Entnahmewert netto ein/);
+  await expect(wert).toHaveAccessibleDescription(/Entnahmewert netto fehlt\./);
   await wert.fill("800,00");
   const vorsteuer = form.getByRole("checkbox", { name: "Beim Kauf Vorsteuer gezogen" });
   await expect(vorsteuer).not.toBeChecked();
@@ -863,7 +863,7 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await panel.getByLabel("Bezugsjahr").fill("");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(panel.getByLabel("Bezugsjahr")).toBeFocused();
-  await expect(panel.getByLabel("Bezugsjahr")).toHaveAccessibleDescription("Trag das Bezugsjahr vierstellig ein, etwa 2025.");
+  await expect(panel.getByLabel("Bezugsjahr")).toHaveAccessibleDescription("Bezugsjahr muss vierstellig sein.");
   await expect(panel.getByText("Zugeordnet")).toHaveCount(0);
 
   // Eine Zahlung, zwei Teile: die Steuer für ein Vorjahr und der Verspätungszuschlag, beide zur Gewerbesteuer
@@ -909,13 +909,13 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   const restschuld = neu.getByLabel(/Restschuld bei Übernahme/);
   await restschuld.fill("12€50");
   await neu.getByRole("button", { name: "Darlehen anlegen" }).click();
-  await expect(neu.getByText("Trag die Restschuld ein, etwa 25.000,00, oder lass das Feld leer.")).toBeVisible();
+  await expect(neu.getByText("Restschuld ist kein gültiger Betrag.")).toBeVisible();
   await expect(restschuld).toBeFocused();
   await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toHaveCount(0);
   // Restschuld ohne Stichtag: Meldung am Stichtag statt der Ablehnung durch den Server
   await restschuld.fill("25.000,00");
   await neu.getByRole("button", { name: "Darlehen anlegen" }).click();
-  await expect(neu.getByText("Wähle den Stichtag der Restschuld.")).toBeVisible();
+  await expect(neu.getByText("Stichtag der Restschuld fehlt.")).toBeVisible();
   await expect(neu.getByLabel("Stichtag der Restschuld")).toBeFocused();
   await restschuld.fill("");
   await neu.getByRole("button", { name: "Darlehen anlegen" }).click();
@@ -1609,7 +1609,7 @@ test("Unbekannte Bank-CSV: Spalten zuordnen, importieren, der nächste Export ge
   await dialog.getByLabel("Konto", { exact: true }).selectOption("");
   await dialog.getByRole("button", { name: "4 Umsätze importieren" }).click();
   await expect(dialog.getByLabel("Konto", { exact: true })).toBeFocused();
-  await expect(dialog.getByText("Wähle das Konto, zu dem die Datei gehört.")).toBeVisible();
+  await expect(dialog.getByText("Konto fehlt.", { exact: true })).toBeVisible();
   await dialog.getByLabel("Konto", { exact: true }).selectOption({ label: "Konto ohne Format" });
   // Betrag statt Soll und Haben: die Spalte „Betrag“ ist leer, die Vorschau sagt es
   await dialog.getByLabel("Soll (Ausgänge)").selectOption("");
@@ -1722,7 +1722,7 @@ test("Wiederzuordnung: je Teil die aufgehobene Zuordnung wählen (#1454)", async
     await expect(bezuege).toHaveCount(2);
     await form.getByRole("button", { name: "Aufteilen und buchen" }).click();
     await expect(bezuege.first()).toBeFocused();
-    await expect(bezuege.first()).toHaveAccessibleDescription("Wähle die aufgehobene Zuordnung, zu der der Betrag gehört.");
+    await expect(bezuege.first()).toHaveAccessibleDescription("Aufgehobene Zuordnung fehlt.");
     for (const [i, datum] of aufhebungen.entries()) {
       const aufgehobenAm = datum.split("-").reverse().join(".");
       const auswahl = bezuege.nth(i);

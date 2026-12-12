@@ -55,14 +55,14 @@ test("MOCO: Subdomain und Schlüssel prüfen, danach verbunden mit dem Stand des
   await page.getByRole("radio", { name: "MOCO", exact: true }).check();
   const verbindung = page.getByRole("region", { name: "Verbindung zu MOCO" });
   await verbindung.getByRole("button", { name: "Prüfen und speichern" }).click();
-  await expect(verbindung.getByText("Trag die Subdomain deines MOCO-Kontos ein.")).toBeVisible();
-  await expect(verbindung.getByText("Trag den API-Schlüssel ein.")).toBeVisible();
+  await expect(verbindung.getByText("Subdomain fehlt.", { exact: true })).toBeVisible();
+  await expect(verbindung.getByText("API-Schlüssel fehlt.", { exact: true })).toBeVisible();
 
   // Ein zu kurzer Schlüssel scheitert schon in Haben, ohne Anfrage an MOCO
   await verbindung.getByLabel("Subdomain").fill("firma");
   await verbindung.getByLabel("API-Schlüssel").fill("zu-kurz");
   await verbindung.getByRole("button", { name: "Prüfen und speichern" }).click();
-  await expect(verbindung.getByText("Der API-Schlüssel ist zu kurz.")).toBeVisible();
+  await expect(verbindung.getByText("API-Schlüssel muss mindestens 20 Zeichen lang sein.")).toBeVisible();
 
   await abrufNachstellen();
   await gehe(page, "/archiv");

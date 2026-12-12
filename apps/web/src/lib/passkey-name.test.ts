@@ -51,19 +51,19 @@ describe("Namensvorschlag für einen Passkey (#2301)", () => {
 
 describe("Name eines Passkeys prüfen (#2301)", () => {
   it("getrimmt nicht leer", () => {
-    for (const name of ["", "   ", "\t\n", undefined, null, 42, ["Laptop"]]) expect(passkeyNameError(name)).toBe("Gib dem Passkey einen Namen.");
+    for (const name of ["", "   ", "\t\n", undefined, null, 42, ["Laptop"]]) expect(passkeyNameError(name)).toBe("Name fehlt.");
   });
 
   it("nur unsichtbare Zeichen gelten als leer, Steuerzeichen sind nicht erlaubt", () => {
-    for (const name of ["\u200b", "\u00a0\u3000", "\ufeff\u200d"]) expect(passkeyNameError(name)).toBe("Gib dem Passkey einen Namen.");
-    for (const name of ["Lap\u0000top", "Lap\ttop", "Handy\nalt"]) expect(passkeyNameError(name)).toBe("Der Name darf keine Steuerzeichen enthalten.");
+    for (const name of ["\u200b", "\u00a0\u3000", "\ufeff\u200d"]) expect(passkeyNameError(name)).toBe("Name fehlt.");
+    for (const name of ["Lap\u0000top", "Lap\ttop", "Handy\nalt"]) expect(passkeyNameError(name)).toBe("Name darf keine Steuerzeichen enthalten.");
     expect(passkeyNameError("Firefox auf Linux")).toBeNull();
   });
 
   it(`höchstens ${PASSKEY_NAME_MAX} Zeichen, Leerzeichen am Rand zählen nicht`, () => {
     expect(passkeyNameError("x".repeat(PASSKEY_NAME_MAX))).toBeNull();
     expect(passkeyNameError(`  ${"x".repeat(PASSKEY_NAME_MAX)}  `)).toBeNull();
-    expect(passkeyNameError("x".repeat(PASSKEY_NAME_MAX + 1))).toBe(`Der Name hat höchstens ${PASSKEY_NAME_MAX} Zeichen.`);
+    expect(passkeyNameError("x".repeat(PASSKEY_NAME_MAX + 1))).toBe(`Name darf höchstens ${PASSKEY_NAME_MAX} Zeichen lang sein.`);
   });
 
   it("ein normaler Name geht", () => {

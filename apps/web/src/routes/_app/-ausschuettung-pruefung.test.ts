@@ -1,4 +1,3 @@
-import { amountError } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { ausschuettungFehler } from "./-ausschuettung-pruefung.ts";
 
@@ -12,28 +11,30 @@ describe("Prüfung einer neuen Ausschüttung", () => {
 
   it("meldet jedes Feld für sich", () => {
     expect(ausschuettungFehler({ beschluss: "", auszahlungstag: "", geschaeftsjahr: "", betrag: "" })).toEqual({
-      beschluss: "Wähle das Datum des Beschlusses.",
+      beschluss: "Datum des Beschlusses fehlt.",
       auszahlungstag: null,
-      geschaeftsjahr: "Trag das Geschäftsjahr vierstellig ein, etwa 2025.",
-      betrag: amountError("einen Betrag über 0", 3_000_000),
+      geschaeftsjahr: "Geschäftsjahr muss vierstellig sein.",
+      betrag: "Ausschüttung brutto ist kein gültiger Betrag.",
     });
   });
 
   // Der Server nimmt beides an, sperrt dann aber „Beschluss buchen“ mit einem Hinweis (ausschuettungVorschlag); der Grund liegt im Formular
   it("Auszahlungstag nicht vor dem Beschluss", () => {
-    expect(ausschuettungFehler({ ...gut, auszahlungstag: "2026-03-14" }).auszahlungstag).toBe("Wähle einen Tag ab dem Beschluss.");
+    expect(ausschuettungFehler({ ...gut, auszahlungstag: "2026-03-14" }).auszahlungstag).toBe("Auszahlungstag darf nicht vor dem Beschluss liegen.");
     for (const auszahlungstag of ["", "2026-03-15", "2026-04-01"])
       expect(ausschuettungFehler({ ...gut, auszahlungstag }).auszahlungstag, auszahlungstag).toBeNull();
   });
 
   it("Geschäftsjahr nicht nach dem Jahr des Beschlusses", () => {
-    expect(ausschuettungFehler({ ...gut, geschaeftsjahr: "2027" }).geschaeftsjahr).toBe("Trag ein Geschäftsjahr bis 2026 ein, etwa 2025.");
+    expect(ausschuettungFehler({ ...gut, geschaeftsjahr: "2027" }).geschaeftsjahr).toBe("Geschäftsjahr darf höchstens 2026 sein.");
     expect(ausschuettungFehler({ ...gut, geschaeftsjahr: "2026" }).geschaeftsjahr).toBeNull();
     expect(ausschuettungFehler({ ...gut, beschluss: "", geschaeftsjahr: "2027" }).geschaeftsjahr).toBeNull();
   });
 
   it("Betrag: nicht lesbar, 0, negativ und über dem Höchstbetrag des Servers", () => {
-    for (const betrag of ["12€50", "0", "-100", "100.000.000.000,01"]) expect(ausschuettungFehler({ ...gut, betrag }).betrag, betrag).not.toBeNull();
+    expect(ausschuettungFehler({ ...gut, betrag: "12€50" }).betrag).toBe("Ausschüttung brutto ist kein gültiger Betrag.");
+    for (const betrag of ["0", "-100"]) expect(ausschuettungFehler({ ...gut, betrag }).betrag, betrag).toBe("Ausschüttung brutto muss über 0 sein.");
+    expect(ausschuettungFehler({ ...gut, betrag: "100.000.000.000,01" }).betrag).toBe("Ausschüttung brutto darf höchstens 100.000.000.000,00 sein.");
     expect(ausschuettungFehler({ ...gut, betrag: "100.000.000.000,00" }).betrag).toBeNull();
   });
 

@@ -30,15 +30,15 @@ export const inboxSettingsSchema = z
     host: z
       .string()
       .trim()
-      .min(1, "Server fehlt")
+      .min(1, "IMAP-Server fehlt.")
       .max(253)
-      .regex(/^[A-Za-z0-9.-]+$/, "Nur der Servername, z. B. imap.gmail.com"),
+      .regex(/^[A-Za-z0-9.-]+$/, "IMAP-Server darf nur den Servernamen enthalten."),
     port: z.number().int().min(1).max(65535),
     secure: z.boolean(),
-    username: z.string().trim().min(1, "Benutzername fehlt").max(320),
+    username: z.string().trim().min(1, "Benutzername fehlt.").max(320),
     /** leer: das gespeicherte Passwort behalten */
     password: z.string().max(500).optional(),
-    folder: z.string().trim().min(1, "Ordner fehlt").max(200).default("INBOX"),
+    folder: z.string().trim().min(1, "Ordner für Eingangsrechnungen fehlt.").max(200).default("INBOX"),
     /** Ordner für Ausgangsrechnungen aus Fremdsystemen; leer: aus */
     outboundFolder: z
       .string()
@@ -52,7 +52,7 @@ export const inboxSettingsSchema = z
       .max(200)
       .default([])
       .transform(normalizeSenders)
-      .refine((list) => list.every((entry) => /^[^\s,;<>]+$/.test(entry)), "Je Eintrag eine Adresse oder Domain ohne Leerzeichen"),
+      .refine((list) => list.every((entry) => /^[^\s,;<>]+$/.test(entry)), "Jeder Absender muss eine Adresse oder Domain ohne Leerzeichen sein."),
     /** Was nach dem Ablegen mit der Mail im Postfach geschieht */
     afterFetch: z.enum(["seen", "move", "delete"]).default("seen"),
     /** Zielordner bei „move“ */
@@ -66,18 +66,18 @@ export const inboxSettingsSchema = z
   })
   .refine((s) => s.afterFetch !== "move" || !!s.archiveFolder, {
     path: ["archiveFolder"],
-    message: "Zielordner fehlt",
+    message: "Zielordner fehlt.",
   })
   .refine(
     (s) => s.afterFetch !== "move" || !s.archiveFolder || ![s.folder, s.outboundFolder].some((f) => f?.toLowerCase() === s.archiveFolder?.toLowerCase()),
     {
       path: ["archiveFolder"],
-      message: "Der Zielordner muss ein anderer sein als Eingangs- und Ausgangsordner",
+      message: "Zielordner muss ein anderer sein als die Ordner für Eingangs- und Ausgangsrechnungen.",
     },
   )
   .refine((s) => !s.outboundFolder || s.outboundFolder.toLowerCase() !== s.folder.toLowerCase(), {
     path: ["outboundFolder"],
-    message: "Ausgangsordner und Eingangsordner müssen verschieden sein",
+    message: "Ordner für Ausgangsrechnungen muss ein anderer sein als der für Eingangsrechnungen.",
   });
 
 export type InboxSettingsInput = z.input<typeof inboxSettingsSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUSSTEHEND_TAGE, paypalFenster as abrufFenster, paypalNaechsterStart as naechsterAbrufStart } from "./paypal-regeln.ts";
+import { AUSSTEHEND_TAGE, paypalAbrufAbFehler, paypalFenster as abrufFenster, paypalNaechsterStart as naechsterAbrufStart } from "./paypal-regeln.ts";
 import { abrufFaellig } from "./regeln.ts";
 
 describe("naechsterAbrufStart", () => {
@@ -44,5 +44,14 @@ describe("abrufFenster", () => {
   it("beginnt nach Mitternacht in Deutschland nicht nach seinem Ende: Der Start ist der deutsche Tag, das Ende noch der UTC-Vortag", () => {
     // 0:30 Uhr in Berlin, in UTC noch der 19.: Der erste Start (today()) ist schon der 20.
     expect(abrufFenster("2026-11-20", new Date("2026-11-19T23:30:00Z"))).toEqual({ dateFrom: "2026-11-19", dateTo: "2026-11-19" });
+  });
+});
+
+describe("paypalAbrufAbFehler", () => {
+  it("nennt den frühesten Tag, den die Transaction Search noch liefert", () => {
+    expect(paypalAbrufAbFehler("2023-12-16", "2026-12-11")).toBe(
+      "Abruf ab darf nicht vor dem 17.12.2023 liegen. Ältere Umsätze kommen über den Aktivitätenexport (CSV).",
+    );
+    expect(paypalAbrufAbFehler("2023-12-17", "2026-12-11")).toBeNull();
   });
 });

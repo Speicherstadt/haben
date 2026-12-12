@@ -113,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Angebote (Postgres)", () => {
     const empty = await quotes.createQuoteDraft(actor, draft({ contactId: null, lines: [] }));
     expect(await quotes.quoteIssues(empty.id)).toEqual(["Kunde fehlt", "Keine Positionen", "Angebotssumme muss positiv sein"]);
     await expect(quotes.finalizeQuote(actor, empty.id)).rejects.toThrow(/Noch nicht bereit/);
-    await expect(quotes.createQuoteDraft(actor, draft({ validUntil: "2026-09-30" }))).rejects.toThrow(/mindestens bis/);
+    await expect(quotes.createQuoteDraft(actor, draft({ validUntil: "2026-09-30" }))).rejects.toThrow("Gültig bis darf nicht vor dem Angebotsdatum liegen.");
   });
 
   it("sperrt das festgeschriebene Angebot in der Datenbank, nur die Antwort darf sich ändern", async () => {

@@ -38,7 +38,7 @@ test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim
   const beschlussDatum = await dialog.getByLabel("Beschlusstag", { exact: true }).inputValue();
   await dialog.getByLabel("Alleingesellschafter", { exact: true }).fill("Erika Muster");
   await dialog.getByRole("button", { name: "PDF erstellen", exact: true }).click();
-  await expect(dialog.getByText("Bestätige die alleinige Beteiligung.")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Ich halte sämtliche Geschäftsanteile der GmbH." })).toHaveAccessibleDescription("Bestätigung fehlt.");
   await dialog.getByRole("checkbox", { name: "Ich halte sämtliche Geschäftsanteile der GmbH." }).check();
   await dialog.getByRole("checkbox", { name: "Ich habe den vollständigen Jahresabschluss und den Ergebnisvortrag geprüft." }).check();
   await page.setViewportSize({ width: 320, height: 812 });
@@ -80,7 +80,7 @@ test("Beschlussvorlage, unterschriebenes PDF und frühere Fassungen bleiben beim
     .setInputFiles({ name: "protokoll-neu.pdf", mimeType: "application/pdf", buffer: await scanSeite.pdf() });
   await upload.getByRole("checkbox").check();
   await upload.getByRole("button", { name: "Protokoll ablegen", exact: true }).click();
-  await expect(upload.getByText("Erläutere die weitere Fassung.")).toBeVisible();
+  await expect(upload.getByText("Grund der weiteren Fassung fehlt.")).toBeVisible();
   await upload.getByLabel("Grund der weiteren Fassung").fill("Besser lesbarer Scan");
   await upload.getByRole("button", { name: "Protokoll ablegen", exact: true }).click();
   await expect(upload).not.toBeVisible();

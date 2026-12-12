@@ -272,8 +272,8 @@ function LayoutUpload() {
   const [saved, setSaved] = useState(0);
   const [approving, setApproving] = useState<{ source: string; packages: string[] } | null>(null);
   const { form, error, check } = useSubmitCheck({
-    name: name.trim() === "" ? "Trag einen Namen für das Layout ein." : null,
-    file: file ? null : "Wähle die Typst-Datei.",
+    name: name.trim() === "" ? "Name fehlt." : null,
+    file: file ? null : "Typst-Datei fehlt.",
   });
 
   const send = async (source: string, approve?: string[]) => {

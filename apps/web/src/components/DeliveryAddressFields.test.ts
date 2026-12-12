@@ -41,7 +41,7 @@ describe("deliveryAddressInput und deliveryErrors", () => {
 
   it("meldet Fehler an den Feldern nur für diesen Beleg, bei einer gespeicherten an der Auswahl", () => {
     const leer = { ...deliveryValues(LAGER), ort: "" };
-    expect(deliveryErrors(leer)).toMatchObject({ deliveryOrt: expect.any(String), deliveryGespeichert: null });
+    expect(deliveryErrors(leer)).toMatchObject({ deliveryOrt: "Ort fehlt.", deliveryGespeichert: null });
     expect(deliveryErrors({ ...leer, art: "gespeichert" })).toMatchObject({ deliveryOrt: null, deliveryGespeichert: expect.stringMatching(/unvollständig/) });
     expect(Object.values(deliveryErrors({ ...leer, art: "kunde" })).every((e) => e === null)).toBe(true);
   });

@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Lastschriftmandate am Kontakt (Postgres,
   });
 
   it("meldet einen Tag, den es nicht gibt, als Eingabefehler statt als internen Fehler", async () => {
-    await expect(mandates.createMandate(actor, contactId, input({ signedOn: "2026-02-30" }), "2026-11-09")).rejects.toThrow(/Datum/);
+    await expect(mandates.createMandate(actor, contactId, input({ signedOn: "2026-02-30" }), "2026-11-09")).rejects.toThrow("Unterschrieben am fehlt.");
   });
 
   it("prüft IBAN, Referenz und Daten", async () => {

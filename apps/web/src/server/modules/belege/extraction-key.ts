@@ -13,7 +13,7 @@ import { db, schema } from "../../db/index.ts";
 export const extractionKeySchema = z
   .string()
   .trim()
-  .regex(/^sk-ant-[A-Za-z0-9_-]+$/, "Ein Schlüssel der Anthropic-API beginnt mit sk-ant- und hat keine Leerzeichen.")
+  .regex(/^sk-ant-[A-Za-z0-9_-]+$/, "Anthropic-API-Schlüssel muss mit sk-ant- beginnen und darf keine Leerzeichen enthalten.")
   .max(500);
 
 export async function loadExtractionKey(): Promise<string | null> {

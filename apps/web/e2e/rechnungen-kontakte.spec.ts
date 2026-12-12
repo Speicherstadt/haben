@@ -530,7 +530,7 @@ test("Kontakt: Land aus der Liste, Adresszusatz und PLZ je Land (#914)", async (
   await expect(plz).toHaveAttribute("inputmode", "numeric");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(plz).toBeFocused();
-  await expect(plz).toHaveAccessibleDescription("Eine deutsche PLZ hat fünf Ziffern, etwa 93047.");
+  await expect(plz).toHaveAccessibleDescription("PLZ muss 5 Ziffern haben.");
 
   // Nach Name gesucht; mit den Niederlanden ist die PLZ frei und der Fehler verschwindet
   const land = page.getByRole("combobox", { name: "Land", exact: true });
@@ -577,7 +577,7 @@ test("Kontakt mit beiden Rollen trägt DATEV-Debitor und -Kreditor, eine vergebe
   await weitereAngabenOeffnen(page);
   await page.getByLabel("DATEV-Debitor").fill("70087");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-  await expect(page.getByText("Debitor: 10000 bis 69999 (fünfstellig, nach DATEV-Kontenrahmen)")).toBeVisible();
+  await expect(page.getByText("DATEV-Debitor muss zwischen 10000 und 69999 liegen.")).toBeVisible();
   await page.getByLabel("DATEV-Debitor").fill("10042");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByText("Debitor 10042 hat schon „Musterpartner GmbH“.")).toBeVisible();
@@ -598,7 +598,7 @@ test("Kontakt: Weitere Angaben sind zu und zeigen Gesetztes, ein Fehler darin kl
 
   // Der Fehler steht im zugeklappten Bereich: Er klappt auf
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
-  await expect(page.getByText("Debitor: 10000 bis 69999 (fünfstellig, nach DATEV-Kontenrahmen)")).toBeVisible();
+  await expect(page.getByText("DATEV-Debitor muss zwischen 10000 und 69999 liegen.")).toBeVisible();
   await expect(bereich).toHaveJSProperty("open", true);
 
   // Zugeklappt gespeichert, sind die Werte da
@@ -842,7 +842,7 @@ test("Teilleistung ohne Leistungsdatum: Entwurf speichern nennt das Feld (Review
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   // Bisher hielt der Browser über required an; mit noValidate nennt useSubmitCheck das Feld
   await expect(page.getByLabel("Leistung von", { exact: true })).toBeFocused();
-  await expect(page.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription(/Teilleistung/);
+  await expect(page.getByLabel("Leistung von", { exact: true })).toHaveAccessibleDescription(/Leistung von fehlt\./);
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
@@ -854,7 +854,7 @@ test("Festschreiben ohne Kunden nennt den Kunden am Feld statt der Rückfrage (R
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
-  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveAccessibleDescription("Wähle den Kunden.");
+  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveAccessibleDescription("Kunde fehlt.");
 });
 
 test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunden, Festschreiben schon", async () => {
@@ -892,12 +892,12 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   // Ein Entwurf darf ohne Kunden gespeichert werden: der Kunde ist dabei kein Fehler, nur das Zahlungsziel
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(ziel).toBeFocused();
-  await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
+  await expect(ziel).toHaveAccessibleDescription(/Zahlungsziel in Tagen muss eine ganze Zahl zwischen 0 und 120 sein\./);
   await expect(kunde).not.toHaveAttribute("aria-invalid", "true");
-  await expect(kunde).not.toHaveAccessibleDescription(/Wähle den Kunden/);
+  await expect(kunde).not.toHaveAccessibleDescription(/Kunde fehlt/);
   // Festschreiben braucht den Kunden: jetzt steht er am Feld
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
-  await expect(kunde).toHaveAccessibleDescription("Wähle den Kunden.");
+  await expect(kunde).toHaveAccessibleDescription("Kunde fehlt.");
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
@@ -912,7 +912,7 @@ test("Zahlungsziel mit unvollständiger negativer Zahl bleibt ungültig", async 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await expect(ziel).toBeFocused();
-  await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
+  await expect(ziel).toHaveAccessibleDescription(/Zahlungsziel in Tagen muss eine ganze Zahl zwischen 0 und 120 sein\./);
 });
 
 test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen Kunden direkt anlegen", async () => {
@@ -923,7 +923,7 @@ test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen
   expect(await kunde.evaluate((feld: HTMLInputElement) => feld.validity.valueMissing)).toBe(true);
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(kunde).toBeFocused();
-  await expect(kunde).toHaveAccessibleDescription(/Wähle den Kunden\./);
+  await expect(kunde).toHaveAccessibleDescription(/Kunde fehlt\./);
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend\/neu$/);
 
   // Suche nach Name; nur Kunden stehen zur Auswahl
@@ -1539,7 +1539,7 @@ test("Lieferanschriften am Kontakt: anlegen mit Vorgabe, im Entwurf wählen, als
   await hinzufuegen.click();
   await karte.getByRole("button", { name: "Lieferanschrift anlegen" }).click();
   await expect(karte.getByLabel("Empfänger")).toBeFocused();
-  await expect(karte.getByText("Trag den Ort der Lieferanschrift ein.")).toBeVisible();
+  await expect(karte.getByText("Ort fehlt.", { exact: true })).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
   // Die erste ist gleich die Vorgabe
   await expect(karte.getByLabel("Vorgabe für neue Belege")).toBeChecked();

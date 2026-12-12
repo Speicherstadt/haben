@@ -244,7 +244,7 @@ export const saveVatDraft = createServerFn({ method: "POST" })
         // Im ERiC-Schema nie negativ (GanzzahlNichtNeg)
         kz50: inCents(z.number().int().min(0, "Kz 50 ist nie negativ.").max(KENNZAHL_GRENZE)).default(0),
         kz39: centsSchema.default(0),
-        reason: z.string().trim().min(10, "Bitte begründen, warum von den berechneten Werten abgewichen wird (mindestens 10 Zeichen).").max(1000),
+        reason: z.string().trim().min(10, "Begründung der Abweichung muss mindestens 10 Zeichen lang sein.").max(1000),
       }),
     ]),
   )
@@ -307,7 +307,7 @@ export const saveVatFrequency = createServerFn({ method: "POST" })
 
 const yearSchema = z.number().int().min(2000).max(2100);
 /** Sondervorauszahlung in Cent, volle Euro (Kz 38) */
-const svzSchema = inCents(z.number().int().min(0).max(1_000_000_000_00).multipleOf(100, "Sondervorauszahlung in vollen Euro")).nullable();
+const svzSchema = inCents(z.number().int().min(0).max(1_000_000_000_00).multipleOf(100, "Sondervorauszahlung muss ein Betrag in vollen Euro sein.")).nullable();
 
 /** Antrag auf Dauerfristverlängerung bzw. Anmeldung der Sondervorauszahlung (USt 1 H) prüfen oder übermitteln */
 export const submitVatDauerfrist = createServerFn({ method: "POST" })
@@ -350,8 +350,8 @@ export const fileVatReturnElsewhere = createServerFn({ method: "POST" })
     const fields = z
       .object({
         id: z.uuid(),
-        filedOn: z.iso.date("Bitte den Tag der Abgabe angeben."),
-        transferTicket: z.string().trim().min(1, "Bitte das Transferticket angeben.").max(64),
+        filedOn: z.iso.date("Tag der Abgabe fehlt."),
+        transferTicket: z.string().trim().min(1, "Transferticket fehlt.").max(64),
         kz83: z.coerce.number().int().pipe(centsSchema),
       })
       .safeParse(Object.fromEntries(["id", "filedOn", "transferTicket", "kz83"].map((k) => [k, data.get(k)])));

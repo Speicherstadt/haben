@@ -16,6 +16,6 @@ export type NachDemBuchen = (tx: Tx, invoiceId: string) => Promise<void>;
 export const fremdNummerSchema = z
   .string()
   .trim()
-  .min(1, "Rechnungsnummer fehlt")
+  .min(1, "Rechnungsnummer fehlt.")
   .max(100)
-  .regex(/^[^\p{Cc}/\x5c]+$/u, "Rechnungsnummer ohne Steuerzeichen, Schrägstrich und Rückstrich");
+  .regex(/^[^\p{Cc}/\x5c]+$/u, "Rechnungsnummer darf keine Steuerzeichen, Schrägstriche oder Rückstriche enthalten.");

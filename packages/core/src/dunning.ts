@@ -1,5 +1,5 @@
 import { BASE_RATE_LIMITS } from "./base-rate.ts";
-import { amountError, type BasisPoints, type Cents, formatEuro, parseEuro } from "./money.ts";
+import { type BasisPoints, type Cents, formatEuro, parseEuro } from "./money.ts";
 import { formatPercent, parsePercent } from "./skonto.ts";
 
 /** Mahnstufen; nach der letzten Mahnung bleibt nur Inkasso oder Mahnbescheid */
@@ -39,12 +39,16 @@ export type CustomerType = keyof typeof DEFAULT_INTEREST_MARKUP;
 /** Höchste Mahngebühr je Mahnung; Grenze der Eingabe, keine gesetzliche */
 export const MAX_DUNNING_FEE: Cents = 100_000;
 
-/** Fehler der eingegebenen Mahngebühr als Satz für das Feld, null wenn sie stimmt; leer heißt keine Gebühr */
-export function dunningFeeError(text: string): string | null {
+/**
+ * Fehler der eingegebenen Mahngebühr als Satz für das Feld, null wenn sie stimmt; leer heißt keine Gebühr. `feld` ist der
+ * Name über dem Feld.
+ */
+export function dunningFeeError(text: string, feld = "Mahngebühr"): string | null {
   if (text.trim() === "") return null;
   const cents = parseEuro(text);
-  if (cents === null || cents < 0) return amountError("die Mahngebühr", 500, { optional: true });
-  return cents > MAX_DUNNING_FEE ? `Die Mahngebühr beträgt höchstens ${formatEuro(MAX_DUNNING_FEE)}.` : null;
+  if (cents === null) return `${feld} ist kein gültiger Betrag.`;
+  if (cents < 0) return `${feld} darf nicht negativ sein.`;
+  return cents > MAX_DUNNING_FEE ? `${feld} darf höchstens ${formatEuro(MAX_DUNNING_FEE)} sein.` : null;
 }
 
 /** Eingegebener Basiszinssatz in Basispunkten: wie jedes Prozentfeld über parsePercent, aber auch negativ (§ 247 BGB) */
@@ -56,9 +60,9 @@ export function parseBaseRate(text: string): BasisPoints | null {
 export function baseRateError(text: string): string | null {
   if (text.trim() === "") return null;
   const rate = parseBaseRate(text);
-  if (rate === null) return "Trag den Basiszinssatz in Prozent ein, etwa 1,27 oder -0,88, oder lass das Feld leer.";
+  if (rate === null) return "Basiszinssatz muss eine Zahl mit höchstens zwei Nachkommastellen sein.";
   if (rate < BASE_RATE_LIMITS.min || rate > BASE_RATE_LIMITS.max) {
-    return `Trag einen Basiszinssatz von ${formatPercent(BASE_RATE_LIMITS.min)} bis ${formatPercent(BASE_RATE_LIMITS.max)} ein oder lass das Feld leer.`;
+    return `Basiszinssatz muss zwischen ${formatPercent(BASE_RATE_LIMITS.min)} und ${formatPercent(BASE_RATE_LIMITS.max)} liegen.`;
   }
   return null;
 }

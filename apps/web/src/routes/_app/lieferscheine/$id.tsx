@@ -150,8 +150,8 @@ function entwurfFehler(
 ) {
   return Object.fromEntries([
     ["issueDate", datumFehler(werte.issueDate, min, max)],
-    ["deliveryDate", datumFehler(werte.deliveryDate, min, max)],
-    ...werte.parsed.map((q, i) => [`q${i}`, q === null ? "Menge als Zahl, etwa 2 oder 0,5." : null]),
+    ["deliveryDate", datumFehler(werte.deliveryDate, min, max, "Lieferdatum")],
+    ...werte.parsed.map((q, i) => [`q${i}`, q === null ? "Menge muss eine Zahl sein." : null]),
     // Wie der Server: Positionstext und Zusatztext zusammen höchstens LINE_DETAIL_MAX Zeichen
     ...werte.lines.map((line, i) => [`z${i}`, zusatzFehler(line, werte.zusatz[i] ?? "")]),
     ...Object.entries(deliveryErrors(werte.delivery)),

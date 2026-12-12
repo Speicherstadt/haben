@@ -101,7 +101,7 @@ function NewOwnAccountForm({ overview, busy, run }: { overview: Overview; busy: 
   const kontenrahmen: Kontenrahmen = overview.kontenrahmen;
   const parentInfo = overview.parents.find((p) => p.value === parent);
   const pruefung = useSubmitCheck({
-    parent: parent === "" ? "Wähle die Elternkategorie." : null,
+    parent: parent === "" ? "Elternkategorie fehlt." : null,
     account: ownAccountNumberProblem({ kontenrahmen, account, parentCategory: parent === "" ? null : parent }),
     name: ownAccountNameProblem(name),
   });

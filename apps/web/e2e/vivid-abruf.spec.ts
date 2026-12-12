@@ -90,7 +90,7 @@ test("verlangt den Schlüssel im Formular, bevor Haben Vivid fragt", async () =>
   await expect(formular()).toBeHidden();
   await karte().getByText("Vivid Business", { exact: true }).click();
   await formular().getByRole("button", { name: "Verbinden" }).click();
-  await expect(formular().getByText("Der API-Schlüssel fehlt.")).toBeVisible();
+  await expect(formular().getByText("API-Schlüssel fehlt.", { exact: true })).toBeVisible();
   await expect(formular().getByLabel("API-Schlüssel")).toBeFocused();
   expect(api.anfragen).toHaveLength(0);
 });

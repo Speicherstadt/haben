@@ -20,7 +20,7 @@ export function steuerWahlFuer(options: SteuerOptionen, bookingDate: string): St
 }
 
 /** Fehler am Bezugsjahr, solange `steuerangabe` null liefert */
-export const BEZUGSJAHR_FEHLER = "Trag das Bezugsjahr vierstellig ein, etwa 2025.";
+export const BEZUGSJAHR_FEHLER = "Bezugsjahr muss vierstellig sein.";
 
 /** Steuerangabe für den Server; null, solange das Bezugsjahr keine Jahreszahl ist */
 export function steuerangabe(wahl: SteuerWahl): { art: Steuerart; jahr: number; posten: SteuerPosten } | null {

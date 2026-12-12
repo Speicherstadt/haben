@@ -88,8 +88,8 @@ export const vermerkeZmAbgabeFn = createServerFn({ method: "POST" })
       .object({
         year: z.coerce.number().pipe(quarterSchema.shape.year),
         month: z.coerce.number().pipe(quarterSchema.shape.month),
-        filedOn: z.iso.date("Bitte den Tag der Abgabe angeben."),
-        kennung: z.string().trim().min(1, "Bitte das Transferticket oder die Vorgangsnummer angeben.").max(ZM_KENNUNG_MAX),
+        filedOn: z.iso.date("Tag der Abgabe fehlt."),
+        kennung: z.string().trim().min(1, "Transferticket oder Vorgangsnummer fehlt.").max(ZM_KENNUNG_MAX),
         zeilen: z.array(zeileSchema).max(10_000),
       })
       .safeParse({ ...Object.fromEntries(["year", "month", "filedOn", "kennung"].map((k) => [k, data.get(k)])), zeilen });

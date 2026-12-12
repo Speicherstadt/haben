@@ -92,12 +92,12 @@ export const exchangeRateSchema = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD")
-    .refine((c) => c !== "EUR", "Für Euro gibt es keinen Kurs"),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat als JJJJ-MM"),
+    .regex(CURRENCY_CODE, "Währung muss ein dreistelliger Code sein.")
+    .refine((c) => c !== "EUR", "Für Euro gibt es keinen Kurs."),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat ist ungültig."),
   rate: z.string().transform((value, ctx) => {
     const rate = parseExchangeRate(value);
-    if (!rate) ctx.addIssue({ code: "custom", message: "Kurs ungültig, z. B. 1,0812" });
+    if (!rate) ctx.addIssue({ code: "custom", message: "Kurs ist ungültig." });
     return rate ?? "";
   }),
 });

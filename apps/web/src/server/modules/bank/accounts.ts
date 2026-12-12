@@ -18,14 +18,14 @@ export const normalizeIban = (iban: string) => iban.replace(/\s/g, "").toUpperCa
 const purposeSchema = z.enum(["geschaeft", "steuer", "ruecklage", "privat"]);
 
 export const accountSchema = z.object({
-  name: z.string().trim().min(1, "Name fehlt").max(100),
+  name: z.string().trim().min(1, "Name fehlt.").max(100),
   purpose: purposeSchema.default("geschaeft"),
   iban: z
     .string()
     .transform(normalizeIban)
     // Wie das Zahlungskonto (bankverbindungSchema): Form und Prüfziffer nach ISO 13616. Nur der Dialog läuft über dieses
     // Schema; Import und Abruf legen Konten über accountForIban an, dort bleibt die Prüfung beim Import der Datei.
-    .refine(isValidIban, "IBAN ist ungültig (Prüfziffer oder Länge)"),
+    .refine(isValidIban, "IBAN stimmt nicht (Prüfziffer oder Länge)."),
   /** Eigenes Bank-Sachkonto (#1853); ohne Angabe die Bank 1200 bzw. 1800 */
   bankLedgerIndex: bankLedgerIndexSchema.default(null),
 });
@@ -175,7 +175,7 @@ export async function updateAccount(actor: string, input: z.infer<typeof account
 
 export const providerAccountSchema = z
   .object({
-    name: z.string().trim().min(1, "Name fehlt").max(100),
+    name: z.string().trim().min(1, "Name fehlt.").max(100),
     provider: z.enum(PAYMENT_PROVIDER_KEYS),
     marketplace: z.string().trim().max(40).optional(),
     /** Bank-Sachkonto statt Verrechnungskonto (#1852 in #1853); ohne Angabe das Verrechnungskonto */
@@ -183,8 +183,8 @@ export const providerAccountSchema = z
   })
   .superRefine((value, ctx) => {
     if (value.provider === "amazon") {
-      if (!value.marketplace) ctx.addIssue({ code: "custom", path: ["marketplace"], message: "Bitte den Marktplatz wählen." });
-      else if (!AMAZON_MARKETPLACES.includes(value.marketplace)) ctx.addIssue({ code: "custom", path: ["marketplace"], message: "Unbekannter Marktplatz." });
+      if (!value.marketplace) ctx.addIssue({ code: "custom", path: ["marketplace"], message: "Marktplatz fehlt." });
+      else if (!AMAZON_MARKETPLACES.includes(value.marketplace)) ctx.addIssue({ code: "custom", path: ["marketplace"], message: "Marktplatz ist unbekannt." });
     } else if (value.marketplace) {
       ctx.addIssue({ code: "custom", path: ["marketplace"], message: "Ein Marktplatz gehört nur zu Amazon." });
     }

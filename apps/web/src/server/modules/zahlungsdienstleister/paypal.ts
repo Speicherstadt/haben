@@ -4,8 +4,7 @@ import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { eventKey } from "../bank/index.ts";
 import type { PspAdapter } from "./adapter.ts";
-import { MAX_RUECKBLICK_TAGE, paypalFenster, paypalNaechsterStart } from "./paypal-regeln.ts";
-import { minusDays } from "./regeln.ts";
+import { paypalAbrufAbFehler, paypalFenster, paypalNaechsterStart } from "./paypal-regeln.ts";
 
 /*
  * Adapter für die Transaction Search von PayPal (#1512, #1729).
@@ -118,11 +117,11 @@ export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
   zugangAusEingabe(eingabe, config, bisher) {
     const clientId = eingabe.clientId?.trim();
     const clientSecret = eingabe.clientSecret?.trim();
-    if (Boolean(clientId) !== Boolean(clientSecret)) throw new PayPalError("Client-ID und Secret gehören zusammen: Trage beide ein oder keines.", AM_ZUGANG);
+    if (Boolean(clientId) !== Boolean(clientSecret)) throw new PayPalError("Client-ID und Secret gehören zusammen; eines davon fehlt.", AM_ZUGANG);
     if (!clientId || !clientSecret) {
       if (!bisher) throw new PayPalError("Client-ID und Secret der PayPal-App fehlen.", AM_ZUGANG);
       if (bisher.config.sandbox !== config.sandbox) {
-        throw new PayPalError("Live und Sandbox haben verschiedene Zugangsdaten: Trage die Client-ID und das Secret der gewählten Umgebung ein.", AM_ZUGANG);
+        throw new PayPalError("Client-ID und Secret der gewählten Umgebung fehlen; Live und Sandbox haben verschiedene Zugangsdaten.", AM_ZUGANG);
       }
       return null;
     }
@@ -137,12 +136,7 @@ export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
       throw new PayPalError(`PayPal nimmt die Zugangsdaten nicht an: ${error instanceof Error ? error.message : String(error)}`, amZugang ? AM_ZUGANG : {});
     }
   },
-  einstellungFehler({ fetchFrom }, heute) {
-    if (fetchFrom < minusDays(heute, MAX_RUECKBLICK_TAGE)) {
-      return "PayPal liefert Transaktionen nur für die letzten drei Jahre. Ältere Umsätze kommen über den Aktivitätenexport (CSV).";
-    }
-    return null;
-  },
+  einstellungFehler: ({ fetchFrom }, heute) => paypalAbrufAbFehler(fetchFrom, heute),
   fenster: paypalFenster,
   async holen(zugang, config, { accountId, dateFrom, dateTo, now }) {
     const transactions = await clientFor(zugang, config).transactions(dateFrom, dateTo);

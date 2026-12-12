@@ -89,6 +89,6 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege in Wochen (Postgres, #1691)", () 
   });
 
   it("lehnt ein unbekanntes Intervall ab", async () => {
-    await expect(dauer.createDauerbeleg(actor, reinigung({ recurrence: "P3W" as "P1W" }), vertrag())).rejects.toThrow("Intervall nicht unterstützt.");
+    await expect(dauer.createDauerbeleg(actor, reinigung({ recurrence: "P3W" as "P1W" }), vertrag())).rejects.toThrow("Intervall wird nicht unterstützt.");
   });
 });

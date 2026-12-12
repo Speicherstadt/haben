@@ -88,7 +88,7 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await months.clear();
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(months).toBeFocused();
-  await expect(months).toHaveAccessibleDescription("Trag eine positive ganze Anzahl ein, die in den Kalender passt.");
+  await expect(months).toHaveAccessibleDescription("Anzahl Monate fehlt.");
   await months.fill("4");
   const date = page.getByLabel("Nächste Rechnung am");
   await date.fill("10000-01-01");

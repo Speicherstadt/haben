@@ -47,19 +47,19 @@ describe.skipIf(!testDatabaseUrl)("Weitere Angaben am Kontakt: Fehler des Server
 
   it("Leitweg-ID über 46 Zeichen", () => {
     const fehler = serverFehler({ leitwegId: "9".repeat(47) });
-    expect(fehler.message).toBe("Leitweg-ID: höchstens 46 Zeichen");
+    expect(fehler.message).toBe("Leitweg-ID darf höchstens 46 Zeichen lang sein.");
     expect(weitereAngabenFeld(fehler)).toBe("leitwegId");
   });
 
   it("Unsere Lieferantennummer über 40 Zeichen", () => {
     const fehler = serverFehler({ unsereLieferantennummer: "7".repeat(41) });
-    expect(fehler.message).toBe("Unsere Lieferantennummer: höchstens 40 Zeichen");
+    expect(fehler.message).toBe("Unsere Lieferantennummer darf höchstens 40 Zeichen lang sein.");
     expect(weitereAngabenFeld(fehler)).toBe("unsereLieferantennummer");
   });
 
   it("Stundensatz über 100.000 €, den der Browser durchlässt, und negativer Stundensatz", () => {
     const zuHoch = serverFehler({ hourlyRateCents: 100_000_01 });
-    expect(zuHoch.message).toBe("Stundensatz: höchstens 100.000 €");
+    expect(zuHoch.message).toBe("Stundensatz darf höchstens 100.000,00 € sein.");
     expect(weitereAngabenFeld(zuHoch)).toBe("hourlyRateCents");
     expect(weitereAngabenFeld(serverFehler({ hourlyRateCents: -1 }))).toBe("hourlyRateCents");
   });
@@ -113,7 +113,7 @@ describe("Unsere Lieferantennummer im Schema (#1253)", () => {
     const { contactSchema } = await import("./contacts.ts");
     expect(contactSchema.safeParse({ ...kontakt, unsereLieferantennummer: "7".repeat(40) }).success).toBe(true);
     const fehler = userClientError(contactSchema.safeParse({ ...kontakt, unsereLieferantennummer: "7".repeat(41) }).error!)!;
-    expect(fehler.message).toBe("Unsere Lieferantennummer: höchstens 40 Zeichen");
+    expect(fehler.message).toBe("Unsere Lieferantennummer darf höchstens 40 Zeichen lang sein.");
     expect(weitereAngabenFeld(fehler)).toBe("unsereLieferantennummer");
   });
 });

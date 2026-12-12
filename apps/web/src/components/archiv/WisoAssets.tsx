@@ -15,7 +15,7 @@ export function WisoAssets() {
       id="wiso-assets"
       title="WISO-Anlagenverzeichnis als PDF prüfen"
       label="WISO-Anlagenverzeichnis"
-      missing="Bitte ein WISO-Anlagenverzeichnis auswählen."
+      missing="WISO-Anlagenverzeichnis fehlt."
       submitLabel="Anlagen prüfen"
       read={read}
     >

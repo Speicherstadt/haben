@@ -156,7 +156,7 @@ export async function saveCompanyIn(
   // Dieselbe IBAN als Standard und als weiteres Zahlungskonto wäre in der Auswahl nicht zu unterscheiden (#1887)
   const weiteres = input.iban ? await loadBankverbindung(tx, await bankverbindungNachIban(tx, input.iban)) : null;
   if (weiteres) {
-    throw new UserError(`Diese IBAN steht schon als weiteres Zahlungskonto „${weiteres.bezeichnung}“; lösche es dort zuerst.`, { felder: ["iban"] });
+    throw new UserError(`IBAN steht schon als weiteres Zahlungskonto „${weiteres.bezeichnung}“; dort muss sie zuerst gelöscht werden.`, { felder: ["iban"] });
   }
   const [current] = await tx.select().from(schema.company).where(eq(schema.company.id, 1)).for("update");
   // IBAN wie beim Zahlungskonto prüfen (ISO 13616, Prüfziffer): Eine alte ungültige blockt nur, wenn jemand sie neu

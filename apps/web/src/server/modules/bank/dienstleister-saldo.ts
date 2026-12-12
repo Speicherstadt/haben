@@ -81,9 +81,9 @@ export async function saldoAngaben(konto: { id: string; purpose: string }) {
 }
 
 export const anfangsbestandSchema = z.object({
-  stichtag: z.iso.date("Stichtag ungültig"),
+  stichtag: z.iso.date("Stichtag ist kein gültiges Datum."),
   /** Cent, auch negativ */
-  betrag: z.number().int().refine(Number.isSafeInteger, "Betrag ungültig"),
+  betrag: z.number().int().refine(Number.isSafeInteger, "Betrag ist ungültig."),
 });
 
 /**

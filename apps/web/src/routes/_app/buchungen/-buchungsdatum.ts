@@ -6,7 +6,7 @@ import { formatDate } from "../../../lib/format.ts";
  * Ohne vollständiges Datum fehlt es: Die Wahl der Eröffnungsbuchung macht aus einem leeren Feld „-01-01“, das Feld zeigt dann nichts.
  */
 export function buchungsdatumFehler(date: string, today: string, kind: ManualKind): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Wähle das Datum.";
-  if (date > today) return `Wähle einen Tag bis ${formatDate(today)}.`;
-  return kind === "eroeffnung" && !date.endsWith("-01-01") ? "Eine Eröffnungsbuchung steht am 1. Januar; wähle den 1. Januar des Jahres." : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Datum fehlt.";
+  if (date > today) return `Datum darf nicht nach dem ${formatDate(today)} liegen.`;
+  return kind === "eroeffnung" && !date.endsWith("-01-01") ? "Datum muss bei einer Eröffnungsbuchung der 1. Januar sein." : null;
 }

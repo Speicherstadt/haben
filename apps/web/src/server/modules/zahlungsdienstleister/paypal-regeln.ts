@@ -1,3 +1,4 @@
+import { formatDate } from "../../../lib/format.ts";
 import { minusDays, utcDay } from "./regeln.ts";
 
 /* Regeln des PayPal-Abrufs ohne Datenbank (paypal.ts wendet sie an). */
@@ -22,6 +23,13 @@ export const AUSSTEHEND_TAGE = 45;
  * three years“), der Abruf beginnt einen Tag früher als der gewählte Tag; die Grenze lässt Luft.
  */
 export const MAX_RUECKBLICK_TAGE = 1090;
+
+/** Meldung am Feld „Abruf ab“, wenn der Tag vor der Grenze liegt; nennt den frühesten erlaubten Tag */
+export function paypalAbrufAbFehler(fetchFrom: string, heute: string): string | null {
+  const fruehester = minusDays(heute, MAX_RUECKBLICK_TAGE);
+  if (fetchFrom >= fruehester) return null;
+  return `Abruf ab darf nicht vor dem ${formatDate(fruehester)} liegen. Ältere Umsätze kommen über den Aktivitätenexport (CSV).`;
+}
 
 const later = (a: string, b: string) => (a > b ? a : b);
 const earlier = (a: string, b: string) => (a < b ? a : b);

@@ -7,4 +7,5 @@
   - **Forms:** Feldnamen als `<label>` mit `htmlFor` über `Field`, nie umschließend; Checkbox/Radio als `label.checkbox` mit der ganzen Zeile als Klickfläche (`DESIGN.md`, Felder).
   - **Typography:** Ladezustände enden mit Leerzeichen und `…` („Lädt …“, „Datei wird gelesen …“).
   - **Navigation & State:** Löschen von Gespeichertem und Unumkehrbares immer über `ConfirmDialog`; ohne Rückfrage bleiben nur Umkehrbares und das Entfernen einer Zeile aus einem ungespeicherten Formular (`DESIGN.md`, Reihenfolge der Knöpfe und Rückfragen).
+  - **Content & Copy:** Eine Meldung am Feld nennt das Feld und was fehlt oder nicht stimmt, ohne Anrede und ohne nächsten Schritt. Hinweise bleiben in der Du-Form (`DESIGN.md`, Gesperrte Knöpfe).
   - **RTL:** entfällt (Haben ist deutschsprachig, kein `dir="rtl"`).

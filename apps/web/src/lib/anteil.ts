@@ -2,7 +2,7 @@ import { anteilRoh, parsePercent, prozentText, type BasisPoints, type Prozent } 
 
 /* Anteile in Prozent, gelesen über den Leser der Prozentfelder aus @haben/core (#1222) */
 
-export const PRIVATANTEIL_FEHLER = "Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein.";
+export const PRIVATANTEIL_FEHLER = "Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen.";
 
 /**
  * Vorgabe für den Privatanteil in den Firmendaten (#1221, #2623): 0 bis 100 mit höchstens zwei Nachkommastellen, Komma wie
@@ -33,8 +33,8 @@ export function privatSatzHinweis(text: string): string | null {
   const stellen = BigInt(nachkomma.length);
   const betrieblich = 10_000n - (BigInt(ganz) * 10n ** stellen + BigInt(nachkomma)) / 10n ** (stellen - 2n);
   const privat = 10_000n - betrieblich;
-  if (privat <= 0n || privat >= 10_000n) return "Höchstens zwei Nachkommastellen. Trag einen Wert von 0,01 bis 99,99 ein.";
-  return `Höchstens zwei Nachkommastellen. Betrieblich ${prozentText(Number(betrieblich) / 100)} %, privat ${prozentText(Number(privat) / 100)} %.`;
+  if (privat <= 0n || privat >= 10_000n) return "Privatanteil darf höchstens zwei Nachkommastellen haben und muss zwischen 0,01 und 99,99 liegen.";
+  return `Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich ${prozentText(Number(betrieblich) / 100)} %, privat ${prozentText(Number(privat) / 100)} %.`;
 }
 
 /** Was am Privatanteil nur mit dem betrieblichen Teil zählt (#1261): ohne Vorsteuerabzug gibt es keine Vorsteuer, nur die Ausgabe */

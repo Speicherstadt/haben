@@ -139,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("Leistungen abrechnen (Postgres, #417)", () =>
   });
 
   it("ohne Auswahl und für einen Lieferanten kein Entwurf", async () => {
-    await expect(abrechnen_(kunde, [])).rejects.toThrow(/mindestens einen Eintrag/);
+    await expect(abrechnen_(kunde, [])).rejects.toThrow("Mindestens ein Eintrag muss gewählt sein.");
     const [lieferant] = await sql`insert into contacts (name, is_customer, is_supplier) values ('Papier AG', false, true) returning id`;
     await expect(abrechnen_(lieferant!.id, [await eintrag()])).rejects.toThrow();
     expect(await entwurfAnzahl()).toBe(0);

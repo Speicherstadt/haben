@@ -9,9 +9,9 @@ import { sniff } from "../../storage.ts";
 
 /** Was gegen den Tag der Abgabe spricht, oder null */
 export function abgabetagProblem(filedOn: string, period: VatPeriod, heute: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(filedOn) || Number.isNaN(Date.parse(filedOn))) return "Bitte den Tag der Abgabe angeben.";
-  if (filedOn > heute) return "Der Tag der Abgabe liegt in der Zukunft.";
-  if (filedOn < periodRange(period).start) return "Der Tag der Abgabe liegt vor Beginn des Zeitraums.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(filedOn) || Number.isNaN(Date.parse(filedOn))) return "Tag der Abgabe fehlt.";
+  if (filedOn > heute) return "Tag der Abgabe darf nicht in der Zukunft liegen.";
+  if (filedOn < periodRange(period).start) return "Tag der Abgabe darf nicht vor Beginn des Zeitraums liegen.";
   return null;
 }
 

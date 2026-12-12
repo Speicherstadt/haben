@@ -60,11 +60,11 @@ export function appStoreClientFor(config: Extract<StoreConfig, { store: "appstor
   return appStoreFactory({ credentials: { issuerId, keyId, vendorNumber, privateKey: secret }, baseUrl: env().APP_STORE_CONNECT_URL });
 }
 
-const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Monat als JJJJ-MM");
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Berichte ab Monat ist ungültig.");
 
 export const googlePlaySettingsSchema = z.object({
   store: z.literal("googleplay"),
-  bucket: z.string().trim().min(1, "Cloud-Storage-URI fehlt").max(200),
+  bucket: z.string().trim().min(1, "Cloud-Storage-URI fehlt.").max(200),
   /** leer: den gespeicherten Schlüssel behalten */
   serviceAccountJson: z.string().max(20_000).optional(),
   /** Erster Berichtsmonat, den Haben abruft */

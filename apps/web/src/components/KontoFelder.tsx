@@ -17,14 +17,10 @@ export const LEERES_KONTO: Konto = { name: "", email: "", password: "" };
 /** Fehler der Felder für useSubmitCheck; die Grenze des Passworts prüft der Server noch einmal */
 export function kontoFehler(konto: Konto): FieldErrors<keyof Konto> {
   return {
-    name: konto.name.trim() === "" ? "Gib deinen Namen ein." : null,
-    email: konto.email.trim() === "" ? "Gib deine E-Mail-Adresse ein." : emailFehler(konto.email),
+    name: konto.name.trim() === "" ? "Name fehlt." : null,
+    email: konto.email.trim() === "" ? "E-Mail fehlt." : emailFehler(konto.email, "E-Mail"),
     password:
-      konto.password === ""
-        ? "Gib ein Passwort ein."
-        : konto.password.length < PASSWORT_MIN
-          ? `Das Passwort braucht mindestens ${PASSWORT_MIN} Zeichen.`
-          : null,
+      konto.password === "" ? "Passwort fehlt." : konto.password.length < PASSWORT_MIN ? `Passwort muss mindestens ${PASSWORT_MIN} Zeichen lang sein.` : null,
   };
 }
 

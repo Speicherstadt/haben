@@ -397,7 +397,7 @@ test("Mahnung als Entwurf prüfen, bevor sie erstellt wird (#342)", async () => 
   await einleitung.fill("");
   await page.getByRole("button", { name: "Entwurf als PDF" }).click();
   await expect(einleitung).toBeFocused();
-  await expect(einleitung).toHaveAccessibleDescription(/^Trag eine Einleitung ein\./);
+  await expect(einleitung).toHaveAccessibleDescription(/^Einleitung fehlt\./);
   await einleitung.fill(text);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Entwurf als PDF" }).click();
@@ -522,7 +522,7 @@ test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu
   await page.getByLabel("Mahngebühr (€)").fill("5€00");
   await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
   await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
-  await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription("Trag die Mahngebühr ein, etwa 5,00, oder lass das Feld leer.");
+  await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription("Mahngebühr ist kein gültiger Betrag.");
   await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
 });
 
@@ -1156,7 +1156,7 @@ test("Lohn: Minijob anlegen und den laufenden Monat abrechnen", async ({ browser
   await form.getByLabel("Beitragsgruppenschlüssel").fill("6100");
   // Ein nicht lesbarer Betrag: Meldung an genau diesem Feld, Fokus dort, nichts angelegt (#1277)
   await form.getByRole("button", { name: "Mitarbeiter anlegen" }).click();
-  await expect(form.getByText("Trag den Betrag ein, etwa 1.234,56.")).toBeVisible();
+  await expect(form.getByText("Monatsgehalt brutto in Euro ist kein gültiger Betrag.")).toBeVisible();
   await expect(gehalt).toBeFocused();
   await expect(gehalt).toHaveAttribute("aria-invalid", "true");
   await expect(page).toHaveURL(/\/lohn\/mitarbeiter\/neu$/);

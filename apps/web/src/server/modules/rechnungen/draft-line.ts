@@ -10,11 +10,11 @@ export const draftLineSchema = z.object({
   ...invoiceLineInputSchema.shape,
   detail: z.string().trim().max(LINE_DETAIL_MAX).default(""),
   /** Artikelnummer des Verkäufers (BT-155), aus dem Artikel kopiert; so lang wie im Katalog (#388) */
-  itemNumber: z.string().trim().max(ITEM_NUMBER_MAX, `Artikelnummer höchstens ${ITEM_NUMBER_MAX} Zeichen`).default(""),
+  itemNumber: z.string().trim().max(ITEM_NUMBER_MAX, `Artikelnummer darf höchstens ${ITEM_NUMBER_MAX} Zeichen lang sein.`).default(""),
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); ihr Anteil steht unter den Summen (#712) */
   arbeitskosten: z.boolean().default(false),
   /** Überschrift über der Position (#2084); leer = keine */
-  heading: z.string().trim().max(LINE_DESCRIPTION_MAX, `Überschrift höchstens ${LINE_DESCRIPTION_MAX} Zeichen`).default(""),
+  heading: z.string().trim().max(LINE_DESCRIPTION_MAX, `Überschrift darf höchstens ${LINE_DESCRIPTION_MAX} Zeichen lang sein.`).default(""),
   /** Zwischensumme nach der Position (#2084) */
   subtotalAfter: z.boolean().default(false),
   /** Einzelpreis, Betrag und Rabatt auf dem Blatt leer; die E-Rechnung nennt die Position in einer Pauschale (#2084) */

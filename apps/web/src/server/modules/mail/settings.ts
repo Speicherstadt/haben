@@ -26,13 +26,13 @@ export const SMTP_PRESETS = {
   mailbox: { label: "mailbox.org", host: "smtp.mailbox.org", port: 465, secure: true },
 } as const;
 
-const email = z.string().trim().email("Keine gültige E-Mail-Adresse");
-const serverName = (beispiel: string) =>
+const email = (feld: string) => z.string().trim().email(`${feld} ist ungültig.`);
+const serverName = (feld: string) =>
   z
     .string()
     .trim()
     .max(253)
-    .regex(/^[A-Za-z0-9.-]*$/, `Nur der Servername, z. B. ${beispiel}`);
+    .regex(/^[A-Za-z0-9.-]*$/, `${feld} darf nur den Servernamen enthalten.`);
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Was beide Versandwege teilen: Absender, Erinnerungen, Vorlagen */
@@ -47,21 +47,21 @@ const templatesSchema = z
 const namedTemplateSchema = z
   .object({
     id: z.string().trim().min(1).max(40),
-    name: z.string().trim().min(1, "Name der Vorlage fehlt").max(60, "Name der Vorlage: höchstens 60 Zeichen"),
+    name: z.string().trim().min(1, "Name fehlt.").max(60, "Name darf höchstens 60 Zeichen lang sein."),
     kind: z.enum(Object.keys(MAIL_TEMPLATE_KINDS) as [MailTemplateKind, ...MailTemplateKind[]]),
     language: z.enum(Object.keys(MAIL_LANGUAGES) as [MailLanguage, ...MailLanguage[]]),
     subject: z.string().trim().max(300).default(""),
     body: z.string().trim().max(5000).default(""),
   })
   .refine((t) => (MAIL_TEMPLATE_KINDS[t.kind].languages as readonly MailLanguage[]).includes(t.language), {
-    message: "Vorlagen für Mahnungen nur auf Deutsch",
+    message: "Sprache der Vorlage muss bei Mahnungen Deutsch sein.",
     path: ["language"],
   });
 
 /** Benannte Vorlagen (#2501); Namen wie in der Karte geprüft (namedMailTemplateProblem in @haben/core) */
 const namedTemplatesSchema = z
   .array(namedTemplateSchema)
-  .max(MAX_NAMED_MAIL_TEMPLATES, `Höchstens ${MAX_NAMED_MAIL_TEMPLATES} benannte Vorlagen`)
+  .max(MAX_NAMED_MAIL_TEMPLATES, `Höchstens ${MAX_NAMED_MAIL_TEMPLATES} benannte Vorlagen sind möglich.`)
   .superRefine((list, ctx) => {
     const problem = list.map((t) => namedMailTemplateProblem(t, list)).find(Boolean);
     if (problem) ctx.addIssue({ code: "custom", message: problem });
@@ -74,7 +74,7 @@ export const mailTemplatesSchema = z.object({ templates: templatesSchema, namedT
 export type MailTemplatesInput = z.input<typeof mailTemplatesSchema>;
 
 const common = {
-  fromAddress: email,
+  fromAddress: email("Absender"),
   /** leer: der Firmenname */
   fromName: z.string().trim().max(200).default(""),
   /** Antwortadresse (Reply-To), genau eine; leer: keine, Antworten gehen an den Absender */
@@ -82,9 +82,9 @@ const common = {
     .string()
     .trim()
     .max(320)
-    .refine((value) => value === "" || email.safeParse(value).success, "Keine gültige E-Mail-Adresse")
+    .refine((value) => value === "" || z.email().safeParse(value).success, "Antworten an ist ungültig.")
     .default(""),
-  reminderTo: email,
+  reminderTo: email("Erinnerungen an"),
   remindersEnabled: z.boolean(),
   reminderDays: z.array(z.number().int().min(0).max(60)).max(5),
   /** Vorlagen je Art und Sprache; fehlt das Feld, bleiben die gespeicherten (die Vorlagen haben eine eigene Karte, #2501) */
@@ -99,10 +99,10 @@ export const mailCommonSchema = z.object(common);
 
 const smtpSchema = z.object({
   transport: z.literal("smtp"),
-  host: serverName("smtp.gmail.com").min(1, "Server fehlt"),
+  host: serverName("SMTP-Server").min(1, "SMTP-Server fehlt."),
   port: z.number().int().min(1).max(65535),
   secure: z.boolean(),
-  username: z.string().trim().min(1, "Benutzername fehlt").max(320),
+  username: z.string().trim().min(1, "Benutzername fehlt.").max(320),
   /** leer: das gespeicherte Passwort behalten */
   password: z.string().max(500).optional(),
   /** Ordner im eigenen Postfach für gesendete Mails (#2326); leer: keine Ablage. Steuerzeichen und „"“ verträgt IMAP nicht im Namen */
@@ -110,10 +110,10 @@ const smtpSchema = z.object({
     .string()
     .trim()
     .max(200)
-    .regex(/^[^\p{Cc}"\\]*$/u, "Der Ordnername darf keine Anführungszeichen, Backslashes oder Steuerzeichen enthalten")
+    .regex(/^[^\p{Cc}"\\]*$/u, "Ordnername darf keine Anführungszeichen, Backslashes oder Steuerzeichen enthalten.")
     .default(""),
   /** leer: aus dem SMTP-Server abgeleitet (imapHostFor in ablage.ts) */
-  imapHost: serverName("imap.gmail.com").default(""),
+  imapHost: serverName("IMAP-Server").default(""),
   ...common,
 });
 
@@ -123,8 +123,8 @@ const graphSchema = z.object({
   graphTenantId: z
     .string()
     .trim()
-    .refine((v) => guid.test(v) || /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(v), "Tenant-ID fehlt oder ist ungültig (GUID oder Domäne)"),
-  graphClientId: z.string().trim().regex(guid, "Die Anwendungs-ID (Client-ID) ist eine GUID"),
+    .refine((v) => guid.test(v) || /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(v), "Verzeichnis-ID fehlt oder ist ungültig."),
+  graphClientId: z.string().trim().regex(guid, "Anwendungs-ID muss eine GUID sein."),
   graphAuth: z.enum(["secret", "certificate"]),
   /** Postfach, aus dem gesendet wird (UPN oder Objekt-ID), wenn es von der Absenderadresse abweicht */
   graphMailbox: z.string().trim().max(320).default(""),

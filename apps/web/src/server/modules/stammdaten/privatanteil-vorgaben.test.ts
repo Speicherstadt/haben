@@ -24,7 +24,7 @@ describe("Privatanteil-Vorgaben der Firmendaten (#2623)", () => {
     const ergebnis = vorgaben.safeParse({ telefon: 81.639 });
     expect(ergebnis.success).toBe(false);
     const fehler = ergebnis.success ? [] : ergebnis.error.issues.map((i) => i.message);
-    expect(fehler).toEqual(["Höchstens zwei Nachkommastellen; Haben rundet eine Vorgabe nicht selbst."]);
+    expect(fehler).toEqual(["Anteil darf höchstens zwei Nachkommastellen haben; Haben rundet eine Vorgabe nicht selbst."]);
   });
 
   it("hält den Bereich ein", () => {

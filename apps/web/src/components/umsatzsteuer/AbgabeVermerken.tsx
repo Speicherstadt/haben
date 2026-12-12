@@ -1,4 +1,4 @@
-import { amountError, formatEuro, kz83LautProtokollPasst, parseEuro } from "@haben/core";
+import { formatEuro, kz83LautProtokollPasst, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
@@ -57,10 +57,10 @@ export function AbgabeVermerken({
   const gebuchtAnders = source === "berechnet" && kz83WieGebucht !== kz83;
   const ready = !blocked && filedOn !== "" && ticket.trim() !== "" && zahllast.trim() !== "" && parsed !== null && file !== null;
   const { form, error, check } = useSubmitCheck({
-    filedOn: filedOn === "" ? "Wähle den Tag der Abgabe." : filedOn > today ? `Wähle einen Tag bis ${formatDate(today)}.` : null,
-    ticket: ticket.trim() === "" ? "Trag das Transferticket aus dem Übermittlungsprotokoll ein." : null,
-    zahllast: parsed === null || zahllast.trim() === "" ? amountError("Kz 83 laut Protokoll") : null,
-    file: file ? null : "Wähle das Übermittlungsprotokoll.",
+    filedOn: filedOn === "" ? "Tag der Abgabe fehlt." : filedOn > today ? `Tag der Abgabe darf nicht nach dem ${formatDate(today)} liegen.` : null,
+    ticket: ticket.trim() === "" ? "Transferticket fehlt." : null,
+    zahllast: zahllast.trim() === "" ? "Kz 83 laut Protokoll fehlt." : parsed === null ? "Kz 83 laut Protokoll ist kein gültiger Betrag." : null,
+    file: file ? null : "Übermittlungsprotokoll fehlt.",
   });
 
   const onSubmit = (event: FormEvent) => {

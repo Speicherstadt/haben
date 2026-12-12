@@ -17,13 +17,19 @@ import { stornoJahreOhneZuordnung } from "./gbr-zuordnung.ts";
  */
 
 /** Höchstens 1 Mrd. € je Gesellschafter, wie die Prüfung in der Datenbank (gbr_capital_openings_amount) */
-const centsSchema = inCents(z.number().int("Betrag in ganzen Cent.").min(-100_000_000_000, "Betrag zu klein.").max(100_000_000_000, "Betrag zu groß."));
+const centsSchema = inCents(
+  z
+    .number()
+    .int("Anfangsstand ist kein gültiger Betrag.")
+    .min(-100_000_000_000, "Anfangsstand darf nicht unter -1.000.000.000,00 € liegen.")
+    .max(100_000_000_000, "Anfangsstand darf höchstens 1.000.000.000,00 € sein."),
+);
 
 /** Anfangsstände eines Jahres; `amount: null` löscht den gespeicherten, dann rechnet Haben vom Vorjahr weiter */
 export const gbrCapitalOpeningsSchema = z
   .array(z.object({ partnerNumber: gbrPartnerNumberSchema, amount: centsSchema.nullable() }), "Anfangsstand ungültig.")
   .max(9999, "Zu viele Gesellschafter.")
-  .refine((rows) => new Set(rows.map((row) => row.partnerNumber)).size === rows.length, "Jeden Gesellschafter einmal eintragen.");
+  .refine((rows) => new Set(rows.map((row) => row.partnerNumber)).size === rows.length, "Jeder Gesellschafter darf nur einmal vorkommen.");
 
 export async function saveGbrCapitalOpenings(actor: string, year: number, input: z.input<typeof gbrCapitalOpeningsSchema>): Promise<void> {
   const parsed = gbrCapitalOpeningsSchema.safeParse(input);

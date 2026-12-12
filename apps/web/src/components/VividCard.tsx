@@ -25,8 +25,8 @@ function VerbindenForm({ onErgebnis }: { onErgebnis: (e: Ergebnis) => Promise<vo
     error: fehler,
     check,
   } = useSubmitCheck({
-    apiKey: apiKey.trim() ? null : "Der API-Schlüssel fehlt.",
-    fetchFrom: fetchFrom > today ? `Wähle einen Tag bis ${formatDate(today)} oder lass das Feld leer.` : null,
+    apiKey: apiKey.trim() ? null : "API-Schlüssel fehlt.",
+    fetchFrom: fetchFrom > today ? `Umsätze abrufen ab darf nicht nach dem ${formatDate(today)} liegen.` : null,
   });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {

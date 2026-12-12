@@ -57,8 +57,10 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Debitor und -Kreditor am Kontakt (Postg
   });
 
   it("lehnt Nummern außerhalb der DATEV-Bereiche ab", async () => {
-    await expect(contacts.createContact(actor, input("A", { debitorNr: 70087 }))).rejects.toThrow(/Debitor: 10000 bis 69999/);
-    await expect(contacts.createContact(actor, input("B", { isSupplier: true, kreditorNr: 10042 }))).rejects.toThrow(/Kreditor: 70000 bis 99999/);
+    await expect(contacts.createContact(actor, input("A", { debitorNr: 70087 }))).rejects.toThrow("DATEV-Debitor muss zwischen 10000 und 69999 liegen.");
+    await expect(contacts.createContact(actor, input("B", { isSupplier: true, kreditorNr: 10042 }))).rejects.toThrow(
+      "DATEV-Kreditor muss zwischen 70000 und 99999 liegen.",
+    );
     expect(contacts.contactSchema.safeParse(input("C", { debitorNr: 1004 })).success).toBe(false);
   });
 

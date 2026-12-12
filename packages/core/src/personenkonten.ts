@@ -18,14 +18,14 @@ export const PERSONENKONTO_LABEL: Record<PersonenkontoRolle, string> = { debitor
 export function personenkontoProblem(rolle: PersonenkontoRolle, nr: number): string | null {
   const { von, bis } = PERSONENKONTO_BEREICH[rolle];
   if (Number.isInteger(nr) && nr >= von && nr <= bis) return null;
-  return `${PERSONENKONTO_LABEL[rolle]}: ${von} bis ${bis} (fünfstellig, nach DATEV-Kontenrahmen)`;
+  return `DATEV-${PERSONENKONTO_LABEL[rolle]} muss zwischen ${von} und ${bis} liegen.`;
 }
 
 /** Nummer aus einem Textfeld oder einer CSV-Zelle; leer = keine Nummer */
 export function parsePersonenkonto(rolle: PersonenkontoRolle, raw: string): { ok: true; value: number | null } | { ok: false; error: string } {
   const text = raw.trim();
   if (!text) return { ok: true, value: null };
-  if (!/^\d+$/.test(text)) return { ok: false, error: `${PERSONENKONTO_LABEL[rolle]}: „${text}“ ist keine Nummer` };
+  if (!/^\d+$/.test(text)) return { ok: false, error: `DATEV-${PERSONENKONTO_LABEL[rolle]} muss eine Nummer sein.` };
   const value = Number(text);
   const problem = personenkontoProblem(rolle, value);
   return problem ? { ok: false, error: problem } : { ok: true, value };

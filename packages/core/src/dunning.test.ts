@@ -48,13 +48,14 @@ describe("Mahngebühr prüfen", () => {
   });
 
   it("meldet Unlesbares, Negatives und mehr als 1.000 €", () => {
-    expect(dunningFeeError("fünf")).toContain("etwa 5,00");
-    expect(dunningFeeError("-5,00")).toContain("etwa 5,00");
-    expect(dunningFeeError("1.000,01")).toMatch(/höchstens 1\.000,00\s€/);
+    expect(dunningFeeError("fünf")).toBe("Mahngebühr ist kein gültiger Betrag.");
+    expect(dunningFeeError("-5,00")).toBe("Mahngebühr darf nicht negativ sein.");
+    expect(dunningFeeError("fünf", "Gebühr Zahlungserinnerung")).toBe("Gebühr Zahlungserinnerung ist kein gültiger Betrag.");
+    expect(dunningFeeError("1.000,01")).toMatch(/^Mahngebühr darf höchstens 1\.000,00\s€ sein\.$/);
   });
 
   it("nimmt „5€00“ nicht als 500,00 € (#1242)", () => {
-    expect(dunningFeeError("5€00")).toBe("Trag die Mahngebühr ein, etwa 5,00, oder lass das Feld leer.");
+    expect(dunningFeeError("5€00")).toBe("Mahngebühr ist kein gültiger Betrag.");
   });
 });
 
@@ -76,7 +77,8 @@ describe("Basiszinssatz prüfen (#1143)", () => {
   });
 
   it("meldet Unlesbares und Sätze außerhalb von −10 % bis 20 %", () => {
-    for (const text of ["1.275", "1,275", "abc"]) expect(baseRateError(text), text).toContain("etwa 1,27");
-    for (const text of ["-10,01", "20,01", "25 %"]) expect(baseRateError(text), text).toMatch(/von -10\s% bis 20\s%/);
+    for (const text of ["1.275", "1,275", "abc"])
+      expect(baseRateError(text), text).toBe("Basiszinssatz muss eine Zahl mit höchstens zwei Nachkommastellen sein.");
+    for (const text of ["-10,01", "20,01", "25 %"]) expect(baseRateError(text), text).toMatch(/^Basiszinssatz muss zwischen -10\s% und 20\s% liegen\.$/);
   });
 });

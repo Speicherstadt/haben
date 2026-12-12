@@ -580,7 +580,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", () => 
     await sql`update contacts set email = 'keine-adresse' where id = ${KUNDE}`;
     const text = await exportierenUndNeu();
 
-    await expect(instanzwechsel.importSettings(actor, text, HEUTE)).rejects.toThrow(/^Kontakt „Nordwerk GmbH“ \(email\): Keine gültige E-Mail-Adresse/);
+    await expect(instanzwechsel.importSettings(actor, text, HEUTE)).rejects.toThrow(/^Kontakt „Nordwerk GmbH“ \(email\): E-Mail-Adresse ist ungültig\./);
     for (const tabelle of ["company", "contacts", "units", "articles", "company_logo", "beleg_layouts"])
       expect(await sql`select 1 from ${sql(tabelle)}`, tabelle).toEqual([]);
   });

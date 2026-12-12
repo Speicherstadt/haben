@@ -312,20 +312,20 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     await privat.fill("81,6339");
     await privat.press("Tab");
     await expect(privat).toHaveAttribute("aria-invalid", "true");
-    await expect(privat).toHaveAccessibleDescription("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    await expect(privat).toHaveAccessibleDescription("Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 18,37 %, privat 81,63 %.");
     await expect(privat).toHaveValue("81,6339");
     await expect(feldHinweis).toHaveCount(0);
     // Die Meldung beim Verlassen wird angesagt, nicht erst beim Zurückkehren ins Feld
-    await expect(karte.getByRole("alert")).toHaveText("Höchstens zwei Nachkommastellen. Betrieblich 18,37 %, privat 81,63 %.");
+    await expect(karte.getByRole("alert")).toHaveText("Privatanteil darf höchstens zwei Nachkommastellen haben. Betrieblich 18,37 %, privat 81,63 %.");
     // Auch mit der Meldung am Feld barrierefrei (#2623)
     const mitMeldung = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
     expect(mitMeldung.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     // Beim Korrigieren sagt der Screenreader nichts mitten ins Tippen, erst das nächste Verlassen wieder
     await privat.fill("81,6339x");
-    await expect(karte.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
+    await expect(karte.getByText("Privatanteil muss zwischen 0,01 und 99,99 liegen.")).toBeVisible();
     await expect(karte.getByRole("alert")).toHaveCount(0);
     await privat.press("Tab");
-    await expect(karte.getByRole("alert")).toHaveText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.");
+    await expect(karte.getByRole("alert")).toHaveText("Privatanteil muss zwischen 0,01 und 99,99 liegen.");
     await privat.fill("20");
     await expect(privat).not.toHaveAttribute("aria-invalid", "true");
     // Nach einem gültigen Verlassen meldet das Feld eine neue Eingabe wieder erst beim nächsten Verlassen
@@ -450,7 +450,9 @@ test("Beleg prüfen: Privatanteil nach Fläche über ⋯ nur bei Räumen, gespei
   await ganze.fill("14,77");
   await expect(karte.getByRole("alert")).toHaveCount(0);
   await ganze.press("Tab");
-  await expect(karte.getByRole("alert")).toHaveText("Die betriebliche Fläche muss kleiner sein als die ganze. Ist alles betrieblich, entferne die Zeile.");
+  await expect(karte.getByRole("alert")).toHaveText(
+    "Betriebliche Fläche muss kleiner als die ganze sein. Ist alles betrieblich, gibt es keinen Privatanteil nach Fläche.",
+  );
   await expect(ganze).toHaveAttribute("aria-invalid", "true");
   await ganze.fill("80,42");
   await expect(karte.getByRole("alert")).toHaveCount(0);
@@ -571,7 +573,7 @@ test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wi
   await vorlageKategorie.fill("");
   await vorlageKategorie.press("Enter");
   await vorlageKategorie.press("Enter");
-  await expect(vorlageKategorie).toHaveAccessibleDescription("Wähle die Kategorie.");
+  await expect(vorlageKategorie).toHaveAccessibleDescription("Kategorie fehlt.");
   await expect(page).toHaveURL(/\/dauerbelege\/neu$/);
 });
 
@@ -1212,7 +1214,7 @@ test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne aus
   // Ein vertipptes Brutto sperrt das Anlegen wie ein vertipptes Netto
   await page.getByLabel("Brutto 1", { exact: true }).fill("119,005");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
-  await expect(page.getByLabel("Brutto 1", { exact: true })).toHaveAccessibleDescription("Trag den Betrag ein, etwa 850,00.");
+  await expect(page.getByLabel("Brutto 1", { exact: true })).toHaveAccessibleDescription("Brutto 1 ist kein gültiger Betrag.");
   await expect(page).toHaveURL(/\/dauerbelege\/neu$/);
   // Haken aus nach einem Brutto: Grundlage ist wieder das Netto; ein anderer Satz rechnet es nicht aus dem verborgenen Brutto neu
   await page.getByLabel("Brutto 1", { exact: true }).fill("119,00");
@@ -1320,7 +1322,7 @@ test("Beleg mit mehreren Positionen: hinzufügen und entfernen, Summen gegen den
   await expect(rest).toContainText("Stimmt mit dem Beleg");
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(kategorieFeld(page, 3)).toBeFocused();
-  await expect(kategorieFeld(page, 3)).toHaveAccessibleDescription("Wähle die Kategorie.");
+  await expect(kategorieFeld(page, 3)).toHaveAccessibleDescription("Kategorie fehlt.");
   await expect(page.getByRole("dialog", { name: "Beleg buchen?" })).toHaveCount(0);
   await waehleKategorie(kategorieFeld(page, 3), "buero");
   await expect(summenWert(page, /^USt 19/)).toHaveText(/^32,30\s€$/);
@@ -2445,7 +2447,7 @@ async function anteilMeldungenGeprueft(browser: Browser, url: string, mitGriff: 
         if (imBlatt) await blattFertig(seite);
         await seite.getByRole("button", { name: "Speichern" }).click();
         if (imBlatt) await positionOeffnen(seite, 1);
-        await expect(meldungen.getByText("Trag den Privatanteil als Wert von 0,01 bis 99,99 ein.")).toBeVisible();
+        await expect(meldungen.getByText("Privatanteil muss zwischen 0,01 und 99,99 liegen.")).toBeVisible();
         const fehler = await anteilLage(seite, imBlatt);
         for (const [art, lage] of [
           ["Hinweis", hinweis],
@@ -2611,9 +2613,9 @@ test("Eigene Konten: anlegen, je Position wählen, buchen, archivieren (#270)", 
   const anlegen = neu.getByRole("button", { name: "Konto anlegen" });
   await anlegen.click();
   await expect(neu.getByLabel("Elternkategorie")).toBeFocused();
-  await expect(neu.getByLabel("Elternkategorie")).toHaveAccessibleDescription(/Wähle die Elternkategorie\./);
-  await expect(neu.getByLabel("Kontonummer")).toHaveAccessibleDescription(/vier Ziffern/);
-  await expect(neu.getByLabel("Name", { exact: true })).toHaveAccessibleDescription(/Der Name fehlt/);
+  await expect(neu.getByLabel("Elternkategorie")).toHaveAccessibleDescription(/Elternkategorie fehlt\./);
+  await expect(neu.getByLabel("Kontonummer")).toHaveAccessibleDescription(/Kontonummer muss 4 Ziffern haben\./);
+  await expect(neu.getByLabel("Name", { exact: true })).toHaveAccessibleDescription(/Name fehlt\./);
   // Dieselbe Regel wie im Server: eine Nummer, die Haben schon belegt, wird vor dem Anlegen abgelehnt, am Feld der Nummer
   await neu.getByLabel("Elternkategorie").selectOption("software");
   await neu.getByLabel("Kontonummer").fill("4964");

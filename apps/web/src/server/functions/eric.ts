@@ -31,7 +31,7 @@ export const confirmElsterPrivacy = createServerFn({ method: "POST" })
 
 export const installEricLibrary = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ version: z.string().trim().max(20), acceptLicense: z.literal(true, "Bitte den Nutzungsbedingungen von ERiC zustimmen.") }))
+  .validator(z.object({ version: z.string().trim().max(20), acceptLicense: z.literal(true, "Zustimmung zu den Nutzungsbedingungen von ERiC fehlt.") }))
   .handler(async ({ data, context }) => {
     startEricInstall(data.version);
     console.log(`ERiC-Download ${data.version} gestartet von ${context.user.id}`);

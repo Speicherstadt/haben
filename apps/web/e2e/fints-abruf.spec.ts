@@ -162,10 +162,10 @@ test("prüft den Zugang im Formular, bevor Haben die Bank fragt", async () => {
   await form.getByLabel("Bankleitzahl").fill("1203");
   await form.getByLabel("FinTS-Adresse der Bank").fill("http://bank.example/fints");
   await form.getByRole("button", { name: "Verbinden" }).click();
-  await expect(form.getByText("Die Bankleitzahl hat acht Ziffern.")).toBeVisible();
-  await expect(form.getByText("Die FinTS-Adresse beginnt mit https://.")).toBeVisible();
-  await expect(form.getByText("Der Anmeldename fehlt.")).toBeVisible();
-  await expect(form.getByText("Die PIN fehlt.")).toBeVisible();
+  await expect(form.getByText("Bankleitzahl muss 8 Ziffern haben.", { exact: true })).toBeVisible();
+  await expect(form.getByText("FinTS-Adresse der Bank muss mit https:// beginnen.", { exact: true })).toBeVisible();
+  await expect(form.getByText("Anmeldename fehlt.", { exact: true })).toBeVisible();
+  await expect(form.getByText("PIN fehlt.", { exact: true })).toBeVisible();
   await expect(form.getByLabel("Bankleitzahl")).toBeFocused();
   expect(bank.zustand.anfragen).toHaveLength(0);
   await form.getByRole("button", { name: "Abbrechen" }).click();
@@ -180,7 +180,7 @@ test("verbindet mit TAN-Verfahren und TAN und holt nur die Umsätze des gewählt
   await expect(freigabe().getByText("Bitte geben Sie die TAN ein.")).toBeVisible();
   // Ohne TAN fragt das Formular, statt die Bank anzufragen
   await freigabe().getByRole("button", { name: "TAN senden" }).click();
-  await expect(freigabe().getByText("Bitte die TAN eingeben.")).toBeVisible();
+  await expect(freigabe().getByText("TAN fehlt.", { exact: true })).toBeVisible();
   await freigabe().getByLabel("TAN", { exact: true }).fill("123456");
   await freigabe().getByRole("button", { name: "TAN senden" }).click();
 
@@ -193,7 +193,7 @@ test("verbindet mit TAN-Verfahren und TAN und holt nur die Umsätze des gewählt
   await giro.uncheck();
   await tagesgeld.uncheck();
   await kontenwahl().getByRole("button", { name: "Weiter" }).click();
-  await expect(kontenwahl().getByText("Wähle mindestens ein Konto.")).toBeVisible();
+  await expect(kontenwahl().getByText("Mindestens ein Konto muss gewählt sein.", { exact: true })).toBeVisible();
   await expect(giro).toBeFocused();
   expect(await axeVerstoesse(page)).toEqual([]);
   await giro.check();

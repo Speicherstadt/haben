@@ -13,15 +13,15 @@ import { UserError } from "../../errors.ts";
  */
 export const deliveryAddressSchema = z
   .object({
-    name: z.string().trim().min(1, "Empfänger fehlt").max(200),
+    name: z.string().trim().min(1, "Empfänger fehlt.").max(200),
     adresszusatz: z.string().trim().max(100).optional(),
-    strasse: z.string().trim().min(1, "Straße fehlt").max(200),
-    plz: z.string().trim().min(1, "PLZ fehlt").max(10),
-    ort: z.string().trim().min(1, "Ort fehlt").max(100),
+    strasse: z.string().trim().min(1, "Straße fehlt.").max(200),
+    plz: z.string().trim().min(1, "PLZ fehlt.").max(10),
+    ort: z.string().trim().min(1, "Ort fehlt.").max(100),
     land: z
       .string()
       .trim()
-      .regex(/^[A-Z]{2}$/, "Ländercode wie DE"),
+      .regex(/^[A-Z]{2}$/, "Land ist ungültig."),
   })
   .superRefine((address, ctx) => {
     const problem = plzProblem(address.land, address.plz);
@@ -30,8 +30,8 @@ export const deliveryAddressSchema = z
 
 export const lieferanschriftenSchema = z
   .array(deliveryAddressSchema.extend({ vorgabe: z.boolean() }))
-  .max(MAX_LIEFERANSCHRIFTEN, `Höchstens ${MAX_LIEFERANSCHRIFTEN} Lieferanschriften je Kontakt`)
-  .refine((list) => list.filter((a) => a.vorgabe).length <= 1, "Höchstens eine Lieferanschrift ist Vorgabe");
+  .max(MAX_LIEFERANSCHRIFTEN, `Höchstens ${MAX_LIEFERANSCHRIFTEN} Lieferanschriften je Kontakt sind möglich.`)
+  .refine((list) => list.filter((a) => a.vorgabe).length <= 1, "Höchstens eine Lieferanschrift darf Vorgabe sein.");
 
 export type Lieferanschrift = z.output<typeof lieferanschriftenSchema>[number];
 

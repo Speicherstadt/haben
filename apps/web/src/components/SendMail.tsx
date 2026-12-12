@@ -56,9 +56,9 @@ export function SendMailForm({ kind, id, onDone }: { kind: "rechnung" | "mahnung
     error: fehler,
     check,
   } = useSubmitCheck({
-    to: to.trim() === "" ? "Trag die E-Mail-Adresse ein." : null,
-    subject: subject.trim() === "" ? "Trag einen Betreff ein." : null,
-    body: body.trim() === "" ? "Trag den Text der E-Mail ein." : null,
+    to: to.trim() === "" ? "Empfänger fehlt." : null,
+    subject: subject.trim() === "" ? "Betreff fehlt." : null,
+    body: body.trim() === "" ? "Text fehlt." : null,
   });
 
   async function onSubmit(event: FormEvent) {

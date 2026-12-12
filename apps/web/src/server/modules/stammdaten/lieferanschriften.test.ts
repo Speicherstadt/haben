@@ -65,7 +65,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferanschriften am Kontakt (Postgres, #913)
         { ...LAGER, vorgabe: true },
         { ...BAUSTELLE, vorgabe: true },
       ]),
-    ).rejects.toThrow(/Höchstens eine Lieferanschrift ist Vorgabe/);
+    ).rejects.toThrow("Höchstens eine Lieferanschrift darf Vorgabe sein.");
     await expect(stammdaten.setLieferanschriften(actor, contactId, [{ ...LAGER, ort: "", vorgabe: false }])).rejects.toThrow(/Ort fehlt/);
     await expect(stammdaten.setLieferanschriften(actor, contactId, [{ ...LAGER, plz: "8033", vorgabe: false }])).rejects.toThrow();
     expect((await gespeichert()).lieferanschriften).toEqual([]);

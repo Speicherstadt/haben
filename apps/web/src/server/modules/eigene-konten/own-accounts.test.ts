@@ -45,12 +45,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Sachkonten (Postgres, #270)", () => {
   it("legt im SKR04 Konten der Klasse 6 an", async () => {
     await sql`update company set kontenrahmen = 'SKR04'`;
     await konten.createOwnAccount(actor, konto({ account: "6999" }));
-    await expect(konten.createOwnAccount(actor, konto({ account: "4999" }))).rejects.toThrow(/6000 bis 6999/);
+    await expect(konten.createOwnAccount(actor, konto({ account: "4999" }))).rejects.toThrow("Kontonummer muss im SKR04 zwischen 6000 und 6999 liegen.");
   });
 
   it("lehnt ab: Systemkonto, falsche Klasse, Elternkategorie, doppelte Nummer", async () => {
     await expect(konten.createOwnAccount(actor, konto({ account: "4964" }))).rejects.toThrow(/schon belegt/);
-    await expect(konten.createOwnAccount(actor, konto({ account: "8999" }))).rejects.toThrow(/4000 bis 4999/);
+    await expect(konten.createOwnAccount(actor, konto({ account: "8999" }))).rejects.toThrow("Kontonummer muss im SKR03 zwischen 4000 und 4999 liegen.");
     await expect(konten.createOwnAccount(actor, konto({ parentCategory: "anlage" }))).rejects.toThrow(/Elternkategorie/);
     await konten.createOwnAccount(actor, konto());
     await expect(konten.createOwnAccount(actor, konto({ name: "Anderes" }))).rejects.toThrow(/gibt es schon/);

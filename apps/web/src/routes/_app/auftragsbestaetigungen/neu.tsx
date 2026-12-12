@@ -119,9 +119,9 @@ function useConfirmation(data: NewConfirmation) {
   const minDate = quote?.decidedOn ?? MIN_ISSUE_DATE;
   const { contactId, serviceFrom, serviceTo, lines } = fields;
   const check = useSubmitCheck<string>({
-    contact: direct && !contactId ? "Wähle einen Kunden." : null,
-    date: datumFehler(issueDate, minDate, MAX_ISSUE_DATE),
-    serviceTo: serviceFrom && serviceTo && serviceFrom > serviceTo ? "Das Ende liegt vor dem Beginn." : null,
+    contact: direct && !contactId ? "Kunde fehlt." : null,
+    date: datumFehler(issueDate, minDate, MAX_ISSUE_DATE, "Belegdatum"),
+    serviceTo: serviceFrom && serviceTo && serviceFrom > serviceTo ? "Leistung bis darf nicht vor Leistung ab liegen." : null,
     ...(direct ? positionenFehler(lines) : {}),
   });
 

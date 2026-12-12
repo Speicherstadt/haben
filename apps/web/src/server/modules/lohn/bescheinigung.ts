@@ -31,8 +31,8 @@ export const lstbVermerkSchema = z.object({
   employeeId: z.uuid(),
   year: jahr,
   art: z.enum(["neu", "korrektur", "storno"]),
-  datum: z.iso.date("Datum im Format JJJJ-MM-TT"),
-  transferTicket: z.string().trim().min(1, "Das Transferticket fehlt.").max(100),
+  datum: z.iso.date("Übermittelt am fehlt."),
+  transferTicket: z.string().trim().min(1, "Transferticket fehlt.").max(100),
   grund: z.string().trim().max(500).default(""),
 });
 

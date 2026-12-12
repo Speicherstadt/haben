@@ -30,7 +30,7 @@ export function ManuelleBankDublette({
   const [stand, setStand] = useState<{ suche: string; treffer: Originale; fehlgeschlagen: boolean } | null>(null);
   const [original, setOriginal] = useState<{ umsatz: Originale[number]; requestId: string } | null>(null);
   const [bestaetigen, setBestaetigen] = useState(false);
-  const { form, check, error } = useSubmitCheck({ original: original ? null : "Wähle den Originalumsatz aus der Liste." });
+  const { form, check, error } = useSubmitCheck({ original: original ? null : "Originalumsatz fehlt." });
 
   useEffect(() => {
     if (!offen || original) return;

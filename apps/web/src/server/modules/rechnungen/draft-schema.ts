@@ -63,7 +63,7 @@ export const draftSchema = z
     /** Angebot, zu dem die Rechnung gehört (Abschlags- und Schlussrechnung, Rechnung aus dem Angebot) */
     quoteId: z.uuid().nullable().default(null),
     /** Währung der Rechnung; Preise und Summen in dieser Währung, gebucht wird in Euro mit dem Kurs */
-    currency: z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD").default("EUR"),
+    currency: z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung muss ein dreistelliger Code sein.").default("EUR"),
     /** 1 EUR = Kurs; leer = USt-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht */
     exchangeRate: z
       .string()
@@ -72,7 +72,7 @@ export const draftSchema = z
       .transform((value, ctx) => {
         if (value === null || value.trim() === "") return null;
         const rate = parseExchangeRate(value);
-        if (!rate) ctx.addIssue({ code: "custom", message: "Umrechnungskurs ungültig, z. B. 1,0812" });
+        if (!rate) ctx.addIssue({ code: "custom", message: "Kurs ist ungültig." });
         return rate;
       }),
     exchangeRateDate: isoDate.nullable().default(null),
@@ -89,7 +89,7 @@ export const draftSchema = z
     bankverbindungId: z.uuid().nullable().optional(),
   })
   .refine((d) => !d.serviceFrom || !d.serviceTo || d.serviceFrom <= d.serviceTo, {
-    message: "Leistungszeitraum endet vor seinem Beginn",
+    message: "Leistung bis darf nicht vor dem Beginn der Leistung liegen.",
     path: ["serviceTo"],
   })
   .superRefine((d, ctx) => {
@@ -102,9 +102,9 @@ export const draftSchema = z
   })
   .superRefine((d, ctx) => {
     if (d.paymentMethod === "bereits_bezahlt") {
-      if (!d.paidVia) ctx.addIssue({ code: "custom", message: "Zahlungsdienst oder „bar“ angeben.", path: ["paidVia"] });
-      if (!d.paidOn) ctx.addIssue({ code: "custom", message: "Zahlungsdatum angeben.", path: ["paidOn"] });
-      else if (d.paidOn > today()) ctx.addIssue({ code: "custom", message: "Das Zahlungsdatum liegt in der Zukunft.", path: ["paidOn"] });
+      if (!d.paidVia) ctx.addIssue({ code: "custom", message: "Bezahlt über fehlt.", path: ["paidVia"] });
+      if (!d.paidOn) ctx.addIssue({ code: "custom", message: "Bezahlt am fehlt.", path: ["paidOn"] });
+      else if (d.paidOn > today()) ctx.addIssue({ code: "custom", message: "Bezahlt am darf nicht in der Zukunft liegen.", path: ["paidOn"] });
       return;
     }
     if (d.skonto.length === 0) return;

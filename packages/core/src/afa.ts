@@ -226,12 +226,12 @@ export function openingDateIssue(openingDate: string, acquisitionDate?: string |
   if (openingDate.endsWith("-01") || openingDate === acquisitionDate) return null;
   const next = addDays(openingDate, 1);
   if (next.endsWith("-01")) {
-    const last = openingDate.endsWith("-12-31") ? "der letzte Tag des Jahres" : "der letzte Tag des Monats";
-    return `Der ${dayOf(openingDate)} ist ${last}: Nimm den ${dayOf(next)} als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.`;
+    const last = openingDate.endsWith("-12-31") ? "letzter Tag des Jahres" : "letzter Tag des Monats";
+    return `Erster Tag in Haben muss der ${dayOf(next)} sein, nicht der ${dayOf(openingDate)} als ${last}; der Restbuchwert gilt zum Vortag.`;
   }
   return acquisitionDate
-    ? "Der erste Tag in Haben ist ein Monatserster oder der Anschaffungstag; der Restbuchwert gilt zum Vortag."
-    : "Der erste Tag in Haben ist ein Monatserster; der Restbuchwert gilt zum Vortag.";
+    ? "Erster Tag in Haben muss ein Monatserster oder der Anschaffungstag sein; der Restbuchwert gilt zum Vortag."
+    : "Erster Tag in Haben muss ein Monatserster sein; der Restbuchwert gilt zum Vortag.";
 }
 
 /** Prüft die Eingaben; leer = in Ordnung */

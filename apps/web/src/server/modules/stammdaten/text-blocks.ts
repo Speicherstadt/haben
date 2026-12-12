@@ -16,9 +16,9 @@ export type TextBlock = typeof schema.textBlocks.$inferSelect;
 export class TextBlockError extends UserError {}
 
 export const textBlockInputSchema = z.object({
-  name: z.string().trim().min(1, "Bezeichnung fehlt").max(200),
+  name: z.string().trim().min(1, "Bezeichnung fehlt.").max(200),
   kind: z.enum(schema.textBlockKinds),
-  text: z.string().trim().min(1, "Text fehlt").max(2000),
+  text: z.string().trim().min(1, "Text fehlt.").max(2000),
   /** Kunde, zu dem der Baustein gehört; null = für alle */
   contactId: z.uuid().nullable().default(null),
   /** Standard für diese Belegart (#1494); null = kein Standard */

@@ -144,7 +144,7 @@ const documentFields = z.object({
   /** Nur bei Kategorie „anlage“ */
   asset: z
     .object({
-      name: z.string().trim().min(1, "Bezeichnung der Anlage fehlt").max(200),
+      name: z.string().trim().min(1, "Bezeichnung der Anlage fehlt.").max(200),
       kind: z.enum(ASSET_KIND_KEYS),
       method: z.enum(ASSET_METHOD_KEYS),
       usefulLifeMonths: z.number().int().min(1).max(600).nullable(),
@@ -152,7 +152,7 @@ const documentFields = z.object({
     .nullable()
     .default(null),
   /** Währung des Belegs; bei Fremdwährung tragen die Zeilen die Originalbeträge, Euro rechnet Haben mit dem Kurs aus */
-  currency: z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung als dreistelliger Code, z. B. USD").default("EUR"),
+  currency: z.string().trim().toUpperCase().regex(CURRENCY_CODE, "Währung muss ein dreistelliger Code sein.").default("EUR"),
   /** 1 EUR = Kurs Fremdwährung, z. B. "1,0812"; leer, solange der Kurs noch fehlt */
   exchangeRate: z
     .string()
@@ -161,7 +161,7 @@ const documentFields = z.object({
     .transform((value, ctx) => {
       if (value === null || value.trim() === "") return null;
       const rate = parseExchangeRate(value);
-      if (!rate) ctx.addIssue({ code: "custom", message: "Umrechnungskurs ungültig, z. B. 1,0812" });
+      if (!rate) ctx.addIssue({ code: "custom", message: "Kurs ist ungültig." });
       return rate;
     }),
   /** Kursdatum bei einem Tageskurs (wenn das Finanzamt ihn gestattet hat) oder einem Kurs aus der Bankabrechnung */
@@ -182,7 +182,7 @@ const documentFields = z.object({
     )
     // 19, 7, 0 % und höchstens ein eigener Satz (#696)
     .max(4)
-    .refine((rows) => new Set(rows.map((r) => r.taxRate)).size === rows.length, "Jeder Steuersatz nur einmal"),
+    .refine((rows) => new Set(rows.map((r) => r.taxRate)).size === rows.length, "Jeder Steuersatz darf nur einmal vorkommen."),
   /** Aufteilung auf mehrere Kategorien im bisherigen Formular (#271); leer = die Kategorie oben gilt für den ganzen Beleg */
   splits: z.array(splitInputSchema).max(MAX_BELEG_POSITIONEN).default([]),
   /**
@@ -209,7 +209,7 @@ const documentFields = z.object({
 // wie bei Rechnungen (invoices.ts): sonst nähme leistungsdatum() ein Ende vor dem Beginn als „ausgeführt am“
 export const documentInputSchema = documentFields
   .refine((d) => !d.serviceFrom || !d.serviceTo || d.serviceFrom <= d.serviceTo, {
-    message: "Leistungszeitraum endet vor seinem Beginn",
+    message: "Leistung bis darf nicht vor dem Beginn der Leistung liegen.",
     path: ["serviceTo"],
   })
   // Das Formular schickt das Häkchen nur, wo es gilt; ein gesetztes an einem Beleg, an dem es nichts ändern könnte, wäre ein Fehler
@@ -219,7 +219,7 @@ export const documentInputSchema = documentFields
   })
   // Mit Aufteilung ist ein Privatanteil eine Zeile „Privatentnahme“; am Beleg gespeichert wird er nicht mehr (#1975)
   .refine((d) => d.splits.length === 0 || d.privateShare === 0, {
-    message: "Ein Privatanteil mit Aufteilung wird nicht unterstützt",
+    message: "Ein Privatanteil mit Aufteilung wird nicht unterstützt.",
     path: ["privateShare"],
   })
   .refine((d) => (d.splits.length === 0 && d.positions.length === 0) || (!d.kost1Id && !d.kost2Id), {
@@ -228,7 +228,7 @@ export const documentInputSchema = documentFields
   })
   // Positionen tragen die ganze Kontierung; daneben gibt es keine Kategorie, Aufteilung oder Privatanteil am Beleg
   .refine((d) => d.positions.length === 0 || (d.splits.length === 0 && d.category === null && d.ownAccountId === null && d.privateShare === 0), {
-    message: "Mit Positionen stehen Kategorie, eigenes Konto und Privatanteil in den Positionen",
+    message: "Mit Positionen stehen Kategorie, eigenes Konto und Privatanteil in den Positionen.",
     path: ["positions"],
   });
 

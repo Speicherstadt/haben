@@ -50,7 +50,7 @@ export function NameUndZweckDialog({
   const mitAnfangsbestand = account.anfangsbestandMoeglich && purpose !== "privat";
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
-    name: name.trim() === "" ? "Trag einen Namen ein." : null,
+    name: name.trim() === "" ? "Name des Kontos fehlt." : null,
     ...(mitAnfangsbestand ? anfangsbestand.fehler : { anfangsbestand: null, stichtag: null }),
   });
 

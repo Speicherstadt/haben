@@ -32,16 +32,15 @@ describe("Mindestbestand: Eingabe (#1381)", () => {
   });
 
   it("kein Betrag oder ein negativer meldet das Feld", () => {
-    const fehler = "Trag einen Betrag ab 0 € ein, etwa 5.000,00, oder lass das Feld leer.";
-    expect(mindestbestandEingabe("viel")).toEqual({ betrag: null, fehler });
-    expect(mindestbestandEingabe("-1,00")).toEqual({ betrag: null, fehler });
+    expect(mindestbestandEingabe("viel")).toEqual({ betrag: null, fehler: "Mindestbestand ist kein gültiger Betrag." });
+    expect(mindestbestandEingabe("-1,00")).toEqual({ betrag: null, fehler: "Mindestbestand darf nicht negativ sein." });
   });
 
   it("über 1 Mrd. € meldet das Feld, statt dass der Server die Eingabe ablehnt", () => {
     expect(mindestbestandEingabe("1.000.000.000,00")).toEqual({ betrag: 100_000_000_000, fehler: null });
     expect(mindestbestandEingabe("1.000.000.000,01")).toEqual({
       betrag: null,
-      fehler: "Trag einen Betrag von 0 bis 1.000.000.000,00\u00a0€ ein, etwa 5.000,00, oder lass das Feld leer.",
+      fehler: "Mindestbestand darf höchstens 1.000.000.000,00\u00a0€ sein.",
     });
   });
 });

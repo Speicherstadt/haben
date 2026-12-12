@@ -21,10 +21,10 @@ export const vividVerbindenSchema = z.object({
   apiKey: z
     .string()
     .trim()
-    .min(1, "Der API-Schlüssel fehlt.")
+    .min(1, "API-Schlüssel fehlt.")
     .max(500)
     // Vivid: „Send the key … exactly as issued, with nothing in front of it“
-    .refine((k) => !/^bearer\s/i.test(k) && !/\s/.test(k), "Den API-Schlüssel ohne „Bearer“ und ohne Leerzeichen eintragen."),
+    .refine((k) => !/^bearer\s/i.test(k) && !/\s/.test(k), "API-Schlüssel darf kein „Bearer“ und keine Leerzeichen enthalten."),
   /** Erster Abruf neuer Konten ab diesem Tag; fehlt = ab Jahresbeginn */
   fetchFrom: z.iso.date().nullish(),
 });

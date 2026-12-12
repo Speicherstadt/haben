@@ -303,7 +303,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss mit Lohn und Eröffnung (Post
 
     it("nimmt nur geordnete Zeiträume ohne Überschneidung an und schreibt ins Änderungsprotokoll", async () => {
       await expect(lohn.saveLohnVermerke(actor, employeeId, [{ von: "2026-05", bis: "2026-04", grund: "ruhend" }])).rejects.toThrow(
-        /Ende liegt vor dem Beginn/,
+        "Bis darf nicht vor Von liegen.",
       );
       await expect(
         lohn.saveLohnVermerke(actor, employeeId, [

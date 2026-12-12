@@ -69,9 +69,9 @@ function NewDunningPage() {
   });
   const valid = feeError === null && dueDate > draft.date && intro.trim() !== "";
   const { form, error, check } = useSubmitCheck({
-    dueDate: dueDate > draft.date ? null : `Wähle einen Tag nach dem ${formatDate(draft.date)}.`,
+    dueDate: dueDate > draft.date ? null : `Neue Zahlungsfrist muss nach dem ${formatDate(draft.date)} liegen.`,
     fee: feeError,
-    intro: intro.trim() === "" ? "Trag eine Einleitung ein." : null,
+    intro: intro.trim() === "" ? "Einleitung fehlt." : null,
   });
 
   function chooseLevel(next: DunningLevel) {

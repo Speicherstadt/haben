@@ -44,9 +44,9 @@ function ZmAbgabeVermerken({ period, zeilen, today }: Angaben) {
   const [confirming, setConfirming] = useState(false);
   const ready = filedOn !== "" && filedOn <= today && kennung.trim() !== "" && file !== null;
   const { form, error, check } = useSubmitCheck({
-    filedOn: filedOn === "" ? "Wähle den Tag der Abgabe." : filedOn > today ? `Wähle einen Tag bis ${formatDate(today)}.` : null,
-    kennung: kennung.trim() === "" ? "Trag das Transferticket oder die Vorgangsnummer aus dem Protokoll ein." : null,
-    file: file ? null : "Wähle das Übermittlungsprotokoll.",
+    filedOn: filedOn === "" ? "Tag der Abgabe fehlt." : filedOn > today ? `Tag der Abgabe darf nicht nach dem ${formatDate(today)} liegen.` : null,
+    kennung: kennung.trim() === "" ? "Transferticket oder Vorgangsnummer fehlt." : null,
+    file: file ? null : "Übermittlungsprotokoll fehlt.",
   });
   const summe = zeilen.reduce((s, z) => s + zmEuro(z.betrag), 0);
 

@@ -17,13 +17,15 @@ export const datevNumbersSchema = z.object({
   beraterNr: z
     .string()
     .trim()
-    .regex(/^\d{4,7}$/, "Die Beraternummer hat 4 bis 7 Ziffern."),
+    .regex(/^\d{4,7}$/, "Beraternummer muss 4 bis 7 Ziffern haben."),
   mandantNr: z
     .string()
     .trim()
-    .regex(/^\d{1,5}$/, "Die Mandantennummer hat 1 bis 5 Ziffern."),
+    .regex(/^\d{1,5}$/, "Mandantennummer muss 1 bis 5 Ziffern haben."),
   /** DATEV-Personenkonten ab diesem Jahr (#327); null = Sammelkonten, fehlt = unverändert */
-  personenkontenAb: z.optional(z.nullable(z.number().int().min(2000, "Jahr zwischen 2000 und 2100").max(2100, "Jahr zwischen 2000 und 2100"))),
+  personenkontenAb: z.optional(
+    z.nullable(z.number().int().min(2000, "Jahr muss zwischen 2000 und 2100 liegen.").max(2100, "Jahr muss zwischen 2000 und 2100 liegen.")),
+  ),
   /** Bestätigt, dass die Änderung schon gebuchte Jahre bis heute betrifft */
   bestaetigt: z.boolean().optional(),
 });

@@ -145,8 +145,8 @@ function FontUpload() {
   const licenseHint = useId();
   const licenseError = useId();
   const { form, error, check } = useSubmitCheck({
-    file: files.length > 0 ? null : "Wähle mindestens eine Schriftdatei.",
-    license: license ? null : "Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch.",
+    file: files.length > 0 ? null : "Schriftdateien fehlen.",
+    license: license ? null : "Bestätigung der Lizenz fehlt.",
   });
 
   /** Jede Datei für sich: Eine abgelehnte hält die anderen nicht auf, die Meldung nennt beides */

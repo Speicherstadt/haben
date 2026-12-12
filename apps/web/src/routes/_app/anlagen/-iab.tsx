@@ -13,7 +13,7 @@ type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: 
 
 function pflichtbetrag(form: FormData, feld: string) {
   const wert = parseEuro(String(form.get(feld) ?? ""));
-  if (wert === null) throw new Error("Gib die Beträge in Euro ein, zum Beispiel 1.500,00.");
+  if (wert === null) throw new Error("Jeder Betrag muss ein gültiger Euro-Betrag sein.");
   return wert;
 }
 
@@ -64,7 +64,7 @@ export function IabAnlagen({ daten, anlagen, jahr, kapitalgesellschaft }: { date
     const element = event.currentTarget;
     const form = new FormData(element);
     void run(async () => {
-      if (!form.has("nutzung")) throw new Error("Bestätige die Voraussetzungen für das Wirtschaftsgut.");
+      if (!form.has("nutzung")) throw new Error("Bestätigung der Voraussetzungen fehlt.");
       await zuordnen({
         data: {
           assetId: String(form.get("anlage")),

@@ -61,7 +61,7 @@ describe("Field", () => {
   });
 
   it("zeigt den Fehler direkt unter dem Feld, den Hinweis darunter", () => {
-    const { html } = render({ hint: "Mindestens 12 Zeichen", error: "Das Passwort braucht mindestens 12 Zeichen." });
+    const { html } = render({ hint: "Mindestens 12 Zeichen", error: "Passwort muss mindestens 12 Zeichen lang sein." });
     expect(html).toMatch(/<input[^>]*><span[^>]*class="field-error"[^>]*>[^<]*<\/span><span[^>]*class="field-hint"/);
   });
 

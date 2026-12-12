@@ -152,7 +152,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
     event.preventDefault();
     const chosen = fileRef.current?.files?.[0] ?? null;
     if (!chosen) {
-      setNotice({ tone: "danger", text: "Wähle zuerst eine CSV-Datei." });
+      setNotice({ tone: "danger", text: "CSV-Datei fehlt." });
       return;
     }
     setFile(chosen);

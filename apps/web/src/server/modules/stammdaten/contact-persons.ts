@@ -13,12 +13,12 @@ import { UserError } from "../../errors.ts";
 export class ContactPersonError extends UserError {}
 
 export const contactPersonInputSchema = z.object({
-  name: z.string().trim().min(1, "Name fehlt").max(100),
+  name: z.string().trim().min(1, "Name fehlt.").max(100),
   email: z
     .string()
     .trim()
     .max(200)
-    .refine((v) => v === "" || /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v), "E-Mail-Adresse ungültig")
+    .refine((v) => v === "" || /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v), "E-Mail-Adresse ist ungültig.")
     .default(""),
   telefon: z.string().trim().max(50).default(""),
   /** Funktion oder Abteilung; steht nur in Haben, nicht im PDF und nicht in der E-Rechnung */

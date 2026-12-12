@@ -102,19 +102,19 @@ const CALL_RETENTION_DAYS = 90;
 
 export const mcpTokenInputSchema = z
   .object({
-    name: z.string().trim().min(1, "Bitte einen Namen angeben.").max(80),
+    name: z.string().trim().min(1, "Name fehlt.").max(80),
     days: z.union([z.literal(30), z.literal(90), z.literal(365)]),
     /** Ohne Angabe wie vor der REST-API: nur der KI-Assistent liest */
     scopes: z
       .array(z.enum(TOKEN_SCOPES))
-      .min(1, "Bitte mindestens ein Recht wählen.")
+      .min(1, "Mindestens ein Recht muss gewählt sein.")
       .default(["haben:lesen"])
       .transform((scopes) => TOKEN_SCOPES.filter((scope) => scopes.includes(scope))),
     /** Nur mit rechnungen:festschreiben: die externe Quelle, deren Entwürfe das Token festschreiben darf */
     finalizeSource: z.string().trim().max(50).nullish(),
   })
   .refine((input) => !input.scopes.includes("rechnungen:festschreiben") || !!input.finalizeSource, {
-    message: "Bitte die Quelle wählen, deren Entwürfe das Token festschreiben darf.",
+    message: "Quelle zum Festschreiben fehlt.",
     path: ["finalizeSource"],
   })
   .transform(({ finalizeSource, ...input }) => ({

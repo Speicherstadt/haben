@@ -140,10 +140,10 @@ test("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 % stehe
   await field.fill("1,275");
   await speichern.click();
   await expect(field).toBeFocused();
-  await expect(field).toHaveAccessibleDescription(/etwa 1,27 oder -0,88/);
+  await expect(field).toHaveAccessibleDescription("Basiszinssatz muss eine Zahl mit höchstens zwei Nachkommastellen sein.");
   await field.fill("25 %");
   await speichern.click();
-  await expect(field).toHaveAccessibleDescription(/von -10\s% bis 20\s%/);
+  await expect(field).toHaveAccessibleDescription(/^Basiszinssatz muss zwischen -10\s% und 20\s% liegen\.$/);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page);
   await expect(page.getByLabel("Basiszinssatz in %")).toHaveValue(vorher);
@@ -156,7 +156,7 @@ test("Privatanteil: mehr als zwei Nachkommastellen stehen am Feld, gespeichert w
   await telefon.fill("20,555");
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
+  await expect(telefon).toHaveAccessibleDescription(/Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen\./);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);
@@ -169,7 +169,7 @@ test("Firmendaten: Fehler stehen am Feld statt in der Blase des Browsers, der Fo
   await page.getByLabel("Gebühr Zahlungserinnerung (€)").fill("1.500,00");
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(email).toBeFocused();
-  await expect(email).toHaveAccessibleDescription(/gültige E-Mail-Adresse/);
+  await expect(email).toHaveAccessibleDescription("E-Mail ist ungültig.");
   await expect(page.getByLabel("Gebühr Zahlungserinnerung (€)")).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
 });
 
@@ -183,7 +183,7 @@ test("Zugeklappter Abschnitt: Ein Fehler darin klappt ihn auf, der Fokus geht in
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(telefon).toBeVisible();
   await expect(telefon).toBeFocused();
-  await expect(telefon).toHaveAccessibleDescription(/Trag einen Wert von 0 bis 100 mit höchstens zwei Nachkommastellen ein\./);
+  await expect(telefon).toHaveAccessibleDescription(/Privatanteil muss zwischen 0 und 100 liegen, mit höchstens zwei Nachkommastellen\./);
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);

@@ -154,7 +154,7 @@ export function teilleistungenProblem(angabe: { reverseCharge: string | null; vo
   if (!angabe.von || !angabe.bis) return "Für Teilleistungen je Monat fehlt der Leistungszeitraum (von und bis)";
   if (!mehrereTeilleistungsmonate(angabe.von, angabe.bis)) return "Teilleistungen je Monat brauchen einen Leistungszeitraum über mehrere Monate";
   if (teilleistungsmonate(angabe.von, angabe.bis).length > MAX_TEILLEISTUNGEN_13B)
-    return `Mehr als ${MAX_TEILLEISTUNGEN_13B} Teilleistungen gehen nicht. Erfass einen längeren Zeitraum als einzelne Belege.`;
+    return `Mehr als ${MAX_TEILLEISTUNGEN_13B} Teilleistungen gehen nicht; ein längerer Zeitraum gehört in einzelne Belege.`;
   // Gleichmäßig verteilt bekäme ein angebrochener letzter Monat einen vollen Teil (Entscheidung des Maintainers)
   const enden = naechsteAbschnittsenden(angabe.von, angabe.bis);
   if (enden) {

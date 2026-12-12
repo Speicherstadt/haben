@@ -62,11 +62,15 @@ export const vermerkBetrag = inCents(z.number().int().min(-1_000_000_000_00).max
  * prüfen damit gleich, samt der Meldungen, die die Oberfläche anzeigt.
  */
 export const vermerkFelder = {
-  filedOn: z.iso.date("Bitte den Tag der Abgabe angeben."),
-  transferTicket: z.string().trim().min(10, "Bitte das Transferticket aus dem Übermittlungsprotokoll angeben.").max(64, "Das Transferticket ist zu lang."),
+  filedOn: z.iso.date("Tag der Abgabe fehlt."),
+  transferTicket: z
+    .string()
+    .trim()
+    .min(10, "Transferticket muss mindestens 10 Zeichen lang sein.")
+    .max(64, "Transferticket darf höchstens 64 Zeichen lang sein."),
   /** Bei Körperschaft- und Gewerbesteuer bleibt der Betrag leer (#1073) */
   amount: vermerkBetrag.optional(),
-  note: z.string().trim().min(10, "Bitte kurz begründen, warum außerhalb von Haben abgegeben wurde.").max(2000, "Die Begründung ist zu lang."),
+  note: z.string().trim().min(10, "Begründung muss mindestens 10 Zeichen lang sein.").max(2000, "Begründung darf höchstens 2000 Zeichen lang sein."),
 };
 
 export const vermerkSchema = z.object({

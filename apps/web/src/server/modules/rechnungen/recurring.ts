@@ -182,7 +182,7 @@ const importedSchema = recurringInputSchema
   .pick({ name: true, contactId: true, paymentTermDays: true, intro: true, note: true, taxTreatment: true, priceMode: true, lines: true })
   .extend({
     servicePeriod: recurringInputSchema.shape.servicePeriod,
-    recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall nicht unterstützt." }),
+    recurrence: z.enum(RECURRENCE_KEYS, { error: "Intervall wird nicht unterstützt." }),
     nextDate: isoDate,
     endDate: isoDate.nullable(),
   });

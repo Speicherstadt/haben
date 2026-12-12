@@ -213,7 +213,7 @@ function SendeFormular({
   const [confirming, setConfirming] = useState(false);
   const live = submitKind(testOnly, setup.herstellerIdConfigured && !lockedHint) === "send";
   // Zertifikat und ready sind Voraussetzungen außerhalb des Formulars und sperren den Knopf; die PIN gehört ins Formular
-  const { form, error, check } = useSubmitCheck({ pin: pin.length === 0 ? "Trag die PIN des Zertifikats ein." : null });
+  const { form, error, check } = useSubmitCheck({ pin: pin.length === 0 ? "Zertifikats-PIN fehlt." : null });
 
   async function transmit() {
     await onSubmit(live ? "send" : "test", pin);

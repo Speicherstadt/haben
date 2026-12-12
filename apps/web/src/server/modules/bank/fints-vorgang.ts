@@ -57,7 +57,7 @@ export async function vorgangFortsetzen(actor: string, id: string, eingabe: Fint
   if (vorgang.art === "tan" && eingabe.verfahren !== undefined) throw new BankError("Hier fehlt die TAN, kein TAN-Verfahren.");
   if (vorgang.art === "verfahren" && eingabe.verfahren === undefined) throw new BankError("Bitte ein TAN-Verfahren wählen.");
   // Vor dem Verbrauchen: Ohne Konto bleibt der Vorgang offen, und die Person wählt noch einmal
-  if (vorgang.art === "konten" && !eingabe.konten?.length) throw new BankError("Wähle mindestens ein Konto.");
+  if (vorgang.art === "konten" && !eingabe.konten?.length) throw new BankError("Mindestens ein Konto muss gewählt sein.");
   vorgaenge.delete(id);
   return vorgang.weiter(eingabe);
 }

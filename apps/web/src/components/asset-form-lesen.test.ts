@@ -31,10 +31,10 @@ describe("readAsset", () => {
   it("nennt fehlende Angaben je Feld und gibt dann keine Werte", () => {
     const { values, errors } = readAsset({ ...assetState(pkw), name: " ", years: "", cost: "abc" }, true);
     expect(values).toBeNull();
-    expect(errors.name).toBe("Trag eine Bezeichnung ein.");
-    expect(errors.years).toContain("Nutzungsdauer");
-    expect(errors.cost).not.toBeNull();
-    expect(errors.openingDate).toBe("Wähle den ersten Tag in Haben.");
+    expect(errors.name).toBe("Bezeichnung fehlt.");
+    expect(errors.years).toBe("Nutzungsdauer in Jahren fehlt.");
+    expect(errors.cost).toBe("Anschaffungskosten netto sind kein gültiger Betrag.");
+    expect(errors.openingDate).toBe("Erster Tag in Haben fehlt.");
   });
 
   it("verlangt als ersten Tag in Haben einen Monatsersten oder den Anschaffungstag (#2714)", () => {
@@ -42,7 +42,7 @@ describe("readAsset", () => {
     const falsch = readAsset(uebernahme, true);
     expect(falsch.values).toBeNull();
     expect(falsch.errors.openingDate).toBe(
-      "Der 31.12.2025 ist der letzte Tag des Jahres: Nimm den 01.01.2026 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss der 01.01.2026 sein, nicht der 31.12.2025 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag.",
     );
     // Der Anschaffungstag gilt beim Wechsel unter dem Jahr; ein gesperrter Tag hält das Speichern nicht auf
     expect(readAsset({ ...uebernahme, openingDate: "2025-10-01" }, true).values).not.toBeNull();
@@ -62,7 +62,7 @@ describe("readAsset", () => {
   it("verlangt bei Privatnutzung einen Listenpreis", () => {
     const { values, errors } = readAsset({ ...assetState(pkw), privateUsed: true, listPrice: "" }, false);
     expect(values).toBeNull();
-    expect(errors.listPrice).not.toBeNull();
+    expect(errors.listPrice).toBe("Bruttolistenpreis fehlt.");
   });
 
   it("Entnahme (#1970): Entnahmewert und Vorsteuer beim Kauf gehen nur mit Abgangsdatum mit", () => {
@@ -78,6 +78,6 @@ describe("readAsset", () => {
   it("Entnahme ohne gültigen Entnahmewert ist ein Fehler am Feld", () => {
     const { values, errors } = readAsset({ ...assetState(pkw), disposalDate: "2027-03-20", disposalKind: "entnahme", withdrawalValue: "" }, false);
     expect(values).toBeNull();
-    expect(errors.withdrawalValue).toContain("Entnahmewert");
+    expect(errors.withdrawalValue).toBe("Entnahmewert netto fehlt.");
   });
 });

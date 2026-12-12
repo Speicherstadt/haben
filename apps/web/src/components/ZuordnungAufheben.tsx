@@ -1,6 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { formatDate } from "../lib/format.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
@@ -51,11 +52,9 @@ function AufhebenDialog({ ziel, onConfirm, onClose }: { ziel: AufzuhebendeZuordn
 
   /** Was am gewählten Tag nicht geht; null heißt in Ordnung. Dieselben Grenzen prüft der Server. */
   function problem(tag: string): string | null {
-    if (!tag) return "Bitte den Tag der Aufhebung angeben.";
-    if (tag > heute) return "Der Tag der Aufhebung liegt in der Zukunft.";
-    if (tag < ziel.tag) {
-      return `Das Datum liegt vor dem Buchungsdatum der Zahlung (${ziel.tag}). Eine Aufhebung wirkt an dem Tag, an dem sie erklärt wird.`;
-    }
+    if (!tag) return "Tag der Aufhebung fehlt.";
+    if (tag > heute) return `Tag der Aufhebung darf nicht nach dem ${formatDate(heute)} liegen.`;
+    if (tag < ziel.tag) return `Tag der Aufhebung darf nicht vor dem Buchungsdatum der Zahlung (${formatDate(ziel.tag)}) liegen.`;
     return null;
   }
 

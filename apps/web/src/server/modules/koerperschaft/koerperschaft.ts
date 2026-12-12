@@ -36,7 +36,12 @@ const cents = inCents(z.number().int().min(0).max(100_000_000_000_00));
 
 /** Den Mindesthebesatz prüft saveKapgAngaben, denn er hängt vom Jahr ab */
 export const kapgAngabenSchema = z.object({
-  hebesatz: inProzent(z.number().int("Hebesatz in ganzen Prozent").max(HOECHSTER_HEBESATZ, "Hebesatz bitte prüfen")),
+  hebesatz: inProzent(
+    z
+      .number()
+      .int("Hebesatz der Gemeinde muss eine ganze Zahl sein.")
+      .max(HOECHSTER_HEBESATZ, `Hebesatz der Gemeinde darf höchstens ${HOECHSTER_HEBESATZ} % sein.`),
+  ),
   verlustvortragKst: cents,
   verlustvortragGewst: cents,
   verlustruecktrag: cents.default(0),
@@ -44,53 +49,53 @@ export const kapgAngabenSchema = z.object({
 
 export type KapgAngabenInput = z.input<typeof kapgAngabenSchema>;
 
-const isoDate = z.iso.date("Datum im Format JJJJ-MM-TT");
+const isoDate = (feld: string) => z.iso.date(`${feld} ist kein gültiges Datum.`);
 
 /** Angaben, die nur die Erklärungen brauchen: Anteilseigner, Verträge, Gründung, Einlagekonto */
 export const kapgErklaerungSchema = z.object({
-  gruendung: isoDate.nullable().default(null),
+  gruendung: isoDate("Gegründet am").nullable().default(null),
   einlagekonto: inCents(z.number().int().min(-100_000_000_000_00).max(100_000_000_000_00)).default(0),
   rechteBeschraenktStpfl: cents.default(0),
   anteilseigner: z
     .array(
       z
         .object({
-          name: z.string().trim().min(1, "Name des Anteilseigners fehlt").max(200),
-          strasse: z.string().trim().min(1, "Straße des Anteilseigners fehlt").max(200),
-          plzOrt: z.string().trim().min(1, "PLZ und Ort des Anteilseigners fehlen").max(200),
+          name: z.string().trim().min(1, "Name des Anteilseigners fehlt.").max(200),
+          strasse: z.string().trim().min(1, "Straße des Anteilseigners fehlt.").max(200),
+          plzOrt: z.string().trim().min(1, "PLZ und Ort des Anteilseigners fehlen.").max(200),
           idnr: z
             .string()
-            .regex(/^\d{11}$/, "Identifikationsnummer mit 11 Ziffern")
+            .regex(/^\d{11}$/, "Identifikationsnummer muss 11 Ziffern haben.")
             .optional(),
           steuernummer13: z
             .string()
-            .regex(/^\d{13}$/, "Steuernummer im ELSTER-Format mit 13 Ziffern")
+            .regex(/^\d{13}$/, "Steuernummer muss im ELSTER-Format 13 Ziffern haben.")
             .optional(),
           beteiligung: cents,
           /** Hundertstel Prozent */
           anteil: inBasisPoints(z.number().int().min(1).max(10_000)),
-          seit: isoDate.optional(),
+          seit: isoDate("Beteiligt seit").optional(),
           geaendert: z.boolean().default(false),
           /** Für den Abzug bei Ausschüttungen: Kirchensteuerabzugsmerkmal (KiStAM) vom Bundeszentralamt für Steuern */
           kirchensteuer: inProzent(z.union([z.literal(0), z.literal(8), z.literal(9)])).default(0),
           religionsschluessel: z
             .string()
-            .regex(/^\d{6}$/, "Religionsschlüssel aus dem Kirchensteuerabzugsmerkmal hat sechs Ziffern")
+            .regex(/^\d{6}$/, "Religionsschlüssel muss 6 Ziffern haben.")
             .optional(),
           /** Für die Steuerbescheinigung: Muster II verlangt die Religionsgemeinschaft mit Namen, nicht den Schlüssel */
           religionsgemeinschaft: z.string().trim().max(200).optional(),
         })
-        .refine((a) => a.kirchensteuer === 0 || a.religionsschluessel, "Zur Kirchensteuer fehlt der Religionsschlüssel")
-        .refine((a) => a.idnr || a.steuernummer13, "Identifikationsnummer oder Steuernummer des Anteilseigners fehlt"),
+        .refine((a) => a.kirchensteuer === 0 || a.religionsschluessel, "Religionsschlüssel fehlt für die Kirchensteuer.")
+        .refine((a) => a.idnr || a.steuernummer13, "Identifikationsnummer oder Steuernummer des Anteilseigners fehlt."),
     )
     .max(20)
     .default([]),
   vertraege: z
     .array(
       z.object({
-        art: z.string().trim().min(1, "Vertragsart fehlt").max(200),
-        datum: isoDate,
-        partner: z.string().trim().min(1, "Vertragspartner fehlt").max(200),
+        art: z.string().trim().min(1, "Vertragsart fehlt.").max(200),
+        datum: isoDate("Abschluss oder letzte Änderung"),
+        partner: z.string().trim().min(1, "Vertragspartner fehlt.").max(200),
         verguetung: cents,
       }),
     )

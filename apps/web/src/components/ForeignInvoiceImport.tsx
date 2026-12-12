@@ -1,4 +1,4 @@
-import { amountError, fixedRate, kleinunternehmerNachWechsel, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
+import { fixedRate, kleinunternehmerNachWechsel, type OutgoingTaxDetails, parseEuro, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
@@ -11,7 +11,7 @@ import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { ForeignCancellationForm } from "./ForeignCancellationForm.tsx";
 import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoiceReferences.tsx";
-import { FOREIGN, nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
+import { FOREIGN, nurNetto, startZeilen, steuerzeilenFehler, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
 import { UmsatzgrenzeDialog } from "./UmsatzgrenzeDialog.tsx";
 
@@ -188,12 +188,9 @@ function ForeignInvoiceForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const taxes = rows.map((r) => ({ rate: Number(r.rate), net: parseEuro(r.net), tax: parseEuro(r.tax) }));
-    if (taxes.some((t) => t.net === null || t.tax === null || t.net < 0 || t.tax < 0)) {
-      setError(amountError("Netto und Steuer als Betrag ab 0", 100_000));
-      return;
-    }
-    if (!contactId) {
-      setError("Bitte einen Kunden wählen oder neu anlegen.");
+    const fehler = steuerzeilenFehler(treatment, rows) ?? (contactId ? null : "Kunde fehlt.");
+    if (fehler) {
+      setError(fehler);
       return;
     }
     await adopt({

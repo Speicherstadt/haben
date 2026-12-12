@@ -228,7 +228,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(invalid.json!.error).toMatchObject({ code: "validation_failed" });
       const issues = (invalid.json!.error as unknown as { issues: { path: string; message: string }[] }).issues;
       expect(issues.map((i) => i.path)).toEqual(expect.arrayContaining(["name", "land"]));
-      expect(issues.find((i) => i.path === "land")!.message).toBe("Ländercode wie DE");
+      expect(issues.find((i) => i.path === "land")!.message).toBe("Land ist ungültig.");
       expect((await call(t, "POST", "/kontakte", { ...kunde, unbekannt: 1 })).status).toBe(400);
       expect((await call(t, "GET", "/kontakte/keine-uuid")).status).toBe(404);
       expect((await call(t, "GET", "/kontakte?limit=0")).status).toBe(400);

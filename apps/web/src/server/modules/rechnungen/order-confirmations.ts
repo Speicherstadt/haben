@@ -36,7 +36,7 @@ const fields = quoteDraftSchema.shape;
 export const directConfirmationSchema = z.strictObject({
   issueDate: issueDate.optional(),
   contactId: z.uuid(),
-  lines: z.array(invoiceDraftLineSchema.strict()).min(1, "Mindestens eine Position eintragen.").max(200),
+  lines: z.array(invoiceDraftLineSchema.strict()).min(1, "Mindestens eine Position muss eingetragen sein.").max(200),
   serviceFrom: fields.serviceFrom.optional(),
   serviceTo: fields.serviceTo.optional(),
   buyerOrderReference: fields.buyerOrderReference,

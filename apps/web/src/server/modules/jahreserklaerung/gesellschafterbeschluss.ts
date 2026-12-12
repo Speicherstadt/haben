@@ -13,20 +13,20 @@ import { kapgErklaerungAngaben } from "../koerperschaft/index.ts";
 import { beschlussZahlenFehler, beschlussZahlenPruefwert } from "./beschluss-pruefwert.ts";
 
 export class BeschlussError extends UserError {}
-const text = z.string().trim().min(1, "Bitte alle Angaben zur Beschlussfassung ausfüllen.").max(200);
+const text = (feld: string) => z.string().trim().min(1, `${feld} fehlt.`).max(200);
 export const beschlussInputSchema = z.object({
   year: z.number().int().min(2000).max(2100),
-  gesellschafter: text,
-  ort: text,
+  gesellschafter: text("Alleingesellschafter"),
+  ort: text("Ort der Beschlussfassung"),
   datum: z.iso.date(),
   fassungDatum: z.iso.date(),
-  fassungBezeichnung: text,
-  alleinigerGesellschafter: z.literal(true, { error: "Bitte bestätigen, dass du alleiniger Gesellschafter bist." }),
-  geprueft: z.literal(true, { error: "Bitte den vollständigen Jahresabschluss und den Ergebnisvortrag prüfen." }),
+  fassungBezeichnung: text("Bezeichnung der Abschlussfassung"),
+  alleinigerGesellschafter: z.literal(true, { error: "Bestätigung der alleinigen Beteiligung fehlt." }),
+  geprueft: z.literal(true, { error: "Bestätigung der Prüfung von Jahresabschluss und Ergebnisvortrag fehlt." }),
 });
 export const beschlussUploadSchema = z.object({
   id: z.uuid(),
-  unterschrieben: z.literal(true, { error: "Bitte bestätigen, dass das Protokoll unterschrieben ist und zu dieser Vorlage gehört." }),
+  unterschrieben: z.literal(true, { error: "Bestätigung des unterschriebenen Protokolls fehlt." }),
   note: z.string().trim().max(500).default(""),
 });
 

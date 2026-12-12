@@ -10,16 +10,16 @@ import { UNITS } from "./invoice.ts";
 /** Längste Bezeichnung: Sie steht in der Mengenspalte des Belegs */
 export const UNIT_LABEL_MAX = 10;
 
-/** Warum sich die Bezeichnung nicht anlegen lässt; leer = in Ordnung. existing: schon angelegte eigene Einheiten */
+/** Warum sich die Bezeichnung nicht anlegen lässt, je ein Satz; leer = in Ordnung. existing: schon angelegte eigene Einheiten */
 export function unitLabelIssues(label: string, existing: readonly string[]): string[] {
   const value = label.trim();
-  if (!value) return ["Bezeichnung fehlt"];
+  if (!value) return ["Bezeichnung fehlt."];
   const issues: string[] = [];
-  if (value.length > UNIT_LABEL_MAX) issues.push(`Höchstens ${UNIT_LABEL_MAX} Zeichen`);
+  if (value.length > UNIT_LABEL_MAX) issues.push(`Bezeichnung darf höchstens ${UNIT_LABEL_MAX} Zeichen lang sein.`);
   const key = value.toLowerCase();
-  if ([...Object.keys(UNITS), ...existing].some((other) => other.toLowerCase() === key)) issues.push(`Die Einheit „${value}“ gibt es schon`);
+  if ([...Object.keys(UNITS), ...existing].some((other) => other.toLowerCase() === key)) issues.push(`Einheit „${value}“ gibt es schon.`);
   const foreign = charactersWithoutFont(value);
-  if (foreign.length > 0) issues.push(`Diese Zeichen enthält keine Belegschrift, das PDF ließe sich nicht erzeugen: ${foreign.join(" ")}`);
+  if (foreign.length > 0) issues.push(`Bezeichnung enthält Zeichen ohne Belegschrift, das PDF ließe sich nicht erzeugen: ${foreign.join(" ")}.`);
   return issues;
 }
 

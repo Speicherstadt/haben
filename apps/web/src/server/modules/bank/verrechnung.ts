@@ -42,7 +42,7 @@ export const settlementSchema = z.object({
   /** Tag der Aufrechnung; verrechnet wird, wenn aufgerechnet wird, nicht rückwirkend */
   date: z.iso.date(),
   /** Grund der Verrechnung, etwa die Nummer der Gutschrift */
-  note: z.string().trim().min(1, "Bitte den Grund der Verrechnung angeben.").max(500),
+  note: z.string().trim().min(1, "Grund fehlt.").max(500),
 });
 
 /** Aufhebung einer Verrechnung: Pflicht ist der Tag, an dem sie erklärt wird */

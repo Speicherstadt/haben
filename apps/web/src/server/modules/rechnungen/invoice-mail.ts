@@ -64,14 +64,14 @@ function mailBody(body: string, signature: string) {
 const recipientsSchema = z
   .string()
   .trim()
-  .min(1, "Empfänger fehlt")
+  .min(1, "Empfänger fehlt.")
   .max(1000)
   .refine(
     (value) => {
       const list = splitEmails(value);
       return list.length > 0 && list.length <= MAX_EMAIL_RECIPIENTS && list.every((v) => z.email().safeParse(v).success);
     },
-    { message: "Bis zu fünf gültige E-Mail-Adressen, durch Komma getrennt" },
+    { message: "Empfänger müssen bis zu fünf gültige E-Mail-Adressen sein, durch Komma getrennt." },
   )
   .transform((value) => joinEmails(splitEmails(value)));
 
@@ -81,10 +81,10 @@ export const outgoingMailSchema = z.object({
   subject: z
     .string()
     .trim()
-    .min(1, "Betreff fehlt")
+    .min(1, "Betreff fehlt.")
     .max(300)
     .transform((value) => value.replace(/\s*[\r\n]+\s*/g, " ")),
-  body: z.string().trim().min(1, "Text fehlt").max(10_000),
+  body: z.string().trim().min(1, "Text fehlt.").max(10_000),
   copyToMe: z.boolean().default(false),
   /** Kopie an den Ansprechpartner am Beleg (#912); nur Rechnung und Mahnung */
   ansprechpartnerCopy: z.boolean().default(false),

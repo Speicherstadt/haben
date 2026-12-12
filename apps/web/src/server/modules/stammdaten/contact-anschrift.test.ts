@@ -56,7 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Anschrift am Kontakt (Postgres, #914)", () =>
 
   it("prüft die PLZ je Land: in Deutschland fünf Ziffern am Feld plz, im Ausland frei", async () => {
     await expect(contacts.createContact(actor, input({ plz: "2045" }))).rejects.toMatchObject({
-      message: "Eine deutsche PLZ hat fünf Ziffern, etwa 93047.",
+      message: "PLZ muss 5 Ziffern haben.",
       felder: ["plz"],
     });
     const nl = await contacts.createContact(actor, input({ plz: "1015 CJ", ort: "Amsterdam", land: "NL" }));

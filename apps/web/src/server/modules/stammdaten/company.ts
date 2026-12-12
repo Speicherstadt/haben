@@ -33,7 +33,7 @@ const prozentZweiStellen = z
   .min(0)
   .max(100)
   .refine((wert) => Math.abs(wert * 100 - Math.round(wert * 100)) < 1e-9, {
-    message: "Höchstens zwei Nachkommastellen; Haben rundet eine Vorgabe nicht selbst.",
+    message: "Anteil darf höchstens zwei Nachkommastellen haben; Haben rundet eine Vorgabe nicht selbst.",
   });
 
 export const companySchema = z
@@ -43,7 +43,7 @@ export const companySchema = z
     plz: z
       .string()
       .trim()
-      .regex(/^(\d{5})?$/, "PLZ hat fünf Ziffern"),
+      .regex(/^(\d{5})?$/, "PLZ muss 5 Ziffern haben."),
     ort: z.string().trim().max(100),
     /**
      * Abweichende Postanschrift (#923), etwa c/o bei einem Dienstleister oder ein Postfach (UStAE 14.5 Abs. 2): steht auf den
@@ -54,17 +54,17 @@ export const companySchema = z
     postanschriftPlz: z
       .string()
       .trim()
-      .regex(/^(\d{5})?$/, "PLZ hat fünf Ziffern")
+      .regex(/^(\d{5})?$/, "PLZ muss 5 Ziffern haben.")
       .optional(),
     postanschriftOrt: z.string().trim().max(100).optional(),
-    email: z.union([z.literal(""), z.string().trim().pipe(z.email("Keine gültige E-Mail-Adresse").max(320))]),
+    email: z.union([z.literal(""), z.string().trim().pipe(z.email("E-Mail-Adresse ist ungültig.").max(320))]),
     steuernummer: z.string().trim().max(20),
     ustId: z.union([
       z.literal(""),
       z
         .string()
         .trim()
-        .regex(/^DE\d{9}$/, "USt-IdNr. hat die Form DE123456789"),
+        .regex(/^DE\d{9}$/, "USt-IdNr. muss aus DE und 9 Ziffern bestehen."),
     ]),
     /** WEEE-Reg.-Nr. (§ 6 ElektroG); leer = keine, fehlt = unverändert */
     weeeNummer: z.string().trim().max(40).optional(),
@@ -78,14 +78,14 @@ export const companySchema = z
       z
         .string()
         .trim()
-        .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ohne Leerzeichen"),
+        .regex(/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/, "IBAN ist ungültig."),
     ]),
     bic: z.union([
       z.literal(""),
       z
         .string()
         .trim()
-        .regex(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/, "BIC hat 8 oder 11 Zeichen"),
+        .regex(/^[A-Z0-9]{8}([A-Z0-9]{3})?$/, "BIC muss 8 oder 11 Zeichen haben."),
     ]),
     /** GiroCode erlaubt 70 Zeichen für den Namen (EPC069-12) */
     kontoinhaber: z.string().trim().max(70).default(""),
@@ -115,24 +115,24 @@ export const companySchema = z
     zahlungssatz: z
       .string()
       .transform((text) => eigenerSatz(text, "rechnung"))
-      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
+      .pipe(z.string().max(MAX_SATZ, `Eigener Satz darf höchstens ${MAX_SATZ} Zeichen lang sein.`))
       .optional(),
     schlusssatzAngebot: z
       .string()
       .transform((text) => eigenerSatz(text, "angebot"))
-      .pipe(z.string().max(MAX_SATZ, `Höchstens ${MAX_SATZ} Zeichen`))
+      .pipe(z.string().max(MAX_SATZ, `Eigener Satz darf höchstens ${MAX_SATZ} Zeichen lang sein.`))
       .optional(),
     defaultFormat: z.enum(["zugferd", "xrechnung-cii", "xrechnung-ubl"]),
     kleinunternehmer: z.boolean(),
     /** Regelbesteuerung ab (#2772), nur ohne Kleinunternehmer; fehlt = unverändert, null = ab dem Tag der Umstellung */
     regelbesteuerungAb: z.iso
       .date()
-      .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
+      .refine((date) => date >= "0001-01-01", "Regelbesteuerung ab ist ungültig.")
       .nullable()
       .optional(),
     foundedOn: z.iso
       .date()
-      .refine((date) => date >= "0001-01-01", "Das Gründungsdatum ist ungültig.")
+      .refine((date) => date >= "0001-01-01", "Gründungsdatum ist ungültig.")
       .nullable()
       .optional(),
     /** Nur steuerfreie Umsätze ohne Vorsteuerabzug (§ 15 Abs. 2 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
@@ -160,12 +160,12 @@ export const companySchema = z
   })
   // Eine Kapitalgesellschaft hat kein Privat: privat Genutztes ist dort Arbeitslohn oder verdeckte Gewinnausschüttung
   .refine((c) => privatZulaessig(c.rechtsform) || Object.values(c.privateShares).every((share) => !share), {
-    message: "Privatanteile gibt es nur im Einzelunternehmen",
+    message: "Privatanteile gibt es nur im Einzelunternehmen.",
     path: ["privateShares"],
   })
   // Eine halbe Postanschrift stünde auf jeder Rechnung falsch: ganz oder gar nicht (CHECK company_postanschrift_ganz)
   .refine((c) => new Set([c.postanschriftStrasse, c.postanschriftPlz, c.postanschriftOrt].map(Boolean)).size === 1, {
-    message: "Abweichende Postanschrift: Straße, PLZ und Ort angeben oder alle drei leer lassen",
+    message: "Abweichende Postanschrift braucht Straße, PLZ und Ort oder keines davon.",
     path: ["postanschriftStrasse"],
   })
   .superRefine((c, ctx) => {

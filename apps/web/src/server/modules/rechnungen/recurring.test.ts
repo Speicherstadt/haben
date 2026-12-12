@@ -226,8 +226,8 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen (Postgres)", () => 
     ]);
     const monthly = await recurring.updateRecurring(actor, created.id, { ...input, recurrence: "P1M", nextDate: "2026-12-21" });
     expect(monthly).toMatchObject({ recurrence: "P1M" });
-    await expect(recurring.updateRecurring(actor, created.id, { ...input, recurrence: "P3W" })).rejects.toThrow("Intervall nicht unterstützt.");
-    await expect(recurring.createRecurring(actor, template({ recurrence: "P1Y1M" }))).rejects.toThrow("Intervall nicht unterstützt.");
+    await expect(recurring.updateRecurring(actor, created.id, { ...input, recurrence: "P3W" })).rejects.toThrow("Intervall wird nicht unterstützt.");
+    await expect(recurring.createRecurring(actor, template({ recurrence: "P1Y1M" }))).rejects.toThrow("Intervall wird nicht unterstützt.");
   });
 
   it("vierteljährlich am Quartalsende rechnet das abgelaufene Quartal ab (#2516)", async () => {

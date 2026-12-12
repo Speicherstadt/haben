@@ -59,9 +59,9 @@ function ManualExchangeRateForm({ busy, onSave }: { busy: boolean; onSave: (curr
     error,
     check,
   } = useSubmitCheck({
-    currency: currency.trim() === "" ? "Trag die Währung ein." : null,
-    month: month === "" ? "Wähle den Monat." : null,
-    rate: rate.trim() === "" ? "Trag den Kurs ein." : null,
+    currency: currency.trim() === "" ? "Währung fehlt." : null,
+    month: month === "" ? "Monat fehlt." : null,
+    rate: rate.trim() === "" ? "Kurs fehlt." : null,
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

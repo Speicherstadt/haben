@@ -16,7 +16,7 @@ export class NeutralizationError extends UserError {}
 export const neutralizeSchema = z.object({
   transactionId: z.uuid(),
   counterTransactionId: z.uuid(),
-  note: z.string().trim().min(1, "Notiz fehlt: Warum heben sich die Umsätze auf?").max(500),
+  note: z.string().trim().min(1, "Notiz fehlt.").max(500),
 });
 
 export type NeutralizeInput = z.input<typeof neutralizeSchema>;

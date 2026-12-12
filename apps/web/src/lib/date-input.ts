@@ -85,21 +85,28 @@ export function outsideBounds(value: string, min?: string, max?: string): boolea
   return Boolean((min && value < min) || (max && value > max));
 }
 
-/** Meldung für einen Tag außerhalb von `min` und `max`, mit den Grenzen, die gesetzt sind; sonst null */
-export function boundsError(value: string, min?: string, max?: string): string | null {
+/**
+ * Meldung für einen Tag außerhalb von `min` und `max`, mit den Grenzen, die gesetzt sind; sonst null. `feld` ist der Name
+ * über dem Feld („Rechnungsdatum darf nicht nach dem 31.12.2026 liegen.“).
+ */
+export function boundsError(value: string, min?: string, max?: string, feld = "Datum"): string | null {
   if (!parseIso(value) || !outsideBounds(value, min, max)) return null;
-  if (min && max) return `Wähle einen Tag vom ${formatDateInput(min)} bis ${formatDateInput(max)}.`;
-  return min ? `Wähle einen Tag ab dem ${formatDateInput(min)}.` : `Wähle einen Tag bis zum ${formatDateInput(max ?? "")}.`;
+  if (min && max) return `${feld} muss zwischen dem ${formatDateInput(min)} und dem ${formatDateInput(max)} liegen.`;
+  return min ? `${feld} darf nicht vor dem ${formatDateInput(min)} liegen.` : `${feld} darf nicht nach dem ${formatDateInput(max ?? "")} liegen.`;
+}
+
+/** Feldname ohne Zusatz in Klammern am Ende: „Endet nach dem (optional)“ → „Endet nach dem“ */
+export function ohneZusatz(name: string): string {
+  return name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
 /**
  * Was das Datumsfeld selbst am Feld meldet: getippter Text (`draft`), der kein Kalendertag ist (bei der Form eines Datums
- * mit dem Grund), sonst ein Wert außerhalb der Grenzen; `today` steht als Beispiel in der Meldung.
+ * mit dem Grund), sonst ein Wert außerhalb der Grenzen. Ohne Beispiel: Das Feld zeigt die Form TT.MM.JJJJ schon.
  */
-export function inputError(draft: string | null, value: string, min: string | undefined, max: string | undefined, today: string): string | null {
-  if (draft !== null && parseDateInput(draft) === null)
-    return nonexistentDate(draft) ?? `Trag ein gültiges Datum als TT.MM.JJJJ ein, etwa ${formatDateInput(today)}.`;
-  return boundsError(value, min, max);
+export function inputError(draft: string | null, value: string, min: string | undefined, max: string | undefined, feld = "Datum"): string | null {
+  if (draft !== null && parseDateInput(draft) === null) return nonexistentDate(draft) ?? `${feld} muss ein Datum in der Form TT.MM.JJJJ sein.`;
+  return boundsError(value, min, max, feld);
 }
 
 /** Verschiebt ein ISO-Datum um Tage */

@@ -169,7 +169,7 @@ test("Ein Schlüssel des Testmodus wird beim Prüfen abgelehnt, ohne Stripe zu f
   // Die Meldung steht am Feld, das sie betrifft, und das Feld bekommt den Fokus (DESIGN.md, Felder)
   const feld = zugang().getByLabel("API-Schlüssel");
   await expect(feld).toHaveAttribute("aria-invalid", "true");
-  await expect(feld).toHaveAccessibleDescription(/Haben ruft nur Live-Umsätze ab; bitte einen Live-Schlüssel mit Leserechten eintragen\./);
+  await expect(feld).toHaveAccessibleDescription(/API-Schlüssel muss ein Live-Schlüssel sein; Haben ruft nur Live-Umsätze ab\./);
   await expect(feld).toBeFocused();
   await expect(zugang().locator(".banner")).toHaveCount(0);
   await expect(zugang().getByRole("button", { name: "Weiter" })).toHaveCount(0);
@@ -184,7 +184,7 @@ test("Mit Enter im Feld abgeschickt, bleibt der Fokus dort: Der Fehler am Feld w
   await expect(feld).toHaveAttribute("aria-invalid", "true");
   await expect(feld).toBeFocused();
   // Der Fokus wandert nicht ins Feld, der Screenreader liest den Fehler also nur über role="alert" (DESIGN.md, Field: announceError)
-  await expect(zugang().getByRole("alert")).toHaveText("Haben ruft nur Live-Umsätze ab; bitte einen Live-Schlüssel mit Leserechten eintragen.");
+  await expect(zugang().getByRole("alert")).toHaveText("API-Schlüssel muss ein Live-Schlüssel sein; Haben ruft nur Live-Umsätze ab.");
   await feld.press("Backspace");
   await expect(feld).not.toHaveAttribute("aria-invalid");
   await expect(zugang().getByRole("alert")).toHaveCount(0);
@@ -210,7 +210,7 @@ test("Zugang prüfen nennt das Konto bei Stripe und speichert nichts; Name und Z
   // Ohne Namen: Fehler am Feld, der Fokus steht im Feld (DESIGN.md, Gesperrte Knöpfe)
   await einstellungen.getByLabel("Name").fill("");
   await einstellungen.getByRole("button", { name: "Speichern und abrufen" }).click();
-  await expect(einstellungen.getByText("Gib der Verbindung einen Namen.")).toBeVisible();
+  await expect(einstellungen.getByText("Name fehlt.", { exact: true })).toBeVisible();
   await expect(einstellungen.getByLabel("Name")).toBeFocused();
   await einstellungen.getByLabel("Name").fill("Shop DE");
   // Kein Konto des Anbieters: Haben sagt, welches entsteht
@@ -397,7 +397,7 @@ test("Amazon mit Datei: Konto mit Marktplatz, Anleitung, Import, Ergebnis und zu
   const konto = page.getByRole("form", { name: "Konto" });
   // Ohne Marktplatz geht es nicht weiter
   await konto.getByRole("button", { name: "Weiter" }).click();
-  await expect(konto.getByRole("alert")).toHaveText("Wähle den Marktplatz.");
+  await expect(konto.getByRole("alert")).toHaveText("Marktplatz fehlt.");
   await konto.getByLabel("Marktplatz").selectOption("Amazon.de");
   await expect(konto.getByLabel("Name", { exact: true })).toHaveValue("Amazon.de");
   expect(await axeVerstoesse(page), "Einrichtung mit Datei, Schritt Konto").toEqual([]);

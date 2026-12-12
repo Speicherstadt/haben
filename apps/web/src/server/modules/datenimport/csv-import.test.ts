@@ -48,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
       [2, "dublette", "Gibt es schon (Kundennummer 10001)"],
       [3, "neu", null],
       [4, "neu", null],
-      [5, "fehler", "E-Mail: Keine gültige E-Mail-Adresse"],
+      [5, "fehler", "E-Mail: E-Mail-Adresse ist ungültig."],
       // Zeile 2 wird nicht übernommen, ihre E-Mail zählt deshalb nicht als schon in der Datei
       [6, "neu", null],
     ]);
@@ -395,8 +395,8 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import (Postgres)", () => {
     await expect(csv.previewCsvImport(bytes(ANLAGEN), options("anlagen"))).rejects.toThrow("erste Tag in Haben");
     const silvester = await csv.previewCsvImport(bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }));
     expect(silvester.problem).toBe(
-      "Der 31.12.2024 ist der letzte Tag des Jahres: Nimm den 01.01.2025 als ersten Tag in Haben; der Restbuchwert gilt zum Vortag.",
+      "Erster Tag in Haben muss der 01.01.2025 sein, nicht der 31.12.2024 als letzter Tag des Jahres; der Restbuchwert gilt zum Vortag.",
     );
-    await expect(csv.runCsvImport(actor, bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }))).rejects.toThrow("letzte Tag des Jahres");
+    await expect(csv.runCsvImport(actor, bytes(ANLAGEN), options("anlagen", { stichtag: "2024-12-31" }))).rejects.toThrow("letzter Tag des Jahres");
   });
 });

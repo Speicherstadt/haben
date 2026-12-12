@@ -23,11 +23,11 @@ export type Vermerk = typeof schema.svPortalFilings.$inferSelect;
 
 export const vermerkSchema = z.object({
   gegenstand: z.string().trim().min(1).max(200),
-  datum: z.iso.date("Datum im Format JJJJ-MM-TT"),
+  datum: z.iso.date("Abgegeben am fehlt."),
   notiz: z.string().trim().max(500).default(""),
 });
 
-export const ruecknahmeSchema = z.object({ id: z.uuid(), grund: z.string().trim().min(1, "Grund fehlt").max(500) });
+export const ruecknahmeSchema = z.object({ id: z.uuid(), grund: z.string().trim().min(1, "Grund fehlt.").max(500) });
 
 export interface Protokoll {
   bytes: Uint8Array;

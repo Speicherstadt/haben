@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, parseEuro } from "@haben/core";
+import { formatDecimal, formatEuro, parseEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
@@ -32,6 +32,13 @@ const LABEL = {
 } as const;
 
 type VermerkArt = keyof typeof LABEL;
+
+/** Fehler eines Pflichtfelds mit mindestens 10 Zeichen, wie der Server prüft */
+function laengeFehler(feld: string, wert: string): string | null {
+  const laenge = wert.trim().length;
+  if (laenge === 0) return `${feld} fehlt.`;
+  return laenge < 10 ? `${feld} muss mindestens 10 Zeichen lang sein.` : null;
+}
 
 /**
  * Abgabe außerhalb von Haben vermerken: Tag, Transferticket, Betrag, Begründung und optional das Protokoll. Ist die
@@ -84,11 +91,11 @@ export function AbgabeVermerken({
   const weichtAb = mitBetrag && cents !== null && differenz !== 0;
   const { form, error, check } = useSubmitCheck({
     // Frühestens am 1. Januar des Folgejahres, wie der Server prüft (server/modules/jahreserklaerung/vermerk.ts)
-    filedOn: datumFehler(filedOn, `${year + 1}-01-01`, today),
-    ticket: ticket.trim().length >= 10 ? null : "Trag das Transferticket aus dem Übermittlungsprotokoll ein, mindestens 10 Zeichen.",
-    betrag: mitBetrag && cents === null ? amountError("den Betrag laut Protokoll") : null,
-    bestaetigt: weichtAb && !bestaetigt ? "Bestätige die Abweichung oder gleiche den Betrag an." : null,
-    begruendung: begruendung.trim().length >= 10 ? null : "Trag eine Begründung mit mindestens 10 Zeichen ein.",
+    filedOn: datumFehler(filedOn, `${year + 1}-01-01`, today, "Tag der Abgabe"),
+    ticket: laengeFehler("Transferticket", ticket),
+    betrag: !mitBetrag || cents !== null ? null : betrag.trim() === "" ? "Betrag fehlt." : "Betrag ist kein gültiger Betrag.",
+    bestaetigt: weichtAb && !bestaetigt ? "Bestätigung fehlt." : null,
+    begruendung: laengeFehler("Begründung", begruendung),
   });
   const bestaetigtFehlerId = useId();
 

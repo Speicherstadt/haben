@@ -115,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
     await documents.updateDocument(actor, id, { ...input, serviceFrom: "2026-02-01", serviceTo: "2026-02-28" });
     expect((await documents.getDocument(id))!.document).toMatchObject({ serviceFrom: "2026-02-01", serviceTo: "2026-02-28" });
     await expect(documents.updateDocument(actor, id, { ...input, serviceFrom: "2026-02-28", serviceTo: "2026-02-01" })).rejects.toThrow(
-      /Leistungszeitraum endet vor seinem Beginn/,
+      "Leistung bis darf nicht vor dem Beginn der Leistung liegen.",
     );
     expect((await documents.getDocument(id))!.document).toMatchObject({ serviceFrom: "2026-02-01", serviceTo: "2026-02-28" });
   });
@@ -674,7 +674,7 @@ describe.skipIf(!testDatabaseUrl)("Belege (Postgres)", () => {
         exchangeRate: "0",
         amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 1, originalTax: 0 }],
       }),
-    ).rejects.toThrow(/Umrechnungskurs ungültig/);
+    ).rejects.toThrow("Kurs ist ungültig.");
     // Winziger Kurs: der umgerechnete Euro-Betrag liegt über 2^53 Cent, also außerhalb der sicheren Zahlen (#2587)
     await expect(
       documents.updateDocument(actor, id, {

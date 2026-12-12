@@ -43,9 +43,9 @@ export function EntfernungForm({
       : `${formatEuro(nah)} je vollem Kilometer der einfachen Strecke, ab dem 21. Kilometer ${formatEuro(fern)}.`;
   const { form, error, check } = useSubmitCheck({
     month: monatFehler(month, `${year}-01`, monat),
-    tage: tage === "" ? "Trag die Tage ein." : Number(tage) === 0 ? "Mindestens ein Tag." : null,
-    km: km === "" ? "Trag die Kilometer ein." : strecke === 0 ? "Es zählen nur volle Kilometer, also mindestens einer." : null,
-    betriebsstaette: betriebsstaette.trim() === "" ? "Trag die Betriebsstätte ein." : null,
+    tage: tage === "" ? "Tage an der Betriebsstätte fehlen." : Number(tage) === 0 ? "Tage an der Betriebsstätte müssen über 0 liegen." : null,
+    km: km === "" ? "Kilometer einfach fehlen." : strecke === 0 ? "Kilometer einfach müssen mindestens 1 sein. Es zählen nur volle Kilometer." : null,
+    betriebsstaette: betriebsstaette.trim() === "" ? "Betriebsstätte fehlt." : null,
   });
 
   function senden(event: FormEvent<HTMLFormElement>) {

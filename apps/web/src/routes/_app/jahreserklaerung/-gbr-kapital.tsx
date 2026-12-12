@@ -121,7 +121,7 @@ function AnfangsstandForm({ kapital }: { kapital: Kapital }) {
     const openings = kapital.konten.map((k) => {
       const text = String(values.get(`anfang-${k.number}`) ?? "").trim();
       const amount = text === "" ? null : parseEuro(text);
-      if (text !== "" && amount === null) neueFehler[k.number] = "Betrag in Euro, etwa 1.500,00 oder -200,00.";
+      if (text !== "" && amount === null) neueFehler[k.number] = "Anfangsstand ist kein gültiger Betrag.";
       return { partnerNumber: k.number, amount };
     });
     setFehler(neueFehler);

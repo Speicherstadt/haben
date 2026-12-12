@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, isKapitalgesellschaft, parseEuro, startwertFuerBuchungsart, type ZahlungMitKorrektur } from "@haben/core";
+import { formatDecimal, isKapitalgesellschaft, parseEuro, startwertFuerBuchungsart, type ZahlungMitKorrektur } from "@haben/core";
 import { getRouteApi, useNavigate, useRouter } from "@tanstack/react-router";
 import { type RefObject, useRef, useState } from "react";
 import { BANK_ZUORDNEN_GRUPPE } from "../../lib/tastenkuerzel.ts";
@@ -114,13 +114,13 @@ type Wahl = ReturnType<typeof useWahl>;
 function fehler(wahl: Wahl, candidates: Detail["candidates"]) {
   const { parsedAmount, mode, selectedCandidate, directKind, steuer } = wahl;
   return {
-    amount: parsedAmount === null ? amountError("den Betrag", 12_050) : parsedAmount === 0 ? "Der Betrag darf nicht 0 sein." : null,
+    amount: parsedAmount === null ? "Betrag ist ungültig." : parsedAmount === 0 ? "Betrag darf nicht 0 sein." : null,
     candidate:
       mode !== "other" || selectedCandidate
         ? null
         : candidates.length > 0
-          ? "Wähle eine Rechnung, einen Beleg oder eine Voranmeldung."
-          : "Hier gibt es nichts zuzuordnen; buche den Umsatz direkt oder teile ihn auf.",
+          ? "Rechnung, Beleg oder Voranmeldung fehlt."
+          : "Hier gibt es nichts zuzuordnen; der Umsatz lässt sich direkt buchen oder aufteilen.",
     jahr: mode === "direct" && directKind === "steuer" && !steuerangabe(steuer) ? BEZUGSJAHR_FEHLER : null,
   };
 }
@@ -285,7 +285,7 @@ export function useZuordnung(detail: Detail, optionen: Optionen, nextOpenId: str
     check,
   } = useSubmitCheck({
     ...fehler(wahl, detail.candidates),
-    partnerNumber: partnerWahl && !partnerNumber ? "Wähle einen Gesellschafter." : null,
+    partnerNumber: partnerWahl && !partnerNumber ? "Gesellschafter fehlt." : null,
     reassignment: reassignmentError(detail.reassignment, signedAmount, reassignment),
   });
   const reassignsId = signedAmount === null ? undefined : reassignmentId(reassignment, detail.reassignment, signedAmount);

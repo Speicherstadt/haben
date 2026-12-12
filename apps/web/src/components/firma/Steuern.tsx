@@ -188,7 +188,7 @@ export function useRegelbesteuerung(company: Firma, angaben: Angaben) {
     setKleinunternehmer(neu);
     if (!neu && company.kleinunternehmer && ab === "") setAb(angaben.vorschlag);
   }
-  const problem = !feld || (ab === "" && !pflicht) ? null : datumFehler(ab, "0001-01-01", angaben.heute);
+  const problem = !feld || (ab === "" && !pflicht) ? null : datumFehler(ab, "0001-01-01", angaben.heute, "Regelbesteuerung ab");
   return { kleinunternehmer, umschalten, ab, setAb, feld, pflicht, heute: angaben.heute, fehler: { regelbesteuerungAb: problem } };
 }
 type Regelbesteuerung = ReturnType<typeof useRegelbesteuerung>;

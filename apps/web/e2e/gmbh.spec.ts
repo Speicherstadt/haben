@@ -110,7 +110,7 @@ test("Manuelle Buchung: Fehler einer Zeile am Feld, was die ganze Buchung betrif
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(form.getByLabel("Konto Zeile 1")).toBeFocused();
   await expect(form.getByLabel("Konto Zeile 1")).toHaveAccessibleDescription("Konto hat vier Ziffern.");
-  await expect(form.getByLabel("Haben Zeile 2")).toHaveAccessibleDescription("Trag den Betrag im Haben ein, etwa 100,00, oder lass das Feld leer.");
+  await expect(form.getByLabel("Haben Zeile 2")).toHaveAccessibleDescription("Haben ist kein gültiger Betrag.");
   await expect(form.getByLabel("Soll Zeile 1")).not.toHaveAttribute("aria-invalid");
   // „Soll und Haben sind nicht gleich“ wäre hier nur eine Folge des Betrags
   await expect(liste).toHaveCount(0);
@@ -161,7 +161,7 @@ test("Eröffnung nicht am 1. Januar: der Fehler steht am Datum und der Fokus dor
   await expect(form.getByLabel("Datum")).toHaveAccessibleDescription(/1\. Januar/);
 });
 
-test("Eröffnung nach geleertem Datum: „Wähle das Datum.“ steht am Feld, nicht als Meldung des Servers (Review #1608)", async () => {
+test("Eröffnung nach geleertem Datum: „Datum fehlt.“ steht am Feld, nicht als Meldung des Servers (Review #1608)", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Datum").fill("");
@@ -173,7 +173,7 @@ test("Eröffnung nach geleertem Datum: „Wähle das Datum.“ steht am Feld, ni
   await form.getByLabel("Haben Zeile 2").fill("100,00");
   await form.getByRole("button", { name: "Buchen" }).click();
   await expect(form.getByLabel("Datum")).toBeFocused();
-  await expect(form.getByLabel("Datum")).toHaveAccessibleDescription(/Wähle das Datum/);
+  await expect(form.getByLabel("Datum")).toHaveAccessibleDescription(/Datum fehlt\./);
 });
 
 test("Manuelle Buchung: Stammkapital erfassen, prüfen, stornieren", async () => {
@@ -293,8 +293,8 @@ test("Jahresabschluss: Bilanz und GuV der Kleinst-GmbH, Vorjahr abschließen", a
   await vortragKst.fill("zehntausend");
   await steuern.getByRole("button", { name: "Angaben speichern" }).click();
   await expect(hebesatz).toBeFocused();
-  await expect(hebesatz).toHaveAccessibleDescription(/In ganzen Prozent, \d{4} mindestens \d+ %\..*Trag den Hebesatz der Gemeinde in ganzen Prozent ein/);
-  await expect(vortragKst).toHaveAccessibleDescription("Trag den Betrag ein, etwa 10.000,00, oder lass das Feld leer.");
+  await expect(hebesatz).toHaveAccessibleDescription(/In ganzen Prozent, \d{4} mindestens \d+ %\..*Hebesatz der Gemeinde muss eine ganze Zahl sein\./);
+  await expect(vortragKst).toHaveAccessibleDescription(/^Verlustvortrag Körperschaftsteuer zum 31\.12\.\d{4} ist kein gültiger Betrag\.$/);
   await expect(page.getByText("Angaben gespeichert.")).toHaveCount(0);
   await hebesatz.fill("400");
   await vortragKst.fill("");
@@ -405,7 +405,7 @@ test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner
   // Leere Pflichtfelder meldet Haben am Feld statt mit der Blase des Browsers, der Fokus geht aufs erste (#1277)
   await form.getByRole("button", { name: "Angaben speichern" }).click();
   const name = form.getByLabel("Name Anteilseigner 1");
-  await expect(name).toHaveAccessibleDescription("Trag den Namen ein.");
+  await expect(name).toHaveAccessibleDescription("Name fehlt.");
   await expect(name).toBeFocused();
   await name.fill(USER.name);
   await form.getByLabel("Straße und Hausnummer Anteilseigner 1").fill("Hafenallee 3");
@@ -419,9 +419,7 @@ test("Jahreserklärung der GmbH: Körperschaft- und Gewerbesteuer, Anteilseigner
   const anteil = form.getByLabel("Anteil in Prozent Anteilseigner 1");
   await anteil.fill("33,333");
   await form.getByRole("button", { name: "Angaben speichern" }).click();
-  await expect(anteil).toHaveAccessibleDescription(
-    /^Über 0 bis 100 %, höchstens zwei Nachkommastellen\s+Trag den Anteil in Prozent ein, etwa 50 oder 33,33\.$/,
-  );
+  await expect(anteil).toHaveAccessibleDescription(/^Über 0 bis 100 %, höchstens zwei Nachkommastellen\s+Anteil in Prozent ist ungültig\.$/);
   await expect(anteil).toBeFocused();
   await expect(page.getByText("Angaben gespeichert.")).toHaveCount(0);
   // Hinweis und Fehler unter dem Anteil verschieben die Zeile nicht, die Eingaben stehen auf einer Höhe (DESIGN.md, Felder)
@@ -455,7 +453,7 @@ test("Ausschüttungen: Steuerabzug berechnen, ohne Gewinnvortrag nicht buchbar",
   const brutto = form.getByLabel("Ausschüttung brutto");
   await brutto.fill("12€50");
   await form.getByRole("button", { name: "Steuerabzug berechnen" }).click();
-  await expect(form.getByText("Trag einen Betrag über 0 ein, etwa 30.000,00.")).toBeVisible();
+  await expect(form.getByText("Ausschüttung brutto ist kein gültiger Betrag.")).toBeVisible();
   await expect(brutto).toBeFocused();
   await expect(page.getByRole("region", { name: "Berechnung der Ausschüttung" })).toHaveCount(0);
   await brutto.fill("1.000,00");
@@ -463,7 +461,7 @@ test("Ausschüttungen: Steuerabzug berechnen, ohne Gewinnvortrag nicht buchbar",
   const auszahlung = form.getByLabel("Auszahlungstag laut Beschluss (optional)");
   await auszahlung.fill(`${year}-01-01`);
   await form.getByRole("button", { name: "Steuerabzug berechnen" }).click();
-  await expect(form.getByText("Wähle einen Tag ab dem Beschluss.")).toBeVisible();
+  await expect(form.getByText("Auszahlungstag darf nicht vor dem Beschluss liegen.")).toBeVisible();
   await expect(auszahlung).toBeFocused();
   await expect(page.getByRole("region", { name: "Berechnung der Ausschüttung" })).toHaveCount(0);
   await auszahlung.fill("");
@@ -1648,7 +1646,7 @@ test("Vermerke (#2174): E-Bilanz außerhalb übermittelt und Bilanz hinterlegt, 
   await dialog.getByLabel("Tag der Übermittlung").fill(`${year}-12-31`);
   await dialog.getByRole("button", { name: "Vermerken" }).click();
   // Der Fehler steht am Feld, nicht als Meldung des Servers
-  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveAccessibleDescription(/Wähle einen Tag vom 01\.01\.\d{4}/);
+  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveAccessibleDescription(/^Tag der Übermittlung muss zwischen dem 01\.01\.\d{4} und dem /);
   await dialog.getByLabel("Tag der Übermittlung").fill(heute);
   await dialog.getByLabel("Notiz (optional)").fill("Steuerberatung über DATEV");
   await dialog.getByRole("button", { name: "Vermerken" }).click();

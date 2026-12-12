@@ -191,7 +191,7 @@ describe("parseDatevStammdaten", () => {
 
   it("meldet eine Telefonnummer, die nach dem Apostroph keine ist", () => {
     const { rows } = parsed(utf8(row({ Konto: "10016", "Name (Adressatentyp Unternehmen)": "Erfundene Werkstatt", Telefon: "'abc" })));
-    expect(rows[0]!.errors).toEqual(["Telefon: nur Ziffern, Leerzeichen und + ( ) / - ."]);
+    expect(rows[0]!.errors).toEqual(["Telefon darf nur Ziffern, Leerzeichen und + ( ) / - . enthalten."]);
   });
 
   // Echter GP-Stamm aus sevDesk (#472): „UN“ steht nur bei Kontakten ohne Anschrift; sevDesk zeigt dort „UNKNOWN“

@@ -26,7 +26,7 @@ export function WisoImport({ initial }: { initial: ImportRow | null }) {
   const importAction = useAction();
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const submitCheck = useSubmitCheck({ file: file ? null : "Bitte eine WISO-Buchungs-CSV auswählen." });
+  const submitCheck = useSubmitCheck({ file: file ? null : "WISO-Buchungs-CSV fehlt." });
   const [checked, setChecked] = useState<{ file: File; summary: Preview | null } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [confirming, setConfirming] = useState(false);

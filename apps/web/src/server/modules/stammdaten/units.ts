@@ -32,7 +32,7 @@ export async function insertUnit(tx: Tx, input: { label: string; code: string })
     label,
     (await listUnits(tx)).map((unit) => unit.label),
   );
-  if (issues.length > 0) throw new UnitError(issues.join(" · "));
+  if (issues.length > 0) throw new UnitError(issues.join(" "));
   if (!EINHEITENCODES.has(code)) throw new UnitError(`Der Code „${code}“ steht nicht in UN/ECE Recommendation 20/21; ohne passenden Code geht C62 (Stück).`);
   const [created] = await tx.insert(schema.units).values({ label, code }).returning();
   return created!;

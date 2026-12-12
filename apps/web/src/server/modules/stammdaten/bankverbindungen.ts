@@ -15,13 +15,13 @@ export class BankverbindungError extends UserError {}
 export type Bankverbindung = typeof schema.bankverbindungen.$inferSelect;
 
 export const bankverbindungSchema = z.object({
-  bezeichnung: z.string().trim().min(1, "Bezeichnung fehlt").max(60),
-  iban: z.string().transform(compactIban).refine(isValidIban, "IBAN ist ungültig (Prüfziffer oder Länge)"),
+  bezeichnung: z.string().trim().min(1, "Bezeichnung fehlt.").max(60),
+  iban: z.string().transform(compactIban).refine(isValidIban, "IBAN stimmt nicht (Prüfziffer oder Länge)."),
   bic: z
     .string()
     .trim()
     .transform((bic) => bic.toUpperCase())
-    .refine((bic) => bic === "" || isValidBic(bic), "BIC hat 8 oder 11 Zeichen"),
+    .refine((bic) => bic === "" || isValidBic(bic), "BIC muss 8 oder 11 Zeichen haben."),
   bank: z.string().trim().max(100),
   /** GiroCode erlaubt 70 Zeichen für den Namen (EPC069-12) */
   kontoinhaber: z.string().trim().max(70),

@@ -585,8 +585,10 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail (Postgres)", () => {
   });
 
   it("weist denselben Ordner für Eingang und Ausgang ab, auch in anderer Schreibweise", async () => {
-    await expect(inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Belege" })).rejects.toThrow(/verschieden/);
-    await expect(inbox.saveInboxSettings(actor, { ...settings, folder: "INBOX", outboundFolder: "inbox" })).rejects.toThrow(/verschieden/);
+    await expect(inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Belege" })).rejects.toThrow(
+      "Ordner für Ausgangsrechnungen muss ein anderer sein als der für Eingangsrechnungen.",
+    );
+    await expect(inbox.saveInboxSettings(actor, { ...settings, folder: "INBOX", outboundFolder: "inbox" })).rejects.toThrow(/muss ein anderer sein/);
     await inbox.saveInboxSettings(actor, { ...settings, outboundFolder: "Ausgang" });
   });
 

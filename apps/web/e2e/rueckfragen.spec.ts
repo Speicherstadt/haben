@@ -235,7 +235,7 @@ test("Bankabgleich: gegenläufige Umsätze verrechnen ohne Buchung, Aufheben fra
   // Ohne Notiz verrechnet der Knopf nicht, sondern sagt am Feld, was fehlt (DESIGN.md, Gesperrte Knöpfe)
   await form.getByRole("button", { name: "Verrechnen" }).click();
   await expect(form.getByLabel("Notiz")).toBeFocused();
-  await expect(form.getByLabel("Notiz")).toHaveAccessibleDescription(/^Steht mit der Verrechnung im Änderungsprotokoll\. Trag eine Notiz ein/);
+  await expect(form.getByLabel("Notiz")).toHaveAccessibleDescription(/^Steht mit der Verrechnung im Änderungsprotokoll\. Notiz fehlt\.$/);
   await form.getByLabel("Notiz").fill("PayPal-Autorisierung mit automatischer Rückbuchung");
   await form.getByRole("button", { name: "Verrechnen" }).click();
   await expect(panel.getByText("ohne Buchung · PayPal-Autorisierung mit automatischer Rückbuchung")).toBeVisible();
@@ -278,7 +278,7 @@ test("Ausbuchung aufheben fragt mit Art und Betrag nach", async () => {
   // Nicht lesbarer Betrag: Meldung am Feld, Fokus dort, nichts ausgebucht (#1270)
   await betrag.fill("12€50");
   await abschnitt.getByRole("button", { name: "Ausbuchen" }).click();
-  await expect(abschnitt.getByText("Trag einen Betrag über 0 bis zum offenen Rest ein, etwa 595,00.")).toBeVisible();
+  await expect(abschnitt.getByText("Betrag ist ungültig.")).toBeVisible();
   await expect(betrag).toBeFocused();
   await expect(page.getByRole("region", { name: "Ausbuchungen" })).toHaveCount(0);
   await betrag.fill("595,00");

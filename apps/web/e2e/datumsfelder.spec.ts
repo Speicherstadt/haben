@@ -108,7 +108,7 @@ test("Formular mit Prüfung beim Absenden speichert nicht mit dem alten Datum", 
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   await expect(feld).toBeFocused();
   await expect(feld).toHaveValue("abc");
-  await expect(feld).toHaveAccessibleDescription(/Trag ein gültiges Datum als TT\.MM\.JJJJ ein/);
+  await expect(feld).toHaveAccessibleDescription("Rechnungsdatum muss ein Datum in der Form TT.MM.JJJJ sein.");
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
@@ -118,7 +118,15 @@ test("ein getippter Tag außerhalb der Grenzen meldet sich beim Verlassen am Fel
   await feld.fill("31.12.2099");
   await feld.press("Tab");
   await expect(feld).toHaveAttribute("aria-invalid", "true");
-  await expect(feld).toHaveAccessibleDescription(/^Wähle einen Tag bis zum \d\d\.\d\d\.\d{4}\.$/);
+  await expect(feld).toHaveAccessibleDescription(/^Datum darf nicht nach dem \d\d\.\d\d\.\d{4} liegen\.$/);
+});
+
+test("die Meldung nennt das Feld ohne den Zusatz „(optional)“ aus dem Label", async ({ page }) => {
+  await gehe(page, "/rechnungen/wiederkehrend/neu");
+  const feld = page.getByLabel("Endet nach dem");
+  await feld.fill("abc");
+  await feld.press("Tab");
+  await expect(feld).toHaveAccessibleDescription("Endet nach dem muss ein Datum in der Form TT.MM.JJJJ sein.");
 });
 
 test("der Monatstitel springt über das Monatsraster zu Jahr und Monat", async ({ page }) => {

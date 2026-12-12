@@ -214,15 +214,9 @@ export function ConnectForm({
     error: fehler,
     check,
   } = useSubmitCheck({
-    bank: bank
-      ? null
-      : banks === null
-        ? "Die Liste der Banken lädt noch."
-        : query.trim()
-          ? `Keine Bank passt zu „${query.trim()}“. Ändere die Suche.`
-          : "Keine Bank verfügbar.",
+    bank: bank ? null : banks === null ? "Die Liste der Banken lädt noch." : query.trim() ? `Keine Bank passt zu „${query.trim()}“.` : "Keine Bank verfügbar.",
     // Leer heißt Vorgabe (fetchFromForConnect); max prüft der Browser mit noValidate nicht mehr
-    fetchFrom: fetchFrom > today ? `Wähle einen Tag bis ${formatDate(today)} oder lass das Feld leer.` : null,
+    fetchFrom: fetchFrom > today ? `Umsätze abrufen ab darf nicht nach dem ${formatDate(today)} liegen.` : null,
   });
 
   // Fällt die gewählte Bank aus den Treffern, rückt der erste Treffer nach und bleibt, wenn die Suche wieder weiter wird

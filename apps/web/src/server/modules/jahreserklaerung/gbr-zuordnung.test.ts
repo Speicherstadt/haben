@@ -207,7 +207,9 @@ describe.skipIf(!testDatabaseUrl)("GbR: nachträgliche Zuordnung zu einem Gesell
     );
     await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: "keine-id", partnerNumber: 1 } as never)).rejects.toThrow("Buchung ungültig.");
     for (const partnerNumber of [0, 1.5, 10_000]) {
-      await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: offen, partnerNumber })).rejects.toThrow("Beteiligtennummer von 1 bis 9999.");
+      await expect(jahreserklaerung.assignGbrPartner(actor, { entryId: offen, partnerNumber })).rejects.toThrow(
+        "Beteiligtennummer muss zwischen 1 und 9999 liegen.",
+      );
     }
     // Keine Ablehnung hinterlässt eine Zeile: Im Protokoll steht nur die eine gelungene Zuordnung
     expect(await sql`select journal_entry_id, version, partner_number from gbr_assignments`).toEqual([

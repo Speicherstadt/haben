@@ -136,9 +136,9 @@ const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === 
  */
 export function namedMailTemplateProblem(template: MailNamedTemplate, all: readonly MailNamedTemplate[]): string | null {
   const name = template.name.trim();
-  if (!name) return "Gib der Vorlage einen Namen.";
-  if (name.length > 60) return "Name der Vorlage: höchstens 60 Zeichen.";
-  if (sameName(name, MAIL_DEFAULT_CHOICE_NAME)) return `„${MAIL_DEFAULT_CHOICE_NAME}“ heißt schon die Vorgabe; wähle einen anderen Namen.`;
+  if (!name) return "Name fehlt.";
+  if (name.length > 60) return "Name darf höchstens 60 Zeichen lang sein.";
+  if (sameName(name, MAIL_DEFAULT_CHOICE_NAME)) return `Name „${MAIL_DEFAULT_CHOICE_NAME}“ ist für die Vorgabe vergeben.`;
   const group = MAIL_TEMPLATE_KINDS[template.kind].group;
   const taken = all.some(
     (other) =>

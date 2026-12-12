@@ -75,7 +75,9 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
     );
 
   it("das Recht gilt nur mit einer Quelle, aus der es schon Rechnungen gibt", async () => {
-    await expect(mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"] }, new Date(), actor)).rejects.toThrow(/Quelle wählen/);
+    await expect(mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"] }, new Date(), actor)).rejects.toThrow(
+      "Quelle zum Festschreiben fehlt.",
+    );
     await expect(
       mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor),
     ).rejects.toThrow(/noch keine Rechnungen/);

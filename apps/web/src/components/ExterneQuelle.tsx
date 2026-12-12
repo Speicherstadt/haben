@@ -44,8 +44,8 @@ function QuelleFreigeben({ account, onDone }: { account: { id: string; name: str
   const [stichtag, setStichtag] = useState("");
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
-    provider: provider.trim() === "" ? "Trag den Anbieter ein, wie ihn der Dienst nennt." : null,
-    kennung: kennung.trim() === "" ? "Trag die Kennung des Kontos beim Anbieter ein." : null,
+    provider: provider.trim() === "" ? "Anbieter fehlt." : null,
+    kennung: kennung.trim() === "" ? "Kennung des Kontos beim Anbieter fehlt." : null,
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

@@ -14,8 +14,8 @@ export function TwoFactorSetup({ uri, codes, onCancel }: { uri: string; codes: s
   const [saved, setSaved] = useState(false);
   const { busy, notice, run } = useAction();
   const { form, error, check } = useSubmitCheck({
-    code: /^\d{6}$/.test(code.trim()) ? null : "Gib den sechsstelligen Code ein.",
-    saved: saved ? null : "Sichere zuerst deine Wiederherstellungscodes.",
+    code: !code.trim() ? "Authenticator-Code fehlt." : /^\d{6}$/.test(code.trim()) ? null : "Authenticator-Code muss 6 Ziffern haben.",
+    saved: saved ? null : "Bestätigung fehlt.",
   });
   async function submit(event: FormEvent) {
     event.preventDefault();

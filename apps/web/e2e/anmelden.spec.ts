@@ -60,8 +60,8 @@ test("Leer abgeschickt: Fehler an beiden Feldern statt der Blase des Browsers, F
   await page.getByRole("button", { name: "Passwort verwenden" }).click();
   await page.getByRole("button", { name: "Mit Passwort anmelden" }).click();
   await expect(page.getByLabel("E-Mail")).toBeFocused();
-  await expect(page.getByLabel("E-Mail")).toHaveAccessibleDescription("Gib deine E-Mail-Adresse ein.");
-  await expect(page.getByLabel("Passwort")).toHaveAccessibleDescription("Gib dein Passwort ein.");
+  await expect(page.getByLabel("E-Mail")).toHaveAccessibleDescription("E-Mail fehlt.");
+  await expect(page.getByLabel("Passwort")).toHaveAccessibleDescription("Passwort fehlt.");
   for (const feld of ["E-Mail", "Passwort"]) await expect(page.getByLabel(feld)).toHaveAttribute("aria-invalid", "true");
   // Was stimmt, verliert den Fehler sofort; das Fehlende hält den Fokus
   await page.getByLabel("E-Mail").fill(USER.email);

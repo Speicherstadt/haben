@@ -314,10 +314,12 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
   });
 
   it("prüft Stammdaten: Steuer-ID, IBAN, Faktor nur in Klasse IV, Austritt nach Eintritt", async () => {
-    await expect(lohn.saveEmployee(actor, null, { ...GGF, steuerId: "12345678901" })).rejects.toThrow(/Steuer-ID ist ungültig/);
-    await expect(lohn.saveEmployee(actor, null, { ...GGF, iban: "DE00 1234" })).rejects.toThrow(/IBAN ist ungültig/);
+    await expect(lohn.saveEmployee(actor, null, { ...GGF, steuerId: "12345678901" })).rejects.toThrow("Steuer-ID stimmt nicht (11 Ziffern mit Prüfziffer).");
+    await expect(lohn.saveEmployee(actor, null, { ...GGF, iban: "DE00 1234" })).rejects.toThrow(
+      "IBAN für die Auszahlung stimmt nicht (Prüfziffer oder Länge).",
+    );
     await expect(lohn.saveEmployee(actor, null, { ...GGF, faktor: 900 })).rejects.toThrow(/Steuerklasse IV/);
-    await expect(lohn.saveEmployee(actor, null, { ...GGF, austritt: "2023-12-31" })).rejects.toThrow(/vor dem Eintritt/);
+    await expect(lohn.saveEmployee(actor, null, { ...GGF, austritt: "2023-12-31" })).rejects.toThrow("Austritt darf nicht vor dem Eintritt liegen.");
     const a = await lohn.saveEmployee(actor, null, GGF);
     const b = await lohn.saveEmployee(actor, null, ANGESTELLT);
     expect((await lohn.listEmployees()).map((e) => [e.id, e.personalnummer])).toEqual([

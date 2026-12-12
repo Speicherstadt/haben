@@ -52,7 +52,7 @@ export function CompanyForm() {
   const { abschnitt, aufklappen } = useOffeneAbschnitte(letterIssues.length > 0);
   const regel = useRegelbesteuerung(company, regelbesteuerung);
   const fehler = {
-    email: emailFehler(email),
+    email: emailFehler(email, "E-Mail"),
     ustId: ustIdFehler(company.ustId, ustId),
     iban: ibanFehler(company.iban, iban),
     ...dunningErrors(baseRate, fees),
@@ -136,7 +136,7 @@ function ustIdFehler(bisher: string, ustId: string): string | null {
   const wieGesendet = (nummer: string) => nummer.trim().toUpperCase().replace(/\s/g, "");
   if (wieGesendet(bisher) === wieGesendet(ustId)) return null;
   const nummer = wieGesendet(ustId);
-  return nummer === "" || /^DE\d{9}$/.test(nummer) ? null : "Die eigene USt-IdNr. hat die Form DE123456789.";
+  return nummer === "" || /^DE\d{9}$/.test(nummer) ? null : "USt-IdNr. muss mit DE beginnen und 9 Ziffern haben.";
 }
 
 /** Wie der Server (saveCompanyIn): Prüfziffer und Länge, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */

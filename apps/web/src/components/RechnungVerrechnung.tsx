@@ -1,4 +1,4 @@
-import { amountError, formatDecimal, formatEuro, germanDay, parseEuro } from "@haben/core";
+import { formatDecimal, formatEuro, germanDay, parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
 import { formatDate } from "../lib/format.ts";
@@ -101,10 +101,12 @@ function useVerrechnen({
     action
       .run(async () => {
         const cents = parseEuro(betrag);
-        if (!counterId) throw new Error("Bitte den Gegenbeleg wählen.");
-        if (cents === null || cents <= 0) throw new Error(amountError("einen Betrag über 0"));
-        if (!datum) throw new Error("Bitte den Tag der Aufrechnung angeben.");
-        if (!grund.trim()) throw new Error("Bitte den Grund der Verrechnung angeben.");
+        if (!counterId) throw new Error("Gegenbeleg fehlt.");
+        if (betrag.trim() === "") throw new Error("Betrag fehlt.");
+        if (cents === null) throw new Error("Betrag ist kein gültiger Betrag.");
+        if (cents <= 0) throw new Error("Betrag muss über 0 sein.");
+        if (!datum) throw new Error("Tag der Aufrechnung fehlt.");
+        if (!grund.trim()) throw new Error("Grund fehlt.");
         await verrechnen({ data: { invoiceId, counterInvoiceId: counterId, amount: cents, date: datum, note: grund.trim() } });
         schliessen();
         setCounterId("");
@@ -134,7 +136,7 @@ function useAufheben({ action, holen }: { action: Aktion; holen: () => Promise<v
   const ausfuehren = (settlementId: string) =>
     action
       .run(async () => {
-        if (!datum) throw new Error("Bitte den Tag der Aufhebung angeben.");
+        if (!datum) throw new Error("Tag der Aufhebung fehlt.");
         await aufheben({ data: { id: settlementId, date: datum, ...(grund.trim() ? { note: grund.trim() } : {}) } });
         setId(null);
         setGrund("");

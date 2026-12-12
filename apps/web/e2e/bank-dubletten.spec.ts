@@ -143,7 +143,7 @@ test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ pa
           await auswahlPruefen.click();
           await expect(suche).toBeFocused();
           await expect(suche).toHaveAttribute("aria-invalid", "true");
-          await expect(page.getByText("Wähle den Originalumsatz aus der Liste.", { exact: true })).toBeVisible();
+          await expect(page.getByText("Originalumsatz fehlt.", { exact: true })).toBeVisible();
           await searchCombobox(suche, "ZAHLUNG-42");
           const original = page.getByRole("listbox").getByRole("option");
           await expect(original).toHaveCount(1);
@@ -195,7 +195,7 @@ test("Dublettenverdacht vergleichen, entscheiden und zurücknehmen", async ({ pa
     const suche = page.getByRole("combobox", { name: "Originalumsatz" });
     await page.getByRole("button", { name: "Auswahl prüfen" }).click();
     await expect(suche).toBeFocused();
-    await expect(page.getByText("Wähle den Originalumsatz aus der Liste.")).toBeVisible();
+    await expect(page.getByText("Originalumsatz fehlt.", { exact: true })).toBeVisible();
     await suche.fill("Express");
     await page.getByRole("option", { name: /Express Checkout Payment/ }).click();
     await expect(offene(2)).toBeVisible();

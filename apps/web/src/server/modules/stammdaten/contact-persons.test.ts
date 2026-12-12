@@ -65,8 +65,8 @@ describe.skipIf(!testDatabaseUrl)("Ansprechpartner am Kontakt (Postgres, #424)",
 
   it("prüft die Eingabe: Name Pflicht, E-Mail eine Adresse, Kontakt muss es geben", async () => {
     await expect(persons.createContactPerson(actor, contactId, person({ name: "   " }))).rejects.toThrow(/Name fehlt/);
-    await expect(persons.createContactPerson(actor, contactId, person({ email: "keine-adresse" }))).rejects.toThrow(/E-Mail-Adresse ungültig/);
-    await expect(persons.createContactPerson(actor, contactId, person({ email: "a@b.example, c@d.example" }))).rejects.toThrow(/E-Mail-Adresse ungültig/);
+    await expect(persons.createContactPerson(actor, contactId, person({ email: "keine-adresse" }))).rejects.toThrow("E-Mail-Adresse ist ungültig.");
+    await expect(persons.createContactPerson(actor, contactId, person({ email: "a@b.example, c@d.example" }))).rejects.toThrow("E-Mail-Adresse ist ungültig.");
     await expect(persons.createContactPerson(actor, "00000000-0000-4000-8000-000000000000", person())).rejects.toThrow(/Kontakt nicht gefunden/);
     await expect(persons.updateContactPerson(actor, "00000000-0000-4000-8000-000000000000", person())).rejects.toThrow(/nicht gefunden/);
     expect(await persons.listContactPersons(contactId)).toEqual([]);

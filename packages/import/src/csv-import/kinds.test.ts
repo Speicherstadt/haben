@@ -172,7 +172,7 @@ describe("Kontakte", () => {
     const { t, mapping } = mapped("Firmenname;Telefon\nA GmbH;+49  941 123456\nB GmbH;Zentrale\n", CONTACT_FIELDS);
     const rows = contactCandidates(t, mapping);
     expect(rows[0]!.value).toMatchObject({ telefon: "+49 941 123456" });
-    expect(rows[1]!.errors).toEqual(["Telefon: nur Ziffern, Leerzeichen und + ( ) / - ."]);
+    expect(rows[1]!.errors).toEqual(["Telefon darf nur Ziffern, Leerzeichen und + ( ) / - . enthalten."]);
   });
 
   it("liest die Rolle aus der Spalte, auch beides", () => {
@@ -222,10 +222,10 @@ describe("Kontakte", () => {
     const { t, mapping } = mapped(["Name;Debitorennummer;Kreditorennummer", "A;70087;", "B;;10042", "C;D-1;", "D;100420;"].join("\n"), CONTACT_FIELDS);
     const rows = contactCandidates(t, mapping);
     expect(rows.map((r) => r.value)).toEqual([null, null, null, null]);
-    expect(rows[0]!.errors).toEqual(["Debitor: 10000 bis 69999 (fünfstellig, nach DATEV-Kontenrahmen)"]);
-    expect(rows[1]!.errors).toEqual(["Kreditor: 70000 bis 99999 (fünfstellig, nach DATEV-Kontenrahmen)"]);
-    expect(rows[2]!.errors).toEqual(["Debitor: „D-1“ ist keine Nummer"]);
-    expect(rows[3]!.errors).toEqual([expect.stringMatching(/^Debitor: 10000 bis 69999/)]);
+    expect(rows[0]!.errors).toEqual(["DATEV-Debitor muss zwischen 10000 und 69999 liegen."]);
+    expect(rows[1]!.errors).toEqual(["DATEV-Kreditor muss zwischen 70000 und 99999 liegen."]);
+    expect(rows[2]!.errors).toEqual(["DATEV-Debitor muss eine Nummer sein."]);
+    expect(rows[3]!.errors).toEqual([expect.stringMatching(/^DATEV-Debitor muss zwischen 10000 und 69999/)]);
   });
 
   it("zeigt eine schon vergebene Debitor- oder Kreditornummer als Konflikt, statt sie zu überschreiben", () => {
@@ -479,7 +479,7 @@ describe("Kontakte: Adresszusatz und PLZ je Land (#914)", () => {
     expect(a!.errors).toEqual([]);
     expect(a!.value).toMatchObject({ adresszusatz: "c/o Büro Nord", plz: "20457" });
     expect(b!.value).toBeNull();
-    expect(b!.errors).toEqual(["PLZ: Eine deutsche PLZ hat fünf Ziffern, etwa 93047."]);
+    expect(b!.errors).toEqual(["PLZ: PLZ muss 5 Ziffern haben."]);
     expect(c!.errors).toEqual([]);
   });
 });
