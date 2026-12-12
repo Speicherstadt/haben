@@ -52,6 +52,20 @@ function schrittFehler(name: string, schritt: string): string {
   return `${name} muss ein Vielfaches von ${zahl.format(Number(schritt))} sein.`;
 }
 
+const EINGABEN = new Set(["INPUT", "SELECT", "TEXTAREA"]);
+
+/**
+ * Die Meldung nach `input`, `change` oder `focusout` im Bereich eines Felds: Vor der ersten Meldung bleibt es still, danach
+ * zählt nur ein Eingabefeld. Ein Knopf daneben (Menü von `PlaceholderField`) lässt die Meldung stehen, denn das Feld ist
+ * dadurch nicht gültiger geworden.
+ */
+export function fehlerNachEreignis(bisher: string | null, ziel: unknown, name: string): string | null {
+  if (bisher === null || !istEingabe(ziel)) return bisher;
+  return eingabeFehler(ziel, name);
+}
+
+const istEingabe = (ziel: unknown): ziel is FeldRegeln => typeof ziel === "object" && ziel !== null && "tagName" in ziel && EINGABEN.has(String(ziel.tagName));
+
 /** Ereignis an einem Feld, das beim Prüfen stimmt: `Field` nimmt dann eine stehende Meldung weg */
 export const FELD_GUELTIG = "feld-gueltig";
 

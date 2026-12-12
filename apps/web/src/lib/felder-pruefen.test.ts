@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eingabeFehler, type FeldRegeln } from "./felder-pruefen.ts";
+import { eingabeFehler, type FeldRegeln, fehlerNachEreignis } from "./felder-pruefen.ts";
 
 /** Ein Feld mit genau dieser verletzten Regel; die übrigen Eigenschaften wie am Element */
 const feld = (regel: keyof ValidityState, eigenschaften: Partial<FeldRegeln> = {}): FeldRegeln => ({
@@ -48,5 +48,22 @@ describe("eingabeFehler: Meldung am Feld statt Browser-Blase", () => {
 
   it("schweigt bei einem eigenen Fehler des Felds, den es selbst zeigt (DatumFeld)", () => {
     expect(eingabeFehler(feld("customError"), "Datum")).toBeNull();
+  });
+});
+
+describe("fehlerNachEreignis: Meldung folgt nur dem Eingabefeld", () => {
+  const leer = { tagName: "TEXTAREA", ...feld("valueMissing") };
+
+  it("behält die Meldung, wenn ein Knopf im selben Feld den Fokus abgibt (Platzhalter-Menü)", () => {
+    expect(fehlerNachEreignis("Text fehlt.", { tagName: "BUTTON" }, "Text")).toBe("Text fehlt.");
+  });
+
+  it("prüft das Eingabefeld neu, sobald eine Meldung steht", () => {
+    expect(fehlerNachEreignis("Text fehlt.", leer, "Text")).toBe("Text fehlt.");
+    expect(fehlerNachEreignis("Text fehlt.", { tagName: "TEXTAREA", type: "textarea", validity: { valid: true } }, "Text")).toBeNull();
+  });
+
+  it("meldet vor dem ersten Absenden nichts beim Tippen", () => {
+    expect(fehlerNachEreignis(null, leer, "Text")).toBeNull();
   });
 });

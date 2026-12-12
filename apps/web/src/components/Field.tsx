@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { eingabeFehler, FELD_GUELTIG } from "../lib/felder-pruefen.ts";
+import { eingabeFehler, FELD_GUELTIG, fehlerNachEreignis } from "../lib/felder-pruefen.ts";
 
 /** Gehört aufs Eingabefeld, damit Feldname, Hinweis und Fehler mit ihm verbunden sind */
 export interface FieldControlProps {
@@ -102,15 +102,13 @@ export function useConstraintError(wrapper: RefObject<HTMLElement | null>, field
   useEffect(() => {
     const element = wrapper.current;
     if (!element) return;
-    const check = (event: Event) => {
+    const onInvalid = (event: Event) => {
       const control = event.target;
       if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)
-        return eingabeFehler(control, name.current(element));
-      return null;
+        setError(eingabeFehler(control, name.current(element)));
     };
-    const onInvalid = (event: Event) => setError(check(event));
     const onValid = () => setError(null);
-    const onInput = (event: Event) => setError((previous) => (previous === null ? null : check(event)));
+    const onInput = (event: Event) => setError((previous) => fehlerNachEreignis(previous, event.target, name.current(element)));
     const events = ["input", "change", "focusout"] as const;
     element.addEventListener("invalid", onInvalid, true);
     element.addEventListener(FELD_GUELTIG, onValid, true);
