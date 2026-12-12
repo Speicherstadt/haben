@@ -39,7 +39,7 @@ function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
       </div>
       <NachrichtStatus nachricht={m} edge />
       <FormDialog open={offen} title={m.betreff} onClose={() => setOffen(false)}>
-        <form method="dialog" className="stack">
+        <form method="dialog" noValidate className="stack">
           {/* Oben hält der Abstand des Dialogs (.form-dialog > form > :first-child) die Zeile von der Linie fern */}
           <p className="small muted verlauf-dialog-kopf">
             <NachrichtStatus nachricht={m} inline />

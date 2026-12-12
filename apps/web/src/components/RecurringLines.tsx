@@ -341,7 +341,7 @@ export function RecurringPositions(props: {
         )}
       />
       <div className="actions">
-        <button type="button" className="btn btn-dashed" onClick={() => setLines((prev) => [...prev, newLine(prev.at(-1))])}>
+        <button type="button" className="btn" onClick={() => setLines((prev) => [...prev, newLine(prev.at(-1))])}>
           <Icon name="plus" size={16} /> Position hinzufügen
         </button>
       </div>

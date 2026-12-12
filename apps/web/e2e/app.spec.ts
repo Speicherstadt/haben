@@ -209,10 +209,10 @@ test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await expect(form.getByRole("link", { name: "Bank", exact: true })).toHaveAttribute("href", "/bank");
 });
 
-test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „+ Zeile“ (#2233)", async () => {
+test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „Zeile hinzufügen“ (#2233)", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
-  const zeile = form.getByRole("button", { name: "+ Zeile" });
+  const zeile = form.getByRole("button", { name: "Zeile hinzufügen" });
   const grund = form.getByText("Höchstens 20 Zeilen je Buchung.");
   await expect(grund).toHaveCount(0);
   for (let n = 2; n < 20; n++) await zeile.click();

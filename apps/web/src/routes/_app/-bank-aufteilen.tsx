@@ -10,6 +10,7 @@ import { Icon } from "../../components/Icon.tsx";
 import { type Data, type Detail, itemTarget } from "./-bank-daten.ts";
 import { SplitTargetField, ZielFelder, signed } from "./-bank-aufteilen-felder.tsx";
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
+import { AddButton } from "../../components/AddButton.tsx";
 
 export { signed };
 
@@ -286,13 +287,9 @@ export function SplitForm({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
         {rows.length < MAX_TEILE ? (
-          <button
-            type="button"
-            className="btn btn-dashed"
-            onClick={() => setRows((prev) => [...prev, { key: nextSplitKey++, target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}
-          >
-            + Teil
-          </button>
+          <AddButton flush onClick={() => setRows((prev) => [...prev, { key: nextSplitKey++, target: "", amount: rest !== 0 ? signed(rest) : "", ...start }])}>
+            Teil hinzufügen
+          </AddButton>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
             Höchstens {MAX_TEILE} Teile.

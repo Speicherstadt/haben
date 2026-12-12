@@ -55,7 +55,7 @@ describe("parsePlanRows", () => {
   });
 });
 
-describe("+ Zahlung hinzufügen bei der Höchstzahl (#2233)", () => {
+describe("Zahlung hinzufügen bei der Höchstzahl (#2233)", () => {
   const html = (zahlungen: number) =>
     renderToStaticMarkup(
       createElement(PaymentPlanFields, {
@@ -66,14 +66,14 @@ describe("+ Zahlung hinzufügen bei der Höchstzahl (#2233)", () => {
     );
 
   it("bei 12 Zahlungen fehlt der Knopf, an seiner Stelle steht die Grenze", () => {
-    expect(html(12)).not.toContain("+ Zahlung hinzufügen");
+    expect(html(12)).not.toContain("Zahlung hinzufügen");
     expect(html(12)).toContain(">Höchstens 12 Zahlungen.</p>");
     // „Zahlungsplan entfernen“ bleibt
     expect(html(12)).toContain(">Zahlungsplan entfernen</button>");
   });
 
   it("darunter steht der Knopf, ohne den Satz", () => {
-    expect(html(11)).toContain(">+ Zahlung hinzufügen</button>");
+    expect(html(11)).toContain("</svg> Zahlung hinzufügen</button>");
     expect(html(11)).not.toContain("Höchstens 12 Zahlungen.");
   });
 });

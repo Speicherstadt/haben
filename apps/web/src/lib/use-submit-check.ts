@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 import { boundsError } from "./date-input.ts";
+import { type Eingabe, fokusAufFehler, sichtbaresFeld, ungueltigeFelder } from "./felder-pruefen.ts";
 
 /** Je Feld der Fehler als Satz, der sagt, was zu tun ist, oder null, wenn die Angabe stimmt */
 export type FieldErrors<K extends string> = Record<K, string | null>;
@@ -12,10 +13,12 @@ export type FieldErrors<K extends string> = Record<K, string | null>;
  * `check` steht zuerst im onSubmit: false heißt abbrechen; dann bekommt das erste Feld mit `aria-invalid` den Fokus, und der
  * Screenreader liest dabei dessen Fehler über `aria-describedby`. Geht die Prüfung durch, verschwinden die Fehler wieder,
  * damit ein Formular, das sich nach dem Buchen leert, nicht sofort „fehlt“ meldet. Ein Feld, das selbst einen Fehler meldet
- * (`feldMitEigenemFehler`), hält das Absenden ebenso auf. `form` gehört an das `<form>`, das
- * `noValidate` trägt, oder, wo es kein Formular gibt (Zuordnung im Bankabgleich), an das Element um die Felder.
+ * (`feldMitEigenemFehler`), hält das Absenden ebenso auf. Mit `feldregeln` prüft `check` dazu die Regeln an den Feldern
+ * (`required`, `type`, `min`, …, `ungueltigeFelder`), in derselben Runde wie `errors`: So braucht das Formular kein
+ * `nachPruefung`, und ein Feld ohne `Field` mit `required` zeigt seinen Fehler aus `errors`. `form` gehört an das `<form>`,
+ * das `noValidate` trägt, oder, wo es kein Formular gibt (Zuordnung im Bankabgleich), an das Element um die Felder.
  */
-export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
+export function useSubmitCheck<K extends string>(errors: FieldErrors<K>, { feldregeln = false }: { feldregeln?: boolean } = {}) {
   const [shown, setShown] = useState<Zeigen<K>>(false);
   const scope = useRef<HTMLElement | null>(null);
   return {
@@ -29,17 +32,21 @@ export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
      * erscheint nicht, bis eine Aktion ihn braucht
      */
     check(ohne: readonly K[] = []): boolean {
-      const eigenerFehler = feldMitEigenemFehler(scope.current);
-      if (!eigenerFehler && (Object.entries(errors) as [K, string | null][]).every(([key, e]) => e === null || ohne.includes(key))) {
+      const offen = (Object.entries(errors) as [K, string | null][]).some(([key, e]) => e !== null && !ohne.includes(key));
+      let ungueltig: Eingabe[] = [];
+      // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht
+      flushSync(() => {
+        const bereich = scope.current;
+        ungueltig = !bereich ? [] : feldregeln ? ungueltigeFelder(bereich) : [feldMitEigenemFehler(bereich)].filter((f) => f !== undefined);
+        if (offen || ungueltig.length > 0) setShown({ ohne });
+      });
+      if (!offen && ungueltig.length === 0) {
         setShown(false);
         return true;
       }
-      // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht
-      flushSync(() => setShown({ ohne }));
-      const ziel = scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-      ziel?.focus();
-      // Klappt ein EinklappAbschnitt über ::details-content gerade erst auf, nimmt ein Feld darin den Fokus erst im nächsten Bild an
-      if (ziel && document.activeElement !== ziel) requestAnimationFrame(() => ziel.focus());
+      const erstes = ungueltig[0];
+      const ziel = scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? (erstes ? sichtbaresFeld(erstes) : undefined);
+      if (ziel) fokusAufFehler(ziel);
       return false;
     },
     /**

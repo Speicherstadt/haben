@@ -544,8 +544,6 @@ code { overflow-wrap: anywhere; }
 /* Quadratisch, nur mit Symbol; der Name steht in aria-label */
 .btn-icon { width: var(--control-h); padding: 0; }
 .btn-icon.btn-sm { width: 36px; }
-/* Nur für „+ Zeile hinzufügen“ */
-.btn-dashed { border-style: dashed; background: transparent; box-shadow: none; }
 /* Suchfeld mit Trefferliste (Combobox.tsx); die Pfeile und Maße wie bei den Auswahlfeldern */
 .field-label { align-self: flex-start; }
 /* Feldname links neben dem Feld statt darüber, etwa „Konto“ neben der Auswahl */
@@ -2483,6 +2481,8 @@ button.fund-eintrag { cursor: pointer; }
 .file-picker { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--control-h); padding: 4px 6px; border: 1px dashed var(--line-strong); border-radius: 8px; background: var(--surface); cursor: pointer; }
 .file-picker .btn { flex-shrink: 0; white-space: nowrap; }
 .file-picker:hover .btn { border-color: var(--muted); }
+/* Fehler wie an jedem Feld: Das Eingabefeld ist unsichtbar, die Fläche zeigt ihn */
+.file-picker:has(input[aria-invalid="true"]) { border-style: solid; border-color: var(--danger-ink); }
 .file-picker:has(input:disabled) { cursor: default; opacity: 0.6; }
 .file-picker:has(input:disabled) .btn { border-color: var(--line-strong); }
 .file-picker input:focus-visible + .btn { outline: 2px solid var(--accent); outline-offset: 2px; }

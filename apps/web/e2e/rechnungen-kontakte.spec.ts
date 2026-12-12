@@ -418,6 +418,11 @@ test("DATEV-Personenkonten: Schalter mit Bestätigung, fehlender Debitor wird ve
   // Das Jahr hat schon eine Rechnung: nur mit ausdrücklicher Bestätigung
   const bestaetigung = card.getByRole("checkbox", { name: /hat schon Buchungen/ });
   await expect(bestaetigung).toBeVisible();
+  // Ohne Haken meldet sich das Kästchen selbst, der Fokus steht dort
+  await card.getByRole("button", { name: "Speichern" }).click();
+  await expect(bestaetigung).toBeFocused();
+  await expect(bestaetigung).toHaveAttribute("aria-invalid", "true");
+  await expect(bestaetigung).toHaveAccessibleDescription("Bestätigung fehlt.");
   await bestaetigung.check();
   await card.getByRole("button", { name: "Speichern" }).click();
   await expect(card.getByRole("status")).toHaveText("Gespeichert.");

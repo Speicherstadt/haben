@@ -1,4 +1,5 @@
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { eingabeFehler, FELD_GUELTIG } from "../lib/felder-pruefen.ts";
 
 /** Gehört aufs Eingabefeld, damit Feldname, Hinweis und Fehler mit ihm verbunden sind */
 export interface FieldControlProps {
@@ -20,7 +21,8 @@ export interface FieldControlProps {
  * beim Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit. className und style
  * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
  * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
- * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`.
+ * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`. Ohne `error` zeigt das Feld selbst, was eine Regel am
+ * Eingabefeld meldet (`required`, `pattern`, `min` …), sobald `felderPruefen` sie beim Absenden prüft (`useConstraintError`).
  */
 export function Field({
   label,
@@ -47,18 +49,21 @@ export function Field({
 }) {
   const generatedId = useId();
   const id = idProp ?? generatedId;
+  const wrapper = useRef<HTMLDivElement>(null);
+  const constraintError = useConstraintError(wrapper, labelName);
+  const shownError = error ?? constraintError ?? undefined;
   const hintId = hint ? `${id}-hint` : undefined;
-  const errorId = error ? `${id}-error` : undefined;
+  const errorId = shownError ? `${id}-error` : undefined;
   const description = [describedBy, hintId, errorId].filter(Boolean).join(" ");
   return (
-    <div className={className ? `field ${className}` : "field"} style={style}>
+    <div ref={wrapper} className={className ? `field ${className}` : "field"} style={style}>
       <label id={`${id}-label`} className={hideLabel ? "field-label visually-hidden" : "field-label"} htmlFor={id}>
         {label}
       </label>
-      {children({ id, "aria-describedby": description || undefined, "aria-invalid": error ? true : undefined })}
+      {children({ id, "aria-describedby": description || undefined, "aria-invalid": shownError ? true : undefined })}
       {errorId && (
         <span id={errorId} className="field-error" role={announceError ? "alert" : undefined}>
-          {error}
+          {shownError}
         </span>
       )}
       {hintId && (
@@ -69,3 +74,46 @@ export function Field({
     </div>
   );
 }
+
+/**
+ * Fehler aus den Regeln am Eingabefeld, statt der Blase des Browsers: `invalid` (von `felderPruefen`) zeigt ihn, danach
+ * folgt er der Eingabe und verschwindet, sobald die Angabe stimmt. `invalid` steigt nicht auf, deshalb in der Capture-Phase.
+ */
+/**
+ * Die Meldung einer Regel am Feld (`eingabeFehler`), sobald `ungueltigeFelder` es beim Absenden prüft: `invalid` setzt sie,
+ * `FELD_GUELTIG` (auch dort ausgelöst) nimmt sie wieder weg, falls der Wert ohne Eingabe kam (Kalender von `DatumFeld`).
+ * Nach dem ersten Fehler folgt sie der Eingabe und dem Verlassen des Felds, vorher meldet Tippen nichts. `fieldName` liefert
+ * den Namen für die Meldung, im Bereich `wrapper`.
+ */
+export function useConstraintError(wrapper: RefObject<HTMLElement | null>, fieldName: (element: HTMLElement) => string): string | null {
+  const [error, setError] = useState<string | null>(null);
+  const name = useRef(fieldName);
+  name.current = fieldName;
+  useEffect(() => {
+    const element = wrapper.current;
+    if (!element) return;
+    const check = (event: Event) => {
+      const control = event.target;
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)
+        return eingabeFehler(control, name.current(element));
+      return null;
+    };
+    const onInvalid = (event: Event) => setError(check(event));
+    const onValid = () => setError(null);
+    const onInput = (event: Event) => setError((previous) => (previous === null ? null : check(event)));
+    const events = ["input", "change", "focusout"] as const;
+    element.addEventListener("invalid", onInvalid, true);
+    element.addEventListener(FELD_GUELTIG, onValid, true);
+    for (const type of events) element.addEventListener(type, onInput);
+    return () => {
+      element.removeEventListener("invalid", onInvalid, true);
+      element.removeEventListener(FELD_GUELTIG, onValid, true);
+      for (const type of events) element.removeEventListener(type, onInput);
+    };
+  }, [wrapper]);
+  return error;
+}
+
+/** Der Name über dem Feld ohne Zusatz in Klammern: „Betrag“ statt „Betrag (€)“, „Text“ statt „Text (optional)“ */
+const labelName = (element: HTMLElement) =>
+  (element.querySelector(":scope > .field-label")?.textContent ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim() || "Feld";

@@ -59,7 +59,7 @@ export function TrimmedList<T>({ items, renderItem, noun, title }: { items: read
       {/* Immer an derselben Stelle: Fällt die Liste bei offenem Dialog unter 21 (Aufgabe darin erledigt), bleibt er offen, bis
           ihn jemand schließt, statt samt Fokus aus dem Dokument zu fallen */}
       <FormDialog open={dialogOpen} title={title} onClose={closeDialog}>
-        <form method="dialog" className="trimmed-dialog">
+        <form method="dialog" noValidate className="trimmed-dialog">
           <div className="trimmed-dialog-items">{items.map(renderItem)}</div>
           <div className="actions">
             <button ref={closeRef} type="submit" className="btn">

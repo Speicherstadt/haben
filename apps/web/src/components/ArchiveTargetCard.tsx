@@ -9,6 +9,8 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { AddButton } from "./AddButton.tsx";
 
 type Data = Awaited<ReturnType<typeof archiveTargetOverview>>;
 
@@ -56,7 +58,7 @@ export function ArchiveTargetCard({ data }: { data: Data }) {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} aria-labelledby="ablage-heading">
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="ablage-heading">
       <h2 id="ablage-heading">Ablage im Dokumentenarchiv</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Haben schickt jede festgeschriebene Rechnung, Stornorechnung und Korrektur einmal als Kopie an eine Adresse, die Dateien per Formular annimmt, etwa ein
@@ -159,11 +161,9 @@ function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onCha
       ))}
       {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
       {fields.length < MAX_FELDER ? (
-        <div>
-          <button type="button" className="btn btn-dashed" onClick={() => onChange([...fields, { key: nextKey++, name: "", value: "" }])}>
-            <Icon name="plus" size={16} /> Feld hinzufügen
-          </button>
-        </div>
+        <AddButton flush onClick={() => onChange([...fields, { key: nextKey++, name: "", value: "" }])}>
+          Feld hinzufügen
+        </AddButton>
       ) : (
         <p className="small muted" style={{ margin: 0 }}>
           Höchstens {MAX_FELDER} Zusatzfelder.

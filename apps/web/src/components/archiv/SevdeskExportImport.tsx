@@ -15,6 +15,7 @@ import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 type Run = NonNullable<MigrationData["sevdeskExportImport"]>;
@@ -88,7 +89,7 @@ export function SevdeskExportImport({ initial, api }: { initial: Run | null; api
       </p>
       {!running && <ApiAbruf api={api} busy={check.busy || action.busy} onFetch={onFetch} />}
       {!running && (
-        <form className="stack" onSubmit={onCheck} style={{ gap: 12 }}>
+        <form noValidate className="stack" onSubmit={nachPruefung(onCheck)} style={{ gap: 12 }}>
           <Field label="Oder Export-ZIP hochladen" hint="Die Prüfung legt noch nichts an.">
             {(control) => (
               <FilePicker
@@ -152,7 +153,7 @@ function ApiAbruf({ api, busy, onFetch }: { api: boolean; busy: boolean; onFetch
     onFetch(Number(year));
   }
   return (
-    <form className="stack export-api" onSubmit={onSubmit} style={{ gap: 12 }}>
+    <form noValidate className="stack export-api" onSubmit={nachPruefung(onSubmit)} style={{ gap: 12 }}>
       <Field
         label="Geschäftsjahr"
         hint={

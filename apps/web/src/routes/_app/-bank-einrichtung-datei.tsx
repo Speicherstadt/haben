@@ -16,6 +16,7 @@ import { SchrittKarte } from "./-bank-einrichtung.tsx";
 import { MarktplatzRueckfrage } from "./-bank-konto-neu.tsx";
 import { SachkontoFeld } from "./-bank-sachkonto.tsx";
 import { type KontoWahl, kontoWaehlen, vorhandeneKonten } from "./-bank-einrichtung-konto.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 export type { KontoWahl };
 
@@ -44,12 +45,13 @@ export function WegSchritt({
   return (
     <SchrittKarte nummer={1} von={von} titel="Wie sollen die Umsätze kommen?">
       <form
+        noValidate
         className="stack"
         aria-label="Weg"
-        onSubmit={(e) => {
+        onSubmit={nachPruefung((e) => {
           e.preventDefault();
           onWeiter(weg);
-        }}
+        })}
       >
         <fieldset className="choice-group verbinden-wahl">
           <legend className="visually-hidden">Weg</legend>
