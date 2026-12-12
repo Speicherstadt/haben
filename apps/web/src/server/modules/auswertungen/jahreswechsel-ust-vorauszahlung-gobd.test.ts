@@ -231,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
     expect(daten).toMatchObject({ erstatteteUst: 19_000, gewinn: (await reports.euerForYear(2027)).gewinn });
     expect(daten.gezahlteUst ?? 0).toBe(0);
     // Hinweis statt Fehler; ab 2026 steht E6005101 in Zeile 59 (Jahresdokumentation E77 2026)
-    const issues = annual.euerIssues(await stammdaten.loadCompany(), jahr).filter((i) => /Kz E6005101/.test(i.text));
+    const issues = annual.euerIssues(jahr).filter((i) => /Kz E6005101/.test(i.text));
     expect(issues.map((i) => i.tone)).toEqual(["hinweis"]);
     expect(issues[0]!.text).toMatch(/^In Zeile 59 \(Kz E6005101.*Betriebseinnahme in Zeile 18 \(Kz E6000701/);
   }, 60_000);
