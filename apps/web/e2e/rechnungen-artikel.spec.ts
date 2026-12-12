@@ -164,6 +164,14 @@ test("Rabatt je Kunde am Kontakt öffnen, als Betrag je Stunde bearbeiten und en
   await page.getByLabel("Menge Position 1").fill("3");
   await expect(page.getByLabel("Rabatt Position 1, Prozent oder Betrag")).toHaveValue("15,00");
 
+  await go("/auftragsbestaetigungen/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelEinfuegen(page, "Katalograbatt Wartung");
+  await page.getByLabel("Menge Position 1").fill("3");
+  await expect(page.getByLabel("Rabatt Position 1, Prozent oder Betrag")).toHaveValue("15,00");
+  await page.getByRole("button", { name: "Zwischensumme nach der letzten Position hinzufügen" }).click();
+  await expect(page.locator(".line-subtotal .num")).toHaveText("585,00 €");
+
   await go("/artikel");
   await page.getByRole("button", { name: "Katalograbatt Wartung bearbeiten" }).click();
   await form.getByRole("button", { name: "Rabatt 1 entfernen" }).click();
