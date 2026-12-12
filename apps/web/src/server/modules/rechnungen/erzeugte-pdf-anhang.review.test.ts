@@ -11,7 +11,7 @@ const inhalt = (content: unknown) => (Buffer.isBuffer(content) ? content : Buffe
 
 /*
  * TDD-Review zu #2897 (Gegenprobe): Mahnung und Angebot hängen an die E-Mail das PDF aus dem Dokumentenspeicher
- * (pdfAttachment in invoice-mail.ts). Die bisherigen Tests prüfen nur den Dateinamen des Anhangs.
+ * (generatedPdfAttachment in erzeugtes-pdf.ts). Die bisherigen Tests prüfen nur den Dateinamen des Anhangs.
  */
 describe.skipIf(!testDatabaseUrl)("E-Mail mit dem PDF aus dem Dokumentenspeicher (Postgres, #2835)", () => {
   let invoiceMail: typeof import("./invoice-mail.ts");

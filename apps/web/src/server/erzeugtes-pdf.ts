@@ -24,3 +24,8 @@ export async function generatedPdf(pdf: Uint8Array | null, sha256: string | null
   if (pdf) return Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength);
   return sha256 ? loadFile(sha256) : null;
 }
+
+/** Das festgeschriebene PDF als Anhang einer E-Mail; die Aufrufer laden nur Zeilen mit PDF oder SHA-256 */
+export async function generatedPdfAttachment(filename: string, row: { pdf: Uint8Array | null; pdfSha256: string | null }) {
+  return { filename, content: (await generatedPdf(row.pdf, row.pdfSha256))!, contentType: "application/pdf" };
+}

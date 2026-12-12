@@ -25,7 +25,7 @@ import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts"
 import { fillTemplate } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
-import { generatedPdf } from "../../erzeugtes-pdf.ts";
+import { generatedPdf, generatedPdfAttachment } from "../../erzeugtes-pdf.ts";
 
 /**
  * Rechnungen, Angebote und Mahnungen per E-Mail: Empfänger aus der Rechnung bzw. dem Kontakt, Betreff und Text aus
@@ -214,11 +214,6 @@ export async function sendInvoiceMailWithTemplate(actor: string, invoiceId: stri
   return sendInvoiceMail(actor, invoiceId, { to: draft.to, subject: draft.subject, body: draft.body });
 }
 
-/** Das festgeschriebene PDF als Anhang: aus der Spalte, sonst aus dem Dokumentenspeicher (#2835) */
-async function pdfAttachment(filename: string, row: { pdf: Buffer | null; pdfSha256: string | null }) {
-  return { filename, content: (await generatedPdf(row.pdf, row.pdfSha256))!, contentType: "application/pdf" };
-}
-
 async function loadDunning(id: string) {
   const [dunning] = await db.select().from(schema.dunnings).where(eq(schema.dunnings.id, id));
   if (!dunning) throw new MailError("Mahnung nicht gefunden.");
@@ -270,7 +265,7 @@ export async function sendDunningMail(actor: string, dunningId: string, input: O
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company)),
-    attachments: [await pdfAttachment(dunningFilename(dunning, invoice.number!), dunning)],
+    attachments: [await generatedPdfAttachment(dunningFilename(dunning, invoice.number!), dunning)],
     invoiceId: invoice.id,
     dunningId,
   });
@@ -369,7 +364,7 @@ export async function sendQuoteMail(actor: string, quoteId: string, input: Invoi
     ...(mail.copyToMe ? { bcc: settings.fromAddress } : {}),
     subject: mail.subject,
     ...mailBody(mail.body, legalSignature(company, quote.language)),
-    attachments: [await pdfAttachment(`Angebot-${quote.number}.pdf`, quote), ...extra],
+    attachments: [await generatedPdfAttachment(`Angebot-${quote.number}.pdf`, quote), ...extra],
     quoteId,
   });
 }
