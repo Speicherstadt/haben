@@ -157,3 +157,119 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     expect(zeitraumText({ von: 5, bis: 5 })).toBe("Mai");
   });
 });
+
+/*
+ * Die Zahlenfälle N1, N2, N4, N5 und N7 der Jahresaufstellung (#2934, #3000) als festgeschriebene Erwartungen: Alle
+ * Beträge, Flächen und Belege sind erfunden und rund. Die Zahlen sind gemessen, nicht aus anderen Werten abgeleitet —
+ * fällt eine davon, hat sich das Blatt geändert und nicht die Rechnung des Tests.
+ */
+describe("Zahlenfälle der Jahresaufstellung (N1, N2, N4, N5, N7)", () => {
+  const monate12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const flaecheSechzehn = { arbeitszimmer: 16, wohnung: 48, prozent: 3_334 };
+
+  const kostenzeile = (over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzeile => zeile({ flaeche: flaecheSechzehn, ...over });
+
+  // N1: 16 von 48 qm sind 33,34 % betrieblich und 66,66 % privat; der Satz steht an der Zeile
+  it("N1: rechnet 16 von 48 qm als 33,34 % betrieblich und 66,66 % privat", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      zeitraeume: [{ von: 1, bis: 12, monate: monate12 }],
+      kosten: [kostenzeile({ netto: 20_000, steuer: 3_800, betrieblich: 6_668, privat: 13_332 })],
+      pauschale: null,
+    });
+    const z = a.zeitraeume[0]!.zeilen[0]!;
+    expect(z.flaeche).toEqual({ arbeitszimmer: 16, wohnung: 48, prozent: 3_334 });
+    expect(z.flaeche!.prozent).toBe(3_334);
+    // 10.000 Hundertstel sind 100 %: 33,34 % betrieblich und 66,66 % privat
+    expect(10_000 - z.flaeche!.prozent).toBe(6_666);
+    // Von 200,00 € sind das 66,68 € betrieblich und 133,32 € privat
+    expect(z.betrieblich).toBe(6_668);
+    expect(z.privat).toBe(13_332);
+    expect(z.betrieblich + z.privat).toBe(20_000);
+  });
+
+  // N2: zwei Steuersätze an einem Beleg, je Zeile ihre eigene Position — der Privatanteil verdoppelt sich nicht
+  it("N2: verteilt zwei Steuersätze je Zeile und verdoppelt den Privatanteil nicht", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      zeitraeume: [{ von: 1, bis: 12, monate: monate12 }],
+      kosten: [
+        kostenzeile({ bezeichnung: "Miete 19 %", datum: "2026-01-31", netto: 20_000, steuer: 3_800, betrieblich: 6_668, privat: 13_332 }),
+        kostenzeile({ bezeichnung: "Nebenkosten 7 %", datum: "2026-02-28", netto: 10_000, steuer: 700, betrieblich: 3_334, privat: 6_666 }),
+      ],
+      pauschale: null,
+    });
+    const zeilen = a.zeitraeume[0]!.zeilen;
+    expect(zeilen.map((z) => z.netto)).toEqual([20_000, 10_000]);
+    expect(zeilen.map((z) => z.privat)).toEqual([13_332, 6_666]);
+    expect(a.zeitraeume[0]!.summePrivat).toBe(19_998);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(10_002);
+    // Keine Zeile trägt den ganzen Beleg: 399,96 € Privatanteil (die doppelte Summe) gibt es nicht
+    expect(a.zeitraeume[0]!.summePrivat).not.toBe(39_996);
+    expect(zeilen.map((z) => z.betrieblich + z.privat)).toEqual([20_000, 10_000]);
+  });
+
+  // N4: ein Jahresbetrag wird je Zeitraum gebucht; zwei Zeiträume sind zwei Blöcke mit eigener Summe
+  it("N4: führt zwei Zeiträume als zwei Blöcke mit eigener Summe", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      zeitraeume: [
+        { von: 1, bis: 6, monate: [1, 2, 3, 4, 5, 6] },
+        { von: 10, bis: 12, monate: [10, 11, 12] },
+      ],
+      kosten: [
+        kostenzeile({ datum: "2026-03-31", netto: 120_000, steuer: 0, betrieblich: 120_000, privat: 0, flaeche: null }),
+        kostenzeile({ datum: "2026-11-30", netto: 120_000, steuer: 0, betrieblich: 120_000, privat: 0, flaeche: null }),
+      ],
+      pauschale: null,
+    });
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar bis Juni", "Oktober bis Dezember"]);
+    expect(a.zeitraeume.map((z) => z.zeilen.length)).toEqual([1, 1]);
+    expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([120_000, 120_000]);
+  });
+
+  // N5: die Stornozeile kommt mit negativem Netto, Steuer und betrieblichem Anteil an, so wie der Server sie liefert
+  it("N5: trägt bei einem Storno das Minus in netto, steuer und betrieblich", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      zeitraeume: [{ von: 1, bis: 1, monate: [1] }],
+      kosten: [
+        kostenzeile({ bezeichnung: "Miete", datum: "2026-01-31", netto: 25_000, steuer: 4_750, betrieblich: 25_000, privat: 0, flaeche: null }),
+        // Das Vorzeichen setzt der Server (arbeitszimmer-aufstellung.ts:277-285, `vorzeichen * Math.abs`): Der Kern
+        // reicht es nur durch und darf es nicht wieder positiv machen
+        kostenzeile({
+          bezeichnung: "Miete (Storno)",
+          datum: "2026-01-31",
+          netto: -25_000,
+          steuer: -4_750,
+          betrieblich: -25_000,
+          privat: 0,
+          flaeche: null,
+        }),
+      ],
+      pauschale: null,
+    });
+    const storno = a.zeitraeume[0]!.zeilen.find((z) => z.betrieblich < 0)!;
+    const original = a.zeitraeume[0]!.zeilen.find((z) => z.betrieblich > 0)!;
+    expect([original.betrieblich, storno.betrieblich]).toEqual([25_000, -25_000]);
+    expect([original.netto, storno.netto]).toEqual([25_000, -25_000]);
+    expect([original.steuer, storno.steuer]).toEqual([4_750, -4_750]);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
+    expect(a.zeitraeume[0]!.summePrivat).toBe(0);
+  });
+
+  // N7: ohne Zeiträume und ohne Kosten bleibt ein Block „Jahr“ ohne Zeilen, und das Blatt sagt warum
+  it("N7: zeigt ohne Zeiträume und ohne Kosten einen Block „Jahr“ ohne Zeilen und mit Hinweis", () => {
+    const a = arbeitszimmerAufstellung({ jahr: 2026, zeitraeume: [], kosten: [], pauschale: null });
+    expect(a.zeitraeume).toHaveLength(1);
+    expect(a.zeitraeume[0]!.titel).toBe("Jahr");
+    expect(a.zeitraeume[0]!.zeilen).toEqual([]);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
+    expect(a.zeitraeume[0]!.summePrivat).toBe(0);
+    expect(a.pauschale).toBeNull();
+    // Drei Sätze zum Blatt, einer zu den fehlenden Monaten, einer zu den fehlenden Aufwendungen
+    expect(a.hinweise).toHaveLength(5);
+    expect(a.hinweise.join(" ")).toContain("keine Monate mit Mittelpunkt gebucht");
+    expect(a.hinweise.join(" ")).toContain("keine Aufwendungen");
+  });
+});

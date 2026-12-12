@@ -124,6 +124,28 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
   });
 
+  /*
+   * N6 (#3000): dieselbe Aussage an den gerundeten Zahlen der Probe — Kosten 1.344,75 €, figures.arbeitszimmer 2.394,75 €
+   * und eine gebuchte Jahrespauschale von 1.050,00 € (zehn Monate × 105,00 €).
+   */
+  it("N6: gleicht Kosten 1.344,75 € mit figures.arbeitszimmer 2.394,75 € minus Pauschale 1.050,00 € ab", async () => {
+    await arbeitszimmerBeleg("2025-02-10", 134_475, "privat");
+    await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }, TODAY);
+
+    const euer = await annual.euerYear(2025);
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    const summe = a.zeitraeume.reduce((s, z) => s + z.summeBetrieblich, 0);
+
+    expect(summe).toBe(134_475);
+    expect(euer.figures.arbeitszimmer).toBe(239_475);
+    expect(euer.jahrespauschale).toBe(105_000);
+    expect(a.pauschale?.betrag).toBe(105_000);
+    // Der Prüfstein: Die Kosten sind die Zeile E6003101 ohne die Pauschale
+    expect(summe).toBe((euer.figures.arbeitszimmer ?? 0) - euer.jahrespauschale);
+    // Der Abgleich geht auf, also steht kein Hinweis auf dem Blatt
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
+  });
+
   it("nimmt Fläche, Bezeichnung und den privaten Anteil aus den Positionen des Belegs", async () => {
     await arbeitszimmerBeleg("2025-02-10", 33_340, "privat");
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;

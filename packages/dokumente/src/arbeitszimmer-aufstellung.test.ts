@@ -84,6 +84,34 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(text).not.toContain("1.083,40");
   });
 
+  // N3 (#3000): Die Pauschale steht auf dem Blatt, wie sie gebucht ist; 1.260 € und 105 € stehen nur im Gesetzeszitat
+  it("N3: zeigt die gebuchte Pauschale und rechnet 1.260 € und 105 € nicht nach", async () => {
+    // Neun gebuchte Monate, gebucht sind 1.050,00 € — nach der Regel wären es 9 × 105,00 € = 945,00 €. Genau diese
+    // Abweichung zeigt, dass das Blatt den gebuchten Betrag nimmt und nicht den Satz nachrechnet.
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      zeitraeume: [
+        { von: 1, bis: 6, monate: [1, 2, 3, 4, 5, 6] },
+        { von: 10, bis: 12, monate: [10, 11, 12] },
+      ],
+      kosten: [zeile()],
+      pauschale: { betrag: 105_000, monate: [1, 2, 3, 4, 5, 6, 10, 11, 12] },
+    });
+    const d = arbeitszimmerAufstellungPdfData(a, "Testfirma", "2026-12-31");
+    expect(d.pauschale?.betrag).toBe("1.050,00");
+    expect(d.pauschale?.monate).toBe("1, 2, 3, 4, 5, 6, 10, 11, 12");
+    // Der Satz bleibt wörtlich (§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG); seine Zahlen sind die des Gesetzes
+    expect(d.pauschale?.satz).toContain("Die Jahrespauschale beträgt 1.260 € im Jahr und ermäßigt sich um 105 €");
+    expect(d.pauschale?.satz).toContain("§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG");
+
+    const text = pdfText(buildArbeitszimmerAufstellungPdf(a, "Testfirma", "2026-12-31"));
+    expect(text).toContain("Jahrespauschale 2026, gebuchte Monate: 1, 2, 3, 4, 5, 6, 10, 11, 12");
+    expect(text).toContain("1.050,00");
+    expect(text).toContain("1.260 €");
+    // Nachgerechnet steht auf dem Blatt nichts: Der Betrag für neun Monate (9 × 105,00 € = 945,00 €) kommt nicht vor
+    expect(text).not.toContain("945,00");
+  });
+
   it("druckt den Pauschalenblock nur, wenn eine Pauschale gebucht ist", async () => {
     const ohne = arbeitszimmerAufstellung({ jahr: 2026, zeitraeume: [], kosten: [zeile()], pauschale: null });
     expect(arbeitszimmerAufstellungPdfData(ohne, "Testfirma", "2026-12-31").pauschale).toBeNull();
