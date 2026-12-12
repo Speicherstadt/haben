@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Cents } from "@haben/core";
+import { emptyLine, parseLine, positionenFehler } from "../lib/editor-lines.ts";
 
 vi.mock("../server/functions/company.ts", () => ({ savePlanTemplateSettings: vi.fn() }));
 // Der Rest bleibt echt: Die Felder des Rechnungseditors laden Server-Funktionen, die createMiddleware brauchen
@@ -24,6 +25,7 @@ const { SkontoFields } = await import("./SkontoFields.tsx");
 const { CashInvoiceFields } = await import("./CashInvoiceFields.tsx");
 const { InvoiceCurrencyFields } = await import("./InvoiceEditorDetails.tsx");
 const { InvoiceDateFields } = await import("./InvoiceEditorFields.tsx");
+const { EditorLineRow } = await import("./InvoiceEditorLineRow.tsx");
 
 /*
  * Ein Feld mit aria-invalid trägt den Rahmen in --danger-ink (styles.css, #2917); rot ohne Text am Feld hieße, den Fehler
@@ -132,5 +134,38 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
     const nachher = renderToStaticMarkup(createElement(InvoiceDateFields, { editor: editor((feld) => (feld === "validUntil" ? meldung : undefined)) }));
     expect(nachher).toMatch(/<input[^>]*aria-invalid="true"[^>]*value="01.11.2026"/);
     expect(nachher).toContain(meldung);
+  });
+
+  it("Position ohne Bezeichnung, Menge und Preis, Rabatt unlesbar: ungültig erst mit den Meldungen nach dem Speichern", () => {
+    const line = { ...emptyLine("Std.", 1900), description: "", quantity: "", unitPrice: "", discount: "x" };
+    const position = (error: (key: string) => string | null) =>
+      renderToStaticMarkup(
+        createElement(EditorLineRow, {
+          editor: {
+            editable: true,
+            quote: false,
+            grossPrices: false,
+            amountLabel: "Betrag",
+            currencyCode: "EUR",
+            fixedRate: null,
+            parsed: [parseLine(line)],
+            lines: [line],
+            units: [],
+            articles: [],
+            error,
+            updateLine: () => {},
+          } as never,
+          line,
+          index: 0,
+          nummer: "1",
+          griff: null,
+        }),
+      );
+    expect(position(() => null)).not.toContain(ungueltig);
+    // Die Meldungen, die useSubmitCheck nach dem Speichern setzt
+    const fehler = positionenFehler([line]);
+    const nachher = position((key) => fehler[key] ?? null);
+    expect(nachher.match(/aria-invalid="true"/g)).toHaveLength(4);
+    for (const text of Object.values(fehler).filter(Boolean)) expect(nachher).toContain(text);
   });
 });
