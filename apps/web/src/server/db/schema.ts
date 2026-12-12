@@ -1623,6 +1623,8 @@ export const invoices = pgTable(
     serviceDate: date("service_date", { mode: "string" }),
     /** Meldezeitpunkt für Kz 41 und ZM, beim Festschreiben bestimmt. Bestandsrechnungen zählen weiterhin nach Rechnungsdatum. */
     igDeliveryReportDate: date("ig_delivery_report_date", { mode: "string" }),
+    /** EU-Anforderung des Einzelunternehmens: die Meldung folgt erst der Schlusslieferung (#2862). */
+    igAdvanceOnDelivery: boolean("ig_advance_on_delivery"),
     paymentTermDays: smallint("payment_term_days").notNull().default(14),
     dueDate: date("due_date", { mode: "string" }).notNull(),
     /**

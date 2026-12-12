@@ -48,14 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
     ).id;
   });
 
-  async function chain(
-    treatment: "reverse_charge" | "ig_lieferung" | "drittland",
-    skonto = false,
-    date = "2027-01-20",
-    performed = "2027-01-20",
-    total = 100_000,
-    erwartetAm: string | null = null,
-  ) {
+  async function anforderung(treatment: "reverse_charge" | "ig_lieferung" | "drittland", skonto: boolean, erwartetAm: string | null, bilanz: boolean) {
     if (treatment === "drittland") await sql`update contacts set land='US', ust_id='' where id=${contactId}`;
     const request = await invoices.finalizeInvoice(
       actor,
@@ -76,9 +69,22 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
       ).id,
       kleinunternehmerStand,
     );
-    expect(request.advanceAccounting).toBe("deferred");
+    expect(request.advanceAccounting).toBe(bilanz ? "deferred" : null);
     await bank.createCashInvoiceEntry(actor, { invoiceId: request.id, date: "2026-12-12", amount: skonto ? 29_400 : 30_000, skonto }, "2026-12-12");
-    const final = await finalInvoice(request.id, treatment, date, performed, total);
+    return request;
+  }
+
+  async function chain(
+    treatment: "reverse_charge" | "ig_lieferung" | "drittland",
+    skonto = false,
+    date = "2027-01-20",
+    performed = "2027-01-20",
+    total = 100_000,
+    erwartetAm: string | null = null,
+    bilanz = true,
+  ) {
+    const request = await anforderung(treatment, skonto, erwartetAm, bilanz);
+    const final = await finalInvoice(request.id, treatment, date, performed, total, bilanz);
     return { request, final };
   }
 
@@ -88,6 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
     date = "2027-01-20",
     performed = "2027-01-20",
     total = 100_000,
+    bilanz = true,
   ) {
     const final = await invoices.finalizeInvoice(
       actor,
@@ -108,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
       ).id,
       kleinunternehmerStand,
     );
-    expect(final).toMatchObject({ advanceAccounting: "deferred", gross: total - 30_000 });
+    expect(final).toMatchObject({ advanceAccounting: bilanz ? "deferred" : null, gross: total - 30_000 });
     return final;
   }
 
@@ -198,31 +205,37 @@ describe.skipIf(!testDatabaseUrl)("Review #813: Anzahlungsanteil einer EU-Leistu
     expect(hinweis).toContain(`netto ${euro}`);
   });
 
-  it("Einzelunternehmen: Der erwartete Liefertermin verschiebt keine Anzahlungsanforderung aus ihrem bisherigen Meldezeitraum", async () => {
-    await sql`update company set rechtsform='einzelunternehmen', versteuerung='ist'`;
-    const request = await invoices.finalizeInvoice(
-      actor,
-      (
-        await invoices.createDraft(actor, {
-          contactId,
-          issueDate: "2026-12-01",
-          serviceFrom: "2027-01-20",
-          serviceTo: null,
-          paymentTermDays: 14,
-          format: "zugferd",
-          note: "",
-          variant: "abschlag",
-          advanceType: "anzahlung",
-          taxTreatment: "ig_lieferung",
-          lines: [{ description: "Anzahlung für Ware", quantity: 1000, unit: "Psch.", unitPrice: 30_000, taxRate: 0 }],
-        })
-      ).id,
-      kleinunternehmerStand,
-    );
-    await bank.createCashInvoiceEntry(actor, { invoiceId: request.id, date: "2026-12-12", amount: 30_000 }, "2026-12-12");
-    // Im bisherigen EÜR-Verfahren zählt die Anforderung im Dezember. Sie belegt keine Lieferung im Januar.
-    expect((await vat.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(30_000);
-    expect((await vat.computeVatFigures({ year: 2027, month: 1 })).kz41).toBe(0);
+  it.each([
+    ["SKR03", "soll", false, 100_000],
+    ["SKR04", "ist", true, 99_400],
+  ] as const)("Einzelunternehmen %s/%s: EU-Anzahlung mit Skonto %s erst im Meldemonat", async (rahmen, modus, skonto, betrag) => {
+    await sql`update company set rechtsform='einzelunternehmen', kontenrahmen=${rahmen}, versteuerung=${modus}`;
+    const { request } = await chain("ig_lieferung", skonto, "2027-03-10", "2026-12-20", 100_000, "2026-12-15", false);
+    expect(request.igAdvanceOnDelivery).toBe(true);
+    expect((await vat.computeVatFigures({ year: 2026, month: 12 })).kz41).toBe(0);
+    expect((await vat.zmOverview({ year: 2026, month: 44 })).zeilen).toEqual([]);
+    expect((await vat.computeVatFigures({ year: 2027, month: 1 })).kz41).toBe(betrag);
+    expect((await vat.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag }]);
+    expect((await vat.computeVatFigures({ year: 2027, month: 3 })).kz41).toBe(0);
+  });
+
+  it("ZM: Der gesamte Lieferbetrag zählt zur USt-IdNr. bei Ausführung", async () => {
+    await sql`update company set rechtsform='einzelunternehmen'`;
+    const request = await anforderung("ig_lieferung", false, null, false);
+    await sql`update contacts set ust_id='ATU87654321' where id=${contactId}`;
+    const final = await finalInvoice(request.id, "ig_lieferung", "2027-01-20", "2027-01-20", 100_000, false);
+    expect(final.buyer?.ustId).toBe("ATU87654321");
+    expect((await vat.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([{ ustId: "ATU87654321", art: "L", betrag: 100_000 }]);
+  });
+
+  it("Eine vor der Lieferung stornierte Schlussrechnung verschiebt keine spätere Abrechnung derselben Anzahlung", async () => {
+    await sql`update company set rechtsform='einzelunternehmen'`;
+    const { request, final } = await chain("ig_lieferung", false, "2027-01-11", "2027-05-01", 100_000, null, false);
+    await invoices.cancelInvoice(actor, final.id, "2027-02-02");
+    await finalInvoice(request.id, "ig_lieferung", "2027-03-03", "2027-03-03", 100_000, false);
+    expect(await Promise.all([2, 3, 5].map(async (month) => (await vat.computeVatFigures({ year: 2027, month })).kz41))).toEqual([0, 100_000, 0]);
+    expect((await vat.zmOverview({ year: 2027, month: 41 })).zeilen).toEqual([{ ustId: "ATU12345678", art: "L", betrag: 100_000 }]);
+    expect((await vat.zmOverview({ year: 2027, month: 42 })).zeilen).toEqual([]);
   });
 
   it("eine bloße Anforderung für die erwartete IGL löst keinen Berichtigungshinweis aus", async () => {
