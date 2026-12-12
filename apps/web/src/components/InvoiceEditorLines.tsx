@@ -1,6 +1,6 @@
 import { continuesQuoteBlock, discountedLineAmount, formatCurrency, formatPercent, lineSubtotals, type PriceMode, type TaxBreakdown } from "@haben/core";
 import { useRouteContext } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";

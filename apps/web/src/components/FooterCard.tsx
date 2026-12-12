@@ -36,6 +36,7 @@ import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { layoutHint, type LayoutHints } from "./LayoutHint.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { PlaceholderField } from "./PlaceholderField.tsx";
+import { useSheet } from "./OptionSheet.tsx";
 
 const COUNT_OPTIONS = Array.from({ length: MAX_FOOTER_COLUMNS - MIN_FOOTER_COLUMNS + 1 }, (_, i) => {
   const count = String(MIN_FOOTER_COLUMNS + i);
@@ -233,6 +234,7 @@ function OwnFooterColumns({
   alignmentHint: ReturnType<typeof layoutHint>;
 }) {
   const count = shown.length;
+  const phone = useSheet();
   const keys = withLegal ? FOOTER_PLACEHOLDERS : FOOTER_PLACEHOLDERS.filter((name) => !(LEGAL_PLACEHOLDERS as readonly string[]).includes(name));
   const placeholders = placeholderGroups(pickPlaceholders(FOOTER_PLACEHOLDER_SPECS, keys), values);
   return (
@@ -249,6 +251,8 @@ function OwnFooterColumns({
             key={index}
             label={`Spalte ${index + 1}`}
             placeholders={placeholders}
+            // Ab drei Spalten und am Handy passt neben „Spalte n“ nur „{ }“
+            compact={count >= 3 || phone}
             value={text}
             describedBy={alignValues ? "footer-value-hint" : undefined}
             warnUnknown={false}

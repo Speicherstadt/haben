@@ -41,7 +41,18 @@ export function PlaceholderLine({ item, group }: { item: PlaceholderItem; group?
  * wechselt dasselbe Menü die Ebene, mit „Zurück“ als erstem Punkt. Ein Platzhalter schließt das Menü und geht an `onPick`;
  * das Feld setzt ihn ein und nimmt den Fokus.
  */
-export function PlaceholderMenu({ name, groups, onPick }: { name: string; groups: readonly PlaceholderGroup[]; onPick: (key: string) => void }) {
+export function PlaceholderMenu({
+  name,
+  groups,
+  onPick,
+  compact = false,
+}: {
+  name: string;
+  groups: readonly PlaceholderGroup[];
+  onPick: (key: string) => void;
+  /** Nur „{ }“ mit Tooltip, für schmale Spalten */
+  compact?: boolean;
+}) {
   const m = usePlaceholderMenu(groups, onPick);
   const { open, group, drill, nested, menuId, container, trigger, menu, lage, pick, openGroup, back } = m;
   return (
@@ -49,7 +60,7 @@ export function PlaceholderMenu({ name, groups, onPick }: { name: string; groups
       <button
         ref={trigger}
         type="button"
-        className="btn btn-ghost placeholder-trigger"
+        className={compact ? "btn btn-ghost placeholder-trigger compact" : "btn btn-ghost placeholder-trigger"}
         aria-label={`Platzhalter für ${name}`}
         aria-haspopup="menu"
         aria-expanded={open}

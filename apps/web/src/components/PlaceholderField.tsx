@@ -59,6 +59,7 @@ export function PlaceholderField({
   style,
   warnUnknown = true,
   known,
+  compact,
   children,
 }: {
   /** Feldname; der Knopf heißt danach „Platzhalter für …“ */
@@ -78,6 +79,8 @@ export function PlaceholderField({
    * ein, statt es stehen zu lassen. Ohne Angabe die aus `placeholders`.
    */
   known?: readonly string[];
+  /** Knopf nur als „{ }“ mit Tooltip, für schmale Spalten wie die der eigenen Fußzeile */
+  compact?: boolean;
   children: (control: PlaceholderControlProps) => ReactNode;
 }) {
   const id = useId();
@@ -136,7 +139,7 @@ export function PlaceholderField({
       <Field
         id={id}
         label={label}
-        labelEnd={placeholders.length > 0 && <PlaceholderMenu name={label} groups={placeholders} onPick={pick} />}
+        labelEnd={placeholders.length > 0 && <PlaceholderMenu name={label} groups={placeholders} onPick={pick} compact={compact} />}
         hint={
           hint || unknown || tooLong ? (
             <>
