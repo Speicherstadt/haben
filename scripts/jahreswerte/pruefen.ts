@@ -67,11 +67,19 @@ export async function pruefeAlles(
   };
 }
 
-function ausgeben({ befunde, warnungen }: Ergebnis): void {
-  const imWorkflow = process.env.GITHUB_ACTIONS === "true";
-  for (const w of warnungen) console.log(imWorkflow ? `::warning::${w}` : `Warnung: ${w}`);
-  console.log(`\n${befunde.length} Befund(e), ${warnungen.length} Warnung(en)`);
-  for (const b of befunde) console.log(`\n## ${issueTitel(b)}\n\n${b.text}`);
+/**
+ * Meldung eines Workflow-Befehls, maskiert wie in GitHubs @actions/core (`escapeData`): Warnungen tragen Text von außen,
+ * etwa einen Pfad aus der Finanzamtsliste, und eine neue Zeile darin, die mit `::` beginnt, läse der Runner als eigenen Befehl.
+ */
+const befehlsDaten = (text: string) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+
+/** Was der Lauf ausgibt, je Eintrag ein console.log; im Workflow sind Warnungen Workflow-Befehle (`::warning::`) */
+export function ausgabe({ befunde, warnungen }: Ergebnis, imWorkflow: boolean): string[] {
+  return [
+    ...warnungen.map((w) => (imWorkflow ? `::warning::${befehlsDaten(w)}` : `Warnung: ${w}`)),
+    `\n${befunde.length} Befund(e), ${warnungen.length} Warnung(en)`,
+    ...befunde.map((b) => `\n## ${issueTitel(b)}\n\n${b.text}`),
+  ];
 }
 
 /** Wert hinter einem Schalter, etwa `--stand <datei>` */
@@ -88,7 +96,7 @@ async function main(argv: readonly string[]): Promise<void> {
   const spiegel = wert(argv, "--spiegel");
   const holen = spiegel ? ausSpiegel(spiegelLeser(spiegel), new Date(), mitWiederholung(fetch)) : mitWiederholung(fetch);
   const { ergebnis, normen: stand, nichtErreichbar } = await pruefeAlles(new Date(), normen, holen, vorher);
-  ausgeben(ergebnis);
+  for (const zeile of ausgabe(ergebnis, process.env.GITHUB_ACTIONS === "true")) console.log(zeile);
 
   // Vor den Issues: Scheitert die GitHub-API, hat der nächste Lauf trotzdem den Stand
   const standDatei = wert(argv, "--stand");

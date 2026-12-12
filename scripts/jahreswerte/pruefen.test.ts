@@ -5,7 +5,7 @@ import { SOZIALVERSICHERUNG_JAHRE } from "../../packages/core/src/sozialversiche
 import { FINANZAMTSDATEN_URL } from "../finanzaemter/liste.ts";
 import { allgemein, finanzamtsdaten, KOPF } from "../finanzaemter/testdaten.ts";
 import { nachgestellt, netzwerkfehler } from "./nachgestellt.ts";
-import { pruefeAlles } from "./pruefen.ts";
+import { ausgabe, pruefeAlles } from "./pruefen.ts";
 
 // Dezember des letzten Jahres mit Werten in Haben: Das nächste fehlt in beiden Listen, gleich welches Jahr dazukommt
 const jahr = Math.max(...LOHNSTEUER_JAHRE, ...SOZIALVERSICHERUNG_JAHRE);
@@ -32,5 +32,13 @@ describe("pruefeAlles", () => {
     const { ergebnis } = await pruefeAlles(dezember, [], nachgestellt({ [FINANZAMTSDATEN_URL]: netzwerkfehler }));
     expect(ergebnis.warnungen).toContain(`Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht erreichbar (Connection reset by peer)`);
     expect(ergebnis.befunde.map((b) => b.schluessel)).toEqual(expect.arrayContaining([`pap-${jahr + 1}-fehlt`, `sv-${jahr + 1}-fehlt`]));
+  });
+});
+
+describe("ausgabe", () => {
+  it("maskiert Warnungen im Workflow wie @actions/core, damit eine neue Zeile keinen Befehl beginnt", () => {
+    const e = { befunde: [], warnungen: ["50 % von\r\n::error::x"] };
+    expect(ausgabe(e, true)[0]).toBe("::warning::50 %25 von%0D%0A::error::x");
+    expect(ausgabe(e, false)[0]).toBe("Warnung: 50 % von\r\n::error::x");
   });
 });

@@ -9,22 +9,21 @@ import { FINANZAMTSDATEN_URL } from "../finanzaemter/liste.ts";
 import { allgemein, finanzamtsdaten, KOPF } from "../finanzaemter/testdaten.ts";
 import type { Ergebnis, Holen } from "./abruf.ts";
 import { pruefeFinanzaemter } from "./finanzaemter.ts";
-import { issueTitel } from "./issues.ts";
 import { nachgestellt } from "./nachgestellt.ts";
+import { ausgabe } from "./pruefen.ts";
 
 const HINTERLEGT = { stand: "01.09.2026", finanzaemter: { "1010": "Saarlouis" } };
 const bytes = (text: string) => new TextEncoder().encode(text);
 const ok = (xlsx: Uint8Array) => ({ status: 200, bytes: new Uint8Array(xlsx) });
 
 /**
- * Zeilen, die pruefen.ts (`ausgeben`) auf stdout schreibt und die der Runner als Workflow-Befehl liest: Sie beginnen nach
+ * Zeilen, die pruefen.ts im Workflow auf stdout schreibt und die der Runner als Workflow-Befehl liest: Sie beginnen nach
  * Leerraum mit „::“. Erlaubt ist nur das `::warning::` am Anfang einer Warnung.
  */
 const eingeschleusteBefehle = (e: Ergebnis) =>
-  [
-    ...e.warnungen.flatMap((w) => `::warning::${w}`.split(/\r\n|\r|\n/).slice(1)),
-    ...e.befunde.flatMap((b) => `\n## ${issueTitel(b)}\n\n${b.text}`.split(/\r\n|\r|\n/)),
-  ].filter((zeile) => zeile.trimStart().startsWith("::"));
+  ausgabe(e, true)
+    .flatMap((eintrag) => eintrag.split(/\r\n|\r|\n/).slice(eintrag.startsWith("::warning::") ? 1 : 0))
+    .filter((zeile) => zeile.trimStart().startsWith("::"));
 
 describe("Finanzamtsliste aus fremder Hand", () => {
   it("schleust über Namen keine Workflow-Befehle in die Ausgabe des Befunds", async () => {
