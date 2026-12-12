@@ -427,22 +427,40 @@ test("Belegdaten: Lieferant und Nummer nebeneinander, neben dem Beleg in schmale
   }
 });
 
-test("Handy: Die Leiste im Blatt ist ab dem ersten Bild kurz, nicht erst nach der Messung (#3008)", async ({ page }) => {
-  await page.setViewportSize(HANDY);
-  await oeffnen(page, RECHNUNG);
-  // Breite von „Öffnen“ in jedem Bild, sobald das Blatt im Dokument steht; geschlossen misst die Seitenansicht 0
-  await page.evaluate(() => {
+/**
+ * Breite von „Öffnen“ in den ersten sechs Bildern, sobald `selektor` im Dokument steht: Im noch geschlossenen Dialog mäße die
+ * Seitenansicht 0, und bis zur nächsten Messung stünde der lange Text da (#3008)
+ */
+async function breitenBeimOeffnen(page: Page, selektor: string, aufmachen: () => Promise<void>): Promise<number[]> {
+  await page.evaluate((selektor) => {
     const proben: number[] = [];
     Object.assign(window, { proben });
     const messen = () => {
-      const text = document.querySelector("dialog .seiten-knopftext");
+      const text = document.querySelector(selektor);
       if (text) proben.push(Math.round(text.getBoundingClientRect().width));
       if (proben.length < 6) requestAnimationFrame(messen);
     };
     requestAnimationFrame(messen);
-  });
-  await page.locator(".action-bar").getByRole("button", { name: "Beleg" }).click();
+  }, selektor);
+  await aufmachen();
   const proben = () => page.evaluate(() => (window as unknown as { proben: number[] }).proben);
   await expect.poll(async () => (await proben()).length).toBe(6);
-  expect((await proben()).filter((breite) => breite > 1)).toEqual([]);
+  return proben();
+}
+
+test("Handy: Die Leiste im Blatt ist ab dem ersten Bild kurz (#3008)", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await oeffnen(page, RECHNUNG);
+  const blatt = page.locator(".action-bar").getByRole("button", { name: "Beleg" });
+  const breiten = await breitenBeimOeffnen(page, "dialog .seiten-knopftext", () => blatt.click());
+  expect(breiten.filter((breite) => breite > 1)).toEqual([]);
+});
+
+test("Fenster der Belegliste: Die Leiste ist ab dem ersten Bild kurz, wo der Beleg schmaler als 400 px steht (#3008)", async ({ page }) => {
+  // Im Fenster steht der Beleg links in einer Spalte von rund 370 px
+  await page.setViewportSize({ width: 800, height: 900 });
+  await gehe(page, "/belege");
+  const vorschau = page.getByRole("button", { name: `Vorschau von ${RECHNUNG}, ${RECHNUNG}` });
+  const breiten = await breitenBeimOeffnen(page, "dialog .dokument-fenster .seiten-knopftext", () => vorschau.click());
+  expect(breiten.filter((breite) => breite > 1)).toEqual([]);
 });

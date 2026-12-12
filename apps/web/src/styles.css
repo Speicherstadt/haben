@@ -2493,12 +2493,6 @@ button.fund-eintrag { cursor: pointer; }
 .seitenansicht[data-breite="schmal"] :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .seitenansicht[data-breite="schmal"] .seiten-stand-kurz { display: inline; }
 .seitenansicht[data-breite="schmal"] .seiten-werkzeuge > a.btn { padding-inline: 8px; }
-/* Vor der ersten Messung nach dem Fenster: Im noch geschlossenen Blatt misst sie 0, und breiter als das Fenster ist sie nie */
-@media (max-width: 400px) {
-  .seitenansicht:not([data-breite]) :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .seitenansicht:not([data-breite]) .seiten-stand-kurz { display: inline; }
-  .seitenansicht:not([data-breite]) .seiten-werkzeuge > a.btn { padding-inline: 8px; }
-}
 
 @media (max-width: 640px) {
   .kz-row.total > :nth-child(3) { display: none; }

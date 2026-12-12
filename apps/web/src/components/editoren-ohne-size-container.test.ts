@@ -64,7 +64,10 @@ function klassenInEditoren(): Set<string> {
   return klassen;
 }
 
-/** Klassen der Elemente, die eine Regel in einer CSS-Datei der App zum Size-Container macht (`container-type`, `container: … / …`) */
+/**
+ * Klassen im Selektor jeder Regel einer CSS-Datei der App, die einen Size-Container setzt (`container-type`, `container: … / …`),
+ * außer in `:has(…)`
+ */
 function klassenMitSizeContainer(): Set<string> {
   const dateien = readdirSync(SRC, { recursive: true, encoding: "utf8" }).flatMap((name) => (name.endsWith(".css") ? [resolve(SRC, name)] : []));
   const klassen = new Set<string>();
