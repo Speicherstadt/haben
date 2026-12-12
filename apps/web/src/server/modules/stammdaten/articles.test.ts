@@ -65,6 +65,15 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     expect(await articles.listArticles()).toEqual([]);
   });
 
+  it("nennt den archivierten Kunden am gespeicherten Rabatt", async () => {
+    const [kunde] = await sql`insert into contacts (name, is_customer) values ('Archiv GmbH', true) returning id`;
+    const contactId = String(kunde!.id);
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 2000, taxRate: 1900 as const };
+    await articles.createArticle(actor, artikel, [{ contactId, discount: { kind: "betrag", value: 500 } }]);
+    await sql`update contacts set archived_at = now() where id = ${contactId}`;
+    expect((await articles.listCatalogArticles(true))[0]?.discounts).toMatchObject([{ contactId, inactiveName: "Archiv GmbH" }]);
+  });
+
   // #2587: Der Einzelpreis ist eine Cent-Spalte wie jede andere; mit 32 Bit wäre bei 21,4 Mio. € Schluss
   it("nimmt einen Einzelpreis über der Grenze von 32 Bit an", async () => {
     const teuer = await articles.createArticle(actor, { description: "Immobilie", unit: "Stk.", unitPrice: 2_500_000_000, taxRate: 1900 });

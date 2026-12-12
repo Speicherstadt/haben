@@ -70,6 +70,7 @@ test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an 
   await form.getByLabel("Bezeichnung").fill("Katalograbatt Wartung");
   await form.getByLabel("Auf Englisch (optional)").fill("Maintenance");
   await form.getByLabel("Preis (€)").fill("200,00");
+  await form.getByText("Rabatte je Kunde", { exact: true }).click();
   // Im lokalen Netz über HTTP steht randomUUID nicht zur Verfügung.
   await page.evaluate(() => Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true }));
   await form.getByRole("button", { name: "Rabatt hinzufügen" }).click();
@@ -159,6 +160,43 @@ test("Rabatt je Kunde: Die direkte Bestätigung verwendet die Artikelsprache des
   await kundeWaehlen(page, "Harbour Labs Ltd · London");
   await artikelEinfuegen(page, "Katalograbatt Wartung");
   await expect(bezeichnungFeld(page, 1)).toHaveValue("Maintenance");
+});
+
+test("Rabatt je Kunde: Doppelte Kunden und zu hohe Beträge direkt am Feld korrigieren", async () => {
+  await go("/artikel");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
+  const form = page.getByRole("form", { name: "Neuer Artikel" });
+  await form.getByLabel("Bezeichnung").fill("Rabattprüfung");
+  await form.getByLabel("Preis (€)").fill("50,00");
+  const toggle = form.getByText("Rabatte je Kunde", { exact: true });
+  const add = form.getByRole("button", { name: "Rabatt hinzufügen" });
+  await expect(add).toBeHidden();
+  await toggle.click();
+  const save = form.getByRole("button", { name: "Anlegen" });
+  for (const i of [1, 2]) {
+    await add.click();
+    const customer = form.getByRole("combobox", { name: `Kunde ${i}` });
+    await expect(customer).toBeFocused();
+    await customer.fill("Nordwerk");
+    await trefferliste(page).getByRole("option", { name: /Nordwerk Software GmbH/ }).click();
+    await form.getByLabel(`Rabatt ${i}`, { exact: true }).fill("10 %");
+  }
+  await save.click();
+  const duplicate = form.getByRole("combobox", { name: "Kunde 2" });
+  await expect(duplicate).toBeFocused();
+  await expect(duplicate).toHaveAttribute("aria-invalid", "true");
+  await expect(duplicate).toHaveAccessibleDescription(/nur einmal/);
+  await form.getByRole("button", { name: "Rabatt 2 entfernen" }).click();
+  await expect(add).toBeFocused();
+  const discount = form.getByLabel("Rabatt 1", { exact: true });
+  await discount.fill("51,00");
+  await toggle.click();
+  await save.click();
+  await expect(discount).toBeFocused();
+  await expect(discount).toHaveAccessibleDescription(/Einzelpreis/);
+  await discount.fill("50,00");
+  await expect(discount).not.toHaveAttribute("aria-invalid");
+  await form.getByRole("button", { name: "Abbrechen" }).click();
 });
 
 test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
