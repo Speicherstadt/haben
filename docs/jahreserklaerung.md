@@ -74,7 +74,7 @@ Grundlage ist dieselbe Rechnung wie unter [Auswertungen](auswertungen.md): Zuflu
 | Hardware (GWG) und GWG aus dem Anlagenverzeichnis | Geringwertige Wirtschaftsgüter |
 | Telefon, Internet | Telekommunikation |
 | Bürobedarf, Fachliteratur, Porto | Arbeitsmittel |
-| Verpackungsmaterial, Ausgangsfrachten | Kosten für Verpackung und Transport (Kz 227) |
+| Verpackungsmaterial, Ausgangsfrachten | Kosten für Verpackung und Transport ([Kz 227](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2026-09-01-anlage-EUER-2026.pdf?__blob=publicationFile&v=3#page=4)) |
 | Fortbildung | Fortbildungskosten |
 | Reisekosten: Übernachtung | Übernachtungs- und Reisenebenkosten |
 | Reisekosten: Fahrten, Kfz: Laden, Tanken, Wartung, Reparaturen, sonstige Kosten | Sonstige tatsächliche Fahrtkosten |
