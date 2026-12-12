@@ -13,7 +13,7 @@ import {
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { searchOptions } from "../../lib/combobox.ts";
 import { errorMessage } from "../../lib/format.ts";
 import { land } from "../../lib/land.ts";
@@ -27,6 +27,9 @@ import { MonthPicker } from "../../components/MonthPicker.tsx";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 export type Data = Awaited<ReturnType<typeof getPauschalen>>;
+
+/** Ohne Monat mit Mittelpunkt gibt es keinen Betrag: Der gesperrte Knopf und das Feld nennen denselben Grund (#2934) */
+const OHNE_MONAT = "Wähl mindestens einen Monat mit Mittelpunkt.";
 
 export const parseKm = (value: string) => Number(value.replace(/\./g, "").replace(",", "."));
 
@@ -122,8 +125,11 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
   const [monate, setMonate] = useState<number[]>([]);
   const n = monate.length;
   const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
+  // Ohne Monat bleibt der Knopf stehen und gesperrt, der Satz darunter nennt den Grund; verschwinden darf er nicht (#2934)
+  const ohneMonat = n === 0;
+  const grundId = useId();
   const { form, error, check } = useSubmitCheck({
-    monate: n === 0 ? "Wähl mindestens einen Monat mit Mittelpunkt." : null,
+    monate: ohneMonat ? OHNE_MONAT : null,
   });
   const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
 
@@ -174,10 +180,15 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
       </div>
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary" disabled={busy || ohneMonat} aria-describedby={ohneMonat ? grundId : undefined}>
           {betrag > 0 ? `${formatEuro(betrag)} buchen` : "Buchen"}
         </button>
       </div>
+      {ohneMonat && (
+        <p id={grundId} className="field-hint">
+          {OHNE_MONAT}
+        </p>
+      )}
     </form>
   );
 }

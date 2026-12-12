@@ -694,6 +694,27 @@ test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", 
   await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
 });
 
+// Abnahme 12.12.2026 (#2934): Der Buchen-Knopf verschwand ohne angehakten Monat, und der Grund erschien nirgends.
+// Er bleibt jetzt stehen, gesperrt, und der Satz darunter sagt, was fehlt.
+test("Pauschalen: Jahrespauschale ohne Monat sperrt den Knopf mit Grund (#2934)", async () => {
+  await go("/pauschalen?jahr=2025");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
+  const grund = formular.getByText("Wähl mindestens einen Monat mit Mittelpunkt.");
+
+  // Ohne Monat: Knopf sichtbar und gesperrt, darunter der Grund
+  await expect(formular.getByRole("button", { name: "Buchen", exact: true })).toBeVisible();
+  await expect(formular.getByRole("button", { name: "Buchen", exact: true })).toBeDisabled();
+  await expect(grund).toBeVisible();
+
+  // Ein Monat genügt: Knopf frei mit dem Betrag, kein Grund mehr. Februar, weil der Feldname des Formulars am
+  // ersten Kästchen hängt (Field setzt htmlFor auf die id des ersten) und „Januar“ damit Teil eines längeren Namens ist.
+  await formular.getByRole("checkbox", { name: "Februar", exact: true }).check();
+  await expect(formular.getByRole("button", { name: "105,00 € buchen", exact: true })).toBeEnabled();
+  await expect(grund).toHaveCount(0);
+});
+
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {
   // barrierefreiheit.spec.ts prüft /pauschalen nur mit der ersten Art; die übrigen Formulare erscheinen erst nach der Wahl
   const vorher = page.viewportSize();
