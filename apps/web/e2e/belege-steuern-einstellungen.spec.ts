@@ -781,7 +781,7 @@ test("Monatsauswahl: offenes Raster ohne axe-Verstöße, hell und dunkel, am Des
   if (vorher) await page.setViewportSize(vorher);
 });
 
-test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen anzeigen“, auch per Tastatur (#1253)", async () => {
+test("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum Aufklappen, auch per Tastatur (#1253, #355)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
   const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
@@ -792,13 +792,13 @@ test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen a
   // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
-  // Mit der Tastatur: Fokus auf „Zeilen anzeigen“, Enter klappt auf
-  const summary = ust.locator("summary").filter({ hasText: "Zeilen anzeigen" });
+  // Mit der Tastatur: Fokus auf „Zeilen mit Kennzahl“, Enter klappt auf
+  const summary = ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" });
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
-  await euer.locator("summary").filter({ hasText: "Zeilen anzeigen" }).click();
+  await euer.locator("summary").filter({ hasText: "Zeilen mit Feldkennung" }).click();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
 });
 
@@ -807,7 +807,7 @@ test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeil
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
-  expect(namen.some((n) => n.includes("Zeilen anzeigen"))).toBe(true);
+  expect(namen.some((n) => n.includes("Zeilen mit Kennzahl"))).toBe(true);
   expect(namen.filter((n) => n.includes("›"))).toEqual([]);
 });
 
@@ -996,14 +996,9 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   // Neben der Vermerk-Karte steht kein ausgegrauter Kasten zum Übermitteln mehr (#1080)
   await expect(uebermitteln).toHaveCount(0);
   await expect(ust.getByRole("heading", { name: "Über ERiC senden" })).toHaveCount(0);
-  // Begründung und Protokoll stehen zugeklappt darunter: verdeckt heißt nicht sichtbar, also erst zugeklappt
-  // prüfen, dann aufklappen und Begründung wie Protokollverweis sichtbar nachsehen
-  const begruendung = karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.");
-  await expect(begruendung).toBeHidden();
-  await expect(karte.locator("details[open]")).toHaveCount(0);
-  await karte.locator("summary").click();
-  await expect(karte.locator("details[open]")).toHaveCount(1);
-  await expect(begruendung).toBeVisible();
+  // Begründung und Protokoll stehen offen darunter, nichts zum Aufklappen (#355)
+  await expect(karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.")).toBeVisible();
+  await expect(karte.locator("details, summary")).toHaveCount(0);
   const protokollLink = karte.getByRole("link", { name: /Übermittlungsprotokoll/ });
   await expect(protokollLink).toBeVisible();
   const protokoll = await page.request.get((await protokollLink.getAttribute("href"))!);
