@@ -1,3 +1,4 @@
+import { fillTemplate } from "./beleg-platzhalter.ts";
 import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
@@ -224,6 +225,7 @@ async function dunningDocument(
       `Die Rechnung ist schon mit „${previous}“ gemahnt${last ? "" : ` (in ${imported!.source === "sevdesk" ? "sevDesk" : imported!.source})`}. Als Nächstes folgt „${DUNNING_LEVELS[allowed].label}“.`,
     );
   }
+  const werte = { ansprechpartner: invoice.buyer.ansprechpartner?.name ?? "" };
   return {
     ...letterhead,
     level: input.level,
@@ -242,8 +244,8 @@ async function dunningDocument(
       flatFee: input.flatFee,
       interestRate: input.interest ? company.dunning.baseRate! + DEFAULT_INTEREST_MARKUP[input.interest] : null,
     }),
-    intro: input.intro,
-    closing: input.closing,
+    intro: fillTemplate(input.intro, werte),
+    closing: fillTemplate(input.closing, werte),
   };
 }
 
@@ -283,8 +285,8 @@ export async function createDunning(actor: string, input: DunningInput, today: s
         date: today,
         dueDate: input.dueDate,
         ...doc.amounts,
-        intro: input.intro,
-        closing: input.closing,
+        intro: doc.intro,
+        closing: doc.closing,
         pdf: Buffer.from(pdf),
         pdfSha256: createHash("sha256").update(pdf).digest("hex"),
       })

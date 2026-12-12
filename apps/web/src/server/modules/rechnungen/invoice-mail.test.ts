@@ -165,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
       serviceTo: null,
       intro: "Hallo {ansprechpartner}!",
       note: "",
-      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 }],
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 as const }],
     };
     const vorlage = { subject: "Für {ansprechpartner}", body: data.intro };
     await mail.saveMailSettings(actor, {
