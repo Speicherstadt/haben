@@ -157,6 +157,17 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     expect(await notes.getDeliveryNote(id)).toMatchObject({ contactId: null, recipient: { name: "Nordwerk Software GmbH", ort: "Hamburg" } });
   });
 
+  it("trägt den Ansprechpartner der Rechnung wie bisher der Lieferschein auf Abruf (#424)", async () => {
+    const persons = await import("../stammdaten/contact-persons.ts");
+    const mara = { name: "Mara Beispiel", email: "mara@nordwerk.example", telefon: "+49 40 7654321", funktion: "Einkauf" };
+    const invoice = await rechnung({ contactPersonId: await persons.createContactPerson(actor, contactId, mara) });
+    expect(invoice.buyer?.ansprechpartner).toEqual(mara);
+    const { id } = await notes.createInvoiceDeliveryNoteDraft(actor, invoice.id, "2026-10-05");
+    await notes.finalizeDeliveryNote(actor, id);
+    const [row] = await sql`select document -> 'buyer' -> 'ansprechpartner' as ansprechpartner from delivery_notes where id = ${id}`;
+    expect(row!.ansprechpartner).toEqual(mara);
+  });
+
   it("die Datenbank lässt keinen Lieferschein mit Bestätigung und Rechnung zugleich zu", async () => {
     const invoice = await rechnung();
     await expect(
