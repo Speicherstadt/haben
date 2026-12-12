@@ -21,7 +21,8 @@ function ledger(total: TaxShare[], events: AdvanceBalanceEvent[], frame: Kontenr
     const writtenOffGross = writtenOff.reduce((sum, share) => sum + share.base + share.tax, 0);
     return [
       ...invoicePaymentPosting(totals, amount, frame, "soll", paid, treatment),
-      ...(event.kind ? invoiceWriteOffPosting(event.kind, totals, writtenOffGross, frame, "ist", treatment, writtenOff) : []),
+      // Eine Kursdifferenz kommt hier nicht an: loadAdvanceVatPlan rechnet sie vorher in einen Zufluss um (#516)
+      ...(event.kind && event.kind !== "kursdifferenz" ? invoiceWriteOffPosting(event.kind, totals, writtenOffGross, frame, "ist", treatment, writtenOff) : []),
     ];
   });
   const vat = advanceVatPlan(total, events).flatMap(({ shares }) => invoicePaymentPosting(totalsFromTaxes(shares), 0, frame, "ist", shares, treatment));

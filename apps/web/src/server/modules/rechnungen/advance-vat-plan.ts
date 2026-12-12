@@ -53,7 +53,7 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
     tax_shares: typeof schema.allocations.$inferSelect.taxShares;
     tax_shares_invoice_id: string | null;
     source: "payment" | "write_off" | "settlement";
-    kind: "skonto" | "forderungsausfall" | null;
+    kind: "skonto" | "forderungsausfall" | "kursdifferenz" | null;
   }>(sql`select a.invoice_id, coalesce(a.date, b.booking_date)::text as date, a.amount, a.tax_shares, a.tax_shares_invoice_id, 'payment' as source
     , null::text as kind
     from allocations a join bank_transactions b on b.id = a.transaction_id where a.invoice_id in ${ids}
@@ -155,6 +155,17 @@ export const ausAltprogramm = (invoice: Pick<Invoice, "kind" | "lexofficeVoucher
 export const refundOnly = (original: Pick<Invoice, "advanceType" | "advanceAccounting" | "variant">) =>
   original.advanceType !== "anzahlung" && (original.advanceAccounting === null || original.variant === "schluss");
 
+/**
+ * Eine Kursdifferenz (#516) gleicht den Euro-Betrag der Rechnung aus, ohne Entgelt oder Steuer zu mindern
+ * (§ 16 Abs. 6 UStG, exchangeDifferencePosting): Für Anzahlungen zählt sie wie ein Zufluss zum Kurs der Rechnung.
+ */
+export const kursdifferenzAlsZufluss = (events: readonly AdvanceBalanceEvent[]): AdvanceBalanceEvent[] =>
+  events.map((event) => {
+    if (event.kind !== "kursdifferenz") return event;
+    const { kind: _kind, writtenOff, ...zufluss } = event;
+    return { ...zufluss, paid: writtenOff };
+  });
+
 /** Bis zur Rückzahlung gehaltener Teil der Minderungen (advanceVatSchedule, „held“) */
 export const heldUntilRefund = (original: Invoice, invoices: Invoice[], totals: Map<string, { taxes: TaxShare[] }>, events: AdvanceBalanceEvent[]) =>
   advanceVatSchedule(totals.get(original.id)!.taxes, [...events, ...correctionEvents(original, invoices, totals)], "held");
@@ -206,7 +217,7 @@ export async function loadAdvanceVatPlan(reference: Pick<Invoice, "id">, q: Db |
         balance: performed,
       }
     : await performanceEvents(original, q, taxes);
-  events.push(...correctionEvents(original, corrections, totals));
+  const ereignisse = [...kursdifferenzAlsZufluss(events), ...correctionEvents(original, corrections, totals)];
   const [company] = await q
     .select({ kontenrahmen: schema.company.kontenrahmen, rechtsform: schema.company.rechtsform })
     .from(schema.company)
@@ -214,11 +225,11 @@ export async function loadAdvanceVatPlan(reference: Pick<Invoice, "id">, q: Db |
   // Sonderumsätze verwenden denselben Plan, aber keine Zahlungsereignisse (§ 18b UStG).
   const special = original.advanceAccounting === "deferred" && ["reverse_charge", "ig_lieferung", "drittland"].includes(original.taxTreatment);
   const changes = advanceUsesPayments(original.taxTreatment)
-    ? advanceVatSchedule(total, [...events, ...performance.vat])
+    ? advanceVatSchedule(total, [...ereignisse, ...performance.vat])
     : special
-      ? advanceVatSchedule(total, [...events.filter((event) => !event.paid), ...performance.vat])
+      ? advanceVatSchedule(total, [...ereignisse.filter((event) => !event.paid), ...performance.vat])
       : [];
-  const normalWriteOffs = events.flatMap((event) =>
+  const normalWriteOffs = ereignisse.flatMap((event) =>
     event.writtenOff?.length ? [{ date: event.date, shares: event.writtenOff.map((share) => ({ ...share, base: -share.base, tax: -share.tax })) }] : [],
   );
   return {
@@ -231,7 +242,7 @@ export async function loadAdvanceVatPlan(reference: Pick<Invoice, "id">, q: Db |
       original.advanceAccounting === "deferred" && isKapitalgesellschaft(company!.rechtsform)
         ? advanceBalancePlan(
             total,
-            [...events, ...performance.balance],
+            [...ereignisse, ...performance.balance],
             company!.kontenrahmen,
             original.taxTreatment,
             original.taxDetails?.assetDisposal ?? false,

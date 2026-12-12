@@ -223,13 +223,23 @@ export async function deductedRefs(lines: readonly { deductionOf?: string | null
 export const anzahlungZurLeistung = (abschlag: typeof schema.invoices) =>
   and(ne(abschlag.advanceType, "teilleistung"), or(eq(abschlag.taxTreatment, "kleinunternehmer"), isNotNull(abschlag.exemptRule)));
 
+/**
+ * Netto einer Abzugsposition in Euro, wie die Summen, gegen die Kz 43 und 48 rechnen: bei Fremdwährung (#516) zum Kurs
+ * der Abschlagsrechnung (ihr Euro-Netto je Steuersatz), nicht zu dem der Schlussrechnung; das Vorzeichen bleibt, auch im
+ * Storno. `abschlag` ist die über deduction_of verbundene Abschlagsrechnung.
+ */
+export const abzugNettoInEuro = (abschlag: typeof schema.invoices) =>
+  sql<number>`case when ${abschlag.currency} = 'EUR' then ${schema.invoiceLines.net}
+    else (select round(${schema.invoiceLines.net}::numeric * t.base / nullif(t.original_base, 0)) from invoice_taxes t
+      where t.invoice_id = ${abschlag.id} and t.rate = ${schema.invoiceLines.taxRate}) end`.mapWith(Number);
+
 /** Je Rechnung die Summe ihrer Abzugspositionen für Anzahlungen zur Leistung (negativ, anzahlungZurLeistung) */
 export async function anzahlungsAbzuege(ids: string[], q: Db | Tx): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const l = schema.invoiceLines;
   const abschlag = schema.invoices;
   const rows = await q
-    .select({ invoiceId: l.invoiceId, net: l.net })
+    .select({ invoiceId: l.invoiceId, net: abzugNettoInEuro(abschlag) })
     .from(l)
     .innerJoin(abschlag, eq(abschlag.id, l.deductionOf))
     .where(and(inArray(l.invoiceId, ids), anzahlungZurLeistung(abschlag)));

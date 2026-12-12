@@ -1,8 +1,8 @@
 import { advanceVatDifference, type AdvanceBalanceEvent, type AdvanceVatChange, type TaxShare } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { anzahlungZurLeistung } from "./advance-deductions.ts";
-import { family, heldUntilRefund, negate, paymentEvents } from "./advance-vat-plan.ts";
+import { abzugNettoInEuro, anzahlungZurLeistung } from "./advance-deductions.ts";
+import { family, heldUntilRefund, kursdifferenzAlsZufluss, negate, paymentEvents } from "./advance-vat-plan.ts";
 import { invoiceTaxReader } from "./invoice-tax.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 
@@ -84,7 +84,7 @@ async function anzahlungenDerKette(original: Invoice, invoices: Invoice[], q: Db
   const l = schema.invoiceLines;
   const i = schema.invoices;
   const rows = await q
-    .select({ invoiceId: l.invoiceId, rate: l.taxRate, net: l.net, anzahlung: i })
+    .select({ invoiceId: l.invoiceId, rate: l.taxRate, net: abzugNettoInEuro(i), anzahlung: i })
     .from(l)
     .innerJoin(i, eq(i.id, l.deductionOf))
     .where(
@@ -116,7 +116,9 @@ async function anzahlungenDerKette(original: Invoice, invoices: Invoice[], q: Db
       .limit(1);
     // Leistungstag wie in Kz 43 und 48 (leistungstag in invoice-tax.ts)
     const ende = neu ? (neu.serviceDate ?? neu.issueDate) : null;
-    const bezahlt = (await paymentEvents(await family(anzahlung.id, q), q)).flatMap((e) => (e.paid ? [{ date: e.date, paid: e.paid }] : []));
+    const bezahlt = kursdifferenzAlsZufluss(await paymentEvents(await family(anzahlung.id, q), q)).flatMap((e) =>
+      e.paid ? [{ date: e.date, paid: e.paid }] : [],
+    );
     zahlungen.push(...bisZumEnde(bezahlt, ende));
   }
   return { abzuege, zahlungen };

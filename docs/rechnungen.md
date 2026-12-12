@@ -265,6 +265,7 @@ Eine **Anzahlung vor Leistung mit deutscher Umsatzsteuer** gibt es in Fremdwähr
 
 - Abziehen lässt eine Schlussrechnung nur Abschlagsrechnungen **derselben Währung**.
 - Ohne deutsche Umsatzsteuer (Drittland, § 13b, steuerfrei, Ausfuhr, Kleinunternehmer) steht in der Abschlagsrechnung kein Steuerbetrag in Euro; der Kurs betrifft nur den Euro-Erlös.
+- Bei GmbH und UG steht eine bezahlte Anzahlung mit ihrem Euro-Betrag zum Kurs der Abschlagsrechnung in den [erhaltenen Anzahlungen](buchhaltung.md#anzahlungen-vor-leistung); zahlt der Kunde umgerechnet anders, ist die [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) Aufwand oder Ertrag am Tag der Zahlung.
 - Ein [Angebot in Fremdwährung](angebote.md#angebote-in-fremdwährung) bekommt seinen Zahlungsplan nur ohne deutsche Umsatzsteuer.
 
 ## Rechnungen auf Englisch

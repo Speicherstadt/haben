@@ -225,4 +225,110 @@ describe.skipIf(!testDatabaseUrl)("Abschlagsrechnungen in Fremdwährung (Postgre
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
     },
   );
+
+  // Kursdifferenz auf die bezahlte Anzahlung selbst (#516): 300 CHF zu 0,94 = 319,15 €, Eingang 315,00 € oder 320,00 €.
+  // Die Kursdifferenz ändert weder Entgelt noch Steuer (§ 16 Abs. 6 UStG, exchangeDifferencePosting): Die Anzahlung steht
+  // mit 319,15 € in den erhaltenen Anzahlungen, der Kurserfolg am Zahltag, und Kz 45 meldet im Leistungsmonat 1.041,37 €.
+  it.each([
+    { frame: "SKR03", versteuerung: "soll", eingang: 31_500, kurs: "kursAufwand", differenz: 415 },
+    { frame: "SKR04", versteuerung: "ist", eingang: 31_500, kurs: "kursAufwand", differenz: 415 },
+    { frame: "SKR04", versteuerung: "soll", eingang: 32_000, kurs: "kursErtrag", differenz: -85 },
+  ] as const)(
+    "GmbH, $frame, $versteuerung: Kursdifferenz auf die bezahlte Anzahlung, Eingang $eingang Cent",
+    async ({ frame, versteuerung, eingang, kurs, differenz }) => {
+      const auswertungen = await import("../auswertungen/index.ts");
+      await sql`update company set rechtsform = 'gmbh', kontenrahmen = ${frame}, versteuerung = ${versteuerung}`;
+      const accounts = ACCOUNTS[frame];
+      const entwurf = await invoices.createDraft(
+        actor,
+        drittland({ variant: "abschlag", advanceType: "anzahlung", serviceFrom: null, serviceTo: null, lines: [line(30_000, 0)] }),
+      );
+      const anzahlung = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+      expect(anzahlung).toMatchObject({ advanceAccounting: "deferred", gross: 31_915 });
+      const umsatz = await bankEingang("2026-10-16", eingang, `anzahlung-kurs-${frame}-${versteuerung}`);
+      await bank.allocateWithRest(actor, { transactionId: umsatz, target: { kind: "invoice", invoiceId: anzahlung.id }, rest: "kursdifferenz" });
+      expect(await saldo(accounts.erhalteneAnzahlungen)).toBe(-31_915);
+      expect(await saldo(accounts[kurs])).toBe(differenz);
+      expect(await saldo(accounts.forderungen)).toBe(0);
+
+      const schluss = await invoices.createDraft(
+        actor,
+        drittland({ variant: "schluss", issueDate: "2026-11-20", serviceFrom: "2026-11-20", serviceTo: null, exchangeRate: "0,90", deducts: [anzahlung.id] }),
+      );
+      expect(await invoices.finalizeInvoice(actor, schluss.id, kleinunternehmerStand)).toMatchObject({ advanceAccounting: "deferred", gross: 72_222 });
+      expect(await saldo(accounts.erhalteneAnzahlungen)).toBe(0);
+      expect(await saldo(accounts.erloeseSonder.drittland)).toBe(-104_137);
+      expect(await saldo(accounts[kurs])).toBe(differenz);
+      expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz45).toBe(0);
+      expect((await vat.computeVatFigures({ year: 2026, month: 11 })).kz45).toBe(104_137);
+      for (const month of [10, 11]) expect((await auswertungen.vatAbgleich({ year: 2026, month })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+      expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+    },
+  );
+
+  /** Ohne deutsche Umsatzsteuer, ohne Vorsteuerabzug (Kz 48): Heilbehandlung nach § 4 Nr. 14 Buchst. a UStG */
+  const befreiung = {
+    ausfuhr: { taxTreatment: "ausfuhr" as const, exemptionReason: "Ausfuhrlieferung nach § 4 Nr. 1 Buchst. a UStG" },
+    steuerfrei: {
+      taxTreatment: "steuerfrei" as const,
+      exemptionReason: "Steuerfreie Heilbehandlung nach § 4 Nr. 14 Buchst. a UStG.",
+      taxDetails: { exemption: { number: "14", letter: "a" }, ancillary: null, foreignPlace: null, assetDisposal: false },
+    },
+  };
+
+  /**
+   * Anzahlung 300 CHF zu 0,94 = 319,15 €, im Oktober bezahlt (weicht der Eingang ab, mit Kursdifferenz), dann
+   * Schlussrechnung 950 CHF zu 0,90 mit Rest 722,22 € im November
+   */
+  async function steuerfreieKette(frame: "SKR03" | "SKR04", versteuerung: "soll" | "ist", art: keyof typeof befreiung = "ausfuhr", eingang = 31_915) {
+    await sql`update company set kontenrahmen = ${frame}, versteuerung = ${versteuerung}`;
+    const beleg = (overrides = {}) => draft({ ...befreiung[art], lines: [line(95_000, 0)], ...overrides });
+    const entwurf = await invoices.createDraft(
+      actor,
+      beleg({ variant: "abschlag", advanceType: "anzahlung", serviceFrom: null, serviceTo: null, lines: [line(30_000, 0)] }),
+    );
+    const anzahlung = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+    const umsatz = await bankEingang("2026-10-16", eingang, `${art}-${frame}-${versteuerung}-${eingang}`);
+    if (eingang === anzahlung.gross) await bank.allocate(actor, { kind: "invoice", transactionId: umsatz, invoiceId: anzahlung.id, amount: eingang });
+    else await bank.allocateWithRest(actor, { transactionId: umsatz, target: { kind: "invoice", invoiceId: anzahlung.id }, rest: "kursdifferenz" });
+    const schluss = await invoices.createDraft(
+      actor,
+      beleg({ variant: "schluss", issueDate: "2026-11-20", serviceFrom: "2026-11-20", serviceTo: null, exchangeRate: "0,90", deducts: [anzahlung.id] }),
+    );
+    return invoices.finalizeInvoice(actor, schluss.id, kleinunternehmerStand);
+  }
+
+  // Anzahlung und Rest stehen im Monat der Leistung mit ihrem Euro-Betrag in Kz 43 bzw. 48: 319,15 € + 722,22 € =
+  // 1.041,37 €, wie die Erlöse im Journal, nicht 300,00 € für die Anzahlung in Belegwährung.
+  it.each([
+    ["SKR03", "soll", "ausfuhr", "kz43"],
+    ["SKR04", "ist", "ausfuhr", "kz43"],
+    ["SKR03", "ist", "steuerfrei", "kz48"],
+  ] as const)("%s, %s, %s: %s meldet die Anzahlung in Fremdwährung mit ihrem Euro-Betrag", async (frame, versteuerung, art, kz) => {
+    expect(await steuerfreieKette(frame, versteuerung, art)).toMatchObject({ gross: 72_222 });
+    expect((await vat.computeVatFigures({ year: 2026, month: 10 }))[kz]).toBe(0);
+    expect((await vat.computeVatFigures({ year: 2026, month: 11 }))[kz]).toBe(104_137);
+  });
+
+  // Storno der Schlussrechnung im Dezember: Die bezahlte Anzahlung bleibt bis zur Rückzahlung gemeldet
+  // (UStAE 17.1 Abs. 2 Satz 3), es mindert nur der unbezahlte Rest von 722,22 €, wie bei denselben Beträgen in Euro.
+  // Eine Kursdifferenz auf die Anzahlung (Eingang 315,00 € statt 319,15 €) mindert das Entgelt nicht (§ 16 Abs. 6 UStG).
+  it.each([
+    ["SKR03", "soll", 31_915],
+    ["SKR04", "ist", 31_915],
+    ["SKR03", "soll", 31_500],
+    ["SKR04", "ist", 31_500],
+  ] as const)(
+    "%s, %s, Eingang %i: Storno einer Ausfuhr-Schlussrechnung in Fremdwährung mindert Kz 43 nur um den Rest",
+    async (frame, versteuerung, eingang) => {
+      const auswertungen = await import("../auswertungen/index.ts");
+      const schluss = await steuerfreieKette(frame, versteuerung, "ausfuhr", eingang);
+      expect((await vat.computeVatFigures({ year: 2026, month: 11 })).kz43).toBe(104_137);
+      await invoices.cancelInvoice(actor, schluss.id, "2026-12-03");
+      expect((await vat.computeVatFigures({ year: 2026, month: 12 })).kz43).toBe(-72_222);
+      for (const month of [10, 11, 12])
+        expect((await auswertungen.vatAbgleich({ year: 2026, month })).zeilen.filter((z) => z.journal !== z.quelle)).toEqual([]);
+      expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+    },
+  );
 });
