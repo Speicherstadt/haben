@@ -8,7 +8,7 @@ import type { Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 // Abschnitt auf, vom Browser vor dem Fokus, vom Server mit dem Fokus aufs Feld, sobald das Formular wieder frei ist.
 
 /** Aus `run` von useAction: führt die Arbeit aus, zeigt einen Fehler als Meldung und sagt, ob es geklappt hat */
-type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
+export type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 
 export function useAbschnitte<K extends string>(props: {
   /** Anker-ID der Überschrift je Abschnitt, eindeutig auf der Seite */
@@ -67,16 +67,21 @@ function betroffen<K extends string>(felder: Record<K, RegExp>, namen: readonly 
   return (Object.keys(felder) as K[]).filter((k) => namen.some((feld) => felder[k].test(feld)));
 }
 
-/**
- * Das Feld mit dem Namen des Fehlers (`name`), sonst das erste Feld im Abschnitt. `DatumFeld` schickt den Wert in einem
- * versteckten Feld mit dem Namen; den Fokus nimmt das Textfeld daneben.
- */
+/** Das Feld mit dem Namen des Fehlers im Formular, sonst das erste Feld im ersten betroffenen Abschnitt */
 function fokussiere(namen: readonly string[], formId: string, anker: readonly string[]) {
-  const form = document.getElementById(formId);
-  const benannt = namen.map((name) => form?.querySelector<HTMLElement>(`[name="${name}"]`)).find(Boolean);
+  const inhalt = anker.length > 0 ? document.getElementById(anker[0]!)?.closest("section")?.querySelector(".form-section-inhalt") : null;
+  fokussiereFeld(namen, document.getElementById(formId), inhalt);
+}
+
+/**
+ * Fokus aufs Feld mit einem der Namen (`name`) in `bereich`, sonst aufs erste Feld in `ersatz`. `DatumFeld` schickt den
+ * Wert in einem versteckten Feld mit dem Namen; den Fokus nimmt das Textfeld daneben. Auch für den Rechnungseditor
+ * (use-invoice-editor-abschnitte).
+ */
+export function fokussiereFeld(namen: readonly string[], bereich: ParentNode | null | undefined, ersatz?: ParentNode | null) {
+  const benannt = namen.map((name) => bereich?.querySelector<HTMLElement>(`[name="${name}"]`)).find(Boolean);
   const sichtbar =
     benannt instanceof HTMLInputElement && benannt.type === "hidden" ? benannt.parentElement?.querySelector<HTMLElement>("input:not([type=hidden])") : benannt;
-  const inhalt = anker.length > 0 ? document.getElementById(anker[0]!)?.closest("section")?.querySelector(".form-section-inhalt") : null;
-  const erstes = inhalt?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button[role=combobox]");
+  const erstes = ersatz?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button[role=combobox]");
   (sichtbar ?? erstes)?.focus();
 }

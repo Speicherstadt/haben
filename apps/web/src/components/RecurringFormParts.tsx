@@ -185,8 +185,8 @@ export function RecurringSchedule({ v, set, error, intervalProblem }: TeilProps 
 
 const INTERVALLE = [
   ...RECURRENCE_KEYS.map((key) => ({ value: key, label: RECURRENCES[key] })),
-  { value: "months", label: "Eigener Abstand in Monaten" },
-  { value: "years", label: "Eigener Abstand in Jahren" },
+  { value: "months", label: "alle … Monate" },
+  { value: "years", label: "alle … Jahre" },
 ];
 
 export function RecurringPreview(props: {

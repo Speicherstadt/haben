@@ -16,8 +16,8 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { finalizeOrderConfirmation, getNewOrderConfirmation } from "../../../server/functions/order-confirmations.ts";
 import {
-  BESTAETIGUNG_ABSCHNITT_ID,
-  BESTAETIGUNG_FELDER,
+  CONFIRMATION_ABSCHNITT_ID,
+  CONFIRMATION_FELDER,
   CONFIRMATION_FORM_ID,
   ConfirmationAbschnitte,
   ConfirmationDetails,
@@ -114,7 +114,7 @@ function useConfirmation(data: NewConfirmation) {
   const finalize = useServerFn(finalizeOrderConfirmation);
   const { busy, notice, run: runAction } = useAction();
   const { direct, quote } = data;
-  const abschnitte = useAbschnitte({ ids: BESTAETIGUNG_ABSCHNITT_ID, felder: BESTAETIGUNG_FELDER, formId: CONFIRMATION_FORM_ID, busy, runAction });
+  const abschnitte = useAbschnitte({ ids: CONFIRMATION_ABSCHNITT_ID, felder: CONFIRMATION_FELDER, formId: CONFIRMATION_FORM_ID, busy, runAction });
   // Nach dem Neuladen der Kundenauswahl bleibt der Schlüssel für einen erneuten Schreibversuch gleich.
   const requestId = useRef<string | null>(null);
   const fields = useDirectFields(direct);

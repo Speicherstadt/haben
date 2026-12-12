@@ -1,7 +1,7 @@
 import { formatCurrency, formatQuantity } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.tsx";
-import { BELEG_PLATZHALTER_LISTE, PLATZHALTER_HINWEIS, PlatzhalterListe } from "../../../components/BelegText.tsx";
+import { BELEG_PLATZHALTER_LISTE, PlatzhalterListe } from "../../../components/BelegText.tsx";
 import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -19,8 +19,8 @@ export const MIN_ISSUE_DATE = `${ERSTES_JAHR}-01-01`;
 export const MAX_ISSUE_DATE = `${LETZTES_JAHR}-12-31`;
 
 /** Anker-ID der Überschrift je eingeklapptem Abschnitt und die Felder darin (useAbschnitte) */
-export const BESTAETIGUNG_ABSCHNITT_ID = { bestellung: "bestaetigung-bestellung" } as const;
-export const BESTAETIGUNG_FELDER = { bestellung: /^buyerOrderReference$/ };
+export const CONFIRMATION_ABSCHNITT_ID = { bestellung: "bestaetigung-bestellung" } as const;
+export const CONFIRMATION_FELDER = { bestellung: /^buyerOrderReference$/ };
 
 /** Wer und wann: Kunde oder das Angebot, Belegdatum, bei der direkten Bestätigung die Leistung */
 export function ConfirmationDetails({ form }: { form: ConfirmationFormState }) {
@@ -112,7 +112,7 @@ export function ConfirmationLines({ form, direct }: { form: ConfirmationFormStat
         blocks: direct.textBlocks,
         contactId: form.contactId || null,
       }}
-      platzhalterHinweis={PLATZHALTER_HINWEIS}
+      platzhalterHinweis="Platzhalter wie {nummer} oder {betrag} setzt Haben beim Festschreiben ein."
       platzhalter={<PlatzhalterListe titel="Platzhalter für Kopf- und Fußtext" eintraege={BELEG_PLATZHALTER_LISTE} />}
       arbeitskosten={false}
       summe="Gesamtbetrag"
@@ -122,7 +122,7 @@ export function ConfirmationLines({ form, direct }: { form: ConfirmationFormStat
 
 /** Was selten gebraucht wird, eingeklappt: die Bestellnummer des Kunden */
 export function ConfirmationAbschnitte({ form }: { form: ConfirmationFormState }) {
-  const { abschnitt, nachlauf } = useAbschnitteHalten(form.abschnitt, BESTAETIGUNG_ABSCHNITT_ID);
+  const { abschnitt, nachlauf } = useAbschnitteHalten(form.abschnitt, CONFIRMATION_ABSCHNITT_ID);
   return (
     <Accordion style={nachlauf ? { marginBottom: nachlauf } : undefined}>
       <EinklappAbschnitt

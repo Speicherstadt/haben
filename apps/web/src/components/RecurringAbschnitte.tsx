@@ -16,10 +16,10 @@ import { Select } from "./Select.tsx";
 // Titel, in der Folge des Blatts wie im Rechnungseditor. Zuletzt, was am Termin geschieht. Offen oder zu hält RecurringForm
 // (useAbschnitte), damit ein Fehler an einem Feld darin den Abschnitt aufklappt.
 
-export type SerieAbschnitt = "zahlung" | "steuer" | "format" | "termin";
+export type RecurringAbschnitt = "zahlung" | "steuer" | "format" | "termin";
 
 /** Anker-IDs der Überschriften; über sie findet der Fokus den Abschnitt eines Felds mit Fehler */
-export const SERIE_ABSCHNITT_ID: Record<SerieAbschnitt, string> = {
+export const RECURRING_ABSCHNITT_ID: Record<RecurringAbschnitt, string> = {
   zahlung: "serie-zahlung",
   steuer: "serie-steuer",
   format: "serie-format",
@@ -27,7 +27,7 @@ export const SERIE_ABSCHNITT_ID: Record<SerieAbschnitt, string> = {
 };
 
 /** Die Felder je Abschnitt: Schlüssel der Prüfung im Browser (RecurringForm) und Namen am Fehler des Servers */
-export const SERIE_FELDER: Record<SerieAbschnitt, RegExp> = {
+export const RECURRING_FELDER: Record<RecurringAbschnitt, RegExp> = {
   zahlung: /^(term|paymentTermDays|paymentMethod)$/,
   steuer: /^(tax|taxTreatment|taxDetails|exemption\w*|propertyRetention|arbeitskosten\w*)$/,
   format: /^format$/,
@@ -44,23 +44,30 @@ const AM_TERMIN = [
   {
     value: "mail",
     label: "Festschreiben und per E-Mail senden",
-    description: "Wie „Sofort festschreiben“, dazu die E-Mail an den Kunden mit der Vorlage aus Einstellungen › E-Mail-Versand.",
+    description: "Wie „Sofort festschreiben“, dazu geht die Rechnung per E-Mail an den Kunden.",
   },
 ] as const;
 type AmTermin = (typeof AM_TERMIN)[number]["value"];
 
-const amTermin = (v: Pick<FormState, "mode" | "sendByMail">): AmTermin => (v.mode === "entwurf" ? "entwurf" : v.sendByMail ? "mail" : "festschreiben");
+/** Die Wahl unter „Neue Rechnung“ aus `mode` und `sendByMail`; ein Entwurf geht nie per Mail */
+export const amTermin = (v: Pick<FormState, "mode" | "sendByMail">): AmTermin => (v.mode === "entwurf" ? "entwurf" : v.sendByMail ? "mail" : "festschreiben");
+
+/** Umkehrung von amTermin: was die Wahl in der Vorlage setzt */
+export const amTerminWerte = (wahl: AmTermin): Pick<FormState, "mode" | "sendByMail"> => ({
+  mode: wahl === "entwurf" ? "entwurf" : "festschreiben",
+  sendByMail: wahl === "mail",
+});
 
 export function RecurringAbschnitte(
   props: TeilProps & {
     kleinunternehmer: boolean;
-    abschnitt: (id: SerieAbschnitt) => Aufklappen;
+    abschnitt: (id: RecurringAbschnitt) => Aufklappen;
     arbeitskosten: boolean;
     setArbeitskosten: (an: boolean) => void;
   },
 ) {
   const { v, set, error } = props;
-  const { abschnitt, nachlauf } = useAbschnitteHalten(props.abschnitt, SERIE_ABSCHNITT_ID);
+  const { abschnitt, nachlauf } = useAbschnitteHalten(props.abschnitt, RECURRING_ABSCHNITT_ID);
   return (
     <Accordion style={nachlauf ? { marginBottom: nachlauf } : undefined}>
       <EinklappAbschnitt
@@ -124,15 +131,13 @@ export function RecurringAbschnitte(
       </EinklappAbschnitt>
       <EinklappAbschnitt titel="Am Termin" kurz={terminKurz(v)} ebene={2} {...abschnitt("termin")}>
         <Raster>
-          <Field label="Neue Rechnung" style={{ gridColumn: "1 / -1" }}>
+          <Field
+            label="Neue Rechnung"
+            hint={v.mode === "festschreiben" && v.sendByMail ? "Die E-Mail nimmt die Vorlage aus Einstellungen › E-Mail-Versand." : undefined}
+            style={{ gridColumn: "1 / -1" }}
+          >
             {(control) => (
-              <Select
-                {...control}
-                name="mode"
-                value={amTermin(v)}
-                options={[...AM_TERMIN]}
-                onChange={(wahl) => set({ mode: wahl === "entwurf" ? "entwurf" : "festschreiben", sendByMail: wahl === "mail" })}
-              />
+              <Select {...control} name="mode" value={amTermin(v)} options={[...AM_TERMIN]} onChange={(wahl) => set(amTerminWerte(wahl as AmTermin))} />
             )}
           </Field>
         </Raster>

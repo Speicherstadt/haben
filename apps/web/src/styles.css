@@ -1345,10 +1345,12 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   :where([data-nav="collapsed"]) .editor-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   :where([data-nav="collapsed"]) .editor-grid > :is(.pdf-vorschau, .doc-image) { position: sticky; top: calc(var(--below-head) + 16px); }
 }
-/* Serie: neben dem Formular nur die nächste Rechnung und die erzeugten Rechnungen, keine Belegansicht; das Formular
-   bekommt die Breite, die die Positionen in einer Reihe brauchen */
-@media (min-width: 1201px) { .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
-@media (min-width: 1033px) { :where([data-nav="collapsed"]) .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
+/* Serie: keine Belegansicht, neben dem Formular nur die nächste Rechnung und die erzeugten Rechnungen, und das erst, wenn
+   die Positionen daneben noch in einer Reihe stehen (Karte ab EINZEILIG_AB); schmaler stehen sie unter dem Formular */
+@media (min-width: 1201px) { .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1033px) { :where([data-nav="collapsed"]) .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 1440px) { :where([data-nav="collapsed"]) .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (min-width: 1600px) { .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
 /* Vorschau der Belegeditoren (#357): angeheftet als zweite Spalte, sonst hat das Formular die volle Breite. Die
    Mindestbreiten sind FORM_MIN_WIDTH und PREVIEW_MIN_WIDTH aus lib/vorschau.ts; darunter bietet der Editor kein Anheften an */
 /* clip statt hidden: kein Scrollbereich, die Vorschau bleibt sticky; die Fahrt von rechts zieht die Seite nicht in die Breite */

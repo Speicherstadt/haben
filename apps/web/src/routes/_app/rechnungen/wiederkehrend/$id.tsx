@@ -39,13 +39,13 @@ function RecurringDetailPage() {
           </div>
         </div>
         {/* Wie im Rechnungseditor: Speichern oben, Löschen im ⋯ (DESIGN.md, Beleg-Editoren); löschen lässt sich nur eine
-            Vorlage, aus der noch keine Rechnung entstanden ist */}
+            Vorlage, aus der noch keine Rechnung entstanden ist, und nicht, solange sie speichert */}
         <div className="actions editor-actions">
           <button type="submit" form={RECURRING_FORM_ID} className="btn btn-primary" disabled={busy}>
             Speichern
           </button>
           {invoices.length === 0 && (
-            <MoreActionsMenu items={[{ key: "loeschen", label: "Vorlage löschen", danger: true, onSelect: () => setConfirmingDelete(true) }]} />
+            <MoreActionsMenu items={[{ key: "loeschen", label: "Vorlage löschen", danger: true, disabled: busy, onSelect: () => setConfirmingDelete(true) }]} />
           )}
         </div>
       </div>

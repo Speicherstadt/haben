@@ -81,7 +81,7 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await interval.click();
   await expect((await optionList(interval)).getByRole("option")).toHaveCount(10);
   await page.keyboard.press("Escape");
-  await pickOption(interval, "Eigener Abstand in Monaten");
+  await pickOption(interval, "alle … Monate");
 
   const months = page.getByRole("spinbutton", { name: "Abstand in Monaten" });
   await expect(months).toHaveAccessibleDescription("Ganze Zahl ab 1.");
@@ -123,7 +123,7 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await expect(months).toHaveValue("4");
   await expect(preview).toContainText("01.01.2027 – 30.04.2027");
 
-  await pickOption(interval, "Eigener Abstand in Jahren");
+  await pickOption(interval, "alle … Jahre");
   const years = page.getByRole("spinbutton", { name: "Abstand in Jahren" });
   await years.fill("3");
   await page.getByLabel("Nächste Rechnung am").fill("2028-02-29");
@@ -140,5 +140,28 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   const palette = page.getByRole("dialog", { name: "Befehlspalette" });
   await palette.getByRole("combobox").fill(search);
   await expect(palette.getByText(/alle 3 Jahre/)).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test("Solange die Vorlage speichert, lässt sie sich nicht löschen", async () => {
+  await _go("/rechnungen/wiederkehrend");
+  await page.getByRole("link", { name: /Wartungsvertrag E2E/ }).click();
+  await warteAufHydrierung(page);
+  // Die Antwort aufs Speichern zurückhalten, bis das Menü geprüft ist
+  let freigeben = () => {};
+  const freigegeben = new Promise<void>((resolve) => {
+    freigeben = resolve;
+  });
+  await page.route(/\/_serverFn\//, async (route) => {
+    if (route.request().method() === "POST") await freigegeben;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.getByRole("button", { name: "Weitere Aktionen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Vorlage löschen" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  freigeben();
+  await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
+  await page.unroute(/\/_serverFn\//);
   expect(pageErrors).toEqual([]);
 });
