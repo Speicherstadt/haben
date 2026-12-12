@@ -18,7 +18,7 @@ describe("Beleg Leistungszeitraum", () => {
 
     const html = renderToStaticMarkup(createElement(Leistung, { f }));
     expect(html).not.toContain('aria-label="Datum leeren"');
-    expect(html).toContain('value="2026-11-01"');
-    expect(html).toContain('value="2026-11-30"');
+    expect(html).toContain('value="01.11.2026"');
+    expect(html).toContain('value="30.11.2026"');
   });
 });

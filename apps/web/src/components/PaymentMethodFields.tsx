@@ -3,6 +3,17 @@ import { Link } from "@tanstack/react-router";
 import { formatDate } from "../lib/format.ts";
 import type { MandateOption } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
+import { Select } from "./Select.tsx";
+
+/**
+ * Was Fälligkeit und Skontofrist sagen, solange das Rechnungsdatum ungültig oder unvollständig ist (#2915): ein Satz statt
+ * eines Strichs, der ohne Zusammenhang nichts sagt und vorgelesen nur „Strich“ heißt (#355)
+ */
+export const OHNE_RECHNUNGSDATUM = {
+  faellig: "Fälligkeit ergibt sich aus dem Rechnungsdatum.",
+  skonto: "Die Frist ergibt sich aus dem Rechnungsdatum.",
+} as const;
 
 export function PaymentTermField({
   value,
@@ -12,13 +23,18 @@ export function PaymentTermField({
   onChange,
 }: {
   value: string;
-  dueDate: string;
+  dueDate: string | null;
   valid: boolean;
   error: string | null | undefined;
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label="Zahlungsziel in Tagen" hint={dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."} error={error}>
+    <Field
+      label="Zahlungsziel in Tagen"
+      // Ungültig steht die Regel da, solange die Meldung fehlt: rot nie ohne Text am Feld (DESIGN.md › Felder)
+      hint={dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : valid ? OHNE_RECHNUNGSDATUM.faellig : "Ganze Tage von 0 bis 120."}
+      error={error}
+    >
       {(control) => (
         <input
           {...control}
@@ -35,6 +51,13 @@ export function PaymentTermField({
     </Field>
   );
 }
+
+/** Zahlungsarten mit dem, was sie für den Kunden heißen; dieselbe Liste in Rechnung und Angebot */
+const ZAHLUNGSARTEN = [
+  { value: "ueberweisung", label: "Überweisung", description: "Der Kunde überweist auf dein Konto." },
+  { value: "lastschrift", label: "SEPA-Lastschrift", description: "Du ziehst den Betrag mit seinem Mandat ein." },
+  { value: "bereits_bezahlt", label: "Bereits bezahlt", description: "Bar oder über einen Zahlungsdienstleister, mit Datum." },
+];
 
 /**
  * Zahlungsangaben einer Rechnung: Überweisung, Einzug per SEPA-Lastschrift oder bereits erfolgte Zahlung.
@@ -75,19 +98,17 @@ export function PaymentMethodFields({
     <>
       <Field label="Zahlungsart" describedBy={method === "lastschrift" ? hintId : undefined}>
         {(control) => (
-          <select
+          <Select
             {...control}
+            name="paymentMethod"
             value={method}
+            options={ZAHLUNGSARTEN}
             disabled={disabled}
-            onChange={(e) => {
-              const next = e.target.value as InvoicePaymentMethod;
+            onChange={(value) => {
+              const next = value as InvoicePaymentMethod;
               onChange(next, next === "lastschrift" ? mandateId || mandates[0]?.id || "" : "");
             }}
-          >
-            <option value="ueberweisung">Überweisung</option>
-            <option value="lastschrift">SEPA-Lastschrift</option>
-            <option value="bereits_bezahlt">Bereits bezahlt</option>
-          </select>
+          />
         )}
       </Field>
       {method === "bereits_bezahlt" && (
@@ -96,21 +117,21 @@ export function PaymentMethodFields({
             {(control) => <input {...control} value={paidVia} maxLength={120} onChange={(e) => onPaidVia(e.target.value)} disabled={disabled} required />}
           </Field>
           <Field label="Bezahlt am" error={paidOnError}>
-            {(control) => <input {...control} type="date" value={paidOn} onChange={(e) => onPaidOn(e.target.value)} disabled={disabled} required />}
+            {(control) => <DatumFeld {...control} value={paidOn} onChange={(wert) => onPaidOn(wert)} disabled={disabled} required />}
           </Field>
         </>
       )}
       {method === "lastschrift" && (
         <Field label="Mandat" describedBy={hintId}>
           {(control) => (
-            <select {...control} value={mandateId} disabled={disabled} onChange={(e) => onChange(method, e.target.value)}>
-              <option value="">{mandates.length === 0 ? "Kein gültiges Mandat" : "Bitte wählen"}</option>
-              {mandates.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.reference} · {m.scheme}
-                </option>
-              ))}
-            </select>
+            <Select
+              {...control}
+              value={mandateId || null}
+              placeholder={mandates.length === 0 ? "Kein gültiges Mandat" : "Bitte wählen"}
+              options={mandates.map((m) => ({ value: m.id, label: m.reference, description: m.scheme, closedLabel: `${m.reference} (${m.scheme})` }))}
+              disabled={disabled}
+              onChange={(value) => onChange(method, value)}
+            />
           )}
         </Field>
       )}

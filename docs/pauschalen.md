@@ -1,8 +1,8 @@
 ---
-title: "Pauschalen ohne Beleg: Homeoffice, Fahrten, Verpflegung, Entfernungspauschale"
+title: "Pauschalen ohne Beleg: Homeoffice, Arbeitszimmer, Fahrten, Verpflegung"
 description: >-
-  Betriebsausgaben ohne Rechnung buchen: Homeoffice-Pauschale, Fahrten mit dem eigenen Fahrzeug,
-  Verpflegungsmehraufwand und Entfernungspauschale für Wege zur Betriebsstätte.
+  Betriebsausgaben ohne Rechnung buchen: Homeoffice-Tagespauschale, Jahrespauschale fürs Arbeitszimmer,
+  Fahrten mit dem eigenen Fahrzeug, Verpflegungsmehraufwand und Entfernungspauschale.
 ---
 
 # Pauschalen ohne Beleg
@@ -10,6 +10,7 @@ description: >-
 Unter **Pauschalen** trägst du Betriebsausgaben ein, für die es keine Rechnung gibt:
 
 - Homeoffice-Tage,
+- die Jahrespauschale für ein häusliches Arbeitszimmer,
 - Fahrten mit dem eigenen Fahrzeug,
 - Verpflegungsmehraufwand auf Geschäftsreisen,
 - Wege zwischen Wohnung und Betriebsstätte (Entfernungspauschale).
@@ -28,10 +29,28 @@ Halte fest, wann du wo warst, zum Beispiel im Kalender oder in einer Fahrtenlist
 - Ab 2023 zählt ein Tag auch dann, wenn du auswärts oder an der ersten Tätigkeitsstätte gearbeitet hast, sofern dir dauerhaft kein anderer Arbeitsplatz zur Verfügung steht (Nr. 6c Satz 2).
 - Du trägst die Tage je Monat ein. Haben bucht sie zum Monatsletzten.
 - Haben lässt nicht mehr Tage zu, als der Monat hat, und nicht mehr, als im Jahr erlaubt sind.
-- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“), für Buchungsjahre bis 2024 SKR03 4288, SKR04 6348: DATEV führt das Konto der Tagespauschale erst ab 2025.
-- Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405).
+- Konto: SKR03 4287, SKR04 6347 („Tagespauschale für die Tätigkeit in der häuslichen Wohnung“). Für Buchungsjahre bis 2024 steht sie auf 4288 bzw. 6348, ab Buchungsjahr 2025 auf 4287 bzw. 6347, weil DATEV das Konto der Tagespauschale erst ab 2025 führt. Versionen bis einschließlich 0.15.1 buchten auch 2025 und 2026 dorthin. Seit #2391 gehört 4288 dem Arbeitszimmer; alte Buchungen bleiben, wo sie sind, und zählen weiter als Tagespauschale, weil ihre Herkunft das entscheidet.
+- Anlage EÜR: Zeile „Tagespauschale“ (Kennzahl E6006405) ab 2024; für 2023 steht sie in E6003101, siehe den 2023-Fall beim Arbeitszimmer.
 
-Hast du ein häusliches Arbeitszimmer, das den Mittelpunkt deiner Arbeit bildet, setzt du stattdessen die Kosten oder die Jahrespauschale von 1.260 € an. Beides zusammen geht nicht. Das Arbeitszimmer buchst du als Beleg.
+## Arbeitszimmer-Jahrespauschale
+
+| Jahr | im Jahr | Kürzung | Welche Monate zählen | Quelle |
+|---|---|---|---|---|
+| ab 2023 | 1.260 € | 105 € je vollem Kalendermonat ohne Mittelpunkt | Monate, in denen das Arbeitszimmer den Mittelpunkt deiner gesamten betrieblichen Tätigkeit bildet | § 4 Abs. 5 Satz 1 Nr. 6b EStG |
+
+- Du wählst die Monate mit Mittelpunkt einzeln aus, nicht Tage: Die Pauschale gilt fürs Jahr und wird einmal gebucht. Bei 12 Monaten sind es 1.260 €, bei 11 Monaten 1.155 €. Die Monate selbst sind nötig, weil sie bestimmen, für welchen Zeitraum die Tagespauschale ausfällt.
+- Buchen kannst du sie ab dem 31.12. des Jahres; Haben bucht sie auf diesen Tag. Vorher steht nicht fest, in wie vielen vollen Monaten der Mittelpunkt fehlte (Nr. 6b Satz 4).
+- Konto: SKR03 4288, SKR04 6348 („Aufwendungen für ein häusliches Arbeitszimmer (abziehbarer Anteil)“).
+- Anlage EÜR: Zeile „Aufwendungen für ein häusliches Arbeitszimmer“ (Kennzahl E6003101). Für 2023 gilt der Altfall: Der Vordruck hatte kein eigenes Feld für die Tagespauschale, deshalb trägt E6003101 dort das Arbeitszimmer und, was von der Tagespauschale nach dem Ausschluss bleibt.
+- Wer die tatsächlichen Kosten ansetzt, nimmt diese Pauschale nicht: Nr. 6b Satz 3 stellt beides gegeneinander.
+
+Arbeitszimmer und Homeoffice-Tagespauschale schließen sich aus, aber nur für dieselben Monate: Nr. 6c Satz 3 EStG sagt „soweit". Das BMF-Schreiben vom 15.8.2023 grenzt den Ausschluss in Rn. 39 auf die Zeiträume ab, für die Nr. 6b abgezogen wird, und rechnet in Rn. 21 vor (7/12 = 735 € zuzüglich Tagespauschale für die übrigen Monate). Beides darf gebucht sein; in die Anlage EÜR geht das Arbeitszimmer, und von der Tagespauschale fallen nur die Monate weg, in denen du den Mittelpunkt hattest. Die übrigen Monate bleiben. Die Jahreserklärung nennt dir die betroffenen Monate und den Betrag.
+
+Tatsächliche Kosten auf der Kategorie Arbeitszimmer und die Jahrespauschale im selben Jahr gehen nicht zusammen: Nr. 6b Satz 3 gibt die Pauschale nur anstelle der Aufwendungen, und die Anleitung zur Anlage EÜR führt die Aufwendungen dann als nicht abziehbar (2025 Zeile 65, für 2023 Zeile 63). Diesen Ausweis kann Haben noch nicht; die Jahreserklärung sperrt deshalb die Übermittlung, bis du eine der beiden Buchungen aufhebst. Auch eine Erstattung auf der Kategorie, etwa aus der Nebenkostenabrechnung, sperrt.
+
+Die Anzeige löst das nicht auf: In der eingeklappten Liste der Anlage EÜR steht die gebuchte Tagespauschale in voller Höhe, die Summenzeile darüber trägt den Betrag nach dem Ausschluss. Die Differenz ist genau der Teil, der nach Nr. 6c Satz 3 nicht in die Summe geht, und der Hinweis nennt die Monate dazu.
+
+Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, aber keine Jahrespauschale, bleibt beides in der Summe: Ein Beleg trägt keinen Zeitraum, deshalb kann Haben die Monate nicht vergleichen und nimmt nichts heraus. Die Jahreserklärung sagt das als Hinweis und sperrt die Übermittlung nicht.
 
 ## Fahrten mit dem Privatfahrzeug
 

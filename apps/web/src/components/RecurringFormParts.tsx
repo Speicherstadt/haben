@@ -77,13 +77,12 @@ export function RecurringSchedule({ v, set, error, intervalProblem }: TeilProps 
           }
         >
           {(control) => (
-            <input
+            <DatumFeld
               {...control}
-              type="date"
               min={RECURRING_DATE_MIN}
               max={RECURRING_DATE_MAX}
               value={v.nextDate}
-              onChange={(e) => set({ nextDate: e.target.value })}
+              onChange={(wert) => set({ nextDate: wert })}
               required
             />
           )}

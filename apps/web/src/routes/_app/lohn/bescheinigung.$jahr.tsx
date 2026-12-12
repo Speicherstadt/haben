@@ -13,6 +13,7 @@ import { getLstb, stornoLstbFn, submitLstbFn, vermerkeLstbFn } from "../../../se
 import { Field } from "../../../components/Field.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 
 /*
@@ -305,7 +306,7 @@ function Vermerk({ data, m, art }: { data: Data; m: Mitarbeiter; art: "neu" | "k
       </p>
       <div className="actions" style={{ alignItems: "end" }}>
         <Field label="Übermittelt am">
-          {(control) => <input {...control} type="date" value={datum} max={data.heute} onChange={(e) => setDatum(e.target.value)} required />}
+          {(control) => <DatumFeld {...control} value={datum} max={data.heute} onChange={(wert) => setDatum(wert)} required />}
         </Field>
         <Field label="Transferticket">
           {(control) => <input {...control} value={ticket} onChange={(e) => setTicket(e.target.value)} required maxLength={100} />}

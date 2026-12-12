@@ -6,7 +6,7 @@ export type ActionMenuItem = {
   label: string;
   icon?: IconName;
   disabled?: boolean;
-  /** Linie davor, etwa vor „Alle Verbindungen“ am Ende des Menüs einer Karte */
+  /** Linie davor, etwa vor „Alle Verbindungen“ am Ende des Menüs einer Karte; am ersten Punkt keine */
   trenner?: boolean;
   /** Gefahr, etwa Löschen: roter Text */
   danger?: boolean;
@@ -200,8 +200,8 @@ export function MoreActionsMenu({
 
 /** Die Punkte des Menüs; ein Klick schließt es (Fokus zurück auf den Auslöser) und führt den Punkt aus */
 function MenuPunkte({ items, schliessen }: { items: ActionMenuItem[]; schliessen: () => void }) {
-  return items.map((item) => [
-    item.trenner && <hr key={`${item.key}-trenner`} className="split-menu-trenner" />,
+  return items.map((item, index) => [
+    item.trenner && index > 0 && <hr key={`${item.key}-trenner`} className="split-menu-trenner" />,
     item.href ? (
       <a key={item.key} href={item.href} role="menuitem" tabIndex={-1} aria-describedby={item.beschreibung} onClick={schliessen}>
         {item.icon && <Icon name={item.icon} size={16} />}

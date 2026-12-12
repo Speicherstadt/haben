@@ -177,12 +177,14 @@ test("Zugang prüfen, speichern und erster Abruf: Zahlung, Gebühr und Abbuchung
 
 test("Anfangsbestand (#2503): ohne ihn steht „Summe seit“ am Saldo, mit ihm der Stand beim Anbieter", async () => {
   // Der Buchungstag folgt der Zeitzone des PayPal-Kontos; aus der Datenbank, damit der Test um Mitternacht nicht wackelt
-  const [{ ersterUmsatz, tagDavor }] = await mitDatenbank(
-    (sql) =>
-      sql<
-        { ersterUmsatz: string; tagDavor: string }[]
-      >`select min(booking_date)::text as "ersterUmsatz", (min(booking_date) - 1)::text as "tagDavor" from bank_transactions`,
-  );
+  const { ersterUmsatz, tagDavor } = (
+    await mitDatenbank(
+      (sql) =>
+        sql<
+          { ersterUmsatz: string; tagDavor: string }[]
+        >`select min(booking_date)::text as "ersterUmsatz", (min(booking_date) - 1)::text as "tagDavor" from bank_transactions`,
+    )
+  )[0]!;
   const karte = () => page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /^PayPal/ });
   await gehe(page, "/bank");
   // Gegenrechnung: Zahlung 100,00 − Gebühr 3,00 − Abbuchung 50,00 = 47,00; mit Anfangsbestand 120,00 + 47,00 = 167,00
@@ -193,7 +195,7 @@ test("Anfangsbestand (#2503): ohne ihn steht „Summe seit“ am Saldo, mit ihm 
   await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
   const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
   // Vorgefüllt ist der Tag vor dem ersten Umsatz: Bis dahin ändert sich der Stand nicht
-  await expect(dialog.getByLabel("Stichtag")).toHaveValue(tagDavor);
+  await expect(dialog.getByLabel("Stichtag")).toHaveValue(tagDavor.split("-").reverse().join("."));
   await dialog.getByLabel("Anfangsbestand").fill("12x");
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Trag den Stand am Stichtag ein, etwa 120,00/);

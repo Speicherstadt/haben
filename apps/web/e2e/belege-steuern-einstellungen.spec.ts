@@ -638,7 +638,7 @@ test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des 
     .getByLabel("Jahr", { exact: true })
     .selectOption(String(YEAR - 1));
   await expect(page.getByRole("heading", { name: `Pauschalen ${YEAR - 1}`, level: 1 })).toBeVisible();
-  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`${YEAR - 1}-12-31`);
+  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`31.12.${YEAR - 1}`);
 });
 
 test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno (#895)", async () => {
@@ -673,6 +673,25 @@ test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno 
   await expect(dialog.locator("dd").first()).toHaveText(/^[A-ZÄÖÜ][a-zä]+ \d{4}$/);
   await bestaetigen(page, "Stornieren");
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
+});
+
+// #2391: Die Jahrespauschale ermäßigt sich je vollem Monat ohne Mittelpunkt; welche das sind, steht erst am Jahresende
+// fest. Vor dem 31.12. des Jahres steht deshalb statt des Formulars der Grund. 2100 liegt immer davor, 2025 immer danach.
+test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", async () => {
+  await go("/pauschalen?jahr=2025");
+  const alt = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(alt.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  await expect(alt.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toBeVisible();
+
+  await go("/pauschalen?jahr=2100");
+  const spaet = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(spaet.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  await expect(
+    spaet.getByText(
+      "Die Jahrespauschale 2100 kannst du ab dem 31.12.2100 buchen. Erst dann steht fest, in welchen Monaten das Arbeitszimmer der Mittelpunkt deiner Arbeit war.",
+    ),
+  ).toBeVisible();
+  await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
 });
 
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {

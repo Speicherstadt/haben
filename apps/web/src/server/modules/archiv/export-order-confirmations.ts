@@ -26,7 +26,7 @@ export async function* orderConfirmationFiles(year: number, problems: string[]):
     const pdf = await archivePdf(file, `Auftragsbestätigung ${number}`, problems);
     const path = pdf ? uniquePath(paths, `${folder}/${safeName(number, 60)}.pdf`) : "";
     if (pdf) yield { path, content: pdf, compress: false };
-    const { buyer, quoteReference, totals } = document;
+    const { buyer, quoteReference, totals, currency } = document;
     rows.push([
       number,
       issueDate,
@@ -35,6 +35,7 @@ export async function* orderConfirmationFiles(year: number, problems: string[]):
       money(totals.net),
       money(totals.tax),
       money(totals.gross),
+      currency ?? "EUR",
       pdf ? createHash("sha256").update(pdf).digest("hex") : (file?.sha256 ?? null),
       path.slice(folder.length + 1),
       id,
@@ -42,7 +43,7 @@ export async function* orderConfirmationFiles(year: number, problems: string[]):
   }
   yield {
     path: `${folder}/${folder}.csv`,
-    content: csv(["Nummer", "Datum", "Kunde", "Angebot", "Netto", "USt", "Brutto", "SHA-256 PDF", "Datei PDF", "ID"], rows),
+    content: csv(["Nummer", "Datum", "Kunde", "Angebot", "Netto", "USt", "Brutto", "Währung", "SHA-256 PDF", "Datei PDF", "ID"], rows),
     compress: true,
   };
 }

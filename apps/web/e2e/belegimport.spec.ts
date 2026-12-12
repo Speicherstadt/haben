@@ -214,7 +214,7 @@ async function seedImportedInvoices() {
           gross: 10000,
           taxes: [{ rate: 0, net: 10000, tax: 0 }],
           categories: [],
-          payment: { openAmount: 10000, paidDate: null, items: [] },
+          payment: { status: "open", openAmount: 10000, paidDate: null, items: [] },
           raw: { sourceName: "Beispiel-Programm", taxType: "vatfree" },
         },
         [{ role: "pdf", sourceFileId: null, filename: `herkunft-${source}.pdf`, mimeType: "application/pdf", bytes: pdf }],
@@ -412,7 +412,7 @@ test("Mahnungen aus sevDesk: Stufen an der Rechnung im Archiv, nach der Übernah
         gross: 20000,
         taxes: [{ rate: 0, net: 20000, tax: 0 }],
         categories: [],
-        payment: { openAmount: 20000, paidDate: null, items: [] },
+        payment: { status: "open", openAmount: 20000, paidDate: null, items: [] },
         raw: { taxType: "vatfree" },
       },
       [{ role: "pdf", sourceFileId: null, filename: "RE-MAHN-1.pdf", mimeType: "application/pdf", bytes: pdf }],
@@ -635,7 +635,7 @@ test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", a
   await firma.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
   await gehe(page, "/einstellungen?bereich=firma");
-  await expect(gruendungsdatum).toHaveValue(date);
+  await expect(gruendungsdatum).toHaveValue(date.split("-").reverse().join("."));
 
   await createCashIncome("e2e-import", { date, amount: 2_400_000, text: "Testumsatz", steuer: { behandlung: "kleinunternehmer", steuersatz: 0 } }, date);
   await gehe(page, "/");

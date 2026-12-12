@@ -9,7 +9,7 @@ import { SkontoFields, type SkontoRow } from "../SkontoFields.tsx";
 type Firma = Awaited<ReturnType<typeof loadCompany>>;
 
 export function RechnungenAngebote({ company, skontoRows, onSkonto }: { company: Firma; skontoRows: SkontoRow[]; onSkonto: (rows: SkontoRow[]) => void }) {
-  const textbausteine = useBereichAktiv("textbausteine");
+  const textbausteine = useBereichAktiv("/textbausteine");
   return (
     <section className="form-section" aria-labelledby="company-invoices">
       <h3 id="company-invoices">Rechnungen und Angebote</h3>
@@ -44,7 +44,7 @@ export function RechnungenAngebote({ company, skontoRows, onSkonto }: { company:
         )}
       </Field>
       <p className="field-hint">
-        Beide Sätze gelten für Belege auf Deutsch, englische behalten den englischen. Platzhalter wie in Einleitung und Hinweis: <code>{"{faellig}"}</code> (nur
+        Beide Sätze gelten für Belege auf Deutsch, englische behalten den englischen. Platzhalter wie in Kopf- und Fußtext: <code>{"{faellig}"}</code> (nur
         Rechnung), <code>{"{gueltig}"}</code> (nur Angebot), <code>{"{betrag}"}</code>, <code>{"{nummer}"}</code> und weitere. Zeilenumbrüche werden zu
         Leerzeichen, ein leeres Feld setzt den Satz auf die Vorgabe zurück.
       </p>

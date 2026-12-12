@@ -1,5 +1,5 @@
 {
-  "id": "f25b1a93-f968-4dc2-9f05-5994f0a5027d",
+  "id": "e3035f33-ec5b-423e-b170-4acf7c8e4066",
   "prevId": "a14a2149-01fe-408a-847b-5173aa7e772c",
   "version": "7",
   "dialect": "postgresql",
@@ -6454,13 +6454,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "external_source": {
           "name": "external_source",
@@ -6646,10 +6640,6 @@
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
           "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
-        },
-        "delivery_notes_has_pdf": {
-          "name": "delivery_notes_has_pdf",
-          "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -8202,7 +8192,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -8304,6 +8294,51 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ebay_deletion_settings": {
+      "name": "ebay_deletion_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "ebay_deletion_settings_connection_id_psp_connections_id_fk": {
+          "name": "ebay_deletion_settings_connection_id_psp_connections_id_fk",
+          "tableFrom": "ebay_deletion_settings",
+          "tableTo": "psp_connections",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "ebay_deletion_settings_single_row": {
+          "name": "ebay_deletion_settings_single_row",
+          "value": "\"ebay_deletion_settings\".\"id\" = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.einrichtung": {
@@ -17200,13 +17235,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -17303,10 +17332,6 @@
         "order_confirmations_external_ref_pair": {
           "name": "order_confirmations_external_ref_pair",
           "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
-        },
-        "order_confirmations_has_pdf": {
-          "name": "order_confirmations_has_pdf",
-          "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
         "order_confirmations_number_year": {
           "name": "order_confirmations_number_year",
@@ -18242,7 +18267,7 @@
       "checkConstraints": {
         "payslips_final_has_pdf": {
           "name": "payslips_final_has_pdf",
-          "value": "\"payslips\".\"locked_at\" is null or \"payslips\".\"sha256\" is not null"
+          "value": "\"payslips\".\"locked_at\" is null or (\"payslips\".\"pdf\" is not null and \"payslips\".\"sha256\" is not null)"
         },
         "payslips_month_range": {
           "name": "payslips_month_range",

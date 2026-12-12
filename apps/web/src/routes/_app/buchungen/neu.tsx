@@ -27,6 +27,7 @@ import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { buchungsdatumFehler } from "./-buchungsdatum.ts";
 import { BuchungsZeile, SCHLUESSEL_NAME, sevdeskEroeffnungZeilen, useZeilen } from "./-buchungs-zeile.tsx";
 import { buchungsFehler, buchungsMeldungen, zellenSchluessel } from "./-buchungs-pruefung.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 
 export const Route = createFileRoute("/_app/buchungen/neu")({
   loader: () => getManualEntryForm(),
@@ -258,7 +259,7 @@ function ManualEntryForm({ data }: { data: Data }) {
         )}
         <div className="form-row cols-2">
           <Field label="Datum" error={error("date")}>
-            {(control) => <input {...control} type="date" value={date} max={data.today} onChange={(e) => setDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={date} max={data.today} onChange={(wert) => setDate(wert)} required />}
           </Field>
           <Field label="Buchungstext" error={error("description")}>
             {(control) => <input {...control} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} required minLength={3} />}

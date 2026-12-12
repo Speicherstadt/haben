@@ -63,6 +63,8 @@ export interface EuerFigures {
    */
   gewerbesteuerNichtAbziehbar?: Cents;
   verpflegung?: Cents;
+  /** Aufwendungen für ein häusliches Arbeitszimmer, abziehbarer Anteil (E6003101) */
+  arbeitszimmer?: Cents;
   tagespauschale?: Cents;
   kfzLeasing?: Cents;
   kfzSteuerVersicherung?: Cents;
@@ -120,6 +122,8 @@ export const EUER_AUSGABEN = [
   "geschenke",
   "bewirtung",
   "verpflegung",
+  // Im Vordruck steht das Arbeitszimmer vor der Tagespauschale
+  "arbeitszimmer",
   "tagespauschale",
   "kfzLeasing",
   "kfzSteuerVersicherung",
@@ -216,6 +220,7 @@ export const EUER_FIELDS: Record<
     label: "Sonstige beschränkt abziehbare Betriebsausgaben (nicht abziehbar): Gewerbesteuer, Hinterziehungszinsen",
   },
   verpflegung: { kz: "E6005002", label: "Verpflegungsmehraufwendungen" },
+  arbeitszimmer: { kz: "E6003101", label: "Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)" },
   tagespauschale: { kz: "E6006405", label: "Tagespauschale für die Tätigkeit in der häuslichen Wohnung" },
   fahrtNutzungseinlage: { kz: "E6006103", label: "Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage)" },
   // EUER/BAus/KFZ_u_Fahrtkosten/Entfernungspausch_Familienheimfahrt/Sum/E6003702 im Schema E77-2025.xsd und E77-2026.xsd

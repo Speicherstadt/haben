@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aloneInBundle } from "./LineLayout.tsx";
+import { aloneInBundle, lineLayoutActions } from "./LineLayout.tsx";
 
 // Hinweis an Positionen ohne Preis (#2084): allein in ihrer Pauschale nennt die E-Rechnung ihren Betrag
 
@@ -21,5 +21,16 @@ describe("aloneInBundle", () => {
   it("rechnet wie beim Speichern ohne unvollständige Positionen", () => {
     // Die zweite fällt beim Speichern weg; dann steht die erste allein in ihrer Pauschale
     expect(aloneInBundle([zeile(true), zeile(true, false)])).toEqual(new Set([0]));
+  });
+});
+
+describe("lineLayoutActions", () => {
+  const ohne = { key: 1, heading: null, subtotalAfter: false, hidePrice: false };
+  it("bietet über einer Position eine Überschrift an", () => {
+    expect(lineLayoutActions(ohne, () => {}).map((a) => a.key)).toContain("ueberschrift");
+  });
+
+  it("bietet über einer Alternative keine an: Die Überschrift trennte sie beim Sortieren von ihrer Hauptposition (#355)", () => {
+    expect(lineLayoutActions(ohne, () => {}, undefined, { ueberschrift: false }).map((a) => a.key)).not.toContain("ueberschrift");
   });
 });

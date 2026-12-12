@@ -147,7 +147,11 @@ function useNavTipEscape() {
     const taste = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || root.dataset.navTip === "aus") return;
       const leiste = root.dataset.nav && desktop.matches ? ".nav-tip-anker:is(:hover, :focus-visible), " : "";
-      const anker = [...document.querySelectorAll(`${leiste}.status:hover:has(> .status-tip), a:focus-visible:has(.status-tip)`)];
+      const anker = [
+        ...document.querySelectorAll(
+          `${leiste}.status:hover:has(> .status-tip), a:focus-visible:has(.status-tip), .btn:is(:hover, :focus-visible):has(> .btn-tip)`,
+        ),
+      ];
       if (anker.length === 0) return;
       // Vor den Tasten der Seite (Esc in der Belegansicht geht sonst zurück zur Liste)
       event.preventDefault();
@@ -229,8 +233,8 @@ function AppLayout() {
   const main = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstPath = useRef(resolvedPathname);
-  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet });
-  usePageHeadHeight(main);
+  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet: inhaber ? ausgeblendet : [] });
+  usePageHeadHeight(main, wechseltSeite ? null : navPathname);
   const scrolled = useScrolled();
 
   // Nach dem Seitenwechsel steht der Fokus am Anfang des Inhalts, nicht mehr auf dem geklickten Link;

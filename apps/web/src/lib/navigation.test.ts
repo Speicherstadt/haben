@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { NAV_BACKGROUNDS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import type { IconName } from "../components/Icon.tsx";
-import { BEREICHE } from "./bereiche.ts";
+import { AUSBLENDBAR, BEREICHE } from "./bereiche.ts";
 import {
   aktiverNavLink,
   firmaInNavigation,
@@ -57,42 +57,45 @@ describe("sichtbareNavGruppen", () => {
   });
 });
 
-// Ausgeblendete Bereiche (#266): nur der Menüpunkt verschwindet, auch wenn die Rechtsform oder Mitarbeiter ihn sonst zeigten
-describe("navLinkSichtbar mit ausgeblendeten Bereichen", () => {
-  it("blendet alle Menüpunkte eines ausgeblendeten Bereichs aus, die übrigen bleiben", () => {
-    const kontext = { gesellschaft: false, hatMitarbeiter: true, ausgeblendet: ["personal", "kasse"] };
+// Ausgeblendete Menüpunkte (#266): nur der Menüpunkt verschwindet, auch wenn die Rechtsform oder Mitarbeiter ihn sonst zeigten
+describe("navLinkSichtbar mit ausgeblendeten Menüpunkten", () => {
+  it("blendet genau die ausgeblendeten Menüpunkte aus, die übrigen bleiben", () => {
+    const kontext = { gesellschaft: false, hatMitarbeiter: true, ausgeblendet: ["/lohn", "/kasse"] };
     expect(navLinkSichtbar({ to: "/lohn" }, kontext)).toBe(false);
-    expect(navLinkSichtbar(svMeldeportal, kontext)).toBe(false);
     expect(navLinkSichtbar({ to: "/kasse" }, kontext)).toBe(false);
-    expect(navLinkSichtbar({ to: "/angebote" }, kontext)).toBe(true);
+    expect(navLinkSichtbar(svMeldeportal, kontext)).toBe(true);
     expect(navLinkSichtbar({ to: "/darlehen" }, kontext)).toBe(true);
   });
 
-  it("ignoriert Unbekanntes aus älteren Ständen", () => {
-    expect(navLinkSichtbar({ to: "/rechnungen" }, { gesellschaft: false, hatMitarbeiter: false, ausgeblendet: ["rechnungen"] })).toBe(true);
+  it("lässt feste Menüpunkte stehen, auch wenn sie in der Liste stehen", () => {
+    expect(navLinkSichtbar({ to: "/rechnungen", fest: true }, { gesellschaft: false, hatMitarbeiter: false, ausgeblendet: ["/rechnungen"] })).toBe(true);
   });
 
-  it("lässt mit „Rechnungen schreiben“ und „Mahnwesen“ die Rechnungen im Menü, Artikel, Zeiteinträge und Textbausteine fallen weg", () => {
-    const kontext = {
-      gesellschaft: false,
-      hatMitarbeiter: false,
-      ausgeblendet: ["rechnungserstellung", "mahnwesen", "artikel", "zeiteintraege", "textbausteine"],
-    };
+  it("lässt mit „Rechnungen schreiben“ und „Mahnwesen“ die Rechnungen im Menü", () => {
+    const kontext = { gesellschaft: false, hatMitarbeiter: false, ausgeblendet: ["rechnungserstellung", "mahnwesen", "/artikel"] };
     expect(navLinkSichtbar({ to: "/rechnungen" }, kontext)).toBe(true);
-    for (const to of ["/artikel", "/leistungen", "/textbausteine"]) expect(navLinkSichtbar({ to }, kontext)).toBe(false);
+    expect(navLinkSichtbar({ to: "/artikel" }, kontext)).toBe(false);
+  });
+
+  it("zeigt der Steuerberatung ihr Menü, was immer die Firma ausblendet", () => {
+    const ausgeblendet = [...AUSBLENDBAR];
+    const seiten = sichtbareNavSeiten({ inhaber: false, gesellschaft: false, hatMitarbeiter: false, ausgeblendet, eigeneSeiten: [] });
+    expect(seiten.map((s) => s.to)).toContain("/auswertungen");
   });
 });
 
 describe("BEREICHE", () => {
   const ziele = NAV_GROUPS.flatMap((g) => g.links.map((l) => l.to));
 
-  it("nennt nur Menüpunkte, die es in der Navigation gibt", () => {
-    for (const seite of BEREICHE.flatMap((b) => b.seiten)) expect(ziele).toContain(seite);
+  it("nennt nur Menüpunkte, die es in der Navigation gibt, und nur ausblendbare", () => {
+    for (const seite of BEREICHE.flatMap((b) => b.ausblenden as readonly string[])) {
+      if (seite.startsWith("/")) expect(ziele).toContain(seite);
+      expect(AUSBLENDBAR).toContain(seite);
+    }
   });
 
-  it("lässt Rechnungen, Belege, Bank, Umsatzsteuer und Jahreserklärung nie ausblenden", () => {
-    const ausblendbar = BEREICHE.flatMap((b) => b.seiten as readonly string[]);
-    for (const seite of ["/rechnungen", "/belege", "/bank", "/umsatzsteuer", "/jahreserklaerung"]) expect(ausblendbar).not.toContain(seite);
+  it("lässt Rechnungen, Belege, Bank, Umsatzsteuer, Jahreserklärung und Jahresabschluss nie ausblenden", () => {
+    for (const seite of ["/rechnungen", "/belege", "/bank", "/umsatzsteuer", "/jahreserklaerung", "/abschluss"]) expect(AUSBLENDBAR).not.toContain(seite);
   });
 });
 
@@ -172,21 +175,17 @@ describe("sichtbareNavSeiten", () => {
     expect(gmbhMitMa).toContain("/sv-meldeportal");
   });
 
-  it("lässt ausgeblendete Bereiche aus der Schnellsuche weg, wie aus der Navigation", () => {
-    const pfade = sichtbareNavSeiten({ inhaber: true, gesellschaft: false, hatMitarbeiter: true, ausgeblendet: ["anlagen"], eigeneSeiten: [] }).map(
-      (s) => s.to,
-    );
-    expect(pfade).not.toContain("/anlagen");
-    expect(pfade).not.toContain("/darlehen");
-    expect(pfade).toContain("/lohn");
-  });
-
-  it("blendet mit den Angeboten auch die Auftragsbestätigungen aus", () => {
-    const pfade = sichtbareNavSeiten({ inhaber: true, gesellschaft: false, hatMitarbeiter: false, ausgeblendet: ["angebote"], eigeneSeiten: [] }).map(
-      (s) => s.to,
-    );
-    expect(pfade).not.toContain("/angebote");
+  it("lässt ausgeblendete Menüpunkte aus der Schnellsuche weg, wie aus der Navigation", () => {
+    const pfade = sichtbareNavSeiten({
+      inhaber: true,
+      gesellschaft: false,
+      hatMitarbeiter: true,
+      ausgeblendet: ["/auftragsbestaetigungen"],
+      eigeneSeiten: [],
+    }).map((s) => s.to);
     expect(pfade).not.toContain("/auftragsbestaetigungen");
+    expect(pfade).toContain("/angebote");
+    expect(pfade).toContain("/lieferscheine");
     expect(pfade).toContain("/rechnungen");
   });
 
@@ -288,8 +287,8 @@ describe("aktiverNavLink", () => {
 
   it("nimmt Unterseiten zum Link darüber und ohne passenden Link keinen", () => {
     expect(aktiverNavLink("/rechnungen/abc", NAV_GROUPS)).toBe("/rechnungen");
-    // Lieferscheine gehören zu ihrer Auftragsbestätigung (#2479)
-    expect(aktiverNavLink("/lieferscheine/abc", NAV_GROUPS)).toBe("/auftragsbestaetigungen");
+    // Lieferscheine haben einen eigenen Menüpunkt (#2927)
+    expect(aktiverNavLink("/lieferscheine/abc", NAV_GROUPS)).toBe("/lieferscheine");
     expect(aktiverNavLink("/einstellungen", NAV_GROUPS)).toBeNull();
   });
 

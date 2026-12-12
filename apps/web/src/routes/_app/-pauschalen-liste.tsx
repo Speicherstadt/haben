@@ -1,4 +1,13 @@
-import { fahrtStrecke, fahrzeugLabel, formatEuro, PAUSCHALE_LABEL, REISETAG_LABEL, type PauschaleArt, type Reisetag } from "@haben/core";
+import {
+  fahrtStrecke,
+  fahrzeugLabel,
+  formatEuro,
+  PAUSCHALE_LABEL,
+  pauschaleMonateAusDetails,
+  REISETAG_LABEL,
+  type PauschaleArt,
+  type Reisetag,
+} from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -22,6 +31,10 @@ export const monatlich = (art: string) => art === "homeoffice" || art === "entfe
 
 /** Ohne Jahr in der Liste unter der Überschrift mit dem Jahr, mit Jahr im Storno-Dialog */
 export function pauschaleDatum(e: { art: string; date: string }, mitJahr = false): string {
+  // Die Jahrespauschale gilt für ein Jahr, nicht für einen Tag: weder Monat noch Tagesdatum ergeben hier Sinn (#2391)
+  if (e.art === "arbeitszimmer") {
+    return new Intl.DateTimeFormat("de-DE", { year: "numeric", timeZone: "UTC" }).format(new Date(`${e.date}T00:00:00Z`));
+  }
   if (!monatlich(e.art)) return formatDate(e.date);
   return new Intl.DateTimeFormat("de-DE", { month: "long", year: mitJahr ? "numeric" : undefined, timeZone: "UTC" }).format(new Date(`${e.date}T00:00:00Z`));
 }
@@ -32,12 +45,13 @@ export const BESCHREIBUNG_LABEL: Record<PauschaleArt, string> = {
   fahrt: "Anlass und Ziel",
   verpflegung: "Anlass und Ort",
   entfernung: "Betriebsstätte",
+  arbeitszimmer: "Notiz",
 };
 
 /** Was der Storno-Dialog nennt: dasselbe wie die Zeile, die er zurücknimmt (DESIGN.md, Rückfragen) */
 export function stornoFakten(e: Entry) {
   return [
-    { label: monatlich(e.art) ? "Monat" : "Datum", value: pauschaleDatum(e, true) },
+    { label: e.art === "arbeitszimmer" ? "Jahr" : monatlich(e.art) ? "Monat" : "Datum", value: pauschaleDatum(e, true) },
     ...(e.description ? [{ label: BESCHREIBUNG_LABEL[e.art], value: e.description }] : []),
     { label: "Angaben", value: detailText(e) },
     { label: "Betrag", value: formatEuro(e.amount), strong: true },
@@ -48,6 +62,11 @@ export function detailText(entry: Entry): string {
   const d = entry.details;
   if (entry.art === "homeoffice") return `${d.tage} Tag${d.tage === 1 ? "" : "e"}`;
   if (entry.art === "entfernung") return `${d.tage} Tag${d.tage === 1 ? "" : "e"} × ${d.km} km einfache Entfernung`;
+  // Ohne eigenen Zweig fällt die Jahresart in den Verpflegungszweig und rendert REISETAG_LABEL[undefined]
+  if (entry.art === "arbeitszimmer") {
+    const monate = pauschaleMonateAusDetails(d);
+    return `${monate.length} Monat${monate.length === 1 ? "" : "e"} mit Mittelpunkt`;
+  }
   if (entry.art === "fahrt") {
     // Dieselbe Strecke wie bei der Buchung (fahrtStrecke), aus der einfachen Strecke an der Pauschale
     const gesamt = fahrtStrecke(Number(d.km), Boolean(d.hinUndZurueck)) / 1000;
