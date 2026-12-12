@@ -178,6 +178,25 @@ describe("Abrechnung mit Vorauszahlungen (#3005)", () => {
     expect(fields.warnings).not.toContain("Die Beträge laufen gegen die Richtung des Belegs");
   });
 
+  it("nimmt den Aufwand auch, wenn die Zeilen der Gutschrift mit vorzeichen: minus gelesen sind", () => {
+    // Die Anweisung sagt dem Modell, die Zeilen einer Gutschrift mit `vorzeichen: minus` zu liefern. Saldo und Aufwand
+    // sind ohne Richtung gelesen: Verglichen mit dem vorzeichenbehafteten Betrag passt dann nichts, die Saldo-Zeile
+    // (200,00 EUR) bliebe stehen und der Hinweis zur abweichenden Summe käme obendrauf.
+    const gutschrift: Extraction = {
+      ...betriebskosten,
+      betraege: [{ steuersatz: "0", netto: "200.00", steuer: "0.00", vorzeichen: "minus" }],
+      istGutschrift: true,
+    };
+    const fields = toFields(gutschrift);
+    expect(fields.amounts).toEqual([{ taxRate: 0, net: -190_000, tax: 0 }]);
+    expect(fields.statedGross).toBe(-190_000);
+    // Ein Hinweis, nicht zwei: Der Abrechnungshinweis sagt, was gilt; die Summenprüfung schweigt, weil Beträge und
+    // Gesamt laut Beleg zusammenpassen.
+    expect(fields.warnings.filter((w) => w.startsWith("Abrechnung:"))).toHaveLength(1);
+    expect(fields.warnings).not.toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
+    expect(fields.warnings).not.toContain("Die Beträge laufen gegen die Richtung des Belegs");
+  });
+
   it("trägt die Regel in der Anweisung und an den Feldern", () => {
     // Ohne den Satz in der Anweisung liest das Modell weiter den Saldo: Der Code kann nur berichtigen, was die Antwort
     // mitbringt. Die Beschreibung von brutto sagt dasselbe am Feld.

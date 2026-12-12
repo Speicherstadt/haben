@@ -252,14 +252,13 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const currency = code === "€" || code === "EURO" ? "EUR" : code.slice(0, 10);
   const betrag = (cents: Cents) => (currency === "EUR" ? formatEuro(cents) : `${formatDecimal(cents)} ${currency}`);
   const { amounts: gelesen, ohneVorzeichen } = betraegeLesen(extraction, betrag, warnings);
-  let amounts = gelesen;
   // Welches Vorzeichen eine Betragszeile trägt, gilt auch für ihre Belegzeilen (#1975): sonst passten die Zeilen
   // nicht mehr zur Summe, und die Gegenprobe unten würde eine richtige Auslesung verwerfen. Das gilt je Steuersatz,
   // nicht je Belegzeile: stehen in einem Satz eine Leistung und ein Abzug (Rabatt, Gutschrift), trägt der Saldo das
   // Vorzeichen, und die Gegenprobe verwirft die Belegzeilen. Das ist der Stand vor diesem Beitrag und bleibt so;
   // die Beträge selbst sind richtig.
   const vorzeichenJeSatz = new Map<number, number>();
-  for (const a of amounts) {
+  for (const a of gelesen) {
     // Zwei Betragszeilen desselben Satzes kann das Formular nicht speichern („Jeder Steuersatz nur einmal"), und hier
     // gewinnt still die letzte. Wer beides liefert, meint meist zwei Zeilen; das gehört an die Antwort zurück.
     if (vorzeichenJeSatz.has(a.taxRate)) {
@@ -275,9 +274,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
   const ausDeutschland = supplierUstId.startsWith("DE");
   const vorgeschlagen = extraction.reverseCharge ?? null;
   const passtZumLand = vorgeschlagen === "bau" ? ausDeutschland || supplierUstId === "" : !ausDeutschland;
-  const reverseCharge = amounts.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
+  const reverseCharge = gelesen.some((a) => a.tax !== 0) || !passtZumLand ? null : vorgeschlagen;
   const grossBetrag = extraction.brutto ? decimalToCentsGerundet(extraction.brutto) : null;
-  let gross = grossBetrag?.cents ?? null;
+  const grossGelesen = grossBetrag?.cents ?? null;
   // Angegeben, aber nicht lesbar: etwa genau drei Nachkommastellen oder ein Betrag über der Obergrenze (#1922). Ohne diesen Hinweis fiele die
   // Summenprüfung still weg und niemand erführe, dass der gedruckte Gesamtbetrag nicht übernommen wurde.
   if (extraction.brutto?.trim() && grossBetrag === null) {
@@ -288,11 +287,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
   }
   // Abrechnung mit Vorauszahlungen (#3005): Steht der gelesene Betrag auf dem Saldo und nicht auf den Kosten, gilt der
   // Aufwand des Zeitraums; den Rechenweg prüft `abrechnungUebernehmen` (extraction-abrechnung.ts)
-  const abrechnung = abrechnungUebernehmen(extraction.abrechnung, { amounts, gross, belegSign }, betrag, warnings);
-  if (abrechnung) {
-    amounts = abrechnung.amounts;
-    gross = abrechnung.gross;
-  }
+  const uebernommen = abrechnungUebernehmen(extraction.abrechnung, { amounts: gelesen, gross: grossGelesen, belegSign }, betrag, warnings);
+  const amounts = uebernommen?.amounts ?? gelesen;
+  const gross = uebernommen?.gross ?? grossGelesen;
   const sum = amounts.reduce((total, a) => total + a.net + a.tax, 0);
   if (gross !== null && Math.abs(sum) !== Math.abs(gross)) {
     warnings.push("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");

@@ -89,8 +89,12 @@ export function abrechnungUebernehmen(
   if (zahlungen.some((z) => z === null)) return null;
   const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + (z ?? 0), 0);
   const sum = gelesen.amounts.reduce((summe, a) => summe + a.net + a.tax, 0);
-  // Nur wenn der gelesene Betrag der Saldo ist, ist die Auslesung die Zahlung statt des Aufwands
-  if (sum !== saldo && gelesen.gross !== saldo) return null;
+  // Nur wenn der gelesene Betrag der Saldo ist, ist die Auslesung die Zahlung statt des Aufwands. Saldo und Aufwand
+  // stehen ohne Richtung auf dem Beleg, die Beträge tragen das Vorzeichen des Belegs: auf einer Gutschrift mit
+  // `vorzeichen: minus` ist die Summe negativ, während der Saldo positiv gelesen wird.
+  const sumIstSaldo = Math.abs(sum) === saldo;
+  const grossIstSaldo = gelesen.gross !== null && Math.abs(gelesen.gross) === saldo;
+  if (!sumIstSaldo && !grossIstSaldo) return null;
   // Der Rechenweg des Dokuments: Aufwand minus Zahlungen ist die Nachzahlung, Zahlungen minus Aufwand das Guthaben
   if (Math.abs(aufwand - gezahlt) !== saldo) {
     warnings.push(
@@ -99,8 +103,8 @@ export function abrechnungUebernehmen(
     return null;
   }
   const sign = gelesen.belegSign;
-  const gross = gelesen.gross === saldo ? sign * aufwand : gelesen.gross;
-  const amounts = sum === saldo ? alsBetraege(gelesen.amounts, aufwand, sign) : gelesen.amounts;
+  const gross = grossIstSaldo ? sign * aufwand : gelesen.gross;
+  const amounts = sumIstSaldo ? alsBetraege(gelesen.amounts, aufwand, sign) : gelesen.amounts;
   if (amounts === null) {
     warnings.push(`Abrechnung: die Beträge tragen den Saldo ${betrag(saldo)}, nicht die Kosten von ${betrag(aufwand)} — bitte Netto und Steuer prüfen`);
     return { amounts: gelesen.amounts, gross };
