@@ -30,7 +30,7 @@ Wiederkehrende Rechnungen nutzen den Katalog nicht; die Artikelnummer trägst du
 
 Beim Einfügen in eine Rechnung, ein Angebot oder eine direkte Auftragsbestätigung übernimmt Haben den [Positionsrabatt](rechnungen.md#rabatte) für den gewählten Kunden. Ein Betrag gilt je Einheit, netto oder brutto wie der Artikel. Für drei Stunden mit 5 € Rabatt je Stunde stehen bei gleicher Preisart 15 € an der Position. Änderst du die Menge, passt Haben den Betrag an, bis du den Rabatt überschreibst oder löschst. Öffnest du einen gespeicherten Entwurf erneut, gilt der gespeicherte Betrag für die ganze Position.
 
-Ein Kundenwechsel im Entwurf und Änderungen im Katalog lassen eingefügte Positionen unverändert. Erstellst du die Auftragsbestätigung aus einem Angebot, übernimmt sie dessen Rabatte.
+Wechselst du im Entwurf den Kunden, behalten eingefügte Positionen ihren Rabatt.
 
 ## Eigene Einheiten
 
