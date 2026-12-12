@@ -98,8 +98,10 @@ export async function kategoriebuchung(
     ancillary: eingabe.ancillary,
     ownAccount: eigenes,
   };
-  // Stand am Ende des Monats der Zahlung, wie die Voranmeldung ihn liest (computeVatFigures)
-  const kleinunternehmer = await kleinunternehmerForMonth(Number(bank.bookingDate.slice(0, 4)), Number(bank.bookingDate.slice(5, 7)), tx);
+  // Bei steuerfreien Erlösen zählt für die Umsatzsteuer der Leistungstag (Abschn. 19.7 Abs. 1 UStAE, USt 1 E Zeile 23),
+  // sonst der Zahlungstag, wie die Voranmeldung ihn liest (computeVatFigures)
+  const stichtag = angabe.kategorie === "steuerfrei" && eingabe.serviceDate ? eingabe.serviceDate : bank.bookingDate;
+  const kleinunternehmer = await kleinunternehmerForMonth(Number(stichtag.slice(0, 4)), Number(stichtag.slice(5, 7)), tx);
   const fehler = kategorieFehler(angabe, kleinunternehmer);
   if (fehler) throw new KategorieError(fehler);
   const target: Kategoriebuchung["target"] = { category: angabe.kategorie, taxRate: angabe.steuersatz, ownAccountId };
