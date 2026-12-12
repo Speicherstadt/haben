@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { ELSTER_KIND_LABEL } from "../../../lib/elster.ts";
-import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { formatDate } from "../../../lib/format.ts";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
-import { OutcomeStatus } from "../../../components/Status.tsx";
+import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
 import { ErklaerteZeilen } from "../../../components/jahreserklaerung/ErklaerteZeilen.tsx";
 import { EuerTabelle } from "../../../components/jahreserklaerung/EuerTabelle.tsx";
 import { SentPill } from "../../../components/jahreserklaerung/Reihenfolge.tsx";
@@ -163,26 +163,16 @@ export function History({ data }: { data: Data }) {
           Noch nichts geprüft oder gesendet.
         </p>
       ) : (
-        data.history.map((entry) => (
-          <div key={entry.id} className="history-row">
-            <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-              <span style={{ fontWeight: 500 }}>
-                {FORM_LABEL[entry.form]} · {entry.correctsId ? "Berichtigung · " : ""}
-                {ELSTER_KIND_LABEL[entry.kind]} <OutcomeStatus ok={entry.ok}>{entry.ok ? "OK" : `Fehler ${entry.code}`}</OutcomeStatus>
-              </span>
-              <span className="small muted" style={{ overflowWrap: "anywhere" }}>
-                {formatDateTime(entry.createdAt)}
-                {entry.transferTicket ? ` · Ticket ${entry.transferTicket}` : ""}
-                {!entry.ok ? ` · ${entry.message}` : ""}
-              </span>
-            </div>
-            {entry.hasPdf && (
-              <a href={`/api/protokoll/${entry.id}`} target="_blank" rel="noreferrer" className="small">
-                Protokoll
-              </a>
-            )}
-          </div>
-        ))
+        <HistoryList
+          entries={data.history.map((entry) => ({
+            id: entry.id,
+            title: FORM_LABEL[entry.form],
+            facts: [`${ELSTER_KIND_LABEL[entry.kind]}${entry.correctsId ? " (Berichtigung)" : ""}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+            error: outcomeError(entry),
+            protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+            status: outcomeStatus(entry.ok, entry.createdAt),
+          }))}
+        />
       )}
     </section>
   );

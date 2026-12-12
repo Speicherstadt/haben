@@ -290,12 +290,12 @@ test("Voranmeldung vierteljährlich: Zeitraum einstellen, Quartal prüfen und te
   const history = page.getByRole("region", { name: `Verlauf 1. Quartal ${next}` });
   await elster.getByRole("button", { name: "Nur prüfen" }).click();
   await expect(page.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
-  await expect(history).toContainText(/Prüfung\s*OK/);
+  await expect(history.locator(".verlauf-zeile", { hasText: "Prüfung" })).toContainText("OK");
   const testSend = elster.getByRole("button", { name: "Prüfen und testweise senden" });
   await elster.getByLabel("Zertifikats-PIN").fill("123456");
   await testSend.click();
   await expect(page.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
-  await expect(history).toContainText(/Testübermittlung\s*OK/);
+  await expect(history.locator(".verlauf-zeile", { hasText: "Testübermittlung" })).toContainText("OK");
 
   // Zurück auf monatlich: Der Entwurf des Quartals bleibt mit seinem Verlauf, lässt sich aber nicht mehr senden
   await fristenOeffnen(page);
@@ -324,7 +324,9 @@ test("Dauerfristverlängerung: Sondervorauszahlung prüfen und testweise senden,
   await submit.getByLabel("Zertifikats-PIN").fill("123456");
   await submit.getByRole("button", { name: "Prüfen und testweise senden" }).click();
   await expect(submit.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
-  await expect(card.getByRole("list", { name: `Verlauf Dauerfristverlängerung ${next}` })).toContainText("Testübermittlung OK");
+  await expect(
+    card.getByRole("group", { name: `Verlauf Dauerfristverlängerung ${next}` }).locator(".verlauf-zeile", { hasText: "Testübermittlung" }),
+  ).toContainText("OK");
 
   // Außerhalb von Haben beantragt: von Hand eintragen, dann zieht der Dezember die Sondervorauszahlung ab
   const manual = card.getByRole("form", { name: "Außerhalb von Haben" });
@@ -400,7 +402,7 @@ test("Zusammenfassende Meldung: Leistung ins EU-Ausland, Quartal prüfen und tes
   await submit.getByLabel("Zertifikats-PIN").fill("123456");
   await submit.getByRole("button", { name: "Prüfen und testweise senden" }).click();
   await expect(submit.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Verlauf" })).toContainText("Testübermittlung OK");
+  await expect(page.getByRole("region", { name: "Verlauf" }).locator(".verlauf-zeile", { hasText: "Testübermittlung" })).toContainText("OK");
   // Eine Testübermittlung zählt nicht als gemeldet: weiter als Erstmeldung
   await expect(page.getByRole("form", { name: "Meldung an das BZSt" })).toBeVisible();
 });
@@ -659,7 +661,7 @@ test("Zusammenfassende Meldung außerhalb von Haben abgegeben: Abgabe vermerken,
   await expect(page.getByRole("region", { name: "Abgegeben" })).toContainText("stimmt mit den Rechnungen überein");
   await expect(vermerk).toHaveCount(0);
   const verlauf = page.getByRole("region", { name: "Verlauf" });
-  await expect(verlauf).toContainText(`Abgabe vermerkt (außerhalb von Haben) OK · abgegeben am 20.10.${year} · 1 Zeile · Kennung BZSt-0815-4711`);
+  await expect(verlauf).toContainText(`Abgabe vermerkt außerhalb von Haben 1 Zeile, Kennung BZSt-0815-4711 Protokoll Abgegeben 20.10.${year}`);
   const protokoll = await page.request.get((await verlauf.getByRole("link", { name: "Protokoll" }).getAttribute("href"))!);
   expect(protokoll.headers()["content-type"]).toContain("application/pdf");
 });
@@ -860,7 +862,7 @@ test("Voranmeldung außerhalb von Haben abgegeben: in der alten Buchhaltung beza
   await expect(page.getByText("Bezahlt in der alten Buchhaltung, daher kein offener Posten.")).toBeVisible();
   await expect(page.getByText(`Abgegeben 12.10.${year} (vermerkt)`)).toBeVisible();
   // Kein offener Posten: Die Seite zeigt keine Zahlung, die Übersicht keine Aufgabe
-  await expect(page.getByRole("region", { name: `Verlauf September ${year}` })).toContainText("Kz 83 95,00\u00a0€ · bezahlt in der alten Buchhaltung");
+  await expect(page.getByRole("region", { name: `Verlauf September ${year}` })).toContainText("Kz 83 95,00\u00a0€, bezahlt in der alten Buchhaltung");
   await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toHaveCount(0);
 
   // Die Berichtigung, ebenfalls aus der alten Buchhaltung: Der Haken ist vorbelegt

@@ -122,7 +122,7 @@ Ein Assistent wie Claude Code holt die Werte über das [Haben-MCP](ki-assistente
 
 ### Von Hand
 
-Geht immer: Haben zeigt auf der Seite der Voranmeldung jede Kennzahl und bei Umsatzsteuererklärung und Anlage EÜR jede Zeile mit Kennzahl bzw. Feldkennung (hinter **Zeilen anzeigen**). Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER selbst; vergleiche sie mit Haben.
+Geht immer: Haben zeigt auf der Seite der Voranmeldung jede Kennzahl und bei Umsatzsteuererklärung und Anlage EÜR jede Zeile mit Kennzahl bzw. Feldkennung (hinter **Zeilen mit Kennzahl** bzw. **Zeilen mit Feldkennung**). Die Steuer zu Kz 81 und 86 und die Zahllast Kz 83 rechnet Mein ELSTER selbst; vergleiche sie mit Haben.
 
 ## Abgabe außerhalb von Haben vermerken
 
