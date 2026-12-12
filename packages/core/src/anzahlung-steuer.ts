@@ -1,9 +1,9 @@
 import type { BasisPoints } from "./money.ts";
 import type { TaxShare } from "./posting.ts";
-import type { TaxTreatment } from "./treatment.ts";
+import { STEUERFREI_NACH_LEISTUNG, type TaxTreatment } from "./treatment.ts";
 
 /** § 18b UStG: EU-Leistungen und innergemeinschaftliche Lieferungen behalten ihre gesonderten Meldezeitpunkte. */
-export const advanceUsesPayments = (treatment: TaxTreatment) => ["regulaer", "steuerfrei", "ausfuhr"].includes(treatment);
+export const advanceUsesPayments = (treatment: TaxTreatment) => treatment === "regulaer" || STEUERFREI_NACH_LEISTUNG.includes(treatment);
 
 export interface AdvanceVatEvent {
   date: string;

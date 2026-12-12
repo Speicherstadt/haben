@@ -1,4 +1,4 @@
-import { BUNDESLAENDER } from "@haben/core";
+import { BUNDESLAENDER, type Bundesland } from "@haben/core";
 import type { ChangeEvent } from "react";
 import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
 import { DatumFeld } from "../DatumFeld.tsx";
@@ -55,7 +55,18 @@ export function Unternehmen({
   );
 }
 
-export function Anschrift({ company }: { company: Firma }) {
+/** `ausSteuernummer`: Die Steuernummer gilt nur in diesem Land, das Feld ist dann gesperrt */
+export function Anschrift({
+  company,
+  bundesland,
+  onBundesland,
+  ausSteuernummer,
+}: {
+  company: Firma;
+  bundesland: Bundesland | null;
+  onBundesland: (land: Bundesland | null) => void;
+  ausSteuernummer: boolean;
+}) {
   return (
     <section className="form-section" aria-labelledby="company-address">
       <h3 id="company-address">Anschrift</h3>
@@ -65,16 +76,25 @@ export function Anschrift({ company }: { company: Firma }) {
       <div className="form-row cols-place">
         <Field label="PLZ">{(control) => <input {...control} name="plz" defaultValue={company.plz} inputMode="numeric" autoComplete="postal-code" />}</Field>
         <Field label="Ort">{(control) => <input {...control} name="ort" defaultValue={company.ort} autoComplete="address-level2" />}</Field>
-        <Field label="Bundesland">
+        <Field label="Bundesland" hint={ausSteuernummer ? "Aus der Steuernummer" : undefined}>
           {(control) => (
-            <select {...control} name="bundesland" defaultValue={company.bundesland ?? ""}>
-              <option value="">Bitte wählen</option>
-              {Object.entries(BUNDESLAENDER).map(([code, name]) => (
-                <option key={code} value={code}>
-                  {name}
-                </option>
-              ))}
-            </select>
+            <>
+              {ausSteuernummer && <input type="hidden" name="bundesland" value={bundesland ?? ""} />}
+              <select
+                {...control}
+                name={ausSteuernummer ? undefined : "bundesland"}
+                value={bundesland ?? ""}
+                onChange={(e) => onBundesland((e.target.value || null) as Bundesland | null)}
+                disabled={ausSteuernummer}
+              >
+                <option value="">Bitte wählen</option>
+                {Object.entries(BUNDESLAENDER).map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </>
           )}
         </Field>
       </div>

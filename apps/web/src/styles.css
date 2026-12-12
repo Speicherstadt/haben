@@ -91,7 +91,7 @@
   /* Einheitliche Höhe für Eingabefelder, Auswahllisten und Buttons; auf Touch-Geräten 44px als Tippfläche */
   --control-h: 40px;
   /* Fester Seitenkopf: Höhe der Navigation darüber (nur auf dem Handy oben) und des Kopfs selbst.
-     --page-head-height misst usePageHeadHeight; der Wert hier gilt nur, bis die Seite im Browser läuft */
+     --page-head-height misst usePageHeadHeight; der Vorgabewert gilt, bis der Kopf der Seite gemessen ist */
   --nav-height: 0px;
   --page-head-height: 80px;
   --action-bar-height: 0px;

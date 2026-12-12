@@ -68,6 +68,48 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
 }
 
 /**
+ * Der betriebliche Anteil eines häuslichen Arbeitszimmers gehört nicht in die Zeile der Miete (#2391): Die Kategorie `miete`
+ * bucht nach `E6003201` (Miete und Pacht für Geschäftsräume), ein häusliches Arbeitszimmer nach `E6003101`. Ob ein Raum der
+ * Wohnung ein Arbeitszimmer ist, weiß nur, wer den Beleg liest — deshalb ein Hinweis mit Knopf, nie eine stille Umstellung der
+ * Kategorie. Ein Lager oder eine Werkstatt in der Wohnung ist kein Arbeitszimmer; die Position bleibt `miete` und damit in
+ * `E6003201`.
+ */
+const ARBEITSZIMMER_HINWEIS = "Arbeitszimmer in der Wohnung? Dann gehört der betriebliche Anteil in die Kategorie Häusliches Arbeitszimmer.";
+
+/** Der Hinweis unter „davon privat“: nur, wenn die betriebliche Position `miete` ist */
+export function arbeitszimmerStattMiete(positionen: readonly PositionState[], anteil: PositionState): string | null {
+  return positionVon(positionen, anteil)?.category === "miete" ? ARBEITSZIMMER_HINWEIS : null;
+}
+
+/**
+ * Der Knopf unter dem Hinweis: Die betriebliche Position wird zum Arbeitszimmer, der Anteil darunter bleibt stehen (#2391).
+ * `ownAccountId` geht mit, wie bei jeder Kategorieauswahl (`ausWahl`): Ein eigenes Konto der Miete bliebe sonst an der
+ * Position stehen, obwohl `arbeitszimmer` keins kennt (kontenplan.ts, `nicht: ["direkt", "eigenesKonto"]`). Der betriebliche
+ * Anteil buchte dann weiter auf das Konto der Miete statt auf 4288.
+ */
+export function arbeitszimmerStellen(f: DocumentFormState, anteil: PositionState) {
+  const position = positionVon(f.positionen, anteil);
+  if (position) f.updatePosition(position.key, { category: "arbeitszimmer", ownAccountId: "" });
+}
+
+/**
+ * Der Hinweis samt Knopf unter einem Anteil: an „davon privat“ und an der Zeile nach Fläche dieselbe Stelle (#2391).
+ */
+export function ArbeitszimmerHinweis({ f, p, text }: { f: DocumentFormState; p: PositionState; text: string }) {
+  return (
+    <div className="position-vorschlag" role="group" aria-label="Kategorie für den betrieblichen Anteil">
+      <Icon name="info" size={16} />
+      <span className="position-vorschlag-text">{text}</span>
+      <span className="position-vorschlag-knoepfe">
+        <button type="button" className="btn btn-sm" onClick={() => arbeitszimmerStellen(f, p)}>
+          Kategorie auf Häusliches Arbeitszimmer stellen
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/**
  * Vorschlag unter einer Position, deren Kategorie gerade gewählt wurde und laut Firmendaten auch privat genutzt wird.
  * „Nur betrieblich“ blendet ihn für diese Position aus, der Fokus geht in ihren Betrag.
  */
@@ -131,6 +173,8 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   // Leer sagt das Feld darunter, was hineingehört (#2623); leer ist es nur, solange man es ausfüllen kann
   const feldHinweis = !fehler && leer;
   const hinweisId = hinweis ? `${id}-hinweis` : feldHinweis ? `${id}-feld-hinweis` : undefined;
+  // Der Hinweis steht nur im offenen Beleg: Gebucht ändert ihn niemand mehr (#2391)
+  const arbeitszimmer = !readOnly ? arbeitszimmerStattMiete(positionen, p) : null;
   const gesamt = nettoSteuer(position, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);
@@ -217,6 +261,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
           )}
         </div>
       )}
+      {arbeitszimmer && <ArbeitszimmerHinweis f={f} p={p} text={arbeitszimmer} />}
     </>
   );
 }

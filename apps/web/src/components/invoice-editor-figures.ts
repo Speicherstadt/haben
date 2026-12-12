@@ -24,11 +24,12 @@ import {
   type TaxBreakdown,
   type UnitLabel,
   usesCustomerNumber,
+  befreiungFehlt,
 } from "@haben/core";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
 import { parseLine, positionenFehler } from "../lib/editor-lines.ts";
-import { invoiceTitle } from "../lib/invoice.ts";
+import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
 import { parsePlanRows } from "./PaymentPlanFields.tsx";
 import { parseSkontoRows } from "./SkontoFields.tsx";
@@ -111,7 +112,7 @@ export function editorNumber(state: InvoiceEditorState, contact: InvoiceEditorPr
   } = state;
   const { contactId, kind, taxTreatment } = state;
   const term = Number(paymentTermDays);
-  const termValid = paymentTermDays.trim() !== "" && Number.isInteger(term) && term >= 0 && term <= 120;
+  const termValid = gueltigesZahlungsziel(paymentTermDays);
   // Bei ungültigem Zahlungsziel keine Fälligkeit statt des Rechnungsdatums (#2849)
   const dueDate = termValid ? invoiceDueDate(issueDate || initial.issueDate, term, bundesland) : "";
   // Wie beim Festschreiben: Jahr und Monat aus dem Rechnungsdatum, nicht aus dem heutigen Tag
@@ -251,7 +252,7 @@ export function editorFieldErrors(
     kind: kindIssue,
     plan: planIssue ? "Zahlungsplan" : null,
     tax: taxIssues[0] ?? null,
-    exemption: taxTreatment === "steuerfrei" && !taxNote.trim() ? "Trag die Befreiungsvorschrift ein, etwa § 4 Nr. 14 UStG." : null,
+    exemption: befreiungFehlt(taxTreatment, taxNote),
     ...deliveryErrors(delivery),
   };
 }
