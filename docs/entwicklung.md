@@ -552,10 +552,14 @@ Vor dem Tag erzeugt `bun scripts/plz-orte/erzeugen.ts` (mit Netz) die Orte zur P
 
 Den Tag legt Actions › *Bump version* (`bump.yml`) mit patch, minor oder major an: Er committet `Release vX.Y.Z` auf den Branch, auf dem er gestartet wird (sonst `main`), und taggt, mit dem Deploy Key aus `BUMP_DEPLOY_KEY`, der auf der Bypass-Liste des Rulesets steht ([firsttris/workflows](https://github.com/firsttris/workflows#bump-version)). Wer selbst auf der Bypass-Liste steht, kann lokal `bun run release:patch` (oder `:minor`, `:major`) nehmen. Von Hand gestartet (Actions › Release › Run workflow) veröffentlicht der Workflow nur `:edge`, ohne Release.
 
-Secrets:
+Secrets im Environment `release` (*Settings › Environments*), nicht unter den Secrets des Repositorys: Die bekäme jeder Workflow, auch einer, den jemand mit Schreibrecht auf einem eigenen Branch pusht. Das Environment gibt sie nur an `main`, `release/*` und die Tags `v*`; die Tags `v*` darf laut Ruleset nur der Maintainer anlegen. Die Workflows aus firsttris/workflows lesen sie dort selbst ([firsttris/workflows](https://github.com/firsttris/workflows#secrets-in-the-environment-release)).
 
 - `DOCKER_PAT`: Docker-Hub-Token mit Schreibrecht für `tristanteu/haben`. Für GHCR reicht `GITHUB_TOKEN`, das Paket muss nach dem ersten Push einmal auf öffentlich gestellt werden.
-- `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Fehlt das Secret in `Speicherstadt/haben` oder kann es keine Nummer sein, bricht der Job `fints-nummer` das Release ab, bevor das Image der App gebaut wird; ein Fork baut ohne Nummer.
+- `BUMP_DEPLOY_KEY`: privater Schlüssel des Deploy Keys mit Schreibrecht, für *Bump version* und *Update screenshots*.
+
+Unter den Secrets des Repositorys:
+
+- `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Fehlt das Secret in `Speicherstadt/haben` oder kann es keine Nummer sein, bricht der Job `fints-nummer` das Release ab, bevor das Image der App gebaut wird; ein Fork baut ohne Nummer. Geheim ist sie nicht: Jede Instanz schickt sie an die Bank, und sie steht im Image.
 
 ### Release Candidates
 
