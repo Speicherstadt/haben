@@ -159,7 +159,7 @@ Der Editor listet auf, was noch fehlt:
 - Firmendaten: Name, Anschrift, E-Mail-Adresse, IBAN, Steuernummer oder USt-IdNr.
 - Kunde gewählt, mindestens eine Position.
 - Umsatzsteuer passt (siehe [Umsatzsteuer](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)), auch zum Kleinunternehmerstatus.
-- Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Direkt festschreiben** wartet dann als Entwurf auf deine Bestätigung.
+- Als Kleinunternehmer fragt Haben nach, wenn die Rechnung die [Umsatzgrenze](einrichtung.md#kleinunternehmer) überschreiten könnte; bei Abbruch bleibt der Entwurf. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet dann als Entwurf auf deine Bestätigung.
 - Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur einen negativen. Eine Rechnung nur aus Positionen zu 0,00 € lässt sich deshalb nicht festschreiben.
 - GmbH und UG: Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
 - Pflichtangaben je Format:
@@ -281,19 +281,20 @@ Storno und Korrektur übernehmen die Sprache der Rechnung, wiederkehrende Rechnu
 
 Für Pauschalen, Wartungsverträge oder Hosting legst du unter **Rechnungen › Wiederkehrend › Neue Vorlage** eine Vorlage an. Haben erzeugt daraus zu jedem Termin eine Rechnung.
 
+Der Editor ist aufgebaut wie der für Rechnungen: oben Name der Vorlage und Kunde, dann die Termine, darunter die Positionen mit Summen. Zahlung, Steuer, E-Rechnung und was am Termin passiert stehen eingeklappt darunter.
+
 | Feld | Bedeutung |
 |---|---|
-| Bezeichnung | Name der Vorlage für die Liste, Pflicht |
-| Intervall | wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich oder **Alle X Monate** bzw. **Alle X Jahre** |
+| Name der Vorlage | für die Liste, Pflicht |
+| Intervall | wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich oder ein **eigener Abstand in Monaten** bzw. **in Jahren** |
 | Nächste Rechnung am | Rechnungsdatum des nächsten Termins. Fehlt der Tag im Zielmonat, gilt das Monatsende. |
-| Endet nach dem | optional; danach wird die Vorlage inaktiv |
-| Leistungszeitraum | **Laufend:** ab dem Rechnungsmonat (Vorauszahlung). **Vergangen:** die Monate davor (Abrechnung). **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat. **Keiner:** es gilt das Rechnungsdatum. |
-| Was am Termin passiert | **Entwurf anlegen:** du prüfst und schreibst selbst fest. **Direkt festschreiben**, auf Wunsch **und per E-Mail an den Kunden schicken** ([Versand](#per-e-mail-versenden)). |
-| Aktiv | Ohne Häkchen erzeugt die Vorlage keine Rechnungen. |
-| Kunde, Einleitung, Positionen, Zahlungsziel, Format, Umsatzsteuer, Preise, Hinweis, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
+| Letzte Rechnung bis | optional. Danach entstehen keine Rechnungen mehr, und die Vorlage wird inaktiv. |
+| Leistungszeitraum | **Laufender Zeitraum:** ab dem Rechnungsmonat (Vorauszahlung). **Vergangener Zeitraum:** die Monate davor (Abrechnung). **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat. **Kein Leistungszeitraum:** es gilt das Rechnungsdatum. |
+| Am Termin | **Als Entwurf anlegen:** du prüfst und schreibst selbst fest. **Sofort festschreiben:** Nummer, PDF, E-Rechnung und Buchung. **Festschreiben und per E-Mail senden** schickt sie dazu an den Kunden ([Versand](#per-e-mail-versenden)). Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen. |
+| Kunde, Kopftext, Positionen, Netto oder Brutto, Fußtext, Zahlungsziel, E-Rechnung, Umsatzsteuer, Aufbewahrungshinweis, § 35a EStG | wie im Rechnungseditor |
 | Zahlungsart | Überweisung oder SEPA-Lastschrift ([Lastschrift](rechnungen-zahlung.md#lastschrift)) |
 
-In Einleitung, Überschriften, Bezeichnung und Beschreibung der Positionen und Hinweis ersetzt Haben zusätzlich zu den [Platzhaltern für den Belegtext](rechnungen-texte.md#platzhalter):
+In Kopftext, Überschriften, Bezeichnung und Beschreibung der Positionen und Fußtext ersetzt Haben zusätzlich zu den [Platzhaltern für den Belegtext](rechnungen-texte.md#platzhalter):
 
 | Platzhalter | Beispiel |
 |---|---|
@@ -302,11 +303,11 @@ In Einleitung, Überschriften, Bezeichnung und Beschreibung der Positionen und H
 | `{quartal}` | Q4 |
 | `{zeitraum}` | November 2026, bei mehreren Monaten Oktober – Dezember 2026, bei Wochen 23.11.2026 – 29.11.2026 |
 
-Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {jahr}“ wird zu „Wartung November 2026“. Die Vorschau unter dem Formular zeigt die nächste Rechnung.
+Bezug ist der Leistungszeitraum, sonst das Rechnungsdatum: „Wartung {monat} {jahr}“ wird zu „Wartung November 2026“. **Nächste Rechnung** neben dem Formular, am Handy darunter, zeigt sie mit ihrem Leistungszeitraum.
 
 - Fällige Rechnungen entstehen spätestens eine Stunde nach dem Termin; war Haben aus, holt es verpasste Termine mit ihrem Datum nach. **… fällige jetzt anlegen** in der Liste startet den Lauf sofort.
 - Scheitert das Festschreiben, etwa weil die IBAN fehlt, bleibt ein Entwurf. Scheitert nur der Versand, ist die Rechnung festgeschrieben und du schickst sie von Hand. Die Vorlage zeigt den Fehler.
-- Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen.
+- Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 - Vorlagen aus sevDesk und FastBill kommen pausiert an ([sevDesk](sevdesk.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen)).
 
 ## Rechnungsliste und Status

@@ -6,10 +6,9 @@ import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
-/** Rechnung und Angebot zeigen die Umsatzsteuer im eingeklappten Abschnitt (#355), die Serie offen */
+/** Die Umsatzsteuer steht im eingeklappten Abschnitt (#355): „Steuer und Währung“, in der Serie „Steuer“ */
 async function steuerOeffnen(page: Page, route: string) {
-  if (route.startsWith("/rechnungen/wiederkehrend")) return;
-  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await editorAbschnittOeffnen(page, route.startsWith("/rechnungen/wiederkehrend") ? "Steuer" : "Steuer und Währung");
 }
 
 /** Die PLZ erklärt das Sondergebiet; die ausdrücklich gewählte Behandlung bleibt in beiden Editoren erhalten. */
@@ -106,7 +105,7 @@ export async function sondergebietsLeistungsortPruefen(page: Page) {
     await country.fill("DE");
     await postalCode.fill("27498");
     await pickOption(confirmation, "Geprüft");
-    if (series) await page.getByLabel("Bezeichnung", { exact: true }).fill(`Helgoland ${name}`);
+    if (series) await page.getByLabel("Name der Vorlage", { exact: true }).fill(`Helgoland ${name}`);
     await bezeichnungFeld(page, 1).fill("Beispielleistung auf Helgoland");
     await page.getByLabel("Menge Position 1", { exact: true }).fill("1");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");

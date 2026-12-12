@@ -12,10 +12,10 @@ import { recurrenceParts } from "./recurrence.ts";
  * Zeitraums, #2516), keiner = ohne.
  */
 export const SERVICE_PERIOD_MODES = {
-  laufend: "Laufender Zeitraum (ab dem Rechnungsmonat)",
-  vorher: "Vergangener Zeitraum (die Monate vor dem Rechnungsmonat)",
-  bis: "Bis zum Rechnungsmonat (die Monate bis einschließlich Rechnungsmonat)",
-  keiner: "Kein Leistungszeitraum",
+  laufend: { label: "Laufender Zeitraum", description: "Ab dem Rechnungsmonat, etwa bei Vorauszahlung." },
+  vorher: { label: "Vergangener Zeitraum", description: "Die Monate vor dem Rechnungsmonat, etwa zur Abrechnung." },
+  bis: { label: "Bis zum Rechnungsmonat", description: "Die Monate bis einschließlich Rechnungsmonat." },
+  keiner: { label: "Kein Leistungszeitraum", description: "Als Leistungsdatum gilt das Rechnungsdatum." },
 } as const;
 
 export type ServicePeriodMode = keyof typeof SERVICE_PERIOD_MODES;
@@ -23,14 +23,17 @@ export type ServicePeriodMode = keyof typeof SERVICE_PERIOD_MODES;
 /** Die Modi in der Reihenfolge der Auswahl; Spalte recurring_invoices.service_period und REST-API */
 export const SERVICE_PERIOD_KEYS = Object.keys(SERVICE_PERIOD_MODES) as [ServicePeriodMode, ...ServicePeriodMode[]];
 
+/** Bezeichnung und Beschreibung eines Modus in der Auswahl */
+export type ServicePeriodChoice = { label: string; description: string };
+
 /** Bezeichnungen für ein Intervall: bei Wochen ab dem Rechnungsdatum, die Wochen davor bzw. bis zum Rechnungsdatum */
-export function servicePeriodModes(recurrence: string): Record<ServicePeriodMode, string> {
+export function servicePeriodModes(recurrence: string): Record<ServicePeriodMode, ServicePeriodChoice> {
   if (recurrenceParts(recurrence).weeks === null) return SERVICE_PERIOD_MODES;
   return {
-    laufend: "Laufender Zeitraum (ab dem Rechnungsdatum)",
-    vorher: "Vergangener Zeitraum (die Wochen vor dem Rechnungsdatum)",
-    bis: "Bis zum Rechnungsdatum (die Tage bis einschließlich Rechnungsdatum)",
-    keiner: "Kein Leistungszeitraum",
+    laufend: { label: "Laufender Zeitraum", description: "Ab dem Rechnungsdatum, etwa bei Vorauszahlung." },
+    vorher: { label: "Vergangener Zeitraum", description: "Die Wochen vor dem Rechnungsdatum, etwa zur Abrechnung." },
+    bis: { label: "Bis zum Rechnungsdatum", description: "Die Tage bis einschließlich Rechnungsdatum." },
+    keiner: SERVICE_PERIOD_MODES.keiner,
   };
 }
 

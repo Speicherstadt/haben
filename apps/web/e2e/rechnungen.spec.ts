@@ -3,7 +3,8 @@ import { CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeW
 
 import { abzugSichern } from "./abzug.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe } from "./warten.ts";
+import { optionList, pickOption } from "./pick-option.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Rechnungen, Angebote und Kasse in eigener, leerer Datenbank (Projekt „rechnungen“, e2e/durchlaeufe.ts), parallel zu
@@ -70,17 +71,19 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   const search = "Wartungsvertrag E2E";
   const name = `${search} ${"Nordwerk".repeat(10)}`;
   await _go("/rechnungen/wiederkehrend/neu");
-  await page.getByLabel("Bezeichnung", { exact: true }).fill(name);
+  await page.getByLabel("Name der Vorlage", { exact: true }).fill(name);
   await kundeWaehlen(page, INVOICES[0]!.customer);
   await page.getByLabel("Nächste Rechnung am").fill("2027-05-31");
   await bezeichnungFeld(page, 1).fill("Wartung {zeitraum}");
-  await page.getByLabel("Einzelpreis Position 1 in Euro").fill("450,00");
+  await page.getByLabel("Einzelpreis netto Position 1 in Euro").fill("450,00");
   const interval = page.getByLabel("Intervall", { exact: true });
   const preview = page.getByRole("region", { name: "Vorschau" });
-  await expect(interval.locator("option")).toHaveCount(10);
-  await interval.selectOption({ label: "Alle X Monate" });
+  await interval.click();
+  await expect((await optionList(interval)).getByRole("option")).toHaveCount(10);
+  await page.keyboard.press("Escape");
+  await pickOption(interval, "Eigener Abstand in Monaten");
 
-  const months = page.getByRole("spinbutton", { name: "Anzahl Monate" });
+  const months = page.getByRole("spinbutton", { name: "Abstand in Monaten" });
   await expect(months).toHaveAccessibleDescription("Ganze Zahl ab 1.");
   await months.fill("2.5");
   await expect(months).toHaveAttribute("aria-invalid", "true");
@@ -88,7 +91,7 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await months.clear();
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(months).toBeFocused();
-  await expect(months).toHaveAccessibleDescription("Trag eine positive ganze Anzahl ein, die in den Kalender passt.");
+  await expect(months).toHaveAccessibleDescription("Abstand muss eine ganze Zahl ab 1 sein, die in den Kalender passt.");
   await months.fill("4");
   const date = page.getByLabel("Nächste Rechnung am");
   await date.fill("10000-01-01");
@@ -98,9 +101,9 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await date.fill("2027-05-31");
   await expect(months).not.toHaveAttribute("aria-invalid", "true");
   await expect(preview).toContainText("01.05.2027 – 31.08.2027");
-  await page.getByLabel("Leistungszeitraum").selectOption("bis");
+  await pickOption(page.getByLabel("Leistungszeitraum", { exact: true }), "Bis zum Rechnungsmonat");
   await expect(preview).toContainText("01.02.2027 – 31.05.2027");
-  await page.getByLabel("Leistungszeitraum").selectOption("vorher");
+  await pickOption(page.getByLabel("Leistungszeitraum", { exact: true }), "Vergangener Zeitraum");
   await expect(preview).toContainText("01.01.2027 – 30.04.2027");
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
@@ -120,17 +123,19 @@ test("Freie Intervalle eingeben, in der Vorschau prüfen und nach dem Speichern 
   await expect(months).toHaveValue("4");
   await expect(preview).toContainText("01.01.2027 – 30.04.2027");
 
-  await interval.selectOption({ label: "Alle X Jahre" });
-  const years = page.getByRole("spinbutton", { name: "Anzahl Jahre" });
+  await pickOption(interval, "Eigener Abstand in Jahren");
+  const years = page.getByRole("spinbutton", { name: "Abstand in Jahren" });
   await years.fill("3");
   await page.getByLabel("Nächste Rechnung am").fill("2028-02-29");
-  await page.getByLabel("Leistungszeitraum").selectOption("keiner");
+  await pickOption(page.getByLabel("Leistungszeitraum", { exact: true }), "Kein Leistungszeitraum");
   await expect(preview).toContainText("Am 29.02.2028, netto");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(years).toHaveValue("3");
 
+  // Das Kürzel hört erst nach der Hydrierung, der Wert steht schon im HTML vom Server
+  await warteAufHydrierung(page);
   await page.keyboard.press("Control+k");
   const palette = page.getByRole("dialog", { name: "Befehlspalette" });
   await palette.getByRole("combobox").fill(search);

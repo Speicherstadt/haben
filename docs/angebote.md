@@ -130,7 +130,7 @@ Unter **Rechnungen zu diesem Angebot** stehen alle Abschläge und die Schlussrec
 
 Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer in der festen Form `AB-JJJJ-NNN` und ein gespeichertes PDF. Sie bucht nichts und erzeugt keine Rechnung. Du legst sie an:
 
-- **direkt** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen,
+- **direkt** unter **Verkauf › Auftragsbestätigungen** mit Kunde, Belegdatum und Positionen wie im Rechnungseditor, die Bestellnummer des Kunden eingeklappt unter **Bestellung**,
 - **aus einem angenommenen Angebot** mit **Bestätigung festschreiben** unter **Antwort des Kunden**: mit der Auswahl des Kunden, Preisen, Rabatten und Lieferanschrift, auf Wunsch mit Zahlungsplan; das Belegdatum liegt frühestens am Tag der Annahme. Zu einem Angebot kann es mehrere geben.
 - über die [REST-API](api.md#auftragsbestätigungen).
 

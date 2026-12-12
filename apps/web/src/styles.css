@@ -1345,6 +1345,10 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   :where([data-nav="collapsed"]) .editor-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   :where([data-nav="collapsed"]) .editor-grid > :is(.pdf-vorschau, .doc-image) { position: sticky; top: calc(var(--below-head) + 16px); }
 }
+/* Serie: neben dem Formular nur die nächste Rechnung und die erzeugten Rechnungen, keine Belegansicht; das Formular
+   bekommt die Breite, die die Positionen in einer Reihe brauchen */
+@media (min-width: 1201px) { .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
+@media (min-width: 1033px) { :where([data-nav="collapsed"]) .editor-grid.serie-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
 /* Vorschau der Belegeditoren (#357): angeheftet als zweite Spalte, sonst hat das Formular die volle Breite. Die
    Mindestbreiten sind FORM_MIN_WIDTH und PREVIEW_MIN_WIDTH aus lib/vorschau.ts; darunter bietet der Editor kein Anheften an */
 /* clip statt hidden: kein Scrollbereich, die Vorschau bleibt sticky; die Fahrt von rechts zieht die Seite nicht in die Breite */
@@ -1521,7 +1525,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-header > .griff-platz { display: none; }
 /* Ohne Fläche kein Innenabstand: Art.-Nr., Überschrift und „Position hinzufügen“ stehen in einer Flucht mit „Positionen“,
    die Punkte des Griffs wie das „+“ der leisen Knöpfe auf derselben Kante, die Mülleimer am rechten Rand der Karte (#355) */
-.positionen-beleg-rahmen .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 0; }
+.positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) { padding: 0; border-top: 0; }
 .positionen-beleg-rahmen .line-header > :first-child:not(:empty, .line-number) { margin-left: calc((16px - var(--control-h)) / 2); margin-right: calc((24px - var(--control-h)) / 2); }
 .line-row.with-discount .line-title { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr); align-items: start; }
 .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr) minmax(11em, 16em); }
@@ -1533,7 +1537,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Knöpfe der Position: ⋯, dann der Mülleimer */
 .line-row.with-discount { grid-template-columns: minmax(0, 1fr); }
 .line-row.with-discount > .line-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.line-row.head > .line-main { display: none; }
 .line-zahlen { display: grid; grid-template-columns: minmax(132px, 1.3fr) minmax(96px, 1fr) minmax(84px, 0.7fr) minmax(80px, 0.8fr) minmax(96px, 1fr); gap: 8px; align-items: center; }
 /* Zwei Felder in einem Rahmen (ComboField), etwa Menge und Einheit: Die innere Kante teilen sie, das Feld mit Fokus liegt oben */
 .combo-field { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
@@ -1582,9 +1585,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-row.line-subtotal-row > .line-subtotal { grid-row: 2; grid-column: 1 / -1; padding: 0 var(--betrag-einzug) 0 0; border-top: 0; }
 @media (pointer: fine) { .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { --control-h: 28px; } }
 .positionen-beleg-rahmen:is([data-breite="breit"], [data-breite="mittel"]) .line-net-value { display: flex; flex-direction: column; align-items: flex-end; }
-/* Rechnung und Angebot: Eine Position hat keine Fläche, die Linie mit ihrer Nummer trennt sie von der vorigen. Breit steht
-   sie in einer Reihe; die Beschreibung reicht dort unter den Zahlen bis zum Betrag, wie auf dem Blatt, aber nicht unter die Knöpfe */
-.positionen-beleg-rahmen .line-row.with-discount:not(.head, .line-group-head, .line-subtotal-row) { padding: 0 0 4px; border-radius: 0; background: none; --control-border: inherit; }
+/* Eine Position hat keine Fläche, die Linie mit ihrer Nummer trennt sie von der vorigen. Breit steht sie in einer Reihe;
+   die Beschreibung reicht dort unter den Zahlen bis zum Betrag, wie auf dem Blatt, aber nicht unter die Knöpfe */
+.positionen-beleg-rahmen .line-row.with-discount:not(.line-group-head, .line-subtotal-row) { padding: 0 0 4px; border-top: 0; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-title > .line-unter-name { margin-right: calc(-1 * (var(--zahlen-ohne-knoepfe) + 16px)); }
 /* Schmal mit Namen: Menge mit Einheit, Einzelpreis, USt und Rabatt in einer Reihe, dahinter die Knöpfe; der Betrag
    darunter rechtsbündig unter dem Rabatt */
@@ -1604,6 +1607,12 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(2) { grid-column: span 2; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(3) { grid-column: 1 / span 3; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(4) { grid-column: span 3; }
+/* Serie und Auftragsbestätigung haben keinen Rabatt: eine Spalte weniger, der Betrag schmal und am Handy in eigener Zeile */
+.positionen-beleg-rahmen[data-breite="breit"]:has(.line-zahlen-ohne-rabatt) { --zahlen-ohne-knoepfe: 508px; }
+.positionen-beleg-rahmen[data-breite="breit"] .line-zahlen-ohne-rabatt { grid-template-columns: 160px 120px 84px 120px; }
+.positionen-beleg-rahmen[data-breite="mittel"] .line-zahlen-ohne-rabatt { grid-template-columns: minmax(160px, 184px) minmax(96px, 1fr) minmax(84px, 0.7fr) minmax(120px, 1fr); }
+.positionen-beleg-rahmen[data-breite="schmal"] .line-zahlen-ohne-rabatt { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.8fr); }
+.positionen-beleg-rahmen:is([data-breite="schmal"], [data-breite="handy"]) .line-row .line-zahlen-ohne-rabatt > .line-net { grid-row: auto; grid-column: 1 / -1; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > .line-net { grid-column: 1 / -1; }
 /* Fremde Währung: Der Code im Preisfeld („CHF“) nimmt 44 px; ein Drittel der Reihe bliebe bei 320 px für den Betrag zu
    schmal. Menge und Einheit dann allein in der ersten Reihe, Preis und USt halb, Rabatt darunter */
@@ -1626,10 +1635,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-row.with-discount .line-title > .line-unter-name { grid-column: -2 / -1; }
 .line-row .line-title > .line-unter-name:empty { display: none; }
 .line-unter-name > .line-add { margin-left: -8px; }
-/* Griff zum Verschieben vorn in der Zeile (#358): Ziehen verschiebt, ein Klick öffnet „Nach oben“/„Nach unten“ (useSortableList) */
-.line-row .line-title.with-griff { --griff-spalte: 40px; }
-/* Nummer im Angebot (1, 1a) und gegliedert (2.1a, #2259), wie die Spalte „Pos.“ im PDF (#358) */
-.line-row .line-title.with-nummer { --nummer-spalte: 3em; }
 .line-number { align-self: center; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Kopfzeile einer Gruppe (#2259): Griff, Nummer und Überschrift in einer Reihe; die Zwischensumme als letzte Zeile der Gruppe */
 .line-row.line-group-head { display: flex; align-items: center; gap: 8px; }
@@ -1651,8 +1656,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .line-row input, .line-row select { min-height: var(--control-h); padding: 0 8px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); width: 100%; min-width: 0; }
 /* Zahlen in der Schrift des Formulars, rechtsbündig mit gleich breiten Ziffern */
 .line-row input.num { font-family: var(--sans); font-size: 14px; font-variant-numeric: tabular-nums; }
-/* Fehler je Feld der Position untereinander unter der Zeile (LineMessages) */
-.line-row > .line-errors { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
 /* Gliederung (#2084): Überschrift als Feld über der Position, Hinweis und Zwischensumme darunter; der Betrag der
    Zwischensumme steht unter dem Betrag der Position */
 .line-row > .line-heading { grid-column: 1 / -1; font-weight: 600; }
@@ -1660,12 +1663,6 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Angebot (#358): Alternativen eingerückt unter ihrer Hauptposition; was nicht zur Summe zählt, gedämpft und kursiv,
    dazu ein Text, damit es nicht nur an der Farbe hängt (WCAG 1.4.1) */
 .line-row.line-alternative { margin-left: 32px; }
-/* Jede Position als leicht getönte Fläche (#2343), aus Schrift und Karte gemischt: hell etwas dunkler, dunkel etwas heller
-   als die Karte. Auf der Fläche und dem Kopf einer Gruppe mischt sich Schrift in den Rahmen der Felder, damit er 3 : 1 hält
-   (theme-kontrast.test.ts). Überschrift, Zwischensumme und Spaltenkopf stehen ohne Fläche und Linie auf der Karte. */
-.line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 12px; border-top: 0; border-radius: 8px; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
-.line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 12px; border-top: 0; }
-.line-row.line-group-head, .line-row.line-subtotal-row { padding-block: 0; }
 /* Gruppe (#2259): Der Rahmen von der Überschrift bis zur Zwischensumme zeigt, was der Griff der Überschrift mitnimmt. Er
    erscheint erst beim Zeigen auf die Überschrift, bei Fokus darin und beim Ziehen (LineRows, #355); als Linie
    außerhalb der Blöcke, damit dabei nichts springt. Die Blöcke stehen 12px auseinander: je Seite 6px Linie dazwischen */
@@ -1697,30 +1694,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Rand (1 px) und Innenabstand (8 px) eines Felds: Beträge stehen bündig mit dem Text in den Feldern darüber */
 .line-row { --betrag-einzug: 9px; }
 .line-row .line-net { align-items: flex-end; padding: 0 var(--betrag-einzug); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.line-row.head { padding: 0 0 6px; padding-inline: 12px; border-top: 0; font-size: 13px; color: var(--muted); }
-/* Kopfzeile bündig mit dem Text in den Feldern: Rand (1px) und Innenabstand (8px) */
-.line-row.head > div:not(.line-main, .line-zahlen), .line-row.head .line-zahlen > div { padding: 0 var(--betrag-einzug); }
-.line-row.head .num { text-align: right; font-family: var(--sans); font-size: 13px; }
 .line-actions { display: flex; gap: 8px; justify-content: flex-end; }
 /* Unvollständige Position: Ihr Betrag zählt noch nicht zur Summe */
 .line-row .line-net.line-net-offen { font-weight: 400; color: var(--muted); }
 @media (max-width: 720px) {
-  /* Handy: zwei Spalten, jedes Feld mit seinem Namen darüber; der Betrag sieht aus wie die Felder daneben */
-  .line-row:not(.with-discount) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 10px; }
-  .line-row.head:not(.with-discount) { display: none; }
-  .line-row:not(.with-discount) .line-cell-label { display: block; }
-  .line-row:not(.with-discount) > .line-net { align-items: stretch; padding: 0; }
-  .line-row:not(.with-discount) .line-net-value { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; min-height: var(--control-h); }
-  .line-row > .line-actions { align-self: end; }
   .line-row > .line-subtotal { padding-right: 0; padding-left: 0; }
   .line-row.line-alternative { margin-left: 16px; }
-  /* Am Handy weniger Innenabstand, damit die Bezeichnung in Fläche und Rahmen lesbar breit bleibt */
-  .line-row:not(.head, .line-group-head, .line-subtotal-row) { padding: 8px; }
   .sortable-block { --gruppe-rand: 8px; }
-  .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 8px; }
-  .line-row:is(.line-optional, .line-alternative) > .line-net { text-align: left; }
-  .line-row > .line-title, .line-row > .line-title.with-kind { grid-template-columns: var(--griff-spalte) var(--nummer-spalte) 6.5em minmax(0, 1fr); }
-  .line-row > .line-title.with-kind > .line-kind { grid-column: 1 / -1; }
 }
 textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--control-border); border-radius: 8px; color: var(--ink); background-color: var(--surface); resize: vertical; min-height: 72px; }
 /* Ein Feld mit Fehler hat den Rahmen in --danger-ink, gleich welches Bauteil (DESIGN.md › Felder); die Meldung am Feld
@@ -2098,12 +2078,14 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
+.editor-kopf-grid[data-breite="breit"] > .ek-halb { grid-column: span 3; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
    stehen. Die Karte ist so breit wie das Fenster minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Bei 594 bis 599 und
    861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr) springt sie nach der Messung um */
 @media (min-width: 600px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
+  .editor-kopf-grid:not([data-breite]) > .ek-halb { grid-column: span 3; }
 }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

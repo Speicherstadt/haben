@@ -1,4 +1,4 @@
-import { formatEuro, keepLayout, LINE_DESCRIPTION_MAX, priceBundles } from "@haben/core";
+import { formatEuro, LINE_DESCRIPTION_MAX } from "@haben/core";
 import { useId } from "react";
 import type { ActionMenuItem } from "./MoreActionsMenu.tsx";
 
@@ -81,47 +81,11 @@ export function LineSubtotal({ amount, format = formatEuro }: { amount: number |
   );
 }
 
-/** Was aloneInBundle von einer Position im Editor braucht */
-interface BundleInput {
-  taxRate: number;
-  unitPrice: number;
-  hidePrice: boolean;
-  heading?: string;
-  subtotalAfter?: boolean;
-  /** Unvollständige Positionen fallen beim Speichern weg (keepLayout) */
-  valid: boolean;
-}
-
-/** Indizes der Positionen, die in der E-Rechnung allein in ihrer Pauschale stehen; dort steht ihr Betrag */
-export function aloneInBundle(lines: readonly BundleInput[]): Set<number> {
-  // Wie beim Speichern: ohne unvollständige Positionen, deren Überschrift und Zwischensumme gehen weiter
-  const kept = keepLayout(
-    lines.map((line, index) => ({ ...line, index })),
-    (line) => line.valid,
-  );
-  const bundles = priceBundles(kept, (line) => line.hidePrice);
-  return new Set(bundles.filter((bundle) => bundle.lines.length === 1).map((bundle) => kept[bundle.lines[0]!]!.index));
-}
-
-/**
- * Hinweis an einer Position mit ausgeblendetem Preis. In der E-Rechnung einer Rechnung steht sie in einer Pauschale
- * (priceBundles in packages/core); steht sie dort allein, nennt die Pauschale ihren Betrag
- */
-export function LineHiddenPrice({ quote, alone }: { quote: boolean; alone: boolean }) {
-  return <p className="line-note small muted">{quote ? "Preis ausgeblendet." : `Preis ausgeblendet. ${preisHinweis(alone)}`}</p>;
-}
-
 /**
  * Unter „Preis ausblenden“ im Menü der Rechnung: kurz, gilt für eine allein und für mehrere ohne Preis (priceBundles); die
  * Einzelheiten je Steuersatz stehen in der Doku. Beim Einblenden steht nichts darunter (#355)
  */
 export const PREIS_AUSBLENDEN_HINWEIS = "Die E-Rechnung (XML) fasst Positionen ohne Preis bis zur nächsten Überschrift oder Zwischensumme zusammen.";
-
-/** Was die E-Rechnung (XML) zu einer Position ohne Preis nennt; `alone`: Sie steht allein in ihrer Pauschale */
-export const preisHinweis = (alone: boolean) =>
-  alone
-    ? "Die E-Rechnung (XML) nennt ihren Betrag: Ihre Pauschale (bis zur nächsten Überschrift oder Zwischensumme, je Steuersatz) hat nur sie."
-    : "Die E-Rechnung (XML) nennt nur die Pauschale der Positionen ohne Preis bis zur nächsten Überschrift oder Zwischensumme, je Steuersatz.";
 
 /**
  * Schalter „gegliedert nummerieren“ (#2259), je Beleg; nur sichtbar, solange es eine Überschrift gibt. Aus bleibt es bei

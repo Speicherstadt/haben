@@ -21,9 +21,9 @@ export const ABSCHNITT_ID = {
 } as const;
 
 /** Kurznamen der E-Rechnungsformate für die Überschrift; die Auswahl nennt sie ausführlich (`FORMAT_LABEL`) */
-const FORMAT_KURZ: Record<InvoiceFormat, string> = { zugferd: "ZUGFeRD", "xrechnung-cii": "XRechnung (CII)", "xrechnung-ubl": "XRechnung (UBL)" };
+export const FORMAT_KURZ: Record<InvoiceFormat, string> = { zugferd: "ZUGFeRD", "xrechnung-cii": "XRechnung (CII)", "xrechnung-ubl": "XRechnung (UBL)" };
 
-const ZAHLUNGSART = { ueberweisung: "Überweisung", lastschrift: "SEPA-Lastschrift", bereits_bezahlt: "Bereits bezahlt" } as const;
+export const ZAHLUNGSART = { ueberweisung: "Überweisung", lastschrift: "SEPA-Lastschrift", bereits_bezahlt: "Bereits bezahlt" } as const;
 
 /** Was gesetzt ist, mit Komma getrennt; Leeres fällt weg */
 const liste = (teile: readonly (string | false | null | undefined)[]) => teile.filter(Boolean).join(", ");

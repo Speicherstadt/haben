@@ -162,6 +162,8 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
   for (const counter of [2, 3]) {
     await page.getByRole("link", { name: "Neue Auftragsbestätigung" }).click();
     await kundeWaehlen(page);
+    // Die Bestellnummer steht eingeklappt unter „Bestellung“ (#355)
+    await editorAbschnittOeffnen(page, "Bestellung");
     await page.getByLabel("Bestellnummer (optional)").fill(`TEST-AUFTRAG-${counter}`);
     await bezeichnungFeld(page, 1).fill("Bausatz Beta");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("25");
@@ -1934,7 +1936,7 @@ test("Kopieren mit Fehler im Entwurf: der Fokus steht auf dem Feld mit Fehler, n
 
 test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  const bezeichnung = page.getByLabel("Bezeichnung", { exact: true });
+  const bezeichnung = page.getByLabel("Name der Vorlage", { exact: true });
   await bezeichnung.fill("Wartung Sperre");
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Wartung");
@@ -1956,7 +1958,7 @@ test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalt
 test("Wiederkehrende Rechnung: Kurz nacheinander gespeichert, baut sich das Formular jedes Mal neu auf (#1804)", async () => {
   // Die Vorlage aus dem Test davor
   await kurzNacheinanderSpeichern({
-    feld: page.getByLabel("Bezeichnung", { exact: true }),
+    feld: page.getByLabel("Name der Vorlage", { exact: true }),
     speichern: page.getByRole("button", { name: "Speichern", exact: true }),
     texte: ["Wartung eins", "Wartung zwei", "Wartung drei"],
   });
@@ -1964,9 +1966,9 @@ test("Wiederkehrende Rechnung: Kurz nacheinander gespeichert, baut sich das Form
 
 test("Wiederkehrende Rechnung: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Vorlage aus den Tests davor
-  await fokusNachFehlschlag(page, page.getByLabel("Bezeichnung", { exact: true }));
-  // Die Vorlage gehört nur diesen drei Tests
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await fokusNachFehlschlag(page, page.getByLabel("Name der Vorlage", { exact: true }));
+  // Die Vorlage gehört nur diesen drei Tests; Löschen steht im Menü ⋯ des Kopfs (#355)
+  await editorMenue(page, "Vorlage löschen");
   await bestaetigen(page, "Vorlage löschen");
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend(?:\?.*)?$/);
 });
@@ -1974,16 +1976,16 @@ test("Wiederkehrende Rechnung: Speichern schlägt fehl, der Fokus steht danach w
 test("Wiederkehrende Rechnung: Leistungszeitraum bis zum Rechnungsmonat, die Vorschau nennt das abgelaufene Quartal (#2516)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Nächste Rechnung am").fill("2026-12-31");
-  await page.getByLabel("Intervall").selectOption({ label: "vierteljährlich" });
+  await pickOption(page.getByLabel("Intervall", { exact: true }), "vierteljährlich");
   const zeitraum = page.getByLabel("Leistungszeitraum", { exact: true });
-  await zeitraum.selectOption({ label: "Bis zum Rechnungsmonat (die Monate bis einschließlich Rechnungsmonat)" });
+  await pickOption(zeitraum, "Bis zum Rechnungsmonat");
   await bezeichnungFeld(page, 1).fill("Wartung {quartal} {jahr}");
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 01.10.2026 – 31.12.2026");
   await expect(vorschau.getByRole("listitem").first()).toHaveText("Wartung Q4 2026");
   // Bei Wochen heißt derselbe Modus nach dem Rechnungsdatum und endet an ihm
-  await page.getByLabel("Intervall").selectOption({ label: "alle 2 Wochen" });
-  await expect(zeitraum.locator("option:checked")).toHaveText("Bis zum Rechnungsdatum (die Tage bis einschließlich Rechnungsdatum)");
+  await pickOption(page.getByLabel("Intervall", { exact: true }), "alle 2 Wochen");
+  await expect(zeitraum).toHaveText("Bis zum Rechnungsdatum");
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 18.12.2026 – 31.12.2026");
 });
 

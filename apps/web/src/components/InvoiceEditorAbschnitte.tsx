@@ -1,17 +1,16 @@
 import { TAX_TREATMENTS, vatTerritory } from "@haben/core";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FORMAT_OPTIONEN, VARIANT_TITLE } from "../lib/invoice.ts";
-import type { DraftInput } from "../server/modules/rechnungen/index.ts";
-import { Accordion } from "./Accordion.tsx";
+import type { ReactNode } from "react";
+import { VARIANT_TITLE } from "../lib/invoice.ts";
+import { Accordion, useAbschnitteHalten } from "./Accordion.tsx";
 import { ArbeitskostenField } from "./ArbeitskostenField.tsx";
 import { DeliveryAddressFields } from "./DeliveryAddressFields.tsx";
 import { Field } from "./Field.tsx";
-import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { InvoiceEditorPlan } from "./InvoiceEditorPlan.tsx";
 import { ABSCHNITT_ID, bezugKurz, dokumentKurz, steuerKurz, zahlungKurz } from "./invoice-editor-abschnitte.ts";
 import { AttachmentsInEInvoiceField, InvoiceCurrencyFields, InvoiceVariantFields, TERRITORY_HINT_ID } from "./InvoiceEditorDetails.tsx";
 import { InvoicePaymentFields, InvoiceTaxFields } from "./InvoiceEditorFields.tsx";
-import { FORMAT_HINT } from "./InvoiceEditorHinweise.tsx";
+import { InvoiceFormatField } from "./InvoiceFormatField.tsx";
 import { OrderReferenceFields } from "./OrderReferenceFields.tsx";
 import { PropertyRetentionField } from "./PropertyRetentionField.tsx";
 import { Select } from "./Select.tsx";
@@ -28,7 +27,7 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
   const { arbeitskostenAusweisen, attachmentsInEInvoice, bankverbindungen, contact, delivery, editable, error, format, kind, language } = editor;
   const { propertyRetention, quote, references, setArbeitskostenAusweisen, setAttachmentsInEInvoice, setDelivery, setFormat } = editor;
   const { setLanguage, setPropertyRetention, setReferences, touch } = editor;
-  const { abschnitt, nachlauf } = useAbschnitteHalten(editor);
+  const { abschnitt, nachlauf } = useAbschnitteHalten((id: Abschnitt) => editor.abschnitt(id), ABSCHNITT_ID);
   const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz) ? TERRITORY_HINT_ID : undefined;
   const kurz = abschnitteKurz(editor);
   return (
@@ -65,19 +64,7 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
       <EinklappAbschnitt titel={quote ? "Sprache" : "Rechnungsart, E-Rechnung und Sprache"} kurz={kurz.dokument} ebene={2} {...abschnitt("dokument")}>
         <Raster>
           <InvoiceVariantFields editor={editor} />
-          {!quote && (
-            <Field label="E-Rechnungsformat" hint={FORMAT_HINT} style={{ gridColumn: "1 / -1" }}>
-              {(control) => (
-                <Select
-                  {...control}
-                  name="format"
-                  value={format}
-                  options={FORMAT_OPTIONEN}
-                  onChange={(value) => touch(setFormat)(value as DraftInput["format"])}
-                />
-              )}
-            </Field>
-          )}
+          {!quote && <InvoiceFormatField value={format} onChange={touch(setFormat)} style={{ gridColumn: "1 / -1" }} />}
           {!quote && <AttachmentsInEInvoiceField checked={attachmentsInEInvoice} onChange={touch(setAttachmentsInEInvoice)} />}
           <Field
             label="Sprache"
@@ -106,49 +93,6 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
 }
 
 const Raster = ({ children }: { children: ReactNode }) => <div className="form-grid">{children}</div>;
-
-/**
- * Die angeklickte Zeile bleibt unter der Maus: Wächst oder schrumpft die Seite beim Umschalten, gleicht das Rollen den Versatz
- * aus. Am Seitenende reicht Rollen nicht, wenn ein Abschnitt zuklappt und die Seite kürzer wird: Dann hält freier Platz unter
- * der Karte (`nachlauf`) die Zeile an ihrer Stelle; er verschwindet wieder, sobald er unter dem Bildrand liegt.
- */
-function useAbschnitteHalten(editor: InvoiceEditorModel) {
-  const halten = useRef<{ zeile: HTMLElement; oben: number } | null>(null);
-  const [nachlauf, setNachlauf] = useState(0);
-  // Nach jedem Bild, nicht nur nach einem Wechsel von offen und zu: Auch ein Fehler, der einen Abschnitt aufklappt, verschiebt;
-  // ohne gemerkte Zeile kehrt der Effekt gleich zurück
-  useLayoutEffect(() => {
-    const gehalten = halten.current;
-    if (!gehalten) return;
-    const versatz = () => gehalten.zeile.getBoundingClientRect().top - gehalten.oben;
-    if (versatz() !== 0) window.scrollBy(0, versatz());
-    const rest = versatz();
-    if (rest > 0.5) setNachlauf((bisher) => bisher + rest);
-    else halten.current = null;
-  });
-  useEffect(() => {
-    if (nachlauf === 0) return;
-    const kuerzen = () => {
-      const frei = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-      if (frei > 0 && !halten.current) setNachlauf((bisher) => Math.max(0, bisher - frei));
-    };
-    window.addEventListener("scroll", kuerzen, { passive: true });
-    return () => window.removeEventListener("scroll", kuerzen);
-  }, [nachlauf]);
-  const abschnitt = (id: Abschnitt): Aufklappen & { id: string } => {
-    const { offen, onOffen } = editor.abschnitt(id);
-    return {
-      id: ABSCHNITT_ID[id],
-      offen,
-      onOffen: (neu: boolean) => {
-        const zeile = document.getElementById(ABSCHNITT_ID[id])?.closest("summary");
-        if (zeile) halten.current = { zeile, oben: zeile.getBoundingClientRect().top };
-        onOffen(neu);
-      },
-    };
-  };
-  return { abschnitt, nachlauf };
-}
 
 /** Was in den Abschnitten gesetzt ist, für ihre Überschriften */
 function abschnitteKurz(editor: InvoiceEditorModel): Record<Exclude<Abschnitt, "plan">, string> {
