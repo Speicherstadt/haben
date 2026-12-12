@@ -214,6 +214,18 @@ describe("Alle Quellen des Laufs aus fremder Hand (Sicherheitsprüfung Runde 3)"
     expect(ausserBefehlen(e)).toEqual([]);
   });
 
+  it("schleust über den Pfad eines Blatts ohne Finanzamt keinen Befehl neben die Warnung (#2988)", async () => {
+    const pfad = `worksheets/x\n::error title=Angriff::eingeschleust ${ANGRIFF}`;
+    const xlsx = zip({
+      "xl/sharedStrings.xml": bytes("<sst></sst>"),
+      "xl/_rels/workbook.xml.rels": bytes(`<Relationships><Relationship Id="rId1" Target="${pfad}"/></Relationships>`),
+      [`xl/${pfad}`]: bytes("<worksheet><sheetData></sheetData></worksheet>"),
+    });
+    const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));
+    expect(e.warnungen).toEqual([expect.stringContaining(`Keine Finanzämter in xl/${pfad}`)]);
+    expect(ausserBefehlen(e)).toEqual([]);
+  });
+
   it("schleust über einen Titel aus dem DATEV-Shop keinen Befehl in die Liste der Issues", () => {
     // So gibt main() die Liste aus (pruefen.ts, nach issuesAbgleichen); main selbst ist nicht exportiert
     const zeilen = [`DATEV-Kontenrahmen SKR03: neue Ausgabe (Januar 2027 ${ANGRIFF}) [jahreswerte:datev-skr03]: Issue angelegt`];

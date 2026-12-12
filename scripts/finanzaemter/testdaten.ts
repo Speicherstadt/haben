@@ -2,7 +2,8 @@
  * Kleine Finanzamtsdaten.xlsx für die Tests, im Aufbau der Datei von ELSTER (Stand 01.09.2026): je Land ein Blatt mit
  * Kopfzeile und den Spalten Finanzamtsnummer, Finanzamtsname, ÄnderungsInformationen, alle Zellen als Verweis auf
  * xl/sharedStrings.xml; die alte Fassung eines geänderten Finanzamts trägt „(alt)“ an der Nummer. Das letzte Blatt
- * „Allg. Information“ nennt den Datenstand. Das Zip baut die Testhilfe aus packages/import: scripts/ ist kein Workspace,
+ * „Allg. Information“ nennt den Datenstand. Jede Zelle trägt ihre Adresse (`r="B1"`); eine leere Zelle (`null`) fehlt im
+ * XML wie bei Excel. Das Zip baut die Testhilfe aus packages/import: scripts/ ist kein Workspace,
  * und mit `linker = "isolated"` (bunfig.toml) sieht es fflate nur über ein Paket, das es mitbringt.
  */
 import { zip } from "../../packages/import/src/sevdesk/export/testzip.ts";
@@ -18,10 +19,12 @@ const xml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 /** Die xlsx aus Blättern mit Zeilen und Zellen */
-export function finanzamtsdaten(...blaetter: string[][][]): Uint8Array<ArrayBuffer> {
-  const texte = [...new Set(blaetter.flat(2))];
-  const zeile = (zellen: string[], r: number) => `<row r="${r}">${zellen.map((z) => `<c t="s"><v>${texte.indexOf(z)}</v></c>`).join("")}</row>`;
-  const blatt = (zeilen: string[][]) => `<worksheet><sheetData>${zeilen.map((z, i) => zeile(z, i + 1)).join("")}</sheetData></worksheet>`;
+export function finanzamtsdaten(...blaetter: (string | null)[][][]): Uint8Array<ArrayBuffer> {
+  const texte = [...new Set(blaetter.flat(2))].filter((t) => t !== null);
+  const zelle = (z: string | null, spalte: number, r: number) =>
+    z === null ? "" : `<c r="${String.fromCharCode(65 + spalte)}${r}" t="s"><v>${texte.indexOf(z)}</v></c>`;
+  const zeile = (zellen: (string | null)[], r: number) => `<row r="${r}">${zellen.map((z, spalte) => zelle(z, spalte, r)).join("")}</row>`;
+  const blatt = (zeilen: (string | null)[][]) => `<worksheet><sheetData>${zeilen.map((z, i) => zeile(z, i + 1)).join("")}</sheetData></worksheet>`;
   const beziehungen = [
     '<Relationship Id="rId1" Target="sharedStrings.xml"/>',
     ...blaetter.map((_, i) => `<Relationship Id="rId${i + 2}" Target="worksheets/sheet${i + 1}.xml"/>`),

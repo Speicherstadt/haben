@@ -38,12 +38,16 @@ function blaetter(lesen: (pfad: string) => string): { pfad: string; zeilen: stri
 
 const KOPFZEILE = ["Finanzamtsnummer", "Finanzamtsname", "ÄnderungsInformationen"] as const;
 
+/** Der Datenstand aus der ersten Spalte eines Blatts („Allg. Information“), sonst undefined */
+const standIn = (zeilen: string[][]) =>
+  zeilen.map(([zelle]) => /^Dokumentation erzeugt mit Daten vom (\d{2}\.\d{2}\.\d{4})/.exec(zelle ?? "")?.[1]).find(Boolean);
+
 /**
  * Die Zeilen eines Blatts, die ein Finanzamt sind (Nummer mit vier Ziffern vorn). Nummer, Name und Änderung stehen nach
  * der Kopfzeile in den ersten drei Spalten. Jede Zeile mit einer Zelle „Finanzamtsnummer“ muss mit dieser Kopfzeile
- * beginnen, und ein Blatt mit Finanzämtern braucht eine; sonst ein Fehler statt falscher Namen. Ein Blatt ohne Nummer vorn
- * liefert nichts, auch mit passender Kopfzeile, etwa wenn die Zelle über einer neuen ersten Spalte leer ist: Sie fehlt im
- * XML, und `blaetter` liest das Attribut `r` nicht.
+ * beginnen, und ein Blatt mit Finanzämtern braucht eine; sonst ein Fehler statt falscher Namen. Jedes Blatt außer dem mit
+ * dem Datenstand muss Finanzämter haben; sonst ein Fehler, statt dass die Finanzämter eines Blatts still wegfallen, dessen
+ * Nummer nicht mehr vorn steht.
  */
 function finanzaemterDesBlatts({ pfad, zeilen }: { pfad: string; zeilen: string[][] }): string[][] {
   const finanzaemter = zeilen.filter(([nummer]) => /^\d{4}$/.test(nummer ?? ""));
@@ -52,6 +56,7 @@ function finanzaemterDesBlatts({ pfad, zeilen }: { pfad: string; zeilen: string[
   if ((finanzaemter.length > 0 && koepfe.length === 0) || !koepfe.every(passt)) {
     throw new Error(`Kopfzeile in ${pfad} ist nicht ${KOPFZEILE.join(", ")}`);
   }
+  if (finanzaemter.length === 0 && !standIn(zeilen)) throw new Error(`Keine Finanzämter in ${pfad} gefunden (Finanzamtsnummer in der ersten Spalte)`);
   return finanzaemter;
 }
 
@@ -64,11 +69,7 @@ export function leseFinanzamtsliste(xlsx: Uint8Array): Finanzamtsliste {
     return new TextDecoder().decode(datei);
   };
   const gelesen = blaetter(lesen);
-  const stand =
-    gelesen
-      .flatMap(({ zeilen }) => zeilen)
-      .map(([zelle]) => /^Dokumentation erzeugt mit Daten vom (\d{2}\.\d{2}\.\d{4})/.exec(zelle ?? "")?.[1])
-      .find(Boolean) ?? "";
+  const stand = gelesen.map(({ zeilen }) => standIn(zeilen)).find(Boolean) ?? "";
   const eintraege = gelesen
     .flatMap(finanzaemterDesBlatts)
     .filter(([, name, aenderung]) => name && aenderung !== "GELOESCHT")

@@ -148,4 +148,18 @@ describe("Finanzamtsliste", () => {
     expect(e.befunde.map((b) => b.titel)).toEqual([]);
     expect(e.warnungen).toEqual([expect.stringMatching(new RegExp(`^Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar \\(.+\\)$`))]);
   });
+
+  it("macht aus einem Blatt ohne Finanzamt eine Warnung, keinen Befund (#2988)", async () => {
+    // Sonst meldete der Befund die Finanzämter dieses Blatts als entfallen
+    const bytes = finanzamtsdaten(
+      [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"], ["1020", "Merzig", "KEIN_DELTA"]],
+      [["Saarland", "1030", "Neunkirchen", "KEIN_DELTA"]],
+      allgemein("01.12.2026"),
+    );
+    const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: { status: 200, bytes } }));
+    expect(e.befunde.map((b) => b.titel)).toEqual([]);
+    expect(e.warnungen).toEqual([
+      `Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar (Keine Finanzämter in xl/worksheets/sheet2.xml gefunden (Finanzamtsnummer in der ersten Spalte))`,
+    ]);
+  });
 });
