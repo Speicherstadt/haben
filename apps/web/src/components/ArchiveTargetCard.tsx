@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../lib/format.ts";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { useAction, type Notice } from "../lib/use-action.ts";
 import { deliverArchiveNow, removeArchiveTarget, saveArchiveTargetFn } from "../server/functions/ablage.ts";
 import type { archiveTargetOverview } from "../server/modules/ablage/index.ts";
@@ -9,6 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 
 type Data = Awaited<ReturnType<typeof archiveTargetOverview>>;
 
@@ -134,6 +136,8 @@ function TargetFileInputs({ target: t }: { target: Target }) {
 /** Feste Zusatzfelder mit Platzhaltern, etwa ein Titel aus Art und Nummer */
 function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onChange: (fields: Extra[]) => void; platzhalter: Data["platzhalter"] }) {
   const update = (key: number, patch: { name?: string; value?: string }) => onChange(fields.map((f) => (f.key === key ? { ...f, ...patch } : f)));
+  // Der Server nennt die Platzhalter, die er beim Senden einsetzt (PLATZHALTER in ablage/senden.ts)
+  const placeholders: PlaceholderGroup[] = [{ label: "Rechnung", items: Object.entries(platzhalter).map(([key, label]) => ({ key, label })) }];
   return (
     <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }} aria-describedby="ablage-felder-hint">
       <legend style={{ padding: 0, marginBottom: 8, fontWeight: 600 }}>Zusatzfelder</legend>
@@ -142,11 +146,11 @@ function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onCha
           <Field label={`Feld ${index + 1}: Name`} style={{ flex: "1 1 140px" }}>
             {(control) => <input {...control} value={field.name} placeholder="title" onChange={(e) => update(field.key, { name: e.target.value })} />}
           </Field>
-          <Field label={`Feld ${index + 1}: Wert`} style={{ flex: "2 1 220px" }}>
+          <PlaceholderField label={`Feld ${index + 1}: Wert`} placeholders={placeholders} value={field.value} style={{ flex: "2 1 220px" }}>
             {(control) => (
-              <input {...control} value={field.value} placeholder="{art} {nummer}" onChange={(e) => update(field.key, { value: e.target.value })} />
+              <input {...asCombobox(control)} value={field.value} placeholder="{art} {nummer}" onChange={(e) => update(field.key, { value: e.target.value })} />
             )}
-          </Field>
+          </PlaceholderField>
           <button
             type="button"
             className="btn btn-ghost btn-icon btn-danger"
@@ -170,14 +174,7 @@ function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onCha
         </p>
       )}
       <span id="ablage-felder-hint" className="small muted">
-        Platzhalter im Wert:{" "}
-        {Object.entries(platzhalter).map(([key, label], i) => (
-          <span key={key}>
-            {i > 0 && ", "}
-            <code>{`{${key}}`}</code> {label}
-          </span>
-        ))}
-        .
+        Platzhalter wie {"{art}"} oder {"{nummer}"} im Wert setzt Haben beim Senden ein.
       </span>
     </fieldset>
   );

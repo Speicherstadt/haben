@@ -2,7 +2,6 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
-import { ScrollTable } from "../../../components/ScrollTable.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { getDeliveryNoteList } from "../../../server/functions/delivery-notes.ts";
@@ -69,49 +68,33 @@ function DeliveryNotesPage() {
             </Link>
           </p>
         ) : (
-          <ScrollTable className="report-table" aria-label="Lieferscheine">
-            <thead>
-              <tr>
-                <th>Nummer</th>
-                <th>Kunde</th>
-                <th>Lieferdatum</th>
-                <th>Auftragsbestätigung</th>
-                <th>Status</th>
-                <th>PDF</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((row) => (
-                <tr key={row.id}>
-                  {/* Nummern brechen nicht am Bindestrich um; am Handy rollt die Tabelle */}
-                  <th scope="row" className={row.number ? "mono" : undefined} style={{ whiteSpace: "nowrap" }}>
-                    <Link to="/lieferscheine/$id" params={{ id: row.id }}>
-                      {row.number ?? (row.replacesNumber ? `Korrektur zu ${row.replacesNumber}` : "Ohne Nummer")}
-                    </Link>
-                  </th>
-                  <td>{row.customer}</td>
-                  <td>{formatDate(row.deliveryDate)}</td>
-                  <td className="mono" style={{ whiteSpace: "nowrap" }}>
-                    <Link to="/auftragsbestaetigungen/$id" params={{ id: row.confirmationId }}>
-                      {row.confirmationNumber}
-                    </Link>
-                  </td>
-                  <td>
-                    <BillingStatus cancelled={row.cancelled !== null} replaced={row.replacedBy !== null} final={row.status === "final"} />
-                  </td>
-                  <td>
-                    {row.number ? (
-                      <a href={`/api/dokument/lieferschein/${row.id}?download`} aria-label={`PDF herunterladen für ${row.number}`}>
-                        PDF herunterladen
-                      </a>
-                    ) : (
-                      "–"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </ScrollTable>
+          <div className="table">
+            <div className="table-row head invoice-cols">
+              <div>Nummer</div>
+              <div>Kunde</div>
+              <div>Lieferdatum</div>
+              <div>Auftrags&shy;bestätigung</div>
+              <div>Status</div>
+            </div>
+            {data.map((row) => (
+              <Link key={row.id} to="/lieferscheine/$id" params={{ id: row.id }} className="table-row invoice-cols">
+                <div className="mono small">{row.number ?? "–"}</div>
+                <div>
+                  {row.customer}
+                  {!row.number && row.replacesNumber && (
+                    <span className="small muted" style={{ display: "block" }}>
+                      Korrektur zu {row.replacesNumber}
+                    </span>
+                  )}
+                </div>
+                <div className="muted small">{formatDate(row.deliveryDate)}</div>
+                <div className="mono small muted">{row.confirmationNumber}</div>
+                <div>
+                  <BillingStatus cancelled={row.cancelled !== null} replaced={row.replacedBy !== null} final={row.status === "final"} />
+                </div>
+              </Link>
+            ))}
+          </div>
         )}
         {(offset > 0 || offset + limit < total) && (
           <nav className="actions" aria-label="Seiten der Lieferscheine">

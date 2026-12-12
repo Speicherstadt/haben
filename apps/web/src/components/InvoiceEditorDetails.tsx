@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { searchOptions } from "../lib/combobox.ts";
 import { Combobox } from "./Combobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
+import { EditorHeaderGrid } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
 import { InvoiceCustomerFields, InvoiceDateFields } from "./InvoiceEditorFields.tsx";
@@ -40,7 +41,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
   return (
     <section className="card card-editor" aria-labelledby="details-heading">
       <h2 id="details-heading">{quote ? "Angebotsdaten" : "Rechnungsdaten"}</h2>
-      <div className="editor-kopf-grid">
+      <EditorHeaderGrid>
         <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDateFields editor={editor} />
         {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden */}
@@ -60,7 +61,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
           {(control) => <DatumFeld {...control} name="serviceTo" value={serviceTo} onChange={touch(setServiceTo)} />}
         </Field>
         <ServiceHint state={serviceHint} dates={{ issueDate: hasIssueDate ? issueDate : "", serviceFrom, serviceTo }} />
-      </div>
+      </EditorHeaderGrid>
       {!contacts.length && (
         <p className="small muted" style={{ margin: 0 }}>
           Noch keine Kontakte. <Link to="/kontakte/neu">Kunden anlegen</Link>

@@ -203,9 +203,12 @@ export async function neuenLieferantenOeffnen(page: Page, text?: string): Promis
   await footerAction(page, text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen`).click();
 }
 
-/** Klappt „Weitere Angaben“ am Beleg (USt-IdNr., Fällig am, Leistung, Währung, Notiz) oder am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind */
+/**
+ * Klappt „Steuer und Währung“ am Beleg (USt-IdNr., Währung, Vorsteueranteil; ein Abschnitt im Accordion unter den
+ * Positionen) oder „Weitere Angaben“ am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind
+ */
 export async function weitereAngabenOeffnen(page: Page): Promise<void> {
-  const bereich = page.locator("details.weitere-angaben");
+  const bereich = page.locator("details.weitere-angaben, details:has(> summary > #steuer-und-waehrung)");
   if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
   // Nur die eigene Überschrift: Darin steht etwa „Abweichend je Steuersatz“ mit eigenem <summary>
   await bereich.locator(":scope > summary").click();
