@@ -1196,18 +1196,25 @@ section.elster-zu { gap: 4px; }
 .history-row:first-of-type { border-top: 0; }
 /* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
 .trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
-/* Nachricht im Verlauf des Finanzamts: Betreff auf der Grundlinie des Statusworts, das Ticket darunter */
+/* Verlauf (HistoryList, DESIGN.md › Verlauf): Art oder Betreff auf der Grundlinie des Statusworts, Angaben, Protokoll und
+   Fehler darunter; der Link zum Protokoll steht immer am Ende der Angaben */
 .verlauf-zeile { align-items: first baseline; }
-/* Am Desktop bricht ein langer Betreff in seiner Spalte um, der Status bleibt rechts an der Kante; am Handy rückt er
-   in eine eigene Zeile, wo `.status-edge` ihn nach rechts schiebt */
-@media (min-width: 761px) { .verlauf-zeile { flex-wrap: nowrap; } .verlauf-zeile > .status { flex: none; } }
 .verlauf-betreff { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .verlauf-betreff > .small { font-weight: 400; }
-/* Die ganze Zeile öffnet die Nachricht: Der Betreff allein wäre nur 18px hoch (barrierefreiheit.md, Tippflächen) */
+.verlauf-angaben { display: flex; flex-wrap: wrap; gap: 0 12px; }
+/* Am Desktop bleibt der Status rechts an der Kante, auch in schmalen Karten: Der Betreff bricht um, nicht die Zeile. Am
+   Handy rückt der Status bei Bedarf in eine eigene Zeile, das Wort am Ende (.status-edge) */
+@media (min-width: 761px) {
+  .verlauf-zeile { flex-wrap: nowrap; }
+  .verlauf-betreff { flex: 1 1 auto; }
+  .verlauf-zeile > .status { flex: none; }
+}
+/* Öffnet der Betreff einen Dialog (Finanzamt), ist die ganze Zeile seine Tippfläche: Der Betreff allein wäre nur 18px hoch
+   (barrierefreiheit.md, Tippflächen) */
 .verlauf-zeile { position: relative; }
-.verlauf-betreff > .link-button::after { content: ""; position: absolute; inset: 0; }
+.verlauf-betreff > :first-child > .link-button::after { content: ""; position: absolute; inset: 0; }
+.verlauf-fehler, .verlauf-dialog-fehler { margin: 0; overflow-wrap: anywhere; }
 .verlauf-dialog-kopf { margin-bottom: 0; }
-.verlauf-dialog-fehler { margin: 0; overflow-wrap: anywhere; }
 .verlauf-dialog-text { margin: 0; white-space: pre-wrap; font-family: inherit; }
 /* Im Verlauf stehen die Zeilen bündig mit dem Kartentext und mit Linie: „n weitere“ und „Alle n …“ ebenso, ohne Fläche
    beim Überfahren, die ohne Innenabstand an Pfeil und Text klebte */

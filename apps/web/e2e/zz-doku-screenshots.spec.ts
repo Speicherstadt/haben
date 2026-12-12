@@ -336,7 +336,7 @@ test("Umsatzsteuer, Auswertungen und Archiv", async () => {
   await elster.getByLabel("Zertifikats-PIN").fill("123456");
   await elster.getByRole("button", { name: "Prüfen und testweise senden" }).click();
   await expect(page.getByText(/Testübermittlung erfolgreich/)).toBeVisible();
-  await expect(page.getByRole("region", { name: /^Verlauf / })).toContainText(/Testübermittlung\s*OK/);
+  await expect(page.getByRole("region", { name: /^Verlauf / }).locator(".verlauf-zeile", { hasText: "Testübermittlung" })).toContainText("OK");
   await page.evaluate(() => window.scrollTo(0, 0));
   await shotBeide("umsatzsteuer");
   await go("/auswertungen");

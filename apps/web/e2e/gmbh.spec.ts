@@ -1008,7 +1008,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(liste.getByRole("row", { name: /laufendes Jahr \(Kz 42\)/ })).toContainText(bmf!.lohnsteuer.replace(".", ""));
   await (await ericSenden(page, "Anmeldung an das Finanzamt")).getByRole("button", { name: "Nur prüfen" }).click();
   await expect(page.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Verlauf" })).toContainText("Prüfung OK");
+  await expect(page.getByRole("region", { name: "Verlauf" }).locator(".verlauf-zeile", { hasText: "Prüfung" })).toContainText("OK");
   expect(await axe(), "/lohn/anmeldung").toEqual([]);
   await go("/fristen");
   for (const alle of await page.getByRole("button", { name: /^Alle \d+ zeigen$/ }).all()) await alle.click();
@@ -1159,7 +1159,7 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await vermerk.getByLabel("Transferticket").fill("et9f3k2m7q1x");
   await vermerk.getByRole("button", { name: "Übermittlung vermerken" }).click();
   await expect(karte.getByText("Nr. 2 · übermittelt")).toBeVisible();
-  await expect(karte.getByRole("list")).toContainText("Transferticket et9f3k2m7q1x");
+  await expect(karte.getByRole("group", { name: "Verlauf" })).toContainText("Transferticket et9f3k2m7q1x");
   const ausdruck = await page.request.get((await karte.getByRole("link", { name: /Ausdruck/ }).getAttribute("href"))!);
   expect(ausdruck.headers()["content-disposition"]).not.toContain("Entwurf");
   expect((await ausdruck.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");

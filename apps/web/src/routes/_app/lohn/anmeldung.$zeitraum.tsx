@@ -17,10 +17,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
+import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ELSTER_KIND_LABEL, elsterNotice, zahllastFakt, type ElsterKind } from "../../../lib/elster.ts";
-import { formatDate, formatDateTime, formatLongDate } from "../../../lib/format.ts";
+import { formatDate, formatLongDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getLsta, saveLstaTurnusFn, submitLstaFn } from "../../../server/functions/lsta.ts";
 import { Field } from "../../../components/Field.tsx";
@@ -364,25 +365,16 @@ function Senden({ data }: { data: Data }) {
       {data.submissions.length > 0 && (
         <section className="card" aria-labelledby="lsta-verlauf-heading">
           <h2 id="lsta-verlauf-heading">Verlauf</h2>
-          <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
-            {data.submissions.map((entry) => (
-              <li key={entry.id}>
-                {ELSTER_KIND_LABEL[entry.kind]}
-                {entry.berichtigt ? " (Berichtigung)" : ""} {entry.ok ? "OK" : `Fehler ${entry.code}`} · {formatDateTime(entry.createdAt)} · Kz 83{" "}
-                {formatEuro(entry.kennzahlen.kz83)}
-                {entry.transferTicket ? ` · Ticket ${entry.transferTicket}` : ""}
-                {!entry.ok ? ` · ${entry.message}` : ""}
-                {entry.hasPdf && (
-                  <>
-                    {" · "}
-                    <a href={`/api/protokoll/${entry.id}`} target="_blank" rel="noreferrer">
-                      Protokoll
-                    </a>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+          <HistoryList
+            entries={data.submissions.map((entry) => ({
+              id: entry.id,
+              title: `${ELSTER_KIND_LABEL[entry.kind]}${entry.berichtigt ? " (Berichtigung)" : ""}`,
+              facts: [`Kz 83 ${formatEuro(entry.kennzahlen.kz83)}`, entry.transferTicket && `Ticket ${entry.transferTicket}`],
+              error: outcomeError(entry),
+              protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+              status: outcomeStatus(entry.ok, entry.createdAt),
+            }))}
+          />
         </section>
       )}
     </div>
