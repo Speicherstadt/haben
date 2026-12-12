@@ -68,6 +68,7 @@ test("Mahnung bietet in Einleitung und Schluss nur den Ansprechpartner an", asyn
     const eintrag = page.getByRole("menuitem");
     await expect(eintrag).toHaveCount(1);
     await expect(eintrag).toContainText("{ansprechpartner}");
+    await expect(eintrag).toContainText("Ansprechpartner beim Kunden");
     await eintrag.click();
     await expect(text).toHaveValue("Hallo {ansprechpartner}");
   }
