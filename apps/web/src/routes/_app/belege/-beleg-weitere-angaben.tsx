@@ -4,6 +4,7 @@ import { Field } from "../../../components/Field.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { teilleistungenWaehlbar, weitereAngabenKurz } from "../../../components/WeitereAngaben.tsx";
+import { formatDate } from "../../../lib/format.ts";
 import { InputTaxPreview } from "./-beleg-summen.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
@@ -180,12 +181,28 @@ function Teilleistungen({ f }: { f: DocumentFormState }) {
   );
 }
 
+const ISO_TAG = /^\d{4}-\d{2}-\d{2}$/;
+const tag = (value: string) => (ISO_TAG.test(value) ? value : null);
+
 /**
- * Leistungszeitraum in den Belegdaten (#693, #1975): von und bis nebeneinander. Leer gilt das Belegdatum; ein Ende vor dem
- * Beginn hält das Speichern an
+ * Hinweis unter dem Leistungszeitraum (#355): wie in der Rechnung (`serviceHintText`) das Datum, das gerade gilt, statt der
+ * Regel. Leer gilt das Belegdatum, ist nur ein Tag eingetragen, ist er das Leistungsdatum
+ */
+export function leistungHinweis(dates: { documentDate: string; serviceFrom: string; serviceTo: string }): string {
+  const von = tag(dates.serviceFrom);
+  const bis = tag(dates.serviceTo);
+  const beleg = tag(dates.documentDate);
+  if (!von && !bis) return `Leer gilt das Belegdatum${beleg ? ` (${formatDate(beleg)})` : ""}.`;
+  if (von && bis && von !== bis) return `Leistungszeitraum ${formatDate(von)} bis ${formatDate(bis)}.`;
+  return `Leistungsdatum ${formatDate((von ?? bis) as string)}.`;
+}
+
+/**
+ * Leistungszeitraum in den Belegdaten (#693, #1975): von und bis nebeneinander, darunter das Datum, das gilt
+ * (`leistungHinweis`); ein Ende vor dem Beginn hält das Speichern an
  */
 export function Leistung({ f }: { f: DocumentFormState }) {
-  const { fieldsDisabled, serviceFrom, setServiceFrom, serviceTo, setServiceTo, error, touch } = f;
+  const { fieldsDisabled, documentDate, serviceFrom, setServiceFrom, serviceTo, setServiceTo, error, touch } = f;
   const fehler = error("serviceTo");
   return (
     <fieldset className="field beleg-leistung" aria-describedby={fehler ? "leistung-hint leistung-fehler" : "leistung-hint"}>
@@ -208,7 +225,7 @@ export function Leistung({ f }: { f: DocumentFormState }) {
         />
       </div>
       <span id="leistung-hint" className="field-hint">
-        Leer gilt das Belegdatum.
+        {leistungHinweis({ documentDate, serviceFrom, serviceTo })}
       </span>
       {fehler && (
         <span id="leistung-fehler" className="field-error">

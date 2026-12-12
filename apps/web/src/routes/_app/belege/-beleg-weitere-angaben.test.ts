@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { abschnittVon } from "./-beleg-felder.ts";
-import { Leistung, notizKurz } from "./-beleg-weitere-angaben.tsx";
+import { Leistung, leistungHinweis, notizKurz } from "./-beleg-weitere-angaben.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 describe("Beleg Leistungszeitraum", () => {
@@ -21,6 +21,18 @@ describe("Beleg Leistungszeitraum", () => {
     expect(html).not.toContain('aria-label="Datum leeren"');
     expect(html).toContain('value="01.11.2026"');
     expect(html).toContain('value="30.11.2026"');
+    expect(html).toContain("Leistungszeitraum 01.11.2026 bis 30.11.2026.");
+  });
+
+  it("nennt wie die Rechnung das Datum, das gilt, statt der Regel (#355)", () => {
+    const leer = { documentDate: "2026-12-03", serviceFrom: "", serviceTo: "" };
+    expect(leistungHinweis(leer)).toBe("Leer gilt das Belegdatum (03.12.2026).");
+    expect(leistungHinweis({ ...leer, documentDate: "" })).toBe("Leer gilt das Belegdatum.");
+    expect(leistungHinweis({ ...leer, serviceFrom: "2026-11-01" })).toBe("Leistungsdatum 01.11.2026.");
+    expect(leistungHinweis({ ...leer, serviceTo: "2026-11-30" })).toBe("Leistungsdatum 30.11.2026.");
+    expect(leistungHinweis({ ...leer, serviceFrom: "2026-11-30", serviceTo: "2026-11-30" })).toBe("Leistungsdatum 30.11.2026.");
+    expect(leistungHinweis({ ...leer, serviceFrom: "2026-11-01", serviceTo: "2026-11-30" })).toBe("Leistungszeitraum 01.11.2026 bis 30.11.2026.");
+    expect(leistungHinweis({ ...leer, serviceFrom: "2026-11" })).toBe("Leer gilt das Belegdatum (03.12.2026).");
   });
 });
 
