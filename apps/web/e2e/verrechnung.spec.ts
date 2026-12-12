@@ -102,7 +102,7 @@ test("Verrechnen: Gegenbeleg wählen, Teilbetrag und Grund eintragen, Datum steh
   await expect(karte().getByLabel("Betrag")).toHaveValue("35,70");
   await karte().getByLabel("Betrag").fill("20,00");
   // Pflichtfeld, vorbelegt mit heute: unangetastet absenden
-  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(currentDay());
+  await expect(karte().getByLabel("Tag der Aufrechnung")).toHaveValue(currentDay().split("-").reverse().join("."));
   await karte().getByLabel("Grund", { exact: true }).fill(GRUND);
   await karte().getByRole("button", { name: "Verrechnen", exact: true }).click();
 
@@ -145,7 +145,7 @@ test("Aufheben: der offene Rest ist wieder der volle Betrag", async () => {
   await zeile.getByRole("button", { name: "aufheben" }).click();
   const formular = zeile.locator("form");
   // Pflichtfeld, vorbelegt mit heute: unangetastet absenden, dazu ein optionaler Grund
-  await expect(formular.getByLabel("Tag der Aufhebung")).toHaveValue(currentDay());
+  await expect(formular.getByLabel("Tag der Aufhebung")).toHaveValue(currentDay().split("-").reverse().join("."));
   await formular.getByLabel("Grund (optional)").fill("versehentlich verrechnet");
   await formular.getByRole("button", { name: "Aufheben", exact: true }).click();
 

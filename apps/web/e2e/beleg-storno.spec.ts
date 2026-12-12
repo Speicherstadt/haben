@@ -258,7 +258,7 @@ test("Beleg duplizieren: neue Datei mit den Feldern des Originals und Datum heut
   await expect(page.getByText(/^Dupliziert aus einem früheren Beleg/)).toBeVisible();
   await expect(page.getByLabel("Lieferant", { exact: true })).toHaveValue("Papierhaus Petersen");
   await expect(page.getByLabel("Rechnungsnummer", { exact: true })).toHaveValue("");
-  await expect(page.getByLabel("Belegdatum", { exact: true })).toHaveValue(currentDay());
+  await expect(page.getByLabel("Belegdatum", { exact: true })).toHaveValue(currentDay().split("-").reverse().join("."));
   await expect(kategorieFeld(page)).toHaveValue(kategorieName("software"));
   const [neu] =
     await sql`select filename, status, gross, sha256 = (select sha256 from documents where id = ${original}) as gleiche_datei from documents where id = ${kopie}`;

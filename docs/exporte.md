@@ -35,7 +35,7 @@ Konten und BU-Schlüssel (DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026)
 | Steuerfreie Verkäufe nach § 4 Nr. 1a und 1b UStG | 8827, 8828 | 4844, 4848 | keiner (die Automatik ordnet nur die Kennzahl zu) |
 | Steuer- und Bestandskonten: Umsatzsteuer nicht fällig, Zwischenkonto Vorsteuer, Umsatzsteuer in Folgeperiode fällig | 1766, 1761, 1548, 1725 | 3816, 3811, 1434, 3865 | keiner (sie tragen die gebuchte Steuer selbst) |
 
-Ein Verkauf zu 7 %, steuerfrei nach § 4 Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar geht auf das normale Erlöskonto, damit DATEV die Kennzahl zuordnet.
+Ein Verkauf zu 7 %, steuerfrei nach § 4 Nr. 2 bis 7 und Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar geht auf das normale Erlöskonto, damit DATEV die Kennzahl zuordnet.
 
 ### Personenkonten
 
@@ -87,7 +87,7 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | `bank/quellen.csv` | Nur wenn vorhanden: Herkunft der abgerufenen Umsätze je Ereignis (Bankabruf, Etsy, PayPal, Stripe, eBay oder REST-Import) mit [Stichtag](bank.md#welche-umsätze-abgerufen-werden), Abruf, Umsatz und den gelieferten Referenzen |
 | `bank/klaerungen.csv` | Nur wenn vorhanden: je [geklärtem Konflikt](bank.md#welche-umsätze-abgerufen-werden) im Abruf der bisherige und der gelieferte Umsatz, die Entscheidung und wer wann geklärt hat |
 | `bank/von-hand.csv` | Nur wenn vorhanden: [von Hand eingetragene](bank-von-hand.md) Umsätze mit der letzten Fundstelle auf dem Kontoauszug, wer sie wann eingetragen hat und welchen Umsatz ein Storno aufhebt; in `bank/importe.csv` hat jeder einen Import im Format `hand` |
-| `umsatzsteuer/<JJJJ-MM>/` | Je Monat die Voranmeldung als `anmeldung.json` (bei mehreren, etwa berichtigten, `anmeldung-1.json`, `anmeldung-2.json` …), `übermittlungen.csv` und je Prüfung oder Übermittlung das ERiC-Protokoll (PDF) sowie das gesendete und empfangene XML; bei einer [Abgabe außerhalb von Haben](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) das Übermittlungsprotokoll des Vermerks (PDF) |
+| `umsatzsteuer/<JJJJ-MM>/` | Je Monat die Voranmeldung als `anmeldung.json` (bei mehreren, etwa berichtigten, `anmeldung-1.json`, `anmeldung-2.json` …), `übermittlungen.csv` und je Prüfung oder Übermittlung das ERiC-Protokoll (PDF) sowie das gesendete und empfangene XML; bei einer [Abgabe außerhalb von Haben](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) das Übermittlungsprotokoll des Vermerks (PDF), in `übermittlungen.csv` mit Kz 83 und gegebenenfalls „bezahlt in der alten Buchhaltung“ |
 | `lexoffice/` | Nur bei übernommenem Altbestand aus Lexware Office, sevDesk, FastBill und den anderen Umzugsquellen, siehe unten |
 | `stammdaten/` | `kontakte.csv` (aktueller Stand), `kontakt-versionen.csv` (alle Versionen), `bankkonten.csv`, `firma.json`; nur wenn vorhanden `ustid-bestaetigungen.csv` mit den [Bestätigungen beim BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) des Jahres: gesendete Angaben, Status mit Meldung, Vergleich von Name und Anschrift und die Antwort des BZSt unverändert als Nachweis |
 | `protokoll/audit.csv` | Änderungsprotokoll des Jahres mit altem und neuem Wert als JSON, in der Reihenfolge der Hash-Kette mit Ketten-Nr., Vorgänger-Hash und Hash |

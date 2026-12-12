@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const state = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock("../../server/functions/eric.ts", () => ({ getElsterAuftrag: {} }));
 vi.mock("../../server/functions/finanzamt.ts", () => ({
   disablePostfachAutoFetch: {},
   enablePostfachAutoFetch: {},

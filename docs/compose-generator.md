@@ -62,7 +62,7 @@ Die generierten Startbefehle laden `compose.yml` aus dem Entwicklungsbranch `mai
           <input type="radio" name="cg-proxy-mode" value="caddy" checked>
           <div>
             <strong>Eingebauter Caddy (Empfohlen)</strong>
-            <span>Holt automatisch TLS-Zertifikate. Ports 80 und 443 müssen auf dem Server frei sein.</span>
+            <span>Holt automatisch TLS-Zertifikate. Ports 80 und 443 müssen auf dem Server frei sein, 443 auch über UDP für HTTP/3.</span>
           </div>
         </label>
         <label class="cg-radio-card">

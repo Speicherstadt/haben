@@ -8,6 +8,7 @@ import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ZahlungsdienstleisterOAuth } from "./ZahlungsdienstleisterOAuth.tsx";
 import { type getPspSettings, savePspConnectionFn } from "../server/functions/zahlungsdienstleister.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 export type PspDaten = Awaited<ReturnType<typeof getPspSettings>>;
 export type PspVerbindung = PspDaten["verbindungen"][number];
@@ -79,17 +80,7 @@ export function EinstellungFelder({
         )}
       </Field>
       <Field label="Abruf ab" hint="Erster Tag, den Haben holt; davor gilt der Export des Anbieters" error={fehler("fetchFrom")}>
-        {(control) => (
-          <input
-            {...control}
-            name="fetchFrom"
-            type="date"
-            required
-            max={heute}
-            value={werte.fetchFrom}
-            onChange={(event) => setze({ fetchFrom: event.target.value })}
-          />
-        )}
+        {(control) => <DatumFeld {...control} name="fetchFrom" required max={heute} value={werte.fetchFrom} onChange={(wert) => setze({ fetchFrom: wert })} />}
       </Field>
       <Field label="Automatischer Abruf">
         {(control) => (

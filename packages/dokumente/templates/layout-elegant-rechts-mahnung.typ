@@ -13,7 +13,7 @@
 #let angabe(label, wert) = {
   text(size: 7pt, fill: accent, label)
   linebreak()
-  medium(text(size: 8pt, fill: ink, wert))
+  medium(text(size: 8pt, fill: ink, context umbrechbar(wert, spalte-breite)))
 }
 #let fuss-spalte(gestapelt) = {
   set text(size: 7.5pt, fill: muted)
@@ -69,8 +69,8 @@
   columns: (1fr, auto),
   align: (left + bottom, right + bottom),
   titel-h1(groesse: 11pt, semibold(d.title + if d.meta.len() > 0 { " " + d.meta.at(0).value })),
-  if d.meta.len() > 1 { d.meta.at(1).value },
+  if d.meta.len() > 1 { nummernfeld(d.meta.at(1).value, 35mm) },
 )
-#if d.reference != none { v(0mm); text(fill: muted, d.reference) }
+#if d.reference != none { v(0mm); text(fill: muted, zellentext(d.reference)) }
 #v(8mm)
 #mahnung-inhalt(kopf: body => semibold(text(size: 9.5pt, fill: ink, body)), stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) })

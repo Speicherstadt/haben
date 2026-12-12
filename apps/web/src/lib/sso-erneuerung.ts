@@ -327,17 +327,17 @@ function unklaresErgebnis(response?: Response): Error {
   return new Error(UNKLARES_ERGEBNIS);
 }
 
-function postSso(init: RequestInit | undefined): boolean {
-  return init?.method?.toUpperCase() === "POST" && konto?.ssoExpiresAt != null;
+function schreibendSso(init: RequestInit | undefined): boolean {
+  return (init?.method?.toUpperCase() === "POST" || init?.method?.toUpperCase() === "PUT") && konto?.ssoExpiresAt != null;
 }
 
 /**
- * Einziger automatischer Wiederholungspunkt. Der Body ist hier bereits ein String oder FormData und kann unverändert
+ * Einziger automatischer Wiederholungspunkt. Der Body ist hier bereits ein String, FormData oder Uploadteil und kann unverändert
  * erneut gesendet werden. Ein allgemeiner Status 401 ist dagegen kein Beweis, dass der Fach-Handler nicht lief.
  */
 export function createSsoFetch(base: typeof fetch, renew: () => Promise<SsoErneuerungResult> = erneuereSso): typeof fetch {
   return async (input, init) => {
-    if (!postSso(init) || init?.signal?.aborted) return base(input, init);
+    if (!schreibendSso(init) || init?.signal?.aborted) return base(input, init);
     if (sperre) throw sperrfehler(sperre);
     let erneuert = false;
     if (konto!.ssoExpiresAt! <= Date.now()) {

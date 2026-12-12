@@ -8,6 +8,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
 import { Status } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 
 export interface VermerkStandDaten {
   vermerke: { id: string; datum: string; notiz: string; protokollDateiname: string | null; protokollGroesse: number | null; geaendert: boolean }[];
@@ -62,9 +63,7 @@ export function Vermerk({ gegenstand, titel, stand, heute }: { gegenstand: strin
         </div>
       )}
       <form className="actions" style={{ alignItems: "end", flexWrap: "wrap" }} onSubmit={absenden} aria-label={`Abgabe vermerken: ${titel}`}>
-        <Field label="Abgegeben am">
-          {(control) => <input {...control} type="date" value={datum} max={heute} onChange={(e) => setDatum(e.target.value)} required />}
-        </Field>
+        <Field label="Abgegeben am">{(control) => <DatumFeld {...control} value={datum} max={heute} onChange={(wert) => setDatum(wert)} required />}</Field>
         <Field label="Protokoll (PDF oder Bild, optional)">
           {(control) => <FilePicker key={vermerkt} {...control} inputRef={datei} accept="application/pdf,image/png,image/jpeg" />}
         </Field>

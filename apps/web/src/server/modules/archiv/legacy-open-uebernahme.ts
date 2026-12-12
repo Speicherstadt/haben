@@ -1,5 +1,5 @@
 import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { addDays, openingDocumentPosting, openingInvoicePosting, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
+import { addDays, openingDocumentPosting, openingInvoicePosting, saetzeOhneVorsteuerabzug, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
@@ -239,7 +239,10 @@ async function takeOverDocument(
       .returning({ id: schema.documents.id });
     const id = doc!.id;
     const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
-    await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
+    // Nicht abziehbare Geschenke ohne Vorsteuer (§ 15 Abs. 1a UStG, #2474), wie beim Buchen (wirksameVorsteuer): Sonst zählte
+    // die Zahlung die Steuer als gezahlte Vorsteuer statt brutto in die Spalte „nicht abziehbar“
+    const ohneAbzug = saetzeOhneVorsteuerabzug(amounts.map((a) => ({ category, taxRate: a.taxRate })));
+    await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a, ...(ohneAbzug.has(a.taxRate) ? { vorsteuerAnteil: 0 } : {}) })));
     // Die Kategorie als Position je Satz (#1975); gesperrt wird erst unten, mit der Buchung
     await schreibePositionenAusBeleg(tx, id, { category, ownAccountId: null, privateShare: 0, fremd: false }, amounts);
     if (!covering)

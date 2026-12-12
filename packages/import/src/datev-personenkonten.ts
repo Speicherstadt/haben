@@ -61,9 +61,8 @@ function personenkonto(
 }
 
 /** Kennung der Buchung und der Buchung, die sie storniert; aus journal_entries.id und reverses_id */
-export interface Gegenbuchung {
+export interface Gegenbuchung extends Pick<DatevExportEntry, "reversesId"> {
   id?: string;
-  reversesId?: string | null;
   /** Die Buchung ist storniert, auch durch eine Gegenbuchung in einem anderen Jahr */
   storniert?: boolean;
   /** Eröffnungsbuchung (source_type eroeffnung) oder Vorgang, dessen offener Posten nur in ihr steht: bleibt auf dem Sammelkonto */

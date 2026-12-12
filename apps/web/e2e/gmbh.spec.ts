@@ -74,7 +74,11 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("PLZ").fill("28217");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Ort").fill("Bremen");
   await firma.getByLabel("Bundesland").selectOption("HB");
-  await firma.getByLabel(/^Steuernummer/).fill("60/145/12345");
+  // Bremen druckt Leerzeichen statt Schrägstrichen; Finanzamt und Bundesland kommen aus der Nummer
+  await firma.getByLabel(/^Steuernummer/).fill("60/145/12347");
+  await expect(firma.getByLabel(/^Steuernummer/)).toHaveValue("60 145 12347");
+  await expect(firma.getByLabel("Finanzamt", { exact: true })).toHaveValue("Finanzamt Bremen");
+  await expect(firma.getByLabel("Finanzamt", { exact: true })).toBeDisabled();
   await firma.getByLabel("IBAN").fill("DE89370400440532013000");
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
   // Wer zur GmbH wechselt, hat noch keine Pflichtangaben (§ 35a GmbHG): Das Handelsregister steht dann offen (#1253)
@@ -237,7 +241,7 @@ test("Eröffnungsbuchung: Bestände zum 1. Januar, in der Saldenliste als Eröff
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Eröffnungsbuchung").check();
-  await expect(form.getByLabel("Datum")).toHaveValue(`${year}-01-01`);
+  await expect(form.getByLabel("Datum")).toHaveValue(`01.01.${year}`);
   await form.getByLabel("Buchungstext").fill("Eröffnungsbilanz");
   // In der Eröffnung sind Bank und 9000 erlaubt, Erfolgskonten nicht
   await form.getByLabel("Konto Zeile 1").fill("6300");
@@ -1143,15 +1147,7 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await expect(page.getByRole("region", { name: "Erika Gesellschafter" })).toContainText(`Für ${lohnMonatsname} gibt es einen Entwurf`);
   expect(await axe(), `/lohn/bescheinigung/${lohnJahr}`).toEqual([]);
 
-  // Ohne den Namen des Finanzamts in den Firmendaten kein Ausdruck und kein Vermerk
-  await expect(page.getByText(/Firmendaten: Name des Finanzamts fehlt/)).toBeVisible();
-  await expect(karte.getByRole("link", { name: /Ausdruck/ })).toHaveCount(0);
-  await go("/einstellungen");
-  const firma = page.getByRole("form", { name: "Firmendaten" });
-  await firma.getByLabel("Finanzamt", { exact: true }).fill("Finanzamt Bremen");
-  await firma.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
-  await go(`/lohn/bescheinigung/${lohnJahr}`);
+  // Den Namen des Finanzamts haben die Firmendaten aus der Steuernummer; ohne ihn gäbe es keinen Ausdruck (bescheinigung.test.ts)
   await expect(page.getByText(/Firmendaten: /)).toHaveCount(0);
 
   const entwurf = await page.request.get((await karte.getByRole("link", { name: /Ausdruck/ }).getAttribute("href"))!);
@@ -1239,7 +1235,7 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   await expect(nachweis.getByRole("row", { name: /Betriebsnummer der Einzugsstelle/ })).toContainText("98000006");
   await expect(nachweis.getByRole("row", { name: /Pauschalbeiträge zur Krankenversicherung/ })).toContainText("67,60");
   await expect(nachweis.getByRole("row", { name: /Einheitliche Pauschsteuer/ })).toContainText("10,40");
-  await expect(nachweis.getByRole("row", { name: /Steuernummer des Arbeitgebers/ })).toContainText("60/145/12345");
+  await expect(nachweis.getByRole("row", { name: /Steuernummer des Arbeitgebers/ })).toContainText("60 145 12347");
 
   const anmeldung = page.getByRole("region", { name: `Anmeldung Mia Aushilfe (Beginn 01.${mm}.${lohnJahr})` });
   await expect(anmeldung.getByRole("row", { name: /Meldegrund/ })).toContainText("10");
@@ -1644,7 +1640,7 @@ test("Vermerke (#2174): E-Bilanz außerhalb übermittelt und Bilanz hinterlegt, 
   const ebilanzVermerk = page.getByRole("region", { name: "Außerhalb von Haben übermittelt" });
   await ebilanzVermerk.getByRole("button", { name: "Übermittlung vermerken" }).click();
   const dialog = page.getByRole("dialog", { name: `E-Bilanz ${year} als übermittelt vermerken` });
-  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveValue(heute);
+  await expect(dialog.getByLabel("Tag der Übermittlung")).toHaveValue(heute.split("-").reverse().join("."));
   await dialog.getByLabel("Tag der Übermittlung").fill(`${year}-12-31`);
   await dialog.getByRole("button", { name: "Vermerken" }).click();
   // Der Fehler steht am Feld, nicht als Meldung des Servers

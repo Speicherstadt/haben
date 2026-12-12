@@ -157,7 +157,7 @@ export function MandateCard({ contactId, contactName, contactIban, isCustomer, m
             {(control) => <input {...control} name="reference" required maxLength={35} className="mono" />}
           </Field>
           <div className="form-row cols-2">
-            <Field label="Unterschrieben am">{(control) => <input {...control} name="signedOn" type="date" required max={today} defaultValue={today} />}</Field>
+            <Field label="Unterschrieben am">{(control) => <DatumFeld {...control} name="signedOn" required max={today} defaultValue={today} />}</Field>
             <Field label="Verfahren">
               {(control) => (
                 <select {...control} name="scheme" defaultValue="CORE">

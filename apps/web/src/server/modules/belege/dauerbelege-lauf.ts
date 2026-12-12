@@ -4,7 +4,7 @@
  * sperren, Beleg anlegen, nächsten Termin weiterrücken. Je Vorlage und Periode entsteht höchstens ein Beleg (eindeutiger
  * Index documents_recurring_period), auch nach einem Neustart oder bei zwei gleichzeitigen Läufen.
  */
-import { dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, documentOpen, folgeTermin } from "@haben/core";
+import { dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, dauerbelegText, documentOpen, folgeTermin } from "@haben/core";
 import { and, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -35,7 +35,7 @@ function contractOf(vorlage: Dauerbeleg) {
   return { sha256, filename, mimeType, size };
 }
 
-/** Notiz am Beleg: woher er stammt und welche Datei ihn belegt */
+/** Notiz am Beleg: woher er stammt und welche Datei ihn belegt; Platzhalter der Vorlage mit dem Termin (#2855) */
 function noteFor(vorlage: Dauerbeleg, termin: string): string {
   const { filename, sha256 } = contractOf(vorlage);
   const lines = [
@@ -45,7 +45,7 @@ function noteFor(vorlage: Dauerbeleg, termin: string): string {
       : vorlage.taxShown
         ? ""
         : "Das Dokument weist keine Umsatzsteuer aus; ohne Steuerausweis keine Vorsteuer.",
-    vorlage.note,
+    dauerbelegText(vorlage.note, termin),
   ];
   return lines.filter(Boolean).join("\n");
 }
@@ -60,7 +60,7 @@ async function insertBeleg(tx: Tx, vorlage: Dauerbeleg, termin: string): Promise
       supplierName: vorlage.supplierName,
       supplierUstId: vorlage.supplierUstId,
       supplierContactId: vorlage.supplierContactId,
-      invoiceNumber: vorlage.reference,
+      invoiceNumber: dauerbelegText(vorlage.reference, termin),
       documentDate: termin,
       dueDate: dauerbelegFaellig(termin, vorlage.dueDays),
       payment: vorlage.payment,
@@ -80,12 +80,12 @@ async function insertBeleg(tx: Tx, vorlage: Dauerbeleg, termin: string): Promise
     jeSatz.set(a.taxRate, seen ? { ...seen, net: seen.net + a.net, tax: seen.tax + a.tax } : { taxRate: a.taxRate, net: a.net, tax: a.tax });
   }
   if (jeSatz.size > 0) await tx.insert(schema.documentAmounts).values([...jeSatz.values()].map((a) => ({ documentId: created.id, ...a })));
-  // Die Vorlage trägt ihre Positionen selbst, auch den Privatanteil als Entnahme (#1975)
+  // Die Vorlage trägt ihre Positionen selbst, auch den Privatanteil als Entnahme (#1975); Platzhalter je Termin (#2855)
   const positionen = dauerbelegPositionen(vorlage);
   await schreibePositionen(
     tx,
     created.id,
-    positionen.map((p) => ({ ...p, ownAccountId: null, originalNet: null })),
+    positionen.map((p) => ({ ...p, description: dauerbelegText(p.description, termin), ownAccountId: null, originalNet: null })),
   );
   return true;
 }

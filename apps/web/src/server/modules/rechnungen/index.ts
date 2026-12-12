@@ -31,6 +31,7 @@ export {
   getOrderConfirmation,
   listOrderConfirmations,
   loadOrderConfirmationPdf,
+  orderConfirmationCount,
   orderConfirmationInputSchema,
   orderConfirmationsForQuote,
 } from "./order-confirmations.ts";
