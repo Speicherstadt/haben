@@ -125,4 +125,27 @@ describe("Finanzamtsliste", () => {
     expect(e.befunde.map((b) => b.titel)).toEqual([]);
     expect(e.warnungen).toEqual([expect.stringMatching(new RegExp(`^Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar \\(.+\\)$`))]);
   });
+
+  it("macht aus einer Liste, in der nur ein Blatt eine Spalte vor der Nummer hat, eine Warnung, keinen Befund (Review Runde 3)", async () => {
+    // Sonst meldet der Befund die Finanzämter dieses Blatts als entfallen, und auszug.ts schriebe sie nach den Schritten
+    // im Befund aus finanzaemter.json heraus
+    const e = await pruefeFinanzaemter(
+      HINTERLEGT,
+      nachgestellt({
+        [FINANZAMTSDATEN_URL]: {
+          status: 200,
+          bytes: finanzamtsdaten(
+            [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"], ["1020", "Merzig", "KEIN_DELTA"]],
+            [
+              ["Land", ...KOPF],
+              ["Saarland", "1030", "Neunkirchen", "KEIN_DELTA"],
+            ],
+            allgemein("01.12.2026"),
+          ),
+        },
+      }),
+    );
+    expect(e.befunde.map((b) => b.titel)).toEqual([]);
+    expect(e.warnungen).toEqual([expect.stringMatching(new RegExp(`^Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar \\(.+\\)$`))]);
+  });
 });

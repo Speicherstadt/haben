@@ -58,6 +58,20 @@ describe("Finanzamtsliste von ELSTER", () => {
     expect(() => leseFinanzamtsliste(xlsx)).toThrow();
   });
 
+  it("bricht ab, wenn nur in einem Blatt eine Spalte vor der Nummer steht (Review Runde 3)", () => {
+    // Die Nummer steht dort nicht mehr in Spalte 0, also gilt das Blatt nicht als „Blatt mit Finanzämtern“, und seine
+    // Finanzämter fallen still weg, solange ein anderes Blatt noch passt
+    const xlsx = finanzamtsdaten(
+      [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"]],
+      [
+        ["Land", ...KOPF],
+        ["Nordrhein-Westfalen", "5201", "Aachen-Stadt", "KEIN_DELTA"],
+      ],
+      allgemein("01.09.2026"),
+    );
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow();
+  });
+
   it("schreibt finanzaemter.json im bisherigen Format", () => {
     const datei = readFileSync(new URL("../../packages/core/src/finanzaemter.json", import.meta.url), "utf8");
     expect(finanzamtslisteJson(JSON.parse(datei))).toBe(datei);
