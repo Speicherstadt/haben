@@ -1240,6 +1240,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 .table-row.head { min-height: 32px; border-top: 0; font-size: 13px; color: var(--muted); }
 .table-row.head .num { font-size: 13px; }
 .invoice-cols { grid-template-columns: 110px minmax(0, 1fr) 100px 130px 180px; }
+/* Lange Wörter ohne Trennstelle (Kundenname, externe Referenz) brechen in ihrer Spalte um, statt in die nächste oder über die Karte zu laufen */
+.invoice-cols > * { min-width: 0; overflow-wrap: anywhere; }
 .cash-cols { grid-template-columns: 48px 96px minmax(0, 1fr) 120px 120px 150px; padding-top: 8px; padding-bottom: 8px; }
 .article-cols { grid-template-columns: minmax(0, 1fr) 160px 60px auto; }
 .service-cols { grid-template-columns: 90px minmax(0, 1fr) 90px 90px 100px 184px; }
@@ -2450,7 +2452,6 @@ button.fund-eintrag { cursor: pointer; }
   :where(:root:not([data-nav="collapsed"])) .recurring-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 88px 92px 88px; }
   :where(:root:not([data-nav="collapsed"])) .recurring-cols > * { min-width: 0; overflow-wrap: anywhere; }
   :where(:root:not([data-nav="collapsed"])) .invoice-cols { grid-template-columns: 84px minmax(0, 1fr) 76px 84px 108px; column-gap: 8px; }
-  :where(:root:not([data-nav="collapsed"])) .invoice-cols > * { min-width: 0; overflow-wrap: anywhere; }
 }
 
 /* Senden-Karte neben langen Formularen bleibt beim Scrollen sichtbar */
