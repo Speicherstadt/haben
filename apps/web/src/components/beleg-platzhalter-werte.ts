@@ -1,10 +1,40 @@
-import { ANGEBOT_PLATZHALTER, BELEG_PLATZHALTER, gruppierteIban, RECHNUNG_PLATZHALTER } from "@haben/core";
+import {
+  ANGEBOT_PLATZHALTER,
+  BELEG_PLATZHALTER,
+  type BelegPlatzhalter,
+  gruppierteIban,
+  pickPlaceholders,
+  RECHNUNG_PLATZHALTER,
+  RECURRING_PLACEHOLDERS,
+} from "@haben/core";
 import { invoiceKindTitle, texts } from "@haben/dokumente/i18n";
-import { type PlaceholderGroup, placeholderGroups } from "../lib/placeholders.ts";
+import { type PlaceholderGroup, placeholderGroups, placeholderKeys, recurringPlaceholderGroup } from "../lib/placeholders.ts";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 /** Alle Namen, die die Ersetzung im Beleg kennt: Was nur das Angebot hat, setzt sie in der Rechnung leer ein und umgekehrt */
 export const BELEG_NAMEN = Object.keys(BELEG_PLATZHALTER);
+
+const SERIE_ZEITRAUM = recurringPlaceholderGroup(RECURRING_PLACEHOLDERS);
+
+/**
+ * Kopf- und Fußtext der Serie: die Platzhalter der Rechnung, die beim Festschreiben gelten, und die des Zeitraums, die der
+ * Serienlauf einsetzt. Ohne Werte, die stehen erst am Termin fest.
+ */
+export const SERIE_PLATZHALTER = [...placeholderGroups(RECHNUNG_PLATZHALTER), SERIE_ZEITRAUM];
+
+/** Was die Ersetzung in der Serie kennt: {gueltig} setzt die Rechnung leer ein, statt es stehen zu lassen */
+export const SERIE_NAMEN = [...BELEG_NAMEN, ...placeholderKeys([SERIE_ZEITRAUM])];
+
+/** Auftragsbestätigung: {faellig} und {gueltig} setzt das Festschreiben leer ein (bestaetigungMitPlatzhaltern), angeboten wird der Rest */
+export const BESTAETIGUNG_PLATZHALTER = placeholderGroups({
+  ...pickPlaceholders(
+    BELEG_PLATZHALTER,
+    (Object.keys(BELEG_PLATZHALTER) as BelegPlatzhalter[]).filter((key) => key !== "faellig" && key !== "gueltig"),
+  ),
+  // Was der Katalog für Rechnung und Angebot beschreibt, setzt hier die Bestätigung ein
+  art: { ...BELEG_PLATZHALTER.art, description: "Auftragsbestätigung" },
+  datum: { ...BELEG_PLATZHALTER.datum, label: "Datum der Bestätigung" },
+});
 
 /**
  * Platzhalter für Kopf- und Fußtext mit ihren Werten im Editor, so wie Vorschau und Festschreiben sie setzen

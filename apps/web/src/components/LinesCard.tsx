@@ -43,6 +43,8 @@ export function LinesCard(props: {
   platzhalterHinweis: string;
   /** Platzhalter für Kopf- und Fußtext, am Knopf des Feldnamens und nach „{“ */
   platzhalter: readonly PlaceholderGroup[];
+  /** Namen, die die Ersetzung kennt, auch wenn sie nicht angeboten werden; nur andere meldet das Feld als unbekannt */
+  platzhalterNamen: readonly string[];
   /** Gegliedert nummeriert (#2259); fehlt, wo es keine gegliederten Nummern gibt */
   gegliedert?: { an: boolean; setAn: (an: boolean) => void };
   /** Auswahl „Material oder Arbeit“ je Position (§ 35a EStG) */
@@ -77,6 +79,7 @@ export function LinesCard(props: {
       blocks={texte.blocks}
       contactId={texte.contactId}
       placeholders={props.platzhalter}
+      known={props.platzhalterNamen}
     />
   );
   return (

@@ -19,7 +19,7 @@ export function BelegText(props: {
   hint?: string;
   /** Platzhalter für den Knopf am Feldnamen und die Liste nach „{“ */
   placeholders?: readonly PlaceholderGroup[];
-  /** Namen, die die Ersetzung kennt; fehlt es, warnt das Feld nicht vor unbekannten */
+  /** Namen, die die Ersetzung kennt; fehlt es, gelten die angebotenen, und das Feld meldet jeden anderen als unbekannt */
   known?: readonly string[];
 }) {
   const { art, offen, onOeffnen, value, onChange, blocks, contactId, hint, placeholders, known } = props;

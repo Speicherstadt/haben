@@ -17,13 +17,10 @@ import {
   type TaxTreatment,
   lineAmount,
   befreiungFehlt,
-  RECHNUNG_PLATZHALTER,
-  RECURRING_PLACEHOLDERS,
 } from "@haben/core";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
-import { placeholderGroups, recurringPlaceholderGroup } from "../lib/placeholders.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -34,6 +31,7 @@ import { type LineState, lineState, type ParsedLine, parseLine, type RecurringLi
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
 import { PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
 import { LinesCard } from "./LinesCard.tsx";
+import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { TextBlockOption } from "./TextBlockField.tsx";
 import { useAbschnitte } from "./use-abschnitte.ts";
 
@@ -207,9 +205,6 @@ export function RecurringForm({
   );
 }
 
-/** Platzhalter der Rechnung und die der Serie; diese beziehen sich auf den Leistungszeitraum, ohne ihn auf das Rechnungsdatum */
-const RECURRING_PLATZHALTER = [...placeholderGroups(RECHNUNG_PLATZHALTER), recurringPlaceholderGroup(RECURRING_PLACEHOLDERS)];
-
 /** Positionen der Vorlage mit Kopf- und Fußtext; die Platzhalter für den Zeitraum gelten auch in den Positionen */
 function RecurringLinesCard(props: {
   v: FormState;
@@ -243,7 +238,8 @@ function RecurringLinesCard(props: {
         contactId: v.contactId || null,
       }}
       platzhalterHinweis="Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Bezeichnung und Beschreibung."
-      platzhalter={RECURRING_PLATZHALTER}
+      platzhalter={SERIE_PLATZHALTER}
+      platzhalterNamen={SERIE_NAMEN}
       gegliedert={{ an: v.groupedNumbering, setAn: (groupedNumbering) => set({ groupedNumbering }) }}
       arbeitskosten={props.arbeitskosten}
       preisHinweis={PREIS_AUSBLENDEN_HINWEIS}

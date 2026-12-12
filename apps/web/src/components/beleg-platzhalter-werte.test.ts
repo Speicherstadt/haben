@@ -1,7 +1,8 @@
 import { unknownPlaceholders } from "@haben/core";
 import { texts } from "@haben/dokumente/i18n";
 import { describe, expect, it } from "vitest";
-import { BELEG_NAMEN, belegPlatzhalter } from "./beleg-platzhalter-werte.ts";
+import { placeholderKeys } from "../lib/placeholders.ts";
+import { BELEG_NAMEN, BESTAETIGUNG_PLATZHALTER, belegPlatzhalter, SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 // Das Menü verspricht die Werte, die Vorschau und Festschreiben einsetzen (rechnungsWerte mit texts(language, currency))
@@ -56,5 +57,32 @@ describe("belegPlatzhalter", () => {
 
   it("zählt {gueltig} in der Rechnung nicht als unbekannt: Die Ersetzung setzt es leer ein, statt es stehen zu lassen", () => {
     expect(unknownPlaceholders("Gültig bis {gueltig}, fällig {faellig}, {foo}", BELEG_NAMEN)).toEqual(["foo"]);
+  });
+});
+
+// Serie und Auftragsbestätigung (#355): angeboten wird, was dort einen Wert bekommt, still bleibt, was die Ersetzung leert
+describe("Platzhalter der Serie und der Auftragsbestätigung", () => {
+  it("bietet in der Auftragsbestätigung weder Fälligkeit noch Gültigkeit an: Beim Festschreiben bleiben beide leer", () => {
+    const namen = placeholderKeys(BESTAETIGUNG_PLATZHALTER);
+    expect(namen).toEqual(expect.arrayContaining(["nummer", "betrag", "kunde"]));
+    expect(namen).not.toContain("faellig");
+    expect(namen).not.toContain("gueltig");
+    const eintraege = BESTAETIGUNG_PLATZHALTER.flatMap((gruppe) => gruppe.items);
+    expect(eintraege.find((item) => item.key === "datum")?.label).toBe("Datum der Bestätigung");
+    expect(eintraege.find((item) => item.key === "art")?.description).toBe("Auftragsbestätigung");
+  });
+
+  it("bietet in der Serie die Platzhalter der Rechnung und die des Zeitraums an", () => {
+    const namen = placeholderKeys(SERIE_PLATZHALTER);
+    expect(namen).toEqual(expect.arrayContaining(["nummer", "faellig", "monat", "jahr", "zeitraum"]));
+    expect(namen).not.toContain("gueltig");
+  });
+
+  it("zählt in der Serie {gueltig} und die Zeitraum-Platzhalter nicht als unbekannt", () => {
+    expect(unknownPlaceholders("Gültig bis {gueltig}, Wartung {monat} {jahr}, {foo}", SERIE_NAMEN)).toEqual(["foo"]);
+  });
+
+  it("kennt in der Auftragsbestätigung alle Namen des Belegs", () => {
+    expect(BELEG_NAMEN).toEqual(expect.arrayContaining(["faellig", "gueltig"]));
   });
 });
