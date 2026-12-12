@@ -1510,25 +1510,25 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Ab zwei Alternativen steht jede in einem eigenen Block zum Tauschen (LineRows, Alternativen) */
 .positionen-beleg-rahmen .line-row:not(.line-alternative) + .sortable-block > .line-row.line-alternative::before { top: 0; }
 .line-header { display: contents; }
-.positionen-beleg-rahmen .line-header { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 8px; min-height: var(--control-h); }
-.positionen-beleg-rahmen .line-header::after { content: ""; flex: 1; order: 1; border-top: 1px solid var(--line-strong); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 8px; min-height: var(--control-h); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header::after { content: ""; flex: 1; order: 1; border-top: 1px solid var(--line-strong); }
 /* ⋯ und Mülleimer am Ende der Linie, der Mülleimer zuletzt am rechten Rand der Karte */
-.positionen-beleg-rahmen .line-header > .line-actions { order: 2; gap: 0; }
+:is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions { order: 2; gap: 0; }
 /* Abstände nach dem, was man sieht, nicht nach den Knöpfen: Punkte des Griffs, Nummer, Linie und Symbole stehen etwa gleich
    weit auseinander, die Knöpfe behalten ihre Größe zum Tippen. Mit der Maus steht jedes Symbol mitten in seinem Knopf, damit
    die Fläche beim Darüberfahren um das Symbol liegt; der letzte Knopf schließt wie die Felder am rechten Rand ab. Die Linie
    endet so weit vor ⋯ wie ⋯ vor dem Mülleimer, gemessen an den Punkten und am Eimer (gut 16 px) */
-.positionen-beleg-rahmen .line-header::after { margin-right: calc(28px - var(--control-h)); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(28px - var(--control-h)); }
 /* Mit Touch sind die Knöpfe 44 px groß und es gibt kein Darüberfahren: Die Symbole stehen rechts in ihrem Knopf, das letzte am
    rechten Rand der Karte. Die Knöpfe von ⋯ und Mülleimer überlappen sich, sonst stünden die Symbole fast 30 px auseinander:
    Der Mülleimer rückt unter den Knopf von ⋯, bis zwischen den Symbolen 8 px bleiben, mit ihrer eigenen Luft sichtbar so weit
    wie von der Linie zu ⋯. ⋯ liegt oben und behält seine ganze Fläche, der Mülleimer rechts davon 24 px (WCAG 2.5.8) */
 @media (pointer: coarse) {
-  .positionen-beleg-rahmen .line-header::after { margin-right: calc(20px - var(--control-h)); }
-  .positionen-beleg-rahmen .line-header > .line-actions .btn-icon,
+  :is(.positionen-beleg-rahmen, .positionen) .line-header::after { margin-right: calc(20px - var(--control-h)); }
+  :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions .btn-icon,
   .positionen-beleg-rahmen .line-row:is(.line-group-head, .line-subtotal-row) > .btn-danger { justify-content: flex-end; }
-  .positionen-beleg-rahmen .line-header > .line-actions > .more-actions-menu:not(:last-child) > .btn-icon { position: relative; z-index: 1; }
-  .positionen-beleg-rahmen .line-header > .line-actions > .more-actions-menu + .btn-icon { margin-left: calc(24px - var(--control-h)); }
+  :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu:not(:last-child) > .btn-icon { position: relative; z-index: 1; }
+  :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu + .btn-icon { margin-left: calc(24px - var(--control-h)); }
 }
 .line-number-pos { font-weight: 400; color: var(--muted); }
 /* Am Handy steht der Zusatz kurz („Opt.“, „Alt.“, „ohne Preis“), damit „Pos.“ und die Linie Platz haben; vorgelesen wird
@@ -1536,7 +1536,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Ohne Alternativtext im Browser liest ein Screenreader beide Formen, besser als eine leere Linie */
 .positionen-beleg-rahmen[data-breite="handy"] .kurz::before { content: attr(data-kurz); content: attr(data-kurz) / ""; }
 .positionen-beleg-rahmen[data-breite="handy"] :is(.kurz-lang, .line-kind-zusatz) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.positionen-beleg-rahmen .line-header > .line-kind-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:is(.positionen-beleg-rahmen, .positionen) .line-header > .line-kind-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Zwischen zwei Positionen doppelt so viel Platz wie zwischen den Feldern einer Position (32 statt 16 px): Ohne Fläche
    trennt sonst nur die Haarlinie, und die Linie der nächsten Position stünde so nah an den Zahlen davor wie die Felder
    untereinander */
@@ -1549,13 +1549,13 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen .line-cell-label { display: block; }
 .positionen-beleg-rahmen { --artnr-spalte: 96px; }
 /* Mit der Maus ein kleinerer Griff, damit die Linie nicht höher als eine Textzeile wird; bei Touch bleibt er groß genug */
-@media (pointer: fine) { .positionen-beleg-rahmen .line-header { --control-h: 28px; } }
-.positionen-beleg-rahmen .line-header > .line-kind-tag { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
-.positionen-beleg-rahmen .line-header > .griff-platz { display: none; }
+@media (pointer: fine) { :is(.positionen-beleg-rahmen, .positionen) .line-header { --control-h: 28px; } }
+:is(.positionen-beleg-rahmen, .positionen) .line-header > .line-kind-tag { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; }
+:is(.positionen-beleg-rahmen, .positionen) .line-header > .griff-platz { display: none; }
 /* Ohne Fläche kein Innenabstand: Art.-Nr., Überschrift und „Position hinzufügen“ stehen in einer Flucht mit „Positionen“,
    die Punkte des Griffs wie das „+“ der leisen Knöpfe auf derselben Kante, die Mülleimer am rechten Rand der Karte (#355) */
 .positionen-beleg-rahmen .line-row:is(.head, .line-group-head, .line-subtotal-row) { padding-inline: 0; }
-.positionen-beleg-rahmen .line-header > :first-child:not(:empty, .line-number) { margin-left: calc((16px - var(--control-h)) / 2); margin-right: calc((24px - var(--control-h)) / 2); }
+:is(.positionen-beleg-rahmen, .positionen) .line-header > :first-child:not(:empty, .line-number) { margin-left: calc((16px - var(--control-h)) / 2); margin-right: calc((24px - var(--control-h)) / 2); }
 .line-row.with-discount .line-title { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr); align-items: start; }
 .line-row.with-discount .line-title.with-kind { grid-template-columns: var(--artnr-spalte, minmax(6.5em, 9em)) minmax(0, 1fr) minmax(11em, 16em); }
 /* In den Spalten der Bezeichnungszeile: Das „+“ steht wie bei „Beschreibung ergänzen“ 8 px innerhalb der Kante der Bezeichnung */
@@ -1711,11 +1711,11 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    Ziehen, so sieht man etwa, dass die Alternativen mit ihrer Hauptposition wandern (#355). Eine Gruppe hat ihren eigenen
    (oben); eine Alternative mit eigenem Griff steht als Block im Block, nur ihre eigene Zeile zählt. Gilt für jede Liste,
    deren Zeilen die Linie LineHeader tragen, nicht nur in Rechnung und Angebot */
-.sortable-block:not(.gruppe):is(.dragging, :has(> .line-row > .line-header .griff:is(:hover, :focus-visible, [aria-expanded="true"]))) { position: relative; }
-.sortable-block:not(.gruppe):is(.dragging, :has(> .line-row > .line-header .griff:is(:hover, :focus-visible, [aria-expanded="true"])))::before { content: ""; position: absolute; inset: -6px calc(-1 * var(--gruppe-rand)); border: 1px solid var(--line-strong); border-radius: 12px; pointer-events: none; }
+.sortable-block:not(.gruppe):is(.dragging, :has(> :is(.line-row, .position-row) > .line-header .griff:is(:hover, :focus-visible, [aria-expanded="true"]))) { position: relative; }
+.sortable-block:not(.gruppe):is(.dragging, :has(> :is(.line-row, .position-row) > .line-header .griff:is(:hover, :focus-visible, [aria-expanded="true"])))::before { content: ""; position: absolute; inset: -6px calc(-1 * var(--gruppe-rand)); border: 1px solid var(--line-strong); border-radius: 12px; pointer-events: none; }
 /* Beim Ziehen trägt der Rahmen Fläche und Schatten, damit beides mit ihm abschließt */
-.sortable-block:has(> .line-row > .line-header).dragging { background: none; box-shadow: none; }
-.sortable-block:has(> .line-row > .line-header).dragging::before { z-index: -1; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.sortable-block:has(> :is(.line-row, .position-row) > .line-header).dragging { background: none; box-shadow: none; }
+.sortable-block:has(> :is(.line-row, .position-row) > .line-header).dragging::before { z-index: -1; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .line-row:is(.line-optional, .line-alternative) .line-net { font-style: italic; color: var(--muted); text-align: right; }
 /* Nur der Betrag ist gedämpft, sein Name darüber steht wie in jeder Position */
@@ -1874,78 +1874,89 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .zeilen-feld { width: 100%; min-width: 0; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 /* font: inherit oben setzt die Ziffern von .num zurück */
 .zeilen-feld.num { text-align: right; font-variant-numeric: tabular-nums; }
-/* Positionen eines Belegs (#1975): Griff, Kategorie, Beschreibung, Betrag, Satz, Mülleimer und ⋯; Spaltenkopf und aria-label
-   benennen die Felder. Bereiche je Zelle über ihre Klasse. Breit eine Zeile; neben dem Beleg (schmaler als 640 px) zwei:
-   oben Kategorie und Beschreibung, darunter rechtsbündig Betrag, Satz und Aktionen; ganz schmal (Handy) untereinander */
+/* Positionen eines Belegs (#1975, #355): wie in Rechnung und Angebot ohne Fläche, je Position eine Linie mit Griff, Nummer,
+   ⋯ und Mülleimer (.line-header, Regeln oben), darunter die Felder mit ihrem Namen darüber. Wie sie stehen, entscheidet die
+   Breite der Liste (data-breite, belegPositionenBreite): breit in einer Reihe, schmal Kategorie und Beschreibung über den
+   Zahlen, am Handy und im Blatt je Feld eine Reihe, Betrag und Satz zusammen */
 /* clear: Die Überschrift der Karte schwebt (`.card-legend`); steht ein Hinweis davor, fiele die Liste sonst neben sie auf Breite 0 */
-.positionen { container-type: inline-size; clear: both; width: 100%; display: flex; flex-direction: column; --position-einzug: 48px; --anteil-einzug: 24px; --anteil-linie: 2px; }
-.position-row { --aktionen-w: calc(2 * var(--control-h) + 4px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px 92px var(--aktionen-w); grid-template-areas: "kategorie text betrag satz weg"; gap: 8px; align-items: start; padding: 4px 0; }
-.mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 104px 92px var(--aktionen-w); grid-template-areas: "griff kategorie text betrag satz weg"; }
-/* --name-h: Höhe des Feldnamens über dem Feld (zweizeilig und am Handy); Griff und Aktionen stehen um sie tiefer, mittig zum Feld */
-.position-griff { grid-area: griff; padding-top: var(--name-h, 0px); }
+.positionen { clear: both; width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 12px; --anteil-einzug: 24px; --anteil-linie: 2px; }
+/* Vor jeder Linie 32 px wie in Rechnung und Angebot: 12 px der Liste, 16 px hier und 4 px unter der vorigen Position */
+.positionen .sortable-block + .sortable-block { margin-top: 16px; }
+.position-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-bottom: 4px; }
+/* `Field` in einer Zelle der Positionen (Kostenstelle, Privatanteil): darf schmaler werden als sein Inhalt */
+.feld-zelle { min-width: 0; }
+/* Auf der ganzen Karte, auch für den Vorschlag unter „laut Beleg“ in den Summen (4,5 : 1 im dunklen Theme), und im Blatt am Handy */
+:is(.positionen-karte, .positionen) ::placeholder { color: var(--muted); opacity: 1; }
+.position-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 96px; grid-template-areas: "kategorie text betrag satz"; }
+.mit-kost .position-felder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 120px 96px; grid-template-areas: "kategorie text kost betrag satz"; }
 .position-kategorie { grid-area: kategorie; min-width: 0; }
-.position-text { grid-area: text; }
+.position-text { grid-area: text; min-width: 0; }
 .position-kost { grid-area: kost; min-width: 0; }
-/* Felder füllen ihre Zelle über das Strecken des Rasters, nicht über width: 100 %; sonst ragt ein Feld mit Abstand links (schmal) um diesen hinaus */
-/* Feldname je Zelle, sobald die Zeile umbricht (zweizeilig und am Handy): Der Kopf der Spalten stünde dann über anderen Feldern */
-.zellen-name { display: none; }
-/* Name der zweiten Auswahl unter der ersten (#2521): Die erste bleibt auf der Höhe von Brutto (#2818), unter dem Spaltenkopf bzw. .zellen-name „Kostenstelle“ */
-.kost2-name { display: block; margin: 8px 0 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
-.position-betrag { grid-area: betrag; }
-.position-satz { grid-area: satz; gap: 4px; }
-.position-aktionen { grid-area: weg; display: flex; gap: 4px; justify-content: flex-end; padding-top: var(--name-h, 0px); }
-/* Mit Maus: Mülleimer und ⋯ als kleine Symbolknöpfe, mittig zur Feldhöhe; so bleibt Platz für Kategorie und Beschreibung */
-@media (pointer: fine) {
-  .position-row { --aktionen-w: 68px; }
-  .position-aktionen { padding-top: calc(var(--name-h, 0px) + (var(--control-h) - 32px) / 2); }
-  .position-aktionen .btn-icon, .position-aktionen .btn { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; }
-  .position-griff .btn { width: 32px; min-width: 32px; }
-}
-.positionen:not(.mit-griff) .position-griff { display: none; }
-/* Kostenstelle (#313) als eigene Spalte zwischen Beschreibung und Betrag, nur wenn die Firma welche hat */
-.mit-kost > * > .position-row, .mit-kost > .position-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 104px 92px var(--aktionen-w); grid-template-areas: "kategorie text kost betrag satz weg"; }
-.mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 120px 104px 92px var(--aktionen-w); grid-template-areas: "griff kategorie text kost betrag satz weg"; }
-.position-row.head { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
-/* Der Kopf steht über dem Text im Feld, nicht über dessen Rand: „Brutto“ und „Satz“ lesen sich sonst wie ein Wort */
-.position-row.head .position-betrag { padding-right: 12px; }
-.position-row.head .position-satz { padding-left: 12px; }
-/* Linie zwischen Positionen: 12 px unter der vorigen (4 px Rand der Zeile und 8 px), darunter 8 px bis zur nächsten */
-.positionen .sortable-block + .sortable-block { border-top: 1px solid var(--line-soft); margin-top: 8px; padding-top: 4px; }
-/* Der Satz ohne eigenen Feldnamen: Merkmal „Eigener Satz“ bleibt, der Name steht im Spaltenkopf und verborgen im Label */
-.position-satz > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* Die Liste der Kategorien braucht mehr Breite als die Spalte, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
+.position-betrag { grid-area: betrag; min-width: 0; }
+.position-satz { grid-area: satz; min-width: 0; }
+/* Name der zweiten Auswahl unter der ersten (#2521): Die erste bleibt auf der Höhe von Betrag und Satz (#2818) */
+.kost2-name { display: block; margin: 0; font-size: 13px; line-height: 16px; color: var(--muted); }
+.position-kost.leer { min-height: 1px; }
+.position-row .feld-waehrung > input { width: 100%; padding-right: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.position-row .feld-waehrung:not([data-waehrung="€"]) > input { padding-right: 48px; }
+.position-text-feld > input { width: 100%; }
+/* Die Liste der Kategorien braucht mehr Breite als das Feld, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
-/* Unterzeile „davon privat“ (#1975): eingerückt unter ihrer Position, Prozentfeld (96 px) rechts in der Spalte der
-   Beschreibung, das Feld der Entnahme in der Spalte des Betrags, „wie oben“ beim Satz. Die Linie vorn verbindet sie mit ihrer
-   Position wie im Entwurf; sie ist keine Markierung für aktiv oder gewählt */
-/* Die Linie zeichnet die Zeile selbst (::before, als Rand, damit sie mit erzwungenen Farben bleibt), 8 px hinter dem Beginn
-   der Spalte Kategorie (--kategorie-x, siehe .anteil-meldungen), über die Höhe ihres Inhalts; die Meldungen darunter setzen
-   sie fort. So läuft sie am Handy auch an Prozent und Entnahme in der zweiten Zeile vorbei */
-.position-anteil { min-height: var(--control-h); position: relative; }
-.position-anteil::before { content: ""; position: absolute; left: calc(var(--kategorie-x) + 8px); top: 4px; bottom: 4px; border-left: var(--anteil-linie) solid var(--line-strong); }
-/* Spezifisch genug für die schmalen Raster, die den Abstand links an den Zellen setzen. Stehen Namen über den Feldern
-   (--name-h), stehen „davon privat“ und „wie oben“ mittig zu den Feldern, nicht zu deren Namen */
-.positionen .position-row.position-anteil > .anteil-name { margin-left: 0; padding-left: calc(var(--anteil-einzug) + var(--anteil-linie)); padding-top: var(--name-h, 0px); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
-/* „wie oben“ steht wie der Kopf „Satz“ über dem Text im Feld, nicht über dessen Rand */
-.position-anteil > .position-satz { align-self: stretch; display: flex; align-items: center; padding: var(--name-h, 0px) 0 0 12px; }
+.positionen[data-breite="schmal"] .position-felder { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie text text" ". . betrag satz"; }
+.positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost kost betrag satz"; }
+.positionen[data-breite="handy"] .position-felder { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie" "text text" "betrag satz"; }
+.positionen.mit-kost[data-breite="handy"] .position-felder { grid-template-areas: "kategorie kategorie" "text text" "kost kost" "betrag satz"; }
+.positionen[data-breite="handy"] .position-kost.leer { display: none; }
+/* Unterzeile „davon privat“ (#1975): unter ihrer Position, in deren Spalten. Vorn „davon privat“ und was betrieblich bleibt,
+   Prozent (96 px) rechts in der Spalte der Beschreibung bzw. davor, die Entnahme unter dem Betrag, „wie oben“ und das Kreuz
+   unter dem Satz. Die Linie vorn verbindet sie mit ihrer Position; sie ist keine Markierung für aktiv oder gewählt. Sie
+   zeichnet die Zeile selbst (als Rand, damit sie mit erzwungenen Farben bleibt), die Meldungen darunter setzen sie fort */
+.position-anteil { position: relative; display: grid; gap: 8px; align-items: end; padding: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 96px; grid-template-areas: "name prozent betrag ende"; }
+.mit-kost .position-anteil { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 120px 96px; grid-template-areas: "name prozent prozent betrag ende"; }
+.position-anteil::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; border-left: var(--anteil-linie) solid var(--line-strong); }
+.anteil-name { grid-area: name; align-self: end; display: flex; flex-direction: column; justify-content: center; height: var(--control-h); padding-left: calc(8px + var(--anteil-linie) + 16px); }
 .anteil-name > .small { white-space: nowrap; }
-.anteil-mitte { display: flex; justify-content: flex-end; min-width: 0; }
-.prozent-feld { position: relative; flex: 0 0 96px; }
-.anteil-mitte > .zellen-name { width: 96px; }
+.anteil-mitte { grid-area: prozent; justify-self: end; width: 96px; }
+.anteil-betrag { grid-area: betrag; }
+.anteil-ende { grid-area: ende; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: var(--control-h); padding-left: 12px; }
+.anteil-ende > .btn-icon { margin-left: auto; }
+@media (pointer: fine) { .anteil-ende > .btn-icon { --control-h: 28px; } }
+.prozent-feld { position: relative; display: block; }
 .prozent-feld > input { width: 100%; padding-right: 28px; }
 .prozent-feld > span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-/* Nach Fläche (#2721, Entwurf im Issue): Name, Felder und Rechnung grau hinterlegt über Kategorie und Beschreibung, vorn die
-   Linie wie bei „davon privat“. Entnahme, „wie oben“ und × stehen in ihren Spalten wie dort, die Entnahme nur zum Lesen */
-.position-row.position-flaeche { grid-template-areas: "flaeche flaeche betrag satz weg"; }
-.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche betrag satz weg"; }
-.mit-kost > * > .position-row.position-flaeche { grid-template-areas: "flaeche flaeche flaeche betrag satz weg"; }
-.mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche betrag satz weg"; }
-/* Getönt wie eine Zeile im Rechnungseditor: hell etwas dunkler, dunkel etwas heller als die Karte */
-.position-flaeche > .flaeche-block { grid-area: flaeche; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: var(--name-h, 0px) 0 0 8px; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
-/* Der Name steht allein in der ersten Zeile. Darunter brechen nur die beiden Teile „[14,77 qm] betrieblich“ und
-   „von [80,42 qm]“ als Ganzes um, nie ein Wort allein; wird es noch enger, werden die Felder schmaler */
+.anteil-betrag > input { width: 100%; }
+.positionen[data-breite="schmal"] .position-anteil { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "name prozent betrag ende"; }
+.positionen[data-breite="schmal"] .anteil-mitte { justify-self: stretch; width: auto; }
+/* Handy und Blatt: „davon privat“ mit dem Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
+/* Zwei gleiche Spalten: Auch ein Privatbetrag wie 125.000,00 passt bei 320 px ganz ins Feld */
+.positionen[data-breite="handy"] .position-anteil { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "name ende" "prozent betrag"; align-items: end; }
+.positionen[data-breite="handy"] .anteil-ende > .small { display: none; }
+/* Am Handy steht das Kreuz neben dem Namen: die erste Zeile „davon privat“ so hoch wie ein Feld, das Kreuz mittig dazu */
+.positionen[data-breite="handy"] .anteil-name { align-self: start; justify-content: flex-start; height: auto; min-height: var(--control-h); }
+.positionen[data-breite="handy"] .anteil-name > :first-child { line-height: var(--control-h); }
+.positionen[data-breite="handy"] .anteil-name > .small { margin-top: -8px; }
+.positionen[data-breite="handy"] .anteil-ende { align-self: start; }
+.positionen[data-breite="handy"] .anteil-mitte { justify-self: stretch; width: auto; padding-left: calc(8px + var(--anteil-linie) + 16px); }
+/* Nach Fläche (#2721, Entwurf im Issue): Name, Felder und Rechnung getönt über Kategorie und Beschreibung, vorn die Linie wie
+   bei „davon privat“. Entnahme, „wie oben“ und × stehen in ihren Spalten wie dort, die Entnahme nur zum Lesen */
+.position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche betrag ende"; }
+.mit-kost .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche flaeche betrag ende"; }
+/* Getönt wie eine Zeile der wiederkehrenden Rechnung: hell etwas dunkler, dunkel etwas heller als die Karte */
+.position-flaeche > .flaeche-block { grid-area: flaeche; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-left: 8px; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+/* Die Linie zieht hier die getönte Fläche selbst (border-left), nicht die Zeile wie bei „davon privat“ */
+.position-anteil.position-flaeche::before { content: none; }
+/* Entnahme, „wie oben“ und × auf der Höhe der Felder in der Fläche, nicht unten an der Rechnung */
+.position-flaeche { align-items: start; --flaeche-kopf: 32px; }
+.position-flaeche > .flaeche-entnahme { margin-top: calc(var(--flaeche-kopf) - 24px); }
+.position-flaeche > .anteil-ende { margin-top: var(--flaeche-kopf); }
+.positionen[data-breite="schmal"] .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche flaeche flaeche" ". . betrag ende"; }
+.positionen[data-breite="handy"] .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche" "betrag ende"; }
+.positionen:is([data-breite="schmal"], [data-breite="handy"]) .position-flaeche > :is(.flaeche-entnahme, .anteil-ende) { margin-top: 0; }
+.positionen:is([data-breite="schmal"], [data-breite="handy"]) .position-flaeche > .anteil-ende { align-self: end; }
+/* Der Name allein in der ersten Zeile. Darunter brechen nur die beiden Teile „[14,77 qm] betrieblich“ und „von [80,42 qm]“
+   als Ganzes um, nie ein Wort allein; wird es noch enger, werden die Felder schmaler */
 .flaeche-felder { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.flaeche-name { flex-basis: 100%; }
+.flaeche-name { flex-basis: 100%; line-height: 20px; }
 .flaeche-teil { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 /* „qm“ steht im Feld wie „%“ im Feld von „davon privat“ */
 .flaeche-feld { position: relative; flex: 0 1 96px; min-width: 72px; }
@@ -1954,133 +1965,21 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Mit Touch gilt 16-px-Schrift: „123,45 qm“ braucht dann mehr Platz */
 @media (pointer: coarse) { .flaeche-feld { flex-basis: 104px; } }
 /* Nur zum Lesen: getönt wie die Fläche, Rahmen blass wie ein gesperrtes Feld, damit es nicht wie das Feld von „davon privat“ wirkt */
-.flaeche-entnahme > input[readonly] { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+.flaeche-entnahme > input[readonly] { width: 100%; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
 .flaeche-rechnung strong { color: var(--ink); }
-/* Entnahme, „wie oben“ und × auf der Höhe der Felder, nicht mittig über Felder und Rechnung */
-/* Entnahme, „wie oben“ und × fluchten mit den Feldern, nicht mit dem Namen darüber: Abstand oben in der Fläche, Zeile des
-   Namens (20 px) und Lücke (4 px) */
-.position-flaeche { --flaeche-kopf: 32px; }
-.flaeche-name { line-height: 20px; }
-.position-flaeche > .flaeche-entnahme { margin-top: var(--flaeche-kopf); }
-.position-flaeche > .position-aktionen { margin-top: var(--flaeche-kopf); height: var(--control-h); align-items: center; }
-.positionen .position-row.position-flaeche > .position-satz { align-self: start; height: var(--control-h); padding-top: 0; margin-top: calc(var(--flaeche-kopf) + var(--name-h, 0px)); }
-/* Die Linie zieht hier die getönte Fläche selbst (border-left), nicht die Zeile wie bei „davon privat“ */
-.position-row.position-flaeche::before { content: none; }
-/* Vorschlag aus den Firmendaten unter der Position: Satz links, die beiden Knöpfe rechts */
-.position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px calc(var(--position-einzug) + 8px); padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
-.positionen:not(.mit-griff) .position-vorschlag { margin-left: 8px; }
+/* Vorschlag aus den Firmendaten und Hinweise unter der Position, eingerückt wie „davon privat“ */
+.position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 0 8px; padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
 .position-vorschlag > svg { flex-shrink: 0; color: var(--info-ink); }
 .position-vorschlag-text { flex: 1 1 160px; }
 .position-vorschlag-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .position-vorschlag-knoepfe > .btn { white-space: nowrap; }
-.positionen .sortable-block > .field { margin: 4px 0 8px var(--position-einzug); max-width: 360px; }
-.position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px var(--position-einzug); }
-.positionen:not(.mit-griff) .position-meldungen, .positionen:not(.mit-griff) .position-hinweis, .positionen:not(.mit-griff) .sortable-block > .field { margin-left: 0; }
-/* Hinweis und Fehler unter „davon privat“ setzen dessen Linie ohne Lücke fort (-4 px über den Rand der Zeile) und stehen
-   bündig mit dessen Text: Beginn der Spalte Kategorie (--kategorie-x, mit Griff dahinter), 8 px, die Linie (--anteil-linie),
-   16 px; zusammen --anteil-einzug und --anteil-linie wie bei .anteil-name. Die Container-Abfragen unten setzen nur
-   --kategorie-x, wo sich die Spalte verschiebt, an der Zeile und an den Meldungen */
-.positionen { --kategorie-x: 0px; }
-.positionen.mit-griff { --kategorie-x: 40px; }
-.positionen .position-meldungen.anteil-meldungen { margin: -4px 0 8px calc(var(--kategorie-x) + 8px); padding: 4px 0 0 calc(var(--anteil-einzug) - 8px); border-left: var(--anteil-linie) solid var(--line-strong); }
-/* „Position hinzufügen“ steht in der Liste und fluchtet mit der Spalte Kategorie: mit Griff hinter dessen Spalte, sonst links */
-.positionen-hinzufuegen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
-.mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
-/* Mit Kostenstelle wird die Zeile früher zweizeilig: Die Kostenstelle steht unten links neben Betrag und Satz */
-@container (max-width: 760px) {
-  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff kost kost betrag satz weg"; column-gap: 0; row-gap: 8px; }
-  .mit-kost .position-row > * + * { margin-left: 8px; }
-  .mit-kost .position-row > .position-kategorie, .mit-kost .position-row > .position-kost { margin-left: 0; }
-  .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 48px; }
-  .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 48px; }
-  .mit-kost.mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 48px; }
-  .mit-kost > .position-row.head { display: none; }
-  .mit-kost .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
-  .mit-kost .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
-  .mit-kost .position-row { --name-h: 20px; }
-  /* „davon privat“ bleibt einzeilig: Prozent rechts in der Spalte der Beschreibung, sein Name darüber, die Entnahme unter dem Betrag */
-  .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
-  /* Nach Fläche wie die Position darüber: oben die graue Fläche mit dem Kreuz, darunter Entnahme und „wie oben“ unter Brutto und Satz */
-  .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
-  .mit-kost .position-flaeche > .flaeche-block, .mit-kost .position-flaeche > .flaeche-entnahme { margin-top: 0; }
-  /* Über der Fläche steht kein Feldname: das Kreuz auf der Höhe der Felder */
-  .mit-kost .position-flaeche > .position-aktionen { --name-h: 0px; margin-top: 8px; }
-  .positionen.mit-kost .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
-  .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-end; }
-  .mit-kost .prozent-feld { flex: none; width: 96px; }
-}
-@container (max-width: 640px) {
-  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 1fr) minmax(0, 1fr) 104px 96px var(--aktionen-w); grid-template-areas: "griff kategorie kategorie text text text" "griff . . betrag satz weg"; column-gap: 0; row-gap: 8px; }
-  .position-row > * + * { margin-left: 8px; }
-  .position-row > .position-kategorie, .position-row > .position-betrag { margin-left: 0; }
-  /* Mit Kostenstelle stünde der Betrag ohne seinen Abstand links an ihr: Sie endet 8 px davor */
-  .mit-kost .position-row > .position-kost { margin-right: 8px; }
-  .mit-griff > * > .position-row, .mit-griff > .position-row { --griff: 48px; }
-  .mit-griff > .positionen-hinzufuegen { margin-left: 48px; }
-  .mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 48px; }
-  .position-row.head { display: none; }
-  .zellen-name { display: block; margin-bottom: 4px; font-size: 13px; line-height: 16px; color: var(--muted); }
-  /* Der Abstand zum Feld kommt aus dem gap von .position-satz; ein eigener Rand setzte den Satz 4 px tiefer als den Betrag */
-  .position-satz > label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; margin-bottom: 0; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--muted); }
-  /* Name 16 px und 4 px Abstand zum Feld */
-  .position-row { --name-h: 20px; }
-  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie text betrag satz weg"; }
-  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche flaeche flaeche weg" "griff . . betrag satz ."; }
-  .position-flaeche > .flaeche-block, .position-flaeche > .flaeche-entnahme { margin-top: 0; }
-  .position-flaeche > .position-aktionen { --name-h: 0px; margin-top: 8px; }
-  .positionen .position-row.position-flaeche > .position-satz { margin-top: var(--name-h, 0px); }
-  .anteil-mitte { flex-direction: column; align-items: flex-end; }
-  /* Die Entnahme beginnt wie der Betrag darüber ohne Abstand links: Prozent endet 8 px davor */
-  .position-anteil > .anteil-mitte { padding-right: 8px; }
-  .prozent-feld { flex: none; width: 96px; }
-}
-/* Handy: je Feld eine Zeile, mit Namen wie zweizeilig; die Aktionen neben der Beschreibung, damit Betrag und Satz
-   die ganze Breite haben (10.000,00 € bleibt mit 16 px Schrift lesbar). Ohne feste Breiten passt die Zeile auch bei 320 px
-   und mit den 44 px der Touch-Knöpfe (WCAG 1.4.10) */
-@container (max-width: 460px) {
-  .position-row, .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-columns: var(--griff, 0px) minmax(0, 3fr) minmax(0, 1fr) var(--aktionen-w); grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag satz satz"; column-gap: 8px; }
-  .mit-kost > * > .position-row, .mit-kost > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag satz satz"; }
-  /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und ließe sonst 48 px stehen */
-  .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 32px; }
-  .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 40px; }
-  .mit-griff :is(.position-anteil, .anteil-meldungen), .mit-kost.mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 40px; }
-  /* Ohne Griff rückt die Zeile 8 px nach links (unten), ihre Spalte Kategorie beginnt darin also bei 8 px */
-  .positionen:not(.mit-griff) .position-anteil { --kategorie-x: 8px; }
-  /* Ohne Griff ist dessen Spalte leer, der Abstand dahinter bliebe: Die Zeile rückt ihn nach links, so fluchten Feld und Knopf */
-  .positionen:not(.mit-griff) .position-row { margin-left: -8px; }
-  .position-row > *, .position-row > * + *, .mit-kost .position-row > * + * { margin-left: 0; }
-  .position-kost.leer { display: none; }
-  .mit-kost .position-row > .position-kost { margin-right: 0; }
-  /* „davon privat“ in zwei Zeilen: Name und Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
-  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text betrag betrag"; }
-  .position-anteil > .position-satz { display: none; }
-  /* Oben stehen nur „davon privat“ und das Kreuz, ohne Feld und Namen darüber */
-  .positionen .position-row.position-anteil { --name-h: 0px; }
-  /* Feldname über Prozent und Entnahme wie an den übrigen Feldern */
-  /* auch mit Kostenstelle: Deren Regel für 760 px ist spezifischer und stellte Prozent sonst rechtsbündig */
-  .anteil-mitte, .mit-kost .anteil-mitte { flex-direction: column; align-items: flex-start; }
-  /* Prozent und sein Name fluchten mit „davon privat“, rechts der Linie. Das Feld reicht bis an die Kante von Brutto darüber,
-     die Entnahme steht unter dem Satz: Die Spalte der Aktionen ist dafür fest zwei Knöpfe breit, auch wo nur das Kreuz steht */
-  .positionen .position-row.position-anteil > .anteil-mitte { padding: 0 0 0 calc(var(--anteil-einzug) + var(--anteil-linie)); }
-  .prozent-feld { flex: none; width: 100%; }
-  .anteil-betrag { align-self: end; }
-  /* Nach Fläche wie „davon privat“: oben die graue Fläche mit dem Kreuz, darunter die Entnahme unter dem Betrag */
-  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff . betrag betrag"; }
-  .position-flaeche > .flaeche-entnahme { margin-top: 0; }
-}
-/* Am Handy mit Touch ist der Griff 44 px breit (--control-h); seine Spalte wächst mit, sonst ragt er ins Feld Kategorie */
-@media (pointer: coarse) {
-  @container (max-width: 460px) {
-    .mit-griff > * > .position-row, .mit-griff > .position-row, .mit-kost.mit-griff > * > .position-row, .mit-kost.mit-griff > .position-row { --griff: 44px; }
-    .mit-griff > .positionen-hinzufuegen, .mit-kost.mit-griff > .positionen-hinzufuegen { margin-left: 52px; }
-    .mit-griff :is(.position-anteil, .anteil-meldungen), .mit-kost.mit-griff :is(.position-anteil, .anteil-meldungen) { --kategorie-x: 52px; }
-  }
-}
+.position-meldungen, .position-hinweis { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+/* Hinweis und Fehler unter „davon privat“ setzen dessen Linie ohne Lücke fort und stehen bündig mit dessen Text */
+.positionen .position-meldungen.anteil-meldungen { margin: -12px 0 0 8px; padding: 4px 0 0 calc(var(--anteil-einzug) - 8px); border-left: var(--anteil-linie) solid var(--line-strong); }
+/* Eine Linie über „Position hinzufügen“ schließt die letzte Position ab, wie in Rechnung und Angebot */
+.positionen > .positionen-aktionen { align-items: center; margin-top: 0; padding-top: 12px; border-top: 1px solid var(--line-strong); }
 /* Am Handy (#1975, bis 640 px wie das Blatt): jede Position ein Knopf mit `›`, ihre Felder im Blatt von unten (PositionBlatt).
    Links Kategorie, Beschreibung und Privatanteil, rechts bündig Betrag, Satz und Entnahme; gebucht dieselbe Übersicht ohne Knopf */
-/* Kein Container: Die Knöpfe fragen keine Breite ab, und als Container ließ Chromium die Liste nach dem Schließen eines
-   Auswahlblatts darüber verschwinden (wie #2611) */
-.positionen.positionen-handy { container-type: normal; }
 .position-knopf-zeile { display: flex; align-items: center; gap: 4px; }
 .position-knopf-zeile > .position-griff { flex: none; padding-top: 0; }
 .position-knopf { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 56px; margin: 0; padding: 8px 4px 8px 8px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; color: var(--ink); background: transparent; }
@@ -2093,27 +1992,16 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .knopf-inhalt > :is(.knopf-kategorie, .knopf-text) { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
 .knopf-inhalt > :is(.knopf-betrag, .knopf-satz) { grid-column: 2; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .knopf-kategorie { font-weight: 500; }
+.positionen.positionen-handy .sortable-block + .sortable-block { margin-top: -4px; padding-top: 4px; border-top: 1px solid var(--line-soft); }
 .positionen-handy .position-meldungen { margin-left: 8px; }
 .positionen-handy.mit-griff .position-meldungen { margin-left: calc(var(--control-h) + 12px); }
 /* „Position hinzufügen“ über die ganze Breite, unter Griff und Knopf */
-.positionen.positionen-handy > .positionen-hinzufuegen { margin-left: 0; }
-.positionen-handy .positionen-neu { width: 100%; }
+.positionen-handy .positionen-neu { flex: 1 1 100%; }
 /* Formular-Blatt: Kopf mit Linie, ohne Kreuz; Griff und Titel nehmen die Geste an */
 .position-blatt > h2 { flex: none; margin: 0; padding: 0 16px 12px; border-bottom: 1px solid var(--line); font-size: 18px; touch-action: none; }
 .position-blatt-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .position-blatt-knoepfe { flex: none; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .position-blatt-knoepfe > .btn { width: 100%; min-height: 48px; }
-/* Sehr schmal (Handy mit 320 px): Betrag und Satz untereinander, sonst bliebe dem Betrag kaum Platz für 10.000,00. Die Regel
-   der Positionen schließt „davon privat“ aus: Im Blatt am Handy stehen die Zeilen ohne Block darum, dort gewönne sie sonst */
-@container (max-width: 300px) {
-  .position-row:not(.position-anteil), .mit-griff > * > .position-row:not(.position-anteil), .mit-griff > .position-row:not(.position-anteil) { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff betrag betrag betrag" "griff satz satz satz"; }
-  .mit-kost > * > .position-row:not(.position-anteil), .mit-kost > .position-row:not(.position-anteil), .mit-kost.mit-griff > * > .position-row:not(.position-anteil), .mit-kost.mit-griff > .position-row:not(.position-anteil) { grid-template-areas: "griff kategorie kategorie kategorie" "griff text text weg" "griff kost kost kost" "griff betrag betrag betrag" "griff satz satz satz"; }
-  /* „davon privat“: Prozent und Entnahme ebenso untereinander, beide rechts der Linie; nebeneinander ragte Prozent mit Griff in die Entnahme */
-  .position-row.position-anteil, .mit-griff > * > .position-row.position-anteil, .mit-kost > * > .position-row.position-anteil, .mit-kost.mit-griff > * > .position-row.position-anteil { grid-template-areas: "griff kategorie kategorie weg" "griff text text text" "griff betrag betrag betrag"; }
-  .positionen .position-row.position-anteil > .anteil-betrag { padding-left: calc(var(--anteil-einzug) + var(--anteil-linie)); }
-  /* Nach Fläche: die Fläche mit dem Kreuz, darunter die Entnahme wie unter 460 px; die Regel darüber gilt nur „davon privat“ */
-  .position-row.position-flaeche, .mit-griff > * > .position-row.position-flaeche, .mit-kost > * > .position-row.position-flaeche, .mit-kost.mit-griff > * > .position-row.position-flaeche { grid-template-areas: "griff flaeche flaeche weg" "griff betrag betrag betrag"; }
-}
 /* Belegdaten (#1975, EditorHeaderGrid): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die
    Umsatzsteuer; schmal (Beleg daneben, Handy) untereinander. Breite per ResizeObserver (data-breite) wie beim Kopfraster (#3008) */
 .belegdaten-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
@@ -2197,7 +2085,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* „Details zur Voranmeldung“ unter der Umsatzsteuer: Abstand zum Feld und 24 px Zielfläche (WCAG 2.5.8) */
 .beleg-umsatzsteuer > details { margin-top: 8px; }
 .beleg-umsatzsteuer > details > summary { display: flex; align-items: center; min-height: 24px; cursor: pointer; }
-fieldset.beleg-leistung { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.beleg-leistung, fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .beleg-leistung-felder { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .beleg-leistung-bis { font-size: 14px; color: var(--muted); }
@@ -2231,30 +2119,24 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .summen-satz-wahl { width: 96px; }
 .summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
-/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer (36px) und seinen Abstand ein, damit alle Beträge
+/* Mit Maus 28 px wie der Mülleimer der Positionen und das × am Privatanteil, mit Touch bleibt er 44 px groß (--control-h) */
+@media (pointer: fine) { .summen-feld-mit-aktion > .btn-icon { --control-h: 28px; } }
+/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer und seinen Abstand (4px) ein, damit alle Beträge
    bündig unter dem Kopf stehen */
-.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 40px; }
+.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: calc(var(--control-h) + 4px); }
+@media (pointer: fine) { .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 32px; } }
 .summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: var(--summen-einzug); }
 .summen-tabelle:has(.summen-ohne-position) thead th:last-child { padding-right: var(--summen-einzug); }
 .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
 /* Auf dem Handy passt die Zeile mit Auswahl und Mülleimer nur knapper in die Breite: ohne das sichtbare Wort „USt“ vor
-   der Auswahl (es bleibt für Screenreader im Zeilenkopf), mit schmaleren Feldern und dem Mülleimer in 32px wie in den
-   Positionen */
+   der Auswahl (es bleibt für Screenreader im Zeilenkopf) und mit schmaleren Feldern */
 @media (max-width: 640px) {
   .summen-satz-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .summen-satz-wahl { width: 76px; }
   .summen-satz-wahl .select-button { padding: 0 28px 0 8px; background-position: right 10px center; }
-  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 36px; }
   .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
   .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
   .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
-}
-/* Mit Maus schmal 32 px wie in den Positionen, mit Touch bleibt der Mülleimer 44 px groß (--control-h) */
-@media (max-width: 640px) and (pointer: fine) {
-  .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
-}
-@media (max-width: 640px) and (pointer: coarse) {
-  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 48px; }
 }
 /* 320 px (docs/barrierefreiheit.md): Auswahl, Felder und Abstände noch eine Stufe schmaler */
 @media (max-width: 360px) {

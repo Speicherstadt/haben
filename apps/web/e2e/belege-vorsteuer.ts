@@ -109,7 +109,7 @@ function privatanteilVorschauPruefen(getPage: () => Page) {
       // Der Privatanteil ist eine Unterzeile „davon privat“ der Position (#1975), abgespalten über ihr Menü
       await positionsKarte(page).getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
       await page.getByRole("menuitem", { name: "Privatanteil abspalten", exact: true }).click();
-      const privat = positionsKarte(page).getByLabel("Privatanteil Position 1 in Prozent", { exact: true });
+      const privat = positionsKarte(page).getByLabel("Prozent privat Position 1", { exact: true });
       await privat.fill("20");
       await expect(preview).toContainText("Abziehbare Vorsteuer 15,20");
       await expect(preview).toContainText("(nach Privatanteil)");
@@ -185,7 +185,7 @@ async function belegAnlegen(page: Page, browser: Browser): Promise<string> {
   await page.getByLabel("Belegdatum").fill(currentDay());
   await waehleKategorie(page.getByLabel("Kategorie"), "software");
   await nettoEintragen(page, "100,00");
-  // Vorsteueranteil und Vorschau stehen unter „Weitere Angaben“ (#1975)
+  // Vorsteueranteil und Vorschau stehen unter „Steuer und Währung“ (#1975)
   await weitereAngabenOeffnen(page);
   return new URL(page.url()).pathname;
 }

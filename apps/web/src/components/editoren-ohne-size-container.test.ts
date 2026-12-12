@@ -27,7 +27,6 @@ const EDITOREN = [
 /** Size-Container in den Editoren, die (noch) bleiben dürfen, mit Grund */
 const AUSNAHMEN = new Map([
   ["delivery-address", "Lieferanschrift, in DESIGN.md unter „Bekannte Abweichungen“"],
-  ["positionen", "Positionen im Eingangsbeleg, in DESIGN.md unter „Bekannte Abweichungen“; #2998 misst sie stattdessen"],
   [
     "preview-dialog-body",
     "Size-Container nur mit .dokument-fenster darin (Fenster der Beleg- und Rechnungsliste, #2253); im Dialog „Vergrößern“ des Editors steht die Seitenansicht direkt darin",
