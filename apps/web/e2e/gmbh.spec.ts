@@ -65,9 +65,20 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await expect(vorFestschreiben).toContainText("Firmendaten: Firmenname fehlt");
   expect((await vorFestschreiben.textContent())?.match(/Vor dem Festschreiben/g)).toHaveLength(1);
   await expect(vorFestschreiben.getByRole("link", { name: "Firmendaten ergänzen" })).toHaveAttribute("href", "/einstellungen?bereich=firma");
+  // Die Jahreserklärung führt mit „Zu den Firmendaten“ direkt ins erste leere Feld, auch weiter unten ins Bild
+  await go("/jahreserklaerung");
+  await page.getByRole("link", { name: "Zu den Firmendaten" }).first().click();
+  const firma = page.getByRole("form", { name: "Firmendaten" });
+  await expect(firma.getByLabel("Name", { exact: true })).toBeFocused();
+  await go("/einstellungen?bereich=firma&feld=steuernummer");
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeFocused();
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeInViewport();
   await go("/einstellungen");
 
-  const firma = page.getByRole("form", { name: "Firmendaten" });
+  // Leere Felder, die ELSTER braucht, sagen es am Feld, ohne Rot; ein eigener Hinweis des Felds bleibt dahinter
+  await expect(firma.getByLabel("Name", { exact: true })).toHaveAccessibleDescription("Nötig für ELSTER");
+  await expect(firma.getByLabel(/^Steuernummer/)).toHaveAccessibleDescription("Nötig für ELSTER. Wie auf dem Bescheid oder 13-stellig wie in ELSTER");
+  await expect(firma.getByLabel("Name", { exact: true })).not.toHaveAttribute("aria-invalid");
   // Ein Hinweis nennt, was ELSTER fehlt; jeder Feldname springt ins Feld, bei der Anschrift ins erste leere
   const luecken = firma.locator(".banner", { hasText: "Für ELSTER fehlen noch" });
   await expect(luecken).toContainText("Firmenname, Anschrift, Bundesland");
@@ -76,6 +87,7 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await luecken.getByRole("button", { name: "Anschrift" }).click();
   await expect(firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer")).toBeFocused();
   await firma.getByLabel("Name", { exact: true }).fill("Nordlicht Software GmbH");
+  await expect(firma.getByLabel("Name", { exact: true })).toHaveAccessibleDescription("");
   await firma.getByLabel("E-Mail", { exact: true }).fill("rechnung@nordlicht.example");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer").fill("Hafenallee 3");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("PLZ").fill("28217");
@@ -84,6 +96,7 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   // Bremen druckt Leerzeichen statt Schrägstrichen; Finanzamt und Bundesland kommen aus der Nummer
   await firma.getByLabel(/^Steuernummer/).fill("60/145/12347");
   await expect(firma.getByLabel(/^Steuernummer/)).toHaveValue("60 145 12347");
+  await expect(firma.getByLabel(/^Steuernummer/)).toHaveAccessibleDescription("Wie auf dem Bescheid oder 13-stellig wie in ELSTER");
   await expect(firma.getByLabel("Finanzamt", { exact: true })).toHaveValue("Finanzamt Bremen");
   // Das Bundesland legt jetzt die Steuernummer fest; der Sprung geht deshalb in die Steuernummer statt ins Leere
   await luecken.getByRole("button", { name: "Bundesland" }).click();

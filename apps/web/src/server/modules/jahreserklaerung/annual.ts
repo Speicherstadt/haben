@@ -44,7 +44,7 @@ import {
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
 import {
-  companyIssueSentences,
+  companyIssuesWithField,
   kleinunternehmerForYear,
   missingAnnualFields,
   loadCompany,
@@ -84,6 +84,8 @@ export interface Issue {
   link?: "/einstellungen" | "/anlagen" | "/umsatzsteuer" | "/bank" | "/pauschalen";
   /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
   bereich?: "firma" | "persoenlich";
+  /** Feld der Firmendaten, in das der Link springt */
+  feld?: CompanyField;
   /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
   zeitraum?: string;
 }
@@ -499,7 +501,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
  * die nur diese Erklärung braucht (missingAnnualFields).
  */
 export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
-  return companyIssueSentences(company, weitere).map((text) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma" }));
+  return companyIssuesWithField(company, weitere).map(({ text, feld }) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma", feld }));
 }
 
 export function euerIssues(data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
@@ -563,6 +565,7 @@ export function estGewinnIssues(company: Company, euer: EuerYear, year: number, 
       text: "Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört.",
       link: "/einstellungen",
       bereich: "firma",
+      feld: "einkunftsart",
     });
   }
   // Mein ELSTER schreibt Anlagen je Person mit Namen in die Überschrift; daran erkennt die Erweiterung die Anlage
