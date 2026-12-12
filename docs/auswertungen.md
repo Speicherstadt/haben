@@ -81,6 +81,7 @@ Eine Erstattung aus der Voranmeldung für Dezember, Zahlungen ohne Bezug auf ein
 - Belege, die noch nicht gebucht sind, und über die Bank zu zahlende Belege ohne zugeordnete Zahlung (die stehen unter „Offene Verbindlichkeiten“).
 - Privatentnahmen und -einlagen sowie Geldtransit zwischen eigenen Konten. Sie sind nicht betrieblich. Ausnahmen sind die Sachentnahme und die private Nutzung von Firmenwagen: Sie zählen als Einnahme (§ 6 Abs. 1 Nr. 4 EStG).
 - Rechnungsentwürfe und Rechnungen ohne Zahlungseingang.
+- Umbuchungen der Steuerkonten auf die Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird ([welche](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss)), etwa zum 31.12. im Abschluss einer Kanzlei auf 1789 bzw. 3840. Es fließt kein Geld. Eine Zahlung über 1789 bzw. 3840 zählt dagegen als gezahlte bzw. erstattete Umsatzsteuer.
 
 ### Bruttomethode
 

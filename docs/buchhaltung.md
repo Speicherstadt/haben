@@ -94,7 +94,7 @@ Voranmeldung und EÜR rechnen aus dem Journal. Statt sie ein zweites Mal aus Rec
 | Rechnung gegen Buchung | Je festgeschriebener Rechnung Netto und Umsatzsteuer laut Rechnung gegen die Erlös- und Steuerzeilen ihrer Buchung |
 | Vorgang gegen Buchung | Je gebuchtem Beleg die Buchung Konto für Konto gegen die Zeilen, die Haben aus den Angaben des Belegs bucht; je Zuordnung im Bankabgleich, Zeile im Kassenbuch und Pauschale der Betrag gegen das Bank-, Kassen- bzw. Aufwandskonto. Bei Ist zusätzlich: Auf eine ganz erledigte Rechnung steht auf „Umsatzsteuer nicht fällig“ nichts mehr, und ihre Zahlungen melden zusammen die Bemessungsgrundlagen der Rechnung (Kz 81, 86, 43, 48, 0 %). So fällt auch ein Rest auf, den die Verprobung mit ihrer Toleranz nicht sieht. |
 | Bank | Je Bankkonto: Anfangssaldo des ersten Kontoauszugs mit Salden, die im Journal gebuchten Zahlungen und der noch offene Teil der Umsätze bis zum Ende des letzten Auszugs mit Salden gegen dessen Endsaldo. Umsätze von Hand in diesem Zeitraum zählen mit; ein als Umsatz eingetragener Kontostand zählt deshalb doppelt ([Anfangsbestand](bank-von-hand.md#anfangsbestand)). |
-| EÜR, je Jahr | AfA, GWG, Sammelposten, Restbuchwert, Entnahme von Anlagen, private Kfz-Nutzung und die Umsatzsteuer darauf gegen das Anlagenverzeichnis, sobald die AfA des Jahres gebucht ist. Im Einzelunternehmen und in der GbR: der Gewinn nach der DATEV-Formel (negativer Saldo der Erfolgs- und Steuerkonten samt Zwischenkonto der Vorsteuer und geparkter Steuer nach § 13b, SKR03 1725, SKR04 3865, Forderungen und Verbindlichkeiten im Jahr, dazu die nicht abziehbaren Beträge) gegen den Gewinn aus den Zeilen der EÜR |
+| EÜR, je Jahr | AfA, GWG, Sammelposten, Restbuchwert, Entnahme von Anlagen, private Kfz-Nutzung und die Umsatzsteuer darauf gegen das Anlagenverzeichnis, sobald die AfA des Jahres gebucht ist. Im Einzelunternehmen und in der GbR: der Gewinn nach der DATEV-Formel (negativer Saldo der Erfolgskonten, der [Umsatz- und Vorsteuerkonten und der Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss), Forderungen und Verbindlichkeiten im Jahr, dazu die nicht abziehbaren Beträge) gegen den Gewinn aus den Zeilen der EÜR |
 | Anzahlungsbestände | Forderungen und erhaltene Anzahlungen neuer Belegketten gegen die offenen Posten ([Anzahlungen vor Leistung](#anzahlungen-vor-leistung)) |
 
 Nicht verglichen werden:
@@ -102,6 +102,7 @@ Nicht verglichen werden:
 - **Buchungen des Anlagenverzeichnisses in der Verprobung.** Bei Hybrid- und Elektroautos weicht die Bemessungsgrundlage der Umsatzsteuer auf die Privatnutzung von der Entnahme ab; die Erlöszeile trägt dann keinen Steuerschlüssel.
 - **§ 13b, ein [eigener Steuersatz](belege.md#eigener-steuersatz) und Einfuhrumsatzsteuer in der Verprobung.** Der Schlüssel bei § 13b und `VStAndere` nennen keinen Satz, der Bescheid des Zolls nennt die Steuer, keine Bemessungsgrundlage. Beides prüft „Vorgang gegen Buchung“ gegen die Beträge des Belegs.
 - **Das Zwischenkonto** (SKR03 1548, SKR04 1434) einer [Gutschrift „erstattet bereits Bezahltes“](belege.md#gutschrift-für-schon-bezahltes) und eines Belegs mit Leistungsdatum nach dem Belegdatum ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)), auch mit der Vorsteuer nach § 13b ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)), in der Verprobung der Vorsteuer: Die Verprobung lässt Buchungen mit diesem Konto aus.
+- **Die [Umbuchung der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) in der Verprobung.** Sie meldet keinen Umsatz, die Steuer darin hat keine Bemessungsgrundlage.
 - **Abschlags- und Schlussrechnungen, Rechnungen im Bilanzverfahren, aus Lexoffice übernommene Rechnungen und Belege** bei Rechnung bzw. Vorgang gegen Buchung: Ihre Buchungen rechnen Anzahlungen gegen bzw. stehen gegen den Saldenvortrag. Bei erledigten Ist-Rechnungen außerdem Rechnungen mit Korrektur oder Verrechnung; Zuordnungen auf privaten Konten, Kassenzeilen aus dem Datenimport und Belege, die die heutige Buchungslogik nicht mehr annimmt (eine später verschärfte Regel).
 - **Private, ausgeschlossene Bankkonten und Zahlungsdienstleister** sowie Auszüge ohne Salden (manche CSV) beim Abgleich der Bank. Der automatische Abruf bringt den Kontostand mit und wird geprüft.
 - **Eröffnungen.** Was eine Eröffnung (etwa aus dem DATEV-Stapel) auf Umsatz- und Vorsteuer vorträgt, ist in den Voranmeldungen der bisherigen Buchhaltung angemeldet und gehört nicht zum Januar.
@@ -202,6 +203,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Erlöse aus im Drittland steuerbaren Leistungen | 8338 | 4338 |
 | Steuerfreie innergemeinschaftliche Lieferungen § 4 Nr. 1b UStG | 8125 | 4125 |
 | Steuerfreie Umsätze § 4 Nr. 1a UStG (Ausfuhr) | 8120 | 4120 |
+| Sonstige steuerfreie Umsätze (z. B. § 4 Nr. 2 bis 7 UStG), mit Vorsteuerabzug | [8150](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11174%20SKR03%20BilrUg.pdf#page=26) | [4150](https://www.datev.de/content/dam/markenassets/themen-und-produktgruppen/zielgruppen/mandant/unternehmer/branche/bau/11175%20SKR04%20BilrUg.pdf#page=14) |
 | Steuerfreie Umsätze § 4 Nr. 8 ff. UStG | 8100 | 4100 |
 | Erlöse als Kleinunternehmer § 19 UStG | 8192 | 4184 |
 | Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn): 19 %, Ausfuhr, innergemeinschaftliche Lieferung, Kleinunternehmer ([Verkauf einer Anlage](anlagen.md#verkauf)) | 8820, 8827, 8828, 8829 | 4845, 4844, 4848, 4849 |
@@ -266,6 +268,8 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
 | Fremdleistungen | 3100 | 5900 |
+| Verpackungsmaterial | 4710 | 6710 |
+| Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
 | Kontoführung und Gebühren | 4970 | 6855 |
 | Kfz: Laden, Tanken, Wartung | 4530 | 6530 |
 | Kfz: Versicherung | 4520 | 6520 |
@@ -360,6 +364,7 @@ Erlös-, Aufwands- und Steuerzeilen tragen einen Steuerschlüssel. Forderungen, 
 | `keineVSt` | 0 % | – | Ohne Vorsteuer, auch für Belege ohne Vorsteuerabzug |
 | `IGL` | 0 % | 41 | Steuerfreie innergemeinschaftliche Lieferung |
 | `Ausfuhr` | 0 % | 43 (wie Kz 48) | Steuerfreie Ausfuhrlieferung |
+| `SteuerfreiVSt` | 0 % | 43 (wie Kz 48) | Steuerfrei mit Vorsteuerabzug nach § 4 Nr. 2 bis 7 UStG |
 | `RC13bEU` | 19 % / 7 % | 46 / 47 | Steuerschuld als Leistungsempfänger, Leistung eines Unternehmers aus dem EU-Ausland (§ 13b Abs. 1 UStG) |
 | `RC13bDrittland` | 19 % / 7 % | 84 / 85 | Steuerschuld als Leistungsempfänger, Leistung eines Unternehmers aus dem Drittland (§ 13b Abs. 2 Nr. 1 UStG) |
 | `RC13bInland` | 19 % / 7 % | 84 / 85 | Steuerschuld als Leistungsempfänger, Bauleistung eines Unternehmers im Inland (§ 13b Abs. 2 Nr. 4 UStG) |
@@ -463,6 +468,7 @@ Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals od
 
 - **Gruppierung:** Die Konten stehen nach Kontenklasse, also nach der ersten Ziffer der Kontonummer. Im SKR03 sind das etwa 1 Finanz- und Privatkonten, 4 Betriebliche Aufwendungen und 8 Erlöskonten. Jede Klasse hat eine Zwischensumme und lässt sich einklappen.
 - **Eröffnung:** Sie ist der Saldo ab Jahresbeginn bis zum Beginn des gewählten Zeitraums, in einer GmbH oder UG dazu der Saldenvortrag aus den Vorjahren und die Eröffnungsbuchungen. Die Spalte erscheint nur, wenn es einen solchen Betrag gibt.
+- **Generalumkehr:** Eine Gegenbuchung zieht den Betrag auf der ursprünglichen Seite ab. Fallen Buchung und Storno in denselben Monat, heben sich ihre Umsätze auf. Bei einem späteren Storno steht der Abzug im Stornomonat. So rechnen auch die Verkehrszahlen ab Jahresbeginn in der CSV.
 - **Salden in Alltagssprache:** Erlöse und Aufwand stehen als positiver Betrag. Bei Bestandskonten wie Bank, Forderungen oder Steuern steht dazu „Guthaben“ oder „Schuld“. Die Buchhaltungsseite, S für Soll und H für Haben, steht klein daneben.
 - **Summe:** Soll und Haben sind in der Summe immer gleich, sonst wäre eine Buchung nicht ausgeglichen.
 

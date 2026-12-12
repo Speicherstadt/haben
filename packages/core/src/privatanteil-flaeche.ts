@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { bruttoAnteile, type NettoSteuer } from "./beleg-anteile.ts";
 import { inMillis } from "./einheit-schema.ts";
-import { PRIVATENTNAHME } from "./kontenplan.ts";
+import { EXPENSE_CATEGORIES, PRIVATENTNAHME } from "./kontenplan.ts";
 import { prozentText, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
 
 /*
@@ -11,10 +12,26 @@ import { prozentText, taxOf, type BasisPoints, type Cents, type Prozent } from "
  * (`document_splits.allocation`), in Tausendstel wie jede Menge.
  */
 
-/** Kategorien für Räume, an deren Positionen es den Privatanteil nach Fläche gibt; heute nur die Miete */
-const FLAECHE_KATEGORIEN: ReadonlySet<string> = new Set(["miete"]);
+/*
+ * Kategorien für Räume, an deren Positionen es den Privatanteil nach Fläche gibt, mit ihrer Bezeichnung in der Meldung:
+ * Miete für Geschäftsräume und das häusliche Arbeitszimmer (#2853, Fläche statt eingetragenem Betrag). Die Bezeichnung steht
+ * hier und nicht in kontenplan.ts, weil „Häusliches Arbeitszimmer (abziehbarer Anteil)“ einen Artikel braucht und der Satz
+ * sonst die Kontobezeichnung mit Klammer trüge.
+ */
+const FLAECHE_KATEGORIEN: ReadonlyMap<string, string> = new Map([
+  ["miete", "bei Miete für Geschäftsräume"],
+  ["arbeitszimmer", "beim häuslichen Arbeitszimmer"],
+]);
 
 export const flaecheMoeglich = (category: string | null | undefined) => category != null && FLAECHE_KATEGORIEN.has(category);
+
+/** Wie die Kategorie in der Meldung heißt: die Kontobezeichnung aus kontenplan.ts, sonst der Schlüssel */
+const kategorieName = (category: string | null) =>
+  category ? ((EXPENSE_CATEGORIES as Partial<Record<string, { label: string }>>)[category]?.label ?? category) : "diese Kategorie";
+
+/** Warum es bei dieser Kategorie keinen Privatanteil nach Fläche gibt; der Satz nennt die Kategorie, um die es geht (#2853) */
+export const flaecheZeileText = (category: string | null): string =>
+  `Für ${kategorieName(category)} gibt es keinen Privatanteil nach Fläche; möglich ist er nur ${[...FLAECHE_KATEGORIEN.values()].join(" und ")}`;
 
 /** Höchste Fläche: 100.000 qm */
 export const FLAECHE_MAX = 100_000_000;
@@ -39,6 +56,16 @@ export function flaechenSatz(f: { business: number; total: number }): { betriebl
   const betrieblich = Math.ceil((f.business * 10_000) / f.total);
   const privat: Prozent = (10_000 - betrieblich) / 100;
   return { betrieblich, privat };
+}
+
+/**
+ * Eine Zeile an ihrer Fläche aufgeteilt (#2812): die Entnahme aus dem Satz der Fläche (B2, wie jede Unterzeile am Beleg)
+ * und der betriebliche Rest. Der Dauerbeleg speichert beide Hälften als eigene Position, damit der erzeugte Beleg sie
+ * ohne Nachrechnen trägt; zusammen ergeben sie centgenau die eingegebene Zeile.
+ */
+export function flaechenTeile(gesamt: NettoSteuer, allocation: Allocation): { business: NettoSteuer; private: NettoSteuer } | null {
+  if (allocation.kind !== "area") return null;
+  return bruttoAnteile(gesamt, flaechenSatz(allocation).privat);
 }
 
 /**
@@ -85,7 +112,7 @@ export function flaecheIssues(positionen: readonly Zeile[]): string[] {
       return;
     }
     if (!flaecheMoeglich(ausgang.category)) {
-      issues.push(`${name}: Nach Fläche gibt es den Privatanteil nur bei Miete für Geschäftsräume`);
+      issues.push(`${name}: ${flaecheZeileText(ausgang.category)}`);
       return;
     }
     const netto = (z: Zeile) => z.originalNet ?? z.net;

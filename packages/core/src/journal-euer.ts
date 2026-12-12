@@ -13,6 +13,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
+import { istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542, Schritt 5a). Die EÜR rechnet heute aus den Nebenbüchern
@@ -100,7 +101,9 @@ export function euerZuordnung(
   if (Object.values(a.vorsteuer).includes(account as never) && !isLegacyLineOnNewInputTaxAccount(kontenrahmen, { account, taxCode })) return "vorsteuer";
   if (account === EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen]) return "vorsteuer";
   const steuer = STEUER_KONTEN[kontenrahmen];
-  if ([a.ustVorauszahlung, a.sondervorauszahlung, steuer.ustVorjahr, steuer.ustFruehereJahre].includes(account as never)) return "ustZahlung";
+  // Vorauszahlungen und Abschlusszahlungen, auch über „Umsatzsteuer laufendes Jahr“ (#2647): vom bzw. an das Finanzamt
+  // gezahlte und ggf. verrechnete Umsatzsteuer (Anleitung EÜR 2025, Zeilen 18 und 58)
+  if (ustVerrechnungskonten(kontenrahmen).includes(account)) return "ustZahlung";
   // Anleitung EÜR 2025, Zeile 12: auch eigene Befreiungen und nicht steuerbare Leistungen sind KU-Einnahmen.
   // https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025
   const steuerfrei = kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei";
@@ -359,7 +362,8 @@ export function zahlungsAnteil(
 
 /**
  * Konten, aus denen die DATEV-Formel den Gewinn der EÜR rechnet (#542, Schritt 5c; DATEV-Hilfe-Center, Dok.-Nr. 1036819,
- * 1029628, 1036906): Erfolgskonten, Umsatz- und Vorsteuer samt „nicht fällig“, Umsatzsteuer an das Finanzamt, Forderungen,
+ * 1029628, 1036906): Erfolgskonten, Umsatz- und Vorsteuer samt „nicht fällig“ (alle Steuerkonten des DATEV-Kontenrahmens,
+ * istDatevSteuerkonto), Umsatzsteuer an das Finanzamt, Forderungen,
  * Verbindlichkeiten und die Verbindlichkeiten der Lohnabrechnung. Der Gewinn ist der negative Saldo dieser Konten im
  * Jahr: Erlöse und Aufwand nach Rechnungs- bzw. Belegdatum, korrigiert um die Veränderung von Forderungen und
  * Verbindlichkeiten, also nach Zahlung. Bank, Kasse, Privat, Anlagen und Darlehen gehören nicht dazu.
@@ -367,25 +371,12 @@ export function zahlungsAnteil(
 export function datevFormelKonto(kontenrahmen: Kontenrahmen, account: string): boolean {
   if (kontoart(kontenrahmen, account) !== "bestand") return true;
   const a = ACCOUNTS[kontenrahmen];
+  // Die Zwischenkonten (noch nicht abziehbare Vorsteuer, geparkte Steuer nach § 13b) zählt erst die Gegenprobe in
+  // euer-formel.ts (#930, #2181), alle übrigen Steuerkonten des DATEV-Kontenrahmens zählen hier
+  if (account === a.vorsteuerNochNichtAbziehbar || account === a.ustRcNochNichtEntstanden) return false;
+  if (istDatevSteuerkonto(kontenrahmen, account)) return true;
   const lohn = LOHN_KONTEN[kontenrahmen];
-  const steuer = STEUER_KONTEN[kontenrahmen];
-  return [
-    ...Object.values(a.ust),
-    ...Object.values(a.ustNichtFaellig),
-    ...Object.values(a.vorsteuer),
-    a.ustRc,
-    a.vorsteuerRc,
-    ...Object.values(a.ustIge),
-    ...Object.values(a.vorsteuerIge),
-    a.ustVorauszahlung,
-    a.sondervorauszahlung,
-    steuer.ustVorjahr,
-    steuer.ustFruehereJahre,
-    EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
-    a.forderungen,
-    a.verbindlichkeiten,
-    lohn.verbLohn,
-    lohn.verbLohnsteuer,
-    lohn.verbSv,
-  ].includes(account as never);
+  return [...ustVerrechnungskonten(kontenrahmen), a.forderungen, a.verbindlichkeiten, lohn.verbLohn, lohn.verbLohnsteuer, lohn.verbSv].includes(
+    account as never,
+  );
 }

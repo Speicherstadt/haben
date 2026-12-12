@@ -170,6 +170,32 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
   });
 
+  it.each([
+    ["SKR03", "ist", "ausgangsfrachten", "4730", "1576", "1600"],
+    ["SKR04", "soll", "verpackung", "6710", "1406", "3300"],
+  ] as const)(
+    "%s, %s: Dauerbeleg mit der Kategorie „%s“ bucht auf deren Konto (#2918)",
+    async (kontenrahmen, versteuerung, category, aufwand, vorsteuer, verb) => {
+      await reset(kontenrahmen, versteuerung);
+      const vorlage = await dauer.createDauerbeleg(
+        actor,
+        miete({ name: "Versandpauschale", supplierName: "Paketdienst Nord GmbH", reference: "PN-4711", category, nextDate: "2026-10-31" }),
+        vertrag(),
+      );
+      expect(vorlage.category).toBe(category);
+      await lauf.runDueDauerbelege("2026-11-05");
+      const [beleg] = await belege(vorlage.id);
+      await documents.bookDocument(actor, beleg!.id as string);
+      const lines = await sql`select l.account, l.debit, l.credit from journal_lines l order by l.debit desc, l.account`;
+      expect(lines.map((l) => ({ ...l }))).toEqual([
+        { account: aufwand, debit: 100_000, credit: 0 },
+        { account: vorsteuer, debit: 19_000, credit: 0 },
+        { account: verb, debit: 0, credit: 119_000 },
+      ]);
+      expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
+    },
+  );
+
   it("Kleinunternehmer: Steuer wird Teil des Aufwands, keine Vorsteuer", async () => {
     await reset("SKR03", "ist", true);
     const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-31" }), vertrag());
@@ -635,6 +661,141 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
           { account: konten.vorsteuer, saldo: 570 },
           { account: konten.telefon, saldo: 3_000 },
           { account: konten.entnahme, saldo: 1_190 },
+        ].sort((a, b) => a.account.localeCompare(b.account)),
+      );
+    });
+  });
+
+  it.each([
+    ["miete", "4210"],
+    ["arbeitszimmer", "4288"],
+  ] as const)("Fläche bei %s: Vorlage laden und Beleg mit Entnahme buchen", async (category, aufwandskonto) => {
+    await reset();
+    // Miete 1.190,00 € brutto zu 19 %, 14,77 von 80,42 qm betrieblich: 18,37 % betrieblich, 81,63 % privat
+    const schluessel = "11111111-1111-4111-8111-111111111111";
+    const flaeche = { kind: "area" as const, business: 14_770, total: 80_420 };
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      miete({
+        category,
+        amounts: [
+          { taxRate: 1900, net: 18_370, tax: 3_490, category, description: "Miete betrieblich", key: schluessel },
+          { taxRate: 1900, net: 81_630, tax: 15_510, category: "privatentnahme", parentKey: schluessel, allocation: flaeche },
+        ],
+      }),
+      vertrag(),
+    );
+    const geladen = (await dauer.getDauerbeleg(vorlage.id))!.vorlage;
+    expect(geladen.amounts).toMatchObject([{ category }, { category: "privatentnahme", allocation: flaeche }]);
+    expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+    const [beleg] = await sql<{ id: string; gross: number }[]>`select id, gross from documents where recurring_document_id = ${vorlage.id}`;
+    expect(beleg!.gross).toBe(119_000);
+    const positionen = await sql<{ id: string; position: number; category: string; net: number; tax: number; parent_id: string | null; allocation: unknown }[]>`
+      select id, position, category, net, tax, parent_id, allocation from document_splits where document_id = ${beleg!.id} order by position`;
+    expect(positionen).toEqual([
+      { id: expect.any(String), position: 1, category, net: 18_370, tax: 3_490, parent_id: null, allocation: null },
+      { id: expect.any(String), position: 2, category: "privatentnahme", net: 81_630, tax: 15_510, parent_id: positionen[0]!.id, allocation: flaeche },
+    ]);
+    // Gebucht steht die Entnahme brutto auf 1800, die Vorsteuer bleibt die der betrieblichen Zeile
+    await documents.bookDocument(actor, beleg!.id);
+    expect(await sql`select debit from journal_lines where account = ${aufwandskonto}`).toEqual([{ debit: 18_370 }]);
+    expect(await sql`select account, debit from journal_lines where account = '1800'`).toEqual([{ account: "1800", debit: 97_140 }]);
+    expect(await sql`select account, debit from journal_lines where account = '1576'`).toEqual([{ account: "1576", debit: 3_490 }]);
+  });
+
+  it("Fläche geändert: nur die danach erzeugten Belege tragen die neue, die alten bleiben (#2812)", async () => {
+    await reset();
+    const schluessel = "11111111-1111-4111-8111-111111111111";
+    const alte = { kind: "area" as const, business: 14_770, total: 80_420 };
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      miete({
+        category: "miete",
+        amounts: [
+          { taxRate: 1900, net: 18_370, tax: 3_490, category: "miete", description: "Miete betrieblich", key: schluessel },
+          { taxRate: 1900, net: 81_630, tax: 15_510, category: "privatentnahme", parentKey: schluessel, allocation: alte },
+        ],
+      }),
+      vertrag(),
+    );
+    expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+    // Neue Fläche: 40 von 80 qm betrieblich, also 50 % privat; die Vorlage trägt danach andere Beträge
+    const neue = { kind: "area" as const, business: 40_000, total: 80_000 };
+    await dauer.updateDauerbeleg(
+      actor,
+      vorlage.id,
+      miete({
+        category: "miete",
+        nextDate: "2026-09-30",
+        amounts: [
+          { taxRate: 1900, net: 50_000, tax: 9_500, category: "miete", description: "Miete betrieblich", key: schluessel },
+          { taxRate: 1900, net: 50_000, tax: 9_500, category: "privatentnahme", parentKey: schluessel, allocation: neue },
+        ],
+      }),
+      null,
+    );
+    expect(await lauf.runDueDauerbelege("2026-09-30")).toEqual({ created: 1, errors: [] });
+    const belege = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id} order by recurring_period`;
+    expect(belege).toHaveLength(2);
+    expect(await sql`select net, tax, allocation from document_splits where document_id = ${belege[0]!.id} order by position`).toEqual([
+      { net: 18_370, tax: 3_490, allocation: null },
+      { net: 81_630, tax: 15_510, allocation: alte },
+    ]);
+    expect(await sql`select net, tax, allocation from document_splits where document_id = ${belege[1]!.id} order by position`).toEqual([
+      { net: 50_000, tax: 9_500, allocation: null },
+      { net: 50_000, tax: 9_500, allocation: neue },
+    ]);
+  });
+
+  it("ohne Fläche bleibt der Beleg wie heute; eine Position ohne eigene Kategorie erbt die der Vorlage (#2812, #2816)", async () => {
+    await reset();
+    const vorlage = await dauer.createDauerbeleg(actor, miete({ category: "miete" }), vertrag());
+    expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+    const [beleg] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage.id}`;
+    expect(await sql`select category, allocation, parent_id from document_splits where document_id = ${beleg!.id}`).toEqual([
+      { category: "miete", allocation: null, parent_id: null },
+    ]);
+  });
+
+  // Beide Kontenrahmen und beide Saldenrichtungen (docs/mitwirken.md, „Tests für das, was sich ändert“): Die Kategorie
+  // entscheidet das Konto, also muss der Fall in jeder der vier Angaben einmal vorkommen
+  describe.each([
+    ["SKR03", "ist"],
+    ["SKR03", "soll"],
+    ["SKR04", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("Zwei Positionen in zwei Kategorien, beide zu 19 % (#2816, %s, %s)", (kontenrahmen, versteuerung) => {
+    it("buchen auf zwei Konten, je mit eigenem Satz; die Summe stimmt", async () => {
+      await reset(kontenrahmen, versteuerung);
+      const vorlage = await dauer.createDauerbeleg(
+        actor,
+        miete({
+          category: "sonstiges",
+          amounts: [
+            { taxRate: 1900, net: 3_000, tax: 570, category: "telefon", description: "Telefon" },
+            { taxRate: 1900, net: 1_000, tax: 190, category: "internet", description: "Internet" },
+          ],
+        }),
+        vertrag(),
+      );
+      expect(await lauf.runDueDauerbelege("2026-08-31")).toEqual({ created: 1, errors: [] });
+      const [beleg] = await sql<{ id: string; net: number; tax: number; gross: number }[]>`
+        select id, net, tax, gross from documents where recurring_document_id = ${vorlage.id}`;
+      expect(beleg).toMatchObject({ net: 4_000, tax: 760, gross: 4_760 });
+      expect(await sql`select category, tax_rate, net, tax from document_splits where document_id = ${beleg!.id} order by position`).toEqual([
+        { category: "telefon", tax_rate: 1900, net: 3_000, tax: 570 },
+        { category: "internet", tax_rate: 1900, net: 1_000, tax: 190 },
+      ]);
+      // Die Kategorie entscheidet das Konto, nicht die Zahl: Vorsteuer je Zeile wie eingegeben (570 + 190)
+      await documents.bookDocument(actor, beleg!.id);
+      const konten =
+        kontenrahmen === "SKR03" ? { vorsteuer: "1576", telefon: "4920", internet: "4925" } : { vorsteuer: "1406", telefon: "6805", internet: "6810" };
+      const zeilen = await sql<{ account: string; debit: number; credit: number }[]>`select account, debit, credit from journal_lines`;
+      expect(zeilen.filter((z) => Object.values(konten).includes(z.account)).sort((a, b) => a.account.localeCompare(b.account))).toEqual(
+        [
+          { account: konten.vorsteuer, debit: 760, credit: 0 },
+          { account: konten.telefon, debit: 3_000, credit: 0 },
+          { account: konten.internet, debit: 1_000, credit: 0 },
         ].sort((a, b) => a.account.localeCompare(b.account)),
       );
     });

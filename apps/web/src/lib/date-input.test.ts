@@ -58,6 +58,28 @@ describe("Kalender", () => {
     expect(keyStep("2026-11-04", "Enter", false)).toBeNull();
   });
 
+  it("öffnet im erkennbaren Monat innerhalb der Grenzen, sonst auf dem bisherigen Tag", () => {
+    const start = (draft: string, max?: string) => initialDay("2026-12-08", "2026-12-11", undefined, max, draft);
+    expect(start(" 31042026 ")).toBe("2026-04-30");
+    expect(start("2028-02-31")).toBe("2028-02-29");
+    expect(start("00.04.2026")).toBe("2026-04-01");
+    expect(start("31.04.2026", "2026-04-15")).toBe("2026-04-15");
+    expect(start("31.13.2026")).toBe("2026-12-08");
+    expect(start("abc")).toBe("2026-12-08");
+  });
+
+  it("behält beim Tippen den erkennbaren einstelligen Monat, wenn der Tag zweistellig wird", () => {
+    const start = (text: string) => initialDay("2026-12-08", "2026-12-11", undefined, undefined, text);
+    expect(start("2026-4-3")).toBe("2026-04-03");
+    expect(start("2026-4-30")).toBe("2026-04-30");
+    expect(parseDateInput("2026-4-30")).toBeNull();
+  });
+
+  it.each(["2026-04", "2026-04-", "04.2026", ".04.2026"])("öffnet bei %s im erkennbaren Monat, ohne einen Tag zu übernehmen", (text) => {
+    expect(parseDateInput(text)).toBeNull();
+    expect(initialDay("2026-12-08", "2026-12-11", undefined, undefined, text)).toBe("2026-04-01");
+  });
+
   it("öffnet auf dem gewählten Tag, sonst heute, in die Grenzen gerückt", () => {
     expect(initialDay("2026-03-01", "2026-12-09")).toBe("2026-03-01");
     expect(initialDay("", "2026-12-09", undefined, "2026-11-14")).toBe("2026-11-14");

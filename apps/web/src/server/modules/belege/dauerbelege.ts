@@ -19,6 +19,7 @@ import {
   recurrenceParts,
   inCents,
   inBasisPoints,
+  allocationSchema,
 } from "@haben/core";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
@@ -68,6 +69,8 @@ export const dauerbelegInputSchema = z.object({
         key: z.uuid().optional(),
         /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (geprüft in dauerbelegProbleme) */
         parentKey: z.uuid().nullable().optional(),
+        /** Nur an einer Entnahme: die Fläche, aus der ihr Betrag entstand (#2812, wie `document_splits.allocation`) */
+        allocation: allocationSchema.nullable().optional(),
       }),
     )
     .min(1, "Beträge fehlen")

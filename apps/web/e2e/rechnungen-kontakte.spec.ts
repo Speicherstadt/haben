@@ -134,6 +134,34 @@ test("Grundstücksleistung: fester Aufbewahrungshinweis, Speichern und erneut la
   await expect(haken).toHaveCount(0);
 });
 
+test("Steuerfrei mit Vorsteuerabzug: die Vorschrift aus der Liste setzt den Hinweis, auch nach dem Laden (#2883)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Bordmagazin, Druck");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1200");
+  await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei_vorsteuer.label);
+  const vorschrift = page.getByLabel("Befreiungsvorschrift", { exact: true });
+  const hinweis = page.getByLabel("Hinweis zur Steuerbefreiung", { exact: true });
+  await vorschrift.selectOption("luftfahrt");
+  await expect(hinweis).toHaveValue("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
+  await expect(hinweis).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await expect(vorschrift).toHaveValue("luftfahrt");
+  await expect(hinweis).toHaveValue("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
+  // Eine andere Vorschrift (§ 4 Nr. 3 bis 7) trägt man selbst ein
+  await vorschrift.selectOption("");
+  await expect(hinweis).toHaveValue("");
+  await expect(hinweis).not.toHaveAttribute("readonly", "");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(page).toHaveURL(/\/rechnungen(?:\?.*)?$/);
+});
+
 test("§ 35a EStG: Artikel mit Arbeitskosten setzt den Haken, die Vorschau nennt den Anteil, Ausschalten nimmt das Kennzeichen (#712)", async () => {
   await go("/artikel");
   await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();

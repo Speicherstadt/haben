@@ -1,5 +1,5 @@
 {
-  "id": "9c8bb08b-4d1e-46d3-b8e9-566fdaca6b20",
+  "id": "86978d93-6856-4a67-bf8d-6ecd5bae091d",
   "prevId": "f7b26bb6-5a05-40a1-b38d-e5894fd1eb53",
   "version": "7",
   "dialect": "postgresql",
@@ -365,12 +365,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "overpayment_id": {
-          "name": "overpayment_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -380,21 +374,6 @@
         }
       },
       "indexes": {
-        "allocations_overpayment": {
-          "name": "allocations_overpayment",
-          "columns": [
-            {
-              "expression": "overpayment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "allocations_direct_debit": {
           "name": "allocations_direct_debit",
           "columns": [
@@ -608,19 +587,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "allocations_overpayment_id_allocations_id_fk": {
-          "name": "allocations_overpayment_id_allocations_id_fk",
-          "tableFrom": "allocations",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "overpayment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "allocations_reassigns_fk": {
           "name": "allocations_reassigns_fk",
           "tableFrom": "allocations",
@@ -652,10 +618,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "allocations_overpayment": {
-          "name": "allocations_overpayment",
-          "value": "case when \"allocations\".\"kind\"::text = 'ueberzahlung' then \"allocations\".\"reverses_id\" is not null or (\"allocations\".\"amount\" > 0) = (\"allocations\".\"overpayment_id\" is null) else \"allocations\".\"overpayment_id\" is null end"
-        },
         "allocations_direct_debit": {
           "name": "allocations_direct_debit",
           "value": "\"allocations\".\"direct_debit_item_id\" is null or \"allocations\".\"kind\"::text = 'invoice'"
@@ -13354,7 +13316,7 @@
         },
         "invoices_exempt_rule": {
           "name": "invoices_exempt_rule",
-          "value": "\"invoices\".\"exempt_rule\" is null or (\"invoices\".\"exempt_rule\" = 'leistung' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"tax_treatment\" in ('steuerfrei', 'ausfuhr'))"
+          "value": "\"invoices\".\"exempt_rule\" is null or (\"invoices\".\"exempt_rule\" = 'leistung' and \"invoices\".\"kind\" = 'rechnung' and \"invoices\".\"tax_treatment\" in ('steuerfrei', 'ausfuhr', 'steuerfrei_vorsteuer'))"
         },
         "invoices_replaces_invoice": {
           "name": "invoices_replaces_invoice",
@@ -25366,8 +25328,7 @@
         "spende",
         "aufladung",
         "mahngebuehrGezahlt",
-        "verzugszinsGezahlt",
-        "ueberzahlung"
+        "verzugszinsGezahlt"
       ]
     },
     "public.bundesland": {

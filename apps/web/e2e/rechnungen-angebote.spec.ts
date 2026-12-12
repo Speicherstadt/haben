@@ -297,7 +297,6 @@ test("Angebot mit Rabatt, Wahlpositionen und Zahlungsplan: Abschlag per Klick au
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Website Relaunch");
   await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("10000");
-  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("10 %");
   await page.getByRole("button", { name: "Alternative hinzufügen zu Position 1" }).click();
   await bezeichnungFeld(page, "1a").fill("Website Relaunch mit Shop");
@@ -363,7 +362,6 @@ test("Rechnung mit Positions- und Gesamtrabatt in der Vorschau", async () => {
   await bezeichnungFeld(page, 1).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("10");
   await page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true }).fill("100");
-  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
   await page.getByLabel("Rabatt Position 1, Prozent oder Betrag").fill("50");
   await editorAbschnittOeffnen(page, "Gesamtrabatt");
   await page.getByLabel("Gesamtrabatt (optional)").fill("10 %");
@@ -473,12 +471,12 @@ test("Angebot: Alternative und optionale Position anlegen, umstellen und Hauptpo
   await page.setViewportSize(vorher);
 });
 
-test("Angebot: Beschreibung und Rabatt per Knopf, Einzelpreis netto/brutto im Kopf, Angebotssumme mit Hinweis (#358)", async () => {
+test("Angebot: Beschreibung per Knopf, Rabatt immer da, Einzelpreis netto/brutto im Kopf, Angebotssumme mit Hinweis (#358)", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page);
   const titel = bezeichnungFeld(page, 1);
   await expect(titel).toHaveAttribute("placeholder", "Position 1");
-  // Leere Beschreibung und leerer Rabatt stehen als Knopf da; der Knopf legt den Fokus in das neue Feld
+  // Eine leere Beschreibung steht als Knopf da; der Knopf legt den Fokus in das neue Feld. Der Rabatt steht immer da
   const beschreibung = page.getByLabel("Beschreibung zu Position 1 (optional)");
   await expect(beschreibung).toHaveCount(0);
   await page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
@@ -486,9 +484,7 @@ test("Angebot: Beschreibung und Rabatt per Knopf, Einzelpreis netto/brutto im Ko
   await expect(beschreibung).toHaveAttribute("placeholder", "Beschreibung zu Position 1");
   await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
   const rabatt = page.getByLabel("Rabatt Position 1, Prozent oder Betrag");
-  await expect(rabatt).toHaveCount(0);
-  await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
-  await expect(rabatt).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Rabatt hinzufügen/ })).toHaveCount(0);
   await rabatt.fill("10 %");
   await titel.fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("10");
@@ -503,9 +499,14 @@ test("Angebot: Beschreibung und Rabatt per Knopf, Einzelpreis netto/brutto im Ko
   await page.getByLabel("Einzelpreis netto Position 2 in Euro", { exact: true }).fill("500");
   await expect(summe).toContainText("900,00 €");
   await expect(summe).toContainText("Optionale Positionen und Alternativen zählen nicht mit");
-  // Eine Position mit Beschreibung und Rabatt zeigt beide Felder, die neue nur die Knöpfe
+  // Die Position mit Beschreibung zeigt das Feld, die neue den Knopf; den Rabatt haben beide
   await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 2" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" })).toHaveCount(0);
+  await expect(page.getByLabel("Rabatt Position 2, Prozent oder Betrag")).toBeVisible();
+  // Ein Rabatt lässt sich wieder leeren, das Feld bleibt
+  await rabatt.fill("");
+  await expect(summe).toContainText("Angebotssumme (netto)1.000,00 €");
+  await expect(rabatt).toBeVisible();
+  await rabatt.fill("10 %");
 
   const kopf = positionen().locator(".line-row.head");
   await expect(kopf).toContainText("Einzelpreis netto");
@@ -550,12 +551,26 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal beschri
     const preis = page.getByLabel("Einzelpreis netto Position 1 in Euro", { exact: true });
     expect(Math.abs((await rechts(betrag)) - (await rechts(preis)))).toBeLessThanOrEqual(2);
     expect(Math.abs((await oben("Mehr zu Position 1")) - (await oben("Steuersatz Position 1")))).toBeLessThanOrEqual(2);
-    await page.getByRole("button", { name: "Rabatt hinzufügen zu Position 1" }).click();
-    expect(Math.abs((await rechts(betrag)) - (await rechts(preis)))).toBeLessThanOrEqual(2);
     // Artikelnummer vor der Bezeichnung wie beim Tabben, nicht darunter
     expect(await oben("Artikelnummer Position 1 (optional)")).toBeLessThanOrEqual(await oben("Bezeichnung Position 1"));
     expect(await zeile.evaluate((z) => z.scrollWidth <= z.clientWidth)).toBe(true);
     expect(await axeVerstoesse(page)).toEqual([]);
+  } finally {
+    if (vorher) await page.setViewportSize(vorher);
+  }
+});
+
+test("Angebot: „Alternative hinzufügen“ steht bündig mit „Beschreibung ergänzen“, auch im schmalen Fenster (#358)", async () => {
+  const vorher = page.viewportSize();
+  const links = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.x;
+  try {
+    // 700 px: Fenster unter 720 px (weniger Innenabstand der Position), die Karte aber noch „schmal“, nicht „handy“
+    for (const width of [1470, 700]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/angebote/neu");
+      await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "schmal");
+      expect(Math.round(await links("Alternative hinzufügen zu Position 1"))).toBe(Math.round(await links("Beschreibung ergänzen zu Position 1")));
+    }
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }

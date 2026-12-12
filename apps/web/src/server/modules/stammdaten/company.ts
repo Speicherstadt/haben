@@ -306,8 +306,8 @@ export async function offeneFragenErledigt(tx: Tx): Promise<void> {
 }
 
 /**
- * Bereiche ohne Menüpunkt (#266). Nur die Navigation: Daten, Buchungen und Links bleiben, deshalb ohne Sperre. Die
- * gültigen Namen prüft der Aufrufer (lib/bereiche.ts); gespeichert wird sortiert und ohne Doppelte.
+ * Ausgeblendete Menüpunkte und Funktionen (#266). Nur die Navigation: Daten, Buchungen und Links bleiben, deshalb ohne
+ * Sperre. Die gültigen Namen prüft der Aufrufer (lib/bereiche.ts); gespeichert wird sortiert und ohne Doppelte.
  */
 export async function saveBereiche(actor: string, ausgeblendet: readonly string[]): Promise<void> {
   await withActor(actor, (tx) => setEinrichtung(tx, { ausgeblendeteBereiche: [...new Set(ausgeblendet)].sort() }));

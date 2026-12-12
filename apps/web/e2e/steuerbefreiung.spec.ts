@@ -279,7 +279,7 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
   const field = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   const active = async () => page.locator(`[id="${await field.getAttribute("aria-activedescendant")}"]`);
   const expectActive = async (treatment: keyof typeof TAX_TREATMENTS) => expect(await active()).toHaveAccessibleName(TAX_TREATMENTS[treatment].label);
-  // Als Kleinunternehmer: Inland (kleinunternehmer, nicht_steuerbar, steuerfrei, gesperrt regulaer und bauleistung_13b),
+  // Als Kleinunternehmer: Inland (kleinunternehmer, nicht_steuerbar, steuerfrei, gesperrt regulaer, bauleistung_13b und steuerfrei_vorsteuer),
   // EU (reverse_charge, eu_sonstige, gesperrt ig_lieferung), außerhalb (drittland, gesperrt ausfuhr)
   await field.focus();
   await field.press("ArrowDown");
@@ -317,7 +317,7 @@ test("Auswahl Umsatzsteuer: Pfeile über Gruppen mit Umlauf, Bild, Pos1, Leertas
 
   // Über gesperrte Einträge und die Gruppengrenze hinweg
   await field.press("Enter");
-  for (const treatment of ["nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b", "reverse_charge"] as const) {
+  for (const treatment of ["nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b", "steuerfrei_vorsteuer", "reverse_charge"] as const) {
     await field.press("ArrowDown");
     await expectActive(treatment);
   }

@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
-    "typecheck": "bun run --workspaces typecheck && bun --bun tsc -p deploy",
+    "typecheck": "bun run --workspaces typecheck && bun --bun tsc -p deploy && bun --bun tsc -p scripts",
     "release:patch": "bun pm version patch",
     "release:minor": "bun pm version minor",
     "release:major": "bun pm version major",

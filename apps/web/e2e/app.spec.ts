@@ -598,10 +598,9 @@ test("Ausgeblendete Rechnungsbereiche lassen Korrekturen und den Mahnverlauf sic
   const schalter = (name: string) => page.getByRole("checkbox", { name, exact: true });
   const aendern = async (sichtbar: boolean) => {
     await go(bereiche);
-    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) {
-      await schalter(name).setChecked(sichtbar);
-      await expect(schalter(name)).toBeEnabled();
-    }
+    for (const name of ["Mahnwesen", "Rechnungen schreiben"]) await schalter(name).setChecked(sichtbar);
+    // Gespeichert wird nacheinander; die Meldung des letzten Klicks kommt erst, wenn beides gespeichert ist
+    await expect(page.getByText(`Rechnungen schreiben ist ${sichtbar ? "wieder sichtbar" : "ausgeblendet"}.`)).toBeVisible();
   };
   await aendern(false);
   try {
@@ -1185,7 +1184,7 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
   await page.getByLabel("Vertrags- oder Kundennummer (optional)").fill("MV-2026-17");
   // Eigene Kategorie für Miete (#312): DATEV 4210 bzw. 6310
-  await waehleKategorie(page.getByLabel("Kategorie"), "miete");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(termin);
   await page.getByLabel("Fällig Tage nach dem Termin").fill("3");
   await page

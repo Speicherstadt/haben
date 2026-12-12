@@ -155,12 +155,27 @@ export function monthWeeks(year: number, month: number): (string | null)[][] {
   return Array.from({ length: weeks }, (_, week) => Array.from({ length: 7 }, (_, column) => cells[week * 7 + column] ?? null));
 }
 
+/** Ergänzt für den Kalender den fehlenden Tag. Der Text im Feld bleibt bis zur Wahl eines Tages erhalten. */
+function calendarDateShape(text: string) {
+  const full = dateShape(text);
+  if (full) return full;
+  const iso = /^(\d{4,6})-(\d{1,2})(?:-(\d{0,2}))?$/.exec(text);
+  if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) || 1 };
+  const german = /^[.,/\- ]?(\d{1,2})[.,/\- ](\d{4,6})$/.exec(text);
+  return german ? { year: Number(german[2]), month: Number(german[1]), day: 1 } : null;
+}
+
 /**
- * Der Tag, auf dem der Kalender beim Öffnen steht: der gewählte, sonst heute, beides in die Grenzen gerückt
+ * Der Starttag im Kalender: beim getippten Datum höchstens der Monatsletzte, sonst der gewählte Tag oder heute, in die Grenzen gerückt
  * (ein Kalender, der auf einem gesperrten Tag öffnet, böte nichts zum Wählen).
  */
-export function initialDay(value: string, today: string, min?: string, max?: string): string {
-  const start = parseIso(value) ? value : today;
+export function initialDay(value: string, today: string, min?: string, max?: string, draft?: string | null): string {
+  const parts = draft ? calendarDateShape(draft.trim()) : null;
+  const fallback = parseIso(value) ? value : today;
+  const start =
+    parts && isCalendarDate(parts.year, parts.month, 1)
+      ? isoDate(parts.year, parts.month, Math.max(1, Math.min(parts.day, daysInMonth(parts.year, parts.month))))
+      : fallback;
   if (min && parseIso(min) && start < min) return min;
   if (max && parseIso(max) && start > max) return max;
   return start;
