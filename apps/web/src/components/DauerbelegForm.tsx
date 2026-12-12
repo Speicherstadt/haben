@@ -37,16 +37,8 @@ import {
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import {
-  DauerbelegAllgemein,
-  DauerbelegBetraege,
-  DauerbelegDokument,
-  type DauerbelegState,
-  DauerbelegTermine,
-  RATES,
-  type Rate,
-  type SteuerNachweis,
-} from "./DauerbelegTeile.tsx";
+import { DauerbelegAllgemein, DauerbelegBetraege, type DauerbelegState, DauerbelegTermine, RATES, type Rate } from "./DauerbelegTeile.tsx";
+import { DauerbelegDokument, type SteuerNachweis } from "./DauerbelegDokument.tsx";
 
 export interface DauerbelegValues {
   name: string;

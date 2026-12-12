@@ -12,7 +12,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ContactCombobox, type ContactChoice } from "../../../components/ContactCombobox.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { PlaceholderField } from "../../../components/PlaceholderField.tsx";
-import { placeholderGroups, recurringPlaceholderGroup } from "../../../lib/placeholders.ts";
+import { placeholderGroups } from "../../../lib/placeholders.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
@@ -32,7 +32,11 @@ type Block = Data["blocks"][number];
 const KIND_LABEL = { kopf: "Kopftext", fuss: "Fußtext" } as const;
 
 /** Ein Baustein kann in jeden Beleg: alle Platzhalter von Rechnung und Angebot, dazu die wiederkehrender Rechnungen */
-const PLACEHOLDERS = [...placeholderGroups(BELEG_PLATZHALTER), recurringPlaceholderGroup(RECURRING_PLACEHOLDERS)];
+const PLACEHOLDERS = [
+  ...placeholderGroups(BELEG_PLATZHALTER),
+  // Der Zeitraum wirkt nur in wiederkehrenden Rechnungen; die Gruppe sagt es
+  ...placeholderGroups(RECURRING_PLACEHOLDERS).map((group) => ({ ...group, label: "Wiederkehrende Rechnung" })),
+];
 /** Belegarten für „Standard für“ (#1494), die Mahnung je Stufe (#1678), wie text_blocks.standard_fuer */
 const STANDARD_LABEL = {
   rechnung: "Rechnungen",

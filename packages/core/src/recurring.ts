@@ -1,4 +1,5 @@
 import { addDays, invoiceDueDate } from "./holidays.ts";
+import type { PlaceholderCatalog } from "./placeholders.ts";
 import type { Bundesland } from "./steuernummer.ts";
 import { recurrenceParts } from "./recurrence.ts";
 
@@ -138,13 +139,20 @@ export function recurrenceDueDates(nextDate: string, recurrence: string, anchorD
 
 const monthName = (date: string) => new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
-/** Platzhalter für Beschreibungen und Hinweis */
+/**
+ * Platzhalter für den Zeitraum, die `fillPlaceholders` ersetzt: in den Texten wiederkehrender Rechnungen und in
+ * Vertragsnummer und Notiz eines Dauerbelegs (dauerbeleg.ts). Katalog fürs Feld (PlaceholderField in apps/web).
+ */
 export const RECURRING_PLACEHOLDERS = {
-  "{monat}": "Monat, z. B. November",
-  "{jahr}": "Jahr, z. B. 2026",
-  "{quartal}": "Quartal, z. B. Q4",
-  "{zeitraum}": "Zeitraum, z. B. November 2026, Oktober – Dezember 2026 oder bei Wochen 23.11.2026 – 29.11.2026",
-} as const;
+  monat: { label: "Monat", group: "Zeitraum", description: "z. B. November" },
+  jahr: { label: "Jahr", group: "Zeitraum", description: "z. B. 2026" },
+  quartal: { label: "Quartal", group: "Zeitraum", description: "z. B. Q4" },
+  zeitraum: {
+    label: "Zeitraum",
+    group: "Zeitraum",
+    description: "z. B. November 2026, Oktober – Dezember 2026 oder bei Wochen 23.11.2026 – 29.11.2026",
+  },
+} as const satisfies PlaceholderCatalog;
 
 /**
  * Ersetzt die Platzhalter. Bezug ist der Leistungszeitraum, ohne Leistungszeitraum das Rechnungsdatum.

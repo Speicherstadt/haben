@@ -1,7 +1,8 @@
-import { type Allocation, flaechenTeile, formatDecimal, parseEuro, PRIVATENTNAHME } from "@haben/core";
+import { type Allocation, dauerbelegText, flaechenTeile, formatDecimal, parseEuro, PRIVATENTNAHME, RECURRING_PLACEHOLDERS } from "@haben/core";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
 import { aendereBetragszeile, betragszeileAus, type Betragszeile } from "./betragszeile.ts";
 import { flaecheAlsAllocation, LEERE_FLAECHE, type FlaecheText } from "./flaeche.ts";
+import { type PlaceholderGroup, placeholderGroups } from "./placeholders.ts";
 
 /** Vorlage als JSON und Vertrag als Datei für die Server Function saveDauerbeleg */
 export function dauerbelegFormData(id: string | null, values: DauerbelegValues, file: File | null): FormData {
@@ -10,6 +11,16 @@ export function dauerbelegFormData(id: string | null, values: DauerbelegValues, 
   data.set("vorlage", JSON.stringify(values));
   if (file) data.set("datei", file);
   return data;
+}
+
+/**
+ * Platzhalter in Vertragsnummer und Notiz (#2855) fürs Feld, mit ihrem Wert am nächsten Termin. Ohne gültiges Datum nur
+ * die Namen: Haben setzt sie erst mit dem Termin jedes Belegs ein.
+ */
+export function dauerbelegPlatzhalter(termin: string): PlaceholderGroup[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(termin) || Number.isNaN(Date.parse(termin))) return placeholderGroups(RECURRING_PLACEHOLDERS);
+  const werte = Object.fromEntries(Object.keys(RECURRING_PLACEHOLDERS).map((name) => [name, dauerbelegText(`{${name}}`, termin)]));
+  return placeholderGroups(RECURRING_PLACEHOLDERS, werte);
 }
 
 /** Eine Betragszeile einer Vorlage, wie das Formular sie speichert (#1975) */

@@ -33,18 +33,6 @@ export function placeholderGroups(catalog: PlaceholderCatalog, values?: Readonly
   return [...groups].map(([label, items]) => ({ label, items }));
 }
 
-/**
- * Die Platzhalter wiederkehrender Rechnungen ({monat}, {zeitraum} …) als Gruppe. Ihr Katalog (`RECURRING_PLACEHOLDERS`)
- * führt „Name, Beispiel“ je Klammer; vor dem ersten Komma steht der Name, danach das Beispiel.
- */
-export function recurringPlaceholderGroup(catalog: Readonly<Record<string, string>>, label = "Wiederkehrende Rechnung"): PlaceholderGroup {
-  const items = Object.entries(catalog).map(([braced, text]) => {
-    const comma = text.indexOf(", ");
-    return { key: braced.slice(1, -1), label: comma < 0 ? text : text.slice(0, comma), description: comma < 0 ? undefined : text.slice(comma + 2) };
-  });
-  return { label, items };
-}
-
 /** Alle Platzhalter der Gruppen mit ihrer Gruppe, für die flache Liste nach „{“ */
 export const allPlaceholders = (groups: readonly PlaceholderGroup[]): PlaceholderHit[] =>
   groups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));

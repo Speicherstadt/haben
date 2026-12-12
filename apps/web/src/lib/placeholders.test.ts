@@ -7,7 +7,6 @@ import {
   type PlaceholderGroup,
   placeholderGroups,
   placeholderKeys,
-  recurringPlaceholderGroup,
   unknownPlaceholderHint,
 } from "./placeholders.ts";
 
@@ -39,14 +38,6 @@ describe("Gruppen", () => {
       { key: "datum", label: "Datum", description: "Rechnungsdatum", value: "" },
     ]);
     expect(groups[1]!.items[0]!.value).toBeUndefined();
-  });
-
-  it("macht aus den Platzhaltern wiederkehrender Rechnungen eine Gruppe mit Name und Beispiel", () => {
-    const group = recurringPlaceholderGroup({ "{monat}": "Monat, z. B. November", "{x}": "Ohne Beispiel" });
-    expect(group.items).toEqual([
-      { key: "monat", label: "Monat", description: "z. B. November" },
-      { key: "x", label: "Ohne Beispiel", description: undefined },
-    ]);
   });
 
   it("kennt die Namen aller Gruppen", () => {
