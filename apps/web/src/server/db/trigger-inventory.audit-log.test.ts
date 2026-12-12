@@ -138,6 +138,15 @@ describe.skipIf(!testDatabaseUrl)("Regeln und Trigger am Audit-Log (Postgres)", 
     });
   });
 
+  it("nennt die Rolle, der eine Triggerfunktion mit den Rechten des Eigentümers ausführbar gegeben wurde", async () => {
+    await rolledBack(async (tx) => {
+      await tx.execute(query.raw("grant execute on function public.haben_seal() to pg_monitor"));
+      expect((await checkTriggerIntegrity(tx)).problems).toEqual([
+        befund("Funktionen", "Triggerfunktion public.haben_seal() mit den Rechten des Eigentümers ist für Rolle pg_monitor ausführbar"),
+      ]);
+    });
+  });
+
   it("meldet eine Regel auf einer versiegelten Tabelle", async () => {
     await rolledBack(async (tx) => {
       await tx.execute(query.raw("create rule umleiten as on update to public.vat_returns do instead nothing"));
