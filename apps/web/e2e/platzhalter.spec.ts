@@ -208,3 +208,41 @@ test("Handy: Das Menü wechselt die Ebene, mit „Zurück“ als erstem Punkt, u
   await menue.getByRole("menuitem", { name: /^\{nummer\}/ }).click();
   await expect(feld).toHaveValue("Rechnung {nummer}");
 });
+
+test("Dauerbeleg: Vertragsnummer und Notiz mit Knopf und Liste nach „{“, Werte zum ersten Termin, Hinweis auf Unbekanntes", async ({ page }) => {
+  await gehe(page, "/dauerbelege/neu");
+  await page.getByLabel("Erster Beleg am").fill("15.01.2027");
+  const nummer = page.getByRole("combobox", { name: "Vertrags- oder Kundennummer (optional)" });
+  await nummer.fill("M-4711 ");
+
+  // Eine Gruppe: Das Menü zeigt die Platzhalter direkt, mit ihrem Wert am ersten Termin
+  const knopf = page.getByRole("button", { name: "Platzhalter für Vertrags- oder Kundennummer (optional)" });
+  await knopf.click();
+  const menue = page.getByRole("menu", { name: "Platzhalter für Vertrags- oder Kundennummer (optional)" });
+  await expect(menue.getByRole("menuitem")).toHaveText([/^\{monat\}.*Januar/, /^\{jahr\}.*2027/, /^\{quartal\}.*Q1/, /^\{zeitraum\}.*Januar 2027/]);
+  await keineBefunde(page);
+  await menue.getByRole("menuitem", { name: /^\{monat\}/ }).click();
+  await expect(nummer).toHaveValue("M-4711 {monat}");
+  await expect(nummer).toBeFocused();
+
+  // „{“ in der Notiz öffnet die Liste; Enter setzt ein und schließt die Klammer
+  const notiz = page.getByRole("textbox", { name: "Notiz an jedem Beleg (optional)" });
+  await notiz.pressSequentially("Miete {zei");
+  const liste = page.getByRole("listbox", { name: "Platzhalter" });
+  await expect(liste.getByRole("option").first()).toContainText("{zeitraum}");
+  await keineBefunde(page);
+  await page.keyboard.press("Enter");
+  await expect(notiz).toHaveValue("Miete {zeitraum}");
+
+  // Ein ungültiges Datum lässt den letzten Termin im Formular stehen; das Menü zeigt dann keine Werte, bis es stimmt
+  await page.getByLabel("Erster Beleg am").fill("29.02.2027");
+  await page.getByLabel("Erster Beleg am").blur();
+  await knopf.click();
+  await expect(menue.getByRole("menuitem", { name: /^\{monat\}/ })).not.toContainText("Januar");
+  await page.keyboard.press("Escape");
+
+  // Unbekanntes sperrt das Speichern nicht, der Hinweis nennt es
+  await nummer.fill("M-4711 {woche}");
+  await expect(page.getByText("{woche} kennt Haben hier nicht und lässt ihn als Text stehen.")).toBeVisible();
+  await expect(nummer).not.toHaveAttribute("aria-invalid", "true");
+});

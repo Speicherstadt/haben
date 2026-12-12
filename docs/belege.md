@@ -134,6 +134,7 @@ Mit [**⋯ › Privatanteil nach Fläche**](#nach-fläche) legst du unter der Po
 In **Vertrags- oder Kundennummer** und **Notiz an jedem Beleg** ersetzt Haben beim Anlegen jedes Belegs die Platzhalter `{monat}`, `{jahr}`, `{quartal}` und `{zeitraum}` aus den [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen).
 
 - Bezug ist der Termin des Belegs: „Prämie {quartal} {jahr}“ wird beim Termin am 10.12.2026 zu „Prämie Q4 2026“, `{zeitraum}` zu „Dezember 2026“, auch bei wöchentlichen Terminen der Monat, nicht die Woche.
+- Einsetzen wie in den [Belegtexten](rechnungen-texte.md#platzhalter), mit **{ } Platzhalter** oder `{`. Das Menü zeigt den Wert zum nächsten Termin.
 - Die Vorlage behält die Platzhalter; unter **Nächster Beleg** zeigt das Formular Termin, Betrag, Rechnungsnummer und deine Notiz zum nächsten Termin.
 - Deckt eine Zahlung einen anderen Zeitraum ab als den des Termins, etwa ein Abo für den Folgemonat, schreib ihn ohne Platzhalter.
 - Der Bankabgleich findet die Rechnungsnummer im Verwendungszweck nur ganz, samt Zeitraum. Nennt eine Lastschrift nur die Vertragsnummer, schreib den Zeitraum in die Notiz statt in die Nummer.

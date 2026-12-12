@@ -3,6 +3,7 @@ import { ANGEBOT_PLATZHALTER, BELEG_PLATZHALTER, RECHNUNG_PLATZHALTER } from "./
 import { FOOTER_PLACEHOLDER_SPECS, FOOTER_PLACEHOLDERS } from "./footer-template.ts";
 import { MAIL_PLACEHOLDERS } from "./mail-templates.ts";
 import { pickPlaceholders, placeholderNames, unknownPlaceholders } from "./placeholders.ts";
+import { fillPlaceholders, RECURRING_PLACEHOLDERS } from "./recurring.ts";
 
 describe("Platzhalter im Text", () => {
   it("findet {name} wie die Ersetzung, aber keine Klammern mit Leerzeichen oder Bindestrich", () => {
@@ -20,6 +21,16 @@ describe("Platzhalter im Text", () => {
 });
 
 describe("Mengen der Felder", () => {
+  it("Zeitraum: der Katalog nennt genau, was fillPlaceholders ersetzt, auch für den Dauerbeleg", () => {
+    const november = { from: "2026-11-01", to: "2026-11-30" };
+    const text = Object.keys(RECURRING_PLACEHOLDERS)
+      .map((name) => `{${name}}`)
+      .join(" ");
+    expect(fillPlaceholders(text, november)).toBe("November 2026 Q4 November 2026");
+    // Was der Katalog nicht nennt, bleibt stehen; dafür warnt das Feld
+    expect(unknownPlaceholders(fillPlaceholders("{woche} {nummer}", november), Object.keys(RECURRING_PLACEHOLDERS))).toEqual(["woche", "nummer"]);
+  });
+
   it("Rechnung ohne {gueltig}, Angebot ohne {faellig}", () => {
     expect(Object.keys(RECHNUNG_PLATZHALTER)).not.toContain("gueltig");
     expect(Object.keys(RECHNUNG_PLATZHALTER)).toContain("faellig");

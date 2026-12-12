@@ -1,6 +1,6 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Icon } from "../../../components/Icon.tsx";
 import { ELSTER_KIND_LABEL } from "../../../lib/elster.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -23,17 +23,33 @@ export const LINK_LABEL = {
   "/pauschalen": "Zu den Pauschalen",
 } as const;
 
-export function Issues({ issues }: { issues: Issue[] }) {
+/**
+ * Die Hinweise eines Teils als Banner. Was die Abgabe sperrt, trägt Warnung (`alert`), für Screenreader mit dem Wort davor;
+ * die erste Warnung ist das Ziel des Links aus der Karte daneben (`warnungId`, siehe `sperrgrund`).
+ */
+export function Issues({ issues, warnungId }: { issues: Issue[]; warnungId: string }) {
+  const ersteWarnung = issues.find((issue) => issue.tone === "fehler");
   return (
     <>
-      {issues.map((issue) => (
-        <div key={issue.text} className={`banner ${issue.tone === "hinweis" ? "banner-info" : ""}`} role="status">
-          <Icon name={issue.tone === "hinweis" ? "info" : "alert"} />
-          <span>
-            {issue.text} <IssueLink issue={issue} />
-          </span>
-        </div>
-      ))}
+      {issues.map((issue) => {
+        const warnung = issue.tone === "fehler";
+        const ziel = issue === ersteWarnung;
+        return (
+          <div
+            key={issue.text}
+            id={ziel ? warnungId : undefined}
+            tabIndex={ziel ? -1 : undefined}
+            className={`banner ${warnung ? "" : "banner-info"}`}
+            role="status"
+          >
+            <Icon name={warnung ? "alert" : "info"} />
+            <span>
+              {warnung && <span className="visually-hidden">Warnung: </span>}
+              {issue.text} <IssueLink issue={issue} />
+            </span>
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -50,7 +66,7 @@ function IssueLink({ issue }: { issue: Issue }) {
   }
   if (issue.link === "/einstellungen") {
     return (
-      <Link to="/einstellungen" search={issue.bereich ? { bereich: issue.bereich } : {}}>
+      <Link to="/einstellungen" search={{ ...(issue.bereich && { bereich: issue.bereich }), ...(issue.feld && { feld: issue.feld }) }}>
         {issue.bereich === "firma" ? "Zu den Firmendaten" : LINK_LABEL[issue.link]}
       </Link>
     );
@@ -58,16 +74,21 @@ function IssueLink({ issue }: { issue: Issue }) {
   return <Link to={issue.link}>{LINK_LABEL[issue.link]}</Link>;
 }
 
-/** Was die Abgabe sperrt, als Satz für die Karte daneben (DESIGN.md › Gesperrte Knöpfe); null, wenn nichts sperrt */
-export function sperrgrund(issues: Issue[]): ReactNode {
-  const fehler = issues.filter((issue) => issue.tone === "fehler");
-  if (fehler.length === 0) return null;
-  return fehler.map((issue, i) => (
-    <Fragment key={issue.text}>
-      {i > 0 && " "}
-      {issue.text} <IssueLink issue={issue} />
-    </Fragment>
-  ));
+/**
+ * Der Satz über dem gesperrten Knopf der Karte daneben (DESIGN.md › Gesperrte Knöpfe): Die Warnungen selbst stehen schon
+ * als Banner im Teil, hier nur ihre Zahl und ein Link zur ersten, weil die Karte am Handy weit darunter steht. Ohne „bis …
+ * geklärt“: Manche Warnung hebt sich in Haben nie auf, etwa die Nullerklärung, die nur über das ELSTER-Portal geht. Null,
+ * wenn nichts sperrt.
+ */
+export function sperrgrund(issues: Issue[], warnungId: string): ReactNode {
+  const anzahl = issues.filter((issue) => issue.tone === "fehler").length;
+  if (anzahl === 0) return null;
+  return (
+    <>
+      {anzahl === 1 ? "Gesperrt wegen einer Warnung." : `Gesperrt wegen ${anzahl} Warnungen.`}{" "}
+      <a href={`#${warnungId}`}>{anzahl === 1 ? "Zur Warnung" : "Zu den Warnungen"}</a>
+    </>
+  );
 }
 
 export function UstSection({ data }: { data: Data }) {
@@ -81,11 +102,11 @@ export function UstSection({ data }: { data: Data }) {
           </h2>
           <SentPill teil={ust} />
         </div>
-        <Issues issues={ust.issues} />
+        <Issues issues={ust.issues} warnungId="ust-warnung" />
         <ErklaerteZeilen form="ust" year={data.year} zeilen={ust.erklaert} vermerkt={ust.submitted !== null} />
         <UstTabelle data={data} />
       </div>
-      <SubmitPanel form="ust" data={data} sperrgrund={sperrgrund(ust.issues)} sent={Boolean(ust.sent)} submitted={ust.submitted} />
+      <SubmitPanel form="ust" data={data} sperrgrund={sperrgrund(ust.issues, "ust-warnung")} sent={Boolean(ust.sent)} submitted={ust.submitted} />
     </section>
   );
 }
@@ -101,7 +122,7 @@ export function EuerSection({ data }: { data: Data }) {
           </h2>
           <SentPill teil={euer} />
         </div>
-        <Issues issues={euer.issues} />
+        <Issues issues={euer.issues} warnungId="euer-warnung" />
         <ErklaerteZeilen form="euer" year={data.year} zeilen={euer.erklaert} vermerkt={euer.submitted !== null} />
         <EuerTabelle data={data} />
         {euer.anlagen.length > 0 && (
@@ -149,7 +170,7 @@ export function EuerSection({ data }: { data: Data }) {
           </div>
         )}
       </div>
-      <SubmitPanel form="euer" data={data} sperrgrund={sperrgrund(euer.issues)} sent={Boolean(euer.sent)} submitted={euer.submitted} />
+      <SubmitPanel form="euer" data={data} sperrgrund={sperrgrund(euer.issues, "euer-warnung")} sent={Boolean(euer.sent)} submitted={euer.submitted} />
     </section>
   );
 }

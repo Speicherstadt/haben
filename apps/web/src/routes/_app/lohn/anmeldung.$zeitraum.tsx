@@ -28,6 +28,7 @@ import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { zeitraumSchritt } from "../../../lib/jahre.ts";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 
 export const Route = createFileRoute("/_app/lohn/anmeldung/$zeitraum")({
@@ -247,15 +248,16 @@ function Turnus({ data }: { data: Data }) {
         {turnus.vorschlag?.grund ?? "Für einen Vorschlag fehlt Haben die Lohnsteuer des Vorjahres."} Maßgeblich ist, was das Finanzamt festlegt.
       </p>
       <form
+        noValidate
         className="actions"
-        onSubmit={(event) => {
+        onSubmit={nachPruefung((event) => {
           event.preventDefault();
           void action.run(async () => {
             await save({ data: { year: turnus.year, turnus: wahl === "vorschlag" ? null : wahl } });
             await router.invalidate();
             action.setNotice({ tone: "ok", text: "Anmeldungszeitraum gespeichert." });
           });
-        }}
+        })}
       >
         <Field label={<>Anmeldungszeitraum {turnus.year}</>}>
           {(control) => (

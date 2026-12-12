@@ -57,7 +57,10 @@ function HinweisText({ issue }: { issue: Hinweis }) {
     <>
       {issue.text}{" "}
       {issue.link && (
-        <Link to={issue.link} search={issue.link === "/einstellungen" && issue.bereich ? { bereich: issue.bereich } : {}}>
+        <Link
+          to={issue.link}
+          search={issue.link === "/einstellungen" ? { ...(issue.bereich && { bereich: issue.bereich }), ...(issue.feld && { feld: issue.feld }) } : {}}
+        >
           {LINK_LABEL[issue.link]}
         </Link>
       )}

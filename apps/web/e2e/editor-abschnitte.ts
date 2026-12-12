@@ -8,10 +8,11 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * - „Bestellung und Lieferung“: Bestell-, Auftrags- und Lieferscheinnummer, Lieferanschrift
  * - „Rechnungsart, E-Rechnung und Sprache“ (Angebot: „Sprache“): Rechnungsart, E-Rechnungsformat, Anhänge in die E-Rechnung, Sprache
  * In derselben Karte (Accordion) zuletzt „Zahlungsplan“ (Angebot) und „Anhänge“ (gespeicherter Entwurf).
+ * Die Serie hat „Zahlung“, „Steuer“, „E-Rechnung“ und „Am Termin“, die Auftragsbestätigung „Bestellung“.
  */
 
 /**
- * Klappt einen eingeklappten Abschnitt des Rechnungs- und Angebotseditors auf, wenn er zu ist („Zahlung“, „Steuer und Währung“,
+ * Klappt einen eingeklappten Abschnitt eines Beleg-Editors auf, wenn er zu ist („Zahlung“, „Steuer und Währung“,
  * „Bestellung und Lieferung“, „Rechnungsart, E-Rechnung und Sprache“, im Angebot „Steuer“ und „Sprache“, dazu „Zahlungsplan“ und „Anhänge“),
  * und gibt den Bereich zurück
  */

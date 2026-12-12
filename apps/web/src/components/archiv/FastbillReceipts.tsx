@@ -14,6 +14,7 @@ import { NoticeBanner } from "../NoticeBanner.tsx";
 import { KonsolenWarnung } from "./KonsolenWarnung.tsx";
 import { PunkteListe } from "./PunkteListe.tsx";
 import { ScriptCopy } from "./ScriptCopy.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Receipt = Awaited<ReturnType<typeof getMigration>>["fastbillReceipts"][number];
 
@@ -111,7 +112,7 @@ function ReceiptUpload({ waitingCount, running }: { waitingCount: number; runnin
 
   return (
     <>
-      <form className="stack" onSubmit={onUpload} style={{ gap: 12 }}>
+      <form noValidate className="stack" onSubmit={nachPruefung(onUpload)} style={{ gap: 12 }}>
         <Field label="Belege aus dem Skript (ZIP)">
           {(control) => <FilePicker {...control} inputRef={fileInput} multiple accept=".zip,application/zip" />}
         </Field>
