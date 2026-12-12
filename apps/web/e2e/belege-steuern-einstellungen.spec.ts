@@ -717,18 +717,29 @@ test("Pauschalen: Jahrespauschale ohne Monat sperrt den Knopf mit Grund (#2934)"
   const neu = page.getByRole("region", { name: "Pauschale eintragen" });
   await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
   const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
-  const grund = formular.getByText("Wähl mindestens einen Monat mit Mittelpunkt.");
+  const grundSatz = "Wähl mindestens einen Monat mit Mittelpunkt.";
+  const gruende = formular.getByText(grundSatz);
+  const knopf = formular.getByRole("button", { name: "Buchen", exact: true });
+  const monateFeld = formular.getByRole("group");
 
-  // Ohne Monat: Knopf sichtbar und gesperrt, darunter der Grund
-  await expect(formular.getByRole("button", { name: "Buchen", exact: true })).toBeVisible();
-  await expect(formular.getByRole("button", { name: "Buchen", exact: true })).toBeDisabled();
-  await expect(grund).toBeVisible();
+  // Ohne Monat: Knopf sichtbar und gesperrt, darunter der Grund — und derselbe Satz am Feld, ohne dass jemand absendet.
+  // Der Knopf ist per Tab nicht erreichbar, und der Fehler aus useSubmitCheck erschiene erst nach einem Absenden, das ein
+  // gesperrter Knopf nicht auslöst (#2934, #3000).
+  await expect(knopf).toBeVisible();
+  await expect(knopf).toBeDisabled();
+  await expect(knopf).toHaveAccessibleDescription(grundSatz);
+  await expect(monateFeld).toHaveAccessibleDescription(grundSatz);
+  await expect(gruende).toHaveCount(2);
+  await expect(gruende.first()).toBeVisible();
+  await expect(gruende.last()).toBeVisible();
 
-  // Ein Monat genügt: Knopf frei mit dem Betrag, kein Grund mehr. Februar, weil der Feldname des Formulars am
-  // ersten Kästchen hängt (Field setzt htmlFor auf die id des ersten) und „Januar“ damit Teil eines längeren Namens ist.
+  // Ein Monat genügt: Knopf frei mit dem Betrag, kein Grund mehr — weder unter dem Knopf noch am Feld. Februar, weil der
+  // Feldname des Formulars am ersten Kästchen hängt (Field setzt htmlFor auf die id des ersten) und „Januar“ damit Teil
+  // eines längeren Namens ist.
   await formular.getByRole("checkbox", { name: "Februar", exact: true }).check();
   await expect(formular.getByRole("button", { name: "105,00 € buchen", exact: true })).toBeEnabled();
-  await expect(grund).toHaveCount(0);
+  await expect(gruende).toHaveCount(0);
+  await expect(monateFeld).not.toHaveAccessibleDescription(/Monat mit Mittelpunkt/);
 });
 
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {

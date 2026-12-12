@@ -131,6 +131,9 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
   const { form, error, check } = useSubmitCheck({
     monate: ohneMonat ? OHNE_MONAT : null,
   });
+  // Am Feld steht der Grund als Hinweis, solange kein Monat gewählt ist: Der Knopf ist gesperrt, `check` läuft deshalb nie
+  // und der Fehler aus `useSubmitCheck` bliebe unsichtbar. Er bleibt als Absicherung, falls der Knopf je wieder frei wird.
+  const feldGrund = error("monate");
   const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
 
   if (jahr < 2023) {
@@ -165,7 +168,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         Pauschale nicht.
       </p>
       <div className="form-grid">
-        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
+        <Field label="Monate mit Mittelpunkt" hint={ohneMonat && !feldGrund ? OHNE_MONAT : undefined} error={feldGrund}>
           {(control) => (
             <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
               {MONTHS.map((name, i) => (
