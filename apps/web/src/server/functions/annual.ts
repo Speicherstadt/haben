@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   AnnualError,
   annualOverview,
+  arbeitszimmerAufstellungVorhanden,
   gbrFeststellung,
   gbrKapitalkonten,
   gbrOhneZuordnung,
@@ -57,6 +58,9 @@ export const getAnnualReturns = createServerFn({ method: "GET" })
       gbrKapital: gbr ? await gbrKapitalkonten(year, overview.euer.gewinn) : null,
       // Einlagen und Entnahmen ohne Gesellschafter an der Buchung, nachträglich zuzuordnen (#2540)
       gbrZuordnung: gbr ? await gbrOhneZuordnung(year) : null,
+      // Der Abruf der Jahresaufstellung hängt an der Datenlage, nicht an der Zahl der Anlage EÜR (#2934): ein Beleg auf
+      // Ziel steht im Journal und damit auf dem Blatt, in figures.arbeitszimmer erst mit der Zahlung (§ 11 EStG)
+      arbeitszimmerAufstellung: await arbeitszimmerAufstellungVorhanden(year),
       euerRows: {
         einnahmen: euerRows(overview.euer.figures, EUER_EINNAHMEN),
         ausgaben: euerRows(overview.euer.figures, EUER_AUSGABEN),

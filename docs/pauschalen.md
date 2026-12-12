@@ -52,6 +52,12 @@ Die Anzeige löst das nicht auf: In der eingeklappten Liste der Anlage EÜR steh
 
 Liegen auf der Kategorie Arbeitszimmer Belege und daneben eine Tagespauschale, aber keine Jahrespauschale, bleibt beides in der Summe: Ein Beleg trägt keinen Zeitraum, deshalb kann Haben die Monate nicht vergleichen und nimmt nichts heraus. Die Jahreserklärung sagt das als Hinweis und sperrt die Übermittlung nicht.
 
+### Jahresaufstellung für den Steuerberater
+
+In der Jahreserklärung steht an der Anlage EÜR der Abruf **Jahresaufstellung des Arbeitszimmers (PDF)**. Das Blatt zeigt je Zeitraum die gebuchten Aufwendungen der Kategorie mit Datum, Beleg, einer Fläche je Beleg (hat ein Beleg zwei Räume, bleibt sie leer) und dem betrieblichen und privaten Anteil, darunter die gebuchte Jahrespauschale mit ihren Monaten. Es rechnet nichts nach und addiert die beiden Wege nicht: In E6003101 gehört nur eines von beidem.
+
+Die Zeiträume kommen aus den Monaten, die du beim Buchen der Pauschale angegeben hast; ohne gebuchte Pauschale zeigt das Blatt ein einziges Jahr und sagt das. Aufwendungen aus Monaten, in denen kein Mittelpunkt gebucht ist, stehen in einem eigenen Block. Ein Anteil, der als Miete gebucht ist, steht in der Zeile der Miete und deshalb nicht auf dem Blatt. Der Abruf erscheint, sobald das Jahr Aufwendungen oder eine Pauschale auf dem Arbeitszimmer hat ([#2934](https://github.com/Speicherstadt/haben/issues/2934)).
+
 ## Fahrten mit dem Privatfahrzeug
 
 Für Fahrten zu Kunden und Terminen und auf Geschäftsreisen gelten diese Kilometersätze nach dem Bundesreisekostengesetz:
