@@ -1,6 +1,6 @@
 import { getRouteApi, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
 import { Field } from "../../components/Field.tsx";
 import { FilterLeiste, zaehlerText } from "../../components/ListenFilter.tsx";
@@ -243,30 +243,42 @@ function protokollUmsaetze(n: number): string {
 }
 
 function AbrufprotokollZeile({ lauf }: { lauf: Lauf }) {
+  const [offen, setOffen] = useState(false);
+  const inhalt = useId();
   const verbindung = lauf.verbindungName && lauf.verbindungName !== ANBIETER_LABEL[lauf.anbieter] ? ` · ${lauf.verbindungName}` : "";
   return (
-    <details className="history-row abrufprotokoll-zeile" style={{ display: "block" }}>
-      <summary>
-        <span className="abrufprotokoll-zeit">{formatDateTime(lauf.gestartetAm)}</span>
-        <span>
-          {ANBIETER_LABEL[lauf.anbieter]}
-          {verbindung}
+    <div className="abrufprotokoll-zeile">
+      {/* Ein Knopf mit aria-expanded statt <details>, wie in DESIGN.md › Aufklappen für Zeilen ohne EinklappAbschnitt */}
+      <button type="button" className="abrufprotokoll-knopf" aria-expanded={offen} aria-controls={inhalt} onClick={() => setOffen((o) => !o)}>
+        <span className={`abrufprotokoll-pfeil${offen ? " offen" : ""}`} aria-hidden="true">
+          ›
         </span>
-        <span className="small muted">{AUSLOESER_LABEL[lauf.ausloeser]}</span>
-        <Status tone={ERGEBNIS_TON[lauf.ergebnis]} inline emphasis={lauf.ergebnis === "fehler" ? "urgent" : undefined}>
-          {ERGEBNIS_LABEL[lauf.ergebnis]}
-        </Status>
-        <span className="small muted">{neueText(lauf.anbieter, lauf.neueUmsaetze, lauf.neueKurse, lauf.geaenderteKurse)}</span>
-      </summary>
-      {lauf.meldung && <p className="small abrufprotokoll-meldung">{lauf.meldung}</p>}
-      {lauf.bezug.length > 0 && (
-        <ul className="abrufprotokoll-bezug">
-          {lauf.bezug.map((bezug, index) => (
-            <BezugZeile key={`${bezug.art}-${index}`} bezug={bezug} />
-          ))}
-        </ul>
+        <span className="abrufprotokoll-kopf">
+          <span className="abrufprotokoll-zeit">{formatDateTime(lauf.gestartetAm)}</span>
+          <span>
+            {ANBIETER_LABEL[lauf.anbieter]}
+            {verbindung}
+          </span>
+          <span className="small muted">{AUSLOESER_LABEL[lauf.ausloeser]}</span>
+          <Status tone={ERGEBNIS_TON[lauf.ergebnis]} inline emphasis={lauf.ergebnis === "fehler" ? "urgent" : undefined}>
+            {ERGEBNIS_LABEL[lauf.ergebnis]}
+          </Status>
+          <span className="small muted">{neueText(lauf.anbieter, lauf.neueUmsaetze, lauf.neueKurse, lauf.geaenderteKurse)}</span>
+        </span>
+      </button>
+      {offen && (
+        <div id={inhalt}>
+          {lauf.meldung && <p className="small abrufprotokoll-meldung">{lauf.meldung}</p>}
+          {lauf.bezug.length > 0 && (
+            <ul className="abrufprotokoll-bezug">
+              {lauf.bezug.map((bezug, index) => (
+                <BezugZeile key={`${bezug.art}-${index}`} bezug={bezug} />
+              ))}
+            </ul>
+          )}
+        </div>
       )}
-    </details>
+    </div>
   );
 }
 
