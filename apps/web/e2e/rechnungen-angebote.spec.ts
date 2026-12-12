@@ -10,6 +10,7 @@ import {
   durchlaufSeite,
   editorMenue,
   kundeWaehlen,
+  neuenKontaktOeffnen,
   ohneAxeVerstoesse,
   rechnungFestschreiben,
   ueberSchnellsuche,
@@ -340,6 +341,71 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await lieferscheine.check();
   await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
 });
+
+test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger oder Kunde, Positionen frei (#390)", async () => {
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await expect(page.getByText("Das PDF erscheint, sobald der Entwurf mit Empfänger gespeichert ist.")).toBeVisible();
+  // Ohne Kunden kein Festschreiben; die Rückfrage öffnet sich nicht
+  await bezeichnungUndMenge(entwurf, "Messgerät MX-200 (Leihgerät)", "1");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await entwurf.getByRole("radio", { name: "Empfänger nur für diesen Lieferschein" }).check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Hannover");
+  await entwurf.getByRole("group", { name: "Position 1" }).getByLabel("Beschreibung (optional)").fill("Seriennummer 4711\nRückgabe bis Monatsende");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Hannover");
+  await expect(entwurf.getByRole("group", { name: "Position 1" }).getByLabel("Beschreibung (optional)")).toHaveValue(
+    "Seriennummer 4711\nRückgabe bis Monatsende",
+  );
+  const pdf = await page.request.get(`${new URL(page.url()).pathname.replace("/lieferscheine/", "/api/dokument/lieferschein/")}`);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Messebau Nord GmbH");
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-003$/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "Lieferscheine", exact: true }).first()).toBeVisible();
+
+  // Mit einem Kunden, im selben Schritt angelegt; „Z“, damit er in der Auswahl der folgenden Tests hinten steht
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await neuenKontaktOeffnen(page);
+  const kontaktDialog = page.getByRole("dialog", { name: "Neuen Kunden anlegen" });
+  await kontaktDialog.getByLabel("Name oder Firma").fill("Zeltverleih Süd GmbH");
+  await kontaktDialog.getByLabel("Ort").fill("Passau");
+  await kontaktDialog.getByRole("button", { name: "Kunden anlegen" }).click();
+  await expect(kontaktDialog).toBeHidden();
+  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue("Zeltverleih Süd GmbH · Passau");
+  await bezeichnungUndMenge(entwurf, "Vorführgerät", "2");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Zeltverleih Süd GmbH");
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-004$/ })).toBeVisible({ timeout: 30_000 });
+  await go("/lieferscheine");
+  // Ohne Auftragsbestätigung steht in ihrer Spalte ein Strich
+  const zeile = page
+    .getByRole("region", { name: "Liste der Lieferscheine" })
+    .getByRole("link")
+    .filter({ hasText: /^LS-\d{4}-003/ });
+  await expect(zeile).toHaveText(/^LS-\d{4}-003Messebau Nord GmbH.*–Festgeschrieben/);
+});
+
+async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {
+  const position = entwurf.getByRole("group", { name: "Position 1" });
+  await position.getByRole("combobox", { name: "Bezeichnung" }).fill(bezeichnung);
+  await position.getByLabel("Menge").fill(menge);
+}
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
   const angebot = await firstLink(page, "/angebote", /^\/angebote\/[0-9a-f-]{36}$/);
@@ -1257,8 +1323,23 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
-  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein", exact: true }).getAttribute("href"))!);
-  expect(lieferschein.headers()["content-type"]).toBe("application/pdf");
+  // Lieferschein aus der Rechnung (#390): Entwurf mit ihren Positionen ohne Preise, festgeschrieben mit eigener Nummer
+  const rechnungUrl = page.url();
+  await page.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
+  const ausRechnung = page.getByRole("form", { name: "Lieferscheinentwurf" }).getByRole("group", { name: "Position 1" });
+  await expect(ausRechnung.getByRole("combobox", { name: "Bezeichnung" })).toHaveValue("1. Abschlag Relaunch Website");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ })).toBeVisible({ timeout: 30_000 });
+  await go("/lieferscheine");
+  // Die Spalte Bezug nennt die Rechnung
+  await expect(page.getByRole("region", { name: "Liste der Lieferscheine" }).getByRole("link").filter({ hasText: number })).toHaveText(
+    /^LS-\d{4}-\d{3}Rheinpixel GmbH/,
+  );
+  await go(new URL(rechnungUrl).pathname);
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
   await page.waitForURL(/rechnungen\/neu\?schluss=/);

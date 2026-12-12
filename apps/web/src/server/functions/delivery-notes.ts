@@ -6,20 +6,24 @@ import {
   cancelDeliveryNote,
   correctDeliveryNote,
   createDeliveryNoteDraft,
+  createFreeDeliveryNoteDraft,
+  createInvoiceDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
   deliveryNoteCount,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
+  freeDeliveryNoteDraftSchema,
   getDeliveryNote,
   getOrderConfirmation,
   listAllDeliveryNotes,
   updateDeliveryNoteDraft,
+  updateFreeDeliveryNoteDraft,
 } from "../modules/rechnungen/index.ts";
-import { getContact } from "../modules/stammdaten/index.ts";
+import { activeUnitLabels, articleOptions, getContact, listArticles, listContactChoices, listUnits } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
-/** Lieferscheine zum angenommenen Angebot (#2479) */
+/** Lieferscheine zur Auftragsbestätigung (#2479) und frei ohne sie (#390) */
 
 const PAGE_SIZE = 50;
 
@@ -42,9 +46,40 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
     const note = await getDeliveryNote(data);
     if (!note) throw notFound();
     // Im Entwurf stehen die gespeicherten Lieferanschriften des Kunden zur Wahl (#913)
-    const contactId = note.status === "draft" ? (await getOrderConfirmation(note.confirmation.id))?.contactId : null;
+    const contactId = note.status !== "draft" ? null : note.confirmation ? (await getOrderConfirmation(note.confirmation.id))?.contactId : note.contactId;
     const contact = contactId ? await getContact(contactId) : null;
-    return { ...note, lieferanschriften: contact?.contact.lieferanschriften ?? [] };
+    return {
+      ...note,
+      lieferanschriften: contact?.contact.lieferanschriften ?? [],
+      // Land des Kontakts eines freien Entwurfs (#390), für den Hinweis an der Lieferanschrift
+      kundenLand: contact?.contact.land ?? "DE",
+      frei: note.status === "draft" && !note.confirmation ? await freiAuswahl() : null,
+    };
+  });
+
+/** Was der Entwurf eines freien Lieferscheins (#390) zur Wahl braucht: Kunden, Einheiten und Artikel */
+async function freiAuswahl() {
+  const [contacts, units, articles] = await Promise.all([listContactChoices("kunde"), listUnits(), listArticles()]);
+  return { contacts, units: activeUnitLabels(units), articles: articleOptions(articles) };
+}
+
+/** Neuer freier Lieferschein ohne Auftragsbestätigung (#390) */
+export const newFreeDeliveryNote = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(({ context }) => createFreeDeliveryNoteDraft(context.user.id, today()));
+
+/** Lieferschein aus der festgeschriebenen Rechnung (#390), als freier Entwurf mit ihren Positionen */
+export const newInvoiceDeliveryNote = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data, context }) => createInvoiceDeliveryNoteDraft(context.user.id, data, today()));
+
+export const saveFreeDeliveryNote = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ id: z.uuid(), draft: freeDeliveryNoteDraftSchema }))
+  .handler(async ({ data, context }) => {
+    await updateFreeDeliveryNoteDraft(context.user.id, data.id, data.draft);
+    return { ok: true };
   });
 
 export const newDeliveryNote = createServerFn({ method: "POST" })
