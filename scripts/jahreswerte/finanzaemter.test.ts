@@ -91,4 +91,21 @@ describe("Finanzamtsliste", () => {
       `Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar (Datenstand der Liste nicht gefunden (Blatt „Allg. Information“))`,
     ]);
   });
+
+  it("macht aus einer Liste in anderem Aufbau (eine Spalte davor) eine Warnung, keinen Befund", async () => {
+    // Stand gefunden, aber kein Finanzamt erkannt: Sonst meldet der Befund alle Finanzämter als entfallen, und auszug.ts
+    // schriebe nach den Schritten im Befund eine leere finanzaemter.json
+    const zeilen = [
+      ["Land", ...KOPF],
+      ["Saarland", "1010", "Saarlouis", "KEIN_DELTA"],
+      ["Saarland", "1020", "Merzig", "KEIN_DELTA"],
+      ["Saarland", "1030", "Neunkirchen", "KEIN_DELTA"],
+    ];
+    const e = await pruefeFinanzaemter(
+      HINTERLEGT,
+      nachgestellt({ [FINANZAMTSDATEN_URL]: { status: 200, bytes: finanzamtsdaten(zeilen, allgemein("01.12.2026")) } }),
+    );
+    expect(e.befunde.map((b) => b.titel)).toEqual([]);
+    expect(e.warnungen).toEqual([expect.stringMatching(new RegExp(`^Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar \\(.+\\)$`))]);
+  });
 });
