@@ -297,7 +297,7 @@ export async function listDeliveryNoteIds(query: {
 /** Festgeschriebene Lieferscheine, neueste zuerst; wahlweise ein Jahr und ein Teil von Nummer, Kunde oder Nummer der Bestätigung (MCP) */
 export async function listFinalDeliveryNotes(filter: { year?: number; search?: string }) {
   const customer = sql<string>`${finals.document} #>> '{buyer,name}'`;
-  const confirmationNumber = sql<string>`${finals.document} #>> '{reference,number}'`;
+  const confirmationNumber = sql<string | null>`${finals.document} #>> '{reference,number}'`;
   const term = filter.search?.trim();
   const rows = await db
     .select({
