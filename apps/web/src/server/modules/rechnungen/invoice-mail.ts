@@ -4,6 +4,7 @@ import {
   formatPercent,
   invoiceTemplateKind,
   joinEmails,
+  type MAIL_PLATZHALTER,
   MAX_EMAIL_RECIPIENTS,
   skontoFristen,
   splitEmails,
@@ -120,7 +121,10 @@ function skontoTerms(invoice: typeof schema.invoices.$inferSelect) {
   return invoice.kind === "rechnung" ? skontoFristen(invoice.skonto, invoice.issueDate, invoice.gross) : [];
 }
 
-function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language) {
+/** Werte je Platzhalter einer Gruppe; die Namen gibt `MAIL_PLATZHALTER` vor, das Feld zeigt dieselben an */
+type MailWerte<G extends keyof typeof MAIL_PLATZHALTER> = Record<keyof (typeof MAIL_PLATZHALTER)[G], string>;
+
+function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language): MailWerte<"rechnung"> {
   const skonto = skontoTerms(invoice);
   // #2635: Lastschriften und bereits bezahlte Rechnungen dürfen keine weitere Zahlung anfordern.
   const zahlbar = invoice.kind === "rechnung" && invoice.gross > 0 && invoice.paymentMethod === "ueberweisung";
@@ -221,7 +225,7 @@ async function loadDunning(id: string) {
 }
 
 /** Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung */
-function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect, firma: string) {
+function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect, firma: string): MailWerte<"mahnung"> {
   return {
     ...invoiceValues(invoice, firma, formatEuro(dunning.total), "de"),
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
@@ -306,7 +310,7 @@ async function loadQuote(id: string) {
   return quote;
 }
 
-function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string) {
+function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): MailWerte<"angebot"> {
   // Betrag in der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
   const betrag = texts(quote.language, quote.currency).money(quote.gross);
   if (quote.language === "en") {

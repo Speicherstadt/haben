@@ -1,5 +1,7 @@
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { FormattedTextarea } from "./FormattedTextarea.tsx";
 import { Field } from "./Field.tsx";
+import { PlaceholderField } from "./PlaceholderField.tsx";
 import { Select } from "./Select.tsx";
 
 /** Textbaustein zum Einfügen: Kopftext (Einleitung) oder Fußtext (Hinweis) */
@@ -40,6 +42,7 @@ export function TextBlockField({
   contactId,
   placeholder,
   hint,
+  placeholders = [],
 }: {
   label: string;
   kind: TextBlockOption["kind"];
@@ -50,6 +53,8 @@ export function TextBlockField({
   placeholder?: string;
   /** Hinweis am Feld, mit dem Feld verknüpft (aria-describedby über Field) */
   hint?: string;
+  /** Platzhalter wie {nummer}, die der Beleg ersetzt: Knopf am Feldnamen und Liste nach „{“ (PlaceholderField) */
+  placeholders?: readonly PlaceholderGroup[];
 }) {
   const { customer, general, other } = blocksFor(blocks, kind, contactId);
   const any = customer.length + general.length + other.length > 0;
@@ -62,9 +67,9 @@ export function TextBlockField({
     .map((gruppe) => ({ ...gruppe, options: gruppe.options.map((b) => ({ value: b.id, label: b.name })) }));
   return (
     <div className="field-group">
-      <Field label={label} hint={hint}>
+      <PlaceholderField label={label} hint={hint} value={value} placeholders={placeholders}>
         {(control) => <FormattedTextarea {...control} value={value} onChange={(e) => onChange(e.target.value)} maxLength={2000} placeholder={placeholder} />}
-      </Field>
+      </PlaceholderField>
       {any && (
         <Field
           label={`${kind === "kopf" ? "Kopftext" : "Fußtext"} aus den Textbausteinen einfügen`}
