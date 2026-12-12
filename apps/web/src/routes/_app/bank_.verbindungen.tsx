@@ -1,6 +1,7 @@
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod/mini";
+import { AbrufprotokollAbschnitt } from "./-abrufprotokoll.tsx";
 import { useAmazonAbruf } from "../../components/AmazonAbruf.tsx";
 import { AmazonAbrufOben, AmazonSpApiCard } from "../../components/AmazonSpApiCard.tsx";
 import type { ImportMessage } from "../../components/BankImportMeldungen.tsx";
@@ -17,6 +18,7 @@ import { StoreReportsCard } from "../../components/StoreReportsCard.tsx";
 import { VividAbschnitt } from "../../components/VividCard.tsx";
 import type { Notice } from "../../lib/use-action.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { getAbrufprotokoll } from "../../server/functions/abrufprotokoll.ts";
 import { getExternalBankSources } from "../../server/functions/bank-quellen.ts";
 import { getBankVerbindungen } from "../../server/functions/bank-verbindungen.ts";
 import { getAmazonSpSettings } from "../../server/functions/amazon.ts";
@@ -44,7 +46,7 @@ export const Route = createFileRoute("/_app/bank_/verbindungen")({
     wahl: z.optional(z.uuid()),
   }),
   loader: async () => {
-    const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen] = await Promise.all([
+    const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll] = await Promise.all([
       getBankVerbindungen(),
       getExternalBankSources(),
       getStoreConnections(),
@@ -52,8 +54,9 @@ export const Route = createFileRoute("/_app/bank_/verbindungen")({
       getAmazonSpSettings(),
       getVividSettings(),
       getEbayLoeschmeldungen(),
+      getAbrufprotokoll({ data: { limit: 25 } }),
     ]);
-    return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen };
+    return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll };
   },
   head: () => ({
     meta: [{ title: "Verbindungen · Haben" }],
@@ -185,6 +188,7 @@ function VerbindungenPage() {
         meldungen={amazonMeldungen}
         onCloseMeldungen={amazonMeldungenSchliessen}
       />
+      <AbrufprotokollAbschnitt protokoll={data.protokoll} />
       <ExcludedAccounts accounts={data.excludedAccounts} />
 
       {dialog?.art === "name" && konto && (

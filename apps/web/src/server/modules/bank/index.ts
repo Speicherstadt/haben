@@ -44,6 +44,7 @@ export { sachkontoAuswahl } from "./sachkonto.ts";
 export { importStatement, type ImportResult, storeStatement, UnbekannteCsvError } from "./statement-import.ts";
 export {
   abgeschlosseneAmazonReports,
+  amazonBerichteSeit,
   amazonReportAbgeschlossen,
   type AmazonVersuch,
   offeneAmazonVersuche,

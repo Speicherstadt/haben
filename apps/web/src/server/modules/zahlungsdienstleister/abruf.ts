@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
+import { type AbrufAnbieter, type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 import { BankError, recordRefusedBatch, storeBatch } from "../bank/index.ts";
 import type { Lieferung } from "./adapter.ts";
 import { erneuereZugang } from "./zugang-erneuern.ts";
@@ -32,20 +33,33 @@ export interface AbrufErgebnis {
   added: number;
   /** null: kein Konto des Dienstleisters vorhanden */
   accountName: string | null;
+  /** Konto des Laufs, für den Bezug im Abrufprotokoll (#2874) */
+  accountId: string | null;
+  /** Zeitraum der übernommenen Lieferung */
+  periodFrom: string | null;
+  periodTo: string | null;
+  /** false: ein Teil des Zeitraums blieb offen (Konflikt, Lücke) */
+  complete: boolean;
   messages: string[];
   error: string | null;
 }
 
 const laufend = new Map<string, Promise<AbrufErgebnis>>();
 
+/** Anbieter des Protokolls; die Adapter heißen wie ihre Werte */
+function anbieterVon(provider: string): AbrufAnbieter {
+  if (provider === "stripe" || provider === "paypal" || provider === "ebay") return provider;
+  throw new ZahlungsdienstleisterError(`Für „${provider}“ gibt es keinen Abruf.`);
+}
+
 /**
  * Ein Abruf je Verbindung zur Zeit: Zeitplan und „Jetzt abrufen“ können zusammenfallen. Läuft schon einer, bekommt der zweite
  * dessen Ergebnis, statt dieselben Umsätze gleichzeitig anzulegen.
  */
-export function abrufen(actor: string, id: string, now = new Date()): Promise<AbrufErgebnis> {
+export function abrufen(actor: string, id: string, now = new Date(), ausloeser: AbrufAusloeser = "hand"): Promise<AbrufErgebnis> {
   const schon = laufend.get(id);
   if (schon) return schon;
-  const lauf = abrufenEinmal(actor, id, now).finally(() => laufend.delete(id));
+  const lauf = abrufenEinmal(actor, id, now, ausloeser).finally(() => laufend.delete(id));
   laufend.set(id, lauf);
   return lauf;
 }
@@ -54,11 +68,48 @@ function update(actor: string, id: string, values: Partial<typeof schema.pspConn
   return withActor(actor, (tx) => tx.update(schema.pspConnections).set(values).where(eq(schema.pspConnections.id, id)));
 }
 
-async function abrufenEinmal(actor: string, id: string, now: Date): Promise<AbrufErgebnis> {
+async function abrufenEinmal(actor: string, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
   const verbindung = await ladeVerbindung(id);
   if (!verbindung) throw new ZahlungsdienstleisterError("Die Verbindung ist nicht eingerichtet (Bank › Konto verbinden).");
+  return mitAbrufprotokoll(
+    actor,
+    { anbieter: anbieterVon(verbindung.adapter.provider), verbindungId: id, verbindungName: verbindung.row.name, ausloeser },
+    () => abrufenMitVerbindung(actor, verbindung, id, now),
+    (result) =>
+      bewerteUmsatzlauf({
+        neu: result.added,
+        fehler: result.error !== null,
+        unvollstaendig: !result.complete || result.accountName === null,
+        meldung: [...new Set([result.error, ...result.messages].filter((m): m is string => Boolean(m)))].join("\n") || null,
+        bezug: result.accountId
+          ? [
+              {
+                art: "konto" as const,
+                kontoId: result.accountId,
+                kontoName: result.accountName ?? "",
+                von: result.periodFrom,
+                bis: result.periodTo,
+                neu: result.added,
+              },
+            ]
+          : [],
+      }),
+  );
+}
+
+async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: string, now: Date): Promise<AbrufErgebnis> {
   const { row, adapter } = verbindung;
-  const result: AbrufErgebnis = { entries: 0, added: 0, accountName: null, messages: [], error: null };
+  const result: AbrufErgebnis = {
+    entries: 0,
+    added: 0,
+    accountName: null,
+    accountId: null,
+    periodFrom: null,
+    periodTo: null,
+    complete: true,
+    messages: [],
+    error: null,
+  };
   const fenster = adapter.fenster(row.fetchFrom, now);
   let neuerStart = adapter.standNachFehler === "bisher" ? row.fetchFrom : fenster.dateFrom;
   try {
@@ -105,6 +156,10 @@ async function speichern(actor: string, { row }: Verbindung, kontoId: string, li
     throw error;
   }
   result.added = imported.added;
+  result.accountId = imported.accountId;
+  result.periodFrom = imported.periodFrom;
+  result.periodTo = imported.periodTo;
+  result.complete = imported.complete;
   result.messages.push(...imported.warnings);
   if (imported.quelle) result.messages.push(imported.quelle);
   if (imported.gap) result.messages.push(imported.gap);
@@ -126,7 +181,7 @@ export async function runDuePspSyncs(now = new Date()): Promise<Zeitplanergebnis
     if (!abrufFaellig(row.rhythmus as Rhythmus, letzter, now)) continue;
     const actor = syncActor(row.provider);
     try {
-      const result = await abrufen(actor, row.id, now);
+      const result = await abrufen(actor, row.id, now, "zeitplan");
       summary.synced++;
       summary.added += result.added;
       summary.messages.push(...result.messages.map((m) => `${row.name}: ${m}`));

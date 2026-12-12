@@ -205,6 +205,8 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     api.calls.length = 0;
     const result = await sync.syncConnection(actor, connection!.id, "2026-10-09");
     expect(result).toMatchObject({ added: 0, error: null });
+    const [lauf] = await sql`select anbieter, ausloeser, ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ anbieter: "bank", ausloeser: "hand", ergebnis: "nichts_neu", neue_umsaetze: 0 });
     const syncedTo = connection!.accounts[0]!.syncedTo!;
     const expected = new Date(Date.parse(`${syncedTo}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
     expect(api.calls.find((c) => c.path.endsWith("/transactions"))!.query.get("date_from")).toBe(expected);
@@ -418,6 +420,8 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(result.error).toBeNull();
     const kontoA = result.accounts.find((a) => a.iban === IBAN_A)!;
     expect(kontoA.added).toBe(1);
+    const [lauf] = await sql`select anbieter, ausloeser, ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ anbieter: "bank", ausloeser: "hand", ergebnis: "ok", neue_umsaetze: 1 });
     expect(kontoA.vertragHinweise).toEqual(["1 Umsatz ohne Referenz der Bank (entry_reference): wie bisher am Inhalt erkannt."]);
     expect(result.accounts.find((a) => a.iban === IBAN_B)!.vertragHinweise).toEqual([]);
     // Der Hinweis auf Umsätze ohne Referenz steht nur im Ergebnis; ins Importprotokoll kommen die Hinweise von storeBatch

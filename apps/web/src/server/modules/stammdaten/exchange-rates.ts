@@ -13,6 +13,7 @@ import { and, desc, eq, isNotNull, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { bewerteKurslauf, mitAbrufprotokoll, type AbrufAusloeser } from "../abrufprotokoll/index.ts";
 
 /*
  * Umsatzsteuer-Umrechnungskurse (§ 16 Abs. 6 UStG): das BMF gibt je Monat Durchschnittskurse bekannt, „1 EUR = x“.
@@ -175,7 +176,16 @@ async function wartendeKursjahre(year: number): Promise<number[]> {
  * dazu die früherer Jahre, auf die wartende Belege warten, und speichert sie. Von Hand eingetragene Kurse für Monate,
  * die das BMF inzwischen veröffentlicht hat, werden durch den amtlichen Kurs ersetzt.
  */
-export async function refreshExchangeRates(actor: string, todayDate: string, fetchImpl: typeof fetch = fetch) {
+export async function refreshExchangeRates(actor: string, todayDate: string, fetchImpl: typeof fetch = fetch, ausloeser: AbrufAusloeser = "hand") {
+  return mitAbrufprotokoll(
+    actor,
+    { anbieter: "wechselkurse", verbindungName: "Wechselkurse", ausloeser },
+    () => refreshExchangeRatesEinmal(actor, todayDate, fetchImpl),
+    (result) => bewerteKurslauf({ neu: result.added, geaendert: result.changed }),
+  );
+}
+
+async function refreshExchangeRatesEinmal(actor: string, todayDate: string, fetchImpl: typeof fetch) {
   const year = Number(todayDate.slice(0, 4));
   const laufend = todayDate.slice(5, 7) === "01" ? [year - 1, year] : [year];
   const years = [...new Set([...(await wartendeKursjahre(year)), ...laufend])].sort((a, b) => a - b);
@@ -221,5 +231,5 @@ export async function runDueExchangeRates(todayDate: string, now = Date.now(), f
     .where(ne(schema.exchangeRates.source, "manuell"));
   if (latest?.month && latest.month >= previousMonth(todayDate)) return null;
   state.__habenKurseAbgerufen = now;
-  return refreshExchangeRates("system:kurse", todayDate, fetchImpl);
+  return refreshExchangeRates("system:kurse", todayDate, fetchImpl, "zeitplan");
 }

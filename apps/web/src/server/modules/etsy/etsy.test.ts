@@ -198,11 +198,21 @@ describe.skipIf(!testDatabaseUrl)("Etsy-Zahlungsverlauf (Postgres)", () => {
     // Verkauf mit dem Betrag der Rechnung: 24,95 € brutto ohne die 1,45 € Sales Tax, die Etsy abführt
     expect(summe(`Verkauf · Etsy Bestellung ${BESTELLUNG_2} · Sales Tax 1,45 € von Etsy abgeführt`)).toBe(2350);
     expect(summe("Auszahlung · Etsy 2023-06-20")).toBe(-3490);
+    const [lauf] = await sql`select anbieter, verbindung_name, ausloeser, ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({
+      anbieter: "etsy",
+      verbindung_name: "Etsy",
+      ausloeser: "hand",
+      ergebnis: "ok",
+      neue_umsaetze: 7,
+    });
   });
 
   it("legt beim zweiten Abruf nichts doppelt an und zieht den Startpunkt nach", async () => {
     const result = await etsy.syncEtsy(actor, HEUTE);
     expect(result.added).toBe(0);
+    const [lauf] = await sql`select ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
+    expect(lauf).toEqual({ ergebnis: "nichts_neu", neue_umsaetze: 0 });
     const [anzahl] = await sql`select count(*)::int as n from bank_transactions`;
     expect(anzahl!.n).toBe(7);
     // Der nächste Abruf beginnt drei Tage vor der jüngsten Zeile (03.07. minus drei Tage)

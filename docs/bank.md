@@ -25,6 +25,8 @@ Oben stehen alle Konten als Karten mit Name, Saldo, offenen Umsätzen und woher 
 
 **Geld › Verbindungen** zeigt je Gruppe, erst Banken, dann Zahlungsdienstleister, eine Tabelle mit Konto, Abruf, Saldo, offenen Umsätzen und Status; Konten mit Problem stehen oben. **Alle abrufen** im Kopf ruft alle Verbindungen nacheinander ab. Darunter stehen eingeklappt **Stores und Marktplätze** (Google Play und App Store, Etsy Payments, Amazon) und die [ausgeschlossenen Konten](#fremdes-konto-ausschließen). Unter **Einstellungen › Bank** bleibt nur der Zugang der Installation zu Enable Banking und FinTS.
 
+Unter den Tabellen steht eingeklappt das **Abrufprotokoll**: je Lauf Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen Transaktionen bzw. Kurse, filterbar nach Zeitraum, Anbieter und Ergebnis, mit **Mehr anzeigen** für ältere Läufe. Aufgeklappt nennt es den Fehlertext im Wortlaut und die betroffenen Konten bzw. Amazon-Reports. Es ersetzt die Statuszeile nicht: Ein Fehler vom Vortag bleibt sichtbar, auch wenn der nächste Lauf gelingt.
+
 <img src="screenshot-bank.png#only-light" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem besten Treffer Rechnung 2026-034 und den Gründen Betrag stimmt exakt und Rechnungsnummer im Verwendungszweck" width="900">
 <img src="screenshot-bank-dunkel.png#only-dark" alt="Bankabgleich mit Umsatzliste links und rechts dem ausgewählten Zahlungseingang, dem besten Treffer Rechnung 2026-034 und den Gründen Betrag stimmt exakt und Rechnungsnummer im Verwendungszweck" width="900">
 

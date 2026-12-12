@@ -11,6 +11,7 @@ import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
 
 /*
  * Kontoabruf über FinTS (#654): Umsätze der Konten einer Verbindung holen, je Konto wie eine Datei speichern. Der Abruf
@@ -34,6 +35,10 @@ export interface Abruf {
   einleitung?: string;
   hinweise: string[];
   neu?: number;
+  /** Auslöser, Start und Bezug für das Abrufprotokoll (#2874) */
+  ausloeser: AbrufAusloeser;
+  gestartetAm: Date;
+  bezug: AbrufBezug[];
 }
 
 function text(error: unknown): string {
@@ -59,6 +64,21 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
       .where(eq(schema.fintsConnections.id, a.id)),
   );
   const neu = a.neu ?? 0;
+  await schreibeAbrufLauf(a.actor, {
+    anbieter: "bank",
+    verbindungId: a.id,
+    verbindungName: `${a.bankName} · FinTS`,
+    ausloeser: a.ausloeser,
+    gestartetAm: a.gestartetAm,
+    beendetAm: new Date(),
+    ...bewerteUmsatzlauf({
+      neu,
+      fehler: fehler !== null,
+      unvollstaendig: false,
+      meldung: [fehler, ...a.hinweise].filter(Boolean).join("\n") || null,
+    }),
+    bezug: a.bezug,
+  });
   return {
     art: "fertig",
     ok: fehler === null,
@@ -80,6 +100,14 @@ async function speichern(a: Abruf, index: number, konto: FintsKonto, statements:
     ),
   );
   a.neu = (a.neu ?? 0) + stored.added;
+  a.bezug.push({
+    art: "konto",
+    kontoId: stored.accountId,
+    kontoName: stored.accountName,
+    von: stored.periodFrom,
+    bis: stored.periodTo,
+    neu: stored.added,
+  });
   if (stored.gap) a.hinweise.push(stored.gap);
   if (stored.quelle) a.hinweise.push(stored.quelle);
   a.accounts[index] = { ...account, syncedTo: a.today };
@@ -119,7 +147,7 @@ export async function kontenAbrufen(a: Abruf, index = 0): Promise<FintsSchritt> 
 }
 
 /** Abruf einer gespeicherten Verbindung mit gespeicherter PIN, BPD, UPD und Kundensystem-ID */
-async function abrufStarten(actor: string, id: string, today: string, interaktiv: boolean): Promise<FintsSchritt> {
+async function abrufStarten(actor: string, id: string, today: string, interaktiv: boolean, ausloeser: AbrufAusloeser): Promise<FintsSchritt> {
   const [c] = await db.select().from(schema.fintsConnections).where(eq(schema.fintsConnections.id, id));
   if (!c) throw new BankError("Verbindung nicht gefunden.");
   const { pin, bankdaten } = fintsGeheimnisLesen(c.ciphertext);
@@ -128,12 +156,25 @@ async function abrufStarten(actor: string, id: string, today: string, interaktiv
     { url: c.url, blz: c.bankCode, benutzer: c.login, kundenId: c.customerId, pin },
     { bankingInformation: bankdaten, tanVerfahren: c.tanMethod, tanMedium: c.tanMedium },
   );
-  return kontenAbrufen({ actor, id, client, pin, today, interaktiv, bankName: c.bankName, accounts: [...c.accounts], hinweise: [] });
+  return kontenAbrufen({
+    actor,
+    id,
+    client,
+    pin,
+    today,
+    interaktiv,
+    bankName: c.bankName,
+    accounts: [...c.accounts],
+    hinweise: [],
+    ausloeser,
+    gestartetAm: new Date(),
+    bezug: [],
+  });
 }
 
 /** „Jetzt abrufen“: verlangt die Bank eine TAN, fragt der Browser sie ab */
-export function fintsAbrufen(actor: string, id: string, today = todayInGermany()): Promise<FintsSchritt> {
-  return abrufStarten(actor, id, today, true);
+export function fintsAbrufen(actor: string, id: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<FintsSchritt> {
+  return abrufStarten(actor, id, today, true, ausloeser);
 }
 
 /**
@@ -150,7 +191,7 @@ export async function runDueFintsSyncs(now = new Date()): Promise<{ synced: numb
   for (const row of rows) {
     if (row.lastSyncAt && now.getTime() - row.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
     try {
-      const result = await abrufStarten(BANK_SYNC_ACTOR, row.id, todayInGermany(now), false);
+      const result = await abrufStarten(BANK_SYNC_ACTOR, row.id, todayInGermany(now), false, "zeitplan");
       summary.synced++;
       if (result.art !== "fertig") continue;
       summary.added += result.neu;

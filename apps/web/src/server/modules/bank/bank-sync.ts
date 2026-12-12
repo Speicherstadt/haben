@@ -20,6 +20,7 @@ import type { BankConnectionAccount } from "../../db/schema.ts";
 import { env } from "../../env.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
+import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
 
 /** Urheber im Protokoll für den nächtlichen Abruf */
 export const BANK_SYNC_ACTOR = "system:bankabruf";
@@ -390,9 +391,37 @@ export interface SyncResult {
 }
 
 /** Ruft die Umsätze aller Konten einer Verbindung ab. Fehler stehen im Ergebnis und an der Verbindung. */
-export async function syncConnection(actor: string, connectionId: string, today = todayInGermany()): Promise<SyncResult> {
+export async function syncConnection(actor: string, connectionId: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<SyncResult> {
   const [connection] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, connectionId));
   if (!connection) throw new BankError("Verbindung nicht gefunden.");
+  return mitAbrufprotokoll(
+    actor,
+    { anbieter: "bank", verbindungId: connectionId, verbindungName: connection.aspspName, ausloeser },
+    () => syncConnectionMitVerbindung(actor, connection, connectionId, today),
+    (result) =>
+      bewerteUmsatzlauf({
+        neu: result.added,
+        fehler: result.error !== null,
+        unvollstaendig: result.accounts.some((a) => a.gap !== null),
+        meldung: [result.error, ...result.accounts.flatMap((a) => [a.quelle, ...a.warnings, a.gap])].filter(Boolean).join("\n") || null,
+        bezug: result.accounts.map((a) => ({
+          art: "konto" as const,
+          kontoId: a.accountId,
+          kontoName: a.accountName,
+          von: a.periodFrom,
+          bis: a.periodTo,
+          neu: a.added,
+        })),
+      }),
+  );
+}
+
+async function syncConnectionMitVerbindung(
+  actor: string,
+  connection: typeof schema.bankConnections.$inferSelect,
+  connectionId: string,
+  today: string,
+): Promise<SyncResult> {
   if (connection.status !== "aktiv" || !connection.ciphertext) throw new BankError("Die Verbindung ist nicht aktiv. Bitte die Zustimmung erneuern.");
 
   if (abgelaufen(connection.validUntil)) {
@@ -504,7 +533,7 @@ export async function runDueBankSyncs(now = new Date()): Promise<{ synced: numbe
   for (const connection of connections) {
     if (connection.lastSyncAt && now.getTime() - connection.lastSyncAt.getTime() < AUTO_SYNC_INTERVAL_MS) continue;
     try {
-      const result = await syncConnection(BANK_SYNC_ACTOR, connection.id, todayInGermany(now));
+      const result = await syncConnection(BANK_SYNC_ACTOR, connection.id, todayInGermany(now), "zeitplan");
       summary.synced++;
       summary.added += result.added;
       if (result.error) {
