@@ -34,7 +34,9 @@ export async function* deliveryNoteFiles(year: number, problems: string[]): Asyn
       issueDate,
       document.deliveryDate,
       document.buyer.name,
-      document.reference?.number ?? null,
+      document.reference?.kind === "auftragsbestaetigung" ? document.reference.number : null,
+      // Lieferschein aus der Rechnung (#390)
+      document.reference?.kind === "rechnung" ? document.reference.number : null,
       cancelled(id),
       replacedBy(id)?.number ?? null,
       file ? createHash("sha256").update(file.pdf).digest("hex") : null,
@@ -44,7 +46,10 @@ export async function* deliveryNoteFiles(year: number, problems: string[]): Asyn
   }
   yield {
     path: `${folder}/${folder}.csv`,
-    content: csv(["Nummer", "Datum", "Lieferdatum", "Kunde", "Auftragsbestätigung", "Storniert", "Ersetzt durch", "SHA-256 PDF", "Datei PDF", "ID"], rows),
+    content: csv(
+      ["Nummer", "Datum", "Lieferdatum", "Kunde", "Auftragsbestätigung", "Rechnung", "Storniert", "Ersetzt durch", "SHA-256 PDF", "Datei PDF", "ID"],
+      rows,
+    ),
     compress: true,
   };
 }

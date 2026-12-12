@@ -53,20 +53,14 @@ function DeliveryNotesPage() {
       <NoticeBanner notice={notice} />
       {alle > 0 && (
         <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, alle, ["Lieferschein", "Lieferscheine", "Lieferscheinen"])}>
-          <FilterSuche
-            label="Lieferscheine durchsuchen"
-            placeholder="Suchen: Nummer, Kunde oder Auftragsbestätigung"
-            value={query}
-            maxLength={100}
-            onChange={setQuery}
-          />
+          <FilterSuche label="Lieferscheine durchsuchen" placeholder="Suchen: Nummer, Kunde oder Bezug" value={query} maxLength={100} onChange={setQuery} />
         </FilterLeiste>
       )}
       <section className="card" aria-label="Liste der Lieferscheine">
         {alle === 0 ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Hier stehen deine Lieferscheine. Zu einer Auftragsbestätigung legst du ihn dort an, ohne sie hier, etwa für ein Leihgerät.
+              Hier stehen deine Lieferscheine. Zu einer Auftragsbestätigung oder Rechnung legst du ihn dort an, ohne Bezug hier, etwa für ein Leihgerät.
             </p>
             <div style={{ alignSelf: "flex-start" }}>{neuKnopf}</div>
           </>
@@ -88,7 +82,7 @@ function DeliveryNotesPage() {
               <div>Nummer</div>
               <div>Kunde</div>
               <div>Lieferdatum</div>
-              <div>Auftrags&shy;bestätigung</div>
+              <div>Bezug</div>
               <div>Status</div>
             </div>
             {data.map((row) => (
@@ -103,7 +97,7 @@ function DeliveryNotesPage() {
                   )}
                 </div>
                 <div className="muted small">{formatDate(row.deliveryDate)}</div>
-                <div className="mono small muted">{row.confirmationNumber ?? "–"}</div>
+                <div className="mono small muted">{row.confirmationNumber ?? row.invoiceNumber ?? "–"}</div>
                 <div>
                   <BillingStatus cancelled={row.cancelled !== null} replaced={row.replacedBy !== null} final={row.status === "final"} />
                 </div>

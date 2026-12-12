@@ -3319,6 +3319,13 @@
       "when": 1797075468750,
       "tag": "0473_freier_lieferschein",
       "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797075796781,
+      "tag": "0474_lieferschein_aus_rechnung",
+      "breakpoints": true
     }
   ]
 }

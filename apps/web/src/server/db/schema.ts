@@ -2067,6 +2067,9 @@ export interface DeliveryNoteLineRef {
   description?: string;
   unit?: string;
   itemNumber?: string;
+  /** Nur aus der Rechnung (#390): Gliederung wie auf ihr (#2084, #2259) */
+  heading?: string;
+  subtotalAfter?: boolean;
 }
 
 /**
@@ -2093,6 +2096,8 @@ export const deliveryNoteDrafts = pgTable(
     /** Nur ohne Bestätigung (#390): Kunde aus den Kontakten oder `recipient`, frei eingetippt; beide null bis zur Wahl */
     contactId: uuid("contact_id").references(() => contacts.id),
     recipient: jsonb("recipient").$type<DeliveryAddress>(),
+    /** Nur ohne Bestätigung (#390): die festgeschriebene Rechnung, aus der der Entwurf kommt; das PDF nennt sie als Bezug */
+    invoiceId: uuid("invoice_id").references(() => invoices.id),
     replacesId: uuid("replaces_id").references((): AnyPgColumn => deliveryNotes.id),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
@@ -2110,6 +2115,8 @@ export const deliveryNoteDrafts = pgTable(
     index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
     check("delivery_note_drafts_recipient_frei", sql`${t.orderConfirmationId} is null or (${t.contactId} is null and ${t.recipient} is null)`),
     check("delivery_note_drafts_recipient_einer", sql`${t.contactId} is null or ${t.recipient} is null`),
+    check("delivery_note_drafts_ein_bezug", sql`${t.orderConfirmationId} is null or ${t.invoiceId} is null`),
+    index("delivery_note_drafts_invoice").on(t.invoiceId),
     index("delivery_note_drafts_replaces").on(t.replacesId),
     uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
     check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
@@ -2132,6 +2139,8 @@ export const deliveryNotes = pgTable(
     contactId: uuid("contact_id").references(() => contacts.id),
     /** null = freier Lieferschein ohne Auftragsbestätigung (#390) */
     orderConfirmationId: uuid("order_confirmation_id").references(() => orderConfirmations.id),
+    /** Lieferschein aus der Rechnung (#390), ohne Bestätigung */
+    invoiceId: uuid("invoice_id").references(() => invoices.id),
     replacesId: uuid("replaces_id"),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
@@ -2145,6 +2154,8 @@ export const deliveryNotes = pgTable(
     uniqueIndex("delivery_notes_external_ref").on(t.externalSource, t.externalId),
     check("delivery_notes_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     index("delivery_notes_order_confirmation").on(t.orderConfirmationId),
+    index("delivery_notes_invoice").on(t.invoiceId),
+    check("delivery_notes_ein_bezug", sql`${t.orderConfirmationId} is null or ${t.invoiceId} is null`),
     // Je Lieferschein höchstens eine Korrektur; mehrere NULL sind erlaubt
     uniqueIndex("delivery_notes_replaces").on(t.replacesId),
     foreignKey({ name: "delivery_notes_replaces_fk", columns: [t.replacesId], foreignColumns: [t.id] }),

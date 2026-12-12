@@ -7,6 +7,7 @@ import {
   correctDeliveryNote,
   createDeliveryNoteDraft,
   createFreeDeliveryNoteDraft,
+  createInvoiceDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
   deliveryNoteCount,
   deliveryNoteDraftSchema,
@@ -66,6 +67,12 @@ async function freiAuswahl() {
 export const newFreeDeliveryNote = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(({ context }) => createFreeDeliveryNoteDraft(context.user.id, today()));
+
+/** Lieferschein aus der festgeschriebenen Rechnung (#390), als freier Entwurf mit ihren Positionen */
+export const newInvoiceDeliveryNote = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data, context }) => createInvoiceDeliveryNoteDraft(context.user.id, data, today()));
 
 export const saveFreeDeliveryNote = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

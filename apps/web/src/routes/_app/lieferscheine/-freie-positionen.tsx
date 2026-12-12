@@ -16,15 +16,28 @@ export interface FreieZeile {
   itemNumber: string;
   quantity: string;
   unit: string;
+  /** Gliederung aus der Rechnung, hier nicht änderbar und beim Speichern unverändert */
+  heading: string;
+  subtotalAfter: boolean;
 }
 
-export const freieZeile = (line?: { description?: string; detail?: string; itemNumber?: string; quantity: number; unit?: string }): FreieZeile => ({
+export const freieZeile = (line?: {
+  description?: string;
+  detail?: string;
+  itemNumber?: string;
+  quantity: number;
+  unit?: string;
+  heading?: string;
+  subtotalAfter?: boolean;
+}): FreieZeile => ({
   key: crypto.randomUUID(),
   description: line?.description ?? "",
   detail: line?.detail ?? "",
   itemNumber: line?.itemNumber ?? "",
   quantity: formatQuantity(line?.quantity ?? 1_000),
   unit: line?.unit || "Stk.",
+  heading: line?.heading ?? "",
+  subtotalAfter: line?.subtotalAfter ?? false,
 });
 
 /** Fehler je Position wie der Server sie prüft: Bezeichnung und eine Menge als Zahl */
@@ -45,6 +58,8 @@ export const freieZeilenInput = (lines: FreieZeile[]) =>
     itemNumber: line.itemNumber.trim(),
     quantity: parseQuantity(line.quantity) ?? 0,
     unit: line.unit,
+    ...(line.heading ? { heading: line.heading } : {}),
+    ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
   }));
 
 const einheiten = (units: readonly string[], aktuell: string) => [...new Set([...Object.keys(UNITS), ...units, aktuell])];

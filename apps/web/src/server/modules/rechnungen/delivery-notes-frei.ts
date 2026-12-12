@@ -1,20 +1,24 @@
 import { inMillis, ITEM_NUMBER_MAX, LINE_DESCRIPTION_MAX, LINE_DETAIL_MAX } from "@haben/core";
-import type { Buyer } from "@haben/dokumente";
-import { eq } from "drizzle-orm";
+import type { Buyer, DeliveryAddress } from "@haben/dokumente";
+import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { withActor } from "../../db/actor.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { DeliveryNoteLineRef } from "../../db/schema.ts";
-import { assertKnownUnit, deliveryAddressSchema, loadCompany } from "../stammdaten/index.ts";
+import { assertKnownUnit, deliveryAddressSchema, loadCompany, standardTexte } from "../stammdaten/index.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
 import { buyerFrom, sellerFrom } from "./invoice-document.ts";
-import { deliveryNoteContent } from "./order-documents.ts";
+import { deliveryNoteContent, orderReferencesOf } from "./order-documents.ts";
 
 /*
  * Freier Lieferschein ohne Auftragsbestätigung (#390), etwa für ein Demo- oder Leihgerät. Der Entwurf trägt Empfänger
  * und Positionen selbst: einen Kontakt oder einen eingetippten Empfänger, der nur in diesem Beleg steht, und Positionen
  * mit Bezeichnung, Menge und Einheit, ohne Preise. Nummer, Festschreiben, Storno und Korrektur wie beim Lieferschein zur
  * Bestätigung (delivery-notes.ts); einen Abgleich gelieferter Mengen gibt es ohne Bestätigung nicht.
+ *
+ * Aus einer festgeschriebenen Rechnung entsteht derselbe Entwurf mit ihren Positionen ohne Preise, ihrem Kunden und
+ * ihrer Lieferanschrift; `invoiceId` hält den Bezug, das PDF nennt „zur Rechnung …“. Mehrere je Rechnung sind erlaubt.
  */
 
 export const datum = z.iso.date().refine((value) => {
@@ -28,6 +32,9 @@ const freeLineSchema = z.strictObject({
   itemNumber: z.string().trim().max(ITEM_NUMBER_MAX).optional(),
   quantity: inMillis(z.number().int().min(0).max(1_000_000_000)).describe("Menge in Tausendsteln: 1 Stück = 1000"),
   unit: z.string().trim().min(1).max(20),
+  /** Gliederung aus der Rechnung; die Oberfläche reicht sie unverändert durch */
+  heading: z.string().trim().max(LINE_DESCRIPTION_MAX).optional(),
+  subtotalAfter: z.boolean().optional(),
 });
 
 export const freeDeliveryNoteDraftSchema = z
@@ -55,7 +62,16 @@ export async function freieZeilen(q: Db | Tx, lines: z.output<typeof freeLineSch
 }
 
 /** Eine Position ohne leere Felder; auch für die Korrektur aus dem gespeicherten Dokument */
-export function freieZeile(line: { position: number; description: string; detail?: string; itemNumber?: string; quantity: number; unit: string }) {
+export function freieZeile(line: {
+  position: number;
+  description: string;
+  detail?: string;
+  itemNumber?: string;
+  quantity: number;
+  unit: string;
+  heading?: string;
+  subtotalAfter?: boolean;
+}) {
   return {
     position: line.position,
     description: line.description,
@@ -63,7 +79,53 @@ export function freieZeile(line: { position: number; description: string; detail
     unit: line.unit,
     ...(line.detail ? { detail: line.detail } : {}),
     ...(line.itemNumber ? { itemNumber: line.itemNumber } : {}),
+    ...(line.heading ? { heading: line.heading } : {}),
+    ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
   } satisfies DeliveryNoteLineRef;
+}
+
+/** Käufer eines Belegs als eingetippter Empfänger, wenn er keinen Kontakt hat */
+export const empfaengerAus = (buyer: Buyer): DeliveryAddress => ({
+  name: buyer.name,
+  ...(buyer.adresszusatz ? { adresszusatz: buyer.adresszusatz } : {}),
+  strasse: buyer.strasse,
+  plz: buyer.plz,
+  ort: buyer.ort,
+  land: buyer.land,
+});
+
+/** Festgeschriebene Rechnung, aus der ein Lieferschein entsteht; Stornos, Korrekturen und Gutschriften liefern nichts */
+async function lieferRechnung(q: Db | Tx, id: string) {
+  const [invoice] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, id));
+  if (invoice?.status !== "final" || invoice.kind !== "rechnung" || !invoice.number || !invoice.buyer || !invoice.seller) {
+    throw new DeliveryNoteError("Lieferscheine gibt es nur zu festgeschriebenen Rechnungen.");
+  }
+  return { ...invoice, number: invoice.number, buyer: invoice.buyer, seller: invoice.seller };
+}
+
+/**
+ * Entwurf aus der Rechnung: ihre Positionen ohne Abzüge einer Schlussrechnung, ihr Kunde (sonst der Käufer als
+ * eingetippter Empfänger), ihre Lieferanschrift, geliefert am Ende ihres Leistungszeitraums wie bisher auf Abruf (#1865)
+ */
+export async function createInvoiceDeliveryNoteDraft(actor: string, invoiceId: string, today: string): Promise<{ id: string }> {
+  return withActor(actor, async (tx) => {
+    const invoice = await lieferRechnung(tx, invoiceId);
+    const lines = await tx.select().from(schema.invoiceLines).where(eq(schema.invoiceLines.invoiceId, invoiceId)).orderBy(asc(schema.invoiceLines.position));
+    const { fuss } = await standardTexte("lieferschein", tx);
+    const [row] = await tx
+      .insert(schema.deliveryNoteDrafts)
+      .values({
+        invoiceId,
+        ...(invoice.contactId ? { contactId: invoice.contactId } : { recipient: empfaengerAus(invoice.buyer) }),
+        issueDate: today,
+        deliveryDate: invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate,
+        note: fuss,
+        deliveryAddress: invoice.deliveryAddress,
+        lines: lines.filter((line) => !line.deductionOf).map((line, i) => freieZeile({ ...line, position: i + 1 })),
+      })
+      .returning({ id: schema.deliveryNoteDrafts.id });
+    return row!;
+  });
 }
 
 type Draft = typeof schema.deliveryNoteDrafts.$inferSelect;
@@ -83,19 +145,23 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
   const an = await empfaenger(q, draft);
   if (!an) return null;
   const lines = draft.lines.filter((line) => line.quantity > 0);
+  // Aus der Rechnung: ihre Nummer als Bezug, Sprache, Gliederung, Leistungsbeginn und Bestellnummer wie auf ihr
+  const invoice = draft.invoiceId ? await lieferRechnung(q, draft.invoiceId) : null;
   return deliveryNoteContent(
     q,
-    null,
+    invoice ? "rechnung" : null,
     {
+      ...(invoice ? { number: invoice.number, issueDate: invoice.issueDate } : {}),
       date: draft.issueDate,
       deliveryDate: draft.deliveryDate,
-      serviceFrom: null,
-      seller: sellerFrom(await loadCompany(q)),
+      serviceFrom: invoice?.serviceFrom ?? null,
+      // Aus der Rechnung wie auf ihr, nur Name und Anschrift von heute (deliveryNoteContent)
+      seller: invoice?.seller ?? sellerFrom(await loadCompany(q)),
       buyer: an.buyer,
       contactId: draft.contactId,
-      language: an.language,
-      groupedNumbering: false,
-      references: {},
+      language: invoice?.language ?? an.language,
+      groupedNumbering: invoice?.groupedNumbering ?? false,
+      references: invoice ? orderReferencesOf(invoice) : {},
       deliveryAddress: draft.deliveryAddress,
       lines: lines.map((line) => ({
         description: line.description ?? "",
@@ -103,8 +169,8 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
         itemNumber: line.itemNumber ?? "",
         quantity: line.quantity,
         unit: line.unit ?? "",
-        heading: "",
-        subtotalAfter: false,
+        heading: line.heading ?? "",
+        subtotalAfter: line.subtotalAfter ?? false,
       })),
     },
     draft.note,

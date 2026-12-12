@@ -312,6 +312,7 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
       issueDate: draft.issueDate,
       contactId: confirmation ? confirmation.contactId : draft.contactId,
       orderConfirmationId: confirmation?.id ?? null,
+      invoiceId: draft.invoiceId,
       replacesId: draft.replacesId,
       document,
       pdf: Buffer.from(pdf),
