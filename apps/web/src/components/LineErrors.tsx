@@ -9,14 +9,13 @@ const meldungsId = (key: number, feld: PositionsFeld) => `pos-fehler-${key}-${fe
 
 /**
  * aria-Attribute einer Zelle: Die Zellen stehen ohne `Field` (DESIGN.md, Felder), tragen bei ihrem Fehler also selbst
- * `aria-invalid` und zeigen per `aria-describedby` auf ihre Meldung (DESIGN.md, Gesperrte Knöpfe). `markiert` färbt die
- * Zelle schon vor der Meldung, im Rechnungseditor, sobald die Position verlassen wurde. `hinweisId` hängt einen Hinweis an,
- * der kein Fehler ist (`ZeroHint`).
+ * `aria-invalid` und zeigen per `aria-describedby` auf ihre Meldung (DESIGN.md, Gesperrte Knöpfe); rot also nur mit der
+ * Meldung (DESIGN.md › Felder). `hinweisId` hängt einen Hinweis an, der kein Fehler ist (`ZeroHint`).
  */
-export function cellAttributes(meldung: LineMessage, key: number, feld: PositionsFeld, markiert = false, hinweisId?: string) {
+export function cellAttributes(meldung: LineMessage, key: number, feld: PositionsFeld, hinweisId?: string) {
   const text = meldung(feld);
   const beschrieben = [text ? meldungsId(key, feld) : undefined, hinweisId].filter(Boolean).join(" ");
-  return { "aria-invalid": text !== undefined || markiert ? true : undefined, "aria-describedby": beschrieben || undefined };
+  return { "aria-invalid": text !== undefined ? true : undefined, "aria-describedby": beschrieben || undefined };
 }
 
 /** Id des Hinweises unter einer Position zu 0,00 €; der Einzelpreis verweist per `hinweisId` darauf */

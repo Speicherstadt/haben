@@ -237,9 +237,10 @@ test("Externe Quelle am Konto freigeben, danach Konflikt dieser Quelle klären (
   const sql = testClient(databaseUrlFuer("verrechnung"), { max: 1, onnotice: () => {} });
   let konto: string;
   try {
-    [{ id: konto }] = await sql<
+    const [eintrag] = await sql<
       { id: string }[]
     >`insert into bank_accounts (name, purpose, provider) values ('eBay', 'zahlungsdienstleister', 'ebay') returning id`;
+    konto = eintrag!.id;
   } finally {
     await sql.end();
   }

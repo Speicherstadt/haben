@@ -21,7 +21,7 @@ import {
 import { gegenkonto } from "./document-posting.ts";
 import { distribute } from "./rabatt.ts";
 import { privatZulaessig, type Rechtsform } from "./rechtsform.ts";
-import { abziehbareSteuer, buchungsAnteil } from "./vorsteuerabzug.ts";
+import { abziehbareSteuer, buchungsAnteil, verteileVorsteuer } from "./vorsteuerabzug.ts";
 
 /*
  * Aufteilung eines Eingangsbelegs auf mehrere Kontierungszeilen (#271): Ein Beleg, eine Zahlung, ein offener Posten, aber
@@ -329,11 +329,11 @@ export function documentSplitPosting(
     totals.taxes.map((t) => [t.rate, abziehbareSteuer(t.tax - entnahme(t.rate, "tax"), buchungsAnteil(vorsteuerAbzug, t.vorsteuerAnteil))] as const),
   );
   const betrieb = lines.flatMap((line, i) => (line.category === PRIVATENTNAHME ? [] : [i]));
-  const betriebAbzug = allocateSplitTax(
+  const betriebAbzug = verteileVorsteuer(
     betrieb.map((i) => lines[i]!),
     totals.taxes.map((t) => ({ taxRate: t.rate, net: t.base - entnahme(t.rate, "net"), tax: abziehbar.get(t.rate)! })),
   );
-  const deductible = new Map(betrieb.map((i, k) => [i, betriebAbzug[k]!.tax]));
+  const deductible = new Map(betrieb.map((i, k) => [i, betriebAbzug[k]!]));
   // Entnahme und keine Betriebsausgabe (§ 4 Abs. 1 Satz 2, § 12 Nr. 1 EStG): brutto auf das Entnahmekonto, ohne
   // Vorsteuer, denn abziehbar ist nur die betriebliche Verwendung (§ 15 Abs. 1 Satz 1 Nr. 1 UStG). Bei § 13b trägt
   // das Netto den Steuerschlüssel, damit die Bemessungsgrundlage (Kz 46/84) bleibt (#542); die Steuer darauf steht

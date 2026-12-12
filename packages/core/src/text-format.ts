@@ -129,10 +129,11 @@ export function literalSpans(text: string, { separator }: Pick<ParseOptions, "se
 function pathEnd(text: string, at: number, path: string, frames: readonly Frame[]): number {
   const end = at + path.length;
   const beforePunctuation = end - /[.,;:!?)}\]“”"'’‘»›]*$/u.exec(path)![0].length;
-  // Von außen nach innen: Das Schlusszeichen der äußersten Auszeichnung steht am weitesten hinten
+  // Von außen nach innen: Das Schlusszeichen der äußersten Auszeichnung steht am weitesten hinten. Nur Schlusszeichen
+  // im Pfad zählen: Vor ihm stehen schon gelesene, die Stelle liefe zurück
   const boundary = frames.slice(1).reduce((limit, open) => {
     const closer = limit - open.marker.length;
-    return text.startsWith(open.marker, closer) && canClose(text, closer, open.marker.length) ? closer : limit;
+    return closer > at && text.startsWith(open.marker, closer) && canClose(text, closer, open.marker.length) ? closer : limit;
   }, beforePunctuation);
   return boundary < beforePunctuation ? boundary : end;
 }

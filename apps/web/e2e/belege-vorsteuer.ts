@@ -1,5 +1,6 @@
 import { waehleKategorie } from "./kategorie.ts";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -157,7 +158,7 @@ function einfuhrumsatzsteuerPruefen(getPage: () => Page, durchlauf: Durchlauf) {
   });
 }
 
-async function firmenvorgabe(sql: ReturnType<typeof postgres>, value: boolean) {
+async function firmenvorgabe(sql: postgres.Sql, value: boolean) {
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e-vorsteuer', true)`;
     await tx`update company set ohne_vorsteuerabzug=${value}`;
