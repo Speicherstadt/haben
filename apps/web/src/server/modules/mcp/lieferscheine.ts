@@ -14,7 +14,7 @@ type Link = (path: string) => string;
 
 export const lieferscheineInput = {
   jahr: z.number().int().min(2000).max(2100).optional().describe("Jahr des Lieferscheins"),
-  suche: z.string().max(100).optional().describe("Teil der Lieferscheinnummer, des Kunden oder der Nummer der Auftragsbestätigung"),
+  suche: z.string().max(100).optional().describe("Teil der Lieferscheinnummer, des Kunden oder der Nummer der Auftragsbestätigung oder Rechnung"),
   limit: limitSchema,
   offset: offsetSchema,
 };
