@@ -949,6 +949,25 @@ test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag, die Karte sa
   await expect(karte.getByRole("button", { name: "Abgabe vermerken", exact: true })).toHaveCount(0);
 });
 
+test("Jahreserklärung: die gesperrte Karte „In Mein ELSTER eintragen“ zählt die Warnungen und springt per Tastatur zur ersten", async () => {
+  // Im laufenden Jahr sperrt mindestens das Jahresende die Einkommensteuer
+  const jahr = currentYear();
+  await go(`/jahreserklaerung/${jahr}`);
+  const est = page.locator("#est");
+  const karte = est.getByRole("region", { name: /in Mein ELSTER$/ });
+  await expect(karte.getByRole("button", { name: "Werte für Mein ELSTER kopieren" })).toHaveAccessibleDescription(
+    /^Gesperrt wegen (einer Warnung|\d+ Warnungen)\./,
+  );
+  const link = karte.getByRole("link", { name: /^Zu(r| den) Warnung/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  // Ziel ist die erste Warnung derselben Erklärung, nicht die einer anderen
+  const ziel = est.locator("#est-warnung");
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toBeInViewport();
+  await expect(ziel).toContainText("Warnung:");
+});
+
 test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine offene Karte, Senden über ERiC zugeklappt (#2114)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
