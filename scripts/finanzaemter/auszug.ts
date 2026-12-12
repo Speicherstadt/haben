@@ -1,7 +1,7 @@
 /**
  * Schreibt packages/core/src/finanzaemter.json aus der Finanzamtsliste von ELSTER neu (liste.ts):
- *   curl -sSO https://download.elster.de/download/schnittstellen/Finanzamtsdaten.xlsx
- *   bun scripts/finanzaemter/auszug.ts Finanzamtsdaten.xlsx packages/core/src/finanzaemter.json
+ *   curl -fsS -o "${TMPDIR:-/tmp}/Finanzamtsdaten.xlsx" https://download.elster.de/download/schnittstellen/Finanzamtsdaten.xlsx
+ *   bun scripts/finanzaemter/auszug.ts "${TMPDIR:-/tmp}/Finanzamtsdaten.xlsx" packages/core/src/finanzaemter.json
  * Ob die Datei noch zum Stand bei ELSTER passt, prüft der Workflow „Jahreswerte prüfen“ (scripts/jahreswerte/finanzaemter.ts).
  */
 import { readFileSync, writeFileSync } from "node:fs";

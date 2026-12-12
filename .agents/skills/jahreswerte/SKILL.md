@@ -82,17 +82,17 @@ Neu genutzte Nummern können mit bestehenden eigenen Konten kollidieren (Konvent
 
 ## Finanzamtsliste
 
-Befund `finanzaemter`. Haben nennt das Finanzamt zur Steuernummer nach `packages/core/src/finanzaemter.json`, einem Auszug aus „Finanzamtsdaten.xlsx“ von ELSTER.
+Befund `finanzaemter`.
 
 1. Die Datei neu erzeugen:
 
    ```sh
-   curl -sSO https://download.elster.de/download/schnittstellen/Finanzamtsdaten.xlsx
-   bun scripts/finanzaemter/auszug.ts Finanzamtsdaten.xlsx packages/core/src/finanzaemter.json
+   curl -fsS -o "${TMPDIR:-/tmp}/Finanzamtsdaten.xlsx" https://download.elster.de/download/schnittstellen/Finanzamtsdaten.xlsx
+   bun scripts/finanzaemter/auszug.ts "${TMPDIR:-/tmp}/Finanzamtsdaten.xlsx" packages/core/src/finanzaemter.json
    ```
 
-2. Ein neues Finanzamt in Berlin (`11…`) in `berlinVerfahren` (`packages/core/src/steuernummer.ts`) Verfahren A oder B zuordnen, nach ELSTER, „Prüfung der Steuer- und Steueridentifikationsnummer“, Abschnitt 7.2; ohne Eintrag prüft Haben nach Verfahren B.
-3. `steuernummer.test.ts` laufen lassen. Nutzt ein Test oder eine E2E-Spec die Steuernummer eines entfallenen Finanzamts, eine Nummer eines bestehenden mit passender Prüfziffer nehmen.
+2. Ein neues Finanzamt in Berlin (`11…`) in `berlinVerfahren` (`packages/core/src/steuernummer.ts`) Verfahren A oder B zuordnen, je Bezirk, wo ELSTER es so teilt ([„Prüfung der Steuer- und Steueridentifikationsnummer“](https://download.elster.de/download/schnittstellen/Pruefung_der_Steuer_und_Steueridentifikatsnummer.pdf), Abschnitt 7.2), mit einem Fall im Test „Berlin rechnet je Finanzamt und Bezirk“; ohne Eintrag prüft Haben nach Verfahren B.
+3. `bun run test packages/core/src/steuernummer` laufen lassen. Nutzt ein Test oder eine E2E-Spec die Steuernummer eines entfallenen Finanzamts, eine Nummer eines bestehenden mit passender Prüfziffer nehmen.
 
 ## Auslandspauschalen
 
