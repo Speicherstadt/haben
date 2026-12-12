@@ -112,11 +112,13 @@ export { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-erro
 export { cancelDeliveryNote, correctDeliveryNote } from "./delivery-note-changes.ts";
 export {
   createDeliveryNoteDraft,
+  createFreeDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
   findDeliveryNoteByReference,
   updateDeliveryNoteDraft,
+  updateFreeDeliveryNoteDraft,
   type NewDeliveryNote,
 } from "./delivery-notes.ts";
 export {
@@ -128,7 +130,8 @@ export {
   listDeliveryNotes,
   listFinalDeliveryNotes,
 } from "./delivery-notes-read.ts";
-export { deliveryNoteCount, listAllDeliveryNotes } from "./delivery-notes-list.ts";
+export { deliveryNoteCount, listAllDeliveryNotes, stornoUndErsatz } from "./delivery-notes-list.ts";
+export { freeDeliveryNoteDraftSchema, type FreeDeliveryNoteDraftInput } from "./delivery-notes-frei.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
