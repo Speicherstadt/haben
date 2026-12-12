@@ -11,7 +11,7 @@ Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Ni
 
 ## Angebot schreiben
 
-**Neues Angebot** öffnet den Editor. Die Felder sind dieselben wie bei der [Rechnung](rechnungen.md#so-gehst-du-vor): Kunde und [Ansprechpartner](kontakte.md#ansprechpartner), Leistungszeitraum, [Bestellnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein), [Lieferanschrift](rechnungen.md#lieferanschrift), [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), Sprache, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto), [Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise), [Positionen](rechnungen.md#positionen) mit Beschreibung, Artikelnummer und [Rabatten](rechnungen.md#rabatte), [Gliederung](rechnungen.md#überschriften-zwischensummen-und-paketpreise), [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) sowie Einleitung und Hinweis aus [Textbausteinen](rechnungen-texte.md#textbausteine) mit [Platzhaltern](rechnungen-texte.md#platzhalter) wie `{gueltig}`. Zusätzlich hat ein Angebot:
+**Neues Angebot** öffnet den Editor. Die Felder sind dieselben wie bei der [Rechnung](rechnungen.md#so-gehst-du-vor): Kunde und [Ansprechpartner](kontakte.md#ansprechpartner), Leistungszeitraum, [Bestellnummer](rechnungen.md#bestellnummer-auftrag-und-lieferschein), [Lieferanschrift](rechnungen.md#lieferanschrift), [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), Sprache, [Zahlungskonto](rechnungen-zahlung.md#zahlungskonto), [Netto- oder Bruttopreise](rechnungen.md#nettopreise-oder-bruttopreise), [Positionen](rechnungen.md#positionen) mit Beschreibung, Artikelnummer und [Rabatten](rechnungen.md#rabatte), [Gliederung](rechnungen.md#überschriften-zwischensummen-und-paketpreise), [§ 35a EStG](rechnungen-umsatzsteuer.md#arbeits--maschinen--und-fahrtkosten--35a-estg) sowie Kopf- und Fußtext aus [Textbausteinen](rechnungen-texte.md#textbausteine) mit [Platzhaltern](rechnungen-texte.md#platzhalter) wie `{gueltig}`. Zusätzlich hat ein Angebot:
 
 - **Gültig bis**, vorbelegt mit 30 Tagen,
 - **optionale** und **alternative** Positionen, die nicht zur Summe zählen (unten),
@@ -20,7 +20,7 @@ Unter **Angebote** schreibst du Angebote mit demselben Editor wie Rechnungen. Ni
 
 Die Angebotssumme muss positiv sein. Was du hier einträgst, übernimmt die Rechnung aus dem Angebot (siehe [Antwort und Rechnung](#antwort-und-rechnung)).
 
-Unter **Weitere Angaben** stehen eingeklappt Leistungszeitraum, Bestellnummer, Eigene Auftragsnummer, Lieferscheinnummer, Lieferanschrift und Sprache; die Überschrift nennt das Gesetzte, etwa „Deutsch · Bestellnr. 4500012345“. **Zahlungsplan**, **Gesamtrabatt** und **Anhänge** stehen ebenfalls eingeklappt, mit der Zahl der Teile, dem Rabatt und der Zahl der Dateien in der Überschrift. Ein gesetzter Leistungszeitraum, ein gespeicherter Plan und ein gespeicherter Rabatt sind beim Öffnen aufgeklappt; ein Fehler an einem Feld in einem zugeklappten Abschnitt klappt ihn auf.
+Unter den Positionen stehen die Summen. Darunter stehen eingeklappt **Zahlung** (Zahlungskonto, nur mit mehreren Konten), **Zahlungsplan**, **Steuer**, **Bestellung und Lieferung**, **Sprache** und **Anhänge**, jeweils mit dem Gesetzten oder der Zahl der Teile und Dateien in der Überschrift. Ein gespeicherter Plan ist beim Öffnen aufgeklappt; ein Fehler an einem Feld in einem zugeklappten Abschnitt klappt ihn auf.
 
 - **Vorschau** und **Entwurf als PDF** funktionieren [wie bei der Rechnung](rechnungen.md#vorschau).
 - **Kopieren** im Menü **⋯** legt aus einem gespeicherten Entwurf einen neuen an; so hebst du einen Entwurf als Vorlage für ähnliche Angebote auf.
@@ -35,9 +35,9 @@ Wie in Lexware Office bietest du Wahlmöglichkeiten an:
 
 So legst du sie an:
 
-- **Alternative hinzufügen** unter einer Position legt eine Alternative an; sie trägt die Nummer der Hauptposition mit Buchstaben, etwa 1a.
-- Der Pfeil an **Position hinzufügen** bietet **Optionale Position hinzufügen**.
-- Im Menü `⋯` der Position stellst du um: **Als optional anbieten**, **Fest anbieten**, bei einer Alternative **Als eigene Position**. Mindestens eine Position muss zur Summe zählen.
+- **Alternative hinzufügen** unter einer Position legt eine Alternative an; sie trägt die Nummer der Hauptposition mit Buchstaben, etwa 1a. Eingerückt und mit einer Linie davor steht sie unter ihrer Hauptposition. Sie wandert mit ihrer Hauptposition. Mehrere Alternativen tauschst du untereinander am Griff vor ihrer Nummer.
+- **Optionale Position hinzufügen** daneben legt eine optionale Position an; ebenso **Optionale Position** am Pfeil von **Position hinzufügen**.
+- Im Menü `⋯` der Position stellst du um: **Als optional anbieten** und zurück mit **Als feste Position anbieten**, auch bei einer Alternative. Folgen ihr weitere Alternativen, wählst du: Sie rückt als feste Position hinter die Hauptposition und deren Alternativen, oder sie bleibt an ihrer Stelle und die folgenden Alternativen gehören dann zu ihr. Mindestens eine Position muss zur Summe zählen.
 
 Beide zählen nicht zur Angebotssumme, auch nicht für Gesamtrabatt und Zahlungsplan. Im PDF steht darüber „Optional“ bzw. „Alternative zu Pos. 1“ und unter dem Betrag „nicht in der Angebotssumme“.
 
@@ -98,7 +98,7 @@ Auf der Seite des Angebots hältst du die Antwort des Kunden fest:
 
 Bei eingeschaltetem **Rechnungen schreiben** unter [Einstellungen › Bereiche](einrichtung.md#bereiche-ausblenden) legt **Rechnung erstellen** einen Rechnungsentwurf an und markiert das Angebot als angenommen. Der Entwurf übernimmt:
 
-- Kunde, Ansprechpartner, Einleitung, Positionen, Leistungszeitraum, Umsatzsteuer, Preismodus, Rabatte, Lieferanschrift und Zahlungskonto,
+- Kunde, Ansprechpartner, Kopftext, Positionen, Leistungszeitraum, Umsatzsteuer, Preismodus, Rabatte, Lieferanschrift und Zahlungskonto,
 - Bestell- und Lieferscheinnummer, als eigene Auftragsnummer die des Angebots, sonst die Angebotsnummer,
 - Datum heute, Zahlungsziel und Skonto wie bei einer neuen Rechnung, das E-Rechnungsformat des Kunden,
 - den Hinweis „Gemäß unserem Angebot AN-2026-001 vom …“.

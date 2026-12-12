@@ -1,6 +1,6 @@
 import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useId } from "react";
-import { Select, type SelectGroup } from "./Select.tsx";
+import { Select, type SelectGroup, type SelectOption } from "./Select.tsx";
 import { Field } from "./Field.tsx";
 import { treatmentHint } from "./treatment-hint.ts";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
@@ -142,6 +142,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
         {(control) => (
           <Select
             {...control}
+            name="taxTreatment"
             value={treatment}
             groups={treatmentGroups(kleinunternehmer, kleinunternehmerAmLeistungstag)}
             disabled={disabled}
@@ -199,27 +200,18 @@ function ExemptionFields({
         hint="Wähle die für diese Leistung geprüfte Vorschrift. Die Auswahl gilt für den ganzen Beleg und setzt die gesetzlichen Voraussetzungen voraus."
       >
         {(control) => (
-          <select
+          <Select
             {...control}
             value={provisionKey}
+            options={befreiungsOptionen(provision)}
             disabled={disabled}
             required={kleinunternehmer}
-            onChange={(event) => {
-              const exemption = event.target.value === "14a" ? { number: "14", letter: "a" } : event.target.value === "21" ? { number: "21" } : null;
+            onChange={(value) => {
+              const exemption = value === "14a" ? { number: "14", letter: "a" } : value === "21" ? { number: "21" } : null;
               update({ exemption });
               if (exemption) onReasonChange(section4Note(exemption)!);
             }}
-          >
-            <option value="">Nicht zugeordnet (ungeklärt)</option>
-            <option value="14a">Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)</option>
-            <option value="21">Unterricht und Bildung (§ 4 Nr. 21 UStG)</option>
-            {provision && provisionKey !== "14a" && provisionKey !== "21" && (
-              <option value={provisionKey} disabled>
-                Bisherige Vorschrift: § 4 Nr. {provision.number}
-                {provision.letter ? ` Buchst. ${provision.letter}` : ""} UStG
-              </option>
-            )}
-          </select>
+          />
         )}
       </Field>
       {!provision && (
@@ -229,6 +221,28 @@ function ExemptionFields({
       )}
     </>
   );
+}
+
+/**
+ * Einträge der Befreiungsvorschrift: zuerst die Sache, darunter der Paragraf (#1253, #355); geschlossen beides. Eine
+ * bisherige Vorschrift, die nicht mehr zur Wahl steht, bleibt gesperrt sichtbar
+ */
+export function befreiungsOptionen(provision: OutgoingTaxDetails["exemption"]): SelectOption[] {
+  const key = provision ? `${provision.number}${provision.letter ?? ""}` : "";
+  return [
+    { value: "", label: "Nicht zugeordnet (ungeklärt)" },
+    { value: "14a", label: "Heilbehandlung", closedLabel: "Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)", description: "§ 4 Nr. 14 Buchst. a UStG" },
+    { value: "21", label: "Unterricht und Bildung", closedLabel: "Unterricht und Bildung (§ 4 Nr. 21 UStG)", description: "§ 4 Nr. 21 UStG" },
+    ...(provision && key !== "14a" && key !== "21"
+      ? [
+          {
+            value: key,
+            label: `Bisherige Vorschrift: § 4 Nr. ${provision.number}${provision.letter ? ` Buchst. ${provision.letter}` : ""} UStG`,
+            disabledReason: "Nicht mehr wählbar, nur noch an diesem Beleg.",
+          },
+        ]
+      : []),
+  ];
 }
 
 /** Tatsächlicher Leistungsort einer Auslandsleistung; auch die Übernahme einer Fremdrechnung fragt ihn so ab (#1392) */
@@ -289,20 +303,26 @@ export function ForeignTaxFields({
         hint="Leistungsort und ausländische Behandlung sind geprüft. Ausländische Steuersätze, OSS und das besondere EU-Kleinunternehmerverfahren sind nicht enthalten."
       >
         {(control) => (
-          <select
+          <Select
             {...control}
             value={values.foreignPlace?.noForeignVat ? "bestaetigt" : ""}
+            options={[
+              { value: "", label: "Noch nicht bestätigt" },
+              {
+                value: "bestaetigt",
+                label: "Geprüft",
+                closedLabel: "Geprüft: keine ausländische Umsatzsteuer",
+                description: "Keine ausländische Umsatzsteuer auszuweisen.",
+              },
+            ]}
             disabled={disabled}
             required={required || (treatment === "drittland" && Boolean(territory))}
-            onChange={(event) =>
+            onChange={(value) =>
               update({
-                foreignPlace: { ...values.foreignPlace, country: values.foreignPlace?.country ?? "", noForeignVat: event.target.value === "bestaetigt" },
+                foreignPlace: { ...values.foreignPlace, country: values.foreignPlace?.country ?? "", noForeignVat: value === "bestaetigt" },
               })
             }
-          >
-            <option value="">Behandlung noch nicht bestätigt</option>
-            <option value="bestaetigt">Geprüft: keine ausländische Umsatzsteuer auszuweisen</option>
-          </select>
+          />
         )}
       </Field>
       {!values.foreignPlace && (
@@ -325,15 +345,16 @@ function AssetDisposalField({ values, disabled, update }: DetailsProps) {
       hint="Etwa ein gebrauchtes betriebliches Gerät. Der Erlös zählt in der EÜR in Zeile 19 und nicht im Gesamtumsatz. Den Abgang trägst du zusätzlich an der Anlage ein."
     >
       {(control) => (
-        <select
+        <Select
           {...control}
           value={values.assetDisposal ? "ja" : "nein"}
+          options={[
+            { value: "nein", label: "Nein" },
+            { value: "ja", label: "Ja", description: "Verkauf eines Wirtschaftsguts des Anlagevermögens" },
+          ]}
           disabled={disabled}
-          onChange={(event) => update({ assetDisposal: event.target.value === "ja" })}
-        >
-          <option value="nein">Nein</option>
-          <option value="ja">Ja, Verkauf eines Wirtschaftsguts des Anlagevermögens</option>
-        </select>
+          onChange={(value) => update({ assetDisposal: value === "ja" })}
+        />
       )}
     </Field>
   );
@@ -350,16 +371,17 @@ function TurnoverFields({ values, disabled, update }: DetailsProps) {
           hint="Für die Zählung bei § 4 Nr. 8 Buchst. a–h, Nr. 9 Buchst. a und Nr. 10 UStG; bei Heilbehandlung und Unterricht ohne Auswirkung."
         >
           {(control) => (
-            <select
+            <Select
               {...control}
               value={values.ancillary === null ? "" : values.ancillary ? "ja" : "nein"}
+              options={[
+                { value: "", label: "Nicht geklärt" },
+                { value: "nein", label: "Nein" },
+                { value: "ja", label: "Ja", description: "Wird vom Gesamtumsatz abgezogen (§ 19 Abs. 2 Satz 1 Nr. 2 UStG)." },
+              ]}
               disabled={disabled}
-              onChange={(event) => update({ ancillary: event.target.value === "" ? null : event.target.value === "ja" })}
-            >
-              <option value="">Nicht geklärt</option>
-              <option value="nein">Nein</option>
-              <option value="ja">Ja</option>
-            </select>
+              onChange={(value) => update({ ancillary: value === "" ? null : value === "ja" })}
+            />
           )}
         </Field>
       </div>

@@ -4,7 +4,6 @@ import {
   canOfferAsOptional,
   canRemoveQuoteLine,
   followingAlternatives,
-  formatEuro,
   groupedQuoteLineNumbers,
   type QuoteLineKind,
   withoutQuoteLine,
@@ -33,6 +32,12 @@ export function positionNumbers(lines: readonly LineState[], quote: boolean, gro
 
 function newLine(editor: Editor, kind: QuoteLineKind | null, like: LineState | undefined): LineState {
   return { ...emptyLine(like?.unit ?? "Std.", editor.fixedRate ?? like?.taxRate ?? 1900), kind };
+}
+
+/** Neue Position ans Ende, mit `patch` etwa als Beginn eines Abschnitts (Überschrift davor) */
+export function appendLine(editor: Editor, patch: Partial<LineState> = {}) {
+  editor.setLines((prev) => [...prev, { ...newLine(editor, null, prev.at(-1)), ...patch }]);
+  editor.setDirty(true);
 }
 
 /** Position entfernen; im Angebot rückt die erste Alternative an die Stelle ihrer Hauptposition */
@@ -75,24 +80,23 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
   };
   const umstellen = (kind: QuoteLineKind | null) => aendern((prev) => withKinds(prev, withQuoteLineKind(kindsOf(prev), index, kind)));
   if (kinds[index] === null) {
-    return canOfferAsOptional(kinds, index) ? [{ key: "optional", label: "Als optional anbieten", trenner: true, onSelect: () => umstellen("optional") }] : [];
+    return canOfferAsOptional(kinds, index) ? [{ key: "optional", label: "Als optional anbieten", onSelect: () => umstellen("optional") }] : [];
   }
   const folgende = kinds[index] === "alternative" ? followingAlternatives(kinds, index) : [];
   if (folgende.length === 0) {
-    const label = kinds[index] === "optional" ? "Fest anbieten" : "Als eigene Position";
-    return [{ key: "summe", label, trenner: true, onSelect: () => umstellen(null) }];
+    // Gegenstück zu „Als optional anbieten“: Die Position zählt danach zur Angebotssumme (#355)
+    return [{ key: "summe", label: "Als feste Position anbieten", onSelect: () => umstellen(null) }];
   }
   const nachher = folgende.map((i) => nummern[i]!);
   return [
     {
       key: "summe-hinter",
-      label: `Als eigene Position hinter Pos. ${mainNumberOf(nummern[index]!)}`,
-      trenner: true,
+      label: `Als feste Position hinter Pos. ${mainNumberOf(nummern[index]!)} anbieten`,
       onSelect: () => aendern((prev) => alternativeOutOrder(kindsOf(prev), index).map((i) => (i === index ? { ...prev[i]!, kind: null } : prev[i]!))),
     },
     {
       key: "summe-mit",
-      label: `Als eigene Position, mit ${nachher.join(", ")} als ${nachher.length > 1 ? "Alternativen" : "Alternative"}`,
+      label: `Als feste Position anbieten, mit ${nachher.join(", ")} als ${nachher.length > 1 ? "Alternativen" : "Alternative"}`,
       onSelect: () => umstellen(null),
     },
   ];
@@ -101,75 +105,111 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
 /** Entfernen fehlt, wenn danach keine Position mehr zur Angebotssumme zählt */
 export const canRemoveLine = (editor: Editor, index: number) => editor.lines.length > 1 && (!editor.quote || canRemoveQuoteLine(kindsOf(editor.lines), index));
 
-/** „Alternative hinzufügen“ unter einer normalen Position: neue Zeile hinter ihrer letzten Alternative */
-export function AlternativeHinzufuegen({ editor, index, nummer }: { editor: Editor; index: number; nummer: string }) {
+/**
+ * Unter einer normalen Position: „Alternative hinzufügen“ und „Optionale Position hinzufügen“. Beide fügen hinter ihrer
+ * letzten Alternative ein, die optionale Position als eigene Position dort statt am Ende der Liste
+ */
+export function AddAlternative({ editor, index, nummer }: { editor: Editor; index: number; nummer: string }) {
+  const einfuegen = (kind: QuoteLineKind) => {
+    editor.setLines((prev) => {
+      const at = alternativeInsertIndex(kindsOf(prev), index);
+      return [...prev.slice(0, at), newLine(editor, kind, prev[index]), ...prev.slice(at)];
+    });
+    editor.setDirty(true);
+  };
   return (
-    <button
-      type="button"
-      className="btn btn-ghost line-add-alternative"
-      aria-label={`Alternative hinzufügen zu Position ${nummer}`}
-      onClick={() => {
-        editor.setLines((prev) => {
-          const at = alternativeInsertIndex(kindsOf(prev), index);
-          return [...prev.slice(0, at), newLine(editor, "alternative", prev[index]), ...prev.slice(at)];
-        });
-        editor.setDirty(true);
-      }}
-    >
-      <Icon name="plus" size={16} /> Alternative hinzufügen
-    </button>
+    <div className="line-add-alternative">
+      <div className="line-add">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          aria-label={`Alternative hinzufügen zu Position ${nummer}`}
+          onClick={() => einfuegen("alternative")}
+        >
+          <Icon name="plus" size={16} /> Alternative hinzufügen
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          aria-label={`Optionale Position hinzufügen nach Position ${nummer}`}
+          onClick={() => einfuegen("optional")}
+        >
+          <Icon name="plus" size={16} /> Optionale Position hinzufügen
+        </button>
+      </div>
+    </div>
   );
 }
 
-/** Unter der Liste: „Position hinzufügen“, im Angebot mit Pfeil für „Optionale Position hinzufügen“ */
-export function PositionHinzufuegen({ editor }: { editor: Editor }) {
+/** Unter der Liste: „Position hinzufügen“, im Angebot mit Pfeil für „Optionale Position“ (ohne „hinzufügen“, das steht auf
+ * dem Knopf; sonst wäre das Menü breiter als er). Ein normaler Knopf, nicht
+ * gestrichelt: Neben den leisen Knöpfen für Überschrift und Zwischensumme wirkte die gestrichelte Kante gesperrt (DESIGN.md, Beleg-Editoren) */
+export function AddLine({ editor }: { editor: Editor }) {
   const anhaengen = (kind: QuoteLineKind | null) => {
     editor.setLines((prev) => [...prev, newLine(editor, kind, prev.at(-1))]);
     editor.setDirty(true);
   };
   const knopf = (
-    <button type="button" className="btn btn-dashed" onClick={() => anhaengen(null)}>
+    <button type="button" className="btn" onClick={() => anhaengen(null)}>
       <Icon name="plus" size={16} /> Position hinzufügen
     </button>
   );
   if (!editor.quote) return knopf;
   return (
-    <div className="split-btn split-btn-dashed">
+    <div className="split-btn">
       {knopf}
       <MoreActionsMenu
         label="Weitere Arten von Positionen"
         icon="chevron-down"
-        items={[{ key: "optional", label: "Optionale Position hinzufügen", onSelect: () => anhaengen("optional") }]}
+        items={[{ key: "optional", label: "Optionale Position", onSelect: () => anhaengen("optional") }]}
       />
     </div>
   );
 }
 
-/** Kennzeile über einer optionalen Position oder Alternative, wie auf dem Blatt */
-export function KindTag({ kind, mainNumber }: { kind: QuoteLineKind | null; mainNumber: string | null }) {
-  if (kind === null) return null;
-  return <p className="line-kind-tag">{kind === "alternative" && mainNumber ? `Alternative zu Pos. ${mainNumber}` : "Optional"}</p>;
-}
-
-/** Nummer wie auf dem Blatt (1, 1a, 1b) vorn in der Zeile, damit das Menü der Position sie nennen kann; die Felder tragen sie im Namen */
-export function PositionsNummer({ nummer }: { nummer: string }) {
+/**
+ * Kennzeile über einer optionalen Position oder Alternative, wie auf dem Blatt („Optional, nicht in der Angebotssumme“).
+ * Am Handy fallen „zu Pos. 1“ und der Hinweis zur Summe weg, damit die Linie nicht umbricht: Nummer (1a), Einzug, der
+ * gedämpfte Betrag und der Satz unter den Summen sagen es dort. Dort steht auch „Opt.“, „Alt.“ und „ohne Preis“, vorgelesen
+ * wird das ganze Wort (#355)
+ */
+export function KindTag({ kind, mainNumber, hidePrice = false }: { kind: QuoteLineKind | null; mainNumber: string | null; hidePrice?: boolean }) {
+  if (kind === null && !hidePrice) return null;
+  const summe = <span className="line-kind-zusatz">, nicht in der Angebotssumme</span>;
+  // Ohne Preis steht das in derselben Zeile wie die Art, nicht unter den Zahlen (#355)
+  const preis = hidePrice && (
+    <>
+      {kind !== null && ", "}
+      <Kurz lang="Preis ausgeblendet" kurz="ohne Preis" />
+    </>
+  );
+  if (kind === null) return <p className="line-kind-tag">{preis}</p>;
+  if (kind !== "alternative" || !mainNumber)
+    return (
+      <p className="line-kind-tag">
+        <Kurz lang="Optional" kurz="Opt." />
+        {summe}
+        {preis}
+      </p>
+    );
   return (
-    <span className="line-number" aria-hidden="true">
-      {nummer}
-    </span>
+    <p className="line-kind-tag">
+      <Kurz lang="Alternative" kurz="Alt." />
+      <span className="line-kind-zusatz"> zu Pos. {mainNumber}</span>
+      {summe}
+      {preis}
+    </p>
   );
 }
 
 /**
- * Unter den Positionen: die Summe dessen, was zählt, nach dem Gesamtrabatt, wie im Angebot (#358). Der Hinweis steht, sobald
- * es optionale Positionen oder Alternativen gibt
+ * Am Handy die kurze Form sichtbar, die lange vorgelesen. Die kurze kommt aus CSS (`content` mit leerem Alternativtext), so
+ * bleibt der Text im Dokument „Alternative zu Pos. 1“ und nicht „AlternativeAlt. zu Pos. 1“
  */
-export function Angebotssumme({ betrag, brutto, ohne }: { betrag: number; brutto: boolean; ohne: boolean }) {
+function Kurz({ lang, kurz }: { lang: string; kurz: string }) {
   return (
-    <div className="angebotssumme">
-      <span className="angebotssumme-name">Angebotssumme ({brutto ? "brutto" : "netto"})</span>
-      <strong className="num">{formatEuro(betrag)}</strong>
-      {ohne && <span className="angebotssumme-hinweis small muted">Optionale Positionen und Alternativen zählen nicht mit</span>}
-    </div>
+    <span className="kurz" data-kurz={kurz}>
+      <span className="kurz-lang">{lang}</span>
+    </span>
   );
 }

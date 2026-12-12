@@ -48,14 +48,14 @@ describe("RecurringLineRow", () => {
     const html = render(true);
     const id = (feld: string) => `pos-fehler-${line.key}-${feld}`;
     expect(eingabe(html, "Bezeichnung Position 1")).toContain(`aria-invalid="true"`);
-    expect(eingabe(html, "Bezeichnung Position 1")).toContain(`aria-describedby="${id("beschreibung")}"`);
+    expect(eingabe(html, "Bezeichnung Position 1")).toContain(`aria-describedby="${id("bezeichnung")}"`);
     expect(eingabe(html, "Menge Position 1")).toContain(`aria-invalid="true"`);
     expect(eingabe(html, "Menge Position 1")).toContain(`aria-describedby="${id("menge")}"`);
     expect(eingabe(html, "Einzelpreis Position 1 in Euro")).not.toContain("aria-invalid");
     expect(eingabe(html, "Einzelpreis Position 1 in Euro")).not.toContain("aria-describedby");
-    expect(html).toContain(`<span id="${id("beschreibung")}" class="field-error">Trag die Beschreibung ein.</span>`);
-    expect(html).toContain(`<span id="${id("menge")}" class="field-error">Trag eine Menge über 0 ein, etwa 2 oder 1,5.</span>`);
-    expect(html.indexOf(`<span id="${id("beschreibung")}"`)).toBeLessThan(html.indexOf(`<span id="${id("menge")}"`));
+    expect(html).toContain(`<span id="${id("bezeichnung")}" class="field-error">Bezeichnung fehlt.</span>`);
+    expect(html).toContain(`<span id="${id("menge")}" class="field-error">Menge muss eine Zahl über 0 sein.</span>`);
+    expect(html.indexOf(`<span id="${id("bezeichnung")}"`)).toBeLessThan(html.indexOf(`<span id="${id("menge")}"`));
   });
 
   it("zeigt „Entfernen“ nur, wenn die Position nicht die einzige ist (#2199)", () => {

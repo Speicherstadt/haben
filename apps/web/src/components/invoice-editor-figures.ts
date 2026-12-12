@@ -56,7 +56,8 @@ export function editorLines(state: InvoiceEditorState) {
   const grossPrices = showsVat && priceMode === "brutto";
   const currencyCode = currency.trim().toUpperCase();
   const foreign = kind === "rechnung" && currencyCode !== "EUR";
-  const amountLabel = grossPrices ? "Brutto" : "Netto";
+  // Gegenstück zu „Einzelpreis netto“: der Betrag der ganzen Position
+  const amountLabel = grossPrices ? "Gesamt brutto" : "Gesamt netto";
   // Vorschau: je Abschlagsrechnung und Steuersatz eine negative Position, wie beim Speichern
   const deductionPreview = [
     ...deducted.flatMap((a) =>
@@ -186,7 +187,7 @@ export function editorPayment(
   // Optionale und alternative Positionen zählen nicht zur Summe, auch nicht für den Gesamtrabatt und den Zahlungsplan
   const counted = [...parsed.filter((l) => !quote || l.kind === null), ...deductionPreview].filter((l) => l.valid);
   const discountIssue =
-    parsedDiscount === "ungültig" ? "Rabatt als Prozent (z. B. 5 %) oder Betrag (z. B. 100,00)" : documentDiscountProblem(counted, discount);
+    parsedDiscount === "ungültig" ? "Rabatt muss ein Prozentsatz bis 100 % oder ein Betrag sein" : documentDiscountProblem(counted, discount);
   const previewTotals = previewTotalsOf(counted, grossPrices ? "brutto" : "netto", discountIssue ? null : discount, correctionBasis);
   const previewGross = previewTotals.gross;
   const kindIssue = quote ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind }))) : null;
@@ -214,6 +215,7 @@ export function editorPayment(
     discountIssue,
     previewGross,
     previewNet: previewTotals.net,
+    previewTaxes: previewTotals.taxes,
     kindIssue,
     plan,
     planAmounts,

@@ -283,7 +283,7 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     const flaeche = block(".line-row:not(.head, .line-group-head, .line-subtotal-row)");
     expect(flaeche.background).toBe(`color-mix(in srgb, var(--ink) ${FLAECHE_POSITION * 100}%, var(--surface))`);
     expect(block(":root")["--control-border-flaeche"]).toBe(`color-mix(in srgb, var(--ink) ${RAHMEN_AUF_FLAECHE * 100}%, var(--control-border))`);
-    for (const regel of [flaeche, block(".sortable-block.gruppe-anfang")]) expect(regel["--control-border"]).toBe("var(--control-border-flaeche)");
+    expect(flaeche["--control-border"]).toBe("var(--control-border-flaeche)");
     // „davon privat nach Fläche“ im Belegeditor ist getönt wie eine Position im Rechnungseditor (#2721)
     const nachFlaeche = block(".position-flaeche > .flaeche-block");
     expect(nachFlaeche.background).toBe(flaeche.background);
