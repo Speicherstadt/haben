@@ -1018,9 +1018,13 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
   await expect(page.getByText("Archivleistung")).toBeVisible();
   await expect(page.getByText("Abgelehnt", { exact: true })).toBeVisible();
   const attempts = page.getByRole("region", { name: "PDF-Abrufprotokoll" });
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
-  await expect(attempts.locator("pre")).toContainText('"status": "300"');
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
+  // Je Versuch eine Zeile, der Rohzustand im Dialog (#355)
+  await expect(attempts).toContainText("Buchhaltungsversion 1.0");
+  await attempts.getByRole("button", { name: /^PDF-Abruf vom / }).click();
+  const versuch = page.getByRole("dialog", { name: /^PDF-Abruf vom / });
+  await expect(versuch.locator("pre")).toContainText('"status": "300"');
+  await versuch.getByRole("button", { name: "Schließen" }).click();
+  await expect(versuch).toBeHidden();
   const preview = await browser.newPage();
   await preview.setContent("<h1>Beispielangebot AN-ARCHIV-1</h1><p>Archivkunde GmbH</p><p>Archivleistung: 2 Stück, 100,00 EUR netto, 119,00 EUR brutto</p>");
   const pdf = await preview.pdf({ format: "A4" });

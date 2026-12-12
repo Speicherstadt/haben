@@ -18,8 +18,8 @@ export interface HistoryEntry {
   title: ReactNode;
   /** Kurze Angaben unter dem Titel („Ticket …“, „Kz 83 …“), mit Komma aneinander; Leeres fällt weg */
   facts?: readonly (string | false | null | undefined)[];
-  /** Fehlercode und Meldung eines Fehlschlags: eine eigene Zeile unter den Angaben */
-  error?: { code: number; message: string };
+  /** Fehlercode und Meldung eines Fehlschlags: eine eigene Zeile unter den Angaben; ohne Code nur die Meldung */
+  error?: { code?: number; message: string };
   /** Übermittlungsprotokoll als PDF: immer am Ende der Zeile mit den Angaben */
   protocolHref?: string;
   status: HistoryStatus;
@@ -88,7 +88,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
         {entry.error && (
           <span className="small verlauf-fehler">
             {/* Klartext zuerst, der Code dahinter (DESIGN.md, Verlauf); „Fehler“ sagt schon das Wort rechts */}
-            {entry.error.message} <span className="muted">Code {entry.error.code}</span>
+            {entry.error.message} {entry.error.code !== undefined && <span className="muted">Code {entry.error.code}</span>}
           </span>
         )}
       </div>{" "}
