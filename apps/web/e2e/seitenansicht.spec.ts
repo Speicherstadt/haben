@@ -426,3 +426,23 @@ test("Belegdaten: Lieferant und Nummer nebeneinander, neben dem Beleg in schmale
     }
   }
 });
+
+test("Handy: Die Leiste im Blatt ist ab dem ersten Bild kurz, nicht erst nach der Messung (#3008)", async ({ page }) => {
+  await page.setViewportSize(HANDY);
+  await oeffnen(page, RECHNUNG);
+  // Breite von „Öffnen“ in jedem Bild, sobald das Blatt im Dokument steht; geschlossen misst die Seitenansicht 0
+  await page.evaluate(() => {
+    const proben: number[] = [];
+    Object.assign(window, { proben });
+    const messen = () => {
+      const text = document.querySelector("dialog .seiten-knopftext");
+      if (text) proben.push(Math.round(text.getBoundingClientRect().width));
+      if (proben.length < 6) requestAnimationFrame(messen);
+    };
+    requestAnimationFrame(messen);
+  });
+  await page.locator(".action-bar").getByRole("button", { name: "Beleg" }).click();
+  const proben = () => page.evaluate(() => (window as unknown as { proben: number[] }).proben);
+  await expect.poll(async () => (await proben()).length).toBe(6);
+  expect((await proben()).filter((breite) => breite > 1)).toEqual([]);
+});
