@@ -6,7 +6,7 @@ import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentV
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
-import { filterName, filterRechnungen, RECHNUNGSFILTER } from "../../../lib/rechnungsliste.ts";
+import { FILTER_NAME, filterRechnungen, RECHNUNGSFILTER } from "../../../lib/rechnungsliste.ts";
 import { ForeignInvoiceImport } from "../../../components/ForeignInvoiceImport.tsx";
 import { PostfachAusgang } from "../../../components/PostfachAusgang.tsx";
 import { InvoiceTabs } from "../../../components/InvoiceTabs.tsx";
@@ -90,18 +90,12 @@ function InvoicesPage() {
           <FilterSuche label="Rechnungen durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />
           <ZeitraumPicker
             zeitraum={{ von, bis }}
-            onChange={(z) => void navigate({ search: { suche: query || undefined, status, von: z.von, bis: z.bis }, resetScroll: false })}
+            onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
           />
           <nav aria-label="Filter" className="chip-row">
             {[undefined, ...RECHNUNGSFILTER].map((gruppe) => (
-              <Link
-                key={gruppe ?? "alle"}
-                to="/rechnungen"
-                search={{ suche: query || undefined, status: gruppe, von, bis }}
-                activeOptions={{ exact: true }}
-                className="chip"
-              >
-                {gruppe ? filterName[gruppe] : "Alle"}
+              <Link key={gruppe ?? "alle"} to="/rechnungen" search={(prev) => ({ ...prev, status: gruppe })} activeOptions={{ exact: true }} className="chip">
+                {gruppe ? FILTER_NAME[gruppe] : "Alle"}
                 {gruppe === "ueberfaellig" && ` · ${ueberfaellig}`}
               </Link>
             ))}
@@ -124,7 +118,7 @@ function InvoicesPage() {
           <p className="muted" style={{ margin: 0 }}>
             Keine Rechnung{needle && ` passt zu „${query}“`}
             {zeitraumGesetzt({ von, bis }) && " in diesem Zeitraum"}
-            {status && ` unter „${filterName[status]}“`}.{" "}
+            {status && ` unter „${FILTER_NAME[status]}“`}.{" "}
             <Link
               to="/rechnungen"
               onClick={(event) => {
