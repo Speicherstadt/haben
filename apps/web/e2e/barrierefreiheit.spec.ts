@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { footerAction } from "./pick-option.ts";
+import { footerAction, pickOption } from "./pick-option.ts";
 import { fristenOeffnen } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
 
@@ -825,10 +826,12 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
 
 test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung, nicht bei der normalen Rechnung", async ({ page }) => {
   await open(page, "/rechnungen/neu");
-  const art = page.getByLabel("Rechnungsart");
-  await expect(art).toHaveValue("");
+  await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");
+  // Eine Auswahl wie die übrigen Felder des Editors (#355), kein natives select mehr
+  const art = page.getByLabel("Rechnungsart", { exact: true });
+  await expect(art).toHaveText("Rechnung");
   await expect(art).toHaveAccessibleDescription("");
-  await art.selectOption("abschlag");
+  await pickOption(art, "Abschlagsrechnung");
   await expect(art).toHaveAccessibleDescription("Anzahlung vor Leistung oder Rechnung über eine bereits erbrachte Teilleistung.");
   const teilleistung = page.getByRole("checkbox", { name: "Teilleistung bereits erbracht", exact: true });
   await expect(teilleistung).not.toBeChecked();
@@ -837,10 +840,10 @@ test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung
   );
   await teilleistung.check();
   await expect(teilleistung).toHaveAccessibleDescription("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.");
-  await art.selectOption("schluss");
+  await pickOption(art, "Schlussrechnung");
   await expect(teilleistung).toBeHidden();
   await expect(art).toHaveAccessibleDescription(/^Über die gesamte Leistung/);
-  await art.selectOption("");
+  await pickOption(art, "Rechnung");
   await expect(art).toHaveAccessibleDescription("");
 });
 

@@ -343,7 +343,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   // Der Entwurf trägt seinen Status neben dem Titel wie die festgeschriebene Rechnung (DESIGN.md, Seitenkopf)
   await expect(page.locator(".main > .page-head .title-with-status .status-draft")).toHaveText("Entwurf");
   // Ohne Kunden gibt es noch kein Dokument: der Knopf sagt es am Feld Kunde (DESIGN.md, Gesperrte Knöpfe)
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toBeFocused();
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
@@ -352,7 +352,7 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
 
   let download = page.waitForEvent("download");
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   let file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-\d{4}-\d{2}-\d{2}\.pdf$/);
   expect(
@@ -365,11 +365,11 @@ test("Entwurf als PDF: speichert vorher, lädt herunter und vergibt keine Nummer
 
   // Gespeichert: der Knopf lädt direkt; nach einer Änderung speichert er wieder zuerst
   await page.getByRole("button", { name: "Weitere Aktionen", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF", exact: true })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "Entwurf als PDF herunterladen", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await page.getByLabel("Menge Position 1").fill("3");
   download = page.waitForEvent("download");
-  await editorMenue(page, "Speichern und als PDF");
+  await editorMenue(page, "Speichern und PDF herunterladen");
   file = await download;
   expect(file.suggestedFilename()).toMatch(/^Rechnung-Entwurf-/);
   await expect(page.getByText("Entwurf gespeichert, das PDF ist heruntergeladen.")).toBeVisible();

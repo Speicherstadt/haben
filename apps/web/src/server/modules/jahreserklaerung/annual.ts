@@ -344,6 +344,9 @@ function euerFigures(euer: EuerResult): EuerFigures {
         // Kursgewinne sind nicht steuerbare Einnahmen, Kursverluste übrige Ausgaben
         kursgewinne: "steuerfrei",
         kursverluste: "uebrige",
+        // Nur bei GmbH und UG, die keine Anlage EÜR abgeben (#2650); hier nur, damit jede Zeile ein Feld hat
+        sonstigeEinnahmen: "steuerfrei",
+        sonstigeAusgaben: "uebrige",
       } as const
     )[line.key as Exclude<EuerResult["einnahmen"][number]["key"], `ausgabe:${string}` | `pauschale:${string}`>];
     add(key, line.amount);

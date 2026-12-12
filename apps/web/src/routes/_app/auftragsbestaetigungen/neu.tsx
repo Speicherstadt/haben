@@ -11,7 +11,7 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type LineState, newLine, parseLine, RecurringLineRow } from "../../../components/RecurringLines.tsx";
-import { PositionsZeilen } from "../../../components/PositionsZeilen.tsx";
+import { LineRows } from "../../../components/LineRows.tsx";
 import { TextBlockField } from "../../../components/TextBlockField.tsx";
 import { positionenFehler, positionsSchluessel } from "../../../lib/editor-lines.ts";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
@@ -313,13 +313,14 @@ function ConfirmationLines({ form, direct }: { form: ConfirmationFormState; dire
         <div />
       </div>
       {/* Wie bei der wiederkehrenden Rechnung: Überschrift und Zwischensumme als eigene Zeilen (#2084), ohne gegliederte Nummern */}
-      <PositionsZeilen
+      <LineRows
         lines={lines}
         setLines={setLines}
         nummern={nummern}
         grouped={false}
         subtotals={subtotals}
         updateHeading={(key, heading) => updateLine(key, { heading })}
+        removeLayout={(key, was) => updateLine(key, was === "ueberschrift" ? { heading: null } : { subtotalAfter: false })}
         renderLine={(line, index, griff) => (
           <RecurringLineRow
             key={line.key}

@@ -16,10 +16,23 @@ export function LineCell({ label, children }: { label: string; children: ReactNo
   );
 }
 
-/** Der berechnete Betrag einer Position, am Handy mit Namen wie die Felder daneben */
-export function LineAmount({ label, children }: { label: string; children: ReactNode }) {
+/** Zelle mit mehreren Feldern (ComboField): kein `<label>`, weil es nur ein Feld benennen könnte; die Felder tragen `aria-label` */
+export function LineGroupCell({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="line-cell line-net">
+    <div className="line-cell">
+      <span className="line-cell-label" aria-hidden="true">
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/** Der berechnete Betrag einer Position, am Handy mit Namen wie die Felder daneben */
+export function LineAmount({ label, children, offen = false }: { label: string; children: ReactNode; offen?: boolean }) {
+  return (
+    // `offen`: Die Position ist noch unvollständig und zählt nicht zur Summe, ihr Betrag steht gedämpft
+    <div className={offen ? "line-cell line-net line-net-offen" : "line-cell line-net"}>
       <span className="line-cell-label">{label}</span>
       <span className="line-net-value">{children}</span>
     </div>

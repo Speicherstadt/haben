@@ -2,7 +2,7 @@ import { type OutgoingTaxDetails, outgoingTaxIssues, section4Note, TAX_TREATMENT
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OutgoingTaxFields, treatmentGroups } from "./OutgoingTaxFields.tsx";
+import { befreiungsOptionen, OutgoingTaxFields, treatmentGroups } from "./OutgoingTaxFields.tsx";
 import { KU_NACH_WECHSEL_HINT, treatmentHint } from "./treatment-hint.ts";
 
 const details: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
@@ -40,7 +40,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       kleinunternehmer: false,
       details: { ...details, foreignPlace: { country: "ES", postalCode: "38002", noForeignVat: false } },
     });
-    expect(html).toMatch(/<select\b[^>]*\brequired=""[^>]*><option value="" selected="">Behandlung noch nicht bestätigt/);
+    expect(html).toMatch(/aria-required="true"[^>]*><span class="select-value">Noch nicht bestätigt<\/span>/);
     expect(html).toContain('class="field-error"');
   });
 
@@ -177,9 +177,23 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   });
 
   it("nennt in der Auswahl der Befreiungsvorschrift zuerst die Sache, dann den Paragrafen (#1253)", () => {
-    const html = render({ treatment: "steuerfrei", details });
-    expect(html).toContain('<option value="14a">Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)</option>');
-    expect(html).toContain('<option value="21">Unterricht und Bildung (§ 4 Nr. 21 UStG)</option>');
+    const [, heil, bildung] = befreiungsOptionen(null);
+    expect(heil).toMatchObject({
+      value: "14a",
+      label: "Heilbehandlung",
+      description: "§ 4 Nr. 14 Buchst. a UStG",
+      closedLabel: "Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)",
+    });
+    expect(bildung).toMatchObject({
+      value: "21",
+      label: "Unterricht und Bildung",
+      description: "§ 4 Nr. 21 UStG",
+      closedLabel: "Unterricht und Bildung (§ 4 Nr. 21 UStG)",
+    });
+    // Geschlossen steht die gewählte mit Paragraf
+    expect(render({ treatment: "steuerfrei", details: { ...details, exemption: { number: "21" } } })).toContain(
+      ">Unterricht und Bildung (§ 4 Nr. 21 UStG)</span></button>",
+    );
   });
 
   it.each([{ number: "14", letter: "a" }, { number: "21" }])("zeigt die ausdrücklich gewählte Vorschrift %j als festen Belegtext", (exemption) => {
@@ -195,7 +209,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     const oldText = "Steuerfrei nach § 4 Nr. 14 Buchst. a UStG";
     const html = render({ treatment: "steuerfrei", exemptionReason: oldText });
     expect(html).toContain(`value="${oldText}"`);
-    expect(html).toContain('<option value="" selected="">Nicht zugeordnet (ungeklärt)</option>');
+    expect(html).toContain(">Nicht zugeordnet (ungeklärt)</span></button>");
     expect(html).toContain("Gesamtumsatz: Vorschrift ungeklärt");
     expect(html).toContain("alter Freitext bleibt ungeklärt");
   });
@@ -211,7 +225,7 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
 
   it.each(["eu_sonstige", "reverse_charge", "drittland"] as const)("übernimmt bei %s den festgestellten Ort und die gesonderte Bestätigung", (treatment) => {
     const html = render({ treatment, details: { ...details, foreignPlace: { country: treatment === "drittland" ? "CH" : "AT", noForeignVat: true } } });
-    expect(html).toContain('<option value="bestaetigt" selected="">');
+    expect(html).toContain(">Geprüft: keine ausländische Umsatzsteuer</span></button>");
     expect(html).not.toContain('class="field-error"');
   });
 
@@ -229,8 +243,8 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       details: { ...details, exemption: { number: "8", letter: "a" }, ancillary: false, assetDisposal: true },
     });
     expect(html).toContain("Bisherige Vorschrift: § 4 Nr. 8 Buchst. a UStG");
-    expect(html).toContain('<option value="ja" selected="">Ja, Verkauf eines Wirtschaftsguts des Anlagevermögens</option>');
-    expect(html).toContain('<option value="nein" selected="">Nein</option>');
+    // Anlageverkauf „Ja“, Hilfsumsatz „Nein“: geschlossen steht der gewählte Eintrag
+    expect(html).toMatch(/>Ja<\/span><\/button>.*>Nein<\/span><\/button>/s);
   });
 
   it.each([
@@ -251,9 +265,9 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
 
   it("sperrt übernommene Steuerangaben einer Rechnungskorrektur vollständig", () => {
     const html = render({ treatment: "steuerfrei", exemptionReason: "Bisheriger Belegtext", disabled: true });
-    const selects = html.match(/<select\b[^>]*>/g) ?? [];
-    expect(selects.length).toBeGreaterThan(0);
-    expect(selects.every((select) => select.includes('disabled=""'))).toBe(true);
+    const auswahlen = html.match(/<button[^>]*role="combobox"[^>]*>/g) ?? [];
+    expect(auswahlen.length).toBeGreaterThan(1);
+    expect(auswahlen.every((auswahl) => auswahl.includes('disabled=""'))).toBe(true);
     expect(html).toContain('readonly=""');
     expect(html).toContain('value="Bisheriger Belegtext"');
   });

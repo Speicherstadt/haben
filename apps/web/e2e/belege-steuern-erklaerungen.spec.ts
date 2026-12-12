@@ -30,6 +30,7 @@ import { TAX_TREATMENTS } from "@haben/core";
 import { pickOption } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { nettoEintragen, positionsKarte, steuerLautBeleg, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 
 /**
@@ -369,6 +370,7 @@ test("Zusammenfassende Meldung: Leistung ins EU-Ausland, Quartal prüfen und tes
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${next}-02-10`);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
   // Der Paragraf steht im Hinweis unter der Auswahl, nicht im Namen der Auswahl
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/sonstige Leistungen, § 3 Abs\. 9 UStG/);
@@ -411,6 +413,7 @@ test("Innergemeinschaftliche Lieferung: Kz 41 in der Voranmeldung und Umsatzart 
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${next}-05-12`);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.ig_lieferung.label);
   await expect(page.getByText(/Gelangensnachweis \(§ 17a UStDV\)/)).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true })).toHaveAccessibleDescription(/§ 4 Nr\. 1 Buchst\. b, § 6a UStG/);
@@ -502,6 +505,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   // Neue Rechnung: erst die Vorgabe der Firma, mit dem Kunden dessen Skonto; Datum und Betrag stehen daneben
   const issueDate = day(-2);
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
   await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("2");
   await kundeWaehlen(page, "Kontor Lindner KG · Hamburg");
   await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
@@ -544,7 +548,10 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const invoicePath = new URL(page.url()).pathname;
-  await axe(invoicePath, (p) => expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3"));
+  await axe(invoicePath, async (p) => {
+    await editorAbschnittOeffnen(p, "Zahlung");
+    await expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
+  });
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
@@ -611,6 +618,7 @@ test("Zusammenfassende Meldung außerhalb von Haben abgegeben: Abgabe vermerken,
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Donaublick GmbH · Wien");
   await page.getByLabel("Rechnungsdatum").fill(`${year}-08-10`);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
   await bezeichnungFeld(page, 1).fill("Beratung Datenmigration");
   await page.getByLabel("Menge Position 1").fill("1");

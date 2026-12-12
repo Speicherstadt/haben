@@ -1,6 +1,7 @@
-import { section4Note, VORSTEUER_BEFREIUNGEN } from "@haben/core";
+import { type OutgoingTaxDetails, section4Note, VORSTEUER_BEFREIUNGEN } from "@haben/core";
 import { Field } from "./Field.tsx";
 import type { DetailsProps, TaxFieldsProps } from "./OutgoingTaxFields.tsx";
+import { Select, type SelectOption } from "./Select.tsx";
 
 /** Auswahl der Befreiungsvorschrift für „Steuerfreie Leistung“ (§ 4 Nr. 8 ff.) und „Steuerfrei mit Vorsteuerabzug“ */
 export function ExemptionFields({
@@ -19,27 +20,18 @@ export function ExemptionFields({
         hint="Wähle die für diese Leistung geprüfte Vorschrift. Die Auswahl gilt für den ganzen Beleg und setzt die gesetzlichen Voraussetzungen voraus."
       >
         {(control) => (
-          <select
+          <Select
             {...control}
             value={provisionKey}
+            options={befreiungsOptionen(provision)}
             disabled={disabled}
             required={kleinunternehmer}
-            onChange={(event) => {
-              const exemption = event.target.value === "14a" ? { number: "14", letter: "a" } : event.target.value === "21" ? { number: "21" } : null;
+            onChange={(value) => {
+              const exemption = value === "14a" ? { number: "14", letter: "a" } : value === "21" ? { number: "21" } : null;
               update({ exemption });
               if (exemption) onReasonChange(section4Note(exemption)!);
             }}
-          >
-            <option value="">Nicht zugeordnet (ungeklärt)</option>
-            <option value="14a">Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)</option>
-            <option value="21">Unterricht und Bildung (§ 4 Nr. 21 UStG)</option>
-            {provision && provisionKey !== "14a" && provisionKey !== "21" && (
-              <option value={provisionKey} disabled>
-                Bisherige Vorschrift: § 4 Nr. {provision.number}
-                {provision.letter ? ` Buchst. ${provision.letter}` : ""} UStG
-              </option>
-            )}
-          </select>
+          />
         )}
       </Field>
       {!provision && (
@@ -49,6 +41,28 @@ export function ExemptionFields({
       )}
     </>
   );
+}
+
+/**
+ * Einträge der Befreiungsvorschrift: zuerst die Sache, darunter der Paragraf (#1253, #355); geschlossen beides. Eine
+ * bisherige Vorschrift, die nicht mehr zur Wahl steht, bleibt gesperrt sichtbar
+ */
+export function befreiungsOptionen(provision: OutgoingTaxDetails["exemption"]): SelectOption[] {
+  const key = provision ? `${provision.number}${provision.letter ?? ""}` : "";
+  return [
+    { value: "", label: "Nicht zugeordnet (ungeklärt)" },
+    { value: "14a", label: "Heilbehandlung", closedLabel: "Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)", description: "§ 4 Nr. 14 Buchst. a UStG" },
+    { value: "21", label: "Unterricht und Bildung", closedLabel: "Unterricht und Bildung (§ 4 Nr. 21 UStG)", description: "§ 4 Nr. 21 UStG" },
+    ...(provision && key !== "14a" && key !== "21"
+      ? [
+          {
+            value: key,
+            label: `Bisherige Vorschrift: § 4 Nr. ${provision.number}${provision.letter ? ` Buchst. ${provision.letter}` : ""} UStG`,
+            disabledReason: "Nicht mehr wählbar, nur noch an diesem Beleg.",
+          },
+        ]
+      : []),
+  ];
 }
 
 /**

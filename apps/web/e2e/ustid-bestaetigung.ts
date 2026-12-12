@@ -11,6 +11,7 @@ import { TAX_TREATMENTS } from "@haben/core";
 import { pickOption } from "./pick-option.ts";
 import { nettoEintragen, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 
 /*
  * Bestätigung der USt-IdNr. beim BZSt am Kontakt (#1385), gegen einen nachgebauten eVatR-Dienst auf EVATR_PORT; nur die
@@ -188,6 +189,7 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       });
       await gehe(page, "/rechnungen/neu");
       await kundeWaehlen(page, "Bergsee GmbH · Innsbruck");
+      await editorAbschnittOeffnen(page, "Steuer und Währung");
       await pickOption(page.getByRole("combobox", { name: "Umsatzsteuer", exact: true }), TAX_TREATMENTS.reverse_charge.label);
       await bezeichnungFeld(page, 1).fill("Beratung");
       await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("500,00");

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { neuenKontaktOeffnen } from "./einrichtung.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -174,6 +175,7 @@ for (const [geraet, viewport, name, oben] of [
     // Fensterrand das Bild, die Liste schlösse, und der Klick ginge ins Leere
     await page.setViewportSize(viewport);
     await gehe(page, "/rechnungen/neu");
+    if (name === "Umsatzsteuer") await editorAbschnittOeffnen(page, "Steuer und Währung");
     const feld = page.getByRole("combobox", { name, exact: true });
     if (oben !== null) await feld.evaluate((element, anteil) => window.scrollBy(0, element.getBoundingClientRect().top - anteil * window.innerHeight), oben);
     await feld.click();
@@ -257,6 +259,7 @@ for (const [geraet, viewport] of [
   test(`Auswahl am unteren Fensterrand (${geraet}): Die Liste geht nach oben auf und bleibt ganz im Fenster`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await gehe(page, "/rechnungen/neu");
+    await editorAbschnittOeffnen(page, "Steuer und Währung");
     const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
     // Unterkante des Felds 24px über dem Fensterrand, oder über der stehenden Aktionsleiste am Handy
     await feld.evaluate((element) => {
@@ -276,6 +279,7 @@ for (const [geraet, viewport] of [
 test("Auswahl, die weder unten noch oben ganz passt: auf der Seite mit mehr Platz gekürzt, die Seite springt nicht", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gehe(page, "/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
   const feld = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
   // Oberkante des Felds etwas unter der Mitte: oben mehr Platz als unten, aber weniger als die ganze Liste
   await feld.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 421));

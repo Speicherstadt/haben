@@ -67,6 +67,7 @@ export * from "./alte-zahlung.ts";
 export * from "./ust-verprobung.ts";
 export * from "./ust-verrechnung.ts";
 export * from "./journal-euer.ts";
+export * from "./journal-euer-zahlung.ts";
 export * from "./kontenrahmen-wechsel.ts";
 export * from "./gegenbuchung.ts";
 export * from "./freie-buchung.ts";

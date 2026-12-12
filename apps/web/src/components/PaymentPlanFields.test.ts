@@ -18,7 +18,7 @@ it.each([
     }),
   );
   expect(html).toContain(`aria-label="Anteil Zahlung 1 in ${name}"`);
-  expect(html).toContain(`>${symbol} netto</option>`);
+  expect(html).toContain(`<span class="select-value">${symbol} netto</span>`);
 });
 
 describe("parsePlanRows", () => {
