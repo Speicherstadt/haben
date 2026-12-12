@@ -1,6 +1,6 @@
 import { parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
-import { emptyLine, lineWithArticle, type LineState, type ParsedLine } from "../lib/editor-lines.ts";
+import { emptyLine, insertCatalogLine, lineWithArticle, type LineState, type ParsedLine } from "../lib/editor-lines.ts";
 import { saveArticle } from "../server/functions/articles.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import type { InvoiceEditorFigures } from "./use-invoice-editor-figures.ts";
@@ -60,10 +60,9 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
     }, `„${p.description}“ ist jetzt im Artikelkatalog.`);
   }
 
-  /** Position aus dem Katalog; ersetzt eine noch leere einzige Zeile, sonst wird angehängt */
   function insertArticle(article: ArticleOption) {
     const line = uebernehmen(emptyLine(article.unit, 0), article);
-    setLines((prev) => (prev.length === 1 && !prev[0]!.description.trim() && !prev[0]!.unitPrice.trim() ? [line] : [...prev, line]));
+    setLines((prev) => insertCatalogLine(prev, line));
     setDirty(true);
   }
 

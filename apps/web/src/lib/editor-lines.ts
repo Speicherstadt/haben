@@ -92,6 +92,11 @@ export function lineWithArticle(
   };
 }
 
+/** Der Katalog ersetzt die einzige noch leere Position, sonst hängt er eine neue an. */
+export function insertCatalogLine(lines: LineState[], line: LineState): LineState[] {
+  return lines.length === 1 && !lines[0]!.description.trim() && !lines[0]!.unitPrice.trim() ? [line] : [...lines, line];
+}
+
 export function updateEditorLine(line: LineState, patch: Partial<LineState>): LineState {
   const next = { ...line, ...patch };
   if (patch.discount !== undefined) delete next.discountPerUnit;

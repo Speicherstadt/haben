@@ -1,7 +1,7 @@
 import { computeInvoiceTotals, formatEuro, groupedQuoteLineNumbers, discountedLineAmount, lineSubtotals, type PriceMode } from "@haben/core";
 import { type ReactNode, useState } from "react";
 import type { PlaceholderGroup } from "../lib/placeholders.ts";
-import { lineWithArticle, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
+import { insertCatalogLine, lineWithArticle, positionsSchluessel, updateEditorLine } from "../lib/editor-lines.ts";
 import { type ArticleOption, CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
@@ -146,7 +146,7 @@ export function LinesCard(props: {
                 articles={catalog.articles}
                 onPick={(article) => {
                   const line = fromCatalog(newLine(undefined), article);
-                  setLines((prev) => (prev.length === 1 && !prev[0]!.description.trim() && !prev[0]!.unitPrice.trim() ? [line] : [...prev, line]));
+                  setLines((prev) => insertCatalogLine(prev, line));
                 }}
               />
             ) : null

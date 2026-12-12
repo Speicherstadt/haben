@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { parseDiscount } from "@haben/core";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import { Field } from "./Field.tsx";
@@ -23,6 +24,7 @@ export function parseArticleDiscounts(rows: Row[], price: number) {
 }
 
 export function ArticleDiscountFields({ rows, onChange, customers }: { rows: Row[]; onChange: (rows: Row[]) => void; customers: ContactChoice[] }) {
+  const nextKey = useRef(0);
   const update = (key: string, patch: Partial<Row>) => onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   return (
     <section className="stack" aria-label="Rabatte je Kunde" style={{ gap: 12 }}>
@@ -58,7 +60,7 @@ export function ArticleDiscountFields({ rows, onChange, customers }: { rows: Row
         </div>
       ))}
       <div>
-        <button type="button" className="btn" onClick={() => onChange([...rows, { key: crypto.randomUUID(), contactId: "", text: "" }])}>
+        <button type="button" className="btn" onClick={() => onChange([...rows, { key: `neu-${nextKey.current++}`, contactId: "", text: "" }])}>
           <Icon name="plus" size={16} /> Rabatt hinzufügen
         </button>
       </div>

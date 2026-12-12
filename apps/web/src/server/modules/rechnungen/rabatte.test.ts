@@ -77,6 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Rabatte (Postgres)", () => {
     contactId = contact.id;
   };
 
+  // § 10 Abs. 1 UStG, EN 16931 BG-27/BT-136: 10 % von 200 € mindern das Entgelt an der Position um 20 €.
   it("behält den eingefügten Kundenrabatt in Entwurf, Rechnung und XML auch nach einer Änderung am Artikel", async () => {
     await setup("SKR03", "ist");
     const { createArticle, updateArticle, editorArticles } = await import("../stammdaten/index.ts");

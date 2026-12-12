@@ -10,7 +10,7 @@ import {
   inCents,
   inBasisPoints,
 } from "@haben/core";
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { likePattern, unaccentIlike } from "../../../lib/search.ts";
 import { withActor } from "../../db/actor.ts";
@@ -97,21 +97,36 @@ async function writeArticle(actor: string, id: string, values: z.output<typeof a
   return withActor(actor, (tx) => writeArticleInTransaction(tx, id, values));
 }
 
-async function writeArticleInTransaction(tx: Tx, id: string, values: z.output<typeof articlePatchSchema>): Promise<Article | null> {
+async function writeArticleInTransaction(
+  tx: Tx,
+  id: string,
+  values: z.output<typeof articlePatchSchema>,
+  discounts?: CustomerDiscount[],
+): Promise<Article | null> {
   if (values.unit !== undefined) await assertKnownUnit(values.unit, tx);
   const [row] = await tx
     .update(schema.articles)
     .set({ ...values, updatedAt: new Date() })
     .where(eq(schema.articles.id, id))
     .returning();
-  return row ?? null;
+  if (!row) return null;
+  if (discounts) await saveDiscounts(tx, row, discounts);
+  else if (values.unitPrice !== undefined) {
+    // PATCH und CSV ändern keine Rabatte. Nach dem Sperren des Artikels die bisherigen Beträge prüfen.
+    const [zuHoch] = await tx
+      .select({ id: rabatte.id })
+      .from(rabatte)
+      .where(and(eq(rabatte.articleId, id), gt(rabatte.discountAmount, row.unitPrice)))
+      .limit(1);
+    if (zuHoch) throw new ArticleError("Ein Kundenrabatt ist höher als der neue Einzelpreis.");
+  }
+  return row;
 }
 
 export async function updateArticle(actor: string, id: string, input: ArticleInput, discounts?: CustomerDiscount[]): Promise<Article> {
   return withActor(actor, async (tx) => {
-    const row = await writeArticleInTransaction(tx, id, articleInputSchema.parse(input));
+    const row = await writeArticleInTransaction(tx, id, articleInputSchema.parse(input), discounts);
     if (!row) throw new ArticleError("Artikel nicht gefunden.");
-    if (discounts) await saveDiscounts(tx, row, discounts);
     return row;
   });
 }
