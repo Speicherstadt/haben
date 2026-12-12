@@ -15,8 +15,9 @@ describe("Kopfraster der Editoren (#355, #2991, #3008)", () => {
     const src = resolve(import.meta.dirname, "..");
     const roh = readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((datei) => datei.endsWith(".tsx") && !datei.endsWith("EditorHeaderGrid.tsx"))
+      // Ohne die Tags des Bauteils selbst, das die Klasse als `className` bekommt
       .filter((datei) =>
-        /<(?!EditorHeaderGrid\b)[A-Za-z][^>]*\bclassName=[^>]*\b(?:editor-kopf-grid|belegdaten-grid)\b/.test(readFileSync(join(src, datei), "utf8")),
+        /className=[^>]*\b(?:editor-kopf-grid|belegdaten-grid)\b/.test(readFileSync(join(src, datei), "utf8").replace(/<EditorHeaderGrid\b[^>]*>/g, "")),
       );
     expect(roh).toEqual([]);
   });
