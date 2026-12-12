@@ -138,6 +138,55 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(a.zeitraeume[0]!.summePrivat).toBe(66_660);
   });
 
+  /** Ein Beleg mit zwei Arbeitszimmer-Positionen in verschiedenen Räumen (16 von 48 und 8 von 48 qm), je mit Entnahme */
+  async function arbeitszimmerBelegZweiRaeume(datum: string) {
+    fileSeq++;
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: `arbeitszimmer-zwei-${fileSeq}.jpg` });
+    const entnahme = (net: number, parentId: number, business: number) => ({
+      category: "privatentnahme" as const,
+      ownAccountId: null,
+      taxRate: 1900,
+      net,
+      tax: Math.round((net * 19) / 100),
+      description: "",
+      parentId,
+      allocation: { kind: "area" as const, business, total: 48_000 },
+    });
+    await documents.updateDocument(actor, id, {
+      supplierName: "Hausverwaltung Muster",
+      supplierUstId: "",
+      invoiceNumber: `AZ-${fileSeq}`,
+      documentDate: datum,
+      dueDate: null,
+      category: null,
+      payment: "privat",
+      note: "",
+      privateShare: 0,
+      reverseCharge: null,
+      currency: "EUR",
+      exchangeRate: null,
+      amounts: [{ taxRate: 1900, net: 1_200, tax: 228 }],
+      positions: [
+        { category: "arbeitszimmer", ownAccountId: null, taxRate: 1900, net: 200, description: "Raum eins", parentId: null },
+        entnahme(400, 1, 16_000),
+        { category: "arbeitszimmer", ownAccountId: null, taxRate: 1900, net: 100, description: "Raum zwei", parentId: null },
+        entnahme(500, 3, 8_000),
+      ],
+    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  it("führt einen Beleg mit zwei Räumen auf eine Zeile ohne Fläche zusammen", async () => {
+    await arbeitszimmerBelegZweiRaeume("2025-02-10");
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    // Ein Beleg ist eine Zeile: Zwei Räume mit verschiedenen Flächen lassen sich nicht auf eine Fläche zurückführen, und
+    // eine Fläche je Beleg ist die Zusage des ADR; die Zeile bleibt deshalb ohne Fläche statt eine zu raten
+    expect(a.zeitraeume[0]!.zeilen).toHaveLength(1);
+    expect(a.zeitraeume[0]!.zeilen[0]).toMatchObject({ netto: 300, steuer: 57, betrieblich: 300, privat: 900, flaeche: null });
+  });
+
   it("lässt die gebuchte Pauschale nicht als Aufwand durchgehen", async () => {
     await pauschalen.createPauschale(actor, { art: "arbeitszimmer", jahr: 2025, monate: [1, 2, 3, 4, 5, 6] }, TODAY);
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
@@ -163,6 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     // Kein Blatt ohne Daten: Das Tor ist die Datenlage, nicht die Rechtsform
     expect(await aufstellung.arbeitszimmerAufstellungDatei(2024, "2025-12-31")).toBeNull();
     expect(await aufstellung.arbeitszimmerAufstellungJahr(2024)).toBeNull();
+    expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2024)).toBe(false);
   });
 
   it("nennt die Differenz zur Anlage EÜR, wenn ein Beleg erst mit der Zahlung zählt", async () => {
@@ -175,5 +225,10 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const hinweis = a.hinweise.find((h) => h.startsWith("Abgleich mit der Anlage EÜR"));
     expect(hinweis).toContain("333,40 €");
     expect(hinweis).toContain("0,00 €");
+    // Das Tor des Abrufs ist die Datenlage und nicht die EÜR-Zahl: der Link erscheint, obwohl dort 0 steht, und das
+    // Blatt trägt den Betrag schon vor der Zahlung
+    expect(await aufstellung.arbeitszimmerAufstellungVorhanden(2025)).toBe(true);
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    expect(pdfText(datei.pdf)).toContain("333,40");
   });
 });

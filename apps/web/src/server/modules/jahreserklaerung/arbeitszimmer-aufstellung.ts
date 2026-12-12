@@ -161,18 +161,32 @@ async function abgleichHinweis(year: number, kosten: readonly AufstellungKostenz
   return `Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben ${text(kostenSumme)}, die Zeile E6003101 ohne Jahrespauschale ${text(erwartet)}. Eine Differenz entsteht durch Belege, die erst mit der Zahlung zählen (§ 11 EStG), oder durch Buchungen, die keinem Beleg zugeordnet sind.`;
 }
 
+/** Das Tor beider Funktionen: Aufwendungen auf dem Konto oder eine gebuchte Jahrespauschale */
+const aufwendungenVorhanden = (kosten: readonly AufstellungKostenzeile[], pauschale: AufstellungPauschale | null): boolean =>
+  kosten.length > 0 || pauschale !== null;
+
 /**
  * Die Aufstellung eines Jahres, oder null, wenn das Jahr weder Aufwendungen noch eine Jahrespauschale auf dem Arbeitszimmer
  * hat. Das Tor ist die Datenlage, nicht die Rechtsform: Belege mit Fläche gibt es auch in der GbR.
  */
 export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db): Promise<ArbeitszimmerAufstellung | null> {
   const [kosten, pauschale] = await Promise.all([kostenzeilen(year, q), pauschaleImJahr(year, q)]);
-  if (kosten.length === 0 && pauschale === null) return null;
+  if (!aufwendungenVorhanden(kosten, pauschale)) return null;
   const zeitraeume: AufstellungZeitraum[] = zeitraeumeAusMonaten(pauschale?.monate ?? []);
   const aufstellung = arbeitszimmerAufstellung({ jahr: year, zeitraeume, kosten, pauschale });
   const hinweis = await abgleichHinweis(year, kosten, pauschale);
   if (hinweis) aufstellung.hinweise.push(hinweis);
   return aufstellung;
+}
+
+/**
+ * Ob das Jahr ein Blatt hat, ohne es zu bauen: dieselbe Entscheidung wie `arbeitszimmerAufstellungJahr`. Das Tor ist die
+ * Datenlage und nicht die Zahl der Anlage EÜR: Ein Beleg auf Ziel steht im Journal und zählt hier mit, in
+ * `figures.arbeitszimmer` erst mit der Zahlung (§ 11 EStG). Ohne diese Abfrage bliebe der Abruf an der Anlage EÜR aus.
+ */
+export async function arbeitszimmerAufstellungVorhanden(year: number, q: Db | Tx = db): Promise<boolean> {
+  const [kosten, pauschale] = await Promise.all([kostenzeilen(year, q), pauschaleImJahr(year, q)]);
+  return aufwendungenVorhanden(kosten, pauschale);
 }
 
 export interface ArbeitszimmerAufstellungDatei {

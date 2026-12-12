@@ -7,7 +7,11 @@
  */
 export { abschlussVermerkSchema, nimmAbschlussVermerkZurueck, vermerkeAbschluss } from "./abschluss-vermerke.ts";
 export { AnnualError, annualOverview, checkAnnual, euerYear, loadAnnualProtocol, submitAnnual } from "./annual.ts";
-export { type ArbeitszimmerAufstellungDatei, arbeitszimmerAufstellungDatei } from "./arbeitszimmer-aufstellung.ts";
+export {
+  type ArbeitszimmerAufstellungDatei,
+  arbeitszimmerAufstellungDatei,
+  arbeitszimmerAufstellungVorhanden,
+} from "./arbeitszimmer-aufstellung.ts";
 export { erklaerteAbweichungen, erklaerteAbweichungsZeilen, erklaertZeile, type ErklaertAbweichung } from "./erklaert-pruefen.ts";
 export { ebilanzOverview, submitEbilanz } from "./ebilanz.ts";
 export { kapgErklaerungen, submitKapg, type KapgForm } from "./kapg-erklaerung.ts";

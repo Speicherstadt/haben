@@ -91,25 +91,13 @@ export function UstSection({ data }: { data: Data }) {
 }
 
 /**
- * Der Abruf der Jahresaufstellung (#2934) hängt an der Datenlage, nicht an der Rechtsform: Belege mit `arbeitszimmer` gibt
- * es auch in der GbR. Er erscheint, sobald das Jahr Aufwendungen oder eine Pauschale auf dem Arbeitszimmer trägt
- * (`figures.arbeitszimmer` enthält beides, annual.ts).
+ * Der Abruf der Jahresaufstellung (#2934) hängt an der Datenlage, nicht an der Zahl der Anlage EÜR und nicht an der
+ * Rechtsform: Belege mit `arbeitszimmer` gibt es auch in der GbR. `vorhanden` entscheidet der Server
+ * (`arbeitszimmerAufstellungVorhanden`, dieselbe Entscheidung wie `arbeitszimmerAufstellungJahr`); `figures.arbeitszimmer`
+ * taugt dafür nicht, weil es einen Beleg erst mit der Zahlung trägt (§ 11 EStG).
  */
-export function arbeitszimmerAufstellungMoeglich(figures: { arbeitszimmer?: number }, jahrespauschale: number): boolean {
-  return (figures.arbeitszimmer ?? 0) !== 0 || jahrespauschale !== 0;
-}
-
-/** Link auf die Jahresaufstellung als PDF; das Blatt entsteht beim Abruf, es liegt nirgends ab (#2934) */
-export function ArbeitszimmerAufstellungLink({
-  year,
-  figures,
-  jahrespauschale,
-}: {
-  year: number;
-  figures: { arbeitszimmer?: number };
-  jahrespauschale: number;
-}) {
-  if (!arbeitszimmerAufstellungMoeglich(figures, jahrespauschale)) return null;
+export function ArbeitszimmerAufstellungLink({ year, vorhanden }: { year: number; vorhanden: boolean }) {
+  if (!vorhanden) return null;
   return (
     <p className="small" style={{ margin: 0 }}>
       <a href={`/api/jahreserklaerung/arbeitszimmer/${year}`} target="_blank" rel="noreferrer">
@@ -134,7 +122,7 @@ export function EuerSection({ data }: { data: Data }) {
         <Issues issues={euer.issues} />
         <ErklaerteZeilen form="euer" year={data.year} zeilen={euer.erklaert} vermerkt={euer.submitted !== null} />
         <EuerTabelle data={data} />
-        <ArbeitszimmerAufstellungLink year={data.year} figures={euer.figures} jahrespauschale={euer.jahrespauschale} />
+        <ArbeitszimmerAufstellungLink year={data.year} vorhanden={data.arbeitszimmerAufstellung} />
         {euer.anlagen.length > 0 && (
           <div className="stack" style={{ gap: 8 }}>
             <div className="section-label">Anlagenverzeichnis (Anlage AVEÜR)</div>
