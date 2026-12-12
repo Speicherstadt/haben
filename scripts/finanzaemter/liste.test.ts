@@ -72,6 +72,24 @@ describe("Finanzamtsliste von ELSTER", () => {
     expect(() => leseFinanzamtsliste(xlsx)).toThrow();
   });
 
+  it("bricht ab, wenn eine Spalte zwischen Name und Änderung steht (Gegenprobe Review Runde 3)", () => {
+    // Sonst stünde GELOESCHT nicht mehr in Spalte 2, und ein gelöschtes Finanzamt bliebe in der Liste
+    const xlsx = finanzamtsdaten(
+      [
+        ["Finanzamtsnummer", "Finanzamtsname", "Bundesland", "ÄnderungsInformationen"],
+        ["1010", "Saarlouis", "Saarland", "KEIN_DELTA"],
+        ["1020", "Merzig", "Saarland", "GELOESCHT"],
+      ],
+      allgemein("01.09.2026"),
+    );
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow("Kopfzeile");
+  });
+
+  it("bricht ab, wenn einem Blatt mit Finanzämtern die Kopfzeile fehlt (Gegenprobe Review Runde 3)", () => {
+    const xlsx = finanzamtsdaten([["1010", "Saarlouis", "KEIN_DELTA"]], allgemein("01.09.2026"));
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow("Kopfzeile");
+  });
+
   it("schreibt finanzaemter.json im bisherigen Format", () => {
     const datei = readFileSync(new URL("../../packages/core/src/finanzaemter.json", import.meta.url), "utf8");
     expect(finanzamtslisteJson(JSON.parse(datei))).toBe(datei);
