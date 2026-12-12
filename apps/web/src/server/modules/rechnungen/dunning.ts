@@ -1,4 +1,3 @@
-import { fillTemplate } from "./beleg-platzhalter.ts";
 import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
@@ -10,6 +9,7 @@ import {
   type DunningLevel,
   letterheadDesignInputSchema,
   MAX_DUNNING_FEE,
+  mahnText,
   inCents,
 } from "@haben/core";
 import { buildDunningDraftPdf, buildDunningPdf, type DraftPdf, type DunningDocument, dunningDraftPdfData, dunningSheetText } from "@haben/dokumente";
@@ -127,12 +127,13 @@ export async function dunningDraft(invoiceId: string, today: string) {
   const found = await finalInvoice(invoiceId, today);
   if (!found) return null;
   const invoice = assertOpen(found);
-  const [{ dunning }, [last], imported, design, logo] = await Promise.all([
+  const [{ dunning }, [last], imported, design, logo, [beleg]] = await Promise.all([
     loadCompany(),
     dunningsFor([invoiceId]),
     importedDunnings([invoiceId]),
     loadDesign(),
     logoInfo(),
+    db.select({ buyer: schema.invoices.buyer }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
   ]);
   const level = nextLevel(last, imported.get(invoiceId));
   return {
@@ -142,6 +143,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
       issueDate: invoice.issueDate,
       dueDate: invoice.dueDate,
       customer: invoice.customer,
+      ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
       open: invoice.open,
     },
     level,
@@ -192,7 +194,7 @@ async function checkedInput(input: DunningInput, today: string, preview = false)
   if (input.interest && company.dunning.baseRate === null) {
     throw new DunningError("Für Verzugszinsen bitte zuerst den Basiszinssatz in den Einstellungen eintragen.");
   }
-  return { open: listed.open, company, letterhead: await loadLetterhead() };
+  return { open: listed.open, company, preview, letterhead: await loadLetterhead() };
 }
 
 /**
@@ -203,7 +205,7 @@ async function dunningDocument(
   q: Db | Tx,
   input: DunningInput,
   today: string,
-  { open, company, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
+  { open, company, preview, letterhead }: Awaited<ReturnType<typeof checkedInput>>,
   lock: boolean,
 ): Promise<DunningDocument> {
   const query = q.select().from(schema.invoices).where(eq(schema.invoices.id, input.invoiceId));
@@ -225,7 +227,9 @@ async function dunningDocument(
       `Die Rechnung ist schon mit „${previous}“ gemahnt${last ? "" : ` (in ${imported!.source === "sevdesk" ? "sevDesk" : imported!.source})`}. Als Nächstes folgt „${DUNNING_LEVELS[allowed].label}“.`,
     );
   }
-  const werte = { ansprechpartner: invoice.buyer.ansprechpartner?.name ?? "" };
+  const name = invoice.buyer.ansprechpartner?.name ?? "";
+  const intro = mahnText(input.intro, name);
+  if (!preview && !intro.trim()) throw new DunningError("Trag eine Einleitung ein.");
   return {
     ...letterhead,
     level: input.level,
@@ -244,8 +248,8 @@ async function dunningDocument(
       flatFee: input.flatFee,
       interestRate: input.interest ? company.dunning.baseRate! + DEFAULT_INTEREST_MARKUP[input.interest] : null,
     }),
-    intro: fillTemplate(input.intro, werte),
-    closing: fillTemplate(input.closing, werte),
+    intro,
+    closing: mahnText(input.closing, name),
   };
 }
 

@@ -1,6 +1,8 @@
 import {
   DEFAULT_INTEREST_MARKUP,
   DUNNING_LEVELS,
+  MAHNUNG_PLATZHALTER,
+  mahnText,
   dunningAmounts,
   formatDecimal,
   formatEuro,
@@ -25,6 +27,8 @@ import { useAction } from "../../../../lib/use-action.ts";
 import { useLoadedState } from "../../../../lib/use-loaded-state.ts";
 import { saveBase64File } from "../../../../lib/download.ts";
 import { createDunningFn, dunningDraftPdfFn, getDunningDraft } from "../../../../server/functions/dunning.ts";
+import { PlaceholderField } from "../../../../components/PlaceholderField.tsx";
+import { placeholderGroups } from "../../../../lib/placeholders.ts";
 import { Field } from "../../../../components/Field.tsx";
 import { useSubmitCheck } from "../../../../lib/use-submit-check.ts";
 
@@ -67,11 +71,14 @@ function NewDunningPage() {
     flatFee,
     interestRate,
   });
-  const valid = feeError === null && dueDate > draft.date && intro.trim() !== "";
+  const { ansprechpartner } = draft.invoice;
+  const placeholders = placeholderGroups(MAHNUNG_PLATZHALTER, { ansprechpartner });
+  const introLeer = !mahnText(intro, ansprechpartner).trim();
+  const valid = feeError === null && dueDate > draft.date && !introLeer;
   const { form, error, check } = useSubmitCheck({
     dueDate: dueDate > draft.date ? null : `Wähle einen Tag nach dem ${formatDate(draft.date)}.`,
     fee: feeError,
-    intro: intro.trim() === "" ? "Trag eine Einleitung ein." : null,
+    intro: introLeer ? "Trag eine Einleitung ein." : null,
   });
 
   function chooseLevel(next: DunningLevel) {
@@ -182,12 +189,12 @@ function NewDunningPage() {
                 <input type="checkbox" checked={flatFee} onChange={(e) => setFlatFee(e.target.checked)} />
                 Verzugspauschale 40 € (nur bei Geschäftskunden, § 288 Abs. 5 BGB)
               </label>
-              <Field label="Einleitung" error={error("intro")} style={{ gridColumn: "1 / -1" }}>
+              <PlaceholderField label="Einleitung" placeholders={placeholders} value={intro} error={error("intro")} style={{ gridColumn: "1 / -1" }}>
                 {(control) => <FormattedTextarea {...control} value={intro} onChange={(e) => setIntro(e.target.value)} maxLength={2000} rows={4} />}
-              </Field>
-              <Field label="Schluss" style={{ gridColumn: "1 / -1" }}>
+              </PlaceholderField>
+              <PlaceholderField label="Schluss" placeholders={placeholders} value={closing} style={{ gridColumn: "1 / -1" }}>
                 {(control) => <FormattedTextarea {...control} value={closing} onChange={(e) => setClosing(e.target.value)} maxLength={2000} rows={3} />}
-              </Field>
+              </PlaceholderField>
             </div>
           </section>
           <section className="card stack" aria-label="Forderung">

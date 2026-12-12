@@ -24,6 +24,13 @@ export const BELEG_PLATZHALTER = {
 
 export type BelegPlatzhalter = keyof typeof BELEG_PLATZHALTER;
 
+/** Mahnungen kennen im Belegtext nur den Ansprechpartner der Rechnung. */
+export const MAHNUNG_PLATZHALTER = { ansprechpartner: BELEG_PLATZHALTER.ansprechpartner } as const;
+
+export function mahnText(text: string, ansprechpartner: string): string {
+  return text.replaceAll("{ansprechpartner}", () => ansprechpartner);
+}
+
 /** Was in einer Rechnung gilt: alles außer {gueltig}, das dort leer bliebe */
 export const RECHNUNG_PLATZHALTER = pickPlaceholders(
   BELEG_PLATZHALTER,
