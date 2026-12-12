@@ -11,17 +11,26 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
  * Konten aus dem DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175).
  */
 
-/** „Umsatzsteuer laufendes Jahr“: SKR03 1789, SKR04 3840. Haben bebucht es nicht, eine Kanzlei im Abschluss schon. */
-const UST_LAUFENDES_JAHR: Record<Kontenrahmen, string> = { SKR03: "1789", SKR04: "3840" };
+/** „Umsatzsteuer laufendes Jahr“ im Abschluss einer Kanzlei. */
+const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
 
-/**
- * Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird: Vorauszahlungen, Sondervorauszahlung (1/11),
- * laufendes Jahr, Vorjahr und frühere Jahre. SKR03 1780, 1781, 1789, 1790, 1791; SKR04 3820, 3830, 3840, 3841, 3845.
- */
+const DATEV_FORDERUNGEN_VERBINDLICHKEITEN = {
+  SKR03: ["1545", "1546", "1797"],
+  SKR04: ["1420", "1422", "1425", "3860"],
+} as const;
+
+/** Vorauszahlungen und Sondervorauszahlung, Jahresabrechnung, Umsatzsteuerforderungen und -verbindlichkeiten. */
 export function ustVerrechnungskonten(kontenrahmen: Kontenrahmen): readonly string[] {
   const a = ACCOUNTS[kontenrahmen];
   const steuer = STEUER_KONTEN[kontenrahmen];
-  return [a.ustVorauszahlung, a.sondervorauszahlung, UST_LAUFENDES_JAHR[kontenrahmen], steuer.ustVorjahr, steuer.ustFruehereJahre];
+  return [
+    a.ustVorauszahlung,
+    a.sondervorauszahlung,
+    UST_LAUFENDES_JAHR[kontenrahmen],
+    steuer.ustVorjahr,
+    steuer.ustFruehereJahre,
+    ...DATEV_FORDERUNGEN_VERBINDLICHKEITEN[kontenrahmen],
+  ];
 }
 
 /**

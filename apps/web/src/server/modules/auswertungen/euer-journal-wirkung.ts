@@ -12,7 +12,14 @@ import {
   type Kontenrahmen,
 } from "@haben/core";
 import type { Db, Tx } from "../../db/index.ts";
-import { type Buchung, offenerPosten, type Verrechnung as RechnungsVerrechnung, type Zeile, zwischenkontoAlsVorsteuer } from "./euer-journal-buchungen.ts";
+import {
+  type Buchung,
+  offenerPosten,
+  ohneVorgetrageneUst,
+  type Verrechnung as RechnungsVerrechnung,
+  type Zeile,
+  zwischenkontoAlsVorsteuer,
+} from "./euer-journal-buchungen.ts";
 import { belegTeilzahlung, uebernommeneZeilen, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { offenerSaldo as offen, rechnungsAnteile } from "./euer-journal-anteile.ts";
 import type { importAnteile } from "./euer-import.ts";
@@ -207,7 +214,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   // (§ 11 EStG). Hier und nicht in euerAusZeilen: Der Anteil einer Zahlung an einer Verbindlichkeit auf 1780 sähe genauso aus.
   if (istUstVerrechnung(kr, b.zeilen)) return summe;
   // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
-  const eigene = zwischenkontoAlsVorsteuer(kr, b.zeilen);
+  const eigene = zwischenkontoAlsVorsteuer(kr, ohneVorgetrageneUst(b));
   const umkehr = b.sourceType === "allocation" && b.reversesId !== null;
   // Rücknahme in derselben EÜR-Zeile: Eine aufgehobene Zahlung ist keine echte Finanzamtserstattung und umgekehrt.
   // Amtliche Anleitung EÜR 2025, Zeilen 18 und 58: https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025

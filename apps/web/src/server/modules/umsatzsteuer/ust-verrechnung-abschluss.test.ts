@@ -80,6 +80,12 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
       satz("umbuchung-ust", a.ust[1900], LAUFEND[kr], 19_000),
       satz("umbuchung-vst", LAUFEND[kr], a.vorsteuer[1900], 7_600),
       satz("umbuchung-vorauszahlung", LAUFEND[kr], a.ustVorauszahlung, 5_000),
+      buchung("vortrag", "2026-01-01", [
+        { account: kr === "SKR03" ? "1545" : "1420", debit: 8_500, credit: 0 },
+        { account: a.bank, debit: 1_500, credit: 0 },
+        { account: "9000", debit: 0, credit: 10_000 },
+      ]),
+      satz("umbuchung-verbindlichkeit", kr === "SKR03" ? "1797" : "3860", LAUFEND[kr], 3_400),
     ]);
   };
 
@@ -107,6 +113,24 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
       expect(vorher.euer.totalAusgaben).toBe(52_600);
       expect(await abweichungenDezember()).toEqual([]);
     }, 30_000);
+
+  it("der Ausgleich eines vorgetragenen offenen Postens stimmt weiterhin mit der DATEV-Formel überein", async () => {
+    await reset("SKR03", "soll", "einzelunternehmen");
+    const a = ACCOUNTS.SKR03;
+    await imports.runExternalImport(
+      actor,
+      {
+        version: 2,
+        source: "kanzlei-vortrag",
+        kontenrahmen: "SKR03",
+        entries: [satz("vortrag", a.forderungen, "9008", 8_500), satz("zahlung", a.bank, a.forderungen, 8_500)],
+        settlements: [{ paymentExternalId: "zahlung", originalExternalId: "vortrag" }],
+      },
+      async () => new Uint8Array(),
+    );
+    expect((await reports.euerForYear(2026)).gewinn).toBe(0);
+    expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
+  });
 
   it("SKR04/soll, Einzelunternehmen: EÜR und Gewinn nach der DATEV-Formel bleiben mit der Umbuchung", async () => {
     await reset("SKR04", "soll", "einzelunternehmen");

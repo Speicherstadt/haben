@@ -55,10 +55,21 @@ describe.each(KONTENRAHMEN)("Verrechnungskonten der Umsatzsteuer (%s)", (kr) => 
   const a = ACCOUNTS[kr];
   const laufend = LAUFEND[kr];
 
-  it("Vorauszahlungen, Sondervorauszahlung, laufendes Jahr, Vorjahr und frühere Jahre", () => {
+  it("erkennt Forderungen und Verbindlichkeiten aus Umsatzsteuer-Vorauszahlungen und ihre Zahlung", () => {
+    const weitere = kr === "SKR03" ? ["1545", "1546", "1797"] : ["1420", "1422", "1425", "3860"];
     const steuer = STEUER_KONTEN[kr];
-    expect(ustVerrechnungskonten(kr)).toEqual([a.ustVorauszahlung, a.sondervorauszahlung, laufend, steuer.ustVorjahr, steuer.ustFruehereJahre]);
-    expect(ustVerrechnungskonten(kr)).toEqual(kr === "SKR03" ? ["1780", "1781", "1789", "1790", "1791"] : ["3820", "3830", "3840", "3841", "3845"]);
+    expect(ustVerrechnungskonten(kr)).toEqual([a.ustVorauszahlung, a.sondervorauszahlung, laufend, steuer.ustVorjahr, steuer.ustFruehereJahre, ...weitere]);
+    const bisher = kr === "SKR03" ? ["1780", "1781", "1789", "1790", "1791"] : ["3820", "3830", "3840", "3841", "3845"];
+    expect(ustVerrechnungskonten(kr)).toEqual([...bisher, ...weitere]);
+    for (const konto of weitere) {
+      expect(istUstVerrechnung(kr, satz(konto, laufend, 500)), konto).toBe(true);
+      expect(euerAusZeilen(kr, satz(konto, a.bank, 500)).zeilen).toEqual({ gezahlteUst: 500 });
+      expect(euerAusZeilen(kr, satz(a.bank, konto, 700)).zeilen).toEqual({ erstatteteUst: 700 });
+      expect(datevFormelKonto(kr, konto)).toBe(true);
+    }
+    const nachbar = kr === "SKR03" ? "1547" : "3861";
+    expect(istUstVerrechnung(kr, satz(nachbar, laufend, 500))).toBe(false);
+    expect(euerZuordnung(kr, nachbar)).toBeNull();
   });
 
   it("Umbuchung von Steuerkonten und Vorauszahlungen auf das laufende Jahr, einzeln und als Sammelbuchung", () => {
