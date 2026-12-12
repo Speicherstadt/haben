@@ -229,7 +229,7 @@ function ZmSenden({ data }: { data: Data }) {
 
 const zeilenZahl = (n: number) => `${n} ${n === 1 ? "Zeile" : "Zeilen"}`;
 
-/** Jeder Versuch über ERiC, danach ein Vermerk der Abgabe außerhalb von Haben */
+/** Ein Vermerk der Abgabe außerhalb von Haben zuerst (wie in der Voranmeldung, bleibt beim Kürzen sichtbar), danach jeder Versuch über ERiC */
 function zmHistory(data: Data): HistoryEntry[] {
   const submissions = data.submissions.map(
     (entry): HistoryEntry => ({
@@ -253,5 +253,5 @@ function zmHistory(data: Data): HistoryEntry[] {
     protocolHref: `/api/protokoll/${data.vermerk.id}`,
     status: { label: "Abgegeben", tone: "ok", detail: formatDate(data.vermerk.filedOn) },
   };
-  return [...submissions, vermerk];
+  return [vermerk, ...submissions];
 }

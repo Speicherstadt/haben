@@ -4,10 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { useId, useState, type FormEvent } from "react";
 import { ElsterSubmit } from "../../../components/ElsterSubmit.tsx";
 import { EricHinweis } from "../../../components/EricHinweis.tsx";
-import { HistoryList, outcomeError, outcomeStatus } from "../../../components/HistoryList.tsx";
+import { HistoryList } from "../../../components/HistoryList.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { ELSTER_KIND_LABEL, elsterNotice, type ElsterKind } from "../../../lib/elster.ts";
+import { elsterNotice, type ElsterKind } from "../../../lib/elster.ts";
 import { formatDate, formatLongDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getLstb, stornoLstbFn, submitLstbFn, vermerkeLstbFn } from "../../../server/functions/lstb.ts";
@@ -16,6 +16,7 @@ import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx"
 import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
+import { ART, lstbHistory } from "./-bescheinigung-verlauf.ts";
 
 /*
  * Personal › Lohnsteuerbescheinigung (§ 41b EStG): je Mitarbeiter und Jahr die Werte aus den festgeschriebenen
@@ -45,8 +46,6 @@ const STATUS: Record<Mitarbeiter["status"], string> = {
   offen: "noch nicht fertig",
   "nicht-unterstuetzt": "nicht unterstützt",
 };
-
-const ART: Record<"neu" | "korrektur" | "storno", string> = { neu: "Bescheinigung", korrektur: "Korrektur", storno: "Stornierung" };
 
 const zahl = (tausendstel: number) => (tausendstel / 1000).toLocaleString("de-DE", { maximumFractionDigits: 3 });
 
@@ -152,21 +151,7 @@ function MitarbeiterKarte({ data, m }: { data: Data; m: Mitarbeiter }) {
       {m.verlauf.length > 0 && (
         <div>
           <h3 style={{ margin: "0 0 4px" }}>Verlauf</h3>
-          <HistoryList
-            label="Verlauf"
-            entries={m.verlauf.map((s) => ({
-              id: s.id,
-              title: ART[s.art],
-              facts: [
-                s.kind === "portal" ? "im ELSTER-Portal übermittelt" : ELSTER_KIND_LABEL[s.kind],
-                s.transferTicket && `Transferticket ${s.transferTicket}`,
-                s.grund && `Grund: ${s.grund}`,
-              ],
-              error: s.kind === "portal" ? undefined : outcomeError(s),
-              // Im Portal übermittelt: vermerkt mit dem Tag laut Protokoll, kein Ergebnis von ERiC
-              status: s.kind === "portal" ? { label: "Abgegeben", tone: "ok", detail: formatDate(s.datum) } : outcomeStatus(s.ok, s.createdAt),
-            }))}
-          />
+          <HistoryList label={`Verlauf ${m.name}`} entries={lstbHistory(m.verlauf)} />
         </div>
       )}
     </section>
