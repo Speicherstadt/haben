@@ -2,6 +2,7 @@ import { TAX_TREATMENTS, vatTerritory } from "@haben/core";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FORMAT_OPTIONEN, VARIANT_TITLE } from "../lib/invoice.ts";
 import type { DraftInput } from "../server/modules/rechnungen/index.ts";
+import { Accordion } from "./Accordion.tsx";
 import { ArbeitskostenField } from "./ArbeitskostenField.tsx";
 import { DeliveryAddressFields } from "./DeliveryAddressFields.tsx";
 import { Field } from "./Field.tsx";
@@ -31,7 +32,7 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
   const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz) ? TERRITORY_HINT_ID : undefined;
   const kurz = abschnitteKurz(editor);
   return (
-    <section className="card editor-abschnitte" style={nachlauf ? { marginBottom: nachlauf } : undefined}>
+    <Accordion style={nachlauf ? { marginBottom: nachlauf } : undefined}>
       {(!quote || bankverbindungen.length > 0) && (
         <EinklappAbschnitt titel="Zahlung" kurz={kurz.zahlung} ebene={2} {...abschnitt("zahlung")}>
           <Raster>
@@ -100,7 +101,7 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
         </Raster>
       </EinklappAbschnitt>
       {anhaenge}
-    </section>
+    </Accordion>
   );
 }
 
