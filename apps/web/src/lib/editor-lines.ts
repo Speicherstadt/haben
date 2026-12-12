@@ -92,9 +92,13 @@ export function lineWithArticle(
   };
 }
 
-/** Der Katalog ersetzt die einzige noch leere Position, sonst hängt er eine neue an. */
+/** In der einzigen leeren Position bleibt die Gliederung stehen. Bei eigenen Eingaben kommt der Artikel dahinter. */
 export function insertCatalogLine(lines: LineState[], line: LineState): LineState[] {
-  return lines.length === 1 && !lines[0]!.description.trim() && !lines[0]!.unitPrice.trim() ? [line] : [...lines, line];
+  const first = lines[0];
+  if (lines.length !== 1 || !first) return [...lines, line];
+  const hasText = [first.description, first.detail, first.itemNumber, first.unitPrice, first.discount].some((value) => value.trim());
+  if (hasText || first.quantity !== "1" || first.arbeitskosten || first.kind) return [...lines, line];
+  return [{ ...line, heading: first.heading, subtotalAfter: first.subtotalAfter, hidePrice: first.hidePrice }];
 }
 
 export function updateEditorLine(line: LineState, patch: Partial<LineState>): LineState {
