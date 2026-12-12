@@ -27,6 +27,7 @@ import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { zeitraumSchritt } from "../../../lib/jahre.ts";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
+import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 
 export const Route = createFileRoute("/_app/lohn/anmeldung/$zeitraum")({
   loader: ({ params }) => {
@@ -88,17 +89,7 @@ function LstaPage() {
       {data.issues.map((issue) => (
         <div key={issue.text} className={`banner ${issue.tone === "info" ? "banner-info" : ""}`} role="status">
           <Icon name={issue.tone === "info" ? "info" : "alert"} />
-          <span>
-            {issue.text}
-            {issue.tone === "error" && issue.text.startsWith("Firmendaten") && (
-              <>
-                {" "}
-                <Link to="/einstellungen" search={{ bereich: "firma" }}>
-                  In den Einstellungen ergänzen
-                </Link>
-              </>
-            )}
-          </span>
+          <span>{issue.companyData ? <FirmendatenFehlen saetze={[issue.text]} /> : issue.text}</span>
         </div>
       ))}
 
