@@ -406,6 +406,28 @@ async function optionalePositionHinzufuegen() {
 
 const positionen = () => page.locator('section[aria-labelledby="lines-heading"]');
 
+test("Abschnitte am Handy: Auskunft bündig unter dem Titel, nichts steht bei 320 px über die Karte (#355)", async () => {
+  await go("/rechnungen/neu");
+  const bezug = await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
+  await bezug.getByLabel("Bestellnummer (optional)").fill("BESTELLUNG-0000000000000000000000000001");
+  await bezug.locator(":scope > details > summary").click();
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 720 });
+  const karte = page.locator(".card.accordion");
+  for (const name of ["Zahlung", "Bestellung und Lieferung", "Rechnungsart, E-Rechnung und Sprache"]) {
+    const kopf = karte.getByRole("region", { name, exact: true }).locator(":scope > details > summary");
+    const [titel, auskunft, rand] = await Promise.all([
+      kopf.getByRole("heading").boundingBox(),
+      kopf.locator(".form-section-kurz").boundingBox(),
+      karte.boundingBox(),
+    ]);
+    expect(Math.round(auskunft!.x), name).toBe(Math.round(titel!.x));
+    expect(titel!.x + titel!.width, name).toBeLessThanOrEqual(rand!.x + rand!.width);
+    expect(auskunft!.x + auskunft!.width, name).toBeLessThanOrEqual(rand!.x + rand!.width);
+  }
+  await page.setViewportSize(vorher);
+});
+
 test("Fokus nach Entfernen und Hinzufügen bleibt in der Liste statt auf der Seite (#355, barrierefreiheit.md)", async () => {
   await go("/rechnungen/neu");
   await bezeichnungFeld(page, 1).fill("Beratung");

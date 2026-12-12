@@ -7,7 +7,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * - „Steuer und Währung“ (Angebot: „Steuer“): Umsatzsteuer, Befreiung, Währung und Kurs, Aufbewahrungshinweis, § 35a EStG
  * - „Bestellung und Lieferung“: Bestell-, Auftrags- und Lieferscheinnummer, Lieferanschrift
  * - „Rechnungsart, E-Rechnung und Sprache“ (Angebot: „Sprache“): Rechnungsart, E-Rechnungsformat, Anhänge in die E-Rechnung, Sprache
- * Darunter eigene eingeklappte Karten: „Zahlungsplan“ (Angebot) und „Anhänge“ (gespeicherter Entwurf).
+ * In derselben Karte (Accordion) zuletzt „Zahlungsplan“ (Angebot) und „Anhänge“ (gespeicherter Entwurf).
  */
 
 /**
