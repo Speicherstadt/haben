@@ -2,6 +2,7 @@ import { BELEGKATEGORIEN, EXPENSE_CATEGORIES, SELF_ASSESSED_TAX_KEYS, formatDeci
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
+import { belegEinordnung, belegEinordnungSchema } from "./beleg-einordnung.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -80,11 +81,8 @@ export const extractionSchema = z.object({
       "Steuerbehandlung nach § 13b, wenn der Beleg sie nennt: eu (EU-Ausland), drittland (Drittes Land), bau (Bauleistung eines Unternehmers in Deutschland), ig_erwerb (Ware aus der EU), sonst null",
     ),
   hinweis: z.string().nullable().describe("Kurzer Hinweis, wenn etwas unklar oder unleserlich ist"),
-  // Beilagen aus dem Postfach (#2353): AGB, Kataloge, Prüfprotokolle … Ältere Antworten ohne das Feld gelten als Beleg
-  keinBeleg: z
-    .boolean()
-    .default(false)
-    .describe("true, wenn das Dokument gar kein Beleg über eine Ausgabe ist, etwa AGB, Angebot, Katalog oder Prüfprotokoll; der Grund steht dann in hinweis"),
+  // Beilagen und Vertragsbestätigungen (#2353, #3007): Ältere Antworten ohne die Felder gelten als Beleg
+  ...belegEinordnungSchema,
 });
 
 /** Antwort nach dem Schema; die Felder mit Vorgabe (IBAN-Vorschlag) dürfen fehlen */
@@ -150,7 +148,7 @@ Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller im EU-Ausland, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU, bau bei einem Rechnungssteller in Deutschland, der eine Bauleistung abrechnet (Hinweis auf § 13b UStG, etwa Montage, Einbau, Abbruch oder Reparatur an einem Gebäude). Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
 Beschreibe Unklarheiten kurz im Feld hinweis.
-Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat.`;
+Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Kündigt ein Anschreiben nur eine künftige Zahlung an (Abschlag, Rate, Vorschreibung) und rechnet keine Leistung ab, etwa eine Vertragsbestätigung, ein Willkommensschreiben oder ein Abschlagsplan, dann setze kuenftigeForderung auf true; eine Abschlagsrechnung mit eigener Rechnungsnummer und Rechnungsdatum ist dagegen ein Beleg. Eine Vertrags-, Kunden-, Zähler- oder Geschäftsnummer ist keine Rechnungsnummer: Setze rechnungsnummer nur, wenn der Beleg sie als Rechnungsnummer druckt, sonst null und die Nummer in vertragsnummer; das Datum eines Anschreibens ist kein Belegdatum. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat.`;
 
 /** Anfang des Hinweises am Beleg, wenn die KI ein Dokument nicht für einen Beleg hält (#2353) */
 export const KEIN_BELEG_HINWEIS = "Laut KI kein Beleg";
@@ -278,6 +276,8 @@ function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, sum: Cents, an
 /** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
 export function toFields(extraction: Extraction): ExtractedFields {
   const warnings: string[] = [];
+  // Beleg oder nicht (#2353, #3007): Vertragsbestätigung ohne Rechnungsnummer ist keiner, Vertragsnummer keine Rechnungsnummer
+  const { keinBeleg, rechnungsnummer } = belegEinordnung(extraction);
   // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
   const belegSign = extraction.istGutschrift ? -1 : 1;
   // „€“ oder „Euro“ statt des Codes ist trotzdem Euro
@@ -333,7 +333,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
   if (rueckfall) warnings.push(rueckfall);
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
-  if (!extraction.keinBeleg && hinweis) warnings.push(hinweis);
+  if (!keinBeleg && hinweis) warnings.push(hinweis);
   // Belegzeilen (#1975): nur übernehmen, wenn jede Zeile lesbar ist und die Summen je Steuersatz zur ausgewiesenen
   // Summe passen. Sonst bliebe eine Aufteilung stehen, die dem Beleg widerspricht; dann gilt weiter die Summe je Satz.
   const zeilen: { description: string; taxRate: 1900 | 700 | 0; net: Cents }[] = [];
@@ -378,7 +378,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
   return {
     supplierName: extraction.lieferant?.trim().slice(0, 200) ?? "",
     supplierUstId,
-    invoiceNumber: extraction.rechnungsnummer?.trim().slice(0, 100) ?? "",
+    invoiceNumber: rechnungsnummer,
     documentDate: isoDate(extraction.belegdatum),
     dueDate: isoDate(extraction.faelligAm),
     serviceFrom: isoDate(extraction.leistungVon ?? null),
@@ -391,10 +391,10 @@ export function toFields(extraction: Extraction): ExtractedFields {
     // Mit dem Vorzeichen, das die Beträge ergeben (#2485); ohne Beträge das des Belegkopfs. `mitVorzeichen`, damit
     // ein Gesamtbetrag von 0 nicht als −0 herauskommt.
     statedGross: gross === null ? null : mitVorzeichen(gross, sum === 0 ? belegSign : Math.sign(sum)),
-    keinBeleg: extraction.keinBeleg ?? false,
+    keinBeleg,
     // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
     // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener
     // Ausgangsrechnungen braucht Nummer und Betrag. Hinweise des Anbieters zur Eingabe (gekürztes PDF) stellt extractDocument davor
-    warnings: extraction.keinBeleg ? [hinweis ? `${KEIN_BELEG_HINWEIS}: ${hinweis}` : KEIN_BELEG_HINWEIS] : warnings,
+    warnings: keinBeleg ? [hinweis ? `${KEIN_BELEG_HINWEIS}: ${hinweis}` : KEIN_BELEG_HINWEIS] : warnings,
   };
 }

@@ -73,13 +73,21 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
 
   /** Liste, Schnellsuche und Detailseite lesen dieselbe Regel; weichen sie ab, ist keinBeleg undefined */
   async function stand(id: string) {
-    const [doc] = await sql<{ extraction_error: string | null; gross: number }[]>`select extraction_error, gross from documents where id = ${id}`;
+    const [doc] = await sql<
+      { extraction_error: string | null; gross: number; invoice_number: string | null }[]
+    >`select extraction_error, gross, invoice_number from documents where id = ${id}`;
     const kategorien = ((await positionen.positionenJeBeleg([id])).get(id) ?? []).map((p) => p.category);
     const inListe = (await liste.listDocuments()).find((d) => d.id === id)?.keinBeleg;
     const inSuche = (await suche.searchDocuments({ id })).hits[0]?.keinBeleg;
     const amBeleg = await keinBeleg.keinBelegLautKi(id);
     const einig = inListe === inSuche && inSuche === amBeleg;
-    return { hinweis: doc?.extraction_error ?? null, brutto: doc?.gross, kategorien, keinBeleg: einig ? inListe : undefined };
+    return {
+      hinweis: doc?.extraction_error ?? null,
+      brutto: doc?.gross,
+      rechnungsnummer: doc?.invoice_number ?? null,
+      kategorien,
+      keinBeleg: einig ? inListe : undefined,
+    };
   }
 
   it("eine Beilage bekommt weder Beträge noch Kategorie, den Grund im Hinweis und steht unter „Kein Beleg“", async () => {
@@ -95,6 +103,57 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(gefiltert.map((d) => d.id)).toEqual([agb.id]);
     // Er bleibt ungebucht und zählt weiter zu „zu prüfen“
     expect(anzahl).toMatchObject({ offen: 1, keinBeleg: 1 });
+  });
+
+  it("eine Vertragsbestätigung mit Abschlag ist kein Beleg: kein Betrag, kein Datum, keine Rechnungsnummer (#3007)", async () => {
+    await firma();
+    // Der Versorger bestätigt den Vertrag und kündigt den ersten Abschlag an; eine Rechnung ist das nicht
+    const bestaetigung = await hochladen(
+      {
+        ...antwort(false, "Vertragsbestätigung mit Abschlagsinformation, keine Rechnung."),
+        kuenftigeForderung: true,
+        belegdatum: "2026-01-24",
+        brutto: "77.00",
+        betraege: [{ steuersatz: "19" as const, netto: "64.71", steuer: "12.29" }],
+        rechnungsnummer: "408 416 568 579 201 50",
+        vertragsnummer: "40841656857920150",
+      },
+      "vertragsbestaetigung.jpg",
+    );
+
+    expect(bestaetigung.hinweis).toBe("Laut KI kein Beleg: Vertragsbestätigung mit Abschlagsinformation, keine Rechnung.");
+    // Der Abschlag ist eine künftige Forderung: weder Ausgabe noch Rechnungsnummer, das Datum des Anschreibens fällt weg
+    expect(bestaetigung.brutto).toBe(0);
+    expect(bestaetigung.kategorien).toEqual([]);
+    expect(bestaetigung.rechnungsnummer).toBe("");
+    expect(bestaetigung.keinBeleg).toBe(true);
+    const { documents: gefiltert } = await liste.belegliste({ status: "kein-beleg" }, "SKR03");
+    expect(gefiltert.map((d) => d.id)).toEqual([bestaetigung.id]);
+  });
+
+  it("eine Abschlagsrechnung mit eigener Rechnungsnummer bleibt ein Beleg (#3007)", async () => {
+    await firma();
+    // Derselbe angekündigte Betrag, aber als Rechnung mit Nummer, Datum und Leistung: die wird gebucht
+    const abschlag = await hochladen(
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "2026-0815", vertragsnummer: "408 416 568" },
+      "abschlagsrechnung.jpg",
+    );
+
+    expect(abschlag.keinBeleg).toBe(false);
+    expect(abschlag.rechnungsnummer).toBe("2026-0815");
+    expect(abschlag.brutto).toBe(11_900);
+    expect(abschlag.kategorien).toEqual(["edv"]);
+  });
+
+  it("der Mietvertrag ohne jeden Betrag bleibt kein Beleg (#3007, Gegenprobe)", async () => {
+    await firma();
+    const mietvertrag = await hochladen({ ...antwort(true, "Mietvertrag ohne Beträge."), betraege: [], brutto: null }, "mietvertrag.jpg");
+
+    expect(mietvertrag.hinweis).toBe("Laut KI kein Beleg: Mietvertrag ohne Beträge.");
+    expect(mietvertrag.brutto).toBe(0);
+    expect(mietvertrag.kategorien).toEqual([]);
+    expect(mietvertrag.rechnungsnummer).toBe("");
+    expect(mietvertrag.keinBeleg).toBe(true);
   });
 
   it("Hinweise zu den verworfenen Beträgen und zur Währung fallen weg, nur der Grund bleibt", async () => {
