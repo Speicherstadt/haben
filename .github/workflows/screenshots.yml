@@ -9,7 +9,7 @@ on:
 
 jobs:
   screenshots:
-    uses: firsttris/workflows/.github/workflows/screenshots.yml@0fafafea8bbece56ee50b4ae9e6871d114847fd4 # firsttris/workflows#57
+    uses: firsttris/workflows/.github/workflows/screenshots.yml@b46ff7992ac7cae96fb700fa2d1d9ed8a3c80656 # firsttris/workflows#57
     with:
       lockfile: bun.lock
       bun: true
@@ -32,5 +32,7 @@ jobs:
       commit-message: Screenshots erneuert
     # Wie in bump.yml: das Ruleset auf main lehnt Pushes mit dem GITHUB_TOKEN ab, der Deploy Key
     # steht auf seiner Bypass-Liste. Der Commit mit den Bildern startet dann die CI auf main.
+    secrets:
+      BUMP_DEPLOY_KEY: ${{ secrets.BUMP_DEPLOY_KEY }}
     permissions:
       contents: write
