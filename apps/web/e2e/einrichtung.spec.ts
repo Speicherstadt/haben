@@ -156,7 +156,7 @@ test("Auftragsbestätigungen lassen sich ohne die Angebote ausblenden", async ()
   const karte = page.getByRole("region", { name: "Bereiche im Menü" });
   const verkauf = karte.getByRole("checkbox", { name: "Verkauf", exact: true });
   const auftragsbestaetigungen = karte.getByRole("checkbox", { name: "Auftragsbestätigungen", exact: true });
-  await expect(auftragsbestaetigungen).toHaveAccessibleDescription("Blendet auch die Lieferscheine und die Knöpfe am Angebot aus");
+  await expect(auftragsbestaetigungen).toHaveAccessibleDescription("Blendet auch die Knöpfe am Angebot aus");
   await auftragsbestaetigungen.uncheck();
   await expect(page.getByText("Auftragsbestätigungen ist ausgeblendet.")).toBeVisible();
   // Nur ein Teil der Gruppe ist ausgeblendet: Der Schalter der Gruppe steht halb

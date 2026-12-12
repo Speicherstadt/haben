@@ -49,15 +49,7 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
           <legend className="visually-hidden">Vorlage {index + 1}</legend>
           <div className="actions" style={{ alignItems: "end" }}>
             <Field label="Name der Vorlage" style={{ flex: "1 1 12em" }}>
-              {(control) => (
-                <input
-                  {...control}
-                  value={item.name}
-                  maxLength={60}
-                  onChange={(e) => update(item.key, { name: e.target.value })}
-                  aria-invalid={!item.name.trim()}
-                />
-              )}
+              {(control) => <input {...control} value={item.name} maxLength={60} onChange={(e) => update(item.key, { name: e.target.value })} />}
             </Field>
             <button type="button" className="btn btn-danger" onClick={() => setItems((prev) => prev.filter((i) => i.key !== item.key))}>
               Vorlage entfernen

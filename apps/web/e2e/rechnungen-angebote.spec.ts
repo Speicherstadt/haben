@@ -290,6 +290,37 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await expect(page.getByLabel("Diese Lieferung Position 1")).toHaveValue("16");
 });
 
+test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse (#2927)", async () => {
+  // Stand aus dem Test davor: LS-001 ersetzt, LS-002 storniert, ein Entwurf zu AB-001
+  await go("/");
+  const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
+  await nav.getByRole("link", { name: "Lieferscheine", exact: true }).click();
+  await page.waitForURL(/\/lieferscheine$/);
+  await expect(nav.getByRole("link", { name: "Lieferscheine", exact: true })).toHaveAttribute("aria-current", "page");
+  const tabelle = page.getByRole("table", { name: "Lieferscheine" });
+  const zeile = (name: RegExp | string) => tabelle.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
+  // Der Entwurf zuerst, dann absteigend nach Nummer
+  await expect(tabelle.getByRole("rowheader")).toHaveText(["Ohne Nummer", /^LS-\d{4}-002$/, /^LS-\d{4}-001$/]);
+  await expect(zeile("Ohne Nummer")).toContainText("Entwurf");
+  await expect(zeile(/^LS-\d{4}-002$/)).toContainText("Storniert");
+  await expect(zeile(/^LS-\d{4}-001$/)).toContainText("Ersetzt");
+  await expect(zeile(/^LS-\d{4}-001$/).getByRole("link", { name: /^AB-\d{4}-001$/ })).toBeVisible();
+
+  const filter = page.getByRole("search", { name: "Lieferscheine filtern" });
+  await filter.getByRole("searchbox", { name: "Lieferscheine durchsuchen" }).fill("002");
+  await expect(filter.getByRole("status")).toHaveText("1 von 3 Lieferscheinen");
+  await expect(page).toHaveURL(/[?&]suche=002/);
+  // Neu geladen bleibt die Suche aus der Adresse
+  await gehe(page, new URL(page.url()).pathname + new URL(page.url()).search);
+  await expect(tabelle.getByRole("rowheader")).toHaveText([/^LS-\d{4}-002$/]);
+  await zeile(/^LS-\d{4}-002$/)
+    .getByRole("link", { name: /^LS-/ })
+    .click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-002$/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Lieferscheine", exact: true })).toHaveAttribute("aria-current", "page");
+});
+
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
   const angebot = await firstLink(page, "/angebote", /^\/angebote\/[0-9a-f-]{36}$/);
   expect(angebot).not.toBeNull();
@@ -1202,7 +1233,7 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
-  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein" }).getAttribute("href"))!);
+  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein", exact: true }).getAttribute("href"))!);
   expect(lieferschein.headers()["content-type"]).toBe("application/pdf");
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
