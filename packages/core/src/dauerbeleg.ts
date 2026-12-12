@@ -152,13 +152,13 @@ export function folgeTermin(termin: string, vorlage: Pick<DauerbelegTermine, "re
 
 /** Die nächsten Termine für die Vorschau, höchstens bis zum Enddatum */
 export function vorschauTermine(vorlage: DauerbelegTermine, anzahl: number): string[] {
-  return termineAb(vorlage.nextDate, vorlage, anzahl);
-}
-
-/** Bis zu `anzahl` Termine ab `termin`, höchstens bis zum Enddatum; die Vorschau zeigt wenige, so bleibt die Tiefe klein */
-function termineAb(termin: string, vorlage: DauerbelegTermine, anzahl: number): string[] {
-  const weiter = anzahl > 0 && (!vorlage.endDate || termin <= vorlage.endDate);
-  return weiter ? [termin, ...termineAb(folgeTermin(termin, vorlage), vorlage, anzahl - 1)] : [];
+  const termine: string[] = [];
+  let termin = vorlage.nextDate;
+  while (termine.length < anzahl && (!vorlage.endDate || termin <= vorlage.endDate)) {
+    termine.push(termin);
+    termin = folgeTermin(termin, vorlage);
+  }
+  return termine;
 }
 
 /**
@@ -166,8 +166,9 @@ function termineAb(termin: string, vorlage: DauerbelegTermine, anzahl: number): 
  * Haben nicht an (etwa mietfreie Monate); wer sie doch will, setzt den nächsten Termin zurück.
  */
 export function terminAbStichtag(vorlage: Pick<DauerbelegTermine, "nextDate" | "recurrence" | "anchorDay">, stichtag: string): string {
-  // Höchstens 1200 Folgetermine (monatlich 100 Jahre), falls der Stichtag nie erreicht wird; ab dem Stichtag bleibt der Termin stehen
-  return Array.from({ length: 1200 }).reduce<string>((termin) => (termin < stichtag ? folgeTermin(termin, vorlage) : termin), vorlage.nextDate);
+  let termin = vorlage.nextDate;
+  for (let i = 0; termin < stichtag && i < 1200; i++) termin = folgeTermin(termin, vorlage);
+  return termin;
 }
 
 /** Fällig am: Termin plus Zahlungsziel in Tagen (0 = am Termin) */

@@ -41,14 +41,17 @@ function abschnittsende(von: string, k: number): string {
 }
 
 /**
- * Enden der Monatsabschnitte ab dem `k`-ten bis zum ersten, der `bis` erreicht, höchstens bis zum Abschnitt
- * MAX_TEILLEISTUNGEN_13B + 1: Mehr braucht keine Prüfung, eine längere Liste heißt schon „zu viele“. Die Rekursion ist
- * deshalb höchstens 61 tief und rechnet nur die Abschnitte, die es gibt.
+ * Enden der Monatsabschnitte bis zum ersten, der `bis` erreicht, höchstens MAX_TEILLEISTUNGEN_13B + 1: Mehr braucht keine
+ * Prüfung, eine längere Liste heißt schon „zu viele“.
  */
-function abschnittsendenBis(von: string, bis: string, k = 1): string[] {
-  const ende = abschnittsende(von, k);
-  // Vergleich der Schreibweise JJJJ-MM-TT
-  return ende >= bis || k > MAX_TEILLEISTUNGEN_13B ? [ende] : [ende, ...abschnittsendenBis(von, bis, k + 1)];
+function abschnittsendenBis(von: string, bis: string): string[] {
+  const enden: string[] = [];
+  for (let k = 1; ; k += 1) {
+    const ende = abschnittsende(von, k);
+    enden.push(ende);
+    // Vergleich der Schreibweise JJJJ-MM-TT
+    if (ende >= bis || k > MAX_TEILLEISTUNGEN_13B) return enden;
+  }
 }
 
 /**

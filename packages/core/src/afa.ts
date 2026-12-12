@@ -351,12 +351,15 @@ export function depreciationSchedule(asset: ScheduleAsset, untilYear?: number): 
     const isDisposal = disposalYear === year && asset.method !== "sammelposten";
     return { year, opening, addition, depreciation, disposal: isDisposal ? remaining : 0, closing: isDisposal ? 0 : remaining };
   };
-  // Jedes Jahr beginnt beim Buchwert am Ende des Vorjahres; planEnds endet spätestens 2200, so bleibt die Tiefe klein
-  const rowsFrom = (year: number, opening: Cents): ScheduleYear[] => {
-    const row = yearRow(year, opening);
-    return planEnds(row.closing, memo, year, disposalYear, untilYear) ? [row] : [row, ...rowsFrom(year + 1, row.closing)];
-  };
-  return rowsFrom(firstYear, asset.opening ? asset.opening.bookValue : 0);
+  const rows: ScheduleYear[] = [];
+  // Jedes Jahr beginnt beim Buchwert am Ende des Vorjahres
+  let bookValue = asset.opening ? asset.opening.bookValue : 0;
+  for (let year = firstYear; ; year++) {
+    const row = yearRow(year, bookValue);
+    rows.push(row);
+    if (planEnds(row.closing, memo, year, disposalYear, untilYear)) return rows;
+    bookValue = row.closing;
+  }
 }
 
 /** Kumulierte Abschreibung bis zum Ende eines Jahres, nach Monaten bzw. Jahren seit `start` (Anschaffung bzw. Übernahme) */

@@ -11,12 +11,6 @@ export function planEnds(closing: Cents, memo: Cents, year: number, disposalYear
   return closing <= memo && disposalYear === null && year >= (untilYear ?? year);
 }
 
-/** AfA eines Jahres vor der Begrenzung auf den Buchwert, und ob die degressive AfA ab diesem Jahr linear ist */
-interface YearAmount {
-  amount: Cents;
-  linear: boolean;
-}
-
 /**
  * Degressive und Elektro-AfA, Jahr für Jahr vom Buchwert aus.
  * - Degressiv: Satz × Buchwert am Jahresanfang × Monate / 12, im Anschaffungs- und im Abgangsjahr zeitanteilig
@@ -36,6 +30,7 @@ export function stepSchedule(
   const disposalMonth = asset.disposalDate ? monthIndex(asset.disposalDate) : null;
   const disposalYear = asset.disposalDate ? Number(asset.disposalDate.slice(0, 4)) : null;
   const memo = asset.memoValue ? MEMO_VALUE : 0;
+  let switched = false;
   const specialEntries = new Map(asset.specialDepreciation?.filter(({ amount }) => amount > 0).map(({ year, amount }) => [year, amount]));
   const hasSpecialDepreciation = specialEntries.size > 0;
   const endYear = acquisitionYear + 4;
@@ -47,48 +42,57 @@ export function stepSchedule(
     const months = disposalYear === year ? disposalMonth! - year * 12 + 1 : 12;
     return Math.round((planned * months) / 12);
   };
-  // `linear`: schon in einem früheren Jahr zur linearen gewechselt, danach nie zurück (§ 7 Abs. 3 EStG)
-  const degressive = (year: number, available: Cents, linear: boolean): YearAmount => {
+  const degressive = (year: number, available: Cents): Cents => {
     const firstMonth = Math.max(year * 12, monthIndex(start));
     const months = Math.min(year * 12 + 11, disposalMonth ?? Infinity) - firstMonth + 1;
     const remaining = asset.usefulLifeMonths! - (firstMonth - monthIndex(asset.acquisitionDate));
-    if (months <= 0) return { amount: 0, linear };
-    if (remaining <= months) return { amount: available - memo, linear };
+    if (months <= 0) return 0;
+    if (remaining <= months) return available - memo;
     const linearAmount = Math.round((available * months) / remaining);
     const degressiveAmount = Math.round((available * asset.degressiveRate! * months) / 120_000);
-    const switched = linear || (asset.linearFromYear != null && year >= asset.linearFromYear) || linearAmount >= degressiveAmount;
-    if (!switched) return { amount: degressiveAmount, linear: false };
+    if (!switched && ((asset.linearFromYear != null && year >= asset.linearFromYear) || linearAmount >= degressiveAmount)) switched = true;
+    if (!switched) return degressiveAmount;
     // Eine Sonder-AfA verändert die lineare Bemessungsgrundlage erst nach dem Begünstigungszeitraum.
-    return { amount: hasSpecialDepreciation ? (regularPlan.find((row) => row.year === year)?.depreciation ?? 0) : linearAmount, linear: true };
+    return hasSpecialDepreciation ? (regularPlan.find((row) => row.year === year)?.depreciation ?? 0) : linearAmount;
   };
-  const amount = (year: number, available: Cents, linear: boolean): YearAmount =>
-    asset.method === "elektro" ? { amount: elektro(year, available), linear } : degressive(year, available, linear);
+  const amount = asset.method === "elektro" ? elektro : degressive;
 
-  // Jedes Jahr beginnt beim Buchwert am Ende des Vorjahres; planEnds endet spätestens 2200, so bleibt die Tiefe klein
-  const rowsFrom = (year: number, bookValue: Cents, linear: boolean): ScheduleYear[] => {
+  const rows: ScheduleYear[] = [];
+  let bookValue = asset.opening ? asset.opening.bookValue : 0;
+  for (let year = firstYear; ; year++) {
     // § 7a Abs. 9 EStG: https://www.gesetze-im-internet.de/estg/__7a.html
     if (hasSpecialDepreciation && year > endYear) {
-      const opening = { date: `${year}-01-01`, bookValue };
-      return regularSchedule({ ...asset, method: "linear", degressiveRate: null, linearFromYear: null, specialDepreciation: undefined, opening }, untilYear);
+      rows.push(
+        ...regularSchedule(
+          {
+            ...asset,
+            method: "linear",
+            degressiveRate: null,
+            linearFromYear: null,
+            specialDepreciation: undefined,
+            opening: { date: `${year}-01-01`, bookValue },
+          },
+          untilYear,
+        ),
+      );
+      break;
     }
     const addition = !asset.opening && year === firstYear ? asset.cost : 0;
-    const available = bookValue + addition;
-    const regular = amount(year, available, linear);
-    const depreciation = Math.max(0, Math.min(regular.amount, available - memo));
+    const opening = bookValue;
+    const available = opening + addition;
+    const depreciation = Math.max(0, Math.min(amount(year, available), available - memo));
     // Die degressive AfA des Folgejahres beginnt beim geminderten Buchwert (§ 7 Abs. 2 Satz 2 EStG).
     const specialDepreciation = specialEntries.get(year) ?? 0;
     specialEntries.delete(year);
     if (specialDepreciation > 0 && specialDepreciation > available - depreciation - memo)
       throw new AssetError("Sonder-AfA überschreitet den verfügbaren Buchwert");
     const remaining = available - depreciation - specialDepreciation;
-    const isDisposal = disposalYear === year;
-    const disposal = isDisposal ? remaining : 0;
-    const closing = isDisposal ? 0 : remaining;
-    const row = { year, opening: bookValue, addition, depreciation, disposal, closing, ...(hasSpecialDepreciation ? { specialDepreciation } : {}) };
-    return planEnds(closing, memo, year, disposalYear, untilYear) ? [row] : [row, ...rowsFrom(year + 1, closing, regular.linear)];
-  };
-
-  const rows = rowsFrom(firstYear, asset.opening ? asset.opening.bookValue : 0, false);
+    const disposal = disposalYear === year ? remaining : 0;
+    const closing = remaining - disposal;
+    rows.push({ year, opening, addition, depreciation, disposal, closing, ...(hasSpecialDepreciation ? { specialDepreciation } : {}) });
+    bookValue = closing;
+    if (planEnds(closing, memo, year, disposalYear, untilYear)) break;
+  }
   if (specialEntries.size > 0) throw new AssetError("Für die Sonder-AfA fehlt im angegebenen Wirtschaftsjahr ein verfügbarer Buchwert");
   return rows;
 }

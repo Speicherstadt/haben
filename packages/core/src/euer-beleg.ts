@@ -227,15 +227,17 @@ function kumulierteWirkungen(
   leer: DocumentEuerEffect,
   anpassen: (effect: DocumentEuerEffect, event: DocumentEuerEvent) => DocumentEuerEffect = (effect) => effect,
 ): Map<string, DocumentEuerEffect> {
-  return events.reduce(
-    ({ paid, recorded, result }, event) => {
-      const kumuliert = paid + event.paid;
-      const original = event.reversesId ? result.get(event.reversesId) : undefined;
-      const effect = anpassen(original ? addDocumentEffects(leer, original, -1) : addDocumentEffects(ziel(kumuliert), recorded, -1), event);
-      return { paid: kumuliert, recorded: addDocumentEffects(recorded, effect), result: result.set(event.id, effect) };
-    },
-    { paid: 0, recorded: leer, result: new Map<string, DocumentEuerEffect>() },
-  ).result;
+  const result = new Map<string, DocumentEuerEffect>();
+  let paid = 0;
+  let recorded = leer;
+  for (const event of events) {
+    paid += event.paid;
+    const original = event.reversesId ? result.get(event.reversesId) : undefined;
+    const effect = anpassen(original ? addDocumentEffects(leer, original, -1) : addDocumentEffects(ziel(paid), recorded, -1), event);
+    result.set(event.id, effect);
+    recorded = addDocumentEffects(recorded, effect);
+  }
+  return result;
 }
 
 const LEERE_WIRKUNG: DocumentEuerEffect = { expenses: [], vorsteuer: 0, bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, privateUst: 0 };
