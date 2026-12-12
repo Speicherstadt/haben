@@ -152,10 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
   it("eine zu kurze Vertragsnummer trägt die Entscheidung nicht: die fremde Nummer bleibt eine Rechnungsnummer (#3011, Gegenprobe)", async () => {
     await firma();
     // Drei Stellen sind kein Merkmal, damit beginnt fast jede Nummer; die Mindestlänge hält die Präfix-Regel zurück
-    const fremd = await hochladen(
-      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088", vertragsnummer: "042" },
-      "fremde-nummer.jpg",
-    );
+    const fremd = await hochladen({ ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088", vertragsnummer: "042" }, "fremde-nummer.jpg");
 
     expect(fremd.keinBeleg).toBe(false);
     expect(fremd.rechnungsnummer).toBe("042 771 088");

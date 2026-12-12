@@ -4,9 +4,8 @@ import { EXTRACTION_INSTRUCTIONS } from "./extraction-schema.ts";
 /*
  * Der Auftrag an die Auslesung für die Nummer eines Anschreibens (#3007, TF3 von #3011). Ein Versorger druckt in einem
  * Anschreiben eine Referenz, die er selbst „Rechnungsnummer“ nennt, und daneben die Vertragsnummer; eine Rechnung ist
- * das Schreiben nicht. Die Einordnung kann es nicht auffangen: `belegEinordnung` lässt eine künftige Forderung nur dann
- * als „kein Beleg“ durch, wenn die Rechnungsnummer leer oder die Vertragsnummer ist, und die gelesene Nummer ist länger.
- * Also muss die Auslesung sie weglassen. Gemessen am 12.12.2026 an einem solchen Schreiben, je drei Läufe durch
+ * das Schreiben nicht. Seit Weg B (#3011) fängt `belegEinordnung` den Fall auch selbst auf, solange die gedruckte Referenz
+ * mit der Vertragsnummer beginnt; der Satz an die Auslesung bleibt trotzdem, damit die Nummer nicht erst gelesen wird. Gemessen am 12.12.2026 an einem solchen Schreiben, je drei Läufe durch
  * `extractDocument` mit demselben Modell: vorher kam die 20-stellige Nummer zurück (die ersten neun Ziffern sind die
  * Vertragsnummer) dazu Belegdatum 24.01.2026, Status „zu prüfen“; mit dem Satz unten null und Status „kein Beleg“.
  * Dieser Test hält den Satz fest, nicht die Antwort des Modells — die hängt am eingerichteten Dienst.
