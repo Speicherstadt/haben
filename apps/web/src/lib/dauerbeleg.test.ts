@@ -535,7 +535,7 @@ describe("Platzhalter am Feld (#355)", () => {
   });
 
   it("ohne gültigen Termin nur die Namen", () => {
-    for (const termin of ["", "15.01.2027", "2027-13-45"]) {
+    for (const termin of ["", "15.01.2027", "2027-13-45", "2027-02-29"]) {
       expect(dauerbelegPlatzhalter(termin)[0]!.items.map((item) => [item.key, item.value])).toEqual([
         ["monat", undefined],
         ["jahr", undefined],

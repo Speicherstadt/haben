@@ -14,8 +14,8 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 /** Alle Namen, die die Ersetzung im Beleg kennt: Was nur das Angebot hat, setzt sie in der Rechnung leer ein und umgekehrt */
 export const BELEG_NAMEN = Object.keys(BELEG_PLATZHALTER);
 
-// Eine Gruppe; ihr Name sagt wie in den Textbausteinen, dass der Serienlauf sie einsetzt
-const SERIE_ZEITRAUM: PlaceholderGroup = { ...placeholderGroups(RECURRING_PLACEHOLDERS)[0]!, label: "Wiederkehrende Rechnung" };
+/** Die Platzhalter des Zeitraums als eine Gruppe; ihr Name sagt in Serie und Textbausteinen, dass der Serienlauf sie einsetzt */
+export const SERIE_ZEITRAUM: PlaceholderGroup = { ...placeholderGroups(RECURRING_PLACEHOLDERS)[0]!, label: "Wiederkehrende Rechnung" };
 
 /**
  * Kopf- und Fußtext der Serie: die Platzhalter der Rechnung, die beim Festschreiben gelten, und die des Zeitraums, die der

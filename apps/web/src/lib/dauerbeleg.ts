@@ -1,5 +1,6 @@
 import { type Allocation, dauerbelegText, flaechenTeile, formatDecimal, parseEuro, PRIVATENTNAHME, RECURRING_PLACEHOLDERS } from "@haben/core";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
+import { parseIso } from "./date-input.ts";
 import { aendereBetragszeile, betragszeileAus, type Betragszeile } from "./betragszeile.ts";
 import { flaecheAlsAllocation, LEERE_FLAECHE, type FlaecheText } from "./flaeche.ts";
 import { type PlaceholderGroup, placeholderGroups } from "./placeholders.ts";
@@ -20,7 +21,7 @@ export function dauerbelegFormData(id: string | null, values: DauerbelegValues, 
 export function dauerbelegPlatzhalter(termin: string): PlaceholderGroup[] {
   // Bezug ist allein der Termin: {zeitraum} ist immer dessen Monat, nie ein Quartal oder eine Woche wie in der Rechnung
   const katalog = { ...RECURRING_PLACEHOLDERS, zeitraum: { ...RECURRING_PLACEHOLDERS.zeitraum, description: "Monat des Termins, z. B. November 2026" } };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(termin) || Number.isNaN(Date.parse(termin))) return placeholderGroups(katalog);
+  if (!parseIso(termin)) return placeholderGroups(katalog);
   const werte = Object.fromEntries(Object.keys(katalog).map((name) => [name, dauerbelegText(`{${name}}`, termin)]));
   return placeholderGroups(katalog, werte);
 }
