@@ -39,6 +39,7 @@ export function verteileVorsteuer(
       idx.map((i) => lines[i]!.net),
     );
     const begrenzt = idx.map((i, k) => Math.min(Math.max(nachNetto[k]!, Math.min(0, lines[i]!.tax)), Math.max(0, lines[i]!.tax)));
+    // let: Jede Position bekommt höchstens den nach den vorherigen Positionen noch offenen Steuerbetrag.
     let rest = tax - begrenzt.reduce((a, b) => a + b, 0);
     for (const [k, i] of idx.entries()) {
       if (!rest) break;
