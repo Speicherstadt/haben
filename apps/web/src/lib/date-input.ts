@@ -105,7 +105,7 @@ export function ohneZusatz(name: string): string {
  * mit dem Grund), sonst ein Wert außerhalb der Grenzen. Ohne Beispiel: Das Feld zeigt die Form TT.MM.JJJJ schon.
  */
 export function inputError(draft: string | null, value: string, min: string | undefined, max: string | undefined, feld = "Datum"): string | null {
-  if (draft !== null && parseDateInput(draft) === null) return nonexistentDate(draft) ?? `${feld} ist kein gültiges Datum.`;
+  if (draft !== null && parseDateInput(draft) === null) return nonexistentDate(draft) ?? `${feld} muss ein Datum in der Form TT.MM.JJJJ sein.`;
   return boundsError(value, min, max, feld);
 }
 

@@ -98,8 +98,8 @@ describe("Fehler am Feld", () => {
   });
 
   it("meldet getippten Text, der kein Tag ist, vor den Grenzen", () => {
-    expect(inputError("abc", "", "2026-01-01", "2026-12-31")).toBe("Datum ist kein gültiges Datum.");
-    expect(inputError("abc", "", "2026-01-01", "2026-12-31", "Leistungsdatum")).toBe("Leistungsdatum ist kein gültiges Datum.");
+    expect(inputError("abc", "", "2026-01-01", "2026-12-31")).toBe("Datum muss ein Datum in der Form TT.MM.JJJJ sein.");
+    expect(inputError("abc", "", "2026-01-01", "2026-12-31", "Leistungsdatum")).toBe("Leistungsdatum muss ein Datum in der Form TT.MM.JJJJ sein.");
     expect(inputError(null, "2027-01-01", "2026-01-01", "2026-12-31", "Leistungsdatum")).toBe(
       "Leistungsdatum muss zwischen dem 01.01.2026 und dem 31.12.2026 liegen.",
     );
@@ -116,7 +116,7 @@ describe("Fehler am Feld", () => {
     expect(fehler("29.02.2026")).toBe("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
     expect(fehler("12.13.2026")).toBe("Den 12.13.2026 gibt es nicht, ein Jahr hat 12 Monate.");
     expect(fehler("00.04.2026")).toBe("Den 00.04.2026 gibt es nicht.");
-    expect(fehler("31.04.26")).toBe("Datum ist kein gültiges Datum.");
+    expect(fehler("31.04.26")).toBe("Datum muss ein Datum in der Form TT.MM.JJJJ sein.");
   });
 });
 

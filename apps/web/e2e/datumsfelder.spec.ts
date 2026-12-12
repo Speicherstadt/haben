@@ -108,7 +108,7 @@ test("Formular mit Prüfung beim Absenden speichert nicht mit dem alten Datum", 
   await page.getByRole("button", { name: "Speichern", exact: true }).first().click();
   await expect(feld).toBeFocused();
   await expect(feld).toHaveValue("abc");
-  await expect(feld).toHaveAccessibleDescription("Rechnungsdatum ist kein gültiges Datum.");
+  await expect(feld).toHaveAccessibleDescription("Rechnungsdatum muss ein Datum in der Form TT.MM.JJJJ sein.");
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
 });
 
@@ -126,7 +126,7 @@ test("die Meldung nennt das Feld ohne den Zusatz „(optional)“ aus dem Label"
   const feld = page.getByLabel("Endet nach dem");
   await feld.fill("abc");
   await feld.press("Tab");
-  await expect(feld).toHaveAccessibleDescription("Endet nach dem ist kein gültiges Datum.");
+  await expect(feld).toHaveAccessibleDescription("Endet nach dem muss ein Datum in der Form TT.MM.JJJJ sein.");
 });
 
 test("der Monatstitel springt über das Monatsraster zu Jahr und Monat", async ({ page }) => {
