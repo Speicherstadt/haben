@@ -185,7 +185,7 @@ async function belegAnlegen(page: Page, browser: Browser): Promise<string> {
   await page.getByLabel("Belegdatum").fill(currentDay());
   await waehleKategorie(page.getByLabel("Kategorie"), "software");
   await nettoEintragen(page, "100,00");
-  // Vorsteueranteil und Vorschau stehen unter „Weitere Angaben“ (#1975)
+  // Vorsteueranteil und Vorschau stehen unter „Steuer und Währung“ (#1975)
   await weitereAngabenOeffnen(page);
   return new URL(page.url()).pathname;
 }

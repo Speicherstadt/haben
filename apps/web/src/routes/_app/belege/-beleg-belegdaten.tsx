@@ -6,13 +6,13 @@ import { Field } from "../../../components/Field.tsx";
 import { FundMarke } from "../../../components/Fundstellen.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
-import { BelegWeitereAngaben, Leistung } from "./-beleg-weitere-angaben.tsx";
+import { Leistung } from "./-beleg-weitere-angaben.tsx";
 import { Bezahlung } from "./-beleg-bezahlung.tsx";
 import { BelegUmsatzsteuer } from "../../../components/BelegUmsatzsteuer.tsx";
 
 /**
  * Erste Karte des Belegformulars (#1975): Lieferant und Rechnungsnummer, Belegdatum und Leistung, Fälligkeit und Bezahlung,
- * Umsatzsteuer, darunter „Weitere Angaben“; die Kontierung steht in den Positionen
+ * Umsatzsteuer; die Kontierung steht in den Positionen, Seltenes in den Abschnitten darunter
  */
 export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) {
   const { fieldsDisabled, invoiceNumber, setInvoiceNumber, documentDate, setDocumentDate, touch } = f;
@@ -66,7 +66,6 @@ export function Belegdaten({ f, data }: { f: DocumentFormState; data: Detail }) 
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
-        <BelegWeitereAngaben f={f} data={data} />
       </div>
     </fieldset>
   );
@@ -131,7 +130,7 @@ function Lieferant({ f, data }: { f: DocumentFormState; data: Detail }) {
               contacts={data.suppliers}
               contactId={supplierContactId ?? ""}
               freitext={{ value: supplierName, onInput: touch(typeSupplierName) }}
-              placeholder="Name eintragen oder Kontakt suchen"
+              placeholder="Name oder Kontakt suchen"
               disabled={fieldsDisabled}
               onChoose={(id) => touch(pickSupplier)(data.suppliers.find((s) => s.id === id) ?? null)}
               onCreate={readOnly ? undefined : setNewSupplierName}

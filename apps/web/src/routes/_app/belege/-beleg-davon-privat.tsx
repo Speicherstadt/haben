@@ -60,7 +60,6 @@ export function abspaltenPunkt(f: DocumentFormState, data: Detail, p: PositionSt
   return {
     key: "privat",
     label: "Privatanteil abspalten",
-    icon: "wallet",
     disabled: schon || !moeglich,
     hinweis: schon ? "Steht schon als Zeile darunter" : moeglich ? undefined : "Nicht bei Anlage oder Einfuhrumsatzsteuer",
     onSelect: () => anteilAnlegen(f, p.key, vorgabeText(vorgabe(data, p.category))),
@@ -181,13 +180,12 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const restBetrag = privat && gesamt && (brutto ? gesamt.net + gesamt.tax - privat.net - privat.tax : gesamt.net - privat.net);
   return (
     <>
-      <div className="position-row position-anteil" data-position={p.key}>
-        <div className="position-griff" />
-        <div className="position-kategorie anteil-name">
+      <div className="position-anteil" data-position={p.key}>
+        <div className="anteil-name">
           <span>davon privat</span>
           {restBetrag !== null && !fehler && <span className="small muted">betrieblich {mitWaehrung(f, restBetrag)}</span>}
         </div>
-        <div className="position-text anteil-mitte">
+        <div className="feld-zelle anteil-mitte">
           <ZellenName>Prozent</ZellenName>
           <span className="prozent-feld">
             <input
@@ -214,7 +212,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             <span aria-hidden="true">%</span>
           </span>
         </div>
-        <div className="position-betrag anteil-betrag">
+        <div className="feld-zelle anteil-betrag">
           <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
           <input
             id={betragId}
@@ -229,8 +227,9 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
             onChange={(e) => updatePosition(p.key, { privatBetrag: e.target.value })}
           />
         </div>
-        <div className="position-satz small muted">wie oben</div>
-        <div className="position-aktionen">
+        {/* Unter dem Satz: „wie oben“ und das Kreuz, weil nur der Anteil geht, nicht die Position */}
+        <div className="anteil-ende">
+          <span className="small muted">wie oben</span>
           {!readOnly && (
             <button type="button" className="btn btn-ghost btn-icon" aria-label={`Privatanteil Position ${nummer} entfernen`} onClick={entfernen}>
               <Icon name="close" size={16} />
