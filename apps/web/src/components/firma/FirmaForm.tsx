@@ -34,7 +34,7 @@ const abschnittVonFeld = (feld: string): FirmaAbschnitt | null =>
         : null;
 
 export function CompanyForm() {
-  const { company, fehlend, steuernummerFehler, letterIssues, locks, regelbesteuerung } = route.useLoaderData();
+  const { company, missingFields, taxNumberIssue, letterIssues, locks, regelbesteuerung } = route.useLoaderData();
   const router = useRouter();
   const save = useServerFn(saveCompany);
   const { busy, notice, run } = useAction();
@@ -90,7 +90,7 @@ export function CompanyForm() {
     <form ref={checkScope} className="card form-card" onSubmit={onSubmit} aria-labelledby="company-heading" noValidate>
       <div className="form-card-head">
         <h2 id="company-heading">Firmendaten</h2>
-        <ElsterLuecken fehlend={fehlend} steuernummerFehler={steuernummerFehler} />
+        <ElsterLuecken missingFields={missingFields} taxNumberIssue={taxNumberIssue} />
       </div>
 
       <Unternehmen company={company} eingetragen={rechtsform === "ek"} email={email} onEmail={setEmail} error={error} />

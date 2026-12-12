@@ -6,7 +6,7 @@ import { applyPublishedRates, wartendeKurse } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
   companySchema,
-  fehlendeFirmenfelder,
+  missingCompanyFields,
   deleteExchangeRate,
   letterIssues,
   ExchangeRateFetchError,
@@ -18,7 +18,7 @@ import {
   regelbesteuerungAngaben,
   saveNavMark,
   setTageskurs,
-  steuernummerFehler,
+  taxNumberIssue,
   storeExchangeRates,
 } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
@@ -33,8 +33,8 @@ export const getCompany = createServerFn({ method: "GET" })
     return {
       company,
       // Was ELSTER braucht: leere Felder und eine Steuernummer, die nicht passt (Hinweis über den Firmendaten)
-      fehlend: fehlendeFirmenfelder(company),
-      steuernummerFehler: steuernummerFehler(company),
+      missingFields: missingCompanyFields(company),
+      taxNumberIssue: taxNumberIssue(company),
       letterIssues: letterIssues(company),
       locks: await settingsLocks(today()),
       regelbesteuerung: await regelbesteuerungAngaben(today()),

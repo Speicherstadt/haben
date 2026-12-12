@@ -43,7 +43,7 @@ import {
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
-import { firmendatenLuecken, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company, type Firmenfeld } from "../stammdaten/index.ts";
+import { companyIssueSentences, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company, type CompanyField } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import {
@@ -488,14 +488,14 @@ export async function euerYear(year: number): Promise<EuerYear> {
 
 /**
  * Was in den Firmendaten fehlt, als ein Hinweis mit Link in die Firmendaten statt einer Zeile je Feld. `weitere`: Felder,
- * die nur diese Erklärung braucht (euerFirmenfelder).
+ * die nur diese Erklärung braucht (euerCompanyFields).
  */
-export function firmendatenIssues(company: Company, weitere: Firmenfeld[] = []): Issue[] {
-  return firmendatenLuecken(company, weitere).map((text) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma" }));
+export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
+  return companyIssueSentences(company, weitere).map((text) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma" }));
 }
 
 /** Leere Felder der Firmendaten, die nur die Anlage EÜR braucht */
-export function euerFirmenfelder(company: Company): Firmenfeld[] {
+export function euerCompanyFields(company: Company): CompanyField[] {
   return [...(company.einkunftsart ? [] : ["einkunftsart" as const]), ...(company.taetigkeit.trim() ? [] : ["taetigkeit" as const])];
 }
 
@@ -644,7 +644,7 @@ export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
   // Eine Zeile für alles, was in den Firmendaten fehlt; die Anlage EÜR nennt dazu Einkunftsart und Art des Betriebs
-  const base = (weitere: Firmenfeld[] = []) => [...yearIssues(year, today), ...firmendatenIssues(company, weitere)];
+  const base = (weitere: CompanyField[] = []) => [...yearIssues(year, today), ...companyDataIssues(company, weitere)];
   const ersetzt = new Set(history.filter((h) => h.kind === "send" && h.ok).map((h) => h.correctsId));
   const sent = (form: AnnualForm) => history.find((h) => h.form === form && h.kind === "send" && h.ok && !ersetzt.has(h.id)) ?? null;
   // Eine außerhalb von Haben abgegebene Erklärung zählt als erledigt und trägt ihren Betrag (Umsatzsteuer: Abschlusszahlung, EÜR: Gewinn)
@@ -692,7 +692,7 @@ export async function annualOverview(year: number, today: string) {
     euer: {
       ...euer,
       issues: [
-        ...base(euerFirmenfelder(company)),
+        ...base(euerCompanyFields(company)),
         ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
@@ -804,7 +804,7 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
   const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(data as EuerYear);
-  const firma = firmendatenIssues(company, form === "euer" ? euerFirmenfelder(company) : []);
+  const firma = companyDataIssues(company, form === "euer" ? euerCompanyFields(company) : []);
   const issues = [...yearIssues(year, today), ...firma, ...formIssues].filter((i) => i.tone === "fehler");
   if (issues.length > 0) throw new AnnualError(issues.map((i) => i.text).join(" "));
   return { company, data };

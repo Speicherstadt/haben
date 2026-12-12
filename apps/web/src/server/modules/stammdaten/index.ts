@@ -32,11 +32,11 @@ export {
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
   companyIssues,
-  fehlendeFirmenfelder,
-  firmendatenLuecken,
-  FIRMENFELD,
-  steuernummerFehler,
-  type Firmenfeld,
+  missingCompanyFields,
+  companyIssueSentences,
+  COMPANY_FIELD_LABEL,
+  taxNumberIssue,
+  type CompanyField,
   companySchema,
   lastDayOfMonth,
   letterIssues,

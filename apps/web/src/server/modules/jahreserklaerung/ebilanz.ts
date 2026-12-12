@@ -32,7 +32,7 @@ import { jahresabschluss } from "../jahresabschluss/index.ts";
 import { abschlussVermerke } from "./abschluss-vermerke.ts";
 import { ebilanzDavon } from "./restlaufzeiten.ts";
 import { ericKennt, PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
-import { firmendatenLuecken, loadCompany, type Company } from "../stammdaten/index.ts";
+import { companyIssueSentences, loadCompany, type Company } from "../stammdaten/index.ts";
 
 /*
  * E-Bilanz (§ 5b EStG) einer GmbH oder UG: Bilanz und GuV in der HGB-Taxonomie des Wirtschaftsjahres (6.9 bis 2026, 6.10
@@ -218,7 +218,7 @@ async function ebilanzIssues(year: number, today: string, company: Company): Pro
   const abschluss = await jahresabschluss(year, today);
   const taxonomie = ebilanzTaxonomie(year);
   const base: EbilanzHinweis[] = [
-    ...firmendatenLuecken(company).map((text) => ({ tone: "fehler" as const, text })),
+    ...companyIssueSentences(company).map((text) => ({ tone: "fehler" as const, text })),
     ...(ericKennt(`Bilanz_${taxonomie}`)
       ? []
       : [

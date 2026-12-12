@@ -23,7 +23,7 @@ import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { aufzaehlung, FIRMENFELD, type Firmenfeld } from "../../../lib/firmenfelder.ts";
+import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
 
 /**
  * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
@@ -217,11 +217,11 @@ export function lastDayOfMonth(year: number, month: number): string {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
-export { FIRMENFELD, type Firmenfeld };
+export { COMPANY_FIELD_LABEL, type CompanyField };
 
 /** Leere Felder, ohne die keine Voranmeldung und keine Erklärung an das Finanzamt geht */
-export function fehlendeFirmenfelder(company: Company): Exclude<Firmenfeld, "einkunftsart" | "taetigkeit">[] {
-  const felder: Exclude<Firmenfeld, "einkunftsart" | "taetigkeit">[] = [];
+export function missingCompanyFields(company: Company): Exclude<CompanyField, "einkunftsart" | "taetigkeit">[] {
+  const felder: Exclude<CompanyField, "einkunftsart" | "taetigkeit">[] = [];
   if (!company.name) felder.push("name");
   if (!company.strasse || !company.plz || !company.ort) felder.push("anschrift");
   if (!company.bundesland) felder.push("bundesland");
@@ -230,7 +230,7 @@ export function fehlendeFirmenfelder(company: Company): Exclude<Firmenfeld, "ein
 }
 
 /** Was an einer eingetragenen Steuernummer nicht stimmt; null, solange sie fehlt oder das Bundesland fehlt */
-export function steuernummerFehler(company: Company): string | null {
+export function taxNumberIssue(company: Company): string | null {
   if (!company.steuernummer || !company.bundesland) return null;
   try {
     toElsterSteuernummer(company.steuernummer, company.bundesland);
@@ -249,8 +249,8 @@ export function companyIssues(company: Company): string[] {
     bundesland: "Bundesland fehlt",
     steuernummer: "Steuernummer fehlt",
   } as const;
-  const fehler = steuernummerFehler(company);
-  return [...fehlendeFirmenfelder(company).map((feld) => text[feld]), ...(fehler ? [fehler] : [])];
+  const fehler = taxNumberIssue(company);
+  return [...missingCompanyFields(company).map((feld) => text[feld]), ...(fehler ? [fehler] : [])];
 }
 
 /**
@@ -258,15 +258,15 @@ export function companyIssues(company: Company): string[] {
  * passt. Eine Seite zeigt so einen Hinweis mit einem Link statt einer Zeile je Feld. `weitere` sind leere Felder,
  * die nur die jeweilige Erklärung braucht, etwa Einkunftsart und Art des Betriebs für die Anlage EÜR.
  */
-export function firmendatenLuecken(company: Company, weitere: Firmenfeld[] = []): string[] {
-  const felder = [...fehlendeFirmenfelder(company), ...weitere].map((feld) => FIRMENFELD[feld]);
-  const fehler = steuernummerFehler(company);
-  return [...(felder.length > 0 ? [fehlenSatz(felder)] : []), ...(fehler ? [`Steuernummer in den Firmendaten: ${fehler}`] : [])];
+export function companyIssueSentences(company: Company, weitere: CompanyField[] = []): string[] {
+  const felder = [...missingCompanyFields(company), ...weitere].map((feld) => COMPANY_FIELD_LABEL[feld]);
+  const fehler = taxNumberIssue(company);
+  return [...(felder.length > 0 ? [missingSentence(felder)] : []), ...(fehler ? [`Steuernummer in den Firmendaten: ${fehler}`] : [])];
 }
 
 /** „In den Firmendaten fehlen Name, Anschrift und Steuernummer.“ */
-function fehlenSatz(felder: string[]): string {
-  return `In den Firmendaten ${felder.length === 1 ? "fehlt" : "fehlen"} ${aufzaehlung(felder)}.`;
+function missingSentence(felder: string[]): string {
+  return `In den Firmendaten ${felder.length === 1 ? "fehlt" : "fehlen"} ${joinWithAnd(felder)}.`;
 }
 
 /** Was auf einer Rechnung als Absender fehlt (§ 14 UStG und Zahlungsangaben). */

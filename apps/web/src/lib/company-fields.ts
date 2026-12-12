@@ -2,7 +2,7 @@
  * Felder der Firmendaten, die eine Erklärung an das Finanzamt braucht, mit dem Namen über dem Feld in den Einstellungen.
  * Der Server nennt sie im Hinweis „In den Firmendaten fehlen …“, die Firmendaten springen damit ins Feld.
  */
-export const FIRMENFELD = {
+export const COMPANY_FIELD_LABEL = {
   name: "Name",
   anschrift: "Anschrift",
   bundesland: "Bundesland",
@@ -10,9 +10,9 @@ export const FIRMENFELD = {
   einkunftsart: "Einkunftsart",
   taetigkeit: "Art des Betriebs",
 } as const;
-export type Firmenfeld = keyof typeof FIRMENFELD;
+export type CompanyField = keyof typeof COMPANY_FIELD_LABEL;
 
 /** Aufzählung mit „und“ vor dem letzten Glied: „Name, Anschrift und Steuernummer“ */
-export function aufzaehlung(teile: readonly string[]): string {
+export function joinWithAnd(teile: readonly string[]): string {
   return teile.length < 2 ? (teile[0] ?? "") : `${teile.slice(0, -1).join(", ")} und ${teile.at(-1)}`;
 }

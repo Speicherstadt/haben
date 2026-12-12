@@ -508,7 +508,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     ]);
     // Eine Steuernummer, die nicht passt, ist kein leeres Feld: ein eigener Satz mit dem Grund
     const company = { ...(await loadCompany()), name: "Muster", strasse: "Weg 1", plz: "20095", ort: "Hamburg", bundesland: "HH" as const, steuernummer: "1" };
-    expect(annual.firmendatenIssues(company, ["einkunftsart"]).map((i) => i.text)).toEqual([
+    expect(annual.companyDataIssues(company, ["einkunftsart"]).map((i) => i.text)).toEqual([
       "In den Firmendaten fehlt Einkunftsart.",
       expect.stringMatching(/^Steuernummer in den Firmendaten: /),
     ]);
