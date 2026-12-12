@@ -28,7 +28,9 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
     title: a.kopf.titel,
     jahr: a.kopf.jahr,
     firma,
-    unterzeile: "Anlage EÜR, Zeile für das häusliche Arbeitszimmer (E6003101) · Beträge in Euro",
+    unterzeile:
+      "Anlage EÜR, Zeile für das häusliche Arbeitszimmer (E6003101) · Beträge in Euro · " +
+      "Die USt im Vermerk ist die Umsatzsteuer des Belegs, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)",
     // Der Satz, der die beiden Wege trennt, steht als Leitsatz über den Blöcken
     leitung: a.hinweise[0] ?? "",
     bloecke: a.zeitraeume.map((z) => ({
@@ -37,7 +39,8 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
         datum: formatDate(k.datum),
         beleg: k.beleg ?? "–",
         bezeichnung: k.bezeichnung,
-        // Konto, Kennzahl und die Beträge, aus denen die Zeile entstand
+        // Konto, Kennzahl und die Beträge der Position; die USt ist die des Belegs, nicht der abziehbare Teil (#3000).
+        // Nur „USt“: ein längeres Wort bricht die Bezeichnungsspalte; was sie meint, sagt die Unterzeile.
         vermerk: `${k.konto} · ${k.zeile} · ${betrag(k.netto)} € netto · ${betrag(k.steuer)} € USt`,
         flaeche: flaecheText(k),
         prozent: prozentText(k),
@@ -57,7 +60,7 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
       : null,
     hinweise: a.hinweise.slice(1),
     erstellt: `Erstellt am ${formatDate(stand)}`,
-    fussnote: "Erstellt mit Haben. Die Beträge stehen so im Journal; dieses Blatt rechnet nichts nach.",
+    fussnote: "Erstellt mit Haben. Betrieblich und privat stehen so im Journal; dieses Blatt rechnet nichts nach.",
   };
 }
 

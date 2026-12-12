@@ -307,4 +307,29 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     expect(blatt).toContain("9,50 €");
     expect(blatt).not.toContain("steht nicht fest, welche Position");
   });
+
+  it("nennt im Vermerk die Steuer des Belegs, nicht den abziehbaren Teil", async () => {
+    // Teilabzug 50 % (§ 15 Abs. 4 UStG): 19 % auf 100,00 € netto sind 19,00 € USt, davon sind 9,50 € abziehbar und 9,50 €
+    // stehen als eigene Aufwandszeile. Der Vermerk nennt die Steuer des Belegs, denn Netto und Steuer gehören zu einer
+    // Position: Mit dem abziehbaren Teil stünde auf dem Blatt ein Beleg mit 109,50 € brutto, den es nicht gibt. Die
+    // Fußzeile sagt deshalb, wovon die Spalten sprechen (#3000)
+    await beleg("2025-02-10", [betrieblich(1900, 10_000, null)], 5_000);
+
+    const datei = (await aufstellung.arbeitszimmerAufstellungDatei(2025, "2025-12-31"))!;
+    const roh = pdfText(datei.pdf);
+    const blatt = roh.replace(/\s+/g, " ");
+    // 19,00 € USt stehen neben dem Netto der Position, obwohl gebucht nur 9,50 € Vorsteuer sind. Der Vermerk bricht in
+    // der schmalen Bezeichnungsspalte um, deshalb am zusammengefassten Text geprüft
+    expect(blatt).toContain("Arbeitszimmer 1900 4288 · E6003101 · 100,00 € netto · 19,00 €");
+    expect(blatt).not.toContain("9,50 € USt");
+    // Die Spalten der Zeile: 100,00 betrieblich, 0,00 privat; die nicht abziehbare Hälfte steht als eigene Zeile mit 9,50
+    const zeilen = roh.split("\n");
+    expect(zeilen.filter((z) => z.includes("AZ-1") && /\s100,00\s+0,00$/.test(z.trimEnd()))).toHaveLength(1);
+    expect(zeilen.filter((z) => z.includes("AZ-1") && /\s9,50\s+0,00$/.test(z.trimEnd()))).toHaveLength(1);
+    // Die Unterzeile sagt, wovon die Spalte spricht; die Fußzeile behauptet nur noch für betrieblich und privat,
+    // dass sie so im Journal stehen
+    expect(blatt).toContain("Die USt im Vermerk ist die Umsatzsteuer des Belegs, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)");
+    expect(blatt).toContain("Betrieblich und privat stehen so im Journal");
+    expect(blatt).not.toContain("Die Beträge stehen so im Journal");
+  });
 });

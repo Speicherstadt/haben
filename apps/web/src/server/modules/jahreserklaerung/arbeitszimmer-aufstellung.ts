@@ -144,6 +144,7 @@ async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, B
     for (const p of positionen) {
       const g = gruppe(p.taxRate, p.kost1Id, p.kost2Id);
       g.netto += p.net;
+      // Die Steuer der Position, nicht der abziehbare Teil; die Unterzeile des Blattes nennt sie USt des Belegs (#3000)
       g.steuer += p.tax;
     }
     // Die Entnahme gehört zu ihrer Ausgangsposition und trägt deren Satz und Kostenstelle (Trigger haben_check_split_parent_id)
@@ -321,7 +322,7 @@ function offeneZeilenHinweis(offen: readonly AufstellungKostenzeile[]): string |
 /**
  * Hinweis, wenn eine Buchungszeile gar keinen Betrag einer Position trägt (#3000): Unter keineVSt bucht das Journal Beträge,
  * die kein Netto einer Position sind — bei teilweisem Vorsteuerabzug die nicht abziehbare Vorsteuer (§ 15 Abs. 4 UStG),
- * ohne Vorsteuerabzug Netto und Steuer zusammen. Netto und USt stehen dort mit 0,00 €, der Betrag vollständig unter
+ * ohne Vorsteuerabzug Netto und Steuer zusammen. Netto und USt des Belegs stehen dort mit 0,00 €, der Betrag vollständig unter
  * betrieblich; so bleibt die Zeile keine stille Null.
  */
 function ohnePositionHinweis(zeilen: readonly AufstellungKostenzeile[]): string | null {
@@ -330,7 +331,7 @@ function ohnePositionHinweis(zeilen: readonly AufstellungKostenzeile[]): string 
     `Bei ${zeilen.length === 1 ? "einer Zeile" : `${zeilen.length} Zeilen`} dieses Blattes stammt der Betrag aus keiner Position des Belegs (${zeilenStellen(zeilen).join(", ")}): ` +
     "Ohne Steuersatz im Schlüssel (keineVSt) bucht das Journal Beträge, die kein Netto einer Position sind — bei teilweisem " +
     "Vorsteuerabzug die nicht abziehbare Vorsteuer (§ 15 Abs. 4 UStG), ohne Vorsteuerabzug Netto und Steuer zusammen. " +
-    "Netto und USt stehen in diesen Zeilen mit 0,00 €, der Betrag steht vollständig unter betrieblich und in der Zeile E6003101. " +
+    "Netto und USt des Belegs stehen in diesen Zeilen mit 0,00 €, der Betrag steht vollständig unter betrieblich und in der Zeile E6003101. " +
     "Die Summe privat auf diesem Blatt kann deshalb zu niedrig sein, denn diese Zeilen tragen keinen Privatanteil."
   );
 }
