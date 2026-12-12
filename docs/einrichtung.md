@@ -131,7 +131,7 @@ Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege
 
 ## Die Übersicht
 
-**Zu erledigen** steht oben auf der Übersicht und zeigt die drei dringendsten Aufgaben, Fristen der nächsten zwei Wochen zuerst, die übrigen unter **Weitere (n)**. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
+**Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
 
 Voranmeldungen für Zeiträume vor deinem ersten Buchungsmonat zeigt die Übersicht nicht als fällig. War dein Unternehmen damals schon tätig, bleiben sie trotzdem beim Finanzamt abzugeben (§ 18 Abs. 1 UStG).
 

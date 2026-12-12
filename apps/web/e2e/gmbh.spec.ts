@@ -815,7 +815,7 @@ test("Fußzeile der GmbH (#1651): Pflichtangaben in der Vorschau, Platzhalter al
 
   await karte.getByLabel("Eigene Fußzeile").check();
   await karte.getByRole("button", { name: "4", exact: true }).click();
-  await karte.getByLabel("Spalte 4").fill("{telefon}");
+  await karte.getByLabel("Spalte 4", { exact: true }).fill("{telefon}");
   await expect(karte.getByRole("alert")).toContainText("Kürze auf 3 Spalten");
   await expect(speichern).toBeDisabled();
   await stelle.getByRole("button", { name: "Als Zeile darunter" }).click();
@@ -823,16 +823,20 @@ test("Fußzeile der GmbH (#1651): Pflichtangaben in der Vorschau, Platzhalter al
   await expect(vorschau.locator(".footer-columns > div")).toHaveCount(4);
   await expect(vorschau.locator(".footer-preview-legal")).toContainText("Geschäftsführung: Erika Gesellschafter");
 
-  await karte.getByLabel("Spalte 4").fill("Sitz {sitz}");
+  await karte.getByLabel("Spalte 4", { exact: true }).fill("Sitz {sitz}");
   await expect(karte.getByRole("alert")).toContainText(
     "es fehlen {rechtsform}, {registergericht}, {registernummer}, {geschaeftsfuehrung} und {aufsichtsratsvorsitz}",
   );
   await expect(speichern).toBeDisabled();
-  await karte.getByLabel("Spalte 4").fill("{rechtsform} Sitz {sitz}\n{registergericht} {registernummer}\nGF {geschaeftsfuehrung}\n{aufsichtsratsvorsitz}");
+  await karte
+    .getByLabel("Spalte 4", { exact: true })
+    .fill("{rechtsform} Sitz {sitz}\n{registergericht} {registernummer}\nGF {geschaeftsfuehrung}\n{aufsichtsratsvorsitz}");
   await expect(karte.getByRole("alert")).toHaveCount(0);
   await expect(stelle.getByRole("button", { name: "Als Spalte" })).toBeDisabled();
   // Das Feld wächst mit, keine umbrochene Zeile ist weggescrollt
-  await expect.poll(() => karte.getByLabel("Spalte 4").evaluate((feld: HTMLTextAreaElement) => feld.scrollHeight - feld.clientHeight)).toBeLessThanOrEqual(1);
+  await expect
+    .poll(() => karte.getByLabel("Spalte 4", { exact: true }).evaluate((feld: HTMLTextAreaElement) => feld.scrollHeight - feld.clientHeight))
+    .toBeLessThanOrEqual(1);
   await expect(karte.getByText("Steht in deiner Fußzeile")).toBeVisible();
   await expect(vorschau).toContainText("GF Erika Gesellschafter");
   await expect(vorschau).not.toContainText("Registergericht:");
@@ -848,7 +852,7 @@ test("Fußzeile der GmbH (#1651): Pflichtangaben in der Vorschau, Platzhalter al
   await go("/einstellungen?bereich=gestaltung");
   await expect(vorschau).toContainText("Registergericht: Amtsgericht Bremen");
   await karte.getByLabel("Eigene Fußzeile").check();
-  await expect(karte.getByLabel("Spalte 4")).toHaveValue(/GF \{geschaeftsfuehrung\}/);
+  await expect(karte.getByLabel("Spalte 4", { exact: true })).toHaveValue(/GF \{geschaeftsfuehrung\}/);
 
   await karte.getByLabel("Eigene Fußzeile").uncheck();
   await stelle.getByRole("button", { name: "Wie im Layout" }).click();
@@ -1257,11 +1261,19 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   const protokoll = await page.request.get((await nachweis.getByRole("link", { name: "Protokoll protokoll.pdf" }).getAttribute("href"))!);
   expect((await protokoll.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
   expect(await axe(), "/sv-meldeportal mit Vermerk").toEqual([]);
+  // Zurücknehmen fragt in einem Dialog nach dem Grund (#355, statt eines Formulars zum Aufklappen); Abbrechen lässt den Vermerk stehen
+  await nachweis.getByRole("button", { name: "Vermerk zurücknehmen" }).click();
+  const ruecknahme = page.getByRole("dialog", { name: /^Vermerk zurücknehmen: / });
+  await expect(ruecknahme.getByLabel("Grund")).toBeFocused();
+  await ruecknahme.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ruecknahme).toBeHidden();
+  await expect(nachweis.getByText("Abgegeben", { exact: true })).toBeVisible();
 
   // Fristen: die Anmeldung ist offen, der Beitragsnachweis erledigt
   await go("/fristen");
   await expect(page.getByRole("row", { name: new RegExp(`Anmeldung Mia Aushilfe \\(Beginn 01\\.${mm}\\.${lohnJahr}\\)`) })).toBeVisible();
-  await page.getByText(/^Erledigt \(/).click();
+  // „Erledigt“ ist eine Zeile eines Accordions (#355), die Zahl steht als Auskunft dahinter
+  await page.locator("summary", { hasText: "Erledigt" }).click();
   await expect(page.getByRole("row", { name: new RegExp(`Beitragsnachweis ${lohnMonatsname} ${lohnJahr} · Minijob-Zentrale`) })).toBeVisible();
 });
 

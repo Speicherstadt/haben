@@ -1,6 +1,8 @@
 import { BELEG_PLATZHALTER } from "@haben/core";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { AddButton } from "./AddButton.tsx";
+import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 import { TextBlockField, type TextBlockOption } from "./TextBlockField.tsx";
 
 /**
@@ -18,8 +20,12 @@ export function BelegText(props: {
   contactId: string | null;
   /** Hinweis am Feld, etwa welche Platzhalter gelten */
   hint?: string;
+  /** Platzhalter wie {nummer}, die der Beleg ersetzt: Knopf am Feldnamen und Liste nach „{“ (PlaceholderField) */
+  placeholders?: readonly PlaceholderGroup[];
+  /** Was die Ersetzung darüber hinaus kennt (PlaceholderField) */
+  known?: readonly string[];
 }) {
-  const { art, offen, onOeffnen, value, onChange, blocks, contactId, hint } = props;
+  const { art, offen, onOeffnen, value, onChange, blocks, contactId, hint, placeholders, known } = props;
   const name = art === "kopf" ? "Kopftext" : "Fußtext";
   if (!offen) {
     return (
@@ -37,6 +43,8 @@ export function BelegText(props: {
       onChange={onChange}
       blocks={blocks}
       contactId={contactId}
+      placeholders={placeholders}
+      known={known}
     />
   );
 }
@@ -47,12 +55,13 @@ export const BELEG_PLATZHALTER_LISTE = Object.entries(BELEG_PLATZHALTER).map(([k
 /** Am Feld selbst, damit Screenreader ihn mit Kopf- und Fußtext vorlesen; die Liste steht unter den Positionen */
 export const PLATZHALTER_HINWEIS = "Platzhalter wie {nummer} oder {betrag} setzt Haben in der Vorschau und beim Festschreiben ein.";
 
-/** Eingeklappte Liste der Platzhalter unter Kopf- und Fußtext (DESIGN.md, Beleg-Editoren: die eine Ausnahme vom Accordion) */
+/** Eingeklappte Liste der Platzhalter unter Kopf- und Fußtext (Serie und Auftragsbestätigung, bis Platzhalter am Feld nachziehen) */
 export function PlatzhalterListe(props: { titel: string; eintraege: readonly (readonly [string, string])[]; children?: ReactNode }) {
   const { titel, eintraege, children } = props;
+  const id = useId();
+  const [offen, setOffen] = useState(false);
   return (
-    <details className="editor-platzhalter">
-      <summary>{titel}</summary>
+    <EinklappAbschnitt id={id} titel={titel} offen={offen} onOffen={setOffen}>
       <dl className="platzhalter-liste">
         {eintraege.map(([code, label]) => (
           <div key={code}>
@@ -64,6 +73,6 @@ export function PlatzhalterListe(props: { titel: string; eintraege: readonly (re
         ))}
       </dl>
       {children && <p className="small muted">{children}</p>}
-    </details>
+    </EinklappAbschnitt>
   );
 }

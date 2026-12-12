@@ -1,4 +1,4 @@
-import { DUNNING_LEVELS } from "@haben/core";
+import { BELEG_PLATZHALTER, DUNNING_LEVELS, RECURRING_PLACEHOLDERS } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
@@ -11,6 +11,8 @@ import { archiveTextBlock, getTextBlocks, removeTextBlock, saveTextBlock } from 
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ContactCombobox, type ContactChoice } from "../../../components/ContactCombobox.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { PlaceholderField } from "../../../components/PlaceholderField.tsx";
+import { placeholderGroups, recurringPlaceholderGroup } from "../../../lib/placeholders.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
@@ -28,6 +30,9 @@ type Data = Awaited<ReturnType<typeof getTextBlocks>>;
 type Block = Data["blocks"][number];
 
 const KIND_LABEL = { kopf: "Kopftext", fuss: "Fußtext" } as const;
+
+/** Ein Baustein kann in jeden Beleg: alle Platzhalter von Rechnung und Angebot, dazu die wiederkehrender Rechnungen */
+const PLACEHOLDERS = [...placeholderGroups(BELEG_PLATZHALTER), recurringPlaceholderGroup(RECURRING_PLACEHOLDERS)];
 /** Belegarten für „Standard für“ (#1494), die Mahnung je Stufe (#1678), wie text_blocks.standard_fuer */
 const STANDARD_LABEL = {
   rechnung: "Rechnungen",
@@ -102,18 +107,14 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
             </select>
           )}
         </Field>
-        <Field
+        <PlaceholderField
           label="Text"
-          hint={
-            <>
-              In Rechnung und Angebot gelten Platzhalter wie {"{nummer}"}, {"{betrag}"}, {"{faellig}"} oder {"{iban}"}, eingesetzt in der Vorschau und beim
-              Festschreiben (Liste im Editor unter den Positionen); in wiederkehrenden Rechnungen auch {"{monat}"} oder {"{zeitraum}"}.
-            </>
-          }
+          placeholders={PLACEHOLDERS}
+          hint="Platzhalter setzt Haben in Rechnung und Angebot in der Vorschau und beim Festschreiben ein, die der wiederkehrenden Rechnung nur dort."
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => <FormattedTextarea {...control} name="text" rows={5} defaultValue={block?.text ?? ""} maxLength={2000} required />}
-        </Field>
+        </PlaceholderField>
         <Field label="Kunde (optional)" hint="Bei Belegen an diesen Kunden steht der Baustein in der Auswahl oben." style={{ gridColumn: "1 / -1" }}>
           {(control) => (
             <ContactCombobox {...control} rolle="kunde" contacts={contacts} contactId={contactId} placeholder="Für alle Kunden" onChoose={setContactId} />
