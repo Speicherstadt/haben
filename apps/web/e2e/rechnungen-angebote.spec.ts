@@ -2704,7 +2704,7 @@ test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem 
   await expect(page).toHaveURL(/\/angebote\/neu$/);
 });
 
-test("Auftragsbestätigungen: eine lange externe Referenz bricht in ihrer Zelle um (#3002)", async ({ request }) => {
+test("Auftragsbestätigungen: lange Wörter in Kunde und externer Referenz brechen in ihrer Zelle um (#3002)", async ({ request }) => {
   await go("/einstellungen?bereich=ki");
   const access = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
   if (!(await access.isChecked())) {
@@ -2717,19 +2717,21 @@ test("Auftragsbestätigungen: eine lange externe Referenz bricht in ihrer Zelle 
   await form.getByLabel("Name").fill("AB anlegen Review");
   await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
   await rechte.getByRole("checkbox", { name: /auftragsbestaetigungen:anlegen$/ }).check();
+  await rechte.getByRole("checkbox", { name: /kontakte:schreiben$/ }).check();
   await form.getByRole("button", { name: "Token anlegen" }).click();
-  const token = await tokens.getByLabel(/Token für „AB anlegen Review“/).inputValue();
-  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
-  const [kontakt] = await sql<{ id: string }[]>`select id from contacts where is_customer order by name limit 1`;
-  await sql.end();
+  const headers = { Authorization: `Bearer ${await tokens.getByLabel(/Token für „AB anlegen Review“/).inputValue()}` };
+  // Ein Wort ohne Trennstelle, breiter als die Spalte Kunde bei 1025 px mit ausgeklappter Navigation
+  const neu = await request.post("/api/v1/kontakte", { headers, data: { name: "Feinmechanikwerkstättengenossenschaft Nord" } });
+  expect(neu.status(), await neu.text()).toBe(201);
+  const kontakt = (await neu.json()) as { id: string };
   // Shopify Admin API: die ID einer Bestellung als GID, ohne Leerzeichen und ohne Bindestrich
   const referenz = "gid://shopify/Order/5432109876543";
   const antwort = await request.post("/api/v1/auftragsbestaetigungen", {
-    headers: { Authorization: `Bearer ${token}` },
+    headers,
     data: {
       externalSource: "shopify",
       externalId: referenz,
-      contactId: kontakt!.id,
+      contactId: kontakt.id,
       lines: [{ description: "Bausatz Alpha", quantity: 2000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 }],
     },
   });
@@ -2745,6 +2747,7 @@ test("Auftragsbestätigungen: eine lange externe Referenz bricht in ihrer Zelle 
       const zeile = page.getByRole("link").filter({ has: zelle });
       const zuBreit = await zeile.evaluate((e) => [...e.children].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.textContent));
       expect(zuBreit, `Breite ${width}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Seite rollt bei ${width}`).toBe(true);
     }
   } finally {
     await page.setViewportSize({ width: 1440, height: 900 });
