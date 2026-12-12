@@ -38,7 +38,8 @@ const monatsListe = (monate: readonly number[]): string => monate.map((monat) =>
 /** Welcher der beiden Beträge vorn liegt, in einem Satz; eine Erstattung wird als solche benannt */
 function lageSatz(belege: Cents, pauschale: Cents): string {
   const differenz = belege - pauschale;
-  if (belege < 0) return `Aus den Belegen ergibt sich eine Erstattung von ${formatEuro(-belege)}; die Differenz zur Pauschale beträgt ${formatEuro(differenz)}.`;
+  if (belege < 0)
+    return `Aus den Belegen ergibt sich eine Erstattung von ${formatEuro(-belege)}; die Differenz zur Pauschale beträgt ${formatEuro(differenz)}.`;
   if (differenz > 0) return `Die Belege sind um ${formatEuro(differenz)} höher als die Pauschale.`;
   if (differenz < 0) return `Die Pauschale ist um ${formatEuro(-differenz)} höher als die Belege.`;
   return "Belege und Pauschale sind gleich hoch.";

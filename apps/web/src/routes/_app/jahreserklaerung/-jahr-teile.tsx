@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { arbeitszimmerVergleich, type Cents, formatEuro, isEinzelunternehmen } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Fragment, type ReactNode } from "react";
 import { Icon } from "../../../components/Icon.tsx";
@@ -90,6 +90,76 @@ export function UstSection({ data }: { data: Data }) {
   );
 }
 
+type EuerFiguresAnzeige = Data["euer"]["figures"];
+
+/**
+ * Was auf dem Arbeitszimmer aus Belegen steht: `figures.arbeitszimmer` trägt die gebuchte Jahrespauschale mit, sie wird
+ * abgezogen (#2391). Wer sie stehen lässt, stellt die Pauschale gegen sich selbst und bekommt eine Differenz von 0.
+ */
+export function beleganteilAmArbeitszimmer(figures: EuerFiguresAnzeige, jahrespauschale: Cents): Cents {
+  return (figures.arbeitszimmer ?? 0) - jahrespauschale;
+}
+
+/**
+ * Belege gegen Jahrespauschale fürs häusliche Arbeitszimmer (#2934). Zwei Tore: nur im Einzelunternehmen (die
+ * Pauschalen-Seite gibt es nur dort) und nur, wenn es etwas gegenüberzustellen gibt. Ohne Belege und ohne Pauschale
+ * steht hier nichts — dann trägt allein die Meldung aus arbeitszimmer-hinweise.ts.
+ */
+export function ArbeitszimmerVergleichBlock({
+  year,
+  rechtsform,
+  figures,
+  jahrespauschale,
+  jahrespauschaleMonate,
+}: {
+  year: number;
+  rechtsform: Data["rechtsform"];
+  figures: EuerFiguresAnzeige;
+  jahrespauschale: Cents;
+  jahrespauschaleMonate: number[] | null;
+}) {
+  // Eine GbR sähe eine Pauschale, die sie nicht buchen kann
+  if (!isEinzelunternehmen(rechtsform)) return null;
+  const beleganteil = beleganteilAmArbeitszimmer(figures, jahrespauschale);
+  const vergleich = arbeitszimmerVergleich({ jahr: year, beleganteil, monateMitMittelpunkt: jahrespauschaleMonate });
+  // Ganzjahr ohne Belege: Es gibt nichts gegenüberzustellen, und ein Block mit zwei Nullen wäre nur Lärm
+  if (vergleich.art === "ganzjahr" && beleganteil === 0) return null;
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="section-label">Arbeitszimmer: Pauschale oder tatsächliche Kosten</div>
+      <ScrollTable className="report-table">
+        <thead>
+          <tr>
+            <th>Position</th>
+            <th className="num">Betrag</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Belege auf dem Arbeitszimmer</td>
+            <td className="num">{formatEuro(vergleich.belege)}</td>
+          </tr>
+          {vergleich.art !== "ohneMittelpunkt" && (
+            <tr>
+              <td>{vergleich.art === "teiljahr" ? "Jahrespauschale (gekürzt)" : "Jahrespauschale"}</td>
+              <td className="num">{formatEuro(vergleich.pauschale)}</td>
+            </tr>
+          )}
+          {vergleich.art === "ganzjahr" && (
+            <tr>
+              <td>Differenz (Belege minus Pauschale)</td>
+              <td className="num">{formatEuro(vergleich.differenz)}</td>
+            </tr>
+          )}
+        </tbody>
+      </ScrollTable>
+      <p className="small muted" style={{ margin: 0 }}>
+        {vergleich.satz}
+      </p>
+    </div>
+  );
+}
+
 export function EuerSection({ data }: { data: Data }) {
   const { euer } = data;
   return (
@@ -102,6 +172,13 @@ export function EuerSection({ data }: { data: Data }) {
           <SentPill teil={euer} />
         </div>
         <Issues issues={euer.issues} />
+        <ArbeitszimmerVergleichBlock
+          year={data.year}
+          rechtsform={data.rechtsform}
+          figures={euer.figures}
+          jahrespauschale={euer.jahrespauschale}
+          jahrespauschaleMonate={euer.jahrespauschaleMonate}
+        />
         <ErklaerteZeilen form="euer" year={data.year} zeilen={euer.erklaert} vermerkt={euer.submitted !== null} />
         <EuerTabelle data={data} />
         {euer.anlagen.length > 0 && (
