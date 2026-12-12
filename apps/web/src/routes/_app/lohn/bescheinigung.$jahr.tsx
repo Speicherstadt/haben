@@ -17,6 +17,7 @@ import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
 import { nachPruefung } from "../../../lib/felder-pruefen.ts";
+import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 import { ART, lstbHistory } from "./-bescheinigung-verlauf.ts";
 
 /*
@@ -97,10 +98,7 @@ function LstbPage() {
           <div className="banner banner-danger" role="note">
             <Icon name="alert" />
             <span>
-              Firmendaten: {data.firmenfehler.join(", ")}.{" "}
-              <Link to="/einstellungen" search={{ bereich: "firma" }}>
-                In den Einstellungen ergänzen
-              </Link>
+              <FirmendatenFehlen saetze={data.firmenfehler} />
             </span>
           </div>
         )}

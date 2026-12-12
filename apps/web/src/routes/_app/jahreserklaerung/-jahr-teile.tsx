@@ -51,7 +51,7 @@ function IssueLink({ issue }: { issue: Issue }) {
   if (issue.link === "/einstellungen") {
     return (
       <Link to="/einstellungen" search={issue.bereich ? { bereich: issue.bereich } : {}}>
-        {LINK_LABEL[issue.link]}
+        {issue.bereich === "firma" ? "Zu den Firmendaten" : LINK_LABEL[issue.link]}
       </Link>
     );
   }
