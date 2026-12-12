@@ -229,7 +229,10 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
       { invoiceId, level: 1, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
       "2026-10-15",
     );
-    expect(await invoiceMail.dunningMailDraft(mahnung.id, "Jan Muster")).toMatchObject({ subject: "Von Jan Muster", body: "Viele Grüße\nJan Muster\nTestfirma" });
+    expect(await invoiceMail.dunningMailDraft(mahnung.id, "Jan Muster")).toMatchObject({
+      subject: "Von Jan Muster",
+      body: "Viele Grüße\nJan Muster\nTestfirma",
+    });
     await invoiceMail.sendInvoiceMail(actor, invoiceId, { to: eins.to, subject: eins.subject, body: "Viele Grüße\nMara" });
     expect(sent[0]).toMatchObject({ to: eins.to, subject: eins.subject, text: "Viele Grüße\nMara" });
   });
