@@ -17,7 +17,7 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 // Eine Position im Editor von Rechnung und Angebot: Bezeichnung mit Artikelsuche, Beschreibung, Zahlen und Knöpfe
 
-const STEUERSAETZE = [
+export const STEUERSAETZE = [
   { value: "1900", label: "19 %" },
   { value: "700", label: "7 %" },
   { value: "0", label: "0 %" },

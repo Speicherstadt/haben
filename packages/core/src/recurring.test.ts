@@ -113,8 +113,8 @@ describe("wiederkehrende Rechnungen mit Dauer nach ISO 8601 (#1691)", () => {
   });
 
   it("Bezeichnungen des Leistungszeitraums je nach Intervall", () => {
-    expect(servicePeriodModes("P1M").laufend).toBe("Laufender Zeitraum (ab dem Rechnungsmonat)");
-    expect(servicePeriodModes("P4W").laufend).toBe("Laufender Zeitraum (ab dem Rechnungsdatum)");
+    expect(servicePeriodModes("P1M").laufend).toEqual({ label: "Laufender Zeitraum", description: "Ab dem Rechnungsmonat, etwa bei Vorauszahlung." });
+    expect(servicePeriodModes("P4W").laufend).toEqual({ label: "Laufender Zeitraum", description: "Ab dem Rechnungsdatum, etwa bei Vorauszahlung." });
   });
 });
 
@@ -143,8 +143,8 @@ describe("Leistungszeitraum bis zum Rechnungsmonat (#2516)", () => {
 
   it("steht in der Auswahl nach dem vergangenen Zeitraum, mit eigener Bezeichnung für Wochen", () => {
     expect(Object.keys(servicePeriodModes("P3M"))).toEqual(["laufend", "vorher", "bis", "keiner"]);
-    expect(servicePeriodModes("P3M").bis).toBe("Bis zum Rechnungsmonat (die Monate bis einschließlich Rechnungsmonat)");
-    expect(servicePeriodModes("P2W").bis).toBe("Bis zum Rechnungsdatum (die Tage bis einschließlich Rechnungsdatum)");
+    expect(servicePeriodModes("P3M").bis).toEqual({ label: "Bis zum Rechnungsmonat", description: "Die Monate bis einschließlich Rechnungsmonat." });
+    expect(servicePeriodModes("P2W").bis).toEqual({ label: "Bis zum Rechnungsdatum", description: "Die Tage bis einschließlich Rechnungsdatum." });
     expect(Object.keys(servicePeriodModes("P2W"))).toEqual(["laufend", "vorher", "bis", "keiner"]);
   });
 });
