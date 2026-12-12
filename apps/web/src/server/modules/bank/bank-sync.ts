@@ -20,7 +20,8 @@ import type { BankConnectionAccount } from "../../db/schema.ts";
 import { env } from "../../env.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
-import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
+import { type AbrufAusloeser } from "../abrufprotokoll/index.ts";
+import { protokolliereBankSync } from "./bank-sync-protokoll.ts";
 
 /** Urheber im Protokoll für den nächtlichen Abruf */
 export const BANK_SYNC_ACTOR = "system:bankabruf";
@@ -394,26 +395,7 @@ export interface SyncResult {
 export async function syncConnection(actor: string, connectionId: string, today = todayInGermany(), ausloeser: AbrufAusloeser = "hand"): Promise<SyncResult> {
   const [connection] = await db.select().from(schema.bankConnections).where(eq(schema.bankConnections.id, connectionId));
   if (!connection) throw new BankError("Verbindung nicht gefunden.");
-  return mitAbrufprotokoll(
-    actor,
-    { anbieter: "bank", verbindungId: connectionId, verbindungName: connection.aspspName, ausloeser },
-    () => syncConnectionMitVerbindung(actor, connection, connectionId, today),
-    (result) =>
-      bewerteUmsatzlauf({
-        neu: result.added,
-        fehler: result.error !== null,
-        unvollstaendig: result.accounts.some((a) => a.gap !== null),
-        meldung: [result.error, ...result.accounts.flatMap((a) => [a.quelle, ...a.warnings, a.gap])].filter(Boolean).join("\n") || null,
-        bezug: result.accounts.map((a) => ({
-          art: "konto" as const,
-          kontoId: a.accountId,
-          kontoName: a.accountName,
-          von: a.periodFrom,
-          bis: a.periodTo,
-          neu: a.added,
-        })),
-      }),
-  );
+  return protokolliereBankSync(actor, connection, connectionId, ausloeser, () => syncConnectionMitVerbindung(actor, connection, connectionId, today));
 }
 
 async function syncConnectionMitVerbindung(
