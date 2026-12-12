@@ -175,7 +175,18 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
 
     expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 1 });
     expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([`Rechnung-${zweite.number}.pdf`]);
-    expect(await zeile(ohneDatei.id)).toBeUndefined();
+    // Festgehalten wie ein gescheiterter Versand: an der Rechnung, in den Einstellungen und mit Zählung bis MAX_VERSUCHE
+    expect(await zeile(ohneDatei.id)).toMatchObject({
+      status: "fehler",
+      filename: `Rechnung-${ohneDatei.number}.pdf`,
+      sha256: ohneDatei.pdfSha256,
+      http_status: null,
+      attempts: 1,
+    });
+    expect(await ablage.deliveryForInvoice(ohneDatei)).toMatchObject({ status: "fehler", error: expect.stringContaining("Dokumentenspeicher") });
+    expect((await ablage.archiveTargetOverview()).failed).toMatchObject([{ invoiceId: ohneDatei.id }]);
+    await ablage.deliverInvoices(actor);
+    expect(await zeile(ohneDatei.id)).toMatchObject({ attempts: 2 });
   });
 
   it("schickt einer zweiten Adresse andere Felder: Dateifeld, Token-Kopfzeile, Titel mit Platzhaltern, PDF statt XML", async () => {

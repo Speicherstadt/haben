@@ -38,10 +38,15 @@ type Kandidat = {
   xmlSha256: string | null;
 };
 
+/** Fehlertext an der Rechnung, wenn ihr PDF nicht lesbar ist; die Meldung des Speichers nennt Pfade des Servers */
+const PDF_UNLESBAR = "PDF fehlt im Dokumentenspeicher oder ist beschädigt";
+
+// Bleibt „Rechnung-“ in jeder Sprache: Regeln im Archiv können am Namen hängen (#2400)
+const dateiname = (invoice: Kandidat) => `Rechnung-${fileSafe(invoice.number)}`;
+
 /** Datei, die an das Archiv geht: die E-Rechnung wie festgeschrieben oder auf Wunsch immer das PDF */
 export async function fileFor(invoice: Kandidat, choice: ArchiveTarget["file"]) {
-  // Bleibt „Rechnung-“ in jeder Sprache: Regeln im Archiv können am Namen hängen (#2400)
-  const name = `Rechnung-${fileSafe(invoice.number)}`;
+  const name = dateiname(invoice);
   const xmlOriginal = invoice.format !== "zugferd" && choice === "original";
   if (xmlOriginal && invoice.xml && invoice.xmlSha256) {
     const suffix = invoice.format === "xrechnung-ubl" ? "ubl" : "cii";
@@ -126,9 +131,13 @@ async function lauf(actor: string, alle: boolean): Promise<AblageErgebnis> {
   if (!target?.enabled) return ergebnis;
   const header = headerOf(target);
   for (const invoice of await kandidaten(target, alle)) {
-    // Ein PDF, das im Dokumentenspeicher fehlt oder beschädigt ist, hält die übrigen Rechnungen nicht auf (#2835)
-    const file = await fileFor(invoice, target.file).catch((error: unknown) => {
+    // Ein PDF, das im Dokumentenspeicher fehlt oder beschädigt ist, hält die übrigen Rechnungen nicht auf. Es zählt wie
+    // ein gescheiterter Versand, damit es an der Rechnung und in den Einstellungen steht (#2835). Werfen kann nur der
+    // Speicher, und den liest generatedPdf nur mit pdfSha256.
+    const file = await fileFor(invoice, target.file).catch(async (error: unknown) => {
       console.error(`Ablage im Archiv: Datei der Rechnung ${invoice.number} nicht lesbar`, error);
+      const pdf = { filename: `${dateiname(invoice)}.pdf`, sha256: invoice.pdfSha256! };
+      await speichern(actor, target, invoice, pdf, { ok: false, httpStatus: null, error: PDF_UNLESBAR });
       ergebnis.fehler++;
       return null;
     });
