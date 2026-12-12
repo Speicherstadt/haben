@@ -175,11 +175,23 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     const draft = await invoices.createDraft(actor, { ...data, paymentTermDays: 14, format: "zugferd" });
     const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
     const angebot = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, { ...data, validUntil: "2026-09-30" })).id);
-    const mahnung = await dunning.createDunning(
-      actor,
-      { invoiceId: rechnung.id, level: 1, dueDate: "2026-10-25", fee: 0, flatFee: false, interest: null, intro: data.intro, closing: "An {ansprechpartner}." },
-      "2026-10-15",
-    );
+    expect((await dunning.dunningDraft(rechnung.id, "2026-10-15"))?.invoice.ansprechpartner).toBe(name);
+    const eingabe = {
+      invoiceId: rechnung.id,
+      level: 1 as const,
+      dueDate: "2026-10-25",
+      fee: 0,
+      flatFee: false,
+      interest: null,
+      intro: data.intro,
+      closing: "An {ansprechpartner}.",
+    };
+    if (!name) {
+      const leer = { ...eingabe, intro: "{ansprechpartner}" };
+      await expect(dunning.createDunning(actor, leer, "2026-10-15")).rejects.toThrow(/Einleitung/);
+      await expect(dunning.dunningDraftPdf(leer, "2026-10-15")).rejects.toThrow(/Einleitung/);
+    }
+    const mahnung = await dunning.createDunning(actor, eingabe, "2026-10-15");
     const body = `Hallo ${name}!`;
     for (const brief of [rechnung, angebot, mahnung]) expect(brief.intro).toBe(body);
     expect(mahnung.closing).toBe(`An ${name}.`);
