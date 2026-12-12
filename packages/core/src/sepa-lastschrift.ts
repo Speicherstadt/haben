@@ -185,10 +185,13 @@ export function isTargetDay(day: string): boolean {
   return day !== addDays(easter, -2) && day !== addDays(easter, 1);
 }
 
+/** Der Tag selbst, wenn er ein TARGET-Tag ist, sonst der nächste; höchstens vier Tage in Folge sind keiner (Karfreitag bis Ostermontag) */
+function targetDayFrom(day: string): string {
+  return isTargetDay(day) ? day : targetDayFrom(addDays(day, 1));
+}
+
 function nextTargetDay(day: string): string {
-  let next = addDays(day, 1);
-  while (!isTargetDay(next)) next = addDays(next, 1);
-  return next;
+  return targetDayFrom(addDays(day, 1));
 }
 
 /**
@@ -199,7 +202,5 @@ function nextTargetDay(day: string): string {
  */
 export function collectionDateFor(dueDate: string, today: string): string {
   const earliest = nextTargetDay(nextTargetDay(today));
-  let day = dueDate > earliest ? dueDate : earliest;
-  while (!isTargetDay(day)) day = addDays(day, 1);
-  return day;
+  return targetDayFrom(dueDate > earliest ? dueDate : earliest);
 }

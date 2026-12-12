@@ -33,11 +33,9 @@ export function countsInTotal(line: { kind: QuoteLineKind | null }): boolean {
 /** Index der Hauptposition einer Alternative: die letzte normale Position davor, über weitere Alternativen hinweg */
 function mainIndex(kinds: readonly (QuoteLineKind | null)[], index: number): number | null {
   if (kinds[index] !== "alternative") return null;
-  for (let i = index - 1; i >= 0; i--) {
-    if (kinds[i] === null) return i;
-    if (kinds[i] !== "alternative") return null;
-  }
-  return null;
+  // Steht davor eine weitere Alternative, hat sie dieselbe Hauptposition; die Tiefe ist die Zahl der Alternativen davor
+  const before = kinds[index - 1];
+  return before === null ? index - 1 : before === "alternative" ? mainIndex(kinds, index - 1) : null;
 }
 
 /** Hauptposition einer Alternative: die letzte normale Position davor, über weitere Alternativen hinweg; sonst null */
@@ -64,18 +62,11 @@ type Kinds = readonly (QuoteLineKind | null)[];
  * Positionen der Reihe nach `mainNumbers` (etwa „2.1“ in einer Gruppe, #2259), ohne Angabe fortlaufend 1, 2, 3
  */
 export function quoteLineNumbers(kinds: Kinds, mainNumbers?: readonly string[]): string[] {
-  const numbers: string[] = [];
-  let next = 0;
-  let letters = 0;
-  kinds.forEach((_, i) => {
-    const main = mainIndex(kinds, i);
-    if (main === null) {
-      numbers.push(mainNumbers?.[next] ?? String(next + 1));
-      next++;
-      letters = 0;
-    } else numbers.push(`${numbers[main]}${String.fromCharCode(97 + letters++)}`);
-  });
-  return numbers;
+  const mains = kinds.map((_, i) => mainIndex(kinds, i));
+  // Nummer je Position, die nicht als Alternative an einer Hauptposition hängt, in deren Reihenfolge
+  const own = new Map(mains.flatMap((main, i) => (main === null ? [i] : [])).map((index, n) => [index, mainNumbers?.[n] ?? String(n + 1)]));
+  // Zwischen einer Alternative und ihrer Hauptposition stehen nur deren übrige Alternativen: Der Abstand ergibt den Buchstaben
+  return mains.map((main, i) => (main === null ? own.get(i)! : `${own.get(main)}${String.fromCharCode(97 + i - main - 1)}`));
 }
 
 /**
@@ -98,9 +89,12 @@ export function groupedQuoteLineNumbers(
 
 /** Stelle für eine neue Alternative zur Position `index`: hinter deren letzter Alternative */
 export function alternativeInsertIndex(kinds: Kinds, index: number): number {
-  let end = index + 1;
-  while (end < kinds.length && mainIndex(kinds, end) === index) end++;
-  return end;
+  return alternativesEnd(kinds, index, index + 1);
+}
+
+/** Erste Stelle ab `from`, die keine Alternative der Position `index` ist; die Tiefe ist die Zahl ihrer Alternativen */
+function alternativesEnd(kinds: Kinds, index: number, from: number): number {
+  return from < kinds.length && mainIndex(kinds, from) === index ? alternativesEnd(kinds, index, from + 1) : from;
 }
 
 /** „Als optional anbieten“: nur an einer normalen Position, und nicht an der letzten, die zur Summe zählt */

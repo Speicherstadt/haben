@@ -1,5 +1,6 @@
 // Gruppen von Positionen (#2259): eine Überschrift beginnt eine Gruppe, ihre Zwischensumme schließt sie
 import type { LineLayout } from "./gliederung.ts";
+import { listBlocks } from "./reihenfolge.ts";
 
 /** Gliederung einer Position; `deductionOf` markiert einen Abzug einer Schlussrechnung */
 type GroupLine = LineLayout & { deductionOf?: string | null | undefined };
@@ -10,18 +11,12 @@ type GroupLine = LineLayout & { deductionOf?: string | null | undefined };
  * Gruppe gliedert nur, sie bildet keine. Abzüge einer Schlussrechnung hängt der Server ans Ende; sie stehen oben.
  */
 export function lineGroups(lines: readonly GroupLine[]): (number | null)[] {
-  let groups = 0;
-  let open: number | null = null;
-  return lines.map((line) => {
-    if (line.deductionOf) {
-      open = null;
-      return null;
-    }
-    if (line.heading?.trim()) open = groups++;
-    const group = open;
-    if (line.subtotalAfter) open = null;
-    return group;
-  });
+  const startsGroup = (line: GroupLine) => !line.deductionOf && Boolean(line.heading?.trim());
+  // Laufende Nummer je Position, die eine Gruppe beginnt
+  const numbers = new Map(lines.flatMap((line, i) => (startsGroup(line) ? [i] : [])).map((index, number) => [index, number]));
+  // Ein Block endet vor einer Überschrift und einem Abzug und nach einer Zwischensumme; zur Gruppe gehört er, wenn sie mit ihm beginnt
+  const blocks = listBlocks(lines.length, (i) => !startsGroup(lines[i]!) && !lines[i]!.deductionOf && !lines[i - 1]!.subtotalAfter);
+  return blocks.flatMap(({ start, length }) => Array.from({ length }, () => numbers.get(start) ?? null));
 }
 
 /**
@@ -32,16 +27,9 @@ export function lineGroups(lines: readonly GroupLine[]): (number | null)[] {
 export function positionNumbers(lines: readonly GroupLine[], grouped: boolean): string[] {
   if (!grouped) return lines.map((_, i) => String(i + 1));
   const groups = lineGroups(lines);
-  let top = 0;
-  let inGroup = 0;
-  return groups.map((group, i) => {
-    if (group === null) return String(++top);
-    if (group !== groups[i - 1]) {
-      top++;
-      inGroup = 0;
-    }
-    return `${top}.${++inGroup}`;
-  });
+  // Ein Block ist eine Position auf der obersten Ebene oder eine Gruppe; er trägt eine Nummer der obersten Ebene
+  const blocks = listBlocks(groups.length, (i) => groups[i] !== null && groups[i] === groups[i - 1]);
+  return blocks.flatMap(({ start, length }, k) => (groups[start] === null ? [String(k + 1)] : Array.from({ length }, (_, j) => `${k + 1}.${j + 1}`)));
 }
 
 /** Nummer der Gruppe zu einer Positionsnummer: „2“ aus „2.1“; null auf der obersten Ebene */

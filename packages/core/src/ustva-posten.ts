@@ -1,6 +1,6 @@
 import { addDays, naechsterWerktag } from "./holidays.ts";
 import type { Cents } from "./money.ts";
-import { MONTHS, periodRange, type VatPeriod } from "./period.ts";
+import { MONTHS, monthIndex, monthOfDate, periodRange, type VatPeriod } from "./period.ts";
 import type { Bundesland } from "./steuernummer.ts";
 
 /*
@@ -211,9 +211,11 @@ export function schonfristEnde(faellig: string, bundesland: Bundesland | null): 
  */
 export function saeumnisMonate(faellig: string, zahltag: string, schonfrist = schonfristEnde(faellig, null)): number {
   if (zahltag <= schonfrist) return 0;
-  let monate = 1;
-  while (zahltag > addMonths(faellig, monate)) monate++;
-  return monate;
+  // Der n-te Monat ab der Fälligkeit endet im n-ten Kalendermonat danach (addMonths kappt am Monatsende). Angefangen sind
+  // also so viele Monate, wie Kalendermonate bis zum Zahltag liegen; endet der letzte davon vor dem Zahltag, einer mehr.
+  // Nach der Schonfrist mindestens einer.
+  const monate = Math.max(1, monthIndex(monthOfDate(zahltag)) - monthIndex(monthOfDate(faellig)));
+  return zahltag > addMonths(faellig, monate) ? monate + 1 : monate;
 }
 
 /**

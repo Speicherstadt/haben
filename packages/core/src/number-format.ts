@@ -67,16 +67,9 @@ const PARSE_PART: Record<string, string> = { JJJJ: "(\\d{4})", JJ: "(\\d{2})", M
  * eigene Format nie. {JJ} bekommt das Jahrhundert des Belegdatums.
  */
 export function parseDocumentNumber(format: string, number: string, date: string): ParsedDocumentNumber | null {
-  const names: string[] = [];
-  let pattern = "";
-  let rest = 0;
-  for (const m of format.matchAll(PLACEHOLDER)) {
-    pattern += escapeRegExp(format.slice(rest, m.index)) + (PARSE_PART[m[1]!] ?? "(\\d+)");
-    names.push(m[1]!);
-    rest = m.index + m[0].length;
-  }
-  pattern += escapeRegExp(format.slice(rest));
-  const match = new RegExp(`^${pattern}$`).exec(number);
+  const placeholders = [...format.matchAll(PLACEHOLDER)];
+  const names = placeholders.map((m) => m[1]!);
+  const match = new RegExp(`^${parsePattern(format, placeholders)}$`).exec(number);
   if (!match) return null;
   const part = (name: string) => (names.includes(name) ? match[names.indexOf(name) + 1] : undefined);
   const century = Number(date.slice(0, 4)) - (Number(date.slice(0, 4)) % 100);
@@ -92,6 +85,13 @@ export function parseDocumentNumber(format: string, number: string, date: string
   if (formatDocumentNumber(format, probe, counter, customerNumber ?? undefined) !== number) return null;
   if (Number(month) < 1 || Number(month) > 12) return null;
   return { counter, year, customerNumber };
+}
+
+/** Muster zum Format: der Text dazwischen wörtlich, je Platzhalter eine Gruppe */
+function parsePattern(format: string, placeholders: readonly RegExpExecArray[]): string {
+  const after = (m: RegExpExecArray | undefined) => (m ? m.index + m[0].length : 0);
+  const parts = placeholders.map((m, i) => escapeRegExp(format.slice(after(placeholders[i - 1]), m.index)) + (PARSE_PART[m[1]!] ?? "(\\d+)"));
+  return parts.join("") + escapeRegExp(format.slice(after(placeholders.at(-1))));
 }
 
 function escapeRegExp(text: string): string {
@@ -185,18 +185,26 @@ export function issueDateBeforeLastFinalized(
   contactId: string | null = null,
 ): FinalizedCircleRef | null {
   if (!issueDate) return null;
-  const circle = counterCircle(running, issueDate);
-  let last = byCircle[circleKey(circle, contactId)];
-  if (!last && running) {
-    const suffix = contactId === null ? null : `:${contactId}`;
-    const years = Object.keys(byCircle)
-      .filter((key) => (suffix === null ? !key.includes(":") : key.endsWith(suffix)))
-      .map((key) => Number(key.split(":")[0]))
-      .filter((y) => y > 0);
-    if (years.length > 0) last = byCircle[circleKey(Math.max(...years), contactId)];
-  }
+  const last = lastFinalized(byCircle, running, counterCircle(running, issueDate), contactId);
   if (!last || issueDate >= last.issueDate) return null;
   return last;
+}
+
+/** Zuletzt festgeschriebene Rechnung im Kreis; beim durchlaufenden Zähler vor dessen erster die des jüngsten Jahres */
+function lastFinalized(
+  byCircle: Record<string, FinalizedCircleRef>,
+  running: boolean,
+  circle: number,
+  contactId: string | null,
+): FinalizedCircleRef | undefined {
+  const last = byCircle[circleKey(circle, contactId)];
+  if (last || !running) return last;
+  const suffix = contactId === null ? null : `:${contactId}`;
+  const years = Object.keys(byCircle)
+    .filter((key) => (suffix === null ? !key.includes(":") : key.endsWith(suffix)))
+    .map((key) => Number(key.split(":")[0]))
+    .filter((y) => y > 0);
+  return years.length > 0 ? byCircle[circleKey(Math.max(...years), contactId)] : last;
 }
 
 /**
