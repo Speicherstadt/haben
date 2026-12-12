@@ -60,7 +60,11 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
         filename: "DTVF_Buchungsstapel_SV_2025_03.csv",
         bytes: stapel(k.skr, "20250301", "20250331", [storno(beratung), mit(beratung, "FR12345678901", "0")]),
       };
-      const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+      const ergebnis = await uploads.archiveUploads(
+        actor,
+        [januar, maerz].map((datei) => new File([datei.bytes], datei.filename)),
+        optionen,
+      );
       expect(ergebnis.filter((r) => r.error)).toEqual([]);
       expect(await dateien()).toEqual([januar.filename, maerz.filename]);
       expect(await buchungen()).toBe(3);
@@ -82,7 +86,11 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
           mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0"),
         ]),
       };
-      const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+      const ergebnis = await uploads.archiveUploads(
+        actor,
+        [januar, maerz].map((datei) => new File([datei.bytes], datei.filename)),
+        optionen,
+      );
       expect(ergebnis.filter((r) => r.error)).toEqual([]);
       expect(await dateien()).toEqual([januar.filename, maerz.filename]);
       expect(await buchungen()).toBe(4);
@@ -96,7 +104,11 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
     const maerz = { filename: "DTVF_Buchungsstapel_SV_2025_03.csv", bytes: stapel(k.skr, "20250301", "20250331", zeilen) };
     // Derselbe März noch einmal exportiert, nur der Zeitstempel im Kopf ist anders
     const nochmal = { filename: "DTVF_Buchungsstapel_SV_2025_03 (1).csv", bytes: stapel(k.skr, "20250301", "20250331", zeilen, "20260301090000000") };
-    const ergebnis = await uploads.archiveUploads(actor, [januar, maerz, nochmal], optionen);
+    const ergebnis = await uploads.archiveUploads(
+      actor,
+      [januar, maerz, nochmal].map((datei) => new File([datei.bytes], datei.filename)),
+      optionen,
+    );
     expect(ergebnis[0]).toEqual({
       filename: nochmal.filename,
       error: `${nochmal.filename}: Zeile 4 ist dieselbe Buchung wie Zeile 4 in ${maerz.filename} (28.01.2025, 119,00\u00a0€, „Bürobedarf“). Ist derselbe Zeitraum zweimal exportiert?`,
@@ -116,7 +128,11 @@ describe.skipIf(!testDatabaseUrl)("Review #2593, Runde 2: Storno per Generalumke
         mit(zeile("59,50", k.buero, k.verbindlichkeit, "9", "1003", "ER-2", "Porto"), "", "0"),
       ]),
     };
-    const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+    const ergebnis = await uploads.archiveUploads(
+      actor,
+      [januar, maerz].map((datei) => new File([datei.bytes], datei.filename)),
+      optionen,
+    );
     expect(ergebnis.filter((r) => r.error)).toEqual([]);
     expect(await dateien()).toEqual([januar.filename, maerz.filename]);
     expect(await buchungen()).toBe(4);

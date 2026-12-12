@@ -229,8 +229,8 @@ function AppLayout() {
   const main = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const firstPath = useRef(resolvedPathname);
-  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet });
-  usePageHeadHeight(main);
+  const sichtbareGruppen = sichtbareNavGruppen(groups, { gesellschaft, gbr, hatMitarbeiter, ausgeblendet: inhaber ? ausgeblendet : [] });
+  usePageHeadHeight(main, wechseltSeite ? null : navPathname);
   const scrolled = useScrolled();
 
   // Nach dem Seitenwechsel steht der Fokus am Anfang des Inhalts, nicht mehr auf dem geklickten Link;

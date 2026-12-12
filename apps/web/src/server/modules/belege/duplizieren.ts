@@ -1,4 +1,4 @@
-import { abziehbarerAnteil, uebernommeneAnteile, type BasisPoints, type ExpenseCategory } from "@haben/core";
+import { abziehbarerAnteil, saetzeOhneVorsteuerabzug, uebernommeneAnteile, type BasisPoints, type ExpenseCategory } from "@haben/core";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
@@ -28,9 +28,12 @@ type Satz = DocumentInput["amounts"][number]["taxRate"];
  * Belegdatums (resolveExchangeRate). `vorgabe`: Vorsteueranteil nach den Firmendaten ohne Angabe am Beleg.
  */
 function duplicateFields(original: Document, amounts: DocumentAmount[], positionen: Belegposition[], vorgabe: BasisPoints, todayDate: string): DocumentInput {
+  // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer); geerbt hielte er
+  // auch, wenn das Duplikat eine andere Kategorie bekommt
+  const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
   const anteile = uebernommeneAnteile(
     { gebucht: original.lockedAt !== null, ...original },
-    amounts.map((a) => a.vorsteuerAnteil),
+    amounts.map((a) => (ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil)),
     vorgabe,
   );
   const ansicht = formularansicht(original, positionen);

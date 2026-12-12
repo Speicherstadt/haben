@@ -111,7 +111,7 @@ function VertragFelder({ v, i, set, remove, fehler }: VertragZeile) {
           }
           error={fehler("datum")}
         >
-          {(control) => <input {...control} type="date" value={v.datum} onChange={(e) => set({ datum: e.target.value })} required />}
+          {(control) => <DatumFeld {...control} value={v.datum} onChange={(wert) => set({ datum: wert })} required />}
         </Field>
         <Field
           label={

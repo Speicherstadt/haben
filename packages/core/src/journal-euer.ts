@@ -13,6 +13,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
+import { istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542, Schritt 5a). Die EÜR rechnet heute aus den Nebenbüchern
@@ -22,8 +23,8 @@ import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTE
  *
  * Wie computeEuer: Die selbst geschuldete Steuer nach § 13b und beim innergemeinschaftlichen Erwerb zählt nicht (sie
  * steht als Umsatz- und Vorsteuer gleich hoch im Journal), die Einfuhrumsatzsteuer ist Vorsteuer, eine Anlage wirkt über
- * die AfA, ein Privatanteil ist Entnahme, die Gewerbesteuer und nicht abziehbare Nebenleistungen stehen nur nachrichtlich,
- * von der Bewirtung sind 70 % abziehbar.
+ * die AfA, ein Privatanteil ist Entnahme, die Gewerbesteuer, nicht abziehbare Nebenleistungen und Geschenke über der
+ * Freigrenze stehen nur nachrichtlich, von der Bewirtung sind 70 % abziehbar.
  *
  * Die Summe gilt je Buchung (`euerAusZeilen` mit den Zeilen einer Buchung): Eine Ausbuchung (Skonto, Forderungsausfall)
  * wirkt als Ganzes nicht, in der EÜR zählt nur, was gezahlt wird; in einer Buchung mit § 13b oder Erwerb wirkt die nicht
@@ -65,7 +66,15 @@ export type EuerZuordnung = EuerLineKey | "ustZahlung" | "nichtAbziehbar";
  * des Anlagenverzeichnisses, „darlehenAnlagevermoegen“ eine Zahlung auf ein Darlehen für Anlagevermögen, „anlagenverkauf“
  * eine Rechnung mit „Verkauf aus dem Anlagevermögen“ (#2022)
  */
-export type EuerHerkunft = "pauschale" | "asset" | "anlage" | "darlehenAnlagevermoegen" | "anlagenverkauf" | "kartenCashback" | "sonst";
+export type EuerHerkunft =
+  | "pauschale"
+  | "pauschaleArbeitszimmer"
+  | "asset"
+  | "anlage"
+  | "darlehenAnlagevermoegen"
+  | "anlagenverkauf"
+  | "kartenCashback"
+  | "sonst";
 
 /**
  * Die EÜR-Zeile eines Kontos, oder null, wenn es in der EÜR nicht wirkt (Bank, Kasse, Forderungen, Verbindlichkeiten,
@@ -92,7 +101,9 @@ export function euerZuordnung(
   if (Object.values(a.vorsteuer).includes(account as never) && !isLegacyLineOnNewInputTaxAccount(kontenrahmen, { account, taxCode })) return "vorsteuer";
   if (account === EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen]) return "vorsteuer";
   const steuer = STEUER_KONTEN[kontenrahmen];
-  if ([a.ustVorauszahlung, a.sondervorauszahlung, steuer.ustVorjahr, steuer.ustFruehereJahre].includes(account as never)) return "ustZahlung";
+  // Vorauszahlungen und Abschlusszahlungen, auch über „Umsatzsteuer laufendes Jahr“ (#2647): vom bzw. an das Finanzamt
+  // gezahlte und ggf. verrechnete Umsatzsteuer (Anleitung EÜR 2025, Zeilen 18 und 58)
+  if (ustVerrechnungskonten(kontenrahmen).includes(account)) return "ustZahlung";
   // Anleitung EÜR 2025, Zeile 12: auch eigene Befreiungen und nicht steuerbare Leistungen sind KU-Einnahmen.
   // https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025
   const steuerfrei = kleinunternehmer ? "einnahmenKleinunternehmer" : "einnahmenSteuerfrei";
@@ -154,6 +165,8 @@ export interface EuerAusJournal {
   anlagenverkauf?: Cents;
   /** Nicht abziehbarer Teil der Bewirtung (30 %), wie EuerResult.bewirtungNichtAbziehbar */
   bewirtungNichtAbziehbar: Cents;
+  /** Nicht abziehbare Geschenke, wie EuerResult.geschenkeNichtAbziehbar */
+  geschenkeNichtAbziehbar: Cents;
   /** Gewerbesteuer und nicht abziehbare Nebenleistungen, wie EuerResult.gewerbesteuerNichtAbziehbar */
   gewerbesteuerNichtAbziehbar: Cents;
   /**
@@ -165,7 +178,7 @@ export interface EuerAusJournal {
 }
 
 /** Wofür ein Konto einen Betrag liefert: eine Zeile der EÜR oder einer der nicht abziehbaren Teile */
-export type EuerKontoZeile = EuerLineKey | "bewirtungNichtAbziehbar" | "gewerbesteuerNichtAbziehbar";
+export type EuerKontoZeile = EuerLineKey | "bewirtungNichtAbziehbar" | "geschenkeNichtAbziehbar" | "gewerbesteuerNichtAbziehbar";
 
 /** Ein Betrag einer Zeile der EÜR aus einem Konto */
 export interface EuerKontoBetrag {
@@ -176,7 +189,7 @@ export interface EuerKontoBetrag {
 }
 
 export function leereEuerAusJournal(mitKonten = false): EuerAusJournal {
-  return { zeilen: {}, bewirtungNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0, ...(mitKonten ? { konten: [] } : {}) };
+  return { zeilen: {}, bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0, ...(mitKonten ? { konten: [] } : {}) };
 }
 
 /**
@@ -219,6 +232,10 @@ export function euerAusZeilen(
     } else if (zuordnung === "nichtAbziehbar") {
       summe.gewerbesteuerNichtAbziehbar += soll;
       konto("gewerbesteuerNichtAbziehbar", zeile.account, soll);
+    } else if (zuordnung === "ausgabe:geschenkeNichtAbziehbar") {
+      // Über der Freigrenze ganz nicht abziehbar (§ 4 Abs. 5 Satz 1 Nr. 1 EStG), brutto: Der Satz trägt keine Vorsteuer
+      summe.geschenkeNichtAbziehbar += soll;
+      konto("geschenkeNichtAbziehbar", zeile.account, soll);
     } else if (zuordnung === "ausgabe:bewirtung") {
       // 30 % sind nicht abziehbar (§ 4 Abs. 5 Nr. 2 EStG), gerundet wie computeEuer
       const abziehbar = roundHalfAwayFromZero((soll * 7) / 10);
@@ -345,7 +362,8 @@ export function zahlungsAnteil(
 
 /**
  * Konten, aus denen die DATEV-Formel den Gewinn der EÜR rechnet (#542, Schritt 5c; DATEV-Hilfe-Center, Dok.-Nr. 1036819,
- * 1029628, 1036906): Erfolgskonten, Umsatz- und Vorsteuer samt „nicht fällig“, Umsatzsteuer an das Finanzamt, Forderungen,
+ * 1029628, 1036906): Erfolgskonten, Umsatz- und Vorsteuer samt „nicht fällig“ (alle Steuerkonten des DATEV-Kontenrahmens,
+ * istDatevSteuerkonto), Umsatzsteuer an das Finanzamt, Forderungen,
  * Verbindlichkeiten und die Verbindlichkeiten der Lohnabrechnung. Der Gewinn ist der negative Saldo dieser Konten im
  * Jahr: Erlöse und Aufwand nach Rechnungs- bzw. Belegdatum, korrigiert um die Veränderung von Forderungen und
  * Verbindlichkeiten, also nach Zahlung. Bank, Kasse, Privat, Anlagen und Darlehen gehören nicht dazu.
@@ -353,25 +371,12 @@ export function zahlungsAnteil(
 export function datevFormelKonto(kontenrahmen: Kontenrahmen, account: string): boolean {
   if (kontoart(kontenrahmen, account) !== "bestand") return true;
   const a = ACCOUNTS[kontenrahmen];
+  // Die Zwischenkonten (noch nicht abziehbare Vorsteuer, geparkte Steuer nach § 13b) zählt erst die Gegenprobe in
+  // euer-formel.ts (#930, #2181), alle übrigen Steuerkonten des DATEV-Kontenrahmens zählen hier
+  if (account === a.vorsteuerNochNichtAbziehbar || account === a.ustRcNochNichtEntstanden) return false;
+  if (istDatevSteuerkonto(kontenrahmen, account)) return true;
   const lohn = LOHN_KONTEN[kontenrahmen];
-  const steuer = STEUER_KONTEN[kontenrahmen];
-  return [
-    ...Object.values(a.ust),
-    ...Object.values(a.ustNichtFaellig),
-    ...Object.values(a.vorsteuer),
-    a.ustRc,
-    a.vorsteuerRc,
-    ...Object.values(a.ustIge),
-    ...Object.values(a.vorsteuerIge),
-    a.ustVorauszahlung,
-    a.sondervorauszahlung,
-    steuer.ustVorjahr,
-    steuer.ustFruehereJahre,
-    EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
-    a.forderungen,
-    a.verbindlichkeiten,
-    lohn.verbLohn,
-    lohn.verbLohnsteuer,
-    lohn.verbSv,
-  ].includes(account as never);
+  return [...ustVerrechnungskonten(kontenrahmen), a.forderungen, a.verbindlichkeiten, lohn.verbLohn, lohn.verbLohnsteuer, lohn.verbSv].includes(
+    account as never,
+  );
 }

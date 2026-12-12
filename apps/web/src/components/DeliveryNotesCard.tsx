@@ -11,6 +11,12 @@ interface Note {
   number: string | null;
   issueDate: string;
   status: "draft" | "final";
+  /** Storno oder Ersatz (#2711): Datum des Stornos bzw. Nummer des neueren Lieferscheins */
+  cancelled: string | null;
+  replacedBy: string | null;
+  /** Nur beim Korrekturentwurf: der Lieferschein, den er beim Festschreiben ersetzt */
+  replacesId: string | null;
+  replacesNumber: string | null;
 }
 
 /**
@@ -41,13 +47,16 @@ export function DeliveryNotesCard({ notes, confirmationId, canCreate = false }: 
           <div key={note.id} className="history-row">
             <span style={{ minWidth: 0 }}>
               <Link to="/lieferscheine/$id" params={{ id: note.id }}>
-                {note.number ? `Lieferschein ${note.number}` : "Lieferschein ohne Nummer"}
+                {note.number ? `Lieferschein ${note.number}` : note.replacesId ? "Lieferscheinkorrektur" : "Lieferschein ohne Nummer"}
               </Link>
               <span className="small muted" style={{ display: "block" }}>
                 {formatDate(note.issueDate)}
+                {note.cancelled && ` · storniert am ${formatDate(note.cancelled)}`}
+                {note.replacedBy && ` · ersetzt durch ${note.replacedBy}`}
+                {note.status === "draft" && note.replacesNumber && ` · Korrektur zu ${note.replacesNumber}`}
               </span>
             </span>
-            <BillingStatus cancelled={false} final={note.status === "final"} />
+            <BillingStatus cancelled={note.cancelled !== null} replaced={note.replacedBy !== null} final={note.status === "final"} />
           </div>
         ))
       )}

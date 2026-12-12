@@ -9,7 +9,7 @@ import { SkontoFields, type SkontoRow } from "../SkontoFields.tsx";
 type Firma = Awaited<ReturnType<typeof loadCompany>>;
 
 export function RechnungenAngebote({ company, skontoRows, onSkonto }: { company: Firma; skontoRows: SkontoRow[]; onSkonto: (rows: SkontoRow[]) => void }) {
-  const textbausteine = useBereichAktiv("textbausteine");
+  const textbausteine = useBereichAktiv("/textbausteine");
   return (
     <section className="form-section" aria-labelledby="company-invoices">
       <h3 id="company-invoices">Rechnungen und Angebote</h3>

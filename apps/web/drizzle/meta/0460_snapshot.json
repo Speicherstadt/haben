@@ -1,5 +1,5 @@
 {
-  "id": "928e08df-6a86-421d-8c0d-d64cf9a28441",
+  "id": "9dfd32d5-d477-4325-89f2-4eb3856f59e6",
   "prevId": "4b724ca7-d93d-44c2-9a7f-108338f1eeb9",
   "version": "7",
   "dialect": "postgresql",
@@ -12187,6 +12187,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ig_delivery_report_date": {
+          "name": "ig_delivery_report_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payment_term_days": {
           "name": "payment_term_days",
           "type": "smallint",
@@ -19252,13 +19258,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'de'"
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'EUR'"
         },
         "tax_treatment": {
           "name": "tax_treatment",

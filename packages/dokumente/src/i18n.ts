@@ -37,6 +37,7 @@ const EN_NOTES: Record<TaxTreatment, string | null> = {
   ig_lieferung: "VAT-exempt intra-Community supply of goods (Art. 138 VAT Directive; § 4 No. 1(b), § 6a UStG).",
   ausfuhr: "VAT-exempt export of goods outside the EU (Art. 146 VAT Directive; § 4 No. 1(a), § 6 UStG).",
   steuerfrei: "VAT exempt under § 4 UStG.",
+  steuerfrei_vorsteuer: "VAT exempt with input tax deduction under § 4 Nos. 2 to 7 UStG.",
   kleinunternehmer: "No VAT is charged under § 19 UStG (small business).",
   nicht_steuerbar: "Not taxable: genuine damages or documented dunning costs; no exchange of services (§ 1.3 German VAT Application Decree).",
 };
@@ -53,6 +54,8 @@ export const TEXTS = {
     deliveryNote: "Lieferschein",
     deliveryNoteNumber: "Lieferscheinnummer",
     confirmationRef: "Zu Auftragsbestätigung",
+    /** Korrektur eines Lieferscheins (#2711); der Wert nennt Nummer und Datum des ersetzten */
+    correctionRef: "Korrektur zu",
     /** Zeile im Empfängerblock: der Ansprechpartner des Kunden (#424) */
     attention: (name: string) => `z. Hd. ${name}`,
     date_: "Datum",
@@ -180,6 +183,7 @@ export const TEXTS = {
     deliveryNote: "Delivery note",
     deliveryNoteNumber: "Delivery note number",
     confirmationRef: "Order confirmation",
+    correctionRef: "Correction to",
     attention: (name: string) => `FAO ${name}`,
     date_: "Date",
     quoteRef: "Quote",

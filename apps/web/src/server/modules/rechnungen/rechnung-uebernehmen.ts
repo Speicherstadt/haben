@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import type { Company, Contact } from "../stammdaten/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { exemptRule } from "./invoice-tax.ts";
+import { exemptRule, igDeliveryReportDate } from "./invoice-tax.ts";
 import { storeInvoiceTaxes } from "./invoice-taxes.ts";
 import { buyerFrom, sellerFrom } from "./invoice-document.ts";
 import { sha256 } from "./invoice-finalize.ts";
@@ -41,7 +41,7 @@ export interface TakenOverInvoice extends RebuiltInvoice {
    * Storno aus dem Fremdsystem (#1900): hebt die Rechnung `correctsId` auf und trägt deren Käufer, wie ein Storno in Haben
    * (buyerForFinalization); sonst eine Rechnung mit dem Käufer von heute
    */
-  storno?: { correctsId: string; buyer: Invoice["buyer"] };
+  storno?: Pick<Invoice, "id" | "buyer" | "issueDate" | "igDeliveryReportDate">;
   /**
    * Gutschrift an einen Kunden aus dem Altprogramm (#472): Korrektur mit negativen Summen. `correctsId` ist die in Haben
    * übernommene Rechnung, auf die sie sich bezieht; null, wenn diese in den alten Büchern liegt (nur mit `lexofficeVoucherId`)
@@ -68,7 +68,7 @@ export async function createTakenOverInvoice(
     .insert(schema.invoices)
     .values({
       kind: kindOf(p),
-      correctsId: p.storno?.correctsId ?? p.korrektur?.correctsId ?? null,
+      correctsId: p.storno?.id ?? p.korrektur?.correctsId ?? null,
       // Eine Korrektur ohne Original braucht die Herkunft schon beim Anlegen (invoices_corrects_original)
       ...(p.korrektur && "lexofficeVoucherId" in p.origin ? { lexofficeVoucherId: p.origin.lexofficeVoucherId } : {}),
       contactId: p.contact.id,
@@ -102,6 +102,7 @@ export async function createTakenOverInvoice(
       seller: sellerFrom(p.company),
       buyer: p.storno ? p.storno.buyer : buyerFrom(p.contact),
       ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
+      igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: kindOf(p) }, p.storno) : null,
       pdf: Buffer.from(p.pdf),
       pdfSha256: p.pdfSha256,
       xml: p.xml,

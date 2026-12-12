@@ -160,14 +160,13 @@ export function NeueAusschuettung() {
         <div className="form-row cols-2">
           <Field label="Datum des Beschlusses" error={pruefung.error("beschluss")}>
             {(control) => (
-              <input
+              <DatumFeld
                 {...control}
-                type="date"
                 value={beschluss}
-                onChange={(e) => {
-                  setBeschluss(e.target.value);
+                onChange={(wert) => {
+                  setBeschluss(wert);
                   // Meist beschließt die Gesellschafterversammlung über den Gewinn des Vorjahres
-                  if (!jahrSelbstGesetzt && /^\d{4}-/.test(e.target.value)) setGeschaeftsjahr(String(Number(e.target.value.slice(0, 4)) - 1));
+                  if (!jahrSelbstGesetzt && /^\d{4}-/.test(wert)) setGeschaeftsjahr(String(Number(wert.slice(0, 4)) - 1));
                   setVorschlag(null);
                 }}
                 required

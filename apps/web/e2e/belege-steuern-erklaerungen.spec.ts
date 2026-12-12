@@ -3,7 +3,7 @@ import { filePickerPruefen } from "./dateiauswahl.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { periodKey, periodLabel } from "@haben/core";
 import { naechsterTermin } from "@haben/elster/vorauszahlung-zeitraum";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
@@ -65,7 +65,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
     await page.getByLabel("Name oder Firma").fill(name);
     if (!kunde) await page.getByLabel("Kunde", { exact: true }).uncheck();
     if (lieferant) await page.getByLabel("Lieferant", { exact: true }).check();
-    await page.getByLabel("USt-IdNr.").fill("DE100000020");
+    await page.getByLabel("USt-IdNr.").fill("DE100000024");
     await page.getByRole("button", { name: "Kontakt anlegen" }).click();
     await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   }
@@ -73,7 +73,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
   await go("/dauerbelege/neu");
   await neuenLieferantenOeffnen(page, "Probe Neu");
   const dialog = page.getByRole("dialog", { name: "Neuen Lieferanten anlegen" });
-  await dialog.getByLabel("USt-IdNr.").fill("DE100000020");
+  await dialog.getByLabel("USt-IdNr.").fill("DE100000024");
   // Der Server nennt beide; der Hinweis nimmt den, den man als Lieferanten wählen kann, nicht den Kunden davor
   await expect(dialog.getByRole("status")).toContainText("gibt es schon „ZZZ Wahl Lieferant GmbH“ (Lieferant)");
   await expect(dialog.getByRole("button", { name: "„ZZZ Wahl Lieferant GmbH“ wählen" })).toBeVisible();
@@ -90,7 +90,7 @@ test("Dialog „Neuen Lieferanten anlegen“: Der wählbare Lieferant wird angeb
 test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten Kontakt; der eigene Kontakt meldet sich nicht", async () => {
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Altbestand USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await page.getByRole("button", { name: "Archivieren" }).click();
@@ -100,12 +100,12 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Beides USt GmbH");
   await page.getByLabel("Lieferant", { exact: true }).check();
-  await page.getByLabel("USt-IdNr.").fill("DE777777777");
+  await page.getByLabel("USt-IdNr.").fill("DE777777773");
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Dritter USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE777777777");
+  await page.getByLabel("USt-IdNr.").fill("DE777777773");
   const beides = page.getByRole("status").filter({ hasText: "gibt es schon" });
   await expect(beides).toContainText("gibt es schon „Beides USt GmbH“ (Kunde, Lieferant)");
   await expect(beides).not.toContainText("Ergänze dort die Rolle");
@@ -114,18 +114,18 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   // Im normalen Formular, nicht nur im Dialog: Der archivierte Kontakt kann man nicht wählen, nur wiederherstellen
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Neubestand USt GmbH");
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   const hinweis = page.getByRole("status").filter({ hasText: "gibt es schon" });
   await expect(hinweis).toContainText("gibt es schon „Altbestand USt GmbH“ (Kunde, archiviert)");
   await expect(hinweis).toContainText("Stelle ihn unter Kontakte wieder her");
   await expect(hinweis).not.toContainText("Ergänze dort die Rolle");
   await expect(hinweis.getByRole("link", { name: "„Altbestand USt GmbH“ öffnen" })).toBeVisible();
-  await page.getByLabel("USt-IdNr.").fill("DE666666666");
+  await page.getByLabel("USt-IdNr.").fill("DE666666660");
   await expect(hinweis).toHaveCount(0);
   // Die Abfrage, die das Formular beim Bearbeiten nach dem Anlegen stellt: mit excludeId, also nicht schon die beim Anlegen
   const eigeneAbfrage = page.waitForResponse((antwort) => {
     const url = new URL(antwort.url());
-    return url.pathname.startsWith("/_serverFn/") && url.search.includes("DE666666666") && url.search.includes("excludeId");
+    return url.pathname.startsWith("/_serverFn/") && url.search.includes("DE666666660") && url.search.includes("excludeId");
   });
   await page.getByRole("button", { name: "Kontakt anlegen" }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
@@ -134,9 +134,9 @@ test("Kontaktformular: Gleiche USt-IdNr. wird gemeldet, auch beim archivierten K
   await (await eigeneAbfrage).finished();
   await abgearbeitet(page);
   await expect(hinweis).toHaveCount(0);
-  await page.getByLabel("USt-IdNr.").fill("DE555555555");
+  await page.getByLabel("USt-IdNr.").fill("DE555555551");
   await expect(hinweis).toContainText("gibt es schon „Altbestand USt GmbH“");
-  await page.getByLabel("USt-IdNr.").fill("DE666666666");
+  await page.getByLabel("USt-IdNr.").fill("DE666666660");
   await expect(hinweis).toHaveCount(0);
 
   // Nicht speichern; den neuen Kontakt und den mit beiden Rollen archivieren, damit die folgenden Tests unverändert rechnen
@@ -819,6 +819,60 @@ test("Voranmeldung außerhalb von Haben abgegeben: Kz 83 laut Protokoll aus der 
   await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toContainText("Offen 190,17");
 });
 
+test("Voranmeldung außerhalb von Haben abgegeben: in der alten Buchhaltung bezahlt, auch die Berichtigung (#2649)", async () => {
+  // September vor zwei Jahren, Werte von Hand wie aus der alten Buchhaltung; die Zahlung steht im übernommenen Journal
+  const year = YEAR - 2;
+  const vermerken = async (tag: string, ticket: string, kz83: string, datei: string) => {
+    const vermerk = page.getByRole("form", { name: "Außerhalb von Haben abgegeben" });
+    await vermerk.getByLabel("Tag der Abgabe").fill(tag);
+    await vermerk.getByLabel("Transferticket").fill(ticket);
+    await vermerk.getByLabel("Kz 83 laut Protokoll").fill(kz83);
+    await vermerk
+      .locator('input[type="file"]')
+      .setInputFiles({ name: datei, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% ${datei}\n%%EOF\n`) });
+    return vermerk;
+  };
+  const haken = (vermerk: Locator) => vermerk.getByRole("checkbox", { name: "In der alten Buchhaltung bezahlt (Zahlung im übernommenen Journal)" });
+
+  await go(`/umsatzsteuer/${year}-09`);
+  await page.getByRole("button", { name: /^Werte von Hand ändern/ }).click();
+  await page.getByLabel("Steuerpflichtige Umsätze 19 %").fill("500,00");
+  await page.getByLabel("Begründung der Abweichung (Pflicht)").fill("Werte laut Übermittlungsprotokoll der alten Buchhaltung");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+
+  const vermerk = await vermerken(`${year}-10-12`, "et2649altbuch0926", "95,00", "Protokoll_September.pdf");
+  await expect(haken(vermerk)).not.toBeChecked();
+  await expect(haken(vermerk)).toHaveAccessibleDescription(/Die Voranmeldung wird dann kein offener Posten\./);
+  await haken(vermerk).check();
+  await vermerk.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await faktenZeigen(page, "Tag der Abgabe", "Transferticket", "Kz 83", "Zahlung");
+  await expect(page.getByRole("dialog", { name: "Voranmeldung als abgegeben vermerken?" })).toContainText("in der alten Buchhaltung");
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText("Bezahlt in der alten Buchhaltung, daher kein offener Posten.")).toBeVisible();
+  await expect(page.getByText(`Abgegeben 12.10.${year} (vermerkt)`)).toBeVisible();
+  // Kein offener Posten: Die Seite zeigt keine Zahlung, die Übersicht keine Aufgabe
+  await expect(page.getByRole("region", { name: `Verlauf September ${year}` })).toContainText("Kz 83 95,00\u00a0€ · bezahlt in der alten Buchhaltung");
+  await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toHaveCount(0);
+
+  // Die Berichtigung, ebenfalls aus der alten Buchhaltung: Der Haken ist vorbelegt
+  await page.getByRole("button", { name: "Berichtigte Anmeldung anlegen", exact: true }).click();
+  await expect(page.getByText("Berichtigte Anmeldung angelegt.")).toBeVisible();
+  await page.getByLabel("Steuerpflichtige Umsätze 19 %").fill("600,00");
+  await page.getByLabel("Begründung der Abweichung (Pflicht)").fill("Berichtigt laut Übermittlungsprotokoll der alten Buchhaltung");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  const berichtigung = await vermerken(`${year}-11-05`, "et2649altbuch0926b", "114,00", "Protokoll_September_berichtigt.pdf");
+  await expect(haken(berichtigung)).toBeChecked();
+  await berichtigung.getByRole("button", { name: "Abgabe vermerken" }).click();
+  await bestaetigen(page, "Abgabe vermerken");
+  await expect(page.getByText(`Abgegeben 05.11.${year} (vermerkt)`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Zahlung an das Finanzamt" })).toHaveCount(0);
+
+  await go("/");
+  await expect(page.getByText(new RegExp(`Umsatzsteuer September ${year}.* nicht bezahlt`))).toHaveCount(0);
+});
+
 test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungültiger Betrag meldet sich beim Speichern am Feld", async () => {
   // Mai vor dem Vorjahr: ohne Buchungen und ohne Anmeldung. Der Entwurf wird am Ende gelöscht, damit spätere Tests den
   // Monat leer vorfinden
@@ -835,7 +889,7 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
       ["Übrige nicht steuerbare Umsätze (Leistungsort nicht im Inland)", "50,00"],
       ["Steuerfreie Umsätze ohne Vorsteuerabzug", "40,00"],
       ["Steuerfreie innergemeinschaftliche Lieferungen an Abnehmer mit USt-IdNr.", "500,00"],
-      ["Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhrlieferungen)", "60,00"],
+      ["Weitere steuerfreie Umsätze mit Vorsteuerabzug (Ausfuhr, § 4 Nr. 2 bis 7)", "60,00"],
       ["Steuerpflichtige innergemeinschaftliche Erwerbe 19 %", "100,00"],
       ["Steuerpflichtige innergemeinschaftliche Erwerbe 7 %", "10,00"],
       ["Vorsteuer aus Rechnungen anderer Unternehmer", "30,00"],

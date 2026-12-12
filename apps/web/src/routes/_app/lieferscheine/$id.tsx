@@ -12,6 +12,7 @@ import {
   deliveryValues,
 } from "../../../components/DeliveryAddressFields.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
@@ -22,12 +23,21 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import reportStyles from "../../../styles/auswertungen.css?url";
 import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
 
-/** Lieferschein zur Auftragsbestätigung (#2479): Entwurf mit Mengen je Position, festgeschrieben mit eigener Nummer */
+/**
+ * Lieferschein zur Auftragsbestätigung (#2479): Entwurf mit Mengen je Position, festgeschrieben mit eigener Nummer.
+ * Festgeschriebene lassen sich stornieren oder durch eine Korrektur ersetzen (#2711).
+ */
 export const Route = createFileRoute("/_app/lieferscheine/$id")({
   loader: ({ params }) => getDeliveryNoteDetail({ data: params.id }),
   head: ({ loaderData }) => ({
-    meta: [{ title: `${loaderData?.number ? `Lieferschein ${loaderData.number}` : "Lieferscheinentwurf"} · Haben` }],
+    meta: [
+      {
+        title: `${loaderData?.number ? `Lieferschein ${loaderData.number}` : loaderData?.replaces ? "Lieferscheinkorrektur" : "Lieferscheinentwurf"} · Haben`,
+      },
+    ],
     // Mengentabelle: Karten am Handy und Felder in der Tabelle (.stack-table, .report-table td input)
     links: [{ rel: "stylesheet", href: reportStyles }],
   }),
@@ -52,9 +62,13 @@ function DeliveryNotePage() {
           <div className="title-with-status">
             {/* Nach dem Festschreiben ersetzt die Seite das Formular; der Fokus geht auf die Überschrift mit der neuen Nummer */}
             <h1 id="lieferschein-titel" tabIndex={-1}>
-              {data.number ? `Lieferschein ${data.number}` : "Lieferscheinentwurf"}
+              {data.number ? `Lieferschein ${data.number}` : data.replaces ? "Lieferscheinkorrektur" : "Lieferscheinentwurf"}
             </h1>
-            <BillingStatus cancelled={false} final={data.status === "final"} />
+            <BillingStatus
+              cancelled={data.status === "final" && data.cancelled !== null}
+              replaced={data.status === "final" && data.replacedBy !== null}
+              final={data.status === "final"}
+            />
           </div>
         </div>
         {data.status === "final" && (
@@ -72,20 +86,53 @@ function DeliveryNotePage() {
           {data.status === "draft" ? (
             <DraftForm data={data} />
           ) : (
-            <section className="card" aria-labelledby="facts-heading">
-              <h2 id="facts-heading">Angaben</h2>
-              <dl className="facts">
-                <dt>Kunde</dt>
-                <dd>{data.confirmation.customer}</dd>
-                <dt>Datum</dt>
-                <dd>{formatDate(data.issueDate)}</dd>
-                <dt>Lieferdatum</dt>
-                <dd>{formatDate(data.deliveryDate)}</dd>
-              </dl>
-              <p className="small muted" style={{ margin: 0 }}>
-                Festgeschrieben: Das PDF bleibt unverändert. Die Mengen zählen bei der Auftragsbestätigung als geliefert.
-              </p>
-            </section>
+            <>
+              {data.cancelled && (
+                <div className="banner banner-danger" role="status">
+                  <Icon name="alert" />
+                  <span>Storniert am {formatDate(data.cancelled)}. Der Lieferschein bleibt erhalten; seine Mengen zählen nicht mehr als geliefert.</span>
+                </div>
+              )}
+              {data.replacedBy && (
+                <div className="banner banner-info" role="status">
+                  <Icon name="info" />
+                  <span>
+                    Ersetzt durch{" "}
+                    <Link to="/lieferscheine/$id" params={{ id: data.replacedBy.id }}>
+                      Lieferschein {data.replacedBy.number}
+                    </Link>
+                    . Seine Mengen zählen nicht mehr als geliefert.
+                  </span>
+                </div>
+              )}
+              <section className="card" aria-labelledby="facts-heading">
+                <h2 id="facts-heading">Angaben</h2>
+                <dl className="facts">
+                  <dt>Kunde</dt>
+                  <dd>{data.confirmation.customer}</dd>
+                  <dt>Datum</dt>
+                  <dd>{formatDate(data.issueDate)}</dd>
+                  <dt>Lieferdatum</dt>
+                  <dd>{formatDate(data.deliveryDate)}</dd>
+                  {data.replaces && (
+                    <>
+                      <dt>Korrektur zu</dt>
+                      <dd>
+                        <Link to="/lieferscheine/$id" params={{ id: data.replaces.id }}>
+                          Lieferschein {data.replaces.number}
+                        </Link>
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <p className="small muted" style={{ margin: 0 }}>
+                  {data.cancelled || data.replacedBy
+                    ? "Das PDF bleibt unverändert. Seine Mengen zählen bei der Auftragsbestätigung nicht mehr als geliefert."
+                    : "Festgeschrieben: Das PDF bleibt unverändert. Die Mengen zählen bei der Auftragsbestätigung als geliefert."}
+                </p>
+              </section>
+              {!data.cancelled && !data.replacedBy && <LieferscheinKorrigieren data={data} />}
+            </>
           )}
         </div>
       </div>
@@ -172,15 +219,25 @@ function DraftForm({ data }: { data: Detail }) {
       }}
     >
       <NoticeBanner notice={notice} />
+      {data.replaces && (
+        <div className="banner banner-info" role="status">
+          <Icon name="info" />
+          <span>
+            Korrektur zu{" "}
+            <Link to="/lieferscheine/$id" params={{ id: data.replaces.id }}>
+              Lieferschein {data.replaces.number}
+            </Link>
+            : Beim Festschreiben ersetzt er ihn, seine Mengen zählen dann nicht mehr als geliefert.
+          </span>
+        </div>
+      )}
       <fieldset className="fieldset-plain stack" disabled={busy}>
         <div className="form-grid">
           <Field label="Datum" error={check.error("issueDate")}>
-            {(control) => <input {...control} type="date" min={min} max={max} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} min={min} max={max} value={issueDate} onChange={(wert) => setIssueDate(wert)} required />}
           </Field>
           <Field label="Lieferdatum" error={check.error("deliveryDate")}>
-            {(control) => (
-              <input {...control} type="date" min={min} max={max} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} required />
-            )}
+            {(control) => <DatumFeld {...control} min={min} max={max} value={deliveryDate} onChange={(wert) => setDeliveryDate(wert)} required />}
           </Field>
         </div>
         <DeliveryAddressFields
@@ -263,7 +320,8 @@ function Rueckfragen({
         onConfirm={onFinalize}
         onClose={onClose}
       >
-        Er bekommt die nächste Nummer und bleibt danach unverändert. Seine Mengen zählen dann als geliefert.
+        Er bekommt die nächste Nummer und bleibt danach unverändert.{" "}
+        {data.replaces ? `Er ersetzt Lieferschein ${data.replaces.number}; dessen Mengen zählen dann nicht mehr.` : "Seine Mengen zählen dann als geliefert."}
         {mehrAlsOffen(data.lines, mengen).length > 0 && " Bei mindestens einer Position ist das mehr als offen."}
       </ConfirmDialog>
       <ConfirmDialog open={confirm === "delete"} title="Entwurf löschen?" confirmLabel="Entwurf löschen" danger onConfirm={onDelete} onClose={onClose}>

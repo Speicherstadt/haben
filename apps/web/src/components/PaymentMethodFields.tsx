@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { formatDate } from "../lib/format.ts";
 import type { MandateOption } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
 
 export function PaymentTermField({
   value,
@@ -12,14 +13,30 @@ export function PaymentTermField({
   onChange,
 }: {
   value: string;
-  dueDate: string;
+  dueDate: string | null;
   valid: boolean;
   error: string | null | undefined;
   onChange: (value: string) => void;
 }) {
   return (
-    <Field label="Zahlungsziel in Tagen" hint={<>fällig {formatDate(dueDate)}</>} error={error}>
-      {(control) => <input {...control} inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!valid} />}
+    <Field
+      label="Zahlungsziel in Tagen"
+      hint={dueDate === null ? "–" : dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."}
+      error={error}
+    >
+      {(control) => (
+        <input
+          {...control}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={120}
+          step={1}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={!valid}
+        />
+      )}
     </Field>
   );
 }
@@ -84,7 +101,7 @@ export function PaymentMethodFields({
             {(control) => <input {...control} value={paidVia} maxLength={120} onChange={(e) => onPaidVia(e.target.value)} disabled={disabled} required />}
           </Field>
           <Field label="Bezahlt am" error={paidOnError}>
-            {(control) => <input {...control} type="date" value={paidOn} onChange={(e) => onPaidOn(e.target.value)} disabled={disabled} required />}
+            {(control) => <DatumFeld {...control} value={paidOn} onChange={(wert) => onPaidOn(wert)} disabled={disabled} required />}
           </Field>
         </>
       )}

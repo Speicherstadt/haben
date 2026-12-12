@@ -12,8 +12,10 @@ import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
+import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
 import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
@@ -25,6 +27,7 @@ export function DocumentForm({
   api,
   onDirtyChange,
   onBusyChange,
+  onSaetzeChange,
   soWirdGebucht,
 }: {
   data: Detail;
@@ -32,12 +35,17 @@ export function DocumentForm({
   api?: Ref<BelegFormApi>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
+  /** Die Steuersätze, für die das Formular „Umsatzsteuer laut Beleg“ hat (#2289) */
+  onSaetzeChange: (saetze: number[]) => void;
   soWirdGebucht: Aufgeklappt;
 }) {
   const f = useDocumentForm({ data, inhaber, onDirtyChange });
   const aktionen = useBelegAktionen(f, data);
   useBelegFormApi(api, f, aktionen);
   useEffect(() => onBusyChange(f.busy), [f.busy, onBusyChange]);
+  // Als Text, damit der Effekt nur bei einer echten Änderung läuft: die Liste wird bei jedem Rendern neu gebaut
+  const satzSchluessel = steuerSaetze(f).join(",");
+  useEffect(() => onSaetzeChange(satzSchluessel ? satzSchluessel.split(",").map(Number) : []), [satzSchluessel, onSaetzeChange]);
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
@@ -47,12 +55,16 @@ export function DocumentForm({
       {/* Ergebnis von Speichern, Buchen und Auslesen; die Knöpfe dazu stehen im Kopf, die Meldung rollt in den Blick */}
       <NoticeBanner notice={f.notice} />
       <BelegHinweise data={data} locked={f.locked} running={f.running} />
+      {/* Zustand des Belegs vor der inhaltlichen Prüfung: Der Hinweis unten sagt „worauf er wartet" und meint diesen */}
       {data.document.wartendFehler && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>Die Freigabe ist verfallen. Der Beleg wurde nicht automatisch gebucht: {data.document.wartendFehler} Bitte prüfe und buche ihn erneut.</span>
         </div>
       )}
+
+      {/* Passt die ausgewiesene Steuer nicht zu Netto × Satz (#2790): Hinweis, keine Sperre */}
+      <SteuerSatzHinweis hinweise={steuerHinweiseAmBeleg(f, f.locked)} />
 
       <Belegdaten f={f} data={data} />
 

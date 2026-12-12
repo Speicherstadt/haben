@@ -313,8 +313,9 @@ function AnswerCard({
 }) {
   const { quote, invoice, listStatus } = data;
   const schreiben = useBereichAktiv("rechnungserstellung");
-  // Mit einem festgeschriebenen Lieferschein bleibt die Antwort (#2479); der Server lehnt das Zurücknehmen dann ab
-  const geliefert = data.deliveryNotes.find((n) => n.status === "final");
+  const auftragsbestaetigungen = useBereichAktiv("/auftragsbestaetigungen");
+  // Mit einem wirksamen Lieferschein bleibt die Antwort (#2479); stornierte und ersetzte halten sie nicht mehr (#2711)
+  const geliefert = data.deliveryNotes.find((n) => n.status === "final" && !n.cancelled && !n.replacedBy);
   return (
     <section className="card" aria-labelledby="answer-heading">
       <h2 id="answer-heading">
@@ -376,7 +377,7 @@ function AnswerCard({
           </div>
         </>
       )}
-      {quote.decision === "angenommen" && (
+      {quote.decision === "angenommen" && auftragsbestaetigungen && (
         <div className="actions" style={{ flexWrap: "wrap" }}>
           <a className="btn btn-sm" href={`/api/dokument/auftragsbestaetigung/${quote.id}`} target="_blank" rel="noreferrer">
             Auftragsbestätigung (PDF)

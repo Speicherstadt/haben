@@ -1,4 +1,4 @@
-import { advanceUsesPayments, isKapitalgesellschaft, type Versteuerung } from "@haben/core";
+import { advanceUsesPayments, isKapitalgesellschaft, meldetagIgLieferung, STEUERFREI_NACH_LEISTUNG, type Versteuerung } from "@haben/core";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { versteuerungForYear } from "../stammdaten/index.ts";
@@ -33,12 +33,28 @@ export const leistungstag = (r: Pick<Invoice, "issueDate"> & Partial<Pick<Invoic
   r.kind === "rechnung" ? (r.serviceDate ?? r.issueDate) : r.issueDate;
 
 /**
- * Kennzeichen beim Festschreiben (#1312, Trigger invoices_exempt_rule): Rechnungen über § 4 und Ausfuhr zählen in Kz 48
+ * Kennzeichen beim Festschreiben (#1312, Trigger invoices_exempt_rule): Rechnungen über § 4 und Ausfuhr (STEUERFREI_NACH_LEISTUNG) zählen in Kz 48
  * bzw. 43 auch bei Ist im Zeitraum der Leistung, Anzahlungen darauf nicht. Aus Lexoffice übernommene meldet die
  * Voranmeldung nicht. Ohne Kennzeichen (vorher festgeschrieben) zählt die Kette weiter wie Kz 81.
  */
 export const exemptRule = (r: Pick<Invoice, "kind" | "taxTreatment"> & Partial<Pick<Invoice, "lexofficeVoucherId">>) =>
-  r.kind === "rechnung" && (r.taxTreatment === "steuerfrei" || r.taxTreatment === "ausfuhr") && !r.lexofficeVoucherId ? ("leistung" as const) : null;
+  r.kind === "rechnung" && STEUERFREI_NACH_LEISTUNG.includes(r.taxTreatment) && !r.lexofficeVoucherId ? ("leistung" as const) : null;
+
+/** Beim Festschreiben gelten Leistungsdatum und Folgemonatsfrist auch für übernommene Fremdrechnungen. */
+export function igDeliveryReportDate(
+  r: Pick<Invoice, "kind" | "taxTreatment" | "issueDate"> & Partial<Pick<Invoice, "serviceDate" | "advanceType">>,
+  corrects?: Pick<Invoice, "issueDate" | "igDeliveryReportDate">,
+) {
+  if (r.taxTreatment !== "ig_lieferung" || r.advanceType === "anzahlung") return null;
+  if (r.kind === "rechnung") return meldetagIgLieferung(r.issueDate, r.serviceDate ?? r.issueDate);
+  return corrects ? igMinderungVorLieferung(corrects, r.issueDate) : null;
+}
+
+/** Vor Ausführung mindert die Änderung erst die noch zu meldende Lieferung (§ 18b Satz 2 UStG). */
+export function igMinderungVorLieferung(invoice: Pick<Invoice, "issueDate" | "igDeliveryReportDate">, datum: string) {
+  const meldetag = invoice.igDeliveryReportDate;
+  return meldetag && meldetag > invoice.issueDate && meldetag > datum ? meldetag : null;
+}
 
 /** Nur Schlussrechnungen mit neuen Abschlägen: Bestandsbelege behalten ihren bisherigen Zeitpunkt. */
 async function hasNewAdvance(id: string, q: Db | Tx): Promise<boolean> {
@@ -182,6 +198,7 @@ export function invoiceTaxReader(q: Db | Tx = db) {
     return first.advanceType !== "anzahlung" && !current.replacesInvoiceId && !(current.kind === "storno" && first.variant === "schluss");
   }
   async function date(invoice: Invoice): Promise<string> {
+    if (invoice.taxTreatment === "ig_lieferung") return invoice.igDeliveryReportDate ?? invoice.issueDate;
     if (invoice.kind !== "rechnung") return invoice.issueDate;
     const performed = await performanceDate(invoice);
     // § 18b Satz 3 UStG: ausgeführte EU-Dienstleistung auch bei Ist im Leistungsmonat melden.

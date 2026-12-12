@@ -134,6 +134,34 @@ test("Grundstücksleistung: fester Aufbewahrungshinweis, Speichern und erneut la
   await expect(haken).toHaveCount(0);
 });
 
+test("Steuerfrei mit Vorsteuerabzug: die Vorschrift aus der Liste setzt den Hinweis, auch nach dem Laden (#2883)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Bordmagazin, Druck");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1200");
+  await pickOption(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei_vorsteuer.label);
+  const vorschrift = page.getByLabel("Befreiungsvorschrift", { exact: true });
+  const hinweis = page.getByLabel("Hinweis zur Steuerbefreiung", { exact: true });
+  await vorschrift.selectOption("luftfahrt");
+  await expect(hinweis).toHaveValue("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
+  await expect(hinweis).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Vorschau der Rechnung")).toContainText("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await warteAufHydrierung(page);
+  await expect(vorschrift).toHaveValue("luftfahrt");
+  await expect(hinweis).toHaveValue("Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.");
+  // Eine andere Vorschrift (§ 4 Nr. 3 bis 7) trägt man selbst ein
+  await vorschrift.selectOption("");
+  await expect(hinweis).toHaveValue("");
+  await expect(hinweis).not.toHaveAttribute("readonly", "");
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await expect(page).toHaveURL(/\/rechnungen(?:\?.*)?$/);
+});
+
 test("§ 35a EStG: Artikel mit Arbeitskosten setzt den Haken, die Vorschau nennt den Anteil, Ausschalten nimmt das Kennzeichen (#712)", async () => {
   await go("/artikel");
   await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
@@ -863,7 +891,31 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
   const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
+  await page.getByLabel("Rechnungsdatum", { exact: true }).fill("2026-12-10");
+  await expect(ziel).toHaveAttribute("type", "number");
+  await expect(ziel).toHaveAttribute("min", "0");
+  await expect(ziel).toHaveAttribute("max", "120");
+  await expect(ziel).toHaveAttribute("step", "1");
+  const vorschau = page.getByLabel("Vorschau der Rechnung");
+  await ziel.fill("0");
+  await expect(ziel).toHaveAccessibleDescription("fällig 10.12.2026");
+  await expect(vorschau).toContainText("bis zum 10.12.2026");
+  await ziel.fill("120");
+  await expect(ziel).toHaveAccessibleDescription("fällig 09.04.2027");
+  await expect(vorschau).toContainText("bis zum 09.04.2027");
+  for (const wert of ["121", "-5", "1.5"]) {
+    await ziel.fill(wert);
+    await expect(ziel).toHaveAttribute("aria-invalid", "true");
+    await expect(ziel).not.toHaveAccessibleDescription(/fällig/);
+    await expect(ziel).toHaveAccessibleDescription("Ganze Tage von 0 bis 120.");
+    await expect(vorschau).not.toContainText("Bitte überweisen");
+  }
+  await ziel.fill("14");
+  await expect(ziel).toHaveAccessibleDescription("fällig 24.12.2026");
+  await expect(vorschau).toContainText("bis zum 24.12.2026");
   await ziel.fill("200");
+  // Über 120 Tage bleibt die Fälligkeit leer, statt auf das Rechnungsdatum zu springen (#2849)
+  await expect(ziel).not.toHaveAccessibleDescription(/fällig/);
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   // Ein Entwurf darf ohne Kunden gespeichert werden: der Kunde ist dabei kein Fehler, nur das Zahlungsziel
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
@@ -875,6 +927,20 @@ test("Entwurf speichern nennt bei einem anderen Fehler nicht den fehlenden Kunde
   await page.locator(".main > .page-head").getByRole("button", { name: "Festschreiben" }).click();
   await expect(kunde).toHaveAccessibleDescription("Wähle den Kunden.");
   await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+});
+
+test("Zahlungsziel mit unvollständiger negativer Zahl bleibt ungültig", async () => {
+  await go("/rechnungen/neu");
+  await bezeichnungFeld(page, 1).fill("Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100");
+  const ziel = page.getByLabel("Zahlungsziel in Tagen", { exact: true });
+  await ziel.fill("");
+  await ziel.pressSequentially("-");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page).toHaveURL(/\/rechnungen\/neu$/);
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toHaveAccessibleDescription(/ganzen Tagen von 0 bis 120/);
 });
 
 test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen Kunden direkt anlegen", async () => {

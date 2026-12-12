@@ -170,6 +170,11 @@ export interface EuerResult {
   /** Nicht abziehbarer Teil der Bewirtung (30 %): mindert den Gewinn nicht, steht aber in der Anlage EÜR */
   bewirtungNichtAbziehbar: Cents;
   /**
+   * Geschenke über der Freigrenze von 50 € (§ 4 Abs. 5 Satz 1 Nr. 1 EStG), brutto mit der nicht abziehbaren Vorsteuer:
+   * mindern den Gewinn nicht, stehen nachrichtlich in Zeile 62, Spalte „nicht abziehbar“ (#2474)
+   */
+  geschenkeNichtAbziehbar: Cents;
+  /**
    * Gezahlte Gewerbesteuer und Nebenleistungen darauf abzüglich Erstattungen: keine Betriebsausgabe (§ 4 Abs. 5b EStG), dazu
    * Hinterziehungszinsen (§ 4 Abs. 5 Satz 1 Nr. 8a EStG);
    * in der Anlage EÜR nachrichtlich unter den sonstigen beschränkt abziehbaren Betriebsausgaben, Spalte „nicht abziehbar“
@@ -204,6 +209,9 @@ export const EUER_LABELS = {
   gezahlteUst: "An das Finanzamt gezahlte Umsatzsteuer",
 } as const;
 
+/** Was nur nachrichtlich in der Anlage EÜR steht und den Gewinn nicht mindert */
+export type EuerNichtAbziehbar = Pick<EuerResult, "bewirtungNichtAbziehbar" | "geschenkeNichtAbziehbar" | "gewerbesteuerNichtAbziehbar">;
+
 /** Abschreibungen eines Jahres aus dem Anlagenverzeichnis */
 export interface EuerDepreciation {
   afa: Cents;
@@ -230,8 +238,7 @@ export function euerErgebnis(
   year: number,
   summen: ReadonlyMap<EuerLineKey, Cents>,
   monthly: { einnahmen: Cents[]; ausgaben: Cents[] },
-  bewirtungNichtAbziehbar: Cents,
-  gewerbesteuerNichtAbziehbar: Cents,
+  nichtAbziehbar: EuerNichtAbziehbar,
   depreciation?: EuerDepreciation,
   withdrawals?: EuerWithdrawals,
 ): EuerResult {
@@ -310,8 +317,9 @@ export function euerErgebnis(
     totalEinnahmen,
     totalAusgaben,
     gewinn: totalEinnahmen - totalAusgaben,
-    bewirtungNichtAbziehbar,
-    gewerbesteuerNichtAbziehbar,
+    bewirtungNichtAbziehbar: nichtAbziehbar.bewirtungNichtAbziehbar,
+    geschenkeNichtAbziehbar: nichtAbziehbar.geschenkeNichtAbziehbar,
+    gewerbesteuerNichtAbziehbar: nichtAbziehbar.gewerbesteuerNichtAbziehbar,
     monthly,
   };
 }
@@ -325,6 +333,8 @@ export function euerToCsv(euer: EuerResult): string {
   rows.push(["Betriebsausgaben", "Summe Betriebsausgaben", euer.totalAusgaben]);
   rows.push(["Ergebnis", euer.gewinn >= 0 ? "Gewinn" : "Verlust", euer.gewinn]);
   if (euer.bewirtungNichtAbziehbar !== 0) rows.push(["Nachrichtlich", "Nicht abziehbare Bewirtungsaufwendungen (30 %)", euer.bewirtungNichtAbziehbar]);
+  if (euer.geschenkeNichtAbziehbar !== 0)
+    rows.push(["Nachrichtlich", "Nicht abziehbare Geschenke (über 50 € je Empfänger und Jahr)", euer.geschenkeNichtAbziehbar]);
   if (euer.gewerbesteuerNichtAbziehbar !== 0) {
     rows.push([
       "Nachrichtlich",

@@ -317,7 +317,7 @@ for (const [geraet, viewport] of [
       await page.keyboard.press("Shift+Tab");
       const fokus = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
-        const form = el.closest<HTMLElement>(".form-dialog > .contact-form");
+        const form = el.closest<HTMLElement>(".form-dialog > form");
         if (!form || el.closest(".form-footer")) return null;
         // Fokusrahmen: 2 px Linie mit 2 px Abstand (styles.css, :focus-visible)
         const oben = el.getBoundingClientRect().top - 4 - (form.getBoundingClientRect().top + form.clientTop);

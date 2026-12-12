@@ -243,15 +243,7 @@ function ConfirmationOrder({ form }: { form: ConfirmationFormState }) {
       )}
       <Field label="Belegdatum" error={check.error("date")}>
         {(control) => (
-          <input
-            {...control}
-            type="date"
-            min={form.minDate}
-            max={MAX_ISSUE_DATE}
-            value={form.issueDate}
-            onChange={(e) => form.setIssueDate(e.target.value)}
-            required
-          />
+          <DatumFeld {...control} min={form.minDate} max={MAX_ISSUE_DATE} value={form.issueDate} onChange={(wert) => form.setIssueDate(wert)} required />
         )}
       </Field>
       {direct && (

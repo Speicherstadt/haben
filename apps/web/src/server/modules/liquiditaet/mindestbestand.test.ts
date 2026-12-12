@@ -115,7 +115,8 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Mindestbestand (Postgre
       values (${giro!.id}, 'a.csv', ${"a".repeat(64)}, 'camt', '2026-11-01', '2026-11-19', 1000000, 1, 0)`;
     expect((await liquiditaet.liquiditaetsvorschau("2026-11-20", "13w")).konten.bekannt).toBe(true);
     expect(await liquiditaet.mindestbestandWarnung("2026-11-20")).toMatchObject({ datum: "2026-12-01", stand: 500_000 });
-  });
+    // Sechs Kontostände mit je bis zu drei Vorschauen: rund 2 s Arbeit, unter Last der CI-Worker mehr als die üblichen 5 s.
+  }, 30_000);
 
   it("ein Dienstleister kennt seinen Stand mit Anfangsbestand; ohne zählt nur die Summe seit dem ersten Umsatz (#2503)", async () => {
     await bestand();

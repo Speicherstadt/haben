@@ -194,7 +194,7 @@ async function anfangsbestandEintragen(page: Page, kontoId: string) {
   await page.getByRole("button", { name: "Aktionen für Girokonto" }).click();
   await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
   const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
-  await expect(dialog.getByLabel("Stichtag")).toHaveValue("2026-10-01");
+  await expect(dialog.getByLabel("Stichtag")).toHaveValue("01.10.2026");
   await expect(dialog.getByLabel("Anfangsbestand")).toHaveAccessibleDescription(/Trag den Stand nicht zusätzlich als Umsatz ein/);
   // Ein Privatkonto zeigt keinen Stand
   await dialog.getByLabel("Zweck", { exact: true }).selectOption("privat");

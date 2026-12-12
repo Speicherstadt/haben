@@ -204,6 +204,43 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     await keineAbweichung(2026, 5);
   });
 
+  it.each([
+    ["SKR03", "ist", "ausgangsfrachten", { bank: "1200", aufwand: "4730" }],
+    ["SKR04", "soll", "verpackung", { bank: "1800", aufwand: "6710" }],
+  ] as const)(
+    "%s, %s: Kosten der Warenabgabe „%s“ direkt gebucht, in der EÜR vorläufig bei den übrigen (#2918)",
+    async (kr, versteuerung, kategorie, konten) => {
+      await firma(kr, versteuerung);
+      await bank.importStatement(actor, dkbCsv([["12.06.26", "Paketdienst Nord", "Sammelrechnung Mai", "-59,50"]]), null);
+      const transactionId = await umsatz(-59_50);
+      await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -59_50, kategorie: { kategorie, steuersatz: 0 } });
+      expect(await salden()).toEqual({ [konten.bank]: -59_50, [konten.aufwand]: 59_50 });
+      expect((await figures.computeVatFigures({ year: 2026, month: 6 })).kz66).toBe(0);
+      const euer = await reports.euerForYear(2026);
+      expect(euer.ausgaben.find((l) => l.key === `ausgabe:${kategorie}`)?.amount).toBe(59_50);
+      expect((await annual.euerYear(2026)).figures.uebrige).toBe(59_50);
+      await keineAbweichung(2026, 6);
+    },
+  );
+
+  it("SKR04, soll: eigenes Konto unter Ausgangsfrachten trägt dessen Nummer, die EÜR zählt es wie die Kategorie (#2918)", async () => {
+    await firma("SKR04", "soll");
+    await sql`delete from own_accounts`;
+    const id = await konten.createOwnAccount(actor, { account: "6741", name: "Paketdienst", parentCategory: "ausgangsfrachten" });
+    await bank.importStatement(actor, dkbCsv([["12.06.26", "Paketdienst Nord", "Sammelrechnung Mai", "-59,50"]]), null);
+    const transactionId = await umsatz(-59_50);
+    await bank.allocate(actor, {
+      kind: "kategorie",
+      transactionId,
+      amount: -59_50,
+      kategorie: { kategorie: "ausgangsfrachten", steuersatz: 0, ownAccountId: id },
+    });
+    expect(await salden()).toEqual({ "1800": -59_50, "6741": 59_50 });
+    expect((await bank.transactionDetail(transactionId))?.allocations[0]?.kategorieLabel).toBe("Paketdienst (6741)");
+    expect((await annual.euerYear(2026)).figures.uebrige).toBe(59_50);
+    await keineAbweichung(2026, 6);
+  });
+
   it("Aufteilung: Erlös und Privateinlage in einem Zahlungseingang", async () => {
     await firma("SKR03", "ist");
     await bank.importStatement(actor, dkbCsv([["12.08.26", "Erika Beispiel", "Reparatur und Rückzahlung", "150,00"]]), null);

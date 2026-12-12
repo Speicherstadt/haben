@@ -50,6 +50,7 @@ vi.mock("./modules/umsatzsteuer/index.ts", () => ({
 }));
 vi.mock("./modules/zahlungsdienstleister/index.ts", () => ({ runDuePspSyncs: vi.fn(async () => ({ added: 0, messages: [], errors: [] })) }));
 vi.mock("./modules/amazon/index.ts", () => ({ runDueAmazonAbruf: jobs.runDueAmazonAbruf }));
+vi.mock("./teil-upload.ts", () => ({ abgelaufeneUploadsEntfernen: vi.fn(async () => 0) }));
 
 /** Eine Vollprüfung, die erst endet, wenn der Test es sagt; so lange wie bei einem großen Bestand auf einem NAS */
 function langeVollpruefung() {

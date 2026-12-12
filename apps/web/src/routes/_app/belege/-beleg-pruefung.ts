@@ -8,6 +8,7 @@ import {
   parseEuro,
   parseExchangeRate,
   PRIVATENTNAHME,
+  saetzeOhneVorsteuerabzug,
   teilleistungenProblem,
   usesUsefulLife,
   type BasisPoints,
@@ -55,10 +56,15 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
       const tax = gebucht?.get(s.taxRate);
       return tax === undefined || tax === null ? s : { ...s, tax, berechnet: tax };
     }) ?? null;
+  // Zahl der Positionen je Satz für die Toleranz, und ob die Steuer im Beleg steht: nur dann ist der Vergleich eine Aussage
+  // über den Beleg und nicht über Habens eigene Rundung (siehe steuer-satz.ts)
+  const belegt = gefuellt(positionen);
   const parsed = (saetze ?? []).map((s) => ({
     taxRate: s.taxRate,
     net: s.net,
     tax: reverseCharge ? s.berechnet : s.tax,
+    anzahl: Math.max(1, belegt.filter((p) => p.taxRate === s.taxRate).length),
+    ausBeleg: !reverseCharge && Boolean(steuerLautBeleg[s.taxRate]?.trim()) && !(rowState.steuerGehalten?.current?.has(s.taxRate) ?? false),
     vorsteuerAnteil: parseVorsteuerAnteil(vorsteuerAnteile[s.taxRate] ?? ""),
   }));
   // Entnahmen je Satz für die Vorschau der Vorsteuer; null, solange ein Privatanteil ungültig ist (#1221)
@@ -70,6 +76,8 @@ export function documentFigures(f: DocumentFields, rowState: DocumentRows, data:
     booked: locked,
     storedDeduction: data.document.vorsteuerAbzug,
     prozentAmBeleg: data.privatanteilAmBeleg,
+    // Wie beim Buchen nur aus Positionen mit Betrag (positionenFuerSpeichern)
+    saetzeOhneAbzug: [...saetzeOhneVorsteuerabzug(gefuellt(positionen))],
   };
   // Privatanteil in Prozent am festgeschriebenen Altbestand (vor den Positionen); neue Belege tragen ihn als Entnahme
   const privateShareAmBeleg = data.privatanteilAmBeleg ? data.document.privateShare : 0;
