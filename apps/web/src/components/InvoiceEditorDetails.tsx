@@ -1,9 +1,10 @@
-import { advanceUsesPayments, CURRENCY_CODE, parseExchangeRate, TAX_TREATMENTS, vatTerritory } from "@haben/core";
+import { advanceUsesPayments, CURRENCY_CODE, TAX_TREATMENTS, vatTerritory } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { searchOptions } from "../lib/combobox.ts";
 import { Combobox } from "./Combobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
+import { EditorHeaderGrid } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
 import { InvoiceCustomerFields, InvoiceDateFields } from "./InvoiceEditorFields.tsx";
@@ -40,7 +41,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
   return (
     <section className="card card-editor" aria-labelledby="details-heading">
       <h2 id="details-heading">{quote ? "Angebotsdaten" : "Rechnungsdaten"}</h2>
-      <div className="editor-kopf-grid">
+      <EditorHeaderGrid>
         <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDateFields editor={editor} />
         {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden */}
@@ -60,7 +61,7 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
           {(control) => <DatumFeld {...control} name="serviceTo" value={serviceTo} onChange={touch(setServiceTo)} />}
         </Field>
         <ServiceHint state={serviceHint} dates={{ issueDate: hasIssueDate ? issueDate : "", serviceFrom, serviceTo }} />
-      </div>
+      </EditorHeaderGrid>
       {!contacts.length && (
         <p className="small muted" style={{ margin: 0 }}>
           Noch keine Kontakte. <Link to="/kontakte/neu">Kunden anlegen</Link>
@@ -166,14 +167,12 @@ const waehrungsName = (code: string) => new Intl.DisplayNames("de", { type: "cur
  */
 function WaehrungFeld({
   value,
-  invalid,
   onChange,
   ...control
 }: {
   id?: string;
   "aria-describedby"?: string | undefined;
   value: string;
-  invalid: boolean;
   onChange: (code: string) => void;
 }) {
   const [getippt, setGetippt] = useState(false);
@@ -185,7 +184,6 @@ function WaehrungFeld({
       name="currency"
       className="combobox-no-arrow waehrung-feld"
       value={value}
-      aria-invalid={invalid}
       onInput={(text) => {
         setGetippt(true);
         onChange(text.toUpperCase().slice(0, 3));
@@ -220,7 +218,7 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
   return (
     <>
       <Field label="Währung" describedBy={foreign ? "invoice-currency-hint" : undefined}>
-        {(control) => <WaehrungFeld {...control} value={currency} invalid={!CURRENCY_CODE.test(currencyCode)} onChange={touch(setCurrency)} />}
+        {(control) => <WaehrungFeld {...control} value={currency} onChange={touch(setCurrency)} />}
       </Field>
       {foreign && withRate && (
         <Field label={<>Kurs: 1 EUR = … {CURRENCY_CODE.test(currencyCode) ? currencyCode : ""}</>} describedBy="invoice-currency-hint">
@@ -233,7 +231,6 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
               value={exchangeRate}
               placeholder="leer = USt-Umrechnungskurs"
               onChange={(e) => touch(setExchangeRate)(e.target.value)}
-              aria-invalid={exchangeRate.trim() !== "" && parseExchangeRate(exchangeRate) === null}
             />
           )}
         </Field>

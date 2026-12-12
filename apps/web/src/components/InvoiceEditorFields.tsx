@@ -83,7 +83,7 @@ export function InvoiceCustomerFields({ editor, territoryDescription }: { editor
 
 /** Rechnungs- oder Angebotsdatum, im Angebot dazu die Gültigkeit */
 export function InvoiceDateFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { error, issueDate, quote, setDateInvalid, setIssueDate, setValidUntil, touch, validUntil, validUntilOk } = editor;
+  const { error, issueDate, quote, setDateInvalid, setIssueDate, setValidUntil, touch, validUntil } = editor;
   return (
     <>
       <Field label={quote ? "Angebotsdatum" : "Rechnungsdatum"} error={error("issueDate")} className="ek-datum">
@@ -91,9 +91,7 @@ export function InvoiceDateFields({ editor }: { editor: InvoiceEditorModel }) {
       </Field>
       {quote && (
         <Field label="Gültig bis" error={error("validUntil")} className="ek-datum">
-          {(control) => (
-            <DatumFeld {...control} value={validUntil} min={issueDate || undefined} onChange={touch(setValidUntil)} aria-invalid={!validUntilOk} required />
-          )}
+          {(control) => <DatumFeld {...control} value={validUntil} min={issueDate || undefined} onChange={touch(setValidUntil)} required />}
         </Field>
       )}
     </>

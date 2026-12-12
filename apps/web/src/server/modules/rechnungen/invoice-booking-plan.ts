@@ -25,7 +25,9 @@ export async function invoiceBookings(tx: Db | Tx, invoice: Invoice, totals: Inv
 
 /** Korrigiert die Rechnung (über Korrekturen hinweg) eine aus Lexoffice übernommene? Dann gehören ihre Erlöse zu den alten Büchern */
 async function correctsLegacyInvoice(q: Db | Tx, corrects: Invoice | undefined): Promise<boolean> {
+  // let: Cursor folgt der Korrekturkette bis zur ursprünglichen übernommenen Rechnung.
   let current = corrects;
+  // let: Tiefenzähler begrenzt den Cursor auch bei einer fehlerhaften Kette.
   for (let depth = 0; current && depth < 20; depth++) {
     if (current.lexofficeVoucherId) return true;
     if (!current.correctsId) return false;

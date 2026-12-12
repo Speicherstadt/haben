@@ -13,11 +13,10 @@ export const INHABERKAPITAL: Record<Kontenrahmen, string> = { SKR03: "0881", SKR
 /** Ergebnis, Entnahmen und Einlagen verändern das Inhaberkapital; es gibt keinen KapG-Gewinnvortrag. */
 export function einzelunternehmerVortrag(kontenrahmen: Kontenrahmen, salden: readonly KontoSaldo[]): Map<string, Cents> {
   const vortrag = new Map<string, Cents>();
-  let kapital = 0;
-  for (const { account, saldo } of salden) {
-    if (!carriesForward(kontenrahmen, account) || isPrivateAccount(kontenrahmen, account) || account === INHABERKAPITAL[kontenrahmen]) kapital += saldo;
-    else vortrag.set(account, (vortrag.get(account) ?? 0) + saldo);
-  }
+  const insKapital = (account: string) =>
+    !carriesForward(kontenrahmen, account) || isPrivateAccount(kontenrahmen, account) || account === INHABERKAPITAL[kontenrahmen];
+  const kapital = salden.filter(({ account }) => insKapital(account)).reduce((summe, { saldo }) => summe + saldo, 0);
+  for (const { account, saldo } of salden) if (!insKapital(account)) vortrag.set(account, (vortrag.get(account) ?? 0) + saldo);
   if (kapital !== 0) vortrag.set(INHABERKAPITAL[kontenrahmen], kapital);
   return new Map([...vortrag].filter(([, saldo]) => saldo !== 0));
 }

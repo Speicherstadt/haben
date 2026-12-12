@@ -76,6 +76,7 @@ import { Route as AppKontakteIdRouteImport } from './routes/_app/kontakte/$id'
 import { Route as AppKontakteNeuRouteImport } from './routes/_app/kontakte/neu'
 import { Route as AppKontenIndexRouteImport } from './routes/_app/konten/index'
 import { Route as AppKontenKontoRouteImport } from './routes/_app/konten/$konto'
+import { Route as AppLieferscheineIndexRouteImport } from './routes/_app/lieferscheine/index'
 import { Route as AppLieferscheineIdRouteImport } from './routes/_app/lieferscheine/$id'
 import { Route as AppLohnIndexRouteImport } from './routes/_app/lohn/index'
 import { Route as AppRechnungenIndexRouteImport } from './routes/_app/rechnungen/index'
@@ -493,6 +494,11 @@ const AppKontenIndexRoute = AppKontenIndexRouteImport.update({
 const AppKontenKontoRoute = AppKontenKontoRouteImport.update({
   id: '/konten/$konto',
   path: '/konten/$konto',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLieferscheineIndexRoute = AppLieferscheineIndexRouteImport.update({
+  id: '/lieferscheine/',
+  path: '/lieferscheine/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLieferscheineIdRoute = AppLieferscheineIdRouteImport.update({
@@ -995,6 +1001,7 @@ export interface FileRoutesByFullPath {
   '/jahreserklaerung/': typeof AppJahreserklaerungIndexRoute
   '/kontakte/': typeof AppKontakteIndexRoute
   '/konten/': typeof AppKontenIndexRoute
+  '/lieferscheine/': typeof AppLieferscheineIndexRoute
   '/lohn/': typeof AppLohnIndexRoute
   '/rechnungen/': typeof AppRechnungenIndexRoute
   '/textbausteine/': typeof AppTextbausteineIndexRoute
@@ -1137,6 +1144,7 @@ export interface FileRoutesByTo {
   '/jahreserklaerung': typeof AppJahreserklaerungIndexRoute
   '/kontakte': typeof AppKontakteIndexRoute
   '/konten': typeof AppKontenIndexRoute
+  '/lieferscheine': typeof AppLieferscheineIndexRoute
   '/lohn': typeof AppLohnIndexRoute
   '/rechnungen': typeof AppRechnungenIndexRoute
   '/textbausteine': typeof AppTextbausteineIndexRoute
@@ -1281,6 +1289,7 @@ export interface FileRoutesById {
   '/_app/jahreserklaerung/': typeof AppJahreserklaerungIndexRoute
   '/_app/kontakte/': typeof AppKontakteIndexRoute
   '/_app/konten/': typeof AppKontenIndexRoute
+  '/_app/lieferscheine/': typeof AppLieferscheineIndexRoute
   '/_app/lohn/': typeof AppLohnIndexRoute
   '/_app/rechnungen/': typeof AppRechnungenIndexRoute
   '/_app/textbausteine/': typeof AppTextbausteineIndexRoute
@@ -1425,6 +1434,7 @@ export interface FileRouteTypes {
     | '/jahreserklaerung/'
     | '/kontakte/'
     | '/konten/'
+    | '/lieferscheine/'
     | '/lohn/'
     | '/rechnungen/'
     | '/textbausteine/'
@@ -1567,6 +1577,7 @@ export interface FileRouteTypes {
     | '/jahreserklaerung'
     | '/kontakte'
     | '/konten'
+    | '/lieferscheine'
     | '/lohn'
     | '/rechnungen'
     | '/textbausteine'
@@ -1710,6 +1721,7 @@ export interface FileRouteTypes {
     | '/_app/jahreserklaerung/'
     | '/_app/kontakte/'
     | '/_app/konten/'
+    | '/_app/lieferscheine/'
     | '/_app/lohn/'
     | '/_app/rechnungen/'
     | '/_app/textbausteine/'
@@ -2285,6 +2297,13 @@ declare module '@tanstack/react-router' {
       path: '/konten/$konto'
       fullPath: '/konten/$konto'
       preLoaderRoute: typeof AppKontenKontoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/lieferscheine/': {
+      id: '/_app/lieferscheine/'
+      path: '/lieferscheine'
+      fullPath: '/lieferscheine/'
+      preLoaderRoute: typeof AppLieferscheineIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/lieferscheine/$id': {
@@ -2863,6 +2882,7 @@ interface AppRouteChildren {
   AppJahreserklaerungIndexRoute: typeof AppJahreserklaerungIndexRoute
   AppKontakteIndexRoute: typeof AppKontakteIndexRoute
   AppKontenIndexRoute: typeof AppKontenIndexRoute
+  AppLieferscheineIndexRoute: typeof AppLieferscheineIndexRoute
   AppLohnIndexRoute: typeof AppLohnIndexRoute
   AppRechnungenIndexRoute: typeof AppRechnungenIndexRoute
   AppTextbausteineIndexRoute: typeof AppTextbausteineIndexRoute
@@ -2939,6 +2959,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppJahreserklaerungIndexRoute: AppJahreserklaerungIndexRoute,
   AppKontakteIndexRoute: AppKontakteIndexRoute,
   AppKontenIndexRoute: AppKontenIndexRoute,
+  AppLieferscheineIndexRoute: AppLieferscheineIndexRoute,
   AppLohnIndexRoute: AppLohnIndexRoute,
   AppRechnungenIndexRoute: AppRechnungenIndexRoute,
   AppTextbausteineIndexRoute: AppTextbausteineIndexRoute,

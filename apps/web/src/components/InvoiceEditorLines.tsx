@@ -8,8 +8,9 @@ import {
   type PriceMode,
   type TaxBreakdown,
 } from "@haben/core";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
+import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
 import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
@@ -44,24 +45,10 @@ export function positionenBreite(px: number, einzeiligAb = EINZEILIG_AB): Positi
   return "mittel";
 }
 
-function usePositionenBreite(einzeiligAb: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [breite, setBreite] = useState<PositionenBreite>("mittel");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const messen = (w: number) => {
-      if (w > 0) setBreite(positionenBreite(w, einzeiligAb));
-    };
-    messen(el.getBoundingClientRect().width);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) messen(entry.contentRect.width);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [einzeiligAb]);
-  return { ref, breite };
+/** Misst die Breite der Positionskarte; `ref` und `step` gehören an `.positionen-beleg-rahmen` (`data-breite`) */
+export function usePositionenBreite(einzeiligAb: number) {
+  const stufe = useCallback((px: number) => positionenBreite(px, einzeiligAb), [einzeiligAb]);
+  return useWidthStep(stufe, "mittel");
 }
 
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
@@ -111,7 +98,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         )}
       </div>
       <BelegText editor={editor} art="kopf" offen={zeigt.einleitung} onOeffnen={() => oeffnen("einleitung")} />
-      <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.breite}>
+      <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.step}>
         {/* Kein Spaltenkopf: Jedes Feld nennt seinen Namen darüber, wie im Beleg (#355) */}
         <SortierbarePositionen editor={editor} />
         {kindIssue && (

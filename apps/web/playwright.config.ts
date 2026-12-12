@@ -256,6 +256,7 @@ export default defineConfig({
         "beenden.spec.ts",
         "doku-startseite.spec.ts",
         "datenbankrolle.spec.ts",
+        "felder-fehler.spec.ts",
         "knoepfe.spec.ts",
         "navigation-kontrast.spec.ts",
         "navigation-rollen.spec.ts",

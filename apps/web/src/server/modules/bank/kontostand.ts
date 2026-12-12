@@ -15,6 +15,7 @@ export async function kontoStandAm(bankAccountId: string, tag: string, q: Db | T
   if (!erster?.von) return { stand: null, grund: "In Haben gibt es für das Konto noch keinen Kontoauszug oder Abruf mit Zeitraum." };
   if (erster.von > addDays(tag, 1)) return { stand: null, grund: `Haben führt das Konto erst ab ${formatDe(erster.von)}, nicht ab dem Tag nach dem Stichtag.` };
   if (erster.anfang === null) return { stand: null, grund: "Der erste Kontoauszug in Haben nennt keinen Anfangssaldo." };
+  // let: Cursor durch den bisher lückenlos abgedeckten Auszugszeitraum.
   let bis = addDays(erster.von, -1);
   for (const a of auszuege) {
     if (bis >= tag) break;
