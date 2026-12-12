@@ -98,6 +98,22 @@ test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an 
   await expect(rabatt).toHaveValue("");
 });
 
+test("Betrag und Rabatt der direkten Bestätigung bleiben nebeneinander lesbar", async () => {
+  await go("/auftragsbestaetigungen/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelInPosition(page, 1, "Katalograbatt Wartung");
+  await page.getByLabel("Menge Position 1").fill("3");
+  const rabatt = page.getByLabel("Rabatt Position 1, Prozent oder Betrag");
+  await expect(rabatt).toHaveValue("10 %");
+  const betrag = page.locator(".line-row .line-net-value").first();
+  await expect(betrag).toHaveText("540,00 €");
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize({ width: 900, height: 900 });
+  const feld = (await rabatt.boundingBox())!;
+  expect(feld.x + feld.width).toBeLessThanOrEqual((await betrag.boundingBox())!.x);
+  await page.setViewportSize(vorher);
+});
+
 test("Rabatt je Kunde im Angebot und in der direkten Auftragsbestätigung", async () => {
   await go("/angebote/neu");
   await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
