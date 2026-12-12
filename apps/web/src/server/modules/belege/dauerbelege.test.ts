@@ -170,6 +170,32 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
   });
 
+  it.each([
+    ["SKR03", "ist", "ausgangsfrachten", "4730", "1576", "1600"],
+    ["SKR04", "soll", "verpackung", "6710", "1406", "3300"],
+  ] as const)(
+    "%s, %s: Dauerbeleg mit der Kategorie „%s“ bucht auf deren Konto (#2918)",
+    async (kontenrahmen, versteuerung, category, aufwand, vorsteuer, verb) => {
+      await reset(kontenrahmen, versteuerung);
+      const vorlage = await dauer.createDauerbeleg(
+        actor,
+        miete({ name: "Versandpauschale", supplierName: "Paketdienst Nord GmbH", reference: "PN-4711", category, nextDate: "2026-10-31" }),
+        vertrag(),
+      );
+      expect(vorlage.category).toBe(category);
+      await lauf.runDueDauerbelege("2026-11-05");
+      const [beleg] = await belege(vorlage.id);
+      await documents.bookDocument(actor, beleg!.id as string);
+      const lines = await sql`select l.account, l.debit, l.credit from journal_lines l order by l.debit desc, l.account`;
+      expect(lines.map((l) => ({ ...l }))).toEqual([
+        { account: aufwand, debit: 100_000, credit: 0 },
+        { account: vorsteuer, debit: 19_000, credit: 0 },
+        { account: verb, debit: 0, credit: 119_000 },
+      ]);
+      expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz66).toBe(19_000);
+    },
+  );
+
   it("Kleinunternehmer: Steuer wird Teil des Aufwands, keine Vorsteuer", async () => {
     await reset("SKR03", "ist", true);
     const vorlage = await dauer.createDauerbeleg(actor, miete({ nextDate: "2026-10-31" }), vertrag());
