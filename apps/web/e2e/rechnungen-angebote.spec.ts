@@ -405,6 +405,8 @@ async function optionalePositionHinzufuegen() {
 }
 
 const positionen = () => page.locator('section[aria-labelledby="lines-heading"]');
+/** Die Karte der Positionen; ihr `data-breite` nennt die Breitenstufe (usePositionenBreite) */
+const positionenKarte = () => positionen().locator(".positionen-beleg-rahmen");
 
 test("Abschnitte am Handy: Auskunft bündig unter dem Titel, nichts steht bei 320 px über die Karte (#355)", async () => {
   await go("/rechnungen/neu");
@@ -578,7 +580,7 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal mit dem
     await go("/angebote/neu");
     await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
     // Erst messen, wenn die Karte nach dem Ausblenden breit gemessen ist
-    await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
+    await expect(positionenKarte()).toHaveAttribute("data-breite", "breit");
     const zeile = positionen().locator(".line-row.with-discount").first();
     await expect(positionen().locator(".line-row.head")).toHaveCount(0);
     for (const name of ["Art.-Nr.", "Bezeichnung", "Menge", "USt", "Rabatt"]) {
@@ -590,6 +592,8 @@ test("Angebot: Zeile nach Breite der Karte, breit in einer Reihe, schmal mit dem
     // nichts ragt über die Position hinaus (#355: USt zeigte dort nur „1…“)
     await page.setViewportSize({ width: 1470, height: 900 });
     await go("/angebote/neu");
+    // Angeheftet wird die Vorschau erst im Browser: Bis dahin misst die Karte die volle Breite und steht breit
+    await expect(positionenKarte()).toHaveAttribute("data-breite", "schmal");
     await expect(zeile.locator(".field-label").getByText("Menge", { exact: true })).toBeVisible();
     expect(await oben("Menge Position 1")).toBeGreaterThan(await oben("Bezeichnung Position 1"));
     const ust = page.getByLabel("Steuersatz Position 1", { exact: true });
@@ -626,7 +630,7 @@ test("Angebot: „Alternative hinzufügen“ steht an der Kante der Position wie
     for (const width of [1470, 700]) {
       await page.setViewportSize({ width, height: 900 });
       await go("/angebote/neu");
-      await expect(positionen().locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "schmal");
+      await expect(positionenKarte()).toHaveAttribute("data-breite", "schmal");
       // Alternative und optionale Position gehören zur ganzen Position, nicht zur Bezeichnung
       expect(Math.abs((await plus("Alternative hinzufügen zu Position 1")) - (await artNr()))).toBeLessThanOrEqual(1);
     }
