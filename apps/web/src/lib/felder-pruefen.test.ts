@@ -51,25 +51,22 @@ describe("eingabeFehler: Meldung am Feld statt Browser-Blase", () => {
   });
 });
 
-describe("fehlerNachEreignis: Meldung folgt nur dem Feld, das sie ausgelöst hat", () => {
+describe("fehlerNachEreignis: jedes Ereignis im Feld prüft das gemeldete Eingabefeld neu", () => {
   const leer = { tagName: "TEXTAREA", ...feld("valueMissing") };
   const gefuellt = { tagName: "TEXTAREA", type: "textarea", validity: { valid: true } };
 
-  it("behält die Meldung, wenn ein Knopf im selben Feld den Fokus abgibt (Platzhalter-Menü)", () => {
-    expect(fehlerNachEreignis("Text fehlt.", { tagName: "BUTTON" }, leer, "Text")).toBe("Text fehlt.");
+  // Knopf daneben (Platzhalter-Menü) oder zweites Eingabefeld (Suche im Auswahlblatt): das gemeldete Feld bleibt leer
+  it("behält die Meldung, solange das gemeldete Feld ungültig ist", () => {
+    expect(fehlerNachEreignis("Text fehlt.", leer, "Text")).toBe("Text fehlt.");
   });
 
-  it("behält die Meldung, wenn ein anderes Eingabefeld im selben Feld gültig ist (Suche im Auswahlblatt)", () => {
-    expect(fehlerNachEreignis("Text fehlt.", gefuellt, leer, "Text")).toBe("Text fehlt.");
+  // Getippt, oder ein Wert aus Kalender oder Auswahlblatt
+  it("nimmt die Meldung weg, sobald das gemeldete Feld gültig ist", () => {
+    expect(fehlerNachEreignis("Text fehlt.", gefuellt, "Text")).toBeNull();
   });
 
-  it("prüft das gemeldete Feld neu, sobald eine Meldung steht", () => {
-    expect(fehlerNachEreignis("Text fehlt.", leer, leer, "Text")).toBe("Text fehlt.");
-    expect(fehlerNachEreignis("Text fehlt.", gefuellt, gefuellt, "Text")).toBeNull();
-  });
-
-  it("meldet vor dem ersten Absenden nichts beim Tippen", () => {
-    expect(fehlerNachEreignis(null, leer, null, "Text")).toBeNull();
+  it("meldet vor dem ersten Absenden nichts", () => {
+    expect(fehlerNachEreignis(null, null, "Text")).toBeNull();
   });
 });
 

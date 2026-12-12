@@ -54,11 +54,12 @@ function schrittFehler(name: string, schritt: string): string {
 
 /**
  * Die Meldung nach `input`, `change` oder `focusout` im Bereich eines Felds: Vor der ersten Meldung bleibt es still, danach
- * zählt nur das Eingabefeld, das sie ausgelöst hat (`gemeldet`, aus `invalid`). Ein Knopf daneben (Menü von
- * `PlaceholderField`, Kalender von `DatumFeld`) oder ein zweites Eingabefeld (Suche im Auswahlblatt) lässt sie stehen.
+ * prüft jedes Ereignis das Eingabefeld neu, das sie ausgelöst hat (`gemeldet`, aus `invalid`). Ein Knopf daneben (Menü von
+ * `PlaceholderField`) oder ein zweites Eingabefeld (Suche im Auswahlblatt) lässt sie so stehen, solange das Feld leer ist,
+ * und ein Wert aus Kalender oder Blatt nimmt sie weg.
  */
-export function fehlerNachEreignis(bisher: string | null, ziel: unknown, gemeldet: FeldRegeln | null, name: string): string | null {
-  if (bisher === null || gemeldet === null || ziel !== gemeldet) return bisher;
+export function fehlerNachEreignis(bisher: string | null, gemeldet: FeldRegeln | null, name: string): string | null {
+  if (bisher === null || gemeldet === null) return bisher;
   return eingabeFehler(gemeldet, name);
 }
 

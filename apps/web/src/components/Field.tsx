@@ -112,7 +112,7 @@ export function useConstraintError(wrapper: RefObject<HTMLElement | null>, field
       }
     };
     const onValid = () => setError(null);
-    const onInput = (event: Event) => setError((previous) => fehlerNachEreignis(previous, event.target, gemeldet.feld, name.current(element)));
+    const onInput = () => setError((previous) => fehlerNachEreignis(previous, gemeldet.feld, name.current(element)));
     const events = ["input", "change", "focusout"] as const;
     element.addEventListener("invalid", onInvalid, true);
     element.addEventListener(FELD_GUELTIG, onValid, true);
