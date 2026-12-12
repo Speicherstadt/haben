@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { aufgeklappt } from "./warten.ts";
 
 /** Klappt `abschnitt` auf, bis `ziel` zu sehen ist; nochmal, falls die Hydrierung einen frühen Klick verschluckt */
 async function aufklappen(abschnitt: Locator, ziel: Locator): Promise<Locator> {
@@ -6,6 +7,8 @@ async function aufklappen(abschnitt: Locator, ziel: Locator): Promise<Locator> {
     if (!(await ziel.isVisible())) await abschnitt.locator(":scope > details > summary").click();
     await expect(ziel).toBeVisible({ timeout: 1_000 });
   }).toPass();
+  // Sichtbar ist das Formular schon beim Aufgleiten; seine Knöpfe unten erst danach
+  await aufgeklappt(abschnitt.locator(":scope > details"));
   return ziel;
 }
 

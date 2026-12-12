@@ -1,27 +1,27 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { aufgeklappt } from "./warten.ts";
 
 /*
  * Der Rechnungs- und Angebotseditor (#2457, #355): Oben stehen Kunde, Datum und Leistungszeitraum, darunter die Positionen
  * mit Summen und Gesamtrabatt. Was eine Vorgabe hat, steht in einer Karte unter den Positionen eingeklappt:
  * - „Zahlung“: Zahlungsziel, Zahlungsart, Zahlungskonto und Skonto; im Angebot nur mit mehreren Bankverbindungen (Zahlungskonto)
- * - „Steuer und Währung“ (Angebot: „Steuer“): Umsatzsteuer, Befreiung, Währung und Kurs, Aufbewahrungshinweis, § 35a EStG
+ * - „Steuer und Währung“ (Storno und Korrektur: „Steuer“): Umsatzsteuer, Befreiung, Währung und Kurs, Aufbewahrungshinweis, § 35a EStG
  * - „Bestellung und Lieferung“: Bestell-, Auftrags- und Lieferscheinnummer, Lieferanschrift
  * - „Rechnungsart, E-Rechnung und Sprache“ (Angebot: „Sprache“): Rechnungsart, E-Rechnungsformat, Anhänge in die E-Rechnung, Sprache
- * In derselben Karte (Accordion) zuletzt „Zahlungsplan“ (Angebot) und „Anhänge“ (gespeicherter Entwurf).
+ * In derselben Karte (Accordion) „Zahlungsplan“ (Angebot) nach „Zahlung“, zuletzt „Anhänge“ (gespeicherter Entwurf).
  */
 
 /**
  * Klappt einen eingeklappten Abschnitt des Rechnungs- und Angebotseditors auf, wenn er zu ist („Zahlung“, „Steuer und Währung“,
- * „Bestellung und Lieferung“, „Rechnungsart, E-Rechnung und Sprache“, im Angebot „Steuer“ und „Sprache“, dazu „Zahlungsplan“ und „Anhänge“),
- * und gibt den Bereich zurück
+ * „Bestellung und Lieferung“, „Rechnungsart, E-Rechnung und Sprache“, im Angebot „Sprache“, dazu „Zahlungsplan“ und „Anhänge“),
+ * und gibt den Bereich zurück, sobald sein Inhalt ganz aufgeglitten ist
  */
 export async function editorAbschnittOeffnen(page: Page, name: string): Promise<Locator> {
   const bereich = page.getByRole("region", { name, exact: true });
   const details = bereich.locator(":scope > details");
-  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
-    await details.locator(":scope > summary").click();
-    await expect(details).toHaveJSProperty("open", true);
-  }
+  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) await details.locator(":scope > summary").click();
+  // Auch ein offener kann noch aufgleiten, etwa wenn ihn eben ein Fehler aufgeklappt hat
+  await aufgeklappt(details);
   return bereich;
 }
 

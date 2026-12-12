@@ -222,6 +222,26 @@ test("Ohne Anchor Positioning: Die Messung legt die Liste neu, wenn sich die Tre
   expect(p.y).toBeGreaterThanOrEqual(0);
 });
 
+test("Auswahl in einem eben aufgeklappten Abschnitt: Der erste Klick öffnet sie, keine Zeile darunter (#3001)", async ({ page }) => {
+  // Der Inhalt gleitet nach dem Aufklappen noch auf, bis dahin liegt über der Auswahl eine der folgenden Zeilen der Karte.
+  // Playwright hält die Auswahl trotzdem für stabil, sie bewegt sich ja nicht. Der Test verlangsamt den Übergang zehnmal und
+  // klickt gleich nach editorAbschnittOeffnen mit page.mouse, ohne Playwrights Trefferprüfung: Wartet der Helfer nicht, bis
+  // der Inhalt ganz offen ist, fällt der Klick auch auf einem langsamen Runner ins Aufgleiten. Den Weg aus der CI in #3001
+  // (Trefferprüfung bestanden, Klick trotzdem verloren) stellt er nicht nach
+  await gehe(page, "/angebote/neu");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 });
+  const plan = await editorAbschnittOeffnen(page, "Zahlungsplan");
+  const auswahl = plan.getByLabel("Vorlage übernehmen", { exact: true });
+  await auswahl.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await auswahl.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(auswahl).toHaveAttribute("aria-expanded", "true");
+  // Trifft ein Fehlklick eine der folgenden Zeilen, klappt sie auf
+  await expect(page.locator(".card.accordion > section > details[open]")).toHaveCount(1);
+});
+
 test("Esc schließt erst die Liste, dann den Dialog; Klick daneben schließt die Liste, der Dialog bleibt", async ({ page }) => {
   await page.setViewportSize(NIEDRIG.desktop);
   const { dialog, feld } = await landImDialog(page);

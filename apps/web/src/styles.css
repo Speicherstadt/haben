@@ -981,10 +981,14 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-section-zu > details[open] > summary::before { transform: rotate(90deg); }
 /* Der Inhalt gleitet auf und zu, im Takt des Pfeils, statt aufzuploppen (#355). Abgeschnitten wird nur zu und während der
    Bewegung: Offen fällt das Abschneiden erst am Ende weg, damit ein Kalender (MonthPicker) über den Rand ragen darf.
-   Browser ohne ::details-content klappen ohne Bewegung; prefers-reduced-motion schaltet die Übergänge unten ab */
+   Browser ohne ::details-content klappen ohne Bewegung. Weniger Bewegung in einer eigenen Regel: Die allgemeine unten trifft
+   ::details-content nicht, und in ihrer Liste verwürfe ein Browser ohne diesen Selektor die ganze Regel */
 .form-section-zu > details { interpolate-size: allow-keywords; }
 .form-section-zu > details::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete, overflow-y 0s allow-discrete; }
 .form-section-zu > details[open]::details-content { block-size: auto; overflow-y: visible; transition: block-size 0.2s ease, overflow-y 0s 0.2s allow-discrete; }
+@media (prefers-reduced-motion: reduce) {
+  .form-section-zu > details::details-content, .form-section-zu > details[open]::details-content { transition: none; }
+}
 .form-section-zu > details > summary > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
 .form-section-kurz { font-size: 13px; color: var(--ink); }
 /* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
