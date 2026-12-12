@@ -962,6 +962,9 @@ test("Kennzahlen der Voranmeldung am Handy: Bezeichnung über die volle Breite, 
   });
   expect(probleme).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  // axe zählt bei der Zielgröße auch, was die feste Navigation an der aktuellen Scrollposition halb verdeckt; das hängt
+  // davon ab, wohin der Klick die Seite gerollt hat, nicht vom Layout. Vom Seitenanfang aus prüft axe jedes Mal dasselbe
+  await page.evaluate(() => window.scrollTo(0, 0));
   expect(await axe(page), "axe am Handy").toEqual([]);
 });
 

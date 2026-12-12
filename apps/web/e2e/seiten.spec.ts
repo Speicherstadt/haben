@@ -672,7 +672,9 @@ test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus
     ]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `Beleg bei ${width}px ohne Seitenüberlauf`).toBeLessThanOrEqual(1);
-    expect(weiter!.x + weiter!.width, `„Nächster“ bei ${width}px im Bild`).toBeLessThanOrEqual(width - 16 + 1);
+    // Bis an den Seitenrand (`--main-pad-x`, am Handy 8 px), nicht darüber
+    const rand = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--main-pad-x")));
+    expect(weiter!.x + weiter!.width, `„Nächster“ bei ${width}px im Bild`).toBeLessThanOrEqual(width - rand + 1);
     // Eine Zeile: Zurück, Position und Weiter auf einer Höhe; die Position steht in der Mitte der Seite
     expect(Math.abs(vor!.y - weiter!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(position!.x + position!.width / 2 - width / 2), `Position bei ${width}px mittig`).toBeLessThanOrEqual(2);

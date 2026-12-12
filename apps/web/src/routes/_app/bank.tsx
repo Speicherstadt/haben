@@ -306,7 +306,7 @@ function UmsatzListe({
           </div>
         ))}
         {data.grenze && (
-          <p className="muted small" style={{ margin: 0, padding: "12px 20px 0" }}>
+          <p className="muted small" style={{ margin: 0, padding: "12px var(--card-pad) 0" }}>
             {umsatzGrenzeText(data.transactions.length, data.grenze)}
           </p>
         )}
