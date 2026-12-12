@@ -1,10 +1,13 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod/mini";
+import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
-import { getDeliveryNoteList } from "../../../server/functions/delivery-notes.ts";
+import { useAction } from "../../../lib/use-action.ts";
+import { getDeliveryNoteList, newFreeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 
 export const Route = createFileRoute("/_app/lieferscheine/")({
   validateSearch: z.object({
@@ -17,7 +20,7 @@ export const Route = createFileRoute("/_app/lieferscheine/")({
   component: DeliveryNotesPage,
 });
 
-/** Alle Lieferscheine (#2927); angelegt werden sie an der Auftragsbestätigung, deshalb ohne Knopf „Neu“ */
+/** Alle Lieferscheine (#2927); „Neuer Lieferschein“ legt einen freien Entwurf ohne Auftragsbestätigung an (#390) */
 function DeliveryNotesPage() {
   const { data, total, alle, limit, offset } = Route.useLoaderData();
   const { suche, seite = 1 } = Route.useSearch();
@@ -26,6 +29,18 @@ function DeliveryNotesPage() {
   const { suche: gesucht } = Route.useLoaderDeps();
   // Gesucht wird auf dem Server; die Adresse bekommt den Text nach einer kurzen Pause, eine neue Suche beginnt auf Seite 1
   const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche }, replace: true, resetScroll: false }), "suche", 100);
+  const neu = useServerFn(newFreeDeliveryNote);
+  const { busy, notice, run } = useAction();
+  const onNeu = () =>
+    run(async () => {
+      const draft = await neu();
+      await navigate({ to: "/lieferscheine/$id", params: { id: draft.id } });
+    });
+  const neuKnopf = (
+    <button type="button" className="btn btn-primary" onClick={() => void onNeu()} disabled={busy}>
+      Neuer Lieferschein
+    </button>
+  );
   return (
     <>
       <div className="page-head">
@@ -33,7 +48,9 @@ function DeliveryNotesPage() {
           <div className="eyebrow">{menueGruppe("/lieferscheine")}</div>
           <h1>Lieferscheine</h1>
         </div>
+        <div className="actions">{neuKnopf}</div>
       </div>
+      <NoticeBanner notice={notice} />
       {alle > 0 && (
         <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, alle, ["Lieferschein", "Lieferscheine", "Lieferscheinen"])}>
           <FilterSuche
@@ -49,11 +66,9 @@ function DeliveryNotesPage() {
         {alle === 0 ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
-              Hier stehen die Lieferscheine zu deinen Auftragsbestätigungen. Einen Lieferschein legst du an der Auftragsbestätigung an.
+              Hier stehen deine Lieferscheine. Zu einer Auftragsbestätigung legst du ihn dort an, ohne sie hier, etwa für ein Leihgerät.
             </p>
-            <Link to="/auftragsbestaetigungen" className="btn" style={{ alignSelf: "flex-start" }}>
-              Zu den Auftragsbestätigungen
-            </Link>
+            <div style={{ alignSelf: "flex-start" }}>{neuKnopf}</div>
           </>
         ) : total === 0 && gesucht ? (
           <p className="muted" style={{ margin: 0 }}>
@@ -88,7 +103,7 @@ function DeliveryNotesPage() {
                   )}
                 </div>
                 <div className="muted small">{formatDate(row.deliveryDate)}</div>
-                <div className="mono small muted">{row.confirmationNumber}</div>
+                <div className="mono small muted">{row.confirmationNumber ?? "–"}</div>
                 <div>
                   <BillingStatus cancelled={row.cancelled !== null} replaced={row.replacedBy !== null} final={row.status === "final"} />
                 </div>

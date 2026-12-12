@@ -341,6 +341,61 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
 });
 
+test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger oder Kunde, Positionen frei (#390)", async () => {
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await expect(page.getByText("Das PDF erscheint, sobald der Entwurf mit Empfänger gespeichert ist.")).toBeVisible();
+  // Ohne Kunden kein Festschreiben; die Rückfrage öffnet sich nicht
+  await bezeichnungUndMenge(entwurf, "Messgerät MX-200 (Leihgerät)", "1");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await entwurf.getByRole("radio", { name: "Empfänger nur für diesen Lieferschein" }).check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Hannover");
+  await entwurf.getByRole("group", { name: "Position 1" }).getByLabel("Beschreibung (optional)").fill("Seriennummer 4711\nRückgabe bis Monatsende");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Hannover");
+  await expect(entwurf.getByRole("group", { name: "Position 1" }).getByLabel("Beschreibung (optional)")).toHaveValue(
+    "Seriennummer 4711\nRückgabe bis Monatsende",
+  );
+  const pdf = await page.request.get(`${new URL(page.url()).pathname.replace("/lieferscheine/", "/api/dokument/lieferschein/")}`);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Messebau Nord GmbH");
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-003$/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "Lieferscheine", exact: true }).first()).toBeVisible();
+
+  // Mit Kunde aus den Kontakten; in der Liste ohne Auftragsbestätigung
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await kundeWaehlen(page);
+  await bezeichnungUndMenge(entwurf, "Vorführgerät", "2");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-004$/ })).toBeVisible({ timeout: 30_000 });
+  await go("/lieferscheine");
+  const zeile = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /^LS-\d{4}-003$/ }) });
+  await expect(zeile).toContainText("Messebau Nord GmbH");
+  await expect(zeile.getByRole("cell").nth(2)).toHaveText("–");
+});
+
+async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {
+  const position = entwurf.getByRole("group", { name: "Position 1" });
+  await position.getByRole("combobox", { name: "Bezeichnung" }).fill(bezeichnung);
+  await position.getByLabel("Menge").fill(menge);
+}
+
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
   const angebot = await firstLink(page, "/angebote", /^\/angebote\/[0-9a-f-]{36}$/);
   expect(angebot).not.toBeNull();
