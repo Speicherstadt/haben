@@ -581,17 +581,18 @@ test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in
 test("Feldnamen stehen über den Feldern der Positionen, bündig mit ihnen (#2343, #355)", async () => {
   await go("/rechnungen/neu");
   await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
+  // Erst wenn die Vorschau hinausgefahren ist, misst die Karte ihre volle Breite und stellt die Zahlen neben die
+  // Bezeichnung (DocumentPreview, usePositionenBreite); vorher gemessen, verschiebt sich danach alles
+  await expect(page.locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
   // Kein Spaltenkopf: Jede Position nennt die Namen über ihren Feldern, wie im Beleg (#355)
   const kopf = page.locator(".line-row.with-discount").first().locator(".field-label");
   await expect(kopf.getByText("Menge", { exact: true })).toBeVisible();
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
-  // „Menge“ beginnt dort, wo das Feld Menge beginnt
-  await expect
-    .poll(async () => Math.round(await links(kopf.getByText("Menge", { exact: true }))))
-    .toBe(Math.round(await links(page.getByLabel("Menge Position 1"))));
-  await expect
-    .poll(async () => Math.round(await links(kopf.getByText("USt", { exact: true }))))
-    .toBe(Math.round(await links(page.getByLabel("Steuersatz Position 1", { exact: true }))));
+  // Name und Feld im selben Durchgang: Ein vorher gemessenes Feld hielte einen alten Stand fest
+  const versatz = async (name: string, feld: Locator) => Math.round(await links(kopf.getByText(name, { exact: true }))) - Math.round(await links(feld));
+  // „Menge“ beginnt dort, wo das Feld Menge beginnt, „USt“ dort, wo der Steuersatz beginnt
+  await expect.poll(() => versatz("Menge", page.getByLabel("Menge Position 1"))).toBe(0);
+  await expect.poll(() => versatz("USt", page.getByLabel("Steuersatz Position 1", { exact: true }))).toBe(0);
   // Der Name ist ein <label> nur so breit wie er selbst (Field): Ein Klick daneben trifft nicht das Feld
   const name1 = kopf.getByText("Bezeichnung", { exact: true });
   expect((await name1.boundingBox())!.width).toBeLessThan((await bezeichnungFeld(page, 1).boundingBox())!.width / 2);
