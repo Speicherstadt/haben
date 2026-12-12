@@ -72,7 +72,7 @@ Danach liest Haben eine [E-Rechnung](#e-rechnungen) selbst aus. Andere PDFs und 
 
 ## Belege per E-Mail
 
-Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein IMAP-Postfach ein: Server, Port, Verschlüsselung, Benutzername, Passwort und den Ordner für Eingangsrechnungen. Am besten nimmst du eine eigene Adresse wie `belege@…` oder einen Ordner mit Filterregel, in den du Rechnungen weiterleitest.
+Unter **Einstellungen › E-Mail › Belege per E-Mail** trägst du ein Postfach ein, aus dem Haben Rechnungen abholt: über IMAP mit Server, Port, Verschlüsselung, Benutzername und Passwort oder aus [Microsoft 365](#postfach-in-microsoft-365), dazu den Ordner für Eingangsrechnungen. Am besten nimmst du eine eigene Adresse wie `belege@…` oder einen Ordner mit Filterregel, in den du Rechnungen weiterleitest.
 
 - **Anbieter:** Für Gmail, GMX, web.de, Posteo und mailbox.org sind Server und Port vorbelegt; Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.
 - **Sicherheit:** Das Passwort speichert Haben verschlüsselt, die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
@@ -90,6 +90,18 @@ Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fre
 > Mit **Löschen** sind Mailtext und Original weg. Stehen im Mailtext ergänzende Angaben, etwa abweichende Zahlungskonditionen, musst du die Mail aufbewahren ([BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 121). Wähle für solche Mails **In einen Ordner verschieben**.
 
 Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als ungelesen markierst. Eine Mail, deren Verarbeitung gescheitert ist, holt es nach, wenn du sie auf ungelesen setzt. Schlägt der ganze Abruf fehl, etwa wegen eines falschen Passworts, steht der Fehler in den Einstellungen und auf der Belegseite.
+
+### Postfach in Microsoft 365
+
+Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an ([Microsoft](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online)). Haben holt die Mails dort über Microsoft Graph ab und meldet sich mit derselben App an wie beim [Versand über Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365); der muss also zuerst eingerichtet sein. Unter **Zugang** wählst du **Microsoft 365 (Graph)** und trägst die Adresse des Postfachs ein.
+
+- **Freigegebenes Postfach:** Am besten ein eigenes wie `rechnungen@…` ohne Lizenz. Wer nicht Mitglied ist, sieht es nicht in Outlook; Haben braucht keine Mitgliedschaft.
+- **Berechtigung:** Die App braucht `Mail.ReadWrite` für dieses Postfach, damit sie Mails lesen, als gelesen markieren, verschieben und löschen kann ([Einrichtung](einrichtung-email.md#belege-aus-microsoft-365-abholen)).
+- **Ordner:** „INBOX“ oder „Posteingang“ ist der Posteingang, Unterordner trennst du mit „/“, etwa „Posteingang/Rechnungen“. Ein anderer Name oben ist ein Ordner neben dem Posteingang.
+- **Löschen** legt die Mail in „Gelöschte Elemente“.
+- **Mails ohne möglichen Beleg:** Haben prüft die Typen der Anhänge wie bei IMAP. Ein PDF, das nur „inline“ an der Mail hängt (manche Mailprogramme schicken es so), zählt Microsoft 365 nicht als Anhang; solche Mails bleiben ungelesen liegen.
+
+Sonst gilt alles wie oben. Stellst du den Versand später auf SMTP um, bricht der Abruf mit einer Meldung ab, bis du das Postfach wieder auf IMAP stellst oder den Versand zurück.
 
 ## Belege aus der REST-API
 
