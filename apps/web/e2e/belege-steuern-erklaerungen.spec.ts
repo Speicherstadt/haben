@@ -505,6 +505,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   // Neue Rechnung: erst die Vorgabe der Firma, mit dem Kunden dessen Skonto; Datum und Betrag stehen daneben
   const issueDate = day(-2);
   await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
   await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("2");
   await kundeWaehlen(page, "Kontor Lindner KG · Hamburg");
   await expect(page.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
@@ -547,7 +548,10 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const invoicePath = new URL(page.url()).pathname;
-  await axe(invoicePath, (p) => expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3"));
+  await axe(invoicePath, async (p) => {
+    await editorAbschnittOeffnen(p, "Zahlung");
+    await expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
+  });
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
