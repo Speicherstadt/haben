@@ -1,12 +1,12 @@
 import { formatDecimal, formatEuro, PRIVATENTNAHME } from "@haben/core";
-import type { ReactNode } from "react";
+import { Field } from "../../../components/Field.tsx";
 import { kostenstellenEintraege } from "../../../components/KostenstelleWahl.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { istAnteil, type PositionState } from "./-beleg-positionen.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
-// Teile der Positionen (#1975, #355): Nummern, Feldnamen ohne `Field`, Name des Betrags und die Zelle Kostenstelle
+// Teile der Positionen (#1975, #355): Nummern, Name des Betrags und die Zelle Kostenstelle
 
 /** Einfuhrumsatzsteuer und Entnahme tragen keine Kostenstelle (wie DocumentSplits vor #1975) */
 export const ohneKostenstelle = (category: string) => category === "einfuhrumsatzsteuer" || category === PRIVATENTNAHME;
@@ -29,16 +29,6 @@ export const verschobenAnsage = (next: PositionState[], moved: PositionState) =>
 /** Betrag mit Währung, etwa der betriebliche Rest; im Betragsfeld steht er wie die Positionen ohne Zeichen */
 export const mitWaehrung = (f: DocumentFormState, cents: number) => (f.foreign ? `${formatDecimal(cents)}\u00a0${f.currencyCode}` : formatEuro(cents));
 
-/**
- * Sichtbarer Name über einem Feld ohne `Field`, gestaltet wie dessen Name: Kostenstelle, „davon privat“ und nach Fläche. Der
- * zugängliche Name steht am Feld selbst, mit der Nummer der Position
- */
-export const ZellenName = ({ children }: { children: ReactNode }) => (
-  <span className="field-label" aria-hidden="true">
-    {children}
-  </span>
-);
-
 /** Name über dem Betrag einer Position: brutto oder netto; die Währung steht im Feld */
 export const betragName = (f: DocumentFormState) => (f.reverseCharge || f.basis === "netto" ? "Netto" : "Brutto");
 
@@ -56,31 +46,37 @@ export function KostenstelleZelle({ f, data, p, nummer }: { f: DocumentFormState
   const mitKost1 = kost1.length > 1;
   const mitKost2 = kost2.length > 1;
   return (
-    <div className="feld-zelle position-kost">
-      <ZellenName>Kostenstelle</ZellenName>
-      {mitKost1 && (
-        <Select
-          label={`Kostenstelle${mitKost2 ? " KOST1" : ""} Position ${nummer}`}
-          value={p.kost1Id}
-          options={kost1}
-          disabled={f.readOnly}
-          onChange={(kost1Id) => f.updatePosition(p.key, { kost1Id })}
-        />
+    // Der Name „Kostenstelle“ gehört zur ersten Auswahl; ihr `label` nennt dazu die Position
+    <Field className="feld-zelle position-kost" label="Kostenstelle">
+      {(control) => (
+        <>
+          {mitKost1 && (
+            <Select
+              id={control.id}
+              label={`Kostenstelle${mitKost2 ? " KOST1" : ""} Position ${nummer}`}
+              value={p.kost1Id}
+              options={kost1}
+              disabled={f.readOnly}
+              onChange={(kost1Id) => f.updatePosition(p.key, { kost1Id })}
+            />
+          )}
+          {mitKost1 && mitKost2 && (
+            <span className="kost2-name" aria-hidden="true">
+              KOST2
+            </span>
+          )}
+          {mitKost2 && (
+            <Select
+              id={mitKost1 ? undefined : control.id}
+              label={`KOST2 Position ${nummer}`}
+              value={p.kost2Id}
+              options={kost2}
+              disabled={f.readOnly}
+              onChange={(kost2Id) => f.updatePosition(p.key, { kost2Id })}
+            />
+          )}
+        </>
       )}
-      {mitKost1 && mitKost2 && (
-        <span className="kost2-name" aria-hidden="true">
-          KOST2
-        </span>
-      )}
-      {mitKost2 && (
-        <Select
-          label={`KOST2 Position ${nummer}`}
-          value={p.kost2Id}
-          options={kost2}
-          disabled={f.readOnly}
-          onChange={(kost2Id) => f.updatePosition(p.key, { kost2Id })}
-        />
-      )}
-    </div>
+    </Field>
   );
 }

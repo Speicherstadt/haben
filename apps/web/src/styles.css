@@ -1884,9 +1884,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Vor jeder Linie 32 px wie in Rechnung und Angebot: 12 px der Liste, 16 px hier und 4 px unter der vorigen Position */
 .positionen .sortable-block + .sortable-block { margin-top: 16px; }
 .position-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-bottom: 4px; }
-/* Feld ohne `Field` (Kostenstelle, Privatanteil): Name darüber wie bei `.field`, der zugängliche Name steht am Feld */
-.feld-zelle { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 13px; color: var(--muted); }
-.positionen ::placeholder { color: var(--muted); opacity: 1; }
+/* `Field` in einer Zelle der Positionen (Kostenstelle, Privatanteil): darf schmaler werden als sein Inhalt */
+.feld-zelle { min-width: 0; }
+/* Auf der ganzen Karte, auch für den Vorschlag unter „laut Beleg“ in den Summen (4,5 : 1 im dunklen Theme), und im Blatt am Handy */
+:is(.positionen-karte, .positionen) ::placeholder { color: var(--muted); opacity: 1; }
 .position-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 96px; grid-template-areas: "kategorie text betrag satz"; }
 .mit-kost .position-felder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px 120px 96px; grid-template-areas: "kategorie text kost betrag satz"; }
 .position-kategorie { grid-area: kategorie; min-width: 0; }
@@ -2116,30 +2117,24 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .summen-satz { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .summen-satz-wahl { width: 96px; }
 .summen-feld-mit-aktion { display: inline-flex; align-items: center; gap: 4px; }
-/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer (36px) und seinen Abstand ein, damit alle Beträge
+/* Mit Maus 28 px wie der Mülleimer der Positionen und das × am Privatanteil, mit Touch bleibt er 44 px groß (--control-h) */
+@media (pointer: fine) { .summen-feld-mit-aktion > .btn-icon { --control-h: 28px; } }
+/* Die übrigen Felder und der Kopf „laut Beleg“ rücken um den Mülleimer und seinen Abstand (4px) ein, damit alle Beträge
    bündig unter dem Kopf stehen */
-.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 40px; }
+.summen-tabelle:has(.summen-ohne-position) { --summen-einzug: calc(var(--control-h) + 4px); }
+@media (pointer: fine) { .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 32px; } }
 .summen-tabelle:has(.summen-ohne-position) tr:not(.summen-ohne-position) .summen-feld { margin-right: var(--summen-einzug); }
 .summen-tabelle:has(.summen-ohne-position) thead th:last-child { padding-right: var(--summen-einzug); }
 .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
 /* Auf dem Handy passt die Zeile mit Auswahl und Mülleimer nur knapper in die Breite: ohne das sichtbare Wort „USt“ vor
-   der Auswahl (es bleibt für Screenreader im Zeilenkopf), mit schmaleren Feldern und dem Mülleimer in 32px wie in den
-   Positionen */
+   der Auswahl (es bleibt für Screenreader im Zeilenkopf) und mit schmaleren Feldern */
 @media (max-width: 640px) {
   .summen-satz-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .summen-satz-wahl { width: 76px; }
   .summen-satz-wahl .select-button { padding: 0 28px 0 8px; background-position: right 10px center; }
-  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 36px; }
   .summen-tabelle:has(.summen-ohne-position) :is(th, td) { padding-left: 8px; }
   .summen-tabelle:has(.summen-ohne-position) th[scope="row"], .summen-tabelle .summen-satz-neu > td { padding-left: 0; }
   .summen-tabelle:has(.summen-ohne-position) .summen-feld { width: 88px; }
-}
-/* Mit Maus schmal 32 px wie in den Positionen, mit Touch bleibt der Mülleimer 44 px groß (--control-h) */
-@media (max-width: 640px) and (pointer: fine) {
-  .summen-feld-mit-aktion > .btn-icon { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
-}
-@media (max-width: 640px) and (pointer: coarse) {
-  .summen-tabelle:has(.summen-ohne-position) { --summen-einzug: 48px; }
 }
 /* 320 px (docs/barrierefreiheit.md): Auswahl, Felder und Abstände noch eine Stufe schmaler */
 @media (max-width: 360px) {

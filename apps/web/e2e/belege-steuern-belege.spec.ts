@@ -290,6 +290,11 @@ test("Beleg prüfen: Die Wahl der Kategorie schlägt die Privatanteil-Vorgabe vo
     // 20 % von 34,99 € sind 7,00 € (6,998 kaufmännisch gerundet)
     const privatBetrag = karte.getByLabel("Privat brutto Position 1 in Euro", { exact: true });
     await expect(privatBetrag).toHaveValue("7,00");
+    // Die Namen über den Feldern sind ein <label> wie bei Kategorie und Betrag: Ein Klick darauf setzt den Fokus ins Feld
+    await karte.locator("label", { hasText: /^Privat brutto$/ }).click();
+    await expect(privatBetrag).toBeFocused();
+    await karte.locator("label", { hasText: /^Prozent$/ }).click();
+    await expect(privat).toBeFocused();
     // Abspalten geht nur einmal: Im Menü ist der Punkt gesperrt und sagt warum
     await karte.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /^Privatanteil abspalten/ })).toBeDisabled();

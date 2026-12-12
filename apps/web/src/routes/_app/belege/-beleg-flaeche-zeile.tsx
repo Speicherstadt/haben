@@ -1,13 +1,13 @@
 import { flaecheMoeglich, formatDecimal } from "@haben/core";
 import { useState } from "react";
 import { flushSync } from "react-dom";
+import { Field } from "../../../components/Field.tsx";
 import { FlaecheBlock } from "../../../components/FlaecheBlock.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import type { ActionMenuItem } from "../../../components/MoreActionsMenu.tsx";
 import { ArbeitszimmerHinweis, arbeitszimmerStattMiete, privatErlaubt } from "./-beleg-davon-privat.tsx";
 import { flaecheAendern, LEERE_FLAECHE, type FlaecheText } from "./-beleg-flaeche.ts";
 import { nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
-import { ZellenName } from "./-beleg-positionen-zellen.tsx";
 import { anteilFehler, anteilVon, entnahme, neuerAnteil, positionVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
@@ -80,17 +80,19 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
           readOnly={readOnly}
           onAendern={aendern}
         />
-        <div className="feld-zelle anteil-betrag flaeche-entnahme">
-          <ZellenName>Privat {brutto ? "brutto" : "netto"}</ZellenName>
-          <input
-            className="zeilen-feld num"
-            aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
-            value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
-            placeholder="–"
-            aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
-            readOnly
-          />
-        </div>
+        <Field className="feld-zelle anteil-betrag flaeche-entnahme" label={`Privat ${brutto ? "brutto" : "netto"}`}>
+          {(control) => (
+            <input
+              id={control.id}
+              className="zeilen-feld num"
+              aria-label={`Privat ${brutto ? "brutto" : "netto"} Position ${nummer}${f.foreign ? ` in ${f.currencyCode}` : " in Euro"}`}
+              value={entnahmeBetrag !== null ? formatDecimal(entnahmeBetrag) : ""}
+              placeholder="–"
+              aria-describedby={entnahmeBetrag === null ? (fehler ? `${id}-fehler` : leer ? `${id}-hinweis` : undefined) : undefined}
+              readOnly
+            />
+          )}
+        </Field>
         <div className="anteil-ende">
           <span className="small muted">wie oben</span>
           {!readOnly && (
