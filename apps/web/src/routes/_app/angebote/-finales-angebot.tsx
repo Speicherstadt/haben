@@ -31,6 +31,7 @@ export function FinalQuote({ data }: { data: Detail }) {
   const copy = useServerFn(copyQuoteFn);
   const { busy, notice, run } = useAction();
   const schreiben = useBereichAktiv("rechnungserstellung");
+  const lieferscheine = useBereichAktiv("/lieferscheine");
   // Auswahl optionaler und alternativer Positionen; fest, sobald eine Rechnung zum Angebot festgeschrieben ist
   const hasChoices = data.lines.some((l) => l.kind !== null);
   const choicesLocked = billing.some((b) => b.status === "final" && !b.cancelled);
@@ -108,7 +109,7 @@ export function FinalQuote({ data }: { data: Detail }) {
           {billing.length > 0 && <BillingCard billing={billing} gross={quote.gross} currency={quote.currency} />}
 
           {data.orderConfirmations.length > 0 && <OrderConfirmationsCard confirmations={data.orderConfirmations} />}
-          {data.orderConfirmations.length > 0 && <DeliveryNotesCard notes={data.deliveryNotes} />}
+          {data.orderConfirmations.length > 0 && (lieferscheine || data.deliveryNotes.length > 0) && <DeliveryNotesCard notes={data.deliveryNotes} />}
 
           <FactsCard quote={quote} />
 
