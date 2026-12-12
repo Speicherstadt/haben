@@ -196,6 +196,8 @@ Gesendet werden die Datei, eine feste Anweisung und die Liste der Ausgabenkatego
 
 Die KI liefert die Belegfelder, die Zeilen, einen IBAN-Vorschlag und, wenn der Beleg sie nennt, Anschrift und E-Mail des Rechnungsstellers für den neuen Kontakt. Die IBAN steht nur als Vorschlag am Lieferanten (siehe [So gehst du vor](#so-gehst-du-vor)) und geht nie in eine Überweisung. Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkeiten als Hinweis an den Beleg, dazu den Hinweis der KI zu unklaren Stellen. Hat Haben einen Betrag auf Cent gerundet, ist er gerechnet und nicht abgelesen: Prüfe ihn am Beleg.
 
+Bei einer Abrechnung über einen Zeitraum mit Vorauszahlungen oder Abschlägen (etwa Betriebskosten, Strom, Wasser) gilt als Betrag der Aufwand des Zeitraums, nicht das Guthaben und nicht der Restbetrag nach den Abschlägen: Die KI trägt Kosten, Zahlungen und Saldo getrennt vor, und Haben nimmt die Kosten, wenn der Saldo aus beidem aufgeht.
+
 Die erkannten Zeilen werden **Positionen** mit ihrer Beschreibung; lässt der Beleg keine erkennen, gibt es eine Position je Steuersatz. Ein [Privatanteil](#privatanteil) aus den Firmendaten gilt gleich für jede Zeile.
 
 Die KI bucht nie selbst. Jeder ausgelesene Beleg bleibt „Zu prüfen“, bis du ihn mit **Buchen** bestätigst. **Mit KI neu auslesen** im Menü **⋯** wiederholt die Auslesung, solange der Beleg nicht gebucht ist, und überschreibt Felder und Positionen. Fehler, etwa ein ungültiger Schlüssel oder eine Zeitüberschreitung, stehen am Beleg, der dann „Prüfen“ heißt.
