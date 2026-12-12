@@ -89,7 +89,7 @@ function OrderConfirmationsPage() {
                 <div>{row.customer}</div>
                 <div className="muted small">{formatDate(row.issueDate)}</div>
                 <div className="num">{formatCurrency(row.gross, row.currency)}</div>
-                <div className="muted small">{row.externalSource ? `${row.externalSource} · ${row.externalId}` : "–"}</div>
+                <div className="muted small">{row.externalSource && `${row.externalSource} · ${row.externalId}`}</div>
               </Link>
             ))}
           </div>

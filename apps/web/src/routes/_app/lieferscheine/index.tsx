@@ -88,7 +88,7 @@ function DeliveryNotesPage() {
                   )}
                 </div>
                 <div className="muted small">{formatDate(row.deliveryDate)}</div>
-                <div className="mono small">{row.confirmationNumber}</div>
+                <div className="mono small muted">{row.confirmationNumber}</div>
                 <div>
                   <BillingStatus cancelled={row.cancelled !== null} replaced={row.replacedBy !== null} final={row.status === "final"} />
                 </div>
