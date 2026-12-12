@@ -166,7 +166,7 @@ function einstellungsAufgaben(data: UebersichtDaten, backup: Awaited<ReturnType<
   const todos: Todo[] = [];
   const certificateDays = data.certificate?.validUntil ? daysUntil(data.certificate.validUntil) : null;
   if (data.companyIssues.length > 0 && !data.kleinunternehmer) {
-    const detail = data.companyIssues.join(" · ");
+    const detail = data.companyIssues.join(" ");
     todos.push({ title: "Firmendaten vervollständigen", detail, action: "Ergänzen", tone: "warn", to: "/einstellungen", bereich: "firma" });
   }
   if (!data.certificate) {

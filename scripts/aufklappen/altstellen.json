@@ -1,19 +1,4 @@
 {
-  "apps/web/src/components/archiv/FastbillReceipts.tsx": {
-    "<details>": 1
-  },
-  "apps/web/src/components/archiv/LegacyVatReports.tsx": {
-    "<details>": 1
-  },
-  "apps/web/src/components/archiv/MigrationImportCard.tsx": {
-    "<details>": 1
-  },
-  "apps/web/src/components/archiv/MigrationJahre.tsx": {
-    "<details>": 1
-  },
-  "apps/web/src/components/archiv/SevdeskExportImport.tsx": {
-    "<details>": 2
-  },
   "apps/web/src/components/BankCsvZuordnung.tsx": {
     "<details>": 1
   },
@@ -51,9 +36,6 @@
     "<details>": 1
   },
   "apps/web/src/routes/_app/anlagen/-iab.tsx": {
-    "<details>": 2
-  },
-  "apps/web/src/routes/_app/archiv/auftrag.$id.tsx": {
     "<details>": 2
   },
   "apps/web/src/routes/_app/belege/-beleg-bezahlung.tsx": {

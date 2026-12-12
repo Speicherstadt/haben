@@ -12,7 +12,7 @@ const DIGIT = /\p{N}/u;
 const WORD = /[\p{L}\p{M}\p{N}/\\]/u;
 const OPENING = /^[([{„“‚‘"'«‹]+/u;
 const CLOSING = /[.,;:!?)}\]“”"'’‘»›]+$/u;
-const PLACEHOLDERS = Object.keys(RECURRING_PLACEHOLDERS);
+const PLACEHOLDERS = Object.keys(RECURRING_PLACEHOLDERS).map((name) => `{${name}}`);
 
 /** Die Stellen von `from` bis vor `to`, aufsteigend */
 const positions = (from: number, to: number): number[] => Array.from({ length: Math.max(to - from, 0) }, (_, index) => from + index);

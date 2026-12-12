@@ -70,6 +70,14 @@ describe("HistoryList", () => {
     expect(text(html)).toBe("Übermittlung Kz 83 474,75 €, Ticket lx90 Protokoll OK 09.12.2026, 08:40");
   });
 
+  it("zeigt einen Fehler ohne Code nur mit der Meldung (PDF-Abruf)", () => {
+    const html = liste([
+      { id: "d", title: "PDF-Abruf", error: { message: "Kein PDF erhalten." }, status: outcomeStatus(false, new Date("2026-12-09T08:30:00+01:00")) },
+    ]);
+    expect(html).toContain('<span class="small verlauf-fehler">Kein PDF erhalten. </span>');
+    expect(text(html)).toBe("PDF-Abruf Kein PDF erhalten. Fehler 09.12.2026, 08:30");
+  });
+
   it("lässt die Zeile der Angaben ohne Angaben und Protokoll weg", () => {
     const html = liste([{ id: "c", title: "Prüfung", status: outcomeStatus(true, new Date("2026-12-09T08:30:00+01:00")) }]);
     expect(html).not.toContain("verlauf-angaben");

@@ -123,9 +123,9 @@ describe.skipIf(!testDatabaseUrl)("ELSTER-Auftrag im Hintergrund (Postgres)", ()
       schluessel: "ustva.d",
       vorgang: "test",
       actor,
-      arbeit: () => Promise.reject(new errors.UserError("Firmendaten unvollständig: Steuernummer.")),
+      arbeit: () => Promise.reject(new errors.UserError("In den Firmendaten fehlt Steuernummer.")),
     });
-    expect(await ende(fach.auftrag)).toEqual({ status: "fehler", meldung: "Firmendaten unvollständig: Steuernummer." });
+    expect(await ende(fach.auftrag)).toEqual({ status: "fehler", meldung: "In den Firmendaten fehlt Steuernummer." });
     const original = console.error;
     console.error = () => {};
     try {

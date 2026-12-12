@@ -31,7 +31,13 @@ export {
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
-  companyIssues,
+  missingAnnualFields,
+  missingCompanyFields,
+  companyIssueSentences,
+  companyIssuesWithField,
+  COMPANY_FIELD_LABEL,
+  taxNumberIssue,
+  type CompanyField,
   companySchema,
   lastDayOfMonth,
   letterIssues,

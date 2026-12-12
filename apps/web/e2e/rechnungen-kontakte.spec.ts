@@ -133,6 +133,7 @@ test("Grundstücksleistung: fester Aufbewahrungshinweis, Speichern und erneut la
   await expect(page).toHaveURL(/\/rechnungen(?:\?.*)?$/);
 
   await go("/rechnungen/wiederkehrend/neu");
+  await editorAbschnittOeffnen(page, "Steuer");
   await expect(haken).not.toBeChecked();
   await haken.check();
   await expect(haken).toBeChecked();
@@ -1003,13 +1004,13 @@ test("Zahlungsziel mit unvollständiger negativer Zahl bleibt ungültig", async 
 
 test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen Kunden direkt anlegen", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  await page.getByLabel("Bezeichnung", { exact: true }).fill("Wartungsvertrag Test");
+  await page.getByLabel("Name der Vorlage", { exact: true }).fill("Wartungsvertrag Test");
   const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
   // Pflichtfeld: Ohne gewählten Kunden speichert „Vorlage anlegen“ nicht, sondern sagt es am Feld (DESIGN.md, Gesperrte Knöpfe)
   expect(await kunde.evaluate((feld: HTMLInputElement) => feld.validity.valueMissing)).toBe(true);
   await page.getByRole("button", { name: "Vorlage anlegen" }).click();
   await expect(kunde).toBeFocused();
-  await expect(kunde).toHaveAccessibleDescription(/Wähle den Kunden\./);
+  await expect(kunde).toHaveAccessibleDescription(/Kunde fehlt\./);
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend\/neu$/);
 
   // Suche nach Name; nur Kunden stehen zur Auswahl
@@ -1030,7 +1031,7 @@ test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen
   await dialog.getByRole("button", { name: "Kunden anlegen" }).click();
   await expect(dialog).toBeHidden();
   await expect(kunde).toHaveValue("Vorlagenkunde GmbH · Bremen");
-  await expect(page.getByLabel("Bezeichnung", { exact: true })).toHaveValue("Wartungsvertrag Test");
+  await expect(page.getByLabel("Name der Vorlage", { exact: true })).toHaveValue("Wartungsvertrag Test");
   await expect(page).toHaveURL(/\/wiederkehrend\/neu$/);
 
   // Nicht speichern; den Kunden archivieren, damit die folgenden Tests mit den bisherigen Kunden rechnen
@@ -1043,7 +1044,7 @@ test("Wiederkehrende Rechnung: Kunde suchen, ohne Kunde nicht speicherbar, neuen
 test("Wiederkehrende Rechnung: Wechsel ohne Neuladen zu einer Vorlage mit gleichem Zeitstempel zeigt deren Angaben, die Meldung der vorigen geht (#1839)", async () => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const zeile = (description: string, unitPrice: number) => JSON.stringify([{ description, quantity: 1000, unit: "Monat", unitPrice, taxRate: 1900 }]);
-  const bezeichnung = page.getByLabel("Bezeichnung", { exact: true });
+  const bezeichnung = page.getByLabel("Name der Vorlage", { exact: true });
   const position = bezeichnungFeld(page, 1);
   const gespeichert = page.getByRole("status").filter({ hasText: "Gespeichert." });
   try {

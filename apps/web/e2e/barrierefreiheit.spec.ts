@@ -662,9 +662,11 @@ function danglingReferences(p: Page) {
 
 test("Felder mit zustandsabhängigem Hinweis verweisen auf vorhandene Ziele: Zahlungsart Lastschrift", async ({ page }) => {
   await open(page, "/rechnungen/wiederkehrend/neu");
-  const zahlungsart = page.getByLabel("Zahlungsart");
-  for (const art of ["ueberweisung", "lastschrift"]) {
-    await zahlungsart.selectOption(art);
+  // Die Zahlungsart steht eingeklappt unter „Zahlung“ (#355)
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
+  for (const art of ["Überweisung", "SEPA-Lastschrift"]) {
+    await pickOption(zahlungsart, art);
     expect(await danglingReferences(page), art).toEqual([]);
   }
   await expect(zahlungsart).toHaveAccessibleDescription(/Jede Rechnung nimmt das jüngste Mandat/);
