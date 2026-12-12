@@ -43,8 +43,9 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
     ...over,
   });
 
-  async function kontakt(name: string) {
+  async function kontakt(name: string, language: "de" | "en" = "de") {
     const { id } = await contacts.createContact(actor, {
+      language,
       kundennummer: "K-0042",
       name,
       strasse: "Hafenstraße 5",
@@ -91,6 +92,10 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
       },
     ]);
     expect(await notes.getDeliveryNote(id)).toMatchObject({ status: "final", confirmation: null, customer: "Messebau Nord GmbH" });
+    // Schnellsuche: ohne Bestätigung keine Nummer, die Befehlspalette lässt „zu …“ dann weg
+    const { searchRechnungen } = await import("./search.ts");
+    const { deliveryNotes } = await searchRechnungen("Messebau", ["deliveryNotes"], { includeDrafts: false });
+    expect(deliveryNotes?.hits).toEqual([expect.objectContaining({ number: "LS-2026-001", customer: "Messebau Nord GmbH", confirmationNumber: null })]);
   });
 
   it("mit Kontakt: Kunde und Kundennummer aus dem Kontakt, Positionen ohne Menge fallen weg", async () => {
@@ -149,6 +154,28 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
       ["LS-2026-002", "Messebau Nord GmbH", null, "2026-10-09", null],
       ["LS-2026-001", "Messebau Nord GmbH", null, null, "LS-2026-002"],
     ]);
+  });
+
+  it("Korrektur zum Kontakt bleibt beim Kontakt, auf Englisch wie er (#390)", async () => {
+    const contactId = await kontakt("Nordwerk Software GmbH", "en");
+    const { id } = await notes.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    await notes.updateFreeDeliveryNoteDraft(actor, id, angaben({ contactId, recipient: null }));
+    await notes.finalizeDeliveryNote(actor, id);
+    const [alt] = await sql`select document from delivery_notes where id = ${id}`;
+    expect(alt!.document.language).toBe("en");
+
+    const korrektur = await changes.correctDeliveryNote(actor, id, "2026-10-08");
+    expect(await notes.getDeliveryNote(korrektur.id)).toMatchObject({ contactId, recipient: null, customer: "Nordwerk Software GmbH" });
+    await notes.finalizeDeliveryNote(actor, korrektur.id);
+    const [neu] = await sql`select contact_id, document from delivery_notes where id = ${korrektur.id}`;
+    expect(neu).toMatchObject({ contact_id: contactId, document: { language: "en", buyer: { kundennummer: "K-0042" } } });
+  });
+
+  it("listet einen freien Entwurf mit eingetipptem Empfänger unter dessen Namen und findet ihn darüber (#390)", async () => {
+    const { id } = await notes.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    await notes.updateFreeDeliveryNoteDraft(actor, id, angaben());
+    expect((await list.listAllDeliveryNotes({ limit: 50, offset: 0 })).data.map((n) => [n.status, n.customer])).toEqual([["draft", "Messebau Nord GmbH"]]);
+    expect((await list.listAllDeliveryNotes({ search: "messebau", limit: 50, offset: 0 })).data.map((n) => n.id)).toEqual([id]);
   });
 
   it("listet einen freien Entwurf mit dem Namen des Kontakts und findet ihn darüber", async () => {
