@@ -37,14 +37,15 @@ export const articleOptions = (articles: Article[]) => articles.map(articleOptio
 export const activeUnitLabels = (units: Unit[]) => units.filter((unit) => !unit.archivedAt).map((unit) => unit.label);
 
 /** Gemeinsame Daten für den Rechnungs- und den Angebotseditor, mit der letzten vergebenen Nummer je Jahr */
-export async function editorContext(kind: "rechnung" | "angebot") {
+export async function editorContext(kind: "rechnung" | "angebot", status: "draft" | "final") {
   const [company, counters, contacts, lastUsed, articles, textBlocks, logo, background, design, mandates, contactPersons, units, bankverbindungen, kuStand] =
     await Promise.all([
       loadCompany(),
       kind === "rechnung" ? db.select().from(schema.invoiceNumberCounters) : db.select().from(schema.quoteNumberCounters),
       listContacts(),
       contactsLastUsed("kunde"),
-      editorArticles(),
+      // Die Leseansicht zeigt die festgeschriebenen Positionen und braucht keine aktuellen Kundenrabatte.
+      status === "draft" ? editorArticles() : [],
       listTextBlocks(),
       logoInfo(),
       backgroundInfo(),
