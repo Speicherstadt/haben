@@ -12,9 +12,9 @@ const render = (patch: Partial<ReturnType<typeof emptyLine>>, grossPrices = fals
   const editor = {
     editable: true,
     quote: false,
+    currencyCode: "EUR",
     grossPrices,
     amountLabel: "Betrag",
-    currencyCode: "EUR",
     parsed: [parseLine(line)],
     lines: [line],
     units: [],
@@ -77,5 +77,25 @@ describe("Position im Editor", () => {
   it("nennt am Einzelpreis netto oder brutto wie der Spaltenkopf", () => {
     expect(render({})).toContain('aria-label="Einzelpreis netto Position 1 in Euro"');
     expect(render({}, true)).toContain('aria-label="Einzelpreis brutto Position 1 in Euro"');
+  });
+
+  it("rechnet den Betrag in der Währung des Belegs (#2063)", () => {
+    const line = { ...emptyLine("Std.", 1900), description: "Beratung", quantity: "1", unitPrice: "4800" };
+    const editor = {
+      editable: true,
+      quote: true,
+      currencyCode: "CHF",
+      grossPrices: false,
+      amountLabel: "Betrag",
+      parsed: [parseLine(line)],
+      lines: [line],
+      units: [],
+      articles: [],
+      error: () => null,
+      updateLine: () => {},
+    } as unknown as InvoiceEditorModel;
+    const html = renderToStaticMarkup(createElement(EditorLineRow, { editor, line, index: 0, nummer: "1", griff: null }));
+    expect(html).toContain("4.800,00\u00a0CHF");
+    expect(html).toContain('aria-label="Einzelpreis netto Position 1 in CHF"');
   });
 });

@@ -6,8 +6,21 @@
  */
 export interface Paragraph4Nummer {
   nummer: number;
+  /** Teil der Nummer, etwa „b“ bei Nr. 15b */
+  nummernzusatz?: string;
   /** Buchstabe der Nummer, etwa „i“ bei Nr. 8 i */
   buchstabe?: string;
+}
+
+/** Die ausdrücklich erfasste Vorschrift verwenden, wenn Nummer und Buchstabe getrennt gespeichert wurden. */
+export function paragraph4NummerAusVorschrift(provision: Section4Provision): Paragraph4Nummer | null {
+  const treffer = /^(\d{1,2})([a-z]?)$/.exec(provision.number);
+  if (!treffer) return null;
+  return {
+    nummer: Number(treffer[1]),
+    ...(treffer[2] && { nummernzusatz: treffer[2] }),
+    ...(provision.letter && { buchstabe: provision.letter }),
+  };
 }
 
 /**
@@ -39,7 +52,7 @@ export function paragraph4Nummer(text: string): Paragraph4Nummer | null {
 
 /** Wie die Nummer ins Textfeld E3104501 der Zeile 47 gehört: „21“ bzw. „8 i“ */
 export function paragraph4NummerText(nummer: Paragraph4Nummer): string {
-  return `${nummer.nummer}${nummer.buchstabe ? ` ${nummer.buchstabe}` : ""}`;
+  return `${nummer.nummer}${nummer.nummernzusatz ?? ""}${nummer.buchstabe ? ` ${nummer.buchstabe}` : ""}`;
 }
 
 export type SteuerfreiEinordnung =
@@ -68,3 +81,4 @@ export function steuerfreiEinordnung(nummer: Paragraph4Nummer | null): Steuerfre
   if (nummer.nummer === 11 || nummer.nummer >= 13) return { zeile: 47, nummer };
   return { gesperrt: "nummer" };
 }
+import type { Section4Provision } from "./gesamtumsatz.ts";

@@ -126,14 +126,26 @@ function MitVorauszahlungLink({ text }: { text: string }) {
 }
 
 export const FOREIGN_CURRENCY_DOCS = "https://haben.app/rechnungen.html#rechnungen-in-fremdwährung";
+export const QUOTE_CURRENCY_DOCS = "https://haben.app/angebote.html#angebote-in-fremdwährung";
 
 /** Hinweis bei einer Fremdwährung, drei kurze Sätze; Einzelheiten stehen in der Doku, `id` verbindet ihn mit Währung und Kurs */
-export function ForeignCurrencyHint({ currencyCode, rateInfo }: { currencyCode: string; rateInfo: string | null }) {
+export function ForeignCurrencyHint({ currencyCode, rateInfo, quote = false }: { currencyCode: string; rateInfo: string | null; quote?: boolean }) {
+  if (quote) {
+    return (
+      <span id="invoice-currency-hint" className="small" style={{ gridColumn: "1 / -1" }}>
+        Beträge in {currencyCode || "der Fremdwährung"}. Ein Angebot trägt keinen Kurs: Den Kurs bekommt die Rechnung daraus nach dem Monat der Leistung. Ein
+        Zahlungsplan mit Abschlägen geht nur ohne deutsche Umsatzsteuer.{" "}
+        <a href={QUOTE_CURRENCY_DOCS} target="_blank" rel="noreferrer">
+          Angebote in Fremdwährung
+        </a>
+      </span>
+    );
+  }
   return (
     <span id="invoice-currency-hint" className="small" style={{ gridColumn: "1 / -1" }}>
       {rateInfo && <strong>{rateInfo}. </strong>}
       Beträge in {currencyCode || "der Fremdwährung"}, die Umsatzsteuer zusätzlich in Euro. Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des
-      Leistungsmonats, sobald veröffentlicht. Kein GiroCode, keine Abschlags- oder Schlussrechnung, keine Mahnung aus Haben.{" "}
+      Leistungsmonats, sobald veröffentlicht. Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung.{" "}
       <a href={FOREIGN_CURRENCY_DOCS} target="_blank" rel="noreferrer">
         Rechnungen in Fremdwährung
       </a>

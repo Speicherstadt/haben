@@ -1,6 +1,6 @@
 import {
   formatDecimal,
-  formatEuro,
+  formatCurrency,
   formatPercent,
   parseEuro,
   parsePercent,
@@ -56,6 +56,14 @@ export function parsePlanRows(rows: PlanRowState[]): { rows: PaymentPlanRow[]; v
   return { rows: parsed, valid };
 }
 
+/** Betrag einer Zeile: „1.000,00 CHF netto · 1.190,00 CHF brutto“ oder nur brutto */
+function scheduledText(scheduled: { net: number; gross: number } | undefined, taxed: boolean, currency: string) {
+  if (!scheduled) return "";
+  return taxed
+    ? `${formatCurrency(scheduled.net, currency)} netto · ${formatCurrency(scheduled.gross, currency)} brutto`
+    : formatCurrency(scheduled.gross, currency);
+}
+
 /** Neuer Plan ohne Vorlage: Anzahlung und Rest */
 const STARTER: PaymentPlanRow[] = [
   { label: "Anzahlung", share: { kind: "prozent", value: 3000 }, due: "Auftragserteilung" },
@@ -74,6 +82,7 @@ export function PaymentPlanFields({
   amounts = null,
   priceMode = "netto",
   taxed = true,
+  currency = "EUR",
 }: {
   id: string;
   rows: PlanRowState[];
@@ -83,6 +92,8 @@ export function PaymentPlanFields({
   priceMode?: PriceMode;
   /** Mit Steuerausweis: Netto und Brutto, sonst ein Betrag */
   taxed?: boolean;
+  /** Währung der Beträge, etwa CHF im Angebot (#516) */
+  currency?: string;
 }) {
   const parsed = parsePlanRows(rows);
   const total = amounts?.reduce((s, a) => s + a.amount, 0) ?? null;
@@ -137,7 +148,7 @@ export function PaymentPlanFields({
                 <Field label="Bezeichnung">
                   {(control) => <input {...control} value={row.label} maxLength={100} onChange={(e) => update(row.key, { label: e.target.value })} />}
                 </Field>
-                {/* Ein Feldname für den Wert; die Auswahl „%“ oder „€“ daneben hat ihren eigenen aria-label */}
+                {/* Die Auswahl der Einheit daneben hat ihren eigenen zugänglichen Namen */}
                 <Field label="Anteil" describedBy={rest ? `${id}-rest` : undefined}>
                   {(control) =>
                     rest ? (
@@ -149,7 +160,7 @@ export function PaymentPlanFields({
                           className="amount"
                           inputMode="decimal"
                           value={row.value}
-                          aria-label={`Anteil Zahlung ${n} in ${row.kind === "prozent" ? "Prozent" : "Euro"}`}
+                          aria-label={`Anteil Zahlung ${n} in ${row.kind === "prozent" ? "Prozent" : currency === "EUR" ? "Euro" : currency}`}
                           onChange={(e) => update(row.key, { value: e.target.value })}
                         />
                         <Select
@@ -157,7 +168,7 @@ export function PaymentPlanFields({
                           value={row.kind}
                           options={[
                             { value: "prozent", label: "%" },
-                            { value: "betrag", label: `€ ${priceMode}` },
+                            { value: "betrag", label: `${currency === "EUR" ? "€" : currency} ${priceMode}` },
                           ]}
                           onChange={(kind) => update(row.key, { kind: kind as "prozent" | "betrag" })}
                         />
@@ -176,9 +187,7 @@ export function PaymentPlanFields({
                     />
                   )}
                 </Field>
-                <div className="plan-amount small">
-                  {scheduled ? (taxed ? `${formatEuro(scheduled.net)} netto · ${formatEuro(scheduled.gross)} brutto` : formatEuro(scheduled.gross)) : ""}
-                </div>
+                <div className="plan-amount small">{scheduledText(scheduled, taxed, currency)}</div>
                 {!rest && (
                   <button
                     type="button"

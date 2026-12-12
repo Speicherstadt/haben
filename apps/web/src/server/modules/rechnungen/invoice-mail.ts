@@ -307,13 +307,15 @@ async function loadQuote(id: string) {
 }
 
 function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string) {
+  // Betrag in der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
+  const betrag = texts(quote.language, quote.currency).money(quote.gross);
   if (quote.language === "en") {
     const t = texts("en");
     return {
       nummer: quote.number ?? "",
       datum: t.date(quote.issueDate),
       gueltig: t.date(quote.validUntil),
-      betrag: t.money(quote.gross),
+      betrag,
       kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
       firma,
     };
@@ -322,7 +324,7 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string) {
     nummer: quote.number ?? "",
     datum: germanDate(quote.issueDate),
     gueltig: germanDate(quote.validUntil),
-    betrag: formatEuro(quote.gross),
+    betrag,
     kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
     firma,
   };

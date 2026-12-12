@@ -9,7 +9,7 @@ import { gehe, warteAufHydrierung } from "./warten.ts";
 /** Rechnung und Angebot zeigen die Umsatzsteuer im eingeklappten Abschnitt (#355), die Serie offen */
 async function steuerOeffnen(page: Page, route: string) {
   if (route.startsWith("/rechnungen/wiederkehrend")) return;
-  await editorAbschnittOeffnen(page, route.startsWith("/angebote") ? "Steuer" : "Steuer und Währung");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
 }
 
 /** Die PLZ erklärt das Sondergebiet; die ausdrücklich gewählte Behandlung bleibt in beiden Editoren erhalten. */

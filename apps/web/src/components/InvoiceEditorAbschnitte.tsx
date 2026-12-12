@@ -41,10 +41,10 @@ export function InvoiceEditorAbschnitte({ editor, anhaenge }: { editor: InvoiceE
         </EinklappAbschnitt>
       )}
       {quote && <InvoiceEditorPlan editor={editor} aufklappen={abschnitt("plan")} />}
-      <EinklappAbschnitt titel={kind === "rechnung" ? "Steuer und Währung" : "Steuer"} kurz={kurz.steuer} ebene={2} {...abschnitt("steuer")}>
+      <EinklappAbschnitt titel={kind === "rechnung" || quote ? "Steuer und Währung" : "Steuer"} kurz={kurz.steuer} ebene={2} {...abschnitt("steuer")}>
         <Raster>
           <InvoiceTaxFields editor={editor} territoryDescription={territoryDescription} />
-          {kind === "rechnung" && <InvoiceCurrencyFields editor={editor} />}
+          {(kind === "rechnung" || quote) && <InvoiceCurrencyFields editor={editor} />}
         </Raster>
         {!quote && <PropertyRetentionField checked={propertyRetention} onChange={touch(setPropertyRetention)} inherited={!editable} />}
         <ArbeitskostenField checked={arbeitskostenAusweisen} onChange={setArbeitskostenAusweisen} />
@@ -164,8 +164,8 @@ function abschnitteKurz(editor: InvoiceEditorModel): Record<Exclude<Abschnitt, "
     }),
     steuer: steuerKurz({
       behandlung: TAX_TREATMENTS[taxTreatment].kurz,
-      waehrung: kind === "rechnung" ? currencyCode : null,
-      kurs: foreign ? exchangeRate : "",
+      waehrung: kind === "rechnung" || quote ? currencyCode : null,
+      kurs: foreign && !quote ? exchangeRate : "",
       grundstueck: !quote && propertyRetention,
       arbeitskosten: arbeitskostenAusweisen,
     }),

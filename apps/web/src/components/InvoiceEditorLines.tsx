@@ -249,7 +249,7 @@ interface RabattZeile {
  * Summen unter den Positionen, rechtsbündig wie am Beleg und in der Folge des Blatts: Gesamtrabatt, Netto, Umsatzsteuer je
  * Steuersatz, Gesamtbetrag. `steuern` null: Die Behandlung weist keine Umsatzsteuer aus, es bleibt die eine Summe.
  */
-function Summen(props: {
+export function Summen(props: {
   geld: (cents: number) => string;
   netto: number;
   brutto: number;

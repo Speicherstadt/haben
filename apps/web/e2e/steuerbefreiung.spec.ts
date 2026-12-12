@@ -96,8 +96,7 @@ async function taxActionRejected(editor: Editor, existing = false, finalize = fa
  * Nach jedem Laden ist der Abschnitt wieder zu.
  */
 async function steuerOeffnen(editor: Editor, seite: Page = page) {
-  if (editor.kind === "Rechnung") await editorAbschnittOeffnen(seite, "Steuer und Währung");
-  if (editor.kind === "Angebot") await editorAbschnittOeffnen(seite, "Steuer");
+  if (editor.kind === "Rechnung" || editor.kind === "Angebot") await editorAbschnittOeffnen(seite, "Steuer und Währung");
 }
 
 async function newDraft(editor: Editor) {

@@ -229,7 +229,7 @@ Für Kunden im Ausland trägst du im Editor unter **Steuer und Währung** bei **
 - Storno und Korrektur übernehmen den Kurs der Rechnung.
 - Offene Posten und Auswertungen rechnen in Euro. Zahlt der Kunde umgerechnet etwas anderes, gleichst du die [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) im Bankabgleich aus.
 - Bei **Ist-Versteuerung** gehen Rechnungen in Fremdwährung nur ohne deutsche Umsatzsteuer, also an Unternehmen im Ausland. Mit deutscher Umsatzsteuer wäre das Entgelt mit dem Kurs des Zahlungsmonats umzurechnen (Abschn. 16.4 UStAE); solche Rechnungen stellst du in Euro aus.
-- In Fremdwährung gibt es keinen GiroCode, keine Abschlags- und Schlussrechnungen, keine wiederkehrenden Rechnungen und keine Mahnungen aus Haben.
+- In Fremdwährung gibt es keinen GiroCode, keine wiederkehrenden Rechnungen und keine Mahnungen aus Haben. Abschlags- und Schlussrechnungen gehen ohne deutsche Umsatzsteuer und als Teilleistung bei Soll-Versteuerung; eine Anzahlung vor Leistung mit deutscher Umsatzsteuer gibt es nicht ([Abschläge in Fremdwährung](#abschläge-in-fremdwährung)).
 
 ## Abschlags- und Schlussrechnung
 
@@ -256,6 +256,16 @@ Regeln:
 - Ist ein Angebot mit einer Schlussrechnung oder einer Rechnung über alles abgerechnet, lässt sich keine weitere Rechnung dazu festschreiben, bis diese storniert ist.
 - Die Abschläge dürfen die Gesamtleistung nicht übersteigen; ein Rest von 0 € ist erlaubt.
 - Eine abgezogene Abschlagsrechnung lässt sich erst stornieren, wenn die Schlussrechnung storniert ist.
+
+### Abschläge in Fremdwährung
+
+Für Kunden im Ausland rechnest du auch in Abschlägen ab, wenn keine deutsche Umsatzsteuer anfällt, etwa bei einer Leistung an einen Kunden in der Schweiz. Ebenso geht eine **Teilleistung** mit deutscher Umsatzsteuer bei Soll-Versteuerung: Ihre Steuer entsteht mit der Leistung, der Kurs ist der des Leistungsmonats.
+
+Eine **Anzahlung vor Leistung mit deutscher Umsatzsteuer** gibt es in Fremdwährung nicht. Ihre Steuer entsteht erst mit der Zahlung, umgerechnet mit dem Kurs des Monats, in dem das Geld kommt ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4](https://www.gesetze-im-internet.de/ustg_1980/__13.html), [§ 16 Abs. 6 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__16.html)). Dieser Monat steht beim Ausstellen der Abschlagsrechnung noch nicht fest, und die Rechnung muss ihren Steuerbetrag in Euro zeigen ([Art. 230 MwStSystRL](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32006L0112), [§ 14 Abs. 4 Nr. 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)). Rechne dann in Euro ab oder teile die Leistung als Teilleistung ab; Haben sagt es beim Festschreiben.
+
+- Abziehen lässt eine Schlussrechnung nur Abschlagsrechnungen **derselben Währung**.
+- Ohne deutsche Umsatzsteuer (Drittland, § 13b, steuerfrei, Ausfuhr, Kleinunternehmer) steht in der Abschlagsrechnung kein Steuerbetrag in Euro; der Kurs betrifft nur den Euro-Erlös.
+- Ein [Angebot in Fremdwährung](angebote.md#angebote-in-fremdwährung) bekommt seinen Zahlungsplan nur ohne deutsche Umsatzsteuer.
 
 ## Rechnungen auf Englisch
 
@@ -399,6 +409,16 @@ Schreibt ein anderes Programm deine Rechnungen, etwa ein Kundenportal oder eine 
 
 Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bietet das Formular § 19 wie der Editor an, wenn die Leistung noch unter § 19 fällt ([Umsatzsteuer der Rechnung](rechnungen-umsatzsteuer.md#sonderfälle-was-du-prüfst-und-wo-es-gemeldet-wird)); bei Steuerkategorie E schlägt Haben ihn dann vor. Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 
+**Alle eindeutigen übernehmen** unter **Zu übernehmen** übernimmt nach einer Rückfrage mit Nummer, Kunde, Steuerbehandlung und Betrag alle Rechnungen, bei denen das Formular nichts zu entscheiden hätte, gebucht wie mit **Übernehmen**. Eindeutig ist eine Rechnung, wenn
+
+- im PDF eine E-Rechnung steckt, die kein Storno und keine Gutschrift ist und zu der Haben keinen Hinweis zeigt,
+- der Kunde feststeht, als nicht archivierter Kontakt, der zum Käufer auf der E-Rechnung passt,
+- die E-Rechnung oder die Angaben der REST-API ein Fälligkeitsdatum und ein Leistungsdatum oder einen Leistungszeitraum nennen,
+- es die Nummer in Haben noch nicht gibt; tragen mehrere Rechnungen dieselbe Nummer, übernimmt Haben nur die erste, die sonst eindeutig ist,
+- die Steuer nur eine Behandlung zulässt: regulär zu 19 % oder 7 % (Steuerkategorie S), als Kleinunternehmer § 19 UStG (Kategorie E).
+
+Die übrigen bleiben mit ihrem Grund stehen, auch eine Rechnung mit Rückfrage zur Umsatzgrenze; nach der Übernahme öffnen sie nacheinander im Formular. Ist keine eindeutig, nennt Haben nur die Gründe; übernimm sie dann mit **Alle übernehmen**. Ist etwas ausgewählt, gilt der Knopf nur für die Auswahl.
+
 | Geht nicht | was du tust |
 | --- | --- |
 | Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung erkennt Haben sie nicht: übernimm nur Rechnungen über erbrachte Leistungen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
@@ -419,7 +439,7 @@ Offene Rechnungen, die du beim Umzug als offene Posten übernimmst ([Schritt 3](
 
 ## Grenzen
 
-- Nur die Steuersätze 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](#rechnungen-in-fremdwährung); Angebote nur in Euro.
+- Nur die Steuersätze 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](#rechnungen-in-fremdwährung).
 - Innergemeinschaftliche Lieferungen nur an Kunden mit USt-IdNr. Nicht unterstützt: Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), Dreiecksgeschäfte (§ 25b UStG), Lieferungen in ein Konsignationslager (§ 6b UStG), das innergemeinschaftliche Verbringen eigener Ware und Versandhandel an Privatkunden im EU-Ausland (One-Stop-Shop).
 - Ausfuhrlieferungen anhand der Kundenanschrift einschließlich der erkannten umsatzsteuerlichen Sondergebiete; den Ausfuhrnachweis führt Haben nicht. Die Grenzen der PLZ-Erkennung stehen unter [Sondergebiete](umsatzsteuer-sondergebiete.md).
 - Bauleistung (§ 13b UStG) nicht als Abschlags- und Schlussrechnung: Bei Anzahlungen entsteht die Steuer des Kunden schon mit der Zahlung (§ 13b Abs. 4 Satz 2 UStG).

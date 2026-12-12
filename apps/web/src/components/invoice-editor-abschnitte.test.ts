@@ -30,9 +30,11 @@ describe("Eingeklappte Abschnitte im Rechnungs- und Angebotseditor: Überschrift
     expect(steuerKurz({ ...steuer, waehrung: "usd", kurs: " 1,0812 " })).toBe("Inland: Regulär (19 %, 7 % oder 0 %), USD (Kurs 1,0812)");
     // Ein Kurs, den der Editor nicht liest, steht nicht in der Überschrift: Am Feld steht der Fehler
     expect(steuerKurz({ ...steuer, waehrung: "USD", kurs: "abc" })).toBe("Inland: Regulär (19 %, 7 % oder 0 %), USD");
-    // Euro ist die Vorgabe und steht nicht da, auch wenn im Feld noch ein Kurs stünde; das Angebot hat keine Währung
+    // Euro ist die Vorgabe und steht nicht da, auch wenn im Feld noch ein Kurs stünde; Storno und Korrektur haben keine eigene Währung
     expect(steuerKurz({ ...steuer, kurs: "1,08" })).toBe("Inland: Regulär (19 %, 7 % oder 0 %)");
     expect(steuerKurz({ ...steuer, waehrung: null })).toBe("Inland: Regulär (19 %, 7 % oder 0 %)");
+    // Angebot in Fremdwährung: Währung ohne Kurs
+    expect(steuerKurz({ ...steuer, waehrung: "CHF", kurs: "" })).toBe("Inland: Regulär (19 %, 7 % oder 0 %), CHF");
     expect(steuerKurz({ ...steuer, grundstueck: true, arbeitskosten: true })).toBe(
       "Inland: Regulär (19 %, 7 % oder 0 %), Leistung am Grundstück, Arbeitskosten ausgewiesen",
     );

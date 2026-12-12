@@ -283,6 +283,7 @@ function quoteDocument(input: Input, seller: Seller, buyer: Buyer, letterhead: L
     ...(input.priceMode === "brutto" ? { priceMode: input.priceMode } : {}),
     ...(input.groupedNumbering ? { groupedNumbering: true } : {}),
     language: input.language,
+    currency: input.currency,
   };
 }
 

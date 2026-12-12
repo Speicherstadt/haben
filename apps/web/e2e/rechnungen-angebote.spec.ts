@@ -2280,7 +2280,7 @@ const zuklappen = async (name: string) => {
 
 /** Die eingeklappten Abschnitte unter den Positionen (#355) */
 const RECHNUNG_ABSCHNITTE = ["Zahlung", "Steuer und Währung", "Bestellung und Lieferung", "Rechnungsart, E-Rechnung und Sprache"];
-const ANGEBOT_ABSCHNITTE = ["Steuer", "Bestellung und Lieferung", "Sprache"];
+const ANGEBOT_ABSCHNITTE = ["Steuer und Währung", "Bestellung und Lieferung", "Sprache"];
 
 async function einePositionAusfuellen() {
   await kundeWaehlen(page);
@@ -2465,10 +2465,9 @@ test("Angebotseditor: Abschnitte und Zahlungsplan stehen zu, der Gesamtrabatt in
   await go("/angebote/neu");
   for (const name of [...ANGEBOT_ABSCHNITTE, "Zahlungsplan"]) await abschnittOffen(name, false);
   await expect(editorAbschnittKopf(page, "Sprache")).toContainText("Deutsch");
-  await expect(editorAbschnittKopf(page, "Steuer")).toContainText("Inland: Regulär (19 %, 7 % oder 0 %)");
-  // Ein Angebot hat weder Währung noch E-Rechnungsformat, auch keine Rechnungsart
+  await expect(editorAbschnittKopf(page, "Steuer und Währung")).toContainText("Inland: Regulär (19 %, 7 % oder 0 %)");
+  // Ein Angebot hat weder E-Rechnungsformat noch Rechnungsart; EUR als Vorgabe steht nicht in der Überschrift
   for (const name of ANGEBOT_ABSCHNITTE) await expect(editorAbschnittKopf(page, name)).not.toContainText(/EUR|ZUGFeRD|Rechnung/);
-  await expect(page.getByRole("region", { name: "Steuer und Währung" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Rechnungsart, E-Rechnung und Sprache" })).toHaveCount(0);
   // Der Gesamtrabatt ist erst ein Knopf unter den Positionen
   await expect(gesamtrabattFeld(page)).toHaveCount(0);

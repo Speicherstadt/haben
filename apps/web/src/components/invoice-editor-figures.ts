@@ -44,8 +44,8 @@ export function editorLines(state: InvoiceEditorState) {
   const { abschlaege, contactId, currency, deducts, keptDeductions, kind, lines, priceMode, quotes, taxTreatment, variant } = state;
   const parsed = lines.map(parseLine);
   const schluss = kind === "rechnung" && variant === "schluss";
-  /** Abschlagsrechnungen des gewählten Kunden; schon gewählte bleiben sichtbar */
-  const customerAbschlaege = abschlaege.filter((a) => a.contactId === contactId);
+  /** Abschlagsrechnungen des gewählten Kunden in derselben Währung (#516); schon gewählte bleiben sichtbar */
+  const customerAbschlaege = abschlaege.filter((a) => a.contactId === contactId && a.currency === currency.trim().toUpperCase());
   const customerQuotes = quotes.filter((q) => q.contactId === contactId);
   const deducted = schluss ? customerAbschlaege.filter((a) => deducts.includes(a.id)) : [];
   const { showsVat, note } = TAX_TREATMENTS[taxTreatment];
@@ -56,7 +56,8 @@ export function editorLines(state: InvoiceEditorState) {
   /** Bruttopreise nur mit Steuerausweis; ohne sind netto und brutto gleich */
   const grossPrices = showsVat && priceMode === "brutto";
   const currencyCode = currency.trim().toUpperCase();
-  const foreign = kind === "rechnung" && currencyCode !== "EUR";
+  // Fremdwährung bei Rechnung und Angebot (#2063); Storno und Korrektur übernehmen die Währung ihrer Rechnung
+  const foreign = (kind === "rechnung" || kind === "angebot") && currencyCode !== "EUR";
   // Gegenstück zu „Einzelpreis netto“: der Betrag der ganzen Position
   const amountLabel = grossPrices ? "Gesamt brutto" : "Gesamt netto";
   // Vorschau: je Abschlagsrechnung und Steuersatz eine negative Position, wie beim Speichern

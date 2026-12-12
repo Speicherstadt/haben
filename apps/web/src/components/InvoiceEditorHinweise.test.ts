@@ -47,7 +47,7 @@ describe("Hinweise im Rechnungseditor (#1253)", () => {
     // Server (`resolveExchangeRate` in `stammdaten/exchange-rates.ts`): Ein leerer Kurs ist der Umsatzsteuer-Umrechnungskurs des Leistungsmonats nur, sobald er
     // veröffentlicht ist; sonst bleibt der Entwurf ohne Kurs und lässt sich nicht festschreiben
     expect(html).toContain("Gebucht wird in Euro; leerer Kurs = Umsatzsteuer-Umrechnungskurs des Leistungsmonats, sobald veröffentlicht.");
-    expect(html).toContain("Kein GiroCode, keine Abschlags- oder Schlussrechnung, keine Mahnung aus Haben.");
+    expect(html).toContain("Kein GiroCode, keine Mahnung; Abschläge nur ohne deutsche Steuer oder als Teilleistung.");
     expect(html).toContain(`href="${FOREIGN_CURRENCY_DOCS}"`);
     expect(html).toContain(">Rechnungen in Fremdwährung</a>");
     // Ohne den Link und die Kursangabe höchstens drei Viertel des früheren Texts (334 Zeichen); Einzelheiten stehen in der Doku

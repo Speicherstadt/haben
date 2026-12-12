@@ -4898,6 +4898,7 @@
     { "table": "public.quote_lines", "column": "subtotal_after", "expression": "false" },
     { "table": "public.quotes", "column": "buyer_order_reference", "expression": "''::text" },
     { "table": "public.quotes", "column": "created_at", "expression": "now()" },
+    { "table": "public.quotes", "column": "currency", "expression": "'EUR'::text" },
     { "table": "public.quotes", "column": "despatch_advice_reference", "expression": "''::text" },
     { "table": "public.quotes", "column": "exemption_reason", "expression": "''::text" },
     { "table": "public.quotes", "column": "gross", "expression": "0" },

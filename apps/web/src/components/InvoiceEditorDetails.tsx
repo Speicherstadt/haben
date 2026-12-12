@@ -198,14 +198,28 @@ function WaehrungFeld({
 }
 
 export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { currency, currencyCode, exchangeRate, exchangeRateDate, foreign, rateInfo, setCurrency, setExchangeRate, setExchangeRateDate, tageskurs, touch } =
-    editor;
+  const {
+    currency,
+    currencyCode,
+    exchangeRate,
+    exchangeRateDate,
+    foreign,
+    quote,
+    rateInfo,
+    setCurrency,
+    setExchangeRate,
+    setExchangeRateDate,
+    tageskurs,
+    touch,
+  } = editor;
+  // Ein Angebot trägt keinen Kurs: Es wird nicht gebucht, den Kurs bekommt die Rechnung daraus (#2063)
+  const withRate = !quote;
   return (
     <>
       <Field label="Währung" describedBy={foreign ? "invoice-currency-hint" : undefined}>
         {(control) => <WaehrungFeld {...control} value={currency} onChange={touch(setCurrency)} />}
       </Field>
-      {foreign && (
+      {foreign && withRate && (
         <Field label={<>Kurs: 1 EUR = … {CURRENCY_CODE.test(currencyCode) ? currencyCode : ""}</>} describedBy="invoice-currency-hint">
           {(control) => (
             <input
@@ -220,12 +234,12 @@ export function InvoiceCurrencyFields({ editor }: { editor: InvoiceEditorModel }
           )}
         </Field>
       )}
-      {foreign && tageskurs && (
+      {foreign && withRate && tageskurs && (
         <Field label="Kursdatum">
           {(control) => <DatumFeld {...control} name="exchangeRateDate" value={exchangeRateDate} onChange={touch(setExchangeRateDate)} />}
         </Field>
       )}
-      {foreign && <ForeignCurrencyHint currencyCode={currencyCode} rateInfo={rateInfo} />}
+      {foreign && <ForeignCurrencyHint currencyCode={currencyCode} rateInfo={rateInfo} quote={quote} />}
     </>
   );
 }
