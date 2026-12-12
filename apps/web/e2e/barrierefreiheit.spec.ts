@@ -711,7 +711,7 @@ function smallTouchCheckboxes(p: Page) {
   );
 }
 
-test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um", async ({ page }) => {
+test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung", async ({ page }) => {
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
   const faelle = [
