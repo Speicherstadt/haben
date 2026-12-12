@@ -2706,6 +2706,93 @@ test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem 
   await expect(page).toHaveURL(/\/angebote\/neu$/);
 });
 
+test("Auftragsbestätigungen: lange Wörter in Kunde und externer Referenz brechen in ihrer Zelle um (#3002)", async ({ request }) => {
+  await go("/einstellungen?bereich=ki");
+  const access = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await access.isChecked())) {
+    await access.click();
+    await expect(access).toBeChecked();
+  }
+  const tokens = page.getByRole("region", { name: "API-Tokens" });
+  const form = tokens.getByRole("form", { name: "Neues Token" });
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await form.getByLabel("Name").fill("AB anlegen Review");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("checkbox", { name: /auftragsbestaetigungen:anlegen$/ }).check();
+  await rechte.getByRole("checkbox", { name: /kontakte:schreiben$/ }).check();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const headers = { Authorization: `Bearer ${await tokens.getByLabel(/Token für „AB anlegen Review“/).inputValue()}` };
+  // Ein Wort ohne Trennstelle, breiter als die Spalte Kunde bei 1025 px mit ausgeklappter Navigation
+  const neu = await request.post("/api/v1/kontakte", { headers, data: { name: "Feinmechanikwerkstättengenossenschaft Nord" } });
+  expect(neu.status(), await neu.text()).toBe(201);
+  const kontakt = (await neu.json()) as { id: string };
+  // Shopify Admin API: die ID einer Bestellung als GID, ohne Leerzeichen und ohne Bindestrich
+  const referenz = "gid://shopify/Order/5432109876543";
+  const antwort = await request.post("/api/v1/auftragsbestaetigungen", {
+    headers,
+    data: {
+      externalSource: "shopify",
+      externalId: referenz,
+      contactId: kontakt.id,
+      lines: [{ description: "Bausatz Alpha", quantity: 2000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 }],
+    },
+  });
+  expect(antwort.status(), await antwort.text()).toBe(201);
+  try {
+    // 1025: schmalste Breite ohne die zusammengerückten Spalten des Tablets, Navigation ausgeklappt
+    for (const width of [1440, 1025, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/auftragsbestaetigungen");
+      const zelle = page.getByText(`shopify · ${referenz}`, { exact: true });
+      await expect(zelle).toBeVisible();
+      // Jede Zelle der Zeile hält ihren Text, statt in die nächste Spalte oder über die Karte zu laufen
+      const zeile = page.getByRole("link").filter({ has: zelle });
+      const zuBreit = await zeile.evaluate((e) => [...e.children].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.textContent));
+      expect(zuBreit, `Breite ${width}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Seite rollt bei ${width}`).toBe(true);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
+test("Ausgeblendete Lieferscheine nehmen die leere Karte am Angebot mit (#3002)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Review Bausatz");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const angebotUrl = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("region", { name: /Antwort des Kunden/ })).toContainText("Offen", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Angenommen", exact: true }).click();
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await expect(page.getByText(/^Aus Angebot AN-/)).toBeVisible();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await gehe(page, angebotUrl);
+  const karte = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(karte).toContainText("Noch kein Lieferschein");
+
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const haken = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
+  await haken.uncheck();
+  await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
+  try {
+    await gehe(page, angebotUrl);
+    await expect(page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" })).toBeVisible();
+    await expect(karte).toHaveCount(0);
+  } finally {
+    await gehe(page, "/einstellungen?bereich=bereiche");
+    await haken.check();
+    await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
+  }
+});
+
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });

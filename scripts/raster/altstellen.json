@@ -15,9 +15,6 @@
     "gap: 10": 1,
     "gap: 2": 1
   },
-  "apps/web/src/components/Ebilanz.tsx": {
-    "gap: 2": 1
-  },
   "apps/web/src/components/EigeneSeitenCard.tsx": {
     "gap: 2": 1
   },
@@ -92,9 +89,6 @@
   "apps/web/src/routes/_app/index.tsx": {
     "gap: 2": 1
   },
-  "apps/web/src/routes/_app/jahreserklaerung/-jahr-teile.tsx": {
-    "gap: 2": 1
-  },
   "apps/web/src/routes/_app/konten/$konto.tsx": {
     "gap: \"2px 12px\"": 1
   },
@@ -108,7 +102,7 @@
     "gap: 2": 1
   },
   "apps/web/src/routes/_app/umsatzsteuer/-zeitraum-quellen.tsx": {
-    "gap: 2": 3
+    "gap: 2": 1
   },
   "apps/web/src/styles.css": {
     "gap: 10px": 5,
