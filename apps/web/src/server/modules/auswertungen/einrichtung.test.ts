@@ -19,6 +19,7 @@ describe.skipIf(!testDatabaseUrl)("Fragen zur Einrichtung (Postgres, #266)", () 
   let company: typeof import("../stammdaten/company.ts");
   let guard: typeof import("./settings-guard.ts");
   let cash: typeof import("../bank/cash.ts");
+  let withActor: typeof import("../../db/actor.ts").withActor;
   const actor = "test:einrichtung";
   const today = "2026-10-04";
 
@@ -28,6 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Fragen zur Einrichtung (Postgres, #266)", () 
     company = await import("../stammdaten/company.ts");
     guard = await import("./settings-guard.ts");
     cash = await import("../bank/cash.ts");
+    ({ withActor } = await import("../../db/actor.ts"));
   }, 30_000);
 
   afterAll(async () => {
@@ -67,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Fragen zur Einrichtung (Postgres, #266)", () 
       kontenrahmen: "SKR04",
     });
     expect(firma.companySavedAt).not.toBeNull();
-    expect(await company.loadEinrichtung()).toMatchObject({ ausgeblendeteBereiche: ["kasse", "personal"], offen: [] });
+    expect(await company.loadEinrichtung()).toMatchObject({ ausgeblendeteBereiche: ["/kasse", "/lohn", "/sv-meldeportal"], offen: [] });
     expect((await company.loadEinrichtung())?.fragenAt).not.toBeNull();
     expect(await zeitraeume()).toEqual([{ year: 2026, from_month: 1, frequency: "vierteljaehrlich" }]);
     expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
@@ -129,14 +131,14 @@ describe.skipIf(!testDatabaseUrl)("Fragen zur Einrichtung (Postgres, #266)", () 
 
     // Bereiche und unveränderte Angaben gehen auch nach der ersten Buchung
     await einrichtung.einrichtungSpeichern(actor, { ...nichts, selbstaendig: "freiberufler", kleinunternehmer: false, bereiche: { kasse: false } }, today);
-    expect(await bereiche()).toEqual(["kasse"]);
+    expect(await bereiche()).toEqual(["/kasse"]);
   }, 30_000);
 
   it("ändert ohne Antworten zu den Firmendaten die Firmenzeile nicht", async () => {
     const vorher = await company.loadCompany();
     await einrichtung.einrichtungSpeichern(actor, { ...nichts, bereiche: { lastschriften: false } }, today);
     expect(await company.loadCompany()).toEqual(vorher);
-    expect(await bereiche()).toEqual(["lastschriften"]);
+    expect(await bereiche()).toEqual(["/lastschriften"]);
   });
 
   it("nennt Entwürfe, die nach einem Wechsel des Voranmeldungszeitraums nicht mehr passen (#266)", async () => {
@@ -156,8 +158,23 @@ describe.skipIf(!testDatabaseUrl)("Fragen zur Einrichtung (Postgres, #266)", () 
       today,
     );
     const { stand, locks } = await einrichtung.einrichtungStand(today);
-    expect(stand).toMatchObject({ eingerichtet: true, firmendatenGespeichert: true, voranmeldung: "vierteljaehrlich", ausgeblendet: ["anlagen"] });
+    expect(stand).toMatchObject({
+      eingerichtet: true,
+      firmendatenGespeichert: true,
+      voranmeldung: "vierteljaehrlich",
+      ausgeblendet: ["/anlagen", "/darlehen"],
+    });
     expect(locks.rechtsform).toBeNull();
+  });
+
+  it("liest den alten Stand als Menüpunkte und lässt eine Auswahl einzelner Punkte ohne Antwort stehen", async () => {
+    // Vor den einzelnen Menüpunkten stand die Frage in der Spalte
+    await withActor(actor, (tx) => company.setEinrichtung(tx, { ausgeblendeteBereiche: ["angebote", "kasse"], fragenAt: new Date() }));
+    expect((await einrichtung.einrichtungStand(today)).stand.ausgeblendet).toEqual(["/angebote", "/auftragsbestaetigungen", "/kasse"]);
+
+    await company.saveBereiche(actor, ["/angebote", "/darlehen", "/kasse"]);
+    await einrichtung.einrichtungSpeichern(actor, { ...nichts, bereiche: { kasse: true, personal: false } }, today);
+    expect(await bereiche()).toEqual(["/angebote", "/darlehen", "/lohn", "/sv-meldeportal"]);
   });
 
   it("fragt auch bei einer Instanz von vor v0.8.0 erneut nach: Firmendaten ohne Zeitpunkt des Speicherns (drizzle/0204)", async () => {

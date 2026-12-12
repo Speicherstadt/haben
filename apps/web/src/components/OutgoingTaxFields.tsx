@@ -1,8 +1,10 @@
-import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
+import { outgoingTaxIssues, section4Note, TAX_TREATMENTS, vatTerritory, VORSTEUER_BEFREIUNGEN, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useId } from "react";
 import { Select, type SelectGroup } from "./Select.tsx";
 import { Field } from "./Field.tsx";
+import { treatmentHint } from "./treatment-hint.ts";
 import { VatTerritoryHint } from "./VatTerritoryHint.tsx";
+import { ExemptionFields, VorsteuerBefreiungField } from "./BefreiungFelder.tsx";
 
 export const EMPTY_DETAILS: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
 const KU_TREATMENTS: TaxTreatment[] = ["kleinunternehmer", "steuerfrei", "reverse_charge", "drittland", "eu_sonstige", "nicht_steuerbar"];
@@ -16,6 +18,10 @@ const TREATMENT_GROUPS: { title: string; treatments: [TaxTreatment, string][] }[
       ["nicht_steuerbar", "Schadensersatz oder nachgewiesene Mahnkosten ohne Leistungsaustausch."],
       ["bauleistung_13b", "Bauleistung an ein Bauunternehmen, das die Steuer selbst abführt."],
       ["steuerfrei", "Ohne Umsatzsteuer, etwa für Heilbehandlung oder Unterricht; den Grund wählst du darunter."],
+      [
+        "steuerfrei_vorsteuer",
+        "Ohne Umsatzsteuer, der Vorsteuerabzug bleibt, etwa für Ausrüstung oder Versorgung von Flugzeugen; den Grund wählst du darunter.",
+      ],
       ["kleinunternehmer", "Die Rechnung weist keine Umsatzsteuer aus, weil du die Kleinunternehmerregelung nutzt."],
     ],
   },
@@ -45,15 +51,19 @@ const TREATMENT_GROUPS: { title: string; treatments: [TaxTreatment, string][] }[
   },
 ];
 
-/** Passt die Behandlung zur Kleinunternehmerregelung aus den Firmeneinstellungen? */
-const allowed = (value: TaxTreatment, kleinunternehmer: boolean) => (kleinunternehmer ? KU_TREATMENTS.includes(value) : value !== "kleinunternehmer");
+/**
+ * Passt die Behandlung zur Kleinunternehmerregelung aus den Firmeneinstellungen? Nach dem Wechsel zur Regelbesteuerung
+ * bleibt § 19 für eine Leistung aus der Kleinunternehmerzeit offen (`amLeistungstag`, Abschn. 19.7 Abs. 1 UStAE, #2014).
+ */
+const allowed = (value: TaxTreatment, kleinunternehmer: boolean, amLeistungstag?: boolean) =>
+  kleinunternehmer ? KU_TREATMENTS.includes(value) : value !== "kleinunternehmer" || amLeistungstag === true;
 
 /**
  * Warum die Behandlung nicht zur Kleinunternehmerregelung der Firma passt: derselbe Satz wie der Fehler beim Speichern
  * (outgoingTaxIssues), damit Grund in der Liste und Fehler unter dem Feld nicht auseinanderlaufen; passt sie, undefined
  */
-export function exclusionReason(value: TaxTreatment, kleinunternehmer: boolean): string | undefined {
-  return allowed(value, kleinunternehmer) ? undefined : outgoingTaxIssues(value, null, kleinunternehmer)[0];
+export function exclusionReason(value: TaxTreatment, kleinunternehmer: boolean, amLeistungstag?: boolean): string | undefined {
+  return allowed(value, kleinunternehmer, amLeistungstag) ? undefined : outgoingTaxIssues(value, null, kleinunternehmer, amLeistungstag)[0];
 }
 
 /**
@@ -61,10 +71,10 @@ export function exclusionReason(value: TaxTreatment, kleinunternehmer: boolean):
  * mit Grund am Ende seiner Gruppe, damit man es findet und weiß, warum (DESIGN.md, Auswahllisten). Bei Kleinunternehmern
  * steht § 19 als Normalfall vorn.
  */
-export function treatmentGroups(kleinunternehmer: boolean): SelectGroup[] {
+export function treatmentGroups(kleinunternehmer: boolean, amLeistungstag?: boolean): SelectGroup[] {
   return TREATMENT_GROUPS.map(({ title, treatments }) => {
     const options = treatments.map(([value, description]) => {
-      const reason = exclusionReason(value, kleinunternehmer);
+      const reason = exclusionReason(value, kleinunternehmer, amLeistungstag);
       return { value, label: TAX_TREATMENTS[value].label, closedLabel: TAX_TREATMENTS[value].kurz, description, ...(reason ? { disabledReason: reason } : {}) };
     });
     const rank = (value: string) => (kleinunternehmer && value === "kleinunternehmer" ? 0 : 1);
@@ -72,11 +82,13 @@ export function treatmentGroups(kleinunternehmer: boolean): SelectGroup[] {
   });
 }
 
-interface TaxFieldsProps {
+export interface TaxFieldsProps {
   treatment: TaxTreatment;
   details: OutgoingTaxDetails | null;
   exemptionReason: string;
   kleinunternehmer: boolean;
+  /** Firma heute regelbesteuert, Rechnung mit § 19: War sie am Leistungstag Kleinunternehmer? Sonst undefined (#2014) */
+  kleinunternehmerAmLeistungstag?: boolean | undefined;
   disabled?: boolean;
   error?: string;
   reasonError?: string;
@@ -86,7 +98,7 @@ interface TaxFieldsProps {
   onReasonChange: (value: string) => void;
 }
 
-interface DetailsProps {
+export interface DetailsProps {
   values: OutgoingTaxDetails;
   disabled: boolean;
   update: (patch: Partial<OutgoingTaxDetails>) => void;
@@ -99,6 +111,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     details,
     exemptionReason,
     kleinunternehmer,
+    kleinunternehmerAmLeistungstag,
     disabled = false,
     error,
     reasonError,
@@ -108,11 +121,17 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     onReasonChange,
   } = props;
   const values = details ?? EMPTY_DETAILS;
-  const canonicalNote = treatment === "steuerfrei" ? section4Note(values.exemption) : null;
+  const canonicalNote =
+    treatment === "steuerfrei"
+      ? section4Note(values.exemption)
+      : treatment === "steuerfrei_vorsteuer"
+        ? (VORSTEUER_BEFREIUNGEN.find((b) => b.note === exemptionReason)?.note ?? null)
+        : null;
+  const exempt = treatment === "steuerfrei" || treatment === "steuerfrei_vorsteuer";
   const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige";
-  const problems = disabled ? [] : outgoingTaxIssues(treatment, details, kleinunternehmer);
+  const problems = disabled ? [] : outgoingTaxIssues(treatment, details, kleinunternehmer, kleinunternehmerAmLeistungstag);
   // Passt die Behandlung nicht zur Firma (alter Entwurf), zeigt das schon das geschlossene Feld: als Fehler direkt darunter
-  const fieldError = error ?? (disabled ? undefined : exclusionReason(treatment, kleinunternehmer));
+  const fieldError = error ?? (disabled ? undefined : exclusionReason(treatment, kleinunternehmer, kleinunternehmerAmLeistungstag));
   const update = (patch: Partial<OutgoingTaxDetails>) => onDetailsChange({ ...values, ...patch });
   const detailsProps = { values, disabled, update };
 
@@ -125,22 +144,28 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
 
   return (
     <div className="stack" style={{ gridColumn: "1 / -1" }}>
-      <Field label="Umsatzsteuer" hint={treatmentHint(treatment, kleinunternehmer)} error={fieldError} describedBy={describedBy}>
+      <Field
+        label="Umsatzsteuer"
+        hint={treatmentHint(treatment, kleinunternehmer, kleinunternehmerAmLeistungstag)}
+        error={fieldError}
+        describedBy={describedBy}
+      >
         {(control) => (
           <Select
             {...control}
             value={treatment}
-            groups={treatmentGroups(kleinunternehmer)}
+            groups={treatmentGroups(kleinunternehmer, kleinunternehmerAmLeistungstag)}
             disabled={disabled}
             onChange={(value) => chooseTreatment(value as TaxTreatment)}
           />
         )}
       </Field>
       {treatment === "steuerfrei" && <ExemptionFields {...detailsProps} kleinunternehmer={kleinunternehmer} onReasonChange={onReasonChange} />}
+      {treatment === "steuerfrei_vorsteuer" && <VorsteuerBefreiungField {...detailsProps} exemptionReason={exemptionReason} onReasonChange={onReasonChange} />}
       {foreign && <ForeignTaxFields {...detailsProps} treatment={treatment} kleinunternehmer={kleinunternehmer} />}
       {TAX_TREATMENTS[treatment].note !== null && (
         <Field
-          label={treatment === "steuerfrei" ? "Hinweis zur Steuerbefreiung" : "Hinweis zur Umsatzsteuer (optional)"}
+          label={exempt ? "Hinweis zur Steuerbefreiung" : "Hinweis zur Umsatzsteuer (optional)"}
           hint={canonicalNote ? "Aus der zugeordneten Vorschrift; steht auf dem Beleg." : undefined}
           error={reasonError}
         >
@@ -152,7 +177,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
               maxLength={300}
               placeholder={TAX_TREATMENTS[treatment].note ?? ""}
               readOnly={disabled || Boolean(canonicalNote)}
-              required={treatment === "steuerfrei"}
+              required={exempt}
             />
           )}
         </Field>
@@ -167,54 +192,6 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
           </p>
         ))}
     </div>
-  );
-}
-
-function ExemptionFields({
-  values,
-  disabled,
-  update,
-  kleinunternehmer,
-  onReasonChange,
-}: DetailsProps & Pick<TaxFieldsProps, "kleinunternehmer" | "onReasonChange">) {
-  const provision = values.exemption;
-  const provisionKey = provision ? `${provision.number}${provision.letter ?? ""}` : "";
-  return (
-    <>
-      <Field
-        label="Befreiungsvorschrift"
-        hint="Wähle die für diese Leistung geprüfte Vorschrift. Die Auswahl gilt für den ganzen Beleg und setzt die gesetzlichen Voraussetzungen voraus."
-      >
-        {(control) => (
-          <select
-            {...control}
-            value={provisionKey}
-            disabled={disabled}
-            required={kleinunternehmer}
-            onChange={(event) => {
-              const exemption = event.target.value === "14a" ? { number: "14", letter: "a" } : event.target.value === "21" ? { number: "21" } : null;
-              update({ exemption });
-              if (exemption) onReasonChange(section4Note(exemption)!);
-            }}
-          >
-            <option value="">Nicht zugeordnet (ungeklärt)</option>
-            <option value="14a">Heilbehandlung (§ 4 Nr. 14 Buchst. a UStG)</option>
-            <option value="21">Unterricht und Bildung (§ 4 Nr. 21 UStG)</option>
-            {provision && provisionKey !== "14a" && provisionKey !== "21" && (
-              <option value={provisionKey} disabled>
-                Bisherige Vorschrift: § 4 Nr. {provision.number}
-                {provision.letter ? ` Buchst. ${provision.letter}` : ""} UStG
-              </option>
-            )}
-          </select>
-        )}
-      </Field>
-      {!provision && (
-        <p className="field-hint" style={{ margin: 0 }}>
-          Gesamtumsatz: Vorschrift ungeklärt. Ein bisheriger Befreiungstext wird nicht automatisch zugeordnet.
-        </p>
-      )}
-    </>
   );
 }
 
@@ -352,34 +329,4 @@ function TurnoverFields({ values, disabled, update }: DetailsProps) {
       </div>
     </details>
   );
-}
-
-const KU_HINT = "Die Kleinunternehmerregelung lässt eine eigene Befreiung oder einen geklärten ausländischen Leistungsort zu.";
-
-/** Hinweis mit Vorschrift und Kennzahl unter der Auswahl der Behandlung; auch die Übernahme einer Fremdrechnung zeigt ihn */
-export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean): string | undefined {
-  switch (treatment) {
-    case "kleinunternehmer":
-      return kleinunternehmer
-        ? "Kleinunternehmerregelung nach § 19 UStG, in den Einstellungen eingetragen. Eigene Befreiungen und geklärte Auslandsleistungen wählst du je Beleg."
-        : "Kleinunternehmerregelung nach § 19 UStG; gilt nur, wenn sie in den Einstellungen eingeschaltet ist.";
-    case "reverse_charge":
-      return "Nur für Dienstleistungen und Nutzungsrechte (sonstige Leistungen, § 3 Abs. 9 UStG) an Unternehmen im EU-Ausland mit USt\u2011IdNr.; der Leistungsort liegt beim Kunden (§ 3a Abs. 2 UStG). Zusätzlich in der Zusammenfassenden Meldung angeben. Nicht für Privatkunden.";
-    case "bauleistung_13b":
-      return "Bauleistung (§ 13b Abs. 2 Nr. 4 UStG) an einen Unternehmer, der selbst nachhaltig Bauleistungen erbringt; Nachweis ist die Bescheinigung USt 1 TG seines Finanzamts (§ 13b Abs. 5 Satz 2 UStG). Der Kunde schuldet die Steuer, die Rechnung zeigt keine Umsatzsteuer und den Hinweis „Steuerschuldnerschaft des Leistungsempfängers“ (§ 14a Abs. 5 UStG). Haben meldet Kz 60. Nicht als Kleinunternehmer.";
-    case "drittland":
-      return "Dienstleistung oder Nutzungsrecht (sonstige Leistung, § 3 Abs. 9 UStG) mit Leistungsort im Nicht-EU-Ausland (§ 3a UStG): in Deutschland nicht steuerbar, Kz 45.";
-    case "nicht_steuerbar":
-      return "Kein Leistungsaustausch, etwa echter Schadensersatz oder nachgewiesene Mahnkosten. Belege nach Abschn. 1.3 Abs. 1 und 6 UStAE.";
-    case "eu_sonstige":
-      return "Ohne Reverse Charge: für geklärte Dienstleistungen und Nutzungsrechte mit Leistungsort im EU-Ausland (§ 3a UStG), auch an Privatkunden, ohne auszuweisende ausländische Umsatzsteuer. In Deutschland nicht steuerbar. Kein B2B-Reverse-Charge.";
-    case "ig_lieferung":
-      return "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG): nur für Ware an einen Kunden mit USt\u2011IdNr. in einem anderen EU-Land. Den Gelangensnachweis (§ 17a UStDV) zur Rechnung aufbewahren; Haben meldet Kz 41 und die Zusammenfassende Meldung.";
-    case "ausfuhr":
-      return "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG): nur für Ware, die ins Drittland gelangt, mit Ausfuhrnachweis (§§ 8–11 UStDV). Dienstleistungen ins Drittland sind „Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer“.";
-    case "steuerfrei":
-      return `Steuerbefreiung nach § 4 UStG; die Vorschrift gibst du darunter an.${kleinunternehmer ? ` ${KU_HINT}` : ""}`;
-    default:
-      return kleinunternehmer ? KU_HINT : undefined;
-  }
 }

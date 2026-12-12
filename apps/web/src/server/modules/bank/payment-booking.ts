@@ -103,6 +103,8 @@ export type Zuordnungsziel = {
   /** Eigenes Aufwandskonto der Ausgabe (#270); leer heißt Konto der Kategorie */
   ownAccountId?: string | null;
   directDebitItemId?: string;
+  /** Rückzahlung einer Überzahlung (#2333) */
+  overpaymentId?: string;
 };
 
 /** Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen */

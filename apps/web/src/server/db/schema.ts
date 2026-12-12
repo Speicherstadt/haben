@@ -374,7 +374,7 @@ export const vatReturns = pgTable(
     kz84: bigint("kz84", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz85: bigint("kz85", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz67: bigint("kz67", { mode: "number" }).$type<Cents>().notNull().default(0),
-    /** Steuerfreie Lieferungen mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr (43) */
+    /** Steuerfreie Umsätze mit Vorsteuerabzug: innergemeinschaftlich (41), Ausfuhr und § 4 Nr. 2 bis 7 (43) */
     kz41: bigint("kz41", { mode: "number" }).$type<Cents>().notNull().default(0),
     kz43: bigint("kz43", { mode: "number" }).$type<Cents>().notNull().default(0),
     /** Innergemeinschaftlicher Erwerb: Bemessungsgrundlagen 89/93, Vorsteuer daraus 61 */
@@ -707,6 +707,35 @@ export const elsterMessages = pgTable("elster_messages", {
   serverResponseXml: text("server_response_xml").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Übermittlungen an ELSTER, die im Hintergrund laufen (#1300): Die Anfrage legt den Auftrag an und antwortet sofort, die
+ * Oberfläche fragt den Stand ab. Je Abgabe (`schluessel`) läuft höchstens einer. Das Ergebnis steht zusätzlich wie bisher
+ * im Protokoll der Abgabe; PIN und XML stehen hier nie.
+ */
+export const elsterJobs = pgTable(
+  "elster_jobs",
+  {
+    id: uuid("id").primaryKey(),
+    /** SHA-256 der Abgabe, z. B. ustva.<id>; ohne PIN oder Nachrichtentext */
+    key: text("key").notNull(),
+    /** abruf: Postfach, wiederholen schadet nicht */
+    operation: text("operation", { enum: ["validate", "test", "send", "fetch"] }).notNull(),
+    /** unklar: Der Server lief während einer Echtübermittlung nicht zu Ende; ob ELSTER sie erhalten hat, ist unbekannt */
+    status: text("status", { enum: ["running", "completed", "error", "unknown"] })
+      .notNull()
+      .default("running"),
+    /** fertig: die Antwort der Server-Funktion, wie sie früher direkt zurückkam */
+    result: jsonb("result").$type<unknown>(),
+    /** fehler und unklar: die Meldung für den Nutzer */
+    message: text("message"),
+    /** unklar: Wann ein neuer Sendeversuch derselben Abgabe einmal darauf hingewiesen hat */
+    acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("elster_jobs_running").on(t.key).where(sql`${t.status} = 'running'`), index("elster_jobs_key").on(t.key)],
+);
 
 /** Angaben einer GmbH oder UG zu Körperschaft- und Gewerbesteuer je Jahr (Hebesatz, Verlustvorträge); änderbar, mit Audit */
 export const corporateTaxInputs = pgTable("corporate_tax_inputs", {
@@ -1076,14 +1105,15 @@ export const pauschalen = pgTable(
   "pauschalen",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    art: text("art", { enum: ["homeoffice", "fahrt", "verpflegung", "entfernung"] }).notNull(),
+    art: text("art", { enum: ["homeoffice", "fahrt", "verpflegung", "entfernung", "arbeitszimmer"] }).notNull(),
     /** Homeoffice und Entfernungspauschale: letzter Tag des Monats; sonst der Tag der Fahrt bzw. Reise */
     date: date("date", { mode: "string" }).notNull(),
     /** Anlass, Ziel, Kunde */
     description: text("description").notNull(),
-    /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand }; Verpflegung: { tag, fruehstueck, mittag, abend };
-     * Entfernung: { tage, km, betriebsstaette } */
-    details: jsonb("details").$type<Record<string, string | number | boolean>>().notNull(),
+    /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand };
+     * Verpflegung: { tag, ausland?, quelle? } (ausland und quelle nur im Ausland; ältere Einträge mit fruehstueck, mittag, abend);
+     * Entfernung: { tage, km, betriebsstaette }; Arbeitszimmer: { jahr, monate } */
+    details: jsonb("details").$type<Record<string, string | number | boolean | number[]>>().notNull(),
     /** Beim Storno negativ */
     amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
     /** Storno: die aufgehobene Pauschale */
@@ -1665,7 +1695,7 @@ export const invoices = pgTable(
      */
     reductionRule: text("reduction_rule", { enum: ["rueckgewaehr"] }),
     /**
-     * Rechnung über § 4 UStG oder Ausfuhr: „leistung“ heißt, Kz 48 bzw. 43 der Voranmeldung zählen sie auch bei Ist im
+     * Rechnung über § 4 UStG (auch Nr. 2 bis 7) oder Ausfuhr: „leistung“ heißt, Kz 48 bzw. 43 der Voranmeldung zählen sie auch bei Ist im
      * Zeitraum der Leistung, Anzahlungen darauf nicht (#1312, Anleitung zur UStVA 2026). Gesetzt beim Festschreiben (Trigger
      * invoices_exempt_rule); leer heißt bisherige Zuordnung wie Kz 81, die vorher festgeschriebene Ketten behalten.
      */
@@ -1743,7 +1773,7 @@ export const invoices = pgTable(
     check("invoices_reduction_rule", sql`${t.reductionRule} is null or (${t.reductionRule} = 'rueckgewaehr' and ${t.kind} <> 'rechnung')`),
     check(
       "invoices_exempt_rule",
-      sql`${t.exemptRule} is null or (${t.exemptRule} = 'leistung' and ${t.kind} = 'rechnung' and ${t.taxTreatment} in ('steuerfrei', 'ausfuhr'))`,
+      sql`${t.exemptRule} is null or (${t.exemptRule} = 'leistung' and ${t.kind} = 'rechnung' and ${t.taxTreatment} in ('steuerfrei', 'ausfuhr', 'steuerfrei_vorsteuer'))`,
     ),
     check(
       "invoices_replaces_invoice",
@@ -2502,6 +2532,7 @@ export const journalEntries = pgTable(
         "allocation",
         "asset",
         "pauschale",
+        "pauschaleArbeitszimmer",
         "kasse",
         "ausbuchung",
         "manuell",
@@ -3716,6 +3747,8 @@ export const allocationKindEnum = pgEnum("allocation_kind", [
   // An Lieferanten gezahlte Mahngebühren und Verzugszinsen: Aufwand ohne Vorsteuer (#610)
   "mahngebuehrGezahlt",
   "verzugszinsGezahlt",
+  // Überzahlung eines Kunden auf Durchlaufende Posten und ihre Rückzahlung (#2333)
+  "ueberzahlung",
 ]);
 
 /**
@@ -3805,9 +3838,20 @@ export const allocations = pgTable(
      * sie wieder; die Gegenzeile beim Aufheben trägt denselben Bezug. Nur an Zuordnungen auf eine Rechnung.
      */
     directDebitItemId: uuid("direct_debit_item_id").references((): AnyPgColumn => sepaDirectDebitItems.id),
+    /**
+     * Rückzahlung einer Überzahlung (#2333): die Zuordnung, mit der der Kunde zu viel gezahlt hat (kind „ueberzahlung“,
+     * Eingang). Die Gegenzeile beim Aufheben trägt denselben Bezug; die Überzahlung selbst trägt keinen.
+     */
+    overpaymentId: uuid("overpayment_id").references((): AnyPgColumn => allocations.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Als Text verglichen wie allocations_tax: Ohne Bezug ist sie die Überzahlung (Eingang), mit Bezug die Rückzahlung (Ausgang)
+    check(
+      "allocations_overpayment",
+      sql`case when ${t.kind}::text = 'ueberzahlung' then ${t.reversesId} is not null or (${t.amount} > 0) = (${t.overpaymentId} is null) else ${t.overpaymentId} is null end`,
+    ),
+    index("allocations_overpayment").on(t.overpaymentId),
     check("allocations_direct_debit", sql`${t.directDebitItemId} is null or ${t.kind}::text = 'invoice'`),
     index("allocations_direct_debit").on(t.directDebitItemId),
     check("allocations_target", sql`(${t.kind} <> 'invoice' or ${t.invoiceId} is not null) and (${t.kind} <> 'document' or ${t.documentId} is not null)`),
@@ -6005,6 +6049,16 @@ export const pspConnections = pgTable(
     check("psp_connections_provider", sql`${t.provider} ~ '^[a-z][a-z0-9]*$'`),
     check("psp_connections_rhythmus", sql`${t.rhythmus} in ('stuendlich', 'taeglich', 'woechentlich')`),
   ],
+);
+
+/** Empfangszugang für eBay: ohne Zeile automatisch, nach dem Trennen einer gewählten Verbindung erneut wählen. */
+export const ebayDeletionSettings = pgTable(
+  "ebay_deletion_settings",
+  {
+    id: smallint("id").primaryKey().default(1),
+    connectionId: uuid("connection_id").references(() => pspConnections.id, { onDelete: "set null" }),
+  },
+  (t) => [check("ebay_deletion_settings_single_row", sql`${t.id} = 1`)],
 );
 
 /**

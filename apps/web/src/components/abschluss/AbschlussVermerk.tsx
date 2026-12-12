@@ -10,6 +10,7 @@ import { Field } from "../Field.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 
 export type AbschlussVermerkArt = "ebilanz" | "hinterlegung";
 
@@ -130,9 +131,7 @@ function VermerkenKnopf({ art, year, today }: { art: AbschlussVermerkArt; year: 
       <FormDialog open={open} title={text.dialog(year)} onClose={() => !busy && setOpen(false)}>
         <form ref={form} onSubmit={absenden} noValidate>
           <Field label={text.tag} error={error("datum")}>
-            {(control) => (
-              <input {...control} type="date" value={datum} min={`${year + 1}-01-01`} max={today} onChange={(event) => setDatum(event.target.value)} required />
-            )}
+            {(control) => <DatumFeld {...control} value={datum} min={`${year + 1}-01-01`} max={today} onChange={(wert) => setDatum(wert)} required />}
           </Field>
           <Field label="Notiz (optional)" hint="Etwa wer übermittelt hat oder das Aktenzeichen.">
             {(control) => <textarea {...control} value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={500} />}

@@ -3,32 +3,54 @@ import { fruehereKontoNamen } from "./kontenaenderungen.ts";
 import {
   entfernungspauschale,
   homeofficeSatz,
+  jahrespauschaleArbeitszimmer,
   PAUSCHALE_KONTEN,
   PAUSCHALE_LABEL,
   pauschaleArtDesKontos,
+  pauschaleMonateAusDetails,
   pauschaleKontoNamen,
   verpflegungBetrag,
+  verpflegungSaetze,
   volleKilometer,
 } from "./pauschalen.ts";
 
 describe("Pauschalen", () => {
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: 1.260 € im Jahr, 105 € je vollem Kalendermonat ohne Mittelpunkt. Die Vorschrift
+  // gilt ab 2023. Die Beträge stehen ausgerechnet da: Ändert jemand 10.500 auf einen anderen Cent-Satz, fällt hier eine Zahl.
+  it("Jahrespauschale Arbeitszimmer: 105 € je Monat mit Mittelpunkt, ab 2023, höchstens zwölf Monate", () => {
+    const ersteMonate = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+    expect(jahrespauschaleArbeitszimmer(2023, ersteMonate(12))).toBe(126_000);
+    expect(jahrespauschaleArbeitszimmer(2024, ersteMonate(12))).toBe(126_000);
+    expect(jahrespauschaleArbeitszimmer(2025, ersteMonate(11))).toBe(115_500);
+    // BMF-Schreiben vom 15.8.2023, Rn. 21: Mittelpunkt Juni bis Dezember, 7/12 = 735 €
+    expect(jahrespauschaleArbeitszimmer(2025, [6, 7, 8, 9, 10, 11, 12])).toBe(73_500);
+    expect(jahrespauschaleArbeitszimmer(2025, [3])).toBe(10_500);
+    // Vor 2023 gab es die Pauschale nicht
+    expect(jahrespauschaleArbeitszimmer(2022, ersteMonate(12))).toBe(0);
+    // Jeder Monat zählt einmal, nur Januar bis Dezember
+    expect(jahrespauschaleArbeitszimmer(2025, [1, 1, 2])).toBe(21_000);
+    expect(jahrespauschaleArbeitszimmer(2025, [0, 13, 5])).toBe(10_500);
+    expect(jahrespauschaleArbeitszimmer(2025, [])).toBe(0);
+  });
+
+  it("liest die Monate einer gebuchten Jahrespauschale aus ihren Details (#2391)", () => {
+    expect(pauschaleMonateAusDetails({ jahr: 2025, monate: [9, 7, 7, 13] })).toEqual([7, 9]);
+    expect(pauschaleMonateAusDetails({ tage: 12 })).toEqual([]);
+  });
+
   it("Homeoffice: 6 € für bis zu 210 Tage ab 2023, davor 5 € für 120 Tage", () => {
     expect(homeofficeSatz(2025)).toEqual({ proTag: 600, maxTage: 210 });
     expect(homeofficeSatz(2022)).toEqual({ proTag: 500, maxTage: 120 });
     expect(homeofficeSatz(2019)).toBeNull();
   });
 
-  it("Verpflegung: 14 €, 28 € voller Tag, Kürzung bei gestellten Mahlzeiten", () => {
-    expect(verpflegungBetrag(2025, "eintaegig")).toBe(1400);
-    expect(verpflegungBetrag(2025, "anreise")).toBe(1400);
-    expect(verpflegungBetrag(2025, "ganztag")).toBe(2800);
-    // Frühstück im Hotel: 28 € − 5,60 €
-    expect(verpflegungBetrag(2025, "ganztag", { fruehstueck: true })).toBe(2240);
-    // Abreisetag mit Frühstück: 14 € − 5,60 €
-    expect(verpflegungBetrag(2025, "abreise", { fruehstueck: true })).toBe(840);
-    // Alle Mahlzeiten gestellt: nichts übrig, nie negativ
-    expect(verpflegungBetrag(2025, "eintaegig", { mittag: true, abend: true })).toBe(0);
-    expect(verpflegungBetrag(2019, "ganztag")).toBe(2400);
+  it("Verpflegung: Teil- und Ganztag mit dem Inlandssatz des Jahres", () => {
+    const inland = verpflegungSaetze(2025);
+    expect(verpflegungBetrag(inland, "eintaegig")).toBe(1400);
+    expect(verpflegungBetrag(inland, "anreise")).toBe(1400);
+    expect(verpflegungBetrag(inland, "ganztag")).toBe(2800);
+    expect(verpflegungBetrag(inland, "abreise")).toBe(1400);
+    expect(verpflegungBetrag(verpflegungSaetze(2019), "ganztag")).toBe(2400);
   });
 
   // Wege Wohnung–Betriebsstätte (#895): § 4 Abs. 5 Satz 1 Nr. 6 Satz 2 EStG verweist für die Abgeltung auf § 9 Abs. 1 Satz 3 Nr. 4 EStG

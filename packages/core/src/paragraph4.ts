@@ -64,7 +64,7 @@ export function steuerfreiEinordnung(nummer: Paragraph4Nummer | null): Steuerfre
     return nummer.buchstabe === "a" ? { gesperrt: "hilfsumsatz" } : { gesperrt: "nummer" };
   }
   if (nummer.nummer === 10) return { gesperrt: "hilfsumsatz" };
-  // Nr. 1 bis 7 steuerfrei mit Vorsteuerabzug (Ausfuhren, ig. Lieferungen) — eigene Behandlung in Haben
+  // Nr. 1 bis 7 steuerfrei mit Vorsteuerabzug: eigene Behandlungen (Ausfuhr, ig. Lieferung, steuerfrei_vorsteuer, Kz 43/41)
   if (nummer.nummer === 11 || nummer.nummer >= 13) return { zeile: 47, nummer };
   return { gesperrt: "nummer" };
 }

@@ -13,6 +13,8 @@ const KATEGORIEN = {
   geraeteMiete: { SKR03: "4960", SKR04: "6835", zeile: "mieteLeasing" },
   geraeteLeasing: { SKR03: "4965", SKR04: "6840", zeile: "mieteLeasing" },
   betriebsbedarf: { SKR03: "4980", SKR04: "6850", zeile: "uebrige" },
+  verpackung: { SKR03: "4710", SKR04: "6710", zeile: "uebrige" },
+  ausgangsfrachten: { SKR03: "4730", SKR04: "6740", zeile: "uebrige" },
   reparatur: { SKR03: "4805", SKR04: "6470", zeile: "erhaltung" },
   kfzSonstige: { SKR03: "4580", SKR04: "6570", zeile: "kfzSonstige" },
   berufsgenossenschaft: { SKR03: "4138", SKR04: "6120", zeile: "personal" },
@@ -92,12 +94,12 @@ describe.skipIf(!testDatabaseUrl)("Weitere Ausgabekategorien (Postgres)", () => 
     for (const kategorie of Object.keys(KATEGORIEN)) expect(euer.ausgaben.find((l) => l.key === `ausgabe:${kategorie}`)?.amount, kategorie).toBe(100_00);
 
     // Anlage EÜR: Berufsgenossenschaft und Versorgungskassen beim Personal, sonstige Kfz-Kosten bei den Fahrtkosten, Miete in
-    // Zeile 39, Miete und Leasing von Geräten zusammen in Zeile 47 (2025), Reparatur in Zeile 48, Betriebsbedarf bei den
-    // übrigen Betriebsausgaben
+    // Zeile 39, Miete und Leasing von Geräten zusammen in Zeile 47 (2025), Reparatur in Zeile 48, Betriebsbedarf, Verpackung
+    // und Ausgangsfrachten vorläufig bei den übrigen Betriebsausgaben (#2918)
     const { figures: anlage } = await annual.euerYear(2026);
     expect(anlage.personal).toBe(200_00);
     expect(anlage.kfzSonstige).toBe(100_00);
-    expect([anlage.miete, anlage.mieteLeasing, anlage.erhaltung, anlage.uebrige]).toEqual([100_00, 200_00, 100_00, 100_00]);
+    expect([anlage.miete, anlage.mieteLeasing, anlage.erhaltung, anlage.uebrige]).toEqual([100_00, 200_00, 100_00, 300_00]);
     expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month: 6 })).zeilen)).toEqual([]);
     expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
   });

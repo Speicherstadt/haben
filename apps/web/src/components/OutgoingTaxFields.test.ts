@@ -2,7 +2,8 @@ import { type OutgoingTaxDetails, outgoingTaxIssues, section4Note, TAX_TREATMENT
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { OutgoingTaxFields, treatmentGroups, treatmentHint } from "./OutgoingTaxFields.tsx";
+import { OutgoingTaxFields, treatmentGroups } from "./OutgoingTaxFields.tsx";
+import { KU_NACH_WECHSEL_HINT, treatmentHint } from "./treatment-hint.ts";
 
 const details: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: null, assetDisposal: false };
 
@@ -45,10 +46,10 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
 
   it("lässt Kleinunternehmer § 19, eigene Befreiungen und geklärte Auslandsfälle wählen; was die Einstellung ausschließt, steht gesperrt mit Grund darunter", () => {
     expect(selectable(true).sort()).toEqual(["drittland", "eu_sonstige", "kleinunternehmer", "nicht_steuerbar", "reverse_charge", "steuerfrei"]);
-    expect(disabledReason(true).sort()).toEqual(["ausfuhr", "bauleistung_13b", "ig_lieferung", "regulaer"]);
+    expect(disabledReason(true).sort()).toEqual(["ausfuhr", "bauleistung_13b", "ig_lieferung", "regulaer", "steuerfrei_vorsteuer"]);
     // Der Normalfall zuerst, Gesperrtes am Ende seiner Gruppe
     expect(treatmentGroups(true).map((group) => group.options.map((option) => option.value))).toEqual([
-      ["kleinunternehmer", "nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b"],
+      ["kleinunternehmer", "nicht_steuerbar", "steuerfrei", "regulaer", "bauleistung_13b", "steuerfrei_vorsteuer"],
       ["reverse_charge", "eu_sonstige", "ig_lieferung"],
       ["drittland", "ausfuhr"],
     ]);
@@ -159,8 +160,20 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
       "regulaer",
       "reverse_charge",
       "steuerfrei",
+      "steuerfrei_vorsteuer",
     ]);
     expect(disabledReason(false)).toEqual(["kleinunternehmer"]);
+  });
+
+  it("Steuerfrei mit Vorsteuerabzug: die Vorschrift aus der Liste setzt einen festen Hinweis, sonst bleibt er frei (#2883)", () => {
+    const hinweis = "Steuerfrei nach § 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG.";
+    const gewaehlt = render({ treatment: "steuerfrei_vorsteuer", details, exemptionReason: hinweis, kleinunternehmer: false });
+    expect(gewaehlt).toContain('<option value="luftfahrt" selected="">Luftfahrt (§ 4 Nr. 2 i. V. m. § 8 Abs. 2 UStG)</option>');
+    expect(gewaehlt).toContain(`value="${hinweis}"`);
+    expect(gewaehlt).toMatch(/readonly=""/i);
+    const eigen = render({ treatment: "steuerfrei_vorsteuer", details, exemptionReason: "Steuerfrei nach § 4 Nr. 3 UStG.", kleinunternehmer: false });
+    expect(eigen).toContain('<option value="" selected="">Andere Vorschrift (Hinweis selbst eintragen)</option>');
+    expect(eigen).not.toMatch(/readonly/i);
   });
 
   it("nennt in der Auswahl der Befreiungsvorschrift zuerst die Sache, dann den Paragrafen (#1253)", () => {
@@ -253,5 +266,36 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(html).not.toContain(reason);
     expect(html).not.toContain('aria-invalid="true"');
     expect(html).not.toContain('class="field-error"');
+  });
+});
+
+// #2014: Nach dem Wechsel zur Regelbesteuerung bleibt § 19 für eine Leistung aus der Kleinunternehmerzeit (Abschn. 19.7 Abs. 1 UStAE)
+describe("§ 19 nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
+  const ku = (amLeistungstag: boolean) =>
+    treatmentGroups(false, amLeistungstag)
+      .flatMap((group) => group.options)
+      .find((o) => o.value === "kleinunternehmer")!;
+
+  it("gibt § 19 frei, wenn die Leistung in die Kleinunternehmerzeit fällt, mit Hinweis und ohne Fehler", () => {
+    expect(ku(true).disabledReason).toBeUndefined();
+    const html = render({ treatment: "kleinunternehmer", kleinunternehmer: false, kleinunternehmerAmLeistungstag: true });
+    expect(html).toContain(KU_NACH_WECHSEL_HINT.slice(0, 40));
+    expect(html).not.toContain('class="field-error"');
+    expect(html).not.toMatch(/aria-invalid="true"/);
+  });
+
+  it("sperrt § 19 für eine Leistung nach dem Wechsel und nennt als Grund das Jahr vor Beginn der Regelbesteuerung", () => {
+    const reason = outgoingTaxIssues("kleinunternehmer", null, false, false)[0]!;
+    expect(reason).toContain("Jahr vor Beginn der Regelbesteuerung");
+    expect(ku(false).disabledReason).toBe(reason);
+    const html = render({ treatment: "kleinunternehmer", kleinunternehmer: false, kleinunternehmerAmLeistungstag: false });
+    expect(html.split(reason)).toHaveLength(2);
+    expect(treatmentHint("kleinunternehmer", false, false)).toContain("Jahr vor Beginn der Regelbesteuerung");
+  });
+
+  it("lässt die anderen Behandlungen und die Reihenfolge der Regelbesteuerung, wie sie sind", () => {
+    const werte = (amLeistungstag?: boolean) => treatmentGroups(false, amLeistungstag).map((g) => g.options.map((o) => o.value));
+    expect(werte(true)[0]![0]).toBe("regulaer");
+    expect(werte(true).flat().sort()).toEqual(werte().flat().sort());
   });
 });

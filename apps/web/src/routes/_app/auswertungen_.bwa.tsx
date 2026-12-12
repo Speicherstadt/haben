@@ -30,6 +30,7 @@ import { getBwa, getBwaKonten, getBwaWarum, getBwaZeile } from "../../server/fun
 import type { BwaGruppe } from "../../server/modules/auswertungen/index.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { BwaVorgangLink } from "./-bwa-vorgang.tsx";
+import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 /*
  * BWA (#1380): Einnahmen-Ausgaben-BWA (Form 43) nach Zufluss und Abfluss für Einzelunternehmen, Kurzfristige
@@ -261,8 +262,8 @@ function FreierZeitraum({ zeitraum, onChange }: { zeitraum: Zeitraum; onChange: 
         if (von && bis && von <= bis) onChange({ von, bis });
       }}
     >
-      <Field label="Von">{(control) => <input {...control} type="date" name="von" defaultValue={zeitraum.von} required />}</Field>
-      <Field label="Bis">{(control) => <input {...control} type="date" name="bis" defaultValue={zeitraum.bis} required />}</Field>
+      <Field label="Von">{(control) => <DatumFeld {...control} name="von" defaultValue={zeitraum.von} required />}</Field>
+      <Field label="Bis">{(control) => <DatumFeld {...control} name="bis" defaultValue={zeitraum.bis} required />}</Field>
       <div>
         <button type="submit" className="btn">
           Anzeigen

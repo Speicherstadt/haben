@@ -42,7 +42,7 @@
   let je-zeichen = runs.map(run => run.text.clusters().map(_ => run)).flatten()
   let marken = ()
   let wortanfang = 0
-  for wort in runs.map(run => run.text).join("").split(" ") {
+  for wort in runs.map(run => run.text).join("").split(regex("\\r\\n|[ \\t\\r\\n]")) {
     let zeichen = wort.clusters()
     let laeufe = je-zeichen.slice(calc.min(wortanfang, je-zeichen.len()), calc.min(wortanfang + zeichen.len(), je-zeichen.len()))
     marken += wortmarken(zeichen, laeufe, breite, run-style)
@@ -53,13 +53,23 @@
   for run in runs {
     let zeichen = run.text.clusters()
     let start = stelle
-    run-style(run, text(zeichen.enumerate().map(((i, z)) => if marken.at(start + i, default: false) { z + "\u{200B}" } else { z }).join("")))
+    let teile = ("",)
+    for (i, z) in zeichen.enumerate() {
+      teile.at(-1) += z
+      if marken.at(start + i, default: false) { teile.push("") }
+    }
+    // Die Umbruchstelle hat auch im PDF keine Breite. In der Schriftgröße des Worts
+    // kann sie sonst am Zeilenende den letzten Buchstaben über den Rand schieben.
+    run-style(run, teile.join(text(size: 0pt, "\u{200B}")))
     stelle += zeichen.len()
   }
 }
 
 // Ein Fußtext ohne Auszeichnungen (die Zeilen aus d.footer, die Registerangaben), mit denselben Umbruchstellen
 #let umbrechbar(inhalt, breite) = footer-wrap(((text: inhalt, bold: false, italic: false, underline: false),), breite, (run, body) => body)
+
+// Im Gegensatz zur Fußzeile ergibt sich die Breite einer Positionszelle erst beim Satz der Tabelle.
+#let zellentext(inhalt) = layout(platz => umbrechbar(inhalt, platz.width))
 
 #let footer-layout-col(zeilen, breite, run-style) = context {
   let normal(runs) = footer-wrap(runs, breite, run-style)
@@ -80,4 +90,10 @@
     }).flatten()
     grid(columns: (label-breite, wert-breite), column-gutter: abstand, row-gutter: 0.45em, align: top + left, ..zellen)
   }
+}
+
+// Eine auto-Spalte behält bei kurzen Nummern ihre natürliche Breite. Nur eine überlange Nummer
+// bekommt einen begrenzten Kasten, damit für Beschreibung und Beträge Platz bleibt.
+#let nummernfeld(inhalt, breite) = context {
+  if measure(text(inhalt)).width <= breite { inhalt } else { box(width: breite, umbrechbar(inhalt, breite)) }
 }

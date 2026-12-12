@@ -21,6 +21,8 @@ import { sha256 } from "./invoice-finalize.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { invoicePostingMode, invoiceVatDate } from "./invoice-tax.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
+import { TREATMENTS_OF_CATEGORY, proposedTreatment } from "./fremdrechnung-steuerkategorie.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
@@ -114,7 +116,17 @@ async function assertAdoptable(
   const issues = [
     ...sellerIssues(company, true).map((issue) => `Firmendaten: ${issue}`),
     ...(await versteuerungIssues(company, input.issueDate, tx)),
-    ...outgoingTaxIssues(input.taxTreatment, input.taxDetails, company.kleinunternehmer),
+    ...outgoingTaxIssues(
+      input.taxTreatment,
+      input.taxDetails,
+      company.kleinunternehmer,
+      await kleinunternehmerAmLeistungstag(
+        company,
+        input.taxTreatment,
+        leistungsdatum({ belegdatum: input.issueDate, leistungVon: input.serviceFrom, leistungBis: input.serviceTo }),
+        tx,
+      ),
+    ),
     ...treatmentIssues(input.taxTreatment, {
       rates: totals.taxes.map((t) => t.rate),
       sellerUstId: company.ustId,
@@ -130,7 +142,7 @@ async function assertAdoptable(
     tx,
     { kind: "rechnung", issueDate: input.issueDate, taxTreatment: input.taxTreatment },
     totals.net,
-    company.foundedOn,
+    company,
     umsatzStand,
     input.bestaetigt,
   );
@@ -230,9 +242,6 @@ export async function adoptForeignInvoice(
 const PREPAYMENT = "386";
 const PREPAYMENT_TEXT = "Das ist eine Anzahlungsrechnung; Haben übernimmt hier nur Rechnungen über erbrachte Leistungen.";
 
-/** Steuerkategorie der E-Rechnung (UNCL 5305) und die Behandlung, die Haben dafür vorschlägt; der Nutzer bestätigt sie */
-const TREATMENT_OF_CATEGORY: Record<string, TaxTreatment> = { AE: "reverse_charge", K: "ig_lieferung", G: "ausfuhr", E: "steuerfrei", O: "drittland" };
-
 export interface ForeignInvoiceProposal extends FremdReferenzen {
   /** Woher die Werte stammen: eingebettetes ZUGFeRD, XRechnung oder gar nicht (dann tippt der Nutzer sie ein) */
   from: "zugferd" | "xrechnung" | null;
@@ -319,9 +328,6 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     );
   }
   const buyerUst = invoice.buyer?.vatId?.replace(/\s/g, "").toUpperCase();
-  const category = invoice.taxes.map((t) => TREATMENT_OF_CATEGORY[t.category]).find((t) => t !== undefined);
-  // AE mit deutscher USt-IdNr. des Kunden: Bauleistung im Inland (§ 13b Abs. 5 UStG), nicht EU-Reverse-Charge (#1934)
-  const special = category === "reverse_charge" && buyerUst?.startsWith("DE") ? "bauleistung_13b" : category;
   const buyerName = invoice.buyer?.name?.trim() ?? null;
   const contacts = await db.select({ id: schema.contacts.id, name: schema.contacts.name, ustId: schema.contacts.ustId }).from(schema.contacts);
   const matches = contacts.filter((c) =>
@@ -334,8 +340,7 @@ async function proposalOfFile(read: ForeignRead): Promise<ForeignInvoiceProposal
     dueDate: invoice.dueDate ?? addDays(invoice.issueDate, 14),
     serviceFrom: invoice.serviceFrom ?? null,
     serviceTo: invoice.serviceTo ?? null,
-    // Beim Kleinunternehmer § 19 UStG: eine Auslandsleistung wählt er selbst, weil der Leistungsort ausdrücklich zu bestätigen ist
-    taxTreatment: company.kleinunternehmer ? "kleinunternehmer" : (special ?? "regulaer"),
+    taxTreatment: await proposedTreatment(invoice, company.kleinunternehmer),
     taxes,
     contactId: matches.length === 1 ? matches[0]!.id : null,
     buyerName,
@@ -380,19 +385,3 @@ function xmlMismatch(invoice: IncomingInvoice, input: AdoptInput): string | null
   if (category !== undefined) return `Steuerkategorie ${category} statt ${TAX_TREATMENTS[input.taxTreatment].kurz}`;
   return null;
 }
-
-/**
- * Welche Behandlungen zur Steuerkategorie einer Zeile passen (EN 16931, UNCL 5305): S und Z sind regulär, E steuerfrei
- * oder § 19 UStG. Eine Rechnung mit S und E zugleich passt so zu keiner Behandlung; regulär zu 0 % gebucht stünde der
- * steuerfreie Teil in keiner Kennzahl statt in Kz 48 (§ 4 Nr. 8 bis 29 UStG). Andere Kategorien (L, M, B) bildet Haben nicht ab.
- * Kategorie O gilt bei Auslandsleistungen, § 19 und nicht steuerbarem Schadensersatz; der Nutzer bestätigt die passende Behandlung.
- */
-const TREATMENTS_OF_CATEGORY: Record<string, readonly TaxTreatment[]> = {
-  S: ["regulaer"],
-  Z: ["regulaer"],
-  E: ["steuerfrei", "kleinunternehmer"],
-  AE: ["reverse_charge", "bauleistung_13b"],
-  K: ["ig_lieferung"],
-  G: ["ausfuhr"],
-  O: ["drittland", "eu_sonstige", "kleinunternehmer", "nicht_steuerbar"],
-};
