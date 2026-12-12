@@ -302,3 +302,54 @@ describe("nrLagen", () => {
     }
   });
 });
+
+/*
+ * #3005/T4: „so nicht im Beleg gefunden“ stand an einem Wert, der im Beleg steht.
+ *
+ * Eine Abrechnung über einen Zeitraum druckt die Kosten einmal („Ihr Anteil für den Abrechnungszeitraum: 1.900,00 €“).
+ * Position und Gesamt laut Beleg meinen dieselbe Zahl. Gesucht wird in der Reihenfolge des Formulars, und ein Wort
+ * gehört nur einem Wert — also belegte die Position die Wörter, und das Gesamt fand danach keine mehr. Es galt als
+ * nicht gefunden, obwohl die Zahl auf dem Beleg steht. Alle Daten sind erfunden.
+ */
+describe("Ein Wert auf schon belegten Wörtern (#3005)", () => {
+  // Die Kosten stehen einmal im Dokument, das Guthaben in der Zeile darunter
+  const abrechnung = seite([
+    { y: 100, text: "Ihr Anteil für den Abrechnungszeitraum 1.900,00" },
+    { y: 200, text: "Ihr Guthaben 200,00" },
+  ]);
+
+  /** Position und Gesamt laut Beleg tragen dieselbe Zahl; `gelesen` ist, was die Auslesung als Gesamt gelesen hat */
+  const suchen = (betrag: number, gelesen: number | null) =>
+    fundstellenSuchen(
+      gesuchteWerte(
+        beleg({
+          positionen: [{ description: "", betrag }],
+          gesamt: betrag,
+          gelesen: gelesen === null ? null : { gesamt: gelesen, steuer: {} },
+        }),
+      ),
+      [abrechnung],
+    );
+
+  it("meldet das Gesamt nicht als fehlend, wenn eine Position dieselbe Zahl belegt", () => {
+    const ergebnis = suchen(190_000, 190_000);
+    expect(ergebnis.nichtGefunden).toEqual([]);
+    expect(ergebnis.gefunden.map((f) => f.feld)).toEqual(["position-1", "gesamt"]);
+    // Dieselbe Stelle im Beleg, zwei Nummern: Die Zahl steht dort einmal
+    expect(ergebnis.gefunden[1]?.box).toEqual(ergebnis.gefunden[0]?.box);
+  });
+
+  it("meldet auch den Saldo nicht als fehlend, wenn die Position ihn belegt", () => {
+    // Der Stand vor der Korrektur: gespeichert ist das Guthaben von 200,00 €, das die Position zuerst belegt
+    const ergebnis = suchen(20_000, 20_000);
+    expect(ergebnis.nichtGefunden).toEqual([]);
+    expect(ergebnis.gefunden.map((f) => f.feld)).toEqual(["position-1", "gesamt"]);
+  });
+
+  it("meldet einen Wert weiter als fehlend, der wirklich nicht im Text steht", () => {
+    // Gegenprobe: Ohne die Zahl im Beleg bleibt der Hinweis. Sonst wäre die Prüfung mit dem Fix abgeschaltet.
+    const ergebnis = suchen(99_900, 99_900);
+    expect(ergebnis.nichtGefunden.map((f) => f.feld)).toEqual(["gesamt"]);
+    expect(ergebnis.gefunden).toEqual([]);
+  });
+});

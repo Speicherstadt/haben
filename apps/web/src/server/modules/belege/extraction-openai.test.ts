@@ -38,6 +38,8 @@ const ANSWER: Extraction = {
   reverseCharge: null,
   // Belegzeilen nennt die Antwort nicht; das Schema setzt sie auf null (#1975)
   positionen: null,
+  // Eine Rechnung ohne Abrechnungszeitraum; das Schema setzt das Feld ohne Angabe auf null (#3005)
+  abrechnung: null,
   hinweis: null,
   // Eine Rechnung, keine Beilage (#2353); das Schema setzt das Feld ohne Angabe auf false
   keinBeleg: false,
