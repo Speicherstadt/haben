@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ANGEBOT_PLATZHALTER, BELEG_PLATZHALTER, RECHNUNG_PLATZHALTER } from "./beleg-platzhalter.ts";
 import { FOOTER_PLACEHOLDER_SPECS, FOOTER_PLACEHOLDERS } from "./footer-template.ts";
-import { MAIL_PLATZHALTER } from "./mail-templates.ts";
+import { MAIL_PLACEHOLDERS } from "./mail-templates.ts";
 import { pickPlaceholders, placeholderNames, unknownPlaceholders } from "./placeholders.ts";
 
 describe("Platzhalter im Text", () => {
@@ -28,8 +28,8 @@ describe("Mengen der Felder", () => {
   });
 
   it("Mails: Angebot ohne {art}, Mahnung mit {stufe} und {frist}", () => {
-    expect(Object.keys(MAIL_PLATZHALTER.angebot)).not.toContain("art");
-    expect(Object.keys(MAIL_PLATZHALTER.mahnung)).toEqual(expect.arrayContaining(["stufe", "frist", "betrag"]));
+    expect(Object.keys(MAIL_PLACEHOLDERS.angebot)).not.toContain("art");
+    expect(Object.keys(MAIL_PLACEHOLDERS.mahnung)).toEqual(expect.arrayContaining(["stufe", "frist", "betrag"]));
   });
 
   it("die Fußzeile beschreibt jeden ihrer Platzhalter", () => {

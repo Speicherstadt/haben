@@ -5,6 +5,7 @@ import { FORMAT_LABEL, FORMATS } from "../../lib/invoice.ts";
 import { placeholderGroups } from "../../lib/placeholders.ts";
 import { useBereichAktiv } from "../../lib/use-bereich.ts";
 import { Field } from "../Field.tsx";
+import { BELEG_NAMEN } from "../beleg-platzhalter-werte.ts";
 import { PlaceholderField } from "../PlaceholderField.tsx";
 import { SkontoFields, type SkontoRow } from "../SkontoFields.tsx";
 
@@ -44,11 +45,12 @@ export function RechnungenAngebote({ company, skontoRows, onSkonto }: { company:
       <PlaceholderField
         label="Zahlungssatz auf Rechnungen"
         placeholders={RECHNUNG}
+        known={BELEG_NAMEN}
         hint="Steht unter der Summe; Skonto folgt dahinter. Lastschrift und „bereits bezahlt“ haben eigene Sätze."
       >
         {(control) => <textarea {...control} rows={2} name="zahlungssatz" defaultValue={company.zahlungssatz || SATZ_VORGABE.rechnung} maxLength={MAX_SATZ} />}
       </PlaceholderField>
-      <PlaceholderField label="Schlusssatz auf Angeboten" placeholders={ANGEBOT} hint="Steht unter der Summe.">
+      <PlaceholderField label="Schlusssatz auf Angeboten" placeholders={ANGEBOT} known={BELEG_NAMEN} hint="Steht unter der Summe.">
         {(control) => (
           <textarea {...control} rows={2} name="schlusssatzAngebot" defaultValue={company.schlusssatzAngebot || SATZ_VORGABE.angebot} maxLength={MAX_SATZ} />
         )}

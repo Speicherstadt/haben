@@ -20,7 +20,7 @@ export interface FieldControlProps {
  * beim Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit. className und style
  * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
  * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
- * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`.
+ * sie finden, etwa `PlaceholderField`, dessen Menü und Liste nach „{“ in das Feld schreiben.
  */
 export function Field({
   label,

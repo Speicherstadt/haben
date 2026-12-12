@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PlaceholderGroup, PlaceholderItem } from "../lib/placeholders.ts";
+import { ButtonTip } from "./ButtonTip.tsx";
 import { Icon } from "./Icon.tsx";
 import { useSchwebendeLage } from "./MoreActionsMenu.tsx";
 import { useSheet } from "./OptionSheet.tsx";
@@ -66,6 +67,7 @@ export function PlaceholderMenu({ name, groups, onPick }: { name: string; groups
           {"{ }"}
         </span>
         <span className="placeholder-trigger-text">Platzhalter</span>
+        <ButtonTip>{`Platzhalter für ${name}`}</ButtonTip>
       </button>
       {open && (
         <div
@@ -99,6 +101,7 @@ export function PlaceholderMenu({ name, groups, onPick }: { name: string; groups
                 open={!drill && group === index}
                 drill={drill}
                 onOpen={openGroup}
+                onNoRoom={m.noRoom}
                 onPick={pick}
               />
             ))
@@ -117,7 +120,10 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const drill = useSheet();
+  const sheet = useSheet();
+  // Passt ein Untermenü weder rechts noch links neben das Menü, wechselt das Menü die Ebene wie am Handy
+  const [eng, setEng] = useState(false);
+  const drill = sheet || eng;
   const nested = groups.length > 1;
   const [group, setGroup] = useState<number | null>(null);
   const lage = useSchwebendeLage(open, trigger, menu, drill ? group : null);
@@ -125,6 +131,7 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
   const close = (focusTrigger: boolean) => {
     setOpen(false);
     setGroup(null);
+    setEng(false);
     if (focusTrigger) trigger.current?.focus();
   };
 
@@ -136,9 +143,19 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
       if (container.current?.contains(event.target as Node)) return;
       setOpen(false);
       setGroup(null);
+      setEng(false);
+    };
+    // Ein Untermenü misst nur beim Öffnen; nach dem Ändern der Fenstergröße stünde es falsch, also zu
+    const resize = () => {
+      setGroup(null);
+      setEng(false);
     };
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    window.addEventListener("resize", resize);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", resize);
+    };
   }, [open, focusLast]);
 
   // Fokus, der erst nach dem Wechsel der Ebene ein Ziel hat; der Punkt, der ihn hatte, ist dann schon fort
@@ -149,9 +166,21 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
   });
 
   /** Gruppe öffnen; mit der Tastatur steht der Fokus danach auf ihrem ersten Platzhalter (am Handy nach „Zurück“) */
+  const byKey = useRef(false);
   const openGroup = (index: number, focus: boolean) => {
+    byKey.current = focus;
     setGroup(index);
     if (focus) focusNext.current = () => itemsOf(document.getElementById(subId(menuId, index)) ?? menu.current)[drill ? 1 : 0]?.focus();
+  };
+
+  /**
+   * Das Untermenü passt nicht ins Fenster: Das Menü wechselt künftig die Ebene. Mit Klick oder Taste geöffnet, steht die
+   * Gruppe gleich als Ebene da, der Fokus auf ihrem ersten Platzhalter; beim Überfahren bleibt das Menü, wie es ist.
+   */
+  const noRoom = () => {
+    setEng(true);
+    if (!byKey.current) return setGroup(null);
+    focusNext.current = () => itemsOf(menu.current)[1]?.focus();
   };
 
   const back = (index: number) => {
@@ -190,6 +219,7 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
     lage,
     onKeyDown,
     openGroup,
+    noRoom,
     back,
     pick: (key: string) => {
       close(false);
@@ -260,11 +290,12 @@ function GroupItem(props: {
   open: boolean;
   drill: boolean;
   onOpen: (index: number, focus: boolean) => void;
+  onNoRoom: () => void;
   onPick: (key: string) => void;
 }) {
-  const { id, subId, index, group, open, drill, onOpen, onPick } = props;
+  const { id, subId, index, group, open, drill, onOpen, onNoRoom, onPick } = props;
   const sub = useRef<HTMLDivElement>(null);
-  const { side, shift } = useFlyoutPlacement(open, sub);
+  const { side, shift } = useFlyoutPlacement(open, sub, onNoRoom);
   return (
     <div role="none" className="placeholder-group" onMouseEnter={drill ? undefined : () => onOpen(index, false)}>
       <button
@@ -301,16 +332,20 @@ function GroupItem(props: {
 
 /**
  * Das Untermenü steht rechts neben dem Menü, links, wenn es rechts nicht ins Fenster passt; reicht es unten aus dem
- * Fenster, rückt es so weit nach oben, wie es geht
+ * Fenster, rückt es so weit nach oben, wie es geht. Passt es auf keiner Seite, meldet es `noRoom`.
  */
-function useFlyoutPlacement(open: boolean, sub: React.RefObject<HTMLDivElement | null>): { side: "rechts" | "links"; shift: number } {
+function useFlyoutPlacement(open: boolean, sub: React.RefObject<HTMLDivElement | null>, noRoom: () => void): { side: "rechts" | "links"; shift: number } {
   const [placement, setPlacement] = useState<{ side: "rechts" | "links"; shift: number }>({ side: "rechts", shift: 0 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: einmal je Öffnen messen; `noRoom` ist bei jedem Rendern neu
   useLayoutEffect(() => {
     const flyout = sub.current;
     const item = flyout?.parentElement?.getBoundingClientRect();
     const parent = flyout?.parentElement?.closest('[role="menu"]')?.getBoundingClientRect();
     if (!open || !flyout || !item || !parent) return;
-    const side = parent.right + 8 + flyout.offsetWidth > document.documentElement.clientWidth - 8 ? "links" : "rechts";
+    const width = flyout.offsetWidth + 16;
+    const rightFits = parent.right + width <= document.documentElement.clientWidth;
+    if (!rightFits && parent.left - width < 0) return noRoom();
+    const side = rightFits ? "rechts" : "links";
     const overflow = item.top - 4 + flyout.offsetHeight - (window.innerHeight - 8);
     setPlacement({ side, shift: Math.max(0, Math.min(overflow, item.top - 4 - 8)) });
   }, [open, sub]);

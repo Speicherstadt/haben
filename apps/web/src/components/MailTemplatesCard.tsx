@@ -1,7 +1,7 @@
 import {
   MAIL_DEFAULT_CHOICE_NAME,
   MAIL_LANGUAGES,
-  MAIL_PLATZHALTER,
+  MAIL_PLACEHOLDERS,
   MAIL_TEMPLATE_KINDS,
   MAX_NAMED_MAIL_TEMPLATES,
   mailTemplateFallback,
@@ -25,16 +25,16 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { Optionsfelder } from "./Optionsfelder.tsx";
-import { PlaceholderField } from "./PlaceholderField.tsx";
+import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 import { Select } from "./Select.tsx";
 
 type Data = Awaited<ReturnType<typeof getMailSettings>>;
 
 /** Platzhalter in Betreff und Text je Gruppe der Art; ohne Werte, denn die Vorlage gilt für jeden Versand */
 const PLACEHOLDERS = {
-  rechnung: placeholderGroups(MAIL_PLATZHALTER.rechnung),
-  angebot: placeholderGroups(MAIL_PLATZHALTER.angebot),
-  mahnung: placeholderGroups(MAIL_PLATZHALTER.mahnung),
+  rechnung: placeholderGroups(MAIL_PLACEHOLDERS.rechnung),
+  angebot: placeholderGroups(MAIL_PLACEHOLDERS.angebot),
+  mahnung: placeholderGroups(MAIL_PLACEHOLDERS.mahnung),
 };
 const placeholdersFor = (kind: MailTemplateKind) => PLACEHOLDERS[MAIL_TEMPLATE_KINDS[kind].group];
 
@@ -316,7 +316,9 @@ function DefaultFields({
   return (
     <>
       <PlaceholderField label="Betreff" hint={hint("subject")} placeholders={placeholdersFor(kind)} value={value.subject}>
-        {(control) => <input {...control} value={value.subject} onChange={(e) => set("subject", e.target.value)} placeholder={fallback("subject").text} />}
+        {(control) => (
+          <input {...asCombobox(control)} value={value.subject} onChange={(e) => set("subject", e.target.value)} placeholder={fallback("subject").text} />
+        )}
       </PlaceholderField>
       <PlaceholderField label="Text" hint={hint("body")} placeholders={placeholdersFor(kind)} value={value.body}>
         {(control) => <textarea {...control} value={value.body} onChange={(e) => set("body", e.target.value)} rows={6} placeholder={fallback("body").text} />}
@@ -350,7 +352,9 @@ function NamedFields({
         placeholders={placeholdersFor(template.kind)}
         value={template.subject}
       >
-        {(control) => <input {...control} value={template.subject} onChange={(e) => onChange({ subject: e.target.value })} placeholder={standard.subject} />}
+        {(control) => (
+          <input {...asCombobox(control)} value={template.subject} onChange={(e) => onChange({ subject: e.target.value })} placeholder={standard.subject} />
+        )}
       </PlaceholderField>
       <PlaceholderField
         label="Text"

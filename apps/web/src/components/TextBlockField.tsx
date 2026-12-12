@@ -43,6 +43,7 @@ export function TextBlockField({
   placeholder,
   hint,
   placeholders = [],
+  known,
 }: {
   label: string;
   kind: TextBlockOption["kind"];
@@ -55,6 +56,8 @@ export function TextBlockField({
   hint?: string;
   /** Platzhalter wie {nummer}, die der Beleg ersetzt: Knopf am Feldnamen und Liste nach „{“ (PlaceholderField) */
   placeholders?: readonly PlaceholderGroup[];
+  /** Was die Ersetzung darüber hinaus kennt (PlaceholderField) */
+  known?: readonly string[];
 }) {
   const { customer, general, other } = blocksFor(blocks, kind, contactId);
   const any = customer.length + general.length + other.length > 0;
@@ -67,7 +70,7 @@ export function TextBlockField({
     .map((gruppe) => ({ ...gruppe, options: gruppe.options.map((b) => ({ value: b.id, label: b.name })) }));
   return (
     <div className="field-group">
-      <PlaceholderField label={label} hint={hint} value={value} placeholders={placeholders}>
+      <PlaceholderField label={label} hint={hint} value={value} placeholders={placeholders} known={known}>
         {(control) => <FormattedTextarea {...control} value={value} onChange={(e) => onChange(e.target.value)} maxLength={2000} placeholder={placeholder} />}
       </PlaceholderField>
       {any && (

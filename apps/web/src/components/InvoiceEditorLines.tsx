@@ -14,7 +14,7 @@ import { RemoveButton } from "./LineHeader.tsx";
 import { LineRows } from "./LineRows.tsx";
 import { TextBlockField } from "./TextBlockField.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
-import { belegPlatzhalter } from "./beleg-platzhalter-werte.ts";
+import { BELEG_NAMEN, belegPlatzhalter } from "./beleg-platzhalter-werte.ts";
 
 // Karte „Positionen“: Einleitung, je Zeile eine Position, Gesamtrabatt und Hinweis
 
@@ -195,6 +195,7 @@ function BelegText({ editor, art, offen, onOeffnen }: { editor: InvoiceEditorMod
       blocks={textBlocks}
       contactId={contactId || null}
       placeholders={editable ? belegPlatzhalter(editor, firma) : []}
+      known={BELEG_NAMEN}
     />
   );
 }

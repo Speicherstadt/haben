@@ -86,7 +86,7 @@ So setzt du einen ein:
 
 - **{ } Platzhalter** rechts über dem Feld öffnet die Platzhalter, die dieses Feld kennt, nach Gruppen. Im Beleg steht neben jedem sein Wert, etwa die Fälligkeit, ohne Wert „noch leer“. Ein Klick setzt ihn an die Stelle, an der du zuletzt im Feld warst.
 - Tippst du `{`, erscheint dieselbe Liste an der Schreibmarke. Weitere Buchstaben filtern, `Enter` oder `Tab` setzt ein und schließt die Klammer, `Esc` lässt das Getippte stehen.
-- Steht im Text ein Platzhalter, den das Feld nicht kennt, nennt ihn ein Hinweis unter dem Feld. Speichern kannst du trotzdem.
+- Einen Platzhalter, den das Feld nicht kennt, nennt ein Hinweis unter dem Feld. Haben lässt ihn als Text stehen, speichern kannst du trotzdem.
 
 | Platzhalter | Wert | gilt in |
 | --- | --- | --- |
@@ -102,4 +102,4 @@ So setzt du einen ein:
 | `{zahlbar}` | „, zahlbar bis zum …“ samt Skontofristen bei Rechnungen mit positivem Betrag und Zahlungsart Überweisung; bei Lastschrift und „Bereits bezahlt“ leer | E-Mail |
 | `{stufe}`, `{frist}` | Mahnstufe und neue Zahlungsfrist (nur Mahnungen) | E-Mail |
 
-Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Ein unbekannter Platzhalter bleibt stehen, so fällt ein Tippfehler in der Vorschau auf. Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene. Im Zahlungssatz aus den [Firmendaten](einrichtung.md#firmendaten) gelten die Platzhalter für den Belegtext.
+Beispiel: „Bitte überweisen Sie {betrag} bis zum {faellig} auf das Konto {iban}.“ Kopien und die Rechnung aus einem Angebot übernehmen die Platzhalter, nicht die Werte. [Wiederkehrende Rechnungen](rechnungen.md#wiederkehrende-rechnungen) haben zusätzlich eigene. Im Zahlungssatz aus den [Firmendaten](einrichtung.md#firmendaten) gelten die Platzhalter für den Belegtext.

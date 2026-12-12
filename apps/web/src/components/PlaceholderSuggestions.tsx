@@ -85,8 +85,11 @@ export function useBraceSuggestions({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!open || !session) return;
+    // Während einer Eingabe mit IME gehören Enter und Pfeile der Komposition
+    if (!open || !session || event.nativeEvent.isComposing) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    // Umschalt+Tab geht wie sonst zurück, meist zum Knopf „Platzhalter“; die Liste schließt dabei ohne Einfügen
+    if (event.key === "Tab" && event.shiftKey) return setSession(null);
     if (step) setSession({ ...session, active: (session.active + step + hits.length) % hits.length });
     else if (event.key === "Enter" || event.key === "Tab") commit(hits[session.active]);
     else if (event.key === "Escape") setSession(null);
@@ -114,12 +117,14 @@ export function useBraceSuggestions({
 
 export type BraceSuggestions = ReturnType<typeof useBraceSuggestions>;
 
+/** Ansage der Treffer für die Live-Region am Feld; leer, solange die Liste zu ist */
+export const suggestionCount = (state: BraceSuggestions) => (!state.open ? "" : state.hits.length === 1 ? "1 Platzhalter" : `${state.hits.length} Platzhalter`);
+
 /** Die Treffer an der Klammer, als Popover in der obersten Ebene wie die Liste der Combobox (OptionList) */
 export function PlaceholderSuggestions({ state }: { state: BraceSuggestions }) {
   const { session, hits, listId } = state;
   if (!session) return null;
   const byKey = new Map(hits.map((hit) => [hit.key, hit]));
-  const count = hits.length === 1 ? "1 Platzhalter" : `${hits.length} Platzhalter`;
   return (
     <span className="placeholder-anchor" style={{ left: session.anchor.left, top: session.anchor.top, height: session.anchor.height }}>
       <OptionList
@@ -136,11 +141,6 @@ export function PlaceholderSuggestions({ state }: { state: BraceSuggestions }) {
           return hit && <PlaceholderLine item={hit} group={hit.group} />;
         }}
         onOutOfView={state.close}
-        notes={
-          <span role="status" className="visually-hidden">
-            {count}
-          </span>
-        }
       />
     </span>
   );

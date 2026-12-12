@@ -3,7 +3,7 @@ import { type CSSProperties, type FormEvent, type ReactNode, useEffect, useId, u
 import { insertPlaceholder, type PlaceholderEdit, type PlaceholderGroup, placeholderKeys, unknownPlaceholderHint } from "../lib/placeholders.ts";
 import { type FieldControlProps, Field } from "./Field.tsx";
 import { PlaceholderMenu } from "./PlaceholderMenu.tsx";
-import { PlaceholderSuggestions, useBraceSuggestions } from "./PlaceholderSuggestions.tsx";
+import { PlaceholderSuggestions, suggestionCount, useBraceSuggestions } from "./PlaceholderSuggestions.tsx";
 
 /** Was das Feld bekommt: Name, Hinweis und Fehler wie bei `Field`, dazu die Liste nach „{“ (Combobox mit Liste) */
 export interface PlaceholderControlProps extends FieldControlProps {
@@ -15,10 +15,20 @@ export interface PlaceholderControlProps extends FieldControlProps {
 type TextField = HTMLTextAreaElement | HTMLInputElement;
 
 /**
- * Text an der Stelle einsetzen wie getippt: execCommand hält Strg+Z und löst das Eingabeereignis aus, auf das React und
- * unkontrollierte Formulare hören. Danach steht die Schreibmarke hinter dem Eingefügten.
+ * Für ein einzeiliges Feld: Mit der Liste nach „{“ ist es eine Combobox, die meldet, ob die Liste offen ist. Ein
+ * mehrzeiliges Feld bleibt Textfeld (die Rolle „combobox“ gibt es nur für einzeilige Eingaben).
  */
-export function replaceInField(field: TextField, edit: PlaceholderEdit): void {
+export function asCombobox(control: PlaceholderControlProps) {
+  return { ...control, role: "combobox", "aria-expanded": control["aria-controls"] !== undefined } as const;
+}
+
+/**
+ * Text an der Stelle einsetzen wie getippt: execCommand hält Strg+Z und löst das Eingabeereignis aus, auf das React und
+ * unkontrollierte Formulare hören. Danach steht die Schreibmarke hinter dem Eingefügten. Passt der Text nicht mehr unter
+ * `maxLength`, bleibt das Feld unverändert (false): Der Browser schnitte den Platzhalter sonst ab, etwa auf ein „{“.
+ */
+export function replaceInField(field: TextField, edit: PlaceholderEdit): boolean {
+  if (field.maxLength >= 0 && field.value.length - (edit.to - edit.from) + edit.insert.length > field.maxLength) return false;
   field.focus();
   field.setSelectionRange(edit.from, edit.to);
   if (!document.execCommand("insertText", false, edit.insert)) {
@@ -26,6 +36,7 @@ export function replaceInField(field: TextField, edit: PlaceholderEdit): void {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   }
   field.setSelectionRange(edit.caret, edit.caret);
+  return true;
 }
 
 /**
@@ -47,6 +58,7 @@ export function PlaceholderField({
   className,
   style,
   warnUnknown = true,
+  known,
   children,
 }: {
   /** Feldname; der Knopf heißt danach „Platzhalter für …“ */
@@ -61,10 +73,16 @@ export function PlaceholderField({
   style?: CSSProperties;
   /** Aus, wo das Feld unbekannte Platzhalter schon als Fehler meldet (eigene Fußzeile) */
   warnUnknown?: boolean;
+  /**
+   * Namen, die die Ersetzung hier kennt, auch wenn das Menü sie nicht anbietet: In der Rechnung setzt sie {gueltig} leer
+   * ein, statt es stehen zu lassen. Ohne Angabe die aus `placeholders`.
+   */
+  known?: readonly string[];
   children: (control: PlaceholderControlProps) => ReactNode;
 }) {
   const id = useId();
   const [typed, setTyped] = useState<string | null>(null);
+  const [tooLong, setTooLong] = useState<string | null>(null);
   const touched = useRef(false);
   const field = () => document.getElementById(id) as TextField | null;
   const suggest = useBraceSuggestions({ placeholders, field, apply: (edit) => applyEdit(edit) });
@@ -74,12 +92,15 @@ export function PlaceholderField({
     if (value === undefined) setTyped(field()?.value ?? null);
   }, []);
   const text = value ?? typed ?? "";
-  const unknown = warnUnknown ? unknownPlaceholderHint(unknownPlaceholders(text, placeholderKeys(placeholders))) : null;
+  // Ohne eigene Menge kennt das Feld noch keine Platzhalter; dann warnt es auch vor keinem
+  const unknown = warnUnknown && placeholders.length > 0 ? unknownPlaceholderHint(unknownPlaceholders(text, known ?? placeholderKeys(placeholders))) : null;
 
   function applyEdit(edit: PlaceholderEdit) {
     const element = field();
     if (!element) return;
-    replaceInField(element, edit);
+    const fits = replaceInField(element, edit);
+    setTooLong(fits ? null : `{${edit.insert.slice(1, -1)}} passt nicht mehr, das Feld hat höchstens ${element.maxLength} Zeichen.`);
+    if (!fits) element.focus();
     touched.current = true;
   }
 
@@ -102,6 +123,7 @@ export function PlaceholderField({
       onInput={(event: FormEvent<HTMLDivElement>) => {
         if (!fromField(event)) return;
         setTyped((event.target as TextField).value);
+        setTooLong(null);
         suggest.onInput(event.nativeEvent as InputEvent);
       }}
       onFocus={(event) => {
@@ -116,10 +138,11 @@ export function PlaceholderField({
         label={label}
         labelEnd={placeholders.length > 0 && <PlaceholderMenu name={label} groups={placeholders} onPick={pick} />}
         hint={
-          hint || unknown ? (
+          hint || unknown || tooLong ? (
             <>
               {hint}
               {unknown && <span className="placeholder-unknown">{unknown}</span>}
+              {tooLong && <span className="placeholder-unknown">{tooLong}</span>}
             </>
           ) : undefined
         }
@@ -132,6 +155,10 @@ export function PlaceholderField({
           <>
             {children({ ...control, "aria-autocomplete": "list", "aria-controls": suggest.controls, "aria-activedescendant": suggest.activeId })}
             {suggest.open && <PlaceholderSuggestions state={suggest} />}
+            {/* Die Region steht von Anfang an, damit Screenreader die Trefferzahl ansagen, sobald sie sich ändert */}
+            <span role="status" className="visually-hidden">
+              {suggestionCount(suggest)}
+            </span>
           </>
         )}
       </Field>

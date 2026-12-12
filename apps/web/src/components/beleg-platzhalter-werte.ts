@@ -1,23 +1,27 @@
-import { ANGEBOT_PLATZHALTER, formatCurrency, gruppierteIban, RECHNUNG_PLATZHALTER } from "@haben/core";
+import { ANGEBOT_PLATZHALTER, BELEG_PLATZHALTER, gruppierteIban, RECHNUNG_PLATZHALTER } from "@haben/core";
+import { invoiceKindTitle, texts } from "@haben/dokumente/i18n";
 import { type PlaceholderGroup, placeholderGroups } from "../lib/placeholders.ts";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
-/** Datum wie auf dem Blatt (texts().date in packages/dokumente) */
-const datum = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
+/** Alle Namen, die die Ersetzung im Beleg kennt: Was nur das Angebot hat, setzt sie in der Rechnung leer ein und umgekehrt */
+export const BELEG_NAMEN = Object.keys(BELEG_PLATZHALTER);
 
 /**
  * Platzhalter für Kopf- und Fußtext mit ihren Werten im Editor, so wie Vorschau und Festschreiben sie setzen
- * (rechnungsWerte und angebotsWerte in server/modules/rechnungen/beleg-platzhalter.ts). Was der Editor nicht kennt, etwa
- * die BIC oder die IBAN ohne gewähltes Zahlungskonto, bleibt ohne Wert; das Menü zeigt dann nur den Namen.
+ * (rechnungsWerte und angebotsWerte in server/modules/rechnungen/beleg-platzhalter.ts): in der Sprache und Währung des
+ * Belegs. Was der Editor nicht kennt, etwa die BIC oder die IBAN ohne gewähltes Zahlungskonto, bleibt ohne Wert; das Menü
+ * zeigt dann nur den Namen.
  */
 export function belegPlatzhalter(editor: InvoiceEditorModel, firma: string | null): PlaceholderGroup[] {
   const { quote, serviceFrom: von, serviceTo: bis } = editor;
+  const t = texts(editor.language, editor.currencyCode);
+  const datum = (iso: string) => (iso ? t.date(iso) : "");
   const konto = editor.bankverbindungen.find((b) => b.id === editor.bankverbindungId);
   const values: Record<string, string | undefined> = {
-    art: editor.title,
+    art: editor.kind === "angebot" ? t.titles.angebot : invoiceKindTitle(t, { kind: editor.kind, variant: editor.variant }),
     nummer: editor.nextNumber,
     datum: datum(editor.issueDate),
-    betrag: formatCurrency(editor.previewGross, editor.currencyCode),
+    betrag: t.money(editor.previewGross),
     faellig: datum(editor.dueDate),
     gueltig: datum(editor.validUntil),
     leistungszeitraum: von && bis && von !== bis ? `${datum(von)} – ${datum(bis)}` : datum(von || bis),

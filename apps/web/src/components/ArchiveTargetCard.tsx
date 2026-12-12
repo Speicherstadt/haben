@@ -10,7 +10,7 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { PlaceholderField } from "./PlaceholderField.tsx";
+import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 
 type Data = Awaited<ReturnType<typeof archiveTargetOverview>>;
 
@@ -148,7 +148,7 @@ function ExtraFields({ fields, onChange, platzhalter }: { fields: Extra[]; onCha
           </Field>
           <PlaceholderField label={`Feld ${index + 1}: Wert`} placeholders={placeholders} value={field.value} style={{ flex: "2 1 220px" }}>
             {(control) => (
-              <input {...control} value={field.value} placeholder="{art} {nummer}" onChange={(e) => update(field.key, { value: e.target.value })} />
+              <input {...asCombobox(control)} value={field.value} placeholder="{art} {nummer}" onChange={(e) => update(field.key, { value: e.target.value })} />
             )}
           </PlaceholderField>
           <button

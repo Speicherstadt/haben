@@ -35,7 +35,7 @@ export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
  */
 const BELEG = "Beleg";
 const PARTEIEN = "Kunde und Firma";
-const RECHNUNG_MAIL_PLATZHALTER = {
+const RECHNUNG_MAIL_PLACEHOLDERS = {
   art: { label: "Art des Belegs", group: BELEG, description: "Rechnung, Abschlagsrechnung, Stornorechnung …" },
   nummer: { label: "Nummer", group: BELEG },
   datum: { label: "Rechnungsdatum", group: BELEG },
@@ -50,8 +50,8 @@ const RECHNUNG_MAIL_PLATZHALTER = {
   firma: { label: "Dein Firmenname", group: PARTEIEN },
 } as const satisfies PlaceholderCatalog;
 
-export const MAIL_PLATZHALTER = {
-  rechnung: RECHNUNG_MAIL_PLATZHALTER,
+export const MAIL_PLACEHOLDERS = {
+  rechnung: RECHNUNG_MAIL_PLACEHOLDERS,
   angebot: {
     nummer: { label: "Nummer", group: BELEG },
     datum: { label: "Angebotsdatum", group: BELEG },
@@ -61,7 +61,7 @@ export const MAIL_PLATZHALTER = {
     firma: { label: "Dein Firmenname", group: PARTEIEN },
   },
   mahnung: {
-    ...RECHNUNG_MAIL_PLATZHALTER,
+    ...RECHNUNG_MAIL_PLACEHOLDERS,
     betrag: { label: "Offener Gesamtbetrag", group: BELEG },
     stufe: { label: "Mahnstufe", group: "Mahnung", description: "Zahlungserinnerung, 1. Mahnung oder Letzte Mahnung" },
     frist: { label: "Neue Zahlungsfrist", group: "Mahnung" },

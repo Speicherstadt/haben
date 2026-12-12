@@ -109,6 +109,48 @@ test("„{“ öffnet die Liste an der Schreibmarke: Tippen filtert, Pfeile wäh
   await feld.press("Tab");
   await expect(feld).toHaveValue("Summe {betrag} {nummer}");
   await expect(feld).toBeFocused();
+
+  // Umschalt+Tab geht zurück zum Knopf, ohne etwas einzusetzen
+  await feld.pressSequentially(" {nu");
+  await expect(liste).toBeVisible();
+  await feld.press("Shift+Tab");
+  await expect(liste).toBeHidden();
+  await expect(feld).toHaveValue("Summe {betrag} {nummer} {nu");
+  await expect(page.getByRole("button", { name: KNOPF })).toBeFocused();
+});
+
+test("Am Zeichenlimit setzt der Knopf nichts halb ein, sondern sagt, dass der Platzhalter nicht mehr passt", async ({ page }) => {
+  const feld = await fusstext(page, "x".repeat(1995));
+  await feld.focus();
+  await page.getByRole("button", { name: KNOPF }).click();
+  const menue = page.getByRole("menu", { name: KNOPF });
+  await menue.getByRole("menuitem", { name: /^Beleg/ }).click();
+  await page
+    .getByRole("menu", { name: "Beleg", exact: true })
+    .getByRole("menuitem", { name: /^\{nummer\}/ })
+    .click();
+  await expect(feld).toHaveValue("x".repeat(1995));
+  await expect(page.getByText("{nummer} passt nicht mehr, das Feld hat höchstens 2000 Zeichen.")).toBeVisible();
+  await feld.press("Backspace");
+  await expect(page.getByText(/passt nicht mehr/)).toHaveCount(0);
+});
+
+test("Knapp über der Handy-Breite bleibt jedes Menü im Fenster, notfalls mit Ebenenwechsel", async ({ page }) => {
+  for (const width of [660, 700, 760]) {
+    await page.setViewportSize({ width, height: 900 });
+    await fusstext(page, "Rechnung ");
+    await page.getByRole("button", { name: KNOPF }).click();
+    await page
+      .getByRole("menu", { name: KNOPF })
+      .getByRole("menuitem", { name: /^Beleg/ })
+      .click();
+    await expect(page.getByRole("menuitem", { name: /^\{nummer\}/ })).toBeVisible();
+    const menues = await page.getByRole("menu").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    for (const box of menues) {
+      expect(box.left, `links bei ${width} px`).toBeGreaterThanOrEqual(0);
+      expect(box.right, `rechts bei ${width} px`).toBeLessThanOrEqual(width);
+    }
+  }
 });
 
 test("Ein Platzhalter, den das Feld nicht kennt, steht als Hinweis unter dem Feld, ohne das Speichern zu sperren", async ({ page }) => {

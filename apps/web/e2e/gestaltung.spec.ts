@@ -635,11 +635,15 @@ test("Eine Fußzeile über 400 Zeichen meldet das verständlich auf Deutsch", as
   await warteAufHydrierung(page);
   const karte = page.getByRole("region", { name: "Fußzeile" });
   await karte.getByLabel("Eigene Fußzeile").check();
-  await karte.getByLabel("Spalte 1", { exact: true }).fill(`{steuernummer} ${"x".repeat(380)}`);
-  await karte.getByLabel("Spalte 1", { exact: true }).focus();
-  // Das maxLength des Felds wirkt nur beim Tippen: Die Platzhalter-Knöpfe kommen darüber hinweg
-  await platzhalter(karte, 1, "Bankverbindung", "kontoinhaber");
-  await platzhalter(karte, 1, "Bankverbindung", "kontoinhaber");
+  // Tippen und der Platzhalter-Knopf halten maxLength; ein Wert von außen (Skript, ältere Daten) nicht. Den setzt der Test
+  // am Feld vorbei, wie ihn React als Eingabe sieht, damit die Meldung des Servers geprüft bleibt.
+  await karte.getByLabel("Spalte 1", { exact: true }).evaluate(
+    (feld: HTMLTextAreaElement, text) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(feld, text);
+      feld.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    `{steuernummer} ${"x".repeat(400)}`,
+  );
   const speichern = karte.getByRole("button", { name: "Fußzeile speichern" });
   if (await speichern.isEnabled()) await speichern.click();
   const meldung = karte.locator(".banner-danger, [role=alert]").first();
@@ -956,7 +960,7 @@ test("Vorschau: Ein hoher Fuß deckt den Hinweis auf einem vollen Blatt nicht zu
   const spalte = Array.from({ length: 5 }, () => zeile).join("\n");
   await karte.getByLabel("Eigene Fußzeile").check();
   await karte.getByRole("button", { name: "4", exact: true }).click();
-  for (const nummer of [1, 2, 3]) await karte.getByLabel(`Spalte ${nummer}`).fill(spalte);
+  for (const nummer of [1, 2, 3]) await karte.getByLabel(`Spalte ${nummer}`, { exact: true }).fill(spalte);
   await karte.getByLabel("Spalte 4", { exact: true }).fill("{steuernummer}");
   await karte.getByRole("button", { name: "Fußzeile speichern" }).click();
   await expect(karte.getByRole("status").last()).toContainText("Fußzeile gespeichert");
