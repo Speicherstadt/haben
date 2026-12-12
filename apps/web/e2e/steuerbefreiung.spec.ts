@@ -12,7 +12,7 @@ import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /** Name der Befreiungsvorschrift in der Auswahl, nach ihrem Schlüssel */
-const BEFREIUNG: Record<string, string> = { "14a": "Heilbehandlung", "21": "Unterricht und Bildung" };
+const BEFREIUNG = { "14a": "Heilbehandlung", "21": "Unterricht und Bildung" } as const;
 
 /** Ein Handy mit Touch und ohne Maus: `hover: none` wie auf echten Geräten */
 const MOBILE_CONTEXT = { viewport: HANDY, isMobile: true, hasTouch: true };
