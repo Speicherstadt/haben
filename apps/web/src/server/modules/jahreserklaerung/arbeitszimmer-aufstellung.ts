@@ -1,0 +1,189 @@
+import {
+  arbeitszimmerAufstellung,
+  EXPENSE_CATEGORIES,
+  flaechenSatz,
+  type ArbeitszimmerAufstellung,
+  type AufstellungKostenzeile,
+  type AufstellungPauschale,
+  type AufstellungZeitraum,
+  pauschaleMonateAusDetails,
+  zeitraeumeAusMonaten,
+} from "@haben/core";
+import { buildArbeitszimmerAufstellungPdf } from "@haben/dokumente";
+import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
+import { euerYear } from "./annual.ts";
+
+/*
+ * Jahresaufstellung des häuslichen Arbeitszimmers (#2934, Plan Fassung 2): der Abruf an der Anlage EÜR.
+ *
+ * Die Beträge kommen je Buchungszeile aus dem Journal (`journal_lines`), dort stimmt das Vorzeichen auch bei einem Storno;
+ * eine Pauschalenbuchung auf demselben Konto (4288/6348) zählt nicht als Aufwand, sondern ist der andere Weg. Fläche und
+ * Bezeichnung stehen in `document_splits`: Die Entnahme einer Position trägt `allocation` und verweist über `parent_id`
+ * auf ihre Ausgangsposition (docs/adr/positionen-allocation.md). Zeiträume kommen aus `details.monate` der gebuchten
+ * Pauschale, ohne Buchung gilt „Jahr“ (#2934, Empfehlung 2). Nachgerechnet wird nichts: Die Zeilen sind die gebuchten
+ * Beträge, die Pauschale ist die gebuchte, und der Abgleich gegen `figures.arbeitszimmer` steht als Hinweis auf dem Blatt,
+ * wenn er nicht aufgeht.
+ */
+
+/** Die Konten des häuslichen Arbeitszimmers, SKR03 und SKR04 (kontenplan.ts); ein Jahr ist in einem Kontenrahmen gebucht */
+const KONTEN = [EXPENSE_CATEGORIES.arbeitszimmer.SKR03, EXPENSE_CATEGORIES.arbeitszimmer.SKR04];
+
+/** Das Konto, auf dem die Aufwendungen des Arbeitszimmers stehen, in der Anlage EÜR (euer-felder.ts) */
+const KENNZAHL = "E6003101";
+
+interface Beleg {
+  supplierName: string;
+  invoiceNumber: string;
+  net: number;
+  tax: number;
+  privat: number;
+  flaeche: AufstellungKostenzeile["flaeche"];
+  beschreibung: string;
+}
+
+/** Tausendstel (Fläche wie gespeichert) in Quadratmetern, zwei Nachkommastellen */
+const quadratmeter = (milli: number) => Math.round(milli / 10) / 100;
+
+/** Fläche einer Entnahme in Quadratmetern und Hundertsteln Prozent, wie sie am Beleg steht */
+function flaecheAus(allocation: unknown): AufstellungKostenzeile["flaeche"] {
+  if (!allocation || typeof allocation !== "object") return null;
+  const a = allocation as { kind?: string; business?: number; total?: number };
+  if (a.kind !== "area" || typeof a.business !== "number" || typeof a.total !== "number" || a.total <= 0) return null;
+  return {
+    arbeitszimmer: quadratmeter(a.business),
+    wohnung: quadratmeter(a.total),
+    prozent: flaechenSatz({ business: a.business, total: a.total }).betrieblich,
+  };
+}
+
+/** Bezeichnung, Beträge und Fläche der Belege dieses Jahres; ein Eintrag je Beleg */
+async function belege(ids: readonly string[], q: Db | Tx): Promise<Map<string, Beleg>> {
+  const result = new Map<string, Beleg>();
+  if (ids.length === 0) return result;
+  const d = schema.documents;
+  const s = schema.documentSplits;
+  const docs = await q
+    .select({ id: d.id, supplierName: d.supplierName, invoiceNumber: d.invoiceNumber })
+    .from(d)
+    .where(inArray(d.id, [...ids]));
+  const zeilen = await q
+    .select({
+      id: s.id,
+      documentId: s.documentId,
+      category: s.category,
+      description: s.description,
+      net: s.net,
+      tax: s.tax,
+      parentId: s.parentId,
+      allocation: s.allocation,
+    })
+    .from(s)
+    .where(inArray(s.documentId, [...ids]));
+  for (const doc of docs) {
+    const positionen = zeilen.filter((z) => z.documentId === doc.id && z.category === "arbeitszimmer");
+    if (positionen.length === 0) continue;
+    const entnahmen = zeilen.filter((z) => z.parentId !== null && positionen.some((p) => p.id === z.parentId) && z.allocation !== null);
+    // Eine Fläche je Beleg: Zwei Räume an einem Beleg lassen sich nicht auf eine Zeile zurückführen
+    const flaechen = [...new Set(entnahmen.map((z) => JSON.stringify(z.allocation)))];
+    result.set(doc.id, {
+      supplierName: doc.supplierName,
+      invoiceNumber: doc.invoiceNumber,
+      net: positionen.reduce((summe, z) => summe + z.net, 0),
+      tax: positionen.reduce((summe, z) => summe + z.tax, 0),
+      privat: entnahmen.reduce((summe, z) => summe + z.net, 0),
+      flaeche: flaechen.length === 1 ? flaecheAus(entnahmen[0]!.allocation) : null,
+      beschreibung: positionen.map((z) => z.description).find((text) => text.trim() !== "") ?? "",
+    });
+  }
+  return result;
+}
+
+/** Die gebuchte Jahrespauschale des Jahres nach Storno: Betrag und Monate, oder null ohne Buchung */
+async function pauschaleImJahr(year: number, q: Db | Tx): Promise<AufstellungPauschale | null> {
+  const p = schema.pauschalen;
+  const rows = await q
+    .select({ id: p.id, amount: p.amount, details: p.details, reversesId: p.reversesId })
+    .from(p)
+    .where(and(eq(p.art, "arbeitszimmer"), gte(p.date, `${year}-01-01`), lt(p.date, `${year + 1}-01-01`)));
+  const aufgehoben = new Set(rows.flatMap((r) => (r.reversesId ? [r.reversesId] : [])));
+  const aktiv = rows.filter((r) => !r.reversesId && !aufgehoben.has(r.id));
+  if (aktiv.length === 0) return null;
+  const monate = [...new Set(aktiv.flatMap((r) => pauschaleMonateAusDetails(r.details)))].sort((a, b) => a - b);
+  return { betrag: aktiv.reduce((summe, r) => summe + r.amount, 0), monate };
+}
+
+/** Eine Zeile je Buchungszeile des Arbeitszimmer-Kontos; Pauschalenbuchungen zählen nicht als Aufwand */
+async function kostenzeilen(year: number, q: Db | Tx): Promise<AufstellungKostenzeile[]> {
+  const e = schema.journalEntries;
+  const l = schema.journalLines;
+  const rows = await q
+    .select({ date: e.date, sourceType: e.sourceType, sourceId: e.sourceId, account: l.account, debit: l.debit, credit: l.credit })
+    .from(l)
+    .innerJoin(e, eq(l.entryId, e.id))
+    .where(and(gte(e.date, `${year}-01-01`), lt(e.date, `${year + 1}-01-01`), inArray(l.account, KONTEN), ne(e.sourceType, "eroeffnung")))
+    .orderBy(e.date);
+  // Der Beleg und die Pauschale stehen auf demselben Konto; die Herkunft hält sie auseinander (#2391)
+  const belegZeilen = rows.filter((r) => r.sourceType !== "pauschale" && r.sourceType !== "pauschaleArbeitszimmer");
+  const belegVon = await belege(
+    belegZeilen.filter((r) => r.sourceType === "document").map((r) => r.sourceId),
+    q,
+  );
+  return belegZeilen.map((r) => {
+    const betrieblich = r.debit - r.credit;
+    const beleg = r.sourceType === "document" ? belegVon.get(r.sourceId) : undefined;
+    // Ein Storno ist eine eigene Buchung mit getauschten Seiten; die Entnahme dazu trägt dasselbe Vorzeichen
+    const vorzeichen = Math.sign(betrieblich);
+    return {
+      bezeichnung: beleg?.beschreibung || beleg?.supplierName || "Aufwendungen für das häusliche Arbeitszimmer",
+      beleg: beleg?.invoiceNumber || null,
+      datum: r.date,
+      netto: beleg?.net ?? betrieblich,
+      steuer: beleg?.tax ?? 0,
+      betrieblich,
+      privat: vorzeichen * Math.abs(beleg?.privat ?? 0),
+      konto: r.account,
+      zeile: KENNZAHL,
+      flaeche: beleg?.flaeche ?? null,
+    };
+  });
+}
+
+/** Hinweis, wenn die gebuchten Zeilen und die Anlage EÜR auseinanderliegen (etwa ein Beleg auf Ziel, der noch offen ist) */
+async function abgleichHinweis(year: number, kosten: readonly AufstellungKostenzeile[], pauschale: AufstellungPauschale | null): Promise<string | null> {
+  const euer = await euerYear(year);
+  const kostenSumme = kosten.reduce((summe, z) => summe + z.betrieblich, 0);
+  // figures.arbeitszimmer trägt die Belege UND die Jahrespauschale (annual.ts); erst ohne die Pauschale ist es der Vergleich
+  const erwartet = (euer.figures.arbeitszimmer ?? 0) - euer.jahrespauschale;
+  if (kostenSumme === erwartet && (pauschale?.betrag ?? 0) === euer.jahrespauschale) return null;
+  const text = (cents: number) => `${(cents / 100).toFixed(2).replace(".", ",")} €`;
+  return `Abgleich mit der Anlage EÜR: Die Zeilen dieses Blattes ergeben ${text(kostenSumme)}, die Zeile E6003101 ohne Jahrespauschale ${text(erwartet)}. Eine Differenz entsteht durch Belege, die erst mit der Zahlung zählen (§ 11 EStG), oder durch Buchungen, die keinem Beleg zugeordnet sind.`;
+}
+
+/**
+ * Die Aufstellung eines Jahres, oder null, wenn das Jahr weder Aufwendungen noch eine Jahrespauschale auf dem Arbeitszimmer
+ * hat. Das Tor ist die Datenlage, nicht die Rechtsform: Belege mit Fläche gibt es auch in der GbR.
+ */
+export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db): Promise<ArbeitszimmerAufstellung | null> {
+  const [kosten, pauschale] = await Promise.all([kostenzeilen(year, q), pauschaleImJahr(year, q)]);
+  if (kosten.length === 0 && pauschale === null) return null;
+  const zeitraeume: AufstellungZeitraum[] = zeitraeumeAusMonaten(pauschale?.monate ?? []);
+  const aufstellung = arbeitszimmerAufstellung({ jahr: year, zeitraeume, kosten, pauschale });
+  const hinweis = await abgleichHinweis(year, kosten, pauschale);
+  if (hinweis) aufstellung.hinweise.push(hinweis);
+  return aufstellung;
+}
+
+export interface ArbeitszimmerAufstellungDatei {
+  pdf: Uint8Array;
+  filename: string;
+}
+
+/** Die Aufstellung als PDF/A-3b; `stand` ist das Datum der Fußzeile und des Zeitstempels */
+export async function arbeitszimmerAufstellungDatei(year: number, stand: string, q: Db | Tx = db): Promise<ArbeitszimmerAufstellungDatei | null> {
+  const aufstellung = await arbeitszimmerAufstellungJahr(year, q);
+  if (!aufstellung) return null;
+  const firma = await loadCompany(q);
+  return { pdf: buildArbeitszimmerAufstellungPdf(aufstellung, firma.name, stand), filename: `Jahresaufstellung-Arbeitszimmer-${year}.pdf` };
+}
