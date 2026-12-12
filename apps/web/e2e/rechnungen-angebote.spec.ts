@@ -998,7 +998,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/heißt schon die Vorgabe/);
   await vorlagen.getByLabel("Name").fill("Wartung");
-  await vorlagen.getByLabel("Text", { exact: true }).fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
+  await vorlagen.getByLabel("Text", { exact: true }).fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{absender}\n{firma}");
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
   // Mit gewählter weiterer Vorlage: keine axe-Verstöße
@@ -1025,6 +1025,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await expect(vorlage).toHaveText("Standard");
   await pickOption(vorlage, "Wartung");
   await expect(formular.getByLabel("Text", { exact: true })).toHaveValue(/anbei Rechnung \d{4}-\d{3}\. Die nächste Wartung ist im Januar\./);
+  await expect(formular.getByLabel("Text", { exact: true })).toHaveValue(/Max Mustermann\nMustermann IT · Max Mustermann$/);
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
   await formular.getByLabel("Betreff", { exact: true }).fill("Wartung Januar");
   await vorlage.click();
