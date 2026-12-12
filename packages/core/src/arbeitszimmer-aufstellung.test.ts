@@ -77,7 +77,10 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       zeitraeume: [{ von: 1, bis: 12, monate: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }],
-      kosten: [zeile({ bezeichnung: "Zimmer vorn", flaeche: flaeche(14_770, 80_420, 1_837) }), zeile({ bezeichnung: "Kammer hinten", flaeche: flaeche(6_000, 80_420, 746) })],
+      kosten: [
+        zeile({ bezeichnung: "Zimmer vorn", flaeche: flaeche(14_770, 80_420, 1_837) }),
+        zeile({ bezeichnung: "Kammer hinten", flaeche: flaeche(6_000, 80_420, 746) }),
+      ],
       pauschale: null,
     });
     expect(a.zeitraeume[0]!.zeilen.map((z) => z.flaeche?.prozent)).toEqual([1_837, 746]);
