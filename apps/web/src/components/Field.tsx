@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { eingabeFehler, FELD_GUELTIG, fehlerNachEreignis } from "../lib/felder-pruefen.ts";
+import { type Eingabe, eingabeFehler, FELD_GUELTIG, fehlerNachEreignis } from "../lib/felder-pruefen.ts";
 
 /** Gehört aufs Eingabefeld, damit Feldname, Hinweis und Fehler mit ihm verbunden sind */
 export interface FieldControlProps {
@@ -102,13 +102,17 @@ export function useConstraintError(wrapper: RefObject<HTMLElement | null>, field
   useEffect(() => {
     const element = wrapper.current;
     if (!element) return;
+    // Das Eingabefeld, dessen Regel zuletzt gemeldet hat: nur seine Ereignisse ändern die Meldung
+    const gemeldet: { feld: Eingabe | null } = { feld: null };
     const onInvalid = (event: Event) => {
       const control = event.target;
-      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)
+      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) {
+        gemeldet.feld = control;
         setError(eingabeFehler(control, name.current(element)));
+      }
     };
     const onValid = () => setError(null);
-    const onInput = (event: Event) => setError((previous) => fehlerNachEreignis(previous, event.target, name.current(element)));
+    const onInput = (event: Event) => setError((previous) => fehlerNachEreignis(previous, event.target, gemeldet.feld, name.current(element)));
     const events = ["input", "change", "focusout"] as const;
     element.addEventListener("invalid", onInvalid, true);
     element.addEventListener(FELD_GUELTIG, onValid, true);
