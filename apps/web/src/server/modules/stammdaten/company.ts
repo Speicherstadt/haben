@@ -17,6 +17,7 @@ import {
   type Versteuerung,
   inBasisPoints,
   inCents,
+  isKapitalgesellschaft,
   type Cents,
 } from "@haben/core";
 import { and, desc, eq, gte, lt, lte, min, sql } from "drizzle-orm";
@@ -229,6 +230,17 @@ export function missingCompanyFields(company: Company): Exclude<CompanyField, "e
   return felder;
 }
 
+/**
+ * Leere Felder, die erst die Jahreserklärung braucht: Einkunftsart für die Anlage EÜR (nicht bei GmbH und UG) und Art
+ * des Betriebs, bei GmbH und UG der Gegenstand des Unternehmens für die Gewerbesteuererklärung.
+ */
+export function missingAnnualFields(company: Company): CompanyField[] {
+  return [
+    ...(company.einkunftsart || isKapitalgesellschaft(company.rechtsform) ? [] : ["einkunftsart" as const]),
+    ...(company.taetigkeit.trim() ? [] : ["taetigkeit" as const]),
+  ];
+}
+
 /** Was an einer eingetragenen Steuernummer nicht stimmt; null, solange sie fehlt oder das Bundesland fehlt */
 export function taxNumberIssue(company: Company): string | null {
   if (!company.steuernummer || !company.bundesland) return null;
@@ -264,7 +276,7 @@ export function companyIssueSentences(company: Company, weitere: CompanyField[] 
   return [...(felder.length > 0 ? [missingSentence(felder)] : []), ...(fehler ? [`Steuernummer in den Firmendaten: ${fehler}`] : [])];
 }
 
-/** „In den Firmendaten fehlen Name, Anschrift und Steuernummer.“ */
+/** „In den Firmendaten fehlen Firmenname, Anschrift und Steuernummer.“ */
 function missingSentence(felder: string[]): string {
   return `In den Firmendaten ${felder.length === 1 ? "fehlt" : "fehlen"} ${joinWithAnd(felder)}.`;
 }

@@ -11,13 +11,23 @@ const FELDNAMEN: Record<CompanyField, string[]> = {
   taetigkeit: ["taetigkeit"],
 };
 
-/** Setzt den Fokus ins erste leere Feld der Angabe; das Formular scrollt es dabei ins Bild */
-function insFeld(form: HTMLFormElement | null, feld: CompanyField) {
-  const felder = FELDNAMEN[feld].flatMap((name) => {
+/** Bedienbare Felder einer Angabe; ein verstecktes oder gesperrtes zählt nicht (Bundesland aus der Steuernummer) */
+function felderVon(form: HTMLFormElement | null, feld: CompanyField): (HTMLInputElement | HTMLSelectElement)[] {
+  return FELDNAMEN[feld].flatMap((name) => {
     const element = form?.elements.namedItem(name);
-    return element instanceof HTMLInputElement || element instanceof HTMLSelectElement ? [element] : [];
+    const bedienbar = (element instanceof HTMLInputElement && element.type !== "hidden") || element instanceof HTMLSelectElement;
+    return bedienbar && !element.disabled ? [element] : [];
   });
-  (felder.find((element) => element.value.trim() === "") ?? felder[0])?.focus();
+}
+
+/**
+ * Setzt den Fokus ins erste leere Feld der Angabe; das Formular scrollt es dabei ins Bild. Geht das Feld nicht, etwa das
+ * Bundesland, das die Steuernummer festlegt, geht der Fokus in die Steuernummer.
+ */
+function insFeld(form: HTMLFormElement | null, feld: CompanyField) {
+  const felder = felderVon(form, feld);
+  const ziel = felder.find((element) => element.value.trim() === "") ?? felder[0] ?? felderVon(form, "steuernummer")[0];
+  ziel?.focus();
 }
 
 /**

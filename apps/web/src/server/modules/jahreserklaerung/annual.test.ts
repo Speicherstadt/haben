@@ -500,11 +500,11 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const overview = await annual.annualOverview(2025, TODAY);
     const firma = (issues: { bereich?: string; text: string }[]) => issues.filter((i) => i.bereich === "firma");
     expect(firma(overview.ust.issues)).toEqual([
-      { tone: "fehler", text: "In den Firmendaten fehlen Name, Anschrift, Bundesland und Steuernummer.", link: "/einstellungen", bereich: "firma" },
+      { tone: "fehler", text: "In den Firmendaten fehlen Firmenname, Anschrift, Bundesland und Steuernummer.", link: "/einstellungen", bereich: "firma" },
     ]);
     // Die Anlage EÜR nennt Einkunftsart und Art des Betriebs im selben Satz
     expect(firma(overview.euer.issues).map((i) => i.text)).toEqual([
-      "In den Firmendaten fehlen Name, Anschrift, Bundesland, Steuernummer, Einkunftsart und Art des Betriebs.",
+      "In den Firmendaten fehlen Firmenname, Anschrift, Bundesland, Steuernummer, Einkunftsart und Art des Betriebs.",
     ]);
     // Eine Steuernummer, die nicht passt, ist kein leeres Feld: ein eigener Satz mit dem Grund
     const company = { ...(await loadCompany()), name: "Muster", strasse: "Weg 1", plz: "20095", ort: "Hamburg", bundesland: "HH" as const, steuernummer: "1" };

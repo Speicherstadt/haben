@@ -43,7 +43,15 @@ import {
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
-import { companyIssueSentences, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company, type CompanyField } from "../stammdaten/index.ts";
+import {
+  companyIssueSentences,
+  kleinunternehmerForYear,
+  missingAnnualFields,
+  loadCompany,
+  versteuerungForYear,
+  type Company,
+  type CompanyField,
+} from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import {
@@ -488,15 +496,10 @@ export async function euerYear(year: number): Promise<EuerYear> {
 
 /**
  * Was in den Firmendaten fehlt, als ein Hinweis mit Link in die Firmendaten statt einer Zeile je Feld. `weitere`: Felder,
- * die nur diese Erklärung braucht (euerCompanyFields).
+ * die nur diese Erklärung braucht (missingAnnualFields).
  */
 export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
   return companyIssueSentences(company, weitere).map((text) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma" }));
-}
-
-/** Leere Felder der Firmendaten, die nur die Anlage EÜR braucht */
-export function euerCompanyFields(company: Company): CompanyField[] {
-  return [...(company.einkunftsart ? [] : ["einkunftsart" as const]), ...(company.taetigkeit.trim() ? [] : ["taetigkeit" as const])];
 }
 
 export function euerIssues(data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
@@ -692,7 +695,7 @@ export async function annualOverview(year: number, today: string) {
     euer: {
       ...euer,
       issues: [
-        ...base(euerCompanyFields(company)),
+        ...base(missingAnnualFields(company)),
         ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
         ...abweichungHinweis("euer", euerZeilen, euerVermerk),
       ],
@@ -804,7 +807,7 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
   const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(data as EuerYear);
-  const firma = companyDataIssues(company, form === "euer" ? euerCompanyFields(company) : []);
+  const firma = companyDataIssues(company, form === "euer" ? missingAnnualFields(company) : []);
   const issues = [...yearIssues(year, today), ...firma, ...formIssues].filter((i) => i.tone === "fehler");
   if (issues.length > 0) throw new AnnualError(issues.map((i) => i.text).join(" "));
   return { company, data };

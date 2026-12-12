@@ -68,6 +68,13 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await go("/einstellungen");
 
   const firma = page.getByRole("form", { name: "Firmendaten" });
+  // Ein Hinweis nennt, was ELSTER fehlt; jeder Feldname springt ins Feld, bei der Anschrift ins erste leere
+  const luecken = firma.locator(".banner", { hasText: "Für ELSTER fehlen noch" });
+  await expect(luecken).toContainText("Firmenname, Anschrift, Bundesland");
+  await luecken.getByRole("button", { name: "Steuernummer" }).click();
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeFocused();
+  await luecken.getByRole("button", { name: "Anschrift" }).click();
+  await expect(firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer")).toBeFocused();
   await firma.getByLabel("Name", { exact: true }).fill("Nordlicht Software GmbH");
   await firma.getByLabel("E-Mail", { exact: true }).fill("rechnung@nordlicht.example");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer").fill("Hafenallee 3");
@@ -78,6 +85,9 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await firma.getByLabel(/^Steuernummer/).fill("60/145/12347");
   await expect(firma.getByLabel(/^Steuernummer/)).toHaveValue("60 145 12347");
   await expect(firma.getByLabel("Finanzamt", { exact: true })).toHaveValue("Finanzamt Bremen");
+  // Das Bundesland legt jetzt die Steuernummer fest; der Sprung geht deshalb in die Steuernummer statt ins Leere
+  await luecken.getByRole("button", { name: "Bundesland" }).click();
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeFocused();
   await expect(firma.getByLabel("Finanzamt", { exact: true })).toBeDisabled();
   await firma.getByLabel("IBAN").fill("DE89370400440532013000");
   await firma.getByLabel("Rechtsform").selectOption("gmbh");

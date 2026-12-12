@@ -6,6 +6,7 @@ import { applyPublishedRates, wartendeKurse } from "../modules/belege/index.ts";
 import { applyPublishedRatesToDrafts, saveNumberFormats } from "../modules/rechnungen/index.ts";
 import {
   companySchema,
+  missingAnnualFields,
   missingCompanyFields,
   deleteExchangeRate,
   letterIssues,
@@ -32,8 +33,8 @@ export const getCompany = createServerFn({ method: "GET" })
     const company = await loadCompany();
     return {
       company,
-      // Was ELSTER braucht: leere Felder und eine Steuernummer, die nicht passt (Hinweis über den Firmendaten)
-      missingFields: missingCompanyFields(company),
+      // Was ELSTER braucht: leere Felder, auch die der Jahreserklärung, und eine Steuernummer, die nicht passt (Hinweis über den Firmendaten)
+      missingFields: [...missingCompanyFields(company), ...missingAnnualFields(company)],
       taxNumberIssue: taxNumberIssue(company),
       letterIssues: letterIssues(company),
       locks: await settingsLocks(today()),

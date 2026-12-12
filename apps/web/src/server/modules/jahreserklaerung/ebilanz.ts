@@ -48,6 +48,8 @@ export class EbilanzSubmitError extends UserError {}
 export interface EbilanzHinweis {
   tone: "fehler" | "hinweis";
   text: string;
+  /** Fehlende Firmendaten führen in die Einstellungen, Bereich Firma */
+  companyData?: true;
 }
 
 export interface EbilanzDaten {
@@ -218,7 +220,7 @@ async function ebilanzIssues(year: number, today: string, company: Company): Pro
   const abschluss = await jahresabschluss(year, today);
   const taxonomie = ebilanzTaxonomie(year);
   const base: EbilanzHinweis[] = [
-    ...companyIssueSentences(company).map((text) => ({ tone: "fehler" as const, text })),
+    ...companyIssueSentences(company).map((text) => ({ tone: "fehler" as const, text, companyData: true as const })),
     ...(ericKennt(`Bilanz_${taxonomie}`)
       ? []
       : [

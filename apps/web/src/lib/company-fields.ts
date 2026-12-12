@@ -1,9 +1,10 @@
 /**
- * Felder der Firmendaten, die eine Erklärung an das Finanzamt braucht, mit dem Namen über dem Feld in den Einstellungen.
+ * Felder der Firmendaten, die eine Erklärung an das Finanzamt braucht, so benannt wie über dem Feld in den Einstellungen.
  * Der Server nennt sie im Hinweis „In den Firmendaten fehlen …“, die Firmendaten springen damit ins Feld.
  */
 export const COMPANY_FIELD_LABEL = {
-  name: "Name",
+  // Neutral: Über dem Feld steht „Name“ oder beim e.K. „Firma laut Handelsregister“
+  name: "Firmenname",
   anschrift: "Anschrift",
   bundesland: "Bundesland",
   steuernummer: "Steuernummer",
