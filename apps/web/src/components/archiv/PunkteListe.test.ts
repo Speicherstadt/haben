@@ -34,3 +34,13 @@ describe("fehlerPunkte", () => {
     ]);
   });
 });
+
+describe("PunkteListe mit gekürzten Punkten", () => {
+  it("verspricht nicht alle, wenn der Server nur die ersten liefert (120 Hinweise, 50 mitgeliefert)", () => {
+    const punkte = Array.from({ length: 50 }, (_, i) => ({ key: `h${i}`, text: `Hinweis ${i + 1}` }));
+    const html = renderToStaticMarkup(createElement(PunkteListe, { titel: "120 Hinweise zum DATEV-Export", noun: "Hinweise", punkte, gesamt: 120 }));
+    expect(html).toContain("Haben nennt die ersten 50.");
+    expect(html).toMatch(/>Alle 50 gezeigten Hinweise<\/button>/);
+    expect(html).not.toContain(">Alle 50 Hinweise<");
+  });
+});

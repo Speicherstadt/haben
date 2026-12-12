@@ -207,7 +207,7 @@ Gibt es für ein Jahr keine Belege, rechnet Haben die Summen näherungsweise aus
 
 ### Umsatzsteuer je Monat
 
-In jeder Karte eines Jahres klappt **Umsatzsteuer je Monat** die Kennzahlen je Monat auf, gerechnet aus den Belegen. Wie die Steuerarten des alten Programms auf die Kennzahlen kommen, steht auf seiner Seite.
+Hat ein Jahr Belege, klappt in seiner Karte **Umsatzsteuer je Monat** die Kennzahlen je Monat auf, gerechnet aus diesen Belegen. Wie die Steuerarten des alten Programms auf die Kennzahlen kommen, steht auf seiner Seite.
 
 | Spalte | Inhalt |
 | --- | --- |

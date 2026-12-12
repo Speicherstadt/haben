@@ -47,15 +47,26 @@ export function TrimmedList<T>({ items, renderItem, noun, title }: { items: read
       if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-trimmed="${anchor}"]`)?.focus();
     });
   }
+  const restId = useId();
   return (
     <>
       {mode === "all" ? items.map(renderItem) : items.slice(0, LEADING).map(renderItem)}
-      {mode === "inline" && <InlineRest rest={items.slice(LEADING)} renderItem={renderItem} open={restOpen} onOpen={setRestOpen} anchor={anchor} />}
-      {mode === "dialog" && (
-        <button type="button" className="link-button trimmed-all" aria-haspopup="dialog" data-trimmed={anchor} onClick={() => setDialogOpen(true)}>
-          Alle {items.length} {noun}
+      {/* Ein Knopf für „n weitere“ und „Alle n …“ an derselben Stelle: Wächst die Liste über 20 (ein Abruf läuft), bleibt
+          es dasselbe Element, und der Fokus darauf geht nicht verloren */}
+      {mode !== "all" && (
+        <button
+          type="button"
+          className={mode === "inline" ? "trimmed-more" : "link-button trimmed-all"}
+          data-trimmed={anchor}
+          aria-expanded={mode === "inline" ? restOpen : undefined}
+          aria-controls={mode === "inline" ? restId : undefined}
+          aria-haspopup={mode === "dialog" ? "dialog" : undefined}
+          onClick={() => (mode === "inline" ? setRestOpen(!restOpen) : setDialogOpen(true))}
+        >
+          {mode === "inline" ? `${items.length - LEADING} weitere` : `Alle ${items.length} ${noun}`}
         </button>
       )}
+      {mode === "inline" && <InlineRest id={restId} rest={items.slice(LEADING)} renderItem={renderItem} open={restOpen} onOpen={setRestOpen} />}
       {/* Immer an derselben Stelle: Fällt die Liste bei offenem Dialog unter 21 (Aufgabe darin erledigt), bleibt er offen, bis
           ihn jemand schließt, statt samt Fokus aus dem Dokument zu fallen */}
       <FormDialog open={dialogOpen} title={title} onClose={closeDialog}>
@@ -73,25 +84,23 @@ export function TrimmedList<T>({ items, renderItem, noun, title }: { items: read
 }
 
 /**
- * Der Rest unter „n weitere“. Zugeklappt steht er als `hidden="until-found"` im Dokument: Die Suche der Seite findet ihn
+ * Der Rest unter „n weitere“ (der Knopf steht in `TrimmedList`). Zugeklappt steht er als `hidden="until-found"` im Dokument: Die Suche der Seite findet ihn
  * und klappt ihn auf (`beforematch`), wie einen Abschnitt zum Aufklappen. Der Server liefert ein schlichtes `hidden`,
  * React kennt den Wert `until-found` noch nicht; nach dem Laden setzt ihn der Effekt.
  */
 function InlineRest<T>({
+  id,
   rest,
   renderItem,
   open,
   onOpen,
-  anchor,
 }: {
+  id: string;
   rest: readonly T[];
   renderItem: (item: T) => ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
-  /** Ziel für den Fokus, wenn der Dialog ohne Auslöser schließt */
-  anchor: string;
 }) {
-  const restId = useId();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = ref.current;
@@ -102,13 +111,8 @@ function InlineRest<T>({
     return () => element.removeEventListener("beforematch", found);
   }, [open, onOpen]);
   return (
-    <>
-      <button type="button" className="trimmed-more" data-trimmed={anchor} aria-expanded={open} aria-controls={restId} onClick={() => onOpen(!open)}>
-        {rest.length} weitere
-      </button>
-      <div ref={ref} id={restId} className="trimmed-rest" hidden={!open}>
-        {rest.map(renderItem)}
-      </div>
-    </>
+    <div ref={ref} id={id} className="trimmed-rest" hidden={!open}>
+      {rest.map(renderItem)}
+    </div>
   );
 }

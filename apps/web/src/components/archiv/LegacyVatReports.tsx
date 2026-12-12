@@ -82,9 +82,9 @@ function Kennzahlen({ row }: { row: Row }) {
   return (
     <>
       <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
-        {row.kennzahlen.length} Kennzahlen
+        {row.kennzahlen.length === 1 ? "1 Kennzahl" : `${row.kennzahlen.length} Kennzahlen`}
       </button>
-      <FormDialog open={offen} title={`Voranmeldung ${zeitraum(row)}`} onClose={() => setOffen(false)}>
+      <FormDialog open={offen} title={`Voranmeldung ${zeitraum(row)}${row.corrected ? ", berichtigt" : ""}`} onClose={() => setOffen(false)}>
         <form method="dialog" className="stack">
           <dl className="vat-report-values">
             {row.kennzahlen.map((k) => (

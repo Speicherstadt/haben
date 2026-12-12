@@ -1019,8 +1019,9 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
   await expect(page.getByText("Abgelehnt", { exact: true })).toBeVisible();
   const attempts = page.getByRole("region", { name: "PDF-Abrufprotokoll" });
   // Je Versuch eine Zeile, der Rohzustand im Dialog (#355)
-  await attempts.getByRole("button", { name: "Buchhaltungsversion 1.0" }).click();
-  const versuch = page.getByRole("dialog", { name: "Buchhaltungsversion 1.0" });
+  await expect(attempts).toContainText("Buchhaltungsversion 1.0");
+  await attempts.getByRole("button", { name: /^PDF-Abruf vom / }).click();
+  const versuch = page.getByRole("dialog", { name: /^PDF-Abruf vom / });
   await expect(versuch.locator("pre")).toContainText('"status": "300"');
   await versuch.getByRole("button", { name: "Schließen" }).click();
   await expect(versuch).toBeHidden();

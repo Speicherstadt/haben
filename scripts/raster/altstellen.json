@@ -149,7 +149,6 @@
   "apps/web/src/styles/archiv.css": {
     "gap: 10px": 1,
     "gap: 2px": 1,
-    "gap: 2px 16px": 1,
     "gap: 4px 10px": 1,
     "padding-bottom: 10px": 1,
     "padding: 6px 0": 1,

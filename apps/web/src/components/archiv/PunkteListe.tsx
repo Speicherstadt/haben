@@ -4,16 +4,20 @@ export type Punkt = { key: string; text: string };
 
 /**
  * Hinweise und nicht Übernommenes eines Umzugslaufs (#355): offen unter einer kleinen Überschrift statt zugeklappt hinter
- * einem `▶`, lange Listen gekürzt wie jede Liste (`TrimmedList`). Jeder Punkt ist eine Zeile Text.
+ * einem `▶`, lange Listen gekürzt wie jede Liste (`TrimmedList`). Jeder Punkt ist eine Zeile Text. `gesamt` ist die volle
+ * Zahl, wenn der Server nur die ersten Punkte mitliefert (Hinweise zum DATEV-Export, höchstens 50): Dann sagt die Liste
+ * das, statt mit „Alle 50 …“ unter „120 Hinweise“ Vollständigkeit zu versprechen.
  */
-export function PunkteListe({ titel, punkte, noun }: { titel: string; punkte: readonly Punkt[]; noun: string }) {
+export function PunkteListe({ titel, punkte, noun, gesamt = punkte.length }: { titel: string; punkte: readonly Punkt[]; noun: string; gesamt?: number }) {
   if (punkte.length === 0) return null;
+  const gekuerzt = gesamt > punkte.length;
   return (
     <div className="punkte-liste">
       <h3 className="punkte-titel">{titel}</h3>
+      {gekuerzt && <p className="punkte-zeile muted">Haben nennt die ersten {punkte.length}.</p>}
       <TrimmedList
         items={punkte}
-        noun={noun}
+        noun={gekuerzt ? `gezeigten ${noun}` : noun}
         title={titel}
         renderItem={(p) => (
           <p key={p.key} className="punkte-zeile">

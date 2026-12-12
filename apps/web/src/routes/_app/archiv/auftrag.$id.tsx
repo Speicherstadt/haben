@@ -8,8 +8,7 @@ import { getOrderDocument, uploadOrderPdf } from "../../../server/functions/arch
 import styles from "../../../styles/archiv.css?url";
 import { Field } from "../../../components/Field.tsx";
 import { FormDialog } from "../../../components/FormDialog.tsx";
-import { Status } from "../../../components/Status.tsx";
-import { TrimmedList } from "../../../components/TrimmedList.tsx";
+import { type HistoryEntry, HistoryList, outcomeStatus } from "../../../components/HistoryList.tsx";
 
 export const Route = createFileRoute("/_app/archiv/auftrag/$id")({
   loader: ({ params }) => getOrderDocument({ data: { id: params.id } }),
@@ -43,12 +42,8 @@ function OrderDocumentPage() {
       {attempts.length > 0 && (
         <section className="card" aria-labelledby="abrufprotokoll">
           <h2 id="abrufprotokoll">PDF-Abrufprotokoll</h2>
-          <TrimmedList
-            items={attempts}
-            noun="Versuche"
-            title="PDF-Abrufprotokoll"
-            renderItem={(attempt) => <Abrufversuch key={attempt.id} attempt={attempt} />}
-          />
+          {/* Wie jeder Verlauf (DESIGN.md, Verlauf): der neueste Versuch oben, der Rohzustand im Dialog */}
+          <HistoryList entries={[...attempts].reverse().map(abrufEintrag)} noun="Versuche" title="PDF-Abrufprotokoll" />
         </section>
       )}
     </>
@@ -181,34 +176,34 @@ function OrderFacts({ document }: { document: OrderDetail["document"] }) {
   );
 }
 
+type Abrufversuch = OrderDetail["attempts"][number];
+
+/** Ein Versuch, das PDF abzurufen, als Zeile im Verlauf: Ausgang und Zeitpunkt rechts, eine Meldung darunter */
+function abrufEintrag(attempt: Abrufversuch): HistoryEntry {
+  return {
+    id: attempt.id,
+    title: <Abrufzustand attempt={attempt} />,
+    facts: [`Buchhaltungsversion ${attempt.bookkeepingVersion}`],
+    error: attempt.error ? { message: attempt.error } : undefined,
+    status: outcomeStatus(!attempt.error, attempt.createdAt),
+  };
+}
+
 /**
- * Ein Versuch, das PDF abzurufen: eine Zeile mit der Buchhaltungsversion, rechts der Ausgang mit dem Zeitpunkt; Meldung und
- * Rohzustand vorher und nachher im Dialog (#355, wie der Verlauf im Finanzamt)
+ * Titel einer Zeile im Abrufprotokoll: öffnet den Rohzustand vorher und nachher im Dialog. Name und Titel nennen den
+ * Zeitpunkt, denn alle Versuche eines Kontos tragen dieselbe Buchhaltungsversion.
  */
-function Abrufversuch({ attempt }: { attempt: OrderDetail["attempts"][number] }) {
+function Abrufzustand({ attempt }: { attempt: Abrufversuch }) {
   const [offen, setOffen] = useState(false);
-  const titel = `Buchhaltungsversion ${attempt.bookkeepingVersion}`;
-  const ausgang = (edge: boolean) =>
-    attempt.error ? (
-      <Status tone="danger" emphasis="urgent" edge={edge} inline={!edge} detail={formatDateTime(attempt.createdAt)}>
-        Nicht übernommen
-      </Status>
-    ) : (
-      <Status tone="ok" edge={edge} inline={!edge} detail={formatDateTime(attempt.createdAt)}>
-        Übernommen
-      </Status>
-    );
+  const titel = `PDF-Abruf vom ${formatDateTime(attempt.createdAt)}`;
   return (
-    <div className="history-row verlauf-zeile">
-      <div className="verlauf-betreff">
-        <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
-          {titel}
-        </button>
-      </div>
-      {ausgang(true)}
+    <>
+      <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
+        {titel}
+      </button>
       <FormDialog open={offen} title={titel} onClose={() => setOffen(false)}>
         <form method="dialog" className="stack">
-          <p className="small muted verlauf-dialog-kopf">{ausgang(false)}</p>
+          <p className="small muted verlauf-dialog-kopf">Buchhaltungsversion {attempt.bookkeepingVersion}</p>
           {attempt.error && <p className="small verlauf-dialog-fehler">{attempt.error}</p>}
           <pre className="archive-proof">{attempt.states}</pre>
           <div className="actions">
@@ -218,6 +213,6 @@ function Abrufversuch({ attempt }: { attempt: OrderDetail["attempts"][number] })
           </div>
         </form>
       </FormDialog>
-    </div>
+    </>
   );
 }

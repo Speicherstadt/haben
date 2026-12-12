@@ -236,7 +236,12 @@ function ExportHinweise({ analysis }: { analysis: Analysis }) {
   if (analysis.hintCount === 0) return null;
   return (
     // Vor dem Übernehmen zu lesen: offen, lange Listen gekürzt (DESIGN.md, Aufklappen)
-    <PunkteListe titel={`${analysis.hintCount} Hinweise zum DATEV-Export`} noun="Hinweise" punkte={analysis.hints.map((hint) => ({ key: hint, text: hint }))} />
+    <PunkteListe
+      gesamt={analysis.hintCount}
+      titel={`${analysis.hintCount} Hinweise zum DATEV-Export`}
+      noun="Hinweise"
+      punkte={analysis.hints.map((hint) => ({ key: hint, text: hint }))}
+    />
   );
 }
 
