@@ -157,7 +157,8 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
       serviceFrom: invoice?.serviceFrom ?? null,
       // Aus der Rechnung wie auf ihr, nur Name und Anschrift von heute (deliveryNoteContent)
       seller: invoice?.seller ?? sellerFrom(await loadCompany(q)),
-      buyer: an.buyer,
+      // Beim Kunden der Rechnung ihr Käufer mit Ansprechpartner (#424), Name und Anschrift von heute (deliveryNoteContent)
+      buyer: draft.contactId && invoice?.contactId === draft.contactId ? invoice.buyer : an.buyer,
       contactId: draft.contactId,
       language: invoice?.language ?? an.language,
       groupedNumbering: invoice?.groupedNumbering ?? false,
