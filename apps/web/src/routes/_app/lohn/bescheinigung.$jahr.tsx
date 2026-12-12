@@ -16,6 +16,7 @@ import { JahrAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx"
 import { jahrSchritt, naheJahre } from "../../../lib/jahre.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { useElsterAuftrag } from "../../../lib/use-elster-auftrag.ts";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 import { ART, lstbHistory } from "./-bescheinigung-verlauf.ts";
 
@@ -286,7 +287,7 @@ function Vermerk({ data, m, art }: { data: Data; m: Mitarbeiter; art: "neu" | "k
     });
   }
   return (
-    <form className="stack" style={{ gap: 8 }} onSubmit={absenden} aria-label={`${titel}: ${m.name}`}>
+    <form noValidate className="stack" style={{ gap: 8 }} onSubmit={nachPruefung(absenden)} aria-label={`${titel}: ${m.name}`}>
       <h3 style={{ margin: 0 }}>{titel}</h3>
       <p className="small muted" style={{ margin: 0 }}>
         {art === "storno"

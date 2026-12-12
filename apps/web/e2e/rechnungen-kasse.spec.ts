@@ -46,6 +46,24 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
+test("Kassenbuch: leeres Pflichtfeld meldet sich am Feld, der Fokus steht dort, keine Blase des Browsers", async () => {
+  await go("/kasse");
+  const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });
+  const betrag = form.getByLabel("Betrag (€)");
+  await form.getByRole("button", { name: "Buchen" }).click();
+  await expect(betrag).toBeFocused();
+  await expect(betrag).toHaveAttribute("aria-invalid", "true");
+  await expect(betrag).toHaveAccessibleDescription("Betrag fehlt.");
+  // Für Screenreader bleibt das Feld Pflicht; prüfen tut das Formular, nicht der Browser
+  await expect(betrag).toHaveAttribute("required", "");
+  expect(await form.evaluate((f: HTMLFormElement) => f.noValidate)).toBe(true);
+  await expect(page.getByRole("status").filter({ hasText: "gebucht" })).toHaveCount(0);
+  // Die Meldung verschwindet, sobald die Angabe stimmt
+  await betrag.fill("50");
+  await expect(betrag).not.toHaveAttribute("aria-invalid");
+  await expect(form.getByText("Betrag fehlt.")).toHaveCount(0);
+});
+
 test("Kassenbuch: Einlage, Entnahme über Bestand abgelehnt, Storno", async () => {
   await go("/kasse");
   const form = page.getByRole("form", { name: "Kassenbuchung eintragen" });

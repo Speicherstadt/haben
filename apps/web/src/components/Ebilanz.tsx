@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import type { CompanyField } from "../lib/company-fields.ts";
 import { ELSTER_KIND_LABEL, elsterNotice } from "../lib/elster.ts";
 import { useAction } from "../lib/use-action.ts";
 import { submitEbilanzFn } from "../server/functions/abschluss.ts";
@@ -25,7 +26,7 @@ interface EbilanzEntry {
 export interface EbilanzData {
   /** HGB-Taxonomie des Wirtschaftsjahres, 6.9 oder 6.10 */
   taxonomie: string;
-  issues: { tone: "fehler" | "hinweis"; text: string; companyData?: true }[];
+  issues: { tone: "fehler" | "hinweis"; text: string; companyData?: true; feld?: CompanyField }[];
   history: EbilanzEntry[];
   sent: EbilanzEntry | null;
   iabBerichtigung?: boolean;
@@ -70,7 +71,7 @@ export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number;
                 {i.companyData && (
                   <>
                     {" "}
-                    <Link to="/einstellungen" search={{ bereich: "firma" }}>
+                    <Link to="/einstellungen" search={{ bereich: "firma", ...(i.feld && { feld: i.feld }) }}>
                       Zu den Firmendaten
                     </Link>
                   </>

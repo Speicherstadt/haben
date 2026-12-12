@@ -500,7 +500,13 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const overview = await annual.annualOverview(2025, TODAY);
     const firma = (issues: { bereich?: string; text: string }[]) => issues.filter((i) => i.bereich === "firma");
     expect(firma(overview.ust.issues)).toEqual([
-      { tone: "fehler", text: "In den Firmendaten fehlen Firmenname, Anschrift, Bundesland und Steuernummer.", link: "/einstellungen", bereich: "firma" },
+      {
+        tone: "fehler",
+        text: "In den Firmendaten fehlen Firmenname, Anschrift, Bundesland und Steuernummer.",
+        link: "/einstellungen",
+        bereich: "firma",
+        feld: "name",
+      },
     ]);
     // Die Anlage EÜR nennt Einkunftsart und Art des Betriebs im selben Satz
     expect(firma(overview.euer.issues).map((i) => i.text)).toEqual([
@@ -508,9 +514,10 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     ]);
     // Eine Steuernummer, die nicht passt, ist kein leeres Feld: ein eigener Satz mit dem Grund
     const company = { ...(await loadCompany()), name: "Muster", strasse: "Weg 1", plz: "20095", ort: "Hamburg", bundesland: "HH" as const, steuernummer: "1" };
-    expect(annual.companyDataIssues(company, ["einkunftsart"]).map((i) => i.text)).toEqual([
-      "In den Firmendaten fehlt Einkunftsart.",
-      expect.stringMatching(/^Steuernummer in den Firmendaten: /),
+    // Der Link springt ins erste leere Feld, bei der Steuernummer, die nicht passt, in sie
+    expect(annual.companyDataIssues(company, ["einkunftsart"]).map(({ text, feld }) => ({ text, feld }))).toEqual([
+      { text: "In den Firmendaten fehlt Einkunftsart.", feld: "einkunftsart" },
+      { text: expect.stringMatching(/^Steuernummer in den Firmendaten: /), feld: "steuernummer" },
     ]);
   });
 
@@ -949,7 +956,9 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const mein = await import("./mein-elster.ts");
     await sql`update company set einkunftsart = null, taxpayer = ${JSON.stringify({ a: { idnr: "86095742719", anrede: "Herrn", vorname: "Max", name: "Muster", geburtsdatum: "1985-04-12" } })}::jsonb`;
     const overview = await annual.annualOverview(2025, TODAY);
-    expect(overview.est!.issues.map((i) => i.text)).toEqual(["Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört."]);
+    expect(overview.est!.issues.map(({ text, feld }) => ({ text, feld }))).toEqual([
+      { text: "Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört.", feld: "einkunftsart" },
+    ]);
     await expect(mein.meinElsterWerte("est", 2025, TODAY)).rejects.toThrow(/Einkunftsart fehlt/);
   });
 
