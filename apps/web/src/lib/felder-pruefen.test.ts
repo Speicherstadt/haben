@@ -11,7 +11,7 @@ const feld = (regel: keyof ValidityState, eigenschaften: Partial<FeldRegeln> = {
 describe("eingabeFehler: Meldung am Feld statt Browser-Blase", () => {
   it.each([
     [feld("valueMissing"), "Erinnerungen an fehlt."],
-    [feld("valueMissing", { type: "checkbox" }), "Erinnerungen an muss angehakt sein."],
+    [feld("valueMissing", { type: "checkbox" }), "Erinnerungen an fehlt."],
     [feld("typeMismatch", { type: "email" }), "Erinnerungen an ist ungültig."],
     [feld("patternMismatch", { pattern: "#[0-9A-Fa-f]{6}" }), "Erinnerungen an ist ungültig."],
     [feld("tooShort", { minLength: 12 }), "Erinnerungen an muss mindestens 12 Zeichen lang sein."],
@@ -29,8 +29,17 @@ describe("eingabeFehler: Meldung am Feld statt Browser-Blase", () => {
     [feld("rangeOverflow", { type: "number", max: "1000000" }), "Geschäftsjahr darf höchstens 1.000.000 sein."],
     [feld("stepMismatch", { type: "number", step: "" }), "Geschäftsjahr muss eine ganze Zahl sein."],
     [feld("stepMismatch", { type: "number", step: "0.01" }), "Geschäftsjahr darf höchstens 2 Nachkommastellen haben."],
+    [feld("stepMismatch", { type: "number", step: "5" }), "Geschäftsjahr muss ein Vielfaches von 5 sein."],
   ])("Zahlen und Formen: %o → %s", (regeln, meldung) => {
     expect(eingabeFehler(regeln, "Geschäftsjahr")).toBe(meldung);
+  });
+
+  it.each([
+    [feld("rangeOverflow", { type: "date", max: "2026-12-12" }), "Leistungsdatum ist ungültig."],
+    [feld("rangeUnderflow", { type: "date", min: "2026-01-01" }), "Leistungsdatum ist ungültig."],
+    [feld("badInput", { type: "date" }), "Leistungsdatum ist ungültig."],
+  ])("Grenzen und Schritt als Zahl nur an Zahlenfeldern: %o → %s", (regeln, meldung) => {
+    expect(eingabeFehler(regeln, "Leistungsdatum")).toBe(meldung);
   });
 
   it("schweigt, wenn die Angabe stimmt", () => {

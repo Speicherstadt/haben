@@ -8,7 +8,6 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { saveDatevNumbersFn } from "../server/functions/datev-export.ts";
 import type { datevNumbers } from "../server/modules/auswertungen/index.ts";
 import { Field } from "./Field.tsx";
-import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 const QUARTALE = [
   ["Q1", "1. Quartal"],
@@ -35,7 +34,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
   const firstYear = Math.min(numbers.gebuchteJahre[0] ?? thisYear, savedAb ?? thisYear, thisYear);
   const abYears = Array.from({ length: thisYear + 2 - firstYear }, (_, i) => firstYear + i);
   const betroffen = personenkontenBetroffen(savedAb, ab, numbers.gebuchteJahre, thisYear);
-  const pruefung = useSubmitCheck({ bestaetigt: betroffen.length > 0 && !bestaetigt ? "Bestätigung fehlt." : null });
+  const pruefung = useSubmitCheck({ bestaetigt: betroffen.length > 0 && !bestaetigt ? "Bestätigung fehlt." : null }, { feldregeln: true });
 
   const filename = `EXTF_Buchungsstapel_${zeitraumKey ? `${year}-${zeitraumKey}` : year}.csv`;
   const downloadHref = zeitraumKey ? `/api/datev/${year}?zeitraum=${zeitraumKey}` : `/api/datev/${year}`;
@@ -62,7 +61,7 @@ export function DatevCard({ years, numbers }: { years: number[]; numbers: Awaite
   }
 
   return (
-    <form ref={pruefung.form} noValidate className="card" onSubmit={nachPruefung(onSubmit)} aria-labelledby="datev-heading">
+    <form ref={pruefung.form} noValidate className="card" onSubmit={onSubmit} aria-labelledby="datev-heading">
       <h2 id="datev-heading">DATEV-Export</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Alle Buchungen eines Jahres oder Zeitraums als DATEV-Buchungsstapel ({kontenrahmen || "SKR03/SKR04"}) für die Steuerberatung. Die Kontensalden stimmen

@@ -24,7 +24,7 @@ const toState = (templates: PlanTemplate[]): TemplateState[] => templates.map((t
 export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) {
   const router = useRouter();
   const save = useServerFn(savePlanTemplateSettings);
-  const { busy, notice, run } = useAction();
+  const { busy, notice, setNotice, run } = useAction();
   const [items, setItems] = useState(() => toState(templates));
   const parsed = items.map((item) => ({ name: item.name.trim(), ...parsePlanRows(item.rows) }));
   const valid = parsed.every((p) => p.valid && p.name !== "" && p.rows.length > 0);
@@ -32,6 +32,11 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Den Namen meldet sein Feld (required), die Zahlungen PaymentPlanFields; hier nur, was keine Zeile zeigt
+    if (!valid) {
+      setNotice({ tone: "danger", text: "Jede Vorlage braucht einen Namen und mindestens eine Zahlung mit Anteil." });
+      return;
+    }
     void run(async () => {
       await save({ data: parsed.map(({ name, rows }) => ({ name, rows })) });
       await router.invalidate();
@@ -51,7 +56,7 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
           <legend className="visually-hidden">Vorlage {index + 1}</legend>
           <div className="actions" style={{ alignItems: "end" }}>
             <Field label="Name der Vorlage" style={{ flex: "1 1 12em" }}>
-              {(control) => <input {...control} value={item.name} maxLength={60} onChange={(e) => update(item.key, { name: e.target.value })} />}
+              {(control) => <input {...control} value={item.name} maxLength={60} required onChange={(e) => update(item.key, { name: e.target.value })} />}
             </Field>
             <button type="button" className="btn btn-danger" onClick={() => setItems((prev) => prev.filter((i) => i.key !== item.key))}>
               Vorlage entfernen
@@ -72,7 +77,7 @@ export function PlanTemplatesCard({ templates }: { templates: PlanTemplate[] }) 
         </AddButton>
       )}
       <div className="actions" style={{ flexWrap: "wrap" }}>
-        <button type="submit" className="btn" disabled={busy || !valid}>
+        <button type="submit" className="btn" disabled={busy}>
           Vorlagen speichern
         </button>
       </div>

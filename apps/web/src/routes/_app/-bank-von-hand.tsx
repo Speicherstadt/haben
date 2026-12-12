@@ -75,14 +75,14 @@ function UmsatzEintragenDialog({
   const [id] = useState(() => crypto.randomUUID());
   const [kontoWahl, setKontoWahl] = useState(kontoId);
   const konto = konten.find((a) => a.id === kontoWahl) ?? konten[0]!;
-  const partner = useGbrPartnerFeld(vorlage && konto.purpose === "privat" ? partners : null);
+  const partner = useGbrPartnerFeld(vorlage && konto.purpose === "privat" ? partners : null, { feldregeln: true });
   const [richtung, setRichtung] = useState<Richtung>(vorlage && vorlage.amount > 0 ? "eingang" : "ausgang");
   const [fehler, setFehler] = useState<{ betrag?: string; server?: string }>({});
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!partner.check() || !event.currentTarget.reportValidity()) return;
+    if (!partner.check()) return;
     const form = new FormData(event.currentTarget);
     const betrag = parseEuro(String(form.get("betrag")));
     if (betrag === null || betrag <= 0) return setFehler({ betrag: amountError("den Betrag ohne Vorzeichen", 119_00) });

@@ -2,7 +2,7 @@ import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
 
 /** Was der Browser an Regeln kennt: Eingabe, Auswahl, Textbereich */
-type Eingabe = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+export type Eingabe = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 // Punkte erst ab fünf Stellen: „2020“ als Jahr, „10.000“ als Betrag
 const zahl = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 20, useGrouping: "min2" });
@@ -28,47 +28,84 @@ export interface FeldRegeln {
 export function eingabeFehler(feld: FeldRegeln, name: string): string | null {
   const regel = feld.validity;
   if (regel.valid || regel.customError) return null;
-  if (regel.valueMissing) return feld.type === "checkbox" ? `${name} muss angehakt sein.` : `${name} fehlt.`;
-  if (regel.badInput) return `${name} muss eine Zahl sein.`;
+  if (regel.valueMissing) return `${name} fehlt.`;
+  const istZahl = feld.type === "number" || feld.type === "range";
+  if (regel.badInput) return istZahl ? `${name} muss eine Zahl sein.` : `${name} ist ungültig.`;
   if (regel.tooShort) return `${name} muss mindestens ${zahl.format(feld.minLength ?? 0)} Zeichen lang sein.`;
   if (regel.tooLong) return `${name} darf höchstens ${zahl.format(feld.maxLength ?? 0)} Zeichen lang sein.`;
   const ziffern = /^\[0-9\]\{(\d+)\}$/.exec(feld.pattern ?? "");
   if (regel.patternMismatch && ziffern) return `${name} muss ${ziffern[1]} Ziffern haben.`;
+  // Grenzen und Schritt als Zahl nur an Zahlenfeldern; ein Datum mit `max` prüfen `datumFehler` und `DatumFeld` selbst
+  if (!istZahl) return `${name} ist ungültig.`;
   if (regel.rangeUnderflow)
     return Number(feld.min) === 0 ? `${name} darf nicht negativ sein.` : `${name} muss mindestens ${zahl.format(Number(feld.min))} sein.`;
   if (regel.rangeOverflow) return `${name} darf höchstens ${zahl.format(Number(feld.max))} sein.`;
-  if (regel.stepMismatch) {
-    const stellen = (feld.step?.split(".")[1] ?? "").length;
-    return stellen === 0 ? `${name} muss eine ganze Zahl sein.` : `${name} darf höchstens ${stellen} Nachkommastellen haben.`;
-  }
+  if (regel.stepMismatch) return schrittFehler(name, feld.step || "1");
   return `${name} ist ungültig.`;
 }
 
+/** `step="1"`: ganze Zahl, `step="0.01"`: zwei Nachkommastellen, sonst ein Vielfaches des Schritts */
+function schrittFehler(name: string, schritt: string): string {
+  const stellen = (schritt.split(".")[1] ?? "").length;
+  if (Number(schritt) === 1) return `${name} muss eine ganze Zahl sein.`;
+  if (stellen > 0 && Number(schritt) === 10 ** -stellen) return `${name} darf höchstens ${stellen} Nachkommastellen haben.`;
+  return `${name} muss ein Vielfaches von ${zahl.format(Number(schritt))} sein.`;
+}
+
+/** Ereignis an einem Feld, das beim Prüfen stimmt: `Field` nimmt dann eine stehende Meldung weg */
+export const FELD_GUELTIG = "feld-gueltig";
+
 /**
- * Prüft beim Absenden die Regeln an den Feldern, die mit `noValidate` nicht mehr der Browser prüft: Jedes Feld löst
- * `invalid` aus, `Field` zeigt daraufhin seine Meldung aus `eingabeFehler` (sofort gerendert, damit `aria-invalid` steht),
- * und der Fokus geht aufs erste Feld mit Fehler; der Screenreader liest die Meldung dabei über `aria-describedby`.
- * true, wenn alles stimmt.
+ * Lässt jedes Feld im Bereich seine Regeln prüfen, die mit `noValidate` nicht mehr der Browser prüft: Ein ungültiges löst
+ * `invalid` aus, `Field` zeigt daraufhin seine Meldung aus `eingabeFehler`, ein gültiges `FELD_GUELTIG`. In `flushSync` aufrufen, damit `aria-invalid`
+ * steht, bevor der Fokus es sucht. Die ungültigen Felder in der Reihenfolge des Formulars.
  */
-export function felderPruefen(bereich: HTMLElement): boolean {
+export function ungueltigeFelder(bereich: HTMLElement): Eingabe[] {
   const felder = [...bereich.querySelectorAll<Eingabe>("input, select, textarea")].filter((feld) => feld.willValidate);
-  const ungueltig: Eingabe[] = [];
-  flushSync(() => {
-    for (const feld of felder) if (!feld.checkValidity()) ungueltig.push(feld);
+  return felder.filter((feld) => {
+    if (feld.checkValidity()) {
+      feld.dispatchEvent(new Event(FELD_GUELTIG));
+      return false;
+    }
+    return true;
   });
-  if (ungueltig.length === 0) return true;
-  // Das sichtbare Feld trägt aria-invalid, auch wenn die Regel an einem versteckten hängt (FilePicker, Combobox)
-  const ziel = bereich.querySelector<HTMLElement>('[aria-invalid="true"]') ?? ungueltig[0]!;
+}
+
+/** Fokus auf das Feld, das die Meldung zeigt; der Screenreader liest sie dabei über `aria-describedby` */
+export function fokusAufFehler(ziel: HTMLElement) {
   ziel.focus();
   // Klappt ein EinklappAbschnitt gerade erst auf, nimmt ein Feld darin den Fokus erst im nächsten Bild an
   if (document.activeElement !== ziel) requestAnimationFrame(() => ziel.focus());
+}
+
+/**
+ * Das Feld, das zum ungültigen gehört und den Fokus nimmt: es selbst oder, hängt die Regel an einem versteckten (FilePicker,
+ * Combobox), das sichtbare mit `aria-invalid` in seinem `Field`
+ */
+export function sichtbaresFeld(feld: Eingabe): HTMLElement {
+  if (feld.getAttribute("aria-invalid") === "true") return feld;
+  return feld.closest(".field")?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? feld;
+}
+
+/**
+ * Prüft beim Absenden die Regeln an den Feldern (`ungueltigeFelder`), sofort gerendert, und setzt den Fokus aufs erste Feld
+ * mit Fehler. true, wenn alles stimmt. Formulare mit `useSubmitCheck` brauchen das nicht: `check` prüft dieselben Regeln mit.
+ */
+export function felderPruefen(bereich: HTMLElement): boolean {
+  let ungueltig: Eingabe[] = [];
+  flushSync(() => {
+    ungueltig = ungueltigeFelder(bereich);
+  });
+  const erstes = ungueltig[0];
+  if (!erstes) return true;
+  fokusAufFehler(sichtbaresFeld(erstes));
   return false;
 }
 
 /**
- * Für `onSubmit` eines Formulars mit `noValidate`: erst `felderPruefen`, dann der eigentliche Handler, nur wenn alles stimmt.
- * So kommt die Meldung ans Feld statt in die Blase des Browsers (englisch, am Handy schlecht lesbar). Ohne Handler schickt
- * der Browser das Formular danach selbst ab (`method="get"` mit `action`).
+ * Für `onSubmit` eines Formulars mit `noValidate` ohne `useSubmitCheck`: erst `felderPruefen`, dann der eigentliche Handler,
+ * nur wenn alles stimmt. So kommt die Meldung ans Feld statt in die Blase des Browsers (in seiner Sprache, nicht am Feld, am
+ * Handy schlecht lesbar). Ohne Handler schickt der Browser das Formular danach selbst ab (`method="get"` mit `action`).
  */
 export function nachPruefung(absenden?: (event: FormEvent<HTMLFormElement>) => unknown) {
   return (event: FormEvent<HTMLFormElement>) => {

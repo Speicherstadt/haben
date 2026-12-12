@@ -26,8 +26,7 @@ import { ContactAddressFields } from "./ContactAddressFields.tsx";
 import type { BankverbindungOption } from "./BankverbindungField.tsx";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
-import { ibanFehler, plzFehler, ustIdFehler } from "./ContactFormPruefung.ts";
-import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { ibanFehler, plzFehler, ustIdFehler } from "./contact-form-pruefung.ts";
 
 const EMPTY: ContactInput = {
   kundennummer: "",
@@ -135,11 +134,14 @@ export function ContactForm({
     setAndereGeaendert(true);
   };
   const [iban, setIban] = useState(ibanAnzeige(initial.iban));
-  const pruefung = useSubmitCheck({
-    plz: plzFehler(contact, land, plz),
-    ustId: ustIdFehler(contact, ustId),
-    iban: ibanFehler(contact, iban),
-  });
+  const pruefung = useSubmitCheck(
+    {
+      plz: plzFehler(contact, land, plz),
+      ustId: ustIdFehler(contact, ustId),
+      iban: ibanFehler(contact, iban),
+    },
+    { feldregeln: true },
+  );
   const { busy, notice, form, onSubmit } = useKontaktSpeichern({
     contact,
     onSaved,
@@ -164,7 +166,7 @@ export function ContactForm({
         pruefung.form(element);
       }}
       className="card form-card"
-      onSubmit={nachPruefung(onSubmit)}
+      onSubmit={onSubmit}
       aria-label="Kontakt"
     >
       {/* Im Dialog eines anderen Formulars bleibt die Seite stehen, dort gibt es nichts zu verlassen */}
