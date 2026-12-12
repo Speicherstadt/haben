@@ -2,8 +2,10 @@ import { formatEuro } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
+import { Accordion } from "../../../components/Accordion.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { Field } from "../../../components/Field.tsx";
+import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { ScrollTable } from "../../../components/ScrollTable.tsx";
 import type { Data } from "../../../components/jahreserklaerung/typen.ts";
@@ -64,8 +66,10 @@ export function GbrSection({ report, vermerkt }: { report: Report; vermerkt: boo
       )}
       <Anteile report={report} />
       <NoticeBanner notice={notice} />
-      <PartnerForm partner={report.rows} />
-      {report.rows.length >= 2 && <SharesForm report={report} />}
+      <Accordion inKarte>
+        <PartnerForm partner={report.rows} />
+        {report.rows.length >= 2 && <SharesForm key={report.year} report={report} />}
+      </Accordion>
     </section>
   );
 }
@@ -152,6 +156,8 @@ function PartnerForm({ partner }: { partner: Report["rows"] }) {
   const { run, notice, busy, setNotice } = useAction();
   // Eine vergebene Nummer mit anderem Namen fragt erst nach, damit Enter keinen vorhandenen Gesellschafter ersetzt (#639)
   const [rueckfrage, setRueckfrage] = useState<(Eingabe & { bisher: string }) | null>(null);
+  // Offen, solange weniger als zwei erfasst sind: Erst ab zwei gibt es eine Feststellung und einen Verteilungsschlüssel
+  const [offen, setOffen] = useState(partner.length < 2);
   function speichern({ form, number, name }: Eingabe, umbenennen = false) {
     void run(async () => {
       await save({ data: { number, name, umbenennen } });
@@ -169,8 +175,13 @@ function PartnerForm({ partner }: { partner: Report["rows"] }) {
     else speichern(eingabe);
   }
   return (
-    <details className="form-section">
-      <summary>Gesellschafter erfassen oder Namen berichtigen</summary>
+    <EinklappAbschnitt
+      id="gbr-gesellschafter"
+      titel="Gesellschafter"
+      kurz={partner.length === 0 ? "noch keiner erfasst" : `${partner.length} erfasst`}
+      offen={offen}
+      onOffen={setOffen}
+    >
       <form className="stack" aria-label="Gesellschafter speichern" onSubmit={submit}>
         <div className="form-grid">
           <Field
@@ -206,7 +217,7 @@ function PartnerForm({ partner }: { partner: Report["rows"] }) {
           eine freie Nummer.
         </p>
       </ConfirmDialog>
-    </details>
+    </EinklappAbschnitt>
   );
 }
 
@@ -214,6 +225,8 @@ function SharesForm({ report }: { report: Report }) {
   const router = useRouter();
   const save = useServerFn(saveGbrSharesFn);
   const { run, notice, busy, setNotice } = useAction();
+  // Offen, solange der Schlüssel fehlt: Ohne ihn gibt es keine Anteile
+  const [offen, setOffen] = useState(report.gewichtSumme === 0);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -228,11 +241,10 @@ function SharesForm({ report }: { report: Report }) {
     });
   }
   return (
-    <details className="form-section">
-      <summary>Verteilungsschlüssel {report.year}</summary>
+    <EinklappAbschnitt id="gbr-schluessel" titel={`Verteilungsschlüssel ${report.year}`} kurz={schluesselKurz(report.rows)} offen={offen} onOffen={setOffen}>
       <form className="stack" aria-label="Verteilungsschlüssel speichern" onSubmit={submit}>
         <p className="small muted" style={{ margin: 0 }}>
-          Trage ganze Verhältniszahlen ein, etwa 1 und 1 für gleiche Anteile oder 60 und 40 für 60 zu 40. Lass das Feld frei, wenn jemand in diesem Jahr
+          Gib ganze Verhältniszahlen an, etwa 1 und 1 für gleiche Anteile oder 60 und 40 für 60 zu 40. Lass das Feld frei, wenn jemand in diesem Jahr
           unbeteiligt war.
         </p>
         <div className="form-grid">
@@ -247,6 +259,12 @@ function SharesForm({ report }: { report: Report }) {
         </button>
         <NoticeBanner notice={notice} />
       </form>
-    </details>
+    </EinklappAbschnitt>
   );
+}
+
+/** Der gespeicherte Schlüssel für die Zeile des Abschnitts, in der Folge der Nummern: „1 : 1“, ohne Gewicht „fehlt“ */
+export function schluesselKurz(rows: Report["rows"]): string {
+  const gewichte = rows.filter((p) => (p.gewicht ?? 0) > 0).map((p) => String(p.gewicht));
+  return gewichte.length === 0 ? "fehlt" : gewichte.join(" : ");
 }

@@ -48,7 +48,7 @@ Haben lässt sich vollständig mit der Tastatur bedienen und erfüllt nach den a
     - Ist ein getippter Text beim Verlassen kein Datum oder liegt der Tag außerhalb des Erlaubten, bleibt er stehen; das Feld ist als ungültig markiert, die Meldung steht darunter und wird mit dem Feld vorgelesen. Gibt es einen Tag nicht, nennt sie den Grund, etwa „Den 31.04.2026 gibt es nicht, der April hat 30 Tage.“ Bis das Datum stimmt, speichert das Formular nicht und setzt den Fokus in dieses Feld.
     - Am Handy öffnet der Kalender als Blatt von unten, mit denselben Tasten.
 - **Darstellung** unten in der Navigation: eine Auswahl mit zwei Spalten, links Farbe, rechts Modus. `Pfeil links` und `Pfeil rechts` wechseln die Spalte, die Pfeile hoch und runter zeigen den Eintrag zur Probe; `Enter` übernimmt, `Esc` stellt die gespeicherte Wahl wieder her. Am Handy öffnet ein Blatt mit Optionsfeldern.
-- **Diagramm unter Auswertungen:** Mit `Tab` springst du von Monat zu Monat und siehst die Werte. Dieselben Zahlen stehen unter **Als Tabelle anzeigen**.
+- **Diagramm unter Auswertungen:** Mit `Tab` springst du von Monat zu Monat und siehst die Werte. Dieselben Zahlen stehen unter **Als Tabelle**.
 
 Tastenkürzel einzelner Seiten und der Textfelder, wie sie auch die Übersicht mit `?` zeigt:
 
