@@ -17,7 +17,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
-import { istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { DATEV_UST_AUS_UMSAETZEN, istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542): die Grundlage der EÜR und der Übersicht nach Zahlung, die
@@ -78,6 +78,7 @@ export type EuerHerkunft =
   | "anlage"
   | "darlehenAnlagevermoegen"
   | "anlagenverkauf"
+  | "importZahlung"
   | "kartenCashback"
   | "sonst";
 
@@ -102,6 +103,7 @@ export function euerZuordnung(
   if (pauschale) return `pauschale:${pauschale}`;
   // Umsatzsteuer: vereinnahmt, auch noch nicht fällig (sie wird es mit der Zahlung); auf die Privatnutzung eigene Zeile
   if (account === a.ust[1900] || account === a.ust[700]) return herkunft === "asset" ? "ustEntnahmen" : "vereinnahmteUst";
+  if (herkunft === "importZahlung" && DATEV_UST_AUS_UMSAETZEN[kontenrahmen].has(account)) return "vereinnahmteUst";
   if (account === a.ustNichtFaellig[1900] || account === a.ustNichtFaellig[700]) return "vereinnahmteUst";
   if (Object.values(a.vorsteuer).includes(account as never) && !isLegacyLineOnNewInputTaxAccount(kontenrahmen, { account, taxCode })) return "vorsteuer";
   if (account === EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen]) return "vorsteuer";

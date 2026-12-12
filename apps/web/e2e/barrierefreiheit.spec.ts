@@ -32,6 +32,7 @@ const PAGES = [
   "/angebote/neu",
   "/auftragsbestaetigungen",
   "/auftragsbestaetigungen/neu",
+  "/lieferscheine",
   "/artikel",
   "/leistungen",
   "/kontakte",
@@ -961,6 +962,9 @@ test("Kennzahlen der Voranmeldung am Handy: Bezeichnung über die volle Breite, 
   });
   expect(probleme).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  // axe zählt bei der Zielgröße auch, was die feste Navigation an der aktuellen Scrollposition halb verdeckt; das hängt
+  // davon ab, wohin der Klick die Seite gerollt hat, nicht vom Layout. Vom Seitenanfang aus prüft axe jedes Mal dasselbe
+  await page.evaluate(() => window.scrollTo(0, 0));
   expect(await axe(page), "axe am Handy").toEqual([]);
 });
 
@@ -1031,13 +1035,13 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   expect(await axe(page), "Befehlspalette mit Aktionen am Handy").toEqual([]);
 });
 
-/* Review #1470: Die Aufklappköpfe (`.est-block > summary`) der Jahreserklärung am Handy: Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
+/* Review #1470: Die Aufklappköpfe der Jahreserklärung am Handy (seit #355 Zeilen eines Accordions in der Karte): Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
 test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen nicht", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/jahreserklaerung/${YEAR}`);
   await warteAufHydrierung(page);
   const fehler = await page.evaluate(() =>
-    [...document.querySelectorAll(".est-block > summary")].flatMap((summary) => {
+    [...document.querySelectorAll(".form-section-zu > details > summary")].flatMap((summary) => {
       const kinder = [...summary.children] as HTMLElement[];
       const probleme: string[] = [];
       for (const kind of kinder)

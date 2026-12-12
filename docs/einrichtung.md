@@ -121,7 +121,7 @@ Unter **Einstellungen › Bereiche** öffnet „Fragen erneut durchgehen“ die 
 
 Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen wie in der Navigation, darunter die Funktionen ohne Menüpunkt. Mit einem Haken blendest du jeden einzeln ein oder aus, mit dem Haken der Gruppe alle auf einmal; ist nur ein Teil ausgeblendet, steht er halb. Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „Ja“ zeigt sie, „Weiß ich noch nicht“ lässt sie, wie sie sind.
 
-- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Lieferscheine und die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
+- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Lieferscheinen der Knopf „Lieferschein anlegen“ an der Auftragsbestätigung und, solange es noch keinen Lieferschein gibt, die Karte „Lieferscheine“ an Auftragsbestätigung und Angebot, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
 - **Rechnungen schreiben:** Die Knöpfe zum Schreiben, Abrechnen und Kopieren entfallen. Wiederkehrende Rechnungen, Storno, Korrektur, Ersatzrechnung und das Hochladen von Ausgangsrechnungen bleiben verfügbar.
 - **Mahnwesen:** Haben blendet den Reiter und die Einstiege zum Mahnen aus. Überfällige Rechnungen führen von der Übersicht zur Rechnungsliste.
 
@@ -131,7 +131,7 @@ Darunter legt **Schnellsuche** fest, ob die [Schnellsuche](suche.md) auch Belege
 
 ## Die Übersicht
 
-**Zu erledigen** steht oben auf der Übersicht und zeigt die drei dringendsten Aufgaben, Fristen der nächsten zwei Wochen zuerst, die übrigen unter **Weitere (n)**. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
+**Zu erledigen** steht oben auf der Übersicht und zeigt die Aufgaben nach Dringlichkeit, Fristen der nächsten zwei Wochen zuerst. Sind es mehr als sechs, stehen die fünf dringendsten da, die übrigen hinter **n weitere**, ab 21 Aufgaben unter **Alle n Aufgaben** in einem eigenen Fenster. Überfälliges ist als „Überfällig seit … Tagen“ markiert; mehrere überfällige [Fristen](fristen.md) stehen als eine Aufgabe mit Link auf **Fristen**. Die Kennzahlen darunter erscheinen, sobald es Rechnungen, offene Posten, eine Zahllast oder einen Kontostand gibt.
 
 Voranmeldungen für Zeiträume vor deinem ersten Buchungsmonat zeigt die Übersicht nicht als fällig. War dein Unternehmen damals schon tätig, bleiben sie trotzdem beim Finanzamt abzugeben (§ 18 Abs. 1 UStG).
 
@@ -165,7 +165,7 @@ Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zw
 
 ## Firmendaten
 
-Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, zeigt das Formular oben „Für ELSTER fehlt noch: …“.
+Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, nennt das Formular oben die Felder; ein Klick auf eins springt hinein. Die Seiten der Jahreserklärung fassen dasselbe in einem Hinweis „In den Firmendaten fehlen …“ mit Link hierher zusammen.
 
 Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder gehen auch zugeklappt mit, wenn du speicherst.
 

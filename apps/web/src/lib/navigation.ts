@@ -105,7 +105,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     hinweis: "Was du anbietest und in Rechnung stellst, samt allem, was du dafür brauchst",
     links: [
       { to: "/angebote", icon: "quote", label: "Angebote" },
-      { to: "/auftragsbestaetigungen", icon: "order-confirmation", label: "Auftragsbestätigungen", auch: ["/lieferscheine"] },
+      { to: "/auftragsbestaetigungen", icon: "order-confirmation", label: "Auftragsbestätigungen" },
+      { to: "/lieferscheine", icon: "delivery-note", label: "Lieferscheine" },
       { to: "/rechnungen", icon: "invoice", label: "Rechnungen", fest: true },
       { to: "/lastschriften", icon: "debit", label: "Lastschriften" },
       { to: "/kontakte", icon: "contacts", label: "Kontakte" },

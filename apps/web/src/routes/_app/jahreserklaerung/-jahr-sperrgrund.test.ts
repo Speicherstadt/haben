@@ -23,12 +23,12 @@ describe("sperrgrund", () => {
 
   it("nennt jeden Fehler mit seinem Link und lässt Hinweise aus", () => {
     const html = text([
-      { tone: "fehler", text: "Firmendaten: Steuernummer fehlt", link: "/einstellungen", bereich: "firma" },
+      { tone: "fehler", text: "In den Firmendaten fehlt Steuernummer.", link: "/einstellungen", bereich: "firma" },
       { tone: "hinweis", text: "Für keinen Monat gibt es eine in Haben gesendete Voranmeldung." },
       { tone: "fehler", text: "Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal." },
     ]);
     expect(html).toBe(
-      "Firmendaten: Steuernummer fehlt <a>Zu den Einstellungen</a> Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal. ",
+      "In den Firmendaten fehlt Steuernummer. <a>Zu den Firmendaten</a> Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal. ",
     );
   });
 });

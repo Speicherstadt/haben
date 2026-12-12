@@ -1,10 +1,11 @@
 import { deliveryRemainder, overDeliveries } from "@haben/core";
 import { buildDeliveryNoteDraftPdf } from "@haben/dokumente";
-import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { byReference, deliveredByConfirmation, draftContent, orderState, withDetail } from "./delivery-notes.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
+import { enthaelt, stornoUndErsatz } from "./delivery-notes-list.ts";
 import type { ExternalReference } from "./external-reference.ts";
 
 /*
@@ -110,23 +111,13 @@ export async function getDeliveryNotes(ids: string[]) {
   const confirmationIds = [...new Set(draftRows.map((d) => d.orderConfirmationId))];
   const finalIds = finalRows.map((f) => f.id);
   const predecessorIds = [...new Set([...draftRows, ...finalRows].flatMap((row) => (row.replacesId ? [row.replacesId] : [])))];
-  const [confirmationRows, delivered, stornos, ersatz, vorgaenger] = await Promise.all([
+  const [confirmationRows, delivered, { cancelled, replacedBy }, vorgaenger] = await Promise.all([
     confirmationIds.length ? db.select().from(confirmations).where(inArray(confirmations.id, confirmationIds)) : [],
     deliveredByConfirmation(db, confirmationIds),
-    finalIds.length
-      ? db
-          .select({ deliveryNoteId: schema.deliveryNoteCancellations.deliveryNoteId, date: schema.deliveryNoteCancellations.date })
-          .from(schema.deliveryNoteCancellations)
-          .where(inArray(schema.deliveryNoteCancellations.deliveryNoteId, finalIds))
-      : [],
-    finalIds.length
-      ? db.select({ id: finals.id, replacesId: finals.replacesId, number: finals.number }).from(finals).where(inArray(finals.replacesId, finalIds))
-      : [],
+    stornoUndErsatz(finalIds),
     predecessorIds.length ? db.select({ id: finals.id, number: finals.number }).from(finals).where(inArray(finals.id, predecessorIds)) : [],
   ]);
   const confirmationOf = new Map(confirmationRows.map((c) => [c.id, c]));
-  const stornoAm = new Map(stornos.map((row) => [row.deliveryNoteId, row.date]));
-  const ersatzOf = new Map(ersatz.map((row) => [row.replacesId!, { id: row.id, number: row.number }]));
   const vorgaengerOf = new Map(vorgaenger.map((row) => [row.id, row.number]));
   const ref = (id: string | null): NoteRef | null => (id ? { id, number: vorgaengerOf.get(id) ?? "" } : null);
   // Der Korrekturentwurf zählt seinen Vorgänger nicht als geliefert; je solchem Entwurf eine eigene Abfrage (selten)
@@ -138,7 +129,7 @@ export async function getDeliveryNotes(ids: string[]) {
     ...draftRows.map(
       (d) => [d.id, draftNote(d, confirmationOf.get(d.orderConfirmationId)!, deliveredForDraft.get(d.id) ?? delivered, ref(d.replacesId))] as const,
     ),
-    ...finalRows.map((f) => [f.id, finalNote(f, stornoAm.get(f.id) ?? null, ersatzOf.get(f.id) ?? null, ref(f.replacesId))] as const),
+    ...finalRows.map((f) => [f.id, finalNote(f, cancelled(f.id), replacedBy(f.id), ref(f.replacesId))] as const),
   ]);
   return ids.flatMap((id) => notes.get(id) ?? []);
 }
@@ -167,30 +158,8 @@ export async function listDeliveryNotes(filter: { confirmationId: string } | { q
       .where(of(finals.orderConfirmationId))
       .orderBy(desc(finals.numberYear), desc(finals.numberCounter)),
   ]);
-  // Storno und Ersatz in eigenen Abfragen: In einer Unterabfrage qualifiziert Drizzle die äußere id nicht (#2711)
-  const [stornos, ersatz, vorgaenger] = await Promise.all([
-    done.length
-      ? db
-          .select({ deliveryNoteId: schema.deliveryNoteCancellations.deliveryNoteId, date: schema.deliveryNoteCancellations.date })
-          .from(schema.deliveryNoteCancellations)
-          .where(
-            inArray(
-              schema.deliveryNoteCancellations.deliveryNoteId,
-              done.map((n) => n.id),
-            ),
-          )
-      : [],
-    done.length
-      ? db
-          .select({ id: finals.id, replacesId: finals.replacesId, number: finals.number })
-          .from(finals)
-          .where(
-            inArray(
-              finals.replacesId,
-              done.map((n) => n.id),
-            ),
-          )
-      : [],
+  const [{ cancelled, replacedBy }, vorgaenger] = await Promise.all([
+    stornoUndErsatz(done.map((n) => n.id)),
     [...open, ...done].some((n) => n.replacesId)
       ? db
           .select({ id: finals.id, number: finals.number })
@@ -198,8 +167,6 @@ export async function listDeliveryNotes(filter: { confirmationId: string } | { q
           .where(inArray(finals.id, [...new Set([...open, ...done].flatMap((n) => (n.replacesId ? [n.replacesId] : [])))]))
       : [],
   ]);
-  const stornoAm = new Map(stornos.map((row) => [row.deliveryNoteId, row.date]));
-  const ersatzOf = new Map(ersatz.map((row) => [row.replacesId!, { id: row.id, number: row.number }]));
   const vorgaengerOf = new Map(vorgaenger.map((row) => [row.id, row.number]));
   const replacesNumber = (replacesId: string | null) => (replacesId ? (vorgaengerOf.get(replacesId) ?? null) : null);
   return [
@@ -214,8 +181,8 @@ export async function listDeliveryNotes(filter: { confirmationId: string } | { q
     ...done.map((n) => ({
       ...n,
       status: "final" as const,
-      cancelled: stornoAm.get(n.id) ?? null,
-      replacedBy: ersatzOf.get(n.id)?.number ?? null,
+      cancelled: cancelled(n.id),
+      replacedBy: replacedBy(n.id)?.number ?? null,
       replacesNumber: replacesNumber(n.replacesId),
     })),
   ];
@@ -287,24 +254,12 @@ export async function listFinalDeliveryNotes(filter: { year?: number; search?: s
     .where(
       and(
         filter.year ? eq(finals.numberYear, filter.year) : undefined,
-        term ? or(...[finals.number, customer, confirmationNumber].map((field) => sql`strpos(lower(${field}), lower(${term})) > 0`)) : undefined,
+        term ? enthaelt([sql`${finals.number}`, customer, confirmationNumber], term) : undefined,
       ),
     )
     .orderBy(desc(finals.numberYear), desc(finals.numberCounter));
-  // Storno und Ersatz in eigenen Abfragen, wie in listDeliveryNotes (#2711)
-  const ids = rows.map((row) => row.id);
-  const [stornos, ersatz] = await Promise.all([
-    ids.length
-      ? db
-          .select({ deliveryNoteId: schema.deliveryNoteCancellations.deliveryNoteId, date: schema.deliveryNoteCancellations.date })
-          .from(schema.deliveryNoteCancellations)
-          .where(inArray(schema.deliveryNoteCancellations.deliveryNoteId, ids))
-      : [],
-    ids.length ? db.select({ id: finals.id, replacesId: finals.replacesId, number: finals.number }).from(finals).where(inArray(finals.replacesId, ids)) : [],
-  ]);
-  const stornoAm = new Map(stornos.map((row) => [row.deliveryNoteId, row.date]));
-  const ersatzOf = new Map(ersatz.map((row) => [row.replacesId!, { id: row.id, number: row.number }]));
-  return rows.map((row) => ({ ...row, cancelled: stornoAm.get(row.id) ?? null, replacedBy: ersatzOf.get(row.id)?.number ?? null }));
+  const { cancelled, replacedBy } = await stornoUndErsatz(rows.map((row) => row.id));
+  return rows.map((row) => ({ ...row, cancelled: cancelled(row.id), replacedBy: replacedBy(row.id)?.number ?? null }));
 }
 
 /**

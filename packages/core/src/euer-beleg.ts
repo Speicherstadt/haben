@@ -1,5 +1,5 @@
 import type { EuerPayment } from "./euer.ts";
-import { allocateSplitTax, type AllocatedSplitLine } from "./document-split.ts";
+import type { AllocatedSplitLine } from "./document-split.ts";
 import { belegPrivat, betrieblicherAnteil, betrieblichNetto, betrieblichSteuer, privaterAnteil } from "./beleg-anteile.ts";
 import { distribute } from "./rabatt.ts";
 import { PRIVATENTNAHME } from "./kontenplan.ts";
@@ -7,7 +7,7 @@ import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts"
 import { euerAusZeilen, leereEuerAusJournal, type EuerAusJournal, type EuerHerkunft } from "./journal-euer.ts";
 import { zahlungsAnteil, type EuerJournalZeile } from "./journal-euer-zahlung.ts";
 import { inputTaxCode, paidTaxShares, type ExpenseCategory, type Kontenrahmen, type TaxShare } from "./posting.ts";
-import { abziehbareSteuer, gespeicherterAnteil } from "./vorsteuerabzug.ts";
+import { abziehbareSteuer, gespeicherterAnteil, verteileVorsteuer } from "./vorsteuerabzug.ts";
 
 type DocumentPayment = Extract<EuerPayment, { kind: "document" }>;
 /**
@@ -64,7 +64,10 @@ function entnahmeAnteile(lines: readonly AllocatedSplitLine[], totals: DocumentP
       const idx = lines.flatMap((line, i) => (line.taxRate === satz.rate && (line.category === PRIVATENTNAHME) === gruppe ? [i] : []));
       const gewichte = idx.map((i) => lines[i]!.net);
       const basen = distribute(base, gewichte);
-      const steuern = distribute(tax, gewichte);
+      const steuern = verteileVorsteuer(
+        idx.map((i) => lines[i]!),
+        [{ taxRate: satz.rate, tax }],
+      );
       idx.forEach((i, k) => {
         result[i] = { rate: satz.rate, base: basen[k]!, tax: steuern[k]! };
       });
@@ -107,11 +110,11 @@ function documentShares(p: DocumentPayment, paid: Cents): Share[] {
       anteil(t.rate),
     ),
   }));
-  const betriebAbzug = allocateSplitTax(
-    betrieb.map((i) => lines[i]!),
+  const betriebAbzug = verteileVorsteuer(
+    betrieb.map((i) => ({ ...lines[i]!, tax: shares[i]!.tax })),
     amounts,
   );
-  const deductible = new Map(betrieb.map((i, k) => [i, betriebAbzug[k]!.tax]));
+  const deductible = new Map(betrieb.map((i, k) => [i, betriebAbzug[k]!]));
   return shares.map((share, i) => {
     const abzug = anteil(share.rate) === 10_000 ? share.tax : (deductible.get(i) ?? 0);
     if (!mitEntnahme) return { category: lines[i]!.category, share, deductible: abzug };

@@ -217,7 +217,7 @@ function LineNumbers({
           value={line.unitPrice}
           placeholder="0,00"
           onChange={(e) => update({ unitPrice: e.target.value })}
-          {...cellAttributes(meldung, line.key, "einzelpreis", false, nullPosition(parsed) ? zeroHintId(line.key) : undefined)}
+          {...cellAttributes(meldung, line.key, "einzelpreis", nullPosition(parsed) ? zeroHintId(line.key) : undefined)}
         />
       </LineCell>
       <LineCell label="USt">

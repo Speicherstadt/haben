@@ -351,7 +351,7 @@ export function VerbindungsGruppe({
         {hinzufuegen}
       </div>
       {zeilen.length === 0 ? (
-        <p className="muted small" style={{ margin: "0 20px 16px" }}>
+        <p className="muted small" style={{ margin: "0 var(--card-pad) 16px" }}>
           {leer}
         </p>
       ) : (

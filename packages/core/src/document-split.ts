@@ -21,7 +21,7 @@ import {
 import { gegenkonto } from "./document-posting.ts";
 import { distribute } from "./rabatt.ts";
 import { privatZulaessig, type Rechtsform } from "./rechtsform.ts";
-import { abziehbareSteuer, buchungsAnteil } from "./vorsteuerabzug.ts";
+import { abziehbareSteuer, buchungsAnteil, verteileVorsteuer } from "./vorsteuerabzug.ts";
 
 /*
  * Aufteilung eines Eingangsbelegs auf mehrere Kontierungszeilen (#271): Ein Beleg, eine Zahlung, ein offener Posten, aber
@@ -325,11 +325,11 @@ export function documentSplitPosting(
     totals.taxes.map((t) => [t.rate, abziehbareSteuer(t.tax - entnahme(t.rate, "tax"), buchungsAnteil(vorsteuerAbzug, t.vorsteuerAnteil))] as const),
   );
   const betrieb = lines.flatMap((line, i) => (line.category === PRIVATENTNAHME ? [] : [i]));
-  const betriebAbzug = allocateSplitTax(
+  const betriebAbzug = verteileVorsteuer(
     betrieb.map((i) => lines[i]!),
     totals.taxes.map((t) => ({ taxRate: t.rate, net: t.base - entnahme(t.rate, "net"), tax: abziehbar.get(t.rate)! })),
   );
-  const deductible = new Map(betrieb.map((i, k) => [i, betriebAbzug[k]!.tax]));
+  const deductible = new Map(betrieb.map((i, k) => [i, betriebAbzug[k]!]));
   let entnahmeOhneSchluessel = 0;
   for (const [i, line] of lines.entries()) {
     const account = line.account ?? EXPENSE_CATEGORIES[line.category][kontenrahmen];
