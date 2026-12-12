@@ -168,6 +168,13 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     expect(row!.ansprechpartner).toEqual(mara);
   });
 
+  it("Schlussrechnung: der Abzug eines Abschlags ist keine Lieferung", async () => {
+    const abschlag = await rechnung({ variant: "abschlag", lines: [lines[1]] });
+    const schluss = await rechnung({ variant: "schluss", deducts: [abschlag.id] });
+    const { id } = await notes.createInvoiceDeliveryNoteDraft(actor, schluss.id, "2026-10-05");
+    expect((await notes.getDeliveryNote(id))!.lines.map((line) => line.description)).toEqual(["Dichtungssatz", "Montage vor Ort"]);
+  });
+
   it("die Datenbank lässt keinen Lieferschein mit Bestätigung und Rechnung zugleich zu", async () => {
     const invoice = await rechnung();
     await expect(
