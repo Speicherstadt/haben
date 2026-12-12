@@ -989,7 +989,7 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-section-zu > details { interpolate-size: allow-keywords; }
 .form-section-zu > details::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.2s ease, content-visibility 0.2s allow-discrete, overflow-y 0s allow-discrete; }
 .form-section-zu > details[open]::details-content { block-size: auto; overflow-y: visible; transition: block-size 0.2s ease, overflow-y 0s 0.2s allow-discrete; }
-.form-section-zu > details > summary > :is(h2, h3) { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.form-section-zu > details > summary > :is(h2, h3, h4) { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
 .form-section-kurz { font-size: 13px; color: var(--ink); }
 /* Einklappabschnitt unmittelbar auf der Seite (Voranmeldung, #1253): bündig mit den Karten, ohne Einzug des Formulars */
 .main > .form-section-zu > details > summary, .main > .form-section-zu .form-section-inhalt,
@@ -2050,7 +2050,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .card.accordion { padding: 0; gap: 0; }
 /* Titelspalte fest, so breit wie der längste Titel („Rechnungsart, E-Rechnung und Sprache“): die Auskünfte stehen in einer Spalte.
    Bei 320 px höchstens so breit wie die Zeile, und eine lange Nummer ohne Leerzeichen in der Auskunft bricht um, statt überzustehen */
-.accordion > .form-section-zu > details > summary > :is(h2, h3) { font-size: 14px; color: var(--ink); min-width: min(264px, 100%); }
+.accordion > .form-section-zu > details > summary > :is(h2, h3, h4) { font-size: 14px; color: var(--ink); min-width: min(264px, 100%); }
 .accordion .form-section-kurz { min-width: 0; overflow-wrap: anywhere; }
 /* Der Pfeil steht im Innenabstand: Titel und eine umgebrochene Auskunft beginnen an derselben Kante (24px = Pfeil 12 + Abstand 12) */
 .accordion > .form-section-zu > details > summary { padding-left: 48px; }
@@ -2069,7 +2069,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .accordion.accordion-in-karte > .form-section-zu > details > summary { padding: 12px 0 12px 24px; }
 .accordion.accordion-in-karte .form-section-inhalt { padding: 4px 0 16px 24px; }
 /* Ein langer Titel bricht in seiner Zeile um, statt den Pfeil allein in einer Zeile stehen zu lassen (am Handy „Zeilenwerte aus dem Übermittlungsprotokoll“) */
-.accordion-in-karte > .form-section-zu > details > summary > :is(h2, h3) { max-width: 100%; }
+.accordion-in-karte > .form-section-zu > details > summary > :is(h2, h3, h4) { max-width: 100%; }
 /* Am Handy braucht eine Tabelle darin die ganze Breite; Formulare behalten den Einzug unter dem Titel */
 @media (max-width: 640px) { .accordion.accordion-in-karte .form-section-inhalt:has(> .table-scroll, > table) { padding-left: 0; } }
 .editor-rabatt { display: inline-flex; align-items: center; gap: 4px; }

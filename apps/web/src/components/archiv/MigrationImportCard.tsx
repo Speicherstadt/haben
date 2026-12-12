@@ -22,6 +22,7 @@ import { ImportWaitNotice } from "./FastbillTeile.tsx";
 import { Field } from "../Field.tsx";
 
 import { ausgelassenText } from "./ausgelassen-text.ts";
+import { fehlerPunkte, PunkteListe } from "./PunkteListe.tsx";
 import { type ConnectedSource, type ImportRow, SOURCES } from "./migration-quellen.ts";
 
 /* Abruf aus einer Quelle mit Fortschritt und Abbruch (Migration.tsx) */
@@ -263,18 +264,7 @@ function ImportProgress({
         </div>
       )}
       <OmittedVouchers progress={progress} />
-      {progress.failed.length > 0 && (
-        <details>
-          <summary className="small">{progress.failed.length} offene Punkte beim Abruf</summary>
-          <ul className="small" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
-            {progress.failed.slice(0, 50).map((f) => (
-              <li key={f.lexofficeId}>
-                {f.number || f.lexofficeId}: {f.message}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <PunkteListe titel={`${progress.failed.length} offene Punkte beim Abruf`} noun="Punkte" punkte={fehlerPunkte(progress.failed)} />
     </div>
   );
 }
