@@ -2886,8 +2886,14 @@ test("Beleg prüfen: Kategorien stehen in Gruppen, ein Beispiel hilft bei der Wa
   // Position, als letzte Gruppe. Nicht abziehbare Geschenke stehen neben den abziehbaren (#2474)
   const liste = kategorie.locator("xpath=..").getByRole("option");
   // Seit #2391 mit dem häuslichen Arbeitszimmer eine Kategorie mehr, seit #2474 zusätzlich
-  // „Geschenke über 50 EUR (nicht abziehbar)“ — die Zählung steigt dadurch auf 40
-  await expect(liste).toHaveCount(40);
+  // „Geschenke über 50 EUR (nicht abziehbar)“, seit #2918 Verpackungsmaterial und Ausgangsfrachten — die Zählung steigt auf 42
+  await expect(liste).toHaveCount(42);
+  await expect(liste.filter({ hasText: "Waren und Fremdleistungen" })).toHaveText([
+    /Wareneinkauf/,
+    /Fremdleistungen \(/,
+    /Verpackungsmaterial/,
+    /Ausgangsfrachten/,
+  ]);
   await expect(liste.last()).toContainText(/^Privatentnahme \([0-9]{4}\)Privat$/);
   await expect(liste.filter({ hasText: "Fahrzeug" })).toHaveCount(6);
   await expect(liste.filter({ hasText: "Räume und Ausstattung" })).toHaveText([
