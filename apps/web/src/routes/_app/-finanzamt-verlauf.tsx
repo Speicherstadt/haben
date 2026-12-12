@@ -29,27 +29,25 @@ export function History({ data }: { data: Data }) {
 function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
   const [offen, setOffen] = useState(false);
   return (
-    <div className="history-row">
-      <span>
-        <button type="button" className="link-button" aria-haspopup="dialog" style={{ fontWeight: 500 }} onClick={() => setOffen(true)}>
+    // Betreff links, Status rechts an der Kante mit dem Zeitpunkt als Auskunft (DESIGN.md, Status, Anordnung)
+    <div className="history-row verlauf-zeile">
+      <div className="verlauf-betreff">
+        <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
           {m.betreff}
-        </button>{" "}
-        <NachrichtStatus nachricht={m} />
-      </span>
-      <span className="small muted">
-        {formatDateTime(m.createdAt)}
-        {m.transferTicket ? `, Ticket ${m.transferTicket}` : ""}
-      </span>
+        </button>
+        {m.transferTicket && <span className="small muted">Ticket {m.transferTicket}</span>}
+      </div>
+      <NachrichtStatus nachricht={m} edge />
       <FormDialog open={offen} title={m.betreff} onClose={() => setOffen(false)}>
         <form method="dialog" className="stack">
           {/* Oben hält der Abstand des Dialogs (.form-dialog > form > :first-child) die Zeile von der Linie fern */}
           <p className="small muted" style={{ marginBottom: 0 }}>
-            <NachrichtStatus nachricht={m} /> {formatDateTime(m.createdAt)}
+            <NachrichtStatus nachricht={m} inline />
             {m.transferTicket ? `, Ticket ${m.transferTicket}` : ""}
           </p>
           {!m.ok && (
             <p className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>
-              {m.message}
+              Fehler {m.code}: {m.message}
             </p>
           )}
           <pre className="small" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", margin: 0 }}>
@@ -66,14 +64,19 @@ function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
   );
 }
 
-function NachrichtStatus({ nachricht: m }: { nachricht: Nachricht }) {
+/**
+ * Status einer Nachricht mit dem Zeitpunkt als Auskunft: in der Zeile rechts an der Kante (`edge`), im Dialog in der Zeile
+ * (`inline`). Das Wort bleibt kurz, den Fehlercode nennt der Dialog (DESIGN.md, Status, Wortlaut).
+ */
+function NachrichtStatus({ nachricht: m, edge = false, inline = false }: { nachricht: Nachricht; edge?: boolean; inline?: boolean }) {
+  const detail = formatDateTime(m.createdAt);
   return m.ok ? (
-    <Status tone={m.kind === "send" ? "ok" : "info"} inline>
+    <Status tone={m.kind === "send" ? "ok" : "info"} edge={edge} inline={inline} detail={detail}>
       {STATUS_LABEL[m.kind]}
     </Status>
   ) : (
-    <Status tone="danger" emphasis="urgent" inline>
-      Fehler {m.code}
+    <Status tone="danger" emphasis="urgent" edge={edge} inline={inline} detail={detail}>
+      Fehler
     </Status>
   );
 }

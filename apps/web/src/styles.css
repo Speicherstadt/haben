@@ -1190,6 +1190,10 @@ section.elster-zu { gap: 4px; }
 /* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
 .trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
 /* Im Verlauf stehen die Zeilen bündig mit dem Kartentext und mit Linie: „n weitere“ und „Alle n …“ ebenso */
+/* Nachricht im Verlauf des Finanzamts: Betreff auf der Grundlinie des Statusworts, das Ticket darunter */
+.verlauf-zeile { align-items: first baseline; }
+.verlauf-betreff { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.verlauf-betreff > .small { font-weight: 400; }
 .history-row ~ .trimmed-more { padding-inline: 0; border-top: 1px solid var(--line-soft); border-radius: 0; }
 .history-row ~ .trimmed-all { margin-inline: 0; }
 
