@@ -61,6 +61,22 @@ test("Rechnungen nach Zeitraum, Status und Suche eingrenzen und alle Filter zur�
   await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
 });
 
+test("Beim Statuswechsel z채hlt die Suche aus der Adresse, auch w채hrend der Eingabe", async () => {
+  await _go("/rechnungen?suche=Nordwerk");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const jetzt = Date.now();
+  await page.clock.install({ time: jetzt });
+  await page.clock.pauseAt(jetzt + 1000);
+  try {
+    await filter.getByRole("searchbox").fill("Noch nicht 체bernommen");
+    await expect(filter.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
+    await filter.getByRole("link", { name: "Offen", exact: true }).click();
+    await expect(filter.getByRole("searchbox")).toHaveValue("Nordwerk");
+  } finally {
+    await page.clock.resume();
+  }
+});
+
 test("Der R체cksetzlink der Rechnungssuche leert nur den gew채hlten Tab", async () => {
   await _go("/rechnungen?suche=UnbekannterKunde");
   const suche = page.getByLabel("Rechnungen durchsuchen");
