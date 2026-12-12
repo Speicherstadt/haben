@@ -974,7 +974,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/heißt schon die Vorgabe/);
   await vorlagen.getByLabel("Name").fill("Wartung");
-  await vorlagen.getByLabel("Text").fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
+  await vorlagen.getByLabel("Text", { exact: true }).fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
   // Mit gewählter weiterer Vorlage: keine axe-Verstöße

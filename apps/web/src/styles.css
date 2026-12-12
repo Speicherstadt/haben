@@ -2075,13 +2075,6 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .line-add-flush { margin-left: -8px; }
 .actions > .line-add { align-self: center; }
 .line-cell.line-add { justify-content: flex-end; align-items: center; }
-/* Platzhalter für Kopf- und Fußtext: Kürzel links, Bedeutung rechts, breit in zwei Spalten */
-.editor-platzhalter > summary { font-size: 13px; color: var(--muted); cursor: pointer; }
-.platzhalter-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 4px 24px; margin: 8px 0 0; font-size: 13px; }
-.platzhalter-liste > div { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-.platzhalter-liste dt, .platzhalter-liste dd { margin: 0; }
-.platzhalter-liste code { font-family: var(--mono); font-size: 12px; color: var(--ink); }
-.platzhalter-liste dd { color: var(--muted); }
 /* „Details zur Voranmeldung“ unter der Umsatzsteuer: Abstand zum Feld und 24 px Zielfläche (WCAG 2.5.8) */
 .beleg-umsatzsteuer > details { margin-top: 8px; }
 .beleg-umsatzsteuer > details > summary { display: flex; align-items: center; min-height: 24px; cursor: pointer; }
@@ -2742,6 +2735,42 @@ summary { cursor: pointer; min-height: 24px; }
 .formatted-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 0.5em; margin: 0; padding: 0; list-style: none; }
 .formatted-list > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .formatted-list-marker { text-align: right; }
+/* Platzhalter am Feld (PlaceholderField, DESIGN.md): leiser Knopf rechts in der Zeile des Feldnamens; die negativen Ränder
+   halten die Zeile so hoch wie den Feldnamen allein */
+.placeholder-events { display: contents; }
+/* In schmalen Spalten (eigene Fußzeile) zeigt der Knopf nur „{ }“ und beim Überfahren seinen Namen (ButtonTip); kein
+   Size-Container, die Felder stehen auch in den Karten der Editoren (DESIGN.md, Breite) */
+.placeholder-field { position: relative; }
+.placeholder-trigger.compact > .placeholder-trigger-text { display: none; }
+.field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.field-label-row > .field-label { align-self: auto; }
+.placeholder-trigger { min-height: 32px; margin: -8px -8px -8px 0; padding: 0 8px; gap: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.placeholder-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--ink); }
+.placeholder-trigger, .placeholder-braces { white-space: nowrap; }
+.placeholder-braces { font-family: var(--mono); font-size: 12px; }
+@media (pointer: coarse) { .placeholder-trigger { min-height: 44px; margin-block: -12px; } }
+.placeholder-field .placeholder-unknown { display: block; color: var(--warn-ink); }
+/* Menü des Knopfs und Liste nach „{“: links der Platzhalter, rechts sein Wert im Beleg, darunter die Bezeichnung */
+.placeholder-list, .more-actions-menu .placeholder-list { min-width: 280px; max-width: min(400px, calc(100vw - 16px)); }
+/* Am Handy wechselt das Menü die Ebene statt aufzuklappen; eine lange Ebene rollt in sich */
+@media (max-width: 640px) { .placeholder-list { max-height: calc(100dvh - 16px); overflow-y: auto; } }
+.split-menu.placeholder-list [role="menuitem"].placeholder-item { display: block; }
+.placeholder-line { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 4px; width: 100%; }
+.placeholder-key { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+.placeholder-value { justify-self: end; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.placeholder-empty { color: var(--muted); }
+.placeholder-meta { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 12px; color: var(--muted); }
+.placeholder-group-name { flex: none; }
+.placeholder-group { position: relative; }
+.split-menu .placeholder-group > [role="menuitem"][aria-expanded="true"] { background: var(--accent-soft); }
+.placeholder-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+.split-menu.placeholder-flyout { top: -4px; left: calc(100% + 8px); right: auto; }
+.split-menu.placeholder-flyout[data-seite="links"] { left: auto; right: calc(100% + 8px); }
+.placeholder-back > .placeholder-label { margin-left: auto; }
+/* Der Anker der Liste nach „{“ steht an der Klammer (PlaceholderSuggestions); die Liste selbst ist ein Popover am Anker */
+.placeholder-anchor { position: absolute; width: 1px; pointer-events: none; }
+.placeholder-anchor > .combobox-popup { pointer-events: auto; }
+.combobox-popup.placeholder-suggestions { min-width: min(320px, calc(100vw - 16px)); }
 /* Knöpfe für fett, kursiv und unterstrichen: schweben an der Markierung, über dem stehenden Seitenkopf und der Navigation am Handy */
 .format-field { position: relative; display: block; }
 .format-field > textarea { display: block; box-sizing: border-box; width: 100%; }
@@ -2754,8 +2783,6 @@ summary { cursor: pointer; min-height: 24px; }
 .footer-columns textarea { min-width: 0; font-size: 12px; line-height: 1.5; resize: vertical; }
 /* Wächst mit dem Inhalt, damit keine umbrochene Zeile weggescrollt und unsichtbar ist */
 .footer-columns textarea.autogrow { min-height: 6lh; }
-.footer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.footer-chips .btn { font-size: 12px; }
 .footer-preview { font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
 /* Pflichtangaben als Zeile unter den Spalten, wie auf dem Blatt durch eine feine Linie abgesetzt (#1651) */
 .footer-preview-legal { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }

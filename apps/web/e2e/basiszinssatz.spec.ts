@@ -478,7 +478,7 @@ test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespe
 
 test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der Rechnung, leer wieder die Vorgabe (#1211)", async ({ page }) => {
   const formular = page.getByRole("form", { name: "Firmendaten" });
-  const feld = formular.getByLabel("Zahlungssatz auf Rechnungen");
+  const feld = formular.getByLabel("Zahlungssatz auf Rechnungen", { exact: true });
   const vorgabe = "Bitte überweisen Sie den Betrag bis zum {faellig} unter Angabe der Rechnungsnummer.";
   const speichern = async (wert: string) => {
     await gehe(page, "/einstellungen?bereich=firma");
@@ -489,7 +489,9 @@ test("Zahlungssatz: vorbelegt mit der Vorgabe, eigener Satz in der Vorschau der 
   };
   await gehe(page, "/einstellungen?bereich=firma");
   await expect(feld).toHaveValue(vorgabe);
-  await expect(formular.getByLabel("Schlusssatz auf Angeboten")).toHaveValue("Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.");
+  await expect(formular.getByLabel("Schlusssatz auf Angeboten", { exact: true })).toHaveValue(
+    "Dieses Angebot gilt bis zum {gueltig}. Wir freuen uns auf Ihren Auftrag.",
+  );
   try {
     await speichern("Bitte zahle {betrag} bis zum {faellig}.");
     await expect(feld).toHaveValue("Bitte zahle {betrag} bis zum {faellig}.");

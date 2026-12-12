@@ -186,6 +186,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "fundstellen.spec.ts",
       "layouts.spec.ts",
       "nav-einfahrbar.spec.ts",
+      "platzhalter.spec.ts",
       "seiten.spec.ts",
       "seitenansicht.spec.ts",
       "seitenwechsel.spec.ts",

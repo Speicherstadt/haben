@@ -20,10 +20,12 @@ export interface FieldControlProps {
  * beim Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit. className und style
  * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
  * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
- * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`.
+ * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`, oder `PlaceholderField`, dessen Menü und Liste
+ * nach „{“ in das Feld schreiben.
  */
 export function Field({
   label,
+  labelEnd,
   hint,
   error,
   describedBy,
@@ -35,6 +37,8 @@ export function Field({
   children,
 }: {
   label: ReactNode;
+  /** Steht rechts in der Zeile des Feldnamens, etwa der Knopf „Platzhalter“ (PlaceholderField) */
+  labelEnd?: ReactNode;
   hint?: ReactNode;
   error?: ReactNode;
   describedBy?: string | undefined;
@@ -50,11 +54,21 @@ export function Field({
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const description = [describedBy, hintId, errorId].filter(Boolean).join(" ");
+  const labelEl = (
+    <label id={`${id}-label`} className={hideLabel ? "field-label visually-hidden" : "field-label"} htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className={className ? `field ${className}` : "field"} style={style}>
-      <label id={`${id}-label`} className={hideLabel ? "field-label visually-hidden" : "field-label"} htmlFor={id}>
-        {label}
-      </label>
+      {labelEnd ? (
+        <div className="field-label-row">
+          {labelEl}
+          {labelEnd}
+        </div>
+      ) : (
+        labelEl
+      )}
       {children({ id, "aria-describedby": description || undefined, "aria-invalid": error ? true : undefined })}
       {errorId && (
         <span id={errorId} className="field-error" role={announceError ? "alert" : undefined}>
