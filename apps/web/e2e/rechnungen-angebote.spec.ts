@@ -393,9 +393,12 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-004$/ })).toBeVisible({ timeout: 30_000 });
   await go("/lieferscheine");
-  const zeile = page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: /^LS-\d{4}-003$/ }) });
-  await expect(zeile).toContainText("Messebau Nord GmbH");
-  await expect(zeile.getByRole("cell").nth(2)).toHaveText("–");
+  // Ohne Auftragsbestätigung steht in ihrer Spalte ein Strich
+  const zeile = page
+    .getByRole("region", { name: "Liste der Lieferscheine" })
+    .getByRole("link")
+    .filter({ hasText: /^LS-\d{4}-003/ });
+  await expect(zeile).toHaveText(/^LS-\d{4}-003Messebau Nord GmbH.*–Festgeschrieben/);
 });
 
 async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {
