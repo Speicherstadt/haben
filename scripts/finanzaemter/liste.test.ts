@@ -47,6 +47,17 @@ describe("Finanzamtsliste von ELSTER", () => {
     expect(() => leseFinanzamtsliste(xlsx)).toThrow();
   });
 
+  it("bricht ab, wenn eine Spalte zwischen Nummer und Name steht (Review Runde 2)", () => {
+    const xlsx = finanzamtsdaten(
+      [
+        ["Finanzamtsnummer", "Bundesland", "Finanzamtsname", "ÄnderungsInformationen"],
+        ["1010", "Saarland", "Saarlouis", "KEIN_DELTA"],
+      ],
+      allgemein("01.09.2026"),
+    );
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow();
+  });
+
   it("schreibt finanzaemter.json im bisherigen Format", () => {
     const datei = readFileSync(new URL("../../packages/core/src/finanzaemter.json", import.meta.url), "utf8");
     expect(finanzamtslisteJson(JSON.parse(datei))).toBe(datei);

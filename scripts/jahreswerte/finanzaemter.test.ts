@@ -108,4 +108,21 @@ describe("Finanzamtsliste", () => {
     expect(e.befunde.map((b) => b.titel)).toEqual([]);
     expect(e.warnungen).toEqual([expect.stringMatching(new RegExp(`^Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar \\(.+\\)$`))]);
   });
+
+  it("macht aus einer Liste mit einer Spalte zwischen Nummer und Name eine Warnung, keinen Befund (Review Runde 2)", async () => {
+    // Nummer bleibt vorn, also wird jedes Finanzamt erkannt, aber mit dem Wert der neuen Spalte als Name: Der Befund
+    // meldet alle als umbenannt, und auszug.ts schriebe nach den Schritten im Befund diese Namen in finanzaemter.json
+    const zeilen = [
+      ["Finanzamtsnummer", "Bundesland", "Finanzamtsname", "ÄnderungsInformationen"],
+      ["1010", "Saarland", "Saarlouis", "KEIN_DELTA"],
+      ["1020", "Saarland", "Merzig", "KEIN_DELTA"],
+      ["1030", "Saarland", "Neunkirchen", "KEIN_DELTA"],
+    ];
+    const e = await pruefeFinanzaemter(
+      HINTERLEGT,
+      nachgestellt({ [FINANZAMTSDATEN_URL]: { status: 200, bytes: finanzamtsdaten(zeilen, allgemein("01.12.2026")) } }),
+    );
+    expect(e.befunde.map((b) => b.titel)).toEqual([]);
+    expect(e.warnungen).toEqual([expect.stringMatching(new RegExp(`^Finanzamtsliste: ${FINANZAMTSDATEN_URL} nicht lesbar \\(.+\\)$`))]);
+  });
 });
