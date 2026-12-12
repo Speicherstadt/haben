@@ -36,7 +36,7 @@ describe("Finanzamtsliste von ELSTER", () => {
     expect(() => leseFinanzamtsliste(new TextEncoder().encode("<html>Wartung</html>"))).toThrow();
   });
 
-  it("bricht ab, wenn die Liste kein Finanzamt enthält (eine Spalte davor)", () => {
+  it("bricht ab, wenn eine Spalte vor der Nummer steht", () => {
     const xlsx = finanzamtsdaten(
       [
         ["Land", ...KOPF],
@@ -44,7 +44,19 @@ describe("Finanzamtsliste von ELSTER", () => {
       ],
       allgemein("01.09.2026"),
     );
-    expect(() => leseFinanzamtsliste(xlsx)).toThrow();
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow("Kopfzeile");
+  });
+
+  it("bricht ab, wenn die Liste kein Finanzamt enthält", () => {
+    // Ohne Zelle „Finanzamtsnummer“ prüft niemand die Kopfzeile; auszug.ts schriebe sonst eine leere finanzaemter.json
+    const xlsx = finanzamtsdaten(
+      [
+        ["Land", "Nummer", "Name", "Änderung"],
+        ["Saarland", "1010", "Saarlouis", "KEIN_DELTA"],
+      ],
+      allgemein("01.09.2026"),
+    );
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow("Keine Finanzämter");
   });
 
   it("bricht ab, wenn eine Spalte zwischen Nummer und Name steht (Review Runde 2)", () => {
@@ -59,8 +71,8 @@ describe("Finanzamtsliste von ELSTER", () => {
   });
 
   it("bricht ab, wenn nur in einem Blatt eine Spalte vor der Nummer steht (Review Runde 3)", () => {
-    // Die Nummer steht dort nicht mehr in Spalte 0, also gilt das Blatt nicht als „Blatt mit Finanzämtern“, und seine
-    // Finanzämter fallen still weg, solange ein anderes Blatt noch passt
+    // Die Nummer steht dort nicht mehr in Spalte 0; ohne Prüfung jeder Kopfzeile fielen die Finanzämter des Blatts still
+    // weg, solange ein anderes Blatt noch passt
     const xlsx = finanzamtsdaten(
       [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"]],
       [

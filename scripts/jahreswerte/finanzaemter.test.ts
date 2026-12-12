@@ -93,8 +93,8 @@ describe("Finanzamtsliste", () => {
   });
 
   it("macht aus einer Liste in anderem Aufbau (eine Spalte davor) eine Warnung, keinen Befund", async () => {
-    // Stand gefunden, aber kein Finanzamt erkannt: Sonst meldet der Befund alle Finanzämter als entfallen, und auszug.ts
-    // schriebe nach den Schritten im Befund eine leere finanzaemter.json
+    // Sonst meldete der Befund alle Finanzämter als entfallen, und auszug.ts schriebe nach den Schritten im Befund eine
+    // leere finanzaemter.json
     const zeilen = [
       ["Land", ...KOPF],
       ["Saarland", "1010", "Saarlouis", "KEIN_DELTA"],
