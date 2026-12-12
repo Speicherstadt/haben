@@ -100,6 +100,17 @@ Bei Compose setzt `compose.yml` diese Variablen aus `.env` (`DATABASE_URL` und `
 
 In den App-Container reicht `compose.yml` nur die Variablen durch, die dort unter `app` › `environment` stehen. Alle anderen, etwa `HABEN_TRUSTED_PROXIES` oder `HABEN_LOG_FORMAT`, wirken in `.env` allein nicht; trag sie in der `compose.override.yml` beim Dienst `app` unter `environment` ein. Bei den Quadlets gelten alle Zeilen aus `haben.env`.
 
+### Secrets als Dateien
+
+Statt des Werts darf bei diesen Variablen der Pfad zu einer Datei stehen, mit `_FILE` am Namen, etwa `BETTER_AUTH_SECRET_FILE=/run/secrets/auth-secret` für ein Docker- oder Kubernetes-Secret: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `HABEN_ENCRYPTION_KEY`, `HABEN_SETUP_CODE`, `HABEN_METRICS_TOKEN`, `OIDC_CLIENT_SECRET`, `ANTHROPIC_API_KEY`, `EXTRACTION_API_KEY` und `EBAY_DELETION_TOKEN`.
+
+- Ein Zeilenumbruch am Ende der Datei zählt nicht mit.
+- Je Variable nur eine Quelle: Stehen Variable und Datei mit verschiedenen Werten da, ist die Datei leer oder nicht lesbar, startet Haben nicht und nennt die Variable, bei der Datei auch den Pfad.
+- `MIGRATION_DATABASE_URL` bleibt eine Variable: Eine Datei bliebe im Container für den Server lesbar und höbe die [getrennten Datenbankrollen](#getrennte-datenbankrollen) auf. Damit bleibt auch `DB_PASSWORD` in `.env`.
+- Das Backup liest sein Passwort aus `RESTIC_PASSWORD_FILE` ([restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html)).
+
+Für Compose steht ein vollständiges Beispiel in `compose.override.example.yml`, Abschnitt „Secrets als Dateien“.
+
 ## Datenablage
 
 | Was | Wo |
