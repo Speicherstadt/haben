@@ -12,6 +12,8 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { VerlassenNachfragen } from "./VerlassenNachfragen.tsx";
 import { Icon } from "./Icon.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { Accordion } from "./Accordion.tsx";
+import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 
 type Entwurf = Awaited<ReturnType<typeof getBilanzEntwurf>>;
 function betrag(text: string): number {
@@ -30,6 +32,7 @@ export function BilanzbeginnEntwurf({ entwurf, onReset }: { entwurf: Entwurf; on
   const [initial] = useState(() => JSON.stringify({ balances, corrections }));
   const [gespeichert, setGespeichert] = useState(false);
   const [verwerfen, setVerwerfen] = useState(false);
+  const [unterlagenOffen, setUnterlagenOffen] = useState(false);
   const geaendert = !gespeichert && JSON.stringify({ balances, corrections }) !== initial;
   const check = useSubmitCheck(bilanzbeginnFehler(balances, corrections));
   const [checked, setChecked] = useState<ReturnType<typeof eingabe> | null>(null);
@@ -81,14 +84,15 @@ export function BilanzbeginnEntwurf({ entwurf, onReset }: { entwurf: Entwurf; on
                 </Link>
               </p>
             )}
-            <details>
-              <summary>Welche Unterlagen brauche ich?</summary>
-              <p>
-                Kontoauszüge und offene Rechnungen für Bank, Forderungen und Schulden; eine Inventurliste für vorhandene Waren. Rückstellungen sind erwartete
-                Verpflichtungen, Abgrenzungen ordnen vorausbezahlte Leistungen dem passenden Jahr zu. Prüfe jede steuerliche Korrektur anhand ihrer bisherigen
-                EÜR-Behandlung.
-              </p>
-            </details>
+            <Accordion inKarte>
+              <EinklappAbschnitt id="bilanzbeginn-unterlagen" titel="Welche Unterlagen brauche ich?" offen={unterlagenOffen} onOffen={setUnterlagenOffen}>
+                <p>
+                  Kontoauszüge und offene Rechnungen für Bank, Forderungen und Schulden; eine Inventurliste für vorhandene Waren. Rückstellungen sind erwartete
+                  Verpflichtungen, Abgrenzungen ordnen vorausbezahlte Leistungen dem passenden Jahr zu. Prüfe jede steuerliche Korrektur anhand ihrer bisherigen
+                  EÜR-Behandlung.
+                </p>
+              </EinklappAbschnitt>
+            </Accordion>
             <div>
               <button type="button" className="btn" onClick={() => (geaendert ? setVerwerfen(true) : onReset())}>
                 Entwurf neu erzeugen

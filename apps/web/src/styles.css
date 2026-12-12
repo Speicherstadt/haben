@@ -1068,7 +1068,8 @@ section.elster-zu { gap: 4px; }
 .status-urgent .status-label { padding: 2px 8px 2px 6px; line-height: 16px; border-radius: 6px; background: var(--status-soft); color: var(--status-ink); font-weight: 500; }
 /* In Listen ragt die Fläche nach links in den Spaltenabstand, damit der Punkt mit den ruhigen Punkten darüber fluchtet;
    im Seitenkopf und in Fließtext bleibt sie bündig mit Titel und Knöpfen */
-:is(.table-row, .csv-preview) .status-urgent:not(.status-inline) .status-label { margin-left: -6px; }
+/* Rechts an der Kante einer Zeile (Verlauf im Finanzamt) ragt die Fläche ebenso in den Rand, der Punkt fluchtet */
+:is(.table-row, .csv-preview) .status-urgent:not(.status-inline) .status-label, .status-edge.status-urgent:not(.status-inline) .status-label { margin-left: -6px; }
 .status-urgent .status-detail { color: var(--status-ink); }
 /* Im Seitenkopf und in Fließtext eine Zeile, die Auskunft daneben */
 .title-with-status .status, .status-inline { flex-direction: row; align-items: center; gap: 12px; }
@@ -1097,6 +1098,9 @@ section.elster-zu { gap: 4px; }
   .invoice-cols:not(.head) > :last-child:has(.mail-mark) { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 6px; }
   .invoice-cols:not(.head) > :last-child .mail-mark { margin-left: 0; }
   .invoice-cols:not(.head) > :last-child .status-urgent { gap: 8px; }
+  /* Am Handy steht das Wort am Ende: Die Fläche ragt nach rechts in den Rand, das Wort fluchtet mit den ruhigen */
+  .status-edge.status-urgent { gap: 8px; }
+  .status-edge.status-urgent:not(.status-inline) .status-label { margin-left: 0; margin-right: -8px; }
   .invoice-cols:not(.head) > :last-child .status-urgent .status-label { margin-left: 0; margin-right: -8px; }
 }
 /* Brief-Symbol neben dem Status in Rechnungs- und Angebotsliste */
@@ -1122,9 +1126,8 @@ section.elster-zu { gap: 4px; }
 .main > .banner + .banner { margin-top: -12px; }
 .eric-hinweis a { white-space: nowrap; }
 .banner-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 16px; }
-.error-banner details { margin-top: 4px; font-size: 13px; }
-.error-banner summary { cursor: pointer; }
-.error-banner code { display: block; margin-top: 4px; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.error-banner-detail { margin: 4px 0 0; font-size: 13px; }
+.error-banner code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 
 .todo { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; }
 .todo:hover { background: var(--ground); color: var(--ink); }
@@ -1135,8 +1138,19 @@ section.elster-zu { gap: 4px; }
 .todo-body { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; }
 .todo-title { font-weight: 500; }
 .todo-action { font-size: 13px; color: var(--link); font-weight: 500; }
-.todo-weitere summary { padding: 8px 12px; border-radius: 8px; color: var(--link); font-size: 13px; font-weight: 500; }
-.todo-weitere[open] summary { margin-bottom: 4px; }
+/* Gekürzte Liste (TrimmedList, DESIGN.md, Aufklappen): „n weitere“ als Zeile der Liste mit Pfeil wie EinklappAbschnitt,
+   „Alle n …“ als Link, der den Dialog öffnet */
+.trimmed-more { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--link); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
+.trimmed-more:hover { background: var(--ground); }
+.trimmed-more::before { content: "›"; content: "›" / ""; display: inline-block; width: 12px; color: var(--muted); transition: transform var(--fade); }
+.trimmed-more[aria-expanded="true"]::before { transform: rotate(90deg); }
+.trimmed-all { align-self: flex-start; min-height: 24px; margin: 8px 12px; font-size: 13px; font-weight: 500; }
+/* Der Rest und die Liste im Dialog halten den Abstand der Liste, in der sie stehen (Karte: 12px) */
+.trimmed-rest:not([hidden]) { display: flex; flex-direction: column; gap: inherit; }
+/* Zugeklappt nimmt der Rest keinen Abstand der Liste ein: `hidden="until-found"` blendet nur den Inhalt aus, das Element
+   bliebe sonst ein Eintrag der Liste mit 0px Höhe und 12px Abstand davor */
+.trimmed-rest[hidden] { position: absolute; }
+.trimmed-dialog-items { display: flex; flex-direction: column; gap: 12px; }
 
 /* Kennzahlentabelle */
 .kz-table { display: flex; flex-direction: column; }
@@ -1180,6 +1194,26 @@ section.elster-zu { gap: 4px; }
 
 .history-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .history-row:first-of-type { border-top: 0; }
+/* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
+.trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
+/* Nachricht im Verlauf des Finanzamts: Betreff auf der Grundlinie des Statusworts, das Ticket darunter */
+.verlauf-zeile { align-items: first baseline; }
+/* Am Desktop bricht ein langer Betreff in seiner Spalte um, der Status bleibt rechts an der Kante; am Handy rückt er
+   in eine eigene Zeile, wo `.status-edge` ihn nach rechts schiebt */
+@media (min-width: 761px) { .verlauf-zeile { flex-wrap: nowrap; } .verlauf-zeile > .status { flex: none; } }
+.verlauf-betreff { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.verlauf-betreff > .small { font-weight: 400; }
+/* Die ganze Zeile öffnet die Nachricht: Der Betreff allein wäre nur 18px hoch (barrierefreiheit.md, Tippflächen) */
+.verlauf-zeile { position: relative; }
+.verlauf-betreff > .link-button::after { content: ""; position: absolute; inset: 0; }
+.verlauf-dialog-kopf { margin-bottom: 0; }
+.verlauf-dialog-fehler { margin: 0; overflow-wrap: anywhere; }
+.verlauf-dialog-text { margin: 0; white-space: pre-wrap; font-family: inherit; }
+/* Im Verlauf stehen die Zeilen bündig mit dem Kartentext und mit Linie: „n weitere“ und „Alle n …“ ebenso, ohne Fläche
+   beim Überfahren, die ohne Innenabstand an Pfeil und Text klebte */
+.history-row ~ .trimmed-more { padding-inline: 0; border-top: 1px solid var(--line-soft); border-radius: 0; }
+.history-row ~ .trimmed-more:hover { background: none; text-decoration: underline; }
+.history-row ~ .trimmed-all { margin-inline: 0; }
 
 .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .auth-card { width: 100%; max-width: 420px; }
@@ -2124,6 +2158,16 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .accordion > .form-section-zu > details > summary { padding-left: 40px; }
   .accordion .form-section-inhalt { padding-inline: 16px; }
 }
+/* Accordion in einer Karte, die schon da ist (Jahreserklärung, #355): dieselben Zeilen ohne eigene Fläche und ohne Linie
+   außen herum, nur zwischen zwei Zeilen eine (.form-section). Der Pfeil steht bündig mit dem Text der Karte, nicht im
+   Einzug davor; Titel, eine umgebrochene Auskunft und der Inhalt 24px dahinter (Pfeil 12 + Abstand 12) */
+.accordion-in-karte { display: flex; flex-direction: column; }
+.accordion.accordion-in-karte > .form-section-zu > details > summary { padding: 12px 0 12px 24px; }
+.accordion.accordion-in-karte .form-section-inhalt { padding: 4px 0 16px 24px; }
+/* Ein langer Titel bricht in seiner Zeile um, statt den Pfeil allein in einer Zeile stehen zu lassen (am Handy „Zeilenwerte aus dem Übermittlungsprotokoll“) */
+.accordion-in-karte > .form-section-zu > details > summary > :is(h2, h3) { max-width: 100%; }
+/* Am Handy braucht eine Tabelle darin die ganze Breite; Formulare behalten den Einzug unter dem Titel */
+@media (max-width: 640px) { .accordion.accordion-in-karte .form-section-inhalt:has(> .table-scroll, > table) { padding-left: 0; } }
 .editor-rabatt { display: inline-flex; align-items: center; gap: 4px; }
 .editor-rabatt > .zeilen-feld { width: 144px; padding-inline: 8px; }
 .editor-summe td[colspan].small { padding-top: 0; padding-bottom: 8px; }
@@ -2337,9 +2381,18 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
   .tx-cols > :nth-child(1), .tx-cols > :nth-child(4) { display: none; }
 }
 
+/* Speichern der Zeilenwerte aus dem Übermittlungsprotokoll, der Stand daneben */
+.zeilenwerte-aktion { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+/* Überschrift der Rechnungen zur Zusammenfassenden Meldung, offen über ihrer Tabelle (#355) */
+.zm-rechnungen-titel { margin: 0; font-size: 14px; }
+
 /* Voranmeldung: Herkunft und Quellen der Kennzahlen */
 .kz-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.kz-sources-toggle { display: block; padding: 2px 0; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--link); }
+/* Quellen je Kennzahl aufklappen: Pfeil › mit Drehung wie EinklappAbschnitt statt ▸/▾ (#355), 24px hoch (WCAG 2.5.8) */
+.kz-sources-toggle { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 0; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--link); }
+.kz-sources-toggle::before { content: "›"; content: "›" / ""; display: inline-block; width: 12px; color: var(--muted); transition: transform var(--fade); }
+.kz-sources-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
 .kz-sources { margin: 0 4px 12px 64px; padding: 8px 12px; border-radius: 8px; background: var(--ground); }
 .kz-sources table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .kz-sources th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 4px 12px 4px 0; }

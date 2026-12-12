@@ -133,7 +133,7 @@ export function UstTabelle({ data }: { data: Data }) {
           </tbody>
         </table>
       </div>
-      <Block title="Zeilen anzeigen" summary="Umsätze und Vorsteuer, mit Kennzahl" open={false}>
+      <Block id="ust-zeilen" title="Zeilen mit Kennzahl" summary="Umsätze und Vorsteuer">
         <UstZeilen ust={ust} />
       </Block>
       <p className="small muted" style={{ margin: 0 }}>

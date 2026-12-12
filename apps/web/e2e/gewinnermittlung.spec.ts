@@ -12,6 +12,12 @@ test("Bilanzbeginn prüfen und festschreiben, frühere EÜR erhalten", async ({ 
   await page.getByRole("radio", { name: "Ich bilanziere bereits / starte direkt mit Bilanz" }).check();
   await page.getByRole("button", { name: "Eröffnungsentwurf erzeugen" }).click();
   await expect(page.getByRole("heading", { name: "Eröffnungsbestände prüfen" })).toBeVisible();
+  const unterlagen = page.getByText("Kontoauszüge und offene Rechnungen für Bank", { exact: false });
+  await expect(unterlagen).toBeHidden();
+  await page.getByText("Welche Unterlagen brauche ich?", { exact: true }).click();
+  await expect(unterlagen).toBeVisible();
+  await page.getByText("Welche Unterlagen brauche ich?", { exact: true }).click();
+  await expect(unterlagen).toBeHidden();
   await expect(page.getByRole("heading", { name: "Übergangsgewinn prüfen" })).toHaveCount(0);
   await page.getByRole("button", { name: "Entwurf neu erzeugen" }).click();
   await page.getByRole("radio", { name: "Bisher EÜR – zur Bilanz wechseln" }).check();
