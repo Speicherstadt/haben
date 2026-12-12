@@ -15,13 +15,15 @@ export function dauerbelegFormData(id: string | null, values: DauerbelegValues, 
 /** Eine Betragszeile einer Vorlage, wie das Formular sie speichert (#1975) */
 export type VorlagenBetrag = DauerbelegValues["amounts"][number];
 
+type VorlagenKategorie<Kategorie extends string = string> = { gewaehlt: Kategorie; geladen: string };
+
 /**
  * Die Kategorie, die eine Zeile der Vorlage beim Speichern trägt (#2816, #2875): Eine eigene Position bleibt; eine Zeile ohne
  * eigene Kategorie und eine, die noch die geladene Kategorie trägt, folgt der gewählten. Das Formular zeigt und prüft je Zeile
  * dieselbe Kategorie — sonst stünde an einer Zeile „Miete“, die als etwas anderes gespeichert würde, und eine Fläche dort ließe
  * sich nicht mehr speichern.
  */
-export function zeilenKategorie<Kategorie extends string>(eigene: Kategorie | null | undefined, vorlage: { gewaehlt: Kategorie; geladen: string }): Kategorie {
+export function zeilenKategorie<Kategorie extends string>(eigene: Kategorie | null | undefined, vorlage: VorlagenKategorie<Kategorie>): Kategorie {
   return eigene === null || eigene === undefined || eigene === vorlage.geladen ? vorlage.gewaehlt : eigene;
 }
 
@@ -42,12 +44,7 @@ export function vorlagenBetraege<Kategorie extends string>(
     parentKey?: string | null;
     allocation?: Allocation | null;
   }[],
-  vorlage: {
-    /** Im Formular gewählte Kategorie der Vorlage */
-    gewaehlt: Kategorie;
-    /** Kategorie, mit der die Vorlage geladen wurde: nur zum Vergleich mit der Kategorie je Zeile */
-    geladen: string;
-  },
+  vorlage: VorlagenKategorie<Kategorie>,
 ): {
   taxRate: VorlagenBetrag["taxRate"];
   net: number;
@@ -99,9 +96,9 @@ export function aendereVorlagenZeile(zeilen: readonly Betragszeile[], key: numbe
  * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).
  * Neben einer Zeile darf eine Entnahme mit demselben Satz stehen. Eine Zeile ohne eigene Kategorie trägt die der Vorlage.
  */
-export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null }[], i: number, kategorie: string): boolean {
-  const schluessel = (z: { taxRate: number; category?: string | null }) => `${z.category ?? kategorie}|${z.taxRate}`;
-  return zeilen.findIndex((z) => schluessel(z) === schluessel(zeilen[i]!)) < i;
+export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null }[], i: number, vorlage: VorlagenKategorie): boolean {
+  const zeile = zeilen[i]!;
+  return satzVergeben(zeilen.slice(0, i), vorlage, zeile.taxRate, zeilenKategorie(zeile.category, vorlage));
 }
 
 /**
@@ -111,12 +108,13 @@ export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?:
  */
 export function satzVergeben(
   zeilen: readonly { taxRate: number; category?: string | null }[],
-  kategorie: string,
+  vorlage: VorlagenKategorie,
   rate: number,
+  kategorie = vorlage.gewaehlt,
   /** Platz der Zeile, die den Satz bekommen soll: Sie selbst zählt nicht */
   ausser = -1,
 ): boolean {
-  return zeilen.some((z, j) => j !== ausser && (z.category ?? kategorie) === kategorie && z.taxRate === rate);
+  return zeilen.some((z, j) => j !== ausser && zeilenKategorie(z.category, vorlage) === kategorie && z.taxRate === rate);
 }
 
 /** Eine gespeicherte Zeile ohne Betrag, deren Satz eine andere Zeile mit Betrag trägt: Sie steht mit 0,00 da, nicht leer */
@@ -183,7 +181,7 @@ export function formularBetraege<Kategorie extends string>(
     parentKey?: string | null;
     flaeche?: FlaecheText;
   }[],
-  vorlage: { gewaehlt: Kategorie; geladen: string },
+  vorlage: VorlagenKategorie<Kategorie>,
 ): VorlagenBetrag[] {
   const { betraege: geteilt, allocation } = flaechenBetraege(betraege, zeilen);
   return vorlagenBetraege(

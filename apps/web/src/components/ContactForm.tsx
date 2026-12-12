@@ -3,8 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   amountError,
   compactIban,
+  deutscheUstIdFehler,
   emailText,
   evatrPruefbar,
+  formatiereUstId,
   ibanProblem,
   type KommunikationEintrag,
   kontaktwege,
@@ -331,10 +333,13 @@ function plzFehler(contact: Contact | null, land: string, plz: string): string |
   return plzProblem(land, plz);
 }
 
-/** Wie der Server (assertUstId): Aufbau je Land, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */
+/**
+ * Wie der Server (assertUstId): Aufbau je Land, eine gespeicherte, die nicht passt, hält das Speichern nicht auf. Dazu bei
+ * einer deutschen die Prüfziffer, die der Server nicht prüft (deutscheUstIdFehler)
+ */
 function ustIdFehler(contact: Contact | null, ustId: string): string | null {
   if (contact && normalizeUstId(contact.ustId) === normalizeUstId(ustId)) return null;
-  return ustIdEingabeProblem(ustId);
+  return ustIdEingabeProblem(ustId) ?? deutscheUstIdFehler(ustId);
 }
 
 /** Wie der Server (assertIban): Prüfziffer und Länge, eine gespeicherte, die nicht passt, hält das Speichern nicht auf */
@@ -386,7 +391,7 @@ function textFields(text: (name: keyof ContactInput) => string) {
     plz: text("plz"),
     ort: text("ort"),
     land: text("land").toUpperCase() || "DE",
-    ustId: text("ustId").replace(/\s/g, "").toUpperCase(),
+    ustId: formatiereUstId(text("ustId")),
     iban: text("iban").replace(/\s/g, "").toUpperCase(),
     leitwegId: text("leitwegId"),
     unsereLieferantennummer: text("unsereLieferantennummer"),

@@ -6,7 +6,7 @@ import { Icon } from "./Icon.tsx";
 // sie hinter „Beschreibung ergänzen“, mit Inhalt oder nach dem Klick als Feld
 
 /** Mehrzeilige Beschreibung unter der Bezeichnung; `fokus` nur nach „Beschreibung ergänzen“, das Feld erscheint dann erst */
-export function LineBeschreibung({ nummer, value, fokus, onChange }: { nummer: string; value: string; fokus: boolean; onChange: (value: string) => void }) {
+export function LineDescription({ nummer, value, fokus, onChange }: { nummer: string; value: string; fokus: boolean; onChange: (value: string) => void }) {
   return (
     <FormattedTextarea
       className="line-detail"
@@ -22,7 +22,7 @@ export function LineBeschreibung({ nummer, value, fokus, onChange }: { nummer: s
 }
 
 /** Knopf statt eines dauerhaft leeren Felds */
-export function BeschreibungErgaenzen({ nummer, onClick }: { nummer: string; onClick: () => void }) {
+export function AddDescription({ nummer, onClick }: { nummer: string; onClick: () => void }) {
   return (
     <button type="button" className="btn btn-ghost btn-sm" aria-label={`Beschreibung ergänzen zu Position ${nummer}`} onClick={onClick}>
       <Icon name="plus" size={16} /> Beschreibung ergänzen

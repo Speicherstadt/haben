@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatCurrency } from "@haben/core";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { formatDate } from "../../../lib/format.ts";
@@ -49,7 +49,7 @@ function OrderConfirmationPage() {
               </>
             )}
             <dt>Brutto</dt>
-            <dd className="amount">{formatEuro(confirmation.gross)}</dd>
+            <dd className="amount">{formatCurrency(confirmation.gross, confirmation.currency)}</dd>
           </dl>
         </section>
         <DeliveryNotesCard notes={deliveryNotes} confirmationId={confirmation.id} canCreate={schreiben} />
