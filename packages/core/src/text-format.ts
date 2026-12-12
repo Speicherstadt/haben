@@ -99,7 +99,7 @@ const withSeparator = (pattern: RegExp, separator: string): RegExp =>
   new RegExp(pattern.source.replaceAll("[^\\s", `[^\\s${separator.replace(/[\\\]^-]/g, "\\$&")}`), pattern.flags);
 
 /** Ein Wort reicht bis zum Leerraum, mit Trenner auch bis zu ihm (withSeparator) */
-const WORD = /^[^\s]*/u;
+const TO_WORD_END = /^[^\s]*/u;
 /** Erstes Zeichen eines Pfads, der nicht mit `/` oder `\\` beginnt */
 const PATH_START = /^[^\s*_\\/([{„“‚‘"'«‹]/u;
 /** Bis zum ersten `/` oder `\` im Wort */
@@ -117,7 +117,7 @@ const PUNCTUATION = /[.,;:!?)}\]“”"'’‘»›]/u;
  * Wort einmal statt bei jeder Frage bis zu seinem Ende.
  */
 function remembered(find: (from: number) => number): (from: number) => number {
-  // let: die zuletzt gelesene Strecke; jede Suche, die in ihr beginnt, endet an ihrem Ende
+  // let: die zuletzt gelesene Strecke (anfangs leer); jede Suche, die in ihr beginnt, endet an ihrem Ende
   let [start, end] = [1, 0];
   return (from) => {
     if (from < start || from > end) [start, end] = [from, find(from)];
@@ -132,9 +132,9 @@ function remembered(find: (from: number) => number): (from: number) => number {
  */
 function pathEnds(text: string, stops: string | undefined): (at: number, lead: number) => number {
   const pattern = (regex: RegExp) => (stops ? withSeparator(regex, stops) : regex);
-  const [start, rootSegment] = [pattern(PATH_START), pattern(ROOT_SEGMENT)];
+  const [pathStart, rootSegment] = [pattern(PATH_START), pattern(ROOT_SEGMENT)];
   const runEnd = (regex: RegExp) => (from: number) => from + regex.exec(text.slice(from))![0].length;
-  const [wordEnd, segmentEnd] = [remembered(runEnd(pattern(WORD))), remembered(runEnd(pattern(PATH_SEGMENT)))];
+  const [wordEnd, segmentEnd] = [remembered(runEnd(pattern(TO_WORD_END))), remembered(runEnd(pattern(PATH_SEGMENT)))];
   const nextEscape = remembered((from) => {
     const found = text.slice(from).search(ESCAPED_BACKSLASH);
     return found < 0 ? text.length : from + found;
@@ -144,7 +144,7 @@ function pathEnds(text: string, stops: string | undefined): (at: number, lead: n
     const first = at + lead;
     // Hinter öffnender Klammer oder Anführungszeichen beginnt ein Pfad nie mit einem Formatierungszeichen: (*01/2026*)
     // ist fett. `\*` ist ein Escape, kein Trenner, denn `*` ist in Windows-Namen unzulässig.
-    if (start.test(text[first] ?? "")) {
+    if (pathStart.test(text[first] ?? "")) {
       const slash = segmentEnd(first + 1);
       return text[slash] === "/" || (text[slash] === "\\" && text[slash + 1] !== "*") ? slash + 1 : -1;
     }
