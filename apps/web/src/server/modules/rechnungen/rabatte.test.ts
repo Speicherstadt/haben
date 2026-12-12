@@ -77,6 +77,19 @@ describe.skipIf(!testDatabaseUrl)("Rabatte (Postgres)", () => {
     contactId = contact.id;
   };
 
+  it("lädt den Katalog mit aktuellen Kundenrabatten nur für Entwürfe", async () => {
+    await setup("SKR03", "ist");
+    const { createArticle, editorContext } = await import("../stammdaten/index.ts");
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 20_000, taxRate: 1900 as const };
+    const discounts = [{ contactId, discount: { kind: "betrag" as const, value: 500 } }];
+    const { id } = await createArticle(actor, artikel, discounts);
+    for (const kind of ["rechnung", "angebot"] as const) {
+      const entwurf = await editorContext(kind, "draft");
+      expect(entwurf.articles.find((a) => a.id === id)?.discounts).toEqual(discounts);
+      expect((await editorContext(kind, "final")).articles).toEqual([]);
+    }
+  });
+
   // § 10 Abs. 1 UStG, EN 16931 BG-27/BT-136: 10 % von 200 € mindern das Entgelt an der Position um 20 €.
   it("behält den eingefügten Kundenrabatt in Entwurf, Rechnung und XML auch nach einer Änderung am Artikel", async () => {
     await setup("SKR03", "ist");
