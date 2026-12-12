@@ -199,6 +199,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     expect(await sql`select count(*)::int as n from delivery_note_drafts`).toEqual([{ n: 0 }]);
   });
 
+  it("PATCH eines freien Entwurfs: recipient ersetzt den Kontakt (#390)", async () => {
+    const { id } = await (await call("POST", "/lieferscheine", { contactId, lines: [leihgeraet] })).json();
+    const response = await call("PATCH", `/lieferscheine/${id}`, { recipient: gamma });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ contactId: null, recipient: { name: "Lieferung Gamma" }, customer: "Lieferung Gamma" });
+  });
+
+  it("PATCH eines Entwurfs zur Bestätigung: contactId und recipient ergeben 422 statt still übergangen (#390)", async () => {
+    const ab = await bestaetigung();
+    const { id } = await (await call("POST", "/lieferscheine", { orderConfirmationId: ab.id })).json();
+    const response = await call("PATCH", `/lieferscheine/${id}`, { contactId, note: "Neu" });
+    expect(response.status).toBe(422);
+    expect((await response.json()).error.issues).toMatchObject([{ path: "contactId" }]);
+    expect(await sql`select note from delivery_note_drafts where id = ${id}`).not.toEqual([{ note: "Neu" }]);
+  });
+
   it("löscht einen freien Entwurf wie jeden anderen (#390)", async () => {
     const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
     expect((await call("DELETE", `/lieferscheine/${id}`)).status).toBe(204);
