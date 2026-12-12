@@ -1770,7 +1770,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .invoice-table-compact { display: grid; grid-template-columns: fit-content(40%) minmax(5rem, 1fr) auto auto; column-gap: 12px; container-type: inline-size; }
 .invoice-cols-compact { grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0 4px; }
 .invoice-cols-compact > div:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Schmale Liste unter 420 px (Handy bis 493 px Fenster; neben „Letzte Voranmeldungen“ ab 1101 px, je nach Fenster und
+/* Schmale Liste unter 420 px (Handy bis 469 px Fenster; neben „Letzte Voranmeldungen“ ab 1101 px, je nach Fenster und
    Seitenleiste): zwei Zeilen, Nummer und Kunde links, Betrag und Status rechts, jede Zeile mit eigenen Spalten. Umgeschaltet
    wird nach der Breite der Liste (DESIGN.md), sonst zerfiele die Nummer neben der Karte daneben in einzelne Zeichen (#2465).
    Der Kunde behält 5rem, die Zelle des Status füllt ihre Spalte, so endet eine lange Auskunft mit „…“. Der Status wie am
@@ -2103,9 +2103,10 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
-   stehen. Die Karte ist so breit wie das Fenster minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Bei 594 bis 599 und
-   861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr) springt sie nach der Messung um */
-@media (min-width: 600px) {
+   stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
+   minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
+   springt sie nach der Messung um */
+@media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
 }

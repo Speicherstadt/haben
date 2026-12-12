@@ -62,7 +62,7 @@ for (const [breite, rand, innen] of [
   });
 }
 
-test("Am Handy rücken Zeilen in der Karte der Umsätze und das Accordion des Editors um den Innenabstand der Karte ein", async ({ page }) => {
+test("Am Handy rücken Umsätze, Leermeldung der Verbindungen und Accordion des Editors um den Innenabstand der Karte ein", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await oeffnen(page, "/bank");
   const bank = await page.evaluate(() => {
@@ -76,6 +76,18 @@ test("Am Handy rücken Zeilen in der Karte der Umsätze und das Accordion des Ed
     return { stand: Math.round(innenkante(stand) - kante), filter: Math.round(innenkante(filter) - kante) };
   });
   expect(bank, "Stand und Filter der Umsätze bündig mit der Innenkante der Karte").toEqual({ stand: 0, filter: 0 });
+
+  // Eine Gruppe ohne Verbindung zeigt statt der Tabelle einen Satz, bündig mit ihrem Titel
+  await oeffnen(page, "/bank/verbindungen");
+  const leer = page.locator(".verbindungen-gruppe > .verbindungen-kopf + p");
+  await expect(leer.first()).toBeVisible();
+  const versatz = await leer.evaluateAll((saetze) =>
+    saetze.map((satz) => {
+      const titel = satz.previousElementSibling!.querySelector("h2")!;
+      return Math.round(satz.getBoundingClientRect().left - titel.getBoundingClientRect().left);
+    }),
+  );
+  expect(versatz, "leere Gruppe: Satz bündig mit dem Titel").toEqual(versatz.map(() => 0));
 
   await oeffnen(page, "/rechnungen/neu");
   const zeile = page.locator(".card.accordion > .form-section-zu > details > summary").first();
