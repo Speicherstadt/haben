@@ -2805,7 +2805,7 @@ summary { cursor: pointer; min-height: 24px; }
 /* In schmalen Spalten (eigene Fußzeile) zeigt der Knopf nur „{ }“ und beim Überfahren seinen Namen (ButtonTip); kein
    Size-Container, die Felder stehen auch in den Karten der Editoren (DESIGN.md, Breite) */
 .placeholder-field { position: relative; }
-.placeholder-trigger.compact > .placeholder-trigger-text, .placeholder-trigger:not(.compact) > .btn-tip { display: none; }
+.placeholder-trigger.compact > .placeholder-trigger-text { display: none; }
 .field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .field-label-row > .field-label { align-self: auto; }
 .placeholder-trigger { min-height: 32px; margin: -8px -8px -8px 0; padding: 0 8px; gap: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }

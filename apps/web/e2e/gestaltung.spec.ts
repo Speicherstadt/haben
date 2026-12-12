@@ -1270,7 +1270,7 @@ test("Eigene Fußzeile: Die Knöpfe zeichnen den markierten Text aus", async ({ 
   await karte.getByRole("button", { name: "Fett" }).click();
   await expect(spalte).toHaveValue("*Sprechzeiten* nach Vereinbarung");
   await expect(karte.locator(".footer-preview strong")).toHaveText("Sprechzeiten");
-  await karte.getByRole("button", { name: "{firma}" }).click();
+  await platzhalter(karte, 1, "Anschrift und Kontakt", "firma");
   await expect(spalte).toHaveValue(/\{firma\}/);
   await page.context().close();
 });
@@ -1297,10 +1297,22 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
       range.selectNodeContents(element);
       return range.getBoundingClientRect().left;
     });
+  // Beide Werte beginnen an derselben Stelle. Gewartet, bis die Vorschau steht: Gleich nach dem Laden lag ein Wert noch
+  // bei 0, ohne Layout (lokal unter Last)
+  const buendig = () =>
+    expect
+      .poll(async () => {
+        const [web, zeiten] = [await valueX("studio.example"), await valueX("Nur nach Vereinbarung")];
+        return web > 0 && Math.abs(web - zeiten) < 0.05;
+      })
+      .toBe(true);
 
   try {
     await first.fill(input);
+    // Zwischen den Spalten steht der Knopf „{ }“ von Spalte 2 in der Zeile ihres Namens
     await first.press("Tab");
+    await expect(card.getByRole("button", { name: "Platzhalter für Spalte 2" })).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(second).toBeFocused();
     await second.fill("IBAN | {iban}\nSteuernummer: | {steuernummer}\nBüro \\| Werkstatt");
     await expect(preview).toContainText("| studio.example");
@@ -1309,14 +1321,14 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
     await expect(preview.getByText("E-Mail:", { exact: true })).toHaveJSProperty("tagName", "STRONG");
     await expect(preview).toContainText("Büro | Werkstatt");
     await expect(preview).not.toContainText("| studio.example");
-    expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
+    await buendig();
     await save.click();
     await expect(notice).toBeVisible();
 
     await page.reload();
     await expect(align).toBeChecked();
     await expect(first).toHaveValue(input);
-    expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
+    await buendig();
 
     await expect(preview).not.toHaveAttribute("data-stelle", "rand");
     // Wie auf dem Blatt stehen die Spalten auch auf schmalen Bildschirmen nebeneinander
@@ -1326,7 +1338,7 @@ test("Eigene Fußzeile richtet Werte aus und lädt die Einstellung nach dem Spei
       const firstColumn = (await columns.nth(0).boundingBox())!;
       const secondColumn = (await columns.nth(1).boundingBox())!;
       expect(secondColumn.x).toBeGreaterThanOrEqual(firstColumn.x + firstColumn.width);
-      expect(await valueX("studio.example")).toBeCloseTo(await valueX("Nur nach Vereinbarung"), 1);
+      await buendig();
     }
     await page.setViewportSize(BREIT);
 

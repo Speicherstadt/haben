@@ -158,8 +158,9 @@ export function PlaceholderField({
           <>
             {children({ ...control, "aria-autocomplete": "list", "aria-controls": suggest.controls, "aria-activedescendant": suggest.activeId })}
             {suggest.open && <PlaceholderSuggestions state={suggest} />}
-            {/* Die Region steht von Anfang an, damit Screenreader die Trefferzahl ansagen, sobald sie sich ändert */}
-            <span role="status" className="visually-hidden">
+            {/* Die Region steht von Anfang an, damit Screenreader die Trefferzahl ansagen, sobald sie sich ändert. Ohne die
+                Rolle „status“: Die Meldung „gespeichert“ des Formulars bleibt dessen einziger Status */}
+            <span aria-live="polite" className="visually-hidden">
               {suggestionCount(suggest)}
             </span>
           </>

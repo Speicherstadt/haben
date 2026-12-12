@@ -82,7 +82,7 @@ test("„{“ öffnet die Liste an der Schreibmarke: Tippen filtert, Pfeile wäh
   // Die Gruppe steht dabei, der aktive Treffer über aria-activedescendant, die Zahl der Treffer als Ansage
   await expect(erste).toContainText("Beleg");
   await expect(feld).toHaveAttribute("aria-activedescendant", (await erste.getAttribute("id")) ?? "");
-  await expect(page.getByRole("status").filter({ hasText: /^\d+ Platzhalter$/ })).toHaveCount(1);
+  await expect(page.locator(".placeholder-field [aria-live]").filter({ hasText: /^\d+ Platzhalter$/ })).toHaveCount(1);
   await keineBefunde(page);
 
   await feld.press("ArrowDown");

@@ -78,7 +78,9 @@ export function PlaceholderMenu({
           {"{ }"}
         </span>
         <span className="placeholder-trigger-text">Platzhalter</span>
-        <ButtonTip>{`Platzhalter für ${name}`}</ButtonTip>
+        {/* Nur „{ }“ braucht den Namen als Tooltip. Bei offenem Menü fehlt er: Esc gilt dann dem Menü, nicht dem Tooltip
+            über dem Zeiger (useNavTipEscape in _app.tsx) */}
+        {compact && !open && <ButtonTip>{`Platzhalter für ${name}`}</ButtonTip>}
       </button>
       {open && (
         <div
@@ -123,6 +125,25 @@ export function PlaceholderMenu({
   );
 }
 
+/** Solange das Menü offen ist: Ein Klick außerhalb schließt es, eine neue Fenstergröße meldet `resize` */
+function useMenuDismiss(open: boolean, container: React.RefObject<HTMLDivElement | null>, on: { outside: () => void; resize: () => void }) {
+  const handlers = useRef(on);
+  handlers.current = on;
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) handlers.current.outside();
+    };
+    const resize = () => handlers.current.resize();
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", resize);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", resize);
+    };
+  }, [open, container]);
+}
+
 /** Zustand des Menüs: offen, offene Gruppe (am Desktop das Untermenü, am Handy die Ebene) und die Tasten darin */
 function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: string) => void) {
   const [open, setOpen] = useState(false);
@@ -131,18 +152,14 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const sheet = useSheet();
-  // Passt ein Untermenü weder rechts noch links neben das Menü, wechselt das Menü die Ebene wie am Handy
-  const [eng, setEng] = useState(false);
-  const drill = sheet || eng;
   const nested = groups.length > 1;
-  const [group, setGroup] = useState<number | null>(null);
+  const levels = useMenuLevels(menu, menuId);
+  const { group, drill } = levels;
   const lage = useSchwebendeLage(open, trigger, menu, drill ? group : null);
 
   const close = (focusTrigger: boolean) => {
     setOpen(false);
-    setGroup(null);
-    setEng(false);
+    levels.reset();
     if (focusTrigger) trigger.current?.focus();
   };
 
@@ -150,54 +167,9 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
     if (!open) return;
     const items = itemsOf(menu.current);
     (focusLast ? items.at(-1) : items[0])?.focus();
-    const outside = (event: PointerEvent) => {
-      if (container.current?.contains(event.target as Node)) return;
-      setOpen(false);
-      setGroup(null);
-      setEng(false);
-    };
-    // Ein Untermenü misst nur beim Öffnen; nach dem Ändern der Fenstergröße stünde es falsch, also zu
-    const resize = () => {
-      setGroup(null);
-      setEng(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", resize);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", resize);
-    };
   }, [open, focusLast]);
-
-  // Fokus, der erst nach dem Wechsel der Ebene ein Ziel hat; der Punkt, der ihn hatte, ist dann schon fort
-  const focusNext = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => {
-    focusNext.current?.();
-    focusNext.current = null;
-  });
-
-  /** Gruppe öffnen; mit der Tastatur steht der Fokus danach auf ihrem ersten Platzhalter (am Handy nach „Zurück“) */
-  const byKey = useRef(false);
-  const openGroup = (index: number, focus: boolean) => {
-    byKey.current = focus;
-    setGroup(index);
-    if (focus) focusNext.current = () => itemsOf(document.getElementById(subId(menuId, index)) ?? menu.current)[drill ? 1 : 0]?.focus();
-  };
-
-  /**
-   * Das Untermenü passt nicht ins Fenster: Das Menü wechselt künftig die Ebene. Mit Klick oder Taste geöffnet, steht die
-   * Gruppe gleich als Ebene da, der Fokus auf ihrem ersten Platzhalter; beim Überfahren bleibt das Menü, wie es ist.
-   */
-  const noRoom = () => {
-    setEng(true);
-    if (!byKey.current) return setGroup(null);
-    focusNext.current = () => itemsOf(menu.current)[1]?.focus();
-  };
-
-  const back = (index: number) => {
-    setGroup(null);
-    focusNext.current = () => document.getElementById(groupItemId(menuId, index))?.focus();
-  };
+  // Ein Untermenü misst nur beim Öffnen; nach dem Ändern der Fenstergröße stünde es falsch, also zu
+  useMenuDismiss(open, container, { outside: () => close(false), resize: levels.reset });
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const current = (document.activeElement as HTMLElement | null)?.closest('[role="menu"]') ?? menu.current;
@@ -208,9 +180,9 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
       inSub,
       drill,
       // Im Menü der Gruppen schließt der Schritt zur nächsten Gruppe das offene Untermenü
-      beforeMove: () => nested && !drill && !inSub && setGroup(null),
-      openGroup: (index) => openGroup(index, true),
-      back,
+      beforeMove: () => nested && !drill && !inSub && levels.setGroup(null),
+      openGroup: (index) => levels.openGroup(index, true),
+      back: levels.back,
       close,
     });
     if (!handled) return;
@@ -229,21 +201,67 @@ function usePlaceholderMenu(groups: readonly PlaceholderGroup[], onPick: (key: s
     menu,
     lage,
     onKeyDown,
-    openGroup,
-    noRoom,
-    back,
+    openGroup: levels.openGroup,
+    noRoom: levels.noRoom,
+    back: levels.back,
     pick: (key: string) => {
       close(false);
       onPick(key);
     },
     toggle: () => {
       setFocusLast(false);
-      setGroup(null);
+      levels.setGroup(null);
       setOpen((was) => !was);
     },
     openAt: (last: boolean) => {
       setFocusLast(last);
       setOpen(true);
+    },
+  };
+}
+
+/**
+ * Die offene Gruppe: am Desktop als Untermenü, am Handy und wo das Untermenü nicht ins Fenster passt als Ebene im Menü
+ * (`drill`). Dazu der Fokus, der erst nach dem Wechsel der Ebene ein Ziel hat; der Punkt, der ihn hatte, ist dann fort.
+ */
+function useMenuLevels(menu: React.RefObject<HTMLDivElement | null>, menuId: string) {
+  const sheet = useSheet();
+  const [eng, setEng] = useState(false);
+  const drill = sheet || eng;
+  const [group, setGroup] = useState<number | null>(null);
+  const focusNext = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    focusNext.current?.();
+    focusNext.current = null;
+  });
+  const byKey = useRef(false);
+
+  return {
+    group,
+    drill,
+    setGroup,
+    reset: () => {
+      setGroup(null);
+      setEng(false);
+    },
+    /** Gruppe öffnen; mit der Tastatur steht der Fokus danach auf ihrem ersten Platzhalter (am Handy nach „Zurück“) */
+    openGroup: (index: number, focus: boolean) => {
+      byKey.current = focus;
+      setGroup(index);
+      if (focus) focusNext.current = () => itemsOf(document.getElementById(subId(menuId, index)) ?? menu.current)[drill ? 1 : 0]?.focus();
+    },
+    /**
+     * Das Untermenü passt nicht ins Fenster: Das Menü wechselt künftig die Ebene. Mit Klick oder Taste geöffnet, steht die
+     * Gruppe gleich als Ebene da, der Fokus auf ihrem ersten Platzhalter; beim Überfahren bleibt das Menü, wie es ist.
+     */
+    noRoom: () => {
+      setEng(true);
+      if (!byKey.current) return setGroup(null);
+      focusNext.current = () => itemsOf(menu.current)[1]?.focus();
+    },
+    back: (index: number) => {
+      setGroup(null);
+      focusNext.current = () => document.getElementById(groupItemId(menuId, index))?.focus();
     },
   };
 }
