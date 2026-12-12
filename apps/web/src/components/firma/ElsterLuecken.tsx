@@ -37,7 +37,7 @@ function insFeld(form: HTMLFormElement | null, feld: CompanyField) {
 export function ElsterLuecken({ missingFields, taxNumberIssue }: { missingFields: CompanyField[]; taxNumberIssue: string | null }) {
   if (missingFields.length === 0 && !taxNumberIssue) return null;
   return (
-    <div className="banner" role="status">
+    <div className="banner">
       <span>
         {missingFields.length > 0 && (
           <>
