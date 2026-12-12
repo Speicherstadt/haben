@@ -1,6 +1,6 @@
 # Finanzamtsliste nachziehen
 
-Befund `finanzaemter`. ELSTER hat in der Finanzamtsliste Finanzämter neu aufgenommen, gestrichen oder umbenannt; Haben liest die Liste aus `packages/core/src/finanzaemter.json`.
+Befund `finanzaemter`.
 
 1. Die Datei neu erzeugen:
 
