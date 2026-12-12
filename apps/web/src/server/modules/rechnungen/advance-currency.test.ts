@@ -1,3 +1,4 @@
+import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -11,7 +12,9 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
  */
 describe.skipIf(!testDatabaseUrl)("Abschlagsrechnungen in Fremdwährung (Postgres)", () => {
   let invoices: typeof import("./index.ts");
+  let bank: typeof import("../bank/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let vat: typeof import("../umsatzsteuer/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   let chId: string;
@@ -42,10 +45,35 @@ describe.skipIf(!testDatabaseUrl)("Abschlagsrechnungen in Fremdwährung (Postgre
   const drittland = (overrides = {}) =>
     draft({ taxTreatment: "drittland" as const, exemptionReason: "Nicht im Inland steuerbare Leistung", lines: [line(95_000, 0)], ...overrides });
 
+  async function bankEingang(date: string, amount: number, hash: string): Promise<string> {
+    const [existing] = await sql<{ id: string }[]>`select id from bank_accounts where iban = 'DE89370400440532013000'`;
+    const accountId =
+      existing?.id ??
+      (
+        await sql<
+          { id: string }[]
+        >`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft') returning id`
+      )[0]!.id;
+    const [imp] = await sql<{ id: string }[]>`
+      insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${accountId}, ${`${hash}.csv`}, ${hash.padEnd(64, "0")}, 'swan', 1, 0) returning id`;
+    const [tx] = await sql<{ id: string }[]>`
+      insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
+      values (${accountId}, ${imp!.id}, ${date}, ${amount}, 'Zürich Digital AG', ${hash}) returning id`;
+    return tx!.id;
+  }
+
+  async function saldo(account: string): Promise<number> {
+    const [row] = await sql<{ amount: number }[]>`select coalesce(sum(debit - credit), 0)::int as amount from journal_lines where account = ${account}`;
+    return row!.amount;
+  }
+
   beforeAll(async () => {
     sql = await setupTestDb();
     invoices = await import("./index.ts");
+    bank = await import("../bank/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    vat = await import("../umsatzsteuer/index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -53,8 +81,8 @@ describe.skipIf(!testDatabaseUrl)("Abschlagsrechnungen in Fremdwährung (Postgre
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, exchange_rates,
-      units, company cascade`;
+    await leeren(sql)`truncate seals, audit_log, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
+      invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, exchange_rates, units, company cascade`;
     // Soll-Versteuerung: Nur dort entsteht die Steuer einer Teilleistung mit der Leistung statt mit der Zahlung
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank, versteuerung)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',
@@ -127,4 +155,74 @@ describe.skipIf(!testDatabaseUrl)("Abschlagsrechnungen in Fremdwährung (Postgre
     expect(await invoices.finalizeIssues(abschlag.id)).toEqual([]);
     expect(await invoices.finalizeInvoice(actor, abschlag.id, kleinunternehmerStand)).toMatchObject({ currency: "CHF", tax: 0 });
   });
+
+  it.each(["SKR03", "SKR04"] as const)(
+    "%s: GmbH (deferred) bilanziert bezahlte Fremdwährungs-Anzahlung, löst sie bei der Schlussrechnung mit anderem Kurs auf und bucht Kursdifferenz",
+    async (frame) => {
+      await sql`update company set rechtsform = 'gmbh', kontenrahmen = ${frame}, versteuerung = 'soll'`;
+      const accounts = ACCOUNTS[frame];
+
+      // 1. Anzahlung vor Leistung: 300,00 CHF @ 0,94 = 319,15 € (31.915 Cent), ohne deutsche USt (Drittland)
+      const abschlagDraft = await invoices.createDraft(
+        actor,
+        drittland({
+          variant: "abschlag",
+          advanceType: "anzahlung",
+          issueDate: "2026-10-02",
+          serviceFrom: null,
+          serviceTo: null,
+          exchangeRate: "0,94",
+          lines: [line(30_000, 0)],
+        }),
+      );
+      const abschlag = await invoices.finalizeInvoice(actor, abschlagDraft.id, kleinunternehmerStand);
+      expect(abschlag).toMatchObject({ advanceAccounting: "deferred", currency: "CHF", gross: 31_915, tax: 0 });
+      // Unbezahlte Anforderung bei GmbH erzeugt noch keine Journalbuchung
+      expect(await sql`select id from journal_entries`).toEqual([]);
+
+      // 2. Zahlung der Anzahlung am 10.10.2026: 319,15 € über Bank -> Erhaltene Anzahlungen, noch kein Erlös
+      const anzahlungTx = await bankEingang("2026-10-10", 31_915, `anzahlung-${frame}`);
+      await bank.allocate(actor, { kind: "invoice", transactionId: anzahlungTx, invoiceId: abschlag.id, amount: 31_915 });
+      expect(await saldo(accounts.bank)).toBe(31_915);
+      expect(await saldo(accounts.forderungen)).toBe(0);
+      expect(await saldo(accounts.erhalteneAnzahlungen)).toBe(-31_915);
+      expect(await saldo(accounts.erloeseSonder.drittland)).toBe(0);
+
+      // 3. Schlussrechnung nach Leistung: 950,00 CHF @ 0,90 abzgl. 300,00 CHF = 650,00 CHF Rest -> 722,22 € (72.222 Cent)
+      const schlussDraft = await invoices.createDraft(
+        actor,
+        drittland({
+          variant: "schluss",
+          issueDate: "2026-11-15",
+          serviceFrom: "2026-11-01",
+          serviceTo: "2026-11-15",
+          exchangeRate: "0,90",
+          deducts: [abschlag.id],
+          lines: [line(95_000, 0)],
+        }),
+      );
+      const schluss = await invoices.finalizeInvoice(actor, schlussDraft.id, kleinunternehmerStand);
+      expect(schluss).toMatchObject({ advanceAccounting: "deferred", currency: "CHF", net: 72_222, tax: 0, gross: 72_222 });
+      expect(await invoices.invoiceDocumentTotals(schluss.id)).toMatchObject({ net: 65_000, tax: 0, gross: 65_000 });
+
+      // Auflösung der erhaltenen Anzahlungen + Schlussrest: Gesamterlös 319,15 € + 722,22 € = 1.041,37 € (104.137 Cent)
+      expect(await saldo(accounts.erhalteneAnzahlungen)).toBe(0);
+      expect(await saldo(accounts.erloeseSonder.drittland)).toBe(-104_137);
+      expect(await saldo(accounts.forderungen)).toBe(72_222);
+
+      // UStVA Kz 45: im Anzahlungsmonat Oktober 0, im Leistungsmonat November voller Euro-Erlös (104.137 Cent)
+      expect((await vat.computeVatFigures({ year: 2026, month: 10 })).kz45).toBe(0);
+      expect((await vat.computeVatFigures({ year: 2026, month: 11 })).kz45).toBe(104_137);
+
+      // 4. Zahlung des Schlussrests mit Bank-Kursdifferenz: 720,00 € Eingang statt 722,22 € -> 2,22 € Kursaufwand
+      const schlussTx = await bankEingang("2026-11-20", 72_000, `schluss-${frame}`);
+      await bank.allocateWithRest(actor, { transactionId: schlussTx, target: { kind: "invoice", invoiceId: schluss.id }, rest: "kursdifferenz" });
+      expect(await saldo(accounts.bank)).toBe(103_915);
+      expect(await saldo(accounts.forderungen)).toBe(0);
+      expect(await saldo(accounts.kursAufwand)).toBe(222);
+      expect(await saldo(accounts.erloeseSonder.drittland)).toBe(-104_137);
+      expect(await saldo(accounts.erhalteneAnzahlungen)).toBe(0);
+      expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+    },
+  );
 });
