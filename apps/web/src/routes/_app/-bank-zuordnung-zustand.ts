@@ -67,8 +67,8 @@ function useAusfuehren(nextOpenId: string | undefined) {
 function useWahl(detail: Detail, { directKinds, steuerOptionen, darlehenOptionen, kategorieOptionen, ueberzahlungOptionen }: Optionen) {
   const { transaction: tx, suggestions, candidates, direct } = detail;
   const best = suggestions[0];
-  // Ein Treffer mit Rechnung geht vor; sonst der Vorschlag aus dem Zweck der Konten (Geldtransit, Umsatzsteuer, Privat)
-  const [mode, setMode] = useState<Modus>(best ? "best" : direct ? "direct" : candidates.length ? "other" : "direct");
+  // Ein Rechnungstreffer geht vor; sonst beginnt die Rechnungsauswahl, auch ohne offene Posten. Direktbuchungen sind eine bewusste Wahl.
+  const [mode, setMode] = useState<Modus>(best ? "best" : "other");
   const [candidate, setCandidate] = useState(best ? `${best.item.type}:${best.item.id}` : "");
   // Startwert aus dem Angebot des Kontos (#873): Auf einem privaten Konto fehlen die gesperrten Arten, ein fester
   // Startwert würde dort vom Server abgelehnt. Eine gelernte Kategorie steht nicht im Angebot und bleibt stehen (#295)
