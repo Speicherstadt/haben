@@ -42,7 +42,8 @@ function FinanzamtPage() {
       </p>
 
       {data.mode === "simuliert" && <EricHinweis />}
-      {data.issues.length > 0 && (
+      {/* Die Bankverbindung braucht andere Angaben (keine Anschrift); ihr Reiter nennt sie selbst */}
+      {data.issues.length > 0 && tab !== "bankverbindung" && (
         <div className="banner" role="status">
           <Icon name="alert" />
           <span>

@@ -116,9 +116,13 @@ export async function lstbMitarbeiter(year: number, heute: string, q: Db | Tx = 
   });
 }
 
-/** Was die Lohnsteuerbescheinigung in den Firmendaten braucht, als ganze Sätze: auch den Namen des Finanzamts */
+/**
+ * Was die Lohnsteuerbescheinigung in den Firmendaten braucht, als ganze Sätze: auch den Namen des Finanzamts. Ohne
+ * Steuernummer nennt der Satz nur sie: Das Finanzamt ergibt sich meist aus ihr, das Feld ist dann gesperrt.
+ */
 export function firmenfehler(company: Awaited<ReturnType<typeof loadCompany>>): string[] {
-  return companyIssueSentences(company, [], { zusaetzlich: company.finanzamt.trim() ? [] : ["Finanzamt"] });
+  const finanzamtFehlt = company.steuernummer !== "" && !company.finanzamt.trim();
+  return companyIssueSentences(company, [], { zusaetzlich: finanzamtFehlt ? ["Finanzamt"] : [] });
 }
 
 /** Ein Jahr: Frist, ob ERiC es kann, was in den Firmendaten fehlt, und je Mitarbeiter der Stand */
