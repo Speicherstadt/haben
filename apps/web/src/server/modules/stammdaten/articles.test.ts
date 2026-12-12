@@ -86,6 +86,22 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     expect((await articles.listCatalogArticles(true))[0]?.discounts).toMatchObject([{ contactId, inactiveName: "Archiv GmbH" }]);
   });
 
+  it("übernimmt aus dem Artikelkatalog nur Rabatte aktiver Kunden in den Belegeditor", async () => {
+    const { editorArticles } = await import("./editor-context.ts");
+    const [archiv, lieferant, aktiv] = await sql<{ id: string }[]>`insert into contacts (name, is_customer) values
+      ('Archiv AG', true), ('Handel KG', true), ('Aktiv GmbH', true) returning id`;
+    const rabatt = (contactId: string, value: number) => ({ contactId, discount: { kind: "betrag" as const, value } });
+    const rabatte = [rabatt(archiv!.id, 500), rabatt(lieferant!.id, 600), rabatt(aktiv!.id, 700)];
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 2000, taxRate: 1900 as const };
+    await articles.createArticle(actor, artikel, rabatte);
+    await sql`update contacts set archived_at = now() where id = ${archiv!.id}`;
+    await sql`update contacts set is_customer = false, is_supplier = true where id = ${lieferant!.id}`;
+    expect((await articles.listCatalogArticles())[0]?.discounts).toEqual(
+      expect.arrayContaining([{ ...rabatte[0], inactiveName: "Archiv AG" }, { ...rabatte[1], inactiveName: "Handel KG" }, rabatte[2]]),
+    );
+    expect((await editorArticles())[0]?.discounts).toEqual([rabatte[2]]);
+  });
+
   // #2587: Der Einzelpreis ist eine Cent-Spalte wie jede andere; mit 32 Bit wäre bei 21,4 Mio. € Schluss
   it("nimmt einen Einzelpreis über der Grenze von 32 Bit an", async () => {
     const teuer = await articles.createArticle(actor, { description: "Immobilie", unit: "Stk.", unitPrice: 2_500_000_000, taxRate: 1900 });
