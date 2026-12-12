@@ -2467,9 +2467,9 @@ async function anteilMeldungenGeprueft(browser: Browser, url: string, mitGriff: 
           if (mitKostenstelle && Math.abs(lage.kost!.oben - lage.betrag!.oben) < 1) {
             expect(lage.betrag!.links - lage.kost!.rechts, `Abstand Kostenstelle zu Betrag, ${name}`).toBeGreaterThanOrEqual(8);
           }
-          // Der Hinweis einer Position mit Entnahme gehört nicht dazu: mit Griff wie vor der Änderung 48 px von links. Im Blatt
-          // steht nur Position 1, ihre Meldungen stehen am Knopf
-          if (mitGriff && !imBlatt) expect(lage.normal, `Hinweis der Position, ${name}`).toBe(48);
+          // Der Hinweis einer Position mit Entnahme gehört nicht dazu: bündig mit ihren Feldern an der linken Kante, der Griff
+          // steht in der Linie darüber (#355). Im Blatt steht nur Position 1, ihre Meldungen stehen am Knopf
+          if (mitGriff && !imBlatt) expect(lage.normal, `Hinweis der Position, ${name}`).toBe(0);
         }
       }
     } finally {
@@ -2857,10 +2857,13 @@ test("Beleg prüfen: Seltenes ist eingeklappt, zeigt Gesetztes in der Überschri
   const vorher = page.viewportSize();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
+    // Ganz unten wie in ohneAxeVerstoesse: Was je nach Lage halb unter Seitenkopf oder Aktionsleiste liegt, meldet axe sonst
+    // als zu kleines Ziel
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
     expect(
       violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-      `Beleg mit Weiteren Angaben bei ${width} px`,
+      `Beleg mit „Steuer und Währung“ bei ${width} px`,
     ).toEqual([]);
   }
   if (vorher) await page.setViewportSize(vorher);

@@ -67,7 +67,9 @@ async function axeHellUndDunkel(zustand: string, vorher?: () => Promise<void>): 
   for (const modus of ["hell", "dunkel"] as const) {
     await handyLaden(modus);
     if (vorher) await vorher();
-    // Erst nach den Übergängen der Farben (--fade) messen
+    // Erst nach den Übergängen der Farben (--fade) messen. Ganz unten wie in ohneAxeVerstoesse: Der Router stellt nach dem
+    // Neuladen die alte Lage wieder her, und was dann halb unter dem Seitenkopf liegt, meldet axe als zu kleines Ziel
+    await handy.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await handy.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
     expect(await axeVerstoesse(handy), `${zustand}, ${modus}`).toEqual([]);
   }

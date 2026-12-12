@@ -1903,7 +1903,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Die Liste der Kategorien braucht mehr Breite als das Feld, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 .position-kategorie .combobox-popup { min-width: 280px; }
 .positionen[data-breite="schmal"] .position-felder { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie text text" ". . betrag satz"; }
-.positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost . betrag satz"; }
+.positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost kost betrag satz"; }
 .positionen[data-breite="handy"] .position-felder { grid-template-columns: minmax(0, 1fr) minmax(104px, 0.6fr); grid-template-areas: "kategorie kategorie" "text text" "betrag satz"; }
 .positionen.mit-kost[data-breite="handy"] .position-felder { grid-template-areas: "kategorie kategorie" "text text" "kost kost" "betrag satz"; }
 .positionen[data-breite="handy"] .position-kost.leer { display: none; }
@@ -1930,6 +1930,11 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Handy und Blatt: „davon privat“ mit dem Kreuz, darunter Prozent und Entnahme; „wie oben“ entfällt */
 .positionen[data-breite="handy"] .position-anteil { grid-template-columns: minmax(0, 1fr) minmax(104px, 0.6fr); grid-template-areas: "name ende" "prozent betrag"; align-items: end; }
 .positionen[data-breite="handy"] .anteil-ende > .small { display: none; }
+/* Am Handy steht das Kreuz neben dem Namen: die erste Zeile „davon privat“ so hoch wie ein Feld, das Kreuz mittig dazu */
+.positionen[data-breite="handy"] .anteil-name { align-self: start; justify-content: flex-start; height: auto; min-height: var(--control-h); }
+.positionen[data-breite="handy"] .anteil-name > :first-child { line-height: var(--control-h); }
+.positionen[data-breite="handy"] .anteil-name > .small { margin-top: -8px; }
+.positionen[data-breite="handy"] .anteil-ende { align-self: start; }
 .positionen[data-breite="handy"] .anteil-mitte { justify-self: stretch; width: auto; padding-left: calc(8px + var(--anteil-linie) + 16px); }
 /* Nach Fläche (#2721, Entwurf im Issue): Name, Felder und Rechnung getönt über Kategorie und Beschreibung, vorn die Linie wie
    bei „davon privat“. Entnahme, „wie oben“ und × stehen in ihren Spalten wie dort, die Entnahme nur zum Lesen */

@@ -161,7 +161,7 @@ function PositionsListe({
     const block = start < 0 ? null : list.blocks.find((b) => b.start === start);
     return (
       <>
-        <div className={["positionen positionen-handy", mitGriff && "mit-griff"].filter(Boolean).join(" ")}>
+        <div className={["positionen positionen-handy", mitGriff && "mit-griff", mitKost && "mit-kost"].filter(Boolean).join(" ")}>
           <SortableList list={list}>
             {list.blocks.map((b) => {
               const p = positionen[b.start]!;
