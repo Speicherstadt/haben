@@ -15,7 +15,7 @@ async function oeffnen(page: Page, pfad: string) {
   await page.goto(pfad);
   await warteAufSeite(page);
   // Sonst misst der Test etwa die Anmeldeseite
-  expect(new URL(page.url()).pathname).toBe(pfad);
+  expect(new URL(page.url()).pathname).toBe(new URL(pfad, page.url()).pathname);
   await expect(page.locator(".main > .page-head h1")).toBeVisible();
 }
 
@@ -62,7 +62,7 @@ for (const [breite, rand, innen] of [
   });
 }
 
-test("Am Handy rücken Umsätze, Leermeldung der Verbindungen und Accordion des Editors um den Innenabstand der Karte ein", async ({ page }) => {
+test("Am Handy rücken Umsätze, Verbindungen und Accordion des Editors um den Innenabstand der Karte ein", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await oeffnen(page, "/bank");
   const bank = await page.evaluate(() => {
@@ -77,17 +77,18 @@ test("Am Handy rücken Umsätze, Leermeldung der Verbindungen und Accordion des 
   });
   expect(bank, "Stand und Filter der Umsätze bündig mit der Innenkante der Karte").toEqual({ stand: 0, filter: 0 });
 
-  // Eine Gruppe ohne Verbindung zeigt statt der Tabelle einen Satz, bündig mit ihrem Titel
-  await oeffnen(page, "/bank/verbindungen");
-  const leer = page.locator(".verbindungen-gruppe > .verbindungen-kopf + p");
-  await expect(leer.first()).toBeVisible();
-  const versatz = await leer.evaluateAll((saetze) =>
-    saetze.map((satz) => {
-      const titel = satz.previousElementSibling!.querySelector("h2")!;
-      return Math.round(satz.getBoundingClientRect().left - titel.getBoundingClientRect().left);
+  // Unter Einstellungen › Bank stehen nur eingerichtete Gruppen; ihr Inhalt fluchtet mit dem Gruppentitel (#2910)
+  await oeffnen(page, "/einstellungen?bereich=bank");
+  const gruppen = page.locator(".verbindungen-gruppe");
+  await expect(gruppen.first()).toBeVisible();
+  const versatz = await gruppen.evaluateAll((karten) =>
+    karten.map((karte) => {
+      const titel = karte.querySelector(".verbindungen-kopf h2")!;
+      const inhalt = karte.querySelector(".verbindungen-kopf + p, .verbindungen-tabelle tbody tr .spalte-konto")!;
+      return Math.round(inhalt.getBoundingClientRect().left - titel.getBoundingClientRect().left);
     }),
   );
-  expect(versatz, "leere Gruppe: Satz bündig mit dem Titel").toEqual(versatz.map(() => 0));
+  expect(versatz, "Verbindungsgruppe: Inhalt bündig mit dem Titel").toEqual(versatz.map(() => 0));
 
   await oeffnen(page, "/rechnungen/neu");
   const zeile = page.locator(".card.accordion > .form-section-zu > details > summary").first();
