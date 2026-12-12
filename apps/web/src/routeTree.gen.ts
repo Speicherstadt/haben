@@ -67,6 +67,7 @@ import { Route as AppBuchungenNeuRouteImport } from './routes/_app/buchungen/neu
 import { Route as AppDauerbelegeIndexRouteImport } from './routes/_app/dauerbelege/index'
 import { Route as AppDauerbelegeIdRouteImport } from './routes/_app/dauerbelege/$id'
 import { Route as AppDauerbelegeNeuRouteImport } from './routes/_app/dauerbelege/neu'
+import { Route as AppEinstellungenGewinnermittlungRouteImport } from './routes/_app/einstellungen_.gewinnermittlung'
 import { Route as AppEinstellungenVerfahrensdokumentationRouteImport } from './routes/_app/einstellungen_.verfahrensdokumentation'
 import { Route as AppJahreserklaerungIndexRouteImport } from './routes/_app/jahreserklaerung/index'
 import { Route as AppJahreserklaerungJahrRouteImport } from './routes/_app/jahreserklaerung/$jahr'
@@ -447,6 +448,12 @@ const AppDauerbelegeNeuRoute = AppDauerbelegeNeuRouteImport.update({
   path: '/dauerbelege/neu',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEinstellungenGewinnermittlungRoute =
+  AppEinstellungenGewinnermittlungRouteImport.update({
+    id: '/einstellungen_/gewinnermittlung',
+    path: '/einstellungen/gewinnermittlung',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppEinstellungenVerfahrensdokumentationRoute =
   AppEinstellungenVerfahrensdokumentationRouteImport.update({
     id: '/einstellungen_/verfahrensdokumentation',
@@ -935,6 +942,7 @@ export interface FileRoutesByFullPath {
   '/buchungen/neu': typeof AppBuchungenNeuRoute
   '/dauerbelege/$id': typeof AppDauerbelegeIdRoute
   '/dauerbelege/neu': typeof AppDauerbelegeNeuRoute
+  '/einstellungen/gewinnermittlung': typeof AppEinstellungenGewinnermittlungRoute
   '/einstellungen/verfahrensdokumentation': typeof AppEinstellungenVerfahrensdokumentationRoute
   '/jahreserklaerung/$jahr': typeof AppJahreserklaerungJahrRoute
   '/kontakte/$id': typeof AppKontakteIdRoute
@@ -1077,6 +1085,7 @@ export interface FileRoutesByTo {
   '/buchungen/neu': typeof AppBuchungenNeuRoute
   '/dauerbelege/$id': typeof AppDauerbelegeIdRoute
   '/dauerbelege/neu': typeof AppDauerbelegeNeuRoute
+  '/einstellungen/gewinnermittlung': typeof AppEinstellungenGewinnermittlungRoute
   '/einstellungen/verfahrensdokumentation': typeof AppEinstellungenVerfahrensdokumentationRoute
   '/jahreserklaerung/$jahr': typeof AppJahreserklaerungJahrRoute
   '/kontakte/$id': typeof AppKontakteIdRoute
@@ -1221,6 +1230,7 @@ export interface FileRoutesById {
   '/_app/buchungen/neu': typeof AppBuchungenNeuRoute
   '/_app/dauerbelege/$id': typeof AppDauerbelegeIdRoute
   '/_app/dauerbelege/neu': typeof AppDauerbelegeNeuRoute
+  '/_app/einstellungen_/gewinnermittlung': typeof AppEinstellungenGewinnermittlungRoute
   '/_app/einstellungen_/verfahrensdokumentation': typeof AppEinstellungenVerfahrensdokumentationRoute
   '/_app/jahreserklaerung/$jahr': typeof AppJahreserklaerungJahrRoute
   '/_app/kontakte/$id': typeof AppKontakteIdRoute
@@ -1365,6 +1375,7 @@ export interface FileRouteTypes {
     | '/buchungen/neu'
     | '/dauerbelege/$id'
     | '/dauerbelege/neu'
+    | '/einstellungen/gewinnermittlung'
     | '/einstellungen/verfahrensdokumentation'
     | '/jahreserklaerung/$jahr'
     | '/kontakte/$id'
@@ -1507,6 +1518,7 @@ export interface FileRouteTypes {
     | '/buchungen/neu'
     | '/dauerbelege/$id'
     | '/dauerbelege/neu'
+    | '/einstellungen/gewinnermittlung'
     | '/einstellungen/verfahrensdokumentation'
     | '/jahreserklaerung/$jahr'
     | '/kontakte/$id'
@@ -1650,6 +1662,7 @@ export interface FileRouteTypes {
     | '/_app/buchungen/neu'
     | '/_app/dauerbelege/$id'
     | '/_app/dauerbelege/neu'
+    | '/_app/einstellungen_/gewinnermittlung'
     | '/_app/einstellungen_/verfahrensdokumentation'
     | '/_app/jahreserklaerung/$jahr'
     | '/_app/kontakte/$id'
@@ -2221,6 +2234,13 @@ declare module '@tanstack/react-router' {
       path: '/dauerbelege/neu'
       fullPath: '/dauerbelege/neu'
       preLoaderRoute: typeof AppDauerbelegeNeuRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/einstellungen_/gewinnermittlung': {
+      id: '/_app/einstellungen_/gewinnermittlung'
+      path: '/einstellungen/gewinnermittlung'
+      fullPath: '/einstellungen/gewinnermittlung'
+      preLoaderRoute: typeof AppEinstellungenGewinnermittlungRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/einstellungen_/verfahrensdokumentation': {
@@ -2839,6 +2859,7 @@ interface AppRouteChildren {
   AppBuchungenNeuRoute: typeof AppBuchungenNeuRoute
   AppDauerbelegeIdRoute: typeof AppDauerbelegeIdRoute
   AppDauerbelegeNeuRoute: typeof AppDauerbelegeNeuRoute
+  AppEinstellungenGewinnermittlungRoute: typeof AppEinstellungenGewinnermittlungRoute
   AppEinstellungenVerfahrensdokumentationRoute: typeof AppEinstellungenVerfahrensdokumentationRoute
   AppJahreserklaerungJahrRoute: typeof AppJahreserklaerungJahrRoute
   AppKontakteIdRoute: typeof AppKontakteIdRoute
@@ -2914,6 +2935,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBuchungenNeuRoute: AppBuchungenNeuRoute,
   AppDauerbelegeIdRoute: AppDauerbelegeIdRoute,
   AppDauerbelegeNeuRoute: AppDauerbelegeNeuRoute,
+  AppEinstellungenGewinnermittlungRoute: AppEinstellungenGewinnermittlungRoute,
   AppEinstellungenVerfahrensdokumentationRoute:
     AppEinstellungenVerfahrensdokumentationRoute,
   AppJahreserklaerungJahrRoute: AppJahreserklaerungJahrRoute,

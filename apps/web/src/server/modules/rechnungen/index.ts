@@ -201,3 +201,5 @@ export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";
 export { layoutMuster, type LayoutMuster } from "./layout-muster.ts";
 export { foreignDeliveryCheck, type ForeignDeliveryKind } from "./fremdrechnung-einlieferung.ts";
 export { nummernformateUebernehmen, standardanhaengeUebernehmen } from "./uebernahme.ts";
+
+export { legacyAdvanceOpening } from "./advance-transition-opening.ts";

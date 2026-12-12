@@ -1,4 +1,4 @@
-import { currentYear, ASSET_KINDS, ASSET_METHODS, formatEuro, isKapitalgesellschaft } from "@haben/core";
+import { currentYear, ASSET_KINDS, ASSET_METHODS, formatEuro, gewinnermittlungImJahr, nutztHandelsplan, isKapitalgesellschaft } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -36,7 +36,10 @@ function AssetsPage() {
   const { busy, notice, setNotice, run } = useAction();
   const { year, assets } = data;
   // Private Kfz-Nutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
-  const person = !isKapitalgesellschaft(Route.useRouteContext().rechtsform);
+  const { rechtsform, bilanzAbJahr, bilanzEinstieg } = Route.useRouteContext();
+  const person = !isKapitalgesellschaft(rechtsform);
+  const euer = gewinnermittlungImJahr({ rechtsform, bilanzAbJahr, bilanzEinstieg }, year) === "euer";
+  const handelsplan = nutztHandelsplan(rechtsform);
 
   const zurueck = jahrSchritt(year, -1);
   const vor = jahrSchritt(year, 1);
@@ -98,13 +101,13 @@ function AssetsPage() {
         <div className="banner banner-info" role="status">
           <Icon name="info" />
           <span>
-            Die AfA für {year} lässt sich ab dem 1. Dezember buchen.{person && " In der EÜR ist sie schon enthalten."}
+            Die AfA für {year} lässt sich ab dem 1. Dezember buchen.{euer && " In der EÜR ist sie schon enthalten."}
           </span>
         </div>
       )}
       <NoticeBanner notice={notice} />
 
-      <IabAnlagen daten={data.iab} anlagen={assets} jahr={year} kapitalgesellschaft={!person} />
+      <IabAnlagen daten={data.iab} anlagen={assets} jahr={year} kapitalgesellschaft={handelsplan} />
 
       <section className="card" aria-label="Anlagen">
         {shown.length === 0 ? (
@@ -123,7 +126,7 @@ function AssetsPage() {
               <div>Anschaffung</div>
               <div className="num">Buchwert 1.1.</div>
               <div className="num">Zugang</div>
-              <div className="num">{person ? "AfA inkl. Sonder-AfA" : "AfA"}</div>
+              <div className="num">{handelsplan ? "AfA" : "AfA inkl. Sonder-AfA"}</div>
               <div className="num">Abgang</div>
               <div className="num">Buchwert 31.12.</div>
             </div>

@@ -34,6 +34,8 @@ export * from "./document-split.ts";
 export * from "./steuer-satz.ts";
 export * from "./kontakt-historie.ts";
 export * from "./rechtsform.ts";
+export * from "./gewinnermittlung.ts";
+export * from "./inhaberkapital.ts";
 export * from "./gbr.ts";
 export * from "./geschaeftsbrief.ts";
 export * from "./manual.ts";
@@ -176,3 +178,8 @@ export * from "./zahlung-gebuehr.ts";
 export * from "./metriken.ts";
 export * from "./laender.ts";
 export { beschlussErgebnis, type Gesellschafterbeschluss } from "./gesellschafterbeschluss.ts";
+
+export * from "./gewinnermittlungswechsel.ts";
+
+export * from "./ertragsteuer-konten.ts";
+export { einzelKapitalZuordnung } from "./ebilanz-privatkapital.ts";

@@ -84,6 +84,7 @@ const PAGES = [
   "/archiv?ansicht=belege&richtung=ausgabe&ohneDatei=true",
   "/textbausteine",
   "/einstellungen",
+  "/einstellungen/gewinnermittlung",
   "/einstellungen?bereich=bereiche",
   "/einrichtung",
   "/einstellungen?bereich=rechnungen",

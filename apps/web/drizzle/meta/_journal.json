@@ -3312,6 +3312,20 @@
       "when": 1797060112666,
       "tag": "0472_quotes_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1797064295785,
+      "tag": "0473_bilanzbeginn_einzelunternehmen",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797064329447,
+      "tag": "0474_bilanzbeginn_schutz",
+      "breakpoints": true
     }
   ]
 }

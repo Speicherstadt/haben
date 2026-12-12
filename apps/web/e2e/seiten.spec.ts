@@ -76,6 +76,7 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["archiv-auftraege", "/archiv?ansicht=auftraege"],
     ["archiv-auftrag", "/archiv/auftrag/723bf34b-f8ab-48f0-b391-656af4b72a96"],
     ["einstellungen", "/einstellungen"],
+    ["gewinnermittlung", "/einstellungen/gewinnermittlung"],
     ["einstellungen-bereiche", "/einstellungen?bereich=bereiche"],
     ["einrichtung", "/einrichtung"],
     ["einstellungen-gestaltung", "/einstellungen?bereich=gestaltung"],

@@ -1,3 +1,4 @@
+import { einzelBilanzgewinn } from "./bilanzgewinn.ts";
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import { kleinunternehmerAbzuege } from "./euer-ku.ts";
 import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
@@ -15,7 +16,7 @@ import {
   filingPeriodsOfYear,
   formatEuro,
   isEinzelunternehmen,
-  isKapitalgesellschaft,
+  gewinnermittlungImJahr,
   isQuarter,
   monthsOfPeriod,
   periodKey,
@@ -536,13 +537,21 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
 export interface EstGewinn {
   einkunftsart: "gewerbe" | "selbstaendig" | null;
   taetigkeit: string;
-  /** Gewinn laut EÜR */
+  /** Steuerlicher Gewinn nach der Gewinnermittlung des jeweiligen Jahres. */
   gewinn: Cents;
+  gewinnermittlung: "euer" | "bilanz";
+  /** Im Gesamtgewinn enthalten, nur im Wechseljahr; keine automatische Verteilung (R 4.6 EStR). */
+  uebergang: Cents;
   issues: Issue[];
 }
 
 /** Was fehlt, damit der Gewinn stimmt und Haben weiß, in welche Anlage er gehört */
-export function estGewinnIssues(company: Company, euer: EuerYear, year: number, today: string): Issue[] {
+export function estGewinnIssues(
+  company: Company,
+  euer: Pick<EuerYear, "offeneIabReste" | "offeneIabPruefungen" | "pendingAssets">,
+  year: number,
+  today: string,
+): Issue[] {
   const issues: Issue[] = yearIssues(year, today);
   if (!company.einkunftsart) {
     issues.push({
@@ -633,6 +642,7 @@ async function gesendeteEuerWerte(id: string) {
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
+  const steuergewinn = isEinzelunternehmen(company.rechtsform) && gewinnermittlungImJahr(company, year) === "bilanz" ? await einzelBilanzgewinn(year) : euer;
   const base = [
     ...yearIssues(year, today),
     ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text: `Firmendaten: ${text}`, link: "/einstellungen", bereich: "firma" })),
@@ -694,13 +704,16 @@ export async function annualOverview(year: number, today: string) {
       ? ({
           einkunftsart: company.einkunftsart,
           taetigkeit: company.taetigkeit,
-          gewinn: euer.gewinn,
-          issues: estGewinnIssues(company, euer, year, today),
+          gewinn: steuergewinn.gewinn,
+          gewinnermittlung: gewinnermittlungImJahr(company, year),
+          uebergang: "uebergang" in steuergewinn ? steuergewinn.uebergang : 0,
+          issues: estGewinnIssues(company, steuergewinn, year, today),
         } satisfies EstGewinn)
       : null,
     history,
     versteuerung: await versteuerungForYear(year),
     rechtsform: company.rechtsform,
+    gewinnermittlung: gewinnermittlungImJahr(company, year),
   };
 }
 
@@ -787,8 +800,8 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
     throw new AnnualError("Für die GbR stehen die Anlage EÜR und der Gewinn je Gesellschafter unter Feststellung zur Übernahme nach Mein ELSTER bereit.");
   }
   // Eine Kapitalgesellschaft bilanziert und zahlt Körperschaftsteuer: keine Anlage EÜR
-  if (form !== "ust" && isKapitalgesellschaft(company.rechtsform)) {
-    throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR ab.`);
+  if (form !== "ust" && gewinnermittlungImJahr(company, year) === "bilanz") {
+    throw new AnnualError("Im Bilanzjahr gibt es keine Anlage EÜR.");
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
   const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(company, data as EuerYear);

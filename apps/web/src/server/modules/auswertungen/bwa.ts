@@ -9,13 +9,9 @@ import {
   form43Anteile,
   heutigesKonto,
   imZeitraum,
-  isKapitalgesellschaft,
   jahreVon,
   kennzahlen,
   kontenblattKonto,
-  kumuliert,
-  vergleichszeitraum,
-  vorjahreszeitraum,
   zerlegeAbweichung,
   type BasisPoints,
   type BwaEuerPosten,
@@ -53,6 +49,7 @@ import { euerAusJournal } from "./euer-journal.ts";
 import { bloecke, type EuerBeitraege } from "./euer-journal-buchungen.ts";
 import { afaJeAnlage, anlagenText } from "./bwa-afa-vorgaenge.ts";
 import { form01Werte } from "./bwa-form01.ts";
+import { bwaGewinnermittlung } from "./bwa-gewinnermittlung.ts";
 
 /*
  * BWA (#1380): rechnet aus denselben Beträgen wie die EÜR aus dem Journal (euerAusJournal), je Buchung mit Datum, und ordnet
@@ -92,6 +89,7 @@ export interface BwaBericht {
   vergleich: Zeitraum | null;
   /** Kumulierter Vergleich nur mit dem Vorjahr; „seit Jahresbeginn“ der Vorperiode wäre ein anderes Jahr */
   vergleichKumuliert: Zeitraum | null;
+  vergleichHinweis: string | null;
   zeilen: BwaZeileWerte[];
   kennzahlen: BwaKennzahlen;
   /** Abschreibungen stehen anteilig aus dem Anlagenverzeichnis in einer der Spalten (#1635): Die Seite weist darauf hin */
@@ -186,10 +184,7 @@ export async function bwaBerichtMitAnteilen(
   q: Db | Tx = db,
   heute = today(),
 ): Promise<{ bericht: BwaBericht; anteile: Form43Anteil[] | null }> {
-  const kapitalgesellschaft = isKapitalgesellschaft((await loadCompany(q)).rechtsform);
-  const kum = kumuliert(zeitraum);
-  const vgl = vergleichszeitraum(zeitraum, vergleich);
-  const vglKum = vergleich === "vorjahr" ? kumuliert(vorjahreszeitraum(zeitraum)) : null;
+  const { kapitalgesellschaft, kum, vgl, vglKum, vergleichHinweis } = bwaGewinnermittlung(await loadCompany(q), zeitraum, vergleich);
   const zeitraeume = [zeitraum, kum, vgl, vglKum];
   const anlagen = await anlagenFuerBwa(jahreAus(zeitraeume), q);
   const alle = kapitalgesellschaft ? null : await anteile(zeitraeume, q, anlagen);
@@ -207,6 +202,7 @@ export async function bwaBerichtMitAnteilen(
     kumuliert: kum,
     vergleich: vgl,
     vergleichKumuliert: vglKum,
+    vergleichHinweis,
     afaAnteilig: zeitraeume.some((z) => z !== null && afaAnteiligIn(anlagen, z)),
     unvollstaendig: { stand: heute, hinweise: unvollstaendig(offen, konten, kapitalgesellschaft ? "form01" : "form43") },
     ...spalten,
@@ -370,8 +366,8 @@ const angabeZu = (angaben: ReadonlyMap<string, QuellenAngabe>, { rechnungId, bel
  * Vergleich und für GmbH und UG (ihre Form 01 rechnet aus Salden, nicht je Vorgang) null.
  */
 export async function bwaWarum(zeitraum: Zeitraum, vergleich: Vergleich, zeile: Form43Zeile, q: Db | Tx = db): Promise<Warum | null> {
-  const vgl = vergleichszeitraum(zeitraum, vergleich);
-  if (!vgl || isKapitalgesellschaft((await loadCompany(q)).rechtsform)) return null;
+  const { vgl, kapitalgesellschaft } = bwaGewinnermittlung(await loadCompany(q), zeitraum, vergleich);
+  if (!vgl || kapitalgesellschaft) return null;
   const treffer = (await anteile([zeitraum, vgl], q)).filter((a) => a.zeile === zeile && (imZeitraum(zeitraum, a.datum) || imZeitraum(vgl, a.datum)));
   const angaben = await quellenAngaben(treffer, q);
   const jeBuchung = new Map<string, WarumPosten>();

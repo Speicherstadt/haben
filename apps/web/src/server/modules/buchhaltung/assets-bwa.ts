@@ -1,4 +1,4 @@
-import { isKapitalgesellschaft, type BwaAnlagenJahr } from "@haben/core";
+import { nutztHandelsplan, type BwaAnlagenJahr } from "@haben/core";
 import { asc } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -17,7 +17,7 @@ export async function anlagenFuerBwa(jahre: readonly number[], q: Db | Tx = db):
   if (assets.length === 0) return [];
   const ids = assets.map((a) => a.id);
   const gebucht = await bookedYears(ids, q);
-  const tax = !isKapitalgesellschaft((await loadCompany(q)).rechtsform);
+  const tax = !nutztHandelsplan((await loadCompany(q)).rechtsform);
   const minderungen = tax ? await iabHerabsetzungen(ids, q) : new Map<string, number>();
   const ergebnis: BwaAnlagenJahr[] = [];
   for (const jahr of jahre) {

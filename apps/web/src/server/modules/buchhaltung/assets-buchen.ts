@@ -3,7 +3,7 @@ import {
   ASSET_ACCOUNTS,
   depreciationAccount,
   entnahmePosting,
-  isKapitalgesellschaft,
+  nutztHandelsplan,
   privateUsePosting,
   restbuchwertKonto,
   type PostingLine,
@@ -189,7 +189,7 @@ export async function bookDepreciation(actor: string, year: number, today: strin
       : [];
     const done = new Set(rows.map((r) => `${r.assetId}|${r.year}`));
     const kleinunternehmer = await kleinunternehmerInYear(year);
-    const tax = !isKapitalgesellschaft(books.rechtsform);
+    const tax = !nutztHandelsplan(books.rechtsform);
     const minderungen = tax
       ? await iabHerabsetzungen(
           assets.map((asset) => asset.id),

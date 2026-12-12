@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       // PostgreSQL-Text umfasst auch Zeitstempel, Binärdaten, Hash-Kette und die gespeicherten Siegelspalten.
       const snapshot = async () => ({
         company:
-          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'liquiditaet_lohn'-'weee_nummer'-'delivery_note_number_format'-'regelbesteuerung_ab')::text as bytes from company c order by id`,
+          await sql`select (to_jsonb(c)-'ohne_vorsteuerabzug'-'archive_search'-'founded_on'-'invoice_counter_per_customer'-'quote_counter_per_customer'-'invoice_intro'-'quote_intro'-'extraction_paused'-'extraction_max_tokens_per_request'-'extraction_requests_per_minute'-'extraction_tokens_per_minute'-'extraction_max_parallel'-'mindestbestand'-'postanschrift_adresszusatz'-'postanschrift_strasse'-'postanschrift_plz'-'postanschrift_ort'-'zahlungssatz'-'schlusssatz_angebot'-'liquiditaet_lohn'-'weee_nummer'-'delivery_note_number_format'-'regelbesteuerung_ab'-'bilanz_ab_jahr'-'bilanz_einstieg')::text as bytes from company c order by id`,
         invoice:
           await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice')::text as bytes from invoices i order by id`,
         invoiceLines: await sql`select (to_jsonb(l)-'arbeitskosten'-'heading'-'subtotal_after'-'hide_price')::text as bytes from invoice_lines l order by id`,
@@ -91,6 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       expect(await sql`select ig_delivery_report_date from invoices where id=${invoiceId}`).toEqual([{ ig_delivery_report_date: null }]);
       expect(await sql`select gbr_partner_number from journal_entries where id=${entryId}`).toEqual([{ gbr_partner_number: null }]);
       expect(await sql`select founded_on from company order by id`).toEqual([{ founded_on: null }]);
+      expect(await sql`select bilanz_ab_jahr,bilanz_einstieg from company order by id`).toEqual([{ bilanz_ab_jahr: null, bilanz_einstieg: null }]);
       expect(await snapshot()).toEqual(old);
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines`).toEqual([{ kost1: null, kost2: null, euer_gruppierung: null }]);
       expect(await sql`select ohne_vorsteuerabzug from company where id=1`).toEqual([{ ohne_vorsteuerabzug: false }]);
@@ -130,6 +131,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
       await expect(sql`update invoice_taxes set tax=1 where invoice_id=${invoiceId}`).rejects.toThrow(/festgeschrieben/);
       await expect(sql`update journal_entries set description='geändert' where id=${entryId}`).rejects.toThrow(/festgeschrieben/);
       await expect(sql`update journal_lines set credit=1 where entry_id=${entryId} and account='8400'`).rejects.toThrow(/festgeschrieben/);
+      expect(await sql`select bilanz_ab_jahr,bilanz_einstieg from company order by id`).toEqual([{ bilanz_ab_jahr: null, bilanz_einstieg: null }]);
       expect(await snapshot()).toEqual(old);
 
       ({ closeDatabase: closeAppDatabase } = await import("./index.ts"));
