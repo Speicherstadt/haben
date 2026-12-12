@@ -266,9 +266,9 @@ Jeder Beleg bekommt eine Kategorie. Sie bestimmt das Aufwandskonto und die Zeile
 | Rechts- und Beratungskosten | 4950 | 6825 |
 | Buchführung und Steuerberatung | 4955 | 6830 |
 | Wareneinkauf (Handelsware) | 3200 | 5200 |
+| Fremdleistungen | 3100 | 5900 |
 | Verpackungsmaterial | 4710 | 6710 |
 | Ausgangsfrachten (Versand an Kunden) | 4730 | 6740 |
-| Fremdleistungen | 3100 | 5900 |
 | Kontoführung und Gebühren | 4970 | 6855 |
 | Kfz: Laden, Tanken, Wartung | 4530 | 6530 |
 | Kfz: Versicherung | 4520 | 6520 |
