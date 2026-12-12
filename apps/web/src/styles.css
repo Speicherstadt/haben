@@ -1068,7 +1068,8 @@ section.elster-zu { gap: 4px; }
 .status-urgent .status-label { padding: 2px 8px 2px 6px; line-height: 16px; border-radius: 6px; background: var(--status-soft); color: var(--status-ink); font-weight: 500; }
 /* In Listen ragt die Fläche nach links in den Spaltenabstand, damit der Punkt mit den ruhigen Punkten darüber fluchtet;
    im Seitenkopf und in Fließtext bleibt sie bündig mit Titel und Knöpfen */
-:is(.table-row, .csv-preview) .status-urgent:not(.status-inline) .status-label { margin-left: -6px; }
+/* Rechts an der Kante einer Zeile (Verlauf im Finanzamt) ragt die Fläche ebenso in den Rand, der Punkt fluchtet */
+:is(.table-row, .csv-preview) .status-urgent:not(.status-inline) .status-label, .status-edge.status-urgent:not(.status-inline) .status-label { margin-left: -6px; }
 .status-urgent .status-detail { color: var(--status-ink); }
 /* Im Seitenkopf und in Fließtext eine Zeile, die Auskunft daneben */
 .title-with-status .status, .status-inline { flex-direction: row; align-items: center; gap: 12px; }
@@ -1097,6 +1098,9 @@ section.elster-zu { gap: 4px; }
   .invoice-cols:not(.head) > :last-child:has(.mail-mark) { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 6px; }
   .invoice-cols:not(.head) > :last-child .mail-mark { margin-left: 0; }
   .invoice-cols:not(.head) > :last-child .status-urgent { gap: 8px; }
+  /* Am Handy steht das Wort am Ende: Die Fläche ragt nach rechts in den Rand, das Wort fluchtet mit den ruhigen */
+  .status-edge.status-urgent { gap: 8px; }
+  .status-edge.status-urgent:not(.status-inline) .status-label { margin-left: 0; margin-right: -8px; }
   .invoice-cols:not(.head) > :last-child .status-urgent .status-label { margin-left: 0; margin-right: -8px; }
 }
 /* Brief-Symbol neben dem Status in Rechnungs- und Angebotsliste */
@@ -1146,7 +1150,7 @@ section.elster-zu { gap: 4px; }
 /* Zugeklappt nimmt der Rest keinen Abstand der Liste ein: `hidden="until-found"` blendet nur den Inhalt aus, das Element
    bliebe sonst ein Eintrag der Liste mit 0px Höhe und 12px Abstand davor */
 .trimmed-rest[hidden] { position: absolute; }
-.trimmed-dialog-items { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.trimmed-dialog-items { display: flex; flex-direction: column; gap: 12px; }
 
 /* Kennzahlentabelle */
 .kz-table { display: flex; flex-direction: column; }
@@ -1192,15 +1196,23 @@ section.elster-zu { gap: 4px; }
 .history-row:first-of-type { border-top: 0; }
 /* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
 .trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
-/* Im Verlauf stehen die Zeilen bündig mit dem Kartentext und mit Linie: „n weitere“ und „Alle n …“ ebenso */
 /* Nachricht im Verlauf des Finanzamts: Betreff auf der Grundlinie des Statusworts, das Ticket darunter */
 .verlauf-zeile { align-items: first baseline; }
 /* Am Desktop bricht ein langer Betreff in seiner Spalte um, der Status bleibt rechts an der Kante; am Handy rückt er
    in eine eigene Zeile, wo `.status-edge` ihn nach rechts schiebt */
 @media (min-width: 761px) { .verlauf-zeile { flex-wrap: nowrap; } .verlauf-zeile > .status { flex: none; } }
-.verlauf-betreff { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.verlauf-betreff { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .verlauf-betreff > .small { font-weight: 400; }
+/* Die ganze Zeile öffnet die Nachricht: Der Betreff allein wäre nur 18px hoch (barrierefreiheit.md, Tippflächen) */
+.verlauf-zeile { position: relative; }
+.verlauf-betreff > .link-button::after { content: ""; position: absolute; inset: 0; }
+.verlauf-dialog-kopf { margin-bottom: 0; }
+.verlauf-dialog-fehler { margin: 0; overflow-wrap: anywhere; }
+.verlauf-dialog-text { margin: 0; white-space: pre-wrap; font-family: inherit; }
+/* Im Verlauf stehen die Zeilen bündig mit dem Kartentext und mit Linie: „n weitere“ und „Alle n …“ ebenso, ohne Fläche
+   beim Überfahren, die ohne Innenabstand an Pfeil und Text klebte */
 .history-row ~ .trimmed-more { padding-inline: 0; border-top: 1px solid var(--line-soft); border-radius: 0; }
+.history-row ~ .trimmed-more:hover { background: none; text-decoration: underline; }
 .history-row ~ .trimmed-all { margin-inline: 0; }
 
 .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -2368,6 +2380,9 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
   .tx-cols { grid-template-columns: minmax(0, 1fr) 110px; }
   .tx-cols > :nth-child(1), .tx-cols > :nth-child(4) { display: none; }
 }
+
+/* Speichern der Zeilenwerte aus dem Übermittlungsprotokoll, der Stand daneben */
+.zeilenwerte-aktion { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 
 /* Überschrift der Rechnungen zur Zusammenfassenden Meldung, offen über ihrer Tabelle (#355) */
 .zm-rechnungen-titel { margin: 0; font-size: 14px; }

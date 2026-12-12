@@ -295,7 +295,7 @@ Die Grenze von 7 Tagen ist dieselbe wie auf der Seite Fristen. Was nur wartet, o
 
 **Merkmal (`Tag`):** Eine Eigenschaft ohne Zustand, etwa Lieferant, eine Rolle, archiviert, inaktiv oder Test, ist kein Status. Sie bekommt keinen Punkt und keine Farbe, nur eine Haarlinie. Ein Verweis auf ein anderes Objekt, etwa die Quelle einer Buchung, ist ein normaler Link.
 
-**Ergebnis im Protokoll (`OutcomeStatus`):** Einträge von ELSTER und E-Mail zeigen Erfolg ruhig und einen Fehler dringend, mit dem Fehlercode im Wort.
+**Ergebnis im Protokoll (`OutcomeStatus`):** Einträge von ELSTER und E-Mail zeigen Erfolg ruhig und einen Fehler dringend. Öffnet die Zeile die Einzelheiten (Verlauf im Finanzamt), heißt das Wort nur „Fehler“, und der Dialog nennt die Meldung, den Code dahinter; ohne Dialog steht der Code im Wort.
 
 **Hüllen:** Zustände, die an mehreren Stellen vorkommen, stehen einmal in einer Hülle mit einer Tabelle Zustand → Aussehen (`StatusLook`) und einer Funktion für die Auskunft: `InvoiceStatus`, `QuoteStatus` mit `BillingStatus`, `DocumentStatus` und `BankStatus.tsx`. Ein neuer Zustand dieser Bereiche kommt dort dazu; ein Status, den nur eine Seite kennt, steht als `<Status>` in der Seite.
 

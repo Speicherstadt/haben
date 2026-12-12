@@ -178,7 +178,8 @@ function Erfassen({
             </Field>
           ))}
         </div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        {/* Am Handy rückt der Status unter den Knopf, statt die Zeile breiter als den Bildschirm zu machen (WCAG 1.4.10) */}
+        <div className="zeilenwerte-aktion">
           <button type="button" className="btn btn-primary" disabled={busy || leer} onClick={() => void absenden()}>
             Zeilenwerte speichern
           </button>

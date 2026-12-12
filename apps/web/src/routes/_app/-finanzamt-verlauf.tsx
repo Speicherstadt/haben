@@ -41,18 +41,17 @@ function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
       <FormDialog open={offen} title={m.betreff} onClose={() => setOffen(false)}>
         <form method="dialog" className="stack">
           {/* Oben hält der Abstand des Dialogs (.form-dialog > form > :first-child) die Zeile von der Linie fern */}
-          <p className="small muted" style={{ marginBottom: 0 }}>
+          <p className="small muted verlauf-dialog-kopf">
             <NachrichtStatus nachricht={m} inline />
             {m.transferTicket ? `, Ticket ${m.transferTicket}` : ""}
           </p>
           {!m.ok && (
-            <p className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>
-              Fehler {m.code}: {m.message}
+            // Klartext zuerst, der Code dahinter (DESIGN.md, Klartext zuerst); „Fehler“ sagt schon der Status darüber
+            <p className="small verlauf-dialog-fehler">
+              {m.message} <span className="muted">Code {m.code}</span>
             </p>
           )}
-          <pre className="small" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", margin: 0 }}>
-            {m.text}
-          </pre>
+          <pre className="small verlauf-dialog-text">{m.text}</pre>
           <div className="actions">
             <button type="submit" className="btn">
               Schließen
