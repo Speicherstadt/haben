@@ -113,11 +113,12 @@ function useUmsatzTasten(transactions: Data["transactions"], index: number) {
 
 /**
  * Details des gewählten Umsatzes: aus dem Loader, nach einem Wechsel aus getBankTransaction, ohne Liste und Kontoabrufe neu
- * zu laden. Bis sie da sind, bleibt der bisherige Umsatz stehen wie beim Laden einer Seite. Lädt der Loader neu, gelten seine.
+ * zu laden. Bis sie da sind, bleibt der zuletzt gezeigte Umsatz stehen wie beim Laden einer Seite, auch für J/K; nicht der aus
+ * dem Loader, der schon mehrere Wechsel zurückliegen kann. Lädt der Loader neu, gelten seine.
  */
 function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined): T {
   const router = useRouter();
-  const [gewechselt, setGewechselt] = useState<{ id: string; fuer: T; details: Awaited<ReturnType<typeof getBankTransaction>> } | null>(null);
+  const [gewechselt, setGewechselt] = useState<{ fuer: T; details: Awaited<ReturnType<typeof getBankTransaction>> } | null>(null);
   const zuLaden = umsatz && umsatz !== geladen.detail?.transaction.id ? umsatz : undefined;
   useEffect(() => {
     if (!zuLaden) return;
@@ -125,13 +126,13 @@ function useUmsatzDetails<T extends Data>(geladen: T, umsatz: string | undefined
     const vorbei = new AbortController();
     const konto = geladen.allAccounts ? "alle" : (geladen.accountId ?? undefined);
     getBankTransaction({ data: { konto, umsatz: zuLaden } }).then(
-      (details) => vorbei.signal.aborted || setGewechselt({ id: zuLaden, fuer: geladen, details }),
+      (details) => vorbei.signal.aborted || setGewechselt({ fuer: geladen, details }),
       // Der Loader lädt die ganze Seite und zeigt einen Fehler wie sonst auch
       () => vorbei.signal.aborted || void router.invalidate(),
     );
     return () => vorbei.abort();
   }, [geladen, zuLaden, router]);
-  return zuLaden && gewechselt?.id === zuLaden && gewechselt.fuer === geladen ? { ...geladen, ...gewechselt.details } : geladen;
+  return zuLaden && gewechselt?.fuer === geladen ? { ...geladen, ...gewechselt.details } : geladen;
 }
 
 function BankPage() {
