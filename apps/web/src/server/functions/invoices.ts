@@ -53,9 +53,9 @@ import { dunningsFor } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
 
-/** Ohne PDF und XML, die gehen über die Download-Routen */
-function withoutFiles<T extends { pdf: unknown; xml: unknown }>({ pdf, xml, ...rest }: T) {
-  return { ...rest, hasPdf: pdf !== null, hasXml: xml !== null };
+/** Ohne PDF und XML, die gehen über die Download-Routen; das PDF liegt in der Spalte oder im Dokumentenspeicher (#2835) */
+function withoutFiles<T extends { pdf: unknown; pdfSha256: string | null; xml: unknown }>({ pdf, xml, ...rest }: T) {
+  return { ...rest, hasPdf: pdf !== null || rest.pdfSha256 !== null, hasXml: xml !== null };
 }
 
 export const getInvoices = createServerFn({ method: "GET" })

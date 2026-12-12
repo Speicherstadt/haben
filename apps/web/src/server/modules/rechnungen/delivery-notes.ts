@@ -11,6 +11,7 @@ import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-erro
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { deliveryNoteContent } from "./order-documents.ts";
+import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 /*
  * Lieferschein als eigener Beleg zur festgeschriebenen Auftragsbestätigung (#2479). Der Entwurf übernimmt die Positionen
@@ -276,6 +277,7 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
     const { number, numberYear, numberCounter } = await deliveryNoteNumber(tx, draft.issueDate, content.buyer.kundennummer);
     const document = { ...content, number };
     const pdf = await withCustomLayout("lieferschein", await loadLetterhead(tx), (letterhead) => buildDeliveryNotePdf({ ...document, ...letterhead }), tx);
+    const pdfSha256 = await storeGeneratedPdf(tx, pdf);
     await tx.insert(finals).values({
       id,
       number,
@@ -286,7 +288,7 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
       orderConfirmationId: confirmation.id,
       replacesId: draft.replacesId,
       document,
-      pdf: Buffer.from(pdf),
+      pdfSha256,
       externalSource: draft.externalSource,
       externalId: draft.externalId,
     });
