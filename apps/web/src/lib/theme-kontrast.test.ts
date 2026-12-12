@@ -261,8 +261,8 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
           expect(kontrast(mischen(t["--ink"]!, t[flaeche]!, 0.55), t[flaeche]!), `--ink mit 55 % auf ${flaeche}`).toBeGreaterThanOrEqual(3);
       });
 
-  // Positionen im Belegeditor liegen auf einer getönten Fläche (#2343, DESIGN.md › Positionen im Editor). Dort mischt der
-  // Editor --ink in den Rahmen der Felder, damit er 3 : 1 hält.
+  // „davon privat nach Fläche“ im Belegeditor und die Fläche im Dauerbeleg sind getönt (#2343, DESIGN.md › Positionen im
+  // Editor). Dort mischt der Editor --ink in den Rahmen der Felder, damit er 3 : 1 hält.
   const FLAECHE_POSITION = 0.06;
   const RAHMEN_AUF_FLAECHE = 0.25;
   for (const farbe of FARBEN)
@@ -291,15 +291,14 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
     expect(block(".nav-body, .firma-liste")["scrollbar-color"]).toBe("color-mix(in srgb, var(--nav-ink) 55%, transparent) transparent");
   });
 
-  it("die Regeln der Positionsfläche mischen mit denselben Anteilen wie der Test", () => {
-    const flaeche = block(".line-row:not(.head, .line-group-head, .line-subtotal-row)");
-    expect(flaeche.background).toBe(`color-mix(in srgb, var(--ink) ${FLAECHE_POSITION * 100}%, var(--surface))`);
+  it("die Regeln der getönten Flächen mischen mit denselben Anteilen wie der Test", () => {
     expect(block(":root")["--control-border-flaeche"]).toBe(`color-mix(in srgb, var(--ink) ${RAHMEN_AUF_FLAECHE * 100}%, var(--control-border))`);
-    expect(flaeche["--control-border"]).toBe("var(--control-border-flaeche)");
-    // „davon privat nach Fläche“ im Belegeditor ist getönt wie eine Position im Rechnungseditor (#2721)
-    const nachFlaeche = block(".position-flaeche > .flaeche-block");
-    expect(nachFlaeche.background).toBe(flaeche.background);
-    expect(nachFlaeche["--control-border"]).toBe("var(--control-border-flaeche)");
+    // „davon privat nach Fläche“ im Belegeditor (#2721) und die Fläche im Dauerbeleg
+    for (const regel of [".position-flaeche > .flaeche-block", ".dauerbeleg-flaeche > .flaeche-block"]) {
+      const flaeche = block(regel);
+      expect(flaeche.background, regel).toBe(`color-mix(in srgb, var(--ink) ${FLAECHE_POSITION * 100}%, var(--surface))`);
+      expect(flaeche["--control-border"], regel).toBe("var(--control-border-flaeche)");
+    }
     // Die Entnahme nur zum Lesen mit dem blassen Rahmen eines gesperrten Felds, nicht wie ein Feld zum Eintippen
     expect(block(".flaeche-entnahme > input[readonly]")["border-color"]).toBe("var(--line)");
   });

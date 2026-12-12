@@ -92,11 +92,11 @@ async function taxActionRejected(editor: Editor, existing = false, finalize = fa
 }
 
 /**
- * In Rechnung und Angebot stehen die Steuerangaben in einem eingeklappten Abschnitt (#355), die Serie zeigt sie offen.
- * Nach jedem Laden ist der Abschnitt wieder zu.
+ * Die Steuerangaben stehen in einem eingeklappten Abschnitt (#355): in Rechnung und Angebot „Steuer und Währung“, in der
+ * Serie „Steuer“. Nach jedem Laden ist der Abschnitt wieder zu.
  */
 async function steuerOeffnen(editor: Editor, seite: Page = page) {
-  if (editor.kind === "Rechnung" || editor.kind === "Angebot") await editorAbschnittOeffnen(seite, "Steuer und Währung");
+  await editorAbschnittOeffnen(seite, editor.kind === "Serie" ? "Steuer" : "Steuer und Währung");
 }
 
 async function newDraft(editor: Editor) {
@@ -104,7 +104,7 @@ async function newDraft(editor: Editor) {
   await steuerOeffnen(editor);
   await kundeWaehlen(page, `${customer} · Wien`);
   if (editor.kind === "Serie") {
-    await page.getByLabel("Bezeichnung", { exact: true }).fill(`Steuerprobe ${token}`);
+    await page.getByLabel("Name der Vorlage", { exact: true }).fill(`Steuerprobe ${token}`);
     await page.getByLabel("Nächste Rechnung am").fill(day(10));
   }
   await enterFreeText(bezeichnungFeld(page, 1), `Testleistung ${token}`);

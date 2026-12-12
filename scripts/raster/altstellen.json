@@ -128,7 +128,6 @@
     "padding-left: 35px": 1,
     "padding-top: 2px": 1,
     "padding-top: 6px": 1,
-    "padding: 0 0 6px": 1,
     "padding: 0 10px": 2,
     "padding: 0 14px": 3,
     "padding: 0 5px": 1,
@@ -149,7 +148,6 @@
     "padding: 6px 0 6px 8px": 1,
     "padding: 6px 12px 6px 0": 1,
     "padding: 9px 8px": 1,
-    "row-gap: 10px": 1,
     "row-gap: 2px": 5,
     "row-gap: 6px": 3
   },
