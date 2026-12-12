@@ -159,12 +159,12 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         Pauschale nicht.
       </p>
       <div className="form-grid">
-        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
-          {(control) => (
-            <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
+        <Field label="Monate mit Mittelpunkt" error={error("monate")} labelsGroup>
+          {() => (
+            <div className="monats-haken">
               {MONTHS.map((name, i) => (
                 <label key={name} className="monats-haken-feld">
-                  <input type="checkbox" id={i === 0 ? control.id : undefined} checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
+                  <input type="checkbox" checked={monate.includes(i + 1)} onChange={() => umschalten(i + 1)} />
                   <span>{name}</span>
                 </label>
               ))}

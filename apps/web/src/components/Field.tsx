@@ -21,7 +21,10 @@ export interface FieldControlProps {
  * gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er bleibt für Screenreader und
  * Sprachsteuerung (Suchfelder ohne sichtbare Beschriftung). `id` ersetzt die erzeugte, wo andere Teile das Feld über
  * sie finden, etwa eine Position des Belegs über `position-betrag-<key>`, oder `PlaceholderField`, dessen Menü und Liste
- * nach „{“ in das Feld schreiben.
+ * nach „{“ in das Feld schreiben. labelsGroup sagt, dass der Feldname mehrere Eingaben benennt (etwa die zwölf
+ * Monats-Kästchen einer Jahrespauschale): Dann ist das Feld ein `<fieldset className="field">` mit `<legend>`, wie es
+ * DESIGN.md, Felder für eine Gruppe verlangt, und kein `<label htmlFor>`, das am ersten Kästchen hinge; `labelEnd` bleibt
+ * dem einzelnen Feld.
  */
 export function Field({
   label,
@@ -31,6 +34,7 @@ export function Field({
   describedBy,
   announceError = false,
   hideLabel = false,
+  labelsGroup = false,
   className,
   style,
   id: idProp,
@@ -44,6 +48,8 @@ export function Field({
   describedBy?: string | undefined;
   announceError?: boolean;
   hideLabel?: boolean;
+  /** Der Feldname benennt mehrere Eingaben, etwa zwölf Monats-Kästchen: `<fieldset>` mit `<legend>` statt `<label htmlFor>` */
+  labelsGroup?: boolean;
   className?: string;
   style?: CSSProperties;
   id?: string;
@@ -54,8 +60,39 @@ export function Field({
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const description = [describedBy, hintId, errorId].filter(Boolean).join(" ");
+  const labelClassName = hideLabel ? "field-label visually-hidden" : "field-label";
+  const fehler = errorId ? (
+    <span id={errorId} className="field-error" role={announceError ? "alert" : undefined}>
+      {error}
+    </span>
+  ) : null;
+  const hinweis = hintId ? (
+    <span id={hintId} className="field-hint">
+      {hint}
+    </span>
+  ) : null;
+  // Gruppe: Der Name gehört dem fieldset. Ein `<label htmlFor>` hinge am ersten Kästchen und legte dessen Beschriftung in
+  // den Namen des Felds (#3000). Die legend braucht den Abstand der Hülle (.field) selbst: Zwischen ihr und dem Inhalt
+  // gibt das fieldset den gap nicht, gemessen in Chromium 156 (8 px, wie zwischen den Feldern).
+  if (labelsGroup) {
+    return (
+      <fieldset
+        className={className ? `field ${className}` : "field"}
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0, ...style }}
+        aria-describedby={description || undefined}
+        aria-invalid={error ? true : undefined}
+      >
+        <legend id={`${id}-label`} className={labelClassName} style={{ padding: 0, marginBottom: 8 }}>
+          {label}
+        </legend>
+        {children({ id, "aria-describedby": undefined, "aria-invalid": undefined })}
+        {fehler}
+        {hinweis}
+      </fieldset>
+    );
+  }
   const labelEl = (
-    <label id={`${id}-label`} className={hideLabel ? "field-label visually-hidden" : "field-label"} htmlFor={id}>
+    <label id={`${id}-label`} className={labelClassName} htmlFor={id}>
       {label}
     </label>
   );
@@ -70,16 +107,8 @@ export function Field({
         labelEl
       )}
       {children({ id, "aria-describedby": description || undefined, "aria-invalid": error ? true : undefined })}
-      {errorId && (
-        <span id={errorId} className="field-error" role={announceError ? "alert" : undefined}>
-          {error}
-        </span>
-      )}
-      {hintId && (
-        <span id={hintId} className="field-hint">
-          {hint}
-        </span>
-      )}
+      {fehler}
+      {hinweis}
     </div>
   );
 }
