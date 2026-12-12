@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   bump:
-    uses: firsttris/workflows/.github/workflows/bump-version.yml@b46ff7992ac7cae96fb700fa2d1d9ed8a3c80656 # firsttris/workflows#57
+    uses: firsttris/workflows/.github/workflows/bump-version.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       bump: ${{ inputs.bump }}
     # Das Ruleset auf main (Pull Request, Status-Checks) lehnt Pushes mit dem GITHUB_TOKEN ab (GH013);
