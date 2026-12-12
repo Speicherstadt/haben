@@ -149,6 +149,8 @@ async function reverseOne(tx: Tx, allocation: typeof schema.allocations.$inferSe
     loanPart: allocation.loanPart,
     category: allocation.category,
     taxRate: allocation.taxRate,
+    serviceDate: allocation.serviceDate,
+    taxExemption: allocation.taxExemption,
     // Ohne diese Zeile drehte der Storno die Journalzeilen richtig, zeigte aber weiter das Konto der Kategorie (#270)
     ownAccountId: allocation.ownAccountId,
     directDebitItemId: allocation.directDebitItemId,

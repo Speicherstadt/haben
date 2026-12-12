@@ -105,7 +105,7 @@ export type Zuordnungsziel = {
   directDebitItemId?: string;
   /** Rückzahlung einer Überzahlung (#2333) */
   overpaymentId?: string;
-};
+} & Pick<typeof schema.allocations.$inferInsert, "serviceDate" | "taxExemption">;
 
 /** Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen */
 export async function invoiceBooking(

@@ -1,5 +1,5 @@
 {
-  "id": "06863dc1-c9d8-48f3-af7f-15a529e99e65",
+  "id": "a0024f72-0e45-4d33-97cf-67f2841ca1cb",
   "prevId": "499a185d-f4f3-4f37-b675-906a5462573f",
   "version": "7",
   "dialect": "postgresql",
@@ -353,6 +353,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service_date": {
+          "name": "service_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tax_exemption": {
+          "name": "tax_exemption",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "own_account_id": {
           "name": "own_account_id",
           "type": "uuid",
@@ -451,6 +463,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "allocations_service_date": {
+          "name": "allocations_service_date",
+          "columns": [
+            {
+              "expression": "service_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"allocations\".\"service_date\" is not null and \"allocations\".\"reverses_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -675,6 +703,10 @@
         "allocations_kategorie": {
           "name": "allocations_kategorie",
           "value": "(case when \"allocations\".\"kind\"::text in ('kategorie', 'aufladung') then \"allocations\".\"category\" is not null and \"allocations\".\"tax_rate\" is not null else \"allocations\".\"category\" is null and \"allocations\".\"tax_rate\" is null end) and (\"allocations\".\"own_account_id\" is null or \"allocations\".\"kind\"::text = 'kategorie')"
+        },
+        "allocations_tax_exemption": {
+          "name": "allocations_tax_exemption",
+          "value": "case when \"allocations\".\"kind\"::text = 'kategorie' and \"allocations\".\"category\" = 'steuerfrei' then\n        \"allocations\".\"tax_rate\" is not distinct from 0 and \"allocations\".\"service_date\" is not null\n        and jsonb_typeof(\"allocations\".\"tax_exemption\"->'provision'->'number') is not distinct from 'string'\n        and coalesce(jsonb_typeof(\"allocations\".\"tax_exemption\"->'ancillary') in ('boolean', 'null'), false)\n      else \"allocations\".\"service_date\" is null and \"allocations\".\"tax_exemption\" is null end"
         },
         "allocations_loan": {
           "name": "allocations_loan",
@@ -19591,13 +19623,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'de'"
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'EUR'"
         },
         "tax_treatment": {
           "name": "tax_treatment",

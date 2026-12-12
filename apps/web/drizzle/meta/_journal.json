@@ -3302,8 +3302,15 @@
     {
       "idx": 471,
       "version": "7",
-      "when": 1797057350948,
-      "tag": "0471_quotes_currency",
+      "when": 1797057316557,
+      "tag": "0471_steuerfreie_bankzuordnungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 472,
+      "version": "7",
+      "when": 1797060112666,
+      "tag": "0472_quotes_currency",
       "breakpoints": true
     }
   ]

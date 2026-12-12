@@ -1,5 +1,6 @@
 import { darlehenText, kategorieAnzeige, steuerzahlungText } from "@haben/core";
 import { asc, desc, eq, sql } from "drizzle-orm";
+import { formatDate } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
 import { buchungenZu } from "../buchhaltung/index.ts";
 import { gbrPartnerDerBuchung, loadCompany } from "../stammdaten/index.ts";
@@ -44,6 +45,8 @@ export async function transactionAllocations(id: string) {
         limit 1
       )`,
       taxRate: schema.allocations.taxRate,
+      taxExemption: schema.allocations.taxExemption,
+      serviceDate: schema.allocations.serviceDate,
       /** Eigenes Aufwandskonto der Zuordnung (#270): Nummer und Name stehen in own_accounts, darum der Join */
       ownAccountId: schema.allocations.ownAccountId,
       ownAccountNumber: schema.ownAccounts.account,
@@ -68,7 +71,7 @@ export async function transactionAllocations(id: string) {
   );
   return allocationRows
     .filter((a) => !a.reversesId)
-    .map((a) => ({
+    .map(({ taxExemption, serviceDate, ...a }) => ({
       ...a,
       reversed: reversed.has(a.id),
       buchungen: [a, ...allocationRows.filter((r) => r.reversesId === a.id)].flatMap((r) => buchungen.get(r.id) ?? []),
@@ -81,13 +84,14 @@ export async function transactionAllocations(id: string) {
               {
                 kategorie: a.category,
                 steuersatz: a.taxRate,
+                exemption: taxExemption?.provision,
                 ownAccount:
                   a.ownAccountId && a.ownAccountNumber !== null
                     ? { id: a.ownAccountId, account: a.ownAccountNumber, name: a.ownAccountName ?? "", parentCategory: a.ownAccountParent ?? "" }
                     : null,
               },
               kontenrahmen,
-            )
+            ) + (serviceDate ? ` · Leistung am ${formatDate(serviceDate)}` : "")
           : null,
     }));
 }
