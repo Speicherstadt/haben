@@ -202,11 +202,20 @@ describe("Alle Quellen des Laufs aus fremder Hand (Sicherheitsprüfung Runde 3)"
     expect(ausserBefehlen(ergebnis)).toEqual([]);
   });
 
+  // „Allg. Information“ mit dem Datenstand: Ohne es bräche das Lesen schon am fehlenden Stand ab, vor dem Pfad des Blatts
+  const ALLG_BEZIEHUNG = '<Relationship Id="rId9" Target="worksheets/allg.xml"/>';
+  const ALLG_BLATT = {
+    "xl/worksheets/allg.xml": bytes(
+      '<worksheet><sheetData><row r="1"><c><v>Dokumentation erzeugt mit Daten vom 01.12.2026</v></c></row></sheetData></worksheet>',
+    ),
+  };
+
   it("schleust über den Pfad eines Blatts mit falscher Kopfzeile keinen Befehl neben die Warnung", async () => {
     const pfad = `worksheets/x\n::error title=Angriff::eingeschleust ${ANGRIFF}`;
     const xlsx = zip({
       "xl/sharedStrings.xml": bytes("<sst><si><t>1010</t></si><si><t>Saarlouis</t></si></sst>"),
-      "xl/_rels/workbook.xml.rels": bytes(`<Relationships><Relationship Id="rId1" Target="${pfad}"/></Relationships>`),
+      "xl/_rels/workbook.xml.rels": bytes(`<Relationships><Relationship Id="rId1" Target="${pfad}"/>${ALLG_BEZIEHUNG}</Relationships>`),
+      ...ALLG_BLATT,
       [`xl/${pfad}`]: bytes('<worksheet><sheetData><row r="1"><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row></sheetData></worksheet>'),
     });
     const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));
@@ -218,7 +227,8 @@ describe("Alle Quellen des Laufs aus fremder Hand (Sicherheitsprüfung Runde 3)"
     const pfad = `worksheets/x\n::error title=Angriff::eingeschleust ${ANGRIFF}`;
     const xlsx = zip({
       "xl/sharedStrings.xml": bytes("<sst></sst>"),
-      "xl/_rels/workbook.xml.rels": bytes(`<Relationships><Relationship Id="rId1" Target="${pfad}"/></Relationships>`),
+      "xl/_rels/workbook.xml.rels": bytes(`<Relationships><Relationship Id="rId1" Target="${pfad}"/>${ALLG_BEZIEHUNG}</Relationships>`),
+      ...ALLG_BLATT,
       [`xl/${pfad}`]: bytes("<worksheet><sheetData></sheetData></worksheet>"),
     });
     const e = await pruefeFinanzaemter(HINTERLEGT, nachgestellt({ [FINANZAMTSDATEN_URL]: ok(xlsx) }));

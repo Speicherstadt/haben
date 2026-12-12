@@ -20,7 +20,10 @@ export interface Finanzamtsliste {
 
 const entities = (text: string) => text.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[name]!);
 
-/** Zeilen je Blatt, je Zeile die Werte der Zellen; Verweise auf sharedStrings sind aufgelöst */
+/**
+ * Zeilen je Blatt, je Zeile die Werte der Zellen; Verweise auf sharedStrings sind aufgelöst. Das Attribut `r` liest es
+ * nicht: Eine leere Zelle fehlt im XML, die Zellen danach rücken nach vorn.
+ */
 function blaetter(lesen: (pfad: string) => string): { pfad: string; zeilen: string[][] }[] {
   const strings = [...lesen("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
     entities([...m[1]!.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((t) => t[1]).join("")),
@@ -70,15 +73,16 @@ export function leseFinanzamtsliste(xlsx: Uint8Array): Finanzamtsliste {
   };
   const gelesen = blaetter(lesen);
   const stand = gelesen.map(({ zeilen }) => standIn(zeilen)).find(Boolean) ?? "";
+  // Vor den Blättern: Ohne Stand gälte „Allg. Information“ als Blatt ohne Finanzämter, und der Fehler nennte das falsche
+  if (!stand) throw new Error("Datenstand der Liste nicht gefunden (Blatt „Allg. Information“)");
   const eintraege = gelesen
     .flatMap(finanzaemterDesBlatts)
     .filter(([, name, aenderung]) => name && aenderung !== "GELOESCHT")
     .map(([nummer, name]) => [nummer!, name!.replace(/\s+/g, " ").trim()] as const);
   const doppelt = eintraege.map(([nummer]) => nummer).find((nummer, i, alle) => alle.indexOf(nummer) !== i);
   if (doppelt) throw new Error(`Finanzamt ${doppelt} steht doppelt in der Liste`);
-  // Sonst meldete die Prüfung bei einem anderen Aufbau alle Finanzämter als entfallen, und auszug.ts schriebe eine leere Liste
+  // Etwa wenn alle Einträge gelöscht sind: Sonst meldete die Prüfung alle Finanzämter als entfallen, und auszug.ts schriebe eine leere Liste
   if (eintraege.length === 0) throw new Error("Keine Finanzämter in der Liste gefunden (Spalten Finanzamtsnummer, Finanzamtsname)");
-  if (!stand) throw new Error("Datenstand der Liste nicht gefunden (Blatt „Allg. Information“)");
   return { stand, finanzaemter: Object.fromEntries([...eintraege].sort(([a], [b]) => a.localeCompare(b))) };
 }
 

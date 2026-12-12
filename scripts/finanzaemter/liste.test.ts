@@ -68,6 +68,15 @@ describe("Finanzamtsliste von ELSTER", () => {
     expect(() => leseFinanzamtsliste(xlsx)).toThrow("Keine Finanzämter in xl/worksheets/sheet2.xml");
   });
 
+  it("nennt den fehlenden Datenstand, wenn „Allg. Information“ ihn nicht mehr in der bekannten Zeile nennt (TDD-Review #2992)", () => {
+    // Sonst zeigte der Fehler auf ein Blatt, das zu Recht keine Finanzämter hat, und nicht auf den Datenstand
+    const xlsx = finanzamtsdaten(
+      [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"]],
+      [["Informationen zur Finanzamtsliste"], ["Dokumentation erstellt mit Daten vom 01.12.2026"]],
+    );
+    expect(() => leseFinanzamtsliste(xlsx)).toThrow("Datenstand der Liste nicht gefunden");
+  });
+
   it("lässt das Blatt mit dem Datenstand ohne Finanzamt gelten, auch wenn es nicht das letzte ist", () => {
     const xlsx = finanzamtsdaten(allgemein("01.09.2026"), [KOPF, ["1010", "Saarlouis", "KEIN_DELTA"]]);
     expect(leseFinanzamtsliste(xlsx)).toEqual({ stand: "01.09.2026", finanzaemter: { "1010": "Saarlouis" } });
