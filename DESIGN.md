@@ -295,9 +295,19 @@ Die Grenze von 7 Tagen ist dieselbe wie auf der Seite Fristen. Was nur wartet, o
 
 **Merkmal (`Tag`):** Eine Eigenschaft ohne Zustand, etwa Lieferant, eine Rolle, archiviert, inaktiv oder Test, ist kein Status. Sie bekommt keinen Punkt und keine Farbe, nur eine Haarlinie. Ein Verweis auf ein anderes Objekt, etwa die Quelle einer Buchung, ist ein normaler Link.
 
-**Ergebnis im Protokoll (`OutcomeStatus`):** Einträge von ELSTER und E-Mail zeigen Erfolg ruhig und einen Fehler dringend. Öffnet die Zeile die Einzelheiten (Verlauf im Finanzamt), heißt das Wort nur „Fehler“, und der Dialog nennt die Meldung, den Code dahinter; ohne Dialog steht der Code im Wort.
+**Ergebnis im Protokoll (`OutcomeStatus`):** Einträge von ELSTER und E-Mail zeigen Erfolg ruhig und einen Fehler dringend. Im Verlauf einer Abgabe ist das Wort kurz, siehe Verlauf.
 
 **Hüllen:** Zustände, die an mehreren Stellen vorkommen, stehen einmal in einer Hülle mit einer Tabelle Zustand → Aussehen (`StatusLook`) und einer Funktion für die Auskunft: `InvoiceStatus`, `QuoteStatus` mit `BillingStatus`, `DocumentStatus` und `BankStatus.tsx`. Ein neuer Zustand dieser Bereiche kommt dort dazu; ein Status, den nur eine Seite kennt, steht als `<Status>` in der Seite.
+
+### Verlauf
+
+Was mit einer Abgabe oder einer Nachricht ans Finanzamt geschah, steht als Verlauf in `HistoryList` (`components/HistoryList.tsx`): Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Lohnsteuer-Anmeldung und -Bescheinigung, Kapitalertragsteuer, Jahreserklärung, E-Bilanz und Finanzamt. Je Eintrag eine Zeile:
+
+- Links die Art („Übermittlung“, „Prüfung“), das Formular, wenn ein Verlauf mehrere mischt (Jahreserklärung, Lohnsteuerbescheinigung), oder der Betreff, darunter klein die Angaben mit Komma getrennt („2 Zeilen, Ticket …“). Der Link „Protokoll“ steht immer am Ende dieser Zeile.
+- Rechts an der Kante der Status (`edge`) mit dem Zeitpunkt als Auskunft. Das Wort ist kurz: „OK“ oder „Fehler“, beim Vermerk einer Abgabe außerhalb von Haben „Abgegeben“ mit dem Tag laut Protokoll. Im Finanzamt nennt das Wort bei Erfolg den Vorgang („Gesendet“, „Prüfung“).
+- Bei einem Fehler steht die Meldung in einer eigenen Zeile unter den Angaben, der Code leise dahinter (Klartext zuerst), nicht im Wort. Im Finanzamt steht sie im Dialog der Nachricht.
+
+Alle Teile stehen auf der ersten Grundlinie, so liegt das Wort auf der Zeile der Art. Am Desktop bricht der Betreff um, nicht die Zeile: Der Status bleibt auch in schmalen Karten rechts. Am Handy rückt er bei Bedarf in eine eigene Zeile, das Wort am Ende (Status, Anordnung). Der neueste Eintrag steht oben, ein Vermerk einer Abgabe außerhalb von Haben ganz oben: Lange Verläufe kürzt `TrimmedList` (Aufklappen) auf die ersten. Steht keine eindeutige Überschrift über dem Verlauf, benennt ihn `label`.
 
 ### Seitenkopf
 

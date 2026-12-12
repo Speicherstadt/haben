@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { FormDialog } from "../../components/FormDialog.tsx";
+import { type HistoryEntry, HistoryList, type HistoryStatus } from "../../components/HistoryList.tsx";
 import { Status } from "../../components/Status.tsx";
-import { TrimmedList } from "../../components/TrimmedList.tsx";
 import { formatDateTime } from "../../lib/format.ts";
 import { type Data, STATUS_LABEL } from "./-finanzamt-daten.ts";
 
 type Nachricht = Data["messages"][number];
 
 /**
- * Verlauf der Abrufe und Sendungen: eine Zeile je Nachricht mit Betreff, Status und Datum, der volle Text im Dialog (#355:
- * statt jede Zeile zum Aufklappen); lange Verläufe gekürzt wie jede Liste (TrimmedList)
+ * Verlauf der Abrufe und Sendungen: eine Zeile je Nachricht mit Betreff, Status und Datum (HistoryList), der volle Text im
+ * Dialog (#355: statt jede Zeile zum Aufklappen)
  */
 export function History({ data }: { data: Data }) {
   return (
@@ -20,29 +20,48 @@ export function History({ data }: { data: Data }) {
           Noch keine Nachricht geprüft oder gesendet.
         </p>
       ) : (
-        <TrimmedList items={data.messages} noun="Nachrichten" title="Verlauf" renderItem={(m) => <Zeile key={m.id} nachricht={m} />} />
+        <HistoryList entries={data.messages.map(eintrag)} noun="Nachrichten" />
       )}
     </section>
   );
 }
 
-function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
+function eintrag(m: Nachricht): HistoryEntry {
+  return {
+    id: m.id,
+    title: <Betreff nachricht={m} />,
+    facts: [m.transferTicket && `Ticket ${m.transferTicket}`],
+    status: nachrichtStatus(m),
+  };
+}
+
+/**
+ * Abruf und Sendung ruhig mit ihrem Wort, ein Fehler dringend. Das Wort bleibt kurz, den Fehlercode nennt der Dialog
+ * (DESIGN.md, Verlauf).
+ */
+function nachrichtStatus(m: Nachricht): HistoryStatus {
+  const detail = formatDateTime(m.createdAt);
+  return m.ok
+    ? { label: STATUS_LABEL[m.kind], tone: m.kind === "send" ? "ok" : "info", detail }
+    : { label: "Fehler", tone: "danger", emphasis: "urgent", detail };
+}
+
+/** Der Betreff öffnet die Nachricht im Dialog, die ganze Zeile ist seine Tippfläche (styles.css, Verlauf) */
+function Betreff({ nachricht: m }: { nachricht: Nachricht }) {
   const [offen, setOffen] = useState(false);
+  const status = nachrichtStatus(m);
   return (
-    // Betreff links, Status rechts an der Kante mit dem Zeitpunkt als Auskunft (DESIGN.md, Status, Anordnung)
-    <div className="history-row verlauf-zeile">
-      <div className="verlauf-betreff">
-        <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
-          {m.betreff}
-        </button>
-        {m.transferTicket && <span className="small muted">Ticket {m.transferTicket}</span>}
-      </div>
-      <NachrichtStatus nachricht={m} edge />
+    <>
+      <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => setOffen(true)}>
+        {m.betreff}
+      </button>
       <FormDialog open={offen} title={m.betreff} onClose={() => setOffen(false)}>
         <form method="dialog" className="stack">
           {/* Oben hält der Abstand des Dialogs (.form-dialog > form > :first-child) die Zeile von der Linie fern */}
           <p className="small muted verlauf-dialog-kopf">
-            <NachrichtStatus nachricht={m} inline />
+            <Status tone={status.tone} emphasis={status.emphasis} detail={status.detail} inline>
+              {status.label}
+            </Status>
             {m.transferTicket ? `, Ticket ${m.transferTicket}` : ""}
           </p>
           {!m.ok && (
@@ -59,23 +78,6 @@ function Zeile({ nachricht: m }: { nachricht: Nachricht }) {
           </div>
         </form>
       </FormDialog>
-    </div>
-  );
-}
-
-/**
- * Status einer Nachricht mit dem Zeitpunkt als Auskunft: in der Zeile rechts an der Kante (`edge`), im Dialog in der Zeile
- * (`inline`). Das Wort bleibt kurz, den Fehlercode nennt der Dialog (DESIGN.md, Status, Wortlaut).
- */
-function NachrichtStatus({ nachricht: m, edge = false, inline = false }: { nachricht: Nachricht; edge?: boolean; inline?: boolean }) {
-  const detail = formatDateTime(m.createdAt);
-  return m.ok ? (
-    <Status tone={m.kind === "send" ? "ok" : "info"} edge={edge} inline={inline} detail={detail}>
-      {STATUS_LABEL[m.kind]}
-    </Status>
-  ) : (
-    <Status tone="danger" emphasis="urgent" edge={edge} inline={inline} detail={detail}>
-      Fehler
-    </Status>
+    </>
   );
 }
