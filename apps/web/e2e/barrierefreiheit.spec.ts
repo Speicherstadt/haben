@@ -825,6 +825,18 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
   }
 });
 
+test("Weniger Bewegung: Abschnitte klappen ohne Übergang auf und zu (DESIGN.md, Formular)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/angebote/neu");
+  const details = page.getByRole("region", { name: "Zahlungsplan", exact: true }).locator(":scope > details");
+  // Der Inhalt gleitet über ::details-content; die allgemeine Regel für weniger Bewegung trifft nur Elemente, ::before und ::after
+  const dauer = () => details.evaluate((element) => getComputedStyle(element, "::details-content").transitionDuration);
+  expect(await dauer(), "zu").toMatch(/^0s(, 0s)*$/);
+  await details.locator(":scope > summary").click();
+  await expect(details).toHaveJSProperty("open", true);
+  expect(await dauer(), "offen").toMatch(/^0s(, 0s)*$/);
+});
+
 test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung, nicht bei der normalen Rechnung", async ({ page }) => {
   await open(page, "/rechnungen/neu");
   await editorAbschnittOeffnen(page, "Rechnungsart, E-Rechnung und Sprache");

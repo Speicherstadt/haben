@@ -3,7 +3,7 @@ import { type Browser, expect, type Locator, type Page } from "@playwright/test"
 import { footerAction } from "./pick-option.ts";
 import { day, USER, vorschauAnheften } from "./daten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { aufgeklappt, gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Was die Durchläufe app.spec.ts, rechnungen.spec.ts und belege-steuern.spec.ts gemeinsam brauchen (e2e/durchlaeufe.ts):
@@ -217,10 +217,9 @@ export async function fristenOeffnen(page: Page): Promise<void> {
   // Erst nach der Hydration klicken, sonst klappt React den Bereich danach wieder zu
   await warteAufHydrierung(page);
   const bereich = page.locator('section[aria-labelledby="ust-fristen"] > details');
-  if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
   // Nur die eigene Zeile: Die Dauerfristverlängerung darin hat ohne ERiC ihr eigenes „Über ERiC senden“ (#2114)
-  await bereich.locator(":scope > summary").click();
-  await expect(bereich).toHaveJSProperty("open", true);
+  if (!(await bereich.evaluate((el) => (el as HTMLDetailsElement).open))) await bereich.locator(":scope > summary").click();
+  await aufgeklappt(bereich);
 }
 
 /** Über die Schnellsuche (Strg+K) zum Treffer, ohne Neuladen: der Wechsel zwischen zwei Einträgen derselben Art, ohne dass der Browser die Seite neu lädt */
