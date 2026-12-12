@@ -194,7 +194,9 @@ test("Rabatt je Kunde: Doppelte Kunden und zu hohe Beträge direkt am Feld korri
     const customer = form.getByRole("combobox", { name: `Kunde ${i}` });
     await expect(customer).toBeFocused();
     await customer.fill("Nordwerk");
-    await trefferliste(page).getByRole("option", { name: /Nordwerk Software GmbH/ }).click();
+    await trefferliste(page)
+      .getByRole("option", { name: /Nordwerk Software GmbH/ })
+      .click();
     await form.getByLabel(`Rabatt ${i}`, { exact: true }).fill("10 %");
   }
   await save.click();

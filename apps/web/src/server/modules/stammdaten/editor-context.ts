@@ -16,22 +16,21 @@ import { mandateOptions } from "./sepa-mandate.ts";
 import { listTextBlocks } from "./text-blocks.ts";
 import { listUnits, type Unit } from "./units.ts";
 
-const articleOption = ({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten }: Article) => ({
-  id,
-  number,
-  description,
-  detail,
-  descriptionEn,
-  detailEn,
-  unit,
-  unitPrice,
-  taxRate,
-  priceIncludesTax,
-  arbeitskosten,
-});
-
 /** Artikel für die Auswahl in den Positionen: in Editoren von Rechnung und Angebot und im freien Lieferschein (#390) */
-export const articleOptions = (articles: Article[]) => articles.map(articleOption);
+export const articleOptions = (articles: Article[]) =>
+  articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten }) => ({
+    id,
+    number,
+    description,
+    detail,
+    descriptionEn,
+    detailEn,
+    unit,
+    unitPrice,
+    taxRate,
+    priceIncludesTax,
+    arbeitskosten,
+  }));
 
 /** Eigene Einheiten (#748) für die Auswahl in den Positionen, ohne archivierte */
 export const activeUnitLabels = (units: Unit[]) => units.filter((unit) => !unit.archivedAt).map((unit) => unit.label);
@@ -113,5 +112,18 @@ export async function editorContext(kind: "rechnung" | "angebot", status: "draft
 /** Katalog für Rechnung, Angebot und direkte Auftragsbestätigung, ohne interne Notizen. */
 export async function editorArticles() {
   const articles = await listCatalogArticles();
-  return articles.map((article) => ({ ...articleOption(article), discounts: article.discounts }));
+  return articles.map(({ id, number, description, detail, descriptionEn, detailEn, unit, unitPrice, taxRate, priceIncludesTax, arbeitskosten, discounts }) => ({
+    id,
+    number,
+    description,
+    detail,
+    descriptionEn,
+    detailEn,
+    unit,
+    unitPrice,
+    taxRate,
+    priceIncludesTax,
+    arbeitskosten,
+    discounts: discounts.filter((d) => !d.inactiveName),
+  }));
 }

@@ -10,6 +10,7 @@ import { LieferanschriftenCard } from "../../../components/LieferanschriftenCard
 import { MandateCard } from "../../../components/MandateCard.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { NumberingCard } from "../../../components/NumberingCard.tsx";
+import { TrimmedList } from "../../../components/TrimmedList.tsx";
 import { UstIdBestaetigungCard } from "../../../components/UstIdBestaetigungCard.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
@@ -157,19 +158,24 @@ function ContactCards({ nachSpeichern, onNachSpeichernErledigt }: { nachSpeicher
       {artikel && rabatte.length > 0 && (
         <section className="card stack" aria-label="Artikel mit Rabatt">
           <h2>Artikel mit Rabatt</h2>
-          {rabatte.map((a) => (
-            <div className="history-row" key={a.id}>
-              <Link to="/artikel" search={{ bearbeiten: a.id, archiv: a.archivedAt ? true : undefined }}>
-                {a.number && `${a.number} · `}
-                {a.description}
-                {a.archivedAt && " (archiviert)"}
-              </Link>
-              <span className="num">
-                {discountLabel(a.discount)}
-                {a.discount.kind === "betrag" && ` ${a.priceIncludesTax ? "brutto" : "netto"} je ${a.unit}`}
-              </span>
-            </div>
-          ))}
+          <TrimmedList
+            items={rabatte}
+            noun="Artikel"
+            title="Artikel mit Rabatt"
+            renderItem={(a) => (
+              <div className="history-row" key={a.id}>
+                <Link to="/artikel" search={{ bearbeiten: a.id, archiv: a.archivedAt ? true : undefined }}>
+                  {a.number && `${a.number} · `}
+                  {a.description}
+                  {a.archivedAt && " (archiviert)"}
+                </Link>
+                <span className="num">
+                  {discountLabel(a.discount)}
+                  {a.discount.kind === "betrag" && ` ${a.priceIncludesTax ? "brutto" : "netto"} je ${a.unit}`}
+                </span>
+              </div>
+            )}
+          />
         </section>
       )}
       <ContactPersonsCard contactId={contact.id} persons={persons} />

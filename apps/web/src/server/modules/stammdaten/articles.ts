@@ -10,7 +10,7 @@ import {
   inCents,
   inBasisPoints,
 } from "@haben/core";
-import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { likePattern, unaccentIlike } from "../../../lib/search.ts";
 import { withActor } from "../../db/actor.ts";
@@ -163,11 +163,22 @@ const rabatte = schema.articleDiscounts;
 
 /** Nur der Katalog und die Belegeditoren brauchen die Rabatte. Die REST-API liefert weiterhin den Artikel allein. */
 export async function listCatalogArticles(archived = false) {
-  const [articles, rows] = await Promise.all([listArticles({ archived }), db.select().from(rabatte)]);
-  const byArticle = new Map<string, CustomerDiscount[]>();
+  const contacts = schema.contacts;
+  const [articles, rows] = await Promise.all([
+    listArticles({ archived }),
+    db
+      .select({ ...getTableColumns(rabatte), name: contacts.name, archivedAt: contacts.archivedAt, isCustomer: contacts.isCustomer })
+      .from(rabatte)
+      .innerJoin(contacts, eq(contacts.id, rabatte.contactId)),
+  ]);
+  const byArticle = new Map<string, (CustomerDiscount & { inactiveName?: string })[]>();
   for (const row of rows) {
     const discounts = byArticle.get(row.articleId) ?? [];
-    discounts.push({ contactId: row.contactId, discount: discountFromColumns(row.discountPercent, row.discountAmount)! });
+    discounts.push({
+      contactId: row.contactId,
+      discount: discountFromColumns(row.discountPercent, row.discountAmount)!,
+      ...(row.archivedAt || !row.isCustomer ? { inactiveName: row.name } : {}),
+    });
     byArticle.set(row.articleId, discounts);
   }
   return articles.map((article) => ({ ...article, discounts: byArticle.get(article.id) ?? [] }));
