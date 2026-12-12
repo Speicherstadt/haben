@@ -10,7 +10,7 @@
  *   … --stand-vorher <datei> --stand <datei>              stand.json des vorigen Laufs lesen, den eigenen schreiben
  *   … --spiegel <ordner>                                  gesetze-im-internet.de aus dem Spiegel lesen (spiegel.ts)
  *
- * Eine Quelle, die nicht antwortet, ist eine Warnung; der Lauf schlägt deshalb nicht fehl. Bleibt eine Norm zwei Läufe
+ * Eine Quelle, die nicht antwortet oder sich nicht lesen lässt, ist eine Warnung; der Lauf schlägt deshalb nicht fehl. Bleibt eine Norm zwei Läufe
  * hintereinander unerreichbar, wird daraus ein Befund (unerreichbar.ts).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
