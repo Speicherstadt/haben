@@ -97,7 +97,9 @@
   --action-bar-height: 0px;
   /* Unterkante des stehenden Kopfs: darunter beginnen Unternavigation, Belegansicht, Tabellenköpfe und Sprungziele */
   --below-head: calc(var(--nav-height) + var(--page-head-height));
+  /* Seitenrand neben dem Inhalt und Innenabstand der Karten (DESIGN.md, Karten); am Handy kleiner, siehe unten */
   --main-pad-x: 40px;
+  --card-pad: 20px;
   /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
   /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
@@ -111,6 +113,8 @@
    weil die Felder ihre Schrift an vielen Stellen mit höherer Spezifität setzen; Häkchen und Datei-Wähler zoomen nicht. */
 @media (pointer: coarse) { input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea, .select-button { font-size: 16px !important; } }
 @media (max-width: 860px) { :root { --nav-height: 60px; --main-pad-x: 16px; } }
+/* Am Handy 8px Rand und 16px Innenabstand: Die Karte behält Linie und Ecken, jede Zeile darin gewinnt 24px */
+@media (max-width: 640px) { :root { --main-pad-x: 8px; --card-pad: 16px; } }
 /* Sprünge zu Ankern und der Fokus beim Tabben landen zwischen Kopf und Aktionsleiste, nicht dahinter (WCAG 2.4.11) */
 html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom: calc(var(--action-bar-height, 0px) + 16px); }
 /* 400 % Zoom (WCAG 1.4.10: 320×256, ein Fenster mit 1280×720 ergibt 320×180): Der Kopf füllte das Fenster, er scrollt
@@ -507,7 +511,7 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
 /* Knopfzeilen (#394, DESIGN.md): Hauptaktion zuletzt im Markup; im Dialog rechtsbündig, sonst an der Kante der Felder */
 dialog .form-footer, .form-dialog > form > .actions:last-child { justify-content: flex-end; }
 /* Ein Hauch Schatten hebt die Karte vom Grund ab; auf Dunkel trägt ihn kaum etwas, dort hält die Linie die Kante */
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-xs); min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: var(--card-pad); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-xs); min-width: 0; }
 code { overflow-wrap: anywhere; }
 /* Kachel als Link (Übersicht): sieht aus wie eine Karte, der Rahmen zeigt beim Überfahren, dass sie klickbar ist */
 .card-link { color: inherit; text-decoration: none; }
@@ -958,8 +962,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-card > .banner { margin: 0 24px 16px; }
 .form-card-head > .banner { margin: 0; }
 @media (max-width: 640px) {
-  .form-card-head, .form-section, .form-footer { padding-left: 16px; padding-right: 16px; }
-  .form-card > .banner { margin: 0 16px 16px; }
+  .form-card-head, .form-section, .form-footer { padding-left: var(--card-pad); padding-right: var(--card-pad); }
+  .form-card > .banner { margin: 0 var(--card-pad) 16px; }
   .form-row.cols-2, .form-row.cols-3, .form-row.cols-4 { grid-template-columns: minmax(0, 1fr); }
   .form-row.cols-address, .form-row.cols-place { grid-template-columns: 100px minmax(0, 1fr); }
   .form-row.cols-address > :last-child, .form-row.cols-place > :last-child { grid-column: 1 / -1; }
@@ -1013,8 +1017,8 @@ section.elster-zu { gap: 4px; }
 @media (max-width: 640px) { .ablauf-schritte { gap: 8px 16px; } }
 .form-section-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 0 24px 20px; }
 @media (max-width: 640px) {
-  .form-section-zu > details > summary { padding-left: 16px; padding-right: 16px; }
-  .form-section-inhalt { padding-left: 16px; padding-right: 16px; }
+  .form-section-zu > details > summary { padding-left: var(--card-pad); padding-right: var(--card-pad); }
+  .form-section-inhalt { padding-left: var(--card-pad); padding-right: var(--card-pad); }
 }
 /* Ein Raster für die Felder jedes Formulars (DESIGN.md, Seitenbreite): so viele Spalten zu mindestens 220px, wie passen, aber höchstens
    drei, damit Felder auf breiten Bildschirmen nicht schmal werden; ein langes Feld mit gridColumn 1 / -1 über alle */
@@ -1400,16 +1404,15 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 @media (max-width: 1312px) { :where(:root:not([data-nav="collapsed"])) .preview-layout-file[data-pinned] { grid-template-columns: 300px minmax(0, 1fr); } }
 @media (max-width: 1144px) { :where([data-nav="collapsed"]) .preview-layout-file[data-pinned] { grid-template-columns: 300px minmax(0, 1fr); } }
 /* So hoch wie das Fenster unter dem Kopf; die Seiten rollen in der Seitenansicht darin */
-.preview-layout-file > .preview-pane { height: var(--viewer-height); container-type: inline-size; gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.preview-layout-file > .preview-pane { height: var(--viewer-height); gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .preview-layout-file .preview-pane-head { flex-wrap: nowrap; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); }
 .preview-layout-file .preview-pane-head > .small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-layout-file .preview-pane-actions { flex-shrink: 0; gap: 4px; }
 .preview-pane-file { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-/* Bis 480 px Spalte (1440 px Fenster mit Leiste) nur die Symbole, damit der Dateiname Platz hat; der Text bleibt der Name des Knopfs */
-@container (max-width: 480px) {
-  .preview-pane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .preview-pane-actions > .btn { padding-inline: 8px; }
-}
+/* Bis 480 px Spalte (1440 px Fenster mit Leiste) nur die Symbole, damit der Dateiname Platz hat; der Text bleibt der Name des Knopfs.
+   Die Breite misst ein ResizeObserver (data-breite, DocumentPreview.tsx), kein container-type (#3008) */
+.preview-pane[data-breite="schmal"] .preview-pane-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.preview-pane[data-breite="schmal"] .preview-pane-actions > .btn { padding-inline: 8px; }
 /* Neben dem Beleg kompakter: Kontrollkästchen nur mit Maus niedriger, das Tablet quer behält 44 px (#2111) */
 @media (pointer: fine) { .preview-layout-file[data-pinned] .checkbox { min-height: 28px; } }
 /* Links angeheftet fährt der Beleg von links herein und hinaus */
@@ -1798,7 +1801,7 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .invoice-table-compact { display: grid; grid-template-columns: fit-content(40%) minmax(5rem, 1fr) auto auto; column-gap: 12px; container-type: inline-size; }
 .invoice-cols-compact { grid-column: 1 / -1; grid-template-columns: subgrid; padding: 0 4px; }
 .invoice-cols-compact > div:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Schmale Liste unter 420 px (Handy bis 493 px Fenster; neben „Letzte Voranmeldungen“ ab 1101 px, je nach Fenster und
+/* Schmale Liste unter 420 px (Handy bis 469 px Fenster; neben „Letzte Voranmeldungen“ ab 1101 px, je nach Fenster und
    Seitenleiste): zwei Zeilen, Nummer und Kunde links, Betrag und Status rechts, jede Zeile mit eigenen Spalten. Umgeschaltet
    wird nach der Breite der Liste (DESIGN.md), sonst zerfiele die Nummer neben der Karte daneben in einzelne Zeichen (#2465).
    Der Kunde behält 5rem, die Zelle des Status füllt ihre Spalte, so endet eine lange Auskunft mit „…“. Der Status wie am
@@ -2001,15 +2004,18 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .position-blatt-inhalt { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .position-blatt-knoepfe { flex: none; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .position-blatt-knoepfe > .btn { width: 100%; min-height: 48px; }
-/* Belegdaten (#1975): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die Umsatzsteuer;
-   schmal (Beleg daneben, Handy) untereinander */
-.belegdaten-grid { container-type: inline-size; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+/* Belegdaten (#1975, EditorHeaderGrid): Lieferant und Nummer, Belegdatum und Leistung, Fälligkeit und Bezahlung, darunter die
+   Umsatzsteuer; schmal (Beleg daneben, Handy) untereinander. Breite per ResizeObserver (data-breite) wie beim Kopfraster (#3008) */
+.belegdaten-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .belegdaten-grid > * { grid-column: 1 / -1; min-width: 0; }
-@container (min-width: 520px) {
-  .belegdaten-grid > .bd-lieferant, .belegdaten-grid > .beleg-leistung, .belegdaten-grid > .beleg-bezahlung { grid-column: span 4; }
-  .belegdaten-grid > .bd-nummer, .belegdaten-grid > .bd-datum, .belegdaten-grid > .bd-faellig { grid-column: span 2; }
-  .belegdaten-grid > .bd-datum { grid-column: 1 / span 2; }
-  .belegdaten-grid > .bd-faellig { grid-column: 1 / span 2; }
+.belegdaten-grid[data-breite="breit"] > :is(.bd-lieferant, .beleg-leistung, .beleg-bezahlung) { grid-column: span 4; }
+.belegdaten-grid[data-breite="breit"] > .bd-nummer { grid-column: span 2; }
+.belegdaten-grid[data-breite="breit"] > :is(.bd-datum, .bd-faellig) { grid-column: 1 / span 2; }
+/* Vor der ersten Messung nach dem Fenster wie beim Kopfraster: Ohne angehefteten Beleg ist die Karte so breit wie dort */
+@media (min-width: 600px) {
+  .belegdaten-grid:not([data-breite]) > :is(.bd-lieferant, .beleg-leistung, .beleg-bezahlung) { grid-column: span 4; }
+  .belegdaten-grid:not([data-breite]) > .bd-nummer { grid-column: span 2; }
+  .belegdaten-grid:not([data-breite]) > :is(.bd-datum, .bd-faellig) { grid-column: 1 / span 2; }
 }
 /* Kopfkarte von Rechnung und Angebot (#355, EditorHeaderGrid): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben,
    Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
@@ -2019,9 +2025,10 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
-   stehen. Die Karte ist so breit wie das Fenster minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Bei 594 bis 599 und
-   861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr) springt sie nach der Messung um */
-@media (min-width: 600px) {
+   stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
+   minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
+   springt sie nach der Messung um */
+@media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
 }
@@ -2039,10 +2046,10 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .accordion > .form-section-zu > details > summary::before { margin-left: -24px; }
 .accordion .form-section-kurz { color: var(--muted); }
 .accordion .form-section-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 4px 24px 20px; }
-/* Am Handy wie jeder eingeklappte Abschnitt 16px Rand: Pfeil und Felder an derselben Kante */
+/* Am Handy wie jeder eingeklappte Abschnitt der Innenabstand der Karte (`--card-pad`): Pfeil und Felder an derselben Kante */
 @media (max-width: 640px) {
-  .accordion > .form-section-zu > details > summary { padding-left: 40px; }
-  .accordion .form-section-inhalt { padding-inline: 16px; }
+  .accordion > .form-section-zu > details > summary { padding-left: calc(var(--card-pad) + 24px); }
+  .accordion .form-section-inhalt { padding-inline: var(--card-pad); }
 }
 /* Accordion in einer Karte, die schon da ist (Jahreserklärung, #355): dieselben Zeilen ohne eigene Fläche und ohne Linie
    außen herum, nur zwischen zwei Zeilen eine (.form-section). Der Pfeil steht bündig mit dem Text der Karte, nicht im
@@ -2071,13 +2078,6 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .line-add-flush { margin-left: -8px; }
 .actions > .line-add { align-self: center; }
 .line-cell.line-add { justify-content: flex-end; align-items: center; }
-/* Platzhalter für Kopf- und Fußtext: Kürzel links, Bedeutung rechts, breit in zwei Spalten */
-.editor-platzhalter > summary { font-size: 13px; color: var(--muted); cursor: pointer; }
-.platzhalter-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 4px 24px; margin: 8px 0 0; font-size: 13px; }
-.platzhalter-liste > div { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-.platzhalter-liste dt, .platzhalter-liste dd { margin: 0; }
-.platzhalter-liste code { font-family: var(--mono); font-size: 12px; color: var(--ink); }
-.platzhalter-liste dd { color: var(--muted); }
 /* „Details zur Voranmeldung“ unter der Umsatzsteuer: Abstand zum Feld und 24 px Zielfläche (WCAG 2.5.8) */
 .beleg-umsatzsteuer > details { margin-top: 8px; }
 .beleg-umsatzsteuer > details > summary { display: flex; align-items: center; min-height: 24px; cursor: pointer; }
@@ -2217,7 +2217,7 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 .search-box { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font-size: 13px; color: var(--muted); min-width: 200px; }
 .search-box:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .search-box input { border: 0; outline: none; font: inherit; font-size: 13px; color: var(--ink); background: transparent; width: 100%; }
-.tx-cols { grid-template-columns: 84px minmax(0, 1fr) 120px 170px; padding: 0 20px; min-height: 60px; }
+.tx-cols { grid-template-columns: 84px minmax(0, 1fr) 120px 170px; padding: 0 var(--card-pad); min-height: 60px; }
 /* Spaltenkopf als Schaltfläche: sortiert die Liste, der zweite Klick dreht die Richtung (#681) */
 .sort-head { color: inherit; text-decoration: none; display: flex; align-items: center; gap: 4px; }
 .sort-head.num { justify-content: flex-end; }
@@ -2242,8 +2242,8 @@ fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
 @media (min-width: 761px) {
   .card:has(.tx-check) .tx-cols { grid-template-columns: 84px minmax(0, 1fr) 112px 112px; }
 }
-.tx-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 20px 8px; }
-.tx-fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; padding: 4px 20px 8px; }
+.tx-confirm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px var(--card-pad) 8px; }
+.tx-fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0; padding: 4px var(--card-pad) 8px; }
 /* Im Filter „Offen“ steht „Nächsten offenen“ allein, weiter rechts */
 .tx-fortschritt > .btn { margin-left: auto; }
 /* Die gewählte Zeile (Detailansicht rechts) ist getönt und trägt eine Kontur rundum in der Akzentfarbe, nach innen versetzt: Kein
@@ -2345,7 +2345,7 @@ fieldset.card > legend + * { clear: both; }
 
 /* Seitenansicht eines Belegs (Seitenansicht.tsx, #2155): oben die Leiste, darunter rollen die Seiten als weiße Blätter auf
    dem Grund. Für sich so hoch wie das Fenster; in der Spalte neben dem Formular und in der Überblendung füllt sie die Fläche */
-.seitenansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; container-type: inline-size; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
+.seitenansicht { display: flex; flex-direction: column; min-width: 0; height: var(--viewer-height); min-height: 360px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
 .preview-pane-file > .seitenansicht, .preview-dialog-body > .seitenansicht { flex: 1 1 auto; height: auto; min-height: 0; border: 0; border-radius: 0; }
 .preview-dialog-body:has(> .seitenansicht) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .seiten-leiste { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
@@ -2419,12 +2419,11 @@ button.fund-eintrag { cursor: pointer; }
 .seiten-ersatz > p { margin: 0; }
 /* Die Spalte ist schon die Karte: Eine Meldung statt der Ansicht steht darin ohne eigenen Rahmen (DESIGN.md, Karten) */
 .preview-pane-file > .card { border: 0; border-radius: 0; box-shadow: none; }
-/* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand */
-@container (max-width: 400px) {
-  :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .seiten-stand-kurz { display: inline; }
-  .seiten-werkzeuge > a.btn { padding-inline: 8px; }
-}
+/* In der schmalen Spalte (300 px neben dem Formular) nur das Symbol und „1 / 2“; der Text bleibt der Name von Link und Stand.
+   Die Breite misst ein ResizeObserver (data-breite, Seitenansicht.tsx), kein container-type (#3008) */
+.seitenansicht[data-breite="schmal"] :is(.seiten-knopftext, .seiten-stand-lang) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.seitenansicht[data-breite="schmal"] .seiten-stand-kurz { display: inline; }
+.seitenansicht[data-breite="schmal"] .seiten-werkzeuge > a.btn { padding-inline: 8px; }
 
 @media (max-width: 640px) {
   .kz-row.total > :nth-child(3) { display: none; }
@@ -2741,6 +2740,42 @@ summary { cursor: pointer; min-height: 24px; }
 .formatted-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 0.5em; margin: 0; padding: 0; list-style: none; }
 .formatted-list > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .formatted-list-marker { text-align: right; }
+/* Platzhalter am Feld (PlaceholderField, DESIGN.md): leiser Knopf rechts in der Zeile des Feldnamens; die negativen Ränder
+   halten die Zeile so hoch wie den Feldnamen allein */
+.placeholder-events { display: contents; }
+/* In schmalen Spalten (eigene Fußzeile) zeigt der Knopf nur „{ }“ und beim Überfahren seinen Namen (ButtonTip); kein
+   Size-Container, die Felder stehen auch in den Karten der Editoren (DESIGN.md, Breite) */
+.placeholder-field { position: relative; }
+.placeholder-trigger.compact > .placeholder-trigger-text { display: none; }
+.field-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.field-label-row > .field-label { align-self: auto; }
+.placeholder-trigger { min-height: 32px; margin: -8px -8px -8px 0; padding: 0 8px; gap: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.placeholder-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--ink); }
+.placeholder-trigger, .placeholder-braces { white-space: nowrap; }
+.placeholder-braces { font-family: var(--mono); font-size: 12px; }
+@media (pointer: coarse) { .placeholder-trigger { min-height: 44px; margin-block: -12px; } }
+.placeholder-field .placeholder-unknown { display: block; color: var(--warn-ink); }
+/* Menü des Knopfs und Liste nach „{“: links der Platzhalter, rechts sein Wert im Beleg, darunter die Bezeichnung */
+.placeholder-list, .more-actions-menu .placeholder-list { min-width: 280px; max-width: min(400px, calc(100vw - 16px)); }
+/* Am Handy wechselt das Menü die Ebene statt aufzuklappen; eine lange Ebene rollt in sich */
+@media (max-width: 640px) { .placeholder-list { max-height: calc(100dvh - 16px); overflow-y: auto; } }
+.split-menu.placeholder-list [role="menuitem"].placeholder-item { display: block; }
+.placeholder-line { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 4px; width: 100%; }
+.placeholder-key { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+.placeholder-value { justify-self: end; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.placeholder-empty { color: var(--muted); }
+.placeholder-meta { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 12px; color: var(--muted); }
+.placeholder-group-name { flex: none; }
+.placeholder-group { position: relative; }
+.split-menu .placeholder-group > [role="menuitem"][aria-expanded="true"] { background: var(--accent-soft); }
+.placeholder-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+.split-menu.placeholder-flyout { top: -4px; left: calc(100% + 8px); right: auto; }
+.split-menu.placeholder-flyout[data-seite="links"] { left: auto; right: calc(100% + 8px); }
+.placeholder-back > .placeholder-label { margin-left: auto; }
+/* Der Anker der Liste nach „{“ steht an der Klammer (PlaceholderSuggestions); die Liste selbst ist ein Popover am Anker */
+.placeholder-anchor { position: absolute; width: 1px; pointer-events: none; }
+.placeholder-anchor > .combobox-popup { pointer-events: auto; }
+.combobox-popup.placeholder-suggestions { min-width: min(320px, calc(100vw - 16px)); }
 /* Knöpfe für fett, kursiv und unterstrichen: schweben an der Markierung, über dem stehenden Seitenkopf und der Navigation am Handy */
 .format-field { position: relative; display: block; }
 .format-field > textarea { display: block; box-sizing: border-box; width: 100%; }
@@ -2753,8 +2788,6 @@ summary { cursor: pointer; min-height: 24px; }
 .footer-columns textarea { min-width: 0; font-size: 12px; line-height: 1.5; resize: vertical; }
 /* Wächst mit dem Inhalt, damit keine umbrochene Zeile weggescrollt und unsichtbar ist */
 .footer-columns textarea.autogrow { min-height: 6lh; }
-.footer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.footer-chips .btn { font-size: 12px; }
 .footer-preview { font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
 /* Pflichtangaben als Zeile unter den Spalten, wie auf dem Blatt durch eine feine Linie abgesetzt (#1651) */
 .footer-preview-legal { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }

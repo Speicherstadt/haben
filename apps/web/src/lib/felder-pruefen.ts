@@ -92,11 +92,7 @@ export function sichtbaresFeld(feld: Eingabe): HTMLElement {
  * mit Fehler. true, wenn alles stimmt. Formulare mit `useSubmitCheck` brauchen das nicht: `check` prüft dieselben Regeln mit.
  */
 export function felderPruefen(bereich: HTMLElement): boolean {
-  let ungueltig: Eingabe[] = [];
-  flushSync(() => {
-    ungueltig = ungueltigeFelder(bereich);
-  });
-  const erstes = ungueltig[0];
+  const erstes = flushSync(() => ungueltigeFelder(bereich))[0];
   if (!erstes) return true;
   fokusAufFehler(sichtbaresFeld(erstes));
   return false;
