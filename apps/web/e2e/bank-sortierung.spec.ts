@@ -16,7 +16,7 @@ test("Schmale Umsatzliste scrollt nach Auswahl zu den Details, die Desktopliste 
     [1101, 900],
     [1111, 1218],
     [1280, 680],
-  ]) {
+  ] as const) {
     await page.setViewportSize({ width: breite, height: hoehe });
     await page.goto("/bank?filter=alle");
     if (breite > 1100) {

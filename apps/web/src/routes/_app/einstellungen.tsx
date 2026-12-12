@@ -75,8 +75,8 @@ import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
 import { ladeVerbindungen, VerbindungenBereich, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-bereich.tsx";
 
 /** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
-async function loadBankConnections(bereich: SettingsArea | undefined) {
-  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bereich === "bank" ? ladeVerbindungen() : null]);
+async function loadBankConnections(bank: boolean) {
+  const [enableBanking, verbindungen] = await Promise.all([getEnableBankingSettings(), bank ? ladeVerbindungen() : null]);
   return { enableBanking, verbindungen };
 }
 
@@ -98,7 +98,8 @@ export const Route = createFileRoute("/_app/einstellungen")({
     if (context.oidc.only && search.bereich === "sicherheit") throw redirect({ to: "/einstellungen", search: { bereich: "zugaenge" }, replace: true });
     if (!context.oidc.only && search.bereich === "zugaenge") throw redirect({ to: "/einstellungen", search: { bereich: "sicherheit" }, replace: true });
   },
-  loaderDeps: ({ search }) => ({ bereich: search.bereich }),
+  // Nur Bank lädt mehr; ein Wechsel zwischen anderen Bereichen ändert nur die Suche und fragt nichts neu ab (#2250)
+  loaderDeps: ({ search }) => ({ bank: search.bereich === "bank" }),
   loader: async ({ deps }) => {
     const [
       company,
@@ -139,7 +140,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getBackupStatus(),
       getMcpSettings(),
       getExchangeRates(),
-      loadBankConnections(deps.bereich),
+      loadBankConnections(deps.bank),
       getCustomPages(),
       getZugaenge(),
       getExtractionSettings(),
