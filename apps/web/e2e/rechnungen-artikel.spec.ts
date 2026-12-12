@@ -63,6 +63,34 @@ test.afterAll(async () => {
 
 const go = (path: string) => gehe(page, path);
 
+test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an der Position", async () => {
+  await go("/artikel");
+  await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
+  const form = page.getByRole("form", { name: "Neuer Artikel" });
+  await form.getByLabel("Bezeichnung").fill("Katalograbatt Wartung");
+  await form.getByLabel("Preis (€)").fill("200,00");
+  await form.getByRole("button", { name: "Rabatt hinzufügen" }).click();
+  await form.getByRole("combobox", { name: "Kunde 1" }).fill("Nordwerk");
+  await trefferliste(page).getByRole("option", { name: /Nordwerk Software GmbH/ }).click();
+  await form.getByLabel("Rabatt 1").fill("10 %");
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Artikel angelegt." })).toBeVisible();
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Nordwerk Software GmbH · Hamburg");
+  await artikelEinfuegen(page, "Katalograbatt Wartung");
+  const rabatt = page.getByLabel("Rabatt Position 1, Prozent oder Betrag");
+  await expect(rabatt).toHaveValue("10 %");
+  await expect(page.getByText("180,00 €", { exact: true }).first()).toBeVisible();
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await expect(rabatt).toHaveValue("10 %");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await artikelInPosition(page, 2, "Katalograbatt Wartung");
+  await expect(page.getByLabel("Rabatt Position 2, Prozent oder Betrag")).toHaveValue("");
+  await rabatt.fill("");
+  await expect(rabatt).toHaveValue("");
+});
+
 test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
   await go("/artikel");
   await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();

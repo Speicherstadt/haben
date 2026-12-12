@@ -21,6 +21,39 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     await leeren(sql)`truncate articles`;
   });
 
+  it("pflegt genau einen Rabatt je Kunde und Artikel und protokolliert nur Änderungen", async () => {
+    const [kunde] = await sql`insert into contacts (name, is_customer) values ('Beispiel GmbH', true) returning id`;
+    const contactId = String(kunde!.id);
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 20_000, taxRate: 1900 as const };
+    const prozent = { contactId, discount: { kind: "prozent" as const, value: 1000 } };
+    const betrag = { contactId, discount: { kind: "betrag" as const, value: 500 } };
+    const { id } = await articles.createArticle(actor, artikel, [prozent]);
+    expect((await articles.listCatalogArticles())[0]?.discounts).toEqual([prozent]);
+    await articles.updateArticle(actor, id, artikel, [betrag]);
+    await articles.updateArticle(actor, id, artikel, [betrag]);
+    await articles.patchArticle(actor, id, { number: "W-01" });
+    expect(await articles.discountsForContact(contactId)).toMatchObject([{ id, number: "W-01", discount: betrag.discount }]);
+    await expect(articles.updateArticle(actor, id, artikel, [betrag, prozent])).rejects.toThrow(/einmal/);
+    await expect(articles.updateArticle(actor, id, { ...artikel, unitPrice: 400 }, [betrag])).rejects.toThrow(/höher/);
+    expect((await articles.getArticle(id))?.unitPrice).toBe(20_000);
+    await articles.updateArticle(actor, id, artikel, []);
+    expect(await articles.discountsForContact(contactId)).toEqual([]);
+    const log = await sql`select action, actor from audit_log where table_name = 'article_discounts'
+      and coalesce(new_value, old_value) ->> 'article_id' = ${id} order by seq`;
+    expect(log).toEqual(["INSERT", "UPDATE", "DELETE"].map((action) => ({ action, actor })));
+  });
+
+  it("weist ungültige Rabatte zurück und legt den Artikel bei einem falschen Kunden nicht an", async () => {
+    const [lieferant] = await sql`insert into contacts (name, is_customer, is_supplier) values ('Beispiel KG', false, true) returning id`;
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 20_000, taxRate: 1900 as const };
+    const anlegen = (value: number) =>
+      articles.createArticle(actor, artikel, [{ contactId: String(lieferant!.id), discount: { kind: "betrag", value } }]);
+    await expect(anlegen(0)).rejects.toThrow(/positiv/);
+    await expect(anlegen(-500)).rejects.toThrow(/positiv/);
+    await expect(anlegen(500)).rejects.toThrow(/Kunde/);
+    expect(await articles.listArticles()).toEqual([]);
+  });
+
   // #2587: Der Einzelpreis ist eine Cent-Spalte wie jede andere; mit 32 Bit wäre bei 21,4 Mio. € Schluss
   it("nimmt einen Einzelpreis über der Grenze von 32 Bit an", async () => {
     const teuer = await articles.createArticle(actor, { description: "Immobilie", unit: "Stk.", unitPrice: 2_500_000_000, taxRate: 1900 });
