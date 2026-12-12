@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { eingabeFehler, type FeldRegeln, fehlerNachEreignis } from "./felder-pruefen.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { eingabeFehler, type FeldRegeln, felderPruefen, fehlerNachEreignis } from "./felder-pruefen.ts";
 
 /** Ein Feld mit genau dieser verletzten Regel; die übrigen Eigenschaften wie am Element */
 const feld = (regel: keyof ValidityState, eigenschaften: Partial<FeldRegeln> = {}): FeldRegeln => ({
@@ -65,5 +65,35 @@ describe("fehlerNachEreignis: Meldung folgt nur dem Eingabefeld", () => {
 
   it("meldet vor dem ersten Absenden nichts beim Tippen", () => {
     expect(fehlerNachEreignis(null, leer, "Text")).toBeNull();
+  });
+});
+
+/** Ein Feld ohne DOM: nur, was ungueltigeFelder, sichtbaresFeld und fokusAufFehler lesen */
+function eingabe(gueltig: boolean) {
+  return {
+    willValidate: true,
+    checkValidity: () => gueltig,
+    dispatchEvent: vi.fn(),
+    getAttribute: (name: string) => (name === "aria-invalid" && !gueltig ? "true" : null),
+    closest: () => null,
+    focus: vi.fn(),
+  };
+}
+const bereich = (felder: ReturnType<typeof eingabe>[]) => ({ querySelectorAll: () => felder }) as unknown as HTMLElement;
+
+// flushSync gibt in der Laufzeit von redact (Browser und Vitest) seinen Rückgabewert nicht zurück
+describe("felderPruefen", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("setzt den Fokus aufs erste ungültige Feld und meldet false", () => {
+    const erstes = eingabe(false);
+    vi.stubGlobal("document", { activeElement: erstes });
+    expect(felderPruefen(bereich([eingabe(true), erstes, eingabe(false)]))).toBe(false);
+    expect(erstes.focus).toHaveBeenCalledOnce();
+  });
+
+  it("meldet true, wenn alle Felder stimmen", () => {
+    vi.stubGlobal("document", { activeElement: null });
+    expect(felderPruefen(bereich([eingabe(true)]))).toBe(true);
   });
 });
