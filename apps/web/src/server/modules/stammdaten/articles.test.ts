@@ -43,6 +43,18 @@ describe.skipIf(!testDatabaseUrl)("Artikelkatalog (Postgres)", () => {
     expect(log).toEqual(["INSERT", "UPDATE", "DELETE"].map((action) => ({ action, actor })));
   });
 
+  it("lässt den Preis auch über PATCH und CSV nicht unter einen bestehenden Rabatt fallen", async () => {
+    const { withActor } = await import("../../db/actor.ts");
+    const [kunde] = await sql`insert into contacts (name, is_customer) values ('Rabatt GmbH', true) returning id`;
+    const artikel = { description: "Wartung", unit: "Std.", unitPrice: 2000, taxRate: 1900 as const };
+    const { id } = await articles.createArticle(actor, artikel, [{ contactId: String(kunde!.id), discount: { kind: "betrag", value: 500 } }]);
+    await expect(articles.patchArticle(actor, id, { unitPrice: 400 })).rejects.toThrow(/höher/);
+    await expect(withActor(actor, (tx) => articles.updateImportedArticle(tx, id, { unitPrice: 400 }))).rejects.toThrow(/höher/);
+    expect((await articles.getArticle(id))?.unitPrice).toBe(2000);
+    expect((await articles.patchArticle(actor, id, { unitPrice: 500 }))?.unitPrice).toBe(500);
+    expect((await articles.updateArticle(actor, id, { ...artikel, unitPrice: 400 }, [])).unitPrice).toBe(400);
+  });
+
   it("weist ungültige Rabatte zurück und legt den Artikel bei einem falschen Kunden nicht an", async () => {
     const [lieferant] = await sql`insert into contacts (name, is_customer, is_supplier) values ('Beispiel KG', false, true) returning id`;
     const artikel = { description: "Wartung", unit: "Std.", unitPrice: 20_000, taxRate: 1900 as const };

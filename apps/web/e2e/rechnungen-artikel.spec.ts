@@ -68,8 +68,12 @@ test("Rabatt je Kunde gilt beim Einfügen und bleibt bei einem Kundenwechsel an 
   await page.locator(".page-head").getByRole("button", { name: "Neuer Artikel" }).click();
   const form = page.getByRole("form", { name: "Neuer Artikel" });
   await form.getByLabel("Bezeichnung").fill("Katalograbatt Wartung");
+  await form.getByLabel("Auf Englisch (optional)").fill("Maintenance");
   await form.getByLabel("Preis (€)").fill("200,00");
+  // Im lokalen Netz über HTTP steht randomUUID nicht zur Verfügung.
+  await page.evaluate(() => Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true }));
   await form.getByRole("button", { name: "Rabatt hinzufügen" }).click();
+  await page.evaluate(() => Reflect.deleteProperty(crypto, "randomUUID"));
   await form.getByRole("combobox", { name: "Kunde 1" }).fill("Nordwerk");
   await trefferliste(page)
     .getByRole("option", { name: /Nordwerk Software GmbH/ })
@@ -142,6 +146,19 @@ test("Rabatt je Kunde am Kontakt öffnen, als Betrag je Stunde bearbeiten und en
   await kontakt.click();
   await expect(page.getByRole("heading", { name: "Nordwerk Software GmbH" })).toBeVisible();
   await expect(link).toHaveCount(0);
+});
+
+test("Rabatt je Kunde: Die direkte Bestätigung verwendet die Artikelsprache des Kunden", async () => {
+  await go("/kontakte/neu");
+  await page.getByLabel("Name oder Firma").fill("Harbour Labs Ltd");
+  await page.getByLabel("Ort").fill("London");
+  await page.getByRole("combobox", { name: /^Sprache von Rechnungen/ }).selectOption("en");
+  await page.getByRole("button", { name: "Kontakt anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+  await go("/auftragsbestaetigungen/neu");
+  await kundeWaehlen(page, "Harbour Labs Ltd · London");
+  await artikelEinfuegen(page, "Katalograbatt Wartung");
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Maintenance");
 });
 
 test("Artikelkatalog: anlegen und im Rechnungseditor einfügen", async () => {
