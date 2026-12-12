@@ -33,6 +33,34 @@ test("Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung", async (
   await rechnungFestschreiben(page, INVOICES[0]!);
 });
 
+test("Rechnungen nach Zeitraum, Status und Suche eingrenzen und alle Filter zurücksetzen", async () => {
+  await _go("/rechnungen");
+  const filter = page.getByRole("search", { name: "Rechnungen filtern" });
+  const datum = INVOICES[0]!.date;
+  const dialog = page.getByRole("dialog", { name: "Zeitraum wählen" });
+  await filter.getByRole("button", { name: "Zeitraum wählen" }).click();
+  await dialog.getByLabel("Von").fill(datum);
+  await dialog.getByLabel("Bis").fill(datum);
+  await dialog.getByRole("button", { name: "Anzeigen" }).click();
+  await expect(page).toHaveURL(new RegExp(`von=${datum}&bis=${datum}`));
+  await filter.getByRole("link", { name: "Überfällig · 1" }).click();
+  await filter.getByRole("searchbox").fill("Nordwerk");
+  await expect(page).toHaveURL(/suche=Nordwerk/);
+  await page.reload();
+  await expect(filter.getByRole("searchbox")).toHaveValue("Nordwerk");
+  await expect(filter.getByRole("link", { name: "Überfällig · 1" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "Rechnungsliste" })).toContainText("Nordwerk");
+  await filter.getByRole("link", { name: "Erledigt" }).click();
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
+  await expect(page.getByText(/Keine Rechnung.*Nordwerk.*Zeitraum.*Erledigt/)).toBeVisible();
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).toHaveURL(/\/rechnungen$/);
+  await expect(filter.getByRole("status")).toHaveText("1 Rechnung");
+  await page.goBack();
+  await expect(filter.getByRole("link", { name: "Erledigt" })).toHaveAttribute("aria-current", "page");
+  await expect(filter.getByRole("status")).toHaveText("0 von 1 Rechnung");
+});
+
 test("Der Rücksetzlink der Rechnungssuche leert nur den gewählten Tab", async () => {
   await _go("/rechnungen?suche=UnbekannterKunde");
   const suche = page.getByLabel("Rechnungen durchsuchen");
