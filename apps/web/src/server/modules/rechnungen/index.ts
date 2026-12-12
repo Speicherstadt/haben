@@ -107,16 +107,18 @@ export { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 export { finalizeExternalDraft, type ExternalFinalizeResult, type Versand } from "./external-finalize.ts";
 export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.ts";
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";
-export { confirmationPdf, deliveryNotePdf, OrderDocumentError } from "./order-documents.ts";
+export { confirmationPdf, OrderDocumentError } from "./order-documents.ts";
 export { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 export { cancelDeliveryNote, correctDeliveryNote } from "./delivery-note-changes.ts";
 export {
   createDeliveryNoteDraft,
+  createFreeDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
   findDeliveryNoteByReference,
   updateDeliveryNoteDraft,
+  updateFreeDeliveryNoteDraft,
   type NewDeliveryNote,
 } from "./delivery-notes.ts";
 export {
@@ -126,9 +128,9 @@ export {
   getDeliveryNotes,
   listDeliveryNoteIds,
   listDeliveryNotes,
-  listFinalDeliveryNotes,
 } from "./delivery-notes-read.ts";
-export { deliveryNoteCount, listAllDeliveryNotes } from "./delivery-notes-list.ts";
+export { deliveryNoteCount, listAllDeliveryNotes, listFinalDeliveryNotes, stornoUndErsatz } from "./delivery-notes-list.ts";
+export { createInvoiceDeliveryNoteDraft, freeDeliveryNoteDraftSchema, type FreeDeliveryNoteDraftInput } from "./delivery-notes-frei.ts";
 export { DocumentPreviewError, documentPreview, documentPreviewSchema, type DocumentPreview, type DocumentPreviewInput } from "./document-preview.ts";
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
