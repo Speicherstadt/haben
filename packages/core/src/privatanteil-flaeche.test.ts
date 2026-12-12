@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Millis } from "./invoice.ts";
-import { allocationSchema, flaecheIssues, flaecheMoeglich, flaechenRechnung, flaechenSatz, flaecheZeileText } from "./privatanteil-flaeche.ts";
+import { roundHalfAwayFromZero } from "./money.ts";
+import { allocationSchema, flaecheIssues, flaecheMoeglich, flaechenRechnung, flaechenSatz, flaechenTeile, flaecheZeileText } from "./privatanteil-flaeche.ts";
 
 const qm = (n: number): Millis => Math.round(n * 1000);
 const flaeche = (business: number, total: number) => ({ kind: "area" as const, business: qm(business), total: qm(total) });
@@ -21,6 +22,32 @@ describe("flaechenSatz (#2721)", () => {
   it("rundet auch knapp über einem Hundertstel auf", () => {
     // 1 von 99,999 qm = 1,00001 %
     expect(flaechenSatz(flaeche(1, 99.999))).toEqual({ betrieblich: 101, privat: 98.99 });
+  });
+});
+
+describe("flaechenTeile (#2812, #3035)", () => {
+  it("teilt eine Position an ihrer Fläche und lässt den betrieblichen Rest", () => {
+    const [teile] = flaechenTeile([{ betrag: { net: 100_000, tax: 19_000 }, allocation: flaeche(14.77, 80.42) }]);
+    // 81,63 % von 1.190,00 € brutto sind 971,40 € privat, davon 155,10 € Steuer
+    expect(teile).toEqual({ business: { net: 18_370, tax: 3_490 }, private: { net: 81_630, tax: 15_510 } });
+  });
+
+  it("rundet mehrere Positionen desselben Satzes einmal aus der Summe", () => {
+    // 13 Mieten à 117,03 € brutto zu 19 %, 12 von 64 qm betrieblich (81,25 % privat): je Position gerundet 1.236,13 €,
+    // über die Summe 1.236,10 €
+    const zeilen = [...Array.from({ length: 11 }, () => 11_703), 11_701, 11_701].map((brutto) => {
+      const net = roundHalfAwayFromZero((brutto * 10_000) / 11_900);
+      return { betrag: { net, tax: brutto - net }, allocation: flaeche(12, 64) };
+    });
+    const teile = flaechenTeile(zeilen);
+    expect(teile.reduce((s, t) => s + t.private.net + t.private.tax, 0)).toBe(123_610);
+    // Keine Position mehr als einen Cent daneben, und je Position ergibt betrieblich + privat die eingegebene Zeile
+    zeilen.forEach((zeile, i) => {
+      const brutto = zeile.betrag.net + zeile.betrag.tax;
+      expect(Math.abs(teile[i]!.private.net + teile[i]!.private.tax - (brutto * 8_125) / 10_000)).toBeLessThanOrEqual(1);
+      expect(teile[i]!.business.net + teile[i]!.private.net).toBe(zeile.betrag.net);
+      expect(teile[i]!.business.tax + teile[i]!.private.tax).toBe(zeile.betrag.tax);
+    });
   });
 });
 

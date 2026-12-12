@@ -14,7 +14,7 @@ import {
 import type { RefObject } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
 import { satzVergeben, zeilenKategorie } from "../lib/dauerbeleg.ts";
-import { entnahmeAusFlaeche, flaecheAendern, LEERE_FLAECHE } from "../lib/flaeche.ts";
+import { entnahmenAusFlaeche, flaechenzeilenDerVorlage, flaecheAendern } from "../lib/flaeche.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { DauerbelegFlaeche, DauerbelegFlaechePunkt } from "./DauerbelegFlaeche.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
@@ -275,8 +275,8 @@ export function DauerbelegBetraege(props: {
   // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Zeile hinzufügen (#2816)
   const vorlage = { gewaehlt: v.category, geladen };
   const satzFrei = RATES.some((r) => !satzVergeben(amounts, vorlage, r));
-  /** Die Entnahme, die aus der Fläche folgt: aus dem ganzen Betrag der Position (flaechenTeile, B2) */
-  const entnahmeVon = (ausgang: Betragszeile, anteil: Betragszeile) => entnahmeAusFlaeche(parsed[amounts.indexOf(ausgang)], anteil.flaeche ?? LEERE_FLAECHE);
+  /** Die Entnahmen aus den Flächen, je Steuersatz als eine Rundungsgruppe (#3035): was beim Speichern entsteht */
+  const entnahmen = entnahmenAusFlaeche(flaechenzeilenDerVorlage(amounts, parsed));
   return (
     <section className="form-section" aria-labelledby="dauerbeleg-betraege">
       <h2 id="dauerbeleg-betraege">Beträge je Termin</h2>
@@ -368,7 +368,7 @@ export function DauerbelegBetraege(props: {
                   flaeche={anteil.flaeche!}
                   nummer={nummer}
                   kategorie={eigene}
-                  entnahme={entnahmeVon(a, anteil)}
+                  entnahme={entnahmen[amounts.indexOf(anteil)] ?? null}
                   steuerAusgewiesen={taxShown}
                   fehler={error(`flaeche-${anteil.key}`)}
                   entfernen={() => removeAmount(anteil.key)}

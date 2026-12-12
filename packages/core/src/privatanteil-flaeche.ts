@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bruttoAnteile, type NettoSteuer } from "./beleg-anteile.ts";
+import { bruttoAnteileGruppe, type NettoSteuer } from "./beleg-anteile.ts";
 import { inMillis } from "./einheit-schema.ts";
 import { EXPENSE_CATEGORIES, PRIVATENTNAHME } from "./kontenplan.ts";
 import { prozentText, taxOf, type BasisPoints, type Cents, type Prozent } from "./money.ts";
@@ -59,13 +59,14 @@ export function flaechenSatz(f: { business: number; total: number }): { betriebl
 }
 
 /**
- * Eine Zeile an ihrer Fläche aufgeteilt (#2812): die Entnahme aus dem Satz der Fläche (B2, wie jede Unterzeile am Beleg)
- * und der betriebliche Rest. Der Dauerbeleg speichert beide Hälften als eigene Position, damit der erzeugte Beleg sie
- * ohne Nachrechnen trägt; zusammen ergeben sie centgenau die eingegebene Zeile.
+ * Zeilen an ihrer Fläche aufgeteilt (#2812): die Entnahme aus dem Satz der Fläche (B2, wie jede Unterzeile am Beleg) und
+ * der betriebliche Rest. Übergeben werden die Positionen **eines Steuersatzes**: Sie sind eine Rundungsgruppe, und der
+ * Anteil wird einmal aus ihrer Summe gerundet und nach dem größten Rest verteilt (#3035, bruttoAnteileGruppe) — sonst hinge
+ * die EÜR-Zeile davon ab, in wie viele Zeilen der Beleg geschnitten ist. Der Dauerbeleg speichert beide Hälften als eigene
+ * Position, damit der erzeugte Beleg sie ohne Nachrechnen trägt; zusammen ergeben sie centgenau die eingegebene Zeile.
  */
-export function flaechenTeile(gesamt: NettoSteuer, allocation: Allocation): { business: NettoSteuer; private: NettoSteuer } | null {
-  if (allocation.kind !== "area") return null;
-  return bruttoAnteile(gesamt, flaechenSatz(allocation).privat);
+export function flaechenTeile(zeilen: readonly { betrag: NettoSteuer; allocation: Allocation }[]): { business: NettoSteuer; private: NettoSteuer }[] {
+  return bruttoAnteileGruppe(zeilen.map((z) => ({ betrag: z.betrag, anteil: { prozent: flaechenSatz(z.allocation).privat } })));
 }
 
 /**
