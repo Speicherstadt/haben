@@ -42,7 +42,7 @@ export async function* deliveryNoteFiles(year: number, problems: string[]): Asyn
       issueDate,
       document.deliveryDate,
       document.buyer.name,
-      document.reference.number,
+      document.reference?.number ?? null,
       stornoAm.get(id) ?? null,
       ersetztDurch.get(id) ?? null,
       file ? createHash("sha256").update(file.pdf).digest("hex") : null,

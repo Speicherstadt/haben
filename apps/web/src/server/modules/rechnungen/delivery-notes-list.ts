@@ -38,11 +38,12 @@ export const enthaelt = (fields: SQL[], term: string) => or(...fields.map((field
 /**
  * Seite aller Lieferscheine (#2927): Entwürfe zuerst, neueste vorn, dann die festgeschriebenen absteigend nach Nummer, wie
  * an der Auftragsbestätigung. Die Suche nimmt einen Teil von Nummer, Kunde oder Nummer der Auftragsbestätigung, beim
- * Korrekturentwurf auch der Nummer, die er ersetzt („Korrektur zu …“).
+ * Korrekturentwurf auch der Nummer, die er ersetzt („Korrektur zu …“). Ein freier Lieferschein (#390) hat keine Bestätigung.
  */
 export async function listAllDeliveryNotes(query: { search?: string; limit: number; offset: number }) {
   const term = query.search?.trim();
-  const draftCustomer = sql<string>`${confirmations.document} #>> '{buyer,name}'`;
+  // Ohne Bestätigung (#390): der eingetippte Empfänger oder der Kontakt; leer, solange keiner gewählt ist
+  const draftCustomer = sql<string>`coalesce(${confirmations.document} #>> '{buyer,name}', ${drafts.recipient} ->> 'name', ${schema.contacts.name}, '')`;
   const finalCustomer = sql<string>`${finals.document} #>> '{buyer,name}'`;
   const finalConfirmation = sql<string>`${finals.document} #>> '{reference,number}'`;
   const draftWhere = term ? enthaelt([draftCustomer, sql`${confirmations.number}`, sql`${vorgaenger.number}`], term) : undefined;
@@ -51,7 +52,8 @@ export async function listAllDeliveryNotes(query: { search?: string; limit: numb
     db
       .select({ n: count() })
       .from(drafts)
-      .innerJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId))
+      .leftJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId))
+      .leftJoin(schema.contacts, eq(schema.contacts.id, drafts.contactId))
       .leftJoin(vorgaenger, eq(vorgaenger.id, drafts.replacesId))
       .where(draftWhere),
     db.select({ n: count() }).from(finals).where(finalWhere),
@@ -70,7 +72,8 @@ export async function listAllDeliveryNotes(query: { search?: string; limit: numb
       replacesNumber: vorgaenger.number,
     })
     .from(drafts)
-    .innerJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId))
+    .leftJoin(confirmations, eq(confirmations.id, drafts.orderConfirmationId))
+    .leftJoin(schema.contacts, eq(schema.contacts.id, drafts.contactId))
     .leftJoin(vorgaenger, eq(vorgaenger.id, drafts.replacesId))
     .where(draftWhere)
     .orderBy(desc(drafts.createdAt), desc(drafts.id))

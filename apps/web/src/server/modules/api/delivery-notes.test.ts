@@ -76,6 +76,36 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     return abLeser;
   }
 
+  it("liest einen freien Lieferschein ohne Auftragsbestätigung (#390): Bestätigung null, Kunde aus dem Empfänger", async () => {
+    const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    await rechnungen.updateFreeDeliveryNoteDraft(actor, id, {
+      issueDate: "2026-10-05",
+      deliveryDate: "2026-10-05",
+      note: "",
+      deliveryAddress: null,
+      contactId: null,
+      recipient: { name: "Lieferung Gamma", strasse: "Prüfweg 3", plz: "00003", ort: "Testort", land: "DE" },
+      lines: [{ description: "Leihgerät", quantity: 1_000, unit: "Stk." }],
+    });
+    const entwurf = await call("GET", `/lieferscheine/${id}`, undefined, reader);
+    expect(entwurf.status).toBe(200);
+    expect(await entwurf.json()).toMatchObject({
+      status: "draft",
+      orderConfirmationId: null,
+      orderConfirmationNumber: null,
+      customer: "Lieferung Gamma",
+      lines: [{ position: 1, description: "Leihgerät", unit: "Stk.", quantity: 1_000 }],
+      warnings: [],
+    });
+    await rechnungen.finalizeDeliveryNote(actor, id);
+    expect(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json()).toMatchObject({
+      status: "final",
+      number: "LS-2026-001",
+      orderConfirmationId: null,
+      customer: "Lieferung Gamma",
+    });
+  });
+
   it("Akzeptanz: zwei Entwürfe über 5 und 15 von 20, nach dem Festschreiben 20 geliefert und 0 offen", async () => {
     const ab = await bestaetigung();
     const erster = await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 5_000 }] });
