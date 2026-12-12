@@ -78,7 +78,8 @@ const befehlsDaten = (text: string) => text.replaceAll("%", "%25").replaceAll("\
  * Zeilen mit Text von außen, etwa Namen aus der Finanzamtsliste, ohne dass der Runner darin Workflow-Befehle liest: Er
  * liest außer `::befehl::` am Zeilenanfang auch `##[befehl]` an jeder Stelle einer Zeile. Dazwischen schaltet
  * `stop-commands` mit einem Wort je Aufruf, das niemand vorher kennt, die Befehle ab (GitHub-Doku, „Stopping and starting
- * workflow commands“).
+ * workflow commands“). Problem Matcher hält das nicht an: Registriert ein Schritt davor im Workflow welche, können sie aus
+ * diesen Zeilen Annotationen machen.
  */
 export function ohneBefehle(zeilen: string[], imWorkflow: boolean): string[] {
   const wort = randomUUID();
