@@ -2461,6 +2461,27 @@ test("Rechnungseditor: Leistungszeitraum steht oben, auch als Pflicht bei einer 
   await entwurfLoeschen();
 });
 
+test("Rechnungseditor: Kunde und Datum stehen nebeneinander, im schmalen Fenster untereinander (#355, #2991)", async () => {
+  const vorher = page.viewportSize()!;
+  const kopf = page.getByRole("region", { name: "Rechnungsdaten", exact: true });
+  const raster = kopf.locator(".editor-kopf-grid");
+  const kunde = kopf.getByRole("combobox", { name: "Kunde", exact: true });
+  const datum = kopf.getByLabel("Rechnungsdatum", { exact: true });
+  // Abstand der Oberkanten: 0 in einer Reihe, sonst steht das Datum unter dem Kunden
+  const versatz = async () => Math.round((await datum.boundingBox())!.y - (await kunde.boundingBox())!.y);
+  try {
+    // Auch mit angehefteter Vorschau ist die Karte über 520 px breit (vorschauAnheften in daten.ts)
+    await go("/rechnungen/neu");
+    await expect(raster).toHaveAttribute("data-breite", "breit");
+    await expect.poll(versatz).toBe(0);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(raster).toHaveAttribute("data-breite", "schmal");
+    await expect.poll(versatz).toBeGreaterThan(0);
+  } finally {
+    await page.setViewportSize(vorher);
+  }
+});
+
 test("Angebotseditor: Abschnitte und Zahlungsplan stehen zu, der Gesamtrabatt in den Summen, die Überschrift nennt das Gesetzte (#2457, #355)", async () => {
   await go("/angebote/neu");
   for (const name of [...ANGEBOT_ABSCHNITTE, "Zahlungsplan"]) await abschnittOffen(name, false);

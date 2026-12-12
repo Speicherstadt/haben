@@ -2,6 +2,7 @@ import { advanceUsesPayments, CURRENCY_CODE, parseExchangeRate, TAX_TREATMENTS, 
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { searchOptions } from "../lib/combobox.ts";
+import { useBreitenstufe } from "../lib/use-breitenstufe.ts";
 import { Combobox } from "./Combobox.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
@@ -13,6 +14,9 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 // Karte „Rechnungsdaten“ bzw. „Angebotsdaten“: nur, was jeder Beleg braucht (Kunde, Datum, Leistung); alles mit guter Vorgabe
 // steht eingeklappt in InvoiceEditorAbschnitte
+
+/** Ab 520 px Breite stehen Kunde (vier von sechs Spalten) und Datum (zwei) nebeneinander, darunter alles untereinander */
+const kopfBreite = (px: number) => (px >= 520 ? "breit" : "schmal");
 
 export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel }) {
   const {
@@ -37,10 +41,11 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
   const serviceHint = serviceHintState({ kind, variant, advanceType, currency: currencyCode, taxTreatment });
   const serviceHintFor = serviceHintIds(serviceHint);
   const territoryDescription = editable && vatTerritory(contact?.land, contact?.plz) ? TERRITORY_HINT_ID : undefined;
+  const raster = useBreitenstufe(kopfBreite, "breit");
   return (
     <section className="card card-editor" aria-labelledby="details-heading">
       <h2 id="details-heading">{quote ? "Angebotsdaten" : "Rechnungsdaten"}</h2>
-      <div className="editor-kopf-grid">
+      <div className="editor-kopf-grid" ref={raster.ref} data-breite={raster.breite}>
         <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDateFields editor={editor} />
         {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden */}

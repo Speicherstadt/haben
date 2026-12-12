@@ -1,5 +1,5 @@
 import { formatCurrency } from "@haben/core";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -29,6 +29,38 @@ describe("Positionskarte im Belegeditor (#2611)", () => {
     expect(css).not.toMatch(/@container\s+positionen-beleg\b/);
   });
 });
+
+describe("Karten im Editor für Rechnung und Angebot (#2991)", () => {
+  it("nutzen keinen CSS-Size-Container: Chromium 159 ließ Felder darin vereinzelt weg", () => {
+    const imEditor = klassenImEditor();
+    expect(imEditor).toContain("editor-kopf-grid");
+    expect(imEditor).toContain("positionen-beleg-rahmen");
+    expect([...klassenMitSizeContainer()].filter((klasse) => imEditor.has(klasse))).toEqual([]);
+  });
+});
+
+/** Klassen, die die Karten des Editors (InvoiceEditor*.tsx) in `className` setzen */
+function klassenImEditor(): Set<string> {
+  const klassen = new Set<string>();
+  for (const datei of readdirSync(import.meta.dirname).filter((name) => /^InvoiceEditor\w*\.tsx$/.test(name))) {
+    const quelle = readFileSync(resolve(import.meta.dirname, datei), "utf8");
+    for (const [, text, ausdruck] of quelle.matchAll(/className=(?:"([^"]*)"|\{([^}]*)\})/g)) {
+      for (const [wort] of (text ?? ausdruck ?? "").matchAll(/[a-z][a-z0-9-]+/g)) klassen.add(wort);
+    }
+  }
+  return klassen;
+}
+
+/** Klassen aus den Selektoren der Regeln in styles.css, die ein Element zum Size-Container machen (`container-type`, `container: … / …`) */
+function klassenMitSizeContainer(): Set<string> {
+  const css = readFileSync(resolve(import.meta.dirname, "../styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const klassen = new Set<string>();
+  for (const [, selektor, deklarationen] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/container-type\s*:\s*(inline-)?size\b|(^|[;\s])container\s*:[^;]*\/\s*(inline-)?size\b/.test(deklarationen ?? "")) continue;
+    for (const [, klasse] of (selektor ?? "").matchAll(/\.([\w-]+)/g)) klassen.add(klasse!);
+  }
+  return klassen;
+}
 
 describe("Summen im Belegeditor (#355, #2063)", () => {
   const text = (props: Parameters<typeof Summen>[0]) =>

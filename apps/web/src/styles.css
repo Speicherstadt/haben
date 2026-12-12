@@ -2095,13 +2095,12 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .belegdaten-grid > .bd-datum { grid-column: 1 / span 2; }
   .belegdaten-grid > .bd-faellig { grid-column: 1 / span 2; }
 }
-/* Kopfkarte von Rechnung und Angebot (#355): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben, Handy) untereinander */
-.editor-kopf-grid { container-type: inline-size; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+/* Kopfkarte von Rechnung und Angebot (#355): Kunde und Datum, darunter die Leistung; schmal (Vorschau daneben, Handy) untereinander.
+   Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin vereinzelt weg (#2991) */
+.editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
-@container (min-width: 520px) {
-  .editor-kopf-grid > .ek-kunde { grid-column: span 4; }
-  .editor-kopf-grid > .ek-datum { grid-column: span 2; }
-}
+.editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
+.editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .editor-karten-kopf > h2 { margin: 0; }
@@ -2140,7 +2139,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .line-cell.line-add { justify-content: flex-end; align-items: center; }
 /* Platzhalter für Kopf- und Fußtext: Kürzel links, Bedeutung rechts, breit in zwei Spalten */
 .editor-platzhalter > summary { font-size: 13px; color: var(--muted); cursor: pointer; }
-.platzhalter-liste { container-type: inline-size; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 4px 24px; margin: 8px 0 0; font-size: 13px; }
+.platzhalter-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 4px 24px; margin: 8px 0 0; font-size: 13px; }
 .platzhalter-liste > div { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .platzhalter-liste dt, .platzhalter-liste dd { margin: 0; }
 .platzhalter-liste code { font-family: var(--mono); font-size: 12px; color: var(--ink); }

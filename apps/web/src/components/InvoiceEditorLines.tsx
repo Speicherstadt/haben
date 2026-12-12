@@ -8,8 +8,9 @@ import {
   type PriceMode,
   type TaxBreakdown,
 } from "@haben/core";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
+import { useBreitenstufe } from "../lib/use-breitenstufe.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
 import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
@@ -44,26 +45,6 @@ export function positionenBreite(px: number, einzeiligAb = EINZEILIG_AB): Positi
   return "mittel";
 }
 
-function usePositionenBreite(einzeiligAb: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [breite, setBreite] = useState<PositionenBreite>("mittel");
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const messen = (w: number) => {
-      if (w > 0) setBreite(positionenBreite(w, einzeiligAb));
-    };
-    messen(el.getBoundingClientRect().width);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) messen(entry.contentRect.width);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [einzeiligAb]);
-  return { ref, breite };
-}
-
 export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
   const {
     abschnitt,
@@ -89,7 +70,9 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
     showsVat,
     touch,
   } = editor;
-  const rahmen = usePositionenBreite(arbeitskostenAusweisen ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB);
+  const einzeiligAb = arbeitskostenAusweisen ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB;
+  const stufe = useCallback((px: number) => positionenBreite(px, einzeiligAb), [einzeiligAb]);
+  const rahmen = useBreitenstufe(stufe, "mittel");
   // Seltenes steht als stiller Knopf da, bis es gebraucht wird; was einen Wert hat, bleibt stehen (DESIGN.md, Positionen im Editor)
   const [zeigt, setZeigt] = useState({ einleitung: intro.trim() !== "", hinweis: note.trim() !== "" });
   const oeffnen = (feld: keyof typeof zeigt) => setZeigt((aktuell) => ({ ...aktuell, [feld]: true }));
