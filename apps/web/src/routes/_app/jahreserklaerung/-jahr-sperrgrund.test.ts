@@ -30,11 +30,15 @@ describe("sperrgrund", () => {
   });
 
   it("nennt eine Warnung ohne ihren Text und verlinkt sie", () => {
-    expect(satz([voranmeldung, firmendaten])).toBe('Gesperrt, bis die Warnung geklärt ist. <a href="#ust-warnung">Zur Warnung</a>');
+    expect(satz([voranmeldung, firmendaten])).toBe('Gesperrt wegen einer Warnung. <a href="#ust-warnung">Zur Warnung</a>');
+  });
+
+  it("verspricht keine Freigabe, die nie kommt: die Nullerklärung geht nur über das ELSTER-Portal", () => {
+    expect(satz([nullerklaerung])).not.toMatch(/bis|geklärt|sobald/);
   });
 
   it("zählt mehrere Warnungen und lässt Hinweise aus", () => {
-    expect(satz([firmendaten, voranmeldung, nullerklaerung])).toBe('Gesperrt, bis die 2 Warnungen geklärt sind. <a href="#ust-warnung">Zu den Warnungen</a>');
+    expect(satz([firmendaten, voranmeldung, nullerklaerung])).toBe('Gesperrt wegen 2 Warnungen. <a href="#ust-warnung">Zu den Warnungen</a>');
   });
 });
 
@@ -46,7 +50,7 @@ describe("Issues", () => {
     expect(html.match(/id="ust-warnung"/g)).toHaveLength(1);
     expect(html.indexOf('id="ust-warnung"')).toBeGreaterThan(html.indexOf(voranmeldung.text));
     expect(html.indexOf('id="ust-warnung"')).toBeLessThan(html.indexOf("In den Firmendaten"));
-    expect(html).toContain('tabindex="-1"');
+    expect(html.match(/tabindex="-1"/g)).toHaveLength(1);
   });
 
   it("sagt Screenreadern, welcher Banner warnt", () => {

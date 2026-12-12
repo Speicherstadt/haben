@@ -39,7 +39,7 @@ export function Issues({ issues, warnungId }: { issues: Issue[]; warnungId: stri
             key={issue.text}
             id={ziel ? warnungId : undefined}
             tabIndex={ziel ? -1 : undefined}
-            className={`banner ${warnung ? "jump-target" : "banner-info"}`}
+            className={`banner ${warnung ? "" : "banner-info"}`}
             role="status"
           >
             <Icon name={warnung ? "alert" : "info"} />
@@ -76,15 +76,16 @@ function IssueLink({ issue }: { issue: Issue }) {
 
 /**
  * Der Satz über dem gesperrten Knopf der Karte daneben (DESIGN.md › Gesperrte Knöpfe): Die Warnungen selbst stehen schon
- * als Banner im Teil, hier nur ihre Zahl und ein Link zur ersten, weil die Karte am Handy weit darunter steht. Null, wenn
- * nichts sperrt.
+ * als Banner im Teil, hier nur ihre Zahl und ein Link zur ersten, weil die Karte am Handy weit darunter steht. Ohne „bis …
+ * geklärt“: Manche Warnung hebt sich in Haben nie auf, etwa die Nullerklärung, die nur über das ELSTER-Portal geht. Null,
+ * wenn nichts sperrt.
  */
 export function sperrgrund(issues: Issue[], warnungId: string): ReactNode {
   const anzahl = issues.filter((issue) => issue.tone === "fehler").length;
   if (anzahl === 0) return null;
   return (
     <>
-      {anzahl === 1 ? "Gesperrt, bis die Warnung geklärt ist." : `Gesperrt, bis die ${anzahl} Warnungen geklärt sind.`}{" "}
+      {anzahl === 1 ? "Gesperrt wegen einer Warnung." : `Gesperrt wegen ${anzahl} Warnungen.`}{" "}
       <a href={`#${warnungId}`}>{anzahl === 1 ? "Zur Warnung" : "Zu den Warnungen"}</a>
     </>
   );
