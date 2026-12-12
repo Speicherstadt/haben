@@ -824,7 +824,9 @@ test("Gesamtumsatz: bekannte Einnahme, eigene Befreiungen und unbekannter histor
   await expect(card.getByText("Bekannter Teilbetrag", { exact: true })).toBeVisible();
   await expect(card.locator(".kpi-value")).toHaveText(formatEuro(before + 12345));
   await expect(card.locator(".banner-warn")).toContainText("ungeklärt");
-  await card.getByText("Berechnungsgrundlage und ungeklärte Zuordnungen", { exact: true }).click();
+  // Mit Ungeklärtem steht die Berechnungsgrundlage offen, auf „Ungeklärt“ gefiltert (#355)
+  await expect(card.locator("summary", { hasText: "Berechnungsgrundlage" })).toContainText(/\d+ ungeklärt/);
+  await expect(card.getByLabel("Einordnung", { exact: true })).toBeVisible();
   const unknown = card.getByRole("row").filter({ hasText: `Ungeklärter Altbeleg ${token}` });
   await expect(unknown.getByRole("cell").nth(1)).toHaveText("Ungeklärt");
   await expect(unknown.getByRole("cell").nth(2)).toHaveText("Ungeklärt");

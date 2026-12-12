@@ -1032,13 +1032,13 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   expect(await axe(page), "Befehlspalette mit Aktionen am Handy").toEqual([]);
 });
 
-/* Review #1470: Die Aufklappköpfe (`.est-block > summary`) der Jahreserklärung am Handy: Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
+/* Review #1470: Die Aufklappköpfe der Jahreserklärung am Handy (seit #355 Zeilen eines Accordions in der Karte): Titel und Kurztext überlappen nicht und ragen nicht aus ihrer Box */
 test("Jahreserklärung am Handy: Titel und Kurztext im Aufklappkopf überlappen nicht", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`/jahreserklaerung/${YEAR}`);
   await warteAufHydrierung(page);
   const fehler = await page.evaluate(() =>
-    [...document.querySelectorAll(".est-block > summary")].flatMap((summary) => {
+    [...document.querySelectorAll(".form-section-zu > details > summary")].flatMap((summary) => {
       const kinder = [...summary.children] as HTMLElement[];
       const probleme: string[] = [];
       for (const kind of kinder)
