@@ -1,4 +1,5 @@
 import { continuesQuoteBlock, discountedLineAmount, formatCurrency, formatPercent, lineSubtotals, type PriceMode, type TaxBreakdown } from "@haben/core";
+import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
@@ -8,11 +9,12 @@ import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
 import { Segmented } from "./Segmented.tsx";
 import { EditorLineRow } from "./InvoiceEditorLineRow.tsx";
 import { AddButton } from "./AddButton.tsx";
-import { BELEG_PLATZHALTER_LISTE, BelegText, PLATZHALTER_HINWEIS, PlatzhalterListe } from "./BelegText.tsx";
+import { BelegText, PLATZHALTER_HINWEIS } from "./BelegText.tsx";
 import { GroupedNumberingField } from "./LineLayout.tsx";
 import { RemoveButton } from "./LineHeader.tsx";
 import { LineRows } from "./LineRows.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
+import { BELEG_NAMEN, belegPlatzhalter } from "./beleg-platzhalter-werte.ts";
 
 // Karte „Positionen“: Einleitung, je Zeile eine Position, Gesamtrabatt und Hinweis
 
@@ -123,7 +125,6 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
         />
       </div>
       <EditorText editor={editor} art="fuss" offen={zeigt.hinweis} onOeffnen={() => oeffnen("hinweis")} />
-      {editable && (zeigt.einleitung || zeigt.hinweis) && <PlatzhalterListe titel="Platzhalter für Kopf- und Fußtext" eintraege={BELEG_PLATZHALTER_LISTE} />}
     </section>
   );
 }
@@ -175,6 +176,7 @@ function PositionenAktionen({ editor, rabatt, onRabatt }: { editor: InvoiceEdito
 /** Kopftext oder Fußtext des Belegs mit den Feldern des Editors */
 function EditorText({ editor, art, offen, onOeffnen }: { editor: InvoiceEditorModel; art: "kopf" | "fuss"; offen: boolean; onOeffnen: () => void }) {
   const { contactId, editable, intro, note, setIntro, setNote, textBlocks, touch } = editor;
+  const { firma } = useRouteContext({ from: "/_app" });
   return (
     <BelegText
       art={art}
@@ -185,6 +187,8 @@ function EditorText({ editor, art, offen, onOeffnen }: { editor: InvoiceEditorMo
       onChange={touch(art === "kopf" ? setIntro : setNote)}
       blocks={textBlocks}
       contactId={contactId || null}
+      placeholders={editable ? belegPlatzhalter(editor, firma) : []}
+      known={BELEG_NAMEN}
     />
   );
 }

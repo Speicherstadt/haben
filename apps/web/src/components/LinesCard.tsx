@@ -1,5 +1,6 @@
 import { computeInvoiceTotals, formatEuro, groupedQuoteLineNumbers, lineAmount, lineSubtotals, type PriceMode } from "@haben/core";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { positionsSchluessel } from "../lib/editor-lines.ts";
 import { AddButton } from "./AddButton.tsx";
 import { BelegText } from "./BelegText.tsx";
@@ -40,8 +41,8 @@ export function LinesCard(props: {
   };
   /** Hinweis an Kopf- und Fußtext, welche Platzhalter gelten */
   platzhalterHinweis: string;
-  /** Liste der Platzhalter unter dem Fußtext */
-  platzhalter: ReactNode;
+  /** Platzhalter für Kopf- und Fußtext, am Knopf des Feldnamens und nach „{“ */
+  platzhalter: readonly PlaceholderGroup[];
   /** Gegliedert nummeriert (#2259); fehlt, wo es keine gegliederten Nummern gibt */
   gegliedert?: { an: boolean; setAn: (an: boolean) => void };
   /** Auswahl „Material oder Arbeit“ je Position (§ 35a EStG) */
@@ -75,6 +76,7 @@ export function LinesCard(props: {
       onChange={art === "kopf" ? texte.setIntro : texte.setNote}
       blocks={texte.blocks}
       contactId={texte.contactId}
+      placeholders={props.platzhalter}
     />
   );
   return (
@@ -133,7 +135,6 @@ export function LinesCard(props: {
         />
       </div>
       {text("fuss")}
-      {props.platzhalter}
     </section>
   );
 }

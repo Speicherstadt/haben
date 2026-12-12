@@ -1,7 +1,6 @@
-import { formatCurrency, formatQuantity } from "@haben/core";
+import { BELEG_PLATZHALTER, formatCurrency, formatQuantity } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.tsx";
-import { BELEG_PLATZHALTER_LISTE, PlatzhalterListe } from "../../../components/BelegText.tsx";
 import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
@@ -10,6 +9,7 @@ import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.t
 import { bezugKurz } from "../../../components/invoice-editor-abschnitte.ts";
 import { LinesCard } from "../../../components/LinesCard.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { placeholderGroups } from "../../../lib/placeholders.ts";
 import type { ConfirmationFormState, NewConfirmation } from "./neu.tsx";
 
 // Karten der neuen Auftragsbestätigung wie im Rechnungseditor (DESIGN.md, Beleg-Editoren): Auftragsdaten, Positionen und das
@@ -22,6 +22,9 @@ export const MAX_ISSUE_DATE = `${LETZTES_JAHR}-12-31`;
 /** Anker-ID der Überschrift je eingeklapptem Abschnitt und die Felder darin (useAbschnitte) */
 export const CONFIRMATION_ABSCHNITT_ID = { bestellung: "bestaetigung-bestellung" } as const;
 export const CONFIRMATION_FELDER = { bestellung: /^buyerOrderReference$/ };
+
+/** Platzhalter für Kopf- und Fußtext, ohne Werte: Die Auftragsbestätigung setzt sie erst beim Festschreiben ein */
+const CONFIRMATION_PLATZHALTER = placeholderGroups(BELEG_PLATZHALTER);
 
 /** Wer und wann: Kunde oder das Angebot, Belegdatum, bei der direkten Bestätigung die Leistung */
 export function ConfirmationDetails({ form }: { form: ConfirmationFormState }) {
@@ -114,7 +117,7 @@ export function ConfirmationLines({ form, direct }: { form: ConfirmationFormStat
         contactId: form.contactId || null,
       }}
       platzhalterHinweis="Platzhalter wie {nummer} oder {betrag} setzt Haben beim Festschreiben ein."
-      platzhalter={<PlatzhalterListe titel="Platzhalter für Kopf- und Fußtext" eintraege={BELEG_PLATZHALTER_LISTE} />}
+      platzhalter={CONFIRMATION_PLATZHALTER}
       arbeitskosten={false}
       summe="Gesamtbetrag"
     />

@@ -1,5 +1,4 @@
-import { BELEG_PLATZHALTER } from "@haben/core";
-import type { ReactNode } from "react";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { AddButton } from "./AddButton.tsx";
 import { TextBlockField, type TextBlockOption } from "./TextBlockField.tsx";
 
@@ -18,8 +17,12 @@ export function BelegText(props: {
   contactId: string | null;
   /** Hinweis am Feld, etwa welche Platzhalter gelten */
   hint?: string;
+  /** Platzhalter für den Knopf am Feldnamen und die Liste nach „{“ */
+  placeholders?: readonly PlaceholderGroup[];
+  /** Namen, die die Ersetzung kennt; fehlt es, warnt das Feld nicht vor unbekannten */
+  known?: readonly string[];
 }) {
-  const { art, offen, onOeffnen, value, onChange, blocks, contactId, hint } = props;
+  const { art, offen, onOeffnen, value, onChange, blocks, contactId, hint, placeholders, known } = props;
   const name = art === "kopf" ? "Kopftext" : "Fußtext";
   if (!offen) {
     return (
@@ -37,33 +40,11 @@ export function BelegText(props: {
       onChange={onChange}
       blocks={blocks}
       contactId={contactId}
+      placeholders={placeholders}
+      known={known}
     />
   );
 }
 
-/** Platzhalter des Belegs wie `{nummer}`, für die Liste unter Kopf- und Fußtext */
-export const BELEG_PLATZHALTER_LISTE = Object.entries(BELEG_PLATZHALTER).map(([key, label]) => [`{${key}}`, label] as const);
-
-/** Am Feld selbst, damit Screenreader ihn mit Kopf- und Fußtext vorlesen; die Liste steht unter den Positionen */
+/** Am Feld selbst, damit Screenreader ihn mit Kopf- und Fußtext vorlesen; welche es gibt, nennt der Knopf am Feldnamen */
 export const PLATZHALTER_HINWEIS = "Platzhalter wie {nummer} oder {betrag} setzt Haben in der Vorschau und beim Festschreiben ein.";
-
-/** Eingeklappte Liste der Platzhalter unter Kopf- und Fußtext (DESIGN.md, Beleg-Editoren: die eine Ausnahme vom Accordion) */
-export function PlatzhalterListe(props: { titel: string; eintraege: readonly (readonly [string, string])[]; children?: ReactNode }) {
-  const { titel, eintraege, children } = props;
-  return (
-    <details className="editor-platzhalter">
-      <summary>{titel}</summary>
-      <dl className="platzhalter-liste">
-        {eintraege.map(([code, label]) => (
-          <div key={code}>
-            <dt>
-              <code>{code}</code>
-            </dt>
-            <dd>{label}</dd>
-          </div>
-        ))}
-      </dl>
-      {children && <p className="small muted">{children}</p>}
-    </details>
-  );
-}

@@ -36,7 +36,7 @@ describe("Davon privat: Hinweise an den Feldern (#2623)", () => {
   it("der Hinweis des leeren Prozentfelds beschreibt nur das Prozentfeld, nicht den Betrag", () => {
     const html = render("");
     expect(html).toContain("Der private Anteil mit höchstens zwei Nachkommastellen, etwa 81,63.");
-    expect(beschreibung(html, /in Prozent/)).toBe("position-privat-99-feld-hinweis");
+    expect(beschreibung(html, /Prozent privat Position/)).toBe("position-privat-99-feld-hinweis");
     expect(beschreibung(html, /brutto in Euro/)).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe("Davon privat: Hinweise an den Feldern (#2623)", () => {
   });
 
   it("das Prozentfeld bringt am Handy eine Tastatur mit Komma", () => {
-    const feld = [...render("").matchAll(/<input[^>]*>/g)].map((m) => m[0]).find((t) => /in Prozent/.test(t));
+    const feld = [...render("").matchAll(/<input[^>]*>/g)].map((m) => m[0]).find((t) => /Prozent privat Position/.test(t));
     expect(feld).toContain('inputmode="decimal"');
   });
 });

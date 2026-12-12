@@ -17,11 +17,13 @@ import {
   type TaxTreatment,
   lineAmount,
   befreiungFehlt,
+  RECHNUNG_PLATZHALTER,
   RECURRING_PLACEHOLDERS,
 } from "@haben/core";
 import { type Dispatch, type FormEvent, type ReactNode, type SetStateAction, useState } from "react";
 import { positionenFehler } from "../lib/editor-lines.ts";
 import { gueltigesZahlungsziel, type InvoiceFormat } from "../lib/invoice.ts";
+import { placeholderGroups, recurringPlaceholderGroup } from "../lib/placeholders.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import type { ContactChoice } from "./ContactCombobox.tsx";
@@ -30,7 +32,6 @@ import { RecurringAbschnitte, RECURRING_ABSCHNITT_ID, RECURRING_FELDER } from ".
 import { type FormState, RecurringDetails, RecurringPreview, RecurringSchedule } from "./RecurringFormParts.tsx";
 import { type LineState, lineState, type ParsedLine, parseLine, type RecurringLine } from "./RecurringLines.tsx";
 import { useArbeitskostenSchalter } from "./ArbeitskostenField.tsx";
-import { PlatzhalterListe } from "./BelegText.tsx";
 import { PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
 import { LinesCard } from "./LinesCard.tsx";
 import type { TextBlockOption } from "./TextBlockField.tsx";
@@ -206,6 +207,9 @@ export function RecurringForm({
   );
 }
 
+/** Platzhalter der Rechnung und die der Serie; diese beziehen sich auf den Leistungszeitraum, ohne ihn auf das Rechnungsdatum */
+const RECURRING_PLATZHALTER = [...placeholderGroups(RECHNUNG_PLATZHALTER), recurringPlaceholderGroup(RECURRING_PLACEHOLDERS)];
+
 /** Positionen der Vorlage mit Kopf- und Fußtext; die Platzhalter für den Zeitraum gelten auch in den Positionen */
 function RecurringLinesCard(props: {
   v: FormState;
@@ -239,11 +243,7 @@ function RecurringLinesCard(props: {
         contactId: v.contactId || null,
       }}
       platzhalterHinweis="Platzhalter wie {monat} oder {jahr} setzt Haben in jede Rechnung ein, auch in Überschrift, Bezeichnung und Beschreibung."
-      platzhalter={
-        <PlatzhalterListe titel="Platzhalter für Texte und Positionen" eintraege={Object.entries(RECURRING_PLACEHOLDERS)}>
-          Sie beziehen sich auf den Leistungszeitraum, ohne Leistungszeitraum auf das Rechnungsdatum.
-        </PlatzhalterListe>
-      }
+      platzhalter={RECURRING_PLATZHALTER}
       gegliedert={{ an: v.groupedNumbering, setAn: (groupedNumbering) => set({ groupedNumbering }) }}
       arbeitskosten={props.arbeitskosten}
       preisHinweis={PREIS_AUSBLENDEN_HINWEIS}
