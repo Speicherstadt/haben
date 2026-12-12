@@ -10,7 +10,8 @@ import {
   type Rechtsform,
 } from "@haben/core";
 import type { Betragszeile } from "../lib/betragszeile.ts";
-import { dauerbelegPlatzhalter, satzVergeben, zeilenKategorie } from "../lib/dauerbeleg.ts";
+import { satzVergeben, zeilenKategorie } from "../lib/dauerbeleg.ts";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 import { entnahmeAusFlaeche, flaecheAendern, LEERE_FLAECHE } from "../lib/flaeche.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import type { SteuerNachweis } from "./DauerbelegDokument.tsx";
@@ -42,6 +43,7 @@ const paymentLabels = (rechtsform: Rechtsform) =>
 
 export function DauerbelegAllgemein({
   v,
+  platzhalter,
   set,
   error,
   suppliers,
@@ -50,6 +52,8 @@ export function DauerbelegAllgemein({
   pickSupplier,
   onCreateSupplier,
 }: TeilProps & {
+  /** Platzhalter für Vertragsnummer und Notiz (dauerbelegPlatzhalter) */
+  platzhalter: readonly PlaceholderGroup[];
   suppliers: ContactChoice[];
   categories: { value: string; label: string }[];
   rechtsform: Rechtsform;
@@ -128,7 +132,7 @@ export function DauerbelegAllgemein({
       {/* Platzhalter wie bei wiederkehrenden Rechnungen (#2855); Haben ersetzt sie beim Anlegen jedes Belegs mit dessen Termin */}
       <PlaceholderField
         label="Vertrags- oder Kundennummer (optional)"
-        placeholders={dauerbelegPlatzhalter(v.nextDate)}
+        placeholders={platzhalter}
         value={v.reference}
         hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich. Platzhalter setzt Haben mit dem Termin des Belegs ein."
       >
@@ -138,7 +142,13 @@ export function DauerbelegAllgemein({
   );
 }
 
-export function DauerbelegTermine({ v, set, error, isNew }: TeilProps & { isNew: boolean }) {
+export function DauerbelegTermine({
+  v,
+  set,
+  error,
+  isNew,
+  onTerminUngueltig,
+}: TeilProps & { isNew: boolean; onTerminUngueltig: (ungueltig: boolean) => void }) {
   const { weeks } = recurrenceParts(v.recurrence);
   return (
     <section className="form-section" aria-labelledby="dauerbeleg-termine">
@@ -146,7 +156,7 @@ export function DauerbelegTermine({ v, set, error, isNew }: TeilProps & { isNew:
       {/* Die Hinweise stehen unter der Zeile, damit beide Felder einer Zeile auf einer Höhe bleiben */}
       <div className="form-row cols-2">
         <Field label={isNew ? "Erster Beleg am" : "Nächster Beleg am"} describedBy="dauer-next-hint" error={error("nextDate")}>
-          {(control) => <DatumFeld {...control} value={v.nextDate} onChange={(wert) => set({ nextDate: wert })} required />}
+          {(control) => <DatumFeld {...control} value={v.nextDate} onChange={(wert) => set({ nextDate: wert })} onUngueltig={onTerminUngueltig} required />}
         </Field>
         <Field label="Intervall">
           {(control) => (
@@ -184,6 +194,7 @@ export function DauerbelegTermine({ v, set, error, isNew }: TeilProps & { isNew:
 
 export function DauerbelegBetraege(props: {
   v: DauerbelegState;
+  platzhalter: readonly PlaceholderGroup[];
   set: (patch: Partial<DauerbelegState>) => void;
   error: Fehler;
   categories: { value: string; label: string }[];
@@ -200,7 +211,7 @@ export function DauerbelegBetraege(props: {
   addRate: (kategorie: string) => void;
   addFlaeche: (key: number) => void;
 }) {
-  const { v, set, error, categories, geladen, amounts, parsed, nachweis, sums, updateAmount, addRate, removeAmount, addFlaeche } = props;
+  const { v, platzhalter, set, error, categories, geladen, amounts, parsed, nachweis, sums, updateAmount, addRate, removeAmount, addFlaeche } = props;
   const taxShown = nachweis === "ausweis";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
@@ -327,7 +338,7 @@ export function DauerbelegBetraege(props: {
       </p>
       <PlaceholderField
         label="Notiz an jedem Beleg (optional)"
-        placeholders={dauerbelegPlatzhalter(v.nextDate)}
+        placeholders={platzhalter}
         value={v.note}
         hint="Platzhalter setzt Haben mit dem Termin des Belegs ein."
       >

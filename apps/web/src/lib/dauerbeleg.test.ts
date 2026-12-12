@@ -528,7 +528,7 @@ describe("Platzhalter am Feld (#355)", () => {
           { key: "monat", label: "Monat", description: "z. B. November", value: "Januar" },
           { key: "jahr", label: "Jahr", description: "z. B. 2026", value: "2027" },
           { key: "quartal", label: "Quartal", description: "z. B. Q4", value: "Q1" },
-          { key: "zeitraum", label: "Zeitraum", description: expect.stringContaining("Oktober – Dezember 2026"), value: "Januar 2027" },
+          { key: "zeitraum", label: "Zeitraum", description: "Monat des Termins, z. B. November 2026", value: "Januar 2027" },
         ],
       },
     ]);

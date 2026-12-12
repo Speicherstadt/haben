@@ -18,9 +18,11 @@ export function dauerbelegFormData(id: string | null, values: DauerbelegValues, 
  * die Namen: Haben setzt sie erst mit dem Termin jedes Belegs ein.
  */
 export function dauerbelegPlatzhalter(termin: string): PlaceholderGroup[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(termin) || Number.isNaN(Date.parse(termin))) return placeholderGroups(RECURRING_PLACEHOLDERS);
-  const werte = Object.fromEntries(Object.keys(RECURRING_PLACEHOLDERS).map((name) => [name, dauerbelegText(`{${name}}`, termin)]));
-  return placeholderGroups(RECURRING_PLACEHOLDERS, werte);
+  // Bezug ist allein der Termin: {zeitraum} ist immer dessen Monat, nie ein Quartal oder eine Woche wie in der Rechnung
+  const katalog = { ...RECURRING_PLACEHOLDERS, zeitraum: { ...RECURRING_PLACEHOLDERS.zeitraum, description: "Monat des Termins, z. B. November 2026" } };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(termin) || Number.isNaN(Date.parse(termin))) return placeholderGroups(katalog);
+  const werte = Object.fromEntries(Object.keys(katalog).map((name) => [name, dauerbelegText(`{${name}}`, termin)]));
+  return placeholderGroups(katalog, werte);
 }
 
 /** Eine Betragszeile einer Vorlage, wie das Formular sie speichert (#1975) */

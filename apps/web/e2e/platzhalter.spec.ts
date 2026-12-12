@@ -234,6 +234,13 @@ test("Dauerbeleg: Vertragsnummer und Notiz mit Knopf und Liste nach „{“, Wer
   await page.keyboard.press("Enter");
   await expect(notiz).toHaveValue("Miete {zeitraum}");
 
+  // Ein ungültiges Datum lässt den letzten Termin im Formular stehen; das Menü zeigt dann keine Werte, bis es stimmt
+  await page.getByLabel("Erster Beleg am").fill("29.02.2027");
+  await page.getByLabel("Erster Beleg am").blur();
+  await knopf.click();
+  await expect(menue.getByRole("menuitem", { name: /^\{monat\}/ })).not.toContainText("Januar");
+  await page.keyboard.press("Escape");
+
   // Unbekanntes sperrt das Speichern nicht, der Hinweis nennt es
   await nummer.fill("M-4711 {woche}");
   await expect(page.getByText("{woche} kennt Haben hier nicht und lässt ihn als Text stehen.")).toBeVisible();
