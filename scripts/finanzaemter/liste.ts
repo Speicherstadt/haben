@@ -41,8 +41,9 @@ const KOPFZEILE = ["Finanzamtsnummer", "Finanzamtsname", "ÄnderungsInformatione
 /**
  * Die Zeilen eines Blatts, die ein Finanzamt sind (Nummer mit vier Ziffern vorn). Nummer, Name und Änderung stehen nach
  * der Kopfzeile in den ersten drei Spalten. Jede Zeile mit einer Zelle „Finanzamtsnummer“ muss mit dieser Kopfzeile
- * beginnen, und ein Blatt mit Finanzämtern braucht eine; sonst ein Fehler statt falscher Namen. Ein Blatt ohne diese Zelle
- * und ohne Nummer vorn liefert nichts.
+ * beginnen, und ein Blatt mit Finanzämtern braucht eine; sonst ein Fehler statt falscher Namen. Ein Blatt ohne Nummer vorn
+ * liefert nichts, auch mit passender Kopfzeile, etwa wenn die Zelle über einer neuen ersten Spalte leer ist: Sie fehlt im
+ * XML, und `blaetter` liest das Attribut `r` nicht.
  */
 function finanzaemterDesBlatts({ pfad, zeilen }: { pfad: string; zeilen: string[][] }): string[][] {
   const finanzaemter = zeilen.filter(([nummer]) => /^\d{4}$/.test(nummer ?? ""));
