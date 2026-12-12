@@ -13,32 +13,54 @@ export interface LineLayoutState {
   hidePrice: boolean;
 }
 
-/** Punkte im Menü `⋯` der Position; jeder schaltet um und nennt, was er tut */
-export function lineLayoutActions(line: LineLayoutState, change: (patch: Partial<LineLayoutState>) => void): ActionMenuItem[] {
+/** Feld der Überschrift über der Position `key`, um nach „Überschrift darüber einfügen“ hineinzuspringen */
+const ueberschriftFeld = (key: number) => document.querySelector<HTMLInputElement>(`[data-heading-key="${key}"]`);
+
+/**
+ * Punkte im Menü `⋯` der Position; jeder nennt, was er tut, mit dem Verb am Ende („Zeile oberhalb einfügen“ wie in
+ * Textprogrammen, #355). Erst die Gliederung, nach einer Linie der Preis
+ */
+export function lineLayoutActions(
+  line: LineLayoutState & { key: number },
+  change: (patch: Partial<LineLayoutState>) => void,
+  /** Unter „Preis ausblenden“: was die E-Rechnung dann nennt (preisHinweis), in der Rechnung */
+  preisHinweis?: string,
+  /** Ohne „Überschrift darüber einfügen“, an einer Alternative: Die Überschrift trennte sie beim Sortieren von ihrer
+   * Hauptposition (setztBlockFort), und eine Gruppe mitten in den Alternativen ergibt auf dem Blatt keinen Sinn */
+  { ueberschrift = true }: { ueberschrift?: boolean } = {},
+): ActionMenuItem[] {
   return [
-    {
-      key: "ueberschrift",
-      label: line.heading === null ? "Überschrift davor" : "Überschrift entfernen",
-      onSelect: () => change({ heading: line.heading === null ? "" : null }),
-    },
-    {
-      key: "zwischensumme",
-      label: line.subtotalAfter ? "Zwischensumme entfernen" : "Zwischensumme danach",
-      onSelect: () => change({ subtotalAfter: !line.subtotalAfter }),
-    },
+    // Entfernen steht an der Überschrift und an der Zwischensumme selbst (LineRows)
+    ...(line.heading === null && ueberschrift
+      ? [
+          {
+            key: "ueberschrift",
+            label: "Überschrift darüber einfügen",
+            onSelect: () => {
+              change({ heading: "" });
+              // Das Menü gibt den Fokus an ⋯ zurück; das neue Feld steht erst nach dem Zeichnen da
+              requestAnimationFrame(() => ueberschriftFeld(line.key)?.focus());
+            },
+          },
+        ]
+      : []),
+    ...(line.subtotalAfter ? [] : [{ key: "zwischensumme", label: "Zwischensumme darunter einfügen", onSelect: () => change({ subtotalAfter: true }) }]),
     {
       key: "preis",
-      label: line.hidePrice ? "Preis zeigen" : "Preis ausblenden",
+      label: line.hidePrice ? "Preis einblenden" : "Preis ausblenden",
+      trenner: true,
+      ...(preisHinweis ? { hinweis: preisHinweis } : {}),
       onSelect: () => change({ hidePrice: !line.hidePrice }),
     },
   ];
 }
 
 /** Überschrift über der Position: eigenes Feld, solange sie gesetzt ist; leer gelassen steht keine auf dem Blatt */
-export function LineHeading({ nummer, value, onChange }: { nummer: string; value: string; onChange: (heading: string) => void }) {
+export function LineHeading({ nummer, lineKey, value, onChange }: { nummer: string; lineKey: number; value: string; onChange: (heading: string) => void }) {
   return (
     <input
       className="line-heading"
+      data-heading-key={lineKey}
       aria-label={`Überschrift über Position ${nummer}`}
       placeholder="Überschrift, z. B. „Paket“"
       value={value}
@@ -50,11 +72,11 @@ export function LineHeading({ nummer, value, onChange }: { nummer: string; value
 }
 
 /** Zwischensumme nach der Position, wie sie auf dem Blatt steht: Beträge seit der vorigen; „–“, solange eine Position unvollständig ist */
-export function LineSubtotal({ amount }: { amount: number | null }) {
+export function LineSubtotal({ amount, format = formatEuro }: { amount: number | null; format?: (cents: number) => string }) {
   return (
     <div className="line-subtotal">
       <span>Zwischensumme</span>
-      <span className="num">{amount === null || Number.isNaN(amount) ? "–" : formatEuro(amount)}</span>
+      <span className="num">{amount === null || Number.isNaN(amount) ? "–" : format(amount)}</span>
     </div>
   );
 }
@@ -86,11 +108,20 @@ export function aloneInBundle(lines: readonly BundleInput[]): Set<number> {
  * (priceBundles in packages/core); steht sie dort allein, nennt die Pauschale ihren Betrag
  */
 export function LineHiddenPrice({ quote, alone }: { quote: boolean; alone: boolean }) {
-  const xml = alone
+  return <p className="line-note small muted">{quote ? "Preis ausgeblendet." : `Preis ausgeblendet. ${preisHinweis(alone)}`}</p>;
+}
+
+/**
+ * Unter „Preis ausblenden“ im Menü der Rechnung: kurz, gilt für eine allein und für mehrere ohne Preis (priceBundles); die
+ * Einzelheiten je Steuersatz stehen in der Doku. Beim Einblenden steht nichts darunter (#355)
+ */
+export const PREIS_AUSBLENDEN_HINWEIS = "Die E-Rechnung (XML) fasst Positionen ohne Preis bis zur nächsten Überschrift oder Zwischensumme zusammen.";
+
+/** Was die E-Rechnung (XML) zu einer Position ohne Preis nennt; `alone`: Sie steht allein in ihrer Pauschale */
+export const preisHinweis = (alone: boolean) =>
+  alone
     ? "Die E-Rechnung (XML) nennt ihren Betrag: Ihre Pauschale (bis zur nächsten Überschrift oder Zwischensumme, je Steuersatz) hat nur sie."
     : "Die E-Rechnung (XML) nennt nur die Pauschale der Positionen ohne Preis bis zur nächsten Überschrift oder Zwischensumme, je Steuersatz.";
-  return <p className="line-note small muted">{quote ? "Preis ausgeblendet." : `Preis ausgeblendet. ${xml}`}</p>;
-}
 
 /**
  * Schalter „gegliedert nummerieren“ (#2259), je Beleg; nur sichtbar, solange es eine Überschrift gibt. Aus bleibt es bei

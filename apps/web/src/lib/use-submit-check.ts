@@ -36,7 +36,10 @@ export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
       }
       // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht
       flushSync(() => setShown({ ohne }));
-      scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const ziel = scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      ziel?.focus();
+      // Klappt ein EinklappAbschnitt über ::details-content gerade erst auf, nimmt ein Feld darin den Fokus erst im nächsten Bild an
+      if (ziel && document.activeElement !== ziel) requestAnimationFrame(() => ziel.focus());
       return false;
     },
     /**

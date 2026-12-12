@@ -103,12 +103,8 @@ export function SkontoFields({
       {/* Bei der Höchstzahl steht die Grenze an der Stelle des Knopfs (DESIGN.md, Gesperrte Knöpfe) */}
       {rows.length < MAX_SKONTO_STUFEN ? (
         <div>
-          <button
-            type="button"
-            className="btn btn-dashed"
-            onClick={() => onChange([...rows, { key: crypto.randomUUID(), percent: "", days: "" }])}
-            disabled={disabled}
-          >
+          {/* Wie „Zahlungsplan anlegen“: ein normaler Knopf, kein gestrichelter Rand, der gesperrt wirkt (DESIGN.md, Knöpfe) */}
+          <button type="button" className="btn" onClick={() => onChange([...rows, { key: crypto.randomUUID(), percent: "", days: "" }])} disabled={disabled}>
             <Icon name="plus" size={16} /> Skontostufe hinzufügen
           </button>
         </div>

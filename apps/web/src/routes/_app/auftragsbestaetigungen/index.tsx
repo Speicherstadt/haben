@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatCurrency } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
@@ -98,7 +98,7 @@ function OrderConfirmationsPage() {
                   <td>{row.customer}</td>
                   <td>{formatDate(row.issueDate)}</td>
                   <td>{row.externalSource ? `${row.externalSource} · ${row.externalId}` : "–"}</td>
-                  <td className="num">{formatEuro(row.gross)}</td>
+                  <td className="num">{formatCurrency(row.gross, row.currency)}</td>
                   <td>
                     <a href={`/api/auftragsbestaetigung/${row.id}`} aria-label={`PDF herunterladen für ${row.number}`}>
                       PDF herunterladen

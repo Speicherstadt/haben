@@ -591,7 +591,6 @@
 1 packages/core/src/text-format-edit.ts let innerEnd
 1 packages/core/src/text-format-edit.ts let innerStart
 1 packages/core/src/text-format.ts let at
-1 packages/core/src/text-runs.ts let start
 1 packages/core/src/vortrag.ts let ergebnis
 1 packages/dokumente/scripts/kosit-check.ts let files
 1 packages/dokumente/src/daten-werte.ts let decimals

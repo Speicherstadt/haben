@@ -85,6 +85,7 @@ export {
   outgoingFile,
   type OutgoingRow,
 } from "./inbox-ausgang.ts";
+export { eindeutigePruefen, eindeutigeUebernehmen, type EindeutigGeprueft, type EindeutigUebernommen } from "./inbox-ausgang-eindeutig.ts";
 export {
   createDauerbeleg,
   DAUERBELEG_AKTIONEN,

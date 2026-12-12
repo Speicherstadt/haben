@@ -2,12 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { optionList } from "./pick-option.ts";
+import { optionList, pickOption } from "./pick-option.ts";
 import { SESSION } from "./daten.ts";
 
 import { HANDY, ziehen } from "./kopfzeile.ts";
 import { abgearbeitet, gehe, mitServerAufrufen, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
+import { belegTextFeld } from "./editor-abschnitte.ts";
 
 /**
  * Gestaltung der Belege (#113): Zahnrad in der Vorschau, Spalte neben dem Blatt, Speichern für alle künftigen Belege.
@@ -237,11 +238,11 @@ test("Die Spalte USt entfällt nur bei einem einzigen Steuersatz, sonst sagt das
   await bezeichnungFeld(page, 1).fill("Beratung");
   await page.getByLabel("Menge Position 1").fill("2");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
-  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("39,00");
-  await page.getByLabel("Steuersatz Position 2").selectOption("700");
+  await pickOption(page.getByLabel("Steuersatz Position 2", { exact: true }), "7 %");
   await gestaltungOeffnen(page);
   const positionen = blatt(page).locator('[data-teil="positionen"]');
   await panel(page).getByLabel("Spalte USt je Position").uncheck();
@@ -952,7 +953,7 @@ test("Vorschau: Ein hoher Fuß deckt den Hinweis auf einem vollen Blatt nicht zu
   try {
     await page.goto("/rechnungen/neu");
     await warteAufHydrierung(page);
-    await page.getByLabel("Hinweis auf der Rechnung (optional)").fill(Array.from({ length: 90 }, (_, i) => `Hinweiszeile ${i + 1}`).join("\n"));
+    await (await belegTextFeld(page, "Fußtext")).fill(Array.from({ length: 90 }, (_, i) => `Hinweiszeile ${i + 1}`).join("\n"));
     await vorschauKnopf(page).click();
     // Typst bricht um; dass nichts in den Fuß läuft, prüft fusszeile-platz.test.ts am PDF
     await expect(blatt(page)).toContainText("Hinweiszeile 90");
@@ -1016,7 +1017,7 @@ test("Vorschau: Das Briefpapier bleibt auf einem langen Blatt so groß wie im PD
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/rechnungen/neu");
     await warteAufHydrierung(page);
-    await page.getByLabel("Hinweis auf der Rechnung (optional)").fill(Array.from({ length: 90 }, (_, i) => `Hinweiszeile ${i + 1}`).join("\n"));
+    await (await belegTextFeld(page, "Fußtext")).fill(Array.from({ length: 90 }, (_, i) => `Hinweiszeile ${i + 1}`).join("\n"));
     await vorschauKnopf(page).click();
     await expect.poll(() => svg(page)).toContain("<image");
     const seiten = blatt(page).locator(".sheet-page img");
@@ -1175,11 +1176,11 @@ test("Vorschau: Die Steuerzeile bricht auch in einer breiten Schrift nicht um", 
   await bezeichnungFeld(page, 1).fill("Workshop");
   await page.getByLabel("Menge Position 1").fill("400");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12345,67");
-  await page.getByRole("button", { name: "Position hinzufügen" }).click();
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("400");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/).fill("4990,00");
-  await page.getByLabel("Steuersatz Position 2").selectOption({ index: 1 });
+  await pickOption(page.getByLabel("Steuersatz Position 2", { exact: true }), "7 %");
   await gestaltungOeffnen(page);
   await pickFont(page, "Inter");
   // Dass die Zeile nicht umbricht, prüft das PDF (gestaltung.test.ts); hier nur, dass sie im gesetzten Blatt ankommt

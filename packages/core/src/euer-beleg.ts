@@ -4,7 +4,8 @@ import { belegPrivat, betrieblicherAnteil, betrieblichNetto, betrieblichSteuer, 
 import { distribute } from "./rabatt.ts";
 import { PRIVATENTNAHME } from "./kontenplan.ts";
 import { roundHalfAwayFromZero, type BasisPoints, type Cents } from "./money.ts";
-import { euerAusZeilen, leereEuerAusJournal, zahlungsAnteil, type EuerAusJournal, type EuerHerkunft, type EuerJournalZeile } from "./journal-euer.ts";
+import { euerAusZeilen, leereEuerAusJournal, type EuerAusJournal, type EuerHerkunft } from "./journal-euer.ts";
+import { zahlungsAnteil, type EuerJournalZeile } from "./journal-euer-zahlung.ts";
 import { inputTaxCode, paidTaxShares, type ExpenseCategory, type Kontenrahmen, type TaxShare } from "./posting.ts";
 import { abziehbareSteuer, gespeicherterAnteil } from "./vorsteuerabzug.ts";
 
