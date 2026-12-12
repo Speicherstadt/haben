@@ -33,12 +33,13 @@ export function useSubmitCheck<K extends string>(errors: FieldErrors<K>, { feldr
      */
     check(ohne: readonly K[] = []): boolean {
       const offen = (Object.entries(errors) as [K, string | null][]).some(([key, e]) => e !== null && !ohne.includes(key));
-      // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht
-      const ungueltig = flushSync((): Eingabe[] => {
+      // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht. Über push, nicht als Rückgabewert:
+      // flushSync gibt ihn im Build für den Browser nicht zurück.
+      const ungueltig: Eingabe[] = [];
+      flushSync(() => {
         const bereich = scope.current;
-        const felder = !bereich ? [] : feldregeln ? ungueltigeFelder(bereich) : [feldMitEigenemFehler(bereich)].filter((f) => f !== undefined);
-        if (offen || felder.length > 0) setShown({ ohne });
-        return felder;
+        if (bereich) ungueltig.push(...(feldregeln ? ungueltigeFelder(bereich) : [feldMitEigenemFehler(bereich)].filter((f) => f !== undefined)));
+        if (offen || ungueltig.length > 0) setShown({ ohne });
       });
       if (!offen && ungueltig.length === 0) {
         setShown(false);
