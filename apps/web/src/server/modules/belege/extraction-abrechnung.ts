@@ -15,9 +15,11 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
  * druckt; die Richtung gibt der Rechenweg — ein Guthaben bucht negativ, eine Nachzahlung positiv. Der Haken
  * `istGutschrift` zählt dabei nicht: er heißt „Gutschrift zu unseren Gunsten“ und trifft damit auch ein Guthaben, das
  * Modell setzt ihn dort richtig und kippte bisher den Betrag. Ein Storno steht am gedruckten Minus der Zeilen; erst ein
- * zweites Minus am Saldo oder an allen Zahlungen macht ihn aus, das Minus an den Kosten allein bleibt beim Rechenweg.
- * Geht der gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch — geraten wird
- * nicht. Fehlt der Saldo, sagt der Hinweis, dass die Richtung allein aus dem Rechenweg kommt.
+ * zweites Minus am Saldo oder an allen Zahlungen macht ihn aus, das Minus an den Kosten allein bleibt beim Rechenweg —
+ * solange eine zweite Zeile daneben steht. Steht keine daneben, ist das Minus der Kostenzeile die einzige Spur und der
+ * Beleg bleibt ein Storno (#3062). Geht der gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt
+ * den Widerspruch — geraten wird nicht. Fehlt der Saldo, sagt der Hinweis, woher die Richtung kommt: vom Storno oder aus
+ * dem Rechenweg.
  */
 
 /** Die drei Zeilen einer Abrechnung, wie der Beleg sie druckt; `null` bei allen anderen Belegen */
@@ -107,17 +109,22 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents): Betragszei
   }));
 }
 
+/** Woher das Minus kommt, das eine Abrechnung als Storno ausmacht */
+type StornoSpur = "saldo" | "zahlungen" | "kostenzeile";
+
 /**
  * Ist die Abrechnung als Storno gedruckt? Dann tragen die Kosten, die Zahlungen und der Saldo ein Minus, und der Beleg
- * kehrt die Richtung um. Ein Minus an der Kostenzeile allein reicht nicht: Manche Abrechnungen drucken den Anteil als
- * Abzug und nennen daneben eine Nachzahlung. Erst ein zweites Minus macht den Storno aus — der gedruckte Saldo, oder ohne
- * Saldo alle Zahlungen; fehlt es, bleibt es beim Rechenweg (#3062).
+ * kehrt die Richtung um. Ein Minus an der Kostenzeile allein reicht nicht, solange eine zweite Zeile daneben steht: Manche
+ * Abrechnungen drucken den Anteil als Abzug und nennen daneben eine Nachzahlung. Erst ein zweites Minus macht den Storno
+ * aus — der gedruckte Saldo, oder ohne Saldo alle Zahlungen. Steht gar keine zweite Zeile daneben, ist das Minus der
+ * Kostenzeile die einzige Spur im Beleg; dann bleibt er ein Storno, und der Hinweis sagt, worauf er beruht (#3062).
  */
-function stornoGedruckt(abrechnung: Abrechnung): boolean {
-  if (!mitMinusGedruckt(abrechnung?.aufwand)) return false;
-  if (abrechnung?.saldo != null) return mitMinusGedruckt(abrechnung.saldo);
+function stornoSpur(abrechnung: Abrechnung): StornoSpur | null {
+  if (!mitMinusGedruckt(abrechnung?.aufwand)) return null;
+  if (abrechnung?.saldo != null) return mitMinusGedruckt(abrechnung.saldo) ? "saldo" : null;
   const zahlungen = abrechnung?.zahlungen ?? [];
-  return zahlungen.length > 0 && zahlungen.every((z) => mitMinusGedruckt(z));
+  if (zahlungen.length === 0) return "kostenzeile";
+  return zahlungen.every((z) => mitMinusGedruckt(z)) ? "zahlungen" : null;
 }
 
 /**
@@ -149,13 +156,25 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
     warnings.push(`Abrechnung: Aufwand und Zahlungen sind mit ${betrag(aufwand)} gleich — es bleibt kein Betrag zum Buchen`);
     return null;
   }
-  // Ohne Saldo im Beleg prüft niemand die Richtung gegen eine gedruckte Zahl; sie kommt allein aus dem Rechenweg (#3062)
+  // Ohne Saldo im Beleg prüft niemand die Richtung gegen eine gedruckte Zahl: sie kommt dann vom Storno oder aus dem
+  // Rechenweg, und der Hinweis sagt, was gilt (#3062)
+  const spur = stornoSpur(abrechnung);
+  const storno = spur !== null;
   if (saldo === null && gezahlt > 0) {
-    warnings.push("Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg");
+    warnings.push(
+      storno
+        ? "Abrechnung: der Saldo fehlt — das Minus an den Zahlungen macht den Storno aus"
+        : "Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg",
+    );
   }
-  // Die Richtung gibt der Rechenweg. `istGutschrift` bleibt draußen: das Feld heißt „Gutschrift oder Rechnungskorrektur
-  // zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus still ein Beleg (#3005).
-  const gross = stornoGedruckt(abrechnung) ? -differenz : differenz;
+  // Ohne zweite Zeile trägt allein das Minus der Kostenzeile den Storno; der Hinweis nennt die Spur, statt sie zu verschweigen
+  if (spur === "kostenzeile") {
+    warnings.push("Abrechnung: ohne Saldo und ohne Zahlungen steht der Storno allein am Minus der Kostenzeile");
+  }
+  // Die Richtung gibt der Rechenweg, bei einem Storno die Umkehr. `istGutschrift` bleibt draußen: das Feld heißt
+  // „Gutschrift oder Rechnungskorrektur zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus
+  // still ein Beleg (#3005).
+  const gross = storno ? -differenz : differenz;
   const amounts = alsBetraege(gelesen.amounts, gross);
   if (amounts === null) {
     warnings.push(
@@ -166,8 +185,10 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   // Ohne Zahlungen im Dokument ist nichts doppelt gebucht: dann bleibt es bei den Kosten, ohne Hinweis zur Differenz.
   // Der Hinweis ersetzt keinen Vorschlag — ob Haben den Differenzbeleg anbietet, ist offen (#3005)
   if (gezahlt > 0) {
+    // Das Wort richtet sich am gebuchten Betrag aus, nicht an der Differenz: bei einem Storno kehrt die Richtung um, und
+    // ein Guthaben neben einem positiven Beleg widerspräche dem Ergebnis (#3062)
     warnings.push(
-      `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${differenz < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}; Vorauszahlungen sind schon gebucht`,
+      `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}; Vorauszahlungen sind schon gebucht`,
     );
   }
   return { amounts, gross, richtung: gross < 0 ? -1 : 1 };

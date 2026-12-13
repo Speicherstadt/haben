@@ -90,7 +90,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(storno.statedGross).toBe(20_000);
     expect(storno.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
     expect(storno.warnings).toEqual([
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben ein Guthaben von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
     ]);
     // Und zurück: derselbe Beleg ohne Storno trägt den negativen Betrag
     const original = toFields({ ...base, abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" } });
@@ -133,7 +133,28 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(betrag(felder)).toBe("200,00\u00a0€");
     expect(felder.statedGross).toBe(20_000);
     expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
-    expect(felder.warnings[0]).toBe("Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg");
+    // Beide Sätze nennen den Storno als Grund der Richtung und den gebuchten Betrag, nicht den gedruckten Saldo (#3062)
+    expect(felder.warnings).toEqual([
+      "Abrechnung: der Saldo fehlt — das Minus an den Zahlungen macht den Storno aus",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+    ]);
+  });
+
+  it("ohne Saldo und ohne zweite Zeile bleibt der Storno am Minus der Kostenzeile", () => {
+    // Blocker 1 aus der TDD-Nachprüfung (#3062): Fehlen Saldo und Zahlungen, gibt es keine zweite Zeile. Dann ist das Minus
+    // der Kostenzeile die einzige Spur im Beleg, und er bleibt die Gutschrift, die er druckt — statt still ins Positive zu
+    // drehen.
+    const felder = toFields({
+      ...base,
+      istGutschrift: true,
+      betraege: [{ steuersatz: "19", netto: "-1596.64", steuer: "-303.36", vorzeichen: "minus" }],
+      brutto: "-1900.00",
+      abrechnung: { aufwand: "-1900.00", zahlungen: [], saldo: null },
+    });
+    expect(betrag(felder)).toBe("-1.900,00\u00a0€");
+    expect(felder.statedGross).toBe(-190_000);
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: -159_664, tax: -30_336 }]);
+    expect(felder.warnings).toEqual(["Abrechnung: ohne Saldo und ohne Zahlungen steht der Storno allein am Minus der Kostenzeile"]);
   });
 
   it("geht der Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch", () => {
