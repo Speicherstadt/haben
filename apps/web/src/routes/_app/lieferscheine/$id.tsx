@@ -1,5 +1,5 @@
-import { formatQuantity, parseQuantity } from "@haben/core";
-import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, mengeMitEinheit, zusatzFehler } from "./-mengen.tsx";
+import { formatQuantity, formatQuantityWithUnit, parseQuantity } from "@haben/core";
+import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -343,7 +343,7 @@ function Rueckfragen({
           ...data.lines
             .map((line, i) => ({ line, menge: mengen[i] ?? 0 }))
             .filter(({ menge }) => menge > 0)
-            .map(({ line, menge }) => ({ label: `${line.position}. ${line.description}`, value: mengeMitEinheit(menge, line.unit) })),
+            .map(({ line, menge }) => ({ label: `${line.position}. ${line.description}`, value: formatQuantityWithUnit(menge, line.unit) })),
         ]}
         onConfirm={onFinalize}
         onClose={onClose}

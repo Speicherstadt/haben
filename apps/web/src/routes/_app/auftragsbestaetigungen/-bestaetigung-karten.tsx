@@ -1,4 +1,4 @@
-import { formatCurrency, formatQuantity } from "@haben/core";
+import { formatCurrency, formatQuantityWithUnit } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Accordion, useAbschnitteHalten } from "../../../components/Accordion.tsx";
 import { ContactCombobox } from "../../../components/ContactCombobox.tsx";
@@ -81,7 +81,7 @@ export function QuotePositions({ quote }: { quote: NonNullable<NewConfirmation["
       <ul>
         {quote.lines.map((line) => (
           <li key={line.position}>
-            {formatQuantity(line.quantity)} {line.unit} {line.description}
+            {formatQuantityWithUnit(line.quantity, line.unit)} {line.description}
           </li>
         ))}
       </ul>
