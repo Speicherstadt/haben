@@ -64,6 +64,13 @@ function allocationRowsForTransaction(id: string) {
   return rows.orderBy(asc(schema.allocations.createdAt), desc(schema.allocations.amount), asc(schema.allocations.id));
 }
 
+/** Auch bei gleichem Betrag, Leistungstag und Befreiungsgrund muss der Beleg zum richtigen Teil. */
+function leistungsangabe(tag: string | null, hilfsumsatz: boolean | null | undefined) {
+  if (!tag) return "";
+  const art = hilfsumsatz == null ? "" : hilfsumsatz ? " · Hilfsumsatz" : " · Hauptumsatz";
+  return ` · Leistung am ${formatDate(tag)}${art}`;
+}
+
 export async function transactionAllocations(id: string) {
   const allocationRows = await allocationRowsForTransaction(id);
   const { kontenrahmen } = await loadCompany();
@@ -98,7 +105,7 @@ export async function transactionAllocations(id: string) {
                     : null,
               },
               kontenrahmen,
-            ) + (serviceDate ? ` · Leistung am ${formatDate(serviceDate)}` : "")
+            ) + leistungsangabe(serviceDate, taxExemption?.ancillary)
           : null,
     }));
 }

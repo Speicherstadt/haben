@@ -70,6 +70,15 @@ describe.skipIf(!testDatabaseUrl)("Steuerfreie Direktbuchungen (#3053)", () => {
     expect(aufhebung.figures).toMatchObject({ kz48Zeile47: -150_00, kz48Zeile49: -100_00 });
   });
 
+  it("unterscheidet gleich hohe Teile für die Belegzuordnung nach Haupt- und Hilfsumsatz", async () => {
+    const transactionId = await umsatz();
+    await bank.allocateSplit(actor, { transactionId, parts: [teil(125_00, true), teil(125_00, false)] });
+    const teile = (await bank.transactionDetail(transactionId))!.allocations;
+    const [hilfsumsatz] = await sql`select id from allocations where tax_exemption->>'ancillary' = 'true'`;
+    expect(teile.find((a) => a.id === hilfsumsatz!.id)?.kategorieLabel).toContain("Hilfsumsatz");
+    expect(teile.find((a) => a.id !== hilfsumsatz!.id)?.kategorieLabel).toContain("Hauptumsatz");
+  });
+
   it("sperrt einen abgeschlossenen Leistungszeitraum trotz offenem Zahlungsjahr und rollt die ganze Aufteilung zurück", async () => {
     await sql`insert into year_closings (year) values (2025)`;
     await expect(bank.allocateSplit(actor, { transactionId: await umsatz(), parts: [{ kind: "privat", amount: 100_00 }, teil(150_00, true)] })).rejects.toThrow(
