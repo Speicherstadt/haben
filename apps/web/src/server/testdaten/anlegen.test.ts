@@ -1,7 +1,17 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import * as extraction from "../modules/belege/extraction.ts";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { belegPdf } from "./beleg-pdf.ts";
+
+// Wie mit eingerichtetem KI-Dienst: Die Testdaten dürfen ihn nicht aufrufen
+vi.mock("../modules/belege/extraction.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../modules/belege/extraction.ts")>()),
+  extractionAvailable: () => true,
+  extractDocument: vi.fn(async () => {
+    throw new Error("KI-Auslesung in den Testdaten");
+  }),
+}));
 
 // `bun run dev:daten` (docs/entwicklung.md, Testdaten): jede Editorseite hat danach etwas zu zeigen
 describe.skipIf(!testDatabaseUrl)("Testdaten für den Dev-Server (Postgres)", () => {
@@ -19,6 +29,8 @@ describe.skipIf(!testDatabaseUrl)("Testdaten für den Dev-Server (Postgres)", ()
 
   it("legt Konto, Firma und je Belegeditor Daten an, über die Module samt Buchungen", async () => {
     const angelegt = await anlegen.testdatenAnlegen();
+    // Die Belege kommen mit ihren Feldern, ein eingerichteter KI-Dienst liest nichts aus
+    expect(vi.mocked(extraction.extractDocument)).not.toHaveBeenCalled();
     expect(angelegt).toMatchObject({ Rechnungen: 4, Mahnungen: 1, Angebote: 2, Lieferscheine: 2, Belege: 3, Bankumsätze: 3 });
 
     const [konto] = await sql`select u.email, u.role from "user" u`;
