@@ -13,7 +13,8 @@ export const SEV_TEMPORARY_HEAD_RATES: readonly BasisPoints[] = [1600, 500];
 /**
  * Satz aus Netto und Steuer des Kopfs, in ganzen Zahlen; passt keiner auf einen Cent genau, bleibt 0. Von mehreren passenden
  * gilt der nächstliegende: Bei kleinen Beträgen liegen die Sätze innerhalb eines Cents. Der Cent bleibt als Grenze, denn vom
- * Brutto gerechnete Rechnungen weichen um mehr als einen halben Cent ab.
+ * Brutto gerechnete Rechnungen weichen um mehr als einen halben Cent ab. Der Papierkram-Export (papierkram-export/map.ts)
+ * nutzt die Regel mit: Sein CSV nennt ebenfalls nur Netto und Steuer (#3021).
  */
 export function rateFromHead(net: Cents, tax: Cents): BasisPoints {
   if (tax === 0) return 0;

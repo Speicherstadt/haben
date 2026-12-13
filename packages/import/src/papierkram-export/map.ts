@@ -21,7 +21,8 @@ function negate(value: Cents): Cents {
 /**
  * Das CSV nennt je Dokument nur Netto und USt., keinen Satz. Passt die USt. auf einen Cent zu 19, 7, 16 oder 5 %, gilt
  * dieser Satz (#3021): Der Quotient allein ergäbe bei kleinen Beträgen 18,99 oder 19,05 %. Sonst bleibt der Quotient,
- * etwa bei einem Beleg mit mehreren Sätzen.
+ * etwa bei einem Beleg mit mehreren Sätzen. Bei wenigen Cent gehen 19 und 7 % vor 16 und 5 %, auch im zweiten Halbjahr 2020
+ * (rateFromHead): Das CSV nennt nur das Belegdatum, nicht den Tag der Leistung.
  */
 function taxBuckets(net: Cents, tax: Cents, gross: Cents): LegacyVoucher["taxes"] {
   if (gross === 0 && net === 0 && tax === 0) return [];
