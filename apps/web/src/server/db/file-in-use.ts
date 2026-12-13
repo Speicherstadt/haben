@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Tx } from "./index.ts";
+import type { Db, Tx } from "./index.ts";
 
 /** Eine Spalte, deren SHA-256 auf eine Datei im Dokumentenspeicher zeigt, mit dem Dateinamen des Datensatzes */
 export interface FileReference {
@@ -12,7 +12,7 @@ export interface FileReference {
 
 /**
  * Alle Verweise auf Dateien im Dokumentenspeicher (Ablage nach Inhalt, also derselbe SHA-256 für dieselbe Datei).
- * fileInUse und die Vollprüfung der Dateien lesen von hier; der Test-Restore (deploy/backup/pruefen) hat eine
+ * Vollprüfung, Aufräumen und fileInUse lesen von hier; der Test-Restore (deploy/backup/pruefen) hat eine
  * Kopie, die pruefen.test.ts vergleicht. file-in-use.test.ts vergleicht die Liste mit allen SHA-256-Spalten im Schema.
  */
 export const FILE_REFERENCES: readonly FileReference[] = [
@@ -37,6 +37,49 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   { table: "inbox_outgoing", column: "sha256", nameColumn: "filename", label: "Ausgangsrechnung zum Übernehmen" },
 ];
 
+/**
+ * Spalten mit einem SHA-256, zu dem keine Datei im Speicher (DOCUMENTS_DIR) gehört. Jede andere solche Spalte muss in
+ * FILE_REFERENCES stehen, sonst übersieht die Vollprüfung ihre Dateien und fileInUse löscht sie womöglich (#857).
+ */
+export const HASHES_WITHOUT_FILE: Record<string, string> = {
+  "archive_deliveries.sha256": "an ein Archiv gesendete Rechnungsdatei; PDF und XML stehen in invoices",
+  "bank_imports.sha256": "Auszugsdatei wird nicht gespeichert",
+  "beleg_layouts.sha256": "Typst-Quelltext steht in der Tabelle",
+  "beleg_layouts.approved_sha256": "Freigabe des Quelltexts",
+  "company_logo.sha256": "Bild steht in der Tabelle (bytea)",
+  "custom_fonts.sha256": "Schriftdatei steht in der Tabelle (bytea)",
+  "dunnings.pdf_sha256": "PDF steht in der Tabelle (bytea)",
+  "invoices.pdf_sha256": "PDF steht in der Tabelle (bytea)",
+  "invoices.xml_sha256": "XML steht in der Tabelle",
+  "letterhead_background.sha256": "Bild steht in der Tabelle (bytea)",
+  "payslips.sha256": "PDF steht in der Tabelle (bytea)",
+  "quotes.pdf_sha256": "PDF steht in der Tabelle (bytea)",
+  "store_reports.sha256": "dieselbe Datei steht in archive_files (archive_file_id)",
+};
+
+/**
+ * Vor dem Aufräumen gegen das tatsächlich installierte Schema prüfen. Der Katalog zeigt auch Spalten, für die der
+ * App-Rolle ein Leserecht fehlt. Eine neue Spalte darf nicht unbemerkt Dateien zu Löschkandidaten machen.
+ */
+export async function fileReferencesMatchSchema(db: Db): Promise<boolean> {
+  const columns = await db.execute<{ name: string }>(sql`
+    select c.relname || '.' || a.attname as name
+    from pg_catalog.pg_attribute a join pg_catalog.pg_class c on c.oid = a.attrelid
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'f', 'v', 'm')
+      and not a.attisdropped and a.attname ilike '%sha256%'`);
+  const known = new Set([...FILE_REFERENCES.map((r) => `${r.table}.${r.column}`), ...Object.keys(HASHES_WITHOUT_FILE)]);
+  return columns.length === known.size && columns.every(({ name }) => known.has(name));
+}
+
+/** Die Vorschau braucht nur die Hashes, ohne Namen und Datensatznummern der Vollprüfung. */
+export async function referencedHashes(db: Db): Promise<Set<string>> {
+  const parts = FILE_REFERENCES.map(
+    (r) => sql`select ${sql.identifier(r.column)} as sha256 from ${sql.identifier(r.table)} where ${sql.identifier(r.column)} is not null`,
+  );
+  const rows = await db.execute<{ sha256: string }>(sql.join(parts, sql` union all `));
+  return new Set(rows.map(({ sha256 }) => sha256));
+}
+
 /** Ob ein Datensatz die Datei nutzt; gelöscht wird eine Datei erst, wenn keiner sie mehr braucht. */
 export async function fileInUse(tx: Tx, sha256: string): Promise<boolean> {
   const uses = FILE_REFERENCES.map((r) => sql`exists (select 1 from ${sql.identifier(r.table)} where ${sql.identifier(r.column)} = ${sha256})`);
@@ -50,4 +93,14 @@ export async function fileInUse(tx: Tx, sha256: string): Promise<boolean> {
  */
 export async function lockFileUse(tx: Tx, sha256: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`haben-datei:${sha256}`}, 0))`);
+}
+
+/**
+ * Auch eine alte, verwaiste Datei kann gerade wieder hochgeladen werden. In diesem Fall belässt der Speicher die Datei
+ * unverändert. Die Schonfrist alleine schützt daher nicht bis zum Commit. Ein Umzug mit Tausenden Dateien braucht dafür
+ * eine gemeinsame Sperre statt Tausender Einzelsperren. Nur das Aufräumen sperrt exklusiv, je Löschvorgang.
+ */
+export async function lockFileCleanup(tx: Tx, mode: "store" | "cleanup"): Promise<void> {
+  const key = sql`hashtext('haben.dateien-aufraeumen')`;
+  await tx.execute(mode === "store" ? sql`select pg_advisory_xact_lock_shared(${key})` : sql`select pg_advisory_xact_lock(${key})`);
 }
