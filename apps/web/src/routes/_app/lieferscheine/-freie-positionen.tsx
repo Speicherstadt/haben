@@ -35,12 +35,15 @@ export const freieZeile = (line?: { description?: string; detail?: string; itemN
 /** Höchstens so viele Positionen nimmt der Server an (freeDeliveryNoteDraftSchema) */
 const MAX_POSITIONEN = 500;
 
-/** Fehler je Position: Bezeichnung und eine Menge über 0; eine Position ohne Menge stünde nicht auf dem Lieferschein */
+/**
+ * Fehler je Position: Bezeichnung und eine Menge über 0; eine Position ohne Menge stünde nicht auf dem Lieferschein. Ohne
+ * Beispiel wie im Rechnungseditor: Die Menge steht schon im Feld
+ */
 export function freieZeilenFehler(lines: FreieZeile[]) {
   return Object.fromEntries(
     lines.flatMap((line, i) => [
       [`b${i}`, line.description.trim() ? null : "Trag ein, was geliefert wird."],
-      [`m${i}`, (parseQuantity(line.quantity) ?? 0) > 0 ? null : "Menge muss eine Zahl über 0 sein, etwa 2 oder 0,5."],
+      [`m${i}`, (parseQuantity(line.quantity) ?? 0) > 0 ? null : "Menge muss eine Zahl über 0 sein."],
     ]),
   ) as Record<`b${number}` | `m${number}`, string | null>;
 }
@@ -99,9 +102,6 @@ export function FreiePositionen(props: Props) {
 function FreiePosition({ line, index, lines, setLines, units, articles, error }: Props & { line: FreieZeile; index: number }) {
   const nummer = String(index + 1);
   const update = (patch: Partial<FreieZeile>) => setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, ...patch } : l)));
-  // Wie im Rechnungseditor: eine leere Beschreibung steht als Knopf da; einmal gezeigt, bleibt das Feld
-  const [offen, setOffen] = useState(false);
-  const zeigt = line.detail !== "" || offen;
   return (
     <div className="position-row stack" data-line-key={line.key}>
       <LineHeader
@@ -138,26 +138,7 @@ function FreiePosition({ line, index, lines, setLines, units, articles, error }:
             />
           )}
         </Field>
-        <Field label="Menge" error={error(`m${index}`)}>
-          {(control) => (
-            <ComboField name={`Menge und Einheit Position ${nummer}`}>
-              <input
-                {...control}
-                className="num"
-                inputMode="decimal"
-                aria-label={`Menge Position ${nummer}`}
-                value={line.quantity}
-                onChange={(e) => update({ quantity: e.target.value })}
-              />
-              <Select
-                label={`Einheit Position ${nummer}`}
-                value={line.unit}
-                options={unitOptions(units, line.unit).map((unit) => ({ value: unit, label: unit }))}
-                onChange={(unit) => update({ unit })}
-              />
-            </ComboField>
-          )}
-        </Field>
+        <MengeUndEinheit line={line} nummer={nummer} units={units} error={error(`m${index}`)} update={update} />
         <Field label="Art.-Nr.">
           {(control) => (
             <input
@@ -170,24 +151,60 @@ function FreiePosition({ line, index, lines, setLines, units, articles, error }:
             />
           )}
         </Field>
-        <div className="line-unter-name" style={{ gridColumn: "1 / -1" }}>
-          {zeigt ? (
-            <LineDescription
-              nummer={nummer}
-              value={line.detail}
-              fokus={offen && line.detail === ""}
-              onChange={(detail) => {
-                setOffen(true);
-                update({ detail });
-              }}
-            />
-          ) : (
-            <div className="line-add">
-              <AddDescription nummer={nummer} onClick={() => setOffen(true)} />
-            </div>
-          )}
-        </div>
+        <Beschreibung line={line} nummer={nummer} update={update} />
       </div>
+    </div>
+  );
+}
+
+type Teil = { line: FreieZeile; nummer: string; update: (patch: Partial<FreieZeile>) => void };
+
+/** Menge und Einheit in einem Rahmen wie im Rechnungseditor (`ComboField`) */
+function MengeUndEinheit({ line, nummer, units, error, update }: Teil & { units: readonly string[]; error: string | undefined }) {
+  return (
+    <Field label="Menge" error={error}>
+      {(control) => (
+        <ComboField name={`Menge und Einheit Position ${nummer}`}>
+          <input
+            {...control}
+            className="num"
+            inputMode="decimal"
+            aria-label={`Menge Position ${nummer}`}
+            value={line.quantity}
+            onChange={(e) => update({ quantity: e.target.value })}
+          />
+          <Select
+            label={`Einheit Position ${nummer}`}
+            value={line.unit}
+            options={unitOptions(units, line.unit).map((unit) => ({ value: unit, label: unit }))}
+            onChange={(unit) => update({ unit })}
+          />
+        </ComboField>
+      )}
+    </Field>
+  );
+}
+
+/** Wie im Rechnungseditor: eine leere Beschreibung steht als Knopf da; einmal gezeigt, bleibt das Feld */
+function Beschreibung({ line, nummer, update }: Teil) {
+  const [offen, setOffen] = useState(false);
+  return (
+    <div className="line-unter-name" style={{ gridColumn: "1 / -1" }}>
+      {line.detail !== "" || offen ? (
+        <LineDescription
+          nummer={nummer}
+          value={line.detail}
+          fokus={offen && line.detail === ""}
+          onChange={(detail) => {
+            setOffen(true);
+            update({ detail });
+          }}
+        />
+      ) : (
+        <div className="line-add">
+          <AddDescription nummer={nummer} onClick={() => setOffen(true)} />
+        </div>
+      )}
     </div>
   );
 }

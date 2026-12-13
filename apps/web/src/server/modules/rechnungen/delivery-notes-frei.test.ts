@@ -98,14 +98,10 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
     expect(deliveryNotes?.hits).toEqual([expect.objectContaining({ number: "LS-2026-001", customer: "Messebau Nord GmbH", confirmationNumber: null })]);
   });
 
-  it("mit Kontakt: Kunde und Kundennummer aus dem Kontakt, Positionen ohne Menge fallen weg", async () => {
+  it("mit Kontakt: Kunde und Kundennummer aus dem Kontakt", async () => {
     const contactId = await kontakt("Nordwerk Software GmbH");
     const { id } = await notes.createFreeDeliveryNoteDraft(actor, "2026-10-05");
-    await notes.updateFreeDeliveryNoteDraft(
-      actor,
-      id,
-      angaben({ contactId, recipient: null, lines: [leihgeraet, { ...leihgeraet, description: "Netzteil", quantity: 0 }] }),
-    );
+    await notes.updateFreeDeliveryNoteDraft(actor, id, angaben({ contactId, recipient: null }));
     expect(await notes.getDeliveryNote(id)).toMatchObject({ customer: "Nordwerk Software GmbH", contactId });
     await notes.finalizeDeliveryNote(actor, id);
     const [row] = await sql`select contact_id, document from delivery_notes where id = ${id}`;
@@ -220,6 +216,24 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
     await notes.finalizeDeliveryNote(actor, id);
     const korrektur = await changes.correctDeliveryNote(actor, id, "2026-10-08");
     expect((await notes.getDeliveryNote(korrektur.id))!.recipient).toEqual(empfaenger);
+  });
+
+  it("speichert keine Menge 0; einen älteren Entwurf mit Menge 0 schreibt es nicht fest und nennt die Position", async () => {
+    const { id } = await notes.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    const netzteil = { ...leihgeraet, description: "Netzteil", quantity: 0 };
+    await expect(notes.updateFreeDeliveryNoteDraft(actor, id, angaben({ lines: [leihgeraet, netzteil] }))).rejects.toThrow();
+    // Gespeichert vor dieser Prüfung oder aus einem veralteten Tab: Die Position fiele sonst still weg
+    await notes.updateFreeDeliveryNoteDraft(actor, id, angaben());
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      const lines = [
+        { position: 1, description: leihgeraet.description, quantity: 1_000, unit: "Stk." },
+        { position: 2, description: "Netzteil", quantity: 0, unit: "Stk." },
+      ];
+      await tx`update delivery_note_drafts set lines = ${JSON.stringify(lines)}::jsonb where id = ${id}`;
+    });
+    await expect(notes.finalizeDeliveryNote(actor, id)).rejects.toThrow(/Position 2/);
+    expect(await sql`select id from delivery_notes where id = ${id}`).toHaveLength(0);
   });
 
   it("mit {KUNDENNR} im Nummernformat lässt sich ein eingetippter Empfänger nicht festschreiben", async () => {

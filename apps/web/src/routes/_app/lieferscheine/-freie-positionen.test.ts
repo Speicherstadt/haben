@@ -11,11 +11,12 @@ describe("freieZeilenFehler", () => {
       { ...freieZeile(), description: "Kabel", quantity: "abc" },
     ];
     const fehler = freieZeilenFehler(lines);
-    expect(fehler.m0).toMatch(/über 0/);
+    // Ohne Beispiel wie im Rechnungseditor: Das Feld zeigt die Form schon (DESIGN.md, Gesperrte Knöpfe)
+    expect(fehler.m0).toBe("Menge muss eine Zahl über 0 sein.");
     expect(fehler.b0).toBeNull();
     expect(fehler.b1).toMatch(/Trag ein/);
     expect(fehler.m1).toBeNull();
-    expect(fehler.m2).toMatch(/über 0/);
+    expect(fehler.m2).toBe("Menge muss eine Zahl über 0 sein.");
     expect(freieZeilenInput([lines[1]!])[0]).toMatchObject({ description: "", quantity: 500 });
   });
 });

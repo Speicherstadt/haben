@@ -10,6 +10,7 @@ import {
   deleteDeliveryNoteDraft,
   deliveryNoteCount,
   deliveryNoteDraftSchema,
+  deliveryNoteNumberNeedsCustomer,
   finalizeDeliveryNote,
   freeDeliveryNoteDraftSchema,
   getDeliveryNote,
@@ -18,7 +19,7 @@ import {
   updateDeliveryNoteDraft,
   updateFreeDeliveryNoteDraft,
 } from "../modules/rechnungen/index.ts";
-import { activeUnitLabels, articleOptions, getContact, listArticles, listContactChoices, listContacts, listUnits } from "../modules/stammdaten/index.ts";
+import { activeUnitLabels, articleOptions, getContact, listArticles, listCustomerChoicesWithDelivery, listUnits } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
@@ -50,19 +51,25 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
     return {
       ...note,
       lieferanschriften: contact?.contact.lieferanschriften ?? [],
+      // Auch für einen archivierten Kunden des freien Entwurfs, der in der Auswahl fehlt
+      customerLand: contact?.contact.land ?? "DE",
       frei: note.status === "draft" && !note.confirmation ? await freiAuswahl() : null,
     };
   });
 
 /**
  * Was der Entwurf eines freien Lieferscheins (#390) zur Wahl braucht: Kunden mit Land und gespeicherten Lieferanschriften
- * (beim Wählen gilt deren Vorgabe, #913), Einheiten und Artikel
+ * (beim Wählen gilt deren Vorgabe, #913), Einheiten und Artikel. `recipientNeedsContact`: Mit {KUNDENNR} im Nummernformat
+ * ließe sich ein Empfänger ohne Kontakt nicht festschreiben
  */
 async function freiAuswahl() {
-  const [choices, kunden, units, articles] = await Promise.all([listContactChoices("kunde"), listContacts(false, "kunde"), listUnits(), listArticles()]);
-  const byId = new Map(kunden.map((k) => [k.id, k]));
-  const contacts = choices.map((c) => ({ ...c, land: byId.get(c.id)?.land ?? "DE", lieferanschriften: byId.get(c.id)?.lieferanschriften ?? [] }));
-  return { contacts, units: activeUnitLabels(units), articles: articleOptions(articles) };
+  const [contacts, units, articles, recipientNeedsContact] = await Promise.all([
+    listCustomerChoicesWithDelivery(),
+    listUnits(),
+    listArticles(),
+    deliveryNoteNumberNeedsCustomer(),
+  ]);
+  return { contacts, units: activeUnitLabels(units), articles: articleOptions(articles), recipientNeedsContact };
 }
 
 /** Neuer freier Lieferschein ohne Auftragsbestätigung (#390) */

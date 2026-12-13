@@ -26,7 +26,8 @@ const freeLineSchema = z.strictObject({
   description: z.string().trim().min(1, "Bezeichnung fehlt").max(LINE_DESCRIPTION_MAX),
   detail: z.string().trim().max(LINE_DETAIL_MAX).optional(),
   itemNumber: z.string().trim().max(ITEM_NUMBER_MAX).optional(),
-  quantity: inMillis(z.number().int().min(0).max(1_000_000_000)).describe("Menge in Tausendsteln: 1 Stück = 1000"),
+  // Mindestens ein Tausendstel: Eine Position ohne Menge stünde nicht auf dem Lieferschein und fiele still weg
+  quantity: inMillis(z.number().int().min(1, "Menge muss über 0 sein").max(1_000_000_000)).describe("Menge in Tausendsteln: 1 Stück = 1000"),
   unit: z.string().trim().min(1).max(20),
 });
 

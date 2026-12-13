@@ -1588,6 +1588,8 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu:not(:last-child) > .btn-icon { position: relative; z-index: 1; }
   :is(.positionen-beleg-rahmen, .positionen) .line-header > .line-actions > .more-actions-menu + .btn-icon { margin-left: calc(24px - var(--control-h)); }
 }
+/* Ohne ⋯ und Mülleimer (die einzige Position im freien Lieferschein) reicht die Linie bis an den Rand, nicht darüber hinaus */
+:is(.positionen-beleg-rahmen, .positionen) .line-header:not(:has(.btn-icon))::after { margin-right: 0; }
 .line-number-pos { font-weight: 400; color: var(--muted); }
 /* Am Handy steht der Zusatz kurz („Opt.“, „Alt.“, „ohne Preis“), damit „Pos.“ und die Linie Platz haben; vorgelesen wird
    die lange Form. Reicht es trotzdem nicht, endet der Zusatz mit „…“ statt umzubrechen */
@@ -1921,6 +1923,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Vor jeder Linie 32 px wie in Rechnung und Angebot: 12 px der Liste, 16 px hier und 4 px unter der vorigen Position */
 .positionen .sortable-block + .sortable-block { margin-top: 16px; }
 .position-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-bottom: 4px; }
+/* Dasselbe ohne Griff, etwa im freien Lieferschein (#390): die Positionen stehen dort direkt in der Liste */
+.positionen > .position-row + .position-row { margin-top: 16px; }
+/* font: inherit von .field input setzt die Ziffern von .num zurück, etwa an der Menge im freien Lieferschein */
+.positionen .field input.num { font-variant-numeric: tabular-nums; }
 /* `Field` in einer Zelle der Positionen (Kostenstelle, Privatanteil): darf schmaler werden als sein Inhalt */
 .feld-zelle { min-width: 0; }
 /* Auf der ganzen Karte, auch für den Vorschlag unter „laut Beleg“ in den Summen (4,5 : 1 im dunklen Theme), und im Blatt am Handy */
@@ -2696,6 +2702,9 @@ summary { cursor: pointer; min-height: 24px; }
 fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .optionsfelder-reihe { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .optionsfelder-reihe > .checkbox { color: var(--ink); }
+/* Gesperrte Option: leiser, der Grund steht darunter (DESIGN.md, Gesperrte Knöpfe) */
+.optionsfelder-reihe > .checkbox:has(> input:disabled) { color: var(--muted); cursor: not-allowed; }
+.optionsfelder > .field-hint { margin-top: 4px; }
 
 /* Segmented aus Links (`StandSchalter`): gewählt ist der mit aria-current; im Seitenkopf so hoch wie die Knöpfe daneben */
 .page-head .segmented .btn { min-height: var(--control-h); }
