@@ -74,13 +74,19 @@ export function effectivePayment(alias: string): SQL<LegacyPayment | null> {
       when ${v}.source = 'papierkram-export' then
         ${v}.payment || jsonb_build_object(
           'items', ${paymentItems},
+          -- voided/#3020 cancelled: nicht aus Zeilensumme wieder auf open setzen
           'status', case
+            when ${v}.status = 'voided' or coalesce(${v}.payment->>'status', '') = 'cancelled' then 'cancelled'
             when greatest(0, abs(${v}.gross) - abs(coalesce(sum(p.amount), 0))) = 0 then 'balanced'
             when abs(coalesce(sum(p.amount), 0)) > 0 then 'partlyPaid'
             else 'open'
           end,
-          'openAmount', greatest(0, abs(${v}.gross) - abs(coalesce(sum(p.amount), 0))),
+          'openAmount', case
+            when ${v}.status = 'voided' or coalesce(${v}.payment->>'status', '') = 'cancelled' then 0
+            else greatest(0, abs(${v}.gross) - abs(coalesce(sum(p.amount), 0)))
+          end,
           'paidDate', case
+            when ${v}.status = 'voided' or coalesce(${v}.payment->>'status', '') = 'cancelled' then null
             when greatest(0, abs(${v}.gross) - abs(coalesce(sum(p.amount), 0))) = 0
             then (array_agg(p.date::text order by p.date desc, p.external_id desc))[1]
             else null
