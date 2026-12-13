@@ -629,14 +629,17 @@ test("Feld aus der gemeinsamen Komponente: Nur der Name klickt, der Hinweis geh�
   await expect(adresszusatz).toHaveAccessibleDescription(/Abteilung, c\/o, Gebäude/);
 });
 
-/** Felder, die nicht über `Field` gebaut sind: ein umschließendes `label.field`, oder ein Feldname, dessen `for` ins Leere zeigt */
+/**
+ * Felder, die nicht über `Field` gebaut sind: ein umschließendes `label.field`, oder ein Feldname, dessen `for` ins Leere zeigt.
+ * Die `legend.field-label` einer `FieldGroup` hat kein `for`: Sie benennt das `fieldset.field` selbst.
+ */
 function fieldsOffComponent(p: Page) {
   return p.evaluate(() => {
     const where = (el: Element) => `${el.tagName.toLowerCase()}.${el.className} „${(el.textContent ?? "").trim().slice(0, 40)}“`;
     const wrapping = [...document.querySelectorAll("label.field")].map((el) => `umschließendes ${where(el)}`);
     const dangling = [...document.querySelectorAll(".field")].flatMap((field) => {
       const name = field.querySelector(":scope > .field-label");
-      if (!name) return [];
+      if (!name || (name.tagName === "LEGEND" && field.tagName === "FIELDSET")) return [];
       const id = name.getAttribute("for");
       const target = id ? document.getElementById(id) : null;
       const labels = target && "labels" in target ? [...((target as HTMLInputElement).labels ?? [])] : [];

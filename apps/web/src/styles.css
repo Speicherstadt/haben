@@ -760,6 +760,9 @@ html:has(:is(.option-sheet, .position-blatt)[open]) body { padding-right: var(--
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
+/* FieldGroup: Die legend steht außerhalb des flex-Inhalts, den gap zum Inhalt gibt deshalb ihr Abstand */
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: 8px; }
 .field input { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
 /* Jede Auswahlliste sieht so aus, auch eine ohne `Field` (Positionszeilen, Tabellen); ein eigenes Aussehen setzt eine spezifischere Regel */
 select { min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--control-border); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background-color: var(--surface); }
@@ -2100,8 +2103,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 /* „Details zur Voranmeldung“ unter der Umsatzsteuer: Abstand zum Feld und 24 px Zielfläche (WCAG 2.5.8) */
 .beleg-umsatzsteuer > details { margin-top: 8px; }
 .beleg-umsatzsteuer > details > summary { display: flex; align-items: center; min-height: 24px; cursor: pointer; }
-fieldset.beleg-leistung, fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; }
-fieldset.beleg-leistung > legend { padding: 0; margin-bottom: 8px; }
+fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; }
 .beleg-leistung-felder { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .beleg-leistung-bis { font-size: 14px; color: var(--muted); }
 .positionen-basis { display: inline-flex; align-items: center; gap: 8px; }
@@ -2648,9 +2650,6 @@ summary { cursor: pointer; min-height: 24px; }
 .design-logo-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .layout-options { display: grid; gap: 12px; justify-items: start; margin-top: 8px; }
 .layout-options h3, .layout-options p { margin: 0; }
-/* Gruppe mit Namen darüber: Segmented (Logo, Briefpapier, Optionen eines Layouts) und die Auswahl im Download-Dialog */
-.builtin-download fieldset.field, fieldset.field:has(> .segmented) { border: 0; padding: 0; margin: 0; min-width: 0; }
-.builtin-download fieldset.field > legend, fieldset.field:has(> .segmented) > legend { padding: 0; margin-bottom: 8px; }
 .design-logo-row .segmented .btn { padding-inline: 8px; }
 .segmented { display: inline-flex; }
 .segmented .btn { min-width: 44px; min-height: 44px; border-radius: 0; margin-left: -1px; }
@@ -2673,8 +2672,7 @@ summary { cursor: pointer; min-height: 24px; }
 }
 
 /* Schalter im Formular (`Optionsfelder`): Optionsfelder nebeneinander statt Chips */
-.optionsfelder { margin: 0; padding: 0; border: 0; min-width: 0; }
-.optionsfelder > legend { padding: 0; margin-bottom: 4px; }
+fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .optionsfelder-reihe { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .optionsfelder-reihe > .checkbox { color: var(--ink); }
 

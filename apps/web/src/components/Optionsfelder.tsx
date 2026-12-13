@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { FieldGroup } from "./FieldGroup.tsx";
 
 /**
  * Schalter im Formular, der zwischen Arten mit eigenen Feldern wechselt (Art der Nachricht ans Finanzamt, der Buchung
@@ -21,8 +22,7 @@ export function Optionsfelder<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className="field optionsfelder" aria-describedby={describedBy}>
-      <legend>{label}</legend>
+    <FieldGroup label={label} className="optionsfelder" describedBy={describedBy}>
       <div className="optionsfelder-reihe">
         {options.map((option) => (
           <label key={option.value} className="checkbox">
@@ -31,6 +31,6 @@ export function Optionsfelder<T extends string>({
           </label>
         ))}
       </div>
-    </fieldset>
+    </FieldGroup>
   );
 }
