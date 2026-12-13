@@ -1,6 +1,6 @@
 import { discountFromColumns, type UnitLabel } from "@haben/core";
 import { lineLayout } from "./draft-line.ts";
-import type { Quote, QuoteDraftInput, QuoteLine } from "./quotes.ts";
+import type { Quote, QuoteDraftInput, QuoteLine } from "./quote-draft-schema.ts";
 
 /**
  * Eingabe des Editors aus einem gespeicherten Angebotsentwurf, wie die Seite /angebote/$id sie aufbaut. Grundlage für
