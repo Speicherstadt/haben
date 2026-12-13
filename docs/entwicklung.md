@@ -366,7 +366,7 @@ Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format 
 
 | Änderung | Was die Migration dazu tut |
 | --- | --- |
-| Tabelle oder Spalte umbenennen | nichts; die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
+| Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
 | Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
 | Typ ändern, Spalte verlegen | Postgres lehnt das ab, solange eine Dokumentfunktion die Spalte liest. Die Migration löscht die Funktionen, ändert das Schema und legt sie unter demselben Namen neu an, sodass sie für die alten Zeilen dasselbe Dokument liefern; ein neues Format für neue Siegel |
 | Neue Art | `haben_seal_rows` um die Art ergänzen, Dokumentfunktion und Format 1 anlegen, Trigger `EXECUTE FUNCTION haben_seal('<art>')` |
@@ -380,7 +380,7 @@ SELECT haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', haben_seal_path
 SELECT haben_migration_check();
 ```
 
-Eine Spalte, deren Werte in Dokumenten stehen, bleibt: Der Abgleich braucht sie ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Ein Siegel gilt für immer in seinem Format: Ein älteres Format und seine Dokumentfunktion bleiben, solange es Siegel damit gibt. Den Prüfwert des Jahresabschlusses rechnet `haben_year_digest` weiter über die Zeilen der Buchungen (`haben_seal_digest`); eine Spalte von `journal_entries` oder `journal_lines` umzubenennen ändert ihn.
+Eine Spalte, deren Werte in Dokumenten stehen, bleibt: Der Abgleich braucht sie ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Ein Siegel gilt für immer in seinem Format: Ein älteres Format und seine Dokumentfunktion bleiben, solange es Siegel damit gibt. Den Prüfwert des Jahresabschlusses rechnet `haben_year_digest` weiter über die Zeilen der Buchungen (`haben_seal_digest`); eine Spalte von `journal_entries` oder `journal_lines` umzubenennen ändert ihn, und jedes abgeschlossene Jahr gilt dann als verändert (`closingStatus` in `jahresabschluss/abschluss.ts`).
 
 ## Jahreswerte
 
