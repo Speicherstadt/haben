@@ -1553,21 +1553,22 @@ test("sevDesk-Gutschrift auf Buchungskonto: Widerspruch zum Kontostamm bietet nu
   }
 });
 
-test("Suchmaschinen: Seiten und API tragen noindex im Antwortkopf, die Seite auch im Seitenkopf (#2559)", async ({ playwright, baseURL }) => {
+test("Suchmaschinen: Seiten und API tragen noindex im Antwortkopf, die Seite auch im Seitenkopf (#2559)", async ({ browser, baseURL }) => {
   // Ein Kontext ohne Anmeldung: so sieht ein Crawler die Instanz
-  const anonym = await playwright.request.newContext({ baseURL: baseURL! });
+  const anonym = await browser.newContext({ baseURL, javaScriptEnabled: false });
   try {
     for (const pfad of ["/login", "/setup", "/api/health", "/gibt-es-nicht", "/favicon.svg", "/manifest.webmanifest"]) {
-      const antwort = await anonym.get(pfad, { maxRedirects: 0 });
+      const antwort = await anonym.request.get(pfad, { maxRedirects: 0 });
       expect(antwort.headers()["x-robots-tag"], pfad).toBe("noindex, nofollow");
     }
-    const login = await anonym.get("/login");
-    expect(await login.text()).toMatch(/<meta name="robots" content="noindex"\s*\/?>/);
+    const seite = await anonym.newPage();
+    const login = await seite.goto("/login");
+    await expect(seite.locator('head meta[name="robots"]')).toHaveAttribute("content", "noindex");
     // Die Caches der Antworten bleiben, wie sie sind
-    expect((await anonym.get("/login")).headers()["cache-control"]).toBe("private, no-store");
-    expect((await anonym.get("/favicon.svg")).headers()["cache-control"]).toBe("no-cache");
+    expect(login?.headers()["cache-control"]).toBe("private, no-store");
+    expect((await anonym.request.get("/favicon.svg")).headers()["cache-control"]).toBe("no-cache");
   } finally {
-    await anonym.dispose();
+    await anonym.close();
   }
 });
 
