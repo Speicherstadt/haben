@@ -24,6 +24,11 @@
 SELECT set_config('haben.actor', 'system:migration', true);
 --> statement-breakpoint
 -- Befunde vor der Umstellung mit der Prüfung bis hierher (0353), für haben_migration_check() am Ende
+-- Den Kopf der Kette vorher fortschreiben wie in haben_migration_check, sonst stünde hier ein Befund am Kopf, der danach fehlt
+SET CONSTRAINTS audit_log_chain_head IMMEDIATE;
+--> statement-breakpoint
+SET CONSTRAINTS audit_log_chain_head DEFERRED;
+--> statement-breakpoint
 CREATE TEMP TABLE haben_migration_befunde ON COMMIT DROP AS SELECT * FROM haben_integrity_problems(2147483647);
 --> statement-breakpoint
 CREATE TRIGGER seal_formats_append_only BEFORE UPDATE OR DELETE ON seal_formats
@@ -286,7 +291,9 @@ $$;
 -- (teile[].fk) und unter den Schlüsseln, die es heute schreibt; das übersteht Umbenennen und Restore (Review #3096). Die
 -- Tabelle der Art ist die mit dem Trigger haben_seal(kind); jede andere steht im Dokument unter ihrem Namen. Liefert das
 -- Dokument einer vorhandenen Zeile ein Feld nicht unter seinem Namen, ist die Zuordnung unklar: Abbruch.
-CREATE FUNCTION haben_seal_format(kind text, builder text, contents jsonpath[] DEFAULT '{}') RETURNS integer
+-- Umgekehrt liest das neue Format alles, was das vorige las; sonst fiele etwa eine Kindtabelle unbemerkt aus dem Siegel
+-- (Review #3096). Eine gewollte Ausnahme nennt die Migration in weglassen als "tabelle.spalte" oder "tabelle".
+CREATE FUNCTION haben_seal_format(kind text, builder text, contents jsonpath[] DEFAULT '{}', weglassen text[] DEFAULT '{}') RETURNS integer
 LANGUAGE plpgsql
 SET TimeZone = 'UTC' SET DateStyle = 'ISO, MDY' SET bytea_output = 'hex' SET IntervalStyle = 'postgres' SET extra_float_digits = 1
 SET lc_monetary = 'C' SET search_path = public, pg_temp AS $$
@@ -300,6 +307,7 @@ DECLARE
   wert jsonb;
   probe jsonb;
   e jsonb;
+  probe_text text;
 BEGIN
   IF NOT starts_with(builder, 'haben_') OR sig IS NULL
      OR NOT (SELECT f.prorettype = 'jsonb'::regtype AND f.prosqlbody IS NOT NULL FROM pg_proc f WHERE f.oid = sig) THEN
@@ -311,6 +319,19 @@ BEGIN
                 WHERE f.table_name = kind AND f.format = nr - 1);
     IF vorher IS NULL THEN
       RAISE EXCEPTION 'Die Dokumentfunktion von Format % für % fehlt', nr - 1, kind USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT string_agg(format('%s.%s', c.relname, a.attname), ', ' ORDER BY c.relname, a.attnum) INTO probe_text
+      FROM (SELECT d.refobjid AS rel, d.refobjsubid AS attnum FROM pg_depend d
+             WHERE d.classid = 'pg_proc'::regclass AND d.objid = vorher AND d.refclassid = 'pg_class'::regclass AND d.refobjsubid > 0
+            EXCEPT
+            SELECT d.refobjid, d.refobjsubid FROM pg_depend d
+             WHERE d.classid = 'pg_proc'::regclass AND d.objid = sig AND d.refclassid = 'pg_class'::regclass AND d.refobjsubid > 0) l
+      JOIN pg_class c ON c.oid = l.rel
+      JOIN pg_attribute a ON a.attrelid = l.rel AND a.attnum = l.attnum AND NOT a.attisdropped
+     WHERE NOT format('%s.%s', c.relname, a.attname) = ANY (weglassen) AND NOT c.relname::text = ANY (weglassen);
+    IF probe_text IS NOT NULL THEN
+      RAISE EXCEPTION 'Die Dokumentfunktion % liest nicht mehr, was Format % las: %. Eine gewollte Ausnahme nennt weglassen', builder, nr - 1, probe_text
+        USING ERRCODE = 'check_violation';
     END IF;
     FOR v IN
       WITH liest AS (
@@ -386,14 +407,20 @@ CREATE FUNCTION haben_migration_begin() RETURNS void
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   DROP TABLE IF EXISTS pg_temp.haben_migration_befunde;
+  -- Kopf der Kette vorziehen wie in haben_migration_check, damit beide Seiten ihn gleich sehen
+  SET CONSTRAINTS audit_log_chain_head IMMEDIATE;
+  SET CONSTRAINTS audit_log_chain_head DEFERRED;
   CREATE TEMP TABLE haben_migration_befunde ON COMMIT DROP AS SELECT * FROM haben_integrity_problems(NULL);
 END;
 $$;
 --> statement-breakpoint
-CREATE FUNCTION haben_migration_check() RETURNS void
+-- In beide Richtungen: Ein Befund, der verschwindet, bricht ebenso ab, etwa wenn eine Migration eine Funktion der Prüfung
+-- falsch neu anlegt (Review #3096). Beseitigt eine Migration einen falschen Befund bewusst, sagt sie das mit
+-- befunde_beseitigen => true.
+CREATE FUNCTION haben_migration_check(befunde_beseitigen boolean DEFAULT false) RETURNS void
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
-  neu record;
+  b record;
 BEGIN
   IF to_regclass('pg_temp.haben_migration_befunde') IS NULL THEN
     RAISE EXCEPTION 'haben_migration_check() ohne haben_migration_begin() in derselben Transaktion' USING ERRCODE = 'check_violation';
@@ -402,14 +429,26 @@ BEGIN
   -- im Audit-Log (etwa ein neues Format) als Befund am Kopf; danach wieder wie zuvor.
   SET CONSTRAINTS audit_log_chain_head IMMEDIATE;
   SET CONSTRAINTS audit_log_chain_head DEFERRED;
-  SELECT count(*) OVER () AS anzahl, n.* INTO neu
-    FROM (SELECT * FROM haben_integrity_problems(NULL) EXCEPT SELECT * FROM pg_temp.haben_migration_befunde) n
+  CREATE TEMP TABLE haben_migration_danach ON COMMIT DROP AS SELECT * FROM haben_integrity_problems(NULL);
+  SELECT count(*) OVER () AS anzahl, n.* INTO b
+    FROM (SELECT * FROM pg_temp.haben_migration_danach EXCEPT SELECT * FROM pg_temp.haben_migration_befunde) n
    ORDER BY n.art, n.tabelle, n.zeile
    LIMIT 1;
   IF FOUND THEN
-    RAISE EXCEPTION 'Die Migration erzeugt % neue Befunde, zuerst: % % %: %', neu.anzahl, neu.art, neu.tabelle, coalesce(neu.zeile, ''), neu.befund
+    RAISE EXCEPTION 'Die Migration erzeugt % neue Befunde, zuerst: % % %: %', b.anzahl, b.art, b.tabelle, coalesce(b.zeile, ''), b.befund
       USING ERRCODE = 'check_violation';
   END IF;
+  IF NOT befunde_beseitigen THEN
+    SELECT count(*) OVER () AS anzahl, n.* INTO b
+      FROM (SELECT * FROM pg_temp.haben_migration_befunde EXCEPT SELECT * FROM pg_temp.haben_migration_danach) n
+     ORDER BY n.art, n.tabelle, n.zeile
+     LIMIT 1;
+    IF FOUND THEN
+      RAISE EXCEPTION 'Die Migration lässt % Befunde verschwinden, zuerst: % % %: %', b.anzahl, b.art, b.tabelle, coalesce(b.zeile, ''), b.befund
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  DROP TABLE pg_temp.haben_migration_danach;
   DROP TABLE pg_temp.haben_migration_befunde;
 END;
 $$;

@@ -4822,16 +4822,16 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "b90f4cf97a5222c93a0521a4f2b36b7421ec85a23d3f8fbd35625c5cbdbfb34c",
-      "definitionHash": "b1662d44423d22cc6975fb0f0aa74635ae829e6c8b209997f79acc44777aec67"
+      "sourceHash": "853dbe72d038b3d223793a748dff0cbf325b74fe366ec812f3d85abc0e86339f",
+      "definitionHash": "71fc71d5c0de1d2c477bed4c39ef9f76751e66a180985c0eed66238d961d4aee"
     },
     {
-      "name": "public.haben_migration_check()",
+      "name": "public.haben_migration_check(befunde_beseitigen boolean)",
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "c2fc84a18ef5d210c165f328466e64cdf2e766857c9d195b083d142ae3f48f18",
-      "definitionHash": "0e11ef29d579c3db1682b8680607a3f33dc11a3bb2c4e54a90e552b85d5e3a1c"
+      "sourceHash": "6bdfdce0a839f7dc2312362f9de4d8de14dcb5519c448bb1eb0bd07233a88f86",
+      "definitionHash": "fbc08a334095578986137c8cbdce3f5b98a92905c47a37e5b3cc59f77b9ee524"
     },
     {
       "name": "public.haben_own_accounts_fest()",
@@ -5050,7 +5050,7 @@
       "definitionHash": "30e0511a314fd66332485b6c94d05f5e5f13d2d3e065d6789cf6f790218d5b8d"
     },
     {
-      "name": "public.haben_seal_format(kind text, builder text, contents jsonpath[])",
+      "name": "public.haben_seal_format(kind text, builder text, contents jsonpath[], weglassen text[])",
       "config": [
         "DateStyle=ISO, MDY",
         "IntervalStyle=postgres",
@@ -5062,8 +5062,8 @@
       ],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "d1271a0eeb4ff8195c8c7ede1f868a55f7c1e8e40483278c3228a9a8978d7791",
-      "definitionHash": "a4744f3b5bacb2327974efdfc12a444d0cfeb87b4f0de25deb9c18c34f863eeb"
+      "sourceHash": "5ae1bb02a2c03f6f383deaa83bee2d45ae155a51c78362cfe33f8d19e21e0c1c",
+      "definitionHash": "83d92cffe5e5bf8bf6a8b041cc31e1cdfae0d31f076255f5f5e85eebc8c9caeb"
     },
     {
       "name": "public.haben_seal_format_problems(max_rows integer)",

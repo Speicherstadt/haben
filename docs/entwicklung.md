@@ -367,20 +367,24 @@ Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor e
 
 ### Versiegelte Tabellen ändern
 
-Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`, mit `BEGIN ATOMIC`) aus den Tabellen baut ([Unveränderbarkeit](architektur.md#unveränderbarkeit-und-manipulationserkennung)). Eine Migration an einer versiegelten Tabelle oder ihren Kindtabellen steht zwischen `SELECT haben_migration_begin();` und `SELECT haben_migration_check();`: Meldet die Prüfung danach einen Befund, den es vorher nicht gab, bricht sie ab.
+Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`, mit `BEGIN ATOMIC`) aus den Tabellen baut ([Unveränderbarkeit](architektur.md#unveränderbarkeit-und-manipulationserkennung)). Eine Migration an einer versiegelten Tabelle oder ihren Kindtabellen steht zwischen `SELECT haben_migration_begin();` und `SELECT haben_migration_check();`. Die Prüfung danach bricht ab, wenn es einen Befund gibt, den es vorher nicht gab, oder einer fehlt. Beseitigt die Migration einen Befund mit Absicht, sagt sie es mit `haben_migration_check(befunde_beseitigen => true)`.
+
+`haben_seal_format` legt ein neues Format an und bricht ab, wenn seine Dokumentfunktion eine Spalte oder Kindtabelle nicht mehr liest, die das vorige Format las. Eine gewollte Ausnahme nennt die Migration mit `weglassen => '{tabelle.spalte}'` oder `'{tabelle}'`.
 
 | Änderung | Was die Migration dazu tut |
 | --- | --- |
 | Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
 | Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
-| Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt |
+| Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt. Die `teile` des vorigen Formats bleiben |
+| Standardwert ändern oder entfernen | nur die Klammer und ein neuer Sollbestand; die Prüfung vergleicht mit dem Wert beim Anlegen des Formats |
 | Typ ändern, Spalte verlegen | Postgres lehnt das ab, solange eine Dokumentfunktion die Spalte liest. Die Migration löscht die Funktionen, ändert das Schema und legt sie unter demselben Namen neu an, sodass sie für die alten Zeilen dasselbe Dokument liefern; ein neues Format für neue Siegel |
 | Neue Art | `haben_seal_rows` um die Art ergänzen, Dokumentfunktion und Format 1 anlegen, Trigger `EXECUTE FUNCTION haben_seal('<art>')` |
 
 ```sql
 SELECT haben_migration_begin();
 ALTER TABLE pauschalen ADD COLUMN vermerk text;
--- Neues Format aus der Beschreibung der Art wie in 0479 (tabelle, teile, spalten, ohne, zusatz); die Funktion lässt sich auch von Hand schreiben
+-- Neues Format aus der Beschreibung der Art wie in 0479 (tabelle, teile, spalten, ohne, zusatz), mit allen teile des vorigen;
+-- die Funktion lässt sich auch von Hand schreiben
 DO $$ BEGIN EXECUTE haben_seal_builder_sql('haben_doc_pauschalen_2', '{"tabelle": "pauschalen"}'); END $$;
 SELECT haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', haben_seal_paths('pauschalen', '{}'));
 SELECT haben_migration_check();
@@ -438,7 +442,9 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 
 - **Unveränderlichkeit (GoBD) in der Datenbank:** Festgeschriebene Rechnungen, Buchungen, gesendete Voranmeldungen, Bankumsätze und übernommene Lexoffice-Daten sperren Postgres-Trigger gegen `UPDATE` und `DELETE`, ebenso gegen `TRUNCATE`. Korrekturen sind neue Datensätze (Storno, Gegenbuchung, berichtigte Anmeldung). Beim Festschreiben einer Buchung prüft ein Trigger Soll = Haben. Eine Sperre oder ein Siegel wird nie gelockert, damit etwas funktioniert.
     - Eine neue Tabelle mit Trigger gegen `DELETE` oder mit Audit-Trigger braucht auch einen vor `TRUNCATE` (`haben_reject_truncate`, sonst schlägt `apps/web/src/server/db/truncate.test.ts` fehl).
-    - Eine Migration an einer versiegelten Tabelle (`invoices`, `journal_entries`, …) oder ihren Kindtabellen folgt [Versiegelte Tabellen ändern](#versiegelte-tabellen-ändern). Daten festgeschriebener Zeilen ändert sie nicht, auch keine neue Spalte für sie füllen: An Zeilen eines älteren Formats erwartet die Prüfung in Spalten und Kindtabellen, die erst ein späteres Format liest, `NULL` oder den Standardwert beim Anlegen dieses Formats und keine Zeile (`siegel-dokumente.test.ts`). `haben_seal_format` hält beides fest und bricht ab, wenn das Dokument eine neue Spalte nicht unter ihrem Namen führt. In Spalten, die es bei der Umstellung gab und die ein Siegel aus der Zeit vor den Dokumenten (Format 0) nicht abdeckt, erwartet die Prüfung `NULL` oder den Standardwert von damals (`apps/web/src/server/db/siegel-altbestand.test.ts`).
+    - Eine Migration an einer versiegelten Tabelle (`invoices`, `journal_entries`, …) oder ihren Kindtabellen folgt [Versiegelte Tabellen ändern](#versiegelte-tabellen-ändern). Daten festgeschriebener Zeilen ändert sie nicht, sie füllt auch keine neue Spalte für sie.
+    - An Zeilen eines älteren Formats erwartet die Prüfung in Spalten, die erst ein späteres Format liest, `NULL` oder den Standardwert beim Anlegen dieses Formats, in solchen Kindtabellen keine Zeile (`siegel-dokumente.test.ts`). `haben_seal_format` hält beides fest und bricht ab, wenn das Dokument eine neue Spalte nicht unter ihrem Namen führt.
+    - An Zeilen aus der Zeit vor den Dokumenten (Format 0) erwartet sie in Spalten, die das Siegel nicht abdeckt, `NULL` oder den Standardwert bei der Umstellung (`apps/web/src/server/db/siegel-altbestand.test.ts`).
     - Ausnahmen: Am Angebot stehen die Spalten, die nach dem Festschreiben änderbar bleiben, nicht im Dokument; an der Anlage nur die, die `haben_reject_booked_asset` ab der ersten Buchung sperrt, und eine Spalte der Anlage, die je gebuchtem Jahr fest wird (wie die Sonder-AfA), kommt in den Teil `assets` des AfA-Dokuments. `siegel-dokumente.test.ts` nennt diese Spalten.
     - Eine neue nur anhängbare Tabelle ohne Siegel bekommt einen Audit-Trigger beim Einfügen, und dieselbe Migration trägt sie in `haben_audited_append_only_tables()` ein (sonst schlägt `apps/web/src/server/modules/auswertungen/integrity-anhaengbar.test.ts` fehl).
 - **Audit-Log:** Änderungen laufen über `withActor` (`apps/web/src/server/db/actor.ts`), damit der Trigger sie dem Nutzer zuschreibt. Neue Tabellen bekommen einen Audit-Trigger.
