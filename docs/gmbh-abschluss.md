@@ -104,10 +104,11 @@ Unter **Offene Punkte** stehen:
 
 Bilanzfehler sperren auch das Senden der E-Bilanz und, solange das Jahr offen ist, der Körperschaft- und Gewerbesteuererklärung; in einem abgeschlossenen Jahr stehen sie bei den Erklärungen als Hinweis.
 
-Nach dem Abschluss:
+Haben gleicht jede Buchung samt Zeilen mit ihrem versiegelten Dokument ab. Stimmt etwas nicht, bleibt das Jahr offen. Prüft dann das [Änderungsprotokoll](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel).
 
-- nimmt das Jahr keine Buchung mehr an, auch keine Gegenbuchung; das sperrt auch die Datenbank selbst. Rückgängig machen lässt sich der Abschluss nicht.
-- hält Haben Zahl und Prüfwert der Buchungen des Jahres fest; die Seite rechnet ihn bei jedem Aufruf nach und zeigt, ob die Buchungen seitdem unverändert sind. Der Abschluss steht mit Prüfwert im Änderungsprotokoll.
+Der Abschluss ist endgültig. Die Datenbank lehnt danach jede Buchung für dieses Jahr ab, auch eine Gegenbuchung. Im Änderungsprotokoll stehen die Anzahl der Buchungen und ein Prüfwert über ihre Dokumente. Beim Öffnen der Seite wiederholt Haben den Abgleich und prüft Anzahl und Prüfwert.
+
+Bei älteren Abschlüssen prüft Haben den bisherigen Wert einmal beim Update und protokolliert die Umstellung. Der ursprüngliche Prüfwert bleibt erhalten.
 
 Fehler im abgeschlossenen Jahr korrigiert ihr im laufenden Jahr, wie es das Handelsrecht vorsieht.
 
