@@ -82,7 +82,12 @@ async function check(now: Date): Promise<FileCheck> {
     const { first, weitere } = byFile.get(sha256)!;
     problems.push({ ...first, befund, weitere });
   }
-  const result: FileCheck = { at: now, files: dateien, problemCount: befundAnzahl, problems, ...(await countOrphans(byFile, now)) };
+  // Ein nicht lesbarer Ordner darf die bereits gefundenen Integritätsfehler nicht verdecken.
+  const orphans = await countOrphans(byFile, now).catch((error: NodeJS.ErrnoException) => {
+    console.warn(`Verwaiste Dateien konnten nicht gezählt werden (${error.code ?? "unbekannter Fehler"}).`);
+    return { orphanCount: null, orphanBytes: null };
+  });
+  const result: FileCheck = { at: now, files: dateien, problemCount: befundAnzahl, problems, ...orphans };
   await db.insert(schema.fileChecks).values(result);
   await db.delete(schema.fileChecks).where(lt(schema.fileChecks.at, new Date(now.getTime() - RETENTION_DAYS * DAY)));
   return result;
@@ -100,11 +105,11 @@ export function runFileCheck(now = new Date()): Promise<FileCheck> {
 
 const berlinTime = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" });
 
-/** Bei einem späten Termin (etwa 23:50 Uhr) kann der nächste Stundentakt bereits auf den Folgetag fallen. */
+/** Termine in der letzten Stunde bis zum Ende der ersten Stunde des Folgetags nachholen. Der Stundentakt kann sich verzögern. */
 function scheduledDay(now: Date, time: string): string | null {
-  if (berlinTime.format(now) >= time) return today(now);
-  const previous = new Date(now.getTime() - HOUR);
-  return today(previous) !== today(now) && berlinTime.format(previous) < time ? today(previous) : null;
+  const local = berlinTime.format(now);
+  if (local >= time) return today(now);
+  return time >= "23:00" && local < "01:00" ? today(new Date(now.getTime() - HOUR)) : null;
 }
 
 /** Ohne feste Uhrzeit wie bisher alle 24 Stunden, sonst einmal je Berliner Kalendertag ab der gewünschten Uhrzeit. */
