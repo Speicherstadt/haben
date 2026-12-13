@@ -21,11 +21,13 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
     sql = await migrationsDb();
     await migrieren(sql, "0478_siegel_dokumente_tabellen");
     await sql`insert into company (id, name, kontenrahmen, rechtsform) values (1, 'Test GmbH', 'SKR04', 'gmbh')`;
+    await buchen("2022-01-01");
     await buchen("2024-01-01");
     await buchen("2025-01-01");
     await buchen("2026-01-01");
-    await sql`insert into year_closings (year) values (2023), (2024), (2025)`;
-    // 2024 stimmt der alte Prüfwert trotz intakter Siegel schon vor der Umstellung nicht mehr.
+    await sql`insert into year_closings (year) values (2022), (2023), (2024), (2025)`;
+    // Trotz intakter Siegel stimmt 2022 nur die Anzahl nicht, 2024 nur der Prüfwert.
+    await sql.begin((tx) => tamper(tx, () => tx`update year_closings set entries = 7 where year = 2022`));
     await sql.begin((tx) => tamper(tx, () => tx`update year_closings set digest = repeat('0', 64) where year = 2024`));
     await migrieren(sql, "0480_jahresabschluss_dokumente");
     // 2026 enthält Buchungen beider Siegelformate, wurde aber noch über Spalten abgeschlossen.
@@ -40,12 +42,17 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
     await sql?.end();
   });
 
-  it("bestätigt den Bestand einmal in der Kette und lässt einen falschen Prüfwert unbestätigt", async () => {
+  it("bestätigt den Bestand einmal in der Kette und nur bei richtiger Anzahl und richtigem Prüfwert", async () => {
     expect(await sql`select * from year_closings order by year`).toEqual(vorher);
-    const hinweise = await sql`select row_id, new_value ->> 'digest' as alt, new_value ->> 'document_digest' as neu
+    const hinweise = await sql`select row_id, (new_value ->> 'entries')::int as anzahl, new_value ->> 'digest' as alt, new_value ->> 'document_digest' as neu
       from audit_log where table_name = 'year_closing_digests' and actor = 'system:migration' order by seq`;
     expect(hinweise).toEqual(
-      vorher.map((c) => ({ row_id: String(c.year), alt: c.digest, neu: c.year === 2024 ? null : expect.stringMatching(/^v1:[a-f0-9]{64}$/) })),
+      vorher.map((c) => ({
+        row_id: String(c.year),
+        anzahl: c.entries,
+        alt: c.digest,
+        neu: c.year === 2022 || c.year === 2024 ? null : expect.stringMatching(/^v1:[a-f0-9]{64}$/),
+      })),
     );
     expect(await sql`select * from haben_integrity_problems() where art = 'kette'`).toEqual([]);
   });
@@ -66,6 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
       const status = () => tx`select c.year, d.entries, coalesce(c.digest = d.digest, false) as intact
         from year_closings c cross join lateral haben_year_digest(c.year) d order by c.year`;
       expect(await status()).toEqual([
+        { year: 2022, entries: 1, intact: false },
         { year: 2023, entries: 0, intact: true },
         { year: 2024, entries: 1, intact: false },
         { year: 2025, entries: 1, intact: true },
@@ -76,7 +84,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
         () => tx`update journal_lines set konto = '6815' where konto = '6300'
         and entry_id = (select id from journal_entries where datum = '2025-01-01')`,
       );
-      expect((await status()).filter((c) => !c.intact).map((c) => c.year)).toEqual([2024, 2025]);
+      expect((await status()).filter((c) => !c.intact).map((c) => c.year)).toEqual([2022, 2024, 2025]);
     });
   });
 });
