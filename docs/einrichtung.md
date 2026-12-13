@@ -121,7 +121,7 @@ Unter **Einstellungen › Bereiche** öffnet „Fragen erneut durchgehen“ die 
 
 Unter **Einstellungen › Bereiche** stehen die Menüpunkte in denselben Gruppen wie in der Navigation, darunter die Funktionen ohne Menüpunkt. Mit einem Haken blendest du jeden einzeln ein oder aus, mit dem Haken der Gruppe alle auf einmal; ist nur ein Teil ausgeblendet, steht er halb. Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „Ja“ zeigt sie, „Weiß ich noch nicht“ lässt sie, wie sie sind.
 
-- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Lieferscheinen der Knopf „Lieferschein anlegen“ an der Auftragsbestätigung, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
+- **Menüpunkte:** Haben nimmt sie aus Navigation und [Schnellsuche](suche.md). Mit den Auftragsbestätigungen fallen auch die Knöpfe zur Auftragsbestätigung am Angebot weg, mit den Lieferscheinen der Knopf „Lieferschein anlegen“ an der Auftragsbestätigung und, solange es noch keinen Lieferschein gibt, die Karte „Lieferscheine“ an Auftragsbestätigung und Angebot, mit den Zeiteinträgen der Knopf „Zeiteinträge“ am Kontakt, mit den Textbausteinen der Link in den Firmendaten.
 - **Rechnungen schreiben:** Die Knöpfe zum Schreiben, Abrechnen und Kopieren entfallen. Wiederkehrende Rechnungen, Storno, Korrektur, Ersatzrechnung und das Hochladen von Ausgangsrechnungen bleiben verfügbar.
 - **Mahnwesen:** Haben blendet den Reiter und die Einstiege zum Mahnen aus. Überfällige Rechnungen führen von der Übersicht zur Rechnungsliste.
 
@@ -165,7 +165,7 @@ Die App ist dieselbe Seite wie im Browser und speichert nichts auf dem Gerät zw
 
 ## Firmendaten
 
-Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, zeigt das Formular oben „Für ELSTER fehlt noch: …“.
+Unter **Einstellungen › Firma** hinterlegst du die Angaben, die auf Rechnungen und in der Voranmeldung stehen. Fehlt etwas für ELSTER, nennt das Formular oben die Felder; ein Klick auf eins springt hinein. Jedes Feld, das ELSTER braucht, trägt „Nötig für ELSTER“, solange es leer ist, auch Einkunftsart und Art des Betriebs für die Jahreserklärung. Die Seiten der Jahreserklärung und die E-Bilanz nennen fehlende Felder in einem Hinweis „In den Firmendaten fehlen …“. Sein Link führt direkt ins erste leere Feld.
 
 Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder gehen auch zugeklappt mit, wenn du speicherst.
 
@@ -562,7 +562,7 @@ Bankkonten musst du meist nicht von Hand anlegen.
 
 - **Automatischer Abruf** über Enable Banking oder FinTS: Haben legt beim Verbinden die Konten an, die du dabei wählst (Einrichtung in [Anbindungen](installation-anbindungen.md#kontoabruf-enable-banking) und [Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints), Ablauf in [Bank](bank.md#automatischer-abruf)).
 - **DKB-CSV oder CAMT.053:** Beim ersten Import legt Haben das Konto über die IBAN aus der Datei an.
-- **Dateien ohne eigene IBAN** wie N26-CSV: Lege das Konto vorher unter **Bank** mit **Konto verbinden › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
+- **Dateien ohne eigene IBAN** wie N26-CSV: Lege das Konto vorher unter **Einstellungen › Bank** mit **Konten hinzufügen › Konto ohne Abruf anlegen** an ([So gehst du vor](bank.md#so-gehst-du-vor)).
 
 Name und Zweck eines Kontos (Geschäftskonto, Steuerkonto, Rücklagen, Privatkonto) änderst du auf der Seite **Bank** mit **⋯ › Name und Zweck …** auf der Karte des Kontos, auch für automatisch angelegte Konten (siehe [Bank](bank.md#name-und-zweck)). Jede IBAN gibt es nur einmal. Ohne eigene Wahl buchen alle Bankkonten außer den privaten auf die Bank (SKR03 1200, SKR04 1800), ein eigenes Sachkonto je Konto geht auch ([Sachkonto](bank.md#sachkonto)).
 

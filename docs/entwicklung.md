@@ -41,7 +41,7 @@ __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.example.org bun run dev
 
 Mehrere Domains mit Komma trennen, ein führender Punkt schließt Subdomains ein. `localhost` ist immer erlaubt.
 
-Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` aus der Umgebung, nicht aus der `.env`-Datei:
+Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` wie der Dev-Server aus `apps/web/.env`; eine Variable in der Umgebung geht vor:
 
 ```sh
 createdb haben
@@ -51,6 +51,16 @@ bun run dev        # http://localhost:3000
 ```
 
 Den Einrichtungscode für das erste Konto schreibt der Server ins Terminal; mit `HABEN_SETUP_CODE` in `apps/web/.env` bleibt er fest.
+
+### Testdaten
+
+Statt sich von Hand einzurichten, füllt `bun run dev:daten` eine Datenbank ohne Konto mit Testdaten: das Konto `max@example.com` (Passwort `ein-sehr-langes-e2e-passwort`), Firmendaten, Kunden und Lieferanten, Rechnungen als Entwurf, festgeschrieben und überfällig mit Mahnung, Angebot, Auftragsbestätigung mit Lieferschein, Serienrechnung, Dauerbeleg mit Vertrag, Belege und Bankumsätze, genug für Screenshots und zum Ausprobieren jedes Belegeditors. Der Befehl liest `DATABASE_URL` wie der Dev-Server und migriert; eine Datenbank mit Konto lässt er unberührt. Für frische Daten eine neue Datenbank anlegen:
+
+```sh
+createdb haben_testdaten
+DATABASE_URL=postgres://haben:haben@localhost:5432/haben_testdaten bun run dev:daten
+DATABASE_URL=postgres://haben:haben@localhost:5432/haben_testdaten bun run dev
+```
 
 Belegdateien landen ohne weitere Angabe in `apps/web/data/belege` (`DOCUMENTS_DIR`, von Git ignoriert).
 
@@ -64,7 +74,11 @@ cd haben
 docker compose up   # http://localhost:3000
 ```
 
-Compose startet PostgreSQL 19 (dasselbe Image `tristanteu/haben-db` wie im Betrieb), installiert die Abhängigkeiten, wendet die Migrationen an und startet den Dev-Server. Der Projektordner ist in den Container eingehängt; Änderungen am Code lädt der Dev-Server beim Speichern neu. Nach einer Änderung an `bun.lock` reicht ein Neustart (`docker compose restart app`); nach einer Änderung an `deploy/dev/` oder einer neuen Bun-Version baut `docker compose up --build` den Container neu. Den Einrichtungscode für das erste Konto zeigt das Log (`docker compose logs app`).
+Compose startet PostgreSQL 19 (dasselbe Image `tristanteu/haben-db` wie im Betrieb), installiert die Abhängigkeiten, wendet die Migrationen an und startet den Dev-Server. Der Projektordner ist in den Container eingehängt; Änderungen am Code lädt der Dev-Server beim Speichern neu. Nach einer Änderung an `bun.lock` reicht ein Neustart (`docker compose restart app`); nach einer Änderung an `deploy/dev/` oder einer neuen Bun-Version baut `docker compose up --build` den Container neu. Den Einrichtungscode für das erste Konto zeigt das Log (`docker compose logs app`). [Testdaten](#testdaten) statt der Einrichtung legt im laufenden Container an, mit den Schlüsseln aus dem Volume:
+
+```sh
+docker compose exec -u bun app sh -c 'set -a; . /var/lib/haben/schluessel.env; bun run dev:daten'
+```
 
 - **Schlüssel:** `BETTER_AUTH_SECRET` und `HABEN_ENCRYPTION_KEY` erzeugt der Container beim ersten Start zufällig und legt sie im Volume `daten` ab, zusammen mit den Belegen und einem heruntergeladenen ERiC. Feste Schlüssel stehen nicht im Repository.
 - **`apps/web/.env`** ist nicht nötig. Liegt sie vor, gelten ihre übrigen Werte auch im Container (etwa `ANTHROPIC_API_KEY` oder `HABEN_SETUP_CODE`); Datenbank, Adresse, Schlüssel, Belegordner und ERiC setzt `compose.yml`.
@@ -296,7 +310,7 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
 - **Abschnitte** eines langen Durchlaufs laufen parallel, jeder mit eigenem Server und eigener Datenbank: Der Durchlauf richtet sich ein und sichert den Stand am Ende mit `abzugSichern("<durchlauf>", page.context())`; jeder Abschnitt spielt ihn im `beforeAll` mit `abzugEinspielen("<durchlauf>", "<abschnitt>")` in seine Datenbank ein und meldet sich mit der zurückgegebenen Sitzung an (`durchlaufSeite(browser, sitzung)`). Ein Abschnitt steht in `DURCHLAEUFE` und mit seinem Durchlauf in `ABZUG_AUS` und im selben Teil; so sind `belege-steuern` und `rechnungen` in parallele Abschnitte `belege-steuern-*.spec.ts` und `rechnungen-*.spec.ts` geteilt. Innerhalb eines Abschnitts bleibt die Reihenfolge seriell.
 - **`ohne-daten`** für Tests, die keine Daten brauchen.
 
-Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
+Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist (`aufgeklappt`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
@@ -306,7 +320,7 @@ In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 - **`e2e-teil`:** Parallel zu `e2e-vorlauf` laufen vier unabhängige Teile in `e2e-teil` (`belege-steuern`, `rechnungen`, `gmbh`, `importe`).
 - **`e2e-mit-daten`:** Nach `e2e-vorlauf` starten die drei `e2e-mit-daten`-Jobs (`mit-daten`, `mit-daten-2`, `mit-daten-3`) mit Build und Abzug aus `e2e-vorlauf` (`E2E_ABZUG=1`, ohne zweiten Build und ohne `app.spec.ts`).
 
-`E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles.
+`E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
 `e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit `e2e-abzug`) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
@@ -342,7 +356,7 @@ Trigger und Funktionen (Festschreibung, Versionierung, Audit-Log) kann drizzle-k
 cd apps/web && bun --bun drizzle-kit generate --custom --name=mein_trigger
 ```
 
-Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain` oder `seals`, auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen.
+Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain` oder `seals`, auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen. Ausführen darf eine neue Funktion zunächst [jede Rolle (`PUBLIC`)](https://www.postgresql.org/docs/18/ddl-priv.html#DDL-PRIV-DEFAULT); eine Triggerfunktion mit `SECURITY DEFINER` bekommt deshalb `REVOKE EXECUTE … FROM PUBLIC` dazu (wie in `0475_triggerfunktionen_ohne_public.sql`), sonst meldet die Prüfung der Sperren sie.
 
 Ändert eine Migration Trigger, `haben_*`-Funktionen, Erweiterungen oder den Standardwert einer Spalte in einer Tabelle, die in ein Siegel eingeht (auch mit einer neuen Spalte), oder in `audit_log`, `audit_chain` oder `seals`, muss auch der ausgelieferte Sollbestand zur [Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) aktualisiert werden. `TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun apps/web/src/server/db/write-trigger-inventory.ts` erzeugt ihn ausschließlich aus einer dafür neu angelegten und frisch migrierten Testdatenbank. Der Test `apps/web/src/server/db/trigger-inventory.test.ts` schlägt fehl, solange `trigger-inventory.json` daneben abweicht. Zeilensicherheit, Policies und Regeln in `public` meldet die Prüfung immer; eine Migration legt keine an. Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie. Erzeuge den Sollbestand auch beim Wechsel der PostgreSQL-Hauptversion neu, weil sich die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung ändern kann und der Sollbestand die eingebauten Funktionen dieser Version enthält, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
 

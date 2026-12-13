@@ -62,6 +62,9 @@ describe("Modulgrenzen", () => {
     expect(lint("db/actor.ts", `import { post } from "../modules/buchhaltung/index.ts";`)).toHaveLength(1);
     expect(lint("scheduler.ts", `import { runReminders } from "./modules/mail/index.ts";`)).toEqual([]);
     expect(lint("plugins/scheduler.ts", `import { startScheduler } from "../scheduler.ts";`)).toEqual([]);
+    // Die Testdaten für den Dev-Server legen über die Module an; kein Modul greift auf sie zu
+    expect(lint("testdaten/anlegen.ts", `import { createContact } from "../modules/stammdaten/index.ts";`)).toEqual([]);
+    expect(lint("modules/stammdaten/contacts.ts", `import { testdatenAnlegen } from "../../testdaten/anlegen.ts";`)).toHaveLength(1);
     // Infrastruktur untereinander bleibt frei
     expect(lint("middleware.ts", `import { auth } from "./auth.ts";`)).toEqual([]);
   });

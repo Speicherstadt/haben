@@ -24,7 +24,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
-import { gehe } from "./warten.ts";
+import { aufgeklappt, gehe } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -282,6 +282,22 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await expect(page.getByText("Belege per E-Mail: Server nicht erreichbar.")).toBeVisible();
 });
 
+test("Belege per E-Mail: Microsoft 365 braucht zuerst den Versand über Microsoft 365", async () => {
+  await go("/einstellungen?bereich=email");
+  const card = page.getByRole("form", { name: "Belege per E-Mail" });
+  await card.getByLabel("Zugang", { exact: true }).selectOption("graph");
+  // Statt Server und Passwort nur die Adresse des Postfachs
+  await expect(card.getByLabel("IMAP-Server")).toHaveCount(0);
+  await expect(card.getByRole("status")).toContainText("Richte zuerst unter E-Mail-Versand den Versand über Microsoft 365 ein.");
+  await card.getByLabel("Postfach", { exact: true }).fill("rechnungen@mustermann.example");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  // Der Fehler des letzten Abrufs aus dem Test davor steht ebenfalls als Meldung in der Karte
+  await expect(card.getByRole("alert").filter({ hasText: "Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand." })).toBeVisible();
+  // Zurück zu IMAP: die Felder für Server und Passwort sind wieder da
+  await card.getByLabel("Zugang", { exact: true }).selectOption("imap");
+  await expect(card.getByLabel("IMAP-Server")).toBeVisible();
+});
+
 test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel wird abgelehnt", async () => {
   await go("/bank");
   // Ohne Zugang zu Enable Banking steht der Weg im Dialog ausgegraut, mit Grund und Link zu den Einstellungen (#1951)
@@ -296,8 +312,22 @@ test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel w
   // Der Link im Grund führt zur Einrichtung
   await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
 
-  await page.waitForURL("**/einstellungen?bereich=bank");
+  await expect(wie).not.toBeVisible();
   const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  // Nach dem Verblassen funktioniert derselbe Weg erneut, auch wenn die Karte wieder eingeklappt wurde
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
+  await expect(card.getByLabel("Application ID")).not.toBeVisible();
+  await kontoVerbinden(page, "Bank hinzufügen");
+  await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
+  await expect(wie).not.toBeVisible();
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  // Die Redirect URL steht in der Erklärung hinter dem Fragezeichen
+  await card.getByRole("button", { name: "Was ist der automatische Kontoabruf?" }).click();
   await expect(card.getByText("/api/bank/callback")).toBeVisible();
   // Die Application ID kommt aus dem Dateinamen der .pem
   await card
@@ -313,6 +343,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
   try {
     await go("/einstellungen?bereich=bank");
     const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     await card.getByLabel("Privater Schlüssel (.pem)").setInputFiles({
       name: "0b7c3f1e-1234-4abc-9def-0123456789ab.pem",
@@ -374,6 +405,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
 
     // Zugang wieder entfernen, damit die folgenden Tests die Bankseite wie zuvor sehen
     await go("/einstellungen?bereich=bank");
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     await card.getByRole("button", { name: "Entfernen" }).click();
     await bestaetigen(page, "Entfernen");
     await expect(card.getByLabel("Privater Schlüssel (.pem)")).toBeVisible();
@@ -933,6 +965,25 @@ test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag, die Karte sa
   await expect(karte.getByRole("button", { name: "Abgabe vermerken", exact: true })).toHaveCount(0);
 });
 
+test("Jahreserklärung: die gesperrte Karte „In Mein ELSTER eintragen“ zählt die Warnungen und springt per Tastatur zur ersten", async () => {
+  // Im laufenden Jahr sperrt mindestens das Jahresende die Einkommensteuer
+  const jahr = currentYear();
+  await go(`/jahreserklaerung/${jahr}`);
+  const est = page.locator("#est");
+  const karte = est.getByRole("region", { name: /in Mein ELSTER$/ });
+  await expect(karte.getByRole("button", { name: "Werte für Mein ELSTER kopieren" })).toHaveAccessibleDescription(
+    /^Gesperrt wegen (einer Warnung|\d+ Warnungen)\./,
+  );
+  const link = karte.getByRole("link", { name: /^Zu(r| den) Warnung/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  // Ziel ist die erste Warnung derselben Erklärung, nicht die einer anderen
+  const ziel = est.locator("#est-warnung");
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toBeInViewport();
+  await expect(ziel).toContainText("Warnung:");
+});
+
 test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine offene Karte, Senden über ERiC zugeklappt (#2114)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
@@ -1049,6 +1100,8 @@ test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997
     .last();
   await expect(erfassen).toBeVisible({ timeout: 15_000 });
   await erfassen.locator("summary").first().click();
+  // Der Knopf zum Speichern steht unten im Block, im Teil, den das Aufgleiten zuletzt freigibt (#3001)
+  await aufgeklappt(erfassen);
   await erfassen.getByLabel("Steuerpflichtiger Gewinn / Verlust (gewinn)").fill("1.234,56");
   // Ein nicht lesbarer Wert: Meldung am Feld, Fokus dort, nichts gespeichert, die Eingaben bleiben (#1270)
   const ausgaben = erfassen.getByLabel("Summe der Betriebsausgaben (ausgaben)");

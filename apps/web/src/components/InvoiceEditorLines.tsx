@@ -1,13 +1,5 @@
-import {
-  BELEG_PLATZHALTER,
-  continuesQuoteBlock,
-  discountedLineAmount,
-  formatCurrency,
-  formatPercent,
-  lineSubtotals,
-  type PriceMode,
-  type TaxBreakdown,
-} from "@haben/core";
+import { continuesQuoteBlock, discountedLineAmount, formatCurrency, formatPercent, lineSubtotals, type PriceMode, type TaxBreakdown } from "@haben/core";
+import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
@@ -17,11 +9,12 @@ import { ABSCHNITT_ID } from "./invoice-editor-abschnitte.ts";
 import { Segmented } from "./Segmented.tsx";
 import { EditorLineRow } from "./InvoiceEditorLineRow.tsx";
 import { AddButton } from "./AddButton.tsx";
+import { BelegText, PLATZHALTER_HINWEIS } from "./BelegText.tsx";
 import { GroupedNumberingField } from "./LineLayout.tsx";
 import { RemoveButton } from "./LineHeader.tsx";
 import { LineRows } from "./LineRows.tsx";
-import { TextBlockField } from "./TextBlockField.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
+import { BELEG_NAMEN, belegPlatzhalter } from "./beleg-platzhalter-werte.ts";
 
 // Karte „Positionen“: Einleitung, je Zeile eine Position, Gesamtrabatt und Hinweis
 
@@ -97,7 +90,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
           </span>
         )}
       </div>
-      <BelegText editor={editor} art="kopf" offen={zeigt.einleitung} onOeffnen={() => oeffnen("einleitung")} />
+      <EditorText editor={editor} art="kopf" offen={zeigt.einleitung} onOeffnen={() => oeffnen("einleitung")} />
       <div className="positionen-beleg-rahmen" ref={rahmen.ref} data-breite={rahmen.step}>
         {/* Kein Spaltenkopf: Jedes Feld nennt seinen Namen darüber, wie im Beleg (#355) */}
         <SortierbarePositionen editor={editor} />
@@ -131,22 +124,7 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
           }
         />
       </div>
-      <BelegText editor={editor} art="fuss" offen={zeigt.hinweis} onOeffnen={() => oeffnen("hinweis")} />
-      {editable && (zeigt.einleitung || zeigt.hinweis) && (
-        <details className="editor-platzhalter">
-          <summary>Platzhalter für Kopf- und Fußtext</summary>
-          <dl className="platzhalter-liste">
-            {Object.entries(BELEG_PLATZHALTER).map(([key, label]) => (
-              <div key={key}>
-                <dt>
-                  <code>{`{${key}}`}</code>
-                </dt>
-                <dd>{label}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
+      <EditorText editor={editor} art="fuss" offen={zeigt.hinweis} onOeffnen={() => oeffnen("hinweis")} />
     </section>
   );
 }
@@ -195,31 +173,27 @@ function PositionenAktionen({ editor, rabatt, onRabatt }: { editor: InvoiceEdito
   );
 }
 
-/** Kopftext über den Positionen oder Fußtext unter den Summen; ohne Text ein stiller Knopf, bis er gebraucht wird */
-function BelegText({ editor, art, offen, onOeffnen }: { editor: InvoiceEditorModel; art: "kopf" | "fuss"; offen: boolean; onOeffnen: () => void }) {
+/** Kopftext oder Fußtext des Belegs mit den Feldern des Editors */
+function EditorText({ editor, art, offen, onOeffnen }: { editor: InvoiceEditorModel; art: "kopf" | "fuss"; offen: boolean; onOeffnen: () => void }) {
   const { contactId, editable, intro, note, setIntro, setNote, textBlocks, touch } = editor;
-  const name = art === "kopf" ? "Kopftext" : "Fußtext";
-  if (!offen) {
-    return (
-      <AddButton flush onClick={onOeffnen}>
-        {`${name} hinzufügen`}
-      </AddButton>
-    );
-  }
+  const { firma } = useRouteContext({ from: "/_app" });
   return (
-    <TextBlockField
-      label={art === "kopf" ? "Kopftext über den Positionen" : "Fußtext unter den Summen"}
-      kind={art}
+    <BelegText
+      art={art}
+      offen={offen}
+      onOeffnen={onOeffnen}
       hint={editable ? PLATZHALTER_HINWEIS : undefined}
       value={art === "kopf" ? intro : note}
       onChange={touch(art === "kopf" ? setIntro : setNote)}
       blocks={textBlocks}
       contactId={contactId || null}
+      placeholders={editable ? belegPlatzhalter(editor, firma) : []}
+      known={BELEG_NAMEN}
     />
   );
 }
 
-const PREISE: { value: PriceMode; label: string; name: string }[] = [
+export const PREISE: { value: PriceMode; label: string; name: string }[] = [
   { value: "netto", label: "Netto", name: "Netto, zuzüglich Umsatzsteuer: üblich zwischen Unternehmen" },
   { value: "brutto", label: "Brutto", name: "Brutto, inklusive Umsatzsteuer: Endpreise für Verbraucher" },
 ];
@@ -355,6 +329,3 @@ function SortierbarePositionen({ editor }: { editor: InvoiceEditorModel }) {
     />
   );
 }
-
-/** Am Feld selbst, damit Screenreader ihn mit Kopf- und Fußtext vorlesen; die Liste steht unter den Positionen */
-const PLATZHALTER_HINWEIS = "Platzhalter wie {nummer} oder {betrag} setzt Haben in der Vorschau und beim Festschreiben ein.";

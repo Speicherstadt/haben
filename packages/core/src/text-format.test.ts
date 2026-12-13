@@ -41,6 +41,7 @@ describe("Einfache Textformatierung", () => {
       "document.__draft__.txt",
       "https://example.org/_datei_",
       "C:\\_archiv_\\2026",
+      "(/srv/2026-*alt*)",
       "2 * 3 = 6",
       "* offen",
       "_offen",

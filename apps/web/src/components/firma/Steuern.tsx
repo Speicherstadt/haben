@@ -7,6 +7,7 @@ import type { loadCompany } from "../../server/modules/stammdaten/index.ts";
 import { DatumFeld } from "../DatumFeld.tsx";
 import { GewinnermittlungWahl } from "../GewinnermittlungWahl.tsx";
 import { Field } from "../Field.tsx";
+import { elsterHinweis } from "./ElsterLuecken.tsx";
 
 type Firma = Awaited<ReturnType<typeof loadCompany>>;
 type Sperren = Awaited<ReturnType<typeof getCompany>>["locks"];
@@ -42,6 +43,7 @@ export function Steuern({
   ustId,
   regel,
   error,
+  elsterLeer,
 }: {
   company: Firma;
   locks: Sperren;
@@ -51,6 +53,8 @@ export function Steuern({
   ustId: { wert: string; onWert: SteuernummerFelder["onSteuernummer"]; fehler: string | undefined };
   regel: Regelbesteuerung;
   error: Fehler;
+  /** Das Feld braucht ELSTER und ist leer (useLeereElsterFelder) */
+  elsterLeer: (name: string) => boolean;
 }) {
   const gesellschaft = isKapitalgesellschaft(rechtsform);
   const { erkannt } = nummer;
@@ -58,7 +62,11 @@ export function Steuern({
     <section className="form-section" aria-labelledby="company-tax">
       <h3 id="company-tax">Steuern</h3>
       <div className="form-row cols-2">
-        <Field label="Steuernummer" hint="Wie auf dem Bescheid oder 13-stellig wie in ELSTER" error={nummer.fehler}>
+        <Field
+          label="Steuernummer"
+          hint={elsterHinweis(elsterLeer("steuernummer"), "Wie auf dem Bescheid oder 13-stellig wie in ELSTER")}
+          error={nummer.fehler}
+        >
           {(control) => (
             <input
               {...control}
@@ -144,7 +152,7 @@ export function Steuern({
       <GewinnermittlungWahl company={company} />
       {!bilanziert(rechtsform) && (
         <div className="form-row cols-2">
-          <Field label="Einkunftsart" hint="Für die Einkommensteuer und gegebenenfalls die Anlage EÜR">
+          <Field label="Einkunftsart" hint={elsterHinweis(elsterLeer("einkunftsart"), "Für die Einkommensteuer und gegebenenfalls die Anlage EÜR")}>
             {(control) => (
               <select
                 key={rechtsform === "ek" ? "ek" : "normal"}

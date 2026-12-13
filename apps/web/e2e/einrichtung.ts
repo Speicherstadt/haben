@@ -3,7 +3,7 @@ import { type Browser, expect, type Locator, type Page } from "@playwright/test"
 import { footerAction } from "./pick-option.ts";
 import { day, USER, vorschauAnheften } from "./daten.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
+import { aufgeklappt, gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Was die Durchläufe app.spec.ts, rechnungen.spec.ts und belege-steuern.spec.ts gemeinsam brauchen (e2e/durchlaeufe.ts):
@@ -203,13 +203,15 @@ export async function neuenLieferantenOeffnen(page: Page, text?: string): Promis
   await footerAction(page, text === undefined ? /neuen Lieferanten anlegen/i : `„${text}“ als neuen Lieferanten anlegen`).click();
 }
 
-/** Klappt „Weitere Angaben“ am Beleg (USt-IdNr., Fällig am, Leistung, Währung, Notiz) oder am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind */
+/**
+ * Klappt „Steuer und Währung“ am Beleg (USt-IdNr., Währung, Vorsteueranteil; ein Abschnitt im Accordion unter den
+ * Positionen) oder „Weitere Angaben“ am Kontakt (DATEV-Konten, Skonto, …) auf, wenn sie zu sind
+ */
 export async function weitereAngabenOeffnen(page: Page): Promise<void> {
-  const bereich = page.locator("details.weitere-angaben");
-  if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
+  const bereich = page.locator("details.weitere-angaben, details:has(> summary > #steuer-und-waehrung)");
   // Nur die eigene Überschrift: Darin steht etwa „Abweichend je Steuersatz“ mit eigenem <summary>
-  await bereich.locator(":scope > summary").click();
-  await expect(bereich).toHaveJSProperty("open", true);
+  if (!(await bereich.evaluate((el) => (el as HTMLDetailsElement).open))) await bereich.locator(":scope > summary").click();
+  await aufgeklappt(bereich);
 }
 
 /** Klappt „Fristen und Zeitraum ändern“ auf der Voranmeldung (Voranmeldungszeitraum, Dauerfristverlängerung) auf, wenn sie zu sind */
@@ -217,10 +219,9 @@ export async function fristenOeffnen(page: Page): Promise<void> {
   // Erst nach der Hydration klicken, sonst klappt React den Bereich danach wieder zu
   await warteAufHydrierung(page);
   const bereich = page.locator('section[aria-labelledby="ust-fristen"] > details');
-  if (await bereich.evaluate((el) => (el as HTMLDetailsElement).open)) return;
   // Nur die eigene Zeile: Die Dauerfristverlängerung darin hat ohne ERiC ihr eigenes „Über ERiC senden“ (#2114)
-  await bereich.locator(":scope > summary").click();
-  await expect(bereich).toHaveJSProperty("open", true);
+  if (!(await bereich.evaluate((el) => (el as HTMLDetailsElement).open))) await bereich.locator(":scope > summary").click();
+  await aufgeklappt(bereich);
 }
 
 /** Über die Schnellsuche (Strg+K) zum Treffer, ohne Neuladen: der Wechsel zwischen zwei Einträgen derselben Art, ohne dass der Browser die Seite neu lädt */
@@ -263,13 +264,16 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
   await expect(page.getByText(`${rechnung.gross} €`).first()).toBeVisible();
 }
 
-/** Bankseite: ein Punkt im Menü „Konto verbinden“ (#1951), etwa „Konto ohne Abruf anlegen“ oder „Bank hinzufügen“ */
+/** Unter Verbindungen einen Punkt im Menü „Konten hinzufügen“ wählen. */
 export async function kontoVerbinden(page: Page, punkt: string): Promise<void> {
-  await page.getByRole("button", { name: "Konto verbinden" }).click();
-  await page.getByRole("menu", { name: "Konto verbinden" }).getByRole("menuitem", { name: punkt }).click();
+  const adresse = new URL(page.url());
+  if (adresse.pathname !== "/einstellungen" || adresse.searchParams.get("bereich") !== "bank") await gehe(page, "/einstellungen?bereich=bank");
+  const name = "Konten hinzufügen";
+  await page.getByRole("button", { name }).click();
+  await page.getByRole("menu", { name }).getByRole("menuitem", { name: punkt }).click();
 }
 
-/** Bankseite: „Bank hinzufügen“ und im Dialog „Wie verbinden?“ einen Weg, etwa „FinTS (PIN/TAN)“ */
+/** Verbindungen: „Bank hinzufügen“ und im Dialog „Wie verbinden?“ einen Weg, etwa „FinTS (PIN/TAN)“ */
 export async function bankVerbinden(page: Page, weg: string): Promise<void> {
   await kontoVerbinden(page, "Bank hinzufügen");
   const dialog = page.getByRole("dialog", { name: "Wie verbinden?" });
@@ -287,6 +291,7 @@ export async function bestaetigen(page: Page, aktion: string): Promise<void> {
  * Original, Duplizieren, neu Auslesen und Löschen
  */
 export async function belegMenue(page: Page, punkt: string): Promise<void> {
+  await warteAufHydrierung(page);
   await page.locator(".page-head, .action-bar").getByRole("button", { name: "Weitere Aktionen" }).filter({ visible: true }).click();
   await page.getByRole("menuitem", { name: punkt, exact: true }).click();
 }

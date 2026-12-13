@@ -1,3 +1,4 @@
+import { gehe } from "./warten.ts";
 import { FORM43 } from "@haben/core";
 import { expect, test, type Locator } from "@playwright/test";
 import { SESSION, YEAR } from "./daten.ts";
@@ -51,7 +52,7 @@ test("BWA: Warum? erklärt die Abweichung zum Vorjahr nach Kontakt", async ({ pa
 });
 
 test("BWA: freier Zeitraum von–bis", async ({ page }) => {
-  await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
+  await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
   await page.getByLabel("Zeitraum", { exact: true }).selectOption("frei");
   const form = page.getByRole("form", { name: "Freier Zeitraum" });
   await form.getByLabel("Von").fill(`${YEAR}-03-01`);

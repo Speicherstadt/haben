@@ -4,7 +4,7 @@ import { Icon } from "./Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
 
 // Bausteine der Linie über einer Position (#355): Griff, Nummer, Zusatz und am Ende Menü und Mülleimer. Rechnung und
-// Angebot nutzen sie, Beleg und Dauerbeleg sollen folgen; das Aussehen steht in DESIGN.md unter „Positionen“
+// Angebot und der Eingangsbeleg nutzen sie, der Dauerbeleg soll folgen; das Aussehen steht in DESIGN.md unter „Positionen“
 
 /**
  * Nummer der Position wie die Spalte „Pos.“ auf dem Blatt (3, im Angebot 1a, gegliedert 2.1); vorgelesen nennt sie der Griff.
@@ -41,8 +41,9 @@ export function LineHeader(props: { griff: ReactNode; nummer?: string | null; po
  * der Liste (⋯ oder Mülleimer einer Linie), sonst der danach (docs/barrierefreiheit.md: das nächste sinnvolle Element)
  */
 function fokusNachEntfernen(knopf: HTMLElement, danach?: () => HTMLElement | null | undefined): () => void {
-  const zeile = knopf.closest(".line-row");
-  const liste = knopf.closest(".positionen-beleg-rahmen") ?? document;
+  const zeile = knopf.closest(".line-row, .position-row");
+  // Rechnung und Angebot (.positionen-beleg-rahmen), Eingangsbeleg (.positionen)
+  const liste = knopf.closest(".positionen-beleg-rahmen, .positionen") ?? document;
   const knoepfe = [...liste.querySelectorAll<HTMLElement>(".line-header button, .line-row > .btn-danger")].filter((b) => b !== knopf && !zeile?.contains(b));
   const davor = knoepfe.filter((b) => b.compareDocumentPosition(knopf) & Node.DOCUMENT_POSITION_FOLLOWING);
   const kandidaten = [...davor.reverse(), ...knoepfe.filter((b) => !davor.includes(b))];
