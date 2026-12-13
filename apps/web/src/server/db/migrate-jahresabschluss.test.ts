@@ -87,4 +87,25 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
       expect((await status()).filter((c) => !c.intact).map((c) => c.year)).toEqual([2022, 2024, 2025]);
     });
   });
+
+  it.each(["2026-01-01", "2026-12-31"])("erkennt an der Buchung vom %s einen Nachtrag in einer später eingeführten Spalte", async (datum) => {
+    await rolledBack(sql, async (tx) => {
+      await tx`select haben_migration_begin()`;
+      await tx`alter table journal_lines add column vermerk text`;
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_journal_entries_2',
+        '{"tabelle":"journal_entries", "teile":[{"tabelle":"journal_lines","fk":"entry_id","reihenfolge":["id"]}]}') as q`;
+      await tx.unsafe(neu!.q);
+      await tx`select haben_seal_format('journal_entries', 'haben_doc_journal_entries_2')`;
+      await tx`select haben_migration_check()`;
+      const intakt = () => tx`select c.year from year_closings c cross join lateral haben_year_digest(c.year) d
+        where c.entries = d.entries and c.digest = d.digest order by c.year`;
+      expect(await intakt()).toEqual([{ year: 2023 }, { year: 2025 }, { year: 2026 }]);
+      await tamper(
+        tx,
+        () => tx`update journal_lines set vermerk = 'Nachtrag'
+        where entry_id = (select id from journal_entries where date = ${datum}) and account = '6300'`,
+      );
+      expect(await intakt()).toEqual([{ year: 2023 }, { year: 2025 }]);
+    });
+  });
 });
