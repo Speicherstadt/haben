@@ -43,6 +43,8 @@ const ANSWER: Extraction = {
   keinBeleg: false,
   // Die Rechnung kündigt keine Zahlung an und nennt keine Vertragsnummer; so setzt das Schema beide Felder (#3007)
   kuenftigeForderung: false,
+  // Kein Abschlag, sondern eine abgerechnete Leistung; das Schema setzt das Feld ohne Angabe auf false (#3011)
+  abschlagszahlung: false,
   vertragsnummer: [],
 };
 
@@ -428,10 +430,11 @@ describe("Antwort ohne strukturierte Ausgabe lesen", () => {
 
   // #3007: Eine Antwort, die vor der Beleg-Einordnung gültig war, bleibt gültig und gilt als Beleg
   it("nimmt eine Antwort ohne die Felder zum Belegcharakter an", () => {
-    const { keinBeleg: _keinBeleg, kuenftigeForderung: _kuenftig, vertragsnummer: _vertrag, ...withoutEinordnung } = ANSWER;
+    const { keinBeleg: _keinBeleg, kuenftigeForderung: _kuenftig, abschlagszahlung: _abschlag, vertragsnummer: _vertrag, ...withoutEinordnung } = ANSWER;
     const parsed = parseExtraction(JSON.stringify(withoutEinordnung));
     expect(parsed.keinBeleg).toBe(false);
     expect(parsed.kuenftigeForderung).toBe(false);
+    expect(parsed.abschlagszahlung).toBe(false);
     expect(parsed.vertragsnummer).toEqual([]);
     expect(parsed).toEqual(ANSWER);
   });

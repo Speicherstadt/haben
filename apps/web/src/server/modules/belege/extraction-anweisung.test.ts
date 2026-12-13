@@ -47,4 +47,13 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
       "nennt er ein Entgelt, aber keine Steuer (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer false, ohne sie true",
     );
   });
+
+  it("die Abschlagszahlung wird eigens abgefragt, weil der Hinweis am Beleg daran hängt (B3 zu #3011)", () => {
+    // Der reale Fall meldet keine künftige Forderung: Der Abschlagsplan mit Entgelt und Steuer ist die Rechnung über die
+    // Abschläge. Ohne eigene Beobachtung hätte der Hinweis „keine abgerechnete Leistung“ keine Grundlage in der Antwort.
+    expect(EXTRACTION_INSTRUCTIONS).toContain(
+      "Setze abschlagszahlung auf true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt",
+    );
+    expect(EXTRACTION_INSTRUCTIONS).toContain("abschlagszahlung trägt nur den Hinweis am Beleg und ändert die Einordnung nicht");
+  });
 });

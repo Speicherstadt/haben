@@ -86,6 +86,37 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "2026-0815", angekuendigterAbschlag: true });
   });
 
+  it("ein Abschlagsplan mit ausgewiesener Steuer bleibt ein Beleg und trägt den Hinweis (B3 zu #3011)", () => {
+    // Das Willkommensschreiben des Versorgers beziffert den ersten Abschlag mit 19 % USt. und druckt eine Rechnungsnummer;
+    // die Auslesung meldet deshalb keine künftige Forderung (er ist die Rechnung über die Abschläge), und der Beleg bleibt
+    // einer. Abgerechnet ist trotzdem nichts: der Hinweis gehört an den Beleg, zusätzlich zur Einordnung.
+    const einordnung = belegEinordnung({
+      keinBeleg: false,
+      kuenftigeForderung: false,
+      abschlagszahlung: true,
+      rechnungsnummer: "2026-0815",
+      vertragsnummer: ["731 908 244"],
+    });
+    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "2026-0815", angekuendigterAbschlag: true });
+  });
+
+  it("eine Rechnung über eine erbrachte Leistung trägt den Hinweis nicht", () => {
+    // Gegenprobe zum Abschlagsplan: Strom-Jahresrechnung mit Verbrauch, also abgerechnete Leistung
+    const einordnung = belegEinordnung({
+      kuenftigeForderung: false,
+      abschlagszahlung: false,
+      rechnungsnummer: "2026-0815",
+      vertragsnummer: ["731 908 244"],
+    });
+    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "2026-0815", angekuendigterAbschlag: false });
+  });
+
+  it("eine Beilage ohne Rechnungsnummer bekommt den Hinweis nicht, auch mit Abschlagszahlung", () => {
+    // „Kein Beleg?“ sagt es schon; der Hinweis am Beleg wäre dort nur eine zweite Meldung zum selben Punkt
+    const einordnung = belegEinordnung({ keinBeleg: true, kuenftigeForderung: false, abschlagszahlung: true });
+    expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
+  });
+
   it("eine Abschlagsrechnung, deren Betrag die KI als künftige Forderung meldet, gilt wie ein Anschreiben", () => {
     // Dieselbe Antwort wie bei der Vertragsbestätigung (kein-beleg.test.ts): künftige Forderung, Kundennummer als
     // Rechnungsnummer, Rechnungsdatum. Ein Merkmal, das nur die Rechnung trägt, gibt die Antwort nicht her; ohne eines

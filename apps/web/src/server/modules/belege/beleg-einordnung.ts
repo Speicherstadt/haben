@@ -24,6 +24,12 @@ export const belegEinordnungSchema = {
     .describe(
       "true, wenn der genannte Betrag erst künftig fällig wird (Abschlag, Rate, Vorschreibung, Vorauszahlung) und das Dokument keine Leistung abrechnet: Vertragsbestätigung, Willkommensschreiben; sonst false",
     ),
+  abschlagszahlung: z
+    .boolean()
+    .default(false)
+    .describe(
+      "true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt, auch als Abschlagsplan mit ausgewiesener Steuer oder als Anschreiben zum ersten Abschlag; false, wenn es eine erbrachte Leistung abrechnet oder eine Ratenzahlung über eine erbrachte Lieferung ist",
+    ),
   vertragsnummer: z
     .array(z.string())
     .default([])
@@ -39,6 +45,8 @@ export const ABSCHLAG_HINWEIS = "Angekündigter Abschlag, keine abgerechnete Lei
 type Angaben = {
   keinBeleg?: boolean;
   kuenftigeForderung?: boolean;
+  /** Abschlag oder Vorauszahlung auf eine noch nicht erbrachte Leistung (#3011); ältere Antworten ohne das Feld */
+  abschlagszahlung?: boolean;
   /** Liste seit #3011; ältere Antworten trugen eine einzelne Nummer als Zeichenkette */
   vertragsnummer?: readonly string[] | string | null;
   rechnungsnummer?: string | null;
@@ -58,6 +66,10 @@ const nummernAus = (feld: Angaben["vertragsnummer"]) =>
  * Rechnungsnummer: verglichen wird die ganze Nummer, nicht ihr Anfang. Sie fällt weg, sobald das Dokument kein Beleg
  * ist — einem echten Beleg die Nummer zu nehmen brächte die Dublettenwarnung zum Schweigen. Ein Beleg, der eine
  * Rechnungsnummer trägt und trotzdem nichts abrechnet, bekommt den Hinweis `angekuendigterAbschlag` (#3011).
+ *
+ * Der Hinweis hängt an der Abschlagszahlung, nicht an der Einordnung: Ein Abschlagsplan mit Entgelt und ausgewiesener
+ * Steuer ist die Rechnung über die Abschläge (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV) und meldet deshalb keine künftige
+ * Forderung, rechnet aber ebenfalls keine Leistung ab. Er bleibt ein Beleg und trägt den Hinweis trotzdem (B3 zu #3011).
  */
 export function belegEinordnung(extraction: Angaben): {
   keinBeleg: boolean;
@@ -73,6 +85,6 @@ export function belegEinordnung(extraction: Angaben): {
     keinBeleg,
     rechnungsnummer: nurVertragsnummer && keinBeleg ? "" : rechnungsnummer,
     // Eine angekündigte Zahlung mit eigener Rechnungsnummer bleibt ein Beleg, der Nutzer entscheidet
-    angekuendigterAbschlag: extraction.kuenftigeForderung === true && !keinBeleg,
+    angekuendigterAbschlag: !keinBeleg && (extraction.kuenftigeForderung === true || extraction.abschlagszahlung === true),
   };
 }

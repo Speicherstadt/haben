@@ -177,6 +177,30 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(ankuendigung.kategorien).toEqual(["edv"]);
   });
 
+  it("ein Abschlagsplan mit ausgewiesener Steuer bleibt Beleg und trägt den Hinweis zusätzlich (B3 zu #3011)", async () => {
+    await firma();
+    // Der reale Fall: Das Willkommensschreiben beziffert den ersten Abschlag mit Entgelt und 19 % USt., die Auslesung
+    // meldet deshalb keine künftige Forderung und erfasst das Schreiben als Beleg. Der Hinweis sagt zusätzlich, dass
+    // darin keine Leistung abgerechnet ist; der Satz der KI bleibt daneben stehen, er erklärt die Einordnung.
+    const plan = await hochladen(
+      {
+        ...antwort(false, "Willkommensschreiben mit Abschlagsplan; der Abschlag ist als Entgelt mit 19 % USt. ausgewiesen, daher als Beleg erfasst."),
+        kuenftigeForderung: false,
+        abschlagszahlung: true,
+        rechnungsnummer: "2026-0815",
+        vertragsnummer: ["042 771 088"],
+      },
+      "abschlagsplan.jpg",
+    );
+
+    expect(plan.keinBeleg).toBe(false);
+    expect(plan.rechnungsnummer).toBe("2026-0815");
+    expect(plan.brutto).toBe(11_900);
+    expect(plan.hinweis).toBe(
+      "Angekündigter Abschlag, keine abgerechnete Leistung. · Willkommensschreiben mit Abschlagsplan; der Abschlag ist als Entgelt mit 19 % USt. ausgewiesen, daher als Beleg erfasst.",
+    );
+  });
+
   it("der Mietvertrag ohne jeden Betrag bleibt kein Beleg (#3007, Gegenprobe)", async () => {
     await firma();
     const mietvertrag = await hochladen({ ...antwort(true, "Mietvertrag ohne Beträge."), betraege: [], brutto: null }, "mietvertrag.jpg");
