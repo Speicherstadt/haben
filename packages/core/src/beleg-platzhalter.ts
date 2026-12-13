@@ -15,6 +15,7 @@ export const BELEG_PLATZHALTER = {
   gueltig: { label: "Gültig bis", group: "Beleg", description: "nur im Angebot" },
   leistungszeitraum: { label: "Leistungszeitraum", group: "Beleg", description: "oder Leistungsdatum, leer ohne Angabe" },
   kunde: { label: "Name des Kunden", group: "Kunde und Firma" },
+  ansprechpartner: { label: "Ansprechpartner beim Kunden", group: "Kunde und Firma", description: "leer ohne gewählte Person" },
   firma: { label: "Dein Firmenname", group: "Kunde und Firma" },
   // Das Zahlungskonto des Belegs (#1888), ohne Auswahl der Standard aus den Firmendaten (rechnungen/beleg-platzhalter.ts, doc.seller)
   iban: { label: "IBAN", group: "Bankverbindung", description: "des gewählten Zahlungskontos, sonst aus den Firmendaten" },
@@ -22,6 +23,13 @@ export const BELEG_PLATZHALTER = {
 } as const satisfies PlaceholderCatalog;
 
 export type BelegPlatzhalter = keyof typeof BELEG_PLATZHALTER;
+
+/** Mahnungen kennen im Belegtext nur den Ansprechpartner der Rechnung. */
+export const MAHNUNG_PLATZHALTER = { ansprechpartner: BELEG_PLATZHALTER.ansprechpartner } as const;
+
+export function mahnText(text: string, ansprechpartner: string): string {
+  return text.replaceAll("{ansprechpartner}", () => ansprechpartner);
+}
 
 /** Was in einer Rechnung gilt: alles außer {gueltig}, das dort leer bliebe */
 export const RECHNUNG_PLATZHALTER = pickPlaceholders(

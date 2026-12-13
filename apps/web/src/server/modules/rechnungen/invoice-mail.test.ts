@@ -154,6 +154,59 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect((await invoiceMail.invoiceMailDraft(xr)).to).toBe("buchhaltung@nordwerk.example");
   });
 
+  it.each([
+    { language: "de", name: "Mara Beispiel" },
+    { language: "de", name: "" },
+    { language: "en", name: "Mara Beispiel" },
+  ] as const)("setzt {ansprechpartner} aus dem Beleg ein, auch in der Mahnung: $language „$name“", async ({ language, name }) => {
+    const quotes = await import("./quotes.ts");
+    const person = await contactPersons.createContactPerson(actor, contactId, { name: "Mara Beispiel", email: "", telefon: "", funktion: "" });
+    const data = {
+      contactId,
+      contactPersonId: name ? person : null,
+      language,
+      issueDate: "2026-09-01",
+      serviceFrom: null,
+      serviceTo: null,
+      intro: "Hallo {ansprechpartner}!",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 100_000, taxRate: 1900 as const }],
+    };
+    const vorlage = { subject: "Für {ansprechpartner}", body: data.intro };
+    await mail.saveMailSettings(actor, {
+      ...settings,
+      templates: { [`rechnung:${language}`]: vorlage, [`angebot:${language}`]: vorlage, "mahnung:de": vorlage },
+    });
+    const draft = await invoices.createDraft(actor, { ...data, paymentTermDays: 14, format: "zugferd" });
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const angebot = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, { ...data, validUntil: "2026-09-30" })).id);
+    await contactPersons.updateContactPerson(actor, person, { name: "Mara Neuername" });
+    expect((await dunning.dunningDraft(rechnung.id, "2026-10-15"))?.invoice.ansprechpartner).toBe(name);
+    const eingabe = {
+      invoiceId: rechnung.id,
+      level: 1 as const,
+      dueDate: "2026-10-25",
+      fee: 0,
+      flatFee: false,
+      interest: null,
+      intro: data.intro,
+      closing: "An {ansprechpartner}.",
+    };
+    if (!name) {
+      const leer = { ...eingabe, intro: "{ansprechpartner}" };
+      await expect(dunning.createDunning(actor, leer, "2026-10-15")).rejects.toThrow(/Einleitung/);
+      await expect(dunning.dunningDraftPdf(leer, "2026-10-15")).rejects.toThrow(/Einleitung/);
+    }
+    const mahnung = await dunning.createDunning(actor, eingabe, "2026-10-15");
+    const body = `Hallo ${name}!`;
+    for (const brief of [rechnung, angebot, mahnung]) expect(brief.intro).toBe(body);
+    expect(mahnung.closing).toBe(`An ${name}.`);
+    const erwartet = { subject: `Für ${name}`, body };
+    expect(await invoiceMail.invoiceMailDraft(rechnung.id)).toMatchObject(erwartet);
+    expect(await invoiceMail.quoteMailDraft(angebot.id)).toMatchObject(erwartet);
+    expect(await invoiceMail.dunningMailDraft(mahnung.id)).toMatchObject(erwartet);
+  });
+
   it("schickt die Kopie an den Ansprechpartner nur mit Haken (#912)", async () => {
     const person = await contactPersons.createContactPerson(actor, contactId, {
       name: "Mara Beispiel",

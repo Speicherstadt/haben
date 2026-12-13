@@ -23,7 +23,7 @@ import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachmen
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
 import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
-import { fillTemplate } from "./beleg-platzhalter.ts";
+import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 
@@ -138,7 +138,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
       betrag,
       faellig: t.date(invoice.dueDate),
       zahlbar: zahlbar ? `, payable by ${t.date(invoice.dueDate)}${discounts ? ` without deduction${discounts}` : ""}` : "",
-      kunde: (invoice.buyer as { name?: string } | null)?.name ?? "",
+      ...kundenNamen(invoice.buyer),
       firma,
     };
   }
@@ -149,7 +149,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
     betrag,
     faellig: germanDate(invoice.dueDate),
     zahlbar: zahlbar ? `, zahlbar bis zum ${germanDate(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
-    kunde: (invoice.buyer as { name?: string } | null)?.name ?? "",
+    ...kundenNamen(invoice.buyer),
     firma,
   };
 }
@@ -320,7 +320,7 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
       datum: t.date(quote.issueDate),
       gueltig: t.date(quote.validUntil),
       betrag,
-      kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
+      ...kundenNamen(quote.buyer),
       firma,
     };
   }
@@ -329,7 +329,7 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
     datum: germanDate(quote.issueDate),
     gueltig: germanDate(quote.validUntil),
     betrag,
-    kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
+    ...kundenNamen(quote.buyer),
     firma,
   };
 }

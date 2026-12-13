@@ -18,9 +18,9 @@ export interface PlaceholderGroup {
   items: PlaceholderItem[];
 }
 
-/** Ein Treffer der Suche nach „{“: der Platzhalter mit dem Namen seiner Gruppe */
+/** Ein Treffer der Suche nach „{“: der Platzhalter mit dem Namen seiner Gruppe, ohne ihn bei nur einer Gruppe im Feld */
 export interface PlaceholderHit extends PlaceholderItem {
-  group: string;
+  group?: string | undefined;
 }
 
 /** Gruppen aus einem Katalog, in seiner Reihenfolge; `values` sind die Werte im Beleg, ohne sie zeigt das Feld nur Namen */
@@ -33,9 +33,14 @@ export function placeholderGroups(catalog: PlaceholderCatalog, values?: Readonly
   return [...groups].map(([label, items]) => ({ label, items }));
 }
 
-/** Alle Platzhalter der Gruppen mit ihrer Gruppe, für die flache Liste nach „{“ */
-export const allPlaceholders = (groups: readonly PlaceholderGroup[]): PlaceholderHit[] =>
-  groups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })));
+/**
+ * Alle Platzhalter der Gruppen, für die flache Liste nach „{“. Die Gruppe steht nur dabei, wenn das Feld mehr als eine
+ * hat; sonst stünde an jeder Zeile dasselbe Wort.
+ */
+export function allPlaceholders(groups: readonly PlaceholderGroup[]): PlaceholderHit[] {
+  const withGroup = groups.filter((group) => group.items.length > 0).length > 1;
+  return groups.flatMap((group) => group.items.map((item) => (withGroup ? { ...item, group: group.label } : { ...item })));
+}
 
 /** Namen aller Platzhalter der Gruppen, etwa für die Prüfung auf unbekannte */
 export const placeholderKeys = (groups: readonly PlaceholderGroup[]): string[] => allPlaceholders(groups).map((item) => item.key);
