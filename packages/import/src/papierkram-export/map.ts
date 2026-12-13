@@ -61,11 +61,31 @@ function expenseDocumentStatus(status: string): string {
   }
 }
 
+function isCancelledStatus(key: string): boolean {
+  return key.includes("storn") || key === "canceled" || key === "cancelled";
+}
+
+function paymentItems(rows: PapierkramExportPaymentRow[]): ImportedPayments["items"] {
+  return rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null }));
+}
+
+/**
+ * Ein storniertes Dokument ist nicht offen, auch mit Zahlungszeilen (#3020): Papierkram führt zur Zahlung eine Stornozeile
+ * mit umgekehrtem Vorzeichen, die Summe 0 hieße sonst „nichts bezahlt“. Heben sich die Zeilen auf, bleiben sie weg: Der
+ * Stand am Stichtag (legacyOpenAt) zählte sonst jede Zeile nach dem Stichtag als Ausgleich. Eine Zahlung ohne Storno bleibt.
+ */
+function cancelledPayments(rows: PapierkramExportPaymentRow[]): ImportedPayments {
+  const cancelOut = rows.reduce((sum, row) => sum + row.amount, 0) === 0;
+  return { status: "cancelled", openAmount: ZERO, paidDate: null, items: cancelOut ? [] : paymentItems(rows) };
+}
+
 function paymentsFromRows(
   rows: PapierkramExportPaymentRow[],
   gross: Cents,
   fallback: { status: string; paid: Cents; paidDate: string | null },
 ): ImportedPayments {
+  const statusKey = fallback.status.toLowerCase();
+  if (isCancelledStatus(statusKey)) return cancelledPayments(rows);
   if (rows.length > 0) {
     const paidSigned = rows.reduce((sum, row) => sum + row.amount, 0);
     const paid = Math.abs(paidSigned);
@@ -75,10 +95,9 @@ function paymentsFromRows(
       status: open === 0 ? "balanced" : paid > 0 ? "partlyPaid" : "open",
       openAmount: open,
       paidDate: open === 0 ? last.date : null,
-      items: rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null })),
+      items: paymentItems(rows),
     };
   }
-  const statusKey = fallback.status.toLowerCase();
   if (statusKey.includes("teil") || statusKey === "partially_paid") {
     const paid = absCents(fallback.paid);
     const open: Cents = Math.max(0, absCents(gross) - paid);
@@ -86,9 +105,6 @@ function paymentsFromRows(
   }
   if (isPaidStatus(statusKey)) {
     return { status: "balanced", openAmount: ZERO, paidDate: fallback.paidDate, items: [] };
-  }
-  if (statusKey.includes("storn") || statusKey === "canceled" || statusKey === "cancelled") {
-    return { status: "cancelled", openAmount: ZERO, paidDate: null, items: [] };
   }
   return { status: "open", openAmount: absCents(gross), paidDate: null, items: [] };
 }
