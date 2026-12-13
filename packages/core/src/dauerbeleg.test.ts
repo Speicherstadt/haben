@@ -6,6 +6,7 @@ import {
   dauerbelegProbleme,
   dauerbelegSummen,
   dauerbelegText,
+  EINFUHR_NICHT_AUFTEILEN,
   faelligeTermine,
   folgeTermin,
   KLEINBETRAG_AUFTEILUNG,
@@ -359,5 +360,15 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
     expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, leer] })).toContain("Position 2: Eine Fläche gibt es nur an einem Privatanteil");
     // Ohne Fläche ist die Zeile ohne Betrag in Ordnung; sie fällt nur aus dem Beleg
     expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, { ...leer, allocation: undefined }] })).toEqual([]);
+  });
+});
+
+describe("Dauerbelege: Bescheid des Zolls steht allein (#355)", () => {
+  const vorlage = { nextDate: "2026-12-01", endDate: null, taxShown: false, kleinbetrag: false };
+  const zoll = { taxRate: 0 as const, net: 1_000, tax: 0, category: "einfuhrumsatzsteuer" as const };
+
+  it("ein reiner Bescheid geht, gemischt mit einer anderen Kategorie nicht", () => {
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [zoll] })).not.toContain(EINFUHR_NICHT_AUFTEILEN);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [zoll, { taxRate: 0, net: 10_000, tax: 0, category: "miete" }] })).toContain(EINFUHR_NICHT_AUFTEILEN);
   });
 });

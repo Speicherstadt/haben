@@ -247,3 +247,18 @@ export function kategorienDerVorlage(amounts: readonly { category: string }[], l
   const kategorien = [...new Set(amounts.map((a) => a.category).filter((k) => k !== PRIVATENTNAHME))];
   return kategorien.map((k) => label.get(k) ?? k).join(", ");
 }
+
+/**
+ * Kategorie und Satz einer neuen Position (#2274, #355): die Kategorie der letzten Position mit deren erstem freien Satz.
+ * Eine Entnahme gibt ihre Kategorie nicht weiter, die Auswahl bietet sie nicht an und die neue Position wäre unbemerkt
+ * privat; eine Entnahme nach Fläche hängt ohnehin an ihrer Position. Ist jeder Satz vergeben, kommt die Position ohne
+ * Kategorie, gewählt wird sie dann an der Position.
+ */
+export function neuePosition<Satz extends number>(
+  zeilen: readonly { taxRate: number; category?: string | null }[],
+  saetze: readonly Satz[],
+): { taxRate: Satz; category: string | null } {
+  const kategorie = zeilen.findLast((z) => z.category && z.category !== PRIVATENTNAHME)?.category ?? null;
+  const frei = kategorie ? saetze.find((r) => !satzVergeben(zeilen, r, kategorie)) : undefined;
+  return frei === undefined ? { taxRate: saetze[0]!, category: null } : { taxRate: frei, category: kategorie };
+}

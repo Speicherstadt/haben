@@ -32,7 +32,7 @@ import {
   naechsteTermine,
   nullNebenBetrag,
   satzSchonDarueber,
-  satzVergeben,
+  neuePosition,
   zeilenAusVorlage,
 } from "../lib/dauerbeleg.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
@@ -346,10 +346,8 @@ function useBetraege(initial: DauerbelegValues) {
    */
   function addRate() {
     setAmounts((prev) => {
-      const kategorie = prev.findLast((z) => !(z.flaeche && z.parentKey))?.category ?? null;
-      const frei = kategorie ? RATES.find((r) => !satzVergeben(prev, r, kategorie)) : undefined;
-      const zeile = betragszeileAus(nextKey++, frei ?? 1900, 0, 0, true, false);
-      return [...prev, { ...zeile, category: frei === undefined ? null : kategorie, zeilenKey: crypto.randomUUID() }];
+      const { taxRate, category } = neuePosition(prev, RATES);
+      return [...prev, { ...betragszeileAus(nextKey++, taxRate, 0, 0, true, false), category, zeilenKey: crypto.randomUUID() }];
     });
   }
 

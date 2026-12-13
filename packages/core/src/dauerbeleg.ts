@@ -176,6 +176,8 @@ export function dauerbelegFaellig(termin: string, tage: number): string {
 }
 
 /** Was gegen die Vorlage spricht; leere Liste = in Ordnung */
+export const EINFUHR_NICHT_AUFTEILEN = "Die Einfuhrumsatzsteuer lässt sich nicht mit anderen Kategorien aufteilen.";
+
 export function dauerbelegProbleme(vorlage: {
   nextDate: string;
   endDate: string | null;
@@ -198,7 +200,11 @@ export function dauerbelegProbleme(vorlage: {
   // Ein Satz steht je Kategorie einmal: neben der betrieblichen Zeile darf eine Entnahmezeile denselben Satz tragen (#1975)
   const jeKategorie = vorlage.amounts.map((a) => `${a.category}|${a.taxRate}`);
   if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
-  if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== PRIVATENTNAHME))
+  // Wie am Beleg (buchungsreife): Der Bescheid des Zolls steht allein, sonst ließe sich kein Beleg aus der Vorlage buchen
+  const betrieblich = vorlage.amounts.filter((a) => a.category !== PRIVATENTNAHME);
+  if (betrieblich.some((a) => a.category === "einfuhrumsatzsteuer") && betrieblich.some((a) => a.category !== "einfuhrumsatzsteuer"))
+    probleme.push(EINFUHR_NICHT_AUFTEILEN);
+  if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && betrieblich.length === 0)
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
   probleme.push(...verweisProbleme(vorlage.amounts));
   // Die Fläche gehört an die Entnahme und muss zu ihrer Ausgangsposition passen (#2812); dieselbe Prüfung wie am Beleg.
@@ -257,7 +263,7 @@ export const VORSTEUER_HINWEIS =
   "Vorsteuer nur mit einem Dokument, das die Umsatzsteuer gesondert ausweist (Dauerrechnung oder Vertrag mit Steuerbetrag) oder als Kleinbetragsrechnung bis 250 € je Termin Endbetrag und Steuersatz nennt. Sonst den Betrag mit 0 % erfassen.";
 
 /** Summen der Beträge: Netto, Steuer, Brutto */
-export function dauerbelegSummen(amounts: readonly { net: Cents; tax: Cents }[]): { net: Cents; tax: Cents; gross: Cents } {
+export function dauerbelegSummen<Zeile extends { net: Cents; tax: Cents }>(amounts: readonly Zeile[]): { net: Cents; tax: Cents; gross: Cents } {
   const net = amounts.reduce((s, a) => s + a.net, 0);
   const tax = amounts.reduce((s, a) => s + a.tax, 0);
   return { net, tax, gross: net + tax };

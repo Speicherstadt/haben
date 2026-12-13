@@ -135,6 +135,16 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
       category: "einfuhrumsatzsteuer",
       amounts: [{ taxRate: 0, net: 38_000, tax: 0 }],
     });
+    // Ein Bescheid zusammen mit einer Miete (aus der Zeit der Kopfkategorie, #355): keine Zollgutschrift über das ganze
+    // Brutto, ohne Steuerausweis auch sonst keine Vorsteuer
+    const gemischt = await dauerbeleg("Zoll und Miete", {
+      next: "2026-12-01",
+      end: "2026-12-31",
+      amounts: [
+        { taxRate: 0, net: 1_000, tax: 0, category: "einfuhrumsatzsteuer" },
+        { taxRate: 0, net: 10_000, tax: 0, category: "miete" },
+      ],
+    });
     const vorsteuer = async () =>
       new Map((await dauerbelege.dauerbelegPosten(await kontext.ladeKontext("2026-11-20", "13w"))).map((p) => [p.quelle.id, p.steuer?.betrag ?? 0]));
     expect(await vorsteuer()).toEqual(
@@ -142,6 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
         [halb, -7],
         [zwei, -14],
         [zoll, -38_000],
+        [gemischt, 0],
       ]),
     );
 
@@ -152,6 +163,7 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Dauerbelege und wiederk
         [halb, 0],
         [zwei, 0],
         [zoll, 0],
+        [gemischt, 0],
       ]),
     );
   });

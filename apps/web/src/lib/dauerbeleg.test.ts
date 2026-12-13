@@ -8,6 +8,7 @@ import {
   flaechenBetraege,
   formularBetraege,
   naechsteTermine,
+  neuePosition,
   nullNebenBetrag,
   satzSchonDarueber,
   satzVergeben,
@@ -515,5 +516,27 @@ describe("naechsteTermine: die Termine in der Seitenspalte (#355)", () => {
   it("endet mit dem Enddatum und zeigt bei ungültigem Datum nichts", () => {
     expect(naechsteTermine({ ...v, endDate: "2027-02-28" }, null, 3)).toEqual(["2027-01-31", "2027-02-28"]);
     expect(naechsteTermine({ ...v, nextDate: "2027-13-01" }, null, 3)).toEqual([]);
+  });
+});
+
+describe("neuePosition: was „Position hinzufügen“ anlegt (#2274, #355)", () => {
+  const SAETZE = [1900, 700, 0] as const;
+
+  it("übernimmt die Kategorie der letzten Position mit ihrem ersten freien Satz", () => {
+    expect(neuePosition([{ taxRate: 1900, category: "miete" }], SAETZE)).toEqual({ taxRate: 700, category: "miete" });
+  });
+
+  it("eine Entnahme als letzte Position gibt ihre Kategorie nicht weiter", () => {
+    const zeilen = [
+      { taxRate: 1900, category: "telefon" },
+      { taxRate: 1900, category: "privatentnahme" },
+    ];
+    expect(neuePosition(zeilen, SAETZE)).toEqual({ taxRate: 700, category: "telefon" });
+  });
+
+  it("ist jeder Satz der Kategorie vergeben, kommt sie ohne Kategorie", () => {
+    const zeilen = SAETZE.map((taxRate) => ({ taxRate, category: "miete" }));
+    expect(neuePosition(zeilen, SAETZE)).toEqual({ taxRate: 1900, category: null });
+    expect(neuePosition([{ taxRate: 1900, category: "privatentnahme" }], SAETZE)).toEqual({ taxRate: 1900, category: null });
   });
 });

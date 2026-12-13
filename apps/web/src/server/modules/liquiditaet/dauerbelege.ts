@@ -34,7 +34,10 @@ function erwarteteVorsteuer(vorlage: { amounts: DauerbelegBetrag[]; taxShown: bo
   // Die betriebliche Steuer steht in den Positionen der Vorlage, der Privatanteil als Entnahme daneben (#1975)
   const positionen = dauerbelegPositionen(vorlage);
   const entnahme = positionen.some((p) => p.category === PRIVATENTNAHME);
-  if (positionen.some((p) => p.category === "einfuhrumsatzsteuer")) {
+  // Nur ein reiner Bescheid: Gemischt mit anderen Kategorien lässt sich der Beleg nicht buchen (buchungsreife), und die
+  // Miete daneben wäre keine Vorsteuer
+  const betrieblich = positionen.filter((p) => p.category !== PRIVATENTNAHME);
+  if (betrieblich.length > 0 && betrieblich.every((p) => p.category === "einfuhrumsatzsteuer")) {
     return anteil === VOLLER_ABZUG && !entnahme ? dauerbelegSummen(vorlage.amounts).gross : 0;
   }
   // Eine Kleinbetragsrechnung gibt die Vorsteuer aus der Aufteilung des Endbetrags (§ 35 Abs. 1 UStDV, #1101)
