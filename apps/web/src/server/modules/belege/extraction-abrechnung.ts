@@ -14,8 +14,10 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
  * Gerechnet wird am Rechenweg des Belegs, nicht am Saldo allein: Aufwand minus Zahlungen, in der Größe, die der Beleg
  * druckt; die Richtung gibt der Rechenweg — ein Guthaben bucht negativ, eine Nachzahlung positiv. Der Haken
  * `istGutschrift` zählt dabei nicht: er heißt „Gutschrift zu unseren Gunsten“ und trifft damit auch ein Guthaben, das
- * Modell setzt ihn dort richtig und kippte bisher den Betrag. Ein Storno steht am gedruckten Minus der Zeilen. Geht der
- * gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch — geraten wird nicht.
+ * Modell setzt ihn dort richtig und kippte bisher den Betrag. Ein Storno steht am gedruckten Minus der Zeilen; erst ein
+ * zweites Minus am Saldo oder an allen Zahlungen macht ihn aus, das Minus an den Kosten allein bleibt beim Rechenweg.
+ * Geht der gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch — geraten wird
+ * nicht. Fehlt der Saldo, sagt der Hinweis, dass die Richtung allein aus dem Rechenweg kommt.
  */
 
 /** Die drei Zeilen einer Abrechnung, wie der Beleg sie druckt; `null` bei allen anderen Belegen */
@@ -24,12 +26,19 @@ export const abrechnungSchema = z
     aufwand: z
       .string()
       .nullable()
-      .describe("Die Kosten des Abrechnungszeitraums, etwa „Ihr Anteil für den Abrechnungszeitraum“, „Ihre Gesamtkosten“ oder „Abrechnungsbetrag“, sonst null"),
-    zahlungen: z.array(z.string()).nullable().describe("Die geleisteten Vorauszahlungen und Abschläge, je Zeile ein Betrag ohne Minus, sonst null"),
+      .describe(
+        "Die Kosten des Abrechnungszeitraums, etwa „Ihr Anteil für den Abrechnungszeitraum“, „Ihre Gesamtkosten“ oder „Abrechnungsbetrag“, bei einem Storno mit dem gedruckten Minus, sonst null",
+      ),
+    zahlungen: z
+      .array(z.string())
+      .nullable()
+      .describe("Die geleisteten Vorauszahlungen und Abschläge, je Zeile ein Betrag ohne Minus, bei einem Storno mit dem gedruckten Minus, sonst null"),
     saldo: z
       .string()
       .nullable()
-      .describe("Der Saldo aus Aufwand und Zahlungen, den der Beleg selbst nennt („Ihr Guthaben“, „Ihre Nachzahlung“, „Restbetrag“), ohne Minus, sonst null"),
+      .describe(
+        "Der Saldo aus Aufwand und Zahlungen, den der Beleg selbst nennt („Ihr Guthaben“, „Ihre Nachzahlung“, „Restbetrag“), ohne Minus, bei einem Storno mit dem gedruckten Minus, sonst null",
+      ),
   })
   .nullable()
   .default(null)
@@ -99,13 +108,16 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents): Betragszei
 }
 
 /**
- * Ist die Abrechnung als Storno gedruckt? Dann tragen die Kosten und der Saldo ein Minus, und der Beleg kehrt die Richtung
- * um. Ein Minus an der Kostenzeile allein reicht nicht: Manche Abrechnungen drucken den Anteil als Abzug und nennen daneben
- * eine Nachzahlung; dort bleibt es beim Rechenweg.
+ * Ist die Abrechnung als Storno gedruckt? Dann tragen die Kosten, die Zahlungen und der Saldo ein Minus, und der Beleg
+ * kehrt die Richtung um. Ein Minus an der Kostenzeile allein reicht nicht: Manche Abrechnungen drucken den Anteil als
+ * Abzug und nennen daneben eine Nachzahlung. Erst ein zweites Minus macht den Storno aus — der gedruckte Saldo, oder ohne
+ * Saldo alle Zahlungen; fehlt es, bleibt es beim Rechenweg (#3062).
  */
 function stornoGedruckt(abrechnung: Abrechnung): boolean {
   if (!mitMinusGedruckt(abrechnung?.aufwand)) return false;
-  return abrechnung?.saldo == null || mitMinusGedruckt(abrechnung.saldo);
+  if (abrechnung?.saldo != null) return mitMinusGedruckt(abrechnung.saldo);
+  const zahlungen = abrechnung?.zahlungen ?? [];
+  return zahlungen.length > 0 && zahlungen.every((z) => mitMinusGedruckt(z));
 }
 
 /**
@@ -136,6 +148,10 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   if (differenz === 0) {
     warnings.push(`Abrechnung: Aufwand und Zahlungen sind mit ${betrag(aufwand)} gleich — es bleibt kein Betrag zum Buchen`);
     return null;
+  }
+  // Ohne Saldo im Beleg prüft niemand die Richtung gegen eine gedruckte Zahl; sie kommt allein aus dem Rechenweg (#3062)
+  if (saldo === null && gezahlt > 0) {
+    warnings.push("Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg");
   }
   // Die Richtung gibt der Rechenweg. `istGutschrift` bleibt draußen: das Feld heißt „Gutschrift oder Rechnungskorrektur
   // zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus still ein Beleg (#3005).

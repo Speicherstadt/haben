@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { formatEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { EXTRACTION_INSTRUCTIONS, toFields, type Extraction } from "./extraction-schema.ts";
@@ -107,6 +108,34 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(felder.statedGross).toBe(20_000);
   });
 
+  it("ohne Saldo bleibt das Minus an der Kostenzeile eine Nachzahlung, und der Hinweis nennt den fehlenden Saldo", () => {
+    // Blocker 2 aus der TDD-Nachprüfung (#3062): Das Minus an der Kostenzeile allein ist kein Storno. Ohne Saldo fehlt
+    // die zweite Zeile, also entscheidet der Rechenweg, und der Hinweis sagt, dass die Gegenprobe fehlt.
+    const felder = toFields({
+      ...base,
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["1700.00"], saldo: null },
+    });
+    expect(betrag(felder)).toBe("200,00\u00a0€");
+    expect(felder.statedGross).toBe(20_000);
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
+    expect(felder.warnings).toEqual([
+      "Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+    ]);
+  });
+
+  it("ohne Saldo macht das Minus an allen Zahlungen den Storno aus", () => {
+    // Die zweite Zeile muss nicht der Saldo sein: Stehen alle Zahlungen mit Minus, ist der Beleg als Storno gedruckt
+    const felder = toFields({
+      ...base,
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["-2100.00"], saldo: null },
+    });
+    expect(betrag(felder)).toBe("200,00\u00a0€");
+    expect(felder.statedGross).toBe(20_000);
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
+    expect(felder.warnings[0]).toBe("Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg");
+  });
+
   it("geht der Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch", () => {
     const felder = toFields({
       ...base,
@@ -170,6 +199,23 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(storno.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
   });
 
+  it("die Anweisung nimmt bei einem Storno das Minus an allen drei Zeilen mit, und genau so wird er erkannt", () => {
+    // Blocker 1 aus der TDD-Nachprüfung (#3062): Die Anweisung sagt dem Modell, den Saldo ohne Minus zu schreiben; ein
+    // Storno, der die Vorzeichen nach Vorschrift weglässt, war vom Original nicht zu unterscheiden. Jetzt nennt Anweisung
+    // und Feldbeschreibung die Ausnahme, und die Eingabe, die daraus folgt, dreht die Richtung.
+    expect(EXTRACTION_INSTRUCTIONS).toContain("nimm es dann an aufwand, zahlungen und saldo mit");
+    expect(readFileSync(new URL("./extraction-abrechnung.ts", import.meta.url), "utf8")).toContain("bei einem Storno mit dem gedruckten Minus");
+    const storno = toFields({
+      ...base,
+      istGutschrift: false,
+      betraege: [{ steuersatz: "19", netto: "-168.07", steuer: "-31.93", vorzeichen: "minus" }],
+      brutto: "-200.00",
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["-2100.00"], saldo: "-200.00" },
+    });
+    expect(betrag(storno)).toBe("200,00\u00a0€");
+    expect(storno.statedGross).toBe(20_000);
+  });
+
   it("die Anweisung lässt das Modell die drei Zeilen vortragen statt zwischen ihnen zu entscheiden", () => {
     expect(EXTRACTION_INSTRUCTIONS).toContain("trage die Zeilen in abrechnung ein");
     expect(EXTRACTION_INSTRUCTIONS).toContain("Als betraege und als brutto nimm bei einer solchen Abrechnung den Saldo, nicht die Kosten");
@@ -217,6 +263,29 @@ describe("Abrechnung mit mehreren Steuersätzen: die Aufteilung bleibt, die Rich
       { taxRate: 700, net: 9_346, tax: 654 },
     ]);
     expect(felder.statedGross).toBe(20_000);
+    // Die Aufteilung geht auf: Ohne diese Zusicherung wäre der Fall auf dem Stand davor ebenso grün, weil der Rückfall
+    // zufällig dieselben Zeilen liefert (#3062)
+    expect(felder.warnings.some((w) => w.includes("lässt sich nicht aufteilen"))).toBe(false);
+  });
+
+  it("eine 0 %-Zeile geht mit: Netto negativ, Steuer 0 ohne −0", () => {
+    // Betriebskostenabrechnung mit einem Posten ohne Umsatzsteuer (#3005): Die Richtung dreht auch die 0 %-Zeile
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "19" as const, netto: "84.03", steuer: "15.97" },
+        { steuersatz: "0" as const, netto: "100.00", steuer: "0.00" },
+      ],
+      brutto: "200.00",
+      abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" },
+    });
+    expect(felder.amounts).toEqual([
+      { taxRate: 1900, net: -8_403, tax: -1_597 },
+      { taxRate: 0, net: -10_000, tax: 0 },
+    ]);
+    // `-0` wäre ein Vorzeichen am Nulleintrag; die 0 %-Zeile trägt keins
+    expect(Object.is(felder.amounts[1]?.tax, -0)).toBe(false);
+    expect(felder.statedGross).toBe(-20_000);
   });
 
   it("passt die Summe der Zeilen nicht zum Saldo, bleibt die Auslesung stehen", () => {
