@@ -953,18 +953,28 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .dauerbeleg-positionen > .position-row + .position-row { margin-top: 16px; }
 .dauerbeleg-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: 1 / -1; }
-.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder { grid-template-columns: minmax(0, 1fr) 96px; grid-auto-flow: column; grid-auto-columns: 120px; }
+/* Breit ein festes Raster je Position (--betraege: 1 oder 3 Beträge), das die Zeile nach Fläche teilt: Ihre Entnahme steht
+   so unter dem ersten Betrag */
+.dauerbeleg-positionen[data-breite="breit"] :is(.dauerbeleg-felder, .dauerbeleg-flaeche) { grid-template-columns: minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
 .dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
 .dauerbeleg-felder .field { min-width: 0; }
 /* Vor der ersten Messung nach dem Fenster wie beim Kopfraster: Die Liste ist mit Seitenleiste 354 px schmaler als das Fenster,
    neben der Seitenspalte (ab 1600 px) noch breiter als 720 px */
 @media (min-width: 1074px) {
-  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder { grid-template-columns: minmax(0, 1fr) 96px; grid-auto-flow: column; grid-auto-columns: 120px; }
+  .dauerbeleg-positionen:not([data-breite]) :is(.dauerbeleg-felder, .dauerbeleg-flaeche) { grid-template-columns: minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
   .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / 3; }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 3; margin-top: calc(var(--flaeche-kopf) - 24px); }
 }
-.dauerbeleg-flaeche { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.dauerbeleg-flaeche > .flaeche-block { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
-.dauerbeleg-entnahme { display: flex; align-items: baseline; gap: 8px; margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Zeile nach Fläche (#2812) wie am Beleg: die getönte Fläche mit dem × in ihrer Ecke, die Entnahme nur zum Lesen in der
+   Spalte des ersten Betrags (schmal unter dem Betrag neben dem Satz), auf der Höhe der Felder in der Fläche */
+.dauerbeleg-flaeche { display: grid; gap: 12px 8px; align-items: start; margin-top: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); --flaeche-kopf: 32px; }
+.dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / -1; position: relative; min-width: 0; }
+.dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 2; min-width: 0; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / 3; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 3; margin-top: calc(var(--flaeche-kopf) - 24px); }
+.dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen > .flaeche-block { padding-right: 48px; }
+.dauerbeleg-flaeche-rahmen > .flaeche-entfernen { position: absolute; top: 4px; right: 4px; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
@@ -1939,7 +1949,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-row .feld-waehrung:not([data-waehrung="€"]) > input { padding-right: 48px; }
 .position-text-feld > input { width: 100%; }
 /* Die Liste der Kategorien braucht mehr Breite als das Feld, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
-.position-kategorie .combobox-popup { min-width: 280px; }
+/* Auch im Dauerbeleg: Lange Kategorien brechen in der Liste nicht um, wenn das Feld schmal ist */
+:is(.position-kategorie, .dauerbeleg-kategorie) .combobox-popup { min-width: 280px; }
 .positionen[data-breite="schmal"] .position-felder { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie text text" ". . betrag satz"; }
 .positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost kost betrag satz"; }
 .positionen[data-breite="handy"] .position-felder { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie" "text text" "betrag satz"; }
@@ -1980,7 +1991,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche betrag ende"; }
 .mit-kost .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche flaeche betrag ende"; }
 /* Getönt wie eine Zeile der wiederkehrenden Rechnung: hell etwas dunkler, dunkel etwas heller als die Karte */
-.position-flaeche > .flaeche-block { grid-area: flaeche; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-left: 8px; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+.position-flaeche > .flaeche-block { grid-area: flaeche; margin-left: 8px; }
+:is(.position-flaeche, .dauerbeleg-flaeche-rahmen) > .flaeche-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
 /* Die Linie zieht hier die getönte Fläche selbst (border-left), nicht die Zeile wie bei „davon privat“ */
 .position-anteil.position-flaeche::before { content: none; }
 /* Entnahme, „wie oben“ und × auf der Höhe der Felder in der Fläche, nicht unten an der Rechnung */

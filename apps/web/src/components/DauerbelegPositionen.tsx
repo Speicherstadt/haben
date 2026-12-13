@@ -1,4 +1,5 @@
 import { flaecheMoeglich, formatEuro, PRIVATENTNAHME } from "@haben/core";
+import type { CSSProperties } from "react";
 import type { Betragszeile } from "../lib/betragszeile.ts";
 import { satzVergeben } from "../lib/dauerbeleg.ts";
 import { entnahmeAusFlaeche, flaecheAendern, LEERE_FLAECHE } from "../lib/flaeche.ts";
@@ -15,7 +16,7 @@ import { Select } from "./Select.tsx";
 /*
  * Karte „Positionen“ des Dauerbelegs (#355, DESIGN.md, Positionen eines Belegs): je Position eine Linie mit Nummer, ⋯ und
  * Mülleimer (LineHeader), darunter Kategorie, Steuersatz und Beträge, jedes Feld mit seinem Namen darüber. Eine Fläche steht
- * als Unterzeile unter ihrer Position (#2812). „Position hinzufügen“ unter einer Linie, darunter die Summen je Termin.
+ * als Unterzeile unter ihrer Position (#2812). „Position hinzufügen“ unter einer Linie, darunter die Summe je Beleg.
  */
 
 /**
@@ -38,7 +39,7 @@ export function DauerbelegPositionen(props: {
   addRate: () => void;
   addFlaeche: (key: number) => void;
 }) {
-  const { error, amounts, nachweis, sums, addRate } = props;
+  const { amounts, nachweis, sums, addRate } = props;
   // Eine Entnahme mit Fläche steht als Unterzeile unter ihrer Position (#2812), nicht als eigene Position
   const sichtbar = amounts.filter((a) => !unterzeile(a));
   // Breite der Liste statt Size-Container (#2611): breit stehen Kategorie, Satz und Beträge in einer Reihe
@@ -85,7 +86,6 @@ export function DauerbelegPositionen(props: {
           </tr>
         </tbody>
       </table>
-      {error("summe") && sichtbar.length === 0 && <p className="field-error">{error("summe")}</p>}
     </section>
   );
 }
@@ -114,7 +114,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
   // Der Fehler zur Summe steht am letzten Betragsfeld, das man sieht
   const summe = letzte ? error("summe") : undefined;
   const betrag = (name: string, feld: "net" | "tax" | "gross", fehler: string | undefined) => (
-    <Field label={name} error={fehler} className="dauerbeleg-betrag">
+    <Field label={name} error={fehler}>
       {(control) => (
         <span className="feld-waehrung" data-waehrung="€">
           <input
@@ -130,7 +130,8 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
     </Field>
   );
   return (
-    <div className="position-row">
+    // Wie viele Beträge die Position zeigt: Die Zeile nach Fläche nimmt dasselbe Raster, damit die Entnahme unter dem ersten steht
+    <div className="position-row" style={{ "--betraege": taxShown ? 3 : 1 } as CSSProperties}>
       <LineHeader
         griff={null}
         nummer={String(nummer)}
@@ -139,15 +140,10 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
           <LineActions
             art="Position"
             nummer={String(nummer)}
-            menue={
-              flaecheMoeglich(eigene) ? [flaecheMenuePunkt({ flaeche: anteile.length > 0, entnahme: entnahmeDa, hinzufuegen: () => addFlaeche(a.key) })] : []
-            }
+            menue={[
+              flaecheMenuePunkt({ moeglich: flaecheMoeglich(eigene), flaeche: anteile.length > 0, entnahme: entnahmeDa, hinzufuegen: () => addFlaeche(a.key) }),
+            ]}
             entfernen={einzige ? null : () => removeAmount(a.key)}
-            // Bleibt eine Position ohne Knöpfe, nimmt „Position hinzufügen“ den Fokus, sonst die Kategorie der übrigen
-            danach={() =>
-              document.querySelector<HTMLElement>(".dauerbeleg-positionen .positionen-aktionen button") ??
-              document.querySelector<HTMLElement>(".dauerbeleg-positionen .dauerbeleg-kategorie input")
-            }
           />
         }
       />
@@ -163,7 +159,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
             />
           )}
         </Field>
-        <Field label="Steuersatz" error={error(`satz-${a.key}`)} className="dauerbeleg-satz">
+        <Field label="Steuersatz" error={error(`satz-${a.key}`)}>
           {(control) => (
             <Select
               {...control}
@@ -187,7 +183,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
           kategorie={eigene}
           // Die Entnahme aus dem ganzen Betrag der Position (flaechenTeile, B2)
           entnahme={entnahmeAusFlaeche(parsed[amounts.indexOf(a)], anteil.flaeche ?? LEERE_FLAECHE)}
-          steuerAusgewiesen={taxShown}
+          brutto={nurBrutto}
           fehler={error(`flaeche-${anteil.key}`)}
           entfernen={() => removeAmount(anteil.key)}
           onAendern={(teil) => updateAmount(anteil.key, { flaeche: flaecheAendern({ ...anteil.flaeche!, ...teil }).flaeche })}

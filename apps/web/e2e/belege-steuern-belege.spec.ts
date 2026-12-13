@@ -593,9 +593,19 @@ test("Dauerbeleg: Position hinzufügen übernimmt die Kategorie der letzten und 
   await zweiterSatz.press("Escape");
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2" }), "internet");
   await satzWaehlen(page, 2, "19 %");
-  // Bis auf eine Position entfernt: Die übrige hat keine Knöpfe mehr, der Fokus geht auf „Position hinzufügen“
+  // Entfernen gibt den Fokus an den nächsten Knopf davor (DESIGN.md, Positionen): aus der Mitte an den Mülleimer davor,
+  // an der letzten übrigen an ihr ⋯, das jede Position hat (#355)
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Kategorie Position 3" })).toBeFocused();
   await page.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Position hinzufügen", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Position 1 entfernen", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mehr zu Position 1", exact: true })).toBeFocused();
+  // Nach dem × der Fläche steht der Fokus wieder auf ⋯ der Position, dort kommt sie wieder hinzu
+  await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Privatanteil nach Fläche/ }).click();
+  await page.getByRole("button", { name: "Privatanteil nach Fläche Position 1 entfernen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mehr zu Position 1", exact: true })).toBeFocused();
 });
 
 test("Dauerbeleg: Ein geleertes Kategoriefeld der Position verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {

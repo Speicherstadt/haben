@@ -85,7 +85,7 @@ export function LineActions(props: {
   menue: ActionMenuItem[];
   entfernen: (() => void) | null;
   platzHalten?: boolean;
-  /** Wer nach dem Entfernen den Fokus nimmt, wenn kein Knopf einer anderen Linie bleibt (`RemoveButton`) */
+  /** Wer nach dem Entfernen den Fokus nimmt, vor den Knöpfen der übrigen Linien, etwa „Gesamtrabatt hinzufügen“ (`RemoveButton`) */
   danach?: () => HTMLElement | null | undefined;
 }) {
   const { art, nummer, menue, entfernen, platzHalten = false, danach } = props;

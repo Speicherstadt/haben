@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Betragszeile } from "../lib/betragszeile.ts";
+import { flaecheMenuePunkt } from "./DauerbelegFlaeche.tsx";
 import { DauerbelegPositionen, positionenStep, satzAuswahl } from "./DauerbelegPositionen.tsx";
 
 // Die Kontaktauswahl des Formulars zieht die Server Functions und damit die Umgebungsprüfung nach; hier wird nichts davon
@@ -98,16 +99,17 @@ describe("Positionen: Kategorie und Fläche je Position (#2816, #2812)", () => {
     expect(html).toContain('aria-label="Betriebliche Fläche Position 1 in Quadratmetern"');
     expect(html).toContain('aria-label="Ganze Fläche Position 1 in Quadratmetern"');
     expect(html).toContain("aufgerundet auf 18,37 %");
-    // 81,63 % privat aus 1.000,00 € und 190,00 €: 816,30 € Entnahme und 155,10 € Umsatzsteuer
-    expect(html).toContain("816,30\u00a0€");
-    expect(html).toContain("155,10\u00a0€");
+    // 81,63 % privat aus 1.000,00 €: 816,30 € Entnahme netto, als Feld nur zum Lesen wie am Beleg (#355)
+    expect(html).toMatch(/aria-label="Privat netto Position 1 in Euro" value="816,30"[^>]*readonly=""/);
+    expect(html).toContain('aria-label="Privatanteil nach Fläche Position 1 entfernen"');
   });
 
-  it("die Fläche bietet nur eine Position an, die es als Fläche gibt", () => {
-    const miete = render([zeile({ category: "miete", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
-    expect(miete).toContain('aria-label="Mehr zu Position 1"');
+  it("die Fläche bietet nur eine Position an, die es als Fläche gibt; ⋯ steht trotzdem an jeder (#355)", () => {
     const telefon = render([zeile({ category: "telefon", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
-    expect(telefon).not.toContain('aria-label="Mehr zu Position 1"');
+    expect(telefon).toContain('aria-label="Mehr zu Position 1"');
+    const punkt = (moeglich: boolean) => flaecheMenuePunkt({ moeglich, flaeche: false, entnahme: false, hinzufuegen: () => {} });
+    expect(punkt(false)).toMatchObject({ disabled: true, hinweis: "Nur bei Miete und Arbeitszimmer" });
+    expect(punkt(true)).toMatchObject({ disabled: false, hinweis: undefined });
   });
 
   it("bietet den Privatanteil nach Fläche auch dann an, wenn schon eine Entnahme darunter steht (#2812)", () => {
@@ -191,7 +193,7 @@ describe("Positionen: Linie, Knöpfe und Summen (#355)", () => {
     expect(eine).toContain("Position hinzufügen");
   });
 
-  it("die Summen je Termin stehen als Tabelle, ohne Steuerausweis ohne Umsatzsteuer", () => {
+  it("die Summe je Beleg steht als Tabelle, ohne Steuerausweis ohne Umsatzsteuer", () => {
     const html = render([zeile({ key: 1, zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
     expect(html).toContain('class="summen-tabelle dauerbeleg-summen"');
     expect(html).toContain("Gesamt je Beleg");

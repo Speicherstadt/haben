@@ -274,7 +274,7 @@ export function dauerbelegErrors(
         [`satz-${a.key}`, satzSchonDarueber(amounts, i) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
       ]),
     ),
-    summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
+    summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Beleg muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
     name: v.name.trim() === "" ? "Trag eine Bezeichnung ein, etwa Büromiete Hafenstraße." : null,
     supplier:
       v.supplierName.trim() === ""
