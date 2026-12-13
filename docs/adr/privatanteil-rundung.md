@@ -22,7 +22,7 @@ description: >-
 - Beide Wege rechnen so: der Prozentsatz je Satz (`positionenAusSaetzen`, `positionenAusZeilen`) und das Abspalten einer Position (`privatanteilAbspalten`). Die Regel steht einmal in `bruttoAnteile` (`packages/core/src/beleg-anteile.ts`).
 - Beim Abspalten trägt die Entnahme ihre Steuer mit, und `allocateSplitTax` lässt sie ihr. Passt sie nicht mehr zur Steuer des Satzes (anderes Vorzeichen, mehr als der Satz) oder hat der Rest keine betriebliche Position, verteilt Haben wieder nach Netto.
 - Netto und Steuer mit verschiedenen Vorzeichen teilt Haben weiter je für sich; gemischte Vorzeichen in einem Satz mit Entnahme bleiben abgewiesen.
-- **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu, außer wenn der Kurs eines Belegs in Fremdwährung kommt (`positionenZumKurs`). `privatanteilDerPositionen` erkannte beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigte. Mit dem Formular ist sie entfallen (#1975).
+- **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu, außer wenn der Kurs eines Belegs in Fremdwährung kommt (`positionenZumKurs`). `privatanteilDerPositionen` erkennt beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigt.
 
 **Die drei Wege:**
 
@@ -87,3 +87,7 @@ Beispiel für die Mehrdeutigkeit: Bei 6,31 USD netto und 1,20 USD Steuer ergeben
 - [EuGH, 18.12.2008, C-488/07](https://lexetius.com/2008,3487), Rn. 25 und 27
 - [BFH, 15.04.2010, V R 11/09](https://www.bundesfinanzhof.de/en/entscheidungen/entscheidungen-online/decision-detail/STRE201050514/) (Rundungsdifferenz von 0,07 €: unter 1 € wie eine Nullfestsetzung, weil nicht erhoben wird; Verfahrensrecht, keine Grenze für die Aufteilung)
 - DATEV-Hilfe [1004241](https://help-center.apps.datev.de/documents/1004241) und [1004323](https://help-center.apps.datev.de/documents/1004323)
+
+### Nachtrag: Übergang beendet (#1975, 13.12.2026)
+
+Das bisherige Formular, das Aufteilungsformular und mit ihnen `privatanteilDerPositionen` sind entfallen. Die Wege über diese Formulare unter „Entscheidung“ und „Folgen“ gibt es nicht mehr. Einen Prozentsatz am Beleg hat nur noch festgeschriebener Altbestand, und er bucht weiter wie oben (`documentPosting`).

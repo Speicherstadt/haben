@@ -338,7 +338,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     expect(await kostenstellen.listCostCenters()).toMatchObject([{ id: fahrzeug, name: "Transporter A" }]);
   }, 30_000);
 
-  it("übernimmt eine Aufteilung in Fremdwährung aus dem früheren Formular mit ihrem Netto als Netto laut Beleg", async () => {
+  it("übernimmt eine Aufteilung in Fremdwährung aus dem früheren Formular mit dem Netto laut Beleg, vor und nach dem Kurs", async () => {
     await reset("SKR03", "soll");
     const { id } = await documents.uploadDocument(actor, jpeg());
     await documents.updateDocument(actor, id, {
@@ -360,14 +360,23 @@ describe.skipIf(!testDatabaseUrl)("Beleg duplizieren (Postgres)", () => {
     // Stand eines offenen Belegs aus dem früheren Formular: Die Aufteilung blieb, als die Währung danach umgestellt wurde;
     // ihre Zeilen haben kein Netto laut Beleg, ihr Netto ist das eingegebene (#1975)
     await sql`update document_splits set original_net = null, net = case category when 'telefon' then 7500 else 2500 end where document_id = ${id}`;
+    const kontierung = async (kopie: string) =>
+      (await documents.getDocument(kopie))!.positionen.map(({ category, taxRate, originalNet }) => ({ category, taxRate, originalNet }));
+    // Das Netto laut Beleg des Satzes, geteilt nach dem gespeicherten Netto der Zeilen
+    const erwartet = [
+      { category: "telefon", taxRate: 1900, originalNet: 7_500 },
+      { category: "privatentnahme", taxRate: 1900, originalNet: 2_500 },
+    ];
+    const vorher = await duplizieren.duplicateDocument(actor, id, jpeg());
+    expect((await documents.getDocument(vorher.id))!.amounts.map((a) => [a.taxRate, a.originalNet, a.originalTax])).toEqual([[1900, 10_000, 1_900]]);
+    expect(await kontierung(vorher.id)).toEqual(erwartet);
 
-    const { id: copyId } = await duplizieren.duplicateDocument(actor, id, jpeg());
-    const copy = (await documents.getDocument(copyId))!;
-    expect(copy.amounts.map((a) => [a.taxRate, a.originalNet, a.originalTax])).toEqual([[1900, 10_000, 1_900]]);
-    // Das Duplikat ist ein Beleg mit Positionen: das eingegebene Netto als Netto laut Beleg, Euro erst mit dem Kurs
-    expect(copy.positionen.map(({ category, taxRate, net, originalNet }) => ({ category, taxRate, net, originalNet }))).toEqual([
-      { category: "telefon", taxRate: 1900, net: 0, originalNet: 7_500 },
-      { category: "privatentnahme", taxRate: 1900, net: 0, originalNet: 2_500 },
-    ]);
+    // Mit dem Kurs stehen die Zeilen in Euro (80,00 € bei 1,25); das Duplikat nimmt sie nicht als Dollar
+    await stammdaten.storeExchangeRates(actor, [{ currency: "USD", month: "2026-09", rate: "1.25" }], "bmf");
+    await documents.applyPublishedRates(actor);
+    const [zeile] = await sql`select net, original_net from document_splits where document_id = ${id} and category = 'telefon'`;
+    expect({ ...zeile }).toEqual({ net: 6_000, original_net: null });
+    const nachher = await duplizieren.duplicateDocument(actor, id, jpeg());
+    expect(await kontierung(nachher.id)).toEqual(erwartet);
   });
 });

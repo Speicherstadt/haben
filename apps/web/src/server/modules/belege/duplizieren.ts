@@ -1,4 +1,13 @@
-import { abziehbarerAnteil, PRIVATENTNAHME, saetzeOhneVorsteuerabzug, uebernommeneAnteile, type BasisPoints, type ExpenseCategory } from "@haben/core";
+import {
+  abziehbarerAnteil,
+  distribute,
+  PRIVATENTNAHME,
+  saetzeOhneVorsteuerabzug,
+  uebernommeneAnteile,
+  type BasisPoints,
+  type Cents,
+  type ExpenseCategory,
+} from "@haben/core";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
@@ -38,6 +47,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     vorgabe,
   );
   const fremd = original.currency !== "EUR";
+  const lautBeleg = fremd ? nettoLautBeleg(positionen, amounts) : [];
   return {
     supplierName: original.supplierName,
     supplierUstId: original.supplierUstId,
@@ -59,20 +69,40 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
       originalNet: a.originalNet,
       originalTax: a.originalTax,
     })),
-    positions: positionen.map((p) => ({
+    positions: positionen.map((p, i) => ({
       category: p.category as ExpenseCategory | null,
       ownAccountId: p.ownAccountId,
       kost1Id: p.kost1Id,
       kost2Id: p.kost2Id,
       taxRate: p.taxRate as Satz,
-      // Eine Aufteilung des früheren Formulars in Fremdwährung hat kein Netto laut Beleg; ihr Netto ist das eingegebene
-      net: fremd ? (p.originalNet ?? p.net) : p.net,
+      net: fremd ? lautBeleg[i]! : p.net,
       tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
       description: p.description,
       parentId: p.parentId ?? null,
       allocation: p.allocation ?? null,
     })),
   };
+}
+
+/**
+ * Netto laut Beleg je Position in Fremdwährung. Einer Aufteilung des früheren Formulars fehlt es (original_net leer);
+ * für ihren Satz teilt Haben das Netto laut Beleg des Satzes nach dem gespeicherten Netto der Positionen. Das ist vor dem
+ * Kurs das eingegebene, danach das umgerechnete in Euro; das Verhältnis bleibt dasselbe.
+ */
+function nettoLautBeleg(positionen: readonly Belegposition[], amounts: readonly DocumentAmount[]): Cents[] {
+  const ergebnis = positionen.map((p) => p.originalNet ?? 0);
+  for (const satz of new Set(positionen.filter((p) => p.originalNet === null).map((p) => p.taxRate))) {
+    const plaetze = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
+    const gesamt = amounts.find((a) => a.taxRate === satz)?.originalNet ?? 0;
+    const anteile = distribute(
+      gesamt,
+      plaetze.map((i) => positionen[i]!.net),
+    );
+    plaetze.forEach((platz, k) => {
+      ergebnis[platz] = anteile[k]!;
+    });
+  }
+  return ergebnis;
 }
 
 /**

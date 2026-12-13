@@ -16,6 +16,8 @@ import { MAX_POSITIONEN, positionInputSchema } from "./splits.ts";
 const isoDate = z.iso.date();
 const cents = inCents(z.number().int().min(-100_000_000_00).max(100_000_000_00));
 
+const ENTFALLEN = { error: "Kategorie, eigenes Konto, Kostenstellen und Privatanteil stehen in den Positionen. Lade die Seite neu und speichere noch einmal." };
+
 const documentFields = z.object({
   supplierName: z.string().trim().max(200),
   supplierUstId: z.string().trim().max(20),
@@ -27,6 +29,17 @@ const documentFields = z.object({
   /** Leistungszeitraum aus dem Beleg (#693): „ausgeführt am“ ist der letzte Tag, siehe leistungsdatum() in @haben/core */
   serviceFrom: isoDate.nullable().default(null),
   serviceTo: isoDate.nullable().default(null),
+  /**
+   * Kontierung am ganzen Beleg und die Aufteilung `splits` nimmt die Eingabe seit #1975 nicht mehr an; sie stehen in
+   * `positions`. Leer (null, 0, []) bleiben die Felder erlaubt, etwa aus einem offenen Tab von davor, mit Inhalt lehnt
+   * Haben sie ab, statt sie still fallen zu lassen. Gespeichert wird keins davon.
+   */
+  category: z.null(ENTFALLEN).optional(),
+  ownAccountId: z.null(ENTFALLEN).optional(),
+  kost1Id: z.null(ENTFALLEN).optional(),
+  kost2Id: z.null(ENTFALLEN).optional(),
+  privateShare: z.literal(0, ENTFALLEN).optional(),
+  splits: z.array(z.unknown()).max(0, ENTFALLEN).optional(),
   payment: z.enum(["bank", "privat", "kasse"]),
   note: z.string().max(2000),
   /** § 15 Abs. 4 UStG: wirtschaftlich zugeordneter Anteil in Basispunkten; null erbt die Firmendaten. */
@@ -121,6 +134,7 @@ export const documentInputSchema = documentFields
   .superRefine((d, ctx) => {
     const problem = d.teilleistungen13b ? teilleistungenProblem({ reverseCharge: d.reverseCharge, von: d.serviceFrom, bis: d.serviceTo }) : null;
     if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["teilleistungen13b"] });
-  });
+  })
+  .transform(({ category: _c, ownAccountId: _o, kost1Id: _k1, kost2Id: _k2, privateShare: _p, splits: _s, ...beleg }) => beleg);
 
 export type DocumentInput = z.input<typeof documentInputSchema>;

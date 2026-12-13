@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
-import { mitKontierung, type Kontierung } from "./test-kontierung.ts";
+import { mitKontierung, type KontierteEingabe } from "./test-kontierung.ts";
 
 /*
  * Verweis eines Privatanteils auf seine Ausgangsposition (#1975, document_splits.parent_id): Die Belegansicht zeigt
@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
   type Eingabe = Parameters<typeof documents.updateDocument>[2];
 
   /** Die Eingabe des Formulars für die Telefonrechnung, mit den Angaben des Falls */
-  const eingabe = (fall: Partial<Eingabe> & Kontierung) =>
+  const eingabe = (fall: Partial<KontierteEingabe>) =>
     mitKontierung({
       supplierName: "Telekom Deutschland GmbH",
       supplierUstId: "",
@@ -61,9 +61,9 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       exchangeRate: null,
       amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
       ...fall,
-    } as Eingabe & Kontierung);
+    } as KontierteEingabe);
 
-  async function beleg(fall: Partial<Eingabe> & Kontierung) {
+  async function beleg(fall: Partial<KontierteEingabe>) {
     fileSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, fileSeq % 256, Math.floor(fileSeq / 256), 73]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `abgespalten-${fileSeq}.jpg` });

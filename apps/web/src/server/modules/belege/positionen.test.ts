@@ -547,6 +547,28 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     ]);
   });
 
+  it("lehnt Kategorie, Konto und Privatanteil am ganzen Beleg ab, statt sie still fallen zu lassen; leer gehen sie durch", async () => {
+    await reset("SKR03", "soll");
+    const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 41, 41, 1]), filename: "alt.jpg" });
+    const alt: Parameters<typeof documents.updateDocument>[2] = {
+      supplierName: "Telekom Deutschland GmbH",
+      supplierUstId: "",
+      invoiceNumber: "TK-ALT",
+      documentDate: "2026-09-15",
+      dueDate: null,
+      payment: "bank",
+      note: "",
+      amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }],
+      positions: [{ category: "telefon", taxRate: 1900, net: 1_000 }],
+    };
+    for (const feld of [{ category: "telefon" }, { privateShare: 25 }, { ownAccountId: crypto.randomUUID() }, { splits: [{ category: "telefon" }] }]) {
+      await expect(documents.updateDocument(actor, id, { ...alt, ...feld } as never)).rejects.toThrow(/stehen in den Positionen/);
+    }
+    // Ein Formular von davor schickt sie leer mit
+    await documents.updateDocument(actor, id, { ...alt, category: null, ownAccountId: null, privateShare: 0, splits: [] });
+    expect((await positionen(id)).map((p) => p.category)).toEqual(["telefon"]);
+  });
+
   it("ein Entwurf ohne Kategorie hat Positionen ohne Kategorie und lässt sich erst mit einer buchen", async () => {
     await reset("SKR03", "soll");
     const id = await beleg({ category: null, amounts: [{ taxRate: 1900, net: 1_000, tax: 190 }] });
