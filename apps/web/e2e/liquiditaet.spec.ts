@@ -54,7 +54,7 @@ test("Liquidität: Überfälliges steht heute mit Status „Überfällig“ und 
 });
 
 test("Liquidität: überfällige Forderungen ausblenden und 4 Wochen je Woche", async ({ page }) => {
-  await page.goto("/auswertungen/liquiditaet?horizont=4w");
+  await gehe(page, "/auswertungen/liquiditaet?horizont=4w");
   const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 4 Wochen" });
   await expect(tabelle.getByRole("columnheader", { name: "Woche" })).toBeVisible();
   await page.getByLabel("Überfällige Forderungen einrechnen").uncheck();
