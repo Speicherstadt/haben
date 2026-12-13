@@ -157,6 +157,24 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     expect(found).toContainEqual({ art: "siegel", tabelle: "pauschalen", zeile: null, befund: "Format weicht vom Eintrag im Audit-Log ab" });
   });
 
+  it("meldet ein gelöschtes Dokument und eine Dokumentfunktion ohne BEGIN ATOMIC", async () => {
+    const kasse = ids.cash_entries!;
+    const ohneDokument = await zurueckgerollt(async (tx) => {
+      await vorbei(tx, () => tx`delete from seal_documents where seal_id = (select id from seals where table_name = 'cash_entries' and row_id = ${kasse})`);
+      return befunde(tx);
+    });
+    expect(ohneDokument).toEqual([{ art: "siegel", tabelle: "cash_entries", zeile: kasse, befund: "Dokument zum Siegel fehlt" }]);
+    // Dasselbe Dokument, aber mit dem Rumpf als Text: Die Funktion folgte keinem Umbenennen mehr
+    const alsText = await zurueckgerollt(async (tx) => {
+      await tx`create or replace function haben_doc_cash_entries_1(rid uuid) returns jsonb language sql stable
+        as $f$ select public.haben_doc_cash_entries_0(rid) -> 'cash_entries' $f$`;
+      return befunde(tx);
+    });
+    expect(alsText).toEqual([
+      { art: "siegel", tabelle: "cash_entries", zeile: null, befund: "Dokumentfunktion haben_doc_cash_entries_1 ist nicht mit BEGIN ATOMIC angelegt" },
+    ]);
+  });
+
   it("lässt document_splits und eine Spalte der Belege umbenennen, ohne dass die Prüfung etwas meldet", async () => {
     const found = await zurueckgerollt(async (tx) => {
       await tx`select haben_migration_begin()`;
