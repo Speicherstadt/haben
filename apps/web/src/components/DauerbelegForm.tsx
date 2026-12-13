@@ -80,6 +80,9 @@ let nextKey = 1;
 /** ID des Formulars: Speichern steht im Seitenkopf und in der Leiste am Handy (`form`) */
 export const DAUERBELEG_FORM_ID = "dauerbeleg-form";
 
+/** Länge des Lieferantennamens wie auf dem Server (`supplierName` in `server/modules/belege/dauerbelege.ts`) */
+const LIEFERANT_MAX = 200;
+
 /**
  * Formular für einen Dauerbeleg wie die Serie (DESIGN.md, Beleg-Editoren): Vorlagedaten, Termine, Positionen, das Seltene
  * eingeklappt; daneben der nächste Beleg und `seite`. Beim Anlegen ist der Vertrag Pflicht, beim Ändern ersetzt eine neue
@@ -131,6 +134,8 @@ export function DauerbelegForm({
   const [hasFile, setHasFile] = useState(false);
   // Ein ungültig getipptes Datum lässt den letzten gültigen Termin stehen; seine Werte gehören dann nicht ins Menü
   const [terminUngueltig, setTerminUngueltig] = useState(false);
+  // Ein vertipptes Ende lässt das vorige in `v` stehen: Die folgenden Termine richteten sich sonst nach einem Ende, das nicht mehr gilt
+  const [endeUngueltig, setEndeUngueltig] = useState(false);
   const platzhalter = dauerbelegPlatzhalter(terminUngueltig ? "" : v.nextDate);
   const pickSupplier = (supplier: ContactChoice | null) =>
     set(supplier ? { supplierContactId: supplier.id, supplierName: supplier.name, supplierUstId: supplier.ustId } : { supplierContactId: null });
@@ -189,7 +194,7 @@ export function DauerbelegForm({
             onCreateSupplier={setNewSupplierName}
             dokument={{ isNew, withoutFile, fileRef, setHasFile, nachweis, chooseNachweis, kleinunternehmer }}
           />
-          <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} />
+          <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} onEndeUngueltig={setEndeUngueltig} />
           <DauerbelegPositionen
             v={v}
             error={error}
@@ -212,7 +217,7 @@ export function DauerbelegForm({
           v={v}
           gross={sums.gross}
           termine={
-            terminUngueltig
+            terminUngueltig || endeUngueltig
               ? []
               : naechsteTermine(v, anchorDay === undefined ? null : { nextDate: initial.nextDate, recurrence: initial.recurrence, anchorDay }, 3)
           }
@@ -287,7 +292,12 @@ export function dauerbelegErrors(
     ),
     summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
     name: v.name.trim() === "" ? "Trag eine Bezeichnung ein, etwa Büromiete Hafenstraße." : null,
-    supplier: v.supplierName.trim() === "" ? "Trag den Lieferanten ein." : null,
+    supplier:
+      v.supplierName.trim() === ""
+        ? "Trag den Lieferanten ein."
+        : v.supplierName.trim().length > LIEFERANT_MAX
+          ? `Der Name hat höchstens ${LIEFERANT_MAX} Zeichen.`
+          : null,
     category: v.category === "" ? "Wähle die Kategorie." : null,
     nextDate: v.nextDate ? null : "Wähle den Tag des ersten Belegs.",
     endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab dem ersten Beleg." : null,

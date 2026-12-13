@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Betragszeile } from "../lib/betragszeile.ts";
-import { DauerbelegPositionen, satzAuswahl } from "./DauerbelegPositionen.tsx";
+import { DauerbelegPositionen, positionenStep, satzAuswahl } from "./DauerbelegPositionen.tsx";
 import type { DauerbelegState } from "./DauerbelegTeile.tsx";
 
 // Die Kontaktauswahl des Formulars zieht die Server Functions und damit die Umgebungsprüfung nach; hier wird nichts davon
@@ -237,5 +237,14 @@ describe("Positionen: Linie, Knöpfe und Summen (#355)", () => {
     expect(html).toContain('class="summen-tabelle dauerbeleg-summen"');
     expect(html).toContain("Je Termin");
     expect(html).toContain("1.190,00\u00a0€");
+  });
+});
+
+describe("Positionen: eine Reihe erst, wenn die Kategorie lesbar bleibt (#355)", () => {
+  it("stellt die Kategorie unter 720 px über die übrigen Felder", () => {
+    // Bei 520 px blieben neben Satz, drei Beträgen und den Abständen nur 32 px für die Kategorie
+    expect(positionenStep(520)).toBe("schmal");
+    expect(positionenStep(719)).toBe("schmal");
+    expect(positionenStep(720)).toBe("breit");
   });
 });

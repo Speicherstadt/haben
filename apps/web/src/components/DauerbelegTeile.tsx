@@ -121,7 +121,8 @@ export function DauerbelegTermine({
   error,
   isNew,
   onTerminUngueltig,
-}: TeilProps & { isNew: boolean; onTerminUngueltig: (ungueltig: boolean) => void }) {
+  onEndeUngueltig,
+}: TeilProps & { isNew: boolean; onTerminUngueltig: (ungueltig: boolean) => void; onEndeUngueltig: (ungueltig: boolean) => void }) {
   const { weeks } = recurrenceParts(v.recurrence);
   const folgende =
     weeks === null
@@ -161,7 +162,7 @@ export function DauerbelegTermine({
           {(control) => <input {...control} name="dueDays" inputMode="numeric" value={v.dueDays} onChange={(e) => set({ dueDays: e.target.value })} />}
         </Field>
         <Field label="Endet nach dem (optional)" className="ek-halb" error={error("endDate")}>
-          {(control) => <DatumFeld {...control} name="endDate" value={v.endDate} onChange={(wert) => set({ endDate: wert })} />}
+          {(control) => <DatumFeld {...control} name="endDate" value={v.endDate} onChange={(wert) => set({ endDate: wert })} onUngueltig={onEndeUngueltig} />}
         </Field>
       </EditorHeaderGrid>
     </section>

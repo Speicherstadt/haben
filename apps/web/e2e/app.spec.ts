@@ -1250,6 +1250,16 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(termin);
   await page.getByLabel("Fällig Tage nach dem Termin").fill("3");
+  // Die Seitenspalte nennt die folgenden Termine; ein vertipptes Ende lässt sie weg, statt nach dem vorigen Ende zu rechnen
+  const danach = page.getByText(/^Danach am /);
+  await expect(danach).toBeVisible();
+  const ende = page.getByLabel("Endet nach dem (optional)");
+  await ende.fill("31.02.2099");
+  await ende.blur();
+  await expect(danach).toBeHidden();
+  await ende.fill("");
+  await ende.blur();
+  await expect(danach).toBeVisible();
   await page
     .locator("input[type=file]")
     .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Mietvertrag Hafenstrasse 5"])) }]);

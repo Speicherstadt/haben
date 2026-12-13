@@ -115,7 +115,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), **Kategorie** und **Bezahlung** eintragen, wählen, was das Dokument zur **Umsatzsteuer** sagt (siehe unten), und den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB).
 3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten**, **Vertragsnummer** und **Notiz**.
-5. Oben **Dauerbeleg anlegen**.
+5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
 | --- | --- |
@@ -166,10 +166,9 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 ### Ändern, pausieren, beenden
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei. Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch. Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
-- **Pausieren**, **Fortsetzen**, **Beenden** und **Vorlage löschen** stehen oben unter **⋯**.
-- **Pausieren** hält den Dauerbeleg an. **Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
-- **Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben.
-- **Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
+- **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
+- **⋯ › Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben.
+- **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
 - Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast.
 
 ## Beleg duplizieren

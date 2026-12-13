@@ -7,7 +7,6 @@ import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import type { SteuerNachweis } from "./DauerbelegDokument.tsx";
 import { DauerbelegFlaeche, flaecheMenuePunkt } from "./DauerbelegFlaeche.tsx";
 import { type DauerbelegState, type Fehler, RATES, type Rate } from "./DauerbelegTeile.tsx";
-import { headerGridStep } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
@@ -18,6 +17,12 @@ import { Select } from "./Select.tsx";
  * Mülleimer (LineHeader), darunter Kategorie, Steuersatz und Beträge, jedes Feld mit seinem Namen darüber. Eine Fläche steht
  * als Unterzeile unter ihrer Position (#2812). „Position hinzufügen“ unter einer Linie, darunter die Summen je Termin.
  */
+
+/**
+ * Ab dieser Breite der Liste stehen Kategorie, Satz und Beträge in einer Reihe: Satz 96 px, drei Beträge zu 120 px und die
+ * Abstände lassen der Kategorie dann noch gut 200 px. Schmaler steht die Kategorie über den übrigen Feldern.
+ */
+export const positionenStep = (px: number) => (px >= 720 ? "breit" : "schmal");
 
 export function DauerbelegPositionen(props: {
   v: DauerbelegState;
@@ -42,7 +47,7 @@ export function DauerbelegPositionen(props: {
   // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Position hinzufügen (#2816)
   const satzFrei = RATES.some((r) => !satzVergeben(amounts, { gewaehlt: v.category, geladen }, r));
   // Breite der Liste statt Size-Container (#2611): breit stehen Kategorie, Satz und Beträge in einer Reihe
-  const liste = useWidthStep(headerGridStep);
+  const liste = useWidthStep(positionenStep);
   return (
     <section className="card positionen-karte" aria-labelledby="dauerbeleg-positionen">
       <h2 id="dauerbeleg-positionen">Positionen</h2>

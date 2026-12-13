@@ -92,3 +92,17 @@ describe("Kategorie der Vorlage mit gesetzter Fläche (#2875)", () => {
     expect(ohneFlaeche["flaeche-2"]).toBeUndefined();
   });
 });
+
+describe("Lieferant: Länge wie auf dem Server (#355)", () => {
+  const fehler = (supplierName: string) =>
+    dauerbelegErrors({ ...zustand("miete"), supplierName }, [betragszeileAus(1, 1900, 10_000, 1_900, false, false)], "ausweis", false, 11_900, false, "miete")
+      .supplier;
+
+  it("meldet einen Namen über 200 Zeichen am Feld, statt erst beim Speichern", () => {
+    expect(fehler("x".repeat(201))).toBe("Der Name hat höchstens 200 Zeichen.");
+  });
+
+  it("lässt 200 Zeichen und Leerzeichen am Rand durch", () => {
+    expect(fehler(` ${"x".repeat(200)} `)).toBeNull();
+  });
+});
