@@ -28,6 +28,9 @@ import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 export type Data = Awaited<ReturnType<typeof getPauschalen>>;
 
+/** Ohne Monat mit Mittelpunkt gibt es keinen Betrag: Der gesperrte Knopf und der Hinweis am Feld nennen denselben Grund (#3059) */
+const OHNE_MONAT = "Wähl mindestens einen Monat mit Mittelpunkt.";
+
 export const parseKm = (value: string) => Number(value.replace(/\./g, "").replace(",", "."));
 
 /** Sendet die Eingabe, lädt neu und meldet das Ergebnis */
@@ -122,9 +125,14 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
   const [monate, setMonate] = useState<number[]>([]);
   const n = monate.length;
   const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
+  // Ohne Monat gibt es keinen Betrag: Der Knopf bleibt stehen und gesperrt, der Grund steht am Feld (#3059)
+  const ohneMonat = n === 0;
   const { form, error, check } = useSubmitCheck({
-    monate: n === 0 ? "Wähl mindestens einen Monat mit Mittelpunkt." : null,
+    monate: ohneMonat ? OHNE_MONAT : null,
   });
+  // Der Grund steht am Feld als Hinweis, solange kein Monat gewählt ist: Ein gesperrter Knopf lässt sich nicht absenden,
+  // `check` läuft deshalb nie, und der Fehler aus `useSubmitCheck` bliebe unsichtbar. Er bleibt als Absicherung stehen.
+  const feldGrund = error("monate");
   const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
 
   if (jahr < 2023) {
@@ -159,7 +167,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         Pauschale nicht.
       </p>
       <div className="form-grid">
-        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
+        <Field label="Monate mit Mittelpunkt" hint={ohneMonat && !feldGrund ? OHNE_MONAT : undefined} error={feldGrund}>
           {(control) => (
             <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
               {MONTHS.map((name, i) => (
@@ -174,7 +182,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
       </div>
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary" disabled={busy || ohneMonat}>
           {betrag > 0 ? `${formatEuro(betrag)} buchen` : "Buchen"}
         </button>
       </div>
