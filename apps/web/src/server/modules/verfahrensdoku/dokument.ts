@@ -17,12 +17,17 @@ const VERSIEGELT = [
   "festgeschriebene Buchungen mit ihren Buchungszeilen",
   "gesendete oder vermerkte Voranmeldungen mit dem Abgabevermerk",
   "die Zeilen von Kassenbuch, Zuordnungen, Pauschalen und AfA, jede schon beim Anlegen",
+  "festgeschriebene Angebote mit Positionen, Anhängen und PDF",
+  "gebuchte Anlagen mit den Angaben, die ab der ersten Buchung fest sind",
+  "Lohnabrechnungen mit PDF sowie Stornos von Belegen und Lohnabrechnungen",
 ];
 
 function system(s: InstanzStand): ReturnType<typeof kernAbschnitt> {
   const kern = kernAbschnitt("3. Technische Systemdokumentation: Unveränderbarkeit und Änderungsprotokoll", {
     versiegelt: VERSIEGELT,
     pruefwert: s.pruefwert,
+    // Siegel über Dokumente mit Formatversion (0479, #2780)
+    dokumente: true,
     dateien: true,
     zugriff: { anmeldung: s.datenbank.loginRole, eingeschraenkt: s.datenbank.restricted, probleme: s.datenbank.problems },
   });
@@ -34,7 +39,7 @@ function system(s: InstanzStand): ReturnType<typeof kernAbschnitt> {
     absaetze: [
       ...kern.absaetze,
       mail,
-      "Mahnungen, Übermittlungen an ELSTER und Angebote tragen kein Siegel; ihr Anlegen steht im Änderungsprotokoll. Kontoumsätze stehen nicht im Protokoll; sie sind ab dem Import gegen Ändern gesperrt, ihre Auszugsdatei ist mit SHA-256 erfasst. Geprüft wird unter Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen.",
+      "Mahnungen und Übermittlungen an ELSTER tragen kein Siegel; ihr Anlegen steht im Änderungsprotokoll. Kontoumsätze stehen nicht im Protokoll; sie sind ab dem Import gegen Ändern gesperrt, ihre Auszugsdatei ist mit SHA-256 erfasst. Geprüft wird unter Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen.",
     ],
   };
 }

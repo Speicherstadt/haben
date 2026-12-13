@@ -87,6 +87,11 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
 });
 
+/** Liste von JSON-Pfaden (jsonpath[]), etwa die Verweise eines Siegel-Formats auf Inhalte */
+const jsonpathArray = customType<{ data: string[]; driverData: string[] }>({
+  dataType: () => "jsonpath[]",
+});
+
 export const bundeslandEnum = pgEnum("bundesland", ["BW", "BY", "BE", "BB", "HB", "HH", "HE", "MV", "NI", "NW", "RP", "SL", "SN", "ST", "SH", "TH"]);
 
 export const versteuerungEnum = pgEnum("versteuerung", ["ist", "soll"]);
@@ -1234,9 +1239,9 @@ export const auditHashSince = pgTable(
 );
 
 /**
- * Siegel festgeschriebener Datensätze: SHA-256 über die Zeile und ihre abhängigen Zeilen (Buchungszeilen,
- * Positionen, Steuerbeträge), angelegt per Trigger beim Festschreiben; für nur anhängbare Tabellen (Kassenbuch, Zuordnungen,
- * Pauschalen, AfA) beim Einfügen. Steht über das Audit-Log in der Kette.
+ * Siegel festgeschriebener Datensätze: SHA-256 über ihr Dokument in seal_documents (Zeile samt Kindzeilen wie
+ * Buchungszeilen, Positionen, Steuerbeträge), angelegt per Trigger beim Festschreiben; für nur anhängbare Tabellen
+ * (Kassenbuch, Zuordnungen, Pauschalen, AfA) beim Einfügen. Steht über das Audit-Log in der Kette.
  * Nur anhängen.
  */
 export const seals = pgTable(
@@ -1247,8 +1252,10 @@ export const seals = pgTable(
       enum: ["journal_entries", "invoices", "documents", "vat_returns", "cash_entries", "allocations", "pauschalen", "asset_depreciations"],
     }).notNull(),
     rowId: uuid("row_id").notNull(),
-    /** Spalten je Tabelle, über die der Hash gebildet ist; spätere neue Spalten bleiben außen vor */
-    columns: jsonb("columns").$type<Record<string, string[]>>().notNull(),
+    /** Nur Format 0: Spalten je Tabelle, über die der Hash gebildet ist; spätere neue Spalten bleiben außen vor */
+    columns: jsonb("columns").$type<Record<string, string[]>>(),
+    /** Format des Dokuments (seal_formats); 0 ist der Bestand aus der Zeit, als das Siegel über die Zeile ging */
+    format: integer("format").notNull(),
     digest: text("digest").notNull(),
     /** true: nachträglich für schon festgeschriebene Datensätze angelegt, nicht beim Festschreiben */
     genesis: boolean("genesis").notNull().default(false),
@@ -1256,6 +1263,35 @@ export const seals = pgTable(
   },
   (t) => [uniqueIndex("seals_row").on(t.tableName, t.rowId)],
 );
+
+/**
+ * Formate der Siegel je Art (Name der Tabelle bei der Anmeldung): welche Dokumentfunktion das Dokument baut und an
+ * welchen Stellen es auf Inhalte in seal_contents verweist. Das höchste Format gilt für neue Siegel. Nur anhängen.
+ */
+export const sealFormats = pgTable(
+  "seal_formats",
+  {
+    tableName: text("table_name").notNull(),
+    format: integer("format").notNull(),
+    builder: text("builder").notNull(),
+    contentPaths: jsonpathArray("content_paths").notNull().default(sql`'{}'`),
+  },
+  (t) => [primaryKey({ columns: [t.tableName, t.format] }), check("seal_formats_builder_prefix", sql`starts_with(${t.builder}, 'haben_')`)],
+);
+
+/** Dokument eines Siegels: der Text, über den sein SHA-256 geht. Nur anhängen. */
+export const sealDocuments = pgTable("seal_documents", {
+  sealId: bigint("seal_id", { mode: "number" })
+    .primaryKey()
+    .references(() => seals.id),
+  body: text("body").notNull(),
+});
+
+/** Binärdaten aus Dokumenten (PDF), einmal unter ihrem SHA-256; im Dokument steht der Hash. Nur anhängen. */
+export const sealContents = pgTable("seal_contents", {
+  sha256: text("sha256").primaryKey().generatedAlwaysAs(sql`encode(sha256(content), 'hex')`),
+  content: bytea("content").notNull(),
+});
 
 /** Kunden und Lieferanten. Jede Änderung legt per Trigger eine Version in contact_versions ab. */
 export const contacts = pgTable(

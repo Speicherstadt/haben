@@ -94,7 +94,11 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     // Festschreiben über die API gilt nur für eine Quelle (#1918); die gehört zum Recht
     expect(zugaenge.liste).toContainEqual(expect.stringMatching(/^API-Token „Shop“: rechnungen:festschreiben \(nur Entwürfe der Quelle „ebay“\), gültig bis/));
     const [rolle] = await sql<{ login: string }[]>`select session_user as login`;
-    expect(text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n")).toContain(`„${rolle!.login}“`);
+    const system = text.abschnitte.find((a) => a.titel.startsWith("3."))!.absaetze.join("\n");
+    expect(system).toContain(`„${rolle!.login}“`);
+    // Siegel über Dokumente mit Formatversion (#2780)
+    expect(system).toContain("Versiegelt wird der Inhalt als Dokument");
+    expect(system).toContain("gleicht die Tabellen mit dem Dokument ab");
     const betrieb = text.abschnitte.find((a) => a.titel.startsWith("6."))!.absaetze.join("\n");
     expect(betrieb).toContain("nach rest:https://backup.example/haben");
     expect(betrieb).toMatch(/Letzter bestandener Test-Restore: .*Kette und Siegel geprüft/);
