@@ -44,7 +44,7 @@ export const freeDeliveryNoteDraftSchema = z
     lines: z.array(freeLineSchema).max(500),
   })
   .refine((input) => input.contactId === null || input.recipient === null, {
-    message: "Entweder einen Kontakt wählen oder den Empfänger eintippen.",
+    message: "Entweder einen Kontakt wählen oder einen Empfänger ohne Kontakt angeben.",
     path: ["recipient"],
   });
 export type FreeDeliveryNoteDraftInput = z.input<typeof freeDeliveryNoteDraftSchema>;

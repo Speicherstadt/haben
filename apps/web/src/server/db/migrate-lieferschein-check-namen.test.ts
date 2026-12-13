@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,7 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 describe.skipIf(!testDatabaseUrl)("Migration 0478: Namen der Prüfungen am Empfänger (Postgres)", () => {
   let sql: postgres.Sql;
   let migrateAll: () => Promise<void>;
+  let previous: string | undefined;
 
   beforeAll(async () => {
     const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
@@ -22,11 +23,14 @@ describe.skipIf(!testDatabaseUrl)("Migration 0478: Namen der Prüfungen am Empf�
     await admin`drop database if exists ${admin(name)} with (force)`;
     await admin`create database ${admin(name)}`;
     await admin.end();
-    const previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
-    cpSync(MIGRATIONS, previous, { recursive: true });
+    // Der Migrator liest nur das Journal und die SQL-Dateien darin; die Snapshots (rund 190 MiB) bleiben, wo sie sind
+    previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
     const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0478_lieferschein_check_namen");
-    writeFileSync(join(previous, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
+    const entries: { tag: string }[] = full.entries.slice(0, idx);
+    mkdirSync(join(previous, "meta"));
+    for (const { tag } of entries) copyFileSync(join(MIGRATIONS, `${tag}.sql`), join(previous, `${tag}.sql`));
+    writeFileSync(join(previous, "meta", "_journal.json"), JSON.stringify({ ...full, entries }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
@@ -36,6 +40,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0478: Namen der Prüfungen am Empf�
 
   afterAll(async () => {
     await sql?.end();
+    if (previous) rmSync(previous, { recursive: true, force: true });
   });
 
   it("behält bestehende Entwürfe und prüft unter den neuen Namen wie vorher", async () => {

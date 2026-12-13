@@ -500,23 +500,50 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
       await sql.end();
     }
   };
-  const bisher = await format("LS-{KUNDENNR}-{JJJJ}-{NNN}");
-  try {
-    await go("/lieferscheine");
-    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
-    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
-    const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
-    // Gesperrt mit Grund daneben (DESIGN.md, Gesperrte Knöpfe): Ohne Kundennummer ließe er sich nicht festschreiben
-    const grund = "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an.";
-    const ohneKontakt = entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" });
-    await expect(ohneKontakt).toBeDisabled();
-    await expect(ohneKontakt).toHaveAccessibleDescription(grund);
-    await expect(entwurf.getByText(grund)).toBeVisible();
-    await expect(entwurf.getByRole("radio", { name: "Kunde aus den Kontakten" })).toBeChecked();
-    await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  const ohneKontakt = entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" });
+  const kunde = entwurf.getByRole("radio", { name: "Kunde aus den Kontakten" });
+  const loeschen = async () => {
     await page.getByRole("button", { name: "Entwurf löschen" }).click();
     await bestaetigen(page, "Entwurf löschen");
     await page.waitForURL(/\/lieferscheine$/);
+  };
+  // Ein Entwurf an einen Empfänger ohne Kontakt, gespeichert, bevor {KUNDENNR} ins Nummernformat kam
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await ohneKontakt.check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Hannover");
+  await bezeichnungUndMenge(entwurf, "Messestand", "1");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  const alterEntwurf = new URL(page.url()).pathname;
+  const bisher = await format("LS-{KUNDENNR}-{JJJJ}-{NNN}");
+  try {
+    // Gesperrt mit Grund daneben (DESIGN.md, Felder): Ohne Kundennummer ließe er sich nicht festschreiben
+    const grund = "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an.";
+    await gehe(page, alterEntwurf);
+    await expect(ohneKontakt).toBeDisabled();
+    await expect(ohneKontakt).toBeChecked();
+    // Festschreiben fragt nicht erst nach: Die Meldung steht an der Auswahl, der Fokus auf dem Kunden
+    await page.getByRole("button", { name: "Festschreiben" }).click();
+    await expect(entwurf.getByText("Wähle einen Kunden aus den Kontakten.")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(kunde).toBeFocused();
+    await loeschen();
+
+    await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+    await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+    await expect(ohneKontakt).toBeDisabled();
+    await expect(ohneKontakt).toHaveAccessibleDescription(grund);
+    await expect(entwurf.getByText(grund)).toBeVisible();
+    await expect(entwurf.getByRole("link", { name: "Nummernformat" })).toHaveAttribute("href", "/einstellungen?bereich=rechnungen");
+    await expect(kunde).toBeChecked();
+    await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
+    await loeschen();
   } finally {
     await format(bisher);
   }

@@ -491,7 +491,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
     - Nachbarn sind die Spalten derselben Tabelle, die Felder derselben Ressource in REST-API, MCP und Feldvertrag, die Namen derselben Datei. Bei Enum-Werten sind es die Werte desselben Felds. An `documents` heißt ein neuer Betrag also englisch (`stated_gross` neben `gross`), eine neue Adressangabe an Kontakten deutsch (neben `strasse`, `plz`, `ort`). Ein neues MCP-Werkzeug heißt wie die vorhandenen (`ueberfaellige_rechnungen`), ein neuer Belegstatus deutsch wie `"gebucht"`, ein neuer Rechnungsstatus englisch wie `"final"`.
     - Sind die Nachbarn gemischt, zählen die fachlich nächsten: ein neuer Schalter an Kontakten wie `is_customer`, eine neue Anschrift wie `strasse`.
     - Ohne Nachbarn, etwa bei einer neuen Tabelle oder Ressource, ist der Name englisch. Deutsche Fachbegriffe bleiben erlaubt, wo der englische ungenau wäre (`belegAnteile`, `kirchensteuer`).
-    - Innerhalb einer Datei hat ein eigener neuer Begriff eine Sprache: nicht `BelegKopf` neben `DocumentHeader`. Namen aus Schema und Schnittstelle bleiben, wie sie sind.
+    - Innerhalb einer Datei hat ein eigener neuer Begriff eine Sprache: nicht `BelegKopf` neben `DocumentHeader`. Namen aus Schema und Schnittstelle zählen dabei nicht mit.
     - Die Sprache kommt von den Nachbarn, die Schreibweise ist die übliche, auch wenn ein Nachbar davon abweicht:
         - Tabellen, Spalten, Enum-Werte und MCP-Werkzeuge in `snake_case` (`wieder_offen`).
         - Variablen, Funktionen und die Felder von REST-API, MCP und Feldvertrag in `camelCase` (`isCustomer`, `unitPrice`), Komponenten und Typen in `PascalCase`, feste Werte auf oberster Ebene in `UPPER_SNAKE_CASE` (`PAYMENT_PROVIDERS`).
@@ -500,7 +500,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
         - Umlaute werden umschrieben (`uebernommen`).
         - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
         - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
-    - Ein deutscher Name in einer englischen Datei, wie früher `freiAuswahl` in `delivery-notes.ts`, wird gerade gezogen, wo man ohnehin arbeitet. Öffentliche Verträge bleiben: URLs, Namen der MCP-Werkzeuge, Felder von REST-API und MCP aus einer veröffentlichten Version, Spalten der Datenbank.
+    - Ein deutscher Name in einer englischen Datei wird gerade gezogen, wo man ohnehin arbeitet. Öffentliche Verträge bleiben: URLs, Namen der MCP-Werkzeuge, Felder von REST-API, MCP und Feldvertrag aus einer veröffentlichten Version, Tabellen, Spalten und Enum-Werte der Datenbank. Namen von Prüfungen und Indizes nennt niemand außerhalb; sie folgen mit einer neuen Migration.
 
 ### Oberfläche und Belegvorlagen
 

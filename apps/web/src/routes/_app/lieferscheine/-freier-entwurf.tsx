@@ -45,7 +45,15 @@ const recipientKinds = (needsContact: boolean) =>
     {
       value: "typed",
       label: "Empfänger ohne Kontakt",
-      gesperrt: needsContact ? "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an." : undefined,
+      gesperrt: needsContact ? (
+        <>
+          Das{" "}
+          <Link to="/einstellungen" search={{ bereich: "rechnungen" }}>
+            Nummernformat
+          </Link>{" "}
+          braucht eine Kundennummer. Leg den Empfänger als Kontakt an.
+        </>
+      ) : undefined,
     },
   ] as const;
 
@@ -67,6 +75,8 @@ function useFreeDraft(data: Detail, choices: Choices) {
     issueDate: datumFehler(issueDate, min, max),
     deliveryDate: datumFehler(deliveryDate, min, max),
     contact: kind === "contact" && !contactId ? "Wähle den Kunden, an den geliefert wird." : null,
+    // Ein Entwurf von vor {KUNDENNR} im Nummernformat: erst beim Festschreiben, nicht beim Speichern
+    kind: kind === "typed" && choices.recipientNeedsContact ? "Wähle einen Kunden aus den Kontakten." : null,
     ...(kind === "typed" ? anschriftFehler(recipient) : noRecipientErrors),
     // Lieferanschrift nur beim Kontakt; ihre Fehler unter eigenen Schlüsseln, die Felder des Empfängers heißen wie ihre
     ...Object.fromEntries(Object.entries(kind === "contact" ? deliveryErrors(delivery) : {}).map(([k, v]) => [`liefer.${k}`, v])),
@@ -110,7 +120,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
   // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
   const onSave = () =>
-    check.check(["contact"]) &&
+    check.check(["contact", "kind"]) &&
     run(async () => {
       await save({ data: { id: data.id, draft: form.draft() } });
       await router.invalidate();
@@ -229,7 +239,7 @@ function RecipientFields({ form, needsContact, error }: { form: Form; needsConta
   const [newName, setNewName] = useState<string | null>(null);
   return (
     <>
-      <Optionsfelder label="Lieferschein an" options={recipientKinds(needsContact)} value={form.kind} onChange={form.setKind} />
+      <Optionsfelder label="Lieferschein an" options={recipientKinds(needsContact)} value={form.kind} onChange={form.setKind} error={error("kind")} />
       {form.kind === "contact" ? (
         <>
           <Field label="Kunde" error={error("contact")}>
