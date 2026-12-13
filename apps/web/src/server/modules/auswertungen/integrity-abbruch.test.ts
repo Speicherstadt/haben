@@ -123,6 +123,8 @@ describe.skipIf(!testDatabaseUrl)("Abgebrochene Prüfung von Kette und Siegeln (
     const report = await integrity.checkIntegrity();
     expect(report.problems).toContainEqual(expect.objectContaining({ art: "sperre", tabelle: "vat_returns", befund: expect.stringMatching(unauswertbar) }));
     expect(report.problems.filter((p) => p.tabelle === "haben_integrity_problems" || p.art === "siegel")).toEqual([]);
+    // Der Vergleich mit dem Sollbestand (#1591) meldet die ausgetauschte Funktion
+    expect(report.problems.some((p) => p.art === "sperre" && /haben_seal_legacy_defaults/.test(`${p.tabelle} ${p.befund}`))).toBe(true);
     // Kopf und Anzahlen aus derselben Transaktion kommen trotzdem
     expect(report.head?.seq).toBeGreaterThan(0);
     // „Vergleichen“ mit dem richtigen Prüfwert: unbestätigt, weil der Sollbestand abweicht, keine Ausnahme

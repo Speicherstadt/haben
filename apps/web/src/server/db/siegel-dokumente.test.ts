@@ -227,6 +227,46 @@ describe.skipIf(!testDatabaseUrl).each<Kontenrahmen>(["SKR03", "SKR04"])("Siegel
     expect(found).toEqual([]);
   });
 
+  // Ein älteres Format liest eine spätere Spalte nicht; dass sie an seinen Zeilen leer bleibt oder beim Standardwert, prüft
+  // die Prüfung trotzdem, sonst ließe sie sich an festgeschriebenen Zeilen unbemerkt füllen
+  it.each([
+    ["ohne Standardwert", "text", "'x'"],
+    ["mit Standardwert", "boolean not null default false", "true"],
+  ])("meldet eine spätere Spalte %s, die an einer Zeile eines älteren Formats geändert wurde", async (_, typ, wert) => {
+    const found = await zurueckgerollt(async (tx) => {
+      await tx`select haben_migration_begin()`;
+      await tx.unsafe(`alter table pauschalen add column vermerk ${typ}`);
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_pauschalen_2', '{"tabelle": "pauschalen"}') as q`;
+      await tx.unsafe(neu!.q);
+      await tx`select haben_seal_format('pauschalen', 'haben_doc_pauschalen_2')`;
+      await tx`select haben_migration_check()`;
+      await vorbei(tx, () => tx.unsafe(`update pauschalen set vermerk = ${wert} where id = '${ids.pauschalen!}'`));
+      await tx`set constraints all immediate`;
+      return befunde(tx);
+    });
+    expect(found).toEqual([
+      { art: "siegel", tabelle: "pauschalen", zeile: ids.pauschalen, befund: "Spalte pauschalen.vermerk geändert, die das Siegel nicht abdeckt" },
+    ]);
+  });
+
+  it("meldet eine Zeile in einer späteren Kindtabelle zu einem Siegel eines älteren Formats", async () => {
+    const found = await zurueckgerollt(async (tx) => {
+      await tx`select haben_migration_begin()`;
+      await tx`create table pauschalen_notizen (id uuid primary key default gen_random_uuid(), pauschale_id uuid not null references pauschalen (id), text text not null)`;
+      const [neu] = await tx<{ q: string }[]>`select haben_seal_builder_sql('haben_doc_pauschalen_2',
+        '{"tabelle": "pauschalen", "teile": [{"tabelle": "pauschalen_notizen", "fk": "pauschale_id", "reihenfolge": ["id"]}]}') as q`;
+      await tx.unsafe(neu!.q);
+      await tx`select haben_seal_format('pauschalen', 'haben_doc_pauschalen_2')`;
+      await tx`select haben_migration_check()`;
+      await tx`insert into pauschalen_notizen (pauschale_id, text) values (${ids.pauschalen!}, 'nachgetragen')`;
+      await tx`set constraints all immediate`;
+      return befunde(tx);
+    });
+    expect(found).toEqual([
+      { art: "siegel", tabelle: "pauschalen", zeile: ids.pauschalen, befund: "Zeile in pauschalen_notizen eingefügt, die das Siegel nicht abdeckt" },
+    ]);
+  });
+
   // Die Sperre hält die ganze Zeile fest, also gehört jede Spalte ins Dokument; eine neue Spalte braucht ein neues Format
   // in derselben Migration. Welche Spalten eine Dokumentfunktion liest, weiß der Katalog, weil sie mit BEGIN ATOMIC
   // angelegt ist.

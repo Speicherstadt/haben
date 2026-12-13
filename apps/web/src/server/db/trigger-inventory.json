@@ -4790,8 +4790,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "4504ed4dc2a7eae47fbb04151640791eb7bed878e081ef7bf15188bbba0149b5",
-      "definitionHash": "ec26c2355d09bf0f9ec7b458fcf483d82c69cdd94bddd58bfcf91bf57ff86dce"
+      "sourceHash": "c5df3f3081eed344a12277012026a0f55647699e57313ffa6527dd49525c875a",
+      "definitionHash": "c125fdce9ee65389eec43c065a2670cdb861c99f017b2cc259221c5c5106bb63"
     },
     {
       "name": "public.haben_kleinunternehmer_eintrag(aktion text, akteur text, alt jsonb, neu jsonb)",
@@ -5080,6 +5080,14 @@
       "securityDefiner": false,
       "sourceHash": "548536594fe653ca28a4925a2b7c5068d4e1fbb0ebd3ebb49c41db016a48c9f1",
       "definitionHash": "0b883cee7d4fc4feae08f6af249c9d0d1a0bb4b4d6af3fee1f8bebbaef9cccb2"
+    },
+    {
+      "name": "public.haben_seal_later_problems(kind text, nr integer, max_rows integer)",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "81fa5782e4a2c6c018eee872788ea3deeb87a30d29574cb61dfb5d72dc2e4557",
+      "definitionHash": "2cb4c43587f1a05156cde0b86c18484d4bbb0104be9cf764e3aa743816ea1cbf"
     },
     {
       "name": "public.haben_seal_legacy(doc jsonb, cols jsonb)",

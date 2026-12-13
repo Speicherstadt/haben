@@ -490,6 +490,86 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+-- Was ein Format nicht liest, weil es erst nach ihm dazukam: Spalten und Kindtabellen, die ein späteres Format derselben Art
+-- liest. An den Zeilen seiner Siegel bleibt so eine Spalte NULL oder beim Standardwert (wie ADD COLUMN sie füllte), eine
+-- spätere Kindtabelle ohne Zeile. Welche Spalten ein Format liest, steht im Katalog (pg_depend der Dokumentfunktion mit
+-- BEGIN ATOMIC), nach Nummer der Spalte: Das folgt dem Umbenennen. Die Tabelle der Art trägt ihren Trigger haben_seal mit der
+-- Art als erstem Argument, eine Kindtabelle verweist mit einem Fremdschlüssel auf sie. Was keines von beiden ist (der Zusatz
+-- der AfA aus assets), gehört zu einer anderen Art und hat dort sein Siegel. Spalten, die auch das neueste Format bewusst
+-- nicht liest (quotes.decision, …), prüft hier nichts.
+CREATE FUNCTION haben_seal_later_problems(kind text, nr integer, max_rows integer)
+RETURNS TABLE (art text, tabelle text, zeile text, seq bigint, befund text)
+LANGUAGE plpgsql STABLE SET search_path = public, pg_temp AS $$
+DECLARE
+  haupt oid := (SELECT t.tgrelid FROM pg_trigger t
+                 WHERE t.tgfoid = 'haben_seal()'::regprocedure AND t.tgnargs >= 1
+                   AND split_part(encode(t.tgargs, 'escape'), '\000', 1) = kind
+                   AND split_part(encode(t.tgargs, 'escape'), '\000', 2) IS DISTINCT FROM 'erste_afa'
+                 ORDER BY t.oid LIMIT 1);
+  v record;
+  wert jsonb;
+  bekannt boolean;
+BEGIN
+  IF haupt IS NULL THEN
+    RETURN;
+  END IF;
+  FOR v IN
+    WITH liest AS (
+      SELECT f.format, d.refobjid AS rel, d.refobjsubid AS attnum
+        FROM seal_formats f
+        JOIN pg_depend d ON d.classid = 'pg_proc'::regclass AND d.objid = to_regprocedure(format('public.%I(uuid)', f.builder))
+         AND d.refclassid = 'pg_class'::regclass
+       WHERE f.table_name = kind AND f.format >= nr
+    )
+    SELECT l.rel, l.attnum, c.relname, a.attname, pg_get_expr(ad.adbin, ad.adrelid) AS standard,
+           format_type(a.atttypid, a.atttypmod) AS typ,
+           CASE WHEN l.rel = haupt THEN 'id'
+                ELSE (SELECT k.attname FROM pg_constraint co JOIN pg_attribute k ON k.attrelid = co.conrelid AND k.attnum = co.conkey[1]
+                       WHERE co.contype = 'f' AND co.conrelid = l.rel AND co.confrelid = haupt AND cardinality(co.conkey) = 1
+                       ORDER BY co.oid LIMIT 1) END AS verweis,
+           EXISTS (SELECT 1 FROM liest m WHERE m.format = nr AND m.rel = l.rel) AS tabelle_bekannt
+      FROM (SELECT DISTINCT rel, attnum FROM liest WHERE format > nr AND attnum > 0
+            EXCEPT SELECT rel, attnum FROM liest WHERE format = nr) l
+      JOIN pg_class c ON c.oid = l.rel
+      JOIN pg_attribute a ON a.attrelid = l.rel AND a.attnum = l.attnum AND NOT a.attisdropped AND a.attgenerated = ''
+      LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+     ORDER BY c.relname, a.attnum
+  LOOP
+    CONTINUE WHEN v.verweis IS NULL;
+    IF NOT v.tabelle_bekannt THEN
+      -- Eine Kindtabelle, die das Format gar nicht kennt: jede Zeile zu einem seiner Siegel ist zu viel, einmal je Tabelle
+      CONTINUE WHEN v.attnum <> (SELECT min(b.attnum) FROM pg_attribute b WHERE b.attrelid = v.rel AND b.attnum > 0 AND NOT b.attisdropped);
+      RETURN QUERY EXECUTE format(
+        'SELECT DISTINCT ''siegel''::text, %L::text, s.row_id::text, NULL::bigint, %L::text
+           FROM seals s JOIN %s c ON c.%I = s.row_id
+          WHERE s.table_name = %L AND s.format = %s ORDER BY 3 LIMIT %s',
+        kind, format('Zeile in %s eingefügt, die das Siegel nicht abdeckt', v.relname), v.rel::regclass, v.verweis, kind, nr,
+        coalesce(max_rows::text, 'ALL'));
+      CONTINUE;
+    END IF;
+    wert := NULL;
+    bekannt := v.standard IS NULL;
+    IF v.standard IS NOT NULL THEN
+      BEGIN
+        EXECUTE format('SELECT to_jsonb((%s)::%s)', v.standard, v.typ) INTO wert;
+        bekannt := true;
+      EXCEPTION WHEN OTHERS THEN
+        bekannt := false;
+      END;
+    END IF;
+    -- Ein Standardwert, der sich nicht auswerten lässt (now(), …), lässt nur NULL gelten
+    RETURN QUERY EXECUTE format(
+      'SELECT DISTINCT ''siegel''::text, %L::text, s.row_id::text, NULL::bigint, %L::text
+         FROM seals s JOIN %s c ON c.%I = s.row_id
+        WHERE s.table_name = %L AND s.format = %s AND c.%I IS NOT NULL AND (NOT $1 OR to_jsonb(c.%I) IS DISTINCT FROM $2)
+        ORDER BY 3 LIMIT %s',
+      kind, format('Spalte %s.%s geändert, die das Siegel nicht abdeckt', v.relname, v.attname), v.rel::regclass, v.verweis,
+      kind, nr, v.attname, v.attname, coalesce(max_rows::text, 'ALL'))
+      USING bekannt, wert;
+  END LOOP;
+END;
+$$;
+--> statement-breakpoint
 -- Alle Befunde, je Art höchstens max_rows (NULL: alle). art: kette (Audit-Log), kopf (Kopf der Kette), siegel (Siegel
 -- gegen sein Dokument, Formate, Siegel gegen die Kette), abgleich (Tabellen gegen das Dokument), sperre. Kette, Kopf und
 -- der Abgleich der nur anhängbaren Tabellen wie in 0353; neu sind Formate, Dokumente und der Abgleich.
@@ -549,7 +629,10 @@ BEGIN
       RETURN QUERY SELECT 'siegel'::text, k.kind, NULL::text, NULL::bigint, format('Dokumentfunktion %s ist nicht mit BEGIN ATOMIC angelegt', k.builder);
     END IF;
     RETURN QUERY SELECT * FROM haben_seal_problems(k.kind, k.nr, k.builder, k.paths, max_rows);
-    CONTINUE WHEN NOT k.newest;
+    IF NOT k.newest THEN
+      RETURN QUERY SELECT * FROM haben_seal_later_problems(k.kind, k.nr, max_rows);
+      CONTINUE;
+    END IF;
     RETURN QUERY
     SELECT 'siegel'::text, k.kind, r.id::text, NULL::bigint, 'Festgeschrieben, aber ohne Siegel'::text
       FROM haben_seal_rows(k.kind) r
