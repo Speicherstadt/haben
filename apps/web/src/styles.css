@@ -2016,8 +2016,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 @media (pointer: coarse) { .flaeche-feld { flex-basis: 104px; } }
 /* Nur zum Lesen: getönt wie die Fläche, Rahmen blass wie ein gesperrtes Feld, damit es nicht wie das Feld von „davon privat“ wirkt */
 .flaeche-entnahme input[readonly] { width: 100%; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
-/* Ein Wert, den das Formular festlegt, etwa der Satz 0 % ohne Steuerausweis im Dauerbeleg: blass wie ein gesperrtes Feld */
-.feld-lesen > input[readonly] { width: 100%; color: var(--muted); background-color: var(--ground); border-color: var(--line); }
+/* Ein Wert, den das Formular festlegt, etwa der Satz 0 % ohne Steuerausweis im Dauerbeleg: Rahmen und Text blass wie ein
+   gesperrtes Feld, die Fläche wie jedes nicht gesperrte Feld (#2117, barrierefreiheit.spec) */
+.feld-lesen > input[readonly] { width: 100%; color: var(--muted); background-color: var(--surface); border-color: var(--line); }
 .flaeche-rechnung strong { color: var(--ink); }
 /* Vorschlag aus den Firmendaten und Hinweise unter der Position, eingerückt wie „davon privat“ */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 0 8px; padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
