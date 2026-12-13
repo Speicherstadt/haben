@@ -27,6 +27,13 @@ BEGIN ATOMIC
                   AND (format <> 0 OR NOT EXISTS (
                     SELECT FROM haben_seal_uncovered(doc, columns, haben_seal_legacy_defaults() -> 'journal_entries', '{}', '{}')
                   )))
+              -- Spätere Spalten und Kindtabellen je älterem Format einmal prüfen (0479).
+              AND NOT EXISTS (
+                SELECT FROM (SELECT DISTINCT format FROM documents
+                              WHERE format < (SELECT max(format) FROM seal_formats WHERE table_name = 'journal_entries')) f
+                  CROSS JOIN LATERAL haben_seal_later_problems('journal_entries', f.format, NULL) p
+                  JOIN documents d ON d.id = p.zeile::uuid
+              )
               THEN 'v1:' || encode(sha256(convert_to(coalesce(string_agg(
                 id::text || ':' || format::text || ':' || hash, ',' ORDER BY date, id), ''), 'UTF8')), 'hex') END
     FROM documents;
