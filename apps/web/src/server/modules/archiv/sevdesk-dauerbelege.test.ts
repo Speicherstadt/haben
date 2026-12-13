@@ -94,7 +94,13 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Vorlagen wiederkehrender Belege als 
     ]);
     const [kontakt] = await sql`select id from contacts where sevdesk_id = 'ID_9'`;
     expect(await dauerbelege()).toEqual([
-      expect.objectContaining({ sevdeskId: "ID_32", status: "pausiert", nextDate: "2024-01-15", filename: null, amounts: [expect.objectContaining({ category: "sonstiges" })] }),
+      expect.objectContaining({
+        sevdeskId: "ID_32",
+        status: "pausiert",
+        nextDate: "2024-01-15",
+        filename: null,
+        amounts: [expect.objectContaining({ category: "sonstiges" })],
+      }),
       expect.objectContaining({
         sevdeskId: "ID_37",
         status: "pausiert",
