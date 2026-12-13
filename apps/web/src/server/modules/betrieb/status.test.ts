@@ -124,7 +124,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
       ('2099-01-01T01:15Z', 0, 0, '[]', 0, 0)`;
     const s = await status.betriebsStatus({ now, ericHome: null, ericFromEnv: false, belegeVerzeichnis: belege });
     expect(s.speicher.verwaist).toEqual({ dateien: 2, bytes: 1536, stand: "2026-10-20T01:15:00.000Z" });
-    expect(status.statusAlsText(s)).toContain("2 verwaiste Dateien (1,5 KB, Stand 2026-10-20 03:15)");
+    expect(status.statusAlsText(s)).toContain("2 verwaiste Dateien (2 KB, Stand 2026-10-20 03:15)");
   });
 
   it("unterscheidet eine ältere Prüfung ohne Zählung von null verwaisten Dateien", async () => {
@@ -217,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
       expect(r.status, r.stderr).toBe(0);
       const s = JSON.parse(r.stdout);
       expect(s.schema).toBe(1);
-      expect(s.speicher).toEqual({ datenbankBytes: expect.any(Number), belegeBytes: 4321 });
+      expect(s.speicher).toEqual({ datenbankBytes: expect.any(Number), belegeBytes: 4321, verwaist: null });
     } finally {
       rmSync(join(belege, "datei"));
     }

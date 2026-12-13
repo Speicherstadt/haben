@@ -53,7 +53,7 @@ const haupt = compose("deploy/compose.yml");
 
 test("reicht FILE_CHECK_TIME aus der .env an die App weiter und lässt die Uhrzeit ohne Angabe offen (#2834)", () => {
   const { services } = Bun.YAML.parse(text("deploy/compose.yml")) as Compose;
-  expect(services.app?.environment).toMatchObject({ FILE_CHECK_TIME: "${FILE_CHECK_TIME:-}" });
+  expect(services.app?.environment).toMatchObject({ FILE_CHECK_TIME: `\${FILE_CHECK_TIME:-}` });
   expect(text("deploy/compose.env.example").split("\n")).toContain("FILE_CHECK_TIME=");
 });
 
