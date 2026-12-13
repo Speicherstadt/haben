@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { ArchivDateivorschau } from "../../../components/archiv/ArchivDateivorschau.tsx";
 import { ORDER_KINDS, ORDER_STATUSES } from "../../../components/archiv/OrderDocuments.tsx";
 import { FilePicker } from "../../../components/FilePicker.tsx";
 import { orderSourceName } from "../../../lib/auftraege.ts";
@@ -115,7 +116,7 @@ function OrderFiles({ files, id }: { files: OrderDetail["files"]; id: string }) 
       )}
       {file ? (
         <>
-          <iframe className="doc-preview" src={`/api/archiv/auftragsdatei/${file.id}#view=Fit`} title={file.filename} />
+          <ArchivDateivorschau datei={file} src={`/api/archiv/auftragsdatei/${file.id}`} archiv="auftrag" />
           <a className="btn btn-secondary" href={`/api/archiv/auftragsdatei/${file.id}?download`}>
             PDF herunterladen
           </a>

@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AccountingTypeDecision } from "../../../components/archiv/AccountingTypeDecision.tsx";
+import { ArchivDateivorschau } from "../../../components/archiv/ArchivDateivorschau.tsx";
 import { FileStateCard, MissingFileBanner } from "../../../components/archiv/Dateistand.tsx";
 import { LEGACY_TYPES } from "../../../components/archiv/LegacyVouchers.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
@@ -89,12 +90,8 @@ function LegacyVoucherPage() {
                 bestaetigbar={fileState.canConfirmWithoutFile}
               />
             )
-          ) : file.mimeType === "application/pdf" ? (
-            <iframe className="doc-preview" src={`${src}#view=Fit`} title={`Datei ${file.filename}`} />
-          ) : file.mimeType.startsWith("image/") ? (
-            <img className="doc-image" src={src} alt={`Beleg ${file.filename}`} />
           ) : (
-            <iframe className="doc-preview" src={src} title={`Datei ${file.filename}`} sandbox="" />
+            <ArchivDateivorschau datei={file} src={src} archiv="altbeleg" />
           )}
           {file && src && (
             <a className="btn" href={`${src}?download`} download>
