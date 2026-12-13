@@ -53,7 +53,7 @@ Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreibe
 - gelöschte oder veränderte festgeschriebene Datensätze und aufgehobene Festschreibungen,
 - Zeilen, die nur angehängt werden dürfen, aber fehlen oder von ihrem Eintrag im Protokoll abweichen,
 - abgeschaltete, fehlende oder veränderte Sperren und Datenbankobjekte, die sie umgehen könnten,
-- den letzten Lauf der Dateiprüfung mit jeder fehlenden, veränderten oder nicht lesbaren Datei. „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
+- den letzten Lauf der Dateiprüfung mit der Zahl fehlender, veränderter oder nicht lesbarer Dateien. Bei mehr als 100 Befunden zeigt Haben die ersten 100 einzeln an. „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
 
 Die Prüfung zeigt auch Anzahl und Größe [verwaister Dateien](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen). Sie können etwa nach einem abgebrochenen Upload zurückbleiben. Das ist ein Hinweis für den Betrieb. Haben löscht sie bei der Prüfung nicht.
 
