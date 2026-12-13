@@ -12,10 +12,10 @@ import { cancelDeliveryNoteFn, correctDeliveryNoteFn } from "../../../server/fun
 export type FinalDeliveryNote = Extract<Awaited<ReturnType<typeof getDeliveryNoteDetail>>, { status: "final" }>;
 
 /**
- * Hinweis im Entwurf einer Korrektur (#2711), mit und ohne Auftragsbestätigung gleich; `zusatz` sagt, was beim Festschreiben
+ * Hinweis im Entwurf einer Korrektur (#2711), mit und ohne Auftragsbestätigung gleich; `addition` sagt, was beim Festschreiben
  * sonst noch geschieht
  */
-export function KorrekturHinweis({ replaces, zusatz = "" }: { replaces: { id: string; number: string }; zusatz?: string }) {
+export function CorrectionNotice({ replaces, addition = "" }: { replaces: { id: string; number: string }; addition?: string }) {
   return (
     <div className="banner banner-info" role="status">
       <Icon name="info" />
@@ -24,7 +24,7 @@ export function KorrekturHinweis({ replaces, zusatz = "" }: { replaces: { id: st
         <Link to="/lieferscheine/$id" params={{ id: replaces.id }}>
           Lieferschein {replaces.number}
         </Link>
-        : Beim Festschreiben ersetzt er ihn{zusatz}.
+        : Beim Festschreiben ersetzt er ihn{addition}.
       </span>
     </div>
   );
@@ -34,7 +34,7 @@ export function KorrekturHinweis({ replaces, zusatz = "" }: { replaces: { id: st
  * Storno oder Korrektur eines festgeschriebenen Lieferscheins (#2711); die Korrektur öffnet gleich ihren Entwurf. Zwei
  * Wege mit ähnlicher Folge, deshalb steht unter jedem Knopf, was er tut (DESIGN.md, Knöpfe).
  */
-export function LieferscheinKorrigieren({ data }: { data: FinalDeliveryNote }) {
+export function AmendDeliveryNote({ data }: { data: FinalDeliveryNote }) {
   const router = useRouter();
   const navigate = useNavigate();
   const cancel = useServerFn(cancelDeliveryNoteFn);

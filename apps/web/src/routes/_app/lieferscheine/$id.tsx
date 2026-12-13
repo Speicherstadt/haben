@@ -1,5 +1,5 @@
 import { formatQuantity, formatQuantityWithUnit, parseQuantity } from "@haben/core";
-import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
+import { addedDetailError, OverDeliveryNotice, overDeliveredLines, QuantityTable } from "./-mengen.tsx";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -24,8 +24,8 @@ import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import reportStyles from "../../../styles/auswertungen.css?url";
 import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
-import { FreierEntwurf } from "./-freier-entwurf.tsx";
-import { KorrekturHinweis, LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
+import { FreeDraft } from "./-freier-entwurf.tsx";
+import { AmendDeliveryNote, CorrectionNotice } from "./-lieferschein-korrigieren.tsx";
 
 /**
  * Lieferschein zur Auftragsbestätigung (#2479): Entwurf mit Mengen je Position, festgeschrieben mit eigener Nummer. Ohne
@@ -104,7 +104,7 @@ function DeliveryNotePage() {
             data.confirmation ? (
               <DraftForm data={data} confirmation={data.confirmation} />
             ) : (
-              data.freeChoices && <FreierEntwurf data={data} frei={data.freeChoices} />
+              data.freeChoices && <FreeDraft data={data} choices={data.freeChoices} />
             )
           ) : (
             <>
@@ -158,7 +158,7 @@ function DeliveryNotePage() {
                       : "Festgeschrieben: Das PDF bleibt unverändert. Die Mengen zählen bei der Auftragsbestätigung als geliefert."}
                 </p>
               </section>
-              {!data.cancelled && !data.replacedBy && <LieferscheinKorrigieren data={data} />}
+              {!data.cancelled && !data.replacedBy && <AmendDeliveryNote data={data} />}
             </>
           )}
         </div>
@@ -167,22 +167,22 @@ function DeliveryNotePage() {
   );
 }
 
-type Feld = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof ReturnType<typeof deliveryErrors>;
+type FieldKey = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof ReturnType<typeof deliveryErrors>;
 
 /** Fehler je Feld des Entwurfs, wie der Server sie prüft */
-function entwurfFehler(
-  werte: { lines: Detail["lines"]; issueDate: string; deliveryDate: string; parsed: (number | null)[]; zusatz: string[]; delivery: DeliveryValues },
+function draftErrors(
+  values: { lines: Detail["lines"]; issueDate: string; deliveryDate: string; parsed: (number | null)[]; addedDetails: string[]; delivery: DeliveryValues },
   min: string,
   max: string,
 ) {
   return Object.fromEntries([
-    ["issueDate", datumFehler(werte.issueDate, min, max)],
-    ["deliveryDate", datumFehler(werte.deliveryDate, min, max)],
-    ...werte.parsed.map((q, i) => [`q${i}`, q === null ? "Menge als Zahl, etwa 2 oder 0,5." : null]),
+    ["issueDate", datumFehler(values.issueDate, min, max)],
+    ["deliveryDate", datumFehler(values.deliveryDate, min, max)],
+    ...values.parsed.map((q, i) => [`q${i}`, q === null ? "Menge als Zahl, etwa 2 oder 0,5." : null]),
     // Wie der Server: Positionstext und Zusatztext zusammen höchstens LINE_DETAIL_MAX Zeichen
-    ...werte.lines.map((line, i) => [`z${i}`, zusatzFehler(line, werte.zusatz[i] ?? "")]),
-    ...Object.entries(deliveryErrors(werte.delivery)),
-  ]) as Record<Feld, string | null>;
+    ...values.lines.map((line, i) => [`z${i}`, addedDetailError(line, values.addedDetails[i] ?? "")]),
+    ...Object.entries(deliveryErrors(values.delivery)),
+  ]) as Record<FieldKey, string | null>;
 }
 
 /** Entwurf zur Auftragsbestätigung: Mengen je Position der Bestätigung */
@@ -197,21 +197,25 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
   const [issueDate, setIssueDate] = useState(data.issueDate);
   const [deliveryDate, setDeliveryDate] = useState(data.deliveryDate);
   const [note, setNote] = useState(data.note);
-  const [mengen, setMengen] = useState(data.lines.map((line) => formatQuantity(line.quantity)));
+  const [quantities, setQuantities] = useState(data.lines.map((line) => formatQuantity(line.quantity)));
   // Text je Position und Lieferanschrift wie über die REST-API (#2433), damit beide dasselbe speichern
-  const [zusatz, setZusatz] = useState(data.lines.map((line) => line.addedDetail));
+  const [addedDetails, setAddedDetails] = useState(data.lines.map((line) => line.addedDetail));
   const [delivery, setDelivery] = useState(deliveryValues(data.deliveryAddress, data.lieferanschriften));
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
   const min = ERSTES_DATUM;
   const max = LETZTES_DATUM;
-  const parsed = mengen.map(parseQuantity);
-  const check = useSubmitCheck<Feld>(entwurfFehler({ lines: data.lines, issueDate, deliveryDate, parsed, zusatz, delivery }, min, max));
+  const parsed = quantities.map(parseQuantity);
+  const check = useSubmitCheck<FieldKey>(draftErrors({ lines: data.lines, issueDate, deliveryDate, parsed, addedDetails, delivery }, min, max));
   const draft = () => ({
     issueDate,
     deliveryDate,
     note,
     deliveryAddress: deliveryAddressInput(delivery),
-    lines: data.lines.map((line, i) => ({ position: line.position, quantity: parsed[i] ?? 0, ...(zusatz[i]?.trim() ? { detail: zusatz[i]!.trim() } : {}) })),
+    lines: data.lines.map((line, i) => ({
+      position: line.position,
+      quantity: parsed[i] ?? 0,
+      ...(addedDetails[i]?.trim() ? { detail: addedDetails[i]!.trim() } : {}),
+    })),
   });
 
   const onSave = () =>
@@ -247,14 +251,14 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
       }}
     >
       <NoticeBanner notice={notice} />
-      {data.replaces && <KorrekturHinweis replaces={data.replaces} zusatz=", seine Mengen zählen dann nicht mehr als geliefert" />}
+      {data.replaces && <CorrectionNotice replaces={data.replaces} addition=", seine Mengen zählen dann nicht mehr als geliefert" />}
       <fieldset className="fieldset-plain stack" disabled={busy}>
         <div className="form-grid">
           <Field label="Datum" error={check.error("issueDate")}>
-            {(control) => <DatumFeld {...control} min={min} max={max} value={issueDate} onChange={(wert) => setIssueDate(wert)} required />}
+            {(control) => <DatumFeld {...control} min={min} max={max} value={issueDate} onChange={(value) => setIssueDate(value)} required />}
           </Field>
           <Field label="Lieferdatum" error={check.error("deliveryDate")}>
-            {(control) => <DatumFeld {...control} min={min} max={max} value={deliveryDate} onChange={(wert) => setDeliveryDate(wert)} required />}
+            {(control) => <DatumFeld {...control} min={min} max={max} value={deliveryDate} onChange={(value) => setDeliveryDate(value)} required />}
           </Field>
         </div>
         <DeliveryAddressFields
@@ -264,16 +268,16 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
           saved={data.lieferanschriften}
           error={(key) => check.error(key)}
         />
-        <MengenTabelle
+        <QuantityTable
           lines={data.lines}
-          mengen={mengen}
-          setMengen={setMengen}
-          zusatz={zusatz}
-          setZusatz={setZusatz}
+          quantities={quantities}
+          setQuantities={setQuantities}
+          addedDetails={addedDetails}
+          setAddedDetails={setAddedDetails}
           error={(i) => check.error(`q${i}`)}
-          zusatzError={(i) => check.error(`z${i}`)}
+          detailError={(i) => check.error(`z${i}`)}
         />
-        <MehrAlsOffen lines={data.lines} mengen={parsed} />
+        <OverDeliveryNotice lines={data.lines} quantities={parsed} />
         <Field label="Hinweis auf dem Lieferschein (optional)">
           {(control) => <textarea {...control} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />}
         </Field>
@@ -289,11 +293,11 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
           </button>
         </div>
       </fieldset>
-      <Rueckfragen
+      <DraftConfirmations
         confirm={confirm}
         data={data}
         deliveryDate={deliveryDate}
-        mengen={parsed}
+        quantities={parsed}
         onFinalize={() => void onFinalize()}
         onDelete={() => void onDelete()}
         onClose={() => setConfirm(null)}
@@ -303,11 +307,11 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
 }
 
 /** Rückfragen vor Festschreiben und Löschen; die vor dem Festschreiben nennt die Mengen, die danach als geliefert zählen */
-function Rueckfragen({
+function DraftConfirmations({
   confirm,
   data,
   deliveryDate,
-  mengen,
+  quantities,
   onFinalize,
   onDelete,
   onClose,
@@ -315,7 +319,7 @@ function Rueckfragen({
   confirm: "delete" | "finalize" | null;
   data: Detail;
   deliveryDate: string;
-  mengen: (number | null)[];
+  quantities: (number | null)[];
   onFinalize: () => void;
   onDelete: () => void;
   onClose: () => void;
@@ -330,16 +334,16 @@ function Rueckfragen({
           { label: "Kunde", value: data.customer },
           { label: "Lieferdatum", value: formatDate(deliveryDate) },
           ...data.lines
-            .map((line, i) => ({ line, menge: mengen[i] ?? 0 }))
-            .filter(({ menge }) => menge > 0)
-            .map(({ line, menge }) => ({ label: `${line.position}. ${line.description}`, value: formatQuantityWithUnit(menge, line.unit) })),
+            .map((line, i) => ({ line, quantity: quantities[i] ?? 0 }))
+            .filter(({ quantity }) => quantity > 0)
+            .map(({ line, quantity }) => ({ label: `${line.position}. ${line.description}`, value: formatQuantityWithUnit(quantity, line.unit) })),
         ]}
         onConfirm={onFinalize}
         onClose={onClose}
       >
         Er bekommt die nächste Nummer und bleibt danach unverändert.{" "}
         {data.replaces ? `Er ersetzt Lieferschein ${data.replaces.number}; dessen Mengen zählen dann nicht mehr.` : "Seine Mengen zählen dann als geliefert."}
-        {mehrAlsOffen(data.lines, mengen).length > 0 && " Bei mindestens einer Position ist das mehr als offen."}
+        {overDeliveredLines(data.lines, quantities).length > 0 && " Bei mindestens einer Position ist das mehr als offen."}
       </ConfirmDialog>
       <ConfirmDialog open={confirm === "delete"} title="Entwurf löschen?" confirmLabel="Entwurf löschen" danger onConfirm={onDelete} onClose={onClose}>
         Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.
