@@ -402,10 +402,43 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(zeile).toHaveText(/^LS-\d{4}-003Messebau Nord GmbH.*–Festgeschrieben/);
 });
 
+test("Freier Lieferschein: beim Kundenwechsel folgt die Lieferanschrift dem neuen Kunden (#913, Review #2974)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`insert into contacts (name, ort, land, is_customer, is_supplier, lieferanschriften)
+        values ('Wechselkunde Lager', 'Kiel', 'DE', true, false,
+                ${sql.json([{ name: "Außenlager Kiel", strasse: "Kaiweg 3", plz: "24103", ort: "Kiel", land: "DE", vorgabe: true }])}),
+               ('Wechselkunde Ohne', 'Ulm', 'DE', true, false, '[]'::jsonb)`;
+    });
+  } finally {
+    await sql.end();
+  }
+  await go("/lieferscheine");
+  await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  // Die Vorgabe des Kunden gilt beim Wählen, die des vorigen fällt beim Wechsel weg
+  await kundeWaehlen(page, "Wechselkunde Lager · Kiel");
+  await expect(entwurf.getByText("Außenlager Kiel")).toBeVisible();
+  await kundeWaehlen(page, "Wechselkunde Ohne · Ulm");
+  await expect(entwurf.getByText("Außenlager Kiel")).toHaveCount(0);
+  await bezeichnungUndMenge(entwurf, "Vorführgerät", "1");
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await gehe(page, new URL(page.url()).pathname);
+  await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveValue("Wechselkunde Ohne · Ulm");
+  await expect(entwurf.getByText("Außenlager Kiel")).toHaveCount(0);
+  await page.getByRole("button", { name: "Entwurf löschen" }).click();
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/lieferscheine$/);
+});
+
 async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {
   // Eine Position: ohne zweite fehlt ihr Mülleimer (DESIGN.md, Gesperrte Knöpfe)
   await expect(entwurf.getByRole("button", { name: "Position 1 entfernen" })).toHaveCount(0);
-  await entwurf.getByRole("combobox", { name: "Bezeichnung" }).fill(bezeichnung);
+  await entwurf.getByRole("combobox", { name: "Bezeichnung Position 1" }).fill(bezeichnung);
   await entwurf.getByLabel("Menge Position 1", { exact: true }).fill(menge);
 }
 

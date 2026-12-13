@@ -127,6 +127,7 @@ function FreiePosition({ line, index, lines, setLines, units, articles, error }:
           {(control) => (
             <ArticleCombobox
               id={control.id}
+              label={`Bezeichnung Position ${nummer}`}
               placeholder="etwa Messgerät (Leihgerät)"
               value={line.description}
               articles={articles}
