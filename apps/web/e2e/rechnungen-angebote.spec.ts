@@ -356,19 +356,18 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  await entwurf.getByRole("radio", { name: "Empfänger nur für diesen Lieferschein" }).check();
+  await entwurf.getByRole("radio", { name: "Empfänger eintippen" }).check();
   await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
   await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
   await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
   await entwurf.getByLabel("Ort", { exact: true }).fill("Hannover");
-  await entwurf.getByRole("group", { name: "Position 1" }).getByLabel("Beschreibung (optional)").fill("Seriennummer 4711\nRückgabe bis Monatsende");
+  await entwurf.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" }).click();
+  await entwurf.getByLabel("Beschreibung zu Position 1 (optional)").fill("Seriennummer 4711\nRückgabe bis Monatsende");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await gehe(page, new URL(page.url()).pathname);
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Hannover");
-  await expect(entwurf.getByRole("group", { name: "Position 1" }).getByLabel("Beschreibung (optional)")).toHaveValue(
-    "Seriennummer 4711\nRückgabe bis Monatsende",
-  );
+  await expect(entwurf.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Seriennummer 4711\nRückgabe bis Monatsende");
   const pdf = await page.request.get(`${new URL(page.url()).pathname.replace("/lieferscheine/", "/api/dokument/lieferschein/")}`);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
@@ -404,9 +403,10 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
 });
 
 async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge: string) {
-  const position = entwurf.getByRole("group", { name: "Position 1" });
-  await position.getByRole("combobox", { name: "Bezeichnung" }).fill(bezeichnung);
-  await position.getByLabel("Menge").fill(menge);
+  // Eine Position: ohne zweite fehlt ihr Mülleimer (DESIGN.md, Gesperrte Knöpfe)
+  await expect(entwurf.getByRole("button", { name: "Position 1 entfernen" })).toHaveCount(0);
+  await entwurf.getByRole("combobox", { name: "Bezeichnung" }).fill(bezeichnung);
+  await entwurf.getByLabel("Menge Position 1", { exact: true }).fill(menge);
 }
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
