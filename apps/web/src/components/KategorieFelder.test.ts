@@ -25,6 +25,7 @@ describe("KategorieFelder", () => {
           onChange: () => undefined,
         }),
       );
+    expect(feld("2025-12-01")).toContain('value="01.12.2025"');
     expect(feld("2025-12-01")).toContain("Voranmeldung und Jahreserklärung sind");
     expect(feld("2025-11-30")).toContain("Die Jahreserklärung ist");
     expect(feld("2026-01-30")).toContain("Die Voranmeldung ist");

@@ -10,7 +10,8 @@ import {
   type KategorieAngabe,
 } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, useState } from "react";
+import { DatumFeld } from "./DatumFeld.tsx";
 import { Icon } from "./Icon.tsx";
 import { Field } from "./Field.tsx";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
@@ -198,6 +199,7 @@ function SteuerfreieEinnahmeFelder(props: KategorieFelderProps) {
   const { options, value, buchungstag, befreiungFehler, leistungsdatumFehler, hilfsumsatzFehler, onChange } = props;
   const provision = value.exemption ?? { number: "", letter: null };
   const brauchtHilfsumsatz = section4NeedsAncillary(provision);
+  const [datumUngueltig, setDatumUngueltig] = useState(false);
   return (
     <>
       <div className="form-row cols-2">
@@ -228,13 +230,13 @@ function SteuerfreieEinnahmeFelder(props: KategorieFelderProps) {
       <div className="form-row cols-2">
         <Field label="Leistungsdatum" error={leistungsdatumFehler}>
           {(control) => (
-            <input
+            <DatumFeld
               {...control}
-              type="date"
               max={buchungstag}
               value={value.serviceDate ?? ""}
               required
-              onChange={(event) => onChange({ ...value, serviceDate: event.target.value || null })}
+              onChange={(tag) => onChange({ ...value, serviceDate: tag || null })}
+              onUngueltig={setDatumUngueltig}
             />
           )}
         </Field>
@@ -255,7 +257,7 @@ function SteuerfreieEinnahmeFelder(props: KategorieFelderProps) {
           </Field>
         )}
       </div>
-      {value.serviceDate && <LeistungszeitraumHinweis tag={value.serviceDate} options={options} />}
+      {value.serviceDate && !datumUngueltig && <LeistungszeitraumHinweis tag={value.serviceDate} options={options} />}
       <Vollzahlung {...props} />
     </>
   );
