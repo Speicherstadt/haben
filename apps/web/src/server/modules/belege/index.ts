@@ -13,10 +13,8 @@ export {
   bookingIssues,
   type BookingIssue,
   deleteDocument,
-  DocumentError,
   documentFileProblem,
   extractedAt,
-  documentInputSchema,
   getDocument,
   inputTaxForPeriod,
   MAX_DOCUMENT_SIZE,
@@ -25,6 +23,8 @@ export {
   updateDocument,
   uploadDocument,
 } from "./documents.ts";
+export { DocumentError } from "./document-error.ts";
+export { documentInputSchema } from "./beleg-schema.ts";
 export { belegliste, countDocuments, listDocuments } from "./belegliste.ts";
 export { buchungsvorschau, type Buchungsvorschau, type VorschauZeile } from "./buchungsvorschau.ts";
 export { belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
