@@ -82,6 +82,30 @@ describe("Meldungen wie früher (language: de)", () => {
     );
   });
 
+  it("file-size zählt CSS unter apps/*/src und die Typst-Vorlagen, nicht die eingefrorenen, public/, docs/ und Tests", () => {
+    const ordner = projekt([]);
+    for (const datei of [
+      "apps/web/src/styles/neu.css",
+      "apps/firmenportal/src/neu.css",
+      "packages/dokumente/templates/neu.typ",
+      "packages/dokumente/templates/kompatibel/v1/neu.typ",
+      "apps/web/public/skript.js",
+      "docs/assets/stylesheets/neu.css",
+      "apps/web/src/neu.test.ts",
+    ]) {
+      mkdirSync(dirname(join(ordner, datei)), { recursive: true });
+      writeFileSync(join(ordner, datei), "x\n".repeat(401));
+    }
+    const lauf = checks(ordner, "file-size");
+    expect(lauf.status).toBe(1);
+    const gemeldet = lauf.stderr.split("\n").filter((zeile) => zeile.includes("  401 Zeilen"));
+    expect(gemeldet.map((zeile) => zeile.split("  ")[0]).sort()).toEqual([
+      "apps/firmenportal/src/neu.css",
+      "apps/web/src/styles/neu.css",
+      "packages/dokumente/templates/neu.typ",
+    ]);
+  });
+
   it("file-size --clean schreibt die Liste ohne Ausgabe wie früher --aufraeumen", () => {
     const ordner = projekt(["apps/web/src/weg.ts"]);
     const lauf = checks(ordner, "file-size", "--clean");
