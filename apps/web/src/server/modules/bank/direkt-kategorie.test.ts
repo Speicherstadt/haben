@@ -46,6 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let datev: typeof import("../auswertungen/datev-export.ts");
   let annual: typeof import("../jahreserklaerung/annual.ts");
+  let ustErklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   let figures: typeof import("../umsatzsteuer/vat-figures.ts");
   let umsatzAuswertung: typeof import("../auswertungen/gesamtumsatz.ts");
   let konten: typeof import("../eigene-konten/index.ts");
@@ -59,6 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     abgleich = await import("../auswertungen/abgleich.ts");
     datev = await import("../auswertungen/datev-export.ts");
     annual = await import("../jahreserklaerung/annual.ts");
+    ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
     figures = await import("../umsatzsteuer/vat-figures.ts");
     umsatzAuswertung = await import("../auswertungen/gesamtumsatz.ts");
     konten = await import("../eigene-konten/index.ts");
@@ -390,10 +392,10 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
       fullPaymentAmount: 150_00,
     };
     await bank.allocate(actor, { kind: "kategorie", transactionId, amount: 150_00, kategorie });
-    const leistung = await annual.ustYear(2025);
+    const leistung = await ustErklaerung.ustYear(2025);
     expect(leistung.figures).toMatchObject({ kz48Zeile46: 0, kz48Zeile47: 150_00 });
     expect(leistung.kz48Gesperrt).toEqual([]);
-    expect((await annual.ustYear(2026)).figures.kz48Zeile47).toBe(0);
+    expect((await ustErklaerung.ustYear(2026)).figures.kz48Zeile47).toBe(0);
     expect((await annual.euerYear(2025)).figures.steuerfrei).toBeUndefined();
     expect((await annual.euerYear(2026)).figures.steuerfrei).toBe(150_00);
     const gesamtumsatz = await umsatzAuswertung.gesamtumsatzForYear(2026);
@@ -412,7 +414,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
       fullPaymentAmount: 150_00,
     };
     await bank.allocate(actor, { kind: "kategorie", transactionId: await umsatz(150_00), amount: 150_00, kategorie });
-    expect((await annual.ustYear(2026)).figures).toMatchObject({ kz48Zeile47: 150_00, kz48Zeile47Nummern: "15b a" });
+    expect((await ustErklaerung.ustYear(2026)).figures).toMatchObject({ kz48Zeile47: 150_00, kz48Zeile47Nummern: "15b a" });
   });
 
   it.each([

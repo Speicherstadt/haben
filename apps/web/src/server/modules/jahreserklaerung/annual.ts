@@ -1,57 +1,18 @@
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import { kleinunternehmerAbzuege } from "./euer-ku.ts";
-import { fehlendeMonate } from "./fehlende-voranmeldungen.ts";
-import { vorauszahlungssoll, zuletztGesendet } from "./vorauszahlungen.ts";
 import {
-  ACCOUNTS,
-  taxOf,
-  toElsterSteuernummer,
-  toWholeEuros,
   type Cents,
   type EuerResult,
   type Aufwandskategorie,
   type ExpenseCategory,
   type PauschaleArt,
-  filingPeriodsOfYear,
-  formatEuro,
   isEinzelunternehmen,
   isKapitalgesellschaft,
-  isQuarter,
-  monthsOfPeriod,
-  periodKey,
-  STEUER_KONTEN,
-  type JournalKennzahl,
-  type Kontenrahmen,
-  type VatFrequencySetting,
 } from "@haben/core";
-import {
-  buildEuerXml,
-  buildUstErklaerungXml,
-  ERSTES_ERKLAERUNGSJAHR,
-  euerTotals,
-  EUER_IAB_KORREKTUREN,
-  euerUstUmgliedern,
-  euerVorzeichenMeldungen,
-  ustErklaerungLeer,
-  ustErklaerungResult,
-  type AveuerAnlage,
-  type ElsterClient,
-  type ElsterResult,
-  type EuerFigureKey,
-  type EuerFigures,
-  type UstErklaerungFigures,
-} from "@haben/elster";
-import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
+import { euerTotals, euerUstUmgliedern, type AveuerAnlage, type ElsterClient, type ElsterResult, type EuerFigureKey, type EuerFigures } from "@haben/elster";
+import { and, desc, eq } from "drizzle-orm";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
-import {
-  companyIssuesWithField,
-  kleinunternehmerForYear,
-  missingAnnualFields,
-  loadCompany,
-  versteuerungForYear,
-  type Company,
-  type CompanyField,
-} from "../stammdaten/index.ts";
+import { kleinunternehmerForYear, missingAnnualFields, loadCompany, versteuerungForYear, type CompanyField } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import {
@@ -59,188 +20,27 @@ import {
   lohnZahlungenUmJahreswechsel,
   umsatzsteuerVorjahreUmJahreswechsel,
   vorauszahlungVorjahrHinweis,
-  ZEHN_TAGE_REGEL,
   zehnTageKennzeichen,
-  type ZehnTageKennzeichen,
 } from "../auswertungen/index.ts";
-import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
-import { kz43Nr2bis7 } from "./kz43.ts";
-import { kz48Einordnen, type Kz48Gesperrt } from "./kz48.ts";
-import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
+import { uebermitteln } from "../elster/index.ts";
 
 export { AnnualError } from "./fehler.ts";
 import { AnnualError } from "./fehler.ts";
 import { erklaerteZeilen } from "./zeilenwerte.ts";
-import { arbeitszimmerIssues } from "./arbeitszimmer-hinweise.ts";
+import { gesendeteEuerWerte, iabBerichtigungNoetig, submissions } from "./abgaben.ts";
+import { privateMovements } from "./entnahmen-einlagen.ts";
+import { abweichungHinweis, companyDataIssues, yearIssues } from "./erklaerung-hinweise.ts";
+import { annualXml, type Checked } from "./erklaerung-xml.ts";
+import { estGewinnIssues, type EstGewinn } from "./est-gewinn.ts";
+import { euerIssues } from "./euer-hinweise.ts";
+import type { AnnualForm, AnnualSubmitOptions, EuerYear } from "./typen.ts";
+import { ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
 
-export type AnnualForm = "ust" | "euer";
-/** Im Verlauf stehen auch Körperschaft- und Gewerbesteuer und die bis #2739 aus Haben gesendeten oder vermerkten Einkommensteuererklärungen */
-export type VerlaufForm = AnnualForm | "est" | "kst" | "gewst";
-
-export interface Issue {
-  /** fehler: nicht sendbar; hinweis: sendbar, aber prüfen */
-  tone: "fehler" | "hinweis";
-  text: string;
-  link?: "/einstellungen" | "/anlagen" | "/umsatzsteuer" | "/bank" | "/pauschalen";
-  /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
-  bereich?: "firma" | "persoenlich";
-  /** Feld der Firmendaten, in das der Link springt */
-  feld?: CompanyField;
-  /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
-  zeitraum?: string;
-}
-
-export interface IssueOptions {
-  /** Für das Jahr liegt ein Vermerk „außerhalb von Haben abgegeben“ vor; Meldungen aus Habens eigenen (leeren) Daten treten zurück (#869) */
-  vermerkt?: boolean;
-}
-
-// ------------------------------------------------------------------ Umsatzsteuererklärung
-
-export interface UstYear {
-  figures: UstErklaerungFigures;
-  steuer: Cents;
-  abschluss: Cents;
-  /**
-   * Steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48), die Haben keiner Zeile der Erklärung zuordnen kann: keine
-   * lesbare Nummer in § 4 UStG oder die Hilfsumsatz-Frage der Nr. 8 a bis h, 9 a und 10 (Zeile 49). Solange
-   * welche da sind, sperrt die Erklärung.
-   */
-  kz48Gesperrt: Kz48Gesperrt[];
-  /** Monate ohne gesendete Voranmeldung (Monat oder Quartal), ohne die befreiten */
-  missingMonths: number[];
-  /** Letzter Voranmeldungszeitraum des Jahres nach der Einstellung: „2025-Q4“ bzw. „2025-12“, null ohne Voranmeldung */
-  lastFilingPeriod: string | null;
-}
-
-/**
- * Letzter Voranmeldungszeitraum eines Jahres nach der Einstellung. Der Hinweis zu fehlenden Voranmeldungen verlinkt
- * damit einen Zeitraum des betroffenen Jahres statt des laufenden (#869).
- */
-export function lastFilingPeriodKey(settings: readonly VatFrequencySetting[], year: number): string | null {
-  const last = filingPeriodsOfYear(settings, year).at(-1);
-  return last ? periodKey(last) : null;
-}
-
-/**
- * Kz 650 (E3106101) in Cent: die Summe der Kz 50 der Voranmeldungszeiträume des Jahres (#1809), je Zeitraum nie negativ.
- * Anders als die übrigen Kennzahlen lässt sich Kz 50 nicht über Monate summieren: Ein Wiedereingang hebt einen
- * Forderungsausfall nur im selben Zeitraum auf (vat-journal.ts), bei vierteljährlicher Abgabe also auch einen aus einem
- * anderen Monat des Quartals. Monate ohne Voranmeldung (befreit) zählen je Monat.
- */
-async function kz50DerVoranmeldungen(year: number, months: readonly VatFigures[], frequencies: readonly VatFrequencySetting[]) {
-  const quartale = filingPeriodsOfYear(frequencies, year).filter(isQuarter);
-  const imQuartal = new Set(quartale.flatMap((q) => monthsOfPeriod(q).map((m) => m.month)));
-  const monatlich = months.filter((_, i) => !imQuartal.has(i + 1)).map((m) => m.kz50);
-  const vierteljaehrlich = (await Promise.all(quartale.map((q) => computeVatFigures(q)))).map((q) => q.kz50);
-  return [...monatlich, ...vierteljaehrlich].reduce((s, kz50) => s + Math.max(0, kz50), 0);
-}
-
-/** Zahlen der Umsatzsteuererklärung: Summe der zwölf Monate aus den Buchungen, Vorauszahlungen aus den gesendeten Voranmeldungen */
-export async function ustYear(year: number): Promise<UstYear> {
-  const months = await Promise.all(Array.from({ length: 12 }, (_, i) => computeVatFigures({ year, month: i + 1 })));
-  const total = (key: JournalKennzahl) => months.reduce((s, m) => s + m[key], 0);
-  // Wie in der Voranmeldung: Bemessungsgrundlage in vollen Euro, Steuer daraus
-  const base19 = toWholeEuros(total("kz81"));
-  const base7 = toWholeEuros(total("kz86"));
-  const base89 = toWholeEuros(total("kz89"));
-  const base93 = toWholeEuros(total("kz93"));
-
-  // Steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) aus den Befreiungsgründen aller Monatsquellen
-  const kz48 = kz48Einordnen(months, year);
-  const nr2bis7 = kz43Nr2bis7(months);
-
-  // Je Monat zählt die zuletzt gesendete Anmeldung (bei Berichtigungen die berichtigte)
-  const latest = await zuletztGesendet(year);
-  // Ein gesendetes Quartal deckt seine drei Monate; befreite Monate fehlen nicht
-  const covered = new Set([...latest.keys()].flatMap((month) => monthsOfPeriod({ year, month }).map((m) => m.month)));
-  const frequencies = await loadFrequencies();
-
-  const figures: UstErklaerungFigures = {
-    base19,
-    tax19: taxOf(base19, 1900),
-    base7,
-    tax7: taxOf(base7, 700),
-    vorsteuer: total("kz66"),
-    vorauszahlungen: await vorauszahlungssoll(year, latest),
-    // Auch hier Bemessungsgrundlagen in vollen Euro; die Steuerbeträge bleiben centgenau
-    kz21: toWholeEuros(total("kz21")),
-    kz45: toWholeEuros(total("kz45")),
-    kz60: toWholeEuros(total("kz60")),
-    // Kz 650 (E3106101): die Kz 50 der Voranmeldungen aus denselben Journalzeilen, in Kz 81/86 schon enthalten
-    kz50: toWholeEuros(await kz50DerVoranmeldungen(year, months, frequencies)),
-    kz41: toWholeEuros(total("kz41")),
-    kz43: toWholeEuros(total("kz43")),
-    kz43Nr2bis7: toWholeEuros(nr2bis7.betrag),
-    kz43Nr2bis7Vorschrift: nr2bis7.vorschrift,
-    kz89: base89,
-    // Erwerbsteuer wie Kz 81 aus der vollen Bemessungsgrundlage, nicht als Summe der Belegsteuern
-    tax89: taxOf(base89, 1900),
-    kz93: base93,
-    tax93: taxOf(base93, 700),
-    kz46: toWholeEuros(total("kz46")),
-    kz47: total("kz47"),
-    kz84: toWholeEuros(total("kz84")),
-    kz85: total("kz85"),
-    kz61: total("kz61"),
-    kz62: total("kz62"),
-    kz67: total("kz67"),
-    // Auch hier je Zeile die Jahressumme in vollen Euro
-    kz48Zeile46: toWholeEuros(kz48.zeile46),
-    kz48Zeile47: toWholeEuros(kz48.zeile47),
-    kz48Zeile47Nummern: kz48.nummern,
-  };
-  return {
-    figures,
-    ...ustErklaerungResult(figures),
-    kz48Gesperrt: kz48.gesperrt,
-    missingMonths: fehlendeMonate(frequencies, year, covered),
-    lastFilingPeriod: lastFilingPeriodKey(frequencies, year),
-  };
-}
-
-/** `kleinunternehmer`: Status im Jahr der Erklärung (kleinunternehmerForYear), nicht der heutige */
-export function ustIssues(kleinunternehmer: boolean, data: UstYear, year: number, { vermerkt = false }: IssueOptions = {}): Issue[] {
-  const issues: Issue[] = [];
-  if (kleinunternehmer) {
-    issues.push({
-      tone: "fehler",
-      text:
-        year >= 2024
-          ? "Als Kleinunternehmer gibst du ab 2024 keine Umsatzsteuererklärung mehr ab, außer das Finanzamt fordert dazu auf."
-          : `Für ${year} gibst du auch als Kleinunternehmer noch eine Umsatzsteuererklärung ab (erst ab 2024 nicht mehr). Die Angaben für Kleinunternehmer kann Haben nicht übermitteln; gib sie im ELSTER-Portal ab.`,
-    });
-  }
-  // Steuerfreie Umsätze ohne Vorsteuerabzug, die Haben keiner Zeile zuordnen kann, sperren die Übermittlung
-  const eintrag = (e: Kz48Gesperrt) => (e.text ? `${e.quelle} („${e.text}“)` : e.quelle);
-  const ohneNummer = data.kz48Gesperrt.filter((e) => e.grund === "nummer");
-  if (ohneNummer.length > 0) {
-    issues.push({
-      tone: "fehler",
-      text: `Steuerfreie Umsätze ohne Vorsteuerabzug ohne lesbare Nummer in § 4 UStG: ${ohneNummer.map(eintrag).join(", ")}. Gib bei künftigen Rechnungen den Befreiungsgrund mit der Nummer an, z. B. „Steuerfrei nach § 4 Nr. 21 UStG“; dieses Jahr gibst du im ELSTER-Portal ab.`,
-    });
-  }
-  const hilfsumsaetze = data.kz48Gesperrt.filter((e) => e.grund === "hilfsumsatz");
-  if (hilfsumsaetze.length > 0) {
-    issues.push({
-      tone: "fehler",
-      text: `Steuerfreie Umsätze nach § 4 Nr. 8 a bis h, 9 a oder 10 UStG (${hilfsumsaetze.map(eintrag).join(", ")}): Ob sie zum Gesamtumsatz gehören (Hilfsumsatz, UStAE 19.3 Abs. 2), kann Haben nicht entscheiden; dieses Jahr gibst du im ELSTER-Portal ab.`,
-    });
-  }
-  // Mit Vermerk hat das Finanzamt die Erklärung längst; Habens leere Daten sagen dazu nichts mehr
-  if (!vermerkt && ustErklaerungLeer(data.figures) && data.kz48Gesperrt.length === 0) {
-    issues.push({ tone: "fehler", text: "Keine Umsätze und keine Vorsteuer: eine Nullerklärung geht über das ELSTER-Portal." });
-  }
-  if (data.missingMonths.length > 0 && !kleinunternehmer && !vermerkt) {
-    issues.push({
-      tone: "hinweis",
-      text: `${data.missingMonths.length === 12 ? "Für keinen Monat gibt es" : `Für ${data.missingMonths.length} Monat${data.missingMonths.length === 1 ? "" : "e"} fehlt`} eine in Haben gesendete Voranmeldung. Als Vorauszahlungssoll zählen nur diese; Voranmeldungen aus einem anderen Programm fehlen darin.`,
-      link: "/umsatzsteuer",
-      ...(data.lastFilingPeriod ? { zeitraum: data.lastFilingPeriod } : {}),
-    });
-  }
-  return issues;
-}
+// Bleiben aus annual.ts importierbar für index.ts und mein-elster.ts, deren Importzeilen #3000 und #2978 berühren
+export { loadAnnualProtocol } from "./abgaben.ts";
+export { annualXml } from "./erklaerung-xml.ts";
+export { estGewinnIssues } from "./est-gewinn.ts";
+export type { AnnualForm } from "./typen.ts";
 
 // ------------------------------------------------------------------ Anlage EÜR
 
@@ -366,79 +166,6 @@ function euerFigures(euer: EuerResult): EuerFigures {
   return figures;
 }
 
-/** Entnahmen und Einlagen laut Journal (Privatkonten), je Buchung in deren Kontenrahmen, damit ein Wechsel das Vorjahr nicht verfälscht */
-async function privateMovements(year: number) {
-  const rows = await db
-    .select({
-      kontenrahmen: schema.journalEntries.kontenrahmen,
-      account: schema.journalLines.account,
-      saldo: sql<string>`coalesce(sum(${schema.journalLines.debit} - ${schema.journalLines.credit}), 0)`,
-    })
-    .from(schema.journalLines)
-    .innerJoin(schema.journalEntries, eq(schema.journalEntries.id, schema.journalLines.entryId))
-    .where(
-      and(
-        gte(schema.journalEntries.date, `${year}-01-01`),
-        lt(schema.journalEntries.date, `${year + 1}-01-01`),
-        or(
-          ...(["SKR03", "SKR04"] as const).map((kr) =>
-            and(
-              eq(schema.journalEntries.kontenrahmen, kr),
-              inArray(schema.journalLines.account, [
-                ACCOUNTS[kr].privatentnahmen,
-                ACCOUNTS[kr].spenden,
-                STEUER_KONTEN[kr].privatsteuern,
-                ACCOUNTS[kr].privateinlagen,
-              ]),
-            ),
-          ),
-        ),
-      ),
-    )
-    .groupBy(schema.journalEntries.kontenrahmen, schema.journalLines.account);
-  const saldo = (konto: (kr: Kontenrahmen) => string) => rows.filter((r) => r.account === konto(r.kontenrahmen)).reduce((sum, r) => sum + Number(r.saldo), 0);
-  // Private Steuern vom Geschäftskonto (Privatsteuern, steuerzahlung.ts) sind Entnahmen, ihre Erstattungen mindern sie.
-  // Übersteigen die Erstattungen die Zahlungen, ist der Rest eine Einlage: Die Anlage EÜR kennt keine negativen Entnahmen.
-  const privatsteuern = saldo((kr) => STEUER_KONTEN[kr].privatsteuern);
-  return {
-    // Private Spenden (Zuwendungen, Spenden) sind Entnahmen wie jede andere
-    entnahmen: saldo((kr) => ACCOUNTS[kr].privatentnahmen) + saldo((kr) => ACCOUNTS[kr].spenden) + Math.max(0, privatsteuern),
-    einlagen: -saldo((kr) => ACCOUNTS[kr].privateinlagen) + Math.max(0, -privatsteuern) || 0,
-  };
-}
-
-export interface EuerYear {
-  /** Jahr der Erklärung; die Zeilen der Anlage EÜR in den Meldungen richten sich danach (euerUstZeilen) */
-  year: number;
-  figures: EuerFigures;
-  einnahmen: Cents;
-  ausgaben: Cents;
-  gewinn: Cents;
-  anlagen: AveuerAnlage[];
-  /** Anlagen, deren AfA bzw. Privatnutzung für das Jahr noch nicht gebucht ist */
-  pendingAssets: number;
-  offeneIabPruefungen: number;
-  offeneIabReste: number;
-  /** Lohnzahlungen um den Jahreswechsel (§ 11 Abs. 2 Satz 2 EStG), siehe lohnZahlungenUmJahreswechsel */
-  lohnUmJahreswechsel: number;
-  /** Umsatzsteuer früherer Jahre um den Jahreswechsel, siehe umsatzsteuerVorjahreUmJahreswechsel */
-  ustUmJahreswechsel: number;
-  /** Vorauszahlungen für das Vorjahr, die hier zählen, weil es gesperrt war (vorauszahlungVorjahrHinweis) */
-  vorauszahlungHinweis: string | null;
-  /** Welche Vorauszahlungen um den Jahreswechsel diese EÜR verschiebt; wird mit der Übermittlung gespeichert (ZEHN_TAGE_REGEL) */
-  zehnTage: ZehnTageKennzeichen;
-  /** Umsatzsteuer, die zwischen Zeile 18 und Zeile 58 umgegliedert wurde (#933); leer, wenn nichts umzugliedern war */
-  ustUmgliederung: string[];
-  /**
-   * Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfällt (Nr. 6c Satz 3, „soweit“), mit den Monaten, die
-   * den Ausschluss tragen. Steht getrennt von `figures`, weil die Anzeige beide Beträge zeigen muss und nur Summe und
-   * Übermittlung gekürzt werden.
-   */
-  tagespauschaleAusschluss: { betrag: Cents; monate: number[] };
-  /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthält sie zusammen mit den Belegen */
-  jahrespauschale: Cents;
-}
-
 export async function euerYear(year: number): Promise<EuerYear> {
   const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab, ausschluss] = await Promise.all([
     euerForYear(year),
@@ -495,155 +222,7 @@ export async function euerYear(year: number): Promise<EuerYear> {
   };
 }
 
-/**
- * Was in den Firmendaten fehlt, als ein Hinweis mit Link in die Firmendaten statt einer Zeile je Feld. `weitere`: Felder,
- * die nur diese Erklärung braucht (missingAnnualFields).
- */
-export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
-  return companyIssuesWithField(company, weitere).map(({ text, feld }) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma", feld }));
-}
-
-export function euerIssues(data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
-  const issues: Issue[] = [];
-  // Zeile 18 und 58 der Anlage EÜR nehmen kein Vorzeichen an: ein negativer Saldo wird umgegliedert (#933, Vorgabe aus #708)
-  for (const text of data.ustUmgliederung) issues.push({ tone: "hinweis", text, link: "/bank" });
-  // Rückfall: bliebe danach ein negativer Betrag übrig, lehnt ERiC beim Senden ab (#708)
-  for (const text of euerVorzeichenMeldungen(data.figures, data.year)) issues.push({ tone: "fehler", text, link: "/bank" });
-  if (data.pendingAssets > 0) {
-    issues.push({
-      tone: "fehler",
-      text: `Für ${data.pendingAssets === 1 ? "eine Anlage" : `${data.pendingAssets} Anlagen`} ist die AfA bzw. Privatnutzung des Jahres noch nicht gebucht; Entnahmen und Anlagenverzeichnis wären unvollständig.`,
-      link: "/anlagen",
-    });
-  }
-  // Siehe ustIssues: der Vermerk „außerhalb von Haben abgegeben“ ersetzt die Meldung über Habens leere Daten
-  if (data.offeneIabReste > 0)
-    issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
-  if (data.offeneIabPruefungen > 0) issues.push({ tone: "fehler", text: "Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.", link: "/anlagen" });
-  if (!vermerkt && data.einnahmen === 0 && data.ausgaben === 0 && !EUER_IAB_KORREKTUREN.some((feld) => data.figures[feld]))
-    issues.push({ tone: "fehler", text: "Keine Betriebseinnahmen und -ausgaben im Jahr." });
-  if (data.lohnUmJahreswechsel > 0) {
-    issues.push({
-      tone: "hinweis",
-      text: `${data.lohnUmJahreswechsel === 1 ? "Eine Lohnzahlung liegt" : `${data.lohnUmJahreswechsel} Lohnzahlungen liegen`} zwischen 22. Dezember und 10. Januar. Regelmäßig wiederkehrende Ausgaben gehören dann in das Jahr, zu dem sie wirtschaftlich gehören (§ 11 Abs. 2 Satz 2 EStG), etwa die Lohnsteuer für Dezember. Haben zählt sie am Tag der Zahlung; prüfe die Zuordnung mit der Steuerberatung.`,
-      link: "/bank",
-    });
-  }
-  if (data.ustUmJahreswechsel > 0) {
-    issues.push({
-      tone: "hinweis",
-      text: `${data.ustUmJahreswechsel === 1 ? "Eine Zahlung" : `${data.ustUmJahreswechsel} Zahlungen`} „Umsatzsteuer früherer Jahre“ zwischen 22. Dezember und 10. Januar. Eine Abschlusszahlung zählt im Jahr der Zahlung. Ist es die Vorauszahlung für Dezember bzw. das vierte Quartal, ordne sie der Voranmeldung zu: Ohne Dauerfristverlängerung ist sie am 10. Januar fällig, und Haben zählt sie dann im Vorjahr (§ 11 Abs. 2 Satz 2 EStG).`,
-      link: "/bank",
-    });
-  }
-  if (data.vorauszahlungHinweis) issues.push({ tone: "hinweis", text: data.vorauszahlungHinweis, link: "/bank" });
-  issues.push(...arbeitszimmerIssues(data));
-  return issues;
-}
-
-// ------------------------------------------------------------------ Für die Einkommensteuer
-
-/**
- * Was die Einkommensteuer aus den Büchern braucht: Einkunftsart, Tätigkeit und Gewinn für Anlage S bzw. G (#2739).
- * Die Erklärung selbst gibt man in Mein ELSTER ab; die Erweiterung trägt genau diese Werte ein (mein-elster.ts).
- */
-export interface EstGewinn {
-  einkunftsart: "gewerbe" | "selbstaendig" | null;
-  taetigkeit: string;
-  /** Gewinn laut EÜR */
-  gewinn: Cents;
-  issues: Issue[];
-}
-
-/** Was fehlt, damit der Gewinn stimmt und Haben weiß, in welche Anlage er gehört */
-export function estGewinnIssues(company: Company, euer: EuerYear, year: number, today: string): Issue[] {
-  const issues: Issue[] = yearIssues(year, today);
-  if (!company.einkunftsart) {
-    issues.push({
-      tone: "fehler",
-      text: "Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört.",
-      link: "/einstellungen",
-      bereich: "firma",
-      feld: "einkunftsart",
-    });
-  }
-  // Mein ELSTER schreibt Anlagen je Person mit Namen in die Überschrift; daran erkennt die Erweiterung die Anlage
-  const a = company.taxpayer.a;
-  if (!a?.vorname.trim() || !a.name.trim()) {
-    issues.push({
-      tone: "fehler",
-      text: "Vor- und Nachname fehlen; die Erweiterung erkennt die Anlage in Mein ELSTER am Namen.",
-      link: "/einstellungen",
-      bereich: "persoenlich",
-    });
-  }
-  if (euer.offeneIabReste > 0)
-    issues.push({ tone: "fehler", text: "Offene Investitionsabzugsbeträge mit abgelaufener Frist sind im Abzugsjahr zu korrigieren.", link: "/anlagen" });
-  if (euer.offeneIabPruefungen > 0) issues.push({ tone: "fehler", text: "Beim Investitionsabzugsbetrag fehlen Angaben zur Prüfung.", link: "/anlagen" });
-  if (euer.pendingAssets > 0) {
-    issues.push({ tone: "fehler", text: "AfA bzw. Privatnutzung des Jahres ist noch nicht gebucht; der Gewinn wäre falsch.", link: "/anlagen" });
-  }
-  return issues;
-}
-
 // ------------------------------------------------------------------ Übersicht und Übermittlung
-
-function yearIssues(year: number, today: string): Issue[] {
-  if (year < ERSTES_ERKLAERUNGSJAHR) return [{ tone: "fehler", text: `Jahreserklärungen sendet Haben ab ${ERSTES_ERKLAERUNGSJAHR}.` }];
-  if (year >= Number(today.slice(0, 4))) return [{ tone: "fehler", text: "Die Erklärung lässt sich erst nach Ablauf des Jahres übermitteln." }];
-  return [];
-}
-
-export async function submissions(year: number) {
-  return (
-    db
-      .select({
-        id: schema.annualSubmissions.id,
-        form: schema.annualSubmissions.form,
-        kind: schema.annualSubmissions.kind,
-        ok: schema.annualSubmissions.ok,
-        code: schema.annualSubmissions.code,
-        message: schema.annualSubmissions.message,
-        transferTicket: schema.annualSubmissions.transferTicket,
-        correctsId: schema.annualSubmissions.correctsId,
-        filedOn: schema.annualSubmissions.filedOn,
-        note: schema.annualSubmissions.note,
-        amount: sql<number | null>`(${schema.annualSubmissions.figures}->>'amount')::bigint`.mapWith(Number),
-        hasPdf: sql<boolean>`${schema.annualSubmissions.protocolPdf} is not null`,
-        createdAt: schema.annualSubmissions.createdAt,
-      })
-      .from(schema.annualSubmissions)
-      // Die E-Bilanz steht auf der Abschluss-Seite (ebilanz.ts)
-      .where(and(eq(schema.annualSubmissions.year, year), inArray(schema.annualSubmissions.form, ["ust", "euer", "est", "kst", "gewst"])))
-      .orderBy(desc(schema.annualSubmissions.createdAt))
-      .then((rows) => rows as (Omit<(typeof rows)[number], "form"> & { form: VerlaufForm })[])
-  );
-}
-
-/**
- * Weicht die erklärte Schlusszeile vom Betrag des Vermerks ab, sagt die Seite das als Hinweis (#997). Gesperrt
- * wird nichts: Was beim Finanzamt liegt, steht im Übermittlungsprotokoll.
- */
-function abweichungHinweis(form: "ust" | "euer", zeilen: Record<string, number>, vermerk: { amount: number | null } | null): Issue[] {
-  const erklaert = zeilen[form === "ust" ? "abschluss" : "gewinn"];
-  if (erklaert === undefined || !vermerk || vermerk.amount === null || erklaert === vermerk.amount) return [];
-  const zeile = form === "ust" ? "Abschlusszahlung" : "Gewinn";
-  return [
-    {
-      tone: "hinweis",
-      text: `Im Übermittlungsprotokoll steht eine ${zeile} von ${formatEuro(erklaert)}, der Vermerk nennt ${formatEuro(vermerk.amount)}.`,
-    },
-  ];
-}
-
-function iabBerichtigungNoetig(vorher: Record<string, unknown>, aktuell: EuerFigures): boolean {
-  return [...EUER_IAB_KORREKTUREN, "iabHerabsetzung" as const].some((feld) => (vorher[feld] ?? 0) !== (aktuell[feld] ?? 0));
-}
-
-async function gesendeteEuerWerte(id: string) {
-  const [abgabe] = await db.select({ figures: schema.annualSubmissions.figures }).from(schema.annualSubmissions).where(eq(schema.annualSubmissions.id, id));
-  return abgabe?.figures ?? {};
-}
 
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
@@ -721,14 +300,6 @@ export async function annualOverview(year: number, today: string) {
   };
 }
 
-export interface AnnualSubmitOptions {
-  kind: "validate" | "test" | "send";
-  pin?: string;
-  berichtigung?: boolean;
-  herstellerId?: string;
-  today: string;
-}
-
 /** Prüft oder übermittelt eine Jahreserklärung über das ELSTER-Gateway; jeder Versuch wird mit XML und Werten gespeichert. */
 export function submitAnnual(actor: string, form: AnnualForm, year: number, client: ElsterClient, options: AnnualSubmitOptions): Promise<ElsterResult> {
   return uebermitteln(client, {
@@ -795,8 +366,6 @@ async function prepare(form: AnnualForm, year: number, options: AnnualSubmitOpti
   return { xml, daten: { figures, correctsId: options.berichtigung ? already!.id : null } };
 }
 
-type Checked = { company: Awaited<ReturnType<typeof loadCompany>>; data: UstYear | EuerYear };
-
 /** Firmendaten und Werte des Jahres; Fehler aus den Prüfungen brechen ab */
 export async function checkAnnual(form: AnnualForm, year: number, today: string): Promise<Checked> {
   const company = await loadCompany();
@@ -813,54 +382,4 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
   const issues = [...yearIssues(year, today), ...firma, ...formIssues].filter((i) => i.tone === "fehler");
   if (issues.length > 0) throw new AnnualError(issues.map((i) => i.text).join(" "));
   return { company, data };
-}
-
-/** Das XML der Erklärung und die Werte, die mit einem Versuch gespeichert werden */
-export async function annualXml(form: AnnualForm, year: number, { company, data }: Checked, test: boolean, herstellerId: string) {
-  const common = {
-    year,
-    steuernummer13: toElsterSteuernummer(company.steuernummer, company.bundesland!),
-    bundesland: company.bundesland!,
-    absender: { name: company.name, strasse: company.strasse, plz: company.plz, ort: company.ort },
-    herstellerId,
-    produktVersion: PRODUKT_VERSION,
-    test,
-  };
-  let xml: string;
-  let figures: Record<string, unknown>;
-  if (form === "ust") {
-    const ust = data as UstYear;
-    // Die Erklärung geht im Folgejahr raus; maßgeblich ist die Versteuerung des Jahres, nicht die aktuelle
-    xml = buildUstErklaerungXml({ ...common, versteuerung: await versteuerungForYear(year), figures: ust.figures });
-    figures = { ...ust.figures, steuer: ust.steuer, abschluss: ust.abschluss };
-  } else {
-    const euer = data as EuerYear;
-    xml = buildEuerXml({
-      ...common,
-      allgemein: { artDesBetriebs: company.taetigkeit.trim(), einkunftsart: company.einkunftsart! },
-      figures: euer.figures,
-      anlagen: euer.anlagen,
-      tagespauschaleAusschluss: euer.tagespauschaleAusschluss.betrag,
-    });
-    figures = { ...euer.figures, gewinn: euer.gewinn, anlagen: euer.anlagen, [ZEHN_TAGE_REGEL]: euer.zehnTage };
-  }
-
-  return { xml, daten: figures };
-}
-
-export async function loadAnnualProtocol(id: string) {
-  const [row] = await db
-    .select({ form: schema.annualSubmissions.form, year: schema.annualSubmissions.year, pdf: schema.annualSubmissions.protocolPdf })
-    .from(schema.annualSubmissions)
-    .where(eq(schema.annualSubmissions.id, id));
-  if (!row?.pdf) return null;
-  const name = {
-    ust: "Umsatzsteuererklaerung",
-    euer: "EUER",
-    est: "Einkommensteuererklaerung",
-    kst: "Koerperschaftsteuererklaerung",
-    gewst: "Gewerbesteuererklaerung",
-    ebilanz: "E-Bilanz",
-  }[row.form];
-  return { pdf: row.pdf, filename: `${name}-${row.year}-Protokoll.pdf` };
 }
