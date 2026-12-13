@@ -235,7 +235,7 @@ describe("Positionen: Linie, Knöpfe und Summen (#355)", () => {
   it("die Summen je Termin stehen als Tabelle, ohne Steuerausweis ohne Umsatzsteuer", () => {
     const html = render([zeile({ key: 1, zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
     expect(html).toContain('class="summen-tabelle dauerbeleg-summen"');
-    expect(html).toContain("Je Termin");
+    expect(html).toContain("Gesamt je Beleg");
     expect(html).toContain("1.190,00\u00a0€");
   });
 });

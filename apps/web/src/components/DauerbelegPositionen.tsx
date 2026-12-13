@@ -79,7 +79,7 @@ export function DauerbelegPositionen(props: {
         )}
       </div>
       <table className="summen-tabelle dauerbeleg-summen">
-        <caption className="visually-hidden">Summe je Termin</caption>
+        <caption className="visually-hidden">Summe je Beleg</caption>
         <tbody>
           <tr>
             <th scope="row">Netto</th>
@@ -92,7 +92,7 @@ export function DauerbelegPositionen(props: {
             </tr>
           )}
           <tr className="summen-gesamt">
-            <th scope="row">Je Termin</th>
+            <th scope="row">Gesamt je Beleg</th>
             <td className="num">{formatEuro(sums.gross)}</td>
           </tr>
         </tbody>

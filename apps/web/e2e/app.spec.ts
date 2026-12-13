@@ -1269,7 +1269,7 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
   await betragFeld(page, "Netto", 1).fill("500,00");
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("95,00");
-  await expect(summen(page)).toContainText(/Je Termin\s*595,00\s€/);
+  await expect(summen(page)).toContainText(/Gesamt je Beleg\s*595,00\s€/);
   // Selten Gebrauchtes steht eingeklappt unter den Positionen
   const nummer = await editorAbschnittOeffnen(page, "Vertrags- oder Kundennummer");
   await nummer.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");

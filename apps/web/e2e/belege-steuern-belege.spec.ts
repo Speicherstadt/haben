@@ -1242,7 +1242,7 @@ test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne aus
   await betragFeld(page, "Brutto", 1).fill("119,00");
   await expect(betragFeld(page, "Netto", 1)).toHaveValue("100,00");
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("19,00");
-  await expect(summen(page)).toContainText(/Je Termin\s*119,00\s€/);
+  await expect(summen(page)).toContainText(/Gesamt je Beleg\s*119,00\s€/);
   // Anderer Satz: das Brutto bleibt, Netto und Steuer ändern sich
   await satzWaehlen(page, 1, "7 %");
   await expect(betragFeld(page, "Netto", 1)).toHaveValue("111,21");
@@ -1305,7 +1305,7 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveCount(0);
   await expect(brutto).toHaveValue("11,90");
   // Netto und Steuer rechnet Haben aus dem Endbetrag (§ 35 Abs. 1 UStDV)
-  await expect(summe).toContainText(/Netto\s*10,00\s€\s*Umsatzsteuer\s*1,90\s€\s*Je Termin\s*11,90\s€/);
+  await expect(summe).toContainText(/Netto\s*10,00\s€\s*Umsatzsteuer\s*1,90\s€\s*Gesamt je Beleg\s*11,90\s€/);
   // Über 250 € je Termin keine Kleinbetragsrechnung (§ 33 UStDV): die Meldung steht am Endbetrag
   await brutto.fill("250,01");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
@@ -1318,7 +1318,7 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
   await expect(brutto).toHaveValue("11,90");
   await satzWaehlen(page, 1, "7 %");
   await expect(brutto).toHaveValue("11,90");
-  await expect(summe).toContainText(/Netto\s*11,12\s€\s*Umsatzsteuer\s*0,78\s€\s*Je Termin\s*11,90\s€/);
+  await expect(summe).toContainText(/Netto\s*11,12\s€\s*Umsatzsteuer\s*0,78\s€\s*Gesamt je Beleg\s*11,90\s€/);
   await kopfAktion(page, "Vorlage löschen");
   await bestaetigen(page, "Vorlage löschen");
   await expect(page).toHaveURL(/\/dauerbelege(?:\?.*)?$/);
