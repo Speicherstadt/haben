@@ -49,8 +49,11 @@ export { euroAmounts } from "./belegbetraege.ts";
 export type Document = typeof schema.documents.$inferSelect;
 export type DocumentAmount = typeof schema.documentAmounts.$inferSelect;
 
-// Auch von hier: documents.ts ist Einstieg für Skripte, Tests und Importe im Modul (documents.einstieg.test.ts)
-export { bookDocumentIn, DocumentError, MAX_DOCUMENT_SIZE };
+export { MAX_DOCUMENT_SIZE };
+
+// Weiter über documents.ts erreichbar: dauerbelege-lauf.ts und buchungsvorschau.ts, deren Importzeilen #2825 und #2826
+// berühren, und Tests, die das Modul als Ganzes laden (await import("./documents.ts"))
+export { bookDocumentIn, DocumentError };
 export { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 
 /**
