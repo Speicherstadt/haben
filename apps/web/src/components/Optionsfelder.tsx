@@ -2,10 +2,10 @@ import { useId } from "react";
 import { FieldGroup } from "./FieldGroup.tsx";
 
 /**
- * Schalter im Formular, der zwischen Arten mit eigenen Feldern wechselt (Art der Nachricht ans Finanzamt, der Buchung
- * in der manuellen Buchung, der bisherigen Buchhaltung im Umzug): Optionsfelder mit sichtbarem Feldnamen, nebeneinander,
- * am Handy umbrechend (DESIGN.md › Felder, #2112). Chips bleiben den Filtern über Listen. describedBy nennt einen Satz
- * zur gewählten Art.
+ * Schalter im Formular, der zwischen wenigen Arten mit eigenen Feldern wechselt (Art der Nachricht ans Finanzamt, der
+ * Buchung in der manuellen Buchung): Optionsfelder mit sichtbarem Feldnamen, nebeneinander, am Handy umbrechend
+ * (DESIGN.md › Felder, #2112). Viele oder wachsende Arten, etwa die bisherige Buchhaltung im Umzug, wählt eine Auswahl
+ * (`Field` mit `Select`). Chips bleiben den Filtern über Listen. describedBy nennt einen Satz zur gewählten Art.
  */
 export function Optionsfelder<T extends string>({
   label,
