@@ -96,6 +96,17 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(betrag(original)).toBe("-200,00\u00a0€");
   });
 
+  it("ein Minus an der Kostenzeile allein ist kein Storno: der Saldo entscheidet mit", () => {
+    // Manche Abrechnungen drucken den Anteil als Abzug; der Saldo nennt daneben eine Nachzahlung. Dann bleibt es beim
+    // Rechenweg, das Minus an der Kostenzeile ist nur die Schreibweise des Belegs.
+    const felder = toFields({
+      ...base,
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["1700.00"], saldo: "200.00" },
+    });
+    expect(betrag(felder)).toBe("200,00\u00a0€");
+    expect(felder.statedGross).toBe(20_000);
+  });
+
   it("geht der Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch", () => {
     const felder = toFields({
       ...base,
@@ -116,9 +127,110 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(felder.warnings).toEqual([]);
   });
 
+  it("ein Guthaben bleibt ein Guthaben, auch wenn das Modell den Haken istGutschrift setzt", () => {
+    // Derselbe Beleg wie oben, nur mit dem Haken: bei einer Abrechnung entscheidet der Rechenweg, nicht der Belegkopf
+    const felder = toFields({
+      ...base,
+      istGutschrift: true,
+      abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" },
+    });
+    expect(betrag(felder)).toBe("-200,00\u00a0€");
+    expect(felder.statedGross).toBe(-20_000);
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: -16_807, tax: -3_193 }]);
+    expect(felder.warnings).toEqual([
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben ein Guthaben von 200,00\u00a0€ — der Beleg trägt nur die Differenz von -200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+    ]);
+  });
+
+  it("eine Nachzahlung bleibt eine Nachzahlung, auch wenn das Modell den Haken istGutschrift setzt", () => {
+    const felder = toFields({
+      ...base,
+      istGutschrift: true,
+      abrechnung: { aufwand: "1900.00", zahlungen: ["1700.00"], saldo: "200.00" },
+    });
+    expect(betrag(felder)).toBe("200,00\u00a0€");
+    expect(felder.statedGross).toBe(20_000);
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
+    expect(felder.warnings).toEqual([
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+    ]);
+  });
+
+  it("der Storno steht im gedruckten Minus der Zeilen, nicht am Haken", () => {
+    // Ohne istGutschrift, aber die Abrechnung ist mit Minus gedruckt: die Richtung kehrt trotzdem um
+    const storno = toFields({
+      ...base,
+      istGutschrift: false,
+      betraege: [{ steuersatz: "19", netto: "-168.07", steuer: "-31.93", vorzeichen: "minus" }],
+      brutto: "-200.00",
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["-2100.00"], saldo: "-200.00" },
+    });
+    expect(betrag(storno)).toBe("200,00\u00a0€");
+    expect(storno.statedGross).toBe(20_000);
+    expect(storno.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
+  });
+
   it("die Anweisung lässt das Modell die drei Zeilen vortragen statt zwischen ihnen zu entscheiden", () => {
     expect(EXTRACTION_INSTRUCTIONS).toContain("trage die Zeilen in abrechnung ein");
     expect(EXTRACTION_INSTRUCTIONS).toContain("Als betraege und als brutto nimm bei einer solchen Abrechnung den Saldo, nicht die Kosten");
     expect(EXTRACTION_INSTRUCTIONS).toContain("Die Kosten stehen nur in abrechnung, sonst zählen die Abschläge doppelt");
+  });
+
+  it("die Anweisung nimmt bei einer Abrechnung den Haken aus dem Spiel und nennt den Storno", () => {
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Bei einer Abrechnung lass istGutschrift false");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Ein Storno druckt die Beträge mit Minus");
+  });
+});
+
+describe("Abrechnung mit mehreren Steuersätzen: die Aufteilung bleibt, die Richtung dreht (#3005)", () => {
+  // Betriebskostenabrechnung: 19 % Strom und 7 % Wasser, zusammen der Saldo von 200,00 €
+  const zweiSaetze = [
+    { steuersatz: "19" as const, netto: "84.03", steuer: "15.97" },
+    { steuersatz: "7" as const, netto: "93.46", steuer: "6.54" },
+  ];
+
+  it("ein Guthaben trägt beide Zeilen negativ", () => {
+    const felder = toFields({
+      ...base,
+      betraege: zweiSaetze,
+      brutto: "200.00",
+      abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" },
+    });
+    // Die Aufteilung des Modells bleibt, nur die Richtung kommt vom Rechenweg
+    expect(felder.amounts).toEqual([
+      { taxRate: 1900, net: -8_403, tax: -1_597 },
+      { taxRate: 700, net: -9_346, tax: -654 },
+    ]);
+    expect(betrag(felder)).toBe("-200,00\u00a0€");
+    expect(felder.statedGross).toBe(-20_000);
+  });
+
+  it("eine Nachzahlung trägt beide Zeilen positiv", () => {
+    const felder = toFields({
+      ...base,
+      betraege: zweiSaetze,
+      brutto: "200.00",
+      abrechnung: { aufwand: "1900.00", zahlungen: ["1700.00"], saldo: "200.00" },
+    });
+    expect(felder.amounts).toEqual([
+      { taxRate: 1900, net: 8_403, tax: 1_597 },
+      { taxRate: 700, net: 9_346, tax: 654 },
+    ]);
+    expect(felder.statedGross).toBe(20_000);
+  });
+
+  it("passt die Summe der Zeilen nicht zum Saldo, bleibt die Auslesung stehen", () => {
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "19" as const, netto: "84.03", steuer: "15.97" },
+        { steuersatz: "7" as const, netto: "60.00", steuer: "4.20" },
+      ],
+      brutto: "200.00",
+      abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 200,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
   });
 });

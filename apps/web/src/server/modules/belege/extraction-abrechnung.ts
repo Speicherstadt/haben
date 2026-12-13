@@ -12,8 +12,10 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
  * ein Beleg über den positiven. Die Kosten selbst stehen nicht als Betrag, sonst zählten die Abschläge doppelt.
  *
  * Gerechnet wird am Rechenweg des Belegs, nicht am Saldo allein: Aufwand minus Zahlungen, in der Größe, die der Beleg
- * druckt; die Richtung kommt vom Beleg, ein Storno dreht beide Vorzeichen. Geht der gedruckte Saldo nicht auf, bleibt die
- * Auslesung stehen und der Hinweis nennt den Widerspruch — geraten wird nicht.
+ * druckt; die Richtung gibt der Rechenweg — ein Guthaben bucht negativ, eine Nachzahlung positiv. Der Haken
+ * `istGutschrift` zählt dabei nicht: er heißt „Gutschrift zu unseren Gunsten“ und trifft damit auch ein Guthaben, das
+ * Modell setzt ihn dort richtig und kippte bisher den Betrag. Ein Storno steht am gedruckten Minus der Zeilen. Geht der
+ * gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt den Widerspruch — geraten wird nicht.
  */
 
 /** Die drei Zeilen einer Abrechnung, wie der Beleg sie druckt; `null` bei allen anderen Belegen */
@@ -42,10 +44,9 @@ export interface Betragszeile {
   tax: Cents;
 }
 
-/** Was die Auslesung als Betrag genommen hat, dazu die Richtung des Belegs (`istGutschrift`, ein Storno trägt minus) */
+/** Was die Auslesung als Betrag genommen hat; die Richtung des Belegkopfs zählt bei einer Abrechnung nicht (#3005) */
 export interface Gelesen {
   amounts: readonly Betragszeile[];
-  belegSign: 1 | -1;
 }
 
 /** Der Betrag des Belegs, wie der Rechenweg ihn ergibt */
@@ -64,15 +65,47 @@ const groesse = (text: string | null | undefined): Cents | null => {
 };
 
 /**
- * Der Betrag mit den Betragszeilen des Belegs: Ein Beleg druckt den Saldo samt Steuersatz, Netto und Steuer stehen nicht
- * getrennt darauf. Ohne Betragszeile oder bei mehreren Steuersätzen lässt sich die Differenz nicht aufteilen; dann bleibt
- * die Auslesung stehen statt eine Aufteilung zu raten.
+ * Steht der Betrag mit Minus gedruckt? `groesse` wirft das Vorzeichen weg, weil der Rechenweg es nicht braucht; für den
+ * Storno ist es die einzige Spur im Beleg: Eine stornierte Abrechnung druckt auch die Kosten mit Minus (#3005).
  */
-function alsBetraege(amounts: readonly Betragszeile[], cents: Cents): Betragszeile[] | null {
+const mitMinusGedruckt = (text: string | null | undefined): boolean => {
+  const gelesen = text?.trim() ? decimalToCentsGerundet(text) : null;
+  return gelesen !== null && gelesen.cents < 0;
+};
+
+/**
+ * Der Betrag mit den Betragszeilen des Belegs: Ein Beleg druckt den Saldo samt Steuersatz, Netto und Steuer stehen nicht
+ * getrennt darauf. Bei einem Satz rechnet Haben Netto und Steuer aus dem Betrag. Bei mehreren Sätzen bleibt die Aufteilung
+ * des Modells, nur die Richtung dreht auf den Rechenweg (#3005, eine Betriebskostenabrechnung trägt regelmäßig 19, 7 und
+ * 0 %). Ohne Betragszeile oder wenn ihre Summe nicht zum Betrag passt, bleibt die Auslesung stehen statt eine Aufteilung
+ * zu raten.
+ */
+function alsBetraege(amounts: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
   const [zeile, ...rest] = amounts;
-  if (!zeile || rest.length > 0) return null;
-  const tax = taxIncluded(cents, zeile.taxRate);
-  return [{ taxRate: zeile.taxRate, net: cents - tax, tax }];
+  if (!zeile) return null;
+  if (rest.length === 0) {
+    const tax = taxIncluded(gross, zeile.taxRate);
+    return [{ taxRate: zeile.taxRate, net: gross - tax, tax }];
+  }
+  const summe = amounts.reduce<Cents>((total, a) => total + a.net + a.tax, 0);
+  if (Math.abs(summe) !== Math.abs(gross)) return null;
+  // `0 - x` statt `-x`: eine Nullzeile (0 % Miete) darf kein −0 werden
+  const dreht = Math.sign(summe) !== Math.sign(gross);
+  return amounts.map((a) => ({
+    taxRate: a.taxRate,
+    net: dreht ? 0 - a.net : a.net,
+    tax: dreht ? 0 - a.tax : a.tax,
+  }));
+}
+
+/**
+ * Ist die Abrechnung als Storno gedruckt? Dann tragen die Kosten und der Saldo ein Minus, und der Beleg kehrt die Richtung
+ * um. Ein Minus an der Kostenzeile allein reicht nicht: Manche Abrechnungen drucken den Anteil als Abzug und nennen daneben
+ * eine Nachzahlung; dort bleibt es beim Rechenweg.
+ */
+function stornoGedruckt(abrechnung: Abrechnung): boolean {
+  if (!mitMinusGedruckt(abrechnung?.aufwand)) return false;
+  return abrechnung?.saldo == null || mitMinusGedruckt(abrechnung.saldo);
 }
 
 /**
@@ -90,7 +123,9 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   }
   const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + (z ?? 0), 0);
   const differenz = aufwand - gezahlt;
-  // Nennt der Beleg einen Saldo, muss der Rechenweg ihn ergeben; sonst gehört er nicht zu diesen Zeilen
+  // Nennt der Beleg einen Saldo, muss der Rechenweg ihn ergeben; sonst gehört er nicht zu diesen Zeilen. Verglichen wird der
+  // Betrag, nicht die Richtung: Aufwand und Zahlungen vertauscht ergeben dieselbe Größe, und das Wort im Beleg
+  // („Ihr Guthaben“, „Ihre Nachzahlung“) liest die Auslesung nicht.
   const saldo = groesse(abrechnung?.saldo);
   if (saldo !== null && saldo !== Math.abs(differenz)) {
     warnings.push(
@@ -102,8 +137,9 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
     warnings.push(`Abrechnung: Aufwand und Zahlungen sind mit ${betrag(aufwand)} gleich — es bleibt kein Betrag zum Buchen`);
     return null;
   }
-  // Die Richtung kommt vom Beleg: eine Gutschrift dreht beide Vorzeichen, der Saldo bleibt in sich stimmig
-  const gross = gelesen.belegSign * differenz;
+  // Die Richtung gibt der Rechenweg. `istGutschrift` bleibt draußen: das Feld heißt „Gutschrift oder Rechnungskorrektur
+  // zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus still ein Beleg (#3005).
+  const gross = stornoGedruckt(abrechnung) ? -differenz : differenz;
   const amounts = alsBetraege(gelesen.amounts, gross);
   if (amounts === null) {
     warnings.push(
