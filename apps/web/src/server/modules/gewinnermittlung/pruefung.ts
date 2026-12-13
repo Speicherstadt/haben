@@ -16,6 +16,21 @@ export async function einstiegHindernisse(q: Db | Tx, firma: Company, input: Beg
   if (datum > today) hinweise.push("Festschreiben geht frühestens am 1. Januar des Bilanzjahres.");
   const [spaeter] = await q.select({ id: schema.journalEntries.id }).from(schema.journalEntries).where(gte(schema.journalEntries.date, datum)).limit(1);
   if (spaeter) hinweise.push("Ab dem gewählten Bilanzjahr gibt es bereits Buchungen. Der Einstieg muss davor erfolgen.");
+  const [abgegeben] = await q
+    .select({ year: schema.annualSubmissions.year })
+    .from(schema.annualSubmissions)
+    .where(
+      and(
+        eq(schema.annualSubmissions.form, "euer"),
+        eq(schema.annualSubmissions.ok, true),
+        inArray(schema.annualSubmissions.kind, ["send", "vermerk"]),
+        // Direkteinstieg ordnet auch frühere Jahre als Bilanz ein; beim Wechsel bleibt das Vorjahr EÜR.
+        kind === "wechsel" ? gte(schema.annualSubmissions.year, year) : undefined,
+      ),
+    )
+    .limit(1);
+  if (abgegeben)
+    hinweise.push(`Für ${abgegeben.year} ist bereits eine erfolgreiche EÜR-Abgabe hinterlegt. Dieses Jahr darf nicht nachträglich zum Bilanzjahr werden.`);
   if (kind === "direkt") {
     const [vorher] = await q.select({ id: schema.journalEntries.id }).from(schema.journalEntries).where(lt(schema.journalEntries.date, datum)).limit(1);
     if (vorher) hinweise.push("Es gibt bereits frühere Buchungen in Haben. Für bisherige EÜR-Bücher wähle den Wechsel von EÜR zur Bilanz.");

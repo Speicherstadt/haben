@@ -157,10 +157,7 @@ async function eingabePruefen(form: VermerkForm, year: number, input: Jahresverm
   const firma = await loadCompany();
   const { rechtsform } = firma;
   const kapg = isKapitalgesellschaft(rechtsform);
-  if (form === "euer" && gewinnermittlungImJahr(firma, year) === "bilanz")
-    throw new AnnualError(
-      `Eine Kapitalgesellschaft gibt keine ${FORM_LABEL[form]} ab; vermerken lassen sich Umsatz-, Körperschaft- und Gewerbesteuererklärung.`,
-    );
+  if (form === "euer" && gewinnermittlungImJahr(firma, year) === "bilanz") throw new AnnualError("Im Bilanzjahr gibt es keine Anlage EÜR.");
   if (KAPG_FORMS.has(form) && !kapg) throw new AnnualError(`Die ${FORM_LABEL[form]} gibt es nur für GmbH und UG.`);
   // Bei Umsatzsteuer und EÜR steht der Betrag in der abgegebenen Erklärung; das Übermittlungsprotokoll der
   // Körperschaft- und Gewerbesteuer nennt keinen, er entsteht erst mit dem Bescheid (#1073)
