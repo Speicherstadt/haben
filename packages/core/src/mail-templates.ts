@@ -5,6 +5,7 @@
  * zurück, eine Vorlage nur mit eigenem Betreff behält also den Standardtext.
  */
 
+import { BELEG_PLATZHALTER } from "./beleg-platzhalter.ts";
 import type { PlaceholderCatalog } from "./placeholders.ts";
 
 export type MailLanguage = "de" | "en";
@@ -35,6 +36,7 @@ export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
  */
 const BELEG = "Beleg";
 const PARTEIEN = "Kunde und Firma";
+const ABSENDER = { label: "Name der versendenden Person", group: PARTEIEN, description: "leer bei automatischem Versand" } as const;
 const RECHNUNG_MAIL_PLACEHOLDERS = {
   art: { label: "Art des Belegs", group: BELEG, description: "Rechnung, Abschlagsrechnung, Stornorechnung …" },
   nummer: { label: "Nummer", group: BELEG },
@@ -46,8 +48,10 @@ const RECHNUNG_MAIL_PLACEHOLDERS = {
     group: BELEG,
     description: "nur bei Überweisung und einem Betrag, bei Lastschrift und „Bereits bezahlt“ leer",
   },
-  kunde: { label: "Name des Kunden", group: PARTEIEN },
+  kunde: BELEG_PLATZHALTER.kunde,
+  ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
   firma: { label: "Dein Firmenname", group: PARTEIEN },
+  absender: ABSENDER,
 } as const satisfies PlaceholderCatalog;
 
 export const MAIL_PLACEHOLDERS = {
@@ -57,8 +61,10 @@ export const MAIL_PLACEHOLDERS = {
     datum: { label: "Angebotsdatum", group: BELEG },
     gueltig: { label: "Gültig bis", group: BELEG },
     betrag: { label: "Gesamtbetrag", group: BELEG },
-    kunde: { label: "Name des Kunden", group: PARTEIEN },
+    kunde: BELEG_PLATZHALTER.kunde,
+    ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
     firma: { label: "Dein Firmenname", group: PARTEIEN },
+    absender: ABSENDER,
   },
   mahnung: {
     ...RECHNUNG_MAIL_PLACEHOLDERS,
