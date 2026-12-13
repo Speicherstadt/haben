@@ -35,3 +35,11 @@ describe("DauerbelegVorschau", () => {
     expect(html({ nextDate: "", reference: "ESt-VZ {quartal}", note: "" })).toBe("");
   });
 });
+
+describe("Nächster Beleg ohne Betrag (#355)", () => {
+  it("nennt nur den Tag, solange kein Betrag eingetragen ist", () => {
+    const text = html({ nextDate: "2026-09-01", reference: "", note: "" }, 0);
+    expect(text).toContain("Am 01.09.2026");
+    expect(text).not.toContain("0,00");
+  });
+});

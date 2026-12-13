@@ -114,7 +114,7 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 1. **Neuer Dauerbeleg** öffnen.
 2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei), **Kategorie** und **Bezahlung** eintragen, wählen, was das Dokument zur **Umsatzsteuer** sagt (siehe unten), und den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB).
 3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
-4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten**, **Vertragsnummer** und **Notiz**.
+4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten**, **Vertrags- oder Kundennummer** und **Notiz**.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |

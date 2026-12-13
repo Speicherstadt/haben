@@ -15,7 +15,9 @@ export function DauerbelegVorschau({ v, gross, termine }: { v: DauerbelegState; 
     <section className="card stack" aria-labelledby="dauerbeleg-vorschau">
       <h2 id="dauerbeleg-vorschau">Nächster Beleg</h2>
       <p className="small" style={{ margin: 0 }}>
-        Am {formatDate(v.nextDate)}, {formatEuro(gross)}
+        {/* Ohne Betrag (noch nichts eingetragen) nur der Tag: „0,00 €“ läse sich wie ein Beleg über null */}
+        Am {formatDate(v.nextDate)}
+        {gross > 0 && `, ${formatEuro(gross)}`}
       </p>
       {(nummer || notiz) && (
         <ul className="small" style={{ margin: 0 }}>

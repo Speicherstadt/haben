@@ -1,4 +1,3 @@
-import { VORSTEUER_HINWEIS } from "@haben/core";
 import type { RefObject } from "react";
 import type { Fehler } from "./DauerbelegTeile.tsx";
 import { Field } from "./Field.tsx";
@@ -20,6 +19,17 @@ const NACHWEISE: { value: SteuerNachweis; label: string; description: string }[]
   { value: "keine", label: "Nicht ausgewiesen", description: "Etwa Wohnraum- und viele Gewerbemieten (§ 4 Nr. 12 UStG) oder Versicherungen" },
 ];
 
+const VORSTEUER_DOCS = "https://haben.app/belege.html#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung";
+/** Folge zuerst, die Regel dahinter in der Doku (DESIGN.md, Beleg-Editoren: ein Hinweis ist eine Zeile) */
+const KEINE_VORSTEUER = (
+  <>
+    Ohne Steuerausweis ziehst du keine Vorsteuer ab, die Beträge stehen mit 0 %.{" "}
+    <a href={VORSTEUER_DOCS} target="_blank" rel="noreferrer">
+      Wann Vorsteuer geht
+    </a>
+  </>
+);
+
 export function SteuerNachweisFeld({
   nachweis,
   chooseNachweis,
@@ -32,7 +42,7 @@ export function SteuerNachweisFeld({
   const hinweis = kleinunternehmer
     ? "Als Kleinunternehmer ziehst du keine Vorsteuer ab; Haben bucht den Bruttobetrag als Aufwand."
     : nachweis === "keine"
-      ? VORSTEUER_HINWEIS
+      ? KEINE_VORSTEUER
       : undefined;
   return (
     <Field label="Umsatzsteuer im Dokument" className="ek-halb" hint={hinweis}>

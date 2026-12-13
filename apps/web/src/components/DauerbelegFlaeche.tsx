@@ -29,7 +29,6 @@ export const flaecheMenuePunkt = ({
 }): ActionMenuItem => ({
   key: "flaeche",
   label: "Privatanteil nach Fläche",
-  icon: "wallet",
   disabled: flaeche,
   hinweis: flaeche ? "Steht schon als Zeile darunter" : entnahme ? "Ersetzt den Privatanteil darunter" : undefined,
   onSelect: hinzufuegen,

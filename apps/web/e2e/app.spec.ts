@@ -1264,14 +1264,14 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
     .locator("input[type=file]")
     .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Mietvertrag Hafenstrasse 5"])) }]);
   // Ohne Steuerausweis gibt es keine Vorsteuer; der Vertrag weist sie hier aus (Option nach § 9 UStG)
-  await expect(page.getByText(/Vorsteuer nur mit einem Dokument/)).toBeVisible();
+  await expect(page.getByText(/Ohne Steuerausweis ziehst du keine Vorsteuer ab/)).toBeVisible();
   await satzWaehlen(page, 1, "19 %");
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
   await betragFeld(page, "Netto", 1).fill("500,00");
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("95,00");
   await expect(summen(page)).toContainText(/Je Termin\s*595,00\s€/);
   // Selten Gebrauchtes steht eingeklappt unter den Positionen
-  const nummer = await editorAbschnittOeffnen(page, "Vertragsnummer");
+  const nummer = await editorAbschnittOeffnen(page, "Vertrags- oder Kundennummer");
   await nummer.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);

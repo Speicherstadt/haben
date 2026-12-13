@@ -53,12 +53,12 @@ export function DauerbelegAbschnitte(
           )}
         </Field>
       </EinklappAbschnitt>
-      <EinklappAbschnitt titel="Vertragsnummer" kurz={v.reference.trim() || undefined} ebene={2} {...abschnitt("nummer")}>
+      <EinklappAbschnitt titel="Vertrags- oder Kundennummer" kurz={v.reference.trim() || undefined} ebene={2} {...abschnitt("nummer")}>
         <PlaceholderField
           label="Vertrags- oder Kundennummer (optional)"
           placeholders={platzhalter}
           value={v.reference}
-          hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich. Platzhalter setzt Haben mit dem Termin des Belegs ein."
+          hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich."
         >
           {(control) => (
             <input {...asCombobox(control)} name="reference" value={v.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={100} />

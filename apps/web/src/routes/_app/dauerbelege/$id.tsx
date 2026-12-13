@@ -127,7 +127,7 @@ function DauerbelegDetailPage() {
         {STATUS_TEXT[vorlage.status]}
       </p>
       {vorlage.status === "beendet" ? (
-        <div className="editor-grid">
+        <div className="editor-grid serie-grid">
           <section className="card stack" aria-label="Dauerbeleg">
             <p style={{ margin: 0 }}>
               {vorlage.supplierName} · {formatEuro(vorlage.amounts.reduce((s, a) => s + a.net + a.tax, 0))} je Termin

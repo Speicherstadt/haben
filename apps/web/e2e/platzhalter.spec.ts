@@ -213,7 +213,7 @@ test("Dauerbeleg: Vertragsnummer und Notiz mit Knopf und Liste nach „{“, Wer
   await gehe(page, "/dauerbelege/neu");
   await page.getByLabel("Erster Beleg am").fill("15.01.2027");
   // Beide stehen eingeklappt unter den Positionen (#355)
-  await editorAbschnittOeffnen(page, "Vertragsnummer");
+  await editorAbschnittOeffnen(page, "Vertrags- oder Kundennummer");
   await editorAbschnittOeffnen(page, "Notiz");
   const nummer = page.getByRole("combobox", { name: "Vertrags- oder Kundennummer (optional)" });
   await nummer.fill("M-4711 ");

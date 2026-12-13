@@ -1,4 +1,4 @@
-import { ownerLabels, RECURRENCE_KEYS, RECURRENCES, type Recurrence, recurrenceParts, type Rechtsform } from "@haben/core";
+import { ownerLabels, RECURRENCE_KEYS, RECURRENCES, type Recurrence, type Rechtsform } from "@haben/core";
 import type { RefObject } from "react";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
@@ -123,11 +123,6 @@ export function DauerbelegTermine({
   onTerminUngueltig,
   onEndeUngueltig,
 }: TeilProps & { isNew: boolean; onTerminUngueltig: (ungueltig: boolean) => void; onEndeUngueltig: (ungueltig: boolean) => void }) {
-  const { weeks } = recurrenceParts(v.recurrence);
-  const folgende =
-    weeks === null
-      ? "Die folgenden Termine liegen am selben Tag im Monat; der 31. wird zum Monatsende."
-      : `Die folgenden Termine liegen ${7 * weeks} Tage später, am selben Wochentag.`;
   return (
     <section className="card card-editor" aria-labelledby="dauerbeleg-termine">
       <h2 id="dauerbeleg-termine">Termine</h2>
@@ -136,7 +131,8 @@ export function DauerbelegTermine({
           label={isNew ? "Erster Beleg am" : "Nächster Beleg am"}
           className="ek-halb"
           error={error("nextDate")}
-          hint={`Belegdatum, etwa der Zahlungsbeginn laut Vertrag. ${folgende} Liegt er in der Vergangenheit, legt Haben die verpassten Belege mit ihrem Datum an.`}
+          // Die folgenden Termine nennt die Seitenspalte; verpasste legt Haben mit ihrem Datum an (docs/belege.md)
+          hint="Belegdatum, etwa der Zahlungsbeginn laut Vertrag. Verpasste Termine holt Haben nach."
         >
           {(control) => (
             <DatumFeld {...control} name="nextDate" value={v.nextDate} onChange={(wert) => set({ nextDate: wert })} onUngueltig={onTerminUngueltig} required />

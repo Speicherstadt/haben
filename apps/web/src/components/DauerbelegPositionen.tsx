@@ -55,18 +55,28 @@ export function DauerbelegPositionen(props: {
         {sichtbar.map((a, nr) => (
           <Position key={a.key} {...props} a={a} nummer={nr + 1} letzte={nr === sichtbar.length - 1} einzige={sichtbar.length === 1} />
         ))}
-        <div className="actions positionen-aktionen">
-          {satzFrei ? (
-            <button type="button" className="btn" onClick={() => addRate(v.category)}>
+        {satzFrei ? (
+          <div className="actions positionen-aktionen">
+            <button
+              type="button"
+              className="btn"
+              onClick={(event) => {
+                const liste = event.currentTarget.closest(".dauerbeleg-positionen");
+                addRate(v.category);
+                // Der Knopf kann mit dem letzten freien Satz verschwinden: Der Fokus geht in die neue Position
+                requestAnimationFrame(() => [...(liste?.querySelectorAll<HTMLElement>(".position-row .dauerbeleg-kategorie input") ?? [])].at(-1)?.focus());
+              }}
+            >
               <Icon name="plus" size={16} />
               Position hinzufügen
             </button>
-          ) : (
-            <p className="small muted" style={{ margin: 0 }}>
-              Jeder Steuersatz steht je Kategorie einmal.
-            </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          // Kein loser Text in `.actions` (DESIGN.md, Gesperrte Knöpfe): Der Satz steht an der Stelle der Knopfzeile
+          <p className="small muted positionen-aktionen" style={{ margin: 0 }}>
+            Jeder Steuersatz steht je Kategorie einmal.
+          </p>
+        )}
       </div>
       <table className="summen-tabelle dauerbeleg-summen">
         <caption className="visually-hidden">Summe je Termin</caption>
@@ -119,14 +129,16 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
   const betrag = (name: string, feld: "net" | "tax" | "gross", fehler: string | undefined) => (
     <Field label={name} error={fehler} className="dauerbeleg-betrag">
       {(control) => (
-        <input
-          {...control}
-          aria-label={`${name} Position ${nummer}`}
-          inputMode="decimal"
-          className="num"
-          value={a[feld]}
-          onChange={(e) => updateAmount(a.key, feld === "tax" ? { tax: e.target.value, taxTouched: true } : { [feld]: e.target.value })}
-        />
+        <span className="feld-waehrung" data-waehrung="€">
+          <input
+            {...control}
+            aria-label={`${name} Position ${nummer} in Euro`}
+            inputMode="decimal"
+            className="num"
+            value={a[feld]}
+            onChange={(e) => updateAmount(a.key, feld === "tax" ? { tax: e.target.value, taxTouched: true } : { [feld]: e.target.value })}
+          />
+        </span>
       )}
     </Field>
   );
@@ -144,6 +156,11 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
               flaecheMoeglich(eigene) ? [flaecheMenuePunkt({ flaeche: anteile.length > 0, entnahme: entnahmeDa, hinzufuegen: () => addFlaeche(a.key) })] : []
             }
             entfernen={einzige ? null : () => removeAmount(a.key)}
+            // Bleibt eine Position ohne Knöpfe, nimmt „Position hinzufügen“ den Fokus, sonst die Kategorie der übrigen
+            danach={() =>
+              document.querySelector<HTMLElement>(".dauerbeleg-positionen .positionen-aktionen button") ??
+              document.querySelector<HTMLElement>(".dauerbeleg-positionen .dauerbeleg-kategorie input")
+            }
           />
         }
       />

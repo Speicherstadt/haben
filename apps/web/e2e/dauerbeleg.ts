@@ -21,7 +21,7 @@ export const satzWaehlen = (page: Page, position: number, satz: "19 %" | "7 %" |
 
 /** Netto, Umsatzsteuer oder Brutto einer Position */
 export const betragFeld = (page: Page, art: "Netto" | "Umsatzsteuer" | "Brutto", position: number): Locator =>
-  page.getByRole("textbox", { name: `${art} Position ${position}`, exact: true });
+  page.getByRole("textbox", { name: `${art} Position ${position} in Euro`, exact: true });
 
 /** Die Summen je Termin unter den Positionen: Netto, Umsatzsteuer (mit Ausweis), Je Termin */
 export const summen = (page: Page): Locator => page.locator(".dauerbeleg-summen");

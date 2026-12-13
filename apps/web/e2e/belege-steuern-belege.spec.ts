@@ -583,6 +583,8 @@ test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien St
 
   await waehleKategorie(kategorie, "telefon");
   await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  // Der Fokus geht in die neue Position, auch wenn der Knopf mit dem letzten freien Satz verschwindet (WCAG 2.4.3)
+  await expect(page.getByRole("combobox", { name: "Kategorie Position 2" })).toBeFocused();
   // Telefon trägt 19 % schon an Position 1: Die neue bekommt den ersten freien Satz und bietet 19 % nicht an
   const zweiterSatz = dauerSatz(page, 2);
   await expect(zweiterSatz).toHaveText("7 %");
@@ -591,6 +593,9 @@ test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien St
   await zweiterSatz.press("Escape");
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2" }), "internet");
   await satzWaehlen(page, 2, "19 %");
+  // Bis auf eine Position entfernt: Die übrige hat keine Knöpfe mehr, der Fokus geht auf „Position hinzufügen“
+  await page.getByRole("button", { name: "Position 2 entfernen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Position hinzufügen", exact: true })).toBeFocused();
 });
 
 test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
