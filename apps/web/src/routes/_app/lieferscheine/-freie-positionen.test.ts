@@ -14,7 +14,7 @@ describe("freeLineErrors", () => {
     // Ohne Beispiel wie im Rechnungseditor: Das Feld zeigt die Form schon (DESIGN.md, Gesperrte Knöpfe)
     expect(errors.m0).toBe("Menge muss eine Zahl über 0 sein.");
     expect(errors.b0).toBeNull();
-    expect(errors.b1).toMatch(/Trag ein/);
+    expect(errors.b1).toBe("Bezeichnung fehlt.");
     expect(errors.m1).toBeNull();
     expect(errors.m2).toBe("Menge muss eine Zahl über 0 sein.");
     expect(freeLinesInput([lines[1]!])[0]).toMatchObject({ description: "", quantity: 500 });

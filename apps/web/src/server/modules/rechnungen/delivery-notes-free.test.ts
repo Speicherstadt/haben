@@ -233,6 +233,13 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
       await tx`update delivery_note_drafts set lines = ${JSON.stringify(lines)}::jsonb where id = ${id}`;
     });
     await expect(notes.finalizeDeliveryNote(actor, id)).rejects.toThrow(/Position 2/);
+    // Auch wenn keine Position eine Menge hat, nennt die Meldung die erste statt nur „Mindestens eine Position …“
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test', true)`;
+      const lines = [{ position: 1, description: loanDevice.description, quantity: 0, unit: "Stk." }];
+      await tx`update delivery_note_drafts set lines = ${JSON.stringify(lines)}::jsonb where id = ${id}`;
+    });
+    await expect(notes.finalizeDeliveryNote(actor, id)).rejects.toThrow(/Position 1/);
     expect(await sql`select id from delivery_notes where id = ${id}`).toHaveLength(0);
   });
 

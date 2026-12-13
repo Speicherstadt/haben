@@ -301,10 +301,10 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
       const [quote] = await tx.select({ decision: schema.quotes.decision }).from(schema.quotes).where(eq(schema.quotes.id, confirmation.quoteId)).for("share");
       if (quote?.decision !== "angenommen") throw new DeliveryNoteError("Das Angebot zur Auftragsbestätigung ist nicht mehr angenommen.");
     }
-    if (content.lines.length === 0) throw new DeliveryNoteError("Mindestens eine Position mit Menge eintragen.");
     // Ein freier Entwurf von vor der Prüfung beim Speichern oder aus einem veralteten Tab: lieber nennen als still weglassen
     const withoutQuantity = draft.orderConfirmationId ? undefined : draft.lines.find((line) => line.quantity <= 0);
     if (withoutQuantity) throw new DeliveryNoteError(`Position ${withoutQuantity.position} hat keine Menge. Trag eine Menge über 0 ein oder entferne sie.`);
+    if (content.lines.length === 0) throw new DeliveryNoteError("Mindestens eine Position mit Menge eintragen.");
     const { number, numberYear, numberCounter } = await deliveryNoteNumber(tx, draft.issueDate, content.buyer.kundennummer);
     const document = { ...content, number };
     const pdf = await withCustomLayout("lieferschein", await loadLetterhead(tx), (letterhead) => buildDeliveryNotePdf({ ...document, ...letterhead }), tx);

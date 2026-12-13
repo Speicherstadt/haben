@@ -442,8 +442,8 @@ test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde k
     try {
       await sql.begin(async (tx) => {
         await tx`select set_config('haben.actor', 'e2e', true)`;
-        if (aenderung === "rolle") await tx`update contacts set is_customer = false, is_supplier = true where name = 'Yachtwerft Kiel GmbH'`;
-        else await tx`update contacts set archived_at = now() where name = 'Yachtwerft Kiel GmbH'`;
+        if (aenderung === "rolle") await tx`update contacts set is_customer = false, is_supplier = true where name = 'Bodenseewerft Bregenz GmbH'`;
+        else await tx`update contacts set archived_at = now() where name = 'Bodenseewerft Bregenz GmbH'`;
       });
     } finally {
       await sql.end();
@@ -454,8 +454,8 @@ test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde k
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;
       await tx`insert into contacts (name, strasse, plz, ort, land, is_customer, is_supplier, lieferanschriften) values
-        ('Yachtwerft Kiel GmbH', 'Kaistraße 1', '24103', 'Kiel', 'DE', true, false,
-         ${sql.json([{ name: "Yachtwerft Halle 2", strasse: "Werftweg 4", plz: "24103", ort: "Kiel", land: "DE", vorgabe: true }])})`;
+        ('Bodenseewerft Bregenz GmbH', 'Seestraße 1', '6900', 'Bregenz', 'AT', true, false,
+         ${sql.json([{ name: "Bodenseewerft Halle 2", strasse: "Hafenweg 4", plz: "6900", ort: "Bregenz", land: "AT", vorgabe: true }])})`;
     });
   } finally {
     await sql.end();
@@ -464,7 +464,7 @@ test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde k
   await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
-  await kundeWaehlen(page, "Yachtwerft Kiel GmbH · Kiel");
+  await kundeWaehlen(page, "Bodenseewerft Bregenz GmbH · Bregenz");
   await bezeichnungUndMenge(entwurf, "Rettungsinsel (Leihe)", "1");
   // „Position hinzufügen“ behält den Fokus, die neue Position bekommt ihre Linie (docs/barrierefreiheit.md)
   await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
@@ -473,12 +473,16 @@ test("Freier Lieferschein: gespeicherte Lieferanschrift bleibt, wenn der Kunde k
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
 
-  // Nimmt die Kontaktseite die Kundenrolle weg oder archiviert ihn, fehlt er in der Auswahl; seine Lieferanschrift bleibt wählbar
+  // Kunde und Lieferanschrift in Österreich: kein Hinweis auf ein anderes Land
+  const anderesLand = entwurf.getByText(/der Kunde sitzt in/);
+  await expect(anderesLand).toHaveCount(0);
+  // Nimmt die Kontaktseite die Kundenrolle weg oder archiviert ihn, fehlt er in der Auswahl; Lieferanschrift und Land bleiben
   for (const aenderung of ["rolle", "archiv"] as const) {
     await kontaktAendern(aenderung);
     await gehe(page, new URL(page.url()).pathname);
     await expect(entwurf.getByLabel("Gespeicherte Anschrift", { exact: true })).toBeChecked();
-    await expect(entwurf.getByRole("combobox", { name: "Gespeicherte Lieferanschrift" })).toHaveText(/Yachtwerft Halle 2/);
+    await expect(entwurf.getByRole("combobox", { name: "Gespeicherte Lieferanschrift" })).toHaveText(/Bodenseewerft Halle 2/);
+    await expect(anderesLand).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Entwurf löschen" }).click();
   await bestaetigen(page, "Entwurf löschen");
@@ -525,9 +529,11 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
   try {
     // Gesperrt mit Grund daneben (DESIGN.md, Felder): Ohne Kundennummer ließe er sich nicht festschreiben
     const grund = "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an.";
+    // Die gespeicherte Wahl bleibt sichtbar gewählt und nicht gesperrt; der Grund steht trotzdem da (DESIGN.md, Felder)
     await gehe(page, alterEntwurf);
-    await expect(ohneKontakt).toBeDisabled();
     await expect(ohneKontakt).toBeChecked();
+    await expect(ohneKontakt).toBeEnabled();
+    await expect(entwurf.getByText(grund)).toBeVisible();
     // Festschreiben fragt nicht erst nach: Die Meldung steht an der Auswahl, der Fokus auf dem Kunden
     await page.getByRole("button", { name: "Festschreiben" }).click();
     await expect(entwurf.getByText("Wähle einen Kunden aus den Kontakten.")).toBeVisible();

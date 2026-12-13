@@ -37,7 +37,7 @@ const MAX_LINES = 500;
 export function freeLineErrors(lines: FreeLine[]) {
   return Object.fromEntries(
     lines.flatMap((line, i) => [
-      [`b${i}`, line.description.trim() ? null : "Trag ein, was geliefert wird."],
+      [`b${i}`, line.description.trim() ? null : "Bezeichnung fehlt."],
       [`m${i}`, (parseQuantity(line.quantity) ?? 0) > 0 ? null : "Menge muss eine Zahl über 0 sein."],
     ]),
   ) as Record<`b${number}` | `m${number}`, string | null>;

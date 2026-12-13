@@ -52,7 +52,7 @@ Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-var
 5. **Feste Begriffe.** Eine Auswahl nennt, was gewählt wird, keine Handlung: „Empfänger ohne Kontakt“, nicht „Empfänger eintippen“. Diese Auswahlen heißen überall gleich:
     - **Lieferanschrift:** „Wie Rechnungsanschrift“, „Gespeicherte Anschrift“, „Abweichende Lieferanschrift“.
     - **Lieferschein an:** „Kunde aus den Kontakten“, „Empfänger ohne Kontakt“.
-    - Ein Empfänger aus den Kontakten heißt „Kunde“, einer ohne Kontakt „Empfänger“. Das gilt auch in der Karte „Angaben“, in der Rückfrage beim Festschreiben und beim Storno. Eine Spalte, die beide zeigt, etwa in der Liste der Lieferscheine, heißt „Kunde“.
+    - Wohin ein Lieferschein geht: Ein Empfänger aus den Kontakten heißt „Kunde“, einer ohne Kontakt „Empfänger“. Das Feld „Empfänger“ einer Lieferanschrift meint dagegen den Namen am Lieferort. Das gilt auch in der Karte „Angaben“, in der Rückfrage beim Festschreiben und beim Storno. Eine Spalte, die beide zeigt, etwa in der Liste der Lieferscheine, heißt „Kunde“.
 
 ## Komponenten
 
