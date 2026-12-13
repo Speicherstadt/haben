@@ -1,3 +1,4 @@
+import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
@@ -45,6 +46,7 @@ let pageErrors: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
   ({ page, pageErrors } = await durchlaufSeite(browser));
+  await vorschauBilderMerken(page);
 });
 
 test.afterAll(async () => {
@@ -127,11 +129,7 @@ test("Einrichtung: Konto, Firmendaten und Rechnungsnummer", async () => {
   // Die Vorschau im Editor übernimmt Akzentfarbe und Grautöne (#222): Text #191F27 statt des grünlichen #16211C
   await go("/rechnungen/neu");
   const vorschau = page.getByLabel("Vorschau der Rechnung");
-  const blatt = () =>
-    vorschau
-      .locator(".sheet-page img")
-      .first()
-      .evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).text());
+  const blatt = () => vorschauSvg(vorschau.locator(".sheet-page img").first());
   await expect.poll(blatt).toContain('fill="#191f27"');
   await go("/einstellungen?bereich=gestaltung");
   await akzent.getByRole("button", { name: "Auf Standard zurücksetzen" }).click();
