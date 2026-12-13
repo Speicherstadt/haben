@@ -62,7 +62,7 @@ Haben übermittelt die Umsatzsteuererklärung nicht, wenn
 - es weder Umsätze noch Vorsteuer gibt (Nullerklärung über das ELSTER-Portal).
 - das Jahr steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) enthält, die Haben keiner Zeile zuordnen kann. Dann gibst du dieses Jahr im ELSTER-Portal ab:
     - ohne lesbare Nummer in § 4 UStG im Befreiungsgrund, etwa eine Bareinnahme, eine übernommene Buchung ohne Vorschrift oder ein Bereich wie „§ 4 Nr. 8 bis 29 UStG“. Gib bei künftigen Rechnungen den Befreiungsgrund mit Nummer an, etwa „Steuerfrei nach § 4 Nr. 21 UStG“.
-    - nach § 4 Nr. 8 a bis h, 9 a und 10 UStG, wenn die Angabe zum Hilfsumsatz fehlt.
+    - bei Rechnungen nach § 4 Nr. 8 a bis h, 9 a und 10 UStG, auch wenn du dort die Frage zum Hilfsumsatz beantwortet hast. Bei Direktbuchungen nach diesen Vorschriften sperrt Haben die Übermittlung nur, wenn die Angabe fehlt.
 
 ## Anlage EÜR
 
