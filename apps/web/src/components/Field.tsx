@@ -25,7 +25,7 @@ export interface FieldControlProps {
  * nach „{“ in das Feld schreiben. Ohne `error` zeigt das Feld selbst, was eine Regel am Eingabefeld meldet (`required`,
  * `pattern`, `min` …), sobald `felderPruefen` sie beim Absenden prüft (`useConstraintError`). labelsGroup sagt, dass der
  * Feldname mehrere Eingaben benennt (etwa die zwölf Monats-Kästchen einer Jahrespauschale): Dann ist das Feld ein
- * `<fieldset className="field">` mit `<legend>`, wie es DESIGN.md, Felder für eine Gruppe verlangt, und kein
+ * `<fieldset className="field">` mit `<legend>`, wie es `DESIGN.md`, Felder verlangt, und kein
  * `<label htmlFor>`, das am ersten Kästchen hinge; `labelEnd` bleibt dem einzelnen Feld.
  */
 export function Field({
