@@ -78,6 +78,7 @@ import {
   SERVICE_PERIOD_KEYS,
 } from "@haben/core";
 import type { DauerbelegBetrag, LstbWerte } from "@haben/core";
+import { geprueftesJsonb, gespeichertesMahnwesen, pauschalenDetails } from "./jsonb.ts";
 import { freitexte, positionsText, textebeneVektor } from "./volltext.ts";
 
 export * from "./auth-schema.ts";
@@ -221,14 +222,7 @@ export const company = pgTable(
      * einzuschalten); baseRateSince: Halbjahr (JJJJ-01 oder JJJJ-07), für das der Abruf den Satz bestätigt hat.
      * Beide fehlen in älteren Zeilen.
      */
-    dunning: jsonb("dunning")
-      .$type<{
-        baseRate: BasisPoints | null;
-        fees: Record<"1" | "2" | "3", Cents>;
-        deadlineDays: number;
-        autoBaseRate?: boolean;
-        baseRateSince?: string | null;
-      }>()
+    dunning: geprueftesJsonb("dunning", gespeichertesMahnwesen)
       .notNull()
       .default({ baseRate: null, fees: { "1": 0, "2": 0, "3": 0 }, deadlineDays: 10 }),
     /** SHA-256 des geheimen Tokens im Kalender-Abo der Fristen; null = kein Abo */
@@ -1128,7 +1122,7 @@ export const pauschalen = pgTable(
     /** Homeoffice: { tage }; Fahrt: { km (einfach, eine Nachkommastelle), fahrzeug, hinUndZurueck, satz, stand };
      * Verpflegung: { tag, ausland?, quelle? } (ausland und quelle nur im Ausland; ältere Einträge mit fruehstueck, mittag, abend);
      * Entfernung: { tage, km, betriebsstaette }; Arbeitszimmer: { jahr, monate } */
-    details: jsonb("details").$type<Record<string, string | number | boolean | number[]>>().notNull(),
+    details: geprueftesJsonb("details", pauschalenDetails).notNull(),
     /** Beim Storno negativ */
     amount: bigint("amount", { mode: "number" }).$type<Cents>().notNull(),
     /** Storno: die aufgehobene Pauschale */
@@ -2069,12 +2063,19 @@ export const orderConfirmations = pgTable(
   ],
 );
 
-/** Menge einer Position der Auftragsbestätigung auf einem Lieferschein; `position` wie im gespeicherten Dokument der Bestätigung (#2479) */
+/**
+ * Position eines Lieferscheinentwurfs. Zur Auftragsbestätigung: Menge einer ihrer Positionen, `position` wie in ihrem
+ * gespeicherten Dokument (#2479). Ohne Bestätigung (#390): die Position selbst, `position` laufend ab 1.
+ */
 export interface DeliveryNoteLineRef {
   position: number;
   quantity: Millis;
-  /** Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern (#2433); fehlt = keiner */
+  /** Mit Bestätigung: Text, der an ihren Positionstext angehängt wird, etwa Seriennummern (#2433). Ohne: die Beschreibung */
   detail?: string;
+  /** Nur ohne Bestätigung (#390): Bezeichnung, Einheit und Artikelnummer der Position */
+  description?: string;
+  unit?: string;
+  itemNumber?: string;
 }
 
 /**
@@ -2088,7 +2089,7 @@ export type StoredDeliveryNote = Omit<DeliveryNoteDocument, keyof Letterhead | "
 };
 
 /**
- * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479), bis zum Festschreiben änderbar. Beim
+ * Lieferschein im Entwurf zu einer festgeschriebenen Auftragsbestätigung (#2479) oder frei ohne sie (#390), bis zum Festschreiben änderbar. Beim
  * Festschreiben entsteht unter derselben id die Zeile in `delivery_notes`, der Entwurf fällt weg. `replacesId` macht ihn
  * zur Korrektur eines festgeschriebenen Lieferscheins (#2711): Er übernimmt dessen Mengen und ersetzt ihn beim Festschreiben.
  */
@@ -2096,9 +2097,11 @@ export const deliveryNoteDrafts = pgTable(
   "delivery_note_drafts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    orderConfirmationId: uuid("order_confirmation_id")
-      .notNull()
-      .references(() => orderConfirmations.id),
+    /** null = freier Lieferschein ohne Auftragsbestätigung (#390), etwa für ein Leihgerät */
+    orderConfirmationId: uuid("order_confirmation_id").references(() => orderConfirmations.id),
+    /** Nur ohne Bestätigung (#390): Kunde aus den Kontakten oder `recipient`, frei eingetippt; beide null bis zur Wahl */
+    contactId: uuid("contact_id").references(() => contacts.id),
+    recipient: jsonb("recipient").$type<DeliveryAddress>(),
     replacesId: uuid("replaces_id").references((): AnyPgColumn => deliveryNotes.id),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
@@ -2114,6 +2117,8 @@ export const deliveryNoteDrafts = pgTable(
   },
   (t) => [
     index("delivery_note_drafts_order_confirmation").on(t.orderConfirmationId),
+    check("delivery_note_drafts_recipient_frei", sql`${t.orderConfirmationId} is null or (${t.contactId} is null and ${t.recipient} is null)`),
+    check("delivery_note_drafts_recipient_einer", sql`${t.contactId} is null or ${t.recipient} is null`),
     index("delivery_note_drafts_replaces").on(t.replacesId),
     uniqueIndex("delivery_note_drafts_external_ref").on(t.externalSource, t.externalId),
     check("delivery_note_drafts_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
@@ -2134,9 +2139,8 @@ export const deliveryNotes = pgTable(
     numberCounter: integer("number_counter").notNull(),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     contactId: uuid("contact_id").references(() => contacts.id),
-    orderConfirmationId: uuid("order_confirmation_id")
-      .notNull()
-      .references(() => orderConfirmations.id),
+    /** null = freier Lieferschein ohne Auftragsbestätigung (#390) */
+    orderConfirmationId: uuid("order_confirmation_id").references(() => orderConfirmations.id),
     replacesId: uuid("replaces_id"),
     document: jsonb("document").$type<StoredDeliveryNote>().notNull(),
     pdf: bytea("pdf").notNull(),
@@ -2426,6 +2430,29 @@ export const articles = pgTable(
   (t) => [
     index("articles_number_trgm_idx").using("gin", sql`haben_unaccent(${t.number}) gin_trgm_ops`),
     index("articles_description_trgm_idx").using("gin", sql`haben_unaccent(${t.description}) gin_trgm_ops`),
+  ],
+);
+
+/** Rabatt je Kunde und Artikel. Ein fester Betrag gilt je Einheit in der Preisart des Artikels. */
+export const articleDiscounts = pgTable(
+  "article_discounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    articleId: uuid("article_id")
+      .notNull()
+      .references(() => articles.id),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    discountPercent: integer("discount_percent").$type<BasisPoints>(),
+    discountAmount: bigint("discount_amount", { mode: "number" }).$type<Cents>(),
+  },
+  (t) => [
+    unique("article_discounts_pair").on(t.articleId, t.contactId),
+    index("article_discounts_contact_idx").on(t.contactId),
+    check("article_discounts_one", sql`num_nonnulls(${t.discountPercent}, ${t.discountAmount}) = 1`),
+    check("article_discounts_percent", sql`${t.discountPercent} between 1 and 10000`),
+    check("article_discounts_amount", sql`${t.discountAmount} > 0`),
   ],
 );
 
@@ -3163,7 +3190,7 @@ export const bankImports = pgTable("bank_imports", {
 });
 
 /**
- * Zugang zur Selling Partner API von Amazon (Geld › Verbindungen, #1947), genau eine Zeile: Client-ID, Client-Secret
+ * Zugang zur Selling Partner API von Amazon (Einstellungen › Bank, #1947), genau eine Zeile: Client-ID, Client-Secret
  * und Refresh-Token einer selbst autorisierten privaten App, zusammen verschlüsselt
  */
 export const amazonSpConnections = pgTable(

@@ -264,13 +264,16 @@ export async function rechnungFestschreiben(page: Page, rechnung: Rechnung): Pro
   await expect(page.getByText(`${rechnung.gross} €`).first()).toBeVisible();
 }
 
-/** Bankseite: ein Punkt im Menü „Konto verbinden“ (#1951), etwa „Konto ohne Abruf anlegen“ oder „Bank hinzufügen“ */
+/** Unter Verbindungen einen Punkt im Menü „Konten hinzufügen“ wählen. */
 export async function kontoVerbinden(page: Page, punkt: string): Promise<void> {
-  await page.getByRole("button", { name: "Konto verbinden" }).click();
-  await page.getByRole("menu", { name: "Konto verbinden" }).getByRole("menuitem", { name: punkt }).click();
+  const adresse = new URL(page.url());
+  if (adresse.pathname !== "/einstellungen" || adresse.searchParams.get("bereich") !== "bank") await gehe(page, "/einstellungen?bereich=bank");
+  const name = "Konten hinzufügen";
+  await page.getByRole("button", { name }).click();
+  await page.getByRole("menu", { name }).getByRole("menuitem", { name: punkt }).click();
 }
 
-/** Bankseite: „Bank hinzufügen“ und im Dialog „Wie verbinden?“ einen Weg, etwa „FinTS (PIN/TAN)“ */
+/** Verbindungen: „Bank hinzufügen“ und im Dialog „Wie verbinden?“ einen Weg, etwa „FinTS (PIN/TAN)“ */
 export async function bankVerbinden(page: Page, weg: string): Promise<void> {
   await kontoVerbinden(page, "Bank hinzufügen");
   const dialog = page.getByRole("dialog", { name: "Wie verbinden?" });
@@ -288,6 +291,7 @@ export async function bestaetigen(page: Page, aktion: string): Promise<void> {
  * Original, Duplizieren, neu Auslesen und Löschen
  */
 export async function belegMenue(page: Page, punkt: string): Promise<void> {
+  await warteAufHydrierung(page);
   await page.locator(".page-head, .action-bar").getByRole("button", { name: "Weitere Aktionen" }).filter({ visible: true }).click();
   await page.getByRole("menuitem", { name: punkt, exact: true }).click();
 }

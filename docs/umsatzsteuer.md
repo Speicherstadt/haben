@@ -274,6 +274,8 @@ Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänge
 | aus dem Drittland, Bauleistung eines Unternehmers im Inland | Monat der Rechnung, spätestens der Monat nach der Leistung (§ 13b Abs. 2 Nr. 1 und 4 UStG, UStAE 13b.12 Abs. 1 Nr. 2) | Leistung im Oktober, Rechnung vom 15.01.: November |
 | ohne Leistungszeitraum am Beleg | Belegdatum | |
 
+Bei einem [importierten Kanzleijournal](belegimport.md) erkennt Haben auch die DATEV-Konten für § 13b ohne Satz (SKR03 1578/1785, SKR04 1408/3835). Beispiel für eine vollständig bezahlte Leistung, die im Journal als EU-Leistung nach § 13b gekennzeichnet ist: Bei 200 € netto, 7 % Steuer und 25 % Privatanteil meldet Haben 200 € in Kz 46 und 14 € in Kz 47. Ist der betriebliche Anteil voll vorsteuerabzugsberechtigt, stehen 10,50 € in Kz 67. Die übrigen 3,50 € zählen in der EÜR als Umsatzsteuer auf die Entnahme.
+
 **Vorauszahlung an einen EU-Unternehmer** (Leistung in einem Monat nach dem Belegmonat, etwa Jahresabo oder Rechnung vorab):
 
 - Die Steuer entsteht im Monat der Leistung; der vorher über die Bank gezahlte Teil im Monat der Zahlung, auch vor dem Rechnungsdatum (§ 13b Abs. 4 Satz 2 UStG, UStAE 13b.12 Abs. 3). Bar oder privat bezahlt zählt der Belegmonat.

@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { type Discount, formatEuro } from "@haben/core";
 import { useState } from "react";
 import { sameEntry, searchOptions } from "../lib/combobox.ts";
 import { Combobox, type ComboboxOption } from "./Combobox.tsx";
@@ -18,6 +18,7 @@ export interface ArticleOption {
   taxRate: number;
   /** Preis inklusive Umsatzsteuer */
   priceIncludesTax: boolean;
+  discounts?: { contactId: string; discount: Discount }[];
   /** Vorgabe für die Position (§ 35a EStG, #712) */
   arbeitskosten: boolean;
 }
@@ -42,9 +43,9 @@ export function ArticleCombobox({
   onPick,
   onCreate,
 }: {
-  /** Id des Felds, damit ein sichtbarer Name (`Field`) darauf zeigt */
+  /** Id des Felds, damit ein sichtbarer Name (`Field`) darauf zeigt; ohne `Field` benennt `label` das Feld */
   id?: string;
-  label: string;
+  label?: string;
   placeholder: string;
   value: string;
   articles: ArticleOption[];
@@ -53,7 +54,8 @@ export function ArticleCombobox({
   describedBy?: string | undefined;
   onInput: (text: string) => void;
   onPick: (article: ArticleOption) => void;
-  onCreate: (description: string) => void;
+  /** Fehlt, etwa auf dem Lieferschein ohne Preise: kein Eintrag „als neuen Artikel anlegen“ */
+  onCreate?: (description: string) => void;
 }) {
   const typed = value.trim();
   // Ein Name, den es schon gibt, wird nicht als neuer Artikel angeboten: etwa nach der Auswahl eines Artikels
@@ -75,7 +77,7 @@ export function ArticleCombobox({
       onPick={onPick}
       // Wer keinen Katalog führt, bekommt beim Tippen keine Liste
       actions={
-        articles.length > 0
+        articles.length > 0 && onCreate
           ? [{ key: "create", icon: "plus", label: name ? `„${name}“ als neuen Artikel anlegen` : "Neuen Artikel anlegen", run: () => onCreate(name) }]
           : []
       }
