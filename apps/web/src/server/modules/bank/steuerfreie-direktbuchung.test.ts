@@ -103,6 +103,14 @@ describe.skipIf(!testDatabaseUrl)("Steuerfreie Direktbuchungen (#3053)", () => {
     expect(await sql`select id from journal_entries`).toEqual([]);
   });
 
+  it("zählt eine extern vermerkte Jahres-USt, aber weder eine EÜR noch eine fehlgeschlagene Übermittlung", async () => {
+    await sql`insert into annual_submissions (year, form, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+      values (2025, 'ust', 'vermerk', true, 0, 'Extern abgegeben', '{"amount":12345}', '', '', ''),
+             (2024, 'euer', 'send', true, 0, '', '{}', '', '', ''),
+             (2023, 'ust', 'send', false, 1, 'Fehler', '{}', '', '', '')`;
+    expect(await bank.gemeldeteUstJahre()).toEqual([2025]);
+  });
+
   it("weist auf abgegebene Voranmeldungen und Jahreserklärungen hin, ohne sie zu verändern", async () => {
     await sql`insert into vat_returns (year, month, status, source, sent_at, locked_at) values (2025, 44, 'sent', 'manuell', now(), now())`;
     await sql`insert into annual_submissions (year, form, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
