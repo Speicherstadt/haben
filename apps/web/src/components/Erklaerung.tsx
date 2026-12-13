@@ -44,7 +44,7 @@ export function Erklaerung({ name, children }: { name: string; children: ReactNo
         aria-label={name}
         aria-describedby={id}
         onFocus={() => setOffen(true)}
-        onBlur={() => angeheftet || setOffen(false)}
+        onBlur={() => angeheftet || wrapper.current?.matches(":hover") || setOffen(false)}
         onClick={() => {
           setAngeheftet(!angeheftet);
           setOffen(!angeheftet);
