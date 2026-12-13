@@ -181,6 +181,27 @@ describe.skipIf(!testDatabaseUrl)("Hash-Kette und Siegel (Postgres)", () => {
     expect(found).toHaveLength(2 * je);
   });
 
+  // Abgleich und gebrochenes Siegel derselben Art sind getrennte Arten von Befund (#2780); integrity.ts sagt „oder mehr“ erst,
+  // wenn eine von beiden die Grenze erreicht. Eine gemeinsame Grenze schnitte Befunde ab, ohne dass die Meldung es sagt.
+  it("zeigt Abgleich und gebrochene Siegel derselben Art je bis zur Grenze", async () => {
+    const je = 60;
+    const found = await rolledBack(async (tx) => {
+      const cash = await tx<{ id: string }[]>`insert into cash_entries (number, date, amount, kind, text)
+        select 200000 + i, '2026-03-01', 100, 'einlage', 'Einlage ' || i from generate_series(1, ${2 * je}) i returning id`;
+      const ids = cash.map((c) => c.id);
+      await tamper(tx, async () => {
+        await tx`update cash_entries set amount = 999 where id = any(${ids.slice(0, je)}::uuid[])`;
+        await tx`update seals set digest = repeat('0', 64) where table_name = 'cash_entries' and row_id = any(${ids.slice(je)}::uuid[])`;
+      });
+      return problems(tx);
+    });
+    const count = (art: string, befund: string) => found.filter((p) => p.tabelle === "cash_entries" && p.art === art && p.befund === befund).length;
+    expect({ abgleich: count("abgleich", "Tabellen weichen vom Dokument ab"), siegel: count("siegel", "Inhalt passt nicht zum Siegel") }).toEqual({
+      abgleich: je,
+      siegel: je,
+    });
+  });
+
   it("erkennt geänderte Buchungszeilen, Positionen und Steuerbeträge", async () => {
     const entry = await lockedEntry();
     const invoice = await lockedInvoice();
