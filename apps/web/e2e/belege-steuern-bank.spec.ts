@@ -68,6 +68,10 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   await hilfe.focus();
   await expect(iab.getByRole("tooltip")).toBeVisible();
   await expect(hilfe).toHaveAccessibleDescription(/bis zu 50 %/);
+  await hilfe.hover();
+  await page.mouse.move(0, 0);
+  await expect(hilfe).toBeFocused();
+  await expect(iab.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(iab.getByRole("tooltip")).toBeHidden();
   await iab.locator("summary").first().focus();
@@ -107,6 +111,20 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   await expect(nutzung).toHaveAccessibleDescription(/^Bestätige die Voraussetzungen für das Wirtschaftsgut\./);
   await nutzung.check();
   await expect(nutzung).not.toHaveAttribute("aria-invalid");
+  // Eine ausdrückliche Null ist wie das leere optionale Feld: zuordnen, ohne die AfA-Basis zu mindern.
+  await iab.getByLabel("Herabsetzung in Euro").fill("0,00");
+  await iab.getByRole("button", { name: "IAB zuordnen" }).click();
+  await expect(iab.getByText("5.000,00 € · bis")).toBeVisible();
+  const zuordnungen = iab.getByRole("table", { name: "Zugeordnete Anlagen" });
+  await expect(zuordnungen.getByRole("cell", { name: "0,00 €", exact: true })).toBeVisible();
+  await iab.getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Zuordnung zurücknehmen" }).click();
+  await expect(iab.getByText("20.000,00 € · bis")).toBeVisible();
+  await pickOption(iab.getByLabel("Investitionsabzugsbetrag", { exact: true }), `${YEAR - 1} · offen 20.000,00\u00a0€`);
+  await pickOption(iab.getByLabel("Anlage", { exact: true }), "IAB-Testmaschine");
+  await iab.getByLabel("Hinzurechnung in Euro").fill("15.000,00");
+  await iab.getByLabel("Herabsetzung in Euro").fill("15.000,00");
+  await nutzung.check();
   await iab.getByRole("button", { name: "IAB zuordnen" }).click();
   await expect(iab.getByText("5.000,00 € · bis")).toBeVisible();
   await expect(page.getByRole("region", { name: "Anlagen", exact: true }).getByText("IAB-Testmaschine")).toBeVisible();
