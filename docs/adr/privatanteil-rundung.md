@@ -21,7 +21,7 @@ aus dem Nachtrag (12.12.2026) ist eine Festlegung von Haben; die Steuerberatung 
 - **Steuer der Entnahme** = kaufmännisch gerundeter Anteil an der Steuer der Gruppe (bei einer Position: ihrer Steuer).
 - **Netto der Entnahme** = Brutto minus Steuer.
 - **Betrieblich** ist jeweils der Rest; abziehbar ist die Steuer laut Rechnung minus die Steuer der Entnahme.
-- Beide Wege rechnen so: der Prozentsatz je Satz (`positionenAusSaetzen`, `positionenAusZeilen`) und das Abspalten einer Position (`privatanteilAbspalten`). Die Regel steht einmal in `bruttoAnteile` (`packages/core/src/beleg-anteile.ts`).
+- Beide Wege rechnen so: der Prozentsatz je Satz (`positionenAusSaetzen`, `positionenAusZeilen`) und das Abspalten einer Position (`privatanteilAbspalten`). Die Regel steht einmal in `bruttoAnteileGruppe` (`packages/core/src/beleg-anteile.ts`); `bruttoAnteile` ist die Gruppe mit einer Position.
 - Beim Abspalten trägt die Entnahme ihre Steuer mit, und `allocateSplitTax` lässt sie ihr. Passt sie nicht mehr zur Steuer des Satzes (anderes Vorzeichen, mehr als der Satz) oder hat der Rest keine betriebliche Position, verteilt Haben wieder nach Netto.
 - Netto und Steuer mit verschiedenen Vorzeichen teilt Haben weiter je für sich; gemischte Vorzeichen in einem Satz mit Entnahme bleiben abgewiesen.
 - **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu, außer wenn der Kurs eines Belegs in Fremdwährung kommt (`positionenZumKurs`). `privatanteilDerPositionen` erkennt beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigt.
@@ -61,13 +61,13 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 **Folgen:**
 
 - Neue Entnahmen über den Prozentsatz (bisheriges Formular, Vorgabe der Firmendaten, KI-Auslesung, Dauerbelege mit Prozentsatz, Neuerfassung eines stornierten Belegs mit Prozentsatz, Kurs eines Belegs in Fremdwährung) haben ein um höchstens einen Cent anderes Netto als bisher. Speichert jemand einen offenen Beleg im bisherigen Formular neu, gilt die neue Rundung; Aufwand und Entnahmekonto können sich um einen Cent verschieben, Vorsteuer und Kz 66 nicht.
-- Beim Abspalten einer Position kann die Vorsteuer des Belegs einen Cent von der bisherigen Verteilung nach Netto abweichen (im Beispiel 5,09 € statt 5,10 €). Wer abspaltet, muss die Steuer der Entnahme mitschicken (`tax` an der Position `privatentnahme`); ohne sie verteilt Haben wie bisher nach Netto. Das Belegformular rechnet die Unterzeile „davon privat“ mit `bruttoAnteile` und schickt die Steuer der Entnahme mit (#1975). Das bisherige Aufteilungsformular schickt bei einem Beleg in Euro die gespeicherte Steuer einer Entnahme mit, solange Kategorie, Satz und Netto der Zeile und die Steuer des Satzes bleiben, damit bloßes Speichern nichts verschiebt.
+- Beim Abspalten einer Position kann die Vorsteuer des Belegs einen Cent von der bisherigen Verteilung nach Netto abweichen (im Beispiel 5,09 € statt 5,10 €). Wer abspaltet, muss die Steuer der Entnahme mitschicken (`tax` an der Position `privatentnahme`); ohne sie verteilt Haben wie bisher nach Netto. Das Belegformular rechnet die Unterzeile „davon privat“ über `entnahmenVon` mit `bruttoAnteileGruppe` und schickt die Steuer der Entnahme mit (#1975). Das bisherige Aufteilungsformular schickt bei einem Beleg in Euro die gespeicherte Steuer einer Entnahme mit, solange Kategorie, Satz und Netto der Zeile und die Steuer des Satzes bleiben, damit bloßes Speichern nichts verschiebt.
 - Die Steuer der betrieblichen Positionen eines Satzes verteilt `allocateSplitTax` weiter nach Netto (#1976); eine Position behält also nicht zwingend ihre Steuer laut Abspalten minus Entnahme, wenn ein Satz mehrere betriebliche Positionen hat. Maßgeblich ist die Steuer je Satz.
 - Die Migration `0352_belege_positionen.sql` hat offene Belege mit der Rundung A überführt; sie bleibt, wie sie ist.
 
 **Belege in Fremdwährung (#2470)**
 
-Beim nächsten Speichern eines offenen Belegs verteilt Haben die Eurobeträge je Steuersatz zunächst auf die Positionen einschließlich ihrer Unterzeilen. Dasselbe gilt, wenn Haben für den Beleg einen später veröffentlichten Tabellenkurs übernimmt. Ein am Beleg eingetragener eigener Kurs bleibt dabei erhalten. Einen verknüpften Privatanteil rechnet Haben mit B2 aus Brutto und Steuer der zugehörigen Position in Euro. Ohne Verweis bleibt die Entnahme eine eigene Position mit einer Verteilung nach Netto. Festgeschriebene Belege behalten ihre Beträge.
+Beim nächsten Speichern eines offenen Belegs verteilt Haben die Eurobeträge je Steuersatz zunächst auf die Positionen einschließlich ihrer Unterzeilen. Dasselbe gilt, wenn Haben für den Beleg einen später veröffentlichten Tabellenkurs übernimmt. Ein am Beleg eingetragener eigener Kurs bleibt dabei erhalten. Einen verknüpften Privatanteil rechnet Haben mit B2 aus Brutto und Steuer der Gruppe seiner Position in Euro (die verknüpften Entnahmen eines Steuersatzes, Nachtrag unten). Ohne Verweis bleibt die Entnahme eine eigene Position mit einer Verteilung nach Netto. Festgeschriebene Belege behalten ihre Beträge.
 
 In Belegwährung ist je Unterzeile nur das Netto gespeichert. Beim Verteilen der Steuer laut Beleg geht der Rundungsrest an die Zeile mit dem betragsmäßig größten Netto. Bei Gleichstand zählt die erste im Formular, wo jede Unterzeile direkt unter ihrer Position steht. Bei einem gespeicherten Flächenschlüssel gilt dessen Prozentsatz auch dann, wenn der betriebliche oder private Teil in Belegwährung auf null Cent rundet. Sonst verwendet Haben den passenden ganzen Prozentsatz nach der bestehenden Regel. Gibt es keinen, verwendet es den rekonstruierten privaten Bruttobetrag im Verhältnis zum Brutto der Position, ohne den Anteil auf Prozent zu runden.
 
@@ -113,7 +113,7 @@ Steuersatz aus der Summe rundet).
   Position höchstens einen Cent.
 - Gespeicherte Entnahmen (`fest`) und ein eingetippter Betrag (`privatBetrag`) behalten ihre Beträge und stehen außerhalb
   der Gruppe; gebuchte und versiegelte Belege werden nicht neu gerechnet, es gibt keine Migration.
-- Die Unterzeile nennt den Betrag der Gruppe, daneben aber den Prozentsatz ihrer eigenen Zeile. Betrag und gespeicherter
+- Die Unterzeile nennt den ihr aus der Gruppe zugeteilten Betrag, daneben aber den Prozentsatz ihrer eigenen Zeile. Betrag und gespeicherter
   Wert stimmen überein; der Satz ist der Schlüssel der Zeile, nicht die Rechnung aus dem Gruppen-Cent.
 - [#2887](https://github.com/Speicherstadt/haben/issues/2887) („Rundungscent je Position beim Speichern erhalten“) hat
   `beleg-anteile.ts` und `privatanteil-flaeche.ts` nicht angefasst und ist nicht die Ursache. Mit diesem Nachtrag ist er in
@@ -126,12 +126,13 @@ Steuersatz aus der Summe rundet).
   (`-beleg-privatanteil.ts`) prüft weiter je Zeile und weist sie mit „ergeben gerundet 0 Cent“ ab. Umgekehrt kann eine
   Zeile, die einzeln 1 Cent trägt, in der Gruppe auf 0 Cent kommen, ohne dass die Prüfung das meldet. Beides bleibt
   innerhalb der Zusage von einem Cent je Zeile.
-- Die Unterzeile nennt den Prozentsatz ihrer eigenen Zeile (`prozentAnzeige`) und den Betrag den der Gruppe. Weicht der
+- Die Unterzeile nennt den Prozentsatz ihrer eigenen Zeile (`prozentAnzeige`) und den ihr aus der Gruppe zugeteilten Betrag. Weicht der
   Gruppen-Cent ab, stehen dort ein Prozentsatz und ein Betrag, die zusammen einen Cent neben dem genauen Anteil der Zeile
   liegen.
 - Ein Dauerbeleg bleibt eine Zeile je Satz und Kategorie: `dauerbelegProbleme` weist „Jeder Steuersatz nur einmal je
   Kategorie.“ ab, und zwei Flächenzeilen desselben Satzes sind beide `privatentnahme|1900`. Eine Vorlage trägt je Gruppe
   also eine Zeile; `flaechenBetraege` ist für mehrere gerüstet, über das Formular ist der Fall nicht erreichbar.
+- In Belegwährung ist `originalNet` je Zeile gerundet (`positionenAusZeilen` in `apps/web/src/server/modules/belege/positionen.ts`), die Euro-Cents der Entnahme kommen aus der Gruppe. Die Summe der Zeilen kann deshalb neben dem Euro-Cent der Gruppe liegen; der Abstand wächst mit der Zahl der Zeilen. Diese Grenze bleibt bewusst stehen: die Belegwährung folgt der Zeile, die Euro folgen dem Satz.
 
 **Offen:**
 
