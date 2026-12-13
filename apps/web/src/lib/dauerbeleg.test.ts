@@ -612,3 +612,29 @@ describe("steuerausweisZurueck: „Nicht ausgewiesen“ hin und zurück ändert 
     ]);
   });
 });
+
+describe("satzSchonDarueber: eine Entnahme zählt bei ihrer Position (#355)", () => {
+  // Miete und Arbeitszimmer je mit Entnahme nach Fläche, ohne Steuerausweis alle zu 0 %: Die Entnahmen stehen ausgeblendet
+  // unter ihrer Position; ein Fehler an ihnen sperrte das Speichern, ohne dass man ihn sieht
+  const zeile = (key: number, category: string, zeilenKey: string, parentKey?: string) => ({
+    ...betragszeileAus(key, 0, 1_000, 0, false, false),
+    category,
+    zeilenKey,
+    ...(parentKey ? { parentKey } : {}),
+  });
+  const zeilen = [zeile(1, "miete", "a"), zeile(2, "privatentnahme", "b", "a"), zeile(3, "arbeitszimmer", "c"), zeile(4, "privatentnahme", "d", "c")];
+
+  it("zwei Entnahmen an verschiedenen Positionen stoßen sich nicht", () => {
+    expect(zeilen.map((_, i) => satzSchonDarueber(zeilen, i))).toEqual([false, false, false, false]);
+  });
+
+  it("eine ältere Vorlage so lässt sich auf 0 % stellen", () => {
+    const mitSatz = zeilen.map((z) => ({ ...z, taxRate: z.key <= 2 ? (1900 as const) : (700 as const) }));
+    expect(ohneSteuerausweisBeimLaden(mitSatz).map((z) => z.taxRate)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("zwei Positionen derselben Kategorie zum selben Satz bleiben doppelt, die zweite meldet es", () => {
+    const doppelt = [zeile(1, "miete", "a"), zeile(2, "miete", "b")];
+    expect(doppelt.map((_, i) => satzSchonDarueber(doppelt, i))).toEqual([false, true]);
+  });
+});

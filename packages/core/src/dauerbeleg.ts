@@ -197,8 +197,12 @@ export function dauerbelegProbleme(vorlage: {
     probleme.push("Eine Position der Vorlage hat eine Kategorie, die es als Dauerbeleg nicht gibt.");
   if (vorlage.amounts.length === 0 || vorlage.amounts.every((a) => a.net === 0 && a.tax === 0)) probleme.push("Beträge fehlen.");
   if (vorlage.amounts.some((a) => a.net < 0 || a.tax < 0)) probleme.push("Dauerbelege sind Ausgaben; Gutschriften erfasst du als einzelnen Beleg.");
-  // Ein Satz steht je Kategorie einmal: neben der betrieblichen Zeile darf eine Entnahmezeile denselben Satz tragen (#1975)
-  const jeKategorie = vorlage.amounts.map((a) => `${a.category}|${a.taxRate}`);
+  // Ein Satz steht je Kategorie einmal: neben der betrieblichen Zeile darf eine Entnahmezeile denselben Satz tragen (#1975).
+  // Eine Entnahme mit Verweis zählt bei ihrer Position, nicht bei den Entnahmen: Miete und Arbeitszimmer dürfen je eine nach
+  // Fläche zum selben Satz haben (#355); mehr als eine je Position meldet verweisProbleme
+  const jeKategorie = vorlage.amounts.map((a) =>
+    a.category === PRIVATENTNAHME && a.parentKey ? `${a.category}|${a.parentKey}` : `${a.category}|${a.taxRate}`,
+  );
   if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
   // Wie am Beleg (buchungsreife): Der Bescheid des Zolls steht allein, sonst ließe sich kein Beleg aus der Vorlage buchen
   const betrieblich = vorlage.amounts.filter((a) => a.category !== PRIVATENTNAHME);

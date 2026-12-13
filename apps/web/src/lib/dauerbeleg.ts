@@ -102,12 +102,18 @@ export function aendereVorlagenZeile(zeilen: readonly Betragszeile[], key: numbe
   return geaendert.map((a) => (position?.zeilenKey !== undefined && a.parentKey === position.zeilenKey && a.flaeche ? { ...a, taxRate: rate } : a));
 }
 
+/** Eine Entnahme mit Verweis auf ihre Position (#1975, #2812): Ihr Satz ist der der Position, eine je Position */
+const mitVerweis = (z: { category?: string | null; parentKey?: string | null }) => z.category === PRIVATENTNAHME && Boolean(z.parentKey);
+
 /**
  * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).
  * Neben einer Zeile darf eine Entnahme mit demselben Satz stehen. Eine Zeile ohne Kategorie stößt sich an nichts.
  */
-export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null }[], i: number): boolean {
+export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null; parentKey?: string | null }[], i: number): boolean {
   const zeile = zeilen[i]!;
+  // Eine Entnahme mit Verweis zählt bei ihrer Position wie in dauerbelegProbleme (#355): Sie steht ausgeblendet darunter, ein
+  // Fehler an ihr sperrte das Speichern, ohne dass man ihn sieht
+  if (mitVerweis(zeile)) return false;
   return zeile.category != null && satzVergeben(zeilen.slice(0, i), zeile.taxRate, zeile.category);
 }
 
@@ -117,13 +123,13 @@ export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?:
  * beide zu 19 %), deshalb bietet jede Zeile die Sätze ihrer eigenen Kategorie an, nicht die des ganzen Formulars.
  */
 export function satzVergeben(
-  zeilen: readonly { taxRate: number; category?: string | null }[],
+  zeilen: readonly { taxRate: number; category?: string | null; parentKey?: string | null }[],
   rate: number,
   kategorie: string,
   /** Platz der Zeile, die den Satz bekommen soll: Sie selbst zählt nicht */
   ausser = -1,
 ): boolean {
-  return zeilen.some((z, j) => j !== ausser && z.category === kategorie && z.taxRate === rate);
+  return zeilen.some((z, j) => j !== ausser && !mitVerweis(z) && z.category === kategorie && z.taxRate === rate);
 }
 
 /** Eine gespeicherte Zeile ohne Betrag, deren Satz eine andere Zeile mit Betrag trägt: Sie steht mit 0,00 da, nicht leer */

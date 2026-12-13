@@ -608,6 +608,37 @@ test("Dauerbeleg: Position hinzufügen übernimmt die Kategorie der letzten und 
   await expect(page.getByRole("button", { name: "Mehr zu Position 1", exact: true })).toBeFocused();
 });
 
+test("Dauerbeleg: Miete und Arbeitszimmer je mit Privatanteil nach Fläche ohne Steuerausweis zu 0 % (#355)", async () => {
+  await go("/dauerbelege/neu");
+  await page.getByLabel("Bezeichnung").fill("Wohnung mit Büro");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
+  await page.getByLabel("Erster Beleg am").fill(day(30));
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([{ name: "mietvertrag-wohnung.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Wohnung\n%%EOF\n") }]);
+  // Ohne Steuerausweis stehen beide Positionen und ihre Entnahmen zu 0 %; je Position eine Entnahme ist kein doppelter Satz
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
+  await betragFeld(page, "Betrag", 1).fill("1.000,00");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2" }), "arbeitszimmer");
+  await betragFeld(page, "Betrag", 2).fill("200,00");
+  for (const nummer of [1, 2]) {
+    await page.getByRole("button", { name: `Mehr zu Position ${nummer}`, exact: true }).click();
+    await page.getByRole("menuitem", { name: /^Privatanteil nach Fläche/ }).click();
+    await page.getByLabel(`Betriebliche Fläche Position ${nummer} in Quadratmetern`, { exact: true }).fill("14,77");
+    await page.getByLabel(`Ganze Fläche Position ${nummer} in Quadratmetern`, { exact: true }).fill("80,42");
+  }
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+  // Wieder geöffnet: beide Flächen da, die Entnahme je Position aus der Fläche
+  await expect(page.getByLabel("Ganze Fläche Position 2 in Quadratmetern", { exact: true })).toHaveValue("80,42");
+  await expect(page.getByLabel("Privat Position 1 in Euro", { exact: true })).toHaveValue("816,30");
+  await expect(page.getByLabel("Privat Position 2 in Euro", { exact: true })).toHaveValue("163,26");
+  await kopfAktion(page, "Vorlage löschen");
+  await bestaetigen(page, "Vorlage löschen");
+  await page.waitForURL(/\/dauerbelege$/);
+});
+
 test("Dauerbeleg: Ein geleertes Kategoriefeld der Position verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
   await go("/dauerbelege/neu");
   // Alles andere ist ausgefüllt: Nur die Kategorie hält das Anlegen auf

@@ -363,6 +363,35 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
   });
 });
 
+describe("Zwei Entnahmen nach Fläche mit demselben Satz (#355)", () => {
+  const flaeche = { kind: "area" as const, business: 14_770, total: 80_420 };
+  const vorlage = { nextDate: "2026-09-01", endDate: null, kleinbetrag: false };
+  // Miete und Arbeitszimmer je mit Privatanteil nach Fläche: Jede Entnahme gehört zu ihrer Position, der Satz zählt je Position
+  const zeilen = (rate: 0 | 1900, tax: (net: number) => number) => [
+    { taxRate: rate, net: 18_370, tax: tax(18_370), category: "miete" as const, key: "a" },
+    { taxRate: rate, net: 81_630, tax: tax(81_630), category: "privatentnahme" as const, key: "b", parentKey: "a", allocation: flaeche },
+    { taxRate: rate, net: 1_837, tax: tax(1_837), category: "arbeitszimmer" as const, key: "c" },
+    { taxRate: rate, net: 8_163, tax: tax(8_163), category: "privatentnahme" as const, key: "d", parentKey: "c", allocation: flaeche },
+  ];
+
+  it("mit Steuerausweis zu 19 %", () => {
+    expect(dauerbelegProbleme({ ...vorlage, taxShown: true, amounts: zeilen(1900, (net) => Math.round(net * 0.19)) })).toEqual([]);
+  });
+
+  it("„Nicht ausgewiesen“: beide zu 0 %", () => {
+    expect(dauerbelegProbleme({ ...vorlage, taxShown: false, amounts: zeilen(0, () => 0) })).toEqual([]);
+  });
+
+  it("doppelt bleibt doppelt: zwei Entnahmen an einer Position, zwei Mieten zum selben Satz", () => {
+    const [miete, entnahme] = zeilen(0, () => 0);
+    const zweite = { ...entnahme!, key: "e", allocation: undefined };
+    expect(dauerbelegProbleme({ ...vorlage, taxShown: false, amounts: [miete!, entnahme!, zweite] })).toContain("Position 1 hat mehr als einen Privatanteil");
+    expect(dauerbelegProbleme({ ...vorlage, taxShown: false, amounts: [miete!, { ...miete!, key: "f" }] })).toContain(
+      "Jeder Steuersatz nur einmal je Kategorie.",
+    );
+  });
+});
+
 describe("Dauerbelege: Bescheid des Zolls steht allein (#355)", () => {
   const vorlage = { nextDate: "2026-12-01", endDate: null, taxShown: false, kleinbetrag: false };
   const zoll = { taxRate: 0 as const, net: 1_000, tax: 0, category: "einfuhrumsatzsteuer" as const };
