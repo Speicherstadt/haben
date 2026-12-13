@@ -24,6 +24,14 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
   });
 
   it("eine Abschlagsrechnung bleibt ein Beleg", () => {
-    expect(EXTRACTION_INSTRUCTIONS).toContain("eine Abschlagsrechnung ist dagegen ein Beleg");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("eine Abschlagsrechnung ist ebenso ein Beleg");
+  });
+
+  it("ein Abschlagsplan mit Entgelt und ausgewiesener Steuer bleibt ein Beleg, auch ohne Rechnungsnummer", () => {
+    // UStAE 14.1 Abs. 2 (Vorgabe des Maintainers, #3007): Die Abschlagsrechnung kann der Plan selbst sein
+    expect(EXTRACTION_INSTRUCTIONS).toContain(
+      "nennt ein Abschlagsplan dagegen ein Entgelt und die darauf entfallende Steuer, setze kuenftigeForderung auf false",
+    );
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Er ist die Rechnung über die Abschläge (UStAE 14.1 Abs. 2)");
   });
 });
