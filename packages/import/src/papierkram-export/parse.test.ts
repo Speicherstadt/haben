@@ -347,6 +347,7 @@ describe("Papierkram-Export ZIP", () => {
         "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
         "B-0001;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
         "B-0002;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
+        "B-0003;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
       ].join("\n"),
     );
     const rechnungen = strToU8(
@@ -358,10 +359,14 @@ describe("Papierkram-Export ZIP", () => {
     const zahlungen = strToU8(
       [
         "Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag",
+        // Zahlung und Storno nach dem Stichtag
         "Zahlung zu B-0001;;;B-0001;2026-01-12;-100,00",
         "Zahlung zu B-0001 (storniert);;;B-0001;2026-01-13;100,00",
-        // Zahlung ohne Stornozeile: Sie bleibt als Zahlung am stornierten Beleg sichtbar
-        "Zahlung zu B-0002;;;B-0002;2026-01-12;-100,00",
+        // Zahlung vor, Storno nach dem Stichtag
+        "Zahlung zu B-0002;;;B-0002;2025-12-12;-100,00",
+        "Zahlung zu B-0002 (storniert);;;B-0002;2026-01-13;100,00",
+        // Zahlung nach dem Stichtag ohne Stornozeile
+        "Zahlung zu B-0003;;;B-0003;2026-01-12;-100,00",
         "Zahlung zu 2201;10001;2201;;2026-01-12;119,00",
         "Zahlung zu 2201 (storniert);10001;2201;;2026-01-13;-119,00",
       ].join("\n"),
@@ -375,15 +380,12 @@ describe("Papierkram-Export ZIP", () => {
       }),
     );
     const dokument = (nummer: string) => preview.vouchers.find((v) => v.voucher.number === nummer)!;
-    for (const nummer of ["B-0001", "2201"]) {
+    for (const nummer of ["B-0001", "B-0002", "B-0003", "2201"]) {
       const { voucher, payment } = dokument(nummer);
       expect(voucher.status).toBe("voided");
       expect(payment).toEqual({ status: "cancelled", openAmount: 0, paidDate: null, items: [] });
-      // Kein offener Posten, auch wenn Zahlung und Storno erst nach dem Stichtag liegen
+      // Kein offener Posten am Stichtag, wann immer Zahlung und Storno liegen
       expect(legacyOpenAt({ gross: voucher.gross, status: voucher.status, payment }, "2025-12-31")).toEqual({ open: 0, paidAfter: 0, issue: null });
     }
-    const ohneStornozeile = dokument("B-0002").payment;
-    expect(ohneStornozeile).toMatchObject({ status: "cancelled", openAmount: 0, paidDate: null });
-    expect(ohneStornozeile.items).toEqual([{ type: "payment", date: "2026-01-12", amount: -10_000, account: null }]);
   });
 });
