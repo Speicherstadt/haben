@@ -40,7 +40,7 @@ Typische Ordner (Namen können leicht abweichen; Haben sucht die Dateien rekursi
 
 **Erkennung:** ZIP gilt als Papierkram-Export, wenn alle vier Pflicht-CSVs (Kontakte, Rechnungen, Belege, Zahlungseingänge) irgendwo im Archiv liegen. Fehlt eine, bricht der Testlauf ab. Grenze: 100 MB je Upload.
 
-**Mehrere Jahre:** Eine ZIP je Geschäftsjahr nacheinander. Kontakte (Nummer/Name), Belege, Aufträge, Mahnungen, Kontoumsätze, Zeiteinträge (Fingerprint) und Artikel (Nummer bzw. Bezeichnung) werden nicht verdoppelt.
+**Mehrere Jahre:** Eine ZIP je Geschäftsjahr nacheinander. Kontakte (Nummer/Name), Belege, Aufträge, Mahnungen, Kontoumsätze, Zeiteinträge (Fingerprint) und Artikel (Nummer bzw. Bezeichnung) werden nicht verdoppelt. Zahlungszeilen zu Rechnungen oder Belegen eines früheren Jahres-ZIPs (Zahlung oder Storno im Folgejahr) hängen Haben beim Import an die schon archivierten Belege; der Testlauf warnt nur bezogen auf das aktuelle ZIP.
 
 ## CSV-Formate
 
@@ -107,7 +107,7 @@ Aus `Mahnungen.csv` ins Archiv (`legacy_dunnings`), keine Forderung und kein Ums
 | Lieferschein | `Lieferschein_<nr>_…` | Präfix `Lieferschein_` |
 | Mahnung | `Mahnung_<nr>_…` | Präfix `Mahnung_` |
 
-Fehlende PDFs: Warnung im Testlauf, Beleg bzw. Dokument landet trotzdem. Zweiter Upload derselben IDs hängt fehlende Dateien und Zahlungszeilen nach; schon vorhandene Belege und Aufträge werden nicht erneut angelegt.
+Fehlende PDFs: Warnung im Testlauf, Beleg bzw. Dokument landet trotzdem. Zweiter Upload derselben IDs hängt fehlende Dateien und Zahlungszeilen nach; schon vorhandene Belege und Aufträge werden nicht erneut angelegt. Zahlungszeilen ohne Beleg im aktuellen ZIP, aber mit Treffer in einem früheren Import, zählen im Testlauf noch als Warnung und werden beim Import nachgezogen (#3019).
 
 ## Testlauf und Import
 
