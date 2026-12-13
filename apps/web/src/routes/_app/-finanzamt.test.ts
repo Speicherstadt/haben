@@ -15,7 +15,8 @@ vi.mock("../../server/functions/finanzamt.ts", () => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => ({}) }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options, useLoaderData: () => state.data }),
-  Link: ({ children, to }: { children: ReactNode; to: string }) => createElement("a", { href: to }, children),
+  Link: ({ children, to, search }: { children: ReactNode; to: string; search?: { bereich?: string } }) =>
+    createElement("a", { href: search?.bereich ? `${to}?bereich=${search.bereich}` : to }, children),
   useRouter: () => ({ invalidate: async () => {} }),
 }));
 // Die Seite öffnet mit dem ersten Reiter; ohne Klick im statischen Rendern gleich „Bankverbindung ändern“
@@ -88,5 +89,22 @@ describe("Finanzamt: Bankverbindung aus den gepflegten Konten (#969)", () => {
     const html = render();
     expect(html).toMatch(/<input[^>]*value="DE12"[^>]*placeholder="DE.."/);
     expect(html).not.toMatch(/<input[^>]*aria-invalid="true"[^>]*placeholder="DE.."/);
+  });
+
+  it("fehlende Angaben: der Reiter nennt nur, was die Bankverbindung braucht, je mit Link in seinen Bereich", () => {
+    state.data = {
+      ...fixture([]),
+      issues: ["In den Firmendaten fehlen Anschrift und Steuernummer."],
+      bankIssues: [
+        { text: "In den Firmendaten fehlt Steuernummer.", bereich: "firma" },
+        { text: "In den persönlichen Angaben fehlen Identifikationsnummer, Name und Geburtsdatum.", bereich: "persoenlich" },
+      ],
+    };
+    const html = render();
+    expect(html).not.toContain("Anschrift und Steuernummer");
+    expect(html).toContain('In den Firmendaten fehlt Steuernummer. <a href="/einstellungen?bereich=firma">Zu den Firmendaten</a>');
+    expect(html).toContain(
+      'In den persönlichen Angaben fehlen Identifikationsnummer, Name und Geburtsdatum. <a href="/einstellungen?bereich=persoenlich">Zu den persönlichen Angaben</a>',
+    );
   });
 });

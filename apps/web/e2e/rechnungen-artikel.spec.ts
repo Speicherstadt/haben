@@ -10,6 +10,7 @@ import {
   axeVerstoesse,
   bestaetigen,
   durchlaufSeite,
+  editorMenue,
   kundeWaehlen,
   ohneAxeVerstoesse,
   trefferliste,
@@ -540,7 +541,7 @@ test("Wiederkehrende Rechnung: Beschreibung über den Knopf, die Vorschau zeigt 
 
 test("Wiederkehrende Rechnung: Beschreibung einer gespeicherten Vorlage bleibt beim Leeren als Feld (#2642)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  await page.getByLabel("Bezeichnung", { exact: true }).fill("Wartung mit Beschreibung");
+  await page.getByLabel("Name der Vorlage", { exact: true }).fill("Wartung mit Beschreibung");
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Wartung");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
@@ -557,7 +558,7 @@ test("Wiederkehrende Rechnung: Beschreibung einer gespeicherten Vorlage bleibt b
   await expect(text).toBeFocused();
   await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await editorMenue(page, "Vorlage löschen");
   await bestaetigen(page, "Vorlage löschen");
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend(?:\?.*)?$/);
 });

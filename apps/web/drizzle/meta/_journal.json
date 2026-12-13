@@ -3316,8 +3316,15 @@
     {
       "idx": 473,
       "version": "7",
-      "when": 1797079158653,
-      "tag": "0473_erzeugte_dokumente_im_speicher",
+      "when": 1797075452870,
+      "tag": "0473_belege_graph",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797179635505,
+      "tag": "0474_erzeugte_dokumente_im_speicher",
       "breakpoints": true
     }
   ]

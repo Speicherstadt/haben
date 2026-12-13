@@ -19,6 +19,7 @@ export type FunktionId = (typeof FUNKTIONEN)[number]["id"];
 export const MENUEPUNKT_WIRKUNG: Readonly<Record<string, string>> = {
   "/auftragsbestaetigungen": "Blendet auch die Knöpfe am Angebot aus",
   "/leistungen": "Blendet auch den Knopf am Kontakt aus",
+  "/lieferscheine": "Blendet auch den Knopf an der Auftragsbestätigung aus",
   "/textbausteine": "Blendet auch den Link in den Firmendaten aus",
 };
 

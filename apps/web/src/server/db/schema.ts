@@ -985,17 +985,24 @@ export const enableBankingSettings = pgTable(
   (t) => [check("enable_banking_settings_single_row", sql`${t.id} = 1`)],
 );
 
-/** Postfach für eingehende Belege (IMAP); Passwort verschlüsselt wie beim SMTP-Zugang */
+/**
+ * Postfach für eingehende Belege: IMAP mit Passwort (verschlüsselt wie beim SMTP-Zugang) oder Microsoft 365 über Graph mit dem
+ * Zugang der App aus `mail_settings`; dann steht in `username` die Adresse des Postfachs, Server und Passwort fehlen.
+ */
 export const inboxSettings = pgTable(
   "inbox_settings",
   {
     id: smallint("id").primaryKey().default(1),
-    host: text("host").notNull(),
-    port: integer("port").notNull(),
+    /** Zugangsweg; bestehende Zeilen sind IMAP */
+    transport: text("transport", { enum: ["imap", "graph"] })
+      .notNull()
+      .default("imap"),
+    host: text("host"),
+    port: integer("port"),
     /** true: TLS ab Verbindungsaufbau (Port 993); false: STARTTLS (Port 143) */
-    secure: boolean("secure").notNull(),
+    secure: boolean("secure"),
     username: text("username").notNull(),
-    ciphertext: bytea("ciphertext").notNull(),
+    ciphertext: bytea("ciphertext"),
     /** Ordner, aus dem Haben ungelesene Mails holt */
     folder: text("folder").notNull().default("INBOX"),
     /** Ordner für Ausgangsrechnungen aus Fremdsystemen; leer: aus */
@@ -1015,7 +1022,15 @@ export const inboxSettings = pgTable(
     lastError: text("last_error"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check("inbox_settings_single_row", sql`${t.id} = 1`), check("inbox_settings_after_fetch", sql`${t.afterFetch} in ('seen', 'move', 'delete')`)],
+  (t) => [
+    check("inbox_settings_single_row", sql`${t.id} = 1`),
+    check("inbox_settings_after_fetch", sql`${t.afterFetch} in ('seen', 'move', 'delete')`),
+    check(
+      "inbox_settings_transport",
+      sql`(${t.transport} = 'imap' and ${t.host} is not null and ${t.port} is not null and ${t.secure} is not null and ${t.ciphertext} is not null)
+        or (${t.transport} = 'graph' and ${t.host} is null and ${t.port} is null and ${t.secure} is null and ${t.ciphertext} is null)`,
+    ),
+  ],
 );
 
 /** Abgerufene Mails mit den daraus angelegten Belegen; je Message-ID genau einmal */

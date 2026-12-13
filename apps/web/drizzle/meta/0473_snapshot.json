@@ -1,5 +1,5 @@
 {
-  "id": "a3634aa3-052c-4af1-8b42-e171153217c4",
+  "id": "5e1b59c8-e45e-4420-8f71-d19ff44b683d",
   "prevId": "8b1fb3c6-5a14-4759-b085-5741d9d6c970",
   "version": "7",
   "dialect": "postgresql",
@@ -6524,13 +6524,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "external_source": {
           "name": "external_source",
@@ -6716,10 +6710,6 @@
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
           "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
-        },
-        "delivery_notes_has_pdf": {
-          "name": "delivery_notes_has_pdf",
-          "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -8272,7 +8262,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -11631,23 +11621,30 @@
           "notNull": true,
           "default": 1
         },
+        "transport": {
+          "name": "transport",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'imap'"
+        },
         "host": {
           "name": "host",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "port": {
           "name": "port",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "secure": {
           "name": "secure",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "username": {
           "name": "username",
@@ -11659,7 +11656,7 @@
           "name": "ciphertext",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "folder": {
           "name": "folder",
@@ -11741,6 +11738,10 @@
         "inbox_settings_after_fetch": {
           "name": "inbox_settings_after_fetch",
           "value": "\"inbox_settings\".\"after_fetch\" in ('seen', 'move', 'delete')"
+        },
+        "inbox_settings_transport": {
+          "name": "inbox_settings_transport",
+          "value": "(\"inbox_settings\".\"transport\" = 'imap' and \"inbox_settings\".\"host\" is not null and \"inbox_settings\".\"port\" is not null and \"inbox_settings\".\"secure\" is not null and \"inbox_settings\".\"ciphertext\" is not null)\n        or (\"inbox_settings\".\"transport\" = 'graph' and \"inbox_settings\".\"host\" is null and \"inbox_settings\".\"port\" is null and \"inbox_settings\".\"secure\" is null and \"inbox_settings\".\"ciphertext\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -17315,13 +17316,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -17418,10 +17413,6 @@
         "order_confirmations_external_ref_pair": {
           "name": "order_confirmations_external_ref_pair",
           "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
-        },
-        "order_confirmations_has_pdf": {
-          "name": "order_confirmations_has_pdf",
-          "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
         "order_confirmations_number_year": {
           "name": "order_confirmations_number_year",
@@ -18357,7 +18348,7 @@
       "checkConstraints": {
         "payslips_final_has_pdf": {
           "name": "payslips_final_has_pdf",
-          "value": "\"payslips\".\"locked_at\" is null or \"payslips\".\"sha256\" is not null"
+          "value": "\"payslips\".\"locked_at\" is null or (\"payslips\".\"pdf\" is not null and \"payslips\".\"sha256\" is not null)"
         },
         "payslips_month_range": {
           "name": "payslips_month_range",

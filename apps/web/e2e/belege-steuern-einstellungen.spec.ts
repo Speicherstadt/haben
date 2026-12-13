@@ -24,7 +24,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
-import { gehe } from "./warten.ts";
+import { aufgeklappt, gehe } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -280,6 +280,22 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await go("/belege");
   await expect(page.getByText(/Belege per E-Mail: Anhänge an belege@mustermann\.example \(Ordner Belege\)/)).toBeVisible();
   await expect(page.getByText("Belege per E-Mail: Server nicht erreichbar.")).toBeVisible();
+});
+
+test("Belege per E-Mail: Microsoft 365 braucht zuerst den Versand über Microsoft 365", async () => {
+  await go("/einstellungen?bereich=email");
+  const card = page.getByRole("form", { name: "Belege per E-Mail" });
+  await card.getByLabel("Zugang", { exact: true }).selectOption("graph");
+  // Statt Server und Passwort nur die Adresse des Postfachs
+  await expect(card.getByLabel("IMAP-Server")).toHaveCount(0);
+  await expect(card.getByRole("status")).toContainText("Richte zuerst unter E-Mail-Versand den Versand über Microsoft 365 ein.");
+  await card.getByLabel("Postfach", { exact: true }).fill("rechnungen@mustermann.example");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  // Der Fehler des letzten Abrufs aus dem Test davor steht ebenfalls als Meldung in der Karte
+  await expect(card.getByRole("alert").filter({ hasText: "Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand." })).toBeVisible();
+  // Zurück zu IMAP: die Felder für Server und Passwort sind wieder da
+  await card.getByLabel("Zugang", { exact: true }).selectOption("imap");
+  await expect(card.getByLabel("IMAP-Server")).toBeVisible();
 });
 
 test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel wird abgelehnt", async () => {
@@ -781,7 +797,7 @@ test("Monatsauswahl: offenes Raster ohne axe-Verstöße, hell und dunkel, am Des
   if (vorher) await page.setViewportSize(vorher);
 });
 
-test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen anzeigen“, auch per Tastatur (#1253)", async () => {
+test("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum Aufklappen, auch per Tastatur (#1253, #355)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
   const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
@@ -792,13 +808,13 @@ test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen a
   // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
-  // Mit der Tastatur: Fokus auf „Zeilen anzeigen“, Enter klappt auf
-  const summary = ust.locator("summary").filter({ hasText: "Zeilen anzeigen" });
+  // Mit der Tastatur: Fokus auf „Zeilen mit Kennzahl“, Enter klappt auf
+  const summary = ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" });
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
-  await euer.locator("summary").filter({ hasText: "Zeilen anzeigen" }).click();
+  await euer.locator("summary").filter({ hasText: "Zeilen mit Feldkennung" }).click();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
 });
 
@@ -807,7 +823,7 @@ test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeil
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
-  expect(namen.some((n) => n.includes("Zeilen anzeigen"))).toBe(true);
+  expect(namen.some((n) => n.includes("Zeilen mit Kennzahl"))).toBe(true);
   expect(namen.filter((n) => n.includes("›"))).toEqual([]);
 });
 
@@ -933,6 +949,25 @@ test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag, die Karte sa
   await expect(karte.getByRole("button", { name: "Abgabe vermerken", exact: true })).toHaveCount(0);
 });
 
+test("Jahreserklärung: die gesperrte Karte „In Mein ELSTER eintragen“ zählt die Warnungen und springt per Tastatur zur ersten", async () => {
+  // Im laufenden Jahr sperrt mindestens das Jahresende die Einkommensteuer
+  const jahr = currentYear();
+  await go(`/jahreserklaerung/${jahr}`);
+  const est = page.locator("#est");
+  const karte = est.getByRole("region", { name: /in Mein ELSTER$/ });
+  await expect(karte.getByRole("button", { name: "Werte für Mein ELSTER kopieren" })).toHaveAccessibleDescription(
+    /^Gesperrt wegen (einer Warnung|\d+ Warnungen)\./,
+  );
+  const link = karte.getByRole("link", { name: /^Zu(r| den) Warnung/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  // Ziel ist die erste Warnung derselben Erklärung, nicht die einer anderen
+  const ziel = est.locator("#est-warnung");
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toBeInViewport();
+  await expect(ziel).toContainText("Warnung:");
+});
+
 test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine offene Karte, Senden über ERiC zugeklappt (#2114)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
@@ -996,14 +1031,9 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   // Neben der Vermerk-Karte steht kein ausgegrauter Kasten zum Übermitteln mehr (#1080)
   await expect(uebermitteln).toHaveCount(0);
   await expect(ust.getByRole("heading", { name: "Über ERiC senden" })).toHaveCount(0);
-  // Begründung und Protokoll stehen zugeklappt darunter: verdeckt heißt nicht sichtbar, also erst zugeklappt
-  // prüfen, dann aufklappen und Begründung wie Protokollverweis sichtbar nachsehen
-  const begruendung = karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.");
-  await expect(begruendung).toBeHidden();
-  await expect(karte.locator("details[open]")).toHaveCount(0);
-  await karte.locator("summary").click();
-  await expect(karte.locator("details[open]")).toHaveCount(1);
-  await expect(begruendung).toBeVisible();
+  // Begründung und Protokoll stehen offen darunter, nichts zum Aufklappen (#355)
+  await expect(karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.")).toBeVisible();
+  await expect(karte.locator("details, summary")).toHaveCount(0);
   const protokollLink = karte.getByRole("link", { name: /Übermittlungsprotokoll/ });
   await expect(protokollLink).toBeVisible();
   const protokoll = await page.request.get((await protokollLink.getAttribute("href"))!);
@@ -1054,6 +1084,8 @@ test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997
     .last();
   await expect(erfassen).toBeVisible({ timeout: 15_000 });
   await erfassen.locator("summary").first().click();
+  // Der Knopf zum Speichern steht unten im Block, im Teil, den das Aufgleiten zuletzt freigibt (#3001)
+  await aufgeklappt(erfassen);
   await erfassen.getByLabel("Steuerpflichtiger Gewinn / Verlust (gewinn)").fill("1.234,56");
   // Ein nicht lesbarer Wert: Meldung am Feld, Fokus dort, nichts gespeichert, die Eingaben bleiben (#1270)
   const ausgaben = erfassen.getByLabel("Summe der Betriebsausgaben (ausgaben)");
