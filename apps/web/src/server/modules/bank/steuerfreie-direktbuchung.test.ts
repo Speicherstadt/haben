@@ -53,6 +53,21 @@ describe.skipIf(!testDatabaseUrl)("Steuerfreie Direktbuchungen (#3053)", () => {
   }
 
   it.each([
+    [240, false, { kz48Zeile49: 250_00, kz48Zeile49Vorschrift: "4 Nr. 9 a" }],
+    [287, true, { kz48Zeile47: 250_00, kz48Zeile47Nummern: "9 a" }],
+  ] as const)("Kz %i nennt nach Aufhebung und Neuzuordnung nur die berichtigte Vorschrift", async (_, hilfsumsatz, erwartet) => {
+    const { ustYear } = await import("../jahreserklaerung/ust-erklaerung.ts");
+    const transactionId = await umsatz();
+    const zahlung = teil(250_00, hilfsumsatz);
+    const kategorie = { ...zahlung.kategorie, serviceDate: "2026-01-05" };
+    await bank.allocate(actor, { transactionId, ...zahlung, kategorie });
+    const [buchung] = (await bank.transactionDetail(transactionId))!.allocations;
+    await bank.reverseAllocation(actor, buchung!.id, "2026-02-01");
+    await bank.allocate(actor, { transactionId, ...zahlung, kategorie: { ...kategorie, exemption: { number: "9", letter: "a" } } });
+    expect((await ustYear(2026)).figures).toMatchObject(erwartet);
+  });
+
+  it.each([
     ["SKR03", "ist", "einzelunternehmen"],
     ["SKR04", "soll", "gmbh"],
   ] as const)("%s, %s, %s: trennt Hilfs- und Hauptumsatz im Leistungsjahr und bei der Aufhebung", async (rahmen, art, form) => {
@@ -67,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerfreie Direktbuchungen (#3053)", () => {
     await bank.reverseAllocation(actor, buchung!.id, "2026-02-01");
     const aufhebung = await ustYear(2026);
     expect(aufhebung.kz48Gesperrt).toEqual([]);
-    expect(aufhebung.figures).toMatchObject({ kz48Zeile47: -150_00, kz48Zeile49: -100_00 });
+    expect(aufhebung.figures).toMatchObject({ kz48Zeile47: -150_00, kz48Zeile47Nummern: "8 a", kz48Zeile49: -100_00, kz48Zeile49Vorschrift: "4 Nr. 8 a" });
   });
 
   it("unterscheidet gleich hohe Teile für die Belegzuordnung nach Haupt- und Hilfsumsatz", async () => {
