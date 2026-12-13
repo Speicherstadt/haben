@@ -47,7 +47,7 @@ describe("withContentSecurityPolicy", () => {
       "form-action 'self'",
       "frame-ancestors 'none'",
     ];
-    for (const pathname of ["/oauth/autorisieren", "/OAuth/autorisieren"]) {
+    for (const pathname of ["/oauth/autorisieren", "/OAuth/autorisieren", "/oauth/autorisieren/"]) {
       for (const extraHeaders of [{}, NEVER_FRAMED_HEADERS]) {
         const html = new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8", ...extraHeaders } });
         const zustimmung = withContentSecurityPolicy(html, pathname, "testnonce", erzwingen);
