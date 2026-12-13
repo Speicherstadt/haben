@@ -1,13 +1,8 @@
-import { formatQuantity, ITEM_NUMBER_MAX, LINE_DESCRIPTION_MAX, parseQuantity } from "@haben/core";
-import { useState } from "react";
-import { ArticleCombobox, type ArticleOption } from "../../../components/ArticleCombobox.tsx";
-import { ComboField } from "../../../components/ComboField.tsx";
-import { Field } from "../../../components/Field.tsx";
-import { Icon } from "../../../components/Icon.tsx";
-import { AddDescription, LineDescription } from "../../../components/LineDescription.tsx";
+import { formatQuantity, LINE_DESCRIPTION_MAX, parseQuantity } from "@haben/core";
+import type { ArticleOption } from "../../../components/ArticleCombobox.tsx";
+import { LineDetailField } from "../../../components/LineDescription.tsx";
+import { AddLineButton, ItemNumberField, LineNameField, QuantityUnitField } from "../../../components/LineFields.tsx";
 import { LineHeader, RemoveButton } from "../../../components/LineHeader.tsx";
-import { Select } from "../../../components/Select.tsx";
-import { unitOptions } from "../../../lib/units.ts";
 
 /*
  * Positionen des freien Lieferscheins (#390): Bezeichnung frei oder aus den Artikeln, Menge, Einheit, Artikelnummer und
@@ -90,9 +85,7 @@ export function FreeLines(props: Props) {
         </p>
       ) : (
         <div className="actions">
-          <button id="freie-position-neu" type="button" className="btn" onClick={() => setLines((prev) => [...prev, freeLine()])}>
-            <Icon name="plus" size={16} /> Position hinzufügen
-          </button>
+          <AddLineButton id="freie-position-neu" onClick={() => setLines((prev) => [...prev, freeLine()])} />
         </div>
       )}
     </section>
@@ -123,90 +116,30 @@ function FreeLineRow({ line, index, lines, setLines, units, articles, error }: P
         }
       />
       <div className="form-grid">
-        <Field label="Bezeichnung" error={error(`b${index}`)} style={{ gridColumn: "1 / -1" }}>
-          {(control) => (
-            <ArticleCombobox
-              id={control.id}
-              label={`Bezeichnung Position ${lineNumber}`}
-              placeholder="etwa Messgerät (Leihgerät)"
-              value={line.description}
-              articles={articles}
-              invalid={control["aria-invalid"] === true}
-              describedBy={control["aria-describedby"]}
-              onInput={(description) => update({ description: description.slice(0, LINE_DESCRIPTION_MAX) })}
-              onPick={(article) =>
-                update({ description: article.description, detail: article.detail, itemNumber: article.number, unit: article.unit || "Stk." })
-              }
-            />
-          )}
-        </Field>
-        <QuantityAndUnit line={line} lineNumber={lineNumber} units={units} error={error(`m${index}`)} update={update} />
-        <Field label="Art.-Nr.">
-          {(control) => (
-            <input
-              {...control}
-              aria-label={`Artikelnummer Position ${lineNumber} (optional)`}
-              maxLength={ITEM_NUMBER_MAX}
-              autoComplete="off"
-              value={line.itemNumber}
-              onChange={(e) => update({ itemNumber: e.target.value })}
-            />
-          )}
-        </Field>
-        <LineDetail line={line} lineNumber={lineNumber} update={update} />
-      </div>
-    </div>
-  );
-}
-
-type LinePartProps = { line: FreeLine; lineNumber: string; update: (patch: Partial<FreeLine>) => void };
-
-/** Menge und Einheit in einem Rahmen wie im Rechnungseditor (`ComboField`) */
-function QuantityAndUnit({ line, lineNumber, units, error, update }: LinePartProps & { units: readonly string[]; error: string | undefined }) {
-  return (
-    <Field label="Menge" error={error}>
-      {(control) => (
-        <ComboField name={`Menge und Einheit Position ${lineNumber}`}>
-          <input
-            {...control}
-            className="num"
-            inputMode="decimal"
-            aria-label={`Menge Position ${lineNumber}`}
-            value={line.quantity}
-            onChange={(e) => update({ quantity: e.target.value })}
-          />
-          <Select
-            label={`Einheit Position ${lineNumber}`}
-            value={line.unit}
-            options={unitOptions(units, line.unit).map((unit) => ({ value: unit, label: unit }))}
-            onChange={(unit) => update({ unit })}
-          />
-        </ComboField>
-      )}
-    </Field>
-  );
-}
-
-/** Wie im Rechnungseditor: eine leere Beschreibung steht als Knopf da; einmal gezeigt, bleibt das Feld */
-function LineDetail({ line, lineNumber, update }: LinePartProps) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="line-unter-name" style={{ gridColumn: "1 / -1" }}>
-      {line.detail !== "" || open ? (
-        <LineDescription
-          nummer={lineNumber}
-          value={line.detail}
-          fokus={open && line.detail === ""}
-          onChange={(detail) => {
-            setOpen(true);
-            update({ detail });
-          }}
+        <LineNameField
+          lineNumber={lineNumber}
+          value={line.description}
+          error={error(`b${index}`)}
+          articles={articles}
+          placeholder="etwa Messgerät (Leihgerät)"
+          style={{ gridColumn: "1 / -1" }}
+          onInput={(description) => update({ description: description.slice(0, LINE_DESCRIPTION_MAX) })}
+          onPick={(article) => update({ description: article.description, detail: article.detail, itemNumber: article.number, unit: article.unit || "Stk." })}
         />
-      ) : (
-        <div className="line-add">
-          <AddDescription nummer={lineNumber} onClick={() => setOpen(true)} />
+        <QuantityUnitField
+          lineNumber={lineNumber}
+          quantity={line.quantity}
+          unit={line.unit}
+          units={units}
+          error={error(`m${index}`)}
+          onQuantity={(quantity) => update({ quantity })}
+          onUnit={(unit) => update({ unit })}
+        />
+        <ItemNumberField lineNumber={lineNumber} value={line.itemNumber} onChange={(itemNumber) => update({ itemNumber })} />
+        <div className="line-unter-name" style={{ gridColumn: "1 / -1" }}>
+          <LineDetailField lineNumber={lineNumber} value={line.detail} onChange={(detail) => update({ detail })} />
         </div>
-      )}
+      </div>
     </div>
   );
 }
