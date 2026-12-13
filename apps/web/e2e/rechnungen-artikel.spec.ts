@@ -10,6 +10,7 @@ import {
   axeVerstoesse,
   bestaetigen,
   durchlaufSeite,
+  editorMenue,
   kundeWaehlen,
   ohneAxeVerstoesse,
   trefferliste,
@@ -397,21 +398,16 @@ test("Textbausteine: Löschen fragt nach, Abbrechen behält den Baustein, Lösch
   await expect(liste).not.toContainText("Probetext zum Löschen");
 });
 
-// Kopf-Aktionen am Handy brechen um, statt seitlich aus dem Bild zu laufen (#1790); die Hauptaktion schließt rechts ab
-test("Handy: Knöpfe im Seitenkopf brechen um, ohne aus dem Bild zu ragen", async () => {
+test("Bank am Handy: kein globaler Dateiimport im Seitenkopf", async () => {
   const vorher = page.viewportSize();
   await page.setViewportSize(HANDY);
   try {
     await go("/bank");
-    const aktionen = page.locator(".main > .page-head .actions");
-    await expect(aktionen).toBeVisible();
-    await expect(aktionen).toHaveCSS("flex-wrap", "wrap");
-    const ueberlauf = await aktionen.evaluate((el) => el.scrollWidth - el.clientWidth);
+    const kopf = page.locator(".main > .page-head");
+    await expect(kopf.getByRole("heading", { name: "Bank", exact: true })).toBeVisible();
+    await expect(kopf.getByRole("button")).toHaveCount(0);
+    const ueberlauf = await kopf.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(ueberlauf).toBeLessThanOrEqual(1);
-    const verbinden = aktionen.getByRole("button", { name: "Konto verbinden" });
-    await expect(verbinden).toBeVisible();
-    const [zeileBox, knopfBox] = [await aktionen.boundingBox(), await verbinden.boundingBox()];
-    expect(Math.abs(knopfBox!.x + knopfBox!.width - (zeileBox!.x + zeileBox!.width))).toBeLessThanOrEqual(1);
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
@@ -540,7 +536,7 @@ test("Wiederkehrende Rechnung: Beschreibung über den Knopf, die Vorschau zeigt 
 
 test("Wiederkehrende Rechnung: Beschreibung einer gespeicherten Vorlage bleibt beim Leeren als Feld (#2642)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  await page.getByLabel("Bezeichnung", { exact: true }).fill("Wartung mit Beschreibung");
+  await page.getByLabel("Name der Vorlage", { exact: true }).fill("Wartung mit Beschreibung");
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Wartung");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
@@ -557,7 +553,7 @@ test("Wiederkehrende Rechnung: Beschreibung einer gespeicherten Vorlage bleibt b
   await expect(text).toBeFocused();
   await expect(page.getByRole("button", { name: "Beschreibung ergänzen zu Position 1" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await editorMenue(page, "Vorlage löschen");
   await bestaetigen(page, "Vorlage löschen");
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend(?:\?.*)?$/);
 });
@@ -581,17 +577,19 @@ test("Entfernen fehlt an der einzigen Position und erscheint mit der zweiten, in
 test("Feldnamen stehen über den Feldern der Positionen, bündig mit ihnen (#2343, #355)", async () => {
   await go("/rechnungen/neu");
   await page.getByRole("region", { name: "Vorschau", exact: true }).getByRole("button", { name: "Ausblenden" }).click();
+  // Gemessen wird in der breiten Stufe, für die der Test die Vorschau ausblendet: Erst wenn sie hinausgefahren ist,
+  // misst die Karte ihre volle Breite und stellt die Zahlen neben die Bezeichnung (DocumentPreview, usePositionenBreite)
+  await expect(page.locator(".positionen-beleg-rahmen")).toHaveAttribute("data-breite", "breit");
   // Kein Spaltenkopf: Jede Position nennt die Namen über ihren Feldern, wie im Beleg (#355)
   const kopf = page.locator(".line-row.with-discount").first().locator(".field-label");
   await expect(kopf.getByText("Menge", { exact: true })).toBeVisible();
   const links = async (locator: Locator) => (await locator.boundingBox())!.x;
+  // Abstand zwischen Name und Feld, beide in derselben Abfrage gemessen: Nach dem Ausblenden der Vorschau wird
+  // der Editor breiter und die Positionen ordnen sich neu an; ein einmal vorab gemessenes Feld stünde noch am alten Platz
+  const versatz = async (name: string, feld: Locator) => Math.round(await links(kopf.getByText(name, { exact: true }))) - Math.round(await links(feld));
   // „Menge“ beginnt dort, wo das Feld Menge beginnt
-  await expect
-    .poll(async () => Math.round(await links(kopf.getByText("Menge", { exact: true }))))
-    .toBe(Math.round(await links(page.getByLabel("Menge Position 1"))));
-  await expect
-    .poll(async () => Math.round(await links(kopf.getByText("USt", { exact: true }))))
-    .toBe(Math.round(await links(page.getByLabel("Steuersatz Position 1", { exact: true }))));
+  await expect.poll(() => versatz("Menge", page.getByLabel("Menge Position 1"))).toBe(0);
+  await expect.poll(() => versatz("USt", page.getByLabel("Steuersatz Position 1", { exact: true }))).toBe(0);
   // Der Name ist ein <label> nur so breit wie er selbst (Field): Ein Klick daneben trifft nicht das Feld
   const name1 = kopf.getByText("Bezeichnung", { exact: true });
   expect((await name1.boundingBox())!.width).toBeLessThan((await bezeichnungFeld(page, 1).boundingBox())!.width / 2);

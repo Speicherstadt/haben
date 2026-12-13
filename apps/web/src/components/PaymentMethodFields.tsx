@@ -1,5 +1,6 @@
 import type { InvoicePaymentMethod } from "@haben/core";
 import { Link } from "@tanstack/react-router";
+import type { CSSProperties, ReactNode } from "react";
 import { formatDate } from "../lib/format.ts";
 import type { MandateOption } from "../server/modules/stammdaten/index.ts";
 import { Field } from "./Field.tsx";
@@ -16,12 +17,15 @@ export const OHNE_RECHNUNGSDATUM = {
 } as const;
 
 export function PaymentTermField({
+  name,
   value,
   dueDate,
   valid,
   error,
   onChange,
 }: {
+  /** Name am Fehler des Servers, damit der Fokus das Feld findet (Vorlage einer wiederkehrenden Rechnung) */
+  name?: string;
   value: string;
   dueDate: string | null;
   valid: boolean;
@@ -31,12 +35,14 @@ export function PaymentTermField({
   return (
     <Field
       label="Zahlungsziel in Tagen"
-      hint={dueDate === null ? OHNE_RECHNUNGSDATUM.faellig : dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : "Ganze Tage von 0 bis 120."}
+      // Ungültig steht die Regel da, solange die Meldung fehlt: rot nie ohne Text am Feld (DESIGN.md › Felder)
+      hint={dueDate ? <>fällig {formatDate(dueDate)}</> : error ? undefined : valid ? OHNE_RECHNUNGSDATUM.faellig : "Ganze Tage von 0 bis 120."}
       error={error}
     >
       {(control) => (
         <input
           {...control}
+          name={name}
           type="number"
           inputMode="numeric"
           min={0}
@@ -51,12 +57,49 @@ export function PaymentTermField({
   );
 }
 
-/** Zahlungsarten mit dem, was sie für den Kunden heißen; dieselbe Liste in Rechnung und Angebot */
-const ZAHLUNGSARTEN = [
+/** Zahlungsarten mit dem, was sie für den Kunden heißen; dieselbe Liste in Rechnung, Angebot und Vorlage */
+const ZAHLUNGSARTEN: { value: InvoicePaymentMethod; label: string; description: string }[] = [
   { value: "ueberweisung", label: "Überweisung", description: "Der Kunde überweist auf dein Konto." },
   { value: "lastschrift", label: "SEPA-Lastschrift", description: "Du ziehst den Betrag mit seinem Mandat ein." },
   { value: "bereits_bezahlt", label: "Bereits bezahlt", description: "Bar oder über einen Zahlungsdienstleister, mit Datum." },
 ];
+
+/**
+ * Auswahl der Zahlungsart; `methods` schränkt sie ein (die Vorlage kennt „Bereits bezahlt“ nicht). `describedBy` hängt den
+ * Hinweis zur Lastschrift an
+ */
+export function PaymentMethodField({
+  value,
+  methods,
+  disabled = false,
+  describedBy,
+  hint,
+  style,
+  onChange,
+}: {
+  value: InvoicePaymentMethod;
+  methods?: readonly InvoicePaymentMethod[];
+  disabled?: boolean;
+  describedBy?: string | undefined;
+  hint?: ReactNode;
+  style?: CSSProperties;
+  onChange: (method: InvoicePaymentMethod) => void;
+}) {
+  return (
+    <Field label="Zahlungsart" describedBy={describedBy} hint={hint} style={style}>
+      {(control) => (
+        <Select
+          {...control}
+          name="paymentMethod"
+          value={value}
+          options={methods ? ZAHLUNGSARTEN.filter((art) => methods.includes(art.value)) : ZAHLUNGSARTEN}
+          disabled={disabled}
+          onChange={(next) => onChange(next as InvoicePaymentMethod)}
+        />
+      )}
+    </Field>
+  );
+}
 
 /**
  * Zahlungsangaben einer Rechnung: Überweisung, Einzug per SEPA-Lastschrift oder bereits erfolgte Zahlung.
@@ -95,21 +138,12 @@ export function PaymentMethodFields({
   const hintId = `${id}-hint`;
   return (
     <>
-      <Field label="Zahlungsart" describedBy={method === "lastschrift" ? hintId : undefined}>
-        {(control) => (
-          <Select
-            {...control}
-            name="paymentMethod"
-            value={method}
-            options={ZAHLUNGSARTEN}
-            disabled={disabled}
-            onChange={(value) => {
-              const next = value as InvoicePaymentMethod;
-              onChange(next, next === "lastschrift" ? mandateId || mandates[0]?.id || "" : "");
-            }}
-          />
-        )}
-      </Field>
+      <PaymentMethodField
+        value={method}
+        disabled={disabled}
+        describedBy={method === "lastschrift" ? hintId : undefined}
+        onChange={(next) => onChange(next, next === "lastschrift" ? mandateId || mandates[0]?.id || "" : "")}
+      />
       {method === "bereits_bezahlt" && (
         <>
           <Field label="Bezahlt über" hint="Zahlungsdienstleister oder „bar“" error={paidViaError}>

@@ -9,6 +9,7 @@ import {
   type DocumentSplitLine,
 } from "./document-split.ts";
 import { istPrivatentnahme, PRIVATENTNAHME, type ExpenseCategory } from "./posting.ts";
+import { documentEuer } from "./euer-beleg.ts";
 import { computeEuer } from "./euer.ts";
 import { totalsFromTaxes } from "./invoice.ts";
 import { documentPosting, paidTaxShares } from "./posting.ts";
@@ -551,4 +552,53 @@ describe("privatanteilAbspalten (#1975)", () => {
     expect(sumOf(allocated.filter((line) => istPrivat(line)).map((line) => line.tax))).toBe(225);
     expect(splitIssues(allocated, betraege)).toEqual([]);
   });
+});
+
+describe("Buchung der auf der Position gespeicherten Steuer (#2859)", () => {
+  for (const [steuer1, steuer2] of [
+    [237, 675],
+    [238, 674],
+  ] as const) {
+    for (const abzug of [9995, 10_000]) {
+      it.each(["SKR03", "SKR04"] as const)(`bucht bei ${abzug} Basispunkten und Zeilensteuern ${steuer1}/${steuer2} nur den Nettoaufwand (%s)`, (rahmen) => {
+        for (const vorzeichen of [1, -1]) {
+          const totals = totalsFromTaxes([{ base: vorzeichen * 4800, tax: vorzeichen * 912, rate: 1900 }]);
+          const splits = [
+            { category: "buero" as const, taxRate: 1900, net: vorzeichen * 1250, tax: vorzeichen * steuer1 },
+            { category: "software" as const, taxRate: 1900, net: vorzeichen * 3550, tax: vorzeichen * steuer2 },
+          ];
+          const buchung = documentSplitPosting(totals, splits, rahmen, "einzelunternehmen", "bank", abzug);
+          expect(buchung.filter((l) => l.taxCode === "keineVSt")).toEqual([]);
+          const euer = documentEuer(
+            { kind: "document", date: "2026-01-05", paid: totals.gross, category: "buero", splits, totals, vorsteuerAnteil: abzug },
+            totals.gross,
+          );
+          expect(euer.vorsteuer).toBe(vorzeichen * 912);
+          expect(euer.expenses).toEqual([
+            { category: "buero", amount: vorzeichen * 1250 },
+            { category: "software", amount: vorzeichen * 3550 },
+          ]);
+        }
+      });
+    }
+  }
+});
+
+it("ordnet bei einem Beleg mit Entnahme den nicht abziehbaren Teil in Journal und EÜR derselben Kategorie zu", () => {
+  const totals = totalsFromTaxes([{ base: 14800, tax: 2812, rate: 1900 }]);
+  const splits = [
+    { category: "buero" as const, net: 1250, tax: 237, taxRate: 1900 },
+    { category: "software" as const, net: 3550, tax: 675, taxRate: 1900 },
+    { category: "privatentnahme" as const, net: 10000, tax: 1900, taxRate: 1900 },
+  ];
+  const buchung = documentSplitPosting(totals, splits, "SKR03", "einzelunternehmen", "bank", 5000);
+  expect(buchung.filter((l) => l.account === "4930").reduce((n, l) => n + l.debit - l.credit, 0)).toEqual(1368);
+  const euer = documentEuer(
+    { kind: "document", date: "2026-01-05", paid: totals.gross, category: "buero", splits, totals, vorsteuerAnteil: 5000 },
+    totals.gross,
+  );
+  expect(euer.expenses).toEqual([
+    { category: "buero", amount: 1368 },
+    { category: "software", amount: 3888 },
+  ]);
 });

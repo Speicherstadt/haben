@@ -17,7 +17,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
-import { istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { DATEV_UST_AUS_UMSAETZEN, istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542): die Grundlage der EÜR und der Übersicht nach Zahlung, die
@@ -78,6 +78,7 @@ export type EuerHerkunft =
   | "anlage"
   | "darlehenAnlagevermoegen"
   | "anlagenverkauf"
+  | "importZahlung"
   | "kartenCashback"
   | "sonst";
 
@@ -102,6 +103,7 @@ export function euerZuordnung(
   if (pauschale) return `pauschale:${pauschale}`;
   // Umsatzsteuer: vereinnahmt, auch noch nicht fällig (sie wird es mit der Zahlung); auf die Privatnutzung eigene Zeile
   if (account === a.ust[1900] || account === a.ust[700]) return herkunft === "asset" ? "ustEntnahmen" : "vereinnahmteUst";
+  if (herkunft === "importZahlung" && DATEV_UST_AUS_UMSAETZEN[kontenrahmen].has(account)) return "vereinnahmteUst";
   if (account === a.ustNichtFaellig[1900] || account === a.ustNichtFaellig[700]) return "vereinnahmteUst";
   if (Object.values(a.vorsteuer).includes(account as never) && !isLegacyLineOnNewInputTaxAccount(kontenrahmen, { account, taxCode })) return "vorsteuer";
   if (account === EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen]) return "vorsteuer";
@@ -315,12 +317,11 @@ function privateSelbstGeschuldeteSteuer(kontenrahmen: Kontenrahmen, zeilen: read
   const a = ACCOUNTS[kontenrahmen];
   const steuer = new Set<string>([a.ustRc, ...Object.values(a.ustIge)]);
   const vorsteuer = new Set<string>([a.vorsteuerRc, ...Object.values(a.vorsteuerIge)]);
-  let privat = 0;
-  for (const z of zeilen) {
-    if (steuer.has(z.account)) privat += z.credit - z.debit;
-    else if (vorsteuer.has(z.account) || z.taxCode === "keineVSt") privat -= z.debit - z.credit;
-  }
-  return privat;
+  return zeilen.reduce((privat, z) => {
+    if (steuer.has(z.account)) return privat + (z.credit - z.debit);
+    if (vorsteuer.has(z.account) || z.taxCode === "keineVSt") return privat - (z.debit - z.credit);
+    return privat;
+  }, 0);
 }
 
 /**

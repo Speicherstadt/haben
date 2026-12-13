@@ -40,7 +40,7 @@ import { loadActiveCertificate } from "../elster/index.ts";
 import { listFristen, openAppealDeadlines } from "../finanzamt/index.ts";
 import { annualOverview } from "../jahreserklaerung/index.ts";
 import { invoiceSummary, listInvoices, overdueInvoices } from "../rechnungen/index.ts";
-import { companyIssues, kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
+import { companyIssueSentences, kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
 import { ausstehendeFreigaben, computeVatFigures, computedValues, dauerfristFor, loadFrequencies, preflight, returnsForPeriod } from "../umsatzsteuer/index.ts";
 import { ustvaAusfuellliste } from "./ausfuellliste.ts";
 import { liquiditaet, liquiditaetInput } from "./liquiditaet.ts";
@@ -218,7 +218,7 @@ export const MCP_TOOLS: McpTool[] = [
       return {
         heute: today,
         firma: company.name,
-        firmendatenUnvollstaendig: companyIssues(company),
+        firmendatenUnvollstaendig: companyIssueSentences(company),
         voranmeldung: kleinunternehmer
           ? { zeitraum: periodKey(period), hinweis: "Kleinunternehmer: keine Voranmeldung" }
           : {
