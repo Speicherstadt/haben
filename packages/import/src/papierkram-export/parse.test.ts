@@ -27,6 +27,10 @@ import { mapPapierkramTimes, minutesOfHhMm } from "./zeiten.ts";
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "../../test-fixtures/papierkram-export");
 const fixture = (name: string) => readFileSync(join(fixtureDir, name));
 
+const BELEG_KOPF =
+  "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+const OHNE_ZAHLUNGEN = strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n");
+
 function sampleZip(extra: Record<string, Uint8Array> = {}): Uint8Array {
   return zipSync({
     "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
@@ -304,7 +308,7 @@ describe("Papierkram-Export ZIP", () => {
         "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
         "CSVs/Rechnungen.csv": rechnungen,
         "CSVs/Belege.csv": fixture("Belege.csv"),
-        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+        "CSVs/Zahlungseingaenge.csv": OHNE_ZAHLUNGEN,
       }),
     );
     const teil = preview.vouchers.find((v) => v.voucher.number === "2001")!;
@@ -320,17 +324,14 @@ describe("Papierkram-Export ZIP", () => {
 
   it("übernimmt negative Kategoriebeträge bei Eingangs-Gutschriften", () => {
     const belege = strToU8(
-      [
-        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
-        "399;Gutschrift;Elektromarkt;10.02.2026;24.02.2026;;unpaid;100,00;19,00;119,00;0;domestic;Software/EDV;;;;;",
-      ].join("\n"),
+      [BELEG_KOPF, "399;Gutschrift;Elektromarkt;10.02.2026;24.02.2026;;unpaid;100,00;19,00;119,00;0;domestic;Software/EDV;;;;;"].join("\n"),
     );
     const preview = readPapierkramExport(
       zipSync({
         "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
         "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
         "CSVs/Belege.csv": belege,
-        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+        "CSVs/Zahlungseingaenge.csv": OHNE_ZAHLUNGEN,
       }),
     );
     const gutschrift = preview.vouchers.find((v) => v.voucher.number === "399")!;
@@ -341,13 +342,11 @@ describe("Papierkram-Export ZIP", () => {
   });
 
   it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein (#3021)", () => {
-    const belegKopf =
-      "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
     const beleg = (nr: string, datum: string, netto: string, ust: string, brutto: string) =>
       `${nr};Einkauf;Elektromarkt;${datum};${datum};;unpaid;${netto};${ust};${brutto};0;domestic;Software/EDV;;;;;`;
     const belege = strToU8(
       [
-        belegKopf,
+        BELEG_KOPF,
         // 1,12 ÷ 5,88 = 19,05 %
         beleg("401", "10.02.2026", "-5,88", "-1,12", "-7,00"),
         // 0,33 ÷ 4,67 = 7,07 %
@@ -375,7 +374,7 @@ describe("Papierkram-Export ZIP", () => {
         "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
         "CSVs/Rechnungen.csv": rechnungen,
         "CSVs/Belege.csv": belege,
-        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+        "CSVs/Zahlungseingaenge.csv": OHNE_ZAHLUNGEN,
       }),
     );
     const satz = (nummer: string) => preview.vouchers.find((v) => v.voucher.number === nummer)!.voucher.taxes.map((t) => t.rate);

@@ -1,5 +1,6 @@
 import type { BasisPoints, Cents } from "@haben/core";
 import type { ImportedPayments, LegacyVoucher, LegacyVoucherType } from "../lexoffice/map.ts";
+import { rateFromHead } from "../sevdesk/steuersaetze.ts";
 import type { ExpenseCsvRow, InvoiceCsvRow } from "./csv.ts";
 import type { PapierkramExportFile, PapierkramExportPaymentRow, PapierkramExportVoucher } from "./types.ts";
 
@@ -17,12 +18,18 @@ function negate(value: Cents): Cents {
   return amount;
 }
 
+/**
+ * Das CSV nennt je Dokument nur Netto und USt., keinen Satz. Passt die USt. auf einen Cent zu 19, 7, 16 oder 5 %, gilt
+ * dieser Satz (#3021): Der Quotient allein ergäbe bei kleinen Beträgen 18,99 oder 19,05 %. Sonst bleibt der Quotient,
+ * etwa bei einem Beleg mit mehreren Sätzen.
+ */
 function taxBuckets(net: Cents, tax: Cents, gross: Cents): LegacyVoucher["taxes"] {
   if (gross === 0 && net === 0 && tax === 0) return [];
   if (net === 0) return tax === 0 ? [] : [{ rate: ZERO_RATE, net, tax }];
-  const rate: BasisPoints = Math.round((tax * 10_000) / net);
-  if (rate < 0 || rate > 10_000) return [{ rate: ZERO_RATE, net, tax }];
-  return [{ rate, net, tax }];
+  const quotient: BasisPoints = Math.round((tax * 10_000) / net);
+  if (quotient < 0 || quotient > 10_000) return [{ rate: ZERO_RATE, net, tax }];
+  const known = rateFromHead(net, tax);
+  return [{ rate: known === 0 ? quotient : known, net, tax }];
 }
 
 function invoiceType(typ: string, gross: Cents): LegacyVoucherType {

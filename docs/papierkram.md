@@ -64,6 +64,7 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | Rechnung (nicht Entwurf) | Archivbeleg, Richtung Einnahme, ID `papierkram-export/invoice/<Rechnungsnr.>` |
 | Beleg | Archivbeleg, Richtung Ausgabe, Beträge positiv (Vorzeichen aus der CSV nur für Gutschrift-Erkennung), ID `papierkram-export/expense/<Belegnummer>` |
 | `Typ` Abschlag/Anzahlung | `downpaymentinvoice` |
+| Netto und USt. (das CSV nennt keinen Satz) | Steuersatz 19, 7, 16 oder 5 %, wenn die USt. auf einen Cent dazu passt; sonst USt. ÷ Netto, etwa bei mehreren Sätzen in einem Beleg |
 | Status bezahlt / `paid` | Zahlungsstand `balanced` |
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
 | Privatanteil, Herkunftsort, Kategorie | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |

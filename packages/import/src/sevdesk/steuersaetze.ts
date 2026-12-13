@@ -15,7 +15,7 @@ export const SEV_TEMPORARY_HEAD_RATES: readonly BasisPoints[] = [1600, 500];
  * gilt der nächstliegende: Bei kleinen Beträgen liegen die Sätze innerhalb eines Cents. Der Cent bleibt als Grenze, denn vom
  * Brutto gerechnete Rechnungen weichen um mehr als einen halben Cent ab.
  */
-function rateFromHead(net: Cents, tax: Cents): BasisPoints {
+export function rateFromHead(net: Cents, tax: Cents): BasisPoints {
   if (tax === 0) return 0;
   const distance = (rate: BasisPoints) => Math.abs(net * rate - tax * 10_000);
   const matching = SEV_HEAD_RATES.filter((rate) => distance(rate) <= 10_000);
