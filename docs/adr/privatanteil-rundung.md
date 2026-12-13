@@ -11,7 +11,7 @@ description: >-
 aus dem Nachtrag (12.12.2026) ist eine Festlegung von Haben; die Steuerberatung hat sie nicht vorgegeben.
 **Bezug:** [Belege aus Positionen](belege-positionen.md), [Position gehört zu einer Position](positionen-parent-id.md), [Belege: Privatanteil](../belege.md#privatanteil), [#1975](https://github.com/Speicherstadt/haben/issues/1975).
 **Fortsetzung:** [Privatanteil mit zwei Nachkommastellen](privatanteil-nachkommastellen.md) (08.12.2026) ändert, welchen Satz ein Feld annimmt, und ersetzt den Punkt zu UStAE 15.17 Abs. 3 Satz 6 unter „Offen“. Die Rundung B2 und die Cent-Regeln hier bleiben.
-**Nachtrag:** Die Rundungsgruppe ist seit [#3035](https://github.com/Speicherstadt/haben/issues/3035) der Steuersatz, nicht die Zeile (unten).
+**Nachtrag:** Die Rundungsgruppe ist seit [#3035](https://github.com/Speicherstadt/haben/issues/3035) der Steuersatz, nicht die Zeile (unten); seit dem Nachtrag vom 13.12.2026 gehört der private Anteil dazu (unten).
 
 **Anlass:** In der neuen Belegansicht ergab ein Telefonvertrag mit 34,99 € brutto und 40 % Privatanteil eine Entnahme von 13,99 € statt 14,00 €. Beim Abspalten teilte Haben nur das Netto der Position und verteilte die Steuer des ganzen Satzes nach Netto. Über den Prozentsatz rundete Haben Netto und Steuer je für sich; ihre Summe kann einen Cent neben dem gerundeten Anteil am Brutto liegen. Die Steuerberatung, die der Maintainer gefragt hat, rechnet den Privatanteil vom Brutto der Position und rundet kaufmännisch; der Betrieb behält den Rest.
 
@@ -96,10 +96,11 @@ jede Zeile für sich.
 und 8 verlangen eine sachgerechte, überprüfbare Schätzung des nichtunternehmerischen Teils. Maßstab ist der Anteil am
 Gesamtbetrag — die Fläche oder der Prozentsatz —, nicht die Zeilenzahl der Abrechnung: 18,75 % von 1.001,00 € sind
 187,69 €, nicht 187,72 €, nur weil die Abrechnung in 13 Zeilen geschnitten ist. Eine gesetzliche Rundungsregel für den Betrag
-gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben. Die GoBD führen den
-Grundsatz der Nachvollziehbarkeit und Nachprüfbarkeit (BMF-Schreiben vom 28.11.2019, BStBl I S. 1269, Rz. 30–32); damit die
-Buchung für einen sachverständigen Dritten nachprüfbar bleibt, hält Haben die Methode einheitlich. Die Zahl folgt so aus
-Betrag und Schlüssel statt aus dem Zuschnitt des Belegs.
+gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben. Die GoBD sind dafür
+nicht der Grund: Auch die Rundung je Position ist nachvollziehbar und nachprüfbar (BMF-Schreiben vom 28.11.2019, BStBl I
+S. 1269, Rz. 30–32), denn der Anteil steht an jeder Zeile. Der Grund ist die Gleichheit der beiden Wege: `documentPosting`
+teilt je Satz und trifft die Summe, wer denselben Beleg über den Prozentsatz am Beleg bucht, soll dieselben Cents bekommen
+wie über die Fläche je Position. Die Zahl folgt so aus Betrag und Schlüssel statt aus dem Zuschnitt des Belegs.
 
 **Wo die Regel steht:** `bruttoAnteileGruppe` (`packages/core/src/beleg-anteile.ts`), `bruttoAnteile` ist die Gruppe mit
 einer Position. Sie rechnen `flaechenTeile` (Fläche, Dauerbeleg-Vorlage), `positionenInEuro` (Fremdwährung), das Belegformular
@@ -122,7 +123,7 @@ Steuersatz aus der Summe rundet).
   dem Punkt abgelöst, dass der Cent der Entnahme aus ihrer Position folgt: Er folgt der Gruppe; der Rundungscent der Steuer
   einer Position bleibt gespeichert.
 
-**Bekannte Grenzen:**
+**Bekannte Grenzen (Stand 12.12.2026):**
 
 - Eine Zeile, deren Anteil einzeln auf 0 Cent rundet, kann in einer Gruppe einen Cent bekommen; `anteilFehler`
   (`-beleg-privatanteil.ts`) prüft weiter je Zeile und weist sie mit „ergeben gerundet 0 Cent“ ab. Umgekehrt kann eine
@@ -135,6 +136,33 @@ Steuersatz aus der Summe rundet).
   Kategorie.“ ab, und zwei Flächenzeilen desselben Satzes sind beide `privatentnahme|1900`. Eine Vorlage trägt je Gruppe
   also eine Zeile; `flaechenBetraege` ist für mehrere gerüstet, über das Formular ist der Fall nicht erreichbar.
 - In Belegwährung ist `originalNet` je Zeile gerundet (`positionenAusZeilen` in `apps/web/src/server/modules/belege/positionen.ts`), die Euro-Cents der Entnahme kommen aus der Gruppe. Die Summe der Zeilen kann deshalb neben dem Euro-Cent der Gruppe liegen; der Abstand wächst mit der Zahl der Zeilen. Diese Grenze bleibt bewusst stehen: die Belegwährung folgt der Zeile, die Euro folgen dem Satz.
+
+**Nachtrag vom 13.12.2026: Die Gruppe trägt Steuersatz und privaten Anteil (#3035)**
+
+Der Steuersatz allein reicht nicht, denn jede Zeile bringt ihren eigenen privaten Anteil mit. Bei Telefon zu 40 % und Miete zu
+25 % im selben Satz kann der Cent von einem Aufwandskonto aufs andere wandern; die Übereinstimmung mit dem Prozentsatz am
+Beleg gibt es ohnehin nur bei gleichem Anteil.
+
+**Entscheidung:** Die Rundungsgruppe ist der Steuersatz **und** der private Anteil. Zeilen mit einem anderen Anteil runden je
+für sich bzw. in ihrer eigenen Gruppe, nicht in der des Satzes. Die Aufrufer übergeben weiter die Positionen eines
+Steuersatzes; den zweiten Schlüssel bildet `bruttoAnteileGruppe` über `anteilSchluessel`, der ein Verhältnis `teil/gesamt` auf
+einen gemeinsamen Nenner bringt.
+
+Beispiel mit zwei Zeilen zu 19 %: 12,04 € zu 40 % (genauer Anteil 4,816 €) und 12,02 € zu 25 % (3,005 €). Über eine
+gemeinsame Gruppe rundete Haben 7,82 € auf beide Zeilen und gab der Miete 3,00 € (2,52 € und 0,48 €) statt der 3,01 € ihres
+Prozentsatzes; getrennt sind es 4,82 € (4,05 € und 0,77 €) und 3,01 € (2,53 € und 0,48 €). Beide Ausgaben sind mit dem Code
+gemessen, nicht von Hand gerechnet.
+
+**Folgen:**
+
+- Belege und Vorlagen, deren Positionen eines Satzes alle denselben Anteil tragen, liefern dieselben Cents wie nach dem
+  Nachtrag vom 12.12.2026; der bestehende Fall (ein Anteil, mehrere Sätze) bleibt unverändert.
+- Gemischte Anteile in einem Satz liegen je Gruppe um bis zu n/2 Cent anders als bisher, je Position höchstens einen Cent.
+  Die Summe je Anteil trifft weiter den Anteil des Gesamtbetrags ihrer Gruppe.
+- Gebuchte und gespeicherte Entnahmen bleiben, wie sie sind; eine Migration gibt es nicht. Eine gespeicherte Entnahme (`fest`)
+  und ein eingetippter Betrag (`privatBetrag`) stehen weiter außerhalb der Gruppe.
+- Die Anzeige der Unterzeile nennt den ihrem Anteil zugeteilten Betrag und daneben den Prozentsatz ihrer eigenen Zeile; beides
+  gehört jetzt derselben Gruppe und liegt höchstens einen Cent auseinander.
 
 **Offen:**
 

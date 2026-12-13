@@ -60,9 +60,10 @@ export function flaechenSatz(f: { business: number; total: number }): { betriebl
 
 /**
  * Zeilen an ihrer Fläche aufgeteilt (#2812): die Entnahme aus dem Satz der Fläche (B2, wie jede Unterzeile am Beleg) und
- * der betriebliche Rest. Übergeben werden die Positionen **eines Steuersatzes**: Sie sind eine Rundungsgruppe, und der
- * Anteil wird einmal aus ihrer Summe gerundet und nach dem größten Rest verteilt (#3035, bruttoAnteileGruppe) — sonst hinge
- * die EÜR-Zeile davon ab, in wie viele Zeilen der Beleg geschnitten ist. Der Dauerbeleg speichert beide Hälften als eigene
+ * der betriebliche Rest. Übergeben werden die Positionen **eines Steuersatzes**: Sie runden je privatem Anteil gemeinsam,
+ * der Anteil wird einmal aus ihrer Summe gerundet und nach dem größten Rest verteilt (#3035, bruttoAnteileGruppe) —
+ * sonst hinge die EÜR-Zeile davon ab, in wie viele Zeilen der Beleg geschnitten ist, und ein anderer Anteil verschöbe den
+ * Cent auf ein anderes Aufwandskonto. Der Dauerbeleg speichert beide Hälften als eigene
  * Position, damit der erzeugte Beleg sie ohne Nachrechnen trägt; zusammen ergeben sie centgenau die eingegebene Zeile.
  */
 export function flaechenTeile(zeilen: readonly { betrag: NettoSteuer; allocation: Allocation }[]): { business: NettoSteuer; private: NettoSteuer }[] {

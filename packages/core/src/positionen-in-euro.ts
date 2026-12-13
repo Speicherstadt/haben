@@ -96,7 +96,8 @@ export function positionenInEuro<P extends Position>(positionen: readonly P[], s
       const original = { net: gewichte[k]!, tax: steuerDerZeile.get(i)! + privateSteuer };
       return [{ eltern: i, kind, original, privateSteuer, euro: { net: netto[k]!, tax: steuer[k]! } }];
     });
-    // Die verknüpften Entnahmen dieses Satzes sind eine Rundungsgruppe (#3035): einmal aus der Summe, nicht je Position
+    // Die verknüpften Entnahmen dieses Satzes runden je privatem Anteil gemeinsam (#3035): einmal aus der Summe des
+    // Anteils, nicht je Position; ein anderer Anteil rundet für sich
     const gruppe = verbunden.flatMap((z) => {
       const anteil = anteilDerEntnahme(positionen[z.kind]!, z.original, z.privateSteuer);
       return anteil === null ? [] : [{ ...z, anteil }];

@@ -149,8 +149,9 @@ export function flaechenBetraege(
 ): { betraege: { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[]; allocation: (Allocation | null)[] } {
   const geteilt = betraege.map((b) => ({ ...b }));
   const allocation = zeilen.map((z) => (z.flaeche ? flaecheAlsAllocation(z.flaeche) : null));
-  // Je Steuersatz eine Rundungsgruppe (#3035): Der Anteil wird einmal aus der Summe gerundet und nach dem größten Rest
-  // verteilt. Sonst hinge der Cent der Entnahme davon ab, in wie viele Positionen die Vorlage geschnitten ist.
+  // Je Steuersatz und Flächensatz eine Rundungsgruppe (#3035): Der Anteil wird einmal aus der Summe gerundet und
+  // nach dem größten Rest verteilt. Sonst hinge der Cent der Entnahme davon ab, in wie viele Positionen die Vorlage
+  // geschnitten ist; zwei verschiedene Flächen teilten sich sonst einen Cent.
   const gruppen = new Map<number, { anteil: number; ausgang: number }[]>();
   zeilen.forEach((zeile, i) => {
     if (!allocation[i]) return;

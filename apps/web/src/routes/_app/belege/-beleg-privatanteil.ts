@@ -124,9 +124,11 @@ export const anteilVon = (positionen: readonly PositionState[], key: number) => 
 export const positionVon = (positionen: readonly PositionState[], anteil: PositionState) => positionen.find((p) => p.key === anteil.parentKey);
 
 /**
- * Die Entnahmen aller Unterzeilen (#3035): Die Zeilen eines Steuersatzes sind eine Rundungsgruppe, ihre Entnahmen teilen
- * die Rundung also untereinander (bruttoAnteileGruppe) — sonst hinge der Cent der EÜR-Zeile davon ab, in wie viele Zeilen
- * der Beleg geschnitten ist. Eine gespeicherte Entnahme (`fest`) behält ihre Beträge und steht außerhalb der Gruppe.
+ * Die Entnahmen aller Unterzeilen (#3035): Die Zeilen eines Steuersatzes mit gleichem privatem Anteil sind eine
+ * Rundungsgruppe, ihre Entnahmen teilen die Rundung also untereinander (bruttoAnteileGruppe) — sonst hinge der Cent der
+ * EÜR-Zeile davon ab, in wie viele Zeilen der Beleg geschnitten ist. Ein anderer Anteil rundet für sich (#3035): Sonst
+ * wanderte der Cent von einem Aufwandskonto aufs andere, und nur bei gleichem Anteil stimmt das Ergebnis mit dem
+ * Prozentsatz am Beleg überein. Eine gespeicherte Entnahme (`fest`) behält ihre Beträge und steht außerhalb der Gruppe.
  * Schlüssel ist die Position der Unterzeile, `null` eine Zeile, deren Anteil sich (noch) nicht rechnen lässt; `zaehlt`
  * lässt Positionen aus, die nicht in den Beleg gehen.
  */

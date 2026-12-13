@@ -13,9 +13,9 @@ import type { TaxShare } from "./steueranteile.ts";
  *
  * Gerundet wird der private Teil, der betriebliche ist die Differenz (splitPrivateShare in money.ts): Beide zusammen
  * ergeben centgenau den Ausgangsbetrag, und der gerundete Betrag ist der, dessen Prozentsatz in der Beschreibung steht.
- * Die Rundungsgruppe ist dabei der Steuersatz, nicht die Zeile (#3035): Hat ein Beleg mehrere Positionen desselben Satzes,
- * rechnet bruttoAnteileGruppe den Anteil einmal aus der Summe und verteilt den Rest nach dem größten Rest. Sonst hinge die
- * EÜR-Zeile davon ab, in wie viele Zeilen der Beleg geschnitten ist.
+ * Die Rundungsgruppe ist dabei der Steuersatz samt privatem Anteil, nicht die Zeile (#3035): Hat ein Beleg mehrere
+ * Positionen desselben Satzes und desselben Anteils, rechnet bruttoAnteileGruppe den Anteil einmal aus der Summe und verteilt
+ * den Rest nach dem größten Rest. Sonst hinge die EÜR-Zeile davon ab, in wie viele Zeilen der Beleg geschnitten ist.
  * Ein Privatanteil ist eine Entnahme (§ 4 Abs. 1 Satz 2, § 12 Nr. 1 EStG), keine Betriebsausgabe, und trägt keine
  * abziehbare Vorsteuer: § 15 Abs. 1 Satz 1 Nr. 1 UStG verlangt die betriebliche Verwendung.
  */
@@ -178,17 +178,54 @@ export interface Gruppenzeile {
 }
 
 /**
- * Privatanteil mehrerer Positionen desselben Steuersatzes (#3035, ADR privatanteil-rundung.md): Gerundet wird einmal für
- * die Gruppe, nicht je Zeile. Privat ist der kaufmännisch gerundete Anteil am Brutto der Gruppe, seine Steuer der gerundete
- * Anteil an ihrer Steuer, betrieblich der Rest — dieselbe Regel wie bruttoAnteile, nur über die Summe. Verteilt wird nach
- * dem größten Rest: Jede Position bekommt ihren abgerundeten Anteil, die fehlenden Cent die Positionen mit dem größten
- * Rest, bei Gleichstand die betragsmäßig größere und dann die frühere. So trifft die Summe den Anteil des Gesamtbetrags,
- * und keine Position weicht mehr als einen Cent von ihrem genauen Anteil ab.
+ * Der zweite Teil des Gruppenschlüssels (#3035): Positionen desselben Steuersatzes runden nur bei gleichem privatem Anteil
+ * gemeinsam. Ein Verhältnis `teil/gesamt` wird dafür auf einen gemeinsamen Nenner gebracht, damit 1/2 und 2/4 dieselbe
+ * Gruppe sind.
+ */
+function anteilSchluessel(anteil: Privatanteil): string {
+  if ("prozent" in anteil) return `prozent:${Math.round(anteil.prozent * 100)}`;
+  if (anteil.gesamt === 0) return "anteil:0";
+  const g = ggt(betragsGanz(anteil.teil), betragsGanz(anteil.gesamt));
+  return `anteil:${BigInt(anteil.teil) / g}/${betragsGanz(anteil.gesamt) / g}`;
+}
+
+/**
+ * Privatanteil mehrerer Positionen desselben Steuersatzes und desselben privaten Anteils (#3035, ADR
+ * privatanteil-rundung.md): Gerundet wird einmal für die Gruppe, nicht je Zeile. Privat ist der kaufmännisch gerundete
+ * Anteil am Brutto der Gruppe, seine Steuer der gerundete Anteil an ihrer Steuer, betrieblich der Rest — dieselbe Regel wie
+ * bruttoAnteile, nur über die Summe. Verteilt wird nach dem größten Rest: Jede Position bekommt ihren abgerundeten Anteil,
+ * die fehlenden Cent die Positionen mit dem größten Rest, bei Gleichstand die betragsmäßig größere und dann die frühere. So
+ * trifft die Summe den Anteil des Gesamtbetrags, und keine Position weicht mehr als einen Cent von ihrem genauen Anteil ab.
+ *
+ * Der Gruppenschlüssel ist Steuersatz **und** privater Anteil: Zeilen mit einem anderen Anteil runden je für sich bzw. in
+ * ihrer eigenen Gruppe (#3035). Sonst wanderte der Cent von einem Aufwandskonto aufs andere — Telefon zu 40 % und Miete zu
+ * 25 % im selben Satz —, und die Übereinstimmung mit dem Prozentsatz am Beleg gäbe es nur bei gleichem Anteil. Der
+ * Steuersatz kommt von den Aufrufern, die Zeilen je Satz übergeben.
  *
  * Eine Position und gemischte Vorzeichen rechnet jede Zeile für sich (bruttoAnteile): Heben sich Plus und Minus im selben
  * Satz auf, trüge die eine Zeile den Anteil der anderen.
  */
 export function bruttoAnteileGruppe(zeilen: readonly Gruppenzeile[]): { business: NettoSteuer; private: NettoSteuer }[] {
+  const gruppen = new Map<string, number[]>();
+  zeilen.forEach((zeile, i) => {
+    const schluessel = anteilSchluessel(zeile.anteil);
+    gruppen.set(schluessel, [...(gruppen.get(schluessel) ?? []), i]);
+  });
+  const ergebnis: { business: NettoSteuer; private: NettoSteuer }[] = zeilen.map(() => ({
+    business: { net: 0, tax: 0 },
+    private: { net: 0, tax: 0 },
+  }));
+  for (const indizes of gruppen.values()) {
+    const teile = gruppeRunden(indizes.map((i) => zeilen[i]!));
+    indizes.forEach((i, k) => {
+      ergebnis[i] = teile[k]!;
+    });
+  }
+  return ergebnis;
+}
+
+/** Eine Gruppe mit einem privaten Anteil: die Rundung einer Zeilenmenge desselben Satzes (#3035) */
+function gruppeRunden(zeilen: readonly Gruppenzeile[]): { business: NettoSteuer; private: NettoSteuer }[] {
   const einzeln = (zeile: Gruppenzeile) => teileBrutto(zeile.betrag, (cents) => anteilVon(zeile.anteil, cents));
   const vorzeichen = Math.sign(zeilen.reduce((summe, z) => summe + z.betrag.net + z.betrag.tax, 0));
   const gleich = (b: NettoSteuer) => (b.net === 0 || Math.sign(b.net) === vorzeichen) && (b.tax === 0 || Math.sign(b.tax) === vorzeichen);

@@ -167,6 +167,22 @@ describe("bruttoAnteileGruppe: Rundung je Steuersatz (#3035)", () => {
     expect(bruttoAnteileGruppe(zeilen([101, 101, 303], 50)).map((t) => t.private.net + t.private.tax)).toEqual([51, 50, 152]);
   });
 
+  it("rundet zwei Anteile im selben Steuersatz je für sich (#3035)", () => {
+    // Ein anderer privater Anteil rundet für sich: zwei Telefonzeilen zu 40 % und eine Miete zu 25 %, alle zu 19 %
+    // (1.204, 1.204 und 1.202 Cent brutto). Je Zeile sind 40 % bzw. 25 % davon 481,6, 481,6 und 300,5 Cent. Über eine
+    // gemeinsame Gruppe summierte Haben 1.263,7 auf 1.264 Cent und gäbe der Miete 300 — ihr Cent wanderte auf das
+    // Telefonkonto, obwohl 25 % am Beleg 301 Cent sind.
+    const eingabe = [...zeilen([1_204, 1_204], 40), ...zeilen([1_202], 25)];
+    const teile = bruttoAnteileGruppe(eingabe);
+    // Die Gruppe zu 40 % rundet einmal aus ihrer Summe: 963,2 Cent auf 963, den halben Cent trägt die erste Zeile
+    expect(teile.map((t) => t.private.net + t.private.tax)).toEqual([482, 481, 301]);
+    // Die Miete trifft genau ihren Prozentsatz am Beleg
+    expect(teile[2]!.private).toEqual(bruttoAnteile(eingabe[2]!.betrag, 25).private);
+    // Und die Gruppe bleibt unter sich: ihre Summe ist der Anteil ihres Gesamtbetrags
+    const summe40 = (feld: "net" | "tax") => teile.slice(0, 2).reduce((s, t) => s + t.private[feld], 0);
+    expect({ net: summe40("net"), tax: summe40("tax") }).toEqual(bruttoAnteile({ net: 2_024, tax: 384 }, 40).private);
+  });
+
   it("trifft in der Summe dasselbe wie eine Position mit dem Gesamtbetrag", () => {
     for (const [brutti, prozent] of [
       [[1_208, 1_208, 1_208], 81.25],

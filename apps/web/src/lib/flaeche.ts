@@ -79,9 +79,9 @@ export function flaechenzeilenDerVorlage(
 }
 
 /**
- * Die Entnahme je Zeile einer Vorlage (#2812, #3035): Die Zeilen eines Steuersatzes sind eine Rundungsgruppe, ihre
- * Entnahmen teilen die Rundung also untereinander. `betrag` ist der ganze Betrag der Ausgangsposition, `null`, solange
- * eine Fläche oder ein Betrag fehlt.
+ * Die Entnahme je Zeile einer Vorlage (#2812, #3035): Die Zeilen eines Steuersatzes mit gleichem Flächensatz sind
+ * eine Rundungsgruppe, ihre Entnahmen teilen die Rundung also untereinander; eine andere Fläche rundet für sich.
+ * `betrag` ist der ganze Betrag der Ausgangsposition, `null`, solange eine Fläche oder ein Betrag fehlt.
  */
 export function entnahmenAusFlaeche(
   zeilen: readonly { betrag: { net: number; tax: number } | undefined; flaeche: FlaecheText; taxRate: number }[],
