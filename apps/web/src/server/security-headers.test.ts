@@ -7,33 +7,56 @@ import {
   PERMISSIONS_POLICY,
   ROBOTS_TAG,
   withCacheControl,
-  withFrameAncestors,
+  withContentSecurityPolicy,
   withPermissionsPolicy,
   withRobotsTag,
 } from "./security-headers.ts";
 
-describe("withFrameAncestors", () => {
+describe("withContentSecurityPolicy", () => {
   it("setzt frame-ancestors auf HTML-Seiten", async () => {
-    const response = withFrameAncestors(new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+    const response = withContentSecurityPolicy(new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }), "/", "abc", false);
     expect(response.headers.get("content-security-policy")).toBe(FRAME_ANCESTORS);
     expect(await response.text()).toBe("<!doctype html>");
   });
 
+  it.each([false, true])("setzt die vollständige Richtlinie mit der Nonce der Antwort (erzwingen: %s)", (erzwingen) => {
+    const html = new Response("", { headers: { "Content-Type": "text/html" } });
+    const antwort = withContentSecurityPolicy(html, "/", "testnonce", erzwingen);
+    const header = erzwingen ? "content-security-policy" : "content-security-policy-report-only";
+    expect(antwort.headers.get(header)?.split("; ")).toEqual(
+      expect.arrayContaining([
+        "default-src 'self'",
+        "script-src 'self' 'nonce-testnonce'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        FRAME_ANCESTORS,
+      ]),
+    );
+    if (!erzwingen) expect(antwort.headers.get("content-security-policy")).toBe(FRAME_ANCESTORS);
+  });
+
   it("verbietet für die OAuth-Zustimmung jede Einbettung, auch von derselben Origin (RFC 9700, 4.16)", () => {
     const html = () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
-    const zustimmung = withFrameAncestors(html(), "/oauth/autorisieren");
+    const zustimmung = withContentSecurityPolicy(html(), "/oauth/autorisieren", "abc", true);
     expect(zustimmung.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     expect(zustimmung.headers.get("x-frame-options")).toBe("DENY");
-    const andere = withFrameAncestors(html(), "/oauth/autorisieren-nicht");
+    expect(zustimmung.headers.has("content-security-policy-report-only")).toBe(false);
+    const andere = withContentSecurityPolicy(html(), "/oauth/autorisieren-nicht", "abc", false);
     expect(andere.headers.get("content-security-policy")).toBe(FRAME_ANCESTORS);
     expect(andere.headers.has("x-frame-options")).toBe(false);
   });
 
+  it("bewahrt die eigene CSP einer HTML-Route auch in der Meldephase", () => {
+    const eigene = new Response("", { headers: { "Content-Type": "text/html", "Content-Security-Policy": "default-src 'none'" } });
+    expect(withContentSecurityPolicy(eigene, "/", "abc", false)).toBe(eigene);
+  });
+
   it("lässt Dateien mit eigener CSP und andere Inhalte unverändert", () => {
     const pdf = fileResponse(new Uint8Array([1]), { mimeType: "application/pdf", filename: "beleg.pdf" }, false);
-    expect(withFrameAncestors(pdf)).toBe(pdf);
+    expect(withContentSecurityPolicy(pdf, "/", "abc", true)).toBe(pdf);
     const json = new Response("{}", { headers: { "Content-Type": "application/json" } });
-    expect(withFrameAncestors(json).headers.has("content-security-policy")).toBe(false);
+    expect(withContentSecurityPolicy(json, "/", "abc", true).headers.has("content-security-policy")).toBe(false);
   });
 });
 
