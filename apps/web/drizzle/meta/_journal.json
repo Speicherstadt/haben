@@ -3319,6 +3319,13 @@
       "when": 1797075452870,
       "tag": "0473_belege_graph",
       "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797175735570,
+      "tag": "0474_abrechnung",
+      "breakpoints": true
     }
   ]
 }

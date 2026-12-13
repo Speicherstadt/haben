@@ -14,6 +14,7 @@ import {
   type OwnInvoiceVerdict,
   inBasisPoints,
   inCents,
+  type BasisPoints,
   inProzent,
   MAX_BELEG_POSITIONEN,
   teilleistungenProblem,
@@ -56,6 +57,7 @@ import {
 } from "./belegbuchung.ts";
 import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { anlageAusBeleg } from "./beleg-anlage.ts";
+import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
@@ -63,6 +65,7 @@ import {
   belegKategorie,
   einzigePosition,
   loadPositionen,
+  type NeuePosition,
   schreibePositionen,
   schreibePositionenAusBeleg,
   schreibePositionenAusZeilen,
@@ -197,6 +200,21 @@ const documentFields = z.object({
    */
   statedGross: cents.nullable().optional(),
   /**
+   * Abrechnung über einen Zeitraum (#3005): die drei Zeilen, die Summe der Kostenpositionen und der Betrag, den der Beleg
+   * trägt. Die Positionen sind dann die Aufstellung der Kosten; gebucht wird die Differenz, deren Aufteilung auf die
+   * Steuersätze der Server aus den Kostenpositionen rechnet. Fehlt das Feld (ältere Masken), bleibt der gespeicherte Wert.
+   */
+  abrechnung: z
+    .object({
+      aufwand: cents,
+      zahlungen: z.array(cents).max(24),
+      saldo: cents.nullable(),
+      kostensumme: cents,
+      betrag: cents,
+    })
+    .nullable()
+    .optional(),
+  /**
    * Sätze, deren Steuer laut Beleg die Auslesung gelesen hat, ohne dass eine Position sie hat, und die im Formular
    * korrigiert oder entfernt sind (#1975, „Satz falsch ausgelesen“): Sie fallen aus `documents.extraction`
    */
@@ -330,6 +348,8 @@ async function applyFields(
         privateShare: 0,
         ...totalsOf(amounts, reverseCharge),
         statedGross: fields.statedGross ?? null,
+        // Die drei Zeilen der Abrechnung, damit die Maske die Positionen später gegen die Kostensumme halten kann (#3005)
+        abrechnung: fields.abrechnung ?? null,
         averageTaxRateApplies,
         ...(reverseCharge && !doc.reverseCharge ? { reverseCharge } : {}),
         extractedBy,
@@ -612,9 +632,20 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
   const [kontoProblem] = await documentOwnAccountProblems(tx, beleg, [...parsed.splits, ...parsed.positions], bisher);
   if (kontoProblem) throw new DocumentError(kontoProblem);
   const rate = await resolveRate(tx, parsed, previous, (await loadCompany(tx)).tageskurs);
+  // Abrechnung über einen Zeitraum (#3005): Die Positionen bleiben die Aufstellung der Kosten, gebucht wird die Differenz aus
+  // Aufwand und Zahlungen — sonst zählten die Abschläge doppelt. Die Aufteilung der Differenz auf die Steuersätze folgt dem
+  // Verhältnis der Kostenpositionen; für die Positionen selbst gilt keine Steuer aus den Beträgen, die sind die Differenz.
+  const abrechnung = parsed.abrechnung ?? null;
+  if (abrechnung && parsed.currency !== "EUR")
+    throw new DocumentError(
+      "Eine Abrechnung über einen Zeitraum gibt es nur in Euro: Die Differenz wird im Verhältnis der Kosten auf die Steuersätze verteilt.",
+    );
+  const kosten = abrechnung ? positionenDerEingabe({ ...parsed, amounts: [] }, []) : null;
+  const amounts = abrechnung
+    ? abrechnungAmounts(kosten ?? [], abrechnung, parsed.amounts)
+    : euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
   // Positionen (#1975): Beträge je Satz folgen aus ihnen; im bisherigen Formular aus Kategorie und Privatanteil daneben
-  const amounts = euroAmounts({ ...parsed, amounts: betraegeDerEingabe(parsed), exchangeRate: rate.exchangeRate });
-  const positionen = positionenDerEingabe(parsed, amounts);
+  const positionen = kosten ?? positionenDerEingabe(parsed, amounts);
   await pruefeBelegKostenstellen(tx, positionen, bisherigePositionen);
   const category = belegKategorie(positionen);
   if (parsed.erstattetBezahltes) {
@@ -677,6 +708,34 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
   if (amounts.length > 0) {
     await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
   }
+}
+
+/**
+ * Die Beträge je Satz einer Abrechnung (#3005): die Differenz, im Verhältnis der Kostenpositionen geteilt, dazu der
+ * Vorsteueranteil je Satz aus der Eingabe. Lässt sich die Differenz nicht aufteilen, bleibt der Beleg stehen, statt eine
+ * Aufteilung zu raten — die Positionen selbst bleiben die Aufstellung und tragen keine Beträge des Belegs.
+ */
+function abrechnungAmounts(
+  kosten: readonly NeuePosition[],
+  merker: AbrechnungMerker,
+  gegeben: readonly { taxRate: BasisPoints; vorsteuerAnteil: BasisPoints | null }[],
+) {
+  const geteilt = abrechnungBetraege(
+    kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
+    merker,
+  );
+  if (geteilt === null)
+    throw new DocumentError(
+      "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.",
+    );
+  return geteilt.map((a) => ({
+    taxRate: a.taxRate,
+    net: a.net,
+    tax: a.tax,
+    vorsteuerAnteil: gegeben.find((g) => g.taxRate === a.taxRate)?.vorsteuerAnteil ?? null,
+    originalNet: null,
+    originalTax: null,
+  }));
 }
 
 /** Was beim Speichern aus `documents.extraction` fällt: verworfene Sätze laut Beleg (#1975), samt „kein Beleg“ (#2353) */
