@@ -60,7 +60,7 @@ for (const [geraet, viewport] of [
   // Am Handy steht im Bereich dessen Name im Kopf, darüber „‹ Einstellungen“; die Liste der Bereiche ist eine eigene Seite
   test(`Einstellungen am ${geraet}: der Kopf bleibt stehen, nur der Inhalt scrollt`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/einstellungen?bereich=firma");
+    await gehe(page, "/einstellungen?bereich=firma");
     const titel = geraet === "Handy" ? "Firma" : "Einstellungen";
     await expect(page.getByRole("heading", { level: 1, name: titel })).toBeVisible();
     await zumEnde(page);
@@ -168,7 +168,7 @@ for (const [geraet, viewport] of [
 
 test("Rechnungsentwurf am Handy: Weitere Aktionen in der Aktionsleiste per Tastatur bedienbar (Enter, Esc)", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const bar = page.locator(".main > .action-bar");
   const weitere = bar.getByRole("button", { name: "Weitere Aktionen" });
   await weitere.focus();
@@ -485,7 +485,7 @@ test("Bank: Knöpfe im Kopf stehen rechtsbündig, „Konto verbinden“ zuletzt"
 // Mahnungseditors die Breite füllen, prüft app.spec.ts, weil es nur dort eine überfällige Rechnung gibt
 test("Aktionen am Handy füllen weiter die volle Breite des Kopfes", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const bar = page.locator(".main > .action-bar");
   const aktionen = bar.locator("> .actions");
   await expect(aktionen).toBeVisible();

@@ -469,7 +469,7 @@ test("DATEV-Personenkonten: die Steuerberatung liest auf ihrer Startseite, warum
   await expect(link).toHaveValue(/\/einladung\//);
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const stb = await context.newPage();
-  await stb.goto(await link.inputValue());
+  await gehe(stb, await link.inputValue());
   await stb.getByLabel("Name").fill("Kanzlei Personenkonten");
   await stb.getByLabel("E-Mail").fill("personenkonten@example.com");
   await stb.getByLabel("Passwort").fill("kanzlei-passwort-e2e");

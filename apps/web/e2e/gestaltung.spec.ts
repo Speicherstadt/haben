@@ -1,3 +1,4 @@
+import { testStylesheet } from "./test-stylesheet.ts";
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
@@ -142,7 +143,7 @@ test("Die Spalte Gestaltung zeigt Änderungen sofort und verwirft sie", async ({
 
 test("Die Farbkreise stehen nebeneinander, auch mit den Stilen der Auswertungen", async ({ browser }) => {
   const page = await editor(browser, BREIT);
-  await page.addStyleTag({ content: readFileSync("src/styles/auswertungen.css", "utf8") });
+  await testStylesheet(page, readFileSync("src/styles/auswertungen.css", "utf8"));
   await gestaltungOeffnen(page);
   const blau = await panel(page).getByRole("button", { name: "Blau" }).boundingBox();
   const gruen = await panel(page).getByRole("button", { name: "Grün" }).boundingBox();
