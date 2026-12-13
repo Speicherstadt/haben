@@ -9,8 +9,8 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 /*
  * Die Jahresaufstellung des Arbeitszimmers aus Journal und Belegen (#2934), gegen Postgres. Der Prüfstein des Plans:
  * `Summe(Kosten) == figures.arbeitszimmer − jahrespauschale`, auf einem Jahr mit Storno. Dazu: Fläche und Bezeichnung kommen
- * aus den Positionen des Belegs, das PDF entsteht, und die Differenz zu einem noch offenen Beleg steht als Hinweis auf dem
- * Blatt statt still zu bleiben.
+ * aus den Positionen des Belegs, je Fläche entsteht ein Abschnitt von der ersten bis zur letzten Buchung (#3000), das PDF
+ * entsteht, und die Differenz zu einem noch offenen Beleg steht als Hinweis auf dem Blatt statt still zu bleiben.
  */
 
 function pdfText(pdf: Uint8Array): string {
@@ -58,13 +58,26 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
 
   const flaeche = { kind: "area", business: 16_000, total: 48_000 } as const;
 
-  /** Ein Beleg mit einer Arbeitszimmer-Position und der Entnahme darunter, 33,34 % betrieblich */
-  async function arbeitszimmerBeleg(datum: string, betrieblich: number, payment: "privat" | "bank", beschreibung = "Miete Arbeitszimmer") {
+  /** Betrieblicher Anteil in Hundertsteln Prozent, aufgerundet wie `flaechenSatz`: 16.000 von 48.000 sind 3.334 */
+  const betrieblichProzent = (a: { business: number; total: number }) => Math.ceil((a.business * 10_000) / a.total);
+
+  /**
+   * Ein Beleg mit einer Arbeitszimmer-Position und der Entnahme darunter, 33,34 % betrieblich. Die Fläche ist wählbar,
+   * der Privatanteil folgt dann ihrem Satz — `flaecheIssues` prüft ihn centgenau.
+   */
+  async function arbeitszimmerBeleg(
+    datum: string,
+    betrieblich: number,
+    payment: "privat" | "bank",
+    beschreibung = "Miete Arbeitszimmer",
+    flaecheWahl: { kind: "area"; business: number; total: number } = flaeche,
+  ) {
     fileSeq++;
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x53, fileSeq % 256, Math.floor(fileSeq / 256), 61]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: `arbeitszimmer-${fileSeq}.jpg` });
     const steuer = Math.round((betrieblich * 19) / 100);
-    const ganz = betrieblich + Math.round((betrieblich * 66_660) / 33_340);
+    const prozent = betrieblichProzent(flaecheWahl);
+    const ganz = betrieblich + Math.round((betrieblich * (10_000 - prozent)) / prozent);
     await documents.updateDocument(actor, id, {
       supplierName: "Hausverwaltung Muster",
       supplierUstId: "",
@@ -89,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
           tax: Math.round((ganz * 19) / 100) - steuer,
           description: "",
           parentId: 1,
-          allocation: flaeche,
+          allocation: flaecheWahl,
         },
       ],
     } as Parameters<typeof documents.updateDocument>[2]);
@@ -109,8 +122,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     expect(a).not.toBeNull();
 
-    // Ein Zeitraum aus den gebuchten Monaten, die stornierte Zeile steht mit beiden Buchungen darin
-    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar bis Juni"]);
+    // Ein Abschnitt aus den Belegen: alle drei tragen dieselbe Fläche, von der ersten bis zur letzten Buchung. Die Monate
+    // der Pauschale (1 bis 6) machen daraus keinen zweiten Abschnitt (#3000)
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Februar bis April · 16,00 von 48,00 qm"]);
     expect(a.zeitraeume[0]!.zeilen).toHaveLength(4);
     const summe = a.zeitraeume.reduce((s, z) => s + z.summeBetrieblich, 0);
     expect(summe).toBe(50_010);
@@ -121,6 +135,22 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     // Der Storno geht auf null auf
     expect(a.zeitraeume[0]!.zeilen.filter((z) => z.datum === "2025-04-10").map((z) => z.betrieblich)).toEqual([10_000, -10_000]);
     // Der Abgleich geht auf, also steht kein Hinweis auf dem Blatt
+    expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
+  });
+
+  it("führt je Fläche des Belegs einen Abschnitt, mit erstem und letztem Monat (Umzug)", async () => {
+    // Bis Juni das Zimmer mit 16 von 48 qm, ab Juli eines mit 24 von 48 qm: ein Umzug, zwei Flächen, zwei Abschnitte
+    await arbeitszimmerBeleg("2025-02-10", 33_340, "privat", "Miete bis Juni");
+    await arbeitszimmerBeleg("2025-06-10", 33_340, "privat", "Miete bis Juni");
+    await arbeitszimmerBeleg("2025-07-10", 33_340, "privat", "Miete ab Juli", { kind: "area", business: 24_000, total: 48_000 });
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Februar bis Juni · 16,00 von 48,00 qm", "Juli · 24,00 von 48,00 qm"]);
+    expect(a.zeitraeume.map((z) => z.zeilen.length)).toEqual([2, 1]);
+    expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([66_680, 33_340]);
+    // Die Fläche steht an der Zeile, der Abschnitt ist keine zweite Wahrheit darüber
+    expect(a.zeitraeume[1]!.zeilen[0]!.flaeche).toEqual({ arbeitszimmer: 24, wohnung: 48, prozent: 5_000 });
+    // Keine Pauschale gebucht, also kein Pauschalenblock
+    expect(a.pauschale).toBeNull();
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
   });
 
@@ -303,6 +333,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     // Die Pauschale steht im Journal auf demselben Konto (4288); als Kostenzeile darf sie nicht auftauchen
     expect(a.zeitraeume[0]!.zeilen).toEqual([]);
+    // Und ihre Monate erzeugen keinen Kostenabschnitt: genau ein Abschnitt „Jahr“, kein „Januar bis Juni“ (#3000)
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Jahr"]);
     expect(a.pauschale).toMatchObject({ betrag: 63_000, monate: [1, 2, 3, 4, 5, 6] });
     expect(a.hinweise.join(" ")).toContain("keine Aufwendungen");
   });
@@ -315,7 +347,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     expect(new TextDecoder().decode(datei.pdf.slice(0, 5))).toBe("%PDF-");
     const text = pdfText(datei.pdf);
     expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2025");
-    expect(text).toContain("Januar bis Juni");
+    expect(text).toContain("Zeitraum Februar · 16,00 von 48,00 qm");
     expect(text).toContain("333,40");
     expect(text).toContain("16,00 von 48,00 qm");
     expect(text).toContain("33,34 %");

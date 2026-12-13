@@ -219,8 +219,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
       expect(z).toContain("50,00 %");
       expect(z.trimEnd()).toMatch(/\s100,00\s+0,00$/);
     }
-    // Der betriebliche Anteil und die Summe betrieblich bleiben, wie sie gebucht sind
-    expect(blatt).toContain("Summe Jahr 200,00 0,00");
+    // Der betriebliche Anteil und die Summe betrieblich bleiben, wie sie gebucht sind. Die Überschrift der Summe trägt
+    // seit #3000 den Zeitraum der Fläche, nicht mehr „Jahr“
+    expect(blatt).toContain("Summe Februar · 24,00 von 48,00 qm 200,00 0,00");
     // Der Hinweis nennt den ausgewiesenen Betrag und schwächt die Summe privat ab, statt sie als zu niedrig zu behaupten
     expect(blatt).toContain("Bei 2 Zeilen dieses Blattes steht nicht fest");
     expect(blatt).toContain("sind in diesen Zeilen mit 0,00 € ausgewiesen");

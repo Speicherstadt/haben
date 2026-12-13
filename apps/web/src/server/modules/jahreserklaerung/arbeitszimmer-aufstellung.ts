@@ -5,9 +5,7 @@ import {
   type ArbeitszimmerAufstellung,
   type AufstellungKostenzeile,
   type AufstellungPauschale,
-  type AufstellungZeitraum,
   pauschaleMonateAusDetails,
-  zeitraeumeAusMonaten,
 } from "@haben/core";
 import { buildArbeitszimmerAufstellungPdf } from "@haben/dokumente";
 import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
@@ -23,8 +21,9 @@ import { euerYear } from "./annual.ts";
  * document-split.ts), deshalb hängen Netto, Steuer und der private Anteil an dieser Zeile — nicht am Steuersatz und nicht
  * am ganzen Beleg. Eine Pauschalenbuchung auf demselben Konto (4288/6348) zählt nicht als Aufwand, sondern ist der andere
  * Weg. Fläche und Bezeichnung stehen in `document_splits`: Die Entnahme einer Position trägt `allocation` und verweist
- * über `parent_id` auf ihre Ausgangsposition (docs/adr/positionen-allocation.md). Zeiträume kommen aus `details.monate`
- * der gebuchten Pauschale, ohne Buchung gilt „Jahr“ (#2934, Empfehlung 2). Nachgerechnet wird nichts: Die Zeilen sind
+ * über `parent_id` auf ihre Ausgangsposition (docs/adr/positionen-allocation.md). Die Abschnitte des Blattes kommen aus
+ * den Belegen, nicht aus den Monaten der Pauschale (#3000): je Fläche ein Abschnitt von der ersten bis zur letzten
+ * Buchung, ohne Fläche einer „Jahr“. Nachgerechnet wird nichts: Die Zeilen sind
  * die gebuchten Beträge, die Pauschale ist die gebuchte, und der Abgleich gegen `figures.arbeitszimmer` steht als Hinweis
  * auf dem Blatt, wenn er nicht aufgeht.
  */
@@ -358,8 +357,7 @@ const aufwendungenVorhanden = (kosten: readonly AufstellungKostenzeile[], pausch
 export async function arbeitszimmerAufstellungJahr(year: number, q: Db | Tx = db): Promise<ArbeitszimmerAufstellung | null> {
   const [{ kosten, offen, ohnePosition }, pauschale] = await Promise.all([kostenzeilen(year, q), pauschaleImJahr(year, q)]);
   if (!aufwendungenVorhanden(kosten, pauschale)) return null;
-  const zeitraeume: AufstellungZeitraum[] = zeitraeumeAusMonaten(pauschale?.monate ?? []);
-  const aufstellung = arbeitszimmerAufstellung({ jahr: year, zeitraeume, kosten, pauschale });
+  const aufstellung = arbeitszimmerAufstellung({ jahr: year, kosten, pauschale });
   const offenHinweis = offeneZeilenHinweis(offen);
   if (offenHinweis) aufstellung.hinweise.push(offenHinweis);
   const ohneHinweis = ohnePositionHinweis(ohnePosition);

@@ -1,4 +1,4 @@
-import type { Cents } from "./money.ts";
+import { type Cents, formatHundredths } from "./money.ts";
 
 /*
  * Jahresaufstellung des häuslichen Arbeitszimmers (#2934, docs/pauschalen.md): ein Blatt für den Steuerberater, das zeigt,
@@ -7,6 +7,11 @@ import type { Cents } from "./money.ts";
  * Kosten stehen „anstelle“ voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt fürs Jahr (BMF v.
  * 15.8.2023, BStBl I S. 1551, Rn. 1). Deshalb zwei getrennte Blöcke und keine Gesamtsumme über beide Wege: Diese Rückgabe
  * hat kein Feld, das sie addiert, und die Vorlage setzt nur, was hier steht.
+ *
+ * Die Abschnitte kommen aus den Belegen, nicht aus der Pauschale (#3000): Haben sperrt Pauschale und Belege im selben
+ * Jahr (`arbeitszimmerIssues`), die Monate der Pauschale stehen also nie neben Kosten. Je Fläche ein Abschnitt von der
+ * ersten bis zur letzten Buchung dieser Fläche — etwa vor und nach einem Umzug. Welche Monate das Zimmer Mittelpunkt der
+ * gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt sagt es in einem Satz.
  */
 
 /**
@@ -23,7 +28,7 @@ export interface AufstellungFlaeche {
 export interface AufstellungKostenzeile {
   bezeichnung: string;
   beleg: string | null;
-  /** Buchungsdatum im Journal (YYYY-MM-DD); danach richtet sich der Zeitraum */
+  /** Buchungsdatum im Journal (YYYY-MM-DD); danach richtet sich der Monat im Abschnitt */
   datum: string;
   netto: Cents;
   /** Umsatzsteuer der Position; nicht der nach § 15 Abs. 4 UStG abziehbare Teil */
@@ -38,11 +43,10 @@ export interface AufstellungKostenzeile {
   flaeche: AufstellungFlaeche | null;
 }
 
-/** Ein Zeitraum mit Mittelpunkt der gesamten betrieblichen Tätigkeit, abgeleitet aus `details.monate` der Pauschale */
+/** Ein Zeitraum in Monaten: erster und letzter Monat der Buchungen einer Fläche, aus den Belegen statt aus der Pauschale */
 export interface AufstellungZeitraum {
   von: number;
   bis: number;
-  monate: number[];
 }
 
 /** Die gebuchte Jahrespauschale des Jahres nach Storno; `null`, wenn keine gebucht ist */
@@ -53,13 +57,12 @@ export interface AufstellungPauschale {
 
 export interface AufstellungEingabe {
   jahr: number;
-  /** Leer, wenn keine Pauschale gebucht ist: dann zeigt das Blatt genau einen Zeitraum „Jahr“ */
-  zeitraeume: readonly AufstellungZeitraum[];
+  /** Die gebuchten Zeilen des Jahres; die Abschnitte entstehen aus ihrer Fläche, nicht aus den Monaten der Pauschale */
   kosten: readonly AufstellungKostenzeile[];
   pauschale: AufstellungPauschale | null;
 }
 
-/** Ein Block: die Kosten eines Zeitraums mit ihren Summen. Die Pauschale ist kein solcher Block. */
+/** Ein Block: die Kosten einer Fläche mit ihren Summen. Die Pauschale ist kein solcher Block. */
 export interface AufstellungBlock {
   titel: string;
   zeilen: AufstellungKostenzeile[];
@@ -81,28 +84,22 @@ const PAUSCHALE_SATZ =
   "Die Jahrespauschale beträgt 1.260 € im Jahr und ermäßigt sich um 105 € für jeden vollen Kalendermonat, in dem das Arbeitszimmer nicht der Mittelpunkt der gesamten betrieblichen Tätigkeit war (§ 4 Abs. 5 Satz 1 Nr. 6b Sätze 3 und 4 EStG).";
 
 /** Zeitraum in Worten: „Januar bis Juni“, bei einem Monat nur „Mai“ */
-export function zeitraumText({ von, bis }: Pick<AufstellungZeitraum, "von" | "bis">): string {
+export function zeitraumText({ von, bis }: AufstellungZeitraum): string {
   return von === bis ? MONATE[von - 1]! : `${MONATE[von - 1]} bis ${MONATE[bis - 1]}`;
 }
 
-/**
- * Die Zeiträume eines Jahres aus den Monaten mit Mittelpunkt: aufeinanderfolgende Monate bilden einen Zeitraum. Ohne
- * Monate kommt nichts zurück; der Aufrufer entscheidet, dass dann ein Zeitraum „Jahr“ gilt (Monate ohne Handeingabe).
- */
-export function zeitraeumeAusMonaten(monate: readonly number[]): AufstellungZeitraum[] {
-  const sortiert = [...new Set(monate.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b);
-  const zeitraeume: AufstellungZeitraum[] = [];
-  for (const monat of sortiert) {
-    const letzter = zeitraeume.at(-1);
-    if (letzter && monat === letzter.bis + 1) {
-      letzter.bis = monat;
-      letzter.monate.push(monat);
-    } else zeitraeume.push({ von: monat, bis: monat, monate: [monat] });
-  }
-  return zeitraeume;
-}
+/** Fläche in Worten: „16,00 von 48,00 qm“; die Zeile trägt Meter, keine Tausendstel */
+const flaecheText = (flaeche: AufstellungFlaeche): string =>
+  `${formatHundredths(Math.round(flaeche.arbeitszimmer * 100))} von ${formatHundredths(Math.round(flaeche.wohnung * 100))} qm`;
 
-/** Jahr eines Buchungsdatums (YYYY-MM-DD); eine Zeile aus einem anderen Jahr gehört nicht in die Zeiträume dieses Jahres */
+/**
+ * Schlüssel einer Fläche: Buchungen mit derselben Fläche gehören in einen Abschnitt, ohne Fläche ist der Schlüssel leer.
+ * `prozent` folgt aus den beiden Flächen, steht aber mit im Schlüssel — gleicher Satz heißt gleiche Fläche.
+ */
+const flaecheSchluessel = (flaeche: AufstellungFlaeche | null): string =>
+  flaeche === null ? "" : `${flaeche.arbeitszimmer}|${flaeche.wohnung}|${flaeche.prozent}`;
+
+/** Jahr eines Buchungsdatums (YYYY-MM-DD); eine Zeile aus einem anderen Jahr gehört nicht in die Abschnitte dieses Jahres */
 const jahrVon = (datum: string): number => Number(datum.slice(0, 4));
 
 /** Monat eines Buchungsdatums, 1 bis 12; ein unlesbares Datum zählt als 0 (kein Zeitraum) */
@@ -119,66 +116,63 @@ const block = (titel: string, zeilen: readonly AufstellungKostenzeile[]): Aufste
   summePrivat: zeilen.reduce((summe, z) => summe + z.privat, 0),
 });
 
-/** Die Kosten eines Zeitraums, und was in keinen fällt: Ein Monat ohne Mittelpunkt gehört nicht in denselben Zeitraum */
-function verteilen(kosten: readonly AufstellungKostenzeile[], zeitraeume: readonly AufstellungZeitraum[]) {
-  const jeZeitraum = new Map<AufstellungZeitraum, AufstellungKostenzeile[]>(zeitraeume.map((z) => [z, []]));
-  const uebrig: AufstellungKostenzeile[] = [];
-  for (const zeile of kosten) {
-    const monat = monatVon(zeile.datum);
-    const zeitraum = zeitraeume.find((z) => monat >= z.von && monat <= z.bis);
-    if (zeitraum) jeZeitraum.get(zeitraum)!.push(zeile);
-    else uebrig.push(zeile);
-  }
-  return { jeZeitraum, uebrig };
+/** Erster und letzter Monat der Zeilen einer Fläche; ein Datum ohne lesbaren Monat zählt nicht mit */
+function zeitraumVon(zeilen: readonly AufstellungKostenzeile[]): AufstellungZeitraum {
+  const monate = zeilen.map((z) => monatVon(z.datum)).filter((m) => m >= 1);
+  return monate.length === 0 ? { von: 1, bis: 12 } : { von: Math.min(...monate), bis: Math.max(...monate) };
 }
 
-/** Die Kosten eines Jahres als Aufstellung: zwei getrennte Wege, je Zeitraum ein Block, nie eine Gesamtsumme */
-export function arbeitszimmerAufstellung({ jahr, zeitraeume, kosten, pauschale }: AufstellungEingabe): ArbeitszimmerAufstellung {
+/**
+ * Die Abschnitte des Blattes aus den Belegen selbst: je Fläche ein Abschnitt von der ersten bis zur letzten Buchung, etwa
+ * vor und nach einem Umzug. Ohne Fläche gibt es keinen Zeitraum; diese Zeilen stehen zusammen im Abschnitt „Jahr“.
+ * Sortiert nach dem ersten Monat, der Abschnitt ohne Fläche zuletzt.
+ */
+function abschnitte(imJahr: readonly AufstellungKostenzeile[]): AufstellungBlock[] {
+  const jeFlaeche = new Map<string, { flaeche: AufstellungFlaeche | null; zeilen: AufstellungKostenzeile[] }>();
+  for (const zeile of imJahr) {
+    const gruppe = jeFlaeche.get(flaecheSchluessel(zeile.flaeche)) ?? { flaeche: zeile.flaeche, zeilen: [] };
+    gruppe.zeilen.push(zeile);
+    jeFlaeche.set(flaecheSchluessel(zeile.flaeche), gruppe);
+  }
+  return [...jeFlaeche.values()]
+    .map((gruppe) => ({ ...gruppe, zeitraum: zeitraumVon(gruppe.zeilen) }))
+    .sort((a, b) => {
+      // Die Zeilen ohne Fläche tragen keinen Zeitraum und stehen deshalb hinter den Flächen
+      if (a.flaeche === null || b.flaeche === null) return a.flaeche === null ? (b.flaeche === null ? 0 : 1) : -1;
+      return a.zeitraum.von - b.zeitraum.von || a.zeitraum.bis - b.zeitraum.bis;
+    })
+    .map((gruppe) => block(gruppe.flaeche === null ? "Jahr" : `${zeitraumText(gruppe.zeitraum)} · ${flaecheText(gruppe.flaeche)}`, gruppe.zeilen));
+}
+
+/** Die Kosten eines Jahres als Aufstellung: zwei getrennte Wege, je Fläche ein Block, nie eine Gesamtsumme */
+export function arbeitszimmerAufstellung({ jahr, kosten, pauschale }: AufstellungEingabe): ArbeitszimmerAufstellung {
   const hinweise: string[] = [
     // Der Satz, der die beiden Wege trennt: Er steht vor den Blöcken, nicht als Summe darunter
     `Jahrespauschale und tatsächliche Kosten stehen anstelle voneinander (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG), das Wahlrecht gilt für das Jahr (BMF v. 15.8.2023, Rn. 1). In die Zeile E6003101 gehört nur eines von beidem; dieses Blatt zeigt beide getrennt und addiert sie nicht.`,
     "Ein Anteil, der als Miete für Geschäftsräume gebucht ist, steht in der Zeile E6003201 und deshalb nicht auf diesem Blatt: Hier stehen nur Aufwendungen der Kategorie Häusliches Arbeitszimmer.",
-    "Die Aufzeichnungen über die Nutzung des Arbeitszimmers nach § 4 Abs. 7 EStG führt der Betrieb; dieses Blatt ist eine Auswertung der gebuchten Beträge.",
+    // Der Satz, der die fehlende Handeingabe ersetzt (#3000): Die Monate mit Mittelpunkt stehen bei tatsächlichen Kosten nirgends
+    "Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, führt dieses Blatt bei tatsächlichen Kosten nicht: Die Abschnitte kommen aus den Belegen selbst, je Fläche einer von der ersten bis zur letzten Buchung (§ 4 Abs. 7 EStG führt die Aufzeichnungen der Betrieb).",
   ];
 
-  const ohneZeitraeume = zeitraeume.length === 0;
-  if (ohneZeitraeume)
-    hinweise.push(
-      `Für ${jahr} sind keine Monate mit Mittelpunkt gebucht${jahr >= 2023 ? "" : " (die Jahrespauschale gibt es erst ab 2023)"}. Das Blatt zeigt deshalb das ganze Jahr als einen Zeitraum.`,
-    );
+  // Die Jahrespauschale gibt es erst ab 2023; ohne den Satz sucht man in einem älteren Jahr vergeblich nach ihr
+  if (jahr < 2023 && pauschale === null)
+    hinweise.push(`Die Jahrespauschale gibt es erst ab 2023. Für ${jahr} zeigt das Blatt deshalb nur die tatsächlichen Aufwendungen.`);
 
-  // Eine Zeile, deren Buchungsdatum nicht im Jahr des Blattes liegt, gehört nicht in dessen Zeiträume: Sie stünde sonst als
+  // Eine Zeile, deren Buchungsdatum nicht im Jahr des Blattes liegt, gehört nicht in dessen Abschnitte: Sie stünde sonst als
   // Januar-Aufwand des Vorjahres auf dem Blatt (#3000). Sie verschwindet aber auch nicht, sondern bekommt einen eigenen
-  // Block, wie eine Zeile aus einem Monat ohne Mittelpunkt — sonst merkt niemand, dass der Beleg im falschen Jahr liegt.
+  // Block — sonst merkt niemand, dass der Beleg im falschen Jahr liegt.
   const imJahr = kosten.filter((z) => jahrVon(z.datum) === jahr);
   const ausserhalb = kosten.filter((z) => jahrVon(z.datum) !== jahr);
 
-  const { jeZeitraum, uebrig } = ohneZeitraeume
-    ? { jeZeitraum: new Map<AufstellungZeitraum, AufstellungKostenzeile[]>(), uebrig: [...imJahr] }
-    : verteilen(imJahr, zeitraeume);
-
-  const bloecke = ohneZeitraeume
-    ? [block("Jahr", uebrig)]
-    : [...jeZeitraum.entries()].sort(([a], [b]) => a.von - b.von).map(([zeitraum, zeilen]) => block(zeitraumText(zeitraum), zeilen));
-
-  // Was in keinen Zeitraum fällt, bekommt einen eigenen Block: Eine gebuchte Zeile verschwindet nicht, nur weil in ihrem
-  // Monat kein Mittelpunkt gebucht ist (BMF v. 15.8.2023, Rn. 21: Nutzungsänderung im Jahr).
-  if (uebrig.length > 0 && !ohneZeitraeume) {
-    for (const zeitraum of zeitraeumeAusMonaten(uebrig.map((z) => monatVon(z.datum)))) {
-      const zeilen = uebrig.filter((z) => monatVon(z.datum) >= zeitraum.von && monatVon(z.datum) <= zeitraum.bis);
-      bloecke.push(block(zeitraumText(zeitraum), zeilen));
-    }
-    const monate = [...new Set(uebrig.map((z) => zeitraumText({ von: monatVon(z.datum), bis: monatVon(z.datum) })))];
-    hinweise.push(
-      `Aufwendungen aus ${monate.join(", ")} stehen in einem eigenen Block: Für diese Monate ist kein Mittelpunkt gebucht, sie gehören nicht in denselben Zeitraum (BMF v. 15.8.2023, Rn. 21).`,
-    );
-  }
+  // Ohne Zeile im Jahr bleibt ein leerer Abschnitt „Jahr“ stehen: Das Blatt wirkt sonst, als hätte es nichts zu sagen
+  const bloecke = abschnitte(imJahr);
+  if (bloecke.length === 0) bloecke.push(block("Jahr", []));
 
   if (ausserhalb.length > 0) {
     bloecke.push(block(`Außerhalb des Jahres ${jahr}`, ausserhalb));
     const jahre = [...new Set(ausserhalb.map((z) => jahrVon(z.datum)))].sort((a, b) => a - b);
     hinweise.push(
-      `Aufwendungen mit Buchungsdatum in ${jahre.join(", ")} stehen in einem eigenen Block: Sie liegen außerhalb des Jahres ${jahr} und gehören nicht in dessen Zeiträume. ` +
+      `Aufwendungen mit Buchungsdatum in ${jahre.join(", ")} stehen in einem eigenen Block: Sie liegen außerhalb des Jahres ${jahr} und gehören nicht in dessen Abschnitte. ` +
         "In die Zeile E6003101 gehören nur Aufwendungen des Jahres; Buchungsdatum und Jahr prüfen.",
     );
   }
