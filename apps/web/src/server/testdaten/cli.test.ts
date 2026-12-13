@@ -13,12 +13,8 @@ describe.skipIf(!testDatabaseUrl)("bun run dev:daten auf einer Datenbank mit Kon
     sql = await setupTestDb({ freshDb: true });
     const { testdatenAnlegen } = await import("./anlegen.ts");
     await testdatenAnlegen();
-    // Stand vor der letzten Migration (0473_belege_graph): die Datenbank eines älteren Branches oder Releases
-    await sql.begin(async (tx) => {
-      await tx`alter table inbox_settings drop constraint inbox_settings_transport`;
-      await tx`alter table inbox_settings drop column transport`;
-      await tx`delete from drizzle.__drizzle_migrations where id = (select max(id) from drizzle.__drizzle_migrations)`;
-    });
+    // Die letzte Migration als nicht angewendet vermerkt: die Datenbank eines älteren Branches oder Releases
+    await sql`delete from drizzle.__drizzle_migrations where id = (select max(id) from drizzle.__drizzle_migrations)`;
   }, 60_000);
 
   afterAll(async () => {
@@ -26,6 +22,8 @@ describe.skipIf(!testDatabaseUrl)("bun run dev:daten auf einer Datenbank mit Kon
   });
 
   it("bricht ab, ohne zu migrieren", async () => {
+    const migrationen = async () => (await sql`select count(*)::int as n from drizzle.__drizzle_migrations`)[0]?.n;
+    const vorher = await migrationen();
     const lauf = spawnSync("bun", ["src/server/testdaten/cli.ts"], {
       cwd: fileURLToPath(new URL("../../../", import.meta.url)),
       // MIGRATION_DATABASE_URL ginge vor DATABASE_URL: leer, damit nur die Testdatenbank gefragt wird
@@ -34,8 +32,7 @@ describe.skipIf(!testDatabaseUrl)("bun run dev:daten auf einer Datenbank mit Kon
     });
     expect(lauf.status).toBe(1);
     expect(lauf.stderr).toContain("schon ein Konto");
-    const spalte = await sql`select 1 from information_schema.columns where table_name = 'inbox_settings' and column_name = 'transport'`;
-    expect(spalte).toHaveLength(0);
+    expect(await migrationen()).toBe(vorher);
   }, 60_000);
 });
 
