@@ -318,6 +318,34 @@ describe("Papierkram-Export ZIP", () => {
     expect(nichtBezahlt.payment).toMatchObject({ status: "open", openAmount: 11_900 });
   });
 
+  it("setzt stornierte Belege mit Zahlungszeilen auf cancelled, nicht open (#3020)", () => {
+    const belege = strToU8(
+      [
+        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+        "B-0001;Storno-Test;Elektromarkt;10.02.2026;24.02.2026;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
+      ].join("\n"),
+    );
+    const zahlungen = strToU8(
+      [
+        "Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag",
+        "Zahlung zu B-0001;;;B-0001;2026-02-11;-100,00",
+        "Zahlung zu B-0001 (storniert);;;B-0001;2026-02-12;100,00",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": fixture("Rechnungen.csv"),
+        "CSVs/Belege.csv": belege,
+        "CSVs/Zahlungseingaenge.csv": zahlungen,
+      }),
+    );
+    const canceled = preview.vouchers.find((v) => v.voucher.number === "B-0001")!;
+    expect(canceled.voucher.status).toBe("voided");
+    expect(canceled.payment).toMatchObject({ status: "cancelled", openAmount: 0 });
+    expect(canceled.payment.items).toHaveLength(2);
+  });
+
   it("übernimmt negative Kategoriebeträge bei Eingangs-Gutschriften", () => {
     const belege = strToU8(
       [

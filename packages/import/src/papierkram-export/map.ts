@@ -61,11 +61,24 @@ function expenseDocumentStatus(status: string): string {
   }
 }
 
+function isCanceledStatus(statusKey: string): boolean {
+  return statusKey.includes("storn") || statusKey === "canceled" || statusKey === "cancelled";
+}
+
+function paymentItems(rows: PapierkramExportPaymentRow[]): ImportedPayments["items"] {
+  return rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null }));
+}
+
 function paymentsFromRows(
   rows: PapierkramExportPaymentRow[],
   gross: Cents,
   fallback: { status: string; paid: Cents; paidDate: string | null },
 ): ImportedPayments {
+  const statusKey = fallback.status.toLowerCase();
+  // Storno/canceled hat Vorrang vor Zahlungszeilen: sonst landet ein ausgeglichenes Paar Zahlung+Storno als open (#3020)
+  if (isCanceledStatus(statusKey)) {
+    return { status: "cancelled", openAmount: ZERO, paidDate: null, items: paymentItems(rows) };
+  }
   if (rows.length > 0) {
     const paidSigned = rows.reduce((sum, row) => sum + row.amount, 0);
     const paid = Math.abs(paidSigned);
@@ -75,10 +88,9 @@ function paymentsFromRows(
       status: open === 0 ? "balanced" : paid > 0 ? "partlyPaid" : "open",
       openAmount: open,
       paidDate: open === 0 ? last.date : null,
-      items: rows.map((row) => ({ type: "payment", date: row.date, amount: row.amount, account: null })),
+      items: paymentItems(rows),
     };
   }
-  const statusKey = fallback.status.toLowerCase();
   if (statusKey.includes("teil") || statusKey === "partially_paid") {
     const paid = absCents(fallback.paid);
     const open: Cents = Math.max(0, absCents(gross) - paid);
@@ -86,9 +98,6 @@ function paymentsFromRows(
   }
   if (isPaidStatus(statusKey)) {
     return { status: "balanced", openAmount: ZERO, paidDate: fallback.paidDate, items: [] };
-  }
-  if (statusKey.includes("storn") || statusKey === "canceled" || statusKey === "cancelled") {
-    return { status: "cancelled", openAmount: ZERO, paidDate: null, items: [] };
   }
   return { status: "open", openAmount: absCents(gross), paidDate: null, items: [] };
 }

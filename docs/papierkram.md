@@ -66,6 +66,7 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | `Typ` Abschlag/Anzahlung | `downpaymentinvoice` |
 | Status bezahlt / `paid` | Zahlungsstand `balanced` |
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
+| Status `canceled` / storniert | Beleg `voided`, Zahlungsstand `cancelled` (auch wenn Zahlung+Storno-Zeilen existieren) |
 | Privatanteil, Herkunftsort, Kategorie | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |
 
 ### Zahlungseingänge
