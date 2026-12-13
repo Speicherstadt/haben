@@ -14,7 +14,6 @@ import {
   type OwnInvoiceVerdict,
   inBasisPoints,
   inCents,
-  type BasisPoints,
   inProzent,
   MAX_BELEG_POSITIONEN,
   teilleistungenProblem,
@@ -55,9 +54,8 @@ import {
   leistungNochNichtAusgefuehrt,
   wirksameVorsteuer,
 } from "./belegbuchung.ts";
-import { betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
+import { abrechnungAmounts, betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { anlageAusBeleg } from "./beleg-anlage.ts";
-import { abrechnungBetraege, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { erstattetBezahltesProblem, pruefeBuchungsreife } from "./buchungsreife.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
@@ -65,7 +63,6 @@ import {
   belegKategorie,
   einzigePosition,
   loadPositionen,
-  type NeuePosition,
   schreibePositionen,
   schreibePositionenAusBeleg,
   schreibePositionenAusZeilen,
@@ -708,34 +705,6 @@ async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput): Promi
   if (amounts.length > 0) {
     await tx.insert(schema.documentAmounts).values(amounts.map((a) => ({ documentId: id, ...a })));
   }
-}
-
-/**
- * Die Beträge je Satz einer Abrechnung (#3005): die Differenz, im Verhältnis der Kostenpositionen geteilt, dazu der
- * Vorsteueranteil je Satz aus der Eingabe. Lässt sich die Differenz nicht aufteilen, bleibt der Beleg stehen, statt eine
- * Aufteilung zu raten — die Positionen selbst bleiben die Aufstellung und tragen keine Beträge des Belegs.
- */
-function abrechnungAmounts(
-  kosten: readonly NeuePosition[],
-  merker: AbrechnungMerker,
-  gegeben: readonly { taxRate: BasisPoints; vorsteuerAnteil: BasisPoints | null }[],
-) {
-  const geteilt = abrechnungBetraege(
-    kosten.map((p) => ({ taxRate: p.taxRate, net: p.net, tax: p.tax })),
-    merker,
-  );
-  if (geteilt === null)
-    throw new DocumentError(
-      "Die Differenz der Abrechnung lässt sich nicht auf die Steuersätze der Kostenpositionen aufteilen; bitte Netto und Steuersatz der Positionen prüfen.",
-    );
-  return geteilt.map((a) => ({
-    taxRate: a.taxRate,
-    net: a.net,
-    tax: a.tax,
-    vorsteuerAnteil: gegeben.find((g) => g.taxRate === a.taxRate)?.vorsteuerAnteil ?? null,
-    originalNet: null,
-    originalTax: null,
-  }));
 }
 
 /** Was beim Speichern aus `documents.extraction` fällt: verworfene Sätze laut Beleg (#1975), samt „kein Beleg“ (#2353) */
