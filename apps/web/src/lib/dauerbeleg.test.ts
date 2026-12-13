@@ -7,6 +7,7 @@ import {
   anteilMitFlaeche,
   flaechenBetraege,
   formularBetraege,
+  kategorienDerVorlage,
   naechsteTermine,
   neuePosition,
   nullNebenBetrag,
@@ -538,5 +539,16 @@ describe("neuePosition: was „Position hinzufügen“ anlegt (#2274, #355)", ()
     const zeilen = SAETZE.map((taxRate) => ({ taxRate, category: "miete" }));
     expect(neuePosition(zeilen, SAETZE)).toEqual({ taxRate: 1900, category: null });
     expect(neuePosition([{ taxRate: 1900, category: "privatentnahme" }], SAETZE)).toEqual({ taxRate: 1900, category: null });
+  });
+});
+
+describe("Kategorien einer Vorlage in der Liste (#355)", () => {
+  it("je Kategorie einmal, ohne Privatentnahme, mit Bezeichnung", () => {
+    const label = new Map([
+      ["telefon", "Telefon (4920)"],
+      ["internet", "Internet (4925)"],
+    ]);
+    const zeilen = [{ category: "telefon" }, { category: "privatentnahme" }, { category: "telefon" }, { category: "internet" }];
+    expect(kategorienDerVorlage(zeilen, label)).toBe("Telefon (4920), Internet (4925)");
   });
 });
