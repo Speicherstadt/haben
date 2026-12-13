@@ -3333,6 +3333,13 @@
       "when": 1797180410601,
       "tag": "0475_triggerfunktionen_ohne_public",
       "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1797184954119,
+      "tag": "0476_abrechnung",
+      "breakpoints": true
     }
   ]
 }
