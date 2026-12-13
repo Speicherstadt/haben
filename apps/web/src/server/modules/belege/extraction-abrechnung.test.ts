@@ -459,4 +459,99 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     });
     expect(felder.statedGross).toBe(-50_000);
   });
+
+  it("Aufwand 0 mit genau einer Nullzeile: die Regel hängt an den Zeilen, nicht an ihrer Zahl", () => {
+    // Dieselbe Abrechnung wie oben, aber das Modell liefert nur einen Satz ohne Betrag. Eine Nullzeile trägt kein Gewicht,
+    // und aus dem Betrag einen Steuersatz zu erfinden, den der Beleg nicht ausweist, wäre geraten — die Ein-Satz-Rechnung
+    // darf deshalb nicht in den Zweig fallen, der Netto und Steuer aus dem Betrag rechnet (#3062).
+    const felder = toFields({
+      ...base,
+      betraege: [{ steuersatz: "19" as const, netto: "0.00", steuer: "0.00" }],
+      brutto: "-500.00",
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 500,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
+    // Keine erfundene Steuer: die Zeile bleibt bei 0/0, nicht bei −420,16 € netto mit −79,84 € Steuer
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 0, tax: 0 }]);
+    expect(felder.statedGross).toBe(-50_000);
+    expect(felder.warnings.some((w) => w.includes("die Betragszeilen sind die Kosten"))).toBe(false);
+  });
+
+  it("ein Storno bei Nullsumme: die Umkehr kommt aus dem Storno, nicht aus den Zeilen", () => {
+    // Die Betragszeilen stehen bei null (0 % und 19 % ohne Betrag), die Abrechnung ist als Storno gedruckt: −1.900,00 €
+    // Aufwand, −2.100,00 € Zahlungen, Saldo −200,00 €. Keine Zeile trägt eine Richtung; der Rechenweg ergibt ein Guthaben
+    // von 200,00 €, und der Storno kehrt ihn um. Gebucht wird +200,00 € — das gedruckte Minus am Saldo ist die Spur des
+    // Stornos, nicht die Richtung des Betrags (#3062).
+    const storno = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "-200.00",
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["-2100.00"], saldo: "-200.00" },
+    });
+    expect(storno.statedGross).toBe(20_000);
+    expect(storno.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+    // Und die Gegenprobe: derselbe Beleg ohne Storno trägt das Guthaben, also das gedruckte Minus
+    const original = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "-200.00",
+      abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" },
+    });
+    expect(original.statedGross).toBe(-20_000);
+  });
+
+  it("ohne gelesenen Gesamtbetrag trägt der Rechenweg den Betrag, auch wenn die Zeilen die Kosten sind", () => {
+    // `brutto: null` — das Modell hat den Gesamtbetrag nicht gelesen —, die Betragszeilen sind die Kosten von 346,80 €, ihre
+    // Summe ist also ungleich 0. Der Betrag des Belegs kommt aus dem Rechenweg (−33,20 €) und trägt dessen Vorzeichen; die
+    // fehlende Zahl am Kopf ist kein Grund für „Gesamtbetrag nicht lesbar“, weil an einer Abrechnung kein Kopfbetrag hängt
+    // (#3062).
+    const felder = toFields({
+      ...base,
+      betraege: kosten,
+      brutto: null,
+      abrechnung: { aufwand: "346.80", zahlungen: ["380.00"], saldo: "33.20" },
+    });
+    expect(felder.statedGross).toBe(-3_320);
+    expect(betrag(felder)).toBe("-33,20\u00a0€");
+    expect(felder.amounts).toEqual([
+      { taxRate: 700, net: -2_297, tax: -161 },
+      { taxRate: 0, net: -862, tax: 0 },
+    ]);
+    expect(felder.warnings).not.toContain("Gesamtbetrag nicht lesbar");
+  });
+
+  it("widerspricht der Saldo dem Rechenweg, gibt auch die Nullsumme keine Richtung her", () => {
+    // Die Betragszeilen stehen bei null, der Rechenweg wäre ein Guthaben von 200,00 €, der gedruckte Saldo nennt aber
+    // 150,00 €. `abrechnungLesen` verwirft den Rechenweg und nennt den Widerspruch; die Richtung darf dann nicht aus der
+    // verworfenen Rechnung kommen — sonst trüge „Gesamt laut Beleg“ ein Minus, das niemand belegt. Es gilt der Belegkopf,
+    // also die gelesene Zahl +200,00 € (#3062).
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "200.00",
+      abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "150.00" },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben nicht den Saldo von 150,00\u00a0€ — bitte den Betrag prüfen",
+    );
+    expect(felder.statedGross).toBe(20_000);
+    expect(felder.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+  });
 });

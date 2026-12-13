@@ -136,6 +136,11 @@ interface Aufteilung {
 function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Cents): Aufteilung | null {
   const [zeile, ...rest] = amounts;
   if (!zeile) return null;
+  // Nullzeilen tragen kein Gewicht: ohne Anteil hat die Differenz keinen Verteilschlüssel, und `distribute` liefert lauter
+  // Nullen — dann bleibt die Auslesung stehen, statt ein Vorzeichen zu raten (#3062). Die Regel gilt auch für eine einzige
+  // Nullzeile: sonst rechnete die Ein-Satz-Zeile aus dem Betrag Netto und Steuer aus und erfände damit einen Satz, den der
+  // Beleg nicht ausweist. Sie steht deshalb vor dem Zweig, der eine einzelne Zeile als den Betrag selbst nimmt.
+  if (amounts.every((a) => a.net === 0 && a.tax === 0)) return null;
   if (rest.length === 0) {
     const tax = taxIncluded(gross, zeile.taxRate);
     return { amounts: [{ taxRate: zeile.taxRate, net: gross - tax, tax: tax === 0 ? 0 : tax }], ausKosten: false };
@@ -155,14 +160,12 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
   // Gewicht ist das Brutto der Kostenzeile, damit die Differenz im Verhältnis der Kosten fällt; `distribute` verteilt
-  // centgenau und legt den Rundungsrest auf den größten Anteil
+  // centgenau und legt den Rundungsrest auf den größten Anteil. Nullzeilen sind oben schon abgefangen: ohne Gewicht hätte
+  // die Differenz keinen Verteilschlüssel und `distribute` lieferte lauter Nullen (#3062)
   const anteile = distribute(
     Math.abs(gross),
     amounts.map((a) => Math.abs(a.net + a.tax)),
   );
-  // Nullzeilen tragen kein Gewicht: ohne Anteil hat die Differenz keinen Verteilschlüssel, und `distribute` liefert lauter
-  // Nullen — dann bleibt die Auslesung stehen, statt ein Vorzeichen zu raten (#3062)
-  if (anteile.every((a) => a === 0)) return null;
   const richtung = gross < 0 ? -1 : 1;
   return {
     amounts: amounts.map((a, i) => {
@@ -215,6 +218,10 @@ function rechenweg(abrechnung: Abrechnung): { aufwand: Cents; zahlungen: Cents[]
 export function abrechnungsRichtung(abrechnung: Abrechnung): 1 | -1 | null {
   const weg = rechenweg(abrechnung);
   if (weg === null || weg.differenz === 0) return null;
+  // Nennt der Beleg einen Saldo, muss der Rechenweg ihn ergeben; sonst hat `abrechnungLesen` ihn schon verworfen, und eine
+  // Richtung aus einer verworfenen Rechnung wäre geraten (#3062). Dann entscheidet wie ohne Abrechnung der Belegkopf.
+  const saldo = groesse(abrechnung?.saldo);
+  if (saldo !== null && saldo !== Math.abs(weg.differenz)) return null;
   const gross = stornoSpur(abrechnung) !== null ? -weg.differenz : weg.differenz;
   return gross < 0 ? -1 : 1;
 }
