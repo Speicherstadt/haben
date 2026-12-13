@@ -205,7 +205,9 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     }
     const a = await angenommen();
     await rechnungen.confirmationToInvoice(actor, a.confirmation.id, heute, { quantities: [{ position: 1, quantity: 1_000 }] });
-    await expect(rechnungen.quoteToInvoice(actor, a.quote.id, heute)).rejects.toThrow(/Zur Auftragsbestätigung AB-2026-001 gibt es schon einen Rechnungsentwurf/);
+    await expect(rechnungen.quoteToInvoice(actor, a.quote.id, heute)).rejects.toThrow(
+      /Zur Auftragsbestätigung AB-2026-001 gibt es schon einen Rechnungsentwurf/,
+    );
     // Die Angebotsseite zeigt denselben Grund statt der Knöpfe
     expect(await rechnungen.confirmationInvoiceOfQuote(a.quote.id)).toMatch(/^Zur Auftragsbestätigung AB-2026-001 gibt es schon/);
     expect(await rechnungen.quoteBilledProblem(a.quote.id)).toBeNull();
