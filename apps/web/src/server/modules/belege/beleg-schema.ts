@@ -121,6 +121,21 @@ const documentFields = z.object({
    */
   statedGross: cents.nullable().optional(),
   /**
+   * Abrechnung über einen Zeitraum (#3005): die drei Zeilen, die Summe der Kostenpositionen und der Betrag, den der Beleg
+   * trägt. Die Positionen sind dann die Aufstellung der Kosten; gebucht wird die Differenz, deren Aufteilung auf die
+   * Steuersätze der Server aus den Kostenpositionen rechnet. Fehlt das Feld (ältere Masken), bleibt der gespeicherte Wert.
+   */
+  abrechnung: z
+    .object({
+      aufwand: cents,
+      zahlungen: z.array(cents).max(24),
+      saldo: cents.nullable(),
+      kostensumme: cents,
+      betrag: cents,
+    })
+    .nullable()
+    .optional(),
+  /**
    * Sätze, deren Steuer laut Beleg die Auslesung gelesen hat, ohne dass eine Position sie hat, und die im Formular
    * korrigiert oder entfernt sind (#1975, „Satz falsch ausgelesen“): Sie fallen aus `documents.extraction`
    */
