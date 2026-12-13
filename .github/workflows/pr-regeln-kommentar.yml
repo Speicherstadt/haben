@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   kommentar:
-    uses: Speicherstadt/werkbank/.github/workflows/pr-regeln-kommentar.yml@d28368876123e9bae9ea49839f4ab3ef46745d48
+    uses: Speicherstadt/werkbank/.github/workflows/pr-regeln-kommentar.yml@0207761377baa8ce4ea18e54d1af7b97ec8db264
     with:
-      werkbank-ref: d28368876123e9bae9ea49839f4ab3ef46745d48
+      werkbank-ref: 0207761377baa8ce4ea18e54d1af7b97ec8db264
     # contents: read braucht der gemeinsame Workflow (Checkout); fehlt es hier, startet er gar nicht (startup_failure)
     permissions:
       actions: read
