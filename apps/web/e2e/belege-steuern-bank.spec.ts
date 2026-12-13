@@ -75,6 +75,14 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   await page.keyboard.press("Escape");
   await expect(iab.getByRole("tooltip")).toBeHidden();
   await iab.locator("summary").first().focus();
+  await hilfe.focus();
+  await iab.getByRole("tooltip").hover();
+  await page.keyboard.press("Tab");
+  await expect(hilfe).not.toBeFocused();
+  await expect(iab.getByRole("tooltip")).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(iab.getByRole("tooltip")).toBeHidden();
+  await iab.locator("summary").first().focus();
   await hilfe.hover();
   await expect(iab.getByRole("tooltip")).toBeVisible();
   await page.keyboard.press("Escape");
