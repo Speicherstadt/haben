@@ -51,9 +51,8 @@ export type DocumentAmount = typeof schema.documentAmounts.$inferSelect;
 
 export { MAX_DOCUMENT_SIZE };
 
-// Weiter über documents.ts erreichbar: dauerbelege-lauf.ts und buchungsvorschau.ts, deren Importzeilen #2825 und #2826
-// berühren, und Tests, die das Modul als Ganzes laden (await import("./documents.ts"))
-export { bookDocumentIn, DocumentError };
+// Weiter über documents.ts erreichbar für dauerbelege-lauf.ts und buchungsvorschau.ts, deren Importzeilen #2825 und #2826 berühren
+export { bookDocumentIn };
 export { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 
 /**
