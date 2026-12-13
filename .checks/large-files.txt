@@ -5,6 +5,5 @@ apps/web/src/server/db/schema.ts
 apps/web/src/server/modules/bank/bank-sync.ts
 apps/web/src/server/modules/belege/documents.ts
 apps/web/src/server/modules/jahreserklaerung/annual.ts
-apps/web/src/server/modules/mcp/tools.ts
 apps/web/src/server/modules/rechnungen/quotes.ts
 packages/import/src/sevdesk/client.ts
