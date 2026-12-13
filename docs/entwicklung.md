@@ -500,7 +500,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
         - Umlaute werden umschrieben (`uebernommen`).
         - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
         - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
-    - Ein deutscher Name in einer englischen Datei, etwa `freiAuswahl` in `delivery-notes.ts`, wird gerade gezogen, wo man ohnehin arbeitet. Öffentliche Verträge bleiben: URLs, Namen der MCP-Werkzeuge, Felder von REST-API und MCP aus einer veröffentlichten Version, Spalten der Datenbank.
+    - Ein deutscher Name in einer englischen Datei, wie früher `freiAuswahl` in `delivery-notes.ts`, wird gerade gezogen, wo man ohnehin arbeitet. Öffentliche Verträge bleiben: URLs, Namen der MCP-Werkzeuge, Felder von REST-API und MCP aus einer veröffentlichten Version, Spalten der Datenbank.
 
 ### Oberfläche und Belegvorlagen
 

@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   let sql: postgres.Sql;
   const actor = "test-user";
   let contactId: string;
-  const lager = { name: "Nordwerk Lager Süd", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
+  const warehouse = { name: "Nordwerk Lager Süd", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
   const lines = [
     { description: "Steuergerät SG-200", quantity: 10_000, unit: "Stk." as const, unitPrice: 25_000, taxRate: 1900 as const },
     { description: "Montagesatz", quantity: 4_000, unit: "Stk." as const, unitPrice: 3_500, taxRate: 1900 as const },
@@ -80,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   /** Direkte Bestätigung ohne Angebot */
-  async function bestaetigung() {
+  async function createConfirmation() {
     const { confirmation } = await confirmations.createOrderConfirmation(
       actor,
       confirmations.directConfirmationSchema.parse({ contactId, issueDate: "2026-10-02", lines }),
@@ -93,7 +93,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   }
 
   /** Bestätigung aus einem angenommenen Angebot mit abweichender Lieferanschrift und nicht gewählter optionaler Position */
-  async function ausAngebot() {
+  async function confirmationFromQuote() {
     const draft = await quoteDrafts.createQuoteDraft(actor, {
       contactId,
       issueDate: "2026-10-01",
@@ -101,7 +101,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       serviceFrom: null,
       serviceTo: null,
       note: "",
-      deliveryAddress: lager,
+      deliveryAddress: warehouse,
       lines: [...lines, { description: "Wartungsvertrag", quantity: 1_000, unit: "Psch.", unitPrice: 50_000, taxRate: 1900, kind: "optional" }],
     } as never);
     const quote = await quotes.finalizeQuote(actor, draft.id);
@@ -112,11 +112,11 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     return { quote, confirmation };
   }
 
-  const mengen = async (id: string) => (await notes.getDeliveryNote(id))!.lines.map((l) => [l.position, l.description, l.ordered, l.delivered, l.quantity]);
+  const quantities = async (id: string) => (await notes.getDeliveryNote(id))!.lines.map((l) => [l.position, l.description, l.ordered, l.delivered, l.quantity]);
 
   it("Entwurf mit den Positionen der Bestätigung und der Restmenge", async () => {
     await expect(notes.createDeliveryNoteDraft(actor, crypto.randomUUID(), "2026-10-05")).rejects.toThrow(/nicht gefunden/);
-    const { confirmation } = await ausAngebot();
+    const { confirmation } = await confirmationFromQuote();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     expect(await notes.getDeliveryNote(id)).toMatchObject({
       status: "draft",
@@ -125,14 +125,14 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       confirmation: { id: confirmation.id, number: "AB-2026-001" },
     });
     // Die nicht gewählte optionale Position steht nicht in der Bestätigung
-    expect(await mengen(id)).toEqual([
+    expect(await quantities(id)).toEqual([
       [1, "Steuergerät SG-200", 10_000, 0, 10_000],
       [2, "Montagesatz", 4_000, 0, 4_000],
     ]);
   });
 
   it("Festschreiben: eigene Nummer je Jahr, PDF gespeichert, unveränderlich; nur festgeschriebene zählen als geliefert", async () => {
-    const { confirmation } = await ausAngebot();
+    const { confirmation } = await confirmationFromQuote();
     const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, first.id, {
       issueDate: "2026-10-06",
@@ -144,9 +144,9 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       ],
     });
     // Ein Entwurf liefert noch nichts
-    const zweiter = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
-    expect((await mengen(zweiter.id)).map((l) => l[3])).toEqual([0, 0]);
-    await notes.deleteDeliveryNoteDraft(actor, zweiter.id);
+    const second = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    expect((await quantities(second.id)).map((l) => l[3])).toEqual([0, 0]);
+    await notes.deleteDeliveryNoteDraft(actor, second.id);
 
     expect(await notes.finalizeDeliveryNote(actor, first.id)).toEqual({ id: first.id, number: "LS-2026-001" });
     expect(await sql`select 1 from delivery_note_drafts`).toHaveLength(0);
@@ -175,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
 
     // Der nächste Entwurf schlägt den Rest vor; neues Jahr, neuer Zähler
     const next = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-12-30");
-    expect(await mengen(next.id)).toEqual([
+    expect(await quantities(next.id)).toEqual([
       [1, "Steuergerät SG-200", 10_000, 6_000, 4_000],
       [2, "Montagesatz", 4_000, 0, 4_000],
     ]);
@@ -194,7 +194,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("Die Antwort zum Angebot bleibt, sobald ein Lieferschein festgeschrieben ist", async () => {
-    const { quote, confirmation } = await ausAngebot();
+    const { quote, confirmation } = await confirmationFromQuote();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     // Ein Entwurf hält die Antwort nicht fest
     await quoteDecision.setQuoteDecision(actor, quote.id, "angenommen");
@@ -206,7 +206,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("schreibt keinen Lieferschein fest, wenn die Annahme des Angebots zurückgenommen ist", async () => {
-    const { quote, confirmation } = await ausAngebot();
+    const { quote, confirmation } = await confirmationFromQuote();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     // Mit nur einem Entwurf lässt sich die Antwort noch zurücknehmen
     await quoteDecision.setQuoteDecision(actor, quote.id, null);
@@ -215,7 +215,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("zwei gleichzeitig festgeschriebene Lieferscheine bekommen fortlaufende Nummern", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const a = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     const b = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     const numbers = await Promise.all([notes.finalizeDeliveryNote(actor, a.id), notes.finalizeDeliveryNote(actor, b.id)]);
@@ -223,9 +223,9 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("geliefert zählt je Auftragsbestätigung, nicht über alle", async () => {
-    const erste = await bestaetigung();
-    const zweite = await bestaetigung();
-    const { id } = await notes.createDeliveryNoteDraft(actor, erste.id, "2026-10-05");
+    const firstConfirmation = await createConfirmation();
+    const secondConfirmation = await createConfirmation();
+    const { id } = await notes.createDeliveryNoteDraft(actor, firstConfirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, id, {
       issueDate: "2026-10-05",
       deliveryDate: "2026-10-05",
@@ -233,8 +233,8 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       lines: [{ position: 1, quantity: 3_000 }],
     });
     await notes.finalizeDeliveryNote(actor, id);
-    const andere = await notes.createDeliveryNoteDraft(actor, zweite.id, "2026-10-06");
-    expect((await mengen(andere.id)).map((l) => [l[3], l[4]])).toEqual([
+    const other = await notes.createDeliveryNoteDraft(actor, secondConfirmation.id, "2026-10-06");
+    expect((await quantities(other.id)).map((l) => [l[3], l[4]])).toEqual([
       [0, 10_000],
       [0, 4_000],
     ]);
@@ -252,14 +252,14 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("Nummer im Format aus den Einstellungen", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     await sql`update company set delivery_note_number_format = 'L{JJ}{MM}-{NNNN}' where id = 1`;
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     expect((await notes.finalizeDeliveryNote(actor, id)).number).toBe("L2610-0001");
   });
 
   it("Übermenge ist ein Hinweis mit Restmenge, keine Sperre", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, id, {
       issueDate: "2026-10-05",
@@ -272,7 +272,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("lehnt fremde Positionen und einen Lieferschein ohne Menge ab", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await expect(
       notes.updateDeliveryNoteDraft(actor, id, { issueDate: "2026-10-05", deliveryDate: "2026-10-05", note: "", lines: [{ position: 3, quantity: 1_000 }] }),
@@ -283,7 +283,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
 
   // REST-API (#2433): Angaben beim Anlegen, Text je Position, Lieferanschrift am Entwurf, externe Referenz
   it("legt mit Angaben an: nur genannte Positionen, angehängter Text, eigene Lieferanschrift, einmal je externer Referenz", async () => {
-    const { confirmation } = await ausAngebot();
+    const { confirmation } = await confirmationFromQuote();
     const reference = { externalSource: "versand", externalId: "PAKET-1" };
     const input = {
       deliveryDate: "2026-10-07",
@@ -307,15 +307,15 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     // Auch festgeschrieben bleibt die Referenz: ein weiterer Aufruf legt nichts an
     expect(await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", input, reference)).toEqual({ id: a.id, created: false });
     // Ohne Angabe die Lieferanschrift der Bestätigung, null = die des Kunden
-    const ohne = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
-    expect((await notes.getDeliveryNote(ohne.id))!.deliveryAddress).toMatchObject({ name: "Nordwerk Lager Süd" });
-    const kunde = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", { deliveryAddress: null });
-    expect((await notes.getDeliveryNote(kunde.id))!.deliveryAddress).toBeNull();
+    const defaultAddress = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    expect((await notes.getDeliveryNote(defaultAddress.id))!.deliveryAddress).toMatchObject({ name: "Nordwerk Lager Süd" });
+    const customerAddress = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", { deliveryAddress: null });
+    expect((await notes.getDeliveryNote(customerAddress.id))!.deliveryAddress).toBeNull();
   });
 
   it("nennt bei unbekannter, doppelter Position und zu langem Text das Feld", async () => {
-    const confirmation = await bestaetigung();
-    const felder = async (lines: { position: number; quantity: number; detail?: string }[]) => {
+    const confirmation = await createConfirmation();
+    const fieldsOf = async (lines: { position: number; quantity: number; detail?: string }[]) => {
       try {
         await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", { lines });
       } catch (error) {
@@ -323,18 +323,18 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       }
       return null;
     };
-    expect(await felder([{ position: 9, quantity: 1_000 }])).toEqual(["lines.0.position"]);
+    expect(await fieldsOf([{ position: 9, quantity: 1_000 }])).toEqual(["lines.0.position"]);
     expect(
-      await felder([
+      await fieldsOf([
         { position: 1, quantity: 1_000 },
         { position: 1, quantity: 1_000 },
       ]),
     ).toEqual(["lines.1.position"]);
-    expect(await felder([{ position: 1, quantity: 1_000, detail: "x".repeat(2001) }])).toEqual(["lines.0.detail"]);
+    expect(await fieldsOf([{ position: 1, quantity: 1_000, detail: "x".repeat(2001) }])).toEqual(["lines.0.detail"]);
   });
 
   it("Ändern oder Löschen eines festgeschriebenen meldet DeliveryNoteLockedError (REST-API: 409)", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.finalizeDeliveryNote(actor, id);
     const input = { issueDate: "2026-10-05", deliveryDate: "2026-10-05", note: "", lines: [] };
@@ -344,7 +344,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("übernimmt Lieferanschrift, Hinweis und Positionstext in die Korrektur", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const address = { name: "Baustelle Nord", strasse: "Feldweg 1", plz: "24103", ort: "Kiel", land: "DE" };
     const original = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05", {
       deliveryDate: "2026-10-07",
@@ -363,7 +363,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("Storno: der Lieferschein bleibt, seine Mengen zählen wieder als offen", async () => {
-    const { confirmation } = await ausAngebot();
+    const { confirmation } = await confirmationFromQuote();
     const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, first.id, {
       issueDate: "2026-10-06",
@@ -390,7 +390,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
 
     // Ein neuer Entwurf schlägt wieder die ganze Menge vor
     const next = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-11");
-    expect(await mengen(next.id)).toEqual([
+    expect(await quantities(next.id)).toEqual([
       [1, "Steuergerät SG-200", 10_000, 0, 10_000],
       [2, "Montagesatz", 4_000, 0, 4_000],
     ]);
@@ -403,7 +403,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("Korrektur ersetzt den alten Lieferschein; offene Mengen folgen dem neuen", async () => {
-    const { quote, confirmation } = await ausAngebot();
+    const { quote, confirmation } = await confirmationFromQuote();
     const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, first.id, {
       issueDate: "2026-10-06",
@@ -419,7 +419,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
       status: "draft",
       replaces: { id: first.id, number: "LS-2026-001" },
     });
-    expect(await mengen(id)).toEqual([
+    expect(await quantities(id)).toEqual([
       [1, "Steuergerät SG-200", 10_000, 0, 10_000],
       [2, "Montagesatz", 4_000, 0, 0],
     ]);
@@ -445,7 +445,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
     expect(await notes.getDeliveryNote(id)).toMatchObject({ status: "final", number: "LS-2026-002", replaces: { id: first.id, number: "LS-2026-001" } });
     // Nur der neue zählt als geliefert
     const next = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-12");
-    expect((await mengen(next.id)).map((l) => [l[3], l[4]])).toEqual([
+    expect((await quantities(next.id)).map((l) => [l[3], l[4]])).toEqual([
       [6_000, 4_000],
       [0, 4_000],
     ]);
@@ -467,7 +467,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("Lieferstand zählt einen Korrekturentwurf nicht zusätzlich als Entwurf", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const first = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, first.id, {
       issueDate: "2026-10-05",
@@ -486,7 +486,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("storniert gibt die Antwort des Angebots wieder frei", async () => {
-    const { quote, confirmation } = await ausAngebot();
+    const { quote, confirmation } = await confirmationFromQuote();
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.finalizeDeliveryNote(actor, id);
     await expect(quoteDecision.setQuoteDecision(actor, quote.id, null)).rejects.toThrow(/Lieferschein LS-2026-001/);
@@ -496,7 +496,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferscheine (Postgres)", () => {
   });
 
   it("Storno der Korrektur reaktiviert den ersetzten Lieferschein nicht", async () => {
-    const confirmation = await bestaetigung();
+    const confirmation = await createConfirmation();
     const original = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
     await notes.updateDeliveryNoteDraft(actor, original.id, {
       issueDate: "2026-10-05",

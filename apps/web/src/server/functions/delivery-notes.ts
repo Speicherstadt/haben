@@ -32,11 +32,11 @@ export const getDeliveryNoteList = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ search: z.string().trim().max(100).optional(), page: z.int().min(1).max(10_000_000).optional() }))
   .handler(async ({ data }) => {
-    const [list, alle] = await Promise.all([
+    const [list, unfilteredTotal] = await Promise.all([
       listAllDeliveryNotes({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }),
       data.search ? deliveryNoteCount() : null,
     ]);
-    return { ...list, alle: alle ?? list.total };
+    return { ...list, unfilteredTotal: unfilteredTotal ?? list.total };
   });
 
 export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
@@ -53,7 +53,7 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
       lieferanschriften: contact?.contact.lieferanschriften ?? [],
       // Auch für einen archivierten Kunden des freien Entwurfs, der in der Auswahl fehlt
       customerLand: contact?.contact.land ?? "DE",
-      frei: note.status === "draft" && !note.confirmation ? await freiAuswahl() : null,
+      freeChoices: note.status === "draft" && !note.confirmation ? await freeDraftChoices() : null,
     };
   });
 
@@ -62,7 +62,7 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
  * (beim Wählen gilt deren Vorgabe, #913), Einheiten und Artikel. `recipientNeedsContact`: Mit {KUNDENNR} im Nummernformat
  * ließe sich ein Empfänger ohne Kontakt nicht festschreiben
  */
-async function freiAuswahl() {
+async function freeDraftChoices() {
   const [contacts, units, articles, recipientNeedsContact] = await Promise.all([
     listCustomerChoicesWithDelivery(),
     listUnits(),

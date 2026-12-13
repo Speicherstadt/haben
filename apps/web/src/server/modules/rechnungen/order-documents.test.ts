@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
+import { deliveryNoteForQuote } from "./test-delivery-note.ts";
 import type { DeliveryNoteDocument, QuoteDocument } from "@haben/dokumente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigung und Lieferschein (Postgr
     const confirmation = await docs.confirmationPdf(quote.id);
     expect(confirmation.filename).toBe("Auftragsbestaetigung-AN-2026-001.pdf");
     expect(Buffer.from(confirmation.pdf.subarray(0, 5)).toString()).toBe("%PDF-");
-    expect((await lieferscheinZumAngebot(quote.id)).filename).toBe("Lieferschein-LS-2026-001.pdf");
+    expect((await deliveryNoteForQuote(quote.id)).filename).toBe("Lieferschein-LS-2026-001.pdf");
     // Nichts gebucht
     expect(await sql`select 1 from journal_entries`).toHaveLength(0);
   });
@@ -147,7 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigung und Lieferschein (Postgr
       kleinunternehmerStand,
     );
     seen.deliveryNotes.length = 0;
-    await lieferscheinZumAngebot(quote.id);
+    await deliveryNoteForQuote(quote.id);
     await docs.deliveryNotePdf(invoice.id);
     expect(seen.deliveryNotes).toMatchObject([
       { deliveryDate: "2026-11-13", serviceFrom: "2026-11-12" },
@@ -204,7 +204,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigung und Lieferschein (Postgr
 
     const before = [seen.confirmations.length, seen.deliveryNotes.length] as const;
     await docs.confirmationPdf(quote.id);
-    await lieferscheinZumAngebot(quote.id);
+    await deliveryNoteForQuote(quote.id);
     await docs.deliveryNotePdf(invoice.id);
 
     const shown = [...seen.confirmations.slice(before[0]), ...seen.deliveryNotes.slice(before[1])] as (QuoteDocument | DeliveryNoteDocument)[];

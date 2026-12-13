@@ -2,7 +2,7 @@
  * PDF eines festgeschriebenen Lieferscheins zum angenommenen Angebot (#2479): erst die Auftragsbestätigung, dann der
  * Lieferschein mit allen offenen Mengen. Erst beim Aufruf geladen, weil die Datenbank ihre Adresse erst nach setupTestDb kennt.
  */
-export async function lieferscheinZumAngebot(quoteId: string) {
+export async function deliveryNoteForQuote(quoteId: string) {
   const { confirmationQuotePreview, createOrderConfirmation } = await import("./order-confirmations.ts");
   const { createDeliveryNoteDraft, finalizeDeliveryNote } = await import("./delivery-notes.ts");
   const { deliveryNoteFile } = await import("./delivery-notes-read.ts");

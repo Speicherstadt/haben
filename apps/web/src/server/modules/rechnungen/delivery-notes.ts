@@ -8,7 +8,7 @@ import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout 
 import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
 import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
-import { date, type FreeDeliveryNoteDraftInput, freeDeliveryNoteDraftSchema, freeDraftContent, freeLines } from "./delivery-notes-frei.ts";
+import { date, type FreeDeliveryNoteDraftInput, freeDeliveryNoteDraftSchema, freeDraftContent, freeLines } from "./delivery-notes-free.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { deliveryNoteContent } from "./order-documents.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
@@ -52,7 +52,7 @@ const confirmations = schema.orderConfirmations;
  */
 export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: string[], excludeId?: string): Promise<Map<string, number>> {
   if (confirmationIds.length === 0) return new Map();
-  const ohne = excludeId ? sql`and n.id <> ${excludeId}` : sql``;
+  const excluding = excludeId ? sql`and n.id <> ${excludeId}` : sql``;
   const rows = await q.execute<{ confirmation: string; position: number; delivered: string }>(sql`
     select n.order_confirmation_id as confirmation, (l ->> 'position')::int as position, sum((l ->> 'quantity')::bigint) as delivered
       from ${finals} n, jsonb_array_elements(n.document -> 'lines') l
@@ -60,7 +60,7 @@ export async function deliveredByConfirmation(q: Db | Tx, confirmationIds: strin
        confirmationIds.map((id) => sql`${id}`),
        sql`, `,
      )})
-       ${ohne}
+       ${excluding}
        and ${activeDeliveryNote("n")}
      group by 1, 2`);
   return new Map(rows.map((r) => [`${r.confirmation}:${r.position}`, Number(r.delivered)]));
@@ -158,7 +158,7 @@ export async function createDeliveryNoteDraft(
     }
     const { confirmation, order } = await orderState(tx, confirmationId);
     if (input.lines) checkLines(order, input.lines);
-    const { fuss } = await standardTexte("lieferschein", tx);
+    const { fuss: footer } = await standardTexte("lieferschein", tx);
     const doc = confirmation.document;
     const [row] = await tx
       .insert(drafts)
@@ -166,7 +166,7 @@ export async function createDeliveryNoteDraft(
         orderConfirmationId: confirmationId,
         issueDate: input.issueDate ?? today,
         deliveryDate: input.deliveryDate ?? doc.serviceTo ?? doc.serviceFrom ?? today,
-        note: input.note ?? fuss,
+        note: input.note ?? footer,
         lines: input.lines ?? order.map((line) => ({ position: line.position, quantity: deliveryRemainder(line.quantity, line.delivered) })),
         deliveryAddress: input.deliveryAddress === undefined ? (doc.deliveryAddress ?? null) : input.deliveryAddress,
         ...(reference ?? {}),
@@ -193,8 +193,8 @@ export async function updateDeliveryNoteDraft(actor: string, id: string, input: 
 /** Freier Entwurf ohne Bestätigung (#390): heute geliefert, ohne Empfänger und Positionen, mit dem Standard-Hinweis */
 export async function createFreeDeliveryNoteDraft(actor: string, today: string): Promise<{ id: string }> {
   return withActor(actor, async (tx) => {
-    const { fuss } = await standardTexte("lieferschein", tx);
-    const [row] = await tx.insert(drafts).values({ issueDate: today, deliveryDate: today, note: fuss, lines: [] }).returning({ id: drafts.id });
+    const { fuss: footer } = await standardTexte("lieferschein", tx);
+    const [row] = await tx.insert(drafts).values({ issueDate: today, deliveryDate: today, note: footer, lines: [] }).returning({ id: drafts.id });
     return row!;
   });
 }
@@ -228,11 +228,11 @@ type Draft = typeof drafts.$inferSelect;
 /** Inhalt des Lieferscheins aus dem Entwurf: Positionen der Bestätigung mit ihrer Nummer bzw. die eigenen (#390), ohne die ohne Menge */
 export async function draftContent(q: Db | Tx, draft: Draft) {
   const replaces = await noteReference(q, draft.replacesId);
-  const ersetzt = replaces ? { replaces: { number: replaces.number, date: replaces.issueDate } } : {};
+  const replacesInfo = replaces ? { replaces: { number: replaces.number, date: replaces.issueDate } } : {};
   if (!draft.orderConfirmationId) {
     const content = await freeDraftContent(q, draft);
     if (!content) throw new DeliveryNoteError("Wähle einen Kontakt oder trage den Empfänger ein.");
-    return { confirmation: null, content: { ...content, ...ersetzt } };
+    return { confirmation: null, content: { ...content, ...replacesInfo } };
   }
   // Die offenen Mengen eines Korrekturentwurfs zeigt erst das Lesen (delivery-notes-read.ts); der Inhalt hier braucht sie nicht
   const { confirmation, order } = await orderState(q, draft.orderConfirmationId);
@@ -277,7 +277,7 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
     confirmation,
     content: {
       ...content,
-      ...ersetzt,
+      ...replacesInfo,
       lines: content.lines.map((line, i) => ({ ...line, ...lineOf(i) })),
     },
   };
@@ -303,8 +303,8 @@ export async function finalizeDeliveryNote(actor: string, id: string): Promise<{
     }
     if (content.lines.length === 0) throw new DeliveryNoteError("Mindestens eine Position mit Menge eintragen.");
     // Ein freier Entwurf von vor der Prüfung beim Speichern oder aus einem veralteten Tab: lieber nennen als still weglassen
-    const ohneMenge = draft.orderConfirmationId ? undefined : draft.lines.find((line) => line.quantity <= 0);
-    if (ohneMenge) throw new DeliveryNoteError(`Position ${ohneMenge.position} hat keine Menge. Trag eine Menge über 0 ein oder entferne sie.`);
+    const withoutQuantity = draft.orderConfirmationId ? undefined : draft.lines.find((line) => line.quantity <= 0);
+    if (withoutQuantity) throw new DeliveryNoteError(`Position ${withoutQuantity.position} hat keine Menge. Trag eine Menge über 0 ein oder entferne sie.`);
     const { number, numberYear, numberCounter } = await deliveryNoteNumber(tx, draft.issueDate, content.buyer.kundennummer);
     const document = { ...content, number };
     const pdf = await withCustomLayout("lieferschein", await loadLetterhead(tx), (letterhead) => buildDeliveryNotePdf({ ...document, ...letterhead }), tx);

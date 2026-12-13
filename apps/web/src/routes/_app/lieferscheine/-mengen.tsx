@@ -10,23 +10,23 @@ import type { getDeliveryNoteDetail } from "../../../server/functions/delivery-n
 export type Line = Awaited<ReturnType<typeof getDeliveryNoteDetail>>["lines"][number];
 
 /** Mengen je Position der Auftragsbestätigung: bestellt, schon festgeschrieben geliefert und diese Lieferung */
-export function MengenTabelle({
+export function QuantityTable({
   lines,
-  mengen,
-  setMengen,
-  zusatz,
-  setZusatz,
-  error: fehlerAn,
-  zusatzError,
+  quantities,
+  setQuantities,
+  addedDetails,
+  setAddedDetails,
+  error: errorAt,
+  detailError,
 }: {
   lines: Line[];
-  mengen: string[];
-  setMengen: (mengen: string[]) => void;
+  quantities: string[];
+  setQuantities: (quantities: string[]) => void;
   /** Text, der an den Positionstext angehängt wird, etwa Seriennummern */
-  zusatz: string[];
-  setZusatz: (zusatz: string[]) => void;
+  addedDetails: string[];
+  setAddedDetails: (addedDetails: string[]) => void;
   error: (index: number) => string | undefined;
-  zusatzError: (index: number) => string | undefined;
+  detailError: (index: number) => string | undefined;
 }) {
   return (
     <table className="report-table stack-table delivery-lines" aria-label="Mengen je Position">
@@ -48,7 +48,7 @@ export function MengenTabelle({
       </thead>
       <tbody>
         {lines.map((line, i) => {
-          const error = fehlerAn(i);
+          const error = errorAt(i);
           return (
             <Fragment key={line.position}>
               <tr>
@@ -56,10 +56,10 @@ export function MengenTabelle({
                   {line.position}. {line.description}
                 </th>
                 <td className="num" data-label="Bestellt">
-                  {mengeMitEinheit(line.ordered!, line.unit)}
+                  {quantityWithUnit(line.ordered!, line.unit)}
                 </td>
                 <td className="num" data-label="Geliefert">
-                  {mengeMitEinheit(line.delivered!, line.unit)}
+                  {quantityWithUnit(line.delivered!, line.unit)}
                 </td>
                 <td className="num" data-label="Diese Lieferung">
                   <input
@@ -68,8 +68,8 @@ export function MengenTabelle({
                     aria-label={`Diese Lieferung Position ${line.position}`}
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? `menge-${i}-fehler` : undefined}
-                    value={mengen[i]}
-                    onChange={(e) => setMengen(mengen.map((m, j) => (j === i ? e.target.value : m)))}
+                    value={quantities[i]}
+                    onChange={(e) => setQuantities(quantities.map((quantity, j) => (j === i ? e.target.value : quantity)))}
                   />
                   {error && (
                     <span id={`menge-${i}-fehler`} className="field-error">
@@ -80,11 +80,11 @@ export function MengenTabelle({
               </tr>
               <tr className="zeilen-meldungen">
                 <td colSpan={4}>
-                  <Zusatztext
+                  <AddedDetail
                     line={line}
-                    value={zusatz[i] ?? ""}
-                    onChange={(value) => setZusatz(zusatz.map((z, j) => (j === i ? value : z)))}
-                    error={zusatzError(i)}
+                    value={addedDetails[i] ?? ""}
+                    onChange={(value) => setAddedDetails(addedDetails.map((detail, j) => (j === i ? value : detail)))}
+                    error={detailError(i)}
                   />
                 </td>
               </tr>
@@ -97,21 +97,21 @@ export function MengenTabelle({
 }
 
 /** Höchstlänge des Zusatztexts: Positionstext, Zeilenumbruch und Zusatz zusammen höchstens LINE_DETAIL_MAX (#2433) */
-const zusatzMax = (line: Line) => LINE_DETAIL_MAX - (line.baseDetail ? line.baseDetail.length + 1 : 0);
+const addedDetailMax = (line: Line) => LINE_DETAIL_MAX - (line.baseDetail ? line.baseDetail.length + 1 : 0);
 
-export function zusatzFehler(line: Line, value: string): string | null {
-  return value.trim().length > zusatzMax(line) ? `Mit dem Text der Position höchstens ${zusatzMax(line)} Zeichen.` : null;
+export function addedDetailError(line: Line, value: string): string | null {
+  return value.trim().length > addedDetailMax(line) ? `Mit dem Text der Position höchstens ${addedDetailMax(line)} Zeichen.` : null;
 }
 
 /**
  * Zusatztext einer Position, etwa Seriennummern (#2433): mehrzeilig wie der Text zur Position im Rechnungseditor, die
  * Zeilen bleiben erhalten. Leer erst auf Klick, damit acht Positionen nicht acht leere Felder bedeuten.
  */
-function Zusatztext({ line, value, onChange, error }: { line: Line; value: string; onChange: (value: string) => void; error: string | undefined }) {
-  const [offen, setOffen] = useState(value !== "");
-  if (!offen && !error) {
+function AddedDetail({ line, value, onChange, error }: { line: Line; value: string; onChange: (value: string) => void; error: string | undefined }) {
+  const [open, setOpen] = useState(value !== "");
+  if (!open && !error) {
     return (
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOffen(true)} aria-label={`Zusatztext zu Position ${line.position}`}>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)} aria-label={`Zusatztext zu Position ${line.position}`}>
         + Zusatztext
       </button>
     );
@@ -126,7 +126,7 @@ function Zusatztext({ line, value, onChange, error }: { line: Line; value: strin
           rows={Math.min(6, Math.max(2, value.split("\n").length))}
           placeholder="etwa Seriennummern, Charge"
           value={value}
-          maxLength={zusatzMax(line)}
+          maxLength={addedDetailMax(line)}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -135,33 +135,35 @@ function Zusatztext({ line, value, onChange, error }: { line: Line; value: strin
 }
 
 /** Menge mit Einheit, durch ein geschütztes Leerzeichen zusammengehalten */
-export const mengeMitEinheit = (menge: number, einheit: string) => `${formatQuantity(menge)}\u00a0${einheit}`;
+export const quantityWithUnit = (quantity: number, unit: string) => `${formatQuantity(quantity)}\u00a0${unit}`;
 
 /** Positionen, die mehr liefern als offen ist, mit ihrer Restmenge */
-export function mehrAlsOffen(lines: Line[], mengen: (number | null)[]) {
-  return overDeliveries(lines.map((line, i) => ({ ...line, ordered: line.ordered!, delivered: line.delivered!, quantity: mengen[i] ?? 0 }))).map((m) => ({
-    ...m,
-    unit: lines.find((line) => line.position === m.position)!.unit,
-  }));
+export function overDeliveredLines(lines: Line[], quantities: (number | null)[]) {
+  return overDeliveries(lines.map((line, i) => ({ ...line, ordered: line.ordered!, delivered: line.delivered!, quantity: quantities[i] ?? 0 }))).map(
+    (over) => ({
+      ...over,
+      unit: lines.find((line) => line.position === over.position)!.unit,
+    }),
+  );
 }
 
 /**
  * Hinweis, keine Sperre (#1572): mehr als offen geht, etwa ein Ersatzteil mehr. Die Live-Region steht immer da, damit
  * Screenreader den Hinweis ansagen, sobald er erscheint (WCAG 4.1.3).
  */
-export function MehrAlsOffen({ lines, mengen }: { lines: Line[]; mengen: (number | null)[] }) {
-  const mehr = mehrAlsOffen(lines, mengen);
+export function OverDeliveryNotice({ lines, quantities }: { lines: Line[]; quantities: (number | null)[] }) {
+  const over = overDeliveredLines(lines, quantities);
   return (
     <div role="status">
-      {mehr.length > 0 && (
+      {over.length > 0 && (
         <div className="banner banner-info">
           <Icon name="info" />
           <div>
             Mehr als offen, Festschreiben geht trotzdem:
             <ul className="banner-list">
-              {mehr.map((m) => (
-                <li key={m.position}>
-                  Position {m.position} liefert {mengeMitEinheit(m.quantity, m.unit)}, offen sind {mengeMitEinheit(m.remainder, m.unit)}
+              {over.map((line) => (
+                <li key={line.position}>
+                  Position {line.position} liefert {quantityWithUnit(line.quantity, line.unit)}, offen sind {quantityWithUnit(line.remainder, line.unit)}
                 </li>
               ))}
             </ul>
