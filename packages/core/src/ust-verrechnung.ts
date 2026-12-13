@@ -14,10 +14,26 @@ import { STEUER_KONTEN } from "./steuerzahlung.ts";
 /** „Umsatzsteuer laufendes Jahr“ im Abschluss einer Kanzlei. */
 const UST_LAUFENDES_JAHR = { SKR03: "1789", SKR04: "3840" } as const;
 
+const FORDERUNGEN_VORJAHRE = { SKR03: ["1546"], SKR04: ["1422", "1425"] } as const;
 const DATEV_FORDERUNGEN_VERBINDLICHKEITEN = {
-  SKR03: ["1545", "1546", "1797"],
-  SKR04: ["1420", "1422", "1425", "3860"],
+  SKR03: ["1545", ...FORDERUNGEN_VORJAHRE.SKR03, "1797"],
+  SKR04: ["1420", ...FORDERUNGEN_VORJAHRE.SKR04, "3860"],
 } as const;
+
+/**
+ * Rechnet das Finanzamt eine Erstattung mit einer Zahlung auf, zählt beides in der EÜR (Anleitung 2025, Zeilen 18 und 58).
+ * Erkennbar am Ausgleich zwischen Vorauszahlung und Vorjahren. Die Anrechnung der Sondervorauszahlung und der Abschluss
+ * über „Umsatzsteuer laufendes Jahr“ bleiben außen vor (#2948).
+ */
+export function istUstAufrechnung(kr: Kontenrahmen, zeilen: readonly { account: string }[]): boolean {
+  const vorauszahlung = ACCOUNTS[kr].ustVorauszahlung;
+  const vorjahre: readonly string[] = [STEUER_KONTEN[kr].ustVorjahr, STEUER_KONTEN[kr].ustFruehereJahre, ...FORDERUNGEN_VORJAHRE[kr]];
+  return (
+    zeilen.some((z) => z.account === vorauszahlung) &&
+    zeilen.some((z) => vorjahre.includes(z.account)) &&
+    zeilen.every((z) => z.account === vorauszahlung || vorjahre.includes(z.account))
+  );
+}
 
 /** Vorauszahlungen und Sondervorauszahlung, Jahresabrechnung, Umsatzsteuerforderungen und -verbindlichkeiten. */
 export function ustVerrechnungskonten(kontenrahmen: Kontenrahmen): readonly string[] {

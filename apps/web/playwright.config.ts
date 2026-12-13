@@ -71,6 +71,7 @@ function webServer(durchlauf?: Durchlauf) {
       DOCUMENTS_DIR: `${process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege"}${suffix}`,
       ERIC_DIR: `test-results/e2e-eric${suffix}`,
       HABEN_SCHEDULER: "off",
+      HABEN_CSP: !durchlauf && process.env.E2E_SERVER_COMMAND ? "enforce" : "report-only",
       HABEN_UPDATE_CHECK: "off",
       E2E_BMF_STUB: durchlauf === "belege-steuern-bank" ? "1" : "",
       // muss zu SETUP_CODE in e2e/app.spec.ts passen
@@ -151,6 +152,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "bankverbindungen.spec.ts",
       "barrierefreiheit.spec.ts",
       "bestaetigung.spec.ts",
+      "csp.spec.ts",
       "dateiauswahl.spec.ts",
       "einstellungen-export.spec.ts",
       "handy-felder.spec.ts",
@@ -243,7 +245,7 @@ export default defineConfig({
     // ersten Buchung fest ist, die übrigen, damit app.spec.ts kurz bleibt
     ...durchlaeufe.map((durchlauf) => ({
       name: durchlauf,
-      testMatch: `${durchlauf}.spec.ts`,
+      testMatch: durchlauf === "gmbh" ? [`${durchlauf}.spec.ts`, "csp.spec.ts"] : `${durchlauf}.spec.ts`,
       // Ein Abschnitt beginnt mit dem Abzug seines Durchlaufs (e2e/abzug.ts)
       dependencies: ABZUG_AUS[durchlauf] ? [ABZUG_AUS[durchlauf]] : [],
       use: { ...chromium, baseURL: `http://localhost:${portFuer(durchlauf)}` },

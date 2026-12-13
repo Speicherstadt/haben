@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("E-Mail mit dem PDF aus dem Dokumentenspeicher
   }, 30_000);
 
   it("Angebot: der Anhang der E-Mail ist das festgeschriebene PDF aus dem Dokumentenspeicher", async () => {
-    const draft = await quotes.createQuoteDraft(actor, {
+    const draft = await invoices.createQuoteDraft(actor, {
       contactId,
       issueDate: "2026-09-01",
       validUntil: "2026-09-30",

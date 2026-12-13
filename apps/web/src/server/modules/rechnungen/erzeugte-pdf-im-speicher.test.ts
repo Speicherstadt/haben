@@ -106,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Erzeugte Dokumente im Dokumentenspeicher (Pos
   });
 
   it("Angebot und Mahnung: PDF im Speicher, die Lesefunktion liefert dieselben Bytes", async () => {
-    const angebot = await quotes.createQuoteDraft(actor, {
+    const angebot = await invoices.createQuoteDraft(actor, {
       contactId,
       issueDate: "2026-09-01",
       validUntil: "2026-09-30",

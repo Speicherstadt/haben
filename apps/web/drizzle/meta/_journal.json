@@ -3323,8 +3323,22 @@
     {
       "idx": 474,
       "version": "7",
-      "when": 1797179635505,
-      "tag": "0474_erzeugte_dokumente_im_speicher",
+      "when": 1797104136493,
+      "tag": "0474_freier_lieferschein",
+      "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1797180410601,
+      "tag": "0475_triggerfunktionen_ohne_public",
+      "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1797187879475,
+      "tag": "0476_erzeugte_dokumente_im_speicher",
       "breakpoints": true
     }
   ]
