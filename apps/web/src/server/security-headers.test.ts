@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fileResponse } from "./file-response.ts";
 import {
   FRAME_ANCESTORS,
+  NEVER_FRAMED_HEADERS,
   NO_STORE,
   PERMISSIONS_POLICY,
   ROBOTS_TAG,
@@ -36,14 +37,33 @@ describe("withContentSecurityPolicy", () => {
     if (!erzwingen) expect(antwort.headers.get("content-security-policy")).toBe(FRAME_ANCESTORS);
   });
 
-  it("verbietet für die OAuth-Zustimmung jede Einbettung, auch von derselben Origin (RFC 9700, 4.16)", () => {
-    const html = () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } });
-    const zustimmung = withContentSecurityPolicy(html(), "/oauth/autorisieren", "abc", true);
-    expect(zustimmung.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
-    expect(zustimmung.headers.get("x-frame-options")).toBe("DENY");
-    expect(zustimmung.headers.has("content-security-policy-report-only")).toBe(false);
-    const andere = withContentSecurityPolicy(html(), "/oauth/autorisieren-nicht", "abc", false);
-    expect(andere.headers.get("content-security-policy")).toBe(FRAME_ANCESTORS);
+  it.each([false, true])("verbietet für die OAuth-Zustimmung jede Einbettung samt voller App-CSP (RFC 9700, 4.16, erzwingen: %s)", (erzwingen) => {
+    const erwartetePolicy = [
+      "default-src 'self'",
+      "script-src 'self' 'nonce-testnonce'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ];
+    for (const pathname of ["/oauth/autorisieren", "/OAuth/autorisieren"]) {
+      for (const extraHeaders of [{}, NEVER_FRAMED_HEADERS]) {
+        const html = new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8", ...extraHeaders } });
+        const zustimmung = withContentSecurityPolicy(html, pathname, "testnonce", erzwingen);
+        expect(zustimmung.headers.get("x-frame-options"), pathname).toBe("DENY");
+        const header = erzwingen ? "content-security-policy" : "content-security-policy-report-only";
+        expect(zustimmung.headers.get(header)?.split("; "), pathname).toEqual(expect.arrayContaining(erwartetePolicy));
+        if (erzwingen) expect(zustimmung.headers.has("content-security-policy-report-only"), pathname).toBe(false);
+        else expect(zustimmung.headers.get("content-security-policy"), pathname).toBe("frame-ancestors 'none'");
+      }
+    }
+    const andere = withContentSecurityPolicy(
+      new Response("<!doctype html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }),
+      "/oauth/autorisieren-nicht",
+      "testnonce",
+      erzwingen,
+    );
+    expect(andere.headers.get("content-security-policy")).not.toContain("frame-ancestors 'none'");
     expect(andere.headers.has("x-frame-options")).toBe(false);
   });
 
