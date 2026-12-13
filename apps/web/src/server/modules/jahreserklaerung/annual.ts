@@ -43,7 +43,15 @@ import {
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
-import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
+import {
+  companyIssuesWithField,
+  kleinunternehmerForYear,
+  missingAnnualFields,
+  loadCompany,
+  versteuerungForYear,
+  type Company,
+  type CompanyField,
+} from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import {
@@ -76,6 +84,8 @@ export interface Issue {
   link?: "/einstellungen" | "/anlagen" | "/umsatzsteuer" | "/bank" | "/pauschalen";
   /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
   bereich?: "firma" | "persoenlich";
+  /** Feld der Firmendaten, in das der Link springt */
+  feld?: CompanyField;
   /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
   zeitraum?: string;
 }
@@ -486,15 +496,20 @@ export async function euerYear(year: number): Promise<EuerYear> {
   };
 }
 
-export function euerIssues(company: Company, data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
+/**
+ * Was in den Firmendaten fehlt, als ein Hinweis mit Link in die Firmendaten statt einer Zeile je Feld. `weitere`: Felder,
+ * die nur diese Erklärung braucht (missingAnnualFields).
+ */
+export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
+  return companyIssuesWithField(company, weitere).map(({ text, feld }) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma", feld }));
+}
+
+export function euerIssues(data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
   const issues: Issue[] = [];
   // Zeile 18 und 58 der Anlage EÜR nehmen kein Vorzeichen an: ein negativer Saldo wird umgegliedert (#933, Vorgabe aus #708)
   for (const text of data.ustUmgliederung) issues.push({ tone: "hinweis", text, link: "/bank" });
   // Rückfall: bliebe danach ein negativer Betrag übrig, lehnt ERiC beim Senden ab (#708)
   for (const text of euerVorzeichenMeldungen(data.figures, data.year)) issues.push({ tone: "fehler", text, link: "/bank" });
-  if (!company.einkunftsart || !company.taetigkeit.trim()) {
-    issues.push({ tone: "fehler", text: "Für die Anlage EÜR fehlen Einkunftsart und Art des Betriebs.", link: "/einstellungen", bereich: "firma" });
-  }
   if (data.pendingAssets > 0) {
     issues.push({
       tone: "fehler",
@@ -550,6 +565,7 @@ export function estGewinnIssues(company: Company, euer: EuerYear, year: number, 
       text: "Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört.",
       link: "/einstellungen",
       bereich: "firma",
+      feld: "einkunftsart",
     });
   }
   // Mein ELSTER schreibt Anlagen je Person mit Namen in die Überschrift; daran erkennt die Erweiterung die Anlage
@@ -633,10 +649,8 @@ async function gesendeteEuerWerte(id: string) {
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
-  const base = [
-    ...yearIssues(year, today),
-    ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text: `Firmendaten: ${text}`, link: "/einstellungen", bereich: "firma" })),
-  ];
+  // Eine Zeile für alles, was in den Firmendaten fehlt; die Anlage EÜR nennt dazu Einkunftsart und Art des Betriebs
+  const base = (weitere: CompanyField[] = []) => [...yearIssues(year, today), ...companyDataIssues(company, weitere)];
   const ersetzt = new Set(history.filter((h) => h.kind === "send" && h.ok).map((h) => h.correctsId));
   const sent = (form: AnnualForm) => history.find((h) => h.form === form && h.kind === "send" && h.ok && !ersetzt.has(h.id)) ?? null;
   // Eine außerhalb von Haben abgegebene Erklärung zählt als erledigt und trägt ihren Betrag (Umsatzsteuer: Abschlusszahlung, EÜR: Gewinn)
@@ -673,7 +687,7 @@ export async function annualOverview(year: number, today: string) {
     year,
     ust: {
       ...ust,
-      issues: [...base, ...ustIssues(kleinunternehmer, ust, year, { vermerkt: ustVermerk !== null }), ...abweichungHinweis("ust", ustZeilen, ustVermerk)],
+      issues: [...base(), ...ustIssues(kleinunternehmer, ust, year, { vermerkt: ustVermerk !== null }), ...abweichungHinweis("ust", ustZeilen, ustVermerk)],
       // Kleinunternehmer geben ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG), wie in den Fristen
       geschuldet: !kleinunternehmer || year < 2024,
       sent: sent("ust"),
@@ -683,7 +697,11 @@ export async function annualOverview(year: number, today: string) {
     },
     euer: {
       ...euer,
-      issues: [...base, ...euerIssues(company, euer, { vermerkt: euerVermerk !== null }), ...abweichungHinweis("euer", euerZeilen, euerVermerk)],
+      issues: [
+        ...base(missingAnnualFields(company)),
+        ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
+        ...abweichungHinweis("euer", euerZeilen, euerVermerk),
+      ],
       sent: euerAbgabe,
       iabBerichtigung,
       submitted: euerVermerk,
@@ -791,10 +809,9 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
     throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR ab.`);
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
-  const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(company, data as EuerYear);
-  const issues = [...yearIssues(year, today), ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text })), ...formIssues].filter(
-    (i) => i.tone === "fehler",
-  );
+  const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(data as EuerYear);
+  const firma = companyDataIssues(company, form === "euer" ? missingAnnualFields(company) : []);
+  const issues = [...yearIssues(year, today), ...firma, ...formIssues].filter((i) => i.tone === "fehler");
   if (issues.length > 0) throw new AnnualError(issues.map((i) => i.text).join(" "));
   return { company, data };
 }

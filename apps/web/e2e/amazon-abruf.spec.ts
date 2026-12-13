@@ -4,7 +4,7 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { AMAZON_PORT, databaseUrlFuer } from "./durchlaeufe.ts";
 import { durchlaufSeite, einrichten } from "./einrichtung.ts";
-import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
+import { abgearbeitet, aufgeklappt, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Amazon Datenabruf (#1947) in eigener, leerer Datenbank (Projekt „amazon-abruf“): Zugang unter Verbindungen prüfen und
@@ -130,7 +130,7 @@ const abrufbereich = () => page.getByRole("region", { name: "Automatischer Abruf
 async function karteOeffnen() {
   const details = karte().locator("details");
   if (!(await details.evaluate((element: HTMLDetailsElement) => element.open))) await karte().locator("summary").click();
-  await expect(details).toHaveAttribute("open", "");
+  await aufgeklappt(details);
 }
 /** Menüpunkt „Datei importieren …“ an der Amazon-Zeile: Dialog mit Anleitung, Datei wählen */
 async function dateiAnDerZeile(name: string, dateiname: string, inhalt: string) {

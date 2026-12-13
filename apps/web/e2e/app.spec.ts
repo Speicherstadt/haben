@@ -209,10 +209,10 @@ test("Bank-Anfangsbestand im Einzelunternehmen", async () => {
   await expect(form.getByRole("link", { name: "Bank", exact: true })).toHaveAttribute("href", "/bank");
 });
 
-test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „+ Zeile“ (#2233)", async () => {
+test("Manuelle Buchung: bei 20 Zeilen steht die Grenze statt „Zeile hinzufügen“ (#2233)", async () => {
   await go("/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
-  const zeile = form.getByRole("button", { name: "+ Zeile" });
+  const zeile = form.getByRole("button", { name: "Zeile hinzufügen" });
   const grund = form.getByText("Höchstens 20 Zeilen je Buchung.");
   await expect(grund).toHaveCount(0);
   for (let n = 2; n < 20; n++) await zeile.click();
@@ -1018,9 +1018,13 @@ test("Auftragsarchiv: suchen, Original-PDF nachreichen und unverändert herunter
   await expect(page.getByText("Archivleistung")).toBeVisible();
   await expect(page.getByText("Abgelehnt", { exact: true })).toBeVisible();
   const attempts = page.getByRole("region", { name: "PDF-Abrufprotokoll" });
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
-  await expect(attempts.locator("pre")).toContainText('"status": "300"');
-  await attempts.getByText(/Buchhaltungsversion 1.0/).click();
+  // Je Versuch eine Zeile, der Rohzustand im Dialog (#355)
+  await expect(attempts).toContainText("Buchhaltungsversion 1.0");
+  await attempts.getByRole("button", { name: /^PDF-Abruf vom / }).click();
+  const versuch = page.getByRole("dialog", { name: /^PDF-Abruf vom / });
+  await expect(versuch.locator("pre")).toContainText('"status": "300"');
+  await versuch.getByRole("button", { name: "Schließen" }).click();
+  await expect(versuch).toBeHidden();
   const preview = await browser.newPage();
   await preview.setContent("<h1>Beispielangebot AN-ARCHIV-1</h1><p>Archivkunde GmbH</p><p>Archivleistung: 2 Stück, 100,00 EUR netto, 119,00 EUR brutto</p>");
   const pdf = await preview.pdf({ format: "A4" });
@@ -1182,7 +1186,7 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await warteAufSeite(page);
   await page.getByLabel("Bezeichnung").fill("Büromiete Hafenstraße");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await page.getByLabel("Vertrags- oder Kundennummer (optional)").fill("MV-2026-17");
+  await page.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
   // Eigene Kategorie für Miete (#312): DATEV 4210 bzw. 6310
   await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
   await page.getByLabel("Erster Beleg am").fill(termin);

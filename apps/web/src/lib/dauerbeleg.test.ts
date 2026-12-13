@@ -3,6 +3,7 @@ import { type DauerbelegBetrag, dauerbelegProbleme, dauerbelegSummen, KLEINBETRA
 import { betragszeileAus, betragszeileAusVorlage, kleinbetraegeAus } from "./betragszeile.ts";
 import {
   aendereVorlagenZeile,
+  dauerbelegPlatzhalter,
   anteilMitFlaeche,
   flaechenBetraege,
   formularBetraege,
@@ -515,5 +516,32 @@ describe("Kategorie einer Zeile nach einem Wechsel der Vorlage (#2875)", () => {
   it("ohne Wechsel bleibt die Kategorie der Zeile, wie sie geladen wurde", () => {
     expect(zeilenKategorie("miete", { gewaehlt: "miete", geladen: "miete" })).toBe("miete");
     expect(zeilenKategorie("internet", { gewaehlt: "miete", geladen: "miete" })).toBe("internet");
+  });
+});
+
+describe("Platzhalter am Feld (#355)", () => {
+  it("eine Gruppe Zeitraum mit den Werten des nächsten Termins", () => {
+    expect(dauerbelegPlatzhalter("2027-01-15")).toEqual([
+      {
+        label: "Zeitraum",
+        items: [
+          { key: "monat", label: "Monat", description: "z. B. November", value: "Januar" },
+          { key: "jahr", label: "Jahr", description: "z. B. 2026", value: "2027" },
+          { key: "quartal", label: "Quartal", description: "z. B. Q4", value: "Q1" },
+          { key: "zeitraum", label: "Zeitraum", description: "Monat des Termins, z. B. November 2026", value: "Januar 2027" },
+        ],
+      },
+    ]);
+  });
+
+  it("ohne gültigen Termin nur die Namen", () => {
+    for (const termin of ["", "15.01.2027", "2027-13-45", "2027-02-29"]) {
+      expect(dauerbelegPlatzhalter(termin)[0]!.items.map((item) => [item.key, item.value])).toEqual([
+        ["monat", undefined],
+        ["jahr", undefined],
+        ["quartal", undefined],
+        ["zeitraum", undefined],
+      ]);
+    }
   });
 });

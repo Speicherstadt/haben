@@ -162,35 +162,40 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
   for (const counter of [2, 3]) {
     await page.getByRole("link", { name: "Neue Auftragsbestätigung" }).click();
     await kundeWaehlen(page);
+    // Die Bestellnummer steht eingeklappt unter „Bestellung“ (#355)
+    await editorAbschnittOeffnen(page, "Bestellung");
     await page.getByLabel("Bestellnummer (optional)").fill(`TEST-AUFTRAG-${counter}`);
     await bezeichnungFeld(page, 1).fill("Bausatz Beta");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("25");
     await page.getByRole("button", { name: "Festschreiben" }).click();
     await bestaetigen(page, "Festschreiben");
     await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
-    const row = page.getByRole("row").filter({ hasText: new RegExp(`AB-\\d{4}-00${counter}`) });
-    const file = row.getByRole("link", { name: /PDF herunterladen/ });
+    // Die ganze Zeile führt zur Bestätigung, dort liegt das gespeicherte PDF
+    await page.getByRole("link", { name: new RegExp(`^AB-\\d{4}-00${counter}(?!\\d)`) }).click();
+    await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+    const file = page.getByRole("link", { name: "PDF herunterladen" });
     const response = await page.request.get((await file.getAttribute("href"))!);
     expect(response.ok()).toBe(true);
     expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+    await go("/auftragsbestaetigungen");
   }
   // Suche wie über den anderen Listen: ohne Knopf, mit Zähler und „Filter zurücksetzen“
   const filter = page.getByRole("search", { name: "Auftragsbestätigungen filtern" });
-  const dritte = (await page.getByRole("link", { name: /^AB-\d{4}-003$/ }).textContent())!;
+  const dritte = (await page.getByText(/^AB-\d{4}-003$/).textContent())!;
   await filter.getByRole("searchbox", { name: "Auftragsbestätigungen durchsuchen" }).fill(dritte);
   await expect(filter.getByRole("status")).toHaveText(/^1 von \d+ Auftragsbestätigungen$/);
-  await expect(page.getByRole("link", { name: /^AB-\d{4}-002$/ })).toBeHidden();
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ })).toBeHidden();
   await filter.getByRole("searchbox").fill("gibt-es-nicht");
   await expect(page.getByText("Keine Auftragsbestätigung passt zu „gibt-es-nicht“.")).toBeVisible();
   await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
-  await expect(page.getByRole("link", { name: /^AB-\d{4}-002$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ })).toBeVisible();
 });
 
 test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermenge als Hinweis (#2479)", async () => {
   // axe an Bestätigung, Entwurf und festgeschriebenem Lieferschein, am Desktop und am Handy
   test.slow();
   await go("/auftragsbestaetigungen");
-  await page.getByRole("link", { name: /^AB-\d{4}-001$/ }).click();
+  await page.getByRole("link", { name: /^AB-\d{4}-001(?!\d)/ }).click();
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
   const bestaetigung = new URL(page.url()).pathname;
   const karte = page.getByRole("region", { name: "Lieferscheine" });
@@ -297,14 +302,11 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await nav.getByRole("link", { name: "Lieferscheine", exact: true }).click();
   await page.waitForURL(/\/lieferscheine$/);
   await expect(nav.getByRole("link", { name: "Lieferscheine", exact: true })).toHaveAttribute("aria-current", "page");
-  const tabelle = page.getByRole("table", { name: "Lieferscheine" });
-  const zeile = (name: RegExp | string) => tabelle.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
+  // Jede Zeile ist ein Link auf den Lieferschein, wie bei Rechnungen und Angeboten
+  const liste = page.getByRole("region", { name: "Liste der Lieferscheine" });
+  const zeilen = liste.getByRole("link");
   // Der Entwurf zuerst, dann absteigend nach Nummer
-  await expect(tabelle.getByRole("rowheader")).toHaveText(["Ohne Nummer", /^LS-\d{4}-002$/, /^LS-\d{4}-001$/]);
-  await expect(zeile("Ohne Nummer")).toContainText("Entwurf");
-  await expect(zeile(/^LS-\d{4}-002$/)).toContainText("Storniert");
-  await expect(zeile(/^LS-\d{4}-001$/)).toContainText("Ersetzt");
-  await expect(zeile(/^LS-\d{4}-001$/).getByRole("link", { name: /^AB-\d{4}-001$/ })).toBeVisible();
+  await expect(zeilen).toHaveText([/^–.*AB-\d{4}-001.*Entwurf/, /^LS-\d{4}-002.*Storniert/, /^LS-\d{4}-001.*AB-\d{4}-001.*Ersetzt/]);
 
   const filter = page.getByRole("search", { name: "Lieferscheine filtern" });
   await filter.getByRole("searchbox", { name: "Lieferscheine durchsuchen" }).fill("002");
@@ -312,13 +314,33 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await expect(page).toHaveURL(/[?&]suche=002/);
   // Neu geladen bleibt die Suche aus der Adresse
   await gehe(page, new URL(page.url()).pathname + new URL(page.url()).search);
-  await expect(tabelle.getByRole("rowheader")).toHaveText([/^LS-\d{4}-002$/]);
-  await zeile(/^LS-\d{4}-002$/)
-    .getByRole("link", { name: /^LS-/ })
-    .click();
+  await expect(zeilen).toHaveText([/^LS-\d{4}-002/]);
+  await zeilen.first().click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-002$/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Lieferscheine", exact: true })).toHaveAttribute("aria-current", "page");
+
+  // Ausgeblendet (Einstellungen › Bereiche) entfällt der Knopf an der Bestätigung; vorhandene Lieferscheine bleiben sichtbar
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const lieferscheine = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
+  await expect(lieferscheine).toHaveAccessibleDescription("Blendet auch den Knopf an der Auftragsbestätigung aus");
+  await lieferscheine.uncheck();
+  await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-001(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  const karte = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(karte.getByRole("link", { name: /^Lieferschein LS-\d{4}-001$/ })).toBeVisible();
+  await expect(karte.getByRole("button", { name: "Lieferschein anlegen" })).toHaveCount(0);
+  // Ohne Lieferscheine fehlt die Karte ganz
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^Auftragsbestätigung AB-\d{4}-002$/ })).toBeVisible();
+  await expect(karte).toHaveCount(0);
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  await lieferscheine.check();
+  await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
 });
 
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
@@ -901,6 +923,28 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await expect(block.locator(".line-alternative")).toHaveCount(2);
 });
 
+test("Fristen-Erinnerung: leeres Pflichtfeld meldet sich am Feld, der Fokus steht dort, keine Blase des Browsers", async () => {
+  await go("/einstellungen?bereich=email");
+  const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
+  await zugang.getByLabel("SMTP-Server", { exact: true }).fill("127.0.0.1");
+  await zugang.getByLabel("Benutzername", { exact: true }).fill("max");
+  await zugang.getByLabel("Passwort", { exact: true }).fill("geheim");
+  await zugang.getByLabel("Absender", { exact: true }).fill("rechnung@mustermann.example");
+  const erinnerung = zugang.getByLabel("Erinnerungen an", { exact: true });
+  await zugang.getByRole("button", { name: "Speichern" }).click();
+  await expect(erinnerung).toBeFocused();
+  await expect(erinnerung).toHaveAttribute("aria-invalid", "true");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an fehlt.");
+  await expect(erinnerung).toHaveAttribute("required", "");
+  expect(await zugang.evaluate((f: HTMLFormElement) => f.noValidate)).toBe(true);
+  await expect(zugang.getByRole("status")).toHaveCount(0);
+  // Die Meldung folgt der Eingabe: erst die Form, dann verschwindet sie
+  await erinnerung.fill("max");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an ist ungültig.");
+  await erinnerung.fill("max@mustermann.example");
+  await expect(erinnerung).not.toHaveAttribute("aria-invalid");
+});
+
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
@@ -945,7 +989,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await page.keyboard.press("Escape");
   // Eine weitere Vorlage je Leistung, mit eigenem Hinweis; der leere Betreff nimmt den der Vorgabe
   await sprache.getByRole("radio", { name: "Deutsch" }).check();
-  await vorlagen.getByRole("button", { name: "+ Vorlage hinzufügen" }).click();
+  await vorlagen.getByRole("button", { name: "Vorlage hinzufügen" }).click();
   // Der Vorschlag ist markiert, Tippen ersetzt ihn
   await expect(vorlagen.getByLabel("Name")).toBeFocused();
   await expect(vorlagen.getByLabel("Name")).toHaveValue("Vorlage 1");
@@ -954,7 +998,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByLabel("Name")).toHaveAccessibleDescription(/heißt schon die Vorgabe/);
   await vorlagen.getByLabel("Name").fill("Wartung");
-  await vorlagen.getByLabel("Text").fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
+  await vorlagen.getByLabel("Text", { exact: true }).fill("Guten Tag,\n\nanbei {art} {nummer}. Die nächste Wartung ist im Januar.\n\n{firma}");
   await vorlagen.getByRole("button", { name: "Vorlagen speichern" }).click();
   await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
   // Mit gewählter weiterer Vorlage: keine axe-Verstöße
@@ -1914,7 +1958,7 @@ test("Kopieren mit Fehler im Entwurf: der Fokus steht auf dem Feld mit Fehler, n
 
 test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  const bezeichnung = page.getByLabel("Bezeichnung", { exact: true });
+  const bezeichnung = page.getByLabel("Name der Vorlage", { exact: true });
   await bezeichnung.fill("Wartung Sperre");
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Wartung");
@@ -1936,7 +1980,7 @@ test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalt
 test("Wiederkehrende Rechnung: Kurz nacheinander gespeichert, baut sich das Formular jedes Mal neu auf (#1804)", async () => {
   // Die Vorlage aus dem Test davor
   await kurzNacheinanderSpeichern({
-    feld: page.getByLabel("Bezeichnung", { exact: true }),
+    feld: page.getByLabel("Name der Vorlage", { exact: true }),
     speichern: page.getByRole("button", { name: "Speichern", exact: true }),
     texte: ["Wartung eins", "Wartung zwei", "Wartung drei"],
   });
@@ -1944,9 +1988,9 @@ test("Wiederkehrende Rechnung: Kurz nacheinander gespeichert, baut sich das Form
 
 test("Wiederkehrende Rechnung: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Vorlage aus den Tests davor
-  await fokusNachFehlschlag(page, page.getByLabel("Bezeichnung", { exact: true }));
-  // Die Vorlage gehört nur diesen drei Tests
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await fokusNachFehlschlag(page, page.getByLabel("Name der Vorlage", { exact: true }));
+  // Die Vorlage gehört nur diesen drei Tests; Löschen steht im Menü ⋯ des Kopfs (#355)
+  await editorMenue(page, "Vorlage löschen");
   await bestaetigen(page, "Vorlage löschen");
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend(?:\?.*)?$/);
 });
@@ -1954,16 +1998,16 @@ test("Wiederkehrende Rechnung: Speichern schlägt fehl, der Fokus steht danach w
 test("Wiederkehrende Rechnung: Leistungszeitraum bis zum Rechnungsmonat, die Vorschau nennt das abgelaufene Quartal (#2516)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Nächste Rechnung am").fill("2026-12-31");
-  await page.getByLabel("Intervall").selectOption({ label: "vierteljährlich" });
+  await pickOption(page.getByLabel("Intervall", { exact: true }), "vierteljährlich");
   const zeitraum = page.getByLabel("Leistungszeitraum", { exact: true });
-  await zeitraum.selectOption({ label: "Bis zum Rechnungsmonat (die Monate bis einschließlich Rechnungsmonat)" });
+  await pickOption(zeitraum, "Bis zum Rechnungsmonat");
   await bezeichnungFeld(page, 1).fill("Wartung {quartal} {jahr}");
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 01.10.2026 – 31.12.2026");
   await expect(vorschau.getByRole("listitem").first()).toHaveText("Wartung Q4 2026");
   // Bei Wochen heißt derselbe Modus nach dem Rechnungsdatum und endet an ihm
-  await page.getByLabel("Intervall").selectOption({ label: "alle 2 Wochen" });
-  await expect(zeitraum.locator("option:checked")).toHaveText("Bis zum Rechnungsdatum (die Tage bis einschließlich Rechnungsdatum)");
+  await pickOption(page.getByLabel("Intervall", { exact: true }), "alle 2 Wochen");
+  await expect(zeitraum).toHaveText("Bis zum Rechnungsdatum");
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 18.12.2026 – 31.12.2026");
 });
 
@@ -2496,6 +2540,50 @@ test("Rechnungseditor: Leistungszeitraum steht oben, auch als Pflicht bei einer 
   await entwurfLoeschen();
 });
 
+test("Rechnungseditor: Kunde und Datum stehen nebeneinander, im schmalen Fenster untereinander (#355, #2991)", async () => {
+  const vorher = page.viewportSize()!;
+  const kopf = page.getByRole("region", { name: "Rechnungsdaten", exact: true });
+  const raster = kopf.locator(".editor-kopf-grid");
+  const kunde = kopf.getByRole("combobox", { name: "Kunde", exact: true });
+  const datum = kopf.getByLabel("Rechnungsdatum", { exact: true });
+  // Abstand der Oberkanten: 0 in einer Reihe, sonst steht das Datum unter dem Kunden
+  const versatz = async () => Math.round((await datum.boundingBox())!.y - (await kunde.boundingBox())!.y);
+  try {
+    // Auch mit angehefteter Vorschau ist die Karte über 520 px breit (vorschauAnheften in daten.ts)
+    await go("/rechnungen/neu");
+    await expect(raster).toHaveAttribute("data-breite", "breit");
+    await expect.poll(versatz).toBe(0);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(raster).toHaveAttribute("data-breite", "schmal");
+    await expect.poll(versatz).toBeGreaterThan(0);
+  } finally {
+    await page.setViewportSize(vorher);
+  }
+});
+
+test("Rechnungseditor: Kunde und Datum stehen schon vor der Hydrierung richtig, am Handy untereinander (#2991)", async ({ browser }) => {
+  // Ohne JavaScript zeigt die Seite das HTML vom Server, also den Stand vor der ersten Messung der Kopfkarte
+  const storageState = await page.context().storageState();
+  for (const [width, nebeneinander] of [
+    [375, false],
+    [1440, true],
+  ] as const) {
+    const context = await browser.newContext({ storageState, javaScriptEnabled: false, viewport: { width, height: 800 } });
+    try {
+      const seite = await context.newPage();
+      await seite.goto("/rechnungen/neu");
+      const kopf = seite.getByRole("region", { name: "Rechnungsdaten", exact: true });
+      const kunde = kopf.getByRole("combobox", { name: "Kunde", exact: true });
+      const datum = kopf.getByLabel("Rechnungsdatum", { exact: true });
+      await expect(kunde).toBeVisible();
+      const versatz = Math.round((await datum.boundingBox())!.y - (await kunde.boundingBox())!.y);
+      expect(versatz === 0, `${width} px, Versatz ${versatz}`).toBe(nebeneinander);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("Angebotseditor: Abschnitte und Zahlungsplan stehen zu, der Gesamtrabatt in den Summen, die Überschrift nennt das Gesetzte (#2457, #355)", async () => {
   await go("/angebote/neu");
   for (const name of [...ANGEBOT_ABSCHNITTE, "Zahlungsplan"]) await abschnittOffen(name, false);
@@ -2638,6 +2726,93 @@ test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem 
   await expect(page.getByLabel("Leistung bis", { exact: true })).toBeFocused();
   for (const name of ANGEBOT_ABSCHNITTE) await abschnittOffen(name, false);
   await expect(page).toHaveURL(/\/angebote\/neu$/);
+});
+
+test("Auftragsbestätigungen: lange Wörter in Kunde und externer Referenz brechen in ihrer Zelle um (#3002)", async ({ request }) => {
+  await go("/einstellungen?bereich=ki");
+  const access = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await access.isChecked())) {
+    await access.click();
+    await expect(access).toBeChecked();
+  }
+  const tokens = page.getByRole("region", { name: "API-Tokens" });
+  const form = tokens.getByRole("form", { name: "Neues Token" });
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await form.getByLabel("Name").fill("AB anlegen Review");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("checkbox", { name: /auftragsbestaetigungen:anlegen$/ }).check();
+  await rechte.getByRole("checkbox", { name: /kontakte:schreiben$/ }).check();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const headers = { Authorization: `Bearer ${await tokens.getByLabel(/Token für „AB anlegen Review“/).inputValue()}` };
+  // Ein Wort ohne Trennstelle, breiter als die Spalte Kunde bei 1025 px mit ausgeklappter Navigation
+  const neu = await request.post("/api/v1/kontakte", { headers, data: { name: "Feinmechanikwerkstättengenossenschaft Nord" } });
+  expect(neu.status(), await neu.text()).toBe(201);
+  const kontakt = (await neu.json()) as { id: string };
+  // Shopify Admin API: die ID einer Bestellung als GID, ohne Leerzeichen und ohne Bindestrich
+  const referenz = "gid://shopify/Order/5432109876543";
+  const antwort = await request.post("/api/v1/auftragsbestaetigungen", {
+    headers,
+    data: {
+      externalSource: "shopify",
+      externalId: referenz,
+      contactId: kontakt.id,
+      lines: [{ description: "Bausatz Alpha", quantity: 2000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 }],
+    },
+  });
+  expect(antwort.status(), await antwort.text()).toBe(201);
+  try {
+    // 1025: schmalste Breite ohne die zusammengerückten Spalten des Tablets, Navigation ausgeklappt
+    for (const width of [1440, 1025, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/auftragsbestaetigungen");
+      const zelle = page.getByText(`shopify · ${referenz}`, { exact: true });
+      await expect(zelle).toBeVisible();
+      // Jede Zelle der Zeile hält ihren Text, statt in die nächste Spalte oder über die Karte zu laufen
+      const zeile = page.getByRole("link").filter({ has: zelle });
+      const zuBreit = await zeile.evaluate((e) => [...e.children].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.textContent));
+      expect(zuBreit, `Breite ${width}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Seite rollt bei ${width}`).toBe(true);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
+test("Ausgeblendete Lieferscheine nehmen die leere Karte am Angebot mit (#3002)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Review Bausatz");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const angebotUrl = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("region", { name: /Antwort des Kunden/ })).toContainText("Offen", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Angenommen", exact: true }).click();
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await expect(page.getByText(/^Aus Angebot AN-/)).toBeVisible();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await gehe(page, angebotUrl);
+  const karte = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(karte).toContainText("Noch kein Lieferschein");
+
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const haken = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
+  await haken.uncheck();
+  await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
+  try {
+    await gehe(page, angebotUrl);
+    await expect(page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" })).toBeVisible();
+    await expect(karte).toHaveCount(0);
+  } finally {
+    await gehe(page, "/einstellungen?bereich=bereiche");
+    await haken.check();
+    await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
+  }
 });
 
 test("Keine Fehler im Browser", async () => {

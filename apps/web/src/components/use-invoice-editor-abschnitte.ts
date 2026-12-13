@@ -3,12 +3,10 @@ import { fehlerFelder } from "../lib/format.ts";
 import type { Aufklappen } from "./firma/EinklappAbschnitt.tsx";
 import { ABSCHNITT_ID, abschnitteFuerFelder, type EditorAbschnitt } from "./invoice-editor-abschnitte.ts";
 import type { InvoiceEditorProps } from "./invoice-editor-types.ts";
+import { type Aktion, fokussiereFeld } from "./use-abschnitte.ts";
 
 // Welche eingeklappten Abschnitte des Rechnungs- und Angebotseditors offen stehen (#2457). Der Editor hält den Zustand selbst, damit
 // ein Fehler an einem Feld darin den Abschnitt aufklappen kann.
-
-/** `run` aus useAction: führt die Arbeit aus, zeigt einen Fehler als Meldung und sagt, ob es geklappt hat */
-type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolean>;
 
 /**
  * Ohne `abschnitt` steht das Feld offen im Formular, etwa „Leistung bis“ in den Rechnungsdaten. `feld` ist dann der Pfad
@@ -16,22 +14,14 @@ type Aktion = (work: () => Promise<unknown>, success?: string) => Promise<boolea
  */
 type Fokus = { abschnitt: keyof typeof ABSCHNITT_ID; feld: string } | { abschnitt?: undefined; feld: readonly string[] };
 
-/**
- * Das Feld mit dem Namen des Fehlers (`name`), im Abschnitt sonst dessen erstes Feld. `DatumFeld` schickt den Wert in einem
- * versteckten Feld mit dem Namen; den Fokus nimmt das Textfeld daneben.
- */
+/** Das Feld mit dem Namen des Fehlers (`name`), im Abschnitt sonst dessen erstes Feld */
 function fokussiere({ abschnitt, feld }: Fokus) {
   // Der Gesamtrabatt ist eine Zeile der Summen, die übrigen sind eingeklappte Abschnitte
   const anker = abschnitt ? document.getElementById(ABSCHNITT_ID[abschnitt]) : null;
   const inhalt = abschnitt
     ? (anker?.closest("tr") ?? anker?.closest("section")?.querySelector(".form-section-inhalt"))
     : document.getElementById("invoice-form");
-  const namen = typeof feld === "string" ? [feld] : feld;
-  const benannt = namen.map((name) => inhalt?.querySelector<HTMLElement>(`[name="${name}"]`)).find(Boolean);
-  const sichtbar =
-    benannt instanceof HTMLInputElement && benannt.type === "hidden" ? benannt.parentElement?.querySelector<HTMLElement>("input:not([type=hidden])") : benannt;
-  const erstes = abschnitt ? inhalt?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button[role=combobox]") : null;
-  (sichtbar ?? erstes)?.focus();
+  fokussiereFeld(typeof feld === "string" ? [feld] : feld, inhalt, abschnitt ? inhalt : null);
 }
 
 /**

@@ -16,6 +16,7 @@ import { ComboField } from "./ComboField.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { Select } from "./Select.tsx";
+import { AddButton } from "./AddButton.tsx";
 
 /** Zeile im Formular: Anteil als Text, damit Zwischenstände wie „30,“ stehen bleiben */
 export interface PlanRowState {
@@ -216,12 +217,12 @@ export function PaymentPlanFields({
               Höchstens {PLAN_ROWS_MAX} Zahlungen.
             </p>
           )}
+          {rows.length < PLAN_ROWS_MAX && (
+            <AddButton flush onClick={addRow}>
+              Zahlung hinzufügen
+            </AddButton>
+          )}
           <div className="actions">
-            {rows.length < PLAN_ROWS_MAX && (
-              <button type="button" className="btn btn-dashed" onClick={addRow}>
-                + Zahlung hinzufügen
-              </button>
-            )}
             <button type="button" className="btn" onClick={() => onChange([])}>
               Zahlungsplan entfernen
             </button>
