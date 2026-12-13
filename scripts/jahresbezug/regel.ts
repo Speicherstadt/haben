@@ -32,7 +32,7 @@ type Knoten = {
 
 /** Eine Jahresgrenze am Anfang eines Textes, danach eine Uhrzeit oder kein weiteres Zeichen eines Datums oder Wortes */
 const GRENZE = /^-(01-01|12-31)(?=T|[^\w-]|$)/;
-const SQL_JAHR = /extract\s*\(\s*year\s+from\s+|date_part\s*\(\s*'year'\s*,\s*/gi;
+const SQL_JAHR = /extract\s*\(\s*'?year'?\s+from\s+|date_part\s*\(\s*'year'\s*,\s*/gi;
 const JAHR_AUS_DATUM = new Set(["getFullYear", "getUTCFullYear"]);
 
 const zahl = (knoten: Knoten | undefined, wert: number) => knoten?.type === "Literal" && knoten.value === wert;
@@ -58,6 +58,13 @@ function sqlStellen(text: string, start: number, folgt?: { ausdruck: string; res
   });
 }
 
+/** Text eines Strings oder eines Templates ohne Ausdruck, sonst undefined */
+function festerText(knoten: Knoten | undefined): string | undefined {
+  if (knoten?.type === "Literal") return typeof knoten.value === "string" ? knoten.value : undefined;
+  if (knoten?.type === "TemplateLiteral" && knoten.expressions?.length === 0) return knoten.quasis?.[0]?.value.raw;
+  return undefined;
+}
+
 /** Ohne lesbaren Code fände die Prüfung zu wenig; sie bricht deshalb ab */
 function programm(datei: string, code: string) {
   const { program, errors } = parseSync(datei, code);
@@ -80,7 +87,8 @@ export function jahresStellen(code: string, datei = "stelle.tsx"): Fund[] {
     BinaryExpression: (node) => {
       const knoten = node as unknown as Knoten;
       const rechts = knoten.right;
-      if (knoten.operator !== "+" || rechts?.type !== "Literal" || typeof rechts.value !== "string" || !GRENZE.test(rechts.value)) return;
+      const text = festerText(rechts);
+      if (knoten.operator !== "+" || !rechts || text === undefined || !GRENZE.test(text)) return;
       erfasst.add(rechts.start);
       funde.push({ pos: knoten.start, stelle: quelle(knoten) });
     },
