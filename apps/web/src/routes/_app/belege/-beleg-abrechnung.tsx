@@ -1,5 +1,6 @@
-import { formatEuro } from "@haben/core";
-import { Icon } from "../../../components/Icon.tsx";
+import { formatEuro, parseEuro } from "@haben/core";
+import { Icon, type IconName } from "../../../components/Icon.tsx";
+import { abrechnungProben, type ProbeStand } from "./-beleg-abgleich.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 /*
@@ -83,42 +84,64 @@ export function KostenZeile({ f }: { f: DocumentFormState }) {
   );
 }
 
+/** Ein Kasten der Proben: grün, rot oder neutral, solange noch nichts zu vergleichen ist */
+const KASTEN: Record<ProbeStand, { klasse: string; zeichen: IconName }> = {
+  stimmt: { klasse: "banner banner-ok", zeichen: "check" },
+  "weicht ab": { klasse: "banner", zeichen: "alert" },
+  offen: { klasse: "banner banner-info", zeichen: "info" },
+};
+
 /**
  * Die zwei Proben als Meldung: die Positionen gegen die Kosten des Zeitraums, der Betrag gegen den Saldo. Getrennt, weil
  * „zu viel verteilt“ allein offenließ, wogegen geprüft wurde — und weil der Betrag nicht auf die Kostensumme gehört.
+ * Farbe und Satz folgen dem Stand aus `abrechnungProben`, demselben, den der Live-Status ansagt. Der ausführliche Satz der
+ * Feldprüfung ersetzt nur den knappen, sobald sie ihn zeigt: Vorher hing der Kasten allein an ihr, stand deshalb vor dem
+ * ersten Druck grün und nannte im grünen Satz die Kostensumme statt der Summe der Positionen (Befund B2).
  */
 export function AbrechnungProben({ f }: { f: DocumentFormState }) {
-  const { abrechnung, error, readOnly } = f;
-  if (!abrechnung) return null;
-  const kosten = error("rest");
-  const betrag = error("abrechnung");
-  const hinweis = (text: string | undefined, satz: string) => (text ? `${text} Beim Buchen hält Haben hier an.` : satz);
+  const { abrechnung, error, readOnly, gross, gesamt } = f;
+  const proben = abrechnungProben(f);
+  if (!abrechnung || !proben) return null;
+  // In den Zweigen „stimmt“ und „weicht ab“ stehen die Zahlen; „offen“ heißt gerade, dass eine davon fehlt
+  const positionen = gross === null ? "" : formatEuro(gross);
+  const eingetragenCents = parseEuro(gesamt);
+  const eingetragen = eingetragenCents === null ? "" : formatEuro(eingetragenCents);
+  const saldo = abrechnung.saldo === null ? "" : formatEuro(abrechnung.saldo);
+  let kostenSatz: string;
+  if (proben.kosten === "stimmt") {
+    kostenSatz = readOnly ? `Der Beleg nennt ${formatEuro(abrechnung.kostensumme)} Kosten.` : `Die Positionen ergeben ${positionen} wie der Beleg.`;
+  } else {
+    kostenSatz = `Die Positionen ergeben ${positionen}, die Kosten des Zeitraums ${formatEuro(abrechnung.kostensumme)}.`;
+  }
+  let betragSatz: string;
+  if (proben.betrag === "stimmt") {
+    betragSatz = `Der Betrag ist der Saldo von ${saldo}.`;
+  } else if (proben.betrag === "weicht ab") {
+    betragSatz = `Der Betrag ist ${eingetragen}, der Saldo laut Abrechnung ${saldo}.`;
+  } else if (abrechnung.saldo === null) {
+    betragSatz = `Der Beleg nennt keinen Saldo; die Differenz beträgt ${formatEuro(Math.abs(abrechnung.betrag))}.`;
+  } else {
+    betragSatz = `Der Saldo laut Abrechnung ist ${saldo}.`;
+  }
+  const satz = (ausFeld: string | undefined, knapp: string) => (ausFeld ? `${ausFeld} Beim Buchen hält Haben hier an.` : knapp);
   return (
     <>
-      <div id="beleg-rest" className={kosten ? "banner" : "banner banner-ok"}>
-        <Icon name={kosten ? "alert" : "check"} size={16} />
-        <span>
-          <strong>Kosten des Zeitraums</strong>
-          <br />
-          {hinweis(
-            kosten,
-            readOnly
-              ? `Der Beleg nennt ${formatEuro(abrechnung.kostensumme)} Kosten.`
-              : `Die Positionen ergeben ${formatEuro(abrechnung.kostensumme)} wie der Beleg.`,
-          )}
-        </span>
-      </div>
-      <div id="beleg-abrechnung" className={betrag ? "banner" : "banner banner-ok"}>
-        <Icon name={betrag ? "alert" : "check"} size={16} />
+      {proben.kosten === "offen" ? null : (
+        <div id="beleg-rest" className={KASTEN[proben.kosten].klasse}>
+          <Icon name={KASTEN[proben.kosten].zeichen} size={16} />
+          <span>
+            <strong>Kosten des Zeitraums</strong>
+            <br />
+            {satz(error("rest"), kostenSatz)}
+          </span>
+        </div>
+      )}
+      <div id="beleg-abrechnung" className={KASTEN[proben.betrag].klasse}>
+        <Icon name={KASTEN[proben.betrag].zeichen} size={16} />
         <span>
           <strong>Betrag laut Abrechnung</strong>
           <br />
-          {hinweis(
-            betrag,
-            abrechnung.saldo === null
-              ? `Der Beleg nennt keinen Saldo; die Differenz beträgt ${formatEuro(Math.abs(abrechnung.betrag))}.`
-              : `Der Betrag ist der Saldo von ${formatEuro(abrechnung.saldo)}.`,
-          )}
+          {satz(error("abrechnung"), betragSatz)}
         </span>
       </div>
     </>

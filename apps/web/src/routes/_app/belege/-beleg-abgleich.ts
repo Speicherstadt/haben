@@ -13,15 +13,35 @@ import type { DocumentFormState } from "./-beleg-zustand.ts";
 export const saetzeOhnePositionMitBetrag = (f: DocumentFormState) =>
   saetzeOhnePosition(f, Boolean(f.reverseCharge)).filter((satz) => f.steuerLautBeleg[satz]?.trim());
 
+/** Der Stand einer Probe: „stimmt“, „weicht ab“ oder „offen“, solange sich nichts rechnen lässt */
+export type ProbeStand = "stimmt" | "weicht ab" | "offen";
+
+/**
+ * Die zwei Proben einer Abrechnung (#3005): die Positionen gegen die Kosten des Zeitraums, der Betrag gegen den Saldo.
+ * Kasten und Live-Status lesen beide diesen Stand. Vorher las der Kasten die Feldprüfung, die vor dem ersten Druck auf
+ * „Speichern“ zu jedem Feld schweigt — er stand deshalb grün, während der Status schon „weicht ab“ sagte (Befund B2).
+ */
+export function abrechnungProben(f: Pick<DocumentFormState, "abrechnung" | "rest" | "restBetrag">): { kosten: ProbeStand; betrag: ProbeStand } | null {
+  const { abrechnung, rest, restBetrag } = f;
+  if (!abrechnung) return null;
+  return {
+    // Ohne rechnende Positionen (etwa ein unlesbarer Betrag) steht keine Probe
+    kosten: rest === null ? "offen" : rest === 0 ? "stimmt" : "weicht ab",
+    // Ohne Saldo im Beleg gibt es keine zweite Probe, ohne Betrag im Feld noch nichts zu vergleichen
+    betrag: abrechnung.saldo === null || restBetrag === null ? "offen" : restBetrag === 0 ? "stimmt" : "weicht ab",
+  };
+}
+
 /** Zustand des Abgleichs für den Live-Bereich, ohne Betrag; leer, solange nichts zu vergleichen ist */
 export function abgleichZustand(f: DocumentFormState): string {
-  const { rest, restBetrag, abrechnung, gesamt, error, saetze } = f;
+  const { rest, gesamt, error, saetze } = f;
   const fehler = error("gesamt");
   if (fehler) return fehler;
-  // Abrechnung über einen Zeitraum (#3005): Kosten und Betrag, getrennt angesagt
-  if (abrechnung) {
-    if (rest === null || rest === undefined) return "";
-    return rest === 0 && (restBetrag === null || restBetrag === 0)
+  // Abrechnung über einen Zeitraum (#3005): Kosten und Betrag, getrennt angesagt — aus demselben Stand wie die Kästen
+  const proben = abrechnungProben(f);
+  if (proben) {
+    if (proben.kosten === "offen" || proben.betrag === "offen") return "";
+    return proben.kosten === "stimmt" && proben.betrag === "stimmt"
       ? "Kosten und Betrag stimmen mit der Abrechnung"
       : "Die Kosten oder der Betrag weichen von der Abrechnung ab";
   }
