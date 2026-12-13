@@ -251,7 +251,7 @@ $$;
 -- CREATE FUNCTION für eine Dokumentfunktion aus einer Beschreibung der Art (Beispiele unten und in docs/entwicklung.md,
 -- Migrationen): tabelle, spalten oder ohne, teile (Kindtabellen mit Spalte zum Datensatz und Reihenfolge), zusatz (Teile
 -- als SQL-Ausdruck mit $1 für die Zeile). Ohne legacy (ab Format 1) ist die Zeile das Dokument, die Kindzeilen stehen als
--- Liste unter dem Namen ihrer Tabelle; NULL, wenn es die Zeile nicht gibt. Mit legacy die Form von haben_seal_digest für
+-- Liste unter dem Namen ihrer Tabelle ohne Schema, wie haben_seal_format ihn in new_fields festhält (Review #3096); NULL, wenn es die Zeile nicht gibt. Mit legacy die Form von haben_seal_digest für
 -- Format 0: jeder Teil unter seinem Namen, auch ohne die Zeile. Die Funktion nennt jede Spalte einzeln und liest ihren
 -- Parameter als $1 (unter seinem Namen hätte eine gleichnamige Spalte Vorrang); BEGIN ATOMIC bindet sie an Tabellen und
 -- Spalten, sie folgt dem Umbenennen, und Postgres lehnt es ab, eine Spalte, die sie liest, zu löschen oder im Typ zu ändern.
@@ -265,7 +265,7 @@ DECLARE
 BEGIN
   FOR teil IN SELECT e FROM jsonb_array_elements(coalesce(spec -> 'teile', '[]'::jsonb)) AS e LOOP
     teile := teile || format(', %L, (SELECT coalesce(jsonb_agg(%s ORDER BY %s), ''[]''::jsonb) FROM %s c WHERE c.%I = %s)',
-      teil ->> 'tabelle', haben_seal_fields((teil ->> 'tabelle')::regclass, 'c', teil),
+      (SELECT k.relname FROM pg_class k WHERE k.oid = (teil ->> 'tabelle')::regclass), haben_seal_fields((teil ->> 'tabelle')::regclass, 'c', teil),
       (SELECT string_agg(format('c.%I', o), ', ') FROM jsonb_array_elements_text(teil -> 'reihenfolge') AS o),
       (teil ->> 'tabelle')::regclass, teil ->> 'fk', CASE WHEN legacy THEN '$1' ELSE 't.id' END);
   END LOOP;
@@ -383,7 +383,8 @@ BEGIN
         FROM seals s WHERE s.table_name = kind ORDER BY s.id DESC LIMIT 1;
       IF probe IS NOT NULL THEN
         FOR e IN SELECT x FROM jsonb_array_elements(neu) AS x LOOP
-          IF (e ? 'teil' AND jsonb_typeof(probe -> (e ->> 'teil')) NOT IN ('array', 'object'))
+          -- Fehlt ein Schlüssel, ist jsonb_typeof NULL: auch das ist ein Abbruch (Review #3096)
+          IF (e ? 'teil' AND coalesce(jsonb_typeof(probe -> (e ->> 'teil')), 'fehlt') NOT IN ('array', 'object'))
              OR (e ? 'feld' AND NOT e ? 'teil' AND NOT probe ? (e ->> 'feld'))
              OR (e ? 'feld' AND e ? 'teil' AND jsonb_typeof(probe -> (e ->> 'teil')) = 'object' AND NOT (probe -> (e ->> 'teil')) ? (e ->> 'feld'))
              OR (e ? 'feld' AND e ? 'teil' AND jsonb_typeof(probe -> (e ->> 'teil')) = 'array'
@@ -622,7 +623,10 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
   SELECT DISTINCT 'siegel'::text, kind, s.row_id::text, NULL::bigint, b.befund
     FROM seals s
     JOIN seal_formats l ON l.table_name = kind AND l.format > nr AND jsonb_array_length(l.new_fields) > 0
-   CROSS JOIN LATERAL (SELECT haben_seal_build(l.builder, s.row_id) AS doc) z
+   -- Fehlt die Dokumentfunktion des späteren Formats, meldet das dessen eigener Durchlauf; die übrigen Siegel prüft die
+   -- Prüfung weiter (Review #3096)
+   CROSS JOIN LATERAL (SELECT CASE WHEN to_regprocedure(format('public.%I(uuid)', l.builder)) IS NOT NULL
+                                   THEN haben_seal_build(l.builder, s.row_id) END AS doc) z
    CROSS JOIN LATERAL jsonb_array_elements(l.new_fields) AS e(e)
    CROSS JOIN LATERAL (
      SELECT format('Zeile in %s eingefügt, die das Siegel nicht abdeckt', e.e ->> 'teil') AS befund
