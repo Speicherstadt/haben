@@ -41,8 +41,8 @@ const monatsSatz = "führt dieses Blatt bei tatsächlichen Kosten nicht";
 describe("Jahresaufstellung Arbeitszimmer", () => {
   // Rotbeweis (a): zwei Flächen in einem Jahr ergeben zwei Abschnitte, jeder mit erstem und letztem Monat
   it("führt je Fläche einen Abschnitt von der ersten bis zur letzten Buchung", () => {
-    // N1 (#3000): ohne Pauschale im selben Jahr. Diesen Zustand sperrt Haben bei der Übermittlung
-    // (`arbeitszimmerIssues`), er ist also nicht der Normalfall des Blattes; den gemischten Fall trägt N16.
+    // N1 (#3000): nur Belege, keine Pauschale im selben Jahr. Den gemischten Fall — Pauschale und Belege in einem Jahr —
+    // sperrt die Jahreserklärung (`arbeitszimmerIssues`); er kommt auf dem Blatt nicht vor und hat deshalb keinen Test.
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       kosten: [
@@ -247,21 +247,31 @@ describe("Zahlenfälle der Jahresaufstellung (N1, N2, N4, N5, N7)", () => {
   });
 
   /*
-   * N4: zwei Flächen sind zwei Abschnitte mit eigener Summe. #3000 hat den Zuschnitt gedreht: Die Zeiträume kommen aus
-   * den Belegen (je Fläche erste bis letzte Buchung), nicht aus den Monaten der Pauschale.
+   * N4, der Hauptfall (#3000): nur Belege, zwei Flächen in einem Jahr. Den gemischten Fall — Pauschale und Belege im
+   * selben Jahr — sperrt die Jahreserklärung (`arbeitszimmerIssues`), er kommt auf dem Blatt nicht vor. Jede Fläche
+   * ergibt einen Abschnitt vom ersten bis zum letzten Monat ihrer Buchungen, jeder mit eigener Summe.
    */
-  it("N4: führt zwei Flächen als zwei Abschnitte mit eigener Summe", () => {
+  it("N4: führt zwei Flächen im Jahr als zwei Abschnitte mit erstem und letztem Monat und eigener Summe", () => {
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       kosten: [
-        kostenzeile({ datum: "2026-03-31", netto: 120_000, steuer: 0, betrieblich: 120_000, privat: 0 }),
-        kostenzeile({ datum: "2026-11-30", netto: 120_000, steuer: 0, betrieblich: 120_000, privat: 0, flaeche: zimmerHinten }),
+        // Die Fläche vorne (16 von 48 qm) von Januar bis März …
+        kostenzeile({ beleg: "MB-4a", datum: "2026-01-31", netto: 30_000, steuer: 5_700, betrieblich: 10_002, privat: 19_998 }),
+        kostenzeile({ beleg: "MB-4b", datum: "2026-03-31", netto: 12_000, steuer: 2_280, betrieblich: 4_000, privat: 8_000 }),
+        // … die Fläche hinten (20 von 48 qm) von September bis Dezember
+        kostenzeile({ beleg: "MB-4c", datum: "2026-09-30", netto: 24_000, steuer: 4_560, betrieblich: 10_000, privat: 14_000, flaeche: zimmerHinten }),
+        kostenzeile({ beleg: "MB-4d", datum: "2026-12-31", netto: 24_000, steuer: 4_560, betrieblich: 10_000, privat: 14_000, flaeche: zimmerHinten }),
       ],
       pauschale: null,
     });
-    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["März · 16,00 von 48,00 qm", "November · 20,00 von 48,00 qm"]);
-    expect(a.zeitraeume.map((z) => z.zeilen.length)).toEqual([1, 1]);
-    expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([120_000, 120_000]);
+    // Zwei Abschnitte, je erster und letzter Monat der eigenen Buchungen, dazu die Fläche
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar bis März · 16,00 von 48,00 qm", "September bis Dezember · 20,00 von 48,00 qm"]);
+    expect(a.zeitraeume.map((z) => z.zeilen.length)).toEqual([2, 2]);
+    // Je eigene Summe: 14.002 + 20.000 wären 34.002, die Summe über beide Flächen steht nirgends
+    expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([14_002, 20_000]);
+    expect(a.zeitraeume.map((z) => z.summePrivat)).toEqual([27_998, 28_000]);
+    // Nur Belege, also kein Pauschalenblock in diesem Jahr
+    expect(a.pauschale).toBeNull();
   });
 
   // N5: die Stornozeile kommt mit negativem Netto, Steuer und betrieblichem Anteil an, so wie der Server sie liefert
@@ -311,11 +321,11 @@ describe("Zahlenfälle der Jahresaufstellung (N1, N2, N4, N5, N7)", () => {
 });
 
 /*
- * Zweite Runde der Zahlenprobe (#2934, #3000): N8, N9, N10, N11, N14 und N16 als festgeschriebene Erwartungen, dazu die
+ * Zweite Runde der Zahlenprobe (#2934, #3000): N8, N9, N10, N11 und N14 als festgeschriebene Erwartungen, dazu die
  * zwei Randbefunde B1 (Buchungsdatum außerhalb des Jahres) und B2 (Pauschale über 0,00 €). Alle Beträge, Flächen und
  * Belege sind erfunden und rund; die Zahlen sind gemessen, nicht aus anderen Werten des Tests abgeleitet.
  */
-describe("Zahlenfälle der Jahresaufstellung, zweite Runde (N8–N16)", () => {
+describe("Zahlenfälle der Jahresaufstellung, zweite Runde (N8–N14)", () => {
   // N8: 1 von 3 qm sind 33,3333 % betrieblich; das Blatt trägt den aufgerundeten Satz
   it("N8: rundet 1 von 3 qm auf 33,34 % betrieblich auf", () => {
     const a = arbeitszimmerAufstellung({
@@ -397,24 +407,6 @@ describe("Zahlenfälle der Jahresaufstellung, zweite Runde (N8–N16)", () => {
     expect(b.summePrivat).toBe(1);
   });
 
-  // N16: Pauschale 1.260,00 € und eine Kostenzeile im selben Jahr stehen getrennt (§ 4 Abs. 5 Satz 1 Nr. 6b Satz 3 EStG)
-  it("N16: zeigt Pauschale und Kosten im selben Jahr getrennt, ohne Feld über beide Wege", () => {
-    const monate12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-    const a = arbeitszimmerAufstellung({
-      jahr: 2026,
-      kosten: [zeile()],
-      pauschale: { betrag: 126_000, monate: monate12 },
-    });
-    expect(a.zeitraeume).toHaveLength(1);
-    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(33_340);
-    expect(a.pauschale).toMatchObject({ betrag: 126_000, monate: monate12 });
-    // Kein Block und kein Feld addiert 33.340 + 126.000
-    expect(a.zeitraeume.some((z) => z.summeBetrieblich === 159_340)).toBe(false);
-    const schluessel = [...Object.keys(a), ...a.zeitraeume.flatMap((z) => Object.keys(z))];
-    expect(schluessel.filter((k) => /gesamt|zusammen/i.test(k))).toEqual([]);
-    expect(Object.values(a).filter((v) => typeof v === "number")).toEqual([]);
-  });
-
   // B1/N13: Ein Buchungsdatum im Folgejahr ist kein Januar-Aufwand des Jahres
   it("B1/N13: hält ein Buchungsdatum außerhalb des Jahres aus dessen Abschnitten heraus", () => {
     const a = arbeitszimmerAufstellung({
@@ -453,10 +445,11 @@ describe("Zahlenfälle der Jahresaufstellung, zweite Runde (N8–N16)", () => {
     // Kein Paragrafzitat und keine 1.260 € auf einem Blatt, das nichts gebucht hat
     expect(JSON.stringify(a)).not.toContain("1.260");
     expect(a.hinweise.some((h) => h.includes("keine Jahrespauschale"))).toBe(true);
-    // Auch nach einem Storno (Betrag 0, Monate gebucht) steht keine Nullzeile auf dem Blatt
+    // Auch nach einem Storno der Pauschale (Betrag 0, Monate gebucht) steht keine Nullzeile auf dem Blatt; Belege im
+    // selben Jahr gibt es hier nicht — diesen Zustand sperrt die Jahreserklärung (`arbeitszimmerIssues`)
     const storniert = arbeitszimmerAufstellung({
       jahr: 2026,
-      kosten: [zeile()],
+      kosten: [],
       pauschale: { betrag: 0, monate: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
     });
     expect(storniert.pauschale).toBeNull();

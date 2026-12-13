@@ -23,6 +23,8 @@ function pdfText(pdf: Uint8Array): string {
 }
 
 const flaeche = { arbeitszimmer: 16, wohnung: 48, prozent: 3_334 };
+/** Das Zimmer nach dem Umzug: 20 von 48 qm, 41,67 % betrieblich (aufgerundet) */
+const zimmerHinten = { arbeitszimmer: 20, wohnung: 48, prozent: 4_167 };
 
 function zeile(over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzeile {
   return {
@@ -40,28 +42,49 @@ function zeile(over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzei
   };
 }
 
+/*
+ * Der Hauptfall des Blattes (#3000): nur Belege, zwei Flächen in einem Jahr — vor und nach einem Umzug. Den gemischten
+ * Fall, Pauschale und Belege im selben Jahr, sperrt die Jahreserklärung (`arbeitszimmerIssues` in
+ * `apps/web/src/server/modules/jahreserklaerung/arbeitszimmer-hinweise.ts`); er kommt auf dem Blatt nicht vor und hat
+ * deshalb auch hier keinen Fall.
+ */
 const aufstellung = () =>
   arbeitszimmerAufstellung({
     jahr: 2026,
-    kosten: [zeile(), zeile({ datum: "2026-03-10", betrieblich: 12_000, privat: 36_000, bezeichnung: "Abschlag März" })],
-    pauschale: { betrag: 63_000, monate: [1, 2, 3, 4, 5, 6] },
+    kosten: [
+      // Fläche vorne (16 von 48 qm): Februar und März
+      zeile(),
+      zeile({ datum: "2026-03-10", betrieblich: 12_000, privat: 36_000, bezeichnung: "Abschlag März" }),
+      // Fläche hinten (20 von 48 qm): September und Dezember
+      zeile({ beleg: "MB-2", datum: "2026-09-10", flaeche: zimmerHinten, betrieblich: 10_000, privat: 14_000, bezeichnung: "Miete ab September" }),
+      zeile({ beleg: "MB-3", datum: "2026-12-10", flaeche: zimmerHinten, betrieblich: 10_000, privat: 14_000, bezeichnung: "Miete Dezember" }),
+    ],
+    pauschale: null,
   });
 
 describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
-  it("formatiert Fläche je Zeile, Summen und die Pauschale aus den gelieferten Zahlen", () => {
+  it("formatiert Fläche je Zeile und die Summe je Abschnitt aus den gelieferten Zahlen", () => {
     const d = arbeitszimmerAufstellungPdfData(aufstellung(), "Testfirma", "2026-12-31");
+    // Erster Abschnitt: Februar bis März auf der Fläche vorne, eigene Summe
+    expect(d.bloecke[0]!.titel).toBe("Februar bis März · 16,00 von 48,00 qm");
     expect(d.bloecke[0]!.zeilen[0]!.flaeche).toBe("16,00 von 48,00 qm");
     expect(d.bloecke[0]!.zeilen[0]!.prozent).toBe("33,34 %");
     expect(d.bloecke[0]!.summeBetrieblich).toBe("453,40");
     expect(d.bloecke[0]!.summePrivat).toBe("1.026,60");
     expect(d.bloecke[0]!.zeilen[0]!.vermerk).toBe("4288 · E6003101 · 333,40 € netto · 63,35 € USt");
+    // Zweiter Abschnitt: September bis Dezember auf der Fläche hinten, mit der eigenen Summe
+    expect(d.bloecke[1]!.titel).toBe("September bis Dezember · 20,00 von 48,00 qm");
+    expect(d.bloecke[1]!.zeilen[0]!.flaeche).toBe("20,00 von 48,00 qm");
+    expect(d.bloecke[1]!.zeilen[0]!.prozent).toBe("41,67 %");
+    expect(d.bloecke[1]!.summeBetrieblich).toBe("200,00");
+    expect(d.bloecke[1]!.summePrivat).toBe("280,00");
     expect(d.unterzeile).toContain("Die USt ist die Umsatzsteuer der Position, nicht der abziehbare Teil (§ 15 Abs. 4 UStG)");
-    expect(d.pauschale?.betrag).toBe("630,00");
-    expect(d.pauschale?.monate).toBe("1, 2, 3, 4, 5, 6");
+    // Zwei Abschnitte, sonst nichts: kein Block über beide Flächen
+    expect(d.bloecke).toHaveLength(2);
     expect(d.erstellt).toBe("Erstellt am 31.12.2026");
   });
 
-  it("erzeugt ein PDF/A mit Text, in dem die Zeiträume und ihre Summen stehen", async () => {
+  it("erzeugt ein PDF/A mit Text, in dem beide Abschnitte und ihre Summen stehen", async () => {
     const pdf = buildArbeitszimmerAufstellungPdf(aufstellung(), "Testfirma", "2026-12-31");
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
     expect(pdf.byteLength).toBeGreaterThan(1_000);
@@ -71,26 +94,32 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     expect(doc.getPageCount()).toBe(1);
 
     const text = pdfText(pdf);
+    // Der Umbruch einer Tabellenzelle darf die Zusicherung nicht reißen: über den zusammengefassten Text prüfen
+    const flach = text.replace(/\s+/g, " ");
     expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2026");
-    // Der Abschnitt kommt aus den Belegen: Februar und März 2026, eine Fläche (#3000)
-    expect(text).toContain("Februar bis März");
-    expect(text).toContain("Summe Februar bis März");
+    // Die Abschnitte kommen aus den Belegen: je Fläche erster und letzter Monat, zwei Flächen (#3000)
+    expect(flach).toContain("Zeitraum Februar bis März · 16,00 von 48,00 qm");
+    expect(flach).toContain("Summe Februar bis März · 16,00 von 48,00 qm");
+    expect(flach).toContain("Zeitraum September bis Dezember · 20,00 von 48,00 qm");
+    expect(flach).toContain("Summe September bis Dezember · 20,00 von 48,00 qm");
     expect(text).toContain("453,40");
     expect(text).toContain("1.026,60");
-    expect(text).toContain("16,00 von 48,00 qm");
-    expect(text).toContain("630,00");
+    expect(text).toContain("200,00");
+    expect(text).toContain("280,00");
     expect(text).toContain("E6003101");
-    // Die zwei Wege stehen nie addiert da: 453,40 + 630,00 = 1.083,40 gibt es auf dem Blatt nicht
-    expect(text).not.toContain("1.083,40");
+    // Jeder Abschnitt trägt seine eigene Summe: eine Summe über beide Flächen gibt es nicht
+    expect(text).not.toContain("653,40");
+    expect(text).not.toContain("1.306,60");
   });
 
   // N3 (#3000): Die Pauschale steht auf dem Blatt, wie sie gebucht ist; 1.260 € und 105 € stehen nur im Gesetzeszitat
   it("N3: zeigt die gebuchte Pauschale und rechnet 1.260 € und 105 € nicht nach", async () => {
+    // Nur die Pauschale, keine Belege im selben Jahr: den gemischten Zustand sperrt die Jahreserklärung.
     // Neun gebuchte Monate, gebucht sind 1.050,00 € — nach der Regel wären es 9 × 105,00 € = 945,00 €. Genau diese
     // Abweichung zeigt, dass das Blatt den gebuchten Betrag nimmt und nicht den Satz nachrechnet.
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
-      kosten: [zeile()],
+      kosten: [],
       pauschale: { betrag: 105_000, monate: [1, 2, 3, 4, 5, 6, 10, 11, 12] },
     });
     const d = arbeitszimmerAufstellungPdfData(a, "Testfirma", "2026-12-31");
