@@ -1594,6 +1594,8 @@ test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen o
   const context = await browser.newContext({ storageState: await page.context().storageState() });
   const axePage = await context.newPage();
   await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
+  // Erst nach der Hydrierung wählen, damit der neue Kontext die Dateiauswahl behält.
+  await warteAufHydrierung(axePage);
   await axePage.getByLabel("CSV-Datei").setInputFiles(datei);
   await axePage.getByRole("button", { name: "Vorschau" }).click();
   await expect(axePage.getByRole("radio", { name: "Neu anlegen" }).first()).toBeVisible();
