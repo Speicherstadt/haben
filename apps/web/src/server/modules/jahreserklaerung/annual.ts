@@ -36,7 +36,8 @@ import { euerIssues } from "./euer-hinweise.ts";
 import type { AnnualForm, AnnualSubmitOptions, EuerYear } from "./typen.ts";
 import { ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
 
-// Bleiben aus annual.ts importierbar: index.ts, mein-elster.ts und Tests greifen über diese Datei darauf zu
+// Bleiben aus annual.ts importierbar: index.ts und mein-elster.ts, deren Importzeilen #3000 und #2978 berühren, und Tests,
+// die das Modul als Ganzes laden (await import("./annual.ts"))
 export { loadAnnualProtocol } from "./abgaben.ts";
 export { companyDataIssues } from "./erklaerung-hinweise.ts";
 export { annualXml } from "./erklaerung-xml.ts";
