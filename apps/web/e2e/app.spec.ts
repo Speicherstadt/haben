@@ -1,6 +1,5 @@
 import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
-import { betragFeld, kopfAktion, nachweisWaehlen, satzWaehlen, summen } from "./dauerbeleg.ts";
-import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { betragFeld, kopfAktion, nachweisWaehlen, summen } from "./dauerbeleg.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { pruefsumme, type Sollbestand } from "@speicherstadt/gobd-kern/sperren";
 import AxeBuilder from "@axe-core/playwright";
@@ -1265,14 +1264,14 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
     .setInputFiles([{ name: "mietvertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Mietvertrag Hafenstrasse 5"])) }]);
   // Ohne Steuerausweis gibt es keine Vorsteuer; der Vertrag weist sie hier aus (Option nach § 9 UStG)
   await expect(page.getByText(/Ohne Steuerausweis ziehst du keine Vorsteuer ab/)).toBeVisible();
-  await satzWaehlen(page, 1, "19 %");
+  // Der Steuerausweis setzt den Satz auf 19 %; ohne ihn steht er fest auf 0 %
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await expect(page.getByRole("combobox", { name: "Steuersatz Position 1", exact: true })).toHaveText("19 %");
   await betragFeld(page, "Netto", 1).fill("500,00");
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("95,00");
   await expect(summen(page)).toContainText(/Gesamt je Beleg\s*595,00\s€/);
-  // Selten Gebrauchtes steht eingeklappt unter den Positionen
-  const nummer = await editorAbschnittOeffnen(page, "Vertrags- oder Kundennummer");
-  await nummer.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
+  // Die Vertragsnummer steht offen in den Vorlagedaten, sie ist bei der Miete der Normalfall (#355)
+  await page.getByLabel("Vertrags- oder Kundennummer (optional)", { exact: true }).fill("MV-2026-17");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Büromiete Hafenstraße" })).toBeVisible();

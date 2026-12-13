@@ -2015,7 +2015,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Mit Touch gilt 16-px-Schrift: „123,45 qm“ braucht dann mehr Platz */
 @media (pointer: coarse) { .flaeche-feld { flex-basis: 104px; } }
 /* Nur zum Lesen: getönt wie die Fläche, Rahmen blass wie ein gesperrtes Feld, damit es nicht wie das Feld von „davon privat“ wirkt */
-.flaeche-entnahme > input[readonly] { width: 100%; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+.flaeche-entnahme input[readonly] { width: 100%; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+/* Ein Wert, den das Formular festlegt, etwa der Satz 0 % ohne Steuerausweis im Dauerbeleg: blass wie ein gesperrtes Feld */
+.feld-lesen > input[readonly] { width: 100%; color: var(--muted); background-color: var(--ground); border-color: var(--line); }
 .flaeche-rechnung strong { color: var(--ink); }
 /* Vorschlag aus den Firmendaten und Hinweise unter der Position, eingerückt wie „davon privat“ */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 0 8px; padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
@@ -2069,10 +2071,11 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
    vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
-.editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
+/* Ein Feld mit Platzhaltern steht in `.placeholder-events` (display: contents): Für das Raster zählt das Feld darin */
+.editor-kopf-grid > *, .editor-kopf-grid > .placeholder-events > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
-.editor-kopf-grid[data-breite="breit"] > .ek-halb { grid-column: span 3; }
+.editor-kopf-grid[data-breite="breit"] > .ek-halb, .editor-kopf-grid[data-breite="breit"] > .placeholder-events > .ek-halb { grid-column: span 3; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
    stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
    minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
@@ -2080,7 +2083,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 @media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
-  .editor-kopf-grid:not([data-breite]) > .ek-halb { grid-column: span 3; }
+  .editor-kopf-grid:not([data-breite]) > .ek-halb, .editor-kopf-grid:not([data-breite]) > .placeholder-events > .ek-halb { grid-column: span 3; }
 }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

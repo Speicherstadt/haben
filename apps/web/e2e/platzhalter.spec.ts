@@ -212,8 +212,7 @@ test("Handy: Das Menü wechselt die Ebene, mit „Zurück“ als erstem Punkt, u
 test("Dauerbeleg: Vertragsnummer und Notiz mit Knopf und Liste nach „{“, Werte zum ersten Termin, Hinweis auf Unbekanntes", async ({ page }) => {
   await gehe(page, "/dauerbelege/neu");
   await page.getByLabel("Erster Beleg am").fill("15.01.2027");
-  // Beide stehen eingeklappt unter den Positionen (#355)
-  await editorAbschnittOeffnen(page, "Vertrags- oder Kundennummer");
+  // Die Vertragsnummer steht in den Vorlagedaten, die Notiz eingeklappt unter den Positionen (#355)
   await editorAbschnittOeffnen(page, "Notiz");
   const nummer = page.getByRole("combobox", { name: "Vertrags- oder Kundennummer (optional)" });
   await nummer.fill("M-4711 ");

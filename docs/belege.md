@@ -112,9 +112,9 @@ Liegen deine Belege schon in einem anderen System, etwa einem Dokumentenarchiv w
 Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank.md#dauerbelege-noch-zu-prüfen) vor; gebucht wird nichts von selbst.
 
 1. **Neuer Dauerbeleg** öffnen.
-2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, wählen, was das Dokument zur **Umsatzsteuer** sagt (siehe unten), und den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB).
+2. Unter **Vorlagedaten** **Bezeichnung**, **Lieferant** (aus den Kontakten oder frei) und **Bezahlung** eintragen, wählen, was das Dokument zur **Umsatzsteuer** sagt (siehe unten), den **Vertrag oder die Dauerrechnung** hochladen (wie einen Beleg, bis 20 MB) und optional die **Vertrags- oder Kundennummer** eintragen.
 3. Unter **Termine** **Erster Beleg am**, das **Intervall** (wöchentlich, alle 2 oder 4 Wochen, monatlich, alle 2 Monate, vierteljährlich, halbjährlich, jährlich), **Fällig Tage nach dem Termin** und optional **Endet nach dem** wählen.
-4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten**, **Vertrags- oder Kundennummer** und **Notiz**.
+4. Unter **Positionen** je Position **Kategorie**, **Steuersatz** und Betrag eintragen. Darunter stehen eingeklappt **USt-IdNr. des Lieferanten** und **Notiz**.
 5. **Dauerbeleg anlegen**.
 
 | Feld | Bedeutung |
@@ -159,7 +159,7 @@ Unter **Umsatzsteuer im Dokument** wählst du, was das Dokument zur Steuer sagt:
 
 - **Gesondert ausgewiesen:** Du trägst Netto (oder **Brutto**) und Umsatzsteuer je Satz ein.
 - **Kleinbetragsrechnung**, nur Endbetrag und Steuersatz, höchstens 250 € je Termin: etwa ein Abo „11,90 € monatlich inkl. 19 % USt“. Der Vertrag ist zusammen mit dem Zahlungsbeleg die Rechnung über den einzelnen Termin (§ 31 Abs. 1 UStDV, entsprechend nach UStAE 14.6 Abs. 2); die Grenze gilt deshalb je Termin, über alle Sätze. Du trägst nur das **Brutto** ein. Über 250 € braucht es ein Dokument mit Steuerausweis.
-- **Nicht ausgewiesen:** Den Betrag erfasst du mit 0 %, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge; eine Vorlage mit Steuer lehnt Haben ab.
+- **Nicht ausgewiesen:** Du trägst je Position nur den **Betrag** ein, der Satz steht fest auf 0 %, etwa für steuerfreie Miete (§ 4 Nr. 12 UStG) oder Versicherungsbeiträge.
 
 Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 

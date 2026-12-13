@@ -1,4 +1,4 @@
-import { betragFeld, kopfAktion, nachweisWaehlen, satzFeld as dauerSatz, satzWaehlen, summen } from "./dauerbeleg.ts";
+import { betragFeld, kopfAktion, nachweisWaehlen, satzFeld as dauerSatz, satzFest, satzWaehlen, summen } from "./dauerbeleg.ts";
 import { kategorieName, waehleEigenesKonto, waehleKategorie } from "./kategorie.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, chromium, expect, type Locator, type Page, type Route, test } from "@playwright/test";
@@ -617,7 +617,7 @@ test("Dauerbeleg: Ein geleertes Kategoriefeld der Position verlangt beim Anlegen
   await page
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
-  await betragFeld(page, "Netto", 1).fill("80,00");
+  await betragFeld(page, "Betrag", 1).fill("80,00");
   const vorlageKategorie = page.getByRole("combobox", { name: "Kategorie Position 1" });
   await waehleKategorie(vorlageKategorie, "miete");
   await vorlageKategorie.fill("");
@@ -637,7 +637,7 @@ test("Dauerbeleg: Eingaben direkt nach dem Speichern und nach Pausieren bleiben 
   await page
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
-  await betragFeld(page, "Netto", 1).fill("80,00");
+  await betragFeld(page, "Betrag", 1).fill("80,00");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
   // Das Formular der neuen Seite, nicht mehr das von „neu“
@@ -784,7 +784,8 @@ test("Dauerbeleg: Wechsel ohne Neuladen zu einem mit gleichem Zeitstempel zeigt 
     await expect(page.getByRole("heading", { level: 1, name: "Stellplatz Wechsel Süd" })).toBeVisible();
     await expect(bezeichnung).toHaveValue("Stellplatz Wechsel Süd");
     await expect(lieferant).toHaveValue("Parkhaus Süd GmbH");
-    await expect(betragFeld(page, "Netto", 1)).toHaveValue("70,00");
+    // Ohne Steuerausweis (tax_shown ab Werk aus) heißt das Feld „Betrag“
+    await expect(betragFeld(page, "Betrag", 1)).toHaveValue("70,00");
 
     // Gespeichert, dann zurück: Die Meldung gehört zur anderen Vorlage
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
@@ -1160,7 +1161,7 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
   await page
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
-  await betragFeld(page, "Netto", 1).fill("80,00");
+  await betragFeld(page, "Betrag", 1).fill("80,00");
   await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
@@ -1247,12 +1248,13 @@ test("Klassische Scrollleiste: Beleg prüfen heftet den Beleg an, sobald Formula
   await schliessen();
 });
 
-test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne ausgewiesene Steuer kein Brutto (#1059, #1100)", async () => {
+test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne ausgewiesene Steuer kein Brutto (#1059, #1100, #355)", async () => {
   await go("/dauerbelege/neu");
-  // Ohne ausgewiesene Steuer ist der Betrag zugleich das Brutto; ein eigenes Feld gibt es dann nicht
+  // Ohne ausgewiesene Steuer ist der Betrag zugleich das Brutto; ein eigenes Feld gibt es dann nicht, der Satz steht fest auf 0 %
   await expect(betragFeld(page, "Brutto", 1)).toHaveCount(0);
-  // Ein neuer Dauerbeleg beginnt mit 0 %; der Steuerausweis setzt den Satz auf 19 % (#1100)
-  await expect(dauerSatz(page, 1)).toHaveText("0 %");
+  await expect(satzFest(page, 1)).toHaveValue("0 %");
+  await expect(dauerSatz(page, 1)).toHaveCount(0);
+  // Der Steuerausweis setzt den Satz auf 19 % (#1100)
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
   await expect(dauerSatz(page, 1)).toHaveText("19 %");
   await betragFeld(page, "Brutto", 1).fill("119,00");
@@ -1272,34 +1274,21 @@ test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne aus
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await expect(betragFeld(page, "Brutto", 1)).toHaveAccessibleDescription("Trag den Betrag ein, etwa 850,00.");
   await expect(page).toHaveURL(/\/dauerbelege\/neu$/);
-  // Ohne Ausweis nach einem Brutto: Grundlage ist wieder das Netto; ein anderer Satz rechnet es nicht aus dem verborgenen Brutto neu
+  // Ohne Ausweis nach einem Brutto: Grundlage ist wieder das Netto, es bleibt als Betrag stehen; der Satz geht auf 0 %
   await betragFeld(page, "Brutto", 1).fill("119,00");
   await nachweisWaehlen(page, "Nicht ausgewiesen");
-  await satzWaehlen(page, 1, "19 %");
-  await expect(betragFeld(page, "Netto", 1)).toHaveValue("111,21");
-  // Wieder mit Ausweis: die nicht von Hand geänderte Steuer folgt dem Netto
-  await nachweisWaehlen(page, "Gesondert ausgewiesen");
-  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("21,13");
-  // Ausweis weg und wieder an ändert ein eingegebenes Brutto nicht: 45,00 € zu 19 % sind 37,82 € + 7,18 € (aus dem Netto wären es 7,19 €)
-  await betragFeld(page, "Brutto", 1).fill("45,00");
-  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("7,18");
-  await nachweisWaehlen(page, "Nicht ausgewiesen");
-  await nachweisWaehlen(page, "Gesondert ausgewiesen");
-  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("7,18");
-  await expect(betragFeld(page, "Brutto", 1)).toHaveValue("45,00");
-  // Ohne Ausweis 100,00 € zu 0 %, dann mit: 19 % und die Steuer aus dem Netto (#1100)
-  await nachweisWaehlen(page, "Nicht ausgewiesen");
-  await satzWaehlen(page, 1, "0 %");
-  await betragFeld(page, "Netto", 1).fill("100,00");
+  await expect(betragFeld(page, "Betrag", 1)).toHaveValue("111,21");
+  await expect(satzFest(page, 1)).toHaveValue("0 %");
+  // Wieder mit Ausweis: 19 % und die Steuer aus dem Netto (#1100)
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
   await expect(dauerSatz(page, 1)).toHaveText("19 %");
-  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("19,00");
-  await expect(betragFeld(page, "Brutto", 1)).toHaveValue("119,00");
-  // 0 % bleibt mit Ausweis wählbar; ohne Ausweis ändert sich der Satz nicht
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("21,13");
+  await expect(betragFeld(page, "Brutto", 1)).toHaveValue("132,34");
+  // 0 % bleibt mit Ausweis wählbar
   await satzWaehlen(page, 1, "0 %");
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("0,00");
   await nachweisWaehlen(page, "Nicht ausgewiesen");
-  await expect(dauerSatz(page, 1)).toHaveText("0 %");
+  await expect(satzFest(page, 1)).toHaveValue("0 %");
 });
 
 test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250 € je Termin, ein anderer Satz behält ihn (#1101)", async () => {
@@ -1312,7 +1301,7 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
     .locator("input[type=file]")
     .setInputFiles([{ name: "abo.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Fachzeitschrift Abo\n%%EOF\n") }]);
   // Ohne Steuer eingetippt: Beim Wechsel bleibt der Betrag der Endbetrag; wie beim Steuerausweis springt 0 % auf 19 %
-  await betragFeld(page, "Netto", 1).fill("11,90");
+  await betragFeld(page, "Betrag", 1).fill("11,90");
   await nachweisWaehlen(page, "Kleinbetragsrechnung");
   const brutto = betragFeld(page, "Brutto", 1);
   const summe = summen(page);

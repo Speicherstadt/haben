@@ -262,3 +262,11 @@ export function neuePosition<Satz extends number>(
   const frei = kategorie ? saetze.find((r) => !satzVergeben(zeilen, r, kategorie)) : undefined;
   return frei === undefined ? { taxRate: saetze[0]!, category: null } : { taxRate: frei, category: kategorie };
 }
+
+/**
+ * „Nicht ausgewiesen“ (#355): Ohne Steuerausweis steht jede Position mit 0 %, so wie der Beleg sie bucht. Der eingegebene
+ * Betrag bleibt, die Steuer fällt weg; der Satz steht dann nur zum Lesen da.
+ */
+export function ohneSteuerausweis(zeilen: readonly Betragszeile[]): Betragszeile[] {
+  return zeilen.map((z) => (z.taxRate === 0 ? z : aendereBetragszeile({ ...z, basis: "net" }, { taxRate: 0 }, false)));
+}

@@ -105,6 +105,8 @@ const unterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey !
 function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betragszeile; nummer: number; letzte: boolean; einzige: boolean }) {
   const { error, categories, amounts, parsed, nachweis, updateAmount, removeAmount, addFlaeche, a, nummer, letzte, einzige } = props;
   const taxShown = nachweis === "ausweis";
+  // Ohne Steuerausweis: der Satz fest 0 %, das einzige Feld ist der Betrag (#355)
+  const ohneSteuer = nachweis === "keine";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
   const eigene = a.category ?? "";
@@ -159,18 +161,22 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
             />
           )}
         </Field>
-        <Field label="Steuersatz" error={error(`satz-${a.key}`)}>
-          {(control) => (
-            <Select
-              {...control}
-              label={`Steuersatz Position ${nummer}`}
-              value={String(a.taxRate)}
-              options={satzAuswahl(amounts, amounts.indexOf(a))}
-              onChange={(satz) => updateAmount(a.key, { taxRate: Number(satz) as Rate })}
-            />
-          )}
+        <Field label="Steuersatz" error={error(`satz-${a.key}`)} className={ohneSteuer ? "feld-lesen" : undefined}>
+          {(control) =>
+            ohneSteuer ? (
+              <input {...control} className="num" aria-label={`Steuersatz Position ${nummer}`} value="0 %" readOnly />
+            ) : (
+              <Select
+                {...control}
+                label={`Steuersatz Position ${nummer}`}
+                value={String(a.taxRate)}
+                options={satzAuswahl(amounts, amounts.indexOf(a))}
+                onChange={(satz) => updateAmount(a.key, { taxRate: Number(satz) as Rate })}
+              />
+            )
+          }
         </Field>
-        {!nurBrutto && betrag("Netto", "net", error(`netto-${a.key}`) ?? summe)}
+        {!nurBrutto && betrag(ohneSteuer ? "Betrag" : "Netto", "net", error(`netto-${a.key}`) ?? summe)}
         {taxShown && betrag("Umsatzsteuer", "tax", error(`steuer-${a.key}`))}
         {(taxShown || nurBrutto) && betrag("Brutto", "gross", error(`brutto-${a.key}`) ?? (nurBrutto ? summe : undefined))}
       </div>
@@ -183,7 +189,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
           kategorie={eigene}
           // Die Entnahme aus dem ganzen Betrag der Position (flaechenTeile, B2)
           entnahme={entnahmeAusFlaeche(parsed[amounts.indexOf(a)], anteil.flaeche ?? LEERE_FLAECHE)}
-          brutto={nurBrutto}
+          basis={nurBrutto ? "brutto" : ohneSteuer ? null : "netto"}
           fehler={error(`flaeche-${anteil.key}`)}
           entfernen={() => removeAmount(anteil.key)}
           onAendern={(teil) => updateAmount(anteil.key, { flaeche: flaecheAendern({ ...anteil.flaeche!, ...teil }).flaeche })}

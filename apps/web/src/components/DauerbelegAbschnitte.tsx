@@ -3,24 +3,22 @@ import { Accordion, useAbschnitteHalten } from "./Accordion.tsx";
 import type { TeilProps } from "./DauerbelegTeile.tsx";
 import { Field } from "./Field.tsx";
 import { type Aufklappen, EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
-import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
+import { PlaceholderField } from "./PlaceholderField.tsx";
 
 // Unter den Positionen des Dauerbelegs, was selten gebraucht wird (DESIGN.md, Beleg-Editoren): eingeklappt, das Gesetzte
-// hinter dem Titel. Offen oder zu hält DauerbelegForm (useAbschnitte), damit ein Fehler an einem Feld darin aufklappt.
+// hinter dem Titel. Die Vertragsnummer steht offen in den Vorlagedaten: Bei der Miete ist sie der Normalfall (#355). Offen oder zu hält DauerbelegForm (useAbschnitte), damit ein Fehler an einem Feld darin aufklappt.
 
-export type DauerbelegAbschnitt = "ustid" | "nummer" | "notiz";
+export type DauerbelegAbschnitt = "ustid" | "notiz";
 
 /** Anker-IDs der Überschriften; über sie findet der Fokus den Abschnitt eines Felds mit Fehler */
 export const DAUERBELEG_ABSCHNITT_ID: Record<DauerbelegAbschnitt, string> = {
   ustid: "dauerbeleg-ustid",
-  nummer: "dauerbeleg-nummer",
   notiz: "dauerbeleg-notiz",
 };
 
 /** Die Felder je Abschnitt: Schlüssel der Prüfung im Browser und Namen am Fehler des Servers */
 export const DAUERBELEG_FELDER: Record<DauerbelegAbschnitt, RegExp> = {
   ustid: /^supplierUstId$/,
-  nummer: /^reference$/,
   notiz: /^note$/,
 };
 
@@ -29,7 +27,7 @@ const ersteZeile = (text: string) => text.trim().split("\n")[0] || undefined;
 
 export function DauerbelegAbschnitte(
   props: TeilProps & {
-    /** Platzhalter für Vertragsnummer und Notiz (dauerbelegPlatzhalter) */
+    /** Platzhalter für die Notiz (dauerbelegPlatzhalter) */
     platzhalter: readonly PlaceholderGroup[];
     abschnitt: (id: DauerbelegAbschnitt) => Aufklappen;
   },
@@ -52,18 +50,6 @@ export function DauerbelegAbschnitte(
             />
           )}
         </Field>
-      </EinklappAbschnitt>
-      <EinklappAbschnitt titel="Vertrags- oder Kundennummer" kurz={v.reference.trim() || undefined} ebene={2} {...abschnitt("nummer")}>
-        <PlaceholderField
-          label="Vertrags- oder Kundennummer (optional)"
-          placeholders={platzhalter}
-          value={v.reference}
-          hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich."
-        >
-          {(control) => (
-            <input {...asCombobox(control)} name="reference" value={v.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={100} />
-          )}
-        </PlaceholderField>
       </EinklappAbschnitt>
       <EinklappAbschnitt titel="Notiz" kurz={ersteZeile(v.note)} ebene={2} {...abschnitt("notiz")}>
         <PlaceholderField

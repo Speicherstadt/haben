@@ -68,26 +68,6 @@ function DauerbelegDetailPage() {
           )}
         </section>
       )}
-      <section className="card stack" aria-labelledby="vertrag-heading">
-        <h2 id="vertrag-heading">Vertrag</h2>
-        {vorlage.sha256 && vorlage.size !== null ? (
-          <>
-            <p style={{ margin: 0 }}>
-              <a href={`/api/dauerbeleg/${vorlage.id}`} target="_blank" rel="noreferrer">
-                {vorlage.filename}
-              </a>{" "}
-              <span className="small muted">
-                {formatSize(vorlage.size)} · SHA-256 {vorlage.sha256.slice(0, 12)}…
-              </span>
-            </p>
-            <p className="small muted" style={{ margin: 0 }}>
-              Jeder Beleg nutzt die Datei, die bei seinem Anlegen hinterlegt war.
-            </p>
-          </>
-        ) : (
-          <p style={{ margin: 0 }}>Noch keine Datei. Lade den Vertrag oder die Dauerrechnung im Formular hoch, bevor du fortsetzt.</p>
-        )}
-      </section>
       <section className="card stack" aria-labelledby="belege-heading">
         <h2 id="belege-heading">Angelegte Belege</h2>
         {vorlage.lastRunAt && (
@@ -135,6 +115,11 @@ function DauerbelegDetailPage() {
         rechtsform={rechtsform}
         isNew={false}
         withoutFile={!vorlage.sha256}
+        vertrag={
+          vorlage.sha256 && vorlage.filename && vorlage.size !== null
+            ? { href: `/api/dauerbeleg/${vorlage.id}`, name: vorlage.filename, groesse: formatSize(vorlage.size) }
+            : null
+        }
         anchorDay={vorlage.anchorDay}
         busy={busy}
         run={run}

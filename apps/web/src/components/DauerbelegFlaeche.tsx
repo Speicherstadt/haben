@@ -51,7 +51,7 @@ export function DauerbelegFlaeche({
   nummer,
   kategorie,
   entnahme,
-  brutto,
+  basis,
   fehler,
   entfernen,
   onAendern,
@@ -63,8 +63,11 @@ export function DauerbelegFlaeche({
   kategorie: string;
   /** Netto und Steuer der Entnahme, wie `flaechenTeile` sie rechnet; null, solange die Fläche nicht gilt */
   entnahme: { net: Cents; tax: Cents } | null;
-  /** Die Position nennt nur den Endbetrag (Kleinbetragsrechnung): Die Entnahme steht dann brutto, sonst netto */
-  brutto: boolean;
+  /**
+   * Wie die Position ihren Betrag nennt: brutto bei der Kleinbetragsrechnung, netto mit Steuerausweis, ohne Steuer (null)
+   * einfach als Betrag
+   */
+  basis: "netto" | "brutto" | null;
   fehler?: string | undefined;
   entfernen: () => void;
   onAendern: (teil: Partial<FlaecheText>) => void;
@@ -72,8 +75,8 @@ export function DauerbelegFlaeche({
   // Wie beim Betrag meldet die Zeile ihren Fehler erst nach dem Verlassen, nicht beim ersten Tastendruck
   const [verlassen, setVerlassen] = useState(false);
   const ausgefuellt = flaeche.business.trim() !== "" && flaeche.total.trim() !== "";
-  const name = `Privat ${brutto ? "brutto" : "netto"}`;
-  const betrag = entnahme && (brutto ? entnahme.net + entnahme.tax : entnahme.net);
+  const name = basis ? `Privat ${basis}` : "Privat";
+  const betrag = entnahme && (basis === "brutto" ? entnahme.net + entnahme.tax : entnahme.net);
   return (
     <div className="dauerbeleg-flaeche">
       <div className="dauerbeleg-flaeche-rahmen">

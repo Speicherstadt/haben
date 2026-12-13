@@ -2,9 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 import { pickOption } from "./pick-option.ts";
 
 /*
- * Das Formular des Dauerbelegs (#355): Karten „Vorlagedaten“, „Termine“ und „Positionen“, darunter eingeklappt
- * „USt-IdNr. des Lieferanten“, „Vertragsnummer“ und „Notiz“ (editorAbschnittOeffnen). Jede Position nennt ihre Felder mit
- * der Nummer: „Netto Position 1“, „Steuersatz Position 1“; der Steuersatz ist eine Auswahl (pickOption).
+ * Das Formular des Dauerbelegs (#355): Karten „Vorlagedaten“ (mit der Vertragsnummer), „Termine“ und „Positionen“,
+ * darunter eingeklappt „USt-IdNr. des Lieferanten“ und „Notiz“ (editorAbschnittOeffnen). Jede Position nennt ihre Felder
+ * mit der Nummer: „Netto Position 1“, „Steuersatz Position 1“; der Steuersatz ist eine Auswahl (pickOption). Ohne
+ * Steuerausweis heißt der Betrag „Betrag“, der Satz steht fest auf 0 % (satzFest).
  */
 
 export type Nachweis = "Gesondert ausgewiesen" | "Kleinbetragsrechnung" | "Nicht ausgewiesen";
@@ -17,10 +18,13 @@ export const nachweisWaehlen = (page: Page, wahl: Nachweis): Promise<void> => pi
 /** Steuersatz einer Position; zeigt den Satz als Text, etwa „19 %“ */
 export const satzFeld = (page: Page, position: number): Locator => page.getByRole("combobox", { name: `Steuersatz Position ${position}`, exact: true });
 
+/** Ohne Steuerausweis: der Satz nur zum Lesen, „0 %“ */
+export const satzFest = (page: Page, position: number): Locator => page.getByRole("textbox", { name: `Steuersatz Position ${position}`, exact: true });
+
 export const satzWaehlen = (page: Page, position: number, satz: "19 %" | "7 %" | "0 %"): Promise<void> => pickOption(satzFeld(page, position), satz);
 
-/** Netto, Umsatzsteuer oder Brutto einer Position */
-export const betragFeld = (page: Page, art: "Netto" | "Umsatzsteuer" | "Brutto", position: number): Locator =>
+/** Netto, Umsatzsteuer oder Brutto einer Position, ohne Steuerausweis der Betrag */
+export const betragFeld = (page: Page, art: "Netto" | "Umsatzsteuer" | "Brutto" | "Betrag", position: number): Locator =>
   page.getByRole("textbox", { name: `${art} Position ${position} in Euro`, exact: true });
 
 /** Die Summen je Beleg unter den Positionen: Netto, Umsatzsteuer (mit Ausweis), Gesamt je Beleg */

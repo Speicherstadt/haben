@@ -33,6 +33,7 @@ import {
   nullNebenBetrag,
   satzSchonDarueber,
   neuePosition,
+  ohneSteuerausweis,
   zeilenAusVorlage,
 } from "../lib/dauerbeleg.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
@@ -73,6 +74,7 @@ export interface DauerbelegValues {
   dueDays: number;
 }
 
+const KEIN_SATZ: Rate[] = [0];
 let nextKey = 1;
 
 /** ID des Formulars: Speichern steht im Seitenkopf und in der Leiste am Handy (`form`) */
@@ -94,6 +96,7 @@ export function DauerbelegForm({
   rechtsform,
   isNew,
   withoutFile = false,
+  vertrag = null,
   anchorDay,
   busy,
   run,
@@ -110,13 +113,15 @@ export function DauerbelegForm({
   isNew: boolean;
   /** Übernommene Vorlage ohne Datei: Die Datei ist vor dem Fortsetzen nötig */
   withoutFile?: boolean;
+  /** Die hinterlegte Datei einer gespeicherten Vorlage, am Feld verlinkt */
+  vertrag?: { href: string; name: string; groesse: string } | null;
   /** Gespeicherter Ankertag einer Vorlage: Ein unveränderter Monatstermin behält ihn (naechsteTermine) */
   anchorDay?: number;
   busy: boolean;
   run: Aktion;
   /** Meldung nach dem Speichern */
   erfolg?: string;
-  /** In der Spalte neben dem Formular, unter dem nächsten Beleg: Vertrag, angelegte Belege, Herkunft aus sevDesk */
+  /** In der Spalte neben dem Formular, unter dem nächsten Beleg: angelegte Belege, Herkunft aus sevDesk */
   seite?: ReactNode;
   onSubmit: (values: DauerbelegValues, file: File | null) => Promise<unknown>;
   /** Meldet ungespeicherte Änderungen an die Seite; nach dem Neuaufbau mit dem gespeicherten Stand wieder false */
@@ -188,7 +193,8 @@ export function DauerbelegForm({
             rechtsform={rechtsform}
             pickSupplier={pickSupplier}
             onCreateSupplier={setNewSupplierName}
-            dokument={{ isNew, withoutFile, fileRef, setHasFile, nachweis, chooseNachweis, kleinunternehmer }}
+            platzhalter={platzhalter}
+            dokument={{ isNew, withoutFile, fileRef, setHasFile, nachweis, chooseNachweis, kleinunternehmer, aktuell: vertrag }}
           />
           <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} onEndeUngueltig={setEndeUngueltig} />
           <DauerbelegPositionen
@@ -316,12 +322,14 @@ function useBetraege(initial: DauerbelegValues) {
     // Eine Entnahme nach Fläche kommt mit ihrer Position als eine Zeile ins Formular (#2812): Die Fläche teilt den ganzen
     // Betrag, den dann die Position trägt; erst das Speichern spaltet die Entnahme wieder ab.
     const geladen = zeilenAusVorlage(initial.amounts);
-    return geladen.map((a, i) => {
+    const zeilen = geladen.map((a, i) => {
       const zeile = betragszeileAusVorlage(nextKey++, a, initial.taxShown || initial.kleinbetrag, nullNebenBetrag(geladen, i));
       // Jede Zeile braucht ihren Schlüssel, damit eine Entnahme auf ihre Ausgangsposition verweisen kann (#2812)
       const mitSchluessel = { ...zeile, zeilenKey: zeile.zeilenKey ?? crypto.randomUUID() };
       return initial.kleinbetrag ? { ...mitSchluessel, basis: "gross" as const } : mitSchluessel;
     });
+    // Ohne Steuerausweis steht jede Position mit 0 %, auch eine ältere Vorlage mit anderem Satz und ohne Steuer
+    return initial.taxShown || initial.kleinbetrag ? zeilen : ohneSteuerausweis(zeilen);
   });
 
   // Selbst geschuldete Steuer (§ 13b) gibt es am Dauerbeleg nicht; eine Entnahme nach Fläche folgt dem Satz ihrer Position
@@ -334,6 +342,7 @@ function useBetraege(initial: DauerbelegValues) {
     setNachweis(neu);
     setAmounts((prev) => {
       const umgeschaltet = steuerausweisUmschalten(prev, neu !== "keine");
+      if (neu === "keine") return ohneSteuerausweis(umgeschaltet);
       if (neu !== "kleinbetrag") return umgeschaltet;
       // Ohne Steuer war das Netto sichtbar, mit Steuerausweis das Brutto
       return umgeschaltet.map((zeile, i) => aendereBetragszeile(zeile, { gross: bisher === "keine" ? prev[i]!.net : prev[i]!.gross }, false));
@@ -346,7 +355,8 @@ function useBetraege(initial: DauerbelegValues) {
    */
   function addRate() {
     setAmounts((prev) => {
-      const { taxRate, category } = neuePosition(prev, RATES);
+      // Ohne Steuerausweis gibt es nur 0 %: Trägt die Kategorie ihn schon, kommt die Position ohne Kategorie
+      const { taxRate, category } = neuePosition(prev, nachweis === "keine" ? KEIN_SATZ : RATES);
       return [...prev, { ...betragszeileAus(nextKey++, taxRate, 0, 0, true, false), category, zeilenKey: crypto.randomUUID() }];
     });
   }

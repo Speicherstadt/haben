@@ -6,7 +6,9 @@ import type { DauerbelegValues } from "./DauerbelegForm.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { EditorHeaderGrid } from "./EditorHeaderGrid.tsx";
 import { Field } from "./Field.tsx";
+import { asCombobox, PlaceholderField } from "./PlaceholderField.tsx";
 import { Select } from "./Select.tsx";
+import type { PlaceholderGroup } from "../lib/placeholders.ts";
 
 /* Karten „Vorlagedaten“ und „Termine“ des Formulars für einen Dauerbeleg (DauerbelegForm.tsx, DESIGN.md, Beleg-Editoren);
    die Positionen stehen in DauerbelegPositionen.tsx, das Seltene eingeklappt in DauerbelegAbschnitte.tsx */
@@ -31,8 +33,8 @@ const bezahlungen = (rechtsform: Rechtsform) => [
 ];
 
 /**
- * Wer und was die Buchung entscheidet, wie die Belegdaten am Eingangsbeleg: Bezeichnung und Lieferant, Kategorie und
- * Bezahlung, dann was das Dokument zur Umsatzsteuer sagt und das Dokument selbst
+ * Wer und was die Buchung entscheidet, wie die Belegdaten am Eingangsbeleg: Bezeichnung und Lieferant, Bezahlung, was das
+ * Dokument zur Umsatzsteuer sagt, das Dokument selbst und seine Nummer, die jeder Beleg trägt
  */
 export function DauerbelegDaten(
   props: TeilProps & {
@@ -40,6 +42,8 @@ export function DauerbelegDaten(
     rechtsform: Rechtsform;
     pickSupplier: (supplier: ContactChoice | null) => void;
     onCreateSupplier: (name: string) => void;
+    /** Platzhalter für die Vertragsnummer (dauerbelegPlatzhalter) */
+    platzhalter: readonly PlaceholderGroup[];
     dokument: {
       isNew: boolean;
       withoutFile: boolean;
@@ -48,10 +52,12 @@ export function DauerbelegDaten(
       nachweis: SteuerNachweis;
       chooseNachweis: (nachweis: SteuerNachweis) => void;
       kleinunternehmer: boolean;
+      /** Die hinterlegte Datei, verlinkt am Feld (#355) */
+      aktuell: { href: string; name: string; groesse: string } | null;
     };
   },
 ) {
-  const { v, set, error, suppliers, rechtsform, pickSupplier, onCreateSupplier, dokument } = props;
+  const { v, set, error, suppliers, rechtsform, pickSupplier, onCreateSupplier, platzhalter, dokument } = props;
   /** Wer den Namen von Hand ändert, meint einen anderen Lieferanten: die Verknüpfung fällt weg */
   const tippeName = (name: string) =>
     set({
@@ -103,7 +109,26 @@ export function DauerbelegDaten(
           )}
         </Field>
         <SteuerNachweisFeld nachweis={dokument.nachweis} chooseNachweis={dokument.chooseNachweis} kleinunternehmer={dokument.kleinunternehmer} />
-        <VertragFeld error={error} isNew={dokument.isNew} withoutFile={dokument.withoutFile} fileRef={dokument.fileRef} setHasFile={dokument.setHasFile} />
+        <VertragFeld
+          error={error}
+          isNew={dokument.isNew}
+          withoutFile={dokument.withoutFile}
+          aktuell={dokument.aktuell}
+          fileRef={dokument.fileRef}
+          setHasFile={dokument.setHasFile}
+        />
+        <PlaceholderField
+          label="Vertrags- oder Kundennummer (optional)"
+          className="ek-halb"
+          placeholders={platzhalter}
+          value={v.reference}
+          error={error("reference")}
+          hint="Steht als Rechnungsnummer an jedem Beleg und hilft im Bankabgleich."
+        >
+          {(control) => (
+            <input {...asCombobox(control)} name="reference" value={v.reference} onChange={(e) => set({ reference: e.target.value })} maxLength={100} />
+          )}
+        </PlaceholderField>
       </EditorHeaderGrid>
     </section>
   );

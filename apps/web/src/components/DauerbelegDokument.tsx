@@ -53,14 +53,20 @@ export function SteuerNachweisFeld({
   );
 }
 
+/**
+ * Die Datei der Vorlage. Ist schon eine hinterlegt, nennt das Feld sie mit Link (#355): Sonst läse sich „Keine Datei
+ * gewählt“ wie ein fehlender Vertrag, und man ersetzte ihn, ohne den alten zu sehen. Eine eigene Karte daneben braucht
+ * es dafür nicht mehr
+ */
 export function VertragFeld(props: {
   error: Fehler;
   isNew: boolean;
   withoutFile: boolean;
+  aktuell: { href: string; name: string; groesse: string } | null;
   fileRef: RefObject<HTMLInputElement | null>;
   setHasFile: (has: boolean) => void;
 }) {
-  const { error, isNew, withoutFile, fileRef, setHasFile } = props;
+  const { error, isNew, withoutFile, aktuell, fileRef, setHasFile } = props;
   return (
     <Field
       label={
@@ -68,9 +74,19 @@ export function VertragFeld(props: {
       }
       className="ek-halb"
       hint={
-        isNew || withoutFile
-          ? "Ersetzt bei der Miete die monatliche Rechnung (GoBD: keine Buchung ohne Beleg)."
-          : "Gilt für künftige Belege; die angelegten behalten ihre Datei."
+        aktuell && !isNew ? (
+          <>
+            Hinterlegt:{" "}
+            <a href={aktuell.href} target="_blank" rel="noreferrer">
+              {aktuell.name}
+            </a>{" "}
+            ({aktuell.groesse}). Ein neuer gilt für künftige Belege, die angelegten behalten ihre Datei.
+          </>
+        ) : withoutFile ? (
+          "Noch keine Datei: Lade den Vertrag oder die Dauerrechnung hoch, bevor du fortsetzt."
+        ) : (
+          "Ersetzt bei der Miete die monatliche Rechnung (GoBD: keine Buchung ohne Beleg)."
+        )
       }
       error={error("file")}
     >

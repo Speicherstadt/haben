@@ -10,6 +10,7 @@ import {
   kategorienDerVorlage,
   naechsteTermine,
   neuePosition,
+  ohneSteuerausweis,
   nullNebenBetrag,
   satzSchonDarueber,
   satzVergeben,
@@ -550,5 +551,17 @@ describe("Kategorien einer Vorlage in der Liste (#355)", () => {
     ]);
     const zeilen = [{ category: "telefon" }, { category: "privatentnahme" }, { category: "telefon" }, { category: "internet" }];
     expect(kategorienDerVorlage(zeilen, label)).toBe("Telefon (4920), Internet (4925)");
+  });
+});
+
+describe("ohneSteuerausweis: „Nicht ausgewiesen“ stellt jede Position auf 0 % (#355)", () => {
+  it("der Betrag bleibt, die Steuer fällt weg, auch aus einem eingegebenen Brutto", () => {
+    const netto = { ...betragszeileAus(1, 1900, 10_000, 1_900, false, false), category: "miete" };
+    const brutto = { ...betragszeileAus(2, 700, 11_121, 779, false, false), category: "telefon", basis: "net" as const };
+    const ohne = ohneSteuerausweis([netto, brutto]);
+    expect(ohne.map((z) => [z.taxRate, z.net, z.tax])).toEqual([
+      [0, "100,00", "0,00"],
+      [0, "111,21", "0,00"],
+    ]);
   });
 });
