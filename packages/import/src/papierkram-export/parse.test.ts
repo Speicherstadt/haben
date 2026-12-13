@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { legacyOpenAt } from "@haben/core";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { dunningAmountOf, mapAngebot, mapLieferschein, mapMahnung } from "./auftraege.ts";
@@ -338,5 +339,51 @@ describe("Papierkram-Export ZIP", () => {
     expect(gutschrift.voucher.net).toBe(-10_000);
     expect(gutschrift.voucher.tax).toBe(-1900);
     expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
+  });
+
+  it("setzt stornierte Dokumente mit Zahlungs- und Stornozeile auf cancelled statt open (#3020)", () => {
+    const belege = strToU8(
+      [
+        "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen",
+        "B-0001;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
+        "B-0002;Einkauf;Elektromarkt;10.12.2025;24.12.2025;;canceled;-84,03;-15,97;-100,00;0;domestic;Software/EDV;;;;;",
+      ].join("\n"),
+    );
+    const rechnungen = strToU8(
+      [
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+        "2201;;Muster Consulting;Deutschland;;10001;10.12.2025;24.12.2025;Storniert;Rechnung;100,00;19,00;119,00;0,00;0,00;;;;",
+      ].join("\n"),
+    );
+    const zahlungen = strToU8(
+      [
+        "Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag",
+        "Zahlung zu B-0001;;;B-0001;2026-01-12;-100,00",
+        "Zahlung zu B-0001 (storniert);;;B-0001;2026-01-13;100,00",
+        // Zahlung ohne Stornozeile: Sie bleibt als Zahlung am stornierten Beleg sichtbar
+        "Zahlung zu B-0002;;;B-0002;2026-01-12;-100,00",
+        "Zahlung zu 2201;10001;2201;;2026-01-12;119,00",
+        "Zahlung zu 2201 (storniert);10001;2201;;2026-01-13;-119,00",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": rechnungen,
+        "CSVs/Belege.csv": belege,
+        "CSVs/Zahlungseingaenge.csv": zahlungen,
+      }),
+    );
+    const dokument = (nummer: string) => preview.vouchers.find((v) => v.voucher.number === nummer)!;
+    for (const nummer of ["B-0001", "2201"]) {
+      const { voucher, payment } = dokument(nummer);
+      expect(voucher.status).toBe("voided");
+      expect(payment).toEqual({ status: "cancelled", openAmount: 0, paidDate: null, items: [] });
+      // Kein offener Posten, auch wenn Zahlung und Storno erst nach dem Stichtag liegen
+      expect(legacyOpenAt({ gross: voucher.gross, status: voucher.status, payment }, "2025-12-31")).toEqual({ open: 0, paidAfter: 0, issue: null });
+    }
+    const ohneStornozeile = dokument("B-0002").payment;
+    expect(ohneStornozeile).toMatchObject({ status: "cancelled", openAmount: 0, paidDate: null });
+    expect(ohneStornozeile.items).toEqual([{ type: "payment", date: "2026-01-12", amount: -10_000, account: null }]);
   });
 });
