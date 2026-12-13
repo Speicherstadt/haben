@@ -50,7 +50,7 @@ Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreibe
 **Prüfen** unter **Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen**: „Kette prüfen“ rechnet jeden Hash und jedes Siegel nach und meldet:
 
 - geänderte, gelöschte oder fehlende Einträge im Änderungsprotokoll,
-- gelöschte festgeschriebene Datensätze, aufgehobene Festschreibungen und Siegel, deren Dokument verändert wurde oder fehlt („Inhalt passt nicht zum Siegel“),
+- gelöschte festgeschriebene Datensätze, aufgehobene Festschreibungen und Siegel, deren Dokument verändert wurde („Inhalt passt nicht zum Siegel“) oder fehlt, samt PDF, auf das es verweist,
 - festgeschriebene Datensätze, deren Daten nicht mehr zu ihrem versiegelten Dokument passen („Tabellen weichen vom Dokument ab“): Das Siegel ist dann heil, geändert wurden die Daten, aus denen Haben liest,
 - Zeilen, die nur angehängt werden dürfen, aber fehlen oder von ihrem Eintrag im Protokoll abweichen,
 - abgeschaltete, fehlende oder veränderte Sperren und Datenbankobjekte, die sie umgehen könnten,
