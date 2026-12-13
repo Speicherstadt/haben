@@ -23,7 +23,7 @@ import { listQuoteAttachments, quoteAttachmentsForMail } from "./quote-attachmen
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 import { invoiceTitle, withCurrentBuyer } from "./invoice-document.ts";
 import { escapeHtml, loadMailSettings, MailError, send } from "../mail/index.ts";
-import { fillTemplate } from "./beleg-platzhalter.ts";
+import { fillTemplate, kundenNamen } from "./beleg-platzhalter.ts";
 import { mailChoices } from "./mail-vorlagen.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 
@@ -121,8 +121,8 @@ function skontoTerms(invoice: typeof schema.invoices.$inferSelect) {
   return invoice.kind === "rechnung" ? skontoFristen(invoice.skonto, invoice.issueDate, invoice.gross) : [];
 }
 
-/** Werte je Platzhalter einer Gruppe; die Namen gibt `MAIL_PLACEHOLDERS` vor, das Feld zeigt dieselben an */
-type MailValues<G extends keyof typeof MAIL_PLACEHOLDERS> = Record<keyof (typeof MAIL_PLACEHOLDERS)[G], string>;
+/** Werte aus dem Beleg. Den Absender ergänzt mailChoices für alle Vorlagen aus der Sitzung. */
+type MailValues<G extends keyof typeof MAIL_PLACEHOLDERS> = Record<Exclude<keyof (typeof MAIL_PLACEHOLDERS)[G], "absender">, string>;
 
 function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language): MailValues<"rechnung"> {
   const skonto = skontoTerms(invoice);
@@ -138,7 +138,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
       betrag,
       faellig: t.date(invoice.dueDate),
       zahlbar: zahlbar ? `, payable by ${t.date(invoice.dueDate)}${discounts ? ` without deduction${discounts}` : ""}` : "",
-      kunde: (invoice.buyer as { name?: string } | null)?.name ?? "",
+      ...kundenNamen(invoice.buyer),
       firma,
     };
   }
@@ -149,7 +149,7 @@ function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: stri
     betrag,
     faellig: germanDate(invoice.dueDate),
     zahlbar: zahlbar ? `, zahlbar bis zum ${germanDate(invoice.dueDate)}${skonto.length > 0 ? ` ohne Abzug${germanDiscounts(skonto)}` : ""}` : "",
-    kunde: (invoice.buyer as { name?: string } | null)?.name ?? "",
+    ...kundenNamen(invoice.buyer),
     firma,
   };
 }
@@ -170,10 +170,10 @@ function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { num
 }
 
 /** Vorschlag für das Formular: Empfänger, Betreff und Text aus der Vorlage */
-export async function invoiceMailDraft(invoiceId: string) {
+export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   const [invoice, company, settings] = await Promise.all([loadInvoice(invoiceId), loadCompany(), loadMailSettings()]);
   const values = invoiceValues(invoice, company.name, await displayGross(invoice));
-  const templates = mailChoices(settings, invoiceTemplateKind(invoice), invoice.language, values);
+  const templates = mailChoices(settings, invoiceTemplateKind(invoice), invoice.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(invoice);
   return {
     to: empfaenger.to,
@@ -238,10 +238,10 @@ function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: ty
 const dunningFilename = (dunning: typeof schema.dunnings.$inferSelect, number: string) =>
   `${DUNNING_LEVELS[dunning.level as DunningLevel].title.replace(/ /g, "-")}-${number}.pdf`;
 
-export async function dunningMailDraft(dunningId: string) {
+export async function dunningMailDraft(dunningId: string, senderName = "") {
   const [{ dunning, invoice }, company, settings] = await Promise.all([loadDunning(dunningId), loadCompany(), loadMailSettings()]);
   const values = dunningValues(dunning, invoice, company.name);
-  const templates = mailChoices(settings, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de", values);
+  const templates = mailChoices(settings, `mahnung-${dunning.level as DunningLevel}` satisfies MailTemplateKind, "de", values, senderName);
   const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
   return {
     to: empfaenger.to,
@@ -320,7 +320,7 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
       datum: t.date(quote.issueDate),
       gueltig: t.date(quote.validUntil),
       betrag,
-      kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
+      ...kundenNamen(quote.buyer),
       firma,
     };
   }
@@ -329,16 +329,16 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): M
     datum: germanDate(quote.issueDate),
     gueltig: germanDate(quote.validUntil),
     betrag,
-    kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
+    ...kundenNamen(quote.buyer),
     firma,
   };
 }
 
 /** Vorschlag für das Formular beim Angebot */
-export async function quoteMailDraft(quoteId: string) {
+export async function quoteMailDraft(quoteId: string, senderName = "") {
   const [quote, company, settings] = await Promise.all([loadQuote(quoteId), loadCompany(), loadMailSettings()]);
   const values = quoteValues(quote, company.name);
-  const templates = mailChoices(settings, "angebot", quote.language, values);
+  const templates = mailChoices(settings, "angebot", quote.language, values, senderName);
   const empfaenger = await empfaengerMitQuelle(quote, "angebot");
   return {
     to: empfaenger.to,

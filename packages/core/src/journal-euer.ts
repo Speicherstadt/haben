@@ -317,12 +317,11 @@ function privateSelbstGeschuldeteSteuer(kontenrahmen: Kontenrahmen, zeilen: read
   const a = ACCOUNTS[kontenrahmen];
   const steuer = new Set<string>([a.ustRc, ...Object.values(a.ustIge)]);
   const vorsteuer = new Set<string>([a.vorsteuerRc, ...Object.values(a.vorsteuerIge)]);
-  let privat = 0;
-  for (const z of zeilen) {
-    if (steuer.has(z.account)) privat += z.credit - z.debit;
-    else if (vorsteuer.has(z.account) || z.taxCode === "keineVSt") privat -= z.debit - z.credit;
-  }
-  return privat;
+  return zeilen.reduce((privat, z) => {
+    if (steuer.has(z.account)) return privat + (z.credit - z.debit);
+    if (vorsteuer.has(z.account) || z.taxCode === "keineVSt") return privat - (z.debit - z.credit);
+    return privat;
+  }, 0);
 }
 
 /**

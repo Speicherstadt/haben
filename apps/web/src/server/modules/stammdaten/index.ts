@@ -65,7 +65,7 @@ export {
 } from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
-export { editorContext } from "./editor-context.ts";
+export { activeUnitLabels, articleOptions, editorContext } from "./editor-context.ts";
 export {
   bankverbindungAuswahl,
   bankverbindungNachIban,

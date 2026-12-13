@@ -1,6 +1,6 @@
 import { TAX_TREATMENTS } from "@haben/core";
 import type { Company } from "../stammdaten/index.ts";
-import type { Quote, QuoteLine } from "./quotes.ts";
+import type { Quote, QuoteLine } from "./quote-draft-schema.ts";
 
 /**
  * Warum ein Zahlungsplan in dieser Währung nicht geht (#516): Aus jeder Zeile entsteht eine Abschlagsrechnung, und eine
