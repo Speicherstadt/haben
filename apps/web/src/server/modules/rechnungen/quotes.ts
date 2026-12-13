@@ -50,12 +50,6 @@ import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-plat
  * auf Wunsch ein Rechnungsentwurf mit denselben Positionen.
  */
 
-// Weiter über quotes.ts erreichbar: Tests laden das Modul als Ganzes (await import("./quotes.ts"))
-export { createQuoteDraft, deleteQuoteDraft, newQuoteDefaults, updateQuoteDraft } from "./quote-drafts.ts";
-export { quoteDraftSchema } from "./quote-draft-schema.ts";
-export { getQuote, listQuotes, quoteStatus } from "./quotes-read.ts";
-export { setQuoteDecision } from "./quote-decision.ts";
-
 /** Positionen einer Abschlagsrechnung aus einer Zeile des Zahlungsplans, mit der Zeile (quote-plan.ts) */
 export interface AbschlagPlanLines {
   row: number;
