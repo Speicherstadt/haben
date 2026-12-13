@@ -366,4 +366,21 @@ describe("Ein Wert auf schon belegten Wörtern (#3056)", () => {
     expect(ergebnis.nichtGefunden.map((f) => f.feld)).toEqual(["gesamt"]);
     expect(ergebnis.gefunden).toEqual([]);
   });
+
+  it("unterdrückt den Hinweis am Gesamt nicht, weil die Position ihre Zahl gefunden hat", () => {
+    // Mischfall: 1.900,00 steht gedruckt im Text, das Gesamt von 1.921,35 nirgends. Der Hinweis am Gesamt muss
+    // bleiben, auch wenn die Position schon Wörter belegt hat (#3056).
+    const ergebnis = fundstellenSuchen(
+      gesuchteWerte(
+        beleg({
+          positionen: [{ description: "", betrag: 190_000 }],
+          gesamt: 192_135,
+          gelesen: { gesamt: 192_135, steuer: {} },
+        }),
+      ),
+      [abrechnung],
+    );
+    expect(ergebnis.nichtGefunden.map((f) => f.feld)).toEqual(["gesamt"]);
+    expect(ergebnis.gefunden.map((f) => f.feld)).toEqual(["position-1"]);
+  });
 });
