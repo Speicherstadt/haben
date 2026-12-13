@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Betragszeile } from "../lib/betragszeile.ts";
-import { DauerbelegBetraege, type DauerbelegState } from "./DauerbelegTeile.tsx";
+import { DauerbelegPositionen, satzAuswahl } from "./DauerbelegPositionen.tsx";
+import type { DauerbelegState } from "./DauerbelegTeile.tsx";
 
 // Die Kontaktauswahl des Formulars zieht die Server Functions und damit die Umgebungsprüfung nach; hier wird nichts davon
 // gebraucht, die Beträge stehen ohne Kontakte da
@@ -10,7 +11,7 @@ vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), s
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
 
 /*
- * Beträge je Termin im Dauerbeleg (#2816, #2812): Jede Position trägt ihre eigene Kategorie, ohne eigene die der Vorlage.
+ * Positionen im Dauerbeleg (#2816, #2812, #355): Jede Position trägt ihre eigene Kategorie, ohne eigene die der Vorlage.
  * An einer Miete steht der Privatanteil nach Fläche als Unterzeile mit denselben Feldern wie am Beleg, die Entnahme folgt
  * dem Satz.
  */
@@ -46,10 +47,8 @@ const zeile = (patch: Partial<Betragszeile>): Betragszeile => ({
 
 const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[], state: DauerbelegState = v, geladen = state.category) =>
   renderToStaticMarkup(
-    createElement(DauerbelegBetraege, {
+    createElement(DauerbelegPositionen, {
       v: state,
-      platzhalter: [],
-      set: () => {},
       error: () => undefined,
       categories: [
         { value: "miete", label: "Miete" },
@@ -68,7 +67,7 @@ const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[],
     }),
   );
 
-describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)", () => {
+describe("Positionen: Kategorie und Fläche je Position (#2816, #2812)", () => {
   it("bietet nach dem Wechsel der Vorlage keinen bereits belegten Steuersatz an", () => {
     const amounts = ([1900, 700, 0] as const).map((taxRate, i) => zeile({ key: i + 1, category: "miete", taxRate }));
     const html = render(
@@ -77,7 +76,8 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
       { ...v, category: "telefon" },
       "miete",
     );
-    expect(html).not.toContain("Steuersatz hinzufügen");
+    expect(html).not.toContain("Position hinzufügen");
+    expect(html).toContain("Jeder Steuersatz steht je Kategorie einmal.");
   });
 
   it("jede Position hat ihre Kategorie; ohne eigene zeigt sie die der Vorlage", () => {
@@ -126,9 +126,9 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
 
   it("die Fläche bietet nur eine Position an, die es als Fläche gibt", () => {
     const miete = render([zeile({ category: "miete", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
-    expect(miete).toContain('aria-label="Weitere Aktionen Position 1"');
+    expect(miete).toContain('aria-label="Mehr zu Position 1"');
     const telefon = render([zeile({ category: "telefon", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
-    expect(telefon).not.toContain('aria-label="Weitere Aktionen Position 1"');
+    expect(telefon).not.toContain('aria-label="Mehr zu Position 1"');
   });
 
   it("bietet den Privatanteil nach Fläche auch dann an, wenn schon eine Entnahme darunter steht (#2812)", () => {
@@ -143,7 +143,7 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
         { net: 25_000, tax: 4_750 },
       ],
     );
-    expect(prozent).toContain('aria-label="Weitere Aktionen Position 1"');
+    expect(prozent).toContain('aria-label="Mehr zu Position 1"');
     // Steht die Fläche schon, bleibt der Punkt stehen und ist gesperrt: So sieht man, dass die Zeile schon da ist
     const mitFlaeche = render(
       [
@@ -164,7 +164,7 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
         { net: 0, tax: 0 },
       ],
     );
-    expect(mitFlaeche).toContain('aria-label="Weitere Aktionen Position 1"');
+    expect(mitFlaeche).toContain('aria-label="Mehr zu Position 1"');
   });
 
   it("zwei Positionen in verschiedenen Kategorien tragen beide 19 % (#2816)", () => {
@@ -181,11 +181,18 @@ describe("Beträge je Termin: Kategorie und Fläche je Position (#2816, #2812)",
         { net: 1_000, tax: 70 },
       ],
     );
+    expect(html).toContain('aria-label="Steuersatz Position 2"');
     // Beide Zeilen bieten 19 % an: Telefon als eigenen Satz, Internet, weil es dort noch keinen gibt
-    expect(html.split('value="1900"').length - 1).toBe(2);
-    // Derselbe Satz zweimal in derselben Kategorie bleibt gesperrt: hier bietet die Telefonzeile 19 % als eigenen Satz an,
-    // eine dritte Zeile in Telefon bekäme ihn nicht
-    expect(html.split('value="700"').length - 1).toBe(2);
+    const amounts = [
+      zeile({ key: 1, category: "telefon", zeilenKey: MIETE }),
+      zeile({ key: 2, taxRate: 700, net: "10,00", tax: "0,70", gross: "10,70", category: "internet", zeilenKey: ENTNAHME }),
+    ];
+    const vorlage = { gewaehlt: "miete", geladen: "miete" };
+    expect(satzAuswahl(amounts, vorlage, 0).map((o) => o.value)).toEqual(["1900", "700", "0"]);
+    expect(satzAuswahl(amounts, vorlage, 1).map((o) => o.value)).toEqual(["1900", "700", "0"]);
+    // Derselbe Satz zweimal in derselben Kategorie bleibt gesperrt: Eine zweite Telefonzeile bekäme 19 % nicht
+    const zweiTelefon = [amounts[0]!, { ...amounts[1]!, category: "telefon" }];
+    expect(satzAuswahl(zweiTelefon, vorlage, 1).map((o) => o.value)).toEqual(["700", "0"]);
   });
 });
 
@@ -205,5 +212,30 @@ describe("Kategorie der Vorlage gewechselt (#2875)", () => {
   it("eine eigene Position bleibt bei ihrer Kategorie", () => {
     const html = render([zeile({ category: "internet", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }], { ...v, category: "telefon" }, "miete");
     expect(html).toContain('value="Internet"');
+  });
+});
+
+describe("Positionen: Linie, Knöpfe und Summen (#355)", () => {
+  it("jede Position steht unter einer Linie mit Nummer und Mülleimer, die einzige ohne Mülleimer", () => {
+    const zwei = render(
+      [zeile({ key: 1, zeilenKey: MIETE }), zeile({ key: 2, taxRate: 700, zeilenKey: ENTNAHME })],
+      [
+        { net: 100_000, tax: 19_000 },
+        { net: 100_000, tax: 7_000 },
+      ],
+    );
+    expect(zwei).toContain('class="line-header"');
+    expect(zwei).toContain('aria-label="Position 1 entfernen"');
+    expect(zwei).toContain('aria-label="Position 2 entfernen"');
+    const eine = render([zeile({ key: 1, zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
+    expect(eine).not.toContain("entfernen");
+    expect(eine).toContain("Position hinzufügen");
+  });
+
+  it("die Summen je Termin stehen als Tabelle, ohne Steuerausweis ohne Umsatzsteuer", () => {
+    const html = render([zeile({ key: 1, zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }]);
+    expect(html).toContain('class="summen-tabelle dauerbeleg-summen"');
+    expect(html).toContain("Je Termin");
+    expect(html).toContain("1.190,00\u00a0€");
   });
 });

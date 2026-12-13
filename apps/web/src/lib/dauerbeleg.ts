@@ -1,4 +1,15 @@
-import { type Allocation, dauerbelegText, flaechenTeile, formatDecimal, parseEuro, PRIVATENTNAHME, RECURRING_PLACEHOLDERS } from "@haben/core";
+import {
+  type Allocation,
+  dauerbelegText,
+  flaechenTeile,
+  formatDecimal,
+  parseEuro,
+  PRIVATENTNAHME,
+  type Recurrence,
+  recurrenceParts,
+  RECURRING_PLACEHOLDERS,
+  vorschauTermine,
+} from "@haben/core";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
 import { parseIso } from "./date-input.ts";
 import { aendereBetragszeile, betragszeileAus, type Betragszeile } from "./betragszeile.ts";
@@ -231,4 +242,20 @@ export function anteilMitFlaeche(zeilen: readonly Betragszeile[], positionKey: n
   const tax = (parseEuro(position.tax) ?? 0) + (parseEuro(zeilen[vorhanden]!.tax) ?? 0);
   const ganz = { ...position, net: formatDecimal(net), tax: formatDecimal(tax), gross: formatDecimal(net + tax) };
   return zeilen.map((zeile, j) => (j === i ? ganz : j === vorhanden ? anteil : zeile));
+}
+
+/**
+ * Die nächsten Termine, wie sie nach dem Speichern gälten (Seitenspalte „Nächster Beleg“). Ein unveränderter Monatstermin
+ * behält den gespeicherten Ankertag wie beim Speichern (updateDauerbeleg), sonst zählt der Tag des Termins: Aus dem
+ * Monatsletzten wird so nach dem 28.02. wieder der 31.03.
+ */
+export function naechsteTermine(
+  v: { nextDate: string; recurrence: Recurrence; endDate: string },
+  gespeichert: { nextDate: string; recurrence: Recurrence; anchorDay: number } | null,
+  anzahl: number,
+): string[] {
+  if (!parseIso(v.nextDate) || (v.endDate && !parseIso(v.endDate))) return [];
+  const behalten = gespeichert !== null && v.nextDate === gespeichert.nextDate && recurrenceParts(gespeichert.recurrence).weeks === null;
+  const anchorDay = behalten ? gespeichert.anchorDay : Number(v.nextDate.slice(8, 10));
+  return vorschauTermine({ nextDate: v.nextDate, recurrence: v.recurrence, anchorDay, endDate: v.endDate || null }, anzahl);
 }

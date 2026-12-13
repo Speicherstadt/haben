@@ -7,6 +7,7 @@ import {
   anteilMitFlaeche,
   flaechenBetraege,
   formularBetraege,
+  naechsteTermine,
   nullNebenBetrag,
   satzSchonDarueber,
   satzVergeben,
@@ -543,5 +544,25 @@ describe("Platzhalter am Feld (#355)", () => {
         ["zeitraum", undefined],
       ]);
     }
+  });
+});
+
+describe("naechsteTermine: die Termine in der Seitenspalte (#355)", () => {
+  const v = { nextDate: "2027-01-31", recurrence: "P1M" as const, endDate: "" };
+
+  it("zählt ab dem Tag des Termins weiter, der 31. am Monatsende", () => {
+    expect(naechsteTermine(v, null, 3)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
+
+  it("ein unveränderter Monatstermin behält den gespeicherten Ankertag wie beim Speichern", () => {
+    const gespeichert = { nextDate: "2027-02-28", recurrence: "P1M" as const, anchorDay: 31 };
+    expect(naechsteTermine({ ...v, nextDate: "2027-02-28" }, gespeichert, 2)).toEqual(["2027-02-28", "2027-03-31"]);
+    // Ein geänderter Termin nimmt seinen eigenen Tag
+    expect(naechsteTermine({ ...v, nextDate: "2027-02-27" }, gespeichert, 2)).toEqual(["2027-02-27", "2027-03-27"]);
+  });
+
+  it("endet mit dem Enddatum und zeigt bei ungültigem Datum nichts", () => {
+    expect(naechsteTermine({ ...v, endDate: "2027-02-28" }, null, 3)).toEqual(["2027-01-31", "2027-02-28"]);
+    expect(naechsteTermine({ ...v, nextDate: "2027-13-01" }, null, 3)).toEqual([]);
   });
 });

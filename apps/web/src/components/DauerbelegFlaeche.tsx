@@ -3,7 +3,7 @@ import { useState } from "react";
 import { flaecheZeileFehler, type FlaecheText } from "../lib/flaeche.ts";
 import { FlaecheBlock } from "./FlaecheBlock.tsx";
 import { Icon } from "./Icon.tsx";
-import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
+import type { ActionMenuItem } from "./MoreActionsMenu.tsx";
 
 /*
  * Die Unterzeile „davon privat nach Fläche“ an einer Position des Dauerbelegs (#2812): dieselben Felder wie am Beleg
@@ -14,38 +14,27 @@ import { MoreActionsMenu } from "./MoreActionsMenu.tsx";
 /**
  * Der Menüpunkt „Privatanteil nach Fläche“ an einer Position (#2721, #2812): Steht darunter schon eine Fläche, ist er
  * gesperrt und sagt das. Eine Entnahme nach Prozent macht er zur Zeile nach Fläche, statt eine zweite anzulegen
- * (`anteilMitFlaeche`); auch das steht als Hinweis daran.
+ * (`anteilMitFlaeche`); auch das steht als Hinweis daran. Er steht im Menü ⋯ der Position (LineActions).
  */
-export function DauerbelegFlaechePunkt({
-  nummer,
+export const flaecheMenuePunkt = ({
   flaeche,
   entnahme,
   hinzufuegen,
 }: {
-  nummer: number;
   /** Unter der Position steht schon eine Zeile nach Fläche */
   flaeche: boolean;
   /** Unter der Position steht eine Entnahme nach Prozent, die die Fläche ersetzt */
   entnahme: boolean;
   hinzufuegen: () => void;
-}) {
-  return (
-    <MoreActionsMenu
-      label={`Weitere Aktionen Position ${nummer}`}
-      ghost
-      items={[
-        {
-          key: "flaeche",
-          label: "Privatanteil nach Fläche",
-          icon: "wallet",
-          disabled: flaeche,
-          hinweis: flaeche ? "Steht schon als Zeile darunter" : entnahme ? "Ersetzt den Privatanteil darunter" : undefined,
-          onSelect: hinzufuegen,
-        },
-      ]}
-    />
-  );
-}
+}): ActionMenuItem => ({
+  key: "flaeche",
+  label: "Privatanteil nach Fläche",
+  icon: "wallet",
+  disabled: flaeche,
+  hinweis: flaeche ? "Steht schon als Zeile darunter" : entnahme ? "Ersetzt den Privatanteil darunter" : undefined,
+  onSelect: hinzufuegen,
+});
+
 export function DauerbelegFlaeche({
   id,
   flaeche,

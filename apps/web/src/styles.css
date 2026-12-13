@@ -946,22 +946,20 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .sub-group-title { font-size: 14px; font-weight: 500; color: var(--ink); }
 /* Server, Port und Verschlüsselung für SMTP und IMAP */
 .form-row.cols-server { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
-/* Betragszeile: Satz, Netto, Steuer und Platz für den Entfernen-Knopf, auch wenn er fehlt, damit die Zeilen fluchten */
-.form-row.cols-amount { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) var(--control-h); align-items: end; }
-.form-row.cols-amount.ohne-steuer { grid-template-columns: 120px minmax(0, 1fr) var(--control-h); }
-/* Dauerbeleg mit ausgewiesener Steuer: dazu das Brutto (#1059) */
-.form-row.cols-amount.mit-brutto { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-h); }
-/* Dauerbeleg: je Position Kategorie und Betrag (#2816), die Fläche als Unterzeile darunter (#2812) */
-.dauerbeleg-positionen { display: flex; flex-direction: column; gap: 12px; }
-.dauerbeleg-zeile { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.dauerbeleg-zeile > .field { flex: 1 1 9rem; min-width: 0; }
-.dauerbeleg-zeile > .field:first-child { flex: 1 1 15rem; }
-.dauerbeleg-zeile > .field:nth-child(2) { flex: 0 0 7.5rem; }
-.dauerbeleg-zeile > .zeilen-aktionen { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* Positionen des Dauerbelegs (#2816, #355): wie am Eingangsbeleg je Position eine Linie (.line-header), darunter die Felder
+   mit ihrem Namen darüber. Wie sie stehen, entscheidet die Breite der Liste (data-breite, headerGridStep): breit Kategorie,
+   Satz und Beträge in einer Reihe, schmal die Kategorie über Satz und Beträgen, je zwei nebeneinander. Die Fläche steht als
+   Unterzeile unter ihrer Position (#2812) */
+.dauerbeleg-positionen > .position-row + .position-row { margin-top: 16px; }
+.dauerbeleg-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: 1 / -1; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder { grid-template-columns: minmax(0, 1fr) 96px; grid-auto-flow: column; grid-auto-columns: 120px; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
+.dauerbeleg-felder .field { min-width: 0; }
+.dauerbeleg-betrag input { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
 .dauerbeleg-flaeche { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dauerbeleg-flaeche > .flaeche-block { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
 .dauerbeleg-entnahme { display: flex; align-items: baseline; gap: 8px; margin-left: auto; font-variant-numeric: tabular-nums; }
-.dauerbeleg-summe { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
@@ -977,11 +975,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
   .form-row.cols-address > :last-child, .form-row.cols-place > :last-child { grid-column: 1 / -1; }
   /* Nur PLZ und Ort, ohne Bundesland (abweichende Postanschrift, #923): beide in einer Zeile */
   .form-row.cols-place > :nth-child(2):last-child { grid-column: auto; }
-  .form-row.cols-amount { grid-template-columns: 96px minmax(0, 1fr) var(--control-h); }
   .form-row.cols-server { grid-template-columns: minmax(0, 1fr) 96px; }
   .form-row.cols-server > :last-child { grid-column: 1 / -1; }
-  .form-row.cols-amount.mit-brutto { grid-template-columns: 96px minmax(0, 1fr) var(--control-h); }
-  .form-row.cols-amount > .field:nth-child(3), .form-row.cols-amount > .field:nth-child(4) { grid-column: 2; }
 }
 /* Einklappbarer Abschnitt im Formular (Firmendaten, #1253): Die Überschrift ist die Zeile zum Aufklappen, der gesetzte Wert steht dahinter */
 .form-section-zu { padding: 0; gap: 0; }

@@ -10,7 +10,7 @@ import {
   type Recurrence,
   type Rechtsform,
 } from "@haben/core";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { savedAsChoice, type ContactChoice } from "./ContactCombobox.tsx";
 import { DauerbelegVorschau } from "./DauerbelegVorschau.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -29,6 +29,7 @@ import {
   dauerbelegPlatzhalter,
   flaechenBetraege,
   formularBetraege,
+  naechsteTermine,
   nullNebenBetrag,
   satzSchonDarueber,
   satzVergeben,
@@ -38,8 +39,11 @@ import {
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import { DauerbelegAllgemein, DauerbelegBetraege, type DauerbelegState, DauerbelegTermine, RATES, type Rate } from "./DauerbelegTeile.tsx";
-import { DauerbelegDokument, type SteuerNachweis } from "./DauerbelegDokument.tsx";
+import { DAUERBELEG_ABSCHNITT_ID, DAUERBELEG_FELDER, DauerbelegAbschnitte } from "./DauerbelegAbschnitte.tsx";
+import type { SteuerNachweis } from "./DauerbelegDokument.tsx";
+import { DauerbelegPositionen } from "./DauerbelegPositionen.tsx";
+import { DauerbelegDaten, type DauerbelegState, DauerbelegTermine, RATES, type Rate } from "./DauerbelegTeile.tsx";
+import { type Aktion, useAbschnitte } from "./use-abschnitte.ts";
 
 export interface DauerbelegValues {
   name: string;
@@ -73,9 +77,13 @@ export interface DauerbelegValues {
 
 let nextKey = 1;
 
+/** ID des Formulars: Speichern steht im Seitenkopf und in der Leiste am Handy (`form`) */
+export const DAUERBELEG_FORM_ID = "dauerbeleg-form";
+
 /**
- * Formular für einen Dauerbeleg: Lieferant, Kategorie, Beträge je Steuersatz, Intervall und Vertrag. Beim Anlegen ist der
- * Vertrag Pflicht, beim Ändern ersetzt eine neue Datei ihn nur für künftige Belege.
+ * Formular für einen Dauerbeleg wie die Serie (DESIGN.md, Beleg-Editoren): Vorlagedaten, Termine, Positionen, das Seltene
+ * eingeklappt; daneben der nächste Beleg und `seite`. Beim Anlegen ist der Vertrag Pflicht, beim Ändern ersetzt eine neue
+ * Datei ihn nur für künftige Belege.
  */
 export function DauerbelegForm({
   initial,
@@ -85,8 +93,11 @@ export function DauerbelegForm({
   rechtsform,
   isNew,
   withoutFile = false,
+  anchorDay,
   busy,
-  submitLabel,
+  run,
+  erfolg,
+  seite,
   onSubmit,
   onDirtyChange,
 }: {
@@ -98,9 +109,15 @@ export function DauerbelegForm({
   isNew: boolean;
   /** Übernommene Vorlage ohne Datei: Die Datei ist vor dem Fortsetzen nötig */
   withoutFile?: boolean;
+  /** Gespeicherter Ankertag einer Vorlage: Ein unveränderter Monatstermin behält ihn (naechsteTermine) */
+  anchorDay?: number;
   busy: boolean;
-  submitLabel: string;
-  onSubmit: (values: DauerbelegValues, file: File | null) => void;
+  run: Aktion;
+  /** Meldung nach dem Speichern */
+  erfolg?: string;
+  /** In der Spalte neben dem Formular, unter dem nächsten Beleg: Vertrag, angelegte Belege, Herkunft aus sevDesk */
+  seite?: ReactNode;
+  onSubmit: (values: DauerbelegValues, file: File | null) => Promise<unknown>;
   /** Meldet ungespeicherte Änderungen an die Seite; nach dem Neuaufbau mit dem gespeicherten Stand wieder false */
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -108,7 +125,7 @@ export function DauerbelegForm({
   const set = (patch: Partial<DauerbelegState>) => setV((prev) => ({ ...prev, ...patch }));
   /** Getippter Name, wenn der Dialog für einen neuen Lieferanten offen ist; null = geschlossen */
   const [newSupplierName, setNewSupplierName] = useState<string | null>(null);
-  const { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate, addFlaeche } = useBetraege(initial);
+  const { nachweis, amounts, chooseNachweis, updateAmount, removeAmount, addRate, addFlaeche } = useBetraege(initial);
   const fileRef = useRef<HTMLInputElement>(null);
   // Ob eine Datei gewählt ist, für die Prüfung beim Speichern; die Datei selbst liest submit aus fileRef
   const [hasFile, setHasFile] = useState(false);
@@ -123,7 +140,9 @@ export function DauerbelegForm({
   // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
   const sums = dauerbelegSummen(flaechenBetraege(parsed, amounts).betraege);
   const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
-  const { form, error, check } = useSubmitCheck(dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile, initial.category));
+  const fehler = dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile, initial.category);
+  const { form, error, check } = useSubmitCheck(fehler);
+  const abschnitte = useAbschnitte({ ids: DAUERBELEG_ABSCHNITT_ID, felder: DAUERBELEG_FELDER, formId: DAUERBELEG_FORM_ID, busy, runAction: run });
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
   // Ob die Steuer von Hand kam und welcher Betrag zuletzt eingegeben wurde, speichert Haben nicht: Zurückgetippt ist nichts offen
@@ -132,6 +151,7 @@ export function DauerbelegForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    abschnitte.vorPruefung(fehler);
     if (!check()) return;
     const values: DauerbelegValues = {
       ...v,
@@ -148,18 +168,18 @@ export function DauerbelegForm({
       endDate: v.endDate || null,
       dueDays: Number(v.dueDays),
     };
-    onSubmit(values, fileRef.current?.files?.[0] ?? null);
+    const file = fileRef.current?.files?.[0] ?? null;
+    void abschnitte.run(() => onSubmit(values, file), erfolg);
   }
 
   return (
-    <>
-      <form ref={form} className="card form-card" onSubmit={submit} aria-label="Dauerbeleg" noValidate>
+    <div className="editor-grid">
+      <form ref={form} id={DAUERBELEG_FORM_ID} className="stack" onSubmit={submit} aria-label="Dauerbeleg" noValidate>
         {/* Gesperrt, solange gespeichert oder pausiert wird: Danach baut die Seite das Formular mit dem neuen `updatedAt` im
             `key` neu auf, und was man bis dahin tippt, ginge verloren (#1793) */}
-        <fieldset className="fieldset-plain" disabled={busy}>
-          <DauerbelegAllgemein
+        <fieldset className="stack fieldset-plain" disabled={busy}>
+          <DauerbelegDaten
             v={v}
-            platzhalter={platzhalter}
             set={set}
             error={error}
             suppliers={suppliers}
@@ -167,22 +187,11 @@ export function DauerbelegForm({
             rechtsform={rechtsform}
             pickSupplier={pickSupplier}
             onCreateSupplier={setNewSupplierName}
+            dokument={{ isNew, withoutFile, fileRef, setHasFile, nachweis, chooseNachweis, kleinunternehmer }}
           />
           <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} />
-          <DauerbelegDokument
-            error={error}
-            isNew={isNew}
-            withoutFile={withoutFile}
-            fileRef={fileRef}
-            setHasFile={setHasFile}
-            nachweis={nachweis}
-            chooseNachweis={chooseNachweis}
-            kleinunternehmer={kleinunternehmer}
-          />
-          <DauerbelegBetraege
+          <DauerbelegPositionen
             v={v}
-            platzhalter={platzhalter}
-            set={set}
             error={error}
             categories={categories}
             geladen={initial.category}
@@ -191,24 +200,25 @@ export function DauerbelegForm({
             nachweis={nachweis}
             sums={sums}
             updateAmount={updateAmount}
-            removeAmount={(key) =>
-              // Mit der Position geht ihre Unterzeile mit; ein Verweis ins Leere wäre keine Fläche mehr (#2812)
-              setAmounts((prev) => {
-                const weg = prev.find((x) => x.key === key);
-                return prev.filter((x) => x.key !== key && (weg?.zeilenKey === undefined || x.parentKey !== weg.zeilenKey));
-              })
-            }
+            removeAmount={removeAmount}
             addRate={addRate}
             addFlaeche={addFlaeche}
           />
-          <DauerbelegVorschau v={v} gross={sums.gross} />
+          <DauerbelegAbschnitte v={v} set={set} error={error} platzhalter={platzhalter} abschnitt={abschnitte.abschnitt} />
         </fieldset>
-        <div className="actions form-footer">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            {submitLabel}
-          </button>
-        </div>
       </form>
+      <div className="stack">
+        <DauerbelegVorschau
+          v={v}
+          gross={sums.gross}
+          termine={
+            terminUngueltig
+              ? []
+              : naechsteTermine(v, anchorDay === undefined ? null : { nextDate: initial.nextDate, recurrence: initial.recurrence, anchorDay }, 3)
+          }
+        />
+        {seite}
+      </div>
       <NewContactDialog
         rolle="lieferant"
         name={newSupplierName}
@@ -217,7 +227,7 @@ export function DauerbelegForm({
         onPickExisting={(id) => pickSupplier(suppliers.find((c) => c.id === id) ?? null)}
         onClose={() => setNewSupplierName(null)}
       />
-    </>
+    </div>
   );
 }
 
@@ -351,5 +361,13 @@ function useBetraege(initial: DauerbelegValues) {
     setAmounts((prev) => anteilMitFlaeche(prev, key, nextKey++));
   }
 
-  return { nachweis, amounts, setAmounts, chooseNachweis, updateAmount, addRate, addFlaeche };
+  /** Mit der Position geht ihre Unterzeile mit; ein Verweis ins Leere wäre keine Fläche mehr (#2812) */
+  function removeAmount(key: number) {
+    setAmounts((prev) => {
+      const weg = prev.find((x) => x.key === key);
+      return prev.filter((x) => x.key !== key && (weg?.zeilenKey === undefined || x.parentKey !== weg.zeilenKey));
+    });
+  }
+
+  return { nachweis, amounts, chooseNachweis, updateAmount, removeAmount, addRate, addFlaeche };
 }

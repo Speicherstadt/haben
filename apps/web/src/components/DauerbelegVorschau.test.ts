@@ -6,8 +6,8 @@ import { DauerbelegVorschau } from "./DauerbelegVorschau.tsx";
 
 /* Vorschau „Nächster Beleg“ im Formular des Dauerbelegs (#2855), wie „Nächste Rechnung“ bei wiederkehrenden Rechnungen */
 
-const html = (felder: Pick<DauerbelegState, "nextDate" | "reference" | "note">, gross = 30_000) =>
-  renderToStaticMarkup(createElement(() => DauerbelegVorschau({ v: felder as DauerbelegState, gross })));
+const html = (felder: Pick<DauerbelegState, "nextDate" | "reference" | "note">, gross = 30_000, termine: string[] = []) =>
+  renderToStaticMarkup(createElement(() => DauerbelegVorschau({ v: felder as DauerbelegState, gross, termine })));
 
 describe("DauerbelegVorschau", () => {
   it("zeigt Rechnungsnummer und Notiz mit den Platzhaltern zum nächsten Termin", () => {
@@ -23,6 +23,12 @@ describe("DauerbelegVorschau", () => {
     expect(text).toContain("Am 10.03.2027");
     expect(text).not.toContain("Rechnungsnummer");
     expect(text).not.toContain("<ul");
+  });
+
+  it("nennt die Termine nach dem nächsten", () => {
+    const text = html({ nextDate: "2027-03-10", reference: "", note: "" }, 30_000, ["2027-03-10", "2027-04-10", "2027-05-10"]);
+    expect(text).toContain("Danach am 10.04.2027 und 10.05.2027.");
+    expect(html({ nextDate: "2027-03-10", reference: "", note: "" }, 30_000, ["2027-03-10"])).not.toContain("Danach");
   });
 
   it("ohne Termin keine Vorschau", () => {
