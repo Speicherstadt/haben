@@ -1,4 +1,4 @@
-import { deliveryRemainder, inMillis, LINE_DETAIL_MAX } from "@haben/core";
+import { deliveryRemainder, inMillis, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
 import { buildDeliveryNotePdf } from "@haben/dokumente";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -27,7 +27,7 @@ import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 const lineSchema = z.strictObject({
   position: z.int().min(1).max(10_000).describe("Nummer der Position in der Auftragsbestätigung"),
-  quantity: inMillis(z.number().int().min(0).max(1_000_000_000)).describe("Menge dieser Lieferung in Tausendsteln: 1 Stück = 1000"),
+  quantity: inMillis(z.number().int().min(0).max(LINE_QUANTITY_MAX)).describe("Menge dieser Lieferung in Tausendsteln: 1 Stück = 1000"),
   detail: z.string().trim().max(LINE_DETAIL_MAX).optional().describe("Text, der an den Positionstext der Bestätigung angehängt wird, etwa Seriennummern"),
 });
 

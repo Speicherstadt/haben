@@ -2,6 +2,7 @@ import { formatQuantity, LINE_DESCRIPTION_MAX, parseQuantity } from "@haben/core
 import type { ArticleOption } from "../../../components/ArticleCombobox.tsx";
 import { LineDetailField } from "../../../components/LineDescription.tsx";
 import { AddLineButton, ItemNumberField, LineNameField, QuantityUnitField } from "../../../components/LineFields.tsx";
+import { bezeichnungFehler, mengeFehler } from "../../../lib/editor-lines.ts";
 import { LineHeader, RemoveButton } from "../../../components/LineHeader.tsx";
 
 /*
@@ -31,14 +32,14 @@ export const freieZeile = (line?: { description?: string; detail?: string; itemN
 const MAX_POSITIONEN = 500;
 
 /**
- * Fehler je Position: Bezeichnung und eine Menge über 0; eine Position ohne Menge stünde nicht auf dem Lieferschein. Ohne
- * Beispiel wie im Rechnungseditor: Die Menge steht schon im Feld
+ * Fehler je Position mit den Prüfungen des Rechnungseditors: Bezeichnung und eine Menge über 0; eine Position ohne Menge
+ * stünde nicht auf dem Lieferschein
  */
 export function freieZeilenFehler(lines: FreieZeile[]) {
   return Object.fromEntries(
     lines.flatMap((line, i) => [
-      [`b${i}`, line.description.trim() ? null : "Bezeichnung fehlt."],
-      [`m${i}`, (parseQuantity(line.quantity) ?? 0) > 0 ? null : "Menge muss eine Zahl über 0 sein."],
+      [`b${i}`, bezeichnungFehler(line.description)],
+      [`m${i}`, mengeFehler(line.quantity)],
     ]),
   ) as Record<`b${number}` | `m${number}`, string | null>;
 }

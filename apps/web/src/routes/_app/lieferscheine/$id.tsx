@@ -17,7 +17,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
 import { formatDate } from "../../../lib/format.ts";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
@@ -25,7 +25,7 @@ import reportStyles from "../../../styles/auswertungen.css?url";
 import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { FreierEntwurf } from "./-freier-entwurf.tsx";
-import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
+import { KorrekturHinweis, LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
 
 /**
  * Lieferschein zur Auftragsbestätigung (#2479): Entwurf mit Mengen je Position, festgeschrieben mit eigener Nummer. Ohne
@@ -202,8 +202,8 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
   const [zusatz, setZusatz] = useState(data.lines.map((line) => line.addedDetail));
   const [delivery, setDelivery] = useState(deliveryValues(data.deliveryAddress, data.lieferanschriften));
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
-  const min = `${ERSTES_JAHR}-01-01`;
-  const max = `${LETZTES_JAHR}-12-31`;
+  const min = ERSTES_DATUM;
+  const max = LETZTES_DATUM;
   const parsed = mengen.map(parseQuantity);
   const check = useSubmitCheck<Feld>(entwurfFehler({ lines: data.lines, issueDate, deliveryDate, parsed, zusatz, delivery }, min, max));
   const draft = () => ({
@@ -247,18 +247,7 @@ function DraftForm({ data, confirmation }: { data: Detail; confirmation: NonNull
       }}
     >
       <NoticeBanner notice={notice} />
-      {data.replaces && (
-        <div className="banner banner-info" role="status">
-          <Icon name="info" />
-          <span>
-            Korrektur zu{" "}
-            <Link to="/lieferscheine/$id" params={{ id: data.replaces.id }}>
-              Lieferschein {data.replaces.number}
-            </Link>
-            : Beim Festschreiben ersetzt er ihn, seine Mengen zählen dann nicht mehr als geliefert.
-          </span>
-        </div>
-      )}
+      {data.replaces && <KorrekturHinweis replaces={data.replaces} zusatz=", seine Mengen zählen dann nicht mehr als geliefert" />}
       <fieldset className="fieldset-plain stack" disabled={busy}>
         <div className="form-grid">
           <Field label="Datum" error={check.error("issueDate")}>

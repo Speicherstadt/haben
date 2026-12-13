@@ -1,8 +1,8 @@
-import { inMillis, ITEM_NUMBER_MAX, LINE_DESCRIPTION_MAX, LINE_DETAIL_MAX } from "@haben/core";
+import { inMillis, invoiceLineInputSchema, ITEM_NUMBER_MAX, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
 import type { Buyer } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { datumImBereich } from "../../../lib/jahre.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import type { DeliveryNoteLineRef } from "../../db/schema.ts";
 import { assertKnownUnit, deliveryAddressSchema, loadCompany } from "../stammdaten/index.ts";
@@ -17,18 +17,19 @@ import { deliveryNoteContent } from "./order-documents.ts";
  * Bestätigung (delivery-notes.ts); einen Abgleich gelieferter Mengen gibt es ohne Bestätigung nicht.
  */
 
-export const date = z.iso.date().refine((value) => {
-  const year = Number(value.slice(0, 4));
-  return year >= ERSTES_JAHR && year <= LETZTES_JAHR;
-}, `Das Datum muss zwischen ${ERSTES_JAHR} und ${LETZTES_JAHR} liegen.`);
+export const date = datumImBereich();
 
+/**
+ * Bezeichnung, Menge und Einheit mit den Grenzen und Meldungen der Rechnungsposition; Beschreibung und Artikelnummer wie
+ * im Entwurf der Rechnung, hier optional. Mindestens ein Tausendstel: Eine Position ohne Menge stünde nicht auf dem
+ * Lieferschein und fiele still weg
+ */
 const freeLineSchema = z.strictObject({
-  description: z.string().trim().min(1, "Bezeichnung fehlt").max(LINE_DESCRIPTION_MAX),
+  description: invoiceLineInputSchema.shape.description,
   detail: z.string().trim().max(LINE_DETAIL_MAX).optional(),
-  itemNumber: z.string().trim().max(ITEM_NUMBER_MAX).optional(),
-  // Mindestens ein Tausendstel: Eine Position ohne Menge stünde nicht auf dem Lieferschein und fiele still weg
-  quantity: inMillis(z.number().int().min(1, "Menge muss über 0 sein").max(1_000_000_000)).describe("Menge in Tausendsteln: 1 Stück = 1000"),
-  unit: z.string().trim().min(1).max(20),
+  itemNumber: z.string().trim().max(ITEM_NUMBER_MAX, `Artikelnummer höchstens ${ITEM_NUMBER_MAX} Zeichen`).optional(),
+  quantity: inMillis(z.number().int().min(1).max(LINE_QUANTITY_MAX)).describe("Menge in Tausendsteln: 1 Stück = 1000"),
+  unit: invoiceLineInputSchema.shape.unit,
 });
 
 export const freeDeliveryNoteDraftSchema = z

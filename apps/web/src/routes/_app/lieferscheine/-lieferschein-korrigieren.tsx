@@ -1,7 +1,8 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
@@ -14,6 +15,25 @@ export type FinalDeliveryNote = Extract<Awaited<ReturnType<typeof getDeliveryNot
  * Storno oder Korrektur eines festgeschriebenen Lieferscheins (#2711); die Korrektur öffnet gleich ihren Entwurf. Zwei
  * Wege mit ähnlicher Folge, deshalb steht unter jedem Knopf, was er tut (DESIGN.md, Knöpfe).
  */
+/**
+ * Hinweis im Entwurf einer Korrektur (#2711), mit und ohne Auftragsbestätigung gleich; `zusatz` sagt, was beim Festschreiben
+ * sonst noch geschieht
+ */
+export function KorrekturHinweis({ replaces, zusatz = "" }: { replaces: { id: string; number: string }; zusatz?: string }) {
+  return (
+    <div className="banner banner-info" role="status">
+      <Icon name="info" />
+      <span>
+        Korrektur zu{" "}
+        <Link to="/lieferscheine/$id" params={{ id: replaces.id }}>
+          Lieferschein {replaces.number}
+        </Link>
+        : Beim Festschreiben ersetzt er ihn{zusatz}.
+      </span>
+    </div>
+  );
+}
+
 export function LieferscheinKorrigieren({ data }: { data: FinalDeliveryNote }) {
   const router = useRouter();
   const navigate = useNavigate();

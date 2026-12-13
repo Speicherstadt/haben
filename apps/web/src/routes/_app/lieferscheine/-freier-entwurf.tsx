@@ -16,16 +16,16 @@ import {
   deliveryNachKundenwechsel,
 } from "../../../components/DeliveryAddressFields.tsx";
 import { Field } from "../../../components/Field.tsx";
-import { Icon } from "../../../components/Icon.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { formatDate } from "../../../lib/format.ts";
-import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
+import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { finalizeDeliveryNoteDraft, type getDeliveryNoteDetail, removeDeliveryNote, saveFreeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
+import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
 import { FreiePositionen, freieZeile, freieZeilenFehler, freieZeilenInput } from "./-freie-positionen.tsx";
 
 /*
@@ -68,8 +68,8 @@ function useFreierEntwurf(data: Detail, frei: Auswahl) {
   const [neue, setNeue] = useState<Auswahl["contacts"]>([]);
   const contacts = [...frei.contacts, ...neue.filter((n) => !frei.contacts.some((c) => c.id === n.id))];
   const [lines, setLines] = useState(() => (data.lines.length ? data.lines.map(freieZeile) : [freieZeile()]));
-  const min = `${ERSTES_JAHR}-01-01`;
-  const max = `${LETZTES_JAHR}-12-31`;
+  const min = ERSTES_DATUM;
+  const max = LETZTES_DATUM;
   const keineAnschrift = { deliveryName: null, deliveryStrasse: null, deliveryPlz: null, deliveryOrt: null };
   const fehler: Record<string, string | null> = {
     issueDate: datumFehler(issueDate, min, max),
@@ -196,21 +196,6 @@ export function FreierEntwurf({ data, frei }: { data: Detail; frei: Auswahl }) {
         Der Entwurf verschwindet, eine Nummer ist noch nicht vergeben.
       </ConfirmDialog>
     </form>
-  );
-}
-
-function KorrekturHinweis({ replaces }: { replaces: NonNullable<Detail["replaces"]> }) {
-  return (
-    <div className="banner banner-info" role="status">
-      <Icon name="info" />
-      <span>
-        Korrektur zu{" "}
-        <Link to="/lieferscheine/$id" params={{ id: replaces.id }}>
-          Lieferschein {replaces.number}
-        </Link>
-        : Beim Festschreiben ersetzt er ihn.
-      </span>
-    </div>
   );
 }
 
