@@ -2,7 +2,7 @@ import { count } from "drizzle-orm";
 import { auth } from "../auth.ts";
 import { db, schema } from "../db/index.ts";
 import { createAccount, umsatzEintragen } from "../modules/bank/index.ts";
-import { bookDocument, createDauerbeleg, runDueDauerbelege, updateDocument, uploadDocument } from "../modules/belege/index.ts";
+import { bookDocument, createDauerbeleg, documentInputSchema, runDueDauerbelege, uploadDocument } from "../modules/belege/index.ts";
 import { einrichtungSpeichern, kleinunternehmerStand, saveCompany } from "../modules/auswertungen/index.ts";
 import {
   createDeliveryNoteDraft,
@@ -225,60 +225,62 @@ async function angeboteAnlegen(actor: string, heute: string, kunden: { alpenblic
  * fällig ist: Der Lauf legt daraus einen Beleg an, wie es der Scheduler täte
  */
 async function belegeAnlegen(actor: string, heute: string, lieferanten: { funknetz: string; hafen: string; schmidt: string }) {
-  const mobilfunk = await uploadDocument(actor, {
-    bytes: belegPdf([
-      "Funknetz Mobil GmbH",
-      "Rechnung MF-0815",
-      `Datum ${deutsch(tag(heute, -9))}`,
-      "Mobilfunk Business",
-      "Netto 38,57 €",
-      "USt 19 % 7,33 €",
-      "Gesamt 45,90 €",
-    ]),
-    filename: "funknetz-mf-0815.pdf",
-  });
-  await updateDocument(actor, mobilfunk.id, {
+  // Mit den Feldern beim Hochladen: Ein eingerichteter KI-Dienst liest dann nichts aus
+  const beleg = (
+    filename: string,
+    zeilen: string[],
+    felder: {
+      supplierName: string;
+      supplierContactId: string;
+      invoiceNumber: string;
+      tage: number;
+      dueDate: string | null;
+      category: string;
+      net: number;
+      tax: number;
+    },
+  ) =>
+    uploadDocument(
+      actor,
+      { bytes: belegPdf([felder.supplierName, `Rechnung ${felder.invoiceNumber}`, `Datum ${deutsch(tag(heute, felder.tage))}`, ...zeilen]), filename },
+      {
+        fields: documentInputSchema.parse({
+          supplierName: felder.supplierName,
+          supplierUstId: "",
+          supplierContactId: felder.supplierContactId,
+          invoiceNumber: felder.invoiceNumber,
+          documentDate: tag(heute, felder.tage),
+          dueDate: felder.dueDate,
+          category: felder.category,
+          payment: "bank",
+          note: "",
+          reverseCharge: null,
+          asset: null,
+          amounts: [{ taxRate: 1900, net: felder.net, tax: felder.tax }],
+        }),
+      },
+    );
+  const mobilfunk = await beleg("funknetz-mf-0815.pdf", ["Mobilfunk Business", "Netto 38,57 €", "USt 19 % 7,33 €", "Gesamt 45,90 €"], {
     supplierName: "Funknetz Mobil GmbH",
-    supplierUstId: "",
     supplierContactId: lieferanten.funknetz,
     invoiceNumber: "MF-0815",
-    documentDate: tag(heute, -9),
+    tage: -9,
     dueDate: null,
     category: "telefon",
-    payment: "bank",
-    note: "",
-    reverseCharge: null,
-    asset: null,
-    amounts: [{ taxRate: 1900, net: 3_857, tax: 733 }],
-  } as Parameters<typeof updateDocument>[2]);
-  await bookDocument(actor, mobilfunk.id);
-
-  const buero = await uploadDocument(actor, {
-    bytes: belegPdf([
-      "Bürobedarf Schmidt KG",
-      "Rechnung BS-2291",
-      `Datum ${deutsch(tag(heute, -4))}`,
-      "Druckerpapier und Ordner",
-      "Netto 84,00 €",
-      "USt 19 % 15,96 €",
-      "Gesamt 99,96 €",
-    ]),
-    filename: "schmidt-bs-2291.pdf",
+    net: 3_857,
+    tax: 733,
   });
-  await updateDocument(actor, buero.id, {
+  await bookDocument(actor, mobilfunk.id);
+  await beleg("schmidt-bs-2291.pdf", ["Druckerpapier und Ordner", "Netto 84,00 €", "USt 19 % 15,96 €", "Gesamt 99,96 €"], {
     supplierName: "Bürobedarf Schmidt KG",
-    supplierUstId: "",
     supplierContactId: lieferanten.schmidt,
     invoiceNumber: "BS-2291",
-    documentDate: tag(heute, -4),
+    tage: -4,
     dueDate: tag(heute, 10),
     category: "buero",
-    payment: "bank",
-    note: "",
-    reverseCharge: null,
-    asset: null,
-    amounts: [{ taxRate: 1900, net: 8_400, tax: 1_596 }],
-  } as Parameters<typeof updateDocument>[2]);
+    net: 8_400,
+    tax: 1_596,
+  });
 
   await createDauerbeleg(
     actor,

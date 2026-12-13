@@ -224,8 +224,11 @@ export function projekteFuerTeil(teil = process.env.E2E_TEIL): readonly Projekt[
 /**
  * Die Werte von `--project` im Aufruf von Playwright, wie Playwright sie liest (`--project=a`, `--project a b`, mehrfach);
  * ohne `--project` undefined. Damit startet playwright.config.ts nur die Server der gewählten Projekte, nicht alle Durchläufe.
+ * Im UI-Modus (`--ui`, `--ui-host`, `--ui-port`) ist `--project` nur die erste Auswahl, dort lassen sich alle Projekte starten:
+ * dann ebenfalls undefined.
  */
 export function projekteAusAufruf(argv: readonly string[] = process.argv): string[] | undefined {
+  if (argv.some((arg) => /^--ui(?:-host|-port)?(?:=|$)/.test(arg))) return undefined;
   const namen = argv.flatMap((arg, i) => {
     if (arg.startsWith("--project=")) return [arg.slice("--project=".length)];
     if (arg !== "--project") return [];

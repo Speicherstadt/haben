@@ -41,7 +41,7 @@ __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.example.org bun run dev
 
 Mehrere Domains mit Komma trennen, ein führender Punkt schließt Subdomains ein. `localhost` ist immer erlaubt.
 
-Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` aus der Umgebung, nicht aus der `.env`-Datei:
+Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` wie der Dev-Server aus `apps/web/.env`; eine Variable in der Umgebung geht vor:
 
 ```sh
 createdb haben
@@ -54,7 +54,7 @@ Den Einrichtungscode für das erste Konto schreibt der Server ins Terminal; mit 
 
 ### Testdaten
 
-Statt sich von Hand einzurichten, füllt `bun run dev:daten` eine Datenbank ohne Konto mit Testdaten: das Konto `max@example.com` (Passwort `ein-sehr-langes-e2e-passwort`), Firmendaten, Kunden und Lieferanten, Rechnungen als Entwurf, festgeschrieben und überfällig mit Mahnung, Angebot, Auftragsbestätigung mit Lieferschein, Serienrechnung, Dauerbeleg mit Vertrag, Belege und Bankumsätze. Das dauert Sekunden und reicht für Screenshots und zum Ausprobieren jedes Belegeditors. Der Befehl migriert vorher und liest `DATABASE_URL` wie der Dev-Server aus `apps/web/.env` oder der Umgebung; eine Datenbank mit Konto lässt er unberührt. Für frische Daten eine neue Datenbank anlegen:
+Statt sich von Hand einzurichten, füllt `bun run dev:daten` eine Datenbank ohne Konto mit Testdaten: das Konto `max@example.com` (Passwort `ein-sehr-langes-e2e-passwort`), Firmendaten, Kunden und Lieferanten, Rechnungen als Entwurf, festgeschrieben und überfällig mit Mahnung, Angebot, Auftragsbestätigung mit Lieferschein, Serienrechnung, Dauerbeleg mit Vertrag, Belege und Bankumsätze, genug für Screenshots und zum Ausprobieren jedes Belegeditors. Der Befehl liest `DATABASE_URL` wie der Dev-Server und migriert; eine Datenbank mit Konto lässt er unberührt. Für frische Daten eine neue Datenbank anlegen:
 
 ```sh
 createdb haben_testdaten

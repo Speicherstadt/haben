@@ -158,6 +158,12 @@ describe("projekteAusAufruf", () => {
     expect(aufruf("--project", "mit-daten", "rechnungen", "--workers=1")).toEqual(["mit-daten", "rechnungen"]);
     expect(aufruf("--project=gmbh", "--project", "gbr", "-g", "Rechnung")).toEqual(["gmbh", "gbr"]);
   });
+
+  it("im UI-Modus ist `--project` nur die erste Auswahl: alle Server", () => {
+    expect(aufruf("--ui", "--project=gmbh")).toBeUndefined();
+    expect(aufruf("--project=gmbh", "--ui-port=8080")).toBeUndefined();
+    expect(aufruf("--project=gmbh", "--ui-host", "0.0.0.0")).toBeUndefined();
+  });
 });
 
 describe("mitAbhaengigkeiten", () => {
