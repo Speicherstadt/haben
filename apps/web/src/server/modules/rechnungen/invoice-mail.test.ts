@@ -237,6 +237,14 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen und Mahnungen per E-Mail (Postgres
     expect(sent[0]).toMatchObject({ to: eins.to, subject: eins.subject, text: "Viele Grüße\nMara" });
   });
 
+  it("setzt mehrzeilige Profilnamen in Betreff und Grußformel einzeilig ein", async () => {
+    await mail.saveMailSettings(actor, { ...settings, templates: { "rechnung:de": { subject: "Von {absender}", body: "Viele Grüße\n{absender}" } } });
+    expect(await invoiceMail.invoiceMailDraft(invoiceId, "Mara\r\n van  Hoven")).toMatchObject({
+      subject: "Von Mara van Hoven",
+      body: "Viele Grüße\nMara van Hoven",
+    });
+  });
+
   it("bietet benannte Vorlagen mit eingesetzten Platzhaltern zur Wahl, die Vorgabe zuerst (#2501)", async () => {
     await mail.saveMailSettings(actor, settings);
     await mail.saveMailTemplates(actor, {
