@@ -651,3 +651,27 @@ describe("satzSchonDarueber: eine Entnahme zählt bei ihrer Position (#355)", ()
     expect(doppelt.map((_, i) => satzSchonDarueber(doppelt, i))).toEqual([false, true]);
   });
 });
+
+describe("steuerausweisZurueck: die Entnahme folgt dem Satz ihrer Position (#355, Review Thomas)", () => {
+  it("behält die Fläche an der steuerfreien Miete beim Wechsel zurück zum Steuerausweis", () => {
+    const miete = "cccccccc-3333-4333-8333-333333333333";
+    const vorher = [
+      { ...betragszeileAus(1, 0, 100_000, 0, false, false), category: "miete", zeilenKey: miete },
+      { ...betragszeileAus(2, 1900, 10_000, 1_900, false, false), category: "internet" },
+    ];
+    const ohne = ohneSteuerausweis(steuerausweisUmschalten(vorher, false));
+    const mitAnteil = anteilMitFlaeche(ohne, 1, 3);
+    const geaendert = aendereVorlagenZeile(mitAnteil, 3, { flaeche: { business: "40", total: "80" } });
+    const zurueck = steuerausweisZurueck(steuerausweisUmschalten(geaendert, true), { vorher, ohne });
+    const betraege = zurueck.map((z) => ({ taxRate: z.taxRate as VorlagenBetrag["taxRate"], net: parseEuro(z.net) ?? 0, tax: parseEuro(z.tax) ?? 0 }));
+    const gespeichert = formularBetraege(betraege, zurueck);
+    expect(gespeichert[1]).toMatchObject({
+      category: "privatentnahme",
+      parentKey: miete,
+      taxRate: 0,
+      net: 50_000,
+      tax: 0,
+      allocation: { kind: "area", business: 40_000, total: 80_000 },
+    });
+  });
+});

@@ -296,12 +296,25 @@ export function steuerausweisZurueck(
   zeilen: readonly Betragszeile[],
   gemerkt: { vorher: readonly Betragszeile[]; ohne: readonly Betragszeile[] },
 ): Betragszeile[] {
-  return zeilen.map((z) => {
+  const zurueck = zeilen.map((z) => {
     const ohne = gemerkt.ohne.find((o) => o.key === z.key);
     const vorher = gemerkt.vorher.find((v) => v.key === z.key);
     // Das Netto bleibt beim Umschalten stehen: Ist es noch das von „keine“, hat dort niemand die Position geändert
     if (!ohne || !vorher || ohne.net !== z.net || ohne.category !== z.category) return z;
     const { taxRate, net, tax, gross, basis, taxTouched } = vorher;
     return { ...z, taxRate, net, tax, gross, basis, taxTouched };
+  });
+  // Eine Entnahme nach Fläche, die erst unter „keine“ dazukam, hat kein „vorher“ und folgt ihrer Position
+  return entnahmenFolgenPosition(zurueck);
+}
+
+/**
+ * Eine Entnahme nach Fläche trägt den Satz ihrer Position (#2812). Bliebe ein anderer stehen, etwa nach dem Umschalten des
+ * Steuerausweises, fiele beim Speichern ihr Verweis weg (`vorlagenBetraege`) und mit ihm die Fläche (#355).
+ */
+export function entnahmenFolgenPosition(zeilen: readonly Betragszeile[]): Betragszeile[] {
+  return zeilen.map((z) => {
+    const position = z.flaeche && z.parentKey ? zeilen.find((p) => p.zeilenKey === z.parentKey) : undefined;
+    return position && position.taxRate !== z.taxRate ? { ...z, taxRate: position.taxRate } : z;
   });
 }

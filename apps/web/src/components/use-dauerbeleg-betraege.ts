@@ -4,6 +4,7 @@ import { aendereBetragszeile, betragszeileAus, betragszeileAusVorlage, steueraus
 import {
   aendereVorlagenZeile,
   anteilMitFlaeche,
+  entnahmenFolgenPosition,
   neuePosition,
   nullNebenBetrag,
   ohneSteuerausweis,
@@ -68,7 +69,8 @@ export function useBetraege(initial: DauerbelegValues) {
     const bisher = nachweis;
     const gemerkt = vorKeine.current;
     setNachweis(neu);
-    setAmounts((prev) => {
+    // Danach trägt jede Entnahme nach Fläche den Satz ihrer Position, auch eine, die es vor „keine“ nicht gab
+    const umschalten = (prev: Betragszeile[]): Betragszeile[] => {
       const umgeschaltet = steuerausweisUmschalten(prev, neu !== "keine");
       if (neu === "keine") {
         const ohne = ohneSteuerausweis(umgeschaltet);
@@ -80,7 +82,8 @@ export function useBetraege(initial: DauerbelegValues) {
       if (neu !== "kleinbetrag") return umgeschaltet;
       // Ohne Steuer war das Netto sichtbar, mit Steuerausweis das Brutto
       return umgeschaltet.map((zeile, i) => aendereBetragszeile(zeile, { gross: bisher === "keine" ? prev[i]!.net : prev[i]!.gross }, false));
-    });
+    };
+    setAmounts((prev) => entnahmenFolgenPosition(umschalten(prev)));
   }
 
   /**

@@ -639,6 +639,42 @@ test("Dauerbeleg: Miete und Arbeitszimmer je mit Privatanteil nach Fläche ohne 
   await page.waitForURL(/\/dauerbelege$/);
 });
 
+test("Dauerbeleg: Fläche unter „Nicht ausgewiesen“ bleibt nach dem Wechsel zurück zum Steuerausweis an der Miete (#355)", async () => {
+  await go("/dauerbelege/neu");
+  await page.getByLabel("Bezeichnung").fill("Wohnung Wechsel Ausweis");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
+  await page.getByLabel("Erster Beleg am").fill(day(30));
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([{ name: "mietvertrag-wechsel.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Wechsel\n%%EOF\n") }]);
+  // Steuerfreie Miete zu 0 % und Internet zu 19 %, wie im Review (Thomas)
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
+  await satzWaehlen(page, 1, "0 %");
+  await betragFeld(page, "Netto", 1).fill("1.000,00");
+  await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 2" }), "internet");
+  await satzWaehlen(page, 2, "19 %");
+  await betragFeld(page, "Netto", 2).fill("100,00");
+  // Unter „Nicht ausgewiesen“ die Fläche an der Miete, dann zurück: Die Entnahme folgt dem Satz der Miete
+  await nachweisWaehlen(page, "Nicht ausgewiesen");
+  await page.getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Privatanteil nach Fläche/ }).click();
+  await page.getByLabel("Betriebliche Fläche Position 1 in Quadratmetern", { exact: true }).fill("40");
+  await page.getByLabel("Ganze Fläche Position 1 in Quadratmetern", { exact: true }).fill("80");
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await expect(dauerSatz(page, 1)).toHaveText("0 %");
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+  // Wieder geöffnet: Fläche und Entnahme stehen noch an der Miete
+  await expect(page.getByLabel("Ganze Fläche Position 1 in Quadratmetern", { exact: true })).toHaveValue("80");
+  await expect(page.getByLabel("Privat netto Position 1 in Euro", { exact: true })).toHaveValue("500,00");
+  await expect(dauerSatz(page, 1)).toHaveText("0 %");
+  await kopfAktion(page, "Vorlage löschen");
+  await bestaetigen(page, "Vorlage löschen");
+  await page.waitForURL(/\/dauerbelege$/);
+});
+
 test("Dauerbeleg: Ein geleertes Kategoriefeld der Position verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
   await go("/dauerbelege/neu");
   // Alles andere ist ausgefüllt: Nur die Kategorie hält das Anlegen auf
