@@ -76,11 +76,13 @@ Beispiel für die Mehrdeutigkeit: Bei 6,31 USD netto und 1,20 USD Steuer ergeben
 **Nachtrag vom 12.12.2026: Die Rundungsgruppe ist der Steuersatz, nicht die Zeile (#3035)**
 
 Oben steht das Brutto „der Position“, gerechnet hat Haben je Zeile. An einem Beleg mit mehreren Positionen desselben Satzes
-hängt die EÜR-Zeile damit davon ab, in wie viele Zeilen der Beleg geschnitten ist. Nachbau der Abnahme (11 Positionen à
-117,03 € und 2 à 117,01 € brutto zu 19 %, zusammen 1.521,35 €, Fläche 12 von 64 qm, also 81,25 % privat): je Position
-gerundet 1.236,13 € private Entnahme (1.038,68 € Netto, 197,45 € Steuer), über die Summe 1.236,10 € (1.038,70 € und
-197,40 €) — 2 Cent mehr Netto und 5 Cent weniger Vorsteuer. Über einen Prozentwert am Beleg gerechnet ändert sich nichts:
-`documentPosting` teilt je Satz und trifft die Summe.
+hängt die EÜR-Zeile damit davon ab, in wie viele Zeilen der Beleg geschnitten ist. Beispiel mit 13 Positionen à 77,00 €
+brutto zu 19 % (64,71 € Netto und 12,29 € Steuer je Zeile, zusammen 1.001,00 €) und 18,75 % privat: je Position gerundet
+187,72 € Entnahme (157,82 € Netto, 29,90 € Steuer), aus der Summe 187,69 € (157,73 € und 29,96 €) — 9 Cent mehr Netto und
+6 Cent weniger Vorsteuer, allein wegen des Zuschnitts. Trägt der Beleg keine Steuer (0 %), bleibt vom Unterschied der
+Brutto-Cent: 187,72 € gegen 187,69 €.
+
+Über einen Prozentwert am Beleg gerechnet ändert sich nichts: `documentPosting` teilt je Satz und trifft die Summe.
 
 **Entscheidung:** Die Rundungsgruppe ist der Steuersatz. Gerundet wird einmal aus der Summe der Gruppe — Brutto der Entnahme
 round(Summe der genauen Anteile am Brutto: je Zeile `prozent` × Brutto oder `teil/gesamt` × Brutto, als Bruch addiert),
@@ -92,8 +94,8 @@ jede Zeile für sich.
 
 **Warum die Summe maßgeblich ist:** § 15 Abs. 4 UStG teilt „der Teil der jeweiligen Vorsteuerbeträge“, UStAE 15.2c Abs. 2
 und 8 verlangen eine sachgerechte, überprüfbare Schätzung des nichtunternehmerischen Teils. Maßstab ist der Anteil am
-Gesamtbetrag — die Fläche oder der Prozentsatz —, nicht die Zeilenzahl der Abrechnung: 81,25 % von 1.521,35 € sind
-1.236,10 €, nicht 1.236,13 €, nur weil die Miete in 13 Zeilen abgerechnet ist. Eine gesetzliche Rundungsregel für den Betrag
+Gesamtbetrag — die Fläche oder der Prozentsatz —, nicht die Zeilenzahl der Abrechnung: 18,75 % von 1.001,00 € sind
+187,69 €, nicht 187,72 €, nur weil die Abrechnung in 13 Zeilen geschnitten ist. Eine gesetzliche Rundungsregel für den Betrag
 gibt es weiterhin nicht („Was die Quellen nicht hergeben“), die Gruppe ist eine Festlegung von Haben. Die GoBD führen den
 Grundsatz der Nachvollziehbarkeit und Nachprüfbarkeit (BMF-Schreiben vom 28.11.2019, BStBl I S. 1269, Rz. 30–32); damit die
 Buchung für einen sachverständigen Dritten nachprüfbar bleibt, hält Haben die Methode einheitlich. Die Zahl folgt so aus
