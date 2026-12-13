@@ -323,7 +323,7 @@ Was gesperrt ist und was die Prüfung meldet, steht für Nutzer und Prüfer unte
 Für Änderungen gilt:
 
 - Wer in einer Transaktion weitere Sperren nimmt (etwa die der Kasse), nimmt sie vor der ersten Änderung mit Audit-Eintrag; teure Arbeit (PDF, XML) gehört davor, sonst hält sie alle anderen Schreibvorgänge auf (siehe [Rechnung festschreiben](#rechnung-festschreiben)).
-- Eine [Migration an einer versiegelten Tabelle](entwicklung.md#versiegelte-tabellen-ändern) steht zwischen `haben_migration_begin()` und `haben_migration_check()`. Ein neuer Befund bricht sie ab. Das Umbenennen einer Spalte lässt Siegel und Jahresprüfwert unverändert.
+- Bei einer [Migration an einer versiegelten Tabelle](entwicklung.md#versiegelte-tabellen-ändern) lässt das Umbenennen einer Spalte Siegel und Jahresprüfwert unverändert.
 - Eine neue Tabelle bekommt einen Audit-Trigger; eine geschützte zusätzlich ihren Trigger vor `TRUNCATE`.
 
 ## Sicherheit
