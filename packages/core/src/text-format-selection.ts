@@ -14,24 +14,12 @@ const OPENING = /^[([{„“‚‘"'«‹]+/u;
 const CLOSING = /[.,;:!?)}\]“”"'’‘»›]+$/u;
 const PLACEHOLDERS = Object.keys(RECURRING_PLACEHOLDERS).map((name) => `{${name}}`);
 
-/** Die Stellen von `from` bis vor `to`, aufsteigend */
-const positions = (from: number, to: number): number[] => Array.from({ length: Math.max(to - from, 0) }, (_, index) => from + index);
-
-/** Ende des Laufs ab `from`: die erste Stelle vor `limit`, an der `belongs` nicht gilt, sonst `limit`; `from`, wenn es schon dahinter liegt */
-export function runEnd(from: number, limit: number, belongs: (at: number) => boolean): number {
-  return positions(from, limit).find((at) => !belongs(at)) ?? Math.max(from, limit);
-}
-
-/** Anfang des Laufs, der vor `to` endet: rückwärts bis `limit`, solange `belongs` für die Stelle davor gilt; `to`, wenn es schon davor liegt */
-export function runStart(to: number, limit: number, belongs: (at: number) => boolean): number {
-  const outside = positions(limit, to).findLast((at) => !belongs(at));
-  return outside === undefined ? Math.min(to, limit) : outside + 1;
-}
-
 function trimRange(text: string, from: number, to: number, edge: RegExp): [number, number] {
-  const isEdge = (at: number) => edge.test(text[at]!);
-  const start = runEnd(from, to, isEdge);
-  return [start, runStart(to, start, isEdge)];
+  let start = from;
+  let end = to;
+  while (start < end && edge.test(text[start]!)) start++;
+  while (end > start && edge.test(text[end - 1]!)) end--;
+  return [start, end];
 }
 
 /** Leerraum am Rand gehört nicht zur Auszeichnung; einzelne Zeichen auch nicht, ein vollständiges Paar schon. */
@@ -56,8 +44,11 @@ function joinsWord(text: string, at: number): boolean {
 
 /** Auszeichnungen wirken nur an Wortgrenzen, also wird die Auswahl auf ganze Wörter erweitert. */
 function toWord(text: string, from: number, to: number): [number, number] {
-  const joins = (at: number) => joinsWord(text, at);
-  return [runStart(from, 0, joins), runEnd(to, text.length, joins)];
+  let start = from;
+  let end = to;
+  while (start > 0 && joinsWord(text, start - 1)) start--;
+  while (end < text.length && joinsWord(text, end)) end++;
+  return [start, end];
 }
 
 /** Ein Platzhalter bleibt ganz, gleich welches Feld ihn kennt: Mit Zeichen in den Klammern ließe er sich nicht mehr ersetzen. */
@@ -73,15 +64,14 @@ export function toPlaceholder(text: string, from: number, to: number): [number, 
  * Ersetzen steht dort aber `*Wartung*2026`, und vor einer Ziffer schließt das Zeichen nicht mehr.
  */
 export function toWordWithPlaceholders(text: string, from: number, to: number): [number, number] {
-  return withAdjacentPlaceholders(text, ...toPlaceholder(text, ...toWord(text, from, to)));
-}
-
-/** Erweitert, bis sich nichts mehr ändert; so tief, wie Platzhalter und Wörter direkt aneinanderhängen */
-function withAdjacentPlaceholders(text: string, start: number, end: number): [number, number] {
-  const left = PLACEHOLDERS.find((placeholder) => text.endsWith(placeholder, start))?.length ?? 0;
-  const right = PLACEHOLDERS.find((placeholder) => text.startsWith(placeholder, end))?.length ?? 0;
-  const [nextStart, nextEnd] = toPlaceholder(text, ...toWord(text, start - left, end + right));
-  return nextStart === start && nextEnd === end ? [start, end] : withAdjacentPlaceholders(text, nextStart, nextEnd);
+  let [start, end] = toPlaceholder(text, ...toWord(text, from, to));
+  for (;;) {
+    const left = PLACEHOLDERS.find((placeholder) => text.endsWith(placeholder, start))?.length ?? 0;
+    const right = PLACEHOLDERS.find((placeholder) => text.startsWith(placeholder, end))?.length ?? 0;
+    const [nextStart, nextEnd] = toPlaceholder(text, ...toWord(text, start - left, end + right));
+    if (nextStart === start && nextEnd === end) return [start, end];
+    [start, end] = [nextStart, nextEnd];
+  }
 }
 
 /** Direkt an `*Wort*` gehört der Cursor zum Wort: Ein leeres Paar daneben läse der Parser als lose Zeichen. */
@@ -98,8 +88,10 @@ export function wordBesideMarkers(text: string, at: number): [number, number] | 
 
 /** Das ganze durch Leerraum begrenzte Stück ohne Satzzeichen am Rand: In Pfaden bleiben Zeichen sonst wörtlich. */
 export function toToken(text: string, from: number, to: number): [number, number] {
-  const inToken = (at: number) => !/\s/.test(text[at]!);
-  const [start, end] = [runStart(from, 0, inToken), runEnd(to, text.length, inToken)];
+  let start = from;
+  let end = to;
+  while (start > 0 && !/\s/.test(text[start - 1]!)) start--;
+  while (end < text.length && !/\s/.test(text[end]!)) end++;
   const token = text.slice(start, end);
   return [start + (OPENING.exec(token)?.[0].length ?? 0), end - (CLOSING.exec(token)?.[0].length ?? 0)];
 }

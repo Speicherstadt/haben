@@ -38,13 +38,13 @@ export function istBankarbeitstag(iso: string): boolean {
 /** Der n-letzte Bankarbeitstag des Monats (n = 1 ist der letzte) */
 function nLetzterBankarbeitstag(jahr: number, monat: number, n: number): string {
   const tage = new Date(Date.UTC(jahr, monat, 0)).getUTCDate();
-  return nterBankarbeitstagRueckwaerts(`${jahr}-${String(monat).padStart(2, "0")}-${String(tage).padStart(2, "0")}`, n);
-}
-
-/** Der n-te Bankarbeitstag rückwärts ab dem Tag, ihn eingeschlossen; n ist höchstens 5, so bleibt die Tiefe klein */
-function nterBankarbeitstagRueckwaerts(tag: string, n: number): string {
-  const rest = istBankarbeitstag(tag) ? n - 1 : n;
-  return rest === 0 ? tag : nterBankarbeitstagRueckwaerts(addDays(tag, -1), rest);
+  let tag = `${jahr}-${String(monat).padStart(2, "0")}-${String(tage).padStart(2, "0")}`;
+  let gezaehlt = 0;
+  for (;;) {
+    if (istBankarbeitstag(tag)) gezaehlt += 1;
+    if (gezaehlt === n) return tag;
+    tag = addDays(tag, -1);
+  }
 }
 
 export interface Beitragstermine {

@@ -23,12 +23,15 @@ function maskSpans(text: string): { masked: string; contents: string[] } | null 
   const spans = literalSpans(text);
   if (spans.length === 0) return { masked: text, contents: [] };
   if (text.includes(SPAN_CONTENT) || text.includes(SPAN_EDGE) || text.includes(LONE_TICK)) return null;
-  const contents = spans.map(([start, end]) => text.slice(start + 1, end - 1));
-  // Je Bereich der Text seit dem Ende des vorigen und der Bereich als Platzhalter
-  const masked = spans
-    .map(([start, end], index) => withLoneTicks(text.slice(spans[index - 1]?.[1] ?? 0, start)) + SPAN_EDGE + SPAN_CONTENT.repeat(end - start - 2) + SPAN_EDGE)
-    .join("");
-  return { masked: masked + withLoneTicks(text.slice(spans.at(-1)![1])), contents };
+  const contents: string[] = [];
+  let masked = "";
+  let from = 0;
+  for (const [start, end] of spans) {
+    contents.push(text.slice(start + 1, end - 1));
+    masked += withLoneTicks(text.slice(from, start)) + SPAN_EDGE + SPAN_CONTENT.repeat(end - start - 2) + SPAN_EDGE;
+    from = end;
+  }
+  return { masked: masked + withLoneTicks(text.slice(from)), contents };
 }
 
 /** Setzt die Bereiche der Reihe nach wieder ein, im gelesenen Text ohne Backticks, und die einzelnen Backticks; null, wenn einer fehlt, geteilt oder anders lang ist */

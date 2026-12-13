@@ -1,5 +1,5 @@
 import { parseTextBlocks } from "./text-blocks.ts";
-import { MARKER, narrow, runEnd, runStart, toPlaceholder, toToken, toWordWithPlaceholders, wordBesideMarkers } from "./text-format-selection.ts";
+import { MARKER, narrow, toPlaceholder, toToken, toWordWithPlaceholders, wordBesideMarkers } from "./text-format-selection.ts";
 import { withSpansMasked } from "./text-format-spans.ts";
 import {
   type FormattedTextRun,
@@ -79,14 +79,16 @@ function styledLength(text: string, style: TextStyle): number {
 const styledChars = (text: string) => parseTextFormatting(text).reduce((sum, run) => sum + (run.bold || run.italic || run.underline ? run.text.length : 0), 0);
 
 /** Beginnt oder endet die Auswahl mitten in einem Paar, gehört seine zweite Hälfte dazu, sonst läse es der Parser als lose Zeichen. */
-function completePairs(text: string, start: number, end: number): [number, number] {
-  const inner = text.slice(start, end);
-  const right = /^(\*+|_+)/.exec(text.slice(end))?.[0];
-  const left = /(\*+|_+)$/.exec(text.slice(0, start))?.[0];
-  // Je Schritt eine Gruppe Zeichen mehr: so tief, wie Zeichengruppen direkt an der Auswahl stehen
-  if (right && styledChars(inner + right) > styledChars(inner)) return completePairs(text, start, end + right.length);
-  if (left && styledChars(left + inner) > styledChars(inner)) return completePairs(text, start - left.length, end);
-  return [start, end];
+function completePairs(text: string, from: number, to: number): [number, number] {
+  let [start, end] = [from, to];
+  for (;;) {
+    const inner = text.slice(start, end);
+    const right = /^(\*+|_+)/.exec(text.slice(end))?.[0];
+    const left = /(\*+|_+)$/.exec(text.slice(0, start))?.[0];
+    if (right && styledChars(inner + right) > styledChars(inner)) end += right.length;
+    else if (left && styledChars(left + inner) > styledChars(inner)) start -= left.length;
+    else return [start, end];
+  }
 }
 
 const LIST_MARKER_AFTER_BREAK = new RegExp(`\n${LIST_MARKER.source.slice(1)}`, "g");
@@ -205,8 +207,9 @@ function splitEnclosing(text: string, start: number, end: number, style: TextSty
   const widen = on ? TOKEN_PART : PUNCTUATION;
   // Satzzeichen bleiben außerhalb der Klammern eines Platzhalters, sonst stünde dort ein Zeichen
   const insidePlaceholder = (at: number) => !on && toPlaceholder(text, at, at)[0] !== at;
-  const from = runStart(outerStart, innerStart, (at) => widen.test(text[at]!) && !insidePlaceholder(at));
-  const to = runEnd(outerEnd, innerEnd, (at) => widen.test(text[at]!) && !insidePlaceholder(at + 1));
+  let [from, to] = [outerStart, outerEnd];
+  while (from > innerStart && widen.test(text[from - 1]!) && !insidePlaceholder(from - 1)) from--;
+  while (to < innerEnd && widen.test(text[to]!) && !insidePlaceholder(to + 1)) to++;
   // Zeichen in den Hälften sind eigene Paare: Roh umschlossen ergäben sie andere, darum die gelesenen Abschnitte teilen
   if (!on && MARKER.test(`${text.slice(innerStart, from)}${text.slice(to, innerEnd)}`)) return splitParsedRuns(text, open, close, from, to, style);
   const kept = Object.fromEntries(stack.flatMap((marker) => TEXT_MARKERS[marker]!.map((s) => [s, true]))) as Partial<Styles>;
