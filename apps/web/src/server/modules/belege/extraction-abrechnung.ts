@@ -160,6 +160,9 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     Math.abs(gross),
     amounts.map((a) => Math.abs(a.net + a.tax)),
   );
+  // Nullzeilen tragen kein Gewicht: ohne Anteil hat die Differenz keinen Verteilschlüssel, und `distribute` liefert lauter
+  // Nullen — dann bleibt die Auslesung stehen, statt ein Vorzeichen zu raten (#3062)
+  if (anteile.every((a) => a === 0)) return null;
   const richtung = gross < 0 ? -1 : 1;
   return {
     amounts: amounts.map((a, i) => {
@@ -257,7 +260,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
     // Das Wort richtet sich am gebuchten Betrag aus, nicht an der Differenz: bei einem Storno kehrt die Richtung um, und
     // ein Guthaben neben einem positiven Beleg widerspräche dem Ergebnis (#3062)
     warnings.push(
-      `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}; Vorauszahlungen sind schon gebucht`,
+      `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.`,
     );
   }
   // Nach der Prüfung oben ist keine Zahlung mehr null; `?? 0` statt eines `as`, damit die Einheit am Typ bleibt

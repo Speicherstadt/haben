@@ -45,7 +45,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(betrag(felder)).not.toBe("1.900,00\u00a0€");
     // Der Hinweis nennt den Rechenweg; ein Vorschlag für den Differenzbeleg entsteht daneben nicht
     expect(felder.warnings).toEqual([
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben ein Guthaben von 200,00\u00a0€ — der Beleg trägt nur die Differenz von -200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben ein Guthaben von 200,00\u00a0€ — der Beleg trägt nur die Differenz von -200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -59,7 +59,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(felder.statedGross).toBe(20_000);
     expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
     expect(felder.warnings).toEqual([
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -90,7 +90,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(storno.statedGross).toBe(20_000);
     expect(storno.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
     expect(storno.warnings).toEqual([
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
     // Und zurück: derselbe Beleg ohne Storno trägt den negativen Betrag
     const original = toFields({ ...base, abrechnung: { aufwand: "1900.00", zahlungen: ["2100.00"], saldo: "200.00" } });
@@ -120,7 +120,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
     expect(felder.warnings).toEqual([
       "Abrechnung: der Saldo fehlt — die Richtung kommt aus dem Rechenweg",
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -136,7 +136,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     // Beide Sätze nennen den Storno als Grund der Richtung und den gebuchten Betrag, nicht den gedruckten Saldo (#3062)
     expect(felder.warnings).toEqual([
       "Abrechnung: der Saldo fehlt — das Minus an den Zahlungen macht den Storno aus",
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -188,7 +188,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(felder.statedGross).toBe(-20_000);
     expect(felder.amounts).toEqual([{ taxRate: 1900, net: -16_807, tax: -3_193 }]);
     expect(felder.warnings).toEqual([
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben ein Guthaben von 200,00\u00a0€ — der Beleg trägt nur die Differenz von -200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben ein Guthaben von 200,00\u00a0€ — der Beleg trägt nur die Differenz von -200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -202,7 +202,7 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     expect(felder.statedGross).toBe(20_000);
     expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
     expect(felder.warnings).toEqual([
-      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 1.700,00\u00a0€ Zahlungen ergeben eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -353,7 +353,7 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(felder.warnings.some((w) => w.includes("lässt sich nicht aufteilen"))).toBe(false);
     expect(felder.warnings).toEqual([
       "Abrechnung: die Betragszeilen sind die Kosten von 346,80\u00a0€, nicht der Saldo — die Differenz von 33,20\u00a0€ ist im Verhältnis der Kosten auf die Steuersätze verteilt",
-      "Abrechnung: 346,80\u00a0€ Aufwand und 380,00\u00a0€ Zahlungen ergeben ein Guthaben von 33,20\u00a0€ — der Beleg trägt nur die Differenz von -33,20\u00a0€; Vorauszahlungen sind schon gebucht",
+      "Abrechnung: 346,80\u00a0€ Aufwand und 380,00\u00a0€ Zahlungen ergeben ein Guthaben von 33,20\u00a0€ — der Beleg trägt nur die Differenz von -33,20\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
     ]);
   });
 
@@ -400,5 +400,46 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(felder.warnings).toContain(
       "Abrechnung: die Differenz von 120,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
     );
+  });
+
+  it("lauter Nullzeilen bei Aufwand 0: die Differenz hat keinen Verteilschlüssel, es wird nicht aufgeteilt", () => {
+    // Aufwand 0,00 € (0 % und 19 % ohne Betrag), dazu 500,00 € Zahlungen: der Rechenweg ist −500,00 €. Nullzeilen tragen
+    // kein Gewicht, `distribute` liefert lauter Nullen — eine Aufteilung wäre an dieser Stelle geraten, und der Hinweis
+    // behauptete dann, die Kosten von 0,00 € seien verteilt (#3062). Erwartet wird der Weg „lässt sich nicht aufteilen".
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "-500.00",
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 500,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
+    // Keine erfundene Aufteilung, die sich als Kostenaufteilung ausgibt, und keine Richtung aus dem Rechenweg behauptet
+    expect(felder.warnings.some((w) => w.includes("die Betragszeilen sind die Kosten"))).toBe(false);
+    expect(felder.warnings.some((w) => w.includes("Guthaben") || w.includes("Nachzahlung"))).toBe(false);
+    // Die Betragszeilen bleiben, wie das Modell sie gelesen hat: 0/0, kein verteiltes Netto und keine verteilte Steuer
+    expect(felder.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+    // Ohne gelesenen Betrag bleibt der Belegkopf ohne Zahl: dann wird auch kein Vorzeichen gesetzt
+    const ohneBrutto = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: null,
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(ohneBrutto.statedGross).toBeNull();
+    expect(ohneBrutto.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
   });
 });
