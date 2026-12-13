@@ -363,6 +363,9 @@ describe("Papierkram-Export ZIP", () => {
         beleg("407", "10.02.2026", "-200,00", "-26,00", "-226,00"),
         // 0,25 auf 0,50 passt zu keinem Satz: auch ein Kleinstbetrag bleibt dann beim errechneten
         beleg("408", "10.02.2026", "-0,50", "-0,25", "-0,75"),
+        // Grenze ein Cent: 19,01 auf 100,00 ist noch 19 %, 19,02 nicht mehr
+        beleg("409", "10.02.2026", "-100,00", "-19,01", "-119,01"),
+        beleg("410", "10.02.2026", "-100,00", "-19,02", "-119,02"),
       ].join("\n"),
     );
     const rechnungen = strToU8(
@@ -391,6 +394,8 @@ describe("Papierkram-Export ZIP", () => {
     expect(satz("406")).toEqual([1900]);
     expect(satz("407")).toEqual([1300]);
     expect(satz("408")).toEqual([5000]);
+    expect(satz("409")).toEqual([1900]);
+    expect(satz("410")).toEqual([1902]);
     expect(satz("2101")).toEqual([1900]);
     expect(satz("2102")).toEqual([1900]);
     expect(satz("2103")).toEqual([0]);
