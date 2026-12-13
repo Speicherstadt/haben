@@ -2,10 +2,10 @@ import type postgres from "postgres";
 
 type Reader = postgres.Sql | postgres.TransactionSql;
 /**
- * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (drizzle/0455_audit_nur_trigger.sql).
+ * Schreiben nur ihre Trigger, deren Funktionen mit den Rechten des Eigentümers laufen (Migrationen audit_nur_trigger und kleinunternehmer_changes_trigger).
  * Mit Schreibrecht hängte die App erfundene Einträge als gültige Glieder an die Kette.
  */
-export const AUDIT_TABLES = ["audit_log", "audit_chain", "seals"];
+export const AUDIT_TABLES = ["audit_log", "audit_chain", "seals", "kleinunternehmer_changes"];
 const REPLICA_PROBLEM = "Der Replikationsmodus dieser App-Sitzung ist replica; die normalen Sperr- und Audit-Trigger sind ausgeschaltet.";
 
 export interface DatabaseAccessInfo {
@@ -104,7 +104,7 @@ async function accessFor(sql: Reader, who: Identity): Promise<DatabaseAccessInfo
     if (rights!.replication) problems.push("Die Anmeldung kann den Replikationsmodus und damit die Ausführung von Triggern ändern.");
     if (rights!.files) problems.push("Die Anmeldung hat Zugriff auf Serverdateien oder externe Programme.");
     if (rights!.triggers) problems.push("Die Anmeldung kann Trigger anlegen.");
-    if (rights!.auditWrite) problems.push("Die Anmeldung kann Audit-Log, Kopf der Kette oder Siegel direkt schreiben.");
+    if (rights!.auditWrite) problems.push("Die Anmeldung kann Audit-Log, Kopf der Kette, Siegel oder Kleinunternehmer-Verlauf direkt schreiben.");
     if (rights!.definerTriggers) problems.push("Die Anmeldung kann Triggerfunktionen mit den Rechten des Eigentümers an eigene Tabellen hängen.");
   }
   return { role: who.role, loginRole: who.loginRole, restricted: problems.length === 0, problems };

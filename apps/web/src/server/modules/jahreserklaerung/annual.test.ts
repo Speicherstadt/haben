@@ -261,7 +261,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
       expect(ust2023.geschuldet).toBe(true);
       expect((await annual.annualOverview(2024, TODAY)).ust.geschuldet).toBe(false);
     } finally {
-      await leeren(sql)`truncate audit_log`;
+      await leeren(sql)`truncate audit_log cascade`;
     }
   });
 

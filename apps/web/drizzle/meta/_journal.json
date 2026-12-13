@@ -3347,6 +3347,20 @@
       "when": 1797186145895,
       "tag": "0477_artikelrabatte_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1797189332177,
+      "tag": "0478_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1797189334734,
+      "tag": "0479_kleinunternehmer_changes_trigger",
+      "breakpoints": true
     }
   ]
 }
