@@ -1157,7 +1157,7 @@ async function mitScrollleiste(baseURL: string | undefined, viewport: { width: n
   };
 }
 
-test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, eingeklappt ab 1033 px, auch wenn die Seite scrollt (#1152)", async ({
+test("Klassische Scrollleiste: Dauerbeleg hat ab 1600 px die Seitenspalte, eingeklappt ab 1440 px, auch wenn die Seite scrollt (#1152, #355)", async ({
   baseURL,
 }) => {
   await go("/dauerbelege/neu");
@@ -1174,16 +1174,19 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
 
   const { seite, breite, spalten, scrollleiste, einklappen, schliessen } = await mitScrollleiste(baseURL, { width: 1200, height: 800 });
   await gehe(seite, new URL(page.url()).pathname);
-  // Die Seite scrollt in beiden Anordnungen; die Scrollleiste nimmt ihr Platz weg, die Grenze bleibt dieselbe wie ohne sie
+  // Die Seite scrollt in beiden Anordnungen; die Scrollleiste nimmt ihr Platz weg, die Grenze bleibt dieselbe wie ohne sie.
+  // Wie bei der Serie (serie-grid) erst ab 1600 px, damit die Positionen daneben in einer Reihe bleiben (DESIGN.md)
   expect(await spalten()).toBe(1);
   expect(await scrollleiste()).toBeGreaterThan(0);
-  await breite(1201);
+  await breite(1599);
+  await expect.poll(spalten).toBe(1);
+  await breite(1600);
   await expect.poll(spalten).toBe(2);
   expect(await scrollleiste()).toBeGreaterThan(0);
   await einklappen("einklappen");
-  await breite(1032);
+  await breite(1439);
   await expect.poll(spalten).toBe(1);
-  await breite(1033);
+  await breite(1440);
   await expect.poll(spalten).toBe(2);
   expect(await scrollleiste()).toBeGreaterThan(0);
   await einklappen("ausklappen");
