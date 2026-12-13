@@ -267,10 +267,9 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   porto: "arbeitsmittel",
   // Anlage EÜR 2025, Zeile 60 „Übrige unbeschränkt abziehbare Betriebsausgaben“
   betriebsbedarf: "uebrige",
-  // Vorläufig bei den übrigen Betriebsausgaben (#2918): Die Anlage EÜR hat dafür „Kosten für Verpackung und
-  // Transport“ (Kennzahl 227); das Feld fehlt in euer-felder.ts, bis die Feldkennung aus der ERiC-Dokumentation feststeht
-  verpackung: "uebrige",
-  ausgangsfrachten: "uebrige",
+  // Anlage EÜR 2026, Zeile 54 (Kz 227). Porto der Verwaltung bleibt bei den Arbeitsmitteln (Zeile 52).
+  verpackung: "verpackungTransport",
+  ausgangsfrachten: "verpackungTransport",
   fortbildung: "fortbildung",
   fahrtkosten: "kfzSonstige",
   uebernachtung: "reisekosten",
