@@ -196,13 +196,14 @@ function stornoSpur(abrechnung: Abrechnung): StornoSpur | null {
  * Der Rechenweg des Belegs, wie er gedruckt steht: Aufwand minus Zahlungen. `null`, wenn eine Zeile nicht lesbar ist —
  * dann wird nichts geraten.
  */
-function rechenweg(abrechnung: Abrechnung): { aufwand: Cents; gezahlt: Cents; differenz: Cents } | null {
+function rechenweg(abrechnung: Abrechnung): { aufwand: Cents; zahlungen: Cents[]; gezahlt: Cents; differenz: Cents } | null {
   const aufwand = groesse(abrechnung?.aufwand);
   if (aufwand === null) return null;
-  const zahlungen = (abrechnung?.zahlungen ?? []).map(groesse);
-  if (zahlungen.some((z) => z === null)) return null;
-  const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + (z ?? 0), 0);
-  return { aufwand, gezahlt, differenz: aufwand - gezahlt };
+  const gelesen = (abrechnung?.zahlungen ?? []).map(groesse);
+  if (gelesen.some((z) => z === null)) return null;
+  const zahlungen = gelesen.map((z) => z ?? 0);
+  const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + z, 0);
+  return { aufwand, zahlungen, gezahlt, differenz: aufwand - gezahlt };
 }
 
 /**
@@ -229,7 +230,7 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
     if (groesse(abrechnung?.aufwand) !== null) warnings.push("Abrechnung: eine Zahlung ist nicht lesbar — bitte den Betrag prüfen");
     return null;
   }
-  const { aufwand, gezahlt, differenz } = weg;
+  const { aufwand, zahlungen, gezahlt, differenz } = weg;
   // Nennt der Beleg einen Saldo, muss der Rechenweg ihn ergeben; sonst gehört er nicht zu diesen Zeilen. Verglichen wird der
   // Betrag, nicht die Richtung: Aufwand und Zahlungen vertauscht ergeben dieselbe Größe, und das Wort im Beleg
   // („Ihr Guthaben“, „Ihre Nachzahlung“) liest die Auslesung nicht.
@@ -286,8 +287,8 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
       `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.`,
     );
   }
-  // Nach der Prüfung oben ist keine Zahlung mehr null; `?? 0` statt eines `as`, damit die Einheit am Typ bleibt
-  const merker: AbrechnungMerker = { aufwand, zahlungen: zahlungen.map((z) => z ?? 0), saldo, kostensumme: aufwand, betrag: gross };
+  // Nach dem Rechenweg oben ist keine Zahlung mehr null; `zahlungen` kommt fertig aus `weg`, damit die Einheit am Typ bleibt
+  const merker: AbrechnungMerker = { aufwand, zahlungen, saldo, kostensumme: aufwand, betrag: gross };
   return { amounts: aufteilung.amounts, gross, richtung: gross < 0 ? -1 : 1, merker };
 }
 
