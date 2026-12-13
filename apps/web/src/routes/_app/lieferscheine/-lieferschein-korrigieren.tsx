@@ -12,10 +12,6 @@ import { cancelDeliveryNoteFn, correctDeliveryNoteFn } from "../../../server/fun
 export type FinalDeliveryNote = Extract<Awaited<ReturnType<typeof getDeliveryNoteDetail>>, { status: "final" }>;
 
 /**
- * Storno oder Korrektur eines festgeschriebenen Lieferscheins (#2711); die Korrektur öffnet gleich ihren Entwurf. Zwei
- * Wege mit ähnlicher Folge, deshalb steht unter jedem Knopf, was er tut (DESIGN.md, Knöpfe).
- */
-/**
  * Hinweis im Entwurf einer Korrektur (#2711), mit und ohne Auftragsbestätigung gleich; `zusatz` sagt, was beim Festschreiben
  * sonst noch geschieht
  */
@@ -34,6 +30,10 @@ export function KorrekturHinweis({ replaces, zusatz = "" }: { replaces: { id: st
   );
 }
 
+/**
+ * Storno oder Korrektur eines festgeschriebenen Lieferscheins (#2711); die Korrektur öffnet gleich ihren Entwurf. Zwei
+ * Wege mit ähnlicher Folge, deshalb steht unter jedem Knopf, was er tut (DESIGN.md, Knöpfe).
+ */
 export function LieferscheinKorrigieren({ data }: { data: FinalDeliveryNote }) {
   const router = useRouter();
   const navigate = useNavigate();

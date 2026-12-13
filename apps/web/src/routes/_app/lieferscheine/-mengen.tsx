@@ -134,8 +134,6 @@ function Zusatztext({ line, value, onChange, error }: { line: Line; value: strin
   );
 }
 
-/** Menge mit Einheit, durch ein geschütztes Leerzeichen zusammengehalten */
-
 /** Positionen, die mehr liefern als offen ist, mit ihrer Restmenge */
 export function mehrAlsOffen(lines: Line[], mengen: (number | null)[]) {
   return overDeliveries(lines.map((line, i) => ({ ...line, ordered: line.ordered!, delivered: line.delivered!, quantity: mengen[i] ?? 0 }))).map((m) => ({

@@ -1,3 +1,4 @@
+import { LINE_DESCRIPTION_MAX, LINE_QUANTITY_MAX } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -241,6 +242,17 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
     });
     await expect(notes.finalizeDeliveryNote(actor, id)).rejects.toThrow(/Position 1/);
     expect(await sql`select id from delivery_notes where id = ${id}`).toHaveLength(0);
+  });
+
+  it("prüft Bezeichnung, Einheit und Obergrenze der Menge wie die Rechnungsposition", async () => {
+    const { id } = await notes.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    const mit = (line: Record<string, unknown>) => notes.updateFreeDeliveryNoteDraft(actor, id, angaben({ lines: [{ ...leihgeraet, ...line }] }));
+    await expect(mit({ description: "   " })).rejects.toThrow(/Bezeichnung fehlt/);
+    await expect(mit({ description: "x".repeat(LINE_DESCRIPTION_MAX + 1) })).rejects.toThrow();
+    await expect(mit({ quantity: LINE_QUANTITY_MAX + 1 })).rejects.toThrow();
+    await expect(mit({ unit: "Stückchen11" })).rejects.toThrow(/Einheit höchstens 10 Zeichen/);
+    await mit({ description: "  Messgerät  ", quantity: LINE_QUANTITY_MAX });
+    expect((await notes.getDeliveryNote(id))!.lines).toMatchObject([{ description: "Messgerät", quantity: LINE_QUANTITY_MAX }]);
   });
 
   it("mit {KUNDENNR} im Nummernformat lässt sich ein eingetippter Empfänger nicht festschreiben", async () => {
