@@ -91,6 +91,37 @@ const KASTEN: Record<ProbeStand, { klasse: string; zeichen: IconName }> = {
   offen: { klasse: "banner banner-info", zeichen: "info" },
 };
 
+type Proben = { kosten: ProbeStand; betrag: ProbeStand };
+
+/** Die Abrechnung, wie das Formular sie trägt */
+type Abrechnung = NonNullable<DocumentFormState["abrechnung"]>;
+
+/** Der Satz der Kostenprobe: grün nennt die Gegenprobe, sonst beide Zahlen; ohne Bearbeitung nennt er den Beleg. */
+function kostenSatzText(proben: Proben, gross: number | null, abrechnung: Abrechnung, readOnly: boolean): string {
+  const positionen = gross === null ? "" : formatEuro(gross);
+  if (proben.kosten !== "stimmt") {
+    return `Die Positionen ergeben ${positionen}, die Kosten des Zeitraums ${formatEuro(abrechnung.kostensumme)}.`;
+  }
+  return readOnly ? `Der Beleg nennt ${formatEuro(abrechnung.kostensumme)} Kosten.` : `Die Positionen ergeben ${positionen} wie der Beleg.`;
+}
+
+/** Der Satz der Betragsprobe: der grüne nennt den Saldo, der rote beide Zahlen, „offen“ die Differenz. */
+function betragSatzText(proben: Proben, gesamt: string, abrechnung: Abrechnung): string {
+  const eingetragenCents = parseEuro(gesamt);
+  const eingetragen = eingetragenCents === null ? "" : formatEuro(eingetragenCents);
+  const saldo = abrechnung.saldo === null ? "" : formatEuro(abrechnung.saldo);
+  if (proben.betrag === "stimmt") {
+    return `Der Betrag ist der Saldo von ${saldo}.`;
+  }
+  if (proben.betrag === "weicht ab") {
+    return `Der Betrag ist ${eingetragen}, der Saldo laut Abrechnung ${saldo}.`;
+  }
+  if (abrechnung.saldo === null) {
+    return `Der Beleg nennt keinen Saldo; die Differenz beträgt ${formatEuro(Math.abs(abrechnung.betrag))}.`;
+  }
+  return `Der Saldo laut Abrechnung ist ${saldo}.`;
+}
+
 /**
  * Die zwei Proben als Meldung: die Positionen gegen die Kosten des Zeitraums, der Betrag gegen den Saldo. Getrennt, weil
  * „zu viel verteilt“ allein offenließ, wogegen geprüft wurde — und weil der Betrag nicht auf die Kostensumme gehört.
@@ -103,26 +134,8 @@ export function AbrechnungProben({ f }: { f: DocumentFormState }) {
   const proben = abrechnungProben(f);
   if (!abrechnung || !proben) return null;
   // In den Zweigen „stimmt“ und „weicht ab“ stehen die Zahlen; „offen“ heißt gerade, dass eine davon fehlt
-  const positionen = gross === null ? "" : formatEuro(gross);
-  const eingetragenCents = parseEuro(gesamt);
-  const eingetragen = eingetragenCents === null ? "" : formatEuro(eingetragenCents);
-  const saldo = abrechnung.saldo === null ? "" : formatEuro(abrechnung.saldo);
-  let kostenSatz: string;
-  if (proben.kosten === "stimmt") {
-    kostenSatz = readOnly ? `Der Beleg nennt ${formatEuro(abrechnung.kostensumme)} Kosten.` : `Die Positionen ergeben ${positionen} wie der Beleg.`;
-  } else {
-    kostenSatz = `Die Positionen ergeben ${positionen}, die Kosten des Zeitraums ${formatEuro(abrechnung.kostensumme)}.`;
-  }
-  let betragSatz: string;
-  if (proben.betrag === "stimmt") {
-    betragSatz = `Der Betrag ist der Saldo von ${saldo}.`;
-  } else if (proben.betrag === "weicht ab") {
-    betragSatz = `Der Betrag ist ${eingetragen}, der Saldo laut Abrechnung ${saldo}.`;
-  } else if (abrechnung.saldo === null) {
-    betragSatz = `Der Beleg nennt keinen Saldo; die Differenz beträgt ${formatEuro(Math.abs(abrechnung.betrag))}.`;
-  } else {
-    betragSatz = `Der Saldo laut Abrechnung ist ${saldo}.`;
-  }
+  const kostenSatz = kostenSatzText(proben, gross, abrechnung, readOnly);
+  const betragSatz = betragSatzText(proben, gesamt, abrechnung);
   const satz = (ausFeld: string | undefined, knapp: string) => (ausFeld ? `${ausFeld} Beim Buchen hält Haben hier an.` : knapp);
   return (
     <>
