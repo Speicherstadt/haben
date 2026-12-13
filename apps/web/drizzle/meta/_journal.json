@@ -3347,6 +3347,13 @@
       "when": 1797186145895,
       "tag": "0477_artikelrabatte_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1797189189804,
+      "tag": "0478_verwaiste_dateien",
+      "breakpoints": true
     }
   ]
 }
