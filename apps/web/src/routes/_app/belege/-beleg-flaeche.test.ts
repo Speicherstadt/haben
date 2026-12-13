@@ -31,9 +31,9 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
   });
 
   it("rundet zwei Positionen desselben Satzes einmal aus der Summe (#3035)", () => {
-    // Zwei Mieten à 12,08 € brutto zu 19 %, jede mit 12 von 64 qm betrieblich (81,25 % privat): je Position 9,82 €
+    // Zwei Mieten à 12,08 € brutto zu 19 %, jede mit 15 von 80 qm betrieblich (81,25 % privat): je Position 9,82 €
     // Entnahme, über die Summe 9,81 €
-    const achtel = { business: "12", total: "64" };
+    const achtel = { business: "15", total: "80" };
     const [erste, zweite] = positionenAusDetail(
       [
         { ...miete, description: "Miete Januar", taxRate: 1900, net: 1_015, tax: 193 },

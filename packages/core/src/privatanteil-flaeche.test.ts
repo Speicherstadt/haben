@@ -33,14 +33,14 @@ describe("flaechenTeile (#2812, #3035)", () => {
   });
 
   it("rundet mehrere Positionen desselben Satzes einmal aus der Summe", () => {
-    // 11 Mieten à 117,03 € und 2 à 117,01 € brutto zu 19 %, 12 von 64 qm betrieblich (81,25 % privat): je Position gerundet
-    // 1.236,13 €, über die Summe 1.236,10 €
-    const zeilen = [...Array.from({ length: 11 }, () => 11_703), 11_701, 11_701].map((brutto) => {
+    // 13 Mieten à 77,00 € brutto zu 19 %, 15 von 80 qm betrieblich (81,25 % privat): je Position gerundet
+    // 813,28 €, über die Summe 813,31 €
+    const zeilen = Array.from({ length: 13 }, () => 7_700).map((brutto) => {
       const net = roundHalfAwayFromZero((brutto * 10_000) / 11_900);
-      return { betrag: { net, tax: brutto - net }, allocation: flaeche(12, 64) };
+      return { betrag: { net, tax: brutto - net }, allocation: flaeche(15, 80) };
     });
     const teile = flaechenTeile(zeilen);
-    expect(teile.reduce((s, t) => s + t.private.net + t.private.tax, 0)).toBe(123_610);
+    expect(teile.reduce((s, t) => s + t.private.net + t.private.tax, 0)).toBe(81_331);
     // Keine Position mehr als einen Cent daneben, und je Position ergibt betrieblich + privat die eingegebene Zeile
     zeilen.forEach((zeile, i) => {
       const brutto = zeile.betrag.net + zeile.betrag.tax;

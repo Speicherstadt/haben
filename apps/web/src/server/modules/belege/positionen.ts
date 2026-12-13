@@ -276,8 +276,8 @@ function euroNetto(zeilen: readonly { taxRate: BasisPoints; net: Cents }[], amou
 /**
  * Der private Anteil je Zeile (#3035): Die Zeilen eines Steuersatzes sind eine Rundungsgruppe, der Anteil wird einmal aus
  * ihrer Summe gerundet und nach dem größten Rest verteilt (bruttoAnteileGruppe). Je Zeile gerundet hinge die Summe der
- * Entnahmen davon ab, in wie viele Zeilen der Beleg geschnitten ist: 13 Zeilen à 117,03 € zu 81,25 % ergeben zusammen einen
- * anderen Cent als 13 einzeln gerundete Entnahmen.
+ * Entnahmen davon ab, in wie viele Zeilen der Beleg geschnitten ist: 13 Zeilen à 77,00 € zu 81,25 % ergeben zusammen
+ * 813,31 € statt 813,28 € aus 13 einzeln gerundeten Entnahmen.
  */
 function anteileJeZeile(
   zeilen: readonly { taxRate: BasisPoints }[],

@@ -40,9 +40,9 @@ describe("Knopf einer Position am Handy (#1975)", () => {
   });
 
   it("zwei Unterzeilen desselben Satzes zeigen den Cent der Gruppe (#3035)", () => {
-    // Zwei Mieten à 12,08 € brutto zu 19 % (10,15 € + 1,93 €), Fläche 12 von 64 qm: 81,25 % privat. Je Zeile 9,815 € = 9,82 €,
+    // Zwei Mieten à 12,08 € brutto zu 19 % (10,15 € + 1,93 €), Fläche 15 von 80 qm: 81,25 % privat. Je Zeile 9,815 € = 9,82 €,
     // über die Summe 9,81 €; die frühere Zeile trägt den Rest, und die Anzeige zeigt, was gespeichert wird.
-    const achtel = { business: "12", total: "64" };
+    const achtel = { business: "15", total: "80" };
     const erste = aenderePosition({ ...neuePosition([], 1900), category: "miete" }, { betrag: "12,08" }, "brutto");
     const zweite = aenderePosition({ ...neuePosition([], 1900), category: "miete" }, { betrag: "12,08" }, "brutto");
     const anteilErste = { ...neuerAnteil(erste.key, 9003, "", 1900), ...flaecheAendern(achtel) };

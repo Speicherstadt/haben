@@ -78,9 +78,9 @@ Beispiel für die Mehrdeutigkeit: Bei 6,31 USD netto und 1,20 USD Steuer ergeben
 Oben steht das Brutto „der Position“, gerechnet hat Haben je Zeile. An einem Beleg mit mehreren Positionen desselben Satzes
 hängt die EÜR-Zeile damit davon ab, in wie viele Zeilen der Beleg geschnitten ist. Beispiel mit 13 Positionen à 77,00 €
 brutto zu 19 % (64,71 € Netto und 12,29 € Steuer je Zeile, zusammen 1.001,00 €) und 18,75 % privat: je Position gerundet
-187,72 € Entnahme (157,82 € Netto, 29,90 € Steuer), aus der Summe 187,69 € (157,73 € und 29,96 €) — 9 Cent mehr Netto und
-6 Cent weniger Vorsteuer, allein wegen des Zuschnitts. Trägt der Beleg keine Steuer (0 %), bleibt vom Unterschied der
-Brutto-Cent: 187,72 € gegen 187,69 €.
+187,72 € Entnahme (157,82 € Netto, 29,90 € Steuer), aus der Summe 187,69 € (157,73 € und 29,96 €) — je Position also
+9 Cent mehr Netto und 6 Cent weniger Steuer der Entnahme, allein wegen des Zuschnitts. Trägt der Beleg keine Steuer (0 %),
+bleibt vom Unterschied der Brutto-Cent: 187,72 € gegen 187,69 €.
 
 Über einen Prozentwert am Beleg gerechnet ändert sich nichts: `documentPosting` teilt je Satz und trifft die Summe.
 

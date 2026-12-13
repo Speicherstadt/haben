@@ -128,8 +128,8 @@ describe("bruttoAnteile: Privatanteil vom Brutto (Regel der Steuerberatung, #197
 });
 
 describe("bruttoAnteileGruppe: Rundung je Steuersatz (#3035)", () => {
-  // Aus der Abnahme: 11 Positionen à 117,03 € und 2 à 117,01 € brutto zu 19 %, zusammen 1.521,35 €; 12 von 64 qm = 81,25 % privat
-  const abrechnung = [...Array.from({ length: 11 }, () => 11_703), 11_701, 11_701];
+  // Generisches Beispiel: 13 Positionen à 77,00 € brutto zu 19 %, zusammen 1.001,00 €; 15 von 80 qm betrieblich = 81,25 % privat
+  const abrechnung = Array.from({ length: 13 }, () => 7_700);
   const zeilen = (brutti: readonly number[], prozent = 81.25) =>
     brutti.map((brutto) => {
       const net = roundHalfAwayFromZero((brutto * 10_000) / 11_900);
@@ -140,10 +140,10 @@ describe("bruttoAnteileGruppe: Rundung je Steuersatz (#3035)", () => {
 
   it("rundet den privaten Anteil einmal aus der Summe, nicht je Position", () => {
     const teile = bruttoAnteileGruppe(zeilen(abrechnung));
-    // 81,25 % von 1.521,35 € sind 1.236,10 € brutto. Je Position gerundet wären es 1.236,13 €: 2 Cent mehr im Netto der
-    // Entnahme und 5 Cent weniger Vorsteuer, allein weil der Beleg in 13 Zeilen geschnitten ist.
-    expect([summe(teile, "net"), summe(teile, "tax")]).toEqual([103_870, 19_740]);
-    expect(summe(teile, "net") + summe(teile, "tax")).toBe(123_610);
+    // 81,25 % von 1.001,00 € sind 813,31 € brutto. Je Position gerundet wären es 813,28 €: 9 Cent mehr im Netto der
+    // Entnahme und 6 Cent weniger Vorsteuer, allein weil der Beleg in 13 Zeilen geschnitten ist.
+    expect([summe(teile, "net"), summe(teile, "tax")]).toEqual([68_350, 12_981]);
+    expect(summe(teile, "net") + summe(teile, "tax")).toBe(81_331);
   });
 
   it("lässt keine Position mehr als einen Cent daneben", () => {
@@ -171,7 +171,7 @@ describe("bruttoAnteileGruppe: Rundung je Steuersatz (#3035)", () => {
     for (const [brutti, prozent] of [
       [[1_208, 1_208, 1_208], 81.25],
       [[101, 303], 50],
-      [[11_703, 11_701], 40],
+      [[7_700, 7_701], 40],
     ] as const) {
       const eingabe = zeilen(brutti, prozent);
       const gesamt = eingabe.reduce((s, z) => ({ net: s.net + z.betrag.net, tax: s.tax + z.betrag.tax }), { net: 0, tax: 0 });
