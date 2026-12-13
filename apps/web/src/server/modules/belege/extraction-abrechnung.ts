@@ -193,20 +193,43 @@ function stornoSpur(abrechnung: Abrechnung): StornoSpur | null {
 }
 
 /**
+ * Der Rechenweg des Belegs, wie er gedruckt steht: Aufwand minus Zahlungen. `null`, wenn eine Zeile nicht lesbar ist —
+ * dann wird nichts geraten.
+ */
+function rechenweg(abrechnung: Abrechnung): { aufwand: Cents; gezahlt: Cents; differenz: Cents } | null {
+  const aufwand = groesse(abrechnung?.aufwand);
+  if (aufwand === null) return null;
+  const zahlungen = (abrechnung?.zahlungen ?? []).map(groesse);
+  if (zahlungen.some((z) => z === null)) return null;
+  const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + (z ?? 0), 0);
+  return { aufwand, gezahlt, differenz: aufwand - gezahlt };
+}
+
+/**
+ * Das Vorzeichen, das der Rechenweg des Belegs ergibt (#3005): Aufwand minus Zahlungen, bei einem Storno umgekehrt.
+ * `null` heißt: keine Abrechnung, oder der Rechenweg geht auf null. Der Belegkopf braucht es, wenn sich die Betragszeilen
+ * zu null summieren — dann trägt keine von ihnen eine Richtung, und das Kennzeichen „Gutschrift zu unseren Gunsten“ sagt
+ * über den Saldo nichts (#3062).
+ */
+export function abrechnungsRichtung(abrechnung: Abrechnung): 1 | -1 | null {
+  const weg = rechenweg(abrechnung);
+  if (weg === null || weg.differenz === 0) return null;
+  const gross = stornoSpur(abrechnung) !== null ? -weg.differenz : weg.differenz;
+  return gross < 0 ? -1 : 1;
+}
+
+/**
  * Nimmt den Betrag aus dem Rechenweg des Belegs (#3005). `null` heißt: keine Abrechnung, oder der Rechenweg geht nicht auf
  * — dann bleibt die Auslesung stehen und ein Hinweis nennt den Grund.
  */
 export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag: (cents: Cents) => string, warnings: string[]): Abrechnungsbetrag | null {
   // Ohne die Kosten des Zeitraums ist es keine Abrechnung; der Saldo allein sagt nicht, was der Beleg trägt
-  const aufwand = groesse(abrechnung?.aufwand);
-  if (aufwand === null) return null;
-  const zahlungen = (abrechnung?.zahlungen ?? []).map(groesse);
-  if (zahlungen.some((z) => z === null)) {
-    warnings.push("Abrechnung: eine Zahlung ist nicht lesbar — bitte den Betrag prüfen");
+  const weg = rechenweg(abrechnung);
+  if (weg === null) {
+    if (groesse(abrechnung?.aufwand) !== null) warnings.push("Abrechnung: eine Zahlung ist nicht lesbar — bitte den Betrag prüfen");
     return null;
   }
-  const gezahlt = zahlungen.reduce<Cents>((summe, z) => summe + (z ?? 0), 0);
-  const differenz = aufwand - gezahlt;
+  const { aufwand, gezahlt, differenz } = weg;
   // Nennt der Beleg einen Saldo, muss der Rechenweg ihn ergeben; sonst gehört er nicht zu diesen Zeilen. Verglichen wird der
   // Betrag, nicht die Richtung: Aufwand und Zahlungen vertauscht ergeben dieselbe Größe, und das Wort im Beleg
   // („Ihr Guthaben“, „Ihre Nachzahlung“) liest die Auslesung nicht.

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
-import { abrechnungLesen, abrechnungSchema, mitMinusGedruckt, type AbrechnungMerker } from "./extraction-abrechnung.ts";
+import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema, mitMinusGedruckt, type AbrechnungMerker } from "./extraction-abrechnung.ts";
 import { belegzeilen } from "./extraction-positionen.ts";
 
 /*
@@ -350,6 +350,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
             : Math.abs(zeilen.reduce<Cents>((total, zeile) => total + zeile.net + taxOf(zeile.net, zeile.taxRate), 0)),
       }
     : null;
+  // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der
+  // Abrechnung, nicht das Kennzeichen „Gutschrift zu unseren Gunsten“ (#3062). Ohne Abrechnung bleibt es beim Belegkopf.
+  const kopfRichtung = sum === 0 ? (abrechnungsRichtung(extraction.abrechnung) ?? belegSign) : Math.sign(sum);
   // Längen wie im Beleg-Formular (documentInputSchema)
   return {
     supplierName: extraction.lieferant?.trim().slice(0, 200) ?? "",
@@ -365,9 +368,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
     amounts,
     ...(zeilen === null ? {} : { positionen: zeilen }),
     abrechnung: gemerkt,
-    // Mit dem Vorzeichen, das die Beträge ergeben (#2485); ohne Beträge das des Belegkopfs. `mitVorzeichen`, damit
-    // ein Gesamtbetrag von 0 nicht als −0 herauskommt.
-    statedGross: gross === null ? null : mitVorzeichen(gross, sum === 0 ? belegSign : Math.sign(sum)),
+    // Mit dem Vorzeichen aus `kopfRichtung` (#2485; bei Nullsumme der Rechenweg, #3062); `mitVorzeichen`, damit ein
+    // Gesamtbetrag von 0 nicht als −0 herauskommt.
+    statedGross: gross === null ? null : mitVorzeichen(gross, kopfRichtung),
     keinBeleg: extraction.keinBeleg ?? false,
     // Kein Beleg (#2353): nur der Grund. Hinweise zu Beträgen, Währung und Zeilen beträfen Werte, die bei einer Beilage
     // nicht gespeichert werden (ohneBelegdaten); die Felder bleiben trotzdem, wie die KI sie las, denn die Erkennung eigener
