@@ -5,6 +5,8 @@ import type { TokenScope } from "./tokens.ts";
 /*
  * Bausteine der Werkzeuge (tools.ts und die Dateien daneben): Form eines Werkzeugs, Beträge in Euro, Links in Haben und das
  * Jahr als Eingabe.
+ *
+ * Kein Werkzeug gibt Zertifikat, PIN, API-Schlüssel, Zugangsdaten oder Steuer-ID aus.
  */
 
 export interface McpTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
