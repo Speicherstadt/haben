@@ -9,27 +9,28 @@ export const FRAME_ANCESTORS = "frame-ancestors 'self'";
 const NEVER_FRAMED = ["/oauth/autorisieren"];
 
 /**
- * Kopfzeilen dieser Seiten. Die Route setzt sie zusätzlich selbst (`headers`), denn der Router findet sie auch unter anderer
- * Groß- und Kleinschreibung der Adresse; eine Antwort mit eigener CSP lässt withContentSecurityPolicy unverändert.
+ * Kopfzeilen dieser Seiten. Die Route setzt sie zusätzlich selbst (`headers`); withContentSecurityPolicy ergänzt sie
+ * auf diesen Pfaden um die übrige App-CSP, lässt aber andere eigene CSPs unverändert.
  */
 export const NEVER_FRAMED_HEADERS = { "Content-Security-Policy": "frame-ancestors 'none'", "X-Frame-Options": "DENY" };
 
 /** In der Einführungsphase meldet der Browser Verstöße, der Einbettungsschutz gilt sofort. */
 export function withContentSecurityPolicy(response: Response, pathname: string, nonce: string, erzwingen: boolean): Response {
   const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.startsWith("text/html") || response.headers.has("content-security-policy")) return response;
+  if (!contentType.startsWith("text/html")) return response;
+  const neverFramed = NEVER_FRAMED.includes(pathname.toLowerCase());
+  const existingCsp = response.headers.get("content-security-policy");
+  if (existingCsp && !(neverFramed && existingCsp === NEVER_FRAMED_HEADERS["Content-Security-Policy"])) return response;
   const copy = new Response(response.body, response);
-  if (NEVER_FRAMED.includes(pathname)) {
-    for (const [name, value] of Object.entries(NEVER_FRAMED_HEADERS)) copy.headers.set(name, value);
-    return copy;
-  }
+  if (neverFramed) copy.headers.set("X-Frame-Options", NEVER_FRAMED_HEADERS["X-Frame-Options"]);
+  const frameAncestors = neverFramed ? NEVER_FRAMED_HEADERS["Content-Security-Policy"] : FRAME_ANCESTORS;
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    FRAME_ANCESTORS,
+    frameAncestors,
     "connect-src 'self'",
     "img-src 'self' data: blob:",
     "style-src 'self'",
@@ -37,7 +38,7 @@ export function withContentSecurityPolicy(response: Response, pathname: string, 
     // Eigene Seiten dürfen konfigurierbare http(s)-Adressen in einem isolierten Rahmen einbetten.
     "frame-src 'self' https: http:",
   ].join("; ");
-  copy.headers.set("Content-Security-Policy", erzwingen ? policy : FRAME_ANCESTORS);
+  copy.headers.set("Content-Security-Policy", erzwingen ? policy : frameAncestors);
   if (!erzwingen) copy.headers.set("Content-Security-Policy-Report-Only", policy);
   return copy;
 }
