@@ -78,7 +78,8 @@ export const employeeSchema = z
       .nullable()
       .default(null),
     art: z.enum(Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]]),
-    monatsgehalt: cents("Monatsgehalt").min(1, "Monatsgehalt fehlt"),
+    // 0: kein festes Gehalt, die Abrechnung kommt vom Lohnbüro (#2159)
+    monatsgehalt: cents("Monatsgehalt"),
     krankenversicherung: z.enum(["gesetzlich", "privat"]).default("gesetzlich"),
     krankenkasse: z.string().trim().max(100).default(""),
     krankenkasseBetriebsnummer: digits(8, "Die Betriebsnummer der Krankenkasse").default(""),

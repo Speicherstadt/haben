@@ -3,7 +3,7 @@ import { ASSET_ACCOUNTS } from "./afa.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { postenForSaldo, postenOf } from "./hgb.ts";
 import { lohnabrechnung, type LohnStammdaten } from "./lohnabrechnung/index.ts";
-import { LOHN_KONTEN, lohnBuchung, lohnStornoBuchung, type LohnBuchungsAbrechnung } from "./lohn-buchung.ts";
+import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN, lohnBuchung, lohnStornoBuchung, type LohnBuchungsAbrechnung } from "./lohn-buchung.ts";
 import { ledgerManagedAccounts, manualPostingIssues } from "./manual.ts";
 import { PAUSCHALE_KONTEN } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen, type PostingLine } from "./posting.ts";
@@ -181,6 +181,24 @@ describe("Lohnkonten im Kontenrahmen", () => {
   it.each(["SKR03", "SKR04"] as const)("%s: keine Kollision mit anderen Konten von Haben", (kr) => {
     const andere = andereKonten(kr);
     for (const konto of Object.values(LOHN_KONTEN[kr])) expect(andere.has(konto), konto).toBe(false);
+    // Sachbezug und Fahrtkostenzuschuss (#3052) auf eigenen Konten, auch nicht auf denen der Lohnbuchung
+    for (const konto of Object.values(LOHN_SACHBEZUG_KONTEN[kr])) {
+      expect(andere.has(konto), konto).toBe(false);
+      expect(Object.values(LOHN_KONTEN[kr]), konto).not.toContain(konto);
+    }
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Sachbezug und Zuschuss im Personalaufwand, der Erlös unter den sonstigen Erträgen (#3052)", (kr) => {
+    const s = LOHN_SACHBEZUG_KONTEN[kr];
+    for (const konto of [s.sachzuwendungen, s.sachzuwendungenGgf, s.fahrtkosten]) {
+      expect(postenOf(kr, konto), konto).toBe("personalaufwand");
+      expect(carriesForward(kr, konto), konto).toBe(false);
+    }
+    // DATEV-Kontenrahmen 2026, Spalte GuV: „Sonstige betriebliche Erträge“
+    for (const konto of [s.kfz, s.kfzOhneUst]) {
+      expect(postenOf(kr, konto), konto).toBe("sonstigeErtraege");
+      expect(carriesForward(kr, konto), konto).toBe(false);
+    }
   });
 
   it.each(["SKR03", "SKR04"] as const)("%s: Aufwand im Personalaufwand, Verbindlichkeiten unter den Verbindlichkeiten", (kr) => {
@@ -213,12 +231,39 @@ describe("Lohnkonten im Kontenrahmen", () => {
     expect(ebilanzPosition(kr, k.verbSv, -100)).toBe("bs.eqLiab.liab.other.thereoffSocSec");
     expect(ebilanzPosition(kr, k.verbSv, 100)).toBe("bs.ass.currAss.receiv.other.socInsur");
   });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: E-Bilanz-Positionen für Sachbezug und Fahrtkostenzuschuss (#3052)", (kr) => {
+    const s = LOHN_SACHBEZUG_KONTEN[kr];
+    const staff = "is.netIncome.regular.operatingTC.staff";
+    // Mussfelder der Taxonomie 6.9 und 6.10: Sachbezüge im Personalaufwand, Sachbezug Kfz-Gestellung bei den sonstigen Erträgen
+    expect(ebilanzPosition(kr, s.sachzuwendungen, 100)).toBe(`${staff}.salaries.inKind`);
+    expect(ebilanzPosition(kr, s.sachzuwendungenGgf, 100)).toBe(`${staff}.salaries.inKind`);
+    expect(ebilanzPosition(kr, s.fahrtkosten, 100)).toBe(`${staff}.salaries.misc`);
+    const kfz = "is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar";
+    expect(ebilanzPosition(kr, s.kfz, -100)).toBe(kfz);
+    expect(ebilanzPosition(kr, s.kfzOhneUst, -100)).toBe(kfz);
+  });
 });
 
 describe("Nebenbuch Lohn (manuelle Buchungen)", () => {
   it.each(["SKR03", "SKR04"] as const)("%s: alle Lohnkonten führt das Nebenbuch Lohn", (kr) => {
     const managed = ledgerManagedAccounts(kr);
     for (const konto of Object.values(LOHN_KONTEN[kr])) expect(managed.get(konto), konto).toBe("Lohn");
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Konten für Sachbezug und Zuschuss bleiben frei bebuchbar (#3052)", (kr) => {
+    const managed = ledgerManagedAccounts(kr);
+    for (const konto of Object.values(LOHN_SACHBEZUG_KONTEN[kr])) expect(managed.get(konto), konto).toBeUndefined();
+    // Etwa ein Gutschein an eine Beschäftigte gegen „Sonstige Verbindlichkeiten“ (SKR03 1700, SKR04 3500)
+    const gutschein = manualPostingIssues(
+      [
+        { account: LOHN_SACHBEZUG_KONTEN[kr].sachzuwendungen, debit: 50_00, credit: 0 },
+        { account: kr === "SKR03" ? "1700" : "3500", debit: 0, credit: 50_00 },
+      ],
+      kr,
+      "gmbh",
+    );
+    expect(gutschein).toEqual([]);
   });
 
   it("SKR03: manuelle Umbuchung auf 4120 abgelehnt", () => {

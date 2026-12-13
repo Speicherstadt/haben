@@ -44,7 +44,7 @@ Die Kommentare im Code verweisen auf diese Schritte:
 
 - **Angestellte voll abrechnen oder nicht:** Haftung des Arbeitgebers (§ 42d EStG, § 28e SGB IV), Stundenlohn, Teilmonate, sonstige Bezüge, ELStAM-Abruf (braucht die Hersteller-ID eine Freischaltung für ElsterLohn2?) und Lohnsteuerbescheinigung ab 2026 über die LSTMitteilung, sobald ihr Schema vorliegt: [#1205](https://github.com/Speicherstadt/haben/issues/1205).
 - **Dienstwagen als Sachbezug** für den Gesellschafter-Geschäftsführer: [#2293](https://github.com/Speicherstadt/haben/issues/2293).
-- **Extern abgerechnete Monate buchen:** [#2159](https://github.com/Speicherstadt/haben/issues/2159).
+- **Extern abgerechnete Monate buchen:** [#2159](https://github.com/Speicherstadt/haben/issues/2159); umgesetzt ohne Abzüge nach dem Netto (Sachbezug, Vorschuss), die mit dem Dienstwagen kommen ([Extern abgerechnet](lohn.md#extern-abgerechnet)).
 - **Jahreswerte 2027:** Lohnsteuer-PAP [#2327](https://github.com/Speicherstadt/haben/issues/2327), Sozialversicherung samt Pauschalbeitrag zur KV für Minijobs [#2328](https://github.com/Speicherstadt/haben/issues/2328).
 
 ## Gesellschafter-Geschäftsführer

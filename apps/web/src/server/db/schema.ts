@@ -5743,6 +5743,85 @@ export const payslipCancellations = pgTable("payslip_cancellations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Extern abgerechneter Lohn (#2159): Ergebnis einer Abrechnung des Lohnbüros, der Kanzlei oder eines anderen Programms je
+ * Person und Monat, mit der Abrechnung als Datei im Dokumentenspeicher. Haben rechnet nicht nach und meldet nichts; es
+ * bucht die Beträge wie eine eigene Abrechnung (Quelle `lohn`). Nur anhängbar: Korrigiert wird mit einem Storno in
+ * `external_payslip_cancellations` und einer neuen Zeile. Ein Trigger hält Monate mit eigener Abrechnung frei.
+ */
+export const externalPayslips = pgTable(
+  "external_payslips",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    year: integer("year").notNull(),
+    month: smallint("month").notNull(),
+    /** Laufender Arbeitslohn (je Monat höchstens einer) oder sonstiger Bezug wie eine Tantieme */
+    bezug: text("bezug", { enum: ["laufend", "sonstig"] }).notNull(),
+    /** Beschäftigungsart beim Buchen; sie bestimmt die Konten */
+    art: text("art", { enum: Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]] }).notNull(),
+    brutto: bigint("brutto", { mode: "number" }).$type<Cents>().notNull(),
+    lohnsteuer: bigint("lohnsteuer", { mode: "number" }).$type<Cents>().notNull(),
+    soli: bigint("soli", { mode: "number" }).$type<Cents>().notNull(),
+    kirchensteuer: bigint("kirchensteuer", { mode: "number" }).$type<Cents>().notNull(),
+    /** Wie an `payslips`: Anteile des Beschäftigten; Aufwand des Arbeitgebers mit Umlagen und Pauschsteuer */
+    svArbeitnehmer: bigint("sv_arbeitnehmer", { mode: "number" }).$type<Cents>().notNull(),
+    svArbeitgeber: bigint("sv_arbeitgeber", { mode: "number" }).$type<Cents>().notNull(),
+    pauschsteuer: bigint("pauschsteuer", { mode: "number" }).$type<Cents>().notNull(),
+    auszahlung: bigint("auszahlung", { mode: "number" }).$type<Cents>().notNull(),
+    /**
+     * Teile des Bruttos auf eigenen Konten (#3052): Sachbezug für die Überlassung eines Dienstwagens, als Erlös mit
+     * Umsatzsteuer gebucht und von der Auszahlung abgezogen, und steuerfreier Zuschuss zu den Fahrten zur Arbeit
+     * (§ 3 Nr. 15 EStG). 0 für Abrechnungen ohne.
+     */
+    sachbezugKfz: bigint("sachbezug_kfz", { mode: "number" }).$type<Cents>().notNull().default(0),
+    fahrtkostenzuschuss: bigint("fahrtkostenzuschuss", { mode: "number" }).$type<Cents>().notNull().default(0),
+    /** Abrechnung oder Lohnjournal des Lohnbüros als Beleg (storage.ts) */
+    sha256: text("sha256").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull(),
+    notiz: text("notiz").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("external_payslips_employee_month").on(t.employeeId, t.year, t.month),
+    check("external_payslips_month_range", sql`${t.month} between 1 and 12`),
+    // Der Trigger aus 0475 lässt laufenden Lohn nur einmal je Monat zu; ein anderer Wert als die beiden ginge daran vorbei
+    check("external_payslips_bezug", sql`${t.bezug} in ('laufend', 'sonstig')`),
+    check(
+      "external_payslips_art",
+      sql`${t.art} in (${sql.raw(
+        Object.keys(BESCHAEFTIGUNGSARTEN)
+          .map((a) => `'${a}'`)
+          .join(", "),
+      )})`,
+    ),
+    check(
+      "external_payslips_betraege",
+      sql`${t.brutto} > 0 and ${t.lohnsteuer} >= 0 and ${t.soli} >= 0 and ${t.kirchensteuer} >= 0 and ${t.svArbeitnehmer} >= 0 and ${t.svArbeitgeber} >= ${t.pauschsteuer} and ${t.pauschsteuer} >= 0 and ${t.auszahlung} >= 0`,
+    ),
+    check(
+      "external_payslips_sachbezug",
+      sql`${t.sachbezugKfz} >= 0 and ${t.fahrtkostenzuschuss} >= 0 and ${t.sachbezugKfz} + ${t.fahrtkostenzuschuss} <= ${t.brutto}`,
+    ),
+  ],
+);
+
+/** Storno einer externen Abrechnung; je Abrechnung höchstens eines, nur anhängbar */
+export const externalPayslipCancellations = pgTable("external_payslip_cancellations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  externalPayslipId: uuid("external_payslip_id")
+    .notNull()
+    .unique()
+    .references(() => externalPayslips.id),
+  date: date("date", { mode: "string" }).notNull(),
+  reason: text("reason").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /*
  * SV-Meldeportal (docs/lohn-plan.md, PR 6): Haben übermittelt nicht an die Sozialversicherung, es erzeugt nur die
  * Ausfüllliste. Hat der Nutzer einen Beitragsnachweis oder eine Meldung im Portal abgegeben, hält er das hier fest, mit

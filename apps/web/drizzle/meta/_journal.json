@@ -3319,6 +3319,27 @@
       "when": 1797075452870,
       "tag": "0473_belege_graph",
       "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1797117857999,
+      "tag": "0474_lohn_extern",
+      "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1797117866701,
+      "tag": "0475_lohn_extern_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1797124218478,
+      "tag": "0476_lohn_sachbezug",
+      "breakpoints": true
     }
   ]
 }

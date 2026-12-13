@@ -15,6 +15,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { gebuchteAbrechnungen, lohnverbindlichkeitSaldo } from "./buchung.ts";
 import { turnusDesJahres } from "./anmeldung-turnus.ts";
 import { hasEmployees, payslipMitarbeiter } from "./employees.ts";
+import { externeFuerVorschau } from "./extern.ts";
 import { berechne } from "./payroll.ts";
 
 /*
@@ -24,20 +25,27 @@ import { berechne } from "./payroll.ts";
  */
 
 /**
- * Für den Schalter „Lohn in der Liquiditätsvorschau“: `festgeschrieben`, wenn mindestens eine nicht stornierte Abrechnung
- * festgeschrieben ist (dann rechnet die Firma den Lohn in Haben ab); `mitarbeiter`, wenn es welche gibt
+ * Für den Schalter „Lohn in der Liquiditätsvorschau“: `gebucht`, wenn mindestens eine nicht stornierte Abrechnung
+ * festgeschrieben oder eine externe gebucht ist (#2159; dann steht der Lohn in Haben auf den Lohnkonten);
+ * `mitarbeiter`, wenn es welche gibt
  */
-export async function lohnStand(): Promise<{ festgeschrieben: boolean; mitarbeiter: boolean }> {
-  const [[festgeschrieben], mitarbeiter] = await Promise.all([
+export async function lohnStand(): Promise<{ gebucht: boolean; mitarbeiter: boolean }> {
+  const [[festgeschrieben], [extern], mitarbeiter] = await Promise.all([
     db
       .select({ id: schema.payslips.id })
       .from(schema.payslips)
       .leftJoin(schema.payslipCancellations, eq(schema.payslipCancellations.payslipId, schema.payslips.id))
       .where(and(isNotNull(schema.payslips.lockedAt), isNull(schema.payslipCancellations.id)))
       .limit(1),
+    db
+      .select({ id: schema.externalPayslips.id })
+      .from(schema.externalPayslips)
+      .leftJoin(schema.externalPayslipCancellations, eq(schema.externalPayslipCancellations.externalPayslipId, schema.externalPayslips.id))
+      .where(isNull(schema.externalPayslipCancellations.id))
+      .limit(1),
     hasEmployees(),
   ]);
-  return { festgeschrieben: festgeschrieben !== undefined, mitarbeiter };
+  return { gebucht: festgeschrieben !== undefined || extern !== undefined, mitarbeiter };
 }
 
 export interface LohnVorschau {
@@ -100,13 +108,22 @@ function abrechnungenOhneStorno() {
 }
 
 type Abrechnung = Awaited<ReturnType<typeof abrechnungenOhneStorno>>[number];
+type Extern = Awaited<ReturnType<typeof externeFuerVorschau>>[number];
 type Mitarbeiter = typeof schema.employees.$inferSelect;
 
 /**
  * Ein ganzer Monat ohne Abrechnung: aus den Stammdaten gerechnet, sonst die letzte Abrechnung mit dem regulären
- * Monatsgehalt fortgeschrieben (eine mit anderem Entgelt, etwa einer Einmalzahlung, nicht), sonst eine Lücke
+ * Monatsgehalt oder der letzte extern gebuchte laufende Lohn fortgeschrieben (eine mit anderem Entgelt, etwa einer
+ * Einmalzahlung, nicht), sonst eine Lücke
  */
-function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnungen: Abrechnung[], land: Bundesland | null): LohnAnteil | LohnLuecke {
+function ohneAbrechnung(
+  e: Mitarbeiter,
+  jahr: number,
+  monat: number,
+  abrechnungen: Abrechnung[],
+  externe: Extern[],
+  land: Bundesland | null,
+): LohnAnteil | LohnLuecke {
   const stelle = einzugsstelle(payslipMitarbeiter(e));
   const r = land ? berechne(e, jahr, monat, land) : null;
   if (r?.ok) {
@@ -121,8 +138,11 @@ function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnunge
       einzugsstelle: stelle,
     };
   }
-  const letzte = abrechnungen
-    .filter((a) => a.employeeId === e.id && a.brutto === a.monatsgehalt && nummer(a.jahr, a.monat) < nummer(jahr, monat))
+  const letzte = [
+    ...abrechnungen.filter((a) => a.employeeId === e.id && a.brutto === a.monatsgehalt),
+    ...externe.filter((x) => x.employeeId === e.id && x.bezug === "laufend"),
+  ]
+    .filter((a) => nummer(a.jahr, a.monat) < nummer(jahr, monat))
     .sort((a, b) => nummer(b.jahr, b.monat) - nummer(a.jahr, a.monat))[0];
   if (!letzte) return { jahr, monat, grund: "unbekannt", einzugsstelle: stelle };
   const { auszahlung: betrag, lohnsteuer, sozialversicherung } = letzte;
@@ -130,7 +150,7 @@ function ohneAbrechnung(e: Mitarbeiter, jahr: number, monat: number, abrechnunge
 }
 
 /**
- * Was die Vorschau bis `bis` braucht: alle nicht stornierten Abrechnungen (gebuchte für die Zuordnung der Salden), die
+ * Was die Vorschau bis `bis` braucht: alle nicht stornierten Abrechnungen, eigene und externe (gebuchte für die Zuordnung der Salden), die
  * Läufe und für die Monate vom Vormonat bis zum Ende des Horizonts je Beschäftigtem ohne Abrechnung den Betrag aus den
  * Stammdaten (`ohneAbrechnung`). Welcher Monat in den Horizont fällt, entscheiden erst Zahltag und Termine im Kern.
  */
@@ -140,10 +160,11 @@ export async function lohnVorschau(heute: string, bis: string): Promise<LohnVors
   const saldo = await lohnverbindlichkeitSaldo(db, konten.verbLohn, company.kontenrahmen);
   const saldoLohnsteuer = await lohnverbindlichkeitSaldo(db, konten.verbLohnsteuer, company.kontenrahmen);
   const saldoSozialversicherung = await lohnverbindlichkeitSaldo(db, konten.verbSv, company.kontenrahmen);
-  const [laeufe, abrechnungen, employees] = await Promise.all([
+  const [laeufe, abrechnungen, employees, externe] = await Promise.all([
     db.select({ jahr: schema.payrollRuns.year, monat: schema.payrollRuns.month, zahltag: schema.payrollRuns.zahltag }).from(schema.payrollRuns),
     abrechnungenOhneStorno(),
     db.select().from(schema.employees),
+    externeFuerVorschau(),
   ]);
   const gebucht = await gebuchteAbrechnungen(abrechnungen.filter((a) => a.festgeschrieben).map((a) => a.id));
 
@@ -157,23 +178,43 @@ export async function lohnVorschau(heute: string, bis: string): Promise<LohnVors
     sozialversicherung: a.sozialversicherung,
     einzugsstelle: einzugsstelle(a.mitarbeiter),
   }));
+  // Extern gebucht (#2159) wie eine gebuchte Abrechnung, damit der Saldo ihr gehört; Zahltag ist das Buchungsdatum
+  const mitarbeiter = new Map(employees.map((e) => [e.id, e]));
+  for (const x of externe) {
+    const e = mitarbeiter.get(x.employeeId);
+    anteile.push({
+      jahr: x.jahr,
+      monat: x.monat,
+      betrag: x.auszahlung,
+      herkunft: "gebucht",
+      zahltag: monatsgrenzen(x.jahr, x.monat).letzter,
+      lohnsteuer: x.lohnsteuer,
+      sozialversicherung: x.sozialversicherung,
+      einzugsstelle: e ? einzugsstelle(payslipMitarbeiter(e)) : null,
+    });
+  }
+  const externLaufend = (id: string, jahr: number, monat: number) =>
+    externe.some((x) => x.employeeId === id && x.jahr === jahr && x.monat === monat && x.bezug === "laufend");
   const luecken: LohnLuecke[] = [];
   for (const { jahr, monat } of monate(heute, bis)) {
     const { erster, letzter } = monatsgrenzen(jahr, monat);
     for (const e of employees) {
       if (e.eintritt > letzter || (e.austritt !== null && e.austritt < erster)) continue;
-      if (abrechnungen.some((a) => a.employeeId === e.id && a.jahr === jahr && a.monat === monat)) continue;
+      if (abrechnungen.some((a) => a.employeeId === e.id && a.jahr === jahr && a.monat === monat) || externLaufend(e.id, jahr, monat)) continue;
       if (e.eintritt > erster || (e.austritt !== null && e.austritt < letzter)) {
         luecken.push({ jahr, monat, grund: "teilmonat", einzugsstelle: einzugsstelle(payslipMitarbeiter(e)) });
         continue;
       }
-      const ergebnis = ohneAbrechnung(e, jahr, monat, abrechnungen, company.bundesland);
+      const ergebnis = ohneAbrechnung(e, jahr, monat, abrechnungen, externe, company.bundesland);
       if ("grund" in ergebnis) luecken.push(ergebnis);
       else anteile.push(ergebnis);
     }
   }
-  // Eine Sonderzahlung (mehr als das Monatsgehalt) im selben Monat des Vorjahres kommt womöglich wieder; abgerechnet zählt sie schon
-  const sonder = (jahr: number, monat: number) => abrechnungen.some((a) => a.jahr === jahr && a.monat === monat && a.brutto > a.monatsgehalt);
+  // Eine Sonderzahlung (mehr als das Monatsgehalt, oder extern ein sonstiger Bezug) im selben Monat des Vorjahres kommt
+  // womöglich wieder; abgerechnet zählt sie schon
+  const sonder = (jahr: number, monat: number) =>
+    abrechnungen.some((a) => a.jahr === jahr && a.monat === monat && a.brutto > a.monatsgehalt) ||
+    externe.some((x) => x.jahr === jahr && x.monat === monat && x.bezug === "sonstig");
   for (const { jahr, monat } of monate(heute, bis)) {
     if (sonder(jahr - 1, monat) && !sonder(jahr, monat)) luecken.push({ jahr, monat, grund: "sonderzahlung" });
   }

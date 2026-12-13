@@ -1,0 +1,3 @@
+ALTER TABLE "external_payslips" ADD COLUMN "sachbezug_kfz" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "external_payslips" ADD COLUMN "fahrtkostenzuschuss" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "external_payslips" ADD CONSTRAINT "external_payslips_sachbezug" CHECK ("external_payslips"."sachbezug_kfz" >= 0 and "external_payslips"."fahrtkostenzuschuss" >= 0 and "external_payslips"."sachbezug_kfz" + "external_payslips"."fahrtkostenzuschuss" <= "external_payslips"."brutto");

@@ -1,4 +1,13 @@
-import { ACCOUNTS, heutigesKonto, istBankSachkonto, settlementTaxShares, type InvoiceTotals, type Kontenrahmen, type TaxShare } from "@haben/core";
+import {
+  ACCOUNTS,
+  heutigesKonto,
+  istBankSachkonto,
+  LOHN_SACHBEZUG_KONTEN,
+  settlementTaxShares,
+  type InvoiceTotals,
+  type Kontenrahmen,
+  type TaxShare,
+} from "@haben/core";
 import { and, asc, eq, gte, inArray, lt, type SQL } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { externalSettlementLinks } from "./import-zahlungsbezuege.ts";
@@ -193,13 +202,42 @@ function journalItem(entry: Journal): GesamtumsatzItem | null {
   );
 }
 
+/**
+ * Sachbezug Dienstwagen aus dem Lohn (#3052): eine entgeltliche Leistung an Beschäftigte gegen ihre Arbeit, also ein
+ * steuerbarer Umsatz im Inland (§ 1 Abs. 1 Nr. 1 UStG), auch als Kleinunternehmer ohne Steuer. Gezählt wird der Erlös
+ * auf 8611/8614 bzw. 4947/4949, der Storno mit umgekehrtem Vorzeichen. Er bekommt kein Geld, daher keine Zahlung.
+ */
+async function lohnTurnoverItems(year: number, q: Db | Tx): Promise<GesamtumsatzItem[]> {
+  const { start, end } = turnoverRange(year);
+  const e = schema.journalEntries;
+  const items: GesamtumsatzItem[] = [];
+  for (const entry of await journalRows(q, and(gte(e.date, start), lt(e.date, end), eq(e.sourceType, "lohn"))!)) {
+    const konten = LOHN_SACHBEZUG_KONTEN[entry.kontenrahmen];
+    const erloes = entry.lines.filter((line) => [konten.kfz, konten.kfzOhneUst].some((k) => k === heutigesKonto(entry.kontenrahmen, line.account)));
+    const net = erloes.reduce((sum, line) => sum + line.credit - line.debit, 0);
+    if (net === 0) continue;
+    const steuer = entry.lines.filter((line) => line.taxCode === "USt19" && !erloes.includes(line)).reduce((sum, line) => sum + line.credit - line.debit, 0);
+    items.push({
+      source: "journal",
+      sourceId: entry.id,
+      label: entry.description,
+      occurredOn: entry.date,
+      gross: net + steuer,
+      net,
+      basisSource: "stored",
+      classification: { kind: "domestic" },
+    });
+  }
+  return items;
+}
+
 /** Nur Quellen ohne bereits gezähltes Nebenbuch; Eröffnung, Rechnung, Ausbuchung und jährliche Anlagenbuchung fehlen bewusst. */
 export async function journalTurnoverItems(year: number, q: Db | Tx): Promise<GesamtumsatzItem[]> {
   const { start, end } = turnoverRange(year);
   const e = schema.journalEntries;
   const entries = await journalRows(q, and(gte(e.date, start), lt(e.date, end), inArray(e.sourceType, ["manuell", "import"]))!);
   const settlements = await settlementItems(year, q, entries);
-  const items = [...settlements.items.values()];
+  const items = [...settlements.items.values(), ...(await lohnTurnoverItems(year, q))];
   for (const entry of entries) {
     if (settlements.items.has(entry.id) || settlements.originalIds.has(entry.id)) continue;
     const item = journalItem(entry);

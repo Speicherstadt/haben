@@ -68,12 +68,14 @@ export interface DatevBookingRow {
  * keine Automatik. Die steuerfreien Verkaufskonten nach § 4 Nr. 1a und 1b UStG (SKR03 8827/8828, SKR04 4844/4848) sind
  * AM-Konten ohne Steuer: Wie bei den Erlösen aus Ausfuhr und innergemeinschaftlicher Lieferung (8120/8125 bzw. 4120/4125)
  * rechnet DATEV dort keine Steuer heraus und ordnet nur die Kennzahl zu, deshalb kein BU 40. Ein Verkauf zu 7 %, steuerfrei
- * nach § 4 Nr. 2 bis 7 und Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar bleibt auf dem normalen Erlöskonto. Quelle: DATEV-Kontenrahmen
+ * nach § 4 Nr. 2 bis 7 und Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar bleibt auf dem normalen Erlöskonto. Der
+ * Sachbezug Dienstwagen aus dem Lohn (#3052) bucht auf „Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt“
+ * (SKR03 8611, SKR04 4947, AM); das Konto ohne Umsatzsteuer (8614 bzw. 4949) hat keine Automatik. Quelle: DATEV-Kontenrahmen
  * SKR03 Art.-Nr. 11174 und SKR04 Art.-Nr. 11175, gültig für 2026.
  */
 export const DATEV_AUTOMATIC_ACCOUNTS: Record<DatevExportHeader["kontenrahmen"], ReadonlySet<string>> = {
-  SKR03: new Set(["8400", "8300", "8910", "8915", "8921", "8820", "8801"]),
-  SKR04: new Set(["4400", "4300", "4620", "4610", "4630", "4645", "4845", "6885"]),
+  SKR03: new Set(["8400", "8300", "8910", "8915", "8921", "8820", "8801", "8611"]),
+  SKR04: new Set(["4400", "4300", "4620", "4610", "4630", "4645", "4845", "6885", "4947"]),
 };
 
 /** DATEV-Buchungsstapel, Felder 37 und 38: je eine Kennung pro Satz mit bis zu 36 Wortzeichen oder Leerzeichen. */

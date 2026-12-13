@@ -145,6 +145,7 @@ import { Route as ApiEntwurfAngebotIdRouteImport } from './routes/api/entwurf/an
 import { Route as ApiEntwurfRechnungIdRouteImport } from './routes/api/entwurf/rechnung.$id'
 import { Route as ApiEntwurfStundennachweisIdRouteImport } from './routes/api/entwurf/stundennachweis.$id'
 import { Route as ApiLohnAbrechnungIdRouteImport } from './routes/api/lohn/abrechnung.$id'
+import { Route as ApiLohnExternIdRouteImport } from './routes/api/lohn/extern.$id'
 import { Route as ApiRechnungIdDateiRouteImport } from './routes/api/rechnung/$id.$datei'
 import { Route as ApiSteuerbescheinigungIdNrRouteImport } from './routes/api/steuerbescheinigung/$id.$nr'
 import { Route as ApiVorschaubildArtIdRouteImport } from './routes/api/vorschaubild/$art.$id'
@@ -857,6 +858,11 @@ const ApiLohnAbrechnungIdRoute = ApiLohnAbrechnungIdRouteImport.update({
   path: '/api/lohn/abrechnung/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLohnExternIdRoute = ApiLohnExternIdRouteImport.update({
+  id: '/api/lohn/extern/$id',
+  path: '/api/lohn/extern/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRechnungIdDateiRoute = ApiRechnungIdDateiRouteImport.update({
   id: '/api/rechnung/$id/$datei',
   path: '/api/rechnung/$id/$datei',
@@ -1019,6 +1025,7 @@ export interface FileRoutesByFullPath {
   '/api/entwurf/rechnung/$id': typeof ApiEntwurfRechnungIdRoute
   '/api/entwurf/stundennachweis/$id': typeof ApiEntwurfStundennachweisIdRoute
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
+  '/api/lohn/extern/$id': typeof ApiLohnExternIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
   '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
@@ -1161,6 +1168,7 @@ export interface FileRoutesByTo {
   '/api/entwurf/rechnung/$id': typeof ApiEntwurfRechnungIdRoute
   '/api/entwurf/stundennachweis/$id': typeof ApiEntwurfStundennachweisIdRoute
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
+  '/api/lohn/extern/$id': typeof ApiLohnExternIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
   '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
@@ -1305,6 +1313,7 @@ export interface FileRoutesById {
   '/api/entwurf/rechnung/$id': typeof ApiEntwurfRechnungIdRoute
   '/api/entwurf/stundennachweis/$id': typeof ApiEntwurfStundennachweisIdRoute
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
+  '/api/lohn/extern/$id': typeof ApiLohnExternIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
   '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
@@ -1449,6 +1458,7 @@ export interface FileRouteTypes {
     | '/api/entwurf/rechnung/$id'
     | '/api/entwurf/stundennachweis/$id'
     | '/api/lohn/abrechnung/$id'
+    | '/api/lohn/extern/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
     | '/api/vorschaubild/$art/$id'
@@ -1591,6 +1601,7 @@ export interface FileRouteTypes {
     | '/api/entwurf/rechnung/$id'
     | '/api/entwurf/stundennachweis/$id'
     | '/api/lohn/abrechnung/$id'
+    | '/api/lohn/extern/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
     | '/api/vorschaubild/$art/$id'
@@ -1734,6 +1745,7 @@ export interface FileRouteTypes {
     | '/api/entwurf/rechnung/$id'
     | '/api/entwurf/stundennachweis/$id'
     | '/api/lohn/abrechnung/$id'
+    | '/api/lohn/extern/$id'
     | '/api/rechnung/$id/$datei'
     | '/api/steuerbescheinigung/$id/$nr'
     | '/api/vorschaubild/$art/$id'
@@ -1808,6 +1820,7 @@ export interface RootRouteChildren {
   ApiEntwurfRechnungIdRoute: typeof ApiEntwurfRechnungIdRoute
   ApiEntwurfStundennachweisIdRoute: typeof ApiEntwurfStundennachweisIdRoute
   ApiLohnAbrechnungIdRoute: typeof ApiLohnAbrechnungIdRoute
+  ApiLohnExternIdRoute: typeof ApiLohnExternIdRoute
   ApiRechnungIdDateiRoute: typeof ApiRechnungIdDateiRoute
   ApiSteuerbescheinigungIdNrRoute: typeof ApiSteuerbescheinigungIdNrRoute
   ApiVorschaubildArtIdRoute: typeof ApiVorschaubildArtIdRoute
@@ -2769,6 +2782,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLohnAbrechnungIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/lohn/extern/$id': {
+      id: '/api/lohn/extern/$id'
+      path: '/api/lohn/extern/$id'
+      fullPath: '/api/lohn/extern/$id'
+      preLoaderRoute: typeof ApiLohnExternIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rechnung/$id/$datei': {
       id: '/api/rechnung/$id/$datei'
       path: '/api/rechnung/$id/$datei'
@@ -3041,6 +3061,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEntwurfRechnungIdRoute: ApiEntwurfRechnungIdRoute,
   ApiEntwurfStundennachweisIdRoute: ApiEntwurfStundennachweisIdRoute,
   ApiLohnAbrechnungIdRoute: ApiLohnAbrechnungIdRoute,
+  ApiLohnExternIdRoute: ApiLohnExternIdRoute,
   ApiRechnungIdDateiRoute: ApiRechnungIdDateiRoute,
   ApiSteuerbescheinigungIdNrRoute: ApiSteuerbescheinigungIdNrRoute,
   ApiVorschaubildArtIdRoute: ApiVorschaubildArtIdRoute,

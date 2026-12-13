@@ -253,7 +253,32 @@ Beispiel Beschäftigter mit 4.000,00 € im Oktober 2026 (Steuerklasse I ohne Ki
 | 3730 Verbindlichkeiten aus Lohn- und Kirchensteuer | | 539,83 |
 | 3740 Verbindlichkeiten im Rahmen der sozialen Sicherheit | | 1.757,60 |
 
-Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“. Ein Storno der Abrechnung ist eine Gegenbuchung am selben Tag. Bezahlt werden die Verbindlichkeiten im Bankabgleich ([Bankumsätze ohne Rechnung oder Beleg](#bankumsätze-ohne-rechnung-oder-beleg)).
+Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“. Ein Storno der Abrechnung ist eine Gegenbuchung am selben Tag.
+
+Die [Abrechnung eines Lohnbüros](lohn.md#extern-abgerechnet) bucht Haben mit denselben Konten und Spalten, aus den Beträgen der Abrechnung statt aus eigener Rechnung (`externeLohnBuchung` in `packages/core/src/lohn-extern.ts`). Beschreibung: `Lohn <Monat>[, sonstiger Bezug] · <Name> (extern abgerechnet)`. Auch ein sonstiger Bezug wie eine Tantieme geht auf das Lohnkonto der Beschäftigungsart, beim Gesellschafter-Geschäftsführer also 4124 bzw. 6024. Bezahlt werden die Verbindlichkeiten im Bankabgleich ([Bankumsätze ohne Rechnung oder Beleg](#bankumsätze-ohne-rechnung-oder-beleg)).
+
+Mit [Sachbezug für den Dienstwagen oder steuerfreiem Fahrtkostenzuschuss](lohn.md#dienstwagen-und-fahrtkostenzuschuss) gehen diese Teile des Bruttos auf eigene Konten, das Lohnkonto der Beschäftigungsart bekommt den Rest (`LOHN_SACHBEZUG_KONTEN`). Der Sachbezug ist zugleich ein Erlös mit Steuerschlüssel USt 19 %, die Steuer aus dem Sachbezug herausgerechnet; als Kleinunternehmer ohne Steuer. Die Auszahlung ist das Netto ohne den Sachbezug. Ein Storno tauscht die Seiten mit Steuerschlüssel.
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 4152 Sachzuwendungen und Dienstleistungen an Arbeitnehmer bzw. 4153 an Gesellschafter-Geschäftsführer | 6072 bzw. 6073 | Sachbezug Dienstwagen | |
+| 4175 Fahrtkostenerstattung - Wohnung/Arbeitsstätte | 6090 | Fahrtkostenzuschuss | |
+| 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | 4947 | | Sachbezug ohne Umsatzsteuer, Steuerschlüssel USt 19 % |
+| 1776 Umsatzsteuer 19 % | 3806 | | herausgerechnete Umsatzsteuer, Steuerschlüssel USt 19 % |
+| 8614 Verrechnete sonstige Sachbezüge ohne Umsatzsteuer | 4949 | | als Kleinunternehmer der ganze Sachbezug |
+
+Beispiel Gesellschafter-Geschäftsführerin mit 3.000,00 € Barlohn und Dienstwagen (Sachbezug 507,50 €, Lohnsteuer 700,00 €), SKR03:
+
+| Konto | Soll | Haben |
+| --- | --- | --- |
+| 4124 Geschäftsführergehälter der GmbH-Gesellschafter | 3.000,00 | |
+| 4153 Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer | 507,50 | |
+| 1740 Verbindlichkeiten aus Lohn und Gehalt | | 2.300,00 |
+| 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | | 700,00 |
+| 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | | 426,47 |
+| 1776 Umsatzsteuer 19 % | | 81,03 |
+
+In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und Gehälter (`staff.salaries.inKind`), der Zuschuss zu den übrigen Gehältern, der Erlös auf den Sachbezug aus Kfz-Gestellung unter den sonstigen Erträgen (`otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`). Die Konten für Sachbezug und Zuschuss führt kein Nebenbuch.
 
 Für Minijobs nennt der DATEV-Kontenrahmen 2026 eigene Konten (4195, 4194, 4144 bzw. 6035, 6036, 6171), nicht die allgemeinen Aushilfslöhne (4190 bzw. 6030); die E-Bilanz fragt Löhne für Minijobs getrennt ab. Beiträge zur Berufsgenossenschaft (4138 bzw. 6120) bucht die Lohnabrechnung nicht; sie kommen jährlich mit dem Bescheid.
 

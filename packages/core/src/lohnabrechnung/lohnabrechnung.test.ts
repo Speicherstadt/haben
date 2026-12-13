@@ -197,7 +197,8 @@ describe("Fehlerwerte statt Rechnung", () => {
       "nicht-unterstuetzt",
     ],
     ["Monatsgehalt in Euro", { ...GGF, monatsgehalt: 6000.5 }, "ungueltig"],
-    ["kein Gehalt", { ...GGF, monatsgehalt: 0 }, "ungueltig"],
+    ["ohne Monatsgehalt, also extern abgerechnet (#2159)", { ...GGF, monatsgehalt: 0 }, "nicht-unterstuetzt"],
+    ["negatives Gehalt", { ...GGF, monatsgehalt: -1 }, "ungueltig"],
   ])("%s", (_, stammdaten, grund) => {
     expect(lohnabrechnung(eingabe(stammdaten))).toMatchObject({ ok: false, grund });
   });

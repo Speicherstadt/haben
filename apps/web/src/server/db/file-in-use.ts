@@ -35,6 +35,7 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   { table: "sepa_mandate_files", column: "sha256", nameColumn: "filename", label: "Lastschriftmandat" },
   { table: "fastbill_receipts", column: "sha256", nameColumn: "filename", label: "Ausgabenbeleg aus FastBill vor dem Archivieren" },
   { table: "inbox_outgoing", column: "sha256", nameColumn: "filename", label: "Ausgangsrechnung zum Übernehmen" },
+  { table: "external_payslips", column: "sha256", nameColumn: "filename", label: "Externe Lohnabrechnung" },
 ];
 
 /** Ob ein Datensatz die Datei nutzt; gelöscht wird eine Datei erst, wenn keiner sie mehr braucht. */

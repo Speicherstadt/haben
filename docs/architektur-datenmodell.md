@@ -173,8 +173,10 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | --- | --- | --- |
 | `employees` | Mitarbeiter: Person, Lohnsteuerabzugsmerkmale, Kranken- und Pflegeversicherung, Meldedaten, Monatsgehalt, Eintritt und Austritt, Statusfeststellung des Gesellschafter-Geschäftsführers, Zeiträume ohne Lohn in Haben | änderbar, Audit |
 | `payroll_runs` | Lohnlauf je Monat mit Zahltag | Audit |
-| `payslips` | Abrechnung je Mitarbeiter und Monat: Stand der Stammdaten (JSON), Bestandteile, Brutto, Steuern, SV-Anteile mit Einzelheiten, Netto, Auszahlung, Stufe, gegengeprüft | Entwurf änderbar; ab `locked_at` gesperrt und versiegelt; je Mitarbeiter und Monat höchstens eine nicht stornierte (Trigger); Audit ohne PDF |
+| `payslips` | Abrechnung je Mitarbeiter und Monat: Stand der Stammdaten (JSON), Bestandteile, Brutto, Steuern, SV-Anteile mit Einzelheiten, Netto, Auszahlung, Stufe, gegengeprüft | Entwurf änderbar; ab `locked_at` gesperrt und versiegelt; je Mitarbeiter und Monat höchstens eine nicht stornierte und keine neben einer externen (Trigger); Audit ohne PDF |
 | `payslip_cancellations` | Storno einer festgeschriebenen Abrechnung mit Tag und Grund | nur anhängen, nur für festgeschriebene, Audit, Siegel |
+| `external_payslips` | Abrechnung eines Lohnbüros je Mitarbeiter und Monat (#2159): laufender Lohn oder sonstiger Bezug, Beträge wie ausgewiesen, Datei der Abrechnung (SHA-256 in der Dokumentablage) | nur anhängen, Audit; kein Monat neben einer nicht stornierten Abrechnung von Haben, laufender Lohn einmal je Monat (Trigger); die Buchung ist versiegelt |
+| `external_payslip_cancellations` | Storno einer externen Abrechnung mit Tag und Grund | nur anhängen, Audit |
 | `lsta_turnus` | Anmeldungszeitraum der Lohnsteuer je Jahr, wenn der Nutzer ihn abweichend vom Vorschlag festlegt | änderbar, Audit |
 | `lsta_submissions` | Prüfungen und Übermittlungen der Lohnsteuer-Anmeldung je Zeitraum mit gemeldeten Kennzahlen (JSON), berichtigt, XML, Antwort und Protokoll-PDF | nur anhängen, Audit mit SHA-256 statt PDF und XML |
 | `lstb_submissions` | Lohnsteuerbescheinigung je Mitarbeiter und Jahr | nur anhängen, je echt gesendeter KmId eine Zeile, Audit mit SHA-256 statt PDF und XML |

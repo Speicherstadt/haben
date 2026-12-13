@@ -2,7 +2,7 @@ import { anlagenKonten } from "./ebilanz-anlagen.ts";
 import { erloesZiele } from "./ebilanz-erloese.ts";
 import { bankSachkonten } from "./bank-sachkonto.ts";
 import { postenForSaldo, type Posten } from "./hgb.ts";
-import { LOHN_KONTEN } from "./lohn-buchung.ts";
+import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
 import type { Cents } from "./money.ts";
 import { mitFrueherenKonten } from "./kontenaenderungen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen } from "./posting.ts";
@@ -136,11 +136,24 @@ const STAFF = `${IS}.staff`;
  * „Löhne und Gehälter“). Arbeitgeberanteile und Umlagen sind soziale Abgaben; ihr Mussfeld „other“ steht neben dem für
  * angestellte Mitunternehmer (§ 15 EStG), die Haben nicht abrechnet. Die Verbindlichkeiten haben eigene Davon-Positionen;
  * mit Soll-Saldo (überzahlt) sind sie Forderungen gegen Beschäftigte, Finanzamt bzw. Sozialversicherung.
+ *
+ * Sachbezug Dienstwagen und Fahrtkostenzuschuss (#3052): Die Sachzuwendungen auf das Mussfeld der Sachbezüge unter Löhne
+ * und Gehälter, auch die an Gesellschafter-Geschäftsführer; der Zuschuss ist Barlohn wie die Gehälter. Der Erlös aus der
+ * Fahrzeug-Gestellung hat unter den sonstigen Erträgen ein eigenes Mussfeld, mit und ohne Umsatzsteuer, weil Haben auf
+ * beide Konten nur diesen Sachbezug bucht. Zugeordnet nach den Elementnamen der Taxonomie 6.9 und 6.10
+ * (`staff.salaries.inKind`, `otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`).
  */
 function lohnKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
   const k = LOHN_KONTEN[kontenrahmen];
+  const s = LOHN_SACHBEZUG_KONTEN[kontenrahmen];
   const sozial = `${STAFF}.social.socExp.other`;
+  const kfz = `${IS}.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`;
   return [
+    [s.sachzuwendungen, [`${STAFF}.salaries.inKind`]],
+    [s.sachzuwendungenGgf, [`${STAFF}.salaries.inKind`]],
+    [s.fahrtkosten, [`${STAFF}.salaries.misc`]],
+    [s.kfz, [kfz]],
+    [s.kfzOhneUst, [kfz]],
     [k.gehaelter, [`${STAFF}.salaries.misc`]],
     [k.ggf, [`${STAFF}.salaries.managerPartner`]],
     [k.minijob, [`${STAFF}.salaries.minijobs`]],

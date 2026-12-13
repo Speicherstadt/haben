@@ -157,10 +157,15 @@ function lesen<T>(wert: T | null, bisher: T, meldung: string): Gelesen<T> {
   return wert === null ? { wert: bisher, fehler: meldung } : { wert, fehler: null };
 }
 
+/** Leer heißt kein festes Gehalt: Das Lohnbüro rechnet ab, Haben bucht dessen Abrechnung (#2159) */
 function monatsgehaltLesen(text: string, bisher: Cents): Gelesen<Cents> {
+  if (text.trim() === "") return { wert: 0, fehler: null };
   const cents = parseEuro(text);
-  if (cents === null) return { wert: bisher, fehler: amountError() };
-  if (cents <= 0 || cents > HOECHSTBETRAG) return { wert: bisher, fehler: amountError(`einen Betrag über 0 bis ${formatDecimal(HOECHSTBETRAG)}`) };
+  const optional = { optional: true };
+  if (cents === null) return { wert: bisher, fehler: amountError("den Betrag", undefined, optional) };
+  if (cents <= 0 || cents > HOECHSTBETRAG) {
+    return { wert: bisher, fehler: amountError(`einen Betrag über 0 bis ${formatDecimal(HOECHSTBETRAG)}`, undefined, optional) };
+  }
   return { wert: cents, fehler: null };
 }
 

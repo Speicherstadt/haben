@@ -1,4 +1,3 @@
-import { amountError } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { auswerten, type MitarbeiterWerte, NEUER_MITARBEITER, type Texte, texte } from "./mitarbeiter-pruefung.ts";
 
@@ -33,20 +32,20 @@ describe("Prüfung des Mitarbeiterformulars", () => {
       nachname: "Trag den Nachnamen ein.",
       geburtsdatum: "Wähle das Geburtsdatum.",
       eintritt: "Wähle den Tag des Eintritts.",
-      monatsgehalt: amountError(),
     });
   });
 
   it("meldet einen ungültigen Betrag wie jedes Betragsfeld (#1242)", () => {
-    expect(pruefen({}, { monatsgehalt: "viel" }).fehler.monatsgehalt).toBe("Trag den Betrag ein, etwa 1.234,56.");
-    expect(pruefen({}, { monatsgehalt: "3.000 Euro" }).fehler.monatsgehalt).toBe("Trag den Betrag ein, etwa 1.234,56.");
+    expect(pruefen({}, { monatsgehalt: "viel" }).fehler.monatsgehalt).toBe("Trag den Betrag ein, etwa 1.234,56, oder lass das Feld leer.");
+    expect(pruefen({}, { monatsgehalt: "3.000 Euro" }).fehler.monatsgehalt).toBe("Trag den Betrag ein, etwa 1.234,56, oder lass das Feld leer.");
     expect(pruefen({ krankenversicherung: "privat" }, { pkvZuschuss: "3€00" }).fehler.pkvZuschuss).toBe(
       "Trag den Betrag ein, etwa 1.234,56, oder lass das Feld leer.",
     );
   });
 
-  it("Monatsgehalt über 0 bis 10.000.000,00 wie der Server", () => {
-    const grenze = "Trag einen Betrag über 0 bis 10.000.000,00 ein, etwa 1.234,56.";
+  it("Monatsgehalt leer (Lohnbüro rechnet ab, #2159) oder über 0 bis 10.000.000,00 wie der Server", () => {
+    expect(pruefen({}, { monatsgehalt: " " })).toMatchObject({ werte: { monatsgehalt: 0 }, fehler: { monatsgehalt: null } });
+    const grenze = "Trag einen Betrag über 0 bis 10.000.000,00 ein, etwa 1.234,56, oder lass das Feld leer.";
     for (const monatsgehalt of ["0", "-100", "10.000.000,01"]) expect(pruefen({}, { monatsgehalt }).fehler.monatsgehalt, monatsgehalt).toBe(grenze);
     expect(pruefen({}, { monatsgehalt: "10.000.000,00" }).werte.monatsgehalt).toBe(10_000_000_00);
     expect(pruefen({}, { monatsgehalt: "3.000 €" }).werte.monatsgehalt).toBe(300000);

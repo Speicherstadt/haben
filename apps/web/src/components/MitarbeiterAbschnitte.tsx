@@ -95,8 +95,8 @@ export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & 
             </select>
           )}
         </Field>
-        <Field label="Monatsgehalt brutto in Euro" error={error("monatsgehalt")}>
-          {(control) => <input {...control} {...text("monatsgehalt")} inputMode="decimal" placeholder="0,00" required />}
+        <Field label="Monatsgehalt brutto in Euro" hint="Leer, wenn ein Lohnbüro abrechnet" error={error("monatsgehalt")}>
+          {(control) => <input {...control} {...text("monatsgehalt")} inputMode="decimal" placeholder="0,00" />}
         </Field>
         <Field label="Eintritt" error={error("eintritt")}>
           {(control) => <DatumFeld {...control} value={w.eintritt} onChange={(wert) => set("eintritt", wert)} required />}

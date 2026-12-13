@@ -30,7 +30,9 @@ Konten und BU-Schlüssel (DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026)
 | Sachentnahme | 8910, 8915 | 4620, 4610 (früher auch 4630) | 40 |
 | Private Kfz-Nutzung mit Umsatzsteuer | 8921 | 4645 | 40 |
 | [Entnahme](anlagen.md#entnahme) und [Verkauf](anlagen.md#verkauf) einer Anlage mit 19 % | 8820, 8801 | 4845, 6885 | 40 |
+| [Sachbezug Dienstwagen](lohn.md#dienstwagen-und-fahrtkostenzuschuss) aus dem Lohn mit 19 % | 8611 | 4947 | 40 |
 | Kfz-Nutzung ohne Umsatzsteuer | 8924 | 4639 | keiner |
+| Sachbezug ohne Umsatzsteuer (Kleinunternehmer) | 8614 | 4949 | keiner |
 | Entnahme ohne Umsatzsteuer, Verkauf als Kleinunternehmer | 8829, 8800 | 4849, 6889 | keiner |
 | Steuerfreie Verkäufe nach § 4 Nr. 1a und 1b UStG | 8827, 8828 | 4844, 4848 | keiner (die Automatik ordnet nur die Kennzahl zu) |
 | Steuer- und Bestandskonten: Umsatzsteuer nicht fällig, Zwischenkonto Vorsteuer, Umsatzsteuer in Folgeperiode fällig | 1766, 1761, 1548, 1725 | 3816, 3811, 1434, 3865 | keiner (sie tragen die gebuchte Steuer selbst) |
