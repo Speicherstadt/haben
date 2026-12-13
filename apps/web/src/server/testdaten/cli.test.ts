@@ -27,7 +27,8 @@ describe.skipIf(!testDatabaseUrl)("bun run dev:daten auf einer Datenbank mit Kon
   it("bricht ab, ohne zu migrieren", async () => {
     const lauf = spawnSync("bun", ["src/server/testdaten/cli.ts"], {
       cwd: fileURLToPath(new URL("../../../", import.meta.url)),
-      env: { ...process.env, DATABASE_URL: testDatabaseUrl },
+      // MIGRATION_DATABASE_URL ginge vor DATABASE_URL: leer, damit nur die Testdatenbank gefragt wird
+      env: { ...process.env, DATABASE_URL: testDatabaseUrl, MIGRATION_DATABASE_URL: "" },
       encoding: "utf8",
     });
     expect(lauf.status).toBe(1);

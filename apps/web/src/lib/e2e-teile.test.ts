@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ABZUG_AUS,
   AMAZON_PORT,
@@ -187,11 +187,15 @@ describe("mitAbhaengigkeiten", () => {
   });
 });
 
-// playwright.config.ts selbst: die Server, die es mit `--project` im Aufruf startet
+// playwright.config.ts selbst: die Server, die es mit `--project` im Aufruf startet; ohne CI-Teil aus der Umgebung
 describe("Webserver aus playwright.config.ts", () => {
   const argv = process.argv;
+  beforeEach(() => {
+    vi.stubEnv("E2E_TEIL", undefined);
+  });
   afterEach(() => {
     process.argv = argv;
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
