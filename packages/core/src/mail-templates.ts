@@ -36,6 +36,7 @@ export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
  */
 const BELEG = "Beleg";
 const PARTEIEN = "Kunde und Firma";
+const ABSENDER = { label: "Name der versendenden Person", group: PARTEIEN, description: "leer bei automatischem Versand" } as const;
 const RECHNUNG_MAIL_PLACEHOLDERS = {
   art: { label: "Art des Belegs", group: BELEG, description: "Rechnung, Abschlagsrechnung, Stornorechnung …" },
   nummer: { label: "Nummer", group: BELEG },
@@ -50,6 +51,7 @@ const RECHNUNG_MAIL_PLACEHOLDERS = {
   kunde: BELEG_PLATZHALTER.kunde,
   ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
   firma: { label: "Dein Firmenname", group: PARTEIEN },
+  absender: ABSENDER,
 } as const satisfies PlaceholderCatalog;
 
 export const MAIL_PLACEHOLDERS = {
@@ -62,6 +64,7 @@ export const MAIL_PLACEHOLDERS = {
     kunde: BELEG_PLATZHALTER.kunde,
     ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
     firma: { label: "Dein Firmenname", group: PARTEIEN },
+    absender: ABSENDER,
   },
   mahnung: {
     ...RECHNUNG_MAIL_PLACEHOLDERS,

@@ -82,13 +82,15 @@ Eine Erstattung aus der Voranmeldung für Dezember, Zahlungen ohne Bezug auf ein
 
 **Abgegebenes Vorjahr:** War die Anlage EÜR oder die Einkommensteuererklärung des Vorjahres schon übermittelt oder vermerkt oder das Jahr abgeschlossen, als du die Zahlung zugeordnet hast, ändert Haben das Vorjahr nicht (GoBD). Die Zahlung zählt dann im Jahr der Zahlung, und die Vorprüfung der [Anlage EÜR](jahreserklaerung.md#anlage-eür) nennt sie mit Zeitraum und Betrag, damit du mit der Steuerberatung klärst, ob die Erklärung des Vorjahres zu berichtigen ist. Was eine Übermittlung ins Vorjahr verschoben hat, bleibt dort, auch wenn du später die Dauerfristverlängerung änderst.
 
+**Aufrechnung beim Finanzamt.** Verrechnet das Finanzamt etwa eine Erstattung für das Vorjahr mit einer Vorauszahlung, zählt der Betrag wie bei zwei Bankzahlungen als erstattete und als gezahlte Umsatzsteuer. Der Gewinn bleibt gleich ([Anleitung zur Anlage EÜR 2025, Zeilen 18 und 58](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)). Im übernommenen Journal erkennt Haben das an Buchungen zwischen Vorauszahlungen und Vorjahren (SKR03 1780 mit 1790, 1791 oder 1546, SKR04 3820 mit 3841, 3845, 1422 oder 1425).
+
 ### Was nicht zählt
 
 - Bankumsätze, die du noch nicht zugeordnet hast. Ordne vor dem Jahresabschluss alles im [Bankabgleich](bank.md) zu.
 - Belege, die noch nicht gebucht sind, und über die Bank zu zahlende Belege ohne zugeordnete Zahlung (die stehen unter „Offene Verbindlichkeiten“).
 - Privatentnahmen und -einlagen sowie Geldtransit zwischen eigenen Konten. Sie sind nicht betrieblich. Ausnahmen sind die Sachentnahme und die private Nutzung von Firmenwagen: Sie zählen als Einnahme (§ 6 Abs. 1 Nr. 4 EStG).
 - Rechnungsentwürfe und Rechnungen ohne Zahlungseingang.
-- Umbuchungen der Steuerkonten auf die Konten, über die die Umsatzsteuer mit dem Finanzamt verrechnet wird ([welche](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss)), etwa zum 31.12. im Abschluss einer Kanzlei auf 1789 bzw. 3840. Es fließt kein Geld. Bei einer Bankzahlung über eines dieser Verrechnungskonten steht die Erstattung des Finanzamts unter „Vom Finanzamt erstattete Umsatzsteuer“, die Zahlung unter „An das Finanzamt gezahlte Umsatzsteuer“. Ein reiner Saldenvortrag der Umsatzsteuer überträgt nur den Bestand.
+- [Umbuchungen der Steuerkonten im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) über 1789 bzw. 3840, der Saldenvortrag und die Anrechnung der Sondervorauszahlung. Sie gleichen nur Bestände aus.
 
 ### Bruttomethode
 
