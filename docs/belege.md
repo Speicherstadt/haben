@@ -434,6 +434,14 @@ Position um, der Anteil bleibt stehen; ohne Klick ändert sich nichts. Ein Lager
 häusliches Arbeitszimmer: Die Kategorie bleibt **Miete für Geschäftsräume**, der betriebliche Anteil bleibt in der Zeile der
 Miete, und den Hinweis gibt es nur für ein Arbeitszimmer.
 
+## Abrechnung über einen Zeitraum
+
+Nebenkosten-, Betriebskosten- und Abschlagsabrechnungen stellen die Kosten eines Zeitraums den geleisteten Vorauszahlungen gegenüber. Haben bucht davon nur die **Differenz**: ein Guthaben als Gutschrift über den negativen Betrag, eine Nachzahlung als Beleg über den positiven. Die Abrechnung ist damit eine Rechnung aus mehreren Dokumenten ([§ 31 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__31.html), UStAE 14.1 Abs. 1 Satz 2); die Vorauszahlungen sind mit ihren eigenen Belegen schon Aufwand, und ein zweites Mal gebucht zählten sie doppelt.
+
+Die Kostenzeilen bleiben trotzdem stehen. Sie sind die Aufstellung der Kosten des Zeitraums, tragen Kostenart, Steuersatz und Privatanteil, und die EÜR sieht sie. Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl: die Positionen gegen die **Kosten des Zeitraums**, der Betrag gegen den **Saldo**. Weicht eine ab, hält **Buchen** an und nennt beide Zahlen. Der Betrag gehört nie auf die Kostensumme.
+
+Gebucht wird die Differenz auf die Kategorie der Positionen. Bei mehreren Kategorien in einer Abrechnung und bei einem Privatanteil an einer Kostenposition hält Haben an: Wie der Privatanteil auf die Differenz wirkt, hängt davon ab, wie die Vorauszahlungen gebucht wurden. Eine Abrechnung in Fremdwährung gibt es nicht.
+
 ## Buchen
 
 Vor dem Buchen müssen Lieferant, Belegdatum und in jeder Position eine Kategorie gesetzt sein und mindestens ein Betrag eingetragen sein; steht ein Gesamt laut Beleg da, müssen die Positionen es ergeben; bei einer Fremdwährung braucht es den Umrechnungskurs, außer er fehlt noch (ohne gestatteten Tageskurs): Dann wartet der Beleg auf den Kurs ([Fremdwährung](belege-ausland.md#fremdwährung)). Fehlt etwas, steht oberhalb der Knöpfe „Vor dem Buchen: …“.
