@@ -572,6 +572,7 @@ code { overflow-wrap: anywhere; }
 /* .field input (padding 0 12px) steht später mit derselben Spezifität und nähme dem Pfeil sonst den Platz */
 .combobox input[role="combobox"] { padding-right: var(--field-end); }
 .combobox input::placeholder { text-overflow: ellipsis; }
+.artikelrabatte input::placeholder { color: var(--muted); opacity: 1; }
 /* Freier Text mit Vorschlägen (Ort zur PLZ): ohne Pfeil, sonst wirkte das Feld wie eine feste Auswahl; ohne Symbole im Feld */
 .combobox.combobox-no-arrow { --field-end: 12px; }
 .combobox.combobox-no-arrow input { background-image: none; }
@@ -1669,7 +1670,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(2) { grid-column: span 2; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(3) { grid-column: 1 / span 3; }
 .positionen-beleg-rahmen[data-breite="handy"] .line-zahlen > :nth-child(4) { grid-column: span 3; }
-/* Serie und Auftragsbestätigung haben keinen Rabatt: eine Spalte weniger, der Betrag schmal und am Handy in eigener Zeile */
+/* Die Serie hat keinen Rabatt: eine Spalte weniger, der Betrag schmal und am Handy in eigener Zeile */
 .positionen-beleg-rahmen[data-breite="breit"]:has(.line-zahlen-ohne-rabatt) { --zahlen-ohne-knoepfe: 508px; }
 .positionen-beleg-rahmen[data-breite="breit"] .line-zahlen-ohne-rabatt { grid-template-columns: 160px 120px 84px 120px; }
 .positionen-beleg-rahmen[data-breite="mittel"] .line-zahlen-ohne-rabatt { grid-template-columns: minmax(160px, 184px) minmax(96px, 1fr) minmax(84px, 0.7fr) minmax(120px, 1fr); }

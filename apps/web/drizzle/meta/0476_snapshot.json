@@ -1,5 +1,5 @@
 {
-  "id": "abcdb3b2-b880-4bf4-8b0b-446d8e4fa18a",
+  "id": "27e50c56-3f27-4172-95d7-9706f7f597be",
   "prevId": "534f2699-e15c-4ed9-bc20-7fb03e692871",
   "version": "7",
   "dialect": "postgresql",
@@ -1646,6 +1646,115 @@
         "archive_target_single_row": {
           "name": "archive_target_single_row",
           "value": "\"archive_target\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.article_discounts": {
+      "name": "article_discounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "article_id": {
+          "name": "article_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "discount_percent": {
+          "name": "discount_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discount_amount": {
+          "name": "discount_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "article_discounts_contact_idx": {
+          "name": "article_discounts_contact_idx",
+          "columns": [
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "article_discounts_article_id_articles_id_fk": {
+          "name": "article_discounts_article_id_articles_id_fk",
+          "tableFrom": "article_discounts",
+          "tableTo": "articles",
+          "columnsFrom": [
+            "article_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "article_discounts_contact_id_contacts_id_fk": {
+          "name": "article_discounts_contact_id_contacts_id_fk",
+          "tableFrom": "article_discounts",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "contact_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "article_discounts_pair": {
+          "name": "article_discounts_pair",
+          "nullsNotDistinct": false,
+          "columns": [
+            "article_id",
+            "contact_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "article_discounts_one": {
+          "name": "article_discounts_one",
+          "value": "num_nonnulls(\"article_discounts\".\"discount_percent\", \"article_discounts\".\"discount_amount\") = 1"
+        },
+        "article_discounts_percent": {
+          "name": "article_discounts_percent",
+          "value": "\"article_discounts\".\"discount_percent\" between 1 and 10000"
+        },
+        "article_discounts_amount": {
+          "name": "article_discounts_amount",
+          "value": "\"article_discounts\".\"discount_amount\" > 0"
         }
       },
       "isRLSEnabled": false
@@ -6557,13 +6666,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "external_source": {
           "name": "external_source",
@@ -6749,10 +6852,6 @@
         "delivery_notes_replaces_self": {
           "name": "delivery_notes_replaces_self",
           "value": "\"delivery_notes\".\"replaces_id\" is null or \"delivery_notes\".\"replaces_id\" <> \"delivery_notes\".\"id\""
-        },
-        "delivery_notes_has_pdf": {
-          "name": "delivery_notes_has_pdf",
-          "value": "\"delivery_notes\".\"pdf\" is not null or \"delivery_notes\".\"pdf_sha256\" is not null"
         },
         "delivery_notes_number_year": {
           "name": "delivery_notes_number_year",
@@ -8305,7 +8404,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -17359,13 +17458,7 @@
           "name": "pdf",
           "type": "bytea",
           "primaryKey": false,
-          "notNull": false
-        },
-        "pdf_sha256": {
-          "name": "pdf_sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -17462,10 +17555,6 @@
         "order_confirmations_external_ref_pair": {
           "name": "order_confirmations_external_ref_pair",
           "value": "(\"order_confirmations\".\"external_source\" is null) = (\"order_confirmations\".\"external_id\" is null)"
-        },
-        "order_confirmations_has_pdf": {
-          "name": "order_confirmations_has_pdf",
-          "value": "\"order_confirmations\".\"pdf\" is not null or \"order_confirmations\".\"pdf_sha256\" is not null"
         },
         "order_confirmations_number_year": {
           "name": "order_confirmations_number_year",
@@ -18401,7 +18490,7 @@
       "checkConstraints": {
         "payslips_final_has_pdf": {
           "name": "payslips_final_has_pdf",
-          "value": "\"payslips\".\"locked_at\" is null or \"payslips\".\"sha256\" is not null"
+          "value": "\"payslips\".\"locked_at\" is null or (\"payslips\".\"pdf\" is not null and \"payslips\".\"sha256\" is not null)"
         },
         "payslips_month_range": {
           "name": "payslips_month_range",

@@ -116,9 +116,9 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
   });
 
 /** Editor-Daten samt offenen Abschlagsrechnungen für die Schlussrechnung */
-async function invoiceEditorContext() {
+async function invoiceEditorContext(status: "draft" | "final") {
   const [context, abschlaege, lastFinalized, quotes] = await Promise.all([
-    editorContext("rechnung"),
+    editorContext("rechnung", status),
     openAbschlaege(),
     lastFinalizedByCircle(),
     db
@@ -170,7 +170,7 @@ async function invoiceEditorContext() {
 
 export const getNewInvoice = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => ({ draft: await newDraftDefaults(today()), ...(await invoiceEditorContext()) }));
+  .handler(async () => ({ draft: await newDraftDefaults(today()), ...(await invoiceEditorContext("draft")) }));
 
 /** Bezüge für den Rechnungsaustausch im Editor und am festgeschriebenen Beleg. */
 async function replacementReferences({ invoice, correctedBy }: NonNullable<Awaited<ReturnType<typeof getInvoice>>>) {
@@ -259,7 +259,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       /** Vorschlag für das Datum einer Ausbuchung, nach deutscher Zeit */
       today: today(),
       ...(await abschlagLinks(data)),
-      ...(await invoiceEditorContext()),
+      ...(await invoiceEditorContext(result.invoice.status)),
     };
   });
 
