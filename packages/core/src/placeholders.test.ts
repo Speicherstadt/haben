@@ -38,6 +38,13 @@ describe("Mengen der Felder", () => {
     expect(Object.keys(ANGEBOT_PLATZHALTER)).toContain("gueltig");
   });
 
+  it("bietet {absender} nur in E-Mails an, dort für alle Belegarten", () => {
+    for (const katalog of Object.values(MAIL_PLACEHOLDERS)) {
+      expect(katalog.absender).toMatchObject({ label: "Name der versendenden Person", group: "Kunde und Firma" });
+    }
+    expect(BELEG_PLATZHALTER).not.toHaveProperty("absender");
+  });
+
   it("Mails: Angebot ohne {art}, Mahnung mit {stufe} und {frist}", () => {
     expect(Object.keys(MAIL_PLACEHOLDERS.angebot)).not.toContain("art");
     expect(Object.keys(MAIL_PLACEHOLDERS.mahnung)).toEqual(expect.arrayContaining(["stufe", "frist", "betrag"]));
