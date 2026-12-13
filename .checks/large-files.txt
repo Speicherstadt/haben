@@ -7,4 +7,3 @@ apps/web/src/server/modules/belege/documents.ts
 apps/web/src/server/modules/jahreserklaerung/annual.ts
 apps/web/src/server/modules/mcp/tools.ts
 apps/web/src/server/modules/rechnungen/quotes.ts
-packages/import/src/sevdesk/client.ts
