@@ -11,6 +11,7 @@ import {
   updateArticle,
 } from "../modules/stammdaten/index.ts";
 import { authMiddleware } from "../middleware.ts";
+import { detailId } from "./schemas.ts";
 
 export const getArticles = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
@@ -22,7 +23,7 @@ export const getArticleCustomers = createServerFn({ method: "GET" })
 
 export const getArticleDiscounts = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.uuid())
+  .validator(detailId)
   .handler(({ data }) => discountsForContact(data));
 
 export const saveArticle = createServerFn({ method: "POST" })
