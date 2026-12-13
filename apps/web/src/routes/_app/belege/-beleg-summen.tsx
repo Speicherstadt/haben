@@ -19,6 +19,8 @@ import { saetzeOhnePosition } from "./-beleg-pruefung.ts";
 import { istAusgelesen, summenBetrag } from "./-beleg-satz-vom-beleg.ts";
 import { OhnePositionHinweise, OhnePositionZeilen } from "./-beleg-satz-vom-beleg.tsx";
 import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
+import { abgleichZustand, saetzeOhnePositionMitBetrag } from "./-beleg-abgleich.ts";
+import { AbrechnungBetrag, AbrechnungProben, KostenZeile } from "./-beleg-abrechnung.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { PositionBlattSteuerung } from "./-beleg-positionen-handy.tsx";
@@ -63,6 +65,7 @@ export function BelegSummen({ f, data, blatt = OHNE_BLATT }: { f: DocumentFormSt
           Gestrichelt und getönt: so ausgelesen, mit dem Beleg vergleichen.
         </p>
       ) : null}
+      <AbrechnungBetrag f={f} />
       <div className="summen-ergebnis">
         <OhnePositionHinweise f={f} />
         <RestBox f={f} blatt={blatt} />
@@ -137,9 +140,12 @@ function SatzZeilen({ f, data, satz }: { f: DocumentFormState; data: Detail; sat
 }
 
 function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
-  const { reverseCharge, gross, gesamt, setGesamt, setDirty, error, foreign, euroGross } = f;
+  const { reverseCharge, gross, gesamt, setGesamt, setDirty, error, foreign, euroGross, abrechnung } = f;
   // Ein Rest hält das Buchen an; der Fokus springt dann hierher, die Box darunter sagt warum
   const fehler = error("gesamt") ?? error("rest");
+  // Abrechnung über einen Zeitraum (#3005): Hier stehen die Kosten des Zeitraums gegen die Zahl, die der Beleg nennt; der
+  // Betrag hat sein eigenes Feld im Block darunter — sonst müsste man ihn hier auf die Kostensumme setzen
+  if (abrechnung) return <KostenZeile f={f} />;
   return (
     <tr className="summen-gesamt">
       <th scope="row">
@@ -174,27 +180,12 @@ function GesamtZeile({ f, data }: { f: DocumentFormState; data: Detail }) {
   );
 }
 
-/** Sätze ohne Position, in denen ein Betrag steht; an ihnen hält das Buchen an */
-const saetzeOhnePositionMitBetrag = (f: DocumentFormState) => saetzeOhnePosition(f, Boolean(f.reverseCharge)).filter((satz) => f.steuerLautBeleg[satz]?.trim());
-
-/** Zustand des Abgleichs für den Live-Bereich, ohne Betrag; leer, solange nichts zu vergleichen ist */
-function abgleichZustand(f: DocumentFormState): string {
-  const { rest, gesamt, error, saetze } = f;
-  const fehler = error("gesamt");
-  if (fehler) return fehler;
-  if (!gesamt.trim()) return "Ohne Gesamt vom Beleg prüft Haben nichts nach.";
-  if (rest === null || saetze === null) return "";
-  // Wie RestBox: Ein Satz ohne Position mit Betrag hält das Buchen an, dann stimmt es nicht
-  const ohne = saetzeOhnePositionMitBetrag(f);
-  if (rest === 0 && ohne.length > 0) return ohne.map((satz) => `${formatTaxRate(satz)} hat keine Position`).join(", ");
-  if (rest === 0) return "Stimmt mit dem Beleg";
-  return restFehlt(rest, gesamtLautBeleg(gesamt) ?? 0) ? "Noch nicht alles verteilt" : "Zu viel verteilt";
-}
-
 const OHNE_BLATT: PositionBlattSteuerung = { zeigen: () => {}, schliessen: () => {} };
 
 /** Ergebnis des Abgleichs: stimmt, Rest offen, zu viel verteilt oder kein Gesamt laut Beleg */
 function RestBox({ f, blatt }: { f: DocumentFormState; blatt: PositionBlattSteuerung }) {
+  // Abrechnung über einen Zeitraum (#3005): zwei Proben, jede mit ihrer eigenen Bezugsgröße
+  if (f.abrechnung) return <AbrechnungProben f={f} />;
   const { rest, gesamt, readOnly, error, saetze } = f;
   const fehler = error("gesamt");
   if (fehler) {
