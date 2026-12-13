@@ -253,7 +253,7 @@ Titel, Issue-Verweise, Dateigröße, 4px-Raster und Selbstprüfung sagen in der 
 | Modulgrenzen | Den fehlenden Namen in der `index.ts` des anderen Moduls ergänzen. Steht das andere Modul höher, gehört der Code meist woanders hin ([Module im Server](architektur.md#module-im-server)); was ein Paket aus `apps/` braucht, in das Paket verschieben. |
 | Seitenabdeckung | Die neue Seite in beide Spec-Dateien aufnehmen, nicht in `.checks/pages.txt`; dort stehen nur Seiten mit Grund (`<spec> <seite> <grund>`), etwa reine Weiterleitungen. Wer eine mit `open` markierte Seite in die Spec aufnimmt, streicht ihre Zeile. |
 | Funktionslänge | Eine neue oder über 80 Zeilen gewachsene Funktion vor dem Merge teilen: Ein Teil kommt in eine eigene Funktion mit Namen; wächst eine schon lange, kommt das Neue in eine eigene. Ein Grund in der Beschreibung reicht hier nicht. Ältere lange Funktionen in den berührten Dateien teilt der Pull Request gleich mit, wo es ohne großen Umbau geht (Pfadfinder-Regel); Pflicht ist das nicht. |
-| Felder und Auswahllisten | Das Feld in `Field` setzen; eine bewusst allein stehende Liste bekommt `// biome-ignore lint/plugin: Grund`. |
+| Felder und Auswahllisten | Das Feld in `Field` setzen, mehrere Eingaben unter einem Namen in `FieldGroup`. Eine bewusst allein stehende Liste bekommt `// biome-ignore lint/plugin: Grund`. |
 | Alte große Datei wächst, Doku-Seite zu lang, Code ohne Doku, Fix ohne Test | Beheben, oder der Grund steht in der Beschreibung (bleibt in der Datei, weil …; Refactor ohne neues Verhalten; Fix an nichts Testbarem wie der CI). |
 
 ## Mit KI-Werkzeugen
