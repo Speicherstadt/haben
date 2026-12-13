@@ -50,7 +50,7 @@ import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-plat
  * auf Wunsch ein Rechnungsentwurf mit denselben Positionen.
  */
 
-// Weiter über quotes.ts erreichbar: Tests laden das Modul als Ganzes (await import("./quotes.ts")), order-confirmations.ts das Schema
+// Weiter über quotes.ts erreichbar: Tests laden das Modul als Ganzes (await import("./quotes.ts"))
 export { createQuoteDraft, deleteQuoteDraft, newQuoteDefaults, updateQuoteDraft } from "./quote-drafts.ts";
 export { quoteDraftSchema } from "./quote-draft-schema.ts";
 export { getQuote, listQuotes, quoteStatus } from "./quotes-read.ts";

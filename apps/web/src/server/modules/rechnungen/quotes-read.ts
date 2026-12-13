@@ -6,7 +6,10 @@ import { invoiceDocumentTotalsById } from "./invoice-taxes.ts";
 import { quoteChoices } from "./quote-choices.ts";
 import type { Quote } from "./quote-draft-schema.ts";
 
-/* Angebote lesen: eines mit Positionen, Kontakt und Rechnungen, die Liste und die Suche über die externe Referenz */
+/*
+ * Angebote lesen: eines mit Positionen, Kontakt und Rechnungen, die Liste und die Suche über die externe Referenz. quoteBilling
+ * liest nur den Stand der Abrechnung; den Bezug einer Rechnung zum Angebot und das Sperren regelt quote-billing.ts.
+ */
 
 export type { QuoteListStatus };
 

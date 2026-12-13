@@ -4,7 +4,10 @@ import { schema, type Tx } from "../../db/index.ts";
 import type { Quote } from "./quote-draft-schema.ts";
 import { QuoteError } from "./quote-error.ts";
 
-/* Sperren eines Angebots für die Transaktion: der Entwurf zum Ändern, jedes Angebot für Antwort und Rechnung */
+/*
+ * Sperren eines Angebots für die Transaktion: der Entwurf zum Ändern, jedes Angebot für Antwort und Rechnung. Mehrere Angebote
+ * in fester Reihenfolge sperrt lockQuotes (quote-billing.ts).
+ */
 
 /** Sperrt den Entwurf für die Transaktion; auch für seine Anhänge (quote-attachments.ts) */
 export async function lockDraft(tx: Tx, id: string): Promise<Quote> {
