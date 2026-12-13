@@ -1,6 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ABZUG_AUS, AMAZON_PORT, DURCHLAEUFE, HAUPTPROJEKTE, MIT_DATEN, NACHTLAUF_TEILE, portFuer, projekteFuerTeil, TEILE } from "../../e2e/durchlaeufe.ts";
+import {
+  ABZUG_AUS,
+  AMAZON_PORT,
+  DURCHLAEUFE,
+  HAUPTPROJEKTE,
+  MIT_DATEN,
+  mitAbhaengigkeiten,
+  NACHTLAUF_TEILE,
+  portFuer,
+  projekteAusAufruf,
+  projekteFuerTeil,
+  TEILE,
+} from "../../e2e/durchlaeufe.ts";
 import * as durchlaeufe from "../../e2e/durchlaeufe.ts";
 
 // Feste Verteilung der Ende-zu-Ende-Tests auf die Teile der CI (#1742)
@@ -99,7 +111,8 @@ describe("TEILE", () => {
     // barrierefreiheit-voll führt barrierefreiheit.spec.ts nur aus, wenn die Spec im dort gelisteten mit-daten-Projekt liegt
     expect(dateienMitDaten(NACHTLAUF_TEILE["barrierefreiheit-voll"])).toContain('"barrierefreiheit.spec.ts"');
     // mit-daten-Teile ohne „ablauf“ brauchen trotzdem den Hauptserver (reset-db + Server) und E2E_ABZUG=1
-    expect(config).toContain("HAUPTPROJEKTE.some(gewaehlt)");
+    expect(config).toContain("HAUPTPROJEKTE.some(mitServer)");
+    expect(config).toContain("const mitServer = (projekt: Projekt) => gewaehlt(projekt) &&");
     expect(config).toContain('gewaehlt("abzug") && !gewaehlt("ablauf") && !ausAbzug');
   });
 
@@ -131,5 +144,39 @@ describe("TEILE", () => {
     expect(projekteFuerTeil("handy-webkit")).toEqual(["ablauf", "abzug", "handy-webkit"]);
     expect(projekteFuerTeil("barrierefreiheit-voll")).toEqual(["ablauf", "abzug", "mit-daten"]);
     expect(() => projekteFuerTeil("gibt-es-nicht")).toThrow("unbekannt");
+  });
+});
+
+// Mit `--project` startet Playwright nur die Server der gewählten Projekte und ihrer Abhängigkeiten
+describe("projekteAusAufruf", () => {
+  const aufruf = (...argumente: string[]) => projekteAusAufruf(["bun", "playwright", "test", ...argumente]);
+
+  it("liest `--project` in allen Schreibweisen, ohne Angabe undefined", () => {
+    expect(aufruf()).toBeUndefined();
+    expect(aufruf("app.spec.ts")).toBeUndefined();
+    expect(aufruf("--project=ablauf")).toEqual(["ablauf"]);
+    expect(aufruf("--project", "mit-daten", "rechnungen", "--workers=1")).toEqual(["mit-daten", "rechnungen"]);
+    expect(aufruf("--project=gmbh", "--project", "gbr", "-g", "Rechnung")).toEqual(["gmbh", "gbr"]);
+  });
+});
+
+describe("mitAbhaengigkeiten", () => {
+  const projekte = [
+    { name: "ablauf" },
+    { name: "abzug", dependencies: ["ablauf"] },
+    { name: "mit-daten", dependencies: ["abzug"] },
+    { name: "rechnungen", dependencies: [] },
+    { name: "rechnungen-kontakte", dependencies: ["rechnungen"] },
+    { name: "gmbh" },
+  ];
+
+  it("nimmt die Abhängigkeiten mit, aber keine anderen Projekte", () => {
+    expect([...mitAbhaengigkeiten(projekte, ["mit-daten"])].sort()).toEqual(["ablauf", "abzug", "mit-daten"]);
+    expect([...mitAbhaengigkeiten(projekte, ["Rechnungen-Kontakte"])].sort()).toEqual(["rechnungen", "rechnungen-kontakte"]);
+  });
+
+  it("versteht `*` als Platzhalter wie Playwright", () => {
+    expect([...mitAbhaengigkeiten(projekte, ["rechnungen*"])].sort()).toEqual(["rechnungen", "rechnungen-kontakte"]);
+    expect(mitAbhaengigkeiten(projekte, ["rech"]).size).toBe(0);
   });
 });
