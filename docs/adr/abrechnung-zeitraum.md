@@ -21,7 +21,7 @@ description: >-
 - **Geprüft wird zweimal, jede Probe gegen ihre eigene Zahl.** Die Positionen gegen die **Kosten des Zeitraums** (`kostensumme`), der Betrag gegen den **Saldo**; beide Proben halten **Buchen** an und nennen beide Zahlen. Der Betrag gehört nie auf die Kostensumme.
 - **Die gelesenen Zeilen halten gegen den Aufwand**, nicht gegen die Beträge je Satz (`belegzeilen` in `belege/extraction-positionen.ts`): Die Beträge sind hier die Differenz, die Zeilen die Kosten.
 - **Das Vorzeichen kommt aus dem Rechenweg** (Aufwand minus Zahlungen), bei einem Storno umgekehrt (`abrechnungsRichtung`). Es entscheidet auch über den Belegkopf, wenn sich die Betragszeilen zu null summieren (#3062).
-- **Gespeichert wird sie in `documents.abrechnung`** mit `aufwand`, `zahlungen`, `saldo`, `kostensumme` und `betrag` (Migration `0476_abrechnung.sql`: jsonb, nullable, ohne Standardwert, damit ältere Siegel gültig bleiben).
+- **Gespeichert wird sie in `documents.abrechnung`** mit `aufwand`, `zahlungen`, `saldo`, `kostensumme` und `betrag` (Migration `0478_abrechnung.sql`: jsonb, nullable, ohne Standardwert, damit ältere Siegel gültig bleiben).
 - **Nur in Euro.** In einer Fremdwährung verteilte sich die Differenz auf Sätze, deren Beträge laut Beleg in einer anderen Währung stehen; ein solcher Beleg wird abgewiesen.
 - **Die EÜR sieht die Differenz, nicht die Aufstellung.** Sie liest die Beträge je Satz aus `document_amounts` und rechnet aus dem Journal (`auswertungen/euer-belege.ts`, `euer-journal.ts`); kein EÜR-Leser liest `document_splits`. Ein Privatanteil an einer Kostenposition kommt damit auch nicht in die EÜR.
 
