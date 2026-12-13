@@ -41,6 +41,8 @@ const monatsSatz = "führt dieses Blatt bei tatsächlichen Kosten nicht";
 describe("Jahresaufstellung Arbeitszimmer", () => {
   // Rotbeweis (a): zwei Flächen in einem Jahr ergeben zwei Abschnitte, jeder mit erstem und letztem Monat
   it("führt je Fläche einen Abschnitt von der ersten bis zur letzten Buchung", () => {
+    // N1 (#3000): ohne Pauschale im selben Jahr. Diesen Zustand sperrt Haben bei der Übermittlung
+    // (`arbeitszimmerIssues`), er ist also nicht der Normalfall des Blattes; den gemischten Fall trägt N16.
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
       kosten: [
@@ -49,14 +51,15 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
         zeile({ datum: "2026-09-10", flaeche: zimmerHinten, betrieblich: 12_000, privat: 0 }),
         zeile({ datum: "2026-12-10", flaeche: zimmerHinten, betrieblich: 12_000, privat: 0 }),
       ],
-      pauschale: pauschale630,
+      pauschale: null,
     });
     // Zwei Flächen, zwei Abschnitte: der Zeitraum steht am Abschnitt, die Fläche daneben
     expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar bis Juni · 16,00 von 48,00 qm", "September bis Dezember · 20,00 von 48,00 qm"]);
     expect(a.zeitraeume.map((z) => z.zeilen.length)).toEqual([2, 2]);
     expect(a.zeitraeume.map((z) => z.summeBetrieblich)).toEqual([66_680, 24_000]);
-    expect(a.pauschale).toMatchObject({ betrag: 63_000 });
-    // Kein Feld der Rückgabe addiert 90.680 mit 63.000: Die Rückgabe trägt überhaupt keine Gesamtsumme
+    // Keine Pauschale in diesem Jahr: Sie erzeugt hier keinen zweiten Block
+    expect(a.pauschale).toBeNull();
+    // Kein Feld der Rückgabe addiert die 90.680 der Abschnitte mit einer Pauschale: Sie trägt überhaupt keine Gesamtsumme
     const schluessel = [...Object.keys(a), ...a.zeitraeume.flatMap((z) => Object.keys(z))];
     expect(schluessel.filter((k) => /gesamt|zusammen/i.test(k))).toEqual([]);
     expect(Object.values(a).filter((v) => typeof v === "number")).toEqual([]);
@@ -127,6 +130,50 @@ describe("Jahresaufstellung Arbeitszimmer", () => {
     });
     expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
     expect(a.zeitraeume[0]!.summePrivat).toBe(0);
+  });
+
+  // N2 (#3000): Eine Lücke zwischen zwei Buchungen derselben Fläche ist kein eigener Abschnitt. Der Abschnitt behauptet
+  // die Spanne von der ersten bis zur letzten Buchung, nicht eine durchgehende Nutzung.
+  it("N2: fasst Januar und April derselben Fläche zu einem Abschnitt „Januar bis April“ zusammen", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ datum: "2026-01-15" }), zeile({ datum: "2026-04-15", betrieblich: 12_000, privat: 36_000 })],
+      pauschale: null,
+    });
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar bis April · 16,00 von 48,00 qm"]);
+    // Nur die zwei gebuchten Zeilen stehen im Abschnitt: Februar und März werden weder als eigener Abschnitt erfunden
+    // noch als durchgehende Nutzung behauptet
+    expect(a.zeitraeume[0]!.zeilen.map((z) => z.datum)).toEqual(["2026-01-15", "2026-04-15"]);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(45_340);
+  });
+
+  // N2 (#3000): Ein Storno verlängert den Abschnitt bis zu seinem Buchungsdatum, die Summe geht auf null
+  it("N2: führt eine Buchung mit ihrem Storno im Mai in einem Abschnitt bis Mai, Summe 0", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [zeile({ datum: "2026-03-10", betrieblich: 25_000, privat: 0 }), zeile({ beleg: "ST-1", datum: "2026-05-10", betrieblich: -25_000, privat: 0 })],
+      pauschale: null,
+    });
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["März bis Mai · 16,00 von 48,00 qm"]);
+    expect(a.zeitraeume[0]!.zeilen.map((z) => z.datum)).toEqual(["2026-03-10", "2026-05-10"]);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(0);
+    expect(a.zeitraeume[0]!.summePrivat).toBe(0);
+  });
+
+  // N3 (#3000): Derselbe Quadratmeter-Satz ist dieselbe Fläche, auch wenn der gespeicherte Satz abweicht. Stünde
+  // `prozent` im Schlüssel, stünden hier zwei Abschnitte mit demselben Titel „Januar · 16,00 von 48,00 qm“.
+  it("N3: hält dieselbe Fläche mit abweichendem Satz in einem Abschnitt", () => {
+    const a = arbeitszimmerAufstellung({
+      jahr: 2026,
+      kosten: [
+        zeile({ datum: "2026-01-31", flaeche: { arbeitszimmer: 16, wohnung: 48, prozent: 3_334 } }),
+        zeile({ datum: "2026-01-31", flaeche: { arbeitszimmer: 16, wohnung: 48, prozent: 3_335 }, betrieblich: 6_670, privat: 13_330 }),
+      ],
+      pauschale: null,
+    });
+    expect(a.zeitraeume.map((z) => z.titel)).toEqual(["Januar · 16,00 von 48,00 qm"]);
+    expect(a.zeitraeume[0]!.zeilen).toHaveLength(2);
+    expect(a.zeitraeume[0]!.summeBetrieblich).toBe(40_010);
   });
 
   it("nennt das Gesetzeszitat der Pauschale und die Aufzeichnungspflicht, ohne etwas zu empfehlen", () => {

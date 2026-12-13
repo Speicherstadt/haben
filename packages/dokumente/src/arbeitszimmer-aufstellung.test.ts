@@ -43,7 +43,6 @@ function zeile(over: Partial<AufstellungKostenzeile> = {}): AufstellungKostenzei
 const aufstellung = () =>
   arbeitszimmerAufstellung({
     jahr: 2026,
-    zeitraeume: [{ von: 1, bis: 6, monate: [1, 2, 3, 4, 5, 6] }],
     kosten: [zeile(), zeile({ datum: "2026-03-10", betrieblich: 12_000, privat: 36_000, bezeichnung: "Abschlag März" })],
     pauschale: { betrag: 63_000, monate: [1, 2, 3, 4, 5, 6] },
   });
@@ -73,8 +72,9 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
 
     const text = pdfText(pdf);
     expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2026");
-    expect(text).toContain("Januar bis Juni");
-    expect(text).toContain("Summe Januar bis Juni");
+    // Der Abschnitt kommt aus den Belegen: Februar und März 2026, eine Fläche (#3000)
+    expect(text).toContain("Februar bis März");
+    expect(text).toContain("Summe Februar bis März");
     expect(text).toContain("453,40");
     expect(text).toContain("1.026,60");
     expect(text).toContain("16,00 von 48,00 qm");
@@ -90,10 +90,6 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
     // Abweichung zeigt, dass das Blatt den gebuchten Betrag nimmt und nicht den Satz nachrechnet.
     const a = arbeitszimmerAufstellung({
       jahr: 2026,
-      zeitraeume: [
-        { von: 1, bis: 6, monate: [1, 2, 3, 4, 5, 6] },
-        { von: 10, bis: 12, monate: [10, 11, 12] },
-      ],
       kosten: [zeile()],
       pauschale: { betrag: 105_000, monate: [1, 2, 3, 4, 5, 6, 10, 11, 12] },
     });
@@ -113,7 +109,8 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
   });
 
   it("druckt den Pauschalenblock nur, wenn eine Pauschale gebucht ist", async () => {
-    const ohne = arbeitszimmerAufstellung({ jahr: 2026, zeitraeume: [], kosten: [zeile()], pauschale: null });
+    // Ohne Fläche steht alles im Abschnitt „Jahr“ — der einzige Weg, auf dem der Titel ohne Zeitraum entsteht
+    const ohne = arbeitszimmerAufstellung({ jahr: 2026, kosten: [zeile({ flaeche: null })], pauschale: null });
     expect(arbeitszimmerAufstellungPdfData(ohne, "Testfirma", "2026-12-31").pauschale).toBeNull();
     const pdf = buildArbeitszimmerAufstellungPdf(ohne, "Testfirma", "2026-12-31");
     const text = pdfText(pdf);
@@ -124,7 +121,6 @@ describe("Jahresaufstellung Arbeitszimmer als PDF", () => {
   it("setzt Texte ohne Typst-Quellcode auszuführen", async () => {
     const d = arbeitszimmerAufstellung({
       jahr: 2026,
-      zeitraeume: [],
       kosten: [zeile({ bezeichnung: `#panic("kein Code") ${"Muster ".repeat(30)}`, beleg: `"] #panic("x")` })],
       pauschale: null,
     });

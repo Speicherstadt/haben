@@ -348,6 +348,9 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer (Postgres)", 
     const text = pdfText(datei.pdf);
     expect(text).toContain("Jahresaufstellung häusliches Arbeitszimmer 2025");
     expect(text).toContain("Zeitraum Februar · 16,00 von 48,00 qm");
+    // N4 (#3000): Der Satz zur fehlenden Handeingabe steht auf dem Blatt, nicht nur im Code. Im extrahierten Text
+    // bricht die Zeile um, deshalb über den um Leerraum zusammengefassten Blatt-Text prüfen.
+    expect(text.replace(/\s+/g, " ")).toContain("führt dieses Blatt bei tatsächlichen Kosten nicht");
     expect(text).toContain("333,40");
     expect(text).toContain("16,00 von 48,00 qm");
     expect(text).toContain("33,34 %");

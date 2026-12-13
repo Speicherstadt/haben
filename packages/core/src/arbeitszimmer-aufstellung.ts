@@ -8,10 +8,11 @@ import { type Cents, formatHundredths } from "./money.ts";
  * 15.8.2023, BStBl I S. 1551, Rn. 1). Deshalb zwei getrennte Blöcke und keine Gesamtsumme über beide Wege: Diese Rückgabe
  * hat kein Feld, das sie addiert, und die Vorlage setzt nur, was hier steht.
  *
- * Die Abschnitte kommen aus den Belegen, nicht aus der Pauschale (#3000): Haben sperrt Pauschale und Belege im selben
- * Jahr (`arbeitszimmerIssues`), die Monate der Pauschale stehen also nie neben Kosten. Je Fläche ein Abschnitt von der
- * ersten bis zur letzten Buchung dieser Fläche — etwa vor und nach einem Umzug. Welche Monate das Zimmer Mittelpunkt der
- * gesamten betrieblichen Tätigkeit war, steht bei tatsächlichen Kosten nirgends; das Blatt sagt es in einem Satz.
+ * Die Abschnitte kommen aus den Belegen, nicht aus der Pauschale (#3000): Haben sperrt die Übermittlung, solange Pauschale
+ * und Belege im selben Jahr gebucht sind (`arbeitszimmerIssues`); die Abschnitte hängen trotzdem nur an den Belegen, die
+ * Monate der Pauschale erzeugen keinen. Je Fläche ein Abschnitt von der ersten bis zur letzten Buchung dieser Fläche — etwa
+ * vor und nach einem Umzug. Welche Monate das Zimmer Mittelpunkt der gesamten betrieblichen Tätigkeit war, steht bei
+ * tatsächlichen Kosten nirgends; das Blatt sagt es in einem Satz.
  */
 
 /**
@@ -94,10 +95,10 @@ const flaecheText = (flaeche: AufstellungFlaeche): string =>
 
 /**
  * Schlüssel einer Fläche: Buchungen mit derselben Fläche gehören in einen Abschnitt, ohne Fläche ist der Schlüssel leer.
- * `prozent` folgt aus den beiden Flächen, steht aber mit im Schlüssel — gleicher Satz heißt gleiche Fläche.
+ * `prozent` steht bewusst nicht darin (#3000, N3): Es folgt aus den beiden Flächen (`flaechenSatz`), unterscheidet also
+ * keine zwei Flächen, teilte aber eine Fläche in zwei Abschnitte mit gleichem Titel, sobald der gespeicherte Satz abweicht.
  */
-const flaecheSchluessel = (flaeche: AufstellungFlaeche | null): string =>
-  flaeche === null ? "" : `${flaeche.arbeitszimmer}|${flaeche.wohnung}|${flaeche.prozent}`;
+const flaecheSchluessel = (flaeche: AufstellungFlaeche | null): string => (flaeche === null ? "" : `${flaeche.arbeitszimmer}|${flaeche.wohnung}`);
 
 /** Jahr eines Buchungsdatums (YYYY-MM-DD); eine Zeile aus einem anderen Jahr gehört nicht in die Abschnitte dieses Jahres */
 const jahrVon = (datum: string): number => Number(datum.slice(0, 4));
