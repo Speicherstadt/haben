@@ -17,7 +17,7 @@ import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { quoteChoices } from "./quote-choices.ts";
 import { documentDeliveryAddress } from "./delivery-address.ts";
 import { documentReferences, type ReferenceColumns } from "./order-references.ts";
-import { quoteDocumentFor } from "./quotes.ts";
+import { quoteDocumentFor } from "./quote-document.ts";
 import { today } from "../../today.ts";
 import { angebotMitPlatzhaltern, mitVorlage } from "./beleg-platzhalter.ts";
 
