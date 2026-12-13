@@ -724,9 +724,11 @@ test("Pauschalen: Jahrespauschale ohne Monat sperrt den Knopf und nennt den Grun
   // Ohne Monat: Der Knopf ist da und gesperrt, nicht verschwunden
   await expect(buchen).toBeVisible();
   await expect(buchen).toBeDisabled();
-  // Der Grund hängt am Feld, nicht nur als Text daneben: Die Gruppe der Kästchen trägt ihn als Beschreibung,
-  // damit ihn ein Screenreader beim Feld liest und nicht erst nach einem Absendeversuch
+  // Der Grund hängt am Feld, nicht nur als Text daneben: Die Gruppe der Kästchen trägt ihn als Beschreibung, das erste
+  // Kästchen trägt sie mit — dorthin führt der Feldname, dort liest ein Screenreader ihn beim Fokussieren und nicht
+  // erst nach einem Absendeversuch
   await expect(formular.getByRole("group")).toHaveAccessibleDescription(grund);
+  await expect(formular.getByRole("checkbox").first()).toHaveAccessibleDescription(grund);
   await expect(formular.getByText(grund)).toBeVisible();
 
   // Ein Monat gibt den Knopf frei; er nennt den Betrag, und der Grund verschwindet
