@@ -18,6 +18,14 @@ describe("jahresStellen", () => {
     expect(stellen(`const a = \`\${y}-01-015\`; const b = \`\${y}-12-31x\`; const c = \`\${y}-01-01-2\`;`)).toEqual([]);
   });
 
+  it("findet eine Jahresgrenze auch als Template ohne Ausdruck", () => {
+    expect(jahresStellen("const a = jahr + `-12-31`;").map((f) => f.stelle)).toEqual(["jahr + `-12-31`"]);
+  });
+
+  it("findet extract mit dem Feld in Anführungszeichen", () => {
+    expect(jahresStellen("const q = sql`select extract('year' from datum) from t`;").map((f) => f.stelle)).toEqual(["extract('year' from datum)"]);
+  });
+
   it("bricht bei Code ab, der sich nicht lesen lässt", () => {
     expect(() => jahresStellen("const = ;", "kaputt.ts")).toThrow("kaputt.ts");
   });
