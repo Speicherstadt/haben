@@ -35,6 +35,7 @@ describe("withContentSecurityPolicy", () => {
       ]),
     );
     if (!erzwingen) expect(antwort.headers.get("content-security-policy")).toBe(FRAME_ANCESTORS);
+    else expect(antwort.headers.has("content-security-policy-report-only")).toBe(false);
   });
 
   it.each([false, true])("verbietet für die OAuth-Zustimmung jede Einbettung samt voller App-CSP (RFC 9700, 4.16, erzwingen: %s)", (erzwingen) => {
