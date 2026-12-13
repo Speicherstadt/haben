@@ -3,18 +3,15 @@ import {
   ASSET_METHOD_KEYS,
   CURRENCY_CODE,
   CUSTOM_RATE_MAX,
-  BELEGKATEGORIEN,
   parseExchangeRate,
   SELF_ASSESSED_TAX_KEYS,
   VOLLER_ABZUG,
   inBasisPoints,
   inCents,
-  inProzent,
-  MAX_BELEG_POSITIONEN,
   teilleistungenProblem,
 } from "@haben/core";
 import { z } from "zod";
-import { MAX_POSITIONEN, positionInputSchema, splitInputSchema } from "./splits.ts";
+import { MAX_POSITIONEN, positionInputSchema } from "./splits.ts";
 
 const isoDate = z.iso.date();
 const cents = inCents(z.number().int().min(-100_000_000_00).max(100_000_000_00));
@@ -30,22 +27,8 @@ const documentFields = z.object({
   /** Leistungszeitraum aus dem Beleg (#693): „ausgeführt am“ ist der letzte Tag, siehe leistungsdatum() in @haben/core */
   serviceFrom: isoDate.nullable().default(null),
   serviceTo: isoDate.nullable().default(null),
-  /**
-   * Kategorie des ganzen Belegs im bisherigen Formular (Übergang, #1975): Gespeichert wird sie als Position je Satz,
-   * nicht am Beleg. Leer mit `splits` oder `positions`.
-   */
-  category: z.enum(BELEGKATEGORIEN).nullable().default(null),
-  /** Eigenes Sachkonto (#270) der Kategorie; fehlt = das Konto der Kategorie. Mit Positionen stehen die Konten in den Positionen */
-  ownAccountId: z.uuid().nullable().default(null),
-  kost1Id: z.uuid().nullable().optional(),
-  kost2Id: z.uuid().nullable().optional(),
   payment: z.enum(["bank", "privat", "kasse"]),
   note: z.string().max(2000),
-  /**
-   * Privatanteil in Prozent im bisherigen Formular, z. B. beim Handyvertrag: Gespeichert wird er je Satz als Position
-   * „Privatentnahme“ (#1975), nicht am Beleg
-   */
-  privateShare: inProzent(z.number().int().min(0).max(100)).default(0),
   /** § 15 Abs. 4 UStG: wirtschaftlich zugeordneter Anteil in Basispunkten; null erbt die Firmendaten. */
   vorsteuerAnteil: inBasisPoints(z.number().int().min(0).max(VOLLER_ABZUG)).nullable().default(null),
   /**
@@ -107,8 +90,6 @@ const documentFields = z.object({
     // 19, 7, 0 % und höchstens ein eigener Satz (#696)
     .max(4)
     .refine((rows) => new Set(rows.map((r) => r.taxRate)).size === rows.length, "Jeder Steuersatz nur einmal"),
-  /** Aufteilung auf mehrere Kategorien im bisherigen Formular (#271); leer = die Kategorie oben gilt für den ganzen Beleg */
-  splits: z.array(splitInputSchema).max(MAX_BELEG_POSITIONEN).default([]),
   /**
    * Positionen des Belegs (#1975): Kategorie, Beschreibung, Netto in Belegwährung, Satz und eigenes Konto. Die Beträge je
    * Satz folgen daraus; `amounts` nennt dann nur noch je Satz die Steuer laut Rechnung (falls abweichend), den
@@ -117,7 +98,7 @@ const documentFields = z.object({
   positions: z.array(positionInputSchema).max(MAX_POSITIONEN).default([]),
   /**
    * Gesamt laut Beleg in Belegwährung (#1975), nur zum Abgleich mit den Positionen; null = kein Abgleich. Fehlt das Feld,
-   * bleibt der gespeicherte Wert: Das bisherige Formular kennt es nicht und soll die Vorbelegung nicht löschen.
+   * bleibt der gespeicherte Wert, etwa die Vorbelegung aus der Auslesung.
    */
   statedGross: cents.nullable().optional(),
   /**
@@ -140,20 +121,6 @@ export const documentInputSchema = documentFields
   .superRefine((d, ctx) => {
     const problem = d.teilleistungen13b ? teilleistungenProblem({ reverseCharge: d.reverseCharge, von: d.serviceFrom, bis: d.serviceTo }) : null;
     if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["teilleistungen13b"] });
-  })
-  // Mit Aufteilung ist ein Privatanteil eine Zeile „Privatentnahme“; am Beleg gespeichert wird er nicht mehr (#1975)
-  .refine((d) => d.splits.length === 0 || d.privateShare === 0, {
-    message: "Ein Privatanteil mit Aufteilung wird nicht unterstützt",
-    path: ["privateShare"],
-  })
-  .refine((d) => (d.splits.length === 0 && d.positions.length === 0) || (!d.kost1Id && !d.kost2Id), {
-    message: "Bei einer Aufteilung stehen die Kostenstellen an den Positionen.",
-    path: ["kost1Id"],
-  })
-  // Positionen tragen die ganze Kontierung; daneben gibt es keine Kategorie, Aufteilung oder Privatanteil am Beleg
-  .refine((d) => d.positions.length === 0 || (d.splits.length === 0 && d.category === null && d.ownAccountId === null && d.privateShare === 0), {
-    message: "Mit Positionen stehen Kategorie, eigenes Konto und Privatanteil in den Positionen",
-    path: ["positions"],
   });
 
 export type DocumentInput = z.input<typeof documentInputSchema>;

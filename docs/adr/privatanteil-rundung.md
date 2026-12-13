@@ -22,7 +22,7 @@ description: >-
 - Beide Wege rechnen so: der Prozentsatz je Satz (`positionenAusSaetzen`, `positionenAusZeilen`) und das Abspalten einer Position (`privatanteilAbspalten`). Die Regel steht einmal in `bruttoAnteile` (`packages/core/src/beleg-anteile.ts`).
 - Beim Abspalten trägt die Entnahme ihre Steuer mit, und `allocateSplitTax` lässt sie ihr. Passt sie nicht mehr zur Steuer des Satzes (anderes Vorzeichen, mehr als der Satz) oder hat der Rest keine betriebliche Position, verteilt Haben wieder nach Netto.
 - Netto und Steuer mit verschiedenen Vorzeichen teilt Haben weiter je für sich; gemischte Vorzeichen in einem Satz mit Entnahme bleiben abgewiesen.
-- **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu, außer wenn der Kurs eines Belegs in Fremdwährung kommt (`positionenZumKurs`). `privatanteilDerPositionen` erkennt beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigt.
+- **Festgeschriebene Belege rechnen unverändert.** Ein Beleg mit Prozentsatz am Beleg bucht weiter mit Netto und Steuer je für sich gerundet (`documentPosting`); gespeicherte Positionen offener Belege rechnet Haben nicht neu, außer wenn der Kurs eines Belegs in Fremdwährung kommt (`positionenZumKurs`). `privatanteilDerPositionen` erkannte beide Rundungen, damit das bisherige Formular den Prozentsatz weiter anzeigte. Mit dem Formular ist sie entfallen (#1975).
 
 **Die drei Wege:**
 

@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
  * Voranmeldung und EÜR über den Jahreswechsel 2026/2027 (#542, docs/adr/journal-als-quelle.md) für Eingangsbelege, die
@@ -101,19 +102,23 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Belege, Kasse, Über
       bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, docSeq % 256, Math.floor(docSeq / 256), 21]),
       filename: `b${docSeq}.jpg`,
     });
-    await documents.updateDocument(actor, id, {
-      supplierName: extra.reverseCharge ? "Lieferant EU" : "Lieferant",
-      supplierUstId: extra.reverseCharge === "eu" ? "ATU12345678" : "",
-      invoiceNumber: `R${docSeq}`,
-      documentDate: date,
-      dueDate: null,
-      category: extra.category ?? "edv",
-      payment: extra.payment ?? "bank",
-      note: "",
-      amounts,
-      privateShare: extra.privateShare ?? 0,
-      reverseCharge: extra.reverseCharge ?? null,
-    } as never);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: extra.reverseCharge ? "Lieferant EU" : "Lieferant",
+        supplierUstId: extra.reverseCharge === "eu" ? "ATU12345678" : "",
+        invoiceNumber: `R${docSeq}`,
+        documentDate: date,
+        dueDate: null,
+        category: extra.category ?? "edv",
+        payment: extra.payment ?? "bank",
+        note: "",
+        amounts,
+        privateShare: extra.privateShare ?? 0,
+        reverseCharge: extra.reverseCharge ?? null,
+      } as never),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }

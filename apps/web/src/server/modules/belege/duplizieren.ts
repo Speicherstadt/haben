@@ -1,4 +1,4 @@
-import { abziehbarerAnteil, saetzeOhneVorsteuerabzug, uebernommeneAnteile, type BasisPoints, type ExpenseCategory } from "@haben/core";
+import { abziehbarerAnteil, PRIVATENTNAHME, saetzeOhneVorsteuerabzug, uebernommeneAnteile, type BasisPoints, type ExpenseCategory } from "@haben/core";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
@@ -8,8 +8,7 @@ import { getContact, loadCompany } from "../stammdaten/index.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
 import { DocumentError } from "./document-error.ts";
 import { uploadDocument, type Document, type DocumentAmount, type UploadResult } from "./documents.ts";
-import { formularansicht } from "./beleg-eingabe.ts";
-import { loadPositionen, type Belegposition } from "./positionen.ts";
+import { hatGespeichertePositionen, loadPositionen, positionenAusBeleg, type Belegposition } from "./positionen.ts";
 
 /*
  * Beleg duplizieren (#1295): ein neuer Entwurf mit der Kontierung eines vorhandenen Belegs, für wiederkehrende Einkäufe
@@ -22,12 +21,12 @@ import { loadPositionen, type Belegposition } from "./positionen.ts";
 type Satz = DocumentInput["amounts"][number]["taxRate"];
 
 /**
- * Felder des Duplikats: Lieferant, Positionen (Kategorie, eigenes Konto, Kostenstellen, Privatanteil), Bezahlung, Steuerbehandlung und
- * Beträge je Satz wie am Original, das Belegdatum heute. Lassen sich die Positionen als Kategorie mit Privatanteil
- * darstellen (formularansicht), geht das Duplikat diesen Weg und rundet wie das Original; sonst als Positionen mit der
- * Steuer je Satz des Originals. Leer bleiben Rechnungsnummer, Fälligkeit,
- * Leistungszeitraum (und mit ihm das Häkchen „Teilleistungen je Monat“, #2182), Notiz und „erstattet bereits Bezahltes“; der Kurs einer Fremdwährung gilt neu für den Monat des
- * Belegdatums (resolveExchangeRate). `vorgabe`: Vorsteueranteil nach den Firmendaten ohne Angabe am Beleg.
+ * Felder des Duplikats: Lieferant, Positionen (Kategorie, eigenes Konto, Kostenstellen, Privatanteil), Bezahlung,
+ * Steuerbehandlung und Beträge je Satz wie am Original, das Belegdatum heute. Die Positionen gehen mit dem Netto in
+ * Belegwährung mit, eine Entnahme in Euro mit ihrer Steuer, damit sie rundet wie am Original; die Steuer je Satz folgt aus
+ * den Beträgen des Originals. Leer bleiben Rechnungsnummer, Fälligkeit, Leistungszeitraum (und mit ihm das Häkchen
+ * „Teilleistungen je Monat“, #2182), Notiz und „erstattet bereits Bezahltes“; der Kurs einer Fremdwährung gilt neu für
+ * den Monat des Belegdatums (resolveExchangeRate). `vorgabe`: Vorsteueranteil nach den Firmendaten ohne Angabe am Beleg.
  */
 function duplicateFields(original: Document, amounts: DocumentAmount[], positionen: Belegposition[], vorgabe: BasisPoints, todayDate: string): DocumentInput {
   // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer); geerbt hielte er
@@ -38,23 +37,7 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     amounts.map((a) => (ohneAbzug.has(a.taxRate) ? null : a.vorsteuerAnteil)),
     vorgabe,
   );
-  const ansicht = formularansicht(original, positionen);
-  const alsPositionen = ansicht.splits.length > 0;
   const fremd = original.currency !== "EUR";
-  // Eine Aufteilung des bisherigen Formulars in Fremdwährung hat kein Netto laut Beleg; als Positionen ergäbe sie 0, als
-  // Aufteilung bleibt sie wie gespeichert neben den Beträgen je Satz
-  const alsAufteilung = fremd && ansicht.splits.some((p) => p.originalNet === null);
-  const zeilen = ansicht.splits.map((p) => ({
-    category: p.category as ExpenseCategory,
-    ownAccountId: p.ownAccountId,
-    kost1Id: p.kost1Id,
-    kost2Id: p.kost2Id,
-    taxRate: p.taxRate as Satz,
-    net: fremd && !alsAufteilung ? (p.originalNet ?? 0) : p.net,
-    description: p.description,
-    parentId: p.parentId ?? null,
-    allocation: p.allocation ?? null,
-  }));
   return {
     supplierName: original.supplierName,
     supplierUstId: original.supplierUstId,
@@ -62,13 +45,8 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
     invoiceNumber: "",
     documentDate: todayDate,
     dueDate: null,
-    category: alsPositionen ? null : (ansicht.document.category as ExpenseCategory | null),
-    ownAccountId: alsPositionen ? null : ansicht.document.ownAccountId,
-    kost1Id: alsPositionen ? null : ansicht.document.kost1Id,
-    kost2Id: alsPositionen ? null : ansicht.document.kost2Id,
     payment: original.payment,
     note: "",
-    privateShare: alsPositionen ? 0 : ansicht.document.privateShare,
     vorsteuerAnteil: anteile.beleg,
     reverseCharge: original.reverseCharge,
     asset: original.asset,
@@ -81,8 +59,19 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
       originalNet: a.originalNet,
       originalTax: a.originalTax,
     })),
-    splits: alsAufteilung ? zeilen : [],
-    positions: alsAufteilung ? [] : zeilen,
+    positions: positionen.map((p) => ({
+      category: p.category as ExpenseCategory | null,
+      ownAccountId: p.ownAccountId,
+      kost1Id: p.kost1Id,
+      kost2Id: p.kost2Id,
+      taxRate: p.taxRate as Satz,
+      // Eine Aufteilung des früheren Formulars in Fremdwährung hat kein Netto laut Beleg; ihr Netto ist das eingegebene
+      net: fremd ? (p.originalNet ?? p.net) : p.net,
+      tax: !fremd && p.category === PRIVATENTNAHME ? p.tax : null,
+      description: p.description,
+      parentId: p.parentId ?? null,
+      allocation: p.allocation ?? null,
+    })),
   };
 }
 
@@ -103,21 +92,20 @@ export async function duplicateDocument(actor: string, id: string, file: { bytes
   const kontakt = lieferant?.isSupplier && !lieferant.archivedAt ? lieferant.id : null;
   const konto = async (ownAccountId: string | null, category: string | null) =>
     ownAccountId && !(await ownAccountAssignmentProblem(db, ownAccountId, category)) ? ownAccountId : null;
-  const positionen = await loadPositionen(id);
+  // Festgeschriebener Altbestand ohne Zeilen trägt Kategorie, eigenes Konto und Privatanteil am Beleg; das Duplikat bekommt
+  // daraus Positionen, den Privatanteil als Entnahme je Satz (wie die Stornokopie, cancellation.ts)
+  const positionen = (await hatGespeichertePositionen(id))
+    ? await loadPositionen(id)
+    : positionenAusBeleg({ ...original, fremd: original.currency !== "EUR" }, amounts);
   const kostenstellen = positionen.some((p) => p.kost1Id || p.kost2Id) ? await listCostCenters() : [];
   const aktiveIds = new Set(kostenstellen.filter((k) => k.archivedAt === null).map((k) => k.id));
   const uebernehmeKostenstellen = ({ kost1Id, kost2Id }: CostCenterAssignment) => ({
     kost1Id: kost1Id && aktiveIds.has(kost1Id) ? kost1Id : null,
     kost2Id: kost2Id && aktiveIds.has(kost2Id) ? kost2Id : null,
   });
-  const beleg = {
-    ...original,
-    supplierContactId: kontakt,
-    ownAccountId: await konto(original.ownAccountId, original.category),
-  };
   const zeilen = await Promise.all(
     positionen.map(async (p) => ({ ...p, ...uebernehmeKostenstellen(p), ownAccountId: await konto(p.ownAccountId, p.category) })),
   );
-  const fields = duplicateFields(beleg, amounts, zeilen, abziehbarerAnteil(await loadCompany(), null), today());
+  const fields = duplicateFields({ ...original, supplierContactId: kontakt }, amounts, zeilen, abziehbarerAnteil(await loadCompany(), null), today());
   return uploadDocument(actor, file, { fields });
 }

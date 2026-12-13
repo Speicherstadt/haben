@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { protokollEintragen } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
 
 function dkbCsv(rows: string[][]) {
   const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Kontostand vom 31.12.2025:";"10.000,00 €"\n""\n`;
@@ -103,17 +104,21 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     },
   ) {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, marker]), filename: `beleg-${marker}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: fields.supplierName,
-      supplierUstId: "",
-      invoiceNumber: `B-${marker}`,
-      documentDate: fields.documentDate,
-      dueDate: null,
-      category: fields.category,
-      payment: fields.payment,
-      note: "",
-      amounts: [{ taxRate: 1900, net: fields.net, tax: fields.tax }],
-    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: fields.supplierName,
+        supplierUstId: "",
+        invoiceNumber: `B-${marker}`,
+        documentDate: fields.documentDate,
+        dueDate: null,
+        category: fields.category,
+        payment: fields.payment,
+        note: "",
+        amounts: [{ taxRate: 1900, net: fields.net, tax: fields.tax }],
+      }),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -121,18 +126,22 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
   /** §-13b-Beleg als Leistungsempfänger: Steuer und Vorsteuer rechnet der Server aus dem Netto */
   async function reverseCharge(marker: number, kind: "eu" | "drittland", documentDate: string, net: number) {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, marker]), filename: `rc-${marker}.jpg` });
-    await documents.updateDocument(actor, id, {
-      supplierName: kind === "eu" ? "Google Cloud EMEA Ltd" : "Example Software Inc.",
-      supplierUstId: kind === "eu" ? "IE6388047V" : "",
-      invoiceNumber: `RC-${marker}`,
-      documentDate,
-      dueDate: null,
-      category: "software",
-      payment: "bank",
-      note: "",
-      reverseCharge: kind,
-      amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
-    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: kind === "eu" ? "Google Cloud EMEA Ltd" : "Example Software Inc.",
+        supplierUstId: kind === "eu" ? "IE6388047V" : "",
+        invoiceNumber: `RC-${marker}`,
+        documentDate,
+        dueDate: null,
+        category: "software",
+        payment: "bank",
+        note: "",
+        reverseCharge: kind,
+        amounts: [{ taxRate: 1900, net, tax: Math.round(net * 0.19) }],
+      } as never),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -275,33 +284,41 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
       await reverseCharge(11, "eu", "2025-03-10", 10_099);
       await reverseCharge(12, "drittland", "2025-04-10", 5_000);
       const { id: erwerbId } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 13]), filename: "erwerb-13.jpg" });
-      await documents.updateDocument(actor, erwerbId, {
-        supplierName: "Hollandse Hardware B.V.",
-        supplierUstId: "NL123456789B01",
-        invoiceNumber: "NL-13",
-        documentDate: "2025-05-15",
-        dueDate: null,
-        category: "wareneinkauf",
-        payment: "bank",
-        note: "",
-        reverseCharge: "ig_erwerb",
-        // Belegsteuer 19,19 € zu 100,99 € netto: centgenau abweichend von der Steuer auf volle Euro
-        amounts: [{ taxRate: 1900, net: 10_099, tax: 1_919 }],
-      } as Parameters<typeof documents.updateDocument>[2]);
+      await documents.updateDocument(
+        actor,
+        erwerbId,
+        mitKontierung({
+          supplierName: "Hollandse Hardware B.V.",
+          supplierUstId: "NL123456789B01",
+          invoiceNumber: "NL-13",
+          documentDate: "2025-05-15",
+          dueDate: null,
+          category: "wareneinkauf",
+          payment: "bank",
+          note: "",
+          reverseCharge: "ig_erwerb",
+          // Belegsteuer 19,19 € zu 100,99 € netto: centgenau abweichend von der Steuer auf volle Euro
+          amounts: [{ taxRate: 1900, net: 10_099, tax: 1_919 }],
+        } as never),
+      );
       await documents.bookDocument(actor, erwerbId);
       const { id: zollId } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 14]), filename: "zoll-14.jpg" });
-      await documents.updateDocument(actor, zollId, {
-        supplierName: "Hauptzollamt Regensburg",
-        supplierUstId: "",
-        invoiceNumber: "ATB-14",
-        documentDate: "2025-06-20",
-        dueDate: null,
-        category: "einfuhrumsatzsteuer",
-        payment: "bank",
-        note: "",
-        reverseCharge: null,
-        amounts: [{ taxRate: 0, net: 3_800, tax: 0 }],
-      } as Parameters<typeof documents.updateDocument>[2]);
+      await documents.updateDocument(
+        actor,
+        zollId,
+        mitKontierung({
+          supplierName: "Hauptzollamt Regensburg",
+          supplierUstId: "",
+          invoiceNumber: "ATB-14",
+          documentDate: "2025-06-20",
+          dueDate: null,
+          category: "einfuhrumsatzsteuer",
+          payment: "bank",
+          note: "",
+          reverseCharge: null,
+          amounts: [{ taxRate: 0, net: 3_800, tax: 0 }],
+        } as never),
+      );
       await documents.bookDocument(actor, zollId);
 
       const ust = await ustErklaerung.ustYear(2025);

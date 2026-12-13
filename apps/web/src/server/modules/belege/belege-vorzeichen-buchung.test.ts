@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { toFields, type Extraction } from "./extraction-schema.ts";
+import { mitKontierung } from "./test-kontierung.ts";
 
 /*
  * #2485 über die ganze Kette: Auslesung mit Vorzeichen je Betragszeile, Speichern, Buchen.
@@ -89,24 +90,28 @@ describe.skipIf(!testDatabaseUrl)("Gutschrift ohne Steuer neben 19 % bucht die a
     }));
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 7, 42]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: "vorzeichen-2485.jpg" });
-    await documents.updateDocument(actor, id, {
-      supplierName: felder.supplierName,
-      supplierUstId: felder.supplierUstId,
-      invoiceNumber: felder.invoiceNumber,
-      documentDate: felder.documentDate,
-      dueDate: null,
-      // Mit Positionen steht die Kategorie in den Positionen, nicht am Beleg
-      category: mitPositionen ? null : felder.category,
-      payment: "bank",
-      note: "",
-      privateShare: 0,
-      reverseCharge: null,
-      currency: felder.currency,
-      exchangeRate: null,
-      amounts: felder.amounts,
-      ...(mitPositionen ? { positions: positionen } : {}),
-      ...({ statedGross: felder.statedGross } as Record<string, unknown>),
-    } as Parameters<typeof documents.updateDocument>[2]);
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: felder.supplierName,
+        supplierUstId: felder.supplierUstId,
+        invoiceNumber: felder.invoiceNumber,
+        documentDate: felder.documentDate,
+        dueDate: null,
+        // Mit Positionen steht die Kategorie in den Positionen, nicht am Beleg
+        category: mitPositionen ? null : felder.category,
+        payment: "bank",
+        note: "",
+        privateShare: 0,
+        reverseCharge: null,
+        currency: felder.currency,
+        exchangeRate: null,
+        amounts: felder.amounts,
+        ...(mitPositionen ? { positions: positionen } : {}),
+        ...({ statedGross: felder.statedGross } as Record<string, unknown>),
+      } as never),
+    );
     await documents.bookDocument(actor, id);
     return id;
   }

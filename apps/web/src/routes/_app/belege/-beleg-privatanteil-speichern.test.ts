@@ -49,7 +49,7 @@ function speichern(brutto: string, prozent: string | null) {
   const positionen = prozent === null ? [position!] : [position!, neuerAnteil(position!.key, 999, prozent, 1900)];
   const z = zeilen(positionen);
   const input = documentInput(felder(), z, documentFigures(felder(), z, data, false));
-  const eingabe = { ...input, currency: "EUR", splits: [], privateShare: 0 } as never;
+  const eingabe = { ...input, currency: "EUR" } as never;
   const amounts = betraegeDerEingabe(eingabe);
   return { gespeichert: positionenDerEingabe(eingabe, amounts).map((p) => ({ ...p, originalNet: null })), amounts };
 }
@@ -77,7 +77,7 @@ describe("Privatanteil über Speichern und Neuöffnen (#1975)", () => {
     const [position] = aenderePositionen([leer!], leer!.key, { betrag: "5,01" }, "brutto");
     const z = zeilen([position!, neuerAnteil(position!.key, 999, "40", 1900)]);
     const input = documentInput(felder("USD"), z, documentFigures(felder("USD"), z, usd, false));
-    const amounts = betraegeDerEingabe({ ...input, currency: "USD", splits: [], privateShare: 0 } as never);
+    const amounts = betraegeDerEingabe({ ...input, currency: "USD" } as never);
     const positionen = input.positions.map((p) => ({ ...p, originalNet: p.net, net: 0, tax: 0 }));
     const geladen = positionenAusDetail(positionen, amounts as never, true, "brutto");
     expect(geladen.map((p) => [p.category, p.betrag, p.prozent])).toEqual([
