@@ -280,18 +280,101 @@ $$;
 -- Neues Format für eine Art, ab jetzt für jedes neue Siegel. Die Dokumentfunktion trägt das Präfix, damit sie im
 -- Sollbestand der Sperren steht, und ist mit BEGIN ATOMIC angelegt, damit sie an ihren Spalten hängt; contents nennt als
 -- JSON-Pfade, wo ihr Dokument auf Inhalte in seal_contents verweist (haben_seal_paths).
+-- new_fields hält fest, was das Format als erstes liest: Spalten, die das vorige Format nicht liest (aus pg_depend beider
+-- Dokumentfunktionen), mit dem Standardwert von jetzt, den Zeilen älterer Formate dort haben dürfen, und Kindtabellen, die
+-- es gar nicht kennt. Geprüft wird später über das Dokument dieses Formats, also mit seiner Zuordnung der Kindzeilen
+-- (teile[].fk) und unter den Schlüsseln, die es heute schreibt; das übersteht Umbenennen und Restore (Review #3096). Die
+-- Tabelle der Art ist die mit dem Trigger haben_seal(kind); jede andere steht im Dokument unter ihrem Namen. Liefert das
+-- Dokument einer vorhandenen Zeile ein Feld nicht unter seinem Namen, ist die Zuordnung unklar: Abbruch.
 CREATE FUNCTION haben_seal_format(kind text, builder text, contents jsonpath[] DEFAULT '{}') RETURNS integer
-LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+LANGUAGE plpgsql
+SET TimeZone = 'UTC' SET DateStyle = 'ISO, MDY' SET bytea_output = 'hex' SET IntervalStyle = 'postgres' SET extra_float_digits = 1
+SET lc_monetary = 'C' SET search_path = public, pg_temp AS $$
 DECLARE
   nr integer := (SELECT coalesce(max(f.format), 0) + 1 FROM seal_formats f WHERE f.table_name = kind);
   sig regprocedure := to_regprocedure(format('public.%I(uuid)', builder));
+  vorher regprocedure;
+  haupt oid;
+  neu jsonb := '[]';
+  v record;
+  wert jsonb;
+  probe jsonb;
+  e jsonb;
 BEGIN
   IF NOT starts_with(builder, 'haben_') OR sig IS NULL
      OR NOT (SELECT f.prorettype = 'jsonb'::regtype AND f.prosqlbody IS NOT NULL FROM pg_proc f WHERE f.oid = sig) THEN
     RAISE EXCEPTION 'Die Dokumentfunktion % muss mit haben_ beginnen, eine uuid nehmen, jsonb liefern und mit BEGIN ATOMIC angelegt sein', builder
       USING ERRCODE = 'check_violation';
   END IF;
-  INSERT INTO seal_formats (table_name, format, builder, content_paths) VALUES (kind, nr, builder, contents);
+  IF nr > 1 OR EXISTS (SELECT 1 FROM seal_formats f WHERE f.table_name = kind AND f.format = 0) THEN
+    vorher := (SELECT to_regprocedure(format('public.%I(uuid)', f.builder)) FROM seal_formats f
+                WHERE f.table_name = kind AND f.format = nr - 1);
+    IF vorher IS NULL THEN
+      RAISE EXCEPTION 'Die Dokumentfunktion von Format % für % fehlt', nr - 1, kind USING ERRCODE = 'check_violation';
+    END IF;
+    FOR v IN
+      WITH liest AS (
+        SELECT d.objid AS fn, d.refobjid AS rel, d.refobjsubid AS attnum
+          FROM pg_depend d
+         WHERE d.classid = 'pg_proc'::regclass AND d.objid IN (sig, vorher) AND d.refclassid = 'pg_class'::regclass
+      )
+      SELECT l.rel, c.relname, a.attname, format_type(a.atttypid, a.atttypmod) AS typ,
+             pg_get_expr(ad.adbin, ad.adrelid) AS standard,
+             EXISTS (SELECT 1 FROM liest m WHERE m.fn = vorher AND m.rel = l.rel) AS bekannt
+        FROM (SELECT rel, attnum FROM liest WHERE fn = sig AND attnum > 0
+              EXCEPT SELECT rel, attnum FROM liest WHERE fn = vorher) l
+        JOIN pg_class c ON c.oid = l.rel
+        JOIN pg_attribute a ON a.attrelid = l.rel AND a.attnum = l.attnum AND NOT a.attisdropped AND a.attgenerated = ''
+        LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
+       ORDER BY c.relname, a.attnum
+    LOOP
+      IF haupt IS NULL THEN
+        haupt := (SELECT t.tgrelid FROM pg_trigger t
+                   WHERE t.tgfoid = 'haben_seal()'::regprocedure AND t.tgnargs >= 1
+                     AND split_part(encode(t.tgargs, 'escape'), '\000', 1) = kind
+                     AND split_part(encode(t.tgargs, 'escape'), '\000', 2) IS DISTINCT FROM 'erste_afa'
+                   ORDER BY t.oid LIMIT 1);
+        IF haupt IS NULL THEN
+          RAISE EXCEPTION 'Für % gibt es keinen Trigger haben_seal(%), die Tabelle der Art ist unklar', kind, kind USING ERRCODE = 'check_violation';
+        END IF;
+      END IF;
+      IF v.rel <> haupt AND NOT v.bekannt THEN
+        IF NOT neu @> jsonb_build_array(jsonb_build_object('teil', v.relname, 'leer', true)) THEN
+          neu := neu || jsonb_build_array(jsonb_build_object('tabelle', v.relname, 'teil', v.relname, 'leer', true));
+        END IF;
+        CONTINUE;
+      END IF;
+      wert := NULL;
+      IF v.standard IS NOT NULL THEN
+        BEGIN
+          -- Mit denselben Einstellungen wie haben_seal_build, damit der Wert dieselbe Textform hat wie im Dokument
+          EXECUTE format('SELECT to_jsonb((%s)::%s)', v.standard, v.typ) INTO wert;
+        EXCEPTION WHEN OTHERS THEN
+          RAISE EXCEPTION 'Der Standardwert von %.% lässt sich nicht festhalten: %', v.relname, v.attname, SQLERRM USING ERRCODE = 'check_violation';
+        END;
+      END IF;
+      neu := neu || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('tabelle', v.relname, 'feld', v.attname,
+        'teil', CASE WHEN v.rel <> haupt THEN v.relname END)) || jsonb_build_object('standard', wert));
+    END LOOP;
+    -- Gegenprobe an einer vorhandenen Zeile: Steht jedes Feld unter seinem Namen im Dokument?
+    IF jsonb_array_length(neu) > 0 THEN
+      SELECT haben_seal_build(builder, s.row_id) INTO probe
+        FROM seals s WHERE s.table_name = kind ORDER BY s.id DESC LIMIT 1;
+      IF probe IS NOT NULL THEN
+        FOR e IN SELECT x FROM jsonb_array_elements(neu) AS x LOOP
+          IF (e ? 'teil' AND jsonb_typeof(probe -> (e ->> 'teil')) NOT IN ('array', 'object'))
+             OR (e ? 'feld' AND NOT e ? 'teil' AND NOT probe ? (e ->> 'feld'))
+             OR (e ? 'feld' AND e ? 'teil' AND jsonb_typeof(probe -> (e ->> 'teil')) = 'object' AND NOT (probe -> (e ->> 'teil')) ? (e ->> 'feld'))
+             OR (e ? 'feld' AND e ? 'teil' AND jsonb_typeof(probe -> (e ->> 'teil')) = 'array'
+                 AND EXISTS (SELECT 1 FROM jsonb_array_elements(probe -> (e ->> 'teil')) AS z WHERE NOT z ? (e ->> 'feld'))) THEN
+            RAISE EXCEPTION 'Das Dokument von % führt % nicht unter seinem Namen; die Zuordnung ist unklar', builder,
+              coalesce((e ->> 'tabelle') || '.' || (e ->> 'feld'), e ->> 'teil') USING ERRCODE = 'check_violation';
+          END IF;
+        END LOOP;
+      END IF;
+    END IF;
+  END IF;
+  INSERT INTO seal_formats (table_name, format, builder, content_paths, new_fields) VALUES (kind, nr, builder, contents, neu);
   RETURN nr;
 END;
 $$;
@@ -404,6 +487,7 @@ BEGIN
       ON a.new_value ->> 'table_name' = f.table_name AND a.new_value ->> 'format' = f.format::text
    WHERE f.table_name IS NULL OR a.id IS NULL OR a.new_value ->> 'builder' IS DISTINCT FROM f.builder
       OR a.new_value -> 'content_paths' IS DISTINCT FROM to_jsonb(f.content_paths)
+      OR a.new_value -> 'new_fields' IS DISTINCT FROM f.new_fields
    ORDER BY 2, 4
    LIMIT max_rows;
 
@@ -490,84 +574,34 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
--- Was ein Format nicht liest, weil es erst nach ihm dazukam: Spalten und Kindtabellen, die ein späteres Format derselben Art
--- liest. An den Zeilen seiner Siegel bleibt so eine Spalte NULL oder beim Standardwert (wie ADD COLUMN sie füllte), eine
--- spätere Kindtabelle ohne Zeile. Welche Spalten ein Format liest, steht im Katalog (pg_depend der Dokumentfunktion mit
--- BEGIN ATOMIC), nach Nummer der Spalte: Das folgt dem Umbenennen. Die Tabelle der Art trägt ihren Trigger haben_seal mit der
--- Art als erstem Argument, eine Kindtabelle verweist mit einem Fremdschlüssel auf sie. Was keines von beiden ist (der Zusatz
--- der AfA aus assets), gehört zu einer anderen Art und hat dort sein Siegel. Spalten, die auch das neueste Format bewusst
--- nicht liest (quotes.decision, …), prüft hier nichts.
+-- Was ein Format nicht liest, weil es erst ein späteres liest (seal_formats.new_fields): An den Zeilen seiner Siegel bleibt
+-- so ein Feld NULL oder beim Wert, den das spätere Format beim Anlegen festgehalten hat, eine spätere Kindtabelle ohne Zeile.
+-- Gelesen wird über die Dokumentfunktion des späteren Formats, mit ihrer Zuordnung der Kindzeilen und ihren Schlüsseln.
 CREATE FUNCTION haben_seal_later_problems(kind text, nr integer, max_rows integer)
 RETURNS TABLE (art text, tabelle text, zeile text, seq bigint, befund text)
-LANGUAGE plpgsql STABLE SET search_path = public, pg_temp AS $$
-DECLARE
-  haupt oid := (SELECT t.tgrelid FROM pg_trigger t
-                 WHERE t.tgfoid = 'haben_seal()'::regprocedure AND t.tgnargs >= 1
-                   AND split_part(encode(t.tgargs, 'escape'), '\000', 1) = kind
-                   AND split_part(encode(t.tgargs, 'escape'), '\000', 2) IS DISTINCT FROM 'erste_afa'
-                 ORDER BY t.oid LIMIT 1);
-  v record;
-  wert jsonb;
-  bekannt boolean;
-BEGIN
-  IF haupt IS NULL THEN
-    RETURN;
-  END IF;
-  FOR v IN
-    WITH liest AS (
-      SELECT f.format, d.refobjid AS rel, d.refobjsubid AS attnum
-        FROM seal_formats f
-        JOIN pg_depend d ON d.classid = 'pg_proc'::regclass AND d.objid = to_regprocedure(format('public.%I(uuid)', f.builder))
-         AND d.refclassid = 'pg_class'::regclass
-       WHERE f.table_name = kind AND f.format >= nr
-    )
-    SELECT l.rel, l.attnum, c.relname, a.attname, pg_get_expr(ad.adbin, ad.adrelid) AS standard,
-           format_type(a.atttypid, a.atttypmod) AS typ,
-           CASE WHEN l.rel = haupt THEN 'id'
-                ELSE (SELECT k.attname FROM pg_constraint co JOIN pg_attribute k ON k.attrelid = co.conrelid AND k.attnum = co.conkey[1]
-                       WHERE co.contype = 'f' AND co.conrelid = l.rel AND co.confrelid = haupt AND cardinality(co.conkey) = 1
-                       ORDER BY co.oid LIMIT 1) END AS verweis,
-           EXISTS (SELECT 1 FROM liest m WHERE m.format = nr AND m.rel = l.rel) AS tabelle_bekannt
-      FROM (SELECT DISTINCT rel, attnum FROM liest WHERE format > nr AND attnum > 0
-            EXCEPT SELECT rel, attnum FROM liest WHERE format = nr) l
-      JOIN pg_class c ON c.oid = l.rel
-      JOIN pg_attribute a ON a.attrelid = l.rel AND a.attnum = l.attnum AND NOT a.attisdropped AND a.attgenerated = ''
-      LEFT JOIN pg_attrdef ad ON ad.adrelid = a.attrelid AND ad.adnum = a.attnum
-     ORDER BY c.relname, a.attnum
-  LOOP
-    CONTINUE WHEN v.verweis IS NULL;
-    IF NOT v.tabelle_bekannt THEN
-      -- Eine Kindtabelle, die das Format gar nicht kennt: jede Zeile zu einem seiner Siegel ist zu viel, einmal je Tabelle
-      CONTINUE WHEN v.attnum <> (SELECT min(b.attnum) FROM pg_attribute b WHERE b.attrelid = v.rel AND b.attnum > 0 AND NOT b.attisdropped);
-      RETURN QUERY EXECUTE format(
-        'SELECT DISTINCT ''siegel''::text, %L::text, s.row_id::text, NULL::bigint, %L::text
-           FROM seals s JOIN %s c ON c.%I = s.row_id
-          WHERE s.table_name = %L AND s.format = %s ORDER BY 3 LIMIT %s',
-        kind, format('Zeile in %s eingefügt, die das Siegel nicht abdeckt', v.relname), v.rel::regclass, v.verweis, kind, nr,
-        coalesce(max_rows::text, 'ALL'));
-      CONTINUE;
-    END IF;
-    wert := NULL;
-    bekannt := v.standard IS NULL;
-    IF v.standard IS NOT NULL THEN
-      BEGIN
-        EXECUTE format('SELECT to_jsonb((%s)::%s)', v.standard, v.typ) INTO wert;
-        bekannt := true;
-      EXCEPTION WHEN OTHERS THEN
-        bekannt := false;
-      END;
-    END IF;
-    -- Ein Standardwert, der sich nicht auswerten lässt (now(), …), lässt nur NULL gelten
-    RETURN QUERY EXECUTE format(
-      'SELECT DISTINCT ''siegel''::text, %L::text, s.row_id::text, NULL::bigint, %L::text
-         FROM seals s JOIN %s c ON c.%I = s.row_id
-        WHERE s.table_name = %L AND s.format = %s AND c.%I IS NOT NULL AND (NOT $1 OR to_jsonb(c.%I) IS DISTINCT FROM $2)
-        ORDER BY 3 LIMIT %s',
-      kind, format('Spalte %s.%s geändert, die das Siegel nicht abdeckt', v.relname, v.attname), v.rel::regclass, v.verweis,
-      kind, nr, v.attname, v.attname, coalesce(max_rows::text, 'ALL'))
-      USING bekannt, wert;
-  END LOOP;
-END;
+LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
+  SELECT DISTINCT 'siegel'::text, kind, s.row_id::text, NULL::bigint, b.befund
+    FROM seals s
+    JOIN seal_formats l ON l.table_name = kind AND l.format > nr AND jsonb_array_length(l.new_fields) > 0
+   CROSS JOIN LATERAL (SELECT haben_seal_build(l.builder, s.row_id) AS doc) z
+   CROSS JOIN LATERAL jsonb_array_elements(l.new_fields) AS e(e)
+   CROSS JOIN LATERAL (
+     SELECT format('Zeile in %s eingefügt, die das Siegel nicht abdeckt', e.e ->> 'teil') AS befund
+      WHERE e.e ? 'leer' AND jsonb_typeof(z.doc -> (e.e ->> 'teil')) = 'array' AND jsonb_array_length(z.doc -> (e.e ->> 'teil')) > 0
+     UNION ALL
+     SELECT format('Spalte %s.%s geändert, die das Siegel nicht abdeckt', e.e ->> 'tabelle', e.e ->> 'feld')
+      WHERE e.e ? 'feld' AND EXISTS (
+        SELECT 1
+          FROM jsonb_array_elements(CASE WHEN NOT e.e ? 'teil' THEN jsonb_build_array(z.doc)
+                                         WHEN jsonb_typeof(z.doc -> (e.e ->> 'teil')) = 'array' THEN z.doc -> (e.e ->> 'teil')
+                                         WHEN jsonb_typeof(z.doc -> (e.e ->> 'teil')) = 'object' THEN jsonb_build_array(z.doc -> (e.e ->> 'teil'))
+                                         ELSE '[]'::jsonb END) AS x(x)
+         WHERE nullif(x.x -> (e.e ->> 'feld'), 'null'::jsonb) IS NOT NULL
+           AND x.x -> (e.e ->> 'feld') IS DISTINCT FROM e.e -> 'standard')
+   ) b
+   WHERE s.table_name = kind AND s.format = nr AND z.doc IS NOT NULL
+   ORDER BY 3, 5
+   LIMIT max_rows
 $$;
 --> statement-breakpoint
 -- Alle Befunde, je Art höchstens max_rows (NULL: alle). art: kette (Audit-Log), kopf (Kopf der Kette), siegel (Siegel

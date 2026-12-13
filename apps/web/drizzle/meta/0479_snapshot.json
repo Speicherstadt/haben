@@ -1,6 +1,6 @@
 {
-  "id": "f110978b-56e2-4c81-8097-610c8e48fd63",
-  "prevId": "350cd2b8-23eb-44dc-9792-671f7f8ac9d7",
+  "id": "46998712-e9ec-400a-91f5-bf3c5b0c67ac",
+  "prevId": "e26fb8d9-9616-4621-9c65-c02a01228548",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -20888,6 +20888,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'"
+        },
+        "new_fields": {
+          "name": "new_fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'"
         }
       },
       "indexes": {},
