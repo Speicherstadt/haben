@@ -36,15 +36,11 @@ import { euerIssues } from "./euer-hinweise.ts";
 import type { AnnualForm, AnnualSubmitOptions, EuerYear } from "./typen.ts";
 import { ustIssues, ustYear, type UstYear } from "./ust-erklaerung.ts";
 
-// Bleiben aus annual.ts importierbar: index.ts und mein-elster.ts, deren Importzeilen #3000 und #2978 berühren, und Tests,
-// die das Modul als Ganzes laden (await import("./annual.ts"))
+// Bleiben aus annual.ts importierbar für index.ts und mein-elster.ts, deren Importzeilen #3000 und #2978 berühren
 export { loadAnnualProtocol } from "./abgaben.ts";
-export { companyDataIssues } from "./erklaerung-hinweise.ts";
 export { annualXml } from "./erklaerung-xml.ts";
 export { estGewinnIssues } from "./est-gewinn.ts";
-export { euerIssues } from "./euer-hinweise.ts";
 export type { AnnualForm } from "./typen.ts";
-export { lastFilingPeriodKey, ustIssues, ustYear } from "./ust-erklaerung.ts";
 
 // ------------------------------------------------------------------ Anlage EÜR
 
