@@ -41,7 +41,7 @@ __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.example.org bun run dev
 
 Mehrere Domains mit Komma trennen, ein führender Punkt schließt Subdomains ein. `localhost` ist immer erlaubt.
 
-Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` aus der Umgebung, nicht aus der `.env`-Datei:
+Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` wie der Dev-Server aus `apps/web/.env`; eine Variable in der Umgebung geht vor:
 
 ```sh
 createdb haben
@@ -51,6 +51,16 @@ bun run dev        # http://localhost:3000
 ```
 
 Den Einrichtungscode für das erste Konto schreibt der Server ins Terminal; mit `HABEN_SETUP_CODE` in `apps/web/.env` bleibt er fest.
+
+### Testdaten
+
+Statt sich von Hand einzurichten, füllt `bun run dev:daten` eine Datenbank ohne Konto mit Testdaten: das Konto `max@example.com` (Passwort `ein-sehr-langes-e2e-passwort`), Firmendaten, Kunden und Lieferanten, Rechnungen als Entwurf, festgeschrieben und überfällig mit Mahnung, Angebot, Auftragsbestätigung mit Lieferschein, Serienrechnung, Dauerbeleg mit Vertrag, Belege und Bankumsätze, genug für Screenshots und zum Ausprobieren jedes Belegeditors. Der Befehl liest `DATABASE_URL` wie der Dev-Server und migriert; eine Datenbank mit Konto lässt er unberührt. Für frische Daten eine neue Datenbank anlegen:
+
+```sh
+createdb haben_testdaten
+DATABASE_URL=postgres://haben:haben@localhost:5432/haben_testdaten bun run dev:daten
+DATABASE_URL=postgres://haben:haben@localhost:5432/haben_testdaten bun run dev
+```
 
 Belegdateien landen ohne weitere Angabe in `apps/web/data/belege` (`DOCUMENTS_DIR`, von Git ignoriert).
 
@@ -64,7 +74,11 @@ cd haben
 docker compose up   # http://localhost:3000
 ```
 
-Compose startet PostgreSQL 19 (dasselbe Image `tristanteu/haben-db` wie im Betrieb), installiert die Abhängigkeiten, wendet die Migrationen an und startet den Dev-Server. Der Projektordner ist in den Container eingehängt; Änderungen am Code lädt der Dev-Server beim Speichern neu. Nach einer Änderung an `bun.lock` reicht ein Neustart (`docker compose restart app`); nach einer Änderung an `deploy/dev/` oder einer neuen Bun-Version baut `docker compose up --build` den Container neu. Den Einrichtungscode für das erste Konto zeigt das Log (`docker compose logs app`).
+Compose startet PostgreSQL 19 (dasselbe Image `tristanteu/haben-db` wie im Betrieb), installiert die Abhängigkeiten, wendet die Migrationen an und startet den Dev-Server. Der Projektordner ist in den Container eingehängt; Änderungen am Code lädt der Dev-Server beim Speichern neu. Nach einer Änderung an `bun.lock` reicht ein Neustart (`docker compose restart app`); nach einer Änderung an `deploy/dev/` oder einer neuen Bun-Version baut `docker compose up --build` den Container neu. Den Einrichtungscode für das erste Konto zeigt das Log (`docker compose logs app`). [Testdaten](#testdaten) statt der Einrichtung legt im laufenden Container an, mit den Schlüsseln aus dem Volume:
+
+```sh
+docker compose exec -u bun app sh -c 'set -a; . /var/lib/haben/schluessel.env; bun run dev:daten'
+```
 
 - **Schlüssel:** `BETTER_AUTH_SECRET` und `HABEN_ENCRYPTION_KEY` erzeugt der Container beim ersten Start zufällig und legt sie im Volume `daten` ab, zusammen mit den Belegen und einem heruntergeladenen ERiC. Feste Schlüssel stehen nicht im Repository.
 - **`apps/web/.env`** ist nicht nötig. Liegt sie vor, gelten ihre übrigen Werte auch im Container (etwa `ANTHROPIC_API_KEY` oder `HABEN_SETUP_CODE`); Datenbank, Adresse, Schlüssel, Belegordner und ERiC setzt `compose.yml`.
@@ -306,7 +320,7 @@ In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 - **`e2e-teil`:** Parallel zu `e2e-vorlauf` laufen vier unabhängige Teile in `e2e-teil` (`belege-steuern`, `rechnungen`, `gmbh`, `importe`).
 - **`e2e-mit-daten`:** Nach `e2e-vorlauf` starten die drei `e2e-mit-daten`-Jobs (`mit-daten`, `mit-daten-2`, `mit-daten-3`) mit Build und Abzug aus `e2e-vorlauf` (`E2E_ABZUG=1`, ohne zweiten Build und ohne `app.spec.ts`).
 
-`E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles.
+`E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
 `e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit `e2e-abzug`) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
