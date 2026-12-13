@@ -444,7 +444,7 @@ async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge:
 
 test("Rechnung zur Auftragsbestätigung: übernimmt das noch nicht Berechnete, danach bleibt nichts offen (#2828)", async () => {
   await go("/auftragsbestaetigungen");
-  await page.getByRole("link", { name: /^AB-\d{4}-002$/ }).click();
+  await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
   const bestaetigung = new URL(page.url()).pathname;
   const karte = page.getByRole("region", { name: "Rechnungen" });
