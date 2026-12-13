@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { gehe } from "./warten.ts";
+import { abgearbeitet, gehe, mitServerAufrufen } from "./warten.ts";
 
 /**
  * Umsatzliste im Bankabgleich: Spalten sortieren (#681) und Vorschläge filtern (#932).
@@ -10,8 +10,7 @@ import { gehe } from "./warten.ts";
 test.use({ storageState: SESSION });
 
 test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ page }) => {
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   const offen = page.locator(".tx-row").filter({ hasText: "Rheinpixel GmbH" });
   const zugeordnet = page.locator(".tx-row").filter({ hasText: "Nordwerk Software GmbH" });
   const listenAbrufe: string[] = [];
@@ -25,9 +24,8 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   const details = page.getByRole("region", { name: "Umsatzdetails" });
   // Per Tastatur, damit kein Überfahren anderer Zeilen etwas vorlädt
   await offen.focus();
-  await offen.press("Enter");
+  await mitServerAufrufen(page, () => offen.press("Enter"), { keinerNoetig: true });
   await expect(details.getByRole("heading", { name: "Rheinpixel GmbH", exact: true })).toBeVisible();
-  await page.waitForLoadState("networkidle");
   const abfragen: string[] = [];
   page.on("request", (request) => {
     if (request.url().includes("/_serverFn/")) abfragen.push(request.url());
@@ -39,9 +37,8 @@ test("Ein Umsatzwechsel fragt nur die Details ab, die Liste bleibt", async ({ pa
   ] as const) {
     const vorher = abfragen.length;
     await zeile.focus();
-    await zeile.press("Enter");
+    await mitServerAufrufen(page, () => zeile.press("Enter"), { keinerNoetig: true });
     await expect(details.getByRole("heading", { name, exact: true })).toBeVisible();
-    await page.waitForLoadState("networkidle");
     // Höchstens die Details; der Umsatz aus dem Loader braucht keine Abfrage
     expect(abfragen.length - vorher).toBeLessThanOrEqual(1);
   }
@@ -61,6 +58,10 @@ async function serverAnhalten(page: import("@playwright/test").Page) {
     anhalten: () => {
       halten = true;
     },
+    wartet: async () => {
+      await expect.poll(() => wartend.length).toBeGreaterThan(0);
+      await abgearbeitet(page);
+    },
     freigeben: async () => {
       halten = false;
       for (const route of wartend.splice(0)) await route.continue().catch(() => undefined);
@@ -70,13 +71,11 @@ async function serverAnhalten(page: import("@playwright/test").Page) {
 
 /** Die ersten vier Umsätze unter „Alle“, der erste aus dem Loader; `gewaehlt` nennt die Stelle des markierten (-1: keiner) */
 async function vierUmsaetze(page: import("@playwright/test").Page) {
-  await page.goto("/bank?filter=alle");
-  await page.waitForLoadState("networkidle");
+  await gehe(page, "/bank?filter=alle");
   const zeilen = page.locator(".tx-row");
   expect(await zeilen.count()).toBeGreaterThanOrEqual(4);
   const ids = await zeilen.evaluateAll((els) => els.slice(0, 4).map((el) => el.id.slice("tx-".length)));
-  await page.goto(`/bank?filter=alle&umsatz=${ids[0]}`);
-  await page.waitForLoadState("networkidle");
+  await gehe(page, `/bank?filter=alle&umsatz=${ids[0]}`);
   const gewaehlt = async () => ids.indexOf((await page.locator(".tx-row.selected").getAttribute("id"))?.slice("tx-".length) ?? "");
   await expect.poll(gewaehlt).toBe(0);
   await page.locator(`#tx-${ids[0]}`).focus();
@@ -90,6 +89,7 @@ test("Review: Während ein zweiter Wechsel lädt, bleibt der zuletzt gewählte U
   await expect.poll(gewaehlt).toBe(1);
   server.anhalten();
   await page.keyboard.press("j");
+  await server.wartet();
   // Die Antwort zum dritten Umsatz steht aus: Markiert bleibt der zweite, nicht der erste aus dem Loader
   await expect.poll(gewaehlt, { timeout: 2_000 }).toBe(1);
   await server.freigeben();
@@ -104,9 +104,9 @@ test("Review: Schnelles J springt nicht hinter den zuletzt gewählten Umsatz zur
   server.anhalten();
   // Zweimal J, bevor die Details des dritten Umsatzes da sind: Danach steht mindestens der dritte da, nie wieder der zweite
   await page.keyboard.press("j");
+  await server.wartet();
   await page.keyboard.press("j");
   await server.freigeben();
-  await page.waitForLoadState("networkidle");
   await expect.poll(gewaehlt).toBeGreaterThanOrEqual(2);
 });
 
