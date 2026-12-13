@@ -108,8 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
 
   it("eine Vertragsbestätigung mit Abschlag ist kein Beleg: kein Betrag, kein Datum, keine Rechnungsnummer (#3007)", async () => {
     await firma();
-    // Der Versorger bestätigt den Vertrag und kündigt den ersten Abschlag an; eine Rechnung ist das nicht. Die KI liest
-    // die Vertragsnummer und daneben die gedruckte Referenz, die damit beginnt und weitergeht (#3011, Weg B)
+    // Der Versorger bestätigt den Vertrag und kündigt den ersten Abschlag an; eine Rechnung ist das nicht
     const bestaetigung = await hochladen(
       {
         ...antwort(false, "Vertragsbestätigung mit Abschlagsinformation, keine Rechnung."),
@@ -118,7 +117,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
         brutto: "59.50",
         betraege: [{ steuersatz: "19" as const, netto: "50.00", steuer: "9.50" }],
         rechnungsnummer: "731 908 244 660 417 28",
-        vertragsnummer: "731 908 244",
+        vertragsnummer: "73190824466041728",
       },
       "vertragsbestaetigung.jpg",
     );
@@ -134,31 +133,6 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(gefiltert.map((d) => d.id)).toEqual([bestaetigung.id]);
   });
 
-  it("beginnt die gedruckte Referenz mit der Vertragsnummer, ist das Anschreiben trotzdem kein Beleg (#3011, Weg B)", async () => {
-    await firma();
-    // Ohne eigenen Grund der KI: nur die beiden Nummern tragen die Entscheidung, und sie sind nicht zeichengleich
-    const anschreiben = await hochladen(
-      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "731 908 244 660 417 28", vertragsnummer: "731 908 244" },
-      "anschreiben-referenz.jpg",
-    );
-
-    expect(anschreiben.keinBeleg).toBe(true);
-    // Die Referenz ist die Vertragsnummer mit Zusatzstellen: keine eigene Rechnungsnummer, sie fällt weg
-    expect(anschreiben.rechnungsnummer).toBe("");
-    expect(anschreiben.brutto).toBe(0);
-    expect(anschreiben.kategorien).toEqual([]);
-  });
-
-  it("eine zu kurze Vertragsnummer trägt die Entscheidung nicht: die fremde Nummer bleibt eine Rechnungsnummer (#3011, Gegenprobe)", async () => {
-    await firma();
-    // Drei Stellen sind kein Merkmal, damit beginnt fast jede Nummer; die Mindestlänge hält die Präfix-Regel zurück
-    const fremd = await hochladen({ ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088", vertragsnummer: "042" }, "fremde-nummer.jpg");
-
-    expect(fremd.keinBeleg).toBe(false);
-    expect(fremd.rechnungsnummer).toBe("042 771 088");
-    expect(fremd.brutto).toBe(11_900);
-  });
-
   it("eine Abschlagsrechnung mit eigener Rechnungsnummer bleibt ein Beleg (#3007)", async () => {
     await firma();
     // Derselbe angekündigte Betrag, aber als Rechnung mit Nummer, Datum und Leistung: die wird gebucht
@@ -171,6 +145,20 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(abschlag.rechnungsnummer).toBe("2026-0815");
     expect(abschlag.brutto).toBe(11_900);
     expect(abschlag.kategorien).toEqual(["edv"]);
+  });
+
+  it("eine fremde Nummer, die mit der Vertragsnummer beginnt, bleibt eine Rechnungsnummer (#3007, Gegenprobe)", async () => {
+    await firma();
+    // Die gedruckte Nummer beginnt mit der Vertragsnummer und ist doch nicht zeichengleich: bei Versorgern ist eine
+    // Nummer mit diesem Anfang oft die echte Rechnungsnummer, deshalb entscheidet allein die zeichengleiche Nummer
+    const fremd = await hochladen(
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088 2026", vertragsnummer: "042 771 088" },
+      "fremde-nummer.jpg",
+    );
+
+    expect(fremd.keinBeleg).toBe(false);
+    expect(fremd.rechnungsnummer).toBe("042 771 088 2026");
+    expect(fremd.brutto).toBe(11_900);
   });
 
   it("der Mietvertrag ohne jeden Betrag bleibt kein Beleg (#3007, Gegenprobe)", async () => {
