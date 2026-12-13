@@ -214,6 +214,7 @@ export async function updateDauerbeleg(actor: string, id: string, input: Dauerbe
   const row = values(input);
   const { updated, unused } = await withActor(actor, async (tx) => {
     const previous = await lockVorlage(tx, id);
+    if (previous.status === "beendet") throw new DauerbelegError("Ein beendeter Dauerbeleg lässt sich nicht mehr ändern. Lege bei Bedarf einen neuen an.");
     await checkSupplier(tx, row.supplierContactId, previous.supplierContactId);
     await checkUnitChange(tx, id, previous.recurrence, row.recurrence);
     const contract = file ? await storeContract(tx, file) : {};
@@ -238,9 +239,7 @@ export type DauerbelegAktion = (typeof DAUERBELEG_AKTIONEN)[number];
 
 /**
  * Pausieren hält die Vorlage an, Fortsetzen macht beim ersten Termin ab heute weiter: Termine, die in die Pause fielen,
- * legt Haben nicht an (etwa mietfreie Monate). Beenden heißt abgeschlossen, nicht nur angehalten; angelegte Belege
- * bleiben. Auch eine beendete Vorlage lässt sich ändern und fortsetzen (#355): Sie ist kein Beleg, die angelegten
- * Belege tragen ihre eigenen Angaben.
+ * legt Haben nicht an (etwa mietfreie Monate). Beenden ist endgültig (#308); angelegte Belege bleiben.
  */
 export async function setDauerbelegStatus(actor: string, id: string, aktion: DauerbelegAktion, heute: string): Promise<Dauerbeleg> {
   return withActor(actor, async (tx) => {
@@ -256,25 +255,19 @@ export async function setDauerbelegStatus(actor: string, id: string, aktion: Dau
 }
 
 function nextStatus(vorlage: Dauerbeleg, aktion: DauerbelegAktion, heute: string): { status: DauerbelegStatus; nextDate?: string } {
-  if (aktion === "beenden") {
-    if (vorlage.status === "beendet") throw new DauerbelegError("Der Dauerbeleg ist schon beendet.");
-    return { status: "beendet" };
-  }
+  if (vorlage.status === "beendet") throw new DauerbelegError("Der Dauerbeleg ist beendet.");
+  if (aktion === "beenden") return { status: "beendet" };
   if (aktion === "pausieren") {
-    if (vorlage.status !== "aktiv") throw new DauerbelegError(`Der Dauerbeleg ist schon ${vorlage.status}.`);
+    if (vorlage.status !== "aktiv") throw new DauerbelegError("Der Dauerbeleg ist schon pausiert.");
     return { status: "pausiert" };
   }
-  if (vorlage.status === "aktiv") throw new DauerbelegError("Der Dauerbeleg läuft schon.");
+  if (vorlage.status !== "pausiert") throw new DauerbelegError("Der Dauerbeleg läuft schon.");
   if (!vorlage.sha256) throw new DauerbelegError("Lade zuerst den Vertrag oder die Dauerrechnung hoch.");
   // Eine aus sevDesk übernommene Vorlage hat die Prüfung des Formulars nicht durchlaufen; das Ende prüft der Status unten
   const problems = dauerbelegProbleme({ ...vorlage, endDate: null });
   if (problems.length > 0) throw new DauerbelegError(problems.join(" "));
   const nextDate = terminAbStichtag(vorlage, heute);
-  const vorbei = vorlage.endDate !== null && nextDate > vorlage.endDate;
-  // Eine beendete Vorlage bliebe beendet: Das sagt Haben, statt still nichts zu tun
-  if (vorbei && vorlage.status === "beendet")
-    throw new DauerbelegError("Der nächste Termin liegt nach dem Ende. Verschiebe zuerst „Endet nach dem“ und speichere.");
-  return { status: vorbei ? "beendet" : "aktiv", nextDate };
+  return { status: vorlage.endDate !== null && nextDate > vorlage.endDate ? "beendet" : "aktiv", nextDate };
 }
 
 /** Löschen nur, solange kein Beleg daraus entstanden ist; sonst beenden */
