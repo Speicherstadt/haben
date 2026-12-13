@@ -267,7 +267,10 @@ function nextStatus(vorlage: Dauerbeleg, aktion: DauerbelegAktion, heute: string
   const problems = dauerbelegProbleme({ ...vorlage, endDate: null });
   if (problems.length > 0) throw new DauerbelegError(problems.join(" "));
   const nextDate = terminAbStichtag(vorlage, heute);
-  return { status: vorlage.endDate !== null && nextDate > vorlage.endDate ? "beendet" : "aktiv", nextDate };
+  // Fortsetzen hinter dem Ende beendete still, und Beenden ist endgültig: Das Ende ließe sich nicht mehr verschieben (#355)
+  if (vorlage.endDate !== null && nextDate > vorlage.endDate)
+    throw new DauerbelegError("Der nächste Termin liegt nach „Endet nach dem“. Verschiebe zuerst das Ende und speichere, oder beende den Dauerbeleg.");
+  return { status: "aktiv", nextDate };
 }
 
 /** Löschen nur, solange kein Beleg daraus entstanden ist; sonst beenden */

@@ -62,7 +62,7 @@ function DauerbelegDetailPage() {
         <section className="card stack" aria-labelledby="sevdesk-heading">
           <h2 id="sevdesk-heading">Aus sevDesk übernommen</h2>
           <p className="small muted" style={{ margin: 0 }}>
-            Vorlage {sevdesk.id}. Prüfe die Angaben, bevor du fortsetzt; ein neuer Abruf ändert diesen Dauerbeleg nicht.
+            Vorlage {sevdesk.id}.{vorlage.status === "beendet" ? "" : " Prüfe die Angaben, bevor du fortsetzt."} Ein neuer Abruf ändert diesen Dauerbeleg nicht.
           </p>
           {sevdesk.hinweise.length > 0 && (
             <ul className="small" style={{ margin: 0 }}>

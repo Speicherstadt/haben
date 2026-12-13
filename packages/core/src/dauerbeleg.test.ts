@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { taxIncluded } from "./money.ts";
+import { flaechenTeile } from "./privatanteil-flaeche.ts";
 import {
   dauerbelegFaellig,
   dauerbelegPeriode,
@@ -380,6 +382,21 @@ describe("Zwei Entnahmen nach Fläche mit demselben Satz (#355)", () => {
 
   it("„Nicht ausgewiesen“: beide zu 0 %", () => {
     expect(dauerbelegProbleme({ ...vorlage, taxShown: false, amounts: zeilen(0, () => 0) })).toEqual([]);
+  });
+
+  it("Kleinbetragsrechnung: jede Position mit ihrer Entnahme gerundet, wie das Formular teilt (Codex)", () => {
+    // Miete 100,00 € und Arbeitszimmer 20,02 € brutto zu 19 %: je Position 15,97 € und 3,20 €, zusammen 19,17 €; je Satz
+    // gerundet wären es 19,16 €. Das Formular rundet je Position und teilt danach nach Fläche
+    const teile = (gross: number, key: string, parent: string, category: "miete" | "arbeitszimmer") => {
+      const tax = taxIncluded(gross, 1900);
+      const t = flaechenTeile({ net: gross - tax, tax }, flaeche)!;
+      return [
+        { taxRate: 1900 as const, ...t.business, category, key },
+        { taxRate: 1900 as const, ...t.private, category: "privatentnahme" as const, key: parent, parentKey: key, allocation: flaeche },
+      ];
+    };
+    const amounts = [...teile(10_000, "a", "b", "miete"), ...teile(2_002, "c", "d", "arbeitszimmer")];
+    expect(dauerbelegProbleme({ ...vorlage, taxShown: false, kleinbetrag: true, amounts })).toEqual([]);
   });
 
   it("doppelt bleibt doppelt: zwei Entnahmen an einer Position, zwei Mieten zum selben Satz", () => {

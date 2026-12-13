@@ -275,6 +275,17 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     expect((await belege(befristet.id)).map((r) => r.document_date)).toEqual(["2026-09-15", "2026-10-15"]);
     const [stand] = await sql`select status from recurring_documents where id = ${befristet.id}`;
     expect(stand!.status).toBe("beendet");
+
+    // Fortsetzen nach dem Ende beendet nicht still (Codex, #355): Beenden ist endgültig, das Ende ließe sich danach nicht
+    // mehr verschieben. Haben meldet es, die Vorlage bleibt pausiert, und mit verschobenem Ende geht es weiter
+    const pausiert = await dauer.createDauerbeleg(actor, miete({ name: "Lager", nextDate: "2026-09-01", endDate: "2026-09-30" }), vertrag("Lager"));
+    await dauer.setDauerbelegStatus(actor, pausiert.id, "pausieren", "2026-08-20");
+    await expect(dauer.setDauerbelegStatus(actor, pausiert.id, "fortsetzen", "2026-09-02")).rejects.toThrow("Endet nach dem");
+    const [noch] = await sql`select status, next_date from recurring_documents where id = ${pausiert.id}`;
+    expect({ status: noch!.status, nextDate: noch!.next_date }).toEqual({ status: "pausiert", nextDate: "2026-09-01" });
+    await dauer.updateDauerbeleg(actor, pausiert.id, miete({ name: "Lager", nextDate: "2026-09-01", endDate: "2026-12-31" }), null);
+    const weiter = await dauer.setDauerbelegStatus(actor, pausiert.id, "fortsetzen", "2026-09-02");
+    expect({ status: weiter.status, nextDate: weiter.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-10-01" });
   });
 
   it("Vorsteuer nur mit Dokument mit Steuerausweis, sonst 0 %", async () => {

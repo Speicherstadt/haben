@@ -633,6 +633,19 @@ describe("satzSchonDarueber: eine Entnahme zählt bei ihrer Position (#355)", ()
     expect(ohneSteuerausweisBeimLaden(mitSatz).map((z) => z.taxRate)).toEqual([0, 0, 0, 0]);
   });
 
+  it("die Entnahme einer Position kann den Satz wählen, den die Entnahme einer anderen schon hat (tdd-review)", () => {
+    // Miete mit Entnahme zu 19 %, Arbeitszimmer mit Entnahme zu 7 %: Geht das Arbeitszimmer auf 19 %, folgt seine Entnahme
+    const saetze = [
+      { ...zeile(1, "miete", "a"), taxRate: 1900 as const },
+      { ...zeile(2, "privatentnahme", "b", "a"), taxRate: 1900 as const },
+      { ...zeile(3, "arbeitszimmer", "c"), taxRate: 1900 as const },
+      { ...zeile(4, "privatentnahme", "d", "c"), taxRate: 700 as const },
+    ];
+    expect(satzVergeben(saetze, 1900, "privatentnahme", 3)).toBe(false);
+    // Eine Entnahme ohne Verweis zählt wie bisher beim Satz je Kategorie
+    expect(satzVergeben([{ taxRate: 1900, category: "privatentnahme" }], 1900, "privatentnahme")).toBe(true);
+  });
+
   it("zwei Positionen derselben Kategorie zum selben Satz bleiben doppelt, die zweite meldet es", () => {
     const doppelt = [zeile(1, "miete", "a"), zeile(2, "miete", "b")];
     expect(doppelt.map((_, i) => satzSchonDarueber(doppelt, i))).toEqual([false, true]);

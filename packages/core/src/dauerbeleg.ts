@@ -242,11 +242,16 @@ function kleinbetragProbleme(vorlage: { taxShown: boolean; amounts: DauerbelegBe
   if (vorlage.taxShown) return ["Entweder weist das Dokument die Steuer aus, oder es ist eine Kleinbetragsrechnung."];
   const probleme: string[] = [];
   // Aufgeteilt wird der Endbetrag je Satz (§ 35 Abs. 1 UStDV): Eine umgestellte Entnahme teilt den Satz mit ihrer Zeile.
-  // Je Zeile aufgeteilt geht ebenso, wie vor der Umstellung; die Abweichung ist höchstens ein Cent je Zeile
-  const aufgeteilt = (zeilen: readonly { net: Cents; tax: Cents }[], rate: BasisPoints) => {
+  // Je Zeile aufgeteilt geht ebenso, wie vor der Umstellung; die Abweichung ist höchstens ein Cent je Zeile. Ebenso je
+  // Position mit ihrer Entnahme: So rundet das Formular, bevor es nach Fläche teilt (#355, Miete und Arbeitszimmer)
+  const passt = (zeilen: readonly { net: Cents; tax: Cents }[], rate: BasisPoints) => {
     const summe = zeilen.reduce((s, a) => ({ net: s.net + a.net, tax: s.tax + a.tax }), { net: 0, tax: 0 });
-    return summe.tax === taxIncluded(summe.net + summe.tax, rate) || zeilen.every((a) => a.tax === taxIncluded(a.net + a.tax, rate));
+    return summe.tax === taxIncluded(summe.net + summe.tax, rate);
   };
+  const position = (a: DauerbelegBetrag, i: number) => (a.category === PRIVATENTNAHME && a.parentKey ? a.parentKey : (a.key ?? `#${i}`));
+  const jePosition = (zeilen: readonly DauerbelegBetrag[]) => [...new Set(zeilen.map(position))].map((p) => zeilen.filter((a, i) => position(a, i) === p));
+  const aufgeteilt = (zeilen: readonly DauerbelegBetrag[], rate: BasisPoints) =>
+    passt(zeilen, rate) || zeilen.every((a) => passt([a], rate)) || jePosition(zeilen).every((gruppe) => passt(gruppe, rate));
   const saetze = new Set(vorlage.amounts.map((a) => a.taxRate));
   if (
     [...saetze].some(
