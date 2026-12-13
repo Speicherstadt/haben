@@ -2939,6 +2939,10 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
   gap: 8px 12px;
 }
 
+/* Ohne angehakten Monat setzt `fokusAufFehler` den Fokus in das erste Kästchen (felder-pruefen.ts); der Fokus kommt dann
+   vom Mausklick, dort greift `:focus-visible` der Feldregel nicht, deshalb `:focus` (#3059, DESIGN.md › Felder) */
+.monats-haken input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+
 .monats-haken-feld {
   display: flex;
   align-items: center;

@@ -742,7 +742,22 @@ test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Name
 
   await formular.getByRole("button", { name: "Buchen" }).click();
   await expect(monate).toHaveAccessibleDescription("Wähl mindestens einen Monat mit Mittelpunkt.");
-  await expect(monate.getByRole("checkbox", { name: "Januar", exact: true })).toBeFocused();
+  const januar = monate.getByRole("checkbox", { name: "Januar", exact: true });
+  await expect(januar).toBeFocused();
+  // Der Fokus kommt hier vom Mausklick auf „Buchen“, da greift `:focus-visible` der Feldregel nicht; das Kästchen trägt
+  // seinen Ring über `.monats-haken input:focus` (styles.css, DESIGN.md › Felder). Ohne die Regel steht `outlineStyle: none`.
+  const ring = await januar.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent)";
+    el.parentElement?.append(probe);
+    const akzent = getComputedStyle(probe).color;
+    probe.remove();
+    const stil = getComputedStyle(el);
+    return { art: stil.outlineStyle, breite: stil.outlineWidth, abstand: stil.outlineOffset, farbe: stil.outlineColor, akzent };
+  });
+  expect(ring, "Ring am fokussierten Kästchen").toMatchObject({ art: "solid", breite: "2px", abstand: "-1px" });
+  // Das Kästchen ist ein natives Kontrollkästchen: es malt mit `accent-color`, der Ring liegt als Kontur darüber
+  expect(ring.farbe, "Ring in der Akzentfarbe").toBe(ring.akzent);
 });
 
 // FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
