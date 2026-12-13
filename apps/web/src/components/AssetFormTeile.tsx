@@ -60,9 +60,7 @@ export function AssetBasics({
           )}
         </Field>
         <Field label="Anschaffungsdatum" error={error("acquisitionDate")}>
-          {(control) => (
-            <input {...control} type="date" value={v.acquisitionDate} onChange={(e) => set({ acquisitionDate: e.target.value })} disabled={locked} required />
-          )}
+          {(control) => <DatumFeld {...control} value={v.acquisitionDate} onChange={(wert) => set({ acquisitionDate: wert })} disabled={locked} required />}
         </Field>
       </div>
       <Field label="Anschaffungskosten netto (€)" error={error("cost")}>
@@ -78,9 +76,7 @@ export function AssetOpening({ v, set, locked, error }: TeilProps & { locked: bo
     <>
       <div className="form-row cols-2">
         <Field label="Erster Tag in Haben" describedBy="opening-hint" error={error("openingDate")}>
-          {(control) => (
-            <input {...control} type="date" value={v.openingDate} onChange={(e) => set({ openingDate: e.target.value })} disabled={locked} required />
-          )}
+          {(control) => <DatumFeld {...control} value={v.openingDate} onChange={(wert) => set({ openingDate: wert })} disabled={locked} required />}
         </Field>
         <Field label="Restbuchwert zum Vortag (€)" describedBy="opening-hint" error={error("opening")}>
           {(control) => (

@@ -23,6 +23,7 @@ import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import reportStyles from "../../../styles/auswertungen.css?url";
 import { finalizeDeliveryNoteDraft, getDeliveryNoteDetail, removeDeliveryNote, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
 
 /**
@@ -233,12 +234,10 @@ function DraftForm({ data }: { data: Detail }) {
       <fieldset className="fieldset-plain stack" disabled={busy}>
         <div className="form-grid">
           <Field label="Datum" error={check.error("issueDate")}>
-            {(control) => <input {...control} type="date" min={min} max={max} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} min={min} max={max} value={issueDate} onChange={(wert) => setIssueDate(wert)} required />}
           </Field>
           <Field label="Lieferdatum" error={check.error("deliveryDate")}>
-            {(control) => (
-              <input {...control} type="date" min={min} max={max} value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} required />
-            )}
+            {(control) => <DatumFeld {...control} min={min} max={max} value={deliveryDate} onChange={(wert) => setDeliveryDate(wert)} required />}
           </Field>
         </div>
         <DeliveryAddressFields

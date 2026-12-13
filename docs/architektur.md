@@ -116,7 +116,7 @@ Die Dienste liegen in `apps/web/src/server/modules/`, ein Ordner je Fachbereich.
 | `lohn` | Mitarbeiter, Lohnabrechnung, Lohnkonto, Lohnsteuer-Anmeldung und -Bescheinigung |
 | `jahresabschluss` | Bilanz, GuV, Abschlusskontrollen und Jahressperre; setzt `buchhaltung` und `lohn` zusammen |
 | `bank` | Bankkonten, Kontoauszüge und Abruf, Zuordnung von Umsätzen, Kassenbuch, Steuerzahlungen, Darlehen, SEPA-Dateien |
-| `belege` | Eingangsbelege mit Positionen, Auslesen per KI, Buchen und Storno, Dauerbelege, Eingang per Mail (IMAP) |
+| `belege` | Eingangsbelege mit Positionen, Auslesen per KI, Buchen und Storno, Dauerbelege, Eingang per Mail (IMAP oder Microsoft Graph) |
 | `sv-meldungen` | Ausfüllliste für das SV-Meldeportal und Vermerke „im Portal abgegeben“ |
 | `auswertungen` | EÜR, BWA, offene Posten, DATEV-Export, [Abgleich im Journal](buchhaltung.md#abgleich-im-journal), Prüfung von Kette, Siegeln, Sperren und Dateien (`integrity`, `file-integrity`) samt Prüfwert-Mail, Sperren der Firmendaten, Kleinunternehmergrenze |
 | `koerperschaft` | GmbH und UG: Angaben je Jahr, Körperschaft- und Gewerbesteuer, Steuerrückstellungen |
@@ -213,6 +213,10 @@ Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Besch
 - Einmal am Tag prüft der Scheduler jede Datei, auf die ein Datensatz verweist, gestreamt und nacheinander (`modules/auswertungen/file-integrity.ts` über `pruefenAlle` des GoBD-Kerns); das Ergebnis steht in `file_checks`. Welche Spalten auf Dateien verweisen, steht einmal in `FILE_REFERENCES` (`server/db/file-in-use.ts`); `fileInUse` und die Vollprüfung lesen von dort, `deploy/backup/pruefen` hat eine Kopie, die `pruefen.test.ts` vergleicht.
 - Den Dateityp erkennt Haben am Inhalt (PDF, JPEG, PNG, WebP, HEIC, XML), nicht an Endung oder Browserangabe.
 
+Mehrere Dateien lädt der Browser einzeln hoch, Dateien über 32 MiB in Teilen (`lib/teil-upload-transfer.ts`, #1301). Die Middleware an jeder Server Function schickt sie vorab an `/api/hochladen`; im Formular stehen nur Verweise. Beim Teilen-Menü übernimmt der Service Worker denselben Weg (`share-worker.ts`, gebaut als `/sw.js`), bevor die Anfrage das Gerät verlässt. Geweckt wird er nur für dieses Teilen, über statische Routen (`addRoutes`, Chromium); ohne sie hat er keinen `fetch`-Handler, und das Teilen geht in einer Anfrage. Der Server prüft die Teile und vor der Verarbeitung Größe und SHA-256 der vollständigen Datei. Die Funktion bekommt weiterhin dieselbe FormData, damit zusammengehörige Importdateien gemeinsam verarbeitet werden. Unfertige Uploads liegen unter `<DOCUMENTS_DIR>/teil-uploads/<id>`; der stündliche Scheduler entfernt sie nach 24 Stunden ohne neuen Teil (`upload_cleanup`).
+
+Die Gesamtprüfung liest die Dateien gestreamt; im Formular bleiben dateibasierte `File`-Objekte. „Ins Archiv legen“ liest einzeln hochgeladene Originale nacheinander und behält für die gemeinsame Prüfung deren Buchungsdaten statt sämtlicher Originalbytes im Arbeitsspeicher. Aus DATEV-ZIPs entpackte Einträge bleiben dagegen bis zur Übernahme im Speicher. Vor der Übernahme ins Archiv wird der Hash erneut verglichen; die gemeinsame Transaktion und das Entpack-Budget bleiben erhalten.
+
 Rechnungs-PDFs und -XML sowie ERiC-Protokolle liegen dagegen direkt in der Datenbank (`bytea` bzw. `text`). Datenbank und Belegverzeichnis gehören beide ins Backup (Backup-Container aus `deploy/backup`).
 
 ## ERiC-Worker
@@ -245,9 +249,15 @@ Jede Übermittlung an die Finanzverwaltung läuft über `server/modules/elster/e
 | --- | --- | --- |
 | Zugang | `zugang` | mit ERiC jeder Vorgang nur mit eigener Hersteller-ID, auch Prüfen und Test; der simulierte Client prüft und testet ohne sie mit der Test-ID und sendet nie echt, weil er sonst festschreiben würde, ohne dass etwas beim Finanzamt ist |
 | Signatur | `signatur` | aktives Zertifikat und PIN; die gespeicherte PIN nur beim Postfach |
-| Sendesperre | `underSendLock` | eine Echtübermittlung desselben Vorgangs nie zweimal gleichzeitig; Voranmeldung und Jahreserklärung sehen beim zweiten Aufruf danach „bereits gesendet“, Nachrichten und Anträge ohne Status laufen nacheinander und gehen dann zweimal raus. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen |
+| Sendesperre | `underSendLock` | eine Echtübermittlung desselben Vorgangs nie zweimal gleichzeitig; Voranmeldung und Jahreserklärung sehen beim zweiten Aufruf danach „bereits gesendet“. Die Sperre allein würde Nachrichten und Anträge ohne Status nacheinander zweimal senden; die vorgeschaltete Auftragsschicht führt gleichzeitige identische Starts zusammen. Nach Abschluss bleibt ein erneuter Start möglich. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen |
 | Protokoll | `protocolSubmission` | jeder Versuch wird gespeichert; scheitert das nach erfolgter Echtübermittlung, stehen Transferticket und XML im Server-Log (IBANs darin maskiert), und die Meldung sagt, dass nicht erneut gesendet werden soll |
 | Ablauf | `uebermitteln` | Sperre, Zugang, XML bauen, prüfen oder senden, protokollieren, in dieser Reihenfolge |
+
+Die Server-Funktionen warten nicht auf ERiC (`auftrag.ts`, #1300): Sie legen einen Auftrag in `elster_jobs` an, antworten mit seiner ID, und die Oberfläche fragt den Stand jede Sekunde ab (`useElsterAuftrag`). Je Abgabe läuft höchstens ein Auftrag; ein zweiter Klick bekommt den laufenden. Der Schlüssel ist ein SHA-256-Hash, damit Nachrichtentexte nicht im Auftrag oder Audit-Log landen und die Indexgrenze nicht überschreiten. Je Serverprozess laufen höchstens zwei Aufträge, damit Sperren den Datenbankpool nicht füllen; weitere Starts werden sofort abgelehnt.
+
+Wer einen Auftrag ausführt, hält eine Advisory-Sperre in einer offenen Transaktion, gesetzt vor dem Anlegen und gelöst nach dem Abschließen. Ein lokales Register hält laufende Arbeit auch bei Verlust dieser Verbindung fest. Ohne lokalen Ausführer und ohne Sperre schließen Abfrage, nächster Start derselben Abgabe und Serverstart den Auftrag ab: Echtübermittlungen als „unklar“ (ERiC kann sie schon übergeben haben), alles andere als Fehler.
+
+Wiederholt wird nichts; der nächste Sendeversuch nach „unklar“ meldet das einmal, statt zu senden. Das gilt für den vorgesehenen Betrieb mit einem App-Container; mehrere gleichzeitig aktive App-Prozesse sind nicht abgesichert (#766).
 
 Die Bestätigung der Datenschutzhinweise prüft der Client selbst vor jedem Aufruf (`elster.ts`). Ein Test (`elster-gateway.test.ts`) schlägt fehl, sobald eine andere Datei Test-Hersteller-ID, simulierten Client, Zertifikat oder PIN selbst behandelt.
 
@@ -277,7 +287,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Bestätigung der USt-IdNrn. beim BZSt (`runDueUstIdPruefung`) | höchstens einmal am Tag | `system:ustid` |
 | Umbuchungen geparkter Steuer auf ihren Tag (`umsatzsteuer/freigabe-faellig.ts`) | stündlich | `system:freigaben` |
 | Basiszinssatz der Bundesbank (`rechnungen/base-rate-job.ts`), nur mit „Basiszinssatz automatisch abrufen“ | höchstens einmal am Tag, bis das neue Halbjahr bestätigt ist | `system:basiszins` |
-| ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
+| ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP oder Microsoft Graph), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
 | Textebene der PDFs für die Suche (`runDueTextebene`), als letzter Job | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
 | Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich bzw. wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
 
@@ -322,7 +332,7 @@ Für Änderungen gilt:
     - Antworten der Bank schreibt Haben nicht ins Log, auch keine, die sich nicht lesen lassen.
     - Lehnt die Bank im Hintergrund ab, etwa eine geänderte PIN, versucht Haben es nicht wieder, damit die Bank den Zugang nicht nach Fehlversuchen sperrt.
 - **Proxy:** Caddy terminiert TLS und setzt HSTS, `X-Frame-Options: SAMEORIGIN` und `Referrer-Policy: same-origin`. `SAMEORIGIN` statt `DENY`, weil die Vorschauen von Rechnungen, Angeboten, Lieferscheinen und den Dateien des Archivs iframes auf derselben Origin sind. Die App setzt zusätzlich selbst `Content-Security-Policy: frame-ancestors 'self'` auf alle HTML-Antworten (`src/start.ts`, `server/security-headers.ts`); Dateien aus `file-response.ts` behalten ihre eigene CSP. Auf jeder Antwort steht `X-Robots-Tag: noindex, nofollow`: bei App-Antworten aus der Middleware, bei `/assets/**`, `public/` und Nitros Fehlerseiten aus dem Plugin `server/plugins/robots.ts`; im Seitenkopf steht dazu ein Meta-Tag `robots` mit dem Wert `noindex` (`routes/__root.tsx`).
-- **Cache:** Jede Antwort der App ohne eigenen `Cache-Control` bekommt `private, no-store` (`withCacheControl` in `server/security-headers.ts`): Seiten, `/_serverFn` und `/api` hängen von der Sitzung und dürfen in keinem geteilten Cache landen. `/assets/` mit Hash im Namen gilt ein Jahr (`immutable`), die übrigen Dateien aus `public/` wie `sw.js` bekommen `no-cache` und werden mit dem ETag neu geprüft (`routeRules` in `vite.config.ts`).
+- **Cache:** Jede Antwort der App ohne eigenen `Cache-Control` bekommt `private, no-store` (`withCacheControl` in `server/security-headers.ts`): Seiten, `/_serverFn` und `/api` hängen von der Sitzung und dürfen in keinem geteilten Cache landen. `/assets/` mit Hash im Namen gilt ein Jahr (`immutable`), die übrigen Dateien aus `public/` und `/sw.js` bekommen `no-cache` und werden mit dem ETag neu geprüft (`routeRules` in `vite.config.ts`).
 
 > [!IMPORTANT]
 > `HABEN_ENCRYPTION_KEY` muss getrennt vom Datenbank-Backup gesichert werden. Ohne ihn lassen sich Zertifikat und API-Schlüssel nach einer Wiederherstellung nicht mehr entschlüsseln; das Zertifikat müsste neu hochgeladen werden.

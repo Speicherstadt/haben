@@ -46,6 +46,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           number: "AN-2026-002",
           customer: "Bergblick Software GmbH",
           gross: 9500,
+          currency: "EUR",
           listStatus: "offen" as const,
           issueDate: "2026-10-05",
           validUntil: "2026-10-31",

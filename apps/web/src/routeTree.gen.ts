@@ -34,6 +34,7 @@ import { Route as AppUeberweisungenRouteImport } from './routes/_app/ueberweisun
 import { Route as ApiBelegvorlagenRouteImport } from './routes/api/belegvorlagen'
 import { Route as ApiBriefpapierRouteImport } from './routes/api/briefpapier'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiHochladenRouteImport } from './routes/api/hochladen'
 import { Route as ApiKennzeichenRouteImport } from './routes/api/kennzeichen'
 import { Route as ApiLogoRouteImport } from './routes/api/logo'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
@@ -74,6 +75,7 @@ import { Route as AppKontakteIdRouteImport } from './routes/_app/kontakte/$id'
 import { Route as AppKontakteNeuRouteImport } from './routes/_app/kontakte/neu'
 import { Route as AppKontenIndexRouteImport } from './routes/_app/konten/index'
 import { Route as AppKontenKontoRouteImport } from './routes/_app/konten/$konto'
+import { Route as AppLieferscheineIndexRouteImport } from './routes/_app/lieferscheine/index'
 import { Route as AppLieferscheineIdRouteImport } from './routes/_app/lieferscheine/$id'
 import { Route as AppLohnIndexRouteImport } from './routes/_app/lohn/index'
 import { Route as AppRechnungenIndexRouteImport } from './routes/_app/rechnungen/index'
@@ -273,6 +275,11 @@ const ApiBriefpapierRoute = ApiBriefpapierRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHochladenRoute = ApiHochladenRouteImport.update({
+  id: '/api/hochladen',
+  path: '/api/hochladen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiKennzeichenRoute = ApiKennzeichenRouteImport.update({
@@ -480,6 +487,11 @@ const AppKontenIndexRoute = AppKontenIndexRouteImport.update({
 const AppKontenKontoRoute = AppKontenKontoRouteImport.update({
   id: '/konten/$konto',
   path: '/konten/$konto',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLieferscheineIndexRoute = AppLieferscheineIndexRouteImport.update({
+  id: '/lieferscheine/',
+  path: '/lieferscheine/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLieferscheineIdRoute = AppLieferscheineIdRouteImport.update({
@@ -899,6 +911,7 @@ export interface FileRoutesByFullPath {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -980,6 +993,7 @@ export interface FileRoutesByFullPath {
   '/jahreserklaerung/': typeof AppJahreserklaerungIndexRoute
   '/kontakte/': typeof AppKontakteIndexRoute
   '/konten/': typeof AppKontenIndexRoute
+  '/lieferscheine/': typeof AppLieferscheineIndexRoute
   '/lohn/': typeof AppLohnIndexRoute
   '/rechnungen/': typeof AppRechnungenIndexRoute
   '/textbausteine/': typeof AppTextbausteineIndexRoute
@@ -1038,6 +1052,7 @@ export interface FileRoutesByTo {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -1120,6 +1135,7 @@ export interface FileRoutesByTo {
   '/jahreserklaerung': typeof AppJahreserklaerungIndexRoute
   '/kontakte': typeof AppKontakteIndexRoute
   '/konten': typeof AppKontenIndexRoute
+  '/lieferscheine': typeof AppLieferscheineIndexRoute
   '/lohn': typeof AppLohnIndexRoute
   '/rechnungen': typeof AppRechnungenIndexRoute
   '/textbausteine': typeof AppTextbausteineIndexRoute
@@ -1180,6 +1196,7 @@ export interface FileRoutesById {
   '/api/belegvorlagen': typeof ApiBelegvorlagenRoute
   '/api/briefpapier': typeof ApiBriefpapierRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/hochladen': typeof ApiHochladenRoute
   '/api/kennzeichen': typeof ApiKennzeichenRoute
   '/api/logo': typeof ApiLogoRoute
   '/api/mcp': typeof ApiMcpRoute
@@ -1262,6 +1279,7 @@ export interface FileRoutesById {
   '/_app/jahreserklaerung/': typeof AppJahreserklaerungIndexRoute
   '/_app/kontakte/': typeof AppKontakteIndexRoute
   '/_app/konten/': typeof AppKontenIndexRoute
+  '/_app/lieferscheine/': typeof AppLieferscheineIndexRoute
   '/_app/lohn/': typeof AppLohnIndexRoute
   '/_app/rechnungen/': typeof AppRechnungenIndexRoute
   '/_app/textbausteine/': typeof AppTextbausteineIndexRoute
@@ -1323,6 +1341,7 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
@@ -1404,6 +1423,7 @@ export interface FileRouteTypes {
     | '/jahreserklaerung/'
     | '/kontakte/'
     | '/konten/'
+    | '/lieferscheine/'
     | '/lohn/'
     | '/rechnungen/'
     | '/textbausteine/'
@@ -1462,6 +1482,7 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
@@ -1544,6 +1565,7 @@ export interface FileRouteTypes {
     | '/jahreserklaerung'
     | '/kontakte'
     | '/konten'
+    | '/lieferscheine'
     | '/lohn'
     | '/rechnungen'
     | '/textbausteine'
@@ -1603,6 +1625,7 @@ export interface FileRouteTypes {
     | '/api/belegvorlagen'
     | '/api/briefpapier'
     | '/api/health'
+    | '/api/hochladen'
     | '/api/kennzeichen'
     | '/api/logo'
     | '/api/mcp'
@@ -1685,6 +1708,7 @@ export interface FileRouteTypes {
     | '/_app/jahreserklaerung/'
     | '/_app/kontakte/'
     | '/_app/konten/'
+    | '/_app/lieferscheine/'
     | '/_app/lohn/'
     | '/_app/rechnungen/'
     | '/_app/textbausteine/'
@@ -1729,6 +1753,7 @@ export interface RootRouteChildren {
   ApiBelegvorlagenRoute: typeof ApiBelegvorlagenRoute
   ApiBriefpapierRoute: typeof ApiBriefpapierRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiHochladenRoute: typeof ApiHochladenRoute
   ApiKennzeichenRoute: typeof ApiKennzeichenRoute
   ApiLogoRoute: typeof ApiLogoRoute
   ApiMcpRoute: typeof ApiMcpRoute
@@ -1965,6 +1990,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/hochladen': {
+      id: '/api/hochladen'
+      path: '/api/hochladen'
+      fullPath: '/api/hochladen'
+      preLoaderRoute: typeof ApiHochladenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/kennzeichen': {
@@ -2245,6 +2277,13 @@ declare module '@tanstack/react-router' {
       path: '/konten/$konto'
       fullPath: '/konten/$konto'
       preLoaderRoute: typeof AppKontenKontoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/lieferscheine/': {
+      id: '/_app/lieferscheine/'
+      path: '/lieferscheine'
+      fullPath: '/lieferscheine/'
+      preLoaderRoute: typeof AppLieferscheineIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/lieferscheine/$id': {
@@ -2822,6 +2861,7 @@ interface AppRouteChildren {
   AppJahreserklaerungIndexRoute: typeof AppJahreserklaerungIndexRoute
   AppKontakteIndexRoute: typeof AppKontakteIndexRoute
   AppKontenIndexRoute: typeof AppKontenIndexRoute
+  AppLieferscheineIndexRoute: typeof AppLieferscheineIndexRoute
   AppLohnIndexRoute: typeof AppLohnIndexRoute
   AppRechnungenIndexRoute: typeof AppRechnungenIndexRoute
   AppTextbausteineIndexRoute: typeof AppTextbausteineIndexRoute
@@ -2897,6 +2937,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppJahreserklaerungIndexRoute: AppJahreserklaerungIndexRoute,
   AppKontakteIndexRoute: AppKontakteIndexRoute,
   AppKontenIndexRoute: AppKontenIndexRoute,
+  AppLieferscheineIndexRoute: AppLieferscheineIndexRoute,
   AppLohnIndexRoute: AppLohnIndexRoute,
   AppRechnungenIndexRoute: AppRechnungenIndexRoute,
   AppTextbausteineIndexRoute: AppTextbausteineIndexRoute,
@@ -2945,6 +2986,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBelegvorlagenRoute: ApiBelegvorlagenRoute,
   ApiBriefpapierRoute: ApiBriefpapierRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiHochladenRoute: ApiHochladenRoute,
   ApiKennzeichenRoute: ApiKennzeichenRoute,
   ApiLogoRoute: ApiLogoRoute,
   ApiMcpRoute: ApiMcpRoute,

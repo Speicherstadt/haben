@@ -130,6 +130,7 @@ Erlös und Aufwand stehen schon in den alten Büchern. Haben bucht deshalb gegen
 | Rechnung, Ist-Versteuerung | Noch nicht angemeldet; fällig mit dem Zahlungseingang in Haben, in der Voranmeldung des Zahlungsmonats |
 | Rechnung, Soll-Versteuerung | Schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
 | Eingangsbeleg | Vorsteuer schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
+| Eingangsbeleg mit [nicht abziehbaren Geschenken](belege.md#kategorien) | Keine Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)); die Zahlung zählt in der EÜR brutto in der Spalte „nicht abziehbar“. Hat das alte Programm die Vorsteuer abgezogen, korrigierst du dort |
 | Gutschrift an einen Kunden, Ist-Versteuerung | Minderung noch nicht angemeldet; die Rückzahlung im Bankabgleich mindert sie im Monat der Zahlung ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)) |
 | Gutschrift an einen Kunden (Soll) oder vom Lieferanten | Mit dem Datum der Gutschrift im alten Programm gemeldet; Haben zählt sie nicht noch einmal. Erstattet sie schon Bezahltes, wäre die Minderung erst mit der Rückzahlung fällig (§ 17 Abs. 1 Satz 8 UStG); eine Abweichung zeigt der Abgleich |
 
@@ -206,7 +207,7 @@ Gibt es für ein Jahr keine Belege, rechnet Haben die Summen näherungsweise aus
 
 ### Umsatzsteuer je Monat
 
-Aufgeklappt zeigt jede Karte die Kennzahlen je Monat, gerechnet aus den Belegen. Wie die Steuerarten des alten Programms auf die Kennzahlen kommen, steht auf seiner Seite.
+Hat ein Jahr Belege, klappt in seiner Karte **Umsatzsteuer je Monat** die Kennzahlen je Monat auf, gerechnet aus diesen Belegen. Wie die Steuerarten des alten Programms auf die Kennzahlen kommen, steht auf seiner Seite.
 
 | Spalte | Inhalt |
 | --- | --- |

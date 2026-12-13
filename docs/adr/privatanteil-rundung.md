@@ -63,12 +63,19 @@ Der Beleg aus dem Anlass hat 38,57 € netto und 7,33 € Steuer bei 19 %; die P
 - Die Steuer der betrieblichen Positionen eines Satzes verteilt `allocateSplitTax` weiter nach Netto (#1976); eine Position behält also nicht zwingend ihre Steuer laut Abspalten minus Entnahme, wenn ein Satz mehrere betriebliche Positionen hat. Maßgeblich ist die Steuer je Satz.
 - Die Migration `0352_belege_positionen.sql` hat offene Belege mit der Rundung A überführt; sie bleibt, wie sie ist.
 
+**Belege in Fremdwährung (#2470)**
+
+Beim nächsten Speichern eines offenen Belegs verteilt Haben die Eurobeträge je Steuersatz zunächst auf die Positionen einschließlich ihrer Unterzeilen. Dasselbe gilt, wenn Haben für den Beleg einen später veröffentlichten Tabellenkurs übernimmt. Ein am Beleg eingetragener eigener Kurs bleibt dabei erhalten. Einen verknüpften Privatanteil rechnet Haben mit B2 aus Brutto und Steuer der zugehörigen Position in Euro. Ohne Verweis bleibt die Entnahme eine eigene Position mit einer Verteilung nach Netto. Festgeschriebene Belege behalten ihre Beträge.
+
+In Belegwährung ist je Unterzeile nur das Netto gespeichert. Beim Verteilen der Steuer laut Beleg geht der Rundungsrest an die Zeile mit dem betragsmäßig größten Netto. Bei Gleichstand zählt die erste im Formular, wo jede Unterzeile direkt unter ihrer Position steht. Bei einem gespeicherten Flächenschlüssel gilt dessen Prozentsatz auch dann, wenn der betriebliche oder private Teil in Belegwährung auf null Cent rundet. Sonst verwendet Haben den passenden ganzen Prozentsatz nach der bestehenden Regel. Gibt es keinen, verwendet es den rekonstruierten privaten Bruttobetrag im Verhältnis zum Brutto der Position, ohne den Anteil auf Prozent zu runden.
+
+Beispiel für die Mehrdeutigkeit: Bei 6,31 USD netto und 1,20 USD Steuer ergeben sowohl 40 % als auch 39,90 % eine Entnahme von 2,52 USD netto und 0,48 USD Steuer. Zum Kurs von 1,10 USD je Euro ergeben sich 5,74 € netto und 1,09 € Steuer. Haben verwendet 40 % und ordnet der Entnahme 0,44 € Steuer zu. Mit 39,90 % wären es 0,43 €.
+
 **Offen:**
 
 - Die konsolidierte Fassung des UStAE vom 13.11.2026 wurde nicht geöffnet; geprüft wurde über die Änderungsschreiben seit dem Stand vom 9.4.2026. Das BMF-Schreiben vom 9.4.2026 mit dem Aktenzeichen S 7104 ist nicht gelesen.
 - Wie DATEV beim Faktor 2 intern rundet, ist nicht dokumentiert.
 - EuGH C-484/06 (Koninklijke Ahold) ist nur über C-488/07 Rn. 25 und 27 geprüft, nicht im Volltext.
-- Erkannte Belegzeilen in Fremdwährung mit Privatanteil: Kommt der Kurs später, verteilt Haben das Euro-Netto nach dem Netto laut Beleg und die Steuer nach Netto, nicht nach B2. Das war mit A schon so; Netto und Steuer der Entnahme können dann einen Cent von dem abweichen, was derselbe Beleg mit Kurs beim Auslesen ergibt.
 - Ein Privatanteil, den jemand als Betrag statt als Prozentsatz eingibt, hat p = Betrag / Brutto ohne Zwischenrundung. Leitet Haben p später aus einem Aufteilungsschlüssel ab, wäre er nach UStAE 15.17 Abs. 3 Satz 6 auf zwei Nachkommastellen aufzurunden. Seit #2467 lässt sich der Betrag in „davon privat“ eingeben: Seine Steuer ist der kaufmännisch gerundete Anteil Betrag / Brutto an der Steuer der Position; ergibt der Betrag genau einen ganzen Prozentsatz nach B2, gilt dessen Aufteilung.
 
 **Quellen:**

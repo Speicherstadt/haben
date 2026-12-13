@@ -78,19 +78,17 @@ Bei der Subdomain unter **Einstellungen für Apache & nginx**:
 
 1. Im Abschnitt **Einstellungen für nginx** den **Proxymodus** ausschalten. nginx gibt die Anfragen dann selbst an die
    App weiter, ohne Umweg über Apache.
-2. **Maximale Größe einer Client-Anforderung** auf `250m` setzen, für Archivdateien bis 100 MB und mehrere Belege auf
-   einmal. Plesk schreibt daraus `client_max_body_size`; die Zeile gehört deshalb nicht unten dazu.
+2. **Maximale Größe einer Client-Anforderung** auf `50m` setzen; größere Dateien sendet Haben in Teilen. Plesk schreibt
+   daraus `client_max_body_size`; die Zeile gehört deshalb nicht unten dazu.
 3. In **Zusätzliche nginx-Anweisungen** eintragen:
 
     ```nginx
-    proxy_read_timeout 300s;
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy same-origin always;
     add_header X-Frame-Options SAMEORIGIN always;
     ```
 
-    Eine Übermittlung an ELSTER wartet in der Anfrage auf ERiC; mit dem Standard von 60 Sekunden bräche sie ab.
     `proxy_set_header` brauchst du nicht, das setzt die Proxy-Regel aus dem nächsten Schritt.
 
 4. **Übernehmen**.

@@ -142,6 +142,10 @@ const FESTE_ZEILEN: Partial<Record<EuerLineKey, Form43Zeile>> = {
   privateKfz: "sonstigeErloese",
   sachentnahmen: "sonstigeErloese",
   kursgewinne: "sonstigeErloese",
+  // GmbH und UG: Erfolgskonten ohne eigene Zeile (#2650). Form 43 gibt es nur ohne Kapitalgesellschaft (bwa-export.ts), dort
+  // kommen die Zeilen nicht vor; zugeordnet, damit eine Einnahme nie unter den Kosten landet.
+  sonstigeEinnahmen: "sonstigeErloese",
+  sonstigeAusgaben: "verschiedeneKosten",
   vereinnahmteUst: "umsatzsteuer",
   ustEntnahmen: "umsatzsteuer",
   erstatteteUst: "ustErstattung",
@@ -215,7 +219,16 @@ export interface BwaQuelle {
  * Konto ohne Wirkung in der EÜR, meist das Geldkonto, und ohne beides null. Nie ein Kategorienkonto: Die EÜR rechnet ein
  * eigenes Konto auf seine Elternkategorie um (#270), deren Kontenblatt zeigt die Buchung dann nicht.
  */
-export function kontenblattKonto(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[]): string | null {
+export function kontenblattKonto(kontenrahmen: Kontenrahmen, zeilen: readonly { account: string }[], herkunft?: string): string | null {
+  // Eine Pauschale steht im Kontenblatt ihres Aufwandskontos, nicht im Gegenkonto der Privateinlage: Seit #2391 hat das
+  // Arbeitszimmer eine eigene Kategorie, damit wirkt sein Konto in der EÜR und der Rückfall unten fände nur noch 1890
+  if (herkunft === "pauschale" || herkunft === "pauschaleArbeitszimmer") {
+    const aufwand = zeilen.find((z) => {
+      const zuordnung = euerZuordnung(kontenrahmen, z.account);
+      return zuordnung?.startsWith("pauschale:") || zuordnung?.startsWith("ausgabe:");
+    });
+    if (aufwand) return aufwand.account;
+  }
   const zahlung = zeilen.find((z) => {
     const zuordnung = euerZuordnung(kontenrahmen, z.account);
     return zuordnung === "personal" || zuordnung === "ustZahlung";

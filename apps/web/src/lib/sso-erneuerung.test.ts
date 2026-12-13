@@ -64,10 +64,10 @@ describe("SSO-Transport", () => {
     expect(base).toHaveBeenCalledTimes(1);
   });
 
-  it("behandelt eine allgemeine 401 als unbekannten Ausgang und wiederholt nicht", async () => {
+  it.each(["POST", "PUT"])("behandelt eine allgemeine 401 auf %s als unbekannten Ausgang und wiederholt nicht", async (method) => {
     const base = vi.fn<typeof fetch>().mockResolvedValue(new Response("allgemein", { status: 401 }));
     const renew = renewal();
-    await expect(createSsoFetch(base, renew)(URL, INIT)).rejects.toThrow(UNKLARES_ERGEBNIS);
+    await expect(createSsoFetch(base, renew)(URL, { ...INIT, method })).rejects.toThrow(UNKLARES_ERGEBNIS);
     expect(base).toHaveBeenCalledTimes(1);
     expect(renew).not.toHaveBeenCalled();
   });

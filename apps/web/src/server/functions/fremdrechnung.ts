@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
-import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
+import { kleinunternehmerStand as kleinunternehmerAenderungen, listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
 import { assertOutgoingOpen, markOutgoingAdopted, outgoingEntry } from "../modules/belege/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import {
@@ -40,6 +40,8 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
       customers: await listContactChoices("kunde"),
       /** Bestimmt, welche Steuerbehandlungen das Formular anbietet */
       kleinunternehmer: (await loadCompany()).kleinunternehmer,
+      /** Nach dem Wechsel zur Regelbesteuerung: § 19 für eine Leistung aus der Kleinunternehmerzeit (#2014) */
+      kleinunternehmerStand: await kleinunternehmerAenderungen(),
     };
   });
 

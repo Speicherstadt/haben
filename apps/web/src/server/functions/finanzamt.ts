@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { loadCompany } from "../modules/stammdaten/index.ts";
-import { elsterClient, elsterMode } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import { env } from "../env.ts";
 import {
   bankChangeIssues,
@@ -25,7 +25,6 @@ import {
   pendingConfirmations,
 } from "../modules/finanzamt/index.ts";
 import { today } from "../today.ts";
-import { loadActiveCertificate } from "../modules/elster/index.ts";
 import { ownAccounts } from "../modules/bank/index.ts";
 
 export const getFinanzamt = createServerFn({ method: "GET" })
@@ -71,31 +70,59 @@ export const getFinanzamt = createServerFn({ method: "GET" })
 export const sendFinanzamtMessage = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(messageSchema.and(z.object({ kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional() })))
-  .handler(async ({ data, context }) => {
+  .handler(({ data, context }) => {
     // sendMessage liest die Nachricht selbst mit messageSchema; kind und pin fallen dabei weg
-    const { kind, pin } = data;
-    const result = await sendMessage(context.user.id, data, elsterClient(), { kind, pin, herstellerId: env().ELSTER_HERSTELLER_ID });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+    const { kind, pin, ...nachricht } = data;
+    return starteAuftrag({
+      schluessel: `nachricht.${JSON.stringify(nachricht)}`,
+      vorgang: kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await sendMessage(context.user.id, data, elsterClient(), { kind, pin, herstellerId: env().ELSTER_HERSTELLER_ID });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    });
   });
 
 export const sendFinanzamtBankChange = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(bankChangeSchema.extend({ kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional() }))
-  .handler(async ({ data, context }) => {
+  .handler(({ data, context }) => {
     const { kind, pin, ...input } = data;
-    const result = await sendBankChange(context.user.id, input, elsterClient(), { kind, pin, herstellerId: env().ELSTER_HERSTELLER_ID });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+    return starteAuftrag({
+      schluessel: `bankverbindung.${JSON.stringify(input)}`,
+      vorgang: kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await sendBankChange(context.user.id, input, elsterClient(), { kind, pin, herstellerId: env().ELSTER_HERSTELLER_ID });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    });
   });
 
 export const fetchFinanzamtPostfach = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ kind: z.enum(["test", "send"]), pin: z.string().min(1).max(64) }))
-  .handler(({ data, context }) => fetchPostfach(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }));
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `postfach.${data.kind}`,
+      vorgang: "fetch",
+      actor: context.user.id,
+      arbeit: () => fetchPostfach(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID }),
+    }),
+  );
 
 export const enablePostfachAutoFetch = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ pin: z.string().min(1).max(64) }))
-  .handler(({ data, context }) => enableAutoFetch(context.user.id, elsterClient(), data.pin, env().ELSTER_HERSTELLER_ID));
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: "postfach.auto",
+      vorgang: "fetch",
+      actor: context.user.id,
+      arbeit: () => enableAutoFetch(context.user.id, elsterClient(), data.pin, env().ELSTER_HERSTELLER_ID),
+    }),
+  );
 
 export const disablePostfachAutoFetch = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

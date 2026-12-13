@@ -130,6 +130,26 @@ describe("ebilanzPosition", () => {
  * Auffangposition. Kfz-Leasing ist Leasing beweglicher Wirtschaftsgüter, nicht Fuhrpark (label-guidance-de: Fuhrpark
  * „ohne Abschreibungen, Zinsen und Leasingkosten“, Leasing beweglich „Inkl. Aufwendungen für Kfz-Leasing“).
  */
+describe("ebilanzPosition: häusliches Arbeitszimmer (#2391)", () => {
+  const OC = "is.netIncome.regular.operatingTC.otherCost";
+
+  // Die Jahrespauschale hat keinen Vermieter, und bei Eigentum sind die ersetzten Aufwendungen AfA und Schuldzinsen.
+  // leaseFix.other behauptete "Miete an Dritte"; DATEV ordnet 4287 und 4280 otherOrdinary zu.
+  it.each([
+    ["SKR03", "4288"],
+    ["SKR04", "6348"],
+  ] as const)("%s: das Konto der Kategorie liegt bei otherOrdinary, nicht bei der Miete", (kontenrahmen, konto) => {
+    expect(ebilanzPosition(kontenrahmen, konto, -126_000)).toBe(`${OC}.otherOrdinary`);
+  });
+
+  it("die Position ist ein Blatt im Teilbaum der sonstigen Aufwendungen", () => {
+    const position = ebilanzPosition("SKR03", "4288", -126_000)!;
+    expect(position.startsWith(`${OC}.`)).toBe(true);
+    expect(position).not.toContain("leaseFix");
+    expect(position).not.toContain("misc");
+  });
+});
+
 describe("ebilanzPosition: Miete, Pacht, Leasing und Zinsen", () => {
   const OC = "is.netIncome.regular.operatingTC.otherCost";
   const LEASING_BEWEGLICH = `${OC}.leasingAll.moveable.other`;

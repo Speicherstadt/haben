@@ -38,21 +38,23 @@ export const OHNE_UMSATZSTAND: UmsatzStand = () => {
 /**
  * Rückfrage anhand des vereinnahmten Umsatzes und des Netto-Rechnungsbetrags. Den Umsatz rechnet `auswertungen` aus der
  * EÜR des Journals, die selbst `rechnungen` braucht (#1108); wer festschreibt, übergibt deshalb `umsatzStand`
- * (`kleinunternehmerStand`), statt dass `rechnungen` ihn importiert.
+ * (`kleinunternehmerStand`), statt dass `rechnungen` ihn importiert. Ist die Firma heute regelbesteuert, entfällt die
+ * Rückfrage: Eine Rechnung nach § 19 rechnet dann eine Leistung aus einem Jahr vor dem Wechsel ab (#2014,
+ * `kleinunternehmerFuerLeistungstag`; geprüft vor diesem Aufruf).
  */
 export async function pruefeUmsatzgrenze(
   tx: Tx,
   invoice: Pick<Invoice, "kind" | "issueDate" | "taxTreatment">,
   rechnung: number,
-  foundedOn: string | null,
+  firma: { foundedOn: string | null; kleinunternehmer: boolean },
   umsatzStand: UmsatzStand,
   bestaetigt?: UmsatzgrenzeBestaetigung,
 ): Promise<void> {
-  if (invoice.kind !== "rechnung" || invoice.taxTreatment !== "kleinunternehmer" || rechnung <= 0) return;
+  if (invoice.kind !== "rechnung" || invoice.taxTreatment !== "kleinunternehmer" || rechnung <= 0 || !firma.kleinunternehmer) return;
   const heute = today();
   if (invoice.issueDate > `${heute.slice(0, 4)}-12-31`) return;
 
-  const { aktuell, vorjahr, jahresgrenze, vorjahresgrenzeUeberschritten } = await umsatzStand(heute, foundedOn, tx);
+  const { aktuell, vorjahr, jahresgrenze, vorjahresgrenzeUeberschritten } = await umsatzStand(heute, firma.foundedOn, tx);
   if (!vorjahresgrenzeUeberschritten && aktuell.netto + rechnung <= jahresgrenze) return;
   const vorjahresumsatz = vorjahresgrenzeUeberschritten ? vorjahr.netto : undefined;
   if (

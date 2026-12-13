@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { openAsBlob, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { zipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -90,6 +91,7 @@ const jahr = (erzeugt?: string) => [
   },
 ];
 const BUCHUNGEN = 13;
+const alsDateien = (dateien: { bytes: Uint8Array; filename: string }[]) => dateien.map((datei) => new File([new Uint8Array(datei.bytes)], datei.filename));
 
 // EXTF_GP_Stamm_*.csv aus dem sevDesk-Export, anonymisiert: Formatkategorie 16 „Debitoren/Kreditoren“
 const gpStamm = new Uint8Array(
@@ -119,10 +121,18 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
     await sql?.end();
   });
 
-  it("übernimmt alle Stapel eines Jahres, auch wenn sich ihre Zeiträume überschneiden, in jeder Reihenfolge", async () => {
+  it("übernimmt alle Stapel eines Jahres in jeder Reihenfolge aus dateibasierten Originalen", async () => {
     const satz = jahr();
     // Rückwärts: der Abschluss- und der Anlagenstapel über das ganze Jahr zuerst
-    const ergebnis = await uploads.archiveUploads(actor, [...satz].reverse(), optionen);
+    const auswahl = [...satz].reverse();
+    const eingabe = await Promise.all(
+      auswahl.map(async (datei) => {
+        const pfad = join(process.env.DOCUMENTS_DIR!, datei.filename);
+        writeFileSync(pfad, datei.bytes);
+        return new File([await openAsBlob(pfad)], datei.filename);
+      }),
+    );
+    const ergebnis = await uploads.archiveUploads(actor, eingabe, optionen);
     expect(ergebnis.filter((r) => r.error)).toEqual([]);
     expect(ergebnis.map((r) => [r.filename, r.bookings])).toEqual(
       [...satz].reverse().map((d) => [d.filename, d.filename.includes("EB") || d.filename.includes("SV") || d.filename.includes("RE_") ? 2 : 1]),
@@ -131,6 +141,27 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
       satz.map((d) => ["datev", 2025, d.filename]).sort((a, b) => String(a[2]).localeCompare(String(b[2]))),
     );
     expect(await buchungen()).toBe(BUCHUNGEN);
+    for (const row of await archive.listArchiveFiles()) {
+      const original = satz.find((datei) => datei.filename === row.filename)!;
+      expect(row.size).toBe(original.bytes.byteLength);
+      expect(row.mimeType).toBe("text/csv");
+      expect(new Uint8Array((await archive.loadArchiveFile(row.id))!.bytes)).toEqual(original.bytes);
+    }
+  });
+
+  it("übernimmt keine Datei, deren Inhalt sich nach dem Prüfen verändert hat", async () => {
+    const store = await import("./archive-store.ts");
+    const datei = jahr()[0]!;
+    const pfad = join(process.env.DOCUMENTS_DIR!, datei.filename);
+    writeFileSync(pfad, datei.bytes);
+    const item = store.prepareArchiveFile({ ...datei, ...optionen });
+    item.bytes = new File([await openAsBlob(pfad)], datei.filename);
+    const veraendert = new Uint8Array(datei.bytes);
+    veraendert[veraendert.length - 1] = veraendert[veraendert.length - 1]! ^ 1;
+    writeFileSync(pfad, veraendert);
+    await expect(store.addArchiveFiles(actor, [item])).rejects.toThrow("nach dem Prüfen verändert");
+    expect(await dateien()).toEqual([]);
+    expect(await buchungen()).toBe(0);
   });
 
   it("packt die ZIP der Kanzlei aus, auch mit Ordner, und legt jeden Stapel einzeln ab", async () => {
@@ -140,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
       "__MACOSX/Beispiel GmbH Fibu 2025/._DTVF_Buchungsstapel_EB_2025.csv": new Uint8Array([0, 5, 22, 7]),
     });
     // Art und Jahr aus dem Formular gelten für die Stapel darin nicht
-    const ergebnis = await uploads.archiveUploads(actor, [{ filename: "Beispiel GmbH Fibu 2025.zip", bytes: zip }], {
+    const ergebnis = await uploads.archiveUploads(actor, [new File([zip], "Beispiel GmbH Fibu 2025.zip")], {
       kind: "sonstiges",
       year: 2024,
       note: "",
@@ -160,7 +191,7 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
   it("legt einen anderen DATEV-Export aus der ZIP als Sonstiges mit dem Jahr der Stapel ab", async () => {
     const [eb] = jahr();
     const zip = zipSync({ [eb!.filename]: eb!.bytes, "EXTF_GP_Stamm.csv": gpStamm });
-    const ergebnis = await uploads.archiveUploads(actor, [{ filename: "kanzlei.zip", bytes: zip }], optionen);
+    const ergebnis = await uploads.archiveUploads(actor, [new File([zip], "kanzlei.zip")], optionen);
     expect(ergebnis.filter((r) => r.error)).toEqual([]);
     expect((await dateien()).map((f) => [f.kind, f.year, f.filename])).toEqual([
       ["datev", 2025, eb!.filename],
@@ -171,15 +202,15 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
   it("legt eine ZIP mit anderen Dateien wie bisher als eine Datei ab", async () => {
     const [eb] = jahr();
     const zip = zipSync({ [eb!.filename]: eb!.bytes, "liesmich.txt": new TextEncoder().encode("Export") });
-    const ergebnis = await uploads.archiveUploads(actor, [{ filename: "export.zip", bytes: zip }], { kind: "sonstiges", year: 2025, note: "" });
+    const ergebnis = await uploads.archiveUploads(actor, [new File([zip], "export.zip")], { kind: "sonstiges", year: 2025, note: "" });
     expect(ergebnis).toEqual([{ filename: "export.zip", bookings: 0, warnings: [] }]);
     expect((await dateien()).map((f) => [f.kind, f.filename])).toEqual([["sonstiges", "export.zip"]]);
     expect(await buchungen()).toBe(0);
   });
 
   it("lehnt denselben Satz noch einmal ab, auch mit neuem Kopf, und übernimmt nichts davon", async () => {
-    await uploads.archiveUploads(actor, jahr(), optionen);
-    const nochmal = await uploads.archiveUploads(actor, jahr("20260301090000000"), optionen);
+    await uploads.archiveUploads(actor, alsDateien(jahr()), optionen);
+    const nochmal = await uploads.archiveUploads(actor, alsDateien(jahr("20260301090000000")), optionen);
     expect(nochmal.filter((r) => r.error)).toHaveLength(9);
     expect(nochmal.find((r) => r.filename === "DTVF_Buchungsstapel_LO_2025_02.csv")?.error).toMatch(/überschneidet sich mit/);
     expect(nochmal.at(-1)).toEqual({
@@ -192,8 +223,8 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
 
   it("prüft gegen das Archiv weiter die Zeiträume: ein später Stapel mit einem nachgebuchten Beleg wird abgelehnt", async () => {
     const [eb, januar, lohnJanuar, februar] = jahr();
-    await uploads.archiveUploads(actor, [eb!, januar!, lohnJanuar!], optionen);
-    const ergebnis = await uploads.archiveUploads(actor, [februar!], optionen);
+    await uploads.archiveUploads(actor, alsDateien([eb!, januar!, lohnJanuar!]), optionen);
+    const ergebnis = await uploads.archiveUploads(actor, alsDateien([februar!]), optionen);
     expect(ergebnis).toEqual([
       {
         filename: februar!.filename,
@@ -208,7 +239,7 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
       [kopf("SV", "20250401", "20250430"), SPALTEN, `-10,00;"S";"EUR";;;;1400;8400;"";0504;"RE-4";"";;"Negativ"`].join("\r\n"),
     );
     const satz = [...jahr(), { filename: "DTVF_Buchungsstapel_SV_2025_04.csv", bytes: kaputt }];
-    const ergebnis = await uploads.archiveUploads(actor, satz, optionen);
+    const ergebnis = await uploads.archiveUploads(actor, alsDateien(satz), optionen);
     expect(ergebnis.map((r) => r.filename)).toEqual(["DTVF_Buchungsstapel_SV_2025_04.csv", ""]);
     expect(ergebnis[0]!.error).toMatch(/^DTVF_Buchungsstapel_SV_2025_04\.csv: /);
     expect(ergebnis[1]!.error).toBe("Keine Datei übernommen: Haben übernimmt einen Upload nur ganz, und 1 von 9 Dateien wurde abgelehnt.");
@@ -221,10 +252,7 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
     await archive.addArchiveFile(actor, { bytes: auszug, filename: "auszug-januar.pdf", kind: "kontoauszug", year: 2025 });
     const ergebnis = await uploads.archiveUploads(
       actor,
-      [
-        { filename: "auszug-februar.pdf", bytes: new TextEncoder().encode("%PDF-1.4 Kontoauszug Februar") },
-        { filename: "auszug-januar-kopie.pdf", bytes: auszug },
-      ],
+      [new File(["%PDF-1.4 Kontoauszug Februar"], "auszug-februar.pdf"), new File([auszug], "auszug-januar-kopie.pdf")],
       { kind: "kontoauszug", year: 2025, note: "" },
     );
     expect(ergebnis).toEqual([
@@ -237,7 +265,7 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
   it("lehnt zwei Stapel mit derselben Buchung in einem Upload ab: derselbe Export zweimal", async () => {
     const [, januar] = jahr();
     const neuExportiert = { filename: "DTVF_Buchungsstapel_SV_2025_01 (1).csv", bytes: jahr("20260301090000000")[1]!.bytes };
-    const ergebnis = await uploads.archiveUploads(actor, [januar!, neuExportiert], optionen);
+    const ergebnis = await uploads.archiveUploads(actor, alsDateien([januar!, neuExportiert]), optionen);
     expect(ergebnis).toEqual([
       {
         filename: neuExportiert.filename,
@@ -250,7 +278,7 @@ describe.skipIf(!testDatabaseUrl)("Archiv: ein Jahr aus der Kanzlei in einem Upl
 
   it("lehnt dieselbe Datei zweimal in einem Upload ab", async () => {
     const [eb] = jahr();
-    const ergebnis = await uploads.archiveUploads(actor, [eb!, { filename: "kopie.csv", bytes: eb!.bytes }], optionen);
+    const ergebnis = await uploads.archiveUploads(actor, alsDateien([eb!, { filename: "kopie.csv", bytes: eb!.bytes }]), optionen);
     expect(ergebnis[0]).toEqual({ filename: "kopie.csv", error: `kopie.csv: dieselbe Datei wie ${eb!.filename} in diesem Upload.` });
     expect(await dateien()).toEqual([]);
   });

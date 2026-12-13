@@ -8,6 +8,7 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { removeEnableBanking, saveEnableBanking, type getEnableBankingSettings } from "../server/functions/bank.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getEnableBankingSettings>>;
 
@@ -49,7 +50,7 @@ export function EnableBankingCard({ data }: { data: Data }) {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} onChange={onKeyChosen} aria-labelledby="enablebanking-heading">
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} onChange={onKeyChosen} aria-labelledby="enablebanking-heading">
       <h2 id="enablebanking-heading">Automatischer Kontoabruf</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Mit einer Anwendung bei{" "}

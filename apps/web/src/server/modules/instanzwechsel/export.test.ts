@@ -40,7 +40,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
         taxpayer, mcp_enabled, elster_datenschutz_at, calendar_token_hash, firmendaten_gespeichert_at)
       values (1, 'Muster Design', 'Leipzig', '231/815/08150', 'DE02120300000000202051', 'SKR04', 'RE-{JJJJ}-{NNNN}', 'K-{NNNN}', 42,
         ${JSON.stringify({ a: { vorname: "Erika", name: "Mustermann" } })}::jsonb, true, now(), 'hash-des-kalender-abos', now())`;
-    await sql`insert into einrichtung(id, ausgeblendete_bereiche) values (1, ${JSON.stringify(["lohn"])}::jsonb)`;
+    await sql`insert into einrichtung(id, ausgeblendete_bereiche) values (1, ${JSON.stringify(["personal"])}::jsonb)`;
     await sql`insert into mail_settings(id, transport, host, port, secure, username, ciphertext, from_address, from_name, reply_to, reminder_to, templates)
       values (1, 'smtp', 'smtp.example.org', 587, false, 'versand@example.org', ${Buffer.from("geheimes-passwort")}, 'rechnung@example.org',
         'Muster Design', 'antworten@example.org', 'erika@example.org', ${JSON.stringify({ rechnung: { betreff: "Rechnung {nummer}", text: "Hallo {name}" } })}::jsonb)`;
@@ -87,7 +87,8 @@ describe.skipIf(!testDatabaseUrl)("Export der Einstellungen (Postgres)", () => {
     for (const feld of ["mcpEnabled", "elsterDatenschutzAt", "calendarTokenHash", "id"]) expect(export_.company).not.toHaveProperty(feld);
     // Nur damit der Import weiß, ob die Firmendaten bewusst gespeichert waren
     expect(export_.company.companySavedAt).toEqual(expect.any(String));
-    expect(export_.einrichtung.ausgeblendeteBereiche).toEqual(["lohn"]);
+    // Die Frage eines älteren Stands geht als ihre Menüpunkte hinaus
+    expect(export_.einrichtung.ausgeblendeteBereiche).toEqual(["/lohn", "/sv-meldeportal"]);
 
     expect(export_.mail).toEqual({
       fromAddress: "rechnung@example.org",

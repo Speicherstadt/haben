@@ -19,7 +19,7 @@
   stack(spacing: 4.5mm, ..spalten, ..if legal != none { (text(size: 6.6pt, legal.split(" · ").map(z => einpassen(z, spalte-breite)).join(linebreak())),) })
 }
 
-#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm, ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, zusammen(m.value))))))
+#let randdaten = box(width: spalte-breite, stack(spacing: 3.6mm, ..d.meta.map(m => stack(spacing: 1.3mm, gesperrt(m.label), text(font: serif, size: 10.5pt, context umbrechbar(zusammen(m.value), spalte-breite))))))
 
 #set document(title: d.docTitle, author: d.author)
 #set text(font: font.regular, size: 9pt, fill: ink, lang: "de", region: "de", number-type: "lining", number-width: "tabular")
@@ -79,13 +79,13 @@
       let parts = ()
       let tag = l.at("kindLabel", default: none)
       let item = l.at("itemNumber", default: "")
-      if tag != none { parts.push(gesperrt(tag, farbe: muted)) }
-      if itemNumbers and item != "" { parts.push(gesperrt(cols.at("itemNumber", default: "Art.-Nr.") + " " + item)) }
-      parts.push(l.description)
+      if tag != none { parts.push(gesperrt(zellentext(tag), farbe: muted)) }
+      if itemNumbers and item != "" { parts.push(gesperrt(zellentext(cols.at("itemNumber", default: "Art.-Nr.") + " " + item))) }
+      parts.push(zellentext(l.description))
       let detail = l.at("detail", default: none)
-      if detail != none { parts.push(text(size: 8pt, fill: muted, textbloecke(l.detailBlocks, formatted))) }
+      if detail != none { parts.push(text(size: 8pt, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
       let discount = l.at("discount", default: none)
-      if discount != none { parts.push(text(size: 8pt, fill: muted, discount)) }
+      if discount != none { parts.push(text(size: 8pt, fill: muted, zellentext(discount))) }
       let desc = stack(spacing: 1.2mm, ..parts)
       let zeile = angebots-zeile(l, if noPrices { (desc, l.quantity) } else if hideVat { (desc, l.quantity, l.unitPrice, l.net) } else { (desc, l.quantity, l.unitPrice, l.rate, l.net) }, muted, d.labels.at("notInTotal", default: none), beschreibung: 0, betrag: if noPrices { none } else { auto })
       gegliedert(l, zeile, n, ueber: body => medium(text(fill: accent, body)), summe: medium)

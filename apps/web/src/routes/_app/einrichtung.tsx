@@ -7,6 +7,7 @@ import { BereichFragen, StartFrage, UnternehmenFragen } from "../../components/E
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { type Antworten, antwortenAus, erneutDurchgehen, mitBereich, rueckfrageAenderungen, steuerangabenNach } from "../../lib/einrichtung.ts";
 import { useAction } from "../../lib/use-action.ts";
+import { feldMitEigenemFehler } from "../../lib/use-submit-check.ts";
 import { getEinrichtung, saveEinrichtung } from "../../server/functions/einrichtung.ts";
 
 export const Route = createFileRoute("/_app/einrichtung")({
@@ -66,6 +67,9 @@ function EinrichtungPage() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Ein getippter Text, der kein Datum ist, meldet sich am Feld; Weiter nähme sonst den Wert davor mit
+    const eigenerFehler = feldMitEigenemFehler(event.currentTarget);
+    if (eigenerFehler) return eigenerFehler.focus();
     if (!letzter) return wechseln(schritt + 1);
     if (geaendert.length > 0) return setRueckfrage(true);
     speichern();
@@ -79,7 +83,7 @@ function EinrichtungPage() {
           <h1>{erneut ? "Fragen zur Einrichtung" : "Haben einrichten"}</h1>
         </div>
       </div>
-      <form className="card form-card form-narrow einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
+      <form className="card form-card einrichtung" onSubmit={onSubmit} aria-labelledby="einrichtung-schritt" noValidate>
         <div className="form-card-head">
           <div className="small muted">
             Schritt {schritt + 1} von {SCHRITTE.length}

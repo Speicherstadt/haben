@@ -1,4 +1,5 @@
 import { formatEuro, umsatzgrenzeNahe } from "@haben/core";
+import { Link } from "@tanstack/react-router";
 import type { kleinunternehmerStand } from "../server/modules/auswertungen/index.ts";
 
 export function KleinunternehmerHinweise({ stand }: { stand: Awaited<ReturnType<typeof kleinunternehmerStand>> }) {
@@ -14,7 +15,12 @@ export function KleinunternehmerHinweise({ stand }: { stand: Awaited<ReturnType<
           {vorjahresgrenzeUeberschritten && (
             <li>
               {jahr - 1} laut Buchungen vereinnahmt: {formatEuro(vorjahr.netto)}. Lag dein Gesamtumsatz im Vorjahr über {formatEuro(vorjahresgrenze)}, entfällt
-              die Kleinunternehmerregelung ab dem 1. Januar {jahr}.
+              die Kleinunternehmerregelung ab dem 1. Januar {jahr}. Dann nimm in den{" "}
+              <Link to="/einstellungen" search={{ bereich: "firma" }} hash="company-tax">
+                Firmendaten
+              </Link>{" "}
+              den Haken „Kleinunternehmer nach § 19 UStG“ heraus und trage bei „Regelbesteuerung ab“ den 1. Januar {jahr} ein. Das geht nur, solange ab dem 1.
+              Januar {jahr} nichts gebucht, festgeschrieben oder gemeldet ist.
             </li>
           )}
           {(naheAktuell || naheFolgejahr) && (

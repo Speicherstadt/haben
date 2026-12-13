@@ -120,6 +120,7 @@ export {
   type ImportedCashEntry,
 } from "./cash.ts";
 export { createLoan, DarlehenError, darlehenZahlungen, listLoans, loanSchema } from "./darlehen.ts";
+export { type OffeneUeberzahlung, offeneUeberzahlungen } from "./ueberzahlung.ts";
 export {
   searchBank,
   type BankTransactionHit,

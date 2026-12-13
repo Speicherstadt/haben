@@ -18,12 +18,12 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
 
   it("folgt den Bereichen und Bedingungen der Navigation, „Rechnungen schreiben“ eigens", () => {
     const ohne = (ausgeblendet: string[]) => titel(sichtbareAktionen({ ...inhaber, ausgeblendet }));
-    expect(ohne(["angebote"])).not.toContain("Neues Angebot");
-    expect(ohne(["personal"])).not.toContain("Mitarbeiter anlegen");
-    expect(ohne(["artikel"])).not.toContain("Neuer Artikel");
-    expect(ohne(["textbausteine"])).not.toContain("Neuer Textbaustein");
-    expect(ohne(["zeiteintraege"])).not.toContain("Neuer Zeiteintrag");
-    expect(ohne(["anlagen"])).not.toContain("Anlage übernehmen");
+    expect(ohne(["/angebote"])).not.toContain("Neues Angebot");
+    expect(ohne(["/lohn"])).not.toContain("Mitarbeiter anlegen");
+    expect(ohne(["/artikel"])).not.toContain("Neuer Artikel");
+    expect(ohne(["/textbausteine"])).not.toContain("Neuer Textbaustein");
+    expect(ohne(["/leistungen"])).not.toContain("Neuer Zeiteintrag");
+    expect(ohne(["/anlagen"])).not.toContain("Anlage übernehmen");
     // Ohne eigenen Menüpunkt: Die Seite Rechnungen bleibt, nur das Schreiben fällt weg
     expect(ohne(["rechnungserstellung"])).not.toContain("Neue Rechnung");
     // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung.md)

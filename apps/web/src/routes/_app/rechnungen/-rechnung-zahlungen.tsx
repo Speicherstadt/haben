@@ -13,6 +13,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 
 const appRoute = getRouteApi("/_app");
 
@@ -228,7 +229,7 @@ function RestAusbuchen({
             )}
           </Field>
           <Field label="Datum" error={pruefung.error("datum")}>
-            {(control) => <input {...control} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={date} onChange={(wert) => setDate(wert)} required />}
           </Field>
           <Field label="Betrag" error={pruefung.error("betrag")}>
             {(control) => <input {...control} className="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}

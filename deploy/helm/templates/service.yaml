@@ -79,9 +79,10 @@ spec:
                 value: same-origin
               - name: X-Frame-Options
                 value: SAMEORIGIN
-      # Eine Übermittlung an ELSTER wartet in der Anfrage auf ERiC (https://haben.app/installation.html#eigener-reverse-proxy)
+      # Wie nginx und Apache von sich aus; ohne Angabe gilt die Vorgabe der Gateway-Implementierung, bei Envoy 15 Sekunden
+      # bis zur ganzen Antwort (https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts)
       timeouts:
-        request: 300s
+        request: 60s
       backendRefs:
         - name: {{ include "haben.fullname" . }}
           port: 3000

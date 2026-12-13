@@ -33,7 +33,8 @@ describe("DatumFeld", () => {
 
     const leer = renderToStaticMarkup(createElement(DatumFeld, { value: "", onChange: () => {} }));
     expect(leer).not.toContain("Datum leeren");
-    expect(leer).not.toContain("<button");
+    expect(leer.match(/<button/g)).toHaveLength(1);
+    expect(leer).toContain('aria-label="Kalender öffnen"');
 
     const pflicht = renderToStaticMarkup(createElement(DatumFeld, { value: "2026-12-01", required: true, onChange: () => {} }));
     expect(pflicht).not.toContain("Datum leeren");
@@ -48,16 +49,13 @@ describe("DatumFeld", () => {
     expect(schreibgeschuetzt).toMatch(/<input[^>]*\sreadonly=""/);
   });
 
-  it("nimmt Grenzen, name und aria-label vom Aufrufenden mit", () => {
+  it("zeigt das Datum deutsch und schickt es mit name als JJJJ-MM-TT", () => {
     const html = renderToStaticMarkup(
       createElement(DatumFeld, { value: "2026-12-01", name: "datum", min: "2026-01-01", max: "2026-12-31", "aria-label": "Leistung von", onChange: () => {} }),
     );
-    expect(html).toContain('type="date"');
-    expect(html).toContain('value="2026-12-01"');
-    expect(html).toContain('name="datum"');
-    expect(html).toContain('min="2026-01-01"');
-    expect(html).toContain('max="2026-12-31"');
-    expect(html).toContain('aria-label="Leistung von"');
+    expect(html).not.toContain('type="date"');
+    expect(html).toMatch(/<input type="hidden" name="datum" value="2026-12-01"\/>/);
+    expect(html).toMatch(/<input[^>]*aria-label="Leistung von"[^>]*value="01.12.2026"|<input[^>]*value="01.12.2026"[^>]*aria-label="Leistung von"/);
   });
 
   it("gibt ein unkontrolliertes Feld mit defaultValue wieder", () => {

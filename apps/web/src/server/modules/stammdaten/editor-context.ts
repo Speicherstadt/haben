@@ -9,6 +9,7 @@ import { letterIssues, loadCompany, sellerIssues } from "./company.ts";
 import { contactPersonOptions } from "./contact-persons.ts";
 import { listContacts } from "./contacts.ts";
 import { contactsLastUsed } from "./contact-choices.ts";
+import { kleinunternehmerStand } from "./kleinunternehmer-verlauf.ts";
 import { loadDesign } from "./letterhead.ts";
 import { logoInfo } from "./logo.ts";
 import { mandateOptions } from "./sepa-mandate.ts";
@@ -17,7 +18,7 @@ import { listUnits } from "./units.ts";
 
 /** Gemeinsame Daten für den Rechnungs- und den Angebotseditor, mit der letzten vergebenen Nummer je Jahr */
 export async function editorContext(kind: "rechnung" | "angebot") {
-  const [company, counters, contacts, lastUsed, articles, textBlocks, logo, background, design, mandates, contactPersons, units, bankverbindungen] =
+  const [company, counters, contacts, lastUsed, articles, textBlocks, logo, background, design, mandates, contactPersons, units, bankverbindungen, kuStand] =
     await Promise.all([
       loadCompany(),
       kind === "rechnung" ? db.select().from(schema.invoiceNumberCounters) : db.select().from(schema.quoteNumberCounters),
@@ -32,6 +33,7 @@ export async function editorContext(kind: "rechnung" | "angebot") {
       contactPersonOptions(),
       listUnits(),
       listBankverbindungen(),
+      kind === "rechnung" ? kleinunternehmerStand() : Promise.resolve(undefined),
     ]);
   const { name, strasse, plz, ort, email, telefon, steuernummer, ustId, iban, bic, bank, kontoinhaber } = company;
   return {
@@ -83,6 +85,8 @@ export async function editorContext(kind: "rechnung" | "angebot") {
     letterIssues: letterIssues(company),
     bundesland: company.bundesland,
     kleinunternehmer: company.kleinunternehmer,
+    /** Verlauf für § 19 nach dem Wechsel zur Regelbesteuerung (#2014): Der Editor prüft den Leistungstag wie der Server */
+    kleinunternehmerStand: kuStand,
     tageskurs: company.tageskurs,
     /** Skonto-Vorgabe für Kunden ohne eigenes */
     companySkonto: company.skonto,

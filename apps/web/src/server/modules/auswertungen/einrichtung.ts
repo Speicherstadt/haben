@@ -1,7 +1,7 @@
 import { frequencyAt, privatZulaessig } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { BEREICH_IDS } from "../../../lib/bereiche.ts";
+import { ausblendungLesen, ausblendungNachAntworten, BEREICH_IDS } from "../../../lib/bereiche.ts";
 import { type Antworten, offeneFragen, SELBSTAENDIG, type Selbstaendig, type Stand, type Steuerangaben, steuerangabenNach } from "../../../lib/einrichtung.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -50,7 +50,7 @@ async function standIn(today: string, q: Db | Tx): Promise<Stand> {
     // Firmendaten, wie bei fragenFehlen
     firmendatenGespeichert: company.companySavedAt !== null || company.name.trim() !== "",
     einrichtungOffen: einrichtung?.offen ?? [],
-    ausgeblendet: einrichtung?.ausgeblendeteBereiche ?? [],
+    ausgeblendet: ausblendungLesen(einrichtung?.ausgeblendeteBereiche ?? []),
     hatMitarbeiter: await hasEmployees(q),
   };
 }
@@ -87,8 +87,7 @@ export async function einrichtungSpeichern(actor: string, antworten: Antworten, 
         .where(eq(schema.company.id, 1));
     }
     await setEinrichtung(tx, {
-      // Nur „nein“ blendet aus; „ja“ und „weiß ich noch nicht“ zeigen den Bereich
-      ausgeblendeteBereiche: BEREICH_IDS.filter((id) => antworten.bereiche[id] === false).sort(),
+      ausgeblendeteBereiche: ausblendungNachAntworten(stand.ausgeblendet, antworten.bereiche),
       fragenAt: new Date(),
       offen: offeneFragen(antworten),
     });

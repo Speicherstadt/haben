@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { elsterClient, elsterMode, loadActiveCertificate } from "../modules/elster/index.ts";
+import { elsterClient, elsterMode, loadActiveCertificate, starteAuftrag } from "../modules/elster/index.ts";
 import {
   bestaetigeZmNummern,
   submitZm,
@@ -50,10 +50,17 @@ export const getZm = createServerFn({ method: "GET" })
 export const submitZmMeldung = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ period: quarterSchema, kind: z.enum(["validate", "test", "send"]), pin: z.string().max(64).optional() }))
-  .handler(async ({ data, context }) => {
-    const result = await submitZm(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID });
-    return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
-  });
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `zm.${JSON.stringify(data.period)}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitZm(context.user.id, elsterClient(), { ...data, herstellerId: env().ELSTER_HERSTELLER_ID });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
 
 /** Gemeldete USt-IdNrn. des Quartals beim BZSt bestätigen, die keine frische gültige Antwort haben (#1385) */
 export const bestaetigeZmNummernFn = createServerFn({ method: "POST" })

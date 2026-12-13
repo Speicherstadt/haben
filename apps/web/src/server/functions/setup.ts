@@ -6,6 +6,7 @@ import { listCustomPages } from "../modules/eigene-seiten/index.ts";
 import { firmaInNavigation, navMark } from "../../lib/navigation.ts";
 import { hasEmployees } from "../modules/lohn/index.ts";
 import { type Company, loadCompany, loadEinrichtung, logoInfo } from "../modules/stammdaten/index.ts";
+import { ausblendungLesen } from "../../lib/bereiche.ts";
 import { fragenFehlen, type OffeneFrage } from "../../lib/einrichtung.ts";
 import { betreiberAngaben, env } from "../env.ts";
 import { andereFirmen } from "../../lib/firmen.ts";
@@ -31,7 +32,7 @@ function einrichtungFuerNavigation(
     firmendatenGespeichert: company.companySavedAt !== null,
     firmenname: company.name,
   });
-  return { ausgeblendet: einrichtung?.ausgeblendeteBereiche ?? [], einrichtung: { fehlt, offen: einrichtung?.offen ?? [] } };
+  return { ausgeblendet: ausblendungLesen(einrichtung?.ausgeblendeteBereiche ?? []), einrichtung: { fehlt, offen: einrichtung?.offen ?? [] } };
 }
 
 /** Öffentlich: Betriebsart, ob Haben schon eingerichtet ist und ob jemand angemeldet ist. */

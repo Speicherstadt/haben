@@ -63,6 +63,7 @@ function NewInvoicePage() {
       corrects={null}
       bundesland={data.bundesland}
       kleinunternehmer={data.kleinunternehmer}
+      kleinunternehmerStand={data.kleinunternehmerStand}
       companySkonto={data.companySkonto}
       articles={data.articles}
       units={data.units}

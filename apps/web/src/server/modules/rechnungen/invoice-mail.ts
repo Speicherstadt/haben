@@ -4,6 +4,7 @@ import {
   formatPercent,
   invoiceTemplateKind,
   joinEmails,
+  type MAIL_PLACEHOLDERS,
   MAX_EMAIL_RECIPIENTS,
   skontoFristen,
   splitEmails,
@@ -120,7 +121,10 @@ function skontoTerms(invoice: typeof schema.invoices.$inferSelect) {
   return invoice.kind === "rechnung" ? skontoFristen(invoice.skonto, invoice.issueDate, invoice.gross) : [];
 }
 
-function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language) {
+/** Werte je Platzhalter einer Gruppe; die Namen gibt `MAIL_PLACEHOLDERS` vor, das Feld zeigt dieselben an */
+type MailValues<G extends keyof typeof MAIL_PLACEHOLDERS> = Record<keyof (typeof MAIL_PLACEHOLDERS)[G], string>;
+
+function invoiceValues(invoice: typeof schema.invoices.$inferSelect, firma: string, betrag: string, language = invoice.language): MailValues<"rechnung"> {
   const skonto = skontoTerms(invoice);
   // #2635: Lastschriften und bereits bezahlte Rechnungen dürfen keine weitere Zahlung anfordern.
   const zahlbar = invoice.kind === "rechnung" && invoice.gross > 0 && invoice.paymentMethod === "ueberweisung";
@@ -221,7 +225,7 @@ async function loadDunning(id: string) {
 }
 
 /** Mahnungen sind deutsch (auch das PDF), also auch Datum und Art in der Mail, selbst bei einer englischen Rechnung */
-function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect, firma: string) {
+function dunningValues(dunning: typeof schema.dunnings.$inferSelect, invoice: typeof schema.invoices.$inferSelect, firma: string): MailValues<"mahnung"> {
   return {
     ...invoiceValues(invoice, firma, formatEuro(dunning.total), "de"),
     stufe: DUNNING_LEVELS[dunning.level as DunningLevel].label,
@@ -306,14 +310,16 @@ async function loadQuote(id: string) {
   return quote;
 }
 
-function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string) {
+function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string): MailValues<"angebot"> {
+  // Betrag in der Währung des Angebots, wie auf dem PDF (#2063); gross steht schon darin
+  const betrag = texts(quote.language, quote.currency).money(quote.gross);
   if (quote.language === "en") {
     const t = texts("en");
     return {
       nummer: quote.number ?? "",
       datum: t.date(quote.issueDate),
       gueltig: t.date(quote.validUntil),
-      betrag: t.money(quote.gross),
+      betrag,
       kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
       firma,
     };
@@ -322,7 +328,7 @@ function quoteValues(quote: typeof schema.quotes.$inferSelect, firma: string) {
     nummer: quote.number ?? "",
     datum: germanDate(quote.issueDate),
     gueltig: germanDate(quote.validUntil),
-    betrag: formatEuro(quote.gross),
+    betrag,
     kunde: (quote.buyer as { name?: string } | null)?.name ?? "",
     firma,
   };

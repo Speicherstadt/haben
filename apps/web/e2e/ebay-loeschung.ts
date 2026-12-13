@@ -8,12 +8,10 @@ export const EBAY_LOESCH_PUBLIC_KEY = publicKey.export({ type: "spki", format: "
 
 /** Die Meldung wird vom nachgebauten eBay signiert, über den öffentlichen Pfad zugestellt und in der Oberfläche geprüft. */
 export async function pruefeEbayLoeschung(page: Page, request: APIRequestContext, sql: postgres.Sql) {
-  await sql.begin(async (tx) => {
-    await tx`select set_config('haben.actor', 'test:eBay-Empfang', true)`;
-    await tx`insert into psp_connections (id, provider, name, account_id, config, ciphertext, fetch_from, abruf_start)
-      select '00000000-0000-4000-8000-000000000001', provider, 'Empfangstest', account_id || '-empfang', config, ciphertext, fetch_from, abruf_start
-      from psp_connections limit 1`;
-  });
+  await page.goto("/bank/verbindungen");
+  const empfang = page.getByRole("region", { name: "eBay-Kontolöschungen", exact: true });
+  await expect(empfang).toContainText("Empfang eingerichtet");
+  await expect(empfang).toContainText("automatisch zugeordnet");
   const endpoint = "/api/eingang/ebay-kontoloeschung";
   const challenge = await request.get(endpoint + "?challenge_code=test");
   expect(await challenge.json()).toEqual({
@@ -43,6 +41,7 @@ export async function pruefeEbayLoeschung(page: Page, request: APIRequestContext
 
   expect(JSON.stringify(await sql`select * from ebay_deletion_notifications`)).not.toMatch(/muster-kaeufer|e2e-nutzerkennung|e2e-eias/);
   expect(await sql`select result from ebay_deletion_notifications`).toEqual([{ result: "keine_kaeuferdaten_finanzaufbewahrung" }]);
+  await pruefeEmpfangsauswahl(page, request, sql);
   expect((await request.post("/api/eingang/unbekannt", { data: {} })).status()).toBe(404);
   await page.goto("/bank/verbindungen");
   const liste = page.getByRole("region", { name: "eBay-Kontolöschungen", exact: true });
@@ -68,4 +67,24 @@ export async function pruefeEbayLoeschung(page: Page, request: APIRequestContext
       }
     }
   }
+}
+
+/** Mehrdeutige Zuordnung bleibt aus, bis der Inhaber den passenden Zugang nach Namen auswählt. */
+async function pruefeEmpfangsauswahl(page: Page, request: APIRequestContext, sql: postgres.Sql) {
+  await sql.begin(async (tx) => {
+    await tx`select set_config('haben.actor', 'test:eBay-Empfang', true)`;
+    await tx`insert into psp_connections (id, provider, name, account_id, config, ciphertext, fetch_from, abruf_start)
+      select '00000000-0000-4000-8000-000000000001', provider, 'Empfangstest', account_id || '-empfang', config, ciphertext, fetch_from, abruf_start
+      from psp_connections limit 1`;
+  });
+  await page.reload();
+  const empfang = page.getByRole("region", { name: "eBay-Kontolöschungen", exact: true });
+  await expect(empfang).toContainText("Einrichtung unvollständig");
+  expect((await request.get("/api/eingang/ebay-kontoloeschung?challenge_code=test")).status()).toBe(404);
+  await empfang.getByRole("combobox", { name: "Verbindung für den Empfang", exact: true }).click();
+  await page.getByRole("option", { name: "Empfangstest", exact: true }).click();
+  await empfang.getByRole("button", { name: "Empfangszugang speichern" }).click();
+  await expect(empfang).toContainText("Empfang eingerichtet");
+  expect((await request.get("/api/eingang/ebay-kontoloeschung?challenge_code=test")).status()).toBe(200);
+  expect(await sql`select connection_id from ebay_deletion_settings`).toEqual([{ connection_id: "00000000-0000-4000-8000-000000000001" }]);
 }

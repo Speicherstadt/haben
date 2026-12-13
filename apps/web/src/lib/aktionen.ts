@@ -1,4 +1,4 @@
-import type { BereichId } from "./bereiche.ts";
+import type { FunktionId } from "./bereiche.ts";
 import { NAV_GROUPS, type NavKontext, navLinkSichtbar } from "./navigation.ts";
 
 /**
@@ -11,7 +11,7 @@ export interface Aktion {
   /** Menüpunkt der Navigation, zu dem das Formular gehört: Ist er nicht sichtbar, fehlt auch die Aktion */
   seite: string;
   /** Bereich ohne eigenen Menüpunkt, der die Aktion zusätzlich ausblendet (`lib/bereiche.ts`) */
-  bereich?: Extract<BereichId, "rechnungserstellung">;
+  bereich?: Extract<FunktionId, "rechnungserstellung">;
   /** Die Route „neu“ der Seite, sonst die Seite selbst mit `neu`, das dort das Formular öffnet bzw. den Knopf fokussiert */
   to: string;
   search?: { neu: 1 };

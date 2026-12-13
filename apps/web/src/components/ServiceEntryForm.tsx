@@ -7,6 +7,8 @@ import type { Notice } from "../lib/use-action.ts";
 import { serviceEntrySource } from "../lib/zeiteintrag.ts";
 import { saveServiceEntry, type getServiceEntries } from "../server/functions/leistungen.ts";
 import { Field } from "./Field.tsx";
+import { DatumFeld } from "./DatumFeld.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getServiceEntries>>;
 export type ServiceEntryRow = Data["entries"][number];
@@ -73,7 +75,7 @@ export function ServiceEntryForm({
   }
 
   return (
-    <form className="card stack" aria-label={entry ? "Eintrag ändern" : "Neuer Eintrag"} onSubmit={onSubmit}>
+    <form noValidate className="card stack" aria-label={entry ? "Eintrag ändern" : "Neuer Eintrag"} onSubmit={nachPruefung(onSubmit)}>
       <h2 style={{ margin: 0 }}>{entry ? "Eintrag ändern" : "Neuer Eintrag"}</h2>
       {entry?.source && (
         <p className="muted small" style={{ margin: 0 }}>
@@ -95,7 +97,7 @@ export function ServiceEntryForm({
             </select>
           )}
         </Field>
-        <Field label="Arbeitstag">{(control) => <input {...control} name="workedOn" type="date" defaultValue={entry?.workedOn ?? today} required />}</Field>
+        <Field label="Arbeitstag">{(control) => <DatumFeld {...control} name="workedOn" defaultValue={entry?.workedOn ?? today} required />}</Field>
         <Field label="Dauer" hint="Stunden:Minuten (1:30), Stunden dezimal (1,5) oder Minuten (90 min).">
           {(control) => <input {...control} name="duration" defaultValue={entry ? formatDuration(entry.minutes) : ""} placeholder="1:30" required />}
         </Field>

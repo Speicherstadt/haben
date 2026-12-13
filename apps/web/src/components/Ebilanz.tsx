@@ -1,14 +1,15 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import type { CompanyField } from "../lib/company-fields.ts";
 import { ELSTER_KIND_LABEL, elsterNotice } from "../lib/elster.ts";
-import { formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { submitEbilanzFn } from "../server/functions/abschluss.ts";
 import { ElsterSubmit, type ElsterSetup } from "./ElsterSubmit.tsx";
-import { OutcomeStatus } from "./Status.tsx";
+import { HistoryList, outcomeError, outcomeStatus } from "./HistoryList.tsx";
 import { AbschlussVermerk, type AbschlussVermerkStand } from "./abschluss/AbschlussVermerk.tsx";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
+import { useElsterAuftrag } from "../lib/use-elster-auftrag.ts";
 
 interface EbilanzEntry {
   id: string;
@@ -25,7 +26,7 @@ interface EbilanzEntry {
 export interface EbilanzData {
   /** HGB-Taxonomie des Wirtschaftsjahres, 6.9 oder 6.10 */
   taxonomie: string;
-  issues: { tone: "fehler" | "hinweis"; text: string }[];
+  issues: { tone: "fehler" | "hinweis"; text: string; companyData?: true; feld?: CompanyField }[];
   history: EbilanzEntry[];
   sent: EbilanzEntry | null;
   iabBerichtigung?: boolean;
@@ -40,6 +41,7 @@ export interface EbilanzData {
 export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number; today: string; ebilanz: EbilanzData; setup: ElsterSetup; closed: boolean }) {
   const router = useRouter();
   const submit = useServerFn(submitEbilanzFn);
+  const abwarten = useElsterAuftrag();
   const { busy, notice, setNotice, run } = useAction();
   const blocking = ebilanz.issues.some((i) => i.tone === "fehler");
   const lockedHint =
@@ -64,7 +66,17 @@ export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number;
         {ebilanz.issues.length > 0 && (
           <ul className="stack" style={{ gap: 4 }} aria-label="Offene Punkte der E-Bilanz">
             {ebilanz.issues.map((i) => (
-              <li key={i.text}>{i.text}</li>
+              <li key={i.text}>
+                {i.text}
+                {i.companyData && (
+                  <>
+                    {" "}
+                    <Link to="/einstellungen" search={{ bereich: "firma", ...(i.feld && { feld: i.feld }) }}>
+                      Zu den Firmendaten
+                    </Link>
+                  </>
+                )}
+              </li>
             ))}
           </ul>
         )}
@@ -88,7 +100,7 @@ export function Ebilanz({ year, today, ebilanz, setup, closed }: { year: number;
             footer="„Nur prüfen“ lässt ERiC die E-Bilanz gegen die Taxonomie und die Plausibilitätsregeln prüfen, ohne zu senden. Die PIN wird nicht gespeichert."
             onSubmit={(kind, pin) =>
               run(async () => {
-                const result = await submit({ data: { year, kind, pin, berichtigung: ebilanz.iabBerichtigung } });
+                const result = await abwarten(submit({ data: { year, kind, pin, berichtigung: ebilanz.iabBerichtigung } }));
                 setNotice(elsterNotice(kind, result, "Übermittelt."));
                 await router.invalidate();
               })
@@ -154,29 +166,19 @@ function EbilanzVermerk({
   );
 }
 
-/** Jeder Versuch mit Art, Ergebnis, Zeit und Ticket, das Protokoll daneben */
+/** Jeder Versuch mit Art, Ergebnis, Zeit und Ticket, das Protokoll unter der Art */
 function Verlauf({ history }: { history: EbilanzEntry[] }) {
   return (
-    <div aria-label="Verlauf der E-Bilanz" role="group">
-      {history.map((entry) => (
-        <div key={entry.id} className="history-row">
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-            <span style={{ fontWeight: 500 }}>
-              {ELSTER_KIND_LABEL[entry.kind]} <OutcomeStatus ok={entry.ok}>{entry.ok ? "OK" : `Fehler ${entry.code}`}</OutcomeStatus>
-            </span>
-            <span className="small muted" style={{ overflowWrap: "anywhere" }}>
-              {formatDateTime(entry.createdAt)}
-              {entry.transferTicket ? ` · Ticket ${entry.transferTicket}` : ""}
-              {!entry.ok ? ` · ${entry.message}` : ""}
-            </span>
-          </div>
-          {entry.hasPdf && (
-            <a href={`/api/protokoll/${entry.id}`} target="_blank" rel="noreferrer" className="small">
-              Protokoll
-            </a>
-          )}
-        </div>
-      ))}
-    </div>
+    <HistoryList
+      label="Verlauf der E-Bilanz"
+      entries={history.map((entry) => ({
+        id: entry.id,
+        title: ELSTER_KIND_LABEL[entry.kind],
+        facts: [entry.transferTicket && `Ticket ${entry.transferTicket}`],
+        error: outcomeError(entry),
+        protocolHref: entry.hasPdf ? `/api/protokoll/${entry.id}` : undefined,
+        status: outcomeStatus(entry.ok, entry.createdAt),
+      }))}
+    />
   );
 }

@@ -11,5 +11,18 @@
     "specs": ["apps/web/e2e/seiten.spec.ts", "apps/web/e2e/barrierefreiheit.spec.ts"],
     "ignore": ["^/api/", "^/\\.well-known/", "^/login$", "^/setup$", "^/einladung/"],
     "requireList": true
+  },
+  "let": {
+    "include": ["**/*.{ts,tsx,js,mjs}"],
+    "exclude": [
+      "**/{.git,.claude,.cache,.nitro,.output,.tanstack,.vinxi,.e2e-abzug,coverage,data,dist,drizzle,node_modules,playwright-report,site,test-results}/**",
+      "**/*.gen.ts",
+      "**/{e2e,test-fixtures}/**",
+      "**/{test,vitest,playwright}*",
+      "**/*.{test,spec,testdaten}.*",
+      "**/*-{fixtures,testhilfe}.*"
+    ],
+    "files": "disk",
+    "requireList": true
   }
 }

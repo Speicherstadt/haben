@@ -168,7 +168,10 @@ describe("frühere Konten in den Auswertungen", () => {
     // anderes, läse jede Auswertung die alten Buchungen falsch: Dann braucht die Zuordnung das Buchungsjahr
     // (docs/adr/kontenrahmen-ausgaben.md).
     it("die frühere Nummer ist heute nicht für etwas anderes belegt", () => {
-      expect(heuteBebuchteKonten(kr).has(konto)).toBe(false);
+      // Mit nurHerkunft ist die alte Nummer absichtlich weiter belegt: 4288 ist seit #2391 das Konto des Arbeitszimmers,
+      // und nur eine Buchung mit der Herkunft `pauschale` darauf ist die Tagespauschale. Die Herkunft trennt die beiden,
+      // nicht die Nummer; deshalb gilt die Sperre nur für Einträge ohne Herkunft.
+      if (!herkunft) expect(heuteBebuchteKonten(kr).has(konto)).toBe(false);
       expect(fruehereKonten(kr).filter((anderes) => anderes.konto === konto)).toHaveLength(1);
     });
 

@@ -40,13 +40,14 @@ export function rechnungsWerte(doc: InvoiceDocument): Werte {
     ...gemeinsameWerte(doc, t),
     art: invoiceKindTitle(t, doc),
     betrag: t.money(doc.totals.gross),
-    faellig: t.date(doc.dueDate),
+    faellig: doc.dueDate ? t.date(doc.dueDate) : "",
     gueltig: "",
   };
 }
 
 export function angebotsWerte(doc: QuoteDocument): Werte {
-  const t = texts(doc.language);
+  // Betrag in der Währung des Angebots wie im PDF (#2063)
+  const t = texts(doc.language, doc.currency);
   return { ...gemeinsameWerte(doc, t), art: t.titles.angebot, betrag: t.money(doc.totals.gross), faellig: "", gueltig: t.date(doc.validUntil) };
 }
 
@@ -61,7 +62,7 @@ export function mitPlatzhaltern<D extends InvoiceDocument | NumberedConfirmation
 
 /** Festgeschriebene Auftragsbestätigung (#1572): Werte der bestätigten Auswahl und ihrer eigenen Nummer */
 export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument): NumberedConfirmationDocument {
-  const t = texts(doc.language);
+  const t = texts(doc.language, doc.currency);
   return mitPlatzhaltern(doc, { ...gemeinsameWerte(doc, t), art: t.confirmation, betrag: t.money(doc.totals.gross), faellig: "", gueltig: "" });
 }
 

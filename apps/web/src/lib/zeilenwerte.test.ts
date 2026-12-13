@@ -31,4 +31,10 @@ describe("erklärte Zeilen (#997)", () => {
     expect(ERKLAERTE_ZEILEN.euer.find((z) => z.field === "arbeitszimmer")?.text).toBe("Aufwendungen für ein häusliches Arbeitszimmer (abziehbar)");
     expect(felder.indexOf("arbeitszimmer")).toBe(felder.indexOf("tagespauschale") - 1);
   });
+  it("nennt jedes Feld genau einmal", () => {
+    // Die manuelle Arbeitszimmer-Zeile ist entfallen, seit EUER_FIELDS das Feld selbst kennt; käme sie zurück,
+    // stünde das Feld doppelt in der Aufstellung und die Zeilen ergäben mehr als die Summe
+    const felder = zeilenFelder("euer");
+    expect(new Set(felder).size).toBe(felder.length);
+  });
 });

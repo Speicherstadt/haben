@@ -10,6 +10,7 @@ import { Field } from "../../components/Field.tsx";
 import { vorauszahlungBetrag } from "./-finanzamt-betrag.ts";
 import { type Basis, type Data, prepaymentLetter, QUARTAL_LABEL, TOPIC_LABEL } from "./-finanzamt-daten.ts";
 import { AnFinanzamt, SendPanel } from "./-finanzamt-nachrichten.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis }) {
   const [current, setCurrent] = useState("");
@@ -102,6 +103,7 @@ function AntragForm({
   figures: Record<string, unknown>;
 }) {
   const send = useServerFn(sendFinanzamtMessage);
+  const abwarten = useElsterAuftrag();
   const [ownText, setText] = useState<string | null>(null);
   const text = ownText ?? initial;
   const { quartal, jahr } = zeitraum;
@@ -119,7 +121,7 @@ function AntragForm({
         { label: quartal === "nVz" ? "Für" : "Ab", value: quartal === "nVz" ? `${QUARTAL_LABEL.nVz} ${jahr}` : `${quartal.slice(1)}. Quartal ${jahr}` },
       ]}
       footer="Die Antwort des Finanzamts kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach. Die PIN wird nicht gespeichert."
-      send={(kind, pin) => send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } })}
+      send={(kind, pin) => abwarten(send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } }))}
     >
       <section className="card" aria-label={TOPIC_LABEL.vorauszahlung}>
         <h2>Antrag</h2>

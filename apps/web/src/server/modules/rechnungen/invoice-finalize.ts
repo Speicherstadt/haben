@@ -8,6 +8,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { ansprechpartnerSnapshot, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
+import { advanceCurrencyIssue } from "./advance-currency.ts";
 import { deductedRefs, deductionIds, deductionProblems, openAbschlaege } from "./advance-deductions.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
@@ -18,6 +19,7 @@ import { buyerFrom, buyerIssues, documentFor, draftSeller, invoiceTitle, numbere
 import { lockDraft } from "./invoice-drafts.ts";
 import { correctionRecalculation, storeCorrectionRecalculation } from "./korrektur-neuberechnung.ts";
 import { InvoiceError } from "./invoice-error.ts";
+import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { exemptRule, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
@@ -46,8 +48,14 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   const { invoice, lines, contact } = data;
   const company = await loadCompany(q);
   const issues = sellerIssues(company, invoice.kind === "rechnung" && invoice.paymentMethod !== "bereits_bezahlt").map((issue) => `Firmendaten: ${issue}`);
-  // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung
-  if (invoice.kind === "rechnung") issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer));
+  // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung (für § 19
+  // Abschn. 19.7 Abs. 3 UStAE); eine Rechnung nach § 19 richtet sich nach dem Stand am Leistungstag (#2014), ein Ersatz
+  // ohne eigenen Leistungszeitraum nach dem des Originals
+  if (invoice.kind === "rechnung") {
+    const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
+    const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
+    issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, amLeistungstag));
+  }
   issues.push(...(await versteuerungIssues(company, invoice.issueDate, q)));
   issues.push(...buyerIssues(company.invoiceNumberFormat, contact, data.corrects, company.invoiceCounterPerCustomer));
   // § 13b Abs. 4 Satz 2 UStG: Bei Anzahlungen auf eine Bauleistung entsteht die Steuer des Kunden mit der Zahlung, Kz 60
@@ -81,8 +89,13 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     const deducts = deductionIds(lines);
     if (deducts.length === 0) issues.push("Keine Abschlagsrechnung abgezogen");
     issues.push(
-      ...(await deductionProblems(id, { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails }, q))
-        .problems,
+      ...(
+        await deductionProblems(
+          id,
+          { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails, currency: invoice.currency },
+          q,
+        )
+      ).problems,
     );
     if (invoice.gross < 0) issues.push("Die Abschläge übersteigen die Gesamtleistung");
   } else if (invoice.kind === "rechnung" && invoice.gross <= 0) issues.push("Gesamtbetrag muss positiv sein");
@@ -156,7 +169,8 @@ async function quoteIssues(invoice: Invoice, quoteId: string, lines: InvoiceLine
 /** Was gegen eine Rechnung in Fremdwährung spricht */
 function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company): string[] {
   const issues: string[] = [];
-  if (invoice.variant) issues.push("Abschlags- und Schlussrechnungen gibt es nur in Euro");
+  const advanceIssue = advanceCurrencyIssue(invoice, lines);
+  if (advanceIssue) issues.push(advanceIssue);
   // Bei Ist-Versteuerung ist das Entgelt mit dem Kurs des Monats umzurechnen, in dem es vereinnahmt wird (Abschn. 16.4
   // UStAE); Haben rechnet mit dem Kurs der Rechnung. Ohne deutsche Umsatzsteuer (Leistung an ein Unternehmen im Ausland,
   // § 13b, steuerfrei) spielt das keine Rolle, mit deutscher Steuer wäre die Voranmeldung um die Kursänderung falsch.
@@ -248,7 +262,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   const counter = await peekNumber(tx, "rechnung", circle, numberContactId);
   const number = await documentNumber(tx, "rechnung", company.invoiceNumberFormat, invoice.issueDate, counter, buyer.kundennummer);
   const totals = recalculated?.totals ?? (await invoiceTotalsById([id], tx)).get(id)!;
-  await pruefeUmsatzgrenze(tx, invoice, totals.net, company.foundedOn, umsatzStand, bestaetigt);
+  await pruefeUmsatzgrenze(tx, invoice, totals.net, company, umsatzStand, bestaetigt);
   const { doc, rendered, nachweis } = await renderFinal(tx, invoice, lines, recalculated, totals, {
     seller,
     buyer,
@@ -358,7 +372,7 @@ async function prepareReferences(tx: Tx, invoice: Invoice, lines: InvoiceLine[],
   if (invoice.kind === "rechnung" && deducts.length > 0) {
     const { problems } = await deductionProblems(
       invoice.id,
-      { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails },
+      { contactId: invoice.contactId, deducts, taxTreatment: invoice.taxTreatment, taxDetails: invoice.taxDetails, currency: invoice.currency },
       tx,
     );
     if (problems.length > 0) throw new InvoiceError(`${problems.join(", ")}.`);

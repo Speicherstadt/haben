@@ -101,12 +101,24 @@ export async function signatur(options: { pin?: string; gespeichertePin?: boolea
  * und prüft den Status erst danach. Die Transaktion hält nur die Sperre, gearbeitet wird auf anderen Verbindungen:
  * Das Protokoll einer erfolgten Übermittlung darf nicht mit einem späteren Fehler zurückgerollt werden.
  */
-export function underSendLock<T>(key: string, vorgang: ElsterVorgang, work: () => Promise<T>): Promise<T> {
+export async function underSendLock<T>(key: string, vorgang: ElsterVorgang, work: () => Promise<T>): Promise<T> {
   if (vorgang !== "send") return work();
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
-    return work();
-  });
+  let arbeit: Promise<T> | undefined;
+  let sperrFehler: unknown;
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+      if (sperrFehler) throw sperrFehler;
+      arbeit = work();
+      return arbeit;
+    });
+  } catch (error) {
+    sperrFehler = error;
+    // Die Transaktion hält nur die Sperre. Ein Verbindungsfehler beendet bereits gestartetes ERiC nicht:
+    // Sein Ergebnis samt Protokoll muss abgewartet werden, bevor der Auftrag weitere Starts freigibt (#1300).
+    if (arbeit) return arbeit;
+    throw error;
+  }
 }
 
 /** Protokolliert einen Versuch. Scheitert das nach erfolgter Echtübermittlung, bleibt der Nachweis wenigstens im Server-Log. */

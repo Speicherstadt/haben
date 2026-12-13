@@ -8,6 +8,7 @@ import {
   getOrderConfirmation,
   listDeliveryNotes,
   listOrderConfirmations,
+  orderConfirmationCount,
   orderConfirmationInputSchema,
 } from "../modules/rechnungen/index.ts";
 import { listContactChoices, listTextBlocks, listUnits, loadCompany, standardTexte } from "../modules/stammdaten/index.ts";
@@ -19,7 +20,13 @@ const PAGE_SIZE = 50;
 export const getOrderConfirmations = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ search: z.string().trim().max(100).optional(), page: z.int().min(1).max(10_000_000).optional() }))
-  .handler(({ data }) => listOrderConfirmations({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }));
+  .handler(async ({ data }) => {
+    const [list, alle] = await Promise.all([
+      listOrderConfirmations({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }),
+      data.search ? orderConfirmationCount() : null,
+    ]);
+    return { ...list, alle: alle ?? list.total };
+  });
 
 export const getNewOrderConfirmation = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

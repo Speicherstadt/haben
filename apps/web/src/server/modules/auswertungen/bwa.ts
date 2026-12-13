@@ -120,7 +120,7 @@ async function euerPosten(jahre: readonly number[], q: Db | Tx): Promise<BwaEuer
         sourceId: b.sourceId,
         rechnungId: b.invoiceId ?? (b.sourceType === "invoice" ? b.sourceId : null),
         belegId: b.documentId ?? (b.sourceType === "document" ? b.sourceId : null),
-        konto: kontenblattKonto(b.kontenrahmen, b.zeilen),
+        konto: kontenblattKonto(b.kontenrahmen, b.zeilen, b.sourceType),
         buchungsdatum: b.buchungsdatum ?? b.date,
       },
     });

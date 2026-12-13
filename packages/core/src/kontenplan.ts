@@ -23,6 +23,7 @@ export const ACCOUNTS = {
       eu_sonstige: "8339",
       ig_lieferung: "8125",
       ausfuhr: "8120",
+      steuerfrei_vorsteuer: "8150",
       steuerfrei: "8100",
       kleinunternehmer: "8192",
     },
@@ -126,6 +127,7 @@ export const ACCOUNTS = {
       eu_sonstige: "4339",
       ig_lieferung: "4125",
       ausfuhr: "4120",
+      steuerfrei_vorsteuer: "4150",
       steuerfrei: "4100",
       kleinunternehmer: "4184",
     },
@@ -234,6 +236,10 @@ export const EXPENSE_CATEGORIES = {
   reparatur: { label: "Reparatur und Instandhaltung (Ausstattung, ohne EDV und Kfz)", SKR03: "4805", SKR04: "6470", nicht: [] },
   // DATEV „Miete (unbewegliche Wirtschaftsgüter)“: Geschäftsräume und betrieblich genutzte Grundstücke (#312)
   miete: { label: "Miete für Geschäftsräume", SKR03: "4210", SKR04: "6310", nicht: [] },
+  // Häusliches Arbeitszimmer nach § 4 Abs. 5 Satz 1 Nr. 6b EStG (#2391): 4288/6348 sind die DATEV-Konten dafür.
+  // Kein direkter Aufwand, weil der Anteil aus einem Beleg über den Gesamtbetrag entsteht; kein eigenes Konto, weil
+  // 4288 und 6348 die einzigen Konten für diesen Zweck sind (ADR arbeitszimmer-eine-kategorie)
+  arbeitszimmer: { label: "Häusliches Arbeitszimmer (abziehbarer Anteil)", SKR03: "4288", SKR04: "6348", nicht: ["direkt", "eigenesKonto"] },
   // Miete und Leasing beweglicher Wirtschaftsgüter ohne Fahrzeuge (#2363), getrennt wie im DATEV-Kontenrahmen 2026 (G K):
   // „Mieten für Einrichtungen (bewegliche Wirtschaftsgüter)“ und „Mietleasing bewegliche Wirtschaftsgüter für Betriebs- und
   // Geschäftsausstattung“. Die E-Bilanz trennt sie ebenso (leaseMoveable, leasingAll.moveable); Anlage EÜR und Hinzurechnung
@@ -251,6 +257,10 @@ export const EXPENSE_CATEGORIES = {
   fahrtkosten: { label: "Reisekosten: Fahrten", SKR03: "4673", SKR04: "6673", nicht: [] },
   uebernachtung: { label: "Reisekosten: Übernachtung", SKR03: "4676", SKR04: "6680", nicht: [] },
   porto: { label: "Porto", SKR03: "4910", SKR04: "6800", nicht: [] },
+  // DATEV „Kosten der Warenabgabe“ (#2918): Verpackung für die Ware und der Versand der Ware an Kunden, nicht die Post der
+  // Verwaltung (Porto). Gehört nicht dazu: Eingangsfrachten beim Wareneinkauf (Bezugsnebenkosten)
+  verpackung: { label: "Verpackungsmaterial", SKR03: "4710", SKR04: "6710", nicht: [] },
+  ausgangsfrachten: { label: "Ausgangsfrachten (Versand an Kunden)", SKR03: "4730", SKR04: "6740", nicht: [] },
   werbung: { label: "Werbung", SKR03: "4600", SKR04: "6600", nicht: [] },
   // Bewirtung: 70 % Betriebsausgabe, die Vorsteuer voll (§ 4 Abs. 5 Nr. 2 EStG); die Aufteilung macht die EÜR
   bewirtung: { label: "Bewirtung von Geschäftspartnern (70 % abziehbar)", SKR03: "4650", SKR04: "6640", nicht: ["direkt"] },

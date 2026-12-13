@@ -27,7 +27,7 @@ function NeuerMitarbeiterPage() {
           <h1>Mitarbeiter anlegen</h1>
         </div>
       </div>
-      <div className="contact-form stack">
+      <div className="stack">
         <p className="muted small" style={{ margin: 0 }}>
           Die Lohnsteuerabzugsmerkmale (ELStAM) überträgst du aus dem ELSTER-Portal; den Abruf über ELSTER gibt es noch nicht.
         </p>

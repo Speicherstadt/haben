@@ -7,6 +7,8 @@ import { takeOverAllOpenItems, takeOverOpenItem, type getMigration } from "../..
 import { Icon } from "../Icon.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { Field } from "../Field.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type MigrationData = Awaited<ReturnType<typeof getMigration>>;
 type Item = MigrationData["openItems"][number];
@@ -156,9 +158,9 @@ function CutoffForm({ cutoff, error, disabled }: { cutoff: Cutoff; error: string
         {summary} {cutoff.fixed}
       </p>
       {!cutoff.fixed && (
-        <form onSubmit={onSubmit} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+        <form noValidate onSubmit={nachPruefung(onSubmit)} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
           <Field label="Stichtag (letzter Tag der alten Buchhaltung)" describedBy="cutoff-summary">
-            {(control) => <input {...control} type="date" value={value} onChange={(e) => setValue(e.target.value)} required disabled={disabled} />}
+            {(control) => <DatumFeld {...control} value={value} onChange={(wert) => setValue(wert)} required disabled={disabled} />}
           </Field>
           <button type="submit" className="btn" disabled={disabled || value === cutoff.date}>
             Stichtag ändern

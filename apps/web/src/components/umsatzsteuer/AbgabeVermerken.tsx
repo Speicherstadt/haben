@@ -9,6 +9,7 @@ import { fileVatReturnElsewhere } from "../../server/functions/vat.ts";
 import { ConfirmDialog } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 
 /**
@@ -93,7 +94,7 @@ export function AbgabeVermerken({
         außer sie ist schon in der alten Buchhaltung bezahlt.
       </p>
       <Field label="Tag der Abgabe" error={error("filedOn")}>
-        {(control) => <input {...control} type="date" value={filedOn} max={today} onChange={(event) => setFiledOn(event.target.value)} required />}
+        {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
       </Field>
       <Field label="Transferticket" error={error("ticket")}>
         {(control) => <input {...control} value={ticket} onChange={(event) => setTicket(event.target.value)} autoComplete="off" spellCheck={false} required />}

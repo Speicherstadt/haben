@@ -3,8 +3,8 @@
 // sys.inputs.data (Feldvertrag v1, packages/dokumente/src/layout-schema.ts). Hier wird nichts berechnet.
 
 #import "entwurf.typ": entwurf-vermerk, girocode-feld
-#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar
-#import "text-bloecke.typ": textbloecke
+#import "footer-format.typ": footer-wrap, footer-layout-col, umbrechbar, zellentext, nummernfeld
+#import "text-bloecke.typ": zellenbloecke
 #import "angebot-zeile.typ": angebots-zeile
 #import "barrierefreiheit.typ": logo-bild, titel-h1
 
@@ -213,21 +213,22 @@
 // Beschriftung links, Wert rechtsbündig; passt ein Wert nur neben seine eigene Beschriftung, bekommt die Zeile die ganze
 // Breite; passt er gar nicht daneben, steht er in einer eigenen Zeile darunter, statt sich in die Beschriftung zu schieben
 #let info-zeilen(zeilen, label-farbe: muted, wert-gewicht: "regular", row-gutter: 2.2mm, column-gutter: 4mm) = layout(platz => {
-  let wert(m) = if wert-gewicht == "medium" { medium(zusammen(m.value)) } else { zusammen(m.value) }
+  let wert(inhalt) = if wert-gewicht == "medium" { medium(inhalt) } else { inhalt }
   let label(m) = text(fill: label-farbe, m.label)
   let label-breite = calc.max(0pt, ..zeilen.map(m => measure(label(m)).width))
   let zellen = ()
   for m in zeilen {
-    let breite = measure(wert(m)).width
+    let inhalt = zusammen(m.value)
+    let breite = measure(wert(inhalt)).width
     if label-breite + column-gutter + breite <= platz.width {
       zellen.push(label(m))
-      zellen.push(align(right, wert(m)))
+      zellen.push(align(right, wert(inhalt)))
     } else if measure(label(m)).width + column-gutter + breite <= platz.width {
       // Passt neben die eigene, kürzere Beschriftung (etwa ein langer Leistungszeitraum neben „Leistungsdatum“)
-      zellen.push(grid.cell(colspan: 2, grid(columns: (auto, 1fr), column-gutter: column-gutter, label(m), align(right, wert(m)))))
+      zellen.push(grid.cell(colspan: 2, grid(columns: (auto, 1fr), column-gutter: column-gutter, label(m), align(right, wert(inhalt)))))
     } else {
       zellen.push(grid.cell(colspan: 2, label(m)))
-      zellen.push(grid.cell(colspan: 2, align(right, wert(m))))
+      zellen.push(grid.cell(colspan: 2, align(right, wert(zellentext(inhalt)))))
     }
   }
   grid(columns: (auto, 1fr), column-gutter: column-gutter, row-gutter: row-gutter, ..zellen)
@@ -292,7 +293,7 @@
 
 // Angaben als Tabelle mit Gitter, Beschriftungen auf leichter Fläche (Strukturiert); paare: 2 setzt zwei Paare nebeneinander
 #let info-tabelle(zeilen, paare: 1, stroke: 0.4pt + rule, flaeche: accent.lighten(94%), inset: (x: 1.8mm, y: 1.4mm)) = {
-  let paar(m) = if m == none { ([], []) } else { (text(fill: muted, m.label), align(right, zusammen(m.value))) }
+  let paar(m) = if m == none { ([], []) } else { (text(fill: muted, m.label), align(right, zellentext(zusammen(m.value)))) }
   let haelfte = calc.ceil(zeilen.len() / paare)
   let zellen = range(haelfte).map(i => range(paare).map(p => paar(zeilen.at(p * haelfte + i, default: none))).flatten()).flatten()
   // Text auf der Fluchtlinie, das Gitter steht wie bei den Positionen um inset.x davor
@@ -317,7 +318,7 @@
   titel-h1(groesse: groesse, if schnitt == "semibold" { semibold(t) } else if schnitt == "medium" { medium(t) } else { t })
   if d.reference != none {
     v(-1mm)
-    text(fill: bezug-farbe, d.reference)
+    text(fill: bezug-farbe, zellentext(d.reference))
   }
   v(5mm)
 }
@@ -325,7 +326,7 @@
 #let einleitung() = {
   let intro = d.at("intro", default: none)
   if intro != none {
-    textbloecke(d.introBlocks, formatted)
+    zellenbloecke(d.introBlocks, footer-wrap, run-style)
     v(4mm)
   }
 }
@@ -355,7 +356,7 @@
 #let gegliedert(l, zeile, n, ueber: medium, summe: medium, vor: ()) = {
   let ueberschrift = l.at("heading", default: none)
   let zwischen = l.at("subtotal", default: none)
-  (if ueberschrift != none { (ueberschrift-zelle(n, ueber(ueberschrift)),) } else { () }) + zeile + (
+  (if ueberschrift != none { (ueberschrift-zelle(n, ueber(zellentext(ueberschrift))),) } else { () }) + zeile + (
     if zwischen != none { vor + (table.cell(colspan: n - 1 - vor.len(), summe(zwischen.label)), summe(zwischen.value)) } else { () }
   )
 }
@@ -390,15 +391,15 @@
       let detail = l.at("detail", default: none)
       let tag = l.at("kindLabel", default: none)
       let discount = l.at("discount", default: none)
-      let desc = if detail == none and tag == none and discount == none { l.description } else {
+      let desc = if detail == none and tag == none and discount == none { zellentext(l.description) } else {
         let parts = ()
-        if tag != none { parts.push(medium(text(size: 8pt, fill: muted, tag))) }
-        parts.push(if detail == none and tag == none { l.description } else { medium(l.description) })
-        if detail != none { parts.push(text(size: 0.9em, fill: muted, textbloecke(l.detailBlocks, formatted))) }
-        if discount != none { parts.push(text(size: 0.9em, fill: muted, discount)) }
+        if tag != none { parts.push(medium(text(size: 8pt, fill: muted, zellentext(tag)))) }
+        parts.push(if detail == none and tag == none { zellentext(l.description) } else { medium(zellentext(l.description)) })
+        if detail != none { parts.push(text(size: 0.9em, fill: muted, zellenbloecke(l.detailBlocks, footer-wrap, run-style))) }
+        if discount != none { parts.push(text(size: 0.9em, fill: muted, zellentext(discount))) }
         stack(spacing: 1.4mm, ..parts)
       }
-      let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, l.at("itemNumber", default: "")), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })
+      let zeile = angebots-zeile(l, withItem(if noPrices { (l.pos, desc, l.quantity) } else if hideVat { (l.pos, desc, l.quantity, l.unitPrice, l.net) } else { (l.pos, desc, l.quantity, l.unitPrice, l.rate, l.net) }, nummernfeld(l.at("itemNumber", default: ""), 25mm)), muted, d.labels.at("notInTotal", default: none), beschreibung: if itemNumbers { 2 } else { 1 }, betrag: if noPrices { none } else { auto })
       // Die Zwischensumme beginnt unter der Beschreibung, die Spalte Pos. bleibt frei
       gegliedert(l, zeile, spalten.len(), vor: ("",))
     }).flatten()
@@ -514,7 +515,7 @@
   }
   if d.note != none {
     v(2mm)
-    textbloecke(d.noteBlocks, formatted)
+    zellenbloecke(d.noteBlocks, footer-wrap, run-style)
   }
 }
 
@@ -528,7 +529,7 @@
 ) = {
   d.salutation
   parbreak()
-  textbloecke(d.introBlocks, formatted)
+  zellenbloecke(d.introBlocks, footer-wrap, run-style)
   v(3mm)
   satz-tabelle(
     haengend: if haengend == auto { fill != none } else { haengend },
@@ -538,7 +539,7 @@
     fill: fill,
     inset: (x: 1.6mm, y: 2.2mm),
     table.header(kopf[Rechnung], kopf[Rechnungsdatum], kopf[Fällig seit], kopf[Offen]),
-    ..d.invoices.map(i => (i.number, i.date, i.due, i.open)).flatten()
+    ..d.invoices.map(i => (zellentext(i.number), i.date, i.due, i.open)).flatten()
   )
   v(3mm)
   align(right, block(width: 95mm, breakable: false, {
@@ -557,12 +558,12 @@
   v(8mm)
   let girocode = girocode-feld(d, muted)
   if girocode != none {
-    block(breakable: false, grid(columns: (1fr, 24mm), column-gutter: 8mm, align: (left + top, right + top), semibold(d.payment), girocode))
+    block(breakable: false, grid(columns: (1fr, 24mm), column-gutter: 8mm, align: (left + top, right + top), semibold(zellentext(d.payment)), girocode))
   } else {
-    block(breakable: false, semibold(d.payment))
+    block(breakable: false, semibold(zellentext(d.payment)))
   }
   v(2mm)
-  textbloecke(d.closingBlocks, formatted)
+  zellenbloecke(d.closingBlocks, footer-wrap, run-style)
   v(4mm)
   d.greeting.split("\n").join(linebreak())
 }

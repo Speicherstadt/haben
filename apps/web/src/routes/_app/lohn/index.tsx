@@ -14,6 +14,8 @@ import { JahrAuswahl, MonatAuswahl, Zeitraumwahl } from "../../../components/Zei
 import { naheJahre, zeitraumSchritt } from "../../../lib/jahre.ts";
 import { Icon } from "../../../components/Icon.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
+import { nachPruefung } from "../../../lib/felder-pruefen.ts";
 
 /*
  * Personal › Lohn: Mitarbeiter und die Abrechnung eines Monats. Haben rechnet Lohnsteuer und Sozialversicherung, hält
@@ -93,8 +95,8 @@ function Abrechnen({ data }: { data: Data }) {
           </span>
         </div>
       )}
-      <form className="actions" style={{ alignItems: "end" }} onSubmit={absenden} aria-label={`${data.monat.name} abrechnen`}>
-        <Field label="Zahltag">{(control) => <input {...control} type="date" value={zahltag} onChange={(e) => setZahltag(e.target.value)} required />}</Field>
+      <form noValidate className="actions" style={{ alignItems: "end" }} onSubmit={nachPruefung(absenden)} aria-label={`${data.monat.name} abrechnen`}>
+        <Field label="Zahltag">{(control) => <DatumFeld {...control} value={zahltag} onChange={(wert) => setZahltag(wert)} required />}</Field>
         <button type="submit" className="btn btn-primary" disabled={busy || data.employees.length === 0}>
           Monat abrechnen
         </button>

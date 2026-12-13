@@ -46,6 +46,7 @@ function InvoicePage() {
           replaces={data.replaces}
           bundesland={data.bundesland}
           kleinunternehmer={data.kleinunternehmer}
+          kleinunternehmerStand={data.kleinunternehmerStand}
           companySkonto={data.companySkonto}
           mandates={data.mandates}
           contactPersons={data.contactPersons}

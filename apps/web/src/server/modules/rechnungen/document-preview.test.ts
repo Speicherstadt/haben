@@ -205,8 +205,54 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     expect(text(result.text)).not.toContain("Skonto");
   });
 
-  it("nimmt unfertige Datumsfelder an", async () => {
-    await expect(preview.documentPreview(input({ dueDate: "" }))).resolves.toMatchObject({ pages: 1 });
+  it("lässt bei ungültigem Zahlungsziel die Fälligkeit leer, auch in Platzhaltern (#2849)", async () => {
+    const result = await preview.documentPreview(input({ dueDate: "", paymentTermDays: 0, intro: "Fälligkeit: [{faellig}]" }));
+    expect(result.pages).toBe(1);
+    expect(text(result.text)).toContain("Fälligkeit: []");
+    expect(text(result.text)).not.toContain("Bitte überweisen");
+    const englisch = text((await preview.documentPreview(input({ language: "en", dueDate: "", intro: "Due: [{faellig}]" }))).text);
+    expect(englisch).toContain("Due: []");
+    expect(englisch).not.toContain("Please transfer");
+    const sofort = text((await preview.documentPreview(input({ dueDate: "2026-11-02", paymentTermDays: 0 }))).text);
+    expect(sofort).toContain("bis zum 02.11.2026");
+    const vierzehn = text((await preview.documentPreview(input())).text);
+    expect(vierzehn).toContain("bis zum 16.11.2026");
+  });
+
+  it("Lastschrift bleibt bei leerer Fälligkeit renderbar und nennt keinen Einzugstag (#2849)", async () => {
+    const { createContact } = await import("../stammdaten/contacts.ts");
+    const { createMandate } = await import("../stammdaten/sepa-mandate.ts");
+    const contact = await createContact("test", {
+      kundennummer: "PV-2867",
+      name: "Vorschaukunde",
+      strasse: "Testweg 1",
+      plz: "20457",
+      ort: "Hamburg",
+      land: "DE",
+      email: "vorschau@example.test",
+      ustId: "",
+      iban: "DE02120300000000202051",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const sepaMandateId = await createMandate(
+      "test",
+      contact.id,
+      {
+        reference: "PV-2867",
+        signedOn: "2026-10-01",
+        scheme: "CORE",
+        firstSequence: "FRST",
+        debtorName: "Vorschaukunde",
+        debtorIban: "DE02120300000000202051",
+      },
+      "2026-11-02",
+    );
+    const result = await preview.documentPreview(input({ contactId: contact.id, sepaMandateId, dueDate: "", paymentTermDays: 0 }));
+    expect(result.pages).toBe(1);
+    expect(text(result.text)).not.toContain("ziehen wir am");
+    const valid = await preview.documentPreview(input({ contactId: contact.id, sepaMandateId }));
+    expect(text(valid.text)).toContain("ziehen wir am 16.11.2026");
   });
 
   it("zeigt die abweichende Lieferanschrift in der Vorschau der Rechnung, eine unfertige noch nicht (#913)", async () => {

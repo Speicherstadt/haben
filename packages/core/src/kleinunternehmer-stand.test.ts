@@ -3,6 +3,8 @@ import {
   abweichendeZeitraeume,
   letztesEinschalten,
   kleinunternehmerAm,
+  kleinunternehmerBeiLeistung,
+  kleinunternehmerNachWechsel,
   kleinunternehmerImMonat,
   kleinunternehmerVerlauf,
   type KleinunternehmerStand,
@@ -160,5 +162,61 @@ describe("Regelbesteuerung ab nach dem Speichern (#2772)", () => {
     expect(regelbesteuerungAbNach(regel, { kleinunternehmer: false })).toBe("2026-01-01");
     expect(regelbesteuerungAbNach(regel, { kleinunternehmer: false, regelbesteuerungAb: null })).toBe("2026-01-01");
     expect(regelbesteuerungAbNach(regel, { kleinunternehmer: false, regelbesteuerungAb: "2025-12-01" })).toBe("2025-12-01");
+  });
+});
+
+// #2014: maßgeblich ist der Tag, an dem die Leistung ausgeführt wurde (Abschn. 19.7 Abs. 1 Satz 1 UStAE)
+describe("Kleinunternehmer am Leistungstag einer Rechnung (#2014)", () => {
+  // Bis 31.12.2026 Kleinunternehmer, am 05.01.2027 umgestellt mit „Regelbesteuerung ab 01.01.2027“
+  const stand: KleinunternehmerStand = {
+    aenderungen: [
+      { date: "2026-03-01", value: true },
+      { date: "2027-01-01", value: false, ab: true },
+    ],
+    aktuell: false,
+  };
+
+  it("nimmt das Ende des Leistungszeitraums, sonst den Anfang, sonst das Rechnungsdatum", () => {
+    expect(kleinunternehmerBeiLeistung(stand, { belegdatum: "2027-01-08", leistungVon: "2026-12-01", leistungBis: "2026-12-31" })).toBe(true);
+    expect(kleinunternehmerBeiLeistung(stand, { belegdatum: "2027-01-08", leistungVon: "2026-12-15", leistungBis: null })).toBe(true);
+    expect(kleinunternehmerBeiLeistung(stand, { belegdatum: "2027-01-08" })).toBe(false);
+  });
+
+  it("ein Zeitraum über den Wechsel hinweg zählt nach seinem Ende", () => {
+    expect(kleinunternehmerBeiLeistung(stand, { belegdatum: "2027-01-20", leistungVon: "2026-12-15", leistungBis: "2027-01-15" })).toBe(false);
+  });
+
+  it("fragt in den Formularen nur, wenn die Firma heute regelbesteuert ist und ein Datum feststeht", () => {
+    expect(kleinunternehmerNachWechsel(stand, { belegdatum: "2027-01-08", leistungVon: "2026-12-15" })).toBe(true);
+    expect(kleinunternehmerNachWechsel(stand, { belegdatum: "2027-01-08" })).toBe(false);
+    expect(kleinunternehmerNachWechsel(stand, { belegdatum: "" })).toBeUndefined();
+    expect(kleinunternehmerNachWechsel({ ...stand, aktuell: true }, { belegdatum: "2027-01-08", leistungVon: "2026-12-15" })).toBeUndefined();
+  });
+});
+
+// Maintainer-Entscheidung zu #2851: Mitten im Jahr unterliegt auch ein vorher ausgeführter, danach vereinnahmter Umsatz der
+// Regelbesteuerung (Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE); § 19 nach dem Wechsel nur für Leistungen aus einem früheren Kalenderjahr
+describe("Wechsel mitten im Jahr (#2014)", () => {
+  // Kleinunternehmer, am 10.06.2026 umgestellt mit „Regelbesteuerung ab 01.06.2026“
+  const mitten: KleinunternehmerStand = {
+    aenderungen: [
+      { date: "2025-03-01", value: true },
+      { date: "2026-06-01", value: false, ab: true },
+    ],
+    aktuell: false,
+  };
+
+  it("eine Leistung im Jahr des Wechsels fällt nicht mehr unter § 19, auch vor dem Wechseltag", () => {
+    expect(kleinunternehmerBeiLeistung(mitten, { belegdatum: "2026-06-20", leistungVon: null, leistungBis: "2026-05-20" })).toBe(false);
+    expect(kleinunternehmerNachWechsel(mitten, { belegdatum: "2026-06-20", leistungBis: "2026-05-20" })).toBe(false);
+  });
+
+  it("eine Leistung aus dem Vorjahr schon", () => {
+    expect(kleinunternehmerBeiLeistung(mitten, { belegdatum: "2026-06-20", leistungBis: "2025-12-15" })).toBe(true);
+  });
+
+  it("Wechsel zum 1. Januar: die Leistung vom 15.12. des Vorjahres bleibt nach § 19", () => {
+    const januar: KleinunternehmerStand = { ...mitten, aenderungen: [mitten.aenderungen[0]!, { date: "2026-01-01", value: false, ab: true }] };
+    expect(kleinunternehmerBeiLeistung(januar, { belegdatum: "2026-01-08", leistungBis: "2025-12-15" })).toBe(true);
   });
 });

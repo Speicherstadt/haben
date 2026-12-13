@@ -195,23 +195,27 @@ export async function saldenliste(range: LedgerRange, optionen: { aufgeloest?: b
     }
     for (const feld of ["eroeffnung", "vortrag", "soll", "haben", "sollJahr", "habenJahr", "saldo"] as const) vorhanden[feld] += r[feld];
   }
-  return [...summen.values()].sort((a, b) => a.account.localeCompare(b.account)).filter((r) => r.eroeffnung !== 0 || r.soll !== 0 || r.haben !== 0);
+  return [...summen.values()].sort((a, b) => a.account.localeCompare(b.account));
 }
 
 async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<SaldenZeile[]> {
   await refreshOwnAccountNames(q);
   const e = schema.journalEntries;
   const l = schema.journalLines;
+  // Generalumkehr (#2582): Die gespeicherte Gegenbuchung tauscht die Seiten. In den Verkehrszahlen mindert sie die Ursprungsseite.
+  const sollUmsatz = sql`case when ${e.reversesId} is null then ${l.debit} else -${l.credit} end`;
+  const habenUmsatz = sql`case when ${e.reversesId} is null then ${l.credit} else -${l.debit} end`;
   const rows = await q
     .select({
       kontenrahmen: e.kontenrahmen,
       account: l.account,
+      bewegung: sql<boolean>`bool_or(${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE} and (${l.debit} <> 0 or ${l.credit} <> 0))`,
       eroeffnung: sql<string>`coalesce(sum(${l.debit} - ${l.credit}) filter (where ${e.date} < ${from} or ${e.sourceType} = ${OPENING_SOURCE}), 0)`,
-      soll: sql<string>`coalesce(sum(${l.debit}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
-      haben: sql<string>`coalesce(sum(${l.credit}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      soll: sql<string>`coalesce(sum(${sollUmsatz}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      haben: sql<string>`coalesce(sum(${habenUmsatz}) filter (where ${e.date} >= ${from} and ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
       eb: sql<string>`coalesce(sum(${l.debit} - ${l.credit}) filter (where ${e.sourceType} = ${OPENING_SOURCE}), 0)`,
-      sollJahr: sql<string>`coalesce(sum(${l.debit}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
-      habenJahr: sql<string>`coalesce(sum(${l.credit}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      sollJahr: sql<string>`coalesce(sum(${sollUmsatz}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
+      habenJahr: sql<string>`coalesce(sum(${habenUmsatz}) filter (where ${e.sourceType} <> ${OPENING_SOURCE}), 0)`,
     })
     .from(l)
     .innerJoin(e, eq(l.entryId, e.id))
@@ -221,14 +225,16 @@ async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<Sa
   const vortrag = await openingBalances(yearStart(from), q);
   // Konten, die nur einen Vortrag haben und im Jahr nicht bebucht sind, stehen trotzdem in der Liste
   const booked = new Set(rows.filter((r) => r.kontenrahmen === vortrag.kontenrahmen).map((r) => r.account));
+  const ohneBewegung = { bewegung: false, eroeffnung: "0", soll: "0", haben: "0", eb: "0", sollJahr: "0", habenJahr: "0" };
   const carriedOnly = [...vortrag.balances.keys()]
     .filter((account) => !booked.has(account))
-    .map((account) => ({ kontenrahmen: vortrag.kontenrahmen, account, eroeffnung: "0", soll: "0", haben: "0", eb: "0", sollJahr: "0", habenJahr: "0" }));
+    .map((account) => ({ account, kontenrahmen: vortrag.kontenrahmen, ...ohneBewegung }));
   return [...rows, ...carriedOnly]
     .sort((a, b) => a.account.localeCompare(b.account))
-    .map((r) => {
+    .flatMap((r) => {
       const carried = r.kontenrahmen === vortrag.kontenrahmen ? (vortrag.balances.get(r.account) ?? 0) : 0;
       const eroeffnung = Number(r.eroeffnung) + carried;
+      if (!r.bewegung && eroeffnung === 0) return [];
       const soll = Number(r.soll);
       const haben = Number(r.haben);
       return {
@@ -243,8 +249,7 @@ async function saldenlisteRoh({ from, to }: LedgerRange, q: Db | Tx): Promise<Sa
         habenJahr: Number(r.habenJahr),
         saldo: eroeffnung + soll - haben,
       };
-    })
-    .filter((r) => r.eroeffnung !== 0 || r.soll !== 0 || r.haben !== 0);
+    });
 }
 
 /**

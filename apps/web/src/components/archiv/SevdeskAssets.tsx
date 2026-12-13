@@ -7,6 +7,8 @@ import { getSevdeskAssets, takeOverSevdeskAssetList } from "../../server/functio
 import { Field } from "../Field.tsx";
 import { ScrollBox } from "../ScrollTable.tsx";
 import { Status, type StatusProps } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type Preview = Awaited<ReturnType<typeof getSevdeskAssets>>;
 type Row = Preview["rows"][number];
@@ -105,9 +107,9 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
         rechnet sie linear und monatsgenau aus Anschaffung, Kaufpreis und Nutzungsdauer nach. Vergleiche die Restbuchwerte mit dem Anlagenverzeichnis in
         sevDesk. Gebucht wird erst mit der AfA des Jahres.
       </p>
-      <form onSubmit={fetchPreview} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
+      <form noValidate onSubmit={nachPruefung(fetchPreview)} style={{ display: "flex", gap: 12, alignItems: "end", flexWrap: "wrap" }}>
         <Field label="Erster Tag in Haben" hint="Ein 1. Januar; der Restbuchwert gilt zum Vortag">
-          {(control) => <input {...control} type="date" value={stichtag} onChange={(e) => changeStichtag(e.target.value)} required disabled={busy !== null} />}
+          {(control) => <DatumFeld {...control} value={stichtag} onChange={(wert) => changeStichtag(wert)} required disabled={busy !== null} />}
         </Field>
         <button type="submit" className="btn" disabled={busy !== null}>
           {busy === "abrufen" ? "Rufe ab …" : "Anlagen abrufen"}

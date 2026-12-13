@@ -42,8 +42,16 @@ import {
   type UstErklaerungFigures,
 } from "@haben/elster";
 import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
-import { iabEuerWerte, listAssets } from "../buchhaltung/index.ts";
-import { companyIssues, kleinunternehmerForYear, loadCompany, versteuerungForYear, type Company } from "../stammdaten/index.ts";
+import { iabEuerWerte, jahrespauschaleBetrag, listAssets, tagespauschaleAusschluss } from "../buchhaltung/index.ts";
+import {
+  companyIssuesWithField,
+  kleinunternehmerForYear,
+  missingAnnualFields,
+  loadCompany,
+  versteuerungForYear,
+  type Company,
+  type CompanyField,
+} from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import {
@@ -56,12 +64,14 @@ import {
   type ZehnTageKennzeichen,
 } from "../auswertungen/index.ts";
 import { computeVatFigures, loadFrequencies, type VatFigures } from "../umsatzsteuer/index.ts";
+import { kz43Nr2bis7 } from "./kz43.ts";
 import { kz48Einordnen, type Kz48Gesperrt } from "./kz48.ts";
 import { PRODUKT_VERSION, uebermitteln } from "../elster/index.ts";
 
 export { AnnualError } from "./fehler.ts";
 import { AnnualError } from "./fehler.ts";
 import { erklaerteZeilen } from "./zeilenwerte.ts";
+import { arbeitszimmerIssues } from "./arbeitszimmer-hinweise.ts";
 
 export type AnnualForm = "ust" | "euer";
 /** Im Verlauf stehen auch Körperschaft- und Gewerbesteuer und die bis #2739 aus Haben gesendeten oder vermerkten Einkommensteuererklärungen */
@@ -74,6 +84,8 @@ export interface Issue {
   link?: "/einstellungen" | "/anlagen" | "/umsatzsteuer" | "/bank" | "/pauschalen";
   /** Bereich der Einstellungen für den Link; am Handy zeigt /einstellungen ohne Bereich nur die Liste */
   bereich?: "firma" | "persoenlich";
+  /** Feld der Firmendaten, in das der Link springt */
+  feld?: CompanyField;
   /** Zeitraum der Umsatzsteuer für den Link („2025-Q4“); ohne Angabe leitet /umsatzsteuer auf den laufenden Zeitraum um */
   zeitraum?: string;
 }
@@ -136,6 +148,7 @@ export async function ustYear(year: number): Promise<UstYear> {
 
   // Steuerfreie Umsätze ohne Vorsteuerabzug (Kz 48) aus den Befreiungsgründen aller Monatsquellen
   const kz48 = kz48Einordnen(months, year);
+  const nr2bis7 = kz43Nr2bis7(months);
 
   // Je Monat zählt die zuletzt gesendete Anmeldung (bei Berichtigungen die berichtigte)
   const latest = await zuletztGesendet(year);
@@ -158,6 +171,8 @@ export async function ustYear(year: number): Promise<UstYear> {
     kz50: toWholeEuros(await kz50DerVoranmeldungen(year, months, frequencies)),
     kz41: toWholeEuros(total("kz41")),
     kz43: toWholeEuros(total("kz43")),
+    kz43Nr2bis7: toWholeEuros(nr2bis7.betrag),
+    kz43Nr2bis7Vorschrift: nr2bis7.vorschrift,
     kz89: base89,
     // Erwerbsteuer wie Kz 81 aus der vollen Bemessungsgrundlage, nicht als Summe der Belegsteuern
     tax89: taxOf(base89, 1900),
@@ -239,6 +254,8 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   // Anlage EÜR 2025: Erhaltungsaufwendungen (Zeile 48, Kz 225) und Miete/Pacht für Geschäftsräume (Zeile 39, Kz 150)
   reparatur: "erhaltung",
   miete: "miete",
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: die Aufwendungen für das häusliche Arbeitszimmer, Zeile 65 der Anlage EÜR 2025 (E6003101)
+  arbeitszimmer: "arbeitszimmer",
   // Anlage EÜR 2025, Zeile 47 (Kz 222) „Miete/Leasing für bewegliche Wirtschaftsgüter (ohne Kfz)“ (#2363)
   geraeteMiete: "mieteLeasing",
   geraeteLeasing: "mieteLeasing",
@@ -250,6 +267,10 @@ const EUER_CATEGORY_FIELDS: Record<Exclude<Aufwandskategorie, "geschenkeNichtAbz
   porto: "arbeitsmittel",
   // Anlage EÜR 2025, Zeile 60 „Übrige unbeschränkt abziehbare Betriebsausgaben“
   betriebsbedarf: "uebrige",
+  // Vorläufig bei den übrigen Betriebsausgaben (#2918): Die Anlage EÜR hat dafür „Kosten für Verpackung und
+  // Transport“ (Kennzahl 227); das Feld fehlt in euer-felder.ts, bis die Feldkennung aus der ERiC-Dokumentation feststeht
+  verpackung: "uebrige",
+  ausgangsfrachten: "uebrige",
   fortbildung: "fortbildung",
   fahrtkosten: "kfzSonstige",
   uebernachtung: "reisekosten",
@@ -285,6 +306,8 @@ const PAUSCHALE_FIELDS: Record<PauschaleArt, EuerFigureKey> = {
   fahrt: "fahrtNutzungseinlage",
   verpflegung: "verpflegung",
   entfernung: "entfernungspauschale",
+  // § 4 Abs. 5 Satz 1 Nr. 6b EStG: dieselbe Zeile wie der Beleganteil (E6003101), nicht die Tagespauschale
+  arbeitszimmer: "arbeitszimmer",
 };
 
 /** Verteilt die EÜR von Haben auf die Zeilen der Anlage EÜR. Summen und Gewinn bleiben gleich. */
@@ -331,6 +354,9 @@ function euerFigures(euer: EuerResult): EuerFigures {
         // Kursgewinne sind nicht steuerbare Einnahmen, Kursverluste übrige Ausgaben
         kursgewinne: "steuerfrei",
         kursverluste: "uebrige",
+        // Nur bei GmbH und UG, die keine Anlage EÜR abgeben (#2650); hier nur, damit jede Zeile ein Feld hat
+        sonstigeEinnahmen: "steuerfrei",
+        sonstigeAusgaben: "uebrige",
       } as const
     )[line.key as Exclude<EuerResult["einnahmen"][number]["key"], `ausgabe:${string}` | `pauschale:${string}`>];
     add(key, line.amount);
@@ -404,10 +430,18 @@ export interface EuerYear {
   zehnTage: ZehnTageKennzeichen;
   /** Umsatzsteuer, die zwischen Zeile 18 und Zeile 58 umgegliedert wurde (#933); leer, wenn nichts umzugliedern war */
   ustUmgliederung: string[];
+  /**
+   * Tagespauschale, die im Jahr mit dem Arbeitszimmer zusammenfällt (Nr. 6c Satz 3, „soweit“), mit den Monaten, die
+   * den Ausschluss tragen. Steht getrennt von `figures`, weil die Anzeige beide Beträge zeigen muss und nur Summe und
+   * Übermittlung gekürzt werden.
+   */
+  tagespauschaleAusschluss: { betrag: Cents; monate: number[] };
+  /** Betrag der gebuchten Jahrespauschale des Jahres; `figures.arbeitszimmer` enthält sie zusammen mit den Belegen */
+  jahrespauschale: Cents;
 }
 
 export async function euerYear(year: number): Promise<EuerYear> {
-  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab] = await Promise.all([
+  const [euer, movements, assets, lohnUmJahreswechsel, ustUmJahreswechsel, vorauszahlungHinweis, zehnTage, iab, ausschluss] = await Promise.all([
     euerForYear(year),
     privateMovements(year),
     listAssets(year),
@@ -416,7 +450,10 @@ export async function euerYear(year: number): Promise<EuerYear> {
     vorauszahlungVorjahrHinweis(year),
     zehnTageKennzeichen(year),
     iabEuerWerte(year),
+    tagespauschaleAusschluss(year),
   ]);
+  // figures.arbeitszimmer trägt die Belege UND die Pauschale; der Betrag der Pauschale trennt beide für den Hinweis
+  const pauschaleArbeitszimmer = await jahrespauschaleBetrag(year);
   // Ein negativer Saldo zwischen Zeile 58 und Zeile 18 wird umgegliedert, damit Anzeige und Übermittlung gleich sind (#933)
   const roheFiguren: EuerFigures = { ...euerFigures(euer), ...movements, ...iab.figures };
   const kuAbzuege = await kleinunternehmerAbzuege(year);
@@ -444,7 +481,9 @@ export async function euerYear(year: number): Promise<EuerYear> {
   return {
     year,
     figures,
-    ...euerTotals(figures),
+    ...euerTotals(figures, ausschluss.betrag),
+    tagespauschaleAusschluss: ausschluss,
+    jahrespauschale: pauschaleArbeitszimmer,
     anlagen,
     pendingAssets,
     offeneIabPruefungen: iab.offeneIabPruefungen,
@@ -457,15 +496,20 @@ export async function euerYear(year: number): Promise<EuerYear> {
   };
 }
 
-export function euerIssues(company: Company, data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
+/**
+ * Was in den Firmendaten fehlt, als ein Hinweis mit Link in die Firmendaten statt einer Zeile je Feld. `weitere`: Felder,
+ * die nur diese Erklärung braucht (missingAnnualFields).
+ */
+export function companyDataIssues(company: Company, weitere: CompanyField[] = []): Issue[] {
+  return companyIssuesWithField(company, weitere).map(({ text, feld }) => ({ tone: "fehler", text, link: "/einstellungen", bereich: "firma", feld }));
+}
+
+export function euerIssues(data: EuerYear, { vermerkt = false }: IssueOptions = {}): Issue[] {
   const issues: Issue[] = [];
   // Zeile 18 und 58 der Anlage EÜR nehmen kein Vorzeichen an: ein negativer Saldo wird umgegliedert (#933, Vorgabe aus #708)
   for (const text of data.ustUmgliederung) issues.push({ tone: "hinweis", text, link: "/bank" });
   // Rückfall: bliebe danach ein negativer Betrag übrig, lehnt ERiC beim Senden ab (#708)
   for (const text of euerVorzeichenMeldungen(data.figures, data.year)) issues.push({ tone: "fehler", text, link: "/bank" });
-  if (!company.einkunftsart || !company.taetigkeit.trim()) {
-    issues.push({ tone: "fehler", text: "Für die Anlage EÜR fehlen Einkunftsart und Art des Betriebs.", link: "/einstellungen", bereich: "firma" });
-  }
   if (data.pendingAssets > 0) {
     issues.push({
       tone: "fehler",
@@ -494,6 +538,7 @@ export function euerIssues(company: Company, data: EuerYear, { vermerkt = false 
     });
   }
   if (data.vorauszahlungHinweis) issues.push({ tone: "hinweis", text: data.vorauszahlungHinweis, link: "/bank" });
+  issues.push(...arbeitszimmerIssues(data));
   return issues;
 }
 
@@ -520,6 +565,7 @@ export function estGewinnIssues(company: Company, euer: EuerYear, year: number, 
       text: "Einkunftsart fehlt; ohne sie weiß Haben nicht, ob der Gewinn in Anlage G oder S gehört.",
       link: "/einstellungen",
       bereich: "firma",
+      feld: "einkunftsart",
     });
   }
   // Mein ELSTER schreibt Anlagen je Person mit Namen in die Überschrift; daran erkennt die Erweiterung die Anlage
@@ -603,10 +649,8 @@ async function gesendeteEuerWerte(id: string) {
 export async function annualOverview(year: number, today: string) {
   const company = await loadCompany();
   const [ust, euer, history] = await Promise.all([ustYear(year), euerYear(year), submissions(year)]);
-  const base = [
-    ...yearIssues(year, today),
-    ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text: `Firmendaten: ${text}`, link: "/einstellungen", bereich: "firma" })),
-  ];
+  // Eine Zeile für alles, was in den Firmendaten fehlt; die Anlage EÜR nennt dazu Einkunftsart und Art des Betriebs
+  const base = (weitere: CompanyField[] = []) => [...yearIssues(year, today), ...companyDataIssues(company, weitere)];
   const ersetzt = new Set(history.filter((h) => h.kind === "send" && h.ok).map((h) => h.correctsId));
   const sent = (form: AnnualForm) => history.find((h) => h.form === form && h.kind === "send" && h.ok && !ersetzt.has(h.id)) ?? null;
   // Eine außerhalb von Haben abgegebene Erklärung zählt als erledigt und trägt ihren Betrag (Umsatzsteuer: Abschlusszahlung, EÜR: Gewinn)
@@ -643,7 +687,7 @@ export async function annualOverview(year: number, today: string) {
     year,
     ust: {
       ...ust,
-      issues: [...base, ...ustIssues(kleinunternehmer, ust, year, { vermerkt: ustVermerk !== null }), ...abweichungHinweis("ust", ustZeilen, ustVermerk)],
+      issues: [...base(), ...ustIssues(kleinunternehmer, ust, year, { vermerkt: ustVermerk !== null }), ...abweichungHinweis("ust", ustZeilen, ustVermerk)],
       // Kleinunternehmer geben ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG), wie in den Fristen
       geschuldet: !kleinunternehmer || year < 2024,
       sent: sent("ust"),
@@ -653,7 +697,11 @@ export async function annualOverview(year: number, today: string) {
     },
     euer: {
       ...euer,
-      issues: [...base, ...euerIssues(company, euer, { vermerkt: euerVermerk !== null }), ...abweichungHinweis("euer", euerZeilen, euerVermerk)],
+      issues: [
+        ...base(missingAnnualFields(company)),
+        ...euerIssues(euer, { vermerkt: euerVermerk !== null }),
+        ...abweichungHinweis("euer", euerZeilen, euerVermerk),
+      ],
       sent: euerAbgabe,
       iabBerichtigung,
       submitted: euerVermerk,
@@ -761,10 +809,9 @@ export async function checkAnnual(form: AnnualForm, year: number, today: string)
     throw new AnnualError(`${company.rechtsform === "ug" ? "Eine UG" : "Eine GmbH"} gibt keine Anlage EÜR ab.`);
   }
   const data = form === "ust" ? await ustYear(year) : await euerYear(year);
-  const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(company, data as EuerYear);
-  const issues = [...yearIssues(year, today), ...companyIssues(company).map((text): Issue => ({ tone: "fehler", text })), ...formIssues].filter(
-    (i) => i.tone === "fehler",
-  );
+  const formIssues = form === "ust" ? ustIssues(await kleinunternehmerForYear(year), data as UstYear, year) : euerIssues(data as EuerYear);
+  const firma = companyDataIssues(company, form === "euer" ? missingAnnualFields(company) : []);
+  const issues = [...yearIssues(year, today), ...firma, ...formIssues].filter((i) => i.tone === "fehler");
   if (issues.length > 0) throw new AnnualError(issues.map((i) => i.text).join(" "));
   return { company, data };
 }
@@ -794,6 +841,7 @@ export async function annualXml(form: AnnualForm, year: number, { company, data 
       allgemein: { artDesBetriebs: company.taetigkeit.trim(), einkunftsart: company.einkunftsart! },
       figures: euer.figures,
       anlagen: euer.anlagen,
+      tagespauschaleAusschluss: euer.tagespauschaleAusschluss.betrag,
     });
     figures = { ...euer.figures, gewinn: euer.gewinn, anlagen: euer.anlagen, [ZEHN_TAGE_REGEL]: euer.zehnTage };
   }

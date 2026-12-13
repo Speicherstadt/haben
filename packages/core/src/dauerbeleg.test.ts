@@ -5,6 +5,7 @@ import {
   dauerbelegPositionen,
   dauerbelegProbleme,
   dauerbelegSummen,
+  dauerbelegText,
   faelligeTermine,
   folgeTermin,
   KLEINBETRAG_AUFTEILUNG,
@@ -139,6 +140,19 @@ describe("Dauerbelege: Verweis des Privatanteils in der Vorlage (#1975)", () => 
     const ohne = { ...entnahme, parentKey: undefined };
     expect(dauerbelegProbleme({ ...vorlage, amounts: [telefon, ohne] })).toEqual([]);
     expect(dauerbelegPositionen({ category: "telefon", amounts: [telefon, ohne] }).map((p) => p.parentId)).toEqual([undefined, undefined]);
+  });
+});
+
+describe("Dauerbelege: Platzhalter (#2855)", () => {
+  it("Bezug ist der Termin: Quartal, Monat und Jahr des Belegs", () => {
+    expect(dauerbelegText("Prämie {quartal} {jahr}", "2026-12-10")).toBe("Prämie Q4 2026");
+    expect(dauerbelegText("Miete {monat} {jahr}", "2026-03-31")).toBe("Miete März 2026");
+    expect(dauerbelegText("{zeitraum}", "2027-01-15")).toBe("Januar 2027");
+  });
+
+  it("ein Text ohne Platzhalter bleibt, wie er ist", () => {
+    expect(dauerbelegText("MV-2026-17", "2026-08-31")).toBe("MV-2026-17");
+    expect(dauerbelegText("", "2026-08-31")).toBe("");
   });
 });
 
@@ -286,5 +300,68 @@ describe("Dauerbelege: Prüfung der Vorlage", () => {
         { taxRate: 0, net: 5000, tax: 0 },
       ]),
     ).toEqual({ net: 105000, tax: 19000, gross: 124000 });
+  });
+});
+
+describe("Fläche an der Position der Vorlage (#2812)", () => {
+  const flaeche = { kind: "area" as const, business: 14_770, total: 80_420 };
+  // Miete 1.190,00 € brutto zu 19 %, 14,77 von 80,42 qm betrieblich: 18,37 % betrieblich, 81,63 % privat
+  const miete = { taxRate: 1900 as const, net: 18_370, tax: 3_490, category: "miete" as const, description: "Miete betrieblich", key: "a" };
+  const entnahme = {
+    taxRate: 1900 as const,
+    net: 81_630,
+    tax: 15_510,
+    category: "privatentnahme" as const,
+    key: "b",
+    parentKey: "a",
+    allocation: flaeche,
+  };
+
+  it("der Lauf gibt die Fläche mit der Position an den Beleg", () => {
+    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, entnahme] })).toEqual([
+      { category: "miete", description: "Miete betrieblich", taxRate: 1900, net: 18_370, tax: 3_490 },
+      {
+        category: "privatentnahme",
+        description: "",
+        taxRate: 1900,
+        net: 81_630,
+        tax: 15_510,
+        parentId: 1,
+        allocation: flaeche,
+      },
+    ]);
+  });
+
+  it("ohne Fläche bleibt die Zeile, wie sie war", () => {
+    const ohne = { ...entnahme, allocation: undefined };
+    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, ohne] })[1]).toEqual({
+      category: "privatentnahme",
+      description: "",
+      taxRate: 1900,
+      net: 81_630,
+      tax: 15_510,
+      parentId: 1,
+    });
+  });
+
+  it("eine Fläche gibt es nur an einer Entnahme unter Miete", () => {
+    const vorlage = { nextDate: "2026-09-01", endDate: null, category: "miete", taxShown: true, kleinbetrag: false };
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, entnahme] })).toEqual([]);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ ...miete, allocation: flaeche }, entnahme] })).toContain(
+      "Position 1: Eine Fläche gibt es nur an einem Privatanteil",
+    );
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ ...miete, category: "telefon" }, entnahme] })).toContain(
+      "Position 2: Für Telefon gibt es keinen Privatanteil nach Fläche; möglich ist er nur bei Miete für Geschäftsräume und beim häuslichen Arbeitszimmer",
+    );
+  });
+
+  it("auch eine Zeile ohne Betrag wird geprüft, obwohl der Lauf sie weglässt (#2812)", () => {
+    const vorlage = { nextDate: "2026-09-01", endDate: null, category: "miete", taxShown: true, kleinbetrag: false };
+    // Eine Telefonzeile zu 0,00 € mit Fläche: Der Lauf nimmt sie nicht mit, gespeichert würde die ungültige Fläche trotzdem
+    const leer = { taxRate: 700 as const, net: 0, tax: 0, category: "telefon" as const, key: "c", allocation: flaeche };
+    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, leer] }).map((p) => p.net)).toEqual([18_370]);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, leer] })).toContain("Position 2: Eine Fläche gibt es nur an einem Privatanteil");
+    // Ohne Fläche ist die Zeile ohne Betrag in Ordnung; sie fällt nur aus dem Beleg
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, { ...leer, allocation: undefined }] })).toEqual([]);
   });
 });

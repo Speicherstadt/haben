@@ -7,10 +7,12 @@ import {
   correctDeliveryNote,
   createDeliveryNoteDraft,
   deleteDeliveryNoteDraft,
+  deliveryNoteCount,
   deliveryNoteDraftSchema,
   finalizeDeliveryNote,
   getDeliveryNote,
   getOrderConfirmation,
+  listAllDeliveryNotes,
   updateDeliveryNoteDraft,
 } from "../modules/rechnungen/index.ts";
 import { getContact } from "../modules/stammdaten/index.ts";
@@ -18,6 +20,20 @@ import { today } from "../today.ts";
 import { detailId } from "./schemas.ts";
 
 /** Lieferscheine zum angenommenen Angebot (#2479) */
+
+const PAGE_SIZE = 50;
+
+/** Alle Lieferscheine unter Verkauf (#2927), wie die Liste der Auftragsbestätigungen */
+export const getDeliveryNoteList = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ search: z.string().trim().max(100).optional(), page: z.int().min(1).max(10_000_000).optional() }))
+  .handler(async ({ data }) => {
+    const [list, alle] = await Promise.all([
+      listAllDeliveryNotes({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }),
+      data.search ? deliveryNoteCount() : null,
+    ]);
+    return { ...list, alle: alle ?? list.total };
+  });
 
 export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

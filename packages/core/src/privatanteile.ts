@@ -1,5 +1,5 @@
 import { bruttoAnteile, type NettoSteuer } from "./beleg-anteile.ts";
-import { roundHalfAwayFromZero, type Prozent } from "./money.ts";
+import { roundHalfAwayFromZero, type Cents, type Prozent } from "./money.ts";
 
 /*
  * Der Privatanteil einer Position zurück in Prozent und aus einem Feld gelesen (#2274, aus #2275, #2623): Gespeichert ist
@@ -31,8 +31,8 @@ export function privatSatz(text: string): Prozent | null {
  * Ganzer Prozentsatz der Entnahme an ihrer Position, nur wenn er nach B2 die Entnahme exakt ergibt (R2); sonst null.
  * `gesamt` ist die Position samt Entnahme (R1). Geprüft werden der gerundete Anteil am Brutto und seine Nachbarn, weil bei
  * kleinen Beträgen die Rundung von Brutto und Steuer den Quotienten um einen Punkt verschiebt (58 + 11 Cent zu 40 % sind
- * 24 + 4 Cent, der Quotient 41 %). `nurNetto`: nur das Netto muss passen, etwa in Fremdwährung, wo die Steuer der Entnahme
- * erst mit dem Kurs nach Netto verteilt wird. Keine Entnahme ist 0 % (R4); eine Position, die ganz privat wäre, hat keinen
+ * 24 + 4 Cent, der Quotient 41 %). `nurNetto`: nur das Netto muss passen, etwa in Fremdwährung, wo je Position nur das Netto
+ * in Belegwährung gespeichert ist. Keine Entnahme ist 0 % (R4); eine Position, die ganz privat wäre, hat keinen
  * Wert, weil privatanteilAbspalten 100 % nicht kennt.
  */
 export function privatanteilInProzent(gesamt: NettoSteuer, privat: NettoSteuer, nurNetto = false): Prozent | null {
@@ -48,4 +48,42 @@ export function privatanteilInProzent(gesamt: NettoSteuer, privat: NettoSteuer, 
       return teile.net === privat.net && (nurNetto || teile.tax === privat.tax);
     }) ?? null
   );
+}
+
+/**
+ * Entnahme aus einem eingegebenen Betrag: brutto die Steuer als gerundeter Anteil an der Steuer der Position (wie B2, nur
+ * vom Betrag statt vom Prozentsatz aus), netto der Betrag als Netto mit seinem Anteil an der Steuer
+ */
+export function entnahmeAusBetrag(gesamt: NettoSteuer, betrag: Cents, basis: "brutto" | "netto"): NettoSteuer {
+  const summe = basis === "brutto" ? gesamt.net + gesamt.tax : gesamt.net;
+  // Ergibt ein ganzer Prozentsatz nach B2 genau diesen Betrag, gilt dessen Aufteilung: Wer den angezeigten Betrag eines
+  // Prozentsatzes noch einmal eintippt, verschiebt keinen Cent zwischen Netto und Steuer
+  const mitte = roundHalfAwayFromZero((Math.abs(betrag) * 100) / Math.abs(summe));
+  for (const k of [mitte, mitte - 1, mitte + 1]) {
+    if (k <= 0 || k >= 100) continue;
+    const b2 = bruttoAnteile(gesamt, k).private;
+    if ((basis === "brutto" ? b2.net + b2.tax : b2.net) === betrag) return b2;
+  }
+  const steuer = roundHalfAwayFromZero((betrag * gesamt.tax) / summe);
+  if (basis === "netto") return { net: betrag, tax: steuer };
+  // Wie bruttoAnteile: ohne Vorzeichen gerechnet, die Steuer reicht nie über den Betrag und lässt der Position kein negatives Netto
+  const vorzeichen = summe < 0 ? -1 : 1;
+  const [b, n, t] = [Math.abs(betrag), Math.abs(gesamt.net), Math.abs(gesamt.tax)];
+  const tax = vorzeichen * Math.min(Math.max(Math.abs(steuer), b - n, 0), t, b) + 0;
+  return { net: betrag - tax, tax };
+}
+
+/**
+ * Brutto einer Entnahme, von der nur das Netto feststeht (etwa bei einem Beleg in Fremdwährung): der Betrag, den entnahmeAusBetrag zu diesem Netto zerlegt, sonst das Netto mit seinem Anteil an der Steuer
+ */
+export function bruttoDerEntnahme(gesamt: NettoSteuer, net: Cents, prozent: Prozent | null = null): Cents {
+  const schaetzung = gesamt.net === 0 ? net : net + roundHalfAwayFromZero((net * gesamt.tax) / gesamt.net);
+  const kandidaten = [schaetzung, schaetzung - 1, schaetzung + 1, schaetzung - 2, schaetzung + 2];
+  // Mehrere Bruttobeträge können dasselbe Netto ergeben. Dann hat das Brutto des angezeigten Prozentsatzes Vorrang.
+  if (prozent !== null) {
+    const anteil = bruttoAnteile(gesamt, prozent).private;
+    kandidaten.unshift(anteil.net + anteil.tax);
+  }
+  const passt = kandidaten.find((b) => b !== 0 && entnahmeAusBetrag(gesamt, b, "brutto").net === net);
+  return passt ?? schaetzung;
 }

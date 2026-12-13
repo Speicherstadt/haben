@@ -30,7 +30,7 @@ Mit gesetztem `HABEN_METRICS_TOKEN` ([Konfiguration](installation-konfiguration.
 
 ```
 recurring_invoices  archive_delivery  recurring_receipts  bank_duplicate_check  bank_sync  fints_sync  vivid_sync
-store_reports  etsy_sync  psp_sync  amazon_reports  elster_mailbox  exchange_rates  base_rate  receipt_inbox
+store_reports  etsy_sync  psp_sync  amazon_reports  upload_cleanup  elster_mailbox  exchange_rates  base_rate  receipt_inbox
 tax_releases  vat_id_check  deadline_mails  document_texts  file_check  audit_checksum_mail
 ```
 

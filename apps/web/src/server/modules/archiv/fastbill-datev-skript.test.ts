@@ -124,7 +124,7 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
   const actor = "test-user";
   /** Eine Datei durch „Ins Archiv legen“ */
   const single = (file: { bytes: Uint8Array; filename: string; kind: "sonstiges" | "datev"; year: number | null; note: string }) =>
-    uploads.archiveUploads(actor, [file], file);
+    uploads.archiveUploads(actor, [new File([new Uint8Array(file.bytes)], file.filename)], file);
 
   beforeAll(async () => {
     sql = await setupTestDb();

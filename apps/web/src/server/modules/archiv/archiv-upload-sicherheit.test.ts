@@ -60,20 +60,17 @@ describe.skipIf(!testDatabaseUrl)("Sicherheit #2593: Archiv-Upload mit mehreren 
     await sql?.end();
   });
 
-  it("teilt das Entpack-Budget über mehrere ZIPs eines Uploads, statt jeder ZIP ein eigenes Budget zu geben", async () => {
+  it("teilt das Entpack-Budget über mehrere ZIPs eines Uploads", async () => {
     // Zwei kleine ZIPs (zusammen unter 1 KB gepackt, gemeinsames Budget ~64 MiB), die je 40 MiB angeben:
     // einzeln unter der Grenze, zusammen darüber (bis zu 50 Dateien je Upload erlaubt).
     const MiB = 1024 * 1024;
     const teil1 = angeblichGross({ "DTVF_1.csv": 40 * MiB });
     const teil2 = angeblichGross({ "DTVF_2.csv": 40 * MiB });
-    const ergebnis = await uploads.archiveUploads(
-      actor,
-      [
-        { filename: "teil-1.zip", bytes: teil1 },
-        { filename: "teil-2.zip", bytes: teil2 },
-      ],
-      { kind: "sonstiges", year: 2025, note: "" },
-    );
+    const ergebnis = await uploads.archiveUploads(actor, [new File([new Uint8Array(teil1)], "teil-1.zip"), new File([new Uint8Array(teil2)], "teil-2.zip")], {
+      kind: "sonstiges",
+      year: 2025,
+      note: "",
+    });
     expect(ergebnis.some((r) => r.filename === "teil-2.zip" && /entpackt viel größer/.test(r.error ?? ""))).toBe(true);
     expect(await dateien()).toEqual([]);
   });
@@ -84,10 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Sicherheit #2593: Archiv-Upload mit mehreren 
     const fastbill = fastbillAngeblichGross("2025.csv", 40 * MiB);
     const ergebnis = await uploads.archiveUploads(
       actor,
-      [
-        { filename: "teil-1.zip", bytes: teil1 },
-        { filename: "fastbill.zip", bytes: fastbill },
-      ],
+      [new File([new Uint8Array(teil1)], "teil-1.zip"), new File([new Uint8Array(fastbill)], "fastbill.zip")],
       { kind: "sonstiges", year: 2025, note: "" },
     );
     expect(ergebnis.some((r) => r.filename === "fastbill.zip" && /entpackt viel größer/.test(r.error ?? ""))).toBe(true);
