@@ -710,6 +710,32 @@ test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", 
   await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
 });
 
+// #3059: Die Sperre ist richtig, sie schwieg nur. Der Knopf bleibt stehen und ist gesperrt, der Grund dazu steht am Feld
+// (DESIGN.md, Gesperrte Knöpfe), und ein angehakter Monat gibt ihn frei. 2025 ist ein Jahr, in dem die Pauschale schon
+// gebucht werden kann; im laufenden Jahr steht an ihrer Stelle der Hinweis ab dem 31.12.
+test("Pauschalen: Jahrespauschale ohne Monat sperrt den Knopf und nennt den Grund am Feld (#3059)", async () => {
+  await go("/pauschalen?jahr=2025");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
+  const buchen = formular.getByRole("button", { name: "Buchen" });
+  const grund = "Wähl mindestens einen Monat mit Mittelpunkt.";
+
+  // Ohne Monat: Der Knopf ist da und gesperrt, nicht verschwunden
+  await expect(buchen).toBeVisible();
+  await expect(buchen).toBeDisabled();
+  // Der Grund hängt am Feld, nicht nur als Text daneben: Die Gruppe der Kästchen trägt ihn als Beschreibung,
+  // damit ihn ein Screenreader beim Feld liest und nicht erst nach einem Absendeversuch
+  await expect(formular.getByRole("group")).toHaveAccessibleDescription(grund);
+  await expect(formular.getByText(grund)).toBeVisible();
+
+  // Ein Monat gibt den Knopf frei; er nennt den Betrag, und der Grund verschwindet
+  await formular.getByRole("checkbox", { name: "Februar", exact: true }).check();
+  await expect(buchen).toBeEnabled();
+  await expect(buchen).toHaveText(/105,00\s€ buchen/);
+  await expect(formular.getByText(grund)).toHaveCount(0);
+});
+
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {
   // barrierefreiheit.spec.ts prüft /pauschalen nur mit der ersten Art; die übrigen Formulare erscheinen erst nach der Wahl
   const vorher = page.viewportSize();
