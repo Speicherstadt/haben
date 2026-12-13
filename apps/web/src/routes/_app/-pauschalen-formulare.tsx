@@ -13,7 +13,7 @@ import {
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { searchOptions } from "../../lib/combobox.ts";
 import { errorMessage } from "../../lib/format.ts";
 import { land } from "../../lib/land.ts";
@@ -27,9 +27,6 @@ import { MonthPicker } from "../../components/MonthPicker.tsx";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 
 export type Data = Awaited<ReturnType<typeof getPauschalen>>;
-
-/** Ohne Monat mit Mittelpunkt gibt es keinen Betrag: Der gesperrte Knopf und das Feld nennen denselben Grund (#2934) */
-const OHNE_MONAT = "Wähl mindestens einen Monat mit Mittelpunkt.";
 
 export const parseKm = (value: string) => Number(value.replace(/\./g, "").replace(",", "."));
 
@@ -125,15 +122,9 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
   const [monate, setMonate] = useState<number[]>([]);
   const n = monate.length;
   const betrag = jahrespauschaleArbeitszimmer(jahr, monate);
-  // Ohne Monat bleibt der Knopf stehen und gesperrt, der Satz darunter nennt den Grund; verschwinden darf er nicht (#2934)
-  const ohneMonat = n === 0;
-  const grundId = useId();
   const { form, error, check } = useSubmitCheck({
-    monate: ohneMonat ? OHNE_MONAT : null,
+    monate: n === 0 ? "Wähl mindestens einen Monat mit Mittelpunkt." : null,
   });
-  // Am Feld steht der Grund als Hinweis, solange kein Monat gewählt ist: Der Knopf ist gesperrt, `check` läuft deshalb nie
-  // und der Fehler aus `useSubmitCheck` bliebe unsichtbar. Er bleibt als Absicherung, falls der Knopf je wieder frei wird.
-  const feldGrund = error("monate");
   const umschalten = (monat: number) => setMonate((alt) => (alt.includes(monat) ? alt.filter((m) => m !== monat) : [...alt, monat].sort((a, b) => a - b)));
 
   if (jahr < 2023) {
@@ -168,7 +159,7 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         Pauschale nicht.
       </p>
       <div className="form-grid">
-        <Field label="Monate mit Mittelpunkt" hint={ohneMonat && !feldGrund ? OHNE_MONAT : undefined} error={feldGrund}>
+        <Field label="Monate mit Mittelpunkt" error={error("monate")}>
           {(control) => (
             <div className="monats-haken" role="group" aria-describedby={control["aria-describedby"]} aria-invalid={control["aria-invalid"]}>
               {MONTHS.map((name, i) => (
@@ -183,15 +174,10 @@ export function ArbeitszimmerForm({ data, onNotice }: { data: Data; onNotice: (n
         <Field label="Notiz (optional)">{(control) => <input {...control} name="description" maxLength={300} />}</Field>
       </div>
       <div className="actions">
-        <button type="submit" className="btn btn-primary" disabled={busy || ohneMonat} aria-describedby={ohneMonat ? grundId : undefined}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           {betrag > 0 ? `${formatEuro(betrag)} buchen` : "Buchen"}
         </button>
       </div>
-      {ohneMonat && (
-        <p id={grundId} className="field-hint">
-          {OHNE_MONAT}
-        </p>
-      )}
     </form>
   );
 }
