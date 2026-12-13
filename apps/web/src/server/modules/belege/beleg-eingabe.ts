@@ -73,6 +73,14 @@ export function betraegeDerEingabe(eingabe: Kontierungseingabe): Satzzeile[] {
 }
 
 /**
+ * Eine Abrechnung über einen Zeitraum gibt es nur in Euro (#3005): Die Differenz wird im Verhältnis der Kosten auf die
+ * Steuersätze verteilt, für eine Fremdwährung gäbe es keinen Kurs je Kostenzeile. Beim Speichern und in der Vorschau
+ * dieselbe Meldung.
+ */
+export const ABRECHNUNG_NUR_EURO =
+  "Eine Abrechnung über einen Zeitraum gibt es nur in Euro: Die Differenz wird im Verhältnis der Kosten auf die Steuersätze verteilt.";
+
+/**
  * Die Beträge je Satz einer Abrechnung über einen Zeitraum (#3005): die Differenz aus Aufwand und Zahlungen, im Verhältnis
  * der Kostenpositionen geteilt, dazu der Vorsteueranteil je Satz aus der Eingabe. Die Positionen selbst bleiben die
  * Aufstellung der Kosten und tragen keine Beträge des Belegs. Lässt sich die Differenz nicht aufteilen, bleibt der Beleg
