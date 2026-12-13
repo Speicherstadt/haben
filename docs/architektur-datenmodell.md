@@ -20,7 +20,7 @@ Hier steht je Tabelle ihr Zweck und ihr Schutz. Die Spalten stehen in `apps/web/
 | gesperrt mit … | Abhängige Zeilen: Einfügen, Ändern und Löschen abgelehnt, wenn der Kopf festgeschrieben ist; Teil seines Siegels | `journal_lines`, `invoice_lines`, `invoice_taxes`, `document_amounts`, `document_splits` |
 | nur anhängen | `UPDATE` und `DELETE` immer abgelehnt; Korrektur per Gegenzeile; manche mit eigenem Siegel | `audit_log`, `seals`, `bank_transactions`, `allocations`, `cash_entries`, `vat_return_submissions` |
 | versioniert, nicht löschbar | Löschen abgelehnt, jede Änderung als neue Version | `contacts` mit `contact_versions` |
-| teilweise fest | Einzelne Spalten ab einem Ereignis fest | `company` (Kontenrahmen, Versteuerung, Rechtsform, Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss), `assets` (ab der ersten AfA), Nummernkreise (Zähler darf nicht sinken) |
+| teilweise fest | Einzelne Spalten ab einem Ereignis fest | `company` (Kontenrahmen, Versteuerung, Rechtsform ab der ersten Buchung; Beginn des Wirtschaftsjahres ab der ersten Buchung oder dem ersten Jahresabschluss), `assets` (ab der ersten AfA), Nummernkreise (Zähler darf nicht sinken) |
 | Audit | Änderbar, jede Änderung im Audit-Log | Einstellungen, Artikel, Vorlagen |
 | ohne Audit | Abgeleitete Daten oder Zugangsdaten | Sitzungen, Protokolle der API-Aufrufe |
 
