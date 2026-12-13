@@ -1,6 +1,6 @@
 import type { BasisPoints, Cents } from "@haben/core";
 import type { ImportedPayments, LegacyVoucher, LegacyVoucherType } from "../lexoffice/map.ts";
-import { rateFromHead } from "../sevdesk/steuersaetze.ts";
+import { SEV_HEAD_RATES } from "../sevdesk/steuersaetze.ts";
 import type { ExpenseCsvRow, InvoiceCsvRow } from "./csv.ts";
 import type { PapierkramExportFile, PapierkramExportPaymentRow, PapierkramExportVoucher } from "./types.ts";
 
@@ -19,19 +19,21 @@ function negate(value: Cents): Cents {
 }
 
 /**
- * Das CSV nennt je Dokument nur Netto und USt., keinen Satz. Passt die USt. auf einen Cent zu 19, 7, 16 oder 5 %, gilt
- * dieser Satz (#3021): Der Quotient allein ergäbe bei kleinen Beträgen 18,99 oder 19,05 %. Sonst bleibt der Quotient,
- * etwa bei einem Beleg mit mehreren Sätzen. Bei wenigen Cent gehen 19 und 7 % vor 16 und 5 %, auch im zweiten Halbjahr 2020
- * (rateFromHead): Das CSV nennt nur das Belegdatum, nicht den Tag der Leistung, nach dem sich der Satz richtet (§ 27 Abs. 1 UStG).
- * Sätze: § 12 Abs. 1 und 2 UStG, für das zweite Halbjahr 2020 § 28 Abs. 1 und 2 UStG.
+ * Das CSV nennt je Dokument nur Netto und USt., keinen Satz. Passt die USt. auf einen Cent zu genau einem der Sätze 19, 7,
+ * 16 und 5 %, gilt dieser Satz (#3021): Der Quotient allein ergäbe bei kleinen Beträgen 18,99 oder 19,05 %. Passt keiner,
+ * etwa bei mehreren Sätzen in einem Beleg, oder passen bei wenigen Cent mehrere, bleibt der Quotient: Ein mehrdeutiger
+ * Satz wird nicht geraten, der Beleg bleibt bei der Übernahme zu prüfen (entwicklung.md, „Umzüge“).
+ * Sätze: § 12 Abs. 1 und 2 UStG, für das zweite Halbjahr 2020 § 28 Abs. 1 und 2 UStG; maßgeblich ist der Tag der Leistung
+ * (§ 27 Abs. 1 UStG), den das CSV nicht nennt.
  */
 function taxBuckets(net: Cents, tax: Cents, gross: Cents): LegacyVoucher["taxes"] {
   if (gross === 0 && net === 0 && tax === 0) return [];
   if (net === 0) return tax === 0 ? [] : [{ rate: ZERO_RATE, net, tax }];
   const quotient: BasisPoints = Math.round((tax * 10_000) / net);
   if (quotient < 0 || quotient > 10_000) return [{ rate: ZERO_RATE, net, tax }];
-  const known = rateFromHead(net, tax);
-  return [{ rate: known === 0 ? quotient : known, net, tax }];
+  // Abstand in Zehntausendstel Cent, 10 000 = ein Cent; ohne USt. ist der Satz 0 %, auch wenn 5 oder 7 % auf einen Cent passten
+  const matching = tax === 0 ? [] : SEV_HEAD_RATES.filter((rate) => Math.abs(net * rate - tax * 10_000) <= 10_000);
+  return [{ rate: matching.length === 1 ? matching[0]! : quotient, net, tax }];
 }
 
 function invoiceType(typ: string, gross: Cents): LegacyVoucherType {

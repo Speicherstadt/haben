@@ -341,7 +341,7 @@ describe("Papierkram-Export ZIP", () => {
     expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
   });
 
-  it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein (#3021)", () => {
+  it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein, wenn genau einer passt (#3021)", () => {
     const beleg = (nr: string, datum: string, netto: string, ust: string, brutto: string) =>
       `${nr};Einkauf;Elektromarkt;${datum};${datum};;unpaid;${netto};${ust};${brutto};0;domestic;Software/EDV;;;;;`;
     const belege = strToU8(
@@ -349,14 +349,20 @@ describe("Papierkram-Export ZIP", () => {
         BELEG_KOPF,
         // 1,12 ÷ 5,88 = 19,05 %
         beleg("401", "10.02.2026", "-5,88", "-1,12", "-7,00"),
-        // 0,33 ÷ 4,67 = 7,07 %
-        beleg("402", "10.02.2026", "-4,67", "-0,33", "-5,00"),
+        // 0,98 ÷ 14,02 = 6,99 %
+        beleg("402", "10.02.2026", "-14,02", "-0,98", "-15,00"),
         // 0,69 ÷ 4,31 = 16,01 %, zweites Halbjahr 2020
         beleg("403", "10.08.2020", "-4,31", "-0,69", "-5,00"),
-        // 0,24 ÷ 4,76 = 5,04 %, zweites Halbjahr 2020
-        beleg("404", "10.08.2020", "-4,76", "-0,24", "-5,00"),
-        // 0,05 auf 0,30 passt auf einen Cent zu 16 und zu 19 %: 19 % geht vor
+        // 0,48 ÷ 9,52 = 5,04 %, zweites Halbjahr 2020
+        beleg("404", "10.08.2020", "-9,52", "-0,48", "-10,00"),
+        // 0,05 auf 0,30 passt auf einen Cent zu 16 und zu 19 %: mehrdeutig, der errechnete Satz bleibt
         beleg("405", "10.02.2026", "-0,30", "-0,05", "-0,35"),
+        // 0,04 auf 0,25 sind genau 16 % und passen auch zu 19 %: bleibt 16 %
+        beleg("411", "10.08.2020", "-0,25", "-0,04", "-0,29"),
+        // 0,04 auf 0,60 passt zu 7 und zu 5 %: mehrdeutig
+        beleg("412", "10.02.2026", "-0,60", "-0,04", "-0,64"),
+        // ohne USt. 0 %, auch wenn 7 % von 0,05 auf einen Cent zu 0,00 passten
+        beleg("413", "10.02.2026", "-0,05", "0,00", "-0,05"),
         // Gutschrift eines Lieferanten: positive Beträge im CSV
         beleg("406", "10.02.2026", "5,88", "1,12", "7,00"),
         // 100,00 zu 19 % und 100,00 zu 7 % in einem Beleg: kein Satz passt, der errechnete bleibt
@@ -390,7 +396,10 @@ describe("Papierkram-Export ZIP", () => {
     expect(satz("402")).toEqual([700]);
     expect(satz("403")).toEqual([1600]);
     expect(satz("404")).toEqual([500]);
-    expect(satz("405")).toEqual([1900]);
+    expect(satz("405")).toEqual([1667]);
+    expect(satz("411")).toEqual([1600]);
+    expect(satz("412")).toEqual([667]);
+    expect(satz("413")).toEqual([0]);
     expect(satz("406")).toEqual([1900]);
     expect(satz("407")).toEqual([1300]);
     expect(satz("408")).toEqual([5000]);
