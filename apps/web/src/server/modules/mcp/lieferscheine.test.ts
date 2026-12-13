@@ -4,8 +4,8 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /** Werkzeuge lieferscheine und lieferschein (#2479) */
 describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
-  let tools: typeof import("./lieferscheine.ts");
-  let invoices: typeof import("../rechnungen/index.ts");
+  let werkzeuge: typeof import("./lieferscheine.ts");
+  let rechnungen: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -13,8 +13,8 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    tools = await import("./lieferscheine.ts");
-    invoices = await import("../rechnungen/index.ts");
+    werkzeuge = await import("./lieferscheine.ts");
+    rechnungen = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/index.ts");
   }, 30_000);
 
@@ -42,22 +42,22 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
       leitwegId: "",
       defaultFormat: null,
     });
-    const input = invoices.directConfirmationSchema.parse({
+    const input = rechnungen.directConfirmationSchema.parse({
       contactId: contact.id,
       issueDate: "2026-10-02",
       lines: [{ description: "Steuergerät SG-200", quantity: 10_000, unit: "Stk.", unitPrice: 25_000, taxRate: 1900 }],
     });
-    const { confirmation } = await invoices.createOrderConfirmation(actor, input, "2026-10-02", { id: crypto.randomUUID() });
-    const first = await invoices.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
-    await invoices.updateDeliveryNoteDraft(actor, first.id, {
+    const { confirmation } = await rechnungen.createOrderConfirmation(actor, input, "2026-10-02", { id: crypto.randomUUID() });
+    const erster = await rechnungen.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await rechnungen.updateDeliveryNoteDraft(actor, erster.id, {
       issueDate: "2026-10-05",
       deliveryDate: "2026-10-05",
       note: "",
       lines: [{ position: 1, quantity: 6_000 }],
     });
-    await invoices.finalizeDeliveryNote(actor, first.id);
-    const draft = await invoices.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-06");
-    await invoices.updateDeliveryNoteDraft(actor, draft.id, {
+    await rechnungen.finalizeDeliveryNote(actor, erster.id);
+    const entwurf = await rechnungen.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-06");
+    await rechnungen.updateDeliveryNoteDraft(actor, entwurf.id, {
       issueDate: "2026-10-06",
       deliveryDate: "2026-10-06",
       note: "",
@@ -65,7 +65,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
     });
 
     // Entwürfe stehen nicht in der Liste
-    expect(await tools.deliveryNotes({ suche: "nordwerk", limit: 20, offset: 0 }, link)).toEqual({
+    expect(await werkzeuge.lieferscheine({ suche: "nordwerk", limit: 20, offset: 0 }, link)).toEqual({
       anzahl: 1,
       total: 1,
       limit: 20,
@@ -79,12 +79,12 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
           auftragsbestaetigung: "AB-2026-001",
           storniert: null,
           ersetztDurch: null,
-          link: `https://haben.example/lieferscheine/${first.id}`,
+          link: `https://haben.example/lieferscheine/${erster.id}`,
         },
       ],
     });
-    expect((await tools.deliveryNotes({ jahr: 2025, limit: 20, offset: 0 }, link)).anzahl).toBe(0);
-    expect(await tools.deliveryNote({ id: draft.id }, link)).toMatchObject({
+    expect((await werkzeuge.lieferscheine({ jahr: 2025, limit: 20, offset: 0 }, link)).anzahl).toBe(0);
+    expect(await werkzeuge.lieferschein({ id: entwurf.id }, link)).toMatchObject({
       status: "entwurf",
       auftragsbestaetigung: "AB-2026-001",
       storniert: null,
@@ -93,19 +93,19 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
       positionen: [{ position: 1, bezeichnung: "Steuergerät SG-200", menge: "5 Stk.", bestellt: "10", geliefert: "6" }],
       mehrAlsOffen: [{ position: 1, menge: "5", offen: "4" }],
     });
-    await expect(tools.deliveryNote({ id: crypto.randomUUID() }, link)).rejects.toThrow(/nicht gefunden/);
+    await expect(werkzeuge.lieferschein({ id: crypto.randomUUID() }, link)).rejects.toThrow(/nicht gefunden/);
 
     // Storno (#2711): der Lieferschein bleibt lesbar und nennt den Tag
-    await invoices.cancelDeliveryNote(actor, first.id, "2026-10-10");
-    expect((await tools.deliveryNotes({ jahr: 2026, limit: 20, offset: 0 }, link)).lieferscheine).toEqual([
+    await rechnungen.cancelDeliveryNote(actor, erster.id, "2026-10-10");
+    expect((await werkzeuge.lieferscheine({ jahr: 2026, limit: 20, offset: 0 }, link)).lieferscheine).toEqual([
       expect.objectContaining({ nummer: "LS-2026-001", storniert: "2026-10-10", ersetztDurch: null }),
     ]);
-    expect(await tools.deliveryNote({ id: first.id }, link)).toMatchObject({ storniert: "2026-10-10", ersetztDurch: null, ersetzt: null });
+    expect(await werkzeuge.lieferschein({ id: erster.id }, link)).toMatchObject({ storniert: "2026-10-10", ersetztDurch: null, ersetzt: null });
   });
 
   it("zeigt einen freien Lieferschein ohne Auftragsbestätigung (#390)", async () => {
-    const { id } = await invoices.createFreeDeliveryNoteDraft("test-user", "2026-10-05");
-    await invoices.updateFreeDeliveryNoteDraft("test-user", id, {
+    const { id } = await rechnungen.createFreeDeliveryNoteDraft("test-user", "2026-10-05");
+    await rechnungen.updateFreeDeliveryNoteDraft("test-user", id, {
       issueDate: "2026-10-05",
       deliveryDate: "2026-10-05",
       note: "",
@@ -114,14 +114,16 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
       recipient: { name: "Messebau Nord GmbH", strasse: "Halle 4", plz: "30521", ort: "Hannover", land: "DE" },
       lines: [{ description: "Leihgerät", quantity: 2_000, unit: "Stk." }],
     });
-    await invoices.finalizeDeliveryNote("test-user", id);
-    expect(await tools.deliveryNote({ id }, link)).toMatchObject({
+    await rechnungen.finalizeDeliveryNote("test-user", id);
+    expect(await werkzeuge.lieferschein({ id }, link)).toMatchObject({
       nummer: "LS-2026-001",
       kunde: "Messebau Nord GmbH",
       auftragsbestaetigung: null,
       positionen: [{ position: 1, bezeichnung: "Leihgerät", menge: "2 Stk." }],
     });
-    expect((await tools.deliveryNotes({ limit: 50, offset: 0 }, link)).lieferscheine).toMatchObject([{ nummer: "LS-2026-001", kunde: "Messebau Nord GmbH" }]);
+    expect((await werkzeuge.lieferscheine({ limit: 50, offset: 0 }, link)).lieferscheine).toMatchObject([
+      { nummer: "LS-2026-001", kunde: "Messebau Nord GmbH" },
+    ]);
   });
 
   it("nennt beim Ersatz den Vorgänger und beim Alten den Ersatz", async () => {
@@ -138,9 +140,9 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
       leitwegId: "",
       defaultFormat: null,
     });
-    const { confirmation } = await invoices.createOrderConfirmation(
+    const { confirmation } = await rechnungen.createOrderConfirmation(
       actor,
-      invoices.directConfirmationSchema.parse({
+      rechnungen.directConfirmationSchema.parse({
         contactId: contact.id,
         issueDate: "2026-10-02",
         lines: [{ description: "Steuergerät SG-200", quantity: 10_000, unit: "Stk.", unitPrice: 25_000, taxRate: 1900 }],
@@ -148,28 +150,28 @@ describe.skipIf(!testDatabaseUrl)("MCP: Lieferscheine lesen (Postgres)", () => {
       "2026-10-02",
       { id: crypto.randomUUID() },
     );
-    const first = await invoices.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
-    await invoices.updateDeliveryNoteDraft(actor, first.id, {
+    const first = await rechnungen.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
+    await rechnungen.updateDeliveryNoteDraft(actor, first.id, {
       issueDate: "2026-10-05",
       deliveryDate: "2026-10-05",
       note: "",
       lines: [{ position: 1, quantity: 6_000 }],
     });
-    await invoices.finalizeDeliveryNote(actor, first.id);
-    const correction = await invoices.correctDeliveryNote(actor, first.id, "2026-10-06");
-    await invoices.updateDeliveryNoteDraft(actor, correction.id, {
+    await rechnungen.finalizeDeliveryNote(actor, first.id);
+    const correction = await rechnungen.correctDeliveryNote(actor, first.id, "2026-10-06");
+    await rechnungen.updateDeliveryNoteDraft(actor, correction.id, {
       issueDate: "2026-10-06",
       deliveryDate: "2026-10-05",
       note: "",
       lines: [{ position: 1, quantity: 5_000 }],
     });
-    await invoices.finalizeDeliveryNote(actor, correction.id);
+    await rechnungen.finalizeDeliveryNote(actor, correction.id);
 
-    expect((await tools.deliveryNotes({ jahr: 2026, limit: 20, offset: 0 }, link)).lieferscheine).toEqual([
+    expect((await werkzeuge.lieferscheine({ jahr: 2026, limit: 20, offset: 0 }, link)).lieferscheine).toEqual([
       expect.objectContaining({ nummer: "LS-2026-002", ersetztDurch: null }),
       expect.objectContaining({ nummer: "LS-2026-001", ersetztDurch: "LS-2026-002" }),
     ]);
-    expect(await tools.deliveryNote({ id: first.id }, link)).toMatchObject({ ersetztDurch: "LS-2026-002", ersetzt: null });
-    expect(await tools.deliveryNote({ id: correction.id }, link)).toMatchObject({ ersetztDurch: null, ersetzt: "LS-2026-001" });
+    expect(await werkzeuge.lieferschein({ id: first.id }, link)).toMatchObject({ ersetztDurch: "LS-2026-002", ersetzt: null });
+    expect(await werkzeuge.lieferschein({ id: correction.id }, link)).toMatchObject({ ersetztDurch: null, ersetzt: "LS-2026-001" });
   });
 });

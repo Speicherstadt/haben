@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { freeLine, freeLineErrors, freeLinesInput } from "./-freie-positionen.tsx";
+import { freieZeile, freieZeilenFehler, freieZeilenInput } from "./-freie-positionen.tsx";
 
 /* Positionen des freien Lieferscheins (#390): Menge über 0 schon im Browser, sonst fiele die Position beim Festschreiben still weg */
 
-describe("freeLineErrors", () => {
+describe("freieZeilenFehler", () => {
   it("verlangt Bezeichnung und eine Menge über 0, nimmt 0,5", () => {
     const lines = [
-      { ...freeLine(), description: "Messgerät MX-200", quantity: "0" },
-      { ...freeLine(), description: "  ", quantity: "0,5" },
-      { ...freeLine(), description: "Kabel", quantity: "abc" },
+      { ...freieZeile(), description: "Messgerät MX-200", quantity: "0" },
+      { ...freieZeile(), description: "  ", quantity: "0,5" },
+      { ...freieZeile(), description: "Kabel", quantity: "abc" },
     ];
-    const errors = freeLineErrors(lines);
+    const fehler = freieZeilenFehler(lines);
     // Ohne Beispiel wie im Rechnungseditor: Das Feld zeigt die Form schon (DESIGN.md, Gesperrte Knöpfe)
-    expect(errors.m0).toBe("Menge muss eine Zahl über 0 sein.");
-    expect(errors.b0).toBeNull();
-    expect(errors.b1).toBe("Bezeichnung fehlt.");
-    expect(errors.m1).toBeNull();
-    expect(errors.m2).toBe("Menge muss eine Zahl über 0 sein.");
-    expect(freeLinesInput([lines[1]!])[0]).toMatchObject({ description: "", quantity: 500 });
+    expect(fehler.m0).toBe("Menge muss eine Zahl über 0 sein.");
+    expect(fehler.b0).toBeNull();
+    expect(fehler.b1).toBe("Bezeichnung fehlt.");
+    expect(fehler.m1).toBeNull();
+    expect(fehler.m2).toBe("Menge muss eine Zahl über 0 sein.");
+    expect(freieZeilenInput([lines[1]!])[0]).toMatchObject({ description: "", quantity: 500 });
   });
 });

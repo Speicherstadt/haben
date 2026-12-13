@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { deliveryNoteForQuote } from "./test-delivery-note.ts";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,7 +140,7 @@ describe.skipIf(!testDatabaseUrl)("Artikelnummer in Positionen (Postgres)", () =
     expect((await invoices.getQuote(copy.id))!.lines.map((l) => l.itemNumber)).toEqual(["ET-1042", ""]);
     const invoice = await quotes.quoteToInvoice(actor, quote.id, "2026-10-01");
     expect(await storedNumbers(invoice.id)).toEqual(["ET-1042", ""]);
-    const note = pdfText((await deliveryNoteForQuote(quote.id)).pdf);
+    const note = pdfText((await lieferscheinZumAngebot(quote.id)).pdf);
     if (note !== null) expect(note).toMatch(/1\s+ET-1042\s+Dichtungssatz/);
   });
 

@@ -12,22 +12,19 @@ import { McpError } from "./tokens.ts";
 
 type Link = (path: string) => string;
 
-export const deliveryNotesInput = {
+export const lieferscheineInput = {
   jahr: z.number().int().min(2000).max(2100).optional().describe("Jahr des Lieferscheins"),
   suche: z.string().max(100).optional().describe("Teil der Lieferscheinnummer, des Kunden oder der Nummer der Auftragsbestätigung"),
   limit: limitSchema,
   offset: offsetSchema,
 };
 
-export async function deliveryNotes(
-  { jahr: year, suche: search, limit, offset }: { jahr?: number; suche?: string; limit: number; offset: number },
-  link: Link,
-) {
-  const { eintraege: entries, ...pageInfo } = seite(await listFinalDeliveryNotes({ year, search }), limit, offset);
+export async function lieferscheine({ jahr, suche, limit, offset }: { jahr?: number; suche?: string; limit: number; offset: number }, link: Link) {
+  const { eintraege, ...blatt } = seite(await listFinalDeliveryNotes({ year: jahr, search: suche }), limit, offset);
   return {
-    anzahl: pageInfo.total,
-    ...pageInfo,
-    lieferscheine: entries.map((n) => ({
+    anzahl: blatt.total,
+    ...blatt,
+    lieferscheine: eintraege.map((n) => ({
       nummer: n.number,
       datum: n.issueDate,
       lieferdatum: n.deliveryDate,
@@ -41,9 +38,9 @@ export async function deliveryNotes(
   };
 }
 
-export const deliveryNoteInput = { id: z.uuid().describe("ID des Lieferscheins, wie im Link aus dem Werkzeug lieferscheine") };
+export const lieferscheinInput = { id: z.uuid().describe("ID des Lieferscheins, wie im Link aus dem Werkzeug lieferscheine") };
 
-export async function deliveryNote({ id }: { id: string }, link: Link) {
+export async function lieferschein({ id }: { id: string }, link: Link) {
   const note = await getDeliveryNote(id);
   if (!note) throw new McpError("Lieferschein nicht gefunden.");
   return {
@@ -66,7 +63,7 @@ export async function deliveryNote({ id }: { id: string }, link: Link) {
       // Nur im Entwurf: wie viel bestellt und auf festgeschriebenen Lieferscheinen schon geliefert ist
       ...(line.ordered === null ? {} : { bestellt: formatQuantity(line.ordered), geliefert: formatQuantity(line.delivered!) }),
     })),
-    mehrAlsOffen: note.overDeliveries.map((over) => ({ position: over.position, menge: formatQuantity(over.quantity), offen: formatQuantity(over.remainder) })),
+    mehrAlsOffen: note.overDeliveries.map((m) => ({ position: m.position, menge: formatQuantity(m.quantity), offen: formatQuantity(m.remainder) })),
     link: link(`/lieferscheine/${id}`),
   };
 }

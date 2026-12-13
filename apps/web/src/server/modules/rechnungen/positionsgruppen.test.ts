@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { deliveryNoteForQuote } from "./test-delivery-note.ts";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -147,7 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
     expect(await quotes.copyQuote(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });
     await invoices.setQuoteDecision(actor, final.id, "angenommen");
     gegliedert((await orderDocuments.confirmationPdf(final.id)).pdf);
-    gegliedert((await deliveryNoteForQuote(final.id)).pdf);
+    gegliedert((await lieferscheinZumAngebot(final.id)).pdf);
     expect(await quotes.quoteToInvoice(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });
   }, 60_000);
 

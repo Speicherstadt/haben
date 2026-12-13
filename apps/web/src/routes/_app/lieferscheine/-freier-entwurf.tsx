@@ -25,8 +25,8 @@ import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler, useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { finalizeDeliveryNoteDraft, type getDeliveryNoteDetail, removeDeliveryNote, saveFreeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
-import { FreeLines, freeLine, freeLineErrors, freeLinesInput } from "./-freie-positionen.tsx";
-import { quantityWithUnit } from "./-mengen.tsx";
+import { FreiePositionen, freieZeile, freieZeilenFehler, freieZeilenInput } from "./-freie-positionen.tsx";
+import { mengeMitEinheit } from "./-mengen.tsx";
 
 /*
  * Entwurf eines freien Lieferscheins ohne Auftragsbestätigung (#390): Empfänger aus den Kontakten oder nur für diesen
@@ -35,15 +35,15 @@ import { quantityWithUnit } from "./-mengen.tsx";
  */
 
 type Detail = Awaited<ReturnType<typeof getDeliveryNoteDetail>>;
-type Choices = NonNullable<Detail["freeChoices"]>;
-type RecipientKind = "contact" | "typed";
+type Auswahl = NonNullable<Detail["freeChoices"]>;
+type Art = "kontakt" | "eingetippt";
 
 /** Mit {KUNDENNR} im Nummernformat bekäme ein Empfänger ohne Kontakt keine Nummer; die Option ist dann gesperrt (#390) */
-const recipientKinds = (needsContact: boolean) =>
+const arten = (needsContact: boolean) =>
   [
-    { value: "contact", label: "Kunde aus den Kontakten" },
+    { value: "kontakt", label: "Kunde aus den Kontakten" },
     {
-      value: "typed",
+      value: "eingetippt",
       label: "Empfänger ohne Kontakt",
       gesperrt: needsContact ? (
         <>
@@ -57,57 +57,57 @@ const recipientKinds = (needsContact: boolean) =>
     },
   ] as const;
 
-function useFreeDraft(data: Detail, choices: Choices) {
+function useFreierEntwurf(data: Detail, frei: Auswahl) {
   const [issueDate, setIssueDate] = useState(data.issueDate);
   const [deliveryDate, setDeliveryDate] = useState(data.deliveryDate);
   const [note, setNote] = useState(data.note);
-  const [kind, setKind] = useState<RecipientKind>(data.recipient ? "typed" : "contact");
+  const [art, setArt] = useState<Art>(data.recipient ? "eingetippt" : "kontakt");
   const [contactId, setContactId] = useState(data.contactId ?? "");
-  const [recipient, setRecipient] = useState(anschriftWerte(data.recipient));
+  const [anschrift, setAnschrift] = useState(anschriftWerte(data.recipient));
   const [delivery, setDelivery] = useState(deliveryValues(data.deliveryAddress, data.lieferanschriften));
-  const [newContacts, setNewContacts] = useState<Choices["contacts"]>([]);
-  const contacts = [...choices.contacts, ...newContacts.filter((n) => !choices.contacts.some((c) => c.id === n.id))];
-  const [lines, setLines] = useState(() => (data.lines.length ? data.lines.map(freeLine) : [freeLine()]));
+  const [neue, setNeue] = useState<Auswahl["contacts"]>([]);
+  const contacts = [...frei.contacts, ...neue.filter((n) => !frei.contacts.some((c) => c.id === n.id))];
+  const [lines, setLines] = useState(() => (data.lines.length ? data.lines.map(freieZeile) : [freieZeile()]));
   const min = `${ERSTES_JAHR}-01-01`;
   const max = `${LETZTES_JAHR}-12-31`;
-  const noRecipientErrors = { deliveryName: null, deliveryStrasse: null, deliveryPlz: null, deliveryOrt: null };
-  const errors: Record<string, string | null> = {
+  const keineAnschrift = { deliveryName: null, deliveryStrasse: null, deliveryPlz: null, deliveryOrt: null };
+  const fehler: Record<string, string | null> = {
     issueDate: datumFehler(issueDate, min, max),
     deliveryDate: datumFehler(deliveryDate, min, max),
-    contact: kind === "contact" && !contactId ? "Wähle den Kunden, an den geliefert wird." : null,
+    contact: art === "kontakt" && !contactId ? "Wähle den Kunden, an den geliefert wird." : null,
     // Ein Entwurf von vor {KUNDENNR} im Nummernformat: erst beim Festschreiben, nicht beim Speichern
-    kind: kind === "typed" && choices.recipientNeedsContact ? "Wähle einen Kunden aus den Kontakten." : null,
-    ...(kind === "typed" ? anschriftFehler(recipient) : noRecipientErrors),
+    art: art === "eingetippt" && frei.recipientNeedsContact ? "Wähle einen Kunden aus den Kontakten." : null,
+    ...(art === "eingetippt" ? anschriftFehler(anschrift) : keineAnschrift),
     // Lieferanschrift nur beim Kontakt; ihre Fehler unter eigenen Schlüsseln, die Felder des Empfängers heißen wie ihre
-    ...Object.fromEntries(Object.entries(kind === "contact" ? deliveryErrors(delivery) : {}).map(([k, v]) => [`liefer.${k}`, v])),
-    ...freeLineErrors(lines),
+    ...Object.fromEntries(Object.entries(art === "kontakt" ? deliveryErrors(delivery) : {}).map(([k, v]) => [`liefer.${k}`, v])),
+    ...freieZeilenFehler(lines),
   };
   // Der Kunde des Entwurfs fehlt in der Auswahl, wenn er archiviert ist; Land und Lieferanschriften kommen dann mit dem Entwurf
-  const previousContact = { name: data.customer, land: data.customerLand, lieferanschriften: data.lieferanschriften };
-  const contact = contacts.find((c) => c.id === contactId) ?? (contactId === data.contactId ? previousContact : undefined);
+  const bisheriger = { name: data.customer, land: data.customerLand, lieferanschriften: data.lieferanschriften };
+  const kontakt = contacts.find((c) => c.id === contactId) ?? (contactId === data.contactId ? bisheriger : undefined);
   /** Lieferanschrift (#913): die Vorgabe des neuen Kunden; ohne Vorgabe fällt nur eine gespeicherte des bisherigen weg */
-  const chooseContact = (value: string, created?: Choices["contacts"][number]) => {
-    if (value !== contactId) setDelivery(deliveryNachKundenwechsel(delivery, (created ?? contacts.find((c) => c.id === value))?.lieferanschriften));
+  const chooseContact = (value: string, neu?: Auswahl["contacts"][number]) => {
+    if (value !== contactId) setDelivery(deliveryNachKundenwechsel(delivery, (neu ?? contacts.find((c) => c.id === value))?.lieferanschriften));
     setContactId(value);
   };
   const draft = () => ({
     issueDate,
     deliveryDate,
     note,
-    contactId: kind === "contact" && contactId ? contactId : null,
-    recipient: kind === "typed" ? recipient : null,
-    deliveryAddress: kind === "contact" ? deliveryAddressInput(delivery) : null,
-    lines: freeLinesInput(lines),
+    contactId: art === "kontakt" && contactId ? contactId : null,
+    recipient: art === "eingetippt" ? anschrift : null,
+    deliveryAddress: art === "kontakt" ? deliveryAddressInput(delivery) : null,
+    lines: freieZeilenInput(lines),
   });
   return {
-    ...{ issueDate, setIssueDate, deliveryDate, setDeliveryDate, note, setNote, kind, setKind, contactId, chooseContact, contact },
-    ...{ recipient, setRecipient, delivery, setDelivery, lines, setLines, min, max, errors, draft, contacts, setNewContacts },
+    ...{ issueDate, setIssueDate, deliveryDate, setDeliveryDate, note, setNote, art, setArt, contactId, chooseContact, kontakt },
+    ...{ anschrift, setAnschrift, delivery, setDelivery, lines, setLines, min, max, fehler, draft, contacts, setNeue },
   };
 }
 
-type Form = ReturnType<typeof useFreeDraft>;
+type Form = ReturnType<typeof useFreierEntwurf>;
 
-export function FreeDraft({ data, choices }: { data: Detail; choices: Choices }) {
+export function FreierEntwurf({ data, frei }: { data: Detail; frei: Auswahl }) {
   const router = useRouter();
   const navigate = useNavigate();
   const save = useServerFn(saveFreeDeliveryNote);
@@ -115,12 +115,12 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
   const finalize = useServerFn(finalizeDeliveryNoteDraft);
   const { busy, notice, run } = useAction();
   useFokusNachSperre(busy);
-  const form = useFreeDraft(data, choices);
-  const check = useSubmitCheck<string>(form.errors);
+  const form = useFreierEntwurf(data, frei);
+  const check = useSubmitCheck<string>(form.fehler);
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
   // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
   const onSave = () =>
-    check.check(["contact", "kind"]) &&
+    check.check(["contact", "art"]) &&
     run(async () => {
       await save({ data: { id: data.id, draft: form.draft() } });
       await router.invalidate();
@@ -151,9 +151,9 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       }}
     >
       <NoticeBanner notice={notice} />
-      {data.replaces && <CorrectionNotice replaces={data.replaces} />}
+      {data.replaces && <KorrekturHinweis replaces={data.replaces} />}
       <fieldset className="fieldset-plain stack" disabled={busy}>
-        <RecipientFields form={form} needsContact={choices.recipientNeedsContact} error={(key) => check.error(key)} />
+        <Empfaenger form={form} needsContact={frei.recipientNeedsContact} error={(key) => check.error(key)} />
         <div className="form-grid">
           <Field label="Datum" error={check.error("issueDate")}>
             {(control) => <DatumFeld {...control} min={form.min} max={form.max} value={form.issueDate} onChange={form.setIssueDate} required />}
@@ -162,7 +162,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
             {(control) => <DatumFeld {...control} min={form.min} max={form.max} value={form.deliveryDate} onChange={form.setDeliveryDate} required />}
           </Field>
         </div>
-        <FreeLines lines={form.lines} setLines={form.setLines} units={choices.units} articles={choices.articles} error={(key) => check.error(key)} />
+        <FreiePositionen lines={form.lines} setLines={form.setLines} units={frei.units} articles={frei.articles} error={(key) => check.error(key)} />
         <Field label="Hinweis auf dem Lieferschein (optional)">
           {(control) => <textarea {...control} rows={3} value={form.note} onChange={(e) => form.setNote(e.target.value)} />}
         </Field>
@@ -178,7 +178,13 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
           </button>
         </div>
       </fieldset>
-      <FinalizeDialog form={form} replaces={data.replaces} open={confirm === "finalize"} onConfirm={() => void onFinalize()} onClose={() => setConfirm(null)} />
+      <FestschreibenFrage
+        form={form}
+        replaces={data.replaces}
+        open={confirm === "finalize"}
+        onConfirm={() => void onFinalize()}
+        onClose={() => setConfirm(null)}
+      />
       <ConfirmDialog
         open={confirm === "delete"}
         title="Entwurf löschen?"
@@ -193,7 +199,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
   );
 }
 
-function CorrectionNotice({ replaces }: { replaces: NonNullable<Detail["replaces"]> }) {
+function KorrekturHinweis({ replaces }: { replaces: NonNullable<Detail["replaces"]> }) {
   return (
     <div className="banner banner-info" role="status">
       <Icon name="info" />
@@ -208,21 +214,21 @@ function CorrectionNotice({ replaces }: { replaces: NonNullable<Detail["replaces
   );
 }
 
-function FinalizeDialog(props: { form: Form; replaces: Detail["replaces"]; open: boolean; onConfirm: () => void; onClose: () => void }) {
+function FestschreibenFrage(props: { form: Form; replaces: Detail["replaces"]; open: boolean; onConfirm: () => void; onClose: () => void }) {
   const { form, replaces } = props;
-  const customer = form.kind === "typed" ? form.recipient.name : (form.contact?.name ?? "");
+  const kunde = form.art === "eingetippt" ? form.anschrift.name : (form.kontakt?.name ?? "");
   return (
     <ConfirmDialog
       open={props.open}
       title="Lieferschein festschreiben?"
       confirmLabel="Festschreiben"
       facts={[
-        { label: form.kind === "typed" ? "Empfänger" : "Kunde", value: customer },
+        { label: form.art === "eingetippt" ? "Empfänger" : "Kunde", value: kunde },
         { label: "Lieferdatum", value: formatDate(form.deliveryDate) },
         ...form
           .draft()
           .lines.filter((line) => line.quantity > 0)
-          .map((line, i) => ({ label: `${i + 1}. ${line.description}`, value: quantityWithUnit(line.quantity, line.unit) })),
+          .map((line, i) => ({ label: `${i + 1}. ${line.description}`, value: mengeMitEinheit(line.quantity, line.unit) })),
       ]}
       onConfirm={props.onConfirm}
       onClose={props.onClose}
@@ -234,13 +240,13 @@ function FinalizeDialog(props: { form: Form; replaces: Detail["replaces"]; open:
 }
 
 /** Kunde aus den Kontakten mit seiner Lieferanschrift, oder Empfänger nur für diesen Lieferschein */
-function RecipientFields({ form, needsContact, error }: { form: Form; needsContact: boolean; error: (key: string) => string | undefined }) {
+function Empfaenger({ form, needsContact, error }: { form: Form; needsContact: boolean; error: (key: string) => string | undefined }) {
   // Neuer Kontakt im selben Schritt, wie bei der Auftragsbestätigung; er steht danach in der Auswahl
   const [newName, setNewName] = useState<string | null>(null);
   return (
     <>
-      <Optionsfelder label="Lieferschein an" options={recipientKinds(needsContact)} value={form.kind} onChange={form.setKind} error={error("kind")} />
-      {form.kind === "contact" ? (
+      <Optionsfelder label="Lieferschein an" options={arten(needsContact)} value={form.art} onChange={form.setArt} error={error("art")} />
+      {form.art === "kontakt" ? (
         <>
           <Field label="Kunde" error={error("contact")}>
             {(control) => (
@@ -258,18 +264,14 @@ function RecipientFields({ form, needsContact, error }: { form: Form; needsConta
           <DeliveryAddressFields
             value={form.delivery}
             onChange={form.setDelivery}
-            customerLand={form.contact?.land ?? "DE"}
-            saved={form.contact?.lieferanschriften ?? []}
+            customerLand={form.kontakt?.land ?? "DE"}
+            saved={form.kontakt?.lieferanschriften ?? []}
             error={(key) => error(`liefer.${key}`)}
           />
         </>
       ) : (
         <div className="form-grid delivery-address">
-          <AnschriftFelder
-            value={form.recipient}
-            onChange={(patch) => form.setRecipient((current) => ({ ...current, ...patch }))}
-            error={(key) => error(key)}
-          />
+          <AnschriftFelder value={form.anschrift} onChange={(patch) => form.setAnschrift((a) => ({ ...a, ...patch }))} error={(key) => error(key)} />
         </div>
       )}
       <NewContactDialog
@@ -278,9 +280,9 @@ function RecipientFields({ form, needsContact, error }: { form: Form; needsConta
         onClose={() => setNewName(null)}
         onPickExisting={(id) => form.chooseContact(id)}
         onSaved={(contact) => {
-          const created = { ...savedAsChoice(contact), land: contact.land ?? "DE", lieferanschriften: [] };
-          form.setNewContacts((previous) => [...previous, created]);
-          form.chooseContact(contact.id, created);
+          const neu = { ...savedAsChoice(contact), land: contact.land ?? "DE", lieferanschriften: [] };
+          form.setNeue((bisher) => [...bisher, neu]);
+          form.chooseContact(contact.id, neu);
         }}
       />
     </>

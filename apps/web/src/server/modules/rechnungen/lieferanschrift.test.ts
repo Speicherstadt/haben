@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { deliveryNoteForQuote } from "./test-delivery-note.ts";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -175,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferanschrift an Rechnung und Angebot (Post
     const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, quoteDraft({ deliveryAddress: LAGER }))).id);
     await invoices.setQuoteDecision(actor, quote.id, "angenommen");
     const confirmation = pdfText((await orderDocuments.confirmationPdf(quote.id)).pdf);
-    const note = pdfText((await deliveryNoteForQuote(quote.id)).pdf);
+    const note = pdfText((await lieferscheinZumAngebot(quote.id)).pdf);
     const final = await invoices.finalizeInvoice(
       actor,
       (await invoices.createDraft(actor, invoiceDraft({ deliveryAddress: LAGER }))).id,

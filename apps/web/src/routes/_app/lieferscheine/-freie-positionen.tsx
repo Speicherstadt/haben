@@ -9,7 +9,7 @@ import { LineHeader, RemoveButton } from "../../../components/LineHeader.tsx";
  * Beschreibung, ohne Preise. Ein Artikel füllt Bezeichnung, Beschreibung, Einheit und Artikelnummer.
  */
 
-export interface FreeLine {
+export interface FreieZeile {
   key: string;
   description: string;
   detail: string;
@@ -18,7 +18,7 @@ export interface FreeLine {
   unit: string;
 }
 
-export const freeLine = (line?: { description?: string; detail?: string; itemNumber?: string; quantity: number; unit?: string }): FreeLine => ({
+export const freieZeile = (line?: { description?: string; detail?: string; itemNumber?: string; quantity: number; unit?: string }): FreieZeile => ({
   key: crypto.randomUUID(),
   description: line?.description ?? "",
   detail: line?.detail ?? "",
@@ -28,13 +28,13 @@ export const freeLine = (line?: { description?: string; detail?: string; itemNum
 });
 
 /** Höchstens so viele Positionen nimmt der Server an (freeDeliveryNoteDraftSchema) */
-const MAX_LINES = 500;
+const MAX_POSITIONEN = 500;
 
 /**
  * Fehler je Position: Bezeichnung und eine Menge über 0; eine Position ohne Menge stünde nicht auf dem Lieferschein. Ohne
  * Beispiel wie im Rechnungseditor: Die Menge steht schon im Feld
  */
-export function freeLineErrors(lines: FreeLine[]) {
+export function freieZeilenFehler(lines: FreieZeile[]) {
   return Object.fromEntries(
     lines.flatMap((line, i) => [
       [`b${i}`, line.description.trim() ? null : "Bezeichnung fehlt."],
@@ -44,7 +44,7 @@ export function freeLineErrors(lines: FreeLine[]) {
 }
 
 /** Was der Entwurf speichert */
-export const freeLinesInput = (lines: FreeLine[]) =>
+export const freieZeilenInput = (lines: FreieZeile[]) =>
   lines.map((line) => ({
     description: line.description.trim(),
     detail: line.detail.trim(),
@@ -54,8 +54,8 @@ export const freeLinesInput = (lines: FreeLine[]) =>
   }));
 
 type Props = {
-  lines: FreeLine[];
-  setLines: (update: (prev: FreeLine[]) => FreeLine[]) => void;
+  lines: FreieZeile[];
+  setLines: (update: (prev: FreieZeile[]) => FreieZeile[]) => void;
   units: readonly string[];
   articles: ArticleOption[];
   error: (key: `b${number}` | `m${number}`) => string | undefined;
@@ -66,9 +66,9 @@ type Props = {
  * Ende, an der einzigen Position keiner. Die Anordnung der Felder bleibt einfach, bis beide Lieferschein-Entwürfe auf die
  * Bausteine des Rechnungseditors umziehen (#355)
  */
-export function FreeLines(props: Props) {
+export function FreiePositionen(props: Props) {
   const { lines, setLines } = props;
-  const full = lines.length >= MAX_LINES;
+  const voll = lines.length >= MAX_POSITIONEN;
   return (
     <section className="stack" aria-labelledby="freie-positionen">
       <h2 id="freie-positionen" style={{ margin: 0 }}>
@@ -76,36 +76,36 @@ export function FreeLines(props: Props) {
       </h2>
       <div className="positionen delivery-lines">
         {lines.map((line, i) => (
-          <FreeLineRow key={line.key} {...props} line={line} index={i} />
+          <FreiePosition key={line.key} {...props} line={line} index={i} />
         ))}
       </div>
-      {full ? (
+      {voll ? (
         <p className="small muted" style={{ margin: 0 }}>
-          Höchstens {MAX_LINES} Positionen.
+          Höchstens {MAX_POSITIONEN} Positionen.
         </p>
       ) : (
         <div className="actions">
-          <AddLineButton id="freie-position-neu" onClick={() => setLines((prev) => [...prev, freeLine()])} />
+          <AddLineButton id="freie-position-neu" onClick={() => setLines((prev) => [...prev, freieZeile()])} />
         </div>
       )}
     </section>
   );
 }
 
-function FreeLineRow({ line, index, lines, setLines, units, articles, error }: Props & { line: FreeLine; index: number }) {
-  const lineNumber = String(index + 1);
-  const update = (patch: Partial<FreeLine>) => setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, ...patch } : l)));
+function FreiePosition({ line, index, lines, setLines, units, articles, error }: Props & { line: FreieZeile; index: number }) {
+  const nummer = String(index + 1);
+  const update = (patch: Partial<FreieZeile>) => setLines((prev) => prev.map((l) => (l.key === line.key ? { ...l, ...patch } : l)));
   return (
     <div className="position-row stack" data-line-key={line.key}>
       <LineHeader
         griff={null}
-        nummer={lineNumber}
+        nummer={nummer}
         pos
         aktionen={
           lines.length > 1 && (
             <div className="line-actions">
               <RemoveButton
-                name={`Position ${lineNumber} entfernen`}
+                name={`Position ${nummer} entfernen`}
                 tip="Position entfernen"
                 onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
                 // Bleibt nur eine Position, hat sie keinen Mülleimer mehr; dann nimmt „Position hinzufügen“ den Fokus
@@ -117,17 +117,17 @@ function FreeLineRow({ line, index, lines, setLines, units, articles, error }: P
       />
       <div className="form-grid">
         <LineNameField
-          lineNumber={lineNumber}
+          lineNumber={nummer}
           value={line.description}
           error={error(`b${index}`)}
           articles={articles}
           placeholder="etwa Messgerät (Leihgerät)"
           style={{ gridColumn: "1 / -1" }}
           onInput={(description) => update({ description: description.slice(0, LINE_DESCRIPTION_MAX) })}
-          onPick={(article) => update({ description: article.description, detail: article.detail, itemNumber: article.number, unit: article.unit || "Stk." })}
+          onPick={(a) => update({ description: a.description, detail: a.detail, itemNumber: a.number, unit: a.unit || "Stk." })}
         />
         <QuantityUnitField
-          lineNumber={lineNumber}
+          lineNumber={nummer}
           quantity={line.quantity}
           unit={line.unit}
           units={units}
@@ -135,9 +135,9 @@ function FreeLineRow({ line, index, lines, setLines, units, articles, error }: P
           onQuantity={(quantity) => update({ quantity })}
           onUnit={(unit) => update({ unit })}
         />
-        <ItemNumberField lineNumber={lineNumber} value={line.itemNumber} onChange={(itemNumber) => update({ itemNumber })} />
+        <ItemNumberField lineNumber={nummer} value={line.itemNumber} onChange={(itemNumber) => update({ itemNumber })} />
         <div className="line-unter-name" style={{ gridColumn: "1 / -1" }}>
-          <LineDetailField lineNumber={lineNumber} value={line.detail} onChange={(detail) => update({ detail })} />
+          <LineDetailField lineNumber={nummer} value={line.detail} onChange={(detail) => update({ detail })} />
         </div>
       </div>
     </div>

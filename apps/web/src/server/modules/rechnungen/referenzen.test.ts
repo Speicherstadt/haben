@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { deliveryNoteForQuote } from "./test-delivery-note.ts";
+import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -176,7 +176,7 @@ describe.skipIf(!testDatabaseUrl)("Referenzen an Rechnung und Angebot (Postgres)
     const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, quoteDraft(REFS))).id);
     await invoices.setQuoteDecision(actor, quote.id, "angenommen");
     const confirmation = pdfText((await orderDocuments.confirmationPdf(quote.id)).pdf);
-    const note = pdfText((await deliveryNoteForQuote(quote.id)).pdf);
+    const note = pdfText((await lieferscheinZumAngebot(quote.id)).pdf);
     const final = await invoices.finalizeInvoice(actor, (await invoices.createDraft(actor, invoiceDraft(REFS))).id, kleinunternehmerStand);
     const invoiceNote = pdfText((await orderDocuments.deliveryNotePdf(final.id)).pdf);
     if (confirmation === null || note === null || invoiceNote === null) return;

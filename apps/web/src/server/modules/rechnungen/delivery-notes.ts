@@ -158,7 +158,7 @@ export async function createDeliveryNoteDraft(
     }
     const { confirmation, order } = await orderState(tx, confirmationId);
     if (input.lines) checkLines(order, input.lines);
-    const { fuss: footer } = await standardTexte("lieferschein", tx);
+    const { fuss } = await standardTexte("lieferschein", tx);
     const doc = confirmation.document;
     const [row] = await tx
       .insert(drafts)
@@ -166,7 +166,7 @@ export async function createDeliveryNoteDraft(
         orderConfirmationId: confirmationId,
         issueDate: input.issueDate ?? today,
         deliveryDate: input.deliveryDate ?? doc.serviceTo ?? doc.serviceFrom ?? today,
-        note: input.note ?? footer,
+        note: input.note ?? fuss,
         lines: input.lines ?? order.map((line) => ({ position: line.position, quantity: deliveryRemainder(line.quantity, line.delivered) })),
         deliveryAddress: input.deliveryAddress === undefined ? (doc.deliveryAddress ?? null) : input.deliveryAddress,
         ...(reference ?? {}),
@@ -193,8 +193,8 @@ export async function updateDeliveryNoteDraft(actor: string, id: string, input: 
 /** Freier Entwurf ohne Bestätigung (#390): heute geliefert, ohne Empfänger und Positionen, mit dem Standard-Hinweis */
 export async function createFreeDeliveryNoteDraft(actor: string, today: string): Promise<{ id: string }> {
   return withActor(actor, async (tx) => {
-    const { fuss: footer } = await standardTexte("lieferschein", tx);
-    const [row] = await tx.insert(drafts).values({ issueDate: today, deliveryDate: today, note: footer, lines: [] }).returning({ id: drafts.id });
+    const { fuss } = await standardTexte("lieferschein", tx);
+    const [row] = await tx.insert(drafts).values({ issueDate: today, deliveryDate: today, note: fuss, lines: [] }).returning({ id: drafts.id });
     return row!;
   });
 }

@@ -14,7 +14,7 @@ export type FinalDeliveryNote = Extract<Awaited<ReturnType<typeof getDeliveryNot
  * Storno oder Korrektur eines festgeschriebenen Lieferscheins (#2711); die Korrektur öffnet gleich ihren Entwurf. Zwei
  * Wege mit ähnlicher Folge, deshalb steht unter jedem Knopf, was er tut (DESIGN.md, Knöpfe).
  */
-export function AmendDeliveryNote({ data }: { data: FinalDeliveryNote }) {
+export function LieferscheinKorrigieren({ data }: { data: FinalDeliveryNote }) {
   const router = useRouter();
   const navigate = useNavigate();
   const cancel = useServerFn(cancelDeliveryNoteFn);
