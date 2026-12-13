@@ -23,6 +23,7 @@ import {
   supplierCategory,
   supplierPayment,
   belegliste,
+  countDocuments,
   MAX_DOCUMENT_SIZE,
   queueExtraction,
   queueOverview,
@@ -78,7 +79,7 @@ import { eq } from "drizzle-orm";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
 import { detailId, textSucheSchema } from "./schemas.ts";
-import { beleglisteSchema } from "../../lib/belegliste.ts";
+import { beleglisteSchema, standardFilter } from "../../lib/belegliste.ts";
 
 /** KI-Auslesung läuft nach der Antwort weiter; Fehler landen am Beleg. */
 const inBackground = (work: Promise<void>) => void work.catch((error) => console.error("Belegauslesung", error));
@@ -99,6 +100,11 @@ export const getDocuments = createServerFn({ method: "GET" })
       inbox: inbox?.enabled ? { username: inbox.username, folder: inbox.folder, lastRunAt: inbox.lastRunAt, lastError: inbox.lastError } : null,
     };
   });
+
+/** Womit die Belegliste ohne Filter in der Adresse öffnet (#2872): „Zu prüfen“, solange Belege warten, sonst „Alle“ */
+export const getBelegStandardfilter = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .handler(async () => standardFilter(await countDocuments({ status: "neu" })));
 
 /** Belege, die über Positionsbeschreibung oder Notiz zur Suche der Liste passen (#2075), solange die Liste im Browser sucht */
 export const getDocumentTextHits = createServerFn({ method: "GET" })

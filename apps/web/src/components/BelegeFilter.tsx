@@ -4,7 +4,7 @@ import type { BelegFilter } from "../lib/belegliste.ts";
 import { zaehlerText } from "./ListenFilter.tsx";
 
 const FILTER: { filter: BelegFilter | undefined; label: string }[] = [
-  { filter: undefined, label: "Alle" },
+  { filter: "alle", label: "Alle" },
   { filter: "pruefen", label: "Zu prüfen" },
   { filter: "kein-beleg", label: "Kein Beleg" },
   { filter: "gebucht", label: "Gebucht" },
@@ -36,7 +36,6 @@ export function BelegFilterChips({ openCount, keinBelegCount, filter }: { openCo
           key={f.label}
           to="/belege"
           search={(prev: Record<string, unknown>) => ({ ...prev, status: f.filter }) as { status?: BelegFilter }}
-          // exact: Sonst gälte „Alle“ (Adresse ohne Filter) auch bei „Zu prüfen“ als aktuell, mit Klasse „active“ und aria-current
           activeOptions={{ exact: true }}
           className="chip"
         >

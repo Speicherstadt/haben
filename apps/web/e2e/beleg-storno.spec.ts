@@ -445,7 +445,11 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
 }) => {
   await receipt(browser, "Filterwerk Offen", "FI-1", currentDay(), false);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/belege");
+  // Ohne Filter in der Adresse öffnet die Liste mit „Zu prüfen“, solange Belege warten (#2872); Sortierung bleibt
+  await page.goto("/belege?sort=lieferant");
+  await expect(page).toHaveURL(/status=pruefen/);
+  await expect(page).toHaveURL(/sort=lieferant/);
+  await page.goto("/belege?status=alle");
   const zeilen = page.locator("a.table-row.document-cols");
   const filter = page.getByRole("navigation", { name: "Filter" });
   const offen = Number((await sql`select count(*) from documents where status = 'neu'`)[0]!.count);
@@ -453,7 +457,7 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   // Gebuchte Belege stammen aus den Tests davor; hier lässt sich nichts mehr buchen, weil das Jahr weiter oben abgeschlossen ist
   expect(offen).toBeGreaterThan(0);
   expect(gebucht).toBeGreaterThan(0);
-  // Ohne Filter alle, „Alle“ ist gewählt und „Zu prüfen“ trägt die Zahl der ungebuchten
+  // Mit „alle“ in der Adresse alle, „Alle“ ist gewählt und „Zu prüfen“ trägt die Zahl der ungebuchten
   await expect(zeilen).toHaveCount(offen + gebucht);
   await expect(filter.getByRole("link", { name: "Alle", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(filter.getByRole("link", { name: `Zu prüfen · ${offen}`, exact: true })).toBeVisible();
@@ -487,15 +491,15 @@ test("Belegliste: Filter „Zu prüfen“ und „Gebucht“ stehen in der Adress
   await expect(zaehler).toHaveText(`0 von ${offen + gebucht} Belegen`);
 
   await filter.getByRole("link", { name: "Alle", exact: true }).click();
-  await expect(page).not.toHaveURL(/status=/);
+  await expect(page).toHaveURL(/status=alle/);
   await expect(zeilen.filter({ hasText: "FI-1" })).toHaveCount(1);
 
   // „Filter zurücksetzen“ nimmt Filter und getippte Suche weg, die Sortierung bleibt (DESIGN.md › Filter über Listen)
   await gehe(page, "/belege?status=gebucht&sort=lieferant&dir=auf");
   await page.getByLabel("Belege durchsuchen").fill("FI-1");
   await page.getByRole("region", { name: "Belegliste" }).getByRole("link", { name: "Filter zurücksetzen" }).click();
-  await expect(page).not.toHaveURL(/status=/);
-  await expect(page).toHaveURL(/sort=lieferant&dir=auf/);
+  await expect(page).toHaveURL(/status=alle/);
+  await expect(page).toHaveURL(/sort=lieferant/);
   await expect(page.getByLabel("Belege durchsuchen")).toHaveValue("");
   await expect(zeilen).toHaveCount(offen + gebucht);
   await expect(zaehler).toHaveText(`${offen + gebucht} Belege`);
