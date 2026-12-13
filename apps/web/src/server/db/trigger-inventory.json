@@ -5126,8 +5126,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "f9b3617a177efb6bd95df25f80295cfdf02c79c2ff07b5ccc2708e65d50d22cb",
-      "definitionHash": "f40ac6b05146c4283e12e095a5235d2aedcd97f34afae73d1b8ab4b534b18657"
+      "sourceHash": "082e407151c8ab5b68ce50e24083b8ddb4f5ffd89fa9036583a93c0652ed8973",
+      "definitionHash": "291fe56c3bf1b9945c378aa6ec5c98454ab49b0aea7714005bc69b0220ab8473"
     },
     {
       "name": "public.haben_seal_refs(body text, paths jsonpath[])",

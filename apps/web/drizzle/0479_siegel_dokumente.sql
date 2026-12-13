@@ -452,8 +452,13 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Höchstens max_rows je Art von Befund: integrity.ts sagt „oder mehr“ je Art und Tabelle; eine gemeinsame Grenze für
+  -- Siegel und Abgleich schnitte Befunde ab, ohne dass die Meldung es sagt
   RETURN QUERY
-  SELECT x.art, kind, s.row_id::text, NULL::bigint, x.befund
+  SELECT b.art, kind, b.zeile, NULL::bigint, b.befund
+    FROM (
+  SELECT x.art, s.row_id::text AS zeile, x.befund, s.id AS siegel,
+         row_number() OVER (PARTITION BY x.art ORDER BY s.id, x.befund) AS nr_je_art
     FROM seals s
     LEFT JOIN seal_documents d ON d.seal_id = s.id
     LEFT JOIN haben_seal_rows(kind) r ON r.id = s.row_id
@@ -479,8 +484,9 @@ BEGIN
      SELECT 'siegel', u.u FROM haben_seal_uncovered(z.doc, s.columns, teile, standard, unauswertbar) AS u(u) WHERE nr = 0
    ) x
    WHERE s.table_name = kind AND s.format = nr
-   ORDER BY s.id, x.art DESC, x.befund
-   LIMIT max_rows;
+    ) b
+   WHERE b.nr_je_art <= max_rows
+   ORDER BY b.siegel, b.art DESC, b.befund;
 END;
 $$;
 --> statement-breakpoint
