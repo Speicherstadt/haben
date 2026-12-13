@@ -32,7 +32,12 @@ export function Erklaerung({ name, children }: { name: string; children: ReactNo
   }, []);
 
   return (
-    <span ref={wrapper} className="erklaerung" onMouseEnter={() => setOffen(true)} onMouseLeave={() => angeheftet || setOffen(false)}>
+    <span
+      ref={wrapper}
+      className="erklaerung"
+      onMouseEnter={() => setOffen(true)}
+      onMouseLeave={(event) => angeheftet || event.currentTarget.contains(document.activeElement) || setOffen(false)}
+    >
       <button
         type="button"
         className="btn btn-ghost btn-icon btn-sm"

@@ -84,13 +84,13 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   await aufgeklappt(iab.locator("details", { has: page.getByRole("heading", { name: "IAB erfassen" }) }));
   await iab.getByRole("button", { name: "IAB speichern" }).click();
   await expect(iab.getByLabel("Abzugsbetrag in Euro", { exact: true })).toBeFocused();
-  await expect(iab.getByLabel("Abzugsbetrag in Euro", { exact: true })).toHaveAccessibleDescription("Trag den Betrag ein.");
+  await expect(iab.getByLabel("Abzugsbetrag in Euro", { exact: true })).toHaveAccessibleDescription("Trag den Betrag ein, etwa 1.234,56.");
   await iab.getByRole("radio", { name: "Bereits erklärter Altbestand" }).check();
   await iab.getByLabel("Abzugsjahr").fill(String(YEAR - 1));
   // Leer abgeschickt: Die Meldung steht am Feld, der Fokus dort
   await iab.getByRole("button", { name: "IAB speichern" }).click();
   await expect(iab.getByLabel("Offener Altbestand in Euro")).toBeFocused();
-  await expect(iab.getByLabel("Offener Altbestand in Euro")).toHaveAccessibleDescription("Trag den Betrag ein.");
+  await expect(iab.getByLabel("Offener Altbestand in Euro")).toHaveAccessibleDescription("Trag den Betrag ein, etwa 1.234,56.");
   await iab.getByLabel("Offener Altbestand in Euro").fill("20.000,00");
   await iab.getByRole("button", { name: "IAB speichern" }).click();
   await expect(iab.getByText("20.000,00 € · bis")).toBeVisible();

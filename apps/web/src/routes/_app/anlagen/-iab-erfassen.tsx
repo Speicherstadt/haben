@@ -1,4 +1,4 @@
-import { formatDecimal, formatEuro, parseEuro } from "@haben/core";
+import { amountError, formatDecimal, formatEuro, parseEuro } from "@haben/core";
 import { type ChangeEvent, type FormEvent, useId, useState } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
@@ -20,12 +20,16 @@ const IAB_HOECHSTBETRAG = 20_000_000;
 
 /**
  * Fehler eines Betragsfelds in Euro: leer nur, wenn es optional ist; `max` in Cent mit dem Satz, der die Grenze nennt.
- * Beträge sind größer als null, außer `auchNegativ` (Gewinn, der auch ein Verlust sein kann).
+ * Beträge sind mindestens `min` Cent (standardmäßig 1), außer `auchNegativ` (Gewinn, der auch ein Verlust sein kann).
  */
-export function euroFehler(text: string, { pflicht, max, auchNegativ = false }: { pflicht: boolean; max?: [number, string]; auchNegativ?: boolean }) {
-  if (text.trim() === "") return pflicht ? "Trag den Betrag ein." : null;
+export function euroFehler(
+  text: string,
+  { pflicht, min = 1, max, auchNegativ = false }: { pflicht: boolean; min?: number; max?: [number, string]; auchNegativ?: boolean },
+) {
+  if (text.trim() === "") return pflicht ? amountError() : null;
   const wert = parseEuro(text);
-  if (wert === null || (!auchNegativ && wert <= 0)) return "Trag einen Betrag in Euro ein, zum Beispiel 1.500,00.";
+  if (wert === null) return amountError("den Betrag", undefined, { optional: !pflicht });
+  if (!auchNegativ && wert < min) return amountError(min === 0 ? "einen Betrag ab 0" : "einen Betrag über 0", undefined, { optional: !pflicht });
   return max && wert > max[0] ? max[1] : null;
 }
 

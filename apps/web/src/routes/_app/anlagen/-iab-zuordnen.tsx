@@ -47,6 +47,7 @@ export function IabZuordnungsformular({
     }),
     herabsetzung: euroFehler(herabsetzung, {
       pflicht: false,
+      min: 0,
       max: hinzu !== null && hinzu > 0 ? [hinzu, `Höchstens die Hinzurechnung, also ${formatEuro(hinzu)}.`] : undefined,
     }),
     nutzung: nutzung ? null : "Bestätige die Voraussetzungen für das Wirtschaftsgut.",

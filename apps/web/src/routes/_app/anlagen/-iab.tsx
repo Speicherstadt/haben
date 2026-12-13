@@ -279,7 +279,10 @@ function IabZuordnungen({ zuordnungen, busy, aendern }: { zuordnungen: Zuordnung
         }}
         onClose={() => setGewaehlt(null)}
       >
-        <p>Der Betrag ist danach wieder offen. Eine Herabsetzung fällt weg; bereits gebuchte AfA berichtigt Haben mit einer Korrekturbuchung.</p>
+        <p>
+          Der Betrag ist danach wieder offen. Eine Herabsetzung fällt weg. Bereits gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer
+          Differenzbuchung in den offenen Jahren; bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
+        </p>
       </ConfirmDialog>
     </div>
   );
