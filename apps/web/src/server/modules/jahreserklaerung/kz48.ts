@@ -22,25 +22,37 @@ export interface Kz48Ergebnis {
   gesperrt: Kz48Gesperrt[];
 }
 
-function nummernText(nummern: Map<string, Paragraph4Nummer>) {
-  return [...nummern.values()]
+type Saldo = { nummer: Paragraph4Nummer; betrag: Cents };
+
+function zeilenwerte(salden: Map<string, Saldo>) {
+  // Nach einer Neuzuordnung gehört die aufgehobene Vorschrift nur bei einem Restbetrag ins Textfeld.
+  // Eine Aufhebung einer Vorjahresleistung behält hier ihren negativen Betrag und ihre Nummer.
+  const reste = [...salden.values()].filter((s) => s.betrag !== 0);
+  const nummern = reste
+    .map((s) => s.nummer)
     .sort((a, b) => a.nummer - b.nummer || paragraph4NummerText(a).localeCompare(paragraph4NummerText(b)))
     .map(paragraph4NummerText)
     .join(", ");
+  return { betrag: reste.reduce((summe, s) => summe + s.betrag, 0), nummern };
 }
 
 /** Kz 48 aus Rechnungen und Direktbuchungen. Was sich im Journal keiner Quelle zuordnen lässt, bleibt gesperrt. */
 export function kz48Einordnen(months: readonly { kz48: Cents; kz48Kleinunternehmer: Cents; revenue: readonly RevenueSource[] }[], year: number): Kz48Ergebnis {
-  const betraege: Record<46 | 47 | 49, Cents[]> = { 46: [], 47: [], 49: [] };
-  const nummern = { 47: new Map<string, Paragraph4Nummer>(), 49: new Map<string, Paragraph4Nummer>() };
+  const vermietung: Cents[] = [];
+  const salden = { 47: new Map<string, Saldo>(), 49: new Map<string, Saldo>() };
   const gesperrt: Kz48Gesperrt[] = [];
   for (const source of months.flatMap((m) => m.revenue)) {
     if (source.treatment !== "steuerfrei") continue;
     const nummer = source.exemptionProvision ? paragraph4NummerAusVorschrift(source.exemptionProvision) : paragraph4Nummer(source.exemptionReason ?? "");
     const einordnung = steuerfreiEinordnung(nummer, source.ancillary);
     if ("zeile" in einordnung) {
-      betraege[einordnung.zeile].push(source.base);
-      if (einordnung.zeile !== 46) nummern[einordnung.zeile].set(paragraph4NummerText(einordnung.nummer), einordnung.nummer);
+      if (einordnung.zeile === 46) {
+        vermietung.push(source.base);
+        continue;
+      }
+      const zeile = salden[einordnung.zeile];
+      const text = paragraph4NummerText(einordnung.nummer);
+      zeile.set(text, { nummer: einordnung.nummer, betrag: (zeile.get(text)?.betrag ?? 0) + source.base });
       continue;
     }
     gesperrt.push({
@@ -56,15 +68,15 @@ export function kz48Einordnen(months: readonly { kz48: Cents; kz48Kleinunternehm
     const rest = month.kz48 - month.kz48Kleinunternehmer - ausQuellen;
     if (rest !== 0) gesperrt.push({ quelle: `Buchungen ohne Rechnung ${String(i + 1).padStart(2, "0")}/${year}`, text: "", betrag: rest, grund: "nummer" });
   });
-  const summe = (zeile: 46 | 47 | 49) => betraege[zeile].reduce((s, b) => s + b, 0);
-  const nummern49 = nummernText(nummern[49]);
+  const z47 = zeilenwerte(salden[47]);
+  const z49 = zeilenwerte(salden[49]);
   return {
-    zeile46: summe(46),
-    zeile47: summe(47),
-    nummern: nummernText(nummern[47]),
-    zeile49: summe(49),
+    zeile46: vermietung.reduce((s, b) => s + b, 0),
+    zeile47: z47.betrag,
+    nummern: z47.nummern,
+    zeile49: z49.betrag,
     // Im Vordruck steht vor E3104901 nur „nach §“, vor E3104501 schon „nach § 4 Nummer“.
-    vorschrift49: nummern49 ? `4 Nr. ${nummern49}` : "",
+    vorschrift49: z49.nummern ? `4 Nr. ${z49.nummern}` : "",
     gesperrt,
   };
 }
