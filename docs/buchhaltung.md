@@ -51,11 +51,13 @@ Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreibe
 
 - geänderte, gelöschte oder fehlende Einträge im Änderungsprotokoll,
 - gelöschte oder veränderte festgeschriebene Datensätze und aufgehobene Festschreibungen,
-- Zeilen, die nur angehängt werden dürfen, aber fehlen oder von ihrem Eintrag im Protokoll abweichen,
+- nur anhängbare Zeilen ohne eigenes Siegel, die fehlen oder von ihrem Eintrag im Protokoll abweichen,
 - abgeschaltete, fehlende oder veränderte Sperren und Datenbankobjekte, die sie umgehen könnten,
 - den letzten Lauf der Dateiprüfung mit jeder fehlenden, veränderten oder nicht lesbaren Datei; „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
 
-Unter den Befunden steht die **Prüfsumme der Sperren**. Jedes Release nennt sie in den Versionshinweisen auf GitHub; stimmt sie überein, gleichen die Sperren deiner Datenbank den ausgelieferten.
+Kann Haben bei einer nur anhängbaren Zeile ohne eigenes Siegel den Eintrag zum Anlegen nicht lesen, nennt es die Nummer des Eintrags im Protokoll und prüft die übrigen Zeilen derselben Tabelle weiter.
+
+Unter den Befunden steht die **Prüfsumme der Sperren**. Jedes Release nennt sie in den Versionshinweisen auf GitHub. Stimmt sie überein, gleichen die Sperren deiner Datenbank den ausgelieferten.
 
 Unter **Kontenkollisionen** nennt die Prüfung außerdem eigene Konten, deren Nummer Haben inzwischen selbst verwendet (außer einer, die wie das Konto der Elternkategorie zählt, siehe [Eigene Konten](#eigene-konten)), auch archivierte und aus früheren Kontenrahmen. Liegt die Nummer in einer Gruppe der [Hinzurechnung bei der Gewerbesteuer](gmbh-abschluss.md#körperschaft--und-gewerbesteuer-gmbh-und-ug), die Elternkategorie aber nicht, steht das dabei. Eine Kollision ist kein Hinweis auf eine beschädigte Kette, kann aber Auswertungen verfälschen: Kläre die Zuordnung mit deiner Steuerberatung. Archivieren allein löst sie nicht.
 
