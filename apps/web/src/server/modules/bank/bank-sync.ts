@@ -29,11 +29,6 @@ export const AUTO_SYNC_INTERVAL_MS = 20 * 60 * 60 * 1000;
 /** So lange gilt die Rückleitung der Bank nach dem Start der Verbindung */
 const STATE_MAX_AGE_MS = 60 * 60 * 1000;
 
-// Die Tests des Abrufs rufen diese Funktionen weiter über bank-sync.ts auf
-export { deleteEnableBankingSettings, listBanks, saveEnableBankingSettings, setEnableBankingClientFactory } from "./eb-zugang.ts";
-export { firstSyncStart, followUpStart, syncStart } from "./abruf-beginn.ts";
-export { listConnections, removeConnection } from "./eb-verbindungen.ts";
-
 /** Für die Einstellungen: woher der Zugang kommt, ohne den Schlüssel */
 export async function enableBankingSettingsSummary() {
   const row = await loadSettingsRow();
