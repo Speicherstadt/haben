@@ -61,7 +61,7 @@ export function FlaecheZeile({ f, p, nummer, entfernen }: { f: DocumentFormState
   const ausgefuellt = flaeche.business.trim() !== "" && flaeche.total.trim() !== "";
   const fehlerBeimVerlassen = ausgefuellt && position.net !== null ? anteilFehler(position, p, basis) : null;
   const fehler = error(id) ?? (verlassen ? fehlerBeimVerlassen : null);
-  // Wie gespeichert: die Entnahmen eines Satzes sind eine Rundungsgruppe (#3035)
+  // Wie gespeichert: die Entnahmen eines Satzes mit gleichem Anteil sind eine Rundungsgruppe (#3035)
   const privat = fehler ? null : entnahmeVon(positionen, p, basis);
   const brutto = basis === "brutto";
   const entnahmeBetrag = privat && (brutto ? privat.net + privat.tax : privat.net);

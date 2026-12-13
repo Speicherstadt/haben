@@ -17,7 +17,7 @@ aus dem Nachtrag (12.12.2026) ist eine Festlegung von Haben; die Steuerberatung 
 
 **Entscheidung (Weg B2):**
 
-- **Brutto der Entnahme** = kaufmännisch gerundeter Anteil am Brutto der Position — seit #3035 am Brutto der Gruppe, das sind die verknüpften Entnahmen eines Steuersatzes (Nachtrag unten).
+- **Brutto der Entnahme** = kaufmännisch gerundeter Anteil am Brutto der Position — seit #3035 am Brutto der Gruppe, das sind die verknüpften Entnahmen eines Steuersatzes mit gleichem privaten Anteil (Nachtrag unten).
 - **Steuer der Entnahme** = kaufmännisch gerundeter Anteil an der Steuer der Gruppe (bei einer Position: ihrer Steuer).
 - **Netto der Entnahme** = Brutto minus Steuer.
 - **Betrieblich** ist jeweils der Rest; abziehbar ist die Steuer laut Rechnung minus die Steuer der Entnahme.

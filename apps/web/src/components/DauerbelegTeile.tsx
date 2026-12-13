@@ -222,7 +222,7 @@ export function DauerbelegBetraege(props: {
   // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Zeile hinzufügen (#2816)
   const vorlage = { gewaehlt: v.category, geladen };
   const satzFrei = RATES.some((r) => !satzVergeben(amounts, vorlage, r));
-  /** Die Entnahmen aus den Flächen, je Steuersatz als eine Rundungsgruppe (#3035): was beim Speichern entsteht */
+  /** Die Entnahmen aus den Flächen, je Steuersatz und privatem Anteil eine Rundungsgruppe (#3035): was beim Speichern entsteht */
   const entnahmen = entnahmenAusFlaeche(flaechenzeilenDerVorlage(amounts, parsed));
   return (
     <section className="form-section" aria-labelledby="dauerbeleg-betraege">

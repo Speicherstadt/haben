@@ -166,7 +166,7 @@ export function AnteilZeile({ f, p, nummer, entfernen }: { f: DocumentFormState;
   const fehlerBeimVerlassen = verlassen && prozentEingabe && !leer && position.net !== null ? anteilFehler(position, p, basis) : null;
   const prozentFehler = error(id) ?? fehlerBeimVerlassen;
   const fehler = prozentFehler ?? betragFehler;
-  // Wie gespeichert: die Entnahmen eines Satzes sind eine Rundungsgruppe (#3035)
+  // Wie gespeichert: die Entnahmen eines Satzes mit gleichem Anteil sind eine Rundungsgruppe (#3035)
   const privat = entnahmeVon(positionen, p, basis);
   const anzeige = prozentAnzeige(position, p, basis, f.foreign);
   // Gilt ein Betrag ohne ganzen Prozentsatz, sagt der Hinweis, dass ein Prozentsatz ihn neu rechnet; gebucht ändert nichts mehr
