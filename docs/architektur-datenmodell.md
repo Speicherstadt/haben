@@ -82,7 +82,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `document_splits` | Positionen eines Belegs (#271, #1975, [Entscheidung](adr/belege-positionen.md)); an einer Entnahme in `allocation`, wie ihr Betrag entstand ([Entscheidung](adr/positionen-allocation.md)) | gesperrt mit dem Beleg, Teil seines Siegels, Audit |
 | `file_texts` | Ausgelesener Text von Dateien für die Suche (#2160, [Entscheidung](adr/suche-pdf-text.md)) | abgeleitet und neu erzeugbar, kein Siegel, Audit, kein `TRUNCATE` |
 | `document_cancellations` | Storno eines gebuchten Belegs: Beleg, Gegenbuchung, Datum der Gegenbuchung (im noch nicht gemeldeten Zeitraum der Belegbuchung deren Datum, sonst Tag des Stornos), Grund | nur anhängen, Audit, Siegel |
-| `articles` | Artikel und Leistungen zum Einfügen in Rechnungen und Angebote: Bezeichnung, optionaler mehrzeiliger Text, beides optional auf Englisch, Preis netto oder brutto, Steuersatz, Vorgabe `arbeitskosten` (§ 35a EStG), archivierbar | änderbar, Audit |
+| `articles` | Artikel und Leistungen zum Einfügen in Rechnungen, Angebote und direkte Auftragsbestätigungen: Bezeichnung, optionaler mehrzeiliger Text, beides optional auf Englisch, Preis netto oder brutto, Steuersatz, Vorgabe `arbeitskosten` (§ 35a EStG), archivierbar | änderbar, Audit |
+| `article_discounts` | Je Artikel und Kunde ein Rabatt in Basispunkten oder Cent je Einheit | änderbar, Audit, kein `TRUNCATE` |
 | `units` | Eigene Mengeneinheiten: Bezeichnung und Code nach UN/ECE Rec. 20/21 für BT-130, archivierbar | Löschen und Ändern von Bezeichnung und Code gesperrt, Audit |
 | `text_blocks` | Textbausteine: Kopf- oder Fußtext zum Einfügen in Rechnungen, Angebote und wiederkehrende Rechnungen, optional einem Kunden zugeordnet oder als Standard einer Belegart, archivierbar und löschbar | änderbar, Audit |
 

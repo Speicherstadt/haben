@@ -17,7 +17,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, typ
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
 import { PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { abziehbareNebenleistungen, nichtAbziehbareNebenleistungen, STEUER_KONTEN } from "./steuerzahlung.ts";
-import { DATEV_UST_AUS_UMSAETZEN, istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { DATEV_13B_OHNE_SATZ, DATEV_UST_AUS_UMSAETZEN, istDatevSteuerkonto, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * EÜR-Zeilen aus Konto und Herkunft der Journalzeilen (#542): die Grundlage der EÜR und der Übersicht nach Zahlung, die
@@ -315,8 +315,9 @@ export function euerAusZeilen(
 /** Selbst geschuldete Steuer (§ 13b, Erwerb) einer Buchung, die nicht als Vorsteuer abgezogen ist: der private Teil */
 function privateSelbstGeschuldeteSteuer(kontenrahmen: Kontenrahmen, zeilen: readonly Pick<JournalZeile, "account" | "debit" | "credit" | "taxCode">[]): Cents {
   const a = ACCOUNTS[kontenrahmen];
-  const steuer = new Set<string>([a.ustRc, ...Object.values(a.ustIge)]);
-  const vorsteuer = new Set<string>([a.vorsteuerRc, ...Object.values(a.vorsteuerIge)]);
+  const datev13b = DATEV_13B_OHNE_SATZ[kontenrahmen];
+  const steuer = new Set<string>([a.ustRc, datev13b.ust, ...Object.values(a.ustIge)]);
+  const vorsteuer = new Set<string>([a.vorsteuerRc, datev13b.vorsteuer, ...Object.values(a.vorsteuerIge)]);
   return zeilen.reduce((privat, z) => {
     if (steuer.has(z.account)) return privat + (z.credit - z.debit);
     if (vorsteuer.has(z.account) || z.taxCode === "keineVSt") return privat - (z.debit - z.credit);

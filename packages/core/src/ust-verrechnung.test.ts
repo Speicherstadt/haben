@@ -211,7 +211,7 @@ describe.each(KONTENRAHMEN)("Umbuchung weiterer Steuerkonten auf das laufende Ja
   for (const versteuerung of ["soll", "ist"] as const)
     it(`${versteuerung}: eine Sammelbuchung mit § 13b ohne Satz ändert keine Kennzahl`, () => {
       const sammelbuchung = [...satz(w.ust7, laufend, 7_000), ...satz(w.ust13b, laufend, 700), ...satz(laufend, w.vorsteuer13b, 700)];
-      const erwartet = { kz86: 100_000, tax86: 7_000, kz89: 200_000, tax89: 38_000, kz61: 38_000 };
+      const erwartet = { kz86: 100_000, tax86: 7_000, kz89: 200_000, tax89: 38_000, kz61: 38_000, kz47: 700, kz67: 700 };
       expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, [...weiteresJahr, leistung13b]))).toEqual(erwartet);
       expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, [...weiteresJahr, leistung13b, sammelbuchung]))).toEqual(erwartet);
     });

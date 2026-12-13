@@ -8,7 +8,7 @@ import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout 
 import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
 import { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";
 import { deliveryNoteNumber } from "./delivery-note-number.ts";
-import { datum, type FreeDeliveryNoteDraftInput, freeDeliveryNoteDraftSchema, freeDraftContent, freieZeilen } from "./delivery-notes-frei.ts";
+import { date, type FreeDeliveryNoteDraftInput, freeDeliveryNoteDraftSchema, freeDraftContent, freeLines } from "./delivery-notes-frei.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { deliveryNoteContent } from "./order-documents.ts";
 
@@ -31,8 +31,8 @@ const lineSchema = z.strictObject({
 });
 
 export const deliveryNoteDraftSchema = z.strictObject({
-  issueDate: datum,
-  deliveryDate: datum,
+  issueDate: date,
+  deliveryDate: date,
   note: z.string().max(5000),
   /** fehlt = bleibt, null = die des Kunden */
   deliveryAddress: deliveryAddressSchema.nullable().optional(),
@@ -210,7 +210,7 @@ export async function updateFreeDeliveryNoteDraft(actor: string, id: string, inp
     }
     await tx
       .update(drafts)
-      .set({ ...values, lines: await freieZeilen(tx, lines), updatedAt: new Date() })
+      .set({ ...values, lines: await freeLines(tx, lines), updatedAt: new Date() })
       .where(eq(drafts.id, id));
   });
 }
