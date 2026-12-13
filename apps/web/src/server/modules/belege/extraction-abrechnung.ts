@@ -1,4 +1,4 @@
-import { taxIncluded, type BasisPoints, type Cents } from "@haben/core";
+import { distribute, taxIncluded, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 
@@ -20,6 +20,12 @@ import { decimalToCentsGerundet } from "./betrag-lesen.ts";
  * Beleg bleibt ein Storno (#3062). Geht der gedruckte Saldo nicht auf, bleibt die Auslesung stehen und der Hinweis nennt
  * den Widerspruch — geraten wird nicht. Fehlt der Saldo, sagt der Hinweis, woher die Richtung kommt: vom Storno oder aus
  * dem Rechenweg.
+ *
+ * Die Betragszeilen des Modells sind nur die Aufteilung des Betrags, nicht der Betrag selbst (#3062). Nennt der Beleg
+ * bei einer Abrechnung die Kosten, wo der Saldo gehört, ist die Summe der Zeilen der Aufwand statt der Differenz: Dann
+ * bleibt der Betrag trotzdem der Rechenweg, und die Differenz wird im Verhältnis der Kosten auf deren Steuersätze
+ * geteilt. Was das Modell als „Gesamt“ liest, entscheidet damit nichts — der Rechenweg entscheidet, die gelesene Zahl
+ * dient nur der Gegenprobe.
  */
 
 /** Die drei Zeilen einer Abrechnung, wie der Beleg sie druckt; `null` bei allen anderen Belegen */
@@ -84,29 +90,61 @@ const mitMinusGedruckt = (text: string | null | undefined): boolean => {
   return gelesen !== null && gelesen.cents < 0;
 };
 
+/** Der Betrag als Betragszeilen, dazu ob sie aus den Kosten des Zeitraums abgeleitet sind */
+interface Aufteilung {
+  amounts: Betragszeile[];
+  /** Die Auslesung lieferte die Kosten statt des Saldos; die Differenz ist im Verhältnis der Kosten geteilt */
+  ausKosten: boolean;
+}
+
 /**
  * Der Betrag mit den Betragszeilen des Belegs: Ein Beleg druckt den Saldo samt Steuersatz, Netto und Steuer stehen nicht
  * getrennt darauf. Bei einem Satz rechnet Haben Netto und Steuer aus dem Betrag. Bei mehreren Sätzen bleibt die Aufteilung
  * des Modells, nur die Richtung dreht auf den Rechenweg (#3005, eine Betriebskostenabrechnung trägt regelmäßig 19, 7 und
- * 0 %). Ohne Betragszeile oder wenn ihre Summe nicht zum Betrag passt, bleibt die Auslesung stehen statt eine Aufteilung
- * zu raten.
+ * 0 %).
+ *
+ * Summieren sich die Zeilen dagegen auf den Aufwand, hat die Auslesung die **Kosten** des Zeitraums in die Betragszeilen
+ * gelegt statt den Saldo. Der Betrag bleibt dann der Rechenweg (#3062), und die Differenz wird im Verhältnis der Kosten
+ * auf deren Steuersätze geteilt: Die Steuer des Belegs gehört zu ihren Kosten, also geht die Vorsteuer im selben
+ * Verhältnis zurück, und die Summe bleibt centgenau. Ohne Betragszeile, oder wenn ihre Summe weder Betrag noch Aufwand
+ * ergibt, bleibt die Auslesung stehen statt eine Aufteilung zu raten.
  */
-function alsBetraege(amounts: readonly Betragszeile[], gross: Cents): Betragszeile[] | null {
+function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Cents): Aufteilung | null {
   const [zeile, ...rest] = amounts;
   if (!zeile) return null;
   if (rest.length === 0) {
     const tax = taxIncluded(gross, zeile.taxRate);
-    return [{ taxRate: zeile.taxRate, net: gross - tax, tax }];
+    return { amounts: [{ taxRate: zeile.taxRate, net: gross - tax, tax: tax === 0 ? 0 : tax }], ausKosten: false };
   }
   const summe = amounts.reduce<Cents>((total, a) => total + a.net + a.tax, 0);
-  if (Math.abs(summe) !== Math.abs(gross)) return null;
-  // `0 - x` statt `-x`: eine Nullzeile (0 % Miete) darf kein −0 werden
-  const dreht = Math.sign(summe) !== Math.sign(gross);
-  return amounts.map((a) => ({
-    taxRate: a.taxRate,
-    net: dreht ? 0 - a.net : a.net,
-    tax: dreht ? 0 - a.tax : a.tax,
-  }));
+  if (Math.abs(summe) === Math.abs(gross)) {
+    // `0 - x` statt `-x`: eine Nullzeile (0 % Miete) darf kein −0 werden
+    const dreht = Math.sign(summe) !== Math.sign(gross);
+    return {
+      amounts: amounts.map((a) => ({
+        taxRate: a.taxRate,
+        net: dreht ? 0 - a.net : a.net,
+        tax: dreht ? 0 - a.tax : a.tax,
+      })),
+      ausKosten: false,
+    };
+  }
+  if (Math.abs(summe) !== Math.abs(aufwand)) return null;
+  // Gewicht ist das Brutto der Kostenzeile, damit die Differenz im Verhältnis der Kosten fällt; `distribute` verteilt
+  // centgenau und legt den Rundungsrest auf den größten Anteil
+  const anteile = distribute(
+    Math.abs(gross),
+    amounts.map((a) => Math.abs(a.net + a.tax)),
+  );
+  const richtung = gross < 0 ? -1 : 1;
+  return {
+    amounts: amounts.map((a, i) => {
+      const brutto = richtung * (anteile[i] ?? 0);
+      const tax = taxIncluded(brutto, a.taxRate);
+      return { taxRate: a.taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
+    }),
+    ausKosten: true,
+  };
 }
 
 /** Woher das Minus kommt, das eine Abrechnung als Storno ausmacht */
@@ -175,12 +213,19 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
   // „Gutschrift oder Rechnungskorrektur zu unseren Gunsten“, und genau das ist ein Guthaben — mit dem Haken würde daraus
   // still ein Beleg (#3005).
   const gross = storno ? -differenz : differenz;
-  const amounts = alsBetraege(gelesen.amounts, gross);
-  if (amounts === null) {
+  const aufteilung = alsBetraege(gelesen.amounts, gross, aufwand);
+  if (aufteilung === null) {
     warnings.push(
       `Abrechnung: die Differenz von ${betrag(Math.abs(gross))} lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen`,
     );
     return null;
+  }
+  // Die Betragszeilen waren die Kosten, nicht der Saldo: Der Betrag bleibt der Rechenweg, und der Hinweis sagt, worauf die
+  // Aufteilung sich bezieht — sonst stünde die Kostensumme als Betrag da, und die Maske meldete „zu viel verteilt" (#3062)
+  if (aufteilung.ausKosten) {
+    warnings.push(
+      `Abrechnung: die Betragszeilen sind die Kosten von ${betrag(aufwand)}, nicht der Saldo — die Differenz von ${betrag(Math.abs(gross))} ist im Verhältnis der Kosten auf die Steuersätze verteilt`,
+    );
   }
   // Ohne Zahlungen im Dokument ist nichts doppelt gebucht: dann bleibt es bei den Kosten, ohne Hinweis zur Differenz.
   // Der Hinweis ersetzt keinen Vorschlag — ob Haben den Differenzbeleg anbietet, ist offen (#3005)
@@ -191,5 +236,5 @@ export function abrechnungLesen(abrechnung: Abrechnung, gelesen: Gelesen, betrag
       `Abrechnung: ${betrag(aufwand)} Aufwand und ${betrag(gezahlt)} Zahlungen ergeben ${storno ? "als Storno " : ""}${gross < 0 ? "ein Guthaben" : "eine Nachzahlung"} von ${betrag(Math.abs(differenz))} — der Beleg trägt nur die Differenz von ${betrag(gross)}; Vorauszahlungen sind schon gebucht`,
     );
   }
-  return { amounts, gross, richtung: gross < 0 ? -1 : 1 };
+  return { amounts: aufteilung.amounts, gross, richtung: gross < 0 ? -1 : 1 };
 }

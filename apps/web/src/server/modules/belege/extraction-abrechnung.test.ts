@@ -324,3 +324,81 @@ describe("Abrechnung mit mehreren Steuersätzen: die Aufteilung bleibt, die Rich
     );
   });
 });
+
+describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
+  // Wasserabrechnung wie im Abnahmelauf: 7 % Wasser, 0 % Abwasser, daneben der Saldo aus Aufwand und Abschlägen. Das
+  // Modell legt die Kosten in die Betragszeilen, obwohl dort der Saldo gehört. Alle Beträge hier sind erfunden.
+  const kosten = [
+    { steuersatz: "7" as const, netto: "240.00", steuer: "16.80" },
+    { steuersatz: "0" as const, netto: "90.00", steuer: "0.00" },
+  ];
+
+  it("ein Guthaben: der Betrag bleibt der Rechenweg, die Kosten sind nur die Aufteilung", () => {
+    // Aufwand 346,80 € (Wasser 256,80 + Abwasser 90,00) minus Zahlungen 380,00 € = Guthaben 33,20 €
+    const felder = toFields({
+      ...base,
+      betraege: kosten,
+      brutto: "33.20",
+      abrechnung: { aufwand: "346.80", zahlungen: ["380.00"], saldo: "33.20" },
+    });
+    // Die Kostensumme steht nirgends als Betrag; gebucht wird das Guthaben, im Verhältnis der Kosten geteilt
+    expect(felder.amounts).toEqual([
+      { taxRate: 700, net: -2_297, tax: -161 },
+      { taxRate: 0, net: -862, tax: 0 },
+    ]);
+    expect(betrag(felder)).toBe("-33,20\u00a0€");
+    expect(felder.statedGross).toBe(-3_320);
+    // Kein Widerspruch mehr: Betrag und Betragszeilen ergeben dasselbe, die Kostensumme taucht nur in den Hinweisen auf
+    expect(felder.warnings).not.toContain("Summe aus Netto und Steuer weicht vom Gesamtbetrag ab");
+    expect(felder.warnings.some((w) => w.includes("lässt sich nicht aufteilen"))).toBe(false);
+    expect(felder.warnings).toEqual([
+      "Abrechnung: die Betragszeilen sind die Kosten von 346,80\u00a0€, nicht der Saldo — die Differenz von 33,20\u00a0€ ist im Verhältnis der Kosten auf die Steuersätze verteilt",
+      "Abrechnung: 346,80\u00a0€ Aufwand und 380,00\u00a0€ Zahlungen ergeben ein Guthaben von 33,20\u00a0€ — der Beleg trägt nur die Differenz von -33,20\u00a0€; Vorauszahlungen sind schon gebucht",
+    ]);
+  });
+
+  it("eine Nachzahlung: derselbe Aufbau, dieselbe Regel, positives Vorzeichen", () => {
+    // Aufwand 346,80 € minus Zahlungen 300,00 € = Nachzahlung 46,80 €
+    const felder = toFields({
+      ...base,
+      betraege: kosten,
+      brutto: "46.80",
+      abrechnung: { aufwand: "346.80", zahlungen: ["300.00"], saldo: "46.80" },
+    });
+    expect(felder.amounts).toEqual([
+      { taxRate: 700, net: 3_238, tax: 227 },
+      { taxRate: 0, net: 1_215, tax: 0 },
+    ]);
+    expect(betrag(felder)).toBe("46,80\u00a0€");
+    expect(felder.statedGross).toBe(4_680);
+    expect(felder.warnings.some((w) => w.includes("lässt sich nicht aufteilen"))).toBe(false);
+  });
+
+  it("die Aufteilung addiert sich centgenau auf die Differenz, auch bei ungeraden Verhältnissen", () => {
+    // Drei Sätze mit krummen Anteilen: 19 %, 7 % und 0 %
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "19" as const, netto: "100.00", steuer: "19.00" },
+        { steuersatz: "7" as const, netto: "70.00", steuer: "4.90" },
+        { steuersatz: "0" as const, netto: "30.00", steuer: "0.00" },
+      ],
+      brutto: "11.11",
+      abrechnung: { aufwand: "223.90", zahlungen: ["212.79"], saldo: "11.11" },
+    });
+    expect(betrag(felder)).toBe("11,11\u00a0€");
+    expect(felder.amounts.map((a) => a.taxRate)).toEqual([1900, 700, 0]);
+  });
+
+  it("sind die Zeilen weder Betrag noch Aufwand, bleibt die Auslesung stehen", () => {
+    const felder = toFields({
+      ...base,
+      betraege: kosten,
+      brutto: "33.20",
+      abrechnung: { aufwand: "500.00", zahlungen: ["380.00"], saldo: "120.00" },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 120,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
+  });
+});
