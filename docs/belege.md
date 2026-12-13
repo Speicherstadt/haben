@@ -167,7 +167,7 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei. Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch. Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
 - **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
-- **⋯ › Beenden** ist endgültig: Es entstehen keine Belege mehr, die angelegten bleiben.
+- **⋯ › Beenden** schließt den Dauerbeleg ab, etwa nach einer Kündigung: Es entstehen keine Belege mehr, die angelegten bleiben. Mit einem Datum unter **Endet nach dem** beendet er sich nach dem letzten Termin selbst. Ein beendeter Dauerbeleg lässt sich weiter ändern und mit **⋯ › Fortsetzen** wieder aufnehmen. Liegt sein Ende schon hinter dem nächsten Termin, verschiebst du zuerst **Endet nach dem**.
 - **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
 - Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast.
 

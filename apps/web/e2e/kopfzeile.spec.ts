@@ -391,11 +391,13 @@ for (const [geraet, viewport] of [
     expect(pfad).not.toBeNull();
     await page.setViewportSize(viewport);
     await gehe(page, pfad as string);
+    // Mit ungespeicherter Änderung fragt „Beenden“ nach (#1805); ohne sie würde es den geteilten Dauerbeleg beenden
+    await page.getByLabel("Bezeichnung").fill("Kopfzeile ungespeichert");
     await zumEnde(page);
     // „Beenden“ steht im ⋯ (im Kopf, am Handy in der Leiste unten); der Klick fragt nur nach, geschrieben wird nichts
     await kopfAktion(page, "Beenden");
-    await expect(page.getByRole("dialog").getByRole("button", { name: "Beenden" })).toBeVisible();
-    await sichtbar(page.getByRole("dialog").getByText("Beenden ist endgültig"));
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Trotzdem beenden" })).toBeVisible();
+    await sichtbar(page.getByRole("dialog").getByText("Beim Beenden gehen sie verloren"));
   });
 }
 

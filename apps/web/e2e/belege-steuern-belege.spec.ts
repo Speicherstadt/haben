@@ -668,7 +668,7 @@ test("Dauerbeleg: Speichern schlägt fehl, der Fokus steht danach wieder im Feld
   await expect(page).toHaveURL(/\/dauerbelege(?:\?.*)?$/);
 });
 
-test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten Änderungen nach (#1805)", async () => {
+test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten Änderungen nach (#1805, #355)", async () => {
   await go("/dauerbelege/neu");
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Rückfrage");
@@ -726,18 +726,24 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   await expect(aktiv).toBeVisible();
   await expect(bezeichnung).toHaveValue("Lagerraum Rückfrage");
 
-  // Beenden fragt ohnehin nach; mit Änderung nennt dieselbe Rückfrage den Verlust
-  const beenden = page.getByRole("dialog", { name: "Lagerraum Rückfrage beenden?" });
+  // Beenden ebenso, ohne Änderung ohne Rückfrage: Es lässt sich mit Fortsetzen zurücknehmen (#355)
+  const beendet = page.getByText(/^Beendet: Es entstehen keine Belege mehr/);
   await kopfAktion(page, "Beenden");
-  await expect(beenden).toContainText("Beenden ist endgültig");
-  await expect(beenden).not.toContainText("ungespeicherte Änderungen");
-  await beenden.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(beendet).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".page-head").getByText("Beendet", { exact: true })).toBeVisible();
+  await kopfAktion(page, "Fortsetzen");
+  await expect(aktiv).toBeVisible();
   await bezeichnung.fill("Lagerraum ungespeichert");
   await kopfAktion(page, "Beenden");
-  await expect(beenden).toContainText("Das Formular hat ungespeicherte Änderungen. Beim Beenden gehen sie verloren.");
-  await expect(page.getByRole("dialog")).toHaveCount(1);
-  await bestaetigen(page, "Beenden");
-  await expect(page.getByText(/^Beendet: Es entstehen keine Belege mehr/)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Lagerraum Rückfrage beenden?" })).toContainText(
+    "Das Formular hat ungespeicherte Änderungen. Beim Beenden gehen sie verloren.",
+  );
+  await bestaetigen(page, "Trotzdem beenden");
+  await expect(beendet).toBeVisible();
+  // Auch beendet bleibt das Formular: Ändern geht weiter
+  await expect(bezeichnung).toHaveValue("Lagerraum Rückfrage");
+  await expect(bezeichnung).toBeEditable();
 
   // Löschen fragt ohne Formular wie bisher; der Dauerbeleg gehört nur diesem Test
   await kopfAktion(page, "Vorlage löschen");

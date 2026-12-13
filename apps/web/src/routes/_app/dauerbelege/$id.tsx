@@ -1,4 +1,3 @@
-import { formatEuro } from "@haben/core";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -20,7 +19,7 @@ export const Route = createFileRoute("/_app/dauerbelege/$id")({
 const STATUS_TEXT = {
   aktiv: "Aktiv: Haben legt zu jedem Termin einen Beleg zum Prüfen an.",
   pausiert: "Pausiert: Bis zum Fortsetzen entstehen keine Belege. Termine, die in die Pause fallen, legt Haben auch danach nicht an.",
-  beendet: "Beendet: Es entstehen keine Belege mehr. Die angelegten bleiben, wie sie sind.",
+  beendet: "Beendet: Es entstehen keine Belege mehr, die angelegten bleiben. Fortsetzen macht beim ersten Termin ab heute weiter.",
 } as const;
 
 function DauerbelegDetailPage() {
@@ -29,7 +28,8 @@ function DauerbelegDetailPage() {
   const router = useRouter();
   const save = useServerFn(saveDauerbeleg);
   const { busy, notice, run } = useAction();
-  // Das Formular meldet ungespeicherte Änderungen; Pausieren, Fortsetzen und Beenden fragen dann erst nach (#1805)
+  // Das Formular meldet ungespeicherte Änderungen; Pausieren, Fortsetzen und Beenden fragen dann erst nach (#1805).
+  // Auch eine beendete Vorlage steht im Formular: Sie lässt sich ändern und fortsetzen (#355)
   const [dirty, setDirty] = useState(false);
 
   const initial: DauerbelegValues = {
@@ -125,38 +125,27 @@ function DauerbelegDetailPage() {
       <p className="small" style={{ margin: 0 }}>
         {STATUS_TEXT[vorlage.status]}
       </p>
-      {vorlage.status === "beendet" ? (
-        <div className="editor-grid serie-grid">
-          <section className="card stack" aria-label="Dauerbeleg">
-            <p style={{ margin: 0 }}>
-              {vorlage.supplierName} · {formatEuro(vorlage.amounts.reduce((s, a) => s + a.net + a.tax, 0))} je Termin
-            </p>
-          </section>
-          <div className="stack">{seite}</div>
-        </div>
-      ) : (
-        <DauerbelegForm
-          // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
-          key={vorlage.updatedAt.toISOString()}
-          initial={initial}
-          suppliers={suppliers}
-          categories={categories}
-          kleinunternehmer={kleinunternehmer}
-          rechtsform={rechtsform}
-          isNew={false}
-          withoutFile={!vorlage.sha256}
-          anchorDay={vorlage.anchorDay}
-          busy={busy}
-          run={run}
-          erfolg="Gespeichert. Die Änderung gilt für künftige Belege."
-          seite={seite}
-          onDirtyChange={setDirty}
-          onSubmit={async (values, file) => {
-            await save({ data: dauerbelegFormData(vorlage.id, values, file) });
-            await router.invalidate({ sync: true });
-          }}
-        />
-      )}
+      <DauerbelegForm
+        // Mit Millisekunden: String(Date) endet bei der Sekunde, zwei Aktionen in derselben Sekunde ließen das Formular stehen
+        key={vorlage.updatedAt.toISOString()}
+        initial={initial}
+        suppliers={suppliers}
+        categories={categories}
+        kleinunternehmer={kleinunternehmer}
+        rechtsform={rechtsform}
+        isNew={false}
+        withoutFile={!vorlage.sha256}
+        anchorDay={vorlage.anchorDay}
+        busy={busy}
+        run={run}
+        erfolg="Gespeichert. Die Änderung gilt für künftige Belege."
+        seite={seite}
+        onDirtyChange={setDirty}
+        onSubmit={async (values, file) => {
+          await save({ data: dauerbelegFormData(vorlage.id, values, file) });
+          await router.invalidate({ sync: true });
+        }}
+      />
       {leiste}
     </>
   );

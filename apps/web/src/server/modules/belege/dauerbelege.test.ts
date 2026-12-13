@@ -265,7 +265,12 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
 
     await dauer.setDauerbelegStatus(actor, vorlage.id, "beenden", "2026-10-02");
     expect(await lauf.runDueDauerbelege("2026-12-15")).toEqual({ created: 0, errors: [] });
-    await expect(dauer.updateDauerbeleg(actor, vorlage.id, miete(), null)).rejects.toThrow("beendet");
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "beenden", "2026-12-15")).rejects.toThrow("schon beendet");
+    await expect(dauer.setDauerbelegStatus(actor, vorlage.id, "pausieren", "2026-12-15")).rejects.toThrow("beendet");
+    // Beendet lässt sich wieder aufmachen (#355): ändern und fortsetzen, ohne die Termine dazwischen
+    await dauer.updateDauerbeleg(actor, vorlage.id, miete({ name: "Büromiete neu", nextDate: "2026-11-01" }), null);
+    const wieder = await dauer.setDauerbelegStatus(actor, vorlage.id, "fortsetzen", "2026-12-15");
+    expect({ status: wieder.status, nextDate: wieder.nextDate, name: wieder.name }).toEqual({ status: "aktiv", nextDate: "2027-01-01", name: "Büromiete neu" });
 
     // Mit Enddatum: der letzte Termin am Ende, danach beendet
     const befristet = await dauer.createDauerbeleg(actor, miete({ name: "Leasing", nextDate: "2026-09-15", endDate: "2026-10-15" }), vertrag("Leasing"));
@@ -273,6 +278,11 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege (Postgres)", () => {
     expect((await belege(befristet.id)).map((r) => r.document_date)).toEqual(["2026-09-15", "2026-10-15"]);
     const [stand] = await sql`select status from recurring_documents where id = ${befristet.id}`;
     expect(stand!.status).toBe("beendet");
+    // Fortsetzen nach dem Ende: erst das Ende verschieben
+    await expect(dauer.setDauerbelegStatus(actor, befristet.id, "fortsetzen", "2026-12-01")).rejects.toThrow("Endet nach dem");
+    await dauer.updateDauerbeleg(actor, befristet.id, miete({ name: "Leasing", nextDate: "2026-11-15", endDate: "2027-03-15" }), null);
+    const verlaengert = await dauer.setDauerbelegStatus(actor, befristet.id, "fortsetzen", "2026-12-01");
+    expect({ status: verlaengert.status, nextDate: verlaengert.nextDate }).toEqual({ status: "aktiv", nextDate: "2026-12-15" });
   });
 
   it("Vorsteuer nur mit Dokument mit Steuerausweis, sonst 0 %", async () => {

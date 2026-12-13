@@ -5,7 +5,7 @@ import { ActionBar } from "../../../components/ActionBar.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DAUERBELEG_FORM_ID } from "../../../components/DauerbelegForm.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
-import { RecurringDocumentStatus } from "../../../components/RecurringStatus.tsx";
+import { DauerbelegStatus } from "../../../components/RecurringStatus.tsx";
 import type { useAction } from "../../../lib/use-action.ts";
 import { changeDauerbelegStatus, type getDauerbelegDetail, removeDauerbeleg } from "../../../server/functions/dauerbelege.ts";
 
@@ -22,9 +22,9 @@ const verlust = (aktion: StatusAktion) => `Das Formular hat ungespeicherte Ände
 
 /**
  * Kopf der Seite wie bei der Serie (DESIGN.md, Beleg-Editoren): Speichern oben, Pausieren oder Fortsetzen, Beenden und
- * Löschen im ⋯; am Handy dieselben Knöpfe in der Leiste unten (`leiste`). Beenden und Löschen fragen immer nach,
- * Pausieren und Fortsetzen nur bei ungespeicherten Änderungen, die der Neuaufbau des Formulars verwirft (#1805). Löschen
- * nennt sie nicht: Mit der Vorlage ist auch das Formular weg.
+ * Löschen im ⋯; am Handy dieselben Knöpfe in der Leiste unten (`leiste`). Rot ist nur Löschen: Beenden lässt sich mit
+ * Fortsetzen zurücknehmen (#355). Löschen fragt immer nach, die Wechsel des Zustands nur bei ungespeicherten Änderungen,
+ * die der Neuaufbau des Formulars verwirft (#1805). Löschen nennt sie nicht: Mit der Vorlage ist auch das Formular weg.
  */
 export function useDauerbelegKopf({
   vorlage,
@@ -44,23 +44,19 @@ export function useDauerbelegKopf({
   const changeStatus = useServerFn(changeDauerbelegStatus);
   const remove = useServerFn(removeDauerbeleg);
   const [confirming, setConfirming] = useState<StatusAktion | "loeschen" | null>(null);
-  const wechsel = confirming === "pausieren" || confirming === "fortsetzen" ? confirming : null;
+  const wechsel = confirming === "loeschen" ? null : confirming;
 
   const status = (aktion: StatusAktion) =>
     run(async () => {
       await changeStatus({ data: { id: vorlage.id, aktion } });
       await router.invalidate({ sync: true });
     }, STATUS_AKTION[aktion].done);
-  const pausierenOderFortsetzen = (aktion: "pausieren" | "fortsetzen") => (dirty ? setConfirming(aktion) : void status(aktion));
+  const wechseln = (aktion: StatusAktion) => (dirty ? setConfirming(aktion) : void status(aktion));
+  const eintrag = (aktion: StatusAktion, label: string) => ({ key: aktion, label, disabled: busy, onSelect: () => wechseln(aktion) });
 
   const menue: ActionMenuItem[] = [
-    ...(vorlage.status === "aktiv" ? [{ key: "pausieren", label: "Pausieren", disabled: busy, onSelect: () => pausierenOderFortsetzen("pausieren") }] : []),
-    ...(vorlage.status === "pausiert"
-      ? [{ key: "fortsetzen", label: "Fortsetzen", disabled: busy, onSelect: () => pausierenOderFortsetzen("fortsetzen") }]
-      : []),
-    ...(vorlage.status !== "beendet"
-      ? [{ key: "beenden", label: "Beenden", danger: true, trenner: true, disabled: busy, onSelect: () => setConfirming("beenden") }]
-      : []),
+    ...(vorlage.status === "aktiv" ? [eintrag("pausieren", "Pausieren")] : [eintrag("fortsetzen", "Fortsetzen")]),
+    ...(vorlage.status !== "beendet" ? [eintrag("beenden", "Beenden")] : []),
     // Löschen geht nur, solange noch kein Beleg entstanden ist
     ...(ohneBelege
       ? [
@@ -68,15 +64,14 @@ export function useDauerbelegKopf({
             key: "loeschen",
             label: "Vorlage löschen",
             danger: true,
-            trenner: vorlage.status === "beendet",
+            trenner: true,
             disabled: busy,
             onSelect: () => setConfirming("loeschen"),
           },
         ]
       : []),
   ];
-  const offen = vorlage.status !== "beendet";
-  const speichern = offen && (
+  const speichern = (
     <button type="submit" form={DAUERBELEG_FORM_ID} className="btn btn-primary" disabled={busy}>
       Speichern
     </button>
@@ -92,15 +87,13 @@ export function useDauerbelegKopf({
           </div>
           <div className="title-with-status">
             <h1>{vorlage.name}</h1>
-            <RecurringDocumentStatus status={vorlage.status} lastError={vorlage.lastError} />
+            <DauerbelegStatus status={vorlage.status} nextDate={vorlage.nextDate} lastError={vorlage.lastError} />
           </div>
         </div>
-        {(speichern || mehr) && (
-          <div className="actions editor-actions">
-            {speichern}
-            {mehr}
-          </div>
-        )}
+        <div className="actions editor-actions">
+          {speichern}
+          {mehr}
+        </div>
       </div>
       <ConfirmDialog
         open={wechsel !== null}
@@ -111,17 +104,6 @@ export function useDauerbelegKopf({
         onClose={() => setConfirming(null)}
       >
         <p>{wechsel && verlust(wechsel)}</p>
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={confirming === "beenden"}
-        title={`${vorlage.name} beenden?`}
-        confirmLabel="Beenden"
-        danger
-        onConfirm={() => status("beenden")}
-        onClose={() => setConfirming(null)}
-      >
-        <p>Beenden ist endgültig: Es entstehen keine Belege mehr, auch nicht nach einer Änderung. Vorübergehend anhalten geht mit Pausieren.</p>
-        {dirty && <p>{verlust("beenden")}</p>}
       </ConfirmDialog>
       <ConfirmDialog
         open={confirming === "loeschen"}
@@ -141,7 +123,7 @@ export function useDauerbelegKopf({
     </>
   );
   // Am Handy: ⋯ links wie am Beleg, Speichern rechts
-  const leiste = (speichern || mehr) && (
+  const leiste = (
     <ActionBar>
       {mehr}
       {speichern}
