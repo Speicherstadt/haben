@@ -189,6 +189,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
       groupedNumbering: doc.groupedNumbering ?? false,
       deliveryAddress: options.deliveryAddress === undefined ? (doc.deliveryAddress ?? null) : options.deliveryAddress,
       language: doc.language ?? "de",
+      currency: doc.currency ?? "EUR",
       discount: doc.discount ?? null,
       lines: lines.map((line) => ({
         description: line.description,
