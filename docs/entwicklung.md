@@ -368,6 +368,7 @@ Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format 
 | --- | --- |
 | Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
 | Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
+| Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt |
 | Typ ändern, Spalte verlegen | Postgres lehnt das ab, solange eine Dokumentfunktion die Spalte liest. Die Migration löscht die Funktionen, ändert das Schema und legt sie unter demselben Namen neu an, sodass sie für die alten Zeilen dasselbe Dokument liefern; ein neues Format für neue Siegel |
 | Neue Art | `haben_seal_rows` um die Art ergänzen, Dokumentfunktion und Format 1 anlegen, Trigger `EXECUTE FUNCTION haben_seal('<art>')` |
 
