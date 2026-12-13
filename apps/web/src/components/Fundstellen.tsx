@@ -9,7 +9,8 @@ import { Icon } from "./Icon.tsx";
  * Text des PDF findet, am Feld steht dieselbe Nummer. Zeigen, Klick oder Fokus auf einer Seite hebt beide hervor; ein Fokus im
  * Feld rollt die Box ins Bild, die Nummer an der Box führt zum Feld, aus der Überblendung auch. Ein
  * ausgelesener Wert, der nicht im Text steht, trägt am Feld einen Hinweis in Warnfarbe. Ohne Anbieter (Bankseite,
- * Belegliste) zeigt die Seitenansicht nichts davon.
+ * Belegliste) zeigt die Seitenansicht nichts davon. Die Boxen hängt die Seitenansicht in die Blätter des Viewers aus
+ * @speicherstadt/pdf: Dessen Marken (`setMarks`) tragen weder Nummer noch eigene Farbe und nehmen keinen Klick an.
  */
 
 interface FundstellenStand {
@@ -93,9 +94,12 @@ function merkeSichtbar(sichtbar: boolean) {
   }
 }
 
-/** Rollt nur den Rollbereich der Seitenansicht, nie die Seite: Wer im Formular tippt, bleibt, wo er ist */
+/**
+ * Rollt nur den Rollbereich der Seitenansicht, nie die Seite: Wer im Formular tippt, bleibt, wo er ist. `show` des
+ * Viewers rollt mit `scrollIntoView` auch die Seite, deshalb hier eigens
+ */
 function rolleInsBild(element: Element) {
-  const rollen = element.closest(".seiten-rollen");
+  const rollen = element.closest(".pdf-viewer-area");
   if (!rollen) return;
   const r = rollen.getBoundingClientRect();
   const e = element.getBoundingClientRect();
@@ -193,14 +197,14 @@ export function FundBoxen({ seite }: { seite: number }) {
   );
 }
 
-/** Schalter in der Leiste der Seitenansicht; ohne Fundstellen fehlt er */
+/** Schalter in der Leiste der Seitenansicht, im Aussehen ihrer Knöpfe; ohne Fundstellen fehlt er */
 export function FundSchalter() {
   const stand = useFundstellen();
   if (!stand || stand.daten.gefunden.length === 0) return null;
   return (
     <button
       type="button"
-      className="btn btn-sm btn-ghost btn-icon"
+      className="pdf-viewer-button"
       aria-label="Fundstellen zeigen"
       title={stand.sichtbar ? "Fundstellen ausblenden" : "Fundstellen zeigen"}
       aria-pressed={stand.sichtbar}
@@ -260,9 +264,9 @@ export function FundFormular({ className, children }: { className?: string; chil
 
 /**
  * Die gefundenen Werte unter dem Beleg, nur in der Überblendung (am Handy und im vergrößerten Beleg): Dort steht kein
- * Formular daneben. Ein Eintrag rollt zu seiner Box.
+ * Formular daneben. Ein Eintrag rollt mit `zeigen` (`show` des Viewers) zu seiner Box.
  */
-export function FundListe() {
+export function FundListe({ zeigen }: { zeigen: (fund: Fundstelle) => void }) {
   const stand = useFundstellen();
   if (!stand || (stand.daten.gefunden.length === 0 && stand.daten.nichtGefunden.length === 0)) return null;
   return (
@@ -278,11 +282,10 @@ export function FundListe() {
               onPointerMove={() => stand.zeigen(f.nr)}
               onPointerLeave={() => stand.zeigen(null)}
               onFocus={() => stand.waehlen(f.nr)}
-              onClick={(e) => {
+              onClick={() => {
                 stand.waehlen(f.nr);
                 if (!stand.sichtbar) stand.setSichtbar(true);
-                const box = e.currentTarget.closest(".seitenansicht")?.querySelector(`[data-fund-box="${f.nr}"]`);
-                if (box) rolleInsBild(box);
+                zeigen(f);
               }}
             >
               <span className="fund-marke" aria-hidden="true">

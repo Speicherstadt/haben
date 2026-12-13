@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Seitenansicht } from "./Seitenansicht.tsx";
-import type { WortKlick } from "./SeitenansichtSeite.tsx";
+import { Seitenansicht, type WortKlick } from "./Seitenansicht.tsx";
 
 /**
  * Vorschau eines Belegs: PDF und Bild in der Seitenansicht (#2155), sonst (XML, HEIC) der Weg zur Datei. Auf der Belegseite
@@ -9,7 +8,7 @@ import type { WortKlick } from "./SeitenansichtSeite.tsx";
  */
 export function BelegVorschau({ beleg, onWort, wahl }: { beleg: { id: string; mimeType: string; filename: string }; onWort?: WortKlick; wahl?: ReactNode }) {
   const src = `/api/beleg/${beleg.id}`;
-  // key: Zoom, Drehung und geladene Seiten gehören zu einem Beleg, der nächste beginnt neu
+  // key: Zoom, Drehung, Suche und geladene Seiten gehören zu einem Beleg, der nächste beginnt neu
   if (beleg.mimeType === "application/pdf") {
     return <Seitenansicht key={beleg.id} quelle={{ art: "pdf", belegId: beleg.id }} oeffnen={src} onWort={onWort} wahl={wahl} />;
   }

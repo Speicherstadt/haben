@@ -2,8 +2,11 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-// Die Seiten eines Belegs lädt erst der Browser
-vi.mock("../../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn() }));
+// Den Viewer baut erst der Browser; hier nur, welche Datei er zeigen soll
+vi.mock("../../components/Seitenansicht.tsx", () => ({
+  Seitenansicht: ({ quelle, oeffnen }: { quelle: object; oeffnen: string }) =>
+    createElement("div", { "data-quelle": JSON.stringify(quelle), "data-oeffnen": oeffnen }),
+}));
 // Die Überblendung rendert als Portal erst im Browser; hier nur Titel, Unterzeile und Inhalt
 vi.mock("../../components/PreviewDialog.tsx", () => ({
   PreviewDialog: ({ label, caption, children }: { label: string; caption: ReactNode; children: ReactNode }) =>
@@ -50,6 +53,7 @@ describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review
       "Beleg Werkzeug Kontor KG (WK-88213)",
     );
     expect(html).toContain('<span class="caption">quittung-7.png</span>');
-    expect(html).toContain('<img src="/api/beleg/b3" alt="Beleg quittung-7.png"');
+    const quelle = { art: "bild", src: "/api/beleg/b3", alt: "Beleg quittung-7.png" };
+    expect(html).toContain(`data-quelle="${JSON.stringify(quelle).replaceAll('"', "&quot;")}" data-oeffnen="/api/beleg/b3"`);
   });
 });

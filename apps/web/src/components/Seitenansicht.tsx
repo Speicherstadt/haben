@@ -1,223 +1,200 @@
-import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  aktuelleSeite,
-  type Drehung,
-  SEITEN_MELDUNG,
-  type SeitenAngaben,
-  type SeitenGrund,
-  seitenStand,
-  weiterGedreht,
-  zoomStufe,
-  zoomText,
-} from "../lib/belegseiten.ts";
-import { getBelegSeiten } from "../server/functions/belegseiten.ts";
-import { FundListe, FundSchalter } from "./Fundstellen.tsx";
+import type { Word } from "@speicherstadt/pdf";
+import { createPdfViewer, type PdfViewer, type PdfViewerSource } from "@speicherstadt/pdf/viewer";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { BILDBREITEN, geduldig, geklicktesWort, SEITEN_HOECHSTENS, type Seitengroesse } from "../lib/belegseiten.ts";
+import { alsInfo, bildInfo, fehlerKarte, fundMarke, SEITEN_WOERTER, seitenFehler } from "../lib/seitenansicht.ts";
+import { SEITENANSICHT_GRUPPE } from "../lib/tastenkuerzel.ts";
+import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
+import { getBelegSeiten, getBelegSeitentext, sucheImBeleg } from "../server/functions/belegseiten.ts";
+import { FundBoxen, FundListe, FundSchalter } from "./Fundstellen.tsx";
 import { Icon } from "./Icon.tsx";
-import { BildSeite, PdfSeite, type Seitenrahmen, type WortKlick } from "./SeitenansichtSeite.tsx";
 
-/** Was die Ansicht zeigt: die Seiten eines PDF-Belegs (Bilder und Text vom Server) oder ein Bild als ein Blatt */
+/** Klick auf ein Wort der Textebene: das Wort mit seiner Lage auf der Seite in Punkt, und die Seite (ab 1) */
+export type WortKlick = (wort: Word, seite: number) => void;
+
+/** Was die Ansicht zeigt: die Seiten eines PDF-Belegs (Bilder, Text und Suche vom Server) oder ein Bild als eine Seite */
 export type Seitenquelle = { art: "pdf"; belegId: string } | { art: "bild"; src: string /** Alternativtext des Bildes */; alt: string };
 
-/** A4 hoch, bis die Seitengrößen da sind: So springt die Ansicht beim Laden nicht */
-const PLATZHALTER = { breite: 210, hoehe: 297 };
-
-/** Seitenzahl und Größen eines PDF-Belegs; null, solange sie laden */
-function useSeitenAngaben(quelle: Seitenquelle, versuch: number): SeitenAngaben | null {
-  const belegId = quelle.art === "pdf" ? quelle.belegId : null;
-  const [stand, setStand] = useState<{ schluessel: string; angaben: SeitenAngaben } | null>(null);
-  const schluessel = `${belegId}:${versuch}`;
-  useEffect(() => {
-    if (!belegId) return;
-    let gilt = true;
-    getBelegSeiten({ data: belegId }).then(
-      (angaben) => gilt && setStand({ schluessel, angaben }),
-      () => gilt && setStand({ schluessel, angaben: { ok: false, grund: "stoerung" } }),
-    );
-    return () => {
-      gilt = false;
-    };
-  }, [belegId, schluessel]);
-  return stand?.schluessel === schluessel ? stand.angaben : null;
+interface Angaben {
+  seiten: number;
+  groessen: Seitengroesse[];
 }
 
-/** Bis 400 px Breite (300 px Spalte neben dem Formular) zeigt die Leiste „1 / 2“ statt „Seite 1 von 2“ und „Öffnen“ nur als Symbol */
-const leistenBreite = (px: number) => (px > 400 ? "breit" : "schmal");
-
-/**
- * Der Rollbereich und seine Breite ohne Innenabstand, in CSS-Pixeln (null vor der ersten Messung). Gemessen wird das
- * Element, das gerade im Dokument steht: Nach der Karte „Erneut versuchen“ ist es ein neues.
- */
-function useRollbereich(): { rollen: RefObject<HTMLDivElement | null>; setzen: (element: HTMLDivElement | null) => void; innenbreite: number | null } {
-  const rollen = useRef<HTMLDivElement | null>(null);
-  const [element, setElement] = useState<HTMLDivElement | null>(null);
-  const [innenbreite, setInnenbreite] = useState<number | null>(null);
-  const setzen = useCallback((neu: HTMLDivElement | null) => {
-    rollen.current = neu;
-    setElement(neu);
-  }, []);
-  useEffect(() => {
-    if (!element) return;
-    const messen = () => {
-      // Ausgehängt hat das Element keinen Stil mehr: Die Breite wäre keine Zahl, und der Browser lüde jedes Bild in voller Fensterbreite
-      if (!element.isConnected) return;
-      const stil = getComputedStyle(element);
-      setInnenbreite(element.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight));
-    };
-    const beobachter = new ResizeObserver(messen);
-    beobachter.observe(element);
-    return () => beobachter.disconnect();
-  }, [element]);
-  return { rollen, setzen, innenbreite };
-}
-
-/**
- * Zoom und Drehung der Ansicht. Beim Wechsel bleibt die Mitte des Sichtbaren stehen: Die Stelle wird vorher als Anteil
- * des Inhalts gemerkt und danach wieder angefahren. Steht die Ansicht am Anfang, bleibt sie dort: Wer von da vergrößert,
- * will den Kopf des Belegs lesen.
- */
-function useAnsicht(rollen: RefObject<HTMLElement | null>) {
-  const [zoom, setZoom] = useState(1);
-  const [drehung, setDrehung] = useState<Drehung>(0);
-  const stelle = useRef<{ x: number; y: number | null } | null>(null);
-  const merken = () => {
-    const el = rollen.current;
-    if (!el) return;
-    const y = el.scrollTop === 0 ? null : (el.scrollTop + el.clientHeight / 2) / el.scrollHeight;
-    stelle.current = { x: (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth, y };
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: läuft nach jedem Wechsel von Zoom oder Drehung, gelesen werden sie nicht
-  useLayoutEffect(() => {
-    const el = rollen.current;
-    if (!el || !stelle.current) return;
-    el.scrollLeft = stelle.current.x * el.scrollWidth - el.clientWidth / 2;
-    if (stelle.current.y !== null) el.scrollTop = stelle.current.y * el.scrollHeight - el.clientHeight / 2;
-    stelle.current = null;
-  }, [zoom, drehung]);
+/** Seiten, Text und Treffer eines PDF-Belegs über die Routen von Haben; bei Auslastung fragt sie geduldig erneut */
+function pdfQuelle(belegId: string, signal: AbortSignal, gelesen: (angaben: Angaben) => void): PdfViewerSource {
   return {
-    zoom,
-    drehung,
-    /** Auf die Stufe, die schon gilt, geschieht nichts: So bleibt der Knopf am Ende der Stufen ohne Wirkung */
-    zoomen: (auf: number) => {
-      if (auf === zoom) return;
-      merken();
-      setZoom(auf);
+    info: async () => {
+      const angaben = await getBelegSeiten({ data: belegId });
+      if (!angaben.ok) throw seitenFehler(angaben.grund);
+      if (!signal.aborted) gelesen(angaben);
+      return alsInfo(angaben.seiten, angaben.groessen);
     },
-    drehen: () => {
-      merken();
-      setDrehung(weiterGedreht);
+    imageUrl: (seite, breite) => `/api/belegseite/${belegId}/${seite}?breite=${breite}`,
+    imageWidths: BILDBREITEN,
+    text: async (seite) => {
+      const text = await geduldig(() => getBelegSeitentext({ data: { id: belegId, seite } }), signal);
+      if (!text) throw seitenFehler("unlesbar");
+      return text;
     },
+    search: async (text) => (await geduldig(() => sucheImBeleg({ data: { id: belegId, text } }), signal)) ?? { hits: [], truncated: false },
   };
 }
 
+/** Ein Bild als eine Seite: Seine Größe kennt erst der Browser, Text und Suche hat es nicht */
+function bildQuelle(src: string): PdfViewerSource {
+  return {
+    info: () =>
+      new Promise((fertig, fehler) => {
+        const bild = new Image();
+        bild.onload = () => fertig(bildInfo(bild.naturalWidth, bild.naturalHeight));
+        bild.onerror = () => fehler(seitenFehler("bild"));
+        bild.src = src;
+      }),
+    imageUrl: () => src,
+    imageWidths: [BILDBREITEN[0]],
+  };
+}
+
+/** Bis 480 px (30rem, die Grenze in viewer.css) steht die Leiste kurz */
+const leistenBreite = (px: number) => (px < 480 ? "schmal" : "breit");
+
+/** Wo Haben im Viewer Eigenes einhängt: Leiste, unter der Leiste, unter den Seiten, und die Blätter der Seiten */
+interface Einbau {
+  viewer: PdfViewer;
+  leiste: HTMLElement;
+  unterLeiste: HTMLElement;
+  unterSeiten: HTMLElement;
+  stapel: HTMLElement;
+}
+
+/** Erzeugt ein Element mit Klasse und hängt es an `wo` an (oder vor `vor`) */
+function einschub(wo: Element, klasse: string, vor: Element | null = null): HTMLElement {
+  const element = wo.ownerDocument.createElement("div");
+  element.className = klasse;
+  wo.insertBefore(element, vor);
+  return element;
+}
+
 /**
- * `stand`: aktuelle Seite und Seitenzahl eines PDF; ein Bild hat keine. Die Knöpfe heißen „Heranzoomen“ und
- * „Herauszoomen“: „Vergrößern“ heißt über dem Beleg schon der Knopf, der ihn im Blatt öffnet. Am Ende der Stufen sind
- * sie `aria-disabled`, nicht `disabled`: Einem gesperrten Knopf nimmt der Browser den Fokus, und wer mit der Tastatur
- * bis ans Ende zoomt, stünde danach auf der Seite, wo Esc und die Pfeile den Beleg verlassen.
+ * Die Blätter der Seiten nach Nummer. Der Viewer baut sie, sobald die Seitenzahl da ist, und nach „Erneut versuchen“ neu;
+ * die Fundstellen hängen darin und drehen und zoomen so mit.
  */
-function Leiste({ stand, ansicht, oeffnen }: { stand: { aktuell: number; seiten: number } | null; ansicht: ReturnType<typeof useAnsicht>; oeffnen: string }) {
-  const { zoom } = ansicht;
-  const kleiner = zoomStufe(zoom, -1);
-  const groesser = zoomStufe(zoom, 1);
-  return (
-    <div className="seiten-leiste" role="group" aria-label="Ansicht">
-      {stand && (
-        <span className="seiten-stand small muted">
-          <span className="seiten-stand-lang">{seitenStand(stand.aktuell, stand.seiten)}</span>
-          {/* In der schmalen Spalte nur die Zahlen; vorgelesen wird der ganze Satz */}
-          <span className="seiten-stand-kurz" aria-hidden="true">
-            {stand.aktuell} / {stand.seiten}
-          </span>
-        </span>
-      )}
-      <div className="seiten-werkzeuge">
-        <FundSchalter />
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost btn-icon"
-          aria-label="Herauszoomen"
-          aria-disabled={kleiner === zoom}
-          onClick={() => ansicht.zoomen(kleiner)}
-        >
-          <Icon name="minus" size={16} />
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost seiten-zoom"
-          aria-label={`${zoomText(zoom)}, auf Breite einpassen`}
-          title="Auf Breite einpassen"
-          aria-disabled={zoom === 1}
-          onClick={() => ansicht.zoomen(1)}
-        >
-          {zoomText(zoom)}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost btn-icon"
-          aria-label="Heranzoomen"
-          aria-disabled={groesser === zoom}
-          onClick={() => ansicht.zoomen(groesser)}
-        >
-          <Icon name="plus" size={16} />
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost btn-icon"
-          aria-label="Drehen"
-          title="Ansicht drehen; die Datei bleibt, wie sie ist"
-          onClick={ansicht.drehen}
-        >
-          <Icon name="rotate" size={16} />
-        </button>
-        <a className="btn btn-sm btn-ghost" href={oeffnen} target="_blank" rel="noreferrer">
-          <Icon name="external" size={16} />
-          <span className="seiten-knopftext">Öffnen</span>
-        </a>
-      </div>
-    </div>
-  );
+function useBlaetter(stapel: HTMLElement | null): Map<number, HTMLElement> {
+  const [blaetter, setBlaetter] = useState(new Map<number, HTMLElement>());
+  useEffect(() => {
+    if (!stapel) return;
+    const lesen = () =>
+      setBlaetter(
+        new Map(
+          Array.from(stapel.querySelectorAll<HTMLElement>(":scope > .pdf-viewer-page"), (seite) => [
+            Number(seite.dataset.page),
+            seite.querySelector<HTMLElement>(".pdf-viewer-sheet")!,
+          ]),
+        ),
+      );
+    lesen();
+    const beobachter = new MutationObserver(lesen);
+    beobachter.observe(stapel, { childList: true });
+    return () => beobachter.disconnect();
+  }, [stapel]);
+  return blaetter;
 }
 
-/** Statt der Ansicht, wenn sich das PDF nicht lesen lässt: der Grund und der Weg zur Datei, bei einer Störung ein neuer Versuch */
-function Ersatz({
-  grund,
-  oeffnen,
-  erneut,
-  onErneut,
-}: {
-  grund: SeitenGrund;
-  oeffnen: string;
-  erneut: RefObject<HTMLButtonElement | null>;
-  onErneut: () => void;
-}) {
-  return (
-    <section className="card seiten-ersatz">
-      <p className="muted" role="status">
-        {SEITEN_MELDUNG[grund]}
-      </p>
-      <div className="actions">
-        {(grund === "stoerung" || grund === "ausgelastet") && (
-          <button ref={erneut} type="button" className="btn" onClick={onErneut}>
-            Erneut versuchen
-          </button>
-        )}
-        <a className="btn" href={oeffnen} target="_blank" rel="noreferrer">
-          <Icon name="external" size={16} />
-          Datei öffnen
-        </a>
-      </div>
-    </section>
+/**
+ * Baut den Viewer in `halter` und gibt die Stellen zum Einhängen zurück, die Angaben zu den Seiten eines PDF-Belegs und ob
+ * der Viewer statt der Seiten einen Fehler zeigt. Neu gebaut wird nur bei anderer Quelle.
+ */
+function useViewer(halter: RefObject<HTMLDivElement | null>, quelle: Seitenquelle, onWort: WortKlick | undefined) {
+  const [einbau, setEinbau] = useState<Einbau | null>(null);
+  const [angaben, setAngaben] = useState<Angaben | null>(null);
+  // Der Viewer zeigt statt der Seiten den Grund; „Datei öffnen“ steht darunter, bis ein neuer Versuch gelingt
+  const [gescheitert, setGescheitert] = useState(false);
+  const wortKlick = useRef(onWort);
+  wortKlick.current = onWort;
+  const belegId = quelle.art === "pdf" ? quelle.belegId : null;
+  const bildSrc = quelle.art === "bild" ? quelle.src : undefined;
+  const bildAlt = quelle.art === "bild" ? quelle.alt : undefined;
+
+  useEffect(() => {
+    const element = halter.current;
+    if (!element) return;
+    const abbruch = new AbortController();
+    const viewer = createPdfViewer(element, {
+      source: belegId
+        ? pdfQuelle(belegId, abbruch.signal, (neu) => {
+            setAngaben(neu);
+            setGescheitert(false);
+          })
+        : bildQuelle(bildSrc ?? ""),
+      labels: bildAlt ? { ...SEITEN_WOERTER, pageImage: () => bildAlt } : SEITEN_WOERTER,
+      maxPages: SEITEN_HOECHSTENS,
+      describeError: (fehler) => {
+        if (!abbruch.signal.aborted) setGescheitert(true);
+        return fehlerKarte(fehler);
+      },
+      onWordClick: (wort, seite) => {
+        if (geklicktesWort(wort, window.getSelection())) wortKlick.current?.(wort, seite);
+      },
+    });
+    const wurzel = element.querySelector(".pdf-viewer")!;
+    const flaeche = wurzel.querySelector(".pdf-viewer-area")!;
+    setEinbau({
+      viewer,
+      leiste: einschub(wurzel.querySelector(".pdf-viewer-toolbar")!, "pdf-viewer-group seiten-eigen"),
+      unterLeiste: einschub(wurzel, "seiten-wahl", flaeche),
+      unterSeiten: einschub(flaeche, "seiten-nach"),
+      stapel: flaeche.querySelector<HTMLElement>(".pdf-viewer-pages")!,
+    });
+    return () => {
+      abbruch.abort();
+      viewer.destroy();
+      setEinbau(null);
+      setAngaben(null);
+      setGescheitert(false);
+    };
+  }, [halter, belegId, bildSrc, bildAlt]);
+  return { einbau, angaben, gescheitert };
+}
+
+/** Unter den Seiten: der Weg zur Datei, wenn sie sich nicht zeigen lässt, der Hinweis auf weitere Seiten, die Fundstellen */
+function UnterDenSeiten({ einbau, angaben, gescheitert, oeffnen }: { einbau: Einbau; angaben: Angaben | null; gescheitert: boolean; oeffnen: string }) {
+  const zeigen = (seite: number, box: Parameters<typeof fundMarke>[1]) => {
+    const groesse = angaben?.groessen[seite - 1];
+    if (groesse) einbau.viewer.show(fundMarke(seite, box, groesse));
+  };
+  return createPortal(
+    <>
+      {gescheitert && (
+        <p className="seiten-mehr">
+          <a className="btn" href={oeffnen} target="_blank" rel="noreferrer">
+            <Icon name="external" size={16} />
+            Datei öffnen
+          </a>
+        </p>
+      )}
+      {angaben && angaben.seiten > angaben.groessen.length && (
+        <p className="seiten-mehr small muted">
+          Die Vorschau zeigt die ersten {angaben.groessen.length} von {angaben.seiten} Seiten.{" "}
+          <a href={oeffnen} target="_blank" rel="noreferrer">
+            Ganze Datei öffnen
+          </a>
+        </p>
+      )}
+      <FundListe zeigen={(f) => zeigen(f.seite, f.box)} />
+    </>,
+    einbau.unterSeiten,
   );
 }
 
 /**
- * Vorschau eines Belegs im Stil von Haben statt der PDF-Anzeige des Browsers (#2155): die Seiten als Blätter, darüber
- * eine Leiste mit Seite, Zoom, Drehen und „Öffnen“ (das Original im eigenen Tab). Die Seiten eines PDF kommen als Bild
- * vom Server, darüber liegt unsichtbar ihr Text: Er lässt sich markieren und kopieren, und `onWort` meldet ein
- * angeklicktes Wort mit seiner Lage. Ein Bildbeleg sieht genauso aus, ohne Text. Drehen und Zoom ändern nur die Ansicht.
- * Um Leiste und Seiten liegt kein eigener Bereich: Die Ansicht steht im Bereich „Beleg“ oder in einem Dialog. Nur der
- * rollende Teil ist einer mit Namen, weil er den Fokus annimmt (DESIGN.md, „Seitenansicht des Belegs“).
+ * Vorschau eines Belegs im Stil von Haben statt der PDF-Anzeige des Browsers (#2155), mit dem Viewer aus
+ * @speicherstadt/pdf: Leiste mit Seite, Zoom, ganzer Seite, Drehen, Suche und Drucken, darunter die Seiten als Bilder vom
+ * Server mit unsichtbarem Text zum Markieren und Kopieren. `onWort` meldet ein angeklicktes Wort mit seiner Lage. Ein
+ * Bildbeleg steht als eine Seite in derselben Ansicht, ohne Text und Suche. Herunterladen steht im Seitenkopf, nicht hier
+ * (DESIGN.md, „Gespeichertes PDF“). Haben hängt ein: den Schalter der Fundstellen und „Öffnen“ in die Leiste, `wahl` unter
+ * die Leiste, die Boxen der Fundstellen in die Blätter und `UnterDenSeiten` (DESIGN.md, „Seitenansicht des Belegs“).
  */
 export function Seitenansicht({
   quelle,
@@ -232,65 +209,38 @@ export function Seitenansicht({
   /** Zeile unter der Leiste, etwa die Wahl des Feldes für ein angeklicktes Wort */
   wahl?: ReactNode;
 }) {
-  const { rollen, setzen, innenbreite } = useRollbereich();
-  const leiste = useWidthStep(leistenBreite);
-  const [versuch, setVersuch] = useState(0);
-  const angaben = useSeitenAngaben(quelle, versuch);
-  const ansicht = useAnsicht(rollen);
-  const [aktuell, setAktuell] = useState(1);
-  const rahmen: Seitenrahmen = { rollen, drehung: ansicht.drehung, breite: innenbreite === null ? null : innenbreite * ansicht.zoom };
-  const gescheitert = quelle.art === "pdf" && angaben && !angaben.ok ? angaben.grund : null;
-  // „Erneut versuchen“ verschwindet unter dem Fokus: Er geht auf das, was an seiner Stelle steht, die Ansicht oder nach
-  // einer zweiten Störung wieder der Knopf. Sonst stünde er auf der Seite, wo Esc und die Pfeile den Beleg verlassen
-  const erneut = useRef<HTMLButtonElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: läuft, wenn nach einem Versuch Ansicht und Karte wechseln; gelesen wird `gescheitert` nicht
-  useEffect(() => {
-    // Nur ein verlorener Fokus: Wer inzwischen im Formular steht, bleibt dort
-    const verloren = !document.activeElement?.isConnected || document.activeElement === document.body;
-    if (versuch > 0 && verloren) (rollen.current ?? erneut.current)?.focus();
-  }, [versuch, gescheitert, rollen]);
-
-  if (gescheitert) return <Ersatz grund={gescheitert} oeffnen={oeffnen} erneut={erneut} onErneut={() => setVersuch((n) => n + 1)} />;
-
-  const seiten = quelle.art === "pdf" && angaben?.ok ? angaben : null;
-  const aktuelleMessen = () => {
-    const el = rollen.current;
-    if (!el) return;
-    const oben = Array.from(el.querySelectorAll<HTMLElement>(".seite"), (seite) => seite.offsetTop);
-    setAktuell(aktuelleSeite(oben, el.scrollTop, el.clientHeight));
-  };
+  useTastenkuerzel(SEITENANSICHT_GRUPPE, {});
+  const halter = useRef<HTMLDivElement>(null);
+  const breite = useWidthStep(leistenBreite, "schmal");
+  const messen = breite.ref;
+  const setzen = useCallback(
+    (element: HTMLDivElement | null) => {
+      halter.current = element;
+      messen(element);
+    },
+    [messen],
+  );
+  const { einbau, angaben, gescheitert } = useViewer(halter, quelle, onWort);
+  const blaetter = useBlaetter(einbau?.stapel ?? null);
   return (
-    <div className="seitenansicht" ref={leiste.ref} data-breite={leiste.step}>
-      <Leiste stand={seiten ? { aktuell: Math.min(aktuell, seiten.groessen.length), seiten: seiten.seiten } : null} ansicht={ansicht} oeffnen={oeffnen} />
-      {wahl && <div className="seiten-wahl">{wahl}</div>}
-      <div
-        ref={setzen}
-        className="seiten-rollen"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: Der Bereich rollt und nimmt dafür den Fokus an (WCAG 2.1.1), wie SheetScroll
-        tabIndex={0}
-        role="region"
-        aria-label="Seitenansicht"
-        aria-busy={quelle.art === "pdf" && !seiten}
-        onScroll={aktuelleMessen}
-      >
-        <div className="seiten-stapel" style={{ width: `${ansicht.zoom * 100}%` }}>
-          {quelle.art === "bild" && <BildSeite src={quelle.src} alt={quelle.alt} rahmen={rahmen} />}
-          {quelle.art === "pdf" && !seiten && (
-            <div className="seite seite-leer" data-seite={1} style={{ aspectRatio: PLATZHALTER.breite / PLATZHALTER.hoehe }} />
-          )}
-          {quelle.art === "pdf" &&
-            seiten?.groessen.map((groesse, i) => <PdfSeite key={i} belegId={quelle.belegId} nr={i + 1} groesse={groesse} rahmen={rahmen} onWort={onWort} />)}
-          {seiten && seiten.seiten > seiten.groessen.length && (
-            <p className="seiten-mehr small muted">
-              Die Vorschau zeigt die ersten {seiten.groessen.length} von {seiten.seiten} Seiten.{" "}
-              <a href={oeffnen} target="_blank" rel="noreferrer">
-                Ganze Datei öffnen
+    <div className="seitenansicht" ref={setzen} data-breite={breite.step}>
+      {einbau && (
+        <>
+          {createPortal(
+            <>
+              <FundSchalter />
+              <a className="pdf-viewer-button" href={oeffnen} target="_blank" rel="noreferrer" title="Original im eigenen Tab öffnen">
+                <Icon name="external" size={16} />
+                <span className="seiten-knopftext">Öffnen</span>
               </a>
-            </p>
+            </>,
+            einbau.leiste,
           )}
-        </div>
-        <FundListe />
-      </div>
+          {wahl && createPortal(wahl, einbau.unterLeiste)}
+          {[...blaetter].map(([nr, blatt]) => createPortal(<FundBoxen seite={nr} />, blatt, String(nr)))}
+          <UnterDenSeiten einbau={einbau} angaben={angaben} gescheitert={gescheitert} oeffnen={oeffnen} />
+        </>
+      )}
     </div>
   );
 }

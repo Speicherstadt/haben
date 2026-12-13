@@ -52,7 +52,7 @@ test("Belege: erste Seite in der Zeile, Fenster mit nächstem Beleg, Fokus zurü
 
   await oeffner.click();
   const fenster = page.getByRole("dialog", { name: neu });
-  // Der Beleg steht in der Seitenansicht (#2155); „Öffnen“ führt im eigenen Tab zum Original
+  // Der Beleg steht in der Seitenansicht (#2155); „Öffnen“ in ihrer Leiste führt im eigenen Tab zum Original
   await expect(fenster.getByRole("link", { name: "Öffnen" })).toHaveAttribute("target", "_blank");
   await expect(fenster.getByRole("img", { name: "Seite 1" })).toBeVisible();
   await expect(fenster.getByRole("region", { name: "Belegdaten" })).toContainText(neu);

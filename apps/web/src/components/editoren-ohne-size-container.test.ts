@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const SRC = resolve(import.meta.dirname, "..");
@@ -41,6 +42,14 @@ describe("Editoren statt CSS-Size-Container (#2611, #2991, #3008)", () => {
     const verboten = [...klassenMitSizeContainer()].filter((klasse) => klassen.has(klasse) && !AUSNAHMEN.has(klasse));
     expect(verboten).toEqual([]);
   });
+
+  it("schalten den Size-Container des Viewers aus @speicherstadt/pdf in der Seitenansicht ab", () => {
+    const viewer = klassenMitSizeContainer([fileURLToPath(import.meta.resolve("@speicherstadt/pdf/viewer.css"))]);
+    // Der Test findet den Container des Viewers wirklich; fällt er im Baustein weg, darf die Abschaltung mit
+    expect(viewer).toContain("pdf-viewer");
+    const css = readFileSync(resolve(SRC, "styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const klasse of viewer) expect(css, klasse).toMatch(new RegExp(`\\.seitenansicht \\.${klasse} \\{[^}]*container-type: normal;`));
+  });
 });
 
 /** Wörter aus allen Zeichenketten der Editoren und der Bauteile, die sie (auch über Umwege) einbinden: darunter jede Klasse */
@@ -64,11 +73,12 @@ function klassenInEditoren(): Set<string> {
 }
 
 /**
- * Klassen im Selektor jeder Regel einer CSS-Datei der App, die einen Size-Container setzt (`container-type`, `container: … / …`),
+ * Klassen im Selektor jeder Regel einer CSS-Datei (ohne Angabe: jeder der App), die einen Size-Container setzt (`container-type`, `container: … / …`),
  * außer in `:has(…)`
  */
-function klassenMitSizeContainer(): Set<string> {
-  const dateien = readdirSync(SRC, { recursive: true, encoding: "utf8" }).flatMap((name) => (name.endsWith(".css") ? [resolve(SRC, name)] : []));
+function klassenMitSizeContainer(
+  dateien = readdirSync(SRC, { recursive: true, encoding: "utf8" }).flatMap((name) => (name.endsWith(".css") ? [resolve(SRC, name)] : [])),
+): Set<string> {
   const klassen = new Set<string>();
   for (const datei of dateien) {
     const css = readFileSync(datei, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

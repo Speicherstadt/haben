@@ -6,7 +6,7 @@ import { env } from "../../env.ts";
 import { loadFile } from "../../storage.ts";
 import { type Belegseiten, belegseiten } from "./belegseiten-merker.ts";
 
-export type { Seitentext } from "./belegseiten-merker.ts";
+export type { Seitentext, Suchtreffer } from "./belegseiten-merker.ts";
 
 /* Die Seiten eines Belegs aus der Ablage (#2155): Beleg → Prüfsumme → belegseiten-merker.ts. Die Rechte prüft, wer hier aufruft */
 
@@ -67,4 +67,10 @@ export async function belegSeitenbild(nutzer: string, id: string, seite: number,
 export async function belegSeitentext(nutzer: string, id: string, seite: number) {
   const sha256 = await pdfBeleg(id);
   return sha256 ? seiten(nutzer).text(sha256, () => loadFile(sha256), seite) : null;
+}
+
+/** Wo `text` im PDF-Beleg steht; null: kein Beleg mit dieser ID, kein PDF oder nicht lesbar */
+export async function belegSuche(nutzer: string, id: string, text: string) {
+  const sha256 = await pdfBeleg(id);
+  return sha256 ? seiten(nutzer).suche(sha256, () => loadFile(sha256), text) : null;
 }

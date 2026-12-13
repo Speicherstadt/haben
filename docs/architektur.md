@@ -426,7 +426,8 @@ Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Ne
 
 - Die Vorschau hängt nicht an der PDF-Anzeige des Browsers, und Bild und Wörter mit Lage kommen aus einer Quelle, sodass der Text genau über dem Bild liegt (`@speicherstadt/pdf`).
 - MuPDF läuft als WebAssembly ohne Systempaket, aber nie im Serverprozess: ein eigener Prozess liest die fremde Datei, wird bei zu viel Zeit oder Speicher beendet und endet nach einer Minute ohne Auftrag von selbst; ein kaputtes oder bösartiges PDF trifft die App nicht.
-- Je angemeldetem Nutzer gehen höchstens 16 Aufträge gleichzeitig an den Leser, über alle Belege hinweg. Seitenangaben, Bilder und Texte teilen sich diese Grenze. Treffer im Cache und Anfragen nach derselben laufenden Arbeit belegen keinen weiteren Platz. Bei Auslastung fragt die offene Vorschau Text und Fundstellen mit wachsender Pause erneut an.
+- Je angemeldetem Nutzer gehen höchstens 16 Aufträge gleichzeitig an den Leser, über alle Belege hinweg. Seitenangaben, Bilder und Texte teilen sich diese Grenze. Treffer im Cache und Anfragen nach derselben laufenden Arbeit belegen keinen weiteren Platz. Bei Auslastung fragt die offene Vorschau Text, Suche und Fundstellen mit wachsender Pause erneut an.
+- Im Browser zeigt der Viewer des Bausteins (`@speicherstadt/pdf/viewer`) die Seiten mit Leiste, Seitensprung, Zoom, Suche und Drucken; Haben gibt ihm seine Routen (`/api/belegseite/…`, `getBelegSeitentext`, `sucheImBeleg`), Wörter und Farben und hängt Fundstellen, Wortwahl und „Öffnen“ ein (`Seitenansicht.tsx`).
 - Ein PDF-Leser im Browser (pdf.js) bräuchte in jeder App ein eigenes Bundle mit Worker und läse die fremde Datei im Browser der angemeldeten Person.
 - Vorschaubilder der Listen und die KI-Auslesung bleiben bei `pdftoppm`, bis [#659](https://github.com/Speicherstadt/haben/issues/659) sie umstellt.
 

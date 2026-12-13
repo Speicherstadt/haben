@@ -76,12 +76,16 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     const text = await belege.belegSeitentext(actor, pdf.id, 1);
     assert(text && text !== "ausgelastet");
     expect(text.lines.at(-1)?.words.map((wort) => wort.text)).toEqual(["Rechnung", "NL-900123"]);
+    const treffer = await belege.belegSuche(actor, pdf.id, "nl-900123");
+    assert(treffer && treffer !== "ausgelastet");
+    expect(treffer.hits).toEqual([{ page: 1, boxes: [expect.objectContaining({ width: expect.any(Number) })] }]);
 
     const unbekannt = "00000000-0000-4000-8000-000000000000";
     for (const id of [jpeg.id, unbekannt]) {
       expect(await belege.belegSeitenAngaben(actor, id)).toBeNull();
       expect(await belege.belegSeitenbild(actor, id, 1, 600)).toBeNull();
       expect(await belege.belegSeitentext(actor, id, 1)).toBeNull();
+      expect(await belege.belegSuche(actor, id, "Rechnung")).toBeNull();
     }
   }, 30_000);
 

@@ -1,8 +1,8 @@
-import { type ImageType, type PageText, PdfError, type PdfReader } from "@speicherstadt/pdf";
+import { type ImageType, type PageText, PdfError, type PdfReader, type SearchResult } from "@speicherstadt/pdf";
 import { bildbreite, type SeitenAngaben, type SeitenGrund } from "../../../lib/belegseiten.ts";
 
 /*
- * Seiten eines PDF-Belegs für die Vorschau (#2155): je Seite ein Bild und die Wörter mit ihrer Lage, aus dem Baustein
+ * Seiten eines PDF-Belegs für die Vorschau (#2155): je Seite ein Bild und die Wörter mit ihrer Lage, dazu die Treffer einer Suche, aus dem Baustein
  * @speicherstadt/pdf. Das PDF liest dort ein eigener Prozess mit Zeit- und Speichergrenze (MuPDF als WebAssembly), nie
  * der Server; der Browser bekommt nur Bilder und Text. Fertiges bleibt im Speicher: Der Schlüssel ist die Prüfsumme,
  * die Datei dazu ändert sich nicht.
@@ -13,6 +13,8 @@ const BILDER_BYTES = 64 * 1024 * 1024;
 const FEHLSCHLAG_BYTES = 1024;
 const TEXTE_HOECHSTENS = 300;
 const ANGABEN_HOECHSTENS = 500;
+/** Gemerkte Suchen: Wer mit Enter durch die Treffer geht oder zurück zum Beleg kommt, fragt dieselbe wieder */
+const SUCHEN_HOECHSTENS = 200;
 /** Genug für die Fundstellen der ersten zehn Seiten und die sichtbaren Blätter. Der Leser hat insgesamt 100 Warteplätze. */
 const AUFTRAEGE_JE_NUTZER = 16;
 
@@ -21,6 +23,7 @@ type Seitenergebnis<T> = T | null | "ausgelastet";
 const ZEITGRENZE_GEMERKT_MS = 10 * 60_000;
 
 export type Seitentext = PageText;
+export type Suchtreffer = SearchResult;
 
 /** Das Bild einer Seite: ein PNG oder, wo ein JPEG deutlich kleiner ist (Scan, Foto, Seite mit Foto), ein JPEG */
 export interface Seitenbild {
@@ -28,7 +31,7 @@ export interface Seitenbild {
   typ: ImageType;
 }
 
-type Leser = Pick<PdfReader, "info" | "pageImage" | "pageText">;
+type Leser = Pick<PdfReader, "info" | "pageImage" | "pageText" | "search">;
 type Laden = () => Promise<Uint8Array>;
 
 const GRUENDE: Partial<Record<PdfError["code"], SeitenGrund>> = {
@@ -108,6 +111,8 @@ export interface Belegseiten {
   bild: (sha256: string, laden: Laden, seite: number, breite: number) => Promise<Seitenergebnis<Seitenbild>>;
   /** Null, wenn sich die Seite nicht lesen lässt; eine Seite ohne Text (Scan) hat keine Zeilen */
   text: (sha256: string, laden: Laden, seite: number) => Promise<Seitenergebnis<Seitentext>>;
+  /** Treffer im ganzen Beleg (in den ersten SEITEN_HOECHSTENS Seiten); null, wenn sich das PDF nicht lesen lässt */
+  suche: (sha256: string, laden: Laden, text: string) => Promise<Seitenergebnis<Suchtreffer>>;
 }
 
 export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
@@ -115,6 +120,7 @@ export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
   // Auch was sich nicht darstellen ließ (null): Ein PDF, das an einer Grenze scheitert, scheitert wieder daran
   const bilder = merker<Seitenbild | null>(BILDER_BYTES, (bild) => bild?.bytes.byteLength ?? FEHLSCHLAG_BYTES);
   const texte = merker<Seitentext | null>(TEXTE_HOECHSTENS);
+  const suchen = merker<Suchtreffer | null>(SUCHEN_HOECHSTENS);
   /** Was gerade läuft; eine zweite Anfrage nach demselben wartet mit, statt den Prozess noch einmal zu beschäftigen */
   const unterwegs = new Map<string, Promise<unknown>>();
 
@@ -135,12 +141,13 @@ export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
     return neu;
   }
 
-  /** Eine Seite: aus dem Merker, sonst vom Leser. Eine Störung merkt sich niemand, der nächste Aufruf versucht es neu */
-  async function seite<T>(
+  /** Eine Seite oder Suche: aus dem Merker, sonst vom Leser. Eine Störung merkt sich niemand, der nächste Aufruf versucht es neu */
+  async function gelesen<T>(
     nutzer: string,
     gemerkt: ReturnType<typeof merker<T | null>>,
     schluessel: string,
     lesen: () => Promise<T>,
+    imLog = schluessel,
   ): Promise<Seitenergebnis<T>> {
     if (gemerkt.hat(schluessel)) return gemerkt.lesen(schluessel) ?? null;
     return einmal<Seitenergebnis<T>>(nutzer, schluessel, "ausgelastet", async () => {
@@ -150,8 +157,8 @@ export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
         return wert;
       } catch (fehler) {
         if (grundVon(fehler) !== "stoerung") gemerkt.merken(schluessel, null, gemerktBis(fehler));
-        // Der Schlüssel nennt Art, Prüfsumme und Seite
-        meldeStoerung(fehler, { seite: schluessel });
+        // Art, Prüfsumme und Seite; der Text einer Suche bleibt draußen, er kann aus dem Beleg stammen
+        meldeStoerung(fehler, { seite: imLog });
         return fehler instanceof PdfError && fehler.code === "busy" ? "ausgelastet" : null;
       }
     });
@@ -177,10 +184,12 @@ export function belegseiten(leser: Leser): (nutzer: string) => Belegseiten {
       });
     },
     bild: (sha256, laden, nr, breite) =>
-      seite(nutzer, bilder, `bild:${sha256}:${nr}:${bildbreite(breite)}`, async () => {
+      gelesen(nutzer, bilder, `bild:${sha256}:${nr}:${bildbreite(breite)}`, async () => {
         const { bytes, type } = await leser.pageImage({ key: sha256, load: laden }, nr, bildbreite(breite));
         return { bytes, typ: type };
       }),
-    text: (sha256, laden, nr) => seite(nutzer, texte, `text:${sha256}:${nr}`, () => leser.pageText({ key: sha256, load: laden }, nr)),
+    text: (sha256, laden, nr) => gelesen(nutzer, texte, `text:${sha256}:${nr}`, () => leser.pageText({ key: sha256, load: laden }, nr)),
+    suche: (sha256, laden, text) =>
+      gelesen(nutzer, suchen, `suche:${sha256}:${text}`, () => leser.search({ key: sha256, load: laden }, text), `suche:${sha256}`),
   });
 }
