@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { vorschlagTitel } from "../../components/DirektVorschlag.ts";
 import { useGbrPartnerFeld } from "../../components/GbrPartnerSelect.tsx";
 import { Field } from "../../components/Field.tsx";
+import { UploadButton } from "../../components/UploadButton.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { BuchungLinks, VorgangLink, vorgangZumBeleg } from "../../components/Ledger.tsx";
 import { formatDate } from "../../lib/format.ts";
@@ -74,11 +75,13 @@ export function ZuordnungenListe({
   allocations,
   gesellschaft,
   busy,
+  onBeleg,
   onAufheben,
 }: {
   allocations: Allocation[];
   gesellschaft: boolean;
   busy: boolean;
+  onBeleg: (id: string, file: File) => void;
   onAufheben: (a: Allocation) => void;
 }) {
   // Je Öffnen ein neuer Lauf: Wer gleich nach Escape wieder öffnet, ersetzt den hinausfahrenden Dialog (wie overlayRun)
@@ -102,6 +105,26 @@ export function ZuordnungenListe({
               <span className="small">
                 <BuchungLinks buchungen={a.buchungen} />
               </span>
+            )}
+            {a.category === "steuerfrei" && (
+              <div className="stack" style={{ gap: 4, alignItems: "flex-start", marginTop: 4 }}>
+                {a.files.map((file) => (
+                  <a key={file.id} className="small" style={{ overflowWrap: "anywhere" }} href={`/api/bankbeleg/${file.id}`} target="_blank" rel="noreferrer">
+                    {file.filename}
+                  </a>
+                ))}
+                {!a.reversed && (
+                  <UploadButton
+                    className="btn btn-sm"
+                    inputLabel="Externer Beleg"
+                    accept="application/pdf"
+                    disabled={busy}
+                    onFiles={([file]) => file && onBeleg(a.id, file)}
+                  >
+                    Beleg hochladen (PDF)
+                  </UploadButton>
+                )}
+              </div>
             )}
           </div>
           {/* Knöpfe am Ende der Zeile: erst Aufheben, dann der Symbolknopf (DESIGN.md › Reihenfolge der Knöpfe) */}

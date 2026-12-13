@@ -3347,6 +3347,20 @@
       "when": 1797186145895,
       "tag": "0477_artikelrabatte_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 478,
+      "version": "7",
+      "when": 1797195594483,
+      "tag": "0478_allocation_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1797195598411,
+      "tag": "0479_allocation_files_trigger",
+      "breakpoints": true
     }
   ]
 }

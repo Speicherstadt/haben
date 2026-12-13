@@ -45,6 +45,8 @@ export {
   uebernommeneAmazonSettlements,
 } from "./amazon-protokoll.ts";
 export { countOpenTransactions, listTransactions, listenGrenze, UMSATZ_LISTENLIMIT } from "./transaction-list.ts";
+export { addAllocationFile, allocationFile } from "./allocation-files.ts";
+export { gemeldeteUstJahre } from "./direkt-kategorie.ts";
 export { transactionDetail } from "./transaction-detail.ts";
 export { openItems } from "./offene-posten.ts";
 export { learnedDirectSuggestions } from "./learned-suggestions.ts";
