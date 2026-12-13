@@ -72,7 +72,7 @@ describe("Bank-Filterleiste CSS (#2589)", () => {
     expect(wirksameFlexBasis(375)).toBe("calc(100% + 2 * var(--card-pad))");
   });
 
-  it("stellt die zweite Chip-Reihe ab 641px in eine eigene Zeile", () => {
-    expect(wirksameFlexBasis(1024)).toBe("100%");
+  it("stellt die zweite Chip-Reihe ab 641px in eine eigene Zeile, so breit wie die Leiste samt ihrem Rand für den Fokusring", () => {
+    expect(wirksameFlexBasis(1024)).toBe("calc(100% + 8px)");
   });
 });

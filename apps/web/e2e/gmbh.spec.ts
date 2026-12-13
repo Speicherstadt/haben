@@ -65,10 +65,29 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   await expect(vorFestschreiben).toContainText("Firmendaten: Firmenname fehlt");
   expect((await vorFestschreiben.textContent())?.match(/Vor dem Festschreiben/g)).toHaveLength(1);
   await expect(vorFestschreiben.getByRole("link", { name: "Firmendaten ergänzen" })).toHaveAttribute("href", "/einstellungen?bereich=firma");
+  // Die Jahreserklärung führt mit „Zu den Firmendaten“ direkt ins erste leere Feld, auch weiter unten ins Bild
+  await go("/jahreserklaerung");
+  await page.getByRole("link", { name: "Zu den Firmendaten" }).first().click();
+  const firma = page.getByRole("form", { name: "Firmendaten" });
+  await expect(firma.getByLabel("Name", { exact: true })).toBeFocused();
+  await go("/einstellungen?bereich=firma&feld=steuernummer");
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeFocused();
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeInViewport();
   await go("/einstellungen");
 
-  const firma = page.getByRole("form", { name: "Firmendaten" });
+  // Leere Felder, die ELSTER braucht, sagen es am Feld, ohne Rot; ein eigener Hinweis des Felds bleibt dahinter
+  await expect(firma.getByLabel("Name", { exact: true })).toHaveAccessibleDescription("Nötig für ELSTER");
+  await expect(firma.getByLabel(/^Steuernummer/)).toHaveAccessibleDescription("Nötig für ELSTER. Wie auf dem Bescheid oder 13-stellig wie in ELSTER");
+  await expect(firma.getByLabel("Name", { exact: true })).not.toHaveAttribute("aria-invalid");
+  // Ein Hinweis nennt, was ELSTER fehlt; jeder Feldname springt ins Feld, bei der Anschrift ins erste leere
+  const luecken = firma.locator(".banner", { hasText: "Für ELSTER fehlen noch" });
+  await expect(luecken).toContainText("Firmenname, Anschrift, Bundesland");
+  await luecken.getByRole("button", { name: "Steuernummer" }).click();
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeFocused();
+  await luecken.getByRole("button", { name: "Anschrift" }).click();
+  await expect(firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer")).toBeFocused();
   await firma.getByLabel("Name", { exact: true }).fill("Nordlicht Software GmbH");
+  await expect(firma.getByLabel("Name", { exact: true })).toHaveAccessibleDescription("");
   await firma.getByLabel("E-Mail", { exact: true }).fill("rechnung@nordlicht.example");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("Straße und Hausnummer").fill("Hafenallee 3");
   await firma.getByRole("region", { name: "Anschrift", exact: true }).getByLabel("PLZ").fill("28217");
@@ -77,7 +96,11 @@ test("Einrichtung als GmbH mit SKR04", async () => {
   // Bremen druckt Leerzeichen statt Schrägstrichen; Finanzamt und Bundesland kommen aus der Nummer
   await firma.getByLabel(/^Steuernummer/).fill("60/145/12347");
   await expect(firma.getByLabel(/^Steuernummer/)).toHaveValue("60 145 12347");
+  await expect(firma.getByLabel(/^Steuernummer/)).toHaveAccessibleDescription("Wie auf dem Bescheid oder 13-stellig wie in ELSTER");
   await expect(firma.getByLabel("Finanzamt", { exact: true })).toHaveValue("Finanzamt Bremen");
+  // Das Bundesland legt jetzt die Steuernummer fest; der Sprung geht deshalb in die Steuernummer statt ins Leere
+  await luecken.getByRole("button", { name: "Bundesland" }).click();
+  await expect(firma.getByLabel(/^Steuernummer/)).toBeFocused();
   await expect(firma.getByLabel("Finanzamt", { exact: true })).toBeDisabled();
   await firma.getByLabel("IBAN").fill("DE89370400440532013000");
   await firma.getByLabel("Rechtsform").selectOption("gmbh");
@@ -210,7 +233,7 @@ test("Manuelle Buchung: Stammkapital erfassen, prüfen, stornieren", async () =>
   await form.getByLabel("Konto Zeile 2").fill("2900");
   await form.getByLabel("Haben Zeile 2").fill("20.000,00");
   await expect(form).toContainText("Differenz 5.000,00");
-  await form.getByRole("button", { name: "+ Zeile" }).click();
+  await form.getByRole("button", { name: "Zeile hinzufügen" }).click();
   await form.getByLabel("Konto Zeile 3").fill("2900");
   await form.getByLabel("Haben Zeile 3").fill("5.000,00");
   await form.getByRole("button", { name: "Zeile 3 entfernen" }).click();
@@ -1012,7 +1035,7 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(liste.getByRole("row", { name: /laufendes Jahr \(Kz 42\)/ })).toContainText(bmf!.lohnsteuer.replace(".", ""));
   await (await ericSenden(page, "Anmeldung an das Finanzamt")).getByRole("button", { name: "Nur prüfen" }).click();
   await expect(page.getByText("ERiC hat die Daten geprüft, keine Fehler.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Verlauf" })).toContainText("Prüfung OK");
+  await expect(page.getByRole("region", { name: "Verlauf" }).locator(".verlauf-zeile", { hasText: "Prüfung" })).toContainText("OK");
   expect(await axe(), "/lohn/anmeldung").toEqual([]);
   await go("/fristen");
   for (const alle of await page.getByRole("button", { name: /^Alle \d+ zeigen$/ }).all()) await alle.click();
@@ -1163,7 +1186,7 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await vermerk.getByLabel("Transferticket").fill("et9f3k2m7q1x");
   await vermerk.getByRole("button", { name: "Übermittlung vermerken" }).click();
   await expect(karte.getByText("Nr. 2 · übermittelt")).toBeVisible();
-  await expect(karte.getByRole("list")).toContainText("Transferticket et9f3k2m7q1x");
+  await expect(karte.getByRole("group", { name: "Verlauf Max Kurzzeit" })).toContainText("Transferticket et9f3k2m7q1x");
   const ausdruck = await page.request.get((await karte.getByRole("link", { name: /Ausdruck/ }).getAttribute("href"))!);
   expect(ausdruck.headers()["content-disposition"]).not.toContain("Entwurf");
   expect((await ausdruck.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");

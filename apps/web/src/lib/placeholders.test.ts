@@ -7,7 +7,6 @@ import {
   type PlaceholderGroup,
   placeholderGroups,
   placeholderKeys,
-  recurringPlaceholderGroup,
   unknownPlaceholderHint,
 } from "./placeholders.ts";
 
@@ -41,14 +40,6 @@ describe("Gruppen", () => {
     expect(groups[1]!.items[0]!.value).toBeUndefined();
   });
 
-  it("macht aus den Platzhaltern wiederkehrender Rechnungen eine Gruppe mit Name und Beispiel", () => {
-    const group = recurringPlaceholderGroup({ "{monat}": "Monat, z. B. November", "{x}": "Ohne Beispiel" });
-    expect(group.items).toEqual([
-      { key: "monat", label: "Monat", description: "z. B. November" },
-      { key: "x", label: "Ohne Beispiel", description: undefined },
-    ]);
-  });
-
   it("kennt die Namen aller Gruppen", () => {
     expect(placeholderKeys(GRUPPEN)).toEqual(["nummer", "betrag", "leistungszeitraum", "kunde"]);
   });
@@ -74,6 +65,23 @@ describe("Suche nach „{“", () => {
 
   it("findet nichts zu Unbekanntem", () => {
     expect(filterPlaceholders(GRUPPEN, "foo")).toEqual([]);
+  });
+
+  it("lässt die Gruppe weg, wenn das Feld nur eine hat", () => {
+    const zeitraum: PlaceholderGroup[] = [
+      {
+        label: "Zeitraum",
+        items: [
+          { key: "zeitraum", label: "Zeitraum" },
+          { key: "monat", label: "Monat" },
+        ],
+      },
+    ];
+    const hits = filterPlaceholders(zeitraum, "");
+    expect(hits.map((h) => h.key)).toEqual(["zeitraum", "monat"]);
+    for (const hit of hits) expect(hit.group).toBeUndefined();
+    // Eine leere zweite Gruppe zählt nicht
+    expect(filterPlaceholders([...zeitraum, { label: "Leer", items: [] }], "")[0]!.group).toBeUndefined();
   });
 });
 

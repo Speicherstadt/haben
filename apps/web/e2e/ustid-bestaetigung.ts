@@ -106,9 +106,10 @@ export function ustIdBestaetigungPruefen(getPage: () => Page, durchlauf: Durchla
       await expect(page.getByRole("form", { name: "Kontakt" }).getByRole("status")).toContainText("Gespeichert.");
       expect(dienst.anfragen).toHaveLength(5);
 
-      // Die Karte ohne axe-Verstöße, am Desktop und am Handy, in allen Themes
+      // Die Karte ohne axe-Verstöße, am Desktop und am Handy, in allen Themes. Ganz unten gerollt: Sonst stellt der Router
+      // nach dem Neuladen die alte Lage her, und ein Feld halb unter dem Seitenkopf zählt als zu kleines Ziel
       const pfad = new URL(page.url()).pathname;
-      await ohneAxeVerstoesse(page, [pfad]);
+      await ohneAxeVerstoesse(page, [pfad], { unten: true });
       await kontrasteInThemes(page, [pfad]);
 
       // Nicht in den Zahlen der folgenden Tests

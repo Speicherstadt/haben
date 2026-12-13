@@ -662,9 +662,11 @@ function danglingReferences(p: Page) {
 
 test("Felder mit zustandsabhängigem Hinweis verweisen auf vorhandene Ziele: Zahlungsart Lastschrift", async ({ page }) => {
   await open(page, "/rechnungen/wiederkehrend/neu");
-  const zahlungsart = page.getByLabel("Zahlungsart");
-  for (const art of ["ueberweisung", "lastschrift"]) {
-    await zahlungsart.selectOption(art);
+  // Die Zahlungsart steht eingeklappt unter „Zahlung“ (#355)
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
+  for (const art of ["Überweisung", "SEPA-Lastschrift"]) {
+    await pickOption(zahlungsart, art);
     expect(await danglingReferences(page), art).toEqual([]);
   }
   await expect(zahlungsart).toHaveAccessibleDescription(/Jede Rechnung nimmt das jüngste Mandat/);
@@ -711,7 +713,7 @@ function smallTouchCheckboxes(p: Page) {
   );
 }
 
-test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um", async ({ page }) => {
+test("Kontrollkästchen mit Hinweis: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung", async ({ page }) => {
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
   const faelle = [
@@ -823,6 +825,18 @@ test("Kontrollkästchen mit Hinweis am Desktop: Die Zeile ist nur so hoch wie de
     // 44px gelten nur auf Touchgeräten (pointer: coarse); am Desktop bliebe sonst eine Leerzeile zwischen Text und Hinweis
     expect((await zeile.boundingBox())?.height ?? 99, name).toBeLessThan(44);
   }
+});
+
+test("Weniger Bewegung: Abschnitte klappen ohne Übergang auf und zu (DESIGN.md, Felder)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/angebote/neu");
+  const details = page.getByRole("region", { name: "Zahlungsplan", exact: true }).locator(":scope > details");
+  // Der Inhalt gleitet über ::details-content; die allgemeine Regel für weniger Bewegung trifft nur Elemente, ::before und ::after
+  const dauer = () => details.evaluate((element) => getComputedStyle(element, "::details-content").transitionDuration);
+  expect(await dauer(), "zu").toMatch(/^0s(, 0s)*$/);
+  await details.locator(":scope > summary").click();
+  await expect(details).toHaveJSProperty("open", true);
+  expect(await dauer(), "offen").toMatch(/^0s(, 0s)*$/);
 });
 
 test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung, nicht bei der normalen Rechnung", async ({ page }) => {

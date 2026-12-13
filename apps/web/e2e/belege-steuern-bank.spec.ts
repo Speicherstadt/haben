@@ -66,6 +66,10 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   await iab.getByText("IAB erfassen", { exact: true }).click();
   await iab.getByLabel("Erfassung").selectOption("altbestand");
   await iab.getByLabel("Abzugsjahr").fill(String(YEAR - 1));
+  // Leer abgeschickt: Die Meldung steht am Feld, der Fokus dort
+  await iab.getByRole("button", { name: "IAB speichern" }).click();
+  await expect(iab.getByLabel("Offener Altbestand in Euro")).toBeFocused();
+  await expect(iab.getByLabel("Offener Altbestand in Euro")).toHaveAccessibleDescription("Offener Altbestand in Euro fehlt.");
   await iab.getByLabel("Offener Altbestand in Euro").fill("20.000,00");
   await iab.getByRole("button", { name: "IAB speichern" }).click();
   await expect(iab.getByText("Offen: 20.000,00 €")).toBeVisible();
@@ -75,7 +79,13 @@ test("IAB erfassen, einer Anlage zuordnen und wieder freigeben (#1913)", async (
   await iab.getByLabel("Anlage", { exact: true }).selectOption({ label: "IAB-Testmaschine" });
   await iab.getByLabel("Hinzurechnung in Euro").fill("15.000,00");
   await iab.getByLabel("Optionale Herabsetzung in Euro").fill("15.000,00");
-  await iab.getByRole("checkbox", { name: /Das bewegliche/ }).check();
+  // Ohne Haken meldet sich das Kästchen selbst
+  const nutzung = iab.getByRole("checkbox", { name: /Das bewegliche/ });
+  await iab.getByRole("button", { name: "IAB zuordnen" }).click();
+  await expect(nutzung).toBeFocused();
+  await expect(nutzung).toHaveAccessibleDescription("Bestätigung der Nutzung fehlt.");
+  await nutzung.check();
+  await expect(nutzung).not.toHaveAttribute("aria-invalid");
   await iab.getByRole("button", { name: "IAB zuordnen" }).click();
   await expect(iab.getByText("Offen: 5.000,00 €")).toBeVisible();
   await expect(page.getByRole("region", { name: "Anlagen", exact: true }).getByText("IAB-Testmaschine")).toBeVisible();
@@ -790,13 +800,13 @@ test("Aufteilen mit zu viel verteilt: der Fehler am Betrag sagt, wie viel zu vie
   const teilEntfernen = form.getByRole("button", { name: /^Teil \d+ entfernen$/ });
   await expect(rows).toHaveCount(2);
   await expect(teilEntfernen).toHaveCount(0);
-  await form.getByRole("button", { name: "+ Teil" }).click();
+  await form.getByRole("button", { name: "Teil hinzufügen" }).click();
   await expect(teilEntfernen).toHaveCount(3);
   await form.getByRole("button", { name: "Teil 3 entfernen" }).click();
   await expect(rows).toHaveCount(2);
   await expect(teilEntfernen).toHaveCount(0);
-  // Bei 20 Teilen fehlt „+ Teil“, an seiner Stelle steht die Grenze; nach dem Entfernen eines Teils ist er wieder da (#2233)
-  const teil = form.getByRole("button", { name: "+ Teil" });
+  // Bei 20 Teilen fehlt „Teil hinzufügen“, an seiner Stelle steht die Grenze; nach dem Entfernen eines Teils ist er wieder da (#2233)
+  const teil = form.getByRole("button", { name: "Teil hinzufügen" });
   const grund = form.getByText("Höchstens 20 Teile.");
   await expect(grund).toHaveCount(0);
   for (let n = 2; n < 20; n++) await teil.click();

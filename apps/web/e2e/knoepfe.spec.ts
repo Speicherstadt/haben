@@ -10,7 +10,6 @@ const ARTEN = [
   "btn btn-primary",
   "btn btn-danger",
   "btn btn-destructive",
-  "btn btn-dashed",
   "btn btn-ghost",
   "btn btn-ghost btn-icon",
   "btn btn-ghost btn-icon btn-danger",

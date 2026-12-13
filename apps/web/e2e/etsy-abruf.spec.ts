@@ -4,7 +4,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer, ETSY_PORT } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten } from "./einrichtung.ts";
-import { gehe } from "./warten.ts";
+import { aufgeklappt, gehe } from "./warten.ts";
 
 /**
  * Etsy Payments (#1133) in eigener, leerer Datenbank (Projekt „etsy-abruf“, e2e/durchlaeufe.ts): Zugang speichern,
@@ -111,7 +111,7 @@ const karte = () => page.getByRole("region", { name: "Etsy Payments" });
 async function aufklappen() {
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Etsy Payments" }) });
   if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").click();
-  await expect(abschnitt).toHaveAttribute("open", "");
+  await aufgeklappt(abschnitt);
 }
 
 test("Einrichtung", async () => {

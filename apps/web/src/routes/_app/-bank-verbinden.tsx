@@ -10,6 +10,7 @@ import { searchOptions } from "../../lib/combobox.ts";
 import { kontenText, verbundenText, zugangArt } from "../../lib/psp-einrichtung.ts";
 import { wegText, wegeVon } from "../../lib/psp-wege.ts";
 import type { Data } from "./-bank-daten.ts";
+import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 /*
  * „Konto verbinden ▾“ im Kopf der Bankseite (#1951): ein Menü für Bank, Zahlungsdienstleister und ein Konto ohne Abruf.
@@ -165,7 +166,7 @@ function WahlDialog<T extends string>({
   return (
     <FormDialog open title={titel} onClose={onClose}>
       {/* Ein Link im Grund führt aus dem Dialog; neue Tabs (Anleitung) lassen ihn offen */}
-      <form onSubmit={onSubmit} onClick={(event) => (event.target as Element).closest("a[href]:not([target])") && onClose()}>
+      <form noValidate onSubmit={nachPruefung(onSubmit)} onClick={(event) => (event.target as Element).closest("a[href]:not([target])") && onClose()}>
         <Auswahl legend={legend} wahlen={wahlen} wert={gewaehlt} setWert={setWert} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
@@ -190,7 +191,7 @@ function AnbieterDialog({ wahlen, onWeiter, onClose }: { wahlen: AnbieterEintrag
   const [suche, setSuche] = useState("");
   return (
     <FormDialog open title="Zahlungsdienstleister hinzufügen" onClose={onClose}>
-      <form onSubmit={(event) => event.preventDefault()}>
+      <form noValidate onSubmit={nachPruefung((event) => event.preventDefault())}>
         <Field label="Anbieter">
           {(control) => (
             <Combobox

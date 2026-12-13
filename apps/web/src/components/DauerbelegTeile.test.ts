@@ -48,6 +48,7 @@ const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[],
   renderToStaticMarkup(
     createElement(DauerbelegBetraege, {
       v: state,
+      platzhalter: [],
       set: () => {},
       error: () => undefined,
       categories: [

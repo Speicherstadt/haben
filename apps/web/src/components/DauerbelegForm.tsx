@@ -26,6 +26,7 @@ import {
 import {
   aendereVorlagenZeile,
   anteilMitFlaeche,
+  dauerbelegPlatzhalter,
   flaechenBetraege,
   formularBetraege,
   nullNebenBetrag,
@@ -37,16 +38,8 @@ import {
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
-import {
-  DauerbelegAllgemein,
-  DauerbelegBetraege,
-  DauerbelegDokument,
-  type DauerbelegState,
-  DauerbelegTermine,
-  RATES,
-  type Rate,
-  type SteuerNachweis,
-} from "./DauerbelegTeile.tsx";
+import { DauerbelegAllgemein, DauerbelegBetraege, type DauerbelegState, DauerbelegTermine, RATES, type Rate } from "./DauerbelegTeile.tsx";
+import { DauerbelegDokument, type SteuerNachweis } from "./DauerbelegDokument.tsx";
 
 export interface DauerbelegValues {
   name: string;
@@ -119,6 +112,9 @@ export function DauerbelegForm({
   const fileRef = useRef<HTMLInputElement>(null);
   // Ob eine Datei gewählt ist, für die Prüfung beim Speichern; die Datei selbst liest submit aus fileRef
   const [hasFile, setHasFile] = useState(false);
+  // Ein ungültig getipptes Datum lässt den letzten gültigen Termin stehen; seine Werte gehören dann nicht ins Menü
+  const [terminUngueltig, setTerminUngueltig] = useState(false);
+  const platzhalter = dauerbelegPlatzhalter(terminUngueltig ? "" : v.nextDate);
   const pickSupplier = (supplier: ContactChoice | null) =>
     set(supplier ? { supplierContactId: supplier.id, supplierName: supplier.name, supplierUstId: supplier.ustId } : { supplierContactId: null });
 
@@ -163,6 +159,7 @@ export function DauerbelegForm({
         <fieldset className="fieldset-plain" disabled={busy}>
           <DauerbelegAllgemein
             v={v}
+            platzhalter={platzhalter}
             set={set}
             error={error}
             suppliers={suppliers}
@@ -171,7 +168,7 @@ export function DauerbelegForm({
             pickSupplier={pickSupplier}
             onCreateSupplier={setNewSupplierName}
           />
-          <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} />
+          <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} />
           <DauerbelegDokument
             error={error}
             isNew={isNew}
@@ -184,6 +181,7 @@ export function DauerbelegForm({
           />
           <DauerbelegBetraege
             v={v}
+            platzhalter={platzhalter}
             set={set}
             error={error}
             categories={categories}

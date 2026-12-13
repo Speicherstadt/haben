@@ -162,6 +162,8 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
   for (const counter of [2, 3]) {
     await page.getByRole("link", { name: "Neue Auftragsbestätigung" }).click();
     await kundeWaehlen(page);
+    // Die Bestellnummer steht eingeklappt unter „Bestellung“ (#355)
+    await editorAbschnittOeffnen(page, "Bestellung");
     await page.getByLabel("Bestellnummer (optional)").fill(`TEST-AUFTRAG-${counter}`);
     await bezeichnungFeld(page, 1).fill("Bausatz Beta");
     await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("25");
@@ -921,6 +923,28 @@ test("Positionsgruppen: Alternative bleibt bei ihrer Hauptposition, auch wenn di
   await expect(block.locator(".line-alternative")).toHaveCount(2);
 });
 
+test("Fristen-Erinnerung: leeres Pflichtfeld meldet sich am Feld, der Fokus steht dort, keine Blase des Browsers", async () => {
+  await go("/einstellungen?bereich=email");
+  const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
+  await zugang.getByLabel("SMTP-Server", { exact: true }).fill("127.0.0.1");
+  await zugang.getByLabel("Benutzername", { exact: true }).fill("max");
+  await zugang.getByLabel("Passwort", { exact: true }).fill("geheim");
+  await zugang.getByLabel("Absender", { exact: true }).fill("rechnung@mustermann.example");
+  const erinnerung = zugang.getByLabel("Erinnerungen an", { exact: true });
+  await zugang.getByRole("button", { name: "Speichern" }).click();
+  await expect(erinnerung).toBeFocused();
+  await expect(erinnerung).toHaveAttribute("aria-invalid", "true");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an fehlt.");
+  await expect(erinnerung).toHaveAttribute("required", "");
+  expect(await zugang.evaluate((f: HTMLFormElement) => f.noValidate)).toBe(true);
+  await expect(zugang.getByRole("status")).toHaveCount(0);
+  // Die Meldung folgt der Eingabe: erst die Form, dann verschwindet sie
+  await erinnerung.fill("max");
+  await expect(erinnerung).toHaveAccessibleDescription("Erinnerungen an ist ungültig.");
+  await erinnerung.fill("max@mustermann.example");
+  await expect(erinnerung).not.toHaveAttribute("aria-invalid");
+});
+
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
   const zugang = page.getByRole("form", { name: "E-Mail-Versand" });
@@ -965,7 +989,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
   await page.keyboard.press("Escape");
   // Eine weitere Vorlage je Leistung, mit eigenem Hinweis; der leere Betreff nimmt den der Vorgabe
   await sprache.getByRole("radio", { name: "Deutsch" }).check();
-  await vorlagen.getByRole("button", { name: "+ Vorlage hinzufügen" }).click();
+  await vorlagen.getByRole("button", { name: "Vorlage hinzufügen" }).click();
   // Der Vorschlag ist markiert, Tippen ersetzt ihn
   await expect(vorlagen.getByLabel("Name")).toBeFocused();
   await expect(vorlagen.getByLabel("Name")).toHaveValue("Vorlage 1");
@@ -1934,7 +1958,7 @@ test("Kopieren mit Fehler im Entwurf: der Fokus steht auf dem Feld mit Fehler, n
 
 test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
-  const bezeichnung = page.getByLabel("Bezeichnung", { exact: true });
+  const bezeichnung = page.getByLabel("Name der Vorlage", { exact: true });
   await bezeichnung.fill("Wartung Sperre");
   await kundeWaehlen(page);
   await bezeichnungFeld(page, 1).fill("Wartung");
@@ -1956,7 +1980,7 @@ test("Wiederkehrende Rechnung: Eingaben direkt nach dem Speichern bleiben erhalt
 test("Wiederkehrende Rechnung: Kurz nacheinander gespeichert, baut sich das Formular jedes Mal neu auf (#1804)", async () => {
   // Die Vorlage aus dem Test davor
   await kurzNacheinanderSpeichern({
-    feld: page.getByLabel("Bezeichnung", { exact: true }),
+    feld: page.getByLabel("Name der Vorlage", { exact: true }),
     speichern: page.getByRole("button", { name: "Speichern", exact: true }),
     texte: ["Wartung eins", "Wartung zwei", "Wartung drei"],
   });
@@ -1964,9 +1988,9 @@ test("Wiederkehrende Rechnung: Kurz nacheinander gespeichert, baut sich das Form
 
 test("Wiederkehrende Rechnung: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Vorlage aus den Tests davor
-  await fokusNachFehlschlag(page, page.getByLabel("Bezeichnung", { exact: true }));
-  // Die Vorlage gehört nur diesen drei Tests
-  await page.getByRole("button", { name: "Löschen", exact: true }).click();
+  await fokusNachFehlschlag(page, page.getByLabel("Name der Vorlage", { exact: true }));
+  // Die Vorlage gehört nur diesen drei Tests; Löschen steht im Menü ⋯ des Kopfs (#355)
+  await editorMenue(page, "Vorlage löschen");
   await bestaetigen(page, "Vorlage löschen");
   await expect(page).toHaveURL(/\/rechnungen\/wiederkehrend(?:\?.*)?$/);
 });
@@ -1974,16 +1998,16 @@ test("Wiederkehrende Rechnung: Speichern schlägt fehl, der Fokus steht danach w
 test("Wiederkehrende Rechnung: Leistungszeitraum bis zum Rechnungsmonat, die Vorschau nennt das abgelaufene Quartal (#2516)", async () => {
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Nächste Rechnung am").fill("2026-12-31");
-  await page.getByLabel("Intervall").selectOption({ label: "vierteljährlich" });
+  await pickOption(page.getByLabel("Intervall", { exact: true }), "vierteljährlich");
   const zeitraum = page.getByLabel("Leistungszeitraum", { exact: true });
-  await zeitraum.selectOption({ label: "Bis zum Rechnungsmonat (die Monate bis einschließlich Rechnungsmonat)" });
+  await pickOption(zeitraum, "Bis zum Rechnungsmonat");
   await bezeichnungFeld(page, 1).fill("Wartung {quartal} {jahr}");
   const vorschau = page.getByRole("region", { name: "Vorschau" });
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 01.10.2026 – 31.12.2026");
   await expect(vorschau.getByRole("listitem").first()).toHaveText("Wartung Q4 2026");
   // Bei Wochen heißt derselbe Modus nach dem Rechnungsdatum und endet an ihm
-  await page.getByLabel("Intervall").selectOption({ label: "alle 2 Wochen" });
-  await expect(zeitraum.locator("option:checked")).toHaveText("Bis zum Rechnungsdatum (die Tage bis einschließlich Rechnungsdatum)");
+  await pickOption(page.getByLabel("Intervall", { exact: true }), "alle 2 Wochen");
+  await expect(zeitraum).toHaveText("Bis zum Rechnungsdatum");
   await expect(vorschau).toContainText("Am 31.12.2026, Leistungszeitraum 18.12.2026 – 31.12.2026");
 });
 
@@ -2702,6 +2726,93 @@ test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem 
   await expect(page.getByLabel("Leistung bis", { exact: true })).toBeFocused();
   for (const name of ANGEBOT_ABSCHNITTE) await abschnittOffen(name, false);
   await expect(page).toHaveURL(/\/angebote\/neu$/);
+});
+
+test("Auftragsbestätigungen: lange Wörter in Kunde und externer Referenz brechen in ihrer Zelle um (#3002)", async ({ request }) => {
+  await go("/einstellungen?bereich=ki");
+  const access = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await access.isChecked())) {
+    await access.click();
+    await expect(access).toBeChecked();
+  }
+  const tokens = page.getByRole("region", { name: "API-Tokens" });
+  const form = tokens.getByRole("form", { name: "Neues Token" });
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await form.getByLabel("Name").fill("AB anlegen Review");
+  await rechte.getByRole("checkbox", { name: /haben:lesen/ }).uncheck();
+  await rechte.getByRole("checkbox", { name: /auftragsbestaetigungen:anlegen$/ }).check();
+  await rechte.getByRole("checkbox", { name: /kontakte:schreiben$/ }).check();
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const headers = { Authorization: `Bearer ${await tokens.getByLabel(/Token für „AB anlegen Review“/).inputValue()}` };
+  // Ein Wort ohne Trennstelle, breiter als die Spalte Kunde bei 1025 px mit ausgeklappter Navigation
+  const neu = await request.post("/api/v1/kontakte", { headers, data: { name: "Feinmechanikwerkstättengenossenschaft Nord" } });
+  expect(neu.status(), await neu.text()).toBe(201);
+  const kontakt = (await neu.json()) as { id: string };
+  // Shopify Admin API: die ID einer Bestellung als GID, ohne Leerzeichen und ohne Bindestrich
+  const referenz = "gid://shopify/Order/5432109876543";
+  const antwort = await request.post("/api/v1/auftragsbestaetigungen", {
+    headers,
+    data: {
+      externalSource: "shopify",
+      externalId: referenz,
+      contactId: kontakt.id,
+      lines: [{ description: "Bausatz Alpha", quantity: 2000, unit: "Stk.", unitPrice: 2500, taxRate: 1900 }],
+    },
+  });
+  expect(antwort.status(), await antwort.text()).toBe(201);
+  try {
+    // 1025: schmalste Breite ohne die zusammengerückten Spalten des Tablets, Navigation ausgeklappt
+    for (const width of [1440, 1025, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await go("/auftragsbestaetigungen");
+      const zelle = page.getByText(`shopify · ${referenz}`, { exact: true });
+      await expect(zelle).toBeVisible();
+      // Jede Zelle der Zeile hält ihren Text, statt in die nächste Spalte oder über die Karte zu laufen
+      const zeile = page.getByRole("link").filter({ has: zelle });
+      const zuBreit = await zeile.evaluate((e) => [...e.children].filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.textContent));
+      expect(zuBreit, `Breite ${width}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Seite rollt bei ${width}`).toBe(true);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+});
+
+test("Ausgeblendete Lieferscheine nehmen die leere Karte am Angebot mit (#3002)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Review Bausatz");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  const angebotUrl = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("region", { name: /Antwort des Kunden/ })).toContainText("Offen", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Angenommen", exact: true }).click();
+  await page.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await expect(page.getByText(/^Aus Angebot AN-/)).toBeVisible();
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await gehe(page, angebotUrl);
+  const karte = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(karte).toContainText("Noch kein Lieferschein");
+
+  await gehe(page, "/einstellungen?bereich=bereiche");
+  const haken = page.getByRole("region", { name: "Bereiche im Menü" }).getByRole("checkbox", { name: "Lieferscheine", exact: true });
+  await haken.uncheck();
+  await expect(page.getByText("Lieferscheine ist ausgeblendet.")).toBeVisible();
+  try {
+    await gehe(page, angebotUrl);
+    await expect(page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" })).toBeVisible();
+    await expect(karte).toHaveCount(0);
+  } finally {
+    await gehe(page, "/einstellungen?bereich=bereiche");
+    await haken.check();
+    await expect(page.getByText("Lieferscheine steht wieder im Menü.")).toBeVisible();
+  }
 });
 
 test("Keine Fehler im Browser", async () => {

@@ -9,6 +9,7 @@ import { removeEnableBanking, saveEnableBanking, type getEnableBankingSettings }
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { EinklappKarte } from "./EinklappKarte.tsx";
 import { Field } from "./Field.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getEnableBankingSettings>>;
 
@@ -50,7 +51,7 @@ export function EnableBankingCard({ data }: { data: Data }) {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit} onChange={onKeyChosen} aria-labelledby="enablebanking-heading">
+    <form noValidate className="card" onSubmit={nachPruefung(onSubmit)} onChange={onKeyChosen} aria-labelledby="enablebanking-heading">
       <EinklappKarte
         id="enablebanking-heading"
         anker="enablebanking"
