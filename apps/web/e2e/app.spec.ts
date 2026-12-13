@@ -39,6 +39,9 @@ import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
  * nicht braucht, spielen rechnungen.spec.ts und belege-steuern.spec.ts mit eigenem Server daneben durch.
  */
 
+/** 2026-12-01 → 01.12.2026, wie `formatDate` auf der Seite */
+const deutsch = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
 test.describe.configure({ mode: "serial" });
 
 let page: Page;
@@ -1263,9 +1266,13 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await expect(page.getByRole("heading", { name: "Büromiete Hafenstraße" })).toBeVisible();
   await expect(page.getByRole("link", { name: "mietvertrag.pdf" })).toBeVisible();
 
-  // Der Termin liegt zurück: der Lauf legt den Beleg „Zu prüfen“ an, gebucht wird nichts
+  // Der Termin liegt zurück: der Lauf legt den Beleg „Zu prüfen“ an, gebucht wird nichts.
+  // Eine Rückfrage nennt vorher, wie viele Belege entstehen (#3094).
   await go("/dauerbelege");
-  await page.getByRole("button", { name: "1 fällige jetzt anlegen" }).click();
+  await page.getByRole("button", { name: "1 fälligen Beleg jetzt anlegen" }).click();
+  const faelligeRueckfrage = page.getByRole("dialog", { name: "1 Beleg anlegen?" });
+  await expect(faelligeRueckfrage).toContainText(deutsch(termin));
+  await faelligeRueckfrage.getByRole("button", { name: "1 Beleg anlegen" }).click();
   await expect(page.getByText("1 Beleg zum Prüfen angelegt.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("1 zu prüfen");
   await expect(page.getByRole("link", { name: /Büromiete Hafenstraße/ })).toContainText("Miete für Geschäftsräume");
@@ -1326,6 +1333,49 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
   await expect(page.getByText(/Pausiert: Bis zum Fortsetzen/)).toBeVisible();
   await page.getByRole("button", { name: "Fortsetzen" }).click();
   await expect(page.getByText(/Aktiv: Haben legt zu jedem Termin/)).toBeVisible();
+});
+
+test("Dauerbeleg: „fällige jetzt anlegen“ nennt die Belege des Rückstands, nicht die Vorlage (#3094)", async () => {
+  // Ein Jahr monatlich zurück: eine Vorlage, dreizehn fällige Belege. Das ist der Fall aus der Abnahme
+  const erster = `${Number(currentDay().slice(0, 4)) - 1}-${currentDay().slice(5, 7)}-01`;
+  const rueckstand = (Number(currentDay().slice(0, 4)) - Number(erster.slice(0, 4))) * 12 + (Number(currentDay().slice(5, 7)) - Number(erster.slice(5, 7))) + 1;
+  await go("/dauerbelege");
+  await page.locator(".page-head").getByRole("link", { name: "Neuer Dauerbeleg" }).click();
+  await page.waitForURL(/\/dauerbelege\/neu$/);
+  await warteAufSeite(page);
+  await page.getByLabel("Bezeichnung").fill("Archiv Abo");
+  await page.getByLabel("Lieferant", { exact: true }).fill("Archiv Verlag GmbH");
+  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
+  await page.getByLabel("Erster Beleg am").fill(erster);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles([{ name: "abo.pdf", mimeType: "application/pdf", buffer: Buffer.from(textPdf(["Dauerauftrag Archiv"])) }]);
+  await page.getByLabel("Steuersatz 1").selectOption("1900");
+  await page.getByLabel(/^Weist die Umsatzsteuer gesondert aus/).check();
+  await page.getByLabel("Netto 1").fill("10,00");
+  await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+
+  // Der Knopf nennt die Belege, die der Lauf anlegt (dreizehn), nicht die eine fällige Vorlage
+  await go("/dauerbelege");
+  const knopf = page.getByRole("button", { name: `${rueckstand} fällige Belege jetzt anlegen` });
+  await expect(knopf).toBeVisible();
+  await knopf.click();
+  const rueckfrage = page.getByRole("dialog", { name: `${rueckstand} Belege anlegen?` });
+  await expect(rueckfrage).toContainText(deutsch(erster));
+  await expect(rueckfrage).toContainText(String(rueckstand));
+
+  // Abbrechen legt nichts an. Beweis: die Vorlage lässt sich danach löschen, und das geht nur ohne Belege
+  await rueckfrage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(rueckfrage).toBeHidden();
+  await page.getByRole("link", { name: /Archiv Abo/ }).click();
+  await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Löschen" }).click();
+  await page.getByRole("dialog", { name: "Archiv Abo löschen?" }).getByRole("button", { name: "Vorlage löschen" }).click();
+  await page.waitForURL(/\/dauerbelege$/);
+  await expect(page.getByRole("link", { name: /Archiv Abo/ })).toHaveCount(0);
 });
 
 test("Umsatzsteuer an das Finanzamt ohne Beleg, für den Drilldown der BWA (#1635)", async () => {

@@ -7,6 +7,8 @@ import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegList, runDauerbelegeNow } from "../../../server/functions/dauerbelege.ts";
 import { RecurringDocumentStatus } from "../../../components/RecurringStatus.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { faelligeBelege } from "./-faellige.ts";
+import { FaelligeJetztAnlegen } from "./-faellige-knopf.tsx";
 
 export const Route = createFileRoute("/_app/dauerbelege/")({
   loader: () => getDauerbelegList(),
@@ -19,7 +21,10 @@ function DauerbelegePage() {
   const router = useRouter();
   const runNow = useServerFn(runDauerbelegeNow);
   const { busy, notice, setNotice, run } = useAction();
-  const due = items.filter(({ vorlage }) => vorlage.status === "aktiv" && vorlage.nextDate <= today).length;
+  const faellig = faelligeBelege(
+    items.map(({ vorlage }) => vorlage),
+    today,
+  );
   const categoryLabel = new Map(categories.map((c) => [c.value, c.label]));
 
   const onRun = () =>
@@ -38,11 +43,7 @@ function DauerbelegePage() {
           <h1>Dauerbelege</h1>
         </div>
         <div className="actions">
-          {due > 0 && (
-            <button type="button" className="btn" onClick={onRun} disabled={busy}>
-              {due} fällige jetzt anlegen
-            </button>
-          )}
+          {faellig.anzahl > 0 && <FaelligeJetztAnlegen faellig={faellig} busy={busy} onRun={onRun} />}
           <Link to="/dauerbelege/neu" className="btn btn-primary">
             Neuer Dauerbeleg
           </Link>
