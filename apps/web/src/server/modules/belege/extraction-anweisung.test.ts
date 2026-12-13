@@ -34,4 +34,12 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
     );
     expect(EXTRACTION_INSTRUCTIONS).toContain("Er ist die Rechnung über die Abschläge (UStAE 14.1 Abs. 2)");
   });
+
+  it("ein Abschlagsplan mit Entgelt ohne ausgewiesene Steuer entscheidet nach der eigenen Rechnungsnummer", () => {
+    // Der Fall fiel vorher in keinen der beiden Zweige (Befund zu #3011, Nebenbefund 3): weder „ohne Entgelt und ohne
+    // ausgewiesene Steuer“ noch „mit Entgelt und Steuer“. Ohne eigene Nummer bleibt es die sichere Seite.
+    expect(EXTRACTION_INSTRUCTIONS).toContain(
+      "nennt er ein Entgelt, aber keine Steuer (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer false, ohne sie true",
+    );
+  });
 });
