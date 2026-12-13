@@ -62,7 +62,7 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | Papierkram | Haben |
 | --- | --- |
 | Rechnung (nicht Entwurf) | Archivbeleg, Richtung Einnahme, ID `papierkram-export/invoice/<Rechnungsnr.>` |
-| Beleg | Archivbeleg, Richtung Ausgabe, Beträge positiv (Vorzeichen aus der CSV nur für Gutschrift-Erkennung), ID `papierkram-export/expense/<Belegnummer>` |
+| Beleg | Archivbeleg, ID `papierkram-export/expense/<Belegnummer>`; negatives Brutto → Ausgabe (`purchaseinvoice`); positives Brutto nach `Kategorien`: Erlöse/Einnahmen → Einnahme (`salesinvoice`), Privat/Geldtransit → Ausgabe mit `raw.privat` (weder Einnahme noch Ausgabe im Abgleich), sonst Ausgabe-Gutschrift + Warnung |
 | `Typ` Abschlag/Anzahlung | `downpaymentinvoice` |
 | Status bezahlt / `paid` | Zahlungsstand `balanced` |
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
