@@ -112,7 +112,8 @@ export const labelClassName = (hideLabel: boolean) => (hideLabel ? "field-label 
 
 /**
  * Die Meldung einer Regel am Feld (`eingabeFehler`), sobald `ungueltigeFelder` es beim Absenden prüft: `invalid` setzt sie,
- * `FELD_GUELTIG` (auch dort ausgelöst) nimmt sie wieder weg, falls der Wert ohne Eingabe kam (Kalender von `DatumFeld`).
+ * `FELD_GUELTIG` (auch dort ausgelöst) an derselben Eingabe nimmt sie wieder weg, falls der Wert ohne Eingabe kam (Kalender
+ * von `DatumFeld`).
  * Nach dem ersten Fehler folgt sie der Eingabe und dem Verlassen des Felds, vorher meldet Tippen nichts. `fieldName` liefert
  * den Namen für die Meldung, im Bereich `wrapper`.
  */
@@ -132,7 +133,10 @@ export function useConstraintError(wrapper: RefObject<HTMLElement | null>, field
         setError(eingabeFehler(control, name.current(element)));
       }
     };
-    const onValid = () => setError(null);
+    // Nur die gemeldete Eingabe nimmt die Meldung weg: In einer FieldGroup meldet eine gültige daneben sonst die ganze Gruppe gültig
+    const onValid = (event: Event) => {
+      if (event.target === gemeldet.feld) setError(null);
+    };
     const onInput = () => setError((previous) => fehlerNachEreignis(previous, gemeldet.feld, name.current(element)));
     const events = ["input", "change", "focusout"] as const;
     element.addEventListener("invalid", onInvalid, true);
