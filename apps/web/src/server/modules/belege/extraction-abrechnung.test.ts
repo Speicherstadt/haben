@@ -442,4 +442,21 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       { taxRate: 1900, net: 0, tax: 0 },
     ]);
   });
+
+  it("Nullzeilen bei Aufwand 0: das Feld „Gesamt laut Beleg“ trägt das Vorzeichen des Rechenwegs", () => {
+    // Aufwand 0,00 € (0 % und 19 % ohne Betrag), dazu 500,00 € Zahlungen: der Rechenweg ist −500,00 €, also ein Guthaben.
+    // Die Betragszeilen summieren sich zu null und tragen damit keine Richtung; das Kennzeichen „Gutschrift zu unseren
+    // Gunsten“ bleibt false, weil der Beleg selbst keine Gutschrift ist. Mit seinem Vorzeichen stünde im Feld „Gesamt laut
+    // Beleg“ +500,00 € gegen den eigenen Rechenweg (#3062).
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "-500.00",
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(felder.statedGross).toBe(-50_000);
+  });
 });
