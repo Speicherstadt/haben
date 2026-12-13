@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DATEV_EXPORT_QUERY, SevdeskApiError, SevdeskClient } from "./client.ts";
 
@@ -91,8 +91,12 @@ describe("DATEV-Export über die API (Version 1.0)", () => {
   });
 
   it("hat im Client genau eine Stelle, die nicht liest", () => {
-    // Der Client steht in client.ts, seine Anfragen in anfragen.ts
-    const quelle = ["./client.ts", "./anfragen.ts"].map((datei) => readFileSync(new URL(datei, import.meta.url), "utf8")).join("\n");
+    // Alle Dateien des Zugangs ohne Tests: der Client in client.ts, seine Anfragen in anfragen.ts und was dazukommt
+    const ordner = new URL("./", import.meta.url);
+    const quelle = readdirSync(ordner)
+      .filter((datei) => datei.endsWith(".ts") && !datei.endsWith(".test.ts"))
+      .map((datei) => readFileSync(new URL(datei, ordner), "utf8"))
+      .join("\n");
     expect(quelle.match(/method: "(POST|PUT|PATCH|DELETE)"/g)).toEqual(['method: "POST"']);
     expect(quelle).not.toMatch(/updateExportConfig|enshrineDocuments: "true"|\/enshrine\b/);
   });
