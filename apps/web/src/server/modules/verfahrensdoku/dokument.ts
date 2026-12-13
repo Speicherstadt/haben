@@ -26,7 +26,7 @@ function system(s: InstanzStand): ReturnType<typeof kernAbschnitt> {
   const kern = kernAbschnitt("3. Technische Systemdokumentation: Unveränderbarkeit und Änderungsprotokoll", {
     versiegelt: VERSIEGELT,
     pruefwert: s.pruefwert,
-    // Siegel über Dokumente mit Formatversion (0479, #2780)
+    // Siegel über Dokumente mit Formatversion (0480, #2780)
     dokumente: true,
     dateien: true,
     zugriff: { anmeldung: s.datenbank.loginRole, eingeschraenkt: s.datenbank.restricted, probleme: s.datenbank.problems },

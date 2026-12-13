@@ -12,12 +12,12 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 type Befund = { art: string; tabelle: string; zeile: string | null; seq: string | null; befund: string };
 
 /*
- * Migration 0479 (#2780): Der Bestand wird Format 0. Je Art ist vor dem Update ein Datensatz über die Trigger versiegelt,
+ * Migration 0480 (#2780): Der Bestand wird Format 0. Je Art ist vor dem Update ein Datensatz über die Trigger versiegelt,
  * mit PDF bei Rechnung, Angebot und Lohnabrechnung. Zwei Siegel sind schon vorher gebrochen: am Beleg eine versiegelte
  * Spalte, an der Buchung die Spaltenliste des Siegels und eine Spalte, die es danach nicht mehr abdeckt (#1574). Nach dem
  * Update meldet die Prüfung genau dieselben Befunde, kein Siegel ist neu ausgestellt, und die Umstellung steht in der Kette.
  */
-describe.skipIf(!testDatabaseUrl)("Migration 0479: Siegel über Dokumente, Bestand als Format 0 (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0480: Siegel über Dokumente, Bestand als Format 0 (Postgres)", () => {
   let sql: postgres.Sql;
   let ids: Record<string, string>;
   let vorher: { befunde: Befund[]; siegel: { id: string; table_name: string; row_id: string; digest: string }[] };
@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0479: Siegel über Dokumente, Besta
     const vorherFolder = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     cpSync(MIGRATIONS, vorherFolder, { recursive: true });
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0478_siegel_dokumente_tabellen");
+    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0479_siegel_dokumente_tabellen");
     writeFileSync(join(vorherFolder, "meta", "_journal.json"), JSON.stringify({ ...full, entries: full.entries.slice(0, idx) }));
     sql = postgres(testDatabaseUrl!, { max: 1, onnotice: () => {} });
     const { drizzle } = await import("drizzle-orm/postgres-js");

@@ -17,7 +17,7 @@ describe.skipIf(!testDatabaseUrl)("E2E-Abzug JSON-Export/-Import (Postgres)", ()
         await quelle`insert into contacts (id, name, strasse, plz, ort, land) values ('00000000-0000-4000-8000-000000000001', 'Kunde', 'Str 1', '10115', 'Berlin', 'DE')`;
         await quelle`select nextval('public.documents_extraction_queue_seq')`;
         await quelle`select nextval('public.documents_extraction_queue_seq')`;
-        // seal_contents.sha256 ist eine erzeugte Spalte (0478): Das Einspielen darf sie nicht mit einfügen
+        // seal_contents.sha256 ist eine erzeugte Spalte (0479): Das Einspielen darf sie nicht mit einfügen
         await quelle`insert into seal_contents (content) values (${Buffer.from([1, 2, 3])})`;
         erwartetAudit = await quelle`select id, table_name, encode(prev_hash, 'hex') as prev, encode(row_hash, 'hex') as hash from audit_log order by id`;
       } finally {

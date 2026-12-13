@@ -4,7 +4,7 @@ import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { bestandJeArt, type Kontenrahmen } from "./test-siegel-bestand.ts";
 
 /*
- * Siegel über Dokumente mit Formatversion (#2780, 0479): Jede Art wird beim Festschreiben als Dokument versiegelt, aus dem
+ * Siegel über Dokumente mit Formatversion (#2780, 0480): Jede Art wird beim Festschreiben als Dokument versiegelt, aus dem
  * sich ihre Zeilen samt Kindzeilen wieder aufbauen lassen; eine Änderung an den Tabellen meldet die Prüfung als Abgleich,
  * getrennt vom Siegel; Umbenennen bricht kein Siegel. Je Kontenrahmen ein Bestand, weil Buchungen, Belege und Anlagen ihre
  * Konten tragen.

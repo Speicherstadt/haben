@@ -52,7 +52,7 @@ export interface InstanzStand {
   backup: BackupOverview;
   versionen: AppVersionEntry[];
   pruefwert: { seq: number; hash: string } | null;
-  /** Umstellung vorhandener Siegel auf Dokumente (0479, #2780): Zeitpunkt und Anzahl aus dem Hinweis in der Kette; null bei neuer Installation */
+  /** Umstellung vorhandener Siegel auf Dokumente (0480, #2780): Zeitpunkt und Anzahl aus dem Hinweis in der Kette; null bei neuer Installation */
   siegelUmstellung: { am: Date; anzahl: number } | null;
   pruefwertMail: string | null;
   postfach: { username: string; host: string; folder: string; outboundFolder: string | null } | null;

@@ -192,7 +192,7 @@ describe.skipIf(!testDatabaseUrl)("Verfahrensdokumentation aus der Instanz (Post
     expect(new TextDecoder().decode(files["LIESMICH.txt"])).toContain("verfahrensdokumentation.md");
   });
 
-  // Aktualisierte Installation: Die Migration zu den Dokumenten (0479) hat den Bestand als Format 0 überführt und das in der
+  // Aktualisierte Installation: Die Migration zu den Dokumenten (0480) hat den Bestand als Format 0 überführt und das in der
   // Kette vermerkt; die Verfahrensdokumentation erklärt, was dessen Dokument belegt (Review #3096, GoBD Rz. 142)
   it("erklärt die Umstellung vorhandener Siegel auf Format 0 nur, wenn es sie gab", async () => {
     await seed();
