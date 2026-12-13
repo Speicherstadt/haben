@@ -20,7 +20,11 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
   });
 
   it("die Vertrags-, Kunden-, Zähler- oder Geschäftsnummer gehört dann in vertragsnummer", () => {
-    expect(EXTRACTION_INSTRUCTIONS).toContain("sonst null und die Nummer in vertragsnummer");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("sonst null und die Nummer in die Liste vertragsnummer");
+    // #3011: alle Nummern als Liste, jede wie gedruckt
+    expect(EXTRACTION_INSTRUCTIONS).toContain(
+      "trage dort alle Vertrags-, Kunden-, Zähler- und Geschäftsnummern ein, die das Dokument nennt, jede so, wie sie gedruckt steht",
+    );
   });
 
   it("eine Abschlagsrechnung bleibt ein Beleg", () => {
@@ -28,11 +32,12 @@ describe("Anweisung an die Auslesung: Nummer eines Anschreibens (#3007)", () => 
   });
 
   it("ein Abschlagsplan mit Entgelt und ausgewiesener Steuer bleibt ein Beleg, auch ohne Rechnungsnummer", () => {
-    // UStAE 14.1 Abs. 2 (Vorgabe des Maintainers, #3007): Die Abschlagsrechnung kann der Plan selbst sein
+    // § 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV (Vorgabe des Maintainers, #3007/#3011): Ein Plan mit allen
+    // Rechnungsangaben ist die Rechnung; der Anwendungserlass zu 14.1 Abs. 2 ist mit der E-Rechnung überholt
     expect(EXTRACTION_INSTRUCTIONS).toContain(
       "nennt ein Abschlagsplan dagegen ein Entgelt und die darauf entfallende Steuer, setze kuenftigeForderung auf false",
     );
-    expect(EXTRACTION_INSTRUCTIONS).toContain("Er ist die Rechnung über die Abschläge (UStAE 14.1 Abs. 2)");
+    expect(EXTRACTION_INSTRUCTIONS).toContain("Er ist die Rechnung über die Abschläge (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV)");
   });
 
   it("ein Abschlagsplan mit Entgelt ohne ausgewiesene Steuer entscheidet nach der eigenen Rechnungsnummer", () => {

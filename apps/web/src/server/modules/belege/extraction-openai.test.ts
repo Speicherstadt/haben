@@ -43,7 +43,7 @@ const ANSWER: Extraction = {
   keinBeleg: false,
   // Die Rechnung kündigt keine Zahlung an und nennt keine Vertragsnummer; so setzt das Schema beide Felder (#3007)
   kuenftigeForderung: false,
-  vertragsnummer: null,
+  vertragsnummer: [],
 };
 
 type OpenAiConfig = Extract<ExtractionConfig, { provider: "openai-compatible" }>;
@@ -432,7 +432,7 @@ describe("Antwort ohne strukturierte Ausgabe lesen", () => {
     const parsed = parseExtraction(JSON.stringify(withoutEinordnung));
     expect(parsed.keinBeleg).toBe(false);
     expect(parsed.kuenftigeForderung).toBe(false);
-    expect(parsed.vertragsnummer).toBeNull();
+    expect(parsed.vertragsnummer).toEqual([]);
     expect(parsed).toEqual(ANSWER);
   });
 

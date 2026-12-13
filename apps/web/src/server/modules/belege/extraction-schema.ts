@@ -2,7 +2,7 @@ import { BELEGKATEGORIEN, EXPENSE_CATEGORIES, SELF_ASSESSED_TAX_KEYS, formatDeci
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { DocumentKind } from "../../storage.ts";
-import { belegEinordnung, belegEinordnungSchema } from "./beleg-einordnung.ts";
+import { ABSCHLAG_HINWEIS, belegEinordnung, belegEinordnungSchema } from "./beleg-einordnung.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -148,7 +148,7 @@ Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller im EU-Ausland, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU, bau bei einem Rechnungssteller in Deutschland, der eine Bauleistung abrechnet (Hinweis auf § 13b UStG, etwa Montage, Einbau, Abbruch oder Reparatur an einem Gebäude). Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
 Beschreibe Unklarheiten kurz im Feld hinweis.
-Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Kündigt ein Anschreiben nur eine künftige Zahlung an (Abschlag, Rate, Vorschreibung) und rechnet keine Leistung ab, etwa eine Vertragsbestätigung, ein Willkommensschreiben oder ein Abschlagsplan ohne Entgelt und ohne ausgewiesene Steuer, dann setze kuenftigeForderung auf true; nennt ein Abschlagsplan dagegen ein Entgelt und die darauf entfallende Steuer, setze kuenftigeForderung auf false: Er ist die Rechnung über die Abschläge (UStAE 14.1 Abs. 2) und bleibt ein Beleg, auch ohne eigene Rechnungsnummer; nennt er ein Entgelt, aber keine Steuer (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer false, ohne sie true; eine Abschlagsrechnung ist ebenso ein Beleg: Sie rechnet eine Leistung ab und trägt ein Rechnungsdatum, auch wenn sie die Vertrags- oder Kundennummer zusätzlich druckt. Eine Vertrags-, Kunden-, Zähler- oder Geschäftsnummer ist keine Rechnungsnummer: Setze rechnungsnummer nur, wenn der Beleg sie als Rechnungsnummer druckt, sonst null und die Nummer in vertragsnummer; druckt ein Anschreiben eine Nummer nur als Referenz, obwohl es keine Leistung abrechnet und kein Rechnungsdatum trägt, ist das keine Rechnungsnummer, auch wenn das Schreiben sie selbst so beschriftet; das Datum eines Anschreibens ist kein Belegdatum. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat.`;
+Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Kündigt ein Anschreiben nur eine künftige Zahlung an (Abschlag, Rate, Vorschreibung) und rechnet keine Leistung ab, etwa eine Vertragsbestätigung, ein Willkommensschreiben oder ein Abschlagsplan ohne Entgelt und ohne ausgewiesene Steuer, dann setze kuenftigeForderung auf true; nennt ein Abschlagsplan dagegen ein Entgelt und die darauf entfallende Steuer, setze kuenftigeForderung auf false: Er ist die Rechnung über die Abschläge (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV) und bleibt ein Beleg, auch ohne eigene Rechnungsnummer; nennt er ein Entgelt, aber keine Steuer (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer false, ohne sie true; eine Abschlagsrechnung ist ebenso ein Beleg: Sie rechnet eine Leistung ab und trägt ein Rechnungsdatum, auch wenn sie die Vertrags- oder Kundennummer zusätzlich druckt. Eine Vertrags-, Kunden-, Zähler- oder Geschäftsnummer ist keine Rechnungsnummer: Setze rechnungsnummer nur, wenn der Beleg sie als Rechnungsnummer druckt, sonst null und die Nummer in die Liste vertragsnummer; trage dort alle Vertrags-, Kunden-, Zähler- und Geschäftsnummern ein, die das Dokument nennt, jede so, wie sie gedruckt steht; druckt ein Anschreiben eine Nummer nur als Referenz, obwohl es keine Leistung abrechnet und kein Rechnungsdatum trägt, ist das keine Rechnungsnummer, auch wenn das Schreiben sie selbst so beschriftet; das Datum eines Anschreibens ist kein Belegdatum. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat.`;
 
 /** Anfang des Hinweises am Beleg, wenn die KI ein Dokument nicht für einen Beleg hält (#2353) */
 export const KEIN_BELEG_HINWEIS = "Laut KI kein Beleg";
@@ -275,9 +275,9 @@ function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, sum: Cents, an
 
 /** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
 export function toFields(extraction: Extraction): ExtractedFields {
-  const warnings: string[] = [];
-  // Beleg oder nicht (#2353, #3007): Vertragsbestätigung ohne Rechnungsnummer ist keiner, Vertragsnummer keine Rechnungsnummer
-  const { keinBeleg, rechnungsnummer } = belegEinordnung(extraction);
+  // Beleg oder nicht (#2353, #3007, #3011): Vertragsbestätigung ohne Rechnungsnummer ist keiner, Vertragsnummer keine
+  const { keinBeleg, rechnungsnummer, angekuendigterAbschlag } = belegEinordnung(extraction);
+  const warnings: string[] = angekuendigterAbschlag ? [ABSCHLAG_HINWEIS] : [];
   // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
   const belegSign = extraction.istGutschrift ? -1 : 1;
   // „€“ oder „Euro“ statt des Codes ist trotzdem Euro

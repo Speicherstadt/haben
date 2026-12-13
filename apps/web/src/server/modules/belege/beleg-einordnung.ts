@@ -7,7 +7,8 @@ import { z } from "zod";
 
 /**
  * Die Felder der Antwort, die über den Belegcharakter entscheiden. Eine Vertragsbestätigung nennt den ersten Abschlag
- * als künftige Forderung und trägt eine Vertrags- oder Kundennummer; beides ist keine Ausgabe und keine Rechnungsnummer.
+ * als künftige Forderung und trägt Vertrags-, Kunden- oder Zählernummern; beides ist keine Ausgabe und keine
+ * Rechnungsnummer.
  */
 export const belegEinordnungSchema = {
   // Beilagen aus dem Postfach (#2353): AGB, Kataloge, Prüfprotokolle … Ältere Antworten ohne das Feld gelten als Beleg
@@ -21,41 +22,57 @@ export const belegEinordnungSchema = {
     .boolean()
     .default(false)
     .describe(
-      "true, wenn der genannte Betrag erst künftig fällig wird (Abschlag, Rate, Vorschreibung, Vorauszahlung) und das Dokument keine Leistung abrechnet: Vertragsbestätigung, Willkommensschreiben, Abschlagsplan; sonst false",
+      "true, wenn der genannte Betrag erst künftig fällig wird (Abschlag, Rate, Vorschreibung, Vorauszahlung) und das Dokument keine Leistung abrechnet: Vertragsbestätigung, Willkommensschreiben; sonst false",
     ),
   vertragsnummer: z
-    .string()
-    .nullable()
-    .default(null)
-    .describe("Vertrags-, Kunden-, Zähler- oder Geschäftsnummer, wenn der Beleg sie nennt; niemals die Rechnungsnummer, sonst null"),
+    .array(z.string())
+    .default([])
+    .describe(
+      "Liste aller Vertrags-, Kunden-, Zähler- und Geschäftsnummern, die das Dokument nennt, jede so, wie sie gedruckt steht; die Rechnungsnummer gehört nicht hinein; nennt das Dokument keine, bleibt die Liste leer",
+    ),
 };
+
+/** Hinweis am Beleg, wenn ein Schreiben eine Rechnungsnummer trägt, aber nichts abrechnet (#3011) */
+export const ABSCHLAG_HINWEIS = "Angekündigter Abschlag, keine abgerechnete Leistung.";
 
 /** Nur diese Angaben braucht die Entscheidung; ältere Antworten ohne die Felder gelten als Beleg */
 type Angaben = {
   keinBeleg?: boolean;
   kuenftigeForderung?: boolean;
-  vertragsnummer?: string | null;
+  /** Liste seit #3011; ältere Antworten trugen eine einzelne Nummer als Zeichenkette */
+  vertragsnummer?: readonly string[] | string | null;
   rechnungsnummer?: string | null;
 };
 
 /** Trennung weg: dieselbe Nummer wird auf dem Beleg in Gruppen gedruckt, mal mit Punkt, mal mit Bindestrich */
-const nurZeichen = (nummer: string | null | undefined) => (nummer ?? "").replace(/[\s./·-]/g, "");
+const nurZeichen = (nummer: string) => nummer.replace(/[\s./·-]/g, "");
+
+/** Alle Nummern der Antwort, auch die einzelne einer älteren Antwort (#3011: Liste aller Vertrags-, Kunden- und Zählernummern) */
+const nummernAus = (feld: Angaben["vertragsnummer"]) =>
+  (typeof feld === "string" ? [feld] : (feld ?? [])).map((nummer) => nurZeichen(nummer ?? "")).filter((nummer) => nummer !== "");
 
 /**
- * Beleg oder nicht, und welche Nummer als Rechnungsnummer bleibt (#3007). Eine künftige Forderung ohne abgerechnete
+ * Beleg oder nicht, und welche Nummer als Rechnungsnummer bleibt (#3007, #3011). Eine künftige Forderung ohne abgerechnete
  * Leistung ist kein Beleg, solange das Dokument keine eigene Rechnungsnummer trägt; eine Abschlagsrechnung rechnet ab
- * und bleibt eine. Steht dieselbe Nummer als Rechnungs- und als Vertragsnummer in der Antwort, ist es die Vertrags-
- * oder Kundennummer und keine eigene Rechnungsnummer; sie fällt weg, sobald das Dokument kein Beleg ist — einem echten
- * Beleg die Nummer zu nehmen brächte die Dublettenwarnung zum Schweigen.
+ * und bleibt eine. Steht die gelesene Nummer in der Liste der Vertrags-, Kunden- und Zählernummern, ist sie keine
+ * Rechnungsnummer: verglichen wird die ganze Nummer, nicht ihr Anfang. Sie fällt weg, sobald das Dokument kein Beleg
+ * ist — einem echten Beleg die Nummer zu nehmen brächte die Dublettenwarnung zum Schweigen. Ein Beleg, der eine
+ * Rechnungsnummer trägt und trotzdem nichts abrechnet, bekommt den Hinweis `angekuendigterAbschlag` (#3011).
  */
-export function belegEinordnung(extraction: Angaben): { keinBeleg: boolean; rechnungsnummer: string } {
+export function belegEinordnung(extraction: Angaben): {
+  keinBeleg: boolean;
+  rechnungsnummer: string;
+  /** Das Schreiben trägt eine Rechnungsnummer, rechnet aber nichts ab: Hinweis am Beleg (#3011) */
+  angekuendigterAbschlag: boolean;
+} {
   const rechnungsnummer = extraction.rechnungsnummer?.trim().slice(0, 100) ?? "";
-  const vertragsnummer = nurZeichen(extraction.vertragsnummer);
-  const nurVertragsnummer = rechnungsnummer !== "" && vertragsnummer !== "" && nurZeichen(rechnungsnummer) === vertragsnummer;
+  const nurVertragsnummer = rechnungsnummer !== "" && nummernAus(extraction.vertragsnummer).includes(nurZeichen(rechnungsnummer));
   const ankuendigung = extraction.kuenftigeForderung === true && (rechnungsnummer === "" || nurVertragsnummer);
   const keinBeleg = extraction.keinBeleg === true || ankuendigung;
   return {
     keinBeleg,
     rechnungsnummer: nurVertragsnummer && keinBeleg ? "" : rechnungsnummer,
+    // Eine angekündigte Zahlung mit eigener Rechnungsnummer bleibt ein Beleg, der Nutzer entscheidet
+    angekuendigterAbschlag: extraction.kuenftigeForderung === true && !keinBeleg,
   };
 }

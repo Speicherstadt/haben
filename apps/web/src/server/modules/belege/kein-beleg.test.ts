@@ -117,7 +117,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
         brutto: "59.50",
         betraege: [{ steuersatz: "19" as const, netto: "50.00", steuer: "9.50" }],
         rechnungsnummer: "731 908 244 660 417 28",
-        vertragsnummer: "73190824466041728",
+        vertragsnummer: ["73190824466041728"],
       },
       "vertragsbestaetigung.jpg",
     );
@@ -137,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     await firma();
     // Derselbe angekündigte Betrag, aber als Rechnung mit Nummer, Datum und Leistung: die wird gebucht
     const abschlag = await hochladen(
-      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "2026-0815", vertragsnummer: "731 908 244" },
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "2026-0815", vertragsnummer: ["731 908 244"] },
       "abschlagsrechnung.jpg",
     );
 
@@ -152,13 +152,29 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     // Die gedruckte Nummer beginnt mit der Vertragsnummer und ist doch nicht zeichengleich: bei Versorgern ist eine
     // Nummer mit diesem Anfang oft die echte Rechnungsnummer, deshalb entscheidet allein die zeichengleiche Nummer
     const fremd = await hochladen(
-      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088 2026", vertragsnummer: "042 771 088" },
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088 2026", vertragsnummer: ["042 771 088"] },
       "fremde-nummer.jpg",
     );
 
     expect(fremd.keinBeleg).toBe(false);
     expect(fremd.rechnungsnummer).toBe("042 771 088 2026");
     expect(fremd.brutto).toBe(11_900);
+  });
+
+  it("ein Anschreiben mit eigener Rechnungsnummer bleibt ein Beleg, der Hinweis nennt den angekündigten Abschlag (#3011)", async () => {
+    await firma();
+    // Die Nummer steht als Rechnungsnummer auf dem Schreiben, nicht als Kunden- oder Zählernummer: also ein Beleg; der
+    // Hinweis sagt, dass das Schreiben nichts abrechnet, der Nutzer entscheidet über den Betrag
+    const ankuendigung = await hochladen(
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "2026-0815", vertragsnummer: ["042 771 088"] },
+      "ankuendigung.jpg",
+    );
+
+    expect(ankuendigung.hinweis).toBe("Angekündigter Abschlag, keine abgerechnete Leistung.");
+    expect(ankuendigung.keinBeleg).toBe(false);
+    expect(ankuendigung.rechnungsnummer).toBe("2026-0815");
+    expect(ankuendigung.brutto).toBe(11_900);
+    expect(ankuendigung.kategorien).toEqual(["edv"]);
   });
 
   it("der Mietvertrag ohne jeden Betrag bleibt kein Beleg (#3007, Gegenprobe)", async () => {
