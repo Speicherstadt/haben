@@ -1,12 +1,12 @@
 import { flaecheMoeglich, formatEuro, PRIVATENTNAHME } from "@haben/core";
 import type { Betragszeile } from "../lib/betragszeile.ts";
-import { satzVergeben, zeilenKategorie } from "../lib/dauerbeleg.ts";
+import { satzVergeben } from "../lib/dauerbeleg.ts";
 import { entnahmeAusFlaeche, flaecheAendern, LEERE_FLAECHE } from "../lib/flaeche.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import type { SteuerNachweis } from "./DauerbelegDokument.tsx";
 import { DauerbelegFlaeche, flaecheMenuePunkt } from "./DauerbelegFlaeche.tsx";
-import { type DauerbelegState, type Fehler, RATES, type Rate } from "./DauerbelegTeile.tsx";
+import { type Fehler, RATES, type Rate } from "./DauerbelegTeile.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
@@ -25,11 +25,8 @@ import { Select } from "./Select.tsx";
 export const positionenStep = (px: number) => (px >= 720 ? "breit" : "schmal");
 
 export function DauerbelegPositionen(props: {
-  v: DauerbelegState;
   error: Fehler;
   categories: { value: string; label: string }[];
-  /** Kategorie, mit der die Vorlage geladen wurde: Eine Zeile, die sie trägt, folgt einem Wechsel (#2875) */
-  geladen: string;
   amounts: Betragszeile[];
   /** Netto und Steuer je Zeile in Cent, wie eingegeben: daraus folgt die Entnahme an einer Fläche */
   parsed: readonly { net: number; tax: number }[];
@@ -37,15 +34,13 @@ export function DauerbelegPositionen(props: {
   sums: { net: number; tax: number; gross: number };
   updateAmount: (key: number, patch: Partial<Omit<Betragszeile, "key">>) => void;
   removeAmount: (key: number) => void;
-  /** Eine Zeile mit einem Satz, den ihre Kategorie noch nicht trägt (#2816) */
-  addRate: (kategorie: string) => void;
+  /** Eine Position mit Kategorie und freiem Satz der letzten (#2816, #2274) */
+  addRate: () => void;
   addFlaeche: (key: number) => void;
 }) {
-  const { v, error, geladen, amounts, nachweis, sums, addRate } = props;
+  const { error, amounts, nachweis, sums, addRate } = props;
   // Eine Entnahme mit Fläche steht als Unterzeile unter ihrer Position (#2812), nicht als eigene Position
   const sichtbar = amounts.filter((a) => !unterzeile(a));
-  // Die Kategorie der Vorlage hat noch einen freien Satz: nur dann lässt sich eine Position hinzufügen (#2816)
-  const satzFrei = RATES.some((r) => !satzVergeben(amounts, { gewaehlt: v.category, geladen }, r));
   // Breite der Liste statt Size-Container (#2611): breit stehen Kategorie, Satz und Beträge in einer Reihe
   const liste = useWidthStep(positionenStep);
   return (
@@ -55,28 +50,21 @@ export function DauerbelegPositionen(props: {
         {sichtbar.map((a, nr) => (
           <Position key={a.key} {...props} a={a} nummer={nr + 1} letzte={nr === sichtbar.length - 1} einzige={sichtbar.length === 1} />
         ))}
-        {satzFrei ? (
-          <div className="actions positionen-aktionen">
-            <button
-              type="button"
-              className="btn"
-              onClick={(event) => {
-                const liste = event.currentTarget.closest(".dauerbeleg-positionen");
-                addRate(v.category);
-                // Der Knopf kann mit dem letzten freien Satz verschwinden: Der Fokus geht in die neue Position
-                requestAnimationFrame(() => [...(liste?.querySelectorAll<HTMLElement>(".position-row .dauerbeleg-kategorie input") ?? [])].at(-1)?.focus());
-              }}
-            >
-              <Icon name="plus" size={16} />
-              Position hinzufügen
-            </button>
-          </div>
-        ) : (
-          // Kein loser Text in `.actions` (DESIGN.md, Gesperrte Knöpfe): Der Satz steht an der Stelle der Knopfzeile
-          <p className="small muted positionen-aktionen" style={{ margin: 0 }}>
-            Jeder Steuersatz steht je Kategorie einmal.
-          </p>
-        )}
+        <div className="actions positionen-aktionen">
+          <button
+            type="button"
+            className="btn"
+            onClick={(event) => {
+              const liste = event.currentTarget.closest(".dauerbeleg-positionen");
+              addRate();
+              // Der Fokus geht in die neue Position, als Erstes in ihre Kategorie
+              requestAnimationFrame(() => [...(liste?.querySelectorAll<HTMLElement>(".position-row .dauerbeleg-kategorie input") ?? [])].at(-1)?.focus());
+            }}
+          >
+            <Icon name="plus" size={16} />
+            Position hinzufügen
+          </button>
+        </div>
       </div>
       <table className="summen-tabelle dauerbeleg-summen">
         <caption className="visually-hidden">Summe je Beleg</caption>
@@ -103,24 +91,23 @@ export function DauerbelegPositionen(props: {
 }
 
 /** Sätze, die eine Position anbietet: je Kategorie einmal, eine Position in einer anderen darf denselben tragen (#2816) */
-export function satzAuswahl(amounts: readonly Betragszeile[], vorlage: { gewaehlt: string; geladen: string }, i: number) {
+export function satzAuswahl(amounts: readonly Betragszeile[], i: number) {
   const a = amounts[i]!;
-  const eigene = zeilenKategorie(a.category, vorlage);
-  return RATES.filter((r) => r === a.taxRate || !satzVergeben(amounts, vorlage, r, eigene, i)).map((r) => ({ value: String(r), label: `${r / 100} %` }));
+  return RATES.filter((r) => r === a.taxRate || !a.category || !satzVergeben(amounts, r, a.category, i)).map((r) => ({
+    value: String(r),
+    label: `${r / 100} %`,
+  }));
 }
 
 /** Eine Entnahme mit Fläche hängt an ihrer Position (#2812) */
 const unterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey != null;
 
 function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betragszeile; nummer: number; letzte: boolean; einzige: boolean }) {
-  const { v, error, categories, geladen, amounts, parsed, nachweis, updateAmount, removeAmount, addFlaeche, a, nummer, letzte, einzige } = props;
+  const { error, categories, amounts, parsed, nachweis, updateAmount, removeAmount, addFlaeche, a, nummer, letzte, einzige } = props;
   const taxShown = nachweis === "ausweis";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
-  const vorlage = { gewaehlt: v.category, geladen };
-  // Ohne eigene Kategorie gilt die der Vorlage, eine Zeile mit der geladenen folgt ihrem Wechsel; die Auswahl zeigt, was gebucht
-  // wird (#2816, #2875)
-  const eigene = zeilenKategorie(a.category, vorlage);
+  const eigene = a.category ?? "";
   const anteile = amounts.filter((x) => unterzeile(x) && a.zeilenKey !== undefined && x.parentKey === a.zeilenKey);
   // Eine Entnahme unter der Position, auch eine nach Prozent aus #1975: Sie wird zur Zeile nach Fläche, nicht verdoppelt
   const entnahmeDa = amounts.some((x) => a.zeilenKey !== undefined && x.category === PRIVATENTNAHME && x.parentKey === a.zeilenKey);
@@ -182,7 +169,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
               {...control}
               label={`Steuersatz Position ${nummer}`}
               value={String(a.taxRate)}
-              options={satzAuswahl(amounts, vorlage, amounts.indexOf(a))}
+              options={satzAuswahl(amounts, amounts.indexOf(a))}
               onChange={(satz) => updateAmount(a.key, { taxRate: Number(satz) as Rate })}
             />
           )}

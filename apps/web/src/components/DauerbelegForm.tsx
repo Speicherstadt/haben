@@ -34,7 +34,6 @@ import {
   satzSchonDarueber,
   satzVergeben,
   zeilenAusVorlage,
-  zeilenKategorie,
 } from "../lib/dauerbeleg.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
@@ -51,14 +50,13 @@ export interface DauerbelegValues {
   supplierUstId: string;
   supplierContactId: string | null;
   reference: string;
-  category: string;
   payment: "bank" | "privat" | "kasse";
   /** Positionen der Vorlage (#1975): Kategorie, Beschreibung, Schlüssel und an einer Entnahme der Verweis auf ihre Zeile */
   amounts: {
     taxRate: Rate;
     net: number;
     tax: number;
-    category?: string | null;
+    category: string;
     description?: string;
     key?: string;
     parentKey?: string | null;
@@ -145,7 +143,7 @@ export function DauerbelegForm({
   // Eine Fläche an der Entnahme teilt ihren Betrag (#2812): die Entnahme folgt dem Satz, die Position behält den Rest
   const sums = dauerbelegSummen(flaechenBetraege(parsed, amounts).betraege);
   const ungueltig = parsed.some((a, i) => amounts[i]!.flaeche === undefined && !a.valid);
-  const fehler = dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile, initial.category);
+  const fehler = dauerbelegErrors(v, amounts, nachweis, ungueltig, sums.gross, isNew && !hasFile);
   const { form, error, check } = useSubmitCheck(fehler);
   const abschnitte = useAbschnitte({ ids: DAUERBELEG_ABSCHNITT_ID, felder: DAUERBELEG_FELDER, formId: DAUERBELEG_FORM_ID, busy, runAction: run });
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -164,10 +162,9 @@ export function DauerbelegForm({
       supplierName: v.supplierName.trim(),
       supplierUstId: v.supplierUstId.trim(),
       reference: v.reference.trim(),
-      // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975). Wechselt die Kategorie, ziehen die Zeilen mit,
-      // die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme) bleibt. Eine Fläche teilt
-      // ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
-      amounts: formularBetraege(parsed, amounts, { gewaehlt: v.category, geladen: initial.category }),
+      // Jede Zeile trägt ihre Kategorie und ist damit eine Position (#1975, #355); die Prüfung oben verlangt sie. Eine
+      // Fläche teilt ihre Position und schreibt die Entnahme als eigene Zeile (#2812).
+      amounts: formularBetraege(parsed, amounts),
       taxShown: nachweis === "ausweis",
       kleinbetrag: nachweis === "kleinbetrag",
       endDate: v.endDate || null,
@@ -188,7 +185,6 @@ export function DauerbelegForm({
             set={set}
             error={error}
             suppliers={suppliers}
-            categories={categories}
             rechtsform={rechtsform}
             pickSupplier={pickSupplier}
             onCreateSupplier={setNewSupplierName}
@@ -196,10 +192,8 @@ export function DauerbelegForm({
           />
           <DauerbelegTermine v={v} set={set} error={error} isNew={isNew} onTerminUngueltig={setTerminUngueltig} onEndeUngueltig={setEndeUngueltig} />
           <DauerbelegPositionen
-            v={v}
             error={error}
             categories={categories}
-            geladen={initial.category}
             amounts={amounts}
             parsed={parsed}
             nachweis={nachweis}
@@ -248,10 +242,7 @@ function dauerbelegState({ amounts: _amounts, taxShown: _taxShown, kleinbetrag: 
   return { ...values, endDate: values.endDate ?? "", dueDays: String(values.dueDays) };
 }
 
-/**
- * Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt. `geladen` ist die Kategorie, mit der die Vorlage
- * geladen wurde: Eine Fläche gilt nur an einer Position, deren gespeicherte Kategorie Miete oder häusliches Arbeitszimmer ist (#2875).
- */
+/** Fehler je Feld für die Prüfung beim Speichern; null, wo alles stimmt */
 export function dauerbelegErrors(
   v: DauerbelegState,
   amounts: Betragszeile[],
@@ -259,22 +250,14 @@ export function dauerbelegErrors(
   ungueltig: boolean,
   gross: number,
   fileMissing: boolean,
-  geladen: string,
 ): Record<string, string | null> {
   const BETRAG = amountError("den Betrag", 85_000);
   const taxShown = nachweis === "ausweis";
   const nurBrutto = nachweis === "kleinbetrag";
   const kein = (text: string) => parseEuro(text) === null || parseEuro(text)! < 0;
-  const vorlage = { gewaehlt: v.category, geladen };
-  /**
-   * Kategorie, nach der eine Unterzeile an ihrer Position hängt: ohne eigene die der Vorlage, und eine Zeile mit der geladenen
-   * folgt einem Wechsel (#2875). Dieselbe Regel wie beim Speichern (`zeilenKategorie`), sonst stünde der Fehler erst nach dem
-   * Speichern und an der ausgeblendeten Entnahme.
-   */
-  const kategorieVon = (zeile: Betragszeile) => {
-    const ausgang = zeile.parentKey ? amounts.find((z) => z.zeilenKey === zeile.parentKey) : undefined;
-    return ausgang ? zeilenKategorie(ausgang.category, vorlage) : v.category;
-  };
+  // Eine Fläche hängt an der Kategorie ihrer Position (#2875): Der Hinweis steht an der sichtbaren Position, nicht erst nach
+  // dem Speichern an der ausgeblendeten Entnahme
+  const kategorieVon = (zeile: Betragszeile) => amounts.find((z) => z.zeilenKey === zeile.parentKey)?.category ?? "";
   return {
     ...Object.fromEntries(
       amounts.flatMap((a, i) => [
@@ -282,12 +265,13 @@ export function dauerbelegErrors(
         ...(a.flaeche
           ? [[`flaeche-${a.key}`, flaecheZeileFehler(kategorieVon(a), a.flaeche)]]
           : [
+              [`kategorie-${a.key}`, a.category ? null : "Wähle die Kategorie."],
               [`netto-${a.key}`, !nurBrutto && kein(a.net) ? BETRAG : null],
               [`steuer-${a.key}`, taxShown && kein(a.tax) ? BETRAG : null],
               // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
               [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
             ]),
-        [`satz-${a.key}`, satzSchonDarueber(amounts, i, vorlage) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
+        [`satz-${a.key}`, satzSchonDarueber(amounts, i) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
       ]),
     ),
     summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Termin muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
@@ -298,7 +282,6 @@ export function dauerbelegErrors(
         : v.supplierName.trim().length > LIEFERANT_MAX
           ? `Der Name hat höchstens ${LIEFERANT_MAX} Zeichen.`
           : null,
-    category: v.category === "" ? "Wähle die Kategorie." : null,
     nextDate: v.nextDate ? null : "Wähle den Tag des ersten Belegs.",
     endDate: v.endDate && v.endDate < v.nextDate ? "Wähle einen Tag ab dem ersten Beleg." : null,
     due: gueltigesZahlungsziel(v.dueDays) ? null : "Trag ganze Tage von 0 bis 120 ein.",
@@ -357,10 +340,17 @@ function useBetraege(initial: DauerbelegValues) {
     });
   }
 
-  function addRate(kategorie: string) {
-    // Der neue Satz muss in die Kategorie der Vorlage passen: Dort landet die neue Zeile (#2816)
-    const rate = RATES.find((r) => !satzVergeben(amounts, { gewaehlt: kategorie, geladen: initial.category }, r));
-    if (rate !== undefined) setAmounts((prev) => [...prev, { ...betragszeileAus(nextKey++, rate, 0, 0, true, false), zeilenKey: crypto.randomUUID() }]);
+  /**
+   * Eine Position mit der Kategorie der letzten und deren erstem freien Satz, wie am Beleg (#2274). Ist dort jeder Satz
+   * vergeben, kommt sie ohne Kategorie: Gewählt wird sie dann an der Position, der doppelte Satz meldet sich am Feld.
+   */
+  function addRate() {
+    setAmounts((prev) => {
+      const kategorie = prev.findLast((z) => !(z.flaeche && z.parentKey))?.category ?? null;
+      const frei = kategorie ? RATES.find((r) => !satzVergeben(prev, r, kategorie)) : undefined;
+      const zeile = betragszeileAus(nextKey++, frei ?? 1900, 0, 0, true, false);
+      return [...prev, { ...zeile, category: frei === undefined ? null : kategorie, zeilenKey: crypto.randomUUID() }];
+    });
   }
 
   /**

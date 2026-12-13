@@ -26,7 +26,6 @@ describe("Dauerbelege: Positionen (#1975)", () => {
   it("Zeilen mit eigener Kategorie sind die Positionen, die der Beleg bekommt", () => {
     expect(
       dauerbelegPositionen({
-        category: "telefon",
         amounts: [
           { taxRate: 1900, net: 4_000, tax: 760, category: "telefon", description: "Telefon" },
           { taxRate: 1900, net: 1_000, tax: 190, category: "privatentnahme", description: "25 % privat" },
@@ -41,7 +40,6 @@ describe("Dauerbelege: Positionen (#1975)", () => {
   it("ohne Betrag: ein Satz ohne Betrag und eine leere Entnahme fallen weg, die Zeile, auf die eine Entnahme verweist, bleibt", () => {
     expect(
       dauerbelegPositionen({
-        category: "telefon",
         amounts: [
           { taxRate: 1900, net: 0, tax: 0, category: "telefon", key: "k1" },
           { taxRate: 1900, net: 1_000, tax: 190, category: "privatentnahme", key: "k2", parentKey: "k1" },
@@ -60,7 +58,7 @@ describe("Dauerbelege: Positionen (#1975)", () => {
   it("eine Zeile ohne Betrag ohne Verweis fällt weg, auch neben einer Zeile mit Betrag desselben Satzes (wie bisher der Lauf)", () => {
     // Sonst bekäme der Beleg eine Position ohne Betrag und ließe sich nicht buchen („Jede Zeile der Aufteilung braucht einen Nettobetrag“)
     const positionen = (amounts: Parameters<typeof dauerbelegPositionen>[0]["amounts"]) =>
-      dauerbelegPositionen({ category: "telefon", amounts }).map((p) => [p.category, p.net, p.tax]);
+      dauerbelegPositionen({ amounts }).map((p) => [p.category, p.net, p.tax]);
     expect(
       positionen([
         { taxRate: 1900, net: 10_000, tax: 1_900, category: "telefon", description: "Telefon" },
@@ -75,16 +73,15 @@ describe("Dauerbelege: Positionen (#1975)", () => {
     ).toEqual([["privatentnahme", 1_000, 190]]);
   });
 
-  it("eine Zeile ohne eigene Kategorie trägt die der Vorlage, auch mit category null", () => {
-    expect(dauerbelegPositionen({ category: "internet", amounts: [{ taxRate: 1900, net: 100, tax: 19, category: null }] })[0]!.category).toBe("internet");
-  });
-
   it("eine Entnahmezeile braucht eine betriebliche Position, eine unbekannte Kategorie wird abgewiesen", () => {
-    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: true, kleinbetrag: false };
+    const vorlage = { nextDate: "2026-12-01", endDate: null, taxShown: true, kleinbetrag: false };
     expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 1_000, tax: 190, category: "privatentnahme" }] })).toContain(
       "Eine Entnahmezeile braucht mindestens eine betriebliche Position.",
     );
     expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 1_000, tax: 190, category: "anlage" }] })).toContain(
+      "Anlagegüter werden nicht als Dauerbeleg erfasst, sondern einzeln mit Abschreibung.",
+    );
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 1_000, tax: 190, category: "geschenkeNichtAbziehbar" }] })).toContain(
       "Eine Position der Vorlage hat eine Kategorie, die es als Dauerbeleg nicht gibt.",
     );
   });
@@ -95,13 +92,13 @@ describe("Dauerbelege: Positionen (#1975)", () => {
       { category: "telefon" as const, taxRate: 1900 as const, net: 2689, tax: 510 },
       { category: "privatentnahme" as const, taxRate: 1900 as const, net: 672, tax: 128 },
     ];
-    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    const vorlage = { nextDate: "2026-12-01", endDate: null, taxShown: false, kleinbetrag: true };
     expect(dauerbelegProbleme({ ...vorlage, amounts })).toEqual([]);
-    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 3_362, tax: 637 }] })).toEqual([KLEINBETRAG_AUFTEILUNG]);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 3_362, tax: 637, category: "telefon" }] })).toEqual([KLEINBETRAG_AUFTEILUNG]);
   });
 
   it("Kleinbetragsrechnung: je Zeile aufgeteilt geht auch, wie vor der Umstellung (Formular nach einer Änderung, Zeilen mit eigener Kategorie)", () => {
-    const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: false, kleinbetrag: true };
+    const vorlage = { nextDate: "2026-12-01", endDate: null, taxShown: false, kleinbetrag: true };
     const zeile = (net: number, tax: number, category: "telefon" | "privatentnahme") => ({ taxRate: 1900 as const, net, tax, category });
     // 31,99 € und 8,00 € je für sich: 5,11 € + 1,28 € = 6,39 €, der Satz zusammen (39,99 €) ergäbe 6,38 €
     expect(dauerbelegProbleme({ ...vorlage, amounts: [zeile(2_688, 511, "telefon"), zeile(672, 128, "privatentnahme")] })).toEqual([]);
@@ -111,7 +108,7 @@ describe("Dauerbelege: Positionen (#1975)", () => {
 });
 
 describe("Dauerbelege: Verweis des Privatanteils in der Vorlage (#1975)", () => {
-  const vorlage = { nextDate: "2026-12-01", endDate: null, category: "telefon", taxShown: true, kleinbetrag: false };
+  const vorlage = { nextDate: "2026-12-01", endDate: null, taxShown: true, kleinbetrag: false };
   const telefon = { taxRate: 1900 as const, net: 3_000, tax: 570, category: "telefon" as const, key: "a" };
   const entnahme = { taxRate: 1900 as const, net: 1_000, tax: 190, category: "privatentnahme" as const, key: "b", parentKey: "a" };
 
@@ -139,7 +136,7 @@ describe("Dauerbelege: Verweis des Privatanteils in der Vorlage (#1975)", () => 
   it("ohne Verweis bleibt eine Entnahme gültig; der Lauf setzt dann keinen Platz", () => {
     const ohne = { ...entnahme, parentKey: undefined };
     expect(dauerbelegProbleme({ ...vorlage, amounts: [telefon, ohne] })).toEqual([]);
-    expect(dauerbelegPositionen({ category: "telefon", amounts: [telefon, ohne] }).map((p) => p.parentId)).toEqual([undefined, undefined]);
+    expect(dauerbelegPositionen({ amounts: [telefon, ohne] }).map((p) => p.parentId)).toEqual([undefined, undefined]);
   });
 });
 
@@ -230,8 +227,7 @@ describe("Dauerbelege: Prüfung der Vorlage", () => {
   const vorlage = {
     nextDate: "2026-12-01",
     endDate: null,
-    category: "sonstiges",
-    amounts: [{ taxRate: 1900, net: 100000, tax: 19000 }],
+    amounts: [{ taxRate: 1900 as const, net: 100000, tax: 19000, category: "telefon" as const }],
     taxShown: true,
     kleinbetrag: false,
   };
@@ -239,23 +235,23 @@ describe("Dauerbelege: Prüfung der Vorlage", () => {
   it("Kleinbetragsrechnung (#1101): Endbetrag mit Steuersatz bis 250 € je Termin, Haben teilt ihn auf (§ 33, § 35 Abs. 1 UStDV)", () => {
     const klein = { ...vorlage, taxShown: false, kleinbetrag: true };
     // 11,90 € zu 19 % → 10,00 € + 1,90 €
-    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 1000, tax: 190 }] })).toEqual([]);
+    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 1000, tax: 190, category: "telefon" }] })).toEqual([]);
     // Genau 250,00 € brutto ist erlaubt, ein Cent mehr nicht; die Grenze gilt für den Termin, über alle Sätze
-    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 21008, tax: 3992 }] })).toEqual([]);
-    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 21009, tax: 3992 }] })).toEqual([KLEINBETRAG_HINWEIS]);
+    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 21008, tax: 3992, category: "telefon" }] })).toEqual([]);
+    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 21009, tax: 3992, category: "telefon" }] })).toEqual([KLEINBETRAG_HINWEIS]);
     expect(
       dauerbelegProbleme({
         ...klein,
         amounts: [
-          { taxRate: 1900, net: 16807, tax: 3193 },
-          { taxRate: 700, net: 4674, tax: 327 },
+          { taxRate: 1900, net: 16807, tax: 3193, category: "telefon" },
+          { taxRate: 700, net: 4674, tax: 327, category: "telefon" },
         ],
       }),
     ).toEqual([KLEINBETRAG_HINWEIS]);
     // Netto und Steuer müssen die Aufteilung des Endbetrags sein, nicht frei gewählt
-    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 1100, tax: 90 }] })).toEqual([KLEINBETRAG_AUFTEILUNG]);
+    expect(dauerbelegProbleme({ ...klein, amounts: [{ taxRate: 1900, net: 1100, tax: 90, category: "telefon" }] })).toEqual([KLEINBETRAG_AUFTEILUNG]);
     // Nur eins von beidem: Steuerausweis oder Kleinbetragsrechnung
-    expect(dauerbelegProbleme({ ...klein, taxShown: true, amounts: [{ taxRate: 1900, net: 1000, tax: 190 }] })).toEqual([
+    expect(dauerbelegProbleme({ ...klein, taxShown: true, amounts: [{ taxRate: 1900, net: 1000, tax: 190, category: "telefon" }] })).toEqual([
       "Entweder weist das Dokument die Steuer aus, oder es ist eine Kleinbetragsrechnung.",
     ]);
   });
@@ -264,20 +260,20 @@ describe("Dauerbelege: Prüfung der Vorlage", () => {
     expect(dauerbelegProbleme(vorlage)).toEqual([]);
     expect(dauerbelegProbleme({ ...vorlage, taxShown: false })).toEqual([VORSTEUER_HINWEIS]);
     // Ohne Steuerausweis mit 0 %: in Ordnung (Wohnraummiete, Versicherung)
-    expect(dauerbelegProbleme({ ...vorlage, taxShown: false, amounts: [{ taxRate: 0, net: 85000, tax: 0 }] })).toEqual([]);
+    expect(dauerbelegProbleme({ ...vorlage, taxShown: false, amounts: [{ taxRate: 0, net: 85000, tax: 0, category: "telefon" }] })).toEqual([]);
   });
 
   it("Ende vor dem Termin, Anlagegut, leere Beträge, Gutschrift, Satz doppelt", () => {
     expect(dauerbelegProbleme({ ...vorlage, endDate: "2026-11-30" })).toContain("Das Ende liegt vor dem nächsten Termin.");
-    expect(dauerbelegProbleme({ ...vorlage, category: "anlage" })[0]).toMatch(/Anlagegüter/);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: 100, tax: 19, category: "anlage" }] })[0]).toMatch(/Anlagegüter/);
     expect(dauerbelegProbleme({ ...vorlage, amounts: [] })).toContain("Beträge fehlen.");
-    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: -100, tax: -19 }] })[0]).toMatch(/Gutschriften/);
+    expect(dauerbelegProbleme({ ...vorlage, amounts: [{ taxRate: 1900, net: -100, tax: -19, category: "telefon" }] })[0]).toMatch(/Gutschriften/);
     expect(
       dauerbelegProbleme({
         ...vorlage,
         amounts: [
-          { taxRate: 1900, net: 1, tax: 0 },
-          { taxRate: 1900, net: 2, tax: 0 },
+          { taxRate: 1900, net: 1, tax: 0, category: "telefon" },
+          { taxRate: 1900, net: 2, tax: 0, category: "telefon" },
         ],
       }),
     ).toContain("Jeder Steuersatz nur einmal je Kategorie.");
@@ -296,8 +292,8 @@ describe("Dauerbelege: Prüfung der Vorlage", () => {
   it("Summen", () => {
     expect(
       dauerbelegSummen([
-        { taxRate: 1900, net: 100000, tax: 19000 },
-        { taxRate: 0, net: 5000, tax: 0 },
+        { taxRate: 1900, net: 100000, tax: 19000, category: "telefon" },
+        { taxRate: 0, net: 5000, tax: 0, category: "telefon" },
       ]),
     ).toEqual({ net: 105000, tax: 19000, gross: 124000 });
   });
@@ -318,7 +314,7 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
   };
 
   it("der Lauf gibt die Fläche mit der Position an den Beleg", () => {
-    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, entnahme] })).toEqual([
+    expect(dauerbelegPositionen({ amounts: [miete, entnahme] })).toEqual([
       { category: "miete", description: "Miete betrieblich", taxRate: 1900, net: 18_370, tax: 3_490 },
       {
         category: "privatentnahme",
@@ -334,7 +330,7 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
 
   it("ohne Fläche bleibt die Zeile, wie sie war", () => {
     const ohne = { ...entnahme, allocation: undefined };
-    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, ohne] })[1]).toEqual({
+    expect(dauerbelegPositionen({ amounts: [miete, ohne] })[1]).toEqual({
       category: "privatentnahme",
       description: "",
       taxRate: 1900,
@@ -345,7 +341,7 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
   });
 
   it("eine Fläche gibt es nur an einer Entnahme unter Miete", () => {
-    const vorlage = { nextDate: "2026-09-01", endDate: null, category: "miete", taxShown: true, kleinbetrag: false };
+    const vorlage = { nextDate: "2026-09-01", endDate: null, taxShown: true, kleinbetrag: false };
     expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, entnahme] })).toEqual([]);
     expect(dauerbelegProbleme({ ...vorlage, amounts: [{ ...miete, allocation: flaeche }, entnahme] })).toContain(
       "Position 1: Eine Fläche gibt es nur an einem Privatanteil",
@@ -356,10 +352,10 @@ describe("Fläche an der Position der Vorlage (#2812)", () => {
   });
 
   it("auch eine Zeile ohne Betrag wird geprüft, obwohl der Lauf sie weglässt (#2812)", () => {
-    const vorlage = { nextDate: "2026-09-01", endDate: null, category: "miete", taxShown: true, kleinbetrag: false };
+    const vorlage = { nextDate: "2026-09-01", endDate: null, taxShown: true, kleinbetrag: false };
     // Eine Telefonzeile zu 0,00 € mit Fläche: Der Lauf nimmt sie nicht mit, gespeichert würde die ungültige Fläche trotzdem
     const leer = { taxRate: 700 as const, net: 0, tax: 0, category: "telefon" as const, key: "c", allocation: flaeche };
-    expect(dauerbelegPositionen({ category: "miete", amounts: [miete, leer] }).map((p) => p.net)).toEqual([18_370]);
+    expect(dauerbelegPositionen({ amounts: [miete, leer] }).map((p) => p.net)).toEqual([18_370]);
     expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, leer] })).toContain("Position 2: Eine Fläche gibt es nur an einem Privatanteil");
     // Ohne Fläche ist die Zeile ohne Betrag in Ordnung; sie fällt nur aus dem Beleg
     expect(dauerbelegProbleme({ ...vorlage, amounts: [miete, { ...leer, allocation: undefined }] })).toEqual([]);

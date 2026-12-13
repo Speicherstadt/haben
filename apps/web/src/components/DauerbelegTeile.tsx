@@ -1,6 +1,5 @@
 import { ownerLabels, RECURRENCE_KEYS, RECURRENCES, type Recurrence, type Rechtsform } from "@haben/core";
 import type { RefObject } from "react";
-import { CategoryCombobox } from "./CategoryCombobox.tsx";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
 import { type SteuerNachweis, SteuerNachweisFeld, VertragFeld } from "./DauerbelegDokument.tsx";
 import type { DauerbelegValues } from "./DauerbelegForm.tsx";
@@ -38,7 +37,6 @@ const bezahlungen = (rechtsform: Rechtsform) => [
 export function DauerbelegDaten(
   props: TeilProps & {
     suppliers: ContactChoice[];
-    categories: { value: string; label: string }[];
     rechtsform: Rechtsform;
     pickSupplier: (supplier: ContactChoice | null) => void;
     onCreateSupplier: (name: string) => void;
@@ -53,7 +51,7 @@ export function DauerbelegDaten(
     };
   },
 ) {
-  const { v, set, error, suppliers, categories, rechtsform, pickSupplier, onCreateSupplier, dokument } = props;
+  const { v, set, error, suppliers, rechtsform, pickSupplier, onCreateSupplier, dokument } = props;
   /** Wer den Namen von Hand ändert, meint einen anderen Lieferanten: die Verknüpfung fällt weg */
   const tippeName = (name: string) =>
     set({
@@ -92,9 +90,6 @@ export function DauerbelegDaten(
               onCreate={onCreateSupplier}
             />
           )}
-        </Field>
-        <Field label="Kategorie" error={error("category")} className="ek-halb" hint="Gilt für jede Position ohne eigene Kategorie.">
-          {(control) => <CategoryCombobox {...control} categories={categories} value={v.category} onChoose={(category) => set({ category })} required />}
         </Field>
         <Field label="Bezahlung" className="ek-halb">
           {(control) => (

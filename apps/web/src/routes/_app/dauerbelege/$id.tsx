@@ -38,7 +38,6 @@ function DauerbelegDetailPage() {
     supplierUstId: vorlage.supplierUstId,
     supplierContactId: vorlage.supplierContactId,
     reference: vorlage.reference,
-    category: vorlage.category,
     payment: vorlage.payment,
     amounts: vorlage.amounts.map((a) => ({ ...a, taxRate: a.taxRate as 1900 | 700 | 0 })),
     taxShown: vorlage.taxShown,

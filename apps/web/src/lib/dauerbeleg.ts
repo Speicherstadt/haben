@@ -40,52 +40,37 @@ export function dauerbelegPlatzhalter(termin: string): PlaceholderGroup[] {
 /** Eine Betragszeile einer Vorlage, wie das Formular sie speichert (#1975) */
 export type VorlagenBetrag = DauerbelegValues["amounts"][number];
 
-type VorlagenKategorie<Kategorie extends string = string> = { gewaehlt: Kategorie; geladen: string };
-
 /**
- * Die Kategorie, die eine Zeile der Vorlage beim Speichern trägt (#2816, #2875): Eine eigene Position bleibt; eine Zeile ohne
- * eigene Kategorie und eine, die noch die geladene Kategorie trägt, folgt der gewählten. Das Formular zeigt und prüft je Zeile
- * dieselbe Kategorie — sonst stünde an einer Zeile „Miete“, die als etwas anderes gespeichert würde, und eine Fläche dort ließe
- * sich nicht mehr speichern.
+ * Beträge einer Vorlage beim Speichern (#1975). Jede Zeile ist eine Position mit ihrer eigenen Kategorie (#355); eine
+ * Kategorie der ganzen Vorlage, der Zeilen folgten, gibt es nicht mehr. Schlüssel und Verweis einer Zeile gehen mit; passt
+ * ein Verweis nicht mehr (Zeile entfernt, anderer Satz, selbst keine Entnahme mehr), fällt er weg, denn maßgeblich ist der
+ * Betrag der Entnahme, nicht der Verweis. Eine Zeile ohne Kategorie lässt das Formular nicht speichern (`dauerbelegErrors`);
+ * käme sie doch an, wiese der Server sie ab.
  */
-export function zeilenKategorie<Kategorie extends string>(eigene: Kategorie | null | undefined, vorlage: VorlagenKategorie<Kategorie>): Kategorie {
-  return eigene === null || eigene === undefined || eigene === vorlage.geladen ? vorlage.gewaehlt : eigene;
-}
-
-/**
- * Beträge einer Vorlage beim Speichern (#1975). Jede Zeile ist eine Position mit Kategorie: Eine Zeile ohne eigene
- * Kategorie (neu angelegt oder „+ Steuersatz“) bekommt die Kategorie der Vorlage. Wechselt die Kategorie der Vorlage,
- * ziehen die Zeilen mit, die bisher nur die Kategorie der Vorlage trugen; eine eigene Position (etwa die Entnahme)
- * bleibt stehen. Ohne das zeigte die Vorlage die neue Kategorie, während jeder neue Beleg weiter auf das alte Konto buchte.
- * Schlüssel und Verweis einer Zeile gehen mit; passt ein Verweis nicht mehr (Zeile entfernt, anderer Satz, selbst keine
- * Entnahme mehr), fällt er weg, denn maßgeblich ist der Betrag der Entnahme, nicht der Verweis.
- */
-export function vorlagenBetraege<Kategorie extends string>(
+export function vorlagenBetraege(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
   zeilen: readonly {
-    category?: Kategorie | null;
+    category?: string | null;
     description?: string;
     zeilenKey?: string;
     parentKey?: string | null;
     allocation?: Allocation | null;
   }[],
-  vorlage: VorlagenKategorie<Kategorie>,
 ): {
   taxRate: VorlagenBetrag["taxRate"];
   net: number;
   tax: number;
-  category: Kategorie;
+  category: string;
   description: string;
   key?: string;
   parentKey?: string;
   allocation?: Allocation;
 }[] {
   const gespeichert = betraege.map((betrag, i) => {
-    const { category, description, zeilenKey, allocation } = zeilen[i] ?? {};
-    const eigene = category ?? null;
+    const { category, description, zeilenKey, allocation } = zeilen[i]!;
     return {
       ...betrag,
-      category: zeilenKategorie(eigene, vorlage),
+      category: category ?? "",
       description: description ?? "",
       ...(zeilenKey ? { key: zeilenKey } : {}),
       ...(allocation ? { allocation } : {}),
@@ -119,11 +104,11 @@ export function aendereVorlagenZeile(zeilen: readonly Betragszeile[], key: numbe
 
 /**
  * Ob es den Satz einer Zeile schon darüber gibt (#1975): je Kategorie einmal, wie der Server prüft (dauerbelegProbleme).
- * Neben einer Zeile darf eine Entnahme mit demselben Satz stehen. Eine Zeile ohne eigene Kategorie trägt die der Vorlage.
+ * Neben einer Zeile darf eine Entnahme mit demselben Satz stehen. Eine Zeile ohne Kategorie stößt sich an nichts.
  */
-export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null }[], i: number, vorlage: VorlagenKategorie): boolean {
+export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?: string | null }[], i: number): boolean {
   const zeile = zeilen[i]!;
-  return satzVergeben(zeilen.slice(0, i), vorlage, zeile.taxRate, zeilenKategorie(zeile.category, vorlage));
+  return zeile.category != null && satzVergeben(zeilen.slice(0, i), zeile.taxRate, zeile.category);
 }
 
 /**
@@ -133,13 +118,12 @@ export function satzSchonDarueber(zeilen: readonly { taxRate: number; category?:
  */
 export function satzVergeben(
   zeilen: readonly { taxRate: number; category?: string | null }[],
-  vorlage: VorlagenKategorie,
   rate: number,
-  kategorie = vorlage.gewaehlt,
+  kategorie: string,
   /** Platz der Zeile, die den Satz bekommen soll: Sie selbst zählt nicht */
   ausser = -1,
 ): boolean {
-  return zeilen.some((z, j) => j !== ausser && zeilenKategorie(z.category, vorlage) === kategorie && z.taxRate === rate);
+  return zeilen.some((z, j) => j !== ausser && z.category === kategorie && z.taxRate === rate);
 }
 
 /** Eine gespeicherte Zeile ohne Betrag, deren Satz eine andere Zeile mit Betrag trägt: Sie steht mit 0,00 da, nicht leer */
@@ -197,22 +181,20 @@ export function zeilenAusVorlage(amounts: readonly VorlagenBetrag[]): VorlagenBe
  * Was das Formular beim Speichern schickt (#2812): erst die Flächen teilen (flaechenBetraege), dann die Zeilen schreiben
  * (vorlagenBetraege). Beides zusammen ist die Runde, die eine geöffnete Vorlage unverändert überstehen muss.
  */
-export function formularBetraege<Kategorie extends string>(
+export function formularBetraege(
   betraege: readonly { taxRate: VorlagenBetrag["taxRate"]; net: number; tax: number }[],
   zeilen: readonly {
-    category?: Kategorie | null;
+    category?: string | null;
     description?: string;
     zeilenKey?: string;
     parentKey?: string | null;
     flaeche?: FlaecheText;
   }[],
-  vorlage: VorlagenKategorie<Kategorie>,
 ): VorlagenBetrag[] {
   const { betraege: geteilt, allocation } = flaechenBetraege(betraege, zeilen);
   return vorlagenBetraege(
     geteilt,
     zeilen.map((zeile, i) => ({ ...zeile, allocation: allocation[i] ?? null })),
-    vorlage,
   );
 }
 
@@ -258,4 +240,10 @@ export function naechsteTermine(
   const behalten = gespeichert !== null && v.nextDate === gespeichert.nextDate && recurrenceParts(gespeichert.recurrence).weeks === null;
   const anchorDay = behalten ? gespeichert.anchorDay : Number(v.nextDate.slice(8, 10));
   return vorschauTermine({ nextDate: v.nextDate, recurrence: v.recurrence, anchorDay, endDate: v.endDate || null }, anzahl);
+}
+
+/** Kategorien der Positionen, ohne den Privatanteil (#355): Die Vorlage selbst hat keine Kategorie mehr */
+export function kategorienDerVorlage(amounts: readonly { category: string }[], label: ReadonlyMap<string, string>): string {
+  const kategorien = [...new Set(amounts.map((a) => a.category).filter((k) => k !== PRIVATENTNAHME))];
+  return kategorien.map((k) => label.get(k) ?? k).join(", ");
 }

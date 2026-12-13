@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Betragszeile } from "../lib/betragszeile.ts";
 import { DauerbelegPositionen, positionenStep, satzAuswahl } from "./DauerbelegPositionen.tsx";
-import type { DauerbelegState } from "./DauerbelegTeile.tsx";
 
 // Die Kontaktauswahl des Formulars zieht die Server Functions und damit die Umgebungsprüfung nach; hier wird nichts davon
 // gebraucht, die Beträge stehen ohne Kontakte da
@@ -11,28 +10,13 @@ vi.mock("../server/functions/contacts.ts", () => ({ getContactDetail: vi.fn(), s
 vi.mock("../server/functions/bankverbindungen.ts", () => ({ getBankverbindungAuswahl: vi.fn() }));
 
 /*
- * Positionen im Dauerbeleg (#2816, #2812, #355): Jede Position trägt ihre eigene Kategorie, ohne eigene die der Vorlage.
+ * Positionen im Dauerbeleg (#2816, #2812, #355): Jede Position trägt ihre eigene Kategorie, die Vorlage selbst hat keine.
  * An einer Miete steht der Privatanteil nach Fläche als Unterzeile mit denselben Feldern wie am Beleg, die Entnahme folgt
  * dem Satz.
  */
 
 const MIETE = "aaaaaaaa-1111-4111-8111-111111111111";
 const ENTNAHME = "bbbbbbbb-2222-4222-8222-222222222222";
-
-const v: DauerbelegState = {
-  name: "Büromiete Hafenstraße",
-  supplierName: "Hafen Immobilien",
-  supplierUstId: "",
-  supplierContactId: null,
-  reference: "",
-  category: "miete",
-  payment: "bank",
-  note: "",
-  recurrence: "P1M",
-  nextDate: "2026-09-01",
-  endDate: "",
-  dueDays: "3",
-};
 
 const zeile = (patch: Partial<Betragszeile>): Betragszeile => ({
   key: 1,
@@ -42,20 +26,19 @@ const zeile = (patch: Partial<Betragszeile>): Betragszeile => ({
   gross: "1.190,00",
   taxTouched: false,
   basis: "net",
+  category: "miete",
   ...patch,
 });
 
-const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[], state: DauerbelegState = v, geladen = state.category) =>
+const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[]) =>
   renderToStaticMarkup(
     createElement(DauerbelegPositionen, {
-      v: state,
       error: () => undefined,
       categories: [
         { value: "miete", label: "Miete" },
         { value: "telefon", label: "Telefon" },
         { value: "internet", label: "Internet" },
       ],
-      geladen,
       amounts,
       parsed,
       nachweis: "ausweis" as const,
@@ -68,19 +51,16 @@ const render = (amounts: Betragszeile[], parsed: { net: number; tax: number }[],
   );
 
 describe("Positionen: Kategorie und Fläche je Position (#2816, #2812)", () => {
-  it("bietet nach dem Wechsel der Vorlage keinen bereits belegten Steuersatz an", () => {
-    const amounts = ([1900, 700, 0] as const).map((taxRate, i) => zeile({ key: i + 1, category: "miete", taxRate }));
+  it("eine Position kommt auch dazu, wenn ihre Kategorie jeden Satz schon trägt: Sie kann eine andere bekommen", () => {
+    const amounts = ([1900, 700, 0] as const).map((taxRate, i) => zeile({ key: i + 1, taxRate }));
     const html = render(
       amounts,
       amounts.map(() => ({ net: 100, tax: 0 })),
-      { ...v, category: "telefon" },
-      "miete",
     );
-    expect(html).not.toContain("Position hinzufügen");
-    expect(html).toContain("Jeder Steuersatz steht je Kategorie einmal.");
+    expect(html).toContain("Position hinzufügen");
   });
 
-  it("jede Position hat ihre Kategorie; ohne eigene zeigt sie die der Vorlage", () => {
+  it("jede Position zeigt ihre eigene Kategorie, eine neue ohne Kategorie ein leeres Feld", () => {
     const html = render(
       [zeile({ category: null }), zeile({ key: 2, taxRate: 700, net: "10,00", tax: "0,70", gross: "10,70", category: "telefon" })],
       [
@@ -90,8 +70,7 @@ describe("Positionen: Kategorie und Fläche je Position (#2816, #2812)", () => {
     );
     expect(html).toContain('aria-label="Kategorie Position 1"');
     expect(html).toContain('aria-label="Kategorie Position 2"');
-    // Position 1 erbt die Kategorie der Vorlage, Position 2 trägt ihre eigene
-    expect(html).toContain('value="Miete"');
+    expect(html).not.toContain('value="Miete"');
     expect(html).toContain('value="Telefon"');
   });
 
@@ -187,31 +166,11 @@ describe("Positionen: Kategorie und Fläche je Position (#2816, #2812)", () => {
       zeile({ key: 1, category: "telefon", zeilenKey: MIETE }),
       zeile({ key: 2, taxRate: 700, net: "10,00", tax: "0,70", gross: "10,70", category: "internet", zeilenKey: ENTNAHME }),
     ];
-    const vorlage = { gewaehlt: "miete", geladen: "miete" };
-    expect(satzAuswahl(amounts, vorlage, 0).map((o) => o.value)).toEqual(["1900", "700", "0"]);
-    expect(satzAuswahl(amounts, vorlage, 1).map((o) => o.value)).toEqual(["1900", "700", "0"]);
+    expect(satzAuswahl(amounts, 0).map((o) => o.value)).toEqual(["1900", "700", "0"]);
+    expect(satzAuswahl(amounts, 1).map((o) => o.value)).toEqual(["1900", "700", "0"]);
     // Derselbe Satz zweimal in derselben Kategorie bleibt gesperrt: Eine zweite Telefonzeile bekäme 19 % nicht
     const zweiTelefon = [amounts[0]!, { ...amounts[1]!, category: "telefon" }];
-    expect(satzAuswahl(zweiTelefon, vorlage, 1).map((o) => o.value)).toEqual(["700", "0"]);
-  });
-});
-
-/*
- * Kategorie der Vorlage gewechselt (#2875): Eine Zeile, die die geladene Kategorie trägt, zieht mit — gespeichert wird sie als
- * die gewählte (vorlagenBetraege). Die Auswahl muss zeigen, was gespeichert würde; sonst stünde „Miete“ an einer Zeile, die als
- * Telefon gebucht wird, und die Fläche darunter ließe sich nicht mehr speichern.
- */
-describe("Kategorie der Vorlage gewechselt (#2875)", () => {
-  it("die Zeile zeigt die Kategorie, die gespeichert würde", () => {
-    const html = render([zeile({ category: "miete", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }], { ...v, category: "telefon" }, "miete");
-    expect(html).toContain('aria-label="Kategorie Position 1"');
-    expect(html).toContain('value="Telefon"');
-    expect(html).not.toContain('value="Miete"');
-  });
-
-  it("eine eigene Position bleibt bei ihrer Kategorie", () => {
-    const html = render([zeile({ category: "internet", zeilenKey: MIETE })], [{ net: 100_000, tax: 19_000 }], { ...v, category: "telefon" }, "miete");
-    expect(html).toContain('value="Internet"');
+    expect(satzAuswahl(zweiTelefon, 1).map((o) => o.value)).toEqual(["700", "0"]);
   });
 });
 

@@ -52,11 +52,10 @@ export const dauerbelegInputSchema = z.object({
   supplierUstId: z.string().trim().max(20).default(""),
   supplierContactId: z.uuid().nullable().default(null),
   reference: z.string().trim().max(100).default(""),
-  category: z.enum(kategorienMit("dauerbeleg") as [ExpenseCategory, ...ExpenseCategory[]]),
   payment: z.enum(["bank", "privat", "kasse"]),
   /**
-   * Positionen der Vorlage (#1975): je Zeile Satz, Netto und Steuer, dazu Kategorie und Beschreibung. Ohne Kategorie
-   * gilt die Kategorie der Vorlage. Den Privatanteil trägt eine Zeile mit der Kategorie `privatentnahme`.
+   * Positionen der Vorlage (#1975): je Zeile Satz, Netto, Steuer und Kategorie, dazu die Beschreibung. Den Privatanteil
+   * trägt eine Zeile mit der Kategorie `privatentnahme`.
    */
   amounts: z
     .array(
@@ -64,7 +63,7 @@ export const dauerbelegInputSchema = z.object({
         taxRate: inBasisPoints(z.union([z.literal(1900), z.literal(700), z.literal(0)])),
         net: cents,
         tax: cents,
-        category: z.enum(POSITION_KATEGORIEN).nullable().optional(),
+        category: z.enum(POSITION_KATEGORIEN, "Jede Position braucht eine Kategorie."),
         description: z.string().trim().max(200).default(""),
         /** Stabiler Schlüssel der Zeile; fehlt er (neue Zeile), vergibt ihn das Speichern */
         key: z.uuid().optional(),
@@ -320,13 +319,13 @@ export async function importSevdeskDauerbeleg(
           .where(and(eq(schema.contacts.sevdeskId, vorlage.supplierSevdeskId), eq(schema.contacts.isSupplier, true)))
       : [];
     const stored = contract ? await storeContract(tx, contract) : {};
-    const { supplierSevdeskId: _supplier, documentId: _document, amounts, ...felder } = vorlage;
+    const { supplierSevdeskId: _supplier, documentId: _document, amounts, category, ...felder } = vorlage;
     const [created] = await tx
       .insert(schema.recurringDocuments)
       .values({
         ...felder,
-        // Jede Zeile eine Position mit der Kategorie der Vorlage, wie das Formular sie speichert (#1975)
-        amounts: amounts.map((a) => ({ ...a, category: felder.category, description: "", key: randomUUID() })),
+        // Jede Zeile eine Position mit der Kategorie aus sevDesk, wie das Formular sie speichert (#1975, #355)
+        amounts: amounts.map((a) => ({ ...a, category, description: "", key: randomUUID() })),
         supplierContactId: contact?.id ?? null,
         ...stored,
         sevdeskRaw: raw,

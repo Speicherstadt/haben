@@ -569,11 +569,11 @@ test("Beleg prüfen: Nach dem Leeren mit den Pfeilen dieselbe Kategorie markiert
   await page.waitForURL(/\/belege$/);
 });
 
-test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien Steuersatz hinzu (#2952)", async () => {
+test("Dauerbeleg: Position hinzufügen übernimmt die Kategorie der letzten und ihren ersten freien Steuersatz (#2952, #355)", async () => {
   await go("/dauerbelege/neu");
   await page.getByLabel("Bezeichnung").fill("Mietvertrag Steuersätze");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  const kategorie = page.getByLabel("Kategorie", { exact: true });
+  const kategorie = page.getByRole("combobox", { name: "Kategorie Position 1" });
   await waehleKategorie(kategorie, "miete");
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
   await betragFeld(page, "Netto", 1).fill("100,00");
@@ -581,11 +581,11 @@ test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien St
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
 
-  await waehleKategorie(kategorie, "telefon");
   await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
-  // Der Fokus geht in die neue Position, auch wenn der Knopf mit dem letzten freien Satz verschwindet (WCAG 2.4.3)
+  // Der Fokus geht in die neue Position (WCAG 2.4.3), sie trägt die Kategorie der letzten
   await expect(page.getByRole("combobox", { name: "Kategorie Position 2" })).toBeFocused();
-  // Telefon trägt 19 % schon an Position 1: Die neue bekommt den ersten freien Satz und bietet 19 % nicht an
+  await expect(page.getByRole("combobox", { name: "Kategorie Position 2" })).toHaveValue(/^Miete/);
+  // Miete trägt 19 % schon an Position 1: Die neue bekommt den ersten freien Satz und bietet 19 % nicht an
   const zweiterSatz = dauerSatz(page, 2);
   await expect(zweiterSatz).toHaveText("7 %");
   await zweiterSatz.click();
@@ -598,7 +598,7 @@ test("Dauerbeleg: Nach dem Kategoriewechsel fügt der Knopf den ersten freien St
   await expect(page.getByRole("button", { name: "Position hinzufügen", exact: true })).toBeFocused();
 });
 
-test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
+test("Dauerbeleg: Ein geleertes Kategoriefeld der Position verlangt beim Anlegen per Enter wieder eine Kategorie", async () => {
   await go("/dauerbelege/neu");
   // Alles andere ist ausgefüllt: Nur die Kategorie hält das Anlegen auf
   await page.getByLabel("Bezeichnung").fill("Lagerraum Kategorie leer");
@@ -608,7 +608,7 @@ test("Dauerbeleg: Ein geleertes Kategoriefeld verlangt beim Anlegen per Enter wi
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
   await betragFeld(page, "Netto", 1).fill("80,00");
-  const vorlageKategorie = page.getByLabel("Kategorie", { exact: true });
+  const vorlageKategorie = page.getByRole("combobox", { name: "Kategorie Position 1" });
   await waehleKategorie(vorlageKategorie, "miete");
   await vorlageKategorie.fill("");
   await vorlageKategorie.press("Enter");
@@ -622,7 +622,7 @@ test("Dauerbeleg: Eingaben direkt nach dem Speichern und nach Pausieren bleiben 
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Sperre");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -673,7 +673,7 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   const bezeichnung = page.getByLabel("Bezeichnung");
   await bezeichnung.fill("Lagerraum Rückfrage");
   await page.getByLabel("Lieferant", { exact: true }).fill("Hafen Immobilien GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
@@ -748,7 +748,7 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
 test("Dauerbeleg: Wechsel ohne Neuladen zu einem mit gleichem Zeitstempel zeigt dessen Angaben, die Meldung des vorigen geht (#1839)", async () => {
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   const termin = day(30);
-  const betrag = (net: number) => JSON.stringify([{ taxRate: 1900, net, tax: Math.round(net * 0.19) }]);
+  const betrag = (net: number) => JSON.stringify([{ taxRate: 1900, net, tax: Math.round(net * 0.19), category: "miete" }]);
   const bezeichnung = page.getByLabel("Bezeichnung");
   const lieferant = page.getByLabel("Lieferant", { exact: true });
   const gespeichert = page.getByRole("status").filter({ hasText: "Gespeichert." });
@@ -756,9 +756,9 @@ test("Dauerbeleg: Wechsel ohne Neuladen zu einem mit gleichem Zeitstempel zeigt 
     // Zwei pausierte Vorlagen ohne Datei in einer Anweisung, also mit demselben updated_at
     await sql.begin(async (tx) => {
       await tx`select set_config('haben.actor', 'e2e', true)`;
-      await tx`insert into recurring_documents (name, status, supplier_name, category, amounts, recurrence, anchor_day, start_date, next_date)
-        values ('Stellplatz Wechsel Nord', 'pausiert', 'Parkhaus Nord GmbH', 'miete', ${betrag(5000)}::jsonb, 'P1M', ${Number(termin.slice(8))}, ${termin}, ${termin}),
-          ('Stellplatz Wechsel Süd', 'pausiert', 'Parkhaus Süd GmbH', 'miete', ${betrag(7000)}::jsonb, 'P1M', ${Number(termin.slice(8))}, ${termin}, ${termin})`;
+      await tx`insert into recurring_documents (name, status, supplier_name, amounts, recurrence, anchor_day, start_date, next_date)
+        values ('Stellplatz Wechsel Nord', 'pausiert', 'Parkhaus Nord GmbH', ${betrag(5000)}::jsonb, 'P1M', ${Number(termin.slice(8))}, ${termin}, ${termin}),
+          ('Stellplatz Wechsel Süd', 'pausiert', 'Parkhaus Süd GmbH', ${betrag(7000)}::jsonb, 'P1M', ${Number(termin.slice(8))}, ${termin}, ${termin})`;
     });
     await go("/dauerbelege");
     await ueberSchnellsuche(page, "Stellplatz Wechsel Nord", /Stellplatz Wechsel Nord/);
@@ -1145,7 +1145,7 @@ test("Klassische Scrollleiste: Dauerbeleg steht ab 1201 px neben dem Vertrag, ei
     .locator("input[type=file]")
     .setInputFiles([{ name: "lagervertrag.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Lagervertrag\n%%EOF\n") }]);
   await betragFeld(page, "Netto", 1).fill("80,00");
-  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "miete");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "miete");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();
   await page.waitForURL(/\/dauerbelege\/[0-9a-f-]{36}$/);
 
@@ -1290,7 +1290,7 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
   await go("/dauerbelege/neu");
   await page.getByLabel("Bezeichnung").fill("Fachzeitschrift Abo");
   await page.getByLabel("Lieferant", { exact: true }).fill("Fachverlag GmbH");
-  await waehleKategorie(page.getByLabel("Kategorie", { exact: true }), "software");
+  await waehleKategorie(page.getByRole("combobox", { name: "Kategorie Position 1" }), "software");
   await page.getByLabel("Erster Beleg am").fill(day(30));
   await page
     .locator("input[type=file]")
