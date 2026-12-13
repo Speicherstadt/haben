@@ -34,6 +34,8 @@ import {
   satzSchonDarueber,
   neuePosition,
   ohneSteuerausweis,
+  ohneSteuerausweisBeimLaden,
+  steuerausweisZurueck,
   zeilenAusVorlage,
 } from "../lib/dauerbeleg.ts";
 import { flaecheZeileFehler } from "../lib/flaeche.ts";
@@ -97,6 +99,7 @@ export function DauerbelegForm({
   isNew,
   withoutFile = false,
   vertrag = null,
+  laeuft = true,
   anchorDay,
   busy,
   run,
@@ -115,6 +118,11 @@ export function DauerbelegForm({
   withoutFile?: boolean;
   /** Die hinterlegte Datei einer gespeicherten Vorlage, am Feld verlinkt */
   vertrag?: { href: string; name: string; groesse: string } | null;
+  /**
+   * Ob die Vorlage aktiv ist. Pausiert oder beendet entsteht am nächsten Termin kein Beleg, Fortsetzen macht beim ersten
+   * Termin ab heute weiter: Die Karte „Nächster Beleg“ fehlt dann, statt einen Termin zu nennen, an dem nichts entsteht
+   */
+  laeuft?: boolean;
   /** Gespeicherter Ankertag einer Vorlage: Ein unveränderter Monatstermin behält ihn (naechsteTermine) */
   anchorDay?: number;
   busy: boolean;
@@ -213,15 +221,17 @@ export function DauerbelegForm({
         </fieldset>
       </form>
       <div className="stack">
-        <DauerbelegVorschau
-          v={v}
-          gross={sums.gross}
-          termine={
-            terminUngueltig || endeUngueltig
-              ? []
-              : naechsteTermine(v, anchorDay === undefined ? null : { nextDate: initial.nextDate, recurrence: initial.recurrence, anchorDay }, 3)
-          }
-        />
+        {laeuft && (
+          <DauerbelegVorschau
+            v={v}
+            gross={sums.gross}
+            termine={
+              terminUngueltig || endeUngueltig
+                ? []
+                : naechsteTermine(v, anchorDay === undefined ? null : { nextDate: initial.nextDate, recurrence: initial.recurrence, anchorDay }, 3)
+            }
+          />
+        )}
         {seite}
       </div>
       <NewContactDialog
@@ -277,7 +287,14 @@ export function dauerbelegErrors(
               // Ein vertipptes Brutto lässt die vorigen Beträge stehen; gespeichert würde dann etwas anderes als eingegeben
               [`brutto-${a.key}`, (taxShown && !bruttoLesbar(a)) || (nurBrutto && kein(a.gross)) ? BETRAG : null],
             ]),
-        [`satz-${a.key}`, satzSchonDarueber(amounts, i) ? "Diesen Satz gibt es schon in einer Zeile darüber." : null],
+        [
+          `satz-${a.key}`,
+          !satzSchonDarueber(amounts, i)
+            ? null
+            : taxShown || nurBrutto
+              ? "Diesen Satz gibt es schon in einer Zeile darüber."
+              : "Ohne Steuerausweis steht jede Kategorie nur einmal. Fasse die Beträge in einer Position zusammen.",
+        ],
       ]),
     ),
     summe: ungueltig ? null : gross <= 0 ? "Der Betrag je Beleg muss über 0 liegen." : nurBrutto && gross > KLEINBETRAG_GRENZE ? KLEINBETRAG_HINWEIS : null,
@@ -318,6 +335,8 @@ function betragAus(zeile: Betragszeile, nachweis: SteuerNachweis, betrag: { net:
  */
 function useBetraege(initial: DauerbelegValues) {
   const [nachweis, setNachweis] = useState<SteuerNachweis>(initial.taxShown ? "ausweis" : initial.kleinbetrag ? "kleinbetrag" : "keine");
+  // Stand vor dem Wechsel auf „Nicht ausgewiesen“, damit der Weg zurück nichts ändert (steuerausweisZurueck)
+  const vorKeine = useRef<{ von: SteuerNachweis; vorher: Betragszeile[]; ohne: Betragszeile[] } | null>(null);
   const [amounts, setAmounts] = useState<Betragszeile[]>(() => {
     // Eine Entnahme nach Fläche kommt mit ihrer Position als eine Zeile ins Formular (#2812): Die Fläche teilt den ganzen
     // Betrag, den dann die Position trägt; erst das Speichern spaltet die Entnahme wieder ab.
@@ -329,7 +348,7 @@ function useBetraege(initial: DauerbelegValues) {
       return initial.kleinbetrag ? { ...mitSchluessel, basis: "gross" as const } : mitSchluessel;
     });
     // Ohne Steuerausweis steht jede Position mit 0 %, auch eine ältere Vorlage mit anderem Satz und ohne Steuer
-    return initial.taxShown || initial.kleinbetrag ? zeilen : ohneSteuerausweis(zeilen);
+    return initial.taxShown || initial.kleinbetrag ? zeilen : ohneSteuerausweisBeimLaden(zeilen);
   });
 
   // Selbst geschuldete Steuer (§ 13b) gibt es am Dauerbeleg nicht; eine Entnahme nach Fläche folgt dem Satz ihrer Position
@@ -339,10 +358,17 @@ function useBetraege(initial: DauerbelegValues) {
 
   function chooseNachweis(neu: SteuerNachweis) {
     const bisher = nachweis;
+    const gemerkt = vorKeine.current;
     setNachweis(neu);
     setAmounts((prev) => {
       const umgeschaltet = steuerausweisUmschalten(prev, neu !== "keine");
-      if (neu === "keine") return ohneSteuerausweis(umgeschaltet);
+      if (neu === "keine") {
+        const ohne = ohneSteuerausweis(umgeschaltet);
+        vorKeine.current = { von: bisher, vorher: prev, ohne };
+        return ohne;
+      }
+      // Zurück, woher man kam: unberührte Positionen wie vorher, ein Fehlklick ändert nichts (steuerausweisZurueck)
+      if (bisher === "keine" && gemerkt?.von === neu) return steuerausweisZurueck(umgeschaltet, gemerkt);
       if (neu !== "kleinbetrag") return umgeschaltet;
       // Ohne Steuer war das Netto sichtbar, mit Steuerausweis das Brutto
       return umgeschaltet.map((zeile, i) => aendereBetragszeile(zeile, { gross: bisher === "keine" ? prev[i]!.net : prev[i]!.gross }, false));

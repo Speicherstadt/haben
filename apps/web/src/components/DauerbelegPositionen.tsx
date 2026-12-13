@@ -105,7 +105,8 @@ const unterzeile = (a: Betragszeile) => a.flaeche !== undefined && a.parentKey !
 function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betragszeile; nummer: number; letzte: boolean; einzige: boolean }) {
   const { error, categories, amounts, parsed, nachweis, updateAmount, removeAmount, addFlaeche, a, nummer, letzte, einzige } = props;
   const taxShown = nachweis === "ausweis";
-  // Ohne Steuerausweis: der Satz fest 0 %, das einzige Feld ist der Betrag (#355)
+  // Ohne Steuerausweis: der Satz fest 0 % (eine ältere Vorlage behält ihren, ohneSteuerausweisBeimLaden), das einzige Feld
+  // ist der Betrag (#355)
   const ohneSteuer = nachweis === "keine";
   // Kleinbetragsrechnung: nur der Endbetrag je Satz, Haben teilt ihn auf (§ 35 Abs. 1 UStDV)
   const nurBrutto = nachweis === "kleinbetrag";
@@ -164,7 +165,7 @@ function Position(props: Parameters<typeof DauerbelegPositionen>[0] & { a: Betra
         <Field label="Steuersatz" error={error(`satz-${a.key}`)} className={ohneSteuer ? "feld-lesen" : undefined}>
           {(control) =>
             ohneSteuer ? (
-              <input {...control} className="num" aria-label={`Steuersatz Position ${nummer}`} value="0 %" readOnly />
+              <input {...control} className="num" aria-label={`Steuersatz Position ${nummer}`} value={`${a.taxRate / 100} %`} readOnly />
             ) : (
               <Select
                 {...control}

@@ -698,6 +698,9 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   const pausiert = page.getByText(/^Pausiert: Bis zum Fortsetzen/);
   const brutto = betragFeld(page, "Brutto", 1);
   const steuer = betragFeld(page, "Umsatzsteuer", 1);
+  // Nur eine aktive Vorlage nennt den nächsten Beleg: Pausiert oder beendet entsteht an dem Tag keiner
+  const naechster = page.getByRole("heading", { name: "Nächster Beleg" });
+  await expect(naechster).toBeVisible();
 
   // Ohne Änderungen wie bisher: kein Dialog, auch nicht nach Zurücktippen. Danach gilt das Brutto als zuletzt eingegeben
   // und die Steuer als von Hand geändert; gespeichert würde trotzdem dasselbe
@@ -706,11 +709,13 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   await kopfAktion(page, "Pausieren");
   await expect(pausiert).toBeVisible();
   await expect(dialog).toHaveCount(0);
+  await expect(naechster).toHaveCount(0);
   await steuer.fill("15,21");
   await steuer.fill("15,20");
   await kopfAktion(page, "Fortsetzen");
   await expect(aktiv).toBeVisible();
   await expect(dialog).toHaveCount(0);
+  await expect(naechster).toBeVisible();
 
   // Mit Änderung: Abbrechen lässt Status und Eingabe stehen
   await bezeichnung.fill("Lagerraum ungespeichert");
@@ -742,6 +747,7 @@ test("Dauerbeleg: Pausieren, Fortsetzen und Beenden fragen bei ungespeicherten �
   await expect(beendet).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".page-head").getByText("Beendet", { exact: true })).toBeVisible();
+  await expect(naechster).toHaveCount(0);
   await kopfAktion(page, "Fortsetzen");
   await expect(aktiv).toBeVisible();
   await bezeichnung.fill("Lagerraum ungespeichert");
@@ -1279,7 +1285,22 @@ test("Dauerbeleg mit Bruttobetrag: Netto und Umsatzsteuer vorgerechnet, ohne aus
   await nachweisWaehlen(page, "Nicht ausgewiesen");
   await expect(betragFeld(page, "Betrag", 1)).toHaveValue("111,21");
   await expect(satzFest(page, 1)).toHaveValue("0 %");
-  // Wieder mit Ausweis: 19 % und die Steuer aus dem Netto (#1100)
+  // Ausweis weg und wieder an ändert nichts, was man nicht angefasst hat: 7 % und das eingegebene Brutto bleiben (#1100)
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await expect(dauerSatz(page, 1)).toHaveText("7 %");
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("7,79");
+  await expect(betragFeld(page, "Brutto", 1)).toHaveValue("119,00");
+  // 45,00 € zu 19 % sind 37,82 € + 7,18 € (aus dem Netto wären es 7,19 €)
+  await satzWaehlen(page, 1, "19 %");
+  await betragFeld(page, "Brutto", 1).fill("45,00");
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("7,18");
+  await nachweisWaehlen(page, "Nicht ausgewiesen");
+  await nachweisWaehlen(page, "Gesondert ausgewiesen");
+  await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("7,18");
+  await expect(betragFeld(page, "Brutto", 1)).toHaveValue("45,00");
+  // Ohne Ausweis einen neuen Betrag eingetragen: Wieder mit Ausweis 19 % und die Steuer aus dem Netto (#1100)
+  await nachweisWaehlen(page, "Nicht ausgewiesen");
+  await betragFeld(page, "Betrag", 1).fill("111,21");
   await nachweisWaehlen(page, "Gesondert ausgewiesen");
   await expect(dauerSatz(page, 1)).toHaveText("19 %");
   await expect(betragFeld(page, "Umsatzsteuer", 1)).toHaveValue("21,13");

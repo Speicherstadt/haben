@@ -120,6 +120,7 @@ function DauerbelegDetailPage() {
             ? { href: `/api/dauerbeleg/${vorlage.id}`, name: vorlage.filename, groesse: formatSize(vorlage.size) }
             : null
         }
+        laeuft={vorlage.status === "aktiv"}
         anchorDay={vorlage.anchorDay}
         busy={busy}
         run={run}

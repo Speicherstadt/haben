@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type DauerbelegBetrag, dauerbelegProbleme, dauerbelegSummen, KLEINBETRAG_AUFTEILUNG, parseEuro } from "@haben/core";
-import { betragszeileAus, betragszeileAusVorlage, kleinbetraegeAus } from "./betragszeile.ts";
+import { aendereBetragszeile, betragszeileAus, betragszeileAusVorlage, kleinbetraegeAus, steuerausweisUmschalten } from "./betragszeile.ts";
 import {
   aendereVorlagenZeile,
   dauerbelegPlatzhalter,
@@ -11,6 +11,8 @@ import {
   naechsteTermine,
   neuePosition,
   ohneSteuerausweis,
+  ohneSteuerausweisBeimLaden,
+  steuerausweisZurueck,
   nullNebenBetrag,
   satzSchonDarueber,
   satzVergeben,
@@ -562,6 +564,51 @@ describe("ohneSteuerausweis: „Nicht ausgewiesen“ stellt jede Position auf 0 
     expect(ohne.map((z) => [z.taxRate, z.net, z.tax])).toEqual([
       [0, "100,00", "0,00"],
       [0, "111,21", "0,00"],
+    ]);
+  });
+});
+
+describe("ohneSteuerausweisBeimLaden: eine ältere Vorlage bleibt speicherbar (#355)", () => {
+  // Gefunden im Codex-Review: Zwei Mietpositionen zu 19 % und 7 % ohne Steuerbetrag waren gültig, beide auf 0 % gesetzt
+  // stünde derselbe Satz zweimal in der Kategorie, und selbst eine neue Bezeichnung ließe sich nicht mehr speichern
+  const miete19 = { ...betragszeileAus(1, 1900, 50_000, 0, false, true), category: "miete" };
+  const miete7 = { ...betragszeileAus(2, 700, 20_000, 0, false, true), category: "miete" };
+  const telefon = { ...betragszeileAus(3, 1900, 3_000, 0, false, true), category: "telefon" };
+
+  it("lässt die Sätze stehen, wenn 0 % eine Kategorie doppelt belegte", () => {
+    const geladen = ohneSteuerausweisBeimLaden([miete19, miete7]);
+    expect(geladen.map((z) => z.taxRate)).toEqual([1900, 700]);
+    expect(geladen.every((_, i) => !satzSchonDarueber(geladen, i))).toBe(true);
+  });
+
+  it("stellt sonst alle Positionen auf 0 %", () => {
+    expect(ohneSteuerausweisBeimLaden([miete19, telefon]).map((z) => z.taxRate)).toEqual([0, 0]);
+  });
+});
+
+describe("steuerausweisZurueck: „Nicht ausgewiesen“ hin und zurück ändert nichts (#1100, #355)", () => {
+  // Gefunden im tdd-review: Ein Fehlklick auf „Nicht ausgewiesen“ machte aus 45,00 € brutto zu 19 % 45,01 € und aus 7 % 19 %
+  const brutto = aendereBetragszeile({ ...betragszeileAus(1, 1900, 0, 0, true, false), category: "miete" }, { gross: "45,00" }, false);
+  const sieben = { ...betragszeileAus(2, 700, 1_000, 70, false, false), category: "telefon" };
+
+  it("stellt Satz, Steuer und Brutto wieder her, die unter „keine“ niemand angefasst hat", () => {
+    const vorher = [brutto, sieben];
+    const ohne = ohneSteuerausweis(steuerausweisUmschalten(vorher, false));
+    const zurueck = steuerausweisZurueck(steuerausweisUmschalten(ohne, true), { vorher, ohne });
+    expect(zurueck.map((z) => [z.taxRate, z.net, z.tax, z.gross])).toEqual([
+      [1900, "37,82", "7,18", "45,00"],
+      [700, "10,00", "0,70", "10,70"],
+    ]);
+  });
+
+  it("lässt eine Position, deren Betrag unter „keine“ geändert wurde, wie sie umgeschaltet ist", () => {
+    const vorher = [brutto, sieben];
+    const ohne = ohneSteuerausweis(steuerausweisUmschalten(vorher, false));
+    const geaendert = ohne.map((z) => (z.key === 2 ? aendereBetragszeile(z, { net: "20,00" }, false) : z));
+    const zurueck = steuerausweisZurueck(steuerausweisUmschalten(geaendert, true), { vorher, ohne });
+    expect(zurueck.map((z) => [z.taxRate, z.net])).toEqual([
+      [1900, "37,82"],
+      [1900, "20,00"],
     ]);
   });
 });

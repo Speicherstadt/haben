@@ -270,3 +270,32 @@ export function neuePosition<Satz extends number>(
 export function ohneSteuerausweis(zeilen: readonly Betragszeile[]): Betragszeile[] {
   return zeilen.map((z) => (z.taxRate === 0 ? z : aendereBetragszeile({ ...z, basis: "net" }, { taxRate: 0 }, false)));
 }
+
+/**
+ * Beim Laden einer Vorlage ohne Steuerausweis: auf 0 % nur, wenn danach kein Satz in einer Kategorie doppelt steht. Eine
+ * ältere Vorlage mit zwei Sätzen in derselben Kategorie (etwa Miete zu 19 % und 7 %, beide ohne Steuer) behält ihre Sätze,
+ * sonst ließe sie sich nicht mehr speichern, auch wenn nur die Bezeichnung geändert wird.
+ */
+export function ohneSteuerausweisBeimLaden(zeilen: readonly Betragszeile[]): Betragszeile[] {
+  const ohne = ohneSteuerausweis(zeilen);
+  return ohne.some((_, i) => satzSchonDarueber(ohne, i)) ? [...zeilen] : ohne;
+}
+
+/**
+ * Zurück aus „Nicht ausgewiesen“ (#1100, #355): Jede Position, die dort niemand angefasst hat, bekommt Satz, Steuer und
+ * Brutto von vor dem Wechsel zurück. Ein Fehlklick ändert so weder den Satz noch ein eingegebenes Brutto um einen Cent.
+ * Was unter „keine“ geändert wurde, bleibt, wie `steuerausweisUmschalten` es gesetzt hat.
+ */
+export function steuerausweisZurueck(
+  zeilen: readonly Betragszeile[],
+  gemerkt: { vorher: readonly Betragszeile[]; ohne: readonly Betragszeile[] },
+): Betragszeile[] {
+  return zeilen.map((z) => {
+    const ohne = gemerkt.ohne.find((o) => o.key === z.key);
+    const vorher = gemerkt.vorher.find((v) => v.key === z.key);
+    // Das Netto bleibt beim Umschalten stehen: Ist es noch das von „keine“, hat dort niemand die Position geändert
+    if (!ohne || !vorher || ohne.net !== z.net || ohne.category !== z.category) return z;
+    const { taxRate, net, tax, gross, basis, taxTouched } = vorher;
+    return { ...z, taxRate, net, tax, gross, basis, taxTouched };
+  });
+}
