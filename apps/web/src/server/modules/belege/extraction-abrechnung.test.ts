@@ -401,4 +401,45 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       "Abrechnung: die Differenz von 120,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
     );
   });
+
+  it("lauter Nullzeilen bei Aufwand 0: die Differenz hat keinen Verteilschlüssel, es wird nicht aufgeteilt", () => {
+    // Aufwand 0,00 € (0 % und 19 % ohne Betrag), dazu 500,00 € Zahlungen: der Rechenweg ist −500,00 €. Nullzeilen tragen
+    // kein Gewicht, `distribute` liefert lauter Nullen — eine Aufteilung wäre an dieser Stelle geraten, und der Hinweis
+    // behauptete dann, die Kosten von 0,00 € seien verteilt (#3062). Erwartet wird der Weg „lässt sich nicht aufteilen".
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "-500.00",
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 500,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
+    // Keine erfundene Aufteilung, die sich als Kostenaufteilung ausgibt, und keine Richtung aus dem Rechenweg behauptet
+    expect(felder.warnings.some((w) => w.includes("die Betragszeilen sind die Kosten"))).toBe(false);
+    expect(felder.warnings.some((w) => w.includes("Guthaben") || w.includes("Nachzahlung"))).toBe(false);
+    // Die Betragszeilen bleiben, wie das Modell sie gelesen hat: 0/0, kein verteiltes Netto und keine verteilte Steuer
+    expect(felder.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+    // Ohne gelesenen Betrag bleibt der Belegkopf ohne Zahl: dann wird auch kein Vorzeichen gesetzt
+    const ohneBrutto = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: null,
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(ohneBrutto.statedGross).toBeNull();
+    expect(ohneBrutto.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+  });
 });

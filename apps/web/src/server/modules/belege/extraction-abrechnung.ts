@@ -136,6 +136,9 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     Math.abs(gross),
     amounts.map((a) => Math.abs(a.net + a.tax)),
   );
+  // Nullzeilen tragen kein Gewicht: ohne Anteil hat die Differenz keinen Verteilschlüssel, und `distribute` liefert lauter
+  // Nullen — dann bleibt die Auslesung stehen, statt ein Vorzeichen zu raten (#3062)
+  if (anteile.every((a) => a === 0)) return null;
   const richtung = gross < 0 ? -1 : 1;
   return {
     amounts: amounts.map((a, i) => {
