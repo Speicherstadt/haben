@@ -63,7 +63,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await page.getByLabel("Bestellnummer (optional)").fill("4500012345");
   // Abweichende Lieferanschrift (#913): steht in der Vorschau und geht in die Rechnung aus dem Angebot über
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   await page.getByLabel("Empfänger", { exact: true }).fill("Nordwerk Software GmbH, Lager Süd");
   await page.getByLabel("Straße und Hausnummer").fill("Lagerweg 7");
   await page.getByLabel("PLZ", { exact: true }).fill("80331");
@@ -104,7 +104,7 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
   await expect(page.getByLabel("Bestellnummer (optional)")).toHaveValue("4500012345");
   await expect(page.getByLabel("Eigene Auftragsnummer (optional)")).toHaveValue(/^AN-\d{4}-001$/);
-  await expect(page.getByLabel("Nur für diesen Beleg", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Abweichende Lieferanschrift", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Empfänger", { exact: true })).toHaveValue("Nordwerk Software GmbH, Lager Süd");
   // Den Entwurf wieder verwerfen; das Angebot lässt sich danach erneut abrechnen
   await editorMenue(page, "Entwurf löschen");
@@ -216,7 +216,7 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("button", { name: "Zusatztext zu Position 1" }).click();
   await page.getByLabel("Zusatztext zu Position 1 (optional)").fill("S/N 1001\nS/N 1002");
   // Abweichende Lieferanschrift; neben dem PDF bricht sie nach der Breite des Formulars um, der Ort bleibt bedienbar
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
   await entwurf.getByLabel("Empfänger", { exact: true }).fill("Baustelle Nord");
   await entwurf.getByLabel("Straße und Hausnummer").fill("Feldweg 1");
@@ -356,7 +356,7 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await expect(entwurf.getByText("Wähle den Kunden, an den geliefert wird.")).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  await entwurf.getByRole("radio", { name: "Empfänger eintippen" }).check();
+  await entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" }).check();
   await entwurf.getByLabel("Empfänger", { exact: true }).fill("Messebau Nord GmbH");
   await entwurf.getByLabel("Straße und Hausnummer").fill("Messegelände, Halle 4");
   await entwurf.getByLabel("PLZ", { exact: true }).fill("30521");
@@ -508,9 +508,9 @@ test("Freier Lieferschein: mit {KUNDENNR} im Nummernformat nur an Kunden aus den
     const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
     // Gesperrt mit Grund daneben (DESIGN.md, Gesperrte Knöpfe): Ohne Kundennummer ließe er sich nicht festschreiben
     const grund = "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an.";
-    const eintippen = entwurf.getByRole("radio", { name: "Empfänger eintippen" });
-    await expect(eintippen).toBeDisabled();
-    await expect(eintippen).toHaveAccessibleDescription(grund);
+    const ohneKontakt = entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" });
+    await expect(ohneKontakt).toBeDisabled();
+    await expect(ohneKontakt).toHaveAccessibleDescription(grund);
     await expect(entwurf.getByText(grund)).toBeVisible();
     await expect(entwurf.getByRole("radio", { name: "Kunde aus den Kontakten" })).toBeChecked();
     await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
@@ -2856,9 +2856,9 @@ test("Rechnungseditor: ein Fehler im zugeklappten Abschnitt klappt ihn auf und s
   await go("/rechnungen/neu");
   await einePositionAusfuellen();
 
-  // Prüfung im Browser: Die Lieferanschrift „Nur für diesen Beleg“ ist unvollständig
+  // Prüfung im Browser: Die Lieferanschrift „Abweichende Lieferanschrift“ ist unvollständig
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   await zuklappen("Bestellung und Lieferung");
   await speichern.click();
   await abschnittOffen("Bestellung und Lieferung", true);
@@ -2926,7 +2926,7 @@ test("Angebotseditor: ein Fehler im Gesamtrabatt, im Zahlungsplan oder in einem 
 
   // Die Lieferanschrift steht im Angebot ebenso eingeklappt
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
-  await page.getByLabel("Nur für diesen Beleg", { exact: true }).check();
+  await page.getByLabel("Abweichende Lieferanschrift", { exact: true }).check();
   await zuklappen("Bestellung und Lieferung");
   await speichern.click();
   await abschnittOffen("Bestellung und Lieferung", true);

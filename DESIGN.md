@@ -49,6 +49,10 @@ Beträge und Kennzahlen stehen in `--sans` mit gleich breiten Ziffern (`font-var
 2. **Sonderfälle auf Abruf, Seltenes eingeklappt.** Was nur ein Teil der Nutzer oder nur eine Kategorie braucht, steht nicht dauerhaft im Formular, auch nicht leer oder gesperrt. Man holt es über `⋯` oder einen leisen Knopf, etwa „Privatanteil abspalten“ im Menü `⋯` einer Position oder „Beschreibung ergänzen“ (Positionen im Editor). Ein Feld in der Zahlenreihe einer Position bleibt dagegen auch leer stehen, damit die Spalten in jeder Position gleich stehen, etwa der Rabatt (Positionen im Editor). Ein Sonderfall, der nur zu bestimmten Kategorien gehört, steht nur bei ihnen im Menü. Eine Aktion, die es an jeder Position gibt, bleibt dagegen auch dort, wo sie gerade nicht geht, und steht gesperrt mit Grund (Gesperrte Knöpfe), etwa „Privatanteil abspalten“ bei Anlage oder Einfuhrumsatzsteuer. Wird daraus eine eigene Zeile wie „davon privat“, unterscheidet man sie am Aussehen vom Normalfall und entfernt sie mit × wieder. Seltene Angaben eines ganzen Formulars stehen eingeklappt: Regel und Baustein `EinklappAbschnitt` unter Felder, welcher Fall wie aufklappt unter Aufklappen.
 3. **Ein nächster Schritt je Seite.** Leerzustände: Seitenkopf, Absatz „Eine leere Liste …“.
 4. **Gleiche Muster an gleicher Stelle.** Eyebrow aus `menueGruppe`, Kopf und Leerzustand stehen unter Seitenkopf, die Filterleiste unter Filter über Listen.
+5. **Feste Begriffe.** Eine Auswahl nennt, was gewählt wird, keine Handlung: „Empfänger ohne Kontakt“, nicht „Empfänger eintippen“. Diese Auswahlen heißen überall gleich:
+    - **Lieferanschrift:** „Wie Rechnungsanschrift“, „Gespeicherte Anschrift“, „Abweichende Lieferanschrift“.
+    - **Lieferschein an:** „Kunde aus den Kontakten“, „Empfänger ohne Kontakt“.
+    - Ein Empfänger aus den Kontakten heißt „Kunde“, einer ohne Kontakt „Empfänger“. Das gilt auch in der Karte „Angaben“, in der Rückfrage beim Festschreiben und beim Storno.
 
 ## Komponenten
 

@@ -44,7 +44,7 @@ const arten = (needsContact: boolean) =>
     { value: "kontakt", label: "Kunde aus den Kontakten" },
     {
       value: "eingetippt",
-      label: "Empfänger eintippen",
+      label: "Empfänger ohne Kontakt",
       gesperrt: needsContact ? "Das Nummernformat braucht eine Kundennummer. Leg den Empfänger als Kontakt an." : undefined,
     },
   ] as const;

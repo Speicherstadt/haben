@@ -487,7 +487,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 ### Sprache und Namen
 
 - **Oberfläche auf Deutsch**, auch Fehlermeldungen, die beim Nutzer ankommen.
-- **Namen:** Ein neuer Name folgt seinen Nachbarn, in Code, Schema und Schnittstellen.
+- **Namen:** Englisch hat Vorrang, solange keine andere Regel greift. Die wichtigste ist: Ein neuer Name folgt seinen Nachbarn, in Code, Schema und Schnittstellen.
     - Nachbarn sind die Spalten derselben Tabelle, die Felder derselben Ressource in REST-API, MCP und Feldvertrag, die Namen derselben Datei. Bei Enum-Werten sind es die Werte desselben Felds. An `documents` heißt ein neuer Betrag also englisch (`stated_gross` neben `gross`), eine neue Adressangabe an Kontakten deutsch (neben `strasse`, `plz`, `ort`). Ein neues MCP-Werkzeug heißt wie die vorhandenen (`ueberfaellige_rechnungen`), ein neuer Belegstatus deutsch wie `"gebucht"`, ein neuer Rechnungsstatus englisch wie `"final"`.
     - Sind die Nachbarn gemischt, zählen die fachlich nächsten: ein neuer Schalter an Kontakten wie `is_customer`, eine neue Anschrift wie `strasse`.
     - Ohne Nachbarn, etwa bei einer neuen Tabelle oder Ressource, ist der Name englisch. Deutsche Fachbegriffe bleiben erlaubt, wo der englische ungenau wäre (`belegAnteile`, `kirchensteuer`).
@@ -500,7 +500,7 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
         - Umlaute werden umschrieben (`uebernommen`).
         - Was ein Werkzeug oder Standard vorschreibt, bleibt, in jeder Schreibweise: Routen nach TanStack Router, `SKILL.md`, Felder nach OAuth wie `redirect_uris`.
         - Fachbegriffe nur abgekürzt, wo die Quelle es tut (`kz`, `ust`), technische Abkürzungen wie bei den Nachbarn (`tx`, `ctx`, `btn`). Codes aus einer Quelle behalten deren Schreibweise (`SKR03`, `CORE`, `BW`).
-    - Bestehende Namen werden nicht nur wegen der Sprache oder Schreibweise umbenannt.
+    - Ein deutscher Name in einer englischen Datei, etwa `freiAuswahl` in `delivery-notes.ts`, wird gerade gezogen, wo man ohnehin arbeitet. Öffentliche Verträge bleiben: URLs, Namen der MCP-Werkzeuge, Felder von REST-API und MCP aus einer veröffentlichten Version, Spalten der Datenbank.
 
 ### Oberfläche und Belegvorlagen
 
