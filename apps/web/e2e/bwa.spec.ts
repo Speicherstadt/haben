@@ -63,7 +63,7 @@ test("BWA: freier Zeitraum von–bis", async ({ page }) => {
 });
 
 test("BWA: leere Zeilen anzeigen, der Schalter bleibt beim Wechsel von Zeitraum und Zeile in der Adresse", async ({ page }) => {
-  await page.goto(`/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
+  await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`);
   const tabelle = page.getByRole("table", { name: `BWA ${YEAR}` });
   const zeilen = tabelle.locator("tbody tr");
   const schalter = page.getByRole("checkbox", { name: "Leere Zeilen anzeigen" });
