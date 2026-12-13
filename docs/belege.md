@@ -50,7 +50,7 @@ Den **Lieferanten** wählst du so:
 - **Neu anlegen:** unten in der Liste „… als neuen Lieferanten anlegen“. Der Dialog übernimmt Name und USt-IdNr. vom Beleg, bei einer E-Rechnung auch Anschrift und E-Mail, bei der KI-Auslesung dieselben Angaben, wenn der Beleg sie nennt, und weist auf einen vorhandenen Kontakt mit derselben USt-IdNr. hin.
 - **Frei eintippen,** ohne Kontakt.
 
-Einen bestehenden Kontakt ändert der Beleg nie. Eine IBAN vom Beleg (aus der E-Rechnung oder der KI-Auslesung) steht nur als **Vorschlag** unter dem Feld IBAN, mit Herkunft und ob die Prüfziffer stimmt. Ins Feld kommt sie erst mit **IBAN übernehmen**.
+Kann Haben die gespeicherten Lieferantenangaben nicht lesen, kannst du den neuen Kontakt von Hand ausfüllen. Einen bestehenden Kontakt ändert der Beleg nie. Eine IBAN vom Beleg (aus der E-Rechnung oder der KI-Auslesung) steht nur als **Vorschlag** unter dem Feld IBAN, mit Herkunft und ob die Prüfziffer stimmt. Ins Feld kommt sie erst mit **IBAN übernehmen**.
 
 > [!WARNING]
 > Prüfe eine IBAN vom Beleg beim Lieferanten über einen bekannten Weg, bevor du sie übernimmst. Eine ausgetauschte IBAN in einer Rechnung ist ein bekanntes Muster für Betrug ([Abweichende IBAN](belege-bezahlen.md#abweichende-iban-in-der-e-rechnung)).

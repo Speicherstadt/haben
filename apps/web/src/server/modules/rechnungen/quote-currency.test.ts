@@ -70,37 +70,37 @@ describe.skipIf(!testDatabaseUrl)("Angebote in Fremdwährung (Postgres)", () => 
   });
 
   it("schreibt ein Angebot in CHF fest, die Beträge stehen in CHF", async () => {
-    const created = await quotes.createQuoteDraft(actor, draft());
+    const created = await invoices.createQuoteDraft(actor, draft());
     expect(created).toMatchObject({ currency: "CHF", net: 480_000, tax: 91_200, gross: 571_200 });
     const final = await quotes.finalizeQuote(actor, created.id);
     expect(final).toMatchObject({ currency: "CHF", number: "AN-2026-001", net: 480_000, tax: 91_200, gross: 571_200 });
     expect(final.pdf?.subarray(0, 5).toString()).toBe("%PDF-");
-    expect((await quotes.listQuotes("2026-10-05")).find((q) => q.id === final.id)).toMatchObject({ currency: "CHF", gross: 571_200 });
+    expect((await invoices.listQuotes("2026-10-05")).find((q) => q.id === final.id)).toMatchObject({ currency: "CHF", gross: 571_200 });
   });
 
   it("übernimmt die Währung in den Rechnungsentwurf, ohne Kurs", async () => {
-    const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
+    const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, draft())).id);
     const invoice = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20");
     // Den Kurs bestimmt die Rechnung nach dem Monat der Leistung; das Angebot trägt keinen. Bis er feststeht, sind die
     // Euro-Summen der Rechnung 0 wie bei jedem Entwurf in Fremdwährung; die Positionen stehen in CHF.
     expect(invoice).toMatchObject({ currency: "CHF", exchangeRate: null, net: 0, gross: 0 });
     const { lines } = (await invoices.getInvoice(invoice.id))!;
     expect(lines.map((l) => l.unitPrice)).toEqual([480_000]);
-    expect((await quotes.getQuote(quote.id))!.quote).toMatchObject({ currency: "CHF" });
+    expect((await invoices.getQuote(quote.id))!.quote).toMatchObject({ currency: "CHF" });
   });
 
   it("nennt die Rechnung zum Angebot in der Währung des Angebots", async () => {
     await stammdaten.storeExchangeRates(actor, [{ currency: "CHF", month: "2026-11", rate: "0.94" }], "bmf");
-    const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
+    const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, draft())).id);
     const invoice = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20");
     // Gebucht wird in Euro: 480.000,00 CHF → 510.638 € und 91.200,00 CHF Steuer → 97.021 €, je Satz gerundet
     expect(invoice).toMatchObject({ currency: "CHF", exchangeRate: "0.940000", net: 510_638, tax: 97_021, gross: 607_659 });
     // Die Seite des Angebots zeigt den Betrag in der Währung des Angebots
-    expect((await quotes.getQuote(quote.id))!.billing[0]!.gross).toBe(571_200);
+    expect((await invoices.getQuote(quote.id))!.billing[0]!.gross).toBe(571_200);
   });
 
   it("legt aus dem Angebot einen Abschlag an; als Anzahlung mit deutscher Steuer bleibt er gesperrt", async () => {
-    const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
+    const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, draft())).id);
     const abschlag = await quotes.quoteToInvoice(actor, quote.id, "2026-10-20", "abschlag");
     expect(abschlag).toMatchObject({ variant: "abschlag", advanceType: "anzahlung", currency: "CHF" });
     expect(await invoices.finalizeIssues(abschlag.id)).toContain(
@@ -115,25 +115,25 @@ describe.skipIf(!testDatabaseUrl)("Angebote in Fremdwährung (Postgres)", () => 
       { label: "Anzahlung", share: { kind: "prozent" as const, value: 3000 }, due: "Auftragserteilung" },
       { label: "Schlussrechnung", share: { kind: "rest" as const }, due: "Abnahme" },
     ];
-    await expect(quotes.createQuoteDraft(actor, draft({ paymentPlan: plan }))).rejects.toThrow(
+    await expect(invoices.createQuoteDraft(actor, draft({ paymentPlan: plan }))).rejects.toThrow(
       /Zahlungsplan mit Abschlägen gibt es in Fremdwährung nur ohne deutsche Umsatzsteuer/,
     );
     // In Euro bleibt der Plan möglich, in Fremdwährung ohne deutsche Steuer auch
-    expect(await quotes.createQuoteDraft(actor, draft({ currency: "EUR", paymentPlan: plan }))).toMatchObject({ currency: "EUR" });
-    expect(await quotes.createQuoteDraft(actor, draft({ taxTreatment: "drittland", lines: [line(480_000, 0)], paymentPlan: plan }))).toMatchObject({
+    expect(await invoices.createQuoteDraft(actor, draft({ currency: "EUR", paymentPlan: plan }))).toMatchObject({ currency: "EUR" });
+    expect(await invoices.createQuoteDraft(actor, draft({ taxTreatment: "drittland", lines: [line(480_000, 0)], paymentPlan: plan }))).toMatchObject({
       currency: "CHF",
     });
   });
 
   it("ist bei Ist-Versteuerung mit deutscher Umsatzsteuer gesperrt, ohne deutsche Steuer erlaubt", async () => {
     await sql`update company set versteuerung = 'ist'`;
-    const withVat = await quotes.createQuoteDraft(actor, draft());
+    const withVat = await invoices.createQuoteDraft(actor, draft());
     expect(await quotes.quoteIssues(withVat.id)).toContain(
       "Angebote in Fremdwährung mit deutscher Umsatzsteuer gehen nur bei Soll-Versteuerung; bei Ist-Versteuerung in Euro anbieten",
     );
     await expect(quotes.finalizeQuote(actor, withVat.id)).rejects.toThrow(/Ist-Versteuerung/);
 
-    const abroad = await quotes.createQuoteDraft(
+    const abroad = await invoices.createQuoteDraft(
       actor,
       draft({ lines: [line(480_000, 0)], taxTreatment: "drittland", exemptionReason: "Nicht im Inland steuerbare Leistung" }),
     );
@@ -145,10 +145,10 @@ describe.skipIf(!testDatabaseUrl)("Angebote in Fremdwährung (Postgres)", () => 
     // Skonto erkennt der Bankabgleich am Euro-Betrag; in Fremdwährung gibt es ihn nicht (#516)
     await sql`update company set skonto = '[{"days": 10, "percent": 200}]'::jsonb`;
     try {
-      const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
+      const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, draft())).id);
       expect((await quotes.quoteToInvoice(actor, quote.id, "2026-10-20")).skonto).toEqual([]);
       // In Euro bleibt der Standard aus den Firmendaten
-      const euro = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft({ currency: "EUR" }))).id);
+      const euro = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, draft({ currency: "EUR" }))).id);
       expect((await quotes.quoteToInvoice(actor, euro.id, "2026-10-20")).skonto).toEqual([{ days: 10, percent: 200 }]);
     } finally {
       await sql`update company set skonto = '[]'::jsonb`;
@@ -162,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Angebote in Fremdwährung (Postgres)", () => 
     ];
     // Die Summe steht in 0 %, nur eine optionale Position trägt 19 %: Aus der Summe entsteht keine Anzahlung mit deutscher
     // Umsatzsteuer, der Plan geht (#516)
-    const created = await quotes.createQuoteDraft(
+    const created = await invoices.createQuoteDraft(
       actor,
       draft({ lines: [line(480_000, 0), { ...line(100_000), kind: "optional" as const }], paymentPlan: plan }),
     );
@@ -170,7 +170,7 @@ describe.skipIf(!testDatabaseUrl)("Angebote in Fremdwährung (Postgres)", () => 
   });
 
   it("Kopieren behält die Währung", async () => {
-    const quote = await quotes.finalizeQuote(actor, (await quotes.createQuoteDraft(actor, draft())).id);
+    const quote = await quotes.finalizeQuote(actor, (await invoices.createQuoteDraft(actor, draft())).id);
     const copy = await quotes.copyQuote(actor, quote.id, "2026-10-05");
     expect(copy).toMatchObject({ currency: "CHF", status: "draft", number: null });
   });

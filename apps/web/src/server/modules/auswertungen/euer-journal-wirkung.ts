@@ -4,6 +4,7 @@ import {
   isExternalSettlementPayment,
   istImportGeldkonto,
   istAusbuchung,
+  istUstAufrechnung,
   istUstVerrechnung,
   kontenAnteilig,
   leereEuerAusJournal,
@@ -215,7 +216,7 @@ export async function wirkung(l: EuerLauf, b: Buchung): Promise<EuerAusJournal> 
   if (istAusbuchung(kr, b.zeilen)) return summe;
   // Umbuchung der Steuersalden auf die Verrechnungskonten, etwa im Abschluss der Kanzlei (#2647): Es fließt kein Geld
   // (§ 11 EStG). Hier und nicht in euerAusZeilen: Der Anteil einer Zahlung an einer Verbindlichkeit auf 1780 sähe genauso aus.
-  if (istUstVerrechnung(kr, b.zeilen)) return summe;
+  if (istUstVerrechnung(kr, b.zeilen) && !istUstAufrechnung(kr, b.zeilen)) return summe;
   // Eigene Zeilen der Buchung (Kursdifferenz, Umbuchung der Umsatzsteuer, die sich aufhebt) nach ihren Konten
   const eigene = zwischenkontoAlsVorsteuer(kr, ohneVorgetrageneUst(b));
   const umkehr = b.sourceType === "allocation" && b.reversesId !== null;

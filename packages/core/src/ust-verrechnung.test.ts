@@ -5,7 +5,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, settlementTaxShares, vorsteuerAusgleichPo
 import { steuer13bUmbuchung } from "./steuer13b-anteile.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { verprobeBuchung } from "./ust-verprobung.ts";
-import { istUstVerrechnung, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { istUstAufrechnung, istUstVerrechnung, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * Umbuchung der Steuersalden im Abschluss (#2647): Eine Kanzlei verrechnet zum 31.12. Umsatzsteuer, Vorsteuer und
@@ -77,6 +77,16 @@ describe.each(KONTENRAHMEN)("Verrechnungskonten der Umsatzsteuer (%s)", (kr) => 
     expect(istUstVerrechnung(kr, umbuchung(kr).flat())).toBe(true);
     // Im Folgejahr auf das Vorjahr
     expect(istUstVerrechnung(kr, satz(laufend, STEUER_KONTEN[kr].ustVorjahr, 1_000))).toBe(true);
+  });
+
+  it("nur Vorauszahlung gegen Vorjahre ist eine Aufrechnung, auch bei mehreren Zeilen (#2948)", () => {
+    const { ustVorjahr, ustFruehereJahre } = STEUER_KONTEN[kr];
+    const vorjahre = [zeile(ustVorjahr, 0, 7_000), zeile(ustFruehereJahre, 0, 4_000)];
+    expect(istUstAufrechnung(kr, [zeile(a.ustVorauszahlung, 11_000, 0), ...vorjahre])).toBe(true);
+    expect(istUstAufrechnung(kr, satz(ustVorjahr, ustFruehereJahre, 4_000))).toBe(false);
+    // Im Sammelabschluss steht zusätzlich „Umsatzsteuer laufendes Jahr“.
+    const abschluss = [zeile(laufend, 13_000, 0), zeile(a.ustVorauszahlung, 0, 2_000), ...vorjahre];
+    expect(istUstAufrechnung(kr, abschluss)).toBe(false);
   });
 
   it("Zahlungen und Korrekturen gegen die Bank sind keine Verrechnung", () => {

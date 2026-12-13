@@ -25,7 +25,7 @@ import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, lineLayoutOf, sellerFrom } from "./invoice-document.ts";
 import { acceptedQuote, confirmationQuoteDocument } from "./order-documents.ts";
 import { documentReferences } from "./order-references.ts";
-import { quoteDraftSchema } from "./quotes.ts";
+import { quoteDraftSchema } from "./quote-draft-schema.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
 const issueDate = z.iso.date().refine((date) => {
