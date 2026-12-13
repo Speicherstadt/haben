@@ -271,13 +271,14 @@ test("Änderungsprotokoll: Kette prüfen zeigt verwaiste Dateien aus der letzten
     await utimes(pfad, alt, alt);
     await go("/einstellungen?bereich=betrieb");
     await card.getByRole("button", { name: "Dateien prüfen" }).click();
-    await expect(card).toContainText("1 verwaiste Datei (4 KB)");
+    await expect(card).toContainText("Dazu kommt 1 verwaiste Datei (4 KB)");
   } finally {
     await rm(pfad);
   }
   await go("/einstellungen?bereich=betrieb");
   await card.getByRole("button", { name: "Kette prüfen" }).click();
-  await expect(card).toContainText("1 verwaiste Datei (4 KB)");
+  await expect(card).toContainText("Dazu kommt 1 verwaiste Datei (4 KB)");
+  await expect(card.getByRole("status")).toContainText("1 verwaiste Datei (4 KB)");
   await expect(card.getByRole("status")).toContainText("haben dateien-aufraeumen");
   await expect(card.getByRole("alert")).toHaveCount(0);
 });

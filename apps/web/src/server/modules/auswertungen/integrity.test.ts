@@ -620,7 +620,8 @@ describe.skipIf(!testDatabaseUrl)("Prüfwert per E-Mail (Postgres)", () => {
     expect(await pruefwertMail.runDuePruefwertMail(at(26))).toMatchObject({ problems: 0, rewritten: false, fileProblems: 0 });
     expect(sent[3]!.subject).toMatch(/^Haben: Prüfwert des Änderungsprotokolls/);
     for (const inhalt of [sent[3]!.text, sent[3]!.html]) {
-      expect(inhalt).toContain("2 verwaiste Dateien (4 KB)");
+      expect(inhalt).toContain("Auf 2 verwaiste Dateien (4 KB) verweist kein Datensatz.");
+      expect(inhalt.match(/verwaiste Dateien/g)).toHaveLength(1);
       expect(inhalt).toContain("haben dateien-aufraeumen");
     }
 

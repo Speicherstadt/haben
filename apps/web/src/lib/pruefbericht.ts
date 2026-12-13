@@ -7,15 +7,13 @@ import type { Notice } from "./use-action.ts";
 export const dateienText = (n: number) => (n === 1 ? "1 Datei fehlt oder ist verändert" : `${n} Dateien fehlen oder sind verändert`);
 
 /** Frühere Läufe haben verwaiste Dateien nicht gezählt. */
-export function verwaisteDateienText({ orphanCount, orphanBytes }: Pick<FileCheck, "orphanCount" | "orphanBytes">): string {
+export function verwaisteDateienText({ orphanCount, orphanBytes }: Pick<FileCheck, "orphanCount" | "orphanBytes">, form: "kurz" | "hinweis" = "kurz"): string {
   if (orphanCount === null || orphanBytes === null) return "";
   if (orphanCount === 0) return "Keine verwaisten Dateien (0 B).";
-  const anzahl = orphanCount === 1 ? "Dazu kommt 1 verwaiste Datei" : `Dazu kommen ${orphanCount} verwaiste Dateien`;
-  return `${anzahl} (${formatSize(orphanBytes)}).`;
+  const dateien = `${orphanCount.toLocaleString("de-DE")} verwaiste ${orphanCount === 1 ? "Datei" : "Dateien"} (${formatSize(orphanBytes)})`;
+  if (form === "kurz") return `Dazu ${orphanCount === 1 ? "kommt" : "kommen"} ${dateien}.`;
+  return `Auf ${dateien} verweist kein Datensatz. „haben dateien-aufraeumen“ zeigt sie auf dem Server an, ohne sie zu löschen.`;
 }
-
-export const VERWAISTE_DATEIEN_HINWEIS =
-  "Auf verwaiste Dateien verweist kein Datensatz. „haben dateien-aufraeumen“ zeigt sie auf dem Server an, ohne sie zu löschen.";
 
 /** „und 1 weiterer Datensatz“, wenn mehrere Datensätze auf dieselbe Datei verweisen, sonst leer */
 export const weitereText = (weitere: number) => (weitere === 0 ? "" : ` (und ${weitere} ${weitere === 1 ? "weiterer Datensatz" : "weitere Datensätze"})`);
@@ -30,7 +28,7 @@ export const PRUEFUNG_ABGEBROCHEN = "Prüfung von Kette und Siegeln abgebrochen"
 export function integrityNotice(result: IntegrityReport): NonNullable<Notice> {
   const notice = pruefmeldung(result);
   if (!result.files?.orphanCount) return notice;
-  return { tone: notice.tone === "danger" ? "danger" : "info", text: `${notice.text}\n${VERWAISTE_DATEIEN_HINWEIS}` };
+  return { tone: notice.tone === "danger" ? "danger" : "info", text: `${notice.text}\n${verwaisteDateienText(result.files, "hinweis")}` };
 }
 
 /** Befunde zuerst, Abweichungen immer dazu, dann Kollisionen */

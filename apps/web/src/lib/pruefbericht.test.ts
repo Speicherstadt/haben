@@ -67,11 +67,19 @@ describe("Prüfbericht", () => {
     const files = { ...dateien, orphanCount: 1, orphanBytes: 97 };
     const hinweis = integrityNotice(bericht({ files }));
     expect(hinweis.tone).toBe("info");
+    expect(hinweis.text).toContain("Auf 1 verwaiste Datei (97 B) verweist kein Datensatz.");
     expect(hinweis.text).toContain("haben dateien-aufraeumen");
     const alarm = integrityNotice(bericht({ files: { ...files, problemCount: 1, problems: [fehlt] } }));
     expect(alarm.tone).toBe("danger");
     expect(alarm.text).toContain("1 Datei fehlt oder ist verändert");
+    expect(alarm.text).toContain("1 verwaiste Datei (97 B)");
     expect(alarm.text).toContain("haben dateien-aufraeumen");
+  });
+
+  it("nennt auch im vorgelesenen Status die Anzahl mit Tausenderpunkten und den Platzbedarf", () => {
+    const files = { ...dateien, orphanCount: 12345, orphanBytes: 1572864 };
+    expect(verwaisteDateienText(files)).toContain("12.345 verwaiste Dateien (1,5 MB)");
+    expect(integrityNotice(bericht({ files })).text).toContain("Auf 12.345 verwaiste Dateien (1,5 MB) verweist kein Datensatz.");
   });
 
   // Abweichender Sollbestand: Der Prüfwert stimmt, das Nachrechnen der Kette ist aber nicht verlässlich

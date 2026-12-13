@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { dateiBefund, dateienText, VERWAISTE_DATEIEN_HINWEIS, verwaisteDateienText } from "../../../lib/pruefbericht.ts";
+import { dateiBefund, dateienText, verwaisteDateienText } from "../../../lib/pruefbericht.ts";
 import { db, schema } from "../../db/index.ts";
 import { baseUrl, berlinHour, escapeHtml, loadMailSettings, MAIL_ACTOR, MailError, send } from "../mail/index.ts";
 import { chainHead, checkIntegrity, fehlerGrund, formatPruefwert, type IntegrityReport } from "./integrity.ts";
@@ -36,9 +36,7 @@ function dateienAbsatz(files: IntegrityReport["files"]): string {
     files.problemCount === 0
       ? `${files.files} vorhanden und unverändert.`
       : `${dateienText(files.problemCount)} (${erste}${files.problemCount > 3 ? " …" : ""}).`;
-  return [`Belegdateien (Prüfung vom ${zeitpunkt.format(files.at)}): ${stand}`, verwaisteDateienText(files), files.orphanCount ? VERWAISTE_DATEIEN_HINWEIS : ""]
-    .filter(Boolean)
-    .join(" ");
+  return [`Belegdateien (Prüfung vom ${zeitpunkt.format(files.at)}): ${stand}`, verwaisteDateienText(files, "hinweis")].filter(Boolean).join(" ");
 }
 
 /**
