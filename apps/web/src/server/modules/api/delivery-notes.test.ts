@@ -316,7 +316,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("references.invoices nennt alle Rechnungen zum Angebot, auch Abschläge und Entwürfe, ohne stornierte", async () => {
-    const { createQuoteDraft, finalizeQuote, setQuoteDecision, quoteToInvoice } = await import("../rechnungen/quotes.ts");
+    const { finalizeQuote, quoteToInvoice } = await import("../rechnungen/quotes.ts");
+    const { createQuoteDraft, setQuoteDecision } = await import("../rechnungen/index.ts");
     const { kleinunternehmerStand } = await import("../auswertungen/test-umsatz-stand.ts");
     const quote = await finalizeQuote(
       actor,
