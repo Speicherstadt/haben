@@ -1,16 +1,24 @@
+import { sql } from "drizzle-orm";
+import { MIGRATION_LOCK } from "../../db/app-lock.ts";
 import { fileInUse, fileReferencesMatchSchema, lockFileCleanup, lockFileUse, referencedHashes } from "../../db/file-in-use.ts";
 import { db } from "../../db/index.ts";
 import { orphanFiles, removeOrphan, type Speichereintrag } from "../../storage.ts";
 
 /** Das Auflisten ist nur eine Momentaufnahme. Die Sperre gilt vom erneuten Nachsehen bis nach dem Löschen. */
-async function loesche(eintrag: Speichereintrag): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const hash = eintrag.art === "datei" ? eintrag.sha256 : eintrag.name.slice(0, 64);
-    await lockFileUse(tx, hash);
-    await lockFileCleanup(tx, "cleanup");
-    if (eintrag.art === "datei" && (await fileInUse(tx, hash))) return false;
-    return removeOrphan(eintrag);
-  });
+async function loesche(eintrag: Speichereintrag): Promise<"gelöscht" | "behalten" | "Schema geändert"> {
+  return db.transaction(
+    async (tx) => {
+      const hash = eintrag.art === "datei" ? eintrag.sha256 : eintrag.name.slice(0, 64);
+      await tx.execute(sql`select pg_advisory_xact_lock_shared(${MIGRATION_LOCK})`);
+      await lockFileUse(tx, hash);
+      await lockFileCleanup(tx, "cleanup");
+      if (!(await fileReferencesMatchSchema(tx))) return "Schema geändert";
+      if (eintrag.art === "datei" && (await fileInUse(tx, hash))) return "behalten";
+      return (await removeOrphan(eintrag)) ? "gelöscht" : "behalten";
+    },
+    // Nach dem Warten muss die Abfrage auch die inzwischen gespeicherten Verweise sehen.
+    { isolationLevel: "read committed" },
+  );
 }
 
 /** Betriebsprotokoll des Befehls, ohne Dateinamen von Belegen oder Angaben aus der Datenbank. */
@@ -24,7 +32,14 @@ export async function dateienAufraeumen(loeschen: boolean): Promise<0 | 1> {
   let anzahl = 0,
     bytes = 0;
   for await (const eintrag of orphanFiles(verweise, new Date())) {
-    if (loeschen && !(await loesche(eintrag))) continue;
+    if (loeschen) {
+      const ergebnis = await loesche(eintrag);
+      if (ergebnis === "Schema geändert") {
+        console.error("Die SHA-256-Spalten der Datenbank haben sich geändert. Aufräumen abgebrochen.");
+        return 1;
+      }
+      if (ergebnis === "behalten") continue;
+    }
     const name = eintrag.art === "datei" ? eintrag.sha256 : eintrag.name;
     console.log(`${loeschen ? "Gelöscht" : "Verwaist"}: ${name} (${eintrag.groesse} Byte)`);
     anzahl++;

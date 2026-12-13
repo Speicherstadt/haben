@@ -61,7 +61,7 @@ export const HASHES_WITHOUT_FILE: Record<string, string> = {
  * Vor dem Aufräumen gegen das tatsächlich installierte Schema prüfen. Der Katalog zeigt auch Spalten, für die der
  * App-Rolle ein Leserecht fehlt. Eine neue Spalte darf nicht unbemerkt Dateien zu Löschkandidaten machen.
  */
-export async function fileReferencesMatchSchema(db: Db): Promise<boolean> {
+export async function fileReferencesMatchSchema(db: Db | Tx): Promise<boolean> {
   const columns = await db.execute<{ name: string }>(sql`
     select c.relname || '.' || a.attname as name
     from pg_catalog.pg_attribute a join pg_catalog.pg_class c on c.oid = a.attrelid

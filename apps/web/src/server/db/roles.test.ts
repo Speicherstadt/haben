@@ -74,7 +74,7 @@ describe.skipIf(!testDatabaseUrl)("Migration und echte App-Anmeldung (Postgres, 
     const meta = join(fixture, "drizzle/meta");
     mkdirSync(db, { recursive: true });
     mkdirSync(meta, { recursive: true });
-    for (const name of ["migrate.ts", "roles.ts", "app-version.ts"]) copyFileSync(join(source, name), join(db, name));
+    for (const name of ["migrate.ts", "roles.ts", "app-version.ts", "app-lock.ts"]) copyFileSync(join(source, name), join(db, name));
     // migrate.ts schreibt über den Logger (#1860)
     mkdirSync(join(fixture, "src/lib"), { recursive: true });
     copyFileSync(join(source, "../log.ts"), join(fixture, "src/server/log.ts"));

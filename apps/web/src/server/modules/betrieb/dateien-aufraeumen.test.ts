@@ -112,6 +112,24 @@ describe.skipIf(!testDatabaseUrl)("Verwaiste Dateien aufräumen (Postgres)", () 
     return (await wartende())[0]!.pid;
   }
 
+  it("bricht auch ab, wenn während des Wartens eine unbekannte Dateispalte hinzukommt", async () => {
+    const { sha256, pfad } = await alt(Buffer.from("neu verknüpft"));
+    let lauf: Promise<unknown> | undefined;
+    try {
+      await sql.begin(async (tx) => {
+        const [sperre] = await tx`select pg_backend_pid() as pid, pg_advisory_xact_lock(hashtextextended(${`haben-datei:${sha256}`}, 0))`;
+        lauf = promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"]);
+        await wartetAuf(tx, sperre!.pid);
+        await tx`create table import_dateien (pdf_sha256 text)`;
+        await tx`insert into import_dateien values (${sha256})`;
+      });
+      await expect(lauf).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("SHA-256") });
+      expect(await readFile(pfad, "utf8")).toBe("neu verknüpft");
+    } finally {
+      await sql`drop table if exists import_dateien`;
+    }
+  }, 20_000);
+
   it("wartet auf die Sperre und prüft das Alter nochmals, wenn sich die Datei inzwischen geändert hat", async () => {
     const { sha256, pfad } = await alt(Buffer.from("alt"));
     let lauf: Promise<unknown> | undefined;
@@ -136,7 +154,10 @@ describe.skipIf(!testDatabaseUrl)("Verwaiste Dateien aufräumen (Postgres)", () 
       const [sperre] = await tx`select pg_backend_pid() as pid, pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
       upload = uploadDocument("test", { filename: "test.jpg", bytes });
       const schreiber = await wartetAuf(tx, sperre!.pid);
-      lauf = promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"]);
+      // Auch bei anderem Datenbankstandard muss die Abfrage nach der Sperre den Commit sehen.
+      const url = new URL(process.env.DATABASE_URL!);
+      url.searchParams.set("default_transaction_isolation", "repeatable read");
+      lauf = promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"], { env: { ...process.env, DATABASE_URL: url.href } });
       await wartetAuf(tx, schreiber);
     });
     await Promise.all([upload, lauf]);
