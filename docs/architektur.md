@@ -211,6 +211,8 @@ Belegdateien, Verträge der Dauerbelege, Lexoffice-Dateien, Archivexporte, Besch
 - Geschrieben wird atomar über eine temporäre Datei und `rename`, mit Dateirechten 0640.
 - Beim Lesen prüft Haben den Hash. Eine veränderte Datei fällt sofort auf („beschädigt“).
 - Einmal am Tag prüft der Scheduler jede Datei, auf die ein Datensatz verweist, gestreamt und nacheinander (`modules/auswertungen/file-integrity.ts` über `pruefenAlle` des GoBD-Kerns); das Ergebnis steht in `file_checks`. Welche Spalten auf Dateien verweisen, steht einmal in `FILE_REFERENCES` (`server/db/file-in-use.ts`); `fileInUse` und die Vollprüfung lesen von dort, `deploy/backup/pruefen` hat eine Kopie, die `pruefen.test.ts` vergleicht.
+- Für die Gegenrichtung liefert `auflisten` aus dem GoBD-Kern die Dateien im Speicher einzeln. Die Vollprüfung zählt Dateien ohne Verweis und temporäre Reste nach der Schonfrist. `DOCUMENTS_DIR/vorlagen` bleibt außen vor. Anzahl und Größe stehen getrennt von den Integritätsbefunden in `file_checks`.
+- Nur [`haben dateien-aufraeumen --loeschen`](installation-backup.md#dokumentenspeicher-prüfen-und-aufräumen) entfernt verwaiste Dateien. Der Befehl prüft die Liste der Dateispalten gegen das Schema und fragt unter der Sperre für den Hash erneut ab, ob ein Datensatz die Datei nutzt.
 - Den Dateityp erkennt Haben am Inhalt (PDF, JPEG, PNG, WebP, HEIC, XML), nicht an Endung oder Browserangabe.
 
 Mehrere Dateien lädt der Browser einzeln hoch, Dateien über 32 MiB in Teilen (`lib/teil-upload-transfer.ts`, #1301). Die Middleware an jeder Server Function schickt sie vorab an `/api/hochladen`; im Formular stehen nur Verweise. Beim Teilen-Menü übernimmt der Service Worker denselben Weg (`share-worker.ts`, gebaut als `/sw.js`), bevor die Anfrage das Gerät verlässt. Geweckt wird er nur für dieses Teilen, über statische Routen (`addRoutes`, Chromium); ohne sie hat er keinen `fetch`-Handler, und das Teilen geht in einer Anfrage. Der Server prüft die Teile und vor der Verarbeitung Größe und SHA-256 der vollständigen Datei. Die Funktion bekommt weiterhin dieselbe FormData, damit zusammengehörige Importdateien gemeinsam verarbeitet werden. Unfertige Uploads liegen unter `<DOCUMENTS_DIR>/teil-uploads/<id>`; der stündliche Scheduler entfernt sie nach 24 Stunden ohne neuen Teil (`upload_cleanup`).
@@ -289,7 +291,7 @@ Haben hat keine Job-Queue. Ein Nitro-Plugin (`server/plugins/scheduler.ts`) star
 | Basiszinssatz der Bundesbank (`rechnungen/base-rate-job.ts`), nur mit „Basiszinssatz automatisch abrufen“ | höchstens einmal am Tag, bis das neue Halbjahr bestätigt ist | `system:basiszins` |
 | ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP oder Microsoft Graph), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
 | Textebene der PDFs für die Suche (`runDueTextebene`), als letzter Job | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
-| Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich bzw. wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
+| Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |
 
 Außerhalb des Timers laufen als Promise im Serverprozess:
 

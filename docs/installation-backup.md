@@ -70,6 +70,26 @@ systemctl --user list-timers haben-backup.timer
 
 `list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht.
 
+### Dokumentenspeicher prüfen und aufräumen
+
+Bricht ein Upload nach dem Speichern der Datei ab, kann eine Datei ohne Verweis zurückbleiben. Die tägliche Vollprüfung zählt solche Dateien und Reste abgebrochener Schreibvorgänge (`.tmp`), sobald sie älter als 24 Stunden sind. Sie löscht nichts. Unter **Kette prüfen**, in der Wochenmail und in `haben status` siehst du die Anzahl und den belegten Platz. In `haben status --json` steht unter `speicher.verwaist` der letzte Stand mit `dateien`, `bytes` und `stand`. Bis zur ersten Zählung ist der Wert `null`.
+
+Mit [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) kannst du die Prüfung zeitlich vom Backup trennen. Trage etwa `FILE_CHECK_TIME=02:00` in die `.env` ein und erstelle den Dienst mit `docker compose up -d --no-deps app` neu. Haben prüft beim ersten stündlichen Lauf ab 02:00 Uhr Berliner Zeit. Ohne Angabe ist die Prüfung 24 Stunden nach dem letzten Lauf wieder fällig.
+
+Mit diesem Befehl siehst du den aktuellen Bestand, ohne etwas zu löschen.
+
+```bash
+docker compose exec app haben dateien-aufraeumen
+```
+
+Prüfe die Liste und deine letzte Sicherung. Wenn du die verwaisten Dateien löschen willst, führe den Befehl mit `--loeschen` aus.
+
+```bash
+docker compose exec app haben dateien-aufraeumen --loeschen
+```
+
+Bei Quadlets ersetze `docker compose exec app` durch `podman exec haben-app`. Der Befehl prüft die Verweise vor dem Löschen erneut. Dateien, die inzwischen zu einem Datensatz gehören, bleiben erhalten. Für jede gelöschte Datei gibt der Befehl Hash und Größe aus. Die nächste Vollprüfung aktualisiert die Anzeige.
+
 ### Repository auf einem zweiten System
 
 Ohne `RESTIC_REPOSITORY` liegt das Backup im Volume `backups` bzw. `haben-backups` auf demselben Server. Das hilft gegen ein missglücktes Update, aber nicht gegen einen Plattenschaden, einen verlorenen Server oder ein versehentliches `docker compose down -v`, das die Volumes samt Backup löscht. Für den Ernstfall gehört das Repository auf ein zweites System. restic kennt dafür unter anderem:
