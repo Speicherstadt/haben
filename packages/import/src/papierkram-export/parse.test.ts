@@ -339,4 +339,56 @@ describe("Papierkram-Export ZIP", () => {
     expect(gutschrift.voucher.tax).toBe(-1900);
     expect(gutschrift.voucher.categories).toEqual([{ categoryId: "Software/EDV", net: -10_000, tax: -1900, rate: 1900 }]);
   });
+
+  it("rastet den Steuersatz aus Netto und USt. auf 19, 7, 16 und 5 % ein (#3021)", () => {
+    const belegKopf =
+      "Belegnummer;Gegenstand;Lieferant;Datum;Zahlungsfrist;Zahlung am;Status;Netto;USt.;Brutto;Privatanteil;Herkunftsort;Kategorien;Projekte;Projektkunden;Projektkunden-Nr;Zusatz;Notizen";
+    const beleg = (nr: string, datum: string, netto: string, ust: string, brutto: string) =>
+      `${nr};Einkauf;Elektromarkt;${datum};${datum};;unpaid;${netto};${ust};${brutto};0;domestic;Software/EDV;;;;;`;
+    const belege = strToU8(
+      [
+        belegKopf,
+        // 1,12 ÷ 5,88 = 19,05 %
+        beleg("401", "10.02.2026", "-5,88", "-1,12", "-7,00"),
+        // 0,33 ÷ 4,67 = 7,07 %
+        beleg("402", "10.02.2026", "-4,67", "-0,33", "-5,00"),
+        // 0,69 ÷ 4,31 = 16,01 %, zweites Halbjahr 2020
+        beleg("403", "10.08.2020", "-4,31", "-0,69", "-5,00"),
+        // 0,24 ÷ 4,76 = 5,04 %, zweites Halbjahr 2020
+        beleg("404", "10.08.2020", "-4,76", "-0,24", "-5,00"),
+        // 0,05 auf 0,30 passt auf einen Cent zu 16 und zu 19 %: 19 % geht vor
+        beleg("405", "10.02.2026", "-0,30", "-0,05", "-0,35"),
+        // Gutschrift eines Lieferanten: positive Beträge im CSV
+        beleg("406", "10.02.2026", "5,88", "1,12", "7,00"),
+        // 100,00 zu 19 % und 100,00 zu 7 % in einem Beleg: kein Satz passt, der errechnete bleibt
+        beleg("407", "10.02.2026", "-200,00", "-26,00", "-226,00"),
+      ].join("\n"),
+    );
+    const rechnungen = strToU8(
+      [
+        "Rechnungsnr.;Betreff;Kunde;Land;Projekt;Kundennummer;Datum;Fälligkeitsdatum;Status;Typ;Netto;USt.;Brutto;Skonto;Bezahlt;letztes Bezahldatum;Notiz;Mahnungsdatum;Waren & Dienstleistungen",
+        "2101;;Muster Consulting;Deutschland;;10001;05.01.2026;19.01.2026;Unbezahlt;Rechnung;5,88;1,12;7,00;0,00;0,00;;;;",
+      ].join("\n"),
+    );
+    const preview = readPapierkramExport(
+      zipSync({
+        "CSVs/Kontakte.csv": fixture("Kontakte.csv"),
+        "CSVs/Rechnungen.csv": rechnungen,
+        "CSVs/Belege.csv": belege,
+        "CSVs/Zahlungseingaenge.csv": strToU8("Buchung;Kundennummer;Rechnungsnummer;Belegnummer;Datum;Betrag\n"),
+      }),
+    );
+    const satz = (nummer: string) => preview.vouchers.find((v) => v.voucher.number === nummer)!.voucher.taxes.map((t) => t.rate);
+    expect(satz("401")).toEqual([1900]);
+    expect(satz("402")).toEqual([700]);
+    expect(satz("403")).toEqual([1600]);
+    expect(satz("404")).toEqual([500]);
+    expect(satz("405")).toEqual([1900]);
+    expect(satz("406")).toEqual([1900]);
+    expect(satz("407")).toEqual([1300]);
+    expect(satz("2101")).toEqual([1900]);
+    const beleg401 = preview.vouchers.find((v) => v.voucher.number === "401")!.voucher;
+    expect(beleg401.taxes).toEqual([{ rate: 1900, net: 588, tax: 112 }]);
+    expect(beleg401.categories).toEqual([{ categoryId: "Software/EDV", net: 588, tax: 112, rate: 1900 }]);
+  });
 });
