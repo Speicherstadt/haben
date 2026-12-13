@@ -6,13 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
-const migration = readFileSync(join(MIGRATIONS, "0474_dauerbelege_ohne_kopfkategorie.sql"), "utf8").split("--> statement-breakpoint");
+const migration = readFileSync(join(MIGRATIONS, "0478_dauerbelege_ohne_kopfkategorie.sql"), "utf8").split("--> statement-breakpoint");
 
 /*
  * Kategorie der Vorlage in die Positionen (#355): Eine Position ohne eigene Kategorie buchte bisher auf die der Vorlage.
  * Die Migration schreibt sie hinein, bevor die Spalte entfällt; eine eigene Kategorie (etwa die Entnahme) bleibt.
  */
-describe.skipIf(!testDatabaseUrl)("Migration 0474: Kategorie nur noch an der Position (#355, Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0478: Kategorie nur noch an der Position (#355, Postgres)", () => {
   let sql: postgres.Sql;
   beforeAll(async () => {
     sql = await setupTestDb();

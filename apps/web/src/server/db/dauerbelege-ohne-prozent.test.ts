@@ -56,7 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerbelege: Update nach der Umstellung auf P
 describe.skipIf(!testDatabaseUrl)("Migration 0458 auf einem Bestand mit Dauerbelegen (#2311, Postgres)", () => {
   let sql: postgres.Sql;
   let vorher: string;
-  /** Bis einschließlich 0458: Spätere Migrationen (etwa 0474, Kategorie in die Positionen) schreiben eigene Audit-Einträge */
+  /** Bis einschließlich 0458: Spätere Migrationen (etwa 0478, Kategorie in die Positionen) schreiben eigene Audit-Einträge */
   let bis: string;
 
   beforeAll(async () => {
