@@ -18,9 +18,9 @@ export const NEVER_FRAMED_HEADERS = { "Content-Security-Policy": "frame-ancestor
 export function withContentSecurityPolicy(response: Response, pathname: string, nonce: string, erzwingen: boolean): Response {
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.startsWith("text/html")) return response;
-  const neverFramed = NEVER_FRAMED.includes(pathname.toLowerCase());
   const existingCsp = response.headers.get("content-security-policy");
-  if (existingCsp && !(neverFramed && existingCsp === NEVER_FRAMED_HEADERS["Content-Security-Policy"])) return response;
+  const neverFramed = existingCsp === NEVER_FRAMED_HEADERS["Content-Security-Policy"] || NEVER_FRAMED.includes(pathname.replace(/\/+$/, "").toLowerCase());
+  if (existingCsp && existingCsp !== NEVER_FRAMED_HEADERS["Content-Security-Policy"]) return response;
   const copy = new Response(response.body, response);
   if (neverFramed) copy.headers.set("X-Frame-Options", NEVER_FRAMED_HEADERS["X-Frame-Options"]);
   const frameAncestors = neverFramed ? NEVER_FRAMED_HEADERS["Content-Security-Policy"] : FRAME_ANCESTORS;
