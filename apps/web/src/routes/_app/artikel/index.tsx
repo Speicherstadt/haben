@@ -14,6 +14,7 @@ import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { neuParam, useNeuAusAdresse } from "../../../lib/use-neu-aus-adresse.ts";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { z } from "zod/mini";
+import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 
 export const Route = createFileRoute("/_app/artikel/")({
   // neu=1: „Neuer Artikel“ aus der Schnellsuche (#1052)
@@ -73,7 +74,12 @@ function ArticlesPage() {
           <div className="eyebrow">{menueGruppe("/artikel")}</div>
           <h1>Artikel und Leistungen</h1>
         </div>
-        {!formOpen && <div className="actions">{newButton}</div>}
+        {!formOpen && (
+          <div className="actions">
+            {newButton}
+            <MoreActionsMenu label="Aktionen für Artikel" items={[{ key: "csv", label: "CSV importieren", href: "/csv-import?art=artikel" }]} />
+          </div>
+        )}
       </div>
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
         Stundensätze, Tagessätze oder Pauschalen legst du einmal an und suchst sie im Editor in der Beschreibung einer Position oder unter „Aus dem Katalog

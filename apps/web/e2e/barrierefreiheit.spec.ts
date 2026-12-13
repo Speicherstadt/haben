@@ -1207,6 +1207,39 @@ test("Import: CSV-Auswahl und alte Umzugslinks führen zum passenden Einstieg", 
   }
 });
 
+test("Import: Die Listen öffnen ihren CSV-Import im Menü, auch bei schmalem Fenster", async ({ page }) => {
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const [art, label] of [
+      ["kontakte", "Kontakte"],
+      ["artikel", "Artikel"],
+      ["anlagen", "Anlagen"],
+    ]) {
+      await open(page, `/${art}`);
+      const ausloeser = page.getByRole("button", { name: `Aktionen für ${label}` });
+      await ausloeser.focus();
+      await page.keyboard.press("ArrowDown");
+      const importieren = page.getByRole("menuitem", { name: "CSV importieren", exact: true });
+      await expect(importieren).toBeFocused();
+      await expect(importieren).toHaveAttribute("href", `/csv-import?art=${art}`);
+      const box = (await importieren.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(await axe(page), `${art}, Menü bei ${width}px`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(ausloeser).toBeFocused();
+      await ausloeser.click();
+      await importieren.click();
+      await expect(page).toHaveURL(new RegExp(`/csv-import\\?art=${art}$`));
+      await expect(page.getByRole("navigation", { name: "Was importieren" }).getByRole("link", { name: label!, exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    }
+  }
+});
+
 test("Import: API-Fragen führen Schritt für Schritt, Escape gibt den Fokus zurück", async ({ page }) => {
   await open(page, "/einstellungen?bereich=import");
   for (const produkt of ["Lexware Office", "sevDesk"]) {

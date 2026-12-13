@@ -6,6 +6,7 @@ import { getContacts } from "../../../server/functions/contacts.ts";
 import { FilterLeiste, FilterSuche, textInAdresse, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { Tag } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 
 export const Route = createFileRoute("/_app/kontakte/")({
   validateSearch: z.object({
@@ -185,6 +186,7 @@ function ContactsPage() {
           <Link to="/kontakte/neu" className="btn btn-primary">
             Neuer Kontakt
           </Link>
+          <MoreActionsMenu label="Aktionen für Kontakte" items={[{ key: "csv", label: "CSV importieren", href: "/csv-import?art=kontakte" }]} />
         </div>
       </div>
       {gesamt > 0 && <KontaktFilter />}
