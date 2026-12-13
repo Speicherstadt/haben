@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ABZUG_AUS,
   AMAZON_PORT,
@@ -184,5 +184,29 @@ describe("mitAbhaengigkeiten", () => {
   it("versteht `*` als Platzhalter wie Playwright", () => {
     expect([...mitAbhaengigkeiten(projekte, ["rechnungen*"])].sort()).toEqual(["rechnungen", "rechnungen-kontakte"]);
     expect(mitAbhaengigkeiten(projekte, ["rech"]).size).toBe(0);
+  });
+});
+
+// playwright.config.ts selbst: die Server, die es mit `--project` im Aufruf startet
+describe("Webserver aus playwright.config.ts", () => {
+  const argv = process.argv;
+  afterEach(() => {
+    process.argv = argv;
+    vi.resetModules();
+  });
+
+  const ports = async (...argumente: string[]) => {
+    process.argv = ["bun", "playwright", "test", ...argumente];
+    vi.resetModules();
+    const { default: config } = await import("../../playwright.config.ts");
+    return [config.webServer ?? []].flat().map((server) => Number(new URL(server.url!).port));
+  };
+
+  it("nur die Server des Durchlaufs und seiner Abhängigkeit", async () => {
+    expect(await ports("--project=rechnungen-kontakte")).toEqual([portFuer("rechnungen"), portFuer("rechnungen-kontakte")]);
+  });
+
+  it("nur der Hauptserver für mit-daten", async () => {
+    expect(await ports("--project", "mit-daten")).toEqual([portFuer()]);
   });
 });
