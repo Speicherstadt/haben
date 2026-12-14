@@ -240,6 +240,8 @@ function Empfaenger({ form, needsContact, error }: { form: Form; needsContact: b
                 rolle="kunde"
                 contacts={form.contacts}
                 contactId={form.contactId}
+                // Ein archivierter Kunde des Entwurfs fehlt in der Auswahl; sein Name steht trotzdem im Feld
+                storedName={form.kontakt?.name}
                 onChoose={(id) => form.chooseContact(id)}
                 onCreate={setNewName}
                 required
