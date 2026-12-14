@@ -266,9 +266,9 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 | Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, für die Entnahme bei 0,5 % und 0,25 % erst nach dem Halbieren bzw. Vierteln, mit [Batterieabschlag](#batterieabschlag) erst nach dem Abzug. |
 | Antrieb | Verbrenner, Plug-in-Hybrid oder Elektro |
 | Satz je Monat | Vorschlag aus Antrieb, Listenpreis und Anschaffungsdatum, änderbar |
-| Umsatzsteuer auf die Privatnutzung | Aus, wenn du beim Kauf keine Vorsteuer gezogen hast. Als Kleinunternehmer immer aus. |
 | Batteriekapazität (kWh) | Nur wo der [Batterieabschlag](#batterieabschlag) gilt: Feld 22 der Zulassungsbescheinigung Teil 1. Leer, wenn der Listenpreis die Batterie nicht enthält. |
 | Jahr der Erstzulassung | Mit der Kapazität; beim Neuwagen das Jahr der Anschaffung (vorbelegt), beim Gebrauchtwagen das der ersten Zulassung. |
+| Umsatzsteuer auf die Privatnutzung | Aus, wenn du beim Kauf keine Vorsteuer gezogen hast. Als Kleinunternehmer immer aus. |
 
 | Antrieb | Satz |
 |---|---|
@@ -280,7 +280,7 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 
 Die Preisgrenze für 0,25 % liegt bei 60.000 € für Anschaffungen bis 2023, 70.000 € bis Juni 2025 und 100.000 € danach. Vor 2019 angeschaffte Elektro- und Hybridautos schlägt Haben mit 1 % vor. Einen Plug-in-Hybrid, der die Bedingungen für die Hälfte nicht erfüllt (CO₂-Ausstoß oder elektrische Reichweite, [§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2, 4 und 5 EStG](https://www.gesetze-im-internet.de/estg/__6.html)), stellst du selbst auf 1 %.
 
-Weicht der Satz vom Vorschlag ab, nennt ein Hinweis am Feld den Vorschlag und den Grund, etwa „Für einen Verbrenner gilt 1 %.“ Gäbe es mit 1 % den [Batterieabschlag](#batterieabschlag), sagt er das auch; ebenso, wenn 1 % eingestellt ist, das Anschaffungsdatum aber keinen Abschlag mehr zulässt, etwa nach dem Ändern des Datums einer gespeicherten Anlage. Speichern lässt sich der Satz trotzdem.
+Weicht der Satz vom Vorschlag ab, nennt ein Hinweis am Feld den Vorschlag und den Grund, etwa „Für einen Verbrenner gilt 1 %.“ Gäbe es mit 1 % den [Batterieabschlag](#batterieabschlag), sagt er das auch. Ist 1 % eingestellt, das Anschaffungsdatum lässt aber keinen Abschlag mehr zu, etwa nach dem Ändern des Datums einer gespeicherten Anlage, sagt er, dass es ihn nicht gibt. Speichern lässt sich der Satz trotzdem.
 
 Die Pauschale fällt in jedem Monat ab der Anschaffung bzw. dem ersten Tag in Haben an, bis einschließlich des Abgangsmonats. Beispiel Elektroauto mit 58.990 € Listenpreis: Ein Viertel sind 14.747,50 €, abgerundet 14.700 €, davon 1 % sind 147,00 € Entnahme im Monat ([BMF-Schreiben vom 05.11.2021](https://amtliche-handbuecher.bundesfinanzministerium.de/lsth/2026/B-Anhaenge/Anhang-24/IV/IV-6/inhalt.html), Rdnr. 12).
 
