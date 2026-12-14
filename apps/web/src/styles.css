@@ -2060,8 +2060,6 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
-/* Bei einer Spalte gehört der Hinweis zur Kundenanschrift direkt unter den Kunden, vor Ansprechpartner und Datum. */
-.editor-kopf-grid[data-breite="schmal"] > #invoice-territory-hint { grid-row: 2; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
 .editor-kopf-grid[data-breite="breit"] > .ek-halb { grid-column: span 3; }
@@ -2069,13 +2067,15 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
    minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
    springt sie nach der Messung um */
-@media (width < 570px) {
-  .editor-kopf-grid:not([data-breite]) > #invoice-territory-hint { grid-row: 2; }
-}
 @media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
   .editor-kopf-grid:not([data-breite]) > .ek-halb { grid-column: span 3; }
+}
+/* Bei einer Spalte gehört der Hinweis zur Kundenanschrift direkt unter den Kunden, vor Ansprechpartner und Datum. */
+.editor-kopf-grid[data-breite="schmal"] > #invoice-territory-hint { grid-row: 2; }
+@media (width < 570px) {
+  .editor-kopf-grid:not([data-breite]) > #invoice-territory-hint { grid-row: 2; }
 }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
