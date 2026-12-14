@@ -72,11 +72,17 @@ export function belegzeilen(gelesen: readonly GeleseneZeile[] | null | undefined
  * Stehen die Kostenzeilen für den Aufwand des Zeitraums? Netto und Steuer müssen ihn ergeben; sonst bliebe eine Aufstellung
  * stehen, die dem Beleg widerspricht. Geprüft wird die Summe, nicht jeder Satz: Den Aufwand je Steuersatz druckt der Beleg
  * nicht, und die Betragszeilen sind hier die Differenz.
+ *
+ * Die Steuer rechnet Haben je Zeile aus dem Netto und rundet dabei auf Cent (#3005): je Zeile bis zu einen halben Cent,
+ * in der Summe bis zu `ceil((n+1)/2)` Cent. Ohne diese Toleranz fiel eine vollständige Aufstellung wegen eines Cents weg —
+ * je Zeile gerundet lag die Summe einen Cent über den gedruckten Kosten. Ein fehlender Posten liegt um
+ * Größenordnungen darüber und bleibt draußen.
  */
 function kostenzeilen(zeilen: readonly Belegzeile[], aufwand: Cents, betrag: (cents: Cents) => string, warnings: string[]): boolean {
   if (zeilen.length === 0) return false;
   const summe = Math.abs(zeilen.reduce<Cents>((total, zeile) => total + brutto(zeile), 0));
-  if (summe === aufwand) return true;
+  const abweichung = Math.abs(summe - aufwand);
+  if (abweichung <= Math.max(1, Math.ceil((zeilen.length + 1) / 2))) return true;
   warnings.push(`Die Positionen ergeben ${betrag(summe)}, der Beleg nennt ${betrag(aufwand)} Kosten des Zeitraums`);
   return false;
 }

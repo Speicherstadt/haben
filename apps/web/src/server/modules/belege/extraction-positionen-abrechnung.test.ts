@@ -1,5 +1,6 @@
 import { formatEuro } from "@haben/core";
 import { describe, expect, it } from "vitest";
+import { lautBelegAus } from "./laut-beleg.ts";
 import { toFields, type Extraction } from "./extraction-schema.ts";
 
 /*
@@ -51,6 +52,29 @@ describe("Abrechnung: die Kostenzeilen bleiben die Aufstellung (#3005)", () => {
     expect(felder.statedGross).toBe(-3_320);
     // Der Merker trägt die drei Zeilen und die Kostensumme, damit die Maske sie nach dem Speichern noch halten kann
     expect(felder.abrechnung).toEqual({ aufwand: 34_680, zahlungen: [38_000], saldo: 3_320, kostensumme: 34_680, betrag: -3_320 });
+    // Was nach `documents.extraction` geht: drei gelesene Belegzeilen, also zeilen: true (der Befund t_916da06b stand auf false)
+    const laut = lautBelegAus({ amounts: felder.amounts, statedGross: felder.statedGross, positionen: felder.positionen });
+    expect(laut.zeilen).toBe(true);
+  });
+
+  it("ein Cent Rundung je Zeile hält die Aufstellung, statt sie zu verwerfen", () => {
+    // Befund t_916da06b, Strom-Schlussrechnung: Das Modell liest je Kostenart das Netto, Haben rechnet die Steuer je Zeile
+    // und rundet dabei. Drei Zeilen zu 19 % ergeben 190,40 €, der Beleg nennt 190,39 € Aufwand — die Aufstellung ist
+    // trotzdem richtig. Eine fehlende Zeile liegt Größenordnungen darüber und bleibt draußen (Test darunter).
+    const felder = toFields(
+      antwort({
+        betraege: [{ steuersatz: "19", netto: "0.01", steuer: "0.00" }],
+        brutto: "0.01",
+        positionen: [
+          { beschreibung: "Arbeitspreis", steuersatz: "19", netto: "50.00" },
+          { beschreibung: "Grundpreis", steuersatz: "19", netto: "50.00" },
+          { beschreibung: "Messstellenbetrieb", steuersatz: "19", netto: "60.00" },
+        ],
+        abrechnung: { aufwand: "190.39", zahlungen: ["190.40"], saldo: "0.01" },
+      }),
+    );
+    expect(felder.positionen?.map((p) => p.description)).toEqual(["Arbeitspreis", "Grundpreis", "Messstellenbetrieb"]);
+    expect(felder.warnings.filter((w) => w.startsWith("Die Positionen ergeben"))).toEqual([]);
   });
 
   it("ergeben die Positionen nicht die Kosten des Zeitraums, fallen sie weg und der Hinweis nennt beide Zahlen", () => {
