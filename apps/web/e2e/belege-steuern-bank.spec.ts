@@ -726,6 +726,36 @@ test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wir
   await expect(page.getByRole("region", { name: "Abschreibungsplan", exact: true })).not.toContainText("Erinnerungswert");
 });
 
+test("Anlage: Sonder-AfA lässt beim Fahrzeug die Privatnutzung und eine angefangene Notiz stehen (#3191)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Lieferwagen mit Privatnutzung");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-01-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("36.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill("2026-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("30.000,00");
+  const privat = form.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
+  await privat.check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("40000");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await expect(privat).toBeChecked();
+  const notiz = form.getByRole("textbox", { name: "Notiz" });
+  await notiz.fill("Entwurf zum Lieferwagen");
+  await form.getByLabel("2026 (€)", { exact: true }).fill("100");
+  await form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
+  await form.getByRole("button", { name: "Sonder-AfA speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
+  expect.soft(await notiz.inputValue()).toBe("Entwurf zum Lieferwagen");
+  expect.soft(await privat.isChecked()).toBe(true);
+  await page.reload();
+  await expect(form.getByLabel("2026 (€)", { exact: true })).toHaveValue("100,00");
+  expect.soft(await privat.isChecked()).toBe(true);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Anlage: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });

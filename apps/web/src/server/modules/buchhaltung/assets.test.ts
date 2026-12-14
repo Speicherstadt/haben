@@ -234,6 +234,22 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     }
   }, 30_000);
 
+  it("Sonder-AfA behält die Privatnutzung vor und nach der ersten Buchung (#3191)", async () => {
+    const privateUse = { listPrice: 4_000_000, drive: "elektro", rate: 25, vat: true } as const;
+    const car = await assets.createAsset(actor, { ...takeover, privateUse });
+    const speichern = (jahr: number) =>
+      assets.updateAsset(actor, car.id, assets.assetUpdateSchema.parse({ name: car.name, specialDepreciation: [{ year: jahr, amount: 10_000 }] }));
+    expect((await speichern(2027)).privateUse).toEqual(privateUse);
+    await assets.bookDepreciation(actor, 2026, "2026-12-05");
+    expect((await speichern(2028)).privateUse).toEqual(privateUse);
+  });
+
+  it("Vor der ersten Buchung lässt sich die Privatnutzung ausdrücklich abwählen (#3191)", async () => {
+    const car = await assets.createAsset(actor, { ...takeover, privateUse: { listPrice: 4_000_000, drive: "elektro", rate: 25, vat: true } });
+    const ohne = await assets.updateAsset(actor, car.id, assets.assetUpdateSchema.parse({ name: car.name, privateUse: null }));
+    expect(ohne.privateUse).toBeNull();
+  });
+
   it("Elektroauto mit 0,25 %: Entnahme in EÜR, Umsatzsteuer vom vollen Listenpreis in der Voranmeldung, Buchung je Monat", async () => {
     const figures = await import("../umsatzsteuer/vat-figures.ts");
     const car = await assets.createAsset(actor, {
