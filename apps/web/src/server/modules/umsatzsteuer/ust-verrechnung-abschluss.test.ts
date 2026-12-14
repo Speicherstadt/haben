@@ -189,6 +189,31 @@ describe.skipIf(!testDatabaseUrl)("Umbuchung der Steuersalden im Abschluss (Post
       expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
     }, 30_000);
 
+  for (const [kr, voraus, sonder, vorjahr, frueher, forderungen] of [
+    ["SKR03", "1780", "1781", "1790", "1791", ["1546"]],
+    ["SKR04", "3820", "3830", "3841", "3845", ["1422", "1425"]],
+  ] as const)
+    for (const mode of ["ist", "soll"] as const)
+      it(`${kr}/${mode}: Aufrechnung des Finanzamts zählt als Erstattung und Zahlung, die Anrechnung der Sondervorauszahlung nicht`, async () => {
+        await reset(kr, mode, "einzelunternehmen");
+        const vorher = await vat.computedValues(dezember);
+        await importieren(kr, "kanzlei-aufrechnung", [
+          satz("vorjahr", voraus, vorjahr, 12_345),
+          satz("nachzahlung", frueher, voraus, 4_000),
+          ...forderungen.map((konto) => satz(konto, voraus, konto, 500)),
+          satz("anrechnung", voraus, sonder, 9_000),
+          satz("umbuchung", LAUFEND[kr], vorjahr, 7_000),
+          satz("abschluss", LAUFEND[kr], voraus, 6_000),
+        ]);
+        const euer = await reports.euerForYear(2026);
+        const betrag = 16_345 + 500 * forderungen.length;
+        expect(euer.einnahmen.find((z) => z.key === "erstatteteUst")?.amount).toBe(betrag);
+        expect(euer.ausgaben.find((z) => z.key === "gezahlteUst")?.amount).toBe(betrag);
+        expect(euer.gewinn).toBe(0);
+        expect(await vat.computedValues(dezember)).toEqual(vorher);
+        expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
+      }, 30_000);
+
   /** § 13b zu 7 % bucht DATEV auf die Konten ohne Satz (DATEV-Kontenrahmen 2026, Review #2786) */
   const OHNE_SATZ_13B = { SKR03: { vorsteuer: "1578", ust: "1785" }, SKR04: { vorsteuer: "1408", ust: "3835" } } as const;
 

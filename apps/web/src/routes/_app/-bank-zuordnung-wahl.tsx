@@ -79,6 +79,7 @@ export function BuchungsartWahl({
           )}
         </>
       }
+      announceHint
     >
       {(control) => (
         <select {...control} value={value} onChange={(e) => onChange(e.target.value as DirectChoice)}>

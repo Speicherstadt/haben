@@ -7,6 +7,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
   const seiten = sichtbareNavSeiten({
     inhaber: true,
     gesellschaft: false,
+    bilanz: false,
     hatMitarbeiter: true,
     eigeneSeiten: [],
   });
@@ -244,6 +245,14 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
       params: { id: "d1" },
     });
     expect(buildRemoteSections(result, false).map((s) => s.label)).not.toContain("Lieferscheine");
+  });
+
+  it("zeigt einen freien Lieferschein ohne Auftragsbestätigung ohne „zu …“ (#390)", () => {
+    const hit = { id: "d2", number: "LS-2026-005", issueDate: "2026-10-06", customer: "Messebau Nord GmbH", confirmationNumber: null };
+    const item = buildRemoteSections({ ...sampleResult, deliveryNotes: { hits: [hit], more: false } }, true)
+      .find((s) => s.label === "Lieferscheine")
+      ?.items.at(0);
+    expect(item?.meta).toBe("Messebau Nord GmbH · 06.10.2026");
   });
 
   it("zeigt Art, Geber und Übermittlung mit ihren Bezeichnungen statt der gespeicherten Schlüssel", () => {

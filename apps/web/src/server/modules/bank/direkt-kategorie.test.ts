@@ -46,6 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   let abgleich: typeof import("../auswertungen/abgleich.ts");
   let datev: typeof import("../auswertungen/datev-export.ts");
   let annual: typeof import("../jahreserklaerung/annual.ts");
+  let ustErklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   let figures: typeof import("../umsatzsteuer/vat-figures.ts");
   let umsatzAuswertung: typeof import("../auswertungen/gesamtumsatz.ts");
   let konten: typeof import("../eigene-konten/index.ts");
@@ -59,6 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     abgleich = await import("../auswertungen/abgleich.ts");
     datev = await import("../auswertungen/datev-export.ts");
     annual = await import("../jahreserklaerung/annual.ts");
+    ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
     figures = await import("../umsatzsteuer/vat-figures.ts");
     umsatzAuswertung = await import("../auswertungen/gesamtumsatz.ts");
     konten = await import("../eigene-konten/index.ts");
@@ -209,21 +211,20 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
   it.each([
     ["SKR03", "ist", "ausgangsfrachten", { bank: "1200", aufwand: "4730" }],
     ["SKR04", "soll", "verpackung", { bank: "1800", aufwand: "6710" }],
-  ] as const)(
-    "%s, %s: Kosten der Warenabgabe „%s“ direkt gebucht, in der EÜR vorläufig bei den übrigen (#2918)",
-    async (kr, versteuerung, kategorie, konten) => {
-      await firma(kr, versteuerung);
-      await bank.importStatement(actor, dkbCsv([["12.06.26", "Paketdienst Nord", "Sammelrechnung Mai", "-59,50"]]), null);
-      const transactionId = await umsatz(-59_50);
-      await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -59_50, kategorie: { kategorie, steuersatz: 0 } });
-      expect(await salden()).toEqual({ [konten.bank]: -59_50, [konten.aufwand]: 59_50 });
-      expect((await figures.computeVatFigures({ year: 2026, month: 6 })).kz66).toBe(0);
-      const euer = await reports.euerForYear(2026);
-      expect(euer.ausgaben.find((l) => l.key === `ausgabe:${kategorie}`)?.amount).toBe(59_50);
-      expect((await annual.euerYear(2026)).figures.uebrige).toBe(59_50);
-      await keineAbweichung(2026, 6);
-    },
-  );
+  ] as const)("%s, %s: direkt gebuchte Warenabgabe „%s“ steht in Kz 227 der Anlage EÜR (#2971)", async (kr, versteuerung, kategorie, konten) => {
+    await firma(kr, versteuerung);
+    await bank.importStatement(actor, dkbCsv([["12.06.26", "Paketdienst Nord", "Sammelrechnung Mai", "-59,50"]]), null);
+    const transactionId = await umsatz(-59_50);
+    await bank.allocate(actor, { kind: "kategorie", transactionId, amount: -59_50, kategorie: { kategorie, steuersatz: 0 } });
+    expect(await salden()).toEqual({ [konten.bank]: -59_50, [konten.aufwand]: 59_50 });
+    expect((await figures.computeVatFigures({ year: 2026, month: 6 })).kz66).toBe(0);
+    const euer = await reports.euerForYear(2026);
+    expect(euer.ausgaben.find((l) => l.key === `ausgabe:${kategorie}`)?.amount).toBe(59_50);
+    const anlage = await annual.euerYear(2026);
+    expect(anlage.figures.verpackungTransport).toBe(59_50);
+    expect(anlage.figures.uebrige).toBeUndefined();
+    await keineAbweichung(2026, 6);
+  });
 
   it("SKR04, soll: eigenes Konto unter Ausgangsfrachten trägt dessen Nummer, die EÜR zählt es wie die Kategorie (#2918)", async () => {
     await firma("SKR04", "soll");
@@ -239,7 +240,9 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
     });
     expect(await salden()).toEqual({ "1800": -59_50, "6741": 59_50 });
     expect((await bank.transactionDetail(transactionId))?.allocations[0]?.kategorieLabel).toBe("Paketdienst (6741)");
-    expect((await annual.euerYear(2026)).figures.uebrige).toBe(59_50);
+    const anlage = await annual.euerYear(2026);
+    expect(anlage.figures.verpackungTransport).toBe(59_50);
+    expect(anlage.figures.uebrige).toBeUndefined();
     await keineAbweichung(2026, 6);
   });
 
@@ -389,10 +392,10 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
       fullPaymentAmount: 150_00,
     };
     await bank.allocate(actor, { kind: "kategorie", transactionId, amount: 150_00, kategorie });
-    const leistung = await annual.ustYear(2025);
+    const leistung = await ustErklaerung.ustYear(2025);
     expect(leistung.figures).toMatchObject({ kz48Zeile46: 0, kz48Zeile47: 150_00 });
     expect(leistung.kz48Gesperrt).toEqual([]);
-    expect((await annual.ustYear(2026)).figures.kz48Zeile47).toBe(0);
+    expect((await ustErklaerung.ustYear(2026)).figures.kz48Zeile47).toBe(0);
     expect((await annual.euerYear(2025)).figures.steuerfrei).toBeUndefined();
     expect((await annual.euerYear(2026)).figures.steuerfrei).toBe(150_00);
     const gesamtumsatz = await umsatzAuswertung.gesamtumsatzForYear(2026);
@@ -411,7 +414,7 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen mit Kategorie und Steuersatz (P
       fullPaymentAmount: 150_00,
     };
     await bank.allocate(actor, { kind: "kategorie", transactionId: await umsatz(150_00), amount: 150_00, kategorie });
-    expect((await annual.ustYear(2026)).figures).toMatchObject({ kz48Zeile47: 150_00, kz48Zeile47Nummern: "15b a" });
+    expect((await ustErklaerung.ustYear(2026)).figures).toMatchObject({ kz48Zeile47: 150_00, kz48Zeile47Nummern: "15b a" });
   });
 
   it.each([

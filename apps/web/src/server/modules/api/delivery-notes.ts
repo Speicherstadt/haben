@@ -1,4 +1,4 @@
-import { formatQuantity, inMillis, overDeliveries } from "@haben/core";
+import { formatQuantity, inMillis } from "@haben/core";
 import { z } from "zod";
 import { fileResponse } from "../../file-response.ts";
 import {
@@ -92,8 +92,10 @@ const deliveryNoteSchema = z
     id: z.uuid(),
     status: z.enum(["draft", "final"]).describe("draft = Entwurf, änderbar; final = festgeschrieben, unveränderlich"),
     number: z.string().nullable().describe("Lieferscheinnummer, erst ab dem Festschreiben"),
-    orderConfirmationId: z.uuid(),
-    orderConfirmationNumber: z.string(),
+    orderConfirmationId: z.uuid().nullable().describe("null beim freien Lieferschein ohne Auftragsbestätigung"),
+    orderConfirmationNumber: z.string().nullable(),
+    invoiceId: z.uuid().nullable().describe("Rechnung, aus der der Lieferschein entstand; sonst null"),
+    invoiceNumber: z.string().nullable(),
     customer: z.string(),
     issueDate: isoDate,
     deliveryDate: isoDate,
@@ -107,7 +109,7 @@ const deliveryNoteSchema = z
         description: z.string(),
         unit: z.string(),
         quantity: inMillis(z.number().int()).describe("Menge dieser Lieferung in Tausendsteln; 0 = steht nicht darauf"),
-        detail: z.string().describe("Angehängter Text, etwa Seriennummern; leer = keiner"),
+        detail: z.string().describe("Angehängter Text, etwa Seriennummern, beim Lieferschein ohne Auftragsbestätigung die ganze Beschreibung; leer = keiner"),
       }),
     ),
     warnings: z.array(warningSchema).describe("Nur im Entwurf: Positionen mit mehr als der offenen Menge"),
@@ -133,16 +135,18 @@ const querySchema = z
 type Note = NonNullable<Awaited<ReturnType<typeof getDeliveryNote>>>;
 
 function body(note: Note, baseUrl: string): z.output<typeof deliveryNoteSchema> {
-  const warnings =
-    note.status === "draft" ? overDeliveries(note.lines.map((line) => ({ ...line, ordered: line.ordered ?? 0, delivered: line.delivered ?? 0 }))) : [];
+  // Mehr als offen gibt es nur im Entwurf zur Bestätigung; der freie (#390) und der festgeschriebene haben keine
+  const warnings = note.overDeliveries;
   const unitOf = new Map(note.lines.map((line) => [line.position, line.unit]));
   return {
     id: note.id,
     status: note.status,
     number: note.number,
-    orderConfirmationId: note.confirmation.id,
-    orderConfirmationNumber: note.confirmation.number,
-    customer: note.confirmation.customer,
+    orderConfirmationId: note.confirmation?.id ?? null,
+    orderConfirmationNumber: note.confirmation?.number ?? null,
+    invoiceId: note.invoice?.id ?? null,
+    invoiceNumber: note.invoice?.number ?? null,
+    customer: note.customer,
     issueDate: note.issueDate,
     deliveryDate: note.deliveryDate,
     note: note.note,
@@ -154,7 +158,8 @@ function body(note: Note, baseUrl: string): z.output<typeof deliveryNoteSchema> 
       description: line.description,
       unit: line.unit,
       quantity: line.quantity,
-      detail: line.addedDetail,
+      // Zur Bestätigung nur der Zusatz des Lieferscheins, frei (#390) die ganze Beschreibung der Position
+      detail: note.confirmation ? line.addedDetail : line.detail,
     })),
     warnings: warnings.map((w) => ({
       ...w,

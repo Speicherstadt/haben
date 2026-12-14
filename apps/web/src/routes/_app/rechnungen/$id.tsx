@@ -139,6 +139,8 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
         heading: line.heading,
         subtotalAfter: line.subtotalAfter,
         hidePrice: line.hidePrice,
+        // Bezug zur Auftragsbestätigung (#2828): zeigt der Editor nicht, speichert ihn aber wieder mit
+        confirmationPosition: line.confirmationPosition,
       })),
   };
 }

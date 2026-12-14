@@ -5,7 +5,7 @@ import { ACCOUNTS, EXPENSE_CATEGORIES, settlementTaxShares, vorsteuerAusgleichPo
 import { steuer13bUmbuchung } from "./steuer13b-anteile.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { verprobeBuchung } from "./ust-verprobung.ts";
-import { istUstVerrechnung, ustVerrechnungskonten } from "./ust-verrechnung.ts";
+import { istUstAufrechnung, istUstVerrechnung, ustVerrechnungskonten } from "./ust-verrechnung.ts";
 
 /*
  * Umbuchung der Steuersalden im Abschluss (#2647): Eine Kanzlei verrechnet zum 31.12. Umsatzsteuer, Vorsteuer und
@@ -77,6 +77,16 @@ describe.each(KONTENRAHMEN)("Verrechnungskonten der Umsatzsteuer (%s)", (kr) => 
     expect(istUstVerrechnung(kr, umbuchung(kr).flat())).toBe(true);
     // Im Folgejahr auf das Vorjahr
     expect(istUstVerrechnung(kr, satz(laufend, STEUER_KONTEN[kr].ustVorjahr, 1_000))).toBe(true);
+  });
+
+  it("nur Vorauszahlung gegen Vorjahre ist eine Aufrechnung, auch bei mehreren Zeilen (#2948)", () => {
+    const { ustVorjahr, ustFruehereJahre } = STEUER_KONTEN[kr];
+    const vorjahre = [zeile(ustVorjahr, 0, 7_000), zeile(ustFruehereJahre, 0, 4_000)];
+    expect(istUstAufrechnung(kr, [zeile(a.ustVorauszahlung, 11_000, 0), ...vorjahre])).toBe(true);
+    expect(istUstAufrechnung(kr, satz(ustVorjahr, ustFruehereJahre, 4_000))).toBe(false);
+    // Im Sammelabschluss steht zusätzlich „Umsatzsteuer laufendes Jahr“.
+    const abschluss = [zeile(laufend, 13_000, 0), zeile(a.ustVorauszahlung, 0, 2_000), ...vorjahre];
+    expect(istUstAufrechnung(kr, abschluss)).toBe(false);
   });
 
   it("Zahlungen und Korrekturen gegen die Bank sind keine Verrechnung", () => {
@@ -201,7 +211,7 @@ describe.each(KONTENRAHMEN)("Umbuchung weiterer Steuerkonten auf das laufende Ja
   for (const versteuerung of ["soll", "ist"] as const)
     it(`${versteuerung}: eine Sammelbuchung mit § 13b ohne Satz ändert keine Kennzahl`, () => {
       const sammelbuchung = [...satz(w.ust7, laufend, 7_000), ...satz(w.ust13b, laufend, 700), ...satz(laufend, w.vorsteuer13b, 700)];
-      const erwartet = { kz86: 100_000, tax86: 7_000, kz89: 200_000, tax89: 38_000, kz61: 38_000 };
+      const erwartet = { kz86: 100_000, tax86: 7_000, kz89: 200_000, tax89: 38_000, kz61: 38_000, kz47: 700, kz67: 700 };
       expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, [...weiteresJahr, leistung13b]))).toEqual(erwartet);
       expect(ohneNull(kennzahlenAusJournal(kr, versteuerung, [...weiteresJahr, leistung13b, sammelbuchung]))).toEqual(erwartet);
     });
