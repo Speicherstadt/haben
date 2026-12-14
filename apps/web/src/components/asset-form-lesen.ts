@@ -92,7 +92,8 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
     vat: initial.privateUse?.vat ?? true,
     batteryCapacity: battery ? formatQuantity(battery.capacity) : "",
     firstRegistration: battery ? String(battery.firstRegistrationYear) : "",
-    firstRegistrationTouched: battery !== undefined,
+    // Gleich dem Jahr der Anschaffung (Neuwagen): folgt ihm weiter, wenn die Anschaffung vor der ersten Buchung berichtigt wird
+    firstRegistrationTouched: battery !== undefined && String(battery.firstRegistrationYear) !== initial.acquisitionDate.slice(0, 4),
   };
 }
 

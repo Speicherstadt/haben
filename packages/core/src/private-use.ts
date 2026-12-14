@@ -69,14 +69,17 @@ export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acqui
 
 /**
  * Batterieabschlag nur für Elektro- und Hybridautos, die vor 2023 angeschafft wurden und keinen Bruchteil bekommen
- * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG): also mit 1 %
+ * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG, BMF vom 05.11.2021 Rdnr. 7 Satz 1): also mit 1 %. Ein Elektroauto fällt ab 2019
+ * immer unter Nr. 2, 3 oder 4, bekommt ihn also nur vor 2019
  */
 export function batteryOffered(drive: CarDrive, rate: PrivateUseRate, acquisitionDate: string): boolean {
-  return drive !== "verbrenner" && rate === 100 && acquisitionDate !== "" && acquisitionDate < "2023-01-01";
+  const until = drive === "elektro" ? "2019-01-01" : "2023-01-01";
+  return drive !== "verbrenner" && rate === 100 && acquisitionDate !== "" && acquisitionDate < until;
 }
 
 /**
- * Abschlag für das Batteriesystem nach dem Jahr der Erstzulassung J (BMF vom 05.11.2021, Rdnr. 7 mit Tabelle): je kWh
+ * Abschlag für das Batteriesystem nach dem Jahr J, beim Neuwagen dem der Anschaffung, beim Gebrauchtwagen dem der
+ * Erstzulassung (BMF vom 05.11.2021, Rdnr. 7 mit Tabelle): je kWh
  * 500 € − 50 € × (J − 2013), höchstens 10.000 € − 500 € × (J − 2013); 2013 und früher wie 2013
  */
 export function batteryDeduction(battery: CarBattery): Cents {
@@ -89,7 +92,8 @@ export function batteryDeduction(battery: CarBattery): Cents {
 /** Fehler einer Batterie zur Anschaffung, null wenn sie passt; ohne Batterie immer null */
 export function batteryIssue(use: CarPrivateUse, acquisitionDate: string): string | null {
   if (!use.battery) return null;
-  if (!batteryOffered(use.drive, use.rate, acquisitionDate)) return "Batterieabschlag nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023";
+  if (!batteryOffered(use.drive, use.rate, acquisitionDate))
+    return "Batterieabschlag nur mit 1 % für Elektroautos, angeschafft vor 2019, und Plug-in-Hybride, angeschafft vor 2023";
   if (use.battery.firstRegistrationYear > Number(acquisitionDate.slice(0, 4))) return "Die Erstzulassung kann nicht nach der Anschaffung liegen";
   return null;
 }

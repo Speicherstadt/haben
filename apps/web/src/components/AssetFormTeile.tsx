@@ -256,18 +256,22 @@ export function AssetPrivateUse({
   );
 }
 
-/** Kapazität und Erstzulassung für den Batterieabschlag (BMF vom 05.11.2021, Rdnr. 7 und 9) */
+/** Kapazität und Erstzulassung für den Batterieabschlag (BMF vom 05.11.2021, Rdnr. 7, 9 und 10) */
 function AssetBattery({ v, set, firstRegistration, error }: TeilProps & { firstRegistration: string }) {
   return (
     <>
       <Field
         label="Batteriekapazität (kWh)"
-        hint="Feld 22 der Zulassungsbescheinigung Teil 1; mindert den Listenpreis für die Entnahme. Leer lassen, wenn die Batterie gemietet ist."
+        hint="Feld 22 der Zulassungsbescheinigung Teil 1; mindert den Listenpreis für die Entnahme. Leer lassen, wenn der Listenpreis die Batterie nicht enthält, etwa bei gemieteter Batterie."
         error={error("batteryCapacity")}
       >
         {(control) => <input {...control} inputMode="decimal" value={v.batteryCapacity} onChange={(e) => set({ batteryCapacity: e.target.value })} />}
       </Field>
-      <Field label="Jahr der Erstzulassung" hint="Beim Gebrauchtwagen bestimmt es den Abschlag je kWh." error={error("firstRegistration")}>
+      <Field
+        label="Jahr der Erstzulassung"
+        hint="Beim Neuwagen das Jahr der Anschaffung, beim Gebrauchtwagen das der Erstzulassung; es bestimmt den Abschlag je kWh."
+        error={error("firstRegistration")}
+      >
         {(control) => (
           <input
             {...control}
