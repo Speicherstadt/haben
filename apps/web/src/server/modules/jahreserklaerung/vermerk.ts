@@ -10,7 +10,8 @@ import { ZEHN_TAGE_REGEL, zehnTageKennzeichen } from "../auswertungen/index.ts";
 import { MAX_DOCUMENT_SIZE } from "../belege/index.ts";
 import { underSendLock } from "../elster/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { AnnualError, annualOverview } from "./annual.ts";
+import { annualOverview } from "./annual.ts";
+import { AnnualError } from "./fehler.ts";
 import { feststellungFestschreiben } from "./gbr.ts";
 import { gerechneteZahlen } from "./gerechnete-zahlen.ts";
 

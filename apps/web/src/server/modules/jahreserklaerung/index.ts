@@ -6,7 +6,9 @@
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
 export { abschlussVermerkSchema, nimmAbschlussVermerkZurueck, vermerkeAbschluss } from "./abschluss-vermerke.ts";
-export { AnnualError, annualOverview, checkAnnual, euerYear, loadAnnualProtocol, submitAnnual } from "./annual.ts";
+export { loadAnnualProtocol } from "./abgaben.ts";
+export { annualOverview, checkAnnual, euerYear, submitAnnual } from "./annual.ts";
+export { AnnualError } from "./fehler.ts";
 export { euerZeilen, euerZeilenFuerListe, type EuerZeile, type EuerZeilenListe } from "./euer-zeilen.ts";
 export { erklaerteAbweichungen, erklaerteAbweichungsZeilen, erklaertZeile, type ErklaertAbweichung } from "./erklaert-pruefen.ts";
 export { ebilanzOverview, submitEbilanz } from "./ebilanz.ts";
