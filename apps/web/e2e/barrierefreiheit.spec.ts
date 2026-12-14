@@ -502,6 +502,39 @@ test.describe("Handy", () => {
       });
       expect(platz, `${jahr}: ${breite} px Text`).toBeGreaterThanOrEqual(breite);
     });
+
+    // Der Hinweis stand in Klammern im Label, zählte zum Namen und brach den Text um, das Kästchen stand mittig daneben (#3162)
+    test("Anlagenformular bei 320 px: „Auch privat genutzt“ mit dem Hinweis zur Listenpreismethode darunter, das Kästchen bündig mit dem Text", async ({
+      page,
+    }) => {
+      await withTheme(page, "wald");
+      await open(page, "/anlagen/neu");
+      const angaben = page.getByRole("region", { name: "Angaben" });
+      await angaben.getByRole("combobox", { name: "Art", exact: true }).selectOption("kfz");
+      const kasten = page.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
+      await expect(kasten).toHaveAccessibleDescription("Nach der Listenpreismethode, ohne Fahrtenbuch.");
+      await kasten.check();
+      await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
+      // Erste Zeile des Texts im Label; der Hinweis rückt auf ihre linke Kante ein (.checkbox-hinted)
+      const lage = await angaben.locator(".checkbox-hinted", { has: kasten }).evaluate((block) => {
+        const label = block.querySelector("label.checkbox")!;
+        const text = [...label.childNodes].find((knoten) => knoten.nodeType === Node.TEXT_NODE && knoten.textContent?.trim())!;
+        const bereich = document.createRange();
+        bereich.selectNodeContents(text);
+        const zeile = bereich.getClientRects()[0]!;
+        const box = label.querySelector("input")!.getBoundingClientRect();
+        const hinweis = block.querySelector<HTMLElement>(".field-hint")!;
+        return {
+          mitte: box.top + box.height / 2,
+          zeile: { oben: zeile.top, unten: zeile.bottom },
+          einzug: hinweis.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(hinweis).paddingLeft) - zeile.left,
+        };
+      });
+      expect(lage.mitte, "Mitte des Kästchens in der ersten Textzeile").toBeGreaterThanOrEqual(lage.zeile.oben);
+      expect(lage.mitte, "Mitte des Kästchens in der ersten Textzeile").toBeLessThanOrEqual(lage.zeile.unten);
+      expect(Math.abs(lage.einzug), "Hinweis fluchtet mit dem Text").toBeLessThanOrEqual(1);
+      expect(await axe(page), "/anlagen/neu, Privatnutzung angehakt").toEqual([]);
+    });
   });
 });
 
