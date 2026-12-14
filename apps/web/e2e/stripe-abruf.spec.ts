@@ -359,16 +359,21 @@ test("Verbindungen: Jetzt abrufen an der Zeile, Bearbeiten im Dialog zeigt den S
 test("Abrufprotokoll: jeder Lauf steht aufklappbar unter der Tabelle (#2874)", async () => {
   await gehe(page, "/bank/verbindungen");
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Abrufprotokoll" }) });
-  // Nur die Kopfzeile des Abschnitts; die Zeilen der Läufe sind selbst <details> mit eigenem summary
-  if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").first().click();
+  // Nur die Kopfzeile des Abschnitts; die Zeilen der Läufe sind Knöpfe mit aria-expanded
+  if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").click();
   expect(await axeVerstoesse(page), "Abrufprotokoll, Zeilen zugeklappt").toEqual([]);
   // Der erste Abruf in der Einrichtung legt 3 Umsätze an; die späteren Läufe finden nichts Neues
   const lauf = abschnitt.locator(".abrufprotokoll-zeile").filter({ hasText: "3 neue Transaktionen" }).first();
   await expect(lauf).toContainText("Stripe");
   await expect(lauf).toContainText("Von Hand");
   await expect(lauf).toContainText("OK");
-  await lauf.getByRole("button").click();
-  await expect(lauf).toContainText("Umsätze ansehen");
+  const knopf = lauf.getByRole("button");
+  // Zugeklappt ist der Bezug versteckt; erst der Klick klappt ihn auf (nicht nur Text im Dokument, den fände auch toContainText)
+  await expect(knopf).toHaveAttribute("aria-expanded", "false");
+  await expect(lauf.getByRole("link", { name: "Umsätze ansehen" })).toHaveCount(0);
+  await knopf.click();
+  await expect(knopf).toHaveAttribute("aria-expanded", "true");
+  await expect(lauf.getByRole("link", { name: "Umsätze ansehen" })).toBeVisible();
   expect(await axeVerstoesse(page), "Abrufprotokoll geöffnet").toEqual([]);
 });
 
