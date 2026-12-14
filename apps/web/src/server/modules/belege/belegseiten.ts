@@ -68,3 +68,9 @@ export async function belegSeitentext(nutzer: string, id: string, seite: number)
   const sha256 = await pdfBeleg(id);
   return sha256 ? seiten(nutzer).text(sha256, () => loadFile(sha256), seite) : null;
 }
+
+/** Wo ein Text im PDF steht, für die Suche in der Vorschau; null: kein Beleg mit dieser ID, kein PDF oder nicht lesbar */
+export async function belegSuche(nutzer: string, id: string, text: string) {
+  const sha256 = await pdfBeleg(id);
+  return sha256 ? seiten(nutzer).suche(sha256, () => loadFile(sha256), text) : null;
+}

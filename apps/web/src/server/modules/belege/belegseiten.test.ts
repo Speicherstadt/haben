@@ -191,6 +191,32 @@ describe.skipIf(!testDatabaseUrl)("Seiten eines Belegs aus der Ablage (Postgres,
     expect((await abruf("1", "600", "keine-uuid")).status).toBe(404);
   }, 30_000);
 
+  it("sucht im ganzen PDF eines Belegs, die Lagen in Punkt (sucheImBeleg)", async () => {
+    const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Rechnung 4711\nSumme 119,00 EUR", "Summe Seite zwei"]), filename: "suche.pdf" });
+    const treffer = await belege.belegSuche(actor, pdf.id, "summe");
+    assert(treffer && treffer !== "ausgelastet");
+    expect(treffer.hits.map((hit) => hit.page)).toEqual([1, 2]);
+    expect(treffer.hits[0]?.boxes[0]?.x).toBeCloseTo(50, 0);
+    expect(treffer.truncated).toBe(false);
+  }, 30_000);
+
+  it("Angriff: Die Suche gibt für ein Bild oder einen unbekannten Beleg nichts heraus und nimmt weder überlangen Text noch einen Pfad", async () => {
+    const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Geheimer Vermerk 0815"]), filename: "geheim.pdf" });
+    const bild = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 7, 7, 96]),
+      filename: "foto.jpg",
+    });
+    // Haben trennt Belege nicht nach Nutzern: Ein fremder Beleg ist einer, den es hier nicht gibt. Die Rechte prüft
+    // readMiddleware vor dem Aufruf (rollen.test.ts, STEUERBERATUNG_LIEST)
+    for (const id of ["00000000-0000-4000-8000-000000000000", bild.id]) expect(await belege.belegSuche(actor, id, "Vermerk"), id).toBeNull();
+    // Mehr als 256 Zeichen nimmt der Leser nicht; ohne Text gibt es nichts zu suchen, ohne UUID keinen Beleg
+    const { sucheImBelegSchema } = await import("../../functions/belegseiten.ts");
+    expect(sucheImBelegSchema.safeParse({ id: pdf.id, text: "a".repeat(256) }).success).toBe(true);
+    for (const eingabe of [{ id: pdf.id, text: "a".repeat(257) }, { id: pdf.id, text: "" }, { id: pdf.id }, { id: "../beleg/x", text: "Vermerk" }]) {
+      expect(sucheImBelegSchema.safeParse(eingabe).success, JSON.stringify(eingabe).slice(0, 60)).toBe(false);
+    }
+  }, 30_000);
+
   it("beendet beim Herunterfahren den Prozess, der PDFs liest: Laufende und wartende Seiten hielten den Server sonst am Leben", async () => {
     const pdf = await documents.uploadDocument(actor, { bytes: textPdf(["Herunterfahren 4711"]), filename: "herunterfahren.pdf" });
     expect(await belege.belegSeitenAngaben(actor, pdf.id)).toMatchObject({ ok: true, seiten: 1 });

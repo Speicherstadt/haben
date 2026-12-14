@@ -8,6 +8,9 @@ export const SEITEN_HOECHSTENS = 50;
 /** Breiten der Seitenbilder in Pixeln. Der Browser wählt nach Anzeige und Zoom (`srcset`), andere Breiten gibt es nicht */
 export const BILDBREITEN = [600, 1000, 1600, 2400] as const;
 
+/** So lang darf ein Suchtext in der Vorschau sein; der Leser aus @speicherstadt/pdf nimmt nicht mehr */
+export const SUCHE_HOECHSTENS = 256;
+
 /** Die nächste angebotene Breite ab der gewünschten, höchstens die größte */
 export const bildbreite = (gewuenscht: number): number => BILDBREITEN.find((breite) => breite >= gewuenscht) ?? BILDBREITEN[BILDBREITEN.length - 1]!;
 
