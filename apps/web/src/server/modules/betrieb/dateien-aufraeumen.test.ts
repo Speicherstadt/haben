@@ -143,25 +143,34 @@ describe.skipIf(!testDatabaseUrl)("Verwaiste Dateien aufräumen (Postgres)", () 
     expect(await readFile(pfad, "utf8")).toBe("alt");
   }, 20_000);
 
-  it("schont einen erneut hochgeladenen alten Inhalt, dessen Datensatz erst während des Aufräumens sichtbar wird", async () => {
-    const { uploadDocument } = await import("../belege/index.ts");
-    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 2, 0xff, 0xd9]);
-    const { sha256 } = await alt(bytes);
-    let upload: Promise<unknown> | undefined;
-    let lauf: Promise<unknown> | undefined;
-    await sql.begin(async (tx) => {
-      // Der Upload erreicht nach dem Speichern der Datei den Audit-Trigger, darf aber noch nicht committen.
-      const [sperre] = await tx`select pg_backend_pid() as pid, pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
-      upload = uploadDocument("test", { filename: "test.jpg", bytes });
-      const schreiber = await wartetAuf(tx, sperre!.pid);
-      // Auch bei anderem Datenbankstandard muss die Abfrage nach der Sperre den Commit sehen.
-      const url = new URL(process.env.DATABASE_URL!);
-      url.searchParams.set("default_transaction_isolation", "repeatable read");
-      lauf = promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"], { env: { ...process.env, DATABASE_URL: url.href } });
-      await wartetAuf(tx, schreiber);
-    });
-    await Promise.all([upload, lauf]);
-    expect(await sql`select 1 from documents where sha256 = ${sha256}`).toHaveLength(1);
-    expect(await storage.loadFile(sha256)).toEqual(bytes);
-  }, 20_000);
+  it.each(["Aufräumen", "Entfernen eines Anhangs"])(
+    "schont beim %s einen laufenden Belegupload mit gleichem Inhalt",
+    async (fall) => {
+      const { removeFiles } = await import("../../datei-entfernen.ts");
+      const { uploadDocument } = await import("../belege/index.ts");
+      const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 2, 0xff, 0xd9]);
+      const { sha256 } = await alt(bytes);
+      let upload: Promise<unknown> | undefined;
+      let lauf: Promise<unknown> | undefined;
+      await sql.begin(async (tx) => {
+        // Der Upload erreicht nach dem Speichern der Datei den Audit-Trigger, darf aber noch nicht committen.
+        const [sperre] = await tx`select pg_backend_pid() as pid, pg_advisory_xact_lock(hashtext('haben.audit_chain'))`;
+        upload = uploadDocument("test", { filename: "test.jpg", bytes });
+        const schreiber = await wartetAuf(tx, sperre!.pid);
+        if (fall === "Aufräumen") {
+          // Auch bei anderem Datenbankstandard muss die Abfrage nach der Sperre den Commit sehen.
+          const url = new URL(process.env.DATABASE_URL!);
+          url.searchParams.set("default_transaction_isolation", "repeatable read");
+          lauf = promisify(execFile)(process.execPath, [CLI, BEFEHL, "--loeschen"], { env: { ...process.env, DATABASE_URL: url.href } });
+        } else {
+          lauf = removeFiles([sha256]);
+        }
+        await wartetAuf(tx, schreiber);
+      });
+      await Promise.all([upload, lauf]);
+      expect(await sql`select 1 from documents where sha256 = ${sha256}`).toHaveLength(1);
+      expect(await storage.loadFile(sha256)).toEqual(bytes);
+    },
+    20_000,
+  );
 });

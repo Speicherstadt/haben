@@ -26,6 +26,18 @@ describe.skipIf(!testDatabaseUrl)("Dateiverweise im Speicher (Postgres)", () => 
     expect(rows.map((r) => r.spalte).sort()).toEqual([...verweise, ...Object.keys(files.HASHES_WITHOUT_FILE)].sort());
   });
 
+  it("zählt bei der Vorschau nur Rechnungs-PDFs im Dateispeicher und keine PDF-Spalten im Altbestand", async () => {
+    const inline = randomBytes(32).toString("hex");
+    const datei = randomBytes(32).toString("hex");
+    const [kontakt] = await sql`insert into contacts (name) values ('Kunde') returning id`;
+    await sql`insert into invoices (contact_id, issue_date, due_date, net, tax, gross, pdf, pdf_sha256)
+      values (${kontakt!.id}, '2026-03-01', '2026-03-15', 100, 19, 119, ${Buffer.from("%PDF-1.7")}, ${inline}),
+             (${kontakt!.id}, '2026-03-01', '2026-03-15', 100, 19, 119, null, ${datei})`;
+    const hashes = await files.referencedHashes(db.db);
+    expect(hashes.has(datei)).toBe(true);
+    expect(hashes.has(inline)).toBe(false);
+  });
+
   it("zählt Auftrags-PDFs aus dem Umzug als Nutzung, damit das Löschen eines Belegs mit derselben Datei sie nicht entfernt", async () => {
     const sha256 = randomBytes(32).toString("hex");
     await sql.begin(async (tx) => {

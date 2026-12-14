@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { MIGRATION_LOCK } from "../../db/app-lock.ts";
-import { fileInUse, fileReferencesMatchSchema, lockFileCleanup, lockFileUse, referencedHashes } from "../../db/file-in-use.ts";
+import { fileInUse, fileReferencesMatchSchema, lockFileRemoval, referencedHashes } from "../../db/file-in-use.ts";
 import { db } from "../../db/index.ts";
 import { orphanFiles, removeOrphan, type Speichereintrag } from "../../storage.ts";
 
@@ -10,8 +10,7 @@ async function loesche(eintrag: Speichereintrag): Promise<"gelöscht" | "behalte
     async (tx) => {
       const hash = eintrag.art === "datei" ? eintrag.sha256 : eintrag.name.slice(0, 64);
       await tx.execute(sql`select pg_advisory_xact_lock_shared(${MIGRATION_LOCK})`);
-      await lockFileUse(tx, hash);
-      await lockFileCleanup(tx, "cleanup");
+      await lockFileRemoval(tx, hash);
       if (!(await fileReferencesMatchSchema(tx))) return "Schema geändert";
       if (eintrag.art === "datei" && (await fileInUse(tx, hash))) return "behalten";
       return (await removeOrphan(eintrag)) ? "gelöscht" : "behalten";

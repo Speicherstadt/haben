@@ -8,6 +8,11 @@ export interface FileReference {
   nameColumn: string;
   /** Was die Datei ist, für Befunde in „Kette prüfen“ und der Wochenmail */
   label: string;
+  /**
+   * Spalte, in der der Inhalt bei Zeilen aus der Zeit vor der Ablage im Speicher steht (#2835). Ist sie gefüllt, gehört zum
+   * SHA-256 keine Datei: Die Zeile zählt dann weder als Nutzung noch für die Vollprüfung.
+   */
+  inlineColumn?: string;
 }
 
 /**
@@ -35,6 +40,13 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   { table: "sepa_mandate_files", column: "sha256", nameColumn: "filename", label: "Lastschriftmandat" },
   { table: "fastbill_receipts", column: "sha256", nameColumn: "filename", label: "Ausgabenbeleg aus FastBill vor dem Archivieren" },
   { table: "inbox_outgoing", column: "sha256", nameColumn: "filename", label: "Ausgangsrechnung zum Übernehmen" },
+  // Erzeugte Dokumente (#2835); ohne eigenen Dateinamen steht die Nummer oder das Datum im Befund
+  { table: "invoices", column: "pdf_sha256", nameColumn: "number", label: "PDF einer Rechnung", inlineColumn: "pdf" },
+  { table: "quotes", column: "pdf_sha256", nameColumn: "number", label: "PDF eines Angebots", inlineColumn: "pdf" },
+  { table: "order_confirmations", column: "pdf_sha256", nameColumn: "number", label: "PDF einer Auftragsbestätigung", inlineColumn: "pdf" },
+  { table: "delivery_notes", column: "pdf_sha256", nameColumn: "number", label: "PDF eines Lieferscheins", inlineColumn: "pdf" },
+  { table: "dunnings", column: "pdf_sha256", nameColumn: "date", label: "PDF einer Mahnung", inlineColumn: "pdf" },
+  { table: "payslips", column: "sha256", nameColumn: "zahltag", label: "PDF einer Lohnabrechnung", inlineColumn: "pdf" },
 ];
 
 /**
@@ -48,12 +60,9 @@ export const HASHES_WITHOUT_FILE: Record<string, string> = {
   "beleg_layouts.approved_sha256": "Freigabe des Quelltexts",
   "company_logo.sha256": "Bild steht in der Tabelle (bytea)",
   "custom_fonts.sha256": "Schriftdatei steht in der Tabelle (bytea)",
-  "dunnings.pdf_sha256": "PDF steht in der Tabelle (bytea)",
-  "invoices.pdf_sha256": "PDF steht in der Tabelle (bytea)",
   "invoices.xml_sha256": "XML steht in der Tabelle",
   "letterhead_background.sha256": "Bild steht in der Tabelle (bytea)",
-  "payslips.sha256": "PDF steht in der Tabelle (bytea)",
-  "quotes.pdf_sha256": "PDF steht in der Tabelle (bytea)",
+  "seal_contents.sha256": "Inhalt eines Siegels steht in der Tabelle (bytea, #2780)",
   "store_reports.sha256": "dieselbe Datei steht in archive_files (archive_file_id)",
 };
 
@@ -73,16 +82,22 @@ export async function fileReferencesMatchSchema(db: Db | Tx): Promise<boolean> {
 
 /** Die Vorschau braucht nur die Hashes, ohne Namen und Datensatznummern der Vollprüfung. */
 export async function referencedHashes(db: Db): Promise<Set<string>> {
-  const parts = FILE_REFERENCES.map(
-    (r) => sql`select ${sql.identifier(r.column)} as sha256 from ${sql.identifier(r.table)} where ${sql.identifier(r.column)} is not null`,
-  );
+  const parts = FILE_REFERENCES.map((r) => sql`select ${sql.identifier(r.column)} as sha256 from ${sql.identifier(r.table)} where ${referencesFile(r)}`);
   const rows = await db.execute<{ sha256: string }>(sql.join(parts, sql` union all `));
   return new Set(rows.map(({ sha256 }) => sha256));
 }
 
+/** Bedingung, unter der eine Zeile auf eine Datei im Speicher verweist: Hash gesetzt und der Inhalt nicht in der Zeile */
+export function referencesFile(r: FileReference) {
+  const hash = sql`${sql.identifier(r.column)} is not null`;
+  return r.inlineColumn ? sql`${hash} and ${sql.identifier(r.inlineColumn)} is null` : hash;
+}
+
 /** Ob ein Datensatz die Datei nutzt; gelöscht wird eine Datei erst, wenn keiner sie mehr braucht. */
 export async function fileInUse(tx: Tx, sha256: string): Promise<boolean> {
-  const uses = FILE_REFERENCES.map((r) => sql`exists (select 1 from ${sql.identifier(r.table)} where ${sql.identifier(r.column)} = ${sha256})`);
+  const uses = FILE_REFERENCES.map(
+    (r) => sql`exists (select 1 from ${sql.identifier(r.table)} where ${sql.identifier(r.column)} = ${sha256} and ${referencesFile(r)})`,
+  );
   const [use] = await tx.execute<{ used: boolean }>(sql`select ${sql.join(uses, sql` or `)} as used`);
   return Boolean(use?.used);
 }
@@ -98,9 +113,15 @@ export async function lockFileUse(tx: Tx, sha256: string): Promise<void> {
 /**
  * Auch eine alte, verwaiste Datei kann gerade wieder hochgeladen werden. In diesem Fall belässt der Speicher die Datei
  * unverändert. Die Schonfrist alleine schützt daher nicht bis zum Commit. Ein Umzug mit Tausenden Dateien braucht dafür
- * eine gemeinsame Sperre statt Tausender Einzelsperren. Nur das Aufräumen sperrt exklusiv, je Löschvorgang.
+ * eine gemeinsame Sperre statt Tausender Einzelsperren. Nur das Löschen sperrt exklusiv, je Datei.
  */
 export async function lockFileCleanup(tx: Tx, mode: "store" | "cleanup"): Promise<void> {
   const key = sql`hashtext('haben.dateien-aufraeumen')`;
   await tx.execute(mode === "store" ? sql`select pg_advisory_xact_lock_shared(${key})` : sql`select pg_advisory_xact_lock(${key})`);
+}
+
+/** Vor jedem Löschen auf beide Arten der Ablage warten. Die nächste Abfrage braucht den Stand nach dem Warten. */
+export async function lockFileRemoval(tx: Tx, sha256: string): Promise<void> {
+  await lockFileUse(tx, sha256);
+  await lockFileCleanup(tx, "cleanup");
 }
