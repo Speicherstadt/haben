@@ -1,10 +1,11 @@
 /*
- * ELSTER-Infrastruktur: das Gateway für jede Übermittlung (Zugang, Zertifikat und PIN, Sendesperre, Protokoll),
- * das Zertifikat und die Datenschutzhinweise der Finanzverwaltung.
+ * ELSTER-Infrastruktur: das Gateway für jede Übermittlung (Zugang, Zertifikat und PIN, Sendesperre, Protokoll), der Auftrag
+ * im Hintergrund, das Zertifikat und die Datenschutzhinweise der Finanzverwaltung.
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
+export { auftragStand, starteAuftrag, verwaisteAbschliessen, type Auftrag, type AuftragStand } from "./auftrag.ts";
 export { deactivateCertificate, saveCertificate } from "./certificate.ts";
 export {
   ABRUF,

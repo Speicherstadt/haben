@@ -1,3 +1,4 @@
+import { vorschauBilderMerken, vorschauSvg } from "./vorschau-svg.ts";
 import { readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { type Browser, expect, type Page, test } from "@playwright/test";
@@ -33,6 +34,7 @@ test.afterAll(() => new Promise<void>((resolve) => paketquelle.close(() => resol
 
 async function einstellungen(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 }, storageState: SESSION })).newPage();
+  await vorschauBilderMerken(page);
   await gehe(page, "/einstellungen?bereich=gestaltung");
   return page;
 }
@@ -139,7 +141,7 @@ test("Hochladen, dem Angebot zuordnen, in der Vorschau sehen und löschen", asyn
     await page.locator(".main > .page-head").getByRole("button", { name: "Vorschau", exact: true }).click();
     const bild = page.getByRole("dialog", { name: "Vorschau" }).locator(".sheet-page img").first();
     await expect(bild).toBeVisible();
-    await expect.poll(() => bild.evaluate(async (img: HTMLImageElement) => (await fetch(img.src)).text())).toContain('fill="#d40000"');
+    await expect.poll(() => vorschauSvg(bild)).toContain('fill="#d40000"');
   } finally {
     await gehe(page, "/einstellungen?bereich=gestaltung");
     const zeile = karte(page).getByRole("listitem").filter({ hasText: "Rotes Angebot" });
@@ -181,10 +183,20 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
         { name: "Testschrift-SemiBold.ttf", mimeType: "font/ttf", buffer: Buffer.from(testschrift({ schnitt: "SemiBold" })) },
         { name: "kaputt.ttf", mimeType: "font/ttf", buffer: Buffer.from("keine Schrift") },
       ]);
+    const zeile = schriften().locator(".checkbox-hinted").filter({ hasText: "Lizenz der Schriften" });
+    const lizenz = zeile.getByRole("checkbox");
+    // Pflicht schon vor dem Absenden: `required` sagt es dem Screenreader (DESIGN.md › Gesperrte Knöpfe)
+    await expect(lizenz).toHaveJSProperty("required", true);
+    await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
     // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     await expect(schriften().getByText("Bestätige die Lizenz")).toBeVisible();
-    await schriften().getByLabel("Die Lizenz der Schriften erlaubt das Einbetten in PDF-Dokumente").check();
+    // Der Fehler steht unter der Beschriftung über dem Hinweis und wird zuerst vorgelesen, sobald der Fokus auf dem Kästchen liegt (#3158)
+    await expect(lizenz).toBeFocused();
+    await expect(lizenz).toHaveAccessibleDescription(/^Bestätige die Lizenz, sonst lädt Haben die Schriften nicht hoch\. Ob die Lizenz das Einbetten erlaubt/);
+    expect((await zeile.locator(".field-error").boundingBox())!.y).toBeLessThan((await zeile.locator(".field-hint").boundingBox())!.y);
+    await lizenz.check();
+    await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
     // Mehrere Schnitte auf einmal; eine kaputte Datei hält die anderen nicht auf
     const nachHochladen = schriften().locator(".banner").last();

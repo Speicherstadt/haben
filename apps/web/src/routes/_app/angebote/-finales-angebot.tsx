@@ -1,4 +1,4 @@
-import { finalAbschlaege as abschlaegeOf, formatEuro, TAX_TREATMENTS } from "@haben/core";
+import { finalAbschlaege as abschlaegeOf, formatCurrency, TAX_TREATMENTS } from "@haben/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -17,6 +17,7 @@ import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { OutcomeStatus } from "../../../components/Status.tsx";
 import { OrderConfirmationsCard } from "./-auftragsbestaetigungen.tsx";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 export type Detail = Awaited<ReturnType<typeof getQuoteDetail>>;
 
@@ -31,6 +32,7 @@ export function FinalQuote({ data }: { data: Detail }) {
   const copy = useServerFn(copyQuoteFn);
   const { busy, notice, run } = useAction();
   const schreiben = useBereichAktiv("rechnungserstellung");
+  const lieferscheine = useBereichAktiv("/lieferscheine");
   // Auswahl optionaler und alternativer Positionen; fest, sobald eine Rechnung zum Angebot festgeschrieben ist
   const hasChoices = data.lines.some((l) => l.kind !== null);
   const choicesLocked = billing.some((b) => b.status === "final" && !b.cancelled);
@@ -81,6 +83,7 @@ export function FinalQuote({ data }: { data: Detail }) {
                 chosen={chosen}
                 onChange={setChosen}
                 locked={choicesLocked}
+                currency={quote.currency}
               />
               {quote.decision === "angenommen" && !invoice && !choicesLocked && choicesChanged && (
                 <div className="actions">
@@ -95,6 +98,7 @@ export function FinalQuote({ data }: { data: Detail }) {
           {data.plan && (
             <QuotePlan
               plan={data.plan}
+              currency={quote.currency}
               taxed={TAX_TREATMENTS[quote.taxTreatment].showsVat}
               canBill={schreiben && quote.decision !== "abgelehnt" && !invoice}
               busy={busy}
@@ -103,10 +107,10 @@ export function FinalQuote({ data }: { data: Detail }) {
             />
           )}
 
-          {billing.length > 0 && <BillingCard billing={billing} gross={quote.gross} />}
+          {billing.length > 0 && <BillingCard billing={billing} gross={quote.gross} currency={quote.currency} />}
 
           {data.orderConfirmations.length > 0 && <OrderConfirmationsCard confirmations={data.orderConfirmations} />}
-          {data.orderConfirmations.length > 0 && <DeliveryNotesCard notes={data.deliveryNotes} />}
+          {data.orderConfirmations.length > 0 && (lieferscheine || data.deliveryNotes.length > 0) && <DeliveryNotesCard notes={data.deliveryNotes} />}
 
           <FactsCard quote={quote} />
 
@@ -125,7 +129,7 @@ export function FinalQuote({ data }: { data: Detail }) {
 }
 
 /** Rechnungen, die zu dem Angebot gehören, mit der Summe der Abschläge */
-function BillingCard({ billing, gross }: { billing: Detail["billing"]; gross: number }) {
+function BillingCard({ billing, gross, currency }: { billing: Detail["billing"]; gross: number; currency: string }) {
   const finalAbschlaege = abschlaegeOf(billing);
   return (
     <section className="card" aria-labelledby="billing-heading">
@@ -137,7 +141,7 @@ function BillingCard({ billing, gross }: { billing: Detail["billing"]; gross: nu
               {b.variant === "abschlag" ? "Abschlagsrechnung" : b.variant === "schluss" ? "Schlussrechnung" : "Rechnung"} {b.number ?? "(Entwurf)"}
             </Link>
             <span className="small muted" style={{ display: "block" }}>
-              {formatDate(b.issueDate)} · <span className="amount">{formatEuro(b.gross)}</span>
+              {formatDate(b.issueDate)} · <span className="amount">{formatCurrency(b.gross, currency)}</span>
             </span>
           </span>
           <BillingStatus cancelled={b.cancelled} final={b.status === "final"} />
@@ -145,7 +149,12 @@ function BillingCard({ billing, gross }: { billing: Detail["billing"]; gross: nu
       ))}
       {finalAbschlaege.length > 0 && (
         <p className="small muted" style={{ margin: 0 }}>
-          Abgerechnet in Abschlägen: {formatEuro(finalAbschlaege.reduce((s, b) => s + b.gross, 0))} von {formatEuro(gross)}
+          Abgerechnet in Abschlägen:{" "}
+          {formatCurrency(
+            finalAbschlaege.reduce((s, b) => s + b.gross, 0),
+            currency,
+          )}{" "}
+          von {formatCurrency(gross, currency)}
         </p>
       )}
     </section>
@@ -166,12 +175,12 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
         <dt>Gültig bis</dt>
         <dd>{formatDate(quote.validUntil)}</dd>
         <dt>Netto</dt>
-        <dd className="amount">{formatEuro(quote.net)}</dd>
+        <dd className="amount">{formatCurrency(quote.net, quote.currency)}</dd>
         <dt>Umsatzsteuer</dt>
-        <dd className="amount">{formatEuro(quote.tax)}</dd>
+        <dd className="amount">{formatCurrency(quote.tax, quote.currency)}</dd>
         <dt>Brutto</dt>
         <dd className="amount" style={{ fontWeight: 600 }}>
-          {formatEuro(quote.gross)}
+          {formatCurrency(quote.gross, quote.currency)}
         </dd>
         {quote.priceMode === "brutto" && (
           <>
@@ -306,8 +315,9 @@ function AnswerCard({
 }) {
   const { quote, invoice, listStatus } = data;
   const schreiben = useBereichAktiv("rechnungserstellung");
-  // Mit einem festgeschriebenen Lieferschein bleibt die Antwort (#2479); der Server lehnt das Zurücknehmen dann ab
-  const geliefert = data.deliveryNotes.find((n) => n.status === "final");
+  const auftragsbestaetigungen = useBereichAktiv("/auftragsbestaetigungen");
+  // Mit einem wirksamen Lieferschein bleibt die Antwort (#2479); stornierte und ersetzte halten sie nicht mehr (#2711)
+  const geliefert = data.deliveryNotes.find((n) => n.status === "final" && !n.cancelled && !n.replacedBy);
   return (
     <section className="card" aria-labelledby="answer-heading">
       <h2 id="answer-heading">
@@ -333,13 +343,19 @@ function AnswerCard({
                   : "Halte hier die Antwort des Kunden fest."}
           </p>
           {geliefert && <p className="small muted" style={{ margin: 0 }}>{`Bleibt angenommen: Lieferschein ${geliefert.number} ist festgeschrieben.`}</p>}
+          {/* Rechnungen zu einer Auftragsbestätigung (#2828): Das Angebot rechnet nicht mehr selbst ab, die Knöpfe fehlen */}
+          {schreiben && data.confirmationInvoice && (
+            <p className="small muted" style={{ margin: 0 }}>
+              {data.confirmationInvoice}
+            </p>
+          )}
           <div className="actions" style={{ flexWrap: "wrap" }}>
             {quote.decision !== null && !geliefert && (
               <button type="button" className="btn" onClick={() => void setDecision(null)} disabled={busy}>
                 Antwort zurücknehmen
               </button>
             )}
-            {schreiben && quote.decision !== "abgelehnt" && (
+            {schreiben && quote.decision !== "abgelehnt" && !data.confirmationInvoice && (
               <>
                 <button type="button" className="btn" onClick={() => void onInvoice("abschlag")} disabled={busy}>
                   Abschlagsrechnung erstellen
@@ -369,11 +385,11 @@ function AnswerCard({
           </div>
         </>
       )}
-      {quote.decision === "angenommen" && (
+      {quote.decision === "angenommen" && auftragsbestaetigungen && (
         <div className="actions" style={{ flexWrap: "wrap" }}>
-          <a className="btn btn-sm" href={`/api/dokument/auftragsbestaetigung/${quote.id}`} target="_blank" rel="noreferrer">
+          <NewTabLink className="btn btn-sm" href={`/api/dokument/auftragsbestaetigung/${quote.id}`}>
             Auftragsbestätigung (PDF)
-          </a>
+          </NewTabLink>
           <Link className="btn btn-sm" to="/auftragsbestaetigungen/neu" search={{ angebot: quote.id }}>
             Bestätigung festschreiben
           </Link>

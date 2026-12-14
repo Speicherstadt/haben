@@ -8,6 +8,7 @@ import {
   type Kontenrahmen,
   type PostingLine,
   type Rechtsform,
+  saetzeOhneVorsteuerabzug,
   steuerWartetAufAusfuehrung,
   istReverseChargeIn,
 } from "@haben/core";
@@ -182,11 +183,24 @@ export function belegZeilen(
 
 type Firma = Awaited<ReturnType<typeof openBooks>>;
 
-/** Abziehbarer Anteil der Vorsteuer: Kleinunternehmer nie, sonst die Angabe am Beleg bzw. je Satz vor der Firmenvorgabe (#852) */
-export function wirksameVorsteuer<A extends Amount>(firma: Firma, doc: Pick<Document, "vorsteuerAnteil">, amounts: readonly A[]) {
+/**
+ * Abziehbarer Anteil der Vorsteuer: Kleinunternehmer nie, sonst die Angabe am Beleg bzw. je Satz vor der Firmenvorgabe (#852);
+ * ein Satz mit nicht abziehbaren Geschenken nie (§ 15 Abs. 1a UStG, #2474)
+ */
+export function wirksameVorsteuer<A extends Amount>(
+  firma: Firma,
+  doc: Pick<Document, "vorsteuerAnteil">,
+  amounts: readonly A[],
+  positionen: readonly Pick<Belegposition, "category" | "taxRate">[],
+) {
   const vorsteuerAnteil = abziehbarerAnteil(firma, doc.vorsteuerAnteil);
-  const wirksameBetraege = amounts.map((a) => ({ ...a, vorsteuerAnteil: abziehbarerAnteil(firma, a.vorsteuerAnteil ?? vorsteuerAnteil) }));
-  return { vorsteuerAnteil, wirksameBetraege };
+  const ohneAbzug = saetzeOhneVorsteuerabzug(positionen);
+  const wirksameBetraege = amounts.map((a) => ({
+    ...a,
+    vorsteuerAnteil: ohneAbzug.has(a.taxRate) ? 0 : abziehbarerAnteil(firma, a.vorsteuerAnteil ?? vorsteuerAnteil),
+  }));
+  // Schalter am Beleg: ob irgendein Satz etwas abzieht
+  return { vorsteuerAnteil, wirksameBetraege, vorsteuerAbzug: wirksameBetraege.some((a) => a.vorsteuerAnteil > 0) };
 }
 
 /**
@@ -203,7 +217,7 @@ export async function belegbuchungPlanen(
   buchungstag: string | null,
   { sperren = true }: { sperren?: boolean } = {},
 ) {
-  const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(firma, doc, amounts);
+  const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(firma, doc, amounts, positionen);
   const getrennt = buchungstag !== null && zahlungGetrennt(doc, buchungstag);
   const wieBank = getrennt ? { ...doc, payment: "bank" as const } : doc;
   const kostenstellen = await kostenstellenDerPositionen(tx, positionen, sperren);

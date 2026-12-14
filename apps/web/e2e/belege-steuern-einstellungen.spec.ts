@@ -2,6 +2,7 @@ import { filePickerPruefen } from "./dateiauswahl.ts";
 import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
+import { MONTHS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
@@ -17,12 +18,14 @@ import {
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
   randImDialog,
+  searchCombobox,
+  trefferliste,
 } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ericSenden, vermerkKarte } from "./elster-senden.ts";
-import { gehe } from "./warten.ts";
+import { aufgeklappt, gehe } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -280,6 +283,22 @@ test("Belege per E-Mail: Postfach einrichten, Fehler beim Abruf sichtbar", async
   await expect(page.getByText("Belege per E-Mail: Server nicht erreichbar.")).toBeVisible();
 });
 
+test("Belege per E-Mail: Microsoft 365 braucht zuerst den Versand über Microsoft 365", async () => {
+  await go("/einstellungen?bereich=email");
+  const card = page.getByRole("form", { name: "Belege per E-Mail" });
+  await card.getByLabel("Zugang", { exact: true }).selectOption("graph");
+  // Statt Server und Passwort nur die Adresse des Postfachs
+  await expect(card.getByLabel("IMAP-Server")).toHaveCount(0);
+  await expect(card.getByRole("status")).toContainText("Richte zuerst unter E-Mail-Versand den Versand über Microsoft 365 ein.");
+  await card.getByLabel("Postfach", { exact: true }).fill("rechnungen@mustermann.example");
+  await card.getByRole("button", { name: "Speichern" }).click();
+  // Der Fehler des letzten Abrufs aus dem Test davor steht ebenfalls als Meldung in der Karte
+  await expect(card.getByRole("alert").filter({ hasText: "Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand." })).toBeVisible();
+  // Zurück zu IMAP: die Felder für Server und Passwort sind wieder da
+  await card.getByLabel("Zugang", { exact: true }).selectOption("imap");
+  await expect(card.getByLabel("IMAP-Server")).toBeVisible();
+});
+
 test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel wird abgelehnt", async () => {
   await go("/bank");
   // Ohne Zugang zu Enable Banking steht der Weg im Dialog ausgegraut, mit Grund und Link zu den Einstellungen (#1951)
@@ -294,8 +313,22 @@ test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel w
   // Der Link im Grund führt zur Einrichtung
   await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
 
-  await page.waitForURL("**/einstellungen?bereich=bank");
+  await expect(wie).not.toBeVisible();
   const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  // Nach dem Verblassen funktioniert derselbe Weg erneut, auch wenn die Karte wieder eingeklappt wurde
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
+  await expect(card.getByLabel("Application ID")).not.toBeVisible();
+  await kontoVerbinden(page, "Bank hinzufügen");
+  await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
+  await expect(wie).not.toBeVisible();
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  // Die Redirect URL steht in der Erklärung hinter dem Fragezeichen
+  await card.getByRole("button", { name: "Was ist der automatische Kontoabruf?" }).click();
   await expect(card.getByText("/api/bank/callback")).toBeVisible();
   // Die Application ID kommt aus dem Dateinamen der .pem
   await card
@@ -311,6 +344,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
   try {
     await go("/einstellungen?bereich=bank");
     const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     await card.getByLabel("Privater Schlüssel (.pem)").setInputFiles({
       name: "0b7c3f1e-1234-4abc-9def-0123456789ab.pem",
@@ -372,6 +406,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
 
     // Zugang wieder entfernen, damit die folgenden Tests die Bankseite wie zuvor sehen
     await go("/einstellungen?bereich=bank");
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     await card.getByRole("button", { name: "Entfernen" }).click();
     await bestaetigen(page, "Entfernen");
     await expect(card.getByLabel("Privater Schlüssel (.pem)")).toBeVisible();
@@ -522,9 +557,9 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
   await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
   await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
-  await verpflegung.getByLabel("Frühstück", { exact: true }).check();
-  await verpflegung.getByRole("button", { name: "22,40\u00a0€ buchen" }).click();
-  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 22,40\u00a0€ gebucht.");
+  await expect(verpflegung.getByRole("checkbox")).toHaveCount(0);
+  await verpflegung.getByRole("button", { name: "28,00\u00a0€ buchen" }).click();
+  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 28,00\u00a0€ gebucht.");
 
   const liste = page.getByRole("region", { name: /^Eingetragen in/ });
   await expect(liste.getByRole("row")).toHaveCount(4);
@@ -537,7 +572,53 @@ test("Pauschalen: Homeoffice, Fahrt, Verpflegung und Storno", async () => {
   await expect(page.getByRole("dialog").locator("dd").first()).toHaveText(/^\d{2}\.\d{2}\.\d{4}$/);
   await bestaetigen(page, "Stornieren");
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
-  await expect(page.getByText("94,40\u00a0€", { exact: true })).toBeVisible();
+  await expect(page.getByText("100,00\u00a0€", { exact: true })).toBeVisible();
+});
+
+// #676: Sätze aus dem BMF-Schreiben 2026 (5. Dezember 2025), deshalb fest im Jahr 2026 und nicht im laufenden
+test("Pauschalen: Verpflegung im Ausland mit dem Satz des Ortes aus dem BMF-Schreiben", async () => {
+  await go("/pauschalen?jahr=2025");
+  const alt = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(alt.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
+  const altesFormular = alt.getByRole("form", { name: "Verpflegungsmehraufwand" });
+  await searchCombobox(altesFormular.getByRole("combobox", { name: "Land", exact: true }), "Albanien");
+  await trefferliste(page)
+    .getByRole("option", { name: /^Albanien/ })
+    .click();
+  await expect(altesFormular.getByRole("button", { name: "18,00\u00a0€ buchen" })).toBeVisible();
+  // Die Liste gehört zum gewählten Jahr. Ein Datum aus 2026 dürfte nicht mit der Vorschau für 2025 gebucht werden.
+  await altesFormular.getByLabel("Datum", { exact: true }).fill("2026-01-01");
+  await altesFormular.getByLabel("Anlass und Ort", { exact: true }).fill("Jahresgrenze");
+  await altesFormular.getByRole("button", { name: /buchen$/ }).click();
+  await expect(altesFormular.getByLabel("Datum", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(altesFormular.getByText("Wähle einen Tag vom 01.01.2025 bis 31.12.2025.")).toBeVisible();
+
+  await go("/pauschalen?jahr=2026");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
+  const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
+  await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Workshop Alpenblick, Bern");
+  await verpflegung.getByRole("combobox", { name: /^Reisetag/ }).selectOption("ganztag");
+  // Ohne Wahl gilt das Inland; keine Mahlzeitenkürzung für Einzelunternehmen (BMF 23.12.2014, Rn. 12).
+  await expect(verpflegung.getByRole("button", { name: "28,00\u00a0€ buchen" })).toBeVisible();
+  const land = verpflegung.getByRole("combobox", { name: "Land", exact: true });
+  await searchCombobox(land, "bern");
+  await trefferliste(page)
+    .getByRole("option", { name: /^Schweiz – Bern/ })
+    .click();
+  await expect(land).toHaveValue("Schweiz – Bern");
+  await expect(land).toHaveAccessibleDescription(/^82,00\u00a0€ voller Tag, 55,00\u00a0€ An- und Abreisetag/);
+  await verpflegung.getByRole("button", { name: "82,00\u00a0€ buchen" }).click();
+  await expect(neu.getByRole("status")).toHaveText("Verpflegungsmehraufwand über 82,00\u00a0€ gebucht.");
+
+  const zeile = page
+    .getByRole("region", { name: /^Eingetragen in/ })
+    .getByRole("row")
+    .filter({ hasText: "Workshop Alpenblick" });
+  await expect(zeile).toContainText("Voller Tag (24 Stunden unterwegs) · Schweiz – Bern");
+  await zeile.getByRole("button", { name: "Stornieren" }).click();
+  await bestaetigen(page, "Stornieren");
+  await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
 });
 
 test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, gebucht wird nichts", async () => {
@@ -569,16 +650,12 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   await fahrt.getByLabel("Kilometer einfach", { exact: true }).fill("12,34");
   await expect(fahrt.getByRole("button", { name: "7,38 € buchen" })).toBeVisible();
 
-  // Mahlzeiten ohne Field: Fehler unter den Kästchen, Fokus aufs erste
+  // Auch Verpflegung prüft fehlende Angaben am Feld, ohne eine Buchung anzulegen.
   await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Verpflegung");
   const verpflegung = neu.getByRole("form", { name: "Verpflegungsmehraufwand" });
-  await verpflegung.getByLabel("Anlass und Ort", { exact: true }).fill("Kundenprojekt, München");
-  for (const mahlzeit of ["Frühstück", "Mittagessen", "Abendessen"]) await verpflegung.getByLabel(mahlzeit, { exact: true }).check();
-  await verpflegung.getByRole("button", { name: "Buchen" }).click();
-  await expect(verpflegung.getByLabel("Frühstück", { exact: true })).toBeFocused();
-  await expect(verpflegung.getByLabel("Frühstück", { exact: true })).toHaveAccessibleDescription(
-    "Nach Abzug der gestellten Mahlzeiten bleibt keine Pauschale.",
-  );
+  await verpflegung.getByRole("button", { name: /buchen$/ }).click();
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toBeFocused();
+  await expect(verpflegung.getByLabel("Anlass und Ort", { exact: true })).toHaveAccessibleDescription("Trag Anlass und Ort ein.");
 
   await expect(neu.getByRole("status")).toHaveCount(0);
   await expect(liste.getByRole("row")).toHaveCount(zeilen);
@@ -594,7 +671,7 @@ test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des 
     .getByLabel("Jahr", { exact: true })
     .selectOption(String(YEAR - 1));
   await expect(page.getByRole("heading", { name: `Pauschalen ${YEAR - 1}`, level: 1 })).toBeVisible();
-  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`${YEAR - 1}-12-31`);
+  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`31.12.${YEAR - 1}`);
 });
 
 test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno (#895)", async () => {
@@ -629,6 +706,96 @@ test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno 
   await expect(dialog.locator("dd").first()).toHaveText(/^[A-ZÄÖÜ][a-zä]+ \d{4}$/);
   await bestaetigen(page, "Stornieren");
   await expect(zeile.getByText("Storniert", { exact: true })).toBeVisible();
+});
+
+// #2391: Die Jahrespauschale ermäßigt sich je vollem Monat ohne Mittelpunkt; welche das sind, steht erst am Jahresende
+// fest. Vor dem 31.12. des Jahres steht deshalb statt des Formulars der Grund. 2100 liegt immer davor, 2025 immer danach.
+test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", async () => {
+  await go("/pauschalen?jahr=2025");
+  const alt = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(alt.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  await expect(alt.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toBeVisible();
+
+  await go("/pauschalen?jahr=2100");
+  const spaet = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(spaet.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  await expect(
+    spaet.getByText(
+      "Die Jahrespauschale 2100 kannst du ab dem 31.12.2100 buchen. Erst dann steht fest, in welchen Monaten das Arbeitszimmer der Mittelpunkt deiner Arbeit war.",
+    ),
+  ).toBeVisible();
+  await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
+});
+
+// #3000: Der Feldname hing per `htmlFor` am ersten Kästchen, es hieß „Monate mit Mittelpunkt Januar“, und die Gruppe hatte
+// keinen Namen. Jetzt benennt die Gruppe sich selbst (FieldGroup), jedes Kästchen heißt nur wie sein Monat, und der Fehler
+// steht an der Gruppe; der Fokus geht aufs erste Kästchen, weil das fieldset selbst keinen nimmt.
+test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Namen (#3000)", async () => {
+  await go("/pauschalen?jahr=2025");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
+
+  const monate = formular.getByRole("group", { name: "Monate mit Mittelpunkt", exact: true });
+  await expect(monate).toBeVisible();
+  for (const name of MONTHS) await expect(monate.getByRole("checkbox", { name, exact: true })).toBeVisible();
+
+  await formular.getByRole("button", { name: "Buchen" }).click();
+  await expect(monate).toHaveAccessibleDescription("Wähl mindestens einen Monat mit Mittelpunkt.");
+  await expect(monate.getByRole("checkbox", { name: "Januar", exact: true })).toBeFocused();
+});
+
+// FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
+// eine Wahl; ohne sie und mit `required` steht die Gruppe für jede Pflichtgruppe von Optionsfeldern ohne Vorbelegung.
+test("Eine Gruppe von Optionsfeldern meldet required an der Gruppe, der Fokus geht aufs Optionsfeld", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.getByRole("radio").evaluateAll((radios) => {
+    for (const radio of radios as HTMLInputElement[]) {
+      radio.checked = false;
+      radio.required = true;
+    }
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  const erstes = was.getByRole("radio").first();
+  await expect(erstes).toBeFocused();
+  await expect(erstes).not.toHaveAttribute("aria-invalid");
+
+  await was.getByRole("radio", { name: "Alle eingebauten Layouts" }).check();
+  await expect(was).not.toHaveAttribute("aria-invalid");
+  await expect(was).toHaveAccessibleDescription("");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+// Aus dem Review von #3103: Beim Absenden meldet `ungueltigeFelder` jede gültige Eingabe mit FELD_GUELTIG. Eine gültige neben
+// den ungültigen Optionsfeldern derselben Gruppe darf deren Meldung nicht wegnehmen. Die zweite Eingabe gibt es in der App
+// heute in keiner Gruppe, der Test baut sie dazu.
+test("Eine gültige Eingabe neben ungültigen Optionsfeldern lässt die Meldung der Gruppe stehen", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.evaluate((fieldset) => {
+    for (const radio of fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
+      radio.checked = false;
+      radio.required = true;
+    }
+    const weitere = document.createElement("input");
+    weitere.required = true;
+    weitere.value = "ausgefüllt";
+    weitere.setAttribute("aria-label", "Weitere Angabe");
+    fieldset.querySelector("label.checkbox:last-of-type")?.after(weitere);
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {
@@ -718,7 +885,7 @@ test("Monatsauswahl: offenes Raster ohne axe-Verstöße, hell und dunkel, am Des
   if (vorher) await page.setViewportSize(vorher);
 });
 
-test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen anzeigen“, auch per Tastatur (#1253)", async () => {
+test("Jahreserklärung: Summen stehen offen, die Einzelzeilen in der Zeile zum Aufklappen, auch per Tastatur (#1253, #355)", async () => {
   await go(`/jahreserklaerung/${YEAR - 1}`);
   const ust = page.getByRole("region", { name: "Umsatzsteuererklärung", exact: true });
   const euer = page.getByRole("region", { name: "Anlage EÜR", exact: true });
@@ -729,13 +896,13 @@ test("Jahreserklärung: Summen stehen offen, die Einzelzeilen hinter „Zeilen a
   // Zugeklappt: die Zeilen sind nicht zu sehen, der Knopf zum Aufklappen schon
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeHidden();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeHidden();
-  // Mit der Tastatur: Fokus auf „Zeilen anzeigen“, Enter klappt auf
-  const summary = ust.locator("summary").filter({ hasText: "Zeilen anzeigen" });
+  // Mit der Tastatur: Fokus auf „Zeilen mit Kennzahl“, Enter klappt auf
+  const summary = ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" });
   await summary.focus();
   await page.keyboard.press("Enter");
   await expect(ust.getByRole("row", { name: /^Umsätze zu 19 %/ })).toBeVisible();
   await expect(ust.getByRole("row", { name: /^Abziehbare Vorsteuer aus Rechnungen/ })).toBeVisible();
-  await euer.locator("summary").filter({ hasText: "Zeilen anzeigen" }).click();
+  await euer.locator("summary").filter({ hasText: "Zeilen mit Feldkennung" }).click();
   await expect(euer.getByRole("row", { name: /^Entnahmen einschließlich/ })).toBeVisible();
 });
 
@@ -744,7 +911,7 @@ test("Jahreserklärung: der Name der Schalter zum Aufklappen enthält kein Pfeil
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const namen = nodes.filter((n) => n.role?.value === "DisclosureTriangle").map((n) => String(n.name?.value));
-  expect(namen.some((n) => n.includes("Zeilen anzeigen"))).toBe(true);
+  expect(namen.some((n) => n.includes("Zeilen mit Kennzahl"))).toBe(true);
   expect(namen.filter((n) => n.includes("›"))).toEqual([]);
 });
 
@@ -870,6 +1037,25 @@ test("Jahreserklärung: im laufenden Jahr gibt es keinen Abgabetag, die Karte sa
   await expect(karte.getByRole("button", { name: "Abgabe vermerken", exact: true })).toHaveCount(0);
 });
 
+test("Jahreserklärung: die gesperrte Karte „In Mein ELSTER eintragen“ zählt die Warnungen und springt per Tastatur zur ersten", async () => {
+  // Im laufenden Jahr sperrt mindestens das Jahresende die Einkommensteuer
+  const jahr = currentYear();
+  await go(`/jahreserklaerung/${jahr}`);
+  const est = page.locator("#est");
+  const karte = est.getByRole("region", { name: /in Mein ELSTER$/ });
+  await expect(karte.getByRole("button", { name: "Werte für Mein ELSTER kopieren" })).toHaveAccessibleDescription(
+    /^Gesperrt wegen (einer Warnung|\d+ Warnungen)\./,
+  );
+  const link = karte.getByRole("link", { name: /^Zu(r| den) Warnung/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  // Ziel ist die erste Warnung derselben Erklärung, nicht die einer anderen
+  const ziel = est.locator("#est-warnung");
+  await expect(ziel).toBeFocused();
+  await expect(ziel).toBeInViewport();
+  await expect(ziel).toContainText("Warnung:");
+});
+
 test("Jahreserklärung ohne eingerichtetes Senden: je Erklärung höchstens eine offene Karte, Senden über ERiC zugeklappt (#2114)", async () => {
   const jahr = YEAR - 1;
   await go(`/jahreserklaerung/${jahr}`);
@@ -933,14 +1119,9 @@ test("Jahreserklärung: Abgabe außerhalb von Haben vermerken, mit Protokoll und
   // Neben der Vermerk-Karte steht kein ausgegrauter Kasten zum Übermitteln mehr (#1080)
   await expect(uebermitteln).toHaveCount(0);
   await expect(ust.getByRole("heading", { name: "Über ERiC senden" })).toHaveCount(0);
-  // Begründung und Protokoll stehen zugeklappt darunter: verdeckt heißt nicht sichtbar, also erst zugeklappt
-  // prüfen, dann aufklappen und Begründung wie Protokollverweis sichtbar nachsehen
-  const begruendung = karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.");
-  await expect(begruendung).toBeHidden();
-  await expect(karte.locator("details[open]")).toHaveCount(0);
-  await karte.locator("summary").click();
-  await expect(karte.locator("details[open]")).toHaveCount(1);
-  await expect(begruendung).toBeVisible();
+  // Begründung und Protokoll stehen offen darunter, nichts zum Aufklappen (#355)
+  await expect(karte.getByText("Umsatzsteuererklärung extern mit WISO abgegeben.")).toBeVisible();
+  await expect(karte.locator("details, summary")).toHaveCount(0);
   const protokollLink = karte.getByRole("link", { name: /Übermittlungsprotokoll/ });
   await expect(protokollLink).toBeVisible();
   const protokoll = await page.request.get((await protokollLink.getAttribute("href"))!);
@@ -991,6 +1172,8 @@ test("Zeilenwerte aus dem Übermittlungsprotokoll ersetzen Habens Rechnung (#997
     .last();
   await expect(erfassen).toBeVisible({ timeout: 15_000 });
   await erfassen.locator("summary").first().click();
+  // Der Knopf zum Speichern steht unten im Block, im Teil, den das Aufgleiten zuletzt freigibt (#3001)
+  await aufgeklappt(erfassen);
   await erfassen.getByLabel("Steuerpflichtiger Gewinn / Verlust (gewinn)").fill("1.234,56");
   // Ein nicht lesbarer Wert: Meldung am Feld, Fokus dort, nichts gespeichert, die Eingaben bleiben (#1270)
   const ausgaben = erfassen.getByLabel("Summe der Betriebsausgaben (ausgaben)");

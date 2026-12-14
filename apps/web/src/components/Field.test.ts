@@ -55,9 +55,9 @@ describe("Field", () => {
     expect(invalid).toBe("true");
   });
 
-  it("nennt den Hinweis von außerhalb, den eigenen Hinweis und den Fehler zusammen", () => {
+  it("nennt den Fehler zuerst, wie er zu sehen ist, dann den Hinweis von außerhalb, zuletzt den eigenen (#3147)", () => {
     const { describedBy, hintId, errorId } = render({ describedBy: "gemeinsam", hint: "Nur deutsche Konten", error: "Prüfziffer stimmt nicht" });
-    expect(describedBy).toBe(`gemeinsam ${hintId} ${errorId}`);
+    expect(describedBy).toBe(`${errorId} gemeinsam ${hintId}`);
   });
 
   it("zeigt den Fehler direkt unter dem Feld, den Hinweis darunter", () => {
@@ -106,7 +106,7 @@ describe("Field", () => {
       }),
     );
     expect(labelFor).toBe(controlId);
-    expect(describedBy).toBe(`${hintId} ${errorId}`);
+    expect(describedBy).toBe(`${errorId} ${hintId}`);
     expect(invalid).toBe("true");
   });
 });

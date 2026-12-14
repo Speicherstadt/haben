@@ -35,7 +35,7 @@ Konten und BU-Schlüssel (DATEV-Kontenrahmen SKR03 und SKR04, gültig für 2026)
 | Steuerfreie Verkäufe nach § 4 Nr. 1a und 1b UStG | 8827, 8828 | 4844, 4848 | keiner (die Automatik ordnet nur die Kennzahl zu) |
 | Steuer- und Bestandskonten: Umsatzsteuer nicht fällig, Zwischenkonto Vorsteuer, Umsatzsteuer in Folgeperiode fällig | 1766, 1761, 1548, 1725 | 3816, 3811, 1434, 3865 | keiner (sie tragen die gebuchte Steuer selbst) |
 
-Ein Verkauf zu 7 %, steuerfrei nach § 4 Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar geht auf das normale Erlöskonto, damit DATEV die Kennzahl zuordnet.
+Ein Verkauf zu 7 %, steuerfrei nach § 4 Nr. 2 bis 7 und Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar geht auf das normale Erlöskonto, damit DATEV die Kennzahl zuordnet.
 
 ### Personenkonten
 
@@ -69,9 +69,9 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | Pfad | Inhalt |
 | --- | --- |
 | `LIESMICH.txt` | Firma, Steuernummer, Zeitraum, Erstellungszeitpunkt, Haben-Version, Erklärung aller Ordner, Prüfanleitung und Hinweise zur Aufbewahrung |
-| `angebote/` | Nur wenn vorhanden: festgeschriebene Angebote als PDF, `angebote.csv` mit Antwort des Kunden, Rechnung und SHA-256; ihre [Anhänge](angebote.md#anhänge) unter `angebote/anhaenge/` (Name: Nummer_Dateiname) mit `anhaenge.csv` (Angebot, ursprünglicher Dateiname, Größe, SHA-256) |
-| `auftragsbestaetigungen/` | Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als gespeichertes PDF, `auftragsbestaetigungen.csv` mit Nummer, Belegdatum, Kunde, Angebot (falls aus einem Angebot), Beträgen und SHA-256 |
-| `lieferscheine/` | Nur wenn vorhanden: festgeschriebene [Lieferscheine](angebote.md#lieferscheine) als PDF und `lieferscheine.csv` mit Nummer, Datum, Lieferdatum, Kunde, Auftragsbestätigung und SHA-256 |
+| `angebote/` | Nur wenn vorhanden: festgeschriebene Angebote als PDF, `angebote.csv` mit Antwort des Kunden, Rechnung, Beträgen in der Währung des Angebots, Währung und SHA-256; ihre [Anhänge](angebote.md#anhänge) unter `angebote/anhaenge/` (Name: Nummer_Dateiname) mit `anhaenge.csv` (Angebot, ursprünglicher Dateiname, Größe, SHA-256) |
+| `auftragsbestaetigungen/` | Nur wenn vorhanden: festgeschriebene Auftragsbestätigungen als gespeichertes PDF, `auftragsbestaetigungen.csv` mit Nummer, Belegdatum, Kunde, Angebot (falls aus einem Angebot), Beträgen in der Währung der Bestätigung, Währung und SHA-256 |
+| `lieferscheine/` | Nur wenn vorhanden: festgeschriebene [Lieferscheine](angebote.md#lieferscheine) als PDF und `lieferscheine.csv` mit Nummer, Datum, Lieferdatum, Kunde, Auftragsbestätigung, Rechnung, Storno, Ersatz und SHA-256 |
 | `rechnungen/` | Festgeschriebene Rechnungen, Stornos und Korrekturen als PDF und E-Rechnungs-XML (bei ZUGFeRD steckt das XML zusätzlich im PDF); `rechnungen.csv` mit Beträgen (in Euro; bei Fremdwährung mit Währung und Kurs), Format, Zeitpunkt der Festschreibung und SHA-256. Entwürfe fehlen. Nur wenn vorhanden: [zusätzliche Anhänge](rechnungen.md#zusätzliche-anhänge) unter `rechnungen/anhaenge/` (Name: Nummer_Dateiname) mit `anhaenge.csv` (Rechnung, ursprünglicher Dateiname, Größe, SHA-256). |
 | `belege/` | Alle Belege des Jahres als Originaldatei, Name `Datum_Lieferant_Kurz-ID`; `belege.csv` mit Beträgen je Steuersatz, Kategorie und Konto (je Position), Privatanteil, Zahlung, Status, Storno, SHA-256 und ursprünglichem Dateinamen |
 | `anlagen/anlagenverzeichnis.csv` | Anlagenverzeichnis des Jahres je Anlage: Anschaffung, Abschreibung mit Nutzungsdauer, degressivem Satz, Jahr des Wechsels zur linearen AfA und Erinnerungswert (Verzeichnis nach § 7a Abs. 8 EStG), Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang, Buchwert am Jahresende, ob die AfA gebucht ist |
@@ -87,14 +87,14 @@ Zugeordnet wird nach Datum: Rechnungen nach Rechnungsdatum, Belege nach Belegdat
 | `bank/quellen.csv` | Nur wenn vorhanden: Herkunft der abgerufenen Umsätze je Ereignis (Bankabruf, Etsy, PayPal, Stripe, eBay oder REST-Import) mit [Stichtag](bank.md#welche-umsätze-abgerufen-werden), Abruf, Umsatz und den gelieferten Referenzen |
 | `bank/klaerungen.csv` | Nur wenn vorhanden: je [geklärtem Konflikt](bank.md#welche-umsätze-abgerufen-werden) im Abruf der bisherige und der gelieferte Umsatz, die Entscheidung und wer wann geklärt hat |
 | `bank/von-hand.csv` | Nur wenn vorhanden: [von Hand eingetragene](bank-von-hand.md) Umsätze mit der letzten Fundstelle auf dem Kontoauszug, wer sie wann eingetragen hat und welchen Umsatz ein Storno aufhebt; in `bank/importe.csv` hat jeder einen Import im Format `hand` |
-| `umsatzsteuer/<JJJJ-MM>/` | Je Monat die Voranmeldung als `anmeldung.json` (bei mehreren, etwa berichtigten, `anmeldung-1.json`, `anmeldung-2.json` …), `übermittlungen.csv` und je Prüfung oder Übermittlung das ERiC-Protokoll (PDF) sowie das gesendete und empfangene XML; bei einer [Abgabe außerhalb von Haben](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) das Übermittlungsprotokoll des Vermerks (PDF) |
+| `umsatzsteuer/<JJJJ-MM>/` | Je Monat die Voranmeldung als `anmeldung.json` (bei mehreren, etwa berichtigten, `anmeldung-1.json`, `anmeldung-2.json` …), `übermittlungen.csv` und je Prüfung oder Übermittlung das ERiC-Protokoll (PDF) sowie das gesendete und empfangene XML; bei einer [Abgabe außerhalb von Haben](elster-abgabe.md#abgabe-außerhalb-von-haben-vermerken) das Übermittlungsprotokoll des Vermerks (PDF), in `übermittlungen.csv` mit Kz 83 und gegebenenfalls „bezahlt in der alten Buchhaltung“ |
 | `lexoffice/` | Nur bei übernommenem Altbestand aus Lexware Office, sevDesk, FastBill und den anderen Umzugsquellen, siehe unten |
 | `stammdaten/` | `kontakte.csv` (aktueller Stand), `kontakt-versionen.csv` (alle Versionen), `bankkonten.csv`, `firma.json`; nur wenn vorhanden `ustid-bestaetigungen.csv` mit den [Bestätigungen beim BZSt](kontakte.md#ust-idnr-beim-bzst-bestätigen) des Jahres: gesendete Angaben, Status mit Meldung, Vergleich von Name und Anschrift und die Antwort des BZSt unverändert als Nachweis |
 | `protokoll/audit.csv` | Änderungsprotokoll des Jahres mit altem und neuem Wert als JSON, in der Reihenfolge der Hash-Kette mit Ketten-Nr., Vorgänger-Hash und Hash |
 | `protokoll/pruefwert.txt` | Prüfwert (Kopf der Hash-Kette) beim Erstellen des Archivs und am Ende des Jahres, zum Aufbewahren außerhalb des Servers |
 | `protokoll/versionen.csv` | Eingesetzte Haben- und PostgreSQL-Versionen im Jahr mit Startzeitpunkt, Bestands-Hinweis (sofern vorhanden) und Link auf die Versionshinweise, einschließlich eines noch aus dem Vorjahr laufenden Stands |
 | `verfahrensdokumentation.md` | [Verfahrensdokumentation](verfahrensdokumentation.md) in der Fassung vom Tag der Erstellung, mit Stand und Haben-Version |
-| `FEHLER.txt` | Nur wenn eine Datei nicht lesbar war, mit Liste der betroffenen Belege |
+| `FEHLER.txt` | Nur wenn eine Datei nicht lesbar war, mit Liste der betroffenen Belege und Dokumente |
 | `index.xml` | Beschreibung aller CSV-Dateien für die Prüfsoftware, siehe [unten](#indexxml-für-die-prüfsoftware) |
 | `pruefsummen.sha256` | SHA-256 jeder anderen Datei im Archiv |
 
@@ -114,14 +114,14 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 
 Aus sevDesk liegen unter `sevdesk/` außerdem die [Auftragsdokumente](sevdesk.md#angebote-auftragsbestätigungen-und-lieferscheine) (`auftraege.csv` mit Spalte „Tags“, `auftraege/`), die [Mahnungen](sevdesk.md#mahnungen) (`mahnungen.csv`), die [übermittelten Voranmeldungen](sevdesk.md#übermittelte-voranmeldungen) (`voranmeldungen.csv`) sowie der Verlauf des Jahres mit Notizen und Einträgen des Systems (`verlauf.csv`), die Notizen je Kontakt als Text (`kontaktnotizen.txt`) und die eigenen Kontaktfelder beim Export (`kontaktfelder.csv`), siehe [Tags, Kontaktfelder und Verlauf](sevdesk.md#tags-kontaktfelder-und-verlauf).
 
-PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Fehlt eine Belegdatei im Speicher oder passt ihr Inhalt nicht mehr zum Hash, bricht der Export nicht ab: Die Zeile in `belege.csv` trägt dann „FEHLT“, und `FEHLER.txt` nennt den Beleg.
+PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale. Fehlt eine Belegdatei im Speicher oder passt ihr Inhalt nicht mehr zum Hash, bricht der Export nicht ab: Die Zeile in `belege.csv` trägt dann „FEHLT“, und `FEHLER.txt` nennt den Beleg. Fehlt das PDF einer Rechnung, eines Angebots, einer Auftragsbestätigung oder eines Lieferscheins oder passt es nicht zum Hash, bleibt die Spalte „Datei PDF“ in `rechnungen.csv`, `angebote.csv`, `auftragsbestaetigungen.csv` bzw. `lieferscheine.csv` leer, und `FEHLER.txt` nennt das Dokument.
 
 ### CSV-Format
 
 Alle CSV-Dateien im Archiv und die EÜR als CSV sind gleich aufgebaut:
 
 - UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF
-- Beträge in Euro mit Dezimalkomma und ohne Tausenderpunkt (`1234,56`), negative mit Minus
+- Beträge mit Dezimalkomma und ohne Tausenderpunkt (`1234,56`), negative mit Minus; in Euro, außer `angebote.csv` und `auftragsbestaetigungen.csv`, die den Betrag in der Währung des Belegs nennen
 - Datumsangaben als `JJJJ-MM-TT`, Zeitpunkte in UTC nach ISO 8601
 - Felder mit Semikolon, Anführungszeichen oder Zeilenumbruch in Anführungszeichen, Anführungszeichen verdoppelt (RFC 4180)
 - Wahrheitswerte als `ja` bzw. `nein`

@@ -2,13 +2,19 @@ import { isEinzelunternehmen } from "@haben/core";
 import { UserError } from "../../errors.ts";
 import {
   ACCOUNTS,
+  auslandsorte,
+  auslandsSaetze,
   entfernungspauschale,
   fahrtKilometergeld,
   fahrzeugLabel,
   homeofficeSatz,
+  jahrespauschaleArbeitszimmer,
+  jahrespauschaleNochNicht,
+  MONTHS,
   PAUSCHALE_KONTEN,
   REISETAG_LABEL,
   verpflegungBetrag,
+  verpflegungSaetze,
   type Cents,
   type Kontenrahmen,
   type PauschaleArt,
@@ -59,9 +65,17 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
     date: isoDate,
     description: description.min(1, "Anlass und Ort fehlen"),
     tag: z.enum(["eintaegig", "anreise", "abreise", "ganztag"]),
-    fruehstueck: z.boolean().default(false),
-    mittag: z.boolean().default(false),
-    abend: z.boolean().default(false),
+    // Land oder Ort aus dem BMF-Schreiben des Jahres (auslandsorte), leer im Inland; ob es ihn gibt, prüft prepare
+    ausland: z.string().trim().max(120).default(""),
+  }),
+  z.object({
+    art: z.literal("arbeitszimmer"),
+    // Einmal je Jahr, nicht je Monat: die Pauschale ersetzt zwölf Monatsbeträge (§ 4 Abs. 5 Satz 1 Nr. 6b EStG)
+    jahr: z.number().int().min(2023, "Die Jahrespauschale gibt es erst ab 2023").max(2100),
+    // Die Monate selbst, nicht nur ihre Anzahl: Der Ausschluss der Tagespauschale gilt nur für die Monate mit
+    // Mittelpunkt (Nr. 6c Satz 3 sagt "soweit"), dafür muss Haben wissen, welche es sind.
+    monate: z.array(z.number().int().min(1).max(12)).min(1, "Mindestens ein Monat").max(12),
+    description: description.default(""),
   }),
   z.object({
     art: z.literal("entfernung"),
@@ -74,6 +88,8 @@ export const pauschaleInputSchema = z.discriminatedUnion("art", [
 ]);
 
 export type PauschaleInput = z.input<typeof pauschaleInputSchema>;
+
+const monatsName = (monat: number): string => MONTHS[monat - 1] ?? String(monat);
 
 const lastDayOfMonth = (month: string) => {
   const [y, m] = month.split("-").map(Number) as [number, number];
@@ -101,14 +117,53 @@ async function tageEinerArt(tx: Tx, art: "homeoffice" | "entfernung", from: stri
   return rows.reduce((sum, r) => sum + Math.sign(r.amount) * Number(r.details.tage ?? 0), 0);
 }
 
+export type { PauschaleZeile } from "./pauschalen-ausschluss.ts";
+// Die Ausschlussrechnung liegt in einem eigenen Modul, damit diese Datei unter der Größengrenze bleibt.
+// Der Re-Export hält Aufrufer und Tests beim alten Pfad.
+export { jahrespauschaleBetrag, tagespauschaleAusschluss, tagespauschaleAusschlussAus } from "./pauschalen-ausschluss.ts";
+
 interface Prepared {
   art: PauschaleArt;
   date: string;
   description: string;
-  details: Record<string, string | number | boolean>;
+  // Die Monate der Jahrespauschale stehen als Liste darin, die übrigen Arten als einzelne Werte
+  details: Record<string, string | number | boolean | number[]>;
   amount: Cents;
   /** Buchungstext */
   text: string;
+}
+
+/** Jahrespauschale Arbeitszimmer (§ 4 Abs. 5 Satz 1 Nr. 6b EStG): einmal je Jahr, am 31.12. gebucht */
+async function prepareArbeitszimmer(tx: Tx, input: Extract<z.output<typeof pauschaleInputSchema>, { art: "arbeitszimmer" }>, today: string): Promise<Prepared> {
+  const zuFrueh = jahrespauschaleNochNicht(input.jahr, today);
+  if (zuFrueh) throw new PauschaleError(zuFrueh);
+  const monate = [...new Set(input.monate)].sort((a, b) => a - b);
+  const betrag = jahrespauschaleArbeitszimmer(input.jahr, monate);
+  if (betrag === 0) throw new PauschaleError("Die Jahrespauschale für das Arbeitszimmer gibt es erst ab 2023.");
+  // Nur einmal je Jahr, und nach einem Storno wieder: Ein Storno ist eine eigene Zeile mit reversesId,
+  // die aufgehobene zählt nicht mehr
+  const zeilen = await tx
+    .select({ id: schema.pauschalen.id, reversesId: schema.pauschalen.reversesId })
+    .from(schema.pauschalen)
+    .where(
+      and(
+        eq(schema.pauschalen.art, "arbeitszimmer"),
+        gte(schema.pauschalen.date, `${input.jahr}-01-01`),
+        lt(schema.pauschalen.date, `${input.jahr + 1}-01-01`),
+      ),
+    );
+  const aufgehoben = new Set(zeilen.flatMap((z) => (z.reversesId ? [z.reversesId] : [])));
+  if (zeilen.some((z) => !z.reversesId && !aufgehoben.has(z.id))) {
+    throw new PauschaleError(`Für ${input.jahr} ist die Jahrespauschale schon gebucht. Hebe sie auf, statt sie ein zweites Mal zu buchen.`);
+  }
+  return {
+    art: "arbeitszimmer",
+    date: `${input.jahr}-12-31`,
+    description: input.description,
+    details: { jahr: input.jahr, monate },
+    amount: betrag,
+    text: `Arbeitszimmer ${input.jahr}: Jahrespauschale, ${monate.length} Monat${monate.length === 1 ? "" : "e"} (${monate.map(monatsName).join(", ")})`,
+  };
 }
 
 async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, today: string): Promise<Prepared> {
@@ -168,18 +223,22 @@ async function prepare(tx: Tx, input: z.output<typeof pauschaleInputSchema>, tod
         text: `Wege zur Betriebsstätte ${germanMonth(input.month)}: ${input.tage} Tag${input.tage === 1 ? "" : "e"} × ${km} km, ${input.betriebsstaette}`,
       };
     }
+    case "arbeitszimmer":
+      return prepareArbeitszimmer(tx, input, today);
     case "verpflegung": {
       if (input.date > today) throw new PauschaleError("Das Datum liegt in der Zukunft.");
-      const mahlzeiten = { fruehstueck: input.fruehstueck, mittag: input.mittag, abend: input.abend };
-      const amount = verpflegungBetrag(Number(input.date.slice(0, 4)), input.tag, mahlzeiten);
-      if (amount === 0) throw new PauschaleError("Nach Abzug der gestellten Mahlzeiten bleibt keine Pauschale.");
+      const year = Number(input.date.slice(0, 4));
+      const ausland = input.ausland ? auslandsSaetze(year, input.ausland) : null;
+      if (input.ausland && !ausland) throw new PauschaleError(`Für „${input.ausland}“ kennt Haben ${year} keinen Satz aus dem BMF-Schreiben.`);
+      const amount = verpflegungBetrag(ausland ?? verpflegungSaetze(year), input.tag);
       return {
         art: "verpflegung",
         date: input.date,
         description: input.description,
-        details: { tag: input.tag, ...mahlzeiten },
+        // Land und Fundstelle bleiben am Eigenbeleg (Archiv, pauschalen.csv)
+        details: { tag: input.tag, ...(ausland && { ausland: ausland.name, quelle: ausland.quelle }) },
         amount,
-        text: `Verpflegung ${input.description}: ${REISETAG_LABEL[input.tag]}`,
+        text: `Verpflegung ${input.description}: ${REISETAG_LABEL[input.tag]}${ausland ? `, ${ausland.name}` : ""}`,
       };
     }
   }
@@ -195,10 +254,13 @@ async function pauschalenBuecher(tx: Tx) {
 /** Bucht eine Pauschale: Aufwand an Privateinlage */
 async function postEntry(tx: Tx, input: { id: string; art: PauschaleArt; date: string; text: string; amount: Cents }): Promise<string> {
   const books = await pauschalenBuecher(tx);
+  // Die Jahrespauschale trägt eine eigene Herkunft: Mit "pauschale" würde 4288 beim Auswerten zu 4287 umgebogen und
+  // landete in E6006405 statt in E6003101 (§ 4 Abs. 5 Satz 1 Nr. 6b gegen Nr. 6c EStG)
+  const sourceType = input.art === "arbeitszimmer" ? "pauschaleArbeitszimmer" : "pauschale";
   return post(tx, books, {
     date: input.date,
     description: input.text,
-    sourceType: "pauschale",
+    sourceType,
     sourceId: input.id,
     lines: [
       { account: PAUSCHALE_KONTEN[input.art][books.kontenrahmen].konto, debit: input.amount, credit: 0, taxCode: null },
@@ -227,7 +289,9 @@ async function postReversal(tx: Tx, input: { id: string; text: string; buchung: 
   return post(tx, books, {
     date: buchung.date,
     description: input.text,
-    sourceType: "pauschale",
+    // Die Herkunft der aufgehobenen Buchung: Eine Gegenbuchung mit "pauschale" würde bei der Jahrespauschale zu 4287
+    // umgebogen und minderte dort die Tagespauschale, während der Ursprung in E6003101 stehen bliebe
+    sourceType: buchung.sourceType as typeof schema.journalEntries.$inferInsert.sourceType,
     sourceId: input.id,
     reversesId: buchung.id,
     lines: reverseLinesIn(
@@ -279,7 +343,7 @@ export async function reversePauschale(actor: string, id: string): Promise<void>
   });
 }
 
-/** Pauschalen eines Jahres, neueste zuerst, mit Summen je Art und den Homeoffice-Tagen */
+/** Pauschalen eines Jahres, neueste zuerst, mit Summen je Art, den Homeoffice-Tagen und den Auslandssätzen des Jahres */
 export async function listPauschalen(year: number) {
   const rows = await db
     .select()
@@ -296,11 +360,14 @@ export async function listPauschalen(year: number) {
       .filter((r) => !r.reversesId)
       .map((r) => ({ ...r, storniert: reversed.has(r.id) }))
       .reverse(),
-    totals: { homeoffice: sum("homeoffice"), fahrt: sum("fahrt"), verpflegung: sum("verpflegung"), entfernung: sum("entfernung") },
+    // Record statt vier fester Schlüssel: Eine neue Art fällt sonst still aus Summe und Kacheln, ohne Typfehler
+    totals: Object.fromEntries(Object.keys(PAUSCHALE_KONTEN).map((art) => [art, sum(art as PauschaleArt)])) as Record<PauschaleArt, Cents>,
     homeoffice: {
       tage: active.filter((r) => r.art === "homeoffice").reduce((s, r) => s + Number(r.details.tage ?? 0), 0),
       maxTage: satz?.maxTage ?? 0,
       proTag: satz?.proTag ?? 0,
     },
+    // Die Länder kommen mit den Daten statt aus @haben/core, damit nicht jedes Jahr im Bundle des Browsers steht
+    auslandsorte: auslandsorte(year),
   };
 }

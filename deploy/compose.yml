@@ -120,6 +120,7 @@ services:
       # Kontoabruf über FinTS: eigene Registrierungsnummer der Deutschen Kreditwirtschaft, nur für einen eigenen Build oder
       # als Ersatz für die Nummer, die das offizielle Image mitbringt (docs/installation-anbindungen.md)
       FINTS_PRODUKT_ID: ${FINTS_PRODUKT_ID:-}
+      HABEN_CSP: ${HABEN_CSP:-report-only}
       # Mehrere Firmen: die Instanzen zum Wechseln in der Navigation, „Name|https://adresse“ getrennt durch „;“
       HABEN_FIRMEN: ${HABEN_FIRMEN:-}
       # Wer die Instanz für andere betreibt (#949): „Betrieben von …“ und Links unten in der Navigation und auf der Anmeldeseite; nur https
@@ -178,6 +179,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # HTTP/3 (QUIC); ohne fällt der Browser auf HTTP/2 zurück
+      - "443:443/udp"
     configs:
       - source: caddyfile
         target: /etc/caddy/Caddyfile
@@ -187,6 +190,13 @@ services:
 configs:
   caddyfile:
     content: |
+      {
+        # Kein 0-RTT über HTTP/3: Early Data ließen sich wiederholen, und Haben ändert mit einer Anfrage Daten (#1302)
+        servers {
+          0rtt off
+        }
+      }
+
       ${DOMAIN} {
         encode zstd gzip
         header {
@@ -196,9 +206,9 @@ configs:
           X-Frame-Options SAMEORIGIN
           X-Robots-Tag "noindex, nofollow"
         }
-        # Uploads: Archivdateien bis 100 MB, Belege bis 20 MB je Datei; mehrere Dateien gehen in einer Anfrage
+        # Uploads: Teile bis 32 MiB; 50 MB lassen Platz für Formular-Overhead (#1301)
         request_body {
-          max_size 250MB
+          max_size 50MB
         }
         reverse_proxy app:3000
       }

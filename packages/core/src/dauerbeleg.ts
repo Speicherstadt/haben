@@ -3,11 +3,12 @@
  * im Intervall Eingangsbelege an. Termine wie bei wiederkehrenden Rechnungen (recurring.ts): Ankertag, der 31. wird in
  * kürzeren Monaten zum Monatsende und springt danach zurück, verpasste Termine werden nachgeholt.
  */
-import { positionenAusSaetzen, verweisIssues } from "./beleg-positionen.ts";
+import { verweisIssues } from "./beleg-positionen.ts";
 import { EXPENSE_CATEGORIES, hatEigenschaft, PRIVATENTNAHME, type ExpenseCategory } from "./kontenplan.ts";
-import { taxIncluded, type BasisPoints, type Cents, type Prozent } from "./money.ts";
+import { flaecheIssues, type Allocation } from "./privatanteil-flaeche.ts";
+import { taxIncluded, type BasisPoints, type Cents } from "./money.ts";
 import { type Recurrence, recurrenceParts } from "./recurrence.ts";
-import { recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
+import { fillPlaceholders, recurrenceDueDates, nextRecurrenceDate } from "./recurring.ts";
 
 /** aktiv = legt Belege an, pausiert = vorübergehend nicht, beendet = endgültig (Enddatum erreicht oder von Hand) */
 export const DAUERBELEG_STATUS = {
@@ -29,37 +30,42 @@ export interface DauerbelegTermine {
 }
 
 /**
- * Eine Zeile der Vorlage (#1975): eine Position des erzeugten Belegs. Ohne eigene Kategorie gilt die Kategorie der
- * Vorlage. Den Privatanteil trägt eine eigene Zeile mit der Kategorie `privatentnahme`.
+ * Eine Zeile der Vorlage (#1975): eine Position des erzeugten Belegs mit eigener Kategorie wie am Beleg; eine Kategorie der
+ * ganzen Vorlage gibt es nicht mehr (#355). Den Privatanteil trägt eine eigene Zeile mit der Kategorie `privatentnahme`.
  */
 export interface DauerbelegBetrag {
   taxRate: BasisPoints;
   net: Cents;
   tax: Cents;
-  /** Kategorie der Position; fehlt, gilt die Kategorie der Vorlage */
-  category?: ExpenseCategory | null;
+  /** Kategorie der Position */
+  category: ExpenseCategory;
   /** Freie Beschreibung der Position, wie am Beleg (#1975) */
   description?: string;
   /** Stabiler Schlüssel der Zeile (UUID), auf den ein Privatanteil verweist; bleibt, wenn sich Zeilen verschieben */
   key?: string;
   /** Nur an einer Entnahme: Schlüssel der Zeile, zu der sie gehört (wie `document_splits.parent_id` am Beleg) */
   parentKey?: string | null;
+  /**
+   * Nur an einer Entnahme: wie ihr Betrag entstand (#2812), gleiche Form wie `document_splits.allocation` (#2796). Der Lauf
+   * gibt sie an die Position des Belegs weiter; fehlt sie, ist der Privatanteil wie bisher ein Betrag ohne Herkunft.
+   */
+  allocation?: Allocation | null;
 }
 
 /** Eine Position der Vorlage, wie der erzeugte Beleg sie als Zeile bekommt (#1975) */
 export interface DauerbelegPosition {
-  category: ExpenseCategory | null;
+  category: ExpenseCategory;
   description: string;
   taxRate: BasisPoints;
   net: Cents;
   tax: Cents;
   /** Nur an einem Privatanteil: Platz (ab 1) seiner Position in derselben Liste (schreibePositionen, verweisIssues) */
   parentId?: number;
+  /** Nur an einem Privatanteil: die Fläche, aus der ihr Betrag entstand (#2812) */
+  allocation?: Allocation | null;
 }
 
 const mitBetrag = (a: { net: Cents; tax: Cents }) => a.net !== 0 || a.tax !== 0;
-
-const vorlagenKategorie = (category: string): ExpenseCategory | null => (Object.hasOwn(EXPENSE_CATEGORIES, category) ? (category as ExpenseCategory) : null);
 
 /**
  * Die Positionen, die der Beleg zu einem Termin bekommt (#1975): die Zeilen der Vorlage mit Betrag, wie bisher der Lauf.
@@ -67,22 +73,34 @@ const vorlagenKategorie = (category: string): ExpenseCategory | null => (Object.
  * nach Prozent bei einem Privatanteil von 100 % ergab. Ohne jeden Betrag bleiben alle Zeilen, damit der Beleg seine
  * Kategorie behält.
  */
-export function dauerbelegPositionen(vorlage: { category: string; amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
+export function dauerbelegPositionen(vorlage: { amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
   const mitVerweis = new Set(vorlage.amounts.filter((a) => a.parentKey && mitBetrag(a)).map((a) => a.parentKey));
   const zeilen = vorlage.amounts.some(mitBetrag)
     ? vorlage.amounts.filter((a) => mitBetrag(a) || (a.key !== undefined && mitVerweis.has(a.key)))
     : vorlage.amounts;
-  const kategorie = vorlagenKategorie(vorlage.category);
+  return alsPositionen(zeilen);
+}
+
+/**
+ * Alle Zeilen als Positionen, auch die ohne Betrag (#2812): Was der Lauf nicht mitnimmt, wird trotzdem geprüft — sonst
+ * hinge eine Fläche an einer Zeile, die gespeichert wird, aber auf keinem Beleg steht.
+ */
+export function alleDauerbelegPositionen(vorlage: { amounts: readonly DauerbelegBetrag[] }): DauerbelegPosition[] {
+  return alsPositionen(vorlage.amounts);
+}
+
+function alsPositionen(zeilen: readonly DauerbelegBetrag[]): DauerbelegPosition[] {
   const platz = new Map(zeilen.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
   return zeilen.map((a) => {
     const parentId = a.parentKey ? platz.get(a.parentKey) : undefined;
     return {
-      category: a.category ?? kategorie,
+      category: a.category,
       description: a.description ?? "",
       taxRate: a.taxRate,
       net: a.net,
       tax: a.tax,
       ...(parentId === undefined ? {} : { parentId }),
+      ...(a.allocation ? { allocation: a.allocation } : {}),
     };
   });
 }
@@ -97,41 +115,8 @@ function verweisProbleme(amounts: readonly DauerbelegBetrag[]): string[] {
   if (new Set(keys).size !== keys.length) return ["Jede Position der Vorlage braucht einen eigenen Schlüssel."];
   const platz = new Map(amounts.flatMap((a, i) => (a.key ? [[a.key, i + 1] as const] : [])));
   // Ein Verweis auf keine Zeile wird Platz 0: verweisIssues nennt ihn wie einen Verweis ins Leere am Beleg
-  const positionen = amounts.map((a) => ({ category: a.category ?? null, taxRate: a.taxRate, parentId: a.parentKey ? (platz.get(a.parentKey) ?? 0) : null }));
+  const positionen = amounts.map((a) => ({ category: a.category, taxRate: a.taxRate, parentId: a.parentKey ? (platz.get(a.parentKey) ?? 0) : null }));
   return verweisIssues(positionen).map((issue) => issue.replace("dieses Belegs", "dieser Vorlage"));
-}
-
-/**
- * Stellt eine Vorlage aus der Zeit vor den Positionen um (#1975): Zeilen ohne eigene Kategorie, der Privatanteil in
- * Prozent an der Vorlage. Der Lauf teilte jeden Satz mit Betrag in eine Position mit der Kategorie der Vorlage und eine
- * Entnahme (positionenAusSaetzen), den höchsten Satz zuerst. Genau diese Positionen werden die Zeilen der Vorlage, so
- * legt der Lauf danach denselben Beleg an (dauerbelegPositionen). Jede Zeile bekommt einen Schlüssel, die Entnahme
- * verweist auf die Zeile, aus der sie abgeteilt ist. null, wenn eine Zeile mit Betrag schon eine Kategorie trägt (dann
- * galt der Prozentsatz schon vorher nicht mehr) oder eine Zeile einen Schlüssel hat.
- */
-export function dauerbelegAlsPositionen(
-  vorlage: { category: string; privateShare: Prozent; amounts: readonly DauerbelegBetrag[] },
-  neuerSchluessel: () => string,
-): DauerbelegBetrag[] | null {
-  // Wie der Lauf bisher: Zeilen ohne Betrag fielen vor der Frage weg, ob eine Zeile eine eigene Kategorie trägt. Ein
-  // Schlüssel heißt: schon umgestellt oder im Formular gespeichert, auch mit unbekannter Kategorie der Vorlage
-  if (vorlage.amounts.some((a) => a.key !== undefined)) return null;
-  const saetze = vorlage.amounts.filter(mitBetrag).sort((a, b) => b.taxRate - a.taxRate);
-  if (saetze.some((a) => a.category != null)) return null;
-  const positionen = positionenAusSaetzen(vorlagenKategorie(vorlage.category), vorlage.privateShare, saetze);
-  // Unbekannte Kategorie ohne jeden Betrag: Der Lauf legte keine Position an; die Zeilen bleiben, nur der Prozentwert geht
-  if (positionen.length === 0) return null;
-  const keys = positionen.map(() => neuerSchluessel());
-  // Die Entnahme gehört zu der Zeile, aus der sie abgeteilt ist (parentId, Platz ab 1): je Satz genau eine
-  return positionen.map(({ category, taxRate, net, tax, parentId }, i) => ({
-    taxRate,
-    net,
-    tax,
-    category,
-    description: "",
-    key: keys[i]!,
-    ...(parentId ? { parentKey: keys[parentId - 1]! } : {}),
-  }));
 }
 
 /**
@@ -141,6 +126,15 @@ export function dauerbelegAlsPositionen(
  */
 export function dauerbelegPeriode(termin: string, recurrence: Recurrence): string {
   return recurrenceParts(recurrence).weeks === null ? `${termin.slice(0, 7)}-01` : termin;
+}
+
+/**
+ * Platzhalter in Vertragsnummer, Notiz und Beschreibung der Positionen (#2855), dieselben wie bei wiederkehrenden Rechnungen
+ * (RECURRING_PLACEHOLDERS). Bezug ist der Termin, wie das Rechnungsdatum einer wiederkehrenden Rechnung ohne
+ * Leistungszeitraum: Ob ein Abo den Monat davor oder danach abdeckt, weiß die Vorlage nicht.
+ */
+export function dauerbelegText(text: string, termin: string): string {
+  return fillPlaceholders(text, { from: termin, to: termin });
 }
 
 /** Alle fälligen Termine bis einschließlich heute, höchstens bis zum Enddatum; verpasste werden nachgeholt */
@@ -182,10 +176,11 @@ export function dauerbelegFaellig(termin: string, tage: number): string {
 }
 
 /** Was gegen die Vorlage spricht; leere Liste = in Ordnung */
+export const EINFUHR_NICHT_AUFTEILEN = "Die Einfuhrumsatzsteuer lässt sich nicht mit anderen Kategorien aufteilen.";
+
 export function dauerbelegProbleme(vorlage: {
   nextDate: string;
   endDate: string | null;
-  category: string;
   amounts: DauerbelegBetrag[];
   /** Das hinterlegte Dokument weist die Umsatzsteuer gesondert aus (Dauerrechnung, Vertrag mit Steuerbetrag) */
   taxShown: boolean;
@@ -195,32 +190,30 @@ export function dauerbelegProbleme(vorlage: {
   const probleme: string[] = [];
   if (vorlage.endDate && vorlage.endDate < vorlage.nextDate) probleme.push("Das Ende liegt vor dem nächsten Termin.");
   // Welche Kategorie kein Dauerbeleg sein kann, sagt der Steckbrief (kontenplan.ts); heute nur das Anlagegut
-  if (Object.hasOwn(EXPENSE_CATEGORIES, vorlage.category) && !hatEigenschaft(vorlage.category, "dauerbeleg")) {
-    probleme.push(
-      vorlage.category === "anlage"
-        ? "Anlagegüter werden nicht als Dauerbeleg erfasst, sondern einzeln mit Abschreibung."
-        : "Diese Kategorie lässt sich nicht als Dauerbeleg erfassen.",
-    );
-  }
-  if (vorlage.amounts.length === 0 || vorlage.amounts.every((a) => a.net === 0 && a.tax === 0)) probleme.push("Beträge fehlen.");
-  if (vorlage.amounts.some((a) => a.net < 0 || a.tax < 0)) probleme.push("Dauerbelege sind Ausgaben; Gutschriften erfasst du als einzelnen Beleg.");
-  // Ein Satz steht je Kategorie einmal: neben der betrieblichen Zeile darf eine Entnahmezeile denselben Satz tragen (#1975)
-  const jeKategorie = vorlage.amounts.map((a) => `${a.category ?? "vorlage"}|${a.taxRate}`);
-  if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
-  // Eine Zeile mit eigener Kategorie ist eine Position; sie muss als Dauerbeleg zulässig sein
-  if (
-    vorlage.amounts.some(
-      (a) =>
-        a.category !== undefined &&
-        a.category !== null &&
-        a.category !== PRIVATENTNAHME &&
-        (!Object.hasOwn(EXPENSE_CATEGORIES, a.category) || !hatEigenschaft(a.category, "dauerbeleg")),
-    )
+  if (vorlage.amounts.some((a) => a.category === "anlage")) probleme.push("Anlagegüter werden nicht als Dauerbeleg erfasst, sondern einzeln mit Abschreibung.");
+  else if (
+    vorlage.amounts.some((a) => a.category !== PRIVATENTNAHME && (!Object.hasOwn(EXPENSE_CATEGORIES, a.category) || !hatEigenschaft(a.category, "dauerbeleg")))
   )
     probleme.push("Eine Position der Vorlage hat eine Kategorie, die es als Dauerbeleg nicht gibt.");
-  if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && !vorlage.amounts.some((a) => a.category !== undefined && a.category !== PRIVATENTNAHME))
+  if (vorlage.amounts.length === 0 || vorlage.amounts.every((a) => a.net === 0 && a.tax === 0)) probleme.push("Beträge fehlen.");
+  if (vorlage.amounts.some((a) => a.net < 0 || a.tax < 0)) probleme.push("Dauerbelege sind Ausgaben; Gutschriften erfasst du als einzelnen Beleg.");
+  // Ein Satz steht je Kategorie einmal: neben der betrieblichen Zeile darf eine Entnahmezeile denselben Satz tragen (#1975).
+  // Eine Entnahme mit Verweis zählt bei ihrer Position, nicht bei den Entnahmen: Miete und Arbeitszimmer dürfen je eine nach
+  // Fläche zum selben Satz haben (#355); mehr als eine je Position meldet verweisProbleme
+  const jeKategorie = vorlage.amounts.map((a) =>
+    a.category === PRIVATENTNAHME && a.parentKey ? `${a.category}|${a.parentKey}` : `${a.category}|${a.taxRate}`,
+  );
+  if (new Set(jeKategorie).size !== jeKategorie.length) probleme.push("Jeder Steuersatz nur einmal je Kategorie.");
+  // Wie am Beleg (buchungsreife): Der Bescheid des Zolls steht allein, sonst ließe sich kein Beleg aus der Vorlage buchen
+  const betrieblich = vorlage.amounts.filter((a) => a.category !== PRIVATENTNAHME);
+  if (betrieblich.some((a) => a.category === "einfuhrumsatzsteuer") && betrieblich.some((a) => a.category !== "einfuhrumsatzsteuer"))
+    probleme.push(EINFUHR_NICHT_AUFTEILEN);
+  if (vorlage.amounts.some((a) => a.category === PRIVATENTNAHME) && betrieblich.length === 0)
     probleme.push("Eine Entnahmezeile braucht mindestens eine betriebliche Position.");
   probleme.push(...verweisProbleme(vorlage.amounts));
+  // Die Fläche gehört an die Entnahme und muss zu ihrer Ausgangsposition passen (#2812); dieselbe Prüfung wie am Beleg.
+  // Geprüft wird jede Zeile, auch eine ohne Betrag: Der Lauf nimmt die zwar nicht mit, gespeichert würde sie trotzdem
+  probleme.push(...flaecheIssues(alleDauerbelegPositionen(vorlage)));
   if (vorlage.kleinbetrag) {
     probleme.push(...kleinbetragProbleme(vorlage));
     return probleme;
@@ -249,11 +242,16 @@ function kleinbetragProbleme(vorlage: { taxShown: boolean; amounts: DauerbelegBe
   if (vorlage.taxShown) return ["Entweder weist das Dokument die Steuer aus, oder es ist eine Kleinbetragsrechnung."];
   const probleme: string[] = [];
   // Aufgeteilt wird der Endbetrag je Satz (§ 35 Abs. 1 UStDV): Eine umgestellte Entnahme teilt den Satz mit ihrer Zeile.
-  // Je Zeile aufgeteilt geht ebenso, wie vor der Umstellung; die Abweichung ist höchstens ein Cent je Zeile
-  const aufgeteilt = (zeilen: readonly { net: Cents; tax: Cents }[], rate: BasisPoints) => {
+  // Je Zeile aufgeteilt geht ebenso, wie vor der Umstellung; die Abweichung ist höchstens ein Cent je Zeile. Ebenso je
+  // Position mit ihrer Entnahme: So rundet das Formular, bevor es nach Fläche teilt (#355, Miete und Arbeitszimmer)
+  const passt = (zeilen: readonly { net: Cents; tax: Cents }[], rate: BasisPoints) => {
     const summe = zeilen.reduce((s, a) => ({ net: s.net + a.net, tax: s.tax + a.tax }), { net: 0, tax: 0 });
-    return summe.tax === taxIncluded(summe.net + summe.tax, rate) || zeilen.every((a) => a.tax === taxIncluded(a.net + a.tax, rate));
+    return summe.tax === taxIncluded(summe.net + summe.tax, rate);
   };
+  const position = (a: DauerbelegBetrag, i: number) => (a.category === PRIVATENTNAHME && a.parentKey ? a.parentKey : (a.key ?? `#${i}`));
+  const jePosition = (zeilen: readonly DauerbelegBetrag[]) => [...new Set(zeilen.map(position))].map((p) => zeilen.filter((a, i) => position(a, i) === p));
+  const aufgeteilt = (zeilen: readonly DauerbelegBetrag[], rate: BasisPoints) =>
+    passt(zeilen, rate) || zeilen.every((a) => passt([a], rate)) || jePosition(zeilen).every((gruppe) => passt(gruppe, rate));
   const saetze = new Set(vorlage.amounts.map((a) => a.taxRate));
   if (
     [...saetze].some(
@@ -274,7 +272,7 @@ export const VORSTEUER_HINWEIS =
   "Vorsteuer nur mit einem Dokument, das die Umsatzsteuer gesondert ausweist (Dauerrechnung oder Vertrag mit Steuerbetrag) oder als Kleinbetragsrechnung bis 250 € je Termin Endbetrag und Steuersatz nennt. Sonst den Betrag mit 0 % erfassen.";
 
 /** Summen der Beträge: Netto, Steuer, Brutto */
-export function dauerbelegSummen(amounts: DauerbelegBetrag[]): { net: Cents; tax: Cents; gross: Cents } {
+export function dauerbelegSummen<Zeile extends { net: Cents; tax: Cents }>(amounts: readonly Zeile[]): { net: Cents; tax: Cents; gross: Cents } {
   const net = amounts.reduce((s, a) => s + a.net, 0);
   const tax = amounts.reduce((s, a) => s + a.tax, 0);
   return { net, tax, gross: net + tax };

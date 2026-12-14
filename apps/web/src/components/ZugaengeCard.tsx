@@ -9,6 +9,8 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Field } from "./Field.tsx";
 import { Status, type StatusLook } from "./Status.tsx";
 import { type Aktion, ZugangZeile } from "./ZugangZeile.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 type Data = Extract<Awaited<ReturnType<typeof getZugaenge>>, { mode: "lokal" }>;
 
@@ -42,10 +44,7 @@ export function ZugaengeCard({ data }: { data: Data }) {
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
         Deine Steuerberatung bekommt einen eigenen Zugang, der nur lesen kann: Auswertungen, Journal, Kontenblätter, Belege und Rechnungen ansehen, Dateien,
         DATEV-Export und Jahresarchiv herunterladen. Buchen, Festschreiben, Ändern, Senden an ELSTER, Einstellungen, Zertifikat, Bankzugang und API-Tokens
-        bleiben bei dir. Jede Anmeldung steht im Änderungsprotokoll.{" "}
-        <a href={STEUERBERATUNG_DOCS} target="_blank" rel="noreferrer">
-          Mehr dazu
-        </a>
+        bleiben bei dir. Jede Anmeldung steht im Änderungsprotokoll. <NewTabLink href={STEUERBERATUNG_DOCS}>Mehr dazu</NewTabLink>
       </p>
 
       {data.accounts.map((account) => (
@@ -152,7 +151,7 @@ function Einladungen({ data, busy, run }: { data: Data; busy: boolean; run: Retu
           </button>
         </div>
       ))}
-      <form className="form-grid" onSubmit={onInvite} aria-label="Neue Einladung">
+      <form noValidate className="form-grid" onSubmit={nachPruefung(onInvite)} aria-label="Neue Einladung">
         <Field label="Bezeichnung">{(control) => <input {...control} name="label" required maxLength={80} placeholder="Kanzlei Muster" />}</Field>
         <div className="actions" style={{ alignSelf: "end" }}>
           <button type="submit" className="btn btn-primary" disabled={busy}>

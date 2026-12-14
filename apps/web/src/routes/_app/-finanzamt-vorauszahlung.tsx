@@ -10,6 +10,7 @@ import { Field } from "../../components/Field.tsx";
 import { vorauszahlungBetrag } from "./-finanzamt-betrag.ts";
 import { type Basis, type Data, prepaymentLetter, QUARTAL_LABEL, TOPIC_LABEL } from "./-finanzamt-daten.ts";
 import { AnFinanzamt, SendPanel } from "./-finanzamt-nachrichten.tsx";
+import { useElsterAuftrag } from "../../lib/use-elster-auftrag.ts";
 
 export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis }) {
   const [current, setCurrent] = useState("");
@@ -30,8 +31,8 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
         <h2 id="basis-heading">Einkommensteuer-Vorauszahlungen {b.year}</h2>
         <p className="small muted" style={{ margin: 0 }}>
           Das Finanzamt setzt die Vorauszahlungen (fällig 10.3., 10.6., 10.9. und 10.12.) nach dem letzten Bescheid fest. Verdienst du weniger, kannst du eine
-          Herabsetzung beantragen. Haben schreibt die Begründung mit den Zahlen aus deiner EÜR; du prüfst den Text und schickst den Antrag über ELSTER an dein
-          Finanzamt.
+          Herabsetzung beantragen. Haben schreibt die Begründung mit den Zahlen aus deiner Gewinnermittlung; du prüfst den Text und schickst den Antrag über
+          ELSTER an dein Finanzamt.
         </p>
         <ScrollTable className="report-table">
           <tbody>
@@ -65,8 +66,8 @@ export function PrepaymentForm({ data, basis: b }: { data: Data; basis: Basis })
           )}
         </Field>
         <p className="small muted" style={{ margin: 0 }}>
-          Die Hochrechnung nimmt den bisherigen Gewinn taggenau aufs Jahr. Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung trägst du selbst
-          ein, etwa aus einem Steuerprogramm oder nach Rücksprache mit deiner Steuerberatung.
+          Die Hochrechnung legt den laufenden Gewinn taggenau auf das Jahr um. Die Steuer dazu rechnet Haben nicht; die gewünschte Vorauszahlung trägst du
+          selbst ein, etwa aus einem Steuerprogramm oder nach Rücksprache mit deiner Steuerberatung.
         </p>
       </section>
       <AntragForm
@@ -102,6 +103,7 @@ function AntragForm({
   figures: Record<string, unknown>;
 }) {
   const send = useServerFn(sendFinanzamtMessage);
+  const abwarten = useElsterAuftrag();
   const [ownText, setText] = useState<string | null>(null);
   const text = ownText ?? initial;
   const { quartal, jahr } = zeitraum;
@@ -119,7 +121,7 @@ function AntragForm({
         { label: quartal === "nVz" ? "Für" : "Ab", value: quartal === "nVz" ? `${QUARTAL_LABEL.nVz} ${jahr}` : `${quartal.slice(1)}. Quartal ${jahr}` },
       ]}
       footer="Die Antwort des Finanzamts kommt als geänderter Vorauszahlungsbescheid, per Brief oder in dein ELSTER-Postfach. Die PIN wird nicht gespeichert."
-      send={(kind, pin) => send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } })}
+      send={(kind, pin) => abwarten(send({ data: { topic: "vorauszahlung", quartal, jahr, text, figures, kind, pin } }))}
     >
       <section className="card" aria-label={TOPIC_LABEL.vorauszahlung}>
         <h2>Antrag</h2>

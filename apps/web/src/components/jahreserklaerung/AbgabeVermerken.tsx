@@ -12,6 +12,8 @@ import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { NewTabLink } from "../NewTabLink.tsx";
 
 /** Ein Vermerk, wie ihn annualOverview je Formular liefert */
 export interface JahresvermerkStand {
@@ -130,7 +132,7 @@ export function AbgabeVermerken({
       <FormDialog open={open} title={`${LABEL[art]} ${year} als abgegeben vermerken`} onClose={() => !busy && setOpen(false)}>
         <form ref={form} onSubmit={absenden} noValidate>
           <Field label="Tag der Abgabe" error={error("filedOn")}>
-            {(control) => <input {...control} type="date" value={filedOn} max={today} onChange={(event) => setFiledOn(event.target.value)} required />}
+            {(control) => <DatumFeld {...control} value={filedOn} max={today} onChange={(wert) => setFiledOn(wert)} required />}
           </Field>
           <Field label="Transferticket" hint="Steht im Übermittlungsprotokoll; mindestens 10 Zeichen." error={error("ticket")}>
             {(control) => (
@@ -293,34 +295,24 @@ function VermerktKarte({ art, year, vermerkt, abweichung }: { art: VermerkArt; y
           {abweichung}
         </p>
       )}
-      <details className="est-block">
-        <summary>
-          <span className="est-block-title">Begründung und Protokoll</span>
-          <span className="small muted">aufklappen</span>
-        </summary>
-        <div className="stack" style={{ gap: 12, paddingTop: 12 }}>
-          {/* Tabelle wie in #876: Die Begründung ist ein Satz, kein Wert, und bricht hier in ihrer
-              Spalte um. Tag, Ticket und Betrag stehen schon im Kopf, deshalb nur die zwei Zeilen. */}
-          <table className="report-table stack-table">
-            <tbody>
-              <tr>
-                <th scope="row">Begründung</th>
-                <td>{vermerkt.note ?? "–"}</td>
-              </tr>
-              {vermerkt.hasPdf && (
-                <tr>
-                  <th scope="row">Protokoll</th>
-                  <td>
-                    <a href={`/api/protokoll/${vermerkt.id}`} target="_blank" rel="noreferrer">
-                      Übermittlungsprotokoll (PDF)
-                    </a>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      {/* Offen, nicht eingeklappt (#355): zwei kurze Zeilen. Tabelle wie in #876: Die Begründung ist ein Satz, kein Wert, und
+          bricht hier in ihrer Spalte um. Tag, Ticket und Betrag stehen schon im Kopf, deshalb nur die zwei Zeilen. */}
+      <table className="report-table stack-table">
+        <tbody>
+          <tr>
+            <th scope="row">Begründung</th>
+            <td>{vermerkt.note ?? "–"}</td>
+          </tr>
+          {vermerkt.hasPdf && (
+            <tr>
+              <th scope="row">Protokoll</th>
+              <td>
+                <NewTabLink href={`/api/protokoll/${vermerkt.id}`}>Übermittlungsprotokoll (PDF)</NewTabLink>
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </section>
   );
 }

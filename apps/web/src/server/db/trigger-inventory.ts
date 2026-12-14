@@ -50,11 +50,19 @@ function leser(reader: Reader): Leser {
 }
 
 /**
- * Neben den versiegelten Tabellen zählen die Standardwerte von Audit-Log, Kopf der Kette und Siegeln: Ein geänderter
- * Standardwert dort ist ein Befund, auch wenn die Trigger die Zeitpunkte selbst setzen (0347). Das gilt nur für Haben,
- * deshalb hier und nicht im Kern.
+ * Neben den versiegelten Tabellen zählen die Standardwerte von Audit-Log, Kopf der Kette und Siegeln samt Formaten,
+ * Dokumenten und Inhalten (0480; dort steht auch der Ausdruck, aus dem seal_contents den Hash eines Inhalts rechnet): Ein
+ * geänderter Standardwert dort ist ein Befund, auch wenn die Trigger die Zeitpunkte selbst setzen (0347). Das gilt nur für
+ * Haben, deshalb hier und nicht im Kern.
  */
-const auchMitStandardwerten = ["public.audit_chain", "public.audit_log", "public.seals"];
+const auchMitStandardwerten = [
+  "public.audit_chain",
+  "public.audit_log",
+  "public.seal_contents",
+  "public.seal_documents",
+  "public.seal_formats",
+  "public.seals",
+];
 
 /** Der Generator behält sein Format; Laufzeitvorgaben gehören nicht zum ausgelieferten Sollbestand. */
 export async function readTriggerInventory(reader: Reader): Promise<TriggerInventory> {
@@ -95,12 +103,18 @@ export function problem(befund: Befund): { tabelle: string; befund: string } {
     }
     case "trigger-am-audit-log":
       return { tabelle: ohneSchema(befund.tabelle), befund: `Zusätzlicher Trigger ${befund.tabelle}.${befund.trigger} auf dem Audit-Log` };
+    case "trigger-an-siegeln":
+      return { tabelle: ohneSchema(befund.tabelle), befund: `Zusätzlicher Trigger ${befund.tabelle}.${befund.trigger} auf den Siegeln` };
     case "funktion-fehlt":
     case "funktion-veraendert":
       return {
         tabelle: befund.tabelle === null ? "Funktionen" : ohneSchema(befund.tabelle),
         befund: `Funktion ${befund.funktion} ${befund.art === "funktion-fehlt" ? "fehlt" : "wurde verändert"}`,
       };
+    case "funktion-ausfuehrbar": {
+      const wer = befund.rolle === "PUBLIC" ? "jede Rolle (PUBLIC)" : `Rolle ${befund.rolle}`;
+      return { tabelle: "Funktionen", befund: `Triggerfunktion ${befund.funktion} mit den Rechten des Eigentümers ist für ${wer} ausführbar` };
+    }
     case "standardwert-fehlt":
     case "standardwert-veraendert":
     case "standardwert-zusaetzlich": {

@@ -17,6 +17,7 @@ const ID = {
   rechnung: "00000000-0000-4000-8000-0000000000a1",
   beleg: "00000000-0000-4000-8000-0000000000d1",
   voranmeldung: "00000000-0000-4000-8000-0000000000f1",
+  voranmeldung2: "00000000-0000-4000-8000-0000000002f1",
   kasse: "00000000-0000-4000-8000-000000000071",
   zuordnung: "00000000-0000-4000-8000-000000000081",
   rechnung2: "00000000-0000-4000-8000-0000000002a1",
@@ -39,8 +40,8 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
   let sql: postgres.Sql;
 
   /**
-   * Stand 0190: Rechnung mit Einleitung (0085) und Anhang, Beleg mit Aufteilung, dazu je eine Zeile der Tabellen, die
-   * bisher keine späteren Spalten haben, damit eine künftige Spalte dort am Altbestand auffällt.
+   * Stand 0190: Rechnung mit Einleitung (0085) und Anhang, Beleg mit Aufteilung, vermerkte Voranmeldung (0138), dazu je
+   * eine Zeile der Tabellen, die bisher keine späteren Spalten haben, damit eine künftige Spalte dort am Altbestand auffällt.
    */
   async function zwischenbestand() {
     await sql`insert into invoices (id, contact_id, issue_date, due_date, net, tax, gross, intro)
@@ -64,6 +65,14 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     await sql`insert into asset_depreciations (id, asset_id, year, depreciation, entry_id) values (${ID.afa}, ${ID.anlage}, 2026, 40000, ${ID.buchung})`;
     await sql`insert into document_cancellations (id, document_id, date, journal_entry_id)
       values (${ID.belegstorno}, ${ID.beleg2}, '2026-02-10', ${ID.buchung})`;
+    // Abgabevermerk und Festschreibung in einer Transaktion, wie in vermerk.ts
+    await sql.begin(async (tx) => {
+      await tx`insert into vat_returns (id, year, month, kz81, kz66, kz83) values (${ID.voranmeldung2}, 2026, 1, 10000, 950, 950)`;
+      await tx`insert into vat_return_filings (vat_return_id, filed_on, transfer_ticket, kz83, filename, sha256, size)
+        values (${ID.voranmeldung2}, '2026-02-10', 'et2026010000001', 950, 'protokoll.pdf', ${"8".repeat(64)}, 10)`;
+      await tx`update vat_returns set status = 'sent', transfer_ticket = 'et2026010000001', sent_at = now(), locked_at = now()
+        where id = ${ID.voranmeldung2}`;
+    });
   }
 
   /** Je versiegelter Tabelle, die später Spalten bekam, ein Datensatz; festgeschrieben über die Trigger von 0064 */
@@ -156,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
       select table_name, row_id, columns from seals order by id`;
     expect(siegel.map((s) => s.table_name)).toEqual([
       ...["journal_entries", "invoices", "documents", "vat_returns", "cash_entries", "allocations"],
-      ...["invoices", "documents", "pauschalen", "asset_depreciations", "document_cancellations"],
+      ...["invoices", "documents", "pauschalen", "asset_depreciations", "document_cancellations", "vat_returns"],
       // Die gebuchte Anlage versiegelt erst das Update auf 0353 (#2039)
       "assets",
     ]);
@@ -172,6 +181,9 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     expect(spalten(ID.rechnung2).invoices).toContain("intro");
     expect(Object.keys(spalten(ID.rechnung2))).toContain("invoice_attachments");
     expect(spalten(ID.beleg2).document_splits).not.toContain("own_account_id");
+    // Der Abgabevermerk von 0190 ist versiegelt, der Haken „In der alten Buchhaltung bezahlt“ (0463, #2649) nicht
+    expect(spalten(ID.voranmeldung2).vat_return_filings).toContain("transfer_ticket");
+    expect(spalten(ID.voranmeldung2).vat_return_filings).not.toContain("paid_in_previous_books");
     // Spalten, die ein Update dazubringt, bleiben an festgeschriebenen Zeilen leer, nichts wird nachberechnet (#1975)
     expect(await sql`select stated_gross from documents where id in (${ID.beleg}, ${ID.beleg2})`).toEqual([{ stated_gross: null }, { stated_gross: null }]);
     expect(await befunde()).toEqual([]);
@@ -181,23 +193,10 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     expect(await checkTriggerIntegrity(drizzle(sql))).toEqual({ problems: [], hints: [] });
   });
 
-  // #1580: Den Standardwert liest die Prüfung der Siegel aus dem Katalog. Wer ihn nachzieht und die alte Zeile auf
-  // denselben Wert setzt, fällt ihr nicht auf, dem Sollbestand der Standardwerte schon. Dasselbe gilt für eine Spalte,
-  // die durch eine erzeugte Spalte mit festem Wert ersetzt wird: Auch deren Ausdruck steht in pg_attrdef.
-  it.each([
-    [
-      "der Standardwert von vat_returns.kz41 nachgezogen ist",
-      "vat_returns",
-      "Standardwert von vat_returns.kz41 wurde verändert",
-      ["alter table vat_returns alter column kz41 set default 500000", `update vat_returns set kz41 = 500000 where id = '${ID.voranmeldung}'`],
-    ],
-    [
-      "journal_lines.basis durch eine erzeugte Spalte mit festem Wert ersetzt ist",
-      "journal_lines",
-      "Zusätzlicher Standardwert von journal_lines.basis",
-      ["alter table journal_lines drop column basis, add column basis integer generated always as (99999) stored"],
-    ],
-  ])("meldet über den Sollbestand, wenn %s", async (_fall, tabelle, befund, statements) => {
+  // #1580: Den Standardwert eines Siegels aus dem Bestand nimmt die Prüfung seit #2780 aus der Migration der Siegel, nicht
+  // aus dem Katalog. Wer ihn nachzieht und die alte Zeile auf denselben Wert setzt, fällt dem Siegel und dem Sollbestand
+  // der Standardwerte auf.
+  it("meldet über Siegel und Sollbestand, wenn der Standardwert von vat_returns.kz41 nachgezogen ist", async () => {
     const { sql: query } = await import("drizzle-orm");
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { checkTriggerIntegrity } = await import("./trigger-inventory.ts");
@@ -207,7 +206,8 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
     await drizzle(sql)
       .transaction(async (tx) => {
         await tx.execute(query`set local session_replication_role = replica`);
-        for (const statement of statements) await tx.execute(query.raw(statement));
+        await tx.execute(query`alter table vat_returns alter column kz41 set default 500000`);
+        await tx.execute(query`update vat_returns set kz41 = 500000 where id = ${ID.voranmeldung}`);
         await tx.execute(query`set local session_replication_role = origin`);
         siegel = [...(await tx.execute(query`select art, tabelle, zeile, befund from haben_integrity_problems()`))];
         sperren = (await checkTriggerIntegrity(tx)).problems;
@@ -216,19 +216,35 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
       .catch((error) => {
         if (error !== rollback) throw error;
       });
-    expect(siegel).toEqual([]);
-    expect(sperren).toEqual([{ art: "sperre", tabelle, zeile: null, seq: null, befund }]);
+    expect(siegel).toEqual([
+      { art: "siegel", tabelle: "vat_returns", zeile: ID.voranmeldung, befund: "Spalte vat_returns.kz41 geändert, die das Siegel nicht abdeckt" },
+    ]);
+    expect(sperren).toEqual([{ art: "sperre", tabelle: "vat_returns", zeile: null, seq: null, befund: "Standardwert von vat_returns.kz41 wurde verändert" }]);
   });
 
-  it("bricht ab, wenn ein Siegel eine Kindtabelle nennt, die die Prüfung nicht kennt", async () => {
+  // Bis #2780 ließ sich journal_lines.basis durch eine erzeugte Spalte mit festem Wert ersetzen; das fing nur der
+  // Sollbestand. Jetzt liest die Dokumentfunktion des Formats 0 die Spalte, Postgres lehnt das Löschen ab.
+  it("lehnt ab, journal_lines.basis durch eine erzeugte Spalte zu ersetzen", async () => {
     await expect(
-      sql.begin(async (tx) => {
+      sql.begin((tx) => tx`alter table journal_lines drop column basis, add column basis integer generated always as (99999) stored`),
+    ).rejects.toThrow(/cannot drop column basis of table journal_lines because other objects depend on it/);
+  });
+
+  // Die Prüfung liest die Teile eines Siegels aus dem Bestand aus seinem Dokument, nicht aus haben_seal_columns
+  it("bleibt ohne Befund, wenn haben_seal_columns eine Kindtabelle nennt, die es nicht gibt", async () => {
+    const rollback = new Error("rollback");
+    let result: unknown[] | undefined;
+    await sql
+      .begin(async (tx) => {
         await tx`create or replace function haben_seal_columns(tbl text) returns jsonb language sql stable as
           $$ select jsonb_build_object(tbl, haben_columns(tbl::regclass), 'neue_kindtabelle', '[]'::jsonb) $$`;
-        await befunde(tx);
-      }),
-    ).rejects.toThrow(/Integritätsprüfung kennt neue_kindtabelle im Siegel von journal_entries nicht/);
-    expect(await befunde()).toEqual([]);
+        result = await befunde(tx);
+        throw rollback;
+      })
+      .catch((error) => {
+        if (error !== rollback) throw error;
+      });
+    expect(result).toEqual([]);
   });
 
   it.each([
@@ -299,6 +315,13 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
       ID.beleg2,
       (tx: postgres.TransactionSql) => tx`update document_splits set own_account_id = gen_random_uuid() where document_id = ${ID.beleg2}`,
     ],
+    // Am alten Abgabevermerk bleibt der Haken beim Standardwert false (#2649)
+    [
+      "vat_return_filings.paid_in_previous_books",
+      "vat_returns",
+      ID.voranmeldung2,
+      (tx: postgres.TransactionSql) => tx`update vat_return_filings set paid_in_previous_books = true where vat_return_id = ${ID.voranmeldung2}`,
+    ],
   ])("meldet %s, an den Triggern vorbei geändert", async (spalte, tabelle, zeile, aendern) => {
     expect(await vorbeiAnDenTriggern(aendern)).toEqual([{ art: "siegel", tabelle, zeile, befund: `Spalte ${spalte} geändert, die das Siegel nicht abdeckt` }]);
   });
@@ -346,7 +369,8 @@ describe.skipIf(!testDatabaseUrl)("Siegel aus älteren Schemaständen (Postgres)
         await tx`set local session_replication_role = replica`;
         await tx`update journal_lines set basis = 99999 where entry_id = ${e!.id} and account = '1776'`;
         await tx`set local session_replication_role = origin`;
-        expect(await befunde(tx)).toEqual([{ art: "siegel", tabelle: "journal_entries", zeile: e!.id, befund: "Inhalt passt nicht zum Siegel" }]);
+        // Das Siegel stimmt mit seinem Dokument, die Tabellen weichen davon ab (#2780)
+        expect(await befunde(tx)).toEqual([{ art: "abgleich", tabelle: "journal_entries", zeile: e!.id, befund: "Tabellen weichen vom Dokument ab" }]);
         throw rollback;
       })
       .catch((error) => {

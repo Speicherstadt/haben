@@ -21,6 +21,7 @@ on:
       - 'scripts/doku-hinweise/**'
       - 'scripts/doku-kurzlinks/**'
       - 'scripts/doku-listen/**'
+      - 'scripts/doku-llms/**'
       - 'scripts/doku-startseite/**'
       - '.github/workflows/docs.yml'
   pull_request:
@@ -34,6 +35,7 @@ on:
       - 'scripts/doku-hinweise/**'
       - 'scripts/doku-kurzlinks/**'
       - 'scripts/doku-listen/**'
+      - 'scripts/doku-llms/**'
       - 'scripts/doku-startseite/**'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
@@ -77,6 +79,7 @@ jobs:
       - run: python -m unittest discover -s scripts/doku-hinweise
       - run: python -m unittest discover -s scripts/doku-kurzlinks
       - run: python -m unittest discover -s scripts/doku-listen
+      - run: python -m unittest discover -s scripts/doku-llms
       - run: python -m unittest discover -s scripts/doku-startseite
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
@@ -111,6 +114,14 @@ jobs:
       - run: grep -qF 'content="0; url=https://haben.cloud/agb/"' site/gehostet-agb.html
       - run: grep -qF 'content="0; url=https://haben.cloud/avv/"' site/gehostet-avv.html
       - run: "grep -qxF \"Sitemap: ${DOKU_URL}sitemap.xml\" site/robots.txt"
+      # Sprachmodelle und Agenten: llms.txt und jede Seite ohne noindex auch als Markdown, im Kopf verlinkt (scripts/doku-llms)
+      - run: python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"
+      - run: |
+          grep -qF "](${DOKU_URL}rechnungen.md): " site/llms.txt
+      - run: grep -qF "<link rel=\"alternate\" type=\"text/markdown\" href=\"${DOKU_URL}rechnungen.md\">" site/rechnungen.html
+      - run: test "$(ls site/*.md site/adr/*.md | wc -l)" = "$(grep -L 'name="robots" content="noindex"' site/*.html site/adr/*.html | wc -l)"
+      - run: |
+          grep -qx 'Content-Signal: search=yes, ai-input=yes, ai-train=yes' site/robots.txt
       # Datenschutz: Schriften kommen von haben.app selbst (privacy-Plugin), nicht von Google Fonts;
       # Impressum und Datenschutzerklärung stehen im Fuß jeder Seite (copyright in mkdocs.yml)
       - run: "! grep -rlE '//fonts\\.(googleapis|gstatic)\\.com' site --include='*.html'"

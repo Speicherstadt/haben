@@ -1,4 +1,4 @@
-import { iabAnlagenueberleitung, isKapitalgesellschaft, type EuerDepreciation } from "@haben/core";
+import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation } from "@haben/core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { canBookYear, listAssets, scheduleOf } from "./assets.ts";
@@ -7,7 +7,7 @@ import { iabHerabsetzungen } from "./iab.ts";
 /** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
 export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
   const assets = await q.select().from(schema.assets);
-  const tax = !isKapitalgesellschaft((await loadCompany(q)).rechtsform);
+  const tax = !nutztHandelsplan((await loadCompany(q)).rechtsform);
   const minderungen = tax
     ? await iabHerabsetzungen(
         assets.map((asset) => asset.id),

@@ -62,6 +62,15 @@ export function deliveryVorgabe(saved: readonly Lieferanschrift[] | undefined): 
   return deliveryValues(lieferVorgabe(saved), saved);
 }
 
+/**
+ * Lieferanschrift nach dem Wechsel zu einem anderen Kunden: seine Vorgabe; ohne Vorgabe fällt nur eine gespeicherte des
+ * bisherigen weg, eine nur für diesen Beleg eingetippte bleibt. Rechnungseditor und freier Lieferschein (#390)
+ */
+export function deliveryNachKundenwechsel(bisher: DeliveryValues, saved: readonly Lieferanschrift[] | undefined): DeliveryValues {
+  const vorgabe = deliveryVorgabe(saved);
+  return vorgabe.art === "gespeichert" || bisher.art === "gespeichert" ? vorgabe : bisher;
+}
+
 /** Was der Entwurf speichert; „Wie Rechnungsanschrift“ ist null, die eingegebenen Felder bleiben im Editor stehen */
 export function deliveryAddressInput(value: DeliveryValues): DeliveryAddress | null {
   if (value.art === "kunde") return null;
@@ -89,7 +98,7 @@ export function deliveryErrors(value: DeliveryValues) {
     ...(value.art === "abweichend" ? felder : keine),
     deliveryGespeichert:
       value.art === "gespeichert" && unvollstaendig
-        ? "Die gespeicherte Lieferanschrift ist unvollständig. Ergänze sie am Kontakt oder wähle „Nur für diesen Beleg“."
+        ? "Die gespeicherte Lieferanschrift ist unvollständig. Ergänze sie am Kontakt oder wähle „Abweichende Lieferanschrift“."
         : null,
   };
 }
@@ -101,7 +110,7 @@ export function anschriftZeile(a: AnschriftWerte): string {
 
 type FehlerSchluessel = keyof ReturnType<typeof anschriftFehler>;
 
-/** Empfänger, Adresszusatz, Straße, PLZ, Ort und Land; im Editor und in der Karte am Kontakt */
+/** Empfänger, Adresszusatz, Straße, PLZ, Ort und Land; im Editor und in der Karte am Kontakt. „Empfänger“ heißt `deliveryAddress` wie der Pfad eines Fehlers vom Server: Dorthin setzt der Editor den Fokus */
 export function AnschriftFelder({
   value,
   onChange,
@@ -129,7 +138,7 @@ export function AnschriftFelder({
         error={error("deliveryName")}
         style={{ gridColumn: "1 / -1" }}
       >
-        {(control) => <input {...control} {...text("name")} maxLength={200} autoFocus={autoFocus} />}
+        {(control) => <input {...control} {...text("name")} name="deliveryAddress" maxLength={200} autoFocus={autoFocus} />}
       </Field>
       <Field label="Adresszusatz (optional)" hint="Abteilung, c/o, Tor, Gebäude" style={{ gridColumn: "1 / -1" }}>
         {(control) => <input {...control} {...text("adresszusatz")} maxLength={100} />}
@@ -176,11 +185,11 @@ export function DeliveryAddressFields({
   const arten: { value: DeliveryArt; label: string }[] = [
     { value: "kunde", label: "Wie Rechnungsanschrift" },
     ...(saved.length > 0 || value.art === "gespeichert" ? [{ value: "gespeichert" as const, label: "Gespeicherte Anschrift" }] : []),
-    { value: "abweichend", label: "Nur für diesen Beleg" },
+    { value: "abweichend", label: "Abweichende Lieferanschrift" },
   ];
 
   function waehleArt(art: DeliveryArt) {
-    // Eine gespeicherte übernimmt die Vorgabe, sonst die erste; „Nur für diesen Beleg“ behält, was dasteht, zum Ändern
+    // Eine gespeicherte übernimmt die Vorgabe, sonst die erste; „Abweichende Lieferanschrift“ behält, was dasteht, zum Ändern
     if (art === "gespeichert" && gewaehlt < 0 && saved.length > 0) onChange({ art, ...anschriftWerte(saved.find((s) => s.vorgabe) ?? saved[0]) });
     else set({ art });
   }

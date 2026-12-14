@@ -10,6 +10,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 describe.skipIf(!testDatabaseUrl)("Kleinunternehmer ab dem neuen Jahr, Vorjahr regulär (Postgres)", () => {
   let sql: postgres.Sql;
   let company: typeof import("./company.ts");
+  let verlauf: typeof import("./kleinunternehmer-verlauf.ts");
   let fristen: typeof import("../finanzamt/fristen.ts");
   let annual: typeof import("../jahreserklaerung/annual.ts");
   let figures: typeof import("../umsatzsteuer/vat-figures.ts");
@@ -21,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer ab dem neuen Jahr, Vorjahr r
   beforeAll(async () => {
     sql = await setupTestDb();
     company = await import("./company.ts");
+    verlauf = await import("./kleinunternehmer-verlauf.ts");
     fristen = await import("../finanzamt/fristen.ts");
     annual = await import("../jahreserklaerung/annual.ts");
     figures = await import("../umsatzsteuer/vat-figures.ts");
@@ -47,10 +49,10 @@ describe.skipIf(!testDatabaseUrl)("Kleinunternehmer ab dem neuen Jahr, Vorjahr r
 
   it("der Stand im Jahr bzw. Monat zählt, nicht der heutige", async () => {
     expect((await company.loadCompany()).kleinunternehmer).toBe(true);
-    expect(await company.kleinunternehmerForYear(vorjahr)).toBe(false);
-    expect(await company.kleinunternehmerForYear(year)).toBe(true);
-    expect(await company.kleinunternehmerForMonth(vorjahr, 12)).toBe(false);
-    expect(await company.kleinunternehmerForMonth(year, Number(today.slice(5, 7)))).toBe(true);
+    expect(await verlauf.kleinunternehmerForYear(vorjahr)).toBe(false);
+    expect(await verlauf.kleinunternehmerForYear(year)).toBe(true);
+    expect(await verlauf.kleinunternehmerForMonth(vorjahr, 12)).toBe(false);
+    expect(await verlauf.kleinunternehmerForMonth(year, Number(today.slice(5, 7)))).toBe(true);
   });
 
   it("Fristen: Voranmeldung Dezember und Umsatzsteuererklärung des Vorjahres bleiben, ab der Umstellung keine Voranmeldung", async () => {

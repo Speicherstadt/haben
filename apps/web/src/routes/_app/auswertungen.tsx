@@ -1,18 +1,17 @@
-import { currentYear, MONTHS, formatEuro, isKapitalgesellschaft, vorjahresStand } from "@haben/core";
+import { currentYear, formatEuro, vorjahresStand } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { formatDate } from "../../lib/format.ts";
 import { getKostenstellenBericht, getReports } from "../../server/functions/reports.ts";
 import styles from "../../styles/auswertungen.css?url";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
-import { ScrollTable } from "../../components/ScrollTable.tsx";
 import { Gesamtumsatz } from "../../components/Gesamtumsatz.tsx";
 import { ERSTES_JAHR, LETZTES_JAHR } from "../../lib/jahre.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { StandHinweis, StandSchalter } from "../../components/StandSchalter.tsx";
 import { AdvanceOpenTables, OpenTable } from "./-auswertungen-offen.tsx";
 import { ergebnisSatz } from "./-auswertungen-satz.ts";
-import { EuerCard, MonthlyChart } from "./-auswertungen-teile.tsx";
+import { EuerCard, MonatsTabelle, MonthlyChart } from "./-auswertungen-teile.tsx";
 import { KostenstellenAnsicht } from "./-auswertungen-kostenstellen.tsx";
 
 export const Route = createFileRoute("/_app/auswertungen")({
@@ -49,9 +48,9 @@ function ReportsPage() {
 function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getReports>> }) {
   const { euer, open, years, stand, stichtag, versteuerung, gesamtumsatz } = bericht;
   // GmbH und UG bilanzieren (§ 238 HGB): Die Zahlen nach Zahlung sind dort keine EÜR, den Gewinn zeigt der Jahresabschluss
-  const { rechtsform, user } = Route.useRouteContext();
+  const { user } = Route.useRouteContext();
   const inhaber = user.role === "inhaber";
-  const gesellschaft = isKapitalgesellschaft(rechtsform);
+  const bilanz = bericht.gewinnermittlung === "bilanz";
   const year = euer.year;
   const heute = currentYear();
   const navigate = useNavigate();
@@ -91,11 +90,14 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
             <Link className="btn" to="/auswertungen" search={{ jahr: year, kostenstellen: "ja" }}>
               Kostenstellen
             </Link>
+            <Link className="btn" to="/auswertungen/kunden" search={{ jahr: year }}>
+              Kunden
+            </Link>
             <Link className="btn" to="/auswertungen/liquiditaet">
               Liquidität
             </Link>
           </div>
-          {!gesellschaft && (
+          {!bilanz && (
             <a className="btn btn-primary" href={`/api/auswertungen/${year}`} download>
               EÜR als CSV
             </a>
@@ -103,7 +105,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         </div>
       </div>
       <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
-        {gesellschaft ? "Einnahmen und Ausgaben nach Zufluss und Abfluss." : "Einnahmen-Überschuss-Rechnung (EÜR) nach Zufluss und Abfluss."}
+        {bilanz ? "Einnahmen und Ausgaben nach Zufluss und Abfluss." : "Einnahmen-Überschuss-Rechnung (EÜR) nach Zufluss und Abfluss."}
       </p>
 
       {stichtag && <StandHinweis year={year} />}
@@ -115,7 +117,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
           gewinn: euer.gewinn,
           totalEinnahmen: euer.totalEinnahmen,
           totalAusgaben: euer.totalAusgaben,
-          gesellschaft,
+          bilanz,
         })}
       </p>
 
@@ -133,11 +135,11 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         {/* Der Gewinn rechnet brutto, die Karten daneben zeigen netto: Die Zeile unter dem Gewinn nennt die Summen, aus denen er sich ergibt */}
         <div className="card">
           <div className="kpi-label">
-            {gesellschaft ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {year}
+            {bilanz ? (euer.gewinn >= 0 ? "Überschuss" : "Fehlbetrag") : euer.gewinn >= 0 ? "Gewinn" : "Verlust"} {year}
           </div>
           <div className="kpi-value">{formatEuro(euer.gewinn)}</div>
           <div className="small muted">
-            {gesellschaft ? (
+            {bilanz ? (
               <>
                 Brutto: <span className="amount">{formatEuro(euer.totalEinnahmen)}</span> Einnahmen minus{" "}
                 <span className="amount">{formatEuro(euer.totalAusgaben)}</span> Ausgaben; den Gewinn zeigt der{" "}
@@ -161,7 +163,7 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
         </div>
       </div>
 
-      {gesamtumsatz && <Gesamtumsatz result={gesamtumsatz} />}
+      {gesamtumsatz && <Gesamtumsatz key={gesamtumsatz.year} result={gesamtumsatz} />}
 
       <section className="card" aria-labelledby="monthly-heading">
         <div className="chart-head">
@@ -183,47 +185,10 @@ function BerichtSeite({ bericht }: { bericht: Awaited<ReturnType<typeof getRepor
           </ul>
         </div>
         <MonthlyChart year={year} einnahmen={euer.monthly.einnahmen} ausgaben={euer.monthly.ausgaben} />
-        <details className="chart-table">
-          <summary>Als Tabelle anzeigen</summary>
-          <ScrollTable className="report-table">
-            <caption className="visually-hidden">Einnahmen und Ausgaben je Monat {year}, netto</caption>
-            <thead>
-              <tr>
-                <th scope="col">Monat</th>
-                <th scope="col" className="num">
-                  Einnahmen
-                </th>
-                <th scope="col" className="num">
-                  Ausgaben
-                </th>
-                <th scope="col" className="num">
-                  Überschuss
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {MONTHS.map((m, i) => (
-                <tr key={m}>
-                  <th scope="row">{m}</th>
-                  <td className="num">{formatEuro(euer.monthly.einnahmen[i]!)}</td>
-                  <td className="num">{formatEuro(euer.monthly.ausgaben[i]!)}</td>
-                  <td className="num">{formatEuro(euer.monthly.einnahmen[i]! - euer.monthly.ausgaben[i]!)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">Summe</th>
-                <td className="num">{formatEuro(netIn)}</td>
-                <td className="num">{formatEuro(netOut)}</td>
-                <td className="num">{formatEuro(netIn - netOut)}</td>
-              </tr>
-            </tfoot>
-          </ScrollTable>
-        </details>
+        <MonatsTabelle year={year} monthly={euer.monthly} />
       </section>
 
-      {!gesellschaft && <EuerCard euer={euer} versteuerung={versteuerung} />}
+      {!bilanz && <EuerCard euer={euer} versteuerung={versteuerung} />}
 
       <OpenTable
         id="receivables"

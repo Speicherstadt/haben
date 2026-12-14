@@ -29,14 +29,23 @@ export function caddyBlock(domain: string, name: string): string {
 \t\tX-Frame-Options SAMEORIGIN
 \t\tX-Robots-Tag "noindex, nofollow"
 \t}
-\t# Uploads: Archivdateien bis 100 MB, Belege bis 20 MB je Datei; mehrere Dateien gehen in einer Anfrage
+\t# Uploads: Teile bis 32 MiB; 50 MB lassen Platz für Formular-Overhead (#1301)
 \trequest_body {
-\t\tmax_size 250MB
+\t\tmax_size 50MB
 \t}
 \treverse_proxy haben-${name}:3000
 }
 `;
 }
+
+/** Die globalen Optionen wie in deploy/compose.yml und deploy/Caddyfile; caddy-block.test.ts vergleicht sie */
+const GLOBALE_OPTIONEN = `{
+\t# Kein 0-RTT über HTTP/3: Early Data ließen sich wiederholen, und Haben ändert mit einer Anfrage Daten (#1302)
+\tservers {
+\t\t0rtt off
+\t}
+}
+`;
 
 const COMPOSE = `# Gemeinsamer Caddy für alle Instanzen von Haben, angelegt von haben-instanzen.ts. Seine Netze stehen in
 # compose.override.yml.
@@ -48,6 +57,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./sites:/etc/caddy/sites:ro
@@ -118,7 +128,7 @@ export async function proxyEintragen(k: Kontext, name: string, domain: string): 
   const dir = proxyDir(k);
   await mkdir(join(dir, "sites"), { recursive: true });
   if (!existsSync(join(dir, "Caddyfile")))
-    await writeFile(join(dir, "Caddyfile"), "# Eine Datei je Instanz, angelegt von haben-instanzen.ts\nimport sites/*.caddy\n");
+    await writeFile(join(dir, "Caddyfile"), `# Eine Datei je Instanz, angelegt von haben-instanzen.ts\n${GLOBALE_OPTIONEN}\nimport sites/*.caddy\n`);
   if (!existsSync(join(dir, "compose.yml"))) await writeFile(join(dir, "compose.yml"), COMPOSE);
   await writeFile(join(dir, "sites", `${name}.caddy`), caddyBlock(domain, name));
   await writeFile(join(dir, "compose.override.yml"), netzeDatei(await netzeDerInstanzen(k)));

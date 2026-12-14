@@ -2,7 +2,7 @@ import { recordedTaxShares } from "@haben/core";
 import { and, eq, gte, lt, notInArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById, mixNachVerrechnungen } from "../rechnungen/index.ts";
-import { NACH_RECHNUNGSDATUM, rechnungsModus, type VatFiguresContext } from "./umsatz-quellen-kontext.ts";
+import { AUCH_BEI_IST_NACH_RECHNUNG, rechnungsModus, type VatFiguresContext } from "./umsatz-quellen-kontext.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
 /** Anzahlungen: die Anteile jeder Änderung des Plans, die in den Zeitraum fällt */
@@ -56,8 +56,8 @@ async function zuordnungenImZeitraum(q: Db | Tx, start: string, end: string) {
         eq(schema.allocations.kind, "invoice"),
         gte(zuordnungstag, start),
         lt(zuordnungstag, end),
-        // Reverse Charge, innergemeinschaftliche Lieferung und Drittland zählen im Monat der Rechnung, auch bei Ist (siehe NACH_RECHNUNGSDATUM)
-        notInArray(schema.invoices.taxTreatment, [...NACH_RECHNUNGSDATUM]),
+        // Reverse Charge, innergemeinschaftliche Lieferung und Drittland zählen unabhängig von der Zahlung, auch bei Ist (siehe AUCH_BEI_IST_NACH_RECHNUNG)
+        notInArray(schema.invoices.taxTreatment, [...AUCH_BEI_IST_NACH_RECHNUNG]),
       ),
     );
 }
@@ -92,7 +92,7 @@ async function kursdifferenzenImZeitraum(q: Db | Tx, start: string, end: string)
         eq(schema.writeOffs.kind, "kursdifferenz"),
         gte(schema.writeOffs.date, start),
         lt(schema.writeOffs.date, end),
-        notInArray(schema.invoices.taxTreatment, [...NACH_RECHNUNGSDATUM]),
+        notInArray(schema.invoices.taxTreatment, [...AUCH_BEI_IST_NACH_RECHNUNG]),
       ),
     );
 }
@@ -119,7 +119,9 @@ async function bareinnahmenAufRechnungen(q: Db | Tx, start: string, end: string)
     })
     .from(schema.cashEntries)
     .innerJoin(schema.invoices, eq(schema.invoices.id, schema.cashEntries.invoiceId))
-    .where(and(gte(schema.cashEntries.date, start), lt(schema.cashEntries.date, end), notInArray(schema.invoices.taxTreatment, [...NACH_RECHNUNGSDATUM])));
+    .where(
+      and(gte(schema.cashEntries.date, start), lt(schema.cashEntries.date, end), notInArray(schema.invoices.taxTreatment, [...AUCH_BEI_IST_NACH_RECHNUNG])),
+    );
 }
 
 /**

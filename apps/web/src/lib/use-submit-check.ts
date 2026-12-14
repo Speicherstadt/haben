@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
-import { formatDate } from "./format.ts";
+import { boundsError } from "./date-input.ts";
+import { type Eingabe, fokusAufFehler, sichtbaresFeld, ungueltigeFelder } from "./felder-pruefen.ts";
 
 /** Je Feld der Fehler als Satz, der sagt, was zu tun ist, oder null, wenn die Angabe stimmt */
 export type FieldErrors<K extends string> = Record<K, string | null>;
@@ -11,10 +12,13 @@ export type FieldErrors<K extends string> = Record<K, string | null>;
  * Rendern aus, zu sehen sind sie erst nach dem ersten Druck auf den Knopf und verschwinden dann, sobald die Angabe stimmt.
  * `check` steht zuerst im onSubmit: false heißt abbrechen; dann bekommt das erste Feld mit `aria-invalid` den Fokus, und der
  * Screenreader liest dabei dessen Fehler über `aria-describedby`. Geht die Prüfung durch, verschwinden die Fehler wieder,
- * damit ein Formular, das sich nach dem Buchen leert, nicht sofort „fehlt“ meldet. `form` gehört an das `<form>`, das
- * `noValidate` trägt, oder, wo es kein Formular gibt (Zuordnung im Bankabgleich), an das Element um die Felder.
+ * damit ein Formular, das sich nach dem Buchen leert, nicht sofort „fehlt“ meldet. Ein Feld, das selbst einen Fehler meldet
+ * (`feldMitEigenemFehler`), hält das Absenden ebenso auf. Mit `feldregeln` prüft `check` dazu die Regeln an den Feldern
+ * (`required`, `type`, `min`, …, `ungueltigeFelder`), in derselben Runde wie `errors`: So braucht das Formular kein
+ * `nachPruefung`, und ein Feld ohne `Field` mit `required` zeigt seinen Fehler aus `errors`. `form` gehört an das `<form>`,
+ * das `noValidate` trägt, oder, wo es kein Formular gibt (Zuordnung im Bankabgleich), an das Element um die Felder.
  */
-export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
+export function useSubmitCheck<K extends string>(errors: FieldErrors<K>, { feldregeln = false }: { feldregeln?: boolean } = {}) {
   const [shown, setShown] = useState<Zeigen<K>>(false);
   const scope = useRef<HTMLElement | null>(null);
   return {
@@ -28,13 +32,22 @@ export function useSubmitCheck<K extends string>(errors: FieldErrors<K>) {
      * erscheint nicht, bis eine Aktion ihn braucht
      */
     check(ohne: readonly K[] = []): boolean {
-      if ((Object.entries(errors) as [K, string | null][]).every(([key, e]) => e === null || ohne.includes(key))) {
+      const offen = (Object.entries(errors) as [K, string | null][]).some(([key, e]) => e !== null && !ohne.includes(key));
+      // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht. Über push, nicht als Rückgabewert:
+      // flushSync gibt ihn im Build für den Browser nicht zurück.
+      const ungueltig: Eingabe[] = [];
+      flushSync(() => {
+        const bereich = scope.current;
+        if (bereich) ungueltig.push(...(feldregeln ? ungueltigeFelder(bereich) : [feldMitEigenemFehler(bereich)].filter((f) => f !== undefined)));
+        if (offen || ungueltig.length > 0) setShown({ ohne });
+      });
+      if (!offen && ungueltig.length === 0) {
         setShown(false);
         return true;
       }
-      // Sofort rendern, damit die Felder aria-invalid tragen, bevor der Fokus sie sucht
-      flushSync(() => setShown({ ohne }));
-      scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      const erstes = ungueltig[0];
+      const ziel = scope.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? (erstes ? sichtbaresFeld(erstes) : undefined);
+      if (ziel) fokusAufFehler(ziel);
       return false;
     },
     /**
@@ -75,8 +88,18 @@ const monatName = (monat: string) => monthFormat.format(new Date(`${monat}-01T00
  * Leer gilt als fehlend.
  */
 export function datumFehler(value: string, min: string, max: string): string | null {
-  if (value === "") return "Wähle das Datum.";
-  return value < min || value > max ? `Wähle einen Tag vom ${formatDate(min)} bis ${formatDate(max)}.` : null;
+  return value === "" ? "Wähle das Datum." : boundsError(value, min, max);
+}
+
+/**
+ * Das erste Feld in `scope`, das selbst einen Fehler meldet (`setCustomValidity`), etwa `DatumFeld` mit einem Text, der
+ * kein Datum ist: Das Formular kennt den Text nicht, nur den letzten gültigen Wert. `checkValidity` löst an ihm `invalid`
+ * aus, damit es seine Meldung auch zeigt, wenn es noch nicht verlassen wurde (Enter im Feld).
+ */
+export function feldMitEigenemFehler(scope: HTMLElement | null): HTMLInputElement | undefined {
+  const feld = [...(scope?.querySelectorAll("input") ?? [])].find((f) => f.validity.customError);
+  feld?.checkValidity();
+  return feld;
 }
 
 /** Wie datumFehler für ein Monatsfeld (JJJJ-MM) */

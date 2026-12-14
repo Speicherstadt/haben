@@ -7,6 +7,7 @@ import { elsterClient, elsterMode } from "./modules/elster/index.ts";
 import { env } from "./env.ts";
 import { withLogComponent } from "./log-kontext.ts";
 import { type Job, recordJobRun } from "./metriken.ts";
+import { abgelaufeneUploadsEntfernen } from "./teil-upload.ts";
 import { applyPublishedRates, runDueDauerbelege, runDueInboxFetch, runDueTextebene } from "./modules/belege/index.ts";
 import { runDueExchangeRates } from "./modules/stammdaten/index.ts";
 import { runDueFristenMails, runDuePostfachFetch } from "./modules/finanzamt/index.ts";
@@ -244,6 +245,15 @@ const JOBS: ScheduledJob[] = [
       if (result.ausgelesen > 0) console.log(`Textebene der PDFs: ${result.ausgelesen} PDFs für die Suche ausgelesen`);
       if (result.ohneWerkzeug) console.warn("Textebene der PDFs: pdftotext fehlt (poppler-utils), nichts ausgelesen");
       return !result.ohneWerkzeug;
+    },
+  },
+  {
+    task: "upload_cleanup",
+    label: "Abgebrochene Uploads",
+    run: async () => {
+      const entfernt = await abgelaufeneUploadsEntfernen();
+      if (entfernt > 0) console.log(`Abgebrochene Uploads: ${entfernt} entfernt`);
+      return true;
     },
   },
   {

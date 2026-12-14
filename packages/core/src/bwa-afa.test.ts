@@ -57,6 +57,10 @@ describe("Monatsanteile je Methode", () => {
     ]);
   });
 
+  it("linear ohne Nutzungsdauer (unvollständige Daten): nur der Anschaffungsmonat", () => {
+    expect(afaMonate(anlage({ usefulLifeMonths: null }))).toEqual([2026 * 12 + 2, 2026 * 12 + 2]);
+  });
+
   it("linear mit Übernahme: ab dem Monat der Übernahme", () => {
     expect(afaMonate(anlage({ acquisitionDate: "2024-03-12", openingDate: "2026-07-01", usefulLifeMonths: 60 }))).toEqual([2026 * 12 + 6, 2026 * 12 + 11]);
   });
@@ -178,6 +182,7 @@ describe("mitAnlagenverzeichnis", () => {
     kontenrahmen: "SKR03",
     zeilen,
     bewirtungNichtAbziehbar: 0,
+    geschenkeNichtAbziehbar: 0,
     gewerbesteuerNichtAbziehbar: 0,
     quelle: quelle(sourceType, sourceId),
   });

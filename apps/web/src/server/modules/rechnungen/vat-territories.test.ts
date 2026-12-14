@@ -73,49 +73,62 @@ describe.skipIf(!testDatabaseUrl)("Sondergebiete: Rechnungen, Angebote und Meldu
   it.each([
     ["SKR03", "ist"],
     ["SKR04", "soll"],
-  ] as const)("%s/%s: Ausfuhr, bewusste IGL/RC und Drittland folgen der gewählten Behandlung in Kz 43/41/21/45 und ZM", async (kr, mode) => {
-    await configure(kr, mode);
-    for (const [country, postcode] of [
-      ["DE", "27498"],
-      ["DE", "78266"],
-      ["ES", "35001"],
-      ["ES", "38001"],
-      ["ES", "51001"],
-      ["ES", "52001"],
-      ["IT", "23041"],
-      ["IT", "22061"],
-      ["GR", "63086"],
-      ["GR", "63087"],
-    ]) {
-      const contact = await customer(country!, postcode!);
-      const invoice = await final(contact.id, "ausfuhr");
-      expect(invoice.xml).toContain("VATEX-EU-G");
-      const postings = await sql`select l.account, l.tax_code from journal_lines l join journal_entries e on e.id=l.entry_id where e.source_id=${invoice.id}`;
-      expect(postings).toContainEqual(expect.objectContaining({ account: kr === "SKR03" ? "8120" : "4120", tax_code: "Ausfuhr" }));
-      const csv = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n"30.09.26";"30.09.26";"Gebucht";"Beispielkunde";"Testfirma";"${invoice.number}";"Eingang";"DE02100100100006820101";"100,00";"";"";""\n`;
-      await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `${invoice.number}.csv` }, null);
-      const [transaction] = await sql`select id from bank_transactions where purpose = ${invoice.number}`;
-      await bank.allocate(actor, { kind: "invoice", transactionId: transaction!.id, invoiceId: invoice.id, amount: 10_000 });
-    }
-    const madrid = { ...actual, foreignPlace: { country: "ES", postalCode: "28001", noForeignVat: true } };
-    const mainland = await customer("ES", "28001", "ESB12345678");
-    await final(mainland.id, "ig_lieferung", 11_000);
-    // Rechnungsanschrift auf Teneriffa, empfangende Betriebsstätte in Madrid.
-    const canary = await customer("ES", "38001", "ESB12345678");
-    await final(canary.id, "reverse_charge", 12_000, madrid);
-    const berlin = await customer("DE", "10115");
-    const foreign = await final(berlin.id, "drittland", 13_000, actual);
-    expect(foreign.taxDetails).toEqual(actual);
-    expect(foreign.xml).toContain("VATEX-EU-O");
-    expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz41: 11_000, kz43: 100_000, kz21: 12_000, kz45: 13_000 });
-    expect((await vat.zmOverview({ year: 2026, month: 43 })).zeilen).toEqual([
-      { ustId: "ESB12345678", art: "L", betrag: 11_000 },
-      { ustId: "ESB12345678", art: "S", betrag: 12_000 },
-    ]);
-    // Die Käufer-PLZ ersetzt keinen ausdrücklich abweichenden tatsächlichen Leistungsort.
-    const wrong = await invoices.createDraft(actor, input(canary.id, "drittland", 10_000, madrid));
-    expect((await invoices.finalizeIssues(wrong.id)).join(" ")).toContain("Leistungsort");
-  });
+  ] as const)(
+    "%s/%s: Ausfuhr, bewusste IGL/RC und Drittland folgen der gewählten Behandlung in Kz 43/41/21/45 und ZM",
+    async (kr, mode) => {
+      await configure(kr, mode);
+      const exports: { id: string; number: string }[] = [];
+      for (const [country, postcode] of [
+        ["DE", "27498"],
+        ["DE", "78266"],
+        ["ES", "35001"],
+        ["ES", "38001"],
+        ["ES", "51001"],
+        ["ES", "52001"],
+        ["IT", "23041"],
+        ["IT", "22061"],
+        ["GR", "63086"],
+        ["GR", "63087"],
+      ]) {
+        const contact = await customer(country!, postcode!);
+        const invoice = await final(contact.id, "ausfuhr");
+        expect(invoice.xml).toContain("VATEX-EU-G");
+        const postings = await sql`select l.account, l.tax_code from journal_lines l join journal_entries e on e.id=l.entry_id where e.source_id=${invoice.id}`;
+        expect(postings).toContainEqual(expect.objectContaining({ account: kr === "SKR03" ? "8120" : "4120", tax_code: "Ausfuhr" }));
+        exports.push({ id: invoice.id, number: invoice.number! });
+      }
+      // Ein Auszug mit allen zehn Zahlungen statt zehn einzelnen Importen.
+      const rows = exports.map(
+        (invoice) => `"30.09.26";"30.09.26";"Gebucht";"Beispielkunde";"Testfirma";"${invoice.number}";"Eingang";"DE02100100100006820101";"100,00";"";"";""\n`,
+      );
+      const csv = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n${rows.join("")}`;
+      await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "ausfuhren.csv" }, null);
+      for (const invoice of exports) {
+        const [transaction] = await sql`select id from bank_transactions where purpose = ${invoice.number}`;
+        await bank.allocate(actor, { kind: "invoice", transactionId: transaction!.id, invoiceId: invoice.id, amount: 10_000 });
+      }
+      const madrid = { ...actual, foreignPlace: { country: "ES", postalCode: "28001", noForeignVat: true } };
+      const mainland = await customer("ES", "28001", "ESB12345678");
+      await final(mainland.id, "ig_lieferung", 11_000);
+      // Rechnungsanschrift auf Teneriffa, empfangende Betriebsstätte in Madrid.
+      const canary = await customer("ES", "38001", "ESB12345678");
+      await final(canary.id, "reverse_charge", 12_000, madrid);
+      const berlin = await customer("DE", "10115");
+      const foreign = await final(berlin.id, "drittland", 13_000, actual);
+      expect(foreign.taxDetails).toEqual(actual);
+      expect(foreign.xml).toContain("VATEX-EU-O");
+      expect(await vat.computeVatFigures({ year: 2026, month: 9 })).toMatchObject({ kz41: 11_000, kz43: 100_000, kz21: 12_000, kz45: 13_000 });
+      expect((await vat.zmOverview({ year: 2026, month: 43 })).zeilen).toEqual([
+        { ustId: "ESB12345678", art: "L", betrag: 11_000 },
+        { ustId: "ESB12345678", art: "S", betrag: 12_000 },
+      ]);
+      // Die Käufer-PLZ ersetzt keinen ausdrücklich abweichenden tatsächlichen Leistungsort.
+      const wrong = await invoices.createDraft(actor, input(canary.id, "drittland", 10_000, madrid));
+      expect((await invoices.finalizeIssues(wrong.id)).join(" ")).toContain("Leistungsort");
+      // Zwölf festgeschriebene Rechnungen mit XML: rund 3 s Arbeit, unter Last der CI-Worker mehr als die üblichen 5 s.
+    },
+    30_000,
+  );
 
   it("bewahrt die ausdrückliche Orts-PLZ durch Speichern, Angebot, Serie, Korrektur und Storno; Alt-JSONs bleiben ohne neues Feld", async () => {
     await configure();
