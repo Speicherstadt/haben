@@ -309,9 +309,9 @@ function WeitereZeilen({ zeilen, shown, computed, eingabe }: TeilProps) {
           <div className="kz-label">
             <label htmlFor="kz-64">Berichtigung des Vorsteuerabzugs (§ 15a UStG)</label>
             {editable && (
+              // Kurz: Am Handy darf die Zeile höchstens dreimal so hoch sein wie am Desktop (barrierefreiheit.spec.ts)
               <span id="kz-64-hinweis" className="small muted">
-                Haben rechnet sie nicht; zurückzuzahlen mit Minus. Erst eintragen, wenn der Zeitraum gebucht ist: Von Hand rechnet Haben die übrigen Kennzahlen
-                nicht mehr mit.
+                zurückzuzahlen mit Minus; erst nach dem Buchen eintragen: von Hand rechnet Haben die übrigen Kennzahlen nicht mit
               </span>
             )}
           </div>
