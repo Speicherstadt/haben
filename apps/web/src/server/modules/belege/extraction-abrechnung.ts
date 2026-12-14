@@ -1,5 +1,6 @@
 import { distribute, taxIncluded, type BasisPoints, type Cents } from "@haben/core";
 import { z } from "zod";
+import { betraegeJeSatz } from "./belegbetraege.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 
 /*
@@ -150,11 +151,13 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     // `0 - x` statt `-x`: eine Nullzeile (0 % Miete) darf kein −0 werden
     const dreht = Math.sign(summe) !== Math.sign(gross);
     return {
-      amounts: amounts.map((a) => ({
-        taxRate: a.taxRate,
-        net: dreht ? 0 - a.net : a.net,
-        tax: dreht ? 0 - a.tax : a.tax,
-      })),
+      amounts: betraegeJeSatz(
+        amounts.map((a) => ({
+          taxRate: a.taxRate,
+          net: dreht ? 0 - a.net : a.net,
+          tax: dreht ? 0 - a.tax : a.tax,
+        })),
+      ),
       ausKosten: false,
     };
   }
@@ -167,12 +170,17 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     amounts.map((a) => Math.abs(a.net + a.tax)),
   );
   const richtung = gross < 0 ? -1 : 1;
+  // Je Kostenposition fällt ein Anteil an, gebucht wird je Steuersatz eine Zeile (#3080): `document_amounts` trägt je
+  // Beleg und Satz genau eine Zeile (unique index document_amounts_rate), und dreizehn Positionen zu 0 % kollidierten
+  // sonst beim Speichern. Die Aufstellung bleibt mit allen Positionen am Beleg stehen.
   return {
-    amounts: amounts.map((a, i) => {
-      const brutto = richtung * (anteile[i] ?? 0);
-      const tax = taxIncluded(brutto, a.taxRate);
-      return { taxRate: a.taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
-    }),
+    amounts: betraegeJeSatz(
+      amounts.map((a, i) => {
+        const brutto = richtung * (anteile[i] ?? 0);
+        const tax = taxIncluded(brutto, a.taxRate);
+        return { taxRate: a.taxRate, net: brutto - tax, tax: tax === 0 ? 0 : tax };
+      }),
+    ),
     ausKosten: true,
   };
 }
