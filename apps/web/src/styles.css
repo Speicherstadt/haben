@@ -917,6 +917,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Abschnitte innerhalb einer Karte, die schon Innenabstand hat */
 .plain-sections > .form-section { padding: 16px 0; }
 .plain-sections > .form-section:first-child { padding-top: 0; }
+/* Zwei Formulare in Abschnitten untereinander (Sonder-AfA über dem Anlagenformular): Die Linie trennt auch den ersten des zweiten */
+.plain-sections + form > .plain-sections > .form-section:first-child { border-top: 1px solid var(--line); padding-top: 16px; }
 .form-row { display: grid; gap: 16px; align-items: start; }
 .form-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -976,6 +978,9 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .dauerbeleg-flaeche-rahmen > .flaeche-entfernen { position: absolute; top: 4px; right: 4px; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+/* Leerer Platz für einen Hinweis, der angesagt wird (announceHint, VatTerritoryHint): außerhalb des Flusses, damit er keinen
+   Abstand (gap) erzeugt; im Barrierefreiheitsbaum bleibt er, sonst sagte der Screenreader den ersten Text nicht an (#3156) */
+.field-hint[aria-live]:empty { position: absolute; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
 .field input.uppercase { text-transform: uppercase; }
 .form-footer { padding: 16px 24px; border-top: 1px solid var(--line); align-items: center; }
@@ -1051,6 +1056,8 @@ section.elster-zu { gap: 4px; }
    Auf Touchgeräten ist die Zeile mit dem Kästchen wie bei jedem Kontrollkästchen 44px hoch (--control-h in DESIGN.md) */
 .checkbox-hinted > .checkbox { align-items: flex-start; min-height: 0; }
 .checkbox-hinted > .field-hint, .checkbox-hinted > .field-error { display: block; padding-left: 35px; }
+/* Ein Fehler steht über dem Hinweis (DESIGN.md › Felder); ohne Luft läse sich beides als ein Absatz */
+.checkbox-hinted > .field-error + .field-hint { margin-top: 4px; }
 @media (pointer: coarse) { .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; } }
 /* Zwischen Kästchen ohne Hinweis (44px hoch) sonst zu eng: oben und unten so viel Luft, wie deren Zeile hat */
 .design-card .checkbox-hinted { margin-block: 12px; }
@@ -1972,6 +1979,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Die Liste der Kategorien braucht mehr Breite als das Feld, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
 /* Auch im Dauerbeleg: Lange Kategorien brechen in der Liste nicht um, wenn das Feld schmal ist */
 :is(.position-kategorie, .dauerbeleg-kategorie) .combobox-popup { min-width: 280px; }
+/* Art und Abschreibung der Anlage (#3148): In der halben Spalte bräche „Geschäftsausstattung“ und jede Methode über mehrere Zeilen */
+.asset-wahl .combobox-popup { min-width: min(320px, calc(100vw - 32px)); }
 .positionen[data-breite="schmal"] .position-felder { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie text text" ". . betrag satz"; }
 .positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost kost betrag satz"; }
 .positionen[data-breite="handy"] .position-felder { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie" "text text" "betrag satz"; }

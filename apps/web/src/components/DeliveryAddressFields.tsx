@@ -225,12 +225,15 @@ export function DeliveryAddressFields({
         </Field>
       )}
       {value.art === "abweichend" && <AnschriftFelder value={value} onChange={set} error={error} landDescribedBy={anderesLand ? hintId : undefined} />}
-      {anderesLand && (
-        <p id={hintId} className="field-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
-          Die Lieferung geht nach {landName(value.land)}, der Kunde sitzt in {landName(customerLand)}. Die Umsatzsteuer richtet sich weiter nach dem Kunden;
-          prüfe, ob die gewählte Umsatzsteuer passt.
-        </p>
-      )}
+      {/* Steht leer bereit, damit der Screenreader den Hinweis ansagt, sobald das Land abweicht (#3156) */}
+      <div id={hintId} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
+        {anderesLand && (
+          <>
+            Die Lieferung geht nach {landName(value.land)}, der Kunde sitzt in {landName(customerLand)}. Die Umsatzsteuer richtet sich weiter nach dem Kunden;
+            prüfe, ob die gewählte Umsatzsteuer passt.
+          </>
+        )}
+      </div>
     </fieldset>
   );
 }

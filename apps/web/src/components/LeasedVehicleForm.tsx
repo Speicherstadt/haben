@@ -1,9 +1,11 @@
-import { CAR_DRIVES, type CarDrive, formatEuro, PRIVATE_USE_RATE_LABELS, type PrivateUseRate } from "@haben/core";
+import { type CarDrive, formatEuro, type PrivateUseRate } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { DRIVE_OPTIONS, rateOptions } from "./AssetFormTeile.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
+import { Select } from "./Select.tsx";
 import { leasedVehicleState, type LeasedVehicleState, type LeasedVehicleValues, readLeasedVehicle } from "./leased-vehicle-form-lesen.ts";
 
 /**
@@ -86,26 +88,17 @@ export function LeasedVehicleForm({
             </Field>
             <div className="form-grid">
               <Field label="Antrieb">
-                {(control) => (
-                  <select {...control} value={v.drive} onChange={(e) => set({ drive: e.target.value as CarDrive })}>
-                    {Object.entries(CAR_DRIVES).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
               </Field>
+              {/* Wie im Formular einer Anlage (#3148), nur zählt der Beginn des Leasings statt der Anschaffung */}
               <Field label="Satz je Monat">
                 {(control) => (
-                  <select {...control} value={rate} onChange={(e) => set({ rate: Number(e.target.value) as PrivateUseRate, rateTouched: true })}>
-                    {([100, 50, 25] as const).map((r) => (
-                      <option key={r} value={r}>
-                        {PRIVATE_USE_RATE_LABELS[r]}
-                        {r === suggestion ? " (Vorschlag)" : ""}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    {...control}
+                    value={String(rate)}
+                    options={rateOptions(suggestion, v.leaseStart, true)}
+                    onChange={(r) => set({ rate: Number(r) as PrivateUseRate, rateTouched: true })}
+                  />
                 )}
               </Field>
             </div>
