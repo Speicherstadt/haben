@@ -761,10 +761,55 @@ test("Anlage: Kurz nacheinander gespeichert, baut sich das Formular jedes Mal ne
   });
 });
 
+test("Anlage: Speichern lässt die Eingaben im jeweils anderen Formular stehen (#3191)", async () => {
+  const form = page.getByRole("region", { name: "Angaben" });
+  const betrag = form.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  const notiz = form.getByRole("textbox", { name: "Notiz" });
+  const name = form.getByLabel("Bezeichnung");
+  const speichern = form.getByRole("button", { name: "Speichern", exact: true });
+  const sonderAfA = form.getByRole("button", { name: "Sonder-AfA speichern" });
+
+  await betrag.fill("100");
+  await bestaetigung.check();
+  await name.fill("Werkbank vier  ");
+  await speichern.click();
+  await expect(name).toHaveValue("Werkbank vier");
+  expect.soft(await betrag.inputValue()).toBe("100");
+  expect.soft(await bestaetigung.isChecked()).toBe(true);
+
+  await notiz.fill("Noch nicht gespeichert");
+  // Auch eine andere Schreibweise desselben Betrags soll nach dem Speichern wieder formatiert sein.
+  for (const wert of ["100", "120", "120"]) {
+    await betrag.fill(wert);
+    await bestaetigung.check();
+    await sonderAfA.click();
+    await expect(betrag).toHaveValue(`${wert},00`);
+    await expect(bestaetigung).not.toBeChecked();
+    expect.soft(await notiz.inputValue()).toBe("Noch nicht gespeichert");
+    await expect(sonderAfA).toBeFocused();
+  }
+  await mitServerAufrufen(page, () => speichern.click());
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await name.fill("Werkbank vier  ");
+  await speichern.click();
+  await expect(name).toHaveValue("Werkbank vier");
+  await page.reload();
+  await expect(notiz).toHaveValue("Noch nicht gespeichert");
+  await expect(betrag).toHaveValue("120,00");
+});
+
 test("Anlage: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Anlage aus den Tests davor
   await fokusNachFehlschlag(page, page.getByRole("region", { name: "Angaben" }).getByLabel("Bezeichnung"));
-  // Die Anlage gehört nur diesen drei Tests: die folgenden rechnen ohne sie
+  const betrag = page.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  await betrag.fill("80");
+  await bestaetigung.check();
+  await fokusNachFehlschlag(page, betrag);
+  await expect(betrag).toHaveValue("80");
+  await expect(bestaetigung).toBeChecked();
+  // Die folgenden Tests rechnen ohne diese Anlage
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
   await bestaetigen(page, "Anlage löschen");
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
