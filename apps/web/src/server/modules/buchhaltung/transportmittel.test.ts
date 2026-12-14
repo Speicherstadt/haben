@@ -10,6 +10,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
   let assets: typeof import("./assets.ts");
+  let auswertung: typeof import("./assets-auswertung.ts");
   let documents: typeof import("../belege/documents.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
@@ -22,6 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     assets = await import("./assets.ts");
+    auswertung = await import("./assets-auswertung.ts");
     documents = await import("../belege/documents.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
@@ -241,7 +243,7 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
       openingBookValue: 699_00,
       privateUse: { ...fahrrad, listPrice: 833_00 },
     });
-    expect((await assets.privateUseForMonth(2025, 3)).map(({ base, tax }) => ({ base, tax }))).toEqual([{ base: 6_40, tax: 1_22 }]);
+    expect((await auswertung.privateUseForMonth(2025, 3)).map(({ base, tax }) => ({ base, tax }))).toEqual([{ base: 6_40, tax: 1_22 }]);
     await assets.bookDepreciation(actor, 2025, "2025-12-15");
 
     const [im2026] = await assets.listAssets(2026);
@@ -262,7 +264,7 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
     await expect(assets.createAsset(actor, { ...eBike, kind: "sonstiges" })).rejects.toThrow("Fahrräder");
     // Ohne Abschlag: 40 € Bemessung und 7,60 € Umsatzsteuer
     const bike = await assets.createAsset(actor, { ...eBike, privateUse: { ...fahrrad, withCostDeduction: false } });
-    expect((await assets.privateUseForMonth(2026, 3)).map(({ base, tax }) => ({ base, tax }))).toEqual([{ base: 40_00, tax: 7_60 }]);
+    expect((await auswertung.privateUseForMonth(2026, 3)).map(({ base, tax }) => ({ base, tax }))).toEqual([{ base: 40_00, tax: 7_60 }]);
     // Vor der ersten Buchung lässt sich die Privatnutzung ändern
     const geaendert = await assets.updateAsset(actor, bike.id, { name: eBike.name, privateUse: fahrrad });
     expect(geaendert.privateUse).toEqual(fahrrad);

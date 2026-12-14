@@ -10,12 +10,14 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 describe.skipIf(!testDatabaseUrl)("Voll abgeschriebenes Fahrrad übernehmen (Postgres)", () => {
   let assets: typeof import("./assets.ts");
+  let auswertung: typeof import("./assets-auswertung.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
   beforeAll(async () => {
     sql = await setupTestDb();
     assets = await import("./assets.ts");
+    auswertung = await import("./assets-auswertung.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -44,6 +46,6 @@ describe.skipIf(!testDatabaseUrl)("Voll abgeschriebenes Fahrrad übernehmen (Pos
 
     const [rad] = await assets.listAssets(2026);
     expect(rad).toMatchObject({ year: { depreciation: 0, closing: 0 }, pending: true, privateUseYear: { withdrawal: 0, vat: 12 * 6_08 } });
-    expect(await assets.privateUseForMonth(2026, 1)).toEqual([expect.objectContaining({ name: "E-Bike", base: 32_00, tax: 6_08 })]);
+    expect(await auswertung.privateUseForMonth(2026, 1)).toEqual([expect.objectContaining({ name: "E-Bike", base: 32_00, tax: 6_08 })]);
   }, 60_000);
 });
