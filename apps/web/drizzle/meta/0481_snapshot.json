@@ -1,5 +1,5 @@
 {
-  "id": "d72f9f06-eb53-41a8-827c-0f21f1b14951",
+  "id": "636c0a9e-0a4a-4293-8a2e-d2e6ae29f43c",
   "prevId": "331ca3f5-be8f-4047-b792-a24e1bacd52e",
   "version": "7",
   "dialect": "postgresql",
@@ -225,6 +225,110 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.accounting_transitions": {
+      "name": "accounting_transitions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opening_entry_id": {
+          "name": "opening_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "balances": {
+          "name": "balances",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corrections": {
+          "name": "corrections",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "accounting_transitions_einmal": {
+          "name": "accounting_transitions_einmal",
+          "columns": [
+            {
+              "expression": "(true)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "accounting_transitions_opening_entry_id_journal_entries_id_fk": {
+          "name": "accounting_transitions_opening_entry_id_journal_entries_id_fk",
+          "tableFrom": "accounting_transitions",
+          "tableTo": "journal_entries",
+          "columnsFrom": [
+            "opening_entry_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "accounting_transitions_year": {
+          "name": "accounting_transitions_year",
+          "value": "\"accounting_transitions\".\"year\" between 2000 and 2100"
+        },
+        "accounting_transitions_kind": {
+          "name": "accounting_transitions_kind",
+          "value": "\"accounting_transitions\".\"kind\" in ('wechsel','direkt')"
+        },
+        "accounting_transitions_arrays": {
+          "name": "accounting_transitions_arrays",
+          "value": "jsonb_typeof(\"accounting_transitions\".\"balances\") = 'array' and jsonb_typeof(\"accounting_transitions\".\"corrections\") = 'array'"
+        },
+        "accounting_transitions_direct": {
+          "name": "accounting_transitions_direct",
+          "value": "\"accounting_transitions\".\"kind\" <> 'direkt' or \"accounting_transitions\".\"corrections\" = '[]'::jsonb"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -4680,6 +4784,18 @@
           "notNull": true,
           "default": "'einzelunternehmen'"
         },
+        "bilanz_ab_jahr": {
+          "name": "bilanz_ab_jahr",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bilanz_einstieg": {
+          "name": "bilanz_einstieg",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sitz": {
           "name": "sitz",
           "type": "text",
@@ -5048,6 +5164,10 @@
         "company_rechtsform": {
           "name": "company_rechtsform",
           "value": "\"company\".\"rechtsform\" in ('einzelunternehmen', 'ek', 'gbr', 'gmbh', 'ug')"
+        },
+        "company_bilanz_ab_jahr": {
+          "name": "company_bilanz_ab_jahr",
+          "value": "(\"company\".\"bilanz_ab_jahr\" is null and \"company\".\"bilanz_einstieg\" is null) or (\"company\".\"rechtsform\" in ('einzelunternehmen', 'ek') and \"company\".\"bilanz_ab_jahr\" is not null and \"company\".\"bilanz_ab_jahr\" between 2000 and 2100 and \"company\".\"bilanz_einstieg\" is not null and \"company\".\"bilanz_einstieg\" in ('wechsel', 'direkt'))"
         },
         "company_nav_color": {
           "name": "company_nav_color",
@@ -12718,12 +12838,6 @@
         "ig_delivery_report_date": {
           "name": "ig_delivery_report_date",
           "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ig_advance_on_delivery": {
-          "name": "ig_advance_on_delivery",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
