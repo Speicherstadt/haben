@@ -89,6 +89,41 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab aus dem bisherigen Protok
       values (${akteur}, 'company', '1', ${aktion}, ${alt === null ? null : JSON.stringify(alt)}::jsonb, ${JSON.stringify(neu)}::jsonb)`;
   }
 
+  /** Ein Eintrag mit festem Zeitpunkt, an haben_audit_chain vorbei, Hash und Kopf wie die Kette */
+  async function eintragAm(at: string, aktion: string, neu: object) {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const [{ seq }] = await tx<{ seq: string }[]>`
+        insert into audit_log (at, actor, table_name, row_id, action, new_value, seq, prev_hash, row_hash)
+        select ${at}::timestamptz, 'test', 'company', '1', ${aktion}, ${JSON.stringify(neu)}::jsonb, coalesce(max(seq), 0) + 1,
+          coalesce((select row_hash from audit_log order by seq desc limit 1), haben_audit_genesis()), ''::bytea
+        from audit_log returning seq`;
+      await tx`update audit_log a set row_hash = haben_audit_hash(a.prev_hash, a) where seq = ${seq}`;
+      await tx`update audit_chain set (seq, hash) = (select seq, row_hash from audit_log order by seq desc limit 1) where id = 1`;
+    });
+  }
+
+  it("behält eine Bestätigung, die in der Kette nach dem Wechsel steht, aber vom Vortag datiert", async () => {
+    // now() ist der Beginn der Transaktion (0347): Speichert sie über Mitternacht erst nach einem Wechsel, steht
+    // ihr früherer Tag später in der Kette. Der bisherige Verlauf zog den Wechsel damit auf diesen Tag vor.
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into company (id, name, kleinunternehmer) values (1, 'Test', false)`;
+    });
+    const firma = { id: 1, name: "Test" };
+    await eintragAm("2024-01-10T12:00:00+01:00", "INSERT", { ...firma, kleinunternehmer: true, firmendaten_gespeichert_at: "2024-01-10T12:00:00+01:00" });
+    await eintragAm("2024-04-01T00:00:05+02:00", "UPDATE", { ...firma, kleinunternehmer: false, firmendaten_gespeichert_at: "2024-04-01T00:00:05+02:00" });
+    await eintragAm("2024-03-31T23:59:58+02:00", "UPDATE", { ...firma, kleinunternehmer: false, firmendaten_gespeichert_at: "2024-03-31T23:59:58+02:00" });
+    const db = await update();
+    const { kleinunternehmerForMonth, kleinunternehmerStand } = await import("../stammdaten/kleinunternehmer-verlauf.ts");
+    expect((await kleinunternehmerStand(db)).aenderungen).toEqual([
+      { date: "2024-01-10", value: true },
+      { date: "2024-04-01", value: false },
+      { date: "2024-03-31", value: false },
+    ]);
+    expect(await kleinunternehmerForMonth(2024, 3, db)).toBe(false);
+  });
+
   it.skipIf(today === januar)("alte unbestätigte Erstanlage ohne firmendaten_gespeichert_at zählt nicht (Gegenprobe system:setup)", async () => {
     await alterEintrag("system:setup", "INSERT", null, { id: 1, name: "", kleinunternehmer: false });
     const db = await update();
