@@ -16,11 +16,11 @@ Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, et
 | `rechnung.bezahlt` | nichts mehr offen, egal ob über Bank, Kasse oder Verrechnung; einmal je Rechnung, bis zu etwa 15 Sekunden später; es geht an die Webhooks, die dann aktiv sind | `rechnungen:lesen` |
 | `rechnung.storniert` | eine Rechnung ist storniert; `id` ist die stornierte Rechnung | `rechnungen:lesen` |
 | `angebot.festgeschrieben`, `angebot.angenommen`, `angebot.abgelehnt` | ein Angebot ist festgeschrieben oder hat eine neue Antwort des Kunden; eine Rechnung aus dem Angebot zählt als angenommen | `angebote:lesen` |
-| `beleg.hochgeladen` | ein Beleg ist hochgeladen, per E-Mail-Postfach oder über die API angekommen oder dupliziert; eine doppelte Datei nicht | `belege:lesen` |
+| `beleg.hochgeladen` | ein Beleg ist hochgeladen, per E-Mail-Postfach oder über die API angekommen oder dupliziert; eine doppelte Datei und ein Beleg aus einem Dauerbeleg nicht | `belege:lesen` |
 | `beleg.gebucht` | ein Beleg ist gebucht, auch ein Beleg aus einem Dauerbeleg | `belege:lesen` |
 | `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert, auch archiviert, mit geänderter Lieferanschrift oder mit der IBAN aus der ersten Zahlung | `kontakte:lesen` |
 
-Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.bezahlt`. Ein Beleg aus einem Dauerbeleg meldet erst `beleg.gebucht`.
+Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.bezahlt`.
 
 Innerhalb von `v1` kommen Ereignisse und Felder nur dazu: Namen, Felder und `data.url` ändern sich nicht. Ein Empfänger übergeht Arten und Felder, die er nicht kennt. Welche Arten deine Version kennt, steht in `/api/v1/openapi.json` beim Anlegen eines Webhooks.
 
@@ -83,4 +83,4 @@ Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat, und legt h
 
 ## n8n
 
-Für [n8n](https://n8n.io/) gibt es den Community-Node [`n8n-nodes-haben`](https://github.com/Jonasdero/n8n-nodes-haben). Er legt Kontakte und Rechnungsentwürfe an, liest Rechnungen, Angebote und Belege, und sein Trigger startet einen Workflow bei jedem Ereignis aus der Tabelle oben. Den Webhook legt der Trigger beim Veröffentlichen des Workflows selbst an. In n8n installierst du ihn unter **Settings → Community Nodes**; welche Rechte das Token je Aktion braucht, steht in seiner Beschreibung.
+Für [n8n](https://n8n.io/) gibt es den Community-Node [`n8n-nodes-haben`](https://github.com/Jonasdero/n8n-nodes-haben). Er legt Kontakte und Rechnungsentwürfe an, liest Rechnungen, Angebote und Belege, und sein Trigger startet einen Workflow bei jedem Ereignis aus der Tabelle oben. Den Webhook legt der Trigger beim Veröffentlichen des Workflows selbst an. Welche Rechte das Token je Aktion braucht, steht in seiner Beschreibung.

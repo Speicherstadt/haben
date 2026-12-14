@@ -138,6 +138,9 @@ async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<vo
       return;
     }
     const aufgeben = ergebnis.aufgeben || naechster === undefined;
+    // 410 Gone: Der Empfänger will nichts mehr; Haben pausiert den Webhook (Spezifikation, „Delivery success and failure“).
+    // Erst der Webhook, dann die Zustellung: dieselbe Reihenfolge wie deleteWebhook, sonst verklemmen sich beide
+    if (ergebnis.aufgeben) await tx.update(schema.webhooks).set({ enabled: false, updatedAt: jetzt }).where(eq(schema.webhooks.id, zeile.webhookId));
     await tx
       .update(d)
       .set({
@@ -149,8 +152,6 @@ async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<vo
         claimedUntil: null,
       })
       .where(eq(d.id, zeile.id));
-    // 410 Gone: Der Empfänger will nichts mehr; Haben pausiert den Webhook (Spezifikation, „Delivery success and failure“)
-    if (ergebnis.aufgeben) await tx.update(schema.webhooks).set({ enabled: false, updatedAt: jetzt }).where(eq(schema.webhooks.id, zeile.webhookId));
   });
 }
 

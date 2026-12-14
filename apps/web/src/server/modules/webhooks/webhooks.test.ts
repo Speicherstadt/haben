@@ -24,7 +24,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
         name: "n8n",
         createdBy: actor,
         responsibleId: actor,
-        tokenHash: "h",
+        tokenHash: crypto.randomUUID(),
         prefix: "p",
         scopes: ["webhooks:verwalten"],
         expiresAt: new Date(Date.now() + 86_400_000),
@@ -110,7 +110,8 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     const versuche = await Promise.allSettled(Array.from({ length: 60 }, () => webhooks.createWebhook(actor, eingabe, tokenId)));
     expect(versuche.filter((v) => v.status === "fulfilled")).toHaveLength(50);
     expect(versuche.find((v) => v.status === "rejected")).toMatchObject({ reason: expect.objectContaining({ message: "Höchstens 50 Webhooks je Token." }) });
-    // In den Einstellungen geht es weiter
+    // Ein anderes Token und die Einstellungen legen weiter an
+    await expect(webhooks.createWebhook(actor, eingabe, await tokenAnlegen())).resolves.toBeTruthy();
     await expect(webhooks.createWebhook(actor, eingabe)).resolves.toBeTruthy();
   });
 
@@ -160,6 +161,33 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     await webhooks.zustellen();
     expect(await zustellungen()).toEqual([expect.objectContaining({ status: "aufgegeben", http_status: 410 })]);
     expect((await webhooks.getWebhook(webhook.id))?.enabled).toBe(false);
+  });
+
+  it("pausiert bei 410 ohne Verklemmung, auch wenn jemand den Webhook im selben Moment löscht", async () => {
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    empfaenger.status = 410;
+    await melden();
+    // Der Trigger dehnt die Zeit zwischen den Änderungen von ergebnisSpeichern, damit das Löschen dazwischen fällt
+    await sql`create function test_warten() returns trigger language plpgsql as $$ begin perform pg_sleep(1); return new; end $$`;
+    await sql`create trigger test_warten after update on webhook_deliveries for each row when (new.status = 'aufgegeben') execute function test_warten()`;
+    try {
+      const zustellen = webhooks.zustellen();
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const ergebnisse = await Promise.allSettled([zustellen, webhooks.deleteWebhook(actor, webhook.id)]);
+      expect(ergebnisse.map((e) => e.status)).toEqual(["fulfilled", "fulfilled"]);
+    } finally {
+      await sql`drop trigger test_warten on webhook_deliveries`;
+      await sql`drop function test_warten`;
+    }
+  });
+
+  it("begrenzt die Webhooks aus den Einstellungen auf 50; Webhooks eines Tokens zählen dort nicht mit", async () => {
+    const tokenId = await tokenAnlegen();
+    const eingabe = { url: empfaenger.url, events: ["rechnung.festgeschrieben" as const] };
+    await webhooks.createWebhook(actor, eingabe, tokenId);
+    for (let i = 0; i < 50; i++) await webhooks.createWebhook(actor, eingabe);
+    await expect(webhooks.createWebhook(actor, eingabe)).rejects.toThrow("Höchstens 50 Webhooks aus den Einstellungen.");
+    await expect(webhooks.createWebhook(actor, eingabe, tokenId)).resolves.toBeTruthy();
   });
 
   it("folgt keiner Weiterleitung und meldet einen nicht erreichbaren Empfänger", async () => {
