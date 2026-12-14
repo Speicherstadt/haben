@@ -8,7 +8,7 @@ import { formatDate } from "../../lib/format.ts";
 import { naheJahre } from "../../lib/jahre.ts";
 import type { getSphaerenBericht } from "../../server/functions/reports.ts";
 
-type Bericht = Awaited<ReturnType<typeof getSphaerenBericht>>;
+type Bericht = NonNullable<Awaited<ReturnType<typeof getSphaerenBericht>>>;
 type Gruppe = Bericht["gruppen"][number]["gruppe"];
 type Suche = { sphaeren: "ja"; jahr: number; monat?: number };
 

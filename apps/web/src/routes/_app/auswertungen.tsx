@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_app/auswertungen")({
     }
     if (deps.sphaeren) {
       const data = await getSphaerenBericht({ data: { year, monat: deps.monat, gruppe: deps.gruppe, seite: deps.seite ?? 1 } });
-      return { kostenstellen: null, sphaeren: data, bericht: null };
+      if (data) return { kostenstellen: null, sphaeren: data, bericht: null };
     }
     return { kostenstellen: null, sphaeren: null, bericht: await getReports({ data: { year, stichtag: deps.stichtag } }) };
   },

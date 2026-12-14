@@ -34,8 +34,8 @@ export function CostCentersCard({
         Kostenstellen
       </h2>
       <p className="muted small" style={{ margin: 0 }}>
-        Lege Kostenstellen getrennt für die DATEV-Felder KOST1 und KOST2 an. Eingangsbelege, Aufteilungszeilen und Anlagen verwenden KOST1. Das gewählte Feld
-        {sphaeren ? ", die Kennung und die Sphäre bleiben" : " und die Kennung bleiben"} nach dem Anlegen fest.
+        Lege Kostenstellen getrennt für die DATEV-Felder KOST1 und KOST2 an. Das gewählte Feld
+        {gesellschaft && sphaeren ? ", die Kennung und die Sphäre bleiben" : " und die Kennung bleiben"} nach dem Anlegen fest.
       </p>
       {gesellschaft && <SphaerenSchalter sphaeren={sphaeren} />}
       <NoticeBanner notice={notice} />
@@ -47,7 +47,7 @@ export function CostCentersCard({
       ) : (
         <div role="group" aria-label="Kostenstellen der Firma">
           {costCenters.map((center) => (
-            <CostCenterRow key={center.id} center={center} busy={busy} run={run} />
+            <CostCenterRow key={center.id} center={center} mitSphaeren={gesellschaft && sphaeren} busy={busy} run={run} />
           ))}
         </div>
       )}
@@ -137,7 +137,7 @@ function NewCostCenterForm({ busy, run, sphaeren }: Action & { sphaeren: boolean
   );
 }
 
-function CostCenterRow({ center, busy, run }: { center: CostCenter } & Action) {
+function CostCenterRow({ center, busy, run, mitSphaeren }: { center: CostCenter; mitSphaeren: boolean } & Action) {
   const router = useRouter();
   const rename = useServerFn(renameCostCenterFn);
   const archive = useServerFn(archiveCostCenterFn);
@@ -171,7 +171,7 @@ function CostCenterRow({ center, busy, run }: { center: CostCenter } & Action) {
       <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
         <div className="mono small muted">{`${center.dimension.toUpperCase()} · ${center.code}`}</div>
         <div>{center.name}</div>
-        {center.sphaere && <span className="small muted">{SPHAEREN[center.sphaere]}</span>}
+        {mitSphaeren && center.sphaere && <span className="small muted">{SPHAEREN[center.sphaere]}</span>}
         {archived && <span className="small muted">Archiviert</span>}
       </div>
       {editing === null ? (

@@ -43,7 +43,13 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     });
   }
 
-  const gruppe = async (name: string) => (await bericht(jahr)).gruppen.find((g) => g.gruppe === name);
+  async function aktiv(zeitraum: Parameters<typeof bericht>[0]) {
+    const daten = await bericht(zeitraum);
+    if (!daten) throw new Error("Sphärenbericht fehlt");
+    return daten;
+  }
+
+  const gruppe = async (name: string) => (await aktiv(jahr)).gruppen.find((g) => g.gruppe === name);
 
   it("liefert bei ausgeschalteten Sphären auch zu einer gespeicherten Adresse keinen Bericht", async () => {
     await sql`update company set sphaeren = false`;
@@ -77,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     expect(await gruppe("zweckbetrieb")).toMatchObject({ name: "Zweckbetrieb", aufwand: 4_000, ergebnis: -4_000 });
     expect(await gruppe("ohneZuordnung")).toMatchObject({ ertrag: 0, aufwand: 0 });
 
-    const ideell = await bericht({ ...jahr, gruppe: "ideell" });
+    const ideell = await aktiv({ ...jahr, gruppe: "ideell" });
     expect(ideell.buchungen).toEqual([
       { id: expect.any(String), buchungId: beleg, datum: "2026-04-01", text: "Versicherung", konto: "4360", kost1: "1", art: "aufwand", betrag: 6_000 },
     ]);
@@ -89,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     );
     expect(await gruppe("ideell")).toMatchObject({ aufwand: 0, ergebnis: 0 });
     expect(await gruppe("zweckbetrieb")).toMatchObject({ aufwand: 0, ergebnis: 0 });
-    const zweckbetrieb = await bericht({ ...jahr, gruppe: "zweckbetrieb" });
+    const zweckbetrieb = await aktiv({ ...jahr, gruppe: "zweckbetrieb" });
     expect(zweckbetrieb.buchungen.map((b) => [b.buchungId, b.kost1, b.betrag])).toEqual([
       [storno, "3", -4_000],
       [beleg, "3", 4_000],
@@ -121,7 +127,7 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
       { konto: "4530", saldo: 700, kost: "ALT" },
       { konto: "1200", saldo: -700 },
     ]);
-    const { gruppen, gesamt } = await bericht(jahr);
+    const { gruppen, gesamt } = await aktiv(jahr);
     expect(gruppen.find((g) => g.gruppe === "vermoegensverwaltung")).toMatchObject({ ertrag: 1_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "zweckbetrieb")).toMatchObject({ ertrag: 10_000, aufwand: 0 });
     expect(gruppen.find((g) => g.gruppe === "wirtschaftlich")).toMatchObject({ ertrag: 40_000, aufwand: 0 });
@@ -134,12 +140,12 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
     const abschluss = await jahresabschluss(2026, "2027-02-01");
     expect(abschluss.kapitalgesellschaft && abschluss.report.jahresergebnis).toBe(gesamt.ergebnis);
 
-    const ohne = await bericht({ ...jahr, gruppe: "ohneZuordnung" });
+    const ohne = await aktiv({ ...jahr, gruppe: "ohneZuordnung" });
     expect(ohne.buchungen.map((b) => [b.text, b.konto, b.kost1, b.betrag])).toEqual([["Kontoführung", "4970", null, 1_500]]);
   });
 
   it("zeigt Kennungen ohne Sphäre nur, wenn sie im Zeitraum gebucht sind", async () => {
-    const { gruppen } = await bericht({ ...jahr, von: "2026-04-01", bis: "2026-04-30" });
+    const { gruppen } = await aktiv({ ...jahr, von: "2026-04-01", bis: "2026-04-30" });
     expect(gruppen.map((g) => g.gruppe)).toEqual(["ideell", "vermoegensverwaltung", "zweckbetrieb", "wirtschaftlich", "sammelposten", "ohneZuordnung"]);
   });
 });

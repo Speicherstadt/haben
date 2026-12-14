@@ -1,5 +1,6 @@
 import {
   addDays,
+  sphaerenAktiv,
   guvArt,
   resolveOwnAccount,
   SAMMELPOSTEN_KOST1,
@@ -13,6 +14,7 @@ import {
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
 
 /*
@@ -138,6 +140,7 @@ async function gruppenBuchungen(von: string, bis: string, passende: GuvZeile[], 
 
 /** Ertrag, Aufwand und Ergebnis je Sphäre im Zeitraum; mit `gruppe` dazu deren Buchungszeilen */
 export async function sphaerenBericht({ von, bis, gruppe, seite }: SphaerenZeitraum, q: Db | Tx = db) {
+  if (!sphaerenAktiv(await loadCompany(q))) return null;
   const [zeilen, kostenstellen] = await Promise.all([guvZeilen(von, bis, q), listCostCenters(q)]);
   const sphaereJeKennung = new Map(kostenstellen.flatMap((k) => (k.dimension === "kost1" && k.sphaere ? [[k.code, k.sphaere] as const] : [])));
   const summen = new Map(SPHAEREN_GRUPPEN.map((g) => [g, leereSumme()]));

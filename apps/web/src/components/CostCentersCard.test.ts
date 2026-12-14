@@ -51,6 +51,12 @@ describe("Sphären an KOST1 (#497)", () => {
     expect(card).toContain("die Kennung und die Sphäre bleiben nach dem Anlegen fest");
   });
 
+  it("blendet gespeicherte Sphären nach dem Ausschalten aus", () => {
+    const card = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [zweckbetrieb], gesellschaft: true, sphaeren: false }));
+    expect(card).toContain("KOST1 · 31");
+    expect(card).not.toContain(">Zweckbetrieb<");
+  });
+
   it("zeigt die Sphäre an der Kostenstelle", () => {
     const card = renderToStaticMarkup(createElement(CostCentersCard, { costCenters: [zweckbetrieb], gesellschaft: true, sphaeren: true }));
     expect(card).toContain("KOST1 · 31");

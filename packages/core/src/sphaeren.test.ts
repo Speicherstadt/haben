@@ -73,6 +73,12 @@ describe("Gruppen des Sphärenberichts (#497)", () => {
     expect(sphaerenGruppe(null, sphaeren)).toBe("ohneZuordnung");
   });
 
+  it("lässt eine alte Standardkennung ohne hinterlegte Sphäre unzugeordnet", () => {
+    const altbestand = new Map([["31", "zweckbetrieb"]] as const);
+    expect(sphaerenGruppe("1", altbestand)).toBe("ohneSphaere");
+    expect(sphaerenGruppe("2", altbestand)).toBe("ohneSphaere");
+  });
+
   it("kennt jede Gruppe genau einmal", () => {
     expect(SPHAEREN_GRUPPEN).toEqual(["ideell", "vermoegensverwaltung", "zweckbetrieb", "wirtschaftlich", "sammelposten", "ohneSphaere", "ohneZuordnung"]);
   });
