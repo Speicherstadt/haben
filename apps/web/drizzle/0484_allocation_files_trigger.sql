@@ -11,7 +11,7 @@ CREATE TRIGGER allocation_files_no_truncate BEFORE TRUNCATE ON allocation_files
 -- Liste aus 0462 mit den externen Belegen.
 CREATE OR REPLACE FUNCTION haben_audited_append_only_tables() RETURNS text[]
 LANGUAGE sql IMMUTABLE AS $$
-  SELECT ARRAY[
+  SELECT ARRAY['accounting_transitions',
     'allocation_files', 'amazon_settlement_reports', 'annual_submission_figures', 'annual_submissions', 'app_versions', 'archive_files', 'audit_hash_since',
     'bank_duplicate_check', 'bank_duplicate_decisions', 'bank_duplicate_reviews', 'bank_import_transactions', 'bank_imports', 'bank_manual_entries',
     'bank_manual_entry_references', 'bank_neutralizations', 'bank_opening_balances', 'bank_transactions', 'contact_versions',

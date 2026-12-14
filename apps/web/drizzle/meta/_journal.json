@@ -3372,15 +3372,29 @@
     {
       "idx": 481,
       "version": "7",
-      "when": 1797232786212,
-      "tag": "0481_allocation_files",
+      "when": 1797230964600,
+      "tag": "0481_bilanzbeginn_einzelunternehmen",
       "breakpoints": true
     },
     {
       "idx": 482,
       "version": "7",
-      "when": 1797232791933,
-      "tag": "0482_allocation_files_trigger",
+      "when": 1797230969805,
+      "tag": "0482_bilanzbeginn_schutz",
+      "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1797235659787,
+      "tag": "0483_allocation_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797235667632,
+      "tag": "0484_allocation_files_trigger",
       "breakpoints": true
     }
   ]

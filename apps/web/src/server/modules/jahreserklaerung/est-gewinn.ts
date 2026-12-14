@@ -10,13 +10,21 @@ import type { EuerYear, Issue } from "./typen.ts";
 export interface EstGewinn {
   einkunftsart: "gewerbe" | "selbstaendig" | null;
   taetigkeit: string;
-  /** Gewinn laut EÜR */
+  /** Steuerlicher Gewinn nach der Gewinnermittlung des jeweiligen Jahres. */
   gewinn: Cents;
+  gewinnermittlung: "euer" | "bilanz";
+  /** Im Gesamtgewinn enthalten, nur im Wechseljahr; keine automatische Verteilung (R 4.6 EStR). */
+  uebergang: Cents;
   issues: Issue[];
 }
 
 /** Was fehlt, damit der Gewinn stimmt und Haben weiß, in welche Anlage er gehört */
-export function estGewinnIssues(company: Company, euer: EuerYear, year: number, today: string): Issue[] {
+export function estGewinnIssues(
+  company: Company,
+  euer: Pick<EuerYear, "offeneIabReste" | "offeneIabPruefungen" | "pendingAssets">,
+  year: number,
+  today: string,
+): Issue[] {
   const issues: Issue[] = yearIssues(year, today);
   if (!company.einkunftsart) {
     issues.push({
