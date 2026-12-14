@@ -7,7 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { neuesSecret } from "./signatur.ts";
-import { anstossen, senden, zustellbar, type Ergebnis } from "./zustellen.ts";
+import { anstossen, habenUrl, senden, zustellbar, type Ergebnis } from "./zustellen.ts";
 
 /*
  * Webhooks anlegen, pausieren, löschen und ihr Protokoll lesen, aus den Einstellungen und über die REST-API. Das Secret
@@ -51,8 +51,10 @@ export interface WebhookOut {
   enabled: boolean;
   /** Name des API-Tokens, das ihn angelegt hat; null: in den Einstellungen angelegt */
   token: string | null;
-  /** Bekommt jetzt Meldungen: eingeschaltet, Zugang an und sein Token gültig */
+  /** Bekommt jetzt Meldungen: eingeschaltet, Zugang an, sein Token gültig und unter dieser Adresse von Haben angelegt */
   zustellbar: boolean;
+  /** Angelegt, als Haben unter einer anderen Adresse lief, etwa in einer Kopie aus dem Backup; Fortsetzen gibt ihn hier frei */
+  andereAdresse: boolean;
   createdAt: Date;
 }
 
@@ -64,7 +66,7 @@ export async function createWebhook(actor: string, input: WebhookInput, tokenId:
     if (anzahl >= MAX_WEBHOOKS) throw new WebhookError(`Höchstens ${MAX_WEBHOOKS} Webhooks.`);
     const [row] = await tx
       .insert(schema.webhooks)
-      .values({ url: daten.url, events: daten.events, description: daten.description, ciphertext: encrypt(new TextEncoder().encode(secret)), tokenId })
+      .values({ url: daten.url, events: daten.events, description: daten.description, ciphertext: encrypt(new TextEncoder().encode(secret)), tokenId, habenUrl: habenUrl() })
       .returning({ id: schema.webhooks.id });
     return row!.id;
   });
@@ -79,6 +81,7 @@ const auswahl = async () => ({
   enabled: schema.webhooks.enabled,
   token: schema.mcpTokens.name,
   zustellbar: sql<boolean>`(${await zustellbar(db)})`,
+  andereAdresse: sql<boolean>`${schema.webhooks.habenUrl} <> ${habenUrl()}`,
   createdAt: schema.webhooks.createdAt,
 });
 
@@ -117,9 +120,13 @@ export async function deleteWebhook(actor: string, id: string, tokenId?: string)
   return geloescht.length > 0;
 }
 
-/** Pausieren oder fortsetzen; pausiert bleiben Zustellungen liegen und gehen nach dem Fortsetzen hinaus */
+/**
+ * Pausieren oder fortsetzen; pausiert bleiben Zustellungen liegen und gehen nach dem Fortsetzen hinaus. Fortsetzen bindet
+ * den Webhook an die heutige Adresse von Haben, auch nach einem Umzug auf eine neue Adresse
+ */
 export async function setWebhookEnabled(actor: string, id: string, enabled: boolean): Promise<void> {
-  await withActor(actor, (tx) => tx.update(schema.webhooks).set({ enabled, updatedAt: new Date() }).where(eq(schema.webhooks.id, id)));
+  const neu = enabled ? { enabled, habenUrl: habenUrl() } : { enabled };
+  await withActor(actor, (tx) => tx.update(schema.webhooks).set({ ...neu, updatedAt: new Date() }).where(eq(schema.webhooks.id, id)));
   if (enabled) anstossen();
 }
 

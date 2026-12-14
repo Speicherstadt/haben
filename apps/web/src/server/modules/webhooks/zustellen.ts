@@ -28,10 +28,12 @@ const AUFBEWAHREN_TAGE = 30;
 
 export type Ergebnis = { ok: true; httpStatus: number } | { ok: false; httpStatus: number | null; error: string; aufgeben?: boolean };
 
+/** Adresse dieser Haben-Instanz ohne Schrägstrich am Ende */
+export const habenUrl = () => env().BETTER_AUTH_URL.replace(/\/$/, "");
+
 /** Nutzlast nach Standard Webhooks: Art, Zeitpunkt und das Objekt nur mit Kennung und Adresse in der REST-API */
 export function nutzlast(type: WebhookEreignis, objectId: string, occurredAt: Date): string {
-  const basis = env().BETTER_AUTH_URL.replace(/\/$/, "");
-  const url = `${basis}/api/v1/${WEBHOOK_EREIGNISSE[type].pfad}/${objectId}`;
+  const url = `${habenUrl()}/api/v1/${WEBHOOK_EREIGNISSE[type].pfad}/${objectId}`;
   return JSON.stringify({ type, timestamp: occurredAt.toISOString(), data: { id: objectId, url } });
 }
 
@@ -78,7 +80,7 @@ export async function senden(url: string, secret: string, eventId: string, body:
  */
 export async function zustellbar(q: Pick<Tx, "select">) {
   const inhaber = [...(await currentTokenOwners(q))];
-  return sql`webhooks.enabled
+  return sql`webhooks.enabled and webhooks.haben_url = ${habenUrl()}
   and exists (select 1 from company c where c.id = 1 and c.mcp_enabled)
   and (webhooks.token_id is null or exists (
     select 1 from mcp_tokens t where t.id = webhooks.token_id and t.revoked_at is null and t.disabled_at is null

@@ -635,6 +635,8 @@ Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, et
 
 Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.bezahlt`. Ein Beleg aus einem Dauerbeleg meldet erst `beleg.gebucht`.
 
+Innerhalb von `v1` kommen Ereignisse und Felder nur dazu: Namen, Felder und `data.url` ändern sich nicht. Ein Empfänger übergeht Arten und Felder, die er nicht kennt. Welche Arten deine Version kennt, steht in `/api/v1/openapi.json` beim Anlegen eines Webhooks.
+
 Der Inhalt nennt nur Art und Objekt; die Daten liest der Empfänger mit einem Token über die API:
 
 ```json
@@ -673,6 +675,8 @@ function echt(secret, headers, body) {
 - Antwortet der Empfänger mit `410 Gone`, pausiert Haben den Webhook. Fortsetzen kannst du ihn nur in den Einstellungen, nicht über die API.
 - Ist der Webhook pausiert, der Zugang für die API ausgeschaltet oder das Token des Webhooks abgelaufen oder widerrufen, sendet Haben nichts. Ereignisse aus dieser Zeit merkt sich Haben nicht und meldet sie auch später nicht. Zustellungen, die schon vorgemerkt waren, warten; nach 30 Tagen löscht Haben sie.
 - Ein Ereignis kann zweimal ankommen, etwa wenn die Antwort verloren geht. `webhook-id` bleibt bei jedem Versuch gleich; der Empfänger erkennt Doppelte daran.
+- Während eines Updates von Haben warten die Zustellungen und gehen danach hinaus; die Wiederholungen decken auch eine längere Pause ab.
+- Ein Webhook gehört zur Adresse, unter der Haben beim Anlegen lief. Eine Kopie unter einer anderen Adresse, etwa eine Testinstanz aus dem Backup, stellt nichts zu; die Karte zeigt dann **Andere Adresse**. Ziehst du Haben auf eine neue Adresse um, setzt **Fortsetzen** jeden Webhook dort wieder in Gang.
 - Die Reihenfolge ist nicht garantiert. `timestamp` nennt, wann das Ereignis passiert ist.
 - Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz. Über das Internet nimm HTTPS: Mit HTTP kann jeder auf dem Weg die Ereignisse mitlesen.
 - **Letzte Zustellungen** in den Einstellungen zeigt die letzten 50 Zustellungen, höchstens 30 Tage zurück: was wann an welchen Webhook ging, ohne Inhalte.

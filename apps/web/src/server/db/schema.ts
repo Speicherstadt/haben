@@ -6705,6 +6705,8 @@ export const webhooks = pgTable("webhooks", {
   ciphertext: bytea("ciphertext").notNull(),
   /** API-Token, das den Webhook angelegt hat; null: in den Einstellungen angelegt */
   tokenId: uuid("token_id").references(() => mcpTokens.id, { onDelete: "set null" }),
+  /** Adresse von Haben beim Anlegen oder Fortsetzen; eine Kopie unter anderer Adresse (Testinstanz aus dem Backup) stellt nichts zu */
+  habenUrl: text("haben_url").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

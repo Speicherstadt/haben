@@ -67,6 +67,21 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     expect(await zustellungen()).toHaveLength(0);
   });
 
+  it("stellt einer Kopie unter anderer Adresse nichts zu, bis der Inhaber den Webhook dort fortsetzt", async () => {
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    await melden();
+    // Wie eine Testinstanz aus dem Backup: dieselben Zeilen, Haben läuft aber unter einer anderen Adresse
+    await sql`update webhooks set haben_url = 'https://haben.example.de'`;
+    expect(await webhooks.zustellen()).toEqual({ zugestellt: 0, fehler: 0 });
+    await melden();
+    expect(await zustellungen()).toHaveLength(1);
+    expect((await webhooks.listWebhooks()).map((w) => [w.zustellbar, w.andereAdresse])).toEqual([[false, true]]);
+
+    await webhooks.setWebhookEnabled(actor, webhook.id, true);
+    expect((await webhooks.listWebhooks()).map((w) => [w.zustellbar, w.andereAdresse])).toEqual([[true, false]]);
+    expect(await webhooks.zustellen()).toEqual({ zugestellt: 1, fehler: 0 });
+  });
+
   it("meldet nichts, solange der Zugang für die API ausgeschaltet ist", async () => {
     await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
     await sql`update company set mcp_enabled = false`;

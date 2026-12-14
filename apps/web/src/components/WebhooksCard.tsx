@@ -80,7 +80,7 @@ export function WebhooksCard({ data }: { data: Data }) {
               label={label}
               busy={busy}
               aufgegeben={aufgegeben.has(webhook.id)}
-              onToggle={() => aktion(() => setEnabled({ data: { id: webhook.id, enabled: !webhook.enabled } }))}
+              onToggle={() => aktion(() => setEnabled({ data: { id: webhook.id, enabled: !webhook.enabled || webhook.andereAdresse } }))}
               onTest={() =>
                 void run(async () => {
                   const ergebnis = await test({ data: { id: webhook.id } });
@@ -151,8 +151,8 @@ function WebhookZeile({
       <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
         <span style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
           <span className="mono">{webhook.url}</span>{" "}
-          <Status tone={!webhook.enabled ? "warn" : webhook.zustellbar ? "ok" : "danger"} inline>
-            {!webhook.enabled ? "Pausiert" : webhook.zustellbar ? "Aktiv" : "Token ungültig"}
+          <Status tone={!webhook.enabled || webhook.andereAdresse ? "warn" : webhook.zustellbar ? "ok" : "danger"} inline>
+            {!webhook.enabled ? "Pausiert" : webhook.andereAdresse ? "Andere Adresse" : webhook.zustellbar ? "Aktiv" : "Token ungültig"}
           </Status>
         </span>
         {webhook.description && <span className="small">{webhook.description}</span>}
@@ -160,13 +160,18 @@ function WebhookZeile({
         <span className="small muted">
           {webhook.token ? `Angelegt über das API-Token „${webhook.token}“` : "In den Einstellungen angelegt"} · {formatDateTime(webhook.createdAt)}
         </span>
-        {webhook.enabled && !webhook.zustellbar && (
+        {webhook.enabled && webhook.andereAdresse && (
+          <span className="small">
+            Angelegt, als Haben unter einer anderen Adresse lief, etwa in einer Kopie aus dem Backup. Er bekommt hier nichts, bis du ihn fortsetzt.
+          </span>
+        )}
+        {webhook.enabled && !webhook.andereAdresse && !webhook.zustellbar && (
           <span className="small">Das Token dieses Webhooks gilt nicht mehr, er bekommt nichts. Das Werkzeug muss ihn mit einem neuen Token neu anlegen.</span>
         )}
       </div>
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onToggle}>
-          {webhook.enabled ? "Pausieren" : "Fortsetzen"}
+          {webhook.enabled && !webhook.andereAdresse ? "Pausieren" : "Fortsetzen"}
         </button>
         <button type="button" className="btn" disabled={busy} onClick={onTest}>
           Test senden
