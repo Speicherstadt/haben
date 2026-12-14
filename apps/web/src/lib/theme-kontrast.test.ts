@@ -8,7 +8,9 @@ import { THEMES } from "./theme.ts";
  * (e2e/barrierefreiheit.spec.ts); die übrigen Farben unterscheiden sich nur in diesen Tokens.
  */
 
-const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/^[ \t]+/gm, "");
 const FARBEN = THEMES.map((theme) => theme.id);
 
 /** Die Deklarationen des ersten Blocks mit genau diesem Selektor am Zeilenanfang, Farb-Tokens wie Eigenschaften */
@@ -333,6 +335,25 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
   it("gesperrte Felder bleiben blasser (1.4.11 nimmt sie aus)", () => {
     expect(block(GESPERRTE_FELDER)["border-color"]).toBe("var(--line)");
   });
+
+  // Auch eine gesperrte Auswahl muss ablesbar sein, etwa nach der Buchung der AfA (#3172).
+  it("gesperrte Kästchen und Optionsfelder haben den blassen Rahmen und die Fläche gesperrter Felder", () => {
+    expect(block('input:is([type="checkbox"], [type="radio"]):disabled')).toMatchObject({
+      appearance: "none",
+      border: "1px solid var(--line)",
+      "background-color": "var(--ground)",
+      opacity: "1",
+    });
+    for (const typ of ["checkbox", "radio"]) {
+      expect(block(`input[type="${typ}"]:disabled:checked::before`)).toMatchObject({ content: '""', "background-color": "var(--muted)" });
+    }
+  });
+  for (const farbe of FARBEN)
+    for (const dunkel of [false, true])
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Haken und Punkt gesperrter Felder mindestens 3 : 1`, () => {
+        const t = tokens(farbe, dunkel);
+        expect(kontrast(t["--muted"]!, t["--ground"]!)).toBeGreaterThanOrEqual(3);
+      });
 
   // Eine Regel für alle Felder statt einer je Bauteil (#2917). In der Kaskade danach der Fokus, damit der Ring in --accent
   // bleibt, und die gesperrten Felder, die auch mit Fehler blass bleiben; die Kaskade im Browser prüft felder-fehler.spec.ts
