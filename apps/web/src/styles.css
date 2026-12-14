@@ -906,7 +906,7 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 @keyframes seite-nach-links { to { transform: translateX(-30%); opacity: 0.6; } }
 @keyframes seite-von-links { from { transform: translateX(-30%); opacity: 0.6; } }
 
-/* Formular in Abschnitten (Kontakt, Firmendaten, Persönliche Angaben) */
+/* Formular in Abschnitten (DESIGN.md, Abschnitte im Formular) */
 .form-card { gap: 0; padding: 0; }
 .form-card-head { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 0; }
 .form-card-head p { margin: 0; }
