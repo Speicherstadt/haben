@@ -117,17 +117,22 @@ async function bookDepreciationRow(tx: Tx, books: Books, asset: Asset, row: Sche
   });
 }
 
-/** Privatnutzung: je Monat eine Entnahme zum Monatsende; die Id der ersten Buchung oder null */
+/**
+ * Privatnutzung: je Monat eine Entnahme zum Monatsende; die Id der ersten Buchung oder null. Ein Fahrrad hat als
+ * Kleinunternehmer weder Entnahme noch Umsatzsteuer, dann gibt es im Monat nichts zu buchen (#530).
+ */
 async function bookPrivateUse(tx: Tx, books: Books, asset: Asset, privateUse: NonNullable<YearPlan["privateUse"]>, year: number) {
   let first: string | null = null;
   for (const [index, month] of privateUse.months.entries()) {
+    const lines = privateUsePosting(privateUse.byMonth[index]!, books.kontenrahmen);
+    if (lines.length === 0) continue;
     const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
     const useId = await post(tx, books, {
       date: end,
       description: `Privatnutzung ${String(month).padStart(2, "0")}/${year} · ${asset.name}`,
       sourceType: "asset",
       sourceId: asset.id,
-      lines: privateUsePosting(privateUse.byMonth[index]!, books.kontenrahmen),
+      lines,
     });
     first ??= useId;
   }

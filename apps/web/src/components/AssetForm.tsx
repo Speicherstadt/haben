@@ -1,9 +1,9 @@
-import { ASSET_KINDS, type AssetKind, type AssetMethod, type AssetWithdrawal, type CarPrivateUse } from "@haben/core";
+import { ASSET_KINDS, type AssetKind, type AssetMethod, type AssetWithdrawal, type PrivateUse } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
-import { AssetBasics, AssetDepreciation, AssetDisposal, AssetPrivateUse } from "./AssetFormTeile.tsx";
+import { AssetBasics, AssetBikePrivateUse, AssetDepreciation, AssetDisposal, AssetPrivateUse } from "./AssetFormTeile.tsx";
 import { type AssetState, assetState, readAsset } from "./asset-form-lesen.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 
@@ -23,7 +23,7 @@ export interface AssetFormValues {
   kost1Id: string | null;
   disposalDate: string | null;
   disposalWithdrawal: AssetWithdrawal | null;
-  privateUse: CarPrivateUse | null;
+  privateUse: PrivateUse | null;
   note: string;
 }
 
@@ -67,7 +67,7 @@ export function AssetForm({
   switchEditable: boolean;
   /** Privatnutzung gesperrt (schon gebucht) */
   privateUseLocked: boolean;
-  /** Privatnutzung als Entnahme gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
+  /** Privatnutzung von Fahrzeug oder Fahrrad gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
   privateUseAvailable: boolean;
   /** AfA nach § 7 Abs. 2a EStG nur im Einzelunternehmen (elektroAvailable in @haben/core) */
   elektroOffered: boolean;
@@ -122,6 +122,7 @@ export function AssetForm({
           {v.kind === "kfz" && privateUseAvailable && (
             <AssetPrivateUse v={v} set={set} locked={privateUseLocked} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
           )}
+          {v.kind === "transport" && privateUseAvailable && <AssetBikePrivateUse v={v} set={set} locked={privateUseLocked} monthly={monthly} error={error} />}
         </div>
 
         <section className="form-section" aria-labelledby="asset-note">

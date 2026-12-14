@@ -764,6 +764,56 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur Umsatzsteuer, keine Entnahme (#530)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("E-Bike Pendelrad");
+  const art = form.getByRole("combobox", { name: "Art", exact: true });
+  await art.selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
+  const fahrrad = form.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" });
+  await fahrrad.check();
+  await form.getByLabel("Unverbindliche Preisempfehlung (€)").fill("4.080,00");
+  // 1 % von 4.080 € abzüglich 20 % = 32 € netto, darauf 19 %
+  const hinweis = form.getByText(/^Keine Entnahme für die Einkommensteuer/);
+  await expect(hinweis).toContainText(/Umsatzsteuer 6,08\s€ auf 32,00\s€/);
+  const abschlag = form.getByRole("checkbox", { name: /Abschlag für Kosten ohne Vorsteuer/ });
+  await abschlag.uncheck();
+  await expect(hinweis).toContainText(/Umsatzsteuer 7,60\s€ auf 40,00\s€/);
+  await abschlag.check();
+  // Beim Pkw stehen Antrieb und Satz, beim Fahrrad nicht; unter einer anderen Art gibt es das Häkchen nicht
+  await expect(form.getByLabel("Antrieb")).toHaveCount(0);
+  await art.selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await expect(fahrrad).toHaveCount(0);
+  await art.selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
+  await expect(fahrrad).toBeChecked();
+  // Erst nach dem Wechsel der Art: Er leert die Nutzungsdauer (#312)
+  await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 1}-05-15`);
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("3.428,57");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("7");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("3.102,04");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+
+  // Das Formular baut sich aus den gespeicherten Werten neu auf
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" })).toBeChecked();
+  await expect(angaben.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
+  await expect(angaben.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung" })).toBeChecked();
+  await expect(angaben.getByRole("checkbox", { name: /Abschlag für Kosten ohne Vorsteuer/ })).toBeChecked();
+
+  // In der Liste steht die Umsatzsteuer statt einer Entnahme
+  await go("/anlagen");
+  const zeile = page.getByRole("link").filter({ hasText: "E-Bike Pendelrad" });
+  await expect(zeile).toContainText(/Privatnutzung, Umsatzsteuer \d/);
+  // Die Anlage gehört nur diesem Test
+  await zeile.click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und Link zur Anlage, ohne axe-Verstöße (#1635)", async () => {
   // Zum 01.01. übernommen, 1.200 € auf 24 Restmonate: 50 € im Monat, im Vorjahr noch nichts
   await go("/anlagen/neu");

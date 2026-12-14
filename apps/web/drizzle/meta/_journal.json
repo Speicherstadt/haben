@@ -3368,6 +3368,13 @@
       "when": 1797202835825,
       "tag": "0480_siegel_dokumente",
       "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1797233123390,
+      "tag": "0481_privatnutzung_fahrrad",
+      "breakpoints": true
     }
   ]
 }

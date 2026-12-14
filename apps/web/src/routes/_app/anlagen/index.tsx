@@ -135,7 +135,7 @@ function AssetsPage() {
                   {asset.name}
                   <div className="small muted">
                     {ASSET_KINDS[asset.kind].label} · {ASSET_METHODS[asset.method]}
-                    {asset.privateUseYear && asset.privateUseYear.months.length > 0 ? ` · Privatnutzung ${formatEuro(asset.privateUseYear.withdrawal)}` : ""}
+                    {privatnutzung(asset)}
                   </div>
                 </div>
                 <div className="small">
@@ -171,4 +171,13 @@ function AssetsPage() {
       </section>
     </>
   );
+}
+
+type Asset = Awaited<ReturnType<typeof getAssets>>["assets"][number];
+
+/** Privatnutzung des Jahres hinter der Art; beim Fahrrad gibt es keine Entnahme, nur Umsatzsteuer (#530) */
+function privatnutzung(asset: Asset): string {
+  const jahr = asset.privateUseYear;
+  if (!jahr || jahr.months.length === 0) return "";
+  return asset.privateUse?.vehicle === "fahrrad" ? ` · Privatnutzung, Umsatzsteuer ${formatEuro(jahr.vat)}` : ` · Privatnutzung ${formatEuro(jahr.withdrawal)}`;
 }

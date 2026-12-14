@@ -1,6 +1,6 @@
 import {
   type AssetMethod,
-  type CarPrivateUse,
+  type PrivateUse,
   ELEKTRO_NUR_EINZELUNTERNEHMEN,
   elektroAvailable,
   maxDegressiveRate,
@@ -54,8 +54,10 @@ export function switchToLinearProblem(
  * § 7 Abs. 2a EStG gilt nur für Elektrofahrzeuge; ist der Antrieb bei der Privatnutzung erfasst, muss er passen. In GmbH
  * und UG bietet Haben die Staffel nicht an (elektroAvailable in @haben/core).
  */
-export function elektroIssues(asset: { method: AssetMethod; privateUse: CarPrivateUse | null }, rechtsform: Rechtsform): string[] {
+export function elektroIssues(asset: { method: AssetMethod; privateUse: PrivateUse | null }, rechtsform: Rechtsform): string[] {
   if (asset.method !== "elektro") return [];
   if (!elektroAvailable(rechtsform)) return [ELEKTRO_NUR_EINZELUNTERNEHMEN];
-  return asset.privateUse && asset.privateUse.drive !== "elektro" ? ["AfA nach § 7 Abs. 2a EStG nur für reine Elektrofahrzeuge"] : [];
+  return asset.privateUse && asset.privateUse.vehicle !== "fahrrad" && asset.privateUse.drive !== "elektro"
+    ? ["AfA nach § 7 Abs. 2a EStG nur für reine Elektrofahrzeuge"]
+    : [];
 }
