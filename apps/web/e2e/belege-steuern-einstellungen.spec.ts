@@ -2,6 +2,7 @@ import { filePickerPruefen } from "./dateiauswahl.ts";
 import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import AxeBuilder from "@axe-core/playwright";
+import { MONTHS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentYear, YEAR } from "./daten.ts";
@@ -312,8 +313,22 @@ test("Kontoabruf: Enable Banking in den Einstellungen, ein falscher Schlüssel w
   // Der Link im Grund führt zur Einrichtung
   await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
 
-  await page.waitForURL("**/einstellungen?bereich=bank");
+  await expect(wie).not.toBeVisible();
   const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  // Nach dem Verblassen funktioniert derselbe Weg erneut, auch wenn die Karte wieder eingeklappt wurde
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
+  await expect(card.getByLabel("Application ID")).not.toBeVisible();
+  await kontoVerbinden(page, "Bank hinzufügen");
+  await wie.getByRole("link", { name: "Einstellungen › Bank" }).click();
+  await expect(wie).not.toBeVisible();
+  await expect(card.getByLabel("Application ID")).toBeVisible();
+  await expect(card).toHaveAttribute("data-hervorgehoben", "");
+  await expect(page).toHaveURL(/\/einstellungen\?bereich=bank$/);
+  // Die Redirect URL steht in der Erklärung hinter dem Fragezeichen
+  await card.getByRole("button", { name: "Was ist der automatische Kontoabruf?" }).click();
   await expect(card.getByText("/api/bank/callback")).toBeVisible();
   // Die Application ID kommt aus dem Dateinamen der .pem
   await card
@@ -329,6 +344,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
   try {
     await go("/einstellungen?bereich=bank");
     const card = page.getByRole("form", { name: "Automatischer Kontoabruf" });
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     await card.getByLabel("Privater Schlüssel (.pem)").setInputFiles({
       name: "0b7c3f1e-1234-4abc-9def-0123456789ab.pem",
@@ -390,6 +406,7 @@ test("Bank verbinden: die markierte Bank ist gewählt, auch als einziger Treffer
 
     // Zugang wieder entfernen, damit die folgenden Tests die Bankseite wie zuvor sehen
     await go("/einstellungen?bereich=bank");
+    await card.getByRole("button", { name: "Automatischer Kontoabruf", exact: true }).click();
     await card.getByRole("button", { name: "Entfernen" }).click();
     await bestaetigen(page, "Entfernen");
     await expect(card.getByLabel("Privater Schlüssel (.pem)")).toBeVisible();
@@ -708,6 +725,77 @@ test("Pauschalen: Jahrespauschale Arbeitszimmer erst ab dem 31.12. des Jahres", 
     ),
   ).toBeVisible();
   await expect(spaet.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" })).toHaveCount(0);
+});
+
+// #3000: Der Feldname hing per `htmlFor` am ersten Kästchen, es hieß „Monate mit Mittelpunkt Januar“, und die Gruppe hatte
+// keinen Namen. Jetzt benennt die Gruppe sich selbst (FieldGroup), jedes Kästchen heißt nur wie sein Monat, und der Fehler
+// steht an der Gruppe; der Fokus geht aufs erste Kästchen, weil das fieldset selbst keinen nimmt.
+test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Namen (#3000)", async () => {
+  await go("/pauschalen?jahr=2025");
+  const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+  await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Arbeitszimmer (Jahr)");
+  const formular = neu.getByRole("form", { name: "Jahrespauschale Arbeitszimmer" });
+
+  const monate = formular.getByRole("group", { name: "Monate mit Mittelpunkt", exact: true });
+  await expect(monate).toBeVisible();
+  for (const name of MONTHS) await expect(monate.getByRole("checkbox", { name, exact: true })).toBeVisible();
+
+  await formular.getByRole("button", { name: "Buchen" }).click();
+  await expect(monate).toHaveAccessibleDescription("Wähl mindestens einen Monat mit Mittelpunkt.");
+  await expect(monate.getByRole("checkbox", { name: "Januar", exact: true })).toBeFocused();
+});
+
+// FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
+// eine Wahl; ohne sie und mit `required` steht die Gruppe für jede Pflichtgruppe von Optionsfeldern ohne Vorbelegung.
+test("Eine Gruppe von Optionsfeldern meldet required an der Gruppe, der Fokus geht aufs Optionsfeld", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.getByRole("radio").evaluateAll((radios) => {
+    for (const radio of radios as HTMLInputElement[]) {
+      radio.checked = false;
+      radio.required = true;
+    }
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  const erstes = was.getByRole("radio").first();
+  await expect(erstes).toBeFocused();
+  await expect(erstes).not.toHaveAttribute("aria-invalid");
+
+  await was.getByRole("radio", { name: "Alle eingebauten Layouts" }).check();
+  await expect(was).not.toHaveAttribute("aria-invalid");
+  await expect(was).toHaveAccessibleDescription("");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+// Aus dem Review von #3103: Beim Absenden meldet `ungueltigeFelder` jede gültige Eingabe mit FELD_GUELTIG. Eine gültige neben
+// den ungültigen Optionsfeldern derselben Gruppe darf deren Meldung nicht wegnehmen. Die zweite Eingabe gibt es in der App
+// heute in keiner Gruppe, der Test baut sie dazu.
+test("Eine gültige Eingabe neben ungültigen Optionsfeldern lässt die Meldung der Gruppe stehen", async () => {
+  await go("/einstellungen?bereich=gestaltung");
+  await page.getByRole("region", { name: "Layouts", exact: true }).getByRole("button", { name: "Eingebautes Layout herunterladen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Eingebautes Layout herunterladen" });
+  const was = dialog.getByRole("group", { name: "Was", exact: true });
+  await was.evaluate((fieldset) => {
+    for (const radio of fieldset.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
+      radio.checked = false;
+      radio.required = true;
+    }
+    const weitere = document.createElement("input");
+    weitere.required = true;
+    weitere.value = "ausgefüllt";
+    weitere.setAttribute("aria-label", "Weitere Angabe");
+    fieldset.querySelector("label.checkbox:last-of-type")?.after(weitere);
+  });
+  await dialog.getByRole("button", { name: "Herunterladen" }).click();
+  await expect(was).toHaveAccessibleDescription("Was fehlt.");
+  await expect(was).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {

@@ -30,10 +30,11 @@ import { serviceEntryCustomerIssues } from "./leistungen-kunde.ts";
 import { attachTimesheet, timesheetIssues } from "./stundennachweis.ts";
 import { renderFinal } from "./invoice-finalize-render.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeInvoiceNumber } from "./number-counter.ts";
-import { assertQuotesLocked, billsWholeQuote, lockQuotes, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
+import { assertQuotesLocked, billsWholeQuote, lockQuotes, otherBillingPathIssues, quotesTouching, syncQuoteBilling } from "./quote-billing.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 import { rechnungMitPlatzhaltern, textMitVorlage } from "./beleg-platzhalter.ts";
+import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
 /* Festschreiben einer Rechnung: Prüfungen, Nummer, PDF und XML, Sperre und Buchung (GoBD) */
 
@@ -101,6 +102,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   } else if (invoice.kind === "rechnung" && invoice.gross <= 0) issues.push("Gesamtbetrag muss positiv sein");
   if (invoice.kind === "korrektur" && invoice.gross >= 0) issues.push("Eine Rechnungskorrektur muss den Betrag mindern");
   if (invoice.quoteId) issues.push(...(await quoteIssues(invoice, invoice.quoteId, lines, q)));
+  issues.push(...(await otherBillingPathIssues(invoice, q)));
   if (invoice.currency !== "EUR") issues.push(...currencyIssues(invoice, lines, company));
   issues.push(...(await directDebitIssues(invoice, company, q)), ...(await serviceEntryCustomerIssues(q, id, invoice.contactId)));
   issues.push(...(await timesheetIssues(q, id, lines)));
@@ -270,6 +272,8 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
     reference: documentReference(corrects ?? replacement),
     company,
   });
+  // Das PDF liegt im Dokumentenspeicher, bevor etwas geschrieben wird; die Zeile trägt nur seinen SHA-256 (#2835)
+  const pdfSha256 = await storeGeneratedPdf(tx, rendered.pdf);
   const now = new Date();
 
   if (recalculated) await storeCorrectionRecalculation(tx, invoice, corrects!, recalculated);
@@ -300,8 +304,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         serviceDate: invoice.serviceDate,
         igDeliveryReportDate: invoice.igDeliveryReportDate,
         ...textMitVorlage(invoice, doc),
-        pdf: Buffer.from(rendered.pdf),
-        pdfSha256: sha256(rendered.pdf),
+        pdfSha256,
         xml: rendered.xml,
         xmlSha256: sha256(rendered.xml),
         lockedAt: now,

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { lieferscheinZumAngebot } from "./test-lieferschein.ts";
+import { lieferscheinZumAngebot, lieferscheinZurRechnung } from "./test-lieferschein.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
+import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
 const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
 
@@ -110,10 +111,10 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
     await invoices.updateDraft(actor, created.id, input);
 
     const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand);
-    gegliedert(final.pdf);
+    gegliedert(await pdfOf(final));
     // BT-126 ist ein Text: die Nummer der Position steht gegliedert in der E-Rechnung
     expect(final.xml).toContain(">2.1<");
-    const lieferschein = (await orderDocuments.deliveryNotePdf(final.id)).pdf;
+    const lieferschein = (await lieferscheinZurRechnung(final.id)).pdf;
     gegliedert(lieferschein);
     // Ohne Preise keine Zwischensumme auf dem Lieferschein, sie schließt nur die Gruppe
     expect(pdfText(lieferschein) ?? "").not.toContain("Zwischensumme");
@@ -134,17 +135,17 @@ describe.skipIf(!testDatabaseUrl)("Positionsgruppen (Postgres, #2259)", () => {
       lines,
       ...overrides,
     });
-    expect(await quotes.newQuoteDefaults("2026-11-02")).toMatchObject({ groupedNumbering: false });
-    expect(await quotes.createQuoteDraft(actor, angebot())).toMatchObject({ groupedNumbering: false });
-    const entwurf = await quotes.createQuoteDraft(actor, angebot({ groupedNumbering: true }));
+    expect(await invoices.newQuoteDefaults("2026-11-02")).toMatchObject({ groupedNumbering: false });
+    expect(await invoices.createQuoteDraft(actor, angebot())).toMatchObject({ groupedNumbering: false });
+    const entwurf = await invoices.createQuoteDraft(actor, angebot({ groupedNumbering: true }));
     expect(entwurf).toMatchObject({ groupedNumbering: true });
-    const loaded = (await quotes.getQuote(entwurf.id))!;
+    const loaded = (await invoices.getQuote(entwurf.id))!;
     expect(invoices.quoteDraftInputOf(loaded.quote, loaded.lines)).toMatchObject({ groupedNumbering: true });
 
     const final = await quotes.finalizeQuote(actor, entwurf.id);
     gegliedert((await quotes.loadQuotePdf(final.id))?.pdf);
     expect(await quotes.copyQuote(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });
-    await quotes.setQuoteDecision(actor, final.id, "angenommen");
+    await invoices.setQuoteDecision(actor, final.id, "angenommen");
     gegliedert((await orderDocuments.confirmationPdf(final.id)).pdf);
     gegliedert((await lieferscheinZumAngebot(final.id)).pdf);
     expect(await quotes.quoteToInvoice(actor, final.id, "2026-12-01")).toMatchObject({ groupedNumbering: true });

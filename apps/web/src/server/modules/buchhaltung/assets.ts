@@ -1,3 +1,4 @@
+import { scheduleInput } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   currentYear,
@@ -8,15 +9,16 @@ import {
   privateUseMonth,
   privateUseMonths,
   type CarPrivateUse,
-  type EuerWithdrawals,
-  type ScheduleAsset,
+  type Cents,
   type ScheduleYear,
   iabAbgangZuFrueh,
+  nutztHandelsplan,
   isKapitalgesellschaft,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { kleinunternehmerHistory, lastDayOfMonth, loadCompany, type Company } from "../stammdaten/index.ts";
+import { loadCompany, type Company } from "../stammdaten/index.ts";
+import { kleinunternehmerInYear, kleinunternehmerLastUseMonth, type KleinunternehmerInMonth } from "./asset-kleinunternehmer.ts";
 import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
@@ -36,21 +38,6 @@ export class AssetUserError extends UserError {}
 
 const issuesMessage = (issues: readonly string[]) => `${issues.map((issue) => issue.replace(/\.$/, "")).join(", ")}.`;
 
-function scheduleInput(asset: Asset, herabsetzung = 0): ScheduleAsset {
-  return {
-    acquisitionDate: asset.acquisitionDate,
-    cost: asset.cost - herabsetzung,
-    method: asset.method,
-    kind: asset.kind,
-    usefulLifeMonths: asset.usefulLifeMonths,
-    degressiveRate: asset.degressiveRate,
-    linearFromYear: asset.linearFromYear,
-    memoValue: asset.memoValue,
-    opening: asset.openingDate ? { date: asset.openingDate, bookValue: asset.openingBookValue! } : null,
-    disposalDate: asset.disposalDate,
-  };
-}
-
 /** Plan bis mindestens untilYear: Mit Erinnerungswert hat jedes Jahr bis dahin seine Zeile mit 1 € Buchwert */
 export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabsetzung = 0): ScheduleYear[] {
   try {
@@ -63,19 +50,16 @@ export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabse
   }
 }
 
-/** Kleinunternehmer je Monat (Stand am Monatsende, wie die Voranmeldung) */
-type KleinunternehmerInMonth = (month: number) => boolean;
-
-export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Promise<KleinunternehmerInMonth> {
-  const history = await kleinunternehmerHistory(q);
-  return (month) => history(lastDayOfMonth(year, month));
-}
-
 /**
  * Privatnutzung eines Jahres: Monate, Entnahme und Umsatzsteuer je Monat; in Monaten als Kleinunternehmer ohne
- * Umsatzsteuer (§ 19 UStG). privateUse.vat steht seit dem Anlegen fest, ein späterer Wechsel gilt trotzdem.
+ * Umsatzsteuer (§ 19 UStG). privateUse.vat steht seit dem Anlegen fest, ein späterer Wechsel gilt trotzdem. Auch für
+ * gemietete und geleaste Fahrzeuge (vehicleUseForYear, #3085).
  */
-export function privateUseForYear(asset: Asset, year: number, kleinunternehmer: KleinunternehmerInMonth = () => false) {
+export function privateUseForYear(
+  asset: Pick<Asset, "privateUse" | "acquisitionDate" | "openingDate" | "disposalDate">,
+  year: number,
+  kleinunternehmer: KleinunternehmerInMonth = () => false,
+) {
   if (!asset.privateUse) return null;
   const months = privateUseMonths(asset, year);
   const regular = privateUseMonth(asset.privateUse);
@@ -88,6 +72,27 @@ export function privateUseForYear(asset: Asset, year: number, kleinunternehmer: 
     vatBase: byMonth.reduce((sum, m) => sum + m.vatBase, 0),
     vat: byMonth.reduce((sum, m) => sum + m.vat, 0),
   };
+}
+
+/**
+ * Gebuchte Privatnutzung eines Jahres je Anlage (Entnahme und Umsatzsteuer aus asset_depreciations). Sie bleibt, wie sie
+ * gebucht ist, auch wenn Haben heute anders rechnet, etwa die Rundung bei 0,5 % und 0,25 % vor #3123.
+ */
+export async function bookedPrivateUse(year: number, q: Db | Tx = db): Promise<Map<string, { withdrawal: Cents; vat: Cents }>> {
+  const rows = await q
+    .select({
+      assetId: schema.assetDepreciations.assetId,
+      withdrawal: schema.assetDepreciations.privateUse,
+      vat: schema.assetDepreciations.privateUseVat,
+    })
+    .from(schema.assetDepreciations)
+    .where(eq(schema.assetDepreciations.year, year));
+  return new Map(rows.map(({ assetId, ...use }) => [assetId, use]));
+}
+
+/** Privatnutzung des Jahres, im gebuchten Jahr mit Entnahme und Umsatzsteuer wie gebucht; byMonth und vatBase bleiben neu gerechnet */
+export function privateUseAsBooked(use: ReturnType<typeof privateUseForYear>, booked: { withdrawal: Cents; vat: Cents } | undefined) {
+  return use && booked ? { ...use, withdrawal: booked.withdrawal, vat: booked.vat } : use;
 }
 
 /** Was im Jahr zu buchen ist: AfA laut Plan, Privatnutzung und Entnahme der Anlage */
@@ -128,7 +133,8 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     q,
   );
   const kleinunternehmer = await kleinunternehmerInYear(year, q);
-  const tax = ansatz === "steuerlich" || !isKapitalgesellschaft((await loadCompany(q)).rechtsform);
+  const gebucht = await bookedPrivateUse(year, q);
+  const tax = ansatz === "steuerlich" || !nutztHandelsplan((await loadCompany(q)).rechtsform);
   const minderungen = tax
     ? await iabHerabsetzungen(
         assets.map((asset) => asset.id),
@@ -149,7 +155,7 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
       steuerlicheAnschaffungskosten: asset.cost - minderung,
       schedule,
       year: row,
-      privateUseYear: plan.privateUse,
+      privateUseYear: privateUseAsBooked(plan.privateUse, gebucht.get(asset.id)),
       pending: plan.hasWork && !years.includes(year),
       closing,
       bookedYears: years.sort((a, b) => a - b),
@@ -164,9 +170,10 @@ export async function getAsset(id: string) {
   const booked = (await bookedYears([id])).get(id) ?? [];
   return {
     asset,
-    schedule: scheduleOf(asset, currentYear(), !isKapitalgesellschaft((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
+    schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
+    kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
 }
 
@@ -273,7 +280,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
           ...scheduleInput(next, iab),
           specialDepreciation: next.specialDepreciation,
         });
-        if (next.openingDate && !isKapitalgesellschaft(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
+        if (next.openingDate && !nutztHandelsplan(company.rechtsform) && (taxSchedule[0]?.opening ?? 0) !== next.openingBookValue) {
           throw new AssetUserError("Der übernommene Buchwert muss zum steuerlichen Plan einschließlich der bisherigen Sonder-AfA passen.");
         }
       } catch (error) {
@@ -283,8 +290,8 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     }
 
     const bookInput = {
-      ...scheduleInput(next, isKapitalgesellschaft(company.rechtsform) ? 0 : iab),
-      specialDepreciation: isKapitalgesellschaft(company.rechtsform) ? undefined : next.specialDepreciation,
+      ...scheduleInput(next, nutztHandelsplan(company.rechtsform) ? 0 : iab),
+      specialDepreciation: nutztHandelsplan(company.rechtsform) ? undefined : next.specialDepreciation,
     };
     const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
     const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
@@ -362,39 +369,4 @@ export async function deleteAsset(actor: string, id: string): Promise<void> {
 /** Ab wann sich die AfA eines Jahres buchen lässt: im Dezember oder danach */
 export function canBookYear(year: number, today: string): boolean {
   return today >= `${year}-12-01`;
-}
-
-/** Private Kfz-Nutzung und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf */
-export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
-  const assets = await q.select().from(schema.assets);
-  const result: EuerWithdrawals = { privateKfz: 0, anlagenabgang: 0, ustEntnahmen: 0 };
-  const kleinunternehmer = await kleinunternehmerInYear(year, q);
-  for (const asset of assets) {
-    const use = privateUseForYear(asset, year, kleinunternehmer);
-    const withdrawal = withdrawalForYear(asset, year, kleinunternehmer);
-    result.privateKfz += use?.withdrawal ?? 0;
-    result.anlagenabgang += withdrawal?.value ?? 0;
-    result.ustEntnahmen += (use?.vat ?? 0) + (withdrawal?.umsatz.vat ?? 0);
-  }
-  return result;
-}
-
-/** Private Kfz-Nutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug */
-export async function privateUseForMonth(year: number, month: number, q: Db | Tx = db) {
-  const assets = await q.select().from(schema.assets);
-  const kleinunternehmer = await kleinunternehmerInYear(year, q);
-  return assets.flatMap((asset) => {
-    const use = privateUseForYear(asset, year, kleinunternehmer);
-    const index = use?.months.indexOf(month) ?? -1;
-    const used = index >= 0 ? use!.byMonth[index]! : null;
-    if (!used || used.vatBase === 0) return [];
-    return [
-      {
-        assetId: asset.id,
-        name: asset.name,
-        base: used.vatBase,
-        tax: used.vat,
-      },
-    ];
-  });
 }

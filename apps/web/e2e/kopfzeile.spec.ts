@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { firstLink, SESSION, YEAR } from "./daten.ts";
+import { kopfAktion } from "./dauerbeleg.ts";
 import { enterFreeText, kundeWaehlen, neuenKontaktOeffnen } from "./einrichtung.ts";
 import { HANDY, kopfUnterkante, LAPTOP, leisteOberkante, sichtbar, statusBleibtSichtbar, zumEnde } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
@@ -19,7 +20,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Rechnungsentwurf am ${geraet}: Titel, Status und Aktionen bleiben beim Scrollen sichtbar`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu");
+    await gehe(page, "/rechnungen/neu");
     const head = page.locator(".main > .page-head");
     const bar = page.locator(".main > .action-bar");
     await expect(head.getByRole("heading", { level: 1 })).toBeVisible();
@@ -60,7 +61,7 @@ for (const [geraet, viewport] of [
   // Am Handy steht im Bereich dessen Name im Kopf, darüber „‹ Einstellungen“; die Liste der Bereiche ist eine eigene Seite
   test(`Einstellungen am ${geraet}: der Kopf bleibt stehen, nur der Inhalt scrollt`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/einstellungen?bereich=firma");
+    await gehe(page, "/einstellungen?bereich=firma");
     const titel = geraet === "Handy" ? "Firma" : "Einstellungen";
     await expect(page.getByRole("heading", { level: 1, name: titel })).toBeVisible();
     await zumEnde(page);
@@ -132,7 +133,7 @@ for (const [geraet, viewport] of [
 ] as const) {
   test(`Tab vorwärts und rückwärts durch den Rechnungsentwurf am ${geraet}: kein Feld mit Fokus liegt unter Kopf oder Leiste`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/rechnungen/neu");
+    await gehe(page, "/rechnungen/neu");
     const felder = page.locator("#invoice-form").locator("select, input:not([type=hidden]), textarea");
     await felder.first().focus();
     for (let i = 0; i < 60; i++) {
@@ -168,7 +169,7 @@ for (const [geraet, viewport] of [
 
 test("Rechnungsentwurf am Handy: Weitere Aktionen in der Aktionsleiste per Tastatur bedienbar (Enter, Esc)", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const bar = page.locator(".main > .action-bar");
   const weitere = bar.getByRole("button", { name: "Weitere Aktionen" });
   await weitere.focus();
@@ -188,7 +189,7 @@ test("Rechnungsentwurf am Handy: Weitere Aktionen in der Aktionsleiste per Tasta
 
 test("Saldenliste: der Tabellenkopf steht unter dem Seitenkopf, nicht dahinter", async ({ page }) => {
   await page.setViewportSize({ width: LAPTOP.width, height: 500 });
-  await page.goto(`/konten?jahr=${YEAR}`);
+  await gehe(page, `/konten?jahr=${YEAR}`);
   const th = page.locator(".sticky-head thead th").first();
   await expect(th).toBeVisible();
   // In die Mitte der Tabelle: dort muss ihr Kopf stehen bleiben; am Seitenende wäre die Tabelle schon vorbei
@@ -205,7 +206,7 @@ test("Saldenliste: der Tabellenkopf steht unter dem Seitenkopf, nicht dahinter",
 
 test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im Fenster, auch weit unten auf der Seite", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   await kundeWaehlen(page);
   await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
   await page.getByLabel("Menge Position 1").fill("1");
@@ -218,7 +219,7 @@ test("Festschreiben in der Aktionsleiste am Handy: die Rückfrage erscheint im F
 
 test("Einstellungen am Handy, rückwärts tabben: kein Feld mit Fokus liegt unter dem Kopf", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/einstellungen?bereich=firma");
+  await gehe(page, "/einstellungen?bereich=firma");
   // Felder in zugeklappten Abschnitten erreicht der Fokus nicht (#1253)
   for (const abschnitt of await page.locator(".settings-content details > summary").all()) await abschnitt.click();
   const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea");
@@ -391,9 +392,9 @@ for (const [geraet, viewport] of [
     await page.setViewportSize(viewport);
     await gehe(page, pfad as string);
     await zumEnde(page);
-    // Der Klick fragt nur nach, geschrieben wird nichts
-    await page.locator(".main > .page-head").getByRole("button", { name: "Beenden" }).click();
-    await expect(page.getByRole("dialog").getByRole("button", { name: "Beenden" })).toBeVisible();
+    // „Beenden“ steht im ⋯ (im Kopf, am Handy in der Leiste unten); der Klick fragt nur nach, geschrieben wird nichts
+    await kopfAktion(page, "Beenden");
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Beenden", exact: true })).toBeVisible();
     await sichtbar(page.getByRole("dialog").getByText("Beenden ist endgültig"));
   });
 }
@@ -450,7 +451,7 @@ const kopfInnen = (head: Locator) =>
 test("Aktionen unter dem Titel stehen rechtsbündig, wenn der Kopf umbricht", async ({ page }) => {
   // Mit Seitenleiste (ab 861 px), aber zu schmal für Titel und Aktionen in einer Zeile
   await page.setViewportSize({ width: 861, height: 800 });
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const head = page.locator(".main > .page-head");
   const titel = head.getByRole("heading", { level: 1 });
   const aktionen = head.locator("> .actions");
@@ -465,27 +466,19 @@ test("Aktionen unter dem Titel stehen rechtsbündig, wenn der Kopf umbricht", as
   expect(Math.abs(ende - rechts)).toBeLessThanOrEqual(1);
 });
 
-// Bis #1951 brach der Kopf der Bankseite mit der Kontowahl bei 900 px um; ohne sie passen Titel und Knöpfe in eine Zeile.
-// Die Knöpfe stehen weiter rechtsbündig an der Innenkante des Kopfs
-test("Bank: Knöpfe im Kopf stehen rechtsbündig, „Konto verbinden“ zuletzt", async ({ page }) => {
+test("Bank: keine Konto- oder Importaktion im Kopf", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
-  await page.goto("/bank");
+  await gehe(page, "/bank");
   const head = page.locator(".main > .page-head");
-  const verbinden = head.getByRole("button", { name: "Konto verbinden" });
-  const importieren = head.getByRole("button", { name: "Datei importieren" });
-  await expect(verbinden).toBeVisible();
-  const knopfBox = await verbinden.boundingBox();
-  const davor = await importieren.boundingBox();
-  expect((davor?.x ?? 0) + (davor?.width ?? 0)).toBeLessThanOrEqual(knopfBox?.x ?? 0);
-  const { rechts } = await kopfInnen(head);
-  expect(Math.abs((knopfBox?.x ?? 0) + (knopfBox?.width ?? 0) - rechts)).toBeLessThanOrEqual(1);
+  await expect(head.getByRole("heading", { name: "Bank", exact: true })).toBeVisible();
+  await expect(head.getByRole("button")).toHaveCount(0);
 });
 
 // Am Handy stehen die Aktionen des Rechnungsentwurfs in der Leiste (#396, #355 Variante E); dass die Aktionen im Kopf des
 // Mahnungseditors die Breite füllen, prüft app.spec.ts, weil es nur dort eine überfällige Rechnung gibt
 test("Aktionen am Handy füllen weiter die volle Breite des Kopfes", async ({ page }) => {
   await page.setViewportSize(HANDY);
-  await page.goto("/rechnungen/neu");
+  await gehe(page, "/rechnungen/neu");
   const bar = page.locator(".main > .action-bar");
   const aktionen = bar.locator("> .actions");
   await expect(aktionen).toBeVisible();
