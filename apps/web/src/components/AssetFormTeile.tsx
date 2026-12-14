@@ -185,9 +185,11 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
 
 /**
  * Hinweis am Satz, wo Haben 0,5 % für einen Plug-in-Hybrid vorschlägt (ab 2019): Ob er begünstigt ist, weiß Haben nicht
- * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG). Vor 2019 gibt es kein 0,5 %, dort gilt 1 % mit Batterieabschlag.
+ * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG). Vor 2019 gibt es kein 0,5 %, bei einer Anlage dort 1 % mit
+ * Batterieabschlag. Auch im Formular gemieteter und geleaster Fahrzeuge (`LeasedVehicleForm`), dort ohne Vorschlag
+ * (`null`), solange Listenpreis oder Beginn fehlen.
  */
-export function rateHint(drive: CarDrive, suggestion: PrivateUseRate): string | undefined {
+export function rateHint(drive: CarDrive, suggestion: PrivateUseRate | null): string | undefined {
   return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein." : undefined;
 }
 
