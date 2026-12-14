@@ -76,7 +76,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "leistungen:lesen": "API: Leistungseinträge lesen",
   "leistungen:schreiben": "API: Leistungseinträge lesen, anlegen und löschen (Zeiterfassung)",
   "bank:importieren": "API: Bankumsätze in freigegebene Quellen liefern; liest keine Umsätze und bucht nichts",
-  "uebersicht:lesen": "API: Stand auf einen Blick und offene Posten lesen (Summen, Fristen, Zahlen je Konto; keine einzelnen Bankumsätze)",
+  "uebersicht:lesen":
+    "API: Stand auf einen Blick und offene Posten lesen: Summen, Fristen und einzelne offene Rechnungen und Belege mit Kunde oder Lieferant; keine einzelnen Bankumsätze",
 };
 
 /** Ein Recht schließt ein anderes mit ein: wer schreiben darf, darf auch lesen */

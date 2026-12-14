@@ -33,8 +33,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
 
   beforeEach(async () => {
     mcpServer.resetRateLimitForTests();
-    await leeren(sql)`truncate mcp_calls, mcp_tokens, mail_log, journal_lines, journal_entries, invoice_lines, invoice_taxes, invoices,
-      invoice_number_counters, contact_versions, contacts, company cascade`;
+    await leeren(sql)`truncate mcp_calls, mcp_tokens, mail_log, external_imports, lexoffice_imports, journal_lines, journal_entries, documents,
+      invoice_lines, invoice_taxes, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Praxis Beispiel', 'Musterstraße 1', '93047', 'Regensburg', 'praxis@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 14)`;
@@ -138,6 +138,67 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     expect(posten.receivables.data[0]!.daysOverdue).toBeGreaterThan(0);
   });
 
+  it("trennt fällig von überfällig: ein Posten vor seiner Fälligkeit hat 0 Tage und zählt nicht zur überfälligen Summe", async () => {
+    const t = await token(["uebersicht:lesen"]);
+    const { today } = schemas.overviewSchema.parse((await get(t, "/uebersicht")).json);
+    await offeneRechnung("2026-09-01");
+    const neu = await offeneRechnung(today);
+    // Verbindlichkeiten wie gebuchte Belege mit Zahlung per Bank: einer seit März 2026 fällig, einer erst 2099. Erfunden.
+    await sql`insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, category, document_date, due_date, net, tax, gross)
+      values ('alt.pdf', 'sha-alt', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-ALT', 'telefon', '2026-03-01', '2026-03-31', 20000, 0, 20000),
+             ('neu.pdf', 'sha-neu', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-NEU', 'telefon', '2026-03-01', '2099-01-31', 5000, 0, 5000)`;
+
+    const posten = schemas.openItemsSchema.parse((await get(t, "/offene-posten")).json);
+    expect(posten.receivables).toMatchObject({ sum: 23_800, overdueSum: 11_900, total: 2 });
+    expect(posten.receivables.data.map((p) => [p.id, p.daysOverdue > 0])).toEqual([
+      [expect.any(String), true],
+      [neu.id, false],
+    ]);
+    expect(posten.receivables.data[1]!.daysOverdue).toBe(0);
+    expect(posten.payables).toMatchObject({ sum: 25_000, overdueSum: 20_000, total: 2 });
+    expect(posten.payables.data.map((p) => ({ number: p.number, party: p.party, open: p.open, due: p.dueDate, late: p.daysOverdue > 0 }))).toEqual([
+      { number: "R-ALT", party: "Nordlicht Technik GmbH", open: 20_000, due: "2026-03-31", late: true },
+      { number: "R-NEU", party: "Nordlicht Technik GmbH", open: 5_000, due: "2099-01-31", late: false },
+    ]);
+
+    const stand = schemas.overviewSchema.parse((await get(t, "/uebersicht")).json);
+    expect(stand.invoices).toMatchObject({ openSum: 23_800, openCount: 2, overdueCount: 1 });
+  });
+
+  it("nennt den Umsatz netto des laufenden Monats und des Vormonats getrennt, in Cent", async () => {
+    const t = await token(["uebersicht:lesen"]);
+    const { today } = schemas.overviewSchema.parse((await get(t, "/uebersicht")).json);
+    const monat = today.slice(0, 7);
+    const [jahr, m] = monat.split("-").map(Number) as [number, number];
+    const vormonat = m === 1 ? `${jahr - 1}-12` : `${jahr}-${String(m - 1).padStart(2, "0")}`;
+    const verkauf = (externalId: string, date: string, net: number, tax: number) => ({
+      kind: "journal" as const,
+      externalId,
+      date,
+      description: "Shop-Verkauf ohne Rechnung in Haben",
+      lines: [
+        { account: "1200", debit: net + tax, credit: 0, taxCode: null },
+        { account: "8400", debit: 0, credit: net, taxCode: "USt19" as const },
+        { account: "1776", debit: 0, credit: tax, taxCode: "USt19" as const },
+      ],
+    });
+    const imports = await import("../datenimport/index.ts");
+    await imports.runExternalImport(
+      actor,
+      {
+        version: 2,
+        source: "shop-test",
+        kontenrahmen: "SKR03",
+        entries: [verkauf("verkauf-vormonat", `${vormonat}-15`, 5_000, 950), verkauf("verkauf-monat", `${monat}-01`, 3_000, 570)],
+        settlements: [],
+      },
+      async () => new Uint8Array(),
+    );
+    const stand = schemas.overviewSchema.parse((await get(t, "/uebersicht")).json);
+    expect(stand.invoices.netRevenueMonth).toEqual({ month: monat, amount: 3_000 });
+    expect(stand.invoices.netRevenuePreviousMonth).toEqual({ month: vormonat, amount: 5_000 });
+  });
+
   it("blättert die Posten mit limit und offset; die Summen zählen immer alle", async () => {
     await offeneRechnung("2026-09-01");
     await offeneRechnung("2026-09-02");
@@ -176,5 +237,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     }
     expect(doc.tags.map((t) => t.name)).toContain("Übersicht");
     expect(doc.components.securitySchemes.token.description).toContain("uebersicht:lesen");
+  });
+
+  // Zuletzt: Der Wechsel zum Kleinunternehmer steht im Änderungsprotokoll und gälte für spätere Tests weiter
+  it("nennt für Kleinunternehmer keine Voranmeldung, den Zeitraum aber weiter", async () => {
+    // Haben liest den Stand je Zeitraum aus dem Änderungsprotokoll: also von Anfang an Kleinunternehmer, ohne frühere Einträge
+    await leeren(sql)`truncate audit_log, mcp_tokens, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kleinunternehmer)
+      values (1, 'Praxis Beispiel', 'Musterstraße 1', '93047', 'Regensburg', 'praxis@example.com', '198/113/10010', 'BY', true)`;
+    await mcp.setMcpEnabled(actor, true);
+    const stand = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
+    expect(stand.vatReturn).toBeNull();
+    expect(stand.vatPeriod).toMatch(/^\d{4}-(\d{2}|Q[1-4])$/);
   });
 });

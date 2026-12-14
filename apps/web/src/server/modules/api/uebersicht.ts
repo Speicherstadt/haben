@@ -1,3 +1,4 @@
+import { inCents } from "@haben/core";
 import { z } from "zod";
 import { openPositions, type OpenPosition } from "../auswertungen/index.ts";
 import { ladeStand } from "../mcp/index.ts";
@@ -12,7 +13,7 @@ import { CENTS, isoDate, pageQuery, responseSchemas } from "./schemas.ts";
  * liefert der Endpunkt nicht.
  */
 
-const cents = z.number().int().describe(CENTS);
+const cents = inCents(z.number().int()).describe(CENTS);
 const monthRevenue = z.object({ month: z.string().describe("Monat, JJJJ-MM"), amount: cents });
 
 export const overviewSchema = z
@@ -55,19 +56,19 @@ export const overviewSchema = z
     appealDeadlines: z
       .array(z.object({ notice: z.string().describe("Bescheid"), period: z.string().describe("Veranlagungszeitraum"), deadline: isoDate }))
       .describe("Laufende Einspruchsfristen aus Bescheiden"),
-    elsterCertificateValidUntil: z.string().nullable().describe("Ablauf des ELSTER-Zertifikats; null ohne Zertifikat"),
+    elsterCertificateValidUntil: isoDate.nullable().describe("Ablauf des ELSTER-Zertifikats; null ohne Zertifikat"),
     nextDeadlines: z.array(z.object({ date: isoDate, title: z.string(), url: z.url() })).describe("Die nächsten fünf offenen Fristen"),
   })
   .register(responseSchemas, { id: "Overview" });
 
 const openItemSchema = z.object({
-  id: z.string().describe("Kennung des Postens in Haben; bei einer Rechnung ihre ID"),
+  id: z.string().describe("Kennung des Postens in Haben: bei einer Forderung die ID der Rechnung, bei einer Verbindlichkeit die ID des Belegs"),
   number: z.string().describe("Rechnungs- oder Belegnummer"),
   party: z.string().describe("Kunde oder Lieferant"),
   date: isoDate,
   dueDate: isoDate,
   gross: cents.describe("Bruttobetrag in Cent"),
-  open: cents.describe("Davon noch offen, in Cent"),
+  open: cents.describe("Davon noch offen, in Cent; negativ bei einer Erstattung, etwa aus dem Storno einer bezahlten Rechnung"),
   daysOverdue: z.number().int().describe("Tage über Fälligkeit; 0, solange der Posten nicht überfällig ist"),
 });
 
@@ -82,7 +83,9 @@ export const openItemsQuerySchema = z.object({ ...pageQuery }).strict();
 
 export const openItemsSchema = z
   .object({
-    receivables: openSideSchema.describe("Forderungen: festgeschriebene Rechnungen, die noch nicht bezahlt sind"),
+    receivables: openSideSchema.describe(
+      "Forderungen: festgeschriebene Rechnungen, die noch nicht bezahlt sind, und bei Bilanzierern mit Anzahlungen die noch nicht abgerechneten Leistungen",
+    ),
     payables: openSideSchema.describe("Verbindlichkeiten: gebuchte Belege, die per Bank zu zahlen sind"),
     limit: z.number().int(),
     offset: z.number().int(),
@@ -124,6 +127,9 @@ async function overviewHandler(request: ApiRequest): Promise<ApiResult> {
   } satisfies z.input<typeof overviewSchema>);
 }
 
+/** Wie openPositions sortiert; zuletzt die ID, damit Seiten auch bei Gleichstand fest bleiben */
+const byDue = (a: OpenPosition, b: OpenPosition) => a.dueDate.localeCompare(b.dueDate) || a.number.localeCompare(b.number) || a.id.localeCompare(b.id);
+
 async function openItemsHandler(request: ApiRequest): Promise<ApiResult> {
   const query = validate(openItemsQuerySchema, request.query);
   if ("failure" in query) return query.failure;
@@ -145,7 +151,8 @@ async function openItemsHandler(request: ApiRequest): Promise<ApiResult> {
     })),
   });
   return ok({
-    receivables: side(open.receivables, open.receivablesTotal, open.receivablesOverdue),
+    // Wie die Liste in den Auswertungen: mit den noch nicht abgerechneten Leistungen, die in den Summen schon stecken
+    receivables: side([...open.receivables, ...open.unbilledReceivables].sort(byDue), open.receivablesTotal, open.receivablesOverdue),
     payables: side(open.payables, open.payablesTotal, open.payablesOverdue),
     limit,
     offset,
@@ -174,7 +181,8 @@ export const OVERVIEW_ROUTES: ApiRoute[] = [
     summary: "Offene Posten auflisten",
     description:
       "Offene Forderungen und Verbindlichkeiten nach Fälligkeit, mit Summen und Tagen über Fälligkeit. limit und offset gelten für beide Listen; " +
-      "die Summen zählen immer alle Posten. Den Zahlungsstand einer einzelnen Rechnung liest GET /rechnungen/{id}.",
+      "die Summen zählen immer alle Posten. Anzahlungsanforderungen, Erstattungen von Anzahlungen und offene Posten beim Finanzamt stehen nicht darin. " +
+      "Den Zahlungsstand einer einzelnen Rechnung liest GET /rechnungen/{id}.",
     query: openItemsQuerySchema,
     responses: { 200: { schema: "OpenItems", description: "Eine Seite je Liste, mit den Summen" } },
     handler: openItemsHandler,
