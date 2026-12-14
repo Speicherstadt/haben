@@ -280,6 +280,19 @@ describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
     expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2026-12-13" })).toBe(false);
   });
 
+  // Für den Vorsteuerabzug zählt der Tag, nicht das Jahr wie bei den eigenen Umsätzen (kleinunternehmerBeiLeistung, UStAE 19.7 Abs. 1)
+  it("Wechsel zur Regelbesteuerung mitten im Jahr: eine Leistung davor zählt als Kleinunternehmer", () => {
+    const mitten: KleinunternehmerStand = {
+      aenderungen: [
+        { date: "2025-03-01", value: true },
+        { date: "2026-06-01", value: false, ab: true },
+      ],
+      aktuell: false,
+    };
+    expect(kleinunternehmerBeimBezug(mitten, { belegdatum: "2026-06-20", leistungBis: "2026-05-20" })).toBe(true);
+    expect(kleinunternehmerBeimBezug(mitten, { belegdatum: "2026-05-25", leistungVon: "2026-05-01", leistungBis: "2026-06-01" })).toBe(false);
+  });
+
   it("ohne Verlauf der heutige Stand", () => {
     expect(kleinunternehmerBeimBezug({ aenderungen: [], aktuell: true }, { belegdatum: "2026-05-01", leistungBis: "2026-04-30" })).toBe(true);
     expect(kleinunternehmerBeimBezug({ aenderungen: [], aktuell: false }, { belegdatum: "2026-05-01" })).toBe(false);

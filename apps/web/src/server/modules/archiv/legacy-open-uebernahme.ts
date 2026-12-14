@@ -217,7 +217,12 @@ function documentNote(voucher: LegacyVoucher, meldung: VorsteuerMeldung): string
   if (meldung === "berichtigen") {
     return `${uebernommen}; ${steuer} ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.`;
   }
-  return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung nach dem Wechsel, aber vor der Leistung, für den Monat der Zahlung.`;
+  // Abziehbar, sobald Leistung und Rechnung vorliegen (Abschn. 15.2 Abs. 2 Satz 6 UStAE), die Minderung im Monat der Gutschrift
+  // (§ 17 Abs. 1 Satz 7 UStG)
+  const nachtragen = gutschrift
+    ? "trage sie für den Monat der Gutschrift nach"
+    : "trage sie für den Monat nach, in dem du Leistung und Rechnung beide hattest, bei Zahlung nach dem Wechsel, aber vor der Leistung, für den Monat der Zahlung";
+  return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), ${nachtragen}.`;
 }
 
 type VorsteuerMeldung = "angemeldet" | "nachtragen" | "berichtigen" | "keine";
@@ -230,10 +235,11 @@ const ausgewiesen = (vorsteuer: Vorsteuer) => vorsteuer.wirksameBetraege.some((a
 /**
  * Was das Altprogramm von der Vorsteuer gemeldet hat, verglichen mit dem, was Haben abzieht: Das Altprogramm nahm den
  * Kleinunternehmer-Stand am Belegdatum, Haben den am Tag der Leistung (#3124). Liegt dazwischen der Wechsel zur
- * Regelbesteuerung, fehlt die Vorsteuer dort; abziehbar ist sie im Monat der Leistung, bei Zahlung nach dem Wechsel, aber vor
- * der Leistung, im Monat der Zahlung (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1, 15.3 Abs. 1 Satz 2 UStAE); für eine Zahlung vor dem
- * Wechsel gilt nur § 15a UStG (Abschn. 15.3 Abs. 2 UStAE). War die Firma am Belegdatum regelbesteuert und am Tag der Leistung
- * Kleinunternehmer, in welcher Richtung auch immer, ist sie dort angemeldet, aber nicht abziehbar (`vorsteuerDerUebernahme`).
+ * Regelbesteuerung, fehlt die Vorsteuer dort; abziehbar ist sie, sobald Leistung und Rechnung vorliegen, bei Zahlung nach dem
+ * Wechsel, aber vor der Leistung, im Monat der Zahlung (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1, 15.2 Abs. 2 Satz 6, 15.3 Abs. 1 Satz 2
+ * UStAE); für eine Zahlung vor dem Wechsel gilt nur § 15a UStG (Abschn. 15.3 Abs. 2 UStAE). Ebenso beim Wechsel zum
+ * Kleinunternehmer mit der Leistung davor und der Rechnung danach. War die Firma am Belegdatum regelbesteuert und am Tag der
+ * Leistung Kleinunternehmer, in welcher Richtung auch immer, ist sie dort angemeldet, aber nicht abziehbar (`vorsteuerDerUebernahme`).
  */
 function vorsteuerMeldung(amBelegdatum: Vorsteuer, amLeistungstag: Vorsteuer): VorsteuerMeldung {
   if (amLeistungstag.vorsteuerAbzug) {
