@@ -19,9 +19,9 @@ const hybrid: LeasedVehicleValues = {
   note: "",
 };
 
-const zeichne = (initial: LeasedVehicleValues) =>
+const zeichne = (initial: LeasedVehicleValues, locked = false) =>
   renderToStaticMarkup(
-    createElement(LeasedVehicleForm, { initial, locked: false, kleinunternehmer: false, submitLabel: "Speichern", busy: false, onSubmit: () => {} }),
+    createElement(LeasedVehicleForm, { initial, locked, kleinunternehmer: false, submitLabel: "Speichern", busy: false, onSubmit: () => {} }),
   );
 
 describe("Plug-in-Hybrid im Formular gemieteter und geleaster Fahrzeuge (Review #3139)", () => {
@@ -35,5 +35,12 @@ describe("Plug-in-Hybrid im Formular gemieteter und geleaster Fahrzeuge (Review 
   it("bindet den Hinweis an den Vorschlag, auch wenn für den Hybrid 1 % gespeichert ist", () => {
     const html = zeichne({ ...hybrid, rate: 100 });
     expect(html).toContain("50 g CO₂/km");
+  });
+
+  it("nennt nach der ersten Buchung die Bedingung, ohne zum Ändern des gesperrten Satzes aufzufordern", () => {
+    const html = zeichne(hybrid, true);
+    expect(html).toContain("50 g CO₂/km");
+    expect(html).not.toContain("stell 1 % ein");
+    expect(html).toContain("sonst gilt 1 %");
   });
 });
