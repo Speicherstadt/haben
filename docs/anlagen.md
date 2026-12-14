@@ -161,7 +161,7 @@ Aus Lexoffice und den meisten anderen Programmen kommt kein Anlagenverzeichnis �
 
 Ab dem Monat des ersten Tages in Haben schreibt Haben den Restbuchwert über die restliche Nutzungsdauer ab. Beispiel: Ein Auto für 36.000 € vom März 2024 mit sechs Jahren Nutzungsdauer hat zum 01.01.2026 noch 50 Monate. Bei einem Restbuchwert von 25.000 € sind das 6.000 € im Jahr.
 
-Voll abgeschriebene Anlagen, GWG aus Vorjahren und Computer mit einjähriger Nutzungsdauer musst du nicht übernehmen.
+Voll abgeschriebene Anlagen, GWG aus Vorjahren und Computer mit einjähriger Nutzungsdauer musst du nicht übernehmen. Ausnahme: Fährst du einen solchen [Firmenwagen](#private-nutzung-von-firmenwagen) oder ein solches [Fahrrad](#private-nutzung-von-fahrrädern-und-e-bikes) weiter privat, übernimm die Anlage mit Restbuchwert 0 €, sonst fehlt die Privatnutzung.
 
 **Wechsel unter dem Jahr:** Eine Anlage, die im Wechseljahr vor dem ersten Tag in Haben angeschafft wurde, steht samt Vorsteuer schon in der alten Buchhaltung. Buche sie nicht als Beleg, sondern übernimm sie einzeln, linear oder als GWG, mit dem Anschaffungstag als erstem Tag in Haben und den Anschaffungskosten als Restbuchwert; Haben schreibt dann ab dem Anschaffungsmonat ab. Der CSV-Import nimmt nur Anlagen vor seinem ersten Tag in Haben.
 
@@ -309,7 +309,7 @@ Fährst du ein Fahrrad oder E-Bike des Betriebs zu mehr als 50 % betrieblich und
 | 20 % Abschlag für Kosten ohne Vorsteuer | Vereinfachung für Kosten wie die Versicherung; du kannst sie abwählen. |
 
 - **Einkommensteuer:** Die private Nutzung bleibt außer Ansatz ([§ 6 Abs. 1 Nr. 4 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__6.html), bis Ende 2030 nach [§ 52 Abs. 12 EStG](https://www.gesetze-im-internet.de/estg/__52.html)), also keine Entnahme und keine „Private Kfz-Nutzung“ in der EÜR.
-- **Umsatzsteuer:** Die Privatnutzung ist trotzdem eine unentgeltliche Wertabgabe. Haben rechnet sie nach der 1-%-Regelung, ein Fahrtenbuch gibt es für Fahrräder nicht (UStAE 15.24 Abs. 2): 1 % der Preisempfehlung, mit Abschlag abzüglich 20 %, darauf 19 % Umsatzsteuer. Beispiel mit 4.080 €: 32 € Bemessung und 6,08 € Umsatzsteuer im Monat, ohne Abschlag 40 € und 7,60 €. Bei 50 % betrieblicher Nutzung oder weniger gilt die Pauschale nicht: Den privaten Anteil schätzt du mit der Steuerberatung aus den Kosten mit Vorsteuer (UStAE 15.23 Abs. 5 Satz 4 Nr. 2 und 3), ohne das Häkchen.
+- **Umsatzsteuer:** Die Privatnutzung ist trotzdem eine unentgeltliche Wertabgabe. Haben rechnet sie nach der 1-%-Regelung, ein Fahrtenbuch gibt es für Fahrräder nicht (UStAE 15.24 Abs. 2): 1 % der Preisempfehlung, mit Abschlag abzüglich 20 %, darauf 19 % Umsatzsteuer. Beispiel mit 4.080 €: 32 € Bemessung und 6,08 € Umsatzsteuer im Monat, ohne Abschlag 40 € und 7,60 €. Bei 50 % betrieblicher Nutzung oder weniger gilt die Pauschale nicht: Den privaten Anteil schätzt du mit der Steuerberatung aus den Kosten mit Vorsteuer (UStAE 15.23 Abs. 5 Satz 4 Nr. 2 und 3). Das Häkchen gilt dann nicht, und eine freie Buchung mit Umsatzsteuer zählt in der EÜR als Einnahme, obwohl die Nutzung dort außer Ansatz bleibt: Voranmeldung und EÜR klärst du mit der Steuerberatung.
 - **Voranmeldung und EÜR:** wie beim Firmenwagen, Kz 81 als „Privatnutzung“ und „Umsatzsteuer auf unentgeltliche Wertabgaben“.
 - **Buchung:** Mit **AfA … buchen** je Monat `1800 Privatentnahmen an 1776 Umsatzsteuer 19 %` (SKR04 2100 an 3806), auch in einem Jahr ohne AfA, etwa nach dem Ende der Abschreibung.
 
