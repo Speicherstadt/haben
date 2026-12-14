@@ -4,6 +4,7 @@ import {
   letztesEinschalten,
   kleinunternehmerAm,
   kleinunternehmerBeiLeistung,
+  kleinunternehmerBeimBezug,
   kleinunternehmerNachWechsel,
   kleinunternehmerImMonat,
   kleinunternehmerVerlauf,
@@ -218,5 +219,55 @@ describe("Wechsel mitten im Jahr (#2014)", () => {
   it("Wechsel zum 1. Januar: die Leistung vom 15.12. des Vorjahres bleibt nach § 19", () => {
     const januar: KleinunternehmerStand = { ...mitten, aenderungen: [mitten.aenderungen[0]!, { date: "2026-01-01", value: false, ab: true }] };
     expect(kleinunternehmerBeiLeistung(januar, { belegdatum: "2026-01-08", leistungBis: "2025-12-15" })).toBe(true);
+  });
+});
+
+// #3124: Den Vorsteuerabzug entscheidet der Stand an dem Tag, an dem die Eingangsleistung ausgeführt wurde, nicht der Eingang
+// der Rechnung (UStAE 15.1 Abs. 5 Satz 2 und 6, Abs. 6 Satz 1)
+describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
+  // Bis 31.12.2026 Kleinunternehmer, am 05.01.2027 umgestellt mit „Regelbesteuerung ab 01.01.2027“
+  const wechsel: KleinunternehmerStand = {
+    aenderungen: [
+      { date: "2026-03-01", value: true },
+      { date: "2027-01-01", value: false, ab: true },
+    ],
+    aktuell: false,
+  };
+
+  it("nimmt den Tag der Leistung: das Ende des Zeitraums, sonst den Anfang", () => {
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-01-08", leistungVon: "2026-12-01", leistungBis: "2026-12-10" })).toBe(true);
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-01-08", leistungVon: "2026-12-15", leistungBis: null })).toBe(true);
+    // Rechnung vor dem Wechsel, Leistung danach: abziehbar (UStAE 15.1 Abs. 5 Satz 1 Nr. 1)
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-20", leistungBis: "2027-01-05" })).toBe(false);
+  });
+
+  it("ohne Leistungsdatum das Belegdatum", () => {
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-10" })).toBe(true);
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-01-02" })).toBe(false);
+  });
+
+  it("Wechsel zum Kleinunternehmer: eine Leistung aus der Zeit davor zählt nach der Regelbesteuerung", () => {
+    const zurueck: KleinunternehmerStand = {
+      aenderungen: [
+        { date: "2025-01-10", value: false },
+        { date: "2026-12-14", value: true },
+      ],
+      aktuell: true,
+    };
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-20", leistungBis: "2026-12-01" })).toBe(false);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-01" })).toBe(false);
+    expect(kleinunternehmerBeimBezug(zurueck, { belegdatum: "2026-12-20" })).toBe(true);
+  });
+
+  it("ein Zeitraum über den Wechsel zählt nach dem Belegdatum", () => {
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2027-01-31" })).toBe(true);
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-02-01", leistungVon: "2026-12-01", leistungBis: "2027-01-31" })).toBe(false);
+    // Beginnt der Zeitraum am Tag des Wechsels, reicht er nicht über ihn
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-01", leistungVon: "2027-01-01", leistungBis: "2027-01-31" })).toBe(false);
+  });
+
+  it("ohne Verlauf der heutige Stand", () => {
+    expect(kleinunternehmerBeimBezug({ aenderungen: [], aktuell: true }, { belegdatum: "2026-05-01", leistungBis: "2026-04-30" })).toBe(true);
+    expect(kleinunternehmerBeimBezug({ aenderungen: [], aktuell: false }, { belegdatum: "2026-05-01" })).toBe(false);
   });
 });

@@ -130,10 +130,17 @@ Erlös und Aufwand stehen schon in den alten Büchern. Haben bucht deshalb gegen
 | Rechnung, Ist-Versteuerung | Noch nicht angemeldet; fällig mit dem Zahlungseingang in Haben, in der Voranmeldung des Zahlungsmonats |
 | Rechnung, Soll-Versteuerung | Schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
 | Eingangsbeleg | Vorsteuer schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
-| Eingangsbeleg als Kleinunternehmer oder [ohne Vorsteuerabzug](belege.md#ohne-vorsteuerabzug) | Keine Vorsteuer ([§ 15 Abs. 2 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html), als Kleinunternehmer mit [§ 19 Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); die Zahlung zählt in der EÜR brutto in der Kategorie des Belegs. Es gelten die Firmendaten beim Übernehmen, wie beim Buchen eines Belegs. Bist du seit dem Belegdatum Kleinunternehmer geworden oder nicht mehr, setzt du die Beträge in der Anlage EÜR von Hand um |
+| Eingangsbeleg als Kleinunternehmer oder [ohne Vorsteuerabzug](belege.md#ohne-vorsteuerabzug) | Keine Vorsteuer ([§ 15 Abs. 2 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html), als Kleinunternehmer mit [§ 19 Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); die Zahlung zählt in der EÜR brutto in der Kategorie des Belegs. Als Kleinunternehmer gilt der Stand am Tag der Leistung (unter der Tabelle) |
 | Eingangsbeleg mit [nicht abziehbaren Geschenken](belege.md#kategorien) | Keine Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)); die Zahlung zählt in der EÜR brutto in der Spalte „nicht abziehbar“. Hat das alte Programm die Vorsteuer abgezogen, korrigierst du dort |
 | Gutschrift an einen Kunden, Ist-Versteuerung | Minderung noch nicht angemeldet; die Rückzahlung im Bankabgleich mindert sie im Monat der Zahlung ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)) |
 | Gutschrift an einen Kunden (Soll) oder vom Lieferanten | Mit dem Datum der Gutschrift im alten Programm gemeldet; Haben zählt sie nicht noch einmal. Erstattet sie schon Bezahltes, wäre die Minderung erst mit der Rückzahlung fällig (§ 17 Abs. 1 Satz 8 UStG); eine Abweichung zeigt der Abgleich |
+
+Ob du als Kleinunternehmer Vorsteuer abziehst, entscheidet der Stand am Tag der Leistung, nicht der Eingang der Rechnung oder der Tag der Übernahme ([UStAE 15.1 Abs. 5 und 6](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/inhalt.html)):
+
+- Den Tag der Leistung nimmt Haben aus dem Leistungsdatum, wenn das alte Programm eines mitliefert, sonst das Belegdatum. Reicht ein Leistungszeitraum über den Wechsel, gilt ebenfalls das Belegdatum.
+- Den Tag des Wechsels kennt Haben aus [Regelbesteuerung ab](einrichtung.md#wechsel-zur-regelbesteuerung), sonst ist es der Tag, an dem du den Haken in den Firmendaten geändert hast.
+- Bist du mit dem Umzug zum Kleinunternehmer geworden, kennt Haben die Regelbesteuerung davor nicht und zieht nichts ab; dann setzt du die Beträge in der Anlage EÜR von Hand um.
+- „Ohne Vorsteuerabzug“ gilt so, wie es beim Übernehmen in den Firmendaten steht.
 
 Zahlungen nach dem Stichtag zählen in EÜR und Voranmeldung von Haben: In der EÜR zählt der Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)), bei Ist-Versteuerung entsteht die Umsatzsteuer mit der Vereinnahmung ([§ 13 Abs. 1 Nr. 1 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Die Buchung gegen 9000 berührt die EÜR nicht.
 

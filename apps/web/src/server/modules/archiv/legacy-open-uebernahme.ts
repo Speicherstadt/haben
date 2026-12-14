@@ -1,5 +1,13 @@
-import { legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
-import { addDays, openingDocumentPosting, openingInvoicePosting, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
+import { effectiveAmount, effectiveContactName, effectiveTaxes, legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
+import {
+  addDays,
+  type ExpenseCategory,
+  kleinunternehmerBeimBezug,
+  openingDocumentPosting,
+  openingInvoicePosting,
+  type TakeoverCutoff,
+  type TaxTreatment,
+} from "@haben/core";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { loadSevdeskAccountCategories, sevdeskExpenseCategory, sevdeskPositionAccountsOf } from "./sevdesk-kategorie.ts";
@@ -8,9 +16,10 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { createTakenOverInvoice, invoicePostingMode, rebuildInvoiceLines } from "../rechnungen/index.ts";
 import { loadFile } from "../../storage.ts";
 import { schreibePositionenAusBeleg, wirksameVorsteuer } from "../belege/index.ts";
+import { kleinunternehmerStand } from "../stammdaten/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
-import { effectiveAmount, effectiveContactName, effectiveTaxes } from "../auswertungen/index.ts";
 import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
+import { belegterLeistungszeitraum } from "./legacy-leistung.ts";
 import { sourceLabel } from "./legacy-open-gruende.ts";
 import { categoryFor } from "./legacy-kategorie.ts";
 import type { OpenLegacyItem } from "./legacy-open.ts";
@@ -203,6 +212,34 @@ function documentNote(voucher: LegacyVoucher, vorsteuerAbzug: boolean): string {
   return `Aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Vorsteuer ist dort schon angemeldet" : ""}.`;
 }
 
+/**
+ * Abziehbarer Anteil wie beim Buchen (wirksameVorsteuer): Kleinunternehmer (§ 19 Abs. 1 Satz 1 mit § 15 Abs. 2 Satz 1 Nr. 1
+ * UStG) und „ohne Vorsteuerabzug“ ziehen nichts ab (#3113), nicht abziehbare Geschenke nie (§ 15 Abs. 1a UStG, #2474). Sonst
+ * zählte die Zahlung die Steuer als gezahlte Vorsteuer statt brutto in der Kategorie bzw. in der Spalte „nicht abziehbar“.
+ * Kleinunternehmer nach dem Stand am Tag der Leistung, nicht beim Übernehmen (kleinunternehmerBeimBezug, #3124); „ohne
+ * Vorsteuerabzug“ hat keinen Verlauf und gilt wie heute.
+ */
+async function vorsteuerDerUebernahme(
+  tx: Tx,
+  company: Awaited<ReturnType<typeof openBooks>>,
+  voucher: LegacyVoucher,
+  amounts: { taxRate: number; net: number; tax: number }[],
+  category: ExpenseCategory,
+) {
+  const { serviceFrom, serviceTo } = belegterLeistungszeitraum(voucher);
+  const kleinunternehmer = kleinunternehmerBeimBezug(await kleinunternehmerStand(tx), {
+    belegdatum: voucher.date,
+    leistungVon: serviceFrom,
+    leistungBis: serviceTo,
+  });
+  return wirksameVorsteuer(
+    { ...company, kleinunternehmer },
+    { vorsteuerAnteil: null },
+    amounts,
+    amounts.map((a) => ({ category, taxRate: a.taxRate })),
+  );
+}
+
 async function takeOverDocument(
   actor: string,
   voucher: LegacyVoucher,
@@ -223,16 +260,7 @@ async function takeOverDocument(
     const [existing] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.sha256, file.sha256));
     if (existing) throw new TakeoverError("Die Datei liegt in Haben schon als Beleg; bitte dort bezahlen.");
     const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
-    // Abziehbarer Anteil wie beim Buchen (wirksameVorsteuer), nach den Firmendaten beim Übernehmen: Kleinunternehmer
-    // (§ 19 Abs. 1 Satz 1 mit § 15 Abs. 2 Satz 1 Nr. 1 UStG) und „ohne Vorsteuerabzug“ ziehen nichts ab (#3113), nicht
-    // abziehbare Geschenke nie (§ 15 Abs. 1a UStG, #2474). Sonst zählte die Zahlung die Steuer als gezahlte Vorsteuer statt
-    // brutto in der Kategorie bzw. in der Spalte „nicht abziehbar“
-    const { vorsteuerAbzug, vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(
-      company,
-      { vorsteuerAnteil: null },
-      amounts,
-      amounts.map((a) => ({ category, taxRate: a.taxRate })),
-    );
+    const { vorsteuerAbzug, vorsteuerAnteil, wirksameBetraege } = await vorsteuerDerUebernahme(tx, company, voucher, amounts, category);
     const now = new Date();
     const [doc] = await tx
       .insert(schema.documents)
