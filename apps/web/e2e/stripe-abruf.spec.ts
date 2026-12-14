@@ -357,7 +357,7 @@ test("Verbindungen: Jetzt abrufen an der Zeile, Bearbeiten im Dialog zeigt den S
 });
 
 test("Abrufprotokoll: jeder Lauf steht aufklappbar unter der Tabelle (#2874)", async () => {
-  await gehe(page, "/bank/verbindungen");
+  await gehe(page, "/einstellungen?bereich=bank");
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Abrufprotokoll" }) });
   // Nur die Kopfzeile des Abschnitts; die Zeilen der Läufe sind Knöpfe mit aria-expanded
   if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").click();

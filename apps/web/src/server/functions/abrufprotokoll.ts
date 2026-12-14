@@ -4,7 +4,7 @@ import { zeitraumFelder } from "../../lib/listen-zeitraum.ts";
 import { authMiddleware } from "../middleware.ts";
 import { ABRUF_ANBIETER, ABRUF_ERGEBNISSE, listAbrufLaeufe } from "../modules/abrufprotokoll/index.ts";
 
-/** Abrufprotokoll (#2874) für Geld › Verbindungen; liest nur, gefiltert und seitenweise */
+/** Abrufprotokoll (#2874) für Einstellungen › Bank; liest nur, gefiltert und seitenweise */
 export const getAbrufprotokoll = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(

@@ -1,4 +1,4 @@
-import { getRouteApi, Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { EinklappAbschnitt } from "../../components/firma/EinklappAbschnitt.tsx";
@@ -30,20 +30,27 @@ const NAECHSTE_SEITE = 50;
 
 type Lauf = Awaited<ReturnType<typeof getAbrufprotokoll>>["eintraege"][number];
 
-const verbindungenRoute = getRouteApi("/_app/bank_/verbindungen");
-
 /**
  * Abrufprotokoll (#2874): je Lauf eine aufklappbare Zeile mit Zeitpunkt, Anbieter, Auslöser, Ergebnis und Zahl der neuen
  * Transaktionen bzw. Kurse. Zugeklappt bleibt der Verlauf selten Gebrauchtes; der letzte Lauf steht in der Überschrift.
  * Die Filter stehen in der Adresse (DESIGN.md › Filter über Listen), der Loader der Seite holt die erste Seite damit.
  */
-export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<ReturnType<typeof getAbrufprotokoll>> }) {
+/** Filter des Abrufprotokolls, wie sie in der Adresse der Einstellungen stehen (#2874) */
+export type AbrufprotokollFilterDaten = { anbieter?: AbrufAnbieter; ergebnis?: AbrufErgebnis; von?: string; bis?: string };
+
+export function AbrufprotokollAbschnitt({
+  protokoll,
+  filter,
+  onFilter,
+}: {
+  protokoll: Awaited<ReturnType<typeof getAbrufprotokoll>>;
+  filter: AbrufprotokollFilterDaten;
+  onFilter: (aenderung: AbrufprotokollFilterDaten) => void;
+}) {
   const laden = useServerFn(getAbrufprotokoll);
-  const navigate = useNavigate({ from: "/bank/verbindungen" });
-  const search = verbindungenRoute.useSearch();
-  const { anbieter, ergebnis } = search;
-  const zeitraum: ListenZeitraum = { von: search.von, bis: search.bis };
-  const gefiltert = Boolean(anbieter || ergebnis || search.von || search.bis);
+  const { anbieter, ergebnis } = filter;
+  const zeitraum: ListenZeitraum = { von: filter.von, bis: filter.bis };
+  const gefiltert = Boolean(anbieter || ergebnis || filter.von || filter.bis);
   const liste = useRef<HTMLDivElement>(null);
   const [offen, setOffen] = useState(false);
   const [eintraege, setEintraege] = useState(protokoll.eintraege);
@@ -70,7 +77,7 @@ export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<Retu
     setFehler(null);
     try {
       const seite = await laden({
-        data: { anbieter, ergebnis, von: search.von, bis: search.bis, before: eintraege.at(-1)?.id, limit: NAECHSTE_SEITE },
+        data: { anbieter, ergebnis, von: filter.von, bis: filter.bis, before: eintraege.at(-1)?.id, limit: NAECHSTE_SEITE },
       });
       setEintraege((alt) => [...alt, ...seite.eintraege]);
       setGesamt(seite.gesamt);
@@ -81,14 +88,7 @@ export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<Retu
     }
   }
 
-  const filtern = (aenderung: {
-    anbieter?: AbrufAnbieter | undefined;
-    ergebnis?: AbrufErgebnis | undefined;
-    von?: string | undefined;
-    bis?: string | undefined;
-  }) => void navigate({ search: (prev) => ({ ...prev, ...aenderung }), resetScroll: false });
-  const zuruecksetzen = () =>
-    void navigate({ search: (prev) => ({ ...prev, anbieter: undefined, ergebnis: undefined, von: undefined, bis: undefined }), resetScroll: false });
+  const zuruecksetzen = () => onFilter({ anbieter: undefined, ergebnis: undefined, von: undefined, bis: undefined });
 
   return (
     <div className="card verbindungen-weitere">
@@ -102,9 +102,9 @@ export function AbrufprotokollAbschnitt({ protokoll }: { protokoll: Awaited<Retu
             busy={busy}
             gezeigt={eintraege.length}
             gesamt={gesamt}
-            onAnbieter={(wert) => filtern({ anbieter: wert })}
-            onErgebnis={(wert) => filtern({ ergebnis: wert })}
-            onZeitraum={(neu) => filtern({ von: neu.von, bis: neu.bis })}
+            onAnbieter={(wert) => onFilter({ anbieter: wert, ergebnis, von: filter.von, bis: filter.bis })}
+            onErgebnis={(wert) => onFilter({ anbieter, ergebnis: wert, von: filter.von, bis: filter.bis })}
+            onZeitraum={(neu) => onFilter({ anbieter, ergebnis, von: neu.von, bis: neu.bis })}
           />
         )}
         <AbrufprotokollInhalt
