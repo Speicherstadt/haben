@@ -191,6 +191,11 @@ export function formatQuantity(quantity: Millis): string {
   return quantityFormat.format(quantity / 1000);
 }
 
+/** Menge mit Einheit für die Oberfläche, etwa „1,5 Std.“; das feste Leerzeichen hält beides in einer Zeile */
+export function formatQuantityWithUnit(quantity: Millis, unit: string): string {
+  return `${formatQuantity(quantity)}\u00a0${unit}`;
+}
+
 export function formatRate(rate: BasisPoints): string {
   return `${rate / 100} %`;
 }

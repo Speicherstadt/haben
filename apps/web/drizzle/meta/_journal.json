@@ -3400,8 +3400,15 @@
     {
       "idx": 485,
       "version": "7",
-      "when": 1797246460325,
-      "tag": "0485_dauerbelege_ohne_kopfkategorie",
+      "when": 1797257735827,
+      "tag": "0485_lieferschein_check_namen",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
       "breakpoints": true
     }
   ]
