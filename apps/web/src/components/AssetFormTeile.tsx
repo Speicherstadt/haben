@@ -109,6 +109,10 @@ export function AssetOpening({ v, set, locked, error }: TeilProps & { locked: bo
   );
 }
 
+const VERKAUF_HINWEIS = "Bis zum Abgangsmonat wird abgeschrieben, der Rest geht als Restbuchwert in die Ausgaben. Einen Verkauf stellst du als Rechnung.";
+const ENTNAHME_HINWEIS =
+  "Bis zum Abgangsmonat wird abgeschrieben. Der Entnahmewert zählt in der EÜR als Einnahme, der Restbuchwert als Ausgabe; gebucht wird mit der AfA des Jahres.";
+
 /**
  * Abgang mit Datum und, im Einzelunternehmen, der Art (#1970): Bei einer Entnahme Entnahmewert und Vorsteuer beim Kauf.
  * `locked`: Die AfA des Abgangsjahres ist gebucht.
@@ -121,12 +125,12 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
       <h3 id="asset-disposal">Abgang</h3>
       <fieldset className="stack fieldset-plain" disabled={locked}>
         <div className="form-row cols-2">
-          <Field label="Abgang (Verkauf, Entnahme, Verschrottung)" describedBy="disposal-hint">
+          <Field label="Abgang (Verkauf, Entnahme, Verschrottung)" describedBy={kindShown ? "disposal-hint" : "disposal-date-hint"}>
             {(control) => <DatumFeld {...control} value={v.disposalDate} onChange={(wert) => set({ disposalDate: wert })} disabled={locked} />}
           </Field>
         </div>
         {kindShown && (
-          <FieldGroup label="Art des Abgangs">
+          <FieldGroup label="Art des Abgangs" describedBy="disposal-hint">
             <label className="checkbox">
               <input type="radio" name="disposal-kind" checked={v.disposalKind === "abgang"} onChange={() => set({ disposalKind: "abgang" })} />
               Verkauf oder Verschrottung
@@ -165,11 +169,14 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
             </div>
           </>
         )}
-        <p id="disposal-hint" className="field-hint">
-          {entnahme
-            ? "Bis zum Abgangsmonat wird abgeschrieben. Der Entnahmewert zählt in der EÜR als Einnahme, der Restbuchwert als Ausgabe; gebucht wird mit der AfA des Jahres."
-            : "Bis zum Abgangsmonat wird abgeschrieben, der Rest geht als Restbuchwert in die Ausgaben. Einen Verkauf stellst du als Rechnung."}
-        </p>
+        {!kindShown && (
+          <p id="disposal-date-hint" className="field-hint">
+            {VERKAUF_HINWEIS}
+          </p>
+        )}
+        <div id="disposal-hint" className="field-hint" aria-live="polite">
+          {kindShown && (entnahme ? ENTNAHME_HINWEIS : VERKAUF_HINWEIS)}
+        </div>
       </fieldset>
     </section>
   );

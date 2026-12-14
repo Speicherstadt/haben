@@ -1,9 +1,10 @@
-import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation } from "@haben/core";
+import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation, type EuerWithdrawals } from "@haben/core";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { canBookYear, listAssets, scheduleOf } from "./assets.ts";
+import { withdrawalForYear } from "./asset-entnahme.ts";
+import { bookedPrivateUse, canBookYear, kleinunternehmerInYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
-import { pendingLeasedVehicles } from "./leased-vehicles.ts";
+import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 
 /** Abschreibungen eines Jahres für die EÜR, aus dem Plan (gebucht oder nicht) */
 export async function depreciationForEuer(year: number, q: Db | Tx = db): Promise<EuerDepreciation> {
@@ -31,6 +32,47 @@ export async function depreciationForEuer(year: number, q: Db | Tx = db): Promis
     result.restbuchwert += row.disposal;
   }
   return result;
+}
+
+/**
+ * Private Kfz-Nutzung und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf; die Privatnutzung
+ * schon gebuchter Anlagen wie gebucht, damit EÜR und Abgleich zum Journal passen
+ */
+export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
+  const assets = await q.select().from(schema.assets);
+  // Gemietete und geleaste Fahrzeuge (#3085) zählen wie ein Firmenwagen im Anlagenverzeichnis
+  const fahrzeuge = await vehicleWithdrawalsForEuer(year, q);
+  const result: EuerWithdrawals = { privateKfz: fahrzeuge.privateKfz, anlagenabgang: 0, ustEntnahmen: fahrzeuge.ustEntnahmen };
+  const kleinunternehmer = await kleinunternehmerInYear(year, q);
+  const gebucht = await bookedPrivateUse(year, q);
+  for (const asset of assets) {
+    const use = privateUseAsBooked(privateUseForYear(asset, year, kleinunternehmer), gebucht.get(asset.id));
+    const withdrawal = withdrawalForYear(asset, year, kleinunternehmer);
+    result.privateKfz += use?.withdrawal ?? 0;
+    result.anlagenabgang += withdrawal?.value ?? 0;
+    result.ustEntnahmen += (use?.vat ?? 0) + (withdrawal?.umsatz.vat ?? 0);
+  }
+  return result;
+}
+
+/** Private Kfz-Nutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug */
+export async function privateUseForMonth(year: number, month: number, q: Db | Tx = db) {
+  const assets = await q.select().from(schema.assets);
+  const kleinunternehmer = await kleinunternehmerInYear(year, q);
+  return assets.flatMap((asset) => {
+    const use = privateUseForYear(asset, year, kleinunternehmer);
+    const index = use?.months.indexOf(month) ?? -1;
+    const used = index >= 0 ? use!.byMonth[index]! : null;
+    if (!used || used.vatBase === 0) return [];
+    return [
+      {
+        assetId: asset.id,
+        name: asset.name,
+        base: used.vatBase,
+        tax: used.vat,
+      },
+    ];
+  });
 }
 
 /** Jahre mit noch nicht gebuchter AfA, die sich schon buchen lassen (Vorjahr, im Dezember auch das laufende) */

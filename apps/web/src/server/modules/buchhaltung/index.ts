@@ -14,9 +14,7 @@ export {
   deleteAsset,
   getAsset,
   listAssets,
-  privateUseForMonth,
   updateAsset,
-  withdrawalsForEuer,
 } from "./assets.ts";
 export {
   depreciationForEuer,
@@ -24,6 +22,8 @@ export {
   iabAnlagenUeberleitungen,
   offeneAfa,
   pendingDepreciation,
+  privateUseForMonth,
+  withdrawalsForEuer,
 } from "./assets-auswertung.ts";
 export { leasedVehicleInputSchema } from "./leased-vehicle-schema.ts";
 export {

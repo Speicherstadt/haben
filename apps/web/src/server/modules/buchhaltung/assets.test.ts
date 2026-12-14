@@ -247,7 +247,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
 
     const euer = await reports.euerForYear(2026);
     const amount = (key: string) => euer.einnahmen.find((l) => l.key === key)?.amount ?? 0;
-    expect(amount("privateKfz")).toBe(12 * 14_725);
+    expect(amount("privateKfz")).toBe(12 * 14_700);
     expect(amount("ustEntnahmen")).toBe(12 * 8_953);
 
     await assets.bookDepreciation(actor, 2026, "2026-12-05");
@@ -255,10 +255,51 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
       from journal_entries e join journal_lines l on l.entry_id = e.id where e.source_id = ${car.id} and e.description like 'Privatnutzung%'`;
     expect(sums).toMatchObject({ vat: 12 * 8_953 });
     const [row] = await sql`select private_use, private_use_vat from asset_depreciations where asset_id = ${car.id}`;
-    expect(row).toMatchObject({ private_use: 12 * 14_725, private_use_vat: 12 * 8_953 });
+    expect(row).toMatchObject({ private_use: 12 * 14_700, private_use_vat: 12 * 8_953 });
     await expect(
       assets.updateAsset(actor, car.id, { name: "Tesla", privateUse: { listPrice: 5_000_000, drive: "elektro", rate: 25, vat: true } }),
     ).rejects.toThrow("Privatnutzung");
+  });
+
+  it("Gebuchtes Jahr behält die gebuchte Privatnutzung, auch wenn Haben sie heute anders rechnet (#3123)", async () => {
+    const auswertung = await import("./assets-auswertung.ts");
+    const { euerAbgleich } = await import("../auswertungen/abgleich.ts");
+    const car = await assets.createAsset(actor, {
+      ...takeover,
+      name: "Tesla Model Y",
+      privateUse: { listPrice: 5_890_000, drive: "elektro", rate: 25, vat: true },
+    });
+    await assets.bookDepreciation(actor, 2026, "2026-12-05");
+    // Altbestand: vor #3123 mit 0,25 % von 58.900 € gebucht, je Monat 0,25 € mehr; dazu 1 € mehr Umsatzsteuer, damit auch die
+    // gebuchte Steuer gilt und nicht die heutige Rechnung. Sperren und Siegel ließen das sonst nicht zu
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update asset_depreciations set private_use = private_use + 12 * 25, private_use_vat = private_use_vat + 12 * 100
+        where asset_id = ${car.id}`;
+      for (const [account, column, mehr] of [
+        ["8921", "credit", 25],
+        ["1776", "credit", 100],
+        ["1800", "debit", 125],
+      ] as const) {
+        const updated = await tx`update journal_lines l set ${tx(column)} = l.${tx(column)} + ${mehr} from journal_entries e
+          where e.id = l.entry_id and e.source_id = ${car.id} and e.description like 'Privatnutzung%' and l.account = ${account}`;
+        expect(updated.count).toBe(12);
+      }
+    });
+
+    expect(await auswertung.withdrawalsForEuer(2026)).toMatchObject({ privateKfz: 12 * 14_725, ustEntnahmen: 12 * 9_053 });
+    expect((await assets.listAssets(2026)).find((a) => a.id === car.id)?.privateUseYear).toMatchObject({ withdrawal: 12 * 14_725, vat: 12 * 9_053 });
+    const { zeilen } = await euerAbgleich(2026);
+    expect(zeilen.find((z) => z.posten === "Private Kfz-Nutzung")).toMatchObject({ journal: 12 * 14_725, quelle: 12 * 14_725 });
+    expect(zeilen.find((z) => z.posten === "Umsatzsteuer auf die private Kfz-Nutzung")).toMatchObject({ journal: 12 * 9_053, quelle: 12 * 9_053 });
+    // Mit einer noch offenen Anlage rechnet die EÜR aus dem Anlagenverzeichnis, die gebuchte zählt weiter wie gebucht
+    await assets.createAsset(actor, { ...takeover, name: "Schreibtisch", kind: "buero" });
+    expect((await assets.listAssets(2026)).filter((a) => a.pending).map((a) => a.name)).toEqual(["Schreibtisch"]);
+    const euer = await reports.euerForYear(2026);
+    const amount = (key: string) => euer.einnahmen.find((l) => l.key === key)?.amount ?? 0;
+    expect([amount("privateKfz"), amount("ustEntnahmen")]).toEqual([12 * 14_725, 12 * 9_053]);
+    // Das nächste Jahr ist offen und rechnet richtig
+    expect(await auswertung.withdrawalsForEuer(2027)).toMatchObject({ privateKfz: 12 * 14_700, ustEntnahmen: 12 * 8_953 });
   });
 
   it("Privatnutzung nur bei Fahrzeugen, Kleinunternehmer ohne Umsatzsteuer", async () => {

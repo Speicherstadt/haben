@@ -21,6 +21,7 @@ export interface FieldControlProps {
  * describedBy nennt Hinweise, die außerhalb stehen, etwa einen gemeinsamen für zwei Felder. announceError liest einen
  * Fehler sofort vor, wenn er erst nach einer Aktion erscheint und der Fokus bleibt, etwa eine Antwort des Servers; beim
  * Tippen wäre das zu viel. Fehler aus useSubmitCheck brauchen es nicht: Der Fokus geht ins Feld und liest sie mit.
+ * Mit announceError="polite" steht die Live-Region schon vor einer Auswahl bereit, die den Fehler ändern kann.
  * announceHint sagt einen Hinweis an, der die Folge einer Auswahl oder einer Änderung an einem anderen Feld nennt und
  * erst danach erscheint oder wechselt; nicht für Hinweise, die beim Tippen im Feld mitlaufen (DESIGN.md › Felder).
  * className und style gehören an die Hülle, etwa für `gridColumn`. hideLabel nimmt den Feldnamen aus dem Bild, er
@@ -50,7 +51,7 @@ export function Field({
   hint?: ReactNode;
   error?: ReactNode;
   describedBy?: string | undefined;
-  announceError?: boolean;
+  announceError?: boolean | "polite";
   announceHint?: boolean;
   hideLabel?: boolean;
   className?: string;
@@ -101,17 +102,23 @@ export function fieldNotes(
     describedBy,
     announceError,
     announceHint,
-  }: { hint: ReactNode; error: ReactNode; describedBy: string | undefined; announceError: boolean; announceHint: boolean },
+  }: { hint: ReactNode; error: ReactNode; describedBy: string | undefined; announceError: boolean | "polite"; announceHint: boolean },
 ) {
   const hintId = hint ? `${id}-hint` : undefined;
+  const polite = announceError === "polite";
   const errorId = error ? `${id}-error` : undefined;
   return {
     describedBy: [errorId, describedBy, hintId].filter(Boolean).join(" ") || undefined,
     invalid: errorId ? (true as const) : undefined,
     elements: (
       <>
-        {errorId && (
-          <span id={errorId} className="field-error" role={announceError ? "alert" : undefined}>
+        {(errorId || polite) && (
+          <span
+            id={`${id}-error`}
+            className={errorId ? "field-error" : undefined}
+            role={announceError === true ? "alert" : undefined}
+            aria-live={polite ? "polite" : undefined}
+          >
             {error}
           </span>
         )}
