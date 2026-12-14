@@ -66,6 +66,23 @@ describe("Suche nach „{“", () => {
   it("findet nichts zu Unbekanntem", () => {
     expect(filterPlaceholders(GRUPPEN, "foo")).toEqual([]);
   });
+
+  it("lässt die Gruppe weg, wenn das Feld nur eine hat", () => {
+    const zeitraum: PlaceholderGroup[] = [
+      {
+        label: "Zeitraum",
+        items: [
+          { key: "zeitraum", label: "Zeitraum" },
+          { key: "monat", label: "Monat" },
+        ],
+      },
+    ];
+    const hits = filterPlaceholders(zeitraum, "");
+    expect(hits.map((h) => h.key)).toEqual(["zeitraum", "monat"]);
+    for (const hit of hits) expect(hit.group).toBeUndefined();
+    // Eine leere zweite Gruppe zählt nicht
+    expect(filterPlaceholders([...zeitraum, { label: "Leer", items: [] }], "")[0]!.group).toBeUndefined();
+  });
 });
 
 describe("Klammer vor der Schreibmarke", () => {

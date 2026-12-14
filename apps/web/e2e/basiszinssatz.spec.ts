@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { HANDY, kopfUnterkante } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { aufgeklappt, gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Einstellungen → Firma: Knopf „Bei der Bundesbank abrufen“, Prüfung von Basiszinssatz und Privatanteilen, Grenze der Gebühren (docs/einrichtung.md), abweichende Postanschrift (#923), Zahlungssatz (#1211). Die echte Bundesbank fragt hier
@@ -81,7 +81,7 @@ async function lookUp(page: Page, body: string) {
 async function aufklappen(page: Page, titel: string) {
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: titel, exact: true }) });
   if (!(await abschnitt.evaluate((d) => (d as HTMLDetailsElement).open))) await abschnitt.locator("summary").click();
-  await expect(abschnitt).toHaveAttribute("open", "");
+  await aufgeklappt(abschnitt);
   return abschnitt;
 }
 

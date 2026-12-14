@@ -1,12 +1,10 @@
-import { discountedLineAmount, formatCurrency, ITEM_NUMBER_MAX } from "@haben/core";
-import { type ReactNode, useState } from "react";
+import { discountedLineAmount, formatCurrency } from "@haben/core";
+import type { ReactNode } from "react";
 import { articleTexts, type LineState, nullPosition, type PositionsFeld, positionsSchluessel, sameText } from "../lib/editor-lines.ts";
-import { unitOptions } from "../lib/units.ts";
 import { canRemoveLine, KindTag, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
 import { LineArbeitskosten } from "./ArbeitskostenField.tsx";
-import { ArticleCombobox } from "./ArticleCombobox.tsx";
-import { AddDescription, LineDescription } from "./LineDescription.tsx";
-import { ComboField } from "./ComboField.tsx";
+import { LineDetailField } from "./LineDescription.tsx";
+import { ItemNumberField, LineNameField, QuantityUnitField } from "./LineFields.tsx";
 import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
@@ -43,11 +41,6 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
   const { editor, line, index, nummer, griff } = props;
   const { editable, quote, updateLine } = editor;
   const zelle = zellenFehler(editor, line);
-  // Eine leere Beschreibung steht als Knopf da (#358). Einmal gezeigt, bleibt das Feld, auch wieder geleert: Jede Eingabe
-  // hält es offen, sonst verschwände ein vorbelegtes Feld (Artikel, gespeicherter Entwurf) unter dem Fokus
-  const [offen, setOffen] = useState(false);
-  const oeffnen = () => setOffen(true);
-  const zeigt = line.detail !== "" || offen;
   return (
     <div className={quote && line.kind ? `line-row with-discount line-${line.kind}` : "line-row with-discount"} data-line-key={line.key}>
       {/* Griff und Nummer (wie die Spalte „Pos.“ auf dem Blatt: 3, im Angebot 1a, gegliedert 2.1, #2259) vorn, ⋯ und Mülleimer
@@ -62,59 +55,65 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
       <div className="line-main">
         {/* Beschreibung und ihr Knopf stehen unter der Bezeichnung, bündig mit deren Feld */}
         <LineTitle editor={editor} line={line} nummer={nummer} fehler={zelle("bezeichnung")}>
-          {zeigt && (
-            <LineDescription
-              nummer={nummer}
-              value={line.detail}
-              fokus={offen && line.detail === ""}
-              onChange={(detail) => {
-                oeffnen();
-                updateLine(line.key, { detail });
-              }}
-            />
-          )}
-          {editable && !zeigt && (
-            <div className="line-add">
-              <AddDescription nummer={nummer} onClick={oeffnen} />
-            </div>
-          )}
+          <LineDetailField lineNumber={nummer} value={line.detail} editable={editable} onChange={(detail) => updateLine(line.key, { detail })} />
         </LineTitle>
       </div>
-      <LineZahlen {...props} zelle={zelle} />
+      <LineZahlen
+        line={line}
+        nummer={nummer}
+        parsed={editor.parsed[index]!}
+        zelle={zelle}
+        units={editor.units}
+        amountLabel={editor.amountLabel}
+        currencyCode={editor.currencyCode}
+        grossPrices={editor.grossPrices}
+        fixedRate={editor.fixedRate}
+        mitRabatt
+        update={(patch) => updateLine(line.key, patch)}
+      />
       {nullPosition(editor.parsed[index]!) && <ZeroHint lineKey={line.key} />}
     </div>
   );
 }
 
 /** Zahlen der Position, jede mit ihrem Namen darüber: Menge mit Einheit, Einzelpreis, USt, Rabatt, Betrag */
-function LineZahlen(props: { editor: InvoiceEditorModel; line: LineState; index: number; nummer: string; zelle: ReturnType<typeof zellenFehler> }) {
-  const { editor, line, index, nummer, zelle } = props;
-  const { amountLabel, currencyCode, fixedRate, grossPrices, parsed, units, updateLine } = editor;
-  const p = parsed[index]!;
+export function LineZahlen({
+  line,
+  nummer,
+  parsed: p,
+  zelle,
+  units,
+  amountLabel,
+  currencyCode,
+  grossPrices,
+  fixedRate,
+  mitRabatt,
+  update,
+}: {
+  line: LineState;
+  nummer: string;
+  parsed: Parameters<typeof discountedLineAmount>[0] & { valid: boolean };
+  zelle: (feld: PositionsFeld) => string | undefined;
+  units: readonly string[];
+  amountLabel: string;
+  currencyCode: string;
+  grossPrices: boolean;
+  fixedRate: LineState["taxRate"] | null;
+  mitRabatt: boolean;
+  update: (patch: Partial<LineState>) => void;
+}) {
   return (
-    <div className="line-zahlen">
-      {/* Der Name „Menge“ gehört zum Feld Menge; die Einheit daneben benennt ihr aria-label */}
-      <Field className="line-cell" label="Menge" error={zelle("menge")}>
-        {(control) => (
-          <ComboField name={`Menge und Einheit Position ${nummer}`}>
-            <input
-              {...control}
-              className="num"
-              inputMode="decimal"
-              aria-label={`Menge Position ${nummer}`}
-              value={line.quantity}
-              onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
-            />
-            {/* Zweites Feld im Rahmen von „Menge“ (ComboField), sein Name nennt es; `Select` wie jede feste Liste (DESIGN.md) */}
-            <Select
-              label={`Einheit Position ${nummer}`}
-              value={line.unit}
-              options={unitOptions(units, line.unit).map((unit) => ({ value: unit, label: unit }))}
-              onChange={(unit) => updateLine(line.key, { unit })}
-            />
-          </ComboField>
-        )}
-      </Field>
+    <div className={mitRabatt ? "line-zahlen" : "line-zahlen line-zahlen-ohne-rabatt"}>
+      <QuantityUnitField
+        cell
+        lineNumber={nummer}
+        quantity={line.quantity}
+        unit={line.unit}
+        units={units}
+        error={zelle("menge")}
+        onQuantity={(quantity) => update({ quantity })}
+        onUnit={(unit) => update({ unit })}
+      />
       {/* Am Handy der kurze Name, damit er nicht umbricht und das Feld tiefer setzt */}
       <Field
         className="line-cell"
@@ -137,7 +136,7 @@ function LineZahlen(props: { editor: InvoiceEditorModel; line: LineState; index:
               aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in ${currencyCode === "EUR" ? "Euro" : currencyCode}`}
               value={line.unitPrice}
               placeholder="0,00"
-              onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })}
+              onChange={(e) => update({ unitPrice: e.target.value })}
             />
           </span>
         )}
@@ -147,28 +146,30 @@ function LineZahlen(props: { editor: InvoiceEditorModel; line: LineState; index:
           <Select
             {...control}
             label={`Steuersatz Position ${nummer}`}
-            value={String(line.taxRate)}
+            value={String(fixedRate ?? line.taxRate)}
             options={STEUERSAETZE}
             disabled={fixedRate !== null}
-            onChange={(rate) => updateLine(line.key, { taxRate: Number(rate) as 1900 | 700 | 0 })}
+            onChange={(rate) => update({ taxRate: Number(rate) as 1900 | 700 | 0 })}
           />
         )}
       </Field>
       {/* Immer da statt hinter „Rabatt hinzufügen“: Die Spalte steht so in jeder Position gleich. Der Platzhalter nennt
           beide Formen, weil eine Zahl ohne „%“ als Betrag gilt */}
-      <Field className="line-cell" label="Rabatt" error={zelle("rabatt")}>
-        {(control) => (
-          <input
-            {...control}
-            className="num"
-            value={line.discount}
-            placeholder="5 % / 30 €"
-            autoComplete="off"
-            aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
-            onChange={(e) => updateLine(line.key, { discount: e.target.value })}
-          />
-        )}
-      </Field>
+      {mitRabatt && (
+        <Field className="line-cell" label="Rabatt" error={zelle("rabatt")}>
+          {(control) => (
+            <input
+              {...control}
+              className="num"
+              value={line.discount}
+              placeholder="5 % / 30 €"
+              autoComplete="off"
+              aria-label={`Rabatt Position ${nummer}, Prozent oder Betrag`}
+              onChange={(e) => update({ discount: e.target.value })}
+            />
+          )}
+        </Field>
+      )}
       {/* Der Betrag steht, sobald Menge und Preis da sind; gedämpft, solange die Position unvollständig ist und nicht mitzählt */}
       <LineAmount label={amountLabel} offen={!p.valid}>
         {formatCurrency(discountedLineAmount(p), currencyCode)}
@@ -197,35 +198,17 @@ function LineTitle({
   return (
     <div className={arbeitskostenAusweisen ? "line-title with-kind" : "line-title"}>
       {/* Wie die Zahlen mit ihrem Namen darüber, wie im Beleg (#355) */}
-      <Field className="line-cell" label="Art.-Nr.">
-        {(control) => (
-          <input
-            {...control}
-            className="line-item"
-            aria-label={`Artikelnummer Position ${nummer} (optional)`}
-            value={line.itemNumber}
-            maxLength={ITEM_NUMBER_MAX}
-            autoComplete="off"
-            onChange={(e) => updateLine(line.key, { itemNumber: e.target.value })}
-          />
-        )}
-      </Field>
-      <Field className="line-cell" label="Bezeichnung" error={fehler}>
-        {(control) => (
-          <ArticleCombobox
-            id={control.id}
-            label={`Bezeichnung Position ${nummer}`}
-            placeholder={`Position ${nummer}`}
-            value={line.description}
-            articles={articles}
-            invalid={control["aria-invalid"] === true}
-            describedBy={control["aria-describedby"]}
-            onInput={(description) => updateLine(line.key, { description })}
-            onPick={(article) => pickArticle(line.key, article)}
-            onCreate={(description) => openNewArticle(line, description)}
-          />
-        )}
-      </Field>
+      <ItemNumberField cell lineNumber={nummer} value={line.itemNumber} onChange={(itemNumber) => updateLine(line.key, { itemNumber })} />
+      <LineNameField
+        cell
+        lineNumber={nummer}
+        value={line.description}
+        error={fehler}
+        articles={articles}
+        onInput={(description) => updateLine(line.key, { description })}
+        onPick={(article) => pickArticle(line.key, article)}
+        onCreate={(description) => openNewArticle(line, description)}
+      />
       {arbeitskostenAusweisen && (
         <Field className="line-cell" label="§ 35a EStG">
           {(control) => (

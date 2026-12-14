@@ -1,6 +1,6 @@
 import { isNotNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { listContacts, type ContactRole } from "./contacts.ts";
+import { type Contact, type ContactRole, listContacts } from "./contacts.ts";
 
 /** Ein Kontakt zur Auswahl in einem Formular (ContactCombobox): mit der Nummer der Rolle, Kunden- oder Lieferantennummer */
 export interface ContactChoice {
@@ -9,6 +9,7 @@ export interface ContactChoice {
   ort: string;
   nummer: string | null;
   ustId: string;
+  language?: "de" | "en" | undefined;
   isCustomer: boolean;
   isSupplier: boolean;
   /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
@@ -60,6 +61,18 @@ export async function contactsLastUsed(role: ContactRole): Promise<Map<string, s
  * als Nummer gilt.
  */
 export async function listContactChoices(role: ContactRole): Promise<ContactChoice[]> {
+  return choices(role, () => ({}));
+}
+
+/**
+ * Kunden zur Auswahl im freien Lieferschein (#390), dazu Land und gespeicherte Lieferanschriften (#913) aus derselben
+ * Abfrage: auch für einen gewählten Kontakt, der kein Kunde mehr ist; sonst fehlten sie im Editor, nicht aber im PDF
+ */
+export async function listCustomerChoicesWithDelivery() {
+  return choices("kunde", (c) => ({ land: c.land, lieferanschriften: c.lieferanschriften }));
+}
+
+async function choices<T extends object>(role: ContactRole, extra: (contact: Contact) => T): Promise<(ContactChoice & T)[]> {
   const [contacts, lastUsed] = await Promise.all([listContacts(false, role === "lieferant" ? "lieferant" : undefined), contactsLastUsed(role)]);
   return contacts.map((c) => ({
     id: c.id,
@@ -67,8 +80,10 @@ export async function listContactChoices(role: ContactRole): Promise<ContactChoi
     ort: c.ort,
     nummer: role === "lieferant" ? c.lieferantennummer : c.kundennummer,
     ustId: c.ustId,
+    language: c.language,
     isCustomer: c.isCustomer,
     isSupplier: c.isSupplier,
     lastUsed: lastUsed.get(c.id) ?? null,
+    ...extra(c),
   }));
 }

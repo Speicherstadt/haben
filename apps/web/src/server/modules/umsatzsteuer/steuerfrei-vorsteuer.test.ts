@@ -17,7 +17,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerfrei mit Vorsteuerabzug (Postgres)", ()
   let invoices: typeof import("../rechnungen/index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
-  let annual: typeof import("../jahreserklaerung/annual.ts");
+  let ustErklaerung: typeof import("../jahreserklaerung/ust-erklaerung.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -27,7 +27,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerfrei mit Vorsteuerabzug (Postgres)", ()
     invoices = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
-    annual = await import("../jahreserklaerung/annual.ts");
+    ustErklaerung = await import("../jahreserklaerung/ust-erklaerung.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -92,7 +92,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerfrei mit Vorsteuerabzug (Postgres)", ()
         for (const zeile of abgleichSep.zeilen) expect(Math.abs(zeile.journal - zeile.quelle), zeile.posten).toBe(0);
 
         // Jahreserklärung: eigene Zeile „Umsätze nach § 4 Nr. 2 UStG“, nicht bei den Ausfuhrlieferungen
-        const jahr = await annual.ustYear(2026);
+        const jahr = await ustErklaerung.ustYear(2026);
         expect(jahr.figures).toMatchObject({ kz43: 1_200_000, kz43Nr2bis7: 1_200_000, kz43Nr2bis7Vorschrift: "4 Nr. 2" });
       }, 60_000);
     }

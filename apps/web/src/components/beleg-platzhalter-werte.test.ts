@@ -21,6 +21,8 @@ const editor = (language: "de" | "en", kind: "rechnung" | "angebot" = "rechnung"
     previewGross: 119_000,
     currencyCode: "EUR",
     contact: { name: "Musterhof Ltd" },
+    contactPersons: [{ id: "p1", name: "Mara Beispiel" }],
+    contactPersonId: "p1",
     bankverbindungen: [],
     bankverbindungId: "",
   }) as unknown as InvoiceEditorModel;
@@ -32,6 +34,7 @@ describe("belegPlatzhalter", () => {
     const t = texts("en", "EUR");
     expect(werte(editor("en"))).toMatchObject({
       art: t.titles.rechnung,
+      ansprechpartner: "Mara Beispiel",
       datum: t.date("2026-11-02"),
       faellig: t.date("2026-11-16"),
       betrag: t.money(119_000),
