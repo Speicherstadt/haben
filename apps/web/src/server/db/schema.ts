@@ -2831,13 +2831,12 @@ export const recurringDocuments = pgTable(
     supplierContactId: uuid("supplier_contact_id").references(() => contacts.id),
     /** Vertrags- oder Kundennummer; steht als Rechnungsnummer an jedem Beleg (Verwendungszweck, Bankabgleich) */
     reference: text("reference").notNull().default(""),
-    category: text("category").notNull(),
     payment: text("payment", { enum: ["bank", "privat", "kasse"] })
       .notNull()
       .default("bank"),
     /**
-     * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu Kategorie und Beschreibung. Ohne Kategorie
-     * gilt die Kategorie der Vorlage.
+     * Positionen der Vorlage (#1975): Satz, Netto und Steuer je Zeile, dazu Kategorie und Beschreibung. Eine Kategorie der
+     * ganzen Vorlage gibt es seit #355 nicht mehr; die Migration hat sie in die Zeilen ohne eigene geschrieben.
      */
     amounts: jsonb("amounts").$type<DauerbelegBetrag[]>().notNull(),
     /** Das Dokument weist die Umsatzsteuer gesondert aus (Dauerrechnung, Vertrag mit Steuerbetrag); sonst keine Vorsteuer */

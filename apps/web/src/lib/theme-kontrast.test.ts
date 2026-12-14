@@ -293,14 +293,15 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
 
   it("die Regeln der getönten Flächen mischen mit denselben Anteilen wie der Test", () => {
     expect(block(":root")["--control-border-flaeche"]).toBe(`color-mix(in srgb, var(--ink) ${RAHMEN_AUF_FLAECHE * 100}%, var(--control-border))`);
-    // „davon privat nach Fläche“ im Belegeditor (#2721) und die Fläche im Dauerbeleg
-    for (const regel of [".position-flaeche > .flaeche-block", ".dauerbeleg-flaeche > .flaeche-block"]) {
-      const flaeche = block(regel);
-      expect(flaeche.background, regel).toBe(`color-mix(in srgb, var(--ink) ${FLAECHE_POSITION * 100}%, var(--surface))`);
-      expect(flaeche["--control-border"], regel).toBe("var(--control-border-flaeche)");
-    }
-    // Die Entnahme nur zum Lesen mit dem blassen Rahmen eines gesperrten Felds, nicht wie ein Feld zum Eintippen
-    expect(block(".flaeche-entnahme > input[readonly]")["border-color"]).toBe("var(--line)");
+    // „davon privat nach Fläche“ im Belegeditor (#2721) und die Fläche im Dauerbeleg: eine Regel für beide (#355)
+    const regel = ":is(.position-flaeche, .dauerbeleg-flaeche-rahmen) > .flaeche-block";
+    const flaeche = block(regel);
+    expect(flaeche.background, regel).toBe(`color-mix(in srgb, var(--ink) ${FLAECHE_POSITION * 100}%, var(--surface))`);
+    expect(flaeche["--control-border"], regel).toBe("var(--control-border-flaeche)");
+    // Die Entnahme nur zum Lesen mit dem blassen Rahmen eines gesperrten Felds, nicht wie ein Feld zum Eintippen; ebenso ein
+    // Wert, den das Formular festlegt (Satz 0 % im Dauerbeleg ohne Steuerausweis)
+    expect(block(".flaeche-entnahme input[readonly]")["border-color"]).toBe("var(--line)");
+    expect(block(".feld-lesen > input[readonly]")["border-color"]).toBe("var(--line)");
   });
 
   // Die Regeln der Felder nehmen den Token wirklich, nicht --line-strong oder --line

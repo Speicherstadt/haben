@@ -1,5 +1,5 @@
 {
-  "id": "f19192a2-ceb4-46c3-8e05-a74ea4809805",
+  "id": "46b4fe19-c293-4899-b7f9-e5cf20f4c741",
   "prevId": "40c4872d-4e43-4105-ade6-b72d25c9dc1e",
   "version": "7",
   "dialect": "postgresql",
@@ -2418,9 +2418,9 @@
           "name": "assets_cost_positive",
           "value": "\"assets\".\"cost\" > 0"
         },
-        "assets_private_use_vehicle": {
-          "name": "assets_private_use_vehicle",
-          "value": "\"assets\".\"private_use\" is null or (\"assets\".\"kind\" = 'kfz' and \"assets\".\"private_use\"->>'vehicle' is null) or (\"assets\".\"kind\" = 'transport' and \"assets\".\"private_use\"->>'vehicle' is not distinct from 'fahrrad')"
+        "assets_private_use_car": {
+          "name": "assets_private_use_car",
+          "value": "\"assets\".\"private_use\" is null or \"assets\".\"kind\" = 'kfz'"
         },
         "assets_withdrawal_disposal": {
           "name": "assets_withdrawal_disposal",
@@ -20464,12 +20464,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "payment": {
           "name": "payment",
