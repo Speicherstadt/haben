@@ -21,6 +21,16 @@ export const SECRET_DATEI_VARIABLEN = [
   "EBAY_DELETION_TOKEN",
 ] as const;
 
+/** Inhalt ohne Zeilenumbruch am Ende; ein Fehler nennt Variable, Pfad und Fehlercode, nie den Inhalt */
+function dateiLesen(name: string, pfad: string, lesen: (pfad: string) => string): string {
+  try {
+    return lesen(pfad).replace(/\r?\n$/, "");
+  } catch (fehler) {
+    const code = (fehler as NodeJS.ErrnoException).code;
+    throw new Error(`${name}_FILE: ${pfad} lässt sich nicht lesen${code ? ` (${code})` : ""}.`);
+  }
+}
+
 /**
  * Liest für jede Variable aus `namen` mit gesetztem `<NAME>_FILE` die Datei in `<NAME>`. Ein Zeilenumbruch am Ende fällt
  * weg (`echo … > datei`). Fehler nennen Variable und Pfad, nie den Inhalt. Steht in `<NAME>` schon ein anderer Wert,
@@ -41,13 +51,7 @@ export function secretsAusDateien({
   for (const name of namen) {
     const pfad = umgebung[`${name}_FILE`];
     if (!pfad) continue;
-    let wert: string;
-    try {
-      wert = lesen(pfad).replace(/\r?\n$/, "");
-    } catch (fehler) {
-      const code = (fehler as NodeJS.ErrnoException).code;
-      throw new Error(`${name}_FILE: ${pfad} lässt sich nicht lesen${code ? ` (${code})` : ""}.`);
-    }
+    const wert = dateiLesen(name, pfad, lesen);
     if (!wert) throw new Error(`${name}_FILE: ${pfad} ist leer.`);
     if (umgebung[name] && umgebung[name] !== wert) throw new Error(`${name} und ${name}_FILE sind beide gesetzt; nur eines davon angeben.`);
     umgebung[name] = wert;
