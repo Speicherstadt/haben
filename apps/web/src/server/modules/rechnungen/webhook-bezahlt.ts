@@ -24,8 +24,8 @@ export async function bezahltMelden(): Promise<number> {
       .onConflictDoNothing()
       .returning({ invoiceId: schema.webhookBezahlt.invoiceId });
     // Nacheinander: alle Meldungen laufen in derselben Transaktion
-    let gemeldet = 0;
-    for (const { invoiceId } of neu) if ((await melden(tx, "rechnung.bezahlt", invoiceId)) > 0) gemeldet++;
-    return gemeldet;
+    const zustellungen: number[] = [];
+    for (const { invoiceId } of neu) zustellungen.push(await melden(tx, "rechnung.bezahlt", invoiceId));
+    return zustellungen.filter((n) => n > 0).length;
   });
 }
