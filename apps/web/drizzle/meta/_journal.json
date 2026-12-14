@@ -3393,15 +3393,22 @@
     {
       "idx": 484,
       "version": "7",
-      "when": 1797242526772,
-      "tag": "0484_kleinunternehmer_changes",
+      "when": 1797239564974,
+      "tag": "0484_lieferschein_aus_rechnung",
       "breakpoints": true
     },
     {
       "idx": 485,
       "version": "7",
-      "when": 1797242530234,
-      "tag": "0485_kleinunternehmer_changes_trigger",
+      "when": 1797244716739,
+      "tag": "0485_kleinunternehmer_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797244719715,
+      "tag": "0486_kleinunternehmer_changes_trigger",
       "breakpoints": true
     }
   ]
