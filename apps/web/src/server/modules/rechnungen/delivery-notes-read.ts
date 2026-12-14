@@ -1,12 +1,12 @@
 import { deliveryRemainder, overDeliveries } from "@haben/core";
 import { buildDeliveryNoteDraftPdf } from "@haben/dokumente";
-import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { byReference, deliveredByConfirmation, draftContent, orderState, withDetail } from "./delivery-notes.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
 import { enthaelt, stornoUndErsatz } from "./delivery-notes-list.ts";
-import { invoicedByPosition } from "./confirmation-invoice.ts";
+import { invoicedByPosition, invoicesOfConfirmation } from "./confirmation-invoice.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -341,22 +341,10 @@ export async function confirmationDeliveryState(confirmationId: string) {
   ]);
   const inDrafts = new Map<number, number>();
   for (const { lines } of draftRows) for (const line of lines) inDrafts.set(line.position, (inDrafts.get(line.position) ?? 0) + line.quantity);
-  const inv = schema.invoices;
   const [quote] = exists.quoteId
     ? await db.select({ id: schema.quotes.id, number: schema.quotes.number }).from(schema.quotes).where(eq(schema.quotes.id, exists.quoteId))
     : [];
-  // Rechnungen zur Bestätigung (#2828) und zum Angebot, auch Abschläge und Entwürfe, ohne Stornos und ohne festgeschrieben stornierte
-  const invoices = await db
-    .select({ id: inv.id, number: inv.number, status: inv.status, kind: inv.kind, variant: inv.variant })
-    .from(inv)
-    .where(
-      and(
-        or(eq(inv.orderConfirmationId, confirmationId), exists.quoteId ? eq(inv.quoteId, exists.quoteId) : undefined),
-        sql`${inv.kind} <> 'storno'`,
-        sql`not exists (select 1 from invoices s where s.corrects_id = ${inv.id} and s.kind = 'storno' and s.status = 'final')`,
-      ),
-    )
-    .orderBy(inv.issueDate, inv.createdAt);
+  const invoices = await invoicesOfConfirmation(confirmationId, exists.quoteId);
   const doc = confirmation.document;
   return {
     // Texte und Leistungszeitraum für eine Auftragsverwaltung, die daraus Kommission und Liefertermin liest

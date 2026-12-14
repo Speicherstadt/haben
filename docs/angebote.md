@@ -160,7 +160,7 @@ Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnu
 - Der Entwurf übernimmt Kunde, Positionen mit Einzelpreis, Rabatt und Steuersatz, Gesamtrabatt, Umsatzsteuer, Leistungszeitraum, Lieferanschrift, Währung (eine Rechnung in Fremdwährung ohne Skonto) und Bestellnummer der Bestätigung, als eigene Auftragsnummer die der Bestätigung oder, wenn sie keine hat, ihre Nummer, und den Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“. Die Mengen änderst du im Entwurf.
 - Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung steht, auch auf Entwürfen; stornierte zählen nicht, ihre Ersatzrechnung wieder. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung.
 - Beim Anlegen nimmt Haben eine Position mit festem Rabattbetrag nur mit der ganzen Menge, eine Bestätigung mit festem Gesamtrabatt nur auf einmal über alles. Änderst du danach im Entwurf die Menge, passe den Rabatt mit an.
-- Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), fehlt der Knopf, und die Karte nennt den Grund.
+- Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), fehlt der Knopf, und die Karte nennt den Grund. Umgekehrt fehlen am Angebot die Knöpfe zur Rechnung, sobald es eine Rechnung zur Bestätigung gibt. Beim Festschreiben prüft Haben das noch einmal, auch für eine Ersatzrechnung nach Storno und einen Abschlag von Hand: Ist das Angebot auf dem anderen Weg schon festgeschrieben abgerechnet, lässt sich die Rechnung nicht festschreiben.
 
 ## Aufbewahrung
 

@@ -116,11 +116,11 @@ export async function confirmationInvoiceOfQuote(quoteId: string, q: Db | Tx = d
  * Anlegen sehen weder Ersatzrechnungen noch Abschläge von Hand noch ältere Entwürfe; hier zählt, was auf dem anderen Weg schon
  * festgeschrieben und nicht storniert ist. Die Angebote sind gesperrt (quotesTouching nennt auch das der Bestätigung).
  */
-export async function otherBillingPathIssue(
+export async function otherBillingPathIssues(
   invoice: { id: string; kind: string; quoteId: string | null; orderConfirmationId: string | null },
   q: Db | Tx,
-): Promise<string | null> {
-  if (invoice.kind !== "rechnung") return null;
+): Promise<string[]> {
+  if (invoice.kind !== "rechnung") return [];
   const inv = schema.invoices;
   const oc = schema.orderConfirmations;
   const fest = and(ne(inv.id, invoice.id), eq(inv.kind, "rechnung"), eq(inv.status, "final"), sql`${inv.id} not in (${cancelledIds})`);
@@ -132,7 +132,7 @@ export async function otherBillingPathIssue(
       .innerJoin(oc, or(eq(oc.quoteId, inv.quoteId), sql`${inv.id} = (select invoice_id from quotes where id = ${oc.quoteId})`))
       .where(and(eq(oc.id, invoice.orderConfirmationId), fest))
       .limit(1);
-    if (row) return `Das Angebot zur Auftragsbestätigung ist schon am Angebot abgerechnet (Rechnung ${row.number})`;
+    if (row) return [`Das Angebot zur Auftragsbestätigung ist schon am Angebot abgerechnet (Rechnung ${row.number})`];
   }
   if (invoice.quoteId) {
     const [row] = await q
@@ -141,7 +141,7 @@ export async function otherBillingPathIssue(
       .innerJoin(oc, eq(oc.id, inv.orderConfirmationId))
       .where(and(eq(oc.quoteId, invoice.quoteId), fest))
       .limit(1);
-    if (row) return `Das Angebot ist schon über die Auftragsbestätigung ${row.confirmation} abgerechnet (Rechnung ${row.number})`;
+    if (row) return [`Das Angebot ist schon über die Auftragsbestätigung ${row.confirmation} abgerechnet (Rechnung ${row.number})`];
   }
-  return null;
+  return [];
 }

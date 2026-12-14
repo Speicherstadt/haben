@@ -1,6 +1,6 @@
 import { LINE_DETAIL_MAX, type UnitLabel } from "@haben/core";
 import { texts } from "@haben/dokumente";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { contactPersonProblem, loadCompany, standardTexte } from "../stammdaten/index.ts";
@@ -26,6 +26,22 @@ import { defaultSkonto } from "./skonto.ts";
  */
 
 export class ConfirmationInvoiceError extends InvoiceError {}
+
+/** Rechnungen zur Bestätigung und zu ihrem Angebot, auch Abschläge und Entwürfe, ohne Stornos und ohne festgeschrieben stornierte */
+export async function invoicesOfConfirmation(confirmationId: string, quoteId: string | null) {
+  const inv = schema.invoices;
+  return db
+    .select({ id: inv.id, number: inv.number, status: inv.status, kind: inv.kind, variant: inv.variant })
+    .from(inv)
+    .where(
+      and(
+        or(eq(inv.orderConfirmationId, confirmationId), quoteId ? eq(inv.quoteId, quoteId) : undefined),
+        sql`${inv.kind} <> 'storno'`,
+        sql`not exists (select 1 from invoices s where s.corrects_id = ${inv.id} and s.kind = 'storno' and s.status = 'final')`,
+      ),
+    )
+    .orderBy(inv.issueDate, inv.createdAt);
+}
 
 /** Berechnete Menge je Position: auf festgeschriebenen Rechnungen und in Entwürfen getrennt */
 export async function invoicedByPosition(q: Db | Tx, confirmationId: string) {
