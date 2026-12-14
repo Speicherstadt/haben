@@ -14,6 +14,12 @@ vi.mock("./extraction.ts", async (importOriginal) => {
 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46];
 
+/*
+ * Erfundenes Paar in der gemessenen Form aus der Abnahme (#3007, #3011): neunstellige Vertragsnummer, die gedruckte
+ * Nummer ist zwanzigstellig und beginnt mit ihr. Die echten Nummern gehören nicht in ein öffentliches Repo.
+ */
+const GEMESSEN = { rechnungsnummer: "042 771 088 660 417 280 55", vertragsnummer: "042 771 088" } as const;
+
 describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => {
   let documents: typeof import("./documents.ts");
   let positionen: typeof import("./positionen.ts");
@@ -116,8 +122,8 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
         belegdatum: "2026-01-15",
         brutto: "59.50",
         betraege: [{ steuersatz: "19" as const, netto: "50.00", steuer: "9.50" }],
-        rechnungsnummer: "731 908 244 660 417 28",
-        vertragsnummer: ["73190824466041728"],
+        rechnungsnummer: "042 771 088",
+        vertragsnummer: ["042771088"],
       },
       "vertragsbestaetigung.jpg",
     );
@@ -137,7 +143,7 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     await firma();
     // Derselbe angekündigte Betrag, aber als Rechnung mit Nummer, Datum und Leistung: die wird gebucht
     const abschlag = await hochladen(
-      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "2026-0815", vertragsnummer: ["731 908 244"] },
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "2026-0815", vertragsnummer: [GEMESSEN.vertragsnummer] },
       "abschlagsrechnung.jpg",
     );
 
@@ -147,19 +153,38 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
     expect(abschlag.kategorien).toEqual(["edv"]);
   });
 
+  it("ein Listentreffer lässt die Nummer stehen, wenn keine künftige Forderung gemeldet ist (#3011)", async () => {
+    await firma();
+    // Dieselbe Nummer wie in der Liste, ohne Trennzeichen gelesen, aber ohne künftige Forderung: der Vergleich gilt nur bei true
+    const rechnung = await hochladen(
+      {
+        ...antwort(false),
+        kuenftigeForderung: false,
+        rechnungsnummer: "042771088",
+        vertragsnummer: ["9 876 543", GEMESSEN.vertragsnummer],
+      },
+      "rechnung-mit-listennummer.jpg",
+    );
+
+    expect(rechnung.keinBeleg).toBe(false);
+    expect(rechnung.rechnungsnummer).toBe("042771088");
+    expect(rechnung.brutto).toBe(11_900);
+    expect(rechnung.hinweis).toBeNull();
+  });
+
   it("eine als Rechnungsnummer beschriftete Nummer mit dem gemessenen Paar bleibt ein Beleg mit Hinweis (#3011)", async () => {
     await firma();
     // Das gemessene Paar aus der Abnahme: die gedruckte Nummer beginnt mit der Vertragsnummer und ist länger. Steht sie
     // auf dem Schreiben als Rechnungsnummer, entscheidet die Beschriftung: es bleibt ein Beleg, der Hinweis sagt, dass
     // das Schreiben nichts abrechnet.
     const fremd = await hochladen(
-      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: "042 771 088 2026", vertragsnummer: ["042 771 088"] },
-      "fremde-nummer.jpg",
+      { ...antwort(false), kuenftigeForderung: true, rechnungsnummer: GEMESSEN.rechnungsnummer, vertragsnummer: [GEMESSEN.vertragsnummer] },
+      "rechnungsnummer-gemessen.jpg",
     );
 
     expect(fremd.hinweis).toBe("Angekündigter Abschlag, keine abgerechnete Leistung.");
     expect(fremd.keinBeleg).toBe(false);
-    expect(fremd.rechnungsnummer).toBe("042 771 088 2026");
+    expect(fremd.rechnungsnummer).toBe(GEMESSEN.rechnungsnummer);
     expect(fremd.brutto).toBe(11_900);
   });
 
@@ -190,14 +215,14 @@ describe.skipIf(!testDatabaseUrl)("Laut KI kein Beleg (Postgres, #2353)", () => 
         ...antwort(false, "Willkommensschreiben mit Abschlagsplan; der Abschlag ist als Entgelt mit 19 % USt. ausgewiesen, daher als Beleg erfasst."),
         kuenftigeForderung: false,
         abschlagszahlung: true,
-        rechnungsnummer: "042 771 088 2026",
-        vertragsnummer: ["042 771 088"],
+        rechnungsnummer: GEMESSEN.rechnungsnummer,
+        vertragsnummer: [GEMESSEN.vertragsnummer],
       },
       "abschlagsplan.jpg",
     );
 
     expect(plan.keinBeleg).toBe(false);
-    expect(plan.rechnungsnummer).toBe("042 771 088 2026");
+    expect(plan.rechnungsnummer).toBe(GEMESSEN.rechnungsnummer);
     expect(plan.brutto).toBe(11_900);
     expect(plan.hinweis).toBe(
       "Angekündigter Abschlag, keine abgerechnete Leistung. · Willkommensschreiben mit Abschlagsplan; der Abschlag ist als Entgelt mit 19 % USt. ausgewiesen, daher als Beleg erfasst.",

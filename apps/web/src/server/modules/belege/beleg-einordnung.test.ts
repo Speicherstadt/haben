@@ -8,6 +8,12 @@ import { belegEinordnung } from "./beleg-einordnung.ts";
  * wird die ganze Nummer, nicht ihr Anfang. Geprüft wird die Entscheidung selbst, die Antwort des Modells ist gestellt.
  */
 
+/*
+ * Erfundenes Paar in der gemessenen Form aus der Abnahme (#3007, #3011): neunstellige Vertragsnummer, die gedruckte
+ * Nummer ist zwanzigstellig und beginnt mit ihr. Die echten Nummern gehören nicht in ein öffentliches Repo.
+ */
+const GEMESSEN = { rechnungsnummer: "042 771 088 660 417 280 55", vertragsnummer: "042 771 088" } as const;
+
 describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
   it("eine angekündigte Zahlung ohne Rechnungsnummer ist kein Beleg", () => {
     const einordnung = belegEinordnung({
@@ -42,13 +48,13 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
   });
 
-  it("die Zählernummer aus der Liste ist keine Rechnungsnummer (#3011)", () => {
-    // Das Schreiben nennt neben der Kundennummer eine Zählernummer; beide stehen in der Liste, keine ist eine Rechnung
+  it("die Zählernummer aus der Liste ist keine Rechnungsnummer, auch ohne Trennzeichen gedruckt (#3011)", () => {
+    // Das Schreiben nennt Vertrags-, Kunden- und Zählernummer; die gelesene Nummer ist die Zählernummer ohne Leerzeichen
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
-      rechnungsnummer: "1 234 567",
-      vertragsnummer: ["042 771 088", "1 234 567"],
+      rechnungsnummer: "1234567",
+      vertragsnummer: ["042 771 088", "9 876 543", "1 234 567"],
     });
     expect(einordnung).toEqual({ keinBeleg: true, rechnungsnummer: "", angekuendigterAbschlag: false });
   });
@@ -60,19 +66,23 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: true,
-      rechnungsnummer: "042 771 088 2026",
-      vertragsnummer: ["042 771 088"],
+      rechnungsnummer: GEMESSEN.rechnungsnummer,
+      vertragsnummer: [GEMESSEN.vertragsnummer],
     });
-    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "042 771 088 2026", angekuendigterAbschlag: true });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: GEMESSEN.rechnungsnummer,
+      angekuendigterAbschlag: true,
+    });
   });
 
-  it("eine Abschlagsrechnung mit der Kundennummer als Rechnungsnummer bleibt ein Beleg", () => {
-    // Sie rechnet die Leistung ab, die künftige Forderung fehlt deshalb; die Nummer ist die Kundennummer
+  it("ein Treffer in der Nummernliste lässt die Nummer stehen, wenn keine künftige Forderung gemeldet ist (#3011)", () => {
+    // Sie rechnet die Leistung ab, kuenftigeForderung ist false; der exakte Vergleich der Liste greift nur bei true
     const einordnung = belegEinordnung({
       keinBeleg: false,
       kuenftigeForderung: false,
       rechnungsnummer: "731908244",
-      vertragsnummer: ["731 908 244"],
+      vertragsnummer: ["9 876 543", "731 908 244"],
     });
     expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "731908244", angekuendigterAbschlag: false });
   });
@@ -96,10 +106,14 @@ describe("Vertragsbestätigung und Vertragsnummer (#3007, #3011)", () => {
       keinBeleg: false,
       kuenftigeForderung: false,
       abschlagszahlung: true,
-      rechnungsnummer: "042 771 088 2026",
-      vertragsnummer: ["042 771 088"],
+      rechnungsnummer: GEMESSEN.rechnungsnummer,
+      vertragsnummer: [GEMESSEN.vertragsnummer],
     });
-    expect(einordnung).toEqual({ keinBeleg: false, rechnungsnummer: "042 771 088 2026", angekuendigterAbschlag: true });
+    expect(einordnung).toEqual({
+      keinBeleg: false,
+      rechnungsnummer: GEMESSEN.rechnungsnummer,
+      angekuendigterAbschlag: true,
+    });
   });
 
   it("eine Rechnung über eine erbrachte Leistung trägt den Hinweis nicht", () => {
