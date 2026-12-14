@@ -69,6 +69,8 @@ Trennzeichen `;`, Beträge deutsch (`1.234,56`), UTF-8.
 | `partially_paid` bzw. mehrere Zahlungszeilen | `partlyPaid`, offener Rest = \|Brutto\| − Summe \|Zahlungen\| |
 | Privatanteil, Herkunftsort, Kategorie | Rohdaten / Bemerkung; **keine** Privatanteil-Buchung |
 
+Prüfe bei ausländischen Steuersätzen den Originalbeleg. Bei 1,37 € netto und 0,27 € USt. erkennt Haben wegen der Toleranz von einem Cent 19 %. Tatsächlich könnten es 20 % sein.
+
 ### Zahlungseingänge
 
 Jede Zeile hängt an `Rechnungsnummer` oder `Belegnummer`. Mehrere Zeilen = Teilzahlungen. Fehlt die Zeile, gilt nur der Status bzw. `Zahlung am` / `letztes Bezahldatum` als Stand — **ohne** erfundene Einzelzahlung.
