@@ -13,11 +13,11 @@ const probe = fileURLToPath(new URL(`zz-probe-${process.pid}.tsx`, import.meta.u
 
 afterAll(() => rmSync(probe, { force: true }));
 
-/** Meldungen der Regeln für diesen Quelltext: Zahl der Fehler im Ergebnis von `biome lint` */
-function findings(source: string): number {
+/** Biome liefert die Meldung als JSON ohne die Zeilenumbrüche der Terminalausgabe. */
+function findings(source: string): { summary: { errors: number }; diagnostics: { message: string }[] } {
   writeFileSync(probe, `export const A = () => (\n  <>\n    ${source}\n  </>\n);\n`);
-  const result = spawnSync("bun", ["--bun", "biome", "lint", "--only=plugin", probe], { cwd: root, encoding: "utf8", timeout: 60_000 });
-  return Number(/Found (\d+) error/.exec(`${result.stdout}${result.stderr}`)?.[1] ?? 0);
+  const result = spawnSync("bun", ["--bun", "biome", "lint", "--only=plugin", "--reporter=json", probe], { cwd: root, encoding: "utf8", timeout: 60_000 });
+  return JSON.parse(result.stdout);
 }
 
 describe("Links in einen neuen Tab nur über NewTabLink", () => {
@@ -29,7 +29,10 @@ describe("Links in einen neuen Tab nur über NewTabLink", () => {
     ['<Link to="/kontakte/$id" params={{ id }} target="_blank">Kontakt</Link>', "Link des Routers"],
     ['<form target="_blank" noValidate />', "Formular"],
   ])("meldet %s (%s)", (source) => {
-    expect(findings(source)).toBe(1);
+    const result = findings(source);
+    expect(result.summary.errors).toBe(1);
+    expect(result.diagnostics[0]?.message).toContain("NewTabLink");
+    expect(result.diagnostics[0]?.message).not.toMatch(/[\r\n\t]/);
   });
 
   it.each([
@@ -40,6 +43,6 @@ describe("Links in einen neuen Tab nur über NewTabLink", () => {
     ['<button type="button" data-target="_blank">Ziel</button>', "Datenattribut mit target im Namen"],
     ["<a href={url} title=\"target='_blank'\">Doku</a>", "target nur im Wert eines anderen Attributs"],
   ])("lässt %s zu (%s)", (source) => {
-    expect(findings(source)).toBe(0);
+    expect(findings(source).summary.errors).toBe(0);
   });
 });
