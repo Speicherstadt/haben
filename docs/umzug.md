@@ -103,7 +103,7 @@ Rechnungen, die deine Kunden noch nicht bezahlt haben, und Eingangsrechnungen, d
 - Die offene **Zahllast einer Voranmeldung** wird kein Beleg, denn sie ist keine Betriebsausgabe. Ihre Lastschrift ordnest du im Bankabgleich als **Umsatzsteuer an das Finanzamt** zu (SKR03 1780, SKR04 3820); in der EÜR steht sie in der Zeile „An das Finanzamt gezahlte Umsatzsteuer“.
 
 > [!CAUTION]
-> **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil seine Vorsteuer im alten Programm angemeldet ist ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge.
+> **Übernehmen** lässt sich nicht rückgängig machen: Die Rechnung ist danach festgeschrieben, der Beleg gebucht, und der [Stichtag](#stichtag) steht für alle weiteren Posten fest. Eine übernommene Rechnung korrigierst du nur noch mit einer [Stornorechnung](rechnungen-korrigieren.md#storno-und-rechnungskorrektur); einen übernommenen Beleg kannst du gar nicht stornieren, weil er schon im alten Programm gebucht ist, mit Vorsteuerabzug auch angemeldet ([Stornieren](belege.md#stornieren-und-neu-erfassen)). Prüfe vorher Stichtag, Kontakt und Beträge.
 
 Danach ordnest du die Zahlung wie gewohnt im [Bankabgleich](bank.md) zu. Sie muss in Haben ankommen: Ruft Haben die Bank erst ab einem späteren Tag ab, lädst du den Kontoauszug für die Tage zwischen Stichtag und Abrufbeginn als Datei hoch.
 
@@ -130,9 +130,15 @@ Erlös und Aufwand stehen schon in den alten Büchern. Haben bucht deshalb gegen
 | Rechnung, Ist-Versteuerung | Noch nicht angemeldet; fällig mit dem Zahlungseingang in Haben, in der Voranmeldung des Zahlungsmonats |
 | Rechnung, Soll-Versteuerung | Schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
 | Eingangsbeleg | Vorsteuer schon im alten Programm angemeldet; Haben zählt sie nicht noch einmal |
+| Eingangsbeleg als Kleinunternehmer oder [ohne Vorsteuerabzug](belege.md#ohne-vorsteuerabzug) | Keine Vorsteuer ([§ 15 Abs. 2 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html), als Kleinunternehmer mit [§ 19 Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); die Zahlung zählt in der EÜR brutto in der Kategorie des Belegs |
 | Eingangsbeleg mit [nicht abziehbaren Geschenken](belege.md#kategorien) | Keine Vorsteuer ([§ 15 Abs. 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)); die Zahlung zählt in der EÜR brutto in der Spalte „nicht abziehbar“. Hat das alte Programm die Vorsteuer abgezogen, korrigierst du dort |
 | Gutschrift an einen Kunden, Ist-Versteuerung | Minderung noch nicht angemeldet; die Rückzahlung im Bankabgleich mindert sie im Monat der Zahlung ([§ 17 Abs. 1 Satz 8 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)) |
 | Gutschrift an einen Kunden (Soll) oder vom Lieferanten | Mit dem Datum der Gutschrift im alten Programm gemeldet; Haben zählt sie nicht noch einmal. Erstattet sie schon Bezahltes, wäre die Minderung erst mit der Rückzahlung fällig (§ 17 Abs. 1 Satz 8 UStG); eine Abweichung zeigt der Abgleich |
+
+Ob Haben bei einem übernommenen Eingangsbeleg Vorsteuer abzieht, richtet sich wie beim Buchen nach den Firmendaten beim Übernehmen; steuerlich zählt der Stand am Tag der Leistung ([UStAE 15.1 Abs. 5 und 6, 15.12 Abs. 2](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/inhalt.html)). Hat er sich bis zur Übernahme geändert, gibst du die Anlage EÜR in [Mein ELSTER](elster-abgabe.md#über-mein-elster) ab und setzt dort die Steuer dieser Belege um:
+
+- Leistung aus der Zeit als Kleinunternehmer oder ohne Vorsteuerabzug: von den gezahlten Vorsteuerbeträgen in die Kategorie.
+- Leistung aus der Zeit mit Vorsteuerabzug: aus der Kategorie zu den gezahlten Vorsteuerbeträgen.
 
 Zahlungen nach dem Stichtag zählen in EÜR und Voranmeldung von Haben: In der EÜR zählt der Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)), bei Ist-Versteuerung entsteht die Umsatzsteuer mit der Vereinnahmung ([§ 13 Abs. 1 Nr. 1 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Die Buchung gegen 9000 berührt die EÜR nicht.
 

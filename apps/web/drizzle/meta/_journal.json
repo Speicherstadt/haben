@@ -3393,8 +3393,15 @@
     {
       "idx": 484,
       "version": "7",
-      "when": 1797239073675,
-      "tag": "0484_privatnutzung_fahrrad",
+      "when": 1797239564974,
+      "tag": "0484_lieferschein_aus_rechnung",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797245214963,
+      "tag": "0485_privatnutzung_fahrrad",
       "breakpoints": true
     }
   ]
