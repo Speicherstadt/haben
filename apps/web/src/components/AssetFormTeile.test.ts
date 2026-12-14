@@ -24,7 +24,7 @@ const wagen: AssetFormValues = {
   note: "",
 };
 
-/** Felder der Privatnutzung bis zur ersten AfA-Buchung; danach steht sie als Text (`AssetPrivateUseBooked`, AssetForm.test.ts) */
+/** Felder der Privatnutzung bis zur ersten AfA-Buchung; danach steht sie als Liste (`AssetPrivateUseBooked`, AssetForm.test.ts) */
 function zeichne(initial: AssetFormValues) {
   const v = assetState(initial);
   const { suggestion, effectiveRate, monthly } = readAsset(v, true, true);

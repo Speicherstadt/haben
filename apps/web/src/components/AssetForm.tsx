@@ -42,7 +42,7 @@ export function kindPatch(kind: AssetKind): Partial<AssetState> {
 /**
  * Abschnitt „Privatnutzung“ nur bei Fahrzeugen außerhalb von GmbH und UG; nach der ersten Buchung (`locked`) nur, wenn
  * das Fahrzeug privat genutzt wird: Ein leeres, gesperrtes Kästchen gehört nicht ins Formular (DESIGN.md, Sprache und
- * Umfang, Regel 2). Dann steht dort die gebuchte Privatnutzung als Angaben (#3161).
+ * Umfang, Regel 2). Dann steht dort die gebuchte Privatnutzung als Liste (#3161).
  */
 export function privateUseShown({ kind, available, locked, used }: { kind: AssetKind; available: boolean; locked: boolean; used: boolean }): boolean {
   return kind === "kfz" && available && (!locked || used);
@@ -76,7 +76,7 @@ export function AssetForm({
   locked: boolean;
   lifeEditable: boolean;
   switchEditable: boolean;
-  /** Privatnutzung schon gebucht: Angaben statt Feldern (`AssetPrivateUseBooked`) */
+  /** Privatnutzung schon gebucht: Liste statt Feldern (`AssetPrivateUseBooked`) */
   privateUseLocked: boolean;
   /** Kleinunternehmer im letzten Monat mit Privatnutzung (laufender Monat oder Abgangsmonat): Die gebuchte Privatnutzung hat dann keine Umsatzsteuer */
   kleinunternehmer?: boolean;

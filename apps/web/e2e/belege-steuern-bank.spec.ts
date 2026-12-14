@@ -2116,7 +2116,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
 
 // Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs; deshalb nach allen Tests mit Anlagen und Auswertungen.
 // Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht wird also nur dieses Fahrzeug.
-test("Gebuchte Privatnutzung: Angaben mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
+test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Firmenwagen Elektro");
@@ -2142,10 +2142,29 @@ test("Gebuchte Privatnutzung: Angaben mit den festen Eingaben und den Beträgen 
   await go(anlage);
   const angaben = page.getByRole("region", { name: "Angaben" });
   const privat = angaben.getByRole("region", { name: "Privatnutzung" });
-  await expect(privat.locator("dt")).toHaveText(["Bruttolistenpreis", "Antrieb", "Satz je Monat", "Entnahme je Monat", "Umsatzsteuer je Monat"]);
-  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "89,38 € auf 470,40 €"]);
-  await expect(privat.locator("p")).toHaveText("Nach der Listenpreismethode, mit der ersten AfA-Buchung gebucht und deshalb fest.");
+  await expect(privat.locator("dt")).toHaveText([
+    "Bruttolistenpreis",
+    "Antrieb",
+    "Satz je Monat",
+    "Entnahme je Monat",
+    "Bemessung je Monat",
+    "Umsatzsteuer je Monat",
+  ]);
+  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
+  await expect(privat.locator("p")).toHaveText(
+    "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).",
+  );
   await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
+  // Bei 320 px bleibt jeder Wert in seiner Spalte
+  const vorher = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(
+    await privat
+      .locator("dd")
+      .evaluateAll((dds) => dds.filter((dd) => dd.scrollWidth > dd.clientWidth + 1).map((dd) => `${dd.textContent}: ${dd.scrollWidth} > ${dd.clientWidth}`)),
+    "Werte, die bei 320 px aus ihrer Spalte ragen",
+  ).toEqual([]);
+  if (vorher) await page.setViewportSize(vorher);
   await ohneAxeVerstoesse(page, [anlage]);
   await kontrasteInThemes(page, [anlage]);
 
@@ -2156,7 +2175,7 @@ test("Gebuchte Privatnutzung: Angaben mit den festen Eingaben und den Beträgen 
   await angaben.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Firmenwagen Elektro (R-AB 123)", level: 1 })).toBeVisible();
-  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "89,38 € auf 470,40 €"]);
+  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
 });
 
 test("Keine Fehler im Browser", async () => {

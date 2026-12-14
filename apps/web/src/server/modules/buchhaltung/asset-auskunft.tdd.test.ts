@@ -30,8 +30,8 @@ describe.skipIf(!testDatabaseUrl)(
       await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland) values (1, 'Testfirma', 'ist', 'SKR03', 'BY')`;
     });
 
-    /** Angaben (`dl.facts`) im Abschnitt „Privatnutzung“ als Name und Wert, Props wie auf der Seite einer Anlage (routes/_app/anlagen/$id.tsx) */
-    async function abschnittAufDerSeite(id: string): Promise<Record<string, string>> {
+    /** Angaben (`dl.facts`) im Abschnitt „Privatnutzung“ als Paare aus Name und Wert, Props wie auf der Seite einer Anlage (routes/_app/anlagen/$id.tsx) */
+    async function abschnittAufDerSeite(id: string): Promise<[string, string][]> {
       const detail = (await assets.getAsset(id))!;
       const { asset } = detail;
       const booked = detail.bookedYears.length > 0 || asset.openingEntryId !== null;
@@ -74,7 +74,7 @@ describe.skipIf(!testDatabaseUrl)(
       );
       const abschnitt = html.match(/<section class="form-section" aria-labelledby="asset-private-use">(.*?)<\/section>/s)?.[1] ?? "";
       const text = (teil: string) => teil.replace(/<[^>]+>/g, "").replaceAll("\u00a0", " ");
-      return Object.fromEntries([...abschnitt.matchAll(/<dt>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/gs)].map(([, name, wert]) => [text(name!), text(wert!)]));
+      return [...abschnitt.matchAll(/<dt>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/gs)].map(([, name, wert]): [string, string] => [text(name!), text(wert!)]);
     }
 
     /** Verbrenner, 40.000 € Listenpreis, mit Umsatzsteuer; AfA des Vorjahrs gebucht, danach Kleinunternehmer */
@@ -105,9 +105,13 @@ describe.skipIf(!testDatabaseUrl)(
       // Die Voranmeldung des laufenden Monats hat keine Umsatzsteuer auf die Privatnutzung
       expect(await assets.privateUseForMonth(year, month)).toEqual([]);
 
-      const angaben = await abschnittAufDerSeite(car.id);
-      expect(angaben["Entnahme je Monat"]).toBe("400,00 €");
-      expect(angaben["Umsatzsteuer je Monat"]).toBe("keine, als Kleinunternehmer");
+      expect(await abschnittAufDerSeite(car.id)).toEqual([
+        ["Bruttolistenpreis", "40.000,00 €"],
+        ["Antrieb", "Verbrenner"],
+        ["Satz je Monat", "1 %"],
+        ["Entnahme je Monat", "400,00 €"],
+        ["Umsatzsteuer je Monat", "keine, als Kleinunternehmer"],
+      ]);
     }, 120_000);
 
     it("Wagen im Vorjahr regelbesteuert abgegangen, heute Kleinunternehmer: nennt die gebuchte Umsatzsteuer, nicht § 19", async () => {
@@ -127,9 +131,14 @@ describe.skipIf(!testDatabaseUrl)(
         where l.account = '1776' order by e.date`;
       expect(ust.map((r) => [r.date.slice(0, 7), Number(r.credit)])).toEqual([1, 2, 3, 4, 5, 6].map((m) => [`${year - 1}-0${m}`, 6080]));
 
-      const angaben = await abschnittAufDerSeite(car.id);
-      expect(angaben["Entnahme je Monat"]).toBe("400,00 €");
-      expect(angaben["Umsatzsteuer je Monat"]).toBe("60,80 € auf 320,00 €");
+      expect(await abschnittAufDerSeite(car.id)).toEqual([
+        ["Bruttolistenpreis", "40.000,00 €"],
+        ["Antrieb", "Verbrenner"],
+        ["Satz je Monat", "1 %"],
+        ["Entnahme je Monat", "400,00 €"],
+        ["Bemessung je Monat", "320,00 €"],
+        ["Umsatzsteuer je Monat", "60,80 €"],
+      ]);
     }, 120_000);
 
     // Im Januar gibt es keinen früheren Monat im laufenden Jahr; den Abgang im Vorjahr prüft der Test davor
@@ -142,9 +151,14 @@ describe.skipIf(!testDatabaseUrl)(
         // Die Voranmeldung Januar meldet die Umsatzsteuer auf die Privatnutzung (40.000 € × 0,8 % = 320,00 €, davon 19 %)
         expect(await assets.privateUseForMonth(year, 1)).toEqual([expect.objectContaining({ base: 32_000, tax: 6_080 })]);
 
-        const angaben = await abschnittAufDerSeite(car.id);
-        expect(angaben["Entnahme je Monat"]).toBe("400,00 €");
-        expect(angaben["Umsatzsteuer je Monat"]).toBe("60,80 € auf 320,00 €");
+        expect(await abschnittAufDerSeite(car.id)).toEqual([
+          ["Bruttolistenpreis", "40.000,00 €"],
+          ["Antrieb", "Verbrenner"],
+          ["Satz je Monat", "1 %"],
+          ["Entnahme je Monat", "400,00 €"],
+          ["Bemessung je Monat", "320,00 €"],
+          ["Umsatzsteuer je Monat", "60,80 €"],
+        ]);
       },
       120_000,
     );
