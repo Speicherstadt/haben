@@ -145,11 +145,23 @@ describe("Batterieabschlag", () => {
       [{ ...elektro2018, battery, drive: "verbrenner" as const }, "2018-03-15"],
       [{ ...elektro2018, battery }, "2023-02-01"],
     ] as const) {
-      expect(batteryIssue(use, date)).toBe("Batterieabschlag nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023");
+      expect(batteryIssue(use, date)).toBe("Batterieabschlag nur mit 1 % für Elektroautos, angeschafft vor 2019, und Plug-in-Hybride, angeschafft vor 2023");
     }
     expect(batteryIssue({ ...elektro2018, battery: { capacity: 25_400, firstRegistrationYear: 2019 } }, "2018-12-20")).toBe(
       "Die Erstzulassung kann nicht nach der Anschaffung liegen",
     );
+  });
+
+  // § 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG gilt nur, „soweit die Nummern 2, 3 oder 4 nicht anzuwenden sind“: Ein reines
+  // Elektroauto, angeschafft 2019 bis 2022, fällt immer unter Nr. 2 (2019 bis 2021 ohne Bedingung), Nr. 3 (keine
+  // CO₂-Emission, Preisgrenze) oder Nr. 4 (2022, höchstens 50 g/km); BMF vom 05.11.2021 Rdnr. 7 und 11. Den Abschlag
+  // bekommen ab 2019 nur Plug-in-Hybride, die die Bedingungen nicht erfüllen (Beispiel 2/1).
+  it("Elektro ab 2019 bekommt immer einen Bruchteil, auch mit 1 % von Hand keinen Abschlag", () => {
+    expect(batteryOffered("elektro", 100, "2018-12-31")).toBe(true);
+    expect(batteryOffered("elektro", 100, "2019-01-01")).toBe(false);
+    expect(batteryOffered("elektro", 100, "2020-06-01")).toBe(false);
+    expect(batteryOffered("elektro", 100, "2022-12-31")).toBe(false);
+    expect(batteryIssue({ ...elektro2018, battery: { capacity: 25_400, firstRegistrationYear: 2020 } }, "2020-06-01")).not.toBeNull();
   });
 
   it("der Plug-in-Hybrid heißt ohne „begünstigt“: Ob er es ist, zeigt der Satz", () => {

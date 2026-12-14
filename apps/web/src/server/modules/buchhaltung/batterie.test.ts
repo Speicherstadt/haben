@@ -99,14 +99,17 @@ describe.skipIf(!testDatabaseUrl)("Batterieabschlag (Postgres)", () => {
   it("ändert die Kapazität vor der ersten Buchung und lehnt sie ab, wo der Abschlag nicht gilt", async () => {
     await firma("SKR04", "ist");
     await expect(assets.createAsset(actor, { ...zoe, privateUse: { ...beispiel1, rate: 50, battery: batterie } })).rejects.toThrow(
-      "Batterieabschlag nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023.",
+      "Batterieabschlag nur mit 1 % für Elektroautos, angeschafft vor 2019, und Plug-in-Hybride, angeschafft vor 2023.",
     );
     const car = await assets.createAsset(actor, { ...zoe, privateUse: beispiel1 });
     const gebraucht = { capacity: 25_400, firstRegistrationYear: 2015 };
     const geaendert = await assets.updateAsset(actor, car.id, { name: car.name, privateUse: { ...beispiel1, battery: gebraucht } });
     expect(geaendert.privateUse?.battery).toEqual(gebraucht);
-    // Das Anschaffungsdatum zieht den Abschlag nicht still mit: ab 2023 gilt er nicht mehr
-    await expect(assets.updateAsset(actor, car.id, { name: car.name, acquisitionDate: "2023-03-15" })).rejects.toThrow("Batterieabschlag nur bei");
+    // Das Anschaffungsdatum zieht den Abschlag nicht still mit: Ab 2019 fällt ein Elektroauto immer unter einen Bruchteil
+    // (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 4 EStG), ab 2023 gilt der Abschlag für keinen Antrieb mehr
+    for (const acquisitionDate of ["2019-03-15", "2023-03-15"]) {
+      await expect(assets.updateAsset(actor, car.id, { name: car.name, acquisitionDate })).rejects.toThrow("Batterieabschlag nur mit 1 %");
+    }
     expect((await assets.listAssets(2026)).find((a) => a.id === car.id)?.privateUseYear).toMatchObject({ withdrawal: 12 * 36_000 });
   });
 });

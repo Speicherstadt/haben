@@ -84,11 +84,12 @@ describe("readAsset", () => {
       expect(gebraucht.values?.privateUse?.battery).toEqual({ capacity: 25_400, firstRegistrationYear: 2015 });
     });
 
-    it("ohne Kapazität kein Abschlag; bei 0,5 %, ab 2023 oder beim Verbrenner geht eine getippte Kapazität nicht mit", () => {
+    it("ohne Kapazität kein Abschlag; bei 0,5 %, ab 2023, beim Elektroauto ab 2019 oder beim Verbrenner geht eine getippte Kapazität nicht mit", () => {
       expect(readAsset(zoe, false).values?.privateUse).not.toHaveProperty("battery");
       for (const anders of [
         { ...zoe, rate: 50 as const, rateTouched: true },
         { ...zoe, acquisitionDate: "2023-02-01" },
+        { ...zoe, acquisitionDate: "2020-06-01", rate: 100 as const, rateTouched: true },
         { ...zoe, drive: "verbrenner" as const },
       ]) {
         const gelesen = readAsset({ ...anders, batteryCapacity: "25,4" }, false);
@@ -118,6 +119,19 @@ describe("readAsset", () => {
       const state = assetState(gespeichert);
       expect(state).toMatchObject({ batteryCapacity: "9,8", firstRegistration: "2016", firstRegistrationTouched: true });
       expect(readAsset(state, false).values).toEqual(gespeichert);
+    });
+
+    it("beim gespeicherten Neuwagen folgt das Jahr weiter der Anschaffung, wenn sie berichtigt wird", () => {
+      const neu: AssetFormValues = {
+        ...pkw,
+        acquisitionDate: "2018-03-15",
+        privateUse: { listPrice: 4_500_000, drive: "hybrid", rate: 100, vat: true, battery: { capacity: 9_800, firstRegistrationYear: 2018 } },
+      };
+      const state = assetState(neu);
+      expect(state.firstRegistrationTouched).toBe(false);
+      const berichtigt = readAsset({ ...state, acquisitionDate: "2019-02-01" }, false);
+      expect(berichtigt.firstRegistrationText).toBe("2019");
+      expect(berichtigt.values?.privateUse?.battery).toEqual({ capacity: 9_800, firstRegistrationYear: 2019 });
     });
   });
 
