@@ -775,15 +775,19 @@ test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorsch
   await form.getByLabel("Restbuchwert zum Vortag (€)").fill("40.000,00");
   await form.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
   await form.getByLabel("Bruttolistenpreis (€)").fill("58.990,00");
-  await pickOption(form.getByRole("combobox", { name: "Antrieb", exact: true }), "Elektro");
-  // Elektroauto, vor Juli 2025 angeschafft, unter der Preisgrenze von 70.000 €: 0,25 % ist der Vorschlag, auch geschlossen erkennbar
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
   const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  // Vorbelegt ist Elektro; erst ein anderer Antrieb zeigt, dass die Wahl ankommt: der Vorschlag folgt ihm
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  // Elektroauto, vor Juli 2025 angeschafft, unter der Preisgrenze von 70.000 €: 0,25 % ist der Vorschlag, auch geschlossen erkennbar
   await expect(satz).toHaveText("0,25 % (Vorschlag)");
   await satz.click();
   const saetze = await optionList(satz);
   await expect(saetze.getByRole("option")).toHaveCount(3);
   await expect(saetze.getByRole("option", { name: "1 %", exact: true })).toHaveAccessibleDescription(
-    "Verbrenner; Elektro- und Hybridautos, die vor 2019 angeschafft wurden",
+    "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
   );
   await expect(saetze.getByRole("option", { name: "0,5 %", exact: true })).toHaveAccessibleDescription(
     /^Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über 70\.000\s€ Listenpreis$/,

@@ -6,13 +6,12 @@ import {
   usesUsefulLife,
   CAR_DRIVES,
   type CarDrive,
-  type Cents,
   electricPriceLimit,
   formatEuro,
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
-import { AssetMethodOptions, hasMethodHint } from "./AssetMethodOptions.tsx";
+import { AssetMethodOptions, euro, hasMethodHint } from "./AssetMethodOptions.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
@@ -30,18 +29,15 @@ const RATE_LABELS: Record<100 | 50 | 25, string> = { 100: "1 %", 50: "0,5 %", 25
 const KIND_OPTIONS: SelectOption[] = Object.entries(ASSET_KINDS).map(([value, k]) => ({ value, label: k.label }));
 const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([value, label]) => ({ value, label }));
 
-/** Volle Euro ohne Cent, „70.000 €“ mit geschütztem Leerzeichen */
-const ganzeEuro = (cents: Cents) => `${new Intl.NumberFormat("de-DE").format(cents / 100)}\u00a0€`;
-
 /**
  * Einträge von „Satz je Monat“, je mit dem Fall, für den der Satz gilt (§ 6 Abs. 1 Nr. 4 Satz 2 EStG, docs/anlagen.md).
  * Der Vorschlag steht in der Bezeichnung, damit das geschlossene Feld ihn zeigt. Die Preisgrenze für 0,25 % hängt am
- * Anschaffungsdatum (`electricPriceLimit`); ohne Datum heißt sie nur so.
+ * Anschaffungsdatum (§ 52 Abs. 12 Sätze 4 bis 6 EStG, `electricPriceLimit`); ohne Datum heißt sie nur so.
  */
 export function rateOptions(suggestion: PrivateUseRate, acquisitionDate: string): SelectOption[] {
-  const limit = acquisitionDate ? `${ganzeEuro(electricPriceLimit(acquisitionDate))} Listenpreis` : null;
+  const limit = acquisitionDate ? `${euro(electricPriceLimit(acquisitionDate))} Listenpreis` : null;
   const descriptions: Record<100 | 50 | 25, string> = {
-    100: "Verbrenner; Elektro- und Hybridautos, die vor 2019 angeschafft wurden",
+    100: "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
     50: `Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
     25: `Ab 2019 angeschafft: Elektroauto bis ${limit ?? "zur Preisgrenze"}`,
   };
@@ -77,7 +73,7 @@ export function AssetBasics({
         )}
       </Field>
       <div className="form-row cols-2">
-        <Field label="Art">
+        <Field label="Art" className="asset-wahl">
           {(control) => <Select {...control} value={v.kind} options={KIND_OPTIONS} onChange={(kind) => chooseKind(kind as AssetKind)} disabled={locked} />}
         </Field>
         <Field label="Anschaffungsdatum" error={error("acquisitionDate")}>
@@ -265,7 +261,11 @@ export function AssetDepreciation({
         AfA, Absetzung für Abnutzung).
       </p>
       <div className="form-row cols-2">
-        <Field label="Abschreibung" describedBy={hasMethodHint(v.method) ? "asset-depreciation-hint method-hint" : "asset-depreciation-hint"}>
+        <Field
+          label="Abschreibung"
+          className="asset-wahl"
+          describedBy={hasMethodHint(v.method) ? "asset-depreciation-hint method-hint" : "asset-depreciation-hint"}
+        >
           {(control) => (
             <Select
               {...control}
