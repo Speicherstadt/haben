@@ -141,7 +141,7 @@ describe("bruttoAnteileGruppe: Rundung je Steuersatz (#3035)", () => {
   it("rundet den privaten Anteil einmal aus der Summe, nicht je Position", () => {
     const teile = bruttoAnteileGruppe(zeilen(abrechnung));
     // 81,25 % von 1.001,00 € sind 813,31 € brutto. Je Position gerundet wären es 813,28 €: 9 Cent weniger im Netto der
-    // Entnahme (683,41 € statt 683,50 €) und 6 Cent mehr Vorsteuer, allein weil der Beleg in 13 Zeilen geschnitten ist.
+    // Entnahme (683,41 € statt 683,50 €) und 6 Cent mehr Steuer in der Entnahme (6 Cent weniger Vorsteuer), allein weil der Beleg in 13 Zeilen geschnitten ist.
     expect([summe(teile, "net"), summe(teile, "tax")]).toEqual([68_350, 12_981]);
     expect(summe(teile, "net") + summe(teile, "tax")).toBe(81_331);
   });
