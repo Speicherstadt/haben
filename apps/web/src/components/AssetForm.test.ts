@@ -17,7 +17,7 @@ describe("Wahl der Art im Anlageformular (#312)", () => {
   });
 });
 
-describe("Abschnitt „Private Nutzung“ im Anlageformular (#3146)", () => {
+describe("Abschnitt „Privatnutzung“ im Anlageformular (#3146)", () => {
   const fahrzeug = { kind: "kfz", available: true, locked: false, used: false } as const;
 
   it("nur bei Fahrzeugen und nicht in GmbH oder UG", () => {
@@ -33,7 +33,7 @@ describe("Abschnitt „Private Nutzung“ im Anlageformular (#3146)", () => {
   });
 });
 
-describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Private Nutzung“ (#3146)", () => {
+describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung“ (#3146)", () => {
   const wagen: AssetFormValues = {
     name: "Prüfwagen",
     kind: "kfz",
@@ -81,13 +81,13 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Private Nutzun
 
   it("gebuchtes Fahrzeug mit Privatnutzung: Abschnitt bleibt, angehakt und gesperrt", () => {
     expect(zeichne(privat, { booked: true, fromDocument: false })).toMatch(
-      /<h3 id="asset-private-use">Private Nutzung<\/h3><fieldset [^>]*disabled=""><label class="checkbox"><input type="checkbox" checked=""/,
+      /<h3 id="asset-private-use">Privatnutzung<\/h3><fieldset [^>]*disabled=""><label class="checkbox"><input type="checkbox" checked=""/,
     );
   });
 
   it("Fahrzeug aus einem Beleg vor der ersten AfA ohne Privatnutzung: Abschnitt zum Ankreuzen, nicht gesperrt", () => {
     expect(zeichne(wagen, { booked: false, fromDocument: true })).toMatch(
-      /<h3 id="asset-private-use">Private Nutzung<\/h3><fieldset class="stack fieldset-plain" style="gap:12px;"><label class="checkbox"><input type="checkbox"\/>/,
+      /<h3 id="asset-private-use">Privatnutzung<\/h3><fieldset class="stack fieldset-plain" style="gap:12px;"><label class="checkbox"><input type="checkbox"\/>/,
     );
   });
 });

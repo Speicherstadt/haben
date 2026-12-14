@@ -370,14 +370,14 @@ test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
 });
 
 // Privatnutzung eines Fahrzeugs außerhalb von GmbH und UG als eigener Abschnitt (#3146); angehakt, gespeichert wird nicht
-test("Anlagenformular: Private Nutzung mit eigener Überschrift, angehakt ohne axe-Verstöße", async ({ page }) => {
+test("Anlagenformular: Privatnutzung mit eigener Überschrift, angehakt ohne axe-Verstöße", async ({ page }) => {
   await withTheme(page, "wald");
   await open(page, "/anlagen/neu");
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveValue("kfz");
-  await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Private Nutzung", "Notiz"]);
+  await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Privatnutzung", "Notiz"]);
   await angaben
-    .getByRole("region", { name: "Private Nutzung" })
+    .getByRole("region", { name: "Privatnutzung" })
     .getByRole("checkbox", { name: /^Auch privat genutzt/ })
     .check();
   await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
