@@ -6,7 +6,7 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 /** Lieferschein aus der festgeschriebenen Rechnung als eigener Beleg mit Nummer (#390) */
 describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", () => {
   let invoices: typeof import("./index.ts");
-  let notes: typeof import("./delivery-notes.ts") & typeof import("./delivery-notes-read.ts") & typeof import("./delivery-notes-frei.ts");
+  let notes: typeof import("./delivery-notes.ts") & typeof import("./delivery-notes-read.ts") & typeof import("./delivery-notes-free.ts");
   let list: typeof import("./delivery-notes-list.ts");
   let changes: typeof import("./delivery-note-changes.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
@@ -47,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
   beforeAll(async () => {
     sql = await setupTestDb();
     invoices = await import("./index.ts");
-    notes = { ...(await import("./delivery-notes.ts")), ...(await import("./delivery-notes-read.ts")), ...(await import("./delivery-notes-frei.ts")) };
+    notes = { ...(await import("./delivery-notes.ts")), ...(await import("./delivery-notes-read.ts")), ...(await import("./delivery-notes-free.ts")) };
     list = await import("./delivery-notes-list.ts");
     changes = await import("./delivery-note-changes.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -192,6 +192,6 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     await expect(
       sql`insert into delivery_note_drafts (order_confirmation_id, invoice_id, issue_date, delivery_date, lines)
           values (gen_random_uuid(), ${invoice.id}, '2026-10-05', '2026-10-05', '[]')`,
-    ).rejects.toThrow(/delivery_note_drafts_ein_bezug/);
+    ).rejects.toThrow(/delivery_note_drafts_one_reference/);
   });
 });

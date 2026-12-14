@@ -697,8 +697,8 @@ test("Felder mit zustandsabhängigem Hinweis verweisen auf vorhandene Ziele: Zah
 
 /**
  * Kontrollkästchen und Optionsfelder mit Hinweis: Er steht nie im umschließenden `<label>` (sonst zählt er zum Namen) und
- * folgt dem Label als `.field-hint`, auf den die Eingabe per `aria-describedby` zeigt (DESIGN.md, Felder). Ein Absatz oder
- * `span` gleich hinter dem Label ohne diese Verknüpfung gilt als Hinweis, der es nicht ist.
+ * folgt dem Label als `.field-hint` (bei einem Fehler nach der `.field-error`), auf den die Eingabe per `aria-describedby`
+ * zeigt (DESIGN.md, Felder). Ein Absatz oder `span` an dieser Stelle ohne diese Verknüpfung gilt als Hinweis, der es nicht ist.
  */
 function checkboxHintProblems(p: Page) {
   return p.evaluate(() => {
@@ -711,7 +711,8 @@ function checkboxHintProblems(p: Page) {
       const hint = labels.some((label) => label.querySelector(".field-hint"));
       if (inLabel.length || hint) return [`${where(input)} trägt den Hinweis im Label (${inLabel.join(", ") || ".field-hint"})`];
       return labels.flatMap((label) => {
-        const next = label.nextElementSibling;
+        const first = label.nextElementSibling;
+        const next = first?.classList.contains("field-error") ? first.nextElementSibling : first;
         if (!next || !["P", "SPAN"].includes(next.tagName) || next.classList.contains("banner") || !(next.textContent ?? "").trim()) return [];
         const linked = next.id !== "" && ids.includes(next.id);
         const text = (next.textContent ?? "").trim().slice(0, 40);

@@ -6,6 +6,7 @@ import { formatDate } from "../../../lib/format.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDauerbelegList, runDauerbelegeNow } from "../../../server/functions/dauerbelege.ts";
 import { RecurringDocumentStatus } from "../../../components/RecurringStatus.tsx";
+import { kategorienDerVorlage } from "../../../lib/dauerbeleg.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 
 export const Route = createFileRoute("/_app/dauerbelege/")({
@@ -81,7 +82,7 @@ function DauerbelegePage() {
                     {zuPruefen > 0 ? `, ${zuPruefen} zu prüfen` : ""}
                   </div>
                 </div>
-                <div className="small">{categoryLabel.get(vorlage.category) ?? vorlage.category}</div>
+                <div className="small">{kategorienDerVorlage(vorlage.amounts, categoryLabel)}</div>
                 <div className="small">{recurrenceLabel(vorlage.recurrence)}</div>
                 <div className="small">{vorlage.status === "aktiv" ? formatDate(vorlage.nextDate) : "–"}</div>
                 <div className="num">{formatEuro(dauerbelegSummen(vorlage.amounts).gross)}</div>
