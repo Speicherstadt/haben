@@ -4906,8 +4906,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "113d9dd4d347fc973c840dc555c8298c61d3c4c314bf198833c87acbebb9b93e",
-      "definitionHash": "a0e42d93ecaa8e4d1099efd23acaeb0e212f52bfc4ac3b3c7727477ea1452518"
+      "sourceHash": "5b44815b6d3ca3387ec9052a9ff17d48b135f2e4c8f6319ceb0774657ae3d4ab",
+      "definitionHash": "d11f6005a9b728691ad2b81f38010dd534ee123ab91be086b91c693446f56a8b"
     },
     {
       "name": "public.haben_kleinunternehmer_nur_firmendaten()",

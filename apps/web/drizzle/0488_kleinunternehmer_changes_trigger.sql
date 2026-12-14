@@ -92,10 +92,13 @@ BEGIN
     END IF;
   END IF;
   -- Erneutes Bestätigen (auch der benutzten Vorgabe) ist kein Wechsel. Ein ausdrücklich neu angelegter
-  -- Kleinunternehmer setzt wie bisher die Untergrenze für den nächsten Wechsel.
+  -- Kleinunternehmer setzt wie bisher die Untergrenze für den nächsten Wechsel. Eine Bestätigung mit früherem Tag
+  -- bleibt: now() ist der Beginn der Transaktion (0347), über Mitternacht steht sie nach einem Wechsel vom Folgetag
+  -- in der Kette und zieht ihn wie im bisherigen Verlauf auf ihren Tag vor.
   IF letzter.kleinunternehmer = klein AND letzter.source <> 'reset'
      AND NOT (klein AND neu_angelegt)
-     AND (CASE WHEN letzter.explicit_date THEN letzter.effective_date END) IS NOT DISTINCT FROM ab THEN
+     AND (CASE WHEN letzter.explicit_date THEN letzter.effective_date END) IS NOT DISTINCT FROM ab
+     AND coalesce(ab, tag) >= letzter.effective_date THEN
     RETURN;
   END IF;
   RETURN QUERY SELECT nr, coalesce(ab, tag), klein, ab IS NOT NULL, art;
