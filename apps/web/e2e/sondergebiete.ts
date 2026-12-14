@@ -3,6 +3,7 @@ import { kundeWaehlen, landWaehlen } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
 import { TAX_TREATMENTS } from "@haben/core";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { hinweisErscheint, leerOhneAbstand } from "./hinweis-ansage.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -20,10 +21,14 @@ export async function sondergebietePruefen(page: Page) {
   await page.getByLabel("Straße und Hausnummer").fill("Beispielweg 7");
   await page.getByLabel("PLZ", { exact: true }).fill("38001");
   await page.getByLabel("Ort", { exact: true }).fill("Santa Cruz de Tenerife");
-  await landWaehlen(page, "ES");
+  // Der Hinweis erscheint in einer Live-Region, die leer schon dastand, damit der Screenreader ihn ansagt (#3156)
+  const platz = page.getByRole("region", { name: "Anschrift", exact: true }).locator(":scope > .field-hint[aria-live]");
+  await leerOhneAbstand(platz);
+  await hinweisErscheint(platz, () => landWaehlen(page, "ES"), /Kanarische Inseln: umsatzsteuerlich Drittland/, [
+    page.getByLabel("PLZ", { exact: true }),
+    page.getByRole("combobox", { name: "Land", exact: true }),
+  ]);
   await expect(hint).toBeVisible();
-  await expect(page.getByLabel("PLZ", { exact: true })).toHaveAccessibleDescription(/Kanarische Inseln: umsatzsteuerlich Drittland/);
-  await expect(page.getByRole("combobox", { name: "Land", exact: true })).toHaveAccessibleDescription(/Kanarische Inseln: umsatzsteuerlich Drittland/);
   await page.getByRole("button", { name: "Kontakt anlegen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
   const contactUrl = new URL(page.url()).pathname;
@@ -34,7 +39,10 @@ export async function sondergebietePruefen(page: Page) {
     await steuerOeffnen(page, route);
     const treatment = page.getByLabel("Umsatzsteuer", { exact: true });
     await pickOption(treatment, TAX_TREATMENTS.ig_lieferung.label);
-    await kundeWaehlen(page, `${name} · Santa Cruz de Tenerife`);
+    // Steht leer unter Kunde und Datum, bevor der Kunde im Sondergebiet gewählt ist (#3156)
+    const platz = page.locator("#invoice-territory-hint");
+    await leerOhneAbstand(platz);
+    await hinweisErscheint(platz, () => kundeWaehlen(page, `${name} · Santa Cruz de Tenerife`), /Kanarische Inseln: umsatzsteuerlich Drittland/, [treatment]);
     // Der Hinweis betrifft die Anschrift: Er steht oben unter dem Kunden, nicht nur im aufgeklappten Abschnitt „Steuer“
     await expect(
       page.getByRole("region", { name: /^(Rechnungsdaten|Angebotsdaten)$/ }).getByText(/^Kanarische Inseln: umsatzsteuerlich Drittland/),

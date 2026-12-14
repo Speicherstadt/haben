@@ -66,7 +66,8 @@ const ZAHLUNGSARTEN: { value: InvoicePaymentMethod; label: string; description: 
 
 /**
  * Auswahl der Zahlungsart; `methods` schränkt sie ein (die Vorlage kennt „Bereits bezahlt“ nicht). `describedBy` hängt den
- * Hinweis zur Lastschrift an
+ * Hinweis zur Lastschrift an. `hint` sagt, was die gewählte Zahlungsart heißt; der Screenreader sagt ihn an, sobald er
+ * nach der Wahl erscheint (announceHint, #3156)
  */
 export function PaymentMethodField({
   value,
@@ -86,7 +87,7 @@ export function PaymentMethodField({
   onChange: (method: InvoicePaymentMethod) => void;
 }) {
   return (
-    <Field label="Zahlungsart" describedBy={describedBy} hint={hint} style={style}>
+    <Field label="Zahlungsart" describedBy={describedBy} hint={hint} announceHint style={style}>
       {(control) => (
         <Select
           {...control}

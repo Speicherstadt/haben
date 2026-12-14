@@ -1,7 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, kundeWaehlen, rechnungFestschreiben } from "./einrichtung.ts";
 
+import { TAX_TREATMENTS } from "@haben/core";
 import { abzugSichern } from "./abzug.ts";
+import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { hinweisErscheint, hinweisPlatz, leerOhneAbstand } from "./hinweis-ansage.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { optionList, pickOption } from "./pick-option.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
@@ -223,5 +226,27 @@ test("Solange die Vorlage speichert, lässt sie sich nicht löschen", async () =
   freigeben();
   await expect(page.getByText("Gespeichert.", { exact: true })).toBeVisible();
   await page.unroute(/\/_serverFn\//);
+  expect(pageErrors).toEqual([]);
+});
+
+test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne Abstand schon da war (#3156)", async () => {
+  // Rechnung: „Regulär“ hat keinen Hinweis, Reverse Charge nennt die Bedingungen
+  await _go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  const steuer = page.getByLabel("Umsatzsteuer", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(steuer));
+  await hinweisErscheint(hinweisPlatz(steuer), () => pickOption(steuer, TAX_TREATMENTS.reverse_charge.label), /^Nur für Dienstleistungen und Nutzungsrechte/, [
+    steuer,
+  ]);
+
+  // Vorlage: Mit der SEPA-Lastschrift erscheint an der Zahlungsart, was ohne gültiges Mandat geschieht
+  await _go("/rechnungen/wiederkehrend/neu");
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsart = page.getByLabel("Zahlungsart", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(zahlungsart));
+  await hinweisErscheint(hinweisPlatz(zahlungsart), () => pickOption(zahlungsart, "SEPA-Lastschrift"), /^Jede Rechnung nimmt das jüngste Mandat/, [
+    zahlungsart,
+  ]);
   expect(pageErrors).toEqual([]);
 });

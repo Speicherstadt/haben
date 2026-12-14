@@ -110,6 +110,7 @@ export function ServiceEntryForm({
                 ? "Der Kunde hat keinen Stundensatz; ohne Angabe bleibt der Eintrag ohne Satz."
                 : `Leer: ${formatDecimal(customerRate)} € vom Kunden.`
           }
+          announceHint
         >
           {(control) => (
             <input

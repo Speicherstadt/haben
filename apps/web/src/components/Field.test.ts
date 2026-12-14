@@ -94,6 +94,35 @@ describe("Field", () => {
     expect(render({ error: "Fehlt", announceError: true }).html).toContain('class="field-error" role="alert"');
   });
 
+  describe("announceHint (#3156)", () => {
+    it("hält den Platz für den Hinweis leer bereit, als Live-Region, ohne auf ihn zu verweisen", () => {
+      const { html, hintId, describedBy } = render({ announceHint: true });
+      expect(hintId).toBeTruthy();
+      // Ohne role="status": Die Rolle trägt im Formular die Meldung nach dem Speichern, und die bleibt eindeutig
+      expect(html).not.toContain("role=");
+      expect(html).toContain(`<span id="${hintId}" class="field-hint" aria-live="polite"></span>`);
+      expect(describedBy).toBeUndefined();
+    });
+
+    it("sagt einen Hinweis an und verweist auf ihn", () => {
+      const { html, hintId, describedBy } = render({ hint: "Gilt nur mit Mandat.", announceHint: true });
+      expect(html).toContain(`<span id="${hintId}" class="field-hint" aria-live="polite">Gilt nur mit Mandat.</span>`);
+      expect(describedBy).toBe(hintId);
+    });
+
+    it("nennt ohne Hinweis nur den Fehler, der leere Platz bleibt unter ihm", () => {
+      const { html, hintId, errorId, describedBy } = render({ error: "Fehlt", announceHint: true });
+      expect(describedBy).toBe(errorId);
+      expect(html).toMatch(new RegExp(`class="field-error">Fehlt</span><span id="${hintId}" class="field-hint" aria-live="polite"></span>`));
+    });
+
+    it("ändert ohne die Option nichts: kein Platz ohne Hinweis, keine Rolle am Hinweis", () => {
+      expect(render({}).html).not.toContain("field-hint");
+      expect(render({ hint: "" }).html).not.toContain("field-hint");
+      expect(render({ hint: "Nur deutsche Konten" }).html).not.toContain("aria-live");
+    });
+  });
+
   it("verbindet auch die Combobox mit Name, Hinweis und Fehler", () => {
     const { labelFor, controlId, describedBy, hintId, errorId, invalid } = render({ hint: "Suche nach Name", error: "Fehlt" }, (control) =>
       createElement(Combobox<string>, {

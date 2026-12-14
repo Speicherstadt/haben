@@ -127,6 +127,7 @@ export function Steuern({
                 ? "Anlage EÜR und Umsatzsteuer für die GbR. Die Gewinnanteile stehen unter Jahreserklärung › Feststellung."
                 : "Mit Privatkonten, Anlage EÜR und Einkommensteuer.")
           }
+          announceHint
         >
           {(control) => (
             <select

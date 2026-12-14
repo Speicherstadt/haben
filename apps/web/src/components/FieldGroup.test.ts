@@ -59,6 +59,16 @@ describe("FieldGroup", () => {
     expect(render({ error: "Fehlt", announceError: true }).html).toContain('class="field-error" role="alert"');
   });
 
+  it("hält mit announceHint den Platz für den Hinweis bereit und nennt ihn am fieldset erst mit Text (#3156)", () => {
+    const leer = render({ id: "art", announceHint: true });
+    expect(leer.html).toMatch(/Privatkonto<\/label><span id="art-hint" class="field-hint" aria-live="polite"><\/span><\/fieldset>$/);
+    expect(leer.describedBy).toBeUndefined();
+    const mitHinweis = render({ id: "art", hint: "Privat nur für Entnahmen.", announceHint: true });
+    expect(mitHinweis.html).toContain('<span id="art-hint" class="field-hint" aria-live="polite">Privat nur für Entnahmen.</span>');
+    expect(mitHinweis.describedBy).toBe("art-hint");
+    expect(render({ hint: "Wie bei der Bank" }).html).not.toContain("aria-live");
+  });
+
   it("nimmt mit id feste ids, auf die eine Eingabe darin zeigen kann", () => {
     const { html, hintId, errorId } = render({ id: "leistung", hint: "Leer gilt das Belegdatum.", error: "Ende vor Beginn." });
     expect(html).toContain('<legend id="leistung-label"');

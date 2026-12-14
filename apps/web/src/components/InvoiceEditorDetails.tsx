@@ -44,8 +44,9 @@ export function InvoiceEditorDetails({ editor }: { editor: InvoiceEditorModel })
       <EditorHeaderGrid>
         <InvoiceCustomerFields editor={editor} territoryDescription={territoryDescription} />
         <InvoiceDateFields editor={editor} />
-        {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden */}
-        {territoryDescription && <VatTerritoryHint id={territoryDescription} country={contact?.land} postalCode={contact?.plz} />}
+        {/* Unter Kunde und Datum, nicht im zugeklappten Abschnitt „Steuer“: Er betrifft die Anschrift des Kunden. Steht leer
+            schon da, bevor ein Kunde im Sondergebiet gewählt ist, damit der Screenreader ihn ansagt (#3156) */}
+        {editable && <VatTerritoryHint id={TERRITORY_HINT_ID} country={contact?.land} postalCode={contact?.plz} />}
         <Field label="Leistung von" describedBy={serviceHintFor.von} error={error("serviceFrom")} className="ek-datum ek-leistung">
           {(control) => (
             <DatumFeld
