@@ -56,6 +56,7 @@ export const assetUpdateSchema = assetInputSchema.partial().extend({
   linearFromYear: z.number().int().min(2000).max(2200).nullable().optional(),
   memoValue: z.boolean().optional(),
   disposalWithdrawal: withdrawalSchema.nullable().optional(),
+  privateUse: assetInputSchema.shape.privateUse.removeDefault().optional(),
   specialDepreciation: z
     .array(
       z.object({
