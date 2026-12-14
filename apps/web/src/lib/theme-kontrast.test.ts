@@ -349,8 +349,16 @@ describe("Nicht-Text-Kontrast der Themes (WCAG 1.4.11)", () => {
       "background-color": "var(--ground)",
       opacity: "1",
     });
+  });
+
+  it("Haken, Strich und Punkt gesperrter Felder haben eine sichtbare Fläche", () => {
+    // Ohne Grid bleibt das leere ::before inline und damit trotz Breite und Höhe unsichtbar.
+    expect(block(gesperrteAuswahl).display).toBe("inline-grid");
     for (const auswahl of ['[type="checkbox"]:disabled:checked', '[type="checkbox"]:disabled:indeterminate', '[type="radio"]:disabled:checked']) {
-      expect(block(`input${auswahl}::before`)).toMatchObject({ content: '""', "background-color": "var(--muted)" });
+      const zeichen = block(`input${auswahl}::before`);
+      expect(zeichen).toMatchObject({ content: '""', "background-color": "var(--muted)" });
+      expect(zeichen.width).toMatch(/^[1-9]\d*px$/);
+      expect(zeichen.height).toMatch(/^[1-9]\d*px$/);
     }
   });
   for (const farbe of FARBEN)
