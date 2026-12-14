@@ -7,13 +7,15 @@ import { FreeDraft } from "./-freier-entwurf.tsx";
 // Review #3189: was die Vorschau bekommt, muss der Server annehmen; sonst steht statt des letzten Blatts eine Fehlermeldung
 const seen = vi.hoisted(() => ({ preview: undefined as unknown }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => ({}), useRouter: () => ({}), Link: () => null }));
-vi.mock("@tanstack/react-start", async (original) => ({ ...(await original<object>()), useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => () => {} }));
 vi.mock("../../../server/functions/delivery-notes.ts", () => ({
   saveFreeDeliveryNote: vi.fn(),
   removeDeliveryNote: vi.fn(),
   finalizeDeliveryNoteDraft: vi.fn(),
   renderDeliveryNotePreview: vi.fn(),
 }));
+vi.mock("../../../components/EditContactDialog.tsx", () => ({ EditContactDialog: () => null }));
+vi.mock("../../../components/NewContactDialog.tsx", () => ({ NewContactDialog: () => null }));
 vi.mock("./-entwurf-rahmen.tsx", async (original) => ({
   ...(await original<object>()),
   DraftFrame: (props: { preview: unknown }) => {
