@@ -45,6 +45,15 @@ describe.skipIf(!testDatabaseUrl)("Sphärenbericht (Postgres, #497)", () => {
 
   const gruppe = async (name: string) => (await bericht(jahr)).gruppen.find((g) => g.gruppe === name);
 
+  it("liefert bei ausgeschalteten Sphären auch zu einer gespeicherten Adresse keinen Bericht", async () => {
+    await sql`update company set sphaeren = false`;
+    try {
+      expect(await bericht({ ...jahr, gruppe: "ideell" })).toBeNull();
+    } finally {
+      await sql`update company set sphaeren = true`;
+    }
+  });
+
   it("teilt eine Rechnung auf zwei Sphären; Zahlung und Geldtransit ändern nichts, das Vollstorno setzt beide auf 0 €", async () => {
     const rechnung = [
       { konto: "4360", saldo: 6_000, kost: "1" },
