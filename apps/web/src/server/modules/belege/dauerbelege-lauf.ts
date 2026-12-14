@@ -13,7 +13,7 @@ import { reportInternalError, userMessage } from "../../errors.ts";
 import { allocateIn } from "../bank/index.ts";
 import { gbrPartnerNumberSchema } from "../stammdaten/index.ts";
 import { DauerbelegError, type Dauerbeleg } from "./dauerbelege.ts";
-import { bookDocumentIn } from "./documents.ts";
+import { bookDocumentIn } from "./beleg-buchen.ts";
 import { schreibePositionen } from "./positionen.ts";
 
 /** Wer die Belege eines Laufs im Audit-Log angelegt hat */
