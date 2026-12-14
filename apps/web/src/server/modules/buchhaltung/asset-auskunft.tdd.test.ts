@@ -9,6 +9,7 @@ describe.skipIf(!testDatabaseUrl)(
   "TDD: Gebuchte Privatnutzung auf der Seite einer Anlage nach dem Wechsel zur Kleinunternehmerregelung (#3167, Postgres)",
   () => {
     let assets: typeof import("./assets.ts");
+    let kleinunternehmerInYear: typeof import("./asset-kleinunternehmer.ts").kleinunternehmerInYear;
     let AssetForm: typeof import("../../../components/AssetForm.tsx").AssetForm;
     let sql: postgres.Sql;
     const actor = "test-user";
@@ -16,6 +17,7 @@ describe.skipIf(!testDatabaseUrl)(
     beforeAll(async () => {
       sql = await setupTestDb();
       assets = await import("./assets.ts");
+      ({ kleinunternehmerInYear } = await import("./asset-kleinunternehmer.ts"));
       ({ AssetForm } = await import("../../../components/AssetForm.tsx"));
     }, 30_000);
 
@@ -30,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)(
       await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland) values (1, 'Testfirma', 'ist', 'SKR03', 'BY')`;
     });
 
-    /** Angaben (`dl.facts`) im Abschnitt „Privatnutzung“ als Paare aus Name und Wert, Props wie auf der Seite einer Anlage (routes/_app/anlagen/$id.tsx) */
+    /** Liste (`dl.facts`) im Abschnitt „Privatnutzung“ als Paare aus Name und Wert, Props wie auf der Seite einer Anlage (routes/_app/anlagen/$id.tsx) */
     async function abschnittAufDerSeite(id: string): Promise<[string, string][]> {
       const detail = (await assets.getAsset(id))!;
       const { asset } = detail;
@@ -121,10 +123,10 @@ describe.skipIf(!testDatabaseUrl)(
 
       // Jeder Monat mit Privatnutzung ist regelbesteuert gebucht, je 60,80 € Umsatzsteuer (40.000 € × 0,8 % = 320,00 €, davon 19 %)
       const stored = (await assets.getAsset(car.id))!.asset;
-      const vorjahr = assets.privateUseForYear(stored, year - 1, await assets.kleinunternehmerInYear(year - 1))!;
+      const vorjahr = assets.privateUseForYear(stored, year - 1, await kleinunternehmerInYear(year - 1))!;
       expect(vorjahr.months).toEqual([1, 2, 3, 4, 5, 6]);
       expect(vorjahr.byMonth.map((m) => m.vat)).toEqual([6080, 6080, 6080, 6080, 6080, 6080]);
-      expect(assets.privateUseForYear(stored, year, await assets.kleinunternehmerInYear(year))!.months).toEqual([]);
+      expect(assets.privateUseForYear(stored, year, await kleinunternehmerInYear(year))!.months).toEqual([]);
       // Im Journal: Umsatzsteuer 19 % (SKR03 1776) für Januar bis Juni des Vorjahrs
       const ust = await sql<{ date: string; credit: number }[]>`
         select to_char(e.date, 'YYYY-MM-DD') as date, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id

@@ -1,6 +1,5 @@
 import { scheduleInput } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
-import { today } from "../../today.ts";
 import {
   currentYear,
   assetAccount,
@@ -18,7 +17,8 @@ import {
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { kleinunternehmerHistory, lastDayOfMonth, loadCompany, type Company } from "../stammdaten/index.ts";
+import { loadCompany, type Company } from "../stammdaten/index.ts";
+import { kleinunternehmerInYear, kleinunternehmerLastUseMonth, type KleinunternehmerInMonth } from "./asset-kleinunternehmer.ts";
 import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
@@ -49,24 +49,6 @@ export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabse
   } catch {
     return [];
   }
-}
-
-/** Kleinunternehmer je Monat (Stand am Monatsende, wie die Voranmeldung) */
-type KleinunternehmerInMonth = (month: number) => boolean;
-
-export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Promise<KleinunternehmerInMonth> {
-  const history = await kleinunternehmerHistory(q);
-  return (month) => history(lastDayOfMonth(year, month));
-}
-
-/**
- * Kleinunternehmer im letzten Monat mit Privatnutzung bis heute, also im laufenden Monat oder im Monat eines früheren Abgangs
- * (privateUseMonths): Die Seite einer Anlage nennt die Privatnutzung dann ohne Umsatzsteuer wie privateUseForYear
- */
-async function kleinunternehmerLastUseMonth(disposalDate: string | null): Promise<boolean> {
-  const day = disposalDate !== null && disposalDate < today() ? disposalDate : today();
-  const [year, month] = day.split("-").map(Number) as [number, number];
-  return (await kleinunternehmerInYear(year))(month);
 }
 
 /**

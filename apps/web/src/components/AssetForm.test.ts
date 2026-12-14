@@ -225,16 +225,16 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   const GRUND = "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).";
 
   /** Name und Wert der Liste (`dl.facts`) im Abschnitt, als Text */
-  function angaben(html: string): [string, string][] {
-    const liste = html.match(/<dl class="facts">(.*?)<\/dl>/s)?.[1];
-    expect(liste, "Liste aus Name und Wert (dl.facts)").toBeDefined();
-    return [...liste!.matchAll(/<dt>(.*?)<\/dt><dd(?: class="amount")?>(.*?)<\/dd>/gs)].map(([, name, wert]) => [text(name!), text(wert!)]);
+  function liste(html: string): [string, string][] {
+    const dl = html.match(/<dl class="facts">(.*?)<\/dl>/s)?.[1];
+    expect(dl, "Liste aus Name und Wert (dl.facts)").toBeDefined();
+    return [...dl!.matchAll(/<dt>(.*?)<\/dt><dd(?: class="amount")?>(.*?)<\/dd>/gs)].map(([, name, wert]) => [text(name!), text(wert!)]);
   }
 
   it("Verbrenner: feste Eingaben und was Haben daraus je Monat bucht als Liste aus Name und Wert, darunter der Grund, ohne Bedienelemente", () => {
     const html = abschnitt(verbrenner);
     expect(html).not.toMatch(/<(input|select|textarea|button|fieldset)\b/);
-    expect(angaben(html)).toEqual([
+    expect(liste(html)).toEqual([
       ["Bruttolistenpreis", "48.050,00 €"],
       ["Antrieb", "Verbrenner"],
       ["Satz je Monat", "1 %"],
@@ -261,7 +261,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   });
 
   it("Elektro mit 0,25 %: Umsatzsteuer vom vollen Listenpreis", () => {
-    expect(angaben(abschnitt(elektro))).toEqual([
+    expect(liste(abschnitt(elektro))).toEqual([
       ["Bruttolistenpreis", "58.800,00 €"],
       ["Antrieb", "Elektro"],
       ["Satz je Monat", "0,25 %"],
@@ -272,7 +272,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   });
 
   it("Plug-in-Hybrid mit 0,5 % ohne Umsatzsteuer", () => {
-    expect(angaben(abschnitt(hybrid))).toEqual([
+    expect(liste(abschnitt(hybrid))).toEqual([
       ["Bruttolistenpreis", "45.000,00 €"],
       ["Antrieb", CAR_DRIVES.hybrid],
       ["Satz je Monat", "0,5 %"],
@@ -282,7 +282,7 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   });
 
   it("nach dem Wechsel zur Kleinunternehmerregelung keine Umsatzsteuer, auch wenn sie eingetragen ist (privateUseForYear)", () => {
-    expect(angaben(abschnitt(elektro, true, true))).toEqual([
+    expect(liste(abschnitt(elektro, true, true))).toEqual([
       ["Bruttolistenpreis", "58.800,00 €"],
       ["Antrieb", "Elektro"],
       ["Satz je Monat", "0,25 %"],
@@ -292,8 +292,8 @@ describe("Gebuchte Privatnutzung als Liste statt gesperrter Felder (#3161)", () 
   });
 
   it("ohne Umsatzsteuer auf die Privatnutzung kein Zusatz als Kleinunternehmer", () => {
-    expect(angaben(abschnitt(hybrid, true, true))).toEqual(angaben(abschnitt(hybrid)));
-    expect(angaben(abschnitt(hybrid, true, true)).at(-1)).toEqual(["Umsatzsteuer je Monat", "keine"]);
+    expect(liste(abschnitt(hybrid, true, true))).toEqual(liste(abschnitt(hybrid)));
+    expect(liste(abschnitt(hybrid, true, true)).at(-1)).toEqual(["Umsatzsteuer je Monat", "keine"]);
   });
 
   it("ungebucht bleiben die Felder wie bisher, ohne die Liste", () => {
