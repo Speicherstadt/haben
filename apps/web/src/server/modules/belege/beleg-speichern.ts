@@ -4,7 +4,7 @@ import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
 import { contactRoleProblem, loadCompany } from "../stammdaten/index.ts";
 import { confirmationOnSave } from "./average-rate-confirmation-save.ts";
-import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerEingabe } from "./beleg-eingabe.ts";
+import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
 import { documentInputSchema, type DocumentInput } from "./beleg-schema.ts";
 import { euroAmounts } from "./belegbetraege.ts";
@@ -47,7 +47,7 @@ export async function updateDocumentIn(tx: Tx, id: string, input: DocumentInput)
   // Verhältnis der Kostenpositionen; für die Positionen selbst gilt keine Steuer aus den Beträgen, die sind die Differenz.
   const abrechnung = parsed.abrechnung ?? null;
   if (abrechnung && parsed.currency !== "EUR") throw new DocumentError(ABRECHNUNG_NUR_EURO);
-  const kosten = abrechnung ? positionenDerEingabe({ ...parsed, amounts: [] }, []) : null;
+  const kosten = abrechnung ? positionenDerAbrechnung(parsed) : null;
   // Positionen (#1975): Beträge je Satz folgen aus ihnen; im bisherigen Formular aus Kategorie und Privatanteil daneben
   const amounts = abrechnung
     ? abrechnungAmounts(kosten ?? [], abrechnung, parsed.amounts)
