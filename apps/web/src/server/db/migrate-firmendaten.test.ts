@@ -112,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("Firmendaten-Bestätigung bei einer bestehende
         ["audit_hash_since", "INSERT"],
         ...Array.from({ length: siegel!.formate }, () => ["seal_formats", "INSERT"]),
         ...(siegel!.bestand > 0 ? [["seal_documents", "INSERT"]] : []),
-        // Spätere Formate legt je eine eigene Migration an (0481: invoices Format 2, #2828)
+        // Spätere Formate legt je eine eigene Migration an (0483: invoices Format 2, #2828)
         ...Array.from({ length: siegel!.spaeter }, () => ["seal_formats", "INSERT"]),
       ]);
       expect(await sql`select * from journal_entries order by id`).toEqual(before.entries.map((entry) => ({ ...entry, gbr_partner_number: null })));

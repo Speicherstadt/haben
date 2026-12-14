@@ -90,7 +90,7 @@ describe.skipIf(!testDatabaseUrl)("Migration der Anzahlungsart: vorhandene Absch
         ["audit_hash_since", "INSERT"],
         ...Array.from({ length: formate }, () => ["seal_formats", "INSERT"]),
         ["seal_documents", "INSERT"],
-        // Spätere Formate legt je eine eigene Migration an (0481: invoices Format 2, #2828)
+        // Spätere Formate legt je eine eigene Migration an (0483: invoices Format 2, #2828)
         ...Array.from({ length: spaeter }, () => ["seal_formats", "INSERT"]),
       ]);
       expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);

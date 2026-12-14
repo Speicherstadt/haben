@@ -3382,6 +3382,13 @@
       "when": 1797230969805,
       "tag": "0482_bilanzbeginn_schutz",
       "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1797235868503,
+      "tag": "0483_rechnung_zur_auftragsbestaetigung",
+      "breakpoints": true
     }
   ]
 }

@@ -124,7 +124,7 @@ describe.skipIf(!testDatabaseUrl)("Migration des Anzahlungs-Bilanzverfahrens: Al
         { table_name: "audit_hash_since", action: "INSERT" },
         ...Array.from({ length: formate }, () => ({ table_name: "seal_formats", action: "INSERT" })),
         { table_name: "seal_documents", action: "INSERT" },
-        // Spätere Formate legt je eine eigene Migration an (0481: invoices Format 2, #2828)
+        // Spätere Formate legt je eine eigene Migration an (0483: invoices Format 2, #2828)
         ...Array.from({ length: spaeter }, () => ({ table_name: "seal_formats", action: "INSERT" })),
       ]);
       expect(await sql`select status,advance_type,advance_accounting,replaces_invoice_id from invoices where id=${invoiceId}`).toEqual([
