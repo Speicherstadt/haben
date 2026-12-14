@@ -19,6 +19,7 @@ import { type openBooks, post } from "../buchhaltung/index.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { loadCostCenterCodes } from "../kostenstellen/index.ts";
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, sperreKostenstellen, type Belegposition } from "./positionen.ts";
+import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 import { belegBuchungstag, belegBuchungstagIn } from "../umsatzsteuer/index.ts";
 import { zahlungGetrennt } from "./belegzahlung.ts";
@@ -134,10 +135,11 @@ export function belegZeilen(
   const totals = belegSummen(doc, amounts);
   // Abrechnung über einen Zeitraum (#3005): Die Positionen sind die Aufstellung der Kosten des Zeitraums und werden nicht
   // gebucht; der Beleg trägt die Differenz aus Aufwand und Zahlungen, und die steht je Steuersatz in den Beträgen. Gebucht
-  // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt. Ein Privatanteil der Aufstellung geht
-  // als Entnahme vom Aufwand ab: die Entnahme kommt von den Kosten, nicht von der Differenz, und nur der betriebliche Teil
-  // zieht Vorsteuer.
+  // wird sie wie ein Beleg mit einer Kategorie — sonst zählten die Abschläge doppelt. Ein Privatanteil der Aufstellung ist
+  // der Anteil an der Differenz dieser Position (abrechnungPrivatteil); ein Guthaben trägt ihn negativ.
   if (doc.abrechnung) {
+    const privat = abrechnungPrivatteil(amounts, positionen);
+    if (privat.verschieden) throw new UserError(ABRECHNUNG_VERSCHIEDENE_ANTEILE);
     const spaeterAbrechnung = leistungNochNichtAusgefuehrt(doc, positionen);
     return documentPosting(
       totals,
@@ -147,7 +149,7 @@ export function belegZeilen(
       doc.payment,
       vorsteuerAbzug,
       undefined,
-      privatteil(doc, positionen),
+      privat.privatteil,
       doc.reverseCharge,
       doc.erstattetBezahltes,
       spaeterAbrechnung,

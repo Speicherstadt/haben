@@ -162,13 +162,12 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     };
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
-  // Gewicht sind die Nettokosten der Kostenzeile, damit die Differenz im Verhältnis der Nettokosten fällt; `distribute` verteilt
-  // centgenau und legt den Rundungsrest auf den größten Anteil. Nullzeilen sind oben schon abgefangen: ohne Gewicht hätte
-  // die Differenz keinen Verteilschlüssel und `distribute` lieferte lauter Nullen (#3062)
-  const anteile = distribute(
-    Math.abs(gross),
-    amounts.map((a) => Math.abs(a.net + a.tax)),
-  );
+  // Gewicht ist das Netto der Kostenzeile (Nettokosten), damit die Differenz im Verhältnis der Nettokosten fällt;
+  // `distribute` verteilt centgenau und legt den Rundungsrest auf den größten Anteil. Nullzeilen sind oben schon
+  // abgefangen: ohne Gewicht hätte die Differenz keinen Verteilschlüssel und `distribute` lieferte lauter Nullen (#3062)
+  const nettoGewichte = amounts.map((a) => Math.abs(a.net));
+  const gewichte = nettoGewichte.some((w) => w > 0) ? nettoGewichte : amounts.map((a) => Math.abs(a.net + a.tax));
+  const anteile = distribute(Math.abs(gross), gewichte);
   const richtung = gross < 0 ? -1 : 1;
   // Je Kostenposition fällt ein Anteil an, gebucht wird je Steuersatz eine Zeile (#3080): `document_amounts` trägt je
   // Beleg und Satz genau eine Zeile (unique index document_amounts_rate), und dreizehn Positionen zu 0 % kollidierten

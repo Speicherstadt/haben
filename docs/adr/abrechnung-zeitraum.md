@@ -10,7 +10,7 @@ description: >-
 **Status:** umgesetzt (#3005).
 **Bezug:** [Belege aus Positionen](belege-positionen.md), [Belege: Abrechnung über einen Zeitraum](../belege.md#abrechnung-über-einen-zeitraum), [Datenmodell](../architektur-datenmodell.md), [#3005](https://github.com/Speicherstadt/haben/issues/3005).
 **Fortsetzung von:** [Belege aus Positionen](belege-positionen.md). Dort bleibt „gebucht wird die Summe der Positionen“ für den gewöhnlichen Beleg stehen; hier steht die Ausnahme für die Abrechnung.
-**Fortsetzung:** [Privatanteil einer Abrechnung bucht als Entnahme](abrechnung-privatanteil.md) (14.12.2026) schließt den offenen Punkt zum Privatanteil; die Sperre für mehrere Kategorien bleibt hier.
+**Fortsetzung:** [Privatanteil einer Abrechnung gilt für die Differenz](abrechnung-privatanteil.md) (14.12.2026) schließt den offenen Punkt zum Privatanteil; die Sperre für mehrere Kategorien bleibt hier.
 
 **Anlass:** Eine Neben-, Betriebs- oder Abschlagsabrechnung stellt die Kosten eines Zeitraums den geleisteten Vorauszahlungen gegenüber. Die Vorauszahlungen sind mit ihren eigenen Belegen schon Aufwand. Nach [Belege aus Positionen](belege-positionen.md) ist jede Kontierung eine Position, und gebucht wird die Summe der Positionen; trüge eine Abrechnung die Kostenzeilen als Positionen und buchte sie, stünde der Zeitraum doppelt in den Büchern. Der Betrag, den eine Abrechnung ausweist, ist der Saldo und nicht die Kostensumme.
 
@@ -26,12 +26,13 @@ description: >-
 - **Gespeichert wird sie in `documents.abrechnung`** mit `aufwand`, `zahlungen`, `saldo`, `kostensumme` und `betrag` (Migration `0486_abrechnung.sql`: jsonb, nullable, ohne Standardwert, damit ältere Siegel gültig bleiben).
 - **Nur in Euro.** In einer Fremdwährung verteilte sich die Differenz auf Sätze, deren Beträge laut Beleg in einer anderen Währung stehen; ein solcher Beleg wird abgewiesen.
 - **Die EÜR sieht die Differenz, nicht die Aufstellung.** Sie liest die Beträge je Satz aus `document_amounts` und rechnet aus dem Journal (`auswertungen/euer-belege.ts`, `euer-journal.ts`); kein EÜR-Leser liest `document_splits`. Ein Privatanteil der Aufstellung mindert den Aufwand als Entnahme im Journal.
-- **Ein Privatanteil der Aufstellung geht als Entnahme vom Aufwand ab.** Gebucht wird weiter die Differenz, der Betrag des Belegs bleibt der Saldo; die Vorsteuer trägt nur der betriebliche Teil. Einzelheiten, Quellen und Gegenrechnung stehen in [Privatanteil einer Abrechnung bucht als Entnahme](abrechnung-privatanteil.md). Gebucht wird sie über `privatteil(doc, positionen)` in `belege/positionen.ts`.
-- **Die Fundstellen entscheiden die Zuordnung nicht.** § 31 Abs. 1 UStDV regelt den Inhalt der Rechnung, § 11 EStG den Zeitpunkt der Ausgabe, § 15 UStG die Vorsteuer. Dass der Aufwand um den privaten Teil der Kosten gekürzt und der Saldo trotzdem voll gebucht wird, ist eine Festlegung Habens.
+- **Ein Privatanteil der Aufstellung gilt für die Differenz.** Die Entnahme ist der Anteil je Position mal der Differenz dieser Position, verteilt nach Netto; der Betrag des Belegs bleibt der Saldo, die Vorsteuer trägt nur der betriebliche Teil. Einzelheiten, Quellen und Gegenrechnung stehen in [Privatanteil einer Abrechnung gilt für die Differenz](abrechnung-privatanteil.md). Gebucht wird sie über `abrechnungPrivatteil(amounts, positionen)` in `belege/abrechnung-privatanteil.ts`.
+- **Die Fundstellen entscheiden die Zuordnung nicht.** § 31 Abs. 1 UStDV regelt den Inhalt der Rechnung, § 11 EStG den Zeitpunkt der Ausgabe, § 15 UStG die Vorsteuer. Dass der private Teil der Differenz als Entnahme gebucht und der Saldo trotzdem voll gebucht wird, ist eine Festlegung Habens.
 
 **Nicht entschieden — Buchen hält an** (`abrechnungKontierung` in `belege/buchungsreife.ts`):
 
 - **Mehrere Kategorien in einer Abrechnung.** Die Differenz bucht auf eine Kategorie; mehrere sind ein Beleg je Kategorie.
+- **Verschiedene Privatanteile in einer Abrechnung.** Die Entnahme gilt für die Differenz der jeweiligen Position; verschiedene Anteile sind ein Beleg je Anteil.
 
 **Verworfener Weg:** den Betrag auf die Kostensumme setzen und die Kostenzeilen buchen. Dann stünden die Vorauszahlungen ein zweites Mal in den Büchern, und der gebuchte Betrag wäre nicht die Rechnung.
 

@@ -20,7 +20,7 @@ import { istAusgelesen, summenBetrag } from "./-beleg-satz-vom-beleg.ts";
 import { OhnePositionHinweise, OhnePositionZeilen } from "./-beleg-satz-vom-beleg.tsx";
 import { restErgaenzen } from "./-beleg-steuer-gehalten.ts";
 import { abgleichZustand, saetzeOhnePositionMitBetrag } from "./-beleg-abgleich.ts";
-import { AbrechnungBetrag, AbrechnungProben, BetrieblichZeilen, KostenZeile } from "./-beleg-abrechnung.tsx";
+import { AbrechnungBetrag, AbrechnungProben, KostenZeile } from "./-beleg-abrechnung.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 import type { PositionBlattSteuerung } from "./-beleg-positionen-handy.tsx";
@@ -56,7 +56,6 @@ export function BelegSummen({ f, data, blatt = OHNE_BLATT }: { f: DocumentFormSt
           ))}
           <OhnePositionZeilen f={f} data={data} />
           <GesamtZeile f={f} data={data} />
-          <BetrieblichZeilen f={f} />
         </tbody>
       </table>
       {[...(saetze ?? []).map((s) => s.taxRate), ...saetzeOhnePosition(f, Boolean(f.reverseCharge))].some((satz) => istAusgelesen(data.lautBeleg, f, satz)) ||

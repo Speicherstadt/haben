@@ -59,6 +59,7 @@ export {
   type DocumentSplit,
 } from "./positionen.ts";
 export { auswertungsKontierung, splitLines } from "./splits.ts";
+export { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 export { lautBelegGelesen } from "./laut-beleg.ts";
 export { belegZeilen, wirksameVorsteuer } from "./belegbuchung.ts";
 export { supplierDocuments } from "./lieferant-belege.ts";
