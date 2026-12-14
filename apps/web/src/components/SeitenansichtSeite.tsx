@@ -2,12 +2,14 @@ import { createTextLayer, type Word } from "@speicherstadt/pdf/text-layer";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import {
   anzeigebreite,
+  type ArchivSeitenquelle,
   BILDBREITEN,
   bildquellen,
   type Drehung,
   geklicktesWort,
   ladeVorschaudaten,
   liegtQuer,
+  seitenbildUrl,
   type Seitengroesse,
   seitenverhaeltnis,
 } from "../lib/belegseiten.ts";
@@ -90,12 +92,12 @@ function Blatt({
 }
 
 /** Nur nahe Seiten fragen nach Text. Ist die Warteschlange voll, wächst die Pause bis auf acht Sekunden. */
-function useSeitentext(belegId: string, nr: number, nah: boolean) {
+function useSeitentext(belegId: string, nr: number, nah: boolean, archiv?: ArchivSeitenquelle) {
   const [text, setText] = useState<Exclude<Awaited<ReturnType<typeof getBelegSeitentext>>, "ausgelastet">>();
   useEffect(() => {
     if (!nah || text !== undefined) return;
-    return ladeVorschaudaten(() => getBelegSeitentext({ data: { id: belegId, seite: nr } }), setText);
-  }, [belegId, nr, nah, text]);
+    return ladeVorschaudaten(() => getBelegSeitentext({ data: { id: belegId, seite: nr, archiv } }), setText);
+  }, [archiv, belegId, nr, nah, text]);
   return text;
 }
 
@@ -118,12 +120,14 @@ function useTextebene(blatt: RefObject<HTMLDivElement | null>, text: ReturnType<
 /** Eine Seite eines PDF-Belegs: Bild in der Breite, die Anzeige und Zoom brauchen, darüber die Textebene */
 export function PdfSeite({
   belegId,
+  archiv,
   nr,
   groesse,
   rahmen,
   onWort,
 }: {
   belegId: string;
+  archiv?: ArchivSeitenquelle;
   nr: number;
   groesse: Seitengroesse;
   rahmen: Seitenrahmen;
@@ -133,7 +137,7 @@ export function PdfSeite({
   const blatt = useRef<HTMLDivElement>(null);
   const { nah, war } = useNah(aussen, rahmen.rollen);
   const [fehler, setFehler] = useState(false);
-  const text = useSeitentext(belegId, nr, nah && !fehler);
+  const text = useSeitentext(belegId, nr, nah && !fehler, archiv);
   useTextebene(blatt, fehler ? null : text, nr, onWort);
   // Der Browser wählt danach die Bildbreite
   const breite = anzeigebreite(rahmen.breite ?? BILDBREITEN[0], groesse, rahmen.drehung);
@@ -162,8 +166,8 @@ export function PdfSeite({
         <>
           {war && (
             <img
-              src={`/api/belegseite/${belegId}/${nr}?breite=${BILDBREITEN[1]}`}
-              srcSet={bildquellen(belegId, nr)}
+              src={seitenbildUrl(belegId, nr, BILDBREITEN[1], archiv)}
+              srcSet={bildquellen(belegId, nr, archiv)}
               sizes={`${bildbreite}px`}
               alt={`Seite ${nr}`}
               decoding="async"

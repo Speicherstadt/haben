@@ -33,9 +33,18 @@ export const SEITEN_MELDUNG: Record<SeitenGrund, string> = {
   ausgelastet: "Die Vorschau ist gerade ausgelastet.",
 };
 
+export const ARCHIV_SEITENQUELLEN = ["altbeleg", "auftrag"] as const;
+export type ArchivSeitenquelle = (typeof ARCHIV_SEITENQUELLEN)[number];
+
+/** Ohne Archivquelle verwendet die URL wie bisher die Belegablage. */
+export function seitenbildUrl(id: string, seite: number, breite: number, archiv?: ArchivSeitenquelle): string {
+  const basis = `/api/belegseite/${id}/${seite}?breite=${breite}`;
+  return archiv ? `${basis}&archiv=${archiv}` : basis;
+}
+
 /** Quellen eines Seitenbilds für `srcset`: jede angebotene Breite mit ihrer Angabe in `w` */
-export const bildquellen = (belegId: string, seite: number): string =>
-  BILDBREITEN.map((breite) => `/api/belegseite/${belegId}/${seite}?breite=${breite} ${breite}w`).join(", ");
+export const bildquellen = (id: string, seite: number, archiv?: ArchivSeitenquelle): string =>
+  BILDBREITEN.map((breite) => `${seitenbildUrl(id, seite, breite, archiv)} ${breite}w`).join(", ");
 
 /** Zoom als Faktor: 1 füllt die Breite des Bereichs */
 export const ZOOMSTUFEN = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;
