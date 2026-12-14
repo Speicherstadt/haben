@@ -837,6 +837,23 @@ test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenve
   await expect(satz).toHaveText("0,5 % (Vorschlag)");
   await form.getByLabel("Leasing ab").fill(`${jahr}-07-01`);
   await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  // Antrieb und Satz als Auswahl wie im Anlageformular (#3148): Der Vorschlag folgt dem Antrieb, die Erklärung je Satz
+  // nennt den Beginn des Leasings statt der Anschaffung, ein gewählter Satz bleibt (Review #3143)
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Leasing ab 2019: Elektroauto bis 100\.000\s€ Listenpreis$/,
+  );
+  await page.keyboard.press("Escape");
+  await pickOptionByKeyboard(satz, "1 %");
+  await expect(satz).toHaveText("1 %");
+  await expect(form).toContainText("Je Monat 800,00 € Entnahme");
+  await pickOption(satz, "0,25 % (Vorschlag)");
   await expect(form).toContainText("Je Monat 200,00 € Entnahme, Umsatzsteuer 121,60 € auf 640,00 €");
   // Der Listenpreis ist Pflicht wie Bezeichnung und Beginn; die Wahl der Umsatzsteuer erklärt der Hinweis, nicht ihr Name (Review #3143)
   await expect(form.getByLabel("Bruttolistenpreis (€)")).toHaveAttribute("required", "");
