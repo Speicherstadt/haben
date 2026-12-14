@@ -1,6 +1,9 @@
 -- Gemietete und geleaste Fahrzeuge (#3085). Nach der ersten Buchung stehen die Grundlagen der Privatnutzung fest wie bei
 -- einer Anlage (haben_reject_booked_asset, 0342): Listenpreis, Antrieb, Satz, Umsatzsteuer, „Leasing ab“ und „In Haben ab“.
 -- Das Ende geht nur in ein Jahr nach dem letzten gebuchten, und ein gebuchtes Fahrzeug bleibt.
+-- Alle Migrationen laufen in einer Transaktion; der Akteur einer früheren gilt hier nicht sicher (0486 setzt ihn zurück).
+SELECT set_config('haben.actor', 'system:migration', true);
+--> statement-breakpoint
 CREATE FUNCTION haben_reject_booked_vehicle() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
@@ -80,3 +83,5 @@ DO $$ BEGIN EXECUTE haben_seal_builder_sql('haben_doc_leased_vehicle_years_1', j
 SELECT haben_seal_format('leased_vehicle_years', 'haben_doc_leased_vehicle_years_1', haben_seal_paths('leased_vehicle_years', '{}'));
 --> statement-breakpoint
 SELECT haben_migration_check();
+--> statement-breakpoint
+SELECT set_config('haben.actor', '', true);
