@@ -947,10 +947,9 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Server, Port und Verschlüsselung für SMTP und IMAP */
 .form-row.cols-server { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
 /* Positionen des Dauerbelegs (#2816, #355): wie am Eingangsbeleg je Position eine Linie (.line-header), darunter die Felder
-   mit ihrem Namen darüber. Wie sie stehen, entscheidet die Breite der Liste (data-breite, headerGridStep): breit Kategorie,
+   mit ihrem Namen darüber. Wie sie stehen, entscheidet die Breite der Liste (data-breite, positionenStep): breit Kategorie,
    Satz und Beträge in einer Reihe, schmal die Kategorie über Satz und Beträgen, je zwei nebeneinander. Die Fläche steht als
    Unterzeile unter ihrer Position (#2812) */
-.dauerbeleg-positionen > .position-row + .position-row { margin-top: 16px; }
 .dauerbeleg-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: 1 / -1; }
 /* Breit ein festes Raster je Position (--betraege: 1 oder 3 Beträge), das die Zeile nach Fläche teilt: Ihre Entnahme steht
