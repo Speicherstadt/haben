@@ -82,9 +82,9 @@ export function Field({
 
 /**
  * Fehler und Hinweis unter dem Inhalt, wie `Field` und `FieldGroup` sie zeigen: erst der Fehler, darunter der Hinweis.
- * describedBy nennt sie in derselben Folge, damit der Screenreader den Fehler nicht erst nach einem langen Hinweis liest:
- * Fehler, Hinweise von außerhalb, eigener Hinweis (#3147). describedBy und invalid gehören an das, was den Feldnamen
- * trägt (Eingabefeld oder `fieldset`).
+ * describedBy nennt zuerst den Fehler, damit der Screenreader ihn nicht erst nach einem langen Hinweis liest (#3147),
+ * dann was von außerhalb kommt, denn das kann auch eine Meldung sein (Banner in `MigrationVerbindung`), zuletzt den
+ * eigenen Hinweis. describedBy und invalid gehören an das, was den Feldnamen trägt (Eingabefeld oder `fieldset`).
  */
 export function fieldNotes(
   id: string,
