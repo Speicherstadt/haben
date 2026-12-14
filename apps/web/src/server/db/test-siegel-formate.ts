@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 
-/** Arten, die eine Migration nach 0480 mit ihrem ersten Format anlegt (0485: leased_vehicle_years, #3085) */
+/** Arten, die eine Migration nach 0480 mit ihrem ersten Format anlegt (geleaste_fahrzeuge_trigger: leased_vehicle_years, #3085) */
 const SPAETERE_ARTEN = ["leased_vehicle_years"];
 
 /**

@@ -113,7 +113,7 @@ export async function bestandJeArt(sql: postgres.Sql, kontenrahmen: Kontenrahmen
   };
 }
 
-/** Gebuchte Privatnutzung eines geleasten Fahrzeugs (#3085, ab 0485); das Ende liegt im Jahr und steht deshalb im Dokument */
+/** Gebuchte Privatnutzung eines geleasten Fahrzeugs (#3085, ab der Migration geleaste_fahrzeuge_trigger); das Ende liegt im Jahr und steht deshalb im Dokument */
 async function gebuchtesFahrzeug(sql: postgres.Sql, buchung: string): Promise<string | null> {
   const [tabelle] = await sql<{ da: boolean }[]>`select to_regclass('leased_vehicle_years') is not null as da`;
   if (!tabelle!.da) return null;
