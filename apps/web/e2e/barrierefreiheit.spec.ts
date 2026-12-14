@@ -369,7 +369,7 @@ test("Dauerbeleg ohne axe-Verstöße", async ({ page }) => {
   expect(await axe(page), path!).toEqual([]);
 });
 
-// Privatnutzung eines Fahrzeugs im Einzelunternehmen als eigener Abschnitt (#3146); angehakt, gespeichert wird nicht
+// Privatnutzung eines Fahrzeugs außerhalb von GmbH und UG als eigener Abschnitt (#3146); angehakt, gespeichert wird nicht
 test("Anlagenformular: Private Nutzung mit eigener Überschrift, angehakt ohne axe-Verstöße", async ({ page }) => {
   await withTheme(page, "wald");
   await open(page, "/anlagen/neu");
