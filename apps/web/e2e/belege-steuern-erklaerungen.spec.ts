@@ -939,7 +939,7 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
     await expect(kz66).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByText("Entwurf gespeichert.")).toHaveCount(0);
     await kz66.fill("30,00");
-    // #3157: An einer Kennzahl der Umsätze liest der Screenreader zuerst die Meldung aus der Zeile, dann den langen
+    // #3157: An einer Kennzahl der Umsätze beginnt die Beschreibung mit der Meldung aus der Zeile, danach kommt der lange
     // Hinweis unter der Tabelle (AccName 1.1, 4.3.1, Schritt 2B: in der Reihenfolge der IDs in `aria-describedby`)
     const kz81 = formular.getByLabel("Steuerpflichtige Umsätze 19 %", { exact: true });
     const hinweis = (await page.locator("#kz-hint").textContent()) ?? "";
