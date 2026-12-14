@@ -1402,6 +1402,12 @@ test("Dauerbeleg als Kleinbetragsrechnung: nur Endbetrag je Satz, höchstens 250
   await expect(brutto).toHaveValue("11,90");
   // Netto und Steuer rechnet Haben aus dem Endbetrag (§ 35 Abs. 1 UStDV)
   await expect(summe).toContainText(/Netto\s*10,00\s€\s*Umsatzsteuer\s*1,90\s€\s*Gesamt je Beleg\s*11,90\s€/);
+  // Auch auf dem Rückweg ist ein unter „Nicht ausgewiesen“ geänderter Betrag der Endbetrag (#355, Review Thomas)
+  await nachweisWaehlen(page, "Nicht ausgewiesen");
+  await betragFeld(page, "Betrag", 1).fill("59,50");
+  await nachweisWaehlen(page, "Kleinbetragsrechnung");
+  await expect(brutto).toHaveValue("59,50");
+  await expect(summe).toContainText(/Netto\s*50,00\s€\s*Umsatzsteuer\s*9,50\s€\s*Gesamt je Beleg\s*59,50\s€/);
   // Über 250 € je Termin keine Kleinbetragsrechnung (§ 33 UStDV): die Meldung steht am Endbetrag
   await brutto.fill("250,01");
   await page.getByRole("button", { name: "Dauerbeleg anlegen" }).click();

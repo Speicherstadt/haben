@@ -10,6 +10,7 @@ import {
   RECURRING_PLACEHOLDERS,
   vorschauTermine,
 } from "@haben/core";
+import type { SteuerNachweis } from "../components/DauerbelegDokument.tsx";
 import type { DauerbelegValues } from "../components/DauerbelegForm.tsx";
 import { parseIso } from "./date-input.ts";
 import { aendereBetragszeile, betragszeileAus, type Betragszeile } from "./betragszeile.ts";
@@ -294,13 +295,16 @@ export function ohneSteuerausweisBeimLaden(zeilen: readonly Betragszeile[]): Bet
  */
 export function steuerausweisZurueck(
   zeilen: readonly Betragszeile[],
-  gemerkt: { vorher: readonly Betragszeile[]; ohne: readonly Betragszeile[] },
+  gemerkt: { von?: SteuerNachweis; vorher: readonly Betragszeile[]; ohne: readonly Betragszeile[] },
 ): Betragszeile[] {
   const zurueck = zeilen.map((z) => {
     const ohne = gemerkt.ohne.find((o) => o.key === z.key);
     const vorher = gemerkt.vorher.find((v) => v.key === z.key);
     // Das Netto bleibt beim Umschalten stehen: Ist es noch das von „keine“, hat dort niemand die Position geändert
-    if (!ohne || !vorher || ohne.net !== z.net || ohne.category !== z.category) return z;
+    if (!ohne || !vorher || ohne.net !== z.net || ohne.category !== z.category) {
+      // Neu oder geändert: Bei der Kleinbetragsrechnung ist der sichtbare Betrag der Endbetrag (§ 35 Abs. 1 UStDV)
+      return gemerkt.von === "kleinbetrag" ? aendereBetragszeile(z, { gross: z.net }, false) : z;
+    }
     const { taxRate, net, tax, gross, basis, taxTouched } = vorher;
     return { ...z, taxRate, net, tax, gross, basis, taxTouched };
   });

@@ -675,3 +675,21 @@ describe("steuerausweisZurueck: die Entnahme folgt dem Satz ihrer Position (#355
     });
   });
 });
+
+describe("Zurück zur Kleinbetragsrechnung nach geändertem Betrag (#355)", () => {
+  const vorher = [{ ...betragszeileAus(1, 1900, 10_000, 1_900, false, false), category: "miete", basis: "gross" as const }];
+  const ohne = ohneSteuerausweis(steuerausweisUmschalten(vorher, false));
+  const gemerkt = { von: "kleinbetrag" as const, vorher, ohne };
+  function zurueck(net: string) {
+    const geaendert = aendereVorlagenZeile(ohne, 1, { net });
+    return steuerausweisZurueck(steuerausweisUmschalten(geaendert, true), gemerkt)[0]!;
+  }
+
+  it("übernimmt den neuen Betrag als Endbetrag, die Steuer ist darin enthalten", () => {
+    expect(zurueck("59,50")).toMatchObject({ gross: "59,50", net: "50,00", tax: "9,50", basis: "gross" });
+  });
+
+  it("setzt für einen vertippten Betrag keinen alten Wert ein", () => {
+    expect(zurueck("59,501").gross).toBe("59,501");
+  });
+});
