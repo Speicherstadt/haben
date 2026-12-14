@@ -131,7 +131,7 @@ export function bookingIssues(
  */
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return ["Kategorie fehlt"];
-  if (doc.abrechnung) return abrechnungKontierung(positionen);
+  if (doc.abrechnung) return abrechnungKontierung(positionen, rechtsform);
   const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   if (!eine && !ganzPrivat(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
   const issues: string[] = [];
@@ -144,12 +144,14 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
 /**
  * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kontierung (Kategorie, eigenes Konto und
  * Kostenstellen); die Positionen sind die Aufstellung der Kosten und werden nicht gebucht (#3005). Ein Privatanteil an
- * einer Kostenposition ist noch nicht umgesetzt und mehrere Kontierungen in einem Beleg sind dafür nicht entschieden: Der
+ * einer Kostenposition ist entschieden: Er geht als Entnahme vom Aufwand ab, gebucht wird weiter die Differenz, und die
+ * Vorsteuer trägt nur der betriebliche Teil (belegbuchung.ts). Mehrere Kontierungen in einem Beleg sind es nicht: Der
  * Beleg hält dann an, statt still etwas anderes zu buchen, als die Aufstellung zeigt.
  */
-function abrechnungKontierung(positionen: readonly Belegposition[]): string[] {
-  if (positionen.some(istEntnahme))
-    return ["Der Privatanteil einer Abrechnung ist noch nicht umgesetzt: Die Positionen sind die Aufstellung der Kosten, gebucht wird die Differenz ohne ihn"];
+function abrechnungKontierung(positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
+  // Ein Privatanteil ist im Einzelunternehmen eine Entnahme; in GmbH und UG wäre er Arbeitslohn oder verdeckte
+  // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
+  if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) return ["Einen Privatanteil gibt es nur im Einzelunternehmen"];
   const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   if (!eine)
     return [

@@ -3,6 +3,7 @@ import {
   steuerDerBelegpositionen,
   positionenInEuro,
   privatanteilDerPositionen,
+  taxOf,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
@@ -123,6 +124,17 @@ export function abrechnungAmounts(kosten: readonly NeuePosition[], merker: Abrec
     originalNet: null,
     originalTax: null,
   }));
+}
+
+/**
+ * Positionen einer Abrechnung (#3005): Die Beträge des Belegs sind die Differenz aus Aufwand und Zahlungen, nicht die
+ * Aufstellung; aus ihnen ist keine Steuer zu verteilen. Jede Position trägt deshalb die Steuer ihres eigenen Netto, eine
+ * Entnahme die von ihr angegebene. Ohne sie stünde die Aufstellung ohne Steuer da: Das Speichern wiese eine Fläche ab
+ * (Steuer der Entnahme gegen die der Position) und die Buchung könnte den privaten Teil der Vorsteuer nicht abziehen.
+ */
+export function positionenDerAbrechnung(eingabe: Kontierungseingabe): NeuePosition[] {
+  const angegeben = eingabe.positions.length > 0 ? eingabe.positions : eingabe.splits;
+  return positionenDerEingabe({ ...eingabe, amounts: [] }, []).map((p, i) => ({ ...p, tax: angegeben[i]?.tax ?? taxOf(p.net, p.taxRate) }));
 }
 
 /** Eine mitgeschickte Steuer in Euro ist nur an der Privatentnahme erlaubt. */
