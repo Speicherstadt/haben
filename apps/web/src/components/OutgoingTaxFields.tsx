@@ -145,6 +145,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
         label="Umsatzsteuer"
         hint={treatmentHint(treatment, kleinunternehmer, kleinunternehmerAmLeistungstag)}
         announceHint
+        announceError="polite"
         error={fieldError}
         describedBy={problems.length ? [problemsId, describedBy].filter(Boolean).join(" ") : describedBy}
       >
