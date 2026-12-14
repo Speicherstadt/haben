@@ -4,7 +4,7 @@ import { CAR_DRIVES, type CarPrivateUse, formatEuro, formatPercent, privateUseMo
  * Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161, DESIGN.md unter Gesperrte Knöpfe): steht im Abschnitt
  * „Privatnutzung“ des Formulars einer Anlage (AssetForm.tsx) an Stelle von `AssetPrivateUse`. Erst die festen Eingaben
  * mit dem Grund, dann was Haben daraus je Monat bucht, aus `privateUseMonth` wie die Vorschau beim Bearbeiten; als
- * Kleinunternehmer ohne Umsatzsteuer, auch wenn sie beim Anlegen anfiel (`privateUseForYear` in buchhaltung/assets.ts).
+ * Kleinunternehmer ohne Umsatzsteuer, auch wenn sie eingetragen ist (`privateUseForYear` in buchhaltung/assets.ts).
  * Wie Haben den Listenpreis abrundet, steht in docs/anlagen.md, deshalb keine Formel im Text.
  */
 export function AssetPrivateUseBooked({ privateUse, kleinunternehmer }: { privateUse: CarPrivateUse; kleinunternehmer: boolean }) {

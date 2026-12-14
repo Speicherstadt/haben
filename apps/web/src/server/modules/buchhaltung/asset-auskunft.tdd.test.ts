@@ -130,5 +130,21 @@ describe.skipIf(!testDatabaseUrl)(
       expect(text).toContain("Haben bucht daraus je Monat 400,00 € Entnahme und 60,80 € Umsatzsteuer.");
       expect(text).not.toContain("als Kleinunternehmer ohne Umsatzsteuer");
     }, 120_000);
+
+    // Im Januar gibt es keinen früheren Monat im laufenden Jahr; den Abgang im Vorjahr prüft der Test davor
+    it.skipIf(today().slice(5, 7) === "01")(
+      "Wagen im laufenden Jahr vor dem laufenden Monat abgegangen, erst danach Kleinunternehmer: nennt die Umsatzsteuer des Abgangsmonats",
+      async () => {
+        const [year] = today().split("-").map(Number) as [number, number];
+        // Verkauft Ende Januar: Privatnutzung im laufenden Jahr nur im Januar; Stand Ende Januar regelbesteuert, heute Kleinunternehmer
+        const car = await wagenGebuchtDannKleinunternehmer(year, `${year}-01-31`);
+        // Die Voranmeldung Januar meldet die Umsatzsteuer auf die Privatnutzung (40.000 € × 0,8 % = 320,00 €, davon 19 %)
+        expect(await assets.privateUseForMonth(year, 1)).toEqual([expect.objectContaining({ base: 32_000, tax: 6_080 })]);
+
+        const text = await abschnittAufDerSeite(car.id);
+        expect(text).toContain("Haben bucht daraus je Monat 400,00 € Entnahme und 60,80 € Umsatzsteuer.");
+      },
+      120_000,
+    );
   },
 );

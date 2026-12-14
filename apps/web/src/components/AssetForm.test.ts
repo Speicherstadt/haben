@@ -176,7 +176,7 @@ describe("Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161)", () =
     );
   });
 
-  it("nach dem Wechsel zur Kleinunternehmerregelung keine Umsatzsteuer, auch wenn sie beim Anlegen anfiel (privateUseForYear)", () => {
+  it("nach dem Wechsel zur Kleinunternehmerregelung keine Umsatzsteuer, auch wenn sie eingetragen ist (privateUseForYear)", () => {
     expect(text(abschnitt(elektro, true, true))).toBe(
       "Privatnutzung" +
         FEST +
