@@ -6,7 +6,7 @@ type NewTabLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "target" | 
 
 /**
  * Link, der in einem neuen Tab öffnet. Der Screenreader liest „(öffnet in neuem Tab)“ mit, sichtbar bleibt nur der Text
- * (DESIGN.md, Navigation). `noopener noreferrer`: Die neue Seite erreicht Haben nicht über `window.opener` und erfährt die
+ * (DESIGN.md, Barrierefreiheit). `noopener noreferrer`: Die neue Seite erreicht Haben nicht über `window.opener` und erfährt die
  * Adresse nicht. Ein Symbol wie `external` setzt die Stelle selbst in `children`. Außerhalb dieser Datei verbietet
  * `scripts/links/neuer-tab-nur-ueber-baustein.grit` ein eigenes `target="_blank"`.
  */
