@@ -159,18 +159,17 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
-/** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */
+/** Privatnutzung eines Fahrzeugs nach der Listenpreismethode, bis zur ersten AfA-Buchung; danach `AssetPrivateUseBooked` */
 export function AssetPrivateUse({
   v,
   set,
-  locked,
   suggestion,
   effectiveRate,
   monthly,
   error,
-}: TeilProps & { locked: boolean; suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
+}: TeilProps & { suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
   return (
-    <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
       <label className="checkbox">
         <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} />
         Auch privat genutzt (Listenpreismethode, ohne Fahrtenbuch)

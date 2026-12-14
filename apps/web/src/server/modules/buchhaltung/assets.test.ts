@@ -258,6 +258,9 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     await expect(
       assets.updateAsset(actor, car.id, { name: "Tesla", privateUse: { listPrice: 5_000_000, drive: "elektro", rate: 25, vat: true } }),
     ).rejects.toThrow("Privatnutzung");
+    // Bezeichnung und Notiz bleiben änderbar: Das Formular schickt dabei die gebuchte Privatnutzung unverändert mit (#3161)
+    const gespeichert = await assets.updateAsset(actor, car.id, { ...takeover, name: "Tesla", note: "Winterreifen", privateUse: car.privateUse });
+    expect(gespeichert).toMatchObject({ name: "Tesla", note: "Winterreifen", privateUse: { listPrice: 5_890_000, drive: "elektro", rate: 25, vat: true } });
   });
 
   it("Privatnutzung nur bei Fahrzeugen, Kleinunternehmer ohne Umsatzsteuer", async () => {

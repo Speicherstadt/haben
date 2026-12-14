@@ -2011,6 +2011,52 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
+// Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs; deshalb nach allen Tests mit Anlagen und Auswertungen.
+// Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht wird also nur dieses Fahrzeug.
+test("Gebuchte Privatnutzung: ein Satz mit den gebuchten Werten statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Firmenwagen Elektro");
+  await expect(form.getByRole("combobox", { name: "Art", exact: true })).toHaveValue("kfz");
+  await form.getByLabel("Anschaffungsdatum").fill("2024-03-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill("2025-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("34.444,44");
+  const neu = form.getByRole("region", { name: "Privatnutzung" });
+  await neu.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await neu.getByLabel("Bruttolistenpreis (€)").fill("58.800,00");
+  await neu.getByRole("combobox", { name: "Antrieb" }).selectOption("elektro");
+  await expect(neu.getByRole("combobox", { name: "Satz je Monat" })).toHaveValue("25");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  const anlage = new URL(page.url()).pathname;
+
+  await go("/anlagen?jahr=2025");
+  await page.getByRole("button", { name: "AfA 2025 buchen" }).click();
+  await bestaetigen(page, "AfA buchen");
+  await expect(page.getByRole("status").filter({ hasText: "AfA 2025 für 1 Anlage gebucht." })).toBeVisible();
+
+  await go(anlage);
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  const privat = angaben.getByRole("region", { name: "Privatnutzung" });
+  await expect(privat).toContainText(
+    "Bruttolistenpreis 58.800,00 €, Antrieb Elektro, Satz 0,25 %. Das sind 147,00 € Entnahme je Monat, dazu 89,38 € Umsatzsteuer auf 470,40 €",
+  );
+  await expect(privat).toContainText("Die Werte stehen fest, weil mit der ersten AfA-Buchung auch die Privatnutzung gebucht ist.");
+  await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
+  await ohneAxeVerstoesse(page, [anlage]);
+  await kontrasteInThemes(page, [anlage]);
+
+  // Bezeichnung und Notiz bleiben änderbar; das Formular schickt die gebuchte Privatnutzung unverändert mit
+  await go(anlage);
+  await angaben.getByLabel("Bezeichnung").fill("Firmenwagen Elektro (R-AB 123)");
+  await angaben.getByRole("textbox", { name: "Notiz" }).fill("Winterreifen gewechselt");
+  await angaben.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Firmenwagen Elektro (R-AB 123)", level: 1 })).toBeVisible();
+  await expect(privat).toContainText("147,00 € Entnahme je Monat, dazu 89,38 € Umsatzsteuer");
+});
+
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });

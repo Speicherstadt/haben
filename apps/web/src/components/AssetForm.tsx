@@ -4,6 +4,7 @@ import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
 import { AssetBasics, AssetDepreciation, AssetDisposal, AssetPrivateUse } from "./AssetFormTeile.tsx";
+import { AssetPrivateUseBooked } from "./AssetPrivateUseBooked.tsx";
 import { type AssetState, assetState, readAsset } from "./asset-form-lesen.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 
@@ -41,7 +42,7 @@ export function kindPatch(kind: AssetKind): Partial<AssetState> {
 /**
  * Abschnitt „Privatnutzung“ nur bei Fahrzeugen außerhalb von GmbH und UG; nach der ersten Buchung (`locked`) nur, wenn
  * das Fahrzeug privat genutzt wird: Ein leeres, gesperrtes Kästchen gehört nicht ins Formular (DESIGN.md, Sprache und
- * Umfang, Regel 2)
+ * Umfang, Regel 2). Dann steht dort die gebuchte Privatnutzung als Auskunft (#3161).
  */
 export function privateUseShown({ kind, available, locked, used }: { kind: AssetKind; available: boolean; locked: boolean; used: boolean }): boolean {
   return kind === "kfz" && available && (!locked || used);
@@ -130,7 +131,11 @@ export function AssetForm({
         {privateUseShown({ kind: v.kind, available: privateUseAvailable, locked: privateUseLocked, used: v.privateUsed }) && (
           <section className="form-section" aria-labelledby="asset-private-use">
             <h3 id="asset-private-use">Privatnutzung</h3>
-            <AssetPrivateUse v={v} set={set} locked={privateUseLocked} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
+            {privateUseLocked && initial.privateUse ? (
+              <AssetPrivateUseBooked privateUse={initial.privateUse} />
+            ) : (
+              <AssetPrivateUse v={v} set={set} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
+            )}
           </section>
         )}
 
