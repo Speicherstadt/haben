@@ -70,7 +70,8 @@ DECLARE
   benutzt boolean;
 BEGIN
   SELECT * INTO letzter FROM kleinunternehmer_changes ORDER BY id DESC LIMIT 1;
-  IF vorgabe AND (letzter.id IS NULL OR NOT letzter.kleinunternehmer) THEN RETURN; END IF;
+  -- Eine Vorgabe vom Vortag nach einem Wechsel zählt wie eine Bestätigung weiter unten (0347, über Mitternacht).
+  IF vorgabe AND (letzter.id IS NULL OR (NOT letzter.kleinunternehmer AND tag >= letzter.effective_date)) THEN RETURN; END IF;
   IF letzter.id IS NULL OR vorgabe THEN
     SELECT * INTO erster FROM kleinunternehmer_changes ORDER BY id LIMIT 1;
     benutzt := erster.source = 'used_default' OR EXISTS (
