@@ -238,4 +238,11 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     expect(batteryOffered("hybrid", 25, "2020-06-01")).toBe(false);
     expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toContain("Batterieabschlag");
   });
+
+  it("nennt vor 2019 das Jahr der Anschaffung, nicht immer 2018 (Review #3153, Gegenprobe)", () => {
+    expect(hint("elektro", 4_500_000, "2016-05-01", 25)).toBe(
+      "Für ein Elektroauto, angeschafft 2016, gilt 1 %: 0,5 % und 0,25 % gibt es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1 %.",
+    );
+    expect(hint("hybrid", 4_500_000, "2017-11-30", 50)).toMatch(/^Für einen Plug-in-Hybrid, angeschafft 2017, gilt 1 %:/);
+  });
 });
