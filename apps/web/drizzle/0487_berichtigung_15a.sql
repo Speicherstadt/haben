@@ -15,6 +15,9 @@ CREATE TABLE "input_tax_adjustments" (
 	CONSTRAINT "input_tax_adjustments_reasons" CHECK ("input_tax_adjustments"."reasons" <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[])
 );
 --> statement-breakpoint
+-- Das neue Format landet im Audit-Log; der Akteur muss system:migration sein, sonst gilt die Instanz als Bestand mit Daten
+-- (app-version.ts). Eine frühere Migration kann ihn zurückgesetzt haben (0486).
+SELECT set_config('haben.actor', 'system:migration', true);--> statement-breakpoint
 SELECT haben_migration_begin();--> statement-breakpoint
 ALTER TABLE "vat_returns" ADD COLUMN "kz64" bigint;--> statement-breakpoint
 -- Neue Spalte an vat_returns (#3144): Format 2 der Art vat_returns liest sie, mit denselben Teilen wie Format 1 (0480).
@@ -29,4 +32,5 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-SELECT haben_migration_check();
+SELECT haben_migration_check();--> statement-breakpoint
+SELECT set_config('haben.actor', '', true);
