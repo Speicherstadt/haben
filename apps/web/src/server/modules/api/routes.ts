@@ -10,6 +10,7 @@ import { INVOICE_ATTACHMENT_ROUTES } from "./invoice-attachments.ts";
 import { INVOICE_FINALIZE_ROUTES } from "./invoice-finalize.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
+import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
 import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
 import { DELIVERY_NOTE_ROUTES } from "./delivery-notes.ts";
 import { SERVICE_ENTRY_ROUTES } from "./leistungen.ts";
@@ -132,6 +133,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
   ...ORDER_CONFIRMATION_ROUTES,
+  ...CONFIRMATION_INVOICE_ROUTES,
   ...DELIVERY_NOTE_ROUTES,
   {
     method: "GET",
@@ -317,7 +319,7 @@ export const API_ROUTES: ApiRoute[] = [
     description: "Nur die genannten Felder ändern sich. Ein leeres Objekt gibt den Artikel zurück.",
     requestBody: "ArticlePatch",
     responses: { 200: { schema: "Article", description: "Der Artikel nach der Änderung" } },
-    errors: { 422: "Die Einheit ist in Haben nicht bekannt" },
+    errors: { 422: "Die Einheit ist in Haben nicht bekannt oder der neue Einzelpreis liegt unter einem festen Kundenrabatt" },
     handler: updateArticleHandler,
   },
   ...SERVICE_ENTRY_ROUTES,

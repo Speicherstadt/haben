@@ -197,7 +197,7 @@ Kz 81 ist die Bemessungsgrundlage zu 19 %, Kz 86 die zu 7 %. Dazu zählen:
 - regulär besteuerte Rechnungen,
 - Bankumsätze, die [direkt auf eine Einnahmekategorie](bank.md#auf-eine-kategorie-buchen) gebucht sind, bei Ist und Soll am Buchungstag; eine nicht steuerbare Einnahme zählt nicht,
 - Bareinnahmen ohne Rechnung im [Kassenbuch](kasse.md) und [freie Buchungen mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen) einschließlich der Sachentnahme,
-- in Kz 81 die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen](anlagen.md#private-nutzung-von-firmenwagen)) und die Entnahme einer Anlage mit Vorsteuerabzug im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist.
+- in Kz 81 die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen](anlagen.md#private-nutzung-von-firmenwagen)), auch [gemieteter und geleaster](anlagen.md#gemietete-und-geleaste-fahrzeuge), und die Entnahme einer Anlage mit Vorsteuerabzug im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist.
 
 Regulär besteuerte Umsätze zu 0 % meldet Haben nicht; die Vorprüfung weist darauf hin.
 
@@ -273,6 +273,8 @@ Aus [Belegen mit § 13b](belege-ausland.md#reverse-charge-als-leistungsempfänge
 | eines Unternehmers aus dem EU-Ausland | Monat der Leistung, auch wenn die Rechnung später kommt ([§ 13b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)) | Cloud-Dienst für Oktober, Rechnung vom 03.11.: Oktober |
 | aus dem Drittland, Bauleistung eines Unternehmers im Inland | Monat der Rechnung, spätestens der Monat nach der Leistung (§ 13b Abs. 2 Nr. 1 und 4 UStG, UStAE 13b.12 Abs. 1 Nr. 2) | Leistung im Oktober, Rechnung vom 15.01.: November |
 | ohne Leistungszeitraum am Beleg | Belegdatum | |
+
+Bei einem [importierten Kanzleijournal](belegimport.md) erkennt Haben auch die DATEV-Konten für § 13b ohne Satz (SKR03 1578/1785, SKR04 1408/3835). Beispiel für eine vollständig bezahlte Leistung, die im Journal als EU-Leistung nach § 13b gekennzeichnet ist: Bei 200 € netto, 7 % Steuer und 25 % Privatanteil meldet Haben 200 € in Kz 46 und 14 € in Kz 47. Ist der betriebliche Anteil voll vorsteuerabzugsberechtigt, stehen 10,50 € in Kz 67. Die übrigen 3,50 € zählen in der EÜR als Umsatzsteuer auf die Entnahme.
 
 **Vorauszahlung an einen EU-Unternehmer** (Leistung in einem Monat nach dem Belegmonat, etwa Jahresabo oder Rechnung vorab):
 
@@ -444,5 +446,5 @@ Belege und Rechnungen in Fremdwährung zählen mit ihren Euro-Beträgen, umgerec
 
 ## Grenzen
 
-- Nur die Kennzahlen 81, 86, 21, 39, 41, 43, 45, 46, 47, 48, 50, 60, 61, 62, 66, 67, 83, 84, 85, 89, 93 und 10. Nicht unterstützt: innergemeinschaftliche Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), steuerfreie Erwerbe (Kz 91), Erwerbe zu anderen Sätzen (Kz 95/98) und Dreiecksgeschäfte (Kz 42, § 25b UStG). Die Einfuhrumsatzsteuer (Kz 62) kommt aus Belegen der Kategorie „Einfuhrumsatzsteuer“ ([Belege](belege-ausland.md#einfuhrumsatzsteuer)).
+- Nur die Kennzahlen 81, 86, 21, 39, 41, 43, 45, 46, 47, 48, 50, 60, 61, 62, 66, 67, 83, 84, 85, 89, 93 und 10. Nicht unterstützt: innergemeinschaftliche Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), steuerfreie Erwerbe (Kz 91), Erwerbe zu anderen Sätzen (Kz 95/98), Dreiecksgeschäfte (Kz 42, § 25b UStG) und die Berichtigung des Vorsteuerabzugs nach § 15a UStG (Kz 64). Die Einfuhrumsatzsteuer (Kz 62) kommt aus Belegen der Kategorie „Einfuhrumsatzsteuer“ ([Belege](belege-ausland.md#einfuhrumsatzsteuer)).
 - Wann Haben die Umsatzsteuer-Jahreserklärung nicht übermittelt, steht unter [Jahreserklärungen › Umsatzsteuererklärung](jahreserklaerung.md#umsatzsteuererklärung).

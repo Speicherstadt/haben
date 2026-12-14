@@ -1,7 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { deliveryAddressInput, DeliveryAddressFields, deliveryErrors, deliveryValues, deliveryVorgabe, gespeicherteIndex } from "./DeliveryAddressFields.tsx";
+import {
+  deliveryAddressInput,
+  DeliveryAddressFields,
+  deliveryErrors,
+  deliveryNachKundenwechsel,
+  deliveryValues,
+  deliveryVorgabe,
+  gespeicherteIndex,
+} from "./DeliveryAddressFields.tsx";
 
 /* Lieferanschrift im Editor (#913): Art aus der Kopie am Beleg, Vorgabe des Kunden, Fehler je Art */
 
@@ -33,6 +41,17 @@ describe("deliveryVorgabe", () => {
   });
 });
 
+describe("deliveryNachKundenwechsel", () => {
+  it("nimmt die Vorgabe des neuen Kunden; ohne sie fällt nur eine gespeicherte des bisherigen weg, eine eigene bleibt", () => {
+    const gespeichert = deliveryValues(LAGER, SAVED);
+    const eigene = deliveryValues({ ...LAGER, strasse: "Lagerweg 8" }, SAVED);
+    expect(deliveryNachKundenwechsel(deliveryValues(null), SAVED)).toMatchObject({ art: "gespeichert", strasse: "Kaiserkai 1" });
+    expect(deliveryNachKundenwechsel(gespeichert, undefined).art).toBe("kunde");
+    expect(deliveryNachKundenwechsel(eigene, [])).toBe(eigene);
+    expect(deliveryNachKundenwechsel(eigene, SAVED)).toMatchObject({ art: "gespeichert", strasse: "Kaiserkai 1" });
+  });
+});
+
 describe("deliveryAddressInput und deliveryErrors", () => {
   it("speichert bei gespeicherter und eigener eine Kopie, sonst null", () => {
     expect(deliveryAddressInput({ ...deliveryValues(LAGER, SAVED), art: "kunde" })).toBeNull();
@@ -54,5 +73,27 @@ describe("DeliveryAddressFields: Fokus bei einem Fehler vom Server (#2457)", () 
     );
     expect(html.match(/<input[^>]*value="Lager Süd"[^>]*>/)?.[0]).toContain('name="deliveryAddress"');
     expect(html.match(/name="deliveryAddress"/g)).toHaveLength(1);
+  });
+});
+
+describe("Hinweis zur Lieferung in ein anderes Land (#3156)", () => {
+  const render = (value: ReturnType<typeof deliveryValues>) =>
+    renderToStaticMarkup(createElement(DeliveryAddressFields, { value, onChange: () => {}, customerLand: "DE", saved: [], error: () => undefined }));
+  /** Der Platz des Hinweises: `<div … aria-live="polite" …>Text</div>`, id und Text (ohne die Trenner `<!-- -->` von React) */
+  const platz = (html: string) => {
+    const treffer = /<div id="([^"]*)" class="field-hint" aria-live="polite"[^>]*>(.*?)<\/div>/.exec(html);
+    return treffer && [treffer[0], treffer[1], treffer[2]!.replaceAll("<!-- -->", "")];
+  };
+
+  it("steht leer bereit, solange die Lieferung ins Land des Kunden geht, und kein Feld verweist darauf", () => {
+    const html = render(deliveryValues(null, []));
+    expect(platz(html)?.[2]).toBe("");
+    expect(html).not.toContain(`aria-describedby="${platz(html)?.[1]}"`);
+  });
+
+  it("füllt denselben Platz, sobald das Land abweicht, und das Feld „Land“ verweist darauf", () => {
+    const html = render(deliveryValues({ ...LAGER, land: "AT" }));
+    expect(platz(html)?.[2]).toMatch(/^Die Lieferung geht nach Österreich, der Kunde sitzt in Deutschland\./);
+    expect(html).toContain(`aria-describedby="${platz(html)?.[1]}"`);
   });
 });

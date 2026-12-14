@@ -112,7 +112,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
         <PlaceholderField
           label="Text"
           placeholders={PLACEHOLDERS}
-          hint="Platzhalter setzt Haben in Rechnung und Angebot in der Vorschau und beim Festschreiben ein, die der wiederkehrenden Rechnung nur dort."
+          hint="In Rechnung und Angebot siehst du die Werte in der Vorschau. In Mahnungen gilt nur {ansprechpartner}, in wiederkehrenden Rechnungen gibt es zusätzliche Platzhalter."
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => <FormattedTextarea {...control} name="text" rows={5} defaultValue={block?.text ?? ""} maxLength={2000} required />}
@@ -124,7 +124,7 @@ function TextBlockForm({ block, contacts, onDone }: { block: Block | null; conta
         </Field>
         <Field
           label="Standard für"
-          hint="Füllt neue Belege dieser Art vor: ein Kopftext die Einleitung, ein Fußtext den Hinweis (bei der Mahnung den Schlusstext, je Stufe eigens; beim Lieferschein nur ein Fußtext). Ein neuer Standard löst den bisherigen derselben Art ab; ein Standard gilt für alle Kunden. Platzhalter wie {nummer} setzt Haben nur in Rechnung und Angebot ein, in Mahnung und Lieferschein stehen sie wörtlich."
+          hint="Füllt neue Belege dieser Art vor: ein Kopftext die Einleitung, ein Fußtext den Hinweis (bei der Mahnung den Schlusstext, je Stufe eigens; beim Lieferschein nur ein Fußtext). Ein neuer Standard löst den bisherigen derselben Art ab; ein Standard gilt für alle Kunden."
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => (

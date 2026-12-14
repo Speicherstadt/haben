@@ -66,6 +66,7 @@ export function belegPlatzhalter(editor: InvoiceEditorModel, firma: string | nul
     gueltig: datum(editor.validUntil),
     leistungszeitraum: von && bis && von !== bis ? `${datum(von)} – ${datum(bis)}` : datum(von || bis),
     kunde: editor.contact?.name ?? "",
+    ansprechpartner: editor.contactPersons.find((p) => p.id === editor.contactPersonId)?.name ?? "",
     firma: firma ?? undefined,
     iban: konto ? gruppierteIban(konto.iban) : undefined,
   };
