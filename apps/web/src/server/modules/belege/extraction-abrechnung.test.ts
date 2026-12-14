@@ -568,4 +568,27 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       { taxRate: 1900, net: 0, tax: 0 },
     ]);
   });
+
+  it("Nullsumme mit positiv gelesenem Betrag: das Vorzeichen kommt aus dem Rechenweg, nicht aus der gelesenen Zahl", () => {
+    // Das Modell liest den Betrag +500,00 €, der Rechenweg ist aber 0,00 € Aufwand minus 500,00 € Zahlungen = −500,00 €.
+    // Die Betragszeilen stehen bei 0/0 und tragen keine Richtung; die gelesene Zahl darf das Vorzeichen nicht vorgeben
+    // (#3062): „Gesamt laut Beleg“ trägt hier das Minus des Rechenwegs, nicht das Plus aus dem Belegkopf.
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+        { steuersatz: "19" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "500.00",
+      abrechnung: { aufwand: "0.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 500,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
+    expect(felder.statedGross).toBe(-50_000);
+    expect(felder.amounts).toEqual([
+      { taxRate: 0, net: 0, tax: 0 },
+      { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+  });
 });
