@@ -34,6 +34,14 @@ describe("readLeasedVehicle", () => {
     expect(readLeasedVehicle(neu({ listPrice: "80.000,00", leaseStart: "2025-07-01", rate: 100, rateTouched: true })).rate).toBe(100);
   });
 
+  it("nennt den Vorschlag erst mit Listenpreis und Beginn, der Satz steht schon davor (Review #3143)", () => {
+    expect(readLeasedVehicle(neu({})).suggestion).toBeNull();
+    expect(readLeasedVehicle(neu({ listPrice: "80.000,00" })).suggestion).toBeNull();
+    expect(readLeasedVehicle(neu({ leaseStart: "2025-07-01" })).suggestion).toBeNull();
+    expect(readLeasedVehicle(neu({})).rate).toBe(100);
+    expect(readLeasedVehicle(neu({ listPrice: "80.000,00", leaseStart: "2025-07-01" })).suggestion).toBe(25);
+  });
+
   it("rechnet den Monat wie beim Firmenwagen", () => {
     const { monthly } = readLeasedVehicle(neu({ listPrice: "80.000,00", leaseStart: "2025-07-15" }));
     expect(monthly).toMatchObject({ withdrawal: 20_000, vatBase: 64_000, vat: 12_160 });
@@ -47,7 +55,7 @@ describe("readLeasedVehicle", () => {
     expect(errors).toEqual({
       name: "Trag eine Bezeichnung ein.",
       listPrice: "Trag den Bruttolistenpreis ein, etwa 45.000,00.",
-      leaseStart: "Wähle den Tag, ab dem du das Fahrzeug nutzt.",
+      leaseStart: "Wähle den Beginn des Leasings.",
       openingDate: null,
       leaseEnd: null,
     });
@@ -71,5 +79,7 @@ describe("readLeasedVehicle", () => {
       "„In Haben ab“ liegt nach „Leasing ab“; sonst lass das Feld leer.",
     );
     expect(readLeasedVehicle(neu({ ...alt, openingDate: "2025-01-01", leaseEnd: "2024-12-31" })).errors.leaseEnd).toBe("Das Ende liegt vor „In Haben ab“.");
+    // Wie der Server (leasedVehicleDateIssues): Ist „In Haben ab“ falsch, meldet das Ende nichts dazu (Review #3143)
+    expect(readLeasedVehicle(neu({ ...alt, openingDate: "2025-01-15", leaseEnd: "2025-01-10" })).errors.leaseEnd).toBeNull();
   });
 });

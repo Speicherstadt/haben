@@ -49,13 +49,7 @@ export function GeleasteFahrzeuge({ fahrzeuge, jahr }: { fahrzeuge: Fahrzeug[]; 
               <div className="num">{formatEuro(f.listPrice)}</div>
               <div className="num">{formatEuro(f.privateUseYear.withdrawal)}</div>
               <div className="num">{formatEuro(f.privateUseYear.vat)}</div>
-              <div>
-                {f.bookedYears.includes(jahr) ? (
-                  <Status tone="ok">Gebucht</Status>
-                ) : f.pending ? (
-                  <Status detail="Privatnutzung nicht gebucht">Offen</Status>
-                ) : null}
-              </div>
+              <div>{f.bookedYears.includes(jahr) ? <Status tone="ok">Gebucht</Status> : f.pending ? <Status detail="nicht gebucht">Offen</Status> : null}</div>
             </Link>
           ))}
         </div>

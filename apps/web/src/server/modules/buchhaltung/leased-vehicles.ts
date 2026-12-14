@@ -84,23 +84,22 @@ export async function leasedVehicleDefaults(q: Db | Tx = db): Promise<{ kleinunt
 }
 
 /**
- * Privatnutzung als Entnahme nur im Einzelunternehmen und in der GbR. Die Wahl der Umsatzsteuer bleibt auch als
- * Kleinunternehmer gespeichert und gilt für Monate mit Regelbesteuerung (Entscheidung von Thomas in #3143).
+ * Privatnutzung als Entnahme nur im Einzelunternehmen und in der GbR. Die Wahl der Umsatzsteuer wird auch als
+ * Kleinunternehmer gespeichert (Entscheidung von Thomas in #3143): Vorsteuer aus den Raten gibt es erst ab der
+ * Regelbesteuerung (§ 19 Abs. 1 mit § 15 Abs. 2 Satz 1 Nr. 1 UStG), dann gilt die Wahl nach UStAE 15.23 Abs. 7;
+ * Monate als Kleinunternehmer rechnen ohne Umsatzsteuer (vehicleUseForYear).
  */
-async function vehicleValues(tx: Tx, input: LeasedVehicleInput) {
+async function assertPrivateUseAllowed(tx: Tx): Promise<void> {
   const company = await loadCompany(tx);
   if (isKapitalgesellschaft(company.rechtsform)) {
     throw new LeasedVehicleUserError("Privatnutzung als Entnahme gibt es nur im Einzelunternehmen und in der GbR; in GmbH und UG ist sie Arbeitslohn.");
   }
-  return input;
 }
 
 export async function createLeasedVehicle(actor: string, input: LeasedVehicleInput): Promise<LeasedVehicle> {
   return withActor(actor, async (tx) => {
-    const [created] = await tx
-      .insert(schema.leasedVehicles)
-      .values(await vehicleValues(tx, input))
-      .returning();
+    await assertPrivateUseAllowed(tx);
+    const [created] = await tx.insert(schema.leasedVehicles).values(input).returning();
     return created!;
   });
 }
@@ -115,7 +114,8 @@ export async function updateLeasedVehicle(actor: string, id: string, input: Leas
     if (!vehicle) throw new LeasedVehicleUserError("Fahrzeug nicht gefunden.");
     const years = (await vehicleBookedYears(tx)).get(id) ?? [];
     const lastBooked = years.length ? Math.max(...years) : null;
-    const values = lastBooked === null ? await vehicleValues(tx, input) : bookedValues(vehicle, input, lastBooked);
+    if (lastBooked === null) await assertPrivateUseAllowed(tx);
+    const values = lastBooked === null ? input : bookedValues(vehicle, input, lastBooked);
     const [updated] = await tx
       .update(schema.leasedVehicles)
       .set({ ...values, updatedAt: new Date() })

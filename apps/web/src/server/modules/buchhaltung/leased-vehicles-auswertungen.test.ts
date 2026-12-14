@@ -176,30 +176,15 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge in den Auswe
   }, 60_000);
 
   it("BWA vor dem Buchen: Monate als Kleinunternehmer ohne Umsatzsteuer, Jahr gleich EÜR (SKR04, Ist; Review #3143)", async () => {
-    await leeren(sql)`truncate leased_vehicle_years, leased_vehicles, asset_depreciations, assets, journal_lines, journal_entries, documents,
-      vat_return_submissions, vat_returns, annual_submissions, vat_frequencies, einrichtung, year_closings, company, seals, audit_log, audit_chain cascade`;
-    const company = await import("../stammdaten/company.ts");
-    const guard = await import("../auswertungen/settings-guard.ts");
-    // Das Protokoll lässt sich nicht zurückdatieren: das laufende Jahr, wie in regelbesteuerung-ab.test.ts
-    const heute = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
-    const jahr = Number(heute.slice(0, 4));
-    const input = company.companySchema.parse({
-      ...(await company.loadCompany()),
-      name: "Testfirma",
-      kleinunternehmer: true,
-      kontenrahmen: "SKR04",
-      versteuerung: "ist",
-      rechtsform: "einzelunternehmen",
-    });
-    await guard.saveCompany(actor, input, heute);
-    await guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: `${jahr}-07-01` }, heute);
+    await reset("ist", "SKR04");
+    // Bis Juni Kleinunternehmer, Regelbesteuerung ab 1. Juli 2026; per SQL wie in leased-vehicles.test.ts, damit der Test nicht am Kalender hängt
+    await sql`update company set kleinunternehmer = true`;
+    await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-07-01'`;
     // Ab März 200 € je Monat, Umsatzsteuer nur Juli bis Dezember: 10 × 200 € + 6 × 121,60 € = 2.729,60 €
-    await vehicles.createLeasedVehicle(actor, { ...leasingwagen, leaseStart: `${jahr}-03-01` });
-    const imJahr = async (key: string, art: "monat" | "jahr", monat?: number) =>
-      (await bwa.bwaBericht(bwaZeitraum(art, jahr, monat), "vorperiode")).zeilen.find((z) => z.key === key)!.betrag;
-    expect((await reports.euerForYear(jahr)).gewinn).toBe(272_960);
-    expect(await imJahr("umsatzsteuer", "monat", 4)).toBe(0);
-    expect(await imJahr("umsatzsteuer", "monat", 7)).toBe(12_160);
-    expect(await imJahr("gewinnEuer", "jahr")).toBe(272_960);
+    await vehicles.createLeasedVehicle(actor, leasingwagen);
+    expect((await reports.euerForYear(2026)).gewinn).toBe(272_960);
+    expect(await wert("umsatzsteuer", "monat", 4)).toBe(0);
+    expect(await wert("umsatzsteuer", "monat", 7)).toBe(12_160);
+    expect(await wert("gewinnEuer", "jahr")).toBe(272_960);
   }, 60_000);
 });

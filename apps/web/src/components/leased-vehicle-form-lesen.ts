@@ -7,7 +7,7 @@ import {
   type PrivateUseRate,
   privateUseMonth,
   suggestedPrivateUseRate,
-  vehicleOpeningDateIssue,
+  leasedVehicleDateIssues,
 } from "@haben/core";
 
 /*
@@ -64,9 +64,9 @@ export function readLeasedVehicle(v: LeasedVehicleState) {
   const errors: Record<LeasedVehicleErrorKey, string | null> = {
     name: v.name.trim() === "" ? "Trag eine Bezeichnung ein." : null,
     listPrice: use ? null : amountError("den Bruttolistenpreis", 4_500_000),
-    leaseStart: v.leaseStart ? null : "Wähle den Tag, ab dem du das Fahrzeug nutzt.",
-    openingDate: vehicleOpeningDateIssue(v.openingDate || null, v.leaseStart),
-    leaseEnd: leaseEndIssue(v),
+    leaseStart: v.leaseStart ? null : "Wähle den Beginn des Leasings.",
+    // Dieselbe Prüfung wie auf dem Server (leased-vehicle-schema.ts)
+    ...leasedVehicleDateIssues({ leaseStart: v.leaseStart, openingDate: v.openingDate, leaseEnd: v.leaseEnd }),
   };
   const valid = Object.values(errors).every((e) => e === null);
   const values: LeasedVehicleValues | null =
@@ -83,13 +83,7 @@ export function readLeasedVehicle(v: LeasedVehicleState) {
           note: v.note,
         }
       : null;
-  return { suggestion, rate, monthly: use ? privateUseMonth(use) : null, errors, values };
-}
-
-/** Das Ende liegt nicht vor dem Beginn und nicht vor „In Haben ab“ (wie leasedVehicleInputSchema) */
-function leaseEndIssue(v: LeasedVehicleState): string | null {
-  if (!v.leaseEnd) return null;
-  if (v.leaseStart && v.leaseEnd < v.leaseStart) return "Das Ende liegt vor dem Beginn.";
-  if (v.openingDate && v.leaseEnd < v.openingDate) return "Das Ende liegt vor „In Haben ab“.";
-  return null;
+  // „(Vorschlag)“ erst, wenn Listenpreis und Beginn feststehen; vorher hinge er an Angaben, die noch fehlen
+  const known = (listPrice ?? 0) > 0 && v.leaseStart !== "";
+  return { suggestion: known ? suggestion : null, rate, monthly: use ? privateUseMonth(use) : null, errors, values };
 }

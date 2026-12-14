@@ -181,10 +181,12 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     await expect(sql`update leased_vehicles set lease_end = null where id = ${wagen.id}`).rejects.toThrow(/bis 2025 gebucht/);
   }, 60_000);
 
-  it("verlangt erst die früheren Jahre", async () => {
+  it("verlangt erst die früheren Jahre und nennt dafür „In Haben ab“ (Review #3143)", async () => {
     await reset("ist", "SKR04");
     await vehicles.createLeasedVehicle(actor, { ...elektro, leaseStart: "2024-05-01" });
-    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow("Zuerst die AfA früherer Jahre buchen: Leasingwagen (2024).");
+    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow(
+      "Zuerst die AfA früherer Jahre buchen: Leasingwagen (2024). Lief ein Leasing schon vor deinem ersten Jahr in Haben, trag beim Fahrzeug „In Haben ab“ ein.",
+    );
   }, 30_000);
 
   it("ohne Fahrzeug und Anlage nichts zu buchen; ungebucht löschbar", async () => {
@@ -194,23 +196,27 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow("Für 2025 ist keine AfA (mehr) zu buchen.");
   }, 30_000);
 
-  it("Jahresexport, Gesamtumsatz und offene Buchungen zählen das Fahrzeug mit", async () => {
-    await reset("ist", "SKR04");
+  const dateien = async (jahr: number) => {
     const archiv = await import("../archiv/export-bookings.ts");
-    const umsatz = await import("../auswertungen/gesamtumsatz.ts");
-    const auswertung = await import("./assets-auswertung.ts");
-    await vehicles.createLeasedVehicle(actor, elektro);
-    const dateien = async (jahr: number) => {
-      const result = new Map<string, string>();
-      for await (const datei of archiv.bookingFiles(jahr, false)) result.set(datei.path, new TextDecoder().decode(datei.content as Uint8Array));
-      return result;
-    };
-    expect((await dateien(2024)).has("anlagen/fahrzeuge.csv")).toBe(false);
-    const zeilen = (await dateien(2025))
+    const result = new Map<string, string>();
+    for await (const datei of archiv.bookingFiles(jahr, false)) result.set(datei.path, new TextDecoder().decode(datei.content as Uint8Array));
+    return result;
+  };
+
+  const fahrzeugeCsv = async (jahr: number) =>
+    (await dateien(jahr))
       .get("anlagen/fahrzeuge.csv")!
       .replace(/^\uFEFF/, "")
       .trim()
       .split("\r\n");
+
+  it("Jahresexport, Gesamtumsatz und offene Buchungen zählen das Fahrzeug mit", async () => {
+    await reset("ist", "SKR04");
+    const umsatz = await import("../auswertungen/gesamtumsatz.ts");
+    const auswertung = await import("./assets-auswertung.ts");
+    await vehicles.createLeasedVehicle(actor, elektro);
+    expect((await dateien(2024)).has("anlagen/fahrzeuge.csv")).toBe(false);
+    const zeilen = await fahrzeugeCsv(2025);
     expect(zeilen[0]).toBe(
       "Bezeichnung;Antrieb;Satz;Bruttolistenpreis;Umsatzsteuer;Leasing ab;In Haben ab;Leasing bis;Monate;Entnahme;Umsatzsteuer im Jahr;Gebucht;ID",
     );
@@ -224,6 +230,20 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     await assets.bookDepreciation(actor, 2025, "2025-12-15");
     expect(await auswertung.offeneAfa(2025)).toEqual({ anlagen: 0, fahrzeuge: 0 });
     expect((await dateien(2025)).get("anlagen/fahrzeuge.csv")).toMatch(/;ja;[0-9a-f-]{36}\r\n$/);
+  }, 60_000);
+
+  it("Jahresexport nennt „In Haben ab“; Gesamtumsatz erst ab diesem Monat (SKR03, Ist; Review #3143)", async () => {
+    await reset("ist", "SKR03");
+    const umsatz = await import("../auswertungen/gesamtumsatz.ts");
+    // Seit Mai 2023 geleast (0,5 %), in Haben ab März 2026, bis Oktober 2026: 8 × 400 €, Umsatzsteuer 8 × 121,60 € = 972,80 €
+    await vehicles.createLeasedVehicle(actor, { ...elektro, rate: 50, leaseStart: "2023-05-15", openingDate: "2026-03-01", leaseEnd: "2026-10-31" });
+    expect((await dateien(2025)).has("anlagen/fahrzeuge.csv")).toBe(false);
+    expect((await fahrzeugeCsv(2026))[1]).toMatch(
+      /^Leasingwagen;Elektro;0,5 %;80000,00;ja;2023-05-15;2026-03-01;2026-10-31;8;3200,00;972,80;nein;[0-9a-f-]{36}$/,
+    );
+    expect((await umsatz.gesamtumsatzForYear(2025)).items.filter((i) => i.source === "privateUse")).toEqual([]);
+    const monate = (await umsatz.gesamtumsatzForYear(2026)).items.filter((i) => i.source === "privateUse").map((i) => i.occurredOn?.slice(5, 7));
+    expect(monate).toEqual(["03", "04", "05", "06", "07", "08", "09", "10"]);
   }, 60_000);
 
   it("ein neues Fahrzeug ändert den Stand, an dem der Entwurf der Gewinnermittlung hängt", async () => {
@@ -255,6 +275,19 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     expect((await figures.computeVatFigures({ year: 2026, month: 1 })).kz81).toBe(64_000);
     expect((await figures.computeVatFigures({ year: 2025, month: 12 })).kz81).toBe(0);
   }, 30_000);
+
+  it("Kleinunternehmer mit gespeicherter Wahl bucht die Privatnutzung ohne Umsatzsteuer (SKR04, Soll; Review #3143)", async () => {
+    await reset("soll", "SKR04");
+    await sql`update company set kleinunternehmer = true`;
+    // Juli bis Dezember 2025 je 200 €, als Kleinunternehmer ohne Umsatzsteuer, obwohl die Wahl an ist
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    expect(wagen.vat).toBe(true);
+    expect(await assets.bookDepreciation(actor, 2025, "2025-12-15")).toEqual({ booked: 0, vehicles: 1 });
+    expect(await salden()).toEqual({ "2100": 120_000, "4639": -120_000 });
+    expect(await sql`select year, private_use, private_use_vat from leased_vehicle_years where vehicle_id = ${wagen.id}`).toEqual([
+      { year: 2025, private_use: 120_000, private_use_vat: 0 },
+    ]);
+  }, 60_000);
 
   it("„In Haben ab“: Monate davor zählen nicht, frühere Jahre verlangt das Buchen nicht; danach fest und im Siegel (SKR03, Soll; Entscheidung von Thomas)", async () => {
     await reset("soll", "SKR03");

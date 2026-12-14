@@ -69,8 +69,8 @@ export function LeasedVehicleForm({
             </Field>
           </div>
           <p id="fahrzeug-in-haben-hinweis" className="field-hint">
-            Leer: ab „Leasing ab“. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher von Hand gebucht: der erste
-            Monat, den Haben rechnen soll. Der Satz bleibt nach „Leasing ab“.
+            Leer: ab „Leasing ab“. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher von Hand gebucht: der
+            Monatserste, ab dem Haben rechnen soll, etwa 01.04.2026.
           </p>
         </section>
 
@@ -82,7 +82,7 @@ export function LeasedVehicleForm({
               hint="Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht die Leasingrate."
               error={error("listPrice")}
             >
-              {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
+              {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} required />}
             </Field>
             <div className="form-grid">
               <Field label="Antrieb">
@@ -109,20 +109,16 @@ export function LeasedVehicleForm({
                 )}
               </Field>
             </div>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={v.vat}
-                onChange={(e) => set({ vat: e.target.checked })}
-                aria-describedby={kleinunternehmer ? "fahrzeug-ust-hinweis" : undefined}
-              />
-              Umsatzsteuer auf die Privatnutzung (volle Vorsteuer aus Raten und laufenden Kosten)
-            </label>
-            {kleinunternehmer && (
-              <p id="fahrzeug-ust-hinweis" className="field-hint">
-                Gilt für Monate mit Regelbesteuerung; als Kleinunternehmer rechnet Haben ohne Umsatzsteuer.
-              </p>
-            )}
+            <div className="checkbox-hinted">
+              <label className="checkbox">
+                <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} aria-describedby="fahrzeug-ust-hinweis" />
+                Umsatzsteuer auf die Privatnutzung
+              </label>
+              <span id="fahrzeug-ust-hinweis" className="field-hint">
+                An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst; teilst du sie nach der Nutzung auf, aus.
+                {kleinunternehmer && " Als Kleinunternehmer rechnet Haben ohne Umsatzsteuer; die Wahl gilt für Monate mit Regelbesteuerung."}
+              </span>
+            </div>
           </fieldset>
           {monthly && (
             <p className="small muted" style={{ margin: 0 }}>

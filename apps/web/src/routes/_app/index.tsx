@@ -265,7 +265,7 @@ function OverviewPage() {
   for (const afa of data.afaPending) {
     todos.push({
       id: `afa-${afa.year}`,
-      title: afa.count > 0 ? `Abschreibung (AfA) ${afa.year} buchen` : `Privatnutzung ${afa.year} buchen`,
+      title: afa.count > 0 ? `${afa.vehicles > 0 ? "AfA und Privatnutzung" : "Abschreibung (AfA)"} ${afa.year} buchen` : `Privatnutzung ${afa.year} buchen`,
       detail: `Noch nicht gebucht für ${offeneAfaText({ anlagen: afa.count, fahrzeuge: afa.vehicles })}`,
       action: "Öffnen",
       tone: "info",

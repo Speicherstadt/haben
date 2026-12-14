@@ -784,6 +784,11 @@ test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenve
   await form.getByLabel("Leasing ab").fill(`${jahr}-07-01`);
   await expect(satz.locator("option:checked")).toHaveText("0,25 % (Vorschlag)");
   await expect(form).toContainText("Je Monat 200,00 € Entnahme, Umsatzsteuer 121,60 € auf 640,00 €");
+  // Der Listenpreis ist Pflicht wie Bezeichnung und Beginn; die Wahl der Umsatzsteuer erklärt der Hinweis, nicht ihr Name (Review #3143)
+  await expect(form.getByLabel("Bruttolistenpreis (€)")).toHaveAttribute("required", "");
+  await expect(form.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung", exact: true })).toHaveAccessibleDescription(
+    /voll ziehst; teilst du sie nach der Nutzung auf, aus/,
+  );
   // „In Haben ab“ nur als Monatserster; leer rechnet Haben ab „Leasing ab“
   const inHaben = form.getByLabel("In Haben ab");
   await inHaben.fill(`${jahr}-08-15`);
@@ -804,7 +809,7 @@ test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenve
   await expect(zeile).toContainText("1.200,00 €");
   await expect(zeile).toContainText("729,60 €");
   await expect(zeile).toContainText("Offen");
-  await page.getByRole("button", { name: new RegExp(`^(AfA|Privatnutzung) ${jahr} buchen$`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^(AfA und Privatnutzung|Privatnutzung) ${jahr} buchen$`) }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(`Die Privatnutzung ${jahr} von „Leasing E-Auto“ wird je Monat gebucht und festgeschrieben`);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();

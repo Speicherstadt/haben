@@ -1,4 +1,4 @@
-import { CAR_DRIVE_KEYS, inBasisPoints, inCents, vehicleOpeningDateIssue } from "@haben/core";
+import { CAR_DRIVE_KEYS, inBasisPoints, inCents, leasedVehicleDateIssues } from "@haben/core";
 import { z } from "zod";
 
 const isoDate = z.iso.date();
@@ -22,12 +22,8 @@ export const leasedVehicleInputSchema = z
     note: z.string().max(2000),
   })
   .superRefine((v, ctx) => {
-    const issue = (path: "openingDate" | "leaseEnd", message: string) => ctx.addIssue({ code: "custom", path: [path], message });
-    if (v.leaseEnd !== null && v.leaseEnd < v.leaseStart) issue("leaseEnd", "Das Ende liegt vor dem Beginn.");
-    const opening = vehicleOpeningDateIssue(v.openingDate, v.leaseStart);
-    if (opening) issue("openingDate", opening);
-    else if (v.openingDate !== null && v.leaseEnd !== null && v.leaseEnd >= v.leaseStart && v.leaseEnd < v.openingDate)
-      issue("leaseEnd", "Das Ende liegt vor „In Haben ab“.");
+    // Dieselbe Prüfung wie im Formular (leased-vehicle-form-lesen.ts)
+    for (const [path, message] of Object.entries(leasedVehicleDateIssues(v))) if (message) ctx.addIssue({ code: "custom", path: [path], message });
   });
 
 export type LeasedVehicleInput = z.input<typeof leasedVehicleInputSchema>;

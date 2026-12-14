@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ConfirmDialog } from "../../../../components/ConfirmDialog.tsx";
 import { LeasedVehicleForm } from "../../../../components/LeasedVehicleForm.tsx";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
+import { ScrollBox } from "../../../../components/ScrollTable.tsx";
 import { Status } from "../../../../components/Status.tsx";
 import { formatDate } from "../../../../lib/format.ts";
 import { useAction } from "../../../../lib/use-action.ts";
@@ -50,24 +51,26 @@ function LeasedVehiclePage() {
               Noch kein Jahr gebucht; das geschieht zum Jahresende unter Anlagen.
             </p>
           ) : (
-            <div className="table">
-              <div className="table-row head fahrzeug-jahre-cols">
-                <div>Jahr</div>
-                <div className="num">Entnahme</div>
-                <div className="num">Umsatzsteuer</div>
-                <div />
-              </div>
-              {years.map((row) => (
-                <div key={row.year} className="table-row fahrzeug-jahre-cols">
-                  <div className="mono">{row.year}</div>
-                  <div className="num">{formatEuro(row.privateUse)}</div>
-                  <div className="num">{formatEuro(row.privateUseVat)}</div>
-                  <div>
-                    <Status tone="ok">Gebucht</Status>
-                  </div>
+            <ScrollBox label="Gebuchte Jahre des Fahrzeugs">
+              <div className="table">
+                <div className="table-row head fahrzeug-jahre-cols">
+                  <div>Jahr</div>
+                  <div className="num">Entnahme</div>
+                  <div className="num">Umsatzsteuer</div>
+                  <div />
                 </div>
-              ))}
-            </div>
+                {years.map((row) => (
+                  <div key={row.year} className="table-row fahrzeug-jahre-cols">
+                    <div className="mono">{row.year}</div>
+                    <div className="num">{formatEuro(row.privateUse)}</div>
+                    <div className="num">{formatEuro(row.privateUseVat)}</div>
+                    <div>
+                      <Status tone="ok">Gebucht</Status>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </ScrollBox>
           )}
         </section>
 

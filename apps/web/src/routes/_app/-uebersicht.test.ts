@@ -225,6 +225,11 @@ describe("Übersicht: Hinweise in Klartext", () => {
     html = render();
     expect(html).toContain("Privatnutzung 2025 buchen");
     expect(html).toContain("Noch nicht gebucht für ein Fahrzeug");
+    // Beides offen: der Titel nennt beides, wie der Knopf im Anlagenverzeichnis (Review #3143)
+    state.data.afaPending = [{ year: 2025, count: 1, vehicles: 1 }];
+    html = render();
+    expect(html).toContain("AfA und Privatnutzung 2025 buchen");
+    expect(html).toContain("Noch nicht gebucht für eine Anlage und ein Fahrzeug");
   });
 });
 

@@ -199,7 +199,9 @@ export async function bookDepreciation(actor: string, year: number, today: strin
     const { missing, todo } = todoOfYear(assets, done, year, kleinunternehmer, tax, minderungen);
     const vehicles = await vehiclesTodo(tx, year, kleinunternehmer);
     missing.push(...vehicles.missing);
-    if (missing.length > 0) throw new AssetUserError(`Zuerst die AfA früherer Jahre buchen: ${missing.join("; ")}.`);
+    // Ein Fahrzeug aus der Zeit vor Haben braucht „In Haben ab“ statt früherer Jahre (#3085)
+    const vorHaben = vehicles.missing.length > 0 ? " Lief ein Leasing schon vor deinem ersten Jahr in Haben, trag beim Fahrzeug „In Haben ab“ ein." : "";
+    if (missing.length > 0) throw new AssetUserError(`Zuerst die AfA früherer Jahre buchen: ${missing.join("; ")}.${vorHaben}`);
     if (todo.length === 0 && vehicles.todo.length === 0) throw new AssetUserError(`Für ${year} ist keine AfA (mehr) zu buchen.`);
     // Ab der ersten Buchung sperrt diese Transaktion die Audit-Kette. Stammdatenänderungen nehmen zuerst die Kostenstelle.
     const ids = [...new Set(todo.flatMap(({ asset }) => [asset.kost1Id, asset.kost2Id].filter((id) => id !== null)))];

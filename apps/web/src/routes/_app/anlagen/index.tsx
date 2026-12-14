@@ -40,7 +40,9 @@ function AssetsPage() {
   // Was „AfA … buchen“ bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085)
   const offeneFahrzeuge = vehicles.filter((v) => v.pending);
   const offen = data.pending + offeneFahrzeuge.length;
-  const buchenTitel = data.pending > 0 ? `AfA ${year} buchen` : `Privatnutzung ${year} buchen`;
+  // Der Name sagt, was gebucht wird (DESIGN.md › Rückfragen)
+  const buchenWas = data.pending > 0 ? (offeneFahrzeuge.length > 0 ? "AfA und Privatnutzung" : "AfA") : "Privatnutzung";
+  const buchenTitel = `${buchenWas} ${year} buchen`;
   // Private Kfz-Nutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
   const { rechtsform, bilanzAbJahr, bilanzEinstieg } = Route.useRouteContext();
   const person = !isKapitalgesellschaft(rechtsform);
@@ -101,13 +103,7 @@ function AssetsPage() {
         Das Anlagenverzeichnis führt die Anschaffungen, die du über mehrere Jahre abschreibst.
       </p>
 
-      <ConfirmDialog
-        open={confirming}
-        title={`${buchenTitel}?`}
-        confirmLabel={data.pending > 0 ? "AfA buchen" : "Privatnutzung buchen"}
-        onConfirm={bookNow}
-        onClose={() => setConfirming(false)}
-      >
+      <ConfirmDialog open={confirming} title={`${buchenTitel}?`} confirmLabel={`${buchenWas} buchen`} onConfirm={bookNow} onClose={() => setConfirming(false)}>
         {data.pending > 0 && (
           <p>
             Die Abschreibungen {person && "und die private Kfz-Nutzung "}für {year} werden für {data.pending} {data.pending === 1 ? "Anlage" : "Anlagen"}{" "}
