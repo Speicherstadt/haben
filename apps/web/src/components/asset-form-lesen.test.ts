@@ -246,4 +246,10 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     );
     expect(hint("hybrid", 4_500_000, "2017-11-30", 50)).toMatch(/^Für einen Plug-in-Hybrid, angeschafft 2017, gilt 1 %:/);
   });
+
+  it("nennt beim Plug-in-Hybrid ab 2023 mit 0,5 % nur die Bedingung, keinen Satz zum Batterieabschlag (Review #3153, Runde 2, Gegenprobe)", () => {
+    // 0,5 % ist der Vorschlag; den Batterieabschlag nennt der Hinweis ab 2023 nur, wo 1 % eingestellt ist (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG)
+    expect(hint("hybrid", 4_500_000, "2023-02-01", 50)).toBe(bedingung);
+    expect(hint("hybrid", 6_500_000, "2025-09-01", 50)).toBe(bedingung);
+  });
 });
