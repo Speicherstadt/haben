@@ -185,7 +185,7 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     await reset("ist", "SKR04");
     await vehicles.createLeasedVehicle(actor, { ...elektro, leaseStart: "2024-05-01" });
     await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow(
-      "Zuerst die AfA früherer Jahre buchen: Leasingwagen (2024). Lief ein Leasing schon vor deinem ersten Jahr in Haben, trag beim Fahrzeug „In Haben ab“ ein.",
+      "Zuerst die AfA früherer Jahre buchen: Leasingwagen (2024). Lief ein Leasing schon vor deinem ersten Jahr in Haben oder hast du seine Privatnutzung bisher von Hand gebucht, trag beim Fahrzeug „In Haben ab“ ein.",
     );
   }, 30_000);
 
@@ -328,5 +328,12 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
   it("in GmbH und UG keine Privatnutzung als Entnahme", async () => {
     await reset("soll", "SKR04", "gmbh");
     await expect(vehicles.createLeasedVehicle(actor, elektro)).rejects.toThrow(/Einzelunternehmen/);
+    // Ungebucht sperrt die Rechtsform nicht: Wer danach zur GmbH wechselt, kann das Fahrzeug nicht mehr ändern (Review #3143)
+    await reset("soll", "SKR04");
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    await sql`update company set rechtsform = 'gmbh'`;
+    await expect(vehicles.updateLeasedVehicle(actor, wagen.id, { ...elektro, listPrice: 7_000_000 })).rejects.toThrow(
+      /nur im Einzelunternehmen und in der GbR/,
+    );
   }, 30_000);
 });

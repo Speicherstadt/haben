@@ -123,7 +123,8 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
 
   it("frühere Jahre zuerst buchen", async () => {
     await assets.createAsset(actor, { ...takeover, openingDate: "2025-01-01", openingBookValue: 3_000_000 });
-    await expect(assets.bookDepreciation(actor, 2026, "2026-12-05")).rejects.toThrow("früherer Jahre");
+    // Ohne Fahrzeug ohne den Hinweis auf „In Haben ab“ (Review #3143)
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-05")).rejects.toThrow(/^Zuerst die AfA früherer Jahre buchen: VW Passat \(2025\)\.$/);
   });
 
   it("nimmt als ersten Tag in Haben nur einen Monatsersten oder den Anschaffungstag (#2714)", async () => {
