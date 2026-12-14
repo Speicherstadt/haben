@@ -12,18 +12,24 @@ export interface ListenAnlage {
 }
 
 /**
- * Anlagen des Jahres: mit AfA, mit Buchwert oder privat genutzt. Ein Fahrrad nach dem Ende der AfA hat noch
- * Umsatzsteuer auf die Privatnutzung, die zu buchen ist (#530), ein Pkw seine Entnahme.
+ * Anlagen des Jahres: mit AfA, mit Buchwert, privat genutzt oder mit offener Buchung. Ein Fahrrad nach dem Ende der AfA
+ * hat noch Umsatzsteuer auf die Privatnutzung (#530), ein Pkw seine Entnahme, eine abgeschriebene Anlage ihren Abgang
+ * als Entnahme; „AfA … buchen“ zählt sie mit.
  */
 export function sichtbareAnlagen<A extends ListenAnlage>(anlagen: A[]): A[] {
-  return anlagen.filter((a) => a.year !== null || (a.closing !== null && a.closing > 0) || (a.privateUseYear?.months.length ?? 0) > 0);
+  return anlagen.filter((a) => a.year !== null || (a.closing !== null && a.closing > 0) || (a.privateUseYear?.months.length ?? 0) > 0 || a.pending);
 }
 
-/** Warum eine Anlage im Jahr offen ist, null wenn nichts zu buchen ist; beim Fahrrad nach der AfA nur die Umsatzsteuer (#530) */
+/**
+ * Warum eine Anlage im Jahr offen ist, null wenn nichts zu buchen ist. Ohne AfA bleibt die Privatnutzung, beim Fahrrad
+ * nach der AfA nur die Umsatzsteuer (#530), oder die Entnahme beim Abgang.
+ */
 export function offenGrund(anlage: ListenAnlage): string | null {
   if (!anlage.pending) return null;
   const y = anlage.year;
-  return y && (y.depreciation || y.specialDepreciation || y.disposal) ? "AfA nicht gebucht" : "Privatnutzung nicht gebucht";
+  if (y && (y.depreciation || y.specialDepreciation || y.disposal)) return "AfA nicht gebucht";
+  const p = anlage.privateUseYear;
+  return p && (p.withdrawal || p.vat) ? "Privatnutzung nicht gebucht" : "Entnahme nicht gebucht";
 }
 
 /** Privatnutzung des Jahres hinter der Art; beim Fahrrad gibt es keine Entnahme, nur Umsatzsteuer (#530) */

@@ -54,9 +54,13 @@ function todoOfYear(
   return todo;
 }
 
-/** Eröffnungsbuchung einer übernommenen Anlage bei ihrer ersten AfA (Anlagekonto an Saldenvortrag) */
+/**
+ * Eröffnungsbuchung einer übernommenen Anlage bei ihrer ersten AfA (Anlagekonto an Saldenvortrag). Mit Restbuchwert 0 €
+ * (voll abgeschrieben, weiter privat genutzt) gibt es nichts zu eröffnen: Eine Buchung ohne Zeilen lehnt die
+ * Festschreibung ab. Als gebucht gilt die Anlage dann über ihre erste AfA-Zeile.
+ */
 async function bookOpening(tx: Tx, books: Books, asset: Asset): Promise<void> {
-  if (!asset.openingDate || asset.openingEntryId) return;
+  if (!asset.openingDate || asset.openingEntryId || !asset.openingBookValue) return;
   const kr = books.kontenrahmen;
   // Steht die Anlage schon in der Eröffnung aus dem DATEV-Stapel, verweist sie darauf statt noch einmal zu buchen
   const covering = await stapelOpeningCovering(tx, asset.acquisitionDate);
