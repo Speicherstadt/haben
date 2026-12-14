@@ -1412,7 +1412,11 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
   // Lieferschein aus der Rechnung (#390): Entwurf mit ihren Positionen ohne Preise, festgeschrieben mit eigener Nummer
   const rechnungUrl = page.url();
-  await page.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  // Die Karte „Lieferscheine“ an der Rechnung (#2995): noch keiner, der Knopf steht in ihr statt im Kopf
+  const lieferscheine = page.getByRole("region", { name: "Lieferscheine" });
+  await expect(lieferscheine).toContainText("Noch kein Lieferschein. Ein neuer übernimmt die Positionen der Rechnung ohne Preise.");
+  await expect(page.locator(".page-head").getByRole("button", { name: "Lieferschein anlegen" })).toHaveCount(0);
+  await lieferscheine.getByRole("button", { name: "Lieferschein anlegen" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
   await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
@@ -1421,12 +1425,16 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ })).toBeVisible({ timeout: 30_000 });
+  const lieferschein = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Lieferschein ", "").trim();
   await go("/lieferscheine");
   // Die Spalte Bezug nennt die Rechnung
   await expect(page.getByRole("region", { name: "Liste der Lieferscheine" }).getByRole("link").filter({ hasText: number })).toHaveText(
     /^LS-\d{4}-\d{3}Rheinpixel GmbH/,
   );
   await go(new URL(rechnungUrl).pathname);
+  // Zurück an der Rechnung steht er in ihrer Karte, mit Link
+  await expect(lieferscheine.getByRole("link", { name: `Lieferschein ${lieferschein}` })).toBeVisible();
+  await expect(lieferscheine).toContainText("Festgeschrieben");
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
   await page.waitForURL(/rechnungen\/neu\?schluss=/);
