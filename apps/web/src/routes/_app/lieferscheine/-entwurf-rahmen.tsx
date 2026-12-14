@@ -1,3 +1,4 @@
+import { DELIVERY_NOTE_FOOTER_MAX } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -328,6 +329,7 @@ function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]
           blocks={data.textBlocks}
           contactId={props.contactId}
           placeholders={[]}
+          maxLength={DELIVERY_NOTE_FOOTER_MAX}
         />
       </section>
     </>

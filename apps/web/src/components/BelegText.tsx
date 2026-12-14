@@ -23,6 +23,8 @@ export function BelegText(props: {
   known?: readonly string[];
   /** Name des Felds, wo er vom üblichen abweicht: Der Lieferschein hat keine Summen, sein Fußtext steht unter den Positionen */
   label?: string;
+  /** Höchstlänge wie im Schema des Belegs (TextBlockField) */
+  maxLength?: number;
 }) {
   const { art, offen, onOeffnen, value, onChange, blocks, contactId, hint, placeholders, known } = props;
   const name = art === "kopf" ? "Kopftext" : "Fußtext";
@@ -44,6 +46,7 @@ export function BelegText(props: {
       contactId={contactId}
       placeholders={placeholders}
       known={known}
+      maxLength={props.maxLength}
     />
   );
 }
