@@ -45,13 +45,14 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
       where e.source_id = ${sourceId} order by e.date, e.created_at, l.debit desc, l.credit desc`
     ).map((r) => ({ ...r }));
 
-  it("Beleg mit Kategorie Anlagegut: Anlagekonto statt Aufwand, AfA in der EÜR", async () => {
+  async function bookCar(documentDate: string, serviceFrom: string | null = null) {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]), filename: "auto.jpg" });
     await documents.updateDocument(actor, id, {
       supplierName: "Autohaus",
       supplierUstId: "",
       invoiceNumber: "A-1",
-      documentDate: "2026-03-15",
+      documentDate,
+      serviceFrom,
       dueDate: null,
       category: "anlage",
       payment: "privat",
@@ -60,6 +61,11 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
       asset: { name: "Tesla Model 3", kind: "kfz", method: "linear", usefulLifeMonths: 72 },
     });
     await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  it("Beleg mit Kategorie Anlagegut: Anlagekonto statt Aufwand, AfA in der EÜR", async () => {
+    const id = await bookCar("2026-03-15");
     expect(await linesOf(id)).toEqual([
       { date: "2026-03-15", account: "0320", debit: 3_600_000, credit: 0 },
       { date: "2026-03-15", account: "1576", debit: 684_000, credit: 0 },
@@ -73,6 +79,15 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     expect(amount("afa")).toBe(500_000);
     expect(amount("vorsteuer")).toBe(684_000);
     expect(amount("ausgabe:anlage")).toBe(0);
+  });
+
+  it("prüft den Satz nach der Lieferung im Vorjahr und lässt den Buchungstag der Anlage stehen", async () => {
+    const id = await bookCar("2024-01-02", "2023-12-29");
+    const car = (await assets.listAssets(2024)).find((a) => a.documentId === id)!;
+    const privateUse = { listPrice: 6_500_000, drive: "elektro" as const, rate: 50 as const, vat: true };
+    const updated = await assets.updateAsset(actor, car.id, { name: car.name, privateUse });
+    expect(updated).toMatchObject({ acquisitionDate: "2024-01-02", privateUse });
+    await expect(assets.updateAsset(actor, car.id, { name: car.name, privateUse: { ...privateUse, rate: 25 } })).rejects.toThrow("0,5 %");
   });
 
   it("Beleg als Anlage braucht die Angaben zur Anlage", async () => {
@@ -262,6 +277,15 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     const change = assets.assetUpdateSchema.parse({ name: car.name, acquisitionDate: "2023-12-31" });
     await expect(assets.updateAsset(actor, car.id, change)).rejects.toThrow("0,5 %");
     expect((await assets.getAsset(car.id))?.asset.acquisitionDate).toBe(takeover.acquisitionDate);
+  });
+
+  it("verlangt beim Wechsel der Anlagenart, die Privatnutzung ausdrücklich zu entfernen", async () => {
+    const privateUse = { listPrice: 7_000_000, drive: "elektro" as const, rate: 25 as const, vat: true };
+    const car = await assets.createAsset(actor, { ...takeover, privateUse });
+    const change = assets.assetUpdateSchema.parse({ name: "Schreibtisch", kind: "buero" });
+    await expect(assets.updateAsset(actor, car.id, change)).rejects.toThrow("nur für Fahrzeuge");
+    const updated = await assets.updateAsset(actor, car.id, { ...change, privateUse: null });
+    expect(updated).toMatchObject({ kind: "buero", privateUse: null });
   });
 
   async function carWithOldRate() {
