@@ -29,18 +29,18 @@ describe("Plug-in-Hybrid im Formular gemieteter und geleaster Fahrzeuge (Review 
     const html = zeichne(hybrid);
     // Die Liste der Sätze mit ihren Erklärungen ist geschlossen und steht nicht im HTML; gemeint ist das sichtbare Formular
     expect(html).toContain("0,5 % (Vorschlag)");
-    expect(html).toMatch(/begünstigt|50 g CO₂\/km/);
+    expect(html).toMatch(/begünstigt|50\sg CO₂\/km/);
   });
 
   it("bindet den Hinweis an den Vorschlag, auch wenn für den Hybrid 1 % gespeichert ist", () => {
     const html = zeichne({ ...hybrid, rate: 100 });
-    expect(html).toContain("50 g CO₂/km");
+    expect(html).toContain("50\u00a0g CO₂/km");
   });
 
   it("nennt nach der ersten Buchung die Bedingung, ohne zum Ändern des gesperrten Satzes aufzufordern", () => {
     const html = zeichne(hybrid, true);
-    expect(html).toContain("50 g CO₂/km");
-    expect(html).not.toContain("stell 1 % ein");
-    expect(html).toContain("sonst gilt 1 %");
+    expect(html).toContain("50\u00a0g CO₂/km");
+    expect(html).not.toMatch(/stell 1\s% ein/);
+    expect(html).toContain("sonst gilt 1\u00a0%");
   });
 });
