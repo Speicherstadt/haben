@@ -32,3 +32,12 @@ describe("Vorauswahl des Kunden aus ?kunde= (#1557)", () => {
     expect(gewaehlt(eintrag(archiviert.id))).toBe("");
   });
 });
+
+describe("Hinweis am Stundensatz nach der Wahl des Kunden (#3156)", () => {
+  /** Text des angesagten Hinweises unter „Stundensatz (€, optional)“ */
+  const hinweis = (html: string) => /<span id="[^"]*-hint" class="field-hint" aria-live="polite">(.*?)<\/span>/.exec(html)?.[1];
+
+  it("nennt den Satz des Kunden so, dass er ohne den Feldnamen verständlich ist", () => {
+    expect(hinweis(eintrag(aktiv.id))).toBe("Ohne Angabe gilt der Stundensatz des Kunden: 95,00 €.");
+  });
+});

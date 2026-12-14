@@ -233,24 +233,25 @@ export function ForeignTaxFields({
         )}
       </Field>
       {hasPostalCode && (
-        <Field
-          label="PLZ des tatsächlichen Leistungsorts (optional)"
-          describedBy={describedBy}
-          hint="Bei einem umsatzsteuerlichen Sondergebiet selbst eintragen. Die Kundenanschrift wird nicht übernommen; danach die ausländische Behandlung erneut bestätigen."
-        >
-          {(control) => (
-            <input
-              {...control}
-              value={values.foreignPlace?.postalCode ?? ""}
-              onChange={(event) => update({ foreignPlace: { country: values.foreignPlace!.country, postalCode: event.target.value, noForeignVat: false } })}
-              maxLength={20}
-              disabled={disabled}
-            />
-          )}
-        </Field>
+        <>
+          <Field
+            label="PLZ des tatsächlichen Leistungsorts (optional)"
+            describedBy={describedBy}
+            hint="Bei einem umsatzsteuerlichen Sondergebiet selbst eintragen. Die Kundenanschrift wird nicht übernommen; danach die ausländische Behandlung erneut bestätigen."
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={values.foreignPlace?.postalCode ?? ""}
+                onChange={(event) => update({ foreignPlace: { country: values.foreignPlace!.country, postalCode: event.target.value, noForeignVat: false } })}
+                maxLength={20}
+                disabled={disabled}
+              />
+            )}
+          </Field>
+          <VatTerritoryHint id={hintId} country={values.foreignPlace?.country} postalCode={values.foreignPlace?.postalCode} />
+        </>
       )}
-      {/* Auch ohne PLZ-Feld da: Erscheinen beide mit dem Land, stünde der Hinweis sonst erst mit dem Text im DOM (#3156) */}
-      <VatTerritoryHint id={hintId} country={values.foreignPlace?.country} postalCode={values.foreignPlace?.postalCode} />
       <Field
         label="Ausländische Umsatzsteuer"
         hint="Leistungsort und ausländische Behandlung sind geprüft. Ausländische Steuersätze, OSS und das besondere EU-Kleinunternehmerverfahren sind nicht enthalten."

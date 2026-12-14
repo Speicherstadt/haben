@@ -239,6 +239,17 @@ test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne A
   await hinweisErscheint(hinweisPlatz(steuer), () => pickOption(steuer, TAX_TREATMENTS.reverse_charge.label), /^Nur für Dienstleistungen und Nutzungsrechte/, [
     steuer,
   ]);
+  // Der Hinweis zur Lastschrift steht im Rechnungseditor unter Zahlungsart und Mandat, als eigener Absatz außerhalb von Field
+  await editorAbschnittOeffnen(page, "Zahlung");
+  const zahlungsartRechnung = page.getByLabel("Zahlungsart", { exact: true });
+  const lastschrift = page.locator("#invoice-payment-hint");
+  await leerOhneAbstand(lastschrift);
+  await hinweisErscheint(
+    lastschrift,
+    () => pickOption(zahlungsartRechnung, "SEPA-Lastschrift"),
+    /Für diesen Kunden gibt es kein gültiges Mandat|Die Rechnung kündigt den Einzug am Fälligkeitstag an/,
+    [zahlungsartRechnung],
+  );
 
   // Vorlage: Mit der SEPA-Lastschrift erscheint an der Zahlungsart, was ohne gültiges Mandat geschieht
   await _go("/rechnungen/wiederkehrend/neu");
@@ -247,6 +258,13 @@ test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne A
   await leerOhneAbstand(hinweisPlatz(zahlungsart));
   await hinweisErscheint(hinweisPlatz(zahlungsart), () => pickOption(zahlungsart, "SEPA-Lastschrift"), /^Jede Rechnung nimmt das jüngste Mandat/, [
     zahlungsart,
+  ]);
+  // „Festschreiben und per E-Mail senden“ nennt, woher die E-Mail kommt
+  await editorAbschnittOeffnen(page, "Am Termin");
+  const neueRechnung = page.getByLabel("Neue Rechnung", { exact: true });
+  await leerOhneAbstand(hinweisPlatz(neueRechnung));
+  await hinweisErscheint(hinweisPlatz(neueRechnung), () => pickOption(neueRechnung, "Festschreiben und per E-Mail senden"), /^Die E-Mail nimmt die Vorlage/, [
+    neueRechnung,
   ]);
   expect(pageErrors).toEqual([]);
 });

@@ -108,7 +108,7 @@ export function ServiceEntryForm({
               ? "Leer: bleibt, wie er ist."
               : customerRate === null
                 ? "Der Kunde hat keinen Stundensatz; ohne Angabe bleibt der Eintrag ohne Satz."
-                : `Leer: ${formatDecimal(customerRate)} € vom Kunden.`
+                : `Ohne Angabe gilt der Stundensatz des Kunden: ${formatDecimal(customerRate)} €.`
           }
           announceHint
         >

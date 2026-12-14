@@ -66,8 +66,8 @@ const ZAHLUNGSARTEN: { value: InvoicePaymentMethod; label: string; description: 
 
 /**
  * Auswahl der Zahlungsart; `methods` schränkt sie ein (die Vorlage kennt „Bereits bezahlt“ nicht). `describedBy` hängt den
- * Hinweis zur Lastschrift an. `hint` sagt, was die gewählte Zahlungsart heißt; der Screenreader sagt ihn an, sobald er
- * nach der Wahl erscheint (announceHint, #3156)
+ * Hinweis zur Lastschrift an. `hint` sagt, was die gewählte Zahlungsart heißt; erscheint er erst nach der Wahl, sagt ihn
+ * `announceHint` an (#3156)
  */
 export function PaymentMethodField({
   value,
@@ -75,6 +75,7 @@ export function PaymentMethodField({
   disabled = false,
   describedBy,
   hint,
+  announceHint = false,
   style,
   onChange,
 }: {
@@ -83,11 +84,12 @@ export function PaymentMethodField({
   disabled?: boolean;
   describedBy?: string | undefined;
   hint?: ReactNode;
+  announceHint?: boolean;
   style?: CSSProperties;
   onChange: (method: InvoicePaymentMethod) => void;
 }) {
   return (
-    <Field label="Zahlungsart" describedBy={describedBy} hint={hint} announceHint style={style}>
+    <Field label="Zahlungsart" describedBy={describedBy} hint={hint} announceHint={announceHint} style={style}>
       {(control) => (
         <Select
           {...control}
@@ -169,9 +171,10 @@ export function PaymentMethodFields({
           )}
         </Field>
       )}
-      {method === "lastschrift" && (
-        <p id={hintId} className="field-hint" style={{ gridColumn: "1 / -1" }}>
-          {contactId === "" ? (
+      {/* Steht leer bereit, damit der Screenreader den Hinweis ansagt, sobald die Lastschrift gewählt ist (#3156) */}
+      <p id={hintId} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
+        {method === "lastschrift" &&
+          (contactId === "" ? (
             "Erst den Kunden wählen."
           ) : (
             <>
@@ -186,9 +189,8 @@ export function PaymentMethodFields({
                 "Die Rechnung kündigt den Einzug am Fälligkeitstag an. Ohne andere Absprache muss sie 14 Kalendertage vorher beim Kunden sein (SEPA-Rulebook); Skonto entfällt."
               )}
             </>
-          )}
-        </p>
-      )}
+          ))}
+      </p>
     </>
   );
 }
