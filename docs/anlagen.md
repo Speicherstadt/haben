@@ -110,7 +110,7 @@ Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme d
 
 Auf der Seite einer begünstigten Anlage mit linearer oder degressiver AfA trägst du die Beträge für das Anschaffungsjahr und die vier Folgejahre ein. Bei einem positiven Betrag bestätigst du die Voraussetzungen nach [§ 7g EStG](https://www.gesetze-im-internet.de/estg/__7g.html).
 
-**Sonder-AfA speichern** übernimmt nur die Jahresbeträge. Mit **Speichern** am Ende der Karte sicherst du die übrigen Angaben zur Anlage. Hast du in beiden Formularen etwas geändert, speichere vor dem Verlassen der Seite beide.
+Speichere die eingetragenen Jahresbeträge mit **Sonder-AfA speichern** und die übrigen Angaben mit **Speichern** am Ende der Karte. Änderst du das Anschaffungsjahr, speichere es zuerst. Haben zeigt dann die neuen Jahresfelder an.
 
 - **Höchstbetrag:** Insgesamt sind höchstens 40 % der steuerlichen Anschaffungs- oder Herstellungskosten möglich. Eine Herabsetzung durch einen IAB mindert diese Bemessungsgrundlage. Für Anschaffungen vor 2024 gelten höchstens 20 % ([§ 52 Abs. 16 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html), [BMF zum Wachstumschancengesetz](https://www.bundesfinanzministerium.de/Monatsberichte/Ausgabe/2024/04/Inhalte/Kapitel-3-Analysen/3-4-wachstumschancengesetz.html)).
 - **Einzelunternehmen und GbR:** Haben bucht die Sonder-AfA separat und weist sie in EÜR, AVEÜR und im CSV-Anlagenverzeichnis aus.
