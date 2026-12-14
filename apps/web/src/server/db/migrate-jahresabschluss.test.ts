@@ -108,4 +108,57 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
       expect(await intakt()).toEqual([{ year: 2023 }, { year: 2025 }]);
     });
   });
+
+  /** Ändert eine Zeile der Buchung vom datum und schreibt Dokument und Siegel passend dazu neu, wie mit vollem Zugriff */
+  async function umschreiben(tx: postgres.TransactionSql, datum: string) {
+    await tamper(tx, async () => {
+      await tx`update journal_lines set debit = 101 where debit = 100 and entry_id = (select id from journal_entries where date = ${datum})`;
+      await tx`update journal_lines set credit = 101 where credit = 100 and entry_id = (select id from journal_entries where date = ${datum})`;
+      await tx`update seal_documents d set body = (case when s.format = 0 then haben_seal_legacy(haben_seal_build(f.builder, s.row_id), s.columns)
+                                                       else haben_seal_build(f.builder, s.row_id) end)::text
+        from seals s join seal_formats f on f.table_name = s.table_name and f.format = s.format
+       where d.seal_id = s.id and s.table_name = 'journal_entries' and s.row_id = (select id from journal_entries where date = ${datum})`;
+      await tx`update seals s set digest = encode(sha256(convert_to(d.body, 'UTF8')), 'hex') from seal_documents d
+       where d.seal_id = s.id and s.table_name = 'journal_entries' and s.row_id = (select id from journal_entries where date = ${datum})`;
+    });
+  }
+
+  const intakt = (tx: postgres.TransactionSql, jahr: number) =>
+    tx`select coalesce(c.entries = d.entries and c.digest = d.digest, false) as ok
+         from year_closings c cross join lateral haben_year_digest(c.year) d where c.year = ${jahr}`.then((r) => r[0]?.ok);
+
+  it("nimmt keine nachträglich geänderte Bestätigung an, auch nicht mit neu gerechnetem Hash", async () => {
+    await rolledBack(sql, async (tx) => {
+      await umschreiben(tx, "2025-01-01");
+      const [{ neu }] = await tx<{ neu: string }[]>`select digest as neu from haben_year_document_digest(2025)`;
+      expect(neu).toMatch(/^v1:/);
+      expect(await intakt(tx, 2025)).toBe(false);
+      await tamper(
+        tx,
+        () => tx`update audit_log set new_value = jsonb_set(new_value, '{document_digest}', to_jsonb(${neu}::text))
+        where table_name = 'year_closing_digests' and row_id = '2025'`,
+      );
+      expect(await intakt(tx, 2025)).toBe(false);
+      await tamper(
+        tx,
+        () => tx`update audit_log a set row_hash = haben_audit_hash(a.prev_hash, a)
+        where table_name = 'year_closing_digests' and row_id = '2025'`,
+      );
+      expect(await intakt(tx, 2025)).toBe(false);
+    });
+  });
+
+  it("wertet beim Abschluss mit v1 keine Bestätigung aus dem Audit-Log", async () => {
+    await buchen("2027-06-01");
+    await rolledBack(sql, async (tx) => {
+      await tx`insert into year_closings (year) values (2027)`;
+      expect(await intakt(tx, 2027)).toBe(true);
+      await umschreiben(tx, "2027-06-01");
+      expect(await intakt(tx, 2027)).toBe(false);
+      await tx`insert into audit_log (actor, table_name, row_id, action, new_value)
+        select 'system:migration', 'year_closing_digests', '2027', 'INSERT', jsonb_build_object('digest', c.digest, 'document_digest', d.digest)
+          from year_closings c cross join lateral haben_year_document_digest(c.year) d where c.year = 2027`;
+      expect(await intakt(tx, 2027)).toBe(false);
+    });
+  });
 });
