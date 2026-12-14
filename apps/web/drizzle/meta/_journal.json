@@ -3386,8 +3386,15 @@
     {
       "idx": 483,
       "version": "7",
-      "when": 1797236344885,
-      "tag": "0483_privatnutzung_fahrrad",
+      "when": 1797235868503,
+      "tag": "0483_rechnung_zur_auftragsbestaetigung",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797239073675,
+      "tag": "0484_privatnutzung_fahrrad",
       "breakpoints": true
     }
   ]

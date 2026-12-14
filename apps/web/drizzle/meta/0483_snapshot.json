@@ -1,5 +1,5 @@
 {
-  "id": "5819d15c-0e7d-4864-b2ba-32267269aa77",
+  "id": "3905d8e0-36cb-4966-a12e-af55f7eeb6a3",
   "prevId": "92554769-8625-401f-9af9-6aeafaa91c1b",
   "version": "7",
   "dialect": "postgresql",
@@ -2418,9 +2418,9 @@
           "name": "assets_cost_positive",
           "value": "\"assets\".\"cost\" > 0"
         },
-        "assets_private_use_vehicle": {
-          "name": "assets_private_use_vehicle",
-          "value": "\"assets\".\"private_use\" is null or (\"assets\".\"kind\" = 'kfz' and \"assets\".\"private_use\"->>'vehicle' is null) or (\"assets\".\"kind\" = 'transport' and \"assets\".\"private_use\"->>'vehicle' is not distinct from 'fahrrad')"
+        "assets_private_use_car": {
+          "name": "assets_private_use_car",
+          "value": "\"assets\".\"private_use\" is null or \"assets\".\"kind\" = 'kfz'"
         },
         "assets_withdrawal_disposal": {
           "name": "assets_withdrawal_disposal",
@@ -12338,6 +12338,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "confirmation_position": {
+          "name": "confirmation_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13053,6 +13059,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "order_confirmation_id": {
+          "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payment_plan_row": {
           "name": "payment_plan_row",
           "type": "smallint",
@@ -13428,6 +13440,21 @@
           "method": "btree",
           "with": {}
         },
+        "invoices_order_confirmation": {
+          "name": "invoices_order_confirmation",
+          "columns": [
+            {
+              "expression": "order_confirmation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "invoices_quote": {
           "name": "invoices_quote",
           "columns": [
@@ -13509,6 +13536,19 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoices_order_confirmation_id_order_confirmations_id_fk": {
+          "name": "invoices_order_confirmation_id_order_confirmations_id_fk",
+          "tableFrom": "invoices",
+          "tableTo": "order_confirmations",
+          "columnsFrom": [
+            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"

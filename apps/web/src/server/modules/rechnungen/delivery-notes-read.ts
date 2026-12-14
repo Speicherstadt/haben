@@ -6,6 +6,7 @@ import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { byReference, deliveredByConfirmation, draftContent, orderState, withDetail } from "./delivery-notes.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
 import { enthaelt, stornoUndErsatz } from "./delivery-notes-list.ts";
+import { invoicedByPosition, invoicesOfConfirmation } from "./confirmation-invoice.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { generatedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -328,7 +329,7 @@ export async function listFinalDeliveryNotes(filter: { year?: number; search?: s
 export async function confirmationDeliveryState(confirmationId: string) {
   const [exists] = await db.select({ id: confirmations.id, quoteId: confirmations.quoteId }).from(confirmations).where(eq(confirmations.id, confirmationId));
   if (!exists) return null;
-  const [{ confirmation, order }, draftRows, notes] = await Promise.all([
+  const [{ confirmation, order }, draftRows, notes, invoiced] = await Promise.all([
     orderState(db, confirmationId),
     // Ein Korrekturentwurf ersetzt einen Lieferschein und zählt nicht zusätzlich als Entwurf (#2711)
     db
@@ -336,27 +337,14 @@ export async function confirmationDeliveryState(confirmationId: string) {
       .from(drafts)
       .where(and(eq(drafts.orderConfirmationId, confirmationId), isNull(drafts.replacesId))),
     listDeliveryNotes({ confirmationId }),
+    invoicedByPosition(db, confirmationId),
   ]);
   const inDrafts = new Map<number, number>();
   for (const { lines } of draftRows) for (const line of lines) inDrafts.set(line.position, (inDrafts.get(line.position) ?? 0) + line.quantity);
-  const inv = schema.invoices;
-  const [[quote], invoices] = exists.quoteId
-    ? await Promise.all([
-        db.select({ id: schema.quotes.id, number: schema.quotes.number }).from(schema.quotes).where(eq(schema.quotes.id, exists.quoteId)),
-        // Alle Rechnungen zum Angebot, auch Abschläge und Entwürfe, ohne Stornos und ohne festgeschrieben stornierte
-        db
-          .select({ id: inv.id, number: inv.number, status: inv.status, kind: inv.kind, variant: inv.variant })
-          .from(inv)
-          .where(
-            and(
-              eq(inv.quoteId, exists.quoteId),
-              sql`${inv.kind} <> 'storno'`,
-              sql`not exists (select 1 from invoices s where s.corrects_id = ${inv.id} and s.kind = 'storno' and s.status = 'final')`,
-            ),
-          )
-          .orderBy(inv.issueDate, inv.createdAt),
-      ])
-    : [[], []];
+  const [quote] = exists.quoteId
+    ? await db.select({ id: schema.quotes.id, number: schema.quotes.number }).from(schema.quotes).where(eq(schema.quotes.id, exists.quoteId))
+    : [];
+  const invoices = await invoicesOfConfirmation(confirmationId, exists.quoteId);
   const doc = confirmation.document;
   return {
     // Texte und Leistungszeitraum für eine Auftragsverwaltung, die daraus Kommission und Liefertermin liest
@@ -377,6 +365,8 @@ export async function confirmationDeliveryState(confirmationId: string) {
       delivered: line.delivered,
       inDrafts: inDrafts.get(line.position) ?? 0,
       open: deliveryRemainder(line.quantity, line.delivered),
+      invoiced: invoiced.final.get(line.position) ?? 0,
+      invoicedInDrafts: invoiced.drafts.get(line.position) ?? 0,
     })),
     quote: quote ? { id: quote.id, number: quote.number } : null,
     invoices,
