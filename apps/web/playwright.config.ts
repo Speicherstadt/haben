@@ -152,6 +152,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "auswahl-dialog.spec.ts",
       "bankverbindungen.spec.ts",
       "barrierefreiheit.spec.ts",
+      "formularhinweise.spec.ts",
       "bestaetigung.spec.ts",
       "csp.spec.ts",
       "dateiauswahl.spec.ts",

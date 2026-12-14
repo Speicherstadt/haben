@@ -964,9 +964,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .dauerbeleg-summe { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
-/* Leerer Platz für einen Hinweis, der angesagt wird (announceHint, VatTerritoryHint): außerhalb des Flusses, damit er keinen
-   Abstand (gap) erzeugt; im Barrierefreiheitsbaum bleibt er, sonst sagte der Screenreader den ersten Text nicht an (#3156) */
-.field-hint[aria-live]:empty { position: absolute; }
+/* Leere Live-Regionen bleiben für die erste Ansage im Barrierefreiheitsbaum. Außerhalb des Flusses erzeugen sie keinen Abstand. */
+.field-hint[aria-live]:empty, .field-errors[aria-live]:empty { position: absolute; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
 .field input.uppercase { text-transform: uppercase; }
 .form-footer { padding: 16px 24px; border-top: 1px solid var(--line); align-items: center; }
@@ -2061,6 +2060,8 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
+/* Bei einer Spalte gehört der Hinweis zur Kundenanschrift direkt unter den Kunden, vor Ansprechpartner und Datum. */
+.editor-kopf-grid[data-breite="schmal"] > #invoice-territory-hint { grid-row: 2; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
 .editor-kopf-grid[data-breite="breit"] > .ek-halb { grid-column: span 3; }
@@ -2068,6 +2069,9 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
    minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
    springt sie nach der Messung um */
+@media (width < 570px) {
+  .editor-kopf-grid:not([data-breite]) > #invoice-territory-hint { grid-row: 2; }
+}
 @media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }

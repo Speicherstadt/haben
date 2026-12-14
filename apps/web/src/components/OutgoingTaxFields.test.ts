@@ -214,6 +214,20 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(html).toContain("alter Freitext bleibt ungeklärt");
   });
 
+  it("verknüpft die Probleme vor dem Sondergebiet und dem Behandlungshinweis, ohne den Feldfehler zu wiederholen", () => {
+    const ort = { country: "DE", noForeignVat: false };
+    const werte = { ...details, foreignPlace: ort };
+    const [fehler, problem] = outgoingTaxIssues("reverse_charge", werte, true);
+    expect(problem).toBeTruthy();
+    const html = render({ treatment: "reverse_charge", details: werte, error: fehler!, describedBy: "gebiet" });
+    const meldung = /<div id="([^"]+)" class="stack field-errors" aria-live="polite">(.*?)<\/div>/.exec(html);
+    expect(meldung?.[2]).toContain(problem!);
+    expect(meldung?.[2]).not.toContain(fehler!);
+    const feld = /<button[^>]*name="taxTreatment"[^>]*>/.exec(html)?.[0];
+    const id = / id="([^"]+)"/.exec(feld!)?.[1];
+    expect(feld).toContain(`aria-describedby="${id}-error ${meldung?.[1]} gebiet ${id}-hint"`);
+  });
+
   it("zeigt EU-Privatleistungen getrennt von Reverse Charge und verlangt eine ausdrückliche Bestätigung", () => {
     const html = render({ treatment: "eu_sonstige" });
     expect(html).toContain("auch an Privatkunden");
