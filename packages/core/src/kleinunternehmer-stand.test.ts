@@ -262,8 +262,9 @@ describe("Kleinunternehmer beim Bezug einer Eingangsleistung (#3124)", () => {
   it("ein Zeitraum über den Wechsel zählt nach dem Belegdatum", () => {
     expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2027-01-31" })).toBe(true);
     expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2027-02-01", leistungVon: "2026-12-01", leistungBis: "2027-01-31" })).toBe(false);
-    // Beginnt der Zeitraum am Tag des Wechsels, reicht er nicht über ihn
+    // Beginnt der Zeitraum am Tag des Wechsels, reicht er nicht über ihn; endet er an dem Tag, schon
     expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-01", leistungVon: "2027-01-01", leistungBis: "2027-01-31" })).toBe(false);
+    expect(kleinunternehmerBeimBezug(wechsel, { belegdatum: "2026-12-01", leistungVon: "2026-12-01", leistungBis: "2027-01-01" })).toBe(true);
   });
 
   it("ohne Verlauf der heutige Stand", () => {

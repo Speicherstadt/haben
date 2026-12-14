@@ -150,11 +150,15 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     });
   });
 
-  it("Leistungszeitraum über den Wechsel: zählt der Stand am Belegdatum", async () => {
+  // Ein Belegdatum nach dem Ende des Zeitraums unterscheidet es vom Beginn
+  it.each([
+    ["2025-12-01", "20.01.26", OHNE_ABZUG],
+    ["2026-02-01", "10.02.26", VOLLER_ABZUG],
+  ] as const)("Leistungszeitraum über den Wechsel, Beleg vom %s: zählt der Stand am Belegdatum", async (date, zahlung, erwartet) => {
     await regelbesteuerungAb2026("SKR03", "ist");
-    const id = await beleg({ number: "Z-1", date: "2025-12-01", serviceFrom: "2025-12-01", serviceTo: "2026-01-31" });
-    await bezahlt(id, "20.01.26");
-    expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+    const id = await beleg({ number: "Z-1", date, serviceFrom: "2025-12-01", serviceTo: "2026-01-31" });
+    await bezahlt(id, zahlung);
+    expect(await ergebnis(id)).toEqual(erwartet);
   });
 
   // Das alte Programm hat die Vorsteuer nach dem Belegdatum behandelt, als Kleinunternehmer also nicht angemeldet
