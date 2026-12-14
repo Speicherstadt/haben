@@ -5,6 +5,7 @@ import {
   parseEuro,
   formatDegressiveRate,
   elektroAvailable,
+  nutztHandelsplan,
   isKapitalgesellschaft,
   type SpecialDepreciationAmount,
 } from "@haben/core";
@@ -120,7 +121,7 @@ function AssetPage() {
               key={`sonder-afa-${asset.updatedAt.toISOString()}`}
               asset={asset}
               lastBooked={lastBooked}
-              nurSteuerlich={isKapitalgesellschaft(rechtsform)}
+              nurSteuerlich={nutztHandelsplan(rechtsform)}
               busy={busy}
               onSave={(specialDepreciation) =>
                 run(async () => {

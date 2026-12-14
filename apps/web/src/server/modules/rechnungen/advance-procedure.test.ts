@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { schema, Tx } from "../../db/index.ts";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
 
 type Invoice = typeof schema.invoices.$inferSelect;
 type Shares = { rate: number; base: number; tax: number }[];
@@ -103,6 +103,17 @@ describe.skipIf(!testDatabaseUrl)("Bilanzverfahren und eindeutiger Schlussrechnu
     withActor(actor, async (tx) => {
       const draft = await invoice(tx, { variant: "abschlag", advanceType: "anzahlung", advanceAccounting: null }, [], rest, false);
       expect(await procedure(draft, [], { rechtsform }, tx)).toEqual({ advanceAccounting: "deferred", replacesInvoiceId: null });
+    }),
+  );
+
+  it.each(["einzelunternehmen", "ek"] as const)("%s: neue Anzahlungen folgen dem Rechnungsjahr, Altbelege behalten ihr Verfahren", (rechtsform) =>
+    withActor(actor, async (tx) => {
+      const company = { rechtsform, bilanzAbJahr: 2027 };
+      const alt = await invoice(tx, { issueDate: "2026-12-01", variant: "abschlag", advanceType: "anzahlung", advanceAccounting: null }, [], rest, false);
+      expect(await procedure(alt, [], company, tx)).toEqual({ advanceAccounting: null, replacesInvoiceId: null });
+      const neu = await invoice(tx, { issueDate: "2027-01-01", variant: "abschlag", advanceType: "anzahlung", advanceAccounting: null }, [], rest, false);
+      expect(await procedure(neu, [], company, tx)).toEqual({ advanceAccounting: "deferred", replacesInvoiceId: null });
+      expect(await procedure({ ...alt, status: "final" }, [], company, tx)).toEqual({ advanceAccounting: null, replacesInvoiceId: null });
     }),
   );
 
@@ -252,10 +263,11 @@ describe.skipIf(!testDatabaseUrl)("Bilanzverfahren und eindeutiger Schlussrechnu
       const a = await advance(tx);
       const original = await previous(tx, [a.id]);
       const replacement = await invoice(tx, { replacesInvoiceId: original.id }, [a.id]);
-      const [seal] = await tx.select().from(database.schema.seals).where(eq(database.schema.seals.rowId, replacement.id));
-      expect(seal!.columns).toMatchObject({ invoices: expect.arrayContaining(["advance_accounting", "replaces_invoice_id"]) });
-      return { advanceId: a.id, originalId: original.id };
+      return { advanceId: a.id, originalId: original.id, replacementId: replacement.id };
     });
+    expect(Object.keys((await siegelDokument(sql, "invoices", saved.replacementId))!)).toEqual(
+      expect.arrayContaining(["advance_accounting", "replaces_invoice_id"]),
+    );
     await expect(withActor(actor, (tx) => invoice(tx, { replacesInvoiceId: saved.originalId }, [saved.advanceId]))).rejects.toThrow();
   });
 });

@@ -95,6 +95,8 @@ export const DURCHLAEUFE = {
   "kleinunternehmer-wechsel": 69,
   // Überzahlung eines Kunden und ihre Rückzahlung (#2333)
   ueberzahlung: 70,
+  // Geprüfter Bilanzbeginn für Einzelunternehmen (#418), ohne Daten der übrigen Durchläufe.
+  gewinnermittlung: 71,
 } as const;
 export type Durchlauf = keyof typeof DURCHLAEUFE;
 
@@ -181,6 +183,7 @@ export const TEILE = {
     "moco-import",
     "gbr",
     "ek",
+    "gewinnermittlung",
   ],
   importe: [
     "abschlusskontrollen",
