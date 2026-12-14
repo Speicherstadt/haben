@@ -150,13 +150,14 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     ]);
     const id = await beleg(fall);
     const zeilen = flach(await vorschau.buchungsvorschau(id, fall));
-    // Aufwand 15,97 € minus 40,00 € Entnahme, Vorsteuer 3,03 € minus 7,60 €: beides zurück; die Entnahme steht als eigene
-    // Zeile mit 47,60 € im Soll, die Verbindlichkeit mit dem Saldo von 19,00 € im Haben
+    // Die Entnahme ist 40 % der Differenz von 19,00 €: 7,60 € (6,39 € und 1,21 €). Aufwand 15,97 € minus 6,39 €, Vorsteuer
+    // 3,03 € minus 1,21 €; die Entnahme steht als eigene Zeile mit 7,60 € im Soll, die Verbindlichkeit mit dem Saldo von
+    // 19,00 € im Haben
     expect(sortiert(zeilen)).toEqual(
       sortiert([
-        { art: "beleg", datum: "2026-11-04", account: "4210", debit: 0, credit: 2_403 },
-        { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 0, credit: 457 },
-        { art: "beleg", datum: "2026-11-04", account: "1800", debit: 4_760, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: "4210", debit: 958, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 182, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: "1800", debit: 760, credit: 0 },
         { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 0, credit: 1_900 },
       ]),
     );
@@ -164,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
   }, 30_000);
 
-  it("bucht ein Guthaben negativ und teilt es im Verhältnis der Kosten über deren Steuersätze", async () => {
+  it("bucht ein Guthaben negativ und teilt es im Verhältnis der Nettokosten über deren Steuersätze", async () => {
     await reset("SKR04");
     const k = KONTEN.SKR04;
     // Kosten 104,90 € brutto (70,00 € zu 7 %, 30,00 € zu 0 %), Vorauszahlungen 120,00 €, Guthaben 15,10 €
@@ -174,14 +175,14 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     ]);
     const id = await beleg(fall);
     const zeilen = flach(await vorschau.buchungsvorschau(id, fall));
-    // Die Differenz fällt im Verhältnis der Kosten: 74,90 € zu 7 % und 30,00 € zu 0 %, also 71,4 % und 28,6 %; die Steuer
-    // der 7-%-Zeile rechnet Haben aus dem Brutto (10,78 € -> 10,07 € netto, 0,71 € Steuer). Zwei Zeilen auf 6300, weil jeder
+    // Die Differenz fällt im Verhältnis der Nettokosten: 70,00 € zu 7 % und 30,00 € zu 0 %, also 70 % und 30 %; die Steuer
+    // der 7-%-Zeile rechnet Haben aus dem Brutto (10,57 € -> 9,88 € netto, 0,69 € Steuer). Zwei Zeilen auf 6300, weil jeder
     // Satz seinen eigenen Steuerschlüssel trägt.
     expect(sortiert(zeilen)).toEqual(
       sortiert([
-        { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 0, credit: 1_007 },
-        { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 0, credit: 71 },
-        { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 0, credit: 432 },
+        { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 0, credit: 988 },
+        { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 0, credit: 69 },
+        { art: "beleg", datum: "2026-11-04", account: k.aufwand, debit: 0, credit: 453 },
         { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 1_510, credit: 0 },
       ]),
     );
