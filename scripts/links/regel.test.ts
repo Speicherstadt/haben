@@ -38,6 +38,7 @@ describe("Links in einen neuen Tab nur über NewTabLink", () => {
     ['<a href={url} target="_self">Doku</a>', "anderes Ziel"],
     ['<p>target="_blank" steht nur im Text</p>', "nur im Inhalt"],
     ['<button type="button" data-target="_blank">Ziel</button>', "Datenattribut mit target im Namen"],
+    ["<a href={url} title=\"target='_blank'\">Doku</a>", "target nur im Wert eines anderen Attributs"],
   ])("lässt %s zu (%s)", (source) => {
     expect(findings(source)).toBe(0);
   });
