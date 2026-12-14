@@ -112,7 +112,7 @@ export type AssetErrorKey =
   | "withdrawalValue";
 
 /**
- * Batterie für den Abschlag (#3132), nur wo er gilt: eine getippte Kapazität geht bei 0,5 % oder ab 2023 nicht mit, wie ein
+ * Batterie für den Abschlag (#3132), nur wo er gilt (`batteryOffered`): sonst geht eine getippte Kapazität nicht mit, wie ein
  * ausgeblendetes Feld. Leere Kapazität heißt kein Abschlag; das Jahr der Erstzulassung folgt der Anschaffung, bis es
  * von Hand geändert ist.
  */

@@ -7,8 +7,8 @@ import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
  * je Monat 1 % des inländischen Bruttolistenpreises bei Erstzulassung, bei Elektro- und Hybridautos
  * 1 % seiner Hälfte oder seines Viertels, jeweils abgerundet auf volle 100 €. Der Satz hängt am
  * Antrieb: 1 % (Verbrenner), 0,5 % (begünstigter Plug-in-Hybrid, Elektro über der Preisgrenze),
- * 0,25 % (Elektro bis zur Preisgrenze). Elektro- und Hybridautos mit 1 %, angeschafft vor 2023, mindern den
- * Listenpreis um den Batterieabschlag (Nachteilsausgleich, Satz 2 Nr. 1).
+ * 0,25 % (Elektro bis zur Preisgrenze). Mit 1 % mindern Elektroautos, angeschafft vor 2019, und Plug-in-Hybride,
+ * angeschafft vor 2023, den Listenpreis um den Batterieabschlag (Nachteilsausgleich, Satz 2 Nr. 1).
  *
  * Umsatzsteuer: unentgeltliche Wertabgabe (§ 3 Abs. 9a UStG). Bemessung ist 1 % des vollen
  * Listenpreises abzüglich 20 % für Kosten ohne Vorsteuer, auch bei Elektro- und Hybridautos;
@@ -68,9 +68,9 @@ export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acqui
 }
 
 /**
- * Batterieabschlag nur für Elektro- und Hybridautos, die vor 2023 angeschafft wurden und keinen Bruchteil bekommen
- * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG, BMF vom 05.11.2021 Rdnr. 7 Satz 1): also mit 1 %. Ein Elektroauto fällt ab 2019
- * immer unter Nr. 2, 3 oder 4, bekommt ihn also nur vor 2019
+ * Batterieabschlag nur für Fahrzeuge, die vor 2023 angeschafft wurden und keinen Bruchteil bekommen (§ 6 Abs. 1 Nr. 4
+ * Satz 2 Nr. 1 EStG, BMF vom 05.11.2021 Rdnr. 7 Satz 1): mit 1 %. Ein Elektroauto, angeschafft 2019 bis 2022, fällt immer
+ * unter Nr. 2, 3 oder 4, bekommt ihn also nur vor 2019, ein Plug-in-Hybrid vor 2023
  */
 export function batteryOffered(drive: CarDrive, rate: PrivateUseRate, acquisitionDate: string): boolean {
   const until = drive === "elektro" ? "2019-01-01" : "2023-01-01";

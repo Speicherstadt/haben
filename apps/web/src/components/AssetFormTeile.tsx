@@ -183,7 +183,7 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
-/** Batterie für den Abschlag (#3132): nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023 */
+/** Batterie für den Abschlag (#3132), nur wo er gilt (`batteryOffered`) */
 export type BatteryView = { offered: boolean; deduction: Cents | null; firstRegistration: string };
 
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */

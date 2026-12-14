@@ -124,7 +124,7 @@ describe("Batterieabschlag", () => {
     expect(privateUseMonth(elektro2018)).toEqual({ withdrawal: 45_000, vatBase: 36_000, vat: 6_840 });
   });
 
-  it("nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023", () => {
+  it("nur mit 1 % für Elektroautos vor 2019 und Plug-in-Hybride vor 2023", () => {
     expect(batteryOffered("elektro", 100, "2018-03-15")).toBe(true);
     // Beispiel 2/1: Plug-in-Hybrid aus 2020, der die Bedingungen für die Hälfte nicht erfüllt
     expect(batteryOffered("hybrid", 100, "2020-06-01")).toBe(true);

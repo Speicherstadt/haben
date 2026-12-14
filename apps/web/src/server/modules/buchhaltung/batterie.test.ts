@@ -4,7 +4,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { assetInputSchema } from "./asset-schema.ts";
 
 /*
- * Batterieabschlag für Elektro- und Hybridautos, die vor 2023 angeschafft wurden und 1 % zahlen (#3132, Nachteilsausgleich
+ * Batterieabschlag für Elektroautos vor 2019 und Plug-in-Hybride vor 2023 mit 1 % (#3132, Nachteilsausgleich
  * nach § 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG): Die Entnahme rechnet mit dem geminderten Listenpreis (BMF vom 05.11.2021,
  * Rdnr. 7 und 8), die Umsatzsteuer mit dem vollen (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 2). BMF-Beispiel 1:
  * 2018, 25,4 kWh, 45.000 € → 386 € Entnahme und 360 € Bemessung je Monat. SKR03 und SKR04, Ist und Soll.
