@@ -197,7 +197,7 @@ Kz 81 ist die Bemessungsgrundlage zu 19 %, Kz 86 die zu 7 %. Dazu zählen:
 - regulär besteuerte Rechnungen,
 - Bankumsätze, die [direkt auf eine Einnahmekategorie](bank.md#auf-eine-kategorie-buchen) gebucht sind, bei Ist und Soll am Buchungstag; eine nicht steuerbare Einnahme zählt nicht,
 - Bareinnahmen ohne Rechnung im [Kassenbuch](kasse.md) und [freie Buchungen mit Steuerschlüssel](buchhaltung.md#manuelle-und-freie-buchungen) einschließlich der Sachentnahme,
-- in Kz 81 die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen](anlagen.md#private-nutzung-von-firmenwagen)) und die Entnahme einer Anlage mit Vorsteuerabzug im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist.
+- in Kz 81 die private Nutzung von Firmenwagen im Monat der Nutzung ([Anlagen](anlagen.md#private-nutzung-von-firmenwagen)), auch [gemieteter und geleaster](anlagen.md#gemietete-und-geleaste-fahrzeuge), und die Entnahme einer Anlage mit Vorsteuerabzug im Monat der Entnahme ([Entnahme](anlagen.md#entnahme)), beide auch bei Ist.
 
 Regulär besteuerte Umsätze zu 0 % meldet Haben nicht; die Vorprüfung weist darauf hin.
 

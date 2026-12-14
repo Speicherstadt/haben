@@ -1,5 +1,5 @@
 import { euerErgebnis, type Cents, type EuerLineKey, type EuerResult } from "@haben/core";
-import { depreciationForEuer, listAssets, withdrawalsForEuer } from "../buchhaltung/index.ts";
+import { depreciationForEuer, offeneAfa, withdrawalsForEuer } from "../buchhaltung/index.ts";
 import type { Db, Tx } from "../../db/index.ts";
 import { euerAusJournal } from "./euer-journal.ts";
 
@@ -30,8 +30,10 @@ export async function euerAusDemJournal(year: number, q: Db | Tx, { ohneManuelle
   const { summe, monate } = await euerAusJournal(year, q, ohneManuelle);
   // Ohne Zeilen, die sich aufheben (Zahlung und Aufhebung): computeEuer verrechnet sie vorher, die Zeile entsteht dort nicht
   const summen = new Map((Object.entries(summe.zeilen) as [EuerLineKey, Cents][]).filter(([, betrag]) => betrag !== 0));
-  // Noch nicht gebucht: AfA und Privatnutzung aus dem Anlagenverzeichnis, die schon gebuchten Anlagen nicht doppelt
-  const offen = (await listAssets(year, q)).some((a) => a.pending);
+  // Noch nicht gebucht: AfA und Privatnutzung aus dem Anlagenverzeichnis und von gemieteten oder geleasten Fahrzeugen,
+  // die schon gebuchten nicht doppelt
+  const { anlagen, fahrzeuge } = await offeneAfa(year, q);
+  const offen = anlagen + fahrzeuge > 0;
   if (offen) {
     for (const key of ANLAGE) summen.delete(key);
     if (summe.anlagenverkauf) summen.set("anlagenabgang", summe.anlagenverkauf);

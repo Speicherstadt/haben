@@ -20,6 +20,7 @@ import type { z } from "zod";
 import { kleinunternehmerHistory, lastDayOfMonth, loadCompany, type Company } from "../stammdaten/index.ts";
 import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
+import { vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 import { withActor } from "../../db/actor.ts";
 // Für Aufrufer, die das Buchen hier suchen (Tests); gebucht wird in assets-buchen.ts
 export { bookDepreciation } from "./assets-buchen.ts";
@@ -353,7 +354,9 @@ export function canBookYear(year: number, today: string): boolean {
 /** Private Kfz-Nutzung und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf */
 export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
   const assets = await q.select().from(schema.assets);
-  const result: EuerWithdrawals = { privateKfz: 0, anlagenabgang: 0, ustEntnahmen: 0 };
+  // Gemietete und geleaste Fahrzeuge (#3085) zählen wie ein Firmenwagen im Anlagenverzeichnis
+  const fahrzeuge = await vehicleWithdrawalsForEuer(year, q);
+  const result: EuerWithdrawals = { privateKfz: fahrzeuge.privateKfz, anlagenabgang: 0, ustEntnahmen: fahrzeuge.ustEntnahmen };
   const kleinunternehmer = await kleinunternehmerInYear(year, q);
   for (const asset of assets) {
     const use = privateUseForYear(asset, year, kleinunternehmer);

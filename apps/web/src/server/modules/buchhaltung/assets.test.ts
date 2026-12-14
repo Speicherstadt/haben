@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
   it("Übernahme: Eröffnung und AfA beim Buchen, danach gesperrt", async () => {
     const asset = await assets.createAsset(actor, takeover);
     await expect(assets.bookDepreciation(actor, 2026, "2026-10-02")).rejects.toThrow("ab dem 1. Dezember");
-    expect(await assets.bookDepreciation(actor, 2026, "2026-12-05")).toEqual({ booked: 1 });
+    expect(await assets.bookDepreciation(actor, 2026, "2026-12-05")).toEqual({ booked: 1, vehicles: 0 });
     expect(await linesOf(asset.id)).toEqual([
       { date: "2026-01-01", account: "0320", debit: 2_400_000, credit: 0 },
       { date: "2026-01-01", account: "9000", debit: 0, credit: 2_400_000 },
@@ -171,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     await assets.updateAsset(actor, asset.id, assetUpdateSchema.parse({ name: asset.name, kost1Id: fahrzeugB }));
     await setCostCenterArchived(actor, fahrzeugB, true);
     expect(await assets.updateAsset(actor, asset.id, { name: "Fahrzeug B übernommen", kost1Id: fahrzeugB })).toMatchObject({ kost1Id: fahrzeugB });
-    expect(await assets.bookDepreciation(actor, 2026, "2026-12-05")).toEqual({ booked: 1 });
+    expect(await assets.bookDepreciation(actor, 2026, "2026-12-05")).toEqual({ booked: 1, vehicles: 0 });
     const zeilen = await sql`select e.date::text as date, l.account, l.debit, l.credit, l.kost1, l.kost2
       from journal_lines l join journal_entries e on e.id = l.entry_id
       where e.source_id = ${asset.id} order by e.date, l.debit desc, l.credit desc`;
@@ -223,7 +223,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
       });
       await gesperrt;
       const [ergebnis] = await Promise.all([assets.bookDepreciation(actor, 2026, "2026-12-05"), umbenannt]);
-      expect(ergebnis).toEqual({ booked: 2 });
+      expect(ergebnis).toEqual({ booked: 2, vehicles: 0 });
       expect(
         await sql`select l.kost1 from journal_lines l join journal_entries e on e.id = l.entry_id
         where e.source_id = ${anlage.id} and l.account = '4832'`,

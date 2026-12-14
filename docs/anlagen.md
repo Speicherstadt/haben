@@ -180,7 +180,7 @@ Solange nichts gebucht ist, lässt sich eine übernommene Anlage ändern und lö
 
 ## AfA buchen
 
-**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres. Das geht ab dem 1. Dezember des Jahres, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
+**AfA … buchen** bucht für alle Anlagen die Abschreibung des Jahres, dazu die Privatnutzung [gemieteter und geleaster Fahrzeuge](#gemietete-und-geleaste-fahrzeuge). Das geht ab dem 1. Dezember des Jahres, für Vorjahre jederzeit. Frühere Jahre müssen zuerst gebucht sein. Gebucht wird je Anlage zum 31.12., bei einem Abgang zum Abgangsdatum:
 
 ```
 4832 Abschreibungen auf Kfz   6.000,00   an  0320 Pkw   6.000,00
@@ -298,6 +298,25 @@ Bei Verbrennern geht die Entnahme bis zur Höhe der Bemessung auf 8921 (SKR04 46
 
 Ist schon gebucht, lässt sich die Privatnutzung nicht mehr ändern.
 
+## Gemietete und geleaste Fahrzeuge
+
+Die Listenpreismethode gilt auch für ein Fahrzeug, das du mietest oder least und zu mehr als 50 % betrieblich fährst (BMF-Schreiben vom 18.11.2009, BStBl I S. 1326, Rz. 1). Es steht nicht im Anlagenverzeichnis; im Einzelunternehmen und in der GbR erfasst du es unter **Anlagen › Gemietete und geleaste Fahrzeuge › Fahrzeug erfassen**:
+
+| Feld | Bedeutung |
+|---|---|
+| Leasing ab | Erster Tag der Nutzung, auch bei Miete. Danach richtet sich der Vorschlag für den Satz: Bei Leasing zählt der Beginn, nicht die Erstzulassung (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 23). |
+| Leasing bis | Leer, solange du es nutzt |
+| Bruttolistenpreis, Antrieb, Satz je Monat | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen) |
+| Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus den Leasingraten voll ziehst. Teilst du sie nach privater und betrieblicher Nutzung auf, fällt keine Umsatzsteuer an: dann aus (UStAE 15.23 Abs. 7). |
+
+- **Rechnung:** Entnahme, Umsatzsteuer, Kz 81 und EÜR wie beim Firmenwagen. Der erste und der letzte Monat zählen voll.
+- **Buchung:** mit **AfA … buchen**, ohne Anlagen im Jahr heißt der Knopf **Privatnutzung … buchen**. Gebucht wird je Monat zum Monatsende wie beim Firmenwagen.
+- **Danach** stehen Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn fest; **Leasing bis** lässt sich nur noch in ein Jahr legen, das nicht gebucht ist. Löschen geht nur ohne Buchung.
+- **Von Hand gebucht:** Hast du die Privatnutzung bisher selbst gebucht, etwa als Dauerbuchung, stell das ab **Leasing ab** ein; sonst zählt sie doppelt.
+- **Die Leasingraten** buchst du weiter als Beleg mit der Kategorie „Kfz: Leasing“.
+
+Im Jahresexport liegt `anlagen/fahrzeuge.csv` mit Listenpreis, Satz, Zeitraum, Entnahme und Umsatzsteuer je Fahrzeug.
+
 ## In der EÜR
 
 Die [EÜR](auswertungen.md) bekommt je nach Bedarf die Zeilen **AfA auf bewegliche Wirtschaftsgüter**, **Sonderabschreibungen nach § 7g EStG**, **Sofortabschreibung geringwertiger Wirtschaftsgüter**, **Auflösung Sammelposten** und **Restbuchwert ausgeschiedener Anlagegüter**, bei einem [Verkauf](#verkauf) oder einer [Entnahme](#entnahme) dazu **Veräußerung oder Entnahme von Anlagevermögen**.
@@ -313,6 +332,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Lineare und degressive AfA, die Staffel für Elektrofahrzeuge, GWG und Sammelposten. Leistungs-AfA und Absetzungen für außergewöhnliche Abnutzung sind nicht verfügbar.
 - Degressive AfA nur für Anschaffungen ab 2020 in den oben genannten Zeiträumen; ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
+- Wechselst du im Monat das Fahrzeug, rechnet Haben den Monat für beide voll. Anzusetzen ist nur der Listenpreis des Fahrzeugs, das du in dem Monat an mehr Tagen genutzt hast (BMF-Schreiben vom 18.11.2009, Rz. 9); lass dann **Leasing bis** bzw. **Leasing ab** im Monat davor oder danach enden bzw. beginnen.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.
 - Kontenzuordnung vor dem Echtbetrieb mit dem Steuerberater abgleichen.

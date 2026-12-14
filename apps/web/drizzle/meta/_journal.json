@@ -3389,6 +3389,20 @@
       "when": 1797235868503,
       "tag": "0483_rechnung_zur_auftragsbestaetigung",
       "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1797243245550,
+      "tag": "0484_geleaste_fahrzeuge",
+      "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797243248645,
+      "tag": "0485_geleaste_fahrzeuge_trigger",
+      "breakpoints": true
     }
   ]
 }

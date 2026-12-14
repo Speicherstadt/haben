@@ -1,0 +1,246 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/*
+ * Privatnutzung gemieteter und geleaster Fahrzeuge ohne Anlage (#3085): dieselbe Rechnung wie bei einem Firmenwagen im
+ * Anlagenverzeichnis (privateUseMonth), Kz 81 je Monat aus dem Nebenbuch, gebucht mit der AfA des Jahres.
+ * Elektro im Geschäftsleasing ab Juli 2025, Bruttolistenpreis 80.000 €: 0,25 % = 200 € Entnahme je Monat, für die
+ * Umsatzsteuer 1 % abzüglich 20 % = 640 €, darauf 121,60 € (BMF-Schreiben vom 05.11.2021, Rdnr. 23; UStAE 15.23 Abs. 7).
+ */
+
+describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)", () => {
+  let vehicles: typeof import("./leased-vehicles.ts");
+  let assets: typeof import("./assets.ts");
+  let figures: typeof import("../umsatzsteuer/vat-figures.ts");
+  let euer: typeof import("../auswertungen/euer-quelle.ts");
+  let abgleich: typeof import("../auswertungen/abgleich.ts");
+  let db: typeof import("../../db/index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    vehicles = await import("./leased-vehicles.ts");
+    assets = await import("./assets.ts");
+    figures = await import("../umsatzsteuer/vat-figures.ts");
+    euer = await import("../auswertungen/euer-quelle.ts");
+    abgleich = await import("../auswertungen/abgleich.ts");
+    db = await import("../../db/index.ts");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(versteuerung: "ist" | "soll", kontenrahmen: "SKR03" | "SKR04", rechtsform = "einzelunternehmen") {
+    await leeren(sql)`truncate leased_vehicle_years, leased_vehicles, asset_depreciations, assets, journal_lines, journal_entries,
+      vat_returns, year_closings, company, seals, audit_log, audit_chain cascade`;
+    await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
+      values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', ${rechtsform})`;
+  }
+
+  const elektro = {
+    name: "Leasingwagen",
+    listPrice: 8_000_000,
+    drive: "elektro" as const,
+    rate: 25 as const,
+    vat: true,
+    leaseStart: "2025-07-15",
+    leaseEnd: null,
+    note: "",
+  };
+
+  const zeile = (zeilen: { key: string; amount: number }[], key: string) => zeilen.find((z) => z.key === key)?.amount ?? 0;
+
+  const salden = async () =>
+    Object.fromEntries(
+      (
+        await sql`select l.account, sum(l.debit - l.credit)::bigint as saldo from journal_lines l
+          join journal_entries e on e.id = l.entry_id where e.source_type = 'fahrzeug' group by l.account order by l.account`
+      ).map((r) => [r.account as string, Number(r.saldo)]),
+    );
+
+  it("SKR04, Ist: Kz 81 je Monat, EÜR vor und nach dem Buchen, Abgleich ohne Abweichung, Siegel ohne Befund", async () => {
+    await reset("ist", "SKR04");
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+
+    expect((await figures.computeVatFigures({ year: 2025, month: 6 })).kz81).toBe(0);
+    const juli = await figures.computeVatFigures({ year: 2025, month: 7 });
+    expect({ kz81: juli.kz81, tax81: juli.tax81 }).toEqual({ kz81: 64_000, tax81: 12_160 });
+
+    const [vorher] = await vehicles.listLeasedVehicles(2025);
+    expect(vorher).toMatchObject({ id: wagen.id, pending: true, privateUseYear: { months: [7, 8, 9, 10, 11, 12], withdrawal: 120_000, vat: 72_960 } });
+    const euerVorher = await euer.euerAusDemJournal(2025, db.db);
+    expect(zeile(euerVorher.einnahmen, "privateKfz")).toBe(120_000);
+    expect(zeile(euerVorher.einnahmen, "ustEntnahmen")).toBe(72_960);
+    expect((await abgleich.euerAbgleich(2025)).hinweise).toEqual([
+      "Die Privatnutzung 2025 ist für ein Fahrzeug noch nicht gebucht; AfA und Privatnutzung werden danach abgeglichen.",
+    ]);
+
+    expect(await assets.bookDepreciation(actor, 2025, "2025-12-15")).toEqual({ booked: 0, vehicles: 1 });
+
+    // Je Monat Privatentnahmen an Kfz-Nutzung und Umsatzsteuer; die Erlöszeile ohne Steuerschlüssel, weil die
+    // Bemessungsgrundlage über der Entnahme liegt (privateUsePosting)
+    expect(await salden()).toEqual({ "2100": 192_960, "3806": -72_960, "4645": -120_000 });
+    expect((await sql`select count(*)::int as n from journal_entries where source_type = 'fahrzeug' and source_id = ${wagen.id}`)[0]!.n).toBe(6);
+    expect(await sql`select year, private_use, private_use_vat from leased_vehicle_years where vehicle_id = ${wagen.id}`).toEqual([
+      { year: 2025, private_use: 120_000, private_use_vat: 72_960 },
+    ]);
+
+    const [nachher] = await vehicles.listLeasedVehicles(2025);
+    expect(nachher).toMatchObject({ pending: false, bookedYears: [2025] });
+    const euerNachher = await euer.euerAusDemJournal(2025, db.db);
+    expect(zeile(euerNachher.einnahmen, "privateKfz")).toBe(120_000);
+    expect(zeile(euerNachher.einnahmen, "ustEntnahmen")).toBe(72_960);
+    const euerAbgleich = await abgleich.euerAbgleich(2025);
+    expect(euerAbgleich.hinweise).toEqual([]);
+    expect(abgleich.abweichungen(euerAbgleich.zeilen)).toEqual([]);
+    for (const month of [6, 7, 12]) expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2025, month })).zeilen)).toEqual([]);
+    // Kz 81 nicht doppelt: die Buchungen zählen nicht noch einmal aus dem Journal
+    expect((await figures.computeVatFigures({ year: 2025, month: 7 })).kz81).toBe(64_000);
+    expect(await sql`select tabelle, befund from haben_integrity_problems()`).toEqual([]);
+  }, 60_000);
+
+  it("SKR03, Soll: Verbrenner mit Leasing bis August, zusammen mit einer Anlage gebucht", async () => {
+    await reset("soll", "SKR03");
+    // 45.678 € auf volle Hundert abgerundet: 456 € Entnahme, 364,80 € Bemessungsgrundlage, 69,31 € Umsatzsteuer
+    await vehicles.createLeasedVehicle(actor, {
+      ...elektro,
+      name: "Mietwagen",
+      listPrice: 4_567_800,
+      drive: "verbrenner",
+      rate: 100,
+      leaseStart: "2026-03-01",
+      leaseEnd: "2026-08-20",
+    });
+    // Übernommenes Notebook mit 600 € AfA in 2026
+    await assets.createAsset(actor, {
+      name: "Notebook",
+      kind: "edv",
+      method: "linear",
+      acquisitionDate: "2024-01-10",
+      cost: 180_000,
+      usefulLifeMonths: 36,
+      openingDate: "2026-01-01",
+      openingBookValue: 60_000,
+      disposalDate: null,
+      note: "",
+      privateUse: null,
+    });
+    const [wagen] = await vehicles.listLeasedVehicles(2026);
+    expect(wagen!.privateUseYear).toMatchObject({ months: [3, 4, 5, 6, 7, 8], withdrawal: 273_600, vatBase: 218_880, vat: 41_586 });
+    expect((await figures.computeVatFigures({ year: 2026, month: 9 })).kz81).toBe(0);
+    expect((await figures.computeVatFigures({ year: 2026, month: 8 })).kz81).toBe(36_480);
+
+    expect(await assets.bookDepreciation(actor, 2026, "2026-12-01")).toEqual({ booked: 1, vehicles: 1 });
+    // Bis zur Bemessungsgrundlage mit Umsatzsteuer (8921 mit USt19), der Rest ohne (8924)
+    expect(await salden()).toEqual({ "1776": -41_586, "1800": 315_186, "8921": -218_880, "8924": -54_720 });
+    expect(
+      (
+        await sql`select count(*)::int as n from journal_lines l join journal_entries e on e.id = l.entry_id
+        where e.source_type = 'fahrzeug' and l.account = '8921' and l.tax_code = 'USt19'`
+      )[0]!.n,
+    ).toBe(6);
+    const euerAbgleich = await abgleich.euerAbgleich(2026);
+    expect(euerAbgleich.hinweise).toEqual([]);
+    expect(abgleich.abweichungen(euerAbgleich.zeilen)).toEqual([]);
+    expect(await sql`select tabelle, befund from haben_integrity_problems()`).toEqual([]);
+  }, 60_000);
+
+  it("nach dem Buchen: Grundlagen fest, „Leasing bis“ nur in ein ungebuchtes Jahr, Löschen nicht mehr", async () => {
+    await reset("ist", "SKR04");
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    await assets.bookDepreciation(actor, 2025, "2025-12-15");
+
+    await expect(vehicles.updateLeasedVehicle(actor, wagen.id, { ...elektro, listPrice: 7_000_000 })).rejects.toThrow(/schon gebucht/);
+    await expect(vehicles.updateLeasedVehicle(actor, wagen.id, { ...elektro, leaseEnd: "2025-10-31" })).rejects.toThrow(/2025/);
+    await expect(vehicles.deleteLeasedVehicle(actor, wagen.id)).rejects.toThrow(/gebucht/);
+    // Die Datenbank prüft dasselbe
+    await expect(sql`update leased_vehicles set list_price = 7000000 where id = ${wagen.id}`).rejects.toThrow(/gebucht/);
+    await expect(sql`update leased_vehicles set lease_end = '2025-10-31' where id = ${wagen.id}`).rejects.toThrow(/gebucht/);
+    await expect(sql`delete from leased_vehicles where id = ${wagen.id}`).rejects.toThrow(/gebucht/);
+    await expect(sql`update leased_vehicle_years set private_use = 0 where vehicle_id = ${wagen.id}`).rejects.toThrow();
+
+    const geaendert = await vehicles.updateLeasedVehicle(actor, wagen.id, { ...elektro, name: "Leasingwagen alt", leaseEnd: "2026-03-31" });
+    expect(geaendert).toMatchObject({ name: "Leasingwagen alt", leaseEnd: "2026-03-31" });
+    const [jahr2026] = await vehicles.listLeasedVehicles(2026);
+    expect(jahr2026!.privateUseYear).toMatchObject({ months: [1, 2, 3], withdrawal: 60_000 });
+    expect(await sql`select tabelle, befund from haben_integrity_problems()`).toEqual([]);
+
+    const [audit] = await sql`select count(*)::int as n from audit_log where table_name = 'leased_vehicles'`;
+    expect(audit!.n).toBe(2);
+  }, 60_000);
+
+  it("verlangt erst die früheren Jahre", async () => {
+    await reset("ist", "SKR04");
+    await vehicles.createLeasedVehicle(actor, { ...elektro, leaseStart: "2024-05-01" });
+    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow("Zuerst die AfA früherer Jahre buchen: Leasingwagen (2024).");
+  }, 30_000);
+
+  it("ohne Fahrzeug und Anlage nichts zu buchen; ungebucht löschbar", async () => {
+    await reset("ist", "SKR04");
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    await vehicles.deleteLeasedVehicle(actor, wagen.id);
+    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).rejects.toThrow("Für 2025 ist keine AfA (mehr) zu buchen.");
+  }, 30_000);
+
+  it("Jahresexport, Gesamtumsatz und offene Buchungen zählen das Fahrzeug mit", async () => {
+    await reset("ist", "SKR04");
+    const archiv = await import("../archiv/export-bookings.ts");
+    const umsatz = await import("../auswertungen/gesamtumsatz.ts");
+    const auswertung = await import("./assets-auswertung.ts");
+    await vehicles.createLeasedVehicle(actor, elektro);
+    const dateien = async (jahr: number) => {
+      const result = new Map<string, string>();
+      for await (const datei of archiv.bookingFiles(jahr, false)) result.set(datei.path, new TextDecoder().decode(datei.content as Uint8Array));
+      return result;
+    };
+    expect((await dateien(2024)).has("anlagen/fahrzeuge.csv")).toBe(false);
+    const zeilen = (await dateien(2025))
+      .get("anlagen/fahrzeuge.csv")!
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split("\r\n");
+    expect(zeilen[0]).toBe("Bezeichnung;Antrieb;Satz;Bruttolistenpreis;Umsatzsteuer;Leasing ab;Leasing bis;Monate;Entnahme;Umsatzsteuer im Jahr;Gebucht;ID");
+    expect(zeilen[1]).toMatch(/^Leasingwagen;Elektro;0,25 %;80000,00;ja;2025-07-15;;6;1200,00;729,60;nein;[0-9a-f-]{36}$/);
+    // Gesamtumsatz (§ 19 UStG): die Bemessungsgrundlage je Monat, 6 × 640 €
+    const items = (await umsatz.gesamtumsatzForYear(2025)).items.filter((i) => i.source === "privateUse");
+    expect(items.map((i) => [i.occurredOn, i.net])).toEqual(
+      [6, 7, 8, 9, 10, 11].map((m) => [`2025-${String(m + 1).padStart(2, "0")}-${m === 8 || m === 10 ? 30 : 31}`, 64_000]),
+    );
+    expect(await auswertung.offeneAfa(2025)).toEqual({ anlagen: 0, fahrzeuge: 1 });
+    await assets.bookDepreciation(actor, 2025, "2025-12-15");
+    expect(await auswertung.offeneAfa(2025)).toEqual({ anlagen: 0, fahrzeuge: 0 });
+    expect((await dateien(2025)).get("anlagen/fahrzeuge.csv")).toMatch(/;ja;[0-9a-f-]{36}\r\n$/);
+  }, 60_000);
+
+  it("ein neues Fahrzeug ändert den Stand, an dem der Entwurf der Gewinnermittlung hängt", async () => {
+    await reset("ist", "SKR04");
+    const stand = await import("../gewinnermittlung/stand.ts");
+    const vorher = await stand.buchungsstand(db.db);
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    const mitFahrzeug = await stand.buchungsstand(db.db);
+    expect(mitFahrzeug).not.toBe(vorher);
+    await assets.bookDepreciation(actor, 2025, "2025-12-15");
+    // Die gebuchten Monate ändern ihn ohnehin über das Journal; die Zeile des Jahres steht zusätzlich darin
+    expect(await stand.buchungsstand(db.db)).not.toBe(mitFahrzeug);
+    await vehicles.updateLeasedVehicle(actor, wagen.id, { ...elektro, name: "Umbenannt" });
+    expect(await stand.buchungsstand(db.db)).not.toBe(mitFahrzeug);
+  }, 30_000);
+
+  it("als Kleinunternehmer ohne Umsatzsteuer", async () => {
+    await reset("ist", "SKR03");
+    await sql`update company set kleinunternehmer = true`;
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    expect(wagen.vat).toBe(false);
+    const [imJahr] = await vehicles.listLeasedVehicles(2025);
+    expect(imJahr!.privateUseYear).toMatchObject({ withdrawal: 120_000, vat: 0 });
+    expect((await figures.computeVatFigures({ year: 2025, month: 7 })).kz81).toBe(0);
+  }, 30_000);
+
+  it("in GmbH und UG keine Privatnutzung als Entnahme", async () => {
+    await reset("soll", "SKR04", "gmbh");
+    await expect(vehicles.createLeasedVehicle(actor, elektro)).rejects.toThrow(/Einzelunternehmen/);
+  }, 30_000);
+});
