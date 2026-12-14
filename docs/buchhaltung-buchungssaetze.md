@@ -196,7 +196,7 @@ Offene Rechnung bei Soll-Versteuerung (die Steuer ist schon angemeldet):
 | 1400 Forderungen | 1200 Forderungen | brutto | |
 | 9000 Saldenvorträge | 9000 Saldenvorträge | | brutto |
 
-Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet):
+Offener Eingangsbeleg (die Vorsteuer ist schon angemeldet oder nicht abziehbar):
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | --- | --- |

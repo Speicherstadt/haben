@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
   });
 
   async function legacyVoucher(values: {
-    source?: "lexoffice" | "sevdesk" | "buchhaltungsbutler" | "accountable" | "wiso" | "import";
+    source?: "lexoffice" | "sevdesk" | "fastbill" | "buchhaltungsbutler" | "accountable" | "wiso" | "import";
     type: string;
     direction: "einnahme" | "ausgabe";
     number: string;
@@ -139,6 +139,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
 
   it.each([
     ["sevdesk", "abc/77", "def/77", "SD-77"],
+    ["fastbill", "x/9", "y/9", "FB-9"],
     ["lexoffice", "a1b2c3d4-0001", "a1b2c3d4-0002", "LX-a1b2c3d4"],
   ] as const)("meldet bei %s ohne Nummer eine schon vergebene Ersatznummer klar", async (source, a, b, number) => {
     const first = await legacyVoucher({
@@ -543,7 +544,8 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     expect(Number(balance!.saldo)).toBe(0);
   });
 
-  // Wie beim Buchen (wirksameVorsteuer): Kleinunternehmer (§ 19 Abs. 1 UStG) und „ohne Vorsteuerabzug“ ziehen nichts ab (#3113),
+  // Wie beim Buchen (wirksameVorsteuer): Kleinunternehmer (§ 19 Abs. 1 Satz 1 mit § 15 Abs. 2 Satz 1 Nr. 1 UStG) und „ohne
+  // Vorsteuerabzug“ ziehen nichts ab (#3113),
   // nicht abziehbare Geschenke nie (§ 15 Abs. 1a UStG, #2474). Ohne Abzug zählt die Zahlung brutto in der Kategorie bzw. nur
   // nachrichtlich bei den Geschenken
   describe.each([

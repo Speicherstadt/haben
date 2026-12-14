@@ -103,7 +103,7 @@ async function contactFor(tx: Tx, voucher: LegacyVoucher) {
 }
 
 /** Nummer einer Rechnung ohne Nummer im Original, aus der Kennung im Quellprogramm */
-function ersatzNummer(voucher: LegacyVoucher): string {
+function fallbackNumber(voucher: LegacyVoucher): string {
   if (voucher.source === "sevdesk") return `SD-${voucher.lexofficeId.split("/").pop()}`;
   if (voucher.source === "fastbill") return `FB-${voucher.lexofficeId.split("/").pop()}`;
   return `LX-${voucher.lexofficeId.slice(0, 8)}`;
@@ -148,7 +148,7 @@ async function takeOverInvoice(
     const dueDate = voucher.dueDate ?? (gutschrift ? voucher.date : addDays(voucher.date, 14));
     const bezug = gutschrift ? await referencedInvoice(tx, voucher) : null;
     const term = Math.max(0, Math.min(365, Math.round((Date.parse(dueDate) - Date.parse(voucher.date)) / 86_400_000)));
-    const number = voucher.number || ersatzNummer(voucher);
+    const number = voucher.number || fallbackNumber(voucher);
     const invoice = await createTakenOverInvoice(
       tx,
       {
@@ -197,7 +197,7 @@ async function takeOverInvoice(
  * mit der Rückzahlung fällig wäre. Ohne „erstattet bereits Bezahltes“ verschiebt die Erstattung in Haben deshalb nichts. Ohne
  * Vorsteuerabzug gibt es keine angemeldete Vorsteuer, auf die die Notiz verweisen könnte.
  */
-function belegNotiz(voucher: LegacyVoucher, vorsteuerAbzug: boolean): string {
+function documentNote(voucher: LegacyVoucher, vorsteuerAbzug: boolean): string {
   const herkunft = sourceLabel(voucher.source);
   if (voucher.gross < 0) return `Gutschrift aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Minderung der Vorsteuer ist dort schon angemeldet" : ""}.`;
   return `Aus ${herkunft} übernommen${vorsteuerAbzug ? "; die Vorsteuer ist dort schon angemeldet" : ""}.`;
@@ -223,16 +223,16 @@ async function takeOverDocument(
     const [existing] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.sha256, file.sha256));
     if (existing) throw new TakeoverError("Die Datei liegt in Haben schon als Beleg; bitte dort bezahlen.");
     const amounts = voucher.taxes.map((t) => ({ taxRate: t.rate, net: t.net, tax: t.tax }));
-    // Abziehbarer Anteil wie beim Buchen (wirksameVorsteuer): Kleinunternehmer (§ 19 Abs. 1 UStG) und „ohne Vorsteuerabzug“
-    // ziehen nichts ab (#3113), nicht abziehbare Geschenke nie (§ 15 Abs. 1a UStG, #2474). Sonst zählte die Zahlung die
-    // Steuer als gezahlte Vorsteuer statt brutto in der Kategorie bzw. in der Spalte „nicht abziehbar“
-    const { vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(
+    // Abziehbarer Anteil wie beim Buchen (wirksameVorsteuer), nach den Firmendaten beim Übernehmen: Kleinunternehmer
+    // (§ 19 Abs. 1 Satz 1 mit § 15 Abs. 2 Satz 1 Nr. 1 UStG) und „ohne Vorsteuerabzug“ ziehen nichts ab (#3113), nicht
+    // abziehbare Geschenke nie (§ 15 Abs. 1a UStG, #2474). Sonst zählte die Zahlung die Steuer als gezahlte Vorsteuer statt
+    // brutto in der Kategorie bzw. in der Spalte „nicht abziehbar“
+    const { vorsteuerAbzug, vorsteuerAnteil, wirksameBetraege } = wirksameVorsteuer(
       company,
       { vorsteuerAnteil: null },
       amounts,
       amounts.map((a) => ({ category, taxRate: a.taxRate })),
     );
-    const vorsteuerAbzug = wirksameBetraege.some((a) => a.vorsteuerAnteil > 0);
     const now = new Date();
     const [doc] = await tx
       .insert(schema.documents)
@@ -247,7 +247,7 @@ async function takeOverDocument(
         documentDate: voucher.date,
         dueDate: voucher.dueDate,
         payment: "bank",
-        note: belegNotiz(voucher, vorsteuerAbzug),
+        note: documentNote(voucher, vorsteuerAbzug),
         net: voucher.net,
         tax: voucher.tax,
         gross: voucher.gross,
