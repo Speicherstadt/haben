@@ -167,6 +167,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `pauschalen` | Pauschalen ohne Beleg (Homeoffice, Arbeitszimmer-Jahrespauschale, Fahrt, Verpflegung, Wege zur Betriebsstätte) mit Angaben, Betrag und Buchung | nur anhängen, Audit |
 | `assets` | Anlagenverzeichnis: Art, Abschreibung, Anlagekonto, Kostenstellen, Anschaffung, Nutzungsdauer, degressiver Satz, Wechsel zur linearen AfA, Erinnerungswert, Übernahme, Sonder-AfA, Abgang samt Entnahme | Grundlagen samt Kostenstellen fest und versiegelt nach der ersten Buchung (Wechsel zur linearen AfA, Sonder-AfA und Abgang nur für noch nicht gebuchte Jahre), Audit |
 | `asset_depreciations` | Gebuchte AfA je Anlage und Jahr mit Verweis auf die Buchung | nur anhängen, Audit |
+| `leased_vehicles` | Gemietete und geleaste Fahrzeuge mit Privatnutzung: Bezeichnung, Listenpreis, Antrieb, Satz, Umsatzsteuer ja oder nein, Leasing ab und bis, In Haben ab, Notiz | nach der ersten Buchung Grundlagen, Beginn und „In Haben ab“ fest, das Ende nur in ein noch nicht gebuchtes Jahr, nicht löschbar; Audit, TRUNCATE gesperrt |
+| `leased_vehicle_years` | Gebuchte Privatnutzung je Fahrzeug und Jahr (Entnahme, Umsatzsteuer) mit Verweis auf die Buchung des ersten Monats | nur anhängen, versiegelt, Audit, TRUNCATE gesperrt |
 
 ## Lohn
 
@@ -225,7 +227,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `audit_hash_since` | Stichtag der Hashes von PDF und XML im Audit-Log: Nummer des letzten Eintrags vor ihrem Nachtrag, genau eine Zeile | nur anhängen, Audit |
 | `app_versions` | Eingesetzte Haben- und PostgreSQL-Version mit Startzeitpunkt, eine Zeile je Wechsel einer der beiden (auch beim Zurückrollen) | nur anhängen (`UPDATE`, `DELETE` und `TRUNCATE` abgelehnt), über `audit_log` mitgeschnitten |
 | `journal_umstellung` | Ergebnis der Prüfung beim Update auf das Journal als einzige Quelle: früheres Stichjahr, „offen“, „bestanden“ oder „uebernommen“ mit den Befunden je Jahr | nur anhängen (`UPDATE`, `DELETE` und `TRUNCATE` abgelehnt), über `audit_log` mitgeschnitten |
-| `seals` | Siegel festgeschriebener Buchungen, Rechnungen, Belege, Voranmeldungen, Angebote und Lohnabrechnungen, gebuchter Anlagen sowie jeder Zeile in Kassenbuch, Zuordnungen, Pauschalen, AfA und der Stornos von Belegen und Lohnabrechnungen | nur anhängen, Audit |
+| `seals` | Siegel festgeschriebener Buchungen, Rechnungen, Belege, Voranmeldungen, Angebote und Lohnabrechnungen, gebuchter Anlagen sowie jeder Zeile in Kassenbuch, Zuordnungen, Pauschalen, AfA, gebuchter Privatnutzung gemieteter oder geleaster Fahrzeuge und der Stornos von Belegen und Lohnabrechnungen | nur anhängen, Audit |
 | `seal_formats` | Formate der Siegel je Art: Dokumentfunktion, Pfade zu Inhalten, Felder, die erst dieses Format liest, mit ihrem Standardwert | nur anhängen, Audit |
 | `seal_documents` | Dokument jedes Siegels: der Text, über den sein SHA-256 geht, auch für Siegel von vor der Umstellung (Format 0) | nur anhängen, ohne Audit (das Siegel deckt es) |
 | `seal_contents` | Binärdaten aus Dokumenten (PDF), einmal unter ihrem SHA-256 | nur anhängen, ohne Audit (der Hash im Dokument deckt sie) |

@@ -3,9 +3,10 @@ import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
 
 /**
  * Private Nutzung eines Firmenwagens nach der Listenpreismethode (§ 6 Abs. 1 Nr. 4 Satz 2 EStG):
- * je Monat ein Prozentsatz des inländischen Bruttolistenpreises bei Erstzulassung, abgerundet auf
- * volle 100 €. Der Satz hängt am Antrieb: 1 % (Verbrenner), 0,5 % (begünstigter Plug-in-Hybrid,
- * Elektro über der Preisgrenze), 0,25 % (Elektro bis zur Preisgrenze).
+ * je Monat 1 % des inländischen Bruttolistenpreises bei Erstzulassung, bei Elektro- und Hybridautos
+ * 1 % seiner Hälfte oder seines Viertels, jeweils abgerundet auf volle 100 €. Der Satz hängt am
+ * Antrieb: 1 % (Verbrenner), 0,5 % (begünstigter Plug-in-Hybrid, Elektro über der Preisgrenze),
+ * 0,25 % (Elektro bis zur Preisgrenze).
  *
  * Umsatzsteuer: unentgeltliche Wertabgabe (§ 3 Abs. 9a UStG). Bemessung ist 1 % des vollen
  * Listenpreises abzüglich 20 % für Kosten ohne Vorsteuer, auch bei Elektro- und Hybridautos;
@@ -23,12 +24,19 @@ export const CAR_DRIVE_KEYS = Object.keys(CAR_DRIVES) as [CarDrive, ...CarDrive[
 /** Monatlicher Satz in Hundertstel Prozent: 100 = 1 %, 50 = 0,5 %, 25 = 0,25 % */
 export type PrivateUseRate = BasisPoints & (100 | 50 | 25);
 
+/** Der Satz zum Anzeigen, für jeden Satz (satisfies); als Schlüssel taugt PrivateUseRate mit seiner Einheit nicht */
+export const PRIVATE_USE_RATE_LABELS: Readonly<Record<number, string>> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" } satisfies Record<100 | 50 | 25, string>;
+
 export interface CarPrivateUse {
   /** Bruttolistenpreis inklusive Sonderausstattung und Umsatzsteuer, in Cent */
   listPrice: Cents;
   drive: CarDrive;
   rate: PrivateUseRate;
-  /** Umsatzsteuer auf die Privatnutzung (aus, wenn beim Kauf keine Vorsteuer gezogen wurde oder bei Kleinunternehmern) */
+  /**
+   * Umsatzsteuer auf die Privatnutzung. Anlage: aus, wenn beim Kauf keine Vorsteuer gezogen wurde oder bei
+   * Kleinunternehmern. Gemietetes oder geleastes Fahrzeug (#3085): die gespeicherte Wahl; Monate als Kleinunternehmer
+   * rechnen trotzdem ohne (privateUseForYear in apps/web).
+   */
   vat: boolean;
 }
 
@@ -46,7 +54,7 @@ export function suggestedPrivateUseRate(drive: CarDrive, listPrice: Cents, acqui
   return listPrice <= electricPriceLimit(acquisitionDate) ? 25 : 50;
 }
 
-/** Listenpreis abgerundet auf volle 100 € */
+/** Listenpreis oder sein Bruchteil, abgerundet auf volle 100 € */
 export function roundedListPrice(listPrice: Cents): Cents {
   return Math.floor(listPrice / 10_000) * 10_000;
 }
@@ -60,9 +68,11 @@ export interface PrivateUseMonth {
 }
 
 export function privateUseMonth(use: CarPrivateUse): PrivateUseMonth {
+  // Erst der Bruchteil des Listenpreises (rate / 100: ganz, die Hälfte, ein Viertel), dann auf volle 100 € abrunden, davon
+  // 1 % (BMF vom 05.11.2021, Rdnr. 12 und Beispiel 5); 0,25 % des abgerundeten Listenpreises wären bis zu 0,75 € mehr
+  const withdrawal = roundedListPrice(Math.floor((use.listPrice * use.rate) / 100)) / 100;
+  // 1 % des vollen Listenpreises abzüglich 20 % = 0,8 %
   const price = roundedListPrice(use.listPrice);
-  const withdrawal = Math.round((price * use.rate) / 10_000);
-  // 1 % des Listenpreises abzüglich 20 % = 0,8 %
   const vatBase = use.vat ? Math.round((price * 8) / 1_000) : 0;
   return { withdrawal, vatBase, vat: taxOf(vatBase, 1900) };
 }
@@ -79,6 +89,33 @@ export function privateUseMonths(car: { acquisitionDate: string; openingDate?: s
     const index = year * 12 + m - 1;
     return index >= start && index <= end;
   });
+}
+
+/**
+ * „In Haben ab“ eines gemieteten oder geleasten Fahrzeugs (#3085): leer oder ein Monatserster nach dem Beginn des
+ * Leasings. Ab diesem Monat rechnet Haben die Privatnutzung (privateUseMonths mit openingDate); ein anderer Tag zählte
+ * seinen Monat voll mit. Leer = in Ordnung, wie in der Prüfung leased_vehicles_opening_date der Datenbank.
+ */
+function vehicleOpeningDateIssue(openingDate: string | null, leaseStart: string): string | null {
+  if (!openingDate) return null;
+  if (!openingDate.endsWith("-01")) return "„In Haben ab“ ist ein Monatserster.";
+  if (leaseStart && openingDate <= leaseStart) return "„In Haben ab“ liegt nach „Leasing ab“; sonst lass das Feld leer.";
+  return null;
+}
+
+/**
+ * Die Daten eines gemieteten oder geleasten Fahrzeugs je Feld, für Formular und Server gleich (#3085). Leer ist ""
+ * oder null; ohne Beginn (Formular noch leer) prüft das Ende nur gegen „In Haben ab“, und das nur, wenn dieses stimmt.
+ */
+export function leasedVehicleDateIssues(v: { leaseStart: string; openingDate: string | null; leaseEnd: string | null }): {
+  openingDate: string | null;
+  leaseEnd: string | null;
+} {
+  const openingDate = vehicleOpeningDateIssue(v.openingDate || null, v.leaseStart);
+  const endBeforeStart = Boolean(v.leaseEnd && v.leaseStart && v.leaseEnd < v.leaseStart);
+  const endBeforeOpening = Boolean(v.leaseEnd && v.openingDate && openingDate === null && v.leaseEnd < v.openingDate);
+  const leaseEnd = endBeforeStart ? "Das Ende liegt vor dem Beginn." : endBeforeOpening ? "Das Ende liegt vor „In Haben ab“." : null;
+  return { openingDate, leaseEnd };
 }
 
 /** Erlöskonten der Kfz-Nutzung. Vor dem Echtbetrieb mit dem Steuerberater abgleichen. */

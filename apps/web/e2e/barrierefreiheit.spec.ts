@@ -45,6 +45,7 @@ const PAGES = [
   "/pauschalen",
   "/anlagen",
   "/anlagen/neu",
+  "/anlagen/fahrzeuge/neu",
   "/csv-import?art=anlagen",
   "/bank",
   // Geführte Einrichtung eines Zahlungsdienstleisters (#1951), Schritt 1
