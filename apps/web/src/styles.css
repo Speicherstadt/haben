@@ -3014,10 +3014,19 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
   gap: 8px 12px;
 }
 
+/* Ohne angehakten Monat setzt `fokusAufFehler` den Fokus in das erste Kästchen (felder-pruefen.ts); der Fokus kommt dann
+   vom Mausklick, dort greift `:focus-visible` der Feldregel nicht, deshalb `:focus` (#3059, DESIGN.md › Felder) */
+.monats-haken input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+/* `.field input` setzt jedem Eingabefeld `min-height: var(--control-h)` (40px); am Kästchen zöge das die Kontur um einen
+   13 × 40 px hohen Kasten statt um das 13 × 13 px große Kästchen. Die Höhe sitzt deshalb am Label, das die Klickfläche
+   trägt, und das Kästchen fällt auf seine eigene Größe zurück (#3059) */
+.monats-haken input { min-height: 0; }
+
 .monats-haken-feld {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: var(--control-h);
   font-size: 0.9rem;
 }
 

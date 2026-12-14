@@ -59,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Batterieabschlag (Postgres)", () => {
   ] as const)("%s, %s: Voranmeldung, EÜR, Buchung je Monat und Abgleich mit der geminderten Entnahme", async (kr, versteuerung, k) => {
     await firma(kr, versteuerung);
     const car = await assets.createAsset(actor, { ...zoe, privateUse: { ...beispiel1, battery: batterie } });
-    expect(car.privateUse?.battery).toEqual(batterie);
+    expect(car.privateUse).toHaveProperty("battery", batterie);
 
     // Umsatzsteuer vom vollen Listenpreis: 0,8 % von 45.000 €
     expect(await figures.computeVatFigures({ year: 2026, month: 10 })).toMatchObject({ kz81: 36_000, tax81: 6_840 });
@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("Batterieabschlag (Postgres)", () => {
     const car = await assets.createAsset(actor, { ...zoe, privateUse: beispiel1 });
     const gebraucht = { capacity: 25_400, firstRegistrationYear: 2015 };
     const geaendert = await assets.updateAsset(actor, car.id, { name: car.name, privateUse: { ...beispiel1, battery: gebraucht } });
-    expect(geaendert.privateUse?.battery).toEqual(gebraucht);
+    expect(geaendert.privateUse).toHaveProperty("battery", gebraucht);
     // Das Anschaffungsdatum zieht den Abschlag nicht still mit: Ab 2019 fällt ein Elektroauto immer unter einen Bruchteil
     // (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 4 EStG), ab 2023 gilt der Abschlag für keinen Antrieb mehr
     for (const acquisitionDate of ["2019-03-15", "2023-03-15"]) {
@@ -130,12 +130,12 @@ describe("assetInputSchema: Batterie", () => {
   const mit = (battery: unknown) => ({ ...eingabe, privateUse: { listPrice: 4_500_000, drive: "elektro", rate: 100, vat: true, battery } });
 
   it("behält Kapazität in Wh und Jahr der Erstzulassung", () => {
-    expect(assetInputSchema.parse(mit({ capacity: 25_400, firstRegistrationYear: 2018 })).privateUse?.battery).toEqual({
+    expect(assetInputSchema.parse(mit({ capacity: 25_400, firstRegistrationYear: 2018 })).privateUse).toHaveProperty("battery", {
       capacity: 25_400,
       firstRegistrationYear: 2018,
     });
     const ohne = { ...eingabe, privateUse: { listPrice: 4_500_000, drive: "elektro", rate: 100, vat: true } };
-    expect(assetInputSchema.parse(ohne).privateUse?.battery).toBeUndefined();
+    expect(assetInputSchema.parse(ohne).privateUse).not.toHaveProperty("battery");
   });
 
   it("lehnt Kommazahlen, leere Batterien und eine Erstzulassung ab 2023 ab", () => {

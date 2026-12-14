@@ -53,9 +53,9 @@ describe("readAsset", () => {
     const privat = { ...assetState(pkw), privateUsed: true, listPrice: "40.000,00", drive: "verbrenner" as const };
     const vorschlag = readAsset(privat, false);
     expect(vorschlag.effectiveRate).toBe(vorschlag.suggestion);
-    expect(vorschlag.values?.privateUse?.rate).toBe(vorschlag.suggestion);
+    expect(vorschlag.values?.privateUse).toMatchObject({ rate: vorschlag.suggestion });
     const vonHand = readAsset({ ...privat, rate: 50, rateTouched: true }, false);
-    expect(vonHand.values?.privateUse?.rate).toBe(50);
+    expect(vonHand.values?.privateUse).toMatchObject({ rate: 50 });
     expect(vonHand.monthly).not.toBeNull();
   });
 
@@ -81,7 +81,7 @@ describe("readAsset", () => {
         battery: { capacity: 25_400, firstRegistrationYear: 2018 },
       });
       const gebraucht = readAsset({ ...zoe, batteryCapacity: "25,4", firstRegistration: "2015", firstRegistrationTouched: true }, false);
-      expect(gebraucht.values?.privateUse?.battery).toEqual({ capacity: 25_400, firstRegistrationYear: 2015 });
+      expect(gebraucht.values?.privateUse).toHaveProperty("battery", { capacity: 25_400, firstRegistrationYear: 2015 });
     });
 
     it("ohne Kapazität kein Abschlag; bei 0,5 %, ab 2023, beim Elektroauto ab 2019 oder beim Verbrenner geht eine getippte Kapazität nicht mit", () => {
@@ -95,6 +95,17 @@ describe("readAsset", () => {
         const gelesen = readAsset({ ...anders, batteryCapacity: "25,4" }, false);
         expect(gelesen.batteryOffered).toBe(false);
         expect(gelesen.values?.privateUse).not.toHaveProperty("battery");
+      }
+    });
+
+    it("beim Wechsel zum Fahrrad zählen weder die Kapazität des Autos noch Fehler daran (#530)", () => {
+      for (const batteryCapacity of ["25,4", "viel"]) {
+        const rad = readAsset({ ...zoe, kind: "transport", listPrice: "4.080,00", batteryCapacity }, false);
+        expect(rad.batteryOffered).toBe(false);
+        expect(rad.batteryDeduction).toBeNull();
+        expect(rad.errors.batteryCapacity).toBeNull();
+        expect(rad.values?.privateUse).toEqual({ vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true });
+        expect(rad.monthly).toEqual({ withdrawal: 0, vatBase: 3_200, vat: 608 });
       }
     });
 
@@ -131,8 +142,27 @@ describe("readAsset", () => {
       expect(state.firstRegistrationTouched).toBe(false);
       const berichtigt = readAsset({ ...state, acquisitionDate: "2019-02-01" }, false);
       expect(berichtigt.firstRegistrationText).toBe("2019");
-      expect(berichtigt.values?.privateUse?.battery).toEqual({ capacity: 9_800, firstRegistrationYear: 2019 });
+      expect(berichtigt.values?.privateUse).toHaveProperty("battery", { capacity: 9_800, firstRegistrationYear: 2019 });
     });
+  });
+
+  it("Fahrrad unter „Sonstige Transportmittel“ (#530): Preisempfehlung, Umsatzsteuer und Abschlag, keine Entnahme", () => {
+    const rad: AssetFormValues = {
+      ...pkw,
+      name: "E-Bike",
+      kind: "transport",
+      usefulLifeMonths: 84,
+      privateUse: { vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: false },
+    };
+    const gespeichert = readAsset(assetState(rad), false);
+    expect(gespeichert.values).toEqual(rad);
+    expect(gespeichert.monthly).toEqual({ withdrawal: 0, vatBase: 4_000, vat: 760 });
+    // Neu angehakt: mit Abschlag, wie die Vereinfachung es vorsieht
+    const neu = readAsset({ ...assetState({ ...rad, privateUse: null }), privateUsed: true, listPrice: "4.080,00" }, false);
+    expect(neu.values?.privateUse).toEqual({ vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true });
+    expect(readAsset({ ...assetState(rad), listPrice: "" }, false).errors.listPrice).toContain("Preisempfehlung");
+    // Andere Arten haben keine Privatnutzung; ein Häkchen aus einer vorigen Wahl geht nicht mit
+    expect(readAsset({ ...assetState(rad), kind: "sonstiges" }, false).values?.privateUse).toBeNull();
   });
 
   it("Entnahme (#1970): Entnahmewert und Vorsteuer beim Kauf gehen nur mit Abgangsdatum mit", () => {

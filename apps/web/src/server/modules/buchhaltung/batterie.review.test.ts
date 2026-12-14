@@ -52,6 +52,6 @@ describe.skipIf(!testDatabaseUrl)("Batterieabschlag nach der ersten Buchung (Pos
     );
     // Dieselbe Batterie geht beim Umbenennen weiter durch
     const umbenannt = await assets.updateAsset(actor, car.id, { name: "Zoe", privateUse: { ...beispiel1, battery: batterie } });
-    expect(umbenannt.privateUse?.battery).toEqual(batterie);
+    expect(umbenannt.privateUse).toHaveProperty("battery", batterie);
   });
 });
