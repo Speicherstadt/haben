@@ -9,7 +9,7 @@ import { Icon } from "./Icon.tsx";
  * Text des PDF findet, am Feld steht dieselbe Nummer. Zeigen, Klick oder Fokus auf einer Seite hebt beide hervor; ein Fokus im
  * Feld rollt die Box ins Bild, die Nummer an der Box führt zum Feld, aus der Überblendung auch. Ein
  * ausgelesener Wert, der nicht im Text steht, trägt am Feld einen Hinweis in Warnfarbe. Ohne Anbieter (Bankseite,
- * Belegliste) zeigt die Seitenansicht nichts davon.
+ * Belegliste) zeigt die Belegansicht nichts davon.
  */
 
 interface FundstellenStand {
@@ -93,9 +93,9 @@ function merkeSichtbar(sichtbar: boolean) {
   }
 }
 
-/** Rollt nur den Rollbereich der Seitenansicht, nie die Seite: Wer im Formular tippt, bleibt, wo er ist */
+/** Rollt nur den Rollbereich des Viewers, nie die Seite: Wer im Formular tippt, bleibt, wo er ist */
 function rolleInsBild(element: Element) {
-  const rollen = element.closest(".seiten-rollen");
+  const rollen = element.closest(".pdf-viewer-area");
   if (!rollen) return;
   const r = rollen.getBoundingClientRect();
   const e = element.getBoundingClientRect();
@@ -132,7 +132,7 @@ function zumFeld(start: Element, fund: Fundstelle) {
 
 const prozent = (anteil: number) => `${Math.round(anteil * 100_000) / 1000}%`;
 
-/** Die Boxen einer Seite, im Blatt: So drehen und zoomen sie mit dem Bild */
+/** Die Boxen einer Seite, in der Ebene des Viewers auf ihrem Blatt (`pageOverlay`): So drehen und zoomen sie mit dem Bild */
 export function FundBoxen({ seite }: { seite: number }) {
   const stand = useFundstellen();
   const ebene = useRef<HTMLDivElement>(null);
@@ -193,7 +193,7 @@ export function FundBoxen({ seite }: { seite: number }) {
   );
 }
 
-/** Schalter in der Leiste der Seitenansicht; ohne Fundstellen fehlt er */
+/** Schalter über der Belegansicht; ohne Fundstellen fehlt er */
 export function FundSchalter() {
   const stand = useFundstellen();
   if (!stand || stand.daten.gefunden.length === 0) return null;
@@ -281,7 +281,7 @@ export function FundListe() {
               onClick={(e) => {
                 stand.waehlen(f.nr);
                 if (!stand.sichtbar) stand.setSichtbar(true);
-                const box = e.currentTarget.closest(".seitenansicht")?.querySelector(`[data-fund-box="${f.nr}"]`);
+                const box = e.currentTarget.closest(".beleg-ansicht")?.querySelector(`[data-fund-box="${f.nr}"]`);
                 if (box) rolleInsBild(box);
               }}
             >

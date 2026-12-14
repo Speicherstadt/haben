@@ -50,6 +50,8 @@ describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review
       "Beleg Werkzeug Kontor KG (WK-88213)",
     );
     expect(html).toContain('<span class="caption">quittung-7.png</span>');
-    expect(html).toContain('<img src="/api/beleg/b3" alt="Beleg quittung-7.png"');
+    // Das Bild zeigt erst im Browser der Viewer; vom Server stehen die Belegansicht und „Öffnen“ zur Datei da
+    expect(html).toContain('<div class="beleg-ansicht">');
+    expect(html).toContain('href="/api/beleg/b3"');
   });
 });
