@@ -106,7 +106,7 @@ export async function bookedPrivateUse(year: number, q: Db | Tx = db): Promise<M
   return new Map(rows.map(({ assetId, ...use }) => [assetId, use]));
 }
 
-/** Privatnutzung des Jahres, im gebuchten Jahr mit Entnahme und Umsatzsteuer wie gebucht */
+/** Privatnutzung des Jahres, im gebuchten Jahr mit Entnahme und Umsatzsteuer wie gebucht; byMonth und vatBase bleiben neu gerechnet */
 export function privateUseAsBooked(use: ReturnType<typeof privateUseForYear>, booked: { withdrawal: Cents; vat: Cents } | undefined) {
   return use && booked ? { ...use, withdrawal: booked.withdrawal, vat: booked.vat } : use;
 }

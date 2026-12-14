@@ -263,7 +263,7 @@ Für Fahrzeuge ohne Fahrtenbuch rechnet Haben die private Nutzung nach der Liste
 
 | Feld | Bedeutung |
 |---|---|
-| Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, bei 0,5 % und 0,25 % erst die Hälfte bzw. das Viertel. |
+| Bruttolistenpreis | Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis. Haben rundet auf volle 100 € ab, bei 0,5 % und 0,25 % erst nach dem Halbieren bzw. Vierteln. |
 | Antrieb | Verbrenner, Plug-in-Hybrid (begünstigt) oder Elektro |
 | Satz je Monat | Vorschlag aus Antrieb, Listenpreis und Anschaffungsdatum, änderbar |
 | Umsatzsteuer auf die Privatnutzung | Aus, wenn du beim Kauf keine Vorsteuer gezogen hast. Als Kleinunternehmer immer aus. |

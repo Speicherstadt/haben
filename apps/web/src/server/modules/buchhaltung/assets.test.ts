@@ -291,6 +291,12 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     const { zeilen } = await euerAbgleich(2026);
     expect(zeilen.find((z) => z.posten === "Private Kfz-Nutzung")).toMatchObject({ journal: 12 * 14_725, quelle: 12 * 14_725 });
     expect(zeilen.find((z) => z.posten === "Umsatzsteuer auf die private Kfz-Nutzung")).toMatchObject({ journal: 12 * 9_053, quelle: 12 * 9_053 });
+    // Mit einer noch offenen Anlage rechnet die EÜR aus dem Anlagenverzeichnis, die gebuchte zählt weiter wie gebucht
+    await assets.createAsset(actor, { ...takeover, name: "Schreibtisch", kind: "buero" });
+    expect((await assets.listAssets(2026)).filter((a) => a.pending).map((a) => a.name)).toEqual(["Schreibtisch"]);
+    const euer = await reports.euerForYear(2026);
+    const amount = (key: string) => euer.einnahmen.find((l) => l.key === key)?.amount ?? 0;
+    expect([amount("privateKfz"), amount("ustEntnahmen")]).toEqual([12 * 14_725, 12 * 9_053]);
     // Das nächste Jahr ist offen und rechnet richtig
     expect(await auswertung.withdrawalsForEuer(2027)).toMatchObject({ privateKfz: 12 * 14_700, ustEntnahmen: 12 * 8_953 });
   });
