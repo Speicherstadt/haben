@@ -208,6 +208,14 @@ describe.skipIf(!testDatabaseUrl)("Freier Lieferschein (Postgres)", () => {
     ).rejects.toThrow(/gehört zu einer Auftragsbestätigung/);
     const [row] = await sql`select lines from delivery_note_drafts where id = ${id}`;
     expect(row!.lines).toEqual([{ position: 1, quantity: 10_000 }]);
+    // Die Datenbank lehnt schon einen der beiden ab, nicht erst beide zugleich (Review #3100)
+    const setzen = (spalten: { contact_id?: string; recipient?: string }) =>
+      sql.begin(async (tx) => {
+        await tx`select set_config('haben.actor', 'test:pruefung', true)`;
+        await tx`update delivery_note_drafts set ${tx(spalten)} where id = ${id}`;
+      });
+    await expect(setzen({ contact_id: contactId })).rejects.toThrow(/delivery_note_drafts_free_recipient/);
+    await expect(setzen({ recipient: JSON.stringify(messe) })).rejects.toThrow(/delivery_note_drafts_free_recipient/);
   });
 
   it("Korrektur eines Lieferscheins an einen eingetippten Empfänger behält den Adresszusatz", async () => {
