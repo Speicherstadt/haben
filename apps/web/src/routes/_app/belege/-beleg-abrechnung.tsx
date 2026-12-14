@@ -1,7 +1,6 @@
 import { formatEuro, parseEuro } from "@haben/core";
 import { Icon, type IconName } from "../../../components/Icon.tsx";
 import { abrechnungProben, type ProbeStand } from "./-beleg-abgleich.ts";
-import { summenBetrag } from "./-beleg-satz-vom-beleg.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
 /*
@@ -82,35 +81,6 @@ export function KostenZeile({ f }: { f: DocumentFormState }) {
       <td className="num">{gross === null ? "–" : formatEuro(gross)}</td>
       <td className="num">{formatEuro(abrechnung.kostensumme)}</td>
     </tr>
-  );
-}
-
-/**
- * Die Summenzeile zum Privatanteil (#3005, Nebenbefund 3): Über alle Positionen steht nirgends, wie viel betrieblich bleibt
- * und wie viel als Entnahme gebucht wird; bei vielen Positionen musste der Nutzer es selbst zusammenzählen. Beträge in der
- * Währung des Belegs, wie die Kostensumme darüber. Bei § 13b und Erwerb ist das Gesamt netto: davongesetzt wird nur das
- * Netto der Entnahme, die Entnahme selbst steht brutto (netto plus Steuer) wie gebucht. Ohne Privatanteil keine Zeile.
- */
-export function BetrieblichZeilen({ f }: { f: Pick<DocumentFormState, "gross" | "entnahmen" | "foreign" | "currencyCode" | "reverseCharge"> }) {
-  const { gross, entnahmen, reverseCharge } = f;
-  if (gross === null || !entnahmen) return null;
-  const privatNetto = [...entnahmen.values()].reduce((summe, e) => summe + e.net, 0);
-  const privat = [...entnahmen.values()].reduce((summe, e) => summe + e.net + e.tax, 0);
-  if (privat === 0) return null;
-  const betrieblich = gross - (reverseCharge ? privatNetto : privat);
-  return (
-    <>
-      <tr>
-        <th scope="row">davon betrieblich</th>
-        <td className="num">{summenBetrag(f, betrieblich)}</td>
-        <td />
-      </tr>
-      <tr>
-        <th scope="row">davon privat (Entnahme)</th>
-        <td className="num">{summenBetrag(f, privat)}</td>
-        <td />
-      </tr>
-    </>
   );
 }
 

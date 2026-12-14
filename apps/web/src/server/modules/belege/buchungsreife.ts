@@ -37,6 +37,7 @@ import type { DocumentInput } from "./beleg-schema.ts";
 import { DocumentError } from "./document-error.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
 import { belegKategorie, einzigePosition, ganzPrivat, istEntnahme, privatteil, type Belegposition } from "./positionen.ts";
+import { ABRECHNUNG_VERSCHIEDENE_ANTEILE, abrechnungPrivatteil } from "./abrechnung-privatanteil.ts";
 import { splitBookingIssues, splitLines } from "./splits.ts";
 
 /*
@@ -130,7 +131,7 @@ export function bookingIssues(
  */
 function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
   if (positionen.length === 0 || positionen.some((p) => p.category === null)) return ["Kategorie fehlt"];
-  if (doc.abrechnung) return abrechnungKontierung(positionen, rechtsform);
+  if (doc.abrechnung) return abrechnungKontierung(amounts, positionen, rechtsform);
   const eine = einzigeKontierung(positionen, (p) => JSON.stringify([p.category, p.ownAccountId, p.kost1Id ?? null, p.kost2Id ?? null]));
   if (!eine && !ganzPrivat(positionen)) return splitBookingIssues(doc, amounts, positionen, rechtsform);
   const issues: string[] = [];
@@ -142,17 +143,22 @@ function kontierungIssues(doc: Document, amounts: DocumentAmount[], positionen: 
 
 /**
  * Bei einer Abrechnung über einen Zeitraum bucht die Differenz auf eine Kategorie; die Positionen sind die Aufstellung der
- * Kosten und werden nicht gebucht (#3005). Ein Privatanteil an einer Kostenposition ist entschieden: Er geht als Entnahme
- * vom Aufwand ab, gebucht wird weiter die Differenz, und die Vorsteuer trägt nur der betriebliche Teil
- * (belegbuchung.ts). Mehrere Kategorien in einem Beleg sind es nicht: Der Beleg hält dann an, statt still etwas anderes zu
- * buchen, als die Aufstellung zeigt.
+ * Kosten und werden nicht gebucht (#3005). Ein Privatanteil an einer Kostenposition ist entschieden: Er gilt für die
+ * Differenz dieser Position, gebucht wird weiter die Differenz, und die Vorsteuer trägt nur der betriebliche Teil
+ * (belegbuchung.ts). Mehrere Kategorien und verschiedene Privatanteile in einem Beleg sind es nicht: Der Beleg hält dann
+ * an, statt still etwas anderes zu buchen, als die Aufstellung zeigt.
  */
-function abrechnungKontierung(positionen: readonly Belegposition[], rechtsform?: Rechtsform): string[] {
+function abrechnungKontierung(
+  amounts: readonly { taxRate: BasisPoints; net: Cents; tax: Cents }[],
+  positionen: readonly Belegposition[],
+  rechtsform?: Rechtsform,
+): string[] {
   // Ein Privatanteil ist im Einzelunternehmen eine Entnahme; in GmbH und UG wäre er Arbeitslohn oder verdeckte
   // Gewinnausschüttung (privatZulaessig, wie in der Buchung)
   if (rechtsform && !privatZulaessig(rechtsform) && positionen.some(istEntnahme)) return ["Einen Privatanteil gibt es nur im Einzelunternehmen"];
   if (!belegKategorie(positionen))
     return ["Bei einer Abrechnung bucht die Differenz auf eine Kategorie; die Positionen tragen mehrere. Lege für jede Kategorie einen Beleg an"];
+  if (abrechnungPrivatteil(amounts, positionen).verschieden) return [ABRECHNUNG_VERSCHIEDENE_ANTEILE];
   // Die Positionen tragen die Kosten, die Beträge die Differenz: satzIssues vergliche beides und meldete jeden Beleg als Fehler
   return [];
 }

@@ -355,10 +355,10 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       brutto: "33.20",
       abrechnung: { aufwand: "346.80", zahlungen: ["380.00"], saldo: "33.20" },
     });
-    // Die Kostensumme steht nirgends als Betrag; gebucht wird das Guthaben, im Verhältnis der Kosten geteilt
+    // Die Kostensumme steht nirgends als Betrag; gebucht wird das Guthaben, im Verhältnis der Nettokosten geteilt
     expect(felder.amounts).toEqual([
-      { taxRate: 700, net: -2_297, tax: -161 },
-      { taxRate: 0, net: -862, tax: 0 },
+      { taxRate: 700, net: -2_257, tax: -158 },
+      { taxRate: 0, net: -905, tax: 0 },
     ]);
     expect(betrag(felder)).toBe("-33,20\u00a0€");
     expect(felder.statedGross).toBe(-3_320);
@@ -380,8 +380,8 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       abrechnung: { aufwand: "346.80", zahlungen: ["300.00"], saldo: "46.80" },
     });
     expect(felder.amounts).toEqual([
-      { taxRate: 700, net: 3_238, tax: 227 },
-      { taxRate: 0, net: 1_215, tax: 0 },
+      { taxRate: 700, net: 3_181, tax: 223 },
+      { taxRate: 0, net: 1_276, tax: 0 },
     ]);
     expect(betrag(felder)).toBe("46,80\u00a0€");
     expect(felder.statedGross).toBe(4_680);
@@ -539,8 +539,8 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(felder.statedGross).toBe(-3_320);
     expect(betrag(felder)).toBe("-33,20\u00a0€");
     expect(felder.amounts).toEqual([
-      { taxRate: 700, net: -2_297, tax: -161 },
-      { taxRate: 0, net: -862, tax: 0 },
+      { taxRate: 700, net: -2_257, tax: -158 },
+      { taxRate: 0, net: -905, tax: 0 },
     ]);
     expect(felder.warnings).not.toContain("Gesamtbetrag nicht lesbar");
   });
