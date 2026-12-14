@@ -39,14 +39,14 @@ function LeasedVehiclePage() {
 
       <div className="grid-main">
         <section className="card stack" aria-labelledby="jahre-heading">
-          <h2 id="jahre-heading">Privatnutzung</h2>
+          <h2 id="jahre-heading">Gebuchte Jahre</h2>
           <p className="small muted" style={{ margin: 0 }}>
             {CAR_DRIVES[vehicle.drive]} · Listenpreis {formatEuro(vehicle.listPrice)} · ab {formatDate(vehicle.leaseStart)}
             {vehicle.leaseEnd ? ` bis ${formatDate(vehicle.leaseEnd)}` : ""}
           </p>
           {years.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
-              Noch kein Jahr gebucht; das geschieht mit „AfA … buchen“ im Anlagenverzeichnis.
+              Noch kein Jahr gebucht; das geschieht zum Jahresende im Anlagenverzeichnis.
             </p>
           ) : (
             <div className="table">

@@ -78,7 +78,7 @@ export function LeasedVehicleForm({
             >
               {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
             </Field>
-            <div className="form-row cols-2">
+            <div className="form-grid">
               <Field label="Antrieb">
                 {(control) => (
                   <select {...control} value={v.drive} onChange={(e) => set({ drive: e.target.value as CarDrive })}>
@@ -116,7 +116,7 @@ export function LeasedVehicleForm({
               {monthly.vat && !kleinunternehmer
                 ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %)`
                 : ""}
-              . Gebucht wird mit „AfA … buchen“ zum Jahresende, die Umsatzsteuer kommt schon vorher in die Voranmeldung.
+              . Gebucht wird zum Jahresende im Anlagenverzeichnis, die Umsatzsteuer kommt schon vorher in die Voranmeldung.
             </p>
           )}
           <p className="small muted" style={{ margin: 0 }}>

@@ -787,7 +787,7 @@ test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenve
   await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
   await page.waitForURL(/\/anlagen\/fahrzeuge\/[0-9a-f-]{36}$/);
   const fahrzeug = new URL(page.url()).pathname;
-  await expect(page.getByRole("region", { name: "Privatnutzung" })).toContainText("Noch kein Jahr gebucht");
+  await expect(page.getByRole("region", { name: "Gebuchte Jahre" })).toContainText("Noch kein Jahr gebucht");
 
   // Im Anlagenverzeichnis: sechs Monate offen, der Dialog zum Buchen nennt das Fahrzeug
   await go(`/anlagen?jahr=${jahr}`);
