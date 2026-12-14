@@ -1334,7 +1334,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
     { name: "abnahme.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Abnahme") },
   ]);
   await expect(anhaenge.getByText("stundenzettel.pdf: angehängt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   // Nur PDF, am Inhalt erkannt: ein Bild mit der Endung .pdf wird abgelehnt
   await auswahl.setInputFiles([{ name: "foto.pdf", mimeType: "application/pdf", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }]);
   await expect(anhaenge.getByText("foto.pdf: Als Anhang sind nur PDF-Dateien erlaubt.")).toBeVisible();
@@ -1343,11 +1343,11 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   const anhangRueckfrage = page.getByRole("dialog", { name: "abnahme.pdf entfernen?" });
   await expect(anhangRueckfrage).toContainText("aus Haben gelöscht");
   await anhangRueckfrage.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   await anhaenge.getByRole("button", { name: "abnahme.pdf entfernen" }).click();
   await bestaetigen(page, "Entfernen");
   await expect(anhaenge.getByText("abnahme.pdf: entfernt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf", exact: true })).toHaveCount(0);
+  await expect(anhaenge.getByRole("link", { name: "abnahme.pdf (öffnet in neuem Tab)", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
@@ -1437,14 +1437,14 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
     { name: "intern.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Intern") },
   ]);
   await expect(anhaenge.getByText("AGB.pdf: angehängt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "intern.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "intern.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   // Dieselbe Datei ein zweites Mal hängt nicht doppelt
   await auswahl.setInputFiles([{ name: "AGB-Kopie.pdf", mimeType: "application/pdf", buffer: attachmentPdf("AGB") }]);
   await expect(anhaenge.getByText("AGB-Kopie.pdf: hängt schon an diesem Angebot.")).toBeVisible();
   await anhaenge.getByRole("button", { name: "intern.pdf entfernen" }).click();
   await bestaetigen(page, "Entfernen");
   await expect(anhaenge.getByText("intern.pdf: entfernt.")).toBeVisible();
-  await expect(anhaenge.getByRole("link", { name: "intern.pdf", exact: true })).toHaveCount(0);
+  await expect(anhaenge.getByRole("link", { name: "intern.pdf (öffnet in neuem Tab)", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
@@ -1484,7 +1484,7 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
     { name: "Widerrufsbelehrung.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Widerruf") },
   ]);
   await expect(standard.getByText("AGB.pdf: angehängt.")).toBeVisible();
-  await expect(standard.getByRole("link", { name: "Widerrufsbelehrung.pdf", exact: true })).toBeVisible();
+  await expect(standard.getByRole("link", { name: "Widerrufsbelehrung.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
 
   await go("/angebote/neu");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
@@ -1495,7 +1495,7 @@ test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im
   await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const anhaenge = await editorAbschnittOeffnen(page, "Anhänge");
-  await expect(anhaenge.getByRole("link", { name: "AGB.pdf", exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: "AGB.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   // Für dieses Angebot ohne Widerrufsbelehrung; die Einstellung bleibt
   await anhaenge.getByRole("button", { name: "Widerrufsbelehrung.pdf entfernen" }).click();
   await bestaetigen(page, "Entfernen");
@@ -1530,8 +1530,23 @@ test("Abschlagsrechnung festschreiben und Schlussrechnung vorbereiten", async ()
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   const number = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Abschlagsrechnung ", "").trim();
-  const lieferschein = await page.request.get((await page.getByRole("link", { name: "Lieferschein", exact: true }).getAttribute("href"))!);
-  expect(lieferschein.headers()["content-type"]).toBe("application/pdf");
+  // Lieferschein aus der Rechnung (#390): Entwurf mit ihren Positionen ohne Preise, festgeschrieben mit eigener Nummer
+  const rechnungUrl = page.url();
+  await page.getByRole("button", { name: "Lieferschein anlegen" }).click();
+  await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lieferscheinentwurf" })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Rechnung ${number}` })).toBeVisible();
+  const ausRechnung = page.getByRole("form", { name: "Lieferscheinentwurf" });
+  await expect(ausRechnung.getByRole("combobox", { name: "Bezeichnung Position 1" })).toHaveValue("1. Abschlag Relaunch Website");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByRole("heading", { level: 1, name: /^Lieferschein LS-\d{4}-\d{3}$/ })).toBeVisible({ timeout: 30_000 });
+  await go("/lieferscheine");
+  // Die Spalte Bezug nennt die Rechnung
+  await expect(page.getByRole("region", { name: "Liste der Lieferscheine" }).getByRole("link").filter({ hasText: number })).toHaveText(
+    /^LS-\d{4}-\d{3}Rheinpixel GmbH/,
+  );
+  await go(new URL(rechnungUrl).pathname);
 
   await page.getByRole("link", { name: "Schlussrechnung erstellen" }).click();
   await page.waitForURL(/rechnungen\/neu\?schluss=/);
@@ -1781,7 +1796,7 @@ test("Leistungen abrechnen: Filter und Kästchen, Vorschau, Rechnungsentwurf nur
   const nummer = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Rechnung ", "").trim();
   const datei = `Stundennachweis-${nummer.replace(/[\\/:*?"<>|\s]+/g, "-")}.pdf`;
   const anhaenge = page.getByRole("region", { name: "Anhänge" });
-  await expect(anhaenge.getByRole("link", { name: datei, exact: true })).toBeVisible();
+  await expect(anhaenge.getByRole("link", { name: `${datei} (öffnet in neuem Tab)`, exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
   // Festgeschrieben ist der Nachweis ein Anhang; die Aktion des Entwurfs fällt weg
   await expect(page.getByRole("region", { name: "Enthaltene Leistungen" })).toBeVisible();

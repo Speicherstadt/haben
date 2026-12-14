@@ -9,10 +9,10 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Migration 0484 (#390): Die Prüfungen am Empfänger der freien Lieferschein-Entwürfe heißen englisch wie ihre Nachbarn.
+ * Migration 0485 (#390): Die Prüfungen am Empfänger der freien Lieferschein-Entwürfe heißen englisch wie ihre Nachbarn.
  * Bestehende Entwürfe bleiben, die Prüfungen greifen unter den neuen Namen wie vorher.
  */
-describe.skipIf(!testDatabaseUrl)("Migration 0484: Namen der Prüfungen am Empfänger (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0485: Namen der Prüfungen am Empfänger (Postgres)", () => {
   let sql: postgres.Sql;
   let migrateAll: () => Promise<void>;
   let previous: string | undefined;
@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Migration 0484: Namen der Prüfungen am Empf�
     // Der Migrator liest nur das Journal und die SQL-Dateien darin; die Snapshots (rund 190 MiB) bleiben, wo sie sind
     previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta", "_journal.json"), "utf8"));
-    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0484_lieferschein_check_namen");
+    const idx = full.entries.findIndex((e: { tag: string }) => e.tag === "0485_lieferschein_check_namen");
     const entries: { tag: string }[] = full.entries.slice(0, idx);
     mkdirSync(join(previous, "meta"));
     for (const { tag } of entries) copyFileSync(join(MIGRATIONS, `${tag}.sql`), join(previous, `${tag}.sql`));

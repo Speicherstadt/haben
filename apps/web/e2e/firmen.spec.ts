@@ -263,7 +263,7 @@ async function betreiberPruefen(ort: Locator): Promise<void> {
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", url);
     await expect(link).toHaveAttribute("target", "_blank");
-    await expect(link).toHaveAttribute("rel", "noreferrer");
+    await expect(link).toHaveAttribute("rel", /(?=.*\bnoopener\b)(?=.*\bnoreferrer\b)/);
   }
 }
 

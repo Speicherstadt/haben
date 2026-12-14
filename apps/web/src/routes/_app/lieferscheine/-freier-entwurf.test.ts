@@ -33,6 +33,7 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
     externalSource: null,
     replaces: null,
     confirmation: null,
+    invoice: null,
     recipient: null,
     lines: [],
     overDeliveries: [],

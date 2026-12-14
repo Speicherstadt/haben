@@ -63,6 +63,13 @@ function DeliveryNotePage() {
                 </Link>{" "}
                 › Lieferschein
               </>
+            ) : data.invoice ? (
+              <>
+                <Link to="/rechnungen/$id" params={{ id: data.invoice.id }}>
+                  Rechnung {data.invoice.number}
+                </Link>{" "}
+                › Lieferschein
+              </>
             ) : (
               // Freier Lieferschein ohne Auftragsbestätigung (#390)
               <Link to="/lieferscheine">Lieferscheine</Link>
