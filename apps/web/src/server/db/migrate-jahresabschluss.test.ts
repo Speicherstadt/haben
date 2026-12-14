@@ -159,6 +159,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
       await tx`insert into audit_log (actor, table_name, row_id, action, new_value)
         select 'system:migration', 'year_closing_digests', '2027', 'INSERT', jsonb_build_object('digest', c.digest, 'document_digest', d.digest)
           from year_closings c cross join lateral haben_year_document_digest(c.year) d where c.year = 2027`;
+      // Ein Nachfolger in der Kette, damit die Bestätigung selbst gültig verkettet ist und nur die Regel für v1 greift
+      await tx`insert into audit_log (actor, table_name, row_id, action, new_value) values ('test', 'test', '1', 'INSERT', '{}')`;
       expect(await intakt(tx, 2027)).toBe(false);
     });
   });
