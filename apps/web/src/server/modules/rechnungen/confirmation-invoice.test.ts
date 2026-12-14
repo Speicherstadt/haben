@@ -345,4 +345,52 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     const ausAngebot = await rechnungen.quoteToInvoice(actor, quote.id, heute);
     expect(ausAngebot.quoteId).toBe(quote.id);
   });
+  const abschlagAmAngebot = (quoteId: string) =>
+    rechnungen.createDraft(
+      actor,
+      rechnungen.draftSchema.parse({
+        contactId,
+        quoteId,
+        variant: "abschlag",
+        advanceType: "anzahlung",
+        issueDate: heute,
+        serviceFrom: null,
+        serviceTo: null,
+        paymentTermDays: 14,
+        format: "zugferd",
+        note: "",
+        lines: [{ description: "Abschlag", quantity: 1000, unit: "Stk.", unitPrice: 12_500, taxRate: 1900 }],
+      }),
+    );
+
+  it("Doppelabrechnung: gleichzeitig Rechnung zur Bestätigung und Abschlag am Angebot festschreiben, nur eine gelingt", async () => {
+    const { quote, confirmation } = await angenommen();
+    const ab = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    const abschlag = await abschlagAmAngebot(quote.id);
+    const r = await Promise.allSettled([
+      rechnungen.finalizeInvoice(actor, ab.id, kleinunternehmerStand),
+      rechnungen.finalizeInvoice(actor, abschlag.id, kleinunternehmerStand),
+    ]);
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("Doppelabrechnung: stornierter Abschlag am Angebot sperrt Teilrechnungen zur Bestätigung nicht", async () => {
+    const { quote, confirmation } = await angenommen();
+    const abschlag = await abschlagAmAngebot(quote.id);
+    await rechnungen.finalizeInvoice(actor, abschlag.id, kleinunternehmerStand);
+    await rechnungen.cancelInvoice(actor, abschlag.id, heute);
+    expect(
+      await festschreiben(rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { quantities: [{ position: 1, quantity: 1_000 }] })),
+    ).toMatchObject({ status: "final" });
+    expect(await festschreiben(rechnungen.confirmationToInvoice(actor, confirmation.id, heute))).toMatchObject({ status: "final" });
+  });
+
+  it("Doppelabrechnung: ältere Rechnung ohne quote_id, nur über quotes.invoice_id, sperrt die Rechnung zur Bestätigung", async () => {
+    const { quote, confirmation } = await angenommen();
+    const ab = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute);
+    const alt = await rechnungen.quoteToInvoice(actor, (await angenommen()).quote.id, heute);
+    await rechnungen.finalizeInvoice(actor, alt.id, kleinunternehmerStand);
+    await sql`update quotes set invoice_id = ${alt.id} where id = ${quote.id}`;
+    await expect(festschreiben(Promise.resolve(ab))).rejects.toThrow(/schon am Angebot abgerechnet/);
+  });
 });
