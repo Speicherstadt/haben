@@ -79,7 +79,8 @@ test("Einladung, lesen ja, ändern nein, sperren", async ({ page: owner, browser
   await stb.getByRole("button", { name: "Zugang anlegen" }).click();
   await expect(stb.getByLabel("Name")).toBeFocused();
   for (const feld of ["Name", "E-Mail", "Passwort"]) await expect(stb.getByLabel(feld), feld).toHaveAttribute("aria-invalid", "true");
-  await expect(stb.getByLabel("Passwort")).toHaveAccessibleDescription("Mindestens 12 Zeichen Gib ein Passwort ein.");
+  // Vorgelesen wird der Fehler vor dem Hinweis, wie er zu sehen ist (#3147)
+  await expect(stb.getByLabel("Passwort")).toHaveAccessibleDescription("Gib ein Passwort ein. Mindestens 12 Zeichen");
   expect(await axe(stb), "Einladung mit Fehlern").toEqual([]);
   await stb.getByLabel("Name").fill(KANZLEI.name);
   await stb.getByLabel("E-Mail").fill(KANZLEI.email);

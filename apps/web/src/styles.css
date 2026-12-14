@@ -917,6 +917,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Abschnitte innerhalb einer Karte, die schon Innenabstand hat */
 .plain-sections > .form-section { padding: 16px 0; }
 .plain-sections > .form-section:first-child { padding-top: 0; }
+/* Zwei Formulare in Abschnitten untereinander (Sonder-AfA über dem Anlagenformular): Die Linie trennt auch den ersten des zweiten */
+.plain-sections + form > .plain-sections > .form-section:first-child { border-top: 1px solid var(--line); padding-top: 16px; }
 .form-row { display: grid; gap: 16px; align-items: start; }
 .form-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1051,6 +1053,8 @@ section.elster-zu { gap: 4px; }
    Auf Touchgeräten ist die Zeile mit dem Kästchen wie bei jedem Kontrollkästchen 44px hoch (--control-h in DESIGN.md) */
 .checkbox-hinted > .checkbox { align-items: flex-start; min-height: 0; }
 .checkbox-hinted > .field-hint, .checkbox-hinted > .field-error { display: block; padding-left: 35px; }
+/* Ein Fehler steht über dem Hinweis (DESIGN.md › Felder); ohne Luft läse sich beides als ein Absatz */
+.checkbox-hinted > .field-error + .field-hint { margin-top: 4px; }
 @media (pointer: coarse) { .checkbox-hinted > .checkbox { align-items: center; min-height: 44px; } }
 /* Zwischen Kästchen ohne Hinweis (44px hoch) sonst zu eng: oben und unten so viel Luft, wie deren Zeile hat */
 .design-card .checkbox-hinted { margin-block: 12px; }

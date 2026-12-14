@@ -1,7 +1,7 @@
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
@@ -606,6 +606,60 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await sonderAfA.click();
   await expect(betrag).toHaveValue("0,00");
   await expect(plan.locator(".table-row", { hasText: /^2026/ })).not.toContainText("Sonder-AfA");
+});
+
+/** Linie über dem unteren Abschnitt und die Abstände darum: vom Inhalt des oberen bis zur Linie, von der Linie bis zur Überschrift */
+async function trennung(oben: Locator, unten: Locator) {
+  const inhalt = await oben.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom);
+  const { linie, y } = await unten.evaluate((el) => ({ linie: getComputedStyle(el).borderTop, y: el.getBoundingClientRect().top }));
+  const titel = (await unten.getByRole("heading", { level: 3 }).boundingBox())!.y;
+  return { linie, darueber: Math.round(y - inhalt), darunter: Math.round(titel - y) };
+}
+
+// Die Sonder-AfA steht als eigener Abschnitt über dem Anlagenformular: benannte Region, bündig mit dessen Abschnitten und
+// durch dieselbe Linie von „Anlage“ getrennt. Ohne Sonder-AfA (GWG) beginnt die Karte ohne Linie (#3160).
+test("Anlage: Sonder-AfA als Abschnitt bündig über dem Anlagenformular, mit Linie zur Anlage und ohne axe-Verstöße (#3160)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const fenster = page.viewportSize();
+  try {
+    const [linear] = await sql<{ id: string }[]>`insert into assets
+      (name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value)
+      values ('Fräse Abschnitt', 'sonstiges', 'linear', '0490', '2025-03-01', 1200000, 120, '2026-01-01', 1110000) returning id`;
+    const [gwg] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, opening_date, opening_book_value)
+      values ('Stuhl Abschnitt', 'sonstiges', 'gwg', '0480', '2025-03-01', 50000, '2026-01-01', 0) returning id`;
+    const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+    // Der Abschnitt um eine Überschrift, gefunden über sie, damit er auch ohne Namen (vor #3160) messbar ist
+    const teil = (name: string) => angaben.getByRole("heading", { name, level: 3, exact: true }).locator("..");
+    const obenLinie = (name: string) => teil(name).evaluate((el) => getComputedStyle(el).borderTopWidth);
+
+    for (const groesse of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(groesse);
+      await go(`/anlagen/${linear!.id}`);
+      await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Sonder-AfA nach § 7g EStG", "Anlage", "Abschreibung", "Abgang", "Notiz"]);
+      const region = angaben.getByRole("region", { name: "Sonder-AfA nach § 7g EStG", exact: true });
+      await expect.soft(region.getByRole("button", { name: "Sonder-AfA speichern" }), `${groesse.width}px: Region`).toBeVisible();
+      const links = await Promise.all((await angaben.getByRole("heading", { level: 3 }).all()).map(async (h) => (await h.boundingBox())!.x));
+      expect.soft(links, `${groesse.width}px: x der Überschriften`).toEqual(links.map(() => links[1]));
+      // Wie zwischen Anlage und Abschreibung; die Sonder-AfA ist der erste Abschnitt, über ihr keine Linie
+      const zwischen = await trennung(teil("Sonder-AfA nach § 7g EStG"), teil("Anlage"));
+      expect.soft(zwischen, `${groesse.width}px: Linie zwischen Sonder-AfA und Anlage`).toEqual(await trennung(teil("Anlage"), teil("Abschreibung")));
+      expect.soft(await obenLinie("Sonder-AfA nach § 7g EStG"), `${groesse.width}px: Linie über der Sonder-AfA`).toBe("0px");
+    }
+
+    await page.setViewportSize(fenster!);
+    await go(`/anlagen/${gwg!.id}`);
+    await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
+    expect(await obenLinie("Anlage"), "ohne Sonder-AfA keine Linie über der Anlage").toBe("0px");
+
+    await ohneAxeVerstoesse(page, [`/anlagen/${linear!.id}`]);
+  } finally {
+    await sql`delete from assets where name in ('Fräse Abschnitt', 'Stuhl Abschnitt')`;
+    await sql.end();
+    if (fenster) await page.setViewportSize(fenster);
+  }
 });
 
 test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12. fragt nach dem 01.01. (#2714)", async () => {
