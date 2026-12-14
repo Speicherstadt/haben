@@ -186,7 +186,7 @@ describe("readAsset", () => {
 describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
   // Zwischen Zahl und Prozentzeichen steht ein geschütztes Leerzeichen; hier zum Lesen ein normales
   const hint = (...args: Parameters<typeof rateHint>) => rateHint(...args)?.replaceAll("\u00a0%", " %");
-  const bedingung = "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein.";
+  const bedingung = "0,5 % nur bei höchstens 50\u00a0g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.";
 
   it("hält Zahl und Prozentzeichen in einer Zeile zusammen", () => {
     expect(rateHint("verbrenner", 4_500_000, "2026-03-15", 50)).toBe("Für einen Verbrenner gilt 1\u00a0%.");
@@ -219,7 +219,7 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
     );
   });
 
-  it("sagt, dass die Batteriefelder nach einer berichtigten Anschaffung mit 1 % wegfallen", () => {
+  it("sagt, dass die Batteriefelder mit 1 % nach einem geänderten Anschaffungsdatum wegfallen", () => {
     expect(hint("elektro", 4_500_000, "2019-03-15", 100)).toBe(
       "Für ein Elektroauto bis 60.000\u00a0€ Listenpreis gilt 0,25 %; 1 % und den Batterieabschlag gibt es nur für Anschaffungen vor 2019.",
     );
@@ -229,7 +229,8 @@ describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
   it("nennt beim Plug-in-Hybrid ab 2019 die Bedingung für 0,5 % (#3132), auch mit 1 %, denn dort ist die Abweichung gewollt", () => {
     expect(hint("hybrid", 4_500_000, "2020-06-01", 50)).toBe(bedingung);
     expect(hint("hybrid", 4_500_000, "2020-06-01", 100)).toBe(bedingung);
-    expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toBe(`0,25 % gibt es nur für Elektroautos. ${bedingung}`);
+    expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toBe(`0,25 % gibt es nur für Elektroautos. ${bedingung} Den Batterieabschlag gibt es nur mit 1 %.`);
+    expect(hint("hybrid", 4_500_000, "2023-02-01", 25)).toBe(`0,25 % gibt es nur für Elektroautos. ${bedingung}`);
   });
 
   it("sagt beim Plug-in-Hybrid von 2019 bis 2022 mit 0,25 %, dass die Batteriefelder wegfallen, die es mit 1 % gäbe (Review #3153)", () => {
