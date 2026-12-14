@@ -81,7 +81,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
     expect(zeichne(wagen, { booked: true, fromDocument: false })).not.toContain('id="asset-private-use"');
   });
 
-  it("gebuchtes Fahrzeug mit Privatnutzung: Abschnitt bleibt, als Auskunft statt gesperrter Felder (#3161)", () => {
+  it("gebuchtes Fahrzeug mit Privatnutzung: Abschnitt bleibt, als Text statt gesperrter Felder (#3161)", () => {
     expect(zeichne(privat, { booked: true, fromDocument: false })).toMatch(/<h3 id="asset-private-use">Privatnutzung<\/h3><p[ >]/);
   });
 
@@ -92,7 +92,7 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
   });
 });
 
-describe("Gebuchte Privatnutzung als Auskunft statt gesperrter Felder (#3161)", () => {
+describe("Gebuchte Privatnutzung als Text statt gesperrter Felder (#3161)", () => {
   const wagen: AssetFormValues = {
     name: "Firmenwagen",
     kind: "kfz",
@@ -185,7 +185,16 @@ describe("Gebuchte Privatnutzung als Auskunft statt gesperrter Felder (#3161)", 
     );
   });
 
-  it("ungebucht bleiben die Felder wie bisher, ohne Auskunft", () => {
+  it("ohne Umsatzsteuer auf die Privatnutzung kein Zusatz als Kleinunternehmer", () => {
+    expect(text(abschnitt(hybrid, true, true))).toBe(
+      "Privatnutzung" +
+        FEST +
+        `Bruttolistenpreis 45.000,00 €, Antrieb ${CAR_DRIVES.hybrid}, Satz je Monat 0,5 %, ohne Umsatzsteuer auf die Privatnutzung. ` +
+        "Haben bucht daraus je Monat 225,00 € Entnahme.",
+    );
+  });
+
+  it("ungebucht bleiben die Felder wie bisher, ohne den Text", () => {
     const html = abschnitt(elektro, false);
     expect(html).toMatch(/<input type="checkbox" checked=""[^>]*\/>Auch privat genutzt/);
     expect(html).toContain("Bruttolistenpreis (€)");

@@ -30,29 +30,9 @@ describe.skipIf(!testDatabaseUrl)(
       await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland) values (1, 'Testfirma', 'ist', 'SKR03', 'BY')`;
     });
 
-    it("nennt keine Umsatzsteuer, die Haben im laufenden Monat nicht bucht (§ 19 Abs. 1 UStG)", async () => {
-      const [year, month] = today().split("-").map(Number) as [number, number];
-      const car = await assets.createAsset(actor, {
-        name: "VW Passat",
-        kind: "kfz",
-        method: "linear",
-        acquisitionDate: `${year - 2}-01-10`,
-        cost: 3_600_000,
-        usefulLifeMonths: 72,
-        openingDate: `${year - 1}-01-01`,
-        openingBookValue: 3_000_000,
-        disposalDate: null,
-        note: "",
-        privateUse: { listPrice: 4_000_000, drive: "verbrenner", rate: 100, vat: true },
-      });
-      await assets.bookDepreciation(actor, year - 1, `${year - 1}-12-31`);
-      // Wechsel zur Kleinunternehmerregelung; im laufenden Jahr ist noch nichts gebucht (auswertungen/settings-guard.ts)
-      await sql`update company set kleinunternehmer = true`;
-      // Die Voranmeldung des laufenden Monats hat keine Umsatzsteuer auf die Privatnutzung
-      expect(await assets.privateUseForMonth(year, month)).toEqual([]);
-
-      // Props wie auf der Seite einer Anlage (routes/_app/anlagen/$id.tsx)
-      const detail = (await assets.getAsset(car.id))!;
+    /** Abschnitt „Privatnutzung“ als Text, Props wie auf der Seite einer Anlage (routes/_app/anlagen/$id.tsx) */
+    async function abschnittAufDerSeite(id: string): Promise<string> {
+      const detail = (await assets.getAsset(id))!;
       const { asset } = detail;
       const booked = detail.bookedYears.length > 0 || asset.openingEntryId !== null;
       expect(booked).toBe(true);
@@ -81,6 +61,7 @@ describe.skipIf(!testDatabaseUrl)(
           elektroOffered: true,
           privateUseLocked: booked,
           kleinunternehmer: detail.kleinunternehmer,
+          disposalLocked: asset.disposalDate !== null,
           lifeEditable: !booked,
           switchEditable: false,
           showOpening: true,
@@ -92,9 +73,62 @@ describe.skipIf(!testDatabaseUrl)(
         }),
       );
       const abschnitt = html.match(/<section class="form-section" aria-labelledby="asset-private-use">(.*?)<\/section>/s)?.[1] ?? "";
-      const text = abschnitt.replace(/<[^>]+>/g, "").replaceAll("\u00a0", " ");
+      return abschnitt.replace(/<[^>]+>/g, "").replaceAll("\u00a0", " ");
+    }
+
+    /** Verbrenner, 40.000 € Listenpreis, mit Umsatzsteuer; AfA des Vorjahrs gebucht, danach Kleinunternehmer */
+    async function wagenGebuchtDannKleinunternehmer(year: number, disposalDate: string | null) {
+      const car = await assets.createAsset(actor, {
+        name: "VW Passat",
+        kind: "kfz",
+        method: "linear",
+        acquisitionDate: `${year - 2}-01-10`,
+        cost: 3_600_000,
+        usefulLifeMonths: 72,
+        openingDate: `${year - 1}-01-01`,
+        openingBookValue: 3_000_000,
+        disposalDate,
+        disposalWithdrawal: null,
+        note: "",
+        privateUse: { listPrice: 4_000_000, drive: "verbrenner", rate: 100, vat: true },
+      });
+      await assets.bookDepreciation(actor, year - 1, `${year - 1}-12-31`);
+      // Wechsel zur Kleinunternehmerregelung; im laufenden Jahr ist noch nichts gebucht (auswertungen/settings-guard.ts)
+      await sql`update company set kleinunternehmer = true`;
+      return car;
+    }
+
+    it("nennt keine Umsatzsteuer, die Haben im laufenden Monat nicht bucht (§ 19 Abs. 1 UStG)", async () => {
+      const [year, month] = today().split("-").map(Number) as [number, number];
+      const car = await wagenGebuchtDannKleinunternehmer(year, null);
+      // Die Voranmeldung des laufenden Monats hat keine Umsatzsteuer auf die Privatnutzung
+      expect(await assets.privateUseForMonth(year, month)).toEqual([]);
+
+      const text = await abschnittAufDerSeite(car.id);
       expect(text).toContain("Haben bucht daraus je Monat 400,00 € Entnahme, als Kleinunternehmer ohne Umsatzsteuer.");
       expect(text).not.toMatch(/[\d.,]+ € Umsatzsteuer/);
+    }, 120_000);
+
+    it("Wagen im Vorjahr regelbesteuert abgegangen, heute Kleinunternehmer: nennt die gebuchte Umsatzsteuer, nicht § 19", async () => {
+      const [year] = today().split("-").map(Number) as [number, number];
+      // Verkauft Ende Juni des Vorjahrs: Privatnutzung nur Januar bis Juni des Vorjahrs (privateUseMonths)
+      const car = await wagenGebuchtDannKleinunternehmer(year, `${year - 1}-06-30`);
+
+      // Jeder Monat mit Privatnutzung ist regelbesteuert gebucht, je 60,80 € Umsatzsteuer (40.000 € × 0,8 % = 320,00 €, davon 19 %)
+      const stored = (await assets.getAsset(car.id))!.asset;
+      const vorjahr = assets.privateUseForYear(stored, year - 1, await assets.kleinunternehmerInYear(year - 1))!;
+      expect(vorjahr.months).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(vorjahr.byMonth.map((m) => m.vat)).toEqual([6080, 6080, 6080, 6080, 6080, 6080]);
+      expect(assets.privateUseForYear(stored, year, await assets.kleinunternehmerInYear(year))!.months).toEqual([]);
+      // Im Journal: Umsatzsteuer 19 % (SKR03 1776) für Januar bis Juni des Vorjahrs
+      const ust = await sql<{ date: string; credit: number }[]>`
+        select to_char(e.date, 'YYYY-MM-DD') as date, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+        where l.account = '1776' order by e.date`;
+      expect(ust.map((r) => [r.date.slice(0, 7), Number(r.credit)])).toEqual([1, 2, 3, 4, 5, 6].map((m) => [`${year - 1}-0${m}`, 6080]));
+
+      const text = await abschnittAufDerSeite(car.id);
+      expect(text).toContain("Haben bucht daraus je Monat 400,00 € Entnahme und 60,80 € Umsatzsteuer.");
+      expect(text).not.toContain("als Kleinunternehmer ohne Umsatzsteuer");
     }, 120_000);
   },
 );

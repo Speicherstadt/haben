@@ -58,9 +58,13 @@ export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Pro
   return (month) => history(lastDayOfMonth(year, month));
 }
 
-/** Kleinunternehmer im laufenden Monat: Die Seite einer Anlage nennt die Privatnutzung dann ohne Umsatzsteuer wie privateUseForYear */
-async function kleinunternehmerThisMonth(): Promise<boolean> {
-  const [year, month] = today().split("-").map(Number) as [number, number];
+/**
+ * Kleinunternehmer im letzten Monat mit Privatnutzung bis heute, also im laufenden Monat oder im Monat eines früheren Abgangs
+ * (privateUseMonths): Die Seite einer Anlage nennt die Privatnutzung dann ohne Umsatzsteuer wie privateUseForYear
+ */
+async function kleinunternehmerLastUseMonth(disposalDate: string | null): Promise<boolean> {
+  const day = disposalDate !== null && disposalDate < today() ? disposalDate : today();
+  const [year, month] = day.split("-").map(Number) as [number, number];
   return (await kleinunternehmerInYear(year))(month);
 }
 
@@ -160,7 +164,7 @@ export async function getAsset(id: string) {
     schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
-    kleinunternehmer: asset.privateUse ? await kleinunternehmerThisMonth() : false,
+    kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
 }
 
