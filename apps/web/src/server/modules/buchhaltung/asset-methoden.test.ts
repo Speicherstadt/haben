@@ -42,4 +42,9 @@ describe("Satz der Kfz-Privatnutzung (§ 6 Abs. 1 Nr. 4 Satz 2 EStG)", () => {
     const privateUse = { listPrice: 7_000_000, drive, rate, vat: true };
     expect(privateUseRateIssues({ acquisitionDate, openingDate: null, disposalDate: null, privateUse })).toEqual([]);
   });
+
+  it("ignoriert Fahrräder und E-Bikes", () => {
+    const privateUse = { vehicle: "fahrrad" as const, listPrice: 300_000, vat: true, withCostDeduction: true };
+    expect(privateUseRateIssues({ acquisitionDate: "2024-01-01", openingDate: null, disposalDate: null, privateUse })).toEqual([]);
+  });
 });

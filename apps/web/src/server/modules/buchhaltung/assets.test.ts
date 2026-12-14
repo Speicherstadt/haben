@@ -296,7 +296,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
 
   it("liest einen alten Satz unverändert, verlangt beim Speichern die Korrektur und lässt sie zu", async () => {
     const car = await carWithOldRate();
-    expect((await assets.getAsset(car.id))?.asset.privateUse?.rate).toBe(100);
+    expect((await assets.getAsset(car.id))?.asset.privateUse).toMatchObject({ rate: 100 });
     await expect(assets.updateAsset(actor, car.id, assets.assetUpdateSchema.parse({ name: "Neuer Name" }))).rejects.toThrow("0,25 %");
     const privateUse = { listPrice: 4_000_000, drive: "elektro" as const, rate: 25 as const, vat: true };
     const corrected = await assets.updateAsset(actor, car.id, assets.assetUpdateSchema.parse({ name: car.name, privateUse }));
@@ -311,7 +311,7 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     const car = await carWithOldRate();
     await assets.bookDepreciation(actor, 2026, "2026-12-05");
     const updated = await assets.updateAsset(actor, car.id, assets.assetUpdateSchema.parse({ name: "Umbenannt" }));
-    expect(updated.privateUse?.rate).toBe(100);
+    expect(updated.privateUse).toMatchObject({ rate: 100 });
     const [row] = await sql`select private_use from asset_depreciations where asset_id = ${car.id}`;
     expect(row?.private_use).toBe(12 * 40_000);
     const removal = assets.assetUpdateSchema.parse({ name: updated.name, privateUse: null });
@@ -343,6 +343,9 @@ describe.skipIf(!testDatabaseUrl)("Anlagenverzeichnis (Postgres)", () => {
     await expect(
       assets.updateAsset(actor, car.id, { name: "Tesla", privateUse: { listPrice: 5_000_000, drive: "elektro", rate: 25, vat: true } }),
     ).rejects.toThrow("Privatnutzung");
+    // Bezeichnung und Notiz bleiben änderbar: Das Formular schickt dabei die gebuchte Privatnutzung unverändert mit (#3161)
+    const gespeichert = await assets.updateAsset(actor, car.id, { ...takeover, name: "Tesla", note: "Winterreifen", privateUse: car.privateUse });
+    expect(gespeichert).toMatchObject({ name: "Tesla", note: "Winterreifen", privateUse: { listPrice: 5_890_000, drive: "elektro", rate: 25, vat: true } });
   });
 
   it("Gebuchtes Jahr behält die gebuchte Privatnutzung, auch wenn Haben sie heute anders rechnet (#3123)", async () => {

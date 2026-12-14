@@ -2,7 +2,8 @@ import { iabAnlagenueberleitung, nutztHandelsplan, type EuerDepreciation, type E
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { withdrawalForYear } from "./asset-entnahme.ts";
-import { bookedPrivateUse, canBookYear, kleinunternehmerInYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
+import { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
+import { bookedPrivateUse, canBookYear, listAssets, privateUseAsBooked, privateUseForYear, scheduleOf } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { pendingLeasedVehicles, vehicleWithdrawalsForEuer } from "./leased-vehicles.ts";
 
@@ -35,8 +36,8 @@ export async function depreciationForEuer(year: number, q: Db | Tx = db): Promis
 }
 
 /**
- * Private Kfz-Nutzung und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf; die Privatnutzung
- * schon gebuchter Anlagen wie gebucht, damit EÜR und Abgleich zum Journal passen
+ * Privatnutzung (beim Fahrrad nur Umsatzsteuer) und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer
+ * darauf; die Privatnutzung schon gebuchter Anlagen wie gebucht, damit EÜR und Abgleich zum Journal passen
  */
 export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
   const assets = await q.select().from(schema.assets);
@@ -55,7 +56,7 @@ export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise
   return result;
 }
 
-/** Private Kfz-Nutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug */
+/** Privatnutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug oder Fahrrad */
 export async function privateUseForMonth(year: number, month: number, q: Db | Tx = db) {
   const assets = await q.select().from(schema.assets);
   const kleinunternehmer = await kleinunternehmerInYear(year, q);

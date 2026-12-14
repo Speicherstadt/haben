@@ -8,17 +8,17 @@ import {
   depreciationSchedule,
   privateUseMonth,
   privateUseMonths,
-  type CarPrivateUse,
   type Cents,
+  type PrivateUse,
   type ScheduleYear,
   iabAbgangZuFrueh,
   nutztHandelsplan,
-  isKapitalgesellschaft,
   leistungsdatum,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { kleinunternehmerHistory, lastDayOfMonth, loadCompany, type Company } from "../stammdaten/index.ts";
+import { loadCompany, type Company } from "../stammdaten/index.ts";
+import { kleinunternehmerInYear, kleinunternehmerLastUseMonth, type KleinunternehmerInMonth } from "./asset-kleinunternehmer.ts";
 import { loadCostCenterCodes, type CostCenterAssignment } from "../kostenstellen/index.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { withActor } from "../../db/actor.ts";
@@ -26,6 +26,7 @@ import { withActor } from "../../db/actor.ts";
 export { bookDepreciation } from "./assets-buchen.ts";
 import { elektroIssues, methodValues, privateUseRateIssues, switchToLinearProblem } from "./asset-methoden.ts";
 import { assetOpeningIssue } from "./asset-opening.ts";
+import { privateUseProblem, samePrivateUse } from "./asset-privatnutzung.ts";
 import { documentInputVat, sameWithdrawal, withdrawalForYear, withdrawalProblem } from "./asset-entnahme.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -48,14 +49,6 @@ export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabse
   } catch {
     return [];
   }
-}
-
-/** Kleinunternehmer je Monat (Stand am Monatsende, wie die Voranmeldung) */
-type KleinunternehmerInMonth = (month: number) => boolean;
-
-export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Promise<KleinunternehmerInMonth> {
-  const history = await kleinunternehmerHistory(q);
-  return (month) => history(lastDayOfMonth(year, month));
 }
 
 /**
@@ -103,7 +96,10 @@ export function privateUseAsBooked(use: ReturnType<typeof privateUseForYear>, bo
   return use && booked ? { ...use, withdrawal: booked.withdrawal, vat: booked.vat } : use;
 }
 
-/** Was im Jahr zu buchen ist: AfA laut Plan, Privatnutzung und Entnahme der Anlage */
+/**
+ * Was im Jahr zu buchen ist: AfA laut Plan, Privatnutzung und Entnahme der Anlage. Beim Fahrrad ist die Entnahme 0, die
+ * Umsatzsteuer darauf aber auch in einem Jahr ohne AfA zu buchen (#530).
+ */
 export function yearPlan(asset: Asset, year: number, kleinunternehmer: KleinunternehmerInMonth = () => false, tax = false, herabsetzung = 0) {
   const minderung = tax && asset.acquisitionDate.slice(0, 4) === String(year) ? herabsetzung : 0;
   const row = scheduleOf(asset, year, tax, herabsetzung).find((r) => r.year === year) ?? null;
@@ -113,7 +109,7 @@ export function yearPlan(asset: Asset, year: number, kleinunternehmer: Kleinunte
     minderung > 0 ||
     Boolean(
       (row && (row.depreciation !== 0 || (row.specialDepreciation ?? 0) !== 0 || row.disposal !== 0)) ||
-        (privateUse && privateUse.withdrawal !== 0) ||
+        (privateUse && (privateUse.withdrawal !== 0 || privateUse.vat !== 0)) ||
         (withdrawal && withdrawal.value !== 0),
     );
   return { row, privateUse, withdrawal, hasWork, minderung };
@@ -181,6 +177,7 @@ export async function getAsset(id: string) {
     schedule: scheduleOf(asset, currentYear(), !nutztHandelsplan((await loadCompany()).rechtsform), (await iabHerabsetzungen([id])).get(id)),
     bookedYears: booked.sort((a, b) => a - b),
     documentInputVat: asset.documentId ? await documentInputVat(asset.documentId) : null,
+    kleinunternehmer: asset.privateUse ? await kleinunternehmerLastUseMonth(asset.disposalDate) : false,
   };
 }
 
@@ -296,7 +293,9 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
 
 /** Für die Preisgrenze zählt die Lieferung (§ 9a EStDV). Die Anlage selbst behält den Buchungstag des Belegs (#2139). */
 async function privateUseAcquisitionDate(tx: Tx, asset: Asset): Promise<string> {
-  if (!asset.documentId || asset.privateUse?.drive !== "elektro") return asset.acquisitionDate;
+  if (!asset.documentId || !asset.privateUse || asset.privateUse.vehicle === "fahrrad" || asset.privateUse.drive !== "elektro") {
+    return asset.acquisitionDate;
+  }
   const [doc] = await tx
     .select({ leistungVon: schema.documents.serviceFrom, leistungBis: schema.documents.serviceTo })
     .from(schema.documents)
@@ -350,19 +349,11 @@ function applyDisposal(next: Asset, input: z.infer<typeof assetUpdateSchema>, la
   next.disposalWithdrawal = withdrawal;
 }
 
-function samePrivateUse(a: CarPrivateUse | null, b: CarPrivateUse | null): boolean {
-  if (!a || !b) return a === b;
-  return a.listPrice === b.listPrice && a.drive === b.drive && a.rate === b.rate && a.vat === b.vat;
-}
-
-/**
- * Privatnutzung nur bei Fahrzeugen und nur im Einzelunternehmen; Kleinunternehmer zahlen keine Umsatzsteuer darauf.
- * Fährt der Gesellschafter einen Wagen der GmbH privat, ist das Arbeitslohn (Sachbezug), keine Entnahme.
- */
-function privateUseValue(kind: Asset["kind"], value: CarPrivateUse | null, company: Pick<Company, "kleinunternehmer" | "rechtsform">): CarPrivateUse | null {
+/** Kleinunternehmer zahlen keine Umsatzsteuer auf die Privatnutzung */
+function privateUseValue(kind: Asset["kind"], value: PrivateUse | null, company: Pick<Company, "kleinunternehmer" | "rechtsform">): PrivateUse | null {
   if (!value) return null;
-  if (isKapitalgesellschaft(company.rechtsform)) throw new AssetUserError("Privatnutzung als Entnahme gibt es nur im Einzelunternehmen.");
-  if (kind !== "kfz") throw new AssetUserError("Privatnutzung nach der Listenpreismethode gibt es nur für Fahrzeuge.");
+  const problem = privateUseProblem(kind, value, company.rechtsform);
+  if (problem) throw new AssetUserError(problem);
   return { ...value, vat: value.vat && !company.kleinunternehmer };
 }
 
