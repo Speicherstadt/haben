@@ -512,7 +512,9 @@ test.describe("Handy", () => {
       const angaben = page.getByRole("region", { name: "Angaben" });
       await angaben.getByRole("combobox", { name: "Art", exact: true }).selectOption("kfz");
       const kasten = page.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
-      await expect(kasten).toHaveAccessibleDescription("Nach der Listenpreismethode, ohne Fahrtenbuch.");
+      await expect(kasten).toHaveAccessibleDescription(
+        "Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).",
+      );
       await kasten.check();
       await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
       // Erste Zeile des Texts im Label; der Hinweis rückt auf ihre linke Kante ein (.checkbox-hinted)

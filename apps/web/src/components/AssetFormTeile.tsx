@@ -177,7 +177,7 @@ export function AssetPrivateUse({
           Auch privat genutzt
         </label>
         <span id="private-use-hint" className="field-hint">
-          Nach der Listenpreismethode, ohne Fahrtenbuch.
+          Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).
         </span>
       </div>
       {v.privateUsed && (
