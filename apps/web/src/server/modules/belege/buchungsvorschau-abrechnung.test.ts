@@ -54,6 +54,17 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
     parentId: null,
   });
 
+  /** Privatanteil nach Fläche unter einer Kostenposition: `business` von `total` Teilen betrieblich, der Rest privat */
+  const entnahme = (net: number, taxRate: number, parentId: number, business: number, total: number) => ({
+    category: "privatentnahme" as ExpenseCategory,
+    taxRate,
+    net,
+    tax: null,
+    description: "",
+    parentId,
+    allocation: { kind: "area" as const, business, total },
+  });
+
   const eingabe = (abrechnung: Merker, positions: Eingabe["positions"], fall: Partial<Eingabe> = {}) =>
     ({
       supplierName: "Beispiel Stadtwerke",
@@ -125,6 +136,30 @@ describe.skipIf(!testDatabaseUrl)("Buchungsvorschau einer Abrechnung (Postgres, 
       { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 0, credit: 1_900 },
     ]);
     // Gegenrechnung: genau diese Zeilen schreibt auch das Buchen
+    await documents.bookDocument(actor, id);
+    expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
+  }, 30_000);
+
+  it("zeigt die Entnahme einer Abrechnung und bucht sie dann so wie das Journal", async () => {
+    await reset("SKR03");
+    const k = KONTEN.SKR03;
+    // Kosten 119,00 € brutto zu 19 % (100,00 € netto), davon 40 % privat; Vorauszahlungen 100,00 €, Nachzahlung 19,00 €
+    const fall = eingabe({ aufwand: 11_900, zahlungen: [10_000], saldo: 1_900, kostensumme: 11_900, betrag: 1_900 }, [
+      { ...position(6_000, 1900), category: "miete" as const },
+      entnahme(4_000, 1900, 1, 6, 10),
+    ]);
+    const id = await beleg(fall);
+    const zeilen = flach(await vorschau.buchungsvorschau(id, fall));
+    // Aufwand 15,97 € minus 40,00 € Entnahme, Vorsteuer 3,03 € minus 7,60 €: beides zurück; die Entnahme steht als eigene
+    // Zeile mit 47,60 € im Soll, die Verbindlichkeit mit dem Saldo von 19,00 € im Haben
+    expect(sortiert(zeilen)).toEqual(
+      sortiert([
+        { art: "beleg", datum: "2026-11-04", account: "4210", debit: 0, credit: 2_403 },
+        { art: "beleg", datum: "2026-11-04", account: k.vorsteuer, debit: 0, credit: 457 },
+        { art: "beleg", datum: "2026-11-04", account: "1800", debit: 4_760, credit: 0 },
+        { art: "beleg", datum: "2026-11-04", account: k.verbindlichkeiten, debit: 0, credit: 1_900 },
+      ]),
+    );
     await documents.bookDocument(actor, id);
     expect(sortiert(zeilen)).toEqual(sortiert(await gebucht(id)));
   }, 30_000);
