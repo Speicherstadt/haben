@@ -906,7 +906,7 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 @keyframes seite-nach-links { to { transform: translateX(-30%); opacity: 0.6; } }
 @keyframes seite-von-links { from { transform: translateX(-30%); opacity: 0.6; } }
 
-/* Formular in Abschnitten (Kontakt, Firmendaten, Persönliche Angaben) */
+/* Formular in Abschnitten (DESIGN.md, Abschnitte im Formular) */
 .form-card { gap: 0; padding: 0; }
 .form-card-head { display: flex; flex-direction: column; gap: 8px; padding: 20px 24px 0; }
 .form-card-head p { margin: 0; }
@@ -978,9 +978,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .dauerbeleg-flaeche-rahmen > .flaeche-entfernen { position: absolute; top: 4px; right: 4px; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
-/* Leerer Platz für einen Hinweis, der angesagt wird (announceHint, VatTerritoryHint): außerhalb des Flusses, damit er keinen
-   Abstand (gap) erzeugt; im Barrierefreiheitsbaum bleibt er, sonst sagte der Screenreader den ersten Text nicht an (#3156) */
-.field-hint[aria-live]:empty { position: absolute; }
+/* Leere Live-Regionen bleiben für die erste Ansage im Barrierefreiheitsbaum. Außerhalb des Flusses erzeugen sie keinen Abstand. */
+.field > span[aria-live]:empty, .field-hint[aria-live]:empty, .field-errors[aria-live]:empty { position: absolute; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
 .field input.uppercase { text-transform: uppercase; }
 .form-footer { padding: 16px 24px; border-top: 1px solid var(--line); align-items: center; }
@@ -1108,12 +1107,12 @@ section.elster-zu { gap: 4px; }
 /* Listen mit Status (DESIGN.md › Status): Alle Zellen stehen auf der ersten Grundlinie, so liegt das Statuswort auf der
    Textzeile daneben und die Auskunft hängt darunter. Zwei Zeilen Platz sind immer reserviert, damit Zeilen mit und ohne
    Auskunft gleich hoch sind; vor der Spalte 12px mehr Luft zum Betrag. */
-:is(.invoice-cols, .invoice-cols-compact, .document-cols, .tx-cols, .asset-cols):not(.head) { align-items: first baseline; min-height: 0; padding-top: 8px; padding-bottom: 8px; }
-:is(.invoice-cols, .invoice-cols-compact, .document-cols, .tx-cols, .asset-cols):not(.head) .status { min-height: 38px; vertical-align: baseline; }
-:is(.invoice-cols, .document-cols, .tx-cols, .asset-cols) > :last-child { margin-left: 12px; }
+:is(.invoice-cols, .invoice-cols-compact, .document-cols, .tx-cols, .asset-cols, .fahrzeug-cols):not(.head) { align-items: first baseline; min-height: 0; padding-top: 8px; padding-bottom: 8px; }
+:is(.invoice-cols, .invoice-cols-compact, .document-cols, .tx-cols, .asset-cols, .fahrzeug-cols):not(.head) .status { min-height: 38px; vertical-align: baseline; }
+:is(.invoice-cols, .document-cols, .tx-cols, .asset-cols, .fahrzeug-cols) > :last-child { margin-left: 12px; }
 /* Am Handy bleibt jede Zeile zweizeilig: Wort und Auskunft nebeneinander, eine zu lange Auskunft endet mit „…“ */
 @media (max-width: 760px) {
-  :is(.invoice-cols, .document-cols, .tx-cols, .asset-cols) > :last-child { margin-left: 0; }
+  :is(.invoice-cols, .document-cols, .tx-cols, .asset-cols, .fahrzeug-cols) > :last-child { margin-left: 0; }
   :is(.invoice-cols, .document-cols):not(.head) { row-gap: 4px; }
   :is(.invoice-cols, .document-cols) > :last-child { justify-self: end; min-width: 0; }
   :is(.invoice-cols, .document-cols):not(.head) > :last-child .status { flex-direction: row; align-items: baseline; gap: 6px; min-height: 0; max-width: 100%; }
@@ -1150,7 +1149,7 @@ section.elster-zu { gap: 4px; }
 .banner-aktion { align-items: center; }
 .banner-aktion > :not(svg, .btn) { flex: 1; min-width: 0; }
 .banner-aktion > .btn { flex: none; }
-/* Negative Salden und Stände in der Farbe für Gefahr; Umsätze mit Minus bleiben schwarz (DESIGN.md, Beträge) */
+/* Negative Salden und Stände in der Farbe für Gefahr; Umsätze mit Minus bleiben schwarz (DESIGN.md, Schrift und Abstände) */
 .betrag-negativ { color: var(--danger-ink); }
 /* Aufeinanderfolgende Hinweise unter der Seitenüberschrift rücken auf 12px zusammen (die Seite hat 24px Abstand); der Link bricht nicht mitten im Namen um */
 .main > .banner + .banner { margin-top: -12px; }
@@ -1329,6 +1328,14 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .asset-cols > :is(:nth-child(3), :nth-child(4), :nth-child(6)) { display: none; }
   .asset-cols > :first-child { overflow-wrap: anywhere; hyphens: auto; }
 }
+/* Gemietete und geleaste Fahrzeuge unter den Anlagen (#3085); schmaler fallen Zeitraum, Listenpreis und Umsatzsteuer weg */
+.fahrzeug-cols { grid-template-columns: minmax(0, 2fr) 150px repeat(3, minmax(0, 1fr)) 140px; }
+.fahrzeug-liste { container: fahrzeug-liste / inline-size; }
+@container fahrzeug-liste (max-width: 760px) {
+  .fahrzeug-cols { grid-template-columns: minmax(0, 1fr) 120px 140px; }
+  .fahrzeug-cols > :is(:nth-child(2), :nth-child(3), :nth-child(5)) { display: none; }
+}
+.fahrzeug-jahre-cols { grid-template-columns: 60px repeat(2, minmax(100px, 1fr)) 100px; }
 .transfer-cols { grid-template-columns: 28px 96px minmax(0, 1.3fr) minmax(0, 1fr) 130px; padding-top: 8px; padding-bottom: 8px; }
 .row-check { width: 18px; height: 18px; accent-color: var(--accent); }
 .sepa-file-cols { grid-template-columns: 150px 110px minmax(0, 1fr) 130px auto; padding-top: 8px; padding-bottom: 8px; }
@@ -1403,6 +1410,14 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .asset-cols:not(.head) > :nth-child(8) { grid-column: 2; grid-row: 2; justify-self: end; min-width: 0; }
   .asset-cols .status { min-height: 0; }
   .asset-cols .status-detail { display: none; }
+  /* Fahrzeuge wie die Anlagen: links Name und Angaben, rechts die Entnahme und darunter das Statuswort */
+  .fahrzeug-cols { grid-template-columns: minmax(0, 1fr) 110px; }
+  .fahrzeug-cols:not(.head) { row-gap: 4px; }
+  .fahrzeug-cols:not(.head) > :nth-child(1) { grid-row: 1 / span 2; }
+  .fahrzeug-cols:not(.head) > :nth-child(6) { grid-column: 2; grid-row: 2; justify-self: end; min-width: 0; }
+  .fahrzeug-cols .status { min-height: 0; }
+  .fahrzeug-cols .status-detail { display: none; }
+  .table-row.head.fahrzeug-cols > :nth-child(6) { display: none; }
   .recurring-cols { grid-template-columns: minmax(0, 1fr) 110px; }
   /* Oben die Nummer als Link über beide Spalten (neben dem Knopf bräche sie bei 320 px um), darunter der Kunde mit dem
      Betrag rechts und „34 Tage überfällig“; unten Zuletzt samt „Frist läuft bis …“ (der Knopf sagt das nicht mehr, #2108)
@@ -2100,6 +2115,11 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
   .editor-kopf-grid:not([data-breite]) > .ek-halb, .editor-kopf-grid:not([data-breite]) > .placeholder-events > .ek-halb { grid-column: span 3; }
 }
+/* Bei einer Spalte gehört der Hinweis zur Kundenanschrift direkt unter den Kunden, vor Ansprechpartner und Datum. */
+.editor-kopf-grid[data-breite="schmal"] > #invoice-territory-hint { grid-row: 2; }
+@media (width < 570px) {
+  .editor-kopf-grid:not([data-breite]) > #invoice-territory-hint { grid-row: 2; }
+}
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .editor-karten-kopf > h2 { margin: 0; }
@@ -2657,7 +2677,7 @@ summary { cursor: pointer; min-height: 24px; }
 }
 /* Wie der feste Seitenkopf (#356): Titel oben und Knöpfe unten stehen, nur das Formular dazwischen scrollt.
    Der Dialog ist selbst die Karte; das Formular verliert ihren Rahmen, sonst stünde Karte in Karte.
-   Rand, Abstände und die stehende Knopfzeile setzt der Dialog selbst (DESIGN.md, Formular-Dialoge): Das Formular
+   Rand, Abstände und die stehende Knopfzeile setzt der Dialog selbst (DESIGN.md, Seitenkopf): Das Formular
    darin braucht keine eigene Klasse; Abschnitte (.form-section) und die letzte Knopfzeile reichen bis an den Rand. */
 .form-dialog { --dialog-footer: 73px; --dialog-pad: 24px; width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); overflow: hidden; }
 .form-dialog[open] { display: flex; flex-direction: column; }

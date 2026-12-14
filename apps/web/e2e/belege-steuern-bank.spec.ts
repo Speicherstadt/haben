@@ -818,6 +818,92 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenverzeichnis offen, in der BWA, nach dem Löschen weg (#3085)", async () => {
+  const jahr = YEAR - 1;
+  await go(`/anlagen?jahr=${jahr}`);
+  const karte = page.getByRole("region", { name: "Gemietete und geleaste Fahrzeuge" });
+  await karte.getByRole("link", { name: "Fahrzeug erfassen" }).click();
+  await page.waitForURL(/\/anlagen\/fahrzeuge\/neu$/);
+  const form = page.getByRole("region", { name: "Angaben" });
+  // Ohne Angaben: Fehler an der Bezeichnung, der Fokus steht dort
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(form.getByLabel("Bezeichnung")).toBeFocused();
+  await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription(/Trag eine Bezeichnung ein/);
+  await form.getByLabel("Bezeichnung").fill("Leasing E-Auto");
+  await form.getByLabel("Bruttolistenpreis (€)").fill("80.000,00");
+  // Der Vorschlag richtet sich nach dem Beginn des Leasings: 80.000 € liegen bis Juni 2025 über der Grenze, danach darunter
+  const satz = form.getByRole("combobox", { name: "Satz je Monat" });
+  await form.getByLabel("Leasing ab").fill("2025-06-30");
+  await expect(satz).toHaveText("0,5 % (Vorschlag)");
+  await form.getByLabel("Leasing ab").fill(`${jahr}-07-01`);
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  // Antrieb und Satz als Auswahl wie im Anlageformular (#3148): Der Vorschlag folgt dem Antrieb, die Erklärung je Satz
+  // nennt den Beginn des Leasings statt der Anschaffung, ein gewählter Satz bleibt (Review #3143)
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Leasing ab 2019: Elektroauto bis 100\.000\s€ Listenpreis$/,
+  );
+  await page.keyboard.press("Escape");
+  await pickOptionByKeyboard(satz, "1 %");
+  await expect(satz).toHaveText("1 %");
+  await expect(form).toContainText("Je Monat 800,00 € Entnahme");
+  await pickOption(satz, "0,25 % (Vorschlag)");
+  await expect(form).toContainText("Je Monat 200,00 € Entnahme, Umsatzsteuer 121,60 € auf 640,00 €");
+  // Der Listenpreis ist Pflicht wie Bezeichnung und Beginn; die Wahl der Umsatzsteuer erklärt der Hinweis, nicht ihr Name (Review #3143)
+  await expect(form.getByLabel("Bruttolistenpreis (€)")).toHaveAttribute("required", "");
+  await expect(form.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung", exact: true })).toHaveAccessibleDescription(
+    /voll ziehst; teilst du sie nach der Nutzung auf, aus/,
+  );
+  // „In Haben ab“ nur als Monatserster; leer rechnet Haben ab „Leasing ab“
+  const inHaben = form.getByLabel("In Haben ab");
+  await inHaben.fill(`${jahr}-08-15`);
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(inHaben).toBeFocused();
+  await expect(inHaben).toHaveAccessibleDescription(/ist ein Monatserster/);
+  await inHaben.fill("");
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await page.waitForURL(/\/anlagen\/fahrzeuge\/[0-9a-f-]{36}$/);
+  const fahrzeug = new URL(page.url()).pathname;
+  await expect(page.getByRole("region", { name: "Gebuchte Jahre" })).toContainText("Noch kein Jahr gebucht");
+
+  // Im Anlagenverzeichnis: sechs Monate offen, der Dialog zum Buchen nennt das Fahrzeug
+  await go(`/anlagen?jahr=${jahr}`);
+  const zeile = karte.getByRole("link", { name: /Leasing E-Auto/ });
+  await expect(zeile).toHaveAttribute("href", fahrzeug);
+  await expect(zeile).toContainText("6 Monate");
+  await expect(zeile).toContainText("1.200,00 €");
+  await expect(zeile).toContainText("729,60 €");
+  await expect(zeile).toContainText("Offen");
+  await page.getByRole("button", { name: new RegExp(`^(AfA und Privatnutzung|Privatnutzung) ${jahr} buchen$`) }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(`Die Privatnutzung ${jahr} von „Leasing E-Auto“ wird je Monat gebucht und festgeschrieben`);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  // BWA vor dem Buchen: die Privatnutzung im Juli, im Drilldown und unter „Warum?“ mit Link zum Fahrzeug
+  await go(`/auswertungen/bwa?jahr=${jahr}&zeitraum=m7&vergleich=vorjahr&zeile=sonstigeErloese`);
+  const details = page.getByRole("region", { name: /^Sonstige Erlöse · / });
+  const anteil = page.getByRole("link", { name: "Fahrzeug Leasing E-Auto · noch nicht gebucht" });
+  await expect(details.getByRole("row").filter({ has: anteil })).toContainText("200,00");
+  await expect(details.locator(anteil)).toHaveAttribute("href", fahrzeug);
+  const warum = details.getByRole("region", { name: "Warum?" });
+  await expect(warum.getByRole("link", { name: "Leasing E-Auto", exact: true })).toHaveAttribute("href", fahrzeug);
+  await ohneAxeVerstoesse(page, [fahrzeug, "/anlagen/fahrzeuge/neu"]);
+
+  // Ungebucht lässt es sich löschen; danach steht es nicht mehr in der Liste
+  await go(fahrzeug);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Fahrzeug löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+  await go(`/anlagen?jahr=${jahr}`);
+  await expect(karte.getByRole("link", { name: /Leasing E-Auto/ })).toHaveCount(0);
+});
+
 test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorschlag markiert, per Tastatur gewählt (#3148)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
