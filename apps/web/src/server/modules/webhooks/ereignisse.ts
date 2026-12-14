@@ -13,6 +13,8 @@ import { anstossen, zustellbar } from "./zustellen.ts";
 /** Merkt das Ereignis für alle zustellbaren Webhooks vor, die es abonniert haben; ohne Abonnenten schreibt es nichts. Gibt die Zahl der Zustellungen zurück */
 export async function melden(tx: Tx, type: WebhookEreignis, objectId: string): Promise<number> {
   const w = schema.webhooks;
+  // Erst die Hash-Kette, dann die Webhooks, wie beim Löschen; sonst verklemmt sich eine Aktion, die vor ihrer ersten protokollierten Zeile meldet
+  await tx.execute(sql`select haben_lock_audit_chain()`);
   const ziele = await tx
     .select({ id: w.id })
     .from(w)

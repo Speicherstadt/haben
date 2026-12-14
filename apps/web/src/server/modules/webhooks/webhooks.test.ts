@@ -254,6 +254,19 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
     expect(await loeschen).toBe(true);
   });
 
+  it("löscht einen Webhook ohne Deadlock, wenn eine Aktion meldet, bevor sie etwas Protokolliertes schreibt", async () => {
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    let loeschen: Promise<boolean> | undefined;
+    await withActor(actor, async (tx) => {
+      // Wie der Mailversand: erst melden, danach die protokollierte Zeile
+      await webhooks.melden(tx, "rechnung.festgeschrieben", objekt);
+      loeschen = webhooks.deleteWebhook(actor, webhook.id);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await tx.update(db.schema.company).set({ name: "Testfirma 2" });
+    });
+    expect(await loeschen).toBe(true);
+  });
+
   it("hält andere Webhooks nicht auf, wenn ein Empfänger langsam antwortet", async () => {
     const schnell = await empfaengerStarten();
     try {
