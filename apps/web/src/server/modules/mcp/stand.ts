@@ -40,7 +40,7 @@ export interface Stand {
   };
   belegeZuPruefen: number;
   bankumsaetzeOhneZuordnung: { konto: string; anzahl: number }[];
-  afaNochNichtGebucht: { jahr: number; anlagen: number }[];
+  afaNochNichtGebucht: { jahr: number; anlagen: number; fahrzeuge: number }[];
   einspruchsfristen: { bescheid: string; zeitraum: string; fristende: string }[];
   elsterZertifikatGueltigBis: string | null;
   /** Die nächsten fünf offenen Fristen */
@@ -93,7 +93,7 @@ export async function ladeStand(today: string): Promise<Stand> {
     },
     belegeZuPruefen,
     bankumsaetzeOhneZuordnung: accounts.map((a) => ({ konto: a.name, anzahl: a.openCount })),
-    afaNochNichtGebucht: afa.map((a) => ({ jahr: a.year, anlagen: a.count })),
+    afaNochNichtGebucht: afa.map((a) => ({ jahr: a.year, anlagen: a.count, fahrzeuge: a.vehicles })),
     einspruchsfristen: appeals.map((a) => ({
       bescheid: a.dateibezeichnung || a.datenart,
       zeitraum: a.veranlagungszeitraum,

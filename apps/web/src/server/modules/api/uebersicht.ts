@@ -43,7 +43,15 @@ export const overviewSchema = z
     unmatchedBankTransactions: z
       .array(z.object({ account: z.string(), count: z.number().int() }))
       .describe("Bankumsätze ohne Zuordnung je Konto, nur die Anzahl"),
-    pendingDepreciation: z.array(z.object({ year: z.number().int(), assets: z.number().int() })).describe("Jahre mit noch nicht gebuchter AfA"),
+    pendingDepreciation: z
+      .array(
+        z.object({
+          year: z.number().int(),
+          assets: z.number().int().describe("Anlagen mit noch nicht gebuchter AfA"),
+          vehicles: z.number().int().describe("Gemietete oder geleaste Fahrzeuge mit noch nicht gebuchter Privatnutzung"),
+        }),
+      )
+      .describe("Jahre mit noch nicht gebuchter AfA oder Privatnutzung"),
     appealDeadlines: z
       .array(z.object({ notice: z.string().describe("Bescheid"), period: z.string().describe("Veranlagungszeitraum"), deadline: isoDate }))
       .describe("Laufende Einspruchsfristen aus Bescheiden"),
@@ -109,7 +117,7 @@ async function overviewHandler(request: ApiRequest): Promise<ApiResult> {
     },
     documentsToReview: s.belegeZuPruefen,
     unmatchedBankTransactions: s.bankumsaetzeOhneZuordnung.map((k) => ({ account: k.konto, count: k.anzahl })),
-    pendingDepreciation: s.afaNochNichtGebucht.map((a) => ({ year: a.jahr, assets: a.anlagen })),
+    pendingDepreciation: s.afaNochNichtGebucht.map((a) => ({ year: a.jahr, assets: a.anlagen, vehicles: a.fahrzeuge })),
     appealDeadlines: s.einspruchsfristen.map((e) => ({ notice: e.bescheid, period: e.zeitraum, deadline: e.fristende })),
     elsterCertificateValidUntil: s.elsterZertifikatGueltigBis,
     nextDeadlines: s.naechsteFristen.map((f) => ({ date: f.datum, title: f.titel, url: url(f.pfad) })),
