@@ -763,6 +763,12 @@ test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Name
   const kasten = await januar.boundingBox();
   expect(kasten, "Kästchen ist messbar").not.toBeNull();
   expect({ breite: Math.round(kasten?.width ?? 0), hoehe: Math.round(kasten?.height ?? 0) }, "Größe des Kästchens in px").toEqual({ breite: 13, hoehe: 13 });
+  // Die Klickfläche trägt die Zeile: `.monats-haken-feld` steht auf `min-height: var(--control-h)` (40px, auf Touchgeräten
+  // 44px), damit ein Monat wie ein Eingabefeld zu treffen ist. Ohne die Zeile misst sie nur die 19px der Schrift (#3059)
+  for (const feld of await monate.locator("label").all()) {
+    await expect(feld).toHaveClass(/\bmonats-haken-feld\b/);
+    expect((await feld.boundingBox())?.height ?? 0, "Höhe der Klickzeile in px").toBeGreaterThanOrEqual(40);
+  }
 });
 
 // FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
