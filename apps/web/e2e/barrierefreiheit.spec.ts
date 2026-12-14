@@ -384,7 +384,7 @@ test("Anlagenformular: Privatnutzung mit eigener Überschrift, angehakt ohne axe
     .check();
   await expect(angaben.getByLabel("Bruttolistenpreis (€)")).toBeVisible();
   expect(await axe(page), "/anlagen/neu mit Privatnutzung").toEqual([]);
-  // Nur für die Art Fahrzeug
+  // Nur bei Fahrzeugen und Sonstigen Transportmitteln (Fahrrad, #530), nicht bei Büroausstattung
   await pickOption(art, "Büromöbel und Büroeinrichtung");
   await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
 });

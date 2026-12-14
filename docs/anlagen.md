@@ -32,7 +32,7 @@ Die Vorschläge folgen der amtlichen AfA-Tabelle. Du kannst Abschreibung und Nut
 **Sonstige Transportmittel** sind bewegliche Transportmittel, die kein Pkw oder Lkw sind, etwa Anhänger, Lastenräder, Boote oder Gabelstapler:
 
 - **Nutzungsdauer:** trägst du für das einzelne Wirtschaftsgut nach der AfA-Tabelle ein (Anhänger etwa 11 Jahre, Fahrräder 7 Jahre); die sechs Jahre für Pkw schlägt Haben hier nicht vor.
-- **Nur für die Art Fahrzeug** gibt es die Privatnutzung nach der Listenpreismethode und die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG).
+- **Nur für die Art Fahrzeug** gibt es die Privatnutzung nach der Listenpreismethode und die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG). Für Fahrräder und E-Bikes gibt es die [Umsatzsteuer auf die Privatnutzung](#private-nutzung-von-fahrrädern-und-e-bikes).
 - **Sonst wie jede Anlage:** Zugang, AfA, Abgang und Verkauf; in der Anlage AVEÜR stehen sie bei den übrigen beweglichen Wirtschaftsgütern, in der E-Bilanz unter „sonstige Transportmittel“.
 
 | Abschreibung | Wie Haben rechnet |
@@ -161,7 +161,7 @@ Aus Lexoffice und den meisten anderen Programmen kommt kein Anlagenverzeichnis �
 
 Ab dem Monat des ersten Tages in Haben schreibt Haben den Restbuchwert über die restliche Nutzungsdauer ab. Beispiel: Ein Auto für 36.000 € vom März 2024 mit sechs Jahren Nutzungsdauer hat zum 01.01.2026 noch 50 Monate. Bei einem Restbuchwert von 25.000 € sind das 6.000 € im Jahr.
 
-Voll abgeschriebene Anlagen, GWG aus Vorjahren und Computer mit einjähriger Nutzungsdauer musst du nicht übernehmen.
+Voll abgeschriebene Anlagen, GWG aus Vorjahren und Computer mit einjähriger Nutzungsdauer musst du nicht übernehmen. Ausnahme: Fährst du einen solchen [Firmenwagen](#private-nutzung-von-firmenwagen) oder ein solches [Fahrrad](#private-nutzung-von-fahrrädern-und-e-bikes) weiter privat, übernimm die Anlage mit Restbuchwert 0 €, sonst fehlt die Privatnutzung.
 
 **Wechsel unter dem Jahr:** Eine Anlage, die im Wechseljahr vor dem ersten Tag in Haben angeschafft wurde, steht samt Vorsteuer schon in der alten Buchhaltung. Buche sie nicht als Beleg, sondern übernimm sie einzeln, linear oder als GWG, mit dem Anschaffungstag als erstem Tag in Haben und den Anschaffungskosten als Restbuchwert; Haben schreibt dann ab dem Anschaffungsmonat ab. Der CSV-Import nimmt nur Anlagen vor seinem ersten Tag in Haben.
 
@@ -318,6 +318,24 @@ Die Listenpreismethode gilt auch für ein Fahrzeug, das du mietest oder least un
 
 Im [Jahresexport](exporte.md#jahresexport) liegt `anlagen/fahrzeuge.csv`.
 
+## Private Nutzung von Fahrrädern und E-Bikes
+
+Fährst du ein Fahrrad oder E-Bike des Betriebs zu mehr als 50 % betrieblich und auch privat, hakst du auf der Seite der Anlage (Art **Sonstige Transportmittel**) **Fahrrad oder E-Bike, auch privat genutzt** an. Das gilt für Räder ohne Kennzeichen-, Versicherungs- und Führerscheinpflicht ([UStAE 15.24 Abs. 1](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-24.html)); ein S-Pedelec ist ein Fahrzeug wie ein [Firmenwagen](#private-nutzung-von-firmenwagen). Wie dort fehlt das Häkchen in GmbH und UG.
+
+| Feld | Bedeutung |
+|---|---|
+| Unverbindliche Preisempfehlung | Preisempfehlung des Herstellers bei Inbetriebnahme inklusive Umsatzsteuer, nicht der Kaufpreis, auf volle 100 € abgerundet. So gilt es für Fahrräder an Arbeitnehmer (UStAE 15.24 Abs. 3 Satz 3); Haben wendet es auf dich entsprechend an. |
+| Umsatzsteuer auf die Privatnutzung | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen), samt dem Hinweis für Kleinunternehmer: aus ohne Vorsteuer beim Kauf, als Kleinunternehmer immer aus. |
+| 20 % Abschlag für Kosten ohne Vorsteuer | Vereinfachung für Kosten wie die Versicherung; du kannst sie abwählen. |
+
+- **Einkommensteuer:** Die private Nutzung bleibt außer Ansatz ([§ 6 Abs. 1 Nr. 4 Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__6.html), bis Ende 2030 nach [§ 52 Abs. 12 EStG](https://www.gesetze-im-internet.de/estg/__52.html)), also keine Entnahme und keine „Private Kfz-Nutzung“ in der EÜR.
+- **Umsatzsteuer:** Die Privatnutzung ist trotzdem eine unentgeltliche Wertabgabe. Haben rechnet sie nach der 1-%-Regelung, ein Fahrtenbuch gibt es für Fahrräder nicht (UStAE 15.24 Abs. 2): 1 % der Preisempfehlung, mit Abschlag abzüglich 20 %, darauf 19 % Umsatzsteuer. Beispiel mit 4.080 €: 32 € Bemessung und 6,08 € Umsatzsteuer im Monat, ohne Abschlag 40 € und 7,60 €.
+- **Voranmeldung und EÜR:** wie beim Firmenwagen, Kz 81 als „Privatnutzung“ und „Umsatzsteuer auf unentgeltliche Wertabgaben“.
+- **Buchung:** Mit **AfA … buchen** je Monat `1800 Privatentnahmen an 1776 Umsatzsteuer 19 %` (SKR04 2100 an 3806), auch in einem Jahr ohne AfA, etwa nach dem Ende der Abschreibung.
+- **Bis 50 % betrieblich:** Die Pauschale gilt nicht, und das Häkchen bleibt aus. Den privaten Anteil schätzt du aus den Kosten mit Vorsteuer (UStAE 15.23 Abs. 5 Satz 4 Nr. 2 und 3). Eine [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) mit Umsatzsteuer zählt in der EÜR als Einnahme, obwohl die Nutzung dort außer Ansatz bleibt: Wert, Voranmeldung und EÜR klärst du mit der Steuerberatung.
+
+Ist schon gebucht, gilt dasselbe wie beim [Firmenwagen](#private-nutzung-von-firmenwagen).
+
 ## In der EÜR
 
 Die [EÜR](auswertungen.md) bekommt je nach Bedarf die Zeilen **AfA auf bewegliche Wirtschaftsgüter**, **Sonderabschreibungen nach § 7g EStG**, **Sofortabschreibung geringwertiger Wirtschaftsgüter**, **Auflösung Sammelposten** und **Restbuchwert ausgeschiedener Anlagegüter**, bei einem [Verkauf](#verkauf) oder einer [Entnahme](#entnahme) dazu **Veräußerung oder Entnahme von Anlagevermögen**.
@@ -333,6 +351,7 @@ Im Jahresexport liegt `anlagen/anlagenverzeichnis.csv` mit Buchwert am Jahresanf
 - Lineare und degressive AfA, die Staffel für Elektrofahrzeuge, GWG und Sammelposten. Leistungs-AfA und Absetzungen für außergewöhnliche Abnutzung sind nicht verfügbar.
 - Degressive AfA nur für Anschaffungen ab 2020 in den oben genannten Zeiträumen; ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - Private Kfz-Nutzung nur nach der Listenpreismethode: kein Fahrtenbuch, keine Fahrten zwischen Wohnung und Betriebsstätte (0,03 %) und keine Kostendeckelung.
+- Privatnutzung nur für Fahrzeuge, auch gemietete oder geleaste, und für Fahrräder und E-Bikes im Anlagenverzeichnis, beim Fahrrad nur nach der 1-%-Regelung; für Anhänger, Boote und andere Transportmittel rechnet Haben keine. Ein gemietetes oder geleastes Fahrrad gehört nicht unter [Gemietete und geleaste Fahrzeuge](#gemietete-und-geleaste-fahrzeuge): Dort rechnet Haben eine Entnahme wie beim Firmenwagen, die es beim [Fahrrad](#private-nutzung-von-fahrrädern-und-e-bikes) nicht gibt.
 - Wechselst du im Monat das Fahrzeug, rechnet Haben den Monat für beide voll; anzusetzen ist nur der Listenpreis des Fahrzeugs, das du in dem Monat an mehr Tagen genutzt hast (BMF-Schreiben vom 18.11.2009, Rz. 9). Ist das Fahrzeug, das in dem Monat nicht zählt, gemietet oder geleast: Endet es, lass es im Monat davor enden; beginnt es, trag als **In Haben ab** den Ersten des folgenden Monats ein. Liegt der Monat davor in einem gebuchten Jahr oder sind beide Fahrzeuge eigene, klärst du den Monat mit der Steuerberatung.
 - Gebuchte AfA lässt sich nicht stornieren.
 - Eine Entnahme versteuert Haben immer mit 19 % und mit einem Wert für Umsatzsteuer und EÜR. Gilt für den Gegenstand der ermäßigte Satz ([§ 12 Abs. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html)) oder war nur ein später eingebauter Bestandteil mit Vorsteuer belastet (dann zählt nur dessen Restwert, UStAE 10.6 Abs. 2), klärst du die Werte mit der Steuerberatung.

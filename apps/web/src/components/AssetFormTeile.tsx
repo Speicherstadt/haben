@@ -231,11 +231,57 @@ export function AssetPrivateUse({
           {monthly && (
             <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
               Je Monat {formatEuro(monthly.withdrawal)} Entnahme
-              {monthly.vat ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %)` : ""}. Die
-              Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt
-              keine Umsatzsteuer an.
+              {monthly.vat
+                ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% des Listenpreises abzüglich 20\u00a0%)`
+                : ""}
+              . Die Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer
+              fällt keine Umsatzsteuer an.
             </p>
           )}
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Privatnutzung eines Fahrrads oder E-Bikes unter „Sonstige Transportmittel“ (#530): keine Entnahme (§ 6 Abs. 1 Nr. 4 Satz 6
+ * EStG), Umsatzsteuer nach der 1-%-Regelung (UStAE 15.24 Abs. 2); bis zur ersten AfA-Buchung, danach `AssetPrivateUseBooked`
+ */
+export function AssetBikePrivateUse({ v, set, monthly, error }: TeilProps & { monthly: ReturnType<typeof privateUseMonth> | null }) {
+  return (
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
+      <label className="checkbox">
+        <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} />
+        Fahrrad oder E-Bike, auch privat genutzt
+      </label>
+      {v.privateUsed && (
+        <div className="form-grid">
+          <Field
+            label="Unverbindliche Preisempfehlung (€)"
+            hint="Preisempfehlung des Herstellers bei Inbetriebnahme inklusive Umsatzsteuer, nicht der Kaufpreis."
+            error={error("listPrice")}
+          >
+            {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
+          </Field>
+          <div className="stack" style={{ gap: 8, alignSelf: "end" }}>
+            <label className="checkbox">
+              <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
+              Umsatzsteuer auf die Privatnutzung
+            </label>
+            <label className="checkbox">
+              <input type="checkbox" checked={v.withCostDeduction} onChange={(e) => set({ withCostDeduction: e.target.checked })} />
+              20&nbsp;% Abschlag für Kosten ohne Vorsteuer
+            </label>
+          </div>
+          <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+            Keine Entnahme für die Einkommensteuer.
+            {monthly?.vat
+              ? ` Je Monat Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% der Preisempfehlung${v.withCostDeduction ? " abzüglich 20\u00a0%" : ""}); sie kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende.`
+              : ""}{" "}
+            Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an. Nur bei mehr als 50&nbsp;% betrieblicher Nutzung und für Räder
+            ohne Kennzeichen-, Versicherungs- und Führerscheinpflicht; ein S-Pedelec ist ein Fahrzeug.
+          </p>
         </div>
       )}
     </fieldset>

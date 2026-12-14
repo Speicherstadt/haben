@@ -1,9 +1,9 @@
-import { ASSET_KINDS, type AssetKind, type AssetMethod, type AssetWithdrawal, type CarPrivateUse } from "@haben/core";
+import { ASSET_KINDS, type AssetKind, type AssetMethod, type AssetWithdrawal, type PrivateUse } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
-import { AssetBasics, AssetDepreciation, AssetDisposal, AssetPrivateUse } from "./AssetFormTeile.tsx";
+import { AssetBasics, AssetBikePrivateUse, AssetDepreciation, AssetDisposal, AssetPrivateUse } from "./AssetFormTeile.tsx";
 import { AssetPrivateUseBooked } from "./AssetPrivateUseBooked.tsx";
 import { type AssetState, assetState, readAsset } from "./asset-form-lesen.ts";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
@@ -24,7 +24,7 @@ export interface AssetFormValues {
   kost1Id: string | null;
   disposalDate: string | null;
   disposalWithdrawal: AssetWithdrawal | null;
-  privateUse: CarPrivateUse | null;
+  privateUse: PrivateUse | null;
   note: string;
 }
 
@@ -33,19 +33,22 @@ export interface AssetFormValues {
  * sonstige Transportmittel) bleibt keine Nutzungsdauer der vorigen Art stehen, etwa die sechs Jahre für Pkw; sie kommt
  * aus der AfA-Tabelle des einzelnen Wirtschaftsguts (#312)
  */
-export function kindPatch(kind: AssetKind): Partial<AssetState> {
+export function kindPatch(kind: AssetKind, from?: AssetKind): Partial<AssetState> {
   const suggested = ASSET_KINDS[kind];
   const years = suggested.method === "linear" ? { years: suggested.usefulLifeYears ? String(suggested.usefulLifeYears) : "" } : {};
-  return { kind, method: suggested.method, ...years };
+  // Pkw und Fahrrad teilen das Häkchen „privat genutzt“, meinen aber anderes (#530); auch ein Umweg über eine andere Art,
+  // etwa nach einem Fehlgriff in der Auswahl, darf es nicht mitnehmen
+  const reset = from !== undefined && from !== kind ? { privateUsed: false } : {};
+  return { kind, method: suggested.method, ...years, ...reset };
 }
 
 /**
- * Abschnitt „Privatnutzung“ nur bei Fahrzeugen außerhalb von GmbH und UG; nach der ersten Buchung (`locked`) nur, wenn
- * das Fahrzeug privat genutzt wird: Ein leeres, gesperrtes Kästchen gehört nicht ins Formular (DESIGN.md, Sprache und
- * Umfang, Regel 2). Dann steht dort die gebuchte Privatnutzung als Liste (#3161).
+ * Abschnitt „Privatnutzung“ nur bei Fahrzeugen und Sonstigen Transportmitteln (Fahrrad, #530) außerhalb von GmbH und UG;
+ * nach der ersten Buchung (`locked`) nur, wenn privat genutzt: Ein leeres, gesperrtes Kästchen gehört nicht ins Formular
+ * (DESIGN.md, Sprache und Umfang, Regel 2). Dann steht dort die gebuchte Privatnutzung als Liste (#3161).
  */
 export function privateUseShown({ kind, available, locked, used }: { kind: AssetKind; available: boolean; locked: boolean; used: boolean }): boolean {
-  return kind === "kfz" && available && (!locked || used);
+  return (kind === "kfz" || kind === "transport") && available && (!locked || used);
 }
 
 /**
@@ -80,7 +83,7 @@ export function AssetForm({
   privateUseLocked: boolean;
   /** Kleinunternehmer im letzten Monat mit Privatnutzung (laufender Monat oder Abgangsmonat): Die gebuchte Privatnutzung hat dann keine Umsatzsteuer */
   kleinunternehmer?: boolean;
-  /** Privatnutzung als Entnahme gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
+  /** Privatnutzung von Fahrzeug oder Fahrrad gibt es nur im Einzelunternehmen; in GmbH und UG ist sie Arbeitslohn */
   privateUseAvailable: boolean;
   /** AfA nach § 7 Abs. 2a EStG nur im Einzelunternehmen (elektroAvailable in @haben/core) */
   elektroOffered: boolean;
@@ -102,7 +105,7 @@ export function AssetForm({
   useFokusNachSperre(busy);
 
   function chooseKind(kind: AssetKind) {
-    set(kindPatch(kind));
+    set(kindPatch(kind, v.kind));
   }
 
   function submit(event: FormEvent) {
@@ -136,8 +139,10 @@ export function AssetForm({
             <h3 id="asset-private-use">Privatnutzung</h3>
             {privateUseLocked && initial.privateUse ? (
               <AssetPrivateUseBooked privateUse={initial.privateUse} kleinunternehmer={kleinunternehmer} />
-            ) : (
+            ) : v.kind === "kfz" ? (
               <AssetPrivateUse v={v} set={set} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
+            ) : (
+              <AssetBikePrivateUse v={v} set={set} monthly={monthly} error={error} />
             )}
           </section>
         )}

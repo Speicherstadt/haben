@@ -818,6 +818,59 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur Umsatzsteuer, keine Entnahme (#530)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("E-Bike Pendelrad");
+  const art = form.getByRole("combobox", { name: "Art", exact: true });
+  await pickOption(art, "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
+  const fahrrad = form.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" });
+  await fahrrad.check();
+  await form.getByLabel("Unverbindliche Preisempfehlung (€)").fill("4.080,00");
+  // 1 % von 4.080 € abzüglich 20 % = 32 € netto, darauf 19 %
+  const hinweis = form.getByText(/^Keine Entnahme für die Einkommensteuer/);
+  await expect(hinweis).toContainText(/Umsatzsteuer 6,08\s€ auf 32,00\s€/);
+  const abschlag = form.getByRole("checkbox", { name: /Abschlag für Kosten ohne Vorsteuer/ });
+  await abschlag.uncheck();
+  await expect(hinweis).toContainText(/Umsatzsteuer 7,60\s€ auf 40,00\s€/);
+  await abschlag.check();
+  // Beim Pkw stehen Antrieb und Satz, beim Fahrrad nicht; unter einer anderen Art gibt es das Häkchen nicht, und ein
+  // Wechsel der Art nimmt es zurück
+  await expect(form.getByLabel("Antrieb")).toHaveCount(0);
+  await pickOption(art, "Sonstige Betriebs- und Geschäftsausstattung");
+  await expect(fahrrad).toHaveCount(0);
+  await pickOption(art, "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
+  await expect(fahrrad).not.toBeChecked();
+  await fahrrad.check();
+  await expect(form.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
+  // Erst nach dem Wechsel der Art: Er leert die Nutzungsdauer (#312)
+  await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 1}-05-15`);
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("3.428,57");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("7");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("3.102,04");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+
+  // Das Formular baut sich aus den gespeicherten Werten neu auf
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" })).toBeChecked();
+  await expect(angaben.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
+  await expect(angaben.getByRole("checkbox", { name: "Umsatzsteuer auf die Privatnutzung" })).toBeChecked();
+  await expect(angaben.getByRole("checkbox", { name: /Abschlag für Kosten ohne Vorsteuer/ })).toBeChecked();
+
+  // In der Liste steht die Umsatzsteuer statt einer Entnahme
+  await go("/anlagen");
+  const zeile = page.getByRole("link").filter({ hasText: "E-Bike Pendelrad" });
+  await expect(zeile).toContainText(/Privatnutzung, Umsatzsteuer \d/);
+  // Die Anlage gehört nur diesem Test
+  await zeile.click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenverzeichnis offen, in der BWA, nach dem Löschen weg (#3085)", async () => {
   const jahr = YEAR - 1;
   await go(`/anlagen?jahr=${jahr}`);
@@ -2200,9 +2253,9 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
-// Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs; deshalb nach allen Tests mit Anlagen und Auswertungen.
-// Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht wird also nur dieses Fahrzeug.
-test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
+// Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs und des Lastenrads; deshalb nach allen Tests mit Anlagen und
+// Auswertungen. Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht werden also nur diese beiden.
+test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, auch beim Fahrrad, Speichern ändert sie nicht (#3161, #530)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Firmenwagen Elektro");
@@ -2219,11 +2272,25 @@ test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
   const anlage = new URL(page.url()).pathname;
+  // Ein Lastenrad über 10.000 €: Der breiteste Betrag neben dem längsten Namen der Liste
+  await go("/anlagen/neu");
+  await form.getByLabel("Bezeichnung").fill("Lastenrad");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
+  await form.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" }).check();
+  await form.getByLabel("Unverbindliche Preisempfehlung (€)").fill("12.345,00");
+  await form.getByLabel("Anschaffungsdatum").fill("2024-05-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("10.000,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("7");
+  await form.getByLabel("Erster Tag in Haben").fill("2025-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("9.047,62");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  const rad = new URL(page.url()).pathname;
 
   await go("/anlagen?jahr=2025");
   await page.getByRole("button", { name: "AfA 2025 buchen" }).click();
   await bestaetigen(page, "AfA buchen");
-  await expect(page.getByRole("status").filter({ hasText: "AfA 2025 für 1 Anlage gebucht." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "AfA 2025 für 2 Anlagen gebucht." })).toBeVisible();
 
   await go(anlage);
   const angaben = page.getByRole("region", { name: "Angaben" });
@@ -2241,18 +2308,23 @@ test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je
     "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).",
   );
   await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
-  // Bei 320 px bleibt jeder Wert in seiner Spalte
-  const vorher = page.viewportSize();
-  await page.setViewportSize({ width: 320, height: 720 });
-  expect(
-    await privat
-      .locator("dd")
-      .evaluateAll((dds) => dds.filter((dd) => dd.scrollWidth > dd.clientWidth + 1).map((dd) => `${dd.textContent}: ${dd.scrollWidth} > ${dd.clientWidth}`)),
-    "Werte, die bei 320 px aus ihrer Spalte ragen",
-  ).toEqual([]);
-  if (vorher) await page.setViewportSize(vorher);
-  await ohneAxeVerstoesse(page, [anlage]);
-  await kontrasteInThemes(page, [anlage]);
+  await ohneUeberlaufBei320(privat);
+
+  // Beim Fahrrad keine Entnahme; 12.300 € × 0,8 % = 98,40 € netto, darauf 19 %
+  await go(rad);
+  await expect(privat.locator("dt")).toHaveText([
+    "Unverbindliche Preisempfehlung",
+    "Abschlag für Kosten ohne Vorsteuer",
+    "Entnahme je Monat",
+    "Bemessung je Monat",
+    "Umsatzsteuer je Monat",
+  ]);
+  await expect(privat.locator("dd")).toHaveText(["12.345,00 €", "20 %", "keine", "98,40 €", "18,70 €"]);
+  await expect(privat.locator("p")).toHaveText("Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der 1-%-Regelung.");
+  await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
+  await ohneUeberlaufBei320(privat);
+  await ohneAxeVerstoesse(page, [anlage, rad]);
+  await kontrasteInThemes(page, [anlage, rad]);
 
   // Bezeichnung und Notiz bleiben änderbar; das Formular schickt die gebuchte Privatnutzung unverändert mit
   await go(anlage);
@@ -2263,6 +2335,23 @@ test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je
   await expect(page.getByRole("heading", { name: "Firmenwagen Elektro (R-AB 123)", level: 1 })).toBeVisible();
   await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
 });
+
+/**
+ * Bei 320 px bleibt jeder Wert einer Liste in seiner Spalte (`.amount` bricht nicht um) und die Liste in ihrem Abschnitt:
+ * Wird die Spalte der Werte nie schmaler als ihr breitester Betrag, ragte sonst die ganze Liste heraus
+ */
+async function ohneUeberlaufBei320(liste: Locator) {
+  const vorher = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(
+    await liste
+      .locator("dd")
+      .evaluateAll((dds) => dds.filter((dd) => dd.scrollWidth > dd.clientWidth + 1).map((dd) => `${dd.textContent}: ${dd.scrollWidth} > ${dd.clientWidth}`)),
+    "Werte, die bei 320 px aus ihrer Spalte ragen",
+  ).toEqual([]);
+  expect(await liste.locator("dl").evaluate((dl) => dl.scrollWidth - dl.clientWidth), "Liste ragt bei 320 px aus ihrem Abschnitt").toBeLessThanOrEqual(1);
+  if (vorher) await page.setViewportSize(vorher);
+}
 
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
