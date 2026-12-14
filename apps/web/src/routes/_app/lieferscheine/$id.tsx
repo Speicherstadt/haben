@@ -10,11 +10,12 @@ import {
   deliveryValues,
 } from "../../../components/DeliveryAddressFields.tsx";
 import { Icon } from "../../../components/Icon.tsx";
+import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { getDeliveryNoteDetail, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import reportStyles from "../../../styles/auswertungen.css?url";
-import { DeliveryNoteHead, DeliveryNotePdf, DraftFrame, deliveryNoteTitle, useDraftHeader } from "./-entwurf-rahmen.tsx";
+import { DeliveryNoteHead, DraftFrame, deliveryNoteTitle, useDraftHeader } from "./-entwurf-rahmen.tsx";
 import { FreeDraft } from "./-freier-entwurf.tsx";
 import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
 import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
@@ -61,7 +62,7 @@ function DeliveryNotePage() {
         }
       />
       <div className="grid-main">
-        <DeliveryNotePdf data={data} />
+        <PdfVorschau src={`/api/dokument/lieferschein/${data.id}`} title={`PDF des Lieferscheins ${data.number}`} />
         <div className="stack">
           {data.cancelled && (
             <div className="banner banner-danger" role="status">
@@ -142,7 +143,8 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
   const [addedDetails, setAddedDetails] = useState(data.lines.map((line) => line.addedDetail));
   const [delivery, setDelivery] = useState(deliveryValues(data.deliveryAddress, data.lieferanschriften));
   const parsed = quantities.map(parseQuantity);
-  const check = useSubmitCheck<FieldKey>({ ...header.errors, ...draftErrors({ lines: data.lines, parsed, addedDetails, delivery }) });
+  const errors = { ...header.errors, ...draftErrors({ lines: data.lines, parsed, addedDetails, delivery }) };
+  const check = useSubmitCheck<FieldKey>(errors);
   const draft = () => ({
     ...header.values(),
     deliveryAddress: deliveryAddressInput(delivery),
@@ -158,6 +160,8 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       header={header}
       check={check}
       save={() => save({ data: { id: data.id, draft: draft() } })}
+      // Mit einem Fehler im Formular bleibt das zuletzt gesetzte Blatt stehen
+      preview={Object.values(errors).some((error) => error !== null) ? null : draft()}
       afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id } })}
       correctionSuffix=", seine Mengen zählen dann nicht mehr als geliefert"
       deliveryAddress={

@@ -1,20 +1,26 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActionBar } from "../../../components/ActionBar.tsx";
+import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { EditorHeaderGrid } from "../../../components/EditorHeaderGrid.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
+import { RenderedSheet } from "../../../components/RenderedSheet.tsx";
 import { BillingStatus } from "../../../components/QuoteStatus.tsx";
 import { ERSTES_DATUM, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { datumFehler } from "../../../lib/use-submit-check.ts";
-import { finalizeDeliveryNoteDraft, type getDeliveryNoteDetail, removeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
+import {
+  finalizeDeliveryNoteDraft,
+  type getDeliveryNoteDetail,
+  removeDeliveryNote,
+  renderDeliveryNotePreview,
+} from "../../../server/functions/delivery-notes.ts";
 import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
 
 /*
@@ -52,8 +58,20 @@ export type DraftHeader = ReturnType<typeof useDraftHeader>;
 export const deliveryNoteTitle = (data: Detail) =>
   data.number ? `Lieferschein ${data.number}` : data.replaces ? "Lieferscheinkorrektur" : "Lieferscheinentwurf";
 
+/**
+ * Nach dem Festschreiben ersetzt die Seite den Entwurf samt Kopf; die neue Überschrift mit der Nummer nimmt dann den Fokus.
+ * Der Merker trägt die Nummer des Entwurfs über das Neuladen hinweg, damit nur dieser Lieferschein ihn liest.
+ */
+const FOCUS_TITLE_KEY = "haben-lieferschein-titel-fokus";
+
 /** Seitenkopf jedes Lieferscheins: Bezug, Titel mit Status, rechts die Aktionen */
 export function DeliveryNoteHead({ data, actions }: { data: Detail; actions?: ReactNode }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (data.status !== "final" || sessionStorage.getItem(FOCUS_TITLE_KEY) !== data.id) return;
+    sessionStorage.removeItem(FOCUS_TITLE_KEY);
+    title.current?.focus();
+  }, [data.status, data.id]);
   return (
     <div className="page-head">
       <div>
@@ -78,8 +96,7 @@ export function DeliveryNoteHead({ data, actions }: { data: Detail; actions?: Re
           )}
         </div>
         <div className="title-with-status">
-          {/* Nach dem Festschreiben ersetzt die Seite das Formular; der Fokus geht auf die Überschrift mit der neuen Nummer */}
-          <h1 id="lieferschein-titel" tabIndex={-1}>
+          <h1 ref={title} tabIndex={-1}>
             {deliveryNoteTitle(data)}
           </h1>
           <BillingStatus
@@ -94,19 +111,21 @@ export function DeliveryNoteHead({ data, actions }: { data: Detail; actions?: Re
   );
 }
 
-/** PDF des Lieferscheins; der Entwurf setzt es bei jedem Speichern neu, der Schlüssel lädt den Rahmen dann neu */
-export function DeliveryNotePdf({ data }: { data: Detail }) {
-  // Der freie Entwurf hat ohne Empfänger noch kein PDF
-  if (data.status === "draft" && data.freeChoices && !data.contactId && !data.recipient) {
+/**
+ * Blatt des Entwurfs aus dem Stand des Formulars, nicht gespeichert (#3119). Ohne Empfänger gibt es noch keins; solange ein
+ * Datum nicht stimmt, bleibt das zuletzt gesetzte stehen, statt eine Meldung zu zeigen
+ */
+function DraftSheet({ id, draft }: { id: string; draft: unknown | null }) {
+  const last = useRef(draft);
+  if (draft !== null) last.current = draft;
+  if (last.current === null) {
     return (
-      <section className="card" aria-label="PDF des Lieferscheins (Entwurf)">
-        <p className="muted" style={{ margin: 0 }}>
-          Das PDF erscheint, sobald der Entwurf mit Empfänger gespeichert ist.
-        </p>
-      </section>
+      <p className="muted" style={{ margin: 0 }}>
+        Das Blatt erscheint, sobald ein Empfänger gewählt ist.
+      </p>
     );
   }
-  return <PdfVorschau key={JSON.stringify(data)} src={`/api/dokument/lieferschein/${data.id}`} title={`PDF des Lieferscheins ${data.number ?? "(Entwurf)"}`} />;
+  return <RenderedSheet label="Vorschau des Lieferscheins" render={renderDeliveryNotePreview} input={{ id, draft: last.current }} revision={null} />;
 }
 
 type Check<K extends string> = {
@@ -123,6 +142,8 @@ export function DraftFrame<K extends string>(props: {
   finalizeOnly?: readonly K[];
   /** Speichert den ganzen Entwurf, auch vor dem Festschreiben */
   save: () => Promise<unknown>;
+  /** Stand für die Vorschau wie beim Speichern, nur was sich setzen lässt; null ohne Empfänger */
+  preview: unknown | null;
   /** Wohin es nach dem Löschen geht */
   afterDelete: () => Promise<unknown>;
   /** Empfänger vor Datum und Lieferdatum, als Felder im Raster der Karte */
@@ -142,6 +163,8 @@ export function DraftFrame<K extends string>(props: {
   const { busy, notice, run } = useAction();
   useFokusNachSperre(busy);
   const [confirm, setConfirm] = useState<"delete" | "finalize" | null>(null);
+  const preview = useDocumentPreview();
+  const datesValid = !header.errors.issueDate && !header.errors.deliveryDate;
 
   const onSave = () =>
     check.check(props.finalizeOnly) &&
@@ -154,8 +177,8 @@ export function DraftFrame<K extends string>(props: {
       setConfirm(null);
       await props.save();
       await finalize({ data: data.id });
+      sessionStorage.setItem(FOCUS_TITLE_KEY, data.id);
       await router.invalidate();
-      document.getElementById("lieferschein-titel")?.focus();
     });
   const onDelete = () =>
     run(async () => {
@@ -189,6 +212,7 @@ export function DraftFrame<K extends string>(props: {
         data={data}
         actions={
           <>
+            <PreviewButton preview={preview} />
             {saveButton}
             {finalizeButton}
             <MoreActionsMenu items={menu} />
@@ -198,7 +222,7 @@ export function DraftFrame<K extends string>(props: {
       <span id={FINALIZE_HINT_ID} className="visually-hidden">
         {FINALIZE_HINT}
       </span>
-      <div className="grid-main">
+      <PreviewLayout preview={preview} label="Vorschau" caption="PDF" sheet={<DraftSheet id={data.id} draft={datesValid ? props.preview : null} />}>
         <form
           id={FORM_ID}
           ref={check.form}
@@ -239,8 +263,7 @@ export function DraftFrame<K extends string>(props: {
             </section>
           </fieldset>
         </form>
-        <DeliveryNotePdf data={data} />
-      </div>
+      </PreviewLayout>
       <ConfirmDialog
         open={confirm === "finalize"}
         title="Lieferschein festschreiben?"
@@ -264,6 +287,7 @@ export function DraftFrame<K extends string>(props: {
       {/* Am Handy: ⋯ links wie am Beleg, die Hauptaktion rechts */}
       <ActionBar>
         <MoreActionsMenu items={menu} />
+        <ActionBarPreviewButton preview={preview} />
         {saveButton}
         {finalizeButton}
       </ActionBar>

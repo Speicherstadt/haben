@@ -101,6 +101,10 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
   const form = useFreeDraft(data, choices);
   const check = useSubmitCheck<string>(form.errors);
   const recipientName = form.kind === "eingetippt" ? form.address.name : (form.contact?.name ?? "");
+  // Die Vorschau setzt nur fertige Positionen; ohne Empfänger oder mit einem anderen Fehler bleibt das letzte Blatt stehen
+  const draft = form.draft();
+  const blocked = Object.entries(form.errors).some(([key, error]) => error !== null && !/^[bm]\d+$/.test(key));
+  const preview = blocked ? null : { ...draft, lines: draft.lines.filter((line) => line.description && line.quantity > 0) };
   return (
     <DraftFrame
       data={data}
@@ -109,6 +113,7 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       // Speichern geht ohne Kunden; erst das Festschreiben braucht ihn
       finalizeOnly={["contact", "art"]}
       save={() => save({ data: { id: data.id, draft: form.draft() } })}
+      preview={preview}
       afterDelete={() => navigate({ to: "/lieferscheine" })}
       recipient={<Recipient form={form} needsContact={choices.recipientNeedsContact} error={(key) => check.error(key)} />}
       deliveryAddress={
@@ -126,9 +131,8 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
       finalizeFacts={[
         { label: form.kind === "eingetippt" ? "Empfänger" : "Kunde", value: recipientName },
         { label: "Lieferdatum", value: formatDate(form.header.deliveryDate) },
-        ...form
-          .draft()
-          .lines.filter((line) => line.quantity > 0)
+        ...draft.lines
+          .filter((line) => line.quantity > 0)
           .map((line, i) => ({ label: `${i + 1}. ${line.description}`, value: formatQuantityWithUnit(line.quantity, line.unit) })),
       ]}
       finalizeText={data.replaces && `Er ersetzt Lieferschein ${data.replaces.number}.`}

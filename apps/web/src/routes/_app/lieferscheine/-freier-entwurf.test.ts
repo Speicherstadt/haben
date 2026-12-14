@@ -10,6 +10,7 @@ vi.mock("../../../server/functions/delivery-notes.ts", () => ({
   saveFreeDeliveryNote: vi.fn(),
   removeDeliveryNote: vi.fn(),
   finalizeDeliveryNoteDraft: vi.fn(),
+  renderDeliveryNotePreview: vi.fn(),
 }));
 vi.mock("../../../components/EditContactDialog.tsx", () => ({ EditContactDialog: () => null }));
 vi.mock("../../../components/NewContactDialog.tsx", () => ({ NewContactDialog: () => null }));

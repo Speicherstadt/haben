@@ -12,6 +12,8 @@ import {
   deliveryNoteCount,
   deliveryNoteDraftSchema,
   deliveryNoteNumberNeedsCustomer,
+  deliveryNotePreview,
+  deliveryNotePreviewSchema,
   finalizeDeliveryNote,
   freeDeliveryNoteDraftSchema,
   getDeliveryNote,
@@ -112,6 +114,12 @@ export const removeDeliveryNote = createServerFn({ method: "POST" })
     await deleteDeliveryNoteDraft(context.user.id, data);
     return { ok: true };
   });
+
+/** Blatt aus dem ungespeicherten Entwurf für die Vorschau neben dem Formular (#3119) */
+export const renderDeliveryNotePreview = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(deliveryNotePreviewSchema)
+  .handler(({ data }) => deliveryNotePreview(data));
 
 export const finalizeDeliveryNoteDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

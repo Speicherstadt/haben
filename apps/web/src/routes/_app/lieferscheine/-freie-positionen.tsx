@@ -8,7 +8,7 @@ import { AddLineButton, ItemNumberField, LineNameField, QuantityUnitField } from
 import { LineActions, LineHeader } from "../../../components/LineHeader.tsx";
 import { lineLayoutActions } from "../../../components/LineLayout.tsx";
 import { LineRows } from "../../../components/LineRows.tsx";
-import { bezeichnungFehler, mengeFehler } from "../../../lib/editor-lines.ts";
+import { bezeichnungFehler, mengeFehler, newLineKey } from "../../../lib/editor-lines.ts";
 
 /*
  * Positionen des freien Lieferscheins (#390) mit den Bausteinen des Rechnungseditors (#3119, DESIGN.md, Positionen im
@@ -33,8 +33,6 @@ export interface FreeLine {
   subtotalFromInvoice: boolean;
 }
 
-let lastKey = 0;
-
 export const freeLine = (line?: {
   description?: string;
   detail?: string;
@@ -44,7 +42,7 @@ export const freeLine = (line?: {
   heading?: string;
   subtotalAfter?: boolean;
 }): FreeLine => ({
-  key: ++lastKey,
+  key: newLineKey(),
   description: line?.description ?? "",
   detail: line?.detail ?? "",
   itemNumber: line?.itemNumber ?? "",

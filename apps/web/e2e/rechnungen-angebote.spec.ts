@@ -349,7 +349,10 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   await page.getByRole("button", { name: "Neuer Lieferschein" }).click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
-  await expect(page.getByText("Das PDF erscheint, sobald der Entwurf mit Empfänger gespeichert ist.")).toBeVisible();
+  // Die Vorschau setzt das Blatt erst mit Empfänger (#3119)
+  await page.locator(".page-head").getByRole("button", { name: "Vorschau", exact: true }).click();
+  await expect(page.getByText("Das Blatt erscheint, sobald ein Empfänger gewählt ist.").filter({ visible: true }).first()).toBeVisible();
+  if (await page.getByRole("dialog").isVisible()) await page.keyboard.press("Escape");
   // Ohne Kunden kein Festschreiben; die Rückfrage öffnet sich nicht
   await bezeichnungUndMenge(entwurf, "Messgerät MX-200 (Leihgerät)", "1");
   await page.getByRole("button", { name: "Festschreiben" }).click();
@@ -560,13 +563,24 @@ test("Freier Lieferschein: Positionen mit Griff und Tastatur verschieben, Übers
   await page.getByRole("button", { name: "Neuer Lieferschein" }).first().click();
   await page.waitForURL(/lieferscheine\/[0-9a-f-]{36}$/);
   const entwurf = page.getByRole("form", { name: "Lieferscheinentwurf" });
-  await kundeWaehlen(page, "Bodenseewerft Bregenz GmbH · Bregenz");
+  await entwurf.getByRole("radio", { name: "Empfänger ohne Kontakt" }).check();
+  await entwurf.getByLabel("Empfänger", { exact: true }).fill("Segelschule Kiel");
+  await entwurf.getByLabel("Straße und Hausnummer").fill("Hafenweg 2");
+  await entwurf.getByLabel("PLZ", { exact: true }).fill("24103");
+  await entwurf.getByLabel("Ort", { exact: true }).fill("Kiel");
   await bezeichnungUndMenge(entwurf, "Rettungsinsel", "1");
   await entwurf.getByRole("button", { name: "Position hinzufügen" }).click();
   await entwurf.getByRole("combobox", { name: "Bezeichnung Position 2" }).fill("Schwimmwesten");
   const reihenfolge = () =>
     entwurf.locator("[data-line-key] input[aria-label^='Bezeichnung Position']").evaluateAll((felder) => felder.map((f) => (f as HTMLInputElement).value));
   expect(await reihenfolge()).toEqual(["Rettungsinsel", "Schwimmwesten"]);
+
+  // Vorschau wie in der Rechnung: das Blatt aus dem ungespeicherten Formular, angeheftet oder als Überblendung
+  await page.locator(".page-head").getByRole("button", { name: "Vorschau", exact: true }).click();
+  const blatt = page.getByLabel("Vorschau des Lieferscheins").filter({ visible: true }).first();
+  await expect(blatt).toContainText("Segelschule Kiel", { timeout: 30_000 });
+  await expect(blatt).toContainText("Schwimmwesten");
+  if (await page.getByRole("dialog").isVisible()) await page.keyboard.press("Escape");
 
   // Ohne Maus: Enter am Griff öffnet „Nach oben“/„Nach unten“, der Fokus bleibt danach am Griff (DESIGN.md, Griff zum Verschieben)
   const griff = entwurf.getByRole("button", { name: "Position 2 verschieben" });
