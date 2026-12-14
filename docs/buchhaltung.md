@@ -43,14 +43,15 @@ Haben hält außerdem fest, welche Version von Haben und PostgreSQL wann im Eins
 Die Sperren verhindern Versehen. Wer die Datenbank direkt ändern kann (Betreiber, Wiederherstellung eines Backups), kommt an ihnen vorbei. Damit das auffällt:
 
 - **Hash-Kette:** Jeder Eintrag im Änderungsprotokoll trägt eine lückenlose Nummer und den Hash seines Vorgängers. Wird ein Eintrag geändert oder gelöscht, bricht die Kette.
-- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung und jede gebuchte Anlage einen Hash über ihre Daten. Zeilen in Kassenbuch, Zuordnungen, Pauschalen und AfA bekommen ihn schon beim Anlegen.
+- **Siegel:** Beim Festschreiben bekommt jede Buchung, Rechnung (samt PDF und Anhängen), jeder Beleg, jede Voranmeldung, jedes Angebot, jede Lohnabrechnung und jede gebuchte Anlage ein Siegel: Haben hält ihre Daten als Dokument fest und den Hash darüber. Zeilen in Kassenbuch, Zuordnungen, Pauschalen und AfA bekommen es schon beim Anlegen. Siegel aus Versionen vor dem Dokument behalten ihren Hash; das Update legte zu jedem den Text ab, über den er ging, und vermerkte das im Protokoll.
 - **Dateien:** Belege und andere Dateien liegen unter ihrem Hash im Dateisystem ([Dateiablage](architektur.md#dateiablage)). Einmal am Tag liest Haben jede Datei und vergleicht sie mit ihrem Hash. Nach den GoBD genügt die Ablage im Dateisystem der Unveränderbarkeit nur mit zusätzlichen Maßnahmen (BMF-Schreiben vom 28.11.2019, Rz. 110); die Prüfung macht eine gelöschte oder veränderte Datei sichtbar, zurück holt sie nur ein [Backup](installation-backup.md).
 - **Bestand:** Für die Zeit vor dem Update, mit dem Haben Kette und Siegel einführte, bezeugt die Kette nichts; ein Eintrag im Protokoll weist darauf hin.
 
 **Prüfen** unter **Einstellungen › Prüfung und Betrieb › Änderungsprotokoll prüfen**: „Kette prüfen“ rechnet jeden Hash und jedes Siegel nach und meldet:
 
 - geänderte, gelöschte oder fehlende Einträge im Änderungsprotokoll,
-- gelöschte oder veränderte festgeschriebene Datensätze und aufgehobene Festschreibungen,
+- gelöschte festgeschriebene Datensätze, aufgehobene Festschreibungen und Siegel, deren Dokument verändert wurde („Inhalt passt nicht zum Siegel“) oder fehlt, samt PDF, auf das es verweist,
+- festgeschriebene Datensätze, deren Daten nicht mehr zu ihrem versiegelten Dokument passen („Tabellen weichen vom Dokument ab“): Das Siegel ist dann heil, geändert wurden die Daten, aus denen Haben liest,
 - Zeilen, die nur angehängt werden dürfen, aber fehlen oder von ihrem Eintrag im Protokoll abweichen,
 - abgeschaltete, fehlende oder veränderte Sperren und Datenbankobjekte, die sie umgehen könnten,
 - den letzten Lauf der Dateiprüfung mit jeder fehlenden, veränderten oder nicht lesbaren Datei; „Dateien prüfen“ liest alle Dateien sofort, was bei vielen Belegen dauern kann.
@@ -416,7 +417,7 @@ Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchun
 
 Eine Zeile hat ein Konto mit vier Ziffern und einen Betrag im Soll oder im Haben, bis zu 20 Zeilen je Buchung; Soll und Haben müssen gleich sein. Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“.
 
-Im Einzelunternehmen und in der GbR steht neben einem Erfolgskonto nur ein Privatkonto, etwa eine Ausgabe ohne Beleg, privat bezahlt (Aufwand an Privateinlagen). Jedes Erfolgskonto braucht eine Zeile der Anlage EÜR; Zahlungen gehen über Bank oder Kasse. In der GbR fragt das Formular bei einer Zeile auf einem Privatkonto nach dem **Gesellschafter**; die Buchung zählt dann bei seinen [Einlagen und Entnahmen](gbr-kapitalkonten.md), ein Storno ebenso.
+In EÜR-Jahren des Einzelunternehmens und in der GbR steht neben einem Erfolgskonto nur ein Privatkonto, etwa eine Ausgabe ohne Beleg, privat bezahlt (Aufwand an Privateinlagen). Jedes Erfolgskonto braucht eine Zeile der Anlage EÜR; Zahlungen gehen über Bank oder Kasse. In der GbR fragt das Formular bei einer Zeile auf einem Privatkonto nach dem **Gesellschafter**; die Buchung zählt dann bei seinen [Einlagen und Entnahmen](gbr-kapitalkonten.md), ein Storno ebenso.
 
 **Mit Steuerschlüssel (freie Buchung).** Eine Zeile kann einen Steuerschlüssel tragen, wie bei DATEV ([Entwurfsentscheidungen](architektur.md#entwurfsentscheidungen)):
 
@@ -463,12 +464,12 @@ Unter **Konten** stehen oben Kacheln:
 - Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen.
 - Erlöse minus Aufwand im Zeitraum.
 
-Im Einzelunternehmen rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn ohne Vortrag aus dem Vorjahr: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. In einer GmbH oder UG enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
+In EÜR-Jahren des Einzelunternehmens rechnen Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer ab Jahresbeginn ohne Vortrag aus dem Vorjahr: Forderungen und Verbindlichkeiten heißen nach ihrem Konto, etwa „Forderungen (1400)“ im SKR03 oder „Verbindlichkeiten (3300)“ im SKR04. Ist das laufende Jahr gewählt und weicht der Saldo von den [offenen Posten](auswertungen.md#offene-posten) ab, nennt die Kachel deren Betrag von heute, mit Link dorthin. Bei Bilanzierung enthalten Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer den [Saldenvortrag](gmbh-abschluss.md#saldenvortrag-und-eröffnung-gmbh-und-ug); Forderungen und Verbindlichkeiten heißen dort „Offene Forderungen“ und „Offene Verbindlichkeiten“, wie die offenen Posten.
 
 Darunter steht die **Saldenliste**: jedes bebuchte Konto des Jahres, Quartals oder Monats mit Soll, Haben und Saldo. ‹ und › im Kopf blättern um den gewählten Zeitraum, auch über den Jahreswechsel, ebenso im Kontenblatt.
 
 - **Gruppierung:** Die Konten stehen nach Kontenklasse, also nach der ersten Ziffer der Kontonummer. Im SKR03 sind das etwa 1 Finanz- und Privatkonten, 4 Betriebliche Aufwendungen und 8 Erlöskonten. Jede Klasse hat eine Zwischensumme und lässt sich einklappen.
-- **Eröffnung:** Sie ist der Saldo ab Jahresbeginn bis zum Beginn des gewählten Zeitraums, in einer GmbH oder UG dazu der Saldenvortrag aus den Vorjahren und die Eröffnungsbuchungen. Die Spalte erscheint nur, wenn es einen solchen Betrag gibt.
+- **Eröffnung:** Sie ist der Saldo ab Jahresbeginn bis zum Beginn des gewählten Zeitraums, bei Bilanzierung dazu der Saldenvortrag aus den Vorjahren und die Eröffnungsbuchungen. Die Spalte erscheint nur, wenn es einen solchen Betrag gibt.
 - **Generalumkehr:** Eine Gegenbuchung zieht den Betrag auf der ursprünglichen Seite ab. Fallen Buchung und Storno in denselben Monat, heben sich ihre Umsätze auf. Bei einem späteren Storno steht der Abzug im Stornomonat. So rechnen auch die Verkehrszahlen ab Jahresbeginn in der CSV.
 - **Salden in Alltagssprache:** Erlöse und Aufwand stehen als positiver Betrag. Bei Bestandskonten wie Bank, Forderungen oder Steuern steht dazu „Guthaben“ oder „Schuld“. Die Buchhaltungsseite, S für Soll und H für Haben, steht klein daneben.
 - **Summe:** Soll und Haben sind in der Summe immer gleich, sonst wäre eine Buchung nicht ausgeglichen.
@@ -483,7 +484,7 @@ Ein Klick auf ein Konto öffnet das **Kontenblatt**. Es zeigt:
 
 Beides gibt es über „CSV“ als Datei, im selben Format wie die übrigen Exporte (Semikolon, Dezimalkomma, UTF-8 mit BOM), etwa für die Steuerberatung oder zum Abgleich mit Lexoffice.
 
-Die CSV der Saldenliste ist zugleich die **Summen- und Saldenliste**: Nach Konto, Bezeichnung, Kontenklasse, Eröffnung, Soll und Haben im Zeitraum, Saldo und S/H folgen der EB-Wert (Saldenvortrag und Eröffnungsbuchungen, nur in GmbH und UG) und die Verkehrszahlen ab Jahresbeginn bis zum Ende des Zeitraums (Soll kumuliert, Haben kumuliert), ohne den EB-Wert.
+Die CSV der Saldenliste ist zugleich die **Summen- und Saldenliste**: Nach Konto, Bezeichnung, Kontenklasse, Eröffnung, Soll und Haben im Zeitraum, Saldo und S/H folgen der EB-Wert (Saldenvortrag und Eröffnungsbuchungen, nur bei Bilanzierung) und die Verkehrszahlen ab Jahresbeginn bis zum Ende des Zeitraums (Soll kumuliert, Haben kumuliert), ohne den EB-Wert.
 
 Dasselbe Journal steht im [Jahresexport](exporte.md#jahresexport) als `buchungen/journal.csv`, eine Zeile je Buchungszeile, mit Buchungs-ID, Quelle, Kontenrahmen und Verweis auf die Ursprungsbuchung bei Gegenbuchungen.
 

@@ -1,11 +1,11 @@
-import { bwaZeitraum, currentYear } from "@haben/core";
+import { bwaZeitraum, currentYear, gewinnermittlungImJahr } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { versteuerungForYear } from "../modules/stammdaten/index.ts";
+import { versteuerungForYear, loadCompany } from "../modules/stammdaten/index.ts";
 import { readMiddleware } from "../middleware.ts";
-import { euerForYear, gesamtumsatzForYear, kostenstellenBericht, openPositions, reportYears } from "../modules/auswertungen/index.ts";
+import { euerForYear, gesamtumsatzForYear, kostenstellenBericht, kundenBericht, openPositions, reportYears } from "../modules/auswertungen/index.ts";
 import { today } from "../today.ts";
-import { yearSchema } from "./schemas.ts";
+import { yearSchema, zeitraumSchema } from "./schemas.ts";
 
 /** EÜR, Monatswerte und offene Posten für die Seite „Auswertungen“ */
 export const getReports = createServerFn({ method: "GET" })
@@ -25,7 +25,17 @@ export const getReports = createServerFn({ method: "GET" })
       versteuerungForYear(data.year),
       data.year >= 2025 ? gesamtumsatzForYear(data.year) : null,
     ]);
-    return { euer, open, years, today: now, stand, stichtag: abschluss ? data.stichtag! : null, versteuerung, gesamtumsatz };
+    return {
+      euer,
+      open,
+      years,
+      today: now,
+      stand,
+      stichtag: abschluss ? data.stichtag! : null,
+      versteuerung,
+      gesamtumsatz,
+      gewinnermittlung: gewinnermittlungImJahr(await loadCompany(), data.year),
+    };
   });
 
 export const getKostenstellenBericht = createServerFn({ method: "GET" })
@@ -42,3 +52,9 @@ export const getKostenstellenBericht = createServerFn({ method: "GET" })
     const zeitraum = data.monat ? bwaZeitraum("monat", data.year, data.monat) : bwaZeitraum("jahr", data.year);
     return kostenstellenBericht({ ...zeitraum, kostenstelle: data.kost, seite: data.seite });
   });
+
+/** Rangliste, Abhängigkeit und Zahlungsdauer je Kunde für „Auswertungen › Kunden“ */
+export const getKundenBericht = createServerFn({ method: "GET" })
+  .middleware([readMiddleware])
+  .validator(z.object({ zeitraum: zeitraumSchema }))
+  .handler(({ data }) => kundenBericht(data.zeitraum, today()));

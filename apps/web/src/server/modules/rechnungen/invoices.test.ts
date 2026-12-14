@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 
@@ -123,8 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen (Postgres)", () => {
     const final = await invoices.finalizeInvoice(actor, created.id, kleinunternehmerStand);
     expect(final.xml).toContain("Bestellnummer 4500123456");
     expect(final.xml!.indexOf("Bestellnummer 4500123456")).toBeLessThan(final.xml!.indexOf("Vielen Dank."));
-    const [seal] = await sql`select columns from seals where table_name = 'invoices' and row_id = ${final.id}`;
-    expect(seal!.columns.invoices).toContain("intro");
+    expect(await siegelDokument(sql, "invoices", final.id)).toHaveProperty("intro");
     await expect(sql`update invoices set intro = 'geändert' where id = ${final.id}`).rejects.toThrow(/festgeschrieben/);
     // Ohne Einleitung bleibt das Feld leer
     expect((await invoices.createDraft(actor, draft())).intro).toBe("");
