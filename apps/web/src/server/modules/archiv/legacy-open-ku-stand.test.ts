@@ -134,6 +134,9 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     return { vorsteuer: zeile("vorsteuer"), buero: zeile("ausgabe:buero"), gewinn: zeilen.gewinn, ...doc };
   }
 
+  const BERICHTIGEN =
+    "Aus Lexoffice übernommen; die Vorsteuer ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.";
+
   const OHNE_ABZUG = { vorsteuer: 0, buero: 11_900, gewinn: -11_900, abzug: false, anteil: 0 };
   const VOLLER_ABZUG = { vorsteuer: 1_900, buero: 10_000, gewinn: -11_900, abzug: true, anteil: 10_000 };
 
@@ -160,6 +163,9 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
       const id = await beleg({ number: "J-1", date: "2026-01-15", serviceFrom: "2025-12-01", serviceTo: "2025-12-31" });
       await bezahlt(id, "30.01.26");
       expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+      // Das alte Programm hat sie nach dem Belegdatum als Regelbesteuerter angemeldet
+      const [doc] = await sql`select note from documents where id = ${id}`;
+      expect(doc!.note).toBe(BERICHTIGEN);
     });
 
     // Eine sonstige Leistung über einen Zeitraum ist mit seinem Ende ausgeführt (UStAE 13.1 Abs. 3 Satz 2)
@@ -194,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
     const [doc] = await sql`select note from documents where id = ${id}`;
     expect(doc!.note).toBe(
-      "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung davor für den Monat der Zahlung.",
+      "Aus Lexoffice übernommen; die Vorsteuer ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung nach dem Wechsel, aber vor der Leistung, für den Monat der Zahlung.",
     );
   });
 
@@ -205,9 +211,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     await bezahlt(id, "20.02.26");
     expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
     const [doc] = await sql`select note from documents where id = ${id}`;
-    expect(doc!.note).toBe(
-      "Aus Lexoffice übernommen; die Vorsteuer ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.",
-    );
+    expect(doc!.note).toBe(BERICHTIGEN);
   });
 
   // Ohne ausgewiesene Steuer (0 %, etwa eine Versicherung) gibt es nichts nachzutragen (§ 15 Abs. 1 Satz 1 Nr. 1 UStG)

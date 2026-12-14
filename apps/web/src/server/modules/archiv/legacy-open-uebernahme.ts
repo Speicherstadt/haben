@@ -217,7 +217,7 @@ function documentNote(voucher: LegacyVoucher, meldung: VorsteuerMeldung): string
   if (meldung === "berichtigen") {
     return `${uebernommen}; ${steuer} ist dort angemeldet (Regelbesteuerung am Belegdatum), am Tag der Leistung warst du aber Kleinunternehmer: nimm sie mit einer berichtigten Voranmeldung zurück.`;
   }
-  return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung davor für den Monat der Zahlung.`;
+  return `${uebernommen}; ${steuer} ist dort nicht angemeldet (Kleinunternehmer am Belegdatum), trage sie für den Monat der Leistung nach, bei Zahlung nach dem Wechsel, aber vor der Leistung, für den Monat der Zahlung.`;
 }
 
 type VorsteuerMeldung = "angemeldet" | "nachtragen" | "berichtigen" | "keine";
@@ -230,9 +230,10 @@ const ausgewiesen = (vorsteuer: Vorsteuer) => vorsteuer.wirksameBetraege.some((a
 /**
  * Was das Altprogramm von der Vorsteuer gemeldet hat, verglichen mit dem, was Haben abzieht: Das Altprogramm nahm den
  * Kleinunternehmer-Stand am Belegdatum, Haben den am Tag der Leistung (#3124). Liegt dazwischen der Wechsel zur
- * Regelbesteuerung, fehlt die Vorsteuer dort; abziehbar ist sie im Monat der Leistung, bei Zahlung davor im Monat der Zahlung
- * (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1, 15.3 Abs. 1 Satz 2 UStAE). Liegt dazwischen der Wechsel zum Kleinunternehmer, ist sie dort
- * angemeldet, aber nicht abziehbar (`vorsteuerDerUebernahme`).
+ * Regelbesteuerung, fehlt die Vorsteuer dort; abziehbar ist sie im Monat der Leistung, bei Zahlung nach dem Wechsel, aber vor
+ * der Leistung, im Monat der Zahlung (Abschn. 15.1 Abs. 5 Satz 1 Nr. 1, 15.3 Abs. 1 Satz 2 UStAE); für eine Zahlung vor dem
+ * Wechsel gilt nur § 15a UStG (Abschn. 15.3 Abs. 2 UStAE). War die Firma am Belegdatum regelbesteuert und am Tag der Leistung
+ * Kleinunternehmer, in welcher Richtung auch immer, ist sie dort angemeldet, aber nicht abziehbar (`vorsteuerDerUebernahme`).
  */
 function vorsteuerMeldung(amBelegdatum: Vorsteuer, amLeistungstag: Vorsteuer): VorsteuerMeldung {
   if (amLeistungstag.vorsteuerAbzug) {
