@@ -23,7 +23,8 @@ import { assertDraftVersion } from "./draft-version.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { loadReplacement, normalReplacementId, replacementPerformanceDate, replacementProblem } from "./invoice-replacement.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
-import { exemptRule, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
+import { documentReference, procedureColumns } from "./invoice-finalize-columns.ts";
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { directDebitFor, directDebitIssues } from "./lastschrift.ts";
@@ -211,25 +212,6 @@ export async function finalizeInvoice(
   version?: string,
 ): Promise<Invoice> {
   return withActor(actor, (tx) => finalizeDraft(tx, id, umsatzStand, bestaetigt, version));
-}
-
-/**
- * Verfahrensspalten beim Festschreiben. Ab #853 mindern Storno und Korrektur bereits Vereinnahmtes erst mit der
- * Rückzahlung; der Trigger invoices_reduction_rule verlangt das Kennzeichen. Ab #1312 zählen Rechnungen über § 4 und
- * Ausfuhr in Kz 48 bzw. 43 im Zeitraum der Leistung (Trigger invoices_exempt_rule).
- */
-function procedureColumns(invoice: Invoice) {
-  return {
-    advanceType: invoice.advanceType,
-    advanceAccounting: invoice.advanceAccounting,
-    replacesInvoiceId: invoice.replacesInvoiceId,
-    reductionRule: invoice.kind === "rechnung" ? null : ("rueckgewaehr" as const),
-    exemptRule: exemptRule(invoice),
-  };
-}
-
-function documentReference(invoice: Pick<Invoice, "number" | "issueDate"> | null | undefined) {
-  return invoice?.number ? { number: invoice.number, issueDate: invoice.issueDate } : null;
 }
 
 /** Festschreiben in einer laufenden Transaktion; prüft dort, was finalizeIssues meldet */

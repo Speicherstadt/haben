@@ -22,6 +22,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   const id = initialId ?? neuerEntwurf;
   /** Stand des Entwurfs, den das Formular zeigt: beim Öffnen geladen, danach von jedem Speichern hier (draft-version.ts) */
   const shownVersion = useRef(props.version ?? null);
+  const anhangLaeuft = useRef<Promise<unknown> | null>(null);
   const router = useRouter();
   /**
    * Neu laden und warten, bis der neue Stand angezeigt wird. Ohne `sync` endet invalidate schon mit den alten Daten und
@@ -52,7 +53,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
   // Die Felder sind gesperrt, solange `busy` gilt (InvoiceEditor); nach einem Fehler steht der Fokus wieder im Feld
   useFokusNachSperre(busy);
   const [confirming, setConfirming] = useState(false);
-  const [umsatzwarnung, setUmsatzwarnung] = useState<({ id: string } & UmsatzgrenzeBestaetigung) | null>(null);
+  const [umsatzwarnung, setUmsatzwarnung] = useState<({ id: string; version: string } & UmsatzgrenzeBestaetigung) | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   function touch<T>(setter: (value: T) => void) {
@@ -96,6 +97,7 @@ export function useInvoiceEditorState(props: InvoiceEditorProps) {
     id,
     initialId,
     shownVersion,
+    anhangLaeuft,
     reload,
     quote,
     editable,

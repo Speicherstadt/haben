@@ -43,15 +43,15 @@ export async function draftVersion(q: Db | Tx, kind: DraftKind, id: string): Pro
  * Inhalt eines Entwurfs mit dem Stand, zu dem er passt: Ist der Stand vor und nach dem Lesen derselbe, hat dazwischen
  * niemand geschrieben; sonst wird neu gelesen. Nach drei Versuchen gilt der Stand von davor, das Festschreiben bricht dann ab.
  */
-export async function withDraftVersion<T>(kind: DraftKind, id: string, read: () => Promise<T>): Promise<{ version: string | null; result: T }> {
-  for (let attempt = 1; ; attempt++) {
-    const version = await draftVersion(db, kind, id);
-    const result = await read();
-    if (attempt === 3 || (await draftVersion(db, kind, id)) === version) return { version, result };
-  }
+export async function withDraftVersion<T>(kind: DraftKind, id: string, read: () => Promise<T>, attempt = 1): Promise<{ version: string | null; result: T }> {
+  const version = await draftVersion(db, kind, id);
+  const result = await read();
+  if (attempt === 3 || (await draftVersion(db, kind, id)) === version) return { version, result };
+  return withDraftVersion(kind, id, read, attempt + 1);
 }
 
-export const DRAFT_CHANGED = "Der Entwurf wurde zwischenzeitlich geändert. Lade die Seite neu und prüfe ihn, bevor du festschreibst.";
+export const DRAFT_CHANGED =
+  "Der Entwurf wurde zwischenzeitlich geändert. Lade die Seite neu und prüfe ihn, bevor du festschreibst; was du hier noch nicht gespeichert hast, geht dabei verloren.";
 
 /** Unter der Sperre des Entwurfs aufrufen (lockDraft), vor dem ersten Schreiben; ohne erwarteten Stand prüft es nichts */
 export async function assertDraftVersion(tx: Tx, kind: DraftKind, id: string, expected: string | undefined, error: (message: string) => Error) {

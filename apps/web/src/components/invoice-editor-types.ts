@@ -85,6 +85,12 @@ export type EditorInitial = Omit<DraftInput, "lines"> & {
   paymentPlanInConfirmation?: boolean;
 };
 
+/**
+ * Stand des Entwurfs, den der Editor zeigt (draft-version.ts), und die laufende Änderung an den Anhängen: Festschreiben
+ * wartet auf sie, sonst schickte es den Stand von davor
+ */
+export type EntwurfsStand = { version: RefObject<string | null>; anhang: RefObject<Promise<unknown> | null> };
+
 /** Props von InvoiceEditor */
 export type InvoiceEditorProps = {
   /** Vom Aufrufer, wenn er den Editor nach dem Speichern per `key` neu aufsetzt: sonst ginge die Meldung dabei verloren */
@@ -137,8 +143,8 @@ export type InvoiceEditorProps = {
   /** Skonto aus den Firmendaten, wenn der gewählte Kunde kein eigenes hat */
   companySkonto?: SkontoStufe[];
   /** Abschnitt für zusätzliche Anhänge (#272), eingeklappt: Der Editor hält den Zustand und gibt ihn mit; nur bei einem gespeicherten Entwurf */
-  /** `version`: Stand, den der Editor zeigt; Anhänge führen ihn mit (draft-version.ts) */
-  attachments?: (aufklappen: Aufklappen, version: RefObject<string | null>) => ReactNode;
+  /** `stand`: Stand, den der Editor zeigt; Anhänge führen ihn mit (draft-version.ts) */
+  attachments?: (aufklappen: Aufklappen, stand: EntwurfsStand) => ReactNode;
   /** Vorlagen für den Zahlungsplan im Angebot, aus den Einstellungen */
   planTemplates?: PlanTemplate[];
   /** Gültige Lastschriftmandate aller Kunden (#445), für die Zahlungsart der Rechnung */

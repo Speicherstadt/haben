@@ -64,13 +64,14 @@ export const uploadInvoiceAttachments = createServerFn({ method: "POST" })
     if (files.length === 0) throw new UserError("Keine Datei ausgewählt.");
     if (files.length > MAX_INVOICE_ATTACHMENTS) throw new UserError(`Höchstens ${MAX_INVOICE_ATTACHMENTS} Anhänge ${actions.perOwner}.`);
     const basis = data.get("basis");
-    const parsedBasis = basis === null ? undefined : draftVersionSchema.parse(basis);
-    return { kind: kind.data, ownerId: ownerId.data, files, basis: parsedBasis };
+    const parsedBasis = basis === null ? undefined : draftVersionSchema.safeParse(basis);
+    if (parsedBasis && !parsedBasis.success) throw new UserError("Unbekannter Stand des Entwurfs.");
+    return { kind: kind.data, ownerId: ownerId.data, files, basis: parsedBasis?.data };
   })
   .handler(async ({ data, context }) => {
     const { add } = ACTIONS[data.kind];
     const results: { filename: string; id?: string; duplicate?: boolean; error?: string }[] = [];
-    // Stand des Entwurfs von Datei zu Datei weiterreichen; einmal null, bleibt er es
+    // let: Stand des Entwurfs von Datei zu Datei weiterreichen; einmal null, bleibt er es
     let version: string | null | undefined = data.basis;
     for (const file of data.files) {
       // Vor dem Einlesen prüfen, die anderen Dateien laufen trotzdem durch

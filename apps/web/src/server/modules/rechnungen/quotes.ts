@@ -32,7 +32,7 @@ import { quoteDraftSchema, type Quote, type QuoteDraftInput, type QuoteLine } fr
 import { insertQuoteDraft } from "./quote-drafts.ts";
 import { QuoteError } from "./quote-error.ts";
 import { lockDraft, lockQuote } from "./quote-lock.ts";
-import { assertDraftVersion } from "./draft-version.ts";
+import { assertDraftVersion, DRAFT_CHANGED, draftVersion } from "./draft-version.ts";
 import { getQuote, quoteBilling } from "./quotes-read.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { withLineDetails } from "./quote-line-details.ts";
@@ -98,6 +98,8 @@ export async function quoteIssues(id: string): Promise<string[]> {
  * der Stand, den die Person gespeichert oder geladen hat (draft-version.ts).
  */
 export async function finalizeQuote(actor: string, id: string, version?: string): Promise<Quote> {
+  // Ein geänderter Entwurf zuerst nennen, nicht was in dessen Stand fehlt; verbindlich prüft es die Sperre unten
+  if (version !== undefined && (await draftVersion(db, "angebot", id)) !== version) throw new QuoteError(DRAFT_CHANGED);
   const issues = await quoteIssues(id);
   if (issues.length > 0) throw new QuoteError(`Noch nicht bereit: ${issues.join(", ")}.`);
   return withActor(actor, async (tx) => {

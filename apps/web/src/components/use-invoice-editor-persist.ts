@@ -88,7 +88,7 @@ export function useInvoiceEditorPersist(editor: InvoiceEditorFigures) {
  * Formular zeigt; hat ihn inzwischen ein anderer Tab geändert, lehnt der Server ab (draft-version.ts)
  */
 function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?: string) => Promise<string>, openSaved: (savedId: string) => Promise<void>) {
-  const { dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setUmsatzwarnung, shownVersion } = editor;
+  const { anhangLaeuft, dirty, id, initialId, pruefe, quote, reload, run, setConfirming, setNeuerEntwurf, setUmsatzwarnung, shownVersion } = editor;
   const finalize = useServerFn(finalizeInvoiceDraft);
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
@@ -98,25 +98,29 @@ function useInvoiceEditorFinalize(editor: InvoiceEditorFigures, persist: (basis?
 
   const finalizeNow = () => {
     void run(async () => {
+      // Ein Anhang, der noch hochlädt, führt den Stand erst mit seiner Antwort weiter
+      await anhangLaeuft.current?.catch(() => undefined);
       const basis = id === null ? undefined : (shownVersion.current ?? undefined);
       const savedId = dirty || id === null || basis === undefined ? await persist(basis) : id;
+      // Der Stand des bestätigten Dialogs, auch für die Rückfrage zur Umsatzgrenze; ein Anhang danach ändert ihn nicht mehr
+      const version = shownVersion.current!;
       if (quote) {
         // Scheitert das Festschreiben, legt der nächste Versuch keinen zweiten Entwurf an
         if (initialId === null) setNeuerEntwurf(savedId);
-        await finalizeQuote({ data: { id: savedId, version: shownVersion.current! } });
+        await finalizeQuote({ data: { id: savedId, version } });
         if (initialId === null) await openSaved(savedId);
         else await reload();
         return;
       }
       if (initialId === null) setNeuerEntwurf(savedId);
-      await finalizeSaved(savedId);
+      await finalizeSaved(savedId, version);
     });
   };
 
-  async function finalizeSaved(savedId: string, bestaetigt?: UmsatzgrenzeBestaetigung) {
-    const result = await finalize({ data: { id: savedId, version: shownVersion.current!, bestaetigt } });
+  async function finalizeSaved(savedId: string, version: string, bestaetigt?: UmsatzgrenzeBestaetigung) {
+    const result = await finalize({ data: { id: savedId, version, bestaetigt } });
     if (result.status === "umsatzgrenze") {
-      setUmsatzwarnung(result);
+      setUmsatzwarnung({ ...result, version });
       return;
     }
     if (initialId === null) await openSaved(result.id);

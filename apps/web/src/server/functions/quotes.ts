@@ -5,14 +5,13 @@ import { editorContext } from "../modules/stammdaten/index.ts";
 import {
   abschlagFromPlan,
   listDeliveryNotes,
-  listQuoteAttachments,
   mailsForQuote,
   orderConfirmationsForQuote,
   quoteIdsByText,
   quotePlanOverview,
   quotesSentByMail,
   confirmationInvoiceOfQuote,
-  withDraftVersion,
+  quoteWithVersion,
 } from "../modules/rechnungen/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import {
@@ -20,7 +19,6 @@ import {
   createQuoteDraft,
   deleteQuoteDraft,
   finalizeQuote,
-  getQuote,
   listQuotes,
   newQuoteDefaults,
   quoteDraftSchema,
@@ -54,13 +52,13 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(detailId)
   .handler(async ({ data }) => {
-    const { version, result } = await withDraftVersion("angebot", data, () => getQuote(data));
+    const { found: result, attachments, version } = await quoteWithVersion(data);
     if (!result) throw notFound();
     const { pdf, ...quote } = result.quote;
     const draft = quote.status === "draft";
     return {
       ...result,
-      version: draft ? version : null,
+      version,
       quote: { ...quote, hasPdf: pdf !== null || quote.pdfSha256 !== null },
       listStatus: quoteStatus(quote, today()),
       issues: draft ? await quoteIssues(data) : [],
@@ -70,7 +68,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       deliveryNotes: draft ? [] : await listDeliveryNotes({ quoteId: data }),
       // Rechnungen zu einer Auftragsbestätigung des Angebots: dann rechnet das Angebot nicht mehr selbst ab (#2828)
       confirmationInvoice: draft ? null : await confirmationInvoiceOfQuote(data),
-      attachments: (await listQuoteAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
+      attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
       ...(await editorContext("angebot", quote.status)),
     };
   });

@@ -88,8 +88,8 @@ function QuotePage() {
         articles={data.articles}
         units={data.units}
         textBlocks={data.textBlocks}
-        attachments={(aufklappen, version) => (
-          <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable aufklappen={aufklappen} version={version} />
+        attachments={(aufklappen, stand) => (
+          <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable aufklappen={aufklappen} stand={stand} />
         )}
       />
     );

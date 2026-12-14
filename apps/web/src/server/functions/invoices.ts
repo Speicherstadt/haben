@@ -6,11 +6,10 @@ import {
   invoicesSentByMail,
   leistungsmonatHinweisFuer,
   listDeliveryNotes,
-  listInvoiceAttachments,
   mailsForInvoice,
 } from "../modules/rechnungen/index.ts";
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { bankkontoStand } from "../../lib/kontenkarten.ts";
 import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
@@ -32,7 +31,7 @@ import {
   finalizeInvoice,
   UmsatzgrenzeError,
   finalizeIssues,
-  getInvoice,
+  type getInvoice,
   invoiceSummary,
   lastFinalizedByCircle,
   listInvoices,
@@ -50,7 +49,7 @@ import {
   updateDraft,
 } from "../modules/rechnungen/index.ts";
 import { db, schema } from "../db/index.ts";
-import { dunningsFor, withDraftVersion } from "../modules/rechnungen/index.ts";
+import { dunningsFor, invoiceWithVersion, quoteOfInvoice } from "../modules/rechnungen/index.ts";
 import { today } from "../today.ts";
 import { detailId, draftVersionSchema, textSucheSchema } from "./schemas.ts";
 
@@ -197,7 +196,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(detailId)
   .handler(async ({ data, context }) => {
-    const { version, result } = await withDraftVersion("rechnung", data, () => getInvoice(data));
+    const { found: result, attachments, version } = await invoiceWithVersion(data);
     if (!result || (context.user.role !== "inhaber" && result.invoice.status === "draft")) throw notFound();
     const issues = result.invoice.status === "draft" ? await finalizeIssues(data) : [];
     // Hinweis statt Sperre (#694): Der Leistungsmonat kann in einer schon übermittelten Voranmeldung liegen.
@@ -206,7 +205,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
     const listed = result.invoice.status === "final" ? (await listInvoices(today(), data))[0] : undefined;
     return {
       ...result,
-      version: result.invoice.status === "draft" ? version : null,
+      version,
       invoice: withoutFiles(result.invoice),
       ...(await replacementReferences(result)),
       issues,
@@ -216,7 +215,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
           ? (await correctionBasis(db, result.invoice.correctsId)).document
           : null,
       leistungsmonat,
-      attachments: (await listInvoiceAttachments(data)).map(({ id, filename, size }) => ({ id, filename, size })),
+      attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
       dunnings: await dunningsFor([data]),
       // Lieferscheine aus der festgeschriebenen Rechnung (#2995); nur für den Inhaber, die Steuerberatung sieht keine Lieferscheine
       deliveryNotes:
@@ -229,16 +228,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       overdue: listed?.listStatus === "ueberfaellig",
       // Buchung der Rechnung im Journal (#1855); Zahlungen führen über ihren Umsatz dorthin
       buchungen: (await buchungenZu(["invoice"], [data])).get(data) ?? [],
-      // Angebot der Rechnung: über invoices.quote_id oder (ältere Rechnungen aus dem Angebot) über quotes.invoice_id
-      fromQuote:
-        (
-          await db
-            .select({ id: schema.quotes.id, number: schema.quotes.number })
-            .from(schema.quotes)
-            .where(
-              result.invoice.quoteId ? or(eq(schema.quotes.id, result.invoice.quoteId), eq(schema.quotes.invoiceId, data)) : eq(schema.quotes.invoiceId, data),
-            )
-        )[0] ?? null,
+      fromQuote: await quoteOfInvoice(data, result.invoice.quoteId),
       open: listed?.open ?? 0,
       listStatus: listed?.listStatus ?? null,
       /** Für die Auskunft unter dem Status im Seitenkopf */
