@@ -124,12 +124,12 @@ function batteryOf(v: AssetState, offered: boolean) {
   const capacity = parseQuantity(v.batteryCapacity);
   const year = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
   const errors = {
-    batteryCapacity: capacity ? null : "Trag die Kapazität in kWh ein, etwa 25,4, oder lass das Feld leer.",
+    batteryCapacity: capacity ? null : "Trag die Batteriekapazität in kWh ein, etwa 25,4, oder lass das Feld leer.",
     firstRegistration:
       year === null
         ? "Trag das Jahr vierstellig ein, etwa 2016."
         : year > Number(acquisitionYear)
-          ? `Die Erstzulassung kann nicht nach der Anschaffung (${acquisitionYear}) liegen.`
+          ? `Trag ein Jahr bis ${acquisitionYear} ein; die Erstzulassung liegt nicht nach der Anschaffung.`
           : null,
   };
   const battery: CarBattery | undefined = capacity && year !== null && !errors.firstRegistration ? { capacity, firstRegistrationYear: year } : undefined;

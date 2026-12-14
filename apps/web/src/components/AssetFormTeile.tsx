@@ -186,6 +186,23 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
 /** Batterie für den Abschlag (#3132), nur wo er gilt (`batteryOffered`) */
 export type BatteryView = { offered: boolean; deduction: Cents | null; firstRegistration: string };
 
+/**
+ * Batteriefelder nur, wo der Abschlag gilt; bei gesperrter (gebuchter) Privatnutzung nur mit gespeicherter Kapazität:
+ * Leer und gesperrt verspräche das Feld einen Abschlag, der sich nicht mehr eintragen lässt (DESIGN.md, Sprache und
+ * Umfang, Regel 2). Die Vorschau sagt dann „ohne Batterieabschlag“.
+ */
+/**
+ * Hinweis am Satz, wo Haben 0,5 % für einen Plug-in-Hybrid vorschlägt (ab 2019): Ob er begünstigt ist, weiß Haben nicht
+ * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG). Vor 2019 gibt es kein 0,5 %, dort gilt 1 % mit Batterieabschlag.
+ */
+export function rateHint(drive: CarDrive, suggestion: PrivateUseRate): string | undefined {
+  return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein." : undefined;
+}
+
+export function batteryShown(battery: BatteryView, locked: boolean, capacity: string): boolean {
+  return battery.offered && (!locked || capacity.trim() !== "");
+}
+
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */
 export function AssetPrivateUse({
   v,
@@ -226,7 +243,7 @@ export function AssetPrivateUse({
           <Field label="Antrieb">
             {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
           </Field>
-          <Field label="Satz je Monat">
+          <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)}>
             {(control) => (
               <Select
                 {...control}
@@ -240,13 +257,35 @@ export function AssetPrivateUse({
             <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
             Umsatzsteuer auf die Privatnutzung
           </label>
-          {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
+          {batteryShown(battery, locked, v.batteryCapacity) && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
           {monthly && (
             <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-              Je Monat {formatEuro(monthly.withdrawal)} Entnahme
-              {battery.deduction ? ` (Listenpreis abzüglich ${formatEuro(battery.deduction)} für die Batterie)` : ""}
-              {monthly.vat ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %)` : ""}. Die
-              Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt
+              {/* Nur der gerechnete Satz wird beim Tippen angesagt, nicht die festen Sätze danach */}
+              <span aria-live="polite">
+                {"Je Monat "}
+                <span className="amount">{formatEuro(monthly.withdrawal)}</span>
+                {" Entnahme"}
+                {battery.deduction ? (
+                  <>
+                    {" (Listenpreis abzüglich "}
+                    <span className="amount">{formatEuro(battery.deduction)}</span>
+                    {" für die Batterie)"}
+                  </>
+                ) : battery.offered ? (
+                  " (ohne Batterieabschlag)"
+                ) : null}
+                {monthly.vat ? (
+                  <>
+                    {", Umsatzsteuer "}
+                    <span className="amount">{formatEuro(monthly.vat)}</span>
+                    {" auf "}
+                    <span className="amount">{formatEuro(monthly.vatBase)}</span>
+                    {` (1 % des ${battery.deduction ? "vollen " : ""}Listenpreises abzüglich 20 %)`}
+                  </>
+                ) : null}
+                .
+              </span>{" "}
+              Die Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt
               keine Umsatzsteuer an.
             </p>
           )}
@@ -262,14 +301,18 @@ function AssetBattery({ v, set, firstRegistration, error }: TeilProps & { firstR
     <>
       <Field
         label="Batteriekapazität (kWh)"
-        hint="Feld 22 der Zulassungsbescheinigung Teil 1; mindert den Listenpreis für die Entnahme. Leer lassen, wenn der Listenpreis die Batterie nicht enthält, etwa bei gemieteter Batterie."
+        hint={
+          "Mindert den Listenpreis für die Entnahme. Steht in Feld\u00a022 der Zulassungsbescheinigung Teil\u00a01; leer lassen, wenn der Listenpreis die Batterie nicht enthält, etwa bei gemieteter Batterie."
+        }
+        // Eigene Zeile: Im dreispaltigen Raster stünde sonst das Kästchen zur Umsatzsteuer (alignSelf end) neben den Feldern und unter ihren Eingaben
+        style={{ gridColumnStart: 1 }}
         error={error("batteryCapacity")}
       >
         {(control) => <input {...control} inputMode="decimal" value={v.batteryCapacity} onChange={(e) => set({ batteryCapacity: e.target.value })} />}
       </Field>
       <Field
         label="Jahr der Erstzulassung"
-        hint="Beim Neuwagen das Jahr der Anschaffung, beim Gebrauchtwagen das der Erstzulassung; es bestimmt den Abschlag je kWh."
+        hint="Bestimmt den Abschlag je kWh: beim Neuwagen das Jahr der Anschaffung (vorbelegt), beim Gebrauchtwagen das der Erstzulassung."
         error={error("firstRegistration")}
       >
         {(control) => (
