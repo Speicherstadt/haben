@@ -917,6 +917,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 /* Abschnitte innerhalb einer Karte, die schon Innenabstand hat */
 .plain-sections > .form-section { padding: 16px 0; }
 .plain-sections > .form-section:first-child { padding-top: 0; }
+/* Zwei Formulare in Abschnitten untereinander (Sonder-AfA über dem Anlagenformular): Die Linie trennt auch den ersten des zweiten */
+.plain-sections + form > .plain-sections > .form-section:first-child { border-top: 1px solid var(--line); padding-top: 16px; }
 .form-row { display: grid; gap: 16px; align-items: start; }
 .form-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
