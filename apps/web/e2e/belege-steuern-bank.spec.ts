@@ -689,7 +689,7 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Renault Zoe");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Fahrzeug" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
   await form.getByLabel("Anschaffungsdatum").fill("2018-03-15");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("30.000,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
@@ -697,15 +697,14 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   await form.getByLabel("Restbuchwert zum Vortag (€)").fill("6.500,00");
   await form.getByRole("checkbox", { name: /Auch privat genutzt/ }).check();
   await form.getByLabel("Bruttolistenpreis (€)").fill("45.000,00");
-  const antrieb = form.getByRole("combobox", { name: "Antrieb" });
-  await expect(antrieb.getByRole("option")).toHaveText(["Verbrenner", "Plug-in-Hybrid", "Elektro"]);
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
   // Vor 2019 gibt es für den Hybrid kein 0,5 %: kein Hinweis auf die Bedingung am Satz, aber die Batteriefelder
-  await antrieb.selectOption({ label: "Plug-in-Hybrid" });
+  await pickOption(antrieb, "Plug-in-Hybrid");
   await expect(form.getByLabel("Batteriekapazität (kWh)")).toBeVisible();
   await expect(form.getByText(/^0,5 % nur bei/)).toHaveCount(0);
-  await antrieb.selectOption({ label: "Elektro" });
-  const satz = form.getByRole("combobox", { name: "Satz je Monat" });
-  await expect(satz).toHaveValue("100");
+  await pickOption(antrieb, "Elektro");
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  await expect(satz).toHaveText("1 % (Vorschlag)");
   const kapazitaet = form.getByLabel("Batteriekapazität (kWh)");
   const erstzulassung = form.getByLabel("Jahr der Erstzulassung");
   await expect(erstzulassung).toHaveValue("2018");
@@ -719,9 +718,9 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   );
   expect(await axeVerstoesse(page)).toEqual([]);
   // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet
-  await satz.selectOption("50");
+  await pickOption(satz, "0,5 %");
   await expect(kapazitaet).toHaveCount(0);
-  await satz.selectOption("100");
+  await pickOption(satz, "1 % (Vorschlag)");
   await expect(kapazitaet).toHaveValue("25,4");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);

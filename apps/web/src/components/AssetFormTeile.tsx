@@ -6,13 +6,13 @@ import {
   usesUsefulLife,
   CAR_DRIVES,
   type CarDrive,
-  type Cents,
   electricPriceLimit,
   formatEuro,
   PRIVATE_USE_RATE_LABELS,
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
+import { AssetBattery, type BatteryView, batteryShown } from "./AssetBattery.tsx";
 import { AssetMethodOptions, euro, hasMethodHint } from "./AssetMethodOptions.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
@@ -183,24 +183,12 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
-/** Batterie für den Abschlag (#3132), nur wo er gilt (`batteryOffered`) */
-export type BatteryView = { offered: boolean; deduction: Cents | null; firstRegistration: string };
-
-/**
- * Batteriefelder nur, wo der Abschlag gilt; bei gesperrter (gebuchter) Privatnutzung nur mit gespeicherter Kapazität:
- * Leer und gesperrt verspräche das Feld einen Abschlag, der sich nicht mehr eintragen lässt (DESIGN.md, Sprache und
- * Umfang, Regel 2). Die Vorschau sagt dann „ohne Batterieabschlag“.
- */
 /**
  * Hinweis am Satz, wo Haben 0,5 % für einen Plug-in-Hybrid vorschlägt (ab 2019): Ob er begünstigt ist, weiß Haben nicht
  * (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 2 bis 5 EStG). Vor 2019 gibt es kein 0,5 %, dort gilt 1 % mit Batterieabschlag.
  */
 export function rateHint(drive: CarDrive, suggestion: PrivateUseRate): string | undefined {
   return drive === "hybrid" && suggestion === 50 ? "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein." : undefined;
-}
-
-export function batteryShown(battery: BatteryView, locked: boolean, capacity: string): boolean {
-  return battery.offered && (!locked || capacity.trim() !== "");
 }
 
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */
@@ -243,7 +231,7 @@ export function AssetPrivateUse({
           <Field label="Antrieb">
             {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
           </Field>
-          <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)}>
+          <Field label="Satz je Monat" hint={rateHint(v.drive, suggestion)} announceHint>
             {(control) => (
               <Select
                 {...control}
@@ -292,39 +280,6 @@ export function AssetPrivateUse({
         </div>
       )}
     </fieldset>
-  );
-}
-
-/** Kapazität und Erstzulassung für den Batterieabschlag (BMF vom 05.11.2021, Rdnr. 7, 9 und 10) */
-function AssetBattery({ v, set, firstRegistration, error }: TeilProps & { firstRegistration: string }) {
-  return (
-    <>
-      <Field
-        label="Batteriekapazität (kWh)"
-        hint={
-          "Mindert den Listenpreis für die Entnahme. Steht in Feld\u00a022 der Zulassungsbescheinigung Teil\u00a01; leer lassen, wenn der Listenpreis die Batterie nicht enthält, etwa bei gemieteter Batterie."
-        }
-        // Eigene Zeile: Im dreispaltigen Raster stünde sonst das Kästchen zur Umsatzsteuer (alignSelf end) neben den Feldern und unter ihren Eingaben
-        style={{ gridColumnStart: 1 }}
-        error={error("batteryCapacity")}
-      >
-        {(control) => <input {...control} inputMode="decimal" value={v.batteryCapacity} onChange={(e) => set({ batteryCapacity: e.target.value })} />}
-      </Field>
-      <Field
-        label="Jahr der Erstzulassung"
-        hint="Bestimmt den Abschlag je kWh: beim Neuwagen das Jahr der Anschaffung (vorbelegt), beim Gebrauchtwagen das der Erstzulassung."
-        error={error("firstRegistration")}
-      >
-        {(control) => (
-          <input
-            {...control}
-            inputMode="numeric"
-            value={firstRegistration}
-            onChange={(e) => set({ firstRegistration: e.target.value, firstRegistrationTouched: true })}
-          />
-        )}
-      </Field>
-    </>
   );
 }
 

@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AssetForm, type AssetFormValues, kindPatch, privateUseShown } from "./AssetForm.tsx";
-import { AssetBasics, AssetDepreciation, batteryShown, methodChoices, rateHint, rateOptions } from "./AssetFormTeile.tsx";
+import { batteryShown } from "./AssetBattery.tsx";
+import { AssetBasics, AssetDepreciation, methodChoices, rateHint, rateOptions } from "./AssetFormTeile.tsx";
 import { assetState } from "./asset-form-lesen.ts";
 
 describe("Wahl der Art im Anlageformular (#312)", () => {
@@ -170,6 +171,8 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt â€žPrivatnutzungâ
     expect(zeichne(wagen, { booked: false, fromDocument: true })).toMatch(
       /<h3 id="asset-private-use">Privatnutzung<\/h3><fieldset class="stack fieldset-plain" style="gap:12px;"><div class="checkbox-hinted"><label class="checkbox"><input type="checkbox" aria-describedby="private-use-hint"\/>/,
     );
+  });
+});
 
 describe("Batteriefelder bei gesperrter Privatnutzung (#3132)", () => {
   const angeboten = { offered: true, deduction: null, firstRegistration: "2018" };

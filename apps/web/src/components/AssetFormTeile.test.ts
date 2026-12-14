@@ -27,8 +27,9 @@ const wagen: AssetFormValues = {
 /** `locked` wie auf der Seite einer gebuchten Anlage (`privateUseLocked` in anlagen/$id.tsx) */
 function zeichne(initial: AssetFormValues, locked: boolean) {
   const v = assetState(initial);
-  const { suggestion, effectiveRate, monthly } = readAsset(v, true, true);
-  return renderToStaticMarkup(createElement(AssetPrivateUse, { v, set: () => {}, locked, suggestion, effectiveRate, monthly, error: () => undefined }));
+  const { suggestion, effectiveRate, monthly, batteryOffered, batteryDeduction, firstRegistrationText } = readAsset(v, true, true);
+  const battery = { offered: batteryOffered, deduction: batteryDeduction, firstRegistration: firstRegistrationText };
+  return renderToStaticMarkup(createElement(AssetPrivateUse, { v, set: () => {}, locked, suggestion, effectiveRate, monthly, battery, error: () => undefined }));
 }
 
 /** Text des Labels um das erste Kästchen und der Hinweis, auf den es per aria-describedby zeigt */
