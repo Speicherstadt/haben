@@ -1,6 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Der Block „Berichtigung nach § 15a“ (#3144) speichert über Server-Funktionen; gerendert wird hier nur das Markup
+vi.mock("@tanstack/react-router", () => ({ useRouter: () => ({ invalidate: async () => {} }) }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => async () => ({ ok: true }) }));
+vi.mock("../../server/functions/annual.ts", () => ({ saveBerichtigung15a: () => {}, deleteBerichtigung15a: () => {} }));
+
 import { EuerTabelle } from "./EuerTabelle.tsx";
 import type { Data } from "./typen.ts";
 import { UstTabelle } from "./UstTabelle.tsx";
@@ -11,6 +17,8 @@ const ust = {
   kz48Gesperrt: [],
   erklaert: {},
   anzeige: { vorauszahlungen: 20000, abschluss: 77280, ausVermerk: { vorauszahlungen: false, abschluss: false } },
+  berichtigung15a: null,
+  kz64Voranmeldungen: 0,
 };
 const euer = { einnahmen: 609280, ausgaben: 100000, gewinn: 509280, erklaert: {} };
 const euerRows = {
@@ -95,6 +103,41 @@ describe("UstTabelle", () => {
     const { gruppe } = teile(renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: mitAusfall } as Data })));
     expect(zeile(gruppe, label)).toContain("650");
     expect(zeile(gruppe, label)).toContain("1.500,00");
+  });
+});
+
+describe("UstTabelle: Berichtigung nach § 15a (#3144)", () => {
+  const berichtigung15a = {
+    grundstueckeAbziehbar: 0,
+    grundstueckeZurueck: 2_225_000,
+    andereAbziehbar: 120_000,
+    andereZurueck: 0,
+    einmaligAbziehbar: 0,
+    einmaligZurueck: 0,
+    gruende: ["veraeusserung"],
+    begruendung: null,
+    notiz: "Berechnung der Steuerberatung",
+    geaendertAm: new Date("2026-03-01"),
+  };
+  const mit = () => renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: { ...data.ust, berichtigung15a } } as Data }));
+
+  it("ohne Eintrag: keine Zeilen nach § 15a, der Block sagt „Nicht eingetragen“", () => {
+    const markup = html(UstTabelle);
+    expect(markup).not.toContain("Nach § 15a UStG");
+    expect(markup).toContain("Berichtigung nach § 15a");
+    expect(markup).toContain("Nicht eingetragen");
+  });
+
+  it("zeigt die Summen in den Zeilen mit Kennzahl, abziehbar mit Minus, ohne Kennzahl", () => {
+    const { davor, gruppe } = teile(mit());
+    expect(davor).not.toContain("Nach § 15a UStG");
+    expect(zeile(gruppe, "Nach § 15a UStG zurückzuzahlende Vorsteuer")).toContain("22.250,00");
+    expect(zeile(gruppe, "Nach § 15a UStG nachträglich abziehbare Vorsteuer")).toMatch(/[-−]1\.200,00/);
+    expect(zeile(gruppe, "Nach § 15a UStG zurückzuzahlende Vorsteuer")).not.toContain("mono");
+  });
+
+  it("nennt im Kopf des Blocks, was eingetragen ist", () => {
+    expect(mit()).toMatch(/1\.200,00\s€ abziehbar, 22\.250,00\s€ zurückzuzahlen/);
   });
 });
 

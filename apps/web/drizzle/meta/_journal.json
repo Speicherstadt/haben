@@ -3396,6 +3396,20 @@
       "when": 1797239564974,
       "tag": "0484_lieferschein_aus_rechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797251976682,
+      "tag": "0485_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797251985496,
+      "tag": "0486_berichtigung_15a_trigger",
+      "breakpoints": true
     }
   ]
 }

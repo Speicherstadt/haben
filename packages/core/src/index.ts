@@ -16,6 +16,7 @@ export * from "./zm.ts";
 export * from "./evatr.ts";
 export * from "./steuernummer.ts";
 export * from "./ustva.ts";
+export * from "./berichtigung-15a.ts";
 export * from "./invoice.ts";
 export * from "./korrektur-steuer.ts";
 export * from "./rabatt.ts";

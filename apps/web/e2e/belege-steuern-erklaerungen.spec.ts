@@ -960,6 +960,43 @@ test("Voranmeldung von Hand: alle angebotenen Kennzahlen eintragen, ein ungülti
   }
 });
 
+test("Voranmeldung von Hand: Berichtigung nach § 15a in Kz 64, zurückzuzahlen mit Minus, erhöht Kz 83 (#3144)", async () => {
+  // März vor dem Vorjahr: ohne Buchungen und ohne Anmeldung. Der Entwurf wird am Ende gelöscht
+  const year = YEAR - 2;
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await go(`/umsatzsteuer/${year}-03`);
+    const formular = page.getByRole("form", { name: "Kennzahlen" });
+    const kz83 = formular.locator(".kz-row.total .kz-amount");
+    // § 15a rechnet Haben nicht: berechnet keine Zeile 64, von Hand immer eintragbar
+    await expect(formular.locator("#kz-64")).toHaveCount(0);
+    await formular.getByRole("button", { name: /^Werte von Hand ändern/ }).click();
+    const kz64 = formular.getByLabel("Berichtigung des Vorsteuerabzugs (§ 15a UStG)", { exact: true });
+    await expect(kz64).toHaveAccessibleDescription(/zurückzuzahlen mit Minus/);
+    await formular.getByLabel("Steuerpflichtige Umsätze 19 %", { exact: true }).fill("1.000,00");
+    await kz64.fill("-500,00");
+    // 190 € Steuer plus 500 € zurückzuzahlende Vorsteuer
+    await expect(kz83).toHaveText(/^690,00/);
+    await formular.getByLabel("Begründung der Abweichung (Pflicht)").fill("Berichtigung nach § 15a laut Steuerberatung");
+    await formular.getByRole("button", { name: "Entwurf speichern" }).click();
+    await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+
+    await page.reload();
+    await warteAufSeite(page);
+    await expect(kz64).toHaveValue("-500,00");
+    await expect(kz83).toHaveText(/^690,00/);
+    await formular.getByRole("button", { name: "Zurück zu den berechneten Werten" }).click();
+    await expect(formular.locator("#kz-64")).toHaveCount(0);
+    await expect(kz83).toHaveText(/^0,00/);
+  } finally {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-test', true)`;
+      await tx`delete from vat_returns where year = ${year} and month = 3`;
+    });
+    await sql.end();
+  }
+});
+
 // Die vier Tests zu #1824 teilen sich einen Entwurf von Hand im April vor dem Vorjahr, ohne Buchungen. Er bleibt stehen:
 // „Nur prüfen“ legt einen Eintrag im Verlauf an, der auf ihn verweist
 const sperreMonat = `${YEAR - 2}-04`;
