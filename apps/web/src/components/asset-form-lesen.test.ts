@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssetFormValues } from "./AssetForm.tsx";
-import { assetState, readAsset } from "./asset-form-lesen.ts";
+import { assetState, rateHint, readAsset } from "./asset-form-lesen.ts";
 
 const pkw: AssetFormValues = {
   name: "VW Passat",
@@ -179,5 +179,55 @@ describe("readAsset", () => {
     const { values, errors } = readAsset({ ...assetState(pkw), disposalDate: "2027-03-20", disposalKind: "entnahme", withdrawalValue: "" }, false);
     expect(values).toBeNull();
     expect(errors.withdrawalValue).toContain("Entnahmewert");
+  });
+});
+
+describe("Hinweis am Satz der Privatnutzung (#3145)", () => {
+  // Zwischen Zahl und Prozentzeichen steht ein geschütztes Leerzeichen; hier zum Lesen ein normales
+  const hint = (...args: Parameters<typeof rateHint>) => rateHint(...args)?.replaceAll("\u00a0%", " %");
+  const bedingung = "0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst stell 1 % ein.";
+
+  it("hält Zahl und Prozentzeichen in einer Zeile zusammen", () => {
+    expect(rateHint("verbrenner", 4_500_000, "2026-03-15", 50)).toBe("Für einen Verbrenner gilt 1\u00a0%.");
+  });
+
+  it("steht nicht, wo der Satz dem Vorschlag folgt, und nicht ohne Anschaffungsdatum", () => {
+    expect(hint("verbrenner", 4_500_000, "2026-03-15", 100)).toBeUndefined();
+    expect(hint("elektro", 4_500_000, "2018-03-15", 100)).toBeUndefined();
+    expect(hint("hybrid", 4_500_000, "2018-03-15", 100)).toBeUndefined();
+    expect(hint("elektro", 4_500_000, "2020-06-01", 25)).toBeUndefined();
+    // Preisgrenze 70.000 € für Anschaffungen 2024 bis Juni 2025
+    expect(hint("elektro", 8_000_000, "2024-05-01", 50)).toBeUndefined();
+    expect(hint("elektro", 4_500_000, "", 50)).toBeUndefined();
+  });
+
+  it("nennt bei Abweichung den Vorschlag und den Grund", () => {
+    expect(hint("verbrenner", 4_500_000, "2026-03-15", 50)).toBe("Für einen Verbrenner gilt 1 %.");
+    expect(hint("elektro", 4_500_000, "2020-06-01", 50)).toBe("Für ein Elektroauto bis 60.000\u00a0€ Listenpreis gilt 0,25 %.");
+    expect(hint("elektro", 12_000_000, "2025-08-01", 25)).toBe("Für ein Elektroauto über 100.000\u00a0€ Listenpreis gilt 0,5 %.");
+    // Ohne Listenpreis ist offen, ob 0,25 % oder 0,5 % gilt
+    expect(hint("elektro", null, "2020-06-01", 50)).toBeUndefined();
+  });
+
+  it("sagt, dass mit dem Bruchteil vor 2019 die Batteriefelder wegfallen (§ 6 Abs. 1 Nr. 4 Satz 2 Nr. 1 EStG)", () => {
+    expect(hint("elektro", 4_500_000, "2018-03-15", 50)).toBe(
+      "Für ein Elektroauto, angeschafft 2018, gilt 1 %: 0,5 % und 0,25 % gibt es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1 %.",
+    );
+    expect(hint("hybrid", null, "2018-03-15", 50)).toBe(
+      "Für einen Plug-in-Hybrid, angeschafft 2018, gilt 1 %: 0,5 % gibt es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1 %.",
+    );
+  });
+
+  it("sagt, dass die Batteriefelder nach einer berichtigten Anschaffung mit 1 % wegfallen", () => {
+    expect(hint("elektro", 4_500_000, "2019-03-15", 100)).toBe(
+      "Für ein Elektroauto bis 60.000\u00a0€ Listenpreis gilt 0,25 %; 1 % und den Batterieabschlag gibt es nur für Anschaffungen vor 2019.",
+    );
+    expect(hint("hybrid", 4_500_000, "2023-02-01", 100)).toBe(`${bedingung} Den Batterieabschlag gibt es nur für Anschaffungen vor 2023.`);
+  });
+
+  it("nennt beim Plug-in-Hybrid ab 2019 die Bedingung für 0,5 % (#3132), auch mit 1 %, denn dort ist die Abweichung gewollt", () => {
+    expect(hint("hybrid", 4_500_000, "2020-06-01", 50)).toBe(bedingung);
+    expect(hint("hybrid", 4_500_000, "2020-06-01", 100)).toBe(bedingung);
+    expect(hint("hybrid", 4_500_000, "2020-06-01", 25)).toBe(`0,25 % gibt es nur für Elektroautos. ${bedingung}`);
   });
 });

@@ -701,7 +701,7 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   // Vor 2019 gibt es für den Hybrid kein 0,5 %: kein Hinweis auf die Bedingung am Satz, aber die Batteriefelder
   await pickOption(antrieb, "Plug-in-Hybrid");
   await expect(form.getByLabel("Batteriekapazität (kWh)")).toBeVisible();
-  await expect(form.getByText(/^0,5 % nur bei/)).toHaveCount(0);
+  await expect(form.getByText(/^0,5\s%\snur bei/)).toHaveCount(0);
   await pickOption(antrieb, "Elektro");
   const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
   await expect(satz).toHaveText("1 % (Vorschlag)");
@@ -717,11 +717,15 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
     /^Je Monat 386,00\s€ Entnahme \(Listenpreis abzüglich 6\.350,00\s€ für die Batterie\), Umsatzsteuer 68,40\s€ auf 360,00\s€ \(1\s%\sdes vollen Listenpreises abzüglich 20\s%\)\.$/,
   );
   expect(await axeVerstoesse(page)).toEqual([]);
-  // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet
+  // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet, und der Hinweis am Satz sagt es (#3145)
   await pickOption(satz, "0,5 %");
   await expect(kapazitaet).toHaveCount(0);
+  await expect(satz).toHaveAccessibleDescription(
+    /^Für ein Elektroauto, angeschafft 2018, gilt 1\s%: 0,5\s% und 0,25\s% gibt es erst für Anschaffungen ab 2019, den Batterieabschlag nur mit 1\s%\.$/,
+  );
   await pickOption(satz, "1 % (Vorschlag)");
   await expect(kapazitaet).toHaveValue("25,4");
+  await expect(satz).toHaveAccessibleDescription("");
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
   await page.reload();
@@ -730,6 +734,13 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveValue("25,4");
   await expect(angaben.getByLabel("Jahr der Erstzulassung")).toHaveValue("2018");
   await expect(angaben.getByText(/^Je Monat 386,00\s€ Entnahme/)).toBeVisible();
+  // Berichtigt auf 2019, bekommt das Elektroauto einen Bruchteil: Die Batteriefelder fallen weg, der Hinweis am Satz sagt es (#3145)
+  await angaben.getByLabel("Anschaffungsdatum").fill("2019-03-15");
+  await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveCount(0);
+  await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveAccessibleDescription(
+    /^Für ein Elektroauto bis 60\.000\s€ Listenpreis gilt 0,25\s%; 1\s% und den Batterieabschlag gibt es nur für Anschaffungen vor 2019\.$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
   // Die Anlage gehört nur diesem Test; ihre Privatnutzung zählte sonst in Voranmeldung und EÜR späterer Tests
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
   await bestaetigen(page, "Anlage löschen");

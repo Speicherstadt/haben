@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AssetForm, type AssetFormValues, kindPatch, privateUseShown } from "./AssetForm.tsx";
-import { AssetBasics, AssetDepreciation, methodChoices, rateHint, rateOptions } from "./AssetFormTeile.tsx";
+import { AssetBasics, AssetDepreciation, methodChoices, rateOptions } from "./AssetFormTeile.tsx";
 import { assetState, readAsset, type AssetState } from "./asset-form-lesen.ts";
 
 const pkw: AssetFormValues = {
@@ -226,14 +226,6 @@ describe("Formular einer Anlage wie auf ihrer Seite: Abschnitt „Privatnutzung�
     expect(zeichne(wagen, { booked: false, fromDocument: true })).toMatch(
       /<h3 id="asset-private-use">Privatnutzung<\/h3><fieldset class="stack fieldset-plain" style="gap:12px;"><div class="checkbox-hinted"><label class="checkbox"><input type="checkbox" aria-describedby="private-use-hint"\/>/,
     );
-  });
-});
-
-describe("Hinweis am Satz beim Plug-in-Hybrid (#3132)", () => {
-  it("nennt die Bedingung für 0,5 %, wo Haben sie vorschlägt, nicht beim Hybrid von vor 2019 und nicht bei anderen Antrieben", () => {
-    expect(rateHint("hybrid", 50)).toBe("0,5 % nur bei höchstens 50 g CO₂/km oder genug elektrischer Reichweite, sonst gilt 1 %.");
-    expect(rateHint("hybrid", 100)).toBeUndefined();
-    expect(rateHint("elektro", 50)).toBeUndefined();
   });
 });
 
