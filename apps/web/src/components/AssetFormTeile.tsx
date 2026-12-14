@@ -182,18 +182,17 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
-/** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */
+/** Privatnutzung eines Fahrzeugs nach der Listenpreismethode, bis zur ersten AfA-Buchung; danach `AssetPrivateUseBooked` */
 export function AssetPrivateUse({
   v,
   set,
-  locked,
   suggestion,
   effectiveRate,
   monthly,
   error,
-}: TeilProps & { locked: boolean; suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
+}: TeilProps & { suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
   return (
-    <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
       <div className="checkbox-hinted">
         <label className="checkbox">
           <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} aria-describedby="private-use-hint" />
@@ -247,11 +246,11 @@ export function AssetPrivateUse({
 
 /**
  * Privatnutzung eines Fahrrads oder E-Bikes unter „Sonstige Transportmittel“ (#530): keine Entnahme (§ 6 Abs. 1 Nr. 4 Satz 6
- * EStG), Umsatzsteuer nach der 1-%-Regelung (UStAE 15.24 Abs. 2)
+ * EStG), Umsatzsteuer nach der 1-%-Regelung (UStAE 15.24 Abs. 2); bis zur ersten AfA-Buchung, danach `AssetPrivateUseBooked`
  */
-export function AssetBikePrivateUse({ v, set, locked, monthly, error }: TeilProps & { locked: boolean; monthly: ReturnType<typeof privateUseMonth> | null }) {
+export function AssetBikePrivateUse({ v, set, monthly, error }: TeilProps & { monthly: ReturnType<typeof privateUseMonth> | null }) {
   return (
-    <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }}>
       <label className="checkbox">
         <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} />
         Fahrrad oder E-Bike, auch privat genutzt

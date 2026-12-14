@@ -2253,6 +2253,70 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
 });
 
+// Bucht die AfA 2025 und damit die Privatnutzung des Fahrzeugs; deshalb nach allen Tests mit Anlagen und Auswertungen.
+// Die übrigen Anlagen dieses Abschnitts beginnen 2026 oder später, gebucht wird also nur dieses Fahrzeug.
+test("Gebuchte Privatnutzung: Liste mit den festen Eingaben und den Beträgen je Monat statt gesperrter Felder, Speichern ändert sie nicht (#3161)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Firmenwagen Elektro");
+  await expect(form.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2024-03-15");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill("2025-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("34.444,44");
+  const neu = form.getByRole("region", { name: "Privatnutzung" });
+  await neu.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await neu.getByLabel("Bruttolistenpreis (€)").fill("58.800,00");
+  await pickOption(neu.getByRole("combobox", { name: "Antrieb", exact: true }), "Elektro");
+  await expect(neu.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("0,25 % (Vorschlag)");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  const anlage = new URL(page.url()).pathname;
+
+  await go("/anlagen?jahr=2025");
+  await page.getByRole("button", { name: "AfA 2025 buchen" }).click();
+  await bestaetigen(page, "AfA buchen");
+  await expect(page.getByRole("status").filter({ hasText: "AfA 2025 für 1 Anlage gebucht." })).toBeVisible();
+
+  await go(anlage);
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  const privat = angaben.getByRole("region", { name: "Privatnutzung" });
+  await expect(privat.locator("dt")).toHaveText([
+    "Bruttolistenpreis",
+    "Antrieb",
+    "Satz je Monat",
+    "Entnahme je Monat",
+    "Bemessung je Monat",
+    "Umsatzsteuer je Monat",
+  ]);
+  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
+  await expect(privat.locator("p")).toHaveText(
+    "Lässt sich nicht mehr ändern, weil für die Anlage schon gebucht ist; gerechnet nach der Listenpreismethode (ohne Fahrtenbuch).",
+  );
+  await expect(privat.locator("input, select, textarea, button")).toHaveCount(0);
+  // Bei 320 px bleibt jeder Wert in seiner Spalte
+  const vorher = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(
+    await privat
+      .locator("dd")
+      .evaluateAll((dds) => dds.filter((dd) => dd.scrollWidth > dd.clientWidth + 1).map((dd) => `${dd.textContent}: ${dd.scrollWidth} > ${dd.clientWidth}`)),
+    "Werte, die bei 320 px aus ihrer Spalte ragen",
+  ).toEqual([]);
+  if (vorher) await page.setViewportSize(vorher);
+  await ohneAxeVerstoesse(page, [anlage]);
+  await kontrasteInThemes(page, [anlage]);
+
+  // Bezeichnung und Notiz bleiben änderbar; das Formular schickt die gebuchte Privatnutzung unverändert mit
+  await go(anlage);
+  await angaben.getByLabel("Bezeichnung").fill("Firmenwagen Elektro (R-AB 123)");
+  await angaben.getByRole("textbox", { name: "Notiz" }).fill("Winterreifen gewechselt");
+  await angaben.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Firmenwagen Elektro (R-AB 123)", level: 1 })).toBeVisible();
+  await expect(privat.locator("dd")).toHaveText(["58.800,00 €", "Elektro", "0,25 %", "147,00 €", "470,40 €", "89,38 €"]);
+});
+
 test("Keine Fehler im Browser", async () => {
   expect(pageErrors).toEqual([]);
 });
