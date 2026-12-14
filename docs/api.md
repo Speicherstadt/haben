@@ -28,6 +28,7 @@ Die API **bucht nichts und schreibt keine Rechnung fest**: Einen Entwurf aus der
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
 | Bank | Umsätze in eine am Konto freigegebene Quelle liefern und die Quellen mit ihrem Stand lesen; keine Umsätze lesen, nichts zuordnen |
 | Übersicht | [Stand auf einen Blick und offene Posten](api-uebersicht.md) lesen, für die Anzeige in eigenen Programmen |
+| Webhooks | [Ereignisse melden](#webhooks), etwa „Rechnung bezahlt“ an n8n; eigene Webhooks anlegen, lesen und löschen |
 
 Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https://<deine Adresse>/api/v1/openapi.json`, ohne Token. Werkzeuge wie Swagger UI, Bruno oder Postman lesen sie ein.
 
@@ -615,6 +616,81 @@ Die Antwort (`201`):
 | 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
 | 413 | Mehr als 1.000 Bewegungen |
 | 422 | Verstoß gegen den Vertrag, etwa andere Version, ungültiges Feld oder ein Fenster, das nach dem Abruf endet; `issues` nennt den Grund |
+
+## Webhooks
+
+Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, etwa an n8n: Ein Workflow startet dann, wenn eine Rechnung bezahlt ist, statt die API regelmäßig abzufragen. Webhooks legst du unter **Einstellungen → KI-Assistenten und API → Webhooks** an oder ein Werkzeug über die API. Sie melden nur, solange der Zugang für KI-Assistenten und API eingeschaltet ist.
+
+| Ereignis | Wann | Lesen mit |
+| --- | --- | --- |
+| `rechnung.festgeschrieben` | eine Rechnung ist festgeschrieben, auch eine Stornorechnung | `rechnungen:lesen` |
+| `rechnung.versendet` | Haben hat die Rechnung per E-Mail verschickt | `rechnungen:lesen` |
+| `rechnung.bezahlt` | nichts mehr offen, egal ob über Bank, Kasse oder Verrechnung; einmal je Rechnung, bis zu etwa 15 Sekunden später | `rechnungen:lesen` |
+| `rechnung.storniert` | eine Rechnung ist storniert; `id` ist die stornierte Rechnung | `rechnungen:lesen` |
+| `angebot.festgeschrieben`, `angebot.angenommen`, `angebot.abgelehnt` | ein Angebot ist festgeschrieben oder hat eine neue Antwort des Kunden; eine Rechnung aus dem Angebot zählt als angenommen | `angebote:lesen` |
+| `beleg.hochgeladen`, `beleg.gebucht` | ein Beleg ist neu da (keine doppelte Datei) oder gebucht | `belege:lesen` |
+| `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert | `kontakte:lesen` |
+
+Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab.
+
+Der Inhalt nennt nur Art und Objekt; die Daten liest der Empfänger mit einem Token über die API:
+
+```json
+{
+  "type": "rechnung.bezahlt",
+  "timestamp": "2026-12-14T09:30:00.000Z",
+  "data": { "id": "6f1c…", "url": "https://haben.example.de/api/v1/rechnungen/6f1c…" }
+}
+```
+
+### Signatur prüfen
+
+Haben signiert jede Zustellung nach [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md). Das Secret (`whsec_…`) zeigt Haben nur beim Anlegen. Der Empfänger prüft:
+
+1. `webhook-timestamp` (Unix-Sekunden) liegt höchstens fünf Minuten zurück.
+2. `webhook-signature` enthält `v1,` und den HMAC-SHA256 über `<webhook-id>.<webhook-timestamp>.<Body>`, Base64-kodiert. Der Schlüssel ist der Teil des Secrets nach `whsec_`, Base64-dekodiert. Den Body unverändert nehmen, nicht neu serialisiert.
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function echt(secret, headers, body) {
+  const alter = Math.abs(Date.now() / 1000 - Number(headers["webhook-timestamp"]));
+  if (!(alter <= 300)) return false;
+  const schluessel = Buffer.from(secret.slice("whsec_".length), "base64");
+  const erwartet = Buffer.from("v1," + createHmac("sha256", schluessel)
+    .update(`${headers["webhook-id"]}.${headers["webhook-timestamp"]}.${body}`).digest("base64"));
+  return (headers["webhook-signature"] ?? "").split(" ").map((s) => Buffer.from(s))
+    .some((s) => s.length === erwartet.length && timingSafeEqual(s, erwartet));
+}
+```
+
+### Zustellung
+
+- Jede Antwort mit 2xx innerhalb von 15 Sekunden gilt als zugestellt. Weiterleitungen folgt Haben nicht.
+- Sonst versucht Haben es erneut, nach 5 Sekunden, 5 und 30 Minuten, 2, 5, 10 und 14 Stunden, insgesamt gut 31 Stunden lang. Danach gilt die Zustellung als aufgegeben; **Erneut senden** in den Einstellungen holt sie zurück.
+- Antwortet der Empfänger mit `410 Gone`, pausiert Haben den Webhook.
+- Ist der Webhook pausiert, der Zugang für die API ausgeschaltet oder das Token des Webhooks abgelaufen oder widerrufen, sendet Haben nichts. Vorgemerkte Zustellungen warten dann; nach 30 Tagen löscht Haben sie.
+- Ein Ereignis kann zweimal ankommen, etwa wenn die Antwort verloren geht. `webhook-id` bleibt bei jedem Versuch gleich; der Empfänger erkennt Doppelte daran.
+- Die Reihenfolge ist nicht garantiert. `timestamp` nennt, wann das Ereignis passiert ist.
+- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz. Über das Internet nur mit HTTPS.
+- **Letzte Zustellungen** in den Einstellungen zeigt 30 Tage lang, was wann an welchen Webhook ging, ohne Inhalte.
+
+### Webhooks über die API
+
+Ein Werkzeug wie ein n8n-Trigger legt seinen Webhook selbst an und löscht ihn wieder. Das Token braucht dafür `webhooks:verwalten` und für jedes Ereignis das Leserecht aus der Tabelle oben; sonst antwortet Haben mit `403` und nennt das fehlende Recht.
+
+| Aufruf | Was |
+| --- | --- |
+| `POST /webhooks` | anlegen mit `url`, `events` und optional `description`; die Antwort enthält einmalig `secret` |
+| `GET /webhooks`, `GET /webhooks/{id}` | eigene Webhooks lesen, ohne Secret |
+| `DELETE /webhooks/{id}` | löschen; offene Zustellungen verfallen |
+| `POST /webhooks/{id}/test` | ein Ereignis `webhook.test` sofort senden; die Antwort nennt `ok`, `httpStatus` und `error` |
+
+Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat. In den Einstellungen stehen sie mit dem Namen des Tokens. Widerrufst du das Token oder läuft es ab, meldet Haben an seine Webhooks nichts mehr.
+
+### n8n
+
+Für [n8n](https://n8n.io/) gibt es den Community-Node [`n8n-nodes-haben`](https://github.com/Jonasdero/n8n-nodes-haben). Er legt Kontakte und Rechnungsentwürfe an, liest Rechnungen, Angebote und Belege, und sein Trigger startet einen Workflow bei jedem Ereignis aus der Tabelle oben. Den Webhook legt der Trigger beim Veröffentlichen des Workflows selbst an. In n8n installierst du ihn unter **Settings → Community Nodes**; welche Rechte das Token je Aktion braucht, steht in seiner Beschreibung.
 
 ## Sicherheit
 

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { UmsatzgrenzeBestaetigung } from "../../../lib/kleinunternehmer.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { ansprechpartnerSnapshot, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
@@ -311,6 +312,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);
   // Festgeschrieben bzw. storniert: welche Rechnung das Angebot abrechnet, kann sich damit ändern
   await syncQuoteBilling(tx, quoteIds);
+  await melden(tx, "rechnung.festgeschrieben", id);
 
   return finalized!;
 }
@@ -335,9 +337,7 @@ async function buyerForFinalization(
   // die Eindeutigkeit zählt nur für neue Belege im Kundenkreis
   if (!corrects && numberContactId !== null) {
     const conflict = await customerNumberConflict(tx, contact);
-    if (conflict) {
-      throw new InvoiceError(`Die Kundennummer ${contact.kundennummer} hat auch „${conflict}“; mit Zähler je Kunde muss sie eindeutig sein.`);
-    }
+    if (conflict) throw new InvoiceError(`Die Kundennummer ${contact.kundennummer} hat auch „${conflict}“; mit Zähler je Kunde muss sie eindeutig sein.`);
   }
   return buyer;
 }

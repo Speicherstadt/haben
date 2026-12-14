@@ -200,6 +200,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
       "steuerberatung.spec.ts",
       "theme-picker.spec.ts",
       "verfahrensdokumentation.spec.ts",
+      "webhooks.spec.ts",
     ],
   },
 };

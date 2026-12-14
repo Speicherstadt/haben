@@ -18,6 +18,7 @@ import { land } from "../../../lib/land.ts";
 import { ansprechpartnerSnapshot, contactPersonProblem, loadCompany, sellerIssues } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { loadLetterhead, withCustomLayout } from "../stammdaten/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
 import { lineLayout } from "./draft-line.ts";
@@ -159,6 +160,7 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
       })
       .where(eq(schema.quotes.id, id))
       .returning();
+    await melden(tx, "angebot.festgeschrieben", id);
     return finalized!;
   });
 }
@@ -288,6 +290,7 @@ export async function quoteToInvoice(
       .update(schema.quotes)
       .set({ decision: "angenommen", decidedAt: locked.decidedAt ?? new Date(), updatedAt: new Date() })
       .where(eq(schema.quotes.id, id));
+    if (locked.decision !== "angenommen") await melden(tx, "angebot.angenommen", id);
     return invoice;
   });
 }

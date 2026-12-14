@@ -1,0 +1,230 @@
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { decrypt } from "../../crypto.ts";
+import { withActor } from "../../db/actor.ts";
+import { db, schema } from "../../db/index.ts";
+import { env } from "../../env.ts";
+import { WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
+import { signatur } from "./signatur.ts";
+
+/*
+ * Zusteller der Webhooks: holt fällige Zustellungen aus der Outbox, sendet sie signiert und plant Fehlschläge neu ein.
+ * Läuft in eigenem Takt neben dem stündlichen Scheduler, damit ein langsamer Empfänger keine Buchhaltungsjobs aufhält.
+ * Mehrere App-Container auf einer Datenbank teilen sich die Arbeit: Wer eine Zeile übernimmt, setzt claimed_until.
+ */
+
+export const WEBHOOK_ACTOR = "system:webhooks";
+
+/** Abstände der Wiederholungen nach der Spezifikation von Standard Webhooks, in Sekunden; danach gibt Haben auf (gut 31 h) */
+export const WIEDERHOLUNGEN = [5, 300, 1_800, 7_200, 18_000, 36_000, 50_400] as const;
+
+export const TIMEOUT_MS = 15_000;
+const JE_LAUF = 50;
+/** So lange gehört eine übernommene Zeile einem Zusteller; länger als ein Lauf mit JE_LAUF Zeitüberschreitungen nie */
+const UEBERNAHME_SEKUNDEN = 60 + (JE_LAUF * TIMEOUT_MS) / 1000;
+const TAKT_MS = 15_000;
+/** Erledigte Zustellungen bleiben so lange im Protokoll */
+const AUFBEWAHREN_TAGE = 30;
+
+export type Ergebnis = { ok: true; httpStatus: number } | { ok: false; httpStatus: number | null; error: string; aufgeben?: boolean };
+
+/** Nutzlast nach Standard Webhooks: Art, Zeitpunkt und das Objekt nur mit Kennung und Adresse in der REST-API */
+export function nutzlast(type: WebhookEreignis, objectId: string, occurredAt: Date): string {
+  const basis = env().BETTER_AUTH_URL.replace(/\/$/, "");
+  const url = `${basis}/api/v1/${WEBHOOK_EREIGNISSE[type].pfad}/${objectId}`;
+  return JSON.stringify({ type, timestamp: occurredAt.toISOString(), data: { id: objectId, url } });
+}
+
+export async function senden(url: string, secret: string, eventId: string, body: string, timeoutMs = TIMEOUT_MS): Promise<Ergebnis> {
+  const zeitstempel = Math.floor(Date.now() / 1000);
+  const response = await fetch(url, {
+    method: "POST",
+    body,
+    redirect: "manual",
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: {
+      "content-type": "application/json",
+      "user-agent": "Haben-Webhooks",
+      "webhook-id": eventId,
+      "webhook-timestamp": String(zeitstempel),
+      "webhook-signature": signatur(secret, eventId, zeitstempel, body),
+    },
+  }).catch((error: unknown) => error);
+  if (!(response instanceof Response)) {
+    const zeit = response instanceof Error && response.name === "TimeoutError";
+    const ursache =
+      response instanceof Error && response.cause instanceof Error ? response.cause.message : response instanceof Error ? response.message : String(response);
+    return { ok: false, httpStatus: null, error: zeit ? `Keine Antwort nach ${timeoutMs / 1000} Sekunden` : `Nicht erreichbar (${ursache.slice(0, 200)})` };
+  }
+  // Die Antwort zählt nur mit ihrem Status; ihr Inhalt kann Geheimnisse oder Daten des Empfängers enthalten
+  await response.body?.cancel().catch(() => {});
+  if (response.status >= 200 && response.status < 300) return { ok: true, httpStatus: response.status };
+  if (response.status >= 300 && response.status < 400)
+    return {
+      ok: false,
+      httpStatus: response.status,
+      error: `Weiterleitung (HTTP ${response.status}); Haben folgt ihr nicht, bitte die Zieladresse direkt eintragen`,
+    };
+  // 410 Gone: Der Empfänger will nichts mehr; Haben pausiert den Webhook (Spezifikation, „Delivery success and failure“)
+  if (response.status === 410) return { ok: false, httpStatus: 410, error: "HTTP 410: Empfänger nimmt nichts mehr an, Webhook pausiert", aufgeben: true };
+  return { ok: false, httpStatus: response.status, error: `HTTP ${response.status}` };
+}
+
+/**
+ * Wann ein Webhook Zustellungen bekommt; geprüft beim Übernehmen und vor jedem Senden, denn zwischen Vormerken und Senden
+ * kann der Zugang für die API ausgehen, das Token ablaufen oder der Webhook pausieren (auch durch 410 im selben Lauf)
+ */
+const zustellbar = sql`webhooks.enabled
+  and exists (select 1 from company c where c.id = 1 and c.mcp_enabled)
+  and (webhooks.token_id is null or exists (
+    select 1 from mcp_tokens t where t.id = webhooks.token_id and t.revoked_at is null and t.expires_at > now()))`;
+
+type Faellig = { id: string; webhookId: string; eventId: string; type: string; objectId: string; occurredAt: Date; attempts: number };
+
+/** Übernimmt fällige Zustellungen aktiver Webhooks; SKIP LOCKED und claimed_until halten andere Zusteller fern */
+async function uebernehmen(): Promise<Faellig[]> {
+  const rows = await db.execute<{
+    id: string;
+    webhook_id: string;
+    event_id: string;
+    type: string;
+    object_id: string;
+    occurred_at: string;
+    attempts: number;
+  }>(sql`
+    update webhook_deliveries d set claimed_until = now() + make_interval(secs => ${UEBERNAHME_SEKUNDEN})
+    where d.id in (
+      select d2.id from webhook_deliveries d2 join webhooks on webhooks.id = d2.webhook_id
+      where d2.status = 'offen' and ${zustellbar} and d2.next_attempt_at <= now() and (d2.claimed_until is null or d2.claimed_until < now())
+      order by d2.occurred_at
+      limit ${JE_LAUF}
+      for update of d2 skip locked
+    )
+    returning d.id, d.webhook_id, d.event_id, d.type, d.object_id, d.occurred_at, d.attempts`);
+  return rows.map((r) => ({
+    id: r.id,
+    webhookId: r.webhook_id,
+    eventId: r.event_id,
+    type: r.type,
+    objectId: r.object_id,
+    occurredAt: new Date(r.occurred_at),
+    attempts: r.attempts,
+  }));
+}
+
+async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<void> {
+  const d = schema.webhookDeliveries;
+  const versuche = zeile.attempts + 1;
+  const jetzt = new Date();
+  const naechster = WIEDERHOLUNGEN[versuche - 1];
+  await withActor(WEBHOOK_ACTOR, async (tx) => {
+    if (ergebnis.ok) {
+      await tx
+        .update(d)
+        .set({ status: "zugestellt", attempts: versuche, httpStatus: ergebnis.httpStatus, error: null, deliveredAt: jetzt, claimedUntil: null })
+        .where(eq(d.id, zeile.id));
+      return;
+    }
+    const aufgeben = ergebnis.aufgeben || naechster === undefined;
+    await tx
+      .update(d)
+      .set({
+        status: aufgeben ? "aufgegeben" : "offen",
+        attempts: versuche,
+        httpStatus: ergebnis.httpStatus,
+        error: ergebnis.error.slice(0, 500),
+        nextAttemptAt: aufgeben ? jetzt : new Date(jetzt.getTime() + naechster * 1000),
+        claimedUntil: null,
+      })
+      .where(eq(d.id, zeile.id));
+    if (ergebnis.aufgeben) await tx.update(schema.webhooks).set({ enabled: false, updatedAt: jetzt }).where(eq(schema.webhooks.id, zeile.webhookId));
+  });
+}
+
+async function webhookLaden(id: string) {
+  const [webhook] = await db
+    .select({ url: schema.webhooks.url, ciphertext: schema.webhooks.ciphertext })
+    .from(schema.webhooks)
+    .where(and(eq(schema.webhooks.id, id), zustellbar));
+  return webhook ? { url: webhook.url, secret: decrypt(webhook.ciphertext).toString("utf8") } : null;
+}
+
+export interface ZustellErgebnis {
+  zugestellt: number;
+  fehler: number;
+}
+
+async function lauf(): Promise<ZustellErgebnis> {
+  const ergebnis: ZustellErgebnis = { zugestellt: 0, fehler: 0 };
+  for (const zeile of await uebernehmen()) {
+    const webhook = await webhookLaden(zeile.webhookId);
+    // Inzwischen nicht mehr zustellbar: Die Zeile bleibt offen für später; ist der Webhook gelöscht, ist sie es auch
+    if (!webhook) {
+      await db.update(schema.webhookDeliveries).set({ claimedUntil: null }).where(eq(schema.webhookDeliveries.id, zeile.id));
+      continue;
+    }
+    const gesendet = await senden(webhook.url, webhook.secret, zeile.eventId, nutzlast(zeile.type as WebhookEreignis, zeile.objectId, zeile.occurredAt));
+    await ergebnisSpeichern(zeile, gesendet);
+    if (gesendet.ok) ergebnis.zugestellt++;
+    else ergebnis.fehler++;
+  }
+  return ergebnis;
+}
+
+/** Ein Lauf je Prozess auf einmal; ein zweiter Aufruf wartet auf ihn und läuft danach, damit Neues nicht liegen bleibt */
+// let: Zustand des Prozesses, wie der Timer darunter
+let laufend: Promise<ZustellErgebnis> | null = null;
+
+export async function zustellen(): Promise<ZustellErgebnis> {
+  while (laufend) await laufend.catch(() => {});
+  laufend = lauf();
+  try {
+    return await laufend;
+  } finally {
+    laufend = null;
+  }
+}
+
+// let: Timer des Prozesses; gesetzt, solange ein Lauf angestoßen ist
+let anstoss: ReturnType<typeof setTimeout> | null = null;
+
+/** Nach einer Aktion bald zustellen; mehrere Ereignisse kurz hintereinander teilen sich einen Lauf */
+export function anstossen(): void {
+  if (anstoss) return;
+  anstoss = setTimeout(() => {
+    anstoss = null;
+    void zustellen().catch((error: unknown) => console.error("Webhooks", error));
+  }, 300);
+  anstoss.unref?.();
+}
+
+/**
+ * Zustellungen nach AUFBEWAHREN_TAGE löschen. Eine offene ist dann nicht mehr in Wiederholung (die enden nach gut 31 h),
+ * sondern liegt meist bei einem pausierten Webhook, einem widerrufenen Token oder ausgeschaltetem Zugang
+ */
+export async function aufraeumen(): Promise<number> {
+  const d = schema.webhookDeliveries;
+  const grenze = new Date(Date.now() - AUFBEWAHREN_TAGE * 86_400_000);
+  // Eine gerade übernommene Zeile bleibt, bis ihr Zusteller das Ergebnis gespeichert hat
+  const frei = or(isNull(d.claimedUntil), lt(d.claimedUntil, sql`now()`));
+  const geloescht = await db
+    .delete(d)
+    .where(and(lt(d.occurredAt, grenze), frei))
+    .returning({ id: d.id });
+  return geloescht.length;
+}
+
+/**
+ * Startet den Takt des Zustellers; mehrfaches Starten richtet nur einen Timer ein. `abgleich` läuft vor jedem Lauf und
+ * meldet Ereignisse, die sich aus keiner einzelnen Aktion ergeben (rechnung.bezahlt); er liegt in einem Modul darüber.
+ */
+export function zustellerStarten(abgleich?: () => Promise<unknown>): void {
+  const state = globalThis as { __habenWebhooks?: boolean };
+  if (state.__habenWebhooks) return;
+  state.__habenWebhooks = true;
+  const takt = async () => {
+    // Ein Fehler im Abgleich hält die übrigen Zustellungen nicht auf
+    await abgleich?.().catch((error: unknown) => console.error("Webhooks: Abgleich", error));
+    await zustellen();
+  };
+  setInterval(() => void takt().catch((error: unknown) => console.error("Webhooks", error)), TAKT_MS).unref();
+}
