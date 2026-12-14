@@ -135,13 +135,15 @@ function alsBetraege(amounts: readonly Betragszeile[], gross: Cents, aufwand: Ce
     };
   }
   if (Math.abs(summe) !== Math.abs(aufwand)) return null;
-  // Gewicht ist das Brutto der Kostenzeile, damit die Differenz im Verhältnis der Kosten fällt; `distribute` verteilt
-  // centgenau und legt den Rundungsrest auf den größten Anteil. Nullzeilen sind oben schon abgefangen: ohne Gewicht hätte
-  // die Differenz keinen Verteilschlüssel und `distribute` lieferte lauter Nullen (#3062)
+  // Gewicht sind die Nettokosten der Kostenzeile, damit die Differenz im Verhältnis der Kosten fällt; `distribute`
+  // verteilt centgenau und legt den Rundungsrest auf den größten Anteil. Ohne positives Gewicht in irgendeiner Zeile
+  // hätte die Differenz keinen Verteilschlüssel und `distribute` lieferte lauter Nullen — dann bleibt die Auslesung
+  // stehen, statt eine Aufteilung von 0 zu behaupten (#3062)
   const anteile = distribute(
     Math.abs(gross),
-    amounts.map((a) => Math.abs(a.net + a.tax)),
+    amounts.map((a) => Math.abs(a.net)),
   );
+  if (anteile.every((a) => a === 0)) return null;
   const richtung = gross < 0 ? -1 : 1;
   return {
     amounts: amounts.map((a, i) => {
@@ -165,7 +167,8 @@ type StornoSpur = "saldo" | "zahlungen" | "kostenzeile";
  */
 function stornoSpur(abrechnung: Abrechnung): StornoSpur | null {
   if (!mitMinusGedruckt(abrechnung?.aufwand)) return null;
-  if (abrechnung?.saldo != null) return mitMinusGedruckt(abrechnung.saldo) ? "saldo" : null;
+  const saldo = abrechnung?.saldo;
+  if (groesse(saldo) !== null) return mitMinusGedruckt(saldo) ? "saldo" : null;
   const zahlungen = abrechnung?.zahlungen ?? [];
   if (zahlungen.length === 0) return "kostenzeile";
   return zahlungen.every((z) => mitMinusGedruckt(z)) ? "zahlungen" : null;

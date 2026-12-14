@@ -140,6 +140,22 @@ describe("Abrechnung über einen Zeitraum: der Beleg trägt die Differenz mit Vo
     ]);
   });
 
+  it("ein leerer Saldo ist kein Saldo: die Zahlungen entscheiden über den Storno", () => {
+    // Das Modell liefert `saldo: ""` statt `null`; ein leerer Text hat keinen Betrag und darf den Fallback auf die
+    // Zahlungen nicht blockieren (#3062)
+    const felder = toFields({
+      ...base,
+      abrechnung: { aufwand: "-1900.00", zahlungen: ["-2100.00"], saldo: "" },
+    });
+    expect(betrag(felder)).toBe("200,00\u00a0€");
+    expect(felder.statedGross).toBe(20_000);
+    expect(felder.amounts).toEqual([{ taxRate: 1900, net: 16_807, tax: 3_193 }]);
+    expect(felder.warnings).toEqual([
+      "Abrechnung: der Saldo fehlt — das Minus an den Zahlungen macht den Storno aus",
+      "Abrechnung: 1.900,00\u00a0€ Aufwand und 2.100,00\u00a0€ Zahlungen ergeben als Storno eine Nachzahlung von 200,00\u00a0€ — der Beleg trägt nur die Differenz von 200,00\u00a0€. Die Vorauszahlungen bucht Haben bei der Zahlung; sind sie bei dir noch nicht gebucht, buche zuerst sie.",
+    ]);
+  });
+
   it("ohne Saldo und ohne zweite Zeile bleibt der Storno am Minus der Kostenzeile", () => {
     // Blocker 1 aus der TDD-Nachprüfung (#3062): Fehlen Saldo und Zahlungen, gibt es keine zweite Zeile. Dann ist das Minus
     // der Kostenzeile die einzige Spur im Beleg, und er bleibt die Gutschrift, die er druckt — statt still ins Positive zu
@@ -343,8 +359,8 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     });
     // Die Kostensumme steht nirgends als Betrag; gebucht wird das Guthaben, im Verhältnis der Kosten geteilt
     expect(felder.amounts).toEqual([
-      { taxRate: 700, net: -2_297, tax: -161 },
-      { taxRate: 0, net: -862, tax: 0 },
+      { taxRate: 700, net: -2_257, tax: -158 },
+      { taxRate: 0, net: -905, tax: 0 },
     ]);
     expect(betrag(felder)).toBe("-33,20\u00a0€");
     expect(felder.statedGross).toBe(-3_320);
@@ -366,8 +382,8 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       abrechnung: { aufwand: "346.80", zahlungen: ["300.00"], saldo: "46.80" },
     });
     expect(felder.amounts).toEqual([
-      { taxRate: 700, net: 3_238, tax: 227 },
-      { taxRate: 0, net: 1_215, tax: 0 },
+      { taxRate: 700, net: 3_181, tax: 223 },
+      { taxRate: 0, net: 1_276, tax: 0 },
     ]);
     expect(betrag(felder)).toBe("46,80\u00a0€");
     expect(felder.statedGross).toBe(4_680);
@@ -440,6 +456,28 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(ohneBrutto.amounts).toEqual([
       { taxRate: 0, net: 0, tax: 0 },
       { taxRate: 1900, net: 0, tax: 0 },
+    ]);
+  });
+
+  it("eine Zeile mit Netto 0 und Steuer allein trägt kein Gewicht: keine Verteilung auf 0", () => {
+    // Gewicht sind die Nettokosten (#3005 Punkt 3). Eine Zeile mit 0 € netto und ausgewiesener Steuer hat kein
+    // Nettogewicht; sind alle Gewichte null, liefert `distribute` lauter Nullen, und die Auslesung bleibt stehen, statt
+    // eine Aufteilung von 0 € zu behaupten (#3062).
+    const felder = toFields({
+      ...base,
+      betraege: [
+        { steuersatz: "19" as const, netto: "0.00", steuer: "10.00" },
+        { steuersatz: "0" as const, netto: "0.00", steuer: "0.00" },
+      ],
+      brutto: "-490.00",
+      abrechnung: { aufwand: "10.00", zahlungen: ["500.00"], saldo: null },
+    });
+    expect(felder.warnings).toContain(
+      "Abrechnung: die Differenz von 490,00\u00a0€ lässt sich nicht auf die Steuersätze des Belegs aufteilen — bitte Netto und Steuer prüfen",
+    );
+    expect(felder.amounts).toEqual([
+      { taxRate: 1900, net: 0, tax: 1_000 },
+      { taxRate: 0, net: 0, tax: 0 },
     ]);
   });
 
@@ -525,8 +563,8 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
     expect(felder.statedGross).toBe(-3_320);
     expect(betrag(felder)).toBe("-33,20\u00a0€");
     expect(felder.amounts).toEqual([
-      { taxRate: 700, net: -2_297, tax: -161 },
-      { taxRate: 0, net: -862, tax: 0 },
+      { taxRate: 700, net: -2_257, tax: -158 },
+      { taxRate: 0, net: -905, tax: 0 },
     ]);
     expect(felder.warnings).not.toContain("Gesamtbetrag nicht lesbar");
   });
