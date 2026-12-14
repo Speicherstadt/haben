@@ -372,7 +372,7 @@ describe("Abrechnung, in der die Betragszeilen die Kosten sind (#3062)", () => {
       brutto: "33.20",
       abrechnung: { aufwand: "346.80", zahlungen: ["380.00"], saldo: "33.20" },
     });
-    // Die Kostensumme steht nirgends als Betrag; gebucht wird das Guthaben, im Verhältnis der Kosten geteilt
+    // Die Kostensumme steht nirgends als Betrag; gebucht wird das Guthaben, im Verhältnis der Nettokosten geteilt
     expect(felder.amounts).toEqual([
       { taxRate: 700, net: -2_257, tax: -158 },
       { taxRate: 0, net: -905, tax: 0 },
