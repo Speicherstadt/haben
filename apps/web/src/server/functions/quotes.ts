@@ -58,7 +58,7 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
     const draft = quote.status === "draft";
     return {
       ...result,
-      quote: { ...quote, hasPdf: pdf !== null },
+      quote: { ...quote, hasPdf: pdf !== null || quote.pdfSha256 !== null },
       listStatus: quoteStatus(quote, today()),
       issues: draft ? await quoteIssues(data) : [],
       mails: draft ? [] : await mailsForQuote(data),
