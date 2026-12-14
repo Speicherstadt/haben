@@ -142,8 +142,32 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     });
 
     expect((await stand(ab.id)).lines).toEqual([
-      { position: 1, description: "Bausatz Alpha", itemNumber: "", unit: "Stk.", net: 50_000, confirmed: 20_000, delivered: 0, inDrafts: 20_000, open: 20_000 },
-      { position: 2, description: "Handbuch", itemNumber: "", unit: "Stk.", net: 500, confirmed: 1_000, delivered: 0, inDrafts: 0, open: 1_000 },
+      {
+        position: 1,
+        description: "Bausatz Alpha",
+        itemNumber: "",
+        unit: "Stk.",
+        net: 50_000,
+        confirmed: 20_000,
+        delivered: 0,
+        inDrafts: 20_000,
+        open: 20_000,
+        invoiced: 0,
+        invoicedInDrafts: 0,
+      },
+      {
+        position: 2,
+        description: "Handbuch",
+        itemNumber: "",
+        unit: "Stk.",
+        net: 500,
+        confirmed: 1_000,
+        delivered: 0,
+        inDrafts: 0,
+        open: 1_000,
+        invoiced: 0,
+        invoicedInDrafts: 0,
+      },
     ]);
     await rechnungen.finalizeDeliveryNote(actor, a.id);
     await rechnungen.finalizeDeliveryNote(actor, b.id);

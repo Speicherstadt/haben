@@ -1,5 +1,5 @@
 {
-  "id": "ffeb2823-c44b-42ab-a429-57edb096e497",
+  "id": "3905d8e0-36cb-4966-a12e-af55f7eeb6a3",
   "prevId": "92554769-8625-401f-9af9-6aeafaa91c1b",
   "version": "7",
   "dialect": "postgresql",
@@ -329,108 +329,6 @@
           "value": "\"accounting_transitions\".\"kind\" <> 'direkt' or \"accounting_transitions\".\"corrections\" = '[]'::jsonb"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.allocation_files": {
-      "name": "allocation_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "allocation_id": {
-          "name": "allocation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size": {
-          "name": "size",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "allocation_files_unique": {
-          "name": "allocation_files_unique",
-          "columns": [
-            {
-              "expression": "allocation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "allocation_files_sha256": {
-          "name": "allocation_files_sha256",
-          "columns": [
-            {
-              "expression": "sha256",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "allocation_files_allocation_id_allocations_id_fk": {
-          "name": "allocation_files_allocation_id_allocations_id_fk",
-          "tableFrom": "allocation_files",
-          "tableTo": "allocations",
-          "columnsFrom": [
-            "allocation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.allocations": {
@@ -12440,6 +12338,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "confirmation_position": {
+          "name": "confirmation_position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13155,6 +13059,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "order_confirmation_id": {
+          "name": "order_confirmation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payment_plan_row": {
           "name": "payment_plan_row",
           "type": "smallint",
@@ -13530,6 +13440,21 @@
           "method": "btree",
           "with": {}
         },
+        "invoices_order_confirmation": {
+          "name": "invoices_order_confirmation",
+          "columns": [
+            {
+              "expression": "order_confirmation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "invoices_quote": {
           "name": "invoices_quote",
           "columns": [
@@ -13611,6 +13536,19 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoices_order_confirmation_id_order_confirmations_id_fk": {
+          "name": "invoices_order_confirmation_id_order_confirmations_id_fk",
+          "tableFrom": "invoices",
+          "tableTo": "order_confirmations",
+          "columnsFrom": [
+            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"
