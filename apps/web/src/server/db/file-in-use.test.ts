@@ -16,6 +16,7 @@ const OHNE_DATEI: Record<string, string> = {
   "custom_fonts.sha256": "Schriftdatei steht in der Tabelle (bytea)",
   "invoices.xml_sha256": "XML steht in der Tabelle",
   "letterhead_background.sha256": "Bild steht in der Tabelle (bytea)",
+  "seal_contents.sha256": "Inhalt eines Siegels steht in der Tabelle (bytea, #2780)",
   "store_reports.sha256": "dieselbe Datei steht in archive_files (archive_file_id)",
 };
 

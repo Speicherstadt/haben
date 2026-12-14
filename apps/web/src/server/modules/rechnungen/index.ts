@@ -91,7 +91,15 @@ export { lockInvoice, withAdvanceVatChange } from "./advance-vat.ts";
 export { advanceVatPlans } from "./advance-vat-plan.ts";
 export { anzahlungenBisZurRueckzahlung, nachLeistungBisZurRueckzahlung } from "./rueckzahlung-nach-leistung.ts";
 export { invoicePaymentGroup, invoicePaymentGroups, paperCancellationIds } from "./advance-payment-group.ts";
-export { documentLastSettledOn, invoiceLastSettledOn, invoiceLosses, invoicePayments, invoiceWrittenOff, paidByTarget } from "./zahlungsstand.ts";
+export {
+  documentLastSettledOn,
+  invoiceLastSettledOn,
+  invoiceLosses,
+  invoicePaymentDates,
+  invoicePayments,
+  invoiceWrittenOff,
+  paidByTarget,
+} from "./zahlungsstand.ts";
 export { advanceReceivablesAt } from "./advance-receivables.ts";
 export { unbilledAdvanceRequest } from "./advance-invoice.ts";
 export { defaultSkonto } from "./skonto.ts";
@@ -144,6 +152,8 @@ export { QuoteError } from "./quote-error.ts";
 export { findQuoteIdByReference, getQuote, listQuotes, quoteStatus, type QuoteListStatus } from "./quotes-read.ts";
 export { copyQuote, finalizeQuote, loadQuotePdf, quoteIssues, quoteToInvoice } from "./quotes.ts";
 export { LineDetailError } from "./quote-line-details.ts";
+export { ConfirmationInvoiceError, confirmationToInvoice, invoicedByPosition, quoteBilledProblem } from "./confirmation-invoice.ts";
+export { confirmationInvoiceOfQuote } from "./quote-billing.ts";
 export { searchInvoices, searchQuotes, searchRechnungen, type DeliveryNoteHit, type InvoiceHit, type QuoteHit, type RecurringInvoiceHit } from "./search.ts";
 export { invoiceIdsByText, quoteIdsByText } from "./search-volltext.ts";
 export {
@@ -191,3 +201,5 @@ export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";
 export { layoutMuster, type LayoutMuster } from "./layout-muster.ts";
 export { foreignDeliveryCheck, type ForeignDeliveryKind } from "./fremdrechnung-einlieferung.ts";
 export { nummernformateUebernehmen, standardanhaengeUebernehmen } from "./uebernahme.ts";
+
+export { legacyAdvanceOpening } from "./advance-transition-opening.ts";

@@ -159,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnabrechnung (Postgres)", () => {
       await tx`update payslips set netto = netto + 100 where id = ${p!.id}`;
       await tx.unsafe("alter table payslips enable trigger payslips_locked");
     });
-    expect(await sql`select befund from haben_integrity_problems(100) where zeile = ${p!.id}::text`).toEqual([{ befund: "Inhalt passt nicht zum Siegel" }]);
+    expect(await sql`select befund from haben_integrity_problems(100) where zeile = ${p!.id}::text`).toEqual([{ befund: "Tabellen weichen vom Dokument ab" }]);
   });
 
   it("schreibt nicht fest, solange Angaben für die Entgeltbescheinigung fehlen", async () => {
