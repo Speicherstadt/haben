@@ -705,10 +705,12 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   const kapazitaet = form.getByLabel("Batteriekapazität (kWh)");
   const erstzulassung = form.getByLabel("Jahr der Erstzulassung");
   await expect(erstzulassung).toHaveValue("2018");
-  await expect(form.getByText(/^Je Monat 450,00 € Entnahme/)).toBeVisible();
+  await expect(form.getByText(/^Je Monat 450,00\s€ Entnahme/)).toBeVisible();
   await kapazitaet.fill("25,4");
   // 45.000 € − 25,4 kWh × 250 € = 38.650 €, abgerundet 38.600 €; die Umsatzsteuer bleibt beim vollen Listenpreis
-  await expect(form.getByText(/^Je Monat 386,00 € Entnahme \(Listenpreis abzüglich 6\.350,00 € für die Batterie\), Umsatzsteuer 68,40 € auf 360,00 €/)).toBeVisible();
+  await expect(
+    form.getByText(/^Je Monat 386,00\s€ Entnahme \(Listenpreis abzüglich 6\.350,00\s€ für die Batterie\), Umsatzsteuer 68,40\s€ auf 360,00\s€/),
+  ).toBeVisible();
   // Bei 0,5 % gibt es keinen Abschlag, das Feld verschwindet
   await satz.selectOption("50");
   await expect(kapazitaet).toHaveCount(0);
@@ -717,10 +719,11 @@ test("Anlage übernehmen: Elektroauto von 2018 mit Batterieabschlag, BMF-Beispie
   await form.getByRole("button", { name: "Anlage übernehmen" }).click();
   await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
   await page.reload();
+  await warteAufHydrierung(page);
   const angaben = page.getByRole("region", { name: "Angaben" });
   await expect(angaben.getByLabel("Batteriekapazität (kWh)")).toHaveValue("25,4");
   await expect(angaben.getByLabel("Jahr der Erstzulassung")).toHaveValue("2018");
-  await expect(angaben.getByText(/^Je Monat 386,00 € Entnahme/)).toBeVisible();
+  await expect(angaben.getByText(/^Je Monat 386,00\s€ Entnahme/)).toBeVisible();
   // Die Anlage gehört nur diesem Test; ihre Privatnutzung zählte sonst in Voranmeldung und EÜR späterer Tests
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
   await bestaetigen(page, "Anlage löschen");

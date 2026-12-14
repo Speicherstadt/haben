@@ -3,13 +3,18 @@ import {
   amountError,
   type AssetKind,
   type AssetMethod,
+  batteryDeduction,
+  batteryOffered,
+  type CarBattery,
   type CarDrive,
   type CarPrivateUse,
   formatDecimal,
   formatDegressiveRate,
+  formatQuantity,
   maxDegressiveRate,
   openingDateIssue,
   parseEuro,
+  parseQuantity,
   type PrivateUseRate,
   privateUseMonth,
   suggestedPrivateUseRate,
@@ -51,10 +56,16 @@ export type AssetState = {
   /** Satz von Hand gewählt; sonst folgt er dem Vorschlag */
   rateTouched: boolean;
   vat: boolean;
+  /** Batteriekapazität in kWh als getippter Text; leer heißt kein Abschlag (#3132) */
+  batteryCapacity: string;
+  firstRegistration: string;
+  /** Jahr der Erstzulassung von Hand geändert; sonst folgt es dem Jahr der Anschaffung */
+  firstRegistrationTouched: boolean;
 };
 
 /** `inputVatDefault`: Vorbelegung „Beim Kauf Vorsteuer gezogen“ für eine neue Entnahme, aus dem Anschaffungsbeleg */
 export function assetState(initial: AssetFormValues, inputVatDefault = false): AssetState {
+  const battery = initial.privateUse?.battery;
   return {
     name: initial.name,
     kind: initial.kind,
@@ -79,20 +90,75 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
     rate: initial.privateUse?.rate ?? 25,
     rateTouched: initial.privateUse !== null,
     vat: initial.privateUse?.vat ?? true,
+    batteryCapacity: battery ? formatQuantity(battery.capacity) : "",
+    firstRegistration: battery ? String(battery.firstRegistrationYear) : "",
+    firstRegistrationTouched: battery !== undefined,
   };
 }
 
-export type AssetErrorKey = "name" | "acquisitionDate" | "cost" | "years" | "rate" | "linearFrom" | "openingDate" | "opening" | "listPrice" | "withdrawalValue";
+export type AssetErrorKey =
+  | "name"
+  | "acquisitionDate"
+  | "cost"
+  | "years"
+  | "rate"
+  | "linearFrom"
+  | "openingDate"
+  | "opening"
+  | "listPrice"
+  | "batteryCapacity"
+  | "firstRegistration"
+  | "withdrawalValue";
+
+/**
+ * Batterie für den Abschlag (#3132), nur wo er gilt: eine getippte Kapazität geht bei 0,5 % oder ab 2023 nicht mit, wie ein
+ * ausgeblendetes Feld. Leere Kapazität heißt kein Abschlag; das Jahr der Erstzulassung folgt der Anschaffung, bis es
+ * von Hand geändert ist.
+ */
+function batteryOf(v: AssetState, offered: boolean) {
+  const acquisitionYear = v.acquisitionDate.slice(0, 4);
+  const yearText = v.firstRegistrationTouched ? v.firstRegistration.trim() : acquisitionYear;
+  const none = { battery: undefined, yearText, errors: { batteryCapacity: null, firstRegistration: null } };
+  if (!offered || v.batteryCapacity.trim() === "") return none;
+  const capacity = parseQuantity(v.batteryCapacity);
+  const year = /^\d{4}$/.test(yearText) ? Number(yearText) : null;
+  const errors = {
+    batteryCapacity: capacity ? null : "Trag die Kapazität in kWh ein, etwa 25,4, oder lass das Feld leer.",
+    firstRegistration:
+      year === null
+        ? "Trag das Jahr vierstellig ein, etwa 2016."
+        : year > Number(acquisitionYear)
+          ? `Die Erstzulassung kann nicht nach der Anschaffung (${acquisitionYear}) liegen.`
+          : null,
+  };
+  const battery: CarBattery | undefined = capacity && year !== null && !errors.firstRegistration ? { capacity, firstRegistrationYear: year } : undefined;
+  return { battery, yearText, errors };
+}
 
 function privateUseOf(v: AssetState) {
   const parsedListPrice = parseEuro(v.listPrice);
   // Satz folgt Antrieb, Listenpreis und Anschaffungsdatum, bis er von Hand gewählt wurde (ohne Datum: 1 %)
   const suggestion = suggestedPrivateUseRate(v.drive, parsedListPrice ?? 0, v.acquisitionDate);
   const effectiveRate = v.rateTouched ? v.rate : suggestion;
+  const offered = batteryOffered(v.drive, effectiveRate, v.acquisitionDate);
+  const { battery, yearText, errors } = batteryOf(v, offered);
   const privateUse: CarPrivateUse | null =
-    v.kind === "kfz" && v.privateUsed && parsedListPrice ? { listPrice: parsedListPrice, drive: v.drive, rate: effectiveRate, vat: v.vat } : null;
-  const privateUseValid = v.kind !== "kfz" || !v.privateUsed || (parsedListPrice !== null && parsedListPrice > 0);
-  return { suggestion, effectiveRate, privateUse, privateUseValid, monthly: privateUse ? privateUseMonth(privateUse) : null };
+    v.kind === "kfz" && v.privateUsed && parsedListPrice
+      ? { listPrice: parsedListPrice, drive: v.drive, rate: effectiveRate, vat: v.vat, ...(battery ? { battery } : {}) }
+      : null;
+  const used = v.kind === "kfz" && v.privateUsed;
+  const privateUseValid = !used || (parsedListPrice !== null && parsedListPrice > 0);
+  return {
+    suggestion,
+    effectiveRate,
+    privateUse,
+    privateUseValid,
+    batteryOffered: offered,
+    batteryDeduction: privateUse?.battery ? batteryDeduction(privateUse.battery) : null,
+    firstRegistrationText: yearText,
+    batteryErrors: used ? errors : { batteryCapacity: null, firstRegistration: null },
+    monthly: privateUse ? privateUseMonth(privateUse) : null,
+  };
 }
 
 /** Entnahme nur mit Abgangsdatum; `valid` ist false, solange der Entnahmewert fehlt */
@@ -135,11 +201,14 @@ export function readAsset(v: AssetState, showOpening: boolean, openingLocked = f
     openingDate: !showOpening || openingLocked ? null : !v.openingDate ? "Wähle den ersten Tag in Haben." : openingDateIssue(v.openingDate, v.acquisitionDate),
     opening: showOpening && (parsedOpening === null || parsedOpening < 0) ? amountError("den Restbuchwert", 85_000) : null,
     listPrice: privat.privateUseValid ? null : amountError("den Bruttolistenpreis", 4_500_000),
+    ...privat.batteryErrors,
     withdrawalValue: entnahme.valid ? null : amountError("den Entnahmewert netto", 80_000),
   };
   const degressiveValid = v.method !== "degressiv" || (!Number.isNaN(parsedRate) && !Number.isNaN(parsedLinearFrom));
   const valid =
     privat.privateUseValid &&
+    !privat.batteryErrors.batteryCapacity &&
+    !privat.batteryErrors.firstRegistration &&
     entnahme.valid &&
     v.name.trim() !== "" &&
     Boolean(v.acquisitionDate) &&
@@ -169,5 +238,6 @@ export function readAsset(v: AssetState, showOpening: boolean, openingLocked = f
         note: v.note,
       }
     : null;
-  return { lifeMonths, suggestion: privat.suggestion, effectiveRate: privat.effectiveRate, monthly: privat.monthly, errors, values };
+  const { suggestion, effectiveRate, monthly, batteryOffered: offered, batteryDeduction: deduction, firstRegistrationText } = privat;
+  return { lifeMonths, suggestion, effectiveRate, monthly, batteryOffered: offered, batteryDeduction: deduction, firstRegistrationText, errors, values };
 }

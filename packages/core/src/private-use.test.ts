@@ -83,12 +83,24 @@ describe("Batterieabschlag", () => {
   });
 
   it("BMF-Beispiel 2: Höchstbetrag 7.500 € statt 45 kWh × 250 €, 1.016 € Entnahme", () => {
-    const month = privateUseMonth({ listPrice: 10_915_000, drive: "elektro", rate: 100, vat: true, battery: { capacity: 45_000, firstRegistrationYear: 2018 } });
+    const month = privateUseMonth({
+      listPrice: 10_915_000,
+      drive: "elektro",
+      rate: 100,
+      vat: true,
+      battery: { capacity: 45_000, firstRegistrationYear: 2018 },
+    });
     expect(month).toMatchObject({ withdrawal: 101_600, vatBase: 87_280 });
   });
 
   it("BMF-Beispiel 4: Abrunden erst nach dem Abschlag (31.640 € − 6.350 € = 25.290 €, abgerundet 25.200 €)", () => {
-    const month = privateUseMonth({ listPrice: 3_164_000, drive: "elektro", rate: 100, vat: false, battery: { capacity: 25_400, firstRegistrationYear: 2018 } });
+    const month = privateUseMonth({
+      listPrice: 3_164_000,
+      drive: "elektro",
+      rate: 100,
+      vat: false,
+      battery: { capacity: 25_400, firstRegistrationYear: 2018 },
+    });
     expect(month).toEqual({ withdrawal: 25_200, vatBase: 0, vat: 0 });
   });
 

@@ -92,7 +92,11 @@ export function AssetForm({
 }) {
   const [v, setV] = useState<AssetState>(() => assetState(initial, inputVatDefault));
   const set = (patch: Partial<AssetState>) => setV((prev) => ({ ...prev, ...patch }));
-  const { lifeMonths, suggestion, effectiveRate, monthly, errors, values } = readAsset(v, showOpening, locked);
+  const { lifeMonths, suggestion, effectiveRate, monthly, batteryOffered, batteryDeduction, firstRegistrationText, errors, values } = readAsset(
+    v,
+    showOpening,
+    locked,
+  );
   const { form, error, check } = useSubmitCheck(errors);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
   useFokusNachSperre(busy);
@@ -130,7 +134,16 @@ export function AssetForm({
         {privateUseShown({ kind: v.kind, available: privateUseAvailable, locked: privateUseLocked, used: v.privateUsed }) && (
           <section className="form-section" aria-labelledby="asset-private-use">
             <h3 id="asset-private-use">Privatnutzung</h3>
-            <AssetPrivateUse v={v} set={set} locked={privateUseLocked} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
+            <AssetPrivateUse
+              v={v}
+              set={set}
+              locked={privateUseLocked}
+              suggestion={suggestion}
+              effectiveRate={effectiveRate}
+              monthly={monthly}
+              battery={{ offered: batteryOffered, deduction: batteryDeduction, firstRegistration: firstRegistrationText }}
+              error={error}
+            />
           </section>
         )}
 

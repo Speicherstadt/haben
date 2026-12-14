@@ -6,6 +6,7 @@ import {
   usesUsefulLife,
   CAR_DRIVES,
   type CarDrive,
+  type Cents,
   electricPriceLimit,
   formatEuro,
   PRIVATE_USE_RATE_LABELS,
@@ -182,6 +183,9 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
   );
 }
 
+/** Batterie für den Abschlag (#3132): nur bei Elektro und Plug-in-Hybrid mit 1 %, angeschafft vor 2023 */
+export type BatteryView = { offered: boolean; deduction: Cents | null; firstRegistration: string };
+
 /** Privatnutzung eines Fahrzeugs nach der Listenpreismethode */
 export function AssetPrivateUse({
   v,
@@ -190,8 +194,15 @@ export function AssetPrivateUse({
   suggestion,
   effectiveRate,
   monthly,
+  battery,
   error,
-}: TeilProps & { locked: boolean; suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
+}: TeilProps & {
+  locked: boolean;
+  suggestion: PrivateUseRate;
+  effectiveRate: PrivateUseRate;
+  monthly: ReturnType<typeof privateUseMonth> | null;
+  battery: BatteryView;
+}) {
   return (
     <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
       <div className="checkbox-hinted">
@@ -229,9 +240,11 @@ export function AssetPrivateUse({
             <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
             Umsatzsteuer auf die Privatnutzung
           </label>
+          {battery.offered && <AssetBattery v={v} set={set} firstRegistration={battery.firstRegistration} error={error} />}
           {monthly && (
             <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
               Je Monat {formatEuro(monthly.withdrawal)} Entnahme
+              {battery.deduction ? ` (Listenpreis abzüglich ${formatEuro(battery.deduction)} für die Batterie)` : ""}
               {monthly.vat ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %)` : ""}. Die
               Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt
               keine Umsatzsteuer an.
@@ -240,6 +253,31 @@ export function AssetPrivateUse({
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** Kapazität und Erstzulassung für den Batterieabschlag (BMF vom 05.11.2021, Rdnr. 7 und 9) */
+function AssetBattery({ v, set, firstRegistration, error }: TeilProps & { firstRegistration: string }) {
+  return (
+    <>
+      <Field
+        label="Batteriekapazität (kWh)"
+        hint="Feld 22 der Zulassungsbescheinigung Teil 1; mindert den Listenpreis für die Entnahme. Leer lassen, wenn die Batterie gemietet ist."
+        error={error("batteryCapacity")}
+      >
+        {(control) => <input {...control} inputMode="decimal" value={v.batteryCapacity} onChange={(e) => set({ batteryCapacity: e.target.value })} />}
+      </Field>
+      <Field label="Jahr der Erstzulassung" hint="Beim Gebrauchtwagen bestimmt es den Abschlag je kWh." error={error("firstRegistration")}>
+        {(control) => (
+          <input
+            {...control}
+            inputMode="numeric"
+            value={firstRegistration}
+            onChange={(e) => set({ firstRegistration: e.target.value, firstRegistrationTouched: true })}
+          />
+        )}
+      </Field>
+    </>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   assetAccount,
   assetIssues,
   AssetError,
+  batteryIssue,
   depreciationSchedule,
   privateUseMonth,
   privateUseMonths,
@@ -204,7 +205,11 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
   if (withdrawal) throw new AssetUserError(withdrawal);
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
-  const issues = [...assetIssues(scheduleInput({ ...values, openingEntryId: null } as Asset)), ...elektroIssues(values, company.rechtsform)];
+  const issues = [
+    ...assetIssues(scheduleInput({ ...values, openingEntryId: null } as Asset)),
+    ...elektroIssues(values, company.rechtsform),
+    ...privateUseIssues(values),
+  ];
   if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
   const [created] = await tx.insert(schema.assets).values(values).returning();
   return created!;
@@ -300,7 +305,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       specialDepreciation: nutztHandelsplan(company.rechtsform) ? undefined : next.specialDepreciation,
     };
     const openingIssue = assetOpeningIssue(next.openingDate, next.acquisitionDate, !booked);
-    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform)];
+    const issues = [...(openingIssue ? [openingIssue] : []), ...assetIssues(bookInput), ...elektroIssues(next, company.rechtsform), ...privateUseIssues(next)];
     if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
     const { id: _id, createdAt: _createdAt, ...values } = next;
     const [updated] = await tx
@@ -339,7 +344,20 @@ function applyDisposal(next: Asset, input: z.infer<typeof assetUpdateSchema>, la
 
 function samePrivateUse(a: CarPrivateUse | null, b: CarPrivateUse | null): boolean {
   if (!a || !b) return a === b;
-  return a.listPrice === b.listPrice && a.drive === b.drive && a.rate === b.rate && a.vat === b.vat;
+  return (
+    a.listPrice === b.listPrice &&
+    a.drive === b.drive &&
+    a.rate === b.rate &&
+    a.vat === b.vat &&
+    a.battery?.capacity === b.battery?.capacity &&
+    a.battery?.firstRegistrationYear === b.battery?.firstRegistrationYear
+  );
+}
+
+/** Der Batterieabschlag passt zu Antrieb, Satz und Anschaffung, auch wenn sich nur das Anschaffungsdatum ändert */
+function privateUseIssues(asset: { privateUse: CarPrivateUse | null; acquisitionDate: string }): string[] {
+  const issue = asset.privateUse ? batteryIssue(asset.privateUse, asset.acquisitionDate) : null;
+  return issue ? [issue] : [];
 }
 
 /**

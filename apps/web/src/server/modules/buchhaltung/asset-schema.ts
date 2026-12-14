@@ -1,4 +1,4 @@
-import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, CAR_DRIVE_KEYS, inBasisPoints, inCents } from "@haben/core";
+import { ASSET_KIND_KEYS, ASSET_METHOD_KEYS, CAR_DRIVE_KEYS, inBasisPoints, inCents, inMillis } from "@haben/core";
 import { z } from "zod";
 
 const isoDate = z.iso.date();
@@ -40,6 +40,13 @@ export const assetInputSchema = z.object({
       drive: z.enum(CAR_DRIVE_KEYS),
       rate: inBasisPoints(z.union([z.literal(100), z.literal(50), z.literal(25)])),
       vat: z.boolean(),
+      /** Batterieabschlag (CarBattery in @haben/core): Kapazität in Wh, Erstzulassung vor 2023 */
+      battery: z
+        .object({
+          capacity: inMillis(z.number().int().min(1).max(1_000_000)),
+          firstRegistrationYear: z.number().int().min(1900).max(2022),
+        })
+        .optional(),
     })
     .nullable()
     .default(null),
