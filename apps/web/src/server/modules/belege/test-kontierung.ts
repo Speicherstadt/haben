@@ -16,10 +16,10 @@ export interface Kontierung {
   privateShare?: Prozent;
 }
 
-/** Die Eingabe mit den Positionen der Kontierung; schon gesetzte `positions` bleiben, wie sie sind */
 /** Eine Eingabe mit Kontierung am ganzen Beleg, wie mitKontierung sie nimmt */
 export type KontierteEingabe = Omit<DocumentInput, "positions" | "splits" | keyof Kontierung> & Kontierung & { positions?: DocumentInput["positions"] };
 
+/** Die Eingabe mit den Positionen der Kontierung; schon gesetzte `positions` bleiben, wie sie sind */
 export function mitKontierung(input: KontierteEingabe): DocumentInput {
   const { category = null, ownAccountId = null, kost1Id = null, kost2Id = null, privateShare = 0, ...beleg } = input;
   if (beleg.positions && beleg.positions.length > 0) return beleg;

@@ -96,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     const k = KONTEN[kontenrahmen];
-    it(`${kontenrahmen}: Privatanteil des bisherigen Formulars verweist auf seine Position, auch nach Buchen und Neuladen`, async () => {
+    it(`${kontenrahmen}: Privatanteil einer Kontierung mit Prozentsatz verweist auf seine Position, auch nach Buchen und Neuladen`, async () => {
       await reset(kontenrahmen);
       const id = await beleg({ category: "telefon", privateShare: 40 });
       const erwartet = [

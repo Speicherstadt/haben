@@ -456,7 +456,7 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Positionen (Postgres, #1975)", () 
     ]);
   }, 60_000);
 
-  it("speichert Kategorie und Privatanteil des bisherigen Formulars als Positionen und zeigt sie dort wie vorher", async () => {
+  it("speichert eine Kategorie mit Privatanteil als Position und Entnahme und lädt sie so wieder", async () => {
     await reset("SKR03", "soll");
     const id = await beleg({
       category: "telefon",

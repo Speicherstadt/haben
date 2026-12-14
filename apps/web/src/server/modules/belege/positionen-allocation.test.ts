@@ -132,7 +132,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil nach Fläche (Postgres)", () => 
   });
 
   it("Duplikat einer Miete ohne Beschreibung mit glattem Satz behält die Fläche", async () => {
-    // 20 von 80 qm sind 75 % privat: Ohne Fläche ließe sich das als Kategorie mit Privatanteil schreiben (bisherigeForm)
+    // 20 von 80 qm sind 75 % privat: Ohne Fläche wäre das eine Kategorie mit Privatanteil
     await reset("SKR03");
     const glatt = { kind: "area", business: 20_000, total: 80_000 } as const;
     const id = await beleg({

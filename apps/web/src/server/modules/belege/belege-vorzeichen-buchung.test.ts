@@ -12,8 +12,8 @@ import { mitKontierung } from "./test-kontierung.ts";
  * sich um die Gutschrift. Die Nutzlast kommt aus `toFields`, damit die Naht zwischen Auslesung und Speichern mitgeprüft
  * wird und nicht nur die Buchung.
  *
- * Zwei Wege führen vom ausgelesenen Beleg zum gespeicherten: die Beträge je Steuersatz (bisheriges Formular) und die
- * erkannten Belegzeilen als Positionen (#2463, `documents.ts:302`, `beleg-eingabe.ts:60`). Beide stehen hier, weil
+ * Zwei Wege führen vom ausgelesenen Beleg zum gespeicherten: die Beträge je Steuersatz ohne Positionen und die
+ * erkannten Belegzeilen als Positionen (#2463, `documents.ts`, `positionenDerEingabe` in `beleg-eingabe.ts`). Beide stehen hier, weil
  * der Positionsweg die Beträge aus dem Vorzeichen je Zeile ableitet und damit die Vorsteuer tragen muss.
  */
 

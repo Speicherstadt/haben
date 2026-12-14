@@ -132,7 +132,7 @@ describe("Privatanteil vom Brutto (Regel der Steuerberatung, #1975)", () => {
     expect(splitIssues(allocated, satz)).toContain("Aufteilung 19 %: Zeilen mit Plus und Minus gemischt; eine Gutschrift hat nur negative Zeilen");
   });
 
-  describe("über den Prozentsatz (bisheriges Formular, Firmendaten, Dauerbelege)", () => {
+  describe("über den Prozentsatz (Kontierung mit Privatanteil, Firmendaten, Dauerbelege)", () => {
     // 25 % von 10,02 € netto und 1,90 € Steuer: vom Brutto 11,92 € sind es 2,98 €. Netto und Steuer getrennt gerundet
     // ergäben 2,51 € + 0,48 € = 2,99 €
     const saetze = [{ taxRate: 1900, net: 1_002, tax: 190 }];

@@ -90,19 +90,19 @@ function duplicateFields(original: Document, amounts: DocumentAmount[], position
  * Kurs das eingegebene, danach das umgerechnete in Euro; das Verhältnis bleibt dasselbe.
  */
 function nettoLautBeleg(positionen: readonly Belegposition[], amounts: readonly DocumentAmount[]): Cents[] {
-  const ergebnis = positionen.map((p) => p.originalNet ?? 0);
-  for (const satz of new Set(positionen.filter((p) => p.originalNet === null).map((p) => p.taxRate))) {
-    const plaetze = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
-    const gesamt = amounts.find((a) => a.taxRate === satz)?.originalNet ?? 0;
-    const anteile = distribute(
-      gesamt,
-      plaetze.map((i) => positionen[i]!.net),
-    );
-    plaetze.forEach((platz, k) => {
-      ergebnis[platz] = anteile[k]!;
-    });
-  }
-  return ergebnis;
+  const saetze = new Set(positionen.filter((p) => p.originalNet === null).map((p) => p.taxRate));
+  const anteil = new Map(
+    [...saetze].flatMap((satz) => {
+      const plaetze = positionen.flatMap((p, i) => (p.taxRate === satz ? [i] : []));
+      const gesamt = amounts.find((a) => a.taxRate === satz)?.originalNet ?? 0;
+      const anteile = distribute(
+        gesamt,
+        plaetze.map((i) => positionen[i]!.net),
+      );
+      return plaetze.map((platz, k) => [platz, anteile[k]!] as const);
+    }),
+  );
+  return positionen.map((p, i) => anteil.get(i) ?? p.originalNet ?? 0);
 }
 
 /**

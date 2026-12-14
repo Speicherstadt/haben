@@ -103,11 +103,11 @@ describe.skipIf(!testDatabaseUrl)("Gesamt laut Beleg (Postgres, #1975)", () => {
     ).toBe(0);
   });
 
-  it("bisheriges Formular ohne das Feld behält die Vorbelegung; die neue Ansicht setzt und leert es", async () => {
+  it("eine Eingabe ohne das Feld behält die Vorbelegung; mit dem Feld setzt und leert sie es", async () => {
     await reset();
     const id = await beleg({});
     await sql`update documents set stated_gross = 11_900 where id = ${id}`;
-    // Das bisherige Formular schickt kein Gesamt: Speichern lässt es stehen
+    // Ohne Gesamt in der Eingabe lässt Speichern es stehen
     await documents.updateDocument(actor, id, mitKontierung(eingabe({ note: "geändert" })));
     expect(await gesamt(id)).toBe(11_900);
     await documents.updateDocument(actor, id, mitKontierung(eingabe({ statedGross: 11_901 })));
