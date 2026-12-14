@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { secretsAusDateien } from "./secret-dateien.ts";
+import { MIGRATIONS_DATEI_VARIABLEN, SECRET_DATEI_VARIABLEN, secretsAusDateien } from "./secret-dateien.ts";
 
 describe("Secrets aus Dateien (<NAME>_FILE)", () => {
   let ordner: string;
@@ -77,6 +77,15 @@ describe("Secrets aus Dateien (<NAME>_FILE)", () => {
     const lesen = vi.fn(() => "x");
     secretsAusDateien({ umgebung: { LEXOFFICE_API_URL_FILE: "/etc/passwd", ENABLE_BANKING_KEY_FILE: "/run/secrets/enablebanking.pem" }, lesen });
     expect(lesen).not.toHaveBeenCalled();
+  });
+
+  it("liest die Eigentümerverbindung nur mit der Liste für migrate.ts", () => {
+    const umgebung: NodeJS.ProcessEnv = { MIGRATION_DATABASE_URL_FILE: datei("owner", "postgres://haben:x@db/haben\n") };
+    expect(SECRET_DATEI_VARIABLEN).not.toContain("MIGRATION_DATABASE_URL");
+    secretsAusDateien({ umgebung });
+    expect(umgebung.MIGRATION_DATABASE_URL).toBeUndefined();
+    secretsAusDateien({ umgebung, namen: MIGRATIONS_DATEI_VARIABLEN });
+    expect(umgebung.MIGRATION_DATABASE_URL).toBe("postgres://haben:x@db/haben");
   });
 });
 
