@@ -24,7 +24,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
-import { pickOption } from "./pick-option.ts";
+import { optionList, pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
 import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
@@ -534,10 +534,10 @@ test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus g
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Fräse");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   // Bei degressiv gibt es keinen Hinweis unter der Auswahl, also zeigt auch aria-describedby nicht darauf
   await expect(form.getByRole("combobox", { name: "Abschreibung", exact: true })).not.toHaveAttribute("aria-describedby", /method-hint/);
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
@@ -560,10 +560,10 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription("Trag eine Bezeichnung ein.");
   await expect(form.getByLabel("Anschaffungskosten netto (€)")).toHaveAccessibleDescription("Trag die Anschaffungskosten netto ein, etwa 1.200,00.");
   await form.getByLabel("Bezeichnung").fill("Drehbank degressiv");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   // Wachstumschancengesetz: April bis Dezember 2024 höchstens das Doppelte des linearen Satzes und 20 %
   await expect(form.getByText("Höchstens 20 %; leer lassen für den Höchstsatz.")).toBeVisible();
@@ -666,7 +666,7 @@ test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Drehbank Stichtag");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2025-10-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.200,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
@@ -711,11 +711,11 @@ test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wir
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Notebook mit Haken");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
   await form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen").check();
   // Computer: Nutzungsdauer ein Jahr, ohne Erinnerungswert; das ausgeblendete Häkchen darf nicht mitgehen
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Computer, Hardware und Software" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Computer, Hardware und Software");
   await expect(form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen")).toHaveCount(0);
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.500,00");
@@ -731,7 +731,7 @@ test("Anlage: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", asyn
   const form = page.getByRole("region", { name: "Angaben" });
   const bezeichnung = form.getByLabel("Bezeichnung");
   await bezeichnung.fill("Werkbank Sperre");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
@@ -774,7 +774,7 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera Entnahme");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
@@ -823,7 +823,7 @@ test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur U
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("E-Bike Pendelrad");
   const art = form.getByRole("combobox", { name: "Art", exact: true });
-  await art.selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
+  await pickOption(art, "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
   const fahrrad = form.getByRole("checkbox", { name: "Fahrrad oder E-Bike, auch privat genutzt" });
   await fahrrad.check();
   await form.getByLabel("Unverbindliche Preisempfehlung (€)").fill("4.080,00");
@@ -837,9 +837,9 @@ test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur U
   // Beim Pkw stehen Antrieb und Satz, beim Fahrrad nicht; unter einer anderen Art gibt es das Häkchen nicht, und ein
   // Wechsel der Art nimmt es zurück
   await expect(form.getByLabel("Antrieb")).toHaveCount(0);
-  await art.selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(art, "Sonstige Betriebs- und Geschäftsausstattung");
   await expect(fahrrad).toHaveCount(0);
-  await art.selectOption({ label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)" });
+  await pickOption(art, "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)");
   await expect(fahrrad).not.toBeChecked();
   await fahrrad.check();
   await expect(form.getByLabel("Unverbindliche Preisempfehlung (€)")).toHaveValue("4.080,00");
@@ -871,12 +871,61 @@ test("Anlage: Fahrrad unter „Sonstige Transportmittel“ privat genutzt, nur U
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorschlag markiert, per Tastatur gewählt (#3148)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Elektroauto Satz");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("48.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("40.000,00");
+  await form.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("58.990,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  // Vorbelegt ist Elektro; erst ein anderer Antrieb zeigt, dass die Wahl ankommt: der Vorschlag folgt ihm
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  // Elektroauto, vor Juli 2025 angeschafft, unter der Preisgrenze von 70.000 €: 0,25 % ist der Vorschlag, auch geschlossen erkennbar
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option")).toHaveCount(3);
+  await expect(saetze.getByRole("option", { name: "1 %", exact: true })).toHaveAccessibleDescription(
+    "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
+  );
+  await expect(saetze.getByRole("option", { name: "0,5 %", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über 70\.000\s€ Listenpreis$/,
+  );
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: Elektroauto bis 70\.000\s€ Listenpreis$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(satz).toHaveAttribute("aria-expanded", "false");
+  await pickOptionByKeyboard(satz, "0,5 %");
+  await expect(satz).toHaveText("0,5 %");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  // Gespeichert ist der gewählte Satz, nicht der Vorschlag
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("0,5 %");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Elektro");
+  await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
+  // Die Anlage gehört nur diesem Test
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und Link zur Anlage, ohne axe-Verstöße (#1635)", async () => {
   // Zum 01.01. übernommen, 1.200 € auf 24 Restmonate: 50 € im Monat, im Vorjahr noch nichts
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera BWA");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
