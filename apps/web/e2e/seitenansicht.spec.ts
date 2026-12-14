@@ -71,7 +71,7 @@ const kopf = (von: Page | Locator) => leiste(von).locator(".pdf-viewer-app");
 /** Die Seite, auf der die Ansicht steht, und wie viele es gibt */
 async function stand(von: Page | Locator, seite: number, gesamt: number) {
   await expect(leiste(von).getByRole("textbox", { name: "Seite" })).toHaveValue(String(seite));
-  await expect(leiste(von)).toContainText(`von ${gesamt}`);
+  await expect(leiste(von)).toContainText(`/ ${gesamt}`);
 }
 const geladen = (bild: Locator) => expect.poll(() => bild.evaluate((b: HTMLImageElement) => b.complete && b.naturalWidth)).toBeGreaterThan(0);
 const groesse = async (element: Locator) => (await element.boundingBox())!;
@@ -434,6 +434,16 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
   await expect(leiste(blatt).getByRole("search")).toBeVisible();
   await expect(leiste(blatt).getByRole("button", { name: "Drucken" })).toBeVisible();
   await expect(blatt.locator(".pdf-viewer")).toHaveClass(/pdf-viewer-narrow/);
+  // Zwei Zeilen: oben Seite, Suche, Drucken, Auge und „Öffnen“, darunter allein der Zoom, nicht Auge und „Öffnen“ für sich
+  // In einem Zug gemessen: Das Blatt fährt noch herein
+  const reihen = () =>
+    leiste(blatt).evaluate((el) => {
+      const oben = (gruppe: string) => Math.round(el.querySelector(gruppe)!.getBoundingClientRect().top - el.getBoundingClientRect().top);
+      return { app: oben(".pdf-viewer-app"), seite: oben(".pdf-viewer-paging"), zoom: oben(".pdf-viewer-zoom") };
+    });
+  const { app, seite, zoom } = await reihen();
+  expect(app).toBe(seite);
+  expect(zoom).toBeGreaterThan(seite);
   // Hereingefahren steht das Blatt unten am Rand und füllt die Breite
   await expect.poll(async () => Math.round((await groesse(blatt)).y + (await groesse(blatt)).height)).toBe(HANDY.height);
   expect(Math.round((await groesse(blatt)).width)).toBe(HANDY.width);
@@ -471,9 +481,10 @@ test("Beleg neben dem Formular: Der Kopf kürzt seine Texte, die kurze Leiste pa
     await expect.poll(() => zuSehen(vergroessern.locator(".preview-pane-label"))).toBe(false);
     await expect(vergroessern).toBeVisible();
     expect(await ueberstand(page)).toBe(0);
-    // Spalte 300 px: nichts ragt hinaus, „Öffnen“ bleibt da
+    // Spalte 300 px: „1 / 2“, Zoom, Drehen, Auge und „Öffnen“ in einer Zeile wie auf der alten Leiste, nichts ragt hinaus
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect.poll(() => ueberstand(page)).toBe(0);
+    await expect.poll(() => zeilen(page)).toBe(1);
     await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toBeVisible();
     // Im großen Blatt die ganze Leiste, breit angeordnet
     await vergroessern.click();

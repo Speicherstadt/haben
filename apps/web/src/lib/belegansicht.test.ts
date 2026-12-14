@@ -10,7 +10,7 @@ describe("Belegansicht: Wörter und Fehler für den Viewer (#2155)", () => {
     expect(ANSICHT_TEXTE.zoomOut).toBe("Herauszoomen");
     expect(ANSICHT_TEXTE.pages).toBe("Seitenansicht");
     expect(ANSICHT_TEXTE.zoomValue(125)).toBe("125 %");
-    expect(ANSICHT_TEXTE.pageCount(3)).toBe("von 3");
+    expect(ANSICHT_TEXTE.pageCount(3)).toBe("/ 3");
     expect(ANSICHT_TEXTE.pageError(2)).toBe("Seite 2 lässt sich nicht darstellen.");
     expect(ANSICHT_TEXTE.matchStatus(2, 5, true)).toBe("2 von 5+");
   });

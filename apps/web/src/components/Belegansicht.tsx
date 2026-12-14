@@ -207,7 +207,7 @@ export function Belegansicht({
   const { flaeche, info, ebenen, leistenEnde, unterLeiste } = useViewer(quelle, oeffnen, onWort, step === "schmal" || step === "eng");
   const mehr = info && info.pages > SEITEN_HOECHSTENS ? info.pages : null;
   return (
-    <div className="beleg-ansicht" ref={ref}>
+    <div className={step === "eng" ? "beleg-ansicht beleg-ansicht-eng" : "beleg-ansicht"} ref={ref}>
       <div ref={flaeche} className="beleg-ansicht-flaeche" />
       {mehr && (
         <p className="beleg-ansicht-mehr small muted">

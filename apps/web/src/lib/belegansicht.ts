@@ -16,7 +16,8 @@ export const ANSICHT_TEXTE: PdfViewerLabels = {
   previousPage: "Vorige Seite",
   nextPage: "Nächste Seite",
   pageNumber: "Seite",
-  pageCount: (seiten) => `von ${seiten}`,
+  // Kurz wie die alte Leiste in der Spalte, „1 / 2“: Das Feld davor heißt „Seite“
+  pageCount: (seiten) => `/ ${seiten}`,
   zoomOut: "Herauszoomen",
   zoomIn: "Heranzoomen",
   fitWidth: "auf Breite einpassen",
