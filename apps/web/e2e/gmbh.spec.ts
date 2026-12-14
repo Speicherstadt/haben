@@ -13,6 +13,7 @@ import { amHandy, perTastaturBisSpalte } from "./handy-tabelle.ts";
 import { aufNetto, nettoEintragen, nettoFeld } from "./beleg-positionen.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
+import { optionList, pickOption } from "./pick-option.ts";
 
 /**
  * Eine GmbH in eigener, leerer Datenbank (Projekt „gmbh“ in playwright.config.ts, eigener Server): einrichten mit
@@ -1337,13 +1338,17 @@ test("Fahrzeug der GmbH übernehmen: keine Staffel nach § 7 Abs. 2a EStG, linea
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("E-Transporter");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Fahrzeug" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
   await form.getByLabel("Anschaffungsdatum").fill("2025-08-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
   // Rein steuerliche Staffel; ohne Überleitung stünde sie auch in der Handelsbilanz (§ 253 Abs. 3 HGB, docs/anlagen.md)
   const methode = form.getByRole("combobox", { name: "Abschreibung", exact: true });
-  await expect(methode.locator('option[value="elektro"]')).toHaveCount(0);
-  await expect(methode.locator('option[value="degressiv"]')).toHaveCount(1);
+  await methode.click();
+  const methoden = await optionList(methode);
+  await expect(methoden.getByRole("option", { name: /^Elektrofahrzeug/ })).toHaveCount(0);
+  await expect(methoden.getByRole("option", { name: /^Degressiv/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(methode).toHaveAttribute("aria-expanded", "false");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("6");
   await form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen").check();
   await form.getByLabel("Erster Tag in Haben").fill("2026-01-01");
@@ -1427,9 +1432,12 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
 
   // Aus eigenem Geld bezahlt: bei der GmbH das Verrechnungskonto, keine Privateinlage
   await go("/dauerbelege/neu");
-  const bezahlung = page.getByLabel("Bezahlung");
-  await expect(bezahlung.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
-  await expect(bezahlung.getByRole("option", { name: /Privat/ })).toHaveCount(0);
+  const bezahlung = page.getByRole("combobox", { name: "Bezahlung", exact: true });
+  await bezahlung.click();
+  const bezahlungen = await optionList(bezahlung);
+  await expect(bezahlungen.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
+  await expect(bezahlungen.getByRole("option", { name: /Privat/ })).toHaveCount(0);
+  await bezahlung.press("Escape");
 
   await go("/kasse");
   await expect(page.getByText(/Einlagen,\s+Entnahmen/)).toHaveCount(0);

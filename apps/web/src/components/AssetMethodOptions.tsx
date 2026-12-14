@@ -20,8 +20,8 @@ export function parseRatePercent(text: string): number | null {
 
 export const ratePercentText = (rate: number | null) => (rate === null ? "" : formatDegressiveRate(rate).replace(" %", ""));
 
-/** Wie die Auswahl: „800 €“ statt „800,00 €“ */
-const euro = (cents: number) => formatEuro(cents).replace(",00", "");
+/** Volle Euro wie in der Auswahl: „800 €“ statt „800,00 €“, mit geschütztem Leerzeichen */
+export const euro = (cents: number) => formatEuro(cents).replace(",00", "");
 
 /** Die Grenzen für GWG und Sammelposten kommen aus derselben Prüfung wie beim Speichern. */
 const METHOD_HINTS: Partial<Record<AssetMethod, string>> = {

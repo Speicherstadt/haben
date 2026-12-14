@@ -1,4 +1,4 @@
-import { TAX_TREATMENTS } from "@haben/core";
+import { ASSET_METHODS, TAX_TREATMENTS } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { SESSION, YEAR } from "./daten.ts";
@@ -16,11 +16,11 @@ test("Abschreibung verweist nur auf die Erklärung der gewählten Methode", asyn
   const platz = page.locator("#method-hint");
   await expect(methode).toHaveAttribute("aria-describedby", "asset-depreciation-hint");
   await leerOhneAbstand(platz);
-  await hinweisErscheint(platz, () => methode.selectOption("gwg").then(() => undefined), /geringwertiges Wirtschaftsgut/, [methode]);
-  await methode.selectOption("sammelposten");
+  await hinweisErscheint(platz, () => pickOption(methode, ASSET_METHODS.gwg), /geringwertiges Wirtschaftsgut/, [methode]);
+  await pickOption(methode, ASSET_METHODS.sammelposten);
   await expect(platz).toHaveAttribute("data-e2e-vorher", "");
   await expect(methode).toHaveAccessibleDescription(/über fünf Jahre/);
-  await methode.selectOption("linear");
+  await pickOption(methode, ASSET_METHODS.linear);
   await expect(platz).toBeEmpty();
   await expect(methode).toHaveAttribute("aria-describedby", "asset-depreciation-hint");
 });
