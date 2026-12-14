@@ -3,6 +3,7 @@ import type { Fehler } from "./DauerbelegTeile.tsx";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { Select } from "./Select.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 /* Das Dokument des Dauerbelegs in der Karte „Vorlagedaten“ (DauerbelegTeile.tsx): was es zur Umsatzsteuer sagt und die Datei */
 
@@ -23,10 +24,7 @@ const VORSTEUER_DOCS = "https://haben.app/belege.html#vorsteuer-nur-mit-steuerau
 /** Folge zuerst, die Regel dahinter in der Doku (DESIGN.md, Beleg-Editoren: ein Hinweis ist eine Zeile) */
 const KEINE_VORSTEUER = (
   <>
-    Ohne Steuerausweis ziehst du keine Vorsteuer ab, die Beträge stehen mit 0 %.{" "}
-    <a href={VORSTEUER_DOCS} target="_blank" rel="noreferrer">
-      Wann Vorsteuer geht
-    </a>
+    Ohne Steuerausweis ziehst du keine Vorsteuer ab, die Beträge stehen mit 0 %. <NewTabLink href={VORSTEUER_DOCS}>Wann Vorsteuer geht</NewTabLink>
   </>
 );
 
@@ -76,11 +74,8 @@ export function VertragFeld(props: {
       hint={
         aktuell && !isNew ? (
           <>
-            Hinterlegt:{" "}
-            <a href={aktuell.href} target="_blank" rel="noreferrer">
-              {aktuell.name}
-            </a>{" "}
-            ({aktuell.groesse}). Ein neuer gilt für künftige Belege, die angelegten behalten ihre Datei.
+            Hinterlegt: <NewTabLink href={aktuell.href}>{aktuell.name}</NewTabLink> ({aktuell.groesse}). Ein neuer gilt für künftige Belege, die angelegten
+            behalten ihre Datei.
           </>
         ) : withoutFile ? (
           "Noch keine Datei: Lade den Vertrag oder die Dauerrechnung hoch, bevor du fortsetzt."

@@ -3,6 +3,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { DauerbelegForm, type DauerbelegValues } from "../../../components/DauerbelegForm.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { dauerbelegFormData } from "../../../lib/dauerbeleg.ts";
 import { formatDate, formatDateTime, formatSize } from "../../../lib/format.ts";
@@ -118,11 +119,7 @@ function DauerbelegDetailPage() {
             </p>
             {vertrag && (
               <p className="small muted" style={{ margin: 0 }}>
-                Vertrag:{" "}
-                <a href={vertrag.href} target="_blank" rel="noreferrer">
-                  {vertrag.name}
-                </a>{" "}
-                ({vertrag.groesse})
+                Vertrag: <NewTabLink href={vertrag.href}>{vertrag.name}</NewTabLink> ({vertrag.groesse})
               </p>
             )}
           </section>
