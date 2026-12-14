@@ -442,6 +442,35 @@ async function bezeichnungUndMenge(entwurf: Locator, bezeichnung: string, menge:
   await entwurf.getByLabel("Menge Position 1", { exact: true }).fill(menge);
 }
 
+test("Rechnung zur Auftragsbestätigung: übernimmt das noch nicht Berechnete, danach bleibt nichts offen (#2828)", async () => {
+  await go("/auftragsbestaetigungen");
+  await page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  const bestaetigung = new URL(page.url()).pathname;
+  const karte = page.getByRole("region", { name: "Rechnungen" });
+  await expect(karte).toContainText("Noch keine Rechnung");
+  await karte.getByRole("button", { name: "Rechnung erstellen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  const entwurf = new URL(page.url()).pathname;
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Bausatz Beta");
+  await expect(page.getByLabel("Menge Position 1")).toHaveValue("1");
+  // Speichern im Editor behält den Bezug zur Bestätigung; mehr als bestätigt ist ein Hinweis, keine Sperre
+  await page.getByLabel("Menge Position 1").fill("2");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
+  await gehe(page, bestaetigung);
+  await expect(karte.getByRole("link", { name: "Rechnungsentwurf" })).toHaveCount(1);
+  await expect(karte).toContainText(/Bausatz Beta: 2 \S+ berechnet, bestätigt sind 1 /);
+  await expect(karte).toContainText("Alle Positionen stehen schon auf Rechnungen.");
+  await expect(karte.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
+  await ohneAxeVerstoesse(page, [bestaetigung]);
+  // Aufräumen: Spätere Tests nehmen die erste Rechnung der Liste und erwarten eine festgeschriebene
+  await gehe(page, entwurf);
+  await editorMenue(page, "Entwurf löschen");
+  await bestaetigen(page, "Entwurf löschen");
+  await page.waitForURL(/\/rechnungen(?:\?|$)/);
+});
+
 test("Angebot am Handy: Status bleibt beim Scrollen neben dem Titel sichtbar (#356)", async () => {
   const angebot = await firstLink(page, "/angebote", /^\/angebote\/[0-9a-f-]{36}$/);
   expect(angebot).not.toBeNull();
