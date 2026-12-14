@@ -4,6 +4,8 @@ import { Field } from "./Field.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { LayoutOptionFields } from "./LayoutOptionFields.tsx";
 import { Segmented } from "./Segmented.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { FieldGroup } from "./FieldGroup.tsx";
 
 const DOWNLOAD = "/api/belegvorlagen";
 
@@ -62,12 +64,11 @@ function DownloadForm({ design, onDone }: { design: LetterheadDesign; onDone: ()
   }
 
   return (
-    <form className="builtin-download" onSubmit={onSubmit}>
+    <form noValidate className="builtin-download" onSubmit={nachPruefung(onSubmit)}>
       <p className="small muted" style={{ margin: 0 }}>
         Als Grundlage für ein eigenes Layout. Die Auswahl hier ändert die Gestaltung nicht.
       </p>
-      <fieldset className="field">
-        <legend>Was</legend>
+      <FieldGroup label="Was">
         <label className="checkbox">
           <input type="radio" name="umfang" checked={umfang === "variante"} onChange={() => setUmfang("variante")} />
           Ein Layout in einer Variante
@@ -80,7 +81,7 @@ function DownloadForm({ design, onDone }: { design: LetterheadDesign; onDone: ()
           <input type="radio" name="umfang" checked={umfang === "alle"} onChange={() => setUmfang("alle")} />
           Alle eingebauten Layouts
         </label>
-      </fieldset>
+      </FieldGroup>
       {umfang !== "alle" && (
         <Field label="Layout" hint={layout.beschreibung}>
           {(control) => (
@@ -96,8 +97,7 @@ function DownloadForm({ design, onDone }: { design: LetterheadDesign; onDone: ()
       )}
       {umfang === "variante" && (
         <>
-          <fieldset className="field">
-            <legend>Für</legend>
+          <FieldGroup label="Für">
             <Segmented
               label="Belegart"
               options={[
@@ -107,7 +107,7 @@ function DownloadForm({ design, onDone }: { design: LetterheadDesign; onDone: ()
               value={art}
               onChange={setArt}
             />
-          </fieldset>
+          </FieldGroup>
           <LayoutOptionFields layoutId={layout.id} design={{ ...design, layoutOptions: wahl }} onChange={setWahl} />
         </>
       )}

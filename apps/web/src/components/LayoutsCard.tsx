@@ -14,6 +14,8 @@ import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { Field } from "./Field.tsx";
 import { FilePicker } from "./FilePicker.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
+import { nachPruefung } from "../lib/felder-pruefen.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 export interface LayoutRow {
   id: string;
@@ -96,9 +98,9 @@ export function LayoutsCard({
         </p>
         <div className="actions" style={{ flexWrap: "wrap" }}>
           <EingebauteLayouts design={design} />
-          <a className="btn btn-sm" href={LAYOUTS_DOCS} target="_blank" rel="noreferrer">
+          <NewTabLink className="btn btn-sm" href={LAYOUTS_DOCS}>
             Dokumentation
-          </a>
+          </NewTabLink>
           <a className="btn btn-sm" href={`${DOWNLOAD}?datei=anleitung`} download>
             Anleitung für KI-Agenten
           </a>
@@ -152,15 +154,16 @@ function OwnLayouts({ layouts }: { layouts: LayoutRow[] }) {
           <li key={layout.id}>
             {editing?.id === layout.id ? (
               <form
+                noValidate
                 className="own-layout-rename"
-                onSubmit={(event) => {
+                onSubmit={nachPruefung((event) => {
                   event.preventDefault();
                   void run(async () => {
                     await rename({ data: editing });
                     setEditing(null);
                     await router.invalidate();
                   }, "Umbenannt.");
-                }}
+                })}
               >
                 <input
                   aria-label={`Neuer Name für ${layout.name}`}

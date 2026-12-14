@@ -45,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)("Review #2593: dieselbe Buchung in zwei Stapel
       "Export Januar": { [name]: stapel("20250101", "20250131", zeilen, "20260115100000000") },
       "Export Januar neu": { [name]: stapel("20250101", "20250131", zeilen, "20260301090000000") },
     });
-    const ergebnis = await uploads.archiveUploads(actor, [{ filename: "kanzlei.zip", bytes: zip }], optionen);
+    const ergebnis = await uploads.archiveUploads(actor, [new File([zip], "kanzlei.zip")], optionen);
     // Sonst stünde jede Buchung des Januars doppelt im unveränderlichen Archiv
     expect(await buchungen()).toBe(0);
     expect(await dateien()).toEqual([]);
@@ -69,7 +69,11 @@ describe.skipIf(!testDatabaseUrl)("Review #2593: dieselbe Buchung in zwei Stapel
         `${SPALTEN};Generalumkehr (GU)`,
       ),
     };
-    const ergebnis = await uploads.archiveUploads(actor, [januar, maerz], optionen);
+    const ergebnis = await uploads.archiveUploads(
+      actor,
+      [januar, maerz].map((datei) => new File([datei.bytes], datei.filename)),
+      optionen,
+    );
     expect(ergebnis.filter((r) => r.error)).toEqual([]);
     expect((await dateien()).map((f) => f.filename)).toEqual([januar.filename, maerz.filename]);
     expect(await buchungen()).toBe(3);

@@ -53,6 +53,7 @@ export const FELDER = {
       "bundesland",
       "versteuerung",
       "kleinunternehmer",
+      "regelbesteuerungAb",
       "ohneVorsteuerabzug",
       "kontenrahmen",
       "rechtsform",
@@ -100,6 +101,8 @@ export const FELDER = {
     ],
     {
       id: EINE_ZEILE,
+      bilanzAbJahr: "Gehört zu den Büchern und ihrer geprüften Eröffnung, nicht zu übertragbaren Einstellungen",
+      bilanzEinstieg: "Gehört zum festgeschriebenen Bilanzbeginn dieser Buchhaltung",
       journalAb: "Gelesen wird es nicht mehr (#1116), es entfällt mit modules/umstellung",
       calendarTokenHash: "Kalender-Abo der Fristen ist ein Zugang, in der neuen Instanz neu anlegen",
       calendarTokenCreatedBy: "Gehört zum Kalender-Abo",

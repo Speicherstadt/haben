@@ -55,7 +55,9 @@ export function mimeTypeOf(bytes: Uint8Array, filename: string): string {
 
 /** Eine gelesene Datei, bereit zum Ablegen; `meta` nur beim Buchungsstapel */
 export interface ArchiveItem {
-  bytes: Uint8Array;
+  bytes: Uint8Array | File;
+  size: number;
+  mimeType: string;
   filename: string;
   kind: ArchiveKind;
   year: number;
@@ -109,7 +111,19 @@ export function prepareArchiveFile(
 
   // Ohne Jahr zählt die Datei weder im Abgleich noch im Jahresexport
   if (year === null) throw new ArchiveError(`${file.filename}: Bitte das Geschäftsjahr angeben.`);
-  return { bytes: file.bytes, filename: file.filename, kind, year, note: file.note ?? "", sha256: sha256Of(file.bytes), meta, bookings, warnings };
+  return {
+    bytes: file.bytes,
+    size: file.bytes.byteLength,
+    mimeType: mimeTypeOf(file.bytes, file.filename),
+    filename: file.filename,
+    kind,
+    year,
+    note: file.note ?? "",
+    sha256: sha256Of(file.bytes),
+    meta,
+    bookings,
+    warnings,
+  };
 }
 
 /**
@@ -244,8 +258,8 @@ async function insertArchiveFile(tx: Tx, item: ArchiveItem): Promise<string> {
       year: item.year,
       filename: item.filename.slice(0, 200),
       sha256: item.sha256,
-      mimeType: mimeTypeOf(item.bytes, item.filename),
-      size: item.bytes.byteLength,
+      mimeType: item.mimeType,
+      size: item.size,
       note: item.note.slice(0, 500),
       meta: item.meta,
     })
@@ -277,7 +291,11 @@ async function insertArchiveFile(tx: Tx, item: ArchiveItem): Promise<string> {
 
 /** Legt die Dateien eines Uploads in einer Transaktion ab; wirft ArchiveError, wenn eine nicht (mehr) ablegbar ist */
 export async function addArchiveFiles(actor: string, items: readonly ArchiveItem[]): Promise<string[]> {
-  for (const item of items) await storeFile(item.bytes);
+  for (const item of items) {
+    const bytes = item.bytes instanceof File ? new Uint8Array(await item.bytes.arrayBuffer()) : item.bytes;
+    if ((await storeFile(bytes)) !== item.sha256)
+      throw new ArchiveError(`${item.filename}: Die Datei hat sich nach dem Prüfen verändert. Bitte erneut hochladen.`);
+  }
   return withActor(actor, async (tx) => {
     // Zwei gleichzeitige Uploads sähen sonst beide noch keinen Stapel und würden beide übernommen
     if (items.some((i) => i.meta)) await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.archive.datev'))`);

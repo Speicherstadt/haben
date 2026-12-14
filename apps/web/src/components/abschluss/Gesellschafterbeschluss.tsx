@@ -13,6 +13,8 @@ import { FilePicker } from "../FilePicker.tsx";
 import { FormDialog } from "../FormDialog.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
+import { DatumFeld } from "../DatumFeld.tsx";
+import { NewTabLink } from "../NewTabLink.tsx";
 
 type Stand = Awaited<ReturnType<typeof beschlussStand>>;
 type Props = { year: number; today: string; stand: Stand; report: Abschluss; kontenrahmen: Kontenrahmen; blockiert: string | null };
@@ -137,9 +139,9 @@ function BeschlussVerlauf({ vorlage: v, blockiert }: { vorlage: Stand["vorlagen"
         Abschlussfassung: {v.snapshot.fassungBezeichnung} vom {formatDate(v.snapshot.fassungDatum)}. Erstellt {formatDateTime(v.createdAt)}.
       </p>
       <div className="actions">
-        <a className="btn" href={dateiUrl(v.id, "vorlage")} target="_blank" rel="noreferrer">
+        <NewTabLink className="btn" href={dateiUrl(v.id, "vorlage")}>
           Vorlage als PDF öffnen
-        </a>
+        </NewTabLink>
         {!blockiert && (
           <button type="button" className="btn" onClick={() => setOffen(true)}>
             {v.dateien.length ? "Weitere Fassung ablegen" : "Unterschriebenes Protokoll ablegen"}
@@ -150,10 +152,7 @@ function BeschlussVerlauf({ vorlage: v, blockiert }: { vorlage: Stand["vorlagen"
         <ul className="stack" style={{ margin: 0 }}>
           {v.dateien.map((f) => (
             <li key={f.id} style={{ overflowWrap: "anywhere" }}>
-              <a href={dateiUrl(f.id, "unterschrift")} target="_blank" rel="noreferrer">
-                {f.filename}
-              </a>{" "}
-              · {formatDateTime(f.createdAt)}
+              <NewTabLink href={dateiUrl(f.id, "unterschrift")}>{f.filename}</NewTabLink> · {formatDateTime(f.createdAt)}
               {f.note && (
                 <p className="small" style={{ margin: 0 }}>
                   {f.note}
@@ -301,13 +300,12 @@ function BeschlussFelder({
       ).map(([key, label]) => (
         <Field key={key} label={label} error={error(key)}>
           {(c) => (
-            <input
+            <DatumFeld
               {...c}
-              type="date"
               min={min}
               max={key === "datum" ? today : werte.datum}
               value={werte[key]}
-              onChange={(e) => setWerte({ ...werte, [key]: e.target.value })}
+              onChange={(wert) => setWerte({ ...werte, [key]: wert })}
               required
             />
           )}

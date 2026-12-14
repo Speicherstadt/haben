@@ -41,7 +41,7 @@ __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=.example.org bun run dev
 
 Mehrere Domains mit Komma trennen, ein führender Punkt schließt Subdomains ein. `localhost` ist immer erlaubt.
 
-Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` aus der Umgebung, nicht aus der `.env`-Datei:
+Datenbank anlegen und Migrationen anwenden. Das Migrationsskript liest `DATABASE_URL` wie der Dev-Server aus `apps/web/.env`; eine Variable in der Umgebung geht vor:
 
 ```sh
 createdb haben
@@ -51,6 +51,16 @@ bun run dev        # http://localhost:3000
 ```
 
 Den Einrichtungscode für das erste Konto schreibt der Server ins Terminal; mit `HABEN_SETUP_CODE` in `apps/web/.env` bleibt er fest.
+
+### Testdaten
+
+Statt sich von Hand einzurichten, füllt `bun run dev:daten` eine Datenbank ohne Konto mit Testdaten: das Konto `max@example.com` (Passwort `ein-sehr-langes-e2e-passwort`), Firmendaten, Kunden und Lieferanten, Rechnungen als Entwurf, festgeschrieben und überfällig mit Mahnung, Angebot, Auftragsbestätigung mit Lieferschein, Serienrechnung, Dauerbeleg mit Vertrag, Belege und Bankumsätze, genug für Screenshots und zum Ausprobieren jedes Belegeditors. Der Befehl liest `DATABASE_URL` wie der Dev-Server und migriert; eine Datenbank mit Konto lässt er unberührt. Für frische Daten eine neue Datenbank anlegen:
+
+```sh
+createdb haben_testdaten
+DATABASE_URL=postgres://haben:haben@localhost:5432/haben_testdaten bun run dev:daten
+DATABASE_URL=postgres://haben:haben@localhost:5432/haben_testdaten bun run dev
+```
 
 Belegdateien landen ohne weitere Angabe in `apps/web/data/belege` (`DOCUMENTS_DIR`, von Git ignoriert).
 
@@ -64,7 +74,11 @@ cd haben
 docker compose up   # http://localhost:3000
 ```
 
-Compose startet PostgreSQL 19 (dasselbe Image `tristanteu/haben-db` wie im Betrieb), installiert die Abhängigkeiten, wendet die Migrationen an und startet den Dev-Server. Der Projektordner ist in den Container eingehängt; Änderungen am Code lädt der Dev-Server beim Speichern neu. Nach einer Änderung an `bun.lock` reicht ein Neustart (`docker compose restart app`); nach einer Änderung an `deploy/dev/` oder einer neuen Bun-Version baut `docker compose up --build` den Container neu. Den Einrichtungscode für das erste Konto zeigt das Log (`docker compose logs app`).
+Compose startet PostgreSQL 19 (dasselbe Image `tristanteu/haben-db` wie im Betrieb), installiert die Abhängigkeiten, wendet die Migrationen an und startet den Dev-Server. Der Projektordner ist in den Container eingehängt; Änderungen am Code lädt der Dev-Server beim Speichern neu. Nach einer Änderung an `bun.lock` reicht ein Neustart (`docker compose restart app`); nach einer Änderung an `deploy/dev/` oder einer neuen Bun-Version baut `docker compose up --build` den Container neu. Den Einrichtungscode für das erste Konto zeigt das Log (`docker compose logs app`). [Testdaten](#testdaten) statt der Einrichtung legt im laufenden Container an, mit den Schlüsseln aus dem Volume:
+
+```sh
+docker compose exec -u bun app sh -c 'set -a; . /var/lib/haben/schluessel.env; bun run dev:daten'
+```
 
 - **Schlüssel:** `BETTER_AUTH_SECRET` und `HABEN_ENCRYPTION_KEY` erzeugt der Container beim ersten Start zufällig und legt sie im Volume `daten` ab, zusammen mit den Belegen und einem heruntergeladenen ERiC. Feste Schlüssel stehen nicht im Repository.
 - **`apps/web/.env`** ist nicht nötig. Liegt sie vor, gelten ihre übrigen Werte auch im Container (etwa `ANTHROPIC_API_KEY` oder `HABEN_SETUP_CODE`); Datenbank, Adresse, Schlüssel, Belegordner und ERiC setzt `compose.yml`.
@@ -104,7 +118,7 @@ Die Doku baut ein Container mit Python, wie in der CI mit Zensical. Er läuft un
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/docs -w /docs python:3.15-slim sh -c 'pip install -q --user -r requirements-docs.txt && python -m zensical build --strict && python scripts/doku-listen/haben_doku_listen.py site'
 ```
 
-Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `DOKU_URL=… zensical build --strict`; danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"`.
+Die Adresse der Website (Canonical, `og:url`, Sitemap, `robots.txt`) liest der Build aus der Variable `DOKU_URL`, ohne sie gilt `https://haben.app/`. Ein anderes Repository mit eigener Doku, etwa Haben AT, setzt sie am Repository (nicht an der Organisation) auf seine Adresse mit abschließendem Schrägstrich. Ohne Docker geht das lokal mit `export DOKU_URL=…` und `zensical build --strict`, danach `python scripts/doku-startseite/haben_doku_startseite.py site "$DOKU_URL"` und `python scripts/doku-llms/haben_doku_llms.py docs site mkdocs.yml "$DOKU_URL"`. Der zweite legt für Sprachmodelle und Agenten jede Seite im Index als Markdown neben ihre HTML-Fassung und schreibt `llms.txt`.
 
 ### Mehrere Umgebungen nebeneinander
 
@@ -124,8 +138,8 @@ Tests mit Bun auf dem Rechner brauchen keine eigene Umgebung: Vitest und Playwri
 | --- | --- |
 | `bun run dev` | Dev-Server der Web-App auf Port 3000 (Vite) |
 | `bun run build` | Baut die Web-App (`apps/web/.output`) |
-| `bun run typecheck` | `tsc -p .` in jedem Paket (TypeScript 7, der Compiler in Go), danach `tsc -p deploy` für das Werkzeug in `deploy/instanzen` (kein Workspace, Gründe in `deploy/tsconfig.json`) und den [Compose-Generator](compose-generator.md) |
-| `bun run lint` | Biome über das ganze Repository (Lint und Formatierung), danach Modulgrenzen, Seitenabdeckung, Dateigröße und 4px-Raster ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)) |
+| `bun run typecheck` | `tsc -p .` in jedem Paket (TypeScript 7, der Compiler in Go), in `apps/web` zusätzlich `tsc -p e2e` für die Ende-zu-Ende-Tests und beide Playwright-Konfigurationen, danach `tsc -p deploy` für das Werkzeug in `deploy/instanzen` (kein Workspace, Gründe in `deploy/tsconfig.json`) und den [Compose-Generator](compose-generator.md), zuletzt `tsc -p scripts` für die Skripte unter `scripts/` |
+| `bun run lint` | Biome über das ganze Repository (Lint und Formatierung), danach Modulgrenzen, Seitenabdeckung, Dateigröße, 4px-Raster, natives Aufklappen, `let`, Einheiten und Skills ([Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)) |
 | `bun run format` | Formatiert JavaScript, TypeScript und JSON mit Biome |
 | `bunx knip@5.88.1 --include files,dependencies,unlisted` | Unbenutzte Dateien und Abhängigkeiten (Einstiegspunkte in `knip.jsonc`); nicht in der CI, vor dem Löschen mit `git grep` gegenprüfen |
 | `bun run test` | Alle Tests mit Vitest (nicht `bun test`: das wäre der Test-Runner von Bun) |
@@ -232,6 +246,7 @@ Für Betreiber nicht gedacht, deshalb nicht in [Konfiguration](installation-konf
 | `ENABLE_BANKING_API_URL`, `STRIPE_API_URL`, `PAYPAL_API_URL` (Live und Sandbox), `AMAZON_SP_API_URL`, `AMAZON_LWA_TOKEN_URL`, `ETSY_API_URL`, `ETSY_TOKEN_URL`, `ETSY_AUTH_URL`, `EBAY_API_URL`, `EBAY_TOKEN_URL`, `EBAY_AUTH_URL`, `GOOGLE_PLAY_TOKEN_URL`, `GOOGLE_PLAY_STORAGE_URL`, `APP_STORE_CONNECT_URL`, `EVATR_API_URL`, `FASTBILL_API_URL`, `MOCO_API_URL`, `ERIC_DOWNLOAD_URL` | andere Adresse des Anbieters, etwa ein Nachbau auf `localhost` in Tests; ohne Angabe die echte |
 | `PDF_WORKER_PATH` | Prozess für die Vorschau von PDF-Belegen; im Image gesetzt, nötig für jeden gebauten Server (`bun run --cwd apps/web start`), nicht für den Entwicklungsserver |
 | `ERIC_WORKER_PATH`, `HABEN_EINVOICE_DIR` | Pfad zum ERiC-Worker bzw. zu `packages/dokumente` (Typst-Vorlage, Schriften); im Image gesetzt |
+| `ELSTER_SIMULIERT_DAUER_MS` | ohne ERiC: so viele Millisekunden braucht jede Antwort des simulierten Clients, für Tests mit langsamem ERiC |
 | `PORT` | Port des App-Servers, im Image `3000` |
 | `HABEN_COMMIT` | Commit des Images aus dem gleichnamigen Build-Argument, `haben status` zeigt ihn |
 
@@ -295,7 +310,9 @@ Die Tests sind auf Projekte in `apps/web/playwright.config.ts` verteilt; was ein
 - **Abschnitte** eines langen Durchlaufs laufen parallel, jeder mit eigenem Server und eigener Datenbank: Der Durchlauf richtet sich ein und sichert den Stand am Ende mit `abzugSichern("<durchlauf>", page.context())`; jeder Abschnitt spielt ihn im `beforeAll` mit `abzugEinspielen("<durchlauf>", "<abschnitt>")` in seine Datenbank ein und meldet sich mit der zurückgegebenen Sitzung an (`durchlaufSeite(browser, sitzung)`). Ein Abschnitt steht in `DURCHLAEUFE` und mit seinem Durchlauf in `ABZUG_AUS` und im selben Teil; so sind `belege-steuern` und `rechnungen` in parallele Abschnitte `belege-steuern-*.spec.ts` und `rechnungen-*.spec.ts` geteilt. Innerhalb eines Abschnitts bleibt die Reihenfolge seriell.
 - **`ohne-daten`** für Tests, die keine Daten brauchen.
 
-Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
+Ein neuer Test gehört in den Durchlauf seines Themas; nach `app.spec.ts` nur, wenn `mit-daten` seine Daten braucht. Er wartet auf Ereignisse, nie eine feste Zeit (`waitForTimeout`) und nie auf `networkidle` (500 ms Pause nach jeder letzten Anfrage): auf die Hydrierung (`gehe`, `warteAufHydrierung`), nach einer Navigation im Browser auf die geladene Seite (`warteAufSeite`), nach Speichern oder Buchen auf die Server-Functions (`mitServerAufrufen`), nach dem Aufklappen eines `EinklappAbschnitt`, bis sein Inhalt ganz aufgeglitten ist (`aufgeklappt`), auf Antworten, mit Assertionen wie `toBeVisible`, `expect.poll` oder `page.clock`; soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen (`e2e/warten.ts`).
+
+Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.
 
 In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 
@@ -303,7 +320,7 @@ In der CI laufen die Kernprojekte in `TEILE` in `e2e/durchlaeufe.ts`:
 - **`e2e-teil`:** Parallel zu `e2e-vorlauf` laufen vier unabhängige Teile in `e2e-teil` (`belege-steuern`, `rechnungen`, `gmbh`, `importe`).
 - **`e2e-mit-daten`:** Nach `e2e-vorlauf` starten die drei `e2e-mit-daten`-Jobs (`mit-daten`, `mit-daten-2`, `mit-daten-3`) mit Build und Abzug aus `e2e-vorlauf` (`E2E_ABZUG=1`, ohne zweiten Build und ohne `app.spec.ts`).
 
-`E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles.
+`E2E_TEIL=<teil> bun run e2e` startet nur die Projekte und Server eines Teils, ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
 `e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit `e2e-abzug`) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release. Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit` und `search-messung.test.ts` prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
@@ -339,37 +356,75 @@ Trigger und Funktionen (Festschreibung, Versionierung, Audit-Log) kann drizzle-k
 cd apps/web && bun --bun drizzle-kit generate --custom --name=mein_trigger
 ```
 
-Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain` oder `seals`, auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen.
+Jede Triggerfunktion bekommt `SET search_path = public, pg_temp`; schreibt sie in `audit_log`, `audit_chain`, `seals` oder die Tabellen der Siegel (`seal_formats`, `seal_documents`, `seal_contents`), auch `SECURITY DEFINER`, weil die App-Anmeldung diese Tabellen nur liest. [`CREATE OR REPLACE FUNCTION`](https://www.postgresql.org/docs/18/sql-createfunction.html) verwirft beides; eine Migration, die eine solche Funktion neu anlegt, schreibt es wieder dazu. `apps/web/src/server/db/roles-audit-trigger.test.ts` prüft beides an allen Triggerfunktionen. Ausführen darf eine neue Funktion zunächst [jede Rolle (`PUBLIC`)](https://www.postgresql.org/docs/18/ddl-priv.html#DDL-PRIV-DEFAULT); eine Triggerfunktion mit `SECURITY DEFINER` bekommt deshalb `REVOKE EXECUTE … FROM PUBLIC` dazu (wie in `0475_triggerfunktionen_ohne_public.sql`), sonst meldet die Prüfung der Sperren sie.
 
-Ändert eine Migration Trigger, `haben_*`-Funktionen, Erweiterungen oder den Standardwert einer Spalte in einer Tabelle, die in ein Siegel eingeht (auch mit einer neuen Spalte), oder in `audit_log`, `audit_chain` oder `seals`, muss auch der ausgelieferte Sollbestand zur [Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) aktualisiert werden. `TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun apps/web/src/server/db/write-trigger-inventory.ts` erzeugt ihn ausschließlich aus einer dafür neu angelegten und frisch migrierten Testdatenbank. Der Test `apps/web/src/server/db/trigger-inventory.test.ts` schlägt fehl, solange `trigger-inventory.json` daneben abweicht. Zeilensicherheit, Policies und Regeln in `public` meldet die Prüfung immer; eine Migration legt keine an. Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie. Erzeuge den Sollbestand auch beim Wechsel der PostgreSQL-Hauptversion neu, weil sich die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung ändern kann und der Sollbestand die eingebauten Funktionen dieser Version enthält, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
+Ändert eine Migration Trigger, `haben_*`-Funktionen, Erweiterungen oder den Standardwert einer Spalte in einer Tabelle, die in ein Siegel eingeht (auch mit einer neuen Spalte), oder in `audit_log`, `audit_chain`, `seals` oder den Tabellen der Siegel, muss auch der ausgelieferte Sollbestand zur [Manipulationserkennung](buchhaltung.md#manipulationserkennung-hash-kette-und-siegel) aktualisiert werden:
+
+- `TEST_DATABASE_URL=postgres://haben:haben@localhost:5432/haben_test bun apps/web/src/server/db/write-trigger-inventory.ts` erzeugt ihn ausschließlich aus einer dafür neu angelegten und frisch migrierten Testdatenbank. `apps/web/src/server/db/trigger-inventory.test.ts` schlägt fehl, solange `trigger-inventory.json` daneben abweicht.
+- Zeilensicherheit, Policies und Regeln in `public` meldet die Prüfung immer; eine Migration legt keine an.
+- Eine Funktion, die eine Migration anlegt, heißt `haben_…` oder gehört zu einem Trigger, sonst meldet die Prüfung sie als zusätzliche Funktion; den Namen einer eingebauten Funktion trägt sie nie.
+- Beim Wechsel der PostgreSQL-Hauptversion den Sollbestand neu erzeugen: Die von [`pg_get_functiondef` und `pg_get_expr`](https://www.postgresql.org/docs/18/functions-info.html#FUNCTIONS-INFO-CATALOG-TABLE) rekonstruierte SQL-Darstellung kann sich ändern, und der Sollbestand enthält die eingebauten Funktionen dieser Version, die nicht fest eingebaut sind, und die Objekte der Erweiterungen.
 
 Pull Requests mit Migration werden einzeln gemergt; deine Migration erzeugst du erst kurz vor dem Merge auf dem aktuellen `main` neu, wenn der Maintainer sagt, dass du dran bist.
 
 Bestehende Migrationen änderst du nicht; sie sind auf laufenden Installationen schon angewendet.
 
-Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts` (Beispiel: `dauerbelege-positionen.ts`):
+Rechnet eine Datenmigration mit Logik, die nur in TypeScript steht (etwa aus `@haben/core`), schreibst du sie nicht in SQL nach, sondern als Schritt in `apps/web/src/server/db/migrate.ts`:
 
 - nach den SQL-Migrationen, unter derselben Sperre;
 - in einer Transaktion mit dem Akteur `system:migration`;
 - so, dass ein weiterer Start nichts mehr findet.
 
-Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann.
+Weil dieser Schritt erst nach allen SQL-Migrationen läuft, darf keine spätere SQL-Migration die Spalten entfernen oder umdeuten, die er liest, solange eine Installation ihn noch vor sich haben kann. Braucht ein Versionssprung eine Zwischenversion, prüft die SQL-Migration die betroffenen Daten vor der Änderung und nennt im Fehlerfall den Updateweg.
 
 Im Betrieb laufen Migrationen nie neben der App: Der Container migriert, bevor er den Server startet (`deploy/entrypoint.sh`, in der Entwicklung `deploy/dev/start.sh`), und jeder Weg in `deploy/` beendet beim Update den alten Container vor dem neuen, Helm mit `strategy: Recreate`; ein neuer Weg muss das ebenso halten. Zwei gleichzeitig startende Container migrieren über eine Sperre in `migrate.ts` nacheinander. Eine Migration darf deshalb Tabellen sperren (`LOCK TABLE`), ohne die Reihenfolge auf die App abzustimmen, deren Schreibzugriffe selbst verschieden sperren (die Kette im Audit-Log mal vor, mal nach der Tabelle, die sie schreiben). Ein Update, das den neuen startet, solange der alte noch läuft (Rolling Update), ist nicht vorgesehen, schon weil die Migrationen nur vorwärts gehen ([Kubernetes](kubernetes.md)). Lokal kann `bun run db:migrate` neben dem Dev-Server an einer solchen Sperre abbrechen; dann den Server kurz anhalten.
 
+### Versiegelte Tabellen ändern
+
+Ein Siegel geht über ein Dokument, das eine Dokumentfunktion je Art und Format (`haben_doc_<art>_<format>`, mit `BEGIN ATOMIC`) aus den Tabellen baut ([Unveränderbarkeit](architektur.md#unveränderbarkeit-und-manipulationserkennung)). Eine Migration an einer versiegelten Tabelle oder ihren Kindtabellen steht zwischen `SELECT haben_migration_begin();` und `SELECT haben_migration_check();`. Die Prüfung danach bricht ab, wenn es einen Befund gibt, den es vorher nicht gab, oder einer fehlt. Beseitigt die Migration einen Befund mit Absicht, sagt sie es mit `haben_migration_check(befunde_beseitigen => true)`.
+
+`haben_seal_format` legt ein neues Format an und bricht ab, wenn seine Dokumentfunktion eine Spalte oder Kindtabelle nicht mehr liest, die das vorige Format las. Eine gewollte Ausnahme nennt die Migration mit `weglassen => '{tabelle.spalte}'` oder `'{tabelle}'`.
+
+| Änderung | Was die Migration dazu tut |
+| --- | --- |
+| Tabelle oder Spalte umbenennen | nichts (außer an `journal_entries` und `journal_lines`, siehe unter der Tabelle); die Dokumentfunktionen folgen, die Feldnamen im Dokument bleiben. Ausdrücke mit Namen (Trigger in plpgsql, `haben_seal_builder_sql` mit alten Namen) zieht sie nach |
+| Neue Spalte | ein neues Format mit der Spalte, sonst schlägt `siegel-dokumente.test.ts` fehl; kein Standardwert, der an festgeschriebenen Zeilen etwas einträgt |
+| Neue Kindtabelle | ein neues Format mit ihr unter `teile` in der Beschreibung der Art; `siegel-dokumente.test.ts` merkt nicht, wenn es fehlt. Die `teile` des vorigen Formats bleiben |
+| Standardwert ändern oder entfernen | nur die Klammer und ein neuer Sollbestand; die Prüfung vergleicht mit dem Wert beim Anlegen des Formats |
+| Typ ändern, Spalte verlegen | Postgres lehnt das ab, solange eine Dokumentfunktion die Spalte liest. Die Migration löscht die Funktionen, ändert das Schema und legt sie unter demselben Namen neu an, sodass sie für die alten Zeilen dasselbe Dokument liefern; ein neues Format für neue Siegel |
+| Neue Art | `haben_seal_rows` um die Art ergänzen, Dokumentfunktion und Format 1 anlegen, Trigger `EXECUTE FUNCTION haben_seal('<art>')` |
+
+```sql
+SELECT haben_migration_begin();
+ALTER TABLE pauschalen ADD COLUMN vermerk text;
+-- Neues Format aus der Beschreibung der Art wie in 0480 (tabelle, teile, spalten, ohne, zusatz), mit allen teile des vorigen;
+-- die Funktion lässt sich auch von Hand schreiben
+DO $$ BEGIN EXECUTE haben_seal_builder_sql('haben_doc_pauschalen_2', '{"tabelle": "pauschalen"}'); END $$;
+SELECT haben_seal_format('pauschalen', 'haben_doc_pauschalen_2', haben_seal_paths('pauschalen', '{}'));
+SELECT haben_migration_check();
+```
+
+Eine Spalte, deren Werte in Dokumenten stehen, bleibt: Der Abgleich braucht sie ([bausteine#48](https://github.com/Speicherstadt/bausteine/issues/48)). Ein Siegel gilt für immer in seinem Format: Ein älteres Format und seine Dokumentfunktion bleiben, solange es Siegel damit gibt. Den Prüfwert des Jahresabschlusses rechnet `haben_year_digest` weiter über die Zeilen der Buchungen (`haben_seal_digest`); eine Spalte von `journal_entries` oder `journal_lines` umzubenennen ändert ihn, und jedes abgeschlossene Jahr gilt dann als verändert (`closingStatus` in `jahresabschluss/abschluss.ts`).
+
 ## Jahreswerte
 
-Lohnsteuer und Sozialversicherung rechnen mit den amtlichen Werten eines Kalenderjahres: dem Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und den Rechengrößen und Beitragssätzen in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`). Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren: Am 1. Dezember sind sie amtlich oft noch nicht vollständig, den Faktor F für 2026 etwa machte der Bundesanzeiger erst am 18.12.2025 bekannt ([BAnz AT 18.12.2025 B5](https://www.bundesanzeiger.de/pub/publication/tEVvKJtcxc4VdUgfyAg/content/tEVvKJtcxc4VdUgfyAg/BAnz%20AT%2018.12.2025%20B5.pdf)). Ebenso hängen die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
+Lohnsteuer und Sozialversicherung rechnen mit den amtlichen Werten eines Kalenderjahres: dem Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und den Rechengrößen und Beitragssätzen in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`).
 
-Was davon neu erscheint, beobachtet der Workflow **Jahreswerte prüfen** (`.github/workflows/jahreswerte.yml`, montags, am 1. Dezember und auf Knopfdruck). Je Befund öffnet er ein Issue mit dem Label `jahreswerte` und einer Kennung im Titel, etwa `[jahreswerte:pap-2027]`; ein zweites zur selben Kennung gibt es nicht, ein geänderter Befund kommt als Kommentar. Eine Quelle, die nicht antwortet, ist nur eine Warnung; bei den Normen merkt sich der Lauf das im Artefakt `jahreswerte-stand` für den nächsten. Die Schritte zum Nachziehen stehen im Skill [`jahreswerte`](https://github.com/Speicherstadt/haben/blob/main/.agents/skills/jahreswerte/SKILL.md).
+Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren: Am 1. Dezember sind sie amtlich oft noch nicht vollständig, den Faktor F für 2026 etwa machte der Bundesanzeiger erst am 18.12.2025 bekannt ([BAnz AT 18.12.2025 B5](https://www.bundesanzeiger.de/pub/publication/tEVvKJtcxc4VdUgfyAg/content/tEVvKJtcxc4VdUgfyAg/BAnz%20AT%2018.12.2025%20B5.pdf)).
+
+Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV, das Finanzamt zur Steuernummer an der Finanzamtsliste von ELSTER (`packages/core/src/finanzaemter.json`) und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
+
+Was davon neu erscheint, beobachtet der Workflow **Jahreswerte prüfen** (`.github/workflows/jahreswerte.yml`, montags, am 1. Dezember und auf Knopfdruck). Je Befund öffnet er ein Issue mit dem Label `jahreswerte` und einer Kennung im Titel, etwa `[jahreswerte:pap-2027]`; ein zweites zur selben Kennung gibt es nicht, ein geänderter Befund kommt als Kommentar. Eine Quelle, die nicht antwortet oder sich nicht lesen lässt, ist nur eine Warnung; eine Norm, die nicht antwortet, merkt sich der Lauf im Artefakt `jahreswerte-stand` für den nächsten. Die Schritte zum Nachziehen stehen im Skill [`jahreswerte`](https://github.com/Speicherstadt/haben/blob/main/.agents/skills/jahreswerte/SKILL.md).
 
 | Kennung | Befund |
 | --- | --- |
 | `pap-<Jahr>`, `pap-<Jahr>-geaendert` | Der [BMF-Steuerrechner](https://www.bmf-steuerrechner.de/) hat einen PAP für ein Jahr ohne PAP in Haben oder eine geänderte Fassung (anderer SHA-256) |
 | `sv-<Jahr>` | Die Sozialversicherungsrechengrößen-Verordnung eines Jahres ohne Werte in Haben steht auf gesetze-im-internet.de |
 | `pap-<Jahr>-fehlt`, `sv-<Jahr>-fehlt` | Im Dezember fehlen in Haben PAP oder Sozialversicherungswerte des nächsten Jahres, ob schon veröffentlicht oder nicht |
+| `ausland-<Jahr>-fehlt` | Im Dezember fehlen in Haben die Auslandspauschalen des nächsten Jahres, ob schon veröffentlicht oder nicht |
 | `eric`, `eric-<Version>-entfernt` | Auf download.elster.de gibt es eine neuere Version als `DEFAULT_ERIC_VERSION`, die keine BETA ist, oder die eingestellte ist weg; mit ihr kommen auch neue Taxonomien der E-Bilanz |
 | `datev-skr03`, `datev-skr04` | Der Stand im DATEV-Shop ist ein anderer als `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` |
+| `finanzaemter` | Die Finanzamtsliste auf download.elster.de hat neue, entfallene oder umbenannte Finanzämter gegenüber `packages/core/src/finanzaemter.json`; ein neuer Stand ohne solche Änderung zählt nicht |
 | `norm-<id>` | Der Text einer Norm aus `scripts/jahreswerte/normen.json` hat einen anderen SHA-256, oder die Seite ist weg (Gesetzeswächter) |
 | `normen-unerreichbar` | Normen aus `normen.json` waren in diesem und im vorigen Lauf nicht abrufbar |
 
@@ -401,12 +456,13 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 
 - **Unveränderlichkeit (GoBD) in der Datenbank:** Festgeschriebene Rechnungen, Buchungen, gesendete Voranmeldungen, Bankumsätze und übernommene Lexoffice-Daten sperren Postgres-Trigger gegen `UPDATE` und `DELETE`, ebenso gegen `TRUNCATE`. Korrekturen sind neue Datensätze (Storno, Gegenbuchung, berichtigte Anmeldung). Beim Festschreiben einer Buchung prüft ein Trigger Soll = Haben. Eine Sperre oder ein Siegel wird nie gelockert, damit etwas funktioniert.
     - Eine neue Tabelle mit Trigger gegen `DELETE` oder mit Audit-Trigger braucht auch einen vor `TRUNCATE` (`haben_reject_truncate`, sonst schlägt `apps/web/src/server/db/truncate.test.ts` fehl).
-    - In versiegelten Tabellen (`invoices`, `journal_entries`, …) wird keine Spalte umbenannt, gelöscht oder neu berechnet. Neue Spalten gehen, solange ihr Standardwert eine Konstante ist und keine Migration ihn später ändert oder die Spalte für festgeschriebene Zeilen füllt: An älteren Siegeln erwartet die Prüfung dort `NULL` oder den Standardwert (`apps/web/src/server/db/siegel-altbestand.test.ts`).
-    - Ausnahme `assets`: Dort nennt `haben_seal_columns` die Spalten fest, die `haben_reject_booked_asset` sperrt; eine neue Spalte, die ab der ersten Buchung fest sein soll, kommt in derselben Migration in beide. Eine Spalte der Anlage, die je gebuchtem Jahr fest wird (wie die Sonder-AfA), kommt in den Teil `assets` des AfA-Siegels (`haben_seal_columns` und `haben_seal_digest` für `asset_depreciations`).
-    - Kommt eine Kindtabelle neu ins Siegel, trägt dieselbe Migration in `haben_integrity_problems` ein, über welche Spalte ihre Zeilen zum Datensatz gehören.
+    - Eine Migration an einer versiegelten Tabelle (`invoices`, `journal_entries`, …) oder ihren Kindtabellen folgt [Versiegelte Tabellen ändern](#versiegelte-tabellen-ändern). Daten festgeschriebener Zeilen ändert sie nicht, sie füllt auch keine neue Spalte für sie.
+    - An Zeilen eines älteren Formats erwartet die Prüfung in Spalten, die erst ein späteres Format liest, `NULL` oder den Standardwert beim Anlegen dieses Formats, in solchen Kindtabellen keine Zeile (`siegel-dokumente.test.ts`). `haben_seal_format` hält beides fest und bricht ab, wenn das Dokument eine neue Spalte nicht unter ihrem Namen führt.
+    - An Zeilen aus der Zeit vor den Dokumenten (Format 0) erwartet sie in Spalten, die das Siegel nicht abdeckt, `NULL` oder den Standardwert bei der Umstellung (`apps/web/src/server/db/siegel-altbestand.test.ts`).
+    - Ausnahmen: Am Angebot stehen die Spalten, die nach dem Festschreiben änderbar bleiben, nicht im Dokument; an der Anlage nur die, die `haben_reject_booked_asset` ab der ersten Buchung sperrt, und eine Spalte der Anlage, die je gebuchtem Jahr fest wird (wie die Sonder-AfA), kommt in den Teil `assets` des AfA-Dokuments. `siegel-dokumente.test.ts` nennt diese Spalten.
     - Eine neue nur anhängbare Tabelle ohne Siegel bekommt einen Audit-Trigger beim Einfügen, und dieselbe Migration trägt sie in `haben_audited_append_only_tables()` ein (sonst schlägt `apps/web/src/server/modules/auswertungen/integrity-anhaengbar.test.ts` fehl).
 - **Audit-Log:** Änderungen laufen über `withActor` (`apps/web/src/server/db/actor.ts`), damit der Trigger sie dem Nutzer zuschreibt. Neue Tabellen bekommen einen Audit-Trigger.
-- **GoBD-Bausteine gibt es einmal:** Neue Tabellen nutzen die vorhandenen Trigger-Funktionen (`haben_audit`, `haben_append_only`, `haben_reject_truncate`, `haben_seal`), Dateien und Prüfwert die aus `@speicherstadt/gobd-kern` (`apps/web/src/server/storage.ts`, `apps/web/src/lib/pruefwert.ts`). Es gibt keine eigene Hash-Kette, Siegel- oder Sperrlogik und kein direktes Schreiben in `audit_log`; ein Ereignis ohne eigene Tabelle bekommt eine Ereignistabelle mit Audit-Trigger wie `token_events` (`0186_oidc_gruppen_trigger.sql`). Was ohne Bezug auf Haben auch andere Apps brauchen, gehört in [`gobd-kern` in bausteine](#pakete-aus-bausteine).
+- **GoBD-Bausteine gibt es einmal:** Neue Tabellen nutzen die vorhandenen Trigger-Funktionen (`haben_audit`, `haben_append_only`, `haben_reject_truncate`, `haben_seal`), Dateien und Prüfwert die aus `@speicherstadt/gobd-kern` (`apps/web/src/server/storage.ts`, `apps/web/src/lib/pruefwert.ts`). Es gibt keine eigene Hash-Kette, Siegel- oder Sperrlogik und kein direktes Schreiben in `audit_log` (Ausnahme: der Hinweis einer Migration, die das Format von Daten umsetzt, wie in `0480_siegel_dokumente.sql`); ein Ereignis ohne eigene Tabelle bekommt eine Ereignistabelle mit Audit-Trigger wie `token_events` (`0186_oidc_gruppen_trigger.sql`). Was ohne Bezug auf Haben auch andere Apps brauchen, gehört in [`gobd-kern` in bausteine](#pakete-aus-bausteine).
 - **Geheimnisse** (Schlüssel, Passwörter, Tokens) liegen mit AES-256-GCM verschlüsselt in einer Spalte namens `ciphertext`, die `haben_audit` auslässt. Ausnahme: Das native 2FA-Plugin von Better Auth verschlüsselt Authenticator-Schlüssel und Wiederherstellungscodes mit XChaCha20-Poly1305 aus `BETTER_AUTH_SECRET` ([Implementierung](https://github.com/better-auth/better-auth/blob/v1.7.20/packages/better-auth/src/crypto/index.ts)). Für die Kompatibilität zum Plugin bleibt dessen Format erhalten; `two_factor.ciphertext` und `two_factor.backup_codes_ciphertext` sind beide vom Audit ausgeschlossen.
 
 ### Server, Module und Abfragen
@@ -419,7 +475,9 @@ Wie das Skript sucht, steht in `scripts/jahreswerte/`; lokal ohne Issues: `bun s
 ### Code und Werkzeuge
 
 - **Funktional statt objektorientiert:** reine Funktionen, die Daten nehmen und Daten zurückgeben, Seiteneffekte am Rand; Abhängigkeiten werden übergeben. Funktionskomponenten und Hooks, keine Klassen (außer den Unterklassen von `UserError`), Fehler als Werte, wo der Code das schon so macht. Klare Namen, keine Doppelungen und kein toter Code, Kommentare sagen warum.
-- **Eine Datei tut eine Sache:** ab etwa 400 Zeilen teilen, eine Funktion über 80 Zeilen ohne Leerzeilen (Tests ausgenommen). Ältere größere Dateien stehen in `.checks/large-files.txt`; Neues kommt möglichst in eine eigene Datei; wer eine davon berührt, teilt sie gleich mit, wo es ohne großen Umbau geht (Pfadfinder-Regel in [Mitwirken](mitwirken.md), [Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)). Ein Refactor ändert kein Verhalten.
+    - Kein `let` im Produktionscode (Tests ausgenommen): zuerst eine Funktion extrahieren, die den Wert zurückgibt, sonst `const` mit Ausdrücken, `map`/`filter`/`reduce` oder `Array.from`. Maßstab ist, dass der Ersatz besser liest als die Schleife: Eine kleine Funktion, deren Schleife einen Cursor bewegt und ihn zurückgibt (nächster Werktag, eine Kette hoch, die Stelle eines Parsers), behält ihr `let` mit `// let: <Grund>` direkt darüber. `bun run lint` meldet jedes neue `let` ohne diese Markierung.
+    - Kein Ersatz für `let` sind Mutation über Umwege, etwa ein leeres `{} as …`, das später `Object.assign` oder Zuweisungen füllen; eine Rekursion, deren Tiefe ein Kommentar begründen muss; `[x, ...rekursion()]`; `Array.from({ length: n })` als Schleife ohne Abbruch; ein `reduce`, das seinen Akkumulator verändert; ein zweiter Durchlauf, der die Bedingung des ersten umgekehrt wiederholt.
+- **Eine Datei tut eine Sache:** ab etwa 400 Zeilen teilen (auch CSS und Typst-Vorlagen), eine Funktion über 80 Zeilen ohne Leerzeilen (Tests ausgenommen). Ältere größere Dateien stehen in `.checks/large-files.txt`; Neues kommt möglichst in eine eigene Datei; wer eine davon berührt, teilt sie gleich mit, wo es ohne großen Umbau geht (Pfadfinder-Regel in [Mitwirken](mitwirken.md), [Automatische Prüfungen der Regeln](mitwirken.md#automatische-prüfungen-der-regeln)). Ein Refactor ändert kein Verhalten.
 - **Formatierung mit Biome:** `bun run format` formatiert JavaScript, TypeScript und JSON (160 Zeichen breit, doppelte Anführungszeichen); `bun run lint` und die CI prüfen das. CSS und Markdown formatiert Biome nicht. Reine Formatier-Commits stehen in `.git-blame-ignore-revs`; damit `git blame` sie lokal überspringt, einmal `git config blame.ignoreRevsFile .git-blame-ignore-revs` und `git config blame.markIgnoredLines true`.
 - **Lint mit Biome:** Abgeschaltete Regeln stehen mit Grund in `biome.jsonc`. Eine Ausnahme an einer Stelle steht direkt davor als `// biome-ignore lint/<gruppe>/<regel>: <Grund>`.
 - **Imports mit `.ts`-Endung** (`allowImportingTsExtensions`). Der ERiC-Worker und das Migrationsskript laufen unter Bun direkt aus den Quellen, ohne Build.
@@ -499,6 +557,7 @@ Pakete, Apps und Module im Server mit ihren Grenzen stehen unter [Architektur: M
 | --- | --- |
 | `scripts/modulgrenzen/` | Prüfung der Modulgrenzen, läuft mit `bun run lint` |
 | `scripts/jahreswerte/` | Prüfung der amtlichen Jahreswerte, Normen und ERiC-Version für den Workflow „Jahreswerte prüfen“ |
+| `scripts/auslandspauschalen/` | Liest die Auslandspauschalen aus dem PDF des BMF-Schreibens (Skill `jahreswerte`) |
 | `deploy` | Compose, Quadlets, Caddyfile, Startskript, Befehl `haben` im Image (`haben.sh`); `deploy/backup`: Backup-Image auf dem gemeinsamen Image aus Bausteine, mit Habens Skripten `ablegen`, `einspielen`, `pruefen` und `melden`; `deploy/instanzen`: Werkzeug für mehrere Instanzen (TypeScript, läuft mit Bun ohne `bun install`, nur `node:`-Module und Bun) |
 | `docs`, `mkdocs.yml` | Diese Dokumentation; auf `main` baut `.github/workflows/docs.yml` sie nach `DOKU_URL`, ohne die Variable nach https://haben.app/ |
 
@@ -541,12 +600,16 @@ Ein Tag `vX.Y.Z` veröffentlicht eine Version über `.github/workflows/release.y
 
 Vor dem Tag erzeugt `bun scripts/plz-orte/erzeugen.ts` (mit Netz) die Orte zur PLZ für das Kontaktformular neu aus GeoNames ([Kontakte](kontakte.md)) und schreibt Datenstand und SHA-256 der Quelle nach `scripts/plz-orte/quelle.json`; die geänderten Dateien kommen per Pull Request auf `main`. Entfallene PLZ nennt das Skript; sie sieht der Maintainer vor dem Merge an.
 
-Den Tag legt Actions › *Bump version* (`bump.yml`) mit patch, minor oder major an: Er committet `Release vX.Y.Z` auf den Branch, auf dem er gestartet wird (sonst `main`), und taggt, mit dem Deploy Key aus `BUMP_DEPLOY_KEY`, der auf der Bypass-Liste des Rulesets steht ([firsttris/workflows](https://github.com/firsttris/workflows#bump-version)). Wer selbst auf der Bypass-Liste steht, kann lokal `bun run release:patch` (oder `:minor`, `:major`) nehmen. Von Hand gestartet (Actions › Release › Run workflow) veröffentlicht der Workflow nur `:edge`, ohne Release.
+Den Tag legt Actions › *Bump version* (`bump.yml`) mit patch, minor oder major an: Er committet `Release vX.Y.Z` auf `main` (für einen Fix auf `release/X.Y`, siehe unten) und taggt, mit dem Deploy Key aus `BUMP_DEPLOY_KEY`, der auf der Bypass-Liste des Rulesets steht ([firsttris/workflows](https://github.com/firsttris/workflows#bump-version)). Wer selbst auf der Bypass-Liste steht, kann lokal `bun run release:patch` (oder `:minor`, `:major`) nehmen. Von Hand gestartet (Actions › Release › Run workflow) veröffentlicht der Workflow nur `:edge`, ohne Release.
 
-Secrets:
+Secrets im Environment `release` (*Settings › Environments*), nicht unter den Secrets des Repositorys: Die bekäme jeder Workflow, auch einer, den jemand mit Schreibrecht auf einem eigenen Branch pusht. Das Environment gibt sie nur an den Branch `main` und die Tags `v*`. Tags `v*` dürfen laut Ruleset nur der Maintainer und der Deploy Key anlegen, verschieben und löschen, sonst käme jeder mit einem eigenen Tag an die Secrets. Die Jobs aus firsttris/workflows laufen im Environment; die Workflows hier übergeben die Secrets trotzdem mit Namen, sonst sind sie dort leer ([firsttris/workflows](https://github.com/firsttris/workflows#secrets-in-the-environment-release)).
 
 - `DOCKER_PAT`: Docker-Hub-Token mit Schreibrecht für `tristanteu/haben`. Für GHCR reicht `GITHUB_TOKEN`, das Paket muss nach dem ersten Push einmal auf öffentlich gestellt werden.
-- `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Fehlt das Secret in `Speicherstadt/haben` oder kann es keine Nummer sein, bricht der Job `fints-nummer` das Release ab, bevor das Image der App gebaut wird; ein Fork baut ohne Nummer.
+- `BUMP_DEPLOY_KEY`: privater Schlüssel des Deploy Keys mit Schreibrecht, für *Bump version* und *Update screenshots*.
+
+Unter den Secrets des Repositorys:
+
+- `FINTS_PRODUKT_ID`: die Registrierungsnummer des Projekts für FinTS, die `release.yml` als Build-Secret ins Image gibt (`:edge` und `:next` eingeschlossen). Eine neue Nummer kommt erst mit dem nächsten Commit ins Image, nicht mit einem zweiten Lauf desselben. Fehlt das Secret in `Speicherstadt/haben` oder kann es keine Nummer sein, bricht der Job `fints-nummer` das Release ab, bevor das Image der App gebaut wird; ein Fork baut ohne Nummer. Geheim ist sie nicht: Jede Instanz schickt sie an die Bank, und sie steht im Image.
 
 ### Release Candidates
 
@@ -567,7 +630,7 @@ Sind seit der fertigen Version schon neue Funktionen auf `main`, kommt ein Fix �
 3. Den Fix mit `git cherry-pick -x <commit>` übernehmen, als Pull Request gegen `release/0.17`.
 4. *Bump version* → `patch` mit „Use workflow from“ `release/0.17`: taggt die nächste Patch-Version auf dem Branch, `release.yml` veröffentlicht wie sonst.
 
-Auf `release/*` keine Migration und nur Fixes für die neueste fertige Version: Jeder Tag ohne `-` (kein Release Candidate) setzt `:latest`, ein `v0.17.1` nach `v0.18.0` stellte es zurück. Vor dem ersten Fix über `release/*` legt der Maintainer dafür ein Ruleset an wie für `main` (Pull Request, Status-Checks), mit dem Deploy Key aus `BUMP_DEPLOY_KEY` auf der Bypass-Liste.
+Auf `release/*` keine Migration und nur Fixes für die neueste fertige Version: Jeder Tag ohne `-` (kein Release Candidate) setzt `:latest`, ein `v0.17.1` nach `v0.18.0` stellte es zurück. Vor dem ersten Fix über `release/*` legt der Maintainer dafür ein Ruleset an wie für `main` (Pull Request, Status-Checks), dazu „Restrict creations“ und „Restrict deletions“, mit dem Deploy Key aus `BUMP_DEPLOY_KEY` auf der Bypass-Liste. Erst dann kommt `release/*` ins Environment `release`, sonst bekäme jeder Branch dieses Namens die Secrets und damit jeder, der einen anlegen darf.
 
 ## Mitwirken
 

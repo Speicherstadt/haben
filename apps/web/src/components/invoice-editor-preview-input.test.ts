@@ -19,7 +19,8 @@ const editor = (over: Record<string, unknown> = {}) =>
     grossPrices: false,
     initial: { issueDate: "2026-01-01" },
     intro: "",
-    issueDate: "",
+    issueDate: "2026-01-01",
+    hasIssueDate: true,
     kind: "rechnung",
     language: "de",
     lastschrift: false,
@@ -50,9 +51,16 @@ const editor = (over: Record<string, unknown> = {}) =>
 
 describe("previewInput", () => {
   it("nimmt das Datum der Vorlage, solange keins eingetragen ist, und Zahlungsziel nur bei gültigem Wert", () => {
-    expect(previewInput(editor()).issueDate).toBe("2026-01-01");
+    expect(previewInput(editor({ issueDate: "", hasIssueDate: false })).issueDate).toBe("2026-01-01");
     expect(previewInput(editor({ issueDate: "2026-01-05" })).issueDate).toBe("2026-01-05");
     expect(previewInput(editor({ termValid: false })).paymentTermDays).toBe(0);
+  });
+
+  it("zeigt Fälligkeit und Skonto in der Blattvorschau nur bei einem gültigen Rechnungsdatum", () => {
+    const stufen = [{ percent: 200, days: 5 }];
+    const state = { issueDate: "2026-01-18", dueDate: "2026-02-01", skonto: { stufen } };
+    expect(previewInput(editor({ ...state, hasIssueDate: false }))).toMatchObject({ dueDate: "", skonto: [] });
+    expect(previewInput(editor({ ...state, hasIssueDate: true }))).toMatchObject({ dueDate: "2026-02-01", skonto: stufen });
   });
 
   it("Gültig-bis und Variante gehören nur zum Angebot bzw. zur Rechnung, der Eigentumsvorbehalt nicht zum Angebot", () => {

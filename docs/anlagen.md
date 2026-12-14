@@ -102,6 +102,8 @@ Mit einem Investitionsabzugsbetrag (IAB) ziehst du künftige Anschaffungskosten 
 2. **Zuordnen:** Im Investitionsjahr den IAB der Anlage zuordnen, wahlweise mit Herabsetzung der Basis für AfA und Sonder-AfA. Jahreserklärung, Anlage AVEÜR und E-Bilanz übernehmen die Werte.
 3. **Rest zurücknehmen:** Bleibt nach Fristablauf ein Rest offen, nimmst du ihn mit **Rest zurücknehmen** im ursprünglichen Abzugsjahr zurück. Hat Haben die Erklärung schon gesendet, bietet es eine Berichtigung an (etwa **Anlage EÜR berichtigen**); außerhalb von Haben abgegebene Erklärungen berichtigst du über Mein ELSTER oder deine Steuerberatung.
 
+Die Liste zeigt den offenen Betrag mit Frist und kennzeichnet fehlende Angaben als **Zu prüfen**. **Angaben ergänzen** öffnet das Erfassungsformular; Fehler stehen direkt am betroffenen Feld. Das Fragezeichen neben dem Titel erklärt den IAB bei Mauszeiger, Tastaturfokus oder Tipp. Vor dem Zurücknehmen fragt Haben nach: beim Rest mit Abzugsjahr und offenem Betrag, bei einer Zuordnung mit Anlage, Hinzurechnung und Herabsetzung.
+
 Bei einem Abgang vor Ende des Folgejahres verlangt Haben zuerst die Rücknahme der Zuordnung; steuerliche Ausnahmen für vorzeitige Abgänge klärst du außerhalb von Haben. Hebst du eine Zuordnung auf, ist der Betrag wieder frei; schon gebuchte AfA berichtigt Haben im Einzelunternehmen und in der GbR mit einer Differenzbuchung in den offenen Jahren, bei GmbH und UG ändert sich der steuerliche Abschreibungsplan.
 
 ## Sonder-AfA nach § 7g EStG
@@ -211,7 +213,7 @@ Haben bucht den Erlös auf „Erlöse aus Verkäufen Sachanlagevermögen … (be
 | Ausfuhr (§ 4 Nr. 1a UStG) | 8827 | 4844 |
 | innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG) | 8828 | 4848 |
 | Kleinunternehmer | 8829 | 4849 |
-| 7 %, steuerfrei nach § 4 Nr. 8 ff., § 13b, Drittland, nicht steuerbar | das Erlöskonto der Rechnung wie ohne das Feld | ebenso |
+| 7 %, steuerfrei nach § 4 Nr. 2 bis 7 und Nr. 8 ff., § 13b, Drittland, nicht steuerbar | das Erlöskonto der Rechnung wie ohne das Feld | ebenso |
 
 In der EÜR steht der Erlös mit der Zahlung in Zeile 19 „Veräußerung oder Entnahme von Anlagevermögen“, der Restbuchwert getrennt als Ausgabe ([amtliche Anleitung EÜR 2025, Zeile 19](https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025)). Als Kleinunternehmer zählt er nicht in Zeile 12 und nicht im [Gesamtumsatz](auswertungen.md#gesamtumsatz-nach--19-ustg) ([§ 19 Abs. 2 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)).
 

@@ -8,6 +8,8 @@ import { Field } from "./Field.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ZahlungsdienstleisterOAuth } from "./ZahlungsdienstleisterOAuth.tsx";
 import { type getPspSettings, savePspConnectionFn } from "../server/functions/zahlungsdienstleister.ts";
+import { DatumFeld } from "./DatumFeld.tsx";
+import { NewTabLink } from "./NewTabLink.tsx";
 
 export type PspDaten = Awaited<ReturnType<typeof getPspSettings>>;
 export type PspVerbindung = PspDaten["verbindungen"][number];
@@ -79,17 +81,7 @@ export function EinstellungFelder({
         )}
       </Field>
       <Field label="Abruf ab" hint="Erster Tag, den Haben holt; davor gilt der Export des Anbieters" error={fehler("fetchFrom")}>
-        {(control) => (
-          <input
-            {...control}
-            name="fetchFrom"
-            type="date"
-            required
-            max={heute}
-            value={werte.fetchFrom}
-            onChange={(event) => setze({ fetchFrom: event.target.value })}
-          />
-        )}
+        {(control) => <DatumFeld {...control} name="fetchFrom" required max={heute} value={werte.fetchFrom} onChange={(wert) => setze({ fetchFrom: wert })} />}
       </Field>
       <Field label="Automatischer Abruf">
         {(control) => (
@@ -198,10 +190,7 @@ export function VerbindungFormular({
 export function AnbieterHinweis({ anbieter }: { anbieter: PspAnbieter }) {
   return (
     <p className="small muted" style={{ margin: 0 }}>
-      {anbieter.beschreibung}{" "}
-      <a href={anbieter.link.url} target="_blank" rel="noreferrer">
-        {anbieter.link.text}
-      </a>
+      {anbieter.beschreibung} <NewTabLink href={anbieter.link.url}>{anbieter.link.text}</NewTabLink>
     </p>
   );
 }

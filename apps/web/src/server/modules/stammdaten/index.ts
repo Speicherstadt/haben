@@ -18,6 +18,9 @@ export { applyDatevContactImport, planDatevContactImport, type DatevContactImpor
 export { assertKnownUnit, createUnit, listUnits, loadUnitCodes, setUnitArchived, UnitError, type Unit } from "./units.ts";
 export {
   articleInputSchema,
+  customerDiscountsSchema,
+  discountsForContact,
+  listCatalogArticles,
   articlePatchSchema,
   createArticle,
   getArticle,
@@ -31,12 +34,14 @@ export {
 } from "./articles.ts";
 export { searchStammdaten, type ArticleHit, type TextBlockHit } from "./search-catalog.ts";
 export {
-  companyIssues,
+  missingAnnualFields,
+  missingCompanyFields,
+  companyIssueSentences,
+  companyIssuesWithField,
+  COMPANY_FIELD_LABEL,
+  taxNumberIssue,
+  type CompanyField,
   companySchema,
-  kleinunternehmerForMonth,
-  kleinunternehmerForYear,
-  kleinunternehmerHistory,
-  kleinunternehmerStand,
   lastDayOfMonth,
   letterIssues,
   loadCompany,
@@ -54,9 +59,16 @@ export {
   type Company,
   type CompanyInput,
 } from "./company.ts";
+export {
+  kleinunternehmerForMonth,
+  kleinunternehmerForYear,
+  kleinunternehmerHistory,
+  kleinunternehmerStand,
+  regelbesteuerungAngaben,
+} from "./kleinunternehmer-verlauf.ts";
 export { setContactIbanIfEmpty } from "./contact-iban.ts";
 export { extractionLimitsSchema, saveExtractionLimits, setExtractionPaused, type ExtractionLimitsInput } from "./ki-grenzen.ts";
-export { editorContext } from "./editor-context.ts";
+export { activeUnitLabels, articleOptions, editorArticles, editorContext } from "./editor-context.ts";
 export {
   bankverbindungAuswahl,
   bankverbindungNachIban,
@@ -87,7 +99,7 @@ export {
   type ContactRole,
   type UstIdMatch,
 } from "./contacts.ts";
-export { contactsLastUsed, listContactChoices, type ContactChoice } from "./contact-choices.ts";
+export { contactsLastUsed, listContactChoices, listCustomerChoicesWithDelivery, type ContactChoice } from "./contact-choices.ts";
 export { searchContacts, type ContactHit } from "./contact-search.ts";
 export {
   deleteExchangeRate,

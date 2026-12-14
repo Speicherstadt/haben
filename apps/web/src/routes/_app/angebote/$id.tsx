@@ -48,6 +48,7 @@ function QuotePage() {
           priceMode: quote.priceMode,
           groupedNumbering: quote.groupedNumbering,
           language: quote.language,
+          currency: quote.currency,
           discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
           paymentPlan: quote.paymentPlan,
           paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
@@ -86,7 +87,7 @@ function QuotePage() {
         articles={data.articles}
         units={data.units}
         textBlocks={data.textBlocks}
-        attachments={<InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable />}
+        attachments={(aufklappen) => <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable aufklappen={aufklappen} />}
       />
     );
   }

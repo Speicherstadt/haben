@@ -1,4 +1,4 @@
-import { compactIban, ibanProblem, isKapitalgesellschaft, rechtsformBuchungsgleich } from "@haben/core";
+import { compactIban, ibanProblem, gewinnermittlungImJahr, rechtsformBuchungsgleich, regelbesteuerungAbNach } from "@haben/core";
 import { and, count, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { listAssets } from "../buchhaltung/index.ts";
 import { listInvoices } from "../rechnungen/index.ts";
@@ -7,6 +7,7 @@ import { wartendeVorsteuer } from "../umsatzsteuer/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { regelbesteuerungAbProblem } from "./regelbesteuerung-ab.ts";
 
 /** Warum sich Kontenrahmen, Versteuerung, Kleinunternehmer oder Rechtsform gerade nicht ändern lassen; null = frei */
 export interface SettingsLocks {
@@ -61,7 +62,10 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
     .from(schema.invoices)
     .where(and(eq(schema.invoices.status, "final"), eq(schema.invoices.advanceAccounting, "deferred")))
     .limit(1);
-  const [firma] = await q.select({ rechtsform: schema.company.rechtsform }).from(schema.company).where(eq(schema.company.id, 1));
+  const [firma] = await q
+    .select({ rechtsform: schema.company.rechtsform, bilanzAbJahr: schema.company.bilanzAbJahr, bilanzEinstieg: schema.company.bilanzEinstieg })
+    .from(schema.company)
+    .where(eq(schema.company.id, 1));
   const previousOpen = booked ? [] : await previousYearOpen(year, q);
   const openInvoices = await openInvoiceCount(today, q);
   const yearLock = booked
@@ -71,8 +75,8 @@ export async function settingsLocks(today: string, q: Db | Tx = db): Promise<Set
       : null;
   // GmbH und UG tragen Bestandskonten vor; im neuen Kontenrahmen kämen die Vorträge nicht an (drizzle/0101)
   const kapgLock =
-    anyEntry && firma && isKapitalgesellschaft(firma.rechtsform)
-      ? "Bei GmbH und UG ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
+    anyEntry && firma && gewinnermittlungImJahr(firma, year) === "bilanz"
+      ? "Bei Bilanzierung ist der Kontenrahmen ab der ersten Buchung fest: Die Vorträge der Bestandskonten stehen im bisherigen Kontenrahmen. Einen Wechsel stellt die Steuerberatung mit neuer Eröffnungsbilanz um."
       : null;
   return {
     kontenrahmen: kapgLock ?? yearLock,
@@ -168,10 +172,14 @@ export async function saveCompanyIn(
   }
   const locked = lockedChange(current!, input, await settingsLocks(today, tx));
   if (locked) throw new UserError(locked);
+  const regelbesteuerungAb = regelbesteuerungAbNach(current!, input);
+  const problem = await regelbesteuerungAbProblem(tx, current!, regelbesteuerungAb, today);
+  if (problem) throw new UserError(problem, { felder: ["regelbesteuerungAb"] });
   await tx
     .update(schema.company)
     .set({
       ...input,
+      regelbesteuerungAb,
       dunning: keptBaseRateState(current!, input),
       ...(bewusst ? { companySavedAt: sql`clock_timestamp()` } : {}),
       updatedAt: new Date(),

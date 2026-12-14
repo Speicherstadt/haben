@@ -17,12 +17,12 @@ async function failure(work: Promise<unknown>): Promise<string> {
   throw new Error("Erwartet war ein Fehler");
 }
 
-/** Dateien unter server/ ohne Tests, rekursiv */
+/** Dateien unter server/ ohne Tests, test-db.ts und die Testdaten der Siegel (test-siegel-bestand.ts), rekursiv */
 function serverSources(dir = fileURLToPath(new URL("../../", import.meta.url))): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const path = join(dir, e.name);
     if (e.isDirectory()) return serverSources(path);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") && e.name !== "test-db.ts" ? [path] : [];
+    return e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") && e.name !== "test-db.ts" && e.name !== "test-siegel-bestand.ts" ? [path] : [];
   });
 }
 
@@ -192,6 +192,15 @@ describe.skipIf(!testDatabaseUrl)("Hauptbuch, Transaktionen und Sperre der Firme
             return ledger.post(tx, books, { date: `${year}-03-01`, description: "Alt", sourceType: "kasse", sourceId: crypto.randomUUID(), lines: lines(100) });
           }),
         ).rejects.toThrow(/gerade geändert/);
+        // Regelbesteuerung ab (#2772): Der Stand am Buchungstag hängt am Tag des Wechsels, nicht nur am Haken
+        await expect(
+          withActor(actor, async (tx) => {
+            const books = await ledger.openBooks(tx);
+            await other`select set_config('haben.actor', ${actor}, false)`;
+            await other`update company set kleinunternehmer = false, regelbesteuerung_ab = ${`${year}-01-01`}`;
+            return ledger.post(tx, books, { date: `${year}-03-01`, description: "Alt", sourceType: "kasse", sourceId: crypto.randomUUID(), lines: lines(100) });
+          }),
+        ).rejects.toThrow(/gerade geändert/);
         // Kontenrahmen: schon die Datenbank lehnt ab
         expect(
           await failure(
@@ -239,7 +248,7 @@ describe.skipIf(!testDatabaseUrl)("Hauptbuch, Transaktionen und Sperre der Firme
       const quote = await quotes.finalizeQuote(
         actor,
         (
-          await quotes.createQuoteDraft(actor, {
+          await invoices.createQuoteDraft(actor, {
             contactId,
             issueDate: `${year}-06-01`,
             validUntil: `${year}-06-30`,

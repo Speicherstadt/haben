@@ -24,21 +24,44 @@ describe("Steckbrief der Ausgabenkategorien", () => {
   });
 
   it("lässt unter „Direkt buchen“ dieselben Kategorien zu wie bisher (NUR_MIT_BELEG und SCHON_DIREKT)", () => {
-    const bisher = ohne("anlage", "hardware", "einfuhrumsatzsteuer", "bewirtung", "geschenke", "geldverkehr", "privatentnahme");
+    // arbeitszimmer ist seit #2391 eine eigene Kategorie mit `nicht: direkt`: Die Jahrespauschale wird gebucht, nicht
+    // die einzelne Zahlung, deshalb gehört sie hierher wie Anlage und Hardware
+    const bisher = ohne(
+      "anlage",
+      "hardware",
+      "einfuhrumsatzsteuer",
+      "bewirtung",
+      "geschenke",
+      "geschenkeNichtAbziehbar",
+      "geldverkehr",
+      "privatentnahme",
+      "arbeitszimmer",
+    );
     expect(kategorienMit("direkt")).toEqual(bisher);
     expect(DIREKT_AUSGABE_KATEGORIEN).toEqual(bisher);
   });
 
   it("lässt dieselben Elternkategorien für eigene Konten zu wie bisher (EXCLUDED_PARENTS)", () => {
-    const bisher = ohne("anlage", "hardware", "einfuhrumsatzsteuer", "geldverkehr", "wareneinkauf", "fremdleistung", "kfzSteuer", "privatentnahme");
+    const bisher = ohne(
+      "anlage",
+      "hardware",
+      "einfuhrumsatzsteuer",
+      "geldverkehr",
+      "wareneinkauf",
+      "fremdleistung",
+      "kfzSteuer",
+      "privatentnahme",
+      "geschenkeNichtAbziehbar",
+      "arbeitszimmer",
+    );
     expect(kategorienMit("eigenesKonto")).toEqual(bisher);
     for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
       expect(ownAccountParents(kontenrahmen).every((k) => bisher.includes(k))).toBe(true);
     }
   });
 
-  it("bietet für Dauerbelege alle Kategorien außer dem Anlagegut an wie bisher", () => {
-    expect(kategorienMit("dauerbeleg")).toEqual(ohne("anlage", "privatentnahme"));
+  it("bietet für Dauerbelege alle Kategorien außer dem Anlagegut an wie bisher, nicht abziehbare Geschenke auch nicht (#2474)", () => {
+    expect(kategorienMit("dauerbeleg")).toEqual(ohne("anlage", "privatentnahme", "geschenkeNichtAbziehbar"));
   });
 
   it("kennt für eine unbekannte Kategorie keine Eigenschaft", () => {

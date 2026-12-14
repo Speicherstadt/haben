@@ -78,6 +78,7 @@ const envSchema = z
     ERIC_HOME: z.string().optional(),
     /** Commit, aus dem das Image gebaut ist; setzt das Containerfile aus dem gleichnamigen Build-Argument */
     HABEN_COMMIT: z.string().optional(),
+    HABEN_CSP: z.enum(["report-only", "enforce"]).default("report-only"),
     /** Ab welcher Stufe der Serverprozess schreibt (#1860); debug meldet jeden Lauf der Hintergrundjobs mit Dauer */
     HABEN_LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
     /** text: lesbare Zeilen, wie bisher mit console.*; json: ein Objekt je Zeile mit time, level, component und msg (#1860) */
@@ -90,6 +91,8 @@ const envSchema = z
     PDF_WORKER_PATH: z.string().optional(),
     /** Befehl für den ERiC-Worker statt der eigenen Laufzeit, z. B. ein Skript, das ihn unter QEMU als x86_64 startet (arm64) */
     ERIC_WORKER_COMMAND: z.string().optional(),
+    /** Ohne ERiC: So lange braucht der simulierte Client für jede Antwort, etwa um im E2E-Test ein langsames ERiC nachzustellen */
+    ELSTER_SIMULIERT_DAUER_MS: z.coerce.number().int().min(0).max(600_000).optional(),
     /** Ziel für ERiC, das Haben selbst herunterlädt; gilt, wenn ERIC_HOME nicht gesetzt ist. Im Image ein Volume */
     ERIC_DIR: z.string().default("data/eric"),
     /** Andere Download-Adresse für ERiC, nur zum Testen */

@@ -267,6 +267,8 @@ Nur das alte Image ohne das alte Backup reicht nicht: Die alte Version startet d
 
 ## Updates
 
+**Dauerbelege aus Versionen vor 0.17.0:** Ist an einer Vorlage noch ein Privatanteil in Prozent gespeichert, starte Haben einmal mit Version 0.17.0 oder 0.18.0 (Version fest eintragen wie unter [Update zurücknehmen](#update-zurücknehmen)). Beim Start stellt diese Version den Privatanteil auf eine Entnahmezeile um. Danach kannst du auf die aktuelle Version aktualisieren. Das gilt auch beim Einspielen eines Backups aus der Zeit vor 0.17.0.
+
 Welche Version die neueste ist, zeigt **Einstellungen › Prüfung und Betrieb › Version**. Vor jedem Update ein Backup machen; nur damit lässt sich das Update zurücknehmen, siehe [Update zurücknehmen](#update-zurücknehmen). Die Migrationen laufen beim Start der App; schlägt eine fehl, startet sie nicht, und der Grund steht im Log. Mit Compose:
 
 ```sh
@@ -310,7 +312,7 @@ podman exec haben-db rm -rf /var/lib/postgresql/data/16     # Quadlets
 
 Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder.
 
-Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
+Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:19` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
 
 ### Update auf das Journal
 

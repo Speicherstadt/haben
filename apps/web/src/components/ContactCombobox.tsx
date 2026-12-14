@@ -17,6 +17,7 @@ export interface ContactChoice {
   isCustomer: boolean;
   isSupplier: boolean;
   ustId: string;
+  language?: "de" | "en" | undefined;
   /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“; null = nie */
   lastUsed: string | null;
 }
@@ -28,6 +29,7 @@ export const savedAsChoice = (saved: SavedContact): ContactChoice => ({
   ort: saved.ort ?? "",
   nummer: null,
   ustId: saved.ustId ?? "",
+  language: saved.language,
   isCustomer: saved.isCustomer ?? true,
   isSupplier: saved.isSupplier ?? false,
   lastUsed: new Date().toISOString(),
@@ -47,6 +49,7 @@ export function replaceContactChoice(list: readonly ContactChoice[], saved: Save
           name: saved.name,
           ort: saved.ort ?? "",
           ustId: saved.ustId ?? "",
+          language: saved.language ?? c.language,
           nummer: (rolle === "kunde" ? saved.kundennummer : saved.lieferantennummer) || null,
           isCustomer: saved.isCustomer ?? c.isCustomer,
           isSupplier: saved.isSupplier ?? c.isSupplier,
@@ -123,6 +126,7 @@ export function ContactCombobox({
   freitext,
   icons = [],
   onContactSaved,
+  storedName,
   ...control
 }: FieldControlProps & {
   contacts: ContactChoice[];
@@ -140,6 +144,11 @@ export function ContactCombobox({
   icons?: ReactNode[];
   /** Ein Kontakt wurde über den Stift geändert; für Formulare, die ihre Kontakte selbst halten (`replaceContactChoice`) */
   onContactSaved?: (saved: SavedContact) => void;
+  /**
+   * Name des gewählten Kontakts, wie ihn der Beleg gespeichert hat: steht im Feld, wenn der Kontakt nicht (mehr) in der
+   * Auswahl ist, etwa archiviert; ohne Stift und ohne ihn erneut anzubieten
+   */
+  storedName?: string;
 }) {
   const text = ROLE_TEXT[rolle];
   /** Was gerade getippt ist; null = es steht der gewählte Kontakt im Feld */
@@ -203,7 +212,7 @@ export function ContactCombobox({
         {...control}
         commitOnTab
         freeText={Boolean(freitext)}
-        value={freitext ? freitext.value : (query ?? (chosen ? contactText(chosen) : ""))}
+        value={freitext ? freitext.value : (query ?? (chosen ? contactText(chosen) : contactId ? (storedName ?? "") : ""))}
         onInput={(input) => {
           // Wer tippt, will den Kontakt nicht mehr bearbeiten: ein noch ladender Dialog öffnet nicht mehr
           setEditing(null);

@@ -2,7 +2,7 @@ import { ACCOUNTS, ASSET_ACCOUNTS, datevFormelKonto, istEuerEinnahme, zahlungsSt
 import { and, eq, gte, inArray, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { imEuerJahr } from "./euer-jahreswechsel.ts";
-import { buchungen, offenerPosten, type Buchung } from "./euer-journal-buchungen.ts";
+import { buchungen, offenerPosten, ohneVorgetrageneUst, type Buchung } from "./euer-journal-buchungen.ts";
 import { belegNebenbuecher, belegTeilzahlung, type BelegNebenbuch } from "./euer-journal-nebenbuch.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 
@@ -88,7 +88,8 @@ function offenerAnteil(
         const wirkung = belegTeilzahlung(Number(stichtag.slice(0, 4)), p.beleg!, -betrag, undefined, id);
         const ausgabe =
           (Object.entries(wirkung.zeilen) as [EuerLineKey, Cents | undefined][]).reduce((x, [key, v]) => x + (istEuerEinnahme(key) ? -(v ?? 0) : (v ?? 0)), 0) +
-          wirkung.bewirtungNichtAbziehbar;
+          wirkung.bewirtungNichtAbziehbar +
+          wirkung.geschenkeNichtAbziehbar;
         return s + (-betrag - ausgabe);
       }, 0);
     } else {
@@ -136,7 +137,7 @@ export async function gewinnNachDatevFormel(year: number, nichtAbziehbar: Cents,
         ).map((r) => r.id),
   );
   let formel = 0;
-  for (const b of jahr) for (const z of b.zeilen) if (zaehlt(b, z.account, anlagen)) formel -= z.debit - z.credit;
+  for (const b of jahr) for (const z of ohneVorgetrageneUst(b)) if (zaehlt(b, z.account, anlagen)) formel -= z.debit - z.credit;
 
   // Offene Posten mit Zeilen außerhalb der Formel
   const ursprung = aufZiel.filter((b) => b.zeilen.some((z) => !zaehlt(b, z.account, anlagen)));

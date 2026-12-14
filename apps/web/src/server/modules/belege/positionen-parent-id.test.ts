@@ -1,6 +1,6 @@
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, siegelDokument, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Verweis eines Privatanteils auf seine Ausgangsposition (#1975, document_splits.parent_id): Die Belegansicht zeigt
@@ -122,14 +122,13 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
       expect(await problems(id)).toEqual([]);
 
       // Das Siegel deckt den Verweis ab: an den Triggern vorbei geleert, meldet die Prüfung den Beleg
-      const [siegel] = await sql<{ columns: Record<string, string[]> }[]>`select columns from seals where row_id = ${id} and table_name = 'documents'`;
-      expect(siegel!.columns.document_splits).toContain("parent_id");
+      expect((await siegelDokument(sql, "documents", id))!.document_splits[0]).toHaveProperty("parent_id");
       await sql
         .begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
           await tx`update document_splits set parent_id = null where id = ${privat!.id}`;
           await tx`set local session_replication_role = origin`;
-          expect(await problems(id, tx)).toEqual([{ tabelle: "documents", befund: "Inhalt passt nicht zum Siegel" }]);
+          expect(await problems(id, tx)).toEqual([{ tabelle: "documents", befund: "Tabellen weichen vom Dokument ab" }]);
           throw new Error("rollback");
         })
         .catch((error: Error) => {
@@ -264,19 +263,18 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Verweis auf seine Position (
     });
   });
 
-  it("Dauerbeleg aus der Zeit vor den Positionen mit Privatanteil: nach der Umstellung legt der Lauf den Anteil mit Verweis auf seine Position an", async () => {
+  it("Dauerbeleg mit Privatanteil: der Lauf legt den Anteil mit Verweis auf seine Position an", async () => {
     await reset("SKR04");
-    // Vorlagen tragen den Privatanteil in Prozent nur noch aus der Zeit vor den Positionen (#2088); neu wird er nicht eingegeben
     const [vorlage] = await sql<{ id: string }[]>`insert into recurring_documents
-        (name, supplier_name, reference, category, payment, private_share, amounts, tax_shown, kleinbetrag, recurrence, anchor_day,
+        (name, supplier_name, reference, payment, amounts, tax_shown, kleinbetrag, recurrence, anchor_day,
          start_date, next_date, end_date, due_days, sha256, filename, mime_type, size)
-      values ('Mobilfunk', 'Telekom Deutschland GmbH', 'MF-1', 'telefon', 'bank', 25,
-              ${JSON.stringify([{ taxRate: 1900, net: 4_000, tax: 760 }])}::jsonb, true, false, 'P1M', 30, '2026-09-30', '2026-09-30', null,
+      values ('Mobilfunk', 'Telekom Deutschland GmbH', 'MF-1', 'bank',
+              ${JSON.stringify([
+                { key: "a", category: "telefon", taxRate: 1900, net: 3000, tax: 570 },
+                { parentKey: "a", category: "privatentnahme", taxRate: 1900, net: 1000, tax: 190 },
+              ])}::jsonb, true, false, 'P1M', 30, '2026-09-30', '2026-09-30', null,
               3, ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)
       returning id`;
-    // Die Datenmigration beim Start macht daraus eine Entnahmezeile mit Verweis (dauerbelege-positionen.ts)
-    const { dauerbelegeAufPositionen } = await import("../../db/dauerbelege-positionen.ts");
-    expect(await dauerbelegeAufPositionen(sql)).toBe(1);
     expect(await lauf.runDueDauerbelege("2026-09-30")).toEqual({ created: 1, errors: [] });
     const [doc] = await sql<{ id: string }[]>`select id from documents where recurring_document_id = ${vorlage!.id}`;
     expect((await positionen.loadPositionen(doc!.id)).map(({ category, net, tax, parentId }) => [category, net, tax, parentId])).toEqual([

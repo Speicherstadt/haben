@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aenderePositionen, neuePositionenWieVorige, ohneNullProzent, positionenFuerSpeichern, wechsleBasis } from "./-beleg-positionen.ts";
+import { aenderePositionen, ohneNullProzent, positionenFuerSpeichern, wechsleBasis } from "./-beleg-positionen.ts";
+import { neuePositionenWieVorige } from "./-beleg-positionen-vorige.ts";
 import { positionenAusDetail } from "./-beleg-laden.ts";
 import { entnahme, neuerAnteil, privatBetragFehler, prozentAnzeige } from "./-beleg-privatanteil.ts";
 
@@ -75,6 +76,20 @@ describe("Netto und Fremdwährung", () => {
     { ...telefon, net: 1_680, tax: 319 },
     { ...telefon, category: "privatentnahme", description: "", net: 1_260, tax: 240, parentId: 1 },
   ];
+
+  it("50 % von 20,24 USD brutto bleiben beim Neuöffnen 10,12 USD", () => {
+    const [position, privat] = positionenAusDetail(
+      [
+        { ...telefon, originalNet: 851 },
+        { ...telefon, originalNet: 850, category: "privatentnahme", parentId: 1 },
+      ],
+      [{ taxRate: 1900, net: 1701, tax: 323, originalNet: 1701, originalTax: 323 }],
+      true,
+      "brutto",
+    );
+    expect(privat!.prozent).toBe("50");
+    expect(entnahme(position!, privat!, "brutto")).toEqual({ net: 850, tax: 162 });
+  });
 
   it("netto geöffnet steht das Netto der Entnahme im Feld (12,60 statt 15,00)", () => {
     const geladen = positionenAusDetail(gespeichert15, [], false, "netto");

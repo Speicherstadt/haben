@@ -71,6 +71,12 @@ describe("positionenAusSaetzen (#1975)", () => {
     ]);
   });
 
+  it("bewahrt den nach B2 abgespaltenen Privatanteil laut Beleg bis zum Kurs (#2470)", () => {
+    const positionen = positionenAusSaetzen("telefon", 40, [{ taxRate: 1900, net: 0, tax: 0, originalNet: 58, originalTax: 11 }]);
+    // 40 % von 69 Cent brutto sind 28 Cent, von 11 Cent Steuer 4 Cent. Privat bleiben 24 Cent netto.
+    expect(positionen.map((p) => p.originalNet)).toEqual([34, 24]);
+  });
+
   it("lässt jede Entnahme auf die Position ihres Satzes verweisen, auch wenn ein Satz keine hat (Dauerbelege, #1975)", () => {
     const positionen = positionenAusSaetzen("telefon", 25, [
       { taxRate: 1900, net: 1000, tax: 190 },

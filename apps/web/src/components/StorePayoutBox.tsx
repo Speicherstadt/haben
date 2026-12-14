@@ -1,3 +1,4 @@
+import { useGbrPartnerFeld } from "./GbrPartnerSelect.tsx";
 import { formatEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -15,12 +16,14 @@ type StorePayoutView = NonNullable<NonNullable<Awaited<ReturnType<typeof getBank
  */
 export function StorePayoutBox({
   view,
+  partners,
   amount,
   transactionId,
   busy,
   run,
 }: {
   view: StorePayoutView;
+  partners: Awaited<ReturnType<typeof getBankOverview>>["gbrPartners"];
   amount: number;
   transactionId: string;
   busy: boolean;
@@ -28,6 +31,7 @@ export function StorePayoutBox({
 }) {
   const takeOver = useServerFn(takeOverStorePayoutFn);
   const [auswahl, setAuswahl] = useState<Auswahl | null>(null);
+  const partner = useGbrPartnerFeld(partners);
   const chosen = auswahlFuer(view.months, auswahl);
   const sum = view.months.filter((m) => chosen.has(m.id)).reduce((s, m) => s + m.amount, 0);
   const difference = amount - sum;
@@ -54,7 +58,16 @@ export function StorePayoutBox({
       <div className="section-label" id="store-payout-heading">
         Auszahlung von {view.label}
       </div>
-      <div className="match-card">
+      <form
+        ref={partner.form}
+        noValidate
+        className="match-card"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!partner.check()) return;
+          run(() => takeOver({ data: { transactionId, monthIds: [...chosen], partnerNumber: partner.partnerNumber } }));
+        }}
+      >
         <p className="small muted" style={{ margin: 0 }}>
           Welche Monate bezahlt dieser Eingang? Haben legt die Auszahlung in {view.accountName} an und bucht{" "}
           {view.privat ? "den Eingang auf dem Privatkonto als Privatentnahme, im Konto des Stores den Geldtransit" : "beide Seiten als Geldtransit"}
@@ -85,17 +98,13 @@ export function StorePayoutBox({
             </>
           )}
         </p>
+        {partner.feld}
         <div className="actions">
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={busy || chosen.size === 0 || (view.store === "googleplay" && difference !== 0)}
-            onClick={() => run(() => takeOver({ data: { transactionId, monthIds: [...chosen] } }))}
-          >
+          <button type="submit" className="btn btn-sm btn-primary" disabled={busy || chosen.size === 0 || (view.store === "googleplay" && difference !== 0)}>
             Als Auszahlung buchen
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

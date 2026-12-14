@@ -103,7 +103,11 @@ describe("Entnahme in der EÜR (Anleitung EÜR 2025, Zeilen 17 und 19)", () => {
 describe("Zeile 19 in der EÜR aus dem Anlagenverzeichnis", () => {
   it("vor dem Buchen: Entnahmewert in Zeile 19 hinter den steuerfreien Einnahmen, Umsatzsteuer darauf als Wertabgabe", () => {
     const leer = { einnahmen: Array(12).fill(0), ausgaben: Array(12).fill(0) };
-    const euer = euerErgebnis(2026, new Map(), leer, 0, 0, undefined, { privateKfz: 0, ustEntnahmen: 22_800, anlagenabgang: 120_000 });
+    const euer = euerErgebnis(2026, new Map(), leer, { bewirtungNichtAbziehbar: 0, geschenkeNichtAbziehbar: 0, gewerbesteuerNichtAbziehbar: 0 }, undefined, {
+      privateKfz: 0,
+      ustEntnahmen: 22_800,
+      anlagenabgang: 120_000,
+    });
     expect(euer.einnahmen.map((l) => l.key)).toEqual([
       "einnahmenSteuerpflichtig",
       "einnahmenSteuerfrei",

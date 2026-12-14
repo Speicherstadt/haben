@@ -60,7 +60,7 @@ export function Person({ w, set, feld, error }: AbschnittProps) {
         <Field label="PLZ">{(control) => <input {...control} {...feld("plz")} inputMode="numeric" maxLength={10} autoComplete="off" />}</Field>
         <Field label="Ort">{(control) => <input {...control} {...feld("ort")} maxLength={100} autoComplete="off" />}</Field>
         <Field label="Geburtsdatum" error={error("geburtsdatum")}>
-          {(control) => <input {...control} type="date" value={w.geburtsdatum} onChange={(e) => set("geburtsdatum", e.target.value)} required />}
+          {(control) => <DatumFeld {...control} value={w.geburtsdatum} onChange={(wert) => set("geburtsdatum", wert)} required />}
         </Field>
       </div>
       <Field label="IBAN für die Auszahlung" error={error("iban")}>
@@ -99,7 +99,7 @@ export function Beschaeftigung({ w, set, text, error, arten }: AbschnittProps & 
           {(control) => <input {...control} {...text("monatsgehalt")} inputMode="decimal" placeholder="0,00" required />}
         </Field>
         <Field label="Eintritt" error={error("eintritt")}>
-          {(control) => <input {...control} type="date" value={w.eintritt} onChange={(e) => set("eintritt", e.target.value)} required />}
+          {(control) => <DatumFeld {...control} value={w.eintritt} onChange={(wert) => set("eintritt", wert)} required />}
         </Field>
         <Field label="Austritt (optional)" error={error("austritt")}>
           {(control) => <DatumFeld {...control} value={w.austritt ?? ""} onChange={(wert) => set("austritt", wert || null)} />}

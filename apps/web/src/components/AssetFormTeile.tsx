@@ -15,6 +15,7 @@ import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { AssetErrorKey, AssetState } from "./asset-form-lesen.ts";
+import { FieldGroup } from "./FieldGroup.tsx";
 
 /* Abschnitte des Formulars für eine Anlage (AssetForm.tsx) */
 
@@ -60,9 +61,7 @@ export function AssetBasics({
           )}
         </Field>
         <Field label="Anschaffungsdatum" error={error("acquisitionDate")}>
-          {(control) => (
-            <input {...control} type="date" value={v.acquisitionDate} onChange={(e) => set({ acquisitionDate: e.target.value })} disabled={locked} required />
-          )}
+          {(control) => <DatumFeld {...control} value={v.acquisitionDate} onChange={(wert) => set({ acquisitionDate: wert })} disabled={locked} required />}
         </Field>
       </div>
       <Field label="Anschaffungskosten netto (€)" error={error("cost")}>
@@ -78,9 +77,7 @@ export function AssetOpening({ v, set, locked, error }: TeilProps & { locked: bo
     <>
       <div className="form-row cols-2">
         <Field label="Erster Tag in Haben" describedBy="opening-hint" error={error("openingDate")}>
-          {(control) => (
-            <input {...control} type="date" value={v.openingDate} onChange={(e) => set({ openingDate: e.target.value })} disabled={locked} required />
-          )}
+          {(control) => <DatumFeld {...control} value={v.openingDate} onChange={(wert) => set({ openingDate: wert })} disabled={locked} required />}
         </Field>
         <Field label="Restbuchwert zum Vortag (€)" describedBy="opening-hint" error={error("opening")}>
           {(control) => (
@@ -113,8 +110,7 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
           </Field>
         </div>
         {kindShown && (
-          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-            <legend>Art des Abgangs</legend>
+          <FieldGroup label="Art des Abgangs">
             <label className="checkbox">
               <input type="radio" name="disposal-kind" checked={v.disposalKind === "abgang"} onChange={() => set({ disposalKind: "abgang" })} />
               Verkauf oder Verschrottung
@@ -123,7 +119,7 @@ export function AssetDisposal({ v, set, error, locked, withdrawalAvailable }: Te
               <input type="radio" name="disposal-kind" checked={v.disposalKind === "entnahme"} onChange={() => set({ disposalKind: "entnahme" })} />
               Entnahme ins Privatvermögen
             </label>
-          </fieldset>
+          </FieldGroup>
         )}
         {entnahme && (
           <>
@@ -174,7 +170,7 @@ export function AssetPrivateUse({
   error,
 }: TeilProps & { locked: boolean; suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
   return (
-    <fieldset className="stack" style={{ gridColumn: "1 / -1", border: 0, padding: 0, margin: 0, gap: 12 }} disabled={locked}>
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
       <label className="checkbox">
         <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} />
         Auch privat genutzt (Listenpreismethode, ohne Fahrtenbuch)
