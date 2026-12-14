@@ -29,7 +29,7 @@ Was festgeschrieben ist, lässt sich nicht mehr ändern oder löschen, auch nich
 | Angebote | Nach dem Festschreiben nur noch Antwort des Kunden und Verweis auf die Rechnung änderbar |
 | Nummernkreise | Der Zähler kann nicht sinken |
 | Anlagen | Sobald AfA oder Eröffnung gebucht ist, sind die Grundlagen der Abschreibung fest; Abgang, Sonder-AfA und Wechsel zur linearen AfA gehen nur in ein noch nicht gebuchtes Jahr |
-| Gemietete und geleaste Fahrzeuge | Nach der ersten Buchung der Privatnutzung sind Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn fest; das Ende geht nur in ein noch nicht gebuchtes Jahr ([Anlagen](anlagen.md#gemietete-und-geleaste-fahrzeuge)) |
+| Gemietete und geleaste Fahrzeuge | Nach der ersten Buchung der Privatnutzung sind Listenpreis, Antrieb, Satz, Umsatzsteuer, Beginn und „In Haben ab“ fest; das Ende geht nur in ein noch nicht gebuchtes Jahr ([Anlagen](anlagen.md#gemietete-und-geleaste-fahrzeuge)) |
 | Zuordnungen im Bankabgleich | Vorzeichen wie der Umsatz, zusammen nicht mehr als der Umsatz |
 | Firmendaten | Kontenrahmen, Versteuerung und das Einschalten von § 19 UStG sind gesperrt, sobald im laufenden Jahr gebucht ist; die Rechtsform ab der ersten Buchung, ausgenommen der [Registerstatus eines Einzelunternehmens](einrichtung.md#eingetragene-kaufleute-ek); bei GmbH und UG der Kontenrahmen ab der ersten Buchung |
 

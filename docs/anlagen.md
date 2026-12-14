@@ -304,16 +304,16 @@ Die Listenpreismethode gilt auch für ein Fahrzeug, das du mietest oder least un
 
 | Feld | Bedeutung |
 |---|---|
-| Leasing ab | Erster Tag der Nutzung, auch bei Miete (Ausnahme unten). Danach richtet sich der Vorschlag für den Satz: Bei Leasing zählt der Beginn, nicht die Erstzulassung (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 21). |
+| Leasing ab | Erster Tag der Nutzung, auch bei Miete. Danach richtet sich der Vorschlag für den Satz: Bei Leasing zählt der Beginn, nicht die Erstzulassung (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 21). |
 | Leasing bis | Leer, solange du es nutzt |
+| In Haben ab | Leer, wenn Haben ab **Leasing ab** rechnen soll. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher selbst als [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) gebucht: der Monatserste, ab dem Haben rechnet. Ohne das Feld verlangt **AfA … buchen** die Jahre davor, und von Hand Gebuchtes zählt doppelt. Der Satz bleibt nach **Leasing ab**. |
 | Bruttolistenpreis, Antrieb, Satz je Monat | Wie beim [Firmenwagen](#private-nutzung-von-firmenwagen) |
-| Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst (UStAE 15.23 Abs. 7 Satz 4). Teilst du sie nach der Nutzung auf, fällt keine Umsatzsteuer an: dann aus (Satz 3). |
+| Umsatzsteuer auf die Privatnutzung | An, wenn du die Vorsteuer aus Raten und laufenden Kosten voll ziehst (UStAE 15.23 Abs. 7 Satz 4). Teilst du sie nach der Nutzung auf, fällt keine Umsatzsteuer an: dann aus (Satz 3). Als Kleinunternehmer gilt die Wahl für Monate mit Regelbesteuerung. |
 
 - **Rechnung:** Entnahme, Umsatzsteuer, Kz 81, EÜR und [BWA](bwa.md#abschreibungen) wie beim Firmenwagen. Der erste und der letzte Monat zählen voll.
-- **Als Kleinunternehmer** rechnet Haben ohne Umsatzsteuer: Ohne Vorsteuer aus den Raten ist die Privatnutzung nicht steuerbar (UStAE 3.4 Abs. 2 Satz 1); anders als beim gekauften Firmenwagen trägst du nichts in Kz 48 ein.
+- **Als Kleinunternehmer** rechnet Haben ohne Umsatzsteuer: Ohne Vorsteuer aus den Raten ist die Privatnutzung nicht steuerbar (UStAE 3.4 Abs. 2 Satz 1); anders als beim gekauften Firmenwagen trägst du nichts in Kz 48 ein. Ab dem Wechsel zur Regelbesteuerung gilt die Wahl **Umsatzsteuer auf die Privatnutzung**.
 - **Buchung:** mit **AfA … buchen**; steht im Jahr keine AfA an, heißt der Knopf **Privatnutzung … buchen**. Gebucht wird je Monat zum Monatsende wie beim Firmenwagen.
-- **Nach der ersten Buchung** stehen Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn fest; **Leasing bis** lässt sich nur noch in ein Jahr legen, das nicht gebucht ist. Löschen geht nur ohne Buchung.
-- **Schon vorher genutzt oder gebucht:** Läuft das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher selbst als [freie Buchung](buchhaltung.md#manuelle-und-freie-buchungen) gebucht, trag als **Leasing ab** den ersten Monat ein, den Haben rechnen soll, und wähl den **Satz je Monat** nach dem tatsächlichen Beginn. Sonst verlangt **AfA … buchen** die Jahre davor, und von Hand Gebuchtes zählt doppelt.
+- **Nach der ersten Buchung** stehen Listenpreis, Antrieb, Satz, Umsatzsteuer, Beginn und **In Haben ab** fest; **Leasing bis** lässt sich nur noch in ein Jahr legen, das nicht gebucht ist. Löschen geht nur ohne Buchung.
 - **Leasingraten und laufende Kosten** buchst du weiter als Beleg (etwa „Kfz: Leasing“), ohne Privatanteil: Die Privatnutzung steckt schon in der Entnahme. Teilst du die Vorsteuer auf, trägst du an diesen Belegen den betrieblichen Anteil unter **Abziehbare Vorsteuer in %** ein ([Anteiliger Vorsteuerabzug](belege.md#anteiliger-vorsteuerabzug)).
 
 Im [Jahresexport](exporte.md#jahresexport) liegt `anlagen/fahrzeuge.csv`.

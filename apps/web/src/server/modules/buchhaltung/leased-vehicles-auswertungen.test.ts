@@ -48,6 +48,7 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge in den Auswe
     rate: 25 as const,
     vat: true,
     leaseStart: "2026-03-01",
+    openingDate: null,
     leaseEnd: null,
     note: "",
   };

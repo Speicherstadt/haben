@@ -1,6 +1,6 @@
 {
-  "id": "8b943898-8834-4f86-ba6e-741e118da41c",
-  "prevId": "cedabe50-9a8a-4bb2-8dac-0410da6475a8",
+  "id": "9cf10159-d745-46df-b190-0f0774f25a26",
+  "prevId": "0e8a8e99-6b21-4be4-9b49-290d4d2d9aa7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -14478,6 +14478,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "opening_date": {
+          "name": "opening_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "lease_end": {
           "name": "lease_end",
           "type": "date",
@@ -14523,6 +14529,10 @@
         "leased_vehicles_lease_end": {
           "name": "leased_vehicles_lease_end",
           "value": "\"leased_vehicles\".\"lease_end\" is null or \"leased_vehicles\".\"lease_end\" >= \"leased_vehicles\".\"lease_start\""
+        },
+        "leased_vehicles_opening_date": {
+          "name": "leased_vehicles_opening_date",
+          "value": "\"leased_vehicles\".\"opening_date\" is null or (\"leased_vehicles\".\"opening_date\" > \"leased_vehicles\".\"lease_start\" and extract(day from \"leased_vehicles\".\"opening_date\") = 1 and (\"leased_vehicles\".\"lease_end\" is null or \"leased_vehicles\".\"lease_end\" >= \"leased_vehicles\".\"opening_date\"))"
         }
       },
       "isRLSEnabled": false

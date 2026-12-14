@@ -22,11 +22,16 @@ export function vehiclePrivateUse(vehicle: LeasedVehicle): CarPrivateUse {
 }
 
 /**
- * Privatnutzung eines Jahres: von „Leasing ab“ bis „Leasing bis“, angefangene Monate voll; in Monaten als Kleinunternehmer
- * ohne Umsatzsteuer (§ 19 UStG). Dieselbe Rechnung wie bei einer Anlage (privateUseForYear).
+ * Privatnutzung eines Jahres: von „Leasing ab“ (oder „In Haben ab“) bis „Leasing bis“, angefangene Monate voll; in Monaten
+ * als Kleinunternehmer ohne Umsatzsteuer (§ 19 UStG). Dieselbe Rechnung wie bei einer Anlage (privateUseForYear).
  */
 export function vehicleUseForYear(vehicle: LeasedVehicle, year: number, kleinunternehmer: (month: number) => boolean = () => false) {
-  const asset = { privateUse: vehiclePrivateUse(vehicle), acquisitionDate: vehicle.leaseStart, openingDate: null, disposalDate: vehicle.leaseEnd };
+  const asset = {
+    privateUse: vehiclePrivateUse(vehicle),
+    acquisitionDate: vehicle.leaseStart,
+    openingDate: vehicle.openingDate,
+    disposalDate: vehicle.leaseEnd,
+  };
   return privateUseForYear(asset, year, kleinunternehmer)!;
 }
 
@@ -73,18 +78,21 @@ export async function getLeasedVehicle(id: string, q: Db | Tx = db) {
   return { vehicle, years, bookedYears: years.map((y) => y.year), kleinunternehmer: (await loadCompany(q)).kleinunternehmer };
 }
 
-/** Was das Formular für ein neues Fahrzeug wissen muss: als Kleinunternehmer keine Umsatzsteuer auf die Privatnutzung */
+/** Was das Formular für ein neues Fahrzeug wissen muss: als Kleinunternehmer gilt die Umsatzsteuer erst ab der Regelbesteuerung */
 export async function leasedVehicleDefaults(q: Db | Tx = db): Promise<{ kleinunternehmer: boolean }> {
   return { kleinunternehmer: (await loadCompany(q)).kleinunternehmer };
 }
 
-/** Privatnutzung als Entnahme nur im Einzelunternehmen und in der GbR; Kleinunternehmer zahlen keine Umsatzsteuer darauf */
+/**
+ * Privatnutzung als Entnahme nur im Einzelunternehmen und in der GbR. Die Wahl der Umsatzsteuer bleibt auch als
+ * Kleinunternehmer gespeichert und gilt für Monate mit Regelbesteuerung (Entscheidung von Thomas in #3143).
+ */
 async function vehicleValues(tx: Tx, input: LeasedVehicleInput) {
   const company = await loadCompany(tx);
   if (isKapitalgesellschaft(company.rechtsform)) {
     throw new LeasedVehicleUserError("Privatnutzung als Entnahme gibt es nur im Einzelunternehmen und in der GbR; in GmbH und UG ist sie Arbeitslohn.");
   }
-  return { ...input, vat: input.vat && !company.kleinunternehmer };
+  return input;
 }
 
 export async function createLeasedVehicle(actor: string, input: LeasedVehicleInput): Promise<LeasedVehicle> {
@@ -118,9 +126,11 @@ export async function updateLeasedVehicle(actor: string, id: string, input: Leas
 }
 
 function bookedValues(vehicle: LeasedVehicle, input: LeasedVehicleInput, lastBooked: number) {
-  const fixed = ["listPrice", "drive", "rate", "vat", "leaseStart"] as const;
+  const fixed = ["listPrice", "drive", "rate", "vat", "leaseStart", "openingDate"] as const;
   if (fixed.some((key) => input[key] !== vehicle[key])) {
-    throw new LeasedVehicleUserError("Für das Fahrzeug ist schon gebucht; Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn lassen sich nicht mehr ändern.");
+    throw new LeasedVehicleUserError(
+      "Für das Fahrzeug ist schon gebucht; Listenpreis, Antrieb, Satz, Umsatzsteuer, Beginn und „In Haben ab“ lassen sich nicht mehr ändern.",
+    );
   }
   if (input.leaseEnd !== vehicle.leaseEnd) {
     const changedYear = Math.min(...[input.leaseEnd, vehicle.leaseEnd].filter((d): d is string => d !== null).map((d) => Number(d.slice(0, 4))));

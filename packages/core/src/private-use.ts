@@ -84,6 +84,18 @@ export function privateUseMonths(car: { acquisitionDate: string; openingDate?: s
   });
 }
 
+/**
+ * „In Haben ab“ eines gemieteten oder geleasten Fahrzeugs (#3085): leer oder ein Monatserster nach dem Beginn des
+ * Leasings. Ab diesem Monat rechnet Haben die Privatnutzung (privateUseMonths mit openingDate); ein anderer Tag zählte
+ * seinen Monat voll mit. Leer = in Ordnung, wie in der Prüfung leased_vehicles_opening_date der Datenbank.
+ */
+export function vehicleOpeningDateIssue(openingDate: string | null, leaseStart: string): string | null {
+  if (!openingDate) return null;
+  if (!openingDate.endsWith("-01")) return "„In Haben ab“ ist ein Monatserster.";
+  if (leaseStart && openingDate <= leaseStart) return "„In Haben ab“ liegt nach „Leasing ab“; sonst lass das Feld leer.";
+  return null;
+}
+
 /** Erlöskonten der Kfz-Nutzung. Vor dem Echtbetrieb mit dem Steuerberater abgleichen. */
 export const PRIVATE_USE_ACCOUNTS = {
   SKR03: { mitUst: "8921", ohneUst: "8924" },

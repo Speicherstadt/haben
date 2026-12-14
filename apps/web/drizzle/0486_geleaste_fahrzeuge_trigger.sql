@@ -1,6 +1,6 @@
 -- Gemietete und geleaste Fahrzeuge (#3085). Nach der ersten Buchung stehen die Grundlagen der Privatnutzung fest wie bei
--- einer Anlage (haben_reject_booked_asset, 0342): Listenpreis, Antrieb, Satz, Umsatzsteuer und „Leasing ab“. Das Ende geht
--- nur in ein Jahr nach dem letzten gebuchten, und ein gebuchtes Fahrzeug bleibt.
+-- einer Anlage (haben_reject_booked_asset, 0342): Listenpreis, Antrieb, Satz, Umsatzsteuer, „Leasing ab“ und „In Haben ab“.
+-- Das Ende geht nur in ein Jahr nach dem letzten gebuchten, und ein gebuchtes Fahrzeug bleibt.
 CREATE FUNCTION haben_reject_booked_vehicle() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
@@ -14,7 +14,7 @@ BEGIN
   END IF;
   IF NEW.id IS DISTINCT FROM OLD.id OR NEW.list_price IS DISTINCT FROM OLD.list_price OR NEW.drive IS DISTINCT FROM OLD.drive
     OR NEW.rate IS DISTINCT FROM OLD.rate OR NEW.vat IS DISTINCT FROM OLD.vat OR NEW.lease_start IS DISTINCT FROM OLD.lease_start
-    OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    OR NEW.opening_date IS DISTINCT FROM OLD.opening_date OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
     RAISE EXCEPTION 'Fahrzeug % ist gebucht, die Grundlagen der Privatnutzung sind unveränderlich', OLD.id USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.lease_end IS DISTINCT FROM OLD.lease_end
@@ -74,7 +74,7 @@ CREATE TRIGGER leased_vehicle_years_seal AFTER INSERT ON leased_vehicle_years
 DO $$ BEGIN EXECUTE haben_seal_builder_sql('haben_doc_leased_vehicle_years_1', jsonb_build_object(
   'art', 'leased_vehicle_years', 'tabelle', 'leased_vehicle_years', 'zusatz', jsonb_build_object('leased_vehicles', $s$
     SELECT jsonb_build_object('list_price', v.list_price, 'drive', v.drive, 'rate', v.rate, 'vat', v.vat, 'lease_start', v.lease_start,
-             'lease_end', CASE WHEN extract(year FROM v.lease_end) <= y.year THEN v.lease_end END)
+             'opening_date', v.opening_date, 'lease_end', CASE WHEN extract(year FROM v.lease_end) <= y.year THEN v.lease_end END)
       FROM leased_vehicle_years y JOIN leased_vehicles v ON v.id = y.vehicle_id WHERE y.id = $1$s$))); END $$;
 --> statement-breakpoint
 SELECT haben_seal_format('leased_vehicle_years', 'haben_doc_leased_vehicle_years_1', haben_seal_paths('leased_vehicle_years', '{}'));

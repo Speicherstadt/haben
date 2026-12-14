@@ -784,6 +784,13 @@ test("Geleastes Fahrzeug: erfassen mit Satz nach dem Leasingbeginn, im Anlagenve
   await form.getByLabel("Leasing ab").fill(`${jahr}-07-01`);
   await expect(satz.locator("option:checked")).toHaveText("0,25 % (Vorschlag)");
   await expect(form).toContainText("Je Monat 200,00 € Entnahme, Umsatzsteuer 121,60 € auf 640,00 €");
+  // „In Haben ab“ nur als Monatserster; leer rechnet Haben ab „Leasing ab“
+  const inHaben = form.getByLabel("In Haben ab");
+  await inHaben.fill(`${jahr}-08-15`);
+  await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
+  await expect(inHaben).toBeFocused();
+  await expect(inHaben).toHaveAccessibleDescription(/ist ein Monatserster/);
+  await inHaben.fill("");
   await form.getByRole("button", { name: "Fahrzeug erfassen" }).click();
   await page.waitForURL(/\/anlagen\/fahrzeuge\/[0-9a-f-]{36}$/);
   const fahrzeug = new URL(page.url()).pathname;

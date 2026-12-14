@@ -8,7 +8,7 @@ import { leasedVehicleState, type LeasedVehicleState, type LeasedVehicleValues, 
 
 /**
  * Formular für ein gemietetes oder geleastes Fahrzeug (#3085). `locked`: Ein Jahr ist gebucht; Listenpreis, Antrieb,
- * Satz, Umsatzsteuer und Beginn stehen dann fest, das Ende geht nur noch in ein ungebuchtes Jahr.
+ * Satz, Umsatzsteuer, Beginn und „In Haben ab“ stehen dann fest, das Ende geht nur noch in ein ungebuchtes Jahr.
  */
 export function LeasedVehicleForm({
   initial,
@@ -20,7 +20,7 @@ export function LeasedVehicleForm({
 }: {
   initial: LeasedVehicleValues | null;
   locked: boolean;
-  /** Als Kleinunternehmer fällt keine Umsatzsteuer an (§ 19 UStG); der Server speichert dann ohne */
+  /** Als Kleinunternehmer fällt keine Umsatzsteuer an (§ 19 UStG); die Wahl gilt erst für Monate mit Regelbesteuerung */
   kleinunternehmer: boolean;
   submitLabel: string;
   busy: boolean;
@@ -63,6 +63,15 @@ export function LeasedVehicleForm({
               {(control) => <DatumFeld {...control} value={v.leaseEnd} onChange={(wert) => set({ leaseEnd: wert })} />}
             </Field>
           </div>
+          <div className="form-row cols-2">
+            <Field label="In Haben ab" describedBy="fahrzeug-in-haben-hinweis" error={error("openingDate")}>
+              {(control) => <DatumFeld {...control} value={v.openingDate} onChange={(wert) => set({ openingDate: wert })} disabled={locked} />}
+            </Field>
+          </div>
+          <p id="fahrzeug-in-haben-hinweis" className="field-hint">
+            Leer: ab „Leasing ab“. Lief das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher von Hand gebucht: der erste
+            Monat, den Haben rechnen soll. Der Satz bleibt nach „Leasing ab“.
+          </p>
         </section>
 
         <section className="form-section" aria-labelledby="fahrzeug-privatnutzung">
@@ -100,11 +109,19 @@ export function LeasedVehicleForm({
                 )}
               </Field>
             </div>
-            {!kleinunternehmer && (
-              <label className="checkbox">
-                <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
-                Umsatzsteuer auf die Privatnutzung (volle Vorsteuer aus Raten und laufenden Kosten)
-              </label>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={v.vat}
+                onChange={(e) => set({ vat: e.target.checked })}
+                aria-describedby={kleinunternehmer ? "fahrzeug-ust-hinweis" : undefined}
+              />
+              Umsatzsteuer auf die Privatnutzung (volle Vorsteuer aus Raten und laufenden Kosten)
+            </label>
+            {kleinunternehmer && (
+              <p id="fahrzeug-ust-hinweis" className="field-hint">
+                Gilt für Monate mit Regelbesteuerung; als Kleinunternehmer rechnet Haben ohne Umsatzsteuer.
+              </p>
             )}
           </fieldset>
           {monthly && (
@@ -116,10 +133,6 @@ export function LeasedVehicleForm({
               . Gebucht wird zum Jahresende unter Anlagen, die Umsatzsteuer kommt schon vorher in die Voranmeldung.
             </p>
           )}
-          <p className="small muted" style={{ margin: 0 }}>
-            Läuft das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher von Hand gebucht: Trag als „Leasing ab“ den ersten
-            Monat ein, den Haben rechnen soll, und wähl den Satz nach dem tatsächlichen Beginn.
-          </p>
         </section>
 
         <section className="form-section" aria-labelledby="fahrzeug-notiz">

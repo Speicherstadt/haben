@@ -44,6 +44,7 @@ export function GeleasteFahrzeuge({ fahrzeuge, jahr }: { fahrzeuge: Fahrzeug[]; 
               <div className="small">
                 ab {formatDate(f.leaseStart)}
                 {f.leaseEnd && <div className="muted">bis {formatDate(f.leaseEnd)}</div>}
+                {f.openingDate && <div className="muted">in Haben ab {formatDate(f.openingDate)}</div>}
               </div>
               <div className="num">{formatEuro(f.listPrice)}</div>
               <div className="num">{formatEuro(f.privateUseYear.withdrawal)}</div>

@@ -47,6 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     rate: 25 as const,
     vat: true,
     leaseStart: "2025-07-15",
+    openingDate: null,
     leaseEnd: null,
     note: "",
   };
@@ -210,8 +211,10 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
       .replace(/^\uFEFF/, "")
       .trim()
       .split("\r\n");
-    expect(zeilen[0]).toBe("Bezeichnung;Antrieb;Satz;Bruttolistenpreis;Umsatzsteuer;Leasing ab;Leasing bis;Monate;Entnahme;Umsatzsteuer im Jahr;Gebucht;ID");
-    expect(zeilen[1]).toMatch(/^Leasingwagen;Elektro;0,25 %;80000,00;ja;2025-07-15;;6;1200,00;729,60;nein;[0-9a-f-]{36}$/);
+    expect(zeilen[0]).toBe(
+      "Bezeichnung;Antrieb;Satz;Bruttolistenpreis;Umsatzsteuer;Leasing ab;In Haben ab;Leasing bis;Monate;Entnahme;Umsatzsteuer im Jahr;Gebucht;ID",
+    );
+    expect(zeilen[1]).toMatch(/^Leasingwagen;Elektro;0,25 %;80000,00;ja;2025-07-15;;;6;1200,00;729,60;nein;[0-9a-f-]{36}$/);
     // Gesamtumsatz (§ 19 UStG): die Bemessungsgrundlage je Monat, 6 × 640 €
     const items = (await umsatz.gesamtumsatzForYear(2025)).items.filter((i) => i.source === "privateUse");
     expect(items.map((i) => [i.occurredOn, i.net])).toEqual(
@@ -237,14 +240,56 @@ describe.skipIf(!testDatabaseUrl)("Gemietete und geleaste Fahrzeuge (Postgres)",
     expect(await stand.buchungsstand(db.db)).not.toBe(mitFahrzeug);
   }, 30_000);
 
-  it("als Kleinunternehmer ohne Umsatzsteuer", async () => {
+  it("als Kleinunternehmer ohne Umsatzsteuer; die Wahl bleibt gespeichert und gilt ab der Regelbesteuerung (Entscheidung von Thomas)", async () => {
     await reset("ist", "SKR03");
     await sql`update company set kleinunternehmer = true`;
     const wagen = await vehicles.createLeasedVehicle(actor, elektro);
-    expect(wagen.vat).toBe(false);
+    expect(wagen.vat).toBe(true);
     const [imJahr] = await vehicles.listLeasedVehicles(2025);
     expect(imJahr!.privateUseYear).toMatchObject({ withdrawal: 120_000, vat: 0 });
     expect((await figures.computeVatFigures({ year: 2025, month: 7 })).kz81).toBe(0);
+
+    await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-01-01'`;
+    const [danach] = await vehicles.listLeasedVehicles(2026);
+    expect(danach!.privateUseYear).toMatchObject({ withdrawal: 240_000, vat: 12 * 12_160 });
+    expect((await figures.computeVatFigures({ year: 2026, month: 1 })).kz81).toBe(64_000);
+    expect((await figures.computeVatFigures({ year: 2025, month: 12 })).kz81).toBe(0);
+  }, 30_000);
+
+  it("„In Haben ab“: Monate davor zählen nicht, frühere Jahre verlangt das Buchen nicht; danach fest und im Siegel (SKR03, Soll; Entscheidung von Thomas)", async () => {
+    await reset("soll", "SKR03");
+    // Seit Mai 2023 geleast, bis Ende 2024 in der bisherigen Buchhaltung; 0,5 % nach dem Beginn (2023 über 60.000 €): 400 € je Monat
+    const altvertrag = { ...elektro, leaseStart: "2023-05-15", rate: 50 as const, openingDate: "2025-01-01" };
+    const wagen = await vehicles.createLeasedVehicle(actor, altvertrag);
+    const [vorher] = await vehicles.listLeasedVehicles(2024);
+    expect(vorher!.privateUseYear).toMatchObject({ months: [], withdrawal: 0 });
+    expect(vorher!.pending).toBe(false);
+    expect((await figures.computeVatFigures({ year: 2024, month: 12 })).kz81).toBe(0);
+    const [ab] = await vehicles.listLeasedVehicles(2025);
+    expect(ab!.privateUseYear).toMatchObject({ withdrawal: 480_000, vat: 12 * 12_160 });
+    expect((await figures.computeVatFigures({ year: 2025, month: 1 })).kz81).toBe(64_000);
+
+    expect(await assets.bookDepreciation(actor, 2025, "2025-12-15")).toEqual({ booked: 0, vehicles: 1 });
+    expect(await salden()).toEqual({ "1800": 625_920, "1776": -145_920, "8921": -480_000 });
+
+    await expect(vehicles.updateLeasedVehicle(actor, wagen.id, { ...altvertrag, openingDate: "2024-01-01" })).rejects.toThrow(/schon gebucht/);
+    await expect(sql`update leased_vehicles set opening_date = '2024-01-01' where id = ${wagen.id}`).rejects.toThrow(/gebucht/);
+    // Am Trigger vorbei geändert, meldet das Siegel des gebuchten Jahres die Abweichung
+    await sql`alter table leased_vehicles disable trigger leased_vehicles_booked`;
+    await sql`update leased_vehicles set opening_date = '2025-02-01' where id = ${wagen.id}`;
+    await sql`alter table leased_vehicles enable trigger leased_vehicles_booked`;
+    expect((await sql`select tabelle from haben_integrity_problems()`).map((r) => r.tabelle)).toContain("leased_vehicle_years");
+  }, 60_000);
+
+  it("„In Haben ab“ ist ein Monatserster nach „Leasing ab“, auch in der Datenbank", async () => {
+    await reset("ist", "SKR04");
+    const wagen = await vehicles.createLeasedVehicle(actor, elektro);
+    await expect(sql`update leased_vehicles set opening_date = '2026-01-15' where id = ${wagen.id}`).rejects.toThrow(/leased_vehicles_opening_date/);
+    await expect(sql`update leased_vehicles set opening_date = '2025-07-01' where id = ${wagen.id}`).rejects.toThrow(/leased_vehicles_opening_date/);
+    await expect(sql`update leased_vehicles set opening_date = '2026-01-01', lease_end = '2025-12-31' where id = ${wagen.id}`).rejects.toThrow(
+      /leased_vehicles_opening_date/,
+    );
+    await sql`update leased_vehicles set opening_date = '2025-08-01' where id = ${wagen.id}`;
   }, 30_000);
 
   it("in GmbH und UG keine Privatnutzung als Entnahme", async () => {

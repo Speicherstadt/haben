@@ -43,6 +43,7 @@ function LeasedVehiclePage() {
           <p className="small muted" style={{ margin: 0 }}>
             {CAR_DRIVES[vehicle.drive]} · Listenpreis {formatEuro(vehicle.listPrice)} · ab {formatDate(vehicle.leaseStart)}
             {vehicle.leaseEnd ? ` bis ${formatDate(vehicle.leaseEnd)}` : ""}
+            {vehicle.openingDate ? ` · in Haben ab ${formatDate(vehicle.openingDate)}` : ""}
           </p>
           {years.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
@@ -81,7 +82,7 @@ function LeasedVehiclePage() {
             key={`angaben-${vehicle.updatedAt.toISOString()}`}
             initial={vehicle}
             locked={booked}
-            kleinunternehmer={kleinunternehmer && !vehicle.vat}
+            kleinunternehmer={kleinunternehmer}
             submitLabel="Speichern"
             busy={busy}
             onSubmit={(values) =>

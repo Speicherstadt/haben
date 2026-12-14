@@ -5408,7 +5408,7 @@ export const assetDepreciations = pgTable(
 /**
  * Gemietete und geleaste Fahrzeuge, die auch privat genutzt werden (#3085): Privatnutzung nach der Listenpreismethode wie
  * bei einem Firmenwagen im Anlagenverzeichnis, aber ohne Anlage, AfA und Anlage AVEÜR. Nach der ersten Buchung stehen
- * Listenpreis, Antrieb, Satz, Umsatzsteuer und „Leasing ab“ fest (Trigger haben_reject_booked_vehicle).
+ * Listenpreis, Antrieb, Satz, Umsatzsteuer, „Leasing ab“ und „In Haben ab“ fest (Trigger haben_reject_booked_vehicle).
  */
 export const leasedVehicles = pgTable(
   "leased_vehicles",
@@ -5419,10 +5419,15 @@ export const leasedVehicles = pgTable(
     listPrice: bigint("list_price", { mode: "number" }).$type<Cents>().notNull(),
     drive: text("drive", { enum: CAR_DRIVE_KEYS }).notNull(),
     rate: smallint("rate").$type<PrivateUseRate>().notNull(),
-    /** Umsatzsteuer auf die Privatnutzung (aus bei Kleinunternehmern oder ohne Vorsteuer aus den Raten) */
+    /** Umsatzsteuer auf die Privatnutzung (aus ohne vollen Vorsteuerabzug aus den Raten); als Kleinunternehmer erst ab der Regelbesteuerung */
     vat: boolean("vat").notNull(),
     /** Beginn des Leasings bzw. der Miete: Ab diesem Monat fällt die Privatnutzung an, er bestimmt Satz und Preisgrenze */
     leaseStart: date("lease_start", { mode: "string" }).notNull(),
+    /**
+     * „In Haben ab“: ein Monatserster nach dem Beginn, ab dem Haben die Privatnutzung rechnet, wenn sie vorher in einer
+     * anderen Buchhaltung oder von Hand gebucht wurde; leer = ab dem Beginn. Der Satz bleibt nach dem Beginn.
+     */
+    openingDate: date("opening_date", { mode: "string" }),
     /** Ende, einschließlich des Monats */
     leaseEnd: date("lease_end", { mode: "string" }),
     note: text("note").notNull().default(""),
@@ -5433,6 +5438,10 @@ export const leasedVehicles = pgTable(
     check("leased_vehicles_list_price_positive", sql`${t.listPrice} > 0`),
     check("leased_vehicles_rate", sql`${t.rate} in (100, 50, 25)`),
     check("leased_vehicles_lease_end", sql`${t.leaseEnd} is null or ${t.leaseEnd} >= ${t.leaseStart}`),
+    check(
+      "leased_vehicles_opening_date",
+      sql`${t.openingDate} is null or (${t.openingDate} > ${t.leaseStart} and extract(day from ${t.openingDate}) = 1 and (${t.leaseEnd} is null or ${t.leaseEnd} >= ${t.openingDate}))`,
+    ),
   ],
 );
 

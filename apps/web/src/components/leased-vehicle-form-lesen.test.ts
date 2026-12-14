@@ -9,6 +9,7 @@ const wagen: LeasedVehicleValues = {
   rate: 25,
   vat: true,
   leaseStart: "2025-07-15",
+  openingDate: null,
   leaseEnd: null,
   note: "",
 };
@@ -17,7 +18,7 @@ const neu = (patch: Partial<ReturnType<typeof leasedVehicleState>>) => ({ ...lea
 
 describe("readLeasedVehicle", () => {
   it("gibt die gespeicherten Werte unverändert zurück, auch einen Satz abseits des Vorschlags", () => {
-    const gespeichert = { ...wagen, rate: 100 as const, leaseEnd: "2026-06-30", note: "R-AB 123" };
+    const gespeichert = { ...wagen, rate: 100 as const, openingDate: "2026-01-01", leaseEnd: "2026-06-30", note: "R-AB 123" };
     const { values, errors, suggestion } = readLeasedVehicle(leasedVehicleState(gespeichert));
     expect(Object.values(errors).every((e) => e === null)).toBe(true);
     expect(suggestion).toBe(25);
@@ -47,6 +48,7 @@ describe("readLeasedVehicle", () => {
       name: "Trag eine Bezeichnung ein.",
       listPrice: "Trag den Bruttolistenpreis ein, etwa 45.000,00.",
       leaseStart: "Wähle den Tag, ab dem du das Fahrzeug nutzt.",
+      openingDate: null,
       leaseEnd: null,
     });
   });
@@ -56,5 +58,18 @@ describe("readLeasedVehicle", () => {
     expect(readLeasedVehicle(neu({ ...fertig, leaseEnd: "2026-02-28" })).errors.leaseEnd).toBe("Das Ende liegt vor dem Beginn.");
     expect(readLeasedVehicle(neu({ ...fertig, leaseEnd: "2026-03-01" })).values?.leaseEnd).toBe("2026-03-01");
     expect(readLeasedVehicle(neu(fertig)).values?.leaseEnd).toBeNull();
+  });
+
+  it("„In Haben ab“: leer ist null, sonst ein Monatserster nach „Leasing ab“; der Satz bleibt nach „Leasing ab“", () => {
+    // Seit Mai 2023: 80.000 € lagen über der Grenze von 60.000 € bis Ende 2023, also 0,5 %
+    const alt = { name: "Wagen", listPrice: "80.000,00", leaseStart: "2023-05-15" };
+    expect(readLeasedVehicle(neu(alt)).values?.openingDate).toBeNull();
+    const ab2025 = readLeasedVehicle(neu({ ...alt, openingDate: "2025-01-01" }));
+    expect(ab2025.values).toMatchObject({ openingDate: "2025-01-01", rate: 50 });
+    expect(readLeasedVehicle(neu({ ...alt, openingDate: "2025-01-15" })).errors.openingDate).toBe("„In Haben ab“ ist ein Monatserster.");
+    expect(readLeasedVehicle(neu({ ...alt, openingDate: "2023-05-01" })).errors.openingDate).toBe(
+      "„In Haben ab“ liegt nach „Leasing ab“; sonst lass das Feld leer.",
+    );
+    expect(readLeasedVehicle(neu({ ...alt, openingDate: "2025-01-01", leaseEnd: "2024-12-31" })).errors.leaseEnd).toBe("Das Ende liegt vor „In Haben ab“.");
   });
 });

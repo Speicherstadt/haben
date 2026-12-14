@@ -7,6 +7,7 @@ import {
   type PrivateUseRate,
   privateUseMonth,
   suggestedPrivateUseRate,
+  vehicleOpeningDateIssue,
 } from "@haben/core";
 
 /*
@@ -22,14 +23,20 @@ export interface LeasedVehicleValues {
   rate: PrivateUseRate;
   vat: boolean;
   leaseStart: string;
+  openingDate: string | null;
   leaseEnd: string | null;
   note: string;
 }
 
-/** Bearbeitbarer Stand; der Listenpreis als getippter Text */
-export type LeasedVehicleState = Omit<LeasedVehicleValues, "listPrice" | "leaseEnd"> & { listPrice: string; leaseEnd: string; rateTouched: boolean };
+/** Bearbeitbarer Stand; der Listenpreis als getippter Text, leere Tage als "" */
+export type LeasedVehicleState = Omit<LeasedVehicleValues, "listPrice" | "openingDate" | "leaseEnd"> & {
+  listPrice: string;
+  openingDate: string;
+  leaseEnd: string;
+  rateTouched: boolean;
+};
 
-export type LeasedVehicleErrorKey = "name" | "listPrice" | "leaseStart" | "leaseEnd";
+export type LeasedVehicleErrorKey = "name" | "listPrice" | "leaseStart" | "openingDate" | "leaseEnd";
 
 export function leasedVehicleState(initial: LeasedVehicleValues | null): LeasedVehicleState {
   return {
@@ -41,6 +48,7 @@ export function leasedVehicleState(initial: LeasedVehicleValues | null): LeasedV
     rateTouched: initial !== null,
     vat: initial?.vat ?? true,
     leaseStart: initial?.leaseStart ?? "",
+    openingDate: initial?.openingDate ?? "",
     leaseEnd: initial?.leaseEnd ?? "",
     note: initial?.note ?? "",
   };
@@ -57,7 +65,8 @@ export function readLeasedVehicle(v: LeasedVehicleState) {
     name: v.name.trim() === "" ? "Trag eine Bezeichnung ein." : null,
     listPrice: use ? null : amountError("den Bruttolistenpreis", 4_500_000),
     leaseStart: v.leaseStart ? null : "Wähle den Tag, ab dem du das Fahrzeug nutzt.",
-    leaseEnd: v.leaseEnd && v.leaseStart && v.leaseEnd < v.leaseStart ? "Das Ende liegt vor dem Beginn." : null,
+    openingDate: vehicleOpeningDateIssue(v.openingDate || null, v.leaseStart),
+    leaseEnd: leaseEndIssue(v),
   };
   const valid = Object.values(errors).every((e) => e === null);
   const values: LeasedVehicleValues | null =
@@ -69,9 +78,18 @@ export function readLeasedVehicle(v: LeasedVehicleState) {
           rate,
           vat: v.vat,
           leaseStart: v.leaseStart,
+          openingDate: v.openingDate || null,
           leaseEnd: v.leaseEnd || null,
           note: v.note,
         }
       : null;
   return { suggestion, rate, monthly: use ? privateUseMonth(use) : null, errors, values };
+}
+
+/** Das Ende liegt nicht vor dem Beginn und nicht vor „In Haben ab“ (wie leasedVehicleInputSchema) */
+function leaseEndIssue(v: LeasedVehicleState): string | null {
+  if (!v.leaseEnd) return null;
+  if (v.leaseStart && v.leaseEnd < v.leaseStart) return "Das Ende liegt vor dem Beginn.";
+  if (v.openingDate && v.leaseEnd < v.openingDate) return "Das Ende liegt vor „In Haben ab“.";
+  return null;
 }
