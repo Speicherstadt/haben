@@ -139,7 +139,8 @@ export function InvoiceVariantFields({ editor }: { editor: InvoiceEditorModel })
             />
             Teilleistung bereits erbracht
           </label>
-          <span id="invoice-advance-hint" className="field-hint">
+          {/* Wechselt mit dem Kästchen; als Live-Region hört man die Folge gleich (#3156) */}
+          <span id="invoice-advance-hint" className="field-hint" aria-live="polite">
             {advanceType === "teilleistung"
               ? TAX_TREATMENTS[taxTreatment].vatPayable
                 ? "Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung."

@@ -858,8 +858,13 @@ test("Rechnungsart: Der Hinweis erscheint nur bei Abschlags- und Schlussrechnung
   await expect(teilleistung).toHaveAccessibleDescription(
     "Umsatzsteuer entsteht bei Zahlungseingang; bei Soll-Versteuerung spätestens mit der Schlussleistung.",
   );
+  // Der Hinweis wechselt mit dem Kästchen im selben Knoten, einer Live-Region (#3156)
+  const folge = page.locator("#invoice-advance-hint");
+  await expect(folge).toHaveAttribute("aria-live", "polite");
+  await folge.evaluate((el) => el.setAttribute("data-e2e-vorher", ""));
   await teilleistung.check();
   await expect(teilleistung).toHaveAccessibleDescription("Bei Soll-Versteuerung entsteht die Umsatzsteuer mit der Teilleistung.");
+  await expect(folge).toHaveAttribute("data-e2e-vorher", "");
   await pickOption(art, "Schlussrechnung");
   await expect(teilleistung).toBeHidden();
   await expect(art).toHaveAccessibleDescription(/^Über die gesamte Leistung/);

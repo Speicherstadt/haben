@@ -8,13 +8,13 @@ const render = (country: string | undefined, postalCode: string | undefined) =>
 
 describe("VatTerritoryHint", () => {
   it("steht ohne Sondergebiet leer da, damit der Screenreader den Hinweis ansagt, sobald er erscheint (#3156)", () => {
-    expect(render("ES", "28001")).toMatch(/^<p id="gebiet" class="field-hint" aria-live="polite"[^>]*><\/p>$/);
-    expect(render(undefined, undefined)).toMatch(/^<p id="gebiet" class="field-hint" aria-live="polite"[^>]*><\/p>$/);
+    expect(render("ES", "28001")).toMatch(/^<div id="gebiet" class="field-hint" aria-live="polite"[^>]*><\/div>$/);
+    expect(render(undefined, undefined)).toMatch(/^<div id="gebiet" class="field-hint" aria-live="polite"[^>]*><\/div>$/);
   });
 
   it("nennt das Sondergebiet in derselben Live-Region", () => {
     expect(render("ES", "38001")).toMatch(
-      /^<p id="gebiet" class="field-hint" aria-live="polite"[^>]*>Kanarische Inseln: umsatzsteuerlich Drittland\. Anschrift und gewählte Umsatzsteuer-Behandlung prüfen\.<\/p>$/,
+      /^<div id="gebiet" class="field-hint" aria-live="polite"[^>]*>Kanarische Inseln: umsatzsteuerlich Drittland\. Anschrift und gewählte Umsatzsteuer-Behandlung prüfen\.<\/div>$/,
     );
   });
 });

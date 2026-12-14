@@ -266,5 +266,13 @@ test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne A
   await hinweisErscheint(hinweisPlatz(neueRechnung), () => pickOption(neueRechnung, "Festschreiben und per E-Mail senden"), /^Die E-Mail nimmt die Vorlage/, [
     neueRechnung,
   ]);
+
+  // Firmendaten: Mit Buchungen bleibt nur der Wechsel zum e.K.; was dann gilt, steht unter der Zeile, außerhalb von Field
+  await _go("/einstellungen");
+  const rechtsform = page.getByRole("form", { name: "Firmendaten" }).getByLabel("Rechtsform");
+  await expect(rechtsform).toHaveValue("einzelunternehmen");
+  const ek = page.locator("#rechtsform-ek-hint");
+  await leerOhneAbstand(ek);
+  await hinweisErscheint(ek, () => rechtsform.selectOption("ek").then(() => undefined), /^Privatkonten bleiben auch bei Bilanzierung erhalten/, [rechtsform]);
   expect(pageErrors).toEqual([]);
 });

@@ -30,13 +30,13 @@ const feld = (overrides: Partial<ComponentProps<typeof PaymentMethodField>> = {}
 describe("Hinweis zur Lastschrift im Rechnungseditor (PaymentMethodFields)", () => {
   it("steht bei Überweisung leer bereit, ohne dass die Zahlungsart auf ihn verweist", () => {
     const html = felder();
-    expect(html).toMatch(/<p id="zahlung-hint" class="field-hint" aria-live="polite"[^>]*><\/p>/);
+    expect(html).toMatch(/<div id="zahlung-hint" class="field-hint" aria-live="polite"[^>]*><\/div>/);
     expect(html).not.toContain('aria-describedby="zahlung-hint"');
   });
 
   it("füllt bei der Lastschrift denselben Platz, und Zahlungsart und Mandat verweisen darauf", () => {
     const html = felder({ method: "lastschrift" });
-    expect(html).toMatch(/<p id="zahlung-hint" class="field-hint" aria-live="polite"[^>]*>Erst den Kunden wählen\.<\/p>/);
+    expect(html).toMatch(/<div id="zahlung-hint" class="field-hint" aria-live="polite"[^>]*>Erst den Kunden wählen\.<\/div>/);
     expect(html.match(/aria-describedby="zahlung-hint"/g)).toHaveLength(2);
   });
 });

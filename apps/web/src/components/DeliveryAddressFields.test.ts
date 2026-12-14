@@ -79,9 +79,9 @@ describe("DeliveryAddressFields: Fokus bei einem Fehler vom Server (#2457)", () 
 describe("Hinweis zur Lieferung in ein anderes Land (#3156)", () => {
   const render = (value: ReturnType<typeof deliveryValues>) =>
     renderToStaticMarkup(createElement(DeliveryAddressFields, { value, onChange: () => {}, customerLand: "DE", saved: [], error: () => undefined }));
-  /** Der Platz des Hinweises: `<p … aria-live="polite" …>Text</p>`, id und Text (ohne die Trenner `<!-- -->` von React) */
+  /** Der Platz des Hinweises: `<div … aria-live="polite" …>Text</div>`, id und Text (ohne die Trenner `<!-- -->` von React) */
   const platz = (html: string) => {
-    const treffer = /<p id="([^"]*)" class="field-hint" aria-live="polite"[^>]*>(.*?)<\/p>/.exec(html);
+    const treffer = /<div id="([^"]*)" class="field-hint" aria-live="polite"[^>]*>(.*?)<\/div>/.exec(html);
     return treffer && [treffer[0], treffer[1], treffer[2]!.replaceAll("<!-- -->", "")];
   };
 

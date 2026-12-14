@@ -172,7 +172,7 @@ export function PaymentMethodFields({
         </Field>
       )}
       {/* Steht leer bereit, damit der Screenreader den Hinweis ansagt, sobald die Lastschrift gewählt ist (#3156) */}
-      <p id={hintId} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
+      <div id={hintId} className="field-hint" aria-live="polite" style={{ gridColumn: "1 / -1" }}>
         {method === "lastschrift" &&
           (contactId === "" ? (
             "Erst den Kunden wählen."
@@ -190,7 +190,7 @@ export function PaymentMethodFields({
               )}
             </>
           ))}
-      </p>
+      </div>
     </>
   );
 }

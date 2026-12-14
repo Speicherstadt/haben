@@ -128,6 +128,7 @@ export function Steuern({
                 : "Mit Privatkonten, Anlage EÜR und Einkommensteuer.")
           }
           announceHint
+          describedBy={rechtsform === "ek" ? "rechtsform-ek-hint" : undefined}
         >
           {(control) => (
             <select
@@ -145,11 +146,11 @@ export function Steuern({
           )}
         </Field>
       </div>
-      {rechtsform === "ek" && (
-        <p className="field-hint">
-          Privatkonten bleiben auch bei Bilanzierung erhalten. Den Bilanzbeginn bereitest du unter „Gewinnermittlung“ in den Firmendaten vor.
-        </p>
-      )}
+      {/* Steht leer bereit, damit der Screenreader den Satz ansagt, sobald e.K. gewählt ist (#3156) */}
+      <div id="rechtsform-ek-hint" className="field-hint" aria-live="polite">
+        {rechtsform === "ek" &&
+          "Privatkonten bleiben auch bei Bilanzierung erhalten. Den Bilanzbeginn bereitest du unter „Gewinnermittlung“ in den Firmendaten vor."}
+      </div>
       <GewinnermittlungWahl company={company} />
       {!bilanziert(rechtsform) && (
         <div className="form-row cols-2">

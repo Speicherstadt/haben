@@ -314,7 +314,7 @@ export function VerpflegungForm({ data, onNotice }: { data: Data; onNotice: (n: 
             <input {...control} value={anlass} onChange={(e) => setAnlass(e.target.value)} placeholder="Kundenprojekt, München" maxLength={300} required />
           )}
         </Field>
-        <Field label="Land" hint={ortHinweis(ort, data.auslandsorte.length > 0, data.year)} announceHint>
+        <Field label="Land" hint={ortHinweis(ort, data.auslandsorte.length > 0, data.year)}>
           {(control) => (
             <Combobox
               {...control}

@@ -315,8 +315,8 @@ describe("§ 19 nach dem Wechsel zur Regelbesteuerung (#2014)", () => {
 });
 
 describe("Sondergebiet-Hinweis am tatsächlichen Leistungsort als Live-Region (#3156)", () => {
-  /** Der Platz des Hinweises, `<p … aria-live="polite" …>Text</p>`: id und Text */
-  const platz = (html: string) => /<p id="([^"]*)" class="field-hint" aria-live="polite"[^>]*>(.*?)<\/p>/.exec(html);
+  /** Der Platz des Hinweises, `<div … aria-live="polite" …>Text</div>`: id und Text */
+  const platz = (html: string) => /<div id="([^"]*)" class="field-hint" aria-live="polite"[^>]*>(.*?)<\/div>/.exec(html);
   /** aria-describedby des Eingabefelds „Land des tatsächlichen Leistungsorts“ */
   const landBeschrieben = (html: string) => {
     const id = /<label id="[^"]*" class="field-label" for="([^"]*)">Land des tatsächlichen Leistungsorts<\/label>/.exec(html)?.[1];
