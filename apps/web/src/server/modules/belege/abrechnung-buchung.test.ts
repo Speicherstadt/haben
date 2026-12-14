@@ -237,6 +237,37 @@ describe.skipIf(!testDatabaseUrl)("Abrechnung buchen: die Differenz, nicht die A
       from journal_lines l group by l.account having sum(l.debit - l.credit) <> 0 order by l.account`
     ).map((r) => [r.account, r.saldo]);
 
+  it("bucht eine Abrechnung ohne Privatanteil: keine Entnahme, der Aufwand endet bei der Kostensumme", async () => {
+    await firma();
+    // Die Vorauszahlungen des Zeitraums sind schon Aufwand: ein Abschlag über 1.531,53 € (1.287,00 € und 244,53 € zu 19 %)
+    const abschlag = await beleg({ category: "miete", amounts: [{ taxRate: 1900, net: 128_700, tax: 24_453 }] });
+    await documents.bookDocument(actor, abschlag);
+    // Die Abrechnung: 13 Kostenpositionen zu 19 %, je 25,00 € netto, keine privat; Kostensumme 386,75 €, Guthaben 1.144,78 €
+    const positionen = Array.from({ length: 13 }, () => kostenposition(2_500, 1900));
+    const id = await beleg({
+      positions: positionen,
+      abrechnung: { aufwand: 38_675, zahlungen: [153_153], saldo: 114_478, kostensumme: 38_675, betrag: -114_478 },
+    });
+    const geladen = (await documents.getDocument(id))!;
+    // Der Betrag bleibt die Differenz: die Kostensumme von 386,75 € minus die Vorauszahlungen von 1.531,53 €
+    expect(geladen.document.gross).toBe(-114_478);
+    expect(geladen.positionen.map((p) => [p.category, p.net])).toEqual(Array.from({ length: 13 }, () => ["miete", 2_500]));
+    expect(documents.bookingIssues(geladen.document, geladen.amounts, today(), geladen.positionen)).toEqual([]);
+    await documents.bookDocument(actor, id);
+    // Keine Entnahme: keine Zeile auf 1800; Aufwand 962,00 € und Vorsteuer 182,78 € zurück
+    expect(await salden(id)).toEqual([
+      ["1576", -18_278],
+      ["1600", 114_478],
+      ["4210", -96_200],
+    ]);
+    // Zusammen mit dem Abschlag endet der Aufwand bei der ganzen Kostensumme: 325,00 € netto, 61,75 € Vorsteuer
+    expect(await saldenAlle()).toEqual([
+      ["1576", 6_175],
+      ["1600", -38_675],
+      ["4210", 32_500],
+    ]);
+  }, 30_000);
+
   it("bucht eine Abrechnung mit Privatanteil: die Differenz, den Aufwand um die Entnahme getrennt, die Vorsteuer nur betrieblich", async () => {
     await firma();
     // Die Vorauszahlungen des Zeitraums sind schon Aufwand: ein Abschlag über 1.531,53 € (1.287,00 € und 244,53 € zu 19 %)

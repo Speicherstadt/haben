@@ -13,6 +13,7 @@ import { kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
 import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-aktionen.tsx";
+import { buchenBetrag } from "./-beleg-buchen-betrag.ts";
 import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
@@ -51,6 +52,8 @@ export function DocumentForm({
   const { readOnly, dirty, form, onSave } = f;
   const { issues } = data;
   const gleicheNummer = useGleicheNummer(data, f);
+  // Die Rückfrage nennt die Zahl, die gebucht wird: bei einer Abrechnung der Saldo, nicht die Kostensumme (#3005)
+  const betrag = buchenBetrag(f);
 
   return (
     <form ref={form} id="beleg-form" className="stack" onSubmit={onSave} noValidate>
@@ -96,9 +99,7 @@ export function DocumentForm({
         facts={[
           ...(f.supplierName.trim() ? [{ label: "Lieferant", value: f.supplierName.trim() }] : []),
           ...(f.documentDate ? [{ label: "Belegdatum", value: formatDate(f.documentDate) }] : []),
-          ...(f.belegBetrag === null
-            ? []
-            : [{ label: "Betrag", value: f.foreign ? `${formatDecimal(f.belegBetrag)} ${f.currencyCode}` : formatEuro(f.belegBetrag), strong: true }]),
+          ...(betrag === null ? [] : [{ label: "Betrag", value: f.foreign ? `${formatDecimal(betrag)} ${f.currencyCode}` : formatEuro(betrag), strong: true }]),
         ]}
         // Gibt es noch einen offenen Beleg, ist „Buchen und weiter“ die Hauptaktion, „Buchen“ bleibt auf dem Beleg (#1975)
         confirmLabel={aktionen.weiterMoeglich ? "Buchen und weiter" : "Buchen"}

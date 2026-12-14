@@ -98,6 +98,32 @@ export function KostenZeile({ f }: { f: DocumentFormState }) {
   );
 }
 
+/**
+ * Die Summenzeile zum Privatanteil (#3005, Nebenbefund 3): Über alle Positionen steht nirgends, wie viel betrieblich bleibt
+ * und wie viel als Entnahme gebucht wird; bei vielen Positionen musste der Nutzer es selbst zusammenzählen. Beträge brutto,
+ * wie die Kostensumme darüber. Ohne Privatanteil keine Zeile.
+ */
+export function BetrieblichZeilen({ f }: { f: Pick<DocumentFormState, "gross" | "entnahmen"> }) {
+  const { gross, entnahmen } = f;
+  if (gross === null || !entnahmen) return null;
+  const privat = [...entnahmen.values()].reduce((summe, e) => summe + e.net + e.tax, 0);
+  if (privat === 0) return null;
+  return (
+    <>
+      <tr>
+        <th scope="row">davon betrieblich</th>
+        <td className="num">{formatEuro(gross - privat)}</td>
+        <td />
+      </tr>
+      <tr>
+        <th scope="row">davon privat (Entnahme)</th>
+        <td className="num">{formatEuro(privat)}</td>
+        <td />
+      </tr>
+    </>
+  );
+}
+
 /** Ein Kasten der Proben: grün, rot oder neutral, solange noch nichts zu vergleichen ist */
 const KASTEN: Record<ProbeStand, { klasse: string; zeichen: IconName }> = {
   stimmt: { klasse: "banner banner-ok", zeichen: "check" },
