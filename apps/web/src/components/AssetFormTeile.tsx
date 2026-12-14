@@ -203,42 +203,48 @@ export function AssetPrivateUse({
         </span>
       </div>
       {v.privateUsed && (
-        <div className="form-grid">
-          <Field
-            label="Bruttolistenpreis (€)"
-            hint="Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis."
-            error={error("listPrice")}
-          >
-            {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
-          </Field>
-          <Field label="Antrieb">
-            {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
-          </Field>
-          <Field label="Satz je Monat">
-            {(control) => (
-              <Select
-                {...control}
-                value={String(effectiveRate)}
-                options={rateOptions(suggestion, v.acquisitionDate)}
-                onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
-              />
-            )}
-          </Field>
-          <label className="checkbox" style={{ alignSelf: "end" }}>
-            <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
-            Umsatzsteuer auf die Privatnutzung
-          </label>
+        <>
+          <div className="form-grid">
+            <Field
+              label="Bruttolistenpreis (€)"
+              hint="Inländischer Listenpreis bei Erstzulassung inklusive Sonderausstattung und Umsatzsteuer, nicht der Kaufpreis."
+              error={error("listPrice")}
+            >
+              {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
+            </Field>
+            <Field label="Antrieb">
+              {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
+            </Field>
+            <Field label="Satz je Monat">
+              {(control) => (
+                <Select
+                  {...control}
+                  value={String(effectiveRate)}
+                  options={rateOptions(suggestion, v.acquisitionDate)}
+                  onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
+                />
+              )}
+            </Field>
+          </div>
+          <div className="checkbox-hinted">
+            <label className="checkbox">
+              <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} aria-describedby="private-use-vat-hint" />
+              Umsatzsteuer auf die Privatnutzung
+            </label>
+            <span id="private-use-vat-hint" className="field-hint">
+              Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an.
+            </span>
+          </div>
           {monthly && (
-            <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+            <p className="small muted" style={{ margin: 0 }}>
               Je Monat {formatEuro(monthly.withdrawal)} Entnahme
               {monthly.vat
-                ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% des Listenpreises abzüglich 20\u00a0%)`
-                : ""}
-              . Die Umsatzsteuer kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende. Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer
-              fällt keine Umsatzsteuer an.
+                ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% des Listenpreises abzüglich 20\u00a0%). Die Umsatzsteuer kommt in die Voranmeldung.`
+                : "."}{" "}
+              Gebucht wird mit der AfA zum Jahresende.
             </p>
           )}
-        </div>
+        </>
       )}
     </fieldset>
   );

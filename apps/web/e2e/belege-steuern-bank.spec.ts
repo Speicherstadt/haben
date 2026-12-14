@@ -726,6 +726,36 @@ test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wir
   await expect(page.getByRole("region", { name: "Abschreibungsplan", exact: true })).not.toContainText("Erinnerungswert");
 });
 
+test("Anlage: Sonder-AfA lässt beim Fahrzeug die Privatnutzung und eine angefangene Notiz stehen (#3191)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Lieferwagen mit Privatnutzung");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-01-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("36.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill("2026-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("30.000,00");
+  const privat = form.getByRole("checkbox", { name: "Auch privat genutzt", exact: true });
+  await privat.check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("40000");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  await expect(privat).toBeChecked();
+  const notiz = form.getByRole("textbox", { name: "Notiz" });
+  await notiz.fill("Entwurf zum Lieferwagen");
+  await form.getByLabel("2026 (€)", { exact: true }).fill("100");
+  await form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
+  await form.getByRole("button", { name: "Sonder-AfA speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
+  expect.soft(await notiz.inputValue()).toBe("Entwurf zum Lieferwagen");
+  expect.soft(await privat.isChecked()).toBe(true);
+  await page.reload();
+  await expect(form.getByLabel("2026 (€)", { exact: true })).toHaveValue("100,00");
+  expect.soft(await privat.isChecked()).toBe(true);
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("Anlage: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
@@ -761,10 +791,87 @@ test("Anlage: Kurz nacheinander gespeichert, baut sich das Formular jedes Mal ne
   });
 });
 
+test("Anlage: Speichern lässt die Eingaben im jeweils anderen Formular stehen (#3191)", async () => {
+  const form = page.getByRole("region", { name: "Angaben" });
+  const betrag = form.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  const notiz = form.getByRole("textbox", { name: "Notiz" });
+  const name = form.getByLabel("Bezeichnung");
+  const speichern = form.getByRole("button", { name: "Speichern", exact: true });
+  const sonderAfA = form.getByRole("button", { name: "Sonder-AfA speichern" });
+
+  await betrag.fill("100");
+  await bestaetigung.check();
+  // Eine Korrektur des Tages ändert keines der fünf Jahre der Sonder-AfA.
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-02");
+  await name.fill("Werkbank vier  ");
+  await speichern.click();
+  await expect(name).toHaveValue("Werkbank vier");
+  expect.soft(await betrag.inputValue()).toBe("100");
+  expect.soft(await bestaetigung.isChecked()).toBe(true);
+
+  await notiz.fill("Noch nicht gespeichert");
+  // Auch eine andere Schreibweise desselben Betrags soll nach dem Speichern wieder formatiert sein.
+  for (const wert of ["100", "120", "120"]) {
+    await betrag.fill(wert);
+    await bestaetigung.check();
+    await sonderAfA.click();
+    await expect(betrag).toHaveValue(`${wert},00`);
+    await expect(bestaetigung).not.toBeChecked();
+    expect.soft(await notiz.inputValue()).toBe("Noch nicht gespeichert");
+    await expect(sonderAfA).toBeFocused();
+  }
+  await mitServerAufrufen(page, () => speichern.click());
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await name.fill("Werkbank vier  ");
+  await speichern.click();
+  await expect(name).toHaveValue("Werkbank vier");
+  await page.reload();
+  await expect(notiz).toHaveValue("Noch nicht gespeichert");
+  await expect(betrag).toHaveValue("120,00");
+});
+
+test("Anlage: Nach dem Speichern der Sonder-AfA erscheint die in einem anderen Tab gespeicherte Notiz (#3191)", async () => {
+  const tab = await page.context().newPage();
+  await gehe(tab, page.url());
+  await tab.getByRole("textbox", { name: "Notiz" }).fill("Im zweiten Tab ergänzt");
+  await tab.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(tab.getByRole("status").filter({ hasText: "Gespeichert." })).toBeVisible();
+  await tab.close();
+
+  await page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ }).check();
+  await page.getByRole("button", { name: "Sonder-AfA speichern" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Sonder-AfA gespeichert." })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Notiz" })).toHaveValue("Im zweiten Tab ergänzt");
+});
+
+test("Anlage: Nach einem Wechsel des Anschaffungsjahres gilt die Bestätigung der Sonder-AfA nicht mehr (#3191)", async () => {
+  const form = page.getByRole("region", { name: "Angaben" });
+  const betrag = form.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = form.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  await expect(betrag).toHaveValue("120,00");
+  await betrag.fill("150");
+  await bestaetigung.check();
+  // Ein Jahr früher angeschafft. Das ändert die fünf Jahre und die Voraussetzungen der Sonder-AfA.
+  await form.getByLabel("Anschaffungsdatum").fill("2024-03-02");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("1.960,00");
+  await form.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(form.getByLabel("2024 (€)", { exact: true })).toBeVisible();
+  expect.soft(await betrag.inputValue()).toBe("120,00");
+  expect.soft(await bestaetigung.isChecked()).toBe(false);
+});
+
 test("Anlage: Speichern schlägt fehl, der Fokus steht danach wieder im Feld (#1793)", async () => {
   // Die Anlage aus den Tests davor
   await fokusNachFehlschlag(page, page.getByRole("region", { name: "Angaben" }).getByLabel("Bezeichnung"));
-  // Die Anlage gehört nur diesen drei Tests: die folgenden rechnen ohne sie
+  const betrag = page.getByLabel("2026 (€)", { exact: true });
+  const bestaetigung = page.getByRole("checkbox", { name: /maßgebliche Vorjahresgewinn/ });
+  await betrag.fill("80");
+  await bestaetigung.check();
+  await fokusNachFehlschlag(page, betrag);
+  await expect(betrag).toHaveValue("80");
+  await expect(bestaetigung).toBeChecked();
+  // Die folgenden Tests rechnen ohne diese Anlage
   await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
   await bestaetigen(page, "Anlage löschen");
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
