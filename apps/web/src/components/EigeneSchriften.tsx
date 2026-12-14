@@ -221,6 +221,7 @@ function LicenseCheckbox({ checked, onChange, message }: { checked: boolean; onC
           type="checkbox"
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
+          required
           aria-describedby={message ? `${licenseError} ${licenseHint}` : licenseHint}
           aria-invalid={message ? true : undefined}
         />

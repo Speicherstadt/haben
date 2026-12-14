@@ -185,6 +185,8 @@ test("Eigene Schrift (#1376): Layout vor der Schrift mit Hinweis, Schrift mit Li
       ]);
     const zeile = schriften().locator(".checkbox-hinted").filter({ hasText: "Lizenz der Schriften" });
     const lizenz = zeile.getByRole("checkbox");
+    // Pflicht schon vor dem Absenden: `required` sagt es dem Screenreader (DESIGN.md › Gesperrte Knöpfe)
+    await expect(lizenz).toHaveJSProperty("required", true);
     await expect(lizenz).toHaveAccessibleDescription(/^Ob die Lizenz das Einbetten erlaubt, prüfst du selbst\..*Dokumente\.$/);
     // Ohne Bestätigung der Lizenz lädt Haben nichts hoch
     await schriften().getByRole("button", { name: "Schriften hochladen" }).click();
