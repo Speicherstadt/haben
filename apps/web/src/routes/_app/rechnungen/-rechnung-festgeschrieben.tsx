@@ -20,6 +20,7 @@ import { beimKunden, type Detail, naechsterSchritt, titleOf, versendet } from ".
 import { Korrekturen } from "./-rechnung-korrekturen.tsx";
 import { RechnungKopf } from "./-rechnung-kopf.tsx";
 import { RechnungAngaben } from "./-rechnung-angaben.tsx";
+import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
 const route = getRouteApi("/_app/rechnungen/$id");
 
@@ -244,9 +245,9 @@ function Mahnverlauf({
       <h2 id="dunning-heading">Mahnungen</h2>
       {data.dunnings.map((d) => (
         <div key={d.id} className="history-row">
-          <a href={`/api/mahnung/${d.id}`} target="_blank" rel="noreferrer">
+          <NewTabLink href={`/api/mahnung/${d.id}`}>
             {DUNNING_LEVELS[d.level as DunningLevel].label} vom {formatDate(d.date)}
-          </a>
+          </NewTabLink>
           <span className="small muted">
             {formatEuro(d.total)} bis {formatDate(d.dueDate)}{" "}
             {inhaber && mahnwesen && (

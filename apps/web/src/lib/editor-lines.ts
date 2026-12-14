@@ -257,13 +257,13 @@ type PositionsEingabe = Pick<LineState, "description" | "quantity" | "unitPrice"
 // Beispiel, die Felder zeigen die Form schon (#355)
 const RABATT_UNLESBAR = "Rabatt muss ein Prozentsatz bis 100 % oder ein Betrag sein.";
 
-function bezeichnungFehler(text: string): string | null {
+export function bezeichnungFehler(text: string): string | null {
   const bezeichnung = text.trim();
   if (bezeichnung === "") return "Bezeichnung fehlt.";
   return bezeichnung.length > LINE_DESCRIPTION_MAX ? `Bezeichnung darf höchstens ${LINE_DESCRIPTION_MAX} Zeichen lang sein.` : null;
 }
 
-function mengeFehler(text: string): string | null {
+export function mengeFehler(text: string): string | null {
   if (text.trim() === "") return "Menge fehlt.";
   const menge = parseQuantity(text);
   if (menge === null || menge <= 0) return "Menge muss eine Zahl über 0 sein.";
