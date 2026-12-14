@@ -192,6 +192,6 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein aus der Rechnung (Postgres)", ()
     await expect(
       sql`insert into delivery_note_drafts (order_confirmation_id, invoice_id, issue_date, delivery_date, lines)
           values (gen_random_uuid(), ${invoice.id}, '2026-10-05', '2026-10-05', '[]')`,
-    ).rejects.toThrow(/delivery_note_drafts_ein_bezug/);
+    ).rejects.toThrow(/delivery_note_drafts_one_reference/);
   });
 });

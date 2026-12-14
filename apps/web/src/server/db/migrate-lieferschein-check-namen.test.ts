@@ -9,10 +9,11 @@ import { testDatabaseUrl } from "../test-db.ts";
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 /*
- * Migration 0485 (#390): Die Prüfungen am Empfänger der freien Lieferschein-Entwürfe heißen englisch wie ihre Nachbarn.
+ * Migration 0485 (#390): Die Prüfungen am Empfänger der freien Lieferschein-Entwürfe und am Bezug der Lieferscheine heißen
+ * englisch wie ihre Nachbarn.
  * Bestehende Entwürfe bleiben, die Prüfungen greifen unter den neuen Namen wie vorher.
  */
-describe.skipIf(!testDatabaseUrl)("Migration 0485: Namen der Prüfungen am Empfänger (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Migration 0485: Namen der Prüfungen an Empfänger und Bezug (Postgres)", () => {
   let sql: postgres.Sql;
   let migrateAll: () => Promise<void>;
   let previous: string | undefined;
@@ -59,6 +60,12 @@ describe.skipIf(!testDatabaseUrl)("Migration 0485: Namen der Prüfungen am Empf�
     const checks = await sql`select conname from pg_constraint where conrelid = 'delivery_note_drafts'::regclass and contype = 'c' order by conname`;
     expect(checks.map((r) => r.conname)).toEqual(expect.arrayContaining(["delivery_note_drafts_free_recipient", "delivery_note_drafts_one_recipient"]));
     expect(checks.map((r) => r.conname)).not.toContain("delivery_note_drafts_recipient_frei");
+    const bezug =
+      await sql`select conrelid::regclass::text as tabelle, conname from pg_constraint where conname like '%_one_reference' or conname like '%_ein_bezug' order by 1`;
+    expect(bezug).toEqual([
+      { tabelle: "delivery_note_drafts", conname: "delivery_note_drafts_one_reference" },
+      { tabelle: "delivery_notes", conname: "delivery_notes_one_reference" },
+    ]);
     await expect(
       sql.begin(async (tx) => {
         await tx`select set_config('haben.actor', 'test:nachher', true)`;
