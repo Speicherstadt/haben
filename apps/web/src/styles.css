@@ -1745,7 +1745,9 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 /* Freier Lieferschein (#3119): nur Menge mit Einheit, in einer Reihe mit Art.-Nr. und Bezeichnung, die Beschreibung darunter
    bis zum Ende der Menge; in der Stufe „handy“ darunter in voller Breite */
 .positionen-beleg-rahmen.positionen-lieferschein[data-breite] { --zahlen-ohne-knoepfe: 184px; }
-.positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount { grid-template-columns: minmax(0, 1fr) 184px; column-gap: 16px; align-items: start; }
+/* Zwischensumme aus der Rechnung: endet die Gruppe, ohne Preise aber ohne Zeile (-freie-positionen.tsx) */
+.positionen-lieferschein .line-subtotal-row { display: none; }
+.positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount { grid-template-columns: minmax(0, 1fr) var(--zahlen-ohne-knoepfe); column-gap: 16px; align-items: start; }
 .positionen-lieferschein:not([data-breite="handy"]) .line-row.with-discount > :not(.line-main, .line-zahlen) { grid-column: 1 / -1; }
 .positionen-lieferschein:not([data-breite="handy"]) .line-title > .line-unter-name { margin-right: calc(-1 * (var(--zahlen-ohne-knoepfe) + 16px)); }
 .positionen-lieferschein[data-breite] .line-zahlen.line-zahlen-menge { grid-template-columns: minmax(0, 1fr); }

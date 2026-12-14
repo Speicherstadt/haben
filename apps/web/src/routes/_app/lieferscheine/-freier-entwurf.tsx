@@ -19,7 +19,7 @@ import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { type getDeliveryNoteDetail, saveFreeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
-import { DraftFrame, useDraftHeader } from "./-entwurf-rahmen.tsx";
+import { type DraftPreview, DraftFrame, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
 import { FreeLines, freeLine, freeLineErrors, freeLinesInput } from "./-freie-positionen.tsx";
 
 /*
@@ -101,10 +101,15 @@ export function FreeDraft({ data, choices }: { data: Detail; choices: Choices })
   const form = useFreeDraft(data, choices);
   const check = useSubmitCheck<string>(form.errors);
   const recipientName = form.kind === "eingetippt" ? form.address.name : (form.contact?.name ?? "");
-  // Die Vorschau setzt nur fertige Positionen; ohne Empfänger oder mit einem anderen Fehler bleibt das letzte Blatt stehen
+  // Die Vorschau setzt nur fertige Positionen; fehlt der Empfänger oder stimmt etwas anderes nicht, sagt sie das
   const draft = form.draft();
   const blocked = Object.entries(form.errors).some(([key, error]) => error !== null && !/^[bm]\d+$/.test(key));
-  const preview = blocked ? null : { ...draft, lines: draft.lines.filter((line) => line.description && line.quantity > 0) };
+  const preview: DraftPreview = !recipientName.trim()
+    ? { missing: "Das Blatt erscheint, sobald ein Empfänger gewählt ist." }
+    : blocked
+      ? { missing: PREVIEW_INCOMPLETE }
+      : // Eine Position mit Fehler (Menge über dem Höchstwert, Bezeichnung fehlt) lehnte der Server ab: Sie wartet, bis sie stimmt
+        { draft: { ...draft, lines: draft.lines.filter((_, i) => !form.errors[`b${i}`] && !form.errors[`m${i}`]) } };
   return (
     <DraftFrame
       data={data}

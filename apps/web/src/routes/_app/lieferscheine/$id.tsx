@@ -1,4 +1,4 @@
-import { formatQuantity, formatQuantityWithUnit, parseQuantity } from "@haben/core";
+import { formatQuantity, formatQuantityWithUnit, LINE_QUANTITY_MAX, parseQuantity } from "@haben/core";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -15,7 +15,7 @@ import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { getDeliveryNoteDetail, saveDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import reportStyles from "../../../styles/auswertungen.css?url";
-import { DeliveryNoteHead, DraftFrame, deliveryNoteTitle, useDraftHeader } from "./-entwurf-rahmen.tsx";
+import { DeliveryNoteHead, DraftFrame, deliveryNoteTitle, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
 import { FreeDraft } from "./-freier-entwurf.tsx";
 import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
 import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
@@ -124,9 +124,13 @@ function DeliveryNotePage() {
 type FieldKey = "issueDate" | "deliveryDate" | `q${number}` | `z${number}` | keyof ReturnType<typeof deliveryErrors>;
 
 /** Fehler je Feld des Entwurfs, wie der Server sie prüft */
+/** Menge je Position wie der Server (deliveryNoteDraftSchema): eine Zahl, 0 erlaubt, höchstens LINE_QUANTITY_MAX */
+const quantityError = (q: number | null) =>
+  q === null ? "Menge als Zahl, etwa 2 oder 0,5." : q > LINE_QUANTITY_MAX ? `Menge darf höchstens ${formatQuantity(LINE_QUANTITY_MAX)} sein.` : null;
+
 function draftErrors(values: { lines: Detail["lines"]; parsed: (number | null)[]; addedDetails: string[]; delivery: DeliveryValues }) {
   return Object.fromEntries([
-    ...values.parsed.map((q, i) => [`q${i}`, q === null ? "Menge als Zahl, etwa 2 oder 0,5." : null]),
+    ...values.parsed.map((q, i) => [`q${i}`, quantityError(q)]),
     // Wie der Server: Positionstext und Zusatztext zusammen höchstens LINE_DETAIL_MAX Zeichen
     ...values.lines.map((line, i) => [`z${i}`, zusatzFehler(line, values.addedDetails[i] ?? "")]),
     ...Object.entries(deliveryErrors(values.delivery)),
@@ -160,8 +164,7 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       header={header}
       check={check}
       save={() => save({ data: { id: data.id, draft: draft() } })}
-      // Mit einem Fehler im Formular bleibt das zuletzt gesetzte Blatt stehen
-      preview={Object.values(errors).some((error) => error !== null) ? null : draft()}
+      preview={Object.values(errors).some((error) => error !== null) ? { missing: PREVIEW_INCOMPLETE } : { draft: draft() }}
       afterDelete={() => navigate({ to: "/auftragsbestaetigungen/$id", params: { id: confirmation.id } })}
       correctionSuffix=", seine Mengen zählen dann nicht mehr als geliefert"
       deliveryAddress={

@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActionBar } from "../../../components/ActionBar.tsx";
+import { FINALIZE_HINT } from "../../../components/InvoiceEditorHinweise.tsx";
 import { ActionBarPreviewButton, PreviewButton, PreviewLayout, useDocumentPreview } from "../../../components/DocumentPreview.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -25,9 +26,9 @@ import { KorrekturHinweis } from "./-lieferschein-korrigieren.tsx";
 
 /*
  * Rahmen beider Lieferschein-Entwürfe (#3119), zur Auftragsbestätigung ($id.tsx) und frei (#390, -freier-entwurf.tsx), nach
- * dem Muster der Beleg-Editoren (DESIGN.md, #355): Speichern, Festschreiben und ⋯ mit „Entwurf löschen“ im Seitenkopf, unter
- * 861 px in der Leiste unten; Karte „Lieferscheindaten“ mit Empfänger, Datum, Lieferdatum und Lieferanschrift, Karte
- * „Positionen“ mit dem Hinweis auf dem Lieferschein; daneben das PDF des gespeicherten Stands. Empfänger, Lieferanschrift
+ * dem Muster der Beleg-Editoren (DESIGN.md, #355): Vorschau, Speichern, Festschreiben und ⋯ mit „Entwurf löschen“ im Seitenkopf,
+ * unter 861 px in der Leiste unten; Karte „Lieferscheindaten“ mit Empfänger, Datum, Lieferdatum und Lieferanschrift, Karte
+ * „Positionen“ mit dem Hinweis auf dem Lieferschein; daneben die Vorschau aus dem Stand des Formulars (`DraftSheet`). Empfänger, Lieferanschrift
  * und Positionen bringt der Entwurf mit, alles andere steht nur hier.
  */
 
@@ -35,7 +36,6 @@ type Detail = Awaited<ReturnType<typeof getDeliveryNoteDetail>>;
 type HeaderKey = "issueDate" | "deliveryDate";
 
 const FORM_ID = "lieferschein-entwurf";
-const FINALIZE_HINT = "Danach nicht mehr änderbar, Haben vergibt die Nummer";
 const FINALIZE_HINT_ID = "lieferschein-festschreiben-hinweis";
 
 /** Datum, Lieferdatum und Hinweis, in beiden Entwürfen gleich */
@@ -60,16 +60,16 @@ export const deliveryNoteTitle = (data: Detail) =>
 
 /**
  * Nach dem Festschreiben ersetzt die Seite den Entwurf samt Kopf; die neue Überschrift mit der Nummer nimmt dann den Fokus.
- * Der Merker trägt die Nummer des Entwurfs über das Neuladen hinweg, damit nur dieser Lieferschein ihn liest.
+ * Der Merker trägt die Kennung des Entwurfs über das Neuladen der Daten hinweg, damit nur dieser Lieferschein ihn liest. Er
+ * liegt im Speicher der Seite, nicht im Browserspeicher: Ein gesperrter Speicher darf nach dem Festschreiben nicht werfen.
  */
-const FOCUS_TITLE_KEY = "haben-lieferschein-titel-fokus";
+const focusTitleAfterFinalize = new Set<string>();
 
 /** Seitenkopf jedes Lieferscheins: Bezug, Titel mit Status, rechts die Aktionen */
 export function DeliveryNoteHead({ data, actions }: { data: Detail; actions?: ReactNode }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (data.status !== "final" || sessionStorage.getItem(FOCUS_TITLE_KEY) !== data.id) return;
-    sessionStorage.removeItem(FOCUS_TITLE_KEY);
+    if (data.status !== "final" || !focusTitleAfterFinalize.delete(data.id)) return;
     title.current?.focus();
   }, [data.status, data.id]);
   return (
@@ -111,22 +111,35 @@ export function DeliveryNoteHead({ data, actions }: { data: Detail; actions?: Re
   );
 }
 
+/** Was die Vorschau setzt: den Stand des Formulars, oder warum es gerade keinen gibt */
+export type DraftPreview = { draft: unknown } | { missing: string };
+
 /**
- * Blatt des Entwurfs aus dem Stand des Formulars, nicht gespeichert (#3119). Ohne Empfänger gibt es noch keins; solange ein
- * Datum nicht stimmt, bleibt das zuletzt gesetzte stehen, statt eine Meldung zu zeigen
+ * Blatt des Entwurfs aus dem Stand des Formulars, nicht gespeichert (#3119). Fehlt etwas, bleibt das zuletzt gesetzte Blatt
+ * stehen und sagt, dass es nicht mehr dem Formular entspricht; vor dem ersten Blatt steht nur, was fehlt
  */
-function DraftSheet({ id, draft }: { id: string; draft: unknown | null }) {
-  const last = useRef(draft);
-  if (draft !== null) last.current = draft;
+export function DraftSheet({ id, preview }: { id: string; preview: DraftPreview }) {
+  const last = useRef<unknown>(null);
+  if ("draft" in preview) last.current = preview.draft;
   if (last.current === null) {
     return (
       <p className="muted" style={{ margin: 0 }}>
-        Das Blatt erscheint, sobald ein Empfänger gewählt ist.
+        {"missing" in preview && preview.missing}
       </p>
     );
   }
-  return <RenderedSheet label="Vorschau des Lieferscheins" render={renderDeliveryNotePreview} input={{ id, draft: last.current }} revision={null} />;
+  const note = "missing" in preview && (
+    <p className="small muted" role="status" style={{ margin: 0 }}>
+      Das Blatt zeigt den letzten vollständigen Stand, bis die Angaben stimmen.
+    </p>
+  );
+  return (
+    <RenderedSheet label="Vorschau des Lieferscheins" render={renderDeliveryNotePreview} input={{ id, draft: last.current }} revision={null} note={note} />
+  );
 }
+
+/** Hinweis, solange ein Datum oder eine andere Angabe nicht stimmt */
+export const PREVIEW_INCOMPLETE = "Das Blatt erscheint, sobald die Angaben stimmen.";
 
 type Check<K extends string> = {
   form: (element: HTMLElement | null) => void;
@@ -142,8 +155,8 @@ export function DraftFrame<K extends string>(props: {
   finalizeOnly?: readonly K[];
   /** Speichert den ganzen Entwurf, auch vor dem Festschreiben */
   save: () => Promise<unknown>;
-  /** Stand für die Vorschau wie beim Speichern, nur was sich setzen lässt; null ohne Empfänger */
-  preview: unknown | null;
+  /** Stand für die Vorschau wie beim Speichern, nur was sich setzen lässt, oder was dafür fehlt */
+  preview: DraftPreview;
   /** Wohin es nach dem Löschen geht */
   afterDelete: () => Promise<unknown>;
   /** Empfänger vor Datum und Lieferdatum, als Felder im Raster der Karte */
@@ -177,7 +190,7 @@ export function DraftFrame<K extends string>(props: {
       setConfirm(null);
       await props.save();
       await finalize({ data: data.id });
-      sessionStorage.setItem(FOCUS_TITLE_KEY, data.id);
+      focusTitleAfterFinalize.add(data.id);
       await router.invalidate();
     });
   const onDelete = () =>
@@ -222,7 +235,12 @@ export function DraftFrame<K extends string>(props: {
       <span id={FINALIZE_HINT_ID} className="visually-hidden">
         {FINALIZE_HINT}
       </span>
-      <PreviewLayout preview={preview} label="Vorschau" caption="PDF" sheet={<DraftSheet id={data.id} draft={datesValid ? props.preview : null} />}>
+      <PreviewLayout
+        preview={preview}
+        label="Vorschau"
+        caption="PDF"
+        sheet={<DraftSheet id={data.id} preview={datesValid ? props.preview : { missing: PREVIEW_INCOMPLETE }} />}
+      >
         <form
           id={FORM_ID}
           ref={check.form}

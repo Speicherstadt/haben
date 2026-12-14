@@ -27,10 +27,11 @@ export interface FreeLine {
   unit: string;
   /** Überschrift über der Position; null ohne */
   heading: string | null;
-  /** Für LineRows immer aus: Der Lieferschein zeigt keine Zwischensumme im Editor (`subtotalFromInvoice`) */
+  /**
+   * Zwischensumme aus der Rechnung: Sie endet die Gruppe auch im Editor, damit beim Verschieben keine Position über sie
+   * hinweg mitwandert, steht aber ohne Preise nicht da (styles.css, `.positionen-lieferschein`) und wird unverändert gespeichert
+   */
   subtotalAfter: boolean;
-  /** Zwischensumme aus der Rechnung, beim Speichern unverändert */
-  subtotalFromInvoice: boolean;
 }
 
 export const freeLine = (line?: {
@@ -49,8 +50,7 @@ export const freeLine = (line?: {
   quantity: formatQuantity(line?.quantity ?? 1_000),
   unit: line?.unit || "Stk.",
   heading: line?.heading ? line.heading : null,
-  subtotalAfter: false,
-  subtotalFromInvoice: line?.subtotalAfter ?? false,
+  subtotalAfter: line?.subtotalAfter ?? false,
 });
 
 /** Höchstens so viele Positionen nimmt der Server an (freeDeliveryNoteDraftSchema) */
@@ -78,7 +78,7 @@ export const freeLinesInput = (lines: FreeLine[]) =>
     quantity: parseQuantity(line.quantity) ?? 0,
     unit: line.unit,
     ...(line.heading?.trim() ? { heading: line.heading.trim() } : {}),
-    ...(line.subtotalFromInvoice ? { subtotalAfter: true } : {}),
+    ...(line.subtotalAfter ? { subtotalAfter: true } : {}),
   }));
 
 type Props = {
@@ -103,7 +103,7 @@ export function FreeLines(props: Props) {
         grouped={false}
         subtotals={[]}
         updateHeading={(key, heading) => update(key, { heading })}
-        removeLayout={(key) => update(key, { heading: null })}
+        removeLayout={(key, was) => update(key, was === "ueberschrift" ? { heading: null } : { subtotalAfter: false })}
         renderLine={(line, index, handle) => (
           <FreeLineRow
             key={line.key}
@@ -156,7 +156,6 @@ function FreeLineRow(
             value={line.description}
             error={error(`b${index}`)}
             articles={articles}
-            placeholder="etwa Messgerät (Leihgerät)"
             onInput={(description) => update({ description: description.slice(0, LINE_DESCRIPTION_MAX) })}
             onPick={(a) => update({ description: a.description, detail: a.detail, itemNumber: a.number, unit: a.unit || "Stk." })}
           />

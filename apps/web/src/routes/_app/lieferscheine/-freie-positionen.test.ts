@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { einheitenAus, zeilenAus } from "../../../lib/positionszeilen.ts";
 import { freeLine, freeLineErrors, freeLinesInput } from "./-freie-positionen.tsx";
 
 /* Positionen des freien Lieferscheins (#390): Menge über 0 schon im Browser, sonst fiele die Position beim Festschreiben still weg */
@@ -31,18 +32,32 @@ describe("freeLineErrors", () => {
 });
 
 describe("Gliederung aus der Rechnung", () => {
-  it("zeigt die Überschrift, hält die Zwischensumme unsichtbar und speichert beide unverändert", () => {
+  it("zeigt die Überschrift und speichert Überschrift und Zwischensumme unverändert", () => {
     const [mitGruppe, ohne] = [
       freeLine({ description: "Rohbau", quantity: 1000, heading: "Bauabschnitt 1", subtotalAfter: true }),
       freeLine({ description: "Dach", quantity: 2000, heading: "" }),
     ];
-    // LineRows sieht die Zwischensumme nicht: Auf dem Lieferschein ohne Preise gibt es sie im Editor nicht
-    expect(mitGruppe).toMatchObject({ heading: "Bauabschnitt 1", subtotalAfter: false, subtotalFromInvoice: true });
+    expect(mitGruppe).toMatchObject({ heading: "Bauabschnitt 1", subtotalAfter: true });
     expect(ohne.heading).toBeNull();
     expect(freeLinesInput([mitGruppe, ohne])).toEqual([
       expect.objectContaining({ heading: "Bauabschnitt 1", subtotalAfter: true }),
       expect.not.objectContaining({ heading: expect.anything() }),
     ]);
+  });
+
+  it("endet die Gruppe an der Zwischensumme aus der Rechnung: die Position danach wandert nicht mit (Review #3189)", () => {
+    const lines = [
+      freeLine({ description: "Rohbau", quantity: 1000, heading: "Bauabschnitt 1", subtotalAfter: true }),
+      freeLine({ description: "Nachtrag", quantity: 1000 }),
+    ];
+    const zeilen = zeilenAus(lines);
+    expect(zeilen.map((zeile) => zeile.art)).toEqual(["ueberschrift", "position", "zwischensumme", "position"]);
+    // Je Zeile ein Block: Die Gruppe ist eine Einheit, die Position danach eine eigene
+    const { einheiten } = einheitenAus(
+      zeilen,
+      zeilen.map((_, i) => ({ start: i, length: 1 })),
+    );
+    expect(einheiten).toHaveLength(2);
   });
 
   it("lässt eine leere Überschrift beim Speichern weg", () => {
