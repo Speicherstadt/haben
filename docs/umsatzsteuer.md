@@ -362,7 +362,13 @@ Manuelle Werte außer Kz 50 dürfen negativ sein, etwa wenn im Monat Gutschrifte
 
 Die Berichtigung des Vorsteuerabzugs nach [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) rechnet Haben nicht. Hat die Steuerberatung sie gerechnet, trägst du sie unter **Werte von Hand ändern** in Kz 64 ein: nachträglich abziehbare Vorsteuer ohne Vorzeichen, zurückzuzahlende mit Minus ([Anleitung zur Umsatzsteuer-Voranmeldung 2026, Zeile 44](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7#page=14)). Damit gilt die ganze Anmeldung als von Hand geändert ([Veralteter Entwurf](#veralteter-entwurf)); trag Kz 64 erst ein, wenn der Zeitraum gebucht ist. Mit Wert steht Kz 64 auch nach dem Senden in der Tabelle, und eine [berichtigte Anmeldung](#berichtigte-anmeldung) übernimmt sie.
 
-In die Voranmeldung gehört eine Berichtigung, wenn sie für ein Wirtschaftsgut im Jahr mehr als 6.000 € beträgt, und zwar in den Zeitraum, in dem sich die Verhältnisse geändert haben. Verkaufst du es oder lieferst es nach § 3 Abs. 1b UStG (Entnahme, unentgeltliche Zuwendung), gehört die Berichtigung für dieses und die restlichen Jahre in den Zeitraum der Lieferung, auch unter 6.000 €. Sonst meldest du sie nur in der Umsatzsteuererklärung ([§ 44 Abs. 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html), UStAE 15a.11 Abs. 4 und 6). Dort trägst du alle Berichtigungen des Jahres ein, auch die schon in Kz 64 gemeldeten ([Berichtigung nach § 15a](jahreserklaerung.md#berichtigung-nach--15a)).
+In welche Meldung die Berichtigung gehört ([§ 44 Abs. 3 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__44.html), UStAE 15a.11 Abs. 4 und 6):
+
+- **Mehr als 6.000 €** für ein Wirtschaftsgut im Jahr: in die Voranmeldung des Zeitraums, in dem sich die Verhältnisse geändert haben.
+- **Verkauf oder Lieferung nach § 3 Abs. 1b UStG** (Entnahme, unentgeltliche Zuwendung): für dieses und die restlichen Jahre in die Voranmeldung des Zeitraums der Lieferung, auch unter 6.000 €.
+- **Sonst** nur in die Umsatzsteuererklärung.
+
+In der Umsatzsteuererklärung trägst du alle Berichtigungen des Jahres ein, auch die schon in Kz 64 gemeldeten ([Berichtigung nach § 15a](jahreserklaerung.md#berichtigung-nach--15a)).
 
 ## Veralteter Entwurf
 

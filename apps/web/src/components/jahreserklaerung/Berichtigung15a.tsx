@@ -169,7 +169,7 @@ function Einleitung({ data }: { data: Data }) {
       Nur nötig, wenn sich bei einem Wirtschaftsgut die Verhältnisse geändert haben, etwa beim Verkauf, bei der Entnahme oder beim Wechsel aus der
       Kleinunternehmerregelung. Haben rechnet und bucht die Berichtigung nicht: Trag ein, was die Steuerberatung für {year} gerechnet hat, alle Berichtigungen
       des Jahres, auch die schon in einer Voranmeldung gemeldeten (Kz{"\u00a0"}64).
-      {kz64 !== 0 && ` Kz\u00a064 der gesendeten Voranmeldungen ${year}: zusammen ${kz64InWorten(kz64)}.`}
+      {kz64 !== 0 && ` Kz\u00a064 der gesendeten oder vermerkten Voranmeldungen ${year}: zusammen ${kz64InWorten(kz64)}.`}
       {/* In der EÜR zählt sie ohne Buchung (§ 9b Abs. 2 EStG); in der Bilanz fehlt sie, bis jemand sie bucht */}
       {data.gewinnermittlung === "bilanz" && " Aufwand oder Ertrag daraus buchst du selbst als freie Buchung."}{" "}
       <NewTabLink href={BERICHTIGUNG_15A_DOCS}>Berichtigung nach §{"\u00a0"}15a in der Anleitung</NewTabLink>

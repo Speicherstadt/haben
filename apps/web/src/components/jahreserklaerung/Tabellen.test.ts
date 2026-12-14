@@ -145,6 +145,23 @@ describe("UstTabelle: Berichtigung nach § 15a (#3144)", () => {
   it("nennt im Kopf des Blocks, was eingetragen ist", () => {
     expect(mit()).toMatch(/1\.200,00\s€ abziehbar, 22\.250,00\s€ zurückzuzahlen/);
   });
+
+  // Kz 64 der Voranmeldung trägt die Richtung im Vorzeichen: zurückzuzahlen mit Minus, das Kz 83 erhöht; die Erklärung kennt
+  // kein Vorzeichen dafür, deshalb in Worten
+  it("nennt die Kz 64 der gesendeten oder vermerkten Voranmeldungen in Worten über dem Formular, ohne sie keinen Satz dazu", () => {
+    const mitKz64 = (kz64Voranmeldungen: number) =>
+      renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, year: 2026, ust: { ...data.ust, kz64Voranmeldungen } } as Data }));
+    expect(mitKz64(-22_250_00)).toContain("Kz\u00a064 der gesendeten oder vermerkten Voranmeldungen 2026: zusammen 22.250,00\u00a0€ zurückzuzahlen.");
+    expect(mitKz64(1_200_00)).toContain("Kz\u00a064 der gesendeten oder vermerkten Voranmeldungen 2026: zusammen 1.200,00\u00a0€ nachträglich abziehbar.");
+    expect(mitKz64(0)).not.toContain("vermerkten Voranmeldungen");
+  });
+
+  // In der Bilanz fehlt die Berichtigung, bis jemand sie bucht; in der EÜR zählt sie ohne Buchung (§ 9b Abs. 2 EStG)
+  it("sagt nur bei Bilanz, dass Aufwand oder Ertrag eine freie Buchung braucht", () => {
+    const art = (gewinnermittlung: "euer" | "bilanz") => renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, gewinnermittlung } as Data }));
+    expect(art("bilanz")).toContain("Aufwand oder Ertrag daraus buchst du selbst als freie Buchung.");
+    expect(art("euer")).not.toContain("freie Buchung");
+  });
 });
 
 describe("EuerTabelle", () => {

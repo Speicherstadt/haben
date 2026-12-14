@@ -64,9 +64,9 @@ export async function ladeBerichtigung15a(year: number): Promise<Berichtigung15a
 function problem(e: Berichtigung15aEingabe): string | null {
   const { abziehbar, zurueck } = berichtigung15aSummen(e);
   if (abziehbar === 0 && zurueck === 0) return "Trag mindestens einen Betrag ein. Ohne Berichtigung löschst du den Eintrag.";
-  // Ohne Grund meldet ELSTER einen Hinweis (USt_30931), mit „andere Gründe“ ohne Begründung ebenso (USt_30935)
+  // Ohne Grund meldet ELSTER einen Hinweis (USt_30931), mit „andere Gründe“ (in Haben „Andere Nutzungsänderung“) ohne Begründung ebenso (USt_30935)
   if (e.gruende.length === 0) return "Wähle mindestens einen Grund für die Berichtigung.";
-  if (e.gruende.includes("andere") && !e.begruendung) return "Bei „andere Gründe“ gehört die Begründung für das Finanzamt dazu.";
+  if (e.gruende.includes("andere") && !e.begruendung) return "Bei „Andere Nutzungsänderung“ gehört die Begründung für das Finanzamt dazu.";
   return null;
 }
 
