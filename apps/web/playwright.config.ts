@@ -166,6 +166,7 @@ const gruppen: Record<(typeof MIT_DATEN)[number], { testMatch: string[] }> = {
     testMatch: [
       "anmelden.spec.ts",
       "befehlspalette.spec.ts",
+      "archiv-seitenansicht.spec.ts",
       "belegvorschau.spec.ts",
       "bwa.spec.ts",
       "datumsfelder.spec.ts",

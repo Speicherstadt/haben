@@ -3396,6 +3396,20 @@
       "when": 1797239564974,
       "tag": "0484_lieferschein_aus_rechnung",
       "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1797257735827,
+      "tag": "0485_lieferschein_check_namen",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
+      "breakpoints": true
     }
   ]
 }
