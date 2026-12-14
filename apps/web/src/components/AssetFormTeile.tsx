@@ -6,16 +6,18 @@ import {
   usesUsefulLife,
   CAR_DRIVES,
   type CarDrive,
+  electricPriceLimit,
   formatEuro,
   type PrivateUseRate,
   type privateUseMonth,
 } from "@haben/core";
-import { AssetMethodOptions, hasMethodHint } from "./AssetMethodOptions.tsx";
+import { AssetMethodOptions, euro, hasMethodHint } from "./AssetMethodOptions.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { KostenstelleWahl, type KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
 import type { AssetErrorKey, AssetState } from "./asset-form-lesen.ts";
 import { FieldGroup } from "./FieldGroup.tsx";
+import { Select, type SelectOption } from "./Select.tsx";
 
 /* Abschnitte des Formulars für eine Anlage (AssetForm.tsx) */
 
@@ -23,6 +25,28 @@ type TeilProps = { v: AssetState; set: (patch: Partial<AssetState>) => void; err
 
 // Schlüssel als Literale: PrivateUseRate trägt die Einheit Basispunkte und taugt deshalb nicht als Schlüssel eines Record
 const RATE_LABELS: Record<100 | 50 | 25, string> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" };
+
+const KIND_OPTIONS: SelectOption[] = Object.entries(ASSET_KINDS).map(([value, k]) => ({ value, label: k.label }));
+const DRIVE_OPTIONS: SelectOption[] = Object.entries(CAR_DRIVES).map(([value, label]) => ({ value, label }));
+
+/**
+ * Einträge von „Satz je Monat“, je mit dem Fall, für den der Satz gilt (§ 6 Abs. 1 Nr. 4 Satz 2 EStG, docs/anlagen.md).
+ * Der Vorschlag steht in der Bezeichnung, damit das geschlossene Feld ihn zeigt. Die Preisgrenze für 0,25 % hängt am
+ * Anschaffungsdatum (§ 52 Abs. 12 Sätze 4 bis 6 EStG, `electricPriceLimit`); ohne Datum heißt sie nur so.
+ */
+export function rateOptions(suggestion: PrivateUseRate, acquisitionDate: string): SelectOption[] {
+  const limit = acquisitionDate ? `${euro(electricPriceLimit(acquisitionDate))} Listenpreis` : null;
+  const descriptions: Record<100 | 50 | 25, string> = {
+    100: "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
+    50: `Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über ${limit ?? "der Preisgrenze"}`,
+    25: `Ab 2019 angeschafft: Elektroauto bis ${limit ?? "zur Preisgrenze"}`,
+  };
+  return ([100, 50, 25] as const).map((r) => ({
+    value: String(r),
+    label: r === suggestion ? `${RATE_LABELS[r]} (Vorschlag)` : RATE_LABELS[r],
+    description: descriptions[r],
+  }));
+}
 
 export function AssetBasics({
   v,
@@ -49,16 +73,8 @@ export function AssetBasics({
         )}
       </Field>
       <div className="form-row cols-2">
-        <Field label="Art">
-          {(control) => (
-            <select {...control} value={v.kind} onChange={(e) => chooseKind(e.target.value as AssetKind)} disabled={locked}>
-              {Object.entries(ASSET_KINDS).map(([value, k]) => (
-                <option key={value} value={value}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          )}
+        <Field label="Art" className="asset-wahl">
+          {(control) => <Select {...control} value={v.kind} options={KIND_OPTIONS} onChange={(kind) => chooseKind(kind as AssetKind)} disabled={locked} />}
         </Field>
         <Field label="Anschaffungsdatum" error={error("acquisitionDate")}>
           {(control) => <DatumFeld {...control} value={v.acquisitionDate} onChange={(wert) => set({ acquisitionDate: wert })} disabled={locked} required />}
@@ -170,11 +186,16 @@ export function AssetPrivateUse({
   error,
 }: TeilProps & { locked: boolean; suggestion: PrivateUseRate; effectiveRate: PrivateUseRate; monthly: ReturnType<typeof privateUseMonth> | null }) {
   return (
-    <fieldset className="stack" style={{ gridColumn: "1 / -1", border: 0, padding: 0, margin: 0, gap: 12 }} disabled={locked}>
-      <label className="checkbox">
-        <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} />
-        Auch privat genutzt (Listenpreismethode, ohne Fahrtenbuch)
-      </label>
+    <fieldset className="stack fieldset-plain" style={{ gap: 12 }} disabled={locked}>
+      <div className="checkbox-hinted">
+        <label className="checkbox">
+          <input type="checkbox" checked={v.privateUsed} onChange={(e) => set({ privateUsed: e.target.checked })} aria-describedby="private-use-hint" />
+          Auch privat genutzt
+        </label>
+        <span id="private-use-hint" className="field-hint">
+          Jeden Monat zählt ein Teil des Bruttolistenpreises als Entnahme (Listenpreismethode, ohne Fahrtenbuch).
+        </span>
+      </div>
       {v.privateUsed && (
         <div className="form-grid">
           <Field
@@ -185,26 +206,16 @@ export function AssetPrivateUse({
             {(control) => <input {...control} inputMode="decimal" value={v.listPrice} onChange={(e) => set({ listPrice: e.target.value })} />}
           </Field>
           <Field label="Antrieb">
-            {(control) => (
-              <select {...control} value={v.drive} onChange={(e) => set({ drive: e.target.value as CarDrive })}>
-                {Object.entries(CAR_DRIVES).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
+            {(control) => <Select {...control} value={v.drive} options={DRIVE_OPTIONS} onChange={(drive) => set({ drive: drive as CarDrive })} />}
           </Field>
           <Field label="Satz je Monat">
             {(control) => (
-              <select {...control} value={effectiveRate} onChange={(e) => set({ rate: Number(e.target.value) as PrivateUseRate, rateTouched: true })}>
-                {([100, 50, 25] as const).map((r) => (
-                  <option key={r} value={r}>
-                    {RATE_LABELS[r]}
-                    {r === suggestion ? " (Vorschlag)" : ""}
-                  </option>
-                ))}
-              </select>
+              <Select
+                {...control}
+                value={String(effectiveRate)}
+                options={rateOptions(suggestion, v.acquisitionDate)}
+                onChange={(rate) => set({ rate: Number(rate) as PrivateUseRate, rateTouched: true })}
+              />
             )}
           </Field>
           <label className="checkbox" style={{ alignSelf: "end" }}>
@@ -255,17 +266,21 @@ export function AssetDepreciation({
         AfA, Absetzung für Abnutzung).
       </p>
       <div className="form-row cols-2">
-        <Field label="Abschreibung" describedBy={hasMethodHint(v.method) ? "asset-depreciation-hint method-hint" : "asset-depreciation-hint"}>
+        <Field
+          label="Abschreibung"
+          className="asset-wahl"
+          describedBy={hasMethodHint(v.method) ? "asset-depreciation-hint method-hint" : "asset-depreciation-hint"}
+        >
           {(control) => (
-            <select {...control} value={v.method} onChange={(e) => set({ method: e.target.value as AssetMethod })} disabled={methodLocked}>
-              {Object.entries(ASSET_METHODS)
+            <Select
+              {...control}
+              value={v.method}
+              options={Object.entries(ASSET_METHODS)
                 .filter(([value]) => value === v.method || methodChoices(v.kind, locked, elektroOffered).includes(value as AssetMethod))
-                .map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-            </select>
+                .map(([value, label]) => ({ value, label }))}
+              onChange={(method) => set({ method: method as AssetMethod })}
+              disabled={methodLocked}
+            />
           )}
         </Field>
         {usesUsefulLife(v.method) && (

@@ -1,7 +1,7 @@
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
@@ -24,7 +24,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { eingabeNachAktion, fokusNachFehlschlag, kurzNacheinanderSpeichern } from "./felder-sperre.ts";
-import { pickOption } from "./pick-option.ts";
+import { optionList, pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
 import { bezahlungFeld, bezahlungWaehlen, kategorieFeld, nettoEintragen, positionsKarte } from "./beleg-positionen.ts";
@@ -534,10 +534,10 @@ test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus g
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Fräse");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   // Bei degressiv gibt es keinen Hinweis unter der Auswahl, also zeigt auch aria-describedby nicht darauf
   await expect(form.getByRole("combobox", { name: "Abschreibung", exact: true })).not.toHaveAttribute("aria-describedby", /method-hint/);
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
@@ -560,10 +560,10 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await expect(form.getByLabel("Bezeichnung")).toHaveAccessibleDescription("Trag eine Bezeichnung ein.");
   await expect(form.getByLabel("Anschaffungskosten netto (€)")).toHaveAccessibleDescription("Trag die Anschaffungskosten netto ein, etwa 1.200,00.");
   await form.getByLabel("Bezeichnung").fill("Drehbank degressiv");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2024-04-10");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("50.000,00");
-  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).selectOption("degressiv");
+  await pickOption(form.getByRole("combobox", { name: "Abschreibung", exact: true }), "Degressiv mit Wechsel zur linearen (§ 7 Abs. 2 EStG)");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   // Wachstumschancengesetz: April bis Dezember 2024 höchstens das Doppelte des linearen Satzes und 20 %
   await expect(form.getByText("Höchstens 20 %; leer lassen für den Höchstsatz.")).toBeVisible();
@@ -608,11 +608,65 @@ test("Anlage übernehmen: degressive AfA mit Höchstsatz, Restbuchwert geprüft,
   await expect(plan.locator(".table-row", { hasText: /^2026/ })).not.toContainText("Sonder-AfA");
 });
 
+/** Linie über dem unteren Abschnitt und die Abstände darum: vom Inhalt des oberen bis zur Linie, von der Linie bis zur Überschrift */
+async function trennung(oben: Locator, unten: Locator) {
+  const inhalt = await oben.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom);
+  const { linie, y } = await unten.evaluate((el) => ({ linie: getComputedStyle(el).borderTop, y: el.getBoundingClientRect().top }));
+  const titel = (await unten.getByRole("heading", { level: 3 }).boundingBox())!.y;
+  return { linie, darueber: Math.round(y - inhalt), darunter: Math.round(titel - y) };
+}
+
+// Die Sonder-AfA steht als eigener Abschnitt über dem Anlagenformular: benannte Region, bündig mit dessen Abschnitten und
+// durch dieselbe Linie von „Anlage“ getrennt. Ohne Sonder-AfA (GWG) beginnt die Karte ohne Linie (#3160).
+test("Anlage: Sonder-AfA als Abschnitt bündig über dem Anlagenformular, mit Linie zur Anlage und ohne axe-Verstöße (#3160)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const fenster = page.viewportSize();
+  try {
+    const [linear] = await sql<{ id: string }[]>`insert into assets
+      (name, kind, method, account, acquisition_date, cost, useful_life_months, opening_date, opening_book_value)
+      values ('Fräse Abschnitt', 'sonstiges', 'linear', '0490', '2025-03-01', 1200000, 120, '2026-01-01', 1110000) returning id`;
+    const [gwg] = await sql<{ id: string }[]>`insert into assets (name, kind, method, account, acquisition_date, cost, opening_date, opening_book_value)
+      values ('Stuhl Abschnitt', 'sonstiges', 'gwg', '0480', '2025-03-01', 50000, '2026-01-01', 0) returning id`;
+    const angaben = page.getByRole("region", { name: "Angaben", exact: true });
+    // Der Abschnitt um eine Überschrift, gefunden über sie, damit er auch ohne Namen (vor #3160) messbar ist
+    const teil = (name: string) => angaben.getByRole("heading", { name, level: 3, exact: true }).locator("..");
+    const obenLinie = (name: string) => teil(name).evaluate((el) => getComputedStyle(el).borderTopWidth);
+
+    for (const groesse of [
+      { width: 1280, height: 900 },
+      { width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(groesse);
+      await go(`/anlagen/${linear!.id}`);
+      await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Sonder-AfA nach § 7g EStG", "Anlage", "Abschreibung", "Abgang", "Notiz"]);
+      const region = angaben.getByRole("region", { name: "Sonder-AfA nach § 7g EStG", exact: true });
+      await expect.soft(region.getByRole("button", { name: "Sonder-AfA speichern" }), `${groesse.width}px: Region`).toBeVisible();
+      const links = await Promise.all((await angaben.getByRole("heading", { level: 3 }).all()).map(async (h) => (await h.boundingBox())!.x));
+      expect.soft(links, `${groesse.width}px: x der Überschriften`).toEqual(links.map(() => links[1]));
+      // Wie zwischen Anlage und Abschreibung; die Sonder-AfA ist der erste Abschnitt, über ihr keine Linie
+      const zwischen = await trennung(teil("Sonder-AfA nach § 7g EStG"), teil("Anlage"));
+      expect.soft(zwischen, `${groesse.width}px: Linie zwischen Sonder-AfA und Anlage`).toEqual(await trennung(teil("Anlage"), teil("Abschreibung")));
+      expect.soft(await obenLinie("Sonder-AfA nach § 7g EStG"), `${groesse.width}px: Linie über der Sonder-AfA`).toBe("0px");
+    }
+
+    await page.setViewportSize(fenster!);
+    await go(`/anlagen/${gwg!.id}`);
+    await expect(angaben.getByRole("heading", { level: 3 })).toHaveText(["Anlage", "Abschreibung", "Abgang", "Notiz"]);
+    expect(await obenLinie("Anlage"), "ohne Sonder-AfA keine Linie über der Anlage").toBe("0px");
+
+    await ohneAxeVerstoesse(page, [`/anlagen/${linear!.id}`]);
+  } finally {
+    await sql`delete from assets where name in ('Fräse Abschnitt', 'Stuhl Abschnitt')`;
+    await sql.end();
+    if (fenster) await page.setViewportSize(fenster);
+  }
+});
+
 test("Anlage übernehmen: der erste Tag in Haben ist ein Monatserster, der 31.12. fragt nach dem 01.01. (#2714)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Drehbank Stichtag");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill("2025-10-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.200,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
@@ -657,11 +711,11 @@ test("Anlage anlegen: Erinnerungswert angehakt, dann zu Computer gewechselt, wir
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Notebook mit Haken");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("5");
   await form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen").check();
   // Computer: Nutzungsdauer ein Jahr, ohne Erinnerungswert; das ausgeblendete Häkchen darf nicht mitgehen
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Computer, Hardware und Software" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Computer, Hardware und Software");
   await expect(form.getByLabel("Erinnerungswert 1 € bis zum Abgang stehen lassen")).toHaveCount(0);
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("1.500,00");
@@ -677,7 +731,7 @@ test("Anlage: Eingaben direkt nach dem Speichern bleiben erhalten (#1793)", asyn
   const form = page.getByRole("region", { name: "Angaben" });
   const bezeichnung = form.getByLabel("Bezeichnung");
   await bezeichnung.fill("Werkbank Sperre");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
   await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
@@ -720,7 +774,7 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera Entnahme");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
@@ -764,12 +818,61 @@ test("Anlage: Abgang als Entnahme ins Privatvermögen mit Entnahmewert und Vorst
   await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
 });
 
+test("Anlage: Satz der Privatnutzung als Auswahl, je Satz mit Erklärung, Vorschlag markiert, per Tastatur gewählt (#3148)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Elektroauto Satz");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-03-01");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("48.000,00");
+  await form.getByLabel("Erster Tag in Haben").fill(`${YEAR}-01-01`);
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("40.000,00");
+  await form.getByRole("checkbox", { name: /^Auch privat genutzt/ }).check();
+  await form.getByLabel("Bruttolistenpreis (€)").fill("58.990,00");
+  const antrieb = form.getByRole("combobox", { name: "Antrieb", exact: true });
+  const satz = form.getByRole("combobox", { name: "Satz je Monat", exact: true });
+  // Vorbelegt ist Elektro; erst ein anderer Antrieb zeigt, dass die Wahl ankommt: der Vorschlag folgt ihm
+  await pickOption(antrieb, "Verbrenner");
+  await expect(satz).toHaveText("1 % (Vorschlag)");
+  await pickOption(antrieb, "Elektro");
+  // Elektroauto, vor Juli 2025 angeschafft, unter der Preisgrenze von 70.000 €: 0,25 % ist der Vorschlag, auch geschlossen erkennbar
+  await expect(satz).toHaveText("0,25 % (Vorschlag)");
+  await satz.click();
+  const saetze = await optionList(satz);
+  await expect(saetze.getByRole("option")).toHaveCount(3);
+  await expect(saetze.getByRole("option", { name: "1 %", exact: true })).toHaveAccessibleDescription(
+    "Verbrenner, Hybride ohne Begünstigung und jedes Auto, das vor 2019 angeschafft wurde",
+  );
+  await expect(saetze.getByRole("option", { name: "0,5 %", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: begünstigter Plug-in-Hybrid oder Elektroauto über 70\.000\s€ Listenpreis$/,
+  );
+  await expect(saetze.getByRole("option", { name: "0,25 % (Vorschlag)", exact: true })).toHaveAccessibleDescription(
+    /^Ab 2019 angeschafft: Elektroauto bis 70\.000\s€ Listenpreis$/,
+  );
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(satz).toHaveAttribute("aria-expanded", "false");
+  await pickOptionByKeyboard(satz, "0,5 %");
+  await expect(satz).toHaveText("0,5 %");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await page.waitForURL(/\/anlagen\/[0-9a-f-]{36}$/);
+  // Gespeichert ist der gewählte Satz, nicht der Vorschlag
+  const angaben = page.getByRole("region", { name: "Angaben" });
+  await expect(angaben.getByRole("combobox", { name: "Satz je Monat", exact: true })).toHaveText("0,5 %");
+  await expect(angaben.getByRole("combobox", { name: "Antrieb", exact: true })).toHaveText("Elektro");
+  await expect(angaben.getByRole("combobox", { name: "Art", exact: true })).toHaveText("Fahrzeug");
+  // Die Anlage gehört nur diesem Test
+  await page.locator(".page-head").getByRole("button", { name: "Löschen", exact: true }).click();
+  await bestaetigen(page, "Anlage löschen");
+  await expect(page).toHaveURL(/\/anlagen(?:\?.*)?$/);
+});
+
 test("BWA: Abschreibungen anteilig aus dem Anlagenverzeichnis, mit Hinweis und Link zur Anlage, ohne axe-Verstöße (#1635)", async () => {
   // Zum 01.01. übernommen, 1.200 € auf 24 Restmonate: 50 € im Monat, im Vorjahr noch nichts
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });
   await form.getByLabel("Bezeichnung").fill("Kamera BWA");
-  await form.getByRole("combobox", { name: "Art", exact: true }).selectOption({ label: "Sonstige Betriebs- und Geschäftsausstattung" });
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Sonstige Betriebs- und Geschäftsausstattung");
   await form.getByLabel("Anschaffungsdatum").fill(`${YEAR - 2}-01-10`);
   await form.getByLabel("Anschaffungskosten netto (€)").fill("2.400,00");
   await form.getByLabel("Nutzungsdauer in Jahren").fill("4");
