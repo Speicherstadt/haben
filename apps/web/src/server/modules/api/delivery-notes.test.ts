@@ -10,12 +10,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   let writer: string;
   let reader: string;
   let api: typeof import("./index.ts");
-  let rechnungen: typeof import("../rechnungen/index.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
     api = await import("./index.ts");
-    rechnungen = await import("../rechnungen/index.ts");
+    invoices = await import("../rechnungen/index.ts");
     const { createContact } = await import("../stammdaten/index.ts");
     const { CONTACT_DEFAULTS } = await import("./schemas.ts");
     const { createMcpToken, setMcpEnabled } = await import("../mcp/index.ts");
@@ -52,8 +52,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   }
 
   /** Bestätigung über 20 Stück Bausatz und 1 Handbuch */
-  async function bestaetigung() {
-    const input = rechnungen.directConfirmationSchema.parse({
+  async function createConfirmation() {
+    const input = invoices.directConfirmationSchema.parse({
       contactId,
       issueDate: "2026-10-02",
       lines: [
@@ -61,24 +61,24 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
         { description: "Handbuch", quantity: 1_000, unit: "Stk.", unitPrice: 500, taxRate: 1900 },
       ],
     });
-    return (await rechnungen.createOrderConfirmation(actor, input, "2026-10-02", { id: crypto.randomUUID() })).confirmation;
+    return (await invoices.createOrderConfirmation(actor, input, "2026-10-02", { id: crypto.randomUUID() })).confirmation;
   }
 
-  const stand = async (id: string) => {
-    const response = await call("GET", `/auftragsbestaetigungen/${id}`, undefined, await auftragsLeser());
+  const deliveryState = async (id: string) => {
+    const response = await call("GET", `/auftragsbestaetigungen/${id}`, undefined, await confirmationReaderToken());
     expect(response.status).toBe(200);
     return response.json();
   };
-  let abLeser: string | undefined;
-  async function auftragsLeser() {
+  let confirmationReader: string | undefined;
+  async function confirmationReaderToken() {
     const { createMcpToken } = await import("../mcp/index.ts");
-    abLeser ??= (await createMcpToken({ name: "ab", days: 30, scopes: ["auftragsbestaetigungen:lesen"] }, new Date(), actor)).token;
-    return abLeser;
+    confirmationReader ??= (await createMcpToken({ name: "ab", days: 30, scopes: ["auftragsbestaetigungen:lesen"] }, new Date(), actor)).token;
+    return confirmationReader;
   }
 
   it("liest einen freien Lieferschein ohne Auftragsbestätigung (#390): Bestätigung null, Kunde aus dem Empfänger", async () => {
-    const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
-    await rechnungen.updateFreeDeliveryNoteDraft(actor, id, {
+    const { id } = await invoices.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    await invoices.updateFreeDeliveryNoteDraft(actor, id, {
       issueDate: "2026-10-05",
       deliveryDate: "2026-10-05",
       note: "",
@@ -87,9 +87,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       recipient: { name: "Lieferung Gamma", strasse: "Prüfweg 3", plz: "00003", ort: "Testort", land: "DE" },
       lines: [{ description: "Leihgerät", quantity: 1_000, unit: "Stk.", detail: "Seriennummer 4711" }],
     });
-    const entwurf = await call("GET", `/lieferscheine/${id}`, undefined, reader);
-    expect(entwurf.status).toBe(200);
-    expect(await entwurf.json()).toMatchObject({
+    const draftResponse = await call("GET", `/lieferscheine/${id}`, undefined, reader);
+    expect(draftResponse.status).toBe(200);
+    expect(await draftResponse.json()).toMatchObject({
       status: "draft",
       orderConfirmationId: null,
       orderConfirmationNumber: null,
@@ -97,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       lines: [{ position: 1, description: "Leihgerät", unit: "Stk.", quantity: 1_000, detail: "Seriennummer 4711" }],
       warnings: [],
     });
-    await rechnungen.finalizeDeliveryNote(actor, id);
+    await invoices.finalizeDeliveryNote(actor, id);
     expect(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json()).toMatchObject({
       status: "final",
       number: "LS-2026-001",
@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("ändert einen freien Entwurf nicht (422) und löscht ihn wie jeden anderen (#390)", async () => {
-    const { id } = await rechnungen.createFreeDeliveryNoteDraft(actor, "2026-10-05");
+    const { id } = await invoices.createFreeDeliveryNoteDraft(actor, "2026-10-05");
     const patch = await call("PATCH", `/lieferscheine/${id}`, { note: "Neu" });
     expect(patch.status).toBe(422);
     expect(await patch.text()).toMatch(/keine Auftragsbestätigung/);
@@ -117,17 +117,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("Akzeptanz: zwei Entwürfe über 5 und 15 von 20, nach dem Festschreiben 20 geliefert und 0 offen", async () => {
-    const ab = await bestaetigung();
-    const erster = await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 5_000 }] });
-    expect(erster.status).toBe(201);
-    const zweiter = await call("POST", "/lieferscheine", {
-      orderConfirmationId: ab.id,
+    const confirmation = await createConfirmation();
+    const first = await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id, lines: [{ position: 1, quantity: 5_000 }] });
+    expect(first.status).toBe(201);
+    const second = await call("POST", "/lieferscheine", {
+      orderConfirmationId: confirmation.id,
       lines: [{ position: 1, quantity: 15_000, detail: "S/N 100-114" }],
       deliveryDate: "2026-10-09",
     });
-    expect(zweiter.status).toBe(201);
-    expect(zweiter.headers.get("Location")).toMatch(/^\/api\/v1\/lieferscheine\/[0-9a-f-]{36}$/);
-    const [a, b] = [await erster.json(), await zweiter.json()];
+    expect(second.status).toBe(201);
+    expect(second.headers.get("Location")).toMatch(/^\/api\/v1\/lieferscheine\/[0-9a-f-]{36}$/);
+    const [a, b] = [await first.json(), await second.json()];
     expect(b).toMatchObject({
       url: `http://localhost:3000/lieferscheine/${b.id}`,
       status: "draft",
@@ -141,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       ],
     });
 
-    expect((await stand(ab.id)).lines).toEqual([
+    expect((await deliveryState(confirmation.id)).lines).toEqual([
       {
         position: 1,
         description: "Bausatz Alpha",
@@ -169,11 +169,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
         invoicedInDrafts: 0,
       },
     ]);
-    await rechnungen.finalizeDeliveryNote(actor, a.id);
-    await rechnungen.finalizeDeliveryNote(actor, b.id);
-    const nachher = await stand(ab.id);
-    expect(nachher.lines[0]).toMatchObject({ confirmed: 20_000, delivered: 20_000, inDrafts: 0, open: 0 });
-    expect(nachher.references).toEqual({
+    await invoices.finalizeDeliveryNote(actor, a.id);
+    await invoices.finalizeDeliveryNote(actor, b.id);
+    const after = await deliveryState(confirmation.id);
+    expect(after.lines[0]).toMatchObject({ confirmed: 20_000, delivered: 20_000, inDrafts: 0, open: 0 });
+    expect(after.references).toEqual({
       quote: null,
       invoices: [],
       deliveryNotes: [
@@ -188,8 +188,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("Übermenge: 201 mit Hinweis und Restmenge statt 422", async () => {
-    const ab = await bestaetigung();
-    const response = await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 21_000 }] });
+    const confirmation = await createConfirmation();
+    const response = await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id, lines: [{ position: 1, quantity: 21_000 }] });
     expect(response.status).toBe(201);
     expect((await response.json()).warnings).toEqual([
       { position: 1, quantity: 21_000, remainder: 20_000, message: "Position 1: mehr als offen (offen 20 Stk.); festschreiben geht trotzdem." },
@@ -197,8 +197,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("festgeschrieben: PATCH und DELETE geben 409, ein Entwurf lässt sich ändern und löschen", async () => {
-    const ab = await bestaetigung();
-    const draft = await (await call("POST", "/lieferscheine", { orderConfirmationId: ab.id })).json();
+    const confirmation = await createConfirmation();
+    const draft = await (await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id })).json();
     expect(draft.lines.map((l: { quantity: number }) => l.quantity)).toEqual([20_000, 1_000]);
     const patched = await call("PATCH", `/lieferscheine/${draft.id}`, {
       lines: [{ position: 2, quantity: 1_000 }],
@@ -210,40 +210,40 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     expect(
       (await (await call("PATCH", `/lieferscheine/${draft.id}`, { note: "Bitte klingeln" })).json()).lines.map((l: { quantity: number }) => l.quantity),
     ).toEqual([0, 1_000]);
-    await rechnungen.finalizeDeliveryNote(actor, draft.id);
+    await invoices.finalizeDeliveryNote(actor, draft.id);
     expect((await call("PATCH", `/lieferscheine/${draft.id}`, { note: "später" })).status).toBe(409);
     expect((await call("DELETE", `/lieferscheine/${draft.id}`)).status).toBe(409);
     expect((await call("GET", `/lieferscheine/${draft.id}`, undefined, reader)).status).toBe(200);
-    const zweiter = await (await call("POST", "/lieferscheine", { orderConfirmationId: ab.id })).json();
-    expect((await call("DELETE", `/lieferscheine/${zweiter.id}`)).status).toBe(204);
-    expect((await call("GET", `/lieferscheine/${zweiter.id}`, undefined, reader)).status).toBe(404);
+    const second = await (await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id })).json();
+    expect((await call("DELETE", `/lieferscheine/${second.id}`)).status).toBe(204);
+    expect((await call("GET", `/lieferscheine/${second.id}`, undefined, reader)).status).toBe(404);
   });
 
   it("422 mit Feld bei unbekannter Position, zu langem Text oder ohne Auftragsbestätigung", async () => {
-    const ab = await bestaetigung();
+    const confirmation = await createConfirmation();
     const issues = async (body: unknown) => {
       const response = await call("POST", "/lieferscheine", body);
       expect(response.status).toBe(422);
       return (await response.json()).error.issues;
     };
-    expect(await issues({ orderConfirmationId: ab.id, lines: [{ position: 9, quantity: 1_000 }] })).toEqual([
+    expect(await issues({ orderConfirmationId: confirmation.id, lines: [{ position: 9, quantity: 1_000 }] })).toEqual([
       expect.objectContaining({ path: "lines.0.position" }),
     ]);
-    expect(await issues({ orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 1_000, detail: "x".repeat(1995) }] })).toEqual([
+    expect(await issues({ orderConfirmationId: confirmation.id, lines: [{ position: 1, quantity: 1_000, detail: "x".repeat(1995) }] })).toEqual([
       expect.objectContaining({ path: "lines.0.detail" }),
     ]);
     expect(await issues({ orderConfirmationId: crypto.randomUUID() })).toEqual([expect.objectContaining({ path: "orderConfirmationId" })]);
   });
 
   it("externe Referenz: 201 neu, 200 vorhanden, auch gleichzeitig; Liste filtert nach Bestätigung, Status und Referenz", async () => {
-    const ab = await bestaetigung();
-    const body = { orderConfirmationId: ab.id, lines: [{ position: 2, quantity: 1_000 }], externalSource: "versand", externalId: "PAKET-7" };
+    const confirmation = await createConfirmation();
+    const body = { orderConfirmationId: confirmation.id, lines: [{ position: 2, quantity: 1_000 }], externalSource: "versand", externalId: "PAKET-7" };
     const statuses = (await Promise.all([call("POST", "/lieferscheine", body), call("POST", "/lieferscheine", body)])).map((r) => r.status).sort();
     expect(statuses).toEqual([200, 201]);
-    await call("POST", "/lieferscheine", { orderConfirmationId: ab.id });
+    await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id });
     const list = async (query: string) =>
       (await (await call("GET", `/lieferscheine?${query}`, undefined, reader)).json()) as { total: number; data: { externalId: string | null }[] };
-    expect((await list(`orderConfirmationId=${ab.id}`)).total).toBe(2);
+    expect((await list(`orderConfirmationId=${confirmation.id}`)).total).toBe(2);
     expect((await list("externalSource=versand&externalId=PAKET-7")).data.map((n) => n.externalId)).toEqual(["PAKET-7"]);
     expect((await list("status=final")).total).toBe(0);
     expect((await list("status=draft&limit=1")).data).toHaveLength(1);
@@ -251,9 +251,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("Rechte und OpenAPI: lesen reicht nicht zum Anlegen; das PDF gibt es als application/pdf", async () => {
-    const ab = await bestaetigung();
-    expect((await call("POST", "/lieferscheine", { orderConfirmationId: ab.id }, reader)).status).toBe(403);
-    const draft = await (await call("POST", "/lieferscheine", { orderConfirmationId: ab.id })).json();
+    const confirmation = await createConfirmation();
+    expect((await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id }, reader)).status).toBe(403);
+    const draft = await (await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id })).json();
     const pdf = await call("GET", `/lieferscheine/${draft.id}/pdf`, undefined, reader);
     expect(pdf.headers.get("content-type")).toBe("application/pdf");
     const { paths } = await (await call("GET", "/openapi.json", undefined, reader)).json();
@@ -262,50 +262,50 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
   });
 
   it("Liste über mehrere Bestätigungen: Lieferstand je Bestätigung, Entwürfe zuerst, gleich viele Abfragen bei mehr Einträgen", async () => {
-    const a = await bestaetigung();
-    const b = await bestaetigung();
-    const geliefert = await (await call("POST", "/lieferscheine", { orderConfirmationId: a.id, lines: [{ position: 1, quantity: 15_000 }] })).json();
-    await rechnungen.finalizeDeliveryNote(actor, geliefert.id);
-    const entwurfA = await (await call("POST", "/lieferscheine", { orderConfirmationId: a.id, lines: [{ position: 1, quantity: 10_000 }] })).json();
-    const entwurfB = await (await call("POST", "/lieferscheine", { orderConfirmationId: b.id, lines: [{ position: 1, quantity: 10_000 }] })).json();
+    const a = await createConfirmation();
+    const b = await createConfirmation();
+    const delivered = await (await call("POST", "/lieferscheine", { orderConfirmationId: a.id, lines: [{ position: 1, quantity: 15_000 }] })).json();
+    await invoices.finalizeDeliveryNote(actor, delivered.id);
+    const draftA = await (await call("POST", "/lieferscheine", { orderConfirmationId: a.id, lines: [{ position: 1, quantity: 10_000 }] })).json();
+    const draftB = await (await call("POST", "/lieferscheine", { orderConfirmationId: b.id, lines: [{ position: 1, quantity: 10_000 }] })).json();
 
     const { db } = await import("../../db/index.ts");
     const select = vi.spyOn(db, "select");
     const execute = vi.spyOn(db, "execute");
-    const abfragen = async (query: string) => {
+    const listWithQueryCount = async (query: string) => {
       select.mockClear();
       execute.mockClear();
       const page = await (await call("GET", `/lieferscheine?${query}`, undefined, reader)).json();
       return { page, anzahl: select.mock.calls.length + execute.mock.calls.length };
     };
     // Ein Entwurf oder zwei zu verschiedenen Bestätigungen: gleich viele Abfragen
-    const einer = await abfragen("status=draft&limit=1");
-    const zwei = await abfragen("status=draft&limit=10");
-    const alle = await abfragen("limit=10");
+    const one = await listWithQueryCount("status=draft&limit=1");
+    const two = await listWithQueryCount("status=draft&limit=10");
+    const all = await listWithQueryCount("limit=10");
     select.mockRestore();
     execute.mockRestore();
-    expect(einer.page.data).toHaveLength(1);
-    expect(zwei.page.data).toHaveLength(2);
-    expect(zwei.anzahl).toBe(einer.anzahl);
+    expect(one.page.data).toHaveLength(1);
+    expect(two.page.data).toHaveLength(2);
+    expect(two.anzahl).toBe(one.anzahl);
 
     // Neueste Entwürfe zuerst, dann der festgeschriebene; die Übermenge zählt die Lieferung je Bestätigung
-    expect(alle.page.total).toBe(3);
+    expect(all.page.total).toBe(3);
     expect(
-      alle.page.data.map((n: { id: string; status: string; warnings: { remainder: number }[] }) => [n.id, n.status, n.warnings.map((w) => w.remainder)]),
+      all.page.data.map((n: { id: string; status: string; warnings: { remainder: number }[] }) => [n.id, n.status, n.warnings.map((w) => w.remainder)]),
     ).toEqual([
-      [entwurfB.id, "draft", []],
-      [entwurfA.id, "draft", [5_000]],
-      [geliefert.id, "final", []],
+      [draftB.id, "draft", []],
+      [draftA.id, "draft", [5_000]],
+      [delivered.id, "final", []],
     ]);
   });
 
   it("PATCH ohne lines und ohne deliveryAddress behält Lieferanschrift und Text einer Position ohne Menge; null setzt die des Kunden", async () => {
-    const ab = await bestaetigung();
-    const lager = { name: "Lager Süd", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
+    const confirmation = await createConfirmation();
+    const warehouse = { name: "Lager Süd", strasse: "Lagerweg 7", plz: "80331", ort: "München", land: "DE" };
     const draft = await (
       await call("POST", "/lieferscheine", {
-        orderConfirmationId: ab.id,
-        deliveryAddress: lager,
+        orderConfirmationId: confirmation.id,
+        deliveryAddress: warehouse,
         lines: [
           { position: 1, quantity: 0, detail: "S/N 100-114" },
           { position: 2, quantity: 1_000 },
@@ -318,26 +318,26 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       [0, "S/N 100-114"],
       [1_000, ""],
     ]);
-    const kunde = await (await call("PATCH", `/lieferscheine/${draft.id}`, { deliveryAddress: null })).json();
-    expect(kunde).toMatchObject({ note: "Bitte klingeln", deliveryAddress: null });
+    const customerAddress = await (await call("PATCH", `/lieferscheine/${draft.id}`, { deliveryAddress: null })).json();
+    expect(customerAddress).toMatchObject({ note: "Bitte klingeln", deliveryAddress: null });
   });
 
   it("Liste blättert von den Entwürfen in die festgeschriebenen, ohne einen auszulassen oder doppelt zu nennen", async () => {
-    const ab = await bestaetigung();
+    const confirmation = await createConfirmation();
     const ids: string[] = [];
     for (let i = 0; i < 4; i++) {
-      ids.push((await (await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, lines: [{ position: 2, quantity: 250 }] })).json()).id);
+      ids.push((await (await call("POST", "/lieferscheine", { orderConfirmationId: confirmation.id, lines: [{ position: 2, quantity: 250 }] })).json()).id);
     }
-    await rechnungen.finalizeDeliveryNote(actor, ids[0]!);
-    await rechnungen.finalizeDeliveryNote(actor, ids[1]!);
-    const seite = async (query: string) =>
+    await invoices.finalizeDeliveryNote(actor, ids[0]!);
+    await invoices.finalizeDeliveryNote(actor, ids[1]!);
+    const listPage = async (query: string) =>
       (await (await call("GET", `/lieferscheine?${query}`, undefined, reader)).json()) as { total: number; data: { id: string }[] };
-    const einzeln: string[] = [];
-    for (let offset = 0; offset < 5; offset++) einzeln.push(...(await seite(`limit=1&offset=${offset}`)).data.map((n) => n.id));
+    const oneByOne: string[] = [];
+    for (let offset = 0; offset < 5; offset++) oneByOne.push(...(await listPage(`limit=1&offset=${offset}`)).data.map((n) => n.id));
     // Entwürfe neueste zuerst, dann die festgeschriebenen nach Nummer absteigend
-    expect(einzeln).toEqual([ids[3], ids[2], ids[1], ids[0]]);
-    expect((await seite("limit=3&offset=1")).data.map((n) => n.id)).toEqual([ids[2], ids[1], ids[0]]);
-    expect((await seite("limit=3&offset=3")).total).toBe(4);
+    expect(oneByOne).toEqual([ids[3], ids[2], ids[1], ids[0]]);
+    expect((await listPage("limit=3&offset=1")).data.map((n) => n.id)).toEqual([ids[2], ids[1], ids[0]]);
+    expect((await listPage("limit=3&offset=3")).total).toBe(4);
   });
 
   it("references.invoices nennt alle Rechnungen zum Angebot, auch Abschläge und Entwürfe, ohne stornierte", async () => {
@@ -361,17 +361,19 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     await setQuoteDecision(actor, quote.id, "angenommen");
     // Die Bestätigung liegt frühestens am Tag der Annahme (#2499)
     await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
-    const ab = (await rechnungen.createOrderConfirmation(actor, { quoteId: quote.id }, "2026-10-02", { id: crypto.randomUUID() })).confirmation;
-    const abschlag = await quoteToInvoice(actor, quote.id, "2026-10-03", "abschlag");
-    const { references } = await stand(ab.id);
+    const confirmation = (await invoices.createOrderConfirmation(actor, { quoteId: quote.id }, "2026-10-02", { id: crypto.randomUUID() })).confirmation;
+    const downPayment = await quoteToInvoice(actor, quote.id, "2026-10-03", "abschlag");
+    const { references } = await deliveryState(confirmation.id);
     expect(references.quote).toEqual({ id: quote.id, number: quote.number });
-    expect(references.invoices).toEqual([{ id: abschlag.id, number: null, status: "draft", kind: "rechnung", variant: "abschlag" }]);
-    await rechnungen.deleteDraft(actor, abschlag.id);
-    const rechnung = await quoteToInvoice(actor, quote.id, "2026-10-04");
-    const fest = await rechnungen.finalizeInvoice(actor, rechnung.id, kleinunternehmerStand);
-    expect((await stand(ab.id)).references.invoices).toEqual([{ id: rechnung.id, number: fest.number, status: "final", kind: "rechnung", variant: null }]);
+    expect(references.invoices).toEqual([{ id: downPayment.id, number: null, status: "draft", kind: "rechnung", variant: "abschlag" }]);
+    await invoices.deleteDraft(actor, downPayment.id);
+    const invoice = await quoteToInvoice(actor, quote.id, "2026-10-04");
+    const finalized = await invoices.finalizeInvoice(actor, invoice.id, kleinunternehmerStand);
+    expect((await deliveryState(confirmation.id)).references.invoices).toEqual([
+      { id: invoice.id, number: finalized.number, status: "final", kind: "rechnung", variant: null },
+    ]);
     // Storniert: weder die Rechnung noch ihr Storno
-    await rechnungen.cancelInvoice(actor, rechnung.id, "2026-10-05");
-    expect((await stand(ab.id)).references.invoices).toEqual([]);
+    await invoices.cancelInvoice(actor, invoice.id, "2026-10-05");
+    expect((await deliveryState(confirmation.id)).references.invoices).toEqual([]);
   });
 });

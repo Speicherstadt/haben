@@ -14,30 +14,30 @@ export const Route = createFileRoute("/_app/lieferscheine/")({
     suche: z.optional(textInAdresse(z.string())),
     seite: z.optional(z.int().check(z.minimum(1), z.maximum(10_000_000))),
   }),
-  loaderDeps: ({ search }) => ({ suche: search.suche?.trim().slice(0, 100) || undefined, seite: search.seite }),
-  loader: ({ deps }) => getDeliveryNoteList({ data: { search: deps.suche, page: deps.seite } }),
+  loaderDeps: ({ search }) => ({ search: search.suche?.trim().slice(0, 100) || undefined, page: search.seite }),
+  loader: ({ deps }) => getDeliveryNoteList({ data: { search: deps.search, page: deps.page } }),
   head: () => ({ meta: [{ title: "Lieferscheine · Haben" }] }),
   component: DeliveryNotesPage,
 });
 
 /** Alle Lieferscheine (#2927); „Neuer Lieferschein“ legt einen freien Entwurf ohne Auftragsbestätigung an (#390) */
 function DeliveryNotesPage() {
-  const { data, total, unfilteredTotal: alle, limit, offset } = Route.useLoaderData();
-  const { suche, seite = 1 } = Route.useSearch();
+  const { data, total, unfilteredTotal, limit, offset } = Route.useLoaderData();
+  const { suche: search, seite: page = 1 } = Route.useSearch();
   const navigate = Route.useNavigate();
   // Gesucht wird mit dem gekürzten Text, nicht mit dem rohen aus der Adresse
-  const { suche: gesucht } = Route.useLoaderDeps();
+  const { search: searched } = Route.useLoaderDeps();
   // Gesucht wird auf dem Server; die Adresse bekommt den Text nach einer kurzen Pause, eine neue Suche beginnt auf Seite 1
-  const [query, setQuery] = useTextInAdresse(suche, (suche) => void navigate({ search: { suche }, replace: true, resetScroll: false }), "suche", 100);
-  const neu = useServerFn(newFreeDeliveryNote);
+  const [query, setQuery] = useTextInAdresse(search, (text) => void navigate({ search: { suche: text }, replace: true, resetScroll: false }), "suche", 100);
+  const createDraft = useServerFn(newFreeDeliveryNote);
   const { busy, notice, run } = useAction();
-  const onNeu = () =>
+  const onNew = () =>
     run(async () => {
-      const draft = await neu();
+      const draft = await createDraft();
       await navigate({ to: "/lieferscheine/$id", params: { id: draft.id } });
     });
-  const neuKnopf = (
-    <button type="button" className="btn btn-primary" onClick={() => void onNeu()} disabled={busy}>
+  const newButton = (
+    <button type="button" className="btn btn-primary" onClick={() => void onNew()} disabled={busy}>
       Neuer Lieferschein
     </button>
   );
@@ -48,11 +48,11 @@ function DeliveryNotesPage() {
           <div className="eyebrow">{menueGruppe("/lieferscheine")}</div>
           <h1>Lieferscheine</h1>
         </div>
-        <div className="actions">{neuKnopf}</div>
+        <div className="actions">{newButton}</div>
       </div>
       <NoticeBanner notice={notice} />
-      {alle > 0 && (
-        <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, alle, ["Lieferschein", "Lieferscheine", "Lieferscheinen"])}>
+      {unfilteredTotal > 0 && (
+        <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, unfilteredTotal, ["Lieferschein", "Lieferscheine", "Lieferscheinen"])}>
           <FilterSuche
             label="Lieferscheine durchsuchen"
             placeholder="Suchen: Nummer, Kunde oder Auftragsbestätigung"
@@ -63,17 +63,17 @@ function DeliveryNotesPage() {
         </FilterLeiste>
       )}
       <section className="card" aria-label="Liste der Lieferscheine">
-        {alle === 0 ? (
+        {unfilteredTotal === 0 ? (
           <>
             <p className="muted" style={{ margin: 0 }}>
               Hier stehen deine Lieferscheine. Einen Lieferschein zu einer Auftragsbestätigung legst du bei der Bestätigung an, einen ohne sie hier, etwa für
               ein Leihgerät.
             </p>
-            <div style={{ alignSelf: "flex-start" }}>{neuKnopf}</div>
+            <div style={{ alignSelf: "flex-start" }}>{newButton}</div>
           </>
-        ) : total === 0 && gesucht ? (
+        ) : total === 0 && searched ? (
           <p className="muted" style={{ margin: 0 }}>
-            Kein Lieferschein passt zu „{gesucht}“.{" "}
+            Kein Lieferschein passt zu „{searched}“.{" "}
             <Link
               to="/lieferscheine"
               onClick={(event) => {
@@ -114,13 +114,13 @@ function DeliveryNotesPage() {
         )}
         {(offset > 0 || offset + limit < total) && (
           <nav className="actions" aria-label="Seiten der Lieferscheine">
-            {seite > 1 && (
-              <Link className="btn" to="/lieferscheine" search={{ suche, seite: seite - 1 }}>
+            {page > 1 && (
+              <Link className="btn" to="/lieferscheine" search={{ suche: search, seite: page - 1 }}>
                 Vorherige Seite
               </Link>
             )}
             {offset + limit < total && (
-              <Link className="btn" to="/lieferscheine" search={{ suche, seite: seite + 1 }}>
+              <Link className="btn" to="/lieferscheine" search={{ suche: search, seite: page + 1 }}>
                 Nächste Seite
               </Link>
             )}
