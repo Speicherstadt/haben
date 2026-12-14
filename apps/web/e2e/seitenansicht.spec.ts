@@ -443,7 +443,8 @@ test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page
   await expect(tafel).toBeVisible();
   // Was darin steht, tut, was es soll: „Öffnen“ zeigt das Original im eigenen Tab
   const [tab] = await Promise.all([page.waitForEvent("popup"), tafel.getByRole("link", { name: "Öffnen" }).click()]);
-  expect(new URL(tab.url()).pathname).toBe(datei);
+  // Mit noopener hat der neue Tab erst nach dem Laden seine Adresse
+  await tab.waitForURL((url) => url.pathname === datei);
   await tab.close();
   // Am kleinen Telefon (320 px) gehen auch Drehen und Drucken dahinter; Drucken öffnet von dort den Druckdialog (abgefangen)
   try {
