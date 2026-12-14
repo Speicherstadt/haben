@@ -1,5 +1,5 @@
 import type { Cents } from "@haben/core";
-import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, EUER_IAB_KORREKTUREN, ohneAusgeschlosseneTagespauschale, type EuerFigures } from "@haben/elster";
+import { EUER_AUSGABEN, EUER_EINNAHMEN, EUER_FIELDS, EUER_IAB_KORREKTUREN, euerFigurenFuerXml, type EuerFigures } from "@haben/elster";
 
 /** Eine Zeile der Anlage EÜR für die Anzeige: Schlüssel, Feldkennung, amtlicher Text und Betrag */
 export interface EuerZeile {
@@ -9,8 +9,9 @@ export interface EuerZeile {
   amount: Cents;
 }
 
-/** Was die Zeilen brauchen: die Figuren und der Betrag, der im Jahr mit dem Arbeitszimmer zusammenfällt */
+/** Was die Zeilen brauchen: das Jahr, die Figuren und der Betrag, der im Jahr mit dem Arbeitszimmer zusammenfällt */
 export interface EuerZeilenQuelle {
+  year: number;
   figures: EuerFigures;
   tagespauschaleAusschluss: { betrag: Cents };
 }
@@ -26,14 +27,15 @@ export interface EuerZeilenListe {
 
 /**
  * Die Zeilen der Anlage EÜR, die übermittelt werden. § 4 Abs. 5 Satz 1 Nr. 6c Satz 3 EStG nimmt die Tagespauschale aus
- * der Erklärung, soweit ein Abzug für das Arbeitszimmer vorgenommen wird; `buildEuerXml` kürzt die Zeile mit
- * `ohneAusgeschlosseneTagespauschale` und lässt sie bei vollem Ausschluss ganz weg. Die Anzeige rechnet deshalb über
- * dieselbe Funktion (#3151): Vorher las sie `figures` roh und führte die Feldkennung E6006405, die das XML nicht hat.
+ * der Erklärung, soweit ein Abzug für das Arbeitszimmer vorgenommen wird; für 2023 hatte die Tagespauschale außerdem
+ * noch kein eigenes Feld, sie steht dann mit dem Arbeitszimmer in E6003101. `buildEuerXml` und diese Anzeige lesen
+ * deshalb beide `euerFigurenFuerXml` (#3151): Vorher las die Anzeige `figures` roh und führte die Feldkennung
+ * E6006405, die das XML weder ab 2024 bei vollem Ausschluss noch je für 2023 hat.
  *
  * Felder ohne Betrag fallen weg, wie das Element im XML; die Reihenfolge kommt aus der übergebenen Liste.
  */
 export function euerZeilen(quelle: EuerZeilenQuelle, keys: readonly (keyof typeof EUER_FIELDS)[]): EuerZeile[] {
-  const figures = ohneAusgeschlosseneTagespauschale(quelle.figures, quelle.tagespauschaleAusschluss.betrag);
+  const figures = euerFigurenFuerXml(quelle.figures, quelle.tagespauschaleAusschluss.betrag, quelle.year);
   return keys.filter((key) => (figures[key] ?? 0) !== 0).map((key) => ({ key, ...EUER_FIELDS[key], amount: figures[key]! }));
 }
 
@@ -42,7 +44,7 @@ export function euerZeilen(quelle: EuerZeilenQuelle, keys: readonly (keyof typeo
  * Übergang zum Privatkonto, keine Betriebsausgabe.
  */
 export function euerZeilenFuerListe(quelle: EuerZeilenQuelle): EuerZeilenListe {
-  const figures = ohneAusgeschlosseneTagespauschale(quelle.figures, quelle.tagespauschaleAusschluss.betrag);
+  const figures = euerFigurenFuerXml(quelle.figures, quelle.tagespauschaleAusschluss.betrag, quelle.year);
   return {
     einnahmen: euerZeilen(quelle, EUER_EINNAHMEN),
     ausgaben: euerZeilen(quelle, EUER_AUSGABEN),
