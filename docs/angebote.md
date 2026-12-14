@@ -161,6 +161,7 @@ Unter **Rechnungen** an der festgeschriebenen Auftragsbestätigung legt **Rechnu
 - Als **berechnet** zählt je Position, was auf Rechnungen zur Bestätigung steht, auch auf Entwürfen; stornierte zählen nicht, ihre Ersatzrechnung wieder. Mehr als bestätigt geht, mit einem Hinweis an der Bestätigung.
 - Beim Anlegen nimmt Haben eine Position mit festem Rabattbetrag nur mit der ganzen Menge, eine Bestätigung mit festem Gesamtrabatt nur auf einmal über alles. Änderst du danach im Entwurf die Menge, passe den Rabatt mit an.
 - Ist das Angebot der Bestätigung schon am Angebot abgerechnet (Rechnung aus dem Angebot, Abschlag oder Schlussrechnung), fehlt der Knopf, und die Karte nennt den Grund. Umgekehrt fehlen am Angebot die Knöpfe zur Rechnung, sobald es eine Rechnung zur Bestätigung gibt. Beim Festschreiben prüft Haben das noch einmal, auch für eine Ersatzrechnung nach Storno und einen Abschlag von Hand: Ist das Angebot auf dem anderen Weg schon festgeschrieben abgerechnet, lässt sich die Rechnung nicht festschreiben.
+- Gibt es zu einem Angebot mehrere Bestätigungen, gelten sie als Fassungen derselben Bestellung: Abgerechnet wird über eine von ihnen. Hat eine schon eine Rechnung, auch einen Entwurf, fehlt an den anderen der Knopf, und die Karte nennt die Bestätigung, an der du weiter abrechnest. Nach dem Storno ihrer Rechnungen geht es über eine andere.
 
 ## Aufbewahrung
 

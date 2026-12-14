@@ -97,14 +97,24 @@ export async function syncQuoteBilling(tx: Tx, quoteIds: (string | null | undefi
   }
 }
 
-/** Rechnungen zu den Bestätigungen eines Angebots, ohne festgeschrieben stornierte; „Rechnung aus Angebot“ rechnete sonst doppelt */
-export async function confirmationInvoiceOfQuote(quoteId: string, q: Db | Tx = db): Promise<string | null> {
+/**
+ * Rechnungen zu den Bestätigungen eines Angebots, ohne festgeschrieben stornierte; „Rechnung aus Angebot“ rechnete sonst doppelt,
+ * ebenso eine Rechnung zu einer anderen Bestätigung desselben Angebots (ohne `exceptConfirmationId`)
+ */
+export async function confirmationInvoiceOfQuote(quoteId: string, q: Db | Tx = db, exceptConfirmationId?: string): Promise<string | null> {
   const inv = schema.invoices;
   const [row] = await q
     .select({ number: inv.number, confirmation: schema.orderConfirmations.number })
     .from(inv)
     .innerJoin(schema.orderConfirmations, eq(schema.orderConfirmations.id, inv.orderConfirmationId))
-    .where(and(eq(schema.orderConfirmations.quoteId, quoteId), eq(inv.kind, "rechnung"), sql`${inv.id} not in (${cancelledIds})`))
+    .where(
+      and(
+        eq(schema.orderConfirmations.quoteId, quoteId),
+        exceptConfirmationId ? ne(schema.orderConfirmations.id, exceptConfirmationId) : undefined,
+        eq(inv.kind, "rechnung"),
+        sql`${inv.id} not in (${cancelledIds})`,
+      ),
+    )
     .limit(1);
   return row
     ? `Zur Auftragsbestätigung ${row.confirmation} gibt es schon ${row.number ? `Rechnung ${row.number}` : "einen Rechnungsentwurf"}; weitere Rechnungen bitte an der Auftragsbestätigung erstellen.`
@@ -133,6 +143,20 @@ export async function otherBillingPathIssues(
       .where(and(eq(oc.id, invoice.orderConfirmationId), fest))
       .limit(1);
     if (row) return [`Das Angebot zur Auftragsbestätigung ist schon am Angebot abgerechnet (Rechnung ${row.number})`];
+    // Eine andere Bestätigung desselben Angebots ist eine neue Fassung derselben Bestellung, nicht ein zweiter Auftrag
+    const [other] = await q
+      .select({ number: inv.number, confirmation: oc.number })
+      .from(inv)
+      .innerJoin(oc, eq(oc.id, inv.orderConfirmationId))
+      .where(
+        and(
+          ne(oc.id, invoice.orderConfirmationId),
+          sql`${oc.quoteId} = (select quote_id from order_confirmations where id = ${invoice.orderConfirmationId})`,
+          fest,
+        ),
+      )
+      .limit(1);
+    if (other) return [`Das Angebot ist schon über die Auftragsbestätigung ${other.confirmation} abgerechnet (Rechnung ${other.number})`];
   }
   if (invoice.quoteId) {
     const [row] = await q

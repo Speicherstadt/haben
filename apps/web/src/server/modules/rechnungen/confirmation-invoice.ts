@@ -13,7 +13,7 @@ import type { ExternalReference } from "./external-reference.ts";
 import { insertDraft } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
-import { lockQuotes } from "./quote-billing.ts";
+import { confirmationInvoiceOfQuote, lockQuotes } from "./quote-billing.ts";
 import { LineDetailError } from "./quote-line-details.ts";
 import { defaultSkonto } from "./skonto.ts";
 
@@ -131,9 +131,14 @@ function linesWithDetails<L extends { position: number; detail?: string }>(lines
  * Abschlag oder Schlussrechnung rechnen das ganze Angebot ab, eine Teilrechnung dazu rechnete doppelt.
  * ponytail: Teilrechnungen deshalb nur ohne Abschläge; verrechnen müsste sie die Schlussrechnung.
  */
-/** Grund, warum das Angebot schon am Angebot abgerechnet wird, sonst null; die Karte an der Bestätigung zeigt ihn statt des Knopfs */
-export async function quoteBilledProblem(quoteId: string | null, q: Db | Tx = db): Promise<string | null> {
+/**
+ * Grund, warum das Angebot schon am Angebot oder über eine andere seiner Bestätigungen abgerechnet wird, sonst null; die Karte
+ * an der Bestätigung zeigt ihn statt des Knopfs. Eine zweite Bestätigung zum Angebot ist eine neue Fassung derselben Bestellung.
+ */
+export async function quoteBilledProblem(quoteId: string | null, q: Db | Tx = db, confirmationId?: string): Promise<string | null> {
   if (!quoteId) return null;
+  const otherConfirmation = confirmationId ? await confirmationInvoiceOfQuote(quoteId, q, confirmationId) : null;
+  if (otherConfirmation) return otherConfirmation;
   const [quote] = await q.select({ invoiceId: schema.quotes.invoiceId }).from(schema.quotes).where(eq(schema.quotes.id, quoteId));
   const inv = schema.invoices;
   const [billed] = await q
@@ -145,10 +150,10 @@ export async function quoteBilledProblem(quoteId: string | null, q: Db | Tx = db
   return `Das Angebot zur Auftragsbestätigung wird schon am Angebot abgerechnet${billed?.number ? ` (Rechnung ${billed.number})` : ""}; dort weiter.`;
 }
 
-async function lockedQuote(tx: Tx, quoteId: string | null) {
+async function lockedQuote(tx: Tx, quoteId: string | null, confirmationId: string) {
   if (!quoteId) return null;
   await lockQuotes(tx, [quoteId]);
-  const problem = await quoteBilledProblem(quoteId, tx);
+  const problem = await quoteBilledProblem(quoteId, tx, confirmationId);
   if (problem) throw new ConfirmationInvoiceError(problem);
   const [quote] = await tx.select().from(schema.quotes).where(eq(schema.quotes.id, quoteId));
   return quote ?? null;
@@ -160,7 +165,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
     // ponytail: eine Sperre für alle Bestätigungen, Rechnungen dazu entstehen selten gleichzeitig
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.auftragsbestaetigung-rechnung'))`);
     const { confirmation, order } = await orderState(tx, confirmationId);
-    const quote = await lockedQuote(tx, confirmation.quoteId);
+    const quote = await lockedQuote(tx, confirmation.quoteId, confirmationId);
     const invoiced = await invoicedByPosition(tx, confirmationId);
     const chosen = chosenQuantities(order, invoiced, options);
     if (chosen.size === 0) {
