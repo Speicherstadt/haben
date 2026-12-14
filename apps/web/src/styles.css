@@ -946,22 +946,34 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .sub-group-title { font-size: 14px; font-weight: 500; color: var(--ink); }
 /* Server, Port und Verschlüsselung für SMTP und IMAP */
 .form-row.cols-server { grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); }
-/* Betragszeile: Satz, Netto, Steuer und Platz für den Entfernen-Knopf, auch wenn er fehlt, damit die Zeilen fluchten */
-.form-row.cols-amount { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) var(--control-h); align-items: end; }
-.form-row.cols-amount.ohne-steuer { grid-template-columns: 120px minmax(0, 1fr) var(--control-h); }
-/* Dauerbeleg mit ausgewiesener Steuer: dazu das Brutto (#1059) */
-.form-row.cols-amount.mit-brutto { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) var(--control-h); }
-/* Dauerbeleg: je Position Kategorie und Betrag (#2816), die Fläche als Unterzeile darunter (#2812) */
-.dauerbeleg-positionen { display: flex; flex-direction: column; gap: 12px; }
-.dauerbeleg-zeile { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.dauerbeleg-zeile > .field { flex: 1 1 9rem; min-width: 0; }
-.dauerbeleg-zeile > .field:first-child { flex: 1 1 15rem; }
-.dauerbeleg-zeile > .field:nth-child(2) { flex: 0 0 7.5rem; }
-.dauerbeleg-zeile > .zeilen-aktionen { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.dauerbeleg-flaeche { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.dauerbeleg-flaeche > .flaeche-block { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
-.dauerbeleg-entnahme { display: flex; align-items: baseline; gap: 8px; margin-left: auto; font-variant-numeric: tabular-nums; }
-.dauerbeleg-summe { margin: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
+/* Positionen des Dauerbelegs (#2816, #355): wie am Eingangsbeleg je Position eine Linie (.line-header), darunter die Felder
+   mit ihrem Namen darüber. Wie sie stehen, entscheidet die Breite der Liste (data-breite, positionenStep): breit Kategorie,
+   Satz und Beträge in einer Reihe, schmal die Kategorie über Satz und Beträgen, je zwei nebeneinander. Die Fläche steht als
+   Unterzeile unter ihrer Position (#2812) */
+.dauerbeleg-felder { display: grid; gap: 12px 8px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: 1 / -1; }
+/* Breit ein festes Raster je Position (--betraege: 1 oder 3 Beträge), das die Zeile nach Fläche teilt: Ihre Entnahme steht
+   so unter dem ersten Betrag */
+.dauerbeleg-positionen[data-breite="breit"] :is(.dauerbeleg-felder, .dauerbeleg-flaeche) { grid-template-columns: minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
+.dauerbeleg-felder .field { min-width: 0; }
+/* Vor der ersten Messung nach dem Fenster wie beim Kopfraster: Die Liste ist mit Seitenleiste 354 px schmaler als das Fenster,
+   neben der Seitenspalte (ab 1600 px) noch breiter als 720 px */
+@media (min-width: 1074px) {
+  .dauerbeleg-positionen:not([data-breite]) :is(.dauerbeleg-felder, .dauerbeleg-flaeche) { grid-template-columns: minmax(0, 1fr) 96px repeat(var(--betraege, 1), 120px); }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-felder > .dauerbeleg-kategorie { grid-column: auto; }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / 3; }
+  .dauerbeleg-positionen:not([data-breite]) .dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 3; margin-top: calc(var(--flaeche-kopf) - 24px); }
+}
+/* Zeile nach Fläche (#2812) wie am Beleg: die getönte Fläche mit dem × in ihrer Ecke, die Entnahme nur zum Lesen in der
+   Spalte des ersten Betrags (schmal unter dem Betrag neben dem Satz), auf der Höhe der Felder in der Fläche */
+.dauerbeleg-flaeche { display: grid; gap: 12px 8px; align-items: start; margin-top: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); --flaeche-kopf: 32px; }
+.dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / -1; position: relative; min-width: 0; }
+.dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 2; min-width: 0; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen { grid-column: 1 / 3; }
+.dauerbeleg-positionen[data-breite="breit"] .dauerbeleg-flaeche > .flaeche-entnahme { grid-column: 3; margin-top: calc(var(--flaeche-kopf) - 24px); }
+.dauerbeleg-flaeche > .dauerbeleg-flaeche-rahmen > .flaeche-block { padding-right: 48px; }
+.dauerbeleg-flaeche-rahmen > .flaeche-entfernen { position: absolute; top: 4px; right: 4px; }
 .field-group { display: flex; flex-direction: column; gap: 8px; }
 .field-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .field input.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
@@ -977,11 +989,8 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
   .form-row.cols-address > :last-child, .form-row.cols-place > :last-child { grid-column: 1 / -1; }
   /* Nur PLZ und Ort, ohne Bundesland (abweichende Postanschrift, #923): beide in einer Zeile */
   .form-row.cols-place > :nth-child(2):last-child { grid-column: auto; }
-  .form-row.cols-amount { grid-template-columns: 96px minmax(0, 1fr) var(--control-h); }
   .form-row.cols-server { grid-template-columns: minmax(0, 1fr) 96px; }
   .form-row.cols-server > :last-child { grid-column: 1 / -1; }
-  .form-row.cols-amount.mit-brutto { grid-template-columns: 96px minmax(0, 1fr) var(--control-h); }
-  .form-row.cols-amount > .field:nth-child(3), .form-row.cols-amount > .field:nth-child(4) { grid-column: 2; }
 }
 /* Einklappbarer Abschnitt im Formular (Firmendaten, #1253): Die Überschrift ist die Zeile zum Aufklappen, der gesetzte Wert steht dahinter */
 .form-section-zu { padding: 0; gap: 0; }
@@ -1945,7 +1954,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-row .feld-waehrung:not([data-waehrung="€"]) > input { padding-right: 48px; }
 .position-text-feld > input { width: 100%; }
 /* Die Liste der Kategorien braucht mehr Breite als das Feld, sonst brechen „Software und Lizenzen (4964)“ und Gruppe um */
-.position-kategorie .combobox-popup { min-width: 280px; }
+/* Auch im Dauerbeleg: Lange Kategorien brechen in der Liste nicht um, wenn das Feld schmal ist */
+:is(.position-kategorie, .dauerbeleg-kategorie) .combobox-popup { min-width: 280px; }
 .positionen[data-breite="schmal"] .position-felder { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie text text" ". . betrag satz"; }
 .positionen.mit-kost[data-breite="schmal"] .position-felder { grid-template-areas: "kategorie kategorie text text" "kost kost betrag satz"; }
 .positionen[data-breite="handy"] .position-felder { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "kategorie kategorie" "text text" "betrag satz"; }
@@ -1986,7 +1996,8 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche betrag ende"; }
 .mit-kost .position-anteil.position-flaeche { grid-template-areas: "flaeche flaeche flaeche betrag ende"; }
 /* Getönt wie eine Zeile der wiederkehrenden Rechnung: hell etwas dunkler, dunkel etwas heller als die Karte */
-.position-flaeche > .flaeche-block { grid-area: flaeche; display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-left: 8px; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
+.position-flaeche > .flaeche-block { grid-area: flaeche; margin-left: 8px; }
+:is(.position-flaeche, .dauerbeleg-flaeche-rahmen) > .flaeche-block { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 12px 8px 16px; border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); --control-border: var(--control-border-flaeche); }
 /* Die Linie zieht hier die getönte Fläche selbst (border-left), nicht die Zeile wie bei „davon privat“ */
 .position-anteil.position-flaeche::before { content: none; }
 /* Entnahme, „wie oben“ und × auf der Höhe der Felder in der Fläche, nicht unten an der Rechnung */
@@ -2009,7 +2020,10 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Mit Touch gilt 16-px-Schrift: „123,45 qm“ braucht dann mehr Platz */
 @media (pointer: coarse) { .flaeche-feld { flex-basis: 104px; } }
 /* Nur zum Lesen: getönt wie die Fläche, Rahmen blass wie ein gesperrtes Feld, damit es nicht wie das Feld von „davon privat“ wirkt */
-.flaeche-entnahme > input[readonly] { width: 100%; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+.flaeche-entnahme input[readonly] { width: 100%; background: color-mix(in srgb, var(--ink) 6%, var(--surface)); border-color: var(--line); }
+/* Ein Wert, den das Formular festlegt, etwa der Satz 0 % ohne Steuerausweis im Dauerbeleg: Rahmen und Text blass wie ein
+   gesperrtes Feld, die Fläche wie jedes nicht gesperrte Feld (#2117, barrierefreiheit.spec) */
+.feld-lesen > input[readonly] { width: 100%; color: var(--muted); background-color: var(--surface); border-color: var(--line); }
 .flaeche-rechnung strong { color: var(--ink); }
 /* Vorschlag aus den Firmendaten und Hinweise unter der Position, eingerückt wie „davon privat“ */
 .position-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 0 8px; padding: 4px 0 4px 16px; border-left: 2px solid var(--info-line); }
@@ -2063,10 +2077,11 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
    Handy) untereinander. Die Breite misst ein ResizeObserver (data-breite), kein container-type: Chromium 159 ließ Felder darin
    vereinzelt weg (#2991) */
 .editor-kopf-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
-.editor-kopf-grid > * { grid-column: 1 / -1; min-width: 0; }
+/* Ein Feld mit Platzhaltern steht in `.placeholder-events` (display: contents): Für das Raster zählt das Feld darin */
+.editor-kopf-grid > *, .editor-kopf-grid > .placeholder-events > * { grid-column: 1 / -1; min-width: 0; }
 .editor-kopf-grid[data-breite="breit"] > .ek-kunde { grid-column: span 4; }
 .editor-kopf-grid[data-breite="breit"] > .ek-datum { grid-column: span 2; }
-.editor-kopf-grid[data-breite="breit"] > .ek-halb { grid-column: span 3; }
+.editor-kopf-grid[data-breite="breit"] > .ek-halb, .editor-kopf-grid[data-breite="breit"] > .placeholder-events > .ek-halb { grid-column: span 3; }
 /* Vor der ersten Messung (vom Server, noch nicht hydriert) nach dem Fenster, damit die Felder am Handy gleich untereinander
    stehen. Der Inhalt der Karte ist so breit wie das Fenster minus 50 px (bis 640 px: 8 px Rand, 16 px Innenabstand), bis 860 px
    minus 74 px, mit Seitenleiste (ab 861 px) minus 354 px: Nur bei 861 bis 873 px Fensterbreite (mit Scrollleiste etwas mehr)
@@ -2074,7 +2089,7 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 @media (min-width: 570px) {
   .editor-kopf-grid:not([data-breite]) > .ek-kunde { grid-column: span 4; }
   .editor-kopf-grid:not([data-breite]) > .ek-datum { grid-column: span 2; }
-  .editor-kopf-grid:not([data-breite]) > .ek-halb { grid-column: span 3; }
+  .editor-kopf-grid:not([data-breite]) > .ek-halb, .editor-kopf-grid:not([data-breite]) > .placeholder-events > .ek-halb { grid-column: span 3; }
 }
 /* Kopf der Positionskarte: Überschrift links, Netto oder Brutto rechts */
 .editor-karten-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }

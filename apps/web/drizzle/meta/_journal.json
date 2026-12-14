@@ -3407,15 +3407,22 @@
     {
       "idx": 486,
       "version": "7",
-      "when": 1797261917587,
-      "tag": "0486_berichtigung_15a",
+      "when": 1797261889703,
+      "tag": "0486_dauerbelege_ohne_kopfkategorie",
       "breakpoints": true
     },
     {
       "idx": 487,
       "version": "7",
-      "when": 1797261925071,
-      "tag": "0487_berichtigung_15a_trigger",
+      "when": 1797268422250,
+      "tag": "0487_berichtigung_15a",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797268426969,
+      "tag": "0488_berichtigung_15a_trigger",
       "breakpoints": true
     }
   ]
