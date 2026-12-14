@@ -90,6 +90,15 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/webhooks (Postgres)", () => 
     expect((await call(t, "GET", "/webhooks")).json.data).toEqual([]);
   });
 
+  it("zeigt, ob Haben an den Webhook sendet, etwa nicht mehr nach einem Umzug auf eine andere Adresse", async () => {
+    const t = await token(["webhooks:verwalten", "rechnungen:lesen"]);
+    const created = await call(t, "POST", "/webhooks", { url: empfaenger.url, events: ["rechnung.bezahlt"] });
+    expect(created.json).toMatchObject({ enabled: true, deliverable: true });
+    await sql`update webhooks set haben_url = 'https://alt.example.de'`;
+    expect((await call(t, "GET", `/webhooks/${created.json.id}`)).json).toMatchObject({ enabled: true, deliverable: false });
+    expect((await call(t, "GET", "/webhooks")).json.data).toEqual([expect.objectContaining({ deliverable: false })]);
+  });
+
   it("abonniert nur Ereignisse zu Daten, die das Token lesen darf", async () => {
     const t = await token(["webhooks:verwalten", "rechnungen:lesen"]);
     const abgelehnt = await call(t, "POST", "/webhooks", { url: empfaenger.url, events: ["rechnung.bezahlt", "beleg.gebucht"] });

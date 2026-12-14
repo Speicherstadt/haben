@@ -12,8 +12,8 @@ import { webhookCreateSchema, type webhookOutSchema } from "./webhooks-schemas.t
  */
 
 function webhookOut(webhook: WebhookOut): z.output<typeof webhookOutSchema> {
-  const { id, url, events, description, enabled, createdAt } = webhook;
-  return { id, url, events, description, enabled, createdAt: createdAt.toISOString() };
+  const { id, url, events, description, enabled, zustellbar, createdAt } = webhook;
+  return { id, url, events, description, enabled, deliverable: zustellbar, createdAt: createdAt.toISOString() };
 }
 
 export async function listWebhooksHandler(request: ApiRequest): Promise<ApiResult> {

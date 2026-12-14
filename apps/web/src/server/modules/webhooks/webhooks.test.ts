@@ -286,4 +286,34 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: melden und zustellen (Postgres)", (
       await schnell.close();
     }
   });
+
+  it("stellt ein neues Ereignis eines anderen Webhooks zu, während ein langsamer Empfänger noch seinen Lauf hat", async () => {
+    const schnell = await empfaengerStarten();
+    try {
+      empfaenger.beimEmpfang = () => new Promise((resolve) => setTimeout(resolve, 1000));
+      await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+      for (const _ of [1, 2, 3]) await melden();
+      const langsam = webhooks.zustellen();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await webhooks.createWebhook(actor, { url: schnell.url, events: ["rechnung.storniert"] });
+      await melden("rechnung.storniert");
+      const start = Date.now();
+      expect(await webhooks.zustellen()).toEqual({ zugestellt: 1, fehler: 0 });
+      expect(Date.now() - start).toBeLessThan(1000);
+      expect(await langsam).toEqual({ zugestellt: 3, fehler: 0 });
+      expect(empfaenger.received.map((e) => JSON.parse(e.body).type)).toEqual(Array(3).fill("rechnung.festgeschrieben"));
+    } finally {
+      await schnell.close();
+    }
+  });
+
+  it("lässt eine Zustellung einer Art liegen, die erst eine neuere Version kennt", async () => {
+    const { webhook } = await webhooks.createWebhook(actor, { url: empfaenger.url, events: ["rechnung.festgeschrieben"] });
+    await sql`insert into webhook_deliveries (webhook_id, event_id, type, object_id, occurred_at) values (${webhook.id}, gen_random_uuid(), 'artikel.geaendert', ${objekt}, now())`;
+    await melden();
+    expect(await webhooks.zustellen()).toEqual({ zugestellt: 1, fehler: 0 });
+    expect(await sql`select status, claimed_until from webhook_deliveries where type = 'artikel.geaendert'`).toEqual([
+      { status: "offen", claimed_until: null },
+    ]);
+  });
 });

@@ -4,7 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { env } from "../../env.ts";
 import { currentTokenOwners } from "../../token-responsibility.ts";
-import { WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
+import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { signatur } from "./signatur.ts";
 
 /*
@@ -67,8 +67,7 @@ export async function senden(url: string, secret: string, eventId: string, body:
       httpStatus: response.status,
       error: `Weiterleitung (HTTP ${response.status}); Haben folgt ihr nicht, bitte die Zieladresse direkt eintragen`,
     };
-  // 410 Gone: Der Empfänger will nichts mehr; Haben pausiert den Webhook (Spezifikation, „Delivery success and failure“)
-  if (response.status === 410) return { ok: false, httpStatus: 410, error: "HTTP 410: Empfänger nimmt nichts mehr an, Webhook pausiert", aufgeben: true };
+  if (response.status === 410) return { ok: false, httpStatus: 410, error: "HTTP 410: Empfänger nimmt nichts mehr an", aufgeben: true };
   return { ok: false, httpStatus: response.status, error: `HTTP ${response.status}` };
 }
 
@@ -90,8 +89,11 @@ export async function zustellbar(q: Pick<Tx, "select">) {
 
 type Faellig = { id: string; webhookId: string; eventId: string; type: string; objectId: string; occurredAt: Date; attempts: number };
 
-/** Übernimmt fällige Zustellungen aktiver Webhooks; SKIP LOCKED und claimed_until halten andere Zusteller fern */
-async function uebernehmen(bedingung: SQL): Promise<Faellig[]> {
+/**
+ * Übernimmt fällige Zustellungen aktiver Webhooks außer `belegt`; SKIP LOCKED und claimed_until halten andere Zusteller
+ * fern. Nur Arten, die diese Version kennt: Bei einem Update mit mehreren Containern kann ein neuerer schon neue melden.
+ */
+async function uebernehmen(bedingung: SQL, belegt: string[]): Promise<Faellig[]> {
   const rows = await db.execute<{
     id: string;
     webhook_id: string;
@@ -105,6 +107,7 @@ async function uebernehmen(bedingung: SQL): Promise<Faellig[]> {
     where d.id in (
       select d2.id from webhook_deliveries d2 join webhooks on webhooks.id = d2.webhook_id
       where d2.status = 'offen' and ${bedingung} and d2.next_attempt_at <= now() and (d2.claimed_until is null or d2.claimed_until < now())
+        and d2.type = any(${sql.param(EREIGNIS_ARTEN)}::text[]) and d2.webhook_id <> all(${sql.param(belegt)}::uuid[])
       order by d2.occurred_at
       limit ${JE_LAUF}
       for update of d2 skip locked
@@ -146,6 +149,7 @@ async function ergebnisSpeichern(zeile: Faellig, ergebnis: Ergebnis): Promise<vo
         claimedUntil: null,
       })
       .where(eq(d.id, zeile.id));
+    // 410 Gone: Der Empfänger will nichts mehr; Haben pausiert den Webhook (Spezifikation, „Delivery success and failure“)
     if (ergebnis.aufgeben) await tx.update(schema.webhooks).set({ enabled: false, updatedAt: jetzt }).where(eq(schema.webhooks.id, zeile.webhookId));
   });
 }
@@ -163,44 +167,54 @@ export interface ZustellErgebnis {
   fehler: number;
 }
 
-async function lauf(): Promise<ZustellErgebnis> {
-  const ergebnis: ZustellErgebnis = { zugestellt: 0, fehler: 0 };
-  // Je Webhook der Reihe nach, die Webhooks nebeneinander: Ein langsamer Empfänger hält die anderen nicht auf
-  const jeWebhook = new Map<string, Faellig[]>();
-  // RETURNING liefert in beliebiger Reihenfolge; ein Empfänger bekommt seine Ereignisse in der Reihenfolge, in der sie geschahen
-  const faellig = (await uebernehmen(await zustellbar(db))).sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
-  for (const zeile of faellig) jeWebhook.set(zeile.webhookId, [...(jeWebhook.get(zeile.webhookId) ?? []), zeile]);
-  const zustellenAn = async (zeilen: Faellig[]) => {
-    for (const zeile of zeilen) {
-      // Vor jedem Senden neu geprüft, auch der Verantwortliche des Tokens: Er kann mitten im Lauf seine Rolle verlieren
-      const webhook = await webhookLaden(zeile.webhookId, await zustellbar(db));
-      // Inzwischen nicht mehr zustellbar: Die Zeile bleibt offen für später; ist der Webhook gelöscht, ist sie es auch
-      if (!webhook) {
-        await db.update(schema.webhookDeliveries).set({ claimedUntil: null }).where(eq(schema.webhookDeliveries.id, zeile.id));
-        continue;
-      }
-      const gesendet = await senden(webhook.url, webhook.secret, zeile.eventId, nutzlast(zeile.type as WebhookEreignis, zeile.objectId, zeile.occurredAt));
-      await ergebnisSpeichern(zeile, gesendet);
-      if (gesendet.ok) ergebnis.zugestellt++;
-      else ergebnis.fehler++;
+async function zustellenAn(zeilen: Faellig[], ergebnis: ZustellErgebnis): Promise<void> {
+  for (const zeile of zeilen) {
+    // Vor jedem Senden neu geprüft, auch der Verantwortliche des Tokens: Er kann mitten im Lauf seine Rolle verlieren
+    const webhook = await webhookLaden(zeile.webhookId, await zustellbar(db));
+    // Inzwischen nicht mehr zustellbar: Die Zeile bleibt offen für später; ist der Webhook gelöscht, ist sie es auch
+    if (!webhook) {
+      await db.update(schema.webhookDeliveries).set({ claimedUntil: null }).where(eq(schema.webhookDeliveries.id, zeile.id));
+      continue;
     }
-  };
-  await Promise.all([...jeWebhook.values()].map(zustellenAn));
-  return ergebnis;
+    const gesendet = await senden(webhook.url, webhook.secret, zeile.eventId, nutzlast(zeile.type as WebhookEreignis, zeile.objectId, zeile.occurredAt));
+    await ergebnisSpeichern(zeile, gesendet);
+    if (gesendet.ok) ergebnis.zugestellt++;
+    else ergebnis.fehler++;
+  }
 }
 
-/** Ein Lauf je Prozess auf einmal; ein zweiter Aufruf wartet auf ihn und läuft danach, damit Neues nicht liegen bleibt */
-// let: Zustand des Prozesses, wie der Timer darunter
-let laufend: Promise<ZustellErgebnis> | null = null;
+// const mit veränderlichem Inhalt: Zustand des Prozesses, wie der Timer darunter
+/** Webhooks, an die dieser Prozess gerade sendet; ein weiterer Lauf lässt sie aus, damit ihre Reihenfolge hält */
+const belegt = new Set<string>();
+// let: Übernahmen laufen nacheinander, sonst übernähmen zwei Läufe Zeilen desselben Webhooks, bevor er als belegt gilt
+let uebernahme: Promise<unknown> = Promise.resolve();
 
+/**
+ * Stellt fällige Zustellungen zu: je Webhook der Reihe nach, die Webhooks nebeneinander. Läuft schon ein Lauf, nimmt
+ * dieser die übrigen Webhooks; ein langsamer Empfänger hält so weder die anderen im selben Lauf auf noch neue Ereignisse.
+ */
 export async function zustellen(): Promise<ZustellErgebnis> {
-  while (laufend) await laufend.catch(() => {});
-  laufend = lauf();
-  try {
-    return await laufend;
-  } finally {
-    laufend = null;
-  }
+  const naechste = uebernahme.then(async () => {
+    // RETURNING liefert in beliebiger Reihenfolge; ein Empfänger bekommt seine Ereignisse in der Reihenfolge, in der sie geschahen
+    const faellig = (await uebernehmen(await zustellbar(db), [...belegt])).sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+    const jeWebhook = new Map<string, Faellig[]>();
+    for (const zeile of faellig) jeWebhook.set(zeile.webhookId, [...(jeWebhook.get(zeile.webhookId) ?? []), zeile]);
+    for (const id of jeWebhook.keys()) belegt.add(id);
+    return jeWebhook;
+  });
+  uebernahme = naechste.catch(() => {});
+  const ergebnis: ZustellErgebnis = { zugestellt: 0, fehler: 0 };
+  const gruppen = [...(await naechste)].map(async ([id, zeilen]) => {
+    try {
+      await zustellenAn(zeilen, ergebnis);
+    } finally {
+      belegt.delete(id);
+    }
+  });
+  // Ein Fehler bei einem Webhook bricht die anderen nicht ab; gemeldet wird er, wenn alle fertig sind
+  const fehler = (await Promise.allSettled(gruppen)).find((g) => g.status === "rejected");
+  if (fehler) throw fehler.reason;
+  return ergebnis;
 }
 
 // let: Timer des Prozesses; gesetzt, solange ein Lauf angestoßen ist

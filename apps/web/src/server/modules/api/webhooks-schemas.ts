@@ -21,6 +21,11 @@ export const webhookOutSchema = z
     events: ereignisse,
     description: z.string(),
     enabled: z.boolean().describe("false: pausiert, etwa nach HTTP 410 des Empfängers; fortgesetzt wird in Haben"),
+    deliverable: z
+      .boolean()
+      .describe(
+        "true: Haben sendet jetzt an ihn. false auch bei enabled true, wenn Haben inzwischen unter einer anderen Adresse läuft als beim Anlegen; dann den Webhook löschen und neu anlegen",
+      ),
     createdAt: timestamp,
   })
   .register(responseSchemas, { id: "Webhook" });
