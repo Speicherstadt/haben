@@ -1430,9 +1430,12 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
 
   // Aus eigenem Geld bezahlt: bei der GmbH das Verrechnungskonto, keine Privateinlage
   await go("/dauerbelege/neu");
-  const bezahlung = page.getByLabel("Bezahlung");
-  await expect(bezahlung.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
-  await expect(bezahlung.getByRole("option", { name: /Privat/ })).toHaveCount(0);
+  const bezahlung = page.getByRole("combobox", { name: "Bezahlung", exact: true });
+  await bezahlung.click();
+  const bezahlungen = await optionList(bezahlung);
+  await expect(bezahlungen.getByRole("option", { name: "Vom Gesellschafter ausgelegt (Verrechnungskonto)" })).toHaveCount(1);
+  await expect(bezahlungen.getByRole("option", { name: /Privat/ })).toHaveCount(0);
+  await bezahlung.press("Escape");
 
   await go("/kasse");
   await expect(page.getByText(/Einlagen,\s+Entnahmen/)).toHaveCount(0);
