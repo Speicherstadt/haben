@@ -130,7 +130,8 @@ describe.skipIf(!testDatabaseUrl)("Jahresabschluss vor der Umstellung auf Buchun
   it("nimmt keine nachträglich geänderte Bestätigung an, auch nicht mit neu gerechnetem Hash", async () => {
     await rolledBack(sql, async (tx) => {
       await umschreiben(tx, "2025-01-01");
-      const [{ neu }] = await tx<{ neu: string }[]>`select digest as neu from haben_year_document_digest(2025)`;
+      const [doc] = await tx<{ neu: string }[]>`select digest as neu from haben_year_document_digest(2025)`;
+      const neu = doc!.neu;
       expect(neu).toMatch(/^v1:/);
       expect(await intakt(tx, 2025)).toBe(false);
       await tamper(
