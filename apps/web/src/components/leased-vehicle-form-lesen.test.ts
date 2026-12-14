@@ -24,7 +24,7 @@ describe("readLeasedVehicle", () => {
     expect(values).toEqual(gespeichert);
   });
 
-  it("schlägt den Satz nach dem Beginn des Leasings vor (BMF 05.11.2021, Rdnr. 23)", () => {
+  it("schlägt den Satz nach dem Beginn des Leasings vor (BMF 05.11.2021, Rdnr. 21)", () => {
     // 80.000 €: bis Juni 2025 über der Grenze von 70.000 €, danach unter 100.000 €
     expect(readLeasedVehicle(neu({ listPrice: "80.000,00", leaseStart: "2025-06-30" })).rate).toBe(50);
     expect(readLeasedVehicle(neu({ listPrice: "80.000,00", leaseStart: "2025-07-01" })).rate).toBe(25);

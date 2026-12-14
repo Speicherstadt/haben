@@ -1,13 +1,10 @@
-import { CAR_DRIVES, type CarDrive, formatEuro, type PrivateUseRate } from "@haben/core";
+import { CAR_DRIVES, type CarDrive, formatEuro, PRIVATE_USE_RATE_LABELS, type PrivateUseRate } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { leasedVehicleState, type LeasedVehicleState, type LeasedVehicleValues, readLeasedVehicle } from "./leased-vehicle-form-lesen.ts";
-
-// Schlüssel als Literale: PrivateUseRate trägt die Einheit Basispunkte und taugt deshalb nicht als Schlüssel eines Record
-const RATE_LABELS: Record<100 | 50 | 25, string> = { 100: "1 %", 50: "0,5 %", 25: "0,25 %" };
 
 /**
  * Formular für ein gemietetes oder geleastes Fahrzeug (#3085). `locked`: Ein Jahr ist gebucht; Listenpreis, Antrieb,
@@ -95,7 +92,7 @@ export function LeasedVehicleForm({
                   <select {...control} value={rate} onChange={(e) => set({ rate: Number(e.target.value) as PrivateUseRate, rateTouched: true })}>
                     {([100, 50, 25] as const).map((r) => (
                       <option key={r} value={r}>
-                        {RATE_LABELS[r]}
+                        {PRIVATE_USE_RATE_LABELS[r]}
                         {r === suggestion ? " (Vorschlag)" : ""}
                       </option>
                     ))}
@@ -106,7 +103,7 @@ export function LeasedVehicleForm({
             {!kleinunternehmer && (
               <label className="checkbox">
                 <input type="checkbox" checked={v.vat} onChange={(e) => set({ vat: e.target.checked })} />
-                Umsatzsteuer auf die Privatnutzung (volle Vorsteuer aus den Leasingraten)
+                Umsatzsteuer auf die Privatnutzung (volle Vorsteuer aus Raten und laufenden Kosten)
               </label>
             )}
           </fieldset>
@@ -116,11 +113,12 @@ export function LeasedVehicleForm({
               {monthly.vat && !kleinunternehmer
                 ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %)`
                 : ""}
-              . Gebucht wird zum Jahresende im Anlagenverzeichnis, die Umsatzsteuer kommt schon vorher in die Voranmeldung.
+              . Gebucht wird zum Jahresende unter Anlagen, die Umsatzsteuer kommt schon vorher in die Voranmeldung.
             </p>
           )}
           <p className="small muted" style={{ margin: 0 }}>
-            Hast du die Privatnutzung bisher von Hand gebucht, etwa als Dauerbuchung, stell das ab „Leasing ab“ ein; sonst zählt sie doppelt.
+            Läuft das Leasing schon vor deinem ersten Jahr in Haben oder hast du die Privatnutzung bisher von Hand gebucht: Trag als „Leasing ab“ den ersten
+            Monat ein, den Haben rechnen soll, und wähl den Satz nach dem tatsächlichen Beginn.
           </p>
         </section>
 

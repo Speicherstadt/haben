@@ -5,7 +5,7 @@ const isoDate = z.iso.date();
 
 /**
  * Gemietetes oder geleastes Fahrzeug mit Privatnutzung nach der Listenpreismethode (#3085). Der Satz hängt am Beginn des
- * Leasings (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 23), das Formular schlägt ihn daraus vor.
+ * Leasings (BMF-Schreiben vom 05.11.2021, BStBl I S. 2205, Rdnr. 21), das Formular schlägt ihn daraus vor.
  */
 export const leasedVehicleInputSchema = z
   .object({

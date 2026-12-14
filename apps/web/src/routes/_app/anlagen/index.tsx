@@ -117,7 +117,7 @@ function AssetsPage() {
         {offeneFahrzeuge.length > 0 && (
           <p>
             Die Privatnutzung {year} von {offeneFahrzeuge.map((v) => `„${v.name}“`).join(", ")} wird je Monat gebucht und festgeschrieben; danach lassen sich
-            Listenpreis, Antrieb, Satz und Beginn nicht mehr ändern.
+            Listenpreis, Antrieb, Satz, Umsatzsteuer und Beginn nicht mehr ändern.
           </p>
         )}
       </ConfirmDialog>

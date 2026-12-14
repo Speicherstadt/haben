@@ -266,7 +266,7 @@ function OverviewPage() {
     todos.push({
       id: `afa-${afa.year}`,
       title: afa.count > 0 ? `Abschreibung (AfA) ${afa.year} buchen` : `Privatnutzung ${afa.year} buchen`,
-      detail: `Für ${offeneAfaText({ anlagen: afa.count, fahrzeuge: afa.vehicles })} im Anlagenverzeichnis ist sie noch nicht gebucht`,
+      detail: `Noch nicht gebucht für ${offeneAfaText({ anlagen: afa.count, fahrzeuge: afa.vehicles })}`,
       action: "Öffnen",
       tone: "info",
       to: "/anlagen",

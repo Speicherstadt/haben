@@ -49,7 +49,7 @@ export function leasedVehicleState(initial: LeasedVehicleValues | null): LeasedV
 /** Alles, was das Formular aus dem Stand braucht; `values` ist null, solange ein Feld nicht stimmt */
 export function readLeasedVehicle(v: LeasedVehicleState) {
   const listPrice = parseEuro(v.listPrice);
-  // Satz nach Antrieb, Listenpreis und Beginn des Leasings (BMF 05.11.2021, Rdnr. 23), bis er von Hand gewählt wurde
+  // Satz nach Antrieb, Listenpreis und Beginn des Leasings (BMF 05.11.2021, Rdnr. 21), bis er von Hand gewählt wurde
   const suggestion = suggestedPrivateUseRate(v.drive, listPrice ?? 0, v.leaseStart);
   const rate = v.rateTouched ? v.rate : suggestion;
   const use: CarPrivateUse | null = listPrice !== null && listPrice > 0 ? { listPrice, drive: v.drive, rate, vat: v.vat } : null;

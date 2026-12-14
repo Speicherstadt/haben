@@ -46,7 +46,7 @@ function LeasedVehiclePage() {
           </p>
           {years.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
-              Noch kein Jahr gebucht; das geschieht zum Jahresende im Anlagenverzeichnis.
+              Noch kein Jahr gebucht; das geschieht zum Jahresende unter Anlagen.
             </p>
           ) : (
             <div className="table">
