@@ -22,7 +22,7 @@ const bikePrivateUseSchema = z.object({
   vehicle: z.literal("fahrrad"),
   listPrice: inCents(z.number().int().min(100).max(100_000_000_00)),
   vat: z.boolean(),
-  costDeduction: z.boolean(),
+  withCostDeduction: z.boolean(),
 });
 
 /**

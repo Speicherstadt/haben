@@ -18,7 +18,7 @@ export function privateUseProblem(kind: AssetKind, value: PrivateUse, rechtsform
 
 export function samePrivateUse(a: PrivateUse | null, b: PrivateUse | null): boolean {
   if (!a || !b) return a === b;
-  if (a.vehicle === "fahrrad") return b.vehicle === "fahrrad" && a.listPrice === b.listPrice && a.vat === b.vat && a.costDeduction === b.costDeduction;
+  if (a.vehicle === "fahrrad") return b.vehicle === "fahrrad" && a.listPrice === b.listPrice && a.vat === b.vat && a.withCostDeduction === b.withCostDeduction;
   if (b.vehicle === "fahrrad") return false;
   return a.listPrice === b.listPrice && a.drive === b.drive && a.rate === b.rate && a.vat === b.vat;
 }

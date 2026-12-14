@@ -5365,7 +5365,7 @@ export const assetDepreciations = pgTable(
     depreciation: bigint("depreciation", { mode: "number" }).$type<Cents>().notNull(),
     /** Restbuchwert beim Abgang */
     disposal: bigint("disposal", { mode: "number" }).$type<Cents>().notNull().default(0),
-    /** Private Kfz-Nutzung im Jahr: Entnahme und Umsatzsteuer */
+    /** Privatnutzung im Jahr: Entnahme (beim Fahrrad 0) und Umsatzsteuer */
     privateUse: bigint("private_use", { mode: "number" }).$type<Cents>().notNull().default(0),
     privateUseVat: bigint("private_use_vat", { mode: "number" }).$type<Cents>().notNull().default(0),
     entryId: uuid("entry_id")

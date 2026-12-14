@@ -44,11 +44,11 @@ describe("Kfz-Privatnutzung", () => {
 
   describe("Fahrrad und E-Bike (#530): Umsatzsteuer ohne Entnahme", () => {
     // Beispiel aus #530: Preisempfehlung 4.080 €, abgerundet 4.000 €, 1 % sind 40 € im Monat
-    const bike = { vehicle: "fahrrad", listPrice: 408_000, vat: true, costDeduction: true } as const;
+    const bike = { vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true } as const;
 
     it("keine Entnahme, Umsatzsteuer auf 1 % abzüglich 20 %, ohne Abschlag auf 1 %", () => {
       expect(privateUseMonth(bike)).toEqual({ withdrawal: 0, vatBase: 3_200, vat: 608 });
-      expect(privateUseMonth({ ...bike, costDeduction: false })).toEqual({ withdrawal: 0, vatBase: 4_000, vat: 760 });
+      expect(privateUseMonth({ ...bike, withCostDeduction: false })).toEqual({ withdrawal: 0, vatBase: 4_000, vat: 760 });
       expect(privateUseMonth({ ...bike, vat: false })).toEqual({ withdrawal: 0, vatBase: 0, vat: 0 });
     });
 

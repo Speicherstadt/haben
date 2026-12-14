@@ -13,7 +13,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { loadCostCenterCodes, type CostCenterCodes } from "../kostenstellen/index.ts";
-import { type Asset, AssetUserError, canBookYear, kleinunternehmerInYear, yearPlan } from "./assets.ts";
+import { type Asset, AssetUserError, canBookYear, kleinunternehmerByYear, kleinunternehmerInYear, yearPlan } from "./assets.ts";
 import { stapelOpeningCovering } from "./eroeffnung.ts";
 import { iabHerabsetzungen } from "./iab.ts";
 import { openBooks, post } from "./ledger.ts";
@@ -26,12 +26,15 @@ import { openBooks, post } from "./ledger.ts";
 type Books = Awaited<ReturnType<typeof openBooks>>;
 type YearPlan = ReturnType<typeof yearPlan>;
 
-/** Was im Jahr zu buchen ist; fehlen frühere Jahre, bricht es mit ihrer Liste ab */
+/**
+ * Was im Jahr zu buchen ist; fehlen frühere Jahre, bricht es mit ihrer Liste ab. Auch frühere Jahre mit ihrem
+ * Kleinunternehmer-Status: Beim Fahrrad hängt allein an der Umsatzsteuer, ob dort etwas zu buchen war (#530).
+ */
 function todoOfYear(
   assets: Asset[],
   done: Set<string>,
   year: number,
-  kleinunternehmer: Awaited<ReturnType<typeof kleinunternehmerInYear>>,
+  kleinunternehmer: Awaited<ReturnType<typeof kleinunternehmerByYear>>,
   tax: boolean,
   minderungen: Map<string, number>,
 ) {
@@ -41,9 +44,9 @@ function todoOfYear(
     const minderung = minderungen.get(asset.id) ?? 0;
     const start = Number((asset.openingDate ?? asset.acquisitionDate).slice(0, 4));
     const earlier: number[] = [];
-    for (let y = start; y < year; y++) if (yearPlan(asset, y, undefined, tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
+    for (let y = start; y < year; y++) if (yearPlan(asset, y, kleinunternehmer(y), tax, minderung).hasWork && !done.has(`${asset.id}|${y}`)) earlier.push(y);
     if (earlier.length > 0) missing.push(`${asset.name} (${earlier.join(", ")})`);
-    const plan = yearPlan(asset, year, kleinunternehmer, tax, minderung);
+    const plan = yearPlan(asset, year, kleinunternehmer(year), tax, minderung);
     if (plan.hasWork && !done.has(`${asset.id}|${year}`)) todo.push({ asset, plan });
   }
   if (missing.length > 0) throw new AssetUserError(`Zuerst die AfA früherer Jahre buchen: ${missing.join("; ")}.`);
@@ -193,7 +196,7 @@ export async function bookDepreciation(actor: string, year: number, today: strin
           )
       : [];
     const done = new Set(rows.map((r) => `${r.assetId}|${r.year}`));
-    const kleinunternehmer = await kleinunternehmerInYear(year);
+    const kleinunternehmer = await kleinunternehmerByYear(tx);
     const tax = !nutztHandelsplan(books.rechtsform);
     const minderungen = tax
       ? await iabHerabsetzungen(

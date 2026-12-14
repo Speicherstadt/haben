@@ -71,14 +71,14 @@ describe("readAsset", () => {
       name: "E-Bike",
       kind: "transport",
       usefulLifeMonths: 84,
-      privateUse: { vehicle: "fahrrad", listPrice: 408_000, vat: true, costDeduction: false },
+      privateUse: { vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: false },
     };
     const gespeichert = readAsset(assetState(rad), false);
     expect(gespeichert.values).toEqual(rad);
     expect(gespeichert.monthly).toEqual({ withdrawal: 0, vatBase: 4_000, vat: 760 });
     // Neu angehakt: mit Abschlag, wie die Vereinfachung es vorsieht
     const neu = readAsset({ ...assetState({ ...rad, privateUse: null }), privateUsed: true, listPrice: "4.080,00" }, false);
-    expect(neu.values?.privateUse).toEqual({ vehicle: "fahrrad", listPrice: 408_000, vat: true, costDeduction: true });
+    expect(neu.values?.privateUse).toEqual({ vehicle: "fahrrad", listPrice: 408_000, vat: true, withCostDeduction: true });
     expect(readAsset({ ...assetState(rad), listPrice: "" }, false).errors.listPrice).toContain("Preisempfehlung");
     // Andere Arten haben keine Privatnutzung; ein Häkchen aus einer vorigen Wahl geht nicht mit
     expect(readAsset({ ...assetState(rad), kind: "sonstiges" }, false).values?.privateUse).toBeNull();

@@ -32,10 +32,13 @@ export interface AssetFormValues {
  * sonstige Transportmittel) bleibt keine Nutzungsdauer der vorigen Art stehen, etwa die sechs Jahre für Pkw; sie kommt
  * aus der AfA-Tabelle des einzelnen Wirtschaftsguts (#312)
  */
-export function kindPatch(kind: AssetKind): Partial<AssetState> {
+export function kindPatch(kind: AssetKind, from?: AssetKind): Partial<AssetState> {
   const suggested = ASSET_KINDS[kind];
   const years = suggested.method === "linear" ? { years: suggested.usefulLifeYears ? String(suggested.usefulLifeYears) : "" } : {};
-  return { kind, method: suggested.method, ...years };
+  // Pkw und Fahrrad teilen das Häkchen „privat genutzt“, meinen aber anderes (#530)
+  const privat = new Set<AssetKind>(["kfz", "transport"]);
+  const reset = from !== undefined && from !== kind && privat.has(from) && privat.has(kind) ? { privateUsed: false } : {};
+  return { kind, method: suggested.method, ...years, ...reset };
 }
 
 /**
@@ -89,7 +92,7 @@ export function AssetForm({
   useFokusNachSperre(busy);
 
   function chooseKind(kind: AssetKind) {
-    set(kindPatch(kind));
+    set(kindPatch(kind, v.kind));
   }
 
   function submit(event: FormEvent) {

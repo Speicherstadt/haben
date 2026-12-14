@@ -53,8 +53,13 @@ export function scheduleOf(asset: Asset, untilYear: number, tax = false, herabse
 type KleinunternehmerInMonth = (month: number) => boolean;
 
 export async function kleinunternehmerInYear(year: number, q: Db | Tx = db): Promise<KleinunternehmerInMonth> {
+  return (await kleinunternehmerByYear(q))(year);
+}
+
+/** Kleinunternehmer je Jahr und Monat, aus einem Verlauf für mehrere Jahre */
+export async function kleinunternehmerByYear(q: Db | Tx = db): Promise<(year: number) => KleinunternehmerInMonth> {
   const history = await kleinunternehmerHistory(q);
-  return (month) => history(lastDayOfMonth(year, month));
+  return (year) => (month) => history(lastDayOfMonth(year, month));
 }
 
 /**
@@ -345,7 +350,7 @@ export function canBookYear(year: number, today: string): boolean {
   return today >= `${year}-12-01`;
 }
 
-/** Private Kfz-Nutzung und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf */
+/** Privatnutzung (beim Fahrrad nur Umsatzsteuer) und entnommene Anlagen eines Jahres für die EÜR, je mit der Umsatzsteuer darauf */
 export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise<EuerWithdrawals> {
   const assets = await q.select().from(schema.assets);
   const result: EuerWithdrawals = { privateKfz: 0, anlagenabgang: 0, ustEntnahmen: 0 };
@@ -360,7 +365,7 @@ export async function withdrawalsForEuer(year: number, q: Db | Tx = db): Promise
   return result;
 }
 
-/** Private Kfz-Nutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug */
+/** Privatnutzung eines Monats für die Voranmeldung (Kz 81), je Fahrzeug oder Fahrrad */
 export async function privateUseForMonth(year: number, month: number, q: Db | Tx = db) {
   const assets = await q.select().from(schema.assets);
   const kleinunternehmer = await kleinunternehmerInYear(year, q);

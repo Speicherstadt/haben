@@ -139,7 +139,7 @@ export function UstTabelle({ data }: { data: Data }) {
       <p className="small muted" style={{ margin: 0 }}>
         Bemessungsgrundlagen in vollen Euro, die Steuer daraus wie in der Voranmeldung. {data.versteuerung === "ist" ? "Ist-Versteuerung" : "Soll-Versteuerung"}
         .{/* Privatnutzung als unentgeltliche Wertabgabe bucht Haben nur im Einzelunternehmen (docs/anlagen.md) */}
-        {!isKapitalgesellschaft(data.rechtsform) && " Die private Kfz-Nutzung ist in den Umsätzen zu 19 % enthalten."}
+        {!isKapitalgesellschaft(data.rechtsform) && " Die Privatnutzung von Firmenwagen und Fahrrädern ist in den Umsätzen zu 19 % enthalten."}
       </p>
     </div>
   );

@@ -16,6 +16,7 @@ import { ERSTES_JAHR, LETZTES_JAHR, jahrSchritt } from "../../../lib/jahre.ts";
 import styles from "../../../styles/auswertungen.css?url";
 
 import { IabAnlagen } from "./-iab.tsx";
+import { privatnutzungText, sichtbareAnlagen } from "./-liste.ts";
 
 export const Route = createFileRoute("/_app/anlagen/")({
   validateSearch: z.object({ jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))) }),
@@ -36,7 +37,7 @@ function AssetsPage() {
   const [confirming, setConfirming] = useState(false);
   const { busy, notice, setNotice, run } = useAction();
   const { year, assets } = data;
-  // Private Kfz-Nutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
+  // Privatnutzung und EÜR gibt es nur im Einzelunternehmen; in GmbH und UG ist die Privatnutzung Arbeitslohn
   const { rechtsform, bilanzAbJahr, bilanzEinstieg } = Route.useRouteContext();
   const person = !isKapitalgesellschaft(rechtsform);
   const euer = gewinnermittlungImJahr({ rechtsform, bilanzAbJahr, bilanzEinstieg }, year) === "euer";
@@ -48,7 +49,7 @@ function AssetsPage() {
   const years = [...new Set([currentYear(), year, ...assets.flatMap((a) => a.schedule.map((r) => r.year)).filter((y) => y <= currentYear() + 1)])].sort(
     (a, b) => b - a,
   );
-  const shown = assets.filter((a) => a.year !== null || (a.closing !== null && a.closing > 0));
+  const shown = sichtbareAnlagen(assets);
   const total = (pick: (a: (typeof assets)[number]) => number) => shown.reduce((s, a) => s + pick(a), 0);
 
   const bookNow = () => {
@@ -94,8 +95,8 @@ function AssetsPage() {
 
       <ConfirmDialog open={confirming} title={`AfA ${year} buchen?`} confirmLabel="AfA buchen" onConfirm={bookNow} onClose={() => setConfirming(false)}>
         <p>
-          Die Abschreibungen {person && "und die private Kfz-Nutzung "}für {year} werden für {data.pending} {data.pending === 1 ? "Anlage" : "Anlagen"} gebucht
-          und festgeschrieben; danach lassen sich Anschaffungskosten, Nutzungsdauer und Abgang in {year} nicht mehr ändern.
+          Die Abschreibungen {person && "und die Privatnutzung "}für {year} werden für {data.pending} {data.pending === 1 ? "Anlage" : "Anlagen"} gebucht und
+          festgeschrieben; danach lassen sich Anschaffungskosten, Nutzungsdauer und Abgang in {year} nicht mehr ändern.
         </p>
       </ConfirmDialog>
       {!data.canBook && data.pending > 0 && (
@@ -138,7 +139,7 @@ function AssetsPage() {
                   {asset.name}
                   <div className="small muted">
                     {ASSET_KINDS[asset.kind].label} · {ASSET_METHODS[asset.method]}
-                    {privatnutzung(asset)}
+                    {privatnutzungText(asset)}
                   </div>
                 </div>
                 <div className="small">
@@ -174,13 +175,4 @@ function AssetsPage() {
       </section>
     </>
   );
-}
-
-type Asset = Awaited<ReturnType<typeof getAssets>>["assets"][number];
-
-/** Privatnutzung des Jahres hinter der Art; beim Fahrrad gibt es keine Entnahme, nur Umsatzsteuer (#530) */
-function privatnutzung(asset: Asset): string {
-  const jahr = asset.privateUseYear;
-  if (!jahr || jahr.months.length === 0) return "";
-  return asset.privateUse?.vehicle === "fahrrad" ? ` · Privatnutzung, Umsatzsteuer ${formatEuro(jahr.vat)}` : ` · Privatnutzung ${formatEuro(jahr.withdrawal)}`;
 }

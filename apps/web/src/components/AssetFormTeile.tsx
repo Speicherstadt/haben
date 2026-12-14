@@ -253,17 +253,17 @@ export function AssetBikePrivateUse({ v, set, locked, monthly, error }: TeilProp
               Umsatzsteuer auf die Privatnutzung
             </label>
             <label className="checkbox">
-              <input type="checkbox" checked={v.costDeduction} onChange={(e) => set({ costDeduction: e.target.checked })} />
+              <input type="checkbox" checked={v.withCostDeduction} onChange={(e) => set({ withCostDeduction: e.target.checked })} />
               20&nbsp;% Abschlag für Kosten ohne Vorsteuer
             </label>
           </div>
           <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
             Keine Entnahme für die Einkommensteuer.
             {monthly?.vat
-              ? ` Je Monat Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% der Preisempfehlung${v.costDeduction ? " abzüglich 20\u00a0%" : ""}); sie kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende.`
+              ? ` Je Monat Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1\u00a0% der Preisempfehlung${v.withCostDeduction ? " abzüglich 20\u00a0%" : ""}); sie kommt in die Voranmeldung, gebucht wird mit der AfA zum Jahresende.`
               : ""}{" "}
-            Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an. Nur für Räder ohne Kennzeichen-, Versicherungs- und
-            Führerscheinpflicht, ein S-Pedelec ist ein Fahrzeug.
+            Ohne Vorsteuerabzug beim Kauf oder als Kleinunternehmer fällt keine Umsatzsteuer an. Nur bei mehr als 50&nbsp;% betrieblicher Nutzung und für Räder
+            ohne Kennzeichen-, Versicherungs- und Führerscheinpflicht; ein S-Pedelec ist ein Fahrzeug.
           </p>
         </div>
       )}

@@ -52,7 +52,7 @@ export type AssetState = {
   rateTouched: boolean;
   vat: boolean;
   /** Nur Fahrrad (#530): 20 % Abschlag für Kosten ohne Vorsteuer */
-  costDeduction: boolean;
+  withCostDeduction: boolean;
 };
 
 /** `inputVatDefault`: Vorbelegung „Beim Kauf Vorsteuer gezogen“ für eine neue Entnahme, aus dem Anschaffungsbeleg */
@@ -82,7 +82,7 @@ export function assetState(initial: AssetFormValues, inputVatDefault = false): A
     rate: car?.rate ?? 25,
     rateTouched: car !== null,
     vat: initial.privateUse?.vat ?? true,
-    costDeduction: initial.privateUse?.vehicle === "fahrrad" ? initial.privateUse.costDeduction : true,
+    withCostDeduction: initial.privateUse?.vehicle === "fahrrad" ? initial.privateUse.withCostDeduction : true,
   };
 }
 
@@ -100,7 +100,7 @@ function privateUseOf(v: AssetState) {
     price === null
       ? null
       : v.kind === "transport"
-        ? { vehicle: "fahrrad", listPrice: price, vat: v.vat, costDeduction: v.costDeduction }
+        ? { vehicle: "fahrrad", listPrice: price, vat: v.vat, withCostDeduction: v.withCostDeduction }
         : { listPrice: price, drive: v.drive, rate: effectiveRate, vat: v.vat };
   const privateUseValid = !used || (parsedListPrice !== null && parsedListPrice > 0);
   return { suggestion, effectiveRate, privateUse, privateUseValid, monthly: privateUse ? privateUseMonth(privateUse) : null };

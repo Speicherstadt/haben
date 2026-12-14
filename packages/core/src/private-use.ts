@@ -39,15 +39,20 @@ export interface CarPrivateUse {
  * „Sonstige Transportmittel“ (#530). Die private Nutzung bleibt für die Einkommensteuer außer Ansatz (§ 6 Abs. 1 Nr. 4
  * Satz 6 EStG, bis 2030 nach § 52 Abs. 12 EStG), für die Umsatzsteuer nicht (UStAE 15.24 Abs. 2 Satz 1). Bemessung
  * hilfsweise nach der 1-%-Regelung, ein Fahrtenbuch geht nicht (Abs. 2 Sätze 2 und 3; BMF vom 07.02.2022, III C 2 -
- * S 7300/19/10004 :001, Abschnitt II).
+ * S 7300/19/10004 :001, Abschnitt II). Die verweist auf 15.23 Abs. 5 Satz 4 Nr. 1, gilt also bei mehr als 50 %
+ * betrieblicher Nutzung; das fragt Haben nicht ab (docs/anlagen.md).
  */
 export interface BikePrivateUse {
   vehicle: "fahrrad";
-  /** Unverbindliche Preisempfehlung bei Inbetriebnahme inklusive Umsatzsteuer, in Cent; an der Stelle des Listenpreises */
+  /**
+   * Unverbindliche Preisempfehlung bei Inbetriebnahme inklusive Umsatzsteuer, in Cent, an der Stelle des Listenpreises.
+   * So steht es nur für Fahrräder an das Personal (UStAE 15.24 Abs. 3 Satz 3; Ländererlasse vom 09.01.2020, BStBl I
+   * S. 174, Rn. 1); für den Unternehmer selbst eine Auslegung, offen in #530.
+   */
   listPrice: Cents;
   vat: boolean;
   /** Pauschaler Abschlag von 20 % für Kosten ohne Vorsteuer; eine Kann-Regel (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 3) */
-  costDeduction: boolean;
+  withCostDeduction: boolean;
 }
 
 /** Privatnutzung an einer Anlage: Firmenwagen (Art „Fahrzeug“) oder Fahrrad (Art „Sonstige Transportmittel“) */
@@ -90,12 +95,14 @@ export function privateUseMonth(use: PrivateUse): PrivateUseMonth {
 }
 
 /**
- * Fahrrad: keine Entnahme; Umsatzsteuer auf 1 % der auf volle 100 € abgerundeten Preisempfehlung, mit Abschlag 0,8 %. Das
- * Ergebnis ist netto, die Umsatzsteuer kommt mit dem allgemeinen Satz hinzu (UStAE 15.23 Abs. 5 Satz 4 Nr. 1 Buchst. a Satz 4).
+ * Fahrrad: keine Entnahme; Umsatzsteuer auf 1 % der auf volle 100 € abgerundeten Preisempfehlung (Abrunden wie beim
+ * Listenpreis, BMF vom 18.11.2009, BStBl I S. 1326, Rz. 10, und für das Personal UStAE 15.24 Abs. 3 Satz 3), mit Abschlag
+ * 0,8 %. Das Ergebnis ist netto, die Umsatzsteuer kommt mit dem allgemeinen Satz hinzu (UStAE 15.23 Abs. 5 Satz 4 Nr. 1
+ * Buchst. a Satz 4).
  */
 function bikePrivateUseMonth(use: BikePrivateUse): PrivateUseMonth {
   const price = roundedListPrice(use.listPrice);
-  const vatBase = use.vat ? Math.round((price * (use.costDeduction ? 8 : 10)) / 1_000) : 0;
+  const vatBase = use.vat ? Math.round((price * (use.withCostDeduction ? 8 : 10)) / 1_000) : 0;
   return { withdrawal: 0, vatBase, vat: taxOf(vatBase, 1900) };
 }
 

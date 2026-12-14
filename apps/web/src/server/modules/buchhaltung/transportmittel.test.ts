@@ -33,9 +33,15 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
     await sql?.end();
   });
 
-  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
+  /** Mit dem Änderungsprotokoll, aus dem Haben den Verlauf des Kleinunternehmers liest; sonst wirkt er in den nächsten Test */
+  async function leerenAlles() {
     await leeren(sql)`truncate asset_depreciations, assets, document_cancellations, write_offs, allocations, bank_transactions, bank_imports,
-      bank_accounts, journal_lines, journal_entries, document_splits, document_amounts, documents, vat_returns, year_closings, company cascade`;
+      bank_accounts, journal_lines, journal_entries, document_splits, document_amounts, documents, vat_returns, year_closings, company, seals,
+      audit_log, audit_chain cascade`;
+  }
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
+    await leerenAlles();
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland) values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY')`;
   }
 
@@ -139,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
    * der 1-%-Regelung (UStAE 15.24 Abs. 2). Beispiel aus dem Issue: Preisempfehlung 4.080 €, je Monat 32 € in Kz 81 und
    * 6,08 € Umsatzsteuer. Bis Juni 2025 Kleinunternehmer (Regelbesteuerung ab 01.07.2025), die AfA endet im April 2025.
    */
-  const fahrrad = { vehicle: "fahrrad", listPrice: 4_080_00, vat: true, costDeduction: true } as const;
+  const fahrrad = { vehicle: "fahrrad", listPrice: 4_080_00, vat: true, withCostDeduction: true } as const;
   const eBike = {
     name: "E-Bike Pendelrad",
     kind: "transport",
@@ -155,10 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
   } as const;
 
   async function kleinunternehmerBisJuni2025(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
-    // Mit dem Änderungsprotokoll, aus dem Haben den Verlauf des Kleinunternehmers liest
-    await leeren(sql)`truncate asset_depreciations, assets, document_cancellations, write_offs, allocations, bank_transactions, bank_imports,
-      bank_accounts, journal_lines, journal_entries, document_splits, document_amounts, documents, vat_returns, year_closings, company, seals,
-      audit_log, audit_chain cascade`;
+    await leerenAlles();
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, kleinunternehmer)
       values (1, 'Testfirma', ${versteuerung}, ${kontenrahmen}, 'BY', true)`;
     await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2025-07-01'`;
@@ -211,23 +214,54 @@ describe.skipIf(!testDatabaseUrl)("Sonstige Transportmittel (Postgres)", () => {
       ]);
       await assets.bookDepreciation(actor, 2026, "2026-12-15");
       expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
+      for (const month of [1, 12]) expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month })).zeilen)).toEqual([]);
       expect(await sql`select private_use, private_use_vat from asset_depreciations where asset_id = ${bike.id} and year = 2026`).toEqual([
         { private_use: 0, private_use_vat: 12 * 6_08 },
       ]);
       // Ist schon gebucht, bleibt die Privatnutzung, wie sie ist
-      await expect(assets.updateAsset(actor, bike.id, { name: "E-Bike", privateUse: { ...fahrrad, costDeduction: false } })).rejects.toThrow(
+      await expect(assets.updateAsset(actor, bike.id, { name: "E-Bike", privateUse: { ...fahrrad, withCostDeduction: false } })).rejects.toThrow(
         "Privatnutzung lässt sich nicht mehr ändern",
       );
     },
     60_000,
   );
 
+  it("Fahrrad als GWG: im Jahr danach keine AfA, aber Umsatzsteuer auf die Privatnutzung (#530)", async () => {
+    await reset("SKR03", "soll");
+    // Preisempfehlung 833 €, abgerundet 800 €: 0,8 % = 6,40 € Bemessung, 1,22 € Umsatzsteuer je Monat
+    const bike = await assets.createAsset(actor, {
+      ...eBike,
+      name: "Lastenrad",
+      method: "gwg",
+      acquisitionDate: "2025-03-10",
+      cost: 699_00,
+      usefulLifeMonths: null,
+      // Übernommen am Kauftag, wie eine Anlage, die nicht aus einem Beleg kommt
+      openingDate: "2025-03-10",
+      openingBookValue: 699_00,
+      privateUse: { ...fahrrad, listPrice: 833_00 },
+    });
+    expect((await assets.privateUseForMonth(2025, 3)).map(({ base, tax }) => ({ base, tax }))).toEqual([{ base: 6_40, tax: 1_22 }]);
+    await assets.bookDepreciation(actor, 2025, "2025-12-15");
+
+    const [im2026] = await assets.listAssets(2026);
+    expect(im2026).toMatchObject({ year: null, pending: true, privateUseYear: { withdrawal: 0, vat: 12 * 1_22 } });
+    await assets.bookDepreciation(actor, 2026, "2026-12-15");
+    expect(await sql`select year, depreciation, private_use, private_use_vat from asset_depreciations where asset_id = ${bike.id} order by year`).toEqual([
+      // März bis Dezember 2025: zehn Monate
+      { year: 2025, depreciation: 699_00, private_use: 0, private_use_vat: 10 * 1_22 },
+      { year: 2026, depreciation: 0, private_use: 0, private_use_vat: 12 * 1_22 },
+    ]);
+    expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
+    for (const month of [3, 12]) expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month })).zeilen)).toEqual([]);
+  }, 60_000);
+
   it("Fahrrad nur unter „Sonstige Transportmittel“, auf dem Server und in der Datenbank (#530)", async () => {
     await reset("SKR03", "soll");
     await expect(assets.createAsset(actor, { ...eBike, kind: "kfz" })).rejects.toThrow("Fahrräder");
     await expect(assets.createAsset(actor, { ...eBike, kind: "sonstiges" })).rejects.toThrow("Fahrräder");
     // Ohne Abschlag: 40 € Bemessung und 7,60 € Umsatzsteuer
-    const bike = await assets.createAsset(actor, { ...eBike, privateUse: { ...fahrrad, costDeduction: false } });
+    const bike = await assets.createAsset(actor, { ...eBike, privateUse: { ...fahrrad, withCostDeduction: false } });
     expect((await assets.privateUseForMonth(2026, 3)).map(({ base, tax }) => ({ base, tax }))).toEqual([{ base: 40_00, tax: 7_60 }]);
     // Vor der ersten Buchung lässt sich die Privatnutzung ändern
     const geaendert = await assets.updateAsset(actor, bike.id, { name: eBike.name, privateUse: fahrrad });
