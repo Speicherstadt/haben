@@ -118,11 +118,12 @@ export function AssetForm({
         {/* Entnahme wie Privatnutzung nur im Einzelunternehmen; in GmbH und UG wäre sie eine verdeckte Gewinnausschüttung */}
         <AssetDisposal v={v} set={set} error={error} locked={disposalLocked} withdrawalAvailable={privateUseAvailable} />
 
-        <div className="form-grid">
-          {v.kind === "kfz" && privateUseAvailable && (
+        {v.kind === "kfz" && privateUseAvailable && (
+          <section className="form-section" aria-labelledby="asset-private-use">
+            <h3 id="asset-private-use">Private Nutzung</h3>
             <AssetPrivateUse v={v} set={set} locked={privateUseLocked} suggestion={suggestion} effectiveRate={effectiveRate} monthly={monthly} error={error} />
-          )}
-        </div>
+          </section>
+        )}
 
         <section className="form-section" aria-labelledby="asset-note">
           <h3 id="asset-note">Notiz</h3>
