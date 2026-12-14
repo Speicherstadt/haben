@@ -18,15 +18,19 @@ describe("Prüfung der Berichtigung nach § 15a", () => {
     });
   });
 
-  it("verlangt einen Betrag und meldet ihn am ersten Feld", () => {
-    expect(fehler({ grundstueckeZurueck: "" })).toEqual([["grundstueckeAbziehbar", "Trag mindestens einen Betrag ein, etwa 1.250,00."]]);
+  // Die Meldung steht am ersten Betrag, dorthin geht der Fokus; sie nennt deshalb keine Art und kein Beispiel (design-pruefen)
+  it("verlangt einen Betrag und meldet ihn am ersten Feld, ohne eine Art vorzugeben", () => {
+    expect(fehler({ grundstueckeZurueck: "" })).toEqual([
+      ["grundstueckeAbziehbar", "Trag mindestens einen Betrag ein, bei der Art, für die die Steuerberatung gerechnet hat."],
+    ]);
     expect(fehler({ grundstueckeZurueck: "0,00" }).map(([feld]) => feld)).toEqual(["grundstueckeAbziehbar"]);
   });
 
-  it("nimmt kein Minus und keinen unlesbaren Betrag an", () => {
+  it("nimmt kein Minus und keinen unlesbaren Betrag an; nur am abziehbaren Betrag verweist die Meldung aufs Feld daneben", () => {
     expect(fehler({ andereAbziehbar: "-5,00" })).toEqual([
-      ["andereAbziehbar", "Trag den Betrag ohne Minus ein: Was zurückzuzahlen ist, gehört in das Feld „Zurückzuzahlen“."],
+      ["andereAbziehbar", "Trag den Betrag ohne Minus ein: Was zurückzuzahlen ist, gehört in „Zurückzuzahlen“ daneben."],
     ]);
+    expect(fehler({ grundstueckeZurueck: "-22.250,00" })).toEqual([["grundstueckeZurueck", "Trag den Betrag ohne Minus ein."]]);
     expect(fehler({ einmaligZurueck: "zwölf" }).map(([feld]) => feld)).toEqual(["einmaligZurueck"]);
     expect(betraegeAusFormular({ ...gueltig, andereAbziehbar: "-5,00" })).toBeNull();
   });

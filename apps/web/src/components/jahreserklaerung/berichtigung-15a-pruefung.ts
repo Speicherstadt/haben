@@ -32,12 +32,18 @@ export type Feld15a = Betrag15a | "gruende" | "begruendung" | "notiz";
 
 const BEISPIEL: Cents = 1_250_00;
 
-/** Leer ist 0; ein Minus gibt es nicht, denn was zurückzuzahlen ist, hat eigene Felder (anders als Kz 64 der Voranmeldung) */
-function betragFehler(text: string): string | null {
+/**
+ * Leer ist 0; ein Minus gibt es nicht, denn was zurückzuzahlen ist, hat eigene Felder (anders als Kz 64 der Voranmeldung).
+ * Nur am abziehbaren Betrag verweist die Meldung aufs Feld daneben.
+ */
+function betragFehler(feld: Betrag15a, text: string): string | null {
   if (text.trim() === "") return null;
   const cents = parseEuro(text);
   if (cents === null) return amountError("den Betrag", BEISPIEL, { optional: true });
-  if (cents < 0) return "Trag den Betrag ohne Minus ein: Was zurückzuzahlen ist, gehört in das Feld „Zurückzuzahlen“.";
+  if (cents < 0)
+    return feld.endsWith("Zurueck")
+      ? "Trag den Betrag ohne Minus ein."
+      : "Trag den Betrag ohne Minus ein: Was zurückzuzahlen ist, gehört in „Zurückzuzahlen“ daneben.";
   if (cents > KENNZAHL_GRENZE) return `Trag höchstens ${formatDecimal(KENNZAHL_GRENZE)} ein.`;
   return null;
 }
@@ -60,14 +66,16 @@ export function formularAusEintrag(e: (Berichtigung15a & { notiz: string }) | nu
 }
 
 export function berichtigung15aFehler(f: Formular15a): FieldErrors<Feld15a> {
-  const betraege = Object.fromEntries(BETRAEGE_15A.map((feld) => [feld, betragFehler(f[feld])])) as Record<Betrag15a, string | null>;
+  const betraege = Object.fromEntries(BETRAEGE_15A.map((feld) => [feld, betragFehler(feld, f[feld])])) as Record<Betrag15a, string | null>;
   const gelesen = betraegeAusFormular(f);
   const { abziehbar, zurueck } = berichtigung15aSummen(gelesen ? { ...gelesen, gruende: [] } : null);
   return {
     ...betraege,
-    // Ohne Betrag gibt es nichts zu melden; die Meldung steht am ersten Betrag, dorthin geht der Fokus
+    // Ohne Betrag gibt es nichts zu melden; die Meldung steht am ersten Betrag, dorthin geht der Fokus. Sie gibt deshalb keine
+    // Art vor: Wer einen Firmenwagen meldet, soll den Betrag nicht bei den Grundstücken eintragen
     grundstueckeAbziehbar:
-      betraege.grundstueckeAbziehbar ?? (gelesen && abziehbar === 0 && zurueck === 0 ? "Trag mindestens einen Betrag ein, etwa 1.250,00." : null),
+      betraege.grundstueckeAbziehbar ??
+      (gelesen && abziehbar === 0 && zurueck === 0 ? "Trag mindestens einen Betrag ein, bei der Art, für die die Steuerberatung gerechnet hat." : null),
     // Ohne Grund meldet ELSTER einen Hinweis (USt_30931)
     gruende: f.gruende.length === 0 ? "Wähle mindestens einen Grund." : null,
     // Mit „andere Gründe“ ohne Begründung ebenso (USt_30935); ohne sie ist das Feld nicht zu sehen und geht nicht mit

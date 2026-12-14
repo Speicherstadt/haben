@@ -1,4 +1,4 @@
-import type { Cents } from "./money.ts";
+import { type Cents, formatEuro } from "./money.ts";
 
 /*
  * Berichtigung des Vorsteuerabzugs nach § 15a UStG für die Umsatzsteuererklärung (#3144). Haben rechnet sie nicht (#1810):
@@ -43,11 +43,19 @@ export interface Berichtigung15a {
   begruendung?: string | null;
 }
 
-/** Summen wie im Vordruck 2026, Zeile 108: nachträglich abziehbar und zurückzuzahlen (E3008901, E3008902) */
+/** Summen wie im Vordruck 2026, Zeile 108: nachträglich abziehbar (Kz 357, E3008901) und zurückzuzahlen (Kz 359, E3008902) */
 export function berichtigung15aSummen(b: Berichtigung15a | null | undefined): { abziehbar: Cents; zurueck: Cents } {
   if (!b) return { abziehbar: 0, zurueck: 0 };
   return {
     abziehbar: b.grundstueckeAbziehbar + b.andereAbziehbar + b.einmaligAbziehbar,
     zurueck: b.grundstueckeZurueck + b.andereZurueck + b.einmaligZurueck,
   };
+}
+
+/**
+ * Kz 64 der Voranmeldung in Worten statt mit Vorzeichen (zurückzuzahlen steht dort mit Minus, Anleitung zur
+ * Umsatzsteuer-Voranmeldung 2026, Zeile 44): Die Erklärung fragt beide Richtungen ohne Vorzeichen ab.
+ */
+export function kz64InWorten(kz64: Cents): string {
+  return `${formatEuro(Math.abs(kz64))} ${kz64 < 0 ? "zurückzuzahlen" : "nachträglich abziehbar"}`;
 }

@@ -6,13 +6,14 @@ import { elsterDecimal } from "./xml.ts";
 /*
  * Berichtigung des Vorsteuerabzugs nach § 15a UStG in der Umsatzsteuererklärung (Ber_VoSt_15a, #3144). Feldkennungen,
  * Reihenfolge und Regeln aus der ERiC-Jahresdokumentation E50 2026 und E50-2026.xsd (ERiC 45.2.6.0):
- * - Die Summen E3008901 und E3008902 (Vordruck 2026, Zeile 108) stehen genau dann da, wenn eine Zeile darunter einen Betrag hat
+ * - Die Summen E3008901 und E3008902 (Kz 357 und 359, Vordruck 2026, Zeile 108) stehen genau dann da, wenn eine Zeile darunter einen Betrag hat
  *   (Fehler USt_30371/30381, USt_30902/30903), und gehen als E3010001 bzw. E3009701 in die Berechnung (USt_30160/30170).
  * - Die Art der Wirtschaftsgüter (Aend_Verh) folgt aus den Zeilen mit Betrag (Hinweise USt_30925 bis 30930).
  * - „Nutzungsänderung, und zwar“ (E3007901) steht genau dann da, wenn eine ihrer Unterarten gewählt ist (USt_30933/30934),
  *   die Begründung genau mit „andere Gründe“ (USt_30935/30936).
  * - Eine eigene Zeile für den Wechsel im Rahmen der Kleinunternehmer-Regelung (E3007804) hat der Vordruck erst ab 2025; bis
- *   2024 gehört er zum Wechsel der Besteuerungsform nach § 15a Abs. 7 UStG (E3007803, E50-2023.xsd und E50-2024.xsd).
+ *   2024 gehört er zum Wechsel der Besteuerungsform nach § 15a Abs. 7 UStG in der bis 2024 geltenden Fassung, die auch § 19
+ *   nannte (E3007803, E50-2023.xsd und E50-2024.xsd); seit dem JStG 2024 nennt Abs. 7 nur noch die Durchschnittssätze nach §§ 23a, 24.
  * Grundstücke, die im Jahr erstmals verwendet wurden (Grdst_erstm_Verw), übermittelt Haben nicht.
  */
 

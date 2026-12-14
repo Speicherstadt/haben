@@ -8,6 +8,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
+  axeVerstoesse,
   bestaetigen,
   faktenZeigen,
   dkb,
@@ -973,6 +974,12 @@ test("Voranmeldung von Hand: Berichtigung nach § 15a in Kz 64, zurückzuzahlen 
     await formular.getByRole("button", { name: /^Werte von Hand ändern/ }).click();
     const kz64 = formular.getByLabel("Berichtigung des Vorsteuerabzugs (§ 15a UStG)", { exact: true });
     await expect(kz64).toHaveAccessibleDescription(/zurückzuzahlen mit Minus/);
+    // Die Folge für die übrigen Kennzahlen steht am Feld, nicht nur in der Doku (design-pruefen)
+    await expect(kz64).toHaveAccessibleDescription(/übrigen Kennzahlen/);
+    // Das Minus braucht eine Tastatur mit Minustaste; inputmode="decimal" hat auf dem iPhone keine
+    await expect(kz64).not.toHaveAttribute("inputmode", "decimal");
+    // axe sieht den Modus „von Hand“ nur hier (barrierefreiheit.spec.ts prüft den geladenen Zustand)
+    expect(await axeVerstoesse(page)).toEqual([]);
     await formular.getByLabel("Steuerpflichtige Umsätze 19 %", { exact: true }).fill("1.000,00");
     await kz64.fill("-500,00");
     // 190 € Steuer plus 500 € zurückzuzahlende Vorsteuer

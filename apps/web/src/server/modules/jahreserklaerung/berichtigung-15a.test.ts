@@ -13,6 +13,7 @@ describe.skipIf(!testDatabaseUrl)("Berichtigung nach § 15a (Postgres)", () => {
   let sql: postgres.Sql;
   let ber15a: typeof import("./berichtigung-15a.ts");
   let ustErklaerung: typeof import("./ust-erklaerung.ts");
+  let vorauszahlungen: typeof import("./vorauszahlungen.ts");
   let vat: typeof import("../umsatzsteuer/vat.ts");
   let db: typeof import("../../db/index.ts");
   let crypto: typeof import("../../crypto.ts");
@@ -34,6 +35,7 @@ describe.skipIf(!testDatabaseUrl)("Berichtigung nach § 15a (Postgres)", () => {
     sql = await setupTestDb();
     ber15a = await import("./berichtigung-15a.ts");
     ustErklaerung = await import("./ust-erklaerung.ts");
+    vorauszahlungen = await import("./vorauszahlungen.ts");
     vat = await import("../umsatzsteuer/vat.ts");
     db = await import("../../db/index.ts");
     crypto = await import("../../crypto.ts");
@@ -74,6 +76,11 @@ describe.skipIf(!testDatabaseUrl)("Berichtigung nach § 15a (Postgres)", () => {
     await expect(sql`truncate input_tax_adjustments`).rejects.toThrow();
   });
 
+  it("speichert die Begründung für ELSTER nur mit „andere Gründe“ (USt_30936)", async () => {
+    await ber15a.speichereBerichtigung15a(actor, 2025, { ...eingabe, gruende: ["veraeusserung"], begruendung: "Mieter zieht aus" });
+    expect(await ber15a.ladeBerichtigung15a(2025)).toMatchObject({ gruende: ["veraeusserung"], begruendung: null });
+  });
+
   it("lehnt ab, was ELSTER beanstanden würde", async () => {
     const leer = { ...eingabe, grundstueckeZurueck: 0, andereAbziehbar: 0 };
     await expect(ber15a.speichereBerichtigung15a(actor, 2025, leer)).rejects.toThrow(/mindestens einen Betrag/);
@@ -100,6 +107,9 @@ describe.skipIf(!testDatabaseUrl)("Berichtigung nach § 15a (Postgres)", () => {
     expect(mit.steuer).toBe(22_250_00 - 1_200_00);
     expect(mit.abschluss).toBe(22_250_00 - 1_200_00);
     expect(mit.figures.ber15a).toMatchObject({ grundstueckeZurueck: 22_250_00, andereAbziehbar: 1_200_00 });
+    // In die Werte der Übermittlung (annual_submissions.figures) nur, was an ELSTER geht
+    expect(mit.figures.ber15a).not.toHaveProperty("notiz");
+    expect(mit.figures.ber15a).not.toHaveProperty("geaendertAm");
     // Ein Jahr nur mit § 15a ist keine Nullerklärung
     expect(ustErklaerung.ustIssues(false, mit, 2025).some((i) => /Nullerklärung/.test(i.text))).toBe(false);
   });
@@ -123,8 +133,9 @@ describe.skipIf(!testDatabaseUrl)("Berichtigung nach § 15a (Postgres)", () => {
     await senden(2, 50_00);
     // Ein Entwurf zählt nicht
     await vat.saveDraft(actor, { year: 2026, month: 3 }, { kz81: 0, kz86: 0, kz66: 0, kz64: 999_00, reason: "noch nicht gesendet" });
-    expect(await ber15a.kz64DerVoranmeldungen(2026)).toBe(-300_00 + 50_00);
-    expect(await ber15a.kz64DerVoranmeldungen(2025)).toBe(0);
+    const kz64 = async (year: number) => vorauszahlungen.kz64DerVoranmeldungen(await vorauszahlungen.zuletztGesendet(year));
+    expect(await kz64(2026)).toBe(-300_00 + 50_00);
+    expect(await kz64(2025)).toBe(0);
 
     const ust = await ustErklaerung.ustYear(2026);
     expect(ust.kz64Voranmeldungen).toBe(-250_00);

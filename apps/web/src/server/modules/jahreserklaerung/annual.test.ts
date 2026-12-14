@@ -405,7 +405,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreserklärungen (Postgres)", () => {
     const hinweis15a = (data: Partial<typeof basis>, vermerkt = false) =>
       ustErklaerung.ustIssues(false, { ...basis, ...data }, 2025, { vermerkt }).find((i) => /§ 15a/.test(i.text));
     expect(hinweis15a({ kz64Voranmeldungen: -22_250_00 })?.tone).toBe("hinweis");
-    expect(hinweis15a({ kz64Voranmeldungen: -22_250_00 })?.text.replace(/\s/g, " ")).toContain("zusammen -22.250,00 €");
+    // In Worten statt mit Vorzeichen: Die Erklärung kennt kein Minus für zurückzuzahlende Vorsteuer (design-pruefen)
+    expect(hinweis15a({ kz64Voranmeldungen: -22_250_00 })?.text.replace(/\s/g, " ")).toContain("zusammen 22.250,00 € zurückzuzahlen");
     expect(hinweis15a({})).toBeUndefined();
     expect(hinweis15a({ kz64Voranmeldungen: -22_250_00 }, true)).toBeUndefined();
     const eingetragen = {

@@ -794,7 +794,8 @@ export const inputTaxAdjustments = pgTable(
     ),
     check(
       "input_tax_adjustments_reasons",
-      sql`${t.reasons} <@ array['veraeusserung', 'entnahme', 'besteuerungsform', 'kleinunternehmer', 'vermietung', 'eigennutzung', 'andere']::text[]`,
+      // Aus der Konstante, damit Typ und Datenbank dieselben Gründe kennen; ein neuer Grund braucht trotzdem eine Migration
+      sql`${t.reasons} <@ array[${sql.raw(BERICHTIGUNG_15A_GRUND_KEYS.map((grund) => `'${grund}'`).join(", "))}]::text[]`,
     ),
   ],
 );

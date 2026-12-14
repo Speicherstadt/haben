@@ -121,19 +121,25 @@ describe("UstTabelle: Berichtigung nach § 15a (#3144)", () => {
   };
   const mit = () => renderToStaticMarkup(createElement(UstTabelle, { data: { ...data, ust: { ...data.ust, berichtigung15a } } as Data }));
 
-  it("ohne Eintrag: keine Zeilen nach § 15a, der Block sagt „Nicht eingetragen“", () => {
+  // „Nicht eingetragen“ las sich wie eine offene Aufgabe; die meisten haben keine Berichtigung (design-pruefen)
+  it("ohne Eintrag: keine Zeilen nach § 15a, der Block sagt „Keine“", () => {
     const markup = html(UstTabelle);
-    expect(markup).not.toContain("Nach § 15a UStG");
+    expect(markup).not.toContain("(§\u00a015a UStG)");
     expect(markup).toContain("Berichtigung nach § 15a");
-    expect(markup).toContain("Nicht eingetragen");
+    expect(markup).toMatch(/Berichtigung nach § 15a<\/[^>]+>.*?Keine</);
   });
 
-  it("zeigt die Summen in den Zeilen mit Kennzahl, abziehbar mit Minus, ohne Kennzahl", () => {
+  // Kz 357 und 359: Jahresdokumentation E50 2026, Blatt „USt2A - Kennzahlen“ (E3008901, E3008902)
+  it("zeigt die Summen in den Zeilen mit Kennzahl, abziehbar mit Minus, mit Kz 357 und 359", () => {
     const { davor, gruppe } = teile(mit());
-    expect(davor).not.toContain("Nach § 15a UStG");
-    expect(zeile(gruppe, "Nach § 15a UStG zurückzuzahlende Vorsteuer")).toContain("22.250,00");
-    expect(zeile(gruppe, "Nach § 15a UStG nachträglich abziehbare Vorsteuer")).toMatch(/[-−]1\.200,00/);
-    expect(zeile(gruppe, "Nach § 15a UStG zurückzuzahlende Vorsteuer")).not.toContain("mono");
+    expect(davor).not.toContain("(§\u00a015a UStG)");
+    // Klartext zuerst, der Paragraf dahinter (DESIGN.md)
+    const abziehbar = zeile(gruppe, "Nachträglich abziehbare Vorsteuer \\(§\u00a015a UStG\\)");
+    const zurueck = zeile(gruppe, "Zurückzuzahlende Vorsteuer \\(§\u00a015a UStG\\)");
+    expect(abziehbar).toMatch(/[-−]1\.200,00/);
+    expect(abziehbar).toMatch(/mono">\s*357</);
+    expect(zurueck).toContain("22.250,00");
+    expect(zurueck).toMatch(/mono">\s*359</);
   });
 
   it("nennt im Kopf des Blocks, was eingetragen ist", () => {

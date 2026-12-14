@@ -104,8 +104,10 @@ function UstZeilen({ ust }: { ust: Data["ust"] }) {
         {(f.kz61 ?? 0) !== 0 && <Row label="Vorsteuer aus innergemeinschaftlichem Erwerb" kz="61" extra="" value={formatDeduction(f.kz61!)} />}
         {(f.kz62 ?? 0) !== 0 && <Row label="Entstandene Einfuhrumsatzsteuer" kz="62" extra="" value={formatDeduction(f.kz62!)} />}
         {(f.kz67 ?? 0) !== 0 && <Row label="Vorsteuer aus §-13b-Leistungen" kz="67" extra="" value={formatDeduction(f.kz67!)} />}
-        {ber15a.abziehbar !== 0 && <Row label="Nach § 15a UStG nachträglich abziehbare Vorsteuer" extra="" value={formatDeduction(ber15a.abziehbar)} />}
-        {ber15a.zurueck !== 0 && <Row label="Nach § 15a UStG zurückzuzahlende Vorsteuer" extra="" value={formatEuro(ber15a.zurueck)} />}
+        {ber15a.abziehbar !== 0 && (
+          <Row label={"Nachträglich abziehbare Vorsteuer (§\u00a015a UStG)"} kz="357" extra="" value={formatDeduction(ber15a.abziehbar)} />
+        )}
+        {ber15a.zurueck !== 0 && <Row label={"Zurückzuzahlende Vorsteuer (§\u00a015a UStG)"} kz="359" extra="" value={formatEuro(ber15a.zurueck)} />}
       </tbody>
     </table>
   );
@@ -140,12 +142,13 @@ export function UstTabelle({ data }: { data: Data }) {
       <Block id="ust-zeilen" title="Zeilen mit Kennzahl" summary="Umsätze und Vorsteuer">
         <UstZeilen ust={ust} />
       </Block>
-      <Berichtigung15aBlock data={data} />
+      {/* Die Fußnote gehört zu den Zeilen, deshalb vor dem Formular nach § 15a */}
       <p className="small muted" style={{ margin: 0 }}>
         Bemessungsgrundlagen in vollen Euro, die Steuer daraus wie in der Voranmeldung. {data.versteuerung === "ist" ? "Ist-Versteuerung" : "Soll-Versteuerung"}
         .{/* Privatnutzung als unentgeltliche Wertabgabe bucht Haben nur im Einzelunternehmen (docs/anlagen.md) */}
         {!isKapitalgesellschaft(data.rechtsform) && " Die private Kfz-Nutzung ist in den Umsätzen zu 19 % enthalten."}
       </p>
+      <Berichtigung15aBlock data={data} />
     </div>
   );
 }

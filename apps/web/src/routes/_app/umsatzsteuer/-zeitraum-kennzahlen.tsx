@@ -310,15 +310,17 @@ function WeitereZeilen({ zeilen, shown, computed, eingabe }: TeilProps) {
             <label htmlFor="kz-64">Berichtigung des Vorsteuerabzugs (§ 15a UStG)</label>
             {editable && (
               <span id="kz-64-hinweis" className="small muted">
-                von der Steuerberatung gerechnet; zurückzuzahlen mit Minus
+                Haben rechnet sie nicht; zurückzuzahlen mit Minus. Erst eintragen, wenn der Zeitraum gebucht ist: Von Hand rechnet Haben die übrigen Kennzahlen
+                nicht mehr mit.
               </span>
             )}
           </div>
           <div />
           {editable ? (
+            // Kein inputMode="decimal": Dessen Tastatur hat auf dem iPhone kein Minus, und zurückzuzahlen steht mit Minus
             <input
               id="kz-64"
-              inputMode="decimal"
+              inputMode="text"
               value={values.kz64}
               onChange={(event) => update("kz64", event.target.value)}
               {...kzFeld(eingabe, "kz64", "kz-64", "kz-64-hinweis")}

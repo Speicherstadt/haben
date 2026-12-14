@@ -922,23 +922,29 @@ test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsa
     const vorher = await steuerCent();
     const details = ust.locator("details", { has: page.locator("summary", { hasText: "Berichtigung nach § 15a" }) });
     const block = details.locator("summary");
-    await expect(block).toContainText("Nicht eingetragen");
+    await expect(block).toContainText("Keine");
     await block.click();
     await aufgeklappt(details);
-    const formular = ust.getByRole("form", { name: "Berichtigung des Vorsteuerabzugs nach § 15a UStG" });
+    // axe sieht den Block erst aufgeklappt (barrierefreiheit.spec.ts prüft nur den geladenen Zustand)
+    expect(await axeVerstoesse(page)).toEqual([]);
+    const formular = ust.getByRole("form", { name: "Berichtigung nach § 15a" });
     const speichern = formular.getByRole("button", { name: "Berichtigung speichern" });
 
     // Leer: Meldungen am ersten Betrag, am Grund und an der Notiz, der Fokus auf dem ersten Betrag
     await speichern.click();
     await expect(formular.getByLabel("Nachträglich abziehbar, Grundstücke und Gebäude")).toBeFocused();
-    await expect(formular.getByText("Trag mindestens einen Betrag ein, etwa 1.250,00.")).toBeVisible();
+    await expect(formular.getByText("Trag mindestens einen Betrag ein, bei der Art, für die die Steuerberatung gerechnet hat.")).toBeVisible();
     await expect(formular.getByText("Wähle mindestens einen Grund.")).toBeVisible();
+    // Pflichtfelder sagen es vor der Eingabe (DESIGN.md: required bleibt an den Feldern, Mindestlänge im Hinweis)
+    await expect(formular.getByLabel("Notiz")).toHaveAttribute("required", "");
+    await expect(formular.getByLabel("Notiz")).toHaveAccessibleDescription(/Mindestens 10 Zeichen/);
+    expect(await axeVerstoesse(page)).toEqual([]);
     await formular.getByLabel("Zurückzuzahlen, Grundstücke und Gebäude").fill("22.250,00");
     await formular.getByLabel("Nachträglich abziehbar, Andere Wirtschaftsgüter und sonstige Leistungen").fill("1.200,00");
     await formular.getByLabel("Veräußerung").check();
-    await formular.getByLabel("Andere Gründe").check();
+    await formular.getByLabel("Andere Nutzungsänderung").check();
     await formular.getByLabel("Notiz").fill("Berechnung der Steuerberatung vom März");
-    // „Andere Gründe“ verlangt die Begründung, die an ELSTER geht
+    // „Andere Nutzungsänderung“ verlangt die Begründung, die an ELSTER geht
     await speichern.click();
     const begruendung = formular.getByLabel("Begründung für das Finanzamt");
     await expect(begruendung).toBeFocused();
@@ -950,8 +956,8 @@ test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsa
     await expect.poll(steuerCent).toBe(vorher + 22_250_00 - 1_200_00);
     await expect(block).toContainText(/1\.200,00\s€ abziehbar, 22\.250,00\s€ zurückzuzahlen/);
     await ust.locator("summary").filter({ hasText: "Zeilen mit Kennzahl" }).click();
-    await expect(ust.getByRole("row", { name: /^Nach § 15a UStG zurückzuzahlende Vorsteuer/ })).toContainText("22.250,00");
-    await expect(ust.getByRole("row", { name: /^Nach § 15a UStG nachträglich abziehbare Vorsteuer/ })).toContainText("1.200,00");
+    await expect(ust.getByRole("row", { name: /^Zurückzuzahlende Vorsteuer \(§.15a UStG\)/ })).toContainText("22.250,00");
+    await expect(ust.getByRole("row", { name: /^Nachträglich abziehbare Vorsteuer \(§.15a UStG\)/ })).toContainText("1.200,00");
 
     // Nach dem Neuladen steht der Block wieder zu, die Eingabe ist geblieben
     await page.reload();
@@ -964,9 +970,12 @@ test("Jahreserklärung: Berichtigung nach § 15a eintragen, sie ändert die Umsa
 
     await formular.getByRole("button", { name: "Entfernen" }).click();
     const dialog = page.getByRole("dialog", { name: "Berichtigung nach § 15a entfernen?" });
+    await expect(dialog).toContainText("22.250,00");
     await dialog.getByRole("button", { name: "Entfernen" }).click();
     await expect(page.getByText("Berichtigung entfernt.")).toBeVisible();
-    await expect(block).toContainText("Nicht eingetragen");
+    await expect(block).toContainText("Keine");
+    // Der Knopf „Entfernen“ ist weg; der Fokus geht auf „Berichtigung speichern“, nicht auf die Seite
+    await expect(speichern).toBeFocused();
     await expect.poll(steuerCent).toBe(vorher);
     await expect(formular.getByLabel("Zurückzuzahlen, Grundstücke und Gebäude")).toHaveValue("");
     await expect(formular.getByRole("button", { name: "Entfernen" })).toHaveCount(0);

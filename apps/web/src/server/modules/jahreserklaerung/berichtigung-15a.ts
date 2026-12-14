@@ -1,6 +1,6 @@
-import { berichtigung15aSummen, BERICHTIGUNG_15A_GRUND_KEYS, inCents, KENNZAHL_GRENZE, type Berichtigung15a, type Cents } from "@haben/core";
+import { berichtigung15aSummen, BERICHTIGUNG_15A_GRUND_KEYS, inCents, KENNZAHL_GRENZE, type Berichtigung15a } from "@haben/core";
 import { elsterZeichen } from "@haben/elster";
-import { desc, and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -35,6 +35,11 @@ export interface Berichtigung15aEintrag extends Berichtigung15a {
   /** Woher die Beträge stammen, nur in Haben */
   notiz: string;
   geaendertAm: Date;
+}
+
+/** Was davon an ELSTER geht, für die Werte der Übermittlung (annual_submissions.figures): ohne Notiz und Zeitpunkt */
+export function fuerElster({ notiz: _notiz, geaendertAm: _geaendertAm, ...berichtigung }: Berichtigung15aEintrag): Berichtigung15a {
+  return berichtigung;
 }
 
 /** Die Eingabe des Jahres, null ohne Eintrag */
@@ -97,20 +102,4 @@ export async function speichereBerichtigung15a(actor: string, year: number, eing
 /** Entfernt die Eingabe des Jahres; ohne Eintrag geschieht nichts */
 export async function loescheBerichtigung15a(actor: string, year: number): Promise<void> {
   await withActor(actor, (tx) => tx.delete(schema.inputTaxAdjustments).where(eq(schema.inputTaxAdjustments.year, year)));
-}
-
-/**
- * Summe der Kz 64 der zuletzt gesendeten Voranmeldungen des Jahres (je Zeitraum die berichtigte): Was dort schon als
- * Berichtigung nach § 15a gemeldet ist, gehört auch in die Erklärung, die alle Berichtigungen des Jahres enthält.
- */
-export async function kz64DerVoranmeldungen(year: number): Promise<Cents> {
-  const v = schema.vatReturns;
-  const sent = await db
-    .select({ month: v.month, kz64: v.kz64 })
-    .from(v)
-    .where(and(eq(v.year, year), eq(v.status, "sent")))
-    .orderBy(desc(v.sentAt));
-  const latest = new Map<number, Cents>();
-  for (const row of sent) if (!latest.has(row.month)) latest.set(row.month, row.kz64 ?? 0);
-  return [...latest.values()].reduce((s, kz64) => s + kz64, 0);
 }
