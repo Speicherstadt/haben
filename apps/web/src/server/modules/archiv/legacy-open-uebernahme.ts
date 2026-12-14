@@ -102,6 +102,13 @@ async function contactFor(tx: Tx, voucher: LegacyVoucher) {
   return created!;
 }
 
+/** Nummer einer Rechnung ohne Nummer im Original, aus der Kennung im Quellprogramm */
+function ersatzNummer(voucher: LegacyVoucher): string {
+  if (voucher.source === "sevdesk") return `SD-${voucher.lexofficeId.split("/").pop()}`;
+  if (voucher.source === "fastbill") return `FB-${voucher.lexofficeId.split("/").pop()}`;
+  return `LX-${voucher.lexofficeId.slice(0, 8)}`;
+}
+
 async function takeOverInvoice(
   actor: string,
   voucher: LegacyVoucher,
@@ -141,13 +148,7 @@ async function takeOverInvoice(
     const dueDate = voucher.dueDate ?? (gutschrift ? voucher.date : addDays(voucher.date, 14));
     const bezug = gutschrift ? await referencedInvoice(tx, voucher) : null;
     const term = Math.max(0, Math.min(365, Math.round((Date.parse(dueDate) - Date.parse(voucher.date)) / 86_400_000)));
-    const number =
-      voucher.number ||
-      (voucher.source === "sevdesk"
-        ? `SD-${voucher.lexofficeId.split("/").pop()}`
-        : voucher.source === "fastbill"
-          ? `FB-${voucher.lexofficeId.split("/").pop()}`
-          : `LX-${voucher.lexofficeId.slice(0, 8)}`);
+    const number = voucher.number || ersatzNummer(voucher);
     const invoice = await createTakenOverInvoice(
       tx,
       {
