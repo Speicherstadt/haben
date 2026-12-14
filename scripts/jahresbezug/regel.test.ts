@@ -86,7 +86,7 @@ describe("neueStellen", () => {
     const funde = { "a.ts": [fund(3, "d.slice(0, 4)"), fund(9, "d.slice(0, 4)")], "b.ts": [fund(1, `\`\${j}-01-01\``)] };
     const erlaubt = { "a.ts": { "d.slice(0, 4)": 1 } };
     expect(neueStellen(funde, erlaubt).map((r) => r.file)).toEqual(["a.ts:3", "a.ts:9", "b.ts:1"]);
-    expect(neueStellen(funde, erlaubt)[2].message).toContain(`\`\${j}-01-01\``);
+    expect(neueStellen(funde, erlaubt)[2]?.message).toContain(`\`\${j}-01-01\``);
   });
 
   it("meldet nichts, solange jede Stelle in der Liste steht", () => {

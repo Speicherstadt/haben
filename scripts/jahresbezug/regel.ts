@@ -126,7 +126,7 @@ export function neueStellen(funde: Record<string, Fund[]>, erlaubt: Erlaubt): Me
   return Object.entries(funde).flatMap(([datei, liste]) => {
     const anzahl = zaehle(liste);
     return liste
-      .filter(({ stelle }) => anzahl[stelle] > (erlaubt[datei]?.[stelle] ?? 0))
+      .filter(({ stelle }) => (anzahl[stelle] ?? 0) > (erlaubt[datei]?.[stelle] ?? 0))
       .map(({ zeile, stelle }) => ({
         file: `${datei}:${zeile}`,
         message: `\`${stelle}\` rechnet ein Jahr selbst (${anzahl[stelle]}× in der Datei, erlaubt ${erlaubt[datei]?.[stelle] ?? 0}): über \`kalenderjahr\` oder die Funktionen in packages/core/src/wirtschaftsjahr.ts (#701).`,
