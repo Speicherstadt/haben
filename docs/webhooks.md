@@ -7,7 +7,7 @@ description: >-
 
 # Webhooks
 
-Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, etwa an n8n: Ein Workflow startet dann, wenn eine Rechnung bezahlt ist, statt die API regelmäßig abzufragen. Webhooks legst du unter **Einstellungen → KI-Assistenten und API → Webhooks** an oder ein Werkzeug über die API. Die Karte **Webhooks** erscheint, sobald der Zugang für KI-Assistenten und API eingeschaltet ist; nur dann melden Webhooks etwas.
+Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, etwa an n8n: Ein Workflow startet dann, wenn eine Rechnung bezahlt ist, statt die API regelmäßig abzufragen. Webhooks legst du unter **Einstellungen → KI-Assistenten und API → Webhooks** an oder ein Werkzeug über die API. Die Karte **Webhooks** erscheint, sobald der Zugang für KI-Assistenten und API eingeschaltet ist.
 
 | Ereignis | Wann | Lesen mit |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Ein Webhook meldet Ereignisse an eine Adresse, sobald sie in Haben passieren, et
 | `angebot.festgeschrieben`, `angebot.angenommen`, `angebot.abgelehnt` | ein Angebot ist festgeschrieben oder hat eine neue Antwort des Kunden; eine Rechnung aus dem Angebot zählt als angenommen | `angebote:lesen` |
 | `beleg.hochgeladen` | ein Beleg ist hochgeladen, per E-Mail-Postfach oder über die API angekommen oder dupliziert; eine doppelte Datei nicht | `belege:lesen` |
 | `beleg.gebucht` | ein Beleg ist gebucht, auch ein Beleg aus einem Dauerbeleg | `belege:lesen` |
-| `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert, auch archiviert oder mit geänderter Lieferanschrift | `kontakte:lesen` |
+| `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert, auch archiviert, mit geänderter Lieferanschrift oder mit der IBAN aus der ersten Zahlung | `kontakte:lesen` |
 
 Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen, die schon bezahlt waren, bevor es einen Webhook gab. Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.bezahlt`. Ein Beleg aus einem Dauerbeleg meldet erst `beleg.gebucht`.
 
@@ -62,7 +62,7 @@ function echt(secret, headers, body) {
 - Antwortet der Empfänger mit `410 Gone`, pausiert Haben den Webhook. Fortsetzen kannst du ihn nur in den Einstellungen, nicht über die API.
 - Ist der Webhook pausiert, der Zugang für die API ausgeschaltet oder das Token des Webhooks abgelaufen oder widerrufen, sendet Haben nichts. Ereignisse aus dieser Zeit merkt sich Haben nicht und meldet sie auch später nicht. Zustellungen, die schon vorgemerkt waren, warten; nach 30 Tagen löscht Haben sie.
 - Ein Ereignis kann zweimal ankommen, etwa wenn die Antwort verloren geht. `webhook-id` bleibt bei jedem Versuch gleich; der Empfänger erkennt Doppelte daran.
-- Während eines Updates von Haben warten die Zustellungen und gehen danach hinaus; die Wiederholungen decken auch eine längere Pause ab.
+- Während eines Updates von Haben warten die Zustellungen und gehen danach hinaus.
 - Ein Webhook gehört zur Adresse, unter der Haben beim Anlegen lief. Eine Kopie unter einer anderen Adresse, etwa eine Testinstanz aus dem Backup, stellt nichts zu; die Karte zeigt dann **Andere Adresse**. Ziehst du Haben auf eine neue Adresse um, setzt **Fortsetzen** jeden Webhook dort wieder in Gang. Über die API steht dann `deliverable: false`; ein Werkzeug legt seinen Webhook neu an.
 - An einen Webhook sendet Haben in der Reihenfolge, in der die Ereignisse passiert sind; nach einem Fehlschlag kann ein späteres Ereignis vor der Wiederholung ankommen. Laufen mehrere Instanzen von Haben auf einer Datenbank, gilt die Reihenfolge nicht. `timestamp` nennt, wann das Ereignis passiert ist.
 - Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz. Über das Internet nimm HTTPS: Mit HTTP kann jeder auf dem Weg die Ereignisse mitlesen.
@@ -79,7 +79,7 @@ Ein Werkzeug wie ein n8n-Trigger legt seinen Webhook selbst an und löscht ihn w
 | `DELETE /webhooks/{id}` | löschen; offene Zustellungen verfallen |
 | `POST /webhooks/{id}/test` | ohne Body: ein Ereignis `webhook.test` sofort senden, ohne Wiederholung; `data` nennt nur die `id` des Webhooks, ohne `url`. Die Antwort nennt `ok`, `httpStatus` und `error` |
 
-Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat. In den Einstellungen stehen sie mit dem Namen des Tokens. Kommt die Antwort auf `POST /webhooks` nicht an, ist der Webhook womöglich trotzdem angelegt, sein Secret aber verloren: Lies `GET /webhooks` und lösche Webhooks mit derselben `url`, deren `id` du nicht kennst.
+Ein Token sieht und löscht nur Webhooks, die es selbst angelegt hat, und legt höchstens 50 an. In den Einstellungen stehen sie mit dem Namen des Tokens. Kommt die Antwort auf `POST /webhooks` nicht an, ist der Webhook womöglich trotzdem angelegt, sein Secret aber verloren: Lies `GET /webhooks` und lösche Webhooks mit derselben `url`, deren `id` du nicht kennst.
 
 ## n8n
 
