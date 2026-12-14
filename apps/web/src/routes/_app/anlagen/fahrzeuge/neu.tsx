@@ -50,7 +50,7 @@ function NewLeasedVehiclePage() {
           <h2>Wofür</h2>
           <p className="small muted" style={{ margin: 0 }}>
             Für Fahrzeuge, die nicht im Anlagenverzeichnis stehen, weil du sie mietest oder least, und die du auch privat fährst. Die Privatnutzung rechnet
-            Haben wie bei einem eigenen Firmenwagen nach der 1-%-Regel und bucht sie mit der AfA des Jahres.
+            Haben wie bei einem eigenen Firmenwagen nach der 1-%-Regel und bucht sie zum Jahresende unter Anlagen.
           </p>
           <p className="small muted" style={{ margin: 0 }}>
             Ein eigenes Fahrzeug übernimmst du stattdessen als Anlage, mit Privatnutzung.

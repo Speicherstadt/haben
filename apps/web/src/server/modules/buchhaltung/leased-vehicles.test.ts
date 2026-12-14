@@ -4,7 +4,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
  * Privatnutzung gemieteter und geleaster Fahrzeuge ohne Anlage (#3085): dieselbe Rechnung wie bei einem Firmenwagen im
- * Anlagenverzeichnis (privateUseMonth), Kz 81 je Monat aus dem Nebenbuch, gebucht mit der AfA des Jahres.
+ * Anlagenverzeichnis (privateUseMonth), Kz 81 je Monat aus dem Nebenbuch, gebucht zum Jahresende mit den Anlagen.
  * Elektro im Geschäftsleasing ab Juli 2025, Bruttolistenpreis 80.000 €: 0,25 % = 200 € Entnahme je Monat, für die
  * Umsatzsteuer 1 % abzüglich 20 % = 640 €, darauf 121,60 € (BMF-Schreiben vom 05.11.2021, Rdnr. 21; UStAE 15.23 Abs. 7).
  */

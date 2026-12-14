@@ -37,7 +37,7 @@ function AssetsPage() {
   const [confirming, setConfirming] = useState(false);
   const { busy, notice, setNotice, run } = useAction();
   const { year, assets, vehicles } = data;
-  // Was „AfA … buchen“ bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085)
+  // Was das Buchen des Jahres bucht: Anlagen und gemietete oder geleaste Fahrzeuge (#3085)
   const offeneFahrzeuge = vehicles.filter((v) => v.pending);
   const offen = data.pending + offeneFahrzeuge.length;
   // Der Name sagt, was gebucht wird (DESIGN.md › Rückfragen)
@@ -121,8 +121,8 @@ function AssetsPage() {
         <div className="banner banner-info" role="status">
           <Icon name="info" />
           <span>
-            {data.pending > 0 ? "Die AfA" : "Die Privatnutzung"} für {year} lässt sich ab dem 1. Dezember buchen.
-            {euer && " In der EÜR ist sie schon enthalten."}
+            „{buchenTitel}“ geht ab dem 1. Dezember.
+            {euer && " In der EÜR ist das schon enthalten."}
           </span>
         </div>
       )}

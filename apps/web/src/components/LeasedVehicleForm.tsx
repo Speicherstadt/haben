@@ -124,9 +124,8 @@ export function LeasedVehicleForm({
             <p className="small muted" style={{ margin: 0 }}>
               Je Monat {formatEuro(monthly.withdrawal)} Entnahme
               {monthly.vat && !kleinunternehmer
-                ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %)`
-                : ""}
-              . Gebucht wird zum Jahresende unter Anlagen, die Umsatzsteuer kommt schon vorher in die Voranmeldung.
+                ? `, Umsatzsteuer ${formatEuro(monthly.vat)} auf ${formatEuro(monthly.vatBase)} (1 % des Listenpreises abzüglich 20 %). Gebucht wird zum Jahresende unter Anlagen, die Umsatzsteuer kommt schon vorher in die Voranmeldung.`
+                : ". Gebucht wird zum Jahresende unter Anlagen."}
             </p>
           )}
         </section>

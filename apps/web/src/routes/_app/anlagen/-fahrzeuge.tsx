@@ -7,7 +7,7 @@ import type { getAssets } from "../../../server/functions/assets.ts";
 type Fahrzeug = Awaited<ReturnType<typeof getAssets>>["vehicles"][number];
 
 /**
- * Gemietete und geleaste Fahrzeuge unter dem Anlagenverzeichnis (#3085): Privatnutzung im Jahr, gebucht mit „AfA … buchen“.
+ * Gemietete und geleaste Fahrzeuge unter dem Anlagenverzeichnis (#3085): Privatnutzung im Jahr, gebucht mit dem Knopf zum Buchen des Jahres unter Anlagen.
  * Es stehen nur Fahrzeuge da, die im Jahr genutzt werden.
  */
 export function GeleasteFahrzeuge({ fahrzeuge, jahr }: { fahrzeuge: Fahrzeug[]; jahr: number }) {
