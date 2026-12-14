@@ -76,6 +76,38 @@ describe.skipIf(!testDatabaseUrl)("Status in der Liste, wenn nur die Entnahme be
     });
     const liste = await assets.listAssets(2026);
     expect(liste).toMatchObject([{ name: "Notebook", year: null, pending: true }]);
-    expect(sichtbareAnlagen(liste).map((a) => a.name)).toEqual(["Notebook"]);
+    expect(sichtbareAnlagen(liste, 2026).map((a) => a.name)).toEqual(["Notebook"]);
+  }, 60_000);
+
+  it("bleibt nach dem Buchen der Entnahme mit „Gebucht“ in der Liste des Jahres", async () => {
+    await leeren(sql)`truncate asset_depreciations, assets, journal_lines, journal_entries, vat_returns, year_closings, company, seals,
+      audit_log, audit_chain cascade`;
+    await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland) values (1, 'Testfirma', 'soll', 'SKR03', 'BY')`;
+    // Wie in -liste-offen.test.ts: Notebook Januar 2023 für 1.800 €, 3 Jahre, 2025 noch 600 € AfA, 2026 für 200 € entnommen
+    await assets.createAsset(actor, {
+      name: "Notebook",
+      kind: "edv",
+      method: "linear",
+      acquisitionDate: "2023-01-10",
+      cost: 1_800_00,
+      usefulLifeMonths: 36,
+      openingDate: "2025-01-01",
+      openingBookValue: 600_00,
+      disposalDate: "2026-03-31",
+      disposalWithdrawal: { value: 200_00, inputVat: true },
+      note: "",
+      privateUse: null,
+    });
+    await expect(assets.bookDepreciation(actor, 2025, "2025-12-15")).resolves.toEqual({ booked: 1 });
+
+    // Vor dem Buchen offen und sichtbar
+    const vorher = await assets.listAssets(2026);
+    expect(sichtbareAnlagen(vorher, 2026).map((a) => a.name)).toEqual(["Notebook"]);
+    expect(offenGrund(vorher[0]!)).toBe("Entnahme nicht gebucht");
+
+    await expect(assets.bookDepreciation(actor, 2026, "2026-12-15")).resolves.toEqual({ booked: 1 });
+    const nachher = await assets.listAssets(2026);
+    expect(nachher).toMatchObject([{ name: "Notebook", year: null, pending: false, bookedYears: [2025, 2026] }]);
+    expect(sichtbareAnlagen(nachher, 2026).map((a) => a.name)).toEqual(["Notebook"]);
   }, 60_000);
 });

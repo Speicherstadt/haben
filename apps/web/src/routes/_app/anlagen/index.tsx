@@ -49,7 +49,7 @@ function AssetsPage() {
   const years = [...new Set([currentYear(), year, ...assets.flatMap((a) => a.schedule.map((r) => r.year)).filter((y) => y <= currentYear() + 1)])].sort(
     (a, b) => b - a,
   );
-  const shown = sichtbareAnlagen(assets);
+  const shown = sichtbareAnlagen(assets, year);
   const total = (pick: (a: (typeof assets)[number]) => number) => shown.reduce((s, a) => s + pick(a), 0);
 
   const bookNow = () => {
