@@ -1,17 +1,23 @@
 import { formatQuantityWithUnit, LINE_DETAIL_MAX, overDeliveries } from "@haben/core";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Field } from "../../../components/Field.tsx";
 import { FormattedTextarea } from "../../../components/FormattedTextarea.tsx";
 import { Icon } from "../../../components/Icon.tsx";
+import { EINZEILIG_AB, usePositionenBreite } from "../../../components/InvoiceEditorLines.tsx";
 import { AddDescription } from "../../../components/LineDescription.tsx";
+import { LineHeader } from "../../../components/LineHeader.tsx";
 import type { getDeliveryNoteDetail } from "../../../server/functions/delivery-notes.ts";
 
 /* Mengen je Position des Lieferscheinentwurfs (#2479) mit „Beschreibung ergänzen“ (#2433) und dem Hinweis bei Übermenge */
 
 export type Line = Awaited<ReturnType<typeof getDeliveryNoteDetail>>["lines"][number];
 
-/** Mengen je Position der Auftragsbestätigung: bestellt, schon festgeschrieben geliefert und diese Lieferung */
-export function MengenTabelle({
+/**
+ * Positionen der Auftragsbestätigung als Zeilen wie im Editor (DESIGN.md › Beleg-Editoren), aber fest: Bezeichnung, Einheit und
+ * Reihenfolge kommen aus der Bestätigung, damit „geliefert“ je Position aufgeht. Zu ändern sind nur die Menge dieser Lieferung
+ * und die Ergänzung der Beschreibung; deshalb ohne Griff und Menü.
+ */
+export function ConfirmedLines({
   lines,
   mengen,
   setMengen,
@@ -29,71 +35,58 @@ export function MengenTabelle({
   error: (index: number) => string | undefined;
   zusatzError: (index: number) => string | undefined;
 }) {
+  const frame = usePositionenBreite(EINZEILIG_AB);
   return (
-    <table className="report-table stack-table delivery-lines" aria-label="Mengen je Position">
-      <thead>
-        <tr>
-          <th scope="col" style={{ textAlign: "left" }}>
-            Position
-          </th>
-          <th scope="col" className="num">
-            Bestellt
-          </th>
-          <th scope="col" className="num">
-            Geliefert
-          </th>
-          <th scope="col" className="num">
-            Diese Lieferung
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line, i) => {
-          const error = fehlerAn(i);
-          return (
-            <Fragment key={line.position}>
-              <tr>
-                <th scope="row" style={{ textAlign: "left" }}>
-                  {line.position}. {line.description}
-                </th>
-                <td className="num" data-label="Bestellt">
-                  {formatQuantityWithUnit(line.ordered!, line.unit)}
-                </td>
-                <td className="num" data-label="Geliefert">
-                  {formatQuantityWithUnit(line.delivered!, line.unit)}
-                </td>
-                <td className="num" data-label="Diese Lieferung">
+    <div className="positionen-beleg-rahmen positionen-bestaetigt" ref={frame.ref} data-breite={frame.step} role="list" aria-label="Mengen je Position">
+      {lines.map((line, i) => (
+        <div key={line.position} className="line-row" role="listitem">
+          <LineHeader griff={null} nummer={String(line.position)} pos />
+          <div className="line-main line-cell">
+            <span className="line-cell-label">Bezeichnung</span>
+            <span className="line-fest-name">{line.description}</span>
+            {line.baseDetail && <span className="line-fest-detail">{line.baseDetail}</span>}
+          </div>
+          <div className="line-zahlen-lieferung">
+            <FixedValue label="Bestellt">{formatQuantityWithUnit(line.ordered!, line.unit)}</FixedValue>
+            <FixedValue label="Geliefert">{formatQuantityWithUnit(line.delivered!, line.unit)}</FixedValue>
+            <Field className="line-cell" label="Diese Lieferung" error={fehlerAn(i)}>
+              {(control) => (
+                // Einheit fest aus der Bestätigung, als Text neben dem Feld; der zugängliche Name nennt sie
+                <span className="feld-mit-einheit">
                   <input
+                    {...control}
+                    className="num"
                     inputMode="decimal"
-                    size={8}
-                    aria-label={`Diese Lieferung Position ${line.position}`}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? `menge-${i}-fehler` : undefined}
+                    aria-label={`Diese Lieferung Position ${line.position} in ${line.unit}`}
                     value={mengen[i]}
                     onChange={(e) => setMengen(mengen.map((m, j) => (j === i ? e.target.value : m)))}
                   />
-                  {error && (
-                    <span id={`menge-${i}-fehler`} className="field-error">
-                      {error}
-                    </span>
-                  )}
-                </td>
-              </tr>
-              <tr className="zeilen-meldungen">
-                <td colSpan={4}>
-                  <AddedDetail
-                    line={line}
-                    value={zusatz[i] ?? ""}
-                    onChange={(value) => setZusatz(zusatz.map((z, j) => (j === i ? value : z)))}
-                    error={zusatzError(i)}
-                  />
-                </td>
-              </tr>
-            </Fragment>
-          );
-        })}
-      </tbody>
-    </table>
+                  <span aria-hidden="true">{line.unit}</span>
+                </span>
+              )}
+            </Field>
+          </div>
+          <div className="line-unter-name">
+            <AddedDetail
+              line={line}
+              value={zusatz[i] ?? ""}
+              onChange={(value) => setZusatz(zusatz.map((z, j) => (j === i ? value : z)))}
+              error={zusatzError(i)}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Ein Wert aus der Bestätigung oder den festgeschriebenen Lieferscheinen, mit Namen wie die Felder daneben */
+function FixedValue({ label, children }: { label: string; children: string }) {
+  return (
+    <div className="line-cell line-fest-wert">
+      <span className="line-cell-label">{label}</span>
+      <span className="line-fest-zahl">{children}</span>
+    </div>
   );
 }
 

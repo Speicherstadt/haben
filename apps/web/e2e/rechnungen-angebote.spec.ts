@@ -207,8 +207,8 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   // Vorgeschlagen ist die ganze offene Menge
   const menge = page.getByLabel("Diese Lieferung Position 1");
   await expect(menge).toHaveValue("16");
-  // Die Mengentabelle bleibt in ihrer Karte, auch neben dem PDF am Desktop
-  const tabelle = (await page.getByRole("table", { name: "Mengen je Position" }).boundingBox())!;
+  // Die Positionen bleiben in ihrer Karte, auch neben dem PDF am Desktop
+  const tabelle = (await page.getByRole("list", { name: "Mengen je Position" }).boundingBox())!;
   const formular = (await page.getByRole("form", { name: "Lieferscheinentwurf" }).boundingBox())!;
   expect(tabelle.x + tabelle.width).toBeLessThanOrEqual(formular.x + formular.width);
   await menge.fill("10");

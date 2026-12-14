@@ -18,7 +18,7 @@ import reportStyles from "../../../styles/auswertungen.css?url";
 import { DeliveryNoteHead, DraftFrame, deliveryNoteTitle, PREVIEW_INCOMPLETE, useDraftHeader } from "./-entwurf-rahmen.tsx";
 import { FreeDraft } from "./-freier-entwurf.tsx";
 import { LieferscheinKorrigieren } from "./-lieferschein-korrigieren.tsx";
-import { MehrAlsOffen, MengenTabelle, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
+import { ConfirmedLines, MehrAlsOffen, mehrAlsOffen, zusatzFehler } from "./-mengen.tsx";
 
 /**
  * Lieferschein zur Auftragsbestätigung (#2479): Entwurf mit Mengen je Position, festgeschrieben mit eigener Nummer. Ohne
@@ -179,7 +179,7 @@ function ConfirmationDraft({ data, confirmation }: { data: Detail; confirmation:
       }
       lines={
         <>
-          <MengenTabelle
+          <ConfirmedLines
             lines={data.lines}
             mengen={quantities}
             setMengen={setQuantities}
