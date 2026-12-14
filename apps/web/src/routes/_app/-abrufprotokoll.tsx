@@ -266,18 +266,17 @@ function AbrufprotokollZeile({ lauf }: { lauf: Lauf }) {
           <span className="small muted">{neueText(lauf.anbieter, lauf.neueUmsaetze, lauf.neueKurse, lauf.geaenderteKurse)}</span>
         </span>
       </button>
-      {offen && (
-        <div id={inhalt}>
-          {lauf.meldung && <p className="small abrufprotokoll-meldung">{lauf.meldung}</p>}
-          {lauf.bezug.length > 0 && (
-            <ul className="abrufprotokoll-bezug">
-              {lauf.bezug.map((bezug, index) => (
-                <BezugZeile key={`${bezug.art}-${index}`} bezug={bezug} />
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {/* Der Inhalt bleibt im Dokument, damit aria-controls immer auf ein vorhandenes Element zeigt; zugeklappt ist er hidden */}
+      <div id={inhalt} hidden={!offen}>
+        {lauf.meldung && <p className="small abrufprotokoll-meldung">{lauf.meldung}</p>}
+        {lauf.bezug.length > 0 && (
+          <ul className="abrufprotokoll-bezug">
+            {lauf.bezug.map((bezug, index) => (
+              <BezugZeile key={`${bezug.art}-${index}`} bezug={bezug} />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

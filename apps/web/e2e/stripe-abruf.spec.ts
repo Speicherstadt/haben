@@ -361,6 +361,7 @@ test("Abrufprotokoll: jeder Lauf steht aufklappbar unter der Tabelle (#2874)", a
   const abschnitt = page.locator("details", { has: page.getByRole("heading", { name: "Abrufprotokoll" }) });
   // Nur die Kopfzeile des Abschnitts; die Zeilen der Läufe sind selbst <details> mit eigenem summary
   if ((await abschnitt.getAttribute("open")) === null) await abschnitt.locator("summary").first().click();
+  expect(await axeVerstoesse(page), "Abrufprotokoll, Zeilen zugeklappt").toEqual([]);
   // Der erste Abruf in der Einrichtung legt 3 Umsätze an; die späteren Läufe finden nichts Neues
   const lauf = abschnitt.locator(".abrufprotokoll-zeile").filter({ hasText: "3 neue Transaktionen" }).first();
   await expect(lauf).toContainText("Stripe");
