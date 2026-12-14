@@ -139,7 +139,7 @@ Ob du als Kleinunternehmer Vorsteuer abziehst, entscheidet der Stand am Tag der 
 
 - Den Tag der Leistung nimmt Haben aus dem Leistungsdatum, wenn das alte Programm eines mitliefert, sonst das Belegdatum. Reicht ein Leistungszeitraum über den Wechsel, gilt ebenfalls das Belegdatum.
 - Den Tag des Wechsels kennt Haben aus [Regelbesteuerung ab](einrichtung.md#wechsel-zur-regelbesteuerung), sonst ist es der Tag, an dem du den Haken in den Firmendaten geändert hast.
-- Bist du mit dem Umzug zum Kleinunternehmer geworden, kennt Haben die Regelbesteuerung davor nicht und zieht nichts ab; dann setzt du die Beträge in der Anlage EÜR von Hand um.
+- Bist du mit dem Umzug zum Kleinunternehmer geworden, kennt Haben die Regelbesteuerung davor nicht und zieht nichts ab. Dann gibst du die Anlage EÜR in [Mein ELSTER](elster-abgabe.md#über-mein-elster) ab und setzt dort die Steuer dieser Belege aus der Kategorie zu den gezahlten Vorsteuerbeträgen um.
 - „Ohne Vorsteuerabzug“ gilt so, wie es beim Übernehmen in den Firmendaten steht.
 
 Zahlungen nach dem Stichtag zählen in EÜR und Voranmeldung von Haben: In der EÜR zählt der Zufluss ([§ 11 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__11.html)), bei Ist-Versteuerung entsteht die Umsatzsteuer mit der Vereinnahmung ([§ 13 Abs. 1 Nr. 1 Buchst. b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Die Buchung gegen 9000 berührt die EÜR nicht.
